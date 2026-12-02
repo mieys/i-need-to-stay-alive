@@ -1,0 +1,84 @@
+<title>Yanma Partikülleri</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Pixelify+Sans:wght@500;700&family=Inter:wght@400;600&display=swap">
+<style>
+/* Düzen: üstte kısa başlık, altında yan yana üç sahne kartı (şimdiki / A / B), altta kısa notlar. Tek koyu görünüm (oyun ekranı gibi). */
+:root {
+  --bg: #1b1714;
+  --panel: #2a221c;
+  --line: #4a3b2e;
+  --fg: #efe6d8;
+  --muted: #b5a690;
+  --ember: #f19400;
+  --cream: #ffffba;
+  --display: "Pixelify Sans", "Courier New", monospace;
+  --body: "Inter", system-ui, sans-serif;
+  color-scheme: dark;
+}
+body { background: var(--bg); color: var(--fg); font-family: var(--body); line-height: 1.5; }
+.wrap { max-width: 1060px; margin: 0 auto; padding-block: 28px 40px;
+  padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px));
+  display: grid; gap: 24px; }
+h1 { font-family: var(--display); font-weight: 700; font-size: 2rem; margin: 0; color: var(--cream); text-wrap: balance; }
+.lead { margin: 6px 0 0; color: var(--muted); max-width: 68ch; }
+.grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 16px; }
+.card { background: var(--panel); border: 1px solid var(--line); border-radius: 6px; padding: 12px; display: grid; gap: 10px; align-content: start; min-width: 0; }
+.card img { width: 100%; image-rendering: pixelated; border-radius: 3px; display: block; }
+.tag { font-family: var(--display); font-size: 0.8rem; letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted); }
+.card h2 { font-family: var(--display); font-weight: 700; font-size: 1.35rem; margin: 0; }
+.card.pick h2 { color: var(--ember); }
+.card p { margin: 0; font-size: 0.93rem; color: var(--fg); }
+.card ul { margin: 0; padding-left: 18px; font-size: 0.88rem; color: var(--muted); display: grid; gap: 3px; }
+.notes { background: var(--panel); border: 1px solid var(--line); border-radius: 6px; padding: 14px 16px; font-size: 0.9rem; color: var(--muted); }
+.notes b { color: var(--fg); }
+.notes ul { margin: 6px 0 0; padding-left: 18px; display: grid; gap: 4px; }
+</style>
+
+<div class="wrap">
+  <header>
+    <h1>Yanma Partikülleri</h1>
+    <p class="lead">Yaratığın ayak dibindeki tek büyük yanma alevinin yerine iki "minik ateş partikülü" prototipi. Hepsi gündüz çimeninde, oyunun Goblin 1 karesiyle ve oyundaki gündüz parıltısıyla (efektin kendi renginde 2 ve 4 sanat pikseli hale, karanlığa bağlı değil) çizildi. 4 kat büyütülmüş, 12 kare/sn, 3 sn döngü.</p>
+  </header>
+
+  <section class="grid">
+    <article class="card">
+      <span class="tag">Şimdiki</span>
+      <h2>Yanma alevi</h2>
+      <img src="simdiki.gif" alt="Goblinin ayak dibinde tek büyük yanma alevi">
+      <p>Ayak dibinde tek dikey alev (yanma_gif sayfası). Kıyas için; parıltısız, dumanı bu önizlemede yok.</p>
+    </article>
+
+    <article class="card pick">
+      <span class="tag">Prototip A</span>
+      <h2>Kor Serpintisi</h2>
+      <img src="a_kor_serpintisi.gif" alt="Goblinin baş ve gövdesinden yükselen minik korlar">
+      <p>Baştan ve gövdeden saniyede ~18 minik kor kopar, hafifçe sallanarak 12-20 piksel yükselip söner.</p>
+      <ul>
+        <li>Doğuşta 2x2 ya da 1x2 sıcak çekirdek, sonra 1x1</li>
+        <li>Renk krem → sarı → turuncu → koyu turuncu → kırmızı (düz basamak)</li>
+        <li>Bedeni kapatmaz, yaratık her zaman okunur</li>
+      </ul>
+    </article>
+
+    <article class="card pick">
+      <span class="tag">Prototip B</span>
+      <h2>Minik Alev Dilleri</h2>
+      <img src="b_minik_alev_dilleri.gif" alt="Goblinin başında, omzunda ve kalçasında titreyen üç minik alev">
+      <p>Başın tepesinde, omuzda ve kalçada 3 piksel enli 4-6 piksel boylu minik alevler titrer; uçlarından ara sıra tek kor kopar.</p>
+      <ul>
+        <li>Alevin kenarı kırmızı, içi krem/sarı: yeşil derili yaratıkta da ayrışır</li>
+        <li>Omuz ve kalça alevi sırayla yanıp söner, baştaki sürekli</li>
+        <li>"Üstü tutuşmuş" hissi daha güçlü, bedeni biraz daha kapatır</li>
+      </ul>
+    </article>
+  </section>
+
+  <section class="notes">
+    <b>Oyuna geçerken (seçilen için)</b>
+    <ul>
+      <li>Ateş katmanı değişir, duman katmanı istersen aynen kalır ya da kaldırılır.</li>
+      <li>Noktalar yaratığın görünen bedeninden (body_rect) oranla alınır; her boyda yaratıkta aynı yere oturur.</li>
+      <li>İkisi de sayfa/partikül; FPS bütçesi (yakındaki yaratıklarda açık) aynen kullanılır, ağ mesajı gerekmez.</li>
+    </ul>
+  </section>
+</div>

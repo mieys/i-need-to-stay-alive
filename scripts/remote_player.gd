@@ -57,6 +57,7 @@ var synced_attack_interval_mult: float = 1.0
 var crit_chance_bonus: float = 0.0
 var crit_damage_bonus: float = 0.0
 var item_shield_hp: float = 0.0
+var mana_shield_on: bool = false ## madde 842: sahibinin Mana Kalkanı açık mı (main.gd extra["mana_shield_on"])
 var item_shield_max: float = 0.0
 var is_dead: bool = false
 ## Klasik canlanma sistemi (bkz. player.gd is_downed/_go_down/_complete_revive) -
@@ -134,6 +135,24 @@ func stop_ally_aura_fx(aura_type: String) -> void:
 	_ally_aura_fx.erase(aura_type)
 
 
+## Madde 842: sahibinin Mana Kalkanı aç/kapa geçişi - yerel oyuncudaki (player.gd set_mana_shield) AYNI görsel: açılışta büyüyerek belirir,
+## kapanışta ters oynar. Ses yalnız sahibinin ekranında.
+func _apply_mana_shield_state(on: bool) -> void:
+	if on == mana_shield_on:
+		return
+	mana_shield_on = on
+	if overhead_bar != null:
+		overhead_bar.set_mana_guard(on) ## can çerçevesinde koruma konturu (madde 869)
+	if shield_visual == null or is_dead:
+		return
+	if on:
+		shield_visual.open_mana(false)
+	elif not paladin_zone_active:
+		if mana_fx:
+			mana_fx.hide_all()
+		shield_visual.close(false)
+
+
 ## Madde 565: kalkan baloncuğu = sahibinin eşitlenen kararı (shield_bubble_visible) VEYA bu kuklada Melek E bağı baloncuğa bağlı
 ## (holds_bubble). Bağ yerelde de açar ki gecikmede ip görünmeyen baloncuğa bağlanmasın; bağ açınca büyüyerek (appear), bağ
 ## bitince solarak (hide_instant) - eşitlenen değer tek başına eskisi gibi anında görünür/kaybolur.
@@ -155,7 +174,9 @@ func _melek_bond_holds_bubble() -> bool:
 func _apply_bubble_visibility() -> void:
 	if not shield_visual:
 		return
-	var bond_on: bool = not is_dead and _melek_bond_holds_bubble()
+	if shield_visual.has_method("is_closing") and shield_visual.call("is_closing"):
+		return ## madde 842: kapanış animasyonu (ters büyüme) bitene kadar eşitlenen değer onu kesmesin
+	var bond_on: bool = mana_shield_on and not is_dead and _melek_bond_holds_bubble()
 	var want: bool = _synced_bubble_visible or bond_on
 	var tw: Variant = shield_visual.get("_fade_tween")
 	var fading: bool = tw != null and (tw as Tween).is_valid() and (tw as Tween).is_running()
@@ -254,6 +275,7 @@ var _elara_evasion: bool = false
 ## Elara E (odak) - main.gd extra["elara_focus"]; görseli elara_fx.gd Driver'ı okur (madde 178).
 var _elara_focus: bool = false
 var _item_ninja: bool = false ## Ninja'nın El Kitabı - main.gd extra["ninja"]
+var _asa_ghost: bool = false ## Assasin pasifi açık (madde 770) - main.gd extra["asa_gh"]
 ## Ruhani Yetenek "Savaş Şevki" - bkz. main.gd extra dict/enemy.gd _attacker_has_savas_sevki üstündeki AYNI not.
 var has_savas_sevki: bool = false
 ## Denge turu (2026-09-24): bu uzak oyuncunun şansı / Şanslı Zar ekstra altın şansı / Tecrübe Kazanımı - host'taki
@@ -266,7 +288,7 @@ var _vampir_rest_positions: Array = []
 ## Matthew rework (2026-10-12, madde 98; main.gd extra["mt"] -> _apply_matthew_net_state): kasterdeki SÜREKLİ durumların kukladaki
 ## karşılığı. Top formu (0 yok / 1 normal / 2 büyük): sprite gizlenir, top döngüsü oynar, silahlar içe çekilir, yaratıklar içinden
 ## geçer. Güçlenmiş iz: kukla kendi hareketinden iz bırakır (fx_matthew_trail.gd), tam hızdaysa güçlenmiş sayfayla. Parıltı
-## basamağı (0..10): Yıldırım Kalkanı kırılmaya yaklaştıkça sarı parıltı (shaders/matthew_glow.gdshader).
+## basamağı (0..10): Q atılışı / patlama sonrası sarı parıltı; ulti basamağı (madde 787) sarı göz + plazma (shaders/matthew_glow.gdshader).
 var _matthew_has_mt: bool = false
 var _matthew_ball: int = 0
 var _matthew_ball_fx: Node2D = null
@@ -968,10 +990,10 @@ func get_weapon_icon_info(slot: int) -> Array:
 			idx += 1
 	if WEAPON_SCENES.get(str(_weapon_keys[slot])) == null or idx >= _weapon_icons.size():
 		return []
-	var icon: Sprite2D = _weapon_icons[idx] as Sprite2D
-	if not is_instance_valid(icon):
+	var icon_v: Variant = _weapon_icons[idx] ## serbest kalmış olabilir: cast'ten önce denetle (release'de `as` çöker)
+	if not is_instance_valid(icon_v):
 		return []
-	return [icon, float(_weapon_forward_angle_deg[idx]) if idx < _weapon_forward_angle_deg.size() else 0.0]
+	return [icon_v as Sprite2D, float(_weapon_forward_angle_deg[idx]) if idx < _weapon_forward_angle_deg.size() else 0.0]
 
 
 ## Menzilli silahların (asa/tabanca/yay vb.) sürekli en yakın düşmana dönen
@@ -1156,8 +1178,9 @@ func _wf_clear() -> void:
 
 ## Pivotu kimliğe döndürür, silahı görünür yapar (başka bir sistem ikon konumunu yönetirken).
 func _wf_identity(i: int) -> void:
-	var pv: Node2D = _wf_pivots[i] as Node2D if i < _wf_pivots.size() else null
-	if pv != null and is_instance_valid(pv):
+	var pv_v: Variant = _wf_pivots[i] if i < _wf_pivots.size() else null ## cast'ten önce denetle (release'de serbest nesneye `as` çöker)
+	if pv_v != null and is_instance_valid(pv_v):
+		var pv: Node2D = pv_v as Node2D
 		pv.transform = Transform2D.IDENTITY
 		pv.modulate = Color.WHITE
 	if i < _weapon_shadows.size() and is_instance_valid(_weapon_shadows[i]):
@@ -1319,9 +1342,10 @@ func _wf_update_all(delta: float) -> void:
 	var face_dir: String = BackMountScript.face_of(self)
 	for i in mini(_weapon_icons.size(), _wf_pivots.size()):
 		var icon: Node2D = _weapon_icons[i]
-		var pv: Node2D = _wf_pivots[i] as Node2D
-		if not is_instance_valid(icon) or pv == null or not is_instance_valid(pv):
+		var pv_v: Variant = _wf_pivots[i] ## cast'ten önce denetle (release'de serbest nesneye `as` çöker)
+		if not is_instance_valid(icon) or not is_instance_valid(pv_v):
 			continue
+		var pv: Node2D = pv_v as Node2D
 		if owned_elsewhere:
 			_wf_identity(i)
 			continue
@@ -1561,6 +1585,34 @@ func _update_talon_formation(delta: float) -> void:
 			icon.visible = true
 	if _talon_formation != "salvo":
 		_update_local_weapon_aim(delta)
+
+
+## Talon dizilimi (E/R) bitti: ikonlar yuvalarına döner - kasterde player.gd _end_talon_weapon_salvo -> _reposition_weapon_icons.
+## DÜZELTME (2026-12-02, kullanıcı: "Talon Q'nun animasyonları diğer oyuncularda farklı görünüyor, kullandıktan sonra silahlar
+## hareketsiz kalıyor"): eskiden kuklada sıfırlanmıyordu - ikon son çember konumunda kalıyor, takip/salınım (_wf_update_all pivotu
+## ikonun yuvada durduğunu varsayar) ve nişan yanlış merkezden işliyordu; ancak silah ateşlenince tween yuvaya çekiyordu.
+func _restore_formation_icons() -> void:
+	_formation_kick.clear() ## süren dürtme tween'i artık yazmaz (dizin dışı)
+	for i in range(_weapon_icons.size()):
+		var icon: Node2D = _weapon_icons[i]
+		if not is_instance_valid(icon):
+			continue
+		if i < _weapon_fire_tweens.size() and _weapon_fire_tweens[i] is Tween and (_weapon_fire_tweens[i] as Tween).is_valid():
+			(_weapon_fire_tweens[i] as Tween).kill()
+		icon.position = WEAPON_ICON_SLOTS[mini(i, WEAPON_ICON_SLOTS.size() - 1)]
+		if i < _weapon_melee.size() and _weapon_melee[i]:
+			## yakın dövüş: dışa bakan çember açısı yerine dinlenme açısı (sonra _wf_melee_facing sürer)
+			var mirror: bool = _weapon_mirror_aim[i] if i < _weapon_mirror_aim.size() else false
+			var was_left: bool = _weapon_icon_flipped[i] if i < _weapon_icon_flipped.size() else false
+			var rp: Array = TirpanReapMath.rest_pose(deg_to_rad(_weapon_rest_rotation_deg[i] if i < _weapon_rest_rotation_deg.size() else 0.0),
+				mirror, was_left)
+			icon.rotation = float(rp[0])
+			icon.set("flip_h", bool(rp[1]))
+			if i < _weapon_icon_flipped.size():
+				_weapon_icon_flipped[i] = bool(rp[1])
+		if not icon.visible and not icon.has_meta(GunReloadFx.META):
+			icon.visible = true
+		_refresh_remote_weapon_shadow(i)
 
 
 ## Vampir Çocuk'un Yarasa Formu (bkz. player.gd _process_vampir_weapon_pull - AYNI formül,
@@ -1921,7 +1973,7 @@ func _apply_body_alpha() -> void:
 func is_ghost_now() -> bool:
 	## Suriyeli Hadime Q'da havaya süzülürken de (main.gd extra["hadime"].q) - host'taki yaratıklar onu dışarı itmesin.
 	## Matthew'in Elektrik Topu formunda da (main.gd extra["mt"][0]).
-	return _vampir_bat_form or _elara_evasion or _hadime_q or _shaman_golem_jumping or _item_ninja or _matthew_ball > 0
+	return _vampir_bat_form or _elara_evasion or _hadime_q or _shaman_golem_jumping or _item_ninja or _matthew_ball > 0 or _asa_ghost
 
 
 ## player.gd get_effective_move_speed ile AYNI sözleşme. Durum paketi henüz gelmediyse yerel oyuncunun hızı (aynı
@@ -2059,6 +2111,7 @@ func update_extra_state_from_net(hp: float, max_hp: float, s_hp: float, s_max: f
 	## is_ghost_now()'da okunuyor ki enemy.gd bu oyuncuya sert yapışmasın.
 	_elara_evasion = extra.get("elara_evasion", false)
 	_item_ninja = extra.get("ninja", false)
+	_asa_ghost = bool(extra.get("asa_gh", false))
 	has_savas_sevki = extra.get("has_savas_sevki", false)
 	luck = float(extra.get("luck", 0.0))
 	item_extra_gold_chance = float(extra.get("extra_gold", 0.0))
@@ -2097,10 +2150,7 @@ func update_extra_state_from_net(hp: float, max_hp: float, s_hp: float, s_max: f
 	## Elara Q/E/R görselleri: kasterdeki AYNI Driver bu bayraklardan kendisi başlatır/bitirir (elara_fx.gd, madde 178).
 	if _elara_evasion or _elara_focus or _elara_double:
 		ElaraFx.ensure_driver(self)
-	if extra.get("matthew_dome", false):
-		_ensure_matthew_dome_visual()
-	else:
-		_remove_matthew_dome_visual()
+	## Madde 787: Matthew R artık kalkan değil - dış halka (extra["matthew_dome"]) gönderilmiyor; ulti görünümü extra["mt"][3]'ten.
 	_apply_matthew_net_state(extra.get("mt", null))
 	_apply_cadi_net_state(extra.get("cadi", null), int(extra.get("cride", 0)))
 
@@ -2157,6 +2207,8 @@ func update_extra_state_from_net(hp: float, max_hp: float, s_hp: float, s_max: f
 				icon.modulate = Color.WHITE
 	if new_talon_formation != "salvo":
 		_formation_strike.clear() ## salvo bitince yarım kalan zincir ucu vuruşu bir sonraki salvoya taşınmasın
+	if new_talon_formation == "" and _talon_formation != "":
+		_restore_formation_icons()
 	_talon_formation = new_talon_formation
 	_talon_form_active = bool(extra.get("talon_form", false))
 	_apply_talon_form_scale()
@@ -2179,6 +2231,7 @@ func update_extra_state_from_net(hp: float, max_hp: float, s_hp: float, s_max: f
 	if mana_fx:
 		mana_fx.set_shield_type(str(extra.get("shield_type", "")))
 		mana_fx.set_suppressed(is_dead)
+	_apply_mana_shield_state(bool(extra.get("mana_shield_on", mana_shield_on)))
 	if shield_visual:
 		## DÜZELTME (kullanıcı bildirimi #41): eskiden salt "item_shield_hp >
 		## 0.0" kontrolü kalkan dolu dururken bile baloncuğu sürekli
@@ -2235,38 +2288,8 @@ func _play_death_animation() -> void:
 		anim.play(anim_name)
 
 
-# Matthew dome visual (simplified - just a colored circle indicator)
-var _matthew_dome_fx: Node2D = null
-
-## BUG DÜZELTMESİ (derin multiplayer denetimi bulgusu: "matthewin kalkan
-## efekti diğer oyunculara farklı gösteriliyor") - kök neden: bu fonksiyon
-## Matthew'in turuncu/tilki kulaklı kalkanı (res://scenes/fx_matthew_fox_
-## shield.tscn, bkz. player.gd _skill_shield_dome/_matthew_fox_shield_fx)
-## yerine, muhtemelen kopyala-yapıştırla, Şovalye'nin (Paladin) TAMAMEN
-## FARKLI mavi baloncuk script'ini (fx_paladin_barrier.gd - bkz. aşağıdaki
-## GERÇEK Paladin kullanımı _ensure_barrier_visual) çiziyordu. Uzak
-## oyuncular Matthew'in gerçek görselini hiç görmüyor, yanlış karaktere ait
-## mavi bir halka görüyordu, ayrıca kapanışta pop/küçülme animasyonu yerine
-## anlık kayboluyordu. Artık caster'ın kendi ekranındaki GERÇEK sahne
-## kullanılıyor (bkz. player.gd _skill_shield_dome/_pop_matthew_dome ile
-## BİREBİR AYNI script/metod).
-func _ensure_matthew_dome_visual() -> void:
-	if _matthew_dome_fx and is_instance_valid(_matthew_dome_fx):
-		return
-	## 2026-10-12 rework: tilki kulaklı kubbe yerine Yıldırım Kalkanı (player.gd _skill_shield_dome ile AYNI sahne).
-	var shield_scene: PackedScene = load("res://scenes/fx_matthew_lightning_shield.tscn") as PackedScene
-	if not shield_scene:
-		return
-	_matthew_dome_fx = shield_scene.instantiate() as Node2D
-	add_child(_matthew_dome_fx)
-
-func _remove_matthew_dome_visual() -> void:
-	if _matthew_dome_fx and is_instance_valid(_matthew_dome_fx):
-		if _matthew_dome_fx.has_method("pop"):
-			_matthew_dome_fx.pop()
-		else:
-			_matthew_dome_fx.queue_free()
-	_matthew_dome_fx = null
+# Matthew R'nin dış halkası (fx_matthew_lightning_shield.tscn) madde 787'de kalktı - R artık kalkan değil; ulti görünümü
+# _apply_matthew_net_state'te (extra["mt"][3]).
 
 
 ## Matthew rework (2026-10-12, madde 98): main.gd extra["mt"] = [top (0/1/2), iz güçlenmiş mi (0/1), kalkan parıltı basamağı (0..10)]
@@ -2281,7 +2304,9 @@ func _apply_matthew_net_state(st: Variant) -> void:
 		_set_matthew_ball(ball)
 	_matthew_empowered = int(arr[1]) != 0
 	_matthew_glow_step = int(arr[2])
-	MatthewLightning.apply_glow(anim, float(_matthew_glow_step) / 10.0)
+	## Madde 787: ulti basamağı (-1 kapalı, 0..10 güç) - sarı gözler + şimşekli gövde + plazma kasterle AYNI shader'dan.
+	var ult: int = int(arr[3]) if arr.size() >= 4 else -1
+	MatthewLightning.apply_glow(anim, float(_matthew_glow_step) / 10.0, float(ult) / 10.0 if ult >= 0 else -1.0)
 
 
 ## Top formu aç/kapa: karakter sprite'ı gizlenir, yerine player.gd _skill_matthew_ball ile AYNI sahne (fx_matthew_ball.tscn) oynar.
@@ -2311,7 +2336,7 @@ func _process_matthew_remote(delta: float) -> void:
 	if is_dead and _matthew_ball > 0:
 		_set_matthew_ball(0)
 	if not is_instance_valid(_matthew_trail):
-		_matthew_trail = Node.new()
+		_matthew_trail = Node2D.new() ## madde 781: hayalet izi Node2D (kopyalar + çizgiler kuklanın çocuğu)
 		_matthew_trail.set_script(MatthewTrailScript)
 		add_child(_matthew_trail)
 		_matthew_trail_prev = global_position
@@ -2335,7 +2360,7 @@ var _barrier_visual: Node2D = null
 func _ensure_barrier_visual() -> void:
 	if _barrier_visual and is_instance_valid(_barrier_visual):
 		return
-	## Bkz. _ensure_matthew_dome_visual üzerindeki yorum - "fx_paladin_barrier.tscn"
+	## "fx_paladin_barrier.tscn"
 	## diye bir sahne hiç yoktu, bu bir script (res://scripts/fx_paladin_barrier.gd)
 	## olarak doğrudan bir Node2D'ye atanmalı (bkz. player.gd _skill_paladin_ulti).
 	_barrier_visual = Node2D.new()

@@ -127,9 +127,9 @@ func test_assasin_q_shadow_step_and_e_dash_charges() -> void:
 	var p := _make_player(5)
 	assert(not p.get_assasin_dash_charge_state().is_empty(), "E yük sözlüğü (HUD'un E ikonu) dolu olmalı")
 	p._activate_skill()
-	assert(p.skill_state == "active" and is_equal_approx(p.skill_timer, 6.0 + p.ASSASIN_INVIS_FOCUS_TIME), "Q Gölge Adımı: odak + 6 sn")
+	assert(p.skill_state == "active" and is_equal_approx(p.skill_timer, 16.0 + p.ASSASIN_INVIS_FOCUS_TIME), "Q Gölge Adımı: odak + 16 sn (madde 774)")
 	assert(p.skill2_state == "ready", "Q, E (hamle) yuvasına dokunmamalı")
-	assert(p.assasin_guaranteed_crit_active(), "Q kullanımı da Bıçak Uzmanlığı'nı tetiklemeli")
+	assert(p.assasin_passive_active(), "Q kullanımı da Bıçak Uzmanlığı'nı tetiklemeli")
 	p._process_assasin_invis_focus(float(p.ASSASIN_INVIS_FOCUS_TIME) + 0.01)
 	assert(p.is_invisible and p._assasin_invis_active(), "odaktan sonra görünmez")
 	p.skill_timer = 0.001

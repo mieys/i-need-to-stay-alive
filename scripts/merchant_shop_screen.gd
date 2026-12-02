@@ -958,7 +958,7 @@ func _refresh_bag() -> void:
 	if _view_bag >= GameManager.owned_items.size():
 		_view_bag = -1
 	## [kademe, gösterilen en çok boş yuva dahil yuva sayısı, akış genişliği]
-	for grp: Array in [[Items.KADEME_PARCA, 7, 378.0], [Items.KADEME_EPIK, 6, 324.0], [Items.KADEME_EFSANEVI, 5, 270.0]]:
+	for grp: Array in [[Items.KADEME_PARCA, 7, 378.0], [Items.KADEME_EPIK, 6, 324.0], [Items.KADEME_EFSANEVI, Items.LEGENDARY_SLOT_LIMIT, 54.0 * Items.LEGENDARY_SLOT_LIMIT]]:
 		var kd: int = grp[0]
 		var limit: int = Items.slot_limit(kd, _part_slots())
 		var mine: Array = []
@@ -1028,7 +1028,8 @@ func _on_sell_pressed() -> void:
 	var key: String = str((GameManager.owned_items[index] as Dictionary).get("key", ""))
 	var from: Vector2 = Vector2.ZERO
 	var sz: Vector2 = Vector2.ZERO
-	var t: Control = _bag_tiles.get(index) as Control
+	var t_v: Variant = _bag_tiles.get(index) ## yeniden kurulumda serbest kalmış olabilir: cast'ten önce denetle (release'de çöker)
+	var t: Control = (t_v as Control) if is_instance_valid(t_v) else null
 	if t != null and is_instance_valid(t) and t.is_inside_tree():
 		var xf: Transform2D = t.get_global_transform_with_canvas()
 		var a: Vector2 = xf * Vector2.ZERO

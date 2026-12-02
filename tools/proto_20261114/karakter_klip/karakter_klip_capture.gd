@@ -29,7 +29,7 @@ const SPOTS := {
 	8: ["ana", 1453.0, 2090.0, 150.0, 0], ## Elara: göl köprüsü
 	9: ["col", 3150.0, 3560.0, 150.0, 0], ## Flint: Büyük Vaha kıyısı
 	10: ["kis", 2795.0, 2300.0, 150.0, 0], ## Seraphine: Kadim Buz Ağacı
-	11: ["bataklik", 2500.0, 3280.0, 150.0, 0], ## Corvina: kemik tarlası
+	11: ["bataklik", 2500.0, 3280.0, 150.0, 0], ## Morgana: kemik tarlası
 	12: ["kis", 1185.0, 995.0, 150.0, 0], ## Ulric: Ayı Totemi Tapınağı
 	13: ["batik_nekropol", 1745.0, 1680.0, 150.0, 0], ## Nox: nekropol
 	14: ["col", 2215.0, 2300.0, 150.0, 0], ## Hadime: Firavun Vadisi

@@ -39,6 +39,9 @@ DUNGEONS = ('batik_nekropol', 'lagim_agi')
 B = 12 ## yama boyu
 PREVIEW_SIZE = (1050, 494) ## world_map_screen.gd PREVIEW_SIZE ile aynı
 THUMB_SIZE = 96
+## Kıtada yeri OLMAYAN seçilebilir haritalar (yalnız önizleme + küçük resim; seçim ekranı kıtaya bakmaz): (kimlik, oyun alanı görüntü içinde).
+## Dört Köşe (2026-11-29, küçük arena): kıta altı bölgeyle dolu, yer açmak diğer bölgeleri kaydırırdı.
+KITA_DISI = [('dort_kose', (22, 10, 107, 69))]
 PREVIEW_FOCUS = {} ## kimlik -> (x, y) oyun alanında hücre; yoksa oyun alanının ortası
 
 
@@ -186,21 +189,38 @@ def build():
     os.makedirs(ASSET_DIR, exist_ok=True)
     Image.fromarray(np.clip(world, 0, 255).astype(np.uint8), 'RGBA').convert('RGB').save(os.path.join(ASSET_DIR, 'dunya.png'))
     for rid, _o, (px, py, pw, ph), _k in REGIONS:
-        full = load_full(rid).convert('RGB').reduce(4) ## 1 px = 4 dünya px, her piksel 4x4 dünya pikselinin ortalaması (kutu filtresi)
-        ## önizleme: oyun alanının ortası (ya da PREVIEW_FOCUS), görüntü sınırına kırpılır
-        fx, fy = PREVIEW_FOCUS.get(rid, (px + pw / 2.0, py + ph / 2.0))
-        cw, ch = PREVIEW_SIZE
-        w_in, h_in = min(cw, full.width), min(ch, full.height) ## dar harita (zindan 856 px): ortalanır, yanlar köşe (boşluk) rengi
-        left = int(min(max(0, round(fx * 4 - w_in / 2)), full.width - w_in))
-        top = int(min(max(0, round(fy * 4 - h_in / 2)), full.height - h_in))
-        pv = Image.new('RGB', (cw, ch), full.getpixel((0, 0)))
-        pv.paste(full.crop((left, top, left + w_in, top + h_in)), ((cw - w_in) // 2, (ch - h_in) // 2))
-        pv.save(os.path.join(ASSET_DIR, 'onizleme_%s.png' % rid))
-        ## küçük resim: oyun alanının tamamı, kutu filtresi
-        play = load_full(rid).convert('RGB').crop((px * 16, py * 16, (px + pw) * 16, (py + ph) * 16))
-        play.resize((THUMB_SIZE, THUMB_SIZE), Image.BOX).save(os.path.join(ASSET_DIR, 'kucuk_%s.png' % rid))
+        previews(rid, px, py, pw, ph)
+    for rid, (px, py, pw, ph) in KITA_DISI:
+        previews(rid, px, py, pw, ph, edge_fill=True)
     print('dunya %dx%d + onizleme/kucuk: %s' % (W, H, ', '.join(r for r, *_ in REGIONS)))
 
 
+def previews(rid, px, py, pw, ph, edge_fill=False):
+    full = load_full(rid).convert('RGB').reduce(4) ## 1 px = 4 dünya px, her piksel 4x4 dünya pikselinin ortalaması (kutu filtresi)
+    ## önizleme: oyun alanının ortası (ya da PREVIEW_FOCUS), görüntü sınırına kırpılır
+    fx, fy = PREVIEW_FOCUS.get(rid, (px + pw / 2.0, py + ph / 2.0))
+    cw, ch = PREVIEW_SIZE
+    w_in, h_in = min(cw, full.width), min(ch, full.height) ## dar harita (zindan 856 px): ortalanır, yanlar köşe (boşluk) rengi
+    left = int(min(max(0, round(fx * 4 - w_in / 2)), full.width - w_in))
+    top = int(min(max(0, round(fy * 4 - h_in / 2)), full.height - h_in))
+    fill = full.getpixel((0, 0))
+    if edge_fill:  ## kıta dışı ada: dolgu = görüntü kenarının ortanca rengi (deniz dalgalı; tek köşe pikseli dikiş gösteriyordu)
+        e = np.concatenate([np.asarray(full)[0], np.asarray(full)[-1], np.asarray(full)[:, 0], np.asarray(full)[:, -1]])
+        fill = tuple(int(v) for v in np.median(e, axis=0))
+    pv = Image.new('RGB', (cw, ch), fill)
+    pv.paste(full.crop((left, top, left + w_in, top + h_in)), ((cw - w_in) // 2, (ch - h_in) // 2))
+    pv.save(os.path.join(ASSET_DIR, 'onizleme_%s.png' % rid))
+    ## küçük resim: oyun alanının tamamı, kutu filtresi
+    play = load_full(rid).convert('RGB').crop((px * 16, py * 16, (px + pw) * 16, (py + ph) * 16))
+    play.resize((THUMB_SIZE, THUMB_SIZE), Image.BOX).save(os.path.join(ASSET_DIR, 'kucuk_%s.png' % rid))
+
+
 if __name__ == '__main__':
-    build()
+    import sys
+    if '--kita-disi' in sys.argv:
+        ## yalnız kıtada yeri olmayan haritaların önizleme + küçük resmi (dunya.png ve diğer bölgelere dokunmaz)
+        for rid, (px, py, pw, ph) in KITA_DISI:
+            previews(rid, px, py, pw, ph, edge_fill=True)
+        print('onizleme/kucuk: %s' % ', '.join(r for r, _ in KITA_DISI))
+    else:
+        build()

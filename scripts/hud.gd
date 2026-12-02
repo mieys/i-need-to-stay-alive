@@ -179,6 +179,7 @@ func _ready() -> void:
 	_layout_shop_inventory_buttons()
 	_style_envanter_and_gold_buttons()
 	_create_gold_gain_popup()
+	_create_soul_tab()
 	_setup_key_label_sync()
 	## DÜZELTME (kullanıcı bildirimi: "grup paneli görünmüyor, dostların
 	## canları kalkanları avatarları görünmeliydi, oradan altın
@@ -283,6 +284,16 @@ var _shard_indicator: PanelContainer = null
 var _shard_label: Label = null
 var _shard_shown: int = -1
 const SHARD_ICON_PATH := "res://assets/pickups/weapon_shard/shard_icon.png"
+
+
+## Ruh Kıymığı rozeti (hud_soul_tab.gd): sol kenarda küçük rozet, yalnız BU OYUNDA kazanılan kıymık + kazançta "+N" / sayaç. Telefonda yok.
+func _create_soul_tab() -> void:
+	if not is_inside_tree() or MobileUIScript.enabled or has_node("SoulTab"):
+		return
+	var tab := Control.new()
+	tab.set_script(preload("res://scripts/hud_soul_tab.gd"))
+	add_child(tab)
+	UISound.register_ui_opacity(tab)
 
 
 func _ensure_shard_indicator() -> void:
@@ -743,9 +754,10 @@ func _on_input_mode_changed(_joypad: bool) -> void:
 
 func _refresh_key_labels() -> void:
 	for pair: Array in [[skill_icon, "skill"], [skill2_icon, "skill2"], [skill3_icon, "skill3"], [spirit_icon, "skill4"]]:
-		var icon: Node = pair[0] as Node
-		if icon == null or not is_instance_valid(icon):
+		var icon_v: Variant = pair[0] ## serbest kalmış ikon olabilir: cast'ten önce denetle (release'de `as` çöker)
+		if icon_v == null or not is_instance_valid(icon_v):
 			continue
+		var icon: Node = icon_v as Node
 		var lbl: Label = icon.get_node_or_null("KeyLabel") as Label
 		if lbl:
 			lbl.grow_horizontal = Control.GROW_DIRECTION_BOTH ## "RB" / "L3" gibi iki harfli adlar ikonun dışına taşmasın (kodla kurulanlar zaten böyle)
@@ -1030,7 +1042,8 @@ func _update_ability_bar_frame() -> void:
 ## ÖLÇEKSİZ, ölçüler 1920x1080 ekran pikseli (eski DOCK_SCALE 0,85 piksel yazıyı kesirli boyuta düşürüp bulandırıyordu).
 ## Üst sıra: Q E R  F | pasif (küçük) + evcil hayvan (küçük) + sağ uçta kalpler ve HER ZAMAN görünen sayaç levhası.
 ## Alt: solunda kalp/kalkan ikonu olan iki çubuk, sayılar çubuğun sağ ucunda (hud_pixel_bar.gd "merged").
-## Sağa yapışık küçük panel: 5 efsanevi eşya yuvası (hud_legend_slots.gd). Panel + efsanevi paneli birlikte ortalanır.
+## Sağa yapışık küçük panel: 6 efsanevi eşya yuvası + ÜSTÜNDE büyük mana kalkanı yuvası ve TAB kulağı (hud_legend_slots.gd, madde 875).
+## Panel + efsanevi paneli birlikte ortalanır.
 ## Madde 489 (kalın çubuklar 30/30 + 13 punto, panel 160) madde 506'da GERİ ALINDI (kullanıcı: "resimdeki kalınlıkta olan versiyonu daha
 ## iyiydi ama okunmuyor diye kalınlaştırmıştık kalınlaştırınca da çirkin görünmeye başladı"): ince çubuklar 24/22 + panel 152, okunurluk yazı
 ## biçimiyle (hud_pixel_bar.gd value_style; 13 punto PixeloidSans'ın tam katı değil -> çizgiler 1-2 px karışık = "çirkin").
@@ -1389,6 +1402,7 @@ var mobile_interact_button: Button = null
 ## sıralaması - bkz. _fit_mobile_party.
 var mobile_party_toggle: Button = null
 var mobile_chat_button: Button = null
+var mobile_shield_button: Button = null ## Mana Kalkanı aç/kapa (madde 842; telefonda TAB yok)
 var mobile_stats_button: Button = null
 
 
@@ -1426,6 +1440,7 @@ const PH_COL_GAP := 216.0 ## F / pasif / etkileşim sütunu sağ sütunun bu kad
 const PH_PASSIVE_K := 0.62 ## pasif ikon basılmaz, küçük durur
 const PH_INTERACT := 108.0 ## etkileşim halkası (54 px doku x2)
 const PH_INTERACT_Y := 390.0 ## etkileşim düğmesi merkezi: alt kenardan
+const PH_SHIELD_Y := 266.0 ## Mana Kalkanı düğmesi merkezi: alt kenardan
 const PH_STRIP_W := 508.0 ## ping yuvası (PH_PING_W) yoksa: rozet + kalpler + altın + parçacık
 const PH_PING_W := 110.0 ## sadece istemcide (ENet gidiş-dönüş süresi); host / tek oyunculuda şerit bu kadar dar
 const PH_STRIP_H := 60.0
@@ -1932,6 +1947,9 @@ func _setup_mobile_hud() -> void:
 	mobile_chat_button = _make_mobile_icon_button("MobileChat", CHAT_ICON_MAP)
 	touch_controls.register_button(mobile_chat_button, &"mobile_chat_open", false)
 	_ph_build_chat_badge()
+	mobile_shield_button = _make_mobile_icon_button("MobileManaShield", SHIELD_ICON_MAP)
+	mobile_shield_button.visible = true
+	touch_controls.register_button(mobile_shield_button, &"mana_shield", false)
 	## Hasar/istatistik penceresi grup panelinin kendi alt düğmesinden ("İstatistik") açılır - bu düğme artık hep gizli.
 	mobile_stats_button = _make_mobile_button("MobileStats", "İstatistik")
 	mobile_stats_button.visible = false
@@ -2172,6 +2190,10 @@ func _layout_mobile_hud() -> void:
 	## Etkileşim: F sütununda, E'nin biraz üstünde (sadece yakındayken görünür - touch_controls).
 	var ic := Vector2(b.z - PH_SKILL_X - PH_COL_GAP, b.w - PH_INTERACT_Y)
 	_ph_place(mobile_interact_button, Rect2(ic - Vector2.ONE * PH_INTERACT * 0.5, Vector2.ONE * PH_INTERACT))
+	## Mana Kalkanı: F sütununda, etkileşim halkası ile F arasındaki boşluk (madde 842).
+	var sc := Vector2(b.z - PH_SKILL_X - PH_COL_GAP, b.w - PH_SHIELD_Y)
+	_ph_place(mobile_shield_button, Rect2(sc - Vector2.ONE * PH_BTN * 0.5, Vector2.ONE * PH_BTN))
+	_ph_icon_fit(mobile_shield_button)
 	if touch_controls:
 		touch_controls.rest_center = Vector2(b.x + PH_JOY.x, b.w - PH_JOY.y)
 	_fit_mobile_party()
@@ -2210,6 +2232,24 @@ const PARTY_ICON_MAP: Array[String] = [
 	"####.######.####",
 	".....######.....",
 	".....######.....",
+	"................",
+]
+const SHIELD_ICON_MAP: Array[String] = [
+	"................",
+	"..############..",
+	"..############..",
+	"..############..",
+	"..############..",
+	"..############..",
+	"..############..",
+	"..############..",
+	"...##########...",
+	"...##########...",
+	"....########....",
+	".....######.....",
+	"......####......",
+	".......##.......",
+	"................",
 	"................",
 ]
 const CHAT_ICON_MAP: Array[String] = [
@@ -3426,7 +3466,9 @@ func _refresh_dock_regen() -> void:
 	dock_hp_bar.call("set_regen", "" if hp_full else regen_label(float(player.call("get_health_regen_per_sec"))))
 	if dock_shield_bar:
 		var sh_full: bool = float(player.get("item_shield_hp")) >= float(player.get("item_shield_max")) - 0.001
-		dock_shield_bar.call("set_regen", "" if sh_full else regen_label(float(player.call("get_shield_regen_per_sec"))))
+		## Madde 842'deki "kapalıyken TAB" yazısı kalktı (madde 852): açık/kapalı + tuş artık efsanevi panelin TAB kulağında (hud_legend_slots.gd).
+		var sh_text: String = "" if sh_full else regen_label(float(player.call("get_shield_regen_per_sec")))
+		dock_shield_bar.call("set_regen", sh_text)
 
 
 func _process(delta: float) -> void:

@@ -6,7 +6,7 @@ ayaktan oturmaya GECIS animasyonudur (4 kare, dongu) - dogrudan oynatilirsa kara
 diger istemcilere gittigi icin (main.gd cur_anim -> remote_player.gd ayni adi oynatir) ayri bir ad olmasi gerekir; bu ad
 karakterin SpriteFrames'inde yoksa uzak kopyada sessizce donar (CLAUDE.md madde 4).
 
-Oturma sayfasi olmayan karakter (Oakley) atlanir - o binince bekleme (idle) pozunda kalir (player.gd CharAnim.pick).
+Oturma sayfasi olmayan karakter atlanir - o binince bekleme (idle) pozunda kalir (player.gd CharAnim.pick). Oakley 2026-11-17 oturma sayfasi aldi (tools/import_tek_sayfa_karakter.py).
 Tekrar calistirilabilir (klip varsa dokunmaz). tools/import_character_sheets.py ile bir karakter yeniden ice alinirsa
 bu betik yeniden kosulmalidir.
 

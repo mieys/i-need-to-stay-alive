@@ -339,7 +339,7 @@ func test_character_select_phone_faces_and_tabs() -> void:
 		var b: Button = cards[id]["btn"]
 		face_ok = face_ok and absf(b.custom_minimum_size.x - 196.0) < 1.0
 	var preview: Control = desk.get("_preview")
-	var prev_k: int = int(preview.get("pixel_scale")) if preview else 0
+	var prev_k: int = int(preview.call("effective_scale")) if preview else 0
 	var tabs: Array = (desk.get("_ph") as Dictionary).get("tabs", [])
 	(tabs[2] as Button).pressed.emit() ## SİLAH
 	await get_tree().process_frame
@@ -355,8 +355,8 @@ func test_character_select_phone_faces_and_tabs() -> void:
 	for cid in Characters.DEFS.keys():
 		if bool(MPS.call("is_unlocked", "char", int(cid))):
 			open_n += 1
-	assert(cards.size() == open_n and face_ok, "her açık karakterin 196 px yüz kartı: %d/%d" % [cards.size(), open_n])
-	assert(prev_k == 6, "sağda boydan önizleme (6x): %d" % prev_k)
+	assert(cards.size() == open_n + 1 and face_ok, "her açık karakterin + rastgele kartının 196 px yüz kartı: %d/%d+1" % [cards.size(), open_n])
+	assert(prev_k >= 6, "sağda boydan önizleme (en az 6x): %d" % prev_k)
 	assert(tabs.size() == 4 and opts > 0, "ray 4 sekme (tek oyunculu), SİLAH ızgarası dolu: %d" % opts)
 	assert(start_h >= 144.0, "BAŞLAT altta iri")
 

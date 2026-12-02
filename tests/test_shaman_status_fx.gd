@@ -79,7 +79,8 @@ func test_burn_status_fx_is_pixel_art_loop() -> void:
 		## fx_burn_status.gd başı); duman varyantları hâlâ 14 kare. (2026-10-03 test güncellemesi)
 		## Madde 551 (2026-11-10): ateş = yer alevi sayfası (yer_alevi), döngüsü 5 kare + ayrı 2 karelik "ignite" tutuşması.
 		## 2026-11-13: ateş = kullanıcının yanma GIF'i (yanma_gif, 10 kare döngü).
-		var want: int = 10 if spr == fire else 14
+		## 2026-11-30 (madde 839): ateş = minik alev dilleri (minik_alev, 12 kare döngü + omuz/kalça "burn_aralikli").
+		var want: int = 12 if spr == fire else 14
 		assert(spr.sprite_frames.get_frame_count("burn") == want,
 			"%s %d kare olmalı, bulunan: %s" % [spr.name, want, spr.sprite_frames.get_frame_count("burn")])
 		assert(spr.sprite_frames.get_animation_loop("burn"), "%s DÖNGÜLÜ olmalı" % spr.name)
@@ -88,6 +89,14 @@ func test_burn_status_fx_is_pixel_art_loop() -> void:
 	assert(fire.sprite_frames.has_animation("ignite") and not fire.sprite_frames.get_animation_loop("ignite"), "Ateş tek seferlik 'ignite' tutuşmasını taşımalı")
 	## Yer alevi karakter pikselinde çizilir: efektin/yaratığın ölçeği ne olursa olsun dünya ölçeği 0,903 (iki eksende aynı).
 	assert(absf(fire.global_scale.x - 0.903) < 0.01 and absf(fire.global_scale.y - 0.903) < 0.01, "yer alevi dünya ölçeği 0,903 olmalı: %s" % fire.global_scale)
+	## Madde 839: baş alevi + _fire'ın çocuğu iki aralıklı minik alev (kalabalık sınırı üçünü birden gizler), hepsi gündüz parıltılı.
+	var sides: Array = fire.get_children().filter(func(c: Node) -> bool: return c is AnimatedSprite2D)
+	assert(sides.size() == 2, "omuz + kalça minik alevi olmalı, bulunan %d" % sides.size())
+	assert(fire.material is ShaderMaterial, "minik alev FxPixelGlow (gündüz parıltısı) taşımalı")
+	for s: AnimatedSprite2D in sides:
+		assert(s.animation == &"burn_aralikli" and s.sprite_frames.get_animation_loop("burn_aralikli"), "yan alev aralıklı döngüde olmalı")
+		assert(s.material == fire.material, "yan alev aynı parıltı malzemesini paylaşmalı")
+		assert(absf(s.global_scale.x - 0.903) < 0.01, "yan alev de karakter pikselinde: %s" % s.global_scale)
 	assert(fire.z_index > smoke.z_index,
 		"Ateş dumanın ÖNÜNDE olmalı (z_index), bulunan fire=%s smoke=%s" % [fire.z_index, smoke.z_index])
 	inst.queue_free()

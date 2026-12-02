@@ -10,7 +10,8 @@ const IceSlideMath := preload("res://scripts/ice_slide_math.gd") ## buz kayması
 const HideBrushScript := preload("res://scripts/hide_brush.gd")
 const DungeonWorldScript := preload("res://scripts/dungeon/dungeon_world.gd")
 const MapProfilesScript := preload("res://scripts/map_profiles.gd") ## harita seçimi (madde 444)
-const LevelSpecialCardsScript := preload("res://scripts/level_special_cards.gd") ## madde 367: takas + silah türü level kartları
+const IslandSafety := preload("res://scripts/island_safety.gd") ## adada denize / dış adacığa atılma engeli ve geri süzülme
+const LevelSpecialCardsScript := preload("res://scripts/level_special_cards.gd") ## madde 367: takas level kartları
 const DepthOccludersFeet := preload("res://scripts/depth_occluders.gd")
 const BalanceLogScript: GDScript = preload("res://scripts/balance_log.gd")
 const LimboScript := preload("res://scripts/limbo.gd") ## madde 438: ruh hâli (level/sandık menüsü)
@@ -112,7 +113,7 @@ const SKILL_TIMING := {
 	## AYNI desen, bkz. SKILL3_TIMING[39] notu), bekleme 6 -> 10sn.
 	## 2026-11-12: Sıvışma (id 12) E'ye taşındı (SKILL2_TIMING[12]). Q'da Assasin Gölge Adımı (id 30): eskiden SKILL2_TIMING'deydi (6 sn
 	## görünmezlik + odak, 60 sn bekleme; "Uzun Gölge" evrimi süreyi _evo_timing'de uzatır).
-	30: {"duration": 6.0, "cooldown": 60.0},
+	30: {"duration": 16.0, "cooldown": 60.0}, ## Gölge Adımı: 2026-11-17 görünmezlik 6 -> 16 sn (madde 774; odak 2 sn ayrıca eklenir)
 	## DÜZELTME (kullanıcı bildirimi: "assasin çocuğun Q'su oakleyin Q su gibi
 	## çalışıyor"): Assasin Çocuk'un ULTİ'si (Gölge Hücumu) eskiden id 5'ti,
 	## characters.gd'de "skill": 16 olarak güncellendi (bkz. o dosyadaki
@@ -318,11 +319,9 @@ const SKILL3_TIMING := {
 	## Feda Kalkanı (id 9) artık R/skill3'te, bu kayıt SKILL_TIMING[9]'dan buraya taşındı (sayılar AYNI:
 	## en fazla 15sn'lik kalkan çemberi, 120sn bekleme).
 	9: {"duration": 15.0, "cooldown": 120.0},
-	## Vampir Çocuk ULTİ (Kan Yarasaları, skill3 id 42): basılıp kapatılan bir TOGGLE, bekleme süresi
-	## YOK (kısıt: açıkken saniyede maksimum canın %3'ü) - (silinen) Necromancer Yarasa Sürüsü'nün
-	## toggle deseni, standart skill3_state makinesini KULLANMAZ (bkz. _vampir_toggle_bats). Burada
-	## sadece _skill3_timing_for()'un varsayılana düşmemesi ve tooltip için var.
-	42: {"duration": 9999.0, "cooldown": 0.0},
+	## Vampir Çocuk ULTİ (Kan Yarasaları, skill3 id 42; madde 857): 20 sn aktif, elle kapatılamaz, sonra 90 sn bekleme -
+	## standart skill3 makinesi. Bedel kalkan yerine saniyede candır (bkz. _vampir_process_bats).
+	42: {"duration": 20.0, "cooldown": 90.0},
 	## Suriyeli Hadime ULTİ (Karabasan, id 48): 15 sn form, 100 sn bekleme - standart skill3 makinesi (bitiş
 	## _end_skill3_effects -> _end_hadime_nightmare).
 	48: {"duration": HadimeMath.R_DURATION, "cooldown": HadimeMath.R_COOLDOWN},
@@ -379,7 +378,7 @@ func _refresh_ui_skill_block() -> void:
 
 ## Yetenek tuşları (Q/E/R/F ve kumanda karşılıkları) şu an oyuna iletilmemeli mi? (sohbet yazımı ya da açık dükkan/envanter)
 func _skill_keys_blocked() -> bool:
-	return is_chat_typing or is_stunned or Time.get_ticks_msec() < _ui_skill_block_until_msec \
+	return is_chat_typing or is_stunned or Time.get_ticks_msec() < _ui_skill_block_until_msec or _matthew_q_dashing \
 			or GameManager.run_surrendered ## is_stunned: Minotaur savrulması sersemliği (apply_stun); teslimden sonra yetenek yok (madde 540)
 var _chat_bubble: Node2D = null
 
@@ -714,10 +713,6 @@ var item_speed_percent: float = 0.0
 ## (additive, (1.0 + toplam) çarpanı) ama ayrı bir biriktiricide tutuluyor ki
 ## eşya statlarıyla karışmasın.
 var speed_card_percent: float = 0.0
-## Silah TÜRÜ level kartları (madde 367, level_special_cards.gd): yakın dövüş / menzilli silahların hasarına eklenen KESİR (0.15 = +%15);
-## silaha _apply_weapon_bonuses_to içinden 1 + bu olarak gider (weapon.gd set_class_card_mult).
-var melee_card_percent: float = 0.0
-var ranged_card_percent: float = 0.0
 ## Hasat Çantası - get_pickup_range()'te çarpan olarak uygulanıyor.
 var item_pickup_range_percent: float = 0.0
 ## "Toplama Mesafesi" kartı: taban toplama mesafesine +%X (KESİR, 0.30 = +%30) - bkz. get_pickup_range().
@@ -819,9 +814,8 @@ const ABILITY_BASE_CRIT_CHANCE := 0.05
 const ABILITY_BASE_CRIT_DAMAGE := 1.5
 
 func _roll_ability_crit() -> bool:
-	if assasin_guaranteed_crit_active():
-		return true ## Assasin pasifi "Bıçak Uzmanlığı" (bkz. _assasin_passive_on_skill_used)
-	return randf() < clamp(ABILITY_BASE_CRIT_CHANCE + crit_chance_bonus, 0.0, 1.0)
+	## Assasin pasifi "Bıçak Uzmanlığı" (madde 770): yetenekten sonraki 3 sn +%30 (bkz. _assasin_passive_on_skill_used)
+	return randf() < clamp(ABILITY_BASE_CRIT_CHANCE + crit_chance_bonus + assasin_passive_crit_bonus(), 0.0, 1.0)
 
 
 ## amount: yeteneğin normal (kritiksiz) miktarı - hasar, iyileştirme ya da
@@ -953,13 +947,10 @@ const BASE_HEALTH_REGEN_STAT := 1.5
 const HEALTH_REGEN_CARD_PER_TIER := 2.0
 var heal_regen_card_bonus: float = BASE_HEALTH_REGEN_STAT
 
-## Matthew's "Feda Kalkanı": a separate HP pool (sized from his pet's health
-## at the moment it's sacrificed) that fully blocks incoming damage while up,
-## instead of a flat duration-only invuln like Kalkancı's is_shielded - see
-## take_damage() and _skill_shield_dome()/_pop_matthew_dome().
-var matthew_dome_hp: float = 0.0
+## Matthew R "Plazma Yükü" (id 9) AÇIK mı - ad tarihî (eski Feda/Yıldırım Kalkanı): madde 787'den beri kalkan YOK, hasar emmez;
+## bayrak yalnız "ulti sürüyor" demek (şarj birikir, R'ye tekrar basmak patlatır, rf evrimi yavaşlatır). Bkz. _skill_shield_dome /
+## _pop_matthew_dome; diğer oyunculara main.gd extra["mt"][3] (ulti basamağı) ile gider.
 var matthew_dome_active: bool = false
-var _matthew_fox_shield_fx: Node2D = null
 
 ## Resting sprite scale - Talha's rage grows past this, and every place that
 ## resets the sprite after a bounce/skill effect settles back to it. Used to
@@ -988,6 +979,12 @@ signal xp_changed(current, needed)
 signal leveled_up(new_level)
 signal stats_changed
 signal item_shield_changed(current, max_value)
+## MANA KALKANI AÇ/KAPA (madde 842, kullanıcı 2026-11-30): TAB ("mana_shield" eylemi). Kalkan YALNIZ açıkken korur: hasar emmez, mermiler
+## baloncukta sönmez, Kalkan Bağı'ndan ödünç alınmaz, Kirpi'nin kalkan azaltması işlemez. Yetenek bedelleri ve yenilenme eskisi gibi (kapalıyken
+## de kalkan havuzu dolar/harcanır). Oyuna KAPALI başlanır. Uzak oyunculara main.gd extra["mana_shield_on"] ile gider.
+var mana_shield_on: bool = false
+var _mana_show_timer: float = 0.0 ## açılışta baloncuğun kısa süre görünmesi
+const ShieldVisualScript := preload("res://scripts/shield_visual.gd")
 signal died
 
 @onready var anim: AnimatedSprite2D = $AnimatedSprite2D
@@ -1768,7 +1765,7 @@ func enchant_haste(pct: float, dur: float) -> void:
 
 func enchant_haste_value() -> float:
 	## + Shaman "Savaş Ritmi" (shaman_e2) buff'ı: totem alanındaki oyuncular +%15 saldırı hızı (weapon.gd _effective_fire_wait okur).
-	return (_enchant_haste if Time.get_ticks_msec() < _enchant_haste_until_msec else 0.0) + _evo_buff("atk_speed")
+	return (_enchant_haste if Time.get_ticks_msec() < _enchant_haste_until_msec else 0.0) + _evo_buff("atk_speed") + _meta_rage_haste() ## + Kızgınlık (madde 888)
 
 
 ## Efsun kalıcı kazançları (Ruh Hasadı: saldırı gücü, Kan Lordu: maksimum can) - Savaş Şevki ile aynı yol.
@@ -1801,6 +1798,7 @@ func enchant_dash(target_pos: Vector2, duration: float, hits_fn: Callable = Call
 	if _talon_dashing or is_dead or is_downed:
 		return
 	var start_pos: Vector2 = global_position
+	target_pos = IslandSafety.safe_dash_end(start_pos, target_pos)
 	_talon_dashing = true
 	_talon_dash_pose_dir = CharAnim.dir_from_vector(target_pos - start_pos)
 	var tw := create_tween()
@@ -1898,9 +1896,6 @@ func _apply_weapon_bonuses_to(w) -> void:
 		w.set_pet_range_mult(_pet_range_mult) ## Minik Cadı büyüsü sürerken alınan silah da +%15 menzille başlar (madde 509)
 	if w.has_method("set_damage_bonus"):
 		w.set_damage_bonus(damage_bonus)
-	if w.has_method("set_class_card_mult"):
-		## Silah TÜRÜ kartları (madde 367): yakın dövüş silahı melee_card_percent, diğerleri ranged_card_percent alır.
-		w.set_class_card_mult(1.0 + (melee_card_percent if bool(w.get("melee")) else ranged_card_percent))
 	if w.has_method("set_fire_rate_mult"):
 		## Eldiven/Kaos Kitabı: item_fire_rate_percent (additive %saldırı hızı
 		## havuzu) - Elara pasifi gibi mult'u düşürerek uygulanıyor (düşük
@@ -2169,6 +2164,7 @@ func _physics_process(delta: float) -> void:
 	_process_stun(delta) ## Minotaur savrulması: hurt -> sersemlik (downed pozu), ölünce/düşünce temizlenir
 	_process_pvp_slow(delta)
 	_process_wade_sink(delta) ## Kara Bataklık batma (bataklik_tehlike.gd): yerde / ölüyken sıfırlar
+	_process_island_rescue(delta) ## denizde / dış adacıkta kalan karakter karaya döner (yerdeyken de: arkadaşı ulaşabilsin)
 	if is_downed or is_dead:
 		_hide_combat_visuals_while_dead()
 		if not _hadime_ghost_active: ## hayalet Hadime kendi sayaçlarını _process_hadime_ghost'ta ilerletir (iki kez saymasın)
@@ -2212,7 +2208,7 @@ func _physics_process(delta: float) -> void:
 	## Büyücü Kız'ın "Meteor Patlaması" varyasyonu (bkz. _skill_buyucu_meteor):
 	## 5sn boyunca yerinde kalıp odaklanması gerekiyor - Assasin Çocuk'un
 	## dash'iyle AYNI desende hareket kontrolü alınıyor.
-	if _paladin_movement_locked or _menu_input_locked or is_assasin_dashing or _talon_dashing or _evo_dash_lock or (is_buyucu_channeling and not BUYUCU_METEOR_CAN_MOVE) or _buyucu_nova_focus_timer > 0.0 or is_chat_typing \
+	if _paladin_movement_locked or _menu_input_locked or is_assasin_dashing or _talon_dashing or _matthew_q_dashing or _evo_dash_lock or (is_buyucu_channeling and not BUYUCU_METEOR_CAN_MOVE) or _buyucu_nova_focus_timer > 0.0 or is_chat_typing \
 			or _shaman_golem_jumping or _melek_ascending() or is_stunned:
 		velocity = Vector2.ZERO
 		effective_direction = Vector2.ZERO
@@ -2267,6 +2263,7 @@ func _physics_process(delta: float) -> void:
 	_process_skill(_cd_delta(skill_state, delta))
 	_process_skill2(_cd_delta(skill2_state, delta))
 	_process_item_shield(_rdelta(delta))
+	_process_assasin_invis_shield_drain(_rdelta(delta))
 	_process_item_passives(delta)
 	_process_kalkan_yenileme(_rdelta(delta))
 	_process_healer_heal_tick(_rdelta(delta))
@@ -2308,6 +2305,8 @@ func _physics_process(delta: float) -> void:
 	## bir ateşkes bölgesi olmalı - üç yetenek girişi de (ve aşağıdaki tüm
 	## bypass dalları: Oakley Çiçek, Korsan bomba, Assasin hamle, Büyücü
 	## varyasyonları, Necro yarasa sürüsü DAHİL) bölgedeyken tamamen engellenir.
+	if Input.is_action_just_pressed("mana_shield") and not _skill_keys_blocked() and not _menu_input_locked:
+		toggle_mana_shield() ## madde 842
 	if Input.is_action_just_pressed("skill") and not _skill_keys_blocked() and not is_in_merchant_zone and _skill_slot_unlocked_or_warn("skill"):
 		## DÜZELTME (kullanıcı isteği: "Oakleyin pasifi silinecek ve Q su
 		## bundan sonra pasifi olacak") - Çiçek artık burada DEĞİL, tamamen
@@ -2389,10 +2388,6 @@ func _physics_process(delta: float) -> void:
 		## için HİÇ ÇAĞRILMAZ.
 		if skill3_id_pressed in BUYUCU_VARIATION_SKILL2_IDS:
 			_buyucu_try_activate_variation_r()
-		## Vampir Çocuk'un R'si (Kan Yarasaları, id 42) "basılıp kapatılabilir" bir TOGGLE -
-		## standart skill3_state == "ready" bekleme makinesini BAŞTAN bypass eder (bkz. _vampir_toggle_bats).
-		elif skill3_id_pressed == 42:
-			_vampir_toggle_bats()
 		## Necromancer'ın R'si (Lanetli Kafatası, id 44) standart skill3_state makinesini kullanır - özel dal yok.
 		## Cadı R (İksir Çantası, id 53): YÜK tabanlı - standart skill3_state makinesi bypass edilir (bkz. _cadi_try_throw).
 		elif skill3_id_pressed == CadiMath.R_SKILL_ID:
@@ -2404,6 +2399,10 @@ func _physics_process(delta: float) -> void:
 		elif skill3_state == "active" and skill3_id_pressed == 11:
 			if _toggle_close_allowed("skill3"): ## spam koruması - bkz. TOGGLE_CLOSE_GUARD_MSEC
 				_cancel_paladin_ulti_early()
+		## Matthew Plazma Yükü (id 9, madde 787): R'ye tekrar basmak ultiyi o anki şarjla HEMEN patlatır, bekleme başlar.
+		elif skill3_state == "active" and skill3_id_pressed == MatthewLightning.R_SKILL_ID and matthew_dome_active:
+			if _toggle_close_allowed("skill3"):
+				_pop_matthew_dome(true)
 	## Ruhani Yetenek (F) - karakterden bağımsız, kendi durum makinesi (bkz. dosya sonundaki "RUHANİ YETENEKLER" bloğu).
 	if Input.is_action_just_pressed("skill4") and not _skill_keys_blocked() and not is_in_merchant_zone:
 		_try_spirit_skill()
@@ -2426,7 +2425,7 @@ var _skill_lock_warn_until: float = 0.0
 ## ---------- Aç/kapa yeteneklerde spam koruması ----------
 ## Kullanıcı isteği (2026-09-25): "bütün basınca açılıp basınca kapatılan yeteneklerin spamlama korumasına sahip olması
 ## lazım, yani basıp açınca 1 saniye içinde tekrar basmak yeteneği kapatmamalı" (ör. Kalkan Bağı, Şovalye'nin ultisi).
-## Kapsam: Hadime Q (Lanet Kitabı), Vampir E (Yarasa Formu erken dönüş) ve R (Kan Yarasaları), Şovalye R (Koruma
+## Kapsam: Hadime Q (Lanet Kitabı), Vampir E (Yarasa Formu erken dönüş), Şovalye R (Koruma
 ## Baloncuğu erken iptal), Ruhani Kalkan Bağı ve Ruhani Dükkan odaklanması (F ile iptal). Açıldığı an yuvaya göre
 ## ("skill"/"skill2"/"skill3"/"spirit") kaydedilir; bu süre içindeki "kapat" basışı sessizce yok sayılır. SADECE oyuncunun
 ## tuşla kapatmasını etkiler - süre dolması, kalkan/can bitmesi, ölüm gibi otomatik kapanışlar aynen çalışır.
@@ -2700,6 +2699,9 @@ func _block_movement_into_enemies() -> void:
 	## Ninja'nın El Kitabı (eşya): yaratıkların içinden geçer - yaratık tarafı is_ghost_now() ile.
 	if has_item("ninjanin_el_kitabi"):
 		return
+	## Assasin pasifi "Bıçak Uzmanlığı" (madde 770): yetenekten sonraki 3 sn birimlerin içinden geçer - yaratık tarafı is_ghost_now() ile.
+	if assasin_passive_active():
+		return
 	if velocity.length() < 0.1:
 		return
 	var still_overlapping: Array = []
@@ -2750,6 +2752,9 @@ func _block_movement_into_players() -> void:
 		return
 	## Suriyeli Hadime Q: havaya süzülürken arkadaşlarının da içinden geçer ("birimlerin içinden geçebilme").
 	if _hadime_q_active:
+		return
+	## Assasin pasifi (madde 770): "birimlerin içinden geçebilsin" - arkadaşlar da birim.
+	if assasin_passive_active():
 		return
 	## Cadı süpürgedeyken arkadaşlarına takılmaz: değdiği arkadaş süpürgeye biner, binenler zaten arkasında oturur.
 	if _cadi_broom_active:
@@ -2902,6 +2907,8 @@ func _process_item_shield(delta: float) -> void:
 	if item_shield_regen_delay > 0:
 		item_shield_regen_delay -= delta
 		return
+	if assasin_shield_locked():
+		return ## Assasin Gölge Adımı görünmezliği: kalkan yenilenmez (madde 774, _process_assasin_invis_shield_drain)
 
 	if item_shield_hp < item_shield_max:
 		_shield_regen_tick_pending += base_regen_rate * _shield_regen_live_mult() * delta
@@ -2922,6 +2929,9 @@ func _process_shield_regen_tick(delta: float) -> void:
 	if _shield_regen_tick_timer < SHIELD_REGEN_TICK_INTERVAL:
 		return
 	_shield_regen_tick_timer = 0.0
+	if assasin_shield_locked():
+		_shield_regen_tick_pending = 0.0 ## Gölge Adımı görünmezliği: Kalkan Yenileme vb. birikenler de dolduramaz (madde 774)
+		return
 	if _shield_regen_tick_pending <= 0.0:
 		return
 	var applied: float = min(_shield_regen_tick_pending, item_shield_max - item_shield_hp)
@@ -3160,6 +3170,59 @@ func _skill_melek_fear() -> void:
 	_play_skill_sfx("melek_ulti")
 
 
+## Oyun içinde TAB Godot'nun arayüz odağını gezdirmesin (odaklanan bir düğmeye sonra Boşluk basardı). Eylemin kendisi _physics_process'te
+## okunur (Input tekili bundan etkilenmez); menü / sohbet / panel açıkken tuşa dokunulmaz.
+func _input(event: InputEvent) -> void:
+	if event is InputEventKey and event.is_action("mana_shield") and not _skill_keys_blocked() and not _menu_input_locked:
+		get_viewport().set_input_as_handled()
+
+
+## MANA KALKANI AÇ/KAPA (madde 842). Açılışta baloncuk büyüyerek belirir ve kısa süre görünür (ShieldVisual.MANA_SHOW_TIME), kapanışta aynı
+## büyüme animasyonu TERSTEN oynar (ShieldVisual.close). Uzak kukla aynı geçişi anlık görüntüdeki "mana_shield_on" değişiminden oynatır.
+func toggle_mana_shield() -> void:
+	## Madde 852: oyun başındaki "Mana" açılmaz (ShieldEnchantDefs.can_toggle) - yalnız karakterin üstünde uyarı ("MANA YETERSİZ" ile aynı
+	## yüzen yazı). Basılı tutup arka arkaya basınca yazılar üst üste binmesin diye MANA_NONE_MSG_MSEC aralık.
+	if not mana_shield_on and not ShieldEnchantDefs.can_toggle():
+		var now_ms: int = Time.get_ticks_msec()
+		if now_ms - _mana_none_msg_msec >= MANA_NONE_MSG_MSEC:
+			_mana_none_msg_msec = now_ms
+			_spawn_floating_text("MANA KALKANIN YOK", Color(0.4, 0.7, 1.0))
+		return
+	## Aç-kapa koruması (kullanıcı kuralı, TOGGLE_CLOSE_GUARD_MSEC): açtıktan hemen sonra ikinci basış kapatmaz.
+	if mana_shield_on and not _toggle_close_allowed("mana"):
+		return
+	if mana_shield_on and _last_stand_timer > 0.0: ## Son Kalkan süresince kapatılamaz
+		return
+	set_mana_shield(not mana_shield_on)
+
+
+const MANA_NONE_MSG_MSEC := 600
+var _mana_none_msg_msec: int = -100000
+
+
+func set_mana_shield(on: bool) -> void:
+	if on == mana_shield_on or (on and (item_shield_max <= 0.0 or not ShieldEnchantDefs.can_toggle())):
+		return
+	mana_shield_on = on
+	if overhead_bar != null:
+		overhead_bar.set_mana_guard(on) ## can çerçevesinde koruma konturu (madde 869)
+	if on:
+		_toggle_mark_opened("mana")
+	_mana_show_timer = ShieldVisualScript.MANA_SHOW_TIME if on else 0.0
+	if shield_visual == null:
+		return
+	if on:
+		_bubble_active = true
+		shield_visual.set_shield_type(_owned_shield_type_key())
+		shield_visual.open_mana()
+	elif not is_shielded: ## Şovalye R kubbesi açıkken baloncuk onun: kapanış oynamaz
+		_bubble_active = false
+		_damage_flash_timer = 0.0
+		if mana_fx:
+			mana_fx.hide_all()
+		shield_visual.close()
+
+
 ## Baloncuk iki ayrı kaynaktan görünür olabilir: Şovalye Adam'ın R-tuşu
 ## becerisi (is_shielded) VEYA dükkandan alınan kalıcı Sihirli Kalkan
 ## (item_shield_hp > 0). İkisinden biri true olduğu sürece baloncuk görünür;
@@ -3189,12 +3252,14 @@ func _hide_combat_visuals_while_dead() -> void:
 		shield_visual.call("_kill_fade_tween")
 		shield_visual.call("_hide_now")
 	_damage_flash_timer = 0.0
+	_mana_show_timer = 0.0
 	if mana_fx:
 		mana_fx.suppress()
 	if paladin_zone_active and skill3_state == "active":
 		_cancel_active_skill3_early()
 	if paladin_guard_active:
 		paladin_guard_active = false
+		_sovalye_e_ap_revert()
 		_refresh_paladin_guard_visual()
 
 
@@ -3228,13 +3293,19 @@ func _update_shield_bubble(delta: float) -> void:
 	## Madde 565: Melek E bağı bu oyuncunun kalkanına bağlıyken baloncuk (kalkan yenilenme efekti) bağ boyunca açık - Savaş Kalkanı
 	## dahil (ip baloncuğa bağlanır). Karar burada: _bubble_active main.gd "shield_bubble_visible" ile herkese gider.
 	var bond_bubble: bool = _melek_bond_holds_bubble()
-	var should_show: bool = is_shielded or _damage_flash_timer > 0.0 or (_shield_regenerating and not is_combat_shield) or bond_bubble or shaman_linked
+	## Madde 842: Mana Kalkanı kapalıyken baloncuk (hasar/yenilenme/bağ) hiç görünmez; Şovalye R kubbesi (is_shielded) bir yetenek, ayrı.
+	_mana_show_timer = maxf(0.0, _mana_show_timer - delta)
+	var regen_show: bool = mana_shield_on and _shield_regenerating and not is_combat_shield
+	bond_bubble = mana_shield_on and bond_bubble
+	shaman_linked = mana_shield_on and shaman_linked
+	var mana_show: bool = mana_shield_on and (_damage_flash_timer > 0.0 or _mana_show_timer > 0.0)
+	var should_show: bool = is_shielded or mana_show or regen_show or bond_bubble or shaman_linked
 	var shield_skill_just_ended: bool = _shield_active_prev_frame and not is_shielded
 
 	if should_show and not _bubble_active:
 		_bubble_active = true
 		if shield_visual:
-			if is_shielded or (_shield_regenerating and not is_combat_shield) or bond_bubble or shaman_linked:
+			if is_shielded or regen_show or bond_bubble or shaman_linked:
 				shield_visual.appear() ## gerçek yenilenme/aktifleşme anı - grow
 			else:
 				shield_visual.show_instant() ## salt hasar flaşı - doğrudan loop
@@ -3697,8 +3768,9 @@ var _korsan_range_fx: Node2D = null
 var _korsan_range_timer: float = 0.0
 
 ## ---------- Necromancer (roster 11) - KİT YENİLENDİ 2026-11-16 (kullanıcı onayı) ----------
-## Q = Kemik Savaşçısı (19, yakın dövüş), E = Kemik Okçusu (20, menzilli), R = Ölüler Ordusu (44, hayalet askerler + final komutan).
-## Birlik mantığı scripts/necro_unit.gd (tür sahneden: scenes/necro_warrior|archer|soldier|commander.tscn), sayılar TEK tabloda
+## Q = Kemik Savaşçısı (19, yakın dövüş), E = Kemik Okçusu (20, menzilli), R = Ölüler Ordusu (44, iskelet askerler + R2 Kemik Büyücüleri
+## + final Kemik Komutanı; 2026-11-16 Q/E finallerinin yaratıkları R'ye taşındı).
+## Birlik mantığı scripts/necro_unit.gd (tür sahneden: scenes/necro_warrior|archer|soldier|army_mage|commander.tscn), sayılar TEK tabloda
 ## scripts/necro_army_math.gd (oyuncuya görünen metinler characters.gd DEFS[11] / skill_evolutions.gd DEFS[11] onunla aynı kalmalı).
 ## Q kendi bekleme sayacıyla çalışır (standart skill_state'i bypass eder; HUD süpürmesi get_skill_progress'te), E/R standart makine.
 ## Pasif aynı: yakında ölen her düşman 1 ruh (boss 5). Eski kit (İskelet Çağır / Golem / Lanetli Kafatası) ve evrimleri kaldırıldı.
@@ -3708,6 +3780,7 @@ const NecroWarriorScene := preload("res://scenes/necro_warrior.tscn")
 const NecroArcherScene := preload("res://scenes/necro_archer.tscn")
 const NecroSoldierScene := preload("res://scenes/necro_soldier.tscn")
 const NecroCommanderScene := preload("res://scenes/necro_commander.tscn")
+const NecroArmyMageScene := preload("res://scenes/necro_army_mage.tscn")
 const NECRO_SOUL_PER_KILL := 1
 const NECRO_SOUL_PER_BOSS_KILL := 5
 ## Necromancer'ın pasif-biriktirdiği ruh sayısı - HUD'da pasif ikonunun üstünde gösterilir (bkz. characters.gd DEFS[11] passive metni).
@@ -3717,7 +3790,8 @@ var _necro_active_pets: Array = []
 var _necro_army: Array = []
 var _necro_commander: Node2D = null
 var _necro_army_timer: float = 0.0
-## Öldürülen savaşçı/okçu kayıtları (Kemik Büyücüsü diriltmesi): {"pos", "kind", "t"}; en çok NECRO_FALLEN_MAX, TTL'den eskiler düşer.
+## Öldürülen R ordusu askerlerinin kayıtları (R2 Kemik Büyücüleri diriltmesi): {"pos", "key", "t"}; en çok NECRO_FALLEN_MAX, TTL'den
+## eskiler düşer, ordu dağılınca silinir.
 var _necro_fallen: Array = []
 const NECRO_FALLEN_MAX := 8
 const NECRO_FALLEN_TTL := 20.0
@@ -3774,6 +3848,7 @@ func _on_matthew_pet_died() -> void:
 ## "öldürme" olayı için). Pasifi olmayan karakterlerde no-op.
 func on_enemy_killed(enemy: Node) -> void:
 	GameManager.run_kills += 1 ## koşu sonu "Öldürme" istatistiği + rekor/başarım (bkz. GameManager.run_kills)
+	_meta_tree_on_kill() ## Ruh Ağacı: Savaş Kalkanı / Kızgınlık (madde 888)
 	var is_boss_kill: bool = is_instance_valid(enemy) and enemy.get("is_boss") == true
 	_notify_enchants_kill(is_boss_kill, enemy.global_position if is_instance_valid(enemy) else global_position)
 	_apply_kill_heal_item()
@@ -3808,6 +3883,7 @@ func on_enemy_killed(enemy: Node) -> void:
 ## (bkz. network_manager.gd notify_kill_passive/enemy.gd die()).
 func on_enemy_killed_remote(is_boss_kill: bool, death_pos: Vector2 = Vector2.ZERO) -> void:
 	GameManager.run_kills += 1 ## bkz. on_enemy_killed - host'un öldürdüğü ama bu oyuncuya atfedilen öldürmeler
+	_meta_tree_on_kill() ## Ruh Ağacı (madde 888)
 	_notify_enchants_kill(is_boss_kill, death_pos)
 	_apply_kill_heal_item()
 	_item_on_kill()
@@ -3897,7 +3973,7 @@ func has_savas_sevki() -> bool:
 ##    yine de yok olursa MATTHEW_RESPAWN_DELAY sonra yeniden doğar (_process_pet).
 ##  - papağan: eski Korsan papağanı (korsan_parrot.gd) - altın toplar/getirir, getiriş başına +1 altın; ayrıca PetCatalog.LUCK_BONUS şans.
 ##    Diğer oyuncuların ekranındaki kukla ilk olayında kurulur (remote_player.gd korsan_parrot_event).
-##  - kelebek: Kelebek Ruhu (kelebek_ruhu.gd) - pet_attack_speed saldırı hızı + İLK silahın vurduğu düşmana lazer atışı
+##  - kelebek: Kelebek Ruhu (kelebek_ruhu.gd) - pet_attack_speed saldırı hızı + silahların vurduğu düşmana lazer atışı
 ##    (_kelebek_on_weapon_hit, evo_weapon_hit kancasından). Kuklası ilk olayında kurulur (remote_player.gd kelebek_ruhu_event).
 ##  - peri: Peri (peri_pet.gd) - can eksikken 6 sn'de bir heal() ile can basar; bütün mantık hayvanın kendi betiğinde.
 ##  - kirpi: Kirpi (kirpi_pet.gd) - hasar kuralları _kirpi_on_hit'te (take_damage kancası), betik sadece görsel (diken açık = sahibin görüşünde yaratık var).
@@ -4077,16 +4153,16 @@ func _kirpi_on_hit(amount: float, source: Node2D) -> float:
 	if item_shield_max > 0.0 and not _special_dmg_is_dot and source != null and is_instance_valid(source) 			and source.is_in_group("enemies") and source.get("is_dead") != true and source.has_method("take_damage"):
 		BalanceLogScript.tag(&"s:evcil_kirpi")
 		source.take_damage(item_shield_max * PetCatalog.KIRPI_REFLECT_RATIO, false, 0.0, false)
-	if item_shield_hp > 0.0:
+	if mana_shield_on and item_shield_hp > 0.0:
 		BalanceLogScript.on_prevented("s:evcil_kirpi", amount * PetCatalog.KIRPI_SHIELD_REDUCTION) ## evcil yuvası ipucu: engellenen hasar
 		amount *= 1.0 - PetCatalog.KIRPI_SHIELD_REDUCTION
 	return amount
 
 
-## Kelebek Ruhu: İLK silah (owned_weapon_nodes[0]) canlı bir yaratığa isabet edince lazer atışı. Aynı yaratığa en sık
+## Kelebek Ruhu: sahibin herhangi bir silahı (owned_weapon_nodes) canlı bir yaratığa isabet edince lazer atışı. Aynı yaratığa en sık
 ## KELEBEK_SHOT_INTERVAL aralıkla (bkz. _evo_hit_ready). Sahip yerdeyken/ölüyken atmaz (madde 104 kuralı).
 func _kelebek_on_weapon_hit(weapon: Node, target: Node2D) -> void:
-	if _pet_kind != "kelebek" or is_dead or is_safe_zone_frozen() or _get_weapon_index(weapon) != 0: ## güvenli alanda evcil hayvan çalışmaz (madde 327)
+	if _pet_kind != "kelebek" or is_dead or is_safe_zone_frozen() or _get_weapon_index(weapon) < 0: ## güvenli alanda evcil hayvan çalışmaz (madde 327)
 		return
 	if not is_instance_valid(target) or target.get("is_dead") == true or not target.has_method("take_damage"):
 		return
@@ -4590,18 +4666,19 @@ func necro_apply_mods(u: Node) -> void:
 		return
 	match str(u.get("kind")):
 		"warrior":
-			var hp: float = (NecroArmyMath.EVO_WARRIOR_HP_MULT if has_evo("necro_q3") else 1.0) \
-				* (NecroArmyMath.EVO_KNIGHT_HP_MULT if has_evo("necro_qf") else 1.0)
+			var hp: float = NecroArmyMath.EVO_WARRIOR_HP_MULT if has_evo("necro_q3") else 1.0
 			u.apply_mods(hp, 0.0, 1.0, 1.0, 0)
+			u.set("riposte", has_evo("necro_qf")) ## Q finali Karşı Darbe
 		"archer":
 			var extra_as: float = NecroArmyMath.EVO_ARCHER_AS_PERCENT if has_evo("necro_e3") else 0.0
 			var rng: float = NecroArmyMath.EVO_ARCHER_RANGE_MULT if has_evo("necro_e4") else 1.0
 			var dmg: float = NecroArmyMath.EVO_ARCHER_DMG_MULT if has_evo("necro_e4") else 1.0
 			var prc: int = NecroArmyMath.GHOST_ARCHER_PIERCE if str(u.get("unit_key")) == "ghost_archer" else 0
 			u.apply_mods(1.0, extra_as, rng, dmg, prc)
+			u.set("volley", has_evo("necro_ef")) ## E finali Üçlü Atış
 
 
-## Çıplak doğurma (çağıran ruh/sınırı kontrol eder): Q, E ve Kemik Büyücüsü diriltmesi.
+## Çıplak doğurma (çağıran ruh/sınırı kontrol eder): Q ve E.
 func _spawn_necro_unit(kind: String, at: Vector2) -> Node2D:
 	var scene: PackedScene = NecroArcherScene if kind == "archer" else NecroWarriorScene
 	var u: Node2D = scene.instantiate() as Node2D
@@ -4615,7 +4692,6 @@ func _spawn_necro_unit(kind: String, at: Vector2) -> Node2D:
 	u.set("health", u.get("max_health"))
 	u.set("shield", u.get("max_shield"))
 	_register_necro_pet(u)
-	u.died.connect(_necro_unit_fell.bind(u), CONNECT_ONE_SHOT)
 	_spawn_necro_summon_fx(u.global_position)
 	_broadcast_necro_pet_spawn(u, scene.resource_path)
 	u.play_rise()
@@ -4623,38 +4699,42 @@ func _spawn_necro_unit(kind: String, at: Vector2) -> Node2D:
 	return u
 
 
-## Öldürülen (ömrü dolmayan) savaşçı/okçu: Kemik Büyücüsü (E finali) diriltsin diye konumu/türü kaydedilir.
-func _necro_unit_fell(u: Node2D) -> void:
-	if not is_instance_valid(u) or bool(u.get("temporary")) or bool(u.get("expired")):
+## Öldürülen (ordu dağılmadan düşen, daha önce diriltilmemiş) R askeri: R2 Kemik Büyücüleri diriltsin diye konumu/rütbesi kaydedilir.
+func _necro_army_unit_fell(u: Node2D) -> void:
+	if not is_instance_valid(u) or bool(u.get("expired")) or bool(u.get("reborn_used")):
 		return
-	if not has_evo("necro_ef"):
+	if str(u.get("kind")) != "soldier" or not has_evo("necro_r2") or _necro_army_timer <= 0.0:
 		return
-	_necro_fallen.append({"pos": u.global_position, "kind": str(u.get("kind")), "t": Time.get_ticks_msec()})
+	_necro_fallen.append({"pos": u.global_position, "key": str(u.get("unit_key")), "t": Time.get_ticks_msec()})
 	while _necro_fallen.size() > NECRO_FALLEN_MAX:
 		_necro_fallen.pop_front()
 
 
-## Kemik Büyücüsü: `radius` içindeki en yeni kaydı alır (siler); türün sınırı doluysa ya da kayıt yoksa boş sözlük.
+## R2 Kemik Büyücüsü: `radius` içindeki en yeni kaydı alır (siler); ordu yoksa ya da kayıt yoksa boş sözlük.
 func necro_take_fallen(from: Vector2, radius: float) -> Dictionary:
+	if _necro_army_timer <= 0.0:
+		return {}
 	var now: int = Time.get_ticks_msec()
 	for i in range(_necro_fallen.size() - 1, -1, -1):
 		var rec: Dictionary = _necro_fallen[i]
 		if now - int(rec["t"]) > int(NECRO_FALLEN_TTL * 1000.0):
 			_necro_fallen.remove_at(i)
 			continue
-		var k: String = str(rec["kind"])
-		if from.distance_to(Vector2(rec["pos"])) <= radius and necro_unit_count(k) < necro_unit_cap(k):
+		if from.distance_to(Vector2(rec["pos"])) <= radius:
 			_necro_fallen.remove_at(i)
 			return rec
 	return {}
 
 
+## Diriltilen asker ordunun KALAN süresiyle gelir, ikinci kez diriltilmez (reborn_used).
 func necro_reborn(rec: Dictionary) -> void:
-	if is_dead or rec.is_empty():
+	if is_dead or rec.is_empty() or _necro_army_timer <= 0.0:
 		return
 	var pos: Vector2 = Vector2(rec["pos"])
-	BalanceLogScript.on_util("s:necro_okcu", "reborn", 1.0) ## Shift ipucu "BU OYUNDA": büyücünün dirilttiği iskelet
-	_spawn_necro_unit(str(rec["kind"]), pos)
+	BalanceLogScript.on_util("s:necro_ordu", "reborn", 1.0) ## Shift ipucu "BU OYUNDA": büyücünün dirilttiği asker
+	var u: Node2D = _spawn_necro_army_unit(NecroSoldierScene, str(rec.get("key", "common")), pos, _necro_army_timer)
+	u.set("reborn_used", true)
+	_necro_army.append(u)
 	NecroFxScript.spawn_reborn(get_tree(), pos)
 	if NetworkManager.is_multiplayer_active:
 		NetworkManager.send_player_vfx(multiplayer.get_unique_id(), "necro_fx", pos, {"t": "reborn", "to": pos, "g": false})
@@ -4664,18 +4744,25 @@ func necro_reborn(rec: Dictionary) -> void:
 ## _process_necro_army'de (askerlerin ömrü biraz uzun tutulur ki hayatta kalanlar R finali ruhu için sayılabilsin).
 func _skill_necro_army() -> void:
 	_necro_end_army(false)
+	## R1 Kalabalık Saflar: sayı + süre; R2 Kemik Büyücüleri; RF Kemik Komutanı (Kemik Şövalyesi).
 	var count: int = NecroArmyMath.EVO_ARMY_SIZE if has_evo("necro_r1") else NecroArmyMath.ARMY_SIZE
-	var dur: float = NecroArmyMath.EVO_ARMY_DURATION if has_evo("necro_r2") else NecroArmyMath.ARMY_DURATION
+	var dur: float = NecroArmyMath.EVO_ARMY_DURATION if has_evo("necro_r1") else NecroArmyMath.ARMY_DURATION
+	_necro_army_timer = dur ## önce: doğarken ölen asker (_necro_army_unit_fell) ordunun sürdüğünü görsün
 	var keys: Array[String] = NecroArmyMath.army_units(count)
 	for i in keys.size():
 		var at: Vector2 = global_position + NecroArmyMath.army_slot(i, keys.size())
 		if GameManager.is_position_blocked_by_walls(at):
 			at = global_position
 		_necro_army.append(_spawn_necro_army_unit(NecroSoldierScene, keys[i], at, dur))
+	if has_evo("necro_r2"):
+		for i in NecroArmyMath.ARMY_MAGE_COUNT:
+			var at: Vector2 = global_position + NecroArmyMath.army_mage_slot(i)
+			if GameManager.is_position_blocked_by_walls(at):
+				at = global_position
+			_necro_army.append(_spawn_necro_army_unit(NecroArmyMageScene, "mage", at, dur))
 	if has_evo("necro_rf"):
 		_necro_commander = _spawn_necro_army_unit(NecroCommanderScene, "knight", global_position + Vector2(0.0, -26.0), dur)
 		_necro_army.append(_necro_commander)
-	_necro_army_timer = dur
 	## Aktif süre 0 (SKILL3_TIMING[44]; ordunun süresi _necro_army_timer'da): doğrudan beklemeye - yoksa R "active"te kilitli kalıyordu (bkz. E notu).
 	_enter_shaman_totem_cooldown(3)
 	BalanceLogScript.on_util("s:necro_ordu", "summon", float(_necro_army.size())) ## Shift ipucu "BU OYUNDA": çağrılan asker
@@ -4687,6 +4774,8 @@ func _spawn_necro_army_unit(scene: PackedScene, key: String, at: Vector2, dur: f
 	get_tree().current_scene.add_child(u)
 	u.global_position = at
 	u.setup_from_owner(self, key, dur + 1.0, true)
+	if str(u.get("kind")) == "soldier" and u.has_signal("died"):
+		u.died.connect(_necro_army_unit_fell.bind(u), CONNECT_ONE_SHOT)
 	if is_indoors:
 		u.visible = false
 		u.process_mode = Node.PROCESS_MODE_DISABLED
@@ -4713,6 +4802,7 @@ func _necro_end_army(refund: bool) -> void:
 				survivors += 1
 			u.call("_expire")
 	_necro_army.clear()
+	_necro_fallen.clear()
 	_necro_commander = null
 	if refund and survivors > 0 and has_evo("necro_rf"):
 		var gained: int = survivors * NecroArmyMath.EVO_COMMANDER_SOUL_PER_SURVIVOR
@@ -4720,7 +4810,7 @@ func _necro_end_army(refund: bool) -> void:
 		BalanceLogScript.on_util("s:necro_ordu", "souls", float(gained))
 
 
-## Hayalet Komutan (R finali) yaşıyor mu - askerlerin vuruşu %25 artar (necro_unit.gd _do_strike).
+## Kemik Komutanı (R finali) yaşıyor mu - askerlerin ve R2 büyücülerinin vuruşu %25 artar (necro_unit.gd _do_strike).
 func necro_commander_alive() -> bool:
 	return is_instance_valid(_necro_commander) and _necro_commander.get("is_dead") != true
 
@@ -5130,7 +5220,7 @@ func _shield_passive_regen_rate() -> float:
 func _shield_regen_live_mult() -> float:
 	var ability_slow_mult: float = ABILITY_SLOW_MULT if item_shield_ability_slow_timer > 0.0 else 1.0
 	var combat_mult: float = SAVAS_COMBAT_REGEN_MULT if _shield_combat_timer > 0.0 and ShieldEnchantDefs.owned_type() == "shield_savas" else 1.0
-	return ability_slow_mult * combat_mult
+	return ability_slow_mult * combat_mult * _meta_shield_regen_mult() ## Ruh Ağacı: Mana Zırhı / Sabırlı Kalkan (madde 888)
 
 
 func _process_regen(delta: float) -> void:
@@ -5138,6 +5228,12 @@ func _process_regen(delta: float) -> void:
 	## geliyor") - eskiden STAT_REGEN_INTERVAL'de bir statın değeri kadar TOPLU can; artık aynı hız sürekli birikir (stat / STAT_REGEN_INTERVAL
 	## / sn) ve aşağıdaki saniyelik tikte uygulanır. Stat birimi hâlâ "5 sn'de toplam can" (kart "+2" = saniyede 0,4).
 	var stat_regen: float = _stat_regen_amount()
+	## Ruh Ağacı "İkinci Nefes" (madde 888): eşik denetimi + süreli iyileşme aynı saniyelik tikten geçer.
+	_meta_breath_check()
+	if _meta_breath_left > 0.0:
+		_meta_breath_left -= delta
+		if health < max_health:
+			_health_regen_tick_pending += _meta_breath_rate * delta
 	if stat_regen > 0.0 and health < max_health:
 		_health_regen_tick_pending += stat_regen / STAT_REGEN_INTERVAL * heal_power_mult() * delta
 	## Yetenek kaynaklı süreli iyileştirme saniyede heal_regen_bonus.
@@ -5193,7 +5289,7 @@ func _process_skill(delta: float) -> void:
 
 
 func get_skill_progress() -> float:
-	## Corvina Q (Kemik Savaşçısı, id 19) standart makineyi bypass eder: kendi 3 sn sayacının süpürmesi.
+	## Morgana Q (Kemik Savaşçısı, id 19) standart makineyi bypass eder: kendi 3 sn sayacının süpürmesi.
 	if _necro_skeleton_cooldown_timer > 0.0 and get_skill_character_id() == 19:
 		return clampf(1.0 - _necro_skeleton_cooldown_timer / NecroArmyMath.WARRIOR_COOLDOWN, 0.0, 1.0)
 	if skill_state == "ready":
@@ -5343,10 +5439,6 @@ func get_skill3_progress() -> float:
 		if cd <= 0.0:
 			return 1.0
 		return clamp(1.0 - (_buyucu_variation_cooldowns[BUYUCU_SET_R_VARIATIONS[buyucu_variation_set]] / cd), 0.0, 1.0)
-	## Vampir Çocuk'un R'si bir TOGGLE, bekleme süresi yok - her zaman "hazır" (bkz. get_skill2_progress
-	## içindeki Necromancer karşılığı: aksi halde skill3_total_elapsed'den yanıltıcı bir dolan bar çıkar).
-	if GameManager.selected_char_id == VampirMath.CHAR_ID:
-		return 1.0
 	## (Necromancer R = Lanetli Kafatası: standart ilerleme hesabı - eski Yarasa Sürüsü toggle dalı silindi.)
 	if get_skill3_id() == 0:
 		return 1.0
@@ -5362,8 +5454,6 @@ func is_skill3_active() -> bool:
 		## üstündeki taşıma notu.
 		## Yalnız R'deki varyasyon METEOR ise (Set 2) - faz değişince R butonu Don Nova'yı gösterirken kanalın aktif görseli kalmasın.
 		return BUYUCU_SET_R_VARIATIONS[buyucu_variation_set] == 3 and _buyucu_meteor_channel_active ## (Hortum 2026-10-04'ten beri E'de: is_skill2_active; Don Nova anlık)
-	if GameManager.selected_char_id == VampirMath.CHAR_ID:
-		return _vampir_bats_active
 	return skill3_state == "active"
 
 
@@ -5374,9 +5464,6 @@ func get_skill3_active_fraction() -> float:
 		return 0.0
 	## DÜZELTME (2026-09-24, Lanetli Kafatası): burada Necromancer için "Yarasa Sürüsü açıksa tam dolu" dalı vardı - R artık
 	## 10sn süreli kafatası (standart hesap), Yarasa Sürüsü de tamamen silindi.
-	## Vampir Çocuk'un Kan Yarasaları (toggle) - sabit süre yok, açıkken tam dolu.
-	if GameManager.selected_char_id == VampirMath.CHAR_ID:
-		return 1.0 if _vampir_bats_active else 0.0
 	if skill3_state != "active" or _skill3_duration <= 0.0:
 		return 0.0
 	return clamp(skill3_timer / _skill3_duration, 0.0, 1.0)
@@ -5640,6 +5727,9 @@ func _update_animation(is_moving: bool) -> void:
 	## koşma animasyonunun framelerinden birindeyken görünmeli". Aynı dash_<yön> pozu; klibi olmayan karakterde normal akış sürer.
 	if _talon_dashing and _play_dash_pose(_talon_dash_pose_dir):
 		return
+	## Matthew Şimşek Hücumu (Q, madde 781): atılışta run_<yön> (x2), hedefte punch_<yön> - klip ADI ağdan gider.
+	if _matthew_q_dashing and _play_matthew_q_pose():
+		return
 	## Saldırı, yetenek (spellcast/shrug), hasar (hurt) ve yemek (eat) animasyonları bitene kadar ezilmez
 	## (ön ek listesi: bkz. CharAnim.ACTION_PREFIXES - remote_player.gd ile ortak kural).
 	var current := String(anim.animation)
@@ -5742,7 +5832,7 @@ func _mining_possible() -> bool:
 		return false
 	if _hadime_ghost_active or _hadime_q_active or _reading_ui_active or _paladin_movement_locked or _menu_input_locked or is_chat_typing:
 		return false
-	if is_assasin_dashing or _talon_dashing or is_buyucu_channeling or _buyucu_nova_focus_timer > 0.0 or _melek_ascending() or _knockback_velocity.length() > 20.0:
+	if is_assasin_dashing or _talon_dashing or _matthew_q_dashing or is_buyucu_channeling or _buyucu_nova_focus_timer > 0.0 or _melek_ascending() or _knockback_velocity.length() > 20.0:
 		return false
 	return anim.sprite_frames.has_animation(CharAnim.MINE_ANIM_PREFIX + facing)
 
@@ -6094,7 +6184,7 @@ func set_combat_active(active: bool) -> void:
 			if not active and w.get("continuous_beam") == true and w.has_method("_end_beam"):
 				w._end_beam()
 	if "_necro_active_pets" in self:
-		for p in _necro_active_pets + _necro_army: ## Corvina savaşçı/okçuları + R ordusu
+		for p in _necro_active_pets + _necro_army: ## Morgana savaşçı/okçuları + R ordusu
 			if is_instance_valid(p):
 				p.visible = active
 				p.process_mode = mode
@@ -6130,6 +6220,158 @@ func _apply_meta_upgrades() -> void:
 	cooldown_reduction_percent += MetaUpgrades.bonus("cooldown") ## kullanımda COOLDOWN_REDUCTION_CAP'e kırpılır (get_cooldown_reduction)
 	item_skill_shield_cost_reduction += MetaUpgrades.bonus("skill_cost")
 	shield_pen_percent = minf(1.0, shield_pen_percent + MetaUpgrades.bonus("shield_pen"))
+	## Ruh Ağacı'nın yeni statları (madde 888): kartla aynı alanlar (Sıvışma tavanı dodge_cap'te, XP tavanı GameManager.EXP_GAIN_CAP'te).
+	dodge_chance += MetaUpgrades.bonus("dodge")
+	weapon_range_bonus += MetaUpgrades.bonus("range")
+	exp_gain_percent += MetaUpgrades.bonus("exp_gain")
+	_apply_meta_tree_fx()
+
+
+## ---------------------------------------------------------------- RUH AĞACI ÖZEL ETKİLERİ (madde 888)
+## Değerler meta_upgrades.gd FX'ten (tek yer). Hepsi YEREL oyuncuda çalışır: hasar çarpanı + İlk Kan enemy.gd take_damage'da (vuran makine,
+## ağ yönlendirmesinden önce) meta_tree_hit ile; öldürme etkileri on_enemy_killed + on_enemy_killed_remote'ta; kalkan / can etkileri
+## take_damage / heal / yenilenme yollarında. Kalkan Patlaması'nın itme + sersemletmesi enemy API'siyle host'a kendiliğinden gider.
+var _mt: Dictionary = {} ## alınmış özel etkiler (koşu başında bir kez okunur; her karede kayıt okunmasın)
+var _meta_dmg_mult: float = 1.0 ## Ağır El / Seri El / Cam Top / Ruh Hasadı çarpımı
+var _meta_rage_stacks: int = 0 ## Kızgınlık birikimi
+var _meta_rage_until_msec: int = 0
+var _meta_cheat_death_used: bool = false ## Ölümsüz İrade (koşu başına bir kez)
+var _meta_shield_burst_ready_msec: int = 0 ## Kalkan Patlaması bekleme sonu
+var _meta_breath_ready_msec: int = 0 ## İkinci Nefes bekleme sonu
+var _meta_breath_left: float = 0.0 ## İkinci Nefes: kalan süre (sn)
+var _meta_breath_rate: float = 0.0 ## İkinci Nefes: saniyede yenilenen can
+
+
+func _mt_v(fx: String, key: String) -> float:
+	return MetaUpgrades.fx_value(fx, key)
+
+
+func _apply_meta_tree_fx() -> void:
+	_mt.clear()
+	for fx: String in MetaUpgrades.FX.keys():
+		if MetaUpgrades.has_fx(fx):
+			_mt[fx] = true
+	if _mt.is_empty():
+		return
+	## Saldırı hızı (kalıcı): aralık çarpanı, kartla aynı alan
+	if _mt.has("agir_el"):
+		fire_rate_mult *= 1.0 + _mt_v("agir_el", "atk_speed")
+	if _mt.has("seri_el"):
+		fire_rate_mult *= maxf(0.2, 1.0 - _mt_v("seri_el", "atk_speed"))
+	_meta_dmg_mult = 1.0
+	if _mt.has("agir_el"):
+		_meta_dmg_mult *= 1.0 + _mt_v("agir_el", "dmg")
+	if _mt.has("seri_el"):
+		_meta_dmg_mult *= 1.0 - _mt_v("seri_el", "dmg")
+	if _mt.has("cam_top"):
+		_meta_dmg_mult *= 1.0 + _mt_v("cam_top", "dmg")
+	if _mt.has("ruh_hasadi"):
+		_meta_dmg_mult *= 1.0 - _mt_v("ruh_hasadi", "dmg")
+	## Koşu başı azami can (Dev artı / Cam Top eksi): sonraki kart/eşya canı düz eklenir
+	var hp_mult: float = 1.0 + (_mt_v("dev", "hp") if _mt.has("dev") else 0.0) - (_mt_v("cam_top", "hp") if _mt.has("cam_top") else 0.0)
+	if not is_equal_approx(hp_mult, 1.0):
+		max_health = maxf(1.0, round(max_health * hp_mult))
+		health = max_health
+		health_changed.emit(health, max_health)
+	if _mt.has("dev"):
+		speed_card_percent -= _mt_v("dev", "speed")
+	if _mt.has("kumarbaz"):
+		luck += _mt_v("kumarbaz", "luck")
+	if _mt.has("bilge"):
+		exp_gain_percent += _mt_v("bilge", "exp")
+
+
+## enemy.gd take_damage (vuran makine) çağırır: [yeni miktar, kritik mi]. target_full: hedefin canı tam mı (İlk Kan).
+func meta_tree_hit(amount: float, is_crit: bool, target_full: bool) -> Array:
+	if _mt.is_empty():
+		return [amount, is_crit]
+	var a: float = amount * _meta_dmg_mult
+	if _mt.has("ruh_kilici") and item_shield_max > 0.0 and item_shield_hp >= item_shield_max * _mt_v("ruh_kilici", "shield"):
+		a *= 1.0 + _mt_v("ruh_kilici", "dmg")
+	if _mt.has("ilk_kan") and target_full and not is_crit:
+		is_crit = true
+		a *= ABILITY_BASE_CRIT_DAMAGE + crit_damage_bonus ## yeteneklerin kritik çarpanıyla aynı
+	return [a, is_crit]
+
+
+func _meta_tree_on_kill() -> void:
+	if _mt.has("savas_kalkani") and item_shield_max > 0.0:
+		item_shield_hp = minf(item_shield_max, item_shield_hp + _mt_v("savas_kalkani", "shield"))
+		item_shield_changed.emit(item_shield_hp, item_shield_max)
+	if _mt.has("kizginlik"):
+		var now: int = Time.get_ticks_msec()
+		if now >= _meta_rage_until_msec:
+			_meta_rage_stacks = 0
+		_meta_rage_stacks = mini(int(_mt_v("kizginlik", "stacks")), _meta_rage_stacks + 1)
+		_meta_rage_until_msec = now + int(_mt_v("kizginlik", "time") * 1000.0)
+
+
+## Kızgınlık: weapon.gd _effective_fire_wait her karede okur (enchant_haste_value içinden). Birikim yokken eksi.
+func _meta_rage_haste() -> float:
+	if not _mt.has("kizginlik"):
+		return 0.0
+	if Time.get_ticks_msec() >= _meta_rage_until_msec:
+		return -_mt_v("kizginlik", "base")
+	return float(_meta_rage_stacks) * _mt_v("kizginlik", "atk_speed")
+
+
+## Mana Zırhı (-%40) ve Sabırlı Kalkan (3 sn hasarsız -> x2) kalkan yenilenme çarpanı.
+func _meta_shield_regen_mult() -> float:
+	var m: float = 1.0
+	if _mt.has("mana_zirhi"):
+		m *= 1.0 - _mt_v("mana_zirhi", "regen")
+	if _mt.has("sabirli_kalkan") and float(Time.get_ticks_msec() - _last_damage_taken_at_msec) >= _mt_v("sabirli_kalkan", "delay") * 1000.0:
+		m *= _mt_v("sabirli_kalkan", "mult")
+	return m
+
+
+## Hazine Avcısı: kill_gold.gd credit çağırır.
+func meta_gold_mult() -> float:
+	return 1.0 + _mt_v("hazine_avcisi", "gold") if _mt.has("hazine_avcisi") else 1.0
+
+
+## Kana Susamış: can çalmayla gelen can çarpanı.
+func _meta_lifesteal_mult() -> float:
+	return _mt_v("kana_susamis", "mult") if _mt.has("kana_susamis") else 1.0
+
+
+## Taşan Şifa: dolu cana gelen iyileşme kalkana (kalkan doluysa boşa gider).
+func _meta_overheal(amount: float) -> void:
+	if amount <= 0.0 or not _mt.has("tasan_sifa") or item_shield_max <= 0.0 or item_shield_hp >= item_shield_max:
+		return
+	item_shield_hp = minf(item_shield_max, item_shield_hp + amount)
+	item_shield_changed.emit(item_shield_hp, item_shield_max)
+
+
+## Kalkan Patlaması: kalkanı bitiren darbede yakındaki yaratıkları iter + sersemletir (enemy API istemciden host'a kendisi yönlendirir).
+func _meta_shield_burst() -> void:
+	if not _mt.has("kalkan_patlamasi") or Time.get_ticks_msec() < _meta_shield_burst_ready_msec:
+		return
+	_meta_shield_burst_ready_msec = Time.get_ticks_msec() + int(_mt_v("kalkan_patlamasi", "cd") * 1000.0)
+	var r: float = _mt_v("kalkan_patlamasi", "radius")
+	for e in Enemy.get_enemies_near(get_tree(), global_position, r):
+		if not is_instance_valid(e) or e.get("is_dead") == true:
+			continue
+		var dir: Vector2 = ((e as Node2D).global_position - global_position).normalized()
+		if dir == Vector2.ZERO:
+			dir = Vector2.RIGHT
+		if e.has_method("apply_skill_push"):
+			e.apply_skill_push(dir, _mt_v("kalkan_patlamasi", "push"))
+		if e.has_method("apply_stun"):
+			e.apply_stun(_mt_v("kalkan_patlamasi", "stun"))
+	_spawn_floating_text(Loc.t("Kalkan Patlaması!"), Color(0.55, 0.75, 0.95), true)
+
+
+## İkinci Nefes: can eşiğin altına inince süreli iyileşme başlar (_process_regen ilerletir).
+func _meta_breath_check() -> void:
+	if not _mt.has("ikinci_nefes") or is_dead or _meta_breath_left > 0.0 or Time.get_ticks_msec() < _meta_breath_ready_msec:
+		return
+	if health <= 0.0 or health >= max_health * _mt_v("ikinci_nefes", "hp"):
+		return
+	_meta_breath_ready_msec = Time.get_ticks_msec() + int(_mt_v("ikinci_nefes", "cd") * 1000.0)
+	_meta_breath_left = _mt_v("ikinci_nefes", "time")
+	_meta_breath_rate = max_health * _mt_v("ikinci_nefes", "heal") / maxf(0.1, _meta_breath_left)
+	_spawn_floating_text(Loc.t("İkinci Nefes!"), Color(0.4, 0.9, 0.45), true)
 
 
 ## KARAKTERE ÖZEL BAŞLANGIÇ STATI (Characters.SIGNATURE_STATS, madde 677): Ruh Mağazası ile AYNI alanlara eklenir (stat paneli ve hesaplar
@@ -6201,6 +6443,7 @@ func heal(amount: float, boost: bool = true, src: StringName = &"", quiet: bool 
 	var hp_before: float = health
 	health = min(max_health, health + amount)
 	health_changed.emit(health, max_health)
+	_meta_overheal(hp_before + amount - max_health) ## Ruh Ağacı "Taşan Şifa": taşan can kalkana (madde 888)
 	if src != &"": ## hasar istatistiği: yeteneğin gerçekten bastığı can (bkz. damage_stats.gd)
 		BalanceLogScript.on_gain(String(src), health - hp_before, 0.0)
 	if was_full or quiet or int(round(amount)) <= 0:
@@ -6225,6 +6468,8 @@ func heal(amount: float, boost: bool = true, src: StringName = &"", quiet: bool 
 func heal_shield(amount: float, mirror: bool = true, boost: bool = true, src: StringName = &"") -> void:
 	if is_dead or amount <= 0.0 or item_shield_max <= 0.0 or is_safe_zone_frozen(): ## güvenli alanda hiçbir kaynak kalkan basmaz (madde 325)
 		return
+	if assasin_shield_locked():
+		return ## Assasin Gölge Adımı görünmezliği: hiçbir kaynak (arkadaş, eşya, Kalkan Bağı) kalkanı dolduramaz (madde 774)
 	## bkz. heal() - arkadaştan/Kalkan Bağı yansımasından gelen kalkan boost=false (verenin gücüyle gelir).
 	if boost and mirror:
 		amount *= heal_power_mult()
@@ -6492,7 +6737,7 @@ func _update_balance_windows() -> void:
 	BalanceLogScript.set_window("s:elara_cift_tetik", elara_double_fire_active, true)
 	BalanceLogScript.set_window("s:talon_spin", _talon_weapon_salvo_active, true)
 	BalanceLogScript.set_window("s:talon_ayna", _talon_mirror_form_active, true)
-	BalanceLogScript.set_window("s:assasin_pasif", assasin_guaranteed_crit_active(), false)
+	BalanceLogScript.set_window("s:assasin_pasif", assasin_passive_active(), false)
 	## madde 531: ruhani Adc (10 sn güçlenme), evcil Minik Cadı büyüsü, Hadime hayalet hâli = etki sürerken verilen hasar
 	BalanceLogScript.set_window("s:ruhani_adc", spirit_state == "active" and get_spirit_id() == SpiritualSkillsScript.ADC, false)
 	BalanceLogScript.set_window("s:evcil_slime", _slime_buff_timer > 0.0, false)
@@ -6522,8 +6767,13 @@ func take_redirected_damage(amount: float) -> void:
 	BalanceLogScript.on_util("s:sovalye_bariyer", "ally", amount) ## Shift ipucu "BU OYUNDA": dostlardan üstlenilen hasar
 	var was_dot: bool = _special_dmg_is_dot
 	_special_dmg_is_dot = true
+	_skip_early_softening = true ## dostta zaten yumuşatıldı (madde 854)
 	take_damage(amount, null)
+	_skip_early_softening = false
 	_special_dmg_is_dot = was_dot
+
+
+var _skip_early_softening: bool = false
 
 
 ## PvPvE (Aşama 2, madde 615): rakip oyuncudan gelen hasar (PvpNet._rpc_hit doğruladı, tek vuruş tavanı uygulandı). Normal take_damage yolundan
@@ -6547,7 +6797,9 @@ func take_pvp_damage(amount: float, attacker_peer: int, _is_crit: bool = false) 
 		NetworkManager.toplayici_cancel_local()
 	var was_dot: bool = _special_dmg_is_dot
 	_special_dmg_is_dot = true
+	_skip_early_softening = true ## rakip oyuncu hasarı yumuşatılmaz (madde 854)
 	take_damage(amount, null)
+	_skip_early_softening = false
 	_special_dmg_is_dot = was_dot
 
 
@@ -6555,6 +6807,8 @@ func take_damage(amount: float, source: Node2D = null) -> void:
 	if is_dead or in_limbo or GameManager.run_surrendered: ## ruh hâli: dokunulmaz (madde 438); teslimden sonra da (madde 540)
 		return
 	amount *= Enemy.damage_mult_of(source) ## Gökkuşağı Asası: zayıflatılmış boss/elit az vurur (madde 306; take_special_damage de buradan geçer)
+	if not _skip_early_softening:
+		amount *= GameManager.early_damage_mult() ## madde 854
 	## Debug modu (bkz. GameManager.debug_immortal notu) - sadece BU istemcinin kendi oyuncusu.
 	if GameManager.debug_immortal:
 		return
@@ -6607,6 +6861,10 @@ func take_damage(amount: float, source: Node2D = null) -> void:
 		return
 	if is_assasin_dashing:
 		BalanceLogScript.on_prevented("s:assasin_dash", amount) ## Gölge Hücumu (R) boyunca dokunulmaz
+		return
+	## Matthew "Şimşek Hücumu" (Q, madde 781): atılış + dönüş boyunca dokunulmaz (kullanıcı seçimi).
+	if _matthew_q_dashing:
+		BalanceLogScript.on_prevented("s:matthew_simsek_hucumu", amount)
 		return
 	## Matthew "Elektrik Topu" (E): form boyunca dokunulmaz (sürekli hasar dahil hiçbir şey işlemez).
 	if _matthew_ball_active:
@@ -6687,18 +6945,6 @@ func take_damage(amount: float, source: Node2D = null) -> void:
 				})
 		return
 
-	if matthew_dome_active:
-		# Feda Kalkanı: fully blocks the hit either way - it just eats the
-		# dome's own HP pool instead of health, and pops (with an explosion)
-		# if that pool runs out before the 15s window does.
-		_matthew_dome_absorbed += clampf(amount, 0.0, maxf(matthew_dome_hp, 0.0)) ## patlama payı (madde 356): taşan kısım sayılmaz
-		matthew_dome_hp -= amount
-		BalanceLogScript.on_prevented("s:matthew_kubbe", amount) ## kubbe isabeti her durumda tamamen yutar
-		_spawn_floating_text("%d" % int(round(amount)), Color(1.0, 1.0, 1.0))
-		if matthew_dome_hp <= 0.0:
-			_pop_matthew_dome(true)
-		return
-
 	## Deri Çizme pasifi: hareket halindeyken fazladan sıvışma (bkz.
 	## item_move_dodge_active, _process_item_passives).
 	## DÜZELTME (kullanıcı isteği 2026-09-24 denge turu: "kart veya stat farketmeksizin maksimum %60 olabilsin. Elara'nın
@@ -6759,20 +7005,24 @@ func take_damage(amount: float, source: Node2D = null) -> void:
 	## Ruhani Yetenek "Kalkan Bağı" (F): aktifken +%10 kalkan hasar soğurması (bkz. spiritual_skills.gd
 	## KALKAN_BAGI_ABSORPTION_BONUS) - diğer bonus/penaltı katmanlarıyla AYNI havuza girer.
 	var kalkan_bagi_bonus: float = SpiritualSkillsScript.KALKAN_BAGI_ABSORPTION_BONUS if _kalkan_bagi_active else 0.0
-	var effective_protection: float = clamp(
-		shield_protection - paladin_absorption_penalty + kalkan_bagi_bonus + _evo_absorb_bonus(),
-		0.0, SHIELD_PROTECTION_CAP
-	)
+	var protection_sum: float = shield_protection - paladin_absorption_penalty + kalkan_bagi_bonus + _evo_absorb_bonus()
+	var effective_protection: float = clamp(protection_sum, 0.0, SHIELD_PROTECTION_CAP)
 	## Evrim "Demir İrade" (Şovalye Q): kalkan soğurma sınırını AŞABİLİR - tavandan SONRA eklenir (en fazla %100).
-	effective_protection = minf(1.0, effective_protection + _evo_absorb_over_cap())
+	var evo_over_cap: float = _evo_absorb_over_cap()
+	effective_protection = minf(1.0, effective_protection + evo_over_cap)
+	## Son Kalkan (can %10 altı): +%25 soğurma 3 sn, eşiği aşan darbede pay ağırlıklı (bkz. _last_stand_protection).
+	effective_protection = _last_stand_protection(amount, effective_protection,
+		minf(1.0, clampf(protection_sum + LAST_STAND_ABSORB, 0.0, SHIELD_PROTECTION_CAP) + evo_over_cap))
+	if _mt.has("mana_zirhi"): ## Ruh Ağacı "Mana Zırhı" (madde 888): kalkan hasarın tamamını emer (tavanı aşar)
+		effective_protection = 1.0
 	## Kalkan Bağı: kalkanı biten oyuncu bağlı partnerinin kalkanını kullanır (bkz. _kalkan_bagi_borrow_absorb).
-	if item_shield_hp <= 0.0 and _kalkan_bagi_active:
+	if mana_shield_on and item_shield_hp <= 0.0 and _kalkan_bagi_active:
 		var borrowed: float = _kalkan_bagi_borrow_absorb(amount, effective_protection)
 		if borrowed > 0.0:
 			remaining -= borrowed
 			shield_absorbed_hit = true
 			_spawn_floating_text("%d" % int(round(borrowed)), Color(0.6, 0.85, 1.0))
-	if item_shield_hp > 0 and effective_protection > 0.0:
+	if mana_shield_on and item_shield_hp > 0 and effective_protection > 0.0: ## kapalı mana kalkanı hasar emmez (madde 842)
 		# Shield only ever eats its protection share of the hit - the rest
 		# always reaches health, even with a full shield.
 		## Röntgen lazeri (bkz. take_special_damage "laser"): kalkana normal hasarın _special_dmg_shield_mult katı -
@@ -6805,12 +7055,16 @@ func take_damage(amount: float, source: Node2D = null) -> void:
 		## kopyasıyla zaten oynattı (shield_bubble_hit.gd impact): burada ikinci kez oynatılmaz ve yayınlanmaz; bu makinede
 		## kopya baloncuğa değmediyse (kalkan durumu ağda bir an farklı / alan patlaması) kaynağın yönünde gösterilir.
 		var shield_broke: bool = item_shield_hp <= 0.0 ## kalkanı bitiren darbede efekt çıkmaz
+		if shield_broke:
+			_meta_shield_burst() ## Ruh Ağacı "Kalkan Patlaması" (madde 888; kendi bekleme süresi var)
 		var ranged_hit: bool = ShieldBubbleHitScript.is_ranged_kind(_special_dmg_kind)
 		if ranged_hit:
 			if mana_fx and not shield_broke:
 				mana_fx.ranged_hit_if_missing(impact_angle)
 		elif mana_fx:
 			mana_fx.hit(impact_angle, shield_broke)
+		if overhead_bar != null:
+			overhead_bar.guard_hit() ## koruma konturu parlar (madde 869; uzakta "shield_hit_flash" / shield_bubble_hit.impact)
 		## Uzak oyunculara da (network_manager.gd "shield_hit_flash": with_ring = mana kalkanı darbesi, broke = efekt yok).
 		if NetworkManager.is_multiplayer_active and not ranged_hit:
 			NetworkManager.send_player_vfx(multiplayer.get_unique_id(), "shield_hit_flash", global_position, {
@@ -6832,6 +7086,8 @@ func take_damage(amount: float, source: Node2D = null) -> void:
 	## ile ÇARPIMSAL olarak birleşir, ikisi ayrı kaynaklardan (genel
 	## çarpan / Talon yükleri) geldiği için birbirini EZMEZ.
 	var talon_mult: float = _talon_passive_damage_taken_mult()
+	if _mt.has("kalin_deri"): ## Ruh Ağacı "Kalın Deri" (madde 888): cana gelen vuruş düz azalır, en az 1
+		remaining = maxf(1.0, remaining - _mt_v("kalin_deri", "flat"))
 	var effective_damage: float = max(remaining, 1.0) * damage_taken_mult * talon_mult
 	if talon_mult < 1.0:
 		BalanceLogScript.on_prevented("s:talon_pasif", max(remaining, 1.0) * damage_taken_mult * (1.0 - talon_mult))
@@ -6887,6 +7143,14 @@ func die() -> void:
 		return
 	## Efsun: Küllerinden Doğuş (Ateş Asası Anka Kuşu finali) ölümcül darbeyi bir kez atlatır.
 	if _enchant_cheat_death():
+		return
+	## Ruh Ağacı "Ölümsüz İrade" (madde 888): koşu başına bir kez 1 canla kalır + kısa dokunulmazlık (Zaman Kıran deseni).
+	if _mt.has("olumsuz_irade") and not _meta_cheat_death_used:
+		_meta_cheat_death_used = true
+		health = 1.0
+		_item_invuln_timer = maxf(_item_invuln_timer, _mt_v("olumsuz_irade", "invuln"))
+		health_changed.emit(health, max_health)
+		_spawn_floating_text(Loc.t("Ölümsüz İrade!"), Color(0.94, 0.75, 0.44), true)
 		return
 	CameraShakeScript.add(0.7) ## kamera sarsıntısı: kendi ölümün (bkz. camera_shake.gd)
 	_pvp_report_death() ## 2v2 PvP: ölümü + öldüreni host'a bildir (madde 617); co-op'ta hiçbir şey yapmaz
@@ -7590,12 +7854,17 @@ func on_damage_dealt(amount: float, is_area: bool = false) -> void:
 			var chance_full: float = total_lifesteal * (GameManager.LIFESTEAL_EFFECTIVENESS if is_area else 1.0) * lifesteal_tick_mult
 			if randf() < chance_full:
 				_item_lifesteal_overflow(GameManager.LIFESTEAL_HEAL * heal_power_mult())
+		elif _mt.has("tasan_sifa"): ## Ruh Ağacı "Taşan Şifa": dolu canda can çalma kalkana (madde 888)
+			if randf() < total_lifesteal * (GameManager.LIFESTEAL_EFFECTIVENESS if is_area else 1.0) * lifesteal_tick_mult:
+				_meta_overheal(GameManager.LIFESTEAL_HEAL * heal_power_mult() * _meta_lifesteal_mult())
 		return
 	## KULLANICI İSTEĞİ (2026-09-21): "Can emme bundan sonra alan hasarı vuran skillerde ve silahlarda sadece %33 geçerli
 	## olmalı" - alan hasarı isabetlerinde şans, LIFESTEAL_EFFECTIVENESS ile çarpılır (tek hedefli isabetlerde tam).
 	var chance: float = total_lifesteal * (GameManager.LIFESTEAL_EFFECTIVENESS if is_area else 1.0) * lifesteal_tick_mult
 	if randf() < chance:
-		health = min(max_health, health + GameManager.LIFESTEAL_HEAL * heal_power_mult())
+		var ls_heal: float = GameManager.LIFESTEAL_HEAL * heal_power_mult() * _meta_lifesteal_mult()
+		_meta_overheal(health + ls_heal - max_health)
+		health = min(max_health, health + ls_heal)
 		health_changed.emit(health, max_health)
 
 
@@ -7654,21 +7923,18 @@ func on_xp_collected_extra(extra: int) -> void:
 ## Kullanıcı isteği (2026-09-24 denge turu): geç oyunda AP'nin yarısı bu bedava artıştan geliyordu - 10. seviyeden
 ## SONRAKİ her seviye (11+) yarısını verir (LATE_*). Seviye 2-10 (Kademe 1-2 civarı) birebir aynı kaldı.
 ## 2026-10-14 (kullanıcı: "15 yap", "11 seviyeden sonrası da öyle olsun"): her seviye +15 can (LATE de 15).
-const LEVEL_UP_HEALTH_GAIN := 15.0
-const LEVEL_UP_DAMAGE_GAIN := 2.0
-const LEVEL_UP_LATE_FROM_LEVEL := 11
-const LEVEL_UP_LATE_HEALTH_GAIN := 15.0
-const LEVEL_UP_LATE_DAMAGE_GAIN := 1.0
-
+## 2026-11-19 (kullanıcı): KARAKTER BAŞINA seviye artışı - yukarıdaki sabitler (LEVEL_UP_* ortak 15/2 ve 11+ dilimi) KALDIRILDI; Can / Saldırı Gücü /
+## Can Yenilenmesi artık Characters.LEVEL_GAINS tablosundan, her seviyede aynı miktar (docs/balans/level_basi_stat_ince_ayar.html, madde 789).
 func on_team_leveled_up(new_level: int) -> void:
 	level = new_level
 	max_item_slots = level
-	var late: bool = new_level >= LEVEL_UP_LATE_FROM_LEVEL
-	var health_gain: float = LEVEL_UP_LATE_HEALTH_GAIN if late else LEVEL_UP_HEALTH_GAIN
+	var gains: Dictionary = Characters.get_level_gains(GameManager.selected_char_id)
+	var health_gain: float = float(gains["hp"])
 	max_health += health_gain
 	health += health_gain
 	health_changed.emit(health, max_health)
-	damage_bonus += LEVEL_UP_LATE_DAMAGE_GAIN if late else LEVEL_UP_DAMAGE_GAIN
+	damage_bonus += float(gains["ap"])
+	heal_regen_card_bonus += float(gains["regen"]) ## 5 sn'de +N stat yenilenmesi (kart/eşya/Ruh Mağazası ile aynı birikim)
 	_apply_weapon_bonuses()
 
 
@@ -8001,17 +8267,10 @@ func apply_upgrade(id: String, tier: int = 1) -> void:
 					skill2_timer *= new_cd2 / _skill2_cooldown
 				_skill2_cooldown = new_cd2
 			_rescale_charge_timers(_cdr_before) ## yük dolumları (Korsan E, Assasin E, Şaman Q, Hazel R)
-		"class_melee":
-			## Madde 367: yalnız yakın dövüş silahlarının hasarı (level_special_cards.gd - kartta yazan = uygulanan).
-			melee_card_percent += LevelSpecialCardsScript.gain_value(id, tier)
-			_apply_weapon_bonuses()
-		"class_ranged":
-			ranged_card_percent += LevelSpecialCardsScript.gain_value(id, tier)
-			_apply_weapon_bonuses()
 		_:
 			if LevelSpecialCardsScript.is_trade(id):
 				_apply_trade_card(id, tier)
-	## Madde 379: düz stat kartları + silah türü kartları da bir BEDEL öder (takaslar kendi yolunda ödedi); aynı zemin kuralı (_trade_apply_stat).
+	## Madde 379: PLAIN_COSTS'ta bedeli olan düz stat kartı da BEDEL öder (takaslar kendi yolunda ödedi); aynı zemin kuralı (_trade_apply_stat).
 	if LevelSpecialCardsScript.has_cost(id) and not LevelSpecialCardsScript.is_trade(id):
 		_trade_apply_stat(LevelSpecialCardsScript.cost_stat(id), LevelSpecialCardsScript.cost_value(id, tier), false)
 		_apply_weapon_bonuses() ## saldırı hızı bedeli silahların bekleme süresini etkiler
@@ -8141,11 +8400,17 @@ const SKILL_SHIELD_COST_FLAT := 40.0
 ## kendi kalkanı yetmeyen oyuncu eksik kısmı partnerinin kalkanından karşılar (bkz. _kalkan_bagi_borrow_cost). Bütün
 ## yetenek bedelleri (Q/E/R, Büyücü varyasyonları, Hadime Q'nun saniyelik bedeli) bu iki fonksiyondan geçer - tek yer.
 func _has_enough_ability_shield(cost: float) -> bool:
+	if _mt.has("kan_buyusu"): ## Ruh Ağacı "Kan Büyüsü" (madde 888): bedel candan, 1 canın altına inmez -> hep yeter
+		return true
 	return cost <= 0.0 or item_shield_hp + _kalkan_bagi_borrowable_shield() >= cost
 
 
 func _spend_ability_shield_cost(amount: float) -> void:
 	if amount <= 0.0:
+		return
+	if _mt.has("kan_buyusu"):
+		health = maxf(minf(health, 1.0), health - amount * _mt_v("kan_buyusu", "hp_rate"))
+		health_changed.emit(health, max_health)
 		return
 	var from_own: float = minf(item_shield_hp, amount)
 	if from_own > 0.0:
@@ -8193,7 +8458,7 @@ func _activate_skill2() -> void:
 		## (Necromancer'ın ruh/korsan'ın bomba kontrolleriyle AYNI desen)
 		## tetiklenmeden çıkılıyor.
 		if not _has_enough_ability_shield(skill2_shield_cost):
-			_spawn_floating_text("MANA K. YETERSİZ", Color(0.4, 0.7, 1.0))
+			_spawn_floating_text("MANA YETERSİZ", Color(0.4, 0.7, 1.0))
 			return
 		_spend_ability_shield_cost(skill2_shield_cost)
 	## Kullanıcı isteği: "yetenek kullanıldıktan sonra kalkan yenilenme hızı,
@@ -8317,7 +8582,7 @@ func _activate_skill3() -> void:
 	if skill3_id == 11:
 		var paladin_shield_ratio: float = (item_shield_hp / item_shield_max) if item_shield_max > 0.0 else 0.0
 		if paladin_shield_ratio < 0.20:
-			_spawn_floating_text("MANA K. YETERSİZ (%20)", Color(0.4, 0.7, 1.0))
+			_spawn_floating_text("MANA YETERSİZ (%20)", Color(0.4, 0.7, 1.0))
 			return
 	## (Necromancer E'nin (Kemik Okçusu, id 20) ruh/sınır ön kontrolü _activate_skill2'de - bkz. _necro_can_summon.)
 	## DÜZELTME (bkz. _activate_skill()'teki eşleşen not) - Talon'un Ayna
@@ -8356,12 +8621,18 @@ func _activate_skill3() -> void:
 	## üstündeki AYNI gerekçe, kullanıcı isteği #31) tamamen muaf kalmalı - eskiden Q'da hiç ödemiyordu.
 	## Koruma Baloncuğu (id 11) de kalkan harcamaz (eski Q muafiyeti, 2026-09-25 slot değişimiyle buraya).
 	## Yetenek evrimi (2026-09-28): Elara "Kalkan Tetiği" (Çift Tetik kalkan harcamaz) - bkz. _evo_skill_free.
-	if skill3_id != 9 and skill3_id != 11 and not _evo_skill_free("skill3"):
+	## Vampir Çocuk R (Kan Yarasaları, id 42) bedelsiz (madde 858: can da kalkan da harcamaz). İçeride açılmaz
+	## (_process_vampir hemen bitirip 90 sn beklemeyi boşa harcatırdı).
+	if skill3_id == 42:
+		if is_indoors:
+			return
+	elif skill3_id != 9 and skill3_id != 11 and not _evo_skill_free("skill3"):
 		if not _has_enough_ability_shield(skill3_shield_cost):
-			_spawn_floating_text("MANA K. YETERSİZ", Color(0.4, 0.7, 1.0))
+			_spawn_floating_text("MANA YETERSİZ", Color(0.4, 0.7, 1.0))
 			return
 		_spend_ability_shield_cost(skill3_shield_cost)
-	item_shield_ability_slow_timer = ABILITY_SLOW_DURATION
+	if skill3_id != 42: ## bedelsiz Vampir ultisi kalkan yenilenmesini yavaşlatmaz
+		item_shield_ability_slow_timer = ABILITY_SLOW_DURATION
 	var timing: Dictionary = _skill3_timing_for(skill3_id)
 	_skill3_duration = timing["duration"]
 	_skill3_cooldown = timing["cooldown"] * (1.0 - get_cooldown_reduction()) * get_pet_ult_cd_mult()
@@ -8381,6 +8652,8 @@ func _activate_skill3() -> void:
 		## _activate_skill()'teki eşleşen düzeltme (Kalkan Sıçraması artık
 		## orada).
 		31: _skill_elara_double_fire()
+		## Vampir Çocuk ULTİ - Kan Yarasaları.
+		42: _vampir_start_bats()
 		## DÜZELTME (kullanıcı isteği: "Assasin çocuğun R si ile Q skillinin
 		## yerini değiştir") - Gölge Adımı (id 30) artık Q'da (bkz.
 		## _activate_skill()), Gölge Hücumu (id 16) buraya taşındı.
@@ -8466,6 +8739,10 @@ func _end_skill3_effects() -> void:
 		48:
 			if _hadime_nightmare_active:
 				_end_hadime_nightmare()
+		## Vampir Kan Yarasaları (id 42): 20 sn dolunca / erken bitişte sürü dağılır.
+		42:
+			if _vampir_bats_active:
+				_vampir_stop_bats()
 		## Shaman Elemental Golem (id 49) 20 sn dolunca / erken iptalde insan formuna döner.
 		49:
 			if _shaman_golem_active:
@@ -8496,7 +8773,7 @@ func _activate_skill() -> void:
 	## Vampir Çocuk Q'su (Kan Emme, id 40): hedef yoksa hiç tetiklenmez, bekleme süresine girmez (Korsan'ın "BOMBA YOK" deseni).
 	## Kullanıcı isteği (2026-10-01): "vampir çocuğun Q su candan değil diğer karakterlerdeki gibi kalkandan harcasın" - o tarihte
 	## maksimum canın %4'ü yerine standart Q (temel) kalkan tarifesine geçti; 2026-10-06: "Q sunun kalkan bedelini kaldır" - artık
-	## hiçbir bedel yok (aşağıdaki kalkan bedeli bloğunda id 40 muaf). E (Yarasa Formu) ve R (Kan Yarasaları) can harcamaya devam eder.
+	## hiçbir bedel yok (aşağıdaki kalkan bedeli bloğunda id 40 muaf). E (Yarasa Formu) can harcamaya devam eder (R 2026-11-30'dan beri bedelsiz, madde 858).
 	if char_id == 40 and _vampir_q_targets().is_empty():
 		_spawn_floating_text("HEDEF YOK", Color(1.0, 0.4, 0.4))
 		return
@@ -8571,7 +8848,7 @@ func _activate_skill() -> void:
 	## bedelsizdi, şimdi Q'ya taşındığı için AYNI muafiyet burada.
 	## (Vampir Çocuk Q'su id 40: 2026-10-01'den beri standart kalkan tarifesini öder; 2026-10-06'da "kalkan bedelini kaldır" ile muaf
 	## yapılmıştı; kullanıcı isteği 2026-10-08: "Q su kalkan harcasın" - bedel GERİ GELDİ, karşılığında Kan Kalkanı evrimi 2x güçlendi ve
-	## Q 3 yerine 4 yaratığın kanını emiyor. Muaf listesinde id 40 YOK; yetersiz kalkanda "MANA K. YETERSİZ" ile hiç tetiklenmez.)
+	## Q 3 yerine 4 yaratığın kanını emiyor. Muaf listesinde id 40 YOK; yetersiz kalkanda "MANA YETERSİZ" ile hiç tetiklenmez.)
 	## DÜZELTME (kullanıcı isteği 2026-09-22: "Korsanın Q'sunun... mana bedelini de kaldır") - Patlat (id 18)
 	## artık hiç kalkan harcamıyor (bekleme süresi de kaldırıldı, bkz. SKILL_TIMING[18]).
 	## Şovalye'nin yeni Q'su (Kalkan Yenileme + Kışkırtma, id 45) eski E'deki muafiyetini korur: kalkan YENİLEYEN bir
@@ -8588,7 +8865,7 @@ func _activate_skill() -> void:
 		## tetiklenmeden çıkılıyor (yukarıdaki ruh/bomba kontrolleriyle AYNI
 		## desen).
 		if not _has_enough_ability_shield(skill_shield_cost):
-			_spawn_floating_text("MANA K. YETERSİZ", Color(0.4, 0.7, 1.0))
+			_spawn_floating_text("MANA YETERSİZ", Color(0.4, 0.7, 1.0))
 			return
 		_spend_ability_shield_cost(skill_shield_cost)
 	## bkz. _activate_skill2() üstündeki aynı yorum - ulti kullanımı da
@@ -9476,7 +9753,7 @@ func _buyucu_try_activate_variation() -> void:
 	var skill2_shield_cost: float = (item_shield_max * SKILL2_SHIELD_COST_PERCENT_OF_MAX + SKILL2_SHIELD_COST_FLAT) * (1.0 - item_skill_shield_cost_reduction) \
 			* _buyucu_shield_cost_mult(buyucu_variation)
 	if not _has_enough_ability_shield(skill2_shield_cost):
-		_spawn_floating_text("MANA K. YETERSİZ", Color(0.4, 0.7, 1.0))
+		_spawn_floating_text("MANA YETERSİZ", Color(0.4, 0.7, 1.0))
 		return
 	_spend_ability_shield_cost(skill2_shield_cost)
 	item_shield_ability_slow_timer = ABILITY_SLOW_DURATION
@@ -9506,7 +9783,7 @@ func _buyucu_try_activate_variation_r() -> void:
 			* _buyucu_shield_cost_mult(variation)
 	if skill3_shield_cost > 0.0:
 		if not _has_enough_ability_shield(skill3_shield_cost):
-			_spawn_floating_text("MANA K. YETERSİZ", Color(0.4, 0.7, 1.0))
+			_spawn_floating_text("MANA YETERSİZ", Color(0.4, 0.7, 1.0))
 			return
 		_spend_ability_shield_cost(skill3_shield_cost)
 	item_shield_ability_slow_timer = ABILITY_SLOW_DURATION ## bedelsiz yeteneklerde de (Q'nun _activate_skill'deki notu)
@@ -10169,6 +10446,7 @@ func _end_paladin_ulti() -> void:
 ## client'ında _process_damage_redirect_range_check ile ayrıca kapanır.
 const PALADIN_BARRIER_CAST_RADIUS := 280.0
 const PALADIN_BARRIER_REDIRECT_PERCENT := 0.30
+const PALADIN_BARRIER_DAMAGE_REDUCTION := 0.30 ## E aktifken Şovalye'nin aldığı tüm hasar (emdikleri dahil) %30 az
 const PALADIN_BARRIER_DURATION := 15.0
 
 var _barrier_buffed_allies: Array = []
@@ -10222,6 +10500,12 @@ func _skill_paladin_barrier() -> void:
 			continue
 		_apply_damage_redirect_to_ally(ally, redirect, barrier_duration)
 		_barrier_buffed_allies.append(ally)
+	## Evrim "Öfkeli Siper": aktifken +%20 saldırı gücü (silah + yetenek hasarı). Eklenen miktar tutulur, bitişte aynısı geri alınır.
+	_sovalye_e_ap_revert()
+	if has_evo("sovalye_e3"):
+		_sovalye_e_ap_bonus = damage_bonus * EVO_SOVALYE_E_DAMAGE_BONUS
+		damage_bonus += _sovalye_e_ap_bonus
+		_apply_weapon_bonuses()
 	## Evrim "Koruyucu Adım": aktifken +%20 hareket hızı (bitişte _end_paladin_barrier sıfırlar).
 	if has_evo("sovalye_e4"):
 		skill2_speed_multiplier = EVO_SOVALYE_E_MOVE_MULT
@@ -10235,12 +10519,23 @@ func _skill_paladin_barrier() -> void:
 	_play_skill_sfx("sovalye_barrier")
 
 
+var _sovalye_e_ap_bonus: float = 0.0
+
+
+func _sovalye_e_ap_revert() -> void:
+	if _sovalye_e_ap_bonus != 0.0:
+		damage_bonus -= _sovalye_e_ap_bonus
+		_sovalye_e_ap_bonus = 0.0
+		_apply_weapon_bonuses()
+
+
 func _end_paladin_barrier() -> void:
 	for ally in _barrier_buffed_allies:
 		if is_instance_valid(ally):
 			_apply_damage_redirect_to_ally(ally, 0.0, 0.0)
 	_barrier_buffed_allies.clear()
 	paladin_guard_active = false
+	_sovalye_e_ap_revert()
 	_refresh_paladin_guard_visual()
 	if has_evo("sovalye_e4"):
 		skill2_speed_multiplier = 1.0
@@ -10330,7 +10625,21 @@ func flash_paladin_barrier(attacker: Node2D = null) -> void:
 ## (PALADIN_ULTI_SHIELD_COST_MULT), cana hiç dokunmaz - "biri dış kalkana
 ## 100 vurursa normal kalkana 10 yansıyacak" isteğinin karşılığı.
 func take_paladin_barrier_damage(amount: float, attacker: Node2D = null) -> void:
-	if is_dead or not paladin_zone_active or in_limbo:
+	if is_dead or not paladin_zone_active:
+		return
+	## Sahip level/pazar/sandık menüsündeyken (ruh hâli, player düğümü DISABLED: _process_paladin_ulti çalışmaz, kalkan yenilenmez) kubbe
+	## yine de hasar alır ve kalkan tükenince KIRILIR (2026-12-02: eskiden hasarsızdı -> Şovalye menüde bekleyerek kubbeyi sonsuza kadar tutardı).
+	## Yalnız kalkana işler; pasif/yansıtma/ses kancaları atlanır (sahip donuk).
+	if in_limbo:
+		## Kubbenin içinde menüde OLMAYAN (canlı) kimse yoksa koruyacak kimse de yok: kubbe duvar olarak durur ama hasar almaz
+		## (kullanıcı 2026-12-02: içerdekiler de level ekranındaysa kalkana agro/hasar gelmesin). İçeride bir dost oynuyorsa normal hasar.
+		if not _paladin_dome_has_active_occupant():
+			return
+		amount *= Enemy.damage_mult_of(attacker)
+		item_shield_hp = max(0.0, item_shield_hp - amount * PALADIN_ULTI_SHIELD_COST_MULT)
+		item_shield_changed.emit(item_shield_hp, item_shield_max)
+		if item_shield_hp <= 0.0:
+			_cancel_paladin_ulti_early() ## kırılma patlaması + bekleme süresi (normal kırılmayla aynı yol)
 		return
 	amount *= Enemy.damage_mult_of(attacker)
 	## Evrim "Yansıtan Kubbe": kalkana vuran yaratık Şovalye'nin AZAMİ kalkanının %10'u kadar hasar alır (2026-10-10; eskiden vurduğu hasarın %50'si).
@@ -10363,6 +10672,21 @@ func take_paladin_barrier_damage(amount: float, attacker: Node2D = null) -> void
 		_paladin_barrier_dmg_display_accum -= shown
 	_play_paladin_barrier_hit_sound()
 	flash_paladin_barrier(attacker)
+
+
+## Kubbenin (elips) içinde, menüde (ruh hâli) olmayan, canlı ve yaralı-yatmayan başka bir oyuncu var mı? (yerel + uzak kuklalar; sahip hariç)
+func _paladin_dome_has_active_occupant() -> bool:
+	var tree := get_tree()
+	if tree == null:
+		return false
+	for n in tree.get_nodes_in_group("player") + tree.get_nodes_in_group("remote_players"):
+		if n == self or not (n is Node2D) or not is_instance_valid(n):
+			continue
+		if n.get("is_dead") == true or n.get("is_downed") == true or n.get("in_limbo") == true:
+			continue
+		if PaladinDome.contains(global_position, paladin_zone_radius, (n as Node2D).global_position):
+			return true
+	return false
 
 
 ## Şovalye R bariyerine her vuruşta 5 boğuk/derin sesten (kullanıcı dosyası "şovalye adam ulti hasar alma", 8 sn'lik
@@ -10509,11 +10833,11 @@ func _skill_sovalye_taunt() -> void:
 
 
 ## ---------- Elara: Yay + Gerçek Hasar (Q) + Sıvışma (E, dash) + Çift Tetik (R) - 2026-11-12'de Q/E takas edildi (dash'ler E'de) ----------
-## Pasif: seviye başına %1 saldırı hızı, en fazla %30 (30. seviyede sınır; bkz. _elara_passive_
+## Pasif: seviye başına %1 saldırı hızı, en fazla %40 (40. seviyede sınır; bkz. _elara_passive_
 ## fire_rate_mult - _apply_weapon_bonuses_to içinde fire_rate_mult'a çarpan
 ## olarak uygulanıyor, ayrıca her level_up()'ta tazeleniyor).
 const ELARA_PASSIVE_ATK_SPEED_PER_LEVEL := 0.01
-const ELARA_PASSIVE_ATK_SPEED_CAP := 0.3
+const ELARA_PASSIVE_ATK_SPEED_CAP := 0.4
 
 ## R - Çift Tetik: 25sn boyunca tüm silahlar saldırı başına 2 kez ateşleniyor
 ## ama her atış sadece %60 hasar veriyor (bkz. weapon.gd _player_flag ile
@@ -10555,6 +10879,19 @@ func _skill_elara_double_fire() -> void:
 	if has_evo("elara_rf") and item_shield_max > 0.0:
 		heal_shield(item_shield_max - item_shield_hp, true, true, &"s:elara_cift_tetik")
 		_play_and_broadcast_skill_fx(FxEvoShieldRefillScene)
+	_elara_ready_weapons()
+
+
+## Kullanıcı isteği (2026-11-30, madde 773): Q (Gerçek Hasar) / R (Çift Tetik) basılınca şarjörler anında dolar ve saldırı
+## bekleme süresi sıfırlanır - silahlar hemen ateşler. Bayrak / bonuslar ÖNCEDEN yazılmış olmalı (sıfırlama güncel aralığı okur).
+func _elara_ready_weapons() -> void:
+	for w in owned_weapon_nodes:
+		if not is_instance_valid(w):
+			continue
+		if w.has_method("refill_magazine"):
+			w.call("refill_magazine") ## önce dolum: reset_attack_cooldown doldururken hiçbir şey yapmaz
+		if w.has_method("reset_attack_cooldown"):
+			w.call("reset_attack_cooldown")
 
 
 func _end_elara_double_fire() -> void:
@@ -10572,6 +10909,7 @@ func _skill_elara_true_damage() -> void:
 	## fx_elara_true sahnesi (vektör nişangâh + lazerler) kaldırıldı; sesi (yay_fire_1) korunuyor.
 	ElaraFx.ensure_driver(self)
 	_play_networked_sound("res://assets/audio/yay_fire_1.mp3", randf_range(1.05, 1.18))
+	_elara_ready_weapons()
 
 
 ## Kullanıcı isteği (2026-09-22): "Elaranın Q yeteneği artık dash atmak yerine azalarak kaybolacak şekilde 3
@@ -10824,27 +11162,54 @@ func get_assasin_dash2_max_charges() -> int:
 ## E (Şahin Hamlesi, _try_assasin_dash2), Q (Gölge Adımı, _activate_skill) ve R (Gölge Hücumu, _activate_skill3) kullanılınca sayaç 3 sn'ye kurulur
 ## (her kullanım yeniler); sayaç oyun süresiyle (delta) azalır, duraklatmada akmaz. Süre boyunca silah vuruşları (weapon.gd _passive_guaranteed_crit)
 ## ve yetenek vuruşları (_roll_ability_crit) kesin kritik olur. Tamamen yerel: vuruşu atan taraf kritiği kendi hesaplıyor (silah/yetenek sahibi).
-const ASSASIN_PASSIVE_CRIT_DURATION := 3.0
-var _assasin_crit_timer: float = 0.0
+## REWORK (kullanıcı isteği 2026-11-16, madde 770): "her skill kullandığında %30 kritik şansı %15 hareket hızı kazansın ve birimlerin içinden
+## geçebilsin" - garantili kritik KALKTI. Süre boyunca: silah (weapon.gd _passive_crit_bonus) + yetenek (_roll_ability_crit) kritik şansına +%30
+## (toplanır), hareket hızına +%15 (get_effective_move_speed toplamı), yaratıkların VE arkadaşların içinden geçer (_block_movement_into_enemies /
+## _block_movement_into_players erken çıkış + is_ghost_now -> host'un yaratıkları itmesin; uzak kukla main.gd extra["asa_gh"]). Süre 3 sn AYNI
+## (kullanıcı süre söylemedi). Tetikleyiciler değişmedi (E/Q/R, her kullanım yeniler).
+const ASSASIN_PASSIVE_DURATION := 3.0
+const ASSASIN_PASSIVE_CRIT_CHANCE := 0.30
+const ASSASIN_PASSIVE_MOVE_SPEED := 0.15
+var _assasin_passive_timer: float = 0.0
 
 
 func _assasin_passive_on_skill_used() -> void:
 	if GameManager.selected_char_id == 5: ## Assasin (roster 5) - kimlik yetenek id'sinden değil roster'dan (yuvalar değişince id yuvası da değişir)
-		_assasin_crit_timer = ASSASIN_PASSIVE_CRIT_DURATION
-		## Görsel (kullanıcı isteği 2026-10-16: "pasifin varlığı hiç belli olmuyor"): tetiklenme parlaması + süre boyunca kırmızı dış hat
+		_assasin_passive_timer = ASSASIN_PASSIVE_DURATION
+		## Görsel "Gölge Yankısı" (madde 770; eski kırmızı dış hat madde 183): gövdenin iki yanında titreşen kırmızı gölge kopyaları
 		## (assasin_passive_fx.gd); diğer oyunculara "assasin_passive" (güvenilir) ile AYNI süre gider.
-		AssasinUltFxScript.trigger_passive(self, ASSASIN_PASSIVE_CRIT_DURATION)
-		if NetworkManager.is_multiplayer_active:
-			NetworkManager.send_player_vfx(multiplayer.get_unique_id(), "assasin_passive", global_position, {"t": ASSASIN_PASSIVE_CRIT_DURATION})
+		_assasin_passive_fx_for(ASSASIN_PASSIVE_DURATION)
 
 
-func assasin_guaranteed_crit_active() -> bool:
-	return _assasin_crit_timer > 0.0 and GameManager.selected_char_id == 5
+## Pasif görselini en az `duration` sn açık tut (kısaltmaz - assasin_passive_fx.gd refresh) + diğer oyunculara aynı süre.
+## cap=true: görseli EN FAZLA `duration` sn'ye indir (görünmezlik erken bitince - "Kesintisiz Uzmanlık").
+func _assasin_passive_fx_for(duration: float, cap: bool = false) -> void:
+	if cap:
+		AssasinUltFxScript.cap_passive(self, duration)
+	else:
+		AssasinUltFxScript.trigger_passive(self, duration)
+	if NetworkManager.is_multiplayer_active:
+		NetworkManager.send_player_vfx(multiplayer.get_unique_id(), "assasin_passive", global_position, {"t": duration, "cap": cap})
+
+
+func assasin_passive_active() -> bool:
+	if GameManager.selected_char_id != 5:
+		return false
+	## "Kesintisiz Uzmanlık" (assasin_q3, madde 775): görünmez olduğun sürece pasif hep açık (kritik / hız / birimlerden geçme).
+	return _assasin_passive_timer > 0.0 or (has_evo("assasin_q3") and _assasin_invis_active())
+
+
+func assasin_passive_crit_bonus() -> float:
+	return ASSASIN_PASSIVE_CRIT_CHANCE if assasin_passive_active() else 0.0
+
+
+func _assasin_passive_speed_bonus() -> float:
+	return ASSASIN_PASSIVE_MOVE_SPEED if assasin_passive_active() else 0.0
 
 
 func _process_assasin_dash2_charges(delta: float) -> void:
-	if _assasin_crit_timer > 0.0:
-		_assasin_crit_timer = maxf(0.0, _assasin_crit_timer - delta)
+	if _assasin_passive_timer > 0.0:
+		_assasin_passive_timer = maxf(0.0, _assasin_passive_timer - delta)
 	## 2026-11-12: dash yetenekleri E'ye taşındı - Şahin Hamlesi (id 5) E'de ("dash2" adları eski E yuvasından kalma, 09-30'da Q'ya gitmişti).
 	if GameManager.selected_char_id != 5:
 		return
@@ -10914,7 +11279,7 @@ func _assasin_dash2_execute() -> void:
 	var dash_dir: Vector2 = Vector2(cos(snapped_angle), sin(snapped_angle))
 
 	var start_pos: Vector2 = global_position
-	var end_pos: Vector2 = start_pos + dash_dir * ASSASIN_DASH2_DISTANCE
+	var end_pos: Vector2 = IslandSafety.safe_dash_end(start_pos, start_pos + dash_dir * ASSASIN_DASH2_DISTANCE)
 
 	var total_damage: float = 0.0
 	for w: Node in owned_weapon_nodes:
@@ -11367,6 +11732,7 @@ func _skill_oakley_vines() -> void:
 			vine_evo["boss_slow"] = EVO_OAKLEY_E_BOSS_SLOW
 		if has_evo("oakley_ef"):
 			vine_evo["vuln"] = EVO_OAKLEY_E_VULN
+	var vine_damaged: Dictionary = {} ## madde 861: bu kullanımın sarmaşıkları paylaşır, hedef başına tek hasar
 	for i in range(vine_count):
 		var vine := Node2D.new()
 		vine.set_script(preload("res://scripts/oakley_vine.gd"))
@@ -11378,7 +11744,7 @@ func _skill_oakley_vines() -> void:
 		LimboScript.own(vine, LimboScript.local_peer()) ## ruh hâli (madde 438): sahibi menüdeyken donsun (limbo.gd)
 		vine.position = global_position + preload("res://scripts/oakley_vine.gd").CASTER_FEET_OFFSET 				+ Vector2.RIGHT.rotated(float(i) * TAU / float(vine_count) + 0.5) * 16.0
 		get_tree().current_scene.add_child(vine)
-		vine.call("setup", damage_bonus, vine_evo)
+		vine.call("setup", damage_bonus, vine_evo, vine_damaged)
 		if NetworkManager.is_multiplayer_active:
 			_oakley_vine_id_counter += 1
 			var vine_id: String = "%d_%d" % [multiplayer.get_unique_id(), _oakley_vine_id_counter]
@@ -11396,7 +11762,7 @@ func _skill_oakley_vines() -> void:
 ## Oakley: Arı Sürüsü (Q, skill id 33). İKİNCİ TASARIM (kullanıcı isteği 2026-09-25): sabit alan yerine Oakley'yi takip eden
 ## minik arılar yaklaşan yaratıkları sokup zehirler ve geri iter - bütün mantık/görsel fx_oakley_bee_guard.gd'de. Sahne
 ## _play_and_broadcast_skill_fx ile hem burada hem diğer oyunculardaki kuklada kurulur; hedef/hasar sadece bu (kaster)
-## kopyada, sokmalar "oakley_bee_sting" yayınıyla uzak kopyalara da görünür.
+## kopyada (yaratık üstünde sokma efekti yok).
 const FxOakleyBeeGuardScene := preload("res://scenes/fx_oakley_bee_guard.tscn")
 
 func _skill_oakley_bee_swarm() -> void:
@@ -11963,7 +12329,6 @@ const FxMatthewFormBurstScene := preload("res://scenes/fx_matthew_form_burst.tsc
 const FxMatthewShieldCastScene := preload("res://scenes/fx_matthew_shield_cast.tscn")
 const FxMatthewNovaScene := preload("res://scenes/fx_matthew_nova.tscn")
 const FxMatthewBallScene := preload("res://scenes/fx_matthew_ball.tscn")
-const FxMatthewLightningShieldScene := preload("res://scenes/fx_matthew_lightning_shield.tscn")
 const MatthewTrailScript := preload("res://scripts/fx_matthew_trail.gd")
 const MATTHEW_HIT_SOUND := "res://assets/audio/matthew_fox_impact.wav"
 
@@ -11974,10 +12339,11 @@ var _matthew_trail_scan_timer: float = 0.0
 var _matthew_ball_active: bool = false
 var _matthew_ball_fx: Node2D = null
 var _matthew_ball_cooldowns: Dictionary = {} ## yaratık instance_id -> yeniden vurulabilmesine kalan sn
+var _matthew_ball_speed_stacks: Array = [] ## madde 787 2. tur: topun her isabetinin hız yığını (kalan sn; bkz. MatthewLightning.add_ball_speed_stack)
 var _matthew_hit_sfx_msec: int = 0
-var matthew_dome_max: float = 0.0 ## kalkanın açılıştaki kapasitesi (parıltı oranı için)
-var _matthew_dome_absorbed: float = 0.0 ## kalkanın bu açılışta emdiği hasar (en çok kapasite) - patlamayı büyütür (madde 356)
 var _matthew_burst_until_msec: int = 0 ## patlama parıltısının bittiği an (Time.get_ticks_msec)
+var _matthew_ult_charge: float = 0.0 ## madde 787: R açıkken gidilen yoldan biriken patlama payı (SG oranı, TAVANSIZ; 1,0 = +%100)
+var _matthew_ult_last_pos: Vector2 = Vector2.ZERO ## şarj için önceki karenin konumu - patlamanın SG payını büyütür
 
 
 func _is_matthew() -> bool:
@@ -12044,11 +12410,17 @@ func _process_matthew_form(delta: float) -> void:
 
 ## ---------- Pasif: Yıldırım Hızı (hayattayken her fizik karesi - bkz. _passive_matthew) ----------
 func _process_matthew_lightning(delta: float) -> void:
-	var moving: bool = velocity.length() > MatthewLightning.MOVING_SPEED
+	## Q atılışı (tween, velocity 0) da hareket sayılır: birikim sürer, hayalet izi açık kalır (madde 781).
+	var moving: bool = velocity.length() > MatthewLightning.MOVING_SPEED or _matthew_q_dashing
 	_matthew_momentum = MatthewLightning.step_momentum(_matthew_momentum, moving, delta)
+	## R şarjı (madde 787, 2. tur): ulti (Plazma Yükü) açıkken GİDİLEN YOL tavansız birikir - gerçek yer değiştirmeden (Q atılışı tween'i
+	## ve E topu da sayılır; ışınlanma ve Cadı süpürgesinde yolcu olarak taşınmak sayılmaz). r1 "Yüksek Gerilim" x1,5.
+	if matthew_dome_active and cadi_ride_host_peer == 0:
+		_matthew_ult_charge += MatthewLightning.charge_gain(global_position.distance_to(_matthew_ult_last_pos), has_evo("matthew_r1"))
+	_matthew_ult_last_pos = global_position
 	_matthew_refresh_move_percent()
 	if not is_instance_valid(_matthew_trail):
-		_matthew_trail = Node.new()
+		_matthew_trail = Node2D.new()
 		_matthew_trail.set_script(MatthewTrailScript)
 		add_child(_matthew_trail)
 	_matthew_trail.set("level", MatthewLightning.trail_level(_matthew_momentum, moving))
@@ -12058,7 +12430,8 @@ func _process_matthew_lightning(delta: float) -> void:
 	_matthew_update_glow()
 
 
-## Güçlenmiş iz (tam hız): ize değen yaratık 1 sn sersemler + %80 AP, aynı yaratık 3 sn'de bir. Kare başı değil, 0,1 sn'de bir;
+## Güçlenmiş iz (tam hız): HAYALET İZİNE (kopyaların gövde ortaları, madde 781 - kullanıcı seçimi) değen yaratık 1 sn sersemler + %80 AP,
+## aynı yaratık 3 sn'de bir. Kare başı değil, 0,1 sn'de bir;
 ## izin sınır kutusu için tek EnemyQuery sorgusu (her karede "enemies" taraması yok).
 func _matthew_trail_scan(delta: float) -> void:
 	_matthew_trail_scan_timer -= delta
@@ -12097,49 +12470,183 @@ func _matthew_trail_scan(delta: float) -> void:
 
 
 ## ---------- Q: Şimşek Hücumu (id 43) ----------
-## Eski Köpek Hücumu'nun kuralları AYNEN (Matthew'e o an en yakın, görüşteki hedefler sırayla; %110 AP; evrimler q1-qf aynı) -
-## köpek hedefe atılmak yerine Matthew'dan hedefe şimşek çakar. Köpek gerekmediği için "YARATIK YOK" hali de yok.
+## madde 781 (kullanıcı 2026-11-17: "matthew Q yeteneğini kullandığında elektrik atmak yerine kendisi hızlı bir şekilde giderek vurup ana
+## konumuna geri dönmeli. bu esnada pasifinin hız çizgileri de görünmeli" + seçimler: "sırayla hepsine, sonra dön", "atılırken hasar almasın").
+## Hedef kuralı eskisi gibi (görüşteki en yakın 6 yaratık, Fırtına Zinciri ile 10; her adımda yeniden seçilir; %110 AP; q1 itme, q3 hasar).
+## Fark: Matthew her hedefin yanına Q_DASH_SPEED ile ATILIR (run_<yön> pozu), punch_<yön> klibiyle (kullanıcının yumruk sayfası,
+## assets/characters/matthew/sheets/punch.png - strike_ KAZMA sallama klibi, ona dokunulmadı) vurur, son hedeften sonra cast noktasına
+## döner. Arama HER ZAMAN cast noktasından (origin) ölçülür - Assasin Gölge Hücumu'ndaki "zincir haritada yürür" hatası olmasın.
+## Atılış boyunca: dokunulmaz (take_damage), hareket girdisi + yetenek tuşları kilitli, pasif "hareket ediyor" sayılır (hayalet izi
+## ölçülen hızdan uzar - fx_matthew_trail.gd). Ağ: konum durum paketiyle, klip ADI cur_anim ile gider; isabet kıvılcımı _evo_world_fx.
+var _matthew_q_dashing: bool = false
+var _matthew_q_pose: String = "" ## o an zorlanan klip ("run_<yön>" atılış / "punch_<yön>" vuruş)
+var _matthew_q_cam: Array = [] ## [yumuşatma açık mıydı, eski hız] - atılış boyunca kamera yumuşar (Assasin R ile aynı neden)
+var _matthew_q_glow_end_msec: int = 0 ## atılış bitince sarı parıltının söndüğü an (bkz. _matthew_glow_level)
+
+
 func _skill_matthew_lightning_strike() -> void:
-	_matthew_bolt_sequence()
+	if _matthew_q_dashing:
+		return
+	_matthew_dash_sequence()
 
 
-func _matthew_bolt_sequence() -> void:
+func is_matthew_q_dashing() -> bool:
+	return _matthew_q_dashing
+
+
+## Sıradaki hedef: cast noktasındaki (origin) KENDİ görüş elipsinde (sisle aynı formül + VisionFog.can_target), henüz vurulmamış,
+## origin'e en yakın yaratık.
+func _matthew_q_next_target(origin: Vector2, already_hit: Dictionary) -> Node2D:
+	var r: float = VisionFogScript.current_radius(get_tree())
+	var best: Node2D = null
+	var best_d: float = INF
+	for e: Node in get_tree().get_nodes_in_group("enemies"):
+		if already_hit.has(e.get_instance_id()) or not _matthew_enemy_ok(e):
+			continue
+		var ep: Vector2 = (e as Node2D).global_position
+		if VisionFogScript.normalized_distance(ep - origin, r, VisionFogScript.VISION_WIDTH_SCALE) > 1.0:
+			continue
+		var d: float = origin.distance_squared_to(ep)
+		if d < best_d:
+			best_d = d
+			best = e as Node2D
+	return best
+
+
+func _matthew_q_alive() -> bool:
+	return is_inside_tree() and not is_dead and not is_downed
+
+
+func _matthew_dash_sequence() -> void:
 	var hit_damage: float = damage_bonus * MATTHEW_FOX_STRIKE_DAMAGE_RATIO * (EVO_MATTHEW_Q_DAMAGE_MULT if has_evo("matthew_q3") else 1.0)
 	var max_targets: int = EVO_MATTHEW_Q_TARGETS if has_evo("matthew_qf") else MATTHEW_FOX_STRIKE_MAX_TARGETS
+	var origin: Vector2 = global_position
 	var already_hit: Dictionary = {}
-	var hits: int = 0
-	while hits < max_targets:
-		if not is_inside_tree() or is_dead or is_downed:
-			return
-		## Her çakışta yeniden seçilir: ölen/uzaklaşan hedefin yerine sıradaki geçer (eski sekansla aynı kural).
-		var e: Node2D = _matthew_fox_next_target(already_hit)
-		if e == null:
-			break
-		already_hit[e.get_instance_id()] = true
-		var target_pos: Vector2 = e.global_position + Vector2(0.0, -8.0)
-		var body: Vector2 = _matthew_body_center()
-		var from: Vector2 = body + (target_pos - body).limit_length(5.0)
-		var span: Vector2 = target_pos - from
-		_evo_world_fx(FxMatthewBoltScene, from, maxf(span.length(), 6.0), span.angle())
-		var is_crit: bool = _roll_ability_crit()
-		BalanceLogScript.tag(&"s:matthew_simsek_hucumu")
-		e.call("take_damage", _apply_ability_crit(hit_damage, is_crit), is_crit, 0.0, true)
-		hits += 1
-		## Evrim "Savuran Şimşek" (q1): vurulan yaratık Matthew'dan uzağa itilir.
-		if has_evo("matthew_q1") and e.has_method("apply_skill_push"):
-			var away: Vector2 = e.global_position - global_position
-			e.call("apply_skill_push", away.normalized() if away.length() > 1.0 else _facing_to_vector(facing), MATTHEW_FOX_STRIKE_PUSH_DISTANCE)
-		_evo_world_fx(FxMatthewSparkScene, target_pos)
-		_play_networked_sound(MATTHEW_HIT_SOUND, randf_range(1.15, 1.4), -5.0)
-		await get_tree().create_timer(MatthewLightning.BOLT_INTERVAL).timeout
-	if hits == 0:
+	var e: Node2D = _matthew_q_next_target(origin, already_hit)
+	if e == null:
 		_spawn_floating_text("HEDEF YOK", Color(1.0, 0.9, 0.4))
+		return
+	_matthew_q_begin()
+	var hits: int = 0
+	while e != null and hits < max_targets and _matthew_q_alive():
+		already_hit[e.get_instance_id()] = true
+		await _matthew_q_move_to(_matthew_q_stop_point(e))
+		if not _matthew_q_alive():
+			break
+		if is_instance_valid(e) and e.get("is_dead") != true:
+			_matthew_q_strike(e, hit_damage)
+			hits += 1
+			await get_tree().create_timer(MatthewLightning.Q_STRIKE_TIME).timeout
+			if not _matthew_q_alive():
+				break
+		e = _matthew_q_next_target(origin, already_hit) if hits < max_targets else null
+	if _matthew_q_alive() and global_position.distance_to(origin) > 1.0:
+		await _matthew_q_move_to(origin)
+	_matthew_q_end()
+
+
+func _matthew_q_begin() -> void:
+	_matthew_q_dashing = true
+	_matthew_update_glow() ## sarı parıltı hemen (fizik karesini beklemeden)
+	_matthew_q_pose = ""
+	_matthew_q_cam = []
+	if death_camera and is_instance_valid(death_camera):
+		_matthew_q_cam = [death_camera.position_smoothing_enabled, death_camera.position_smoothing_speed]
+		death_camera.position_smoothing_enabled = true
+		death_camera.position_smoothing_speed = 10.0
+
+
+func _matthew_q_end() -> void:
+	_matthew_q_dashing = false
+	_matthew_q_pose = ""
+	_matthew_q_glow_end_msec = Time.get_ticks_msec() + MatthewLightning.Q_GLOW_FADE_MSEC
+	if is_instance_valid(anim):
+		anim.speed_scale = 1.0
+	if _matthew_q_cam.size() == 2 and death_camera and is_instance_valid(death_camera):
+		death_camera.position_smoothing_enabled = bool(_matthew_q_cam[0])
+		death_camera.position_smoothing_speed = float(_matthew_q_cam[1])
+	_matthew_q_cam = []
+
+
+## Hedefin Matthew'e bakan yüzünde duruş noktası (gövde yarıçapı + pay); zaten yanındaysa yerinde kalır.
+func _matthew_q_stop_point(e: Node2D) -> Vector2:
+	var to_e: Vector2 = e.global_position - global_position
+	var keep: float = _matthew_enemy_radius(e) + MatthewLightning.Q_STOP_GAP
+	if to_e.length() <= keep:
+		return global_position
+	return e.global_position - to_e.normalized() * keep
+
+
+## Yol duvara çarparsa (GameManager.is_position_blocked_by_walls) son serbest noktada durur.
+func _matthew_q_clip(from: Vector2, to: Vector2) -> Vector2:
+	var dist: float = from.distance_to(to)
+	var steps: int = int(ceilf(dist / 6.0))
+	var last: Vector2 = from
+	for i in range(1, steps + 1):
+		var p: Vector2 = from.lerp(to, float(i) / float(steps))
+		if GameManager.is_position_blocked_by_walls(p):
+			return last
+		last = p
+	return to
+
+
+func _matthew_q_move_to(target: Vector2) -> void:
+	var from: Vector2 = global_position
+	var to: Vector2 = _matthew_q_clip(from, target)
+	var dist: float = from.distance_to(to)
+	if dist < 1.0:
+		return
+	var dir_name: String = CharAnim.dir_from_vector(to - from)
+	facing = dir_name
+	_matthew_q_pose = "run_" + dir_name
+	var t: float = clampf(dist / MatthewLightning.Q_DASH_SPEED, MatthewLightning.Q_DASH_MIN_TIME, MatthewLightning.Q_DASH_MAX_TIME)
+	var tw := create_tween()
+	tw.set_process_mode(Tween.TWEEN_PROCESS_PHYSICS)
+	tw.set_trans(Tween.TRANS_QUAD)
+	tw.set_ease(Tween.EASE_OUT)
+	tw.tween_method(func(p: Vector2) -> void:
+		if is_instance_valid(self):
+			global_position = p
+	, from, to, t)
+	await tw.finished
+
+
+func _matthew_q_strike(e: Node2D, hit_damage: float) -> void:
+	var to_e: Vector2 = e.global_position - global_position
+	var dir_name: String = CharAnim.dir_from_vector(to_e) if to_e.length() > 0.5 else facing
+	facing = dir_name
+	_matthew_q_pose = "punch_" + dir_name
+	if is_instance_valid(anim) and anim.sprite_frames != null and anim.sprite_frames.has_animation(_matthew_q_pose):
+		anim.play(_matthew_q_pose)
+		anim.frame = 0
+		anim.speed_scale = MatthewLightning.Q_STRIKE_ANIM_SPEED
+	var is_crit: bool = _roll_ability_crit()
+	BalanceLogScript.tag(&"s:matthew_simsek_hucumu")
+	e.call("take_damage", _apply_ability_crit(hit_damage, is_crit), is_crit, 0.0, true)
+	## Evrim q1: vurulan yaratık Matthew'dan uzağa itilir.
+	if has_evo("matthew_q1") and e.has_method("apply_skill_push"):
+		e.call("apply_skill_push", to_e.normalized() if to_e.length() > 1.0 else _facing_to_vector(facing), MATTHEW_FOX_STRIKE_PUSH_DISTANCE)
+	_evo_world_fx(FxMatthewSparkScene, e.global_position + Vector2(0.0, -8.0))
+	_play_networked_sound(MATTHEW_HIT_SOUND, randf_range(1.15, 1.4), -5.0)
+
+
+## Animasyon güncellemesinden: atılış/vuruş klibi her şeyin önüne geçer.
+func _play_matthew_q_pose() -> bool:
+	if not _matthew_q_dashing or _matthew_q_pose == "" or anim.sprite_frames == null or not anim.sprite_frames.has_animation(_matthew_q_pose):
+		return false
+	var striking: bool = _matthew_q_pose.begins_with("punch_")
+	if anim.animation != _matthew_q_pose:
+		anim.play(_matthew_q_pose)
+	anim.speed_scale = MatthewLightning.Q_STRIKE_ANIM_SPEED if striking else 2.0
+	return true
 
 
 ## ---------- E: Elektrik Topu (id 50) ----------
 func _skill_matthew_ball() -> void:
 	_matthew_ball_active = true
-	skill2_speed_multiplier = MatthewLightning.EVO_BALL_SPEED_MULT if has_evo("matthew_e4") else MatthewLightning.BALL_SPEED_MULT
+	## Madde 787 2. tur: sabit %20 hız kalktı - hız yalnız çarptıkça gelir (_matthew_ball_speed_stacks).
+	_matthew_ball_speed_stacks.clear()
+	skill2_speed_multiplier = 1.0
 	_matthew_ball_cooldowns.clear()
 	## Silahlar Vampir yarasa formunun mekanizmasıyla içe çekilir ve susar (bkz. _vampir_weapons_absorbed); form bitince
 	## _process_vampir_weapon_pull onları geri çıkarıp yeniden açar.
@@ -12161,6 +12668,7 @@ func _end_matthew_ball() -> void:
 		return
 	_matthew_ball_active = false
 	skill2_speed_multiplier = 1.0
+	_matthew_ball_speed_stacks.clear()
 	_matthew_ball_cooldowns.clear()
 	if is_instance_valid(_matthew_ball_fx):
 		_matthew_ball_fx.queue_free()
@@ -12188,6 +12696,9 @@ func _process_matthew_ball(delta: float) -> void:
 		_matthew_ball_cooldowns[id] -= delta
 		if _matthew_ball_cooldowns[id] <= 0.0:
 			_matthew_ball_cooldowns.erase(id)
+	## Çarpma hız yığınları (madde 787 2. tur): her isabet 1 sn +%5, süresi bitince düşer.
+	MatthewLightning.step_ball_speed_stacks(_matthew_ball_speed_stacks, delta)
+	skill2_speed_multiplier = MatthewLightning.ball_speed_mult(_matthew_ball_speed_stacks.size())
 	if is_in_merchant_zone:
 		return
 	var center: Vector2 = _matthew_body_center()
@@ -12215,6 +12726,12 @@ func _matthew_ball_damage(e: Node) -> void:
 	e.call("take_damage", dmg, is_crit, 0.0, true)
 	if has_evo("matthew_e3"):
 		heal(dmg * MatthewLightning.EVO_BALL_HEAL_RATIO, true, &"s:matthew_elektrik_topu")
+	## Çarptıkça hızlanır (madde 787 2. tur): her isabet bir hız yığını (en çok 5 = %25; e4 "Aşırı Yük" 8 = %40). Bilardoda çarpılan
+	## yaratık da sayılır; form bittiyse (gecikmeli zincir) eklenmez.
+	if _matthew_ball_active:
+		MatthewLightning.add_ball_speed_stack(_matthew_ball_speed_stacks,
+				MatthewLightning.EVO_BALL_HIT_SPEED_MAX_STACKS if has_evo("matthew_e4") else MatthewLightning.BALL_HIT_SPEED_MAX_STACKS)
+		skill2_speed_multiplier = MatthewLightning.ball_speed_mult(_matthew_ball_speed_stacks.size())
 
 
 func _matthew_ball_hit(en: Node2D, near: Array, center: Vector2, ball_r: float) -> void:
@@ -12257,14 +12774,25 @@ func _matthew_ball_chain_hit(victim: Node2D, dir: Vector2, delay: float) -> void
 	_matthew_hit_sound(randf_range(0.95, 1.1), -5.0)
 
 
-## ---------- R: Yıldırım Kalkanı (id 9) - kalkan kırılmaya yaklaştıkça sarı parıltı ----------
+## ---------- R: Plazma Yükü (id 9) - madde 787: ulti açıkken sarı gözler + şimşekli gövde, şarjla plazma ----------
+## Görünümün gücü = şarj (patlama şarjla büyür: "patlama hasarı yükseldikçe matthew daha da parıltılı").
 func _matthew_update_glow() -> void:
-	MatthewLightning.apply_glow(anim, _matthew_glow_level())
+	MatthewLightning.apply_glow(anim, _matthew_glow_level(), MatthewLightning.ult_visual(_matthew_ult_charge) if matthew_dome_active else -1.0)
 
 
-## Kalkan yıpranması ya da patlama sonrası "aşırı yük" parıltısı (madde 356) - hangisi büyükse.
+## Q atılışı ya da patlama sonrası "aşırı yük" sarı parıltısı (madde 356/781) - hangisi büyükse. Ulti açıkken gövdeyi ulti görünümü
+## (shader "ult"/"charge") çizer; bu seviye o sırada yalnız ağda/parametrede taşınır.
 func _matthew_glow_level() -> float:
-	var level: float = MatthewLightning.glow_level(matthew_dome_hp, matthew_dome_max) if matthew_dome_active else 0.0
+	var level: float = 0.0
+	## Q atılışı boyunca sarı parıltı, bitince Q_GLOW_FADE_MSEC'te söner (madde 781 ek).
+	if _matthew_q_dashing:
+		level = maxf(level, MatthewLightning.Q_GLOW_LEVEL)
+	elif _matthew_q_glow_end_msec > 0:
+		var q_left: int = _matthew_q_glow_end_msec - Time.get_ticks_msec()
+		if q_left <= 0:
+			_matthew_q_glow_end_msec = 0
+		else:
+			level = maxf(level, MatthewLightning.Q_GLOW_LEVEL * float(q_left) / float(MatthewLightning.Q_GLOW_FADE_MSEC))
 	if _matthew_burst_until_msec > 0:
 		var left: int = _matthew_burst_until_msec - Time.get_ticks_msec()
 		if left <= 0:
@@ -12280,7 +12808,8 @@ func matthew_net_state() -> Array:
 	if _matthew_ball_active:
 		ball = 2 if has_evo("matthew_ef") else 1
 	var glow: int = MatthewLightning.glow_step(_matthew_glow_level())
-	return MatthewLightning.pack_state(ball, MatthewLightning.is_empowered(_matthew_momentum) and not is_dead and not is_downed and not is_safe_zone_frozen(), glow)
+	var ult: int = MatthewLightning.ult_step(matthew_dome_active, MatthewLightning.ult_visual(_matthew_ult_charge))
+	return MatthewLightning.pack_state(ball, MatthewLightning.is_empowered(_matthew_momentum) and not is_dead and not is_downed and not is_safe_zone_frozen(), glow, ult)
 
 
 ## player_pet.gd _physics_process'teki tilki hız çizgisi kontrolüyle BİREBİR
@@ -12690,7 +13219,8 @@ func _skill_talon_dash() -> void:
 	var snapped_angle: float = round(raw_dir.angle() / (PI / 4.0)) * (PI / 4.0)
 	var dash_dir: Vector2 = Vector2(cos(snapped_angle), sin(snapped_angle))
 	var start_pos: Vector2 = global_position
-	var end_pos: Vector2 = start_pos + dash_dir * TALON_DASH_DISTANCE
+	var end_pos: Vector2 = IslandSafety.safe_dash_end(start_pos, start_pos + dash_dir * TALON_DASH_DISTANCE)
+	var path_length: float = maxf(1.0, start_pos.distance_to(end_pos))
 
 	var total_damage: float = 0.0
 	for w: Node in owned_weapon_nodes:
@@ -12710,7 +13240,7 @@ func _skill_talon_dash() -> void:
 		var epos: Vector2 = (e as Node2D).global_position
 		var closest: Vector2 = Geometry2D.get_closest_point_to_segment(epos, start_pos, end_pos)
 		if epos.distance_to(closest) <= hit_width:
-			pending.append([e, clampf((closest - start_pos).length() / TALON_DASH_DISTANCE, 0.0, 1.0)])
+			pending.append([e, clampf((closest - start_pos).length() / path_length, 0.0, 1.0)])
 
 	_talon_dashing = true
 	## Atılma pozu hemen: fx_talon_dash ilk hayaletini _ready'de o anki kareden çizer.
@@ -12921,65 +13451,43 @@ func _skill_berserk() -> void:
 	_broadcast_skill_scene("res://scenes/fx_talha_rage.tscn")
 
 
-## Matthew: sacrifices his pet (if he has one) for a shield dome sized off
-## the pet's current health - see take_damage()'s matthew_dome_active branch
-## and _pop_matthew_dome(). If the pet isn't around (already mid-respawn),
-## the button still goes on cooldown but does nothing - matches how a
-## reasonable "activate my minion's sacrifice" ability should behave when
-## there's no minion to sacrifice.
-const MATTHEW_DOME_AP_RATIO := 10.0 ## %1000 saldırı gücü
-
-
+## Matthew R "Plazma Yükü" (id 9; eski Yıldırım Kalkanı). Madde 787 (kullanıcı 2026-11-19: "dışındaki kalkan olmucak ... artık kalkan
+## veren bir skill değil"): KALKAN YOK - hasar emmez, halka yok, kırılmaz. 15 sn boyunca Matthew'in gözleri sarı parlar, gövdesi
+## şimşeklenir, %20 toplam hareket hızı kazanır (_matthew_ult_move_mult); gidilen yol TAVANSIZ şarj biriktirir (_process_matthew_lightning)
+## ve görünüm şarjla turuncu-sarı plazmaya döner. R'ye tekrar basınca (1 sn spam korumasıyla) ya da süre dolunca patlar:
+## SG x (%400 + biriken pay).
 func _skill_shield_dome() -> void:
-	## 2026-10-12 REWORK (madde 98): "Yıldırım Kalkanı" - kullanıcı: "şuanki ile aynı fakat Q'nun ve pasifin çalışmasını
-	## önlemeyecek ve etrafındaki kalkanın yıldırım temalı bir kalkan olması gerekiyor". Köpek feda edilmez (köpek yok) -
-	## eski "YARATIK YOK" hali kalktı; kapasite/süre/bekleme/patlama/evrimler AYNI.
-	## Kullanıcı isteği: "bütün yetenekler kritik vuruş yapabilir ... kalkan verme de dahil" - kritikte kapasite büyür.
-	## Kullanıcı isteği (2026-09-28): kapasite = saldırı gücü x MATTHEW_DOME_AP_RATIO (%1000). Evrim r1: %50 fazla (%1500).
-	matthew_dome_hp = _apply_ability_crit(damage_bonus * MATTHEW_DOME_AP_RATIO * (EVO_MATTHEW_DOME_MULT if has_evo("matthew_r1") else 1.0), _roll_ability_crit())
-	matthew_dome_max = matthew_dome_hp ## parıltı oranı (bkz. _matthew_update_glow): kalkan yıprandıkça Matthew sarı parıldar
-	_matthew_dome_absorbed = 0.0
+	_matthew_ult_charge = 0.0 ## şarj her açılışta sıfırdan, gidilen yolla birikir
+	_matthew_ult_last_pos = global_position
 	matthew_dome_active = true
+	_toggle_mark_opened("skill3") ## R'ye tekrar basmak patlatır - açılıştan sonraki 1 sn'lik basış yok sayılır (spam koruması)
+	_matthew_update_glow() ## sarı gözler + şimşekli gövde hemen (fizik karesini beklemeden)
 	## Gökten Matthew'in başına inen çağırma şimşeği (karaktere bağlı, tek seferlik - diğer oyunculara da gider).
 	_play_and_broadcast_skill_fx(FxMatthewShieldCastScene, {"position": MatthewLightning.HEAD_TOP})
-	## Halka: kasterde burada, diğer ekranlarda remote_player.gd _ensure_matthew_dome_visual (main.gd extra["matthew_dome"]).
-	if is_instance_valid(_matthew_fox_shield_fx):
-		_matthew_fox_shield_fx.queue_free()
-	_matthew_fox_shield_fx = FxMatthewLightningShieldScene.instantiate() as Node2D
-	add_child(_matthew_fox_shield_fx)
 
 
+## Ulti biter. exploded: patlama (R'ye tekrar basış / süre sonu); ölü/yerdeyken süre dolarsa patlamaz.
 ## from_skill_end: _end_skill3_effects'ten (süre doldu) - R zaten bekleme süresine geçiyor, erken iptal çağrılmaz.
 func _pop_matthew_dome(exploded: bool, from_skill_end: bool = false) -> void:
 	matthew_dome_active = false
-	matthew_dome_hp = 0.0
-	if _matthew_fox_shield_fx and is_instance_valid(_matthew_fox_shield_fx):
-		if _matthew_fox_shield_fx.has_method("pop"):
-			_matthew_fox_shield_fx.pop()
-		_matthew_fox_shield_fx = null
-	if _matthew_pet and is_instance_valid(_matthew_pet):
-		if _matthew_pet.has_method("end_matthew_shield_form"):
-			_matthew_pet.end_matthew_shield_form()
 	if exploded:
 		_matthew_dome_explosion()
-		## Kullanıcı isteği (2026-09-28): "R nin sağladığı koruma kalkanı patlayınca yetenek bitmiş oluyor yani bekleme
-		## süresine girmeli o esnada" - eskiden kalkan kırılsa da R 15 sn "aktif" sayılıp bekleme süresi ancak sonra
-		## başlıyordu. Artık kırıldığı an bekleme süresi başlar (süre dolunca kapanma yolu değişmedi).
-		if not from_skill_end and get_skill3_id() == 9:
+		## Erken patlatınca (R'ye tekrar basış) bekleme süresi o an başlar.
+		if not from_skill_end and get_skill3_id() == MatthewLightning.R_SKILL_ID:
 			_cancel_active_skill3_early()
-	_matthew_dome_absorbed = 0.0
+	_matthew_ult_charge = 0.0
+	_matthew_update_glow() ## ulti görünümü (sarı gözler / plazma) hemen kalkar
 
 
 ## Same shape as _do_repel() - area damage + knockback around the player.
-## Madde 356 ("pikachunun çıldırışı gibi"): hasar SG x %400 + emilen hasarın %25'i (madde 356 ek; eskiden sabit 60, sonra %50), en yakın BURST_MAX_BOLTS
-## yaratığa Matthew'dan Q şimşeği çakar, Matthew BURST_GLOW_TIME boyunca tam parlar (ağda parıltı basamağıyla), patlama sayfası
-## yeni (tools/gen_matthew_ult_burst.py) + güçlü sarsıntı / çift ses (scenes/fx_matthew_nova.tscn).
+## Madde 356 ("pikachunun çıldırışı gibi"): en yakın BURST_MAX_BOLTS yaratığa Matthew'dan Q şimşeği çakar, Matthew BURST_GLOW_TIME
+## boyunca tam parlar (ağda parıltı basamağıyla), patlama sayfası tools/gen_matthew_ult_burst.py + güçlü sarsıntı / çift ses
+## (scenes/fx_matthew_nova.tscn). Madde 787: hasar SG x (%400 + %300 x hareket şarjı) x kritik (emilen hasar payı kalkanla kalktı).
 func _matthew_dome_explosion() -> void:
 	## Kullanıcı isteği: "bütün yetenekler kritik vuruş yapabilir".
 	var is_crit: bool = _roll_ability_crit()
-	## Madde 616: kritik yalnız SG x %400 kısmına biner (emilen pay kapasite açılırken zaten kritik attı - çift kritik hasarı patlatıyordu).
-	var dmg: float = MatthewLightning.burst_damage(damage_bonus, _matthew_dome_absorbed, _apply_ability_crit(1.0, is_crit))
-	_matthew_dome_absorbed = 0.0
+	var dmg: float = MatthewLightning.burst_damage(damage_bonus, _apply_ability_crit(1.0, is_crit), _matthew_ult_charge)
+	_matthew_ult_charge = 0.0
 	var body: Vector2 = _matthew_body_center()
 	var struck: Array = [] ## [mesafe, yaratık] - şimşek hedefleri
 	for e in EnemyQueryScript.candidates(get_tree(), global_position, MatthewLightning.BURST_RADIUS):
@@ -13003,9 +13511,10 @@ func _matthew_dome_explosion() -> void:
 	## En yakın yaratıklara Matthew'dan şimşek (Q'nun sahnesi; itmeden önceki konuma çakar - aynı karede).
 	struck.sort_custom(func(a: Array, b: Array) -> bool: return float(a[0]) < float(b[0]))
 	for i in range(mini(struck.size(), MatthewLightning.BURST_MAX_BOLTS)):
-		var t: Node2D = struck[i][1] as Node2D
-		if not is_instance_valid(t):
+		var t_v: Variant = struck[i][1] ## serbest kalmış olabilir: cast'ten (release'de çöker) önce is_instance_valid
+		if not is_instance_valid(t_v):
 			continue
+		var t: Node2D = t_v as Node2D
 		var target_pos: Vector2 = t.global_position + Vector2(0.0, -8.0)
 		var from: Vector2 = body + (target_pos - body).limit_length(5.0)
 		var span: Vector2 = target_pos - from
@@ -13163,10 +13672,9 @@ func _spawn_floating_text(text: String, color: Color, big: bool = false, y_offse
 ##  - Q/temas/geçiş efektleri: broadcast_player_vfx "vampir_fx" (network_manager.gd)
 ##  - R yarasaları: main.gd ~20Hz konum paketi (vampir_bat_swarm.gd kozmetik mod)
 const VAMPIR_SKILL_COST_PERCENT := 0.04 ## E: maksimum canın %4'ü (Q 2026-10-01'den beri standart kalkan tarifesini öder)
-const VAMPIR_ULTI_COST_PERCENT_PER_SEC := 0.025 ## R açıkken saniyede maksimum canın %2,5'i (%3 -> %5 -> kullanıcı isteği 2026-10-06: yarıya, %2,5)
 const VAMPIR_LIFESTEAL_RATIO := 0.01 ## pasif: verdiği hasarın %1i kadar can emme (kullanıcı isteği: %4 -> %2 -> 2026-09-24 %1)
 const VAMPIR_HEALTH_PER_ATTACK_POWER := 1.0 ## pasif: her 1 saldırı gücü = 1 maksimum can
-const VAMPIR_Q_TARGET_COUNT := 4 ## kullanıcı isteği 2026-10-08: 3 -> 4 (Kan Ziyafeti evrimi 5)
+const VAMPIR_Q_TARGET_COUNT := 4 ## kullanıcı isteği 2026-10-08: 3 -> 4 (Doymak Bilmez +2, Kan Ziyafeti +1: 2026-12-02)
 const VAMPIR_Q_RADIUS := 320.0
 const VAMPIR_Q_DAMAGE_RATIO := 1.3
 const VAMPIR_Q_MAX_HEALTH_GAIN := 1.0
@@ -13174,13 +13682,15 @@ const VAMPIR_Q_MAX_HEALTH_GAIN := 1.0
 ## özelliğini kaldırıyoruz ve hareket hızı bonusunu %30'a düşürüyoruz çünkü geliştirmeye eklenecek" - taban %30 hız, hasar
 ## azaltma YOK (evrim "Gölge Kanatlar" %70), duvar geçişi YOK (evrim "Gece Uçuşu" + %60 hız). Yaratıkların içinden geçme
 ## temel yetenekte kaldı (kullanıcı sadece duvarları çıkardı).
-## Q'nun "+1 Maks. Can"ı da temelden çıkıp "Kan Bağı" evrimine geçti (bkz. _skill_vampir_blood_drain).
+## Q'nun "+1 Maks. Can"ı 2026-09-28'de "Kan Bağı" evrimine geçmişti; kullanıcı isteği 2026-12-02 ile yeniden TEMEL özellik
+## oldu, boşalan yuvaya "Doymak Bilmez" (+2 hedef) geldi (bkz. _skill_vampir_blood_drain / _vampir_q_targets).
 const VAMPIR_BAT_SPEED_MULT := 1.3 ## Yarasa Formu: %30 hareket hızı
 const EVO_VAMPIR_BAT_FAST_SPEED_MULT := 1.6 ## Gece Uçuşu: %60
 const EVO_VAMPIR_BAT_DAMAGE_TAKEN_MULT := 0.3 ## Gölge Kanatlar: aldığı hasar %70 azalır
 const EVO_VAMPIR_Q_HEAL_RATIO := 0.03 ## Kanla Beslenme: Q hasarının %3'ü can
 const EVO_VAMPIR_Q_SHIELD_RATIO := 0.06 ## Kan Kalkanı: Q hasarının %6'sı kalkan (kullanıcı isteği 2026-10-08: %3 -> %6, Q kalkan bedeli geri geldiği için)
-const EVO_VAMPIR_Q_TARGETS := 5 ## Kan Ziyafeti
+const EVO_VAMPIR_Q_EXTRA_TARGETS := 2 ## Doymak Bilmez (vampir_q1): 4 -> 6 hedef
+const EVO_VAMPIR_Q_FINAL_EXTRA_TARGETS := 1 ## Kan Ziyafeti (vampir_qf, final): +1 hedef daha (q1 ile 7)
 const EVO_VAMPIR_BAT_KNOCK_DISTANCE := 95.0 ## Kanat Darbesi: yoldan savurma mesafesi (px, enemy.gd apply_skill_push)
 const EVO_VAMPIR_R_EXTRA_BATS := 2 ## Büyüyen Sürü
 const EVO_VAMPIR_R_SPEED_MULT := 1.4 ## Hızlı Kanatlar
@@ -13202,7 +13712,6 @@ const VAMPIR_HEAL_TEXT_INTERVAL := 0.5
 var _vampir_bat_form_active: bool = false
 var _vampir_bats_active: bool = false
 var _vampir_pull: float = 0.0
-var _vampir_r_tick_timer: float = 0.0
 var _vampir_swarm: Node2D = null
 var _vampir_contact_cooldowns: Dictionary = {}
 var _vampir_ap_health_applied: float = 0.0
@@ -13221,7 +13730,8 @@ func is_ghost_now() -> bool:
 	## Shaman golem sıçrayışında havadayken de (uzak kuklada: golem_jump_* klibi). Matthew'in Elektrik Topu da: yaratıkların
 	## içinden geçer (değdiğini zaten fırlatır).
 	return _vampir_bat_form_active or _elara_evasion_timer > 0.0 or _hadime_q_active or _shaman_golem_jumping or _matthew_ball_active \
-		or has_item("ninjanin_el_kitabi") or _ghost_cover_timer > 0.0 ## evcil Hayalet örtüsü: yaratıkların içinden geçer (madde 509)
+		or has_item("ninjanin_el_kitabi") or _ghost_cover_timer > 0.0 \
+		or assasin_passive_active() ## evcil Hayalet örtüsü (madde 509) / Assasin pasifi (madde 770): yaratıkların içinden geçer
 
 
 func vampir_can_target(e: Node) -> bool:
@@ -13305,9 +13815,9 @@ func _process_vampir(delta: float) -> void:
 			skill2_state = "cooldown"
 			skill2_timer = _skill2_cooldown
 		if _vampir_bats_active:
-			_vampir_stop_bats()
+			_vampir_end_ulti()
 	elif _vampir_bats_active and (is_in_merchant_zone or is_indoors):
-		_vampir_stop_bats()
+		_vampir_end_ulti()
 	_process_vampir_weapon_pull(delta)
 	if is_dead:
 		return
@@ -13338,7 +13848,11 @@ func _vampir_q_targets() -> Array:
 			cands.append([d, e])
 	cands.sort_custom(func(a, b): return a[0] < b[0])
 	var out: Array = []
-	var target_count: int = EVO_VAMPIR_Q_TARGETS if has_evo("vampir_qf") else VAMPIR_Q_TARGET_COUNT
+	var target_count: int = VAMPIR_Q_TARGET_COUNT
+	if has_evo("vampir_q1"):
+		target_count += EVO_VAMPIR_Q_EXTRA_TARGETS
+	if has_evo("vampir_qf"):
+		target_count += EVO_VAMPIR_Q_FINAL_EXTRA_TARGETS
 	for i in range(mini(cands.size(), target_count)):
 		out.append(cands[i][1])
 	return out
@@ -13357,16 +13871,14 @@ func _skill_vampir_blood_drain() -> void:
 		points.append(t.global_position)
 	if points.is_empty():
 		return
-	## 2026-09-28: kalıcı +1 maksimum can artık temel yetenekte değil, "Kan Bağı" evrimiyle (cast başına; en az 1 hedef
-	## vurulduysa) - yeni can da +1 eklenir.
-	var gain_text: String = ""
-	if has_evo("vampir_q1"):
-		max_health += VAMPIR_Q_MAX_HEALTH_GAIN
-		health = minf(max_health, health + VAMPIR_Q_MAX_HEALTH_GAIN)
-		health_changed.emit(health, max_health)
-		gain_text = Loc.t("+%d Maks. Can") % int(VAMPIR_Q_MAX_HEALTH_GAIN)
-		## Can emme yazısıyla (aynı anda +N) üst üste binmesin diye biraz daha yukarıda.
-		_spawn_floating_text(gain_text, Color(0.95, 0.25, 0.35), true, -62.0)
+	## Kalıcı +1 maksimum can (cast başına; en az 1 hedef vurulduysa) - yeni can da +1 eklenir. 2026-09-28'de "Kan Bağı"
+	## evrimine taşınmıştı, kullanıcı isteği 2026-12-02 ile yeniden temel özellik.
+	max_health += VAMPIR_Q_MAX_HEALTH_GAIN
+	health = minf(max_health, health + VAMPIR_Q_MAX_HEALTH_GAIN)
+	health_changed.emit(health, max_health)
+	var gain_text: String = Loc.t("+%d Maks. Can") % int(VAMPIR_Q_MAX_HEALTH_GAIN)
+	## Can emme yazısıyla (aynı anda +N) üst üste binmesin diye biraz daha yukarıda.
+	_spawn_floating_text(gain_text, Color(0.95, 0.25, 0.35), true, -62.0)
 	## Evrimler "Kanla Beslenme" (hasarın %3'ü can) / "Kan Kalkanı" (hasarın %6'sı kalkan).
 	if has_evo("vampir_q3"):
 		_vampir_add_heal(total_dealt * EVO_VAMPIR_Q_HEAL_RATIO, &"s:vampir_kan_emme")
@@ -13573,22 +14085,9 @@ func _process_vampir_weapon_pull(delta: float) -> void:
 
 
 ## ---------- R: Kan Yarasaları ----------
-func _vampir_toggle_bats() -> void:
-	if _vampir_bats_active:
-		if _toggle_close_allowed("skill3"): ## spam koruması - bkz. TOGGLE_CLOSE_GUARD_MSEC
-			_vampir_stop_bats()
-		return
-	## İlk saniyenin bedeli aktivasyonda ödenir, sonraki her saniye _vampir_process_bats'te.
-	if not _vampir_try_pay_health(_vampir_skill_health_cost(VAMPIR_ULTI_COST_PERCENT_PER_SEC), false):
-		return
+func _vampir_start_bats() -> void:
 	_vampir_bats_active = true
-	_toggle_mark_opened("skill3")
-	_vampir_r_tick_timer = 1.0
 	_play_skill_sfx("vampir_bats")
-	_pet_on_ult_used() ## evcil Minik Cadı büyüsü (madde 509) - yalnız açılışta
-	## R standart _activate_skill3 makinesini bypass ettiği için yetenek animasyonu (shrug) burada elle oynatılır
-	## (Q _activate_skill'ten, E Yarasa Formu kendi bat_* klibinden zaten geçiyor).
-	_play_cast_animation()
 	if is_instance_valid(_vampir_swarm):
 		_vampir_swarm.set_bat_count(_vampir_bat_count())
 		_vampir_swarm.unretire()
@@ -13616,21 +14115,24 @@ func _vampir_stop_bats() -> void:
 		_vampir_swarm.retire()
 
 
+## Süre dolmadan bitiş (ev/dükkan, ölüm): sürü dağılır ve 90 sn bekleme o an başlar.
+func _vampir_end_ulti() -> void:
+	if skill3_state == "active" and get_skill3_id() == 42:
+		_cancel_active_skill3_early()
+		skill3_total_elapsed = _skill3_duration ## HUD halkası doğal bitişle aynı noktadan dolsun
+	elif _vampir_bats_active:
+		_vampir_stop_bats()
+
+
 ## Yarasaların hızı saldırı hızına göre artar (aralık çarpanı ne kadar DÜŞÜKSE o kadar hızlı) - bkz. get_attack_interval_mult.
 func _vampir_attack_speed_mult() -> float:
 	return clampf(1.0 / maxf(0.1, get_attack_interval_mult()), 0.5, 4.0)
 
 
-func _vampir_process_bats(delta: float) -> void:
+func _vampir_process_bats(_delta: float) -> void:
 	if is_instance_valid(_vampir_swarm):
 		var evo_speed: float = EVO_VAMPIR_R_SPEED_MULT if has_evo("vampir_r2") else 1.0
 		_vampir_swarm.set("bat_speed", VAMPIR_R_BASE_BAT_SPEED * _vampir_attack_speed_mult() * evo_speed)
-	_vampir_r_tick_timer -= delta
-	if _vampir_r_tick_timer > 0.0:
-		return
-	_vampir_r_tick_timer += 1.0
-	if not _vampir_try_pay_health(_vampir_skill_health_cost(VAMPIR_ULTI_COST_PERCENT_PER_SEC), false):
-		_vampir_stop_bats() ## can bitti: "CAN YETERSİZ" yazısı _vampir_try_pay_health'ten geldi
 
 
 ## Yarasa sürüsü bir yaratığa ulaştı (swarm.gd çağırır).
@@ -13702,7 +14204,7 @@ var _spirit_invuln_timer: float = 0.0
 ## Aktif buff'ların stat karşılıkları (weapon.gd _player_stat, on_damage_dealt, _current_temp_speed_boost okur).
 var spirit_attack_speed: float = 0.0 ## Adc: +%30 saldırı hızı
 var pet_attack_speed: float = 0.0 ## Kelebek Ruhu: +%10 saldırı hızı (aynı toplanan havuz, bkz. _attack_interval_mult_uncapped)
-var spirit_shield_pen: float = 0.0 ## Adc: +%15 kalkan delme
+var spirit_ap_percent: float = 0.0 ## Adc: +%15 saldırı gücü (_refresh_item_ap_percent havuzu)
 var spirit_lifesteal: float = 0.0 ## Adc: +%2 can emme
 var spirit_speed_bonus: float = 0.0 ## Taktiksel: +%30 hareket hızı
 var _spirit_tank_on: bool = false
@@ -13895,7 +14397,7 @@ func _spirit_end_active() -> void:
 	var id: String = get_spirit_id()
 	if id == SpiritualSkillsScript.ADC:
 		spirit_attack_speed = 0.0
-		spirit_shield_pen = 0.0
+		spirit_ap_percent = 0.0
 		spirit_lifesteal = 0.0
 		_apply_weapon_bonuses()
 	elif id == SpiritualSkillsScript.TANK:
@@ -13940,7 +14442,7 @@ func apply_spirit_can_buff() -> void:
 func _spirit_cast_adc() -> void:
 	_spirit_begin_active(SpiritualSkillsScript.ADC_DURATION, SpiritualSkillsScript.ADC_COOLDOWN)
 	spirit_attack_speed = SpiritualSkillsScript.ADC_ATTACK_SPEED
-	spirit_shield_pen = SpiritualSkillsScript.ADC_SHIELD_PEN
+	spirit_ap_percent = SpiritualSkillsScript.ADC_AP_PERCENT
 	spirit_lifesteal = SpiritualSkillsScript.ADC_LIFESTEAL
 	BalanceLogScript.on_util("s:ruhani_adc", "uses")
 	_apply_weapon_bonuses()
@@ -14013,7 +14515,7 @@ func _spirit_blink_through(from: Vector2, dir: Vector2, dist: float) -> Vector2:
 	while walked >= step:
 		var p: Vector2 = from + dir * walked
 		var in_map: bool = map_rect.size == Vector2.ZERO or map_rect.grow(-MAP_EDGE_INSET).has_point(p)
-		if in_map and not GameManager.is_position_blocked_by_walls(p) and _blink_spot_has_room(p):
+		if in_map and not GameManager.is_position_blocked_by_walls(p) and _blink_spot_has_room(p) and IslandSafety.can_land(p):
 			return p
 		walked -= step
 	return from
@@ -14134,7 +14636,7 @@ func get_base_move_speed() -> float:
 ## Yetenek evrimleri: _evo_move_bonus (ek %, kart/eşyalarla aynı havuz - Melek "Kanatlı Adımlar", Matthew "Avcı Sabrı") ve
 ## _evo_move_mult (çarpan - Şovalye "Yürüyen Kale" kalkan içinde %30).
 func get_effective_move_speed() -> float:
-	return speed * skill_speed_multiplier * skill2_speed_multiplier * _hadime_move_mult() * _evo_move_mult() * _wade_move_mult() * _kis_cold_move_mult() * _kum_move_mult * _pvp_slow_mult()		* (1.0 + item_speed_percent + speed_card_percent + _current_temp_speed_boost() + _evo_move_bonus() + _item_flow_bonus() + _item_urkek_bonus())
+	return speed * skill_speed_multiplier * skill2_speed_multiplier * _hadime_move_mult() * _evo_move_mult() * _matthew_ult_move_mult() * _wade_move_mult() * _kis_cold_move_mult() * _kum_move_mult * _pvp_slow_mult()		* (1.0 + item_speed_percent + speed_card_percent + _current_temp_speed_boost() + _evo_move_bonus() + _item_flow_bonus() + _item_urkek_bonus() + _assasin_passive_speed_bonus())
 
 
 ## (2026-09-25'teki "rüzgar yönüne göre hızlan/yavaşla" etkisi - _wind_move_mult / WIND_MOVE_EFFECT - kullanıcı isteğiyle
@@ -14153,6 +14655,42 @@ func _clamp_to_map_bounds() -> void:
 		clampf(global_position.y, inner.position.y, inner.end.y))
 	if clamped != global_position:
 		global_position = clamped
+
+
+## ADADAN KOPMA KURTARMASI (island_safety.gd; kullanıcı 2026-11-30: "dışarda sıkışıyoruz"): karakter ISLAND_RESCUE_DELAY boyunca denizde / dış
+## adacıkta kalırsa (uçuş biçimi orada bitti, ulti zinciri yarıda kaldı...) en yakın kıyıya süzülür. Uçarken, atılırken, yolcuyken ve harita
+## dışı alanlarda (ev içi, zindan) çalışmaz. Konum normal durum senkronuyla gider.
+const ISLAND_RESCUE_DELAY := 0.4
+const ISLAND_RESCUE_SPEED := 220.0
+var _island_stranded_time: float = 0.0
+var _island_rescue_target: Vector2 = Vector2.INF
+
+
+func _process_island_rescue(delta: float) -> void:
+	var busy: bool = is_dead or in_limbo or is_indoors or in_dungeon != "" or cadi_ride_host_peer != 0 or passes_walls() \
+			or _talon_dashing or _matthew_q_dashing or is_assasin_dashing or _evo_dash_lock or _shaman_golem_jumping \
+			or Time.get_ticks_msec() < _assasin_dash2_moving_until_msec
+	if not busy:
+		var bounds: Rect2 = play_bounds()
+		busy = bounds.size != Vector2.ZERO and not bounds.has_point(global_position)
+	if busy:
+		_island_stranded_time = 0.0
+		_island_rescue_target = Vector2.INF
+		return
+	if _island_rescue_target == Vector2.INF:
+		if not IslandSafety.is_stranded(global_position):
+			_island_stranded_time = 0.0
+			return
+		_island_stranded_time += delta
+		if _island_stranded_time < ISLAND_RESCUE_DELAY:
+			return
+		_island_rescue_target = IslandSafety.nearest_landing(global_position)
+		if _island_rescue_target == Vector2.INF:
+			return
+	global_position = global_position.move_toward(_island_rescue_target, ISLAND_RESCUE_SPEED * delta)
+	if global_position.is_equal_approx(_island_rescue_target):
+		_island_stranded_time = 0.0
+		_island_rescue_target = Vector2.INF
 
 
 func _spirit_teleport_to(pos: Vector2) -> void:
@@ -14575,7 +15113,7 @@ func _hadime_try_start_q() -> void:
 		return
 	var cost: float = _hadime_q_cost()
 	if not _has_enough_ability_shield(cost):
-		_spawn_floating_text("MANA K. YETERSİZ", Color(0.4, 0.7, 1.0))
+		_spawn_floating_text("MANA YETERSİZ", Color(0.4, 0.7, 1.0))
 		return
 	_spend_ability_shield_cost(cost)
 	var timing: Dictionary = _skill_timing_for(HadimeMath.Q_SKILL_ID)
@@ -14611,7 +15149,7 @@ func _process_hadime_q(delta: float) -> void:
 		_hadime_q_cost_timer += 1.0
 		var cost: float = _hadime_q_cost()
 		if not _has_enough_ability_shield(cost):
-			_spawn_floating_text("MANA K. YETERSİZ", Color(0.4, 0.7, 1.0))
+			_spawn_floating_text("MANA YETERSİZ", Color(0.4, 0.7, 1.0))
 			_hadime_end_q()
 			return
 		_spend_ability_shield_cost(cost)
@@ -14940,7 +15478,11 @@ func _process_hadime_ghost(delta: float) -> void:
 	_process_item_shield(_rdelta(delta))
 	_process_shield_regen_tick(_rdelta(delta))
 	_process_hadime(delta)
-	if rising or _skill_keys_blocked() or is_in_merchant_zone:
+	if rising or _skill_keys_blocked():
+		return
+	if Input.is_action_just_pressed("mana_shield") and not _menu_input_locked:
+		toggle_mana_shield() ## madde 842
+	if is_in_merchant_zone:
 		return
 	if Input.is_action_just_pressed("skill") and _skill_slot_unlocked_or_warn("skill"):
 		_hadime_toggle_q()
@@ -15208,7 +15750,7 @@ func _cadi_try_start_q() -> void:
 		return
 	var cost: float = _cadi_q_cost()
 	if not _has_enough_ability_shield(cost):
-		_spawn_floating_text("MANA K. YETERSİZ", Color(0.4, 0.7, 1.0))
+		_spawn_floating_text("MANA YETERSİZ", Color(0.4, 0.7, 1.0))
 		return
 	_spend_ability_shield_cost(cost)
 	var timing: Dictionary = _skill_timing_for(CadiMath.Q_SKILL_ID)
@@ -15250,7 +15792,7 @@ func _process_cadi_q(delta: float) -> void:
 		_cadi_q_cost_timer += 1.0
 		var cost: float = _cadi_q_cost()
 		if not _has_enough_ability_shield(cost):
-			_spawn_floating_text("MANA K. YETERSİZ", Color(0.4, 0.7, 1.0))
+			_spawn_floating_text("MANA YETERSİZ", Color(0.4, 0.7, 1.0))
 			_cadi_end_q()
 			return
 		_spend_ability_shield_cost(cost)
@@ -15482,7 +16024,7 @@ func _cadi_try_mount() -> void:
 		return
 	## Kendi formundayken (yarasa, golem, top, hayalet, hamle/kanal kilitleri) binilmez.
 	if _vampir_bat_form_active or _shaman_golem_active or _matthew_ball_active or _hadime_ghost_active or _paladin_movement_locked \
-			or is_assasin_dashing or _talon_dashing or is_buyucu_channeling or _buyucu_nova_focus_timer > 0.0:
+			or is_assasin_dashing or _talon_dashing or _matthew_q_dashing or is_buyucu_channeling or _buyucu_nova_focus_timer > 0.0:
 		return
 	for rp in get_tree().get_nodes_in_group("remote_allies"):
 		if not CadiMath.is_broom_rider(rp):
@@ -15566,7 +16108,7 @@ func _cadi_try_throw() -> void:
 		return
 	var cost: float = _cadi_r_cost()
 	if not _has_enough_ability_shield(cost):
-		_spawn_floating_text("MANA K. YETERSİZ", Color(0.4, 0.7, 1.0))
+		_spawn_floating_text("MANA YETERSİZ", Color(0.4, 0.7, 1.0))
 		return
 	_spend_ability_shield_cost(cost)
 	item_shield_ability_slow_timer = ABILITY_SLOW_DURATION
@@ -15848,7 +16390,7 @@ const EVO_ELARA_DASH_DISTANCE := 110.0 ## Atılım (dünya birimi)
 const EVO_ELARA_DASH_TIME := 0.18
 const EVO_ELARA_INVIS_TIME := 1.5 ## Kaybolan Gölge
 const EVO_ELARA_TRUE_DAMAGE_RATIO := 0.15 ## Delici Oklar
-const EVO_ELARA_LIFESTEAL := 0.10 ## Kan Oku
+const EVO_ELARA_LIFESTEAL := 0.15 ## Kan Oku
 const EVO_ELARA_Q_KNOCK_DISTANCE := 34.0 ## Ağır Atış
 const EVO_ELARA_Q_EXTRA_DURATION := 2.0 ## Uzun Odak
 const EVO_ELARA_R_CD_MULT := 0.8 ## Çabuk Tetik
@@ -15880,7 +16422,7 @@ const EVO_SOVALYE_Q_EXTRA_DURATION := 2.0 ## Uzun Nöbet
 const EVO_SOVALYE_Q_INSTANT_SHIELD := 0.15 ## Anında Kalkan: maks. kalkanın %15'i
 const EVO_SOVALYE_E_CD_MULT := 0.75 ## Çabuk Bariyer
 const EVO_SOVALYE_E_REDIRECT := 0.5 ## Büyük Fedakarlık
-const EVO_SOVALYE_E_DAMAGE_REDUCTION := 0.25 ## Sağlam Duruş
+const EVO_SOVALYE_E_DAMAGE_BONUS := 0.20 ## Öfkeli Siper: E aktifken saldırı gücü (silah + yetenek hasarı) +%20
 const EVO_SOVALYE_E_MOVE_MULT := 1.2 ## Koruyucu Adım
 const EVO_SOVALYE_RETRIBUTION_RADIUS := 200.0 ## İntikam Patlaması (dünya birimi)
 const EVO_SOVALYE_R_PUSH_RADIUS := 240.0 ## Sarsıcı Patlama
@@ -15897,7 +16439,6 @@ const EVO_MATTHEW_E_EXTRA_DURATION := 4.0 ## Uzun Av
 const EVO_MATTHEW_FOX_STUN_TIME := 1.0 ## Sersemleten Isırık
 const EVO_MATTHEW_PATIENCE_TIME := 3.0 ## Avcı Sabrı
 const EVO_MATTHEW_PATIENCE_SPEED := 0.15
-const EVO_MATTHEW_DOME_MULT := 1.5 ## Kalın Kürk
 const EVO_MATTHEW_R_CD_MULT := 0.75 ## Çabuk Fedakarlık
 const EVO_MATTHEW_R_SLOW := 0.3 ## Ağır Pençeler
 const EVO_MATTHEW_R_SLOW_TIME := 1.5
@@ -15906,7 +16447,7 @@ const EVO_MATTHEW_SPEED_LINE_COLOR := Color(1.0, 0.82, 0.4, 0.55)
 const EVO_SHAMAN_Q_CD_MULT := 0.8 ## Çabuk Totem: bekleme -%20
 const EVO_SHAMAN_Q_LIFESTEAL := 0.05 ## Ruh Emici: totem isabetlerinde +%5 can çalma (oyunun can çalma kuralı: isabet başına o ihtimalle +1 can)
 ## Assasin Çocuk (2026-09-30)
-const EVO_ASSASIN_Q_EXTRA_DURATION := 2.0 ## Uzun Gölge
+const EVO_ASSASIN_Q_EXTRA_DURATION := 6.0 ## Uzun Gölge (madde 774: +2 -> +6 sn)
 const EVO_ASSASIN_Q_AP_BONUS := 0.25 ## Pusu: +%25 saldırı gücü (Gölge Adımı aktifken)
 const EVO_ASSASIN_Q_SPEED := 0.20 ## Sessiz Adımlar: görünmezken +%20 hareket hızı
 const EVO_ASSASIN_SPEED_LINE_COLOR := Color(0.5, 0.25, 0.8, 0.55)
@@ -16074,7 +16615,7 @@ const EVO_OAKLEY_Q_STING_INTERVAL := 0.7 ## Öfkeli Sürü (varsayılan 1,0 sn)
 const EVO_OAKLEY_Q_RANGE_MULT := 1.3 ## Geniş Halka
 const EVO_OAKLEY_Q_EXTRA_DURATION := 3.0 ## Geniş Halka
 const EVO_OAKLEY_E_CD_MULT := 0.75 ## Çabuk Filiz
-const EVO_OAKLEY_E_DAMAGE_RATIO := 0.90 ## Dikenli Sarmaşık (varsayılan 0,60)
+const EVO_OAKLEY_E_DAMAGE_RATIO := 0.60 ## Dikenli Sarmaşık (varsayılan 0,40)
 const EVO_OAKLEY_E_VINE_COUNT := 5 ## Çok Filiz (varsayılan 3)
 const EVO_OAKLEY_E_ROOT_DURATION := 6.0 ## Sıkı Dolanma (varsayılan 4)
 const EVO_OAKLEY_E_BOSS_SLOW := 0.50 ## Sıkı Dolanma (varsayılan 0,30)
@@ -16244,8 +16785,8 @@ func _evo_skill_free(slot: String) -> bool:
 ## take_damage: evrimlerin hasar azaltmaları (kalkan/sıvışma katmanlarından ÖNCE, ham miktara).
 func _evo_damage_taken_mult() -> float:
 	var m: float = 1.0
-	if paladin_guard_active and has_evo("sovalye_e3"):
-		m *= 1.0 - EVO_SOVALYE_E_DAMAGE_REDUCTION
+	if paladin_guard_active: ## Şovalye E taban özelliği (2026-11-17): aktifken alınan hasar %30 az (eski "Sağlam Duruş" gelişimi buraya taşındı)
+		m *= 1.0 - PALADIN_BARRIER_DAMAGE_REDUCTION
 	var red: float = _evo_buff("dmg_red")
 	if red > 0.0:
 		m *= 1.0 - red
@@ -16272,6 +16813,11 @@ func _evo_move_mult() -> float:
 	if paladin_zone_active and has_evo("sovalye_rf"):
 		return EVO_SOVALYE_R_WALK_MULT
 	return 1.0
+
+
+## get_effective_move_speed çarpanı: Matthew R "Plazma Yükü" açıkken %20 TOPLAM hareket hızı (madde 787 2. tur; E topunun çarpanıyla çarpılır).
+func _matthew_ult_move_mult() -> float:
+	return MatthewLightning.ULT_SPEED_MULT if matthew_dome_active else 1.0
 
 
 ## get_effective_move_speed ek yüzdesi: Melek "Kanatlı Adımlar" buff'ı, Matthew pasifi "Yıldırım Hızı" (hız birikimi, 0..%30 -
@@ -16539,6 +17085,7 @@ func _elara_evo_dash() -> void:
 		if GameManager.is_position_blocked_by_walls(p):
 			break
 		end_pos = p
+	end_pos = IslandSafety.safe_dash_end(start_pos, end_pos)
 	if end_pos.distance_to(start_pos) < 4.0:
 		return
 	_evo_dash_lock = true ## atılış görseli: Sıvışma'nın ardıl görüntüleri (ElaraFx) zaten hareket boyunca doğar
@@ -16621,19 +17168,44 @@ func _assasin_invis_active() -> bool:
 	return is_invisible and skill_state == "active" and get_skill_character_id() == 30
 
 
-## _skill_assasin_invisibility_r sonunda: "Pusu" parıltısı, "Gölge Nefesi", "Gölge Kopyası".
+## GÖLGE ADIMI BEDELİ (kullanıcı isteği 2026-11-17, madde 774): "görünmezliğin süresini 16 saniyeye yükselt, görünmezken kalkanı saniyede %1
+## azalsın ve yenilenemesin". Görünmezlik penceresinde (2 sn odak HARİÇ) mana kalkanı saniyede MAKSİMUMUN %1'i erir - kalkan
+## yenilenmesiyle aynı dille saniyede 1 tik (SHIELD_REGEN_TICK_INTERVAL); hiçbir kaynak dolduramaz: doğal yenilenme (_process_item_shield),
+## Kalkan Yenileme birikimi (_process_shield_regen_tick), dışarıdan kalkan (heal_shield). Erime Kalkan Bağı'na yansımaz (bedel, hasar değil).
+## Güvenli alanda (_rdelta 0) erimez. "%1" = maksimum kalkanın %1'i (BENİM okumam).
+const ASSASIN_INVIS_SHIELD_DRAIN := 0.01
+var _assasin_invis_drain_timer: float = 0.0
+
+
+func assasin_shield_locked() -> bool:
+	return _assasin_invis_active()
+
+
+func _process_assasin_invis_shield_drain(delta: float) -> void:
+	if not _assasin_invis_active() or item_shield_max <= 0.0:
+		_assasin_invis_drain_timer = 0.0
+		return
+	_assasin_invis_drain_timer += delta
+	if _assasin_invis_drain_timer < SHIELD_REGEN_TICK_INTERVAL:
+		return
+	_assasin_invis_drain_timer -= SHIELD_REGEN_TICK_INTERVAL
+	if item_shield_hp <= 0.0:
+		return
+	item_shield_hp = maxf(0.0, item_shield_hp - item_shield_max * ASSASIN_INVIS_SHIELD_DRAIN * SHIELD_REGEN_TICK_INTERVAL)
+	item_shield_changed.emit(item_shield_hp, item_shield_max)
+
+
+## _skill_assasin_invisibility_r sonunda: "Pusu" parıltısı, "Kesintisiz Uzmanlık", "Gölge Kopyası".
 func _assasin_on_invisibility_started() -> void:
 	if _assasin_invis_damage_bonus_add > 0.0:
 		if is_instance_valid(_assasin_empower_fx):
 			_stop_and_broadcast_skill_fx(_assasin_empower_fx)
 		_assasin_empower_fx = _play_and_broadcast_skill_fx(FxEvoAssasinEmpowerScene)
 	if has_evo("assasin_q3"):
-		## Hasar sonrası duraklama (item_shield_regen_delay) VE bu yeteneğin kendi kullanımıyla az önce başlayan %50 yavaşlama
-		## cezası (item_shield_ability_slow_timer - _activate_skill kurdu) birlikte sıfırlanır: kalkan tam hızla hemen dolmaya başlar.
-		item_shield_regen_delay = 0.0
-		item_shield_ability_slow_timer = 0.0
-		if item_shield_max > 0.0:
-			_play_and_broadcast_skill_fx(FxEvoShieldRefillScene)
+		## "Kesintisiz Uzmanlık" (kullanıcı seçimi 2026-11-17, madde 775; eski "Gölge Nefesi" - görünmezlik açılınca kalkan yenilenme
+		## beklemesini sıfırlardı - madde 774'te görünmezken kalkan yenilenmediği için işlevsiz kalmıştı): pasif görünmezlik boyunca açık
+		## (assasin_passive_active), Gölge Yankısı görseli de görünmezliğin kalan süresince.
+		_assasin_passive_fx_for(skill_timer)
 	if has_evo("assasin_qf"):
 		_assasin_place_clone()
 
@@ -16644,6 +17216,9 @@ func _assasin_on_invisibility_ended() -> void:
 		_stop_and_broadcast_skill_fx(_assasin_empower_fx)
 	_assasin_empower_fx = null
 	_assasin_remove_clone()
+	if has_evo("assasin_q3"):
+		## Kesintisiz Uzmanlık: görünmezlik (erken de olsa) bitince Gölge Yankısı pasifin KALAN süresine iner (en az solma payı).
+		_assasin_passive_fx_for(maxf(_assasin_passive_timer, AssasinUltFxScript.PassiveFxScript.BLINK_TIME), true)
 
 
 ## "Gölge Kopyası": karakterin kendi SpriteFrames'inden, baktığı yöne duran koyu mor kopya (evo_area.gd "assasin_clone" -
@@ -16841,6 +17416,24 @@ func restore_from_rejoin_snapshot(snap: Dictionary, team_level: int) -> int:
 		item_shield_hp = minf(item_shield_max, maxf(float(snap.get("shield", item_shield_max)), item_shield_max * 0.35))
 		item_shield_changed.emit(item_shield_hp, item_shield_max)
 	return missed
+
+
+## Geri katılım / host devri (madde 872): çıkarken yerde ya da ölü olan oyuncu öyle döner (durumu host bildirir). Kalp HARCANMAZ
+## (yerdeyse zaten harcanmıştı). Arkadaşlar hâlâ yükleniyor olabilir: yerde dönenin kurtarıcısız kalıcı ölüm sayacı ek süre geç başlar.
+const REJOIN_DOWNED_EXTRA_GRACE := 30.0
+
+
+func restore_life_state(state: String) -> void:
+	if state == "downed":
+		_go_down()
+		_no_rescuer_time = -REJOIN_DOWNED_EXTRA_GRACE
+	elif state == "dead":
+		if overhead_bar:
+			overhead_bar.visible = false
+		_finalize_death() ## died -> Main izleyici ekranını açar ve host'a bildirir
+	else:
+		return
+	health_changed.emit(health, max_health)
 
 
 ## ---------- Büyücü Kız (2026-10-04) ----------
@@ -17443,7 +18036,7 @@ const ITEM_BASTION_HP_TO_SHIELD := 0.30 ## Ahenk Bastiyonu: azami canın %30'u k
 ## yazılır ve her karede yeniden hesaplanır (taban = damage_bonus - önceki pay; kart/eşya/Savaş Şevki tabanı değiştirse de doğru kalır).
 func _refresh_item_ap_percent() -> void:
 	var base: float = damage_bonus - _ap_pct_applied
-	var want: float = base * (item_ap_percent + pet_ap_percent) ## evcil Minik Cadı payı da aynı havuzda (madde 509)
+	var want: float = base * (item_ap_percent + pet_ap_percent + spirit_ap_percent) ## evcil Minik Cadı payı da aynı havuzda (madde 509)
 	if absf(want - _ap_pct_applied) > 0.01:
 		damage_bonus = base + want
 		_ap_pct_applied = want
@@ -17660,8 +18253,78 @@ func _ensure_item_signals() -> void:
 	_rebuild_item_counts()
 
 
+## SON KALKAN (kullanıcı isteği 2026-12-02): can %10'un altına düşünce mana kalkanı kendiliğinden AÇILIR ve 3 sn boyunca +%25 kalkan soğurma gelir.
+## Tek vuruşta %10 eşiğini aşıp ölümcül olan darbe: eşiğe kadarki pay normal oranla, eşiğin ALTINA düşen pay bonuslu oranla hesaplanır
+## (bkz. _last_stand_protection) - böylece bonus devreye girmeden tek yenmez. Bekleme yok; yeniden kurulması için can %10'a çıkmalı.
+const LAST_STAND_HP_FRAC := 0.10
+const LAST_STAND_ABSORB := 0.25
+const LAST_STAND_TIME := 3.0
+var _last_stand_timer: float = 0.0
+var _last_stand_armed: bool = true
+
+
+## take_damage: kalkan soğurma oranını (kalkan havuzu hasarın bu kadarını yutar) son kalkan payına göre ayarlar. `base_prot` bonussuz,
+## `boosted_prot` bonuslu (+%25, tavanlara tabi) oran. Darbe eşiği aşıyorsa iki oranın pay ağırlıklı karışımı döner (soğurma hasarla doğrusal).
+func _last_stand_protection(amount: float, base_prot: float, boosted_prot: float) -> float:
+	if max_health <= 0.0 or amount <= 0.0:
+		return base_prot
+	if _last_stand_timer > 0.0:
+		_last_stand_open_shield()
+		return boosted_prot
+	if not _last_stand_armed:
+		return base_prot
+	var budget: float = health - max_health * LAST_STAND_HP_FRAC ## eşiğe kadar harcanabilecek can
+	if budget <= 0.0:
+		_last_stand_start()
+		return boosted_prot if mana_shield_on else base_prot
+	## Ön hesap: bu darbe bonussuz oranla cana ne kadar işlerdi (take_damage'in sonundaki formülle aynı).
+	var shield_up: bool = mana_shield_on and item_shield_hp > 0.0 and base_prot > 0.0
+	var absorbed0: float = 0.0
+	if shield_up:
+		absorbed0 = minf(item_shield_hp / maxf(_special_dmg_shield_mult, 0.01), amount * base_prot)
+	var d0: float = maxf(amount - absorbed0, 1.0) * damage_taken_mult * _talon_passive_damage_taken_mult()
+	if d0 <= budget:
+		return base_prot ## eşiğin altına inmiyor
+	var pre_share: float = budget / d0 ## darbenin eşiğe kadarki payı
+	_last_stand_start()
+	if not mana_shield_on:
+		return base_prot ## kalkan açılamadı (kalkanı yok / ilk kalkan açılmaz): bonus işlemez
+	var pre_prot: float = base_prot if shield_up else 0.0 ## kalkan kapalıydıysa eşik öncesi pay soğurulmaz
+	return pre_share * pre_prot + (1.0 - pre_share) * boosted_prot
+
+
+func _last_stand_start() -> void:
+	_last_stand_armed = false
+	_last_stand_timer = LAST_STAND_TIME
+	_last_stand_open_shield()
+	_spawn_floating_text("SON KALKAN", Color(0.4, 0.7, 1.0))
+
+
+func _last_stand_open_shield() -> void:
+	if not mana_shield_on:
+		set_mana_shield(true)
+
+
+## Her kare: can başka yoldan (hasar dışı) eşiğin altına inmişse de tetikle; sayaç akar; can %10'a çıkınca yeniden kurulur.
+func _process_last_stand(delta: float) -> void:
+	if is_dead or is_downed:
+		_last_stand_timer = 0.0
+		return
+	if _last_stand_timer > 0.0:
+		_last_stand_timer = maxf(0.0, _last_stand_timer - delta)
+		_last_stand_open_shield() ## süre boyunca kapatılsa bile açık kalır
+	if max_health <= 0.0:
+		return
+	var frac: float = health / max_health
+	if frac >= LAST_STAND_HP_FRAC:
+		_last_stand_armed = true
+	elif _last_stand_armed and health > 0.0:
+		_last_stand_start()
+
+
 ## Her kare (bkz. _process_item_passives).
 func _process_new_item_passives(delta: float) -> void:
+	_process_last_stand(delta)
 	_ensure_item_signals()
 	## Eşya BEKLEME sayaçları + eşya iyileştirmeleri güvenli alanda donar (madde 325); süreli koruma/efekt sayaçları akar.
 	var rd: float = _rdelta(delta)

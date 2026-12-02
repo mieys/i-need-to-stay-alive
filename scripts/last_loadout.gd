@@ -47,9 +47,7 @@ static func summary(lo: Dictionary) -> String:
 
 ## Seçimi GameManager'a yazar (oyuna başlamadan önce).
 static func apply(lo: Dictionary) -> void:
-	var cid: int = int(lo["char"])
-	GameManager.selected_char_id = cid
-	GameManager.selected_character = Characters.get_def(cid)["skill"]
+	GameManager.set_run_character(int(lo["char"]))
 	GameManager.selected_pet = str(lo["pet"])
 	GameManager.selected_start_weapon = str(lo["weapon"])
 	GameManager.selected_spiritual = str(lo["spirit"])

@@ -15,6 +15,15 @@ var pixel_scale: int = 3
 var ground_y: float = 0.0
 var center_x: float = -1.0 ## < 0: kontrolün yatay ortası
 var playing: bool = false: set = set_playing
+## > 0: SEÇİM EKRANI VİTRİNİ (2026-12-01, kullanıcı: "karakterler çerçeveyi köşelere değmeyecek şekilde doldursun"): pixel_scale / ground_y
+## yok sayılır; ölçek kutu yüksekliğinden (her kenarda en az bu kadar pay) ve EN UZUN karakterden (FIT_ART_H) çıkar - herkes aynı katta, boy
+## farkı korunur; karakter dolu pikselleriyle dikeyde ortalanır. Daha uzun yeni bir karakter gelirse yalnız o küçülür.
+var fit_margin: float = 0.0
+## En uzun karakterin dolu piksel yüksekliği (sanat px, idle: Lyra'nın şapkası / Seraphine).
+const FIT_ART_H := 40.0
+
+## Karakter yerine ortalanan tek simge (rastgele kartı, show_still).
+var still: Texture2D = null
 
 var _anim: StringName = ANIM
 var _frame: int = 0
@@ -22,6 +31,7 @@ var _time: float = 0.0
 var _frame_size: Vector2 = Vector2(48, 48)
 var _feet_row: float = 41.0
 var _content_cx: float = 24.0
+var _content_top: float = 8.0
 
 
 func _init() -> void:
@@ -38,6 +48,7 @@ func _ready() -> void:
 
 
 func setup(def: Dictionary, scale_px: int, ground: float) -> void:
+	still = null
 	pixel_scale = scale_px
 	ground_y = ground
 	var path: String = str(def.get("frames", ""))
@@ -49,6 +60,12 @@ func setup(def: Dictionary, scale_px: int, ground: float) -> void:
 	_frame = 0
 	_time = 0.0
 	_measure()
+	queue_redraw()
+
+
+func show_still(tex: Texture2D) -> void:
+	still = tex
+	frames = null
 	queue_redraw()
 
 
@@ -78,7 +95,7 @@ func _frame_texture(i: int) -> Texture2D:
 static var _measure_cache: Dictionary = {}
 
 
-## [kare boyutu, ayak satırı, yatay merkez] - önbellekli; boş dizi = ölçülemedi.
+## [kare boyutu, ayak satırı, yatay merkez, en üst satır] - önbellekli; boş dizi = ölçülemedi.
 static func _measure_frames(fr: SpriteFrames, anim: StringName) -> Array:
 	if fr == null or not fr.has_animation(anim) or fr.get_frame_count(anim) <= 0:
 		return []
@@ -94,7 +111,7 @@ static func _measure_frames(fr: SpriteFrames, anim: StringName) -> Array:
 	var used: Rect2i = img.get_used_rect()
 	if used.size.x <= 0 or used.size.y <= 0:
 		return []
-	var m: Array = [t.get_size(), float(used.end.y), used.position.x + used.size.x * 0.5]
+	var m: Array = [t.get_size(), float(used.end.y), used.position.x + used.size.x * 0.5, float(used.position.y)]
 	if fr.resource_path != "":
 		_measure_cache[key] = m
 	return m
@@ -127,11 +144,14 @@ func _measure() -> void:
 	_frame_size = m[0]
 	_feet_row = m[1]
 	_content_cx = m[2]
+	_content_top = m[3]
 
 
 ## 48 px'lik kareler için pixel_scale aynen; farklı kare boyutunda (Oakley 64) karakter boyu diğerleriyle orantılı kalsın
 ## diye oranla ölçeklenip EN YAKIN tam sayıya yuvarlanır.
 func effective_scale() -> int:
+	if fit_margin > 0.0:
+		return maxi(1, floori((size.y - 2.0 * fit_margin) / maxf(FIT_ART_H, _feet_row - _content_top)))
 	return maxi(1, roundi(pixel_scale * 48.0 / maxf(1.0, _frame_size.y)))
 
 
@@ -151,6 +171,10 @@ func _process(delta: float) -> void:
 
 
 func _draw() -> void:
+	if still != null:
+		var side: Vector2 = still.get_size() * maxf(1.0, floorf(size.y * 0.6 / still.get_height()))
+		draw_texture_rect(still, Rect2(((size - side) * 0.5).floor(), side), false)
+		return
 	var t: Texture2D = _frame_texture(_frame)
 	if t == null:
 		return
@@ -158,4 +182,13 @@ func _draw() -> void:
 	var cx: float = center_x if center_x >= 0.0 else size.x * 0.5
 	## x, menü dokularının 3 px'lik texel ızgarasına oturtulur (kart çerçevesi ile karakter pikselleri aynı ızgarada kalsın).
 	var pos := Vector2(roundf((cx - _content_cx * k) / 3.0) * 3.0, roundf(ground_y - _feet_row * k))
+	if fit_margin > 0.0:
+		pos.y = roundf((size.y - (_feet_row - _content_top) * k) * 0.5 - _content_top * k)
 	draw_texture_rect(t, Rect2(pos, _frame_size * k), false)
+
+
+## Vitrin kipinde dolu piksellerin kontrol içindeki (üst, alt) kenarı (ilk kare ölçümü) - sığma testi için.
+func content_span() -> Vector2:
+	var h: float = (_feet_row - _content_top) * float(effective_scale())
+	var top: float = (size.y - h) * 0.5
+	return Vector2(top, top + h)

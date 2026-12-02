@@ -6,7 +6,7 @@ extends RefCounted
 ## Hayalet birimlerde "rise" tek yönlüdür (yön eki yok) - anim_name() ikisini de çözer.
 ## Sprite: AnimatedSprite2D centered=true, offset=UNITS[k].offset (ayaklar düğüm kökünde), scale=WORLD_SCALE.
 
-## Bir sanat pikseli kaç dünya birimi: Corvina'nın karakter pikseli ~0.9 (2.237 x 0.8075 x 0.5) - aynı doku yoğunluğu.
+## Bir sanat pikseli kaç dünya birimi: Morgana'nın karakter pikseli ~0.9 (2.237 x 0.8075 x 0.5) - aynı doku yoğunluğu.
 ## 2026-11-16 (kullanıcı: "biraz büyümeleri gerek"): 0.9 -> 1.1, ardından "biraz fazla büyümüşler küçült" -> 1.0.
 const WORLD_SCALE := 1.0
 const DIRS: Array[String] = ["s", "se", "e", "ne", "n"]

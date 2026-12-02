@@ -17,6 +17,7 @@ const BataklikMeta := preload("res://scripts/bataklik_meta.gd")
 const GuardScript := preload("res://scripts/security/security_guard.gd") ## HARITA ortam değişkeni yalnız editörde (hile koruması, 2026-11-12)
 const ColMeta := preload("res://scripts/col_meta.gd")
 const KisMeta := preload("res://scripts/kis_meta.gd")
+const DortKoseMeta := preload("res://scripts/dort_kose_meta.gd")
 ## Zindan haritasında oyun sistemlerinin "orman katmanı" (GameManager.get_forest_layer: çarpışma, mermi, görüş sisi, yaratık yol ızgarası,
 ## yaratık doğuş denetimi) - görünmez, haritanın DUVAR hücreleriyle dolu (2. adım, madde 444). Yol GameManager._find_terrain_layers ile aynı.
 const WALL_LAYER_PARENT := "Orman parçaları"
@@ -26,7 +27,26 @@ const FEATURE_NODES := {"ev_acilisi": "HouseInterior", "seyyar_satici": "Traveli
 ## Madde 496 (2026-11-08): zindan haritalarında da görevler AÇIK ("gorevler": true) - konum ulaşılabilir zeminden (mission_spots.gd), zindana uymayan
 ## Konvoy ve Ağacı Koru orada seçilmez (world_event_manager.gd _available_kinds).
 
+## GEÇİCİ ZORUNLU HARİTA (2026-11-29, kullanıcı: "oyundaki bütün haritaları kapatıp varsayılan haritayı bu yap (harita seçim ekranını da geçici
+## olarak kapat)"): boş değilse her oyun (tek oyunculu, HIZLI BAŞLA, çok oyunculu, geri katılım, host devri) bu haritada açılır - yükleme ekranı
+## apply_forced_map() ile GameManager.selected_map'i buna çeker - ve dünya haritası seçim ekranı açılmaz (character_select / lobby_menu doğrudan
+## başlatır). Profiller ve seçilebilir listesi DEĞİŞMEDİ (testler, main.tscn'i doğrudan yükleyen her şey eski gibi). GERİ ALMAK: "" yap.
+## HARITA geliştirme değişkeni (editör) yine önce gelir (current_id).
+const FORCED_MAP := "dort_kose"
+
 static var _data_cache: Dictionary = {}
+
+
+static func forced_map() -> String:
+	return FORCED_MAP if PROFILES.has(FORCED_MAP) else ""
+
+
+## Oyun başlarken (loading_screen.gd start_loader) seçili haritayı zorunlu haritaya çeker (FORCED_MAP boşsa hiçbir şey yapmaz).
+static func apply_forced_map() -> void:
+	var f: String = forced_map()
+	var gm: Node = _game_manager()
+	if f != "" and gm != null:
+		gm.set("selected_map", f)
 
 ## Ana haritada açık olan, haritaya özgü sistemler (2. adımda her biri bayrağa bağlanır; 1. adımda yalnız "orman_gorselleri" bağlı).
 const MAIN_FEATURES := {
@@ -185,6 +205,49 @@ const PROFILES := {
 		## bossları boşta kalan haritalardan birine gönderirsin"). K5 için boşta boss yok: şimdilik ana haritayla ortak Minotaur.
 		"bosslar": {5: ["minotaur1"], 10: ["wendigo1"]},
 	},
+	## DÖRT KÖŞE (2026-11-29, küçük arena; kullanıcı çizimi: dört köşede L engel, "ana haritanın %10'u, ana haritanın asset parçaları ile"):
+	## tools/dort_kose/gen_dort_kose.py + bake_dort_kose.gd. Yürünür kara ~68x39 hücre (ilk sürüm 108x61 = ana haritanın alanının %10'u; kullanıcı
+	## "haritayı %60 küçült" -> ana haritanın ~%4'ü), ASİMETRİK ada + adacıklar; oyun alanı = adanın sınır kutusu (içindeki deniz su collision'ıyla
+	## yürünmez). Katmanlar Harita.tmx adlarında (collision / görüş / plato tepesi karakter üstünde / sallanma ana haritadaki gibi). L engelleri ana
+	## haritanın plato (yükselti) karoları, güney kıyısında ana haritanın nehri gibi batık kaya yamacı ("Su/Su altı"). Ana haritaya özgü sistemler kapalı.
+	## Kademe bossları tanımsız -> ana haritanın tablosu (enemy_spawner.gd boss_tiers_for_map).
+	"dort_kose": {
+		"ad": "Dört Köşe",
+		"aciklama": "Denizin ortasında küçük bir çayır adası: dört köşede kayalık yükseltiler.",
+		"tur": KIND_ORMAN,
+		"sahne": "res://scenes/dort_kose_baked.tscn",
+		"veri": "",
+		"secilebilir": true,
+		"oyun_alani": DortKoseMeta.PLAY_CELLS,
+		"dogus": DortKoseMeta.SPAWN,
+		"minimap": "res://assets/ui/minimap_dort_kose.png",
+		## ADA (kullanıcı: "dış kısımların su olmasını istiyorum bu bir ada olacak"): çerçeve deniz, ana haritanın su shader'ı + KARO rengi ("renk" yok,
+		## ana haritanın denizi gibi). Dokular: tools/gen_su_dokusu.gd -- dort_kose (alan oradan yazdırılır). Deniz yürünmez (çerçeve görünmez engel).
+		"su_doku": {"mesafe": "res://assets/map/dort_kose_su_mesafe.png", "akis": "res://assets/map/dort_kose_su_akis.png",
+			"origin": Vector2(-64, -64), "size": Vector2(2544, 1552)},
+		## EV + DENİZDEN GELEN YARATIKLAR (kullanıcı 2026-11-29: "adanın ortasında ana haritadaki ev olsun, yaratıklar sudan yürüyerek gelsinler"):
+		## ev ana haritanın kütük evi (açılış + kuşatma + babaanne, "ev_acilisi"); "denizden_gelir": deniz YALNIZ yaratıklar için yürünür
+		## (terrain_collision.gd su hücrelerini oyuncu engeline koyar, yaratık yol ızgarasına koymaz), yaratıklar adanın çevresindeki denizde doğar
+		## (enemy_spawner.gd sea_spawn_ok / kuşatmacılar da), ayakları suda görünür (wade_fx.gd, "su_maskesi" üreteçten).
+		"denizden_gelir": true,
+		"su_maskesi": "res://assets/map/dort_kose_su_derinlik.png",
+		## ÇİMEN DESENİ (madde 817 -> 828): shaders/cimen_desen.gdshaderinc cim_stil 1 = "Örnek çayır" (kullanıcının örnek görselinden B2: sık küçük
+		## "v" izleri + örneğin koyu serin yeşili; ana harita 0). TOPRAK (madde 828): toprak_desen.gdshaderinc toprak_stil 1 = "Kesek toprak".
+		## YEŞİL UYUMU (madde 827/828, kullanıcı "%100"): harita_renk.gdshaderinc hr_yesil_uyum - ağaç / çalı / filiz / çatı yeşilleri zemine yaklaşır.
+		"cimen_stil": 1,
+		"toprak_stil": 1,
+		"yesil_uyum": 1.0,
+		## SU RENGİ (madde 833, kullanıcı madde 832 prototiplerinden "A - Derin Teal"): harita_renk.gdshaderinc hr_su_ayar (ton, doygunluk x,
+		## parlaklık x, güç) - deniz + kıyı karosundaki su + nilüfer katmanının mavi pikselleri çimenin teal'ine yakın koyu camgöbeğine döner.
+		"su_ayar": Vector4(0.515, 1.0, 0.85, 1.0),
+		## HARİTA GÖLGESİ (madde 823, kullanıcı 2026-11-30: "bu haritada bir gölge eksikliği var" -> karşılaştırma (madde 822) -> "adada aç"):
+		## ağaç/çalı/ev/uçurum "Tepe gölgesi" (map_shadows.gd) YALNIZ bu haritada açık - genel shadows_flag.map kapalı kalır (madde 484, ana harita).
+		## Doku: SHADOW_BAKE_SCENE=res://scenes/dort_kose_baked.tscn tools/bake_map_shadows.gd + bake_map_shadows.py (ada yeniden üretilince tekrar).
+		## KAPALI (madde 832, kullanıcı 2026-11-30: "ada haritasına ait gölgeleri kapat"): geri açmak için satırı aç; doku dosyası duruyor.
+		# "harita_golgesi": "res://assets/map/dort_kose_golgeleri.png",
+		## SU YAŞAMI (2026-11-30): balıklar + deniz tabanı süsleri suyun altında (bkz. su_yasami.gd, dokular tools/gen_su_yasami.py).
+		"ozellik": {"orman_gorselleri": true, "hava": true, "gorevler": true, "su_efekti": true, "ev_acilisi": true, "su_yasami": true},
+	},
 	"kadim_derinlikler": {
 		"ad": "Kadim Derinlikler",
 		"aciklama": "Yeraltı: beş dev salon, geniş yollar ve koridorlu oda kümeleri (Kemik, Et, Boynuz bölgeleri).",
@@ -292,6 +355,38 @@ static func ids() -> Array:
 
 static func has_profile(id: String) -> bool:
 	return PROFILES.has(id)
+
+
+## Seçili haritada yaratıklar denizden mi gelir (Dört Köşe adası, madde 813): su YALNIZ yaratıklara yürünür (oyuncu / evcil / NPC için engel),
+## yaratıklar suda doğar (enemy_spawner.gd), ayakları suda görünür (wade_fx.gd).
+static func creatures_from_sea() -> bool:
+	return bool(current().get("denizden_gelir", false))
+
+
+## Seçili haritanın zemin çimen deseni stili (madde 817): shaders/cimen_desen.gdshaderinc cim_stil (0 Canlı çayır, 1 Ada çimeni - madde 821).
+## main.gd -> MapColorGrade.attach yazar. Tanımsız = 0.
+static func grass_style() -> int:
+	return int(current().get("cimen_stil", 0))
+
+
+## Toprak deseni stili (madde 828): shaders/toprak_desen.gdshaderinc toprak_stil (0 ana harita, 1 Kesek toprak). Tanımsız = 0.
+static func dirt_style() -> int:
+	return int(current().get("toprak_stil", 0))
+
+
+## Yeşil uyumu gücü (madde 827/828): shaders/harita_renk.gdshaderinc hr_yesil_uyum (0 kapalı .. 1). Tanımsız = 0.
+static func green_harmony() -> float:
+	return float(current().get("yesil_uyum", 0.0))
+
+
+## Su rengi kaydırması (madde 833): shaders/harita_renk.gdshaderinc hr_su_ayar (ton, doygunluk x, parlaklık x, güç). Tanımsız = kapalı.
+static func water_tint() -> Vector4:
+	return current().get("su_ayar", Vector4(0.575, 1.0, 1.0, 0.0))
+
+
+## Seçili haritaya ÖZEL pişmiş harita gölgesi dokusu (madde 823; "" = yok -> map_shadows.gd genel bayrağa + ana harita dokusuna bakar).
+static func map_shadow_texture() -> String:
+	return String(current().get("harita_golgesi", ""))
 
 
 ## Seçili haritada su yürünebilir mi (madde 525, Kara Bataklık): terrain_collision.gd su hücrelerini engel saymaz, wade_fx.gd kurulur.

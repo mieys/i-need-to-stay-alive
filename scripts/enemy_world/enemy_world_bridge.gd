@@ -439,11 +439,17 @@ func _add_target(n: Node, k: int, ok: bool, pos: PackedVector2Array, kind: Packe
 	kind.append(k)
 	targetable.append(1 if ok else 0)
 	var limbo: bool = n.get("in_limbo") == true or n.has_meta(&"limbo_prev_pm") ## ruh hâli (madde 438): yaratıklar içinden geçer
-	ghost.append(1 if (k != T_TREE and (limbo or (n.has_method("is_ghost_now") and n.is_ghost_now()))) else 0)
-	body.append(PLAYER_BODY_RADIUS)
-	## Şovalye baloncuğu: enemy.gd _paladin_zone_owners (yerel + uzak oyuncular; ölü sahibin baloncuğu odak dışı)
+	## Şovalye baloncuğu: enemy.gd _paladin_zone_owners (yerel + uzak oyuncular; ölü sahibin baloncuğu odak dışı).
+	## Sahibi level/pazar/sandık menüsünde (ruh hâli) olsa da kubbe YERİNDE kalır ve sert bariyer olarak durur: eskiden `not limbo`
+	## kubbeyi söndürüyordu, Şovalye level ekranına girince yaratıklar içeri dolup dostları öldürüyordu (kullanıcı 2026-12-02).
+	## Kubbe o sırada hasar almaz (player.gd take_paladin_barrier_damage: in_limbo -> çık) ve sahip donuk, yani kalkan tükenmez.
 	var z: float = 0.0
-	if (k == T_PLAYER or k == T_REMOTE) and n.get("paladin_zone_active") == true and not (n.get("is_dead") == true) and not limbo:
+	if (k == T_PLAYER or k == T_REMOTE) and n.get("paladin_zone_active") == true and not (n.get("is_dead") == true):
 		z = float(n.get("paladin_zone_radius"))
+	## Limbo sahibi hayalet sayılır (içinden geçilir) AMA kubbesi varsa değil: hayalet hedefin kendi kubbesi atlanır (C++ push_out_of_zones
+	## skip_ghost_target), kubbe odağı sahibe kilitlenen yaratık duvarı delip girerdi.
+	var ghost_now: bool = n.has_method("is_ghost_now") and n.is_ghost_now()
+	ghost.append(1 if (k != T_TREE and ((limbo and z <= 0.0) or ghost_now)) else 0)
+	body.append(PLAYER_BODY_RADIUS)
 	zone.append(z)
 	ids.append(n.get_instance_id())

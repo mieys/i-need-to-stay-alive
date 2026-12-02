@@ -40,7 +40,7 @@ static var _pool: int = 0
 
 
 ## TAKIM PAYLAŞIMI (2026-11-15, kullanıcı: "öldüremeyenler fazla altın kasamıyor, item bitiremiyor; öldürebilenler çok rahat item alabiliyor" +
-## "toplayana azcık daha fazla versin"): çok oyunculuda yerden toplanan SIRADAN yaratık altını toplayana kalmaz, canlı katılımcılara bölünür.
+## "toplayana azcık daha fazla versin"): çok oyunculuda yerden toplanan SIRADAN yaratık altını toplayana kalmaz, katılımcılara bölünür (ölüler dahil, madde 840).
 ## Toplayanın payı diğerlerinin PICKER_SHARE_WEIGHT katı (5 oyuncu: %27 / %18'er, 4: %33 / %22, 2: %60 / %40). Boss altını eskisi gibi
 ## tam eşit (NetworkManager.host_share_boss_gold). Cüzdanlar kişisel kalır. Host hesaplar: NetworkManager.host_split_creature_gold.
 const PICKER_SHARE_WEIGHT := 1.5
@@ -180,5 +180,9 @@ static func _play_sound(tree: SceneTree, world_pos: Vector2) -> void:
 static func credit(tree: SceneTree, amount: int, world_pos: Vector2) -> void:
 	if amount <= 0:
 		return
+	## Ruh Ağacı "Hazine Avcısı" (madde 888): kazanılan altın çarpanı (alan oyuncunun kendi makinesi; yerel oyuncu).
+	var p: Node = tree.get_first_node_in_group("player") if tree != null else null
+	if p != null and p.has_method("meta_gold_mult"):
+		amount = int(round(float(amount) * float(p.meta_gold_mult())))
 	GameManager.gold += amount
 	show_at(tree, amount, world_pos)

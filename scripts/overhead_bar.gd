@@ -49,7 +49,8 @@ const UiHideScript := preload("res://scripts/ui_hide.gd")
 
 
 func _ready() -> void:
-	pass ## F3 arayüz gizliyken de görünür kalır (kullanıcı isteği 2026-11-14): mark_world YOK
+	## F3 arayüz gizliyken de görünür kalır (kullanıcı isteği 2026-11-14): mark_world YOK
+	set_process(false) ## yalnız mana kalkanı konturu açılırken/açıkken işler (set_mana_guard)
 
 
 ## OYNANABİLİR KARAKTERLERİN barı (kullanıcı bildirimi 2026-09-25: "karakterin üstündeki can ve kalkan barını biraz yukarı
@@ -80,11 +81,62 @@ var show_shield: bool = false
 
 func set_offset(offset: float) -> void:
 	y_offset = offset
-	if _brush_icon != null:
-		_brush_icon.set_bar_top(y_offset)
-	if _time_icon != null:
-		_time_icon.set_bar_top(y_offset, _time_icon_lift())
+	_place_icons()
 	queue_redraw()
+
+
+## Simgelerin oturduğu "çubuk üstü": koruma konturu açıkken kontur (2 birim) kadar yukarı (simge hattın üstüne binmesin).
+func _icon_bar_top() -> float:
+	return y_offset - (float(GUARD_LIFT) if mana_guard_on else 0.0)
+
+
+func _place_icons() -> void:
+	if _brush_icon != null:
+		_brush_icon.set_bar_top(_icon_bar_top())
+	if _time_icon != null:
+		_time_icon.set_bar_top(_icon_bar_top(), _time_icon_lift())
+
+
+## MANA KALKANI KORUMA KONTURU (madde 869; prototip tools/proto_20261201/kalkan_cerceve/ "A - İnce Mavi Kontur", kullanıcı seçimi 2026-12-01):
+## mana kalkanı koruması (TAB, player/remote_player `mana_shield_on`) açıkken can çerçevesinin 1 birim dışında mavi hat - üstten ve iki yandan
+## sarar, mana çubuğunun üst hizasında biter; dışında yarı saydam koyu kontur. Kapalıyken çubuk birebir eski (alttaki mana çubuğu hep görünür).
+## Açılış/kapanış GUARD_OPEN_TIME: alttan üst ortaya sarar / geri çekilir. guard_hit(): kalkan darbesinde kısa beyaz parlama (yerelde
+## player.gd take_damage, uzakta network_manager.gd "shield_hit_flash" + menzillide shield_bubble_hit.gd impact). Kalkan 0 iken (açık ama
+## korumuyor) HudTheme.MANA_GUARD_DIM'e kayar. Üst hatta parıltı gezer. Ek RPC yok (açık/kapalı zaten extra["mana_shield_on"] ile gidiyor).
+const GUARD_OPEN_TIME := 0.25
+const GUARD_FLASH_TIME := 0.15
+const GUARD_GLINT_SPEED := 30.0 ## birim/sn; parıltı 80 birimlik yolda döner (44'lük hattın iki yanında boşluk = ara)
+const GUARD_LIFT := 2
+var mana_guard_on: bool = false
+var _guard_p: float = 0.0 ## 0 kapalı .. 1 tam açık
+var _guard_flash: float = 0.0
+var _guard_t: float = 0.0
+
+
+func set_mana_guard(on: bool) -> void:
+	if on == mana_guard_on:
+		return
+	mana_guard_on = on
+	_place_icons()
+	set_process(true)
+	queue_redraw()
+
+
+func guard_hit() -> void:
+	if not mana_guard_on:
+		return
+	_guard_flash = GUARD_FLASH_TIME
+	set_process(true)
+
+
+func _process(delta: float) -> void:
+	_guard_p = move_toward(_guard_p, 1.0 if mana_guard_on else 0.0, delta / GUARD_OPEN_TIME)
+	_guard_flash = maxf(0.0, _guard_flash - delta)
+	_guard_t += delta
+	queue_redraw()
+	if not mana_guard_on and _guard_p <= 0.0:
+		_guard_flash = 0.0
+		set_process(false)
 
 
 ## SAKLANMA GÖSTERGESİ (madde 275): çalıdaki oyuncunun can barının üstünde göz simgesi (1 saklı / 2 görüldü / 0 yok); bkz. brush_status_icon.gd.
@@ -99,9 +151,9 @@ func set_brush_state(state: int) -> void:
 			return
 		_brush_icon = BrushStatusIconScript.new()
 		add_child(_brush_icon)
-	_brush_icon.show_state(state, y_offset)
+	_brush_icon.show_state(state, _icon_bar_top())
 	if _time_icon != null:
-		_time_icon.set_bar_top(y_offset, _time_icon_lift())
+		_time_icon.set_bar_top(_icon_bar_top(), _time_icon_lift())
 
 
 ## ZAMAN DONDU GÖSTERGESİ (madde 327): güvenli alandaki (satıcı koruması / demirci) oyuncunun can barının üstünde kum saati; bkz. time_frozen_status_icon.gd.
@@ -117,7 +169,7 @@ func set_time_frozen(on: bool) -> void:
 			return
 		_time_icon = TimeFrozenIconScript.new()
 		add_child(_time_icon)
-	_time_icon.show_state(on, y_offset, _time_icon_lift())
+	_time_icon.show_state(on, _icon_bar_top(), _time_icon_lift())
 
 
 ## Saklanma simgesi görünürken kum saati onun yüksekliği kadar yukarı kayar (iki simge üst üste binmesin).
@@ -308,6 +360,65 @@ func _draw_carved_bar(r: Rect2i, ratio: float, col: Color, segmented: bool) -> v
 			_px(x0 + c, y0, 1, h, filled_seam_color(col))
 
 
+## Koruma konturunun pikselleri (çubuk iç dikdörtgeninin x0,y0,w,h'sine göre; can çerçevesi madde 502'deki köşesiz 2 birim): [x, y, tür]
+## tür 0 = üst hat, 1 = köşe basamağı / yan. Yan kollar mana çubuğu çerçevesinin üst hizasında (y0 + h + 1) biter. Sıra önemsiz.
+static func mana_guard_pixels(x0: int, y0: int, w: int, h: int) -> Array[Vector3i]:
+	var out: Array[Vector3i] = []
+	for x in range(x0 - 1, x0 + w + 1):
+		out.append(Vector3i(x, y0 - 3, 0))
+	out.append(Vector3i(x0 - 2, y0 - 2, 1))
+	out.append(Vector3i(x0 + w + 1, y0 - 2, 1))
+	for y in range(y0 - 1, y0 + h + 2):
+		out.append(Vector3i(x0 - 3, y, 1))
+		out.append(Vector3i(x0 + w + 2, y, 1))
+	return out
+
+
+## Konturun dışındaki yarı saydam koyu hat (mavi hattı çimenden ayırır); mana_guard_pixels'in bir birim dışı.
+static func mana_guard_outline_pixels(x0: int, y0: int, w: int, h: int) -> Array[Vector2i]:
+	var out: Array[Vector2i] = []
+	for x in range(x0 - 1, x0 + w + 1):
+		out.append(Vector2i(x, y0 - 4))
+	for x: int in [x0 - 2, x0 + w + 1]:
+		out.append(Vector2i(x, y0 - 3))
+	for x: int in [x0 - 3, x0 + w + 2]:
+		out.append(Vector2i(x, y0 - 2))
+	for y in range(y0 - 1, y0 + h + 2):
+		out.append(Vector2i(x0 - 4, y))
+		out.append(Vector2i(x0 + w + 3, y))
+	return out
+
+
+## Açılış sırası: alttaki uçlardan (0) üst ortaya (en büyük) doğru - prototipteki d = (alt - y) + max(0, w/2 + 3 - |x - orta|).
+static func _guard_reveal(x: int, y: int, x0: int, y0: int, w: int, h: int) -> float:
+	var cx: float = float(x0) + float(w) * 0.5
+	return float(y0 + h + 1 - y) + maxf(0.0, float(w) * 0.5 + 3.0 - absf(float(x) + 0.5 - cx))
+
+
+func _draw_mana_guard(x0: int, y0: int, w: int, h: int) -> void:
+	var lim: float = _guard_p * _guard_reveal(x0 + w / 2, y0 - 3, x0, y0, w, h)
+	var base: Color = HudTheme.SHIELD_BAR
+	var dim: bool = shield_current <= 0.0
+	var flash: float = _guard_flash / GUARD_FLASH_TIME
+	var gx: float = float(x0) + float(w) * 0.5 - 40.0 + fmod(_guard_t * GUARD_GLINT_SPEED, 80.0)
+	var shade: Color = HudTheme.OUTLINE
+	shade.a = 0.55
+	for p: Vector2i in mana_guard_outline_pixels(x0, y0, w, h):
+		if _guard_reveal(p.x, p.y, x0, y0, w, h) <= lim + 1.0:
+			_px(p.x, p.y, 1, 1, shade)
+	for p: Vector3i in mana_guard_pixels(x0, y0, w, h):
+		if _guard_reveal(p.x, p.y, x0, y0, w, h) > lim:
+			continue
+		var c: Color = base.lightened(0.3) if p.z == 0 else base
+		if p.z == 0 and not dim and absf(float(p.x) - gx) < 1.5:
+			c = base.lightened(0.8)
+		if dim:
+			c = c.lerp(HudTheme.MANA_GUARD_DIM, 0.7)
+		if flash > 0.0:
+			c = c.lerp(Color.WHITE, 0.65 * flash)
+		_px(p.x, p.y, 1, 1, c)
+
+
 ## Dolu kısımdaki derzin rengi: dolgunun koyu tonu (çubuk dolu okunsun, bölme yine seçilsin).
 static func filled_seam_color(col: Color) -> Color:
 	return col.darkened(0.4)
@@ -322,6 +433,8 @@ func _draw() -> void:
 		var sh_rect := Rect2i(x0, y0 + int(HEIGHT + GAP), int(WIDTH), int(round(HEIGHT * 0.72)))
 		_draw_carved_bar(sh_rect, shield_ratio, HudTheme.SHIELD_BAR, false)
 		bottom = sh_rect.end.y
+	if _guard_p > 0.0:
+		_draw_mana_guard(x0, y0, int(WIDTH), int(HEIGHT))
 	if show_warmth:
 		var wr := Rect2i(x0, bottom + int(GAP), int(WIDTH), WARMTH_HEIGHT)
 		var col: Color = HudTheme.WARMTH_BAR if warmth_ratio > HudTheme.WARMTH_COLD_BELOW else HudTheme.WARMTH_BAR_COLD

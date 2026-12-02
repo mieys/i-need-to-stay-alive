@@ -35,6 +35,9 @@ uniform float yonca_yogunlugu : hint_range(0.0, 0.6) = 0.20;        // 19 px hü
 // ---------------- GENEL
 uniform float cim_tolerans : hint_range(0.0, 0.2) = 0.045;          // cim_taban'a bu kadar yakın pikseller "düz çimen"
 uniform float cim_efekt : hint_range(0.0, 1.0) = 1.0;               // 0 = karonun düz rengi, 1 = tam efekt
+// DESEN STİLİ (madde 817): 0 = "Canlı çayır" (ana harita), 1 = "Örnek çayır" (Dört Köşe adası, madde 828). OYUNDA harita profilinin "cimen_stil"inden
+// scripts/map_color_grade.gd attach yazar (sahnedeki değer değil); "cim_" önekli -> plato tepesine de kopyalanır (zeminle dikişsiz).
+uniform int cim_stil : hint_range(0, 1) = 0;
 
 // Dave Hoskins hash12 - tam sayı girdilerde periyot/desen üretmez.
 float cd_hash12(vec2 p) {
@@ -82,12 +85,58 @@ int cd_yaprak(vec2 l, float tur) {
 }
 
 // Sadece düz çimen pikselleri (karo kenarlarındaki yaprak/kontur çizimleri olduğu gibi kalır): 1 = tam cim_taban.
-float cimen_maske(vec3 rgb) {
+float cd_duz(vec3 rgb) {
 	return 1.0 - smoothstep(cim_tolerans * 0.55, cim_tolerans * 1.55, distance(rgb, cim_taban.rgb));
+}
+
+// Maske: stil 0 = yalnız düz çimen pikseli. Stil 1 (örnek çayır) = TÜM yeşil pikseller (karo kenar çizimleri / kıyı çimeni / plato kenarı dahil):
+// cimen_desen hepsini örneğin paletine taşır, deseni yalnız düz pikselde çizer.
+float cimen_maske(vec3 rgb) {
+	if (cim_stil == 1) {
+		return (rgb.g > rgb.r * 1.05 && rgb.g > rgb.b * 1.1) ? 1.0 : 0.0;
+	}
+	return cd_duz(rgb);
+}
+
+// ---------------- STİL 1: ÖRNEK ÇAYIR (Dört Köşe adası; madde 828). Geçmiş: 816 "Güneş benekleri" -> 818/819 lekeler kaldırıldı -> 821 ot
+// tutamları -> 825/826 kullanıcının örnek görselinden esinli prototip B "İnce Çayır" + "renkleri ... örnekteki gibi" = B2 seçildi.
+// Düz çimende sık, küçük tek tonlu "v" ot izleri (6 px hücre %72, 4x2), sonra bütün yeşiller örneğin koyu serin yeşiline (parlaklık rampası).
+// Prototip: tools/proto_20261129/ada_cimen/cimen_ornekB2.gdshaderinc + renk_ortak.gdshaderinc (birebir). Leke / dither YOK.
+// Örnekten sayılan palet: taban #22764c, koyu iz #156956, açık #258847 / #2f995f / #34b965, en koyu #1b5b3b.
+vec3 cd_ornek_renk(vec3 rgb) {
+	float L = dot(rgb, vec3(0.299, 0.587, 0.114));
+	float a[8] = float[8](0.25, 0.4256, 0.4798, 0.5104, 0.5789, 0.6721, 0.7472, 0.90);
+	vec3 c[8] = vec3[8](vec3(0.059, 0.231, 0.173), vec3(0.106, 0.357, 0.231), vec3(0.082, 0.412, 0.337), vec3(0.110, 0.408, 0.282),
+		vec3(0.133, 0.463, 0.298), vec3(0.145, 0.533, 0.278), vec3(0.184, 0.600, 0.373), vec3(0.204, 0.725, 0.396));
+	if (L <= a[0]) { return c[0] * (L / a[0]); }
+	for (int i = 1; i < 8; i++) {
+		if (L <= a[i]) { return mix(c[i - 1], c[i], (L - a[i - 1]) / (a[i] - a[i - 1])); }
+	}
+	return c[7];
+}
+
+vec3 cd_ornek_cayir(vec3 tex, vec2 px) {
+	if (cd_duz(tex) > 0.5) {
+		vec2 ci = floor(px / 6.0);
+		vec2 o = ci * 6.0 + floor(vec2(cd_hash12(ci + vec2(8.2, 1.4)), cd_hash12(ci + vec2(1.4, 8.2) + 3.7)) * vec2(2.0, 4.0));
+		vec2 l = px - o;
+		if (l.x >= 0.0 && l.y >= 0.0 && l.x < 4.0 && l.y < 2.0 && cd_hash12(ci + vec2(2.2, 9.6)) < 0.72) {
+			int r0 = cd_hash12(ci + vec2(5.5, 3.3)) < 0.5 ? 0x1010 : 0x1001;
+			int r1 = r0 == 0x1010 ? 0x0100 : 0x0110;
+			int x = cd_hash12(ci + vec2(7.7, 0.9)) < 0.5 ? int(l.x) : 3 - int(l.x);
+			if ((((l.y < 1.0 ? r0 : r1) >> ((3 - x) * 4)) & 0xF) == 1) {
+				// iz rengi DOĞRUDAN örnek paletinde (rampadan geçince tabanla farkı ~10/255 kalıp kayboluyordu): koyu teal / açık yeşil
+				vec3 iz = cd_hash12(ci + vec2(4.8, 6.6)) < 0.55 ? vec3(0.063, 0.353, 0.290) : vec3(0.180, 0.580, 0.330);
+				return iz * (tex / max(cim_taban.rgb, vec3(0.001)));
+			}
+		}
+	}
+	return cd_ornek_renk(tex);
 }
 
 // px = floor(dünya konumu). Döner: desenli çimen rengi (maske uygulanmamış).
 vec3 cimen_desen(vec3 tex_rgb, vec2 px) {
+	if (cim_stil == 1) { return cd_ornek_cayir(tex_rgb, px); }
 	vec4 tex = vec4(tex_rgb, 1.0);
 	// LEKELER (keskin kenar)
 	float z = cd_lekeler(px);

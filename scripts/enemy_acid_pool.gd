@@ -45,6 +45,7 @@ func _ready() -> void:
 	_anim.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 	_anim.scale = Vector2.ONE * TEXEL
 	_anim.sprite_frames = ACID_FRAMES
+	_anim.modulate.a = float(data.get("alpha", 1.0)) ## yalnız zombi gölü soluk (kertenkele tükürüğü tam)
 	add_child(_anim)
 	_anim.play(&"intro")
 	_anim.animation_finished.connect(_on_anim_finished)

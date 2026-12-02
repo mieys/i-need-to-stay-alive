@@ -28,7 +28,7 @@ const SNAP_DIST := 240.0
 const BOB_PERIOD := 1.4
 const NET_HEARTBEAT := 8.0
 ## Asanın yıldızı, sprite merkezine göre (sanat pikseli; yan = sağa bakış, sola bakışta x aynalanır). Bkz. gen_peri.py STAR_AT.
-const WAND_ART := {"down": Vector2(4.5, -6.5), "up": Vector2(-5.5, -6.5), "side": Vector2(4.5, -4.5)}
+const WAND_ART := {"down": Vector2(4.5, -7.5), "up": Vector2(-5.5, -7.5), "side": Vector2(4.5, -4.5)}
 ## Efektin sahibin 48x48 hücresindeki dayanak satırları (sanat pikseli): ayak ve baş.
 const OWNER_FEET_ART_Y := 40.0
 const OWNER_HEAD_ART_Y := 10.0

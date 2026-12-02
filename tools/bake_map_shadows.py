@@ -17,7 +17,7 @@ Kurallar (gerçek oyun karesi üzerinde prototiplenip kullanıcıya onaylatıld�
     (yan yana kayalar) ayrı gölge alır, hilal saçağın altından başlar.
   * Kenarlar düz piksel bantları: iç 0.30, dış kenar 0.21 (kullanıcı: kenarda "pixel parçacıkları" olmasın - dither YOK).
 
-Kullanım: python tools/bake_map_shadows.py <maske klasörü> [çıktı png]
+Kullanım: python tools/bake_map_shadows.py <maske klasörü> [çıktı png] [--alcak-hilal]  (Dört Köşe adası: --alcak-hilal, madde 824)
 """
 import os
 import sys
@@ -197,14 +197,22 @@ def ground_shadow(a, ys, xs, obj_mask_full, color, plant):
         put(a, sil, y0, x0, PLANT if plant else INNER)
 
 
+## --alcak-hilal (madde 824, Dört Köşe adası; kullanıcı: "çiçeklerin ve taşın gölgeleri falan kötü görünüyor konumları yanlış"): çalı
+## katmanındaki ALÇAK nesneler (taş, çiçek, küçük çalı; boy <= LOW_CRESCENT_MAX_H) ağaç gibi aşağı düşen gölgelik yerine gövdenin alt hattına
+## yapışık hilal alır (gölgelik onların dibinden kopuk, aşağıda ayrı leke gibi duruyordu). Ana harita pişirmesi bayraksız -> değişmez.
+LOW_CRESCENT = "--alcak-hilal" in sys.argv
+LOW_CRESCENT_MAX_H = 34
+
+
 def is_plant(cat, area, w, h):
     return cat == "bush" and (area < 40 or area / float(w * h) < 0.35)
 
 
 def main():
-    src = sys.argv[1]
+    args = [x for x in sys.argv[1:] if not x.startswith("--")]
+    src = args[0]
     root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-    out = sys.argv[2] if len(sys.argv) > 2 else os.path.join(root, "assets", "map", "harita_golgeleri.png")
+    out = args[1] if len(args) > 1 else os.path.join(root, "assets", "map", "harita_golgeleri.png")
     masks = {}
     for cat in ["tree0", "tree1", "tree2", "tree3", "bush", "house", "farm", "rock", "cliff"]:
         masks[cat] = load_mask(os.path.join(src, cat + ".png"))
@@ -236,7 +244,7 @@ def main():
             area = len(ys)
             if cat.startswith("tree"):
                 tree_shadow(a, ys, xs)
-            elif cat == "bush" and area >= 40:
+            elif cat == "bush" and area >= 40 and not (LOW_CRESCENT and h <= LOW_CRESCENT_MAX_H):
                 tree_shadow(a, ys, xs, PLANT_POOL)
             elif cat in ("house", "farm") or (cat == "cliff" and (w > 40 or area > 900)):
                 block_shadow(a, ys, xs)

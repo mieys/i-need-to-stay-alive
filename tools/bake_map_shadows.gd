@@ -9,6 +9,7 @@ extends SceneTree
 ##   Godot.exe --windowed --resolution 1280x720 --path . -s tools/bake_map_shadows.gd
 ##   python tools/bake_map_shadows.py <yazdırılan klasör>
 ##   Godot.exe --headless --path . --import
+## Başka harita: SHADOW_BAKE_SCENE=res://scenes/dort_kose_baked.tscn + python ... <klasör> assets/map/dort_kose_golgeleri.png (madde 822).
 ## Harita (Tiled -> harita_baked.tscn) yeniden bake edildiğinde bu iki adım tekrar çalıştırılmalı, yoksa gölgeler eski
 ## objelerin yerinde kalır.
 
@@ -66,7 +67,11 @@ func _run() -> void:
 	vp.render_target_update_mode = SubViewport.UPDATE_ALWAYS
 	vp.canvas_item_default_texture_filter = Viewport.DEFAULT_CANVAS_ITEM_TEXTURE_FILTER_NEAREST
 	root.add_child(vp)
-	var harita: Node2D = (load("res://scenes/harita_baked.tscn") as PackedScene).instantiate()
+	## SHADOW_BAKE_SCENE: başka harita (madde 822: Dört Köşe adası "res://scenes/dort_kose_baked.tscn"; karo koordinatları >= 0 ve 4096 px içinde)
+	var scene_path: String = OS.get_environment("SHADOW_BAKE_SCENE")
+	if scene_path == "":
+		scene_path = "res://scenes/harita_baked.tscn"
+	var harita: Node2D = (load(scene_path) as PackedScene).instantiate()
 	## Demirci binası geçici kapalıysa (scripts/shops_flag.gd) gölge dokusuna da girmesin; bayrağı değiştirince bu aracı yeniden koş.
 	preload("res://scripts/shops_flag.gd").strip_building(harita)
 	vp.add_child(harita)

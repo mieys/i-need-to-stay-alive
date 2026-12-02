@@ -1,0 +1,205 @@
+<title>Boss Efekt Onayı</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<style>
+/* Düzen: oyunun HUD paleti (scripts/hud_theme.gd) - koyu ahşap kuyu zemin, levha kartlar, tek sütun efekt şeritleri + altta sabit seçim çubuğu */
+@font-face { font-family: "m5x7"; src: url(data:font/ttf;base64,__M5X7__) format("truetype"); font-display: swap; }
+:root {
+  --inset: #1c120b;
+  --panel: #2c1e12;
+  --plate: #382618;
+  --rim: #6a4a30;
+  --rim-hi: #86623f;
+  --text: #f3e6cc;
+  --dim: #c4b090;
+  --gold: #f6d27e;
+  --pink: #eb8fd1;
+  --green: #a8d65a;
+  --pixel: "m5x7", ui-monospace, "Cascadia Mono", Consolas, monospace;
+  --body: "Inter", system-ui, -apple-system, "Segoe UI", sans-serif;
+  color-scheme: dark;
+}
+* { box-sizing: border-box; }
+body { background: var(--inset); color: var(--text); font-family: var(--body); font-size: 15px; line-height: 1.5; }
+.wrap { max-width: 1120px; margin: 0 auto; padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); padding-block: 28px 140px; display: flex; flex-direction: column; gap: 28px; }
+h1, h2, h3, .px { font-family: var(--pixel); font-weight: 400; letter-spacing: 0.02em; text-wrap: balance; }
+h1 { font-size: 48px; line-height: 0.9; margin: 0; color: var(--gold); }
+h2 { font-size: 32px; line-height: 1; margin: 0; color: var(--gold); }
+h3 { font-size: 32px; line-height: 1; margin: 0; }
+p { margin: 0; max-width: 72ch; }
+.lead { color: var(--dim); display: flex; flex-direction: column; gap: 8px; }
+.lead b { color: var(--text); font-weight: 600; }
+.boss { display: flex; flex-direction: column; gap: 16px; }
+.boss-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px 14px; border-bottom: 2px solid var(--rim); padding-bottom: 6px; }
+.boss-head span { color: var(--dim); font-size: 13px; }
+.fx { background: var(--panel); border: 2px solid var(--rim); box-shadow: inset 0 0 0 2px var(--inset); padding: 16px; display: flex; flex-direction: column; gap: 12px; }
+.fx-top { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 12px; }
+.fx-top .tag { font-family: var(--pixel); font-size: 16px; color: var(--dim); }
+.now { color: var(--dim); font-size: 14px; }
+.now b { color: #e9a08a; font-weight: 600; }
+.vars { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 8px 18px; font-size: 14px; }
+.vars div { min-width: 0; }
+.vars .k { font-family: var(--pixel); font-size: 32px; line-height: 0.7; color: var(--gold); margin-right: 6px; vertical-align: -3px; }
+.shot { overflow-x: auto; background: #120b07; border: 2px solid var(--inset); }
+.shot img { display: block; width: 100%; max-width: 100%; height: auto; image-rendering: auto; }
+.pick { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.pick button { font-family: var(--pixel); font-size: 32px; line-height: 0.8; padding: 6px 14px 8px; color: var(--text); background: var(--plate); border: 2px solid var(--rim); cursor: pointer; min-width: 56px; }
+.pick button:hover { border-color: var(--rim-hi); }
+.pick button:focus-visible, .note:focus-visible, .bar button:focus-visible { outline: 2px solid var(--gold); outline-offset: 2px; }
+.pick button[aria-pressed="true"] { background: var(--gold); color: var(--inset); border-color: var(--gold); }
+.note { flex: 1 1 220px; min-width: 0; font: inherit; font-size: 14px; color: var(--text); background: var(--inset); border: 2px solid var(--rim); padding: 7px 10px; }
+.note::placeholder { color: #8d7a5e; }
+.skip { background: var(--panel); border: 2px dashed var(--rim); padding: 14px 16px; color: var(--dim); font-size: 14px; display: flex; flex-direction: column; gap: 6px; }
+.skip b { color: var(--text); }
+.bar { position: fixed; left: 0; right: 0; bottom: 0; background: var(--panel); border-top: 2px solid var(--rim); padding-block: 10px calc(10px + env(safe-area-inset-bottom, 0px)); padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); }
+.bar-in { max-width: 1120px; margin: 0 auto; display: flex; gap: 12px; align-items: center; }
+.bar output { flex: 1; min-width: 0; font-size: 13px; color: var(--dim); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.bar output b { color: var(--text); font-weight: 600; }
+.bar button { font-family: var(--pixel); font-size: 32px; line-height: 0.8; padding: 6px 16px 8px; background: var(--gold); color: var(--inset); border: 2px solid var(--gold); cursor: pointer; }
+@media (max-width: 560px) { h1 { font-size: 32px; } .bar output { white-space: normal; font-size: 12px; } }
+@media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
+</style>
+
+<div class="wrap">
+  <header class="lead">
+    <h1>Boss Efekt Onayı</h1>
+    <p>Zehirli Gonca ve Medusa'nın kodla çizilmiş ya da hiç olmayan efektleri için yeni prototipler. Her animasyon <b>ŞU AN | A | B</b> yan yana: gerçek oyun, gerçek harita (Bataklık / Altın Kumlar), oyunun kamerası ve ölçeği, yeteneğin gerçek zamanlaması. Yalnız görünüş değişir; hasar, süre ve menziller aynı kalır.</p>
+    <p>Her efektte bir seçenek işaretle (istersen not yaz), en alttaki <b>Kopyala</b> ile seçimlerini sohbete yapıştır.</p>
+  </header>
+  <div id="list" class="boss-list" style="display:flex;flex-direction:column;gap:28px"></div>
+  <div class="skip">
+    <b>Hariç tutulanlar (kendi efekt asset'i olanlar)</b>
+    <span>Üç Kardeş: ateş topu, buz oku, yıldırım, meteor, buz dikeni, kılıç kasırgası, oklar, öfke patlaması - hepsi kendi paketinden. Yalnız yerdeki uyarı halkaları kodla çizilmiş düz çember; istersen onları ayrıca yaparım.</span>
+    <span>Zehirli Gonca: tohum (kendi sprite'ı), Filiz'in doğuşu / ısırığı / tükürmesi (kendi klipleri).</span>
+  </div>
+</div>
+<div class="bar"><div class="bar-in"><output id="sum" aria-live="polite"></output><button id="copy" type="button">Kopyala</button></div></div>
+
+<script>
+const FX = [
+  { boss: "Zehirli Gonca", where: "Kara Bataklık · Kademe 5 bossu", items: [
+    { id: "ring", name: "Diken Halkası", img: "ring.webp", opts: ["now", "A", "B"],
+      now: "basık elips çizgi ve küçük üçgenler; uyarı elipsi gerçek vuruş alanından dar (hasar daire).",
+      A: "<b>Diken Tacı</b> - kökler halkanın kenarına uzanır, kenardan dışa kıvrık mor dikenler fışkırır, yapraklar savrulur.",
+      B: "<b>Polen Patlaması</b> - polen çiçeğin başına toplanır, yaprak dalgası halka boyunca yayılıp hilallere bölünür.",
+      extra: "İkisinde de uyarı artık gerçek vuruş alanıyla aynı daire." },
+    { id: "drain", name: "Kan Bağı (Filiz ölünce)", img: "drain.webp", opts: ["now", "A", "B"],
+      now: "üç minik eşkenar dörtgen yaprak; savaşta neredeyse görünmüyor.",
+      A: "<b>Öz Akışı</b> - Filiz'den bossa kavisle 5 pembe öz damlası akar; varınca bossta parlama, solmuş yapraklar dökülür.",
+      B: "<b>Bağ Kopması</b> - Filiz ile boss arasında dalgalı pembe bağ belirir, ortasından kopar, bossun üstünden yaprak saçılır." },
+    { id: "blink", name: "Kök Göçü", img: "blink.webp", opts: ["now", "A", "B"],
+      now: "efekt yok: boss gömülme klibinden sonra bir anda başka yerde beliriyor.",
+      A: "<b>Kök Dalışı</b> - bossun altında çatlayan toprak çukuru, yerin altından hedefe ilerleyen toprak dikişi, hedef Filiz'in çevresinde yayılan kökler; varışta kökler ve toprak topakları fışkırır.",
+      B: "<b>Yaprak Göçü</b> - boss yapraklara sarılır, yapraklar kavisle hedefe akıp sarmal toplanır; hedefte dönen yaprak halkası nereye gideceğini gösterir." },
+  ]},
+  { boss: "Medusa", where: "Altın Kumlar · Kademe 10 (son) bossu", items: [
+    { id: "gaze", name: "Taşlaştıran Bakış", img: "gaze.webp", opts: ["now", "A", "B"],
+      now: "düz yeşil çokgen ışınlar.",
+      A: "<b>Taş Bakışı</b> - uyarıda gözler parlar, ışın yolunda yerde taş çatlağı ilerler; ışın anında zemin bir an taşa döner, kenarlardan taş kırıntıları savrulur.",
+      B: "<b>Yılan Işını</b> - uyarıda her ışın yolundan bir ışık yılanı süzülür; ışında iki örgü iplik, uçta iki diş, boyunca kayan parıltılar.",
+      extra: "Faz 2'nin 16 ışınlı Taş Halkası aynı görünümü kullanır." },
+    { id: "snake", name: "Yılan Kırbacı", img: "snake.webp", opts: ["now", "A", "B"],
+      now: "yalnız Medusa'nın kendi klibi (saçlar birkaç piksel uzanıyor); 170 px'lik vuruş konisi görünmüyor.",
+      A: "<b>Yılanlar</b> - koni boyunca üç yeşil yılan atılır, uçta ağzı açık baş; isabet hilali ve zehir damlaları.",
+      B: "<b>Zehir Tükürüğü</b> - koni boyunca beş zehir oku, uçlarında temiz zehir topakları; yarı menzilde hilal.",
+      extra: "İkisinde de 0,38 sn'lik koni uyarısı var." },
+    { id: "dash", name: "Kum Süzülüşü", img: "dash.webp", opts: ["now", "A", "B"],
+      now: "efekt yok: Medusa yalnız hızlanıyor.",
+      A: "<b>Kum Yılanları</b> - kuyruktan ince dalgalı kum şeritleri (kum fırtınasında seçtiğin dil), arkada V izi ve savrulan kum çizikleri.",
+      B: "<b>Kum Dalgası</b> - önünde kabaran kum hilali kuyruğu örter (kumda yüzüyor gibi), arkada iki saban izi ve seken çakıllar.",
+      extra: "İkisinde de hazırlıkta kuyruğun çevresinde kum döner." },
+    { id: "petrify", name: "Taşlaşma (oyuncu)", img: "petrify.webp", opts: ["now", "A"],
+      now: "gri kaplama bir anda gelip bir anda sönüyor.",
+      A: "<b>Taş Kabuk</b> - kabuk ayaktan başa tırmanır, ayakta taş tozu; son yarıda çatlaklar; bitince kabuk parçalanıp dökülür (Yılan Kırbacı taşı kırdığında da bu)." },
+  ]},
+  { boss: "Ortak", where: "Gonca, Filiz ve Medusa'nın zehri", items: [
+    { id: "poison", name: "Zehir (oyuncu)", img: "poison.webp", opts: ["now", "A", "B"],
+      now: "yalnız durum rozeti; karakterin üstünde hiçbir şey yok.",
+      A: "<b>Kabarcık</b> - her zehir tikinde gövdenin iki yanından küçük yeşil kabarcıklar yükselip patlar.",
+      B: "<b>Buğu + Kafatası</b> - omuzlardan yeşil buğu, can barının üstünde küçük yeşil kafatası yükselir." },
+  ]},
+];
+const LABEL = { now: "Şu an kalsın", A: "A", B: "B", none: "Hiçbiri" };
+const KEY = "boss_fx_onay_v1";
+let state = {};
+try { state = JSON.parse(localStorage.getItem(KEY) || "{}") || {}; } catch (e) { state = {}; }
+function save() { try { localStorage.setItem(KEY, JSON.stringify(state)); } catch (e) {} }
+
+const list = document.getElementById("list");
+for (const g of FX) {
+  const sec = document.createElement("section");
+  sec.className = "boss";
+  sec.innerHTML = `<div class="boss-head"><h2>${g.boss}</h2><span>${g.where}</span></div>`;
+  for (const it of g.items) {
+    const card = document.createElement("article");
+    card.className = "fx";
+    const varsHtml = ["A", "B"].filter(k => it[k]).map(k => `<div><span class="k">${k}</span>${it[k]}</div>`).join("");
+    card.innerHTML = `
+      <div class="fx-top"><h3>${it.name}</h3><span class="tag">${it.opts.map(o => o === "now" ? "ŞU AN" : o).join(" | ")}</span></div>
+      <p class="now"><b>Şu an:</b> ${it.now}</p>
+      <div class="vars">${varsHtml}</div>
+      ${it.extra ? `<p class="now">${it.extra}</p>` : ""}
+      <div class="shot"><img src="${it.img}" alt="${it.name}: şu anki hal ve prototipler yan yana, oyun içi animasyon" loading="lazy"></div>
+      <div class="pick" role="group" aria-label="${it.name} seçimi"></div>`;
+    const pick = card.querySelector(".pick");
+    for (const o of [...it.opts, "none"]) {
+      const b = document.createElement("button");
+      b.type = "button";
+      b.id = `pick-${it.id}-${o}`;
+      b.textContent = LABEL[o];
+      b.dataset.v = o;
+      b.addEventListener("click", () => {
+        const cur = (state[it.id] || {}).v;
+        state[it.id] = Object.assign({}, state[it.id], { v: cur === o ? null : o });
+        save(); paint();
+      });
+      pick.appendChild(b);
+    }
+    const note = document.createElement("input");
+    note.className = "note";
+    note.id = `note-${it.id}`;
+    note.type = "text";
+    note.placeholder = "not (isteğe bağlı)";
+    note.value = (state[it.id] || {}).n || "";
+    note.addEventListener("input", () => { state[it.id] = Object.assign({}, state[it.id], { n: note.value }); save(); paint(); });
+    pick.appendChild(note);
+    sec.appendChild(card);
+  }
+  list.appendChild(sec);
+}
+
+function summary() {
+  const parts = [];
+  for (const g of FX) for (const it of g.items) {
+    const s = state[it.id] || {};
+    if (!s.v && !s.n) continue;
+    let t = `${it.name}: ${s.v ? LABEL[s.v] : "-"}`;
+    if (s.n) t += ` (${s.n.trim()})`;
+    parts.push(t);
+  }
+  return parts;
+}
+function paint() {
+  for (const g of FX) for (const it of g.items) {
+    const v = (state[it.id] || {}).v;
+    document.querySelectorAll(`[id^="pick-${it.id}-"]`).forEach(b => b.setAttribute("aria-pressed", b.dataset.v === v ? "true" : "false"));
+  }
+  const p = summary();
+  const total = FX.reduce((n, g) => n + g.items.length, 0);
+  const done = FX.reduce((n, g) => n + g.items.filter(it => (state[it.id] || {}).v).length, 0);
+  document.getElementById("sum").innerHTML = p.length ? `<b>${done}/${total} seçildi</b> · ${p.join(" · ")}` : `<b>0/${total} seçildi</b> · her efekt için bir seçenek işaretle`;
+}
+document.getElementById("copy").addEventListener("click", async () => {
+  const text = summary().join("\n") || "seçim yok";
+  const btn = document.getElementById("copy");
+  try { await navigator.clipboard.writeText(text); btn.textContent = "Kopyalandı"; }
+  catch (e) {
+    const out = document.getElementById("sum");
+    out.textContent = text.replace(/\n/g, " · ");
+    const r = document.createRange(); r.selectNodeContents(out);
+    const sel = getSelection(); sel.removeAllRanges(); sel.addRange(r);
+    btn.textContent = "Seçildi, Ctrl+C";
+  }
+  setTimeout(() => { btn.textContent = "Kopyala"; }, 1800);
+});
+paint();
+</script>

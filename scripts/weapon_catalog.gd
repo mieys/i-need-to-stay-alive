@@ -73,7 +73,7 @@ const DESCRIPTIONS := {
 	"yay": "HASAR: %85 saldırı gücü · Ateş hızı 1.1sn · Menzil 239 · Ateşten önce ok çeker", ## 2026-10-10: saldırı hızı +%20 (sahne fire_rate 0,7844 -> 0,6537)
 	## cila A9 / plan K1: weapon.gd'deki `containsn("bow")` weapon_crossbow'u da yakalar -> Yay'ın aralık x1/0,85 yavaşlatması Arbalet'e de biner: 0,8 / 0,85 / 0,7 = 1,34 sn.
 	"crossbow": "HASAR: %99 saldırı gücü · Ateş hızı 1.3sn · Menzil 220",
-	"boomerang": "HASAR: %81 saldırı gücü · Ateş hızı 0.5sn · Menzil 150 · Çarptığı ilk düşmandan geri döner; saldırı hızı arttıkça daha hızlı gidip döner", ## madde 591: "2 kez vurabilir" yanlıştı (dönüşte vurmaz)
+	"boomerang": "HASAR: %135 saldırı gücü · Ateş hızı 0.5sn · Menzil 150 · Çarptığı ilk düşmandan geri döner; saldırı hızı arttıkça daha hızlı gidip döner", ## madde 591: "2 kez vurabilir" yanlıştı (dönüşte vurmaz)
 	"buz_asasi": "HASAR: %60 saldırı gücü · Ateş hızı 1.0sn · Menzil 151 · Her isabet %30 yavaşlatır, her 2. isabet dondurur",
 	"fisek": "HASAR: %208 saldırı gücü (sadece alan hasarı) · Ateş hızı 3.8sn · Menzil 227",
 	"pence": "HASAR: %175 saldırı gücü · Yakın dövüş (menzil 110) · Çift tırpan darbesi, çevresine alan hasarı (80, alandakilere %35)",

@@ -716,7 +716,7 @@ func _refresh_items_grid() -> void:
 		grid.add_theme_constant_override("h_separation", 8)
 		grid.add_theme_constant_override("v_separation", 8)
 		items_grid_box.add_child(grid)
-		## Boş yuvalar: sınır küçükse (efsanevi 5) hepsi, büyükse bir sıra.
+		## Boş yuvalar: sınır küçükse (efsanevi 6) hepsi, büyükse bir sıra.
 		var cols: int = grid.columns
 		var shown: int = mini(limit, maxi(indices.size(), cols * int(ceil(float(maxi(indices.size(), 1)) / float(cols)))))
 		for n in range(maxi(shown, indices.size())):
@@ -775,7 +775,8 @@ func _do_sell_item(index: int) -> void:
 	var shatter_tex: Texture2D = Items.icon(key)
 	var shatter_from: Vector2 = Vector2.ZERO
 	var shatter_size: Vector2 = Vector2.ZERO
-	var slot_icon: TextureRect = _item_slot_icons.get(index) as TextureRect
+	var slot_icon_v: Variant = _item_slot_icons.get(index) ## yeniden kurulumda serbest kalmış olabilir: cast'ten önce denetle (release'de çöker)
+	var slot_icon: TextureRect = (slot_icon_v as TextureRect) if is_instance_valid(slot_icon_v) else null
 	if shatter_tex != null and is_instance_valid(slot_icon) and slot_icon.is_inside_tree():
 		var xf: Transform2D = slot_icon.get_global_transform_with_canvas()
 		var top_left: Vector2 = xf * Vector2.ZERO
@@ -909,7 +910,7 @@ func _show_detail(item_label: String, desc: String, refund: int, action: Callabl
 	_detail_desc.text = desc
 	_detail_action = action
 	_detail_sell.visible = action.is_valid()
-	_detail_sell.text = Loc.t("SAT  +%d") % refund
+	_detail_sell.text = (Loc.t("SAT  +%d") % refund) if refund > 0 else "SAT"
 
 
 func _clear_detail() -> void:
@@ -1610,7 +1611,7 @@ func _ch_build_bag() -> bool:
 		grid.columns = CH_COLS
 		grid.add_theme_constant_override("h_separation", 8)
 		grid.add_theme_constant_override("v_separation", 8)
-		## En az bir sıra; sınır küçükse (efsanevi 5) hepsi, büyükse sahip olunanları kapsayan sıralar.
+		## En az bir sıra; sınır küçükse (efsanevi 6) hepsi, büyükse sahip olunanları kapsayan sıralar.
 		var shown: int = mini(lim, maxi(CH_COLS, CH_COLS * int(ceil(float(idx.size()) / float(CH_COLS)))))
 		for n in maxi(shown, idx.size()):
 			if n >= idx.size():
@@ -1829,7 +1830,12 @@ func _ch_detail_weapon(i: int) -> void:
 	var last: bool = GameManager.owned_weapons.size() <= 1
 	var refund: int = EnchantDefs.sell_refund_gold(entry)
 	var shards: int = EnchantDefs.sell_refund_shards(entry)
-	_ch_sell_note = (Loc.t("+%d altın ve +%d Silah Parçacığı geri alırsın.") % [refund, shards]) if shards > 0 else (Loc.t("+%d altın geri alırsın.") % refund)
+	if refund <= 0: ## silahlar yalnız parçacıkla alınır (madde 841); altın satırı yalnız eski kayıtta
+		_ch_sell_note = Loc.t("\n+%d Silah Parçacığı geri alırsın.").strip_edges() % shards
+	elif shards > 0:
+		_ch_sell_note = Loc.t("+%d altın ve +%d Silah Parçacığı geri alırsın.") % [refund, shards]
+	else:
+		_ch_sell_note = Loc.t("+%d altın geri alırsın.") % refund
 	var note: String = "Son silah satılamaz." if last else _ch_sell_note + " Geliştirmeler silahla gider."
 	var body: VBoxContainer = _ch_card(_ch_icon_box(_k.wicon(_ch_weapon_tex(key, tier), 72, tier), 80, tc), _ch_weapon_name(key), sub,
 			tc.darkened(0.15), pv, note, "SON SİLAH" if last else "SAT", not last)

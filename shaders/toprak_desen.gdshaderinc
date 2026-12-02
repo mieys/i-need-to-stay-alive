@@ -90,8 +90,51 @@ float toprak_maske(vec3 rgb) {
 	return smoothstep(0.18, 0.38, rgb.r - rgb.g * 0.55);
 }
 
+// ---------------- STİL 1: KESEK TOPRAK (Dört Köşe adası, madde 828; kullanıcının örnek görselinden esinli prototip B2 "Sakin Kesek" +
+// örneğin toprak renkleri #826b51 / çatlak #715540). ~11 px yuvarlak kesekler (Voronoi, dünya pikselinde, hafif yassı), her kesek 3 tondan
+// biri, aralarında ince koyu çatlak (%35'i kesik), keseğin sol-üst kenarı bir ton açık. Prototip: tools/proto_20261129/ada_cimen/
+// toprak_ornekB2.gdshaderinc + toprak_renk_ortak.gdshaderinc (birebir). OYUNDA harita profilinin "toprak_stil"inden map_color_grade.gd
+// attach yazar; "toprak_" önekli -> kıyı kumu kopyası (_setup_coast_dirt) da alır.
+uniform int toprak_stil : hint_range(0, 1) = 0;
+const vec3 TK_TABAN = vec3(0.510, 0.420, 0.318);
+const vec3 TK_ACIK = vec3(0.553, 0.459, 0.349);
+const vec3 TK_KOYU = vec3(0.475, 0.388, 0.290);
+const vec3 TK_CATLAK = vec3(0.443, 0.333, 0.251);
+const vec3 TK_KENAR = vec3(0.596, 0.502, 0.384);
+
+// x = en yakın mesafe, y = ikinci en yakın, zw = en yakın hücre
+vec4 td_voronoi(vec2 p, float H) {
+	vec2 g = floor(p / H);
+	float d1 = 1e9;
+	float d2 = 1e9;
+	vec2 id = vec2(0.0);
+	for (int j = -1; j <= 1; j++) {
+		for (int i = -1; i <= 1; i++) {
+			vec2 c = g + vec2(float(i), float(j));
+			vec2 q = (c + 0.5 + (td_hash22(c) - 0.5) * 0.8) * H;
+			float d = length((p - q) * vec2(1.0, 1.25));
+			if (d < d1) { d2 = d1; d1 = d; id = c; } else if (d < d2) { d2 = d; }
+		}
+	}
+	return vec4(d1, d2, id);
+}
+
+vec3 td_kesek(vec3 tex, vec2 px) {
+	const float H = 11.0;
+	const float CATLAK = 0.9;
+	vec2 p = px + 0.5;
+	vec3 oran = tex / max(toprak_taban.rgb, vec3(0.001));
+	vec4 v = td_voronoi(p, H);
+	if ((v.y - v.x) < CATLAK && td_hash12(floor(p / 3.0) + v.zw * 7.0) >= 0.35) { return TK_CATLAK * oran; }
+	vec4 u = td_voronoi(p + vec2(-1.0, -1.0), H);
+	if ((u.y - u.x) < CATLAK && u.zw == v.zw) { return TK_KENAR * oran; }
+	float h = td_hash12(v.zw + 11.0);
+	return (h < 0.34 ? TK_KOYU : (h < 0.67 ? TK_TABAN : TK_ACIK)) * oran;
+}
+
 // px = floor(dünya konumu). Döner: desenli toprak rengi (maske uygulanmamış).
 vec3 toprak_desen(vec3 tex_rgb, vec2 px) {
+	if (toprak_stil == 1) { return td_kesek(tex_rgb, px); }
 	vec4 tex = vec4(tex_rgb, 1.0);
 
 	// LEKELER (keskin kenar)

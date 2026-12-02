@@ -1671,6 +1671,14 @@ def main():
         placed, skipped, ndec, nbrush, nspots, nplants, nwater))
     print('engel hücre (oyun alanı): %d / %d  ulaşılabilir: %d (%%%.1f)  kapatılan cep: %d  kategori: %s' % (
         int(play.sum()), PLAY * PLAY, int(rplay.sum()), 100.0 * rplay.sum() / (PLAY * PLAY), npocket, cat))
+    ## 2026-11-19 (kullanıcı: çölde "işaretlediğim kısımdaki şeyler eksik duruyor"): kırık sütun dipleri kaynak paketteki YÜKSELEN SÜTUN
+    ## animasyonunun gömülme kareleri - tek başına yarım kesik çukur gibi görünüyordu. Yerleştirme (rastgele akış + doluluk) AYNEN kalır,
+    ## yalnız karoları yazılmaz -> haritanın geri kalanı birebir aynı.
+    for o in m.objects:
+        if o['key'].startswith('kirik_sutun_'):
+            for c in o['cells']:
+                m.layers[o['layer']].pop(c, None)
+            o['kind'] = 'silindi'
     full = render(m, imgs, os.path.join(OUT_DIR, 'onizleme_tam.png'))
     full.resize((full.width // 4, full.height // 4), Image.BOX).save(os.path.join(OUT_DIR, 'onizleme_4.png'))
     ov = np.array(full.resize((W * 4, H * 4), Image.BOX).convert('RGBA'))

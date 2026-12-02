@@ -98,8 +98,10 @@ const THORNS_WARN_TIME := 1.0
 const THORNS_RADIUS := 42.0
 
 ## --- Zombi ("ölünce patlayarak yere 4 saniyeliğine zehirli asit bırakıp oraya basanlara normal hasarı kadar hasar
-## versin") - ölüm kancası bu sınıfın statik spawn_world_fx'ini kullanır (bkz. enemy.gd die()).
-const ACID_DURATION := 4.0
+## versin"; süre sonradan kısaldı, bkz. ACID_DURATION) - ölüm kancası bu sınıfın statik spawn_world_fx'ini kullanır (bkz. enemy.gd die()).
+const ACID_DURATION := 2.5 ## 4.0'dı (kullanıcı 2026-11-29: "daha kısa süre dursun ve daha saydam olsun")
+## Zombi gölünün görünürlüğü (sprite saydamlığıyla çarpılır). data ile gider: istemci kopyası da aynı görünür.
+const ACID_ALPHA := 0.5
 ## Kullanıcı isteği (2026-09-24): "zombinin zehrinin hasarını %50 azalt" - tik başına hasar = temas hasarı x bu çarpan.
 const ACID_DAMAGE_MULT := 0.5
 
@@ -108,6 +110,7 @@ const ACID_DAMAGE_MULT := 0.5
 ## İskelet "Kemik Atışı": menzildeki oyuncuya düz çizgide dönen bir kemik fırlatır (iskeletin temas hasarının BONE_DAMAGE_MULT'u; yanma vb. yok).
 const BONE_COOLDOWN_MIN := 5.0
 const BONE_COOLDOWN_MAX := 8.0
+const BONE_EARLY_CD_MULT := 1.3 ## madde 838: erken iskelet (kademe <= 2) daha seyrek atar
 const BONE_RANGE := 300.0
 const BONE_MIN_RANGE := 70.0 ## bu kadar yakınken fırlatmaz (zaten yakın dövüşte)
 const BONE_SPEED := 190.0
@@ -689,7 +692,7 @@ func _process_bone(delta: float, player: Node2D, dist: float) -> void:
 	var data: Dictionary = {"dir": dir, "speed": BONE_SPEED}
 	spawn_world_fx(e.get_tree(), "bone", pos, data, true, e, dmg)
 	_broadcast_world_fx("bone", pos, data)
-	_cd = randf_range(BONE_COOLDOWN_MIN, BONE_COOLDOWN_MAX)
+	_cd = randf_range(BONE_COOLDOWN_MIN, BONE_COOLDOWN_MAX) * (BONE_EARLY_CD_MULT if _lvl <= 2 else 1.0)
 	_entry_delay = -1.0
 
 
@@ -959,7 +962,7 @@ static func spawn_synced_world_fx(tree: SceneTree, kind: String, pos: Vector2, d
 
 ## Zombi ölüm kancası (enemy.gd die(), SADECE host): asit gölünü yetkili olarak doğurur ve istemcilere yayınlar.
 static func spawn_zombie_acid(tree: SceneTree, pos: Vector2, damage: float, source: Node2D) -> void:
-	var data: Dictionary = {"duration": ACID_DURATION}
+	var data: Dictionary = {"duration": ACID_DURATION, "alpha": ACID_ALPHA}
 	spawn_world_fx(tree, "acid", pos, data, true, source, damage * ACID_DAMAGE_MULT)
 	_broadcast_world_fx("acid", pos, data)
 

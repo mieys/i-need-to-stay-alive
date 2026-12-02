@@ -44,6 +44,10 @@ const SHARDS_PER_LAYER := 10 ## sonsuz mod katı başına
 const SHARDS_VICTORY := 150 ## zafer (bir kez)
 const SHARDS_ACHIEVEMENT := 25 ## yeni açılan başarım başına
 const MIN_RUN_SECONDS := 30.0 ## main.gd _record_run_end_once ile aynı eşik: bundan kısa koşu puan vermez
+## USTALIK PUANI (madde 888, Ruh Ağacı): koşudan kazanılan her kıymık bu kadar Ustalık Puanı da verir (aynı rol-adil ölçüler, aynı banka;
+## seviye/gelişim puanı meta_upgrades.gd). Eski kayıtta alan yoksa total_earned x bu kadarla başlar (oynanan koşular geriye dönük sayılır).
+const MASTERY_PER_SHARD := 10
+const META_UPGRADES_PATH := "res://scripts/meta_upgrades.gd" ## döngüsel preload olmasın diye çalışma anında (Ruh Hasadı çarpanı)
 ## BAŞLANGIÇ HEDİYESİ YOK (2026-11-12, kullanıcı: "herkesin ilerlemesi sıfırlansın ve bundan sonra 1000 kıymık hediyesi yok"): eski
 ## "herkes 1000 kıymıkla başlar" (madde 129) kaldırıldı; yeni oyuncu 0 ile başlar. Tek seferlik sıfırlama: progress_reset.gd.
 const ProgressResetScript := preload("res://scripts/progress_reset.gd")
@@ -54,18 +58,24 @@ const GuardScript := preload("res://scripts/security/security_guard.gd")
 ## ---------------------------------------------------------------- BAŞLANGIÇTA AÇIK OLANLAR
 ## 4 kolay karakter: Talon, Oakley (destek), Şovalye, Büyücü Kız. Sonrası Ruh Mağazası'ndan.
 const STARTERS := {
-	CHAR: [1, 2, 4, 7],
-	WEAPON: ["dagger", "tabanca", "yay", "uzunkilic"],
+	CHAR: [1, 2, 4, 7, 5, 8, 9], ## 2026-12-02 kullanıcı: "daha fazla ücretsiz silah ve karakter açık olsun" (+5, 8, 9)
+	WEAPON: ["dagger", "tabanca", "yay", "uzunkilic", "pence", "boomerang", "fire_staff", "lightning_staff"],
 	PET: ["kopek"],
 	SPIRIT: ["para", "can", "adc", "tank"],
 }
 
+## ---------------------------------------------------------------- SÜRPRİZ YUMURTA (evcil açmanın tek yolu, 2026-12-02)
+const PET_EGG := "yumurta" ## mağazadaki sözde öğenin anahtarı (PetCatalog'da yok)
+const PET_EGG_COST := 150 ## eski evcil fiyatlarının ortalaması (120-200); yalnız kıymık, anahtar istemez
+
 ## ---------------------------------------------------------------- FİYATLAR (kilitli olanlar; listede yoksa kilitli değildir)
 const COSTS := {
-	CHAR: {3: 250, 5: 250, 8: 300, 9: 300, 10: 350, 11: 350, 12: 350, 13: 400, 14: 400, 15: 450},
-	WEAPON: {"fire_staff": 120, "lightning_staff": 120, "tuftuf": 140, "tufek": 140, "arcane": 160, "crossbow": 160,
-		"boomerang": 120, "buz_asasi": 180, "fisek": 180, "pence": 100, "topuz": 140, "gokkusagi": 180, "mizrak": 160, "kalkan": 160, "yinyang": 180, "pompali": 160, "makineli": 160},
-	PET: {"papagan": 120, "kelebek": 150, "peri": 180, "kirpi": 150, "slime": 200, "hayalet": 180},
+	CHAR: {3: 250, 10: 350, 11: 350, 12: 350, 13: 400, 14: 400, 15: 450},
+	WEAPON: {"tuftuf": 140, "tufek": 140, "arcane": 160, "crossbow": 160,
+		"buz_asasi": 180, "fisek": 180, "topuz": 140, "gokkusagi": 180, "mizrak": 160, "kalkan": 160, "yinyang": 180, "pompali": 160, "makineli": 160},
+	## EVCİLLER DOĞRUDAN ALINMAZ (2026-12-02, kullanıcı: "petler sürpriz yumurtadan çıksın"): buradaki liste yalnız KİLİT listesi, değerler
+	## yumurta fiyatı (gösterim tutarlı kalsın). Açmanın tek yolu buy_egg(): kilitli evcillerden rastgele biri, aynısı iki kez çıkmaz.
+	PET: {"papagan": PET_EGG_COST, "kelebek": PET_EGG_COST, "peri": PET_EGG_COST, "kirpi": PET_EGG_COST, "slime": PET_EGG_COST, "hayalet": PET_EGG_COST},
 	SPIRIT: {"taktik": 150, "savas_sevki": 200, "kalkan_bagi": 200, "toplayici": 150}, ## toplayici madde 625
 }
 
@@ -77,7 +87,7 @@ const COSTS := {
 ## 3 anahtar = o haritada 1 zafer ya da 3 kez K5 bossu; 1 anahtar = 1 kez K5 bossu.
 const KEY_COSTS := {
 	CHAR: {12: ["ana", 3], 15: ["bataklik", 3], 14: ["col", 3], 11: ["batik_nekropol", 3], 13: ["kis", 3]},
-	PET: {"peri": ["ana", 1], "slime": ["bataklik", 1], "kirpi": ["col", 1], "hayalet": ["batik_nekropol", 1], "kelebek": ["kis", 1]},
+	## Evcil anahtar şartları (peri/slime/kirpi/hayalet/kelebek) 2026-12-02'de kalktı: evciller artık Sürpriz Yumurta'dan çıkar (yalnız kıymık).
 }
 const KEY_MAPS := ["ana", "bataklik", "col", "kis", "batik_nekropol"] ## key_icon.gd IDS ile aynı (2026-11-16: Lağım Ağı kapalı -> Vampir Çocuk + Kelebek Ayaz Dağı anahtarına taşındı, madde 737; Lağım açılırsa geri eklenir)
 const KEY_CAP := 999 ## bir türün saklanabilecek en çok adedi (bozuk dosya / taşma koruması)
@@ -121,7 +131,10 @@ static func _defaults() -> Dictionary:
 	## upgrades: geliştirme id -> seviye; upgrade_spent: geliştirme id -> o geliştirmeye harcanan toplam (sıfırlamada TAM bu kadar iade edilir,
 	## fiyatlar sonradan ayarlansa bile haksızlık olmasın). Mantık meta_upgrades.gd'de.
 	## keys: harita kimliği -> anahtar adedi (madde 605; eski kayıtta bölüm yok = hepsi 0).
-	return {"shards": 0, "total_earned": 0, "unlocked": {CHAR: [], WEAPON: [], PET: [], SPIRIT: []}, "upgrades": {}, "upgrade_spent": {}, "keys": {}}
+	## tree: Ruh Ağacı düğümü -> kademe; mastery_xp: toplam Ustalık Puanı (madde 888). "upgrades"/"upgrade_spent" eski düz geliştirmeler:
+	## okunur, harcanan kıymık iade edilip silinir (taşıma, aşağıda).
+	return {"shards": 0, "total_earned": 0, "unlocked": {CHAR: [], WEAPON: [], PET: [], SPIRIT: []}, "upgrades": {}, "upgrade_spent": {}, "keys": {},
+		"tree": {}, "mastery_xp": 0}
 
 
 ## Tüm kayıt (dosya yoksa/bozuksa sıfır: herkes baştan başlar).
@@ -136,6 +149,7 @@ static func load_all() -> Dictionary:
 	var status: int = int(res["status"])
 	var cfg: ConfigFile = res["cfg"]
 	var loaded_ok: bool = status == SecureCfgScript.Status.OK or status == SecureCfgScript.Status.LEGACY
+	var migrated: bool = false ## Ruh Ağacı taşıması yapıldı: hemen yeniden yazılır
 	if loaded_ok:
 		data["shards"] = maxi(0, int(cfg.get_value("meta", "shards", 0)))
 		data["total_earned"] = maxi(0, int(cfg.get_value("meta", "total_earned", 0)))
@@ -154,6 +168,28 @@ static func load_all() -> Dictionary:
 			for k: String in cfg.get_section_keys("keys"):
 				if KEY_MAPS.has(k): ## bilinmeyen tür (elle bozulmuş / kaldırılmış harita) okunmaz, sonraki kayıtta düşer
 					(data["keys"] as Dictionary)[k] = clampi(int(cfg.get_value("keys", k, 0)), 0, KEY_CAP)
+		if cfg.has_section("tree"):
+			for k: String in cfg.get_section_keys("tree"):
+				(data["tree"] as Dictionary)[k] = clampi(int(cfg.get_value("tree", k, 0)), 0, 99)
+		## RUH AĞACI TAŞIMASI (madde 888): eski düz geliştirmeler (kıymıkla alınan) artık yok -> harcanan kıymık TAM iade, bölümler silinir.
+		## Ustalık Puanı alanı yoksa şimdiye kadar kazanılan kıymıktan başlar (oynanmış koşular geriye dönük sayılır).
+		var spent_old: int = 0
+		for v in (data["upgrade_spent"] as Dictionary).values():
+			spent_old += int(v)
+		if spent_old > 0 or not (data["upgrades"] as Dictionary).is_empty():
+			data["shards"] = int(data["shards"]) + spent_old
+			data["upgrades"] = {}
+			data["upgrade_spent"] = {}
+			migrated = true
+		if cfg.has_section_key("meta", "mastery_xp"):
+			data["mastery_xp"] = maxi(0, int(cfg.get_value("meta", "mastery_xp", 0)))
+		else:
+			data["mastery_xp"] = int(data["total_earned"]) * MASTERY_PER_SHARD
+			migrated = migrated or int(data["mastery_xp"]) > 0
+		## Hile koruması: ustalık yalnız kıymıkla birlikte kazanılır (_grant) -> kazanılan kıymığın MASTERY_PER_SHARD katını aşamaz.
+		if not GuardScript.dev_allowed() and int(data["mastery_xp"]) > int(data["total_earned"]) * MASTERY_PER_SHARD:
+			GuardScript.report("ustalık puanı kazanımı aşıyor (%d > %d)" % [int(data["mastery_xp"]), int(data["total_earned"]) * MASTERY_PER_SHARD], false)
+			data["mastery_xp"] = int(data["total_earned"]) * MASTERY_PER_SHARD
 		## Bakiye kazanılandan fazla olamaz (başlangıç hediyesi yok; iade/harcama toplamı aşmaz): şişirilmiş bakiye kırpılır.
 		## Yalnız exportta (testler elle bakiye yazar: _give_shards).
 		if not GuardScript.dev_allowed() and int(data["shards"]) > int(data["total_earned"]):
@@ -162,7 +198,7 @@ static func load_all() -> Dictionary:
 	_cache = data
 	_cache_path = p
 	## Eski düz kayıt ya da .bak'tan dönülen kayıt: mühürlü olarak hemen yeniden yaz (taşıma / onarım).
-	if real_file and loaded_ok and (status == SecureCfgScript.Status.LEGACY or bool(res.get("restored", false))):
+	if (real_file and loaded_ok and (status == SecureCfgScript.Status.LEGACY or bool(res.get("restored", false)))) or migrated:
 		_save(data)
 	return data.duplicate(true)
 
@@ -180,6 +216,10 @@ static func _save(data: Dictionary) -> void:
 	var cfg := ConfigFile.new()
 	cfg.set_value("meta", "shards", int(data["shards"]))
 	cfg.set_value("meta", "total_earned", int(data["total_earned"]))
+	cfg.set_value("meta", "mastery_xp", int(data.get("mastery_xp", 0))) ## TUZAK: _save yalnız bildiği alanları yazar (madde 605 notu)
+	for k: String in (data.get("tree", {}) as Dictionary).keys():
+		if int((data["tree"] as Dictionary)[k]) > 0:
+			cfg.set_value("tree", k, int((data["tree"] as Dictionary)[k]))
 	for kind: String in KINDS:
 		cfg.set_value("unlocked", kind, (data["unlocked"] as Dictionary)[kind])
 	for sec: String in ["upgrades", "upgrade_spent"]:
@@ -202,6 +242,11 @@ static func commit(data: Dictionary) -> void:
 
 static func shards() -> int:
 	return int(load_all()["shards"])
+
+
+## Toplam Ustalık Puanı (Ruh Ağacı seviyesi bundan hesaplanır, meta_upgrades.gd).
+static func mastery_xp() -> int:
+	return int(load_all().get("mastery_xp", 0))
 
 
 ## ---------------------------------------------------------------- KİLİTLER
@@ -240,12 +285,14 @@ static func can_afford(kind: String, key: Variant) -> bool:
 
 
 static func can_buy(kind: String, key: Variant) -> bool:
+	if kind == PET:
+		return false ## evcil doğrudan alınmaz: buy_egg()
 	return not is_unlocked(kind, key) and can_afford(kind, key)
 
 
-## Satın alır: yeterli bakiye (+ varsa anahtar) + henüz açık değilse true. Kıymık ve anahtar BİRLİKTE düşer.
+## Satın alır: yeterli bakiye (+ varsa anahtar) + henüz açık değilse true. Kıymık ve anahtar BİRLİKTE düşer. Evcil burada alınmaz (buy_egg).
 static func buy(kind: String, key: Variant) -> bool:
-	if is_unlocked(kind, key) or not (COSTS.get(kind, {}) as Dictionary).has(key):
+	if kind == PET or is_unlocked(kind, key) or not (COSTS.get(kind, {}) as Dictionary).has(key):
 		return false
 	var data: Dictionary = load_all()
 	var price: int = cost(kind, key)
@@ -266,6 +313,8 @@ static func buy(kind: String, key: Variant) -> bool:
 ## Kilitliyse kısa açıklama (kart/ipucu): "Kilitli - 250 Ruh Kıymığı (Ruh Mağazası)"; anahtarlıysa
 ## "Kilitli - 450 Ruh Kıymığı + 3 Bataklık Anahtarı (Ruh Mağazası)".
 static func lock_text(kind: String, key: Variant) -> String:
+	if kind == PET:
+		return Loc.t("Kilitli - Sürpriz Yumurta'dan çıkar (Ruh Mağazası)")
 	var kc: Dictionary = key_cost(kind, key)
 	if kc.is_empty():
 		return Loc.t("Kilitli - %d %s (Ruh Mağazası)") % [cost(kind, key), CURRENCY_NAME]
@@ -285,6 +334,36 @@ static func locked_items() -> Array:
 			out.append({"kind": kind, "key": k, "cost": cost(kind, k),
 					"key_map": str(kc.get("map", "")), "key_count": int(kc.get("count", 0))})
 	return out
+
+
+## ---------------------------------------------------------------- SÜRPRİZ YUMURTA
+## Yumurtadan çıkabilecekler: henüz açılmamış evciller (COSTS[PET] sırası). "Hepsi açık" modlarında (debug/içerik) boş.
+static func egg_pool() -> Array:
+	var out: Array = []
+	for k: Variant in (COSTS[PET] as Dictionary).keys():
+		if not is_unlocked(PET, k):
+			out.append(str(k))
+	return out
+
+
+static func can_buy_egg() -> bool:
+	return not egg_pool().is_empty() and shards() >= PET_EGG_COST
+
+
+## Yumurtayı açar: kıymık düşer, havuzdan biri açılır ve anahtarı döner; olmazsa "" (bakiye yok / hepsi açık).
+## pick: testler için havuz sırası (-1 = rastgele). Kıymık ve kilit TEK kayıtta yazılır (yarım kalan satın alma olmaz).
+static func buy_egg(pick: int = -1) -> String:
+	var pool: Array = egg_pool()
+	if pool.is_empty():
+		return ""
+	var data: Dictionary = load_all()
+	if int(data["shards"]) < PET_EGG_COST:
+		return ""
+	var got: String = str(pool[posmod(pick, pool.size()) if pick >= 0 else randi() % pool.size()])
+	data["shards"] = int(data["shards"]) - PET_EGG_COST
+	((data["unlocked"] as Dictionary)[PET] as Array).append(got)
+	_save(data)
+	return got
 
 
 ## ---------------------------------------------------------------- ANAHTAR KAYDI (madde 605)
@@ -320,31 +399,65 @@ static func shards_for_run(s: Dictionary) -> int:
 			+ maxi(0, int(s.get("layer", 0))) * SHARDS_PER_LAYER
 
 
+## shards_for_run'ın girdileri (puan hangi kademe/kat/dakikaya kadar verildi). 30 sn'den kısa koşu hiç puan vermez -> hepsi 0.
+static func run_marks(s: Dictionary) -> Dictionary:
+	if float(s.get("time", 0.0)) < MIN_RUN_SECONDS:
+		return {"tier": 0, "layer": 0, "min": 0}
+	return {"tier": maxi(0, int(s.get("tier", 0))), "layer": maxi(0, int(s.get("layer", 0))), "min": int(float(s.get("time", 0.0)) / 60.0)}
+
+
+## İki işaret arasındaki kazancın parçaları (HUD kulağı "Kademe IV +8" / "Kat 2 +10" / "Süre +2" yazar): her yeni kademe ve kat ayrı satır,
+## dakikalar tek satır. Toplamı = shards_for_run(yeni) - shards_for_run(eski). Saf fonksiyon. Sıra: süre, katlar, kademeler (kulak en yeniyi
+## en üste koyar -> en yüksek kademe listenin başında görünür).
+static func gain_parts(old_m: Dictionary, new_m: Dictionary) -> Array[Dictionary]:
+	var out: Array[Dictionary] = []
+	var dm: int = int(new_m.get("min", 0)) - int(old_m.get("min", 0))
+	if dm > 0:
+		out.append({"kind": "time", "n": dm, "amount": dm * SHARDS_PER_MINUTE})
+	for l in range(int(old_m.get("layer", 0)) + 1, int(new_m.get("layer", 0)) + 1):
+		out.append({"kind": "layer", "n": l, "amount": SHARDS_PER_LAYER})
+	for t in range(int(old_m.get("tier", 0)) + 1, int(new_m.get("tier", 0)) + 1):
+		out.append({"kind": "tier", "n": t, "amount": tier_shards(t) - tier_shards(t - 1)})
+	return out
+
+
+## Koşudan gelen kazanç: kıymık + aynı oranda Ustalık Puanı (madde 888). Tek kazanım yolu bu -> hile kapısı (ustalık <= kazanılan x oran) tutar.
 static func _grant(amount: int) -> void:
 	if amount <= 0:
 		return
 	var data: Dictionary = load_all()
 	data["shards"] = int(data["shards"]) + amount
 	data["total_earned"] = int(data["total_earned"]) + amount
+	data["mastery_xp"] = int(data.get("mastery_xp", 0)) + amount * MASTERY_PER_SHARD
 	_save(data)
 
 
+## Ruh Hasadı ana taşı (Ruh Ağacı): koşu kazancı çarpanı. Toplama uygulanır (bank_run farkı yuvarlama kaybı biriktirmesin).
+static func _harvest(amount: int) -> int:
+	if amount <= 0:
+		return amount
+	var mu: Variant = load(META_UPGRADES_PATH)
+	var mult: float = float(mu.harvest_mult()) if mu != null else 1.0
+	return int(round(float(amount) * mult))
+
+
 ## Koşuyu BANKALAR (idempotent): toplam puandan daha önce bankalanan çıkarılır, fark anında diske yazılır. Yeni bankalanan toplamı döner
-## (çağıran saklar; ilk çağrıda 0 ver). Koşu sonu ayrıca çağrı gerekmez, ama çağrılırsa kalan fark eklenir.
+## (çağıran saklar; ilk çağrıda 0 ver; Ruh Hasadı çarpanı ÖNCESİ birimde). Koşu sonu ayrıca çağrı gerekmez, ama çağrılırsa kalan fark eklenir.
 static func bank_run(summary: Dictionary, already_banked: int) -> int:
 	var total: int = shards_for_run(summary)
 	if total > already_banked:
-		_grant(total - already_banked)
+		_grant(_harvest(total) - _harvest(already_banked))
 		return total
 	return already_banked
 
 
 static func grant_victory() -> int:
-	_grant(SHARDS_VICTORY)
-	return SHARDS_VICTORY
+	var amount: int = _harvest(SHARDS_VICTORY)
+	_grant(amount)
+	return amount
 
 
 static func grant_achievements(count: int) -> int:
-	var amount: int = maxi(0, count) * SHARDS_ACHIEVEMENT
+	var amount: int = _harvest(maxi(0, count) * SHARDS_ACHIEVEMENT)
 	_grant(amount)
 	return amount

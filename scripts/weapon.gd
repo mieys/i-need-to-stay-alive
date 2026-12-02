@@ -280,11 +280,11 @@ static func kalkan_softened_wait(wait: float, ref: float) -> float:
 	return ref / (1.0 + (ref / wait - 1.0) * KALKAN_HASTE_EFFECT)
 
 
-## Elara ULTİ (R): 25sn boyunca her atış bu oranda hasar verir (%60) - "2 kez
+## Elara ULTİ (R): 25sn boyunca her atış bu oranda hasar verir (%70) - "2 kez
 ## tetiklenir" kısmı _on_fire_timer_timeout/_process'teki draw-ready dalında
 ## _fire_at()'in İKİ KEZ çağrılmasıyla sağlanıyor (bkz. player.gd
 ## elara_double_fire_active).
-const ELARA_DOUBLE_FIRE_DAMAGE_MULT := 0.6
+const ELARA_DOUBLE_FIRE_DAMAGE_MULT := 0.7
 
 ## "2 kez tetiklenir" ikinci atışını AYNI karede değil, kısa bir gecikmeyle
 ## tetikler (bkz. _fire_at_delayed) - kullanıcı bildirimi: "2şer 2şer atıyor
@@ -1342,18 +1342,8 @@ func damage_stat_mult() -> float:
 	return WEAPON_DAMAGE_MULT
 
 
-## Silah TÜRÜ level kartı (madde 367: Yakın Dövüş Ustalığı / Nişancılık): sahibin kartlardan topladığı yüzde, bu silahın türüne (melee ya da menzilli)
-## göre player.gd _apply_weapon_bonuses_to'dan 1 + yüzde olarak gelir. 1.0 = bonus yok.
-var _class_card_mult: float = 1.0
-
-
-func set_class_card_mult(mult: float) -> void:
-	_class_card_mult = mult
-	_recompute_damage()
-
-
 func _recompute_damage() -> void:
-	damage = (_base_damage + _card_damage_bonus + _shop_damage_bonus) * _tier_damage_mult * damage_stat_mult() * _class_card_mult
+	damage = (_base_damage + _card_damage_bonus + _shop_damage_bonus) * _tier_damage_mult * damage_stat_mult()
 
 
 func set_shop_fire_rate_mult(mult: float) -> void:
@@ -2297,10 +2287,11 @@ func _item_on_attack(target: Node2D) -> void:
 	p.item_on_weapon_attack()
 
 
-## Assasin pasifi "Bıçak Uzmanlığı" (player.gd _assasin_passive_on_skill_used): yetenek kullanımından sonraki 3 sn boyunca silah vuruşları kesin kritik.
-func _passive_guaranteed_crit() -> bool:
+## Assasin pasifi "Bıçak Uzmanlığı" (player.gd _assasin_passive_on_skill_used): yetenek kullanımından sonraki 3 sn boyunca silah vuruşlarına
+## +%30 kritik şansı (madde 770 rework; eskiden kesin kritikti).
+func _passive_crit_bonus() -> float:
 	var p := get_parent()
-	return p != null and p.has_method("assasin_guaranteed_crit_active") and bool(p.assasin_guaranteed_crit_active())
+	return float(p.assasin_passive_crit_bonus()) if p != null and p.has_method("assasin_passive_crit_bonus") else 0.0
 
 
 ## Azrail'in Gözü: oyuncunun bu yaratığa ilk vuruşu mu (player.gd item_first_hit işaretler) - işaret efekti burada.
@@ -2519,6 +2510,23 @@ func _finish_reload(overshoot: float = 0.0) -> void:
 	## Şarjör içi aralık ATEŞTEN SONRA okunur (Makineli: ilk atış sayıldı, sıradaki aralık indeksi 0).
 	var burst: float = maxf(0.05, _mag_next_gap(maxf(0.05, _effective_fire_wait())))
 	fire_timer.start(maxf(0.02, burst - overshoot))
+
+
+## Anında dolum (Elara Q / R basışı, madde 773): süren doldurma iptal (poz geri, uzak kopyaya d = 0), şarjör tam. Doldurma
+## yarıda kesildiyse yeni şarjör sayılır (Makineli yavaş başlar); yarım şarjör tamamlandıysa ısınma korunur. Şarjörsüzde no-op.
+func refill_magazine() -> void:
+	if max_ammo <= 0:
+		return
+	if is_reloading:
+		_cancel_reload()
+		_ramp_shots = 0
+		## Doldururken nişan durmuştu: hemen çıkacak atış eski açıdan olmasın (_finish_reload ile aynı).
+		if icon_sprite and icon_faces_target and not _rim_spin and not _rim_active and not fire_in_facing_direction:
+			var tg: Node2D = _get_target_enemy()
+			if tg:
+				_face_dir((tg.global_position - global_position).normalized(), 1.0)
+	current_ammo = max_ammo
+	_mag_idle_t = 0.0
 
 
 ## Sahip öldü / yere düştü: poz geri, doldurma yarıda kalır (mermi sayısı aynı, sonra yeniden başlar).
@@ -3372,7 +3380,7 @@ func _deal_beam_tick(target: Node2D, is_pierce: bool = false) -> void:
 	final_damage *= 1.0 + _player_stat("talon_damage_bonus")
 	final_damage *= 1.0 - maxf(_player_stat("talon_salvo_damage_penalty"), _rim_spin_penalty) ## Talon E aktifken / kubbe girdabında -%25 (TalonFormationMath.SALVO_DAMAGE_PENALTY)
 	var first_hit: bool = _item_first_hit(target)
-	var is_crit: bool = first_hit or _passive_guaranteed_crit() or randf() < crit_chance
+	var is_crit: bool = first_hit or randf() < crit_chance + _passive_crit_bonus()
 	if is_crit:
 		final_damage *= crit_damage + _player_stat("item_crit_damage_bonus")
 		## Kritik tik: asa hafifçe titrer (bkz. WeaponCritAnim "jitter") - uzak kopyaya da gider.
@@ -3395,7 +3403,7 @@ func _deal_beam_tick(target: Node2D, is_pierce: bool = false) -> void:
 	final_damage *= 1.0 + _player_stat("item_damage_mult_bonus") + _item_class_mult()
 	if is_crit:
 		_item_notify_crit(final_damage)
-	shield_pen += _player_stat("shield_pen_percent") + _player_stat("spirit_shield_pen") ## + Ruhani Yetenek "Adc" (%15)
+	shield_pen += _player_stat("shield_pen_percent")
 	## Efsun: ışın tiki de bir isabet - hasar değişikliği, kalkan delme, element (bkz. enchant_behavior.gd on_beam_tick).
 	var ench: Node = enchant_behavior if is_instance_valid(enchant_behavior) else null
 	if ench:
@@ -3555,7 +3563,7 @@ func _fire_at(target: Node2D) -> void:
 	final_damage *= 1.0 - maxf(_player_stat("talon_salvo_damage_penalty"), _rim_spin_penalty) ## Talon E aktifken / kubbe girdabında -%25 (TalonFormationMath.SALVO_DAMAGE_PENALTY)
 	## Azrail'in Gözü (eşya): bu yaratığa ilk vuruş garanti kritik (+ aşağıda ek hasar).
 	var first_hit: bool = _item_first_hit(target)
-	var is_crit: bool = first_hit or _passive_guaranteed_crit() or randf() < crit_chance + (ench.crit_bonus(target) if ench else 0.0)
+	var is_crit: bool = first_hit or randf() < crit_chance + _passive_crit_bonus() + (ench.crit_bonus(target) if ench else 0.0)
 	if is_crit:
 		## Son Felaket Pençesi: kritik çarpanına +0.5 (sınırı aşabilir).
 		final_damage *= crit_damage + (ench.crit_damage_bonus(target) if ench else 0.0) + _player_stat("item_crit_damage_bonus")
@@ -3673,7 +3681,7 @@ func _fire_at(target: Node2D) -> void:
 
 	## Elara TEMEL (E) açıkken bu atış kalkanı tamamen yok sayar (gerçek hasar; bonus hasar 2026-09-25'te kaldırıldı,
 	## bkz. TRUE_DAMAGE_ATTACK_SPEED_BONUS notu) - diğer tüm karakterlerde bayrak yok (no-op). Elara ULTİ (R) aktifken
-	## (bkz. player.gd elara_double_fire_active) her atış sadece %60 hasar verir - "2 kez tetiklenir" kısmı bu
+	## (bkz. player.gd elara_double_fire_active) her atış sadece %70 hasar verir - "2 kez tetiklenir" kısmı bu
 	## fonksiyonun İKİ KEZ çağrılmasıyla dışarıda sağlanıyor (bkz. _on_fire_timer_timeout, _process draw-ready dalı),
 	## burada sadece oran düşüyor.
 	## (2026-09-28: Elara E artık kalkanı TAMAMEN yok saymıyor - kullanıcı: "Gerçek hasar bonusunu kaldırıyoruz". Evrimi "Delici
@@ -3688,7 +3696,7 @@ func _fire_at(target: Node2D) -> void:
 	final_damage *= 1.0 + _player_stat("item_damage_mult_bonus") + _item_class_mult()
 	if is_crit:
 		_item_notify_crit(final_damage)
-	shield_pen += _player_stat("shield_pen_percent") + _player_stat("spirit_shield_pen") ## + Ruhani Yetenek "Adc" (%15)
+	shield_pen += _player_stat("shield_pen_percent")
 	if ench:
 		shield_pen += ench.extra_shield_pen() ## ör. Topuz Ağır Darbe II
 	shield_pen = cap_shield_pen(shield_pen, always_true_damage)

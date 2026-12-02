@@ -14,7 +14,7 @@ crit_damage = 1.5
 attack_range = 166.6
 sprite_forward_angle_deg = -90.90486872378497
 ranged_projectile_rotation_offset = 0.0
-card_damage_bonus_ratio = 0.81
+card_damage_bonus_ratio = 1.35
 single_active_projectile = true
 
 [node name="FireTimer" type="Timer" parent="."]

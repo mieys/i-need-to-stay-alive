@@ -16,6 +16,7 @@ const MATTHEW := 3
 var _spawned: Array[Node] = []
 var _prev_char_id: int = 1
 var _prev_character: int = 1
+var _prev_fps: int = -1 ## hayalet izi testleri kareyi 60'a sabitler (iz hızı GERÇEK kare süresinden ölçer; başsızda kareler çok kısa)
 
 
 func _make_player() -> Node:
@@ -51,6 +52,9 @@ func _lost(e: Node2D) -> float:
 
 
 func _cleanup() -> void:
+	if _prev_fps >= 0:
+		Engine.max_fps = _prev_fps
+		_prev_fps = -1
 	NetworkManager.is_multiplayer_active = false
 	GameManager.selected_char_id = _prev_char_id
 	GameManager.selected_character = _prev_character
@@ -97,9 +101,13 @@ func test_ball_and_shield_formulas() -> void:
 	var t_full: float = ML.push_travel_time(140.0, 140.0)
 	var t_part: float = ML.push_travel_time(140.0, 34.0)
 	assert(t_part > 0.0 and t_part < t_full and t_full < 0.6, "fırlayan yaratık yakındakine daha çabuk varır: %s / %s" % [t_part, t_full])
-	assert(is_zero_approx(ML.glow_level(1000.0, 1000.0)) and is_equal_approx(ML.glow_level(200.0, 1000.0), 0.8), "parıltı = yıpranma oranı")
+	## Madde 787 (2. tur): R şarjı GİDİLEN YOLDAN, tavansız: taban hızla 1 sn'lik yol = +%20 SG (r1 evrimiyle x1,5); ışınlanma sayılmaz.
+	assert(is_equal_approx(ML.charge_gain(ML.GHOST_BASE_SPEED * 0.5), 0.1) and is_zero_approx(ML.charge_gain(0.0)), "şarj: yol / taban hız x %20")
+	assert(is_equal_approx(ML.charge_gain(ML.GHOST_BASE_SPEED * 0.5, true), 0.15) and is_zero_approx(ML.charge_gain(ML.GHOST_TELEPORT_DIST + 1.0)), "Yüksek Gerilim %50 hızlı, ışınlanma sayılmaz")
+	assert(is_equal_approx(ML.ult_visual(1.5), 0.5) and is_equal_approx(ML.ult_visual(9.0), 1.0), "görünüm +%300'de tam plazma, sonra en parlak kalır")
 	assert(ML.glow_step(0.84) == 8 and ML.glow_step(1.0) == 10 and ML.glow_step(0.0) == 0, "ağ basamağı 0..10")
-	assert(ML.pack_state(2, true, 7) == [2, 1, 7], "ağ paketi [top, güçlenmiş, parıltı]")
+	assert(ML.pack_state(2, true, 7) == [2, 1, 7, -1] and ML.pack_state(0, false, 0, 5) == [0, 0, 0, 5], "ağ paketi [top, güçlenmiş, parıltı, ulti]")
+	assert(ML.ult_step(false, 0.9) == -1 and ML.ult_step(true, 0.0) == 0 and ML.ult_step(true, 0.84) == 8, "ulti basamağı: kapalı -1, açık 0..10")
 
 
 func test_sheets_match_the_table() -> void:
@@ -114,15 +122,13 @@ func test_sheets_match_the_table() -> void:
 		var sf: SpriteFrames = ML.frames(kind)
 		assert(sf != null and sf.get_frame_count(&"fx") == int(cfg["n"]), kind + " kare sayısı")
 		assert(sf.get_animation_loop(&"fx") == bool(cfg.get("loop", false)), kind + " döngü ayarı")
-	for kind: String in ["trail", "trail_max"]:
-		var tex: Texture2D = ML.sheet_texture(kind)
-		assert(tex != null and tex.get_size() == Vector2(ML.TRAIL_TILE.x * ML.TRAIL_STAGES, ML.TRAIL_TILE.y * ML.TRAIL_VARIANTS), kind + " iz sayfası 8 evre x 3 varyant")
 	for icon: String in ["skill_icon", "skill2_icon", "skill3_icon", "passive_icon"]:
 		assert(ResourceLoader.exists(str(Characters.DEFS[MATTHEW][icon])), "ikon yok: " + str(Characters.DEFS[MATTHEW][icon]))
 
 
 ## 2026-11-16 (kullanıcı: "matthewin tüm yıldırım efektleri hafiften parıldasın", Ateş Asası alevi gibi): her şimşek görseli
-## fx_pixel_glow malzemesini taşır, kare boyu sayfanın karesiyle aynı (komşu kare haleye sızmasın). İz damgası trail testinde.
+## fx_pixel_glow malzemesini taşır, kare boyu sayfanın karesiyle aynı (komşu kare haleye sızmasın). Pasif iz madde 781'den beri hayalet
+## kopyalar (kendi halesi, matthew_ghost_echo.gdshader) - trail testinde.
 func test_all_lightning_fx_carry_the_soft_glow() -> void:
 	assert(ML.FX_GLOW > 0.0 and is_equal_approx(ML.FX_GLOW, 0.55), "Ateş Asası alevindeki parıltıyla aynı güç (madde 642)")
 	for kind: String in ML.SHEETS:
@@ -203,7 +209,6 @@ func test_world_sizes_follow_the_half_scaled_player_root() -> void:
 	## Dünyada duran efektlerin pikseli = Matthew'in pikselinin dünyadaki boyu.
 	var char_px: float = float(Characters.DEFS[MATTHEW]["scale"].x) * EntityScale.SIZE * 0.5
 	assert(absf(ML.WORLD_TEXEL - char_px) < 0.005, "WORLD_TEXEL = Matthew pikseli: %s / %s" % [ML.WORLD_TEXEL, char_px])
-	assert(is_equal_approx(ML.TRAIL_STEP, ML.TRAIL_TILE.x * ML.WORLD_TEXEL), "iz damgaları uç uca gelir")
 	var spark: Node2D = (load("res://scenes/fx_matthew_spark.tscn") as PackedScene).instantiate()
 	add_child(spark)
 	_spawned.append(spark)
@@ -257,44 +262,181 @@ func test_passive_gives_move_and_attack_speed() -> void:
 	_cleanup()
 
 
-func test_trail_stamps_follow_the_owner_and_fade() -> void:
+## madde 781: pasif görseli HAYALET İZİ - gövdenin geçmiş konum/karesinden sarı silüet kopyaları + gövdeden çıkan elektrik çizgileri.
+## Kopya sayısı ölçülen hızla artar; durunca kopyalar yavaşlayarak gövdeye girer; güçlenmişte vuruş noktaları kopyaların gövde ortaları.
+func _ghost_owner() -> Array:
 	if get_tree().current_scene == null:
 		get_tree().current_scene = self
+	if _prev_fps < 0:
+		_prev_fps = Engine.max_fps
+	Engine.max_fps = 60
 	var owner_node := Node2D.new()
 	add_child(owner_node)
 	_spawned.append(owner_node)
 	owner_node.global_position = Vector2(2000.0, 2000.0)
-	var trail := Node.new()
+	var spr := AnimatedSprite2D.new()
+	spr.name = "AnimatedSprite2D"
+	spr.sprite_frames = load(str(Characters.DEFS[MATTHEW]["frames"])) as SpriteFrames
+	spr.scale = Vector2.ONE * 1.5895
+	spr.play("run_right")
+	owner_node.add_child(spr)
+	var trail := Node2D.new()
 	trail.set_script(TrailScript)
 	owner_node.add_child(trail)
+	return [owner_node, trail]
+
+
+func _visible_echoes(trail: Node) -> Array:
+	var out: Array = []
+	for e: Sprite2D in trail.get("_echoes"):
+		if e.visible:
+			out.append(e)
+	return out
+
+
+func test_ghost_trail_grows_with_speed_and_slides_in_on_stop() -> void:
+	var pair: Array = _ghost_owner()
+	var owner_node: Node2D = pair[0]
+	var trail: Node2D = pair[1]
+	assert(trail.get_index() < owner_node.get_node("AnimatedSprite2D").get_index(), "iz gövde sprite'ının ÖNÜNDE (çizimde arkasında)")
 	trail.set("level", 1)
-	for _i in range(12):
-		owner_node.global_position.x += 10.0
+	## Taban hız (~82 birim/sn): iz YOK (kullanıcı: "hareket hızı gerçekten artmaya başlayınca çıksın").
+	for _i in range(40):
+		owner_node.global_position.x += ML.GHOST_BASE_SPEED / 60.0
 		await get_tree().process_frame
-	var stamps: Array = trail.get("_stamps")
-	assert(stamps.size() >= 4, "120 birim yolda en az 4 damga: %d" % stamps.size())
+	assert(_visible_echoes(trail).is_empty() and (trail.get("_lines") as Array).is_empty(), "taban hızda hayalet izi yok: %d" % _visible_echoes(trail).size())
+	assert(TrailScript.ghost_count(1.0) == 0 and TrailScript.ghost_count(1.15) == 1 and TrailScript.ghost_count(1.5) == 5 and TrailScript.ghost_count(20.0) == ML.GHOST_MAX, "her +%10 hız bir kopya (pasif tavanı +%15 = 1)")
+	## Pasif tavanı (+%15): az iz (1 kopya).
+	for _i in range(40):
+		owner_node.global_position.x += ML.GHOST_BASE_SPEED * 1.18 / 60.0
+		await get_tree().process_frame
+	var slow_n: int = _visible_echoes(trail).size()
+	assert(slow_n >= 1 and slow_n <= 2, "pasif tavanında 1 kopya (kare titremesi payı 2): %d" % slow_n)
+	var e0: Sprite2D = _visible_echoes(trail)[0]
+	var mat: ShaderMaterial = e0.material as ShaderMaterial
+	assert(mat != null and mat.shader == load("res://shaders/matthew_ghost_echo.gdshader"), "kopya hayalet shader'ı ile çizilir")
+	assert(e0.position.x < 0.0, "sağa giderken kopyalar arkada (solda)")
 	assert((trail.get("points") as Array).is_empty(), "normal iz vuruş noktası bırakmaz")
-	var first: Sprite2D = stamps[0][0]
-	assert(first.get_parent() == get_tree().current_scene and is_zero_approx(first.rotation), "damga dünyada kalır, sağa giderken döndürülmez")
-	assert(first.texture == ML.sheet_texture("trail"), "normal iz sayfası")
-	var gm: ShaderMaterial = first.material as ShaderMaterial
-	assert(gm != null and gm.shader == ML.FX_GLOW_SHADER and gm.get_shader_parameter("cell_px") == ML.TRAIL_TILE, "iz damgası hafif parıldar (karo boyu)")
-	## Güçlenmiş iz: ayrı sayfa + vuruş noktaları.
+	## %150 hız: daha çok kopya + güçlenmiş vuruş noktaları.
 	trail.set("level", 2)
-	for _i in range(6):
-		owner_node.global_position.y += 10.0
+	for _i in range(40):
+		owner_node.global_position.x += ML.GHOST_BASE_SPEED * 1.5 / 60.0
 		await get_tree().process_frame
-	var pts: PackedVector2Array = trail.call("live_points")
-	assert(pts.size() >= 2, "güçlenmiş iz noktaları: %d" % pts.size())
-	var last: Sprite2D = (trail.get("_stamps") as Array).back()[0]
-	assert(last.texture == ML.sheet_texture("trail_max") and absf(last.rotation - PI / 2.0) < 0.01, "güçlenmiş sayfa, aşağı giderken 90 derece")
-	## Dururken yeni damga yok; 1 sn sonra hepsi söner.
-	trail.set("level", 0)
-	await get_tree().create_timer(ML.TRAIL_LIFE + 0.15).timeout
-	assert((trail.get("_stamps") as Array).is_empty() and (trail.call("live_points") as PackedVector2Array).is_empty(), "iz 1 sn'de söner")
-	assert(not is_instance_valid(first), "sönen damga silinir")
+	var fast_n: int = _visible_echoes(trail).size()
+	assert(fast_n > slow_n, "hız artınca kopya artar: %d -> %d" % [slow_n, fast_n])
+	assert(trail.call("live_points").size() >= 2, "güçlenmiş iz: kopyaların gövde ortaları vuruş noktası")
+	assert(not (trail.get("_lines") as Array).is_empty(), "koşarken gövdeden elektrik çizgileri çıkar")
+	## Dur: kopyalar yavaşlayarak gövdeye girer, sonunda gizlenir.
+	var far0: float = 0.0
+	for e: Sprite2D in _visible_echoes(trail):
+		far0 = maxf(far0, absf(e.position.x))
+	for _i in range(12):
+		await get_tree().process_frame
+	var far1: float = 0.0
+	for e: Sprite2D in _visible_echoes(trail):
+		far1 = maxf(far1, absf(e.position.x))
+	assert(far1 > 0.0 and far1 < far0, "durunca kopyalar gövdeye yaklaşır ama hemen kaybolmaz: %s -> %s" % [far0, far1])
+	await get_tree().create_timer(ML.GHOST_SLOW_IN_TIME + 0.1).timeout
+	assert(_visible_echoes(trail).is_empty(), "girme bitince kopya kalmaz")
+	assert((trail.get("_lines") as Array).is_empty(), "çizgiler de söner")
+	assert(trail.call("live_points").is_empty(), "dururken vuruş noktası yok")
 	_cleanup()
 
+
+## madde 784 (kullanıcı: "yukarı doğru yürüyünce hız izi arkasında görünmüyor"): gövdenin altında kalan kopya gövdenin ÖNÜNE çizilir
+## (yukarıdan bakışta güneydeki öndedir), alfası kısılır; yana giderken arkada kalır.
+func test_ghost_below_the_body_draws_in_front() -> void:
+	var pair: Array = _ghost_owner()
+	var owner_node: Node2D = pair[0]
+	var trail: Node2D = pair[1]
+	trail.set("level", 1)
+	for _i in range(40):
+		owner_node.global_position.y -= ML.GHOST_BASE_SPEED * 1.5 / 60.0
+		await get_tree().process_frame
+	var up: Array = _visible_echoes(trail)
+	assert(not up.is_empty(), "yukarı koşarken kopya var")
+	for e: Sprite2D in up:
+		assert(e.z_index == 1 and e.position.y > 0.0, "gövdenin altındaki kopya önde: z=%d y=%s" % [e.z_index, e.position.y])
+		assert(e.self_modulate.a <= 0.55 * ML.GHOST_FRONT_ALPHA + 0.001, "öndeki kopyanın alfası kısık: %s" % e.self_modulate.a)
+	for _i in range(40):
+		owner_node.global_position.x += ML.GHOST_BASE_SPEED * 1.5 / 60.0
+		await get_tree().process_frame
+	for e: Sprite2D in _visible_echoes(trail):
+		if absf(e.position.y) < 1.0:
+			assert(e.z_index == 0, "yandaki kopya arkada")
+	_cleanup()
+
+
+func test_ghost_trail_ignores_teleports_and_hides_in_ball_form() -> void:
+	var pair: Array = _ghost_owner()
+	var owner_node: Node2D = pair[0]
+	var trail: Node2D = pair[1]
+	trail.set("level", 1)
+	for _i in range(10):
+		owner_node.global_position.x += 2.0
+		await get_tree().process_frame
+	owner_node.global_position.x += 600.0 ## ışınlanma
+	await get_tree().process_frame
+	for e: Sprite2D in _visible_echoes(trail):
+		assert(absf(e.position.x) < 200.0, "ışınlanma çizgisi boyunca kopya çekilmez")
+	(owner_node.get_node("AnimatedSprite2D") as AnimatedSprite2D).visible = false
+	for _i in range(3):
+		owner_node.global_position.x += 3.0
+		await get_tree().process_frame
+	assert(_visible_echoes(trail).is_empty(), "top formunda (gövde gizli) iz yok")
+	_cleanup()
+
+
+## E topu sürerken (2026-11-18 kullanıcı isteği): hayalet kopya YOK, yalnız elektrik çizgileri - topun silüetinden, taban hızda da.
+func test_ball_form_trail_is_electric_lines_only() -> void:
+	if get_tree().current_scene == null:
+		get_tree().current_scene = self
+	if _prev_fps < 0:
+		_prev_fps = Engine.max_fps
+	Engine.max_fps = 60
+	var holder := GDScript.new() ## sahip = player.gd / remote_player.gd gibi `_matthew_ball_fx` alanı olan düğüm
+	holder.source_code = "extends Node2D\nvar _matthew_ball_fx: Node2D = null\n"
+	holder.reload()
+	var owner_node := Node2D.new()
+	owner_node.set_script(holder)
+	add_child(owner_node)
+	_spawned.append(owner_node)
+	owner_node.global_position = Vector2(2000.0, 2000.0)
+	var spr := AnimatedSprite2D.new()
+	spr.name = "AnimatedSprite2D"
+	spr.sprite_frames = load(str(Characters.DEFS[MATTHEW]["frames"])) as SpriteFrames
+	spr.scale = Vector2.ONE * 1.5895
+	spr.play("run_right")
+	owner_node.add_child(spr)
+	var trail := Node2D.new()
+	trail.set_script(TrailScript)
+	owner_node.add_child(trail)
+	spr.visible = false
+	var ball: Node2D = (load("res://scenes/fx_matthew_ball.tscn") as PackedScene).instantiate() as Node2D
+	owner_node.add_child(ball)
+	owner_node.set("_matthew_ball_fx", ball)
+	trail.set("level", 1)
+	for _i in range(60):
+		owner_node.global_position.x += ML.GHOST_BASE_SPEED / 60.0 ## taban hız: pasifte iz yok, topta çizgi var
+		await get_tree().process_frame
+	assert(_visible_echoes(trail).is_empty(), "top formunda hayalet kopya yok")
+	assert(not (trail.get("_lines") as Array).is_empty(), "top formunda koşarken elektrik çizgileri çıkar")
+	var lines_node: Node2D = trail.get_node("SpeedLines")
+	var ball_spr: AnimatedSprite2D = ball.get("_sprite")
+	assert(lines_node.position.is_equal_approx(ball.position + ball_spr.position) and lines_node.scale.is_equal_approx(ball_spr.scale), "çizgiler topun sprite'ına bağlı: %s" % lines_node.position)
+	assert((trail.get("_history") as Array).is_empty(), "top sürerken geçmiş tutulmaz (bitince eski yerde hayalet çakmaz)")
+	## Dur: çizgiler çekilip söner.
+	await get_tree().create_timer(ML.GHOST_SLOW_IN_TIME + 0.15).timeout
+	assert((trail.get("_lines") as Array).is_empty(), "top durunca çizgiler söner")
+	## Top biter (gövde geri görünür): taban hızda pasif izi yine kapalı.
+	ball.queue_free()
+	owner_node.set("_matthew_ball_fx", null)
+	spr.visible = true
+	for _i in range(20):
+		owner_node.global_position.x += ML.GHOST_BASE_SPEED / 60.0
+		await get_tree().process_frame
+	assert(_visible_echoes(trail).is_empty() and (trail.get("_lines") as Array).is_empty(), "top bitince taban hızda iz yok")
+	_cleanup()
 
 func test_empowered_trail_stuns_and_damages_once_per_three_seconds() -> void:
 	var player: Node = _make_player()
@@ -316,22 +458,42 @@ func test_empowered_trail_stuns_and_damages_once_per_three_seconds() -> void:
 
 # ------------------------------------------------------------------ Q
 
-func test_q_strikes_nearest_targets_without_a_pet() -> void:
+## madde 781: Q = atıl - vur - dön. Görüşteki en yakın hedefler sırayla (her adımda yeniden seçilir), %110 AP, atılış boyunca dokunulmaz,
+## son hedeften sonra cast noktasına döner; şimşek çakmaz.
+func test_q_dashes_strikes_each_target_and_returns() -> void:
 	var player: Node = _make_player()
-	var a: Node2D = _enemy(player.global_position + Vector2(90.0, 0.0))
-	var b: Node2D = _enemy(player.global_position + Vector2(0.0, 140.0))
+	var origin: Vector2 = player.global_position
+	var a: Node2D = _enemy(origin + Vector2(90.0, 0.0))
+	var b: Node2D = _enemy(origin + Vector2(0.0, 140.0))
+	var dmg0: float = float(player.match_damage_taken)
 	player._skill_matthew_lightning_strike()
-	assert(is_equal_approx(_lost(a), 110.0), "ilk şimşek en yakına, %%110 AP: %s" % _lost(a))
-	assert(is_zero_approx(_lost(b)), "ikinci hedef sırasını bekler")
+	assert(bool(player.is_matthew_q_dashing()), "Q atılışı başladı")
+	assert(player._matthew_glow_level() >= ML.Q_GLOW_LEVEL - 0.001 and int(player.matthew_net_state()[2]) >= 9, "Q boyunca sarı parıltı (ağda da)")
+	assert(player.anim.material != null, "parıltı malzemesi takıldı")
+	player.take_damage(50.0)
+	assert(is_equal_approx(float(player.match_damage_taken), dmg0), "atılırken hasar alınmaz")
+	await _phys(3)
+	assert(player.global_position.distance_to(origin) > 5.0, "Matthew hedefe doğru gidiyor")
+	await get_tree().create_timer(1.2).timeout
+	assert(is_equal_approx(_lost(a), 110.0) and is_equal_approx(_lost(b), 110.0), "her hedef bir kez, %%110 AP: %s / %s" % [_lost(a), _lost(b)])
+	assert(not bool(player.is_matthew_q_dashing()), "atılış bitti")
+	assert(is_zero_approx(player._matthew_glow_level()), "atılış bitince parıltı söndü")
+	assert(player.global_position.distance_to(origin) < 1.0, "cast noktasına döndü: %s" % player.global_position)
 	var bolts: int = 0
 	for n: Node in get_tree().current_scene.get_children():
 		if n.scene_file_path == BoltScene.resource_path:
 			bolts += 1
-	assert(bolts == 1, "şimşek efekti doğdu: %d" % bolts)
-	await get_tree().create_timer(0.4).timeout
-	assert(is_equal_approx(_lost(a), 110.0) and is_equal_approx(_lost(b), 110.0), "her hedef bir kez vurulur: %s / %s" % [_lost(a), _lost(b)])
+	assert(bolts == 0, "Q artık şimşek çakmaz")
+	player.take_damage(50.0)
+	assert(float(player.match_damage_taken) > dmg0, "atılış bitince yeniden hasar alır")
 	_cleanup()
 
+
+func test_q_without_targets_does_not_dash() -> void:
+	var player: Node = _make_player()
+	player._skill_matthew_lightning_strike()
+	assert(not bool(player.is_matthew_q_dashing()), "hedef yoksa atılış yok")
+	_cleanup()
 
 # ------------------------------------------------------------------ E
 
@@ -344,7 +506,19 @@ func test_ball_form_is_invulnerable_and_pulls_weapons_in() -> void:
 	assert(bool(player._matthew_ball_active) and not player.anim.visible, "top formunda karakter sprite'ı gizli")
 	assert(is_instance_valid(player.get("_matthew_ball_fx")), "top görseli kuruldu")
 	assert(player.is_ghost_now() and player._vampir_weapons_absorbed(), "yaratıkların içinden geçer, silahlar içeride")
-	assert(is_equal_approx(player.get_effective_move_speed(), move0 * ML.BALL_SPEED_MULT), "%20 toplam hareket hızı")
+	## Madde 787 2. tur: sabit %20 kalktı - hız yalnız çarptıkça (her isabet 1 sn +%5, en çok %25).
+	assert(is_equal_approx(player.get_effective_move_speed(), move0), "formun başında hız bonusu yok")
+	var dummy: Node2D = _enemy(player.global_position + Vector2(600.0, 0.0))
+	for _i in range(7):
+		player._matthew_ball_damage(dummy)
+	assert(is_equal_approx(player.get_effective_move_speed(), move0 * 1.25), "çarptıkça hızlanır, tavan %%25: %s" % (player.get_effective_move_speed() / move0))
+	player._process_matthew_ball(ML.BALL_HIT_SPEED_TIME + 0.01)
+	assert(is_equal_approx(player.get_effective_move_speed(), move0), "yığınlar 1 sn sonra düşer")
+	player._matthew_ball_damage(dummy)
+	player._process_matthew_ball(0.5)
+	player._matthew_ball_damage(dummy)
+	player._process_matthew_ball(0.6)
+	assert(is_equal_approx(player.get_effective_move_speed(), move0 * 1.05), "her yığının kendi süresi var")
 	player.take_damage(500.0)
 	assert(is_equal_approx(player.health, hp0), "top formunda dokunulmaz")
 	assert(int(player.matthew_net_state()[0]) == 1, "ağ durumu: top açık")
@@ -352,11 +526,14 @@ func test_ball_form_is_invulnerable_and_pulls_weapons_in() -> void:
 	assert(not bool(player._matthew_ball_active) and player.anim.visible, "form bitince karakter geri görünür")
 	assert(not player.is_ghost_now() and not player._vampir_weapons_absorbed(), "form bitince silahlar geri çıkar")
 	assert(is_equal_approx(player.get_effective_move_speed(), move0), "hız bonusu biter")
-	## Geliştirmeler: hız %30, final büyük top.
+	## Geliştirmeler: çarpma hızı tavanı %40, final büyük top.
 	player.apply_skill_evolution("matthew_e4", true)
 	player.apply_skill_evolution("matthew_ef", true)
 	player._skill_matthew_ball()
-	assert(is_equal_approx(player.get_effective_move_speed(), move0 * ML.EVO_BALL_SPEED_MULT), "Aşırı Yük: %30")
+	assert(is_equal_approx(player.get_effective_move_speed(), move0), "yeni formda yığın yok")
+	for _i in range(10):
+		player._matthew_ball_damage(dummy)
+	assert(is_equal_approx(player.get_effective_move_speed(), move0 * 1.4), "Aşırı Yük: tavan %%40: %s" % (player.get_effective_move_speed() / move0))
 	assert(bool(player.get("_matthew_ball_fx").get("big")) and int(player.matthew_net_state()[0]) == 2, "Dev Küre: büyük sayfa + ağda 2")
 	assert(is_equal_approx(player._matthew_ball_radius(), ML.BALL_REACH * ML.BALL_BIG_MULT), "Dev Küre: temas %50 geniş")
 	player._end_matthew_ball()
@@ -401,7 +578,7 @@ func test_ball_evolutions_scale_damage_and_heal() -> void:
 	var e: Node2D = _enemy(player.global_position + ML.BODY_CENTER + Vector2(25.0, 0.0))
 	player._skill_matthew_ball()
 	var mult: float = ML.ball_damage_mult(player.get_effective_move_speed(), true)
-	## Sayı = o anki gerçek hareket hızı (top formunun %20'si dahil); taban ~82 -> formda ~98 -> +%9.
+	## Sayı = o anki gerçek hareket hızı (madde 787 2. turdan beri formun sabit hızı yok, çarpma yığınları); taban ~82 -> +%8.
 	assert(mult > 1.0 and mult > ML.ball_damage_mult(player.get_base_move_speed() * 0.5, true), "top formundaki hızla çarpan büyür: %s" % mult)
 	player._process_matthew_ball(0.016)
 	assert(is_equal_approx(_lost(e), 200.0 * mult), "Hız Akımı: hasar hareket hızıyla artar: %s" % _lost(e))
@@ -412,48 +589,92 @@ func test_ball_evolutions_scale_damage_and_heal() -> void:
 
 # ------------------------------------------------------------------ R
 
-func test_shield_needs_no_pet_and_glows_as_it_wears() -> void:
+## Madde 787 (kullanıcı 2026-11-19: "dışındaki kalkan olmucak ... artık kalkan veren bir skill değil"): R "Plazma Yükü" kalkan VERMEZ
+## (hasar emmez, halka yok); açılır açılmaz ulti görünümü (sarı gözler + şimşekli gövde, shader "ult"), şarj arttıkça plazma ("charge").
+func test_ult_has_no_shield_and_lights_up_with_charge() -> void:
 	var player: Node = _make_player()
 	await _phys(2)
+	var spd0: float = player.get_effective_move_speed()
 	player._skill_shield_dome()
-	assert(bool(player.matthew_dome_active), "köpek olmadan da kalkan açılır")
-	assert(is_equal_approx(float(player.matthew_dome_hp), 1000.0) and is_equal_approx(float(player.matthew_dome_max), 1000.0), "kapasite %1000 AP")
-	var fx: Node = player.get("_matthew_fox_shield_fx")
-	assert(is_instance_valid(fx) and fx.scene_file_path == "res://scenes/fx_matthew_lightning_shield.tscn", "yıldırım kalkanı sahnesi")
-	player._matthew_update_glow()
-	assert(player.anim.material == null, "kalkan doluyken parıltı yok")
-	var hp0: float = player.health
-	player.take_damage(800.0)
-	assert(is_equal_approx(player.health, hp0) and is_equal_approx(float(player.matthew_dome_hp), 200.0), "kalkan hasarı emer")
-	player._matthew_update_glow()
+	assert(bool(player.matthew_dome_active), "R ultisi açılır")
+	assert(is_equal_approx(player.get_effective_move_speed(), spd0 * ML.ULT_SPEED_MULT), "ulti açıkken %%20 toplam hareket hızı: %s -> %s" % [spd0, player.get_effective_move_speed()])
+	for c: Node in player.get_children():
+		assert(c.scene_file_path != "res://scenes/fx_matthew_lightning_shield.tscn", "dış kalkan halkası yok")
 	var mat: ShaderMaterial = player.anim.material as ShaderMaterial
-	assert(mat != null and is_equal_approx(float(mat.get_shader_parameter("level")), 0.8), "kalkan %80 yıpranınca parıltı 0,8")
-	assert(int(player.matthew_net_state()[2]) == 8, "ağ parıltı basamağı 8")
-	## Kalkan açıkken Q çalışır (eskiden köpek kalkana dönüştüğü için çalışmıyordu).
+	assert(mat != null and is_equal_approx(float(mat.get_shader_parameter("ult")), 1.0) and is_zero_approx(float(mat.get_shader_parameter("charge"))), "ulti görünümü açık, şarj 0")
+	assert(int(player.matthew_net_state()[3]) == 0, "ağda ulti basamağı 0 (açık)")
+	var hp0: float = player.health
+	player.take_damage(30.0)
+	assert(player.health < hp0 and bool(player.matthew_dome_active), "hasar emilmez, ulti sürer: %s -> %s" % [hp0, player.health])
+	player._matthew_ult_charge = 1.5 ## +%150 -> görünüm yarı yolda (+%300 tam plazma)
+	player._matthew_update_glow()
+	assert(is_equal_approx(float(mat.get_shader_parameter("charge")), 0.5) and int(player.matthew_net_state()[3]) == 5, "görünüm + ağ basamağı şarjla büyür")
+	## Ulti açıkken Q çalışır.
 	var e: Node2D = _enemy(player.global_position + Vector2(80.0, 0.0))
 	player._skill_matthew_lightning_strike()
-	assert(is_equal_approx(_lost(e), 110.0), "kalkan açıkken Şimşek Hücumu vurur: %s" % _lost(e))
+	await get_tree().create_timer(0.5).timeout ## madde 781: Q atılıp vurur (eşzamanlı değil)
+	assert(is_equal_approx(_lost(e), 110.0), "ulti açıkken Şimşek Hücumu vurur: %s" % _lost(e))
 	player._pop_matthew_dome(false)
-	player._matthew_update_glow()
-	assert(not bool(player.matthew_dome_active) and player.anim.material == null, "kalkan kapanınca parıltı söner")
+	assert(is_equal_approx(player.get_effective_move_speed(), spd0), "ulti bitince hız bonusu kalkar")
+	assert(not bool(player.matthew_dome_active) and player.anim.material == null, "ulti kapanınca görünüm söner")
+	assert(int(player.matthew_net_state()[3]) == -1 and is_zero_approx(float(player._matthew_ult_charge)), "ağda ulti kapalı, şarj sıfır")
 	await get_tree().create_timer(0.3).timeout
 	_cleanup()
 
 
-## Madde 356 (+ madde 356 ek dengesi): patlama SG x %400 (x kritik) + emilen hasarın %25'i (emilen en çok kapasite; kritik emilene ikinci
-## kez binmez), süre dolunca da patlar, yakındakilere şimşek çakar, Matthew tam parlar (ağ basamağı 10).
-func test_shield_burst_scales_and_also_fires_when_time_runs_out() -> void:
-	assert(is_equal_approx(ML.burst_damage(100.0, 600.0), 550.0) and is_equal_approx(ML.burst_damage(50.0, 0.0), 200.0), "formül")
-	assert(is_equal_approx(ML.burst_damage(100.0, 600.0, 2.0), 950.0), "kritik yalnız SG x %400 kısmına biner (emilen pay çarpılmaz)")
+## Gerçek tuş basışı: aksiyonu bas, bir fizik karesi bekle (oyuncunun _physics_process'i is_action_just_pressed görür), bırak.
+func _press(action: String) -> void:
+	Input.action_press(action)
+	await get_tree().physics_frame
+	Input.action_release(action)
+	await get_tree().physics_frame
+
+
+## Madde 787 (2. tur): ulti açıkken GİDİLEN YOL tavansız şarj biriktirir (durunca sönmez, ulti kapalıyken ve ışınlanınca birikmez);
+## R'ye tekrar basmak (1 sn spam korumasıyla) o anki şarjla patlatır, süre dolunca da patlar: SG x (%400 + şarj) x kritik. Patlamada
+## yakındakilere şimşek çakar, Matthew tam parlar (madde 356, ağ basamağı 10), bekleme başlar.
+func test_ult_charges_while_moving_and_bursts_on_r_or_timeout() -> void:
+	assert(is_equal_approx(ML.burst_damage(50.0), 200.0) and is_equal_approx(ML.burst_damage(100.0, 1.0, 3.0), 700.0), "formül: %400 + şarj")
+	assert(is_equal_approx(ML.burst_damage(100.0, 1.0, 8.0), 1200.0), "şarj tavansız")
+	assert(is_equal_approx(ML.burst_damage(100.0, 2.0, 1.5), 1100.0), "kritik şarjlı SG payına biner")
 	var player: Node = _make_player()
+	player.level = 10
+	player.item_shield_max = 1000.0
+	player.item_shield_hp = 1000.0
 	await _phys(2)
 	var near: Node2D = _enemy(player.global_position + Vector2(100.0, 0.0))
 	var far: Node2D = _enemy(player.global_position + Vector2(ML.BURST_RADIUS + 60.0, 0.0))
-	## 1) Hasarla kırılma: 1000 kapasiteye 1500 hasar -> emilen 1000 sayılır (taşan 500 değil).
-	player._skill_shield_dome()
-	player.take_damage(1500.0)
-	assert(not bool(player.matthew_dome_active), "kapasiteyi aşan hasar kalkanı kırar")
-	assert(is_equal_approx(_lost(near), 400.0 + 250.0), "kırılma patlaması %%400 SG + emilenin %%25'i: %s" % _lost(near))
+	## Ulti kapalıyken hareket şarj biriktirmez.
+	player.set_physics_process(false)
+	player._process_matthew_lightning(0.016)
+	player.global_position.x += 50.0
+	player._process_matthew_lightning(0.016)
+	player.global_position.x -= 50.0
+	player._process_matthew_lightning(0.016)
+	assert(is_zero_approx(float(player._matthew_ult_charge)), "ulti kapalıyken şarj yok")
+	player.set_physics_process(true)
+	await _press("skill3")
+	assert(player.skill3_state == "active" and bool(player.matthew_dome_active), "R ultiyi açar: %s" % player.skill3_state)
+	await _press("skill3")
+	assert(bool(player.matthew_dome_active), "spam koruması: açılıştan hemen sonraki basış patlatmaz")
+	## Taban hızla 5 sn'lik yol (ileri-geri, 10 x 40,95 birim) -> +%100; durmak şarjı söndürmez; ışınlanma (tek karede 300 birim) sayılmaz.
+	player.set_physics_process(false)
+	player._process_matthew_lightning(0.016)
+	for i in range(10):
+		player.global_position.x += ML.GHOST_BASE_SPEED * 0.5 * (1.0 if i % 2 == 0 else -1.0)
+		player._process_matthew_lightning(0.016)
+	player._process_matthew_lightning(2.0)
+	player.global_position.x += 300.0
+	player._process_matthew_lightning(0.016)
+	player.global_position.x -= 300.0
+	player._process_matthew_lightning(0.016)
+	assert(is_equal_approx(float(player._matthew_ult_charge), 1.0), "5 sn'lik yol = +%%100 (ışınlanma hariç): %s" % player._matthew_ult_charge)
+	## R'ye tekrar basınca hemen patlar: 100 x (4 + 1) = 500.
+	player._toggle_opened_msec["skill3"] = Time.get_ticks_msec() - 2000 ## 1 sn'lik koruma geçti
+	player.set_physics_process(true)
+	await _press("skill3")
+	assert(not bool(player.matthew_dome_active) and player.skill3_state == "cooldown", "R'ye tekrar basınca patlar, bekleme başlar: %s" % player.skill3_state)
+	assert(is_equal_approx(_lost(near), 500.0), "şarjlı patlama %%500 SG: %s" % _lost(near))
 	assert(is_zero_approx(_lost(far)), "yarıçap dışı vurulmaz: %s" % _lost(far))
 	var bolts: int = 0
 	var novas: int = 0
@@ -463,32 +684,27 @@ func test_shield_burst_scales_and_also_fires_when_time_runs_out() -> void:
 		elif n.scene_file_path == "res://scenes/fx_matthew_nova.tscn":
 			novas += 1
 	assert(bolts == 1 and novas == 1, "patlama sayfası + yarıçaptaki yaratığa şimşek: %d / %d" % [bolts, novas])
-	assert(int(player.matthew_net_state()[2]) == 10 and player.anim.material != null, "patlamada Matthew tam parlar (ağda da)")
-	assert(player.skill3_state != "active", "kırılınca R beklemeye girer")
-	## 2) Süre dolunca: hiç hasar almasa da patlar (yalnız %400 SG).
+	assert(int(player.matthew_net_state()[2]) == 10 and int(player.matthew_net_state()[3]) == -1, "patlamada tam sarı parıltı, ulti görünümü kapalı (ağda da)")
+	## Süre dolunca: şarjsız patlama %400.
+	player.set_physics_process(false)
 	player.skill3_state = "ready"
-	player.item_shield_max = 1000.0
-	player.item_shield_hp = 1000.0
-	var before: float = _lost(near)
 	near.global_position = player.global_position + Vector2(100.0, 0.0) ## itmeden geri
+	var before: float = _lost(near)
 	player._activate_skill3()
 	assert(player.skill3_state == "active" and bool(player.matthew_dome_active), "R yeniden açıldı: %s" % player.skill3_state)
 	player._process_skill3(15.1)
 	assert(not bool(player.matthew_dome_active) and player.skill3_state == "cooldown", "süre dolunca kapanır, bekleme başlar")
 	assert(is_equal_approx(_lost(near) - before, 400.0), "süre dolunca da patlar: %s" % (_lost(near) - before))
-	## 3) Garantili kritik (çarpan 1,5 + 0,5 = 2): kapasite 100 x 10 x 2 = 2000 (kritik burada), patlama = 100 x 4 x 2 + 2000 x 0,25 = 1300.
-	## Eski formül (kritik patlamada ikinci kez) 2 x (400 + 1000) = 2800 verirdi.
+	## Garantili kritik (çarpan 1,5 + 0,5 = 2), +%300 şarj: 100 x 7 x 2 = 1400.
 	player.crit_chance_bonus = 10.0
 	player.crit_damage_bonus = 0.5
 	player.skill3_state = "ready"
 	near.global_position = player.global_position + Vector2(100.0, 0.0)
 	before = _lost(near)
 	player._activate_skill3()
-	assert(is_equal_approx(float(player.matthew_dome_hp), 2000.0), "kapasite açılışta kritik atar: %s" % player.matthew_dome_hp)
-	player._last_damage_taken_at_msec = -100000 ## birinci kırılmanın temas dokunulmazlığı (CONTACT_DAMAGE_IFRAME_MS) bu vuruşu yutmasın
-	player.take_damage(5000.0)
-	assert(not bool(player.matthew_dome_active), "kapasiteyi aşan hasar kalkanı kırar (kritikli)")
-	assert(is_equal_approx(_lost(near) - before, 1300.0), "çift kritik yok: %s" % (_lost(near) - before))
+	player._matthew_ult_charge = 3.0
+	player._process_skill3(15.1)
+	assert(is_equal_approx(_lost(near) - before, 1400.0), "şarj + kritik: %s" % (_lost(near) - before))
 	await get_tree().create_timer(0.3).timeout
 	_cleanup()
 
@@ -518,11 +734,11 @@ func test_skills_run_through_the_standard_state_machines() -> void:
 	player._process_matthew_form(0.016)
 	assert(not bool(player._matthew_ball_active) and player.skill2_state == "cooldown", "düşünce top formu kapanır, bekleme başlar")
 	player.is_downed = false
-	## R: 15 sn kalkan, süre dolunca kapanır.
+	## R: 15 sn ulti (Plazma Yükü), süre dolunca kapanır.
 	player._activate_skill3()
-	assert(player.skill3_state == "active" and bool(player.matthew_dome_active), "R kalkanı açar: %s" % player.skill3_state)
+	assert(player.skill3_state == "active" and bool(player.matthew_dome_active), "R ultiyi açar: %s" % player.skill3_state)
 	player._process_skill3(15.1)
-	assert(not bool(player.matthew_dome_active), "15 sn sonunda kalkan kapanır")
+	assert(not bool(player.matthew_dome_active), "15 sn sonunda ulti kapanır")
 	await get_tree().create_timer(0.3).timeout
 	_cleanup()
 
@@ -545,15 +761,22 @@ func test_remote_copy_builds_ball_trail_and_glow_from_net_state() -> void:
 	assert(is_instance_valid(ball) and bool(ball.get("big")), "kuklada büyük top görseli")
 	assert(rp.is_ghost_now(), "host'taki yaratıklar toptaki kuklanın içinden geçer")
 	var mat: ShaderMaterial = rp.anim.material as ShaderMaterial
-	assert(mat != null and is_equal_approx(float(mat.get_shader_parameter("level")), 0.6), "kuklada kalkan parıltısı")
-	## Kukla hareket ettikçe kendi izini bırakır (güçlenmiş).
+	assert(mat != null and is_equal_approx(float(mat.get_shader_parameter("level")), 0.6), "kuklada sarı parıltı")
+	## Kukla hareket ettikçe kendi izini bırakır (güçlenmiş). madde 781: top formunda gövde gizli -> iz de yok; top kapanınca çizilir.
+	rp._apply_matthew_net_state(ML.pack_state(0, true, 6))
 	for _i in range(10):
 		rp.global_position.x += 8.0
 		rp._process_matthew_remote(1.0 / 60.0)
 		await get_tree().process_frame
 	var trail: Node = rp.get("_matthew_trail")
 	assert(is_instance_valid(trail) and int(trail.get("level")) == 2, "kuklada güçlenmiş iz seviyesi")
-	assert((trail.get("_stamps") as Array).size() >= 2, "kukla iz damgası bırakır: %d" % (trail.get("_stamps") as Array).size())
+	assert(_visible_echoes(trail).size() >= 1, "kukla kendi hareketinden hayalet kopyaları çizer: %d" % _visible_echoes(trail).size())
+	## Madde 787: ulti basamağı kuklada aynı shader'ı kurar (sarı gözler + şimşek, şarjla plazma); eski 3'lü paket "ulti kapalı".
+	rp._apply_matthew_net_state(ML.pack_state(0, false, 0, 8))
+	var umat: ShaderMaterial = rp.anim.material as ShaderMaterial
+	assert(umat != null and is_equal_approx(float(umat.get_shader_parameter("ult")), 1.0) and is_equal_approx(float(umat.get_shader_parameter("charge")), 0.8), "kuklada ulti görünümü")
+	rp._apply_matthew_net_state([0, 0, 0])
+	assert(rp.anim.material == null, "eski 3'lü paket ulti açmaz")
 	rp._apply_matthew_net_state(ML.pack_state(0, false, 0))
 	assert(int(rp.get("_matthew_ball")) == 0 and rp.anim.visible and rp.anim.material == null, "durum kapanınca kukla normale döner")
 	assert(not rp.is_ghost_now(), "top bitince kukla yeniden katı")

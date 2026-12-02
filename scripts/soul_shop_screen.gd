@@ -26,6 +26,7 @@ const WeaponCatalog := preload("res://scripts/weapon_catalog.gd")
 const PetCatalog := preload("res://scripts/pet_catalog.gd")
 const LobbyUI := preload("res://scripts/menu_lobby_ui.gd")
 const MetaUpgradesScript: GDScript = preload("res://scripts/meta_upgrades.gd")
+const RuhTreeView := preload("res://scripts/ruh_tree_view.gd") ## GELİŞTİRMELER = Ruh Ağacı (madde 888)
 const KeyIcon := preload("res://scripts/key_icon.gd") ## harita anahtarları: doku + ad (madde 605)
 const KeyIconBox := preload("res://scripts/key_icon_box.gd")
 const MobileUIScript := preload("res://scripts/mobile_ui.gd")
@@ -72,25 +73,38 @@ const KIND_NAMES := {"char": "KARAKTERLER", "weapon": "SİLAHLAR", "pet": "EVCİ
 const KIND_TILE := {"char": "Karakterler", "weapon": "Silahlar", "pet": "Evcil Hayvanlar", "spirit": "Ruhani Yetenekler"}
 const KIND_ONE := {"char": "KARAKTER", "weapon": "BAŞLANGIÇ SİLAHI", "pet": "EVCİL HAYVAN", "spirit": "RUHANİ YETENEK"}
 const KIND_LOWER := {"char": "Karakter", "weapon": "Başlangıç silahı", "pet": "Evcil hayvan", "spirit": "Ruhani yetenek"}
-const SECTIONS := ["char", "weapon", "pet", "spirit", "upgrades", "keys"] ## soldaki bölüm sütunu (geliştirmeler + anahtarlar dahil)
+## Soldaki bölüm sütunu. GELİŞTİRMELER (Ruh Ağacı) 2026-12-02'de mağazadan çıktı, ana menünün sağındaki kartla kendi ekranı olarak açılır
+## (tree_only, madde 889; kullanıcı: "dükkanda değil ana menünün sağında"). Sayfa kodu ortak kaldı.
+const SECTIONS := ["char", "weapon", "pet", "spirit", "keys"]
 
-const COL_LIST_W := 600.0 ## orta sütun (yazı listesi)
+const COL_LIST_W := 600.0 ## orta sütun (yuva ızgarası; geliştirme/anahtar bölümünde yazı listesi)
+## Orta sütun YUVA IZGARASI (2026-11-25, kullanıcı "üst üste listeli görünümden hoşlanmadım", prototip A seçildi): 4 x 144 + 3 x 8 = COL_LIST_W.
+## Bütün yuvalar AYNI boy (anahtarlı olanlar da): anahtar fiyatla aynı satırda. 132 yükseklik: 21 silah = 6 satır kaydırmasız sığar (6 x 132 + 5 x 8 = 832).
+const SLOT_COLS := 4
+const SLOT_SIZE := Vector2(144, 132)
+const SLOT_GAP := 8
+const SLOT_ICON := 86.0
 const DETAIL_TEXT_W := 470.0 ## ayrıntıdaki açıklama genişliği
 const STAGE_H := 280.0 ## ayrıntının spot sahnesi
 const STAGE_FLOOR := 50.0 ## karakter figürünün ayağının sahne altından uzaklığı (zemin halkası 2026-11-13 kalktı)
 
 var _close_btn: Button = null
 var _balance_label: Label = null
-var _list: Container = null ## orta sütunun satırları (geliştirmelerde 20 satır - test sayar)
+var _list: Control = null ## orta sütunun satırları; geliştirmelerde Ruh Ağacı görünümü (madde 888 - test sayar)
 var _scroll: ScrollContainer = null
 var _page_box: VBoxContainer = null
 var _confirm_id: String = "" ## "<tür>:<anahtar>" - onay bekleyen alım ("reset" = geliştirmeleri sıfırla)
+var tree_only: bool = false ## true: yalnız Ruh Ağacı ekranı (ana menüden, madde 889)
 var _page: String = "char" ## ana sayfa yok: "char" / "weapon" / "pet" / "spirit" / "upgrades"
 var _sel: Dictionary = {} ## tür -> seçili anahtar
 var _sel_upg: String = "" ## seçili geliştirme (boşsa alınabilir en ucuzu)
 var _sel_key: String = "" ## seçili anahtar (harita kimliği; boşsa ilki)
 var _body_cache: Dictionary = {}
 var _crop_cache: Dictionary = {} ## silah ikonu -> boş kenarı kırpılmış doku
+## SÜRPRİZ YUMURTA (2026-12-02): evcil bölümünün ilk yuvası; evciller doğrudan alınmaz, yumurtadan rastgele çıkar (MetaProgress.buy_egg).
+## Görsel: craftpix "Chaos Monster Loot" Icon14 (yuvada çatlak yeşil yumurta), boş kenarı kırpılmış 30x30.
+const EGG_TEX := "res://assets/ui/ruh_magaza/pet_egg.png"
+var _hatched: String = "" ## son yumurtadan çıkan evcil (ayrıntıda "YUMURTADAN ÇIKTI!" yazısı; başka seçim/bölümde silinir)
 
 const ANIM_IN_TIME := 0.18 ## sayfa girişinde öğe belirmesi
 const ANIM_IN_SPAN := 0.3 ## uzun listede (17 silah, 20 geliştirme) son öğenin en geç başlaması
@@ -260,6 +274,7 @@ func _on_tab_pressed(tab: String) -> void:
 		return
 	_page = page
 	_confirm_id = ""
+	_hatched = ""
 	_anim_page_in = true
 	_rebuild_list(true)
 
@@ -314,13 +329,38 @@ func _items() -> Array:
 				"key_map": key_map, "key_count": int(it.get("key_count", 0)), ## anahtar da isteyen içerik (madde 605); key_map "" = yalnız kıymık
 				"key_have": MetaProgressScript.keys(key_map) if key_map != "" else 0,
 				"open": MetaProgressScript.is_unlocked(it["kind"], it["key"]), "can": MetaProgressScript.can_buy(it["kind"], it["key"])})
+	## Baştan açık olanlar (STARTERS) COSTS'ta olmadığı için locked_items'ta yok: mağazada da "açık" olarak görünsünler (kullanıcı 2026-11-20).
+	for kind: String in MetaProgressScript.KINDS:
+		for k: Variant in (MetaProgressScript.STARTERS.get(kind, []) as Array):
+			var sinfo: Dictionary = _info(kind, k)
+			out.append({"kind": kind, "key": k, "cost": 0, "name": str(sinfo.get("name", k)),
+					"desc": str(sinfo.get("desc", "")), "icon": sinfo.get("icon", null),
+					"key_map": "", "key_count": 0, "key_have": 0, "open": true, "can": false})
+	## Sürpriz Yumurta: "open" = içinde çıkacak evcil kalmadı (hepsi sende).
+	var left: int = MetaProgressScript.egg_pool().size()
+	out.append({"kind": MetaProgressScript.PET, "key": MetaProgressScript.PET_EGG, "cost": MetaProgressScript.PET_EGG_COST,
+			"name": Loc.t("Sürpriz Yumurta"), "egg": true,
+			"desc": Loc.t("Henüz sende olmayan evcillerden rastgele biri çıkar; aynısı iki kez çıkmaz. İçinde %d evcil kaldı.") % left,
+			"icon": load(EGG_TEX) as Texture2D if ResourceLoader.exists(EGG_TEX) else null,
+			"key_map": "", "key_count": 0, "key_have": 0, "open": left == 0, "can": MetaProgressScript.can_buy_egg()})
 	return out
+
+
+static func _is_egg(it: Dictionary) -> bool:
+	return bool(it.get("egg", false))
+
+
+## Yumurtadan çıkacak (henüz açılmamış) evcil mi? Doğrudan alınamaz: fiyat yerine yumurta simgesi, düğme yerine "YUMURTADAN ÇIKAR".
+static func _egg_locked(it: Dictionary) -> bool:
+	return it["kind"] == MetaProgressScript.PET and not _is_egg(it) and not it["open"]
 
 
 ## Bir türün öğeleri: alınabilir -> alınamayan (ucuzdan pahalıya) -> açık olanlar.
 func _of_kind(items: Array, kind: String) -> Array:
 	var a: Array = items.filter(func(i: Dictionary) -> bool: return i["kind"] == kind)
 	a.sort_custom(func(x: Dictionary, y: Dictionary) -> bool:
+		if _is_egg(x) != _is_egg(y):
+			return _is_egg(x) ## yumurta hep başta
 		var gx: int = _group(x)
 		var gy: int = _group(y)
 		if gx != gy:
@@ -417,6 +457,7 @@ func _select(it: Dictionary, dir: int = 0) -> void:
 		_anim_dir = dir
 	_sel[kind] = it["key"]
 	_confirm_id = ""
+	_hatched = ""
 	_rebuild_list()
 
 
@@ -435,7 +476,13 @@ func _on_buy_pressed(kind: String, key: Variant) -> void:
 		return
 	_confirm_id = ""
 	var before: int = MetaProgressScript.shards()
-	if MetaProgressScript.buy(kind, key):
+	if kind == MetaProgressScript.PET and str(key) == MetaProgressScript.PET_EGG:
+		var got: String = MetaProgressScript.buy_egg()
+		if got != "":
+			_sel[kind] = got ## çıkan evcil seçilir: ayrıntıda o + "YUMURTADAN ÇIKTI!", yuvası parlar
+			_hatched = got
+			_mark_bought("%s:%s" % [kind, got], before)
+	elif MetaProgressScript.buy(kind, key):
 		_mark_bought(id, before)
 	_rebuild_list()
 
@@ -864,9 +911,14 @@ func _price_btn(prefix: String, cost: int, kind: String = "primary", fs: int = 3
 ## Satın alma düğmesi: açık = pasif "SENDE", alınabilir = "AÇ <fiyat>" (ikinci basışta "ONAYLA?"), yetmiyor = pasif kırmızı fiyat.
 func _buy_btn(it: Dictionary, fs: int = 32, h: float = 72.0, sid: String = "buy") -> Button:
 	var b: Button
+	if _egg_locked(it):
+		b = _btn("YUMURTADAN ÇIKAR", "off", fs, h)
+		b.disabled = true
+		_tag_sid(b, sid)
+		return b
 	match _state(it):
 		"open":
-			b = _btn("SENDE", "off", fs, h)
+			b = _btn("HEPSİ ÇIKTI" if _is_egg(it) else "SENDE", "off", fs, h)
 			b.disabled = true
 		"can":
 			if _confirm_id == _id(it):
@@ -883,8 +935,9 @@ func _buy_btn(it: Dictionary, fs: int = 32, h: float = 72.0, sid: String = "buy"
 
 
 ## Kutuyu tıklanabilir yapar: şeffaf düğme katmanı (üzerine gelince hafif parlar, gamepad odağında açık çerçeve).
-func _clickable(p: Control, cb: Callable, sid: String) -> Button:
-	var b := Button.new()
+func _clickable(p: Control, cb: Callable, sid: String, tip: String = "") -> Button:
+	var b: Button = NameTipButton.new() if tip != "" else Button.new()
+	b.tooltip_text = tip
 	b.flat = true
 	b.focus_mode = Control.FOCUS_ALL
 	for st: String in ["normal", "pressed", "disabled"]:
@@ -943,19 +996,28 @@ func _stage_figure(hold: Control, it: Dictionary, max_h: float, floor_off: float
 ## ---------------------------------------------------------------- SAYFA (tasarım C "Ocak Başı Defteri")
 ## Tek sayfa: başlık + bakiye; solda bölümler, ortada liste, sağda ayrıntı. Her bölüm (geliştirmeler dahil) aynı kalıp.
 func _build_page() -> void:
+	if tree_only: ## Ruh Ağacı ana menüden kendi ekranı olarak (madde 889): başlık + Geri, altında yalnız ağaç sütunu
+		_page = PAGE_UPGRADES
+		_page_box.add_child(_tree_header())
+		var tb := _h(28)
+		tb.size_flags_vertical = Control.SIZE_EXPAND_FILL
+		_page_box.add_child(tb)
+		tb.add_child(_tree_column())
+		return
 	var items: Array = _items()
 	_page_box.add_child(_header())
 	var body := _h(28)
 	body.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	_page_box.add_child(body)
 	body.add_child(_section_column(items))
+	if _page == PAGE_UPGRADES:
+		body.add_child(_tree_column()) ## Ruh Ağacı geniş: orta + sağ sütunun yerini alır (ayrıntı ağacın altında)
+		return
 	body.add_child(_list_column(items))
 	var det := _box(C_PANEL, Color(0, 0, 0, 0), 32, 0, 10)
 	det.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_anim_nodes["info"] = det
-	if _page == PAGE_UPGRADES:
-		det.add_child(_upg_detail(_upg_selected()))
-	elif _page == PAGE_KEYS:
+	if _page == PAGE_KEYS:
 		det.add_child(_key_detail(_key_selected()))
 	else:
 		det.add_child(_detail(_selected(items, _page)))
@@ -994,8 +1056,10 @@ func _section_column(items: Array) -> Control:
 		var sub: String = (Loc.t("%d/%d seviye") if k == PAGE_UPGRADES else Loc.t("%d/%d açık")) % [n.x, n.y] ## biçimlenmiş metin kendiliğinden çevrilmez
 		if k == PAGE_KEYS:
 			sub = Loc.t("%d anahtar") % _keys_total() ## madde 605: kaç anahtar elde (açık/toplam sayılmaz)
+		elif k == PAGE_UPGRADES: ## Ruh Ağacı (madde 888): ustalık seviyesi + boştaki gelişim puanı
+			sub = Loc.t("Ustalık %d, %d puan") % [MetaUpgradesScript.mastery_level(), MetaUpgradesScript.points_free()]
 		if can > 0:
-			sub += ", %d %s" % [can, "yükseltilebilir" if k == PAGE_UPGRADES else "alınabilir"]
+			sub += ", %d %s" % [can, Loc.t("alınabilir")]
 		var b: Button = FM.item(_sec_name(k), sub, _section_icon(items, k, 48), false, false)
 		_fm_focus_frame(b)
 		FM.set_selected(b, k == _page) ## ağaca girmeden: kayma animasyonu her yeniden kurulumda oynamasın
@@ -1017,7 +1081,7 @@ func _fm_focus_frame(b: Button) -> void:
 	b.add_theme_stylebox_override("focus", _sb(Color(0, 0, 0, 0), C_LINE_HI, 3, 6))
 
 
-## Orta sütun: başlık + sayaç, altında satırlar (öğeler fiyat sırasında; uzun listede kayar).
+## Orta sütun: başlık + sayaç, altında öğe yuvaları (5 sütun ızgara, fiyat sırasında) ya da geliştirme/anahtar satırları (uzunsa kayar).
 func _list_column(items: Array) -> Control:
 	var c := _v(6)
 	c.custom_minimum_size.x = COL_LIST_W
@@ -1037,14 +1101,11 @@ func _list_column(items: Array) -> Control:
 	ln.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	c.add_child(ln)
 	c.add_child(_sp(0, 4))
-	var rows := _v(6)
-	rows.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	_list = rows
+	var rows: Container
 	if _page == PAGE_UPGRADES:
-		var sel: String = str(_upg_selected()["id"])
-		for d: Dictionary in MetaUpgradesScript.LIST:
-			rows.add_child(_upg_row(d, str(d["id"]) == sel))
+		rows = _v(6) ## kullanılmaz: geliştirmeler sayfası _tree_column ile kurulur (madde 888)
 	elif _page == PAGE_KEYS:
+		rows = _v(6)
 		var sel_key: String = _key_selected()
 		for id: String in KeyIcon.IDS:
 			rows.add_child(_key_row(id, id == sel_key))
@@ -1052,10 +1113,18 @@ func _list_column(items: Array) -> Control:
 		var sel_it: Dictionary = _selected(items, _page)
 		var list: Array = _by_cost(items, _page)
 		if list.is_empty():
+			rows = _v(6)
 			rows.add_child(_lbl("Bu bölümde açılacak bir şey yok.", 32, C_DIM))
-		var row_h: float = clampf(floorf(800.0 / maxf(1.0, float(list.size()))) - 6.0, 44.0, 72.0)
+		else:
+			var g := GridContainer.new()
+			g.columns = SLOT_COLS
+			g.add_theme_constant_override("h_separation", SLOT_GAP)
+			g.add_theme_constant_override("v_separation", SLOT_GAP)
+			rows = g
 		for it: Dictionary in list:
-			rows.add_child(_row(it, _id(it) == _id(sel_it), row_h))
+			rows.add_child(_slot(it, _id(it) == _id(sel_it)))
+	rows.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_list = rows
 	var sc := ScrollContainer.new()
 	sc.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	sc.size_flags_vertical = Control.SIZE_EXPAND_FILL
@@ -1080,48 +1149,217 @@ func _marker(on: bool) -> ColorRect:
 	return mk
 
 
-func _row(it: Dictionary, on: bool, row_h: float) -> Control:
+## Öğe yuvası: çerçeveli kare (ikon + altında fiyat ya da yeşil tik). Kenar: seçili altın (+ açık zemin), sende yeşilimsi, alınabilir açık ahşap,
+## alınamaz koyu ahşap + soluk ikon. Anahtar da isteyen kilitli öğede fiyatın YANINDA "[anahtar] x3" (yetmiyorsa soluk + kırmızı); bütün yuvalar
+## aynı boy (kullanıcı 2026-11-25: köşe rozeti ikonun üstüne biniyordu, alt satırlı uzun yuva da istenmedi). Ad üstüne gelince ipucunda (ve sağ ayrıntıda).
+func _slot(it: Dictionary, on: bool) -> Control:
 	var st: String = _state(it)
-	var p := _row_box(on, row_h)
-	var h := _h(14)
-	h.add_child(_marker(on))
-	h.add_child(_icon(_small_tex(it), minf(48.0, row_h - 8.0), st == "no"))
-	var nl := FM.lbl(str(it["name"]), 32, C_ACCENT if on else (C_DIM if st == "no" else C_TEXT))
-	nl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	h.add_child(nl)
-	h.add_child(_price(it, 32, false))
-	h.add_child(_sp(10))
-	p.add_child(h)
-	_clickable(p, _select.bind(it), "row:" + _id(it))
+	var edge: Color = C_ACCENT if on else (Color(HT.SAVED_EDGE, 0.6) if st == "open" else (HT.RIM if st == "can" else HT.RIM_LO))
+	var p := _box(HT.PLATE_ON if on else HT.WIN_INSET, edge, 4, 3, 6)
+	p.custom_minimum_size = SLOT_SIZE
+	var v := _v(2)
+	v.alignment = BoxContainer.ALIGNMENT_CENTER
+	v.add_child(_icon(_small_tex(it), SLOT_ICON, st == "no" and not on))
+	var pr := _h(4)
+	pr.alignment = BoxContainer.ALIGNMENT_CENTER
+	if st == "open":
+		pr.add_child(Glyph.new(G_CHECK, C_GOOD, 4))
+	elif _egg_locked(it):
+		pr.add_child(_icon(load(EGG_TEX) as Texture2D if ResourceLoader.exists(EGG_TEX) else null, 32.0, true)) ## fiyat yok: yumurtadan çıkar
+	else:
+		var shard_ok: bool = MetaProgressScript.shards() >= int(it["cost"])
+		pr.add_child(DK.ShardIcon.new(24.0, not shard_ok))
+		pr.add_child(_lbl(str(it["cost"]), 32, C_PRICE if shard_ok else C_BAD))
+		if _needs_key(it):
+			var ok: bool = _key_short(it) == 0
+			pr.add_child(_sp(6))
+			pr.add_child(KeyIconBox.new(32.0, str(it["key_map"]), not ok))
+			pr.add_child(_lbl("x%d" % int(it["key_count"]), 32, C_PRICE if ok else C_BAD))
+	v.add_child(pr)
+	p.add_child(v)
+	_clickable(p, _select.bind(it), "row:" + _id(it), str(it["name"]))
 	_anim_list("rows").append(p)
 	_anim_nodes["row:" + _id(it)] = p
 	return p
 
 
-func _upg_row(d: Dictionary, on: bool) -> Control:
-	var id: String = str(d["id"])
-	var lv: int = MetaUpgradesScript.level(id)
-	var mx: int = MetaUpgradesScript.max_level(id)
-	var p := _row_box(on, 34)
-	var h := _h(12)
-	h.add_child(_marker(on))
-	h.add_child(_upg_icon(d, 32))
-	var nl := FM.lbl(str(d["name"]), 24, C_ACCENT if on else C_TEXT)
-	nl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	h.add_child(nl)
-	var pp := Pips.new(mx, lv, C_ACCENT if lv < mx else C_GOOD, C_INSET, 8.0)
-	pp.custom_minimum_size.x = 150
-	pp.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	h.add_child(pp)
-	var lvl := _lbl("%d/%d" % [lv, mx], 24, C_GOOD if lv >= mx else C_DIM, HORIZONTAL_ALIGNMENT_RIGHT)
-	lvl.custom_minimum_size.x = 60
-	h.add_child(lvl)
-	h.add_child(_sp(8))
-	p.add_child(h)
-	_clickable(p, _select_upg.bind(id), "row:up:" + id)
-	_anim_list("rows").append(p)
-	_anim_nodes["row:up:" + id] = p
-	return p
+## Yuvanın üstüne gelince öğenin adı: tek satır, kutu yazıya oturur (WrapTip sabit ~770 px genişlikte - tek kelimeye boş kalıyordu).
+class NameTipButton extends Button:
+	func _make_custom_tooltip(for_text: String) -> Object:
+		if for_text.is_empty():
+			return null
+		var l := Label.new()
+		l.text = for_text
+		l.theme_type_variation = "TooltipLabel"
+		return l
+
+
+## ---------------------------------------------------------------- RUH AĞACI (madde 888)
+## Ana menüden açılan ağaç ekranının başlığı (madde 889): Geri + "RUH AĞACI" (mağazanın kıymık bakiyesi yok - ağaç kıymıkla alınmaz).
+func _tree_header() -> Control:
+	var hd := _h(24)
+	hd.custom_minimum_size.y = 96
+	var back: Button = FM.item("Geri", "Ana menüye dön", Glyph.new(G_LEFT, C_DIM, 5), false, false)
+	back.custom_minimum_size.x = 300
+	_fm_focus_frame(back)
+	back.pressed.connect(_on_close_pressed)
+	_tag_sid(back, "back")
+	_close_btn = back
+	hd.add_child(back)
+	var t := _lbl("RUH AĞACI", 64, C_ACCENT)
+	t.add_theme_color_override("font_outline_color", Color(0.06, 0.04, 0.03, 1))
+	t.add_theme_constant_override("outline_size", 10)
+	hd.add_child(t)
+	hd.add_child(_sp(0, 0, true))
+	_anim_nodes["topbar"] = hd
+	return hd
+
+
+## Ağaç ekranı gövdesi: solda ağaç, HEMEN sağında SADE yan panel (madde 890 -> 892, kullanıcı 2026-12-02: "daha basit ve daha az detaylı;
+## insanlar hızlıca skillerini ayarlayıp çıkabilsin"). Panel yalnız: seviye + boş puan | seçili düğüm (ad + tek bakışta ne verir) | AL | sıfırla.
+## Açıklama, durum cümlesi, "kademe başı" ve "verdikleri" özeti kalktı (ayrıntı düğümün ipucunda / ağacın kendisinde).
+const TREE_SIDE_W := 460.0
+const TREE_SIDE_TEXT_W := 400.0
+
+
+func _tree_column() -> Control:
+	var row := _h(20)
+	row.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	row.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	_anim_nodes["center"] = row
+	row.add_child(_tree_view())
+	var side := _box(HT.WIN_PANEL, HT.RIM, 22, 3, 8)
+	side.custom_minimum_size.x = TREE_SIDE_W
+	side.size_flags_vertical = Control.SIZE_SHRINK_BEGIN ## içerik kadar (boş ahşap kalmasın)
+	_anim_nodes["info"] = side
+	var v := _v(18)
+	side.add_child(v)
+	v.add_child(_mastery_block())
+	v.add_child(_upg_detail(_upg_selected()))
+	v.add_child(_reset_btn())
+	row.add_child(side)
+	return row
+
+
+## Üst: "USTALIK 11" + ince XP çubuğu | büyük boş puan.
+func _mastery_block() -> Control:
+	var lp: Array = MetaUpgradesScript.level_progress()
+	var free: int = MetaUpgradesScript.points_free()
+	var box := _box(HT.WIN_INSET, Color(0, 0, 0, 0), 14, 0, 6)
+	box.tooltip_text = Loc.t("Her koşu Ustalık Puanı kazandırır; her ustalık seviyesi %d gelişim puanı verir.") % MetaUpgradesScript.POINTS_PER_LEVEL
+	var h := _h(16)
+	var v := _v(6)
+	v.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	v.alignment = BoxContainer.ALIGNMENT_CENTER
+	v.add_child(_lbl(Loc.t("Ustalık %d") % int(lp[0]), 32, C_ACCENT))
+	var bar := Bar.new(1.0 if int(lp[2]) <= 0 else float(lp[1]) / float(lp[2]), C_ACCENT, C_INSET, 12.0, 0.0)
+	bar.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	v.add_child(bar)
+	h.add_child(v)
+	var pv := _v(0)
+	pv.alignment = BoxContainer.ALIGNMENT_CENTER
+	pv.add_child(_lbl(str(free), 48, C_GOOD if free > 0 else C_DIM, HORIZONTAL_ALIGNMENT_CENTER))
+	pv.add_child(_lbl("PUAN", 24, C_DIM, HORIZONTAL_ALIGNMENT_CENTER))
+	h.add_child(pv)
+	box.add_child(h)
+	return box
+
+
+## Seçili düğüm: simge + ad, altında tek bakışta ne verdiği, sonra büyük AL.
+func _upg_detail(d: Dictionary) -> Control:
+	var id: String = str(d.get("id", "root"))
+	var v := _v(14)
+	var head := _h(14)
+	var ic := NodeIcon.new(id, 72.0)
+	ic.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	head.add_child(ic)
+	var nm := _wrap(str(d.get("name", "")), 48, C_ACCENT, TREE_SIDE_TEXT_W - 86.0, 2)
+	nm.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	head.add_child(nm)
+	v.add_child(head)
+	v.add_child(_upg_gives(d))
+	v.add_child(_upgrade_btn(id, 40, 76))
+	return v
+
+
+## Ne verir, tek bakış: stat -> "+12  >  +18" (kademe noktalarıyla); özel -> renkli kısa satırlar; kök -> boş.
+func _upg_gives(d: Dictionary) -> Control:
+	var id: String = str(d.get("id", ""))
+	var v := _v(8)
+	if d.has("stat") and MetaUpgradesScript.max_rank(id) > 1:
+		var stat: String = str(d["stat"])
+		var r: int = MetaUpgradesScript.rank(id)
+		var mx: int = MetaUpgradesScript.max_rank(id)
+		var per: float = float(d.get("per", 0.0))
+		var h := _h(10)
+		h.add_child(_lbl(Loc.pct(MetaUpgradesScript.format_value(stat, per * r)) if r > 0 else "0", 40, C_TEXT if r > 0 else C_DIM))
+		if r < mx:
+			h.add_child(Glyph.new(G_RIGHT, C_ACCENT, 4))
+			h.add_child(_lbl(Loc.pct(MetaUpgradesScript.format_value(stat, per * (r + 1))), 40, C_GOOD))
+		v.add_child(h)
+		var pips := Pips.new(mx, r, C_ACCENT if r < mx else C_GOOD, HT.RIM_LO, 12.0)
+		pips.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		v.add_child(pips)
+		return v
+	if d.has("stat"): ## tek alımlık stat (Dirilme / Karıştırma)
+		v.add_child(_gives_line("up", Loc.pct(MetaUpgradesScript.format_value(str(d["stat"]), float(d.get("per", 0.0)))) + " " \
+				+ Loc.t(str(MetaUpgradesScript.def(str(d["stat"])).get("name", "")))))
+		return v
+	for l: Array in MetaUpgradesScript.line_texts(id):
+		if str(l[0]) != "note":
+			v.add_child(_gives_line(str(l[0]), str(l[1])))
+	return v
+
+
+## Renkli kare işaret + satır (artı yeşil / eksi kırmızı).
+func _gives_line(kind: String, text: String) -> Control:
+	var col: Color = C_GOOD if kind == "up" else (C_BAD if kind == "down" else C_DIM)
+	var h := _h(10)
+	var mk := ColorRect.new()
+	mk.color = col
+	mk.custom_minimum_size = Vector2(9, 9)
+	mk.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	mk.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	h.add_child(mk)
+	h.add_child(_wrap(text, 24, col, TREE_SIDE_TEXT_W - 30.0, 3))
+	return h
+
+
+## Ağaç denetimi (masaüstü ve telefon): seçim mağazanın seçimine bağlı, seçiliye yeniden basmak alır.
+func _tree_view() -> Control:
+	var tree := RuhTreeView.new()
+	tree.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	tree.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	tree.selected = str(_upg_selected()["id"])
+	tree.node_selected.connect(_select_upg)
+	tree.node_activated.connect(_on_upgrade_pressed)
+	_list = tree
+	tree.ready.connect(func() -> void:
+		for id: String in MetaUpgradesScript.node_ids():
+			var b: Button = tree.button(id)
+			if b != null:
+				_anim_list("rows").append(b)
+				_anim_nodes["row:up:" + id] = b, CONNECT_ONE_SHOT)
+	return tree
+
+
+## Ayrıntıdaki düğüm simgesi (ağaçtaki şekliyle aynı çizim).
+class NodeIcon extends Control:
+	var nid: String = ""
+
+	func _init(id: String, box: float) -> void:
+		nid = id
+		custom_minimum_size = Vector2(box, box)
+		mouse_filter = Control.MOUSE_FILTER_IGNORE
+		texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+
+	func _draw() -> void:
+		var tv = load("res://scripts/ruh_tree_view.gd") ## tipsiz: iç sınıftan dış sabite bağlanmadan statik çizime eriş
+		var kind: String = str(tv.MU.node(nid).get("kind", "stat"))
+		var base: Vector2 = tv.SIZES.get(kind, Vector2(60, 60))
+		var k: float = minf(size.x / base.x, size.y / base.y)
+		var bs: Vector2 = (base * k).floor()
+		tv.draw_node_shape(self, nid, Rect2(((size - bs) * 0.5).floor(), bs), 0.0, false, false)
 
 
 ## Sağ: seçilenin ayrıntısı (spot sahne + altın ad + açıklama + büyük AÇ). Karakterin kendi düzeni var: _char_detail (madde 604).
@@ -1132,6 +1370,8 @@ func _detail(it: Dictionary) -> Control:
 	if it.is_empty():
 		return v
 	v.add_child(_detail_stage(it))
+	if _hatched != "" and it["kind"] == MetaProgressScript.PET and str(it["key"]) == _hatched:
+		v.add_child(_lbl("YUMURTADAN ÇIKTI!", 32, C_GOOD, HORIZONTAL_ALIGNMENT_CENTER))
 	v.add_child(_gold_title(str(it["name"])))
 	v.add_child(_lbl(str(KIND_LOWER.get(it["kind"], "")), 24, C_DIM))
 	v.add_child(_wrap(str(it["desc"]), 32, C_DIM, DETAIL_TEXT_W, 5))
@@ -1365,68 +1605,92 @@ func _sk_rich(bb: String, c: Color) -> RichTextLabel:
 	return r
 
 
-func _upg_detail(d: Dictionary) -> Control:
-	var id: String = str(d["id"])
-	var lv: int = MetaUpgradesScript.level(id)
-	var mx: int = MetaUpgradesScript.max_level(id)
-	var v := _v(16)
-	v.add_child(_detail_stage(d))
-	v.add_child(_gold_title(str(d["name"])))
-	v.add_child(_wrap(str(d["desc"]), 32, C_DIM, DETAIL_TEXT_W, 3))
-	var lh := _h(12)
-	lh.add_child(_lbl("SEVİYE", 24, C_DIM))
-	lh.add_child(_sp(0, 0, true))
-	lh.add_child(_lbl("%d / %d" % [lv, mx], 32, C_ACCENT))
-	v.add_child(lh)
-	v.add_child(Pips.new(mx, lv, C_ACCENT, C_INSET, 14.0))
-	v.add_child(_upg_values(d))
-	v.add_child(_sp(0, 0, false, true))
-	v.add_child(_upgrade_btn(id, 40, 76))
-	var asking: bool = _confirm_id == "reset"
-	if asking:
-		v.add_child(_wrap(Loc.t("Harcanan %d kıymıktan %d ücret kesilir, %d geri gelir.") % [
-				MetaUpgradesScript.total_spent(), MetaUpgradesScript.reset_fee(), MetaUpgradesScript.reset_refund()], 24, C_DIM, DETAIL_TEXT_W, 2))
-	var can_reset: bool = MetaUpgradesScript.can_reset()
-	var rb: Button = _btn("ONAYLA?" if asking else "Hepsini sıfırla", "danger" if asking else ("ghost" if can_reset else "off"), 24, 44)
-	rb.disabled = not can_reset
-	rb.pressed.connect(_on_reset_pressed)
-	_tag_sid(rb, "reset")
-	v.add_child(rb)
+## "ÖZEL ETKİ · SALDIRI DALI" gibi üst satır.
+func _upg_kind_text(d: Dictionary) -> String:
+	var kinds := {"root": "KÖK", "stat": "KADEMELİ STAT", "notable": "ÖZEL ETKİ", "fork": "ÇATAL: İKİSİNDEN BİRİ", "key": "ANA TAŞ: İKİSİNDEN BİRİ"}
+	var k: String = Loc.t(str(kinds.get(str(d.get("kind", "")), "")))
+	var br: String = str(d.get("branch", ""))
+	if br == "kok" or br == "":
+		return k
+	return "%s · %s" % [k, Loc.t(str((MetaUpgradesScript.BRANCHES.get(br, {}) as Dictionary).get("name", "")))]
+
+
+## Etki satırları: stat düğümünde "Kademe 2/5  Şu an +12 > Sonraki +18"; özel düğümde yeşil artı / kırmızı eksi / soluk not satırları.
+func _upg_effects(d: Dictionary, fs: int) -> Control:
+	var id: String = str(d.get("id", ""))
+	var v := _v(2)
+	if d.has("stat") and int(MetaUpgradesScript.max_rank(id)) > 1:
+		var stat: String = str(d["stat"])
+		var r: int = MetaUpgradesScript.rank(id)
+		var mx: int = MetaUpgradesScript.max_rank(id)
+		var per: float = float(d.get("per", 0.0))
+		var row := _h(10)
+		row.add_child(_lbl(Loc.t("Kademe %d/%d") % [r, mx], fs, C_DIM))
+		row.add_child(_sp(8))
+		row.add_child(_lbl("Şu an", fs, C_DIM))
+		row.add_child(_lbl(Loc.pct(MetaUpgradesScript.format_value(stat, per * r)) if r > 0 else "-", fs, C_TEXT))
+		if r < mx:
+			row.add_child(Glyph.new(G_RIGHT, C_ACCENT, 3))
+			row.add_child(_lbl("Sonraki", fs, C_DIM))
+			row.add_child(_lbl(Loc.pct(MetaUpgradesScript.format_value(stat, per * (r + 1))), fs, C_GOOD))
+		v.add_child(row)
+		return v
+	for l: Array in MetaUpgradesScript.line_texts(id):
+		var col: Color = C_GOOD if l[0] == "up" else (C_BAD if l[0] == "down" else C_DIM)
+		v.add_child(_wrap(("+ " if l[0] == "up" else ("- " if l[0] == "down" else "")) + str(l[1]), fs, col, 620.0, 2))
+	var ex: String = str(d.get("ex", ""))
+	if ex != "":
+		v.add_child(_lbl(Loc.t("Eşi: %s (ikisi birden alınamaz)") % Loc.t(str(MetaUpgradesScript.node(ex).get("name", ""))), fs, C_DIM))
 	return v
 
 
-## "Şu an +%24  >  Sonraki +%32"
-func _upg_values(d: Dictionary) -> HBoxContainer:
-	var id: String = str(d["id"])
-	var lv: int = MetaUpgradesScript.level(id)
-	var mx: int = MetaUpgradesScript.max_level(id)
-	var per: float = float(d.get("per", 0.0))
-	var h := _h(12)
-	h.add_child(_lbl("Şu an", 24, C_DIM))
-	h.add_child(_lbl(MetaUpgradesScript.format_value(id, per * lv) if lv > 0 else "-", 32))
-	if lv < mx:
-		h.add_child(_sp(10))
-		h.add_child(Glyph.new(G_RIGHT, C_ACCENT, 4))
-		h.add_child(_sp(10))
-		h.add_child(_lbl("Sonraki", 24, C_DIM))
-		h.add_child(_lbl(MetaUpgradesScript.format_value(id, per * (lv + 1)), 32, C_GOOD))
-	return h
+## Düğümün durumu tek cümle.
+func _upg_state_text(id: String) -> String:
+	var cost: int = MetaUpgradesScript.next_cost(id)
+	match MetaUpgradesScript.state(id):
+		"root":
+			return Loc.t("Kök: her zaman açık. Dallar buradan başlar.")
+		"max":
+			return Loc.t("Tamamlandı.")
+		"excl":
+			return Loc.t("Kapalı: eşi seçildi. Değiştirmek için ağacı sıfırla (bedava).")
+		"lock":
+			return Loc.t("Önce buna bağlı bir düğümü al.")
+		"poor":
+			return Loc.t("Gelişim puanı yetmiyor (%d eksik). Ustalık seviyesi atladıkça puan gelir.") % (cost - MetaUpgradesScript.points_free())
+	return Loc.t("Alınabilir. Ağaçta seçili düğüme yeniden tıklamak da alır.")
 
 
-## Geliştirme düğmesi: YÜKSELT <fiyat> (tek basış), yetmiyor = pasif kırmızı fiyat, en üstte = pasif.
-func _upgrade_btn(id: String, fs: int = 40, h: float = 76.0) -> Button:
+## AL düğmesi: "AL · 2 PUAN"; alınamıyorsa pasif (TAMAMLANDI / KAPALI / BAĞLI DEĞİL / puan eksik).
+func _upgrade_btn(id: String, fs: int = 32, h: float = 64.0) -> Button:
 	var b: Button
-	if MetaUpgradesScript.level(id) >= MetaUpgradesScript.max_level(id):
-		b = _btn("EN ÜST SEVİYE", "off", fs, h)
+	var st: String = MetaUpgradesScript.state(id)
+	if st == "root" or st == "max":
+		b = _btn("TAMAMLANDI" if st == "max" else "KÖK", "off", fs, h)
 		b.disabled = true
-	elif MetaUpgradesScript.can_buy(id):
-		b = _price_btn("YÜKSELT", MetaUpgradesScript.next_cost(id), "primary", fs, h)
-		b.pressed.connect(_on_upgrade_pressed.bind(id))
+	elif st == "excl":
+		b = _btn("KAPALI", "off", fs, h)
+		b.disabled = true
+	elif st == "lock":
+		b = _btn("BAĞLI DEĞİL", "off", fs, h)
+		b.disabled = true
 	else:
-		b = _price_btn("YÜKSELT", MetaUpgradesScript.next_cost(id), "off", fs, h)
-		b.disabled = true
+		b = _btn(Loc.t("AL · %d PUAN") % MetaUpgradesScript.next_cost(id), "primary" if st == "can" else "off", fs, h)
+		b.disabled = st != "can"
+		b.pressed.connect(_on_upgrade_pressed.bind(id))
 	_tag_sid(b, "upg_buy")
 	return b
+
+
+## Ağacı sıfırla: bedava (puanlar seviyeden hesaplanır), yine de iki basış (ONAYLA?).
+func _reset_btn() -> Button:
+	var asking: bool = _confirm_id == "reset"
+	var can_reset: bool = MetaUpgradesScript.can_reset()
+	var rb: Button = _btn("ONAYLA? (puanlar geri gelir)" if asking else "Ağacı sıfırla (bedava)", "danger" if asking else ("ghost" if can_reset else "off"), 24, 44)
+	rb.disabled = not can_reset
+	rb.pressed.connect(_on_reset_pressed)
+	_tag_sid(rb, "reset")
+	return rb
 
 
 func _gold_title(t: String) -> Label:
@@ -1488,7 +1752,10 @@ func _sec_title(kind: String) -> String:
 ## Bir türün öğeleri DURUMDAN BAĞIMSIZ fiyat sırasında (liste satın alınca yer değiştirmesin).
 func _by_cost(items: Array, kind: String) -> Array:
 	var a: Array = items.filter(func(i: Dictionary) -> bool: return i["kind"] == kind)
-	a.sort_custom(func(x: Dictionary, y: Dictionary) -> bool: return int(x["cost"]) < int(y["cost"]))
+	a.sort_custom(func(x: Dictionary, y: Dictionary) -> bool:
+		if _is_egg(x) != _is_egg(y):
+			return _is_egg(x) ## yumurta hep ilk yuva
+		return int(x["cost"]) < int(y["cost"]))
 	return a
 
 
@@ -1498,7 +1765,7 @@ func _counts(items: Array, kind: String) -> Vector2i:
 		return _upg_levels()
 	if kind == PAGE_KEYS:
 		return Vector2i(_keys_total(), KeyIcon.IDS.size())
-	var list: Array = _of_kind(items, kind)
+	var list: Array = _of_kind(items, kind).filter(func(i: Dictionary) -> bool: return not _is_egg(i)) ## yumurta sayılmaz
 	return Vector2i(_open_count(list), list.size())
 
 
@@ -1506,35 +1773,27 @@ func _counts(items: Array, kind: String) -> Vector2i:
 func _can_n(items: Array, kind: String) -> int:
 	var n: int = 0
 	if kind == PAGE_UPGRADES:
-		for d: Dictionary in MetaUpgradesScript.LIST:
-			if MetaUpgradesScript.can_buy(str(d["id"])):
-				n += 1
-		return n
+		return MetaUpgradesScript.buyable_count()
 	for it: Dictionary in _of_kind(items, kind):
 		if _state(it) == "can":
 			n += 1
 	return n
 
 
+## (harcanan, ağacın tamamı) gelişim puanı.
 func _upg_levels() -> Vector2i:
-	var a: int = 0
-	var b: int = 0
-	for d: Dictionary in MetaUpgradesScript.LIST:
-		a += MetaUpgradesScript.level(str(d["id"]))
-		b += int(d["max"])
-	return Vector2i(a, b)
+	return Vector2i(MetaUpgradesScript.points_spent(), MetaUpgradesScript.tree_total())
 
 
-## Seçili geliştirme; seçilmemişse alınabilir en ucuzu (yoksa ilki).
+## Seçili ağaç düğümü (Ruh Ağacı, madde 888); seçilmemişse alınabilir en ucuzu, o da yoksa kök.
 func _upg_selected() -> Dictionary:
-	if _sel_upg != "":
-		return MetaUpgradesScript.def(_sel_upg)
-	var best: Dictionary = {}
-	for d: Dictionary in MetaUpgradesScript.LIST:
-		var id: String = str(d["id"])
-		if MetaUpgradesScript.can_buy(id) and (best.is_empty() or MetaUpgradesScript.next_cost(id) < MetaUpgradesScript.next_cost(str(best["id"]))):
-			best = d
-	return best if not best.is_empty() else MetaUpgradesScript.LIST[0]
+	if _sel_upg != "" and not MetaUpgradesScript.node(_sel_upg).is_empty():
+		return MetaUpgradesScript.node(_sel_upg)
+	var best: String = ""
+	for id: String in MetaUpgradesScript.node_ids():
+		if MetaUpgradesScript.can_buy(id) and (best == "" or MetaUpgradesScript.next_cost(id) < MetaUpgradesScript.next_cost(best)):
+			best = id
+	return MetaUpgradesScript.node(best if best != "" else "root")
 
 
 ## ---------------------------------------------------------------- ANAHTARLAR (madde 605)
@@ -1669,7 +1928,14 @@ func _with_tex(it: Dictionary) -> Dictionary:
 
 
 ## Bölüm simgesi: bölümün en ucuz öğesi (geliştirmelerde saldırı gücü simgesi).
+## Bölüm ikonları paketlerden (2026-11-17 kullanıcı seçimi, secim.html): Raven fa2015 / fa729 / fa231 / fa865 / fa181, Cozy blessed; 16 px x3.
+const SECTION_ICON_DIR := "res://assets/ui/menu_cat/"
+
+
 func _section_icon(items: Array, kind: String, box: float) -> Control:
+	var sp: String = SECTION_ICON_DIR + kind + ".png"
+	if ResourceLoader.exists(sp):
+		return _icon(load(sp) as Texture2D, box)
 	if kind == PAGE_UPGRADES:
 		return _icon(_stat_tex("damage"), box)
 	if kind == PAGE_KEYS:
@@ -1801,6 +2067,8 @@ func _ph_tile(it: Dictionary, on: bool) -> Button:
 	corner.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	if st == "open":
 		corner.add_child(PK.glyph(PK.G_CHECK, DK.C_GOOD, 4))
+	elif _egg_locked(it):
+		corner.add_child(DK.icon(load(EGG_TEX) as Texture2D if ResourceLoader.exists(EGG_TEX) else null, 30.0, true)) ## yumurtadan çıkar
 	else:
 		var shard_ok: bool = MetaProgressScript.shards() >= int(it["cost"]) ## "no" artık anahtardan da olabilir (madde 605)
 		corner.add_child(DK.ShardIcon.new(22.0, not shard_ok))
@@ -1831,6 +2099,8 @@ func _ph_kind_detail(det: VBoxContainer, it: Dictionary) -> void:
 		cc.add_child(DK.icon(it.get("icon") as Texture2D, 240.0))
 	stage.add_child(cc)
 	det.add_child(stage)
+	if _hatched != "" and kind == MetaProgressScript.PET and str(it["key"]) == _hatched:
+		det.add_child(PK.lbl("YUMURTADAN ÇIKTI!", PK.FS_BODY, DK.C_GOOD, HORIZONTAL_ALIGNMENT_CENTER))
 	det.add_child(DK.sp(0, 12))
 	var nh := DK.h(16)
 	var nm := PK.lbl(str(it["name"]), PK.FS_TITLE, DK.C_ACCENT)
@@ -1868,17 +2138,25 @@ func _ph_kind_detail(det: VBoxContainer, it: Dictionary) -> void:
 	var st: String = _state(it)
 	var cost: int = int(it["cost"])
 	var b: Button
+	var egg: bool = _is_egg(it)
+	var open_fmt: String = Loc.t("YUMURTA AÇ  %d") if egg else Loc.t("KİLİDİ AÇ  %d")
+	if _egg_locked(it):
+		st = "egg_locked"
 	match st:
+		"egg_locked":
+			b = PK.big_button("YUMURTADAN ÇIKAR", "Sürpriz Yumurta'yı aç", "disabled", PK.G_LOCK, 0.0, 144.0)
+			b.disabled = true
 		"open":
-			b = PK.big_button("AÇIK", "Seçim ekranında seçebilirsin", "disabled", PK.G_CHECK, 0.0, 144.0)
+			b = PK.big_button("HEPSİ ÇIKTI" if egg else "AÇIK", "Bütün evciller sende" if egg else "Seçim ekranında seçebilirsin",
+					"disabled", PK.G_CHECK, 0.0, 144.0)
 			b.disabled = true
 		"can":
 			var asking: bool = _confirm_id == _id(it)
-			b = PK.big_button("ONAYLA?" if asking else Loc.t("KİLİDİ AÇ  %d") % cost, Loc.t("Kalan: %d") % (MetaProgressScript.shards() - cost),
+			b = PK.big_button("ONAYLA?" if asking else open_fmt % cost, Loc.t("Kalan: %d") % (MetaProgressScript.shards() - cost),
 					"danger" if asking else "primary", [], 0.0, 144.0)
 			b.pressed.connect(_on_buy_pressed.bind(kind, it["key"]))
 		_:
-			b = PK.big_button(Loc.t("KİLİDİ AÇ  %d") % cost, _need_text(it), "disabled", PK.G_LOCK, 0.0, 144.0)
+			b = PK.big_button(open_fmt % cost, _need_text(it), "disabled", PK.G_LOCK, 0.0, 144.0)
 			b.disabled = true
 	b.name = "BuyButton"
 	b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -1889,107 +2167,62 @@ func _ph_tex(path: String) -> Texture2D:
 	return load(path) as Texture2D if path != "" and ResourceLoader.exists(path) else null
 
 
-## GELİŞTİR: başlık + toplam seviye, 2 sütun geliştirme satırı (kaydırılır).
+## GELİŞTİR (Ruh Ağacı, madde 888): başlık + ustalık seviyesi + boş puan, altında ağaç (alana sığacak kadar küçülür; dokunuş seçer,
+## seçiliye yeniden dokunmak alır). Ayrıntı ve sıfırlama sağ sütunda (_ph_upgrades_detail).
 func _ph_upgrades_page() -> Control:
-	var v := DK.v(16)
-	var lv: Vector2i = _upg_levels()
+	var v := DK.v(12)
 	var head := DK.h(16)
 	var t := PK.lbl("GELİŞTİRMELER", PK.FS_TITLE, DK.C_ACCENT)
 	t.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	head.add_child(t)
-	head.add_child(PK.lbl(Loc.t("%d / %d seviye") % [lv.x, lv.y], PK.FS_SMALL, DK.C_DIM))
-	head.add_child(_ph_shard_chip())
+	head.add_child(PK.lbl(Loc.t("Ustalık %d, %d puan") % [MetaUpgradesScript.mastery_level(), MetaUpgradesScript.points_free()], PK.FS_SMALL, DK.C_GOOD))
 	v.add_child(head)
-	var lst: Array = PK.scroll_list(0)
-	v.add_child(lst[0])
-	var grid := GridContainer.new()
-	grid.columns = 2
-	grid.add_theme_constant_override("h_separation", 16)
-	grid.add_theme_constant_override("v_separation", 14)
-	grid.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	for d: Dictionary in MetaUpgradesScript.LIST:
-		grid.add_child(_ph_upgrade_row(d))
-	_anim_nodes["ph_grid"] = grid
-	(lst[1] as VBoxContainer).add_child(grid)
+	var tree: Control = _tree_view()
+	tree.custom_minimum_size = Vector2(0, 420)
+	v.add_child(tree)
 	return v
 
 
-func _ph_upgrade_row(d: Dictionary) -> Control:
-	var id: String = str(d["id"])
-	var lv: int = MetaUpgradesScript.level(id)
-	var mx: int = int(d["max"])
-	var maxed: bool = lv >= mx
-	var per: float = float(d["per"])
-	var p := PK.inset(0.85, 14.0, DK.C_LINE)
-	p.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	p.tooltip_text = str(d["desc"])
-	var h := DK.h(16)
-	var ic := PK.inset(1.0, 6.0, DK.C_LINE_HI)
-	ic.add_child(_upg_icon(d, 64))
-	h.add_child(ic)
-	var tv := DK.v(6)
-	tv.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	var l1 := DK.h(10)
-	var nm := PK.lbl(str(d["name"]), PK.FS_SMALL, DK.C_TEXT)
-	nm.clip_text = true
-	nm.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
-	nm.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	l1.add_child(nm)
-	l1.add_child(PK.lbl(MetaUpgradesScript.format_value(id, per * float(lv)), 24, DK.C_GOOD if maxed else DK.C_DIM))
-	if not maxed:
-		l1.add_child(PK.lbl(">", 24, DK.C_DIM))
-		l1.add_child(PK.lbl(MetaUpgradesScript.format_value(id, per * float(lv + 1)), 24, DK.C_GOOD))
-	tv.add_child(l1)
-	var l2 := DK.h(10)
-	var pips := Pips.new(mx, lv, DK.C_ACCENT, DK.C_INSET, 12.0)
-	pips.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	pips.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	l2.add_child(pips)
-	l2.add_child(PK.lbl("%d/%d" % [lv, mx], 24, DK.C_DIM))
-	tv.add_child(l2)
-	h.add_child(tv)
-	if maxed:
-		var mxl := PK.lbl("MAKS", PK.FS_SMALL, DK.C_GOOD, HORIZONTAL_ALIGNMENT_CENTER)
-		mxl.custom_minimum_size.x = 170
-		h.add_child(mxl)
-	else:
-		var can: bool = MetaUpgradesScript.can_buy(id)
-		var pb := PK.button(str(MetaUpgradesScript.next_cost(id)), "primary" if can else "disabled", PK.FS_SMALL, [], 170.0, 84.0)
-		var shard := DK.ShardIcon.new(24.0, not can)
-		(pb.get_node("Row") as HBoxContainer).add_child(shard)
-		(pb.get_node("Row") as HBoxContainer).move_child(shard, 0)
-		pb.disabled = not can
-		pb.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-		pb.pressed.connect(_on_upgrade_pressed.bind(id))
-		h.add_child(pb)
-	p.add_child(h)
-	return p
-
-
-## Sağ sütun (geliştirmeler): açıklama + toplam ilerleme + sıfırlama.
+## Sağ sütun (Ruh Ağacı): seçili düğüm (simge + ad + tür + açıklama + etkiler) + AL + ustalık ilerlemesi + bedava sıfırlama.
 func _ph_upgrades_detail(det: VBoxContainer) -> void:
-	var lv: Vector2i = _upg_levels()
-	det.add_child(PK.lbl("KALICI GÜÇ", PK.FS_TITLE, DK.C_ACCENT))
-	var info := PK.lbl("Kalıcı güçlendirmeler her koşuda otomatik uygulanır. Seviye atladıkça fiyat artar.", PK.FS_SMALL, DK.C_DIM)
-	info.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	det.add_child(info)
-	det.add_child(DK.sp(0, 24))
-	det.add_child(PK.lbl(Loc.t("Toplam seviye %d / %d") % [lv.x, lv.y], PK.FS_BODY, DK.C_TEXT))
-	var bar := Bar.new(float(lv.x) / float(maxi(1, lv.y)), DK.C_ACCENT, DK.C_INSET, 24.0, 0.0)
+	var d: Dictionary = _upg_selected()
+	var id: String = str(d.get("id", "root"))
+	var top := DK.h(14)
+	top.add_child(NodeIcon.new(id, 96.0))
+	var tv := DK.v(4)
+	tv.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	tv.add_child(PK.lbl(_upg_kind_text(d), 24, DK.C_DIM))
+	var nm := PK.lbl(str(d.get("name", "")), PK.FS_TITLE, DK.C_ACCENT)
+	nm.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	tv.add_child(nm)
+	top.add_child(tv)
+	det.add_child(top)
+	var desc := PK.lbl(str(d.get("desc", "")), PK.FS_SMALL, DK.C_DIM)
+	desc.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	det.add_child(desc)
+	det.add_child(_upg_effects(d, 24))
+	det.add_child(DK.sp(0, 0, false, true))
+	var st := PK.lbl(_upg_state_text(id), 24, DK.C_GOOD if MetaUpgradesScript.can_buy(id) else DK.C_DIM)
+	st.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	det.add_child(st)
+	var can: bool = MetaUpgradesScript.can_buy(id)
+	var cost: int = MetaUpgradesScript.next_cost(id)
+	var bb := PK.button(Loc.t("AL · %d PUAN") % cost if cost > 0 else "TAMAMLANDI", "primary" if can else "disabled", PK.FS_BODY, [], 0.0, 104.0)
+	bb.name = "TreeBuyButton"
+	bb.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	bb.disabled = not can
+	bb.pressed.connect(_on_upgrade_pressed.bind(id))
+	det.add_child(bb)
+	det.add_child(DK.sp(0, 8))
+	var lp: Array = MetaUpgradesScript.level_progress()
+	det.add_child(PK.lbl(Loc.t("Ustalık seviyesi %d") % int(lp[0]), PK.FS_SMALL, DK.C_TEXT))
+	var bar := Bar.new(1.0 if int(lp[2]) <= 0 else float(lp[1]) / float(lp[2]), DK.C_ACCENT, DK.C_INSET, 18.0, 0.0)
 	bar.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	det.add_child(bar)
-	det.add_child(DK.sp(0, 0, false, true))
-	var reset_info: String = "Sıfırlanacak geliştirme yok."
-	if MetaUpgradesScript.can_reset():
-		reset_info = Loc.t("Sıfırlarsan harcanan %d kıymıktan %d ücret kesilir, %d geri gelir.") % [
-				MetaUpgradesScript.total_spent(), MetaUpgradesScript.reset_fee(), MetaUpgradesScript.reset_refund()]
-	var ri := PK.lbl(reset_info, PK.FS_SMALL, DK.C_DIM)
-	ri.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	det.add_child(ri)
-	det.add_child(DK.sp(0, 12))
+	det.add_child(DK.sp(0, 8))
 	var asking: bool = _confirm_id == "reset"
-	var rb := PK.button("ONAYLA?" if asking else "HEPSİNİ SIFIRLA", "danger" if asking else ("ghost" if MetaUpgradesScript.can_reset() else "disabled"),
-			PK.FS_BODY, [], 0.0, 120.0)
+	var rb := PK.button("ONAYLA?" if asking else "AĞACI SIFIRLA (BEDAVA)", "danger" if asking else ("ghost" if MetaUpgradesScript.can_reset() else "disabled"),
+			PK.FS_SMALL, [], 0.0, 84.0)
 	rb.name = "ResetButton"
 	rb.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	rb.disabled = not MetaUpgradesScript.can_reset()

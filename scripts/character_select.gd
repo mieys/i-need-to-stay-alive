@@ -13,6 +13,7 @@ const LastLoadoutScript := preload("res://scripts/last_loadout.gd")
 const WeaponPickerScript: GDScript = preload("res://scripts/menu_weapon_picker.gd")
 const PetPickerScript: GDScript = preload("res://scripts/menu_pet_picker.gd")
 const MetaProgressScript: GDScript = preload("res://scripts/meta_progress.gd")
+const RandomCharacter := preload("res://scripts/random_character.gd")
 const DesktopScript: GDScript = preload("res://scripts/lobby_select_desktop.gd")
 const HearthBg := preload("res://scripts/menu_hearth_bg.gd")
 
@@ -63,7 +64,7 @@ func _unhandled_input(event: InputEvent) -> void:
 func _on_character_pressed(char_id: int) -> void:
 	selected_char = char_id
 	## Kilitli karakter (Ruh Mağazası, bkz. meta_progress.gd) incelenebilir ama başlatılamaz.
-	var locked: bool = not MetaProgressScript.is_unlocked(MetaProgressScript.CHAR, char_id)
+	var locked: bool = not RandomCharacter.is_random(char_id) and not MetaProgressScript.is_unlocked(MetaProgressScript.CHAR, char_id)
 	if _desk:
 		_desk.call("show_character", char_id, locked)
 		return
@@ -266,14 +267,19 @@ func _on_back_pressed() -> void:
 
 
 func _on_start_pressed() -> void:
-	if selected_char == -1 or not MetaProgressScript.is_unlocked(MetaProgressScript.CHAR, selected_char):
+	var rnd: bool = selected_char == RandomCharacter.ID
+	if selected_char == -1 or (not rnd and not MetaProgressScript.is_unlocked(MetaProgressScript.CHAR, selected_char)):
 		return
-	var def: Dictionary = Characters.get_def(selected_char)
-	GameManager.selected_char_id = selected_char
-	GameManager.selected_character = def["skill"]
-	LastLoadoutScript.save() ## ana menünün "Son seçim" kartı + HIZLI BAŞLA (telefon, madde 279)
+	## "?" kartında karakter burada DEĞİL, oyun gerçekten başlarken belli olur (_on_world_map_chosen; harita ekranından vazgeçilebilir).
+	if not rnd:
+		_commit_character(selected_char)
 	## DÜNYA HARİTASI (madde 606): harita OYUNU BAŞLAT'tan sonra dünya haritasında seçilir; YOLA ÇIK -> yükleme ekranı.
 	if _world_map != null:
+		return
+	## Geçici zorunlu harita (map_profiles.gd FORCED_MAP): dünya haritası seçim ekranı açılmaz, doğrudan yükleme ekranına.
+	var forced: String = MapProfilesScript.forced_map()
+	if forced != "":
+		_on_world_map_chosen(forced)
 		return
 	_world_map = WorldMapScript.new()
 	_world_map.set("initial_map", GameManager.selected_map)
@@ -286,10 +292,18 @@ func _on_start_pressed() -> void:
 
 
 const WorldMapScript: GDScript = preload("res://scripts/world_map_screen.gd")
+const MapProfilesScript: GDScript = preload("res://scripts/map_profiles.gd")
 var _world_map: Control = null
 
 
+func _commit_character(char_id: int) -> void:
+	GameManager.set_run_character(char_id)
+	LastLoadoutScript.save() ## ana menünün "Son seçim" kartı + HIZLI BAŞLA (telefon, madde 279)
+
+
 func _on_world_map_chosen(map_id: String) -> void:
+	if selected_char == RandomCharacter.ID:
+		_commit_character(RandomCharacter.pick())
 	GameManager.selected_map = map_id
 	## Kullanıcı isteği: "oyuna başla dediğimizde yükleme ekranı olsun" -
 	## artık main.tscn'e doğrudan değil, önce loading_screen.gd'nin kendi

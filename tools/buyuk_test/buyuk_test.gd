@@ -127,6 +127,8 @@ func _boot(char_id: int, start_weapon: String) -> bool:
 		house.call("_do_exit_house")
 	await _wait(2.0)
 	_player = _main.get_node_or_null("Player") as Node2D
+	if _player != null:
+		_player.set("mana_shield_on", true) ## madde 842: otomatik oyuncu Mana Kalkani acik oynar
 	_spawner = _main.get_node_or_null("EnemySpawner")
 	if _spawner:
 		_spawner.set("_spawn_timer", 1.0e9)
@@ -282,10 +284,39 @@ func _run() -> void:
 			await _gizlenme()
 		"esc":
 			await _esc()
+		"uzun":
+			await _uzun()
 		_:
 			print("BT BADMODE %s" % _mode)
 	print("BT DONE mode=%s" % _mode)
 	quit(0)
+
+
+# ───────────────────────────── uzun: çökme avı (2026-12-02) ─────────────────────────────
+## Editör motorunda (hata ayıklama denetimleri AÇIK) gerçek bir koşuyu hızlandırarak oynatır: spawner açık, oyuncu ölümsüz + yürüyor, gün/gece akıyor.
+## Release'de ÇÖKEN "silinmiş nesneye çağrı" burada betik adı + satırla hata olarak düşer (günlükte "previously freed" / "freed instance" ara).
+## Ortam: BT_CHAR, BT_SCALE (saat çarpanı, 6), BT_GAME_SEC (koşu saniyesi, 1100), BT_REAL_SEC (gerçek süre sınırı, 420).
+func _uzun() -> void:
+	if not await _boot(_char, LOADOUT[0]):
+		print("BT BOOTFAIL")
+		return
+	for k in [LOADOUT[1], LOADOUT[2]]:
+		_player.call("buy_weapon_copy", k, 1)
+	if _spawner:
+		_spawner.set("_spawn_timer", 1.0)
+	_walk = true
+	Engine.time_scale = float(_env_int("BT_SCALE", 6))
+	var target: float = float(_env_int("BT_GAME_SEC", 1100))
+	var real_limit: int = _env_int("BT_REAL_SEC", 420) * 1000
+	var t0: int = Time.get_ticks_msec()
+	var next_log: int = 0
+	while float(_gm.call("run_elapsed")) < target and Time.get_ticks_msec() - t0 < real_limit:
+		await _wait(1.0)
+		if Time.get_ticks_msec() >= next_log:
+			next_log = Time.get_ticks_msec() + 20000
+			print("BT UZUN oyun=%.0f sn gercek=%.0f sn dusman=%d" % [float(_gm.call("run_elapsed")), (Time.get_ticks_msec() - t0) / 1000.0, get_nodes_in_group("enemies").size()])
+	Engine.time_scale = 1.0
+	print("BT UZUN bitti oyun=%.0f sn" % float(_gm.call("run_elapsed")))
 
 
 # ───────────────────────────── esc ─────────────────────────────

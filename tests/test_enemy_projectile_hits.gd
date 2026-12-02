@@ -133,6 +133,7 @@ class FakeShieldFx extends Node:
 
 class FakeShieldBody extends CharacterBody2D:
 	var item_shield_hp: float = 50.0
+	var mana_shield_on: bool = true ## madde 842
 	var mana_fx: Node = null
 	var hits: int = 0
 	var kinds: Array = []

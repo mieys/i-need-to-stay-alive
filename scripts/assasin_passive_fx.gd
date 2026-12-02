@@ -1,119 +1,160 @@
 extends Node2D
 
-## Assasin Çocuk pasifi "Bıçak Uzmanlığı" görseli - kullanıcı isteği (2026-10-16): "pasifi için de özel efekt hazırlayalım, varlığı
-## hiç belli olmuyor". Pasif (yetenek kullanımından sonraki 3 sn garantili kritik, player.gd _assasin_crit_timer) hiç görünmüyordu.
+## Assasin Çocuk pasifi "Bıçak Uzmanlığı" görseli - "GÖLGE YANKISI" (kullanıcı seçimi 2026-11-16, madde 770; prototip C:
+## tools/proto_20261116/assasin_pasif/asa_pasif_proto.py fx_echo). Eski görsel (madde 183: tetiklenme halkası + kırmızı dış hat + yıldız
+## parıltıları) kaldırıldı. Pasif: yetenek kullanımından sonraki 3 sn +%30 kritik, +%15 hız, birimlerin içinden geçme (player.gd).
 ## Gövdeye (yerel Player ya da uzak kukla) eklenen TEK düğüm; assasin_ult_fx.gd trigger_passive() her yetenek kullanımında yeniler:
-##  - passive_proc: tetiklenince gövde merkezinde parlama + dışa açılan kırmızı halka + yukarı süzülen bıçak kıymıkları.
-##  - Dış hat: karakterin O ANKİ karesinin kopyası + shaders/assasin_passive_outline.gdshader (kritik kırmızısı, kayan parıltı bandı).
-##  - passive_glint: süre boyunca gövdenin çevresinde ara ara küçük yıldız parlamaları.
-##  - Son BLINK_TIME sn dış hat yanıp söner (bitiş okunur); süre dolunca düğüm silinir.
-## Sprite'lar karakterin PİKSEL ölçeğinde (gövde sprite'ının ölçeği - 48x48 dili, sayfalar tools/gen_assasin_passive_fx.py). Gövdenin
+##  - Karakterin karesinin DÜZ kırmızı silüet kopyaları (shaders/assasin_passive_echo.gdshader): yakın çift (gövdenin iki yanında,
+##    titreşerek açılıp kapanır) + uzak soluk çift + koşarken arkada kalan iz. Kopyalar gövdenin GEÇMİŞ konum/karesinden (HISTORY) çizilir:
+##    durunca iki yana ayrılmış görünür, koşarken / atılırken arkada iz bırakır.
+##  - Tetiklenince TRIGGER_TIME boyunca kopyalar geniş açılıp yerine oturur (ilk FLASH_TIME turuncu).
+##  - Son BLINK_TIME sn kopyalar gövdeye geri çekilir ve solar; süre dolunca düğüm silinir.
+## Düğüm gövde sprite'ının HEMEN ÖNÜNE (çocuk sırasında) taşınır: kopyalar karakterin ARKASINDA, gölgesinin üstünde çizilir. Gövdenin
 ## çocuğu olduğu için modulate'ini (görünmezlik saydamlığı, ulti koyu tonu) kendiliğinden miras alır. Gece ışığı YOK (gizlilik).
+## Uzaklıklar karakter PİKSELİ cinsinden (gövde sprite'ının ölçeğiyle çarpılır - 48x48 dili, tam piksele yuvarlanır).
 
-const PROC_FRAMES: SpriteFrames = preload("res://assets/fx/assasin/passive_proc_frames.tres")
-const GLINT_FRAMES: SpriteFrames = preload("res://assets/fx/assasin/passive_glint_frames.tres")
-const OUTLINE_SHADER: Shader = preload("res://shaders/assasin_passive_outline.gdshader")
+const ECHO_SHADER: Shader = preload("res://shaders/assasin_passive_echo.gdshader")
 const BLINK_TIME := 0.6
-const BLINK_HZ := 10.0
-const GLINT_INTERVAL := 0.3
-## Parıltıların çıktığı elips (karakter pikseli, gövde merkezine göre) - gövde ~16x38.
-const GLINT_AREA := Vector2(10.0, 17.0)
-## Kare merkezinden gövde merkezine (karakter pikseli): ayak satırı 40, baş ~2 -> merkez ~21, kare merkezi 24.
-const BODY_CENTER := Vector2(0.0, -3.0)
+const TRIGGER_TIME := 0.3
+const FLASH_TIME := 0.12
+const SPLIT_OPEN := 11.0 ## tetiklenme anında yakın çiftin gövdeden uzaklığı (karakter px)
+const SPLIT_BASE := 4.0
+const SPLIT_WOBBLE := 1.5
+const SPLIT_HZ := 1.6
+const HISTORY_SEC := 0.3
+const FLASH_COLOR := Color(0.98, 0.455, 0.298)
+## [gecikme sn, yan (-1 sol / +1 sağ / 0 iz), uzaklık çarpanı, renk, alfa] - prototip C ile aynı. Yan 0: sadece gövde yer değiştirdiyse görünür.
+const ECHOES: Array = [
+	[0.05, -1, 1.0, Color(0.871, 0.231, 0.18), 0.62],
+	[0.05, 1, 1.0, Color(0.871, 0.231, 0.18), 0.62],
+	[0.12, -1, 2.0, Color(0.667, 0.118, 0.141), 0.4],
+	[0.12, 1, 2.0, Color(0.667, 0.118, 0.141), 0.4],
+	[0.2, 0, 0.0, Color(0.439, 0.071, 0.11), 0.32],
+]
 
-static var _outline_mat: ShaderMaterial = null
+static var _echo_mat: ShaderMaterial = null
 
 var _time_left: float = 0.0
+var _age: float = 0.0
+var _clock: float = 0.0
 var _sprite: AnimatedSprite2D = null
-var _outline: Sprite2D = null
-var _glint_timer: float = 0.0
+var _echoes: Array[Sprite2D] = []
+## [saat, global konum, kare dokusu, flip_h] - en yeni sonda
+var _history: Array = []
 
 
+## Yeniden tetik süreyi KISALTMAZ (madde 775: "Kesintisiz Uzmanlık" görünmezlik boyunca uzun süre kurar; arada E/R kullanımı 3 sn'ye
+## indirmesin); açılma vuruşu (_age) her tetikte yeniden oynar.
 func refresh(duration: float) -> void:
-	_time_left = duration
-	_glint_timer = 0.12
+	_time_left = maxf(_time_left, duration)
+	_age = 0.0
 	_ensure_parts()
-	if _sprite == null:
-		return
-	var proc := AnimatedSprite2D.new()
-	proc.sprite_frames = PROC_FRAMES
-	proc.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
-	proc.scale = _px_scale()
-	proc.position = _body_center()
-	add_child(proc)
-	proc.play(&"play")
-	proc.animation_finished.connect(proc.queue_free)
+
+
+## Kalan süreyi en fazla `t` yap (görünmezlik erken biterse); açılma vuruşunu yeniden oynatmaz.
+func cap(t: float) -> void:
+	_time_left = minf(_time_left, t)
 
 
 func time_left() -> float:
 	return _time_left
 
 
+func echo_nodes() -> Array[Sprite2D]:
+	return _echoes
+
+
 func _ensure_parts() -> void:
 	if _sprite == null or not is_instance_valid(_sprite):
 		_sprite = get_parent().get_node_or_null("AnimatedSprite2D") as AnimatedSprite2D
-	if _outline == null:
-		if _outline_mat == null:
-			_outline_mat = ShaderMaterial.new()
-			_outline_mat.shader = OUTLINE_SHADER
-		_outline = Sprite2D.new()
-		_outline.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
-		_outline.material = _outline_mat
-		add_child(_outline)
-		_sync_outline()
-
-
-func _px_scale() -> Vector2:
-	return _sprite.scale.abs() if _sprite != null else Vector2.ONE
-
-
-func _body_center() -> Vector2:
-	if _sprite == null:
-		return Vector2.ZERO
-	return _sprite.position + (_sprite.offset + BODY_CENTER) * _sprite.scale
+		## Kopyalar karakterin ARKASINDA: düğümü gövde sprite'ının önüne al (player.tscn'de y_sort yok, çocuk sırası = çizim sırası).
+		if _sprite != null and _sprite.get_parent() == get_parent() and get_index() > _sprite.get_index():
+			get_parent().move_child(self, _sprite.get_index())
+	if _echoes.is_empty():
+		if _echo_mat == null:
+			_echo_mat = ShaderMaterial.new()
+			_echo_mat.shader = ECHO_SHADER
+		for i in ECHOES.size():
+			var e := Sprite2D.new()
+			e.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+			e.material = _echo_mat
+			e.visible = false
+			add_child(e)
+			_echoes.append(e)
+	_record()
 
 
 func _process(delta: float) -> void:
 	_time_left -= delta
+	_age += delta
+	_clock += delta
 	var body: Node = get_parent()
 	if _time_left <= 0.0 or body == null or body.get("is_dead") == true:
-		name = "AssasinPassiveFxEnd" ## aynı karede yeniden tetiklenirse yeni düğüm asıl adı alabilsin (yoksa ikinci dış hat)
+		name = "AssasinPassiveFxEnd" ## aynı karede yeniden tetiklenirse yeni düğüm asıl adı alabilsin (yoksa iki kopya takımı)
 		queue_free()
 		return
-	_sync_outline()
-	if _outline != null:
-		_outline.visible = _outline.texture != null and (_time_left > BLINK_TIME or fmod(_time_left * BLINK_HZ, 1.0) < 0.5)
-	_glint_timer -= delta
-	if _glint_timer <= 0.0 and _sprite != null:
-		_glint_timer = GLINT_INTERVAL * randf_range(0.7, 1.3)
-		_spawn_glint()
+	_record()
+	_update_echoes()
 
 
-func _sync_outline() -> void:
-	if _outline == null:
-		return
+func _record() -> void:
 	var s: AnimatedSprite2D = _sprite
-	if s == null or not is_instance_valid(s) or s.sprite_frames == null or not s.sprite_frames.has_animation(s.animation):
-		_outline.texture = null
+	var body: Node2D = get_parent() as Node2D
+	if body == null or s == null or not is_instance_valid(s) or s.sprite_frames == null or not s.sprite_frames.has_animation(s.animation):
 		return
-	_outline.texture = s.sprite_frames.get_frame_texture(s.animation, s.frame)
-	_outline.position = s.position
-	_outline.rotation = s.rotation
-	_outline.scale = s.scale
-	_outline.offset = s.offset
-	_outline.centered = s.centered
-	_outline.flip_h = s.flip_h
-	_outline.flip_v = s.flip_v
+	_history.append([_clock, body.global_position, s.sprite_frames.get_frame_texture(s.animation, s.frame), s.flip_h])
+	while _history.size() > 2 and _clock - float(_history[1][0]) > HISTORY_SEC:
+		_history.pop_front()
 
 
-func _spawn_glint() -> void:
-	var a: float = randf() * TAU
-	var r: float = randf_range(0.65, 1.0)
-	var g := AnimatedSprite2D.new()
-	g.sprite_frames = GLINT_FRAMES
-	g.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
-	g.scale = _px_scale()
-	g.position = _body_center() + Vector2(cos(a) * GLINT_AREA.x, sin(a) * GLINT_AREA.y) * r * _px_scale()
-	add_child(g)
-	g.play(&"play")
-	g.animation_finished.connect(g.queue_free)
+## Gecikmeye en yakın (o andan eski ya da eşit) kayıt; yoksa en eskisi.
+func _sample(delay: float) -> Array:
+	var want: float = _clock - delay
+	for i in range(_history.size() - 1, -1, -1):
+		if float(_history[i][0]) <= want:
+			return _history[i]
+	return _history[0]
+
+
+## Yakın çiftin gövdeden uzaklığı (karakter px) + kopyaların alfa çarpanı.
+func split_and_fade() -> Vector2:
+	var split: float
+	if _age < TRIGGER_TIME:
+		split = SPLIT_OPEN - (SPLIT_OPEN - SPLIT_BASE) * (1.0 - pow(1.0 - _age / TRIGGER_TIME, 3.0))
+	else:
+		split = SPLIT_BASE + SPLIT_WOBBLE * sin(TAU * SPLIT_HZ * _clock)
+	var fade: float = 1.0
+	if _time_left < BLINK_TIME:
+		var k: float = clampf(_time_left / BLINK_TIME, 0.0, 1.0)
+		split *= k
+		fade = 0.35 + 0.65 * k
+	return Vector2(split, fade)
+
+
+func _update_echoes() -> void:
+	var s: AnimatedSprite2D = _sprite
+	if s == null or not is_instance_valid(s) or _history.is_empty():
+		for e in _echoes:
+			e.visible = false
+		return
+	var sf: Vector2 = split_and_fade()
+	var px: float = absf(s.scale.x)
+	for i in _echoes.size():
+		var e: Sprite2D = _echoes[i]
+		var cfg: Array = ECHOES[i]
+		var rec: Array = _sample(float(cfg[0]))
+		var side: int = int(cfg[1])
+		var back: Vector2 = to_local(rec[1])
+		if side == 0 and back.length() < px:
+			e.visible = false ## iz kopyası: gövde yerinde duruyorsa tam arkasında kalır, çizmeye gerek yok
+			continue
+		e.visible = true
+		e.texture = rec[2]
+		e.flip_h = bool(rec[3])
+		e.centered = s.centered
+		e.offset = s.offset
+		e.scale = s.scale
+		e.rotation = s.rotation
+		e.position = back + s.position + Vector2(roundf(side * sf.x * float(cfg[2])) * px, 0.0)
+		var col: Color = FLASH_COLOR if _age < FLASH_TIME else cfg[3]
+		e.self_modulate = Color(col.r, col.g, col.b, float(cfg[4]) * sf.y)

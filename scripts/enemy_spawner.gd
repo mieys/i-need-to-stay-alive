@@ -200,7 +200,7 @@ const NIGHT_BOSS_IDS := ["banshee1"]
 ## (EXTRA_PLAYER_DEFENSE_MULT); hasar büyümez. reward_ref: altın/XP ödülü bu kimlikli referans bossun (aynı Kademe) ödülüne EŞİT kalır -
 ## ödüller can sayısına bağlanmaz ("ödüller değişmez" ilkesi, bkz. _apply_global_buff).
 const FIXED_BOSS_STATS := {
-	"minotaur1": {"health": 22400.0, "shield": 25200.0, ## 2026-10-19: can/kalkan -%30 (32.000/36.000 -> 22.400/25.200)
+	"minotaur1": {"health": 11200.0, "shield": 12600.0, ## 2026-12-02: can/kalkan -%50 (22.400/25.200 -> 11.200/12.600); 2026-10-19: -%30 (32.000/36.000 -> 22.400/25.200)
 	 "protection": 0.8, "damage": 100.0, "reward_ref": "iskelet3"},
 	## Yeraltı Canavarı (2026-10-09, "Bossun canı 50.000 Kalkanı 60.000"; kalkan soğurması verilmedi -> standart boss %90; hasarlar uzuvlarda: asit 110, savurma 130, bkz. worm_boss_math.gd).
 	## Bu havuz SADECE uzuvlar üzerinden azalır: toplam ~110.000 hasar (can + kalkan) = ~55 uzuv (worm_boss_math.gd LIMB_THRESHOLD 2.000).
@@ -226,9 +226,11 @@ const FIXED_BOSS_STATS := {
 	## ÜÇ KARDEŞ (2026-11-14, ana harita K10 = son boss; kullanıcı: "oyundaki en zor boss olmalı"): kardeş başına can/kalkan BOSS_SLOT_OVERRIDES'ta (toplam 420.000 / 540.000 =
 	## Medusa'nın %17 / %12 üstü, üç ayrı gövdeye bölünmüş). Normal saldırı = temas (Kılıç 160, Ok 120, Büyü 130); yetenek hasarları kardes_boss.gd. Bir kardeş ölünce kalanlar öfkelenir.
 	## scale 2.2: 64 px'lik insan sprite'ı Goblin 3'ün ~2 katı; 1 sanat px ~ 2 dünya px (efektler kardes_sheet_fx.gd ART ile aynı yoğunlukta)
-	"kardes_kilic1": {"health": 140000.0, "shield": 180000.0, "protection": 0.9, "damage": 160.0, "reward_ref": "rontgen3", "scale": 2.2},
-	"kardes_ok1": {"health": 140000.0, "shield": 180000.0, "protection": 0.9, "damage": 120.0, "reward_ref": "rontgen3", "scale": 2.2},
-	"kardes_buyu1": {"health": 140000.0, "shield": 180000.0, "protection": 0.9, "damage": 130.0, "reward_ref": "rontgen3", "scale": 2.2},
+	## madde 868 (ada denge planı 2026-12-01; kayıt: 3 kişilik ekip 92 sn'de öldü, hiçbir kardeş düşmedi): soğurma %90 -> %75, ek oyuncu başı
+	## can/kalkan +%50 -> +%35 ("coop_defense", _apply_fixed_boss_stats), can/kalkan ve hasar aşağıdaki tablolarda.
+	"kardes_kilic1": {"health": 140000.0, "shield": 180000.0, "protection": 0.75, "damage": 160.0, "reward_ref": "rontgen3", "scale": 2.2, "coop_defense": 0.35},
+	"kardes_ok1": {"health": 140000.0, "shield": 180000.0, "protection": 0.75, "damage": 120.0, "reward_ref": "rontgen3", "scale": 2.2, "coop_defense": 0.35},
+	"kardes_buyu1": {"health": 140000.0, "shield": 180000.0, "protection": 0.75, "damage": 130.0, "reward_ref": "rontgen3", "scale": 2.2, "coop_defense": 0.35},
 }
 
 ## KADEME YUVASI BOSS STATLARI (madde 597, PLAN bölüm 2/5b; BAŞLANGIÇ DEĞERLERİ = planı yazanın tahmini, gerçek koşu kayıtlarından hesaplandı, kullanıcı oynayıp ayarlar):
@@ -242,10 +244,10 @@ const BOSS_SLOT_STATS := {
 const BOSS_SLOT_OVERRIDES := {
 	"underground1": {5: {"health": 36000.0, "shield": 44000.0}},
 	"medusa1": {10: {"health": 360000.0, "shield": 480000.0}}, ## madde 682: son boss yuvanın %20 üstünde ("çok zor olsun")
-	## Üç Kardeş: kardeş başına (üçü birlikte 420.000 / 540.000)
-	"kardes_kilic1": {10: {"health": 140000.0, "shield": 180000.0}},
-	"kardes_ok1": {10: {"health": 140000.0, "shield": 180000.0}},
-	"kardes_buyu1": {10: {"health": 140000.0, "shield": 180000.0}},
+	## Üç Kardeş: kardeş başına (üçü birlikte 315.000 / 405.000; madde 868: 140.000 / 180.000 -> -%25)
+	"kardes_kilic1": {10: {"health": 105000.0, "shield": 135000.0}},
+	"kardes_ok1": {10: {"health": 105000.0, "shield": 135000.0}},
+	"kardes_buyu1": {10: {"health": 105000.0, "shield": 135000.0}},
 }
 ## Boss betiklerindeki hasar sabitleri ESKİ kademeye göre yazılı; yeni yuvaya göre hasar = eski x (3 + 2,2 x yeni) / (3 + 2,2 x eski) (oyuncu canı büyümesiyle örtüşür:
 ## vuruş başına can yüzdesi eski kademesindekiyle aynı kalır). Çarpan TEK tabloda: boss betikleri `boss_damage_mult` metasından okur (sabitleri tek tek elle değiştirme).
@@ -257,6 +259,8 @@ const BOSS_HOME_TIER := {
 ## Boss kimliği başına yuva hasar çarpanına EK elle çarpan (Yeraltı Canavarı uzuvları x0,8: asit 110 -> 88, savurma 130 -> 104; kimliğin yuvaya göre çarpanına çarpılır).
 const BOSS_SLOT_EXTRA_DAMAGE := {
 	"underground1": {5: 0.8},
+	## madde 868: Üç Kardeş temas + bütün yetenekleri x0,75 (meteor 300 -> 225, kasırga 230 -> 172; tek vuruş oyuncu canının yarısını almasın)
+	"kardes_kilic1": {10: 0.75}, "kardes_ok1": {10: 0.75}, "kardes_buyu1": {10: 0.75},
 }
 
 
@@ -420,13 +424,13 @@ const SPAWN_RATE_MULT := 1.5
 
 ## Kullanıcı isteği: "davranışsal olarak gittiğim yönlerdeki duvarların arkasında hızlı hızlı çok sayıda
 ## spawnlanıp önünü kesmeye çalışsınlar oyuncuların" - oyuncu HAREKET EDERKEN, gittiği yönün önündeki bir
-## orman duvarının ARKASINDA (düz çizgi duvara çarpan, dolayısıyla sisle de gizli bir nokta) bir "pusu paketi"
-## (AMBUSH_PACK_MIN..MAX yaratık, dar bir kümede) belirir. Duvar-arkası uygun nokta bulunamazsa (açık arazi)
-## paket YOK, normal tek spawn olur. Pakette de yaratık sayısı yine _scaled_enemy_cap() ile sınırlı.
-const AMBUSH_PACK_CHANCE := 0.45 ## hareket eden oyuncu için bir spawn tetiklenişinin pusu paketi olma olasılığı
+## orman duvarının ARKASINDA (düz çizgi duvara çarpan, dolayısıyla sisle de gizli bir nokta) bir pusu kümesi
+## belirir. Duvar-arkası uygun nokta bulunamazsa (açık arazi) küme normal halka noktasında doğar. Dalga sisteminde (madde 837)
+## AMBUSH_PACK_CHANCE = bir dalga kümesinin pusu noktasına kurulma olasılığı; AMBUSH_PACK_MIN..MAX yalnız dalga büyüklüğüne eklenen
+## pusu payını hesaplar (eski sürekli doğuşta paketin getirdiği fazladan yaratık sayısı korunsun diye, bkz. _wave_size).
+const AMBUSH_PACK_CHANCE := 0.45
 const AMBUSH_PACK_MIN := 2
 const AMBUSH_PACK_MAX := 4
-const AMBUSH_PACK_SPREAD := 70.0 ## paket üyelerinin pusu noktasına en fazla uzaklığı
 const AMBUSH_ARC_DEG := 80.0 ## pusu noktası, oyuncunun gittiği yönün etrafında bu yelpazede aranır
 const AMBUSH_EXTRA_DISTANCE := 200.0 ## max_spawn_distance'ın ÖTESİNDE de aranır (duvarın arkası daha uzakta olabilir)
 const AMBUSH_ATTEMPTS := 14 ## duvar-arkası nokta için rastgele deneme sayısı
@@ -725,11 +729,38 @@ const CREATURE_DAMAGE_CUT := 1.0 ## 2026-10-11 (sonra): x0,8 kesintisi İPTAL ed
 const GOLD_DROP_CHANCE_MULT := 0.9 ## altın düşürme İHTİMALİNİ %50 azalt (eskiden 1.8)
 const GOLD_DROP_AMOUNT_MULT := 1.5 ## düşen altın MİKTARINI ~%50 arttır
 
-var _spawn_timer: float = 0.0
+## ==============================================================================
+## DALGA DOĞUŞU (madde 837, kullanıcı isteği 2026-11-30: "yaratıklar devamlı değil, 30 saniyede bir dalga dalga toplu gelsin; kademe başına
+## gelen yaratık sayısı bozulmasın; şimdiki sahadaki sınır kalsın")
+## - Her WAVE_INTERVAL sn'de bir dalga; büyüklüğü eski sürekli akışın o süre içinde doğuracağı sayıdır (süre / _current_interval() x (1 + güç
+##   ekstrası) + pusu payı). Sahada kalan yaratıklar saati geciktirmez.
+## - Kademenin son dalgası yalnız kademenin kalan süresi kadar yaratık getirir (wave_window): kademe başına toplam aynı kalır.
+## - Sahada yaratık tavanı (_scaled_enemy_cap) AŞILMAZ: sığmayan kısım _wave_pending'de bekler, tavanın yarısı (ya da kalanın tamamı) kadar
+##   yer açılınca yeni bir küme olarak gelir; sonraki dalga gelince artan bekleyen düşer (eskiden de tavan doluyken doğuş kaybolurdu).
+## - Kademe kapısı aynen: kapalıyken hiç doğmaz, açılır açılmaz yeni kademenin dalgası gelir (_open_gate).
+## - Bir dalga tek karede kurulmaz (takılma + ağ seli): kuyruktan saniyede WAVE_SPAWN_PER_SECOND yaratık.
+## Yalnız host / tek oyunculu. Boss, bekçi, görev dalgası ve sudan pusu bu sistemin dışında.
+## ==============================================================================
+const WAVE_INTERVAL := 30.0
+const WAVE_CHECK_SECONDS := 0.25 ## kapı / bekleyen küme bakış aralığı (her karede yaratık sayımı yapılmasın)
+const WAVE_MIN_TAIL := 10.0 ## kademe sonuna bundan az kalacaksa o süre önceki dalgaya katılır (kademe biterken minik dalga olmasın)
+const WAVE_REFILL_FRACTION := 0.5
+const WAVE_CLUMP_SIZE := 14 ## oyuncu başına küme sayısı = pay / bu (en çok WAVE_MAX_CLUMPS)
+const WAVE_MAX_CLUMPS := 3
+const WAVE_CLUMP_SPACING := 20.0 ## küme yarıçapı = bu x kök(küme büyüklüğü)
+const WAVE_SPAWN_PER_SECOND := 60.0
+const WAVE_MAX_SPAWNS_PER_FRAME := 4
+
+var _spawn_timer: float = 0.0 ## sıradaki dalgaya kalan sn (araç betikleri doğuşu susturmak için 1e9 yazar)
+var _wave_pending: int = 0 ## tavana sığmayıp bekleyen yaratık sayısı
+var _wave_queue: Array[Dictionary] = [] ## doğmayı bekleyen dalga üyeleri (yerleri belli)
+var _wave_check_accum: float = WAVE_CHECK_SECONDS ## ilk karede hemen bak
+var _wave_spawn_accum: float = 0.0
+var _elite_lookahead: float = 0.0 ## kademenin son dalgasında > 0: vadesi bu süre içinde dolacak elit bu dalgayla gelir (yoksa kaybolurdu)
 ## GEÇİCİ TEST AYARI (kullanıcı isteği: "oyunu açtığımda 1 dakikada yavaşça
 ## artıcak şekilde 200 düşman spawnlansın") - stres/görsel testi için. Normal
 ## Kademe/roster/ölçekleme mantığına HİÇ dokunmuyor (hâlâ _current_interval'ın
-## çağırdığı _spawn_regular_enemy() üzerinden, doğru tier ile spawn ediyor),
+## çağırdığı _spawn_wave_member() üzerinden, doğru tier ile spawn ediyor),
 ## sadece bu pencerede spawn ARALIĞINI DEBUG_RAMP_TEST_TARGET'a
 ## DEBUG_RAMP_TEST_SECONDS içinde ulaşacak şekilde hızlandırıyor. KALICI bir
 ## oyun özelliği DEĞİL - test bitince DEBUG_RAMP_TEST_ENABLED'ı false yap.
@@ -965,8 +996,8 @@ func _on_became_host() -> void:
 	## - aksi halde hepsi art arda (ve muhtemelen hâlâ hayatta olan bosslarla
 	## çakışarak) yeniden doğardı. Zamanı henüz gelmemiş olanlara dokunulmuyor,
 	## normal akışta kendi zamanında doğarlar.
-	var t: float = GameManager.game_time
-	_announced_tier = mini(1 + int(_tier_time() / tier_duration), LAST_TIER) ## yeni host geçmiş Kademeleri yeniden duyurmasın
+	var t: float = _tier_time() ## madde 868: tetik zamanları kademe saatinde (hızlı ilk kademelerde game_time geride kalır -> boss iki kez doğardı)
+	_announced_tier = mini(1 + int(t / tier_duration), LAST_TIER) ## yeni host geçmiş Kademeleri yeniden duyurmasın
 	_spawn_tier = _current_tier() ## kapı (bkz. KADEME KAPISI): yeni host'ta eski kademenin sayımı yok, kademe başlamış sayılır
 	for tier in _active_boss_tiers().keys():
 		var trigger_time: float = (tier - 1) * tier_duration + tier_duration * boss_trigger_fraction
@@ -1054,10 +1085,7 @@ func _process(delta: float) -> void:
 	## herkes için gerçekten kapanmış olur.
 	## TEST HARİTASI (madde 731, kullanıcı: "hiçbir yaratık doğmayacak"): debug menüsünün "Yaratık spawnları" anahtarı da açamaz - yalnız debug_spawn_creature.
 	if GameManager.debug_enemy_spawns_enabled and _run_phase != RunPhase.VICTORY and not _test_map: ## zafer penceresi açıkken doğuş durur
-		_spawn_timer -= delta
-		if _spawn_timer <= 0.0:
-			_spawn_timer = _current_interval()
-			_spawn_regular_enemy()
+		_process_waves(delta)
 		_process_water_ambush(delta) ## Kara Bataklık sudan pusu (yalnız bataklik_tehlike profilinde; bkz. _spawn_regular_at altı)
 
 		## Boss/Final/sonsuz boss dalgası tetikleri çeyrek saniyede bir bakılır: kapı kapalıyken (en çok GATE_MAX_WAIT_MSEC) bunlar
@@ -1252,13 +1280,39 @@ func _tier_boss_alive(tier: int) -> bool:
 	return false
 
 
+## HIZLI İLK KADEMELER (madde 868, ada denge planı 2026-12-01; kayıtlar: K1-K4'te kademe başına alınan hasar 100-700 = "sıkıcı"):
+## GameManager.fast_early_tiers açıkken ilk EARLY_FAST_TIERS kademe gerçekte EARLY_FAST_TIER_SEC sürer - kademe SAATİ o süre boyunca
+## tier_duration / EARLY_FAST_TIER_SEC kat hızlı akar, sonra yine 1:1 (K5 başı = 4 x 110 = 440. sn, eskiden 600). Bütün kademe hesabı
+## (roster, tavan, elit, dalga penceresi, boss tetiği) kademe saatinde kaldığı için kademe başına yaratık/XP aynı, yalnız zamana sıkışır;
+## dalga aralığı da aynı oranda kısalır (_tier_clock_rate). Boss kademeleri (5, 10) hızlı bölgenin DIŞINDA olmalı (tutma hesabı 1:1 varsayar).
+const EARLY_FAST_TIERS := 4
+const EARLY_FAST_TIER_SEC := 110.0
+
+
+static func tier_clock_from_raw(raw: float, tier_dur: float, fast: bool) -> float:
+	if not fast or tier_dur <= EARLY_FAST_TIER_SEC:
+		return raw
+	var fast_end: float = float(EARLY_FAST_TIERS) * EARLY_FAST_TIER_SEC
+	if raw <= fast_end:
+		return raw * tier_dur / EARLY_FAST_TIER_SEC
+	return raw + float(EARLY_FAST_TIERS) * (tier_dur - EARLY_FAST_TIER_SEC)
+
+
+## Kademe saatinin gerçek saate oranı şu an (hızlı bölgede > 1).
+func _tier_clock_rate() -> float:
+	if not GameManager.fast_early_tiers or tier_duration <= EARLY_FAST_TIER_SEC:
+		return 1.0
+	return tier_duration / EARLY_FAST_TIER_SEC if _tier_time() < float(EARLY_FAST_TIERS) * tier_duration else 1.0
+
+
 ## Kademe saati: game_time - bosslar yüzünden tutulan süre. Her çağrıda (ucuz: en fazla 5 kademe) sınır kontrol
 ## edildiği için çağıran hangi karede olursa olsun tutarlı sonuç alır.
 func _tier_time() -> float:
-	var effective: float = GameManager.game_time - _held_total
-	if effective < 0.0: ## yeni oyun: game_time sıfırlandı
+	var raw: float = GameManager.game_time - _held_total
+	if raw < 0.0: ## yeni oyun: game_time sıfırlandı
 		_held_total = 0.0
-		effective = GameManager.game_time
+		raw = GameManager.game_time
+	var effective: float = tier_clock_from_raw(raw, tier_duration, GameManager.fast_early_tiers)
 	for tier in _tier_bosses.keys():
 		if not _tier_boss_alive(int(tier)):
 			continue
@@ -1349,7 +1403,7 @@ func _current_interval() -> float:
 
 ## DÜZELTME (KRİTİK - kullanıcı bildirimi #30: "bir süre sonra yaratıklar
 ## spawnlanmamaya başlıyor... fakat bir oyuncu çıkınca oyun devam etmeye
-## başlıyor"): _spawn_regular_enemy()/_spawn_boss_group() eskiden SADECE
+## başlıyor"): _spawn_wave_member()/_spawn_boss_group() eskiden SADECE
 ## get_first_node_in_group("player") (HOST'un KENDİ karakteri) sağ mı diye
 ## bakıyordu. Host öldüğünde ve revive hakkı kalmadığında o node birkaç
 ## saniye sonra queue_free() ile TAMAMEN kalkıyor (bkz. player.gd die()) -
@@ -1444,7 +1498,7 @@ func _find_any_living_player_position():
 
 
 ## Seçilen çapa oyuncunun/uzak oyuncunun O ANKİ hareket yönü - bkz.
-## _spawn_regular_enemy'deki yön-yanlı spawn (kullanıcı isteği: "özellikle
+## _spawn_wave_member'deki yön-yanlı spawn (kullanıcı isteği: "özellikle
 ## karakterlerin gittiği yönlerde karakterin yolunu kesecek şekilde
 ## spawnlanmalar olmalı"). Yerel oyuncu için gerçek CharacterBody2D.velocity;
 ## uzak oyuncu için _network_velocity (bkz. remote_player.gd - onun konumu
@@ -1487,7 +1541,7 @@ func _power_extra_spawn_count() -> int:
 ## Bosslar bu kapıya tabi DEĞİL: kendi zaman tetikleyicileriyle (NEW_BOSS_TIERS) gelmeye devam eder ve
 ## sağ kalan bir boss kapıyı tutmaz. Oyun süresi/boss zamanlaması hiçbir zaman durmaz - en kötü ihtimalle
 ## (ör. ulaşılamayan tek bir eski yaratık) yeni yaratık gelmez, oyun kilitlenmez.
-## Sağ kalan yaratık "spawn_tier" meta'sıyla (bkz. _spawn_regular_enemy) işaretlenir; meta'sı olmayanlar
+## Sağ kalan yaratık "spawn_tier" meta'sıyla (bkz. _spawn_regular_at) işaretlenir; meta'sı olmayanlar
 ## (bosslar, sonradan çağrılanlar, test yaratıkları) saymaz.
 ## ==============================================================================
 var _spawn_tier: int = 1
@@ -1650,18 +1704,24 @@ func _resolve_spawn_tier() -> int:
 	var time_tier: int = _current_tier()
 	if _spawn_tier < time_tier:
 		if _older_tier_survivor_count(time_tier) == 0:
-			_spawn_tier = time_tier
-			_gate_wait_started_msec = 0
+			_open_gate(time_tier)
 		else:
 			var now_msec: int = Time.get_ticks_msec()
 			if _gate_wait_started_msec == 0:
 				_gate_wait_started_msec = now_msec
 			elif now_msec - _gate_wait_started_msec >= GATE_MAX_WAIT_MSEC:
-				_spawn_tier = time_tier ## zaman aşımı: eski yaratıklar yüzünden spawn asla durmasın
-				_gate_wait_started_msec = 0
+				_open_gate(time_tier) ## zaman aşımı: eski yaratıklar yüzünden spawn asla durmasın
 	else:
 		_gate_wait_started_msec = 0
 	return _spawn_tier if _spawn_tier >= time_tier else 0
+
+
+## Kapı açıldı: yeni kademenin dalgası beklemeden gelsin. Doğuş susturulmuşsa (sayaç bir dalga aralığından büyük) dokunulmaz.
+func _open_gate(time_tier: int) -> void:
+	_spawn_tier = time_tier
+	_gate_wait_started_msec = 0
+	if _spawn_timer <= WAVE_INTERVAL:
+		_spawn_timer = 0.0
 
 
 ## Yeni kademe şu an eski kademenin sağ kalanlarını mı bekliyor (HUD/test için).
@@ -1705,14 +1765,15 @@ static func _underground(n: Node) -> bool:
 	return v != null and str(v) != ""
 
 
-## Kullanıcı isteği: "önünü kesmeye çalışsınlar oyuncuların" (çoğul) - birden fazla dışarıdaki oyuncu varsa
-## her spawn için biri rastgele seçilir, böylece baskı sadece host'un karakterine değil herkese dağılır.
-## Tek oyuncu / kimse dışarıda değilse eski davranış (_find_any_living_player_anchor).
-func _pick_spawn_anchor() -> Node:
-	var candidates: Array[Node] = _outdoor_living_players()
-	if candidates.size() > 1:
-		return candidates[randi() % candidates.size()]
-	return _find_any_living_player_anchor()
+## Kullanıcı isteği: "önünü kesmeye çalışsınlar oyuncuların" (çoğul) - dalga dışarıdaki TÜM oyunculara bölünür, böylece
+## baskı sadece host'un karakterine değil herkese dağılır. Kimse dışarıda değilse _find_any_living_player_anchor.
+func _wave_anchors() -> Array[Node]:
+	var out: Array[Node] = _outdoor_living_players()
+	if out.is_empty():
+		var fallback: Node = _find_any_living_player_anchor()
+		if fallback:
+			out.append(fallback)
+	return out
 
 
 ## Pusu noktası: center'dan bias_dir yönünde, oyuncuyla arasında bir orman duvarı olan (düz çizgi duvara
@@ -1730,61 +1791,167 @@ func _ambush_spawn_position(center: Vector2, bias_dir: Vector2) -> Variant:
 	return null
 
 
-## Paketin i. üyesinin konumu: 0. üye pusu noktasının kendisi, diğerleri çevresinde dar bir kümede.
-func _ambush_pack_member_position(base: Vector2, index: int) -> Vector2:
+## ---------- DALGA DOĞUŞU (bkz. sınıf başındaki "DALGA DOĞUŞU" bloğu) ----------
+func _process_waves(delta: float) -> void:
+	var before: float = _spawn_timer
+	_spawn_timer -= delta
+	_wave_check_accum += delta
+	if _wave_check_accum >= WAVE_CHECK_SECONDS or (before > 0.0 and _spawn_timer <= 0.0):
+		_wave_check_accum = 0.0
+		_wave_tick()
+	_drain_wave_queue(delta)
+
+
+## Vakti geldiyse yeni dalga, gelmediyse (yer açıldıysa) bekleyen kısımdan bir küme.
+func _wave_tick() -> void:
+	## Kademe kapısı (bkz. yukarıdaki not): eski kademeden sağ kalan varken yeni yaratık doğmaz; eski kademenin bekleyenleri düşer.
+	var tier: int = _resolve_spawn_tier()
+	if tier <= 0:
+		_clear_wave()
+		return
+	if _spawn_timer <= 0.0 and _start_wave(tier):
+		return
+	_release_wave_group(tier, false)
+
+
+## Şimdi başlayan dalganın kaç saniyelik doğuşu taşıdığı. 0 = bu kademenin kalan süresi önceki dalgaya katıldı.
+## held = kademe saati bir boss yüzünden duruyor (dalgalar tam boy sürer); son kademede sınır yok.
+static func wave_window(tier_time: float, tier: int, tier_dur: float, held: bool) -> float:
+	if held or tier >= LAST_TIER:
+		return WAVE_INTERVAL
+	var left: float = float(tier) * tier_dur - tier_time
+	if left < WAVE_MIN_TAIL:
+		return 0.0
+	return left if left < WAVE_INTERVAL + WAVE_MIN_TAIL else WAVE_INTERVAL
+
+
+func _start_wave(tier: int) -> bool:
+	var held: bool = is_tier_held_by_boss()
+	var now: float = _tier_time()
+	var window: float = wave_window(now, tier, tier_duration, held)
+	if window <= 0.0 or _spawnable_roster(tier).is_empty():
+		return false
+	var anchors: Array[Node] = _wave_anchors()
+	if anchors.is_empty():
+		return false
+	_clear_wave()
+	_spawn_timer = WAVE_INTERVAL / _tier_clock_rate() ## madde 868: hızlı ilk kademelerde dalgalar da sıklaşır (kademe başına dalga sayısı aynı)
+	var last_of_tier: bool = not held and tier < LAST_TIER and now + window >= float(tier) * tier_duration - 0.01
+	_elite_lookahead = window if last_of_tier else 0.0
+	_wave_pending = _wave_size(window, anchors)
+	_release_wave_group(tier, true)
+	return true
+
+
+## Dalgadaki yaratık sayısı = eski sürekli akışın `window` sn'de doğuracağı sayı: tetiklenme sayısı x (1 + güç ekstrası, bkz.
+## _power_extra_spawn_count) + hareket edip önünde duvar olan oyuncuların payı için pusu fazlası.
+func _wave_size(window: float, anchors: Array[Node]) -> int:
+	var ticks: float = window / _current_interval()
+	var total: float = ticks * float(1 + _power_extra_spawn_count())
+	var pack_extra: float = float(AMBUSH_PACK_MIN + AMBUSH_PACK_MAX) * 0.5 - 1.0
+	for anchor: Node in anchors:
+		var dir: Vector2 = _anchor_movement_direction(anchor)
+		if dir != Vector2.ZERO and _ambush_spawn_position((anchor as Node2D).global_position, dir) != null:
+			total += ticks / float(anchors.size()) * AMBUSH_PACK_CHANCE * pack_extra
+	if _run_phase != RunPhase.ENDLESS and _tier_boss_alive(LAST_TIER):
+		total *= FINAL_BOSS_WAVE_MULT
+	return maxi(1, roundi(total))
+
+
+## madde 868 (ada denge planı): SON boss yaşarken sıradan dalgalar yarı boy - dövüş bossa odaklansın (kayıt: K10'da en çok hasar golem/ağaçtan).
+const FINAL_BOSS_WAVE_MULT := 0.5
+
+
+## Bekleyenlerden tavana sığan kadarını kümeler halinde kuyruğa koyar. Dalganın başı dışında (first = false) yalnız yeterince yer
+## açılınca (tavanın WAVE_REFILL_FRACTION'ı ya da bekleyenin tamamı) - tek tek damlama olmasın.
+func _release_wave_group(tier: int, first: bool) -> void:
+	if _wave_pending <= 0 or not _wave_queue.is_empty():
+		return
+	var cap: int = _scaled_enemy_cap()
+	var room: int = cap - _regular_enemy_count()
+	if room <= 0 or (not first and room < mini(_wave_pending, ceili(float(cap) * WAVE_REFILL_FRACTION))):
+		return
+	var anchors: Array[Node] = _wave_anchors()
+	if anchors.is_empty():
+		return
+	var count: int = mini(_wave_pending, room)
+	_wave_pending -= count
+	_queue_clumps(count, tier, anchors)
+
+
+func _queue_clumps(count: int, tier: int, anchors: Array[Node]) -> void:
+	anchors.shuffle() ## bölünmeyen artık hep aynı oyuncuya gitmesin
+	for a in range(anchors.size()):
+		var share: int = count / anchors.size() + (1 if a < count % anchors.size() else 0)
+		if share <= 0:
+			continue
+		var anchor_pos: Vector2 = (anchors[a] as Node2D).global_position
+		var bias_dir: Vector2 = _anchor_movement_direction(anchors[a])
+		var clumps: int = clampi(ceili(float(share) / float(WAVE_CLUMP_SIZE)), 1, WAVE_MAX_CLUMPS)
+		for c in range(clumps):
+			var size: int = share / clumps + (1 if c < share % clumps else 0)
+			var center: Variant = null
+			if bias_dir != Vector2.ZERO and randf() < AMBUSH_PACK_CHANCE:
+				center = _ambush_spawn_position(anchor_pos, bias_dir)
+			if center == null:
+				center = _random_spawn_position(anchor_pos, false, bias_dir)
+			for i in range(size):
+				_wave_queue.append({"center": center, "anchor": anchor_pos, "index": i, "size": size, "tier": tier})
+
+
+## Kümenin i. üyesinin konumu: 0. üye küme merkezi, diğerleri çevresinde; oyuncuya merkezden (en az doğuş uzaklığından) yakın düşmez.
+func _wave_member_position(center: Vector2, anchor_pos: Vector2, index: int, size: int) -> Vector2:
 	if index == 0:
-		return base
-	for _attempt in range(6):
-		var candidate: Vector2 = base + Vector2.from_angle(randf() * TAU) * randf_range(20.0, AMBUSH_PACK_SPREAD)
-		if not _spawn_point_invalid(candidate):
+		return center
+	var radius: float = WAVE_CLUMP_SPACING * sqrt(float(size))
+	var keep: float = minf(center.distance_to(anchor_pos), min_spawn_distance)
+	for _attempt in range(8):
+		var candidate: Vector2 = center + Vector2.from_angle(randf() * TAU) * radius * sqrt(randf())
+		if candidate.distance_to(anchor_pos) >= keep and not _spawn_point_invalid(candidate) \
+				and not BaseZonesScript.near_any(candidate, BASE_SPAWN_MARGIN):
 			return candidate
-	return base
+	return center
+
+
+func _drain_wave_queue(delta: float) -> void:
+	if _wave_queue.is_empty():
+		_wave_spawn_accum = 0.0
+		return
+	_wave_spawn_accum = minf(_wave_spawn_accum + delta * WAVE_SPAWN_PER_SECOND, float(WAVE_MAX_SPAWNS_PER_FRAME))
+	if _wave_spawn_accum < 1.0:
+		return
+	var room: int = _scaled_enemy_cap() - _regular_enemy_count()
+	while _wave_spawn_accum >= 1.0 and not _wave_queue.is_empty():
+		if room <= 0: ## tavan bu arada başka yoldan doldu (sudan pusu vb.): kalanlar yine beklesin
+			_wave_pending += _wave_queue.size()
+			_wave_queue.clear()
+			return
+		_spawn_wave_member(_wave_queue.pop_front())
+		_wave_spawn_accum -= 1.0
+		room -= 1
 
 
 ## Madde 463 (2026-11-08): derin orman biyomu ana haritadan kalktı -> ek derin orman hattı ve "1-2 kademe ileriden" kuralı (madde 395) silindi.
-func _spawn_regular_enemy() -> void:
-	var anchor: Node = _pick_spawn_anchor()
-	if not anchor:
-		return
-	var anchor_pos: Vector2 = anchor.global_position
-	var bias_dir: Vector2 = _anchor_movement_direction(anchor)
-
-	## Kademe kapısı (bkz. yukarıdaki not): eski kademeden sağ kalan varken yeni yaratık doğmaz.
-	var tier: int = _resolve_spawn_tier()
-	if tier <= 0:
-		return
+func _spawn_wave_member(entry: Dictionary) -> void:
+	var tier: int = int(entry["tier"])
 	var roster: Array = _spawnable_roster(tier)
 	if roster.is_empty():
 		return
+	## ELİT önce atılır: elitse yaratık kimliği ELİT TABLOSUNDAN (ELITE_BY_TIER; sonsuzda 5 elitten biri) seçilir, değilse roster'dan.
+	var elite: bool = _roll_elite_for(tier)
+	var id: String = (_pick_elite_id(tier) if elite else roster[randi() % roster.size()])
+	var spawn_pos: Vector2 = _wave_member_position(entry["center"], entry["anchor"], int(entry["index"]), int(entry["size"]))
 	## Sonsuz modda roster 15'te kalır ama istatistik kademesi katla büyür (bkz. ZAFER + SONSUZ MOD bloğu); normalde scale_tier == tier.
-	var scale_tier: int = _scale_tier_for(tier)
-	var cap: int = _scaled_enemy_cap()
-	## kullanıcı isteği: "karakter çok güçlüyse normalden daha fazla
-	## spawnlansın" - bkz. _power_extra_spawn_count üstündeki not.
-	var spawn_count: int = 1 + _power_extra_spawn_count()
-	## Pusu paketi (bkz. AMBUSH_PACK_CHANCE): oyuncu hareket ediyorsa ve gittiği yönde duvar-arkası uygun bir
-	## nokta varsa tek yaratık yerine 2-4 kişilik bir küme orada doğar.
-	var ambush_pos: Variant = null
-	if bias_dir != Vector2.ZERO and randf() < AMBUSH_PACK_CHANCE:
-		ambush_pos = _ambush_spawn_position(anchor_pos, bias_dir)
-		if ambush_pos != null:
-			spawn_count += randi_range(AMBUSH_PACK_MIN, AMBUSH_PACK_MAX) - 1
-	for i in range(spawn_count):
-		if _regular_enemy_count() >= cap:
-			return
-		## ELİT önce atılır: elitse yaratık kimliği ELİT TABLOSUNDAN (ELITE_BY_TIER; sonsuzda 5 elitten biri) seçilir, değilse roster'dan.
-		var elite: bool = _roll_elite_for(tier)
-		var id: String = (_pick_elite_id(tier) if elite else roster[randi() % roster.size()])
-		var spawn_pos: Vector2
-		if ambush_pos != null:
-			spawn_pos = _ambush_pack_member_position(Vector2(ambush_pos), i)
-		else:
-			spawn_pos = _random_spawn_position(anchor_pos, false, bias_dir)
-		if _spawn_regular_at(id, spawn_pos, tier, scale_tier, elite) == null and elite:
-			_unroll_elite(tier)
+	if _spawn_regular_at(id, spawn_pos, tier, _scale_tier_for(tier), elite) == null and elite:
+		_unroll_elite(tier)
 
 
-## Sıradan (boss olmayan) yaratığı verilen noktada doğurur + istatistik + yayın. _spawn_regular_enemy ve Kara Bataklık sudan pusu ortak yolu.
+func _clear_wave() -> void:
+	_wave_pending = 0
+	_wave_queue.clear()
+
+
+## Sıradan (boss olmayan) yaratığı verilen noktada doğurur + istatistik + yayın. _spawn_wave_member ve Kara Bataklık sudan pusu ortak yolu.
 func _spawn_regular_at(id: String, spawn_pos: Vector2, tier: int, scale_tier: int, elite: bool) -> Node:
 	var network_id: int = _next_network_enemy_id
 	_next_network_enemy_id += 1
@@ -2067,7 +2234,7 @@ func _rpc_client_spawn_creature(id: String, pos: Vector2, tier: int, is_boss: bo
 		_apply_global_buff(enemy, player_count)
 		_apply_summon_stats(enemy, SUMMON_STATS[id])
 	else:
-		_apply_base_stats(enemy, pool_stats(id, tier, is_elite)) ## host (_spawn_regular_enemy) ile AYNI hesaplanan taban
+		_apply_base_stats(enemy, pool_stats(id, tier, is_elite)) ## host (_spawn_wave_member) ile AYNI hesaplanan taban
 		if enemy.has_method("apply_tier_scaling"):
 			enemy.apply_tier_scaling(tier)
 		_enable_regular_shield(enemy, tier)
@@ -2101,7 +2268,7 @@ func _setup_boss_enemy(enemy: Node, id: String, tier: int, player_count: int = 0
 ## FIXED_BOSS_STATS satırını yaratığa uygular (ödüle dokunmaz). Oyuncu sayısı _apply_global_buff'ın yazdığı "mp_player_count" metasından gelir.
 func _apply_fixed_boss_stats(enemy: Node, fixed: Dictionary) -> void:
 	var extra_players: int = maxi(0, int(enemy.get_meta("mp_player_count", 1)) - 1)
-	var defense_mult: float = 1.0 + float(extra_players) * EXTRA_PLAYER_DEFENSE_MULT
+	var defense_mult: float = 1.0 + float(extra_players) * float(fixed.get("coop_defense", EXTRA_PLAYER_DEFENSE_MULT)) ## madde 868: bossa özel
 	enemy.max_health = float(fixed["health"]) * defense_mult
 	enemy.health = enemy.max_health
 	enemy.item_shield_max = float(fixed["shield"]) * defense_mult
@@ -2144,7 +2311,7 @@ func _pick_elite_id(roster_tier: int) -> String:
 ## 2 + 2P formüllerinden üretilmiş (P = güç seviyesi; boss_base_stats ile AYNI formül). ELİT için P = kademe + ELITE_POWER_OFFSET ve aile CAN çarpanı
 ## en az 1,0 (zayıf aileler [slime/fare/goblin] elit olunca çok sünger kalmasın) -> elit canı kademeyle ARTAR. Sonra kademe ölçeği + make_elite biner.
 ## `tier` = yaratığın ölçek kademesi (sonsuzda LAST_TIER'da kısılır). SIRADAN yaratık için boş sözlük = SAHNE DEĞERLERİYLE doğar (ana haritanın
-## bugünkü dengesi korunur; diğer haritalar için REF_P tablosu Aşama 2'de buraya gelir). Host doğuşu (_spawn_regular_enemy / spawn_mission_elite) ve
+## bugünkü dengesi korunur; diğer haritalar için REF_P tablosu Aşama 2'de buraya gelir). Host doğuşu (_spawn_wave_member / spawn_mission_elite) ve
 ## istemci kurulumu (_rpc_client_spawn_creature) AYNI işlevi çağırır - iki kopya ayrışmasın.
 const ELITE_POWER_OFFSET := 2
 static func pool_stats(id: String, tier: int, elite: bool) -> Dictionary:
@@ -2212,7 +2379,7 @@ func _unroll_elite(roster_tier: int) -> void:
 		_elite_spawned_tiers.erase(roster_tier)
 
 
-## Bu sıradan doğum, kademesinin elit yaratığı mı? (host, _spawn_regular_enemy). Kademe başına en fazla 1 kez true.
+## Bu sıradan doğum, kademesinin elit yaratığı mı? (host, _spawn_wave_member). Kademe başına en fazla 1 kez true.
 func _roll_elite(tier: int) -> bool:
 	if not elite_tier(tier) or _elite_spawned_tiers.has(tier):
 		return false ## kademe başına en fazla 1 elit (2026-11-13: her kademede; eskiden yalnız çift kademe, madde 597)
@@ -2222,9 +2389,7 @@ func _roll_elite(tier: int) -> bool:
 		if _active_boss_tiers().has(tier):
 			latest = minf(latest, float(tier - 1) * tier_duration + 0.5 * tier_duration) ## boss kademesinde elit ilk yarıda, boss sonda
 		_elite_due_time[tier] = minf(now + randf_range(ELITE_WINDOW_MIN, ELITE_WINDOW_MAX) * tier_duration, latest)
-		if now < float(_elite_due_time[tier]):
-			return false
-	if now < float(_elite_due_time[tier]):
+	if now + _elite_lookahead < float(_elite_due_time[tier]):
 		return false
 	_elite_spawned_tiers[tier] = true
 	return true
@@ -2333,6 +2498,8 @@ func _enter_endless() -> void:
 	_endless_bosses_spawned.clear()
 	_endless_elite_due.clear()
 	_endless_elite_spawned.clear()
+	_clear_wave()
+	_elite_lookahead = 0.0
 	_spawn_timer = 0.0
 	NetworkManager.broadcast_endless_started.rpc() ## herkeste pencere kapanır + Kat 1 bildirimi
 
@@ -2476,7 +2643,7 @@ func _apply_summon_stats(enemy: Node, stats: Dictionary) -> void:
 		enemy.item_shield_changed.emit(enemy.item_shield_hp, enemy.item_shield_max)
 
 
-## KENAR BEKÇİSİ doğur (guard_camps.gd çağırır; sadece host/tekli): _spawn_regular_enemy ile AYNI kurulum (kademe ölçeği, kalkan, global çarpan, istemcilere yayın),
+## KENAR BEKÇİSİ doğur (guard_camps.gd çağırır; sadece host/tekli): _spawn_wave_member ile AYNI kurulum (kademe ölçeği, kalkan, global çarpan, istemcilere yayın),
 ## fark: konum verilir, "guards" grubuna girer, "spawn_tier" meta'sı YOK (kademe kapısı ve kapı hızlandırması onları saymaz). Elit olmaz. Dönüş: yaratık ya da null.
 ## tiers_ahead (guard_camps.gd "ahead"): bekçi o anki kademenin bu kadar kademe ÖTESİNİN rosterinden (LAST_TIER'da kısılır) doğar ve O KADEMENİN statlarıyla/kalkanıyla güçlenir
 ## (sağ alt tehlikeli bölge: sonraki kademeden yaratıklar da var).
@@ -2585,7 +2752,7 @@ func _spawn_creature(id: String, pos: Vector2, network_id: int = 0) -> Node:
 
 
 ## Debug menüsü (bkz. debug_menu.gd/scripts/game_manager.gd debug_mode_unlocked notu) -
-## "istediğimiz yaratığı istediğimiz kadar spawnlama" isteği. _spawn_regular_enemy()'nin AYNI
+## "istediğimiz yaratığı istediğimiz kadar spawnlama" isteği. _spawn_wave_member()'nin AYNI
 ## kurulum adımlarını (tier scaling/kalkan/global güçlendirme/istemcilere yayın) izler, tek
 ## fark rastgele rota/kademe yerine ELLE seçilen id/tier ve rastgele bir kademe anchor'ı yerine
 ## oyuncunun (ya da verilen konumun) etrafında doğması. Host-authoritative (bkz. enemy_spawner.gd
@@ -2732,6 +2899,7 @@ func debug_clear_creatures() -> int:
 	for enemy: Node in get_tree().get_nodes_in_group("enemies"):
 		if is_instance_valid(enemy) and enemy.get("is_dead") != true and enemy.has_method("dismiss_without_reward"):
 			n += 1
+	_clear_wave() ## bekleyen dalga kümesi temizlenen sahaya hemen dolmasın
 	_rpc_victory_dissolve.rpc()
 	return n
 
@@ -2739,7 +2907,7 @@ func debug_clear_creatures() -> int:
 ## "Alanı Güvenceye Al" görevi (bkz. world_event_manager.gd SECURE_WAVE_*): görev bölgesinde oyuncu
 ## varken bölgenin kenarından, O ANKİ kademenin rosterinden ek yaratık dalgası. Normal akış (yaratıklar
 ## oyuncunun çevresinde, kademe kapısıyla seyrek doğar) 3 dakikada 300 öldürmeye yetmiyordu. Host-only,
-## _spawn_regular_enemy ile AYNI kurulum (kademe ölçekleme/kalkan/global güç/istemcilere yayın) ve
+## _spawn_wave_member ile AYNI kurulum (kademe ölçekleme/kalkan/global güç/istemcilere yayın) ve
 ## AYNI yaratık tavanı - tavan doluysa bu dalga da doğmaz.
 func spawn_mission_wave(center: Vector2, ring_radius: float, count: int) -> int:
 	if NetworkManager.is_multiplayer_active and not NetworkManager.is_host:
@@ -2780,6 +2948,9 @@ func spawn_mission_wave(center: Vector2, ring_radius: float, count: int) -> int:
 const MissionSpotsScript := preload("res://scripts/mission_spots.gd")
 
 func _mission_wave_spot(center: Vector2, ring_radius: float) -> Vector2:
+	## Dört Köşe adası (madde 813): görev dalgası / ritüel eliti de denizden gelir (görev bölgesine en yakın denizden yürür)
+	if MapProfilesScript.creatures_from_sea():
+		return sea_spawn_point(center, ring_radius, ring_radius + 320.0)
 	var dungeon: bool = MissionSpotsScript.active()
 	for _try in range(5):
 		var angle: float = randf() * TAU
@@ -2910,9 +3081,75 @@ var _spawn_rng := RandomNumberGenerator.new()
 
 
 func _spawn_point_invalid(p: Vector2) -> bool:
+	if MapProfilesScript.creatures_from_sea():
+		return not sea_spawn_ok(p)
 	if GameManager.is_position_blocked_by_terrain(p):
 		return true
 	return MissionSpotsScript.active() and not MissionSpotsScript.is_reachable_world(p)
+
+
+## DENİZDEN GELEN YARATIKLAR (Dört Köşe adası, madde 813; kullanıcı: "adanın ortasında ana haritadaki ev olsun, yaratıklar sudan yürüyerek
+## gelsinler"): doğuş YALNIZ açık denizde - Su hücresi, kıyı karosu ("Su ayrıntılar 2") değil, orman / görünmez engel (oyun alanı dışı,
+## adacık) değil. Deniz yaratıklara yürünür (terrain_collision.gd _water_cells), yaratık adaya sudan yürüyerek çıkar.
+func sea_spawn_ok(p: Vector2) -> bool:
+	var harita: Node = get_tree().current_scene.get_node_or_null("Harita") if get_tree().current_scene != null else null
+	if harita == null:
+		return false
+	var su := harita.get_node_or_null("Su/Su") as TileMapLayer
+	var kiyi := harita.get_node_or_null("Su/Su ayrıntılar 2") as TileMapLayer
+	var orman := harita.get_node_or_null("Orman parçaları/Orman parçaları") as TileMapLayer
+	if su == null:
+		return false
+	var c: Vector2i = su.local_to_map(su.to_local(p))
+	if su.get_cell_source_id(c) == -1:
+		return false
+	if kiyi != null and kiyi.get_cell_source_id(kiyi.local_to_map(kiyi.to_local(p))) != -1:
+		return false
+	## rıhtım güvertesi (madde 867, "Köprü/Köprü alt"): altında Su karosu var ama yaratık iskelenin üstünde doğmasın
+	var kopru := harita.get_node_or_null("Köprü/Köprü alt") as TileMapLayer
+	if kopru != null and kopru.get_cell_source_id(kopru.local_to_map(kopru.to_local(p))) != -1:
+		return false
+	return orman == null or orman.get_cell_source_id(orman.local_to_map(orman.to_local(p))) == -1
+
+
+## Denizde, center'a uzaklığı [lo, hi] olan rastgele bir doğuş noktası; o bantta yoksa center'a EN YAKIN deniz noktası (ada ortasındaki ev ->
+## en yakın kıyının açığı). Adaylar haritanın deniz hücrelerinden bir kez çıkarılır (Su katmanı değişince yeniden). Hiç yoksa Vector2.INF.
+var _sea_cells_layer_id: int = 0
+var _sea_points: PackedVector2Array = PackedVector2Array()
+
+
+func sea_spawn_point(center: Vector2, lo: float, hi: float) -> Vector2:
+	var harita: Node = get_tree().current_scene.get_node_or_null("Harita") if get_tree().current_scene != null else null
+	var su := harita.get_node_or_null("Su/Su") as TileMapLayer if harita != null else null
+	if su == null:
+		return Vector2.INF
+	if su.get_instance_id() != _sea_cells_layer_id:
+		_sea_cells_layer_id = su.get_instance_id()
+		_sea_points = PackedVector2Array()
+		for c: Vector2i in su.get_used_cells():
+			var w: Vector2 = su.to_global(su.map_to_local(c))
+			if sea_spawn_ok(w):
+				_sea_points.append(w)
+	if _sea_points.is_empty():
+		return Vector2.INF
+	var band: PackedVector2Array = PackedVector2Array()
+	var best: Vector2 = Vector2.INF
+	var best_d: float = INF
+	for w: Vector2 in _sea_points:
+		var d: float = w.distance_to(center)
+		if d >= lo and d <= hi:
+			band.append(w)
+		elif d < best_d:
+			best_d = d
+			best = w
+	if not band.is_empty():
+		return band[randi() % band.size()] + Vector2(randf_range(-6.0, 6.0), randf_range(-6.0, 6.0))
+	## bant boş (oyuncu adanın ortasında, deniz uzakta): en yakın denizin 120 px içindekilerden biri (hep aynı hücre olmasın)
+	var near: PackedVector2Array = PackedVector2Array()
+	for w: Vector2 in _sea_points:
+		if w.distance_to(center) <= best_d + 120.0:
+			near.append(w)
+	return near[randi() % near.size()] if not near.is_empty() else best
 
 
 ## Kullanıcı isteği: "haritamdaki 'su' ve 'ev' layerlarını collisionshape
@@ -2940,6 +3177,11 @@ func _random_spawn_position(center: Vector2, is_boss: bool = false, bias_dir: Ve
 		## PvPvE takım üssü (madde 607): doğuş noktası hiçbir üssün yakınına düşmez (co-op'ta üs yok, sorgu hep false).
 		if not _spawn_point_invalid(pos) and not BaseZonesScript.near_any(pos, BASE_SPAWN_MARGIN):
 			return pos
+	## Dört Köşe adası: halkada deniz yoksa (oyuncu adanın kenarında, halka oyun alanının dışında) bantta / en yakın denizde
+	if MapProfilesScript.creatures_from_sea():
+		var sea: Vector2 = sea_spawn_point(center, min_spawn_distance, max_spawn_distance + (120.0 if is_boss else 0.0))
+		if sea.is_finite():
+			return sea
 	## Zindan haritasında halkada ulaşılabilir nokta çıkmadıysa (harita kenarı / dar semt): oyuncudan YÜRÜME mesafesiyle ulaşılabilir bir zemin hücresi.
 	if dungeon_map:
 		var walk: PackedVector2Array = MissionSpotsScript.spots_around(_spawn_rng, center, 1, min_spawn_distance * 0.6, max_spawn_distance + (120.0 if is_boss else 0.0), 8.0, 0.0)

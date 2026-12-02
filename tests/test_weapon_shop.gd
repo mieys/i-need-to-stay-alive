@@ -100,18 +100,14 @@ func _frames(n: int) -> void:
 
 # ------------------------------------------------------------------ kurallar: silah
 
-func test_all_fifteen_weapons_are_sold_at_the_old_prices() -> void:
+func test_all_unlocked_weapons_are_sold() -> void:
 	_save_state()
 	var keys: Array = Logic.weapon_keys() ## _save_state kilitleri açar
 	assert(keys.size() == Logic.WeaponCatalogScript.KEYS.size(), "kilitler açıkken katalogdaki silahların hepsi satılmalı, bulunan: %d" % keys.size())
-	assert(Logic.weapon_price(0) == ShopPanel.SECOND_WEAPON_COST and Logic.weapon_price(1) == ShopPanel.SECOND_WEAPON_COST,
-		"ilk iki alım eski 'ikinci silah' fiyatı (30): %d / %d" % [Logic.weapon_price(0), Logic.weapon_price(1)])
-	for n in range(2, 5):
-		assert(Logic.weapon_price(n) == ShopPanel.LATER_WEAPON_COST, "3. ve sonraki silah 80: %d" % Logic.weapon_price(n))
 	_restore_state()
 
 
-func test_weapon_purchase_rules_slot_cap_gold_and_no_duplicates() -> void:
+func test_weapon_purchase_rules_slot_cap_no_gold_and_no_duplicates() -> void:
 	_save_state()
 	var p := FakePlayer.new()
 	add_child(p)
@@ -122,7 +118,7 @@ func test_weapon_purchase_rules_slot_cap_gold_and_no_duplicates() -> void:
 	var gold_before_dup: int = GameManager.gold
 	assert(not Logic.buy_weapon(p, "fire_staff") and GameManager.gold == gold_before_dup and GameManager.owned_weapons.size() == 1, "aynı silahtan ikinci alım yok")
 	assert(Logic.owned_count("fire_staff") == 1 and p.bought == ["fire_staff"], "gerçek silah düğümü tek")
-	assert(int(GameManager.owned_weapons[0]["level"]) == 1 and int(GameManager.owned_weapons[0]["spent"]) == 30, "kayıt: seviye 1 + harcanan")
+	assert(int(GameManager.owned_weapons[0]["level"]) == 1 and int(GameManager.owned_weapons[0]["spent"]) == 0, "kayıt: seviye 1, altın harcanmadı")
 	for k in ["yay", "tufek"]:
 		assert(Logic.buy_weapon(p, k), "slot boşken %s alınabilmeli" % k)
 	assert(GameManager.owned_weapons.size() == 3)
@@ -131,10 +127,8 @@ func test_weapon_purchase_rules_slot_cap_gold_and_no_duplicates() -> void:
 	assert(not Logic.buy_weapon(p, "arcane") and GameManager.gold == gold and GameManager.owned_weapons.size() == 3, "dolu slotta alım yok")
 	assert(Logic.weapon_block_reason(p, "olmayan_silah") == "Bilinmeyen silah")
 	GameManager.owned_weapons = []
-	GameManager.gold = 20
-	assert(not Logic.can_buy_weapon(p, "yay"), "30 altından azıyla silah alınamaz")
-	GameManager.gold = 30
-	assert(Logic.can_buy_weapon(p, "yay"), "tam fiyat yeter")
+	GameManager.gold = 0
+	assert(Logic.can_buy_weapon(p, "yay") and Logic.buy_weapon(p, "yay") and GameManager.gold == 0, "silah altın istemez (madde 841)")
 	p.free()
 	_restore_state()
 
@@ -145,23 +139,23 @@ func test_weapon_purchase_is_rolled_back_when_player_refuses() -> void:
 	p.accept_weapons = false
 	add_child(p)
 	assert(not Logic.buy_weapon(p, "yay"), "oyuncu silahı eklemezse alım başarısız")
-	assert(GameManager.gold == 100000 and GameManager.owned_weapons.is_empty(), "altın ve defter geri alınmalı")
+	assert(GameManager.gold == 100000 and GameManager.owned_weapons.is_empty(), "defter geri alınmalı")
 	p.free()
 	_restore_state()
 
 
 # ------------------------------------------------------------------ kurallar: silah parçacığı (kullanıcı isteği 2026-10-08)
 
-func test_weapon_purchase_costs_ten_shards_plus_the_old_gold() -> void:
+func test_weapon_purchase_costs_only_ten_shards() -> void:
 	_save_state()
 	var p := FakePlayer.new()
 	add_child(p)
 	assert(Logic.SHARD_COST_WEAPON == 10 and Logic.weapon_shard_cost() == 10, "silah 10 parçacık")
 	GameManager.weapon_shards = 25
 	assert(Logic.buy_weapon(p, "yay"), "25 parçacıkla ilk silah alınır")
-	assert(GameManager.weapon_shards == 15 and GameManager.gold == 100000 - 30, "10 parçacık + 30 altın düşer: %d / %d" % [GameManager.weapon_shards, GameManager.gold])
+	assert(GameManager.weapon_shards == 15 and GameManager.gold == 100000, "yalnız 10 parçacık düşer: %d / %d" % [GameManager.weapon_shards, GameManager.gold])
 	assert(Logic.buy_weapon(p, "tufek"), "ikinci silah (15 parçacık)")
-	assert(GameManager.weapon_shards == 5 and GameManager.gold == 100000 - 60)
+	assert(GameManager.weapon_shards == 5 and GameManager.gold == 100000)
 	var gold: int = GameManager.gold
 	assert(Logic.weapon_block_reason(p, "dagger") == "Silah parçacığı yetersiz (5/10)", "sebep: %s" % Logic.weapon_block_reason(p, "dagger"))
 	assert(not Logic.can_buy_weapon(p, "dagger") and not Logic.buy_weapon(p, "dagger"), "parçacık yetmeyince altın bol olsa da alınmaz")
@@ -191,7 +185,7 @@ func test_selling_a_weapon_refunds_seventy_percent_of_the_shards_spent() -> void
 	var entry: Dictionary = GameManager.owned_weapons[1]
 	assert(int(entry["shards_spent"]) == 10 and EnchantDefs.sell_refund_shards(entry) == 7, "10 parçacık harcandı -> %%70 = 7: %s" % str(entry))
 	assert(EnchantDefs.sell_refund_shards(GameManager.owned_weapons[0]) == 0, "defteri olmayan (başlangıç/eski kayıt) silah 0 iade")
-	assert(EnchantDefs.sell_refund_shards({"key": "x", "level": 1}) == 0 and EnchantDefs.sell_refund_gold({"spent": 30}) == 21, "oran: 30 altın -> 21")
+	assert(EnchantDefs.sell_refund_shards({"key": "x", "level": 1}) == 0 and EnchantDefs.sell_refund_gold({"spent": 30}) == 21, "oran: eski kayıttaki 30 altın -> 21")
 	## Envanter yolu.
 	var panel: Control = InventoryPanelScene.instantiate()
 	panel.player = p
@@ -204,7 +198,7 @@ func test_selling_a_weapon_refunds_seventy_percent_of_the_shards_spent() -> void
 	panel._do_sell_weapon_equip(1)
 	assert(GameManager.owned_weapons.size() == 1, "silah satıldı")
 	assert(GameManager.weapon_shards == shards + 7, "envanterden satış 7 parçacık geri verir: %d -> %d" % [shards, GameManager.weapon_shards])
-	assert(GameManager.gold == gold + 21, "altın iadesi aynen: %d" % (GameManager.gold - gold))
+	assert(GameManager.gold == gold, "altın harcanmadı, altın iadesi yok: %d" % (GameManager.gold - gold))
 	assert(GameManager.weapon_shards == 100 - 10 + 7, "net kayıp 3 parçacık")
 	panel.free()
 	## Geliştirmeler sekmesi yolu + efsun geliştirmeleri de deftere girer (yay: Üçlü Ok, geliştirme 5 parçacık).
@@ -252,21 +246,22 @@ func test_weapon_purchase_rollback_refunds_shards_too() -> void:
 	_restore_state()
 
 
-func test_shield_type_needs_no_shards_but_each_shield_upgrade_needs_one() -> void:
+func test_shield_type_and_each_shield_upgrade_cost_two_shards() -> void:
 	_save_state()
 	var p := FakePlayer.new()
 	add_child(p)
 	GameManager.weapon_shards = 0
-	assert(Logic.entry_shard_cost("weapon") == 10 and Logic.entry_shard_cost("shield") == 0 and Logic.entry_shard_cost("upgrade") == 1,
-		"kalkan türü parçacıksız, kalkan geliştirmesi 1 parçacık (kullanıcı 2026-10-10)")
-	assert(Logic.buy_shield(p, "shield_savas"), "kalkan türü parçacıksız alınır")
-	assert(GameManager.weapon_shards == 0, "kalkan türü parçacığa dokunmaz")
-	assert(Logic.upgrade_block_reason(0) == "Silah parçacığı yetersiz (0/1)", "parçacıksız geliştirme alınamaz: %s" % Logic.upgrade_block_reason(0))
+	assert(Logic.entry_shard_cost("weapon") == 10 and Logic.entry_shard_cost("shield") == 2 and Logic.entry_shard_cost("upgrade") == 2,
+		"mana kalkanı türü ve geliştirmesi 2 parçacık (kullanıcı 2026-11-30)")
+	assert(not Logic.buy_shield(p, "shield_savas") and GameManager.shield_enchant == "", "parçacıksız kalkan türü alınamaz")
+	GameManager.weapon_shards = 2
+	assert(Logic.buy_shield(p, "shield_savas") and GameManager.weapon_shards == 0, "kalkan türü 2 parçacık harcar")
+	assert(Logic.upgrade_block_reason(0) == "Silah parçacığı yetersiz (0/2)", "parçacıksız geliştirme alınamaz: %s" % Logic.upgrade_block_reason(0))
 	var gold: int = GameManager.gold
 	assert(not Logic.buy_upgrade(p, 0) and GameManager.gold == gold and Logic.upgrade_count(0) == 0, "başarısız alım hiçbir şeyi değiştirmez")
-	GameManager.weapon_shards = 2
-	assert(Logic.buy_upgrade(p, 0) and GameManager.weapon_shards == 1, "geliştirme 1 parçacık harcar: %d" % GameManager.weapon_shards)
-	assert(Logic.buy_upgrade(p, 0) and GameManager.weapon_shards == 0, "ikinci geliştirme de 1 parçacık")
+	GameManager.weapon_shards = 4
+	assert(Logic.buy_upgrade(p, 0) and GameManager.weapon_shards == 2, "geliştirme 2 parçacık harcar: %d" % GameManager.weapon_shards)
+	assert(Logic.buy_upgrade(p, 0) and GameManager.weapon_shards == 0, "ikinci geliştirme de 2 parçacık")
 	assert(not Logic.can_buy_upgrade(0), "parçacık bitti")
 	assert(Logic.shard_shortfall_reason(0) == "" and Logic.shard_shortfall_reason(5) == "Silah parçacığı yetersiz (0/5)")
 	p.free()
@@ -275,16 +270,16 @@ func test_shield_type_needs_no_shards_but_each_shield_upgrade_needs_one() -> voi
 
 # ------------------------------------------------------------------ kurallar: kalkan
 
-func test_shield_types_cost_250_and_lock_after_the_first_pick() -> void:
+func test_shield_types_cost_only_shards_and_lock_after_the_first_pick() -> void:
 	_save_state()
 	var p := FakePlayer.new()
 	add_child(p)
-	assert(Logic.SHIELD_PRICE == 250 and Logic.shield_price() == 250, "kalkan 250 altın")
+	GameManager.gold = 0
 	assert(Logic.shield_keys() == ShieldEnchantDefs.ENCHANT_KEYS, "3 tür: Savaş/Enerji/Kale")
 	assert(Logic.upgrade_block_reason(0) == "Önce bir mana kalkanı türü al", "tür yokken geliştirme alınamaz")
 	assert(Logic.upgrade_lines().is_empty())
 	assert(Logic.buy_shield(p, "shield_kale"), "Kale kalkanı alınabilmeli")
-	assert(GameManager.gold == 100000 - 250 and GameManager.shield_enchant == "shield_kale", "250 düşer, tür yazılır")
+	assert(GameManager.gold == 0 and GameManager.shield_enchant == "shield_kale", "altın istemez, tür yazılır")
 	assert(p.cards == [{"type": "shield_pick", "slot": -1, "id": "shield_kale"}], "efsun kartıyla aynı yol: apply_enchant_choice")
 	assert(GameManager.shield_enchant_ups.size() == 3, "Kale'nin 3 geliştirme sayacı kurulmalı")
 	assert(Logic.shield_block_reason("shield_kale") == "Bu mana kalkanı sende")
@@ -296,17 +291,17 @@ func test_shield_types_cost_250_and_lock_after_the_first_pick() -> void:
 	_restore_state()
 
 
-func test_shield_upgrades_escalate_in_price_and_respect_limits() -> void:
+func test_shield_upgrades_cost_only_shards_and_respect_limits() -> void:
 	_save_state()
 	var p := FakePlayer.new()
 	add_child(p)
 	assert(Logic.buy_shield(p, "shield_savas"))
 	## Savaş: satır 0 sınırsız (+60 kalkan +2 yenilenme), satır 1 limit 8 (+60 kalkan +%3 soğurma).
 	assert(Logic.upgrade_lines().size() == 2 and Logic.upgrade_limit(0) == 0 and Logic.upgrade_limit(1) == 8)
-	assert(Logic.upgrade_price(0) == Logic.UPGRADE_BASE_PRICE, "ilk geliştirme taban fiyat")
+	GameManager.gold = 0
 	var before: Dictionary = ShieldEnchantDefs.stats()
 	assert(Logic.buy_upgrade(p, 0))
-	assert(Logic.upgrade_count(0) == 1 and Logic.upgrade_price(0) == Logic.UPGRADE_BASE_PRICE + Logic.UPGRADE_PRICE_STEP, "fiyat her alımda artar")
+	assert(Logic.upgrade_count(0) == 1 and GameManager.gold == 0, "geliştirme altın istemez")
 	assert(float(ShieldEnchantDefs.stats()["power"]) == float(before["power"]) + 60.0, "kalkan statı artmalı")
 	assert(p.cards.back() == {"type": "shield_up", "slot": -1, "index": 0}, "geliştirme kartı efsunla aynı yolda")
 	for i in range(5):
@@ -318,26 +313,14 @@ func test_shield_upgrades_escalate_in_price_and_respect_limits() -> void:
 	var gold: int = GameManager.gold
 	assert(not Logic.buy_upgrade(p, 1) and GameManager.gold == gold, "limit dolunca alım yok")
 	assert(Logic.upgrade_block_reason(7) == "Bilinmeyen geliştirme")
-	GameManager.gold = 10
-	assert(not Logic.can_buy_upgrade(0), "yetersiz altın")
-	## Yenilenme oyunda işleyen değerle (x SHIELD_REGEN_SPEED_MULT 1,3) gösterilir: Savaş geliştirmesi +1.5 -> +1.95, Kale tabanı 7 -> 9.1.
-	var up_regen: String = Logic._num(1.5 * GameManager.SHIELD_REGEN_SPEED_MULT)
+	GameManager.weapon_shards = 0
+	assert(not Logic.can_buy_upgrade(0), "yetersiz parçacık")
+	## Yenilenme oyunda işleyen değerle (x SHIELD_REGEN_SPEED_MULT 1,3) gösterilir: Savaş geliştirmesi +2 -> +2.6, Kale tabanı 7 -> 9.1.
+	var up_regen: String = Logic._num(2.0 * GameManager.SHIELD_REGEN_SPEED_MULT)
 	assert(Logic.upgrade_effect_text(0) == "+60 Mana Kalkanı\n+%s Yenilenme/sn" % up_regen, "etki metni: %s" % Logic.upgrade_effect_text(0))
 	assert(Logic.upgrade_effect_text(1) == "+60 Mana Kalkanı\n+3% Soğurma", "etki metni 2: %s" % Logic.upgrade_effect_text(1))
 	assert(Logic.shield_summary("shield_kale") == "200 mana kalkanı · %75 soğurma · 9.1/sn", "özet: %s" % Logic.shield_summary("shield_kale"))
 	p.free()
-	_restore_state()
-
-
-func test_shop_discount_applies_to_everything() -> void:
-	_save_state()
-	var saved: Variant = GameManager.get("shop_discount_percent") if "shop_discount_percent" in GameManager else null
-	var base_weapon: int = Logic.weapon_price(3)
-	var base_shield: int = Logic.shield_price()
-	assert(GameManager.apply_shop_discount(100) <= 100, "indirim fonksiyonu fiyatı artırmaz")
-	assert(base_weapon <= ShopPanel.LATER_WEAPON_COST and base_shield <= Logic.SHIELD_PRICE, "indirimsiz üst sınır")
-	if saved != null:
-		GameManager.set("shop_discount_percent", saved)
 	_restore_state()
 
 
@@ -361,17 +344,15 @@ func test_screen_lists_every_weapon_and_buys_through_the_rules() -> void:
 	var seen: Dictionary = {}
 	for r in screen._rows:
 		seen[str(r["entry"]["key"])] = true
-		assert(screen._entry_can_buy(r["entry"]), "altın varken alınabilir: %s" % r["entry"]["key"])
-		assert(str(r["price"].text) == "30", "ilk silah fiyatı 30: %s" % r["price"].text)
+		assert(screen._entry_can_buy(r["entry"]), "parçacık varken alınabilir: %s" % r["entry"]["key"])
+		assert(str(r["price"].text) == "10", "silah bedeli 10 parçacık: %s" % r["price"].text)
 	assert(seen.size() == Logic.WeaponCatalogScript.KEYS.size(), "plakalar hepsi FARKLI silah olmalı")
 	assert(screen._status_label.text == "Silah yuvası 0/5", "durum: %s" % screen._status_label.text)
 	var first: Dictionary = screen._rows[0]["entry"]
 	screen._on_buy_pressed(first)
 	assert(GameManager.owned_weapons.size() == 1 and str(GameManager.owned_weapons[0]["key"]) == str(first["key"]), "AL silahı vermeli")
 	assert(screen._status_label.text == "Silah yuvası 1/5")
-	assert(str(screen._rows[1]["price"].text) == "30", "ikinci silah de 30")
 	screen._on_buy_pressed(screen._rows[1]["entry"])
-	assert(str(screen._rows[2]["price"].text) == "80", "üçüncü silah 80: %s" % screen._rows[2]["price"].text)
 	for i in range(2, 5):
 		screen._on_buy_pressed(screen._rows[i]["entry"])
 	assert(GameManager.owned_weapons.size() == 5)
@@ -422,7 +403,7 @@ func test_screen_shows_shard_counter_cost_and_disables_buy_when_short() -> void:
 	var screen: CanvasLayer = await _open_screen(p)
 	assert(screen._shard_label != null and screen._shard_label.text == "9", "sayaç 9: %s" % screen._shard_label.text)
 	for r in screen._rows:
-		assert(str(r["shard_cost"].text) == "10", "her silahın parçacık maliyeti 10")
+		assert(str(r["price"].text) == "10", "her silahın parçacık maliyeti 10")
 		assert(not screen._entry_can_buy(r["entry"]), "9 parçacıkla alınamaz (altın bol): %s" % r["entry"]["key"])
 	screen._select(screen._rows[0]["entry"])
 	## 2026-10-16 Örs Vitrini: GEREKENLER satırı "10 / 9" (gereken / sende).
@@ -439,10 +420,10 @@ func test_screen_shows_shard_counter_cost_and_disables_buy_when_short() -> void:
 	assert(screen._shard_label.text == "0", "harcayınca sayaç düşer: %s" % screen._shard_label.text)
 	for r in screen._rows:
 		assert(not screen._entry_can_buy(r["entry"]), "parçacık bitince hiçbiri alınamaz")
-	## Kalkan sekmesi: parçacık maliyeti satırı gizli (0), AL parçacıksız açık.
+	## Kalkan sekmesi: tür bedeli 2 parçacık, parçacık yokken AL kapalı.
 	screen._show_tab(screen.Tab.SHIELDS)
 	for r in screen._rows:
-		assert(not (r["shard_row"] as Control).visible and screen._entry_can_buy(r["entry"]), "kalkan türleri parçacıksız")
+		assert(str(r["price"].text) == "2" and not screen._entry_can_buy(r["entry"]), "kalkan türü 2 parçacık")
 	screen._on_close_pressed()
 	p.free()
 	_restore_state()
@@ -456,7 +437,7 @@ func test_screen_shield_tab_flow_and_upgrade_rows() -> void:
 	screen._show_tab(screen.Tab.SHIELDS)
 	assert(screen._rows.size() == 3, "tür yokken 3 kalkan plakası, bulunan: %d" % screen._rows.size())
 	for r in screen._rows:
-		assert(str(r["price"].text) == "250" and screen._entry_can_buy(r["entry"]), "250 altın, alınabilir")
+		assert(str(r["price"].text) == "2" and screen._entry_can_buy(r["entry"]), "2 parçacık, alınabilir")
 	var kale: Dictionary = {}
 	for r in screen._rows:
 		if str(r["entry"]["key"]) == "shield_kale":
@@ -477,7 +458,7 @@ func test_screen_shield_tab_flow_and_upgrade_rows() -> void:
 				assert(str(r["price"].text) == "SENDE" and not screen._entry_can_buy(r["entry"]), "alınan tür 'SENDE'")
 		else:
 			upgrades += 1
-			assert(screen._entry_can_buy(r["entry"]) and str(r["price"].text) == "100", "geliştirme 100 altın")
+			assert(screen._entry_can_buy(r["entry"]) and str(r["price"].text) == "2", "geliştirme 2 parçacık")
 	assert(locked == 2 and upgrades == 3, "2 kilitli tür + 3 geliştirme")
 	assert(str(screen._selected.get("type")) == "upgrade", "seçim ilk geliştirmeye geçmeli")
 	screen._on_buy_pressed(screen._selected)
@@ -486,7 +467,7 @@ func test_screen_shield_tab_flow_and_upgrade_rows() -> void:
 	for r in screen._rows:
 		if str(r["entry"]["type"]) == "upgrade" and int(r["entry"]["index"]) == 0:
 			up_row = r
-	assert(str(up_row["price"].text) == "125", "ikinci alım fiyatı 125: %s" % up_row["price"].text)
+	assert(str(up_row["price"].text) == "2", "ikinci alım da 2 parçacık: %s" % up_row["price"].text)
 	assert("(1/∞)" in str(up_row["sub"].text), "sınırsız satırda sayaç 1/∞: %s" % up_row["sub"].text)
 	screen._on_close_pressed()
 	p.free()

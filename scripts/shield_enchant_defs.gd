@@ -21,16 +21,16 @@ const CARD_TIER := 3 ## Epik (mor) - sadece kart rengi
 
 const TYPES := {
 	"shield_standart": {
-		"name": "Standart Mana Kalkanı",
+		"name": "Mana", ## madde 852 (kullanıcı 2026-11-30): adı yalnız "Mana" - diğerlerinden ayrılır, TAB ile AÇILMAZ (bkz. can_toggle)
 		"power": 150.0, "absorption": 0.65, "regen": 10.0, "delay": 8.0, "always_regen": false,
 	},
 	"shield_savas": {
 		"name": "Savaş Mana Kalkanı",
-		"power": 160.0, "absorption": 0.60, "regen": 4.0, "delay": 0.0, "always_regen": true,
+		"power": 170.0, "absorption": 0.60, "regen": 5.0, "delay": 0.0, "always_regen": true,
 		"desc": "Savaştayken bile yenilenir, hasar alınca beklemez (son 3 sn içinde hasar aldıysan yarı hızda).",
 		"color": Color(0.95, 0.3, 0.3),
 		"upgrades": [
-			{"limit": 0, "power": 60.0, "regen": 1.5},
+			{"limit": 0, "power": 60.0, "regen": 2.0},
 			{"limit": 8, "power": 60.0, "absorption": 0.03},
 		],
 	},
@@ -83,6 +83,13 @@ static func owned_type() -> String:
 	if GameManager.shield_enchant != "":
 		return GameManager.shield_enchant
 	return STANDART if GameManager.shield_standart_level > 0 else ""
+
+
+## MANA KALKANI AÇ/KAPA (madde 842/852, değişti: madde 878): oyun başındaki "Mana" (Standart) dahil sahip olunan her kalkan TAB ile açılır
+## ve oyun KORUMA AÇIK başlar (main.gd _grant_starting_shield). Hiç kalkan yoksa basınca karakterin üstünde "MANA KALKANIN YOK"
+## (player.gd toggle_mana_shield). Yetenek bedeli yine mana havuzundan (item_shield_*) ödenir.
+static func can_toggle() -> bool:
+	return owned_type() != ""
 
 
 ## Türün GÖRSEL anahtarı (EFFECT_OF): tanınmayan / boş anahtar olduğu gibi döner.

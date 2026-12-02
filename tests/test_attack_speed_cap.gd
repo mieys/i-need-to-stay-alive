@@ -95,7 +95,7 @@ func test_other_ap_changes_are_preserved_when_overflow_ends() -> void:
 	_cleanup()
 
 
-## Elara pasifi (2026-10-12 denge; 2026-10-13 sınır %30): gerçekten +%bonus hız (aralık 1/(1+bonus)) ve sınır aşımı -> saldırı gücü dönüşümüne GİRMEZ.
+## Elara pasifi (2026-10-12 denge; 2026-11-30 sınır %40): gerçekten +%bonus hız (aralık 1/(1+bonus)) ve sınır aşımı -> saldırı gücü dönüşümüne GİRMEZ.
 func test_elara_passive_is_true_fifty_percent_and_not_in_overflow() -> void:
 	var p: Node = _make_player()
 	var saved: int = GameManager.selected_character
@@ -103,9 +103,9 @@ func test_elara_passive_is_true_fifty_percent_and_not_in_overflow() -> void:
 	GameManager.selected_character = 11 ## Elara Q (Gerçek Hasar; dash'ler E'de)
 	GameManager.selected_char_id = 8 ## pasif kimliği roster'dan okunur
 	p.level = 50
-	assert(absf(p._elara_passive_fire_rate_mult() - 1.0 / 1.3) < 0.0001, "50. seviyede sınır +%%30: aralık çarpanı 1/1,3 olmalı: %f" % p._elara_passive_fire_rate_mult())
-	p.level = 30
-	assert(absf(p._elara_passive_fire_rate_mult() - 1.0 / 1.3) < 0.0001, "30. seviyede sınıra dayanır")
+	assert(absf(p._elara_passive_fire_rate_mult() - 1.0 / 1.4) < 0.0001, "50. seviyede sınır +%%40: aralık çarpanı 1/1,4 olmalı: %f" % p._elara_passive_fire_rate_mult())
+	p.level = 40
+	assert(absf(p._elara_passive_fire_rate_mult() - 1.0 / 1.4) < 0.0001, "40. seviyede sınıra dayanır")
 	p.level = 20
 	assert(absf(p._elara_passive_fire_rate_mult() - 1.0 / 1.2) < 0.0001, "20. seviyede +%20")
 	## Kartlar tavanın 20 puan altında, pasif (+%30) sınırı aşırır: gösterilen hız tavanda durur ama taşma (kart/eşya kaynaklı) 0 kalır.

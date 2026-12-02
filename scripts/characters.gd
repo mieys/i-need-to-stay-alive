@@ -128,8 +128,8 @@ const DEFS := {
 		"skill_icon": "res://assets/skills/oakley_ari_suru_icon.png",
 		"skill2": 10,
 		"skill2_name": "Sarmaşıklar",
-		"skill2_desc": "TEMEL: Yakındaki yaratıklara doğru ilerleyen 3 sarmaşık yaratır (6sn). İsabet eden yaratığı 4sn yere sabitler (hareket edemez, saldırabilir) ve saldırı gücünün %60'ı kadar hasar verir. Bosslar sabitlenmez, bunun yerine %30 yavaşlar. (16sn bekleme)",
-		"skill2_short_desc": "TEMEL: Yaratıklara 3 sarmaşık salar; isabet edeni 4sn yere sabitler ve saldırı gücünün %60'ı kadar hasar verir.",
+		"skill2_desc": "TEMEL: Yakındaki yaratıklara doğru ilerleyen 3 sarmaşık yaratır (6sn). İsabet eden yaratığı 4sn yere sabitler (hareket edemez, saldırabilir) ve saldırı gücünün %40'ı kadar hasar verir (aynı hedef bir kullanımda yalnız 1 kez hasar alır). Bosslar sabitlenmez, bunun yerine %30 yavaşlar. (16sn bekleme)",
+		"skill2_short_desc": "TEMEL: Yaratıklara 3 sarmaşık salar; isabet edeni 4sn yere sabitler ve saldırı gücünün %40'ı kadar hasar verir (hedef başına 1 kez).",
 		"skill2_icon": "res://assets/skills/oakley_sarmasik_icon.png",
 		## DÜZELTME (kullanıcı isteği: "Yeni R yeteneği ise canı en az olan
 		## arkadaşına koruyucu bir büyü yapar...") - bkz. player.gd
@@ -186,20 +186,24 @@ const DEFS := {
 		## eski Vahşi Hız id 21 kalktı); R aynı kalkan (id 9) ama köpek gerektirmez, yıldırım temalı; pasif YENİ (Yıldırım Hızı).
 		## Sayılar scripts/matthew_lightning.gd'de; ikonlar tools/gen_matthew_lightning_fx.py (eski köpek/pati/tilki ikonları duruyor).
 		"skill_name": "Şimşek Hücumu",
-		"skill_desc": "YETENEK: Görüş alanındaki en yakın 6 düşmana sırayla şimşek çaktırır, her biri saldırı gücünün %110'u kadar hasar verir. (10sn bekleme)",
-		"skill_short_desc": "YETENEK: En yakın 6 düşmana sırayla şimşek çaktırır, her biri saldırı gücünün %110'u kadar hasar verir.",
+		"skill_desc": "YETENEK: Görüş alanındaki en yakın 6 düşmana sırayla yıldırım hızıyla atılıp vurursun, her vuruş saldırı gücünün %110'u kadar hasar verir; sonra başladığın yere dönersin. Atılırken hasar almazsın. (10sn bekleme)",
+		"skill_short_desc": "YETENEK: En yakın 6 düşmana sırayla atılıp vurursun (her biri saldırı gücünün %110'u), sonra geri dönersin; atılırken hasar almazsın.",
 		"skill_icon": "res://assets/skills/matthew_simsek_hucumu_icon.png",
 		"skill2": 50,
 		"skill2_name": "Elektrik Topu",
-		"skill2_desc": "TEMEL: 3 saniye boyunca elektrik topuna dönüşürsün: dokunulmaz olursun, silahların içe çekilir ve %20 toplam hareket hızı kazanırsın. Değdiğin yaratık saldırı gücünün %200'ü kadar hasar alıp fırlar; fırlayan yaratık başka bir yaratığa çarparsa o da aynı hasarı alır. (20sn bekleme)",
+		## Madde 787 2. tur (kullanıcı seçimi): sabit %20 hız kalktı -> her çarpma 1 sn +%5 toplam hareket hızı (en çok %25).
+		"skill2_desc": "TEMEL: 3 saniye boyunca elektrik topuna dönüşürsün: dokunulmaz olursun ve silahların içe çekilir. Değdiğin yaratık saldırı gücünün %200'ü kadar hasar alıp fırlar; fırlayan yaratık başka bir yaratığa çarparsa o da aynı hasarı alır. Her çarpma 1 saniyeliğine %5 toplam hareket hızı verir (en fazla %25). (20sn bekleme)",
 		"skill2_short_desc": "TEMEL: 3sn dokunulmaz bir elektrik topuna dönüşürsün; çarptığın yaratıklar saldırı gücünün %200'ü kadar hasar alıp fırlar.",
 		"skill2_icon": "res://assets/skills/matthew_elektrik_topu_icon.png",
 		"skill3": 9,
-		"skill3_name": "Yıldırım Kalkanı",
-		"skill3_desc": "ULTİ: 15sn süren yıldırımdan bir mana kalkanı çemberi kurar. Kalkan saldırı gücünün %1000'i kadar hasarı emer. Kırılınca ya da süre dolunca patlar: çevresindeki yaratıklara saldırı gücünün %400'ü + kalkanın emdiği hasarın %25'i kadar hasar verip onları iter. Kalkan açıkken Şimşek Hücumu ve pasifin çalışmaya devam eder. (120sn bekleme)",
-		"skill3_short_desc": "ULTİ: 15sn saldırı gücünün %1000'i kadar hasar emen bir yıldırım kalkanı kurar; kırılınca ya da süre bitince patlar.",
+		## Madde 787 (2026-11-19): eski "Yıldırım Kalkanı" artık kalkan DEĞİL ("artık kalkan veren bir skill değil") -> Plazma Yükü:
+		## 15 sn hareketle şarj biriktirir (patlama %400 -> tam şarjda %700 SG), R'ye tekrar basınca ya da süre sonunda patlar.
+		"skill3_name": "Plazma Yükü",
+		## 2. tur (2026-11-19): ulti açıkken %20 toplam hareket hızı, şarj TAVANSIZ ve gidilen yoldan (taban hızla 1 sn'lik yol = +%20 SG).
+		"skill3_desc": "ULTİ: 15 saniye boyunca bedenin yıldırımla dolar: gözlerin sarı parlar, %20 toplam hareket hızı kazanırsın ve attığın her adım sınırsız şarj biriktirir (taban hızla her saniyelik yol saldırı gücünün %20'si kadar; ne kadar hızlı ve uzağa gidersen o kadar büyür); şarj arttıkça bedenin plazmaya döner. R'ye tekrar basarak istediğin an patlayabilirsin, yoksa süre dolunca kendiliğinden patlarsın: çevrendeki yaratıklara saldırı gücünün %400'ü + biriken şarj kadar hasar verip onları itersin. (120sn bekleme)",
+		"skill3_short_desc": "ULTİ: 15sn %20 hızlanırsın, gittiğin yol sınırsız şarj biriktirir; R'ye tekrar basınca ya da süre bitince patlarsın.",
 		"skill3_icon": "res://assets/skills/matthew_yildirim_kalkani_icon.png",
-		"passive": "Yıldırım Hızı: hareket ettiğin her saniye %1 hareket hızı kazanırsın (en fazla %15); durunca bonus 5 saniyede söner. Her kaynaktan kazandığın toplam hareket hızının her %1'i sana %0,5 saldırı hızı verir (toplam saldırı hızı sınırı %600). Arkanda 1 saniye süren bir yıldırım izi bırakırsın. Tam hızda iz güçlenir: değdiği yaratığı 1 saniye sersemletir ve saldırı gücünün %80'i kadar hasar verir.",
+		"passive": "Yıldırım Hızı: hareket ettiğin her saniye %1 hareket hızı kazanırsın (en fazla %15); durunca bonus 5 saniyede söner. Her kaynaktan kazandığın toplam hareket hızının her %1'i sana %0,5 saldırı hızı verir (toplam saldırı hızı sınırı %600). Koşarken arkanda hızınla uzayan hayalet bir iz bırakırsın. Tam hızda iz güçlenir: değdiği yaratığı 1 saniye sersemletir ve saldırı gücünün %80'i kadar hasar verir.",
 		"passive_short_desc": "Yıldırım Hızı: Hareket ettikçe hız kazanırsın (en fazla %15) ve hız saldırı hızı da verir; tam hızdaki izin yaratıkları sersemletir.",
 		"passive_icon": "res://assets/skills/matthew_yildirim_hizi_icon.png",
 		"frames": "res://assets/characters/matthew_frames.tres",
@@ -274,6 +278,12 @@ const DEFS := {
 			"res://assets/skills/buyucu_skill_arcane_lanet_icon.png",
 			"res://assets/skills/buyucu_skill_hortum_icon.png",
 		],
+		## Karakter seçiminde Q satırına tıklayınca E/R satırları öbür seti gösterir (lobby_select_desktop.gd _set_view). Ad / ikon / metin
+		## Set 2 için buradan: "<yuva>_b_name" (Set 1'inki "<yuva>_name"), "<yuva>_variation_icons[1]", skill2/3_desc + _short_desc'in
+		## "2) ..." satırı (bkz. set_part). Oyun içi HUD bunları OKUMAZ (hud.gd varyasyon adını player.gd'den alır).
+		"skill_set_count": 2,
+		"skill2_b_name": "Hortum (Set 2/2)",
+		"skill3_b_name": "Meteor Patlaması (Set 2/2)",
 		## Kullanıcı isteği (rework #2 devamı): eski Hortum/Meteor Patlaması
 		## varyasyonları artık YENİ 3. yetenek (R) slotuna taşındı - bkz.
 		## player.gd _buyucu_try_activate_variation_r/BUYUCU_SET_R_VARIATIONS.
@@ -318,7 +328,7 @@ const DEFS := {
 		"projectile_rotation_offset": -2.3999243,
 	},
 	5: {
-		"name": "Kestrel",
+		"name": "Felix", ## 2026-11-19: "Kestrel" -> "Felix" (kullanıcı kararı; yalnız görünen ad, id 5 / dosya adları aynı)
 		"title_name": "Gölge Şahin", ## lakap: seçim ekranında adın altında (madde 623; eski unvan "Assasin Çocuk")
 		## DÜZELTME (kullanıcı isteği: "Assasin çocuğun R si ile Q skillinin
 		## yerini değiştir") - Talon'un "R ile Q'nun yerini değiştir" isteğiyle
@@ -347,8 +357,8 @@ const DEFS := {
 		"skill_name": "Gölge Adımı",
 		## 2026-09-30 (yetenek evrimleri): "artık 3 yük yerine 2 yüke sahip çünkü geliştirmelere eklenecek" (evrim "Üçüncü Hamle").
 		## Aynı gün: "dash yeteneğinin bekleme süresini de 10 saniyeye düşür" - yük başına 12 -> 10 sn; 2026-10-08: 10 -> 8 sn (ASSASIN_DASH2_RECHARGE_TIME).
-		"skill_desc": "YETENEK: 2 saniye odaklanıp yavaşça kaybolur, sonra 6 saniye boyunca görünmez olur ve yaratıkların içinden geçebilir. (60sn bekleme)",
-		"skill_short_desc": "YETENEK: 2sn odaklanıp kaybolur; 6sn görünmez olur ve yaratıkların içinden geçer.",
+		"skill_desc": "YETENEK: 2 saniye odaklanıp yavaşça kaybolur, sonra 16 saniye boyunca görünmez olur ve yaratıkların içinden geçebilir. Görünmezken mana kalkanı saniyede %1 azalır ve yenilenmez. (60sn bekleme)",
+		"skill_short_desc": "YETENEK: 2sn odaklanıp kaybolur; 16sn görünmez olur, yaratıkların içinden geçer; kalkan saniyede %1 erir.",
 		"skill_icon": "res://assets/skills/assasin_golge_adimi_icon.png",
 		"skill2": 5,
 		"skill2_name": "Şahin Hamlesi",
@@ -372,7 +382,8 @@ const DEFS := {
 		"skill3_desc": "ULTİ: Görüş alanındaki yaratıklara sırayla hızla çarpar, en fazla 15 kez; her çarpış saldırı gücünün %450'si kadar hasar verir (saniyede yaklaşık 4,5 çarpış). Vurulmamış yaratık kalmazsa (tek yaratık olsa bile) aynı yaratıklara tekrar saldırır. Bitince kullandığı konuma geri döner. (18sn bekleme)",
 		"skill3_short_desc": "ULTİ: Görüşteki yaratıklara 15 kez hızla çarpar (her biri saldırı gücünün %450'si), sonra yerine döner.",
 		"skill3_icon": "res://assets/skills/assasin_golge_hucumu_icon.png", ## madde 421: anahtar eksikti (seçim ekranında boş kare, HUD'da yedek şekil)
-		"passive": "Bıçak Uzmanlığı: yetenek kullanımından sonraki 3 saniye boyunca garantili kritik vurur.",
+		"passive": "Bıçak Uzmanlığı: her yetenek kullanımından sonraki 3 saniye boyunca +%30 kritik şansı ve +%15 hareket hızı kazanır, birimlerin içinden geçebilir.", ## madde 770 rework (2026-11-16): eski "garantili kritik" kalktı
+		"passive_short_desc": "Bıçak Uzmanlığı: Yetenekten sonra 3 sn +%30 kritik, +%15 hız; birimlerin içinden geçer.",
 		"passive_icon": "res://assets/skills/assasin_passive_icon.png",
 		"frames": "res://assets/characters/assasin_frames.tres",
 		"portrait": "res://assets/characters/assasin_portrait.png",
@@ -400,8 +411,8 @@ const DEFS := {
 		"skill_icon": "res://assets/skills/sovalye_kiskirtma_icon.png",
 		"skill2": 29,
 		"skill2_name": "Koruma Bariyeri",
-		"skill2_desc": "TEMEL: Yakındaki dostların etrafında 15sn boyunca dönen bir bariyer oluşturur, aldıkları hasarın %30'unu kendine yansıtır (kendi mana kalkanından geçer). Dost çok uzaklaşırsa bariyeri kaybolur. Canı %25'in altındayken yansıtmaz. (54sn bekleme)",
-		"skill2_short_desc": "TEMEL: 15sn yakındaki dostların aldığı hasarın %30'unu kendi üstüne alır.",
+		"skill2_desc": "TEMEL: Yakındaki dostların etrafında 15sn boyunca dönen bir bariyer oluşturur, aldıkları hasarın %30'unu kendine yansıtır (kendi mana kalkanından geçer). Aktifken kendin %30 daha az hasar alırsın. Dost çok uzaklaşırsa bariyeri kaybolur. Canı %25'in altındayken yansıtmaz. (54sn bekleme)",
+		"skill2_short_desc": "TEMEL: 15sn yakındaki dostların aldığı hasarın %30'unu kendi üstüne alır; aktifken sen %30 az hasar alırsın.",
 		## Kullanıcı isteği (2026-09-25): ikonu yoktu - tools/gen_sovalye_icons.py.
 		"skill2_icon": "res://assets/skills/sovalye_koruma_bariyeri_icon.png",
 		## Kullanıcı bildirimi: "bazı karakterlerin pasifi oyun içindeyken
@@ -454,7 +465,7 @@ const DEFS := {
 		"skill_name": "Gerçek Hasar",
 		## 2026-09-25: hız %100 (azalan) -> %50 SABİT; sıvışma hâlâ azalarak (bkz. player.gd ELARA_EVASION_SPEED_PERCENT).
 		## 2026-09-28 yetenek evrimleri: sıvışma "Rüzgar Adımı" evrimine geçti, hız %50 -> %30.
-		"skill_desc": "YETENEK: 6 saniye boyunca saldırı hızın, normal saldırı hızının %30'u kadar artar. (20sn bekleme)",
+		"skill_desc": "YETENEK: 6 saniye boyunca saldırı hızın, normal saldırı hızının %30'u kadar artar. Basınca şarjörler anında dolar ve silahlar hemen ateşler. (20sn bekleme)",
 		## Kullanıcı isteği (2026-09-24): Elara + Korsan'ın TÜM yetenek ikonları 48x48 piksel sanat olarak yeniden
 		## çizildi (tools/gen_elara_korsan_icons.py) - Q'nun (Sıvışma) daha önce hiç ikonu yoktu (vektör yedeğine
 		## düşüyordu), artık kanatlı çizme ikonu var.
@@ -469,9 +480,9 @@ const DEFS := {
 		"skill2_icon": "res://assets/skills/elara_sivisma_icon.png",
 		"skill3": 31,
 		"skill3_name": "Çift Tetik",
-		"skill3_desc": "ULTİ: 15 saniye boyunca saldırılar 2 kez tetiklenir ama %60 hasar verir. (100sn bekleme)",
+		"skill3_desc": "ULTİ: 15 saniye boyunca saldırılar 2 kez tetiklenir ama %70 hasar verir. Basınca şarjörler anında dolar ve silahlar hemen ateşler. (100sn bekleme)",
 		"skill3_icon": "res://assets/skills/elara_cift_tetik_icon.png",
-		"passive": "Seviye başına %1 saldırı hızı kazanır. (En fazla %30)",
+		"passive": "Seviye başına %1 saldırı hızı kazanır. (En fazla %40)",
 		"passive_icon": "res://assets/skills/elara_passive_icon.png",
 		"frames": "res://assets/characters/elara_frames.tres",
 		"portrait": "res://assets/characters/elara_portrait.png",
@@ -633,7 +644,7 @@ const DEFS := {
 		## (eski "always_walk" kaldırıldı: yeni sayfalarda gerçek "run" klibi var)
 	},
 	11: {
-		"name": "Corvina",
+		"name": "Morgana",
 		"title_name": "Kemik Kraliçesi", ## lakap: seçim ekranında adın altında (madde 623; eski unvan "Necromancer")
 		## Kullanıcı isteği (beni oku.txt): Pasif yakında ölen her düşmandan
 		## ruh biriktirir (bkz. player.gd on_enemy_killed/_necro_gain_soul).
@@ -725,7 +736,7 @@ const DEFS := {
 		## (player.gd SHAMAN_ATTACK_TOTEM_MAX_CHARGES, _skill_shaman_attack_totem).
 		"skill": 27,
 		"skill_name": "Saldırı Totemi",
-		"skill_desc": "YETENEK: Bulunduğun konuma bir totem diker. Totem 30sn boyunca düzenli olarak en yakın düşmana ateş eder (saldırı gücü ve saldırı hızı senin statlarının %150'si kadardır). 2 yük birikebilir, her yük ayrı ayrı yenilenir. (yük başına 20sn bekleme)",
+		"skill_desc": "YETENEK: Bulunduğun konuma bir totem diker. Totem 30sn boyunca düzenli olarak en yakın düşmana ateş eder (saldırı gücü ve saldırı hızı senin statlarının %100'ü kadardır). 2 yük birikebilir, her yük ayrı ayrı yenilenir. (yük başına 20sn bekleme)",
 		"skill_short_desc": "YETENEK: 30sn en yakın düşmana ateş eden bir saldırı totemi diker (2 yük).",
 		"skill_icon": "res://assets/skills/shaman_saldiri_totemi_icon.png",
 		"skill2": 26,
@@ -767,18 +778,18 @@ const DEFS := {
 		"run_speed_ratio": 1.15,
 	},
 	13: {
-		"name": "Nox",
+		"name": "Damian", ## 2026-11-19: "Nox" -> "Damian" (kullanıcı kararı; yalnız görünen ad, id 13 / dosya adları aynı)
 		"title_name": "Gece Yavrusu", ## lakap: seçim ekranında adın altında (madde 623; eski unvan "Vampir Çocuk")
 		## Kullanıcı isteği: yeni karakter Vampir Çocuk - yetenekleri kalkan YERİNE CAN harcar
 		## (2026-10-01: Q diğer karakterler gibi KALKAN harcıyordu, 2026-10-06'dan beri Q hiçbir bedel ödemez; E maksimum canın %4'ü,
-		## R aktifken her saniye %2,5'i, bkz. player.gd VAMPIR_*). Skill id'leri: Q=40 (Kan Emme, SKILL_TIMING[40]), E=41 (Yarasa
-		## Formu, SKILL2_TIMING[41]), R=42 (Kan Yarasaları, SKILL3_TIMING[42], basılıp
-		## kapatılan toggle).
+		## R bedelsiz (madde 858), bkz. player.gd VAMPIR_*). Skill id'leri: Q=40 (Kan Emme, SKILL_TIMING[40]), E=41 (Yarasa
+		## Formu, SKILL2_TIMING[41]), R=42 (Kan Yarasaları, SKILL3_TIMING[42], 20 sn aktif
+		## + 90 sn bekleme, elle kapatılamaz - madde 857).
 		## Görsel: assets/characters/vampir/ (tools/gen_vampir_assets.py + gen_vampir_frames.py).
 		"skill": 40,
 		"skill_name": "Kan Emme",
-		"skill_desc": "YETENEK: Yakınındaki en yakın 4 düşmanın kanını emip kendine çeker, her birine saldırı gücünün %130'u kadar hasar verir. (6sn bekleme)",
-		"skill_short_desc": "YETENEK: En yakın 4 düşmanın kanını emer, her birine saldırı gücünün %130'u kadar hasar verir.",
+		"skill_desc": "YETENEK: Yakınındaki en yakın 4 düşmanın kanını emip kendine çeker, her birine saldırı gücünün %130'u kadar hasar verir. Her kullanımda maksimum canın kalıcı olarak 1 artar. (6sn bekleme)",
+		"skill_short_desc": "YETENEK: En yakın 4 düşmanın kanını emer, her birine saldırı gücünün %130'u kadar hasar verir. Her kullanım kalıcı +1 maksimum can verir.",
 		"skill_icon": "res://assets/skills/vampir_kan_emme_icon.png",
 		"skill2": 41,
 		"skill2_name": "Yarasa Formu",
@@ -787,8 +798,8 @@ const DEFS := {
 		"skill2_icon": "res://assets/skills/vampir_yarasa_formu_icon.png",
 		"skill3": 42,
 		"skill3_name": "Kan Yarasaları",
-		"skill3_desc": "ULTİ (BASILIP KAPATILABİLİR): Açıkken her saniye maksimum canının %2,5'ini harcar. Yakınındaki yaratıklara 3 küçük yarasa gönderir; yarasalar vurup saldırı gücünün %60'ı kadar hasar verir ve sana geri döner (hızları saldırı hızınla artar). Yarasalar her döndüğünde saldırı gücünün %4'ü kadar can yenilenir.",
-		"skill3_short_desc": "ULTİ (AÇ/KAPA): Açıkken saniyede canının %2,5'ini harcar; 3 yarasa yaratıklara saldırır, dönüşte seni iyileştirir.",
+		"skill3_desc": "ULTİ: 20sn boyunca aktif kalır, elle kapatılamaz. Yakınındaki yaratıklara 3 küçük yarasa gönderir; yarasalar vurup saldırı gücünün %60'ı kadar hasar verir ve sana geri döner (hızları saldırı hızınla artar). Yarasalar her döndüğünde saldırı gücünün %4'ü kadar can yenilenir. (90sn bekleme)",
+		"skill3_short_desc": "ULTİ: 20sn boyunca 3 yarasa yaratıklara saldırır, dönüşte seni iyileştirir.",
 		"skill3_icon": "res://assets/skills/vampir_kan_yarasalari_icon.png",
 		"passive": "Kan Emme: %1 can emme kazanır (verdiği hasarın %1'i kadar can yenilenir) ve her 1 saldırı gücü için 1 maksimum can kazanır.",
 		"passive_short_desc": "Kan Emme: %1 can emme kazanır; her 1 saldırı gücü 1 maksimum can verir.",
@@ -935,21 +946,50 @@ const MAIN_WEAPON := {
 ## Tek kaynak: player.gd _ready (oyun) + MenuKit.make_stats_grid (seçim ekranı) ikisi de buradan okur. Listede olmayan id -> ortak taban.
 const BASE_STATS_DEFAULT := {"hp": 100.0, "speed": BASE_MOVE_SPEED, "ap": 10.0}
 const BASE_STATS := {
+	## 2026-11-19 (kullanıcı, docs/balans/level_basi_stat_ince_ayar.html): Can / SG yeniden ayarlandı (hız aynı); seviye başı artış LEVEL_GAINS'te.
 	1: {"hp": 110.0, "speed": 252.0, "ap": 16.0},  ## Talon
-	2: {"hp": 100.0, "speed": 252.0, "ap": 11.0},  ## Oakley
-	3: {"hp": 90.0, "speed": 265.0, "ap": 10.0},   ## Matthew
-	4: {"hp": 80.0, "speed": 245.0, "ap": 12.0}, ## Büyücü Kız
+	2: {"hp": 95.0, "speed": 252.0, "ap": 8.0},    ## Oakley
+	3: {"hp": 90.0, "speed": 265.0, "ap": 14.0},   ## Matthew
+	4: {"hp": 80.0, "speed": 245.0, "ap": 17.0}, ## Büyücü Kız
 	5: {"hp": 95.0, "speed": 260.0, "ap": 14.0},  ## Assasin Çocuk
-	7: {"hp": 150.0, "speed": 238.0, "ap": 8.0},   ## Şovalye Adam
-	8: {"hp": 85.0, "speed": 252.0, "ap": 10.0},  ## Elara
-	9: {"hp": 110.0, "speed": 252.0, "ap": 12.0},  ## Korsan
-	10: {"hp": 90.0, "speed": 252.0, "ap": 12.0},  ## Melek
-	11: {"hp": 85.0, "speed": 248.0, "ap": 12.0},  ## Necromancer
-	12: {"hp": 100.0, "speed": 245.0, "ap": 11.0}, ## Shaman
-	13: {"hp": 80.0, "speed": 258.0, "ap": 12.0},  ## Vampir Çocuk (pasif: 1 SG = 1 maks can)
-	14: {"hp": 90.0, "speed": 245.0, "ap": 12.0}, ## Suriyeli Hadime
+	7: {"hp": 130.0, "speed": 238.0, "ap": 8.0},   ## Şovalye Adam
+	8: {"hp": 90.0, "speed": 252.0, "ap": 18.0},  ## Elara
+	9: {"hp": 110.0, "speed": 252.0, "ap": 17.0},  ## Korsan
+	10: {"hp": 95.0, "speed": 252.0, "ap": 15.0},  ## Melek
+	11: {"hp": 85.0, "speed": 248.0, "ap": 18.0},  ## Necromancer
+	12: {"hp": 100.0, "speed": 245.0, "ap": 12.0}, ## Shaman
+	13: {"hp": 95.0, "speed": 258.0, "ap": 13.0},  ## Vampir Çocuk (pasif: 1 SG = 1 maks can)
+	14: {"hp": 90.0, "speed": 245.0, "ap": 16.0}, ## Suriyeli Hadime
 	15: {"hp": 95.0, "speed": 258.0, "ap": 10.0},  ## Cadı
 }
+
+
+## KARAKTER BAŞINA SEVİYE ARTIŞI (2026-11-19, kullanıcı: "her karakterin kendine özgü level başına stat artış sistemi" + can yenilenmesi dahil;
+## docs/balans/level_basi_stat_ince_ayar.html): takım her seviye atladığında (2. seviyeden itibaren, 11+ dilimi YOK - her seviye aynı) oyuncu
+## "hp" kadar maks can (+ aynı kadar can), "ap" kadar saldırı gücü ve "regen" kadar can yenilenmesi STATI kazanır (5 sn'de +N; BASE_HEALTH_REGEN_STAT ile
+## aynı birim, player.gd heal_regen_card_bonus'a eklenir). Eski ortak standart: 2-10. seviyeler +15 can / +2 SG, 11+ +15 can / +1 SG, yenilenme yok.
+## Tek kaynak: player.gd on_team_leveled_up. Listede olmayan id -> LEVEL_GAINS_DEFAULT. Vampir'de her SG ayrıca 1 maks can verir (pasif).
+const LEVEL_GAINS_DEFAULT := {"hp": 15.0, "ap": 1.5, "regen": 0.1}
+const LEVEL_GAINS := {
+	1: {"hp": 15.0, "ap": 1.4, "regen": 0.1},   ## Talon
+	2: {"hp": 15.0, "ap": 1.0, "regen": 0.3},   ## Oakley
+	3: {"hp": 13.0, "ap": 1.4, "regen": 0.2},   ## Matthew
+	4: {"hp": 10.0, "ap": 1.8, "regen": 0.3},   ## Büyücü Kız
+	5: {"hp": 12.0, "ap": 2.0, "regen": 0.1},   ## Assasin Çocuk
+	7: {"hp": 18.0, "ap": 1.0, "regen": 0.5},   ## Şovalye Adam
+	8: {"hp": 10.0, "ap": 2.8, "regen": 0.1},   ## Elara
+	9: {"hp": 18.0, "ap": 1.0, "regen": 0.4},   ## Korsan (30 altın = +1 SG pasifi ayrıca)
+	10: {"hp": 12.0, "ap": 1.4, "regen": 0.1},  ## Melek
+	11: {"hp": 12.0, "ap": 1.3, "regen": 0.3},  ## Necromancer
+	12: {"hp": 16.0, "ap": 1.5, "regen": 0.2},  ## Shaman
+	13: {"hp": 10.0, "ap": 1.8, "regen": 0.2},  ## Vampir Çocuk (SG başına +1 maks can ayrıca)
+	14: {"hp": 12.0, "ap": 2.0, "regen": 0.3},  ## Suriyeli Hadime
+	15: {"hp": 14.0, "ap": 1.4, "regen": 0.2},  ## Cadı
+}
+
+
+static func get_level_gains(char_id: int) -> Dictionary:
+	return LEVEL_GAINS.get(char_id, LEVEL_GAINS_DEFAULT)
 
 
 static func get_base_stats(char_id: int) -> Dictionary:
@@ -964,14 +1004,14 @@ const STAT_BARS := {
 	2: [5, 5, 2, 8],   ## Oakley: arı / sarmaşık, Hayat Ağacı iyileştirmesi, çiçek
 	3: [7, 4, 9, 2],   ## Matthew: en hızlı (265), şimşek hücumu, yıldırım kalkanı
 	4: [9, 3, 3, 2],   ## Lyra: büyücü, 80 can
-	5: [9, 3, 9, 1],   ## Kestrel: suikastçı, kritik, iki hamle
+	5: [9, 3, 9, 1],   ## Felix (eski Kestrel): suikastçı, kritik, iki hamle
 	7: [3, 10, 2, 7],  ## Aldric: 150 can, kışkırtma, bariyer / baloncuk
 	8: [8, 3, 7, 1],   ## Elara: nişancı, Sıvışma
 	9: [10, 2, 2, 3],   ## Flint: bombalar, 110 can
 	10: [2, 4, 1, 10], ## Seraphine: can basma, kalkan yenileme
-	11: [9, 2, 1, 4],  ## Corvina: kemik savaşçı / okçu ordusu
+	11: [9, 2, 1, 4],  ## Morgana: kemik savaşçı / okçu ordusu
 	12: [6, 6, 3, 7],  ## Ulric: totemler, golem
-	13: [7, 5, 6, 2],  ## Nox: can emme, yarasa formu
+	13: [7, 5, 6, 2],  ## Damian (eski Nox): can emme, yarasa formu
 	14: [9, 3, 2, 4],  ## Hadime: lanetler, hayalet dirilişi
 	15: [4, 4, 6, 7],  ## Hazel: zehir, süpürge, iksirler
 }
@@ -993,7 +1033,7 @@ const SIGNATURE_STATS := {
 	4: {"stat": "shield_regen", "value": 1.8},    ## Büyücü Kız: Kalkan Yenilenmesi +1,8/sn
 	5: {"stat": "crit_damage", "value": 0.12},    ## Assasin Çocuk: Kritik Hasar +%12
 	7: {"stat": "shield_amount", "value": 0.12},  ## Şovalye Adam: Kalkan Miktarı +%12
-	8: {"stat": "atk_speed", "value": 0.10},      ## Elara: Saldırı Hızı +%10
+	8: {"stat": "atk_speed", "value": 0.12},      ## Elara: Saldırı Hızı +%12
 	9: {"stat": "discount", "value": 0.05},       ## Korsan: Fiyat İndirimi %5
 	10: {"stat": "heal_power", "value": 0.08},    ## Melek: İyileştirme ve Kalkan Gücü +%8
 	11: {"stat": "shield_pen", "value": 0.06},    ## Necromancer: Kalkan Delme +%6
@@ -1035,6 +1075,34 @@ static func long_desc(def: Dictionary, key: String) -> String:
 static func short_desc(def: Dictionary, key: String) -> String:
 	var s: String = str(def.get(key + "_short_desc", ""))
 	return s if s != "" else long_desc(def, key)
+
+
+## SETLİ KARAKTER (Lyra; karakter seçiminde Q'ya tıklayınca öbür set görünür): E / R metni "BAŞLIK:\n1) ...\n2) ..." biçimindedir (her dilde,
+## çeviri de satırları korur - tests/test_lyra_set_preview.gd). Set sayısı; setsiz karakter 0.
+static func set_count(def: Dictionary) -> int:
+	return int(def.get("skill_set_count", 0))
+
+
+## "1) ..." / "2) ..." satırlarından set_idx'incisi (0 tabanlı), "N) " öneki atılmış; biçim uymazsa "" (çağıran tam metne düşer).
+static func set_part(text: String, set_idx: int) -> String:
+	var lines: PackedStringArray = text.split("\n")
+	if set_idx < 0 or set_idx + 1 >= lines.size():
+		return ""
+	var re := RegEx.new()
+	re.compile("^\\s*\\d+\\)\\s*")
+	return re.sub(lines[set_idx + 1], "").strip_edges()
+
+
+## Setli yuvanın (skill2 / skill3) set_idx'inci setteki adı ve ikon yolu. Set 1 adı "<yuva>_name", ötekiler "<yuva>_b_name".
+static func set_slot_name(def: Dictionary, key: String, set_idx: int) -> String:
+	if set_idx > 0 and def.has(key + "_b_name"):
+		return str(def[key + "_b_name"])
+	return str(def.get(key + "_name", ""))
+
+
+static func set_slot_icon(def: Dictionary, key: String, set_idx: int) -> String:
+	var icons: Array = def.get(key + "_variation_icons", [])
+	return str(icons[set_idx]) if set_idx >= 0 and set_idx < icons.size() else str(def.get(key + "_icon", ""))
 
 
 ## Kullanıcı isteği (2026-09-24): "karakterlerin q yeteneği 1. levelde e yeteneği 5. levelde R yetenekleri ise 10.

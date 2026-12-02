@@ -188,7 +188,7 @@ func test_debug_spawns_the_whole_trio_once_with_real_k10_stats() -> void:
 	want.sort()
 	assert(ids == want, "Kılıç + Ok + Büyü: %s" % str(ids))
 	for b: Node in bosses:
-		assert(b.get("is_boss") == true and float(b.max_health) == 140000.0 and float(b.item_shield_max) == 180000.0, "K10 kardeş statı")
+		assert(b.get("is_boss") == true and float(b.max_health) == 105000.0 and float(b.item_shield_max) == 135000.0, "K10 kardeş statı (madde 868)")
 		b.call("_init_abilities") ## oyunda ilk karede kurulur (enemy.gd); burada kare beklemeden
 		assert(b.is_in_group("kardes_boss"), "kardeş kiti kuruldu (öfke / imza devri)")
 		assert((b as Node2D).global_position.distance_to(Vector2(500, 500)) >= 159.0, "oyuncunun dibinde değil")

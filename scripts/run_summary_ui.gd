@@ -103,19 +103,34 @@ static func record_value_text(key: String, summary: Dictionary) -> String:
 	return ""
 
 
+## "+850 Ustalık Puanı · Seviye 12 (+1)" (Ruh Ağacı, madde 888). Seviye şimdiki toplamdan; atlanan = bu koşudan önceki seviyeyle fark.
+static func mastery_text(gained: int) -> String:
+	var mu: GDScript = load("res://scripts/meta_upgrades.gd") as GDScript
+	var xp: int = int(MetaProgressScript.mastery_xp())
+	var lv: int = int(mu.call("level_for_xp", xp))
+	var up: int = lv - int(mu.call("level_for_xp", maxi(0, xp - gained)))
+	var t: String = Loc.t("+%d Ustalık Puanı · Seviye %d") % [gained, lv]
+	if up > 0:
+		t += Loc.t(" (+%d seviye, Ruh Ağacı'nda puan seni bekliyor)") % up
+	return t
+
+
 ## "YENİ REKOR" + "BAŞARIM" satırları. results = {"records": [...], "achievements": [...]}; ikisi de boşsa null döner.
 static func extras_box(results: Dictionary, summary: Dictionary) -> VBoxContainer:
 	var records: Array = results.get("records", [])
 	var achievements: Array = results.get("achievements", [])
 	var shards: int = int(results.get("shards", 0))
+	var mastery: int = int(results.get("mastery", 0)) ## Ruh Ağacı Ustalık Puanı (madde 888)
 	var run_keys: Dictionary = GameManager.run_keys ## bu koşuda kazanılan harita anahtarları (madde 605)
-	if records.is_empty() and achievements.is_empty() and shards <= 0 and run_keys.is_empty():
+	if records.is_empty() and achievements.is_empty() and shards <= 0 and mastery <= 0 and run_keys.is_empty():
 		return null
 	var box := VBoxContainer.new()
 	box.name = "ExtrasBox"
 	box.add_theme_constant_override("separation", 4)
 	if shards > 0:
 		_add_line(box, Loc.t("+%d %s (Ruh Mağazası'nda kullan)") % [shards, MetaProgressScript.CURRENCY_NAME], UIKit.C_GOLD)
+	if mastery > 0:
+		_add_line(box, mastery_text(mastery), UIKit.C_GOLD)
 	for map_id: String in KeyIconScript.IDS:
 		var kn: int = int(run_keys.get(map_id, 0))
 		if kn > 0:

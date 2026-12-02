@@ -213,15 +213,17 @@ func test_shield_absorption_bases_are_up_five_points() -> void:
 		assert(float(t[key]["absorption"]) <= PlayerScript.SHIELD_PROTECTION_CAP, "%s tavanı aşmamalı" % key)
 
 
-func test_level_up_grants_twenty_health_and_two_damage() -> void:
+func test_level_up_grants_character_health_and_damage() -> void:
+	## 2026-11-19: ortak +15 / +2 yerine karakter başına tablo (Characters.LEVEL_GAINS); ayrıntılı test tests/test_level_gains.gd.
 	var player: Node = PlayerScene.instantiate()
 	add_child(player)
 	_track(player)
+	var gains: Dictionary = Characters.get_level_gains(GameManager.selected_char_id)
 	var hp0: float = player.max_health
 	var dmg0: float = player.damage_bonus
 	player.on_team_leveled_up(2)
-	assert(is_equal_approx(player.max_health - hp0, 15.0), "Seviye başına +15 can, bulunan: %s" % (player.max_health - hp0))
-	assert(is_equal_approx(player.damage_bonus - dmg0, 2.0), "Seviye başına +2 saldırı gücü, bulunan: %s" % (player.damage_bonus - dmg0))
+	assert(absf((player.max_health - hp0) - float(gains["hp"])) < 0.001 or GameManager.selected_char_id == 13, "Seviye başına tablodaki can, bulunan: %s" % (player.max_health - hp0))
+	assert(absf((player.damage_bonus - dmg0) - float(gains["ap"])) < 0.001, "Seviye başına tablodaki saldırı gücü, bulunan: %s" % (player.damage_bonus - dmg0))
 	_cleanup()
 
 

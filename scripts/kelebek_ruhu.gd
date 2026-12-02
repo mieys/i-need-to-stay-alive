@@ -2,7 +2,7 @@ extends Node2D
 
 ## EVCİL HAYVAN "KELEBEK RUHU" (kullanıcı isteği 2026-10-12): pembe ışık küresi + 4 lila kanat. Sahibine +%10 saldırı hızı verir
 ## (player.gd pet_attack_speed) ve sahibin İLK silahının isabet ettiği düşmana minik pembe bir lazer atışı yapar: saldırı gücünün
-## (damage_bonus) %20'si kadar hasar; 2026-11-15'ten beri hedefin MEVCUT canının %6'sı (boss/elit %0,6), bkz. shot_damage. Sabitler pet_catalog.gd'de; isabet kancası player.gd _kelebek_on_weapon_hit.
+## (damage_bonus) %20'si kadar hasar; 2026-11-15'ten beri hedefin MEVCUT canının %6'sı (boss/elit %0,6), 2026-11-30'dan beri %8 ve tüm silahlar tetikler, bkz. shot_damage. Sabitler pet_catalog.gd'de; isabet kancası player.gd _kelebek_on_weapon_hit.
 ##
 ## Görsel: sahibin omuz hizasında, ARKA tarafında süzülür (yumuşak takip + 1 piksellik salınım), sahibi nereye bakıyorsa oraya bakar -
 ## 4 yön: fly_down / fly_up / fly_side (sol = flip_h); kareler tools/gen_kelebek_ruhu.py. Karakterin pikseliyle aynı doku yoğunluğu
@@ -114,7 +114,7 @@ func muzzle() -> Vector2:
 
 ## ---------------------------------------------------------------- sahibinin ekranı
 
-## player.gd _kelebek_on_weapon_hit: ilk silah bu yaratığa isabet etti.
+## player.gd _kelebek_on_weapon_hit: bir silah bu yaratığa isabet etti.
 func fire_at(target: Node2D) -> void:
 	if is_puppet or not is_instance_valid(target):
 		return
@@ -129,7 +129,7 @@ func fire_at(target: Node2D) -> void:
 		_broadcast(target.global_position, true)
 
 
-## Işın hedefe değdi (ilk karesi; ya da görsel sınırı doluydu): yaratık hâlâ canlıysa mevcut canının %6'sı (boss/elit %0,6) - 2026-11-15.
+## Işın hedefe değdi (ilk karesi; ya da görsel sınırı doluydu): yaratık hâlâ canlıysa shot_damage kadar hasar.
 func _deal(target: Node2D) -> void:
 	if is_puppet or not is_instance_valid(target) or target.get("is_dead") == true or not target.has_method("take_damage"):
 		return

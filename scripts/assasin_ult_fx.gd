@@ -9,9 +9,9 @@ extends RefCounted
 ##                 (fx_assasin_ult_streak.gd).
 ##  - spawn_cut:   hedefte uzun, ince, anında beliren ana kesik + çapraz ikinci kesik, ortadan ayrılıp kayar, ileri savrulan
 ##                 gölge kıymıkları (ult_cut) + rastgele bıçak sesi.
-##  - trigger_passive: PASİF "Bıçak Uzmanlığı" (3 sn garantili kritik) görseli - gövdeye bağlı assasin_passive_fx.gd düğümünü kurar
-##                 ya da yeniler (2026-10-16, "pasifin varlığı hiç belli olmuyor").
-## Sayfalar: tools/gen_assasin_ult_fx.py + tools/gen_assasin_passive_fx.py. Eski efektler (fx_assasin_dash.tscn arka iz, fx_assasin_shadow_hit.tscn çapraz
+##  - trigger_passive: PASİF "Bıçak Uzmanlığı" (3 sn +%30 kritik / +%15 hız / birimlerden geçme) görseli "Gölge Yankısı" - gövdeye bağlı
+##                 assasin_passive_fx.gd düğümünü kurar ya da yeniler (madde 183 -> 764).
+## Sayfalar: tools/gen_assasin_ult_fx.py (pasif sayfa kullanmaz: karakter karesinin silüet kopyaları). Eski efektler (fx_assasin_dash.tscn arka iz, fx_assasin_shadow_hit.tscn çapraz
 ## hilal) ultide artık kullanılmıyor; fx_assasin_dash.tscn Şahin Hamlesi'nde (Q) duruyor.
 
 const FlashScript: GDScript = preload("res://scripts/fx_assasin_ult_flash.gd")
@@ -73,7 +73,7 @@ static func spawn_cut(parent: Node, pos: Vector2, angle: float, flip: bool, soun
 		_play_sound(parent, pos, path, 0.0, randf_range(0.92, 1.1), 1200.0, 1.0)
 
 
-## Pasif görselini kur/yenile (body: yerel Player ya da uzak kukla; duration: garantili kritik süresi).
+## Pasif görselini kur/yenile (body: yerel Player ya da uzak kukla; duration: pasif süresi).
 static func trigger_passive(body: Node2D, duration: float) -> void:
 	if body == null or not is_instance_valid(body) or not body.is_inside_tree():
 		return
@@ -83,6 +83,15 @@ static func trigger_passive(body: Node2D, duration: float) -> void:
 		fx.name = PASSIVE_NODE
 		body.add_child(fx)
 	fx.call("refresh", duration)
+
+
+## Pasif görselini en fazla `t` sn'ye indir (yoksa bir şey yapmaz) - "Kesintisiz Uzmanlık" görünmezliği bitince (madde 775).
+static func cap_passive(body: Node2D, t: float) -> void:
+	if body == null or not is_instance_valid(body):
+		return
+	var fx: Node = body.get_node_or_null(PASSIVE_NODE)
+	if fx != null and not fx.is_queued_for_deletion():
+		fx.call("cap", t)
 
 
 static func _play_sound(parent: Node, pos: Vector2, path: String, volume_db: float, pitch: float, max_distance: float, attenuation: float) -> void:

@@ -39,14 +39,15 @@ const EXTRA_SHADERS: Array[String] = [
 	"res://shaders/assasin_ghost.gdshader",
 	"res://shaders/ruh_hali.gdshader", ## ruh hâli (madde 438) - ilk level ekranında derleme takılmasın
 	"res://shaders/zindan_zemin.gdshader", ## zindan haritası zemin taşları (madde 449)
-	"res://shaders/assasin_passive_outline.gdshader",
+	"res://shaders/assasin_passive_echo.gdshader", ## Assasin pasifi Gölge Yankısı (madde 770) - ilk yetenekte derleme takılmasın
+	"res://shaders/matthew_ghost_echo.gdshader", ## Matthew pasifi hayalet izi (madde 781) - ilk koşuda derleme takılmasın
 	"res://shaders/buz_donma_dip.gdshader", ## buz donma efektinin solan dibi (madde 544) - ilk donmada derleme takılmasın
 	"res://shaders/slime_buff_outline.gdshader", ## Minik Cadı büyüsü dış hattı (madde 523) - ilk büyüde derleme takılmasın
 	"res://shaders/hadime_cukur_palet.gdshader", ## Hadime Lanet Çukuru çöl/zindan renkleri (madde 556) - ilk çukurda derleme takılmasın
 	"res://shaders/melek_bond.gdshader",
 	"res://shaders/melek_halo_tint.gdshader",
 	"res://shaders/matthew_glow.gdshader",
-	"res://shaders/fx_pixel_glow.gdshader", ## hafif parıltı: Matthew şimşekleri + Büyücü Arcane Patlama (2026-11-16, fx_pixel_glow.gd)
+	"res://shaders/fx_pixel_glow.gdshader", ## hafif parıltı: Matthew şimşekleri + Büyücü Arcane Patlama (2026-11-16) + kullanıcının onayladığı tüm efektler (fx_glow_auto.gd, madde 806)
 	"res://shaders/matthew_fox_shield.gdshader",
 	"res://shaders/lightning_yellow.gdshader",
 	"res://shaders/mana_shield.gdshader",

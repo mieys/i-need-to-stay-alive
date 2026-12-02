@@ -262,6 +262,12 @@ func _player_count() -> int:
 
 ## Evin merkezinden BESIEGE_SPAWN_RING uzaklıkta, duvar/su/bina olmayan nokta.
 func besiege_spawn_point(center: Vector2) -> Vector2:
+	## Dört Köşe adası (madde 813): kuşatmacılar da denizden gelir - evin en yakın kıyısının açığında doğar, evin duvarına sudan yürür
+	if preload("res://scripts/map_profiles.gd").creatures_from_sea():
+		var spawner: Node = get_tree().current_scene.get_node_or_null("EnemySpawner") if get_tree().current_scene != null else null
+		if spawner != null and spawner.has_method("sea_spawn_point"):
+			return spawner.call("sea_spawn_point", center, BESIEGE_SPAWN_RING.x, BESIEGE_SPAWN_RING.y)
+		return Vector2.INF
 	for i in 16:
 		var p: Vector2 = center + Vector2.from_angle(randf() * TAU) * randf_range(BESIEGE_SPAWN_RING.x, BESIEGE_SPAWN_RING.y)
 		if not GameManager.is_position_blocked_by_walls(p):

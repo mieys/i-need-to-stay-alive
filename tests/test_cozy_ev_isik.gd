@@ -13,8 +13,16 @@ const PREVIEW_SOURCES: Dictionary = {
 	"somine": [Vector2(408, 96)],
 	"kazan_ocak": [Vector2(96, 116)], ## madde 313: kazan bir karo aşağı indi (gen_cozy_ev.py (5,5))
 	"mum": [Vector2(140, 78), Vector2(92, 142), Vector2(92, 238), Vector2(204, 78), Vector2(284, 78), Vector2(556, 78)],
-	"fener": [Vector2(368, 61), Vector2(448, 61)],
+	"fener": [], ## madde 803: şömine fenerleri kalktı
 	"lamba": [Vector2(150, 208), Vector2(470, 128), Vector2(598, 208)],
+}
+## B yerleşimi (madde 790, gen_cozy_ev.py --yerlesim b): mutfak 9 sütun (144 px) sağa, sol yatak odası 11 sütun (176 px) sola
+const PREVIEW_SOURCES_B: Dictionary = {
+	"somine": [Vector2(408, 96)],
+	"kazan_ocak": [Vector2(240, 116)],
+	"mum": [Vector2(284, 78), Vector2(236, 142), Vector2(236, 238), Vector2(28, 78), Vector2(108, 78), Vector2(556, 78)],
+	"fener": [], ## madde 803: şömine fenerleri kalktı
+	"lamba": [Vector2(294, 208), Vector2(470, 128), Vector2(598, 208)],
 }
 const DAY_TIME := 60.0
 const NIGHT_TIME := 450.0
@@ -55,8 +63,9 @@ func test_light_sources_sit_where_the_preview_put_them() -> void:
 		if not found.has(key):
 			found[key] = []
 		found[key].append((s["light"] as PointLight2D).position)
-	for key: String in PREVIEW_SOURCES:
-		var want: Array = PREVIEW_SOURCES[key]
+	var preview: Dictionary = PREVIEW_SOURCES_B if preload("res://scripts/house_interior.gd").EV_YERLESIMI_B else PREVIEW_SOURCES
+	for key: String in preview:
+		var want: Array = preview[key]
 		var got: Array = found.get(key, [])
 		assert(got.size() == want.size(), "%s sayısı %d (önizleme %d) - ev Tiled'da değiştiyse PREVIEW_SOURCES'ı güncelle" % [key, got.size(), want.size()])
 		for p: Vector2 in want:
@@ -96,12 +105,25 @@ func test_ambient_and_window_light_follow_day_and_night() -> void:
 	light.clock_override = NIGHT_TIME
 	light._process(0.016)
 	assert(light.darkness > 0.999, "gece karanlık 1")
-	assert(_close(light.ambient.color, Color(0.42, 0.37, 0.48)), "gece ortam rengi: %s" % str(light.ambient.color))
+	assert(_close(light.ambient.color, LightScript.AMBIENT_NIGHT), "gece ortam rengi: %s" % str(light.ambient.color))
 	assert(is_equal_approx(mum.energy, 0.85), "gece kaynak tam şiddet: %f" % mum.energy)
 	for d: Dictionary in light.window_day_lights():
 		assert(not (d["light"] as PointLight2D).enabled, "gece pencere yelpazesi kapalı")
 	for d: Dictionary in light.window_night_lights():
 		assert((d["light"] as PointLight2D).enabled and is_equal_approx((d["light"] as PointLight2D).energy, 0.45), "gece ay halesi")
+	## madde 792: pencere çerçevesi ışık alır (gündüz karosu ışıksız DEĞİL), cam iki ışıksız kardeş katmanda; gündüz camı geceleri saydam
+	var glass: Array[TileMapLayer] = light.window_glass_layers()
+	assert(glass.size() == 2, "gece + gündüz cam katmanı: %d" % glass.size())
+	for g: TileMapLayer in glass:
+		assert(g.get_parent() == w["house"]._interior_instance, "cam katmanı iç mekanın doğrudan çocuğu (TileMapLayer çocuğu modulate'i yok sayar)")
+		assert(g.get_used_cells().size() == 5, "5 kuzey penceresi: %d" % g.get_used_cells().size())
+	assert(glass[1].modulate.a < 0.001, "gece gündüz camı saydam")
+	light.clock_override = DAY_TIME
+	light._process(0.016)
+	assert(glass[1].modulate.a > 0.999, "gündüz camı gündüz tam")
+	var win_layer: TileMapLayer = glass[0].get_parent().get_child(glass[0].get_index() - 1)
+	var src := win_layer.tile_set.get_source(win_layer.get_cell_source_id(glass[0].get_used_cells()[0])) as TileSetAtlasSource
+	assert(src.get_tile_data(LightScript.WINDOW_DAY_ATLAS, 0).material == null, "gündüz pencere karosu (çerçeve) ışık alır")
 	_cleanup()
 
 
@@ -145,8 +167,12 @@ func test_light_giving_furniture_draws_unlit() -> void:
 	assert(checked.size() == 3, "mum + şömine + kazan karoları bulundu: %s" % str(checked.keys()))
 	for wd: Dictionary in house._windows:
 		var src := (wd["layer"] as TileMapLayer).tile_set.get_source(int(wd["sid"])) as TileSetAtlasSource
-		assert(src.get_tile_data(Vector2i(1, 0), 0).material != null, "gündüz camı ışıksız")
-		assert(src.get_tile_data(Vector2i(0, 0), 0).material == null, "gece camı ışık alır (ay halesi)")
+		## madde 792: pencere karosunun iki karesi de (kütük çerçeve) ışık alır; cam ayrı ışıksız katmanlarda
+		assert(src.get_tile_data(Vector2i(1, 0), 0).material == null, "gündüz pencere karosu ışık alır")
+		assert(src.get_tile_data(Vector2i(0, 0), 0).material == null, "gece pencere karosu ışık alır (ay halesi)")
+	for g: TileMapLayer in (w["light"] as CozyEvLight).window_glass_layers():
+		var gm := g.material as CanvasItemMaterial
+		assert(gm != null and gm.light_mode == CanvasItemMaterial.LIGHT_MODE_UNSHADED, "%s ışıksız (dışarının görüntüsü)" % g.name)
 	_cleanup()
 
 

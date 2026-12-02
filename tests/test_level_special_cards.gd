@@ -1,6 +1,6 @@
 extends Node
 
-## Madde 367: özel level kartları (takas + silah türü). Kartta yazan = uygulanan, zeminlerde bedava kazanç yok, ekranda tam 1 özel kart.
+## Madde 367: özel level kartları (takas). Kartta yazan = uygulanan, zeminlerde bedava kazanç yok, ekranda tam 1 özel kart.
 
 const PlayerScene: PackedScene = preload("res://scenes/player.tscn")
 const Special := preload("res://scripts/level_special_cards.gd")
@@ -15,8 +15,7 @@ func test_defs_are_well_formed() -> void:
 		assert(StatIconScript.ICON_PATHS.has(str(d["icon"])), "%s: simge ICON_PATHS'te olmalı (%s)" % [id, d["icon"]])
 		assert(Special.has_cost(id) and Special.STATS.has(Special.cost_stat(id)), "%s: her özel kartın bedeli tanımlı olmalı (madde 379)" % id)
 		assert(Special.gain_stat(id) != Special.cost_stat(id), "%s: kazanç ve bedel aynı stat olmamalı" % id)
-		if str(d["kind"]) != "trade":
-			assert(str(d.get("needs", "")) in ["melee", "ranged"], "%s: silah türü kartı bir tür istemeli" % id)
+		assert(str(d["kind"]) == "trade", "%s: özel havuzda yalnız takas kartı var (madde 866)" % id)
 
 
 func test_values_scale_by_tier_and_text_matches() -> void:
@@ -30,9 +29,6 @@ func test_values_scale_by_tier_and_text_matches() -> void:
 	assert(Special.cost_text("trade_glass", 1) == "-15 Azami Can", "bedel metni: %s" % Special.cost_text("trade_glass", 1))
 	assert(Special.gain_text("trade_trigger", 1) == "+%7", "yüzde metni: %s" % Special.gain_text("trade_trigger", 1))
 	assert(Special.cost_text("trade_trigger", 1) == "-%6 Mana Kalkanı", "yüzde bedel metni: %s" % Special.cost_text("trade_trigger", 1))
-	assert(Special.restriction_text("class_melee") == "yalnız yakın dövüş", "silah türü kısıt metni")
-	assert(Special.verb_text("class_melee", 1) == "-%4 Hareket Hızı", "silah türü kartının alt satırı artık bedel: %s" % Special.verb_text("class_melee", 1))
-	assert(Special.verb_text("class_ranged", 1) == "-9 Azami Can", "Nişancılık bedeli: %s" % Special.verb_text("class_ranged", 1))
 
 
 func test_trade_applies_exactly_what_the_card_says() -> void:
@@ -161,50 +157,23 @@ func test_new_trade_cards_are_withheld_at_floors_and_caps() -> void:
 	player.queue_free()
 
 
-func test_class_cards_need_a_weapon_of_that_class() -> void:
-	assert(not Special.available_ids(null).has("class_melee") and not Special.available_ids(null).has("class_ranged"),
-		"silahı olmayan oyuncuya silah türü kartı çıkmamalı")
+## Madde 866 (kullanıcı: "menzilli veya yakın dövüş hasarı arttıran level atlama kartlarını kaldır"): tek türlü kurguda da çıkmazlar.
+func test_weapon_class_damage_cards_are_removed() -> void:
+	for id in ["class_melee", "class_ranged"]:
+		assert(not Special.DEFS.has(id) and not Special.ORDER.has(id), "%s kaldırıldı" % id)
+	for stat in ["melee", "ranged"]:
+		assert(not Special.STATS.has(stat), "%s kazanç statı kaldırıldı" % stat)
 	var player: Node = PlayerScene.instantiate()
 	add_child(player)
-	var melee_w: Node = (PlayerScene.instantiate().WEAPON_SCENES_BY_KEY["dagger"] as PackedScene).instantiate()
-	player.add_child(melee_w)
-	player.owned_weapon_nodes.append(melee_w)
-	var avail: Array = Special.available_ids(player)
-	assert(avail.has("class_melee") and not avail.has("class_ranged"), "yalnız yakın dövüş silahı varken sadece Yakın Dövüş Ustalığı: %s" % [avail])
-	## Karma kurgu (bir yakın dövüş + bir menzilli): iki tür kartı da çıkmaz; yalnız menzilliye dönünce Nişancılık çıkar.
-	var ranged_w: Node = (player.WEAPON_SCENES_BY_KEY["tabanca"] as PackedScene).instantiate()
-	player.add_child(ranged_w)
-	player.owned_weapon_nodes.append(ranged_w)
-	avail = Special.available_ids(player)
-	assert(not avail.has("class_melee") and not avail.has("class_ranged"), "karma kurguda silah türü kartı çıkmamalı: %s" % [avail])
-	player.owned_weapon_nodes.erase(melee_w)
-	avail = Special.available_ids(player)
-	assert(avail.has("class_ranged") and not avail.has("class_melee"), "yalnız menzilli kurguda sadece Nişancılık: %s" % [avail])
-	player.owned_weapon_nodes.erase(ranged_w)
-	player.owned_weapon_nodes.append(melee_w)
-	player._apply_weapon_bonuses() ## silah hasarı sahibin saldırı gücünden gelir (taban 0): önce oyuncunun bonusunu silaha it
-	var before: float = melee_w.damage
-	assert(before > 0.0, "taban hasar hesaplanmalı: %s" % before)
-	player.apply_upgrade("class_melee", 1)
-	assert(is_equal_approx(player.melee_card_percent, 0.10), "melee_card_percent: %s" % player.melee_card_percent)
-	assert(is_equal_approx(melee_w.damage, before * 1.10), "yakın dövüş silahının hasarı x1,10: %s -> %s" % [before, melee_w.damage])
-	player.apply_upgrade("class_ranged", 1)
-	assert(is_equal_approx(melee_w.damage, before * 1.10), "menzilli kartı yakın dövüş silahını etkilememeli")
-	player.queue_free()
-
-
-func test_weapon_class_mult_scales_damage_only() -> void:
-	var player: Node = PlayerScene.instantiate()
-	add_child(player)
-	var w: Node = (player.WEAPON_SCENES_BY_KEY["tabanca"] as PackedScene).instantiate()
-	player.add_child(w)
-	w.set_damage_bonus(20.0) ## silah hasarı sahibin saldırı gücünden gelir (taban 0)
-	var before: float = w.damage
-	assert(before > 0.0, "taban hasar hesaplanmalı: %s" % before)
-	w.set_class_card_mult(1.30)
-	assert(is_equal_approx(w.damage, before * 1.30), "set_class_card_mult hasarı çarpmalı: %s -> %s" % [before, w.damage])
-	w.set_class_card_mult(1.0)
-	assert(is_equal_approx(w.damage, before), "1.0 hasarı geri getirmeli")
+	for key in ["dagger", "tabanca"]:
+		var w: Node = (player.WEAPON_SCENES_BY_KEY[key] as PackedScene).instantiate()
+		player.add_child(w)
+		player.owned_weapon_nodes.clear()
+		player.owned_weapon_nodes.append(w)
+		var avail: Array = Special.available_ids(player)
+		assert(not avail.is_empty(), "%s kurgusunda takas kartı çıkabilmeli" % key)
+		for id: String in avail:
+			assert(Special.is_trade(id), "%s kurgusunda yalnız takas çıkmalı: %s" % [key, id])
 	player.queue_free()
 
 
@@ -311,12 +280,12 @@ func test_blood_and_bulwark_follow_the_plain_card_tables() -> void:
 	assert(Special.gain_text("trade_blood", 1) == "+%3", "kart metni: %s" % Special.gain_text("trade_blood", 1))
 
 
-## ---- Madde 398: bedel yalnız büyük avantajlı kartlarda (takas + silah türü); düz stat kartları bedelsiz ----
+## ---- Madde 398: bedel yalnız büyük avantajlı kartlarda (takas); düz stat kartları bedelsiz ----
 
 const LevelUpScript := preload("res://scripts/level_up_screen.gd")
 
 
-## Havuzdaki (UPGRADES) HİÇBİR düz kartın bedeli yok; bedelli kartlar tam olarak özel kartlar (6 takas + 2 silah türü).
+## Havuzdaki (UPGRADES) HİÇBİR düz kartın bedeli yok; bedelli kartlar tam olarak özel (takas) kartları.
 func test_plain_cards_are_cost_free_and_only_special_cards_pay() -> void:
 	for u: Dictionary in LevelUpScript.UPGRADES:
 		var id: String = str(u["id"])
@@ -357,26 +326,12 @@ func test_plain_cards_stay_available_at_the_floor() -> void:
 	player.speed_card_percent = Special.MIN_SPEED_CARD
 	for id in ["max_health", "exp_gain", "lifesteal", "fire_rate", "shield_regen"]:
 		assert(Special.can_pay(id, player), "%s: hız zeminde bile düz kart çıkabilmeli" % id)
-	assert(not Special.can_pay("class_melee", player) and not Special.can_pay("trade_aegis", player), "hız zeminde: bedeli hız olan özel kartlar yine çıkmamalı")
+	assert(not Special.can_pay("trade_blood", player) and not Special.can_pay("trade_aegis", player), "hız zeminde: bedeli hız olan özel kartlar yine çıkmamalı")
 	player.max_health = 44.0
 	player.health = 44.0
 	for id in ["luck", "crit_chance"]:
 		assert(Special.can_pay(id, player), "%s: azami can zemine yakınken de düz kart çıkabilmeli" % id)
-	assert(not Special.can_pay("trade_glass", player) and not Special.can_pay("class_ranged", player), "azami can zemine yakın: can bedelli özel kartlar çıkmamalı")
-	player.queue_free()
-
-
-## Silah türü kartları da bedel öder: Yakın Dövüş -%4 hız, Nişancılık -9 can (madde 498).
-func test_class_cards_pay_their_cost() -> void:
-	var player: Node = PlayerScene.instantiate()
-	add_child(player)
-	player.max_health = 100.0
-	player.health = 100.0
-	var spd0: float = player.speed_card_percent
-	player.apply_upgrade("class_melee", 1)
-	assert(is_equal_approx(spd0 - player.speed_card_percent, 0.04), "Yakın Dövüş Ustalığı hız öder: %s" % (spd0 - player.speed_card_percent))
-	player.apply_upgrade("class_ranged", 2)
-	assert(is_equal_approx(player.max_health, 100.0 - Special.cost_value("class_ranged", 2)), "Nişancılık can öder: %s" % player.max_health)
+	assert(not Special.can_pay("trade_glass", player) and not Special.can_pay("trade_cloak", player), "azami can zemine yakın: can bedelli özel kartlar çıkmamalı")
 	player.queue_free()
 
 

@@ -190,7 +190,7 @@ func test_player_really_applies_the_new_size_offset_and_shadow() -> void:
 ## (gölgesi yine de tanımlı kalır).
 func test_vampir_size_change_was_reverted() -> void:
 	var def: Dictionary = Characters.get_def(13)
-	assert(str(def["name"]) == "Nox", "id 13 Nox olmalı, bulunan: %s" % str(def["name"]))
+	assert(str(def["name"]) == "Damian", "id 13 Damian olmalı, bulunan: %s" % str(def["name"]))
 	assert(absf(float(def["scale"].x) - 2.09797) < 0.001,
 		"Vampir ölçeği eski hâline dönmemiş: %s (beklenen 2.09797)" % def["scale"].x)
 	assert(def["offset"] == Vector2(0, 0),

@@ -196,7 +196,7 @@ func test_qf_explosion_hits_neighbours_for_half() -> void:
 	p.apply_skill_evolution("shaman_qf", true)
 	target.hits.clear()
 	t._tick()
-	var shot: float = 100.0 * 1.5
+	var shot: float = 100.0 * 1.0
 	assert(target.hits.size() == 1 and is_equal_approx(float(target.hits[0]), shot), "hedef tam hasar: %s" % str(target.hits))
 	assert(near.hits.size() == 1 and is_equal_approx(float(near.hits[0]), shot * 0.5), "Patlayan Alev: komşuya %%50: %s" % str(near.hits))
 	assert(bool(near.area_flags[0]), "alan hasarı sayılır")

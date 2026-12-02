@@ -27,7 +27,8 @@ const HEARTBEAT_INTERVAL_SEC := 1.0
 
 ## Sıra listesi: bağlı oyunların kimlikleri, katılım sırasıyla (host İLK). players: peer -> {name, char_id,...} (lobby_players),
 ## peer_uid: peer -> kalıcı kimlik, addr/eos: peer -> adres / Epic kimliği, order: kimliklerin kalıcı sırası, connected: bağlı oyun peer'leri.
-## Dönüş: [{"uid", "name", "addr", "eos", "char"}] - order'daki sırayla, sadece bağlı olanlar; order'da olmayan bağlı kimlikler sona eklenir.
+## Dönüş: [{"uid", "peer", "name", "addr", "eos", "char"}] - order'daki sırayla, sadece bağlı olanlar; order'da olmayan bağlı kimlikler sona eklenir.
+## "peer": eski host'taki peer id - yeni host kalp aynasını kimliğe bununla bağlar (madde 872).
 static func build_roster(players: Dictionary, peer_uid: Dictionary, addr: Dictionary, eos: Dictionary, order: Array, connected: Array) -> Array:
 	var by_uid: Dictionary = {}
 	for pid in connected:
@@ -35,8 +36,8 @@ static func build_roster(players: Dictionary, peer_uid: Dictionary, addr: Dictio
 		if uid == "":
 			continue
 		var info: Dictionary = players.get(int(pid), {})
-		by_uid[uid] = {"uid": uid, "name": str(info.get("name", "Oyuncu")), "addr": str(addr.get(int(pid), "")), "eos": str(eos.get(int(pid), "")),
-			"char": int(info.get("char_id", 1))}
+		by_uid[uid] = {"uid": uid, "peer": int(pid), "name": str(info.get("name", "Oyuncu")), "addr": str(addr.get(int(pid), "")),
+			"eos": str(eos.get(int(pid), "")), "char": int(info.get("char_id", 1))}
 	var out: Array = []
 	for uid in order:
 		if by_uid.has(str(uid)):

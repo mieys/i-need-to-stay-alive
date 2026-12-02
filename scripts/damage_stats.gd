@@ -77,7 +77,7 @@ const NAMES := {
 	"s:talon_dash": "Atılış", "s:talon_spin": "Dönen silahlar", "s:talon_ayna": "Ayna formu", "s:talon_pasif": "Güç yükleri",
 	"dot:ari_zehri": "Arı zehri", "s:oakley_sarmasik": "Sarmaşık",
 	"s:matthew_tilki_hucumu": "Tilki hücumu", "s:matthew_simsek_hucumu": "Şimşek", "s:matthew_elektrik_topu": "Elektrik topu",
-	"s:matthew_kubbe": "Kalkan patlaması", "s:matthew_kopek": "Köpek", "s:matthew_yildirim_izi": "Yıldırım izi",
+	"s:matthew_kubbe": "Plazma patlaması", "s:matthew_kopek": "Köpek", "s:matthew_yildirim_izi": "Yıldırım izi",
 	"s:kelebek_ruhu": "Kelebek lazeri", "s:evcil_kirpi": "Kirpi dikenleri", "s:evcil_peri": "Peri", "s:evcil_hayalet": "Hayalet örtüsü",
 	"s:buyucu_sekme": "Sekme", "s:buyucu_arcane_patlama": "Arcane patlama", "s:buyucu_kasirga": "Hortum", "s:buyucu_buz_nova": "Don Nova",
 	"s:buyucu_meteor": "Meteor", "s:buyucu_degisim": "Set değişimi",
@@ -129,6 +129,25 @@ static func source_name(src: String) -> String:
 	if src == "diger":
 		return "Etiketsiz"
 	return src.trim_prefix("s:").replace("_", " ").capitalize()
+
+
+## Bu koşuda karakterin yetenekleri (Q/E/R/pasif + evrim; evcil, eşya ve ruhani yetenek HARİÇ) silahlardan çok mu hasar verdi?
+## Level kartı ağırlığı için (level_up_screen.gd, madde 864). ABILITY_LEAD_MIN_DAMAGE altında henüz karar yok (koşu başı).
+const ABILITY_LEAD_MIN_DAMAGE := 2000.0
+
+static func ability_damage_leads(dealt: Dictionary = {}) -> bool:
+	if dealt.is_empty():
+		dealt = BalanceLogScript.dealt_snapshot()
+	var weapon: float = 0.0
+	var ability: float = 0.0
+	for src in dealt:
+		var s: String = str(src)
+		var dmg: float = float((dealt[src] as Array)[0])
+		if is_weapon(s):
+			weapon += dmg
+		elif s.begins_with("s:evo_") or ["q", "e", "r", "p"].has(slot_of(s)):
+			ability += dmg
+	return ability + weapon >= ABILITY_LEAD_MIN_DAMAGE and ability > weapon
 
 
 ## Sahip olunan (ya da satılmış) her silahın verdiği hasar, çoktan aza. Satır: {key, name, dmg, hits, crit, share}.
@@ -243,6 +262,7 @@ const UTIL_LABELS := {
 	"stun": "Sersemletilen yaratık", "mad": "Çıldırtılan yaratık",
 	"surge": "Güçlendirilmiş atış", "bombs": "Patlatılan bomba", "gold": "Kazanılan altın", "souls": "Toplanan ruh",
 	"summon": "Çağrılan", "reborn": "Diriltilen iskelet", "passenger": "Süpürgeye binen arkadaş", "flower": "Alınan çiçek",
+	"riposte": "Karşı darbe", "volley": "Üçlü atış", ## Morgana Q / E finalleri (2026-11-16)
 	## madde 531: ruhani yetenek / pasif / evcil sayaçları (Para, Savaş Şevki, kullanım sayıları)
 	"uses": "Kullanım", "discount": "Dükkan indirimiyle tasarruf (altın)", "profit": "Toplam kâr (altın)",
 	"ap": "Kazanılan kalıcı saldırı gücü", "execute": "İnfaz edilen düşman",
@@ -335,7 +355,10 @@ static func tooltip_bbcode(slot: String, ink: Dictionary) -> String:
 		lines.append(Loc.t("• Kalkan: [color=%s][b]%s[/b][/color]") % [c_sh, fmt(float(t["shield"]))])
 	if float(t.get("prevented", 0.0)) > 0.0:
 		lines.append(Loc.t("• Engellenen hasar: [color=%s][b]%s[/b][/color]") % [c_sh, fmt(float(t["prevented"]))])
-	lines.append_array(util_lines(t.get("util", {}), ink))
+	var util_rows: Dictionary = (t.get("util", {}) as Dictionary).duplicate()
+	if slot == SLOT_P:
+		util_rows.erase("souls") ## Morgana pasifi: toplam toplanan ruh yerine MEVCUT ruh (live_lines, kullanıcı isteği 2026-11-16)
+	lines.append_array(util_lines(util_rows, ink))
 	var live: PackedStringArray = live_lines(slot, ink)
 	if lines.is_empty():
 		if not live.is_empty():
@@ -373,6 +396,8 @@ static func live_lines(slot: String, ink: Dictionary) -> PackedStringArray:
 	var c_val: String = str(ink.get("value", "#9a6a10"))
 	var lbl := func(label: String, value: String) -> String:
 		return Loc.t("• Şu an: [color=%s][b]%s[/b][/color] %s") % [c_val, Loc.pct(value), Loc.t(label)]
+	if GameManager.selected_char_id == 11 and p.has_method("get_necro_souls"): ## Morgana: harcanmamış ruh (iskelet çağırınca düşer)
+		out.append(lbl.call("ruh", str(int(p.call("get_necro_souls")))))
 	match int(Characters.get_def(GameManager.selected_char_id).get("skill", -1)):
 		11: ## Elara: seviye başına %1 saldırı hızı (en fazla %30; player.gd ELARA_PASSIVE_*)
 			out.append(lbl.call("saldırı hızı", "+%%%d" % int(round(100.0 * minf(float(p.get("level")) * 0.01, 0.3)))))

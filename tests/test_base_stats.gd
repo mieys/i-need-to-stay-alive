@@ -41,7 +41,7 @@ func test_player_starts_with_character_base_stats() -> void:
 
 
 func test_menu_stat_text_matches_table() -> void:
-	assert(MenuKit.base_stat_text(7, "hp") == "150", "Şovalye Can 150 olmalı")
+	assert(MenuKit.base_stat_text(7, "hp") == "130", "Şovalye Can 130 olmalı")
 	assert(MenuKit.STAT_ROWS.size() == 3, "seçim ekranında Saldırı Hızı satırı olmamalı")
 	var box: Control = MenuKit.make_stats_grid(1)
 	add_child(box)

@@ -32,7 +32,8 @@ death_texture = ExtResource("4")
 attack_texture = ExtResource("5")
 is_ranged = true
 ranged_range = 112.5
-ranged_attack_interval = 2.0
+ranged_attack_interval = 2.6
+normal_attack_interval = 1.5
 projectile_tint = Color(1.0, 0.3, 0.15, 1)
 
 [node name="Sprite2D" type="Sprite2D" parent="."]

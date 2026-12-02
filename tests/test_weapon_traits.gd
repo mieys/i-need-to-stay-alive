@@ -119,36 +119,31 @@ func _end_shop() -> void:
 func test_blacksmith_upgrade_rules_prices_and_final_gate() -> void:
 	_begin_shop()
 	GameManager.owned_weapons = [EnchantDefs.new_weapon_entry("dagger", 1, 0)]
-	GameManager.gold = 5000
 	GameManager.weapon_shards = 100
 	assert(Logic.slot_trait_id(0) == "kanayan_kesikler", "satırlar silahın özelliğinden")
 	var rows: Array = Logic.slot_upgrade_rows(0)
 	assert(rows.size() == 5, "4 geliştirme + final")
 	assert(Logic.wupgrade_shard_cost(0, 0) == 5 and Logic.wupgrade_shard_cost(0, 4) == 10, "geliştirme 5, final 10 parçacık")
-	assert(Logic.wupgrade_price(0, 0) == 100 and Logic.wupgrade_price(0, 4) == 400, "ilk geliştirme 100, final 400 altın")
+	GameManager.gold = 0
 	assert(Logic.wupgrade_block_reason(0, 4).begins_with("Önce"), "final 4 geliştirme bitmeden satılmaz: %s" % Logic.wupgrade_block_reason(0, 4))
-	## Satın alma: altın + parçacık düşer, kayda işlenir, fiyat artar.
+	## Satın alma: yalnız parçacık düşer, kayda işlenir.
 	assert(Logic.buy_wupgrade(null, 0, 2), "geliştirme alınır")
-	assert(GameManager.gold == 4900 and GameManager.weapon_shards == 95, "100 altın + 5 parçacık düştü: %d / %d" % [GameManager.gold, GameManager.weapon_shards])
+	assert(GameManager.gold == 0 and GameManager.weapon_shards == 95, "yalnız 5 parçacık düştü: %d / %d" % [GameManager.gold, GameManager.weapon_shards])
 	assert(Logic.wupgrade_taken(0, 2) and not Logic.wupgrade_taken(0, 0), "yalnız alınan geliştirme işaretli")
-	assert(Logic.wupgrade_price(0, 0) == 130, "sonraki geliştirme 130 (100 + 30 x alınan)")
 	assert(Logic.wupgrade_block_reason(0, 2) != "" and not Logic.buy_wupgrade(null, 0, 2), "aynı geliştirme ikinci kez alınamaz")
 	for i in [0, 1, 3]:
 		assert(Logic.buy_wupgrade(null, 0, i), "geliştirme %d alınır" % i)
-	assert(Logic.wupgrade_price(0, 4) == 400, "final fiyatı alınan sayıdan bağımsız")
 	assert(Logic.wupgrade_block_reason(0, 4) == "", "4 geliştirme tamam -> final açılır")
 	assert(Logic.buy_wupgrade(null, 0, 4) and EnchantDefs.is_complete(Logic.slot_enchant(0)), "final alınır")
-	assert(GameManager.gold == 5000 - 100 - 130 - 160 - 190 - 400 and GameManager.weapon_shards == 100 - 5 * 4 - 10, "toplam maliyet: %d / %d" % [GameManager.gold, GameManager.weapon_shards])
+	assert(GameManager.gold == 0 and GameManager.weapon_shards == 100 - 5 * 4 - 10, "toplam maliyet: %d / %d" % [GameManager.gold, GameManager.weapon_shards])
 	assert(not Logic.buy_wupgrade(null, 0, 4), "final bir kez")
-	## Final sonrası güçlendirme (madde 297): sınırsız, fiyat 150 + 50 x alınan, 3 parçacık, parçacık defterine yazılır.
-	var g0: int = GameManager.gold
+	## Final sonrası güçlendirme (madde 297): sınırsız, 3 parçacık, parçacık defterine yazılır.
 	var s0: int = GameManager.weapon_shards
 	var spent0: int = int(GameManager.owned_weapons[0].get("shards_spent", 0))
 	for i in range(6):
-		assert(Logic.wplus_price(0) == 150 + 50 * i, "güçlendirme %d fiyatı %d" % [i, Logic.wplus_price(0)])
 		assert(Logic.buy_wplus(null, 0), "güçlendirme %d alınır (sınır yok)" % i)
 	assert(Logic.wplus_count(0) == 6 and EnchantDefs.plus_count(Logic.slot_enchant(0)) == 6, "6 güçlendirme kayıtta")
-	assert(GameManager.gold == g0 - (150 + 200 + 250 + 300 + 350 + 400) and GameManager.weapon_shards == s0 - 18, "güçlendirme maliyeti: %d / %d" % [GameManager.gold, GameManager.weapon_shards])
+	assert(GameManager.gold == 0 and GameManager.weapon_shards == s0 - 18, "güçlendirme maliyeti: %d / %d" % [GameManager.gold, GameManager.weapon_shards])
 	assert(int(GameManager.owned_weapons[0]["shards_spent"]) == spent0 + 18, "parçacık defteri (satış iadesi)")
 	GameManager.owned_weapons.append(EnchantDefs.new_weapon_entry("tabanca", 1, 0))
 	assert(Logic.wplus_block_reason(1).begins_with("Önce") and not Logic.buy_wplus(null, 1), "final alınmadan güçlendirme yok")
@@ -158,19 +153,17 @@ func test_blacksmith_upgrade_rules_prices_and_final_gate() -> void:
 	_end_shop()
 
 
-func test_blacksmith_upgrades_need_shards_and_gold_and_are_per_copy() -> void:
+func test_blacksmith_upgrades_need_only_shards_and_are_per_copy() -> void:
 	_begin_shop()
 	GameManager.owned_weapons = [EnchantDefs.new_weapon_entry("tabanca", 1, 0), EnchantDefs.new_weapon_entry("tabanca", 1, 0)]
-	GameManager.gold = 99
+	GameManager.gold = 0
 	GameManager.weapon_shards = 5
-	assert(not Logic.can_buy_wupgrade(0, 0), "99 altın yetmez (100 gerekli)")
-	GameManager.gold = 500
+	assert(Logic.can_buy_wupgrade(0, 0), "altın gerekmez (madde 841)")
 	GameManager.weapon_shards = 4
 	assert(Logic.wupgrade_block_reason(0, 0).begins_with("Silah parçacığı yetersiz") and not Logic.buy_wupgrade(null, 0, 0), "4 parçacık yetmez")
 	GameManager.weapon_shards = 5
 	assert(Logic.buy_wupgrade(null, 0, 1) and GameManager.weapon_shards == 0, "5 parçacıkla alınır, parçacık biter")
 	assert(Logic.wupgrade_taken(0, 1) and not Logic.wupgrade_taken(1, 1), "geliştirme o kopyaya özel (ikinci Tabanca etkilenmez)")
-	assert(Logic.wupgrade_price(1, 1) == 100, "ikinci kopyanın fiyatı sıfırdan başlar")
 	assert(Logic.wupgrade_block_reason(7, 0) != "", "olmayan yuva reddedilir")
 	_end_shop()
 
@@ -671,19 +664,19 @@ func test_screen_enchants_tab_lists_rows_and_buys_per_copy() -> void:
 	await _frames(2)
 	assert(screen._rows.size() == 6, "4 geliştirme + final + güçlendirme plakası: %d" % screen._rows.size())
 	assert(str(screen._rows[0]["entry"]["type"]) == "wupgrade" and str(screen._rows[0]["entry"]["key"]) == "dagger", "ilk silah (Bıçak) satırları")
-	assert(str(screen._rows[0]["price"].text) == "100" and str(screen._rows[0]["shard_cost"].text) == "5", "geliştirme: 100 altın + 5 parçacık")
-	assert(str(screen._rows[4]["price"].text) == "400" and str(screen._rows[4]["shard_cost"].text) == "10", "final: 400 altın + 10 parçacık")
+	assert(str(screen._rows[0]["price"].text) == "5", "geliştirme: 5 parçacık")
+	assert(str(screen._rows[4]["price"].text) == "10", "final: 10 parçacık")
 	assert(not screen._entry_can_buy(screen._rows[4]["entry"]), "final 4 geliştirme bitmeden kapalı")
-	assert(str(screen._rows[5]["entry"]["type"]) == "wplus" and str(screen._rows[5]["price"].text) == "150" and str(screen._rows[5]["shard_cost"].text) == "3", "güçlendirme: 150 altın + 3 parçacık")
+	assert(str(screen._rows[5]["entry"]["type"]) == "wplus" and str(screen._rows[5]["price"].text) == "3", "güçlendirme: 3 parçacık")
 	assert(not screen._entry_can_buy(screen._rows[5]["entry"]), "güçlendirme final alınmadan kapalı")
 	screen._select(screen._rows[4]["entry"])
 	assert(str(screen._details_block.text).begins_with("Önce"), "final ayrıntısında sebep: %s" % screen._details_block.text)
 	assert("Kanayan Kesikler" in screen._details_trait.text and screen._details_desc.text != "", "vitrinde efsunun adı + temel metni: %s / %s" % [screen._details_trait.text, screen._details_desc.text])
 	screen._on_buy_pressed(screen._rows[0]["entry"])
 	assert((GameManager.owned_weapons[0]["enchant"]["ups"] as Array) == [0], "AL geliştirmeyi o kopyanın kaydına işler")
-	assert(GameManager.gold == 2900 and GameManager.weapon_shards == 45, "100 altın + 5 parçacık düştü")
+	assert(GameManager.gold == 3000 and GameManager.weapon_shards == 45, "yalnız 5 parçacık düştü")
 	assert(str(screen._rows[0]["price"].text) == "ALINDI" and not screen._entry_can_buy(screen._rows[0]["entry"]), "alınan plaka ALINDI + kapalı")
-	assert(str(screen._rows[1]["price"].text) == "130", "sonraki geliştirme 130: %s" % screen._rows[1]["price"].text)
+	assert(str(screen._rows[1]["price"].text) == "5", "sonraki geliştirme 5: %s" % screen._rows[1]["price"].text)
 	## Final sonrası güçlendirme (madde 297): sınırsız, satır seçili kalır, ad sayıyla güncellenir.
 	GameManager.owned_weapons[0]["enchant"]["ups"] = [0, 1, 2, 3]
 	GameManager.owned_weapons[0]["enchant"]["final"] = true
@@ -695,9 +688,9 @@ func test_screen_enchants_tab_lists_rows_and_buys_per_copy() -> void:
 	screen._on_buy_pressed(plus_entry)
 	screen._on_buy_pressed(plus_entry)
 	assert(int(GameManager.owned_weapons[0]["enchant"]["plus"]) == 2, "iki güçlendirme kayıtta")
-	assert(GameManager.gold == 2900 - 150 - 200 and GameManager.weapon_shards == 45 - 6, "150 + 200 altın, 6 parçacık: %d / %d" % [GameManager.gold, GameManager.weapon_shards])
+	assert(GameManager.gold == 3000 and GameManager.weapon_shards == 45 - 6, "6 parçacık, altın aynı: %d / %d" % [GameManager.gold, GameManager.weapon_shards])
 	assert(screen._selected == plus_entry and screen._entry_can_buy(plus_entry), "seçim güçlendirmede kalır, hâlâ alınabilir")
-	assert(str(screen._rows[5]["name"].text) == "Güçlendirme +3" and str(screen._rows[5]["price"].text) == "250", "sıradaki: +3, 250 altın: %s / %s" % [screen._rows[5]["name"].text, screen._rows[5]["price"].text])
+	assert(str(screen._rows[5]["name"].text) == "Güçlendirme +3" and str(screen._rows[5]["price"].text) == "3", "sıradaki: +3, 3 parçacık: %s / %s" % [screen._rows[5]["name"].text, screen._rows[5]["price"].text])
 	assert(screen._list_sub.text == "TAMAM · güçlendirme +2", "liste alt yazısı: %s" % screen._list_sub.text)
 	assert(screen._tier_row.get_child_count() > 0, "ayrıntıda stat artışı satırı")
 	## İkinci silaha geç: onun satırları sıfırdan (kopya başına).
@@ -705,7 +698,7 @@ func test_screen_enchants_tab_lists_rows_and_buys_per_copy() -> void:
 	screen._show_tab(screen.Tab.ENCHANTS)
 	await _frames(2)
 	assert(screen._rows.size() == 6 and str(screen._rows[0]["entry"]["key"]) == "tabanca" and int(screen._rows[0]["entry"]["slot"]) == 1, "Tabanca'nın satırları")
-	assert(str(screen._rows[0]["price"].text) == "100" and str(screen._rows[0]["price"].text) != "ALINDI", "ikinci kopya sıfırdan başlar")
+	assert(str(screen._rows[0]["price"].text) == "5", "ikinci kopya sıfırdan başlar")
 	assert(screen._status_label.text == "Silah yuvası 2/5", "durum: %s" % screen._status_label.text)
 	screen._on_close_pressed()
 	p.free()

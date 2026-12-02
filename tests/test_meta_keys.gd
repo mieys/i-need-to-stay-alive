@@ -72,7 +72,7 @@ func test_keys_are_saved_loaded_and_survive_other_saves() -> void:
 	## TUZAK: başka bir kayıt (kıymık / satın alma) anahtarları silmemeli (_save yalnız bildiği bölümleri yazar)
 	MetaProgressScript.grant_victory()
 	_give_shards(500)
-	assert(MetaProgressScript.buy("pet", "papagan"), "anahtarsız evcil kıymıkla alınır")
+	assert(MetaProgressScript.buy("char", 3), "anahtarsız içerik kıymıkla alınır")
 	MetaProgressScript.set_path_override(_tmp)
 	assert(MetaProgressScript.keys("bataklik") == 3 and MetaProgressScript.keys("col") == 1, "başka kayıt anahtarları silmedi")
 	_end()
@@ -98,14 +98,15 @@ func test_key_cost_table_is_consistent() -> void:
 			assert(MetaProgressScript.KEY_MAPS.has(str(kc["map"])) and int(kc["count"]) >= 1, "geçerli anahtar türü + adet: %s:%s" % [kind, str(key)])
 			seen[str(kc["map"])] = int(seen.get(str(kc["map"]), 0)) + 1
 	for id: String in MetaProgressScript.KEY_MAPS:
-		assert(int(seen.get(id, 0)) == 2, "her anahtarı 1 karakter + 1 evcil ister: %s = %d" % [id, int(seen.get(id, 0))])
+		assert(int(seen.get(id, 0)) == 1, "her anahtarı 1 karakter ister (evciller 2026-12-02'den beri yumurtadan): %s = %d" % [id, int(seen.get(id, 0))])
 		assert(MapProfiles.is_selectable(id), "anahtar türü seçilebilir bir harita olmalı: " + id)
 
 
 func test_matthew_assasin_elara_korsan_melek_pets_and_weapons_need_no_key() -> void:
 	for id in [3, 5, 8, 9, 10]:
 		assert(MetaProgressScript.key_cost("char", id).is_empty(), "karakter %d yalnız kıymıkla" % id)
-	assert(MetaProgressScript.key_cost("pet", "papagan").is_empty(), "papağan yalnız kıymıkla")
+	for pk: String in ["papagan", "peri", "kirpi", "slime", "hayalet", "kelebek"]:
+		assert(MetaProgressScript.key_cost("pet", pk).is_empty(), "evcil anahtar istemez (yumurta): " + pk)
 	assert(MetaProgressScript.key_cost("weapon", "buz_asasi").is_empty() and MetaProgressScript.key_cost("spirit", "taktik").is_empty())
 	assert(MetaProgressScript.key_cost("char", 1).is_empty(), "başlangıç öğesi anahtar istemez")
 
@@ -133,13 +134,11 @@ func test_key_item_needs_shards_and_keys_and_pays_both() -> void:
 	_end()
 
 
-func test_pet_key_item_costs_one_key() -> void:
+func test_pets_are_not_bought_directly_only_from_egg() -> void:
 	_begin()
-	_give_shards(180)
-	assert(MetaProgressScript.key_cost("pet", "peri") == {"map": "ana", "count": 1})
-	assert(not MetaProgressScript.buy("pet", "peri"), "anahtarsız Peri alınamaz")
-	MetaProgressScript.grant_keys("ana", 1)
-	assert(MetaProgressScript.buy("pet", "peri") and MetaProgressScript.keys("ana") == 0 and MetaProgressScript.shards() == 0, "1 anahtar + 180 kıymık")
+	_give_shards(500)
+	assert(not MetaProgressScript.can_buy("pet", "peri") and not MetaProgressScript.buy("pet", "peri"), "evcil doğrudan alınmaz")
+	assert(MetaProgressScript.shards() == 500 and not MetaProgressScript.is_unlocked("pet", "peri"))
 	_end()
 
 
@@ -168,7 +167,7 @@ func test_lock_text_names_the_key_only_when_one_is_needed() -> void:
 	assert(plain.contains("250") and not plain.contains("Anahtar"), "anahtarsız: eski metin: " + plain)
 	var keyed: String = MetaProgressScript.lock_text("char", 15)
 	assert(keyed.contains("450") and keyed.contains("3 Bataklık Anahtarı"), "anahtarlı: " + keyed)
-	assert(MetaProgressScript.lock_text("pet", "hayalet").contains("1 Nekropol Anahtarı"), "evcil: " + MetaProgressScript.lock_text("pet", "hayalet"))
+	assert(MetaProgressScript.lock_text("pet", "hayalet").contains("Yumurta"), "evcil: " + MetaProgressScript.lock_text("pet", "hayalet"))
 
 
 func test_locked_items_carry_key_fields() -> void:
@@ -178,7 +177,7 @@ func test_locked_items_carry_key_fields() -> void:
 		if str(it["key_map"]) != "":
 			with_key += 1
 			assert(int(it["key_count"]) >= 1)
-	assert(with_key == 10, "5 karakter + 5 evcil anahtar istiyor: %d" % with_key)
+	assert(with_key == 5, "5 karakter anahtar istiyor: %d" % with_key)
 
 
 ## --------------------------------------------------------------- görseller
@@ -303,7 +302,7 @@ func test_soul_shop_has_a_keys_section_and_shows_key_prices() -> void:
 	assert(str(witch["key_map"]) == "bataklik" and int(witch["key_count"]) == 3 and int(witch["key_have"]) == 1, "Cadı satırı anahtar alanları")
 	assert(not witch["can"] and not witch["open"], "1000 kıymık var ama anahtar eksik: alınamaz grubunda")
 	assert(str(plain["key_map"]) == "" and plain["can"], "anahtarsız karakter yalnız kıymıkla alınabilir")
-	assert(not peri["can"], "Peri anahtarsız alınamaz")
+	assert(not peri["can"], "Peri doğrudan alınamaz (yumurtadan çıkar)")
 	## fiyat satırında anahtar simgesi + x3 var, anahtarsızda yok
 	var price: Control = shop.call("_price", witch)
 	assert(price.find_children("*", "Control", true, false).any(func(c: Node) -> bool: return c is KeyIconBox), "fiyatta anahtar simgesi")
@@ -323,24 +322,24 @@ func test_soul_shop_has_a_keys_section_and_shows_key_prices() -> void:
 	await get_tree().process_frame
 	assert(shop.call("_key_selected") == "bataklik" and shop.call("_keys_total") == 1)
 	var unlocks: Array = shop.call("_key_unlocks", "bataklik")
-	assert(unlocks.size() == 2 and int(unlocks[0]["count"]) == 3 and int(unlocks[1]["count"]) == 1, "Bataklık: Cadı (3) + Minik Cadı (1)")
+	assert(unlocks.size() == 1 and int(unlocks[0]["count"]) == 3, "Bataklık: yalnız Cadı (3); evciller yumurtadan")
 	shop.queue_free()
 	_end()
 
 
 func test_soul_shop_buys_a_keyed_item_only_with_keys() -> void:
 	_begin()
-	_give_shards(180)
+	_give_shards(450)
 	var shop: CanvasLayer = SoulShopScript.new()
 	add_child(shop)
 	await get_tree().process_frame
-	shop.call("_on_buy_pressed", "pet", "peri") ## 1. basış: ONAYLA? (alınamaz: anahtar yok -> düğme zaten pasif, doğrudan çağrı yine reddedilir)
-	shop.call("_on_buy_pressed", "pet", "peri")
-	assert(not MetaProgressScript.is_unlocked("pet", "peri") and MetaProgressScript.shards() == 180, "anahtarsız alım olmadı, kıymık yanmadı")
-	MetaProgressScript.grant_keys("ana", 1)
-	shop.call("_on_buy_pressed", "pet", "peri")
-	shop.call("_on_buy_pressed", "pet", "peri")
-	assert(MetaProgressScript.is_unlocked("pet", "peri") and MetaProgressScript.shards() == 0 and MetaProgressScript.keys("ana") == 0, "anahtarla alındı")
+	shop.call("_on_buy_pressed", "char", 15) ## 1. basış: ONAYLA? (anahtar yok -> düğme zaten pasif, doğrudan çağrı yine reddedilir)
+	shop.call("_on_buy_pressed", "char", 15)
+	assert(not MetaProgressScript.is_unlocked("char", 15) and MetaProgressScript.shards() == 450, "anahtarsız alım olmadı, kıymık yanmadı")
+	MetaProgressScript.grant_keys("bataklik", 3)
+	shop.call("_on_buy_pressed", "char", 15)
+	shop.call("_on_buy_pressed", "char", 15)
+	assert(MetaProgressScript.is_unlocked("char", 15) and MetaProgressScript.shards() == 0 and MetaProgressScript.keys("bataklik") == 0, "anahtarla alındı")
 	shop.queue_free()
 	_end()
 

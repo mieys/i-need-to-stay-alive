@@ -6,7 +6,7 @@ const Loc := preload("res://scripts/localization.gd") ## dil desteği: Loc.t / L
 ## üretilir; eşyanın fiyatı tarifindeki parçaların fiyatlarının TOPLAMIDIR ve sahip olunan parçalar (tarifin içindeki
 ## epiklerin parçaları dahil, özyinelemeli) satın alırken TÜKETİLİP fiyattan düşülür (bkz. plan_purchase).
 ## Soru-cevapla netleşenler (hafıza: project-new-item-system-2026-10-02):
-##  - Slotlar ayrı havuzlar: parça = seviye başına 1 (player.get_max_item_slots), epik en fazla 10, efsanevi en fazla 5.
+##  - Slotlar ayrı havuzlar: parça = seviye başına 1 (player.get_max_item_slots), epik en fazla 10, efsanevi en fazla 6 (madde 875, 2026-12-02: 5 -> 6).
 ##  - Efsaneviler tekil (aynısından ikincisi alınamaz). Sandıklardan sadece parça çıkar, eski Tier1-4 güç çarpanı yok.
 ##  - 2026-10-14 (kullanıcı: "her epik itemden sadece 1 tane alınabilsin"): EPİKLER de tekil. Parçalar (1. kademe) hâlâ istenildiği kadar. Efsanevi tarifi aynı epikten
 ##    İKİ ister (ör. 2 Yenilenme Özütü): sahip olunan 1 tane tüketilir, ikincisi tarif fiyatıyla birlikte satın alınır (plan_purchase) - kural SATIN ALINAN eşyaya bakar.
@@ -24,7 +24,7 @@ const KADEME_EPIK := 2
 const KADEME_EFSANEVI := 3
 const KADEME_NAMES := ["Parça", "Epik", "Efsanevi"]
 const EPIC_SLOT_LIMIT := 10
-const LEGENDARY_SLOT_LIMIT := 5
+const LEGENDARY_SLOT_LIMIT := 6 ## madde 875 (kullanıcı 2026-12-02: "item alma sınırı 6 olacak"); HUD efsanevi paneli 2x3 = 6 yuva
 const SELL_REFUND_RATIO := 0.5 ## 2026-10-12: %70 -> %50 (kullanıcı: sandıktan çıkan eşyaların satış bedeli; envanter satışı + sandık kartı SAT aynı oran)
 const ICON_DIR := "res://assets/items/"
 

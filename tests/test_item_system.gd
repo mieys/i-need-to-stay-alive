@@ -170,7 +170,15 @@ func test_slot_limits_and_unique_legendary() -> void:
 	_reset()
 	for k in ["son_sans", "kabuk_delen", "kan_aglayan", "anka_kusunun_kalbi", "zaman_kiran"]:
 		GameManager.owned_items.append({"key": k})
-	assert(Items.purchase_block_reason("azrailin_gozu", GameManager.owned_items, 1) != "", "en fazla 5 efsanevi")
+	assert(Items.purchase_block_reason("azrailin_gozu", GameManager.owned_items, 1) == "", "5 efsanevi varken 6. alınır (madde 875)")
+	GameManager.owned_items.append({"key": "azrailin_gozu"})
+	var seventh: String = ""
+	for k in Items.DEFS.keys():
+		if Items.kademe(str(k)) == Items.KADEME_EFSANEVI and not Items.owns(GameManager.owned_items, str(k)) and Items.weapon_gate_ok(str(k)):
+			seventh = str(k)
+			break
+	assert(seventh != "", "7. efsanevi adayı var")
+	assert(Items.purchase_block_code(seventh, GameManager.owned_items, 1) == "slots_%d" % Items.KADEME_EFSANEVI, "en fazla 6 efsanevi")
 	_cleanup()
 
 

@@ -31,7 +31,7 @@ static func radius_of(n: Node) -> float:
 	if n.get("is_dead") == true or n.get("is_downed") == true or n.get("is_indoors") == true or n.get("in_limbo") == true:
 		return 0.0
 	var hp: Variant = n.get("item_shield_hp")
-	if hp == null or float(hp) <= 0.0:
+	if n.get("mana_shield_on") != true or hp == null or float(hp) <= 0.0: ## kapalı Mana Kalkanı mermiyi durdurmaz (madde 842)
 		return 0.0
 	var b := _bubble(n)
 	if b == null:
@@ -58,3 +58,6 @@ static func impact(n: Node, pos: Vector2) -> void:
 	var fx: Variant = n.get("mana_fx")
 	if fx is Node and is_instance_valid(fx) and (fx as Node).has_method("ranged_hit"):
 		(fx as Node).call("ranged_hit", (pos - center_of(n as Node2D)).angle())
+	var ob: Variant = n.get("overhead_bar")
+	if ob is Node and is_instance_valid(ob) and (ob as Node).has_method("guard_hit"):
+		(ob as Node).call("guard_hit") ## can çerçevesindeki koruma konturu parlar (madde 869)

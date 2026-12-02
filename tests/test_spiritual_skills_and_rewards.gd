@@ -84,7 +84,7 @@ func test_spiritual_definitions_match_the_spec() -> void:
 		assert(S.ORDER.has(id), "ruhani yetenek eksik: %s" % id)
 	assert(S.PARA_INTERVAL == 10.0 and S.PARA_GOLD == 5 and is_equal_approx(S.PARA_SHOP_DISCOUNT, 0.10), "Para: 10sn / 5 altın / %10")
 	assert(is_equal_approx(S.CAN_HEAL_PERCENT, 0.08) and is_equal_approx(S.CAN_SHIELD_PERCENT, 0.15) and S.CAN_INVULN_TIME == 3.0 and S.CAN_COOLDOWN == 90.0, "Can")
-	assert(S.ADC_DURATION == 10.0 and is_equal_approx(S.ADC_ATTACK_SPEED, 0.30) and is_equal_approx(S.ADC_SHIELD_PEN, 0.15) and is_equal_approx(S.ADC_LIFESTEAL, 0.02) and S.ADC_COOLDOWN == 75.0, "Adc (2026-11-14: bekleme 120 -> 75)")
+	assert(S.ADC_DURATION == 10.0 and is_equal_approx(S.ADC_ATTACK_SPEED, 0.30) and is_equal_approx(S.ADC_AP_PERCENT, 0.15) and is_equal_approx(S.ADC_LIFESTEAL, 0.02) and S.ADC_COOLDOWN == 75.0, "Adc (2026-11-14: bekleme 120 -> 75)")
 	assert(S.TANK_DURATION == 10.0 and is_equal_approx(S.TANK_REFLECT, 2.0) and is_equal_approx(S.TANK_SHIELD_REGEN, 0.03) and S.TANK_COOLDOWN == 100.0, "Tank")
 	assert(is_equal_approx(S.TAKTIK_SPEED_BONUS, 0.30) and S.TAKTIK_SPEED_TIME == 3.0 and S.TAKTIK_COOLDOWN == 30.0, "Taktiksel")
 	for id in S.ORDER:
@@ -167,8 +167,7 @@ func test_adc_gives_attack_speed_shield_pen_and_lifesteal_then_removes_them() ->
 	var base_mult: float = weapon.fire_rate_multiplier if "fire_rate_multiplier" in weapon else 1.0
 	var base_fire_rate: float = float(weapon.get("fire_rate_mult")) if "fire_rate_mult" in weapon else -1.0
 	player._try_spirit_skill()
-	assert(is_equal_approx(player.spirit_shield_pen, 0.15) and is_equal_approx(player.spirit_lifesteal, 0.02) and is_equal_approx(player.spirit_attack_speed, 0.30), "buff alanları")
-	assert(is_equal_approx(weapon._player_stat("spirit_shield_pen"), 0.15), "silah kalkan delmeyi okuyor")
+	assert(is_equal_approx(player.spirit_ap_percent, 0.15) and is_equal_approx(player.spirit_lifesteal, 0.02) and is_equal_approx(player.spirit_attack_speed, 0.30), "buff alanları")
 	if "fire_rate_mult" in weapon:
 		assert(float(weapon.get("fire_rate_mult")) < base_fire_rate, "saldırı hızı artmalı (çarpan düşmeli)")
 	player.health = 10.0
@@ -180,7 +179,7 @@ func test_adc_gives_attack_speed_shield_pen_and_lifesteal_then_removes_them() ->
 			break
 	assert(got_heal, "%%1 can emme ile 400 isabette en az bir kez can gelmeli")
 	player._process_spirit(10.1)
-	assert(is_zero_approx(player.spirit_shield_pen) and is_zero_approx(player.spirit_lifesteal) and is_zero_approx(player.spirit_attack_speed), "10sn sonra sökülmeli")
+	assert(is_zero_approx(player.spirit_ap_percent) and is_zero_approx(player.spirit_lifesteal) and is_zero_approx(player.spirit_attack_speed), "10sn sonra sökülmeli")
 	assert(player.spirit_state == "cooldown" and absf(player.spirit_timer - 75.0) < 0.3, "75sn bekleme")
 	if "fire_rate_mult" in weapon:
 		assert(is_equal_approx(float(weapon.get("fire_rate_mult")), base_fire_rate), "saldırı hızı eski haline dönmeli")
@@ -567,11 +566,8 @@ func test_oakley_vine_uses_pixel_visual_and_bee_ring_spawns_bees() -> void:
 	host.add_child(guard)
 	assert(guard._bees.size() == OakleyBeeGuard.BEE_COUNT, "Oakley'nin etrafında minik arılar dönmeli")
 	assert(not guard._authority, "kukla kopyası hasar/hedef mantığı çalıştırmaz")
-	## Arılar yaratığa dalmaz (kullanıcı isteği) - uzak kopya sadece etki noktasında sokma efektini oynatır.
-	var before: int = get_tree().current_scene.get_child_count() if get_tree().current_scene else 0
-	guard.remote_sting(host.global_position + Vector2(60, 0))
-	if get_tree().current_scene:
-		assert(get_tree().current_scene.get_child_count() == before + 1, "uzak etki sokma efektini oynatmalı")
+	## Yaratık üstünde sokma efekti yok (kullanıcı isteği 2026-11-30).
+	assert(not guard.has_method("_spawn_sting_fx"), "yaratık üstünde sokma efekti olmamalı")
 	for b in guard._bees:
 		assert(not b.has("state"), "arılar dalış durumu taşımamalı - sadece halkada dönerler")
 	assert(ResourceLoader.exists("res://assets/audio/oakley/oakley_bees.wav"), "arı vızıltı sesi")

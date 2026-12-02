@@ -25,15 +25,24 @@ const WeaponScript := preload("res://scripts/weapon.gd")
 const WeaponCatalog := preload("res://scripts/weapon_catalog.gd")
 const Affinity := preload("res://scripts/build_affinity.gd") ## oynayış profili öneri ağırlığı (madde 637)
 
+##
+## Madde 877 (kullanıcı 2026-12-02: "silahların ve mana kalkanlarının ayrı bir yerde satıldığı bir panel ... insanların kafası karışıyor
+## neyin silah neyin kalkan neyin eşya olduğunu anlayamıyorlar", prototip madde 876 "B - Sekmeler"): ÜÇ bölüm, pazarda üç sekme.
+## SİLAH & KALKAN (4: hedef 2 silah + 2 mana kalkanı türü, biri yetmezse öteki doldurur) / EŞYALAR (6: yalnız satıcının eşyaları) /
+## GELİŞTİRMELER (3). Silah ve kalkan artık eşya yuvalarıyla yarışmaz.
+
+const ARMS_COUNT := 4
+## SİLAH & KALKAN bölümünde tür başına hedef yuva (sırayla); havuzu yetmeyen türün yeri ötekiyle dolar (kalkan türü seçilince 4 silah).
+const ARMS_SPLIT := {"weapon": 2, "shield": 2}
 const ITEM_COUNT := 6
 const UPGRADE_COUNT := 3
 const BAN_LIMIT := 3
 ## Çok oyunculuda pazarın kendi süresi: kart akışının ortak 25 sn'si (network_manager.gd SHARED_WAIT_SECONDS) pazar açılınca en az
 ## buna uzar (extend_level_up_countdown) - kartlara harcanan süre alışverişten yemesin.
 const MARKET_SECONDS := 25.0
-const SECTIONS := ["items", "upgrades"]
-const SECTION_KINDS := {"items": ["weapon", "shield", "part", "epic", "legendary"], "upgrades": ["wupgrade", "upgrade"]}
-const SECTION_SIZE := {"items": ITEM_COUNT, "upgrades": UPGRADE_COUNT}
+const SECTIONS := ["arms", "items", "upgrades"] ## pazar sekmelerinin sırası da bu (level_market_view.gd TAB_*)
+const SECTION_KINDS := {"arms": ["weapon", "shield"], "items": ["part", "epic", "legendary"], "upgrades": ["wupgrade", "upgrade"]}
+const SECTION_SIZE := {"arms": ARMS_COUNT, "items": ITEM_COUNT, "upgrades": UPGRADE_COUNT}
 ## Tür başına seçilme ağırlığı (benim seçimim; kullanıcı vermedi). Bir tür seçilince ağırlığı yarıya iner - yuvalar tek türe
 ## yığılmasın (eşya havuzu silahlardan çok büyük). Havuzu boş türler hiç çekilmez.
 const KIND_WEIGHTS := {"weapon": 1.0, "shield": 0.6, "part": 1.2, "epic": 1.0, "legendary": 0.7, "wupgrade": 1.5, "upgrade": 1.0}
@@ -89,7 +98,10 @@ static func _slot_of(wkey: String) -> int:
 
 
 static func section_of(e: Dictionary) -> String:
-	return "upgrades" if str(e.get("type", "")) in ["wupgrade", "wplus", "upgrade"] else "items"
+	var t: String = str(e.get("type", ""))
+	if t in ["wupgrade", "wplus", "upgrade"]:
+		return "upgrades"
+	return "arms" if t in ["weapon", "shield"] else "items"
 
 
 ## ---------------------------------------------------------------- kaydet / yasakla (GameManager'da, koşu boyu)
@@ -245,7 +257,8 @@ static func roll_section(player: Node, section: String, keep: Dictionary = {}, e
 	if total - excluded >= need:
 		for k: String in pools:
 			pools[k] = (pools[k] as Array).filter(func(e: Dictionary) -> bool: return not exclude.has(offer_id(e)))
-	var picked: Array = _weighted_pick(pools, need, keep.values(), Affinity.profile(player))
+	var prof: Dictionary = Affinity.profile(player)
+	var picked: Array = _split_pick(pools, need, keep.values(), prof) if section == "arms" else _weighted_pick(pools, need, keep.values(), prof)
 	picked.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return _offer_less(a, b))
 	var out: Array = []
 	for i in size:
@@ -301,7 +314,23 @@ static func _weighted_pick(pools: Dictionary, count: int, kept: Array, prof: Dic
 	return picked
 
 
-## Pazar açılışı: kayıtlılar (hâlâ geçerliyse) bölümlerinin başında, kalan yuvalar yeni çekiliş. {"items": [...], "upgrades": [...]}
+## SİLAH & KALKAN bölümü: her tür ARMS_SPLIT kadar (yerinde kalan kayıtlılar sayılır), havuzu yetmeyenin yeri ötekinden. Seçilen
+## seçenek havuz dizisinden çıkar (_weighted_pick aynı diziyi düşürür) - dolgu aynı seçeneği iki kez almaz.
+static func _split_pick(pools: Dictionary, count: int, kept: Array, prof: Dictionary = {}) -> Array:
+	var picked: Array = []
+	for k: String in ARMS_SPLIT:
+		if not pools.has(k):
+			continue
+		var have: int = kept.filter(func(e: Dictionary) -> bool: return str(e.get("type", "")) == k).size()
+		var want: int = clampi(int(ARMS_SPLIT[k]) - have, 0, count - picked.size())
+		if want > 0:
+			picked.append_array(_weighted_pick({k: pools[k]}, want, kept, prof))
+	if picked.size() < count:
+		picked.append_array(_weighted_pick(pools, count - picked.size(), kept, prof))
+	return picked
+
+
+## Pazar açılışı: kayıtlılar (hâlâ geçerliyse) bölümlerinin başında, kalan yuvalar yeni çekiliş. {"arms": [...], "items": [...], "upgrades": [...]}
 static func open_offers(player: Node) -> Dictionary:
 	GameManager.market_saved = GameManager.market_saved.filter(func(s: Dictionary) -> bool: return still_valid(s))
 	var out: Dictionary = {}
@@ -316,7 +345,7 @@ static func open_offers(player: Node) -> Dictionary:
 	return out
 
 
-## Tek KARIŞTIR iki bölümü birden yeniler: kayıtlı (alınmamış) seçenekler yerinde kalır, gerisi yeni çekiliş.
+## Tek KARIŞTIR bütün bölümleri birden yeniler: kayıtlı (alınmamış) seçenekler yerinde kalır, gerisi yeni çekiliş.
 static func reroll(player: Node, cur: Dictionary) -> Dictionary:
 	var out: Dictionary = {}
 	for section: String in SECTIONS:
@@ -364,21 +393,11 @@ static func _offer_less(a: Dictionary, b: Dictionary) -> bool:
 
 
 ## ---------------------------------------------------------------- fiyat / engel / satın alma
+## Altın bedeli: yalnız eşyalarda. Silah / mana kalkanı ve geliştirmeleri sadece parçacık ister (madde 841, bkz. shards()).
 static func price(e: Dictionary) -> int:
-	match str(e.get("type", "")):
-		"weapon":
-			return Logic.weapon_price(GameManager.owned_weapons.size())
-		"wupgrade":
-			return Logic.wupgrade_price(int(e["slot"]), int(e["index"]))
-		"wplus":
-			return Logic.wplus_price(int(e["slot"]))
-		"shield":
-			return Logic.shield_price()
-		"upgrade":
-			return Logic.upgrade_price(int(e["index"]))
-		"item":
-			return GameManager.apply_shop_discount(int(Items.plan_purchase(str(e["key"]), GameManager.owned_items).get("cost", 0)))
-	return 0
+	if str(e.get("type", "")) != "item":
+		return 0
+	return GameManager.apply_shop_discount(int(Items.plan_purchase(str(e["key"]), GameManager.owned_items).get("cost", 0)))
 
 
 ## Tarif indirimi varsa indirimsiz fiyat (üstü çizili gösterilir), yoksa 0.
@@ -398,6 +417,8 @@ static func shards(e: Dictionary) -> int:
 			return Logic.wupgrade_shard_cost(int(e["slot"]), int(e["index"]))
 		"wplus":
 			return Logic.SHARD_COST_WPLUS
+		"shield":
+			return Logic.SHARD_COST_SHIELD
 		"upgrade":
 			return Logic.SHARD_COST_UPGRADE
 	return 0

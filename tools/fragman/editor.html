@@ -1,0 +1,783 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Fragman Editörü</title>
+<style>
+@font-face { font-family: "m5x7"; src: url("/font.ttf"); }
+:root {
+  --bg: #1c120b; --panel: #2c1e12; --panel2: #342316; --rim: #6a4a30; --rim-hi: #86623f;
+  --text: #f3e6cc; --dim: #c4b090; --accent: #f0c070; --accent-dk: #6a4416; --bad: #f09a80; --good: #b5d98a;
+  --inset: #20150d;
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; background: var(--bg); color: var(--text); font: 14px/1.4 system-ui, "Segoe UI", sans-serif; }
+body { padding: 12px 16px 24px; }
+h1, h2 { font-family: "m5x7", monospace; font-weight: normal; margin: 0; -webkit-font-smoothing: none; }
+h1 { font-size: 32px; line-height: 1; color: var(--accent); }
+h2 { font-size: 32px; line-height: 1; margin: 0 0 6px; }
+header { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; margin-bottom: 10px; }
+header .sp { flex: 1; }
+button, select, input, textarea {
+  font: inherit; color: var(--text); background: var(--inset); border: 1px solid var(--rim); border-radius: 4px;
+}
+button { padding: 5px 10px; cursor: pointer; background: var(--panel2); }
+button:hover { border-color: var(--rim-hi); background: #3e2b1c; }
+button.primary { background: var(--accent); color: #24160a; border-color: var(--accent-dk); font-weight: 600; }
+button.primary:hover { background: #f6d27e; }
+button.danger { color: var(--bad); }
+button:disabled { opacity: .5; cursor: default; }
+input, select, textarea { padding: 4px 6px; }
+input[type=number] { width: 78px; }
+textarea { width: 100%; resize: vertical; min-height: 54px; }
+.grid { display: grid; grid-template-columns: minmax(0, 1fr) 380px; gap: 14px; align-items: start; }
+@media (max-width: 1100px) { .grid { grid-template-columns: 1fr; } }
+.panel { background: var(--panel); border: 1px solid var(--rim); border-radius: 6px; padding: 10px; }
+.stage { position: relative; width: 100%; aspect-ratio: 16/9; background: #000; border-radius: 4px; overflow: hidden; }
+.stage video, .stage img { position: absolute; inset: 0; width: 100%; height: 100%; }
+.stage img { pointer-events: none; image-rendering: pixelated; }
+#endov { display: none; }
+.transport { display: flex; align-items: center; gap: 6px; margin: 8px 0; flex-wrap: wrap; }
+.time { font-family: "m5x7", monospace; font-size: 32px; line-height: 1; min-width: 150px; color: var(--accent); }
+.hint { color: var(--dim); font-size: 12px; }
+.tlwrap { overflow-x: auto; border: 1px solid var(--rim); border-radius: 4px; background: var(--inset); user-select: none; }
+.tl { position: relative; height: 140px; min-width: 100%; }
+.zlane { position: absolute; left: 0; right: 0; top: 76px; height: 26px; cursor: pointer; border-top: 1px dashed #3e2b1c; }
+.lanelbl { position: absolute; left: 4px; font-size: 10px; color: #86623f; pointer-events: none; z-index: 1; }
+.cut { position: absolute; top: 18px; height: 54px; background: repeating-linear-gradient(45deg, rgba(214,56,56,.55) 0 6px, rgba(120,20,20,.55) 6px 12px); border: 1px solid #d63838; cursor: grab; z-index: 3; font-size: 10px; color: #fff; padding: 2px 8px; overflow: hidden; white-space: nowrap; }
+.cut.sel { outline: 2px solid #ffd0c0; }
+.zm { position: absolute; top: 2px; height: 22px; background: #2f5470; border: 1px solid #5e93bb; border-radius: 3px; font-size: 10px; padding: 3px 8px 0; cursor: grab; white-space: nowrap; overflow: hidden; }
+.zm.sel { background: #8cc0e6; color: #10202c; }
+.cut .h, .zm .h { position: absolute; top: 0; bottom: 0; width: 7px; cursor: ew-resize; }
+.cut .h.l, .zm .h.l { left: 0; } .cut .h.r, .zm .h.r { right: 0; }
+.mark { position: absolute; top: 18px; height: 54px; width: 2px; background: #ffd0c0; z-index: 4; pointer-events: none; }
+.stage video { transform-origin: 0 0; }
+.zrect { position: absolute; display: none; border: 2px solid #8cc0e6; box-shadow: 0 0 0 9999px rgba(0,0,0,.45); pointer-events: none; z-index: 3; }
+.badge { position: absolute; left: 50%; top: 12px; transform: translateX(-50%); display: none; background: #d63838; color: #fff; padding: 2px 10px; border-radius: 3px; font-weight: 600; z-index: 4; pointer-events: none; }
+.zbadge { position: absolute; right: 10px; top: 10px; display: none; background: #2f5470; color: #fff; padding: 2px 8px; border-radius: 3px; font-size: 12px; z-index: 4; pointer-events: none; }
+.film { position: absolute; left: 0; top: 18px; height: 54px; background-size: 100% 100%; background-repeat: no-repeat; cursor: pointer; opacity: .85; }
+.ruler { position: absolute; left: 0; right: 0; top: 0; height: 18px; cursor: pointer; }
+.tick { position: absolute; top: 0; height: 18px; border-left: 1px solid #6a4a30; font-size: 10px; color: var(--dim); padding-left: 2px; }
+.lane { position: absolute; left: 0; right: 0; top: 104px; height: 32px; cursor: pointer; border-top: 1px dashed #3e2b1c; }
+.endzone { position: absolute; top: 18px; bottom: 0; background: repeating-linear-gradient(45deg, #2a1a10 0 6px, #24160d 6px 12px); border-left: 2px solid var(--accent-dk); color: var(--dim); font-size: 11px; padding: 2px 4px; cursor: pointer; }
+.blk { position: absolute; top: 2px; height: 28px; background: #5a4734; border: 1px solid var(--rim-hi); border-radius: 3px; font-size: 11px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; padding: 6px 8px 0; cursor: grab; }
+.blk.sel { background: var(--accent); color: #24160a; border-color: #f6d9a9; z-index: 2; }
+.blk .h { position: absolute; top: 0; bottom: 0; width: 7px; cursor: ew-resize; }
+.blk .h.l { left: 0; } .blk .h.r { right: 0; }
+.blk .h:hover { background: rgba(255,255,255,.25); }
+.head { position: absolute; top: 0; bottom: 0; width: 2px; background: #ff5a3c; pointer-events: none; z-index: 5; }
+.list { max-height: 300px; overflow-y: auto; border: 1px solid var(--rim); border-radius: 4px; background: var(--inset); }
+.row { display: grid; grid-template-columns: 24px 92px 1fr; gap: 6px; padding: 5px 8px; border-bottom: 1px solid #2c1e12; cursor: pointer; }
+.row:hover { background: #2c1e12; }
+.row.sel { background: #3e2b1c; outline: 1px solid var(--accent); }
+.row .n { color: var(--dim); } .row .t { color: var(--dim); font-variant-numeric: tabular-nums; }
+.row .x { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.field { display: flex; align-items: center; gap: 6px; margin: 6px 0; flex-wrap: wrap; }
+.field label { min-width: 64px; color: var(--dim); }
+.stack > * + * { margin-top: 12px; }
+.bar { height: 8px; background: var(--inset); border: 1px solid var(--rim); border-radius: 4px; overflow: hidden; min-width: 160px; }
+.bar > div { height: 100%; width: 0; background: var(--accent); transition: width .3s; }
+#msg { color: var(--dim); max-width: 520px; white-space: pre-wrap; }
+#msg.err { color: var(--bad); } #msg.ok { color: var(--good); }
+.dirty { color: var(--accent); font-size: 12px; }
+.path { width: 100%; font-size: 12px; }
+kbd { background: var(--panel2); border: 1px solid var(--rim); border-radius: 3px; padding: 0 4px; font-size: 11px; }
+details summary { cursor: pointer; color: var(--dim); }
+</style>
+</head>
+<body>
+<header>
+  <h1>Fragman Editörü</h1>
+  <span id="dirty" class="dirty"></span>
+  <span class="sp"></span>
+  <button id="undo" title="Geri al (Ctrl+Z)">↶ Geri al</button>
+  <button id="save" title="Ctrl+S">Kaydet</button>
+  <button id="render" class="primary">Videoyu oluştur</button>
+  <button id="cancel" class="danger" style="display:none">İptal</button>
+  <div class="bar" id="bar"><div></div></div>
+  <a id="openout" href="/output" target="_blank" style="display:none;color:var(--accent)">Videoyu aç</a>
+</header>
+<div id="msg"></div>
+
+<div class="grid" style="margin-top:10px">
+  <div class="panel">
+    <div class="stage" id="stage">
+      <video id="v" src="/video" preload="auto"></video>
+      <img id="ov" alt="">
+      <img id="endov" alt="">
+      <div id="zrect" class="zrect"></div>
+      <div id="badge" class="badge">✂ KESİLDİ (çıktıda yok)</div>
+      <div id="zbadge" class="zbadge"></div>
+    </div>
+    <div class="transport">
+      <button id="b-1" title="1 sn geri (Shift+←)">−1s</button>
+      <button id="b-01" title="0,1 sn geri (←)">−0.1</button>
+      <button id="play" style="min-width:70px">▶ Oynat</button>
+      <button id="b01" title="0,1 sn ileri (→)">+0.1</button>
+      <button id="b1" title="1 sn ileri (Shift+→)">+1s</button>
+      <span class="time" id="time">0:00.0</span>
+      <button id="cutbtn" title="X: kesilecek yerin başı, sonra sonu">✂ Kes: başı</button>
+      <button id="zoombtn" title="Z: buraya yakınlaştırma ekle">🔍 Yakınlaştır</button>
+      <label class="hint"><input type="checkbox" id="skipcuts" checked> kesilenleri atla</label>
+      <span class="hint" id="outdur"></span>
+      <span class="sp" style="flex:1"></span>
+      <label class="hint">Yakınlaştır
+        <select id="zoom"><option value="1">1x</option><option value="2">2x</option><option value="3">3x</option><option value="5">5x</option></select>
+      </label>
+    </div>
+    <div class="tlwrap" id="tlwrap">
+      <div class="tl" id="tl">
+        <div class="ruler" id="ruler"></div>
+        <div class="film" id="film"></div>
+        <div class="zlane" id="zlane"><span class="lanelbl" style="top:6px">yakınlaştırma</span></div>
+        <div class="lane" id="lane"><span class="lanelbl" style="top:10px">yazılar</span></div>
+        <div class="head" id="head"></div>
+      </div>
+    </div>
+    <p class="hint">
+      Zaman çizgisi: yazı kutusunu <b>sürükle</b> = taşı, <b>kenarından çek</b> = süresini değiştir, boş yere tıkla = oraya git.
+      Kısayollar: <kbd>Boşluk</kbd> oynat/durdur · <kbd>←</kbd><kbd>→</kbd> 0,1 sn · <kbd>B</kbd> seçili yazı burada başlasın ·
+      <kbd>N</kbd> burada bitsin · <kbd>Y</kbd> buraya yeni yazı · <kbd>X</kbd> kesim başı/sonu · <kbd>Z</kbd> yakınlaştırma ekle · <kbd>Delete</kbd> seçili kesimi/yakınlaştırmayı sil · <kbd>Esc</kbd> vazgeç · <kbd>+</kbd><kbd>−</kbd> seçili yazının boyutu · <kbd>Ctrl+S</kbd> kaydet · <kbd>Ctrl+Z</kbd> geri al
+    </p>
+  </div>
+
+  <div class="stack">
+    <div class="panel">
+      <div style="display:flex;align-items:center;gap:8px">
+        <h2 style="flex:1">Yazılar</h2>
+        <button id="add" title="Y">+ Buraya yazı ekle</button>
+      </div>
+      <div class="list" id="list"></div>
+    </div>
+
+    <div class="panel" id="edit">
+      <h2>Seçili yazı</h2>
+      <div id="noSel" class="hint">Listeden ya da zaman çizgisinden bir yazı seç.</div>
+      <div id="selBox" style="display:none">
+        <textarea id="f-text" spellcheck="true" lang="en"></textarea>
+        <div class="hint"><b>*yıldız içi*</b> altın renk olur · <b>/</b> o noktada satırı kırar</div>
+        <div class="field"><label>Başlangıç</label><input type="number" step="0.1" min="0" id="f-start"> sn
+          <button id="f-start-now" title="B">Şu an</button></div>
+        <div class="field"><label>Bitiş</label><input type="number" step="0.1" min="0" id="f-end"> sn
+          <button id="f-end-now" title="N">Şu an</button></div>
+        <div class="field"><label>Boyut</label>
+          <button id="f-size-dn" title="Küçült (-)">−</button>
+          <input type="number" id="f-size" min="1" max="20" step="1" style="width:56px">
+          <button id="f-size-up" title="Büyüt (+)">+</button>
+          <span class="hint" id="f-size-px"></span>
+        </div>
+        <div class="field"><label></label>
+          <span class="hint">Hazır:</span>
+          <button class="f-preset" data-k="4">Küçük 4</button>
+          <button class="f-preset" data-k="5">Orta 5</button>
+          <button class="f-preset" data-k="10">Büyük 10</button>
+        </div>
+        <div class="field"><label>Konum</label>
+          <select id="f-pos"><option value="alt">Altta</option><option value="orta">Ortada</option><option value="ust">Üstte</option><option value="serbest">Serbest</option></select>
+        </div>
+        <div class="hint">Yazıyı videonun üstünde <b>sürükleyerek</b> istediğin yere taşıyabilirsin (ortaya gelince yapışır).</div>
+        <div class="field">
+          <button id="f-play">▶ Bu yazıyı oynat</button>
+          <span style="flex:1"></span>
+          <button id="f-del" class="danger">Sil</button>
+        </div>
+      </div>
+    </div>
+
+    <div class="panel" id="cutPanel" style="display:none">
+      <h2>Seçili kesim</h2>
+      <div class="hint">Bu aralık çıktı videosunda olmayacak.</div>
+      <div class="field"><label>Başlangıç</label><input type="number" step="0.1" min="0" id="c-start"> sn <button id="c-start-now">Şu an</button></div>
+      <div class="field"><label>Bitiş</label><input type="number" step="0.1" min="0" id="c-end"> sn <button id="c-end-now">Şu an</button></div>
+      <div class="field"><span style="flex:1"></span><button id="c-del" class="danger" title="Delete">Kesimi kaldır</button></div>
+    </div>
+
+    <div class="panel" id="zoomPanel" style="display:none">
+      <h2>Seçili yakınlaştırma</h2>
+      <div class="hint">Seçiliyken videoda tüm kare + mavi çerçeve görünür: çerçeveyi <b>sürükleyerek</b> taşı, <b>fare tekerleği</b> ile büyüt/küçült. Seçimi bırakınca (Esc) sonucu görürsün.</div>
+      <div class="field"><label>Başlangıç</label><input type="number" step="0.1" min="0" id="z-start"> sn <button id="z-start-now">Şu an</button></div>
+      <div class="field"><label>Bitiş</label><input type="number" step="0.1" min="0" id="z-end"> sn <button id="z-end-now">Şu an</button></div>
+      <div class="field"><label>Yakınlık</label><input type="range" id="z-k" min="1" max="4" step="0.05" style="flex:1"><span id="z-kv" class="hint" style="min-width:42px"></span></div>
+      <div class="field"><button id="z-center">Ortala</button><span style="flex:1"></span><button id="z-del" class="danger" title="Delete">Yakınlaştırmayı kaldır</button></div>
+    </div>
+
+    <div class="panel">
+      <h2>Bitiş kartı</h2>
+      <div class="field"><label><input type="checkbox" id="e-on"> Açık</label>
+        <label style="min-width:auto;margin-left:8px">Süre</label><input type="number" step="0.5" min="1" id="e-dur"> sn
+        <button id="e-show">Göster</button></div>
+      <div class="field"><label>Logo altı</label><input id="e-l0" style="flex:1" placeholder="küçük, solgun"><input type="number" id="e-s0" min="1" max="20" step="1" style="width:52px" title="Boyut"></div>
+      <div class="field"><label>1. satır</label><input id="e-l1" style="flex:1"><input type="number" id="e-s1" min="1" max="20" step="1" style="width:52px" title="Boyut"></div>
+      <div class="field"><label>2. satır</label><input id="e-l2" style="flex:1"><input type="number" id="e-s2" min="1" max="20" step="1" style="width:52px" title="Boyut"></div>
+      <div class="hint">Logo otomatik eklenir. *yıldız içi* altın renk.</div>
+    </div>
+
+    <div class="panel">
+      <details>
+        <summary>Dosyalar ve geçişler</summary>
+        <div class="field"><label>Kaynak</label><input id="s-src" class="path"></div>
+        <div class="field"><label>Çıktı</label><input id="s-out" class="path"></div>
+        <div class="field"><label>Açılış</label><input type="number" step="0.1" min="0" id="s-fin"> sn kararmadan açılma
+        </div>
+        <div class="field"><label>Kapanış</label><input type="number" step="0.1" min="0" id="s-fout"> sn kararma</div>
+        <div class="field"><label><input type="checkbox" id="s-cur"> Fare imlecini sil</label></div>
+        <div class="hint">İlk oluşturmada imleç her karede bulunup silinir (birkaç dakika ekler), sonra hazır kopya kullanılır ve önizlemede de imleçsiz video görünür.</div>
+        <div class="hint">Kaynak videoyu değiştirince sayfa yenilenir.</div>
+      </details>
+    </div>
+  </div>
+</div>
+
+<script>
+const $ = id => document.getElementById(id);
+const v = $("v"), ov = $("ov"), endov = $("endov");
+let cfg = null, dur = 0, sel = -1, dirty = false, hist = [], pxps = 10;
+let selCut = -1, selZoom = -1, cutMark = null;
+const FADE = 0.35;
+const fmt = t => { t = Math.max(0, t); const m = Math.floor(t / 60), s = t - m * 60; return m + ":" + (s < 10 ? "0" : "") + s.toFixed(1); };
+const r1 = x => Math.round(x * 10) / 10;
+
+function setMsg(text, cls) { const m = $("msg"); m.textContent = text || ""; m.className = cls || ""; }
+function markDirty(on = true) { dirty = on; $("dirty").textContent = on ? "● kaydedilmedi" : ""; }
+function snapshot() { hist.push(JSON.stringify(cfg)); if (hist.length > 100) hist.shift(); }
+function changed() { markDirty(); renderAll(); }
+
+async function load() {
+  cfg = await (await fetch("/config")).json();
+  const OLD = { kucuk: 4, orta: 5, buyuk: 10 };  // eski adlı boyutlar -> sayı
+  cfg.captions.forEach(c => { if (typeof c.size !== "number") c.size = OLD[c.size] || Math.round(+c.size) || 5; });
+  cfg.cuts = cfg.cuts || []; cfg.zooms = cfg.zooms || [];
+  try { dur = (await (await fetch("/info")).json()).duration || 0; } catch (e) { dur = 0; }
+  if (!dur) setMsg("Kaynak video okunamadı: " + cfg.source, "err");
+  $("film").style.backgroundImage = "url(/filmstrip)";
+  fillSettings(); renderAll(); markDirty(false);
+}
+
+/* ---------- önizleme görselleri (sunucuda, videoyla aynı çizim) ---------- */
+const cache = new Map(); const pending = new Set();
+const keyOf = c => JSON.stringify([c.text, c.size, c.pos, c.x, c.y]);
+function capImg(c) {
+  const k = keyOf(c);
+  if (cache.has(k)) return cache.get(k);
+  if (!pending.has(k)) {
+    pending.add(k);
+    fetch("/preview", { method: "POST", body: JSON.stringify({ text: c.text, size: c.size, pos: c.pos, x: c.x, y: c.y }) })
+      .then(async r => {
+        const box = (r.headers.get("X-Box") || "960,540,0,0").split(",").map(Number);
+        cache.set(k, { url: URL.createObjectURL(await r.blob()), box }); pending.delete(k); tick(true);
+      })
+      .catch(() => pending.delete(k));
+  }
+  return null;
+}
+let endKey = "", endUrl = null;
+async function endImg() {
+  const e = cfg.end_card, k = JSON.stringify([e.tagline, e.size0, e.line1, e.line2, e.size1, e.size2]);
+  if (k === endKey && endUrl) return endUrl;
+  const b = await (await fetch("/preview_end", { method: "POST", body: JSON.stringify(e) })).blob();
+  endKey = k; endUrl = URL.createObjectURL(b); return endUrl;
+}
+
+/* ---------- oynatma ---------- */
+let lastSrc = "", lastCap = null, activeCap = null, activeBox = null;
+function tick(force) {
+  const t = v.currentTime;
+  $("time").textContent = fmt(t) + " / " + fmt(dur);
+  $("head").style.left = (t * pxps) + "px";
+  let shown = false;
+  activeCap = null;
+  for (const c of cfg.captions) {
+    if (t >= c.start && t <= c.end) {
+      activeCap = c;
+      const u = capImg(c);
+      const f = Math.min(FADE, (c.end - c.start) / 3);
+      const op = v.paused ? 1 : Math.max(0, Math.min(1, (t - c.start) / f, (c.end - t) / f));
+      if (u) {
+        if (u.url !== lastSrc || force) { ov.src = u.url; lastSrc = u.url; if (!stageDrag) ov.style.transform = ""; }
+        activeBox = u.box; lastCap = c;
+        ov.style.opacity = op; shown = true;
+      } else if (lastCap === c) { ov.style.opacity = op; shown = true; }  // yeni görsel gelene kadar eskisi kalsın
+      break;
+    }
+  }
+  if (!shown) ov.style.opacity = 0;
+  $("stage").style.cursor = selZoom >= 0 ? "move" : activeCap ? "move" : "pointer";
+  // kesilen yerler: oynarken atla, durunca işaretle
+  const cut = cfg.cuts.find(c => t >= c.start && t < c.end);
+  if (cut && !v.paused && $("skipcuts").checked) v.currentTime = Math.min(dur, cut.end + 0.01);
+  $("badge").style.display = cut ? "block" : "none";
+  applyZoom(t);
+  // açılış / kapanış kararması
+  const fin = +cfg.fade_in || 0, fout = +cfg.fade_out || 0;
+  let b = 1;
+  if (fin > 0) b = Math.min(b, t / fin);
+  if (fout > 0 && dur) b = Math.min(b, (dur - t) / fout);
+  v.style.opacity = Math.max(0, Math.min(1, b));
+}
+function loop() { tick(); if (!v.paused) requestAnimationFrame(loop); }
+v.addEventListener("play", () => { $("play").textContent = "❚❚ Durdur"; hideEnd(); loop(); });
+v.addEventListener("pause", () => { $("play").textContent = "▶ Oynat"; tick(); });
+v.addEventListener("seeked", () => tick());
+v.addEventListener("timeupdate", () => { if (v.paused) tick(); });
+v.addEventListener("ended", () => { if (cfg.end_card.enabled) showEnd(); });
+function seek(t) {
+  if (dur && t > dur) { v.pause(); v.currentTime = dur; if (cfg.end_card.enabled) showEnd(); $("head").style.left = (t * pxps) + "px"; return; }
+  hideEnd(); v.currentTime = Math.max(0, t);
+}
+async function showEnd() { endov.src = await endImg(); endov.style.display = "block"; }
+function hideEnd() { endov.style.display = "none"; }
+/* ---------- yakınlaştırma önizlemesi (trailer_build.zoom_rect ile aynı hesap) ---------- */
+function zoomRect(z) {
+  const k = Math.max(1, Math.min(4, +z.z || 1.5));
+  const w = Math.round(1920 / k / 2) * 2, h = Math.round(1080 / k / 2) * 2;
+  const x = Math.round((+z.cx || 960) - w / 2), y = Math.round((+z.cy || 540) - h / 2);
+  return [w, h, Math.max(0, Math.min(1920 - w, x)), Math.max(0, Math.min(1080 - h, y))];
+}
+function applyZoom(t) {
+  const st = $("stage"), sc = st.clientWidth / 1920, zr = $("zrect"), zb = $("zbadge");
+  const ze = selZoom >= 0 ? cfg.zooms[selZoom] : null;
+  if (ze) {  // düzenleme: tüm kare + çerçeve
+    v.style.transform = "";
+    const [w, h, x, y] = zoomRect(ze);
+    Object.assign(zr.style, { display: "block", left: x * sc + "px", top: y * sc + "px", width: w * sc + "px", height: h * sc + "px" });
+    zb.style.display = "block"; zb.textContent = "Çerçeveyi sürükle · tekerlek = yakınlık · Esc = bitir";
+    return;
+  }
+  zr.style.display = "none";
+  const z = cfg.zooms.find(z => t >= z.start && t <= z.end);
+  if (z) {
+    const [w, h, x, y] = zoomRect(z);
+    v.style.transform = `scale(${1920 / w}) translate(${-x / 19.2}%, ${-y / 10.8}%)`;
+    zb.style.display = "block"; zb.textContent = "🔍 x" + (+z.z).toFixed(2);
+  } else { v.style.transform = ""; zb.style.display = "none"; }
+}
+
+/* ---------- videonun üstünde yazıyı / çerçeveyi sürükleme ---------- */
+let stageDrag = null, zoomDrag = null;
+$("stage").addEventListener("wheel", ev => {
+  if (selZoom < 0) return;
+  ev.preventDefault();
+  const z = cfg.zooms[selZoom];
+  if (!wheelRun) snapshot();
+  wheelRun = true; clearTimeout(wheelT); wheelT = setTimeout(() => wheelRun = false, 600);
+  z.z = Math.round(Math.max(1, Math.min(4, z.z * (ev.deltaY < 0 ? 1.08 : 1 / 1.08))) * 100) / 100;
+  markDirty(); fillCutZoom(); renderLane(); tick();
+}, { passive: false });
+let wheelRun = false, wheelT = 0;
+$("stage").addEventListener("pointerdown", ev => {
+  const st = $("stage"), scale = 1920 / st.clientWidth;
+  if (selZoom >= 0) {  // çerçeve taşı
+    const z = cfg.zooms[selZoom];
+    zoomDrag = { z, x0: ev.clientX, y0: ev.clientY, cx0: +z.cx, cy0: +z.cy, scale, moved: false, snap: JSON.stringify(cfg) };
+    st.setPointerCapture(ev.pointerId); v.pause(); return;
+  }
+  const c = activeCap && endov.style.display !== "block" ? activeCap : null;
+  stageDrag = { c, x0: ev.clientX, y0: ev.clientY, scale, moved: false, box: activeBox ? activeBox.slice() : null, nx: 0, ny: 0 };
+  st.setPointerCapture(ev.pointerId);
+  if (c) { v.pause(); const i = cfg.captions.indexOf(c); if (i !== sel) { sel = i; renderLane(); renderList(); fillSel(); } }
+});
+$("stage").addEventListener("pointermove", ev => {
+  if (zoomDrag) {
+    const zd = zoomDrag, dx = ev.clientX - zd.x0, dy = ev.clientY - zd.y0;
+    if (!zd.moved && Math.hypot(dx, dy) < 3) return;
+    zd.moved = true;
+    const [w, h] = zoomRect(zd.z);
+    zd.z.cx = Math.round(Math.max(w / 2, Math.min(1920 - w / 2, zd.cx0 + dx * zd.scale)));
+    zd.z.cy = Math.round(Math.max(h / 2, Math.min(1080 - h / 2, zd.cy0 + dy * zd.scale)));
+    tick(); return;
+  }
+  const d = stageDrag; if (!d || !d.c || !d.box) return;
+  const dx = ev.clientX - d.x0, dy = ev.clientY - d.y0;
+  if (!d.moved && Math.hypot(dx, dy) < 4) return;
+  d.moved = true;
+  let nx = d.box[0] + dx * d.scale, ny = d.box[1] + dy * d.scale;
+  const hw = d.box[2] / 2, hh = d.box[3] / 2;
+  if (Math.abs(nx - 960) < 24) nx = 960;            // yatay ortaya yapış
+  if (Math.abs(ny - 540) < 18) ny = 540;            // dikey ortaya yapış
+  nx = Math.max(hw, Math.min(1920 - hw, nx)); ny = Math.max(hh, Math.min(1080 - hh, ny));
+  d.nx = nx; d.ny = ny;
+  ov.style.transform = `translate(${(nx - d.box[0]) / d.scale}px, ${(ny - d.box[1]) / d.scale}px)`;
+});
+$("stage").addEventListener("pointerup", () => {
+  if (zoomDrag) { if (zoomDrag.moved) { hist.push(zoomDrag.snap); markDirty(); } zoomDrag = null; return; }
+  const d = stageDrag; stageDrag = null; if (!d) return;
+  if (!d.moved) { togglePlay(); return; }
+  snapshot();
+  d.c.x = Math.round(d.nx); d.c.y = Math.round(d.ny); d.c.pos = "serbest";
+  markDirty(); renderList(); fillSel(); tick(true);
+});
+
+function togglePlay() { if (v.paused) { if (dur && v.currentTime >= dur - 0.05) v.currentTime = 0; v.play(); } else v.pause(); }
+$("play").onclick = togglePlay;
+$("b-1").onclick = () => seek(v.currentTime - 1);
+$("b-01").onclick = () => seek(v.currentTime - 0.1);
+$("b01").onclick = () => seek(v.currentTime + 0.1);
+$("b1").onclick = () => seek(v.currentTime + 1);
+
+/* ---------- zaman çizgisi ---------- */
+function total() { return dur + (cfg.end_card.enabled ? +cfg.end_card.duration || 0 : 0); }
+function layoutTl() {
+  const wrapW = $("tlwrap").clientWidth;
+  const z = +$("zoom").value;
+  const w = Math.max(wrapW, wrapW * z);
+  const tot = total() || 1;
+  pxps = w / tot;
+  $("tl").style.width = w + "px";
+  $("film").style.width = (dur * pxps) + "px";
+  const ru = $("ruler"); ru.innerHTML = "";
+  const step = pxps * 5 > 60 ? 5 : 10;
+  for (let s = 0; s <= tot; s += step) {
+    const d = document.createElement("div"); d.className = "tick"; d.style.left = (s * pxps) + "px"; d.textContent = fmt(s).replace(".0", ""); ru.appendChild(d);
+  }
+}
+const LISTS = { cap: () => cfg.captions, cut: () => cfg.cuts, zoom: () => cfg.zooms };
+const MINLEN = { cap: 0.5, cut: 0.1, zoom: 0.2 };
+const isSel = (kind, i) => kind === "cap" ? i === sel : kind === "cut" ? i === selCut : i === selZoom;
+function lanelbl(parent, text, top) {
+  const s = document.createElement("span"); s.className = "lanelbl"; s.style.top = top + "px"; s.textContent = text; parent.appendChild(s);
+}
+function makeBlock(kind, i, item, parent, cls, label, title) {
+  const b = document.createElement("div");
+  b.className = cls + (isSel(kind, i) ? " sel" : "");
+  b.style.left = (item.start * pxps) + "px"; b.style.width = Math.max(4, (item.end - item.start) * pxps) + "px";
+  b.textContent = label; b.title = title;
+  const hl = document.createElement("div"); hl.className = "h l";
+  const hr = document.createElement("div"); hr.className = "h r";
+  b.append(hl, hr);
+  b.addEventListener("pointerdown", ev => startDrag(ev, kind, i, ev.target === hl ? "l" : ev.target === hr ? "r" : "m", b));
+  parent.appendChild(b);
+}
+function renderLane() {
+  const lane = $("lane"), zl = $("zlane"), tl = $("tl");
+  lane.innerHTML = ""; zl.innerHTML = "";
+  lanelbl(lane, "yazılar", 10); lanelbl(zl, "yakınlaştırma", 6);
+  tl.querySelectorAll(".endzone,.cut,.mark").forEach(e => e.remove());
+  if (cfg.end_card.enabled) {
+    const e = document.createElement("div"); e.className = "endzone";
+    e.style.left = (dur * pxps) + "px"; e.style.width = ((+cfg.end_card.duration || 0) * pxps) + "px";
+    e.textContent = "Bitiş kartı"; e.onclick = () => seek(dur + 0.1);
+    tl.appendChild(e);
+  }
+  cfg.cuts.forEach((c, i) => makeBlock("cut", i, c, tl, "cut", "✂ " + (c.end - c.start).toFixed(1) + " sn",
+    "KESİLECEK: " + fmt(c.start) + " – " + fmt(c.end)));
+  cfg.zooms.forEach((z, i) => makeBlock("zoom", i, z, zl, "zm", "🔍 x" + (+z.z).toFixed(2),
+    "Yakınlaştırma " + fmt(z.start) + " – " + fmt(z.end)));
+  cfg.captions.forEach((c, i) => makeBlock("cap", i, c, lane, "blk", (i + 1) + ". " + c.text.replace(/\*/g, ""),
+    fmt(c.start) + " – " + fmt(c.end) + "\n" + c.text));
+  if (cutMark != null) {
+    const m = document.createElement("div"); m.className = "mark"; m.style.left = (cutMark * pxps) + "px"; tl.appendChild(m);
+  }
+}
+let drag = null;
+function startDrag(ev, kind, i, mode, el) {
+  ev.preventDefault(); ev.stopPropagation();
+  const c = LISTS[kind]()[i];
+  drag = { kind, i, mode, x0: ev.clientX, s0: c.start, e0: c.end, moved: false, snap: JSON.stringify(cfg) };
+  el.setPointerCapture(ev.pointerId);
+  el.onpointermove = e => {
+    const dx = e.clientX - drag.x0;
+    if (!drag.moved && Math.abs(dx) < 3) return;
+    drag.moved = true;
+    const dt = dx / pxps, cc = LISTS[drag.kind]()[drag.i], mn = MINLEN[drag.kind];
+    if (drag.mode === "m") {
+      const len = drag.e0 - drag.s0;
+      cc.start = r1(Math.max(0, Math.min(dur - len, drag.s0 + dt))); cc.end = r1(cc.start + len);
+      seekPreview(cc.start + Math.min(0.4, len / 2));
+    } else if (drag.mode === "l") {
+      cc.start = r1(Math.max(0, Math.min(cc.end - mn, drag.s0 + dt))); seekPreview(cc.start + 0.05);
+    } else {
+      cc.end = r1(Math.min(dur, Math.max(cc.start + mn, drag.e0 + dt))); seekPreview(cc.end - 0.05);
+    }
+    // kutuyu yeniden yaratma: pointer yakalaması o elemanda
+    el.style.left = (cc.start * pxps) + "px"; el.style.width = Math.max(4, (cc.end - cc.start) * pxps) + "px";
+    if (drag.kind === "cap") { sel = drag.i; renderList(); fillSel(); } else fillCutZoom();
+    showOutDur();
+  };
+  el.onpointerup = () => {
+    el.onpointermove = el.onpointerup = null;
+    const k = drag.kind, i = drag.i, cc = LISTS[k]()[i];
+    if (drag.moved) { hist.push(drag.snap); markDirty(); }
+    selectKind(k, i);
+    if (!drag.moved) seek(cc.start + (k === "cut" ? 0 : 0.05));
+    drag = null;
+  };
+}
+let spT = 0;
+function seekPreview(t) { const now = performance.now(); if (now - spT > 60) { spT = now; v.pause(); hideEnd(); v.currentTime = Math.max(0, t); } }
+function tlSeek(ev) {
+  const rect = $("tl").getBoundingClientRect();
+  seek((ev.clientX - rect.left) / pxps);
+}
+$("ruler").addEventListener("pointerdown", ev => {
+  tlSeek(ev); const el = ev.currentTarget; el.setPointerCapture(ev.pointerId);
+  el.onpointermove = tlSeek; el.onpointerup = () => { el.onpointermove = el.onpointerup = null; };
+});
+$("film").addEventListener("pointerdown", ev => {
+  tlSeek(ev); const el = ev.currentTarget; el.setPointerCapture(ev.pointerId);
+  el.onpointermove = tlSeek; el.onpointerup = () => { el.onpointermove = el.onpointerup = null; };
+});
+$("lane").addEventListener("pointerdown", ev => { if (ev.target === $("lane")) tlSeek(ev); });
+$("zlane").addEventListener("pointerdown", ev => { if (ev.target === $("zlane")) tlSeek(ev); });
+$("zoom").onchange = () => { layoutTl(); renderLane(); tick(); };
+window.addEventListener("resize", () => { layoutTl(); renderLane(); tick(); });
+
+/* ---------- liste + seçili yazı ---------- */
+function sortCaps() {
+  const cur = cfg.captions[sel], cc = cfg.cuts[selCut], zz = cfg.zooms[selZoom];
+  for (const l of [cfg.captions, cfg.cuts, cfg.zooms]) l.sort((a, b) => a.start - b.start);
+  sel = cur ? cfg.captions.indexOf(cur) : -1;
+  selCut = cc ? cfg.cuts.indexOf(cc) : -1;
+  selZoom = zz ? cfg.zooms.indexOf(zz) : -1;
+}
+function selectKind(kind, i) {
+  sel = kind === "cap" ? i : -1; selCut = kind === "cut" ? i : -1; selZoom = kind === "zoom" ? i : -1;
+  renderAll();
+}
+/* ---------- kesim + yakınlaştırma ---------- */
+function keepRanges() {  // trailer_build.keep_ranges ile aynı
+  const cs = cfg.cuts.map(c => [Math.max(0, c.start), Math.min(dur, c.end)]).filter(c => c[1] - c[0] >= 0.05).sort((a, b) => a[0] - b[0]);
+  const m = [];
+  for (const [a, b] of cs) { if (m.length && a <= m[m.length - 1][1]) m[m.length - 1][1] = Math.max(m[m.length - 1][1], b); else m.push([a, b]); }
+  const k = []; let t = 0;
+  for (const [a, b] of m) { if (a - t > 0.05) k.push([t, a]); t = Math.max(t, b); }
+  if (dur - t > 0.05) k.push([t, dur]);
+  return k;
+}
+function showOutDur() {
+  const kept = keepRanges().reduce((s, [a, b]) => s + b - a, 0);
+  const end = cfg.end_card.enabled ? +cfg.end_card.duration || 0 : 0;
+  $("outdur").textContent = "çıktı: " + fmt(kept + end).replace(/\.\d$/, "") + (cfg.cuts.length ? ` (${fmt(dur - kept)} kesildi)` : "");
+}
+function cutKey() {
+  const t = r1(Math.min(v.currentTime, dur));
+  if (cutMark == null) {
+    cutMark = t; $("cutbtn").textContent = "✂ Kes: sonu (başı " + fmt(t) + ")"; renderLane(); return;
+  }
+  const a = Math.min(cutMark, t), b = Math.max(cutMark, t);
+  cutMark = null; $("cutbtn").textContent = "✂ Kes: başı";
+  if (b - a < 0.1) { renderLane(); setMsg("Kesim için oynatma çizgisini başka bir yere götürüp tekrar bas.", ""); return; }
+  snapshot(); cfg.cuts.push({ start: a, end: b }); markDirty();
+  selectKind("cut", cfg.cuts.length - 1);
+}
+function addZoom() {
+  snapshot();
+  const t = r1(Math.min(v.currentTime, Math.max(0, dur - 0.5)));
+  cfg.zooms.push({ start: t, end: r1(Math.min(dur, t + 3)), cx: 960, cy: 540, z: 1.5 }); markDirty();
+  selectKind("zoom", cfg.zooms.length - 1);
+}
+function delSelected() {
+  if (selCut >= 0) { snapshot(); cfg.cuts.splice(selCut, 1); selCut = -1; changed(); return true; }
+  if (selZoom >= 0) { snapshot(); cfg.zooms.splice(selZoom, 1); selZoom = -1; changed(); return true; }
+  return false;
+}
+$("cutbtn").onclick = cutKey;
+$("zoombtn").onclick = addZoom;
+function fillCutZoom() {
+  const c = cfg.cuts[selCut], z = cfg.zooms[selZoom];
+  $("cutPanel").style.display = c ? "" : "none"; $("zoomPanel").style.display = z ? "" : "none";
+  $("edit").style.display = c || z ? "none" : "";
+  const put = (id, val) => { if (document.activeElement !== $(id)) $(id).value = val; };
+  if (c) { put("c-start", c.start); put("c-end", c.end); }
+  if (z) { put("z-start", z.start); put("z-end", z.end); put("z-k", z.z); $("z-kv").textContent = "x" + (+z.z).toFixed(2); }
+}
+function rangeField(id, kind, key) {
+  $(id).addEventListener("change", () => {
+    const it = LISTS[kind]()[kind === "cut" ? selCut : selZoom]; if (!it) return; snapshot();
+    const x = r1(Math.max(0, Math.min(dur, +$(id).value || 0))), mn = MINLEN[kind];
+    if (key === "start") it.start = Math.min(x, it.end - mn); else it.end = Math.max(x, it.start + mn);
+    changed();
+  });
+}
+rangeField("c-start", "cut", "start"); rangeField("c-end", "cut", "end");
+rangeField("z-start", "zoom", "start"); rangeField("z-end", "zoom", "end");
+function rangeNow(kind, key) {
+  const it = LISTS[kind]()[kind === "cut" ? selCut : selZoom]; if (!it) return; snapshot();
+  const t = r1(Math.min(v.currentTime, dur)), mn = MINLEN[kind];
+  if (key === "start") it.start = Math.min(t, it.end - mn); else it.end = Math.max(t, it.start + mn);
+  changed();
+}
+$("c-start-now").onclick = () => rangeNow("cut", "start"); $("c-end-now").onclick = () => rangeNow("cut", "end");
+$("z-start-now").onclick = () => rangeNow("zoom", "start"); $("z-end-now").onclick = () => rangeNow("zoom", "end");
+$("c-del").onclick = delSelected; $("z-del").onclick = delSelected;
+$("z-k").addEventListener("input", () => {
+  const z = cfg.zooms[selZoom]; if (!z) return;
+  if (!wheelRun) snapshot();
+  wheelRun = true; clearTimeout(wheelT); wheelT = setTimeout(() => wheelRun = false, 600);
+  z.z = +$("z-k").value; markDirty(); fillCutZoom(); renderLane(); tick();
+});
+$("z-center").onclick = () => { const z = cfg.zooms[selZoom]; if (!z) return; snapshot(); z.cx = 960; z.cy = 540; changed(); };
+function renderList() {
+  const l = $("list"); l.innerHTML = "";
+  cfg.captions.forEach((c, i) => {
+    const r = document.createElement("div"); r.className = "row" + (i === sel ? " sel" : "");
+    r.innerHTML = `<span class="n">${i + 1}</span><span class="t">${fmt(c.start)}–${fmt(c.end)}</span><span class="x"></span>`;
+    r.querySelector(".x").textContent = c.text.replace(/\*/g, "") || "(boş)";
+    r.onclick = () => { select(i); seek(c.start); };
+    l.appendChild(r);
+  });
+}
+function select(i) { selectKind("cap", i); }
+function fillSel() {
+  const c = cfg.captions[sel];
+  $("noSel").style.display = c ? "none" : ""; $("selBox").style.display = c ? "" : "none";
+  if (!c) return;
+  if (document.activeElement !== $("f-text")) $("f-text").value = c.text;
+  if (document.activeElement !== $("f-start")) $("f-start").value = c.start;
+  if (document.activeElement !== $("f-end")) $("f-end").value = c.end;
+  if (document.activeElement !== $("f-size")) $("f-size").value = c.size;
+  $("f-size-px").textContent = `harf yüksekliği ≈ ${c.size * 7} px (1080p'de)`;
+  document.querySelectorAll(".f-preset").forEach(b => b.style.outline = +b.dataset.k === c.size ? "1px solid var(--accent)" : "");
+  $("f-pos").value = c.pos;
+}
+function renderAll() { sortCaps(); layoutTl(); renderLane(); renderList(); fillSel(); fillCutZoom(); showOutDur(); tick(true); }
+
+let typingRun = false, typingT = 0;  // bir yazma oturumu = tek geri alma adımı
+$("f-text").addEventListener("input", () => {
+  const c = cfg.captions[sel]; if (!c) return;
+  if (!typingRun) snapshot();
+  typingRun = true; clearTimeout(typingT); typingT = setTimeout(() => typingRun = false, 1500);
+  c.text = $("f-text").value.replace(/\n/g, " ");
+  markDirty(); renderLane(); renderList(); tick(true);
+});
+function numField(id, key) {
+  $(id).addEventListener("change", () => {
+    const c = cfg.captions[sel]; if (!c) return; snapshot();
+    let x = r1(+$(id).value || 0);
+    if (key === "start") c.start = Math.max(0, Math.min(x, c.end - 0.2));
+    else c.end = Math.min(dur || x, Math.max(x, c.start + 0.2));
+    changed();
+  });
+}
+numField("f-start", "start"); numField("f-end", "end");
+function setNow(key) {
+  const c = cfg.captions[sel]; if (!c) return; snapshot();
+  const t = r1(Math.min(v.currentTime, dur));
+  if (key === "start") { c.start = t; if (c.end <= t + 0.2) c.end = r1(Math.min(dur, t + 3)); }
+  else { c.end = t; if (c.start >= t - 0.2) c.start = r1(Math.max(0, t - 3)); }
+  changed();
+}
+$("f-start-now").onclick = () => setNow("start");
+$("f-end-now").onclick = () => setNow("end");
+// Boyut = 1 font pikselinin kaç ekran pikseli olduğu (tam sayı: piksel font bulanıklaşmasın)
+function setSize(k) {
+  const c = cfg.captions[sel]; if (!c) return;
+  k = Math.max(1, Math.min(20, Math.round(+k || 5)));
+  if (k === c.size) { $("f-size").value = k; return; }
+  snapshot(); c.size = k; changed();
+}
+$("f-size").addEventListener("change", () => setSize($("f-size").value));
+$("f-size").addEventListener("input", () => { if ($("f-size").value !== "") setSize($("f-size").value); });
+$("f-size-dn").onclick = () => { const c = cfg.captions[sel]; if (c) setSize(c.size - 1); };
+$("f-size-up").onclick = () => { const c = cfg.captions[sel]; if (c) setSize(c.size + 1); };
+document.querySelectorAll(".f-preset").forEach(b => b.onclick = () => setSize(b.dataset.k));
+$("f-pos").onchange = () => {
+  const c = cfg.captions[sel]; if (!c) return; snapshot();
+  c.pos = $("f-pos").value;
+  if (c.pos === "serbest") { if (c.x == null) { const b = activeCap === c && activeBox ? activeBox : [960, 900]; c.x = Math.round(b[0]); c.y = Math.round(b[1]); } }
+  else { delete c.x; delete c.y; }
+  changed();
+};
+$("f-play").onclick = () => { const c = cfg.captions[sel]; if (!c) return; seek(Math.max(0, c.start - 0.7)); v.play(); };
+$("f-del").onclick = () => {
+  const c = cfg.captions[sel]; if (!c) return;
+  if (!confirm(`"${c.text.replace(/\*/g, "")}" silinsin mi?`)) return;
+  snapshot(); cfg.captions.splice(sel, 1); sel = -1; changed();
+};
+function addHere() {
+  snapshot();
+  const t = r1(Math.min(v.currentTime, Math.max(0, dur - 1)));
+  const c = { start: t, end: r1(Math.min(dur, t + 3)), text: "New text", size: 5, pos: "alt" };
+  cfg.captions.push(c); sel = cfg.captions.length - 1; changed();
+  $("f-text").focus(); $("f-text").select();
+}
+$("add").onclick = addHere;
+
+/* ---------- bitiş kartı + ayarlar ---------- */
+function fillSettings() {
+  const e = cfg.end_card;
+  $("e-on").checked = !!e.enabled; $("e-dur").value = e.duration; $("e-l1").value = e.line1 || ""; $("e-l2").value = e.line2 || "";
+  $("e-s1").value = e.size1 || 5; $("e-s2").value = e.size2 || 4;
+  $("e-l0").value = e.tagline || ""; $("e-s0").value = e.size0 || 3;
+  $("s-cur").checked = !!cfg.remove_cursor;
+  $("s-src").value = cfg.source; $("s-out").value = cfg.output; $("s-fin").value = cfg.fade_in; $("s-fout").value = cfg.fade_out;
+}
+const bind = (id, fn) => $(id).addEventListener("change", () => { snapshot(); fn($(id)); changed(); });
+bind("e-on", el => cfg.end_card.enabled = el.checked);
+bind("e-dur", el => cfg.end_card.duration = Math.max(1, +el.value || 4.5));
+bind("e-l1", el => cfg.end_card.line1 = el.value);
+bind("e-l2", el => cfg.end_card.line2 = el.value);
+const kOf = (x, d) => Math.max(1, Math.min(20, Math.round(+x || d)));
+bind("e-s1", el => { cfg.end_card.size1 = kOf(el.value, 5); el.value = cfg.end_card.size1; });
+bind("e-s2", el => { cfg.end_card.size2 = kOf(el.value, 4); el.value = cfg.end_card.size2; });
+bind("e-l0", el => cfg.end_card.tagline = el.value);
+bind("e-s0", el => { cfg.end_card.size0 = kOf(el.value, 3); el.value = cfg.end_card.size0; });
+["e-l0", "e-s0", "e-l1", "e-l2", "e-s1", "e-s2"].forEach(id => $(id).addEventListener("change", () => { if (endov.style.display === "block") showEnd(); }));
+bind("s-out", el => cfg.output = el.value.trim());
+bind("s-cur", el => cfg.remove_cursor = el.checked);
+bind("s-fin", el => cfg.fade_in = Math.max(0, +el.value || 0));
+bind("s-fout", el => cfg.fade_out = Math.max(0, +el.value || 0));
+$("s-src").addEventListener("change", async () => {
+  snapshot(); cfg.source = $("s-src").value.trim(); await save(); location.reload();
+});
+$("e-show").onclick = () => { v.pause(); seek(dur + 0.1); };
+
+/* ---------- kaydet / geri al / oluştur ---------- */
+async function save() {
+  const r = await fetch("/config", { method: "POST", body: JSON.stringify(cfg) });
+  if (r.ok) { markDirty(false); setMsg("Kaydedildi.", "ok"); } else setMsg("Kaydedilemedi.", "err");
+}
+$("save").onclick = save;
+function undo() {
+  if (!hist.length) return;
+  cfg = JSON.parse(hist.pop()); if (sel >= cfg.captions.length) sel = -1;
+  cfg.cuts = cfg.cuts || []; cfg.zooms = cfg.zooms || [];
+  if (selCut >= cfg.cuts.length) selCut = -1; if (selZoom >= cfg.zooms.length) selZoom = -1;
+  fillSettings(); changed();
+}
+$("undo").onclick = undo;
+let poll = null;
+$("render").onclick = async () => {
+  setMsg("Video oluşturuluyor, bu 1-3 dakika sürer...", "");
+  $("openout").style.display = "none";
+  const r = await fetch("/render", { method: "POST", body: JSON.stringify(cfg) });
+  if (!r.ok) { setMsg((await r.json()).error, "err"); return; }
+  markDirty(false);
+  $("render").disabled = true; $("cancel").style.display = "";
+  poll = setInterval(async () => {
+    const s = await (await fetch("/status")).json();
+    $("bar").firstElementChild.style.width = (s.progress * 100) + "%";
+    if (s.running) { setMsg(s.message, ""); return; }
+    clearInterval(poll); $("render").disabled = false; $("cancel").style.display = "none";
+    if (s.ok) { setMsg(s.message, "ok"); $("openout").style.display = ""; }
+    else setMsg(s.message, "err");
+  }, 500);
+};
+$("cancel").onclick = () => fetch("/cancel", { method: "POST", body: "{}" });
+
+document.addEventListener("keydown", e => {
+  const typing = /INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName);
+  if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "s") { e.preventDefault(); save(); return; }
+  if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "z" && !typing) { e.preventDefault(); undo(); return; }
+  if (typing) return;
+  if (e.key === " ") { e.preventDefault(); togglePlay(); }
+  else if (e.key === "ArrowLeft") { e.preventDefault(); seek(v.currentTime - (e.shiftKey ? 1 : 0.1)); }
+  else if (e.key === "ArrowRight") { e.preventDefault(); seek(v.currentTime + (e.shiftKey ? 1 : 0.1)); }
+  else if (e.key.toLowerCase() === "b") selCut >= 0 ? rangeNow("cut", "start") : selZoom >= 0 ? rangeNow("zoom", "start") : setNow("start");
+  else if (e.key.toLowerCase() === "n") selCut >= 0 ? rangeNow("cut", "end") : selZoom >= 0 ? rangeNow("zoom", "end") : setNow("end");
+  else if (e.key.toLowerCase() === "y") { e.preventDefault(); addHere(); }
+  else if (e.key.toLowerCase() === "x") { e.preventDefault(); cutKey(); }
+  else if (e.key.toLowerCase() === "z") { e.preventDefault(); addZoom(); }
+  else if (e.key === "Delete" || e.key === "Backspace") { if (delSelected()) e.preventDefault(); }
+  else if (e.key === "Escape") {
+    if (cutMark != null) { cutMark = null; $("cutbtn").textContent = "✂ Kes: başı"; renderLane(); }
+    else if (selCut >= 0 || selZoom >= 0) selectKind("cap", -1);
+  }
+  else if (e.key === "+" || e.key === "=") { const c = cfg.captions[sel]; if (c) setSize(c.size + 1); }
+  else if (e.key === "-") { const c = cfg.captions[sel]; if (c) setSize(c.size - 1); }
+});
+window.addEventListener("beforeunload", e => { if (dirty) { e.preventDefault(); e.returnValue = ""; } });
+load();
+</script>
+</body>
+</html>

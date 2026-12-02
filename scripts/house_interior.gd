@@ -22,7 +22,12 @@ const Loc := preload("res://scripts/localization.gd") ## dil desteği: Loc.t / L
 ## kalanından tamamen uzak bir noktaya (INTERIOR_OFFSET) yerleştiriliyor;
 ## böylece dışarıdaki hiçbir yaratık/obje ile asla çakışmıyor.
 
-const InteriorScene: PackedScene = preload("res://scenes/ev_ici_baked.tscn")
+## EV YERLEŞİMİ ANAHTARI (madde 790, 2026-11-19): true = B (sol yatak odası dış sol duvarda, mutfak salona açık; harita/cozy_ev_b.tmx
+## -> scenes/ev_ici_baked_b.tscn), false = eski A (mutfak solda; harita/cozy_ev.tmx -> scenes/ev_ici_baked.tscn). İkisinin de üreticisi
+## gen_cozy_ev.py [--yerlesim b], pişirme tools/bake_ev_ici.gd [-- b]. Eşya/ışık/babaanne noktaları karolardan bulunur; alt pencere ışıkları
+## cozy_ev_light.gd'de sahne adına göre seçilir. Eskiye dönmek için yalnız bunu false yap.
+const EV_YERLESIMI_B := true
+const InteriorScene: PackedScene = preload("res://scenes/ev_ici_baked_b.tscn") if EV_YERLESIMI_B else preload("res://scenes/ev_ici_baked.tscn")
 
 ## İç mekanın dünya üzerindeki konumu - oynanış alanından (harita 0..4096)
 ## tamamen uzak, boş bir bölge.

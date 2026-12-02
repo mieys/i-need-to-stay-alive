@@ -148,8 +148,8 @@ func _fake_weapons(p: Node) -> Array:
 
 func test_kelebek_gives_attack_speed_and_attaches() -> void:
 	_begin()
-	assert(PetCatalog.KELEBEK_ATTACK_SPEED == 0.10 and PetCatalog.KELEBEK_CURRENT_HP_PERCENT == 0.06 and PetCatalog.KELEBEK_BOSS_CURRENT_HP_PERCENT == 0.006,
-			"kullanıcı değerleri: %10 hız, mevcut canın %6'sı (boss/elit %0,6)")
+	assert(PetCatalog.KELEBEK_ATTACK_SPEED == 0.10 and PetCatalog.KELEBEK_CURRENT_HP_PERCENT == 0.08 and PetCatalog.KELEBEK_BOSS_CURRENT_HP_PERCENT == 0.006,
+			"kullanıcı değerleri: %10 hız, mevcut canın %8'i (boss/elit %0,6)")
 	assert(PetCatalog.KELEBEK_SHOT_INTERVAL == 0.2 and PetCatalog.KELEBEK_BOSS_SHOT_INTERVAL == 1.0, "aynı hedefe 0,2 sn (boss/elit 1 sn)")
 	var base: Node = _player("")
 	var p: Node = _player("kelebek")
@@ -163,7 +163,7 @@ func test_kelebek_gives_attack_speed_and_attaches() -> void:
 	_end()
 
 
-func test_kelebek_shoots_only_for_first_weapon_hits() -> void:
+func test_kelebek_shoots_for_every_weapon_hit() -> void:
 	_begin()
 	var p: Node = _player("kelebek")
 	var k: Node = p.get_node("KelebekRuhu")
@@ -171,9 +171,7 @@ func test_kelebek_shoots_only_for_first_weapon_hits() -> void:
 	var e1: FakeEnemy = _enemy(Vector2(60, 0))
 	var e2: FakeEnemy = _enemy(Vector2(0, 60))
 	p.evo_weapon_hit(ws[1], e1, 5.0, Vector2.RIGHT)
-	assert(k._bolts == 0, "ikinci silahın isabeti atış yaptırmaz")
-	p.evo_weapon_hit(ws[0], e1, 5.0, Vector2.RIGHT)
-	assert(k._bolts == 1, "ilk silah isabeti: bir atış")
+	assert(k._bolts == 1, "ikinci silahın isabeti de atış yaptırır")
 	p.evo_weapon_hit(ws[0], e1, 5.0, Vector2.RIGHT)
 	assert(k._bolts == 1, "aynı yaratığa KELEBEK_SHOT_INTERVAL dolmadan ikinci atış yok")
 	p.evo_weapon_hit(ws[0], e2, 5.0, Vector2.DOWN)
@@ -191,7 +189,7 @@ func test_kelebek_shoots_only_for_first_weapon_hits() -> void:
 	_end()
 
 
-## 2026-11-15 kullanıcı: saldırı gücünün %20'si yerine hedefin MEVCUT canının %6'sı (boss/elit %0,6); saldırı gücüne bakmaz.
+## 2026-11-15 kullanıcı: saldırı gücünün %20'si yerine hedefin MEVCUT canının yüzdesi (2026-11-30: %8; boss/elit %0,6).
 func test_kelebek_bolt_deals_current_hp_percent_on_arrival() -> void:
 	_begin()
 	var p: Node = _player("kelebek")
@@ -209,7 +207,7 @@ func test_kelebek_bolt_deals_current_hp_percent_on_arrival() -> void:
 	assert(bolt != null, "atış düğümü kelebeğin çocuğu olmalı")
 	assert(e.taken.is_empty(), "ışın kurulurken (silah vuruşuyla aynı anda) hasar yok")
 	bolt._process(0.016)
-	assert(e.taken.size() == 1 and is_equal_approx(e.taken[0], 12.0), "ilk karede: o anki can 200 -> %%6 = 12 hasar: %s" % str(e.taken))
+	assert(e.taken.size() == 1 and is_equal_approx(e.taken[0], 16.0), "ilk karede: o anki can 200 -> %%8 = 16 hasar: %s" % str(e.taken))
 	bolt._process(0.1)
 	assert(e.taken.size() == 1, "sönme kareleri tekrar hasar vermez")
 	assert(bolt._frame == 1, "80 ms'lik 3 kare: 0,1 sn'de 2. kare")
@@ -220,7 +218,7 @@ func test_kelebek_bolt_deals_current_hp_percent_on_arrival() -> void:
 	e2.health = 1000.0
 	k._bolts = k.MAX_BOLTS
 	k.fire_at(e2)
-	assert(e2.taken.size() == 1 and is_equal_approx(e2.taken[0], 60.0), "sınır doluyken anında hasar (1000 x %6)")
+	assert(e2.taken.size() == 1 and is_equal_approx(e2.taken[0], 80.0), "sınır doluyken anında hasar (1000 x %8)")
 	## Boss ve elit: %0,6.
 	var eb: FakeEnemy = _enemy(k.global_position + Vector2(0, -80))
 	eb.health = 10000.0
@@ -377,6 +375,7 @@ func test_kirpi_reflects_five_percent_of_max_shield_and_cuts_damage_five_percent
 	assert(p._pet_kind == "kirpi" and k != null and not p.has_node("Peri") and not p.has_node("KorsanParrot"), "kirpi düğümü kurulmalı")
 	p.damage_taken_mult = 1.0
 	p.shield_protection = 0.0 ## kalkan hasar emmesin: sadece %5 azaltma ölçülsün
+	p.mana_shield_on = true ## madde 842
 	p.item_shield_max = 400.0
 	p.item_shield_hp = 400.0
 	var e: FakeEnemy = _enemy(Vector2(60, 0))

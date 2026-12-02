@@ -257,6 +257,8 @@ func _enter_tree() -> void:
 func _ready() -> void:
 	FxWarmupScript.run(self) ## efekt shader'ları ilk kullanımda takılmasın (madde 215)
 	LimboScript.reset() ## ruh hâli kümesi önceki koşudan kalmasın (madde 438)
+	GameManager.early_damage_softening = true ## madde 854
+	GameManager.fast_early_tiers = true ## madde 868: K1-K4 110 sn
 	child_entered_tree.connect(LimboScript.on_child_added)
 	player.health_changed.connect(hud.update_health)
 	GameManager.team_xp_changed.connect(hud.update_xp)
@@ -418,8 +420,10 @@ func _ready() -> void:
 	hud.update_xp(GameManager.team_xp, GameManager.team_xp_needed)
 	## Ev açılışı olmayan harita (madde 444): oyuncu haritanın doğuş noktasında başlar (main.tscn'deki konum ana haritanın ev kapısı).
 	## Diğer oyuncular _setup_multiplayer_players'ta bunun çevresine konur.
+	## Ev açılışı OLAN haritada (ana harita, Dört Köşe adası - madde 813) oyuncuyu HouseInterior._ready evin içine koydu: doğuş noktasına
+	## ışınlamak onu "evdeyken" dışarı atıyordu (iç mekanın karartması dünyada kalıyor, minimap iç mekan konumunu gösteriyordu).
 	var map_spawn: Vector2 = MapProfilesScript.spawn_position()
-	if map_spawn != Vector2.INF and is_instance_valid(player):
+	if map_spawn != Vector2.INF and is_instance_valid(player) and not MapProfilesScript.feature("ev_acilisi"):
 		player.global_position = map_spawn
 		player.reset_physics_interpolation()
 
@@ -453,6 +457,7 @@ func _ready() -> void:
 	## add_child() onu en sona koyar ve HUD'un ÜSTÜNE çizerdi (arayüz kararırdı).
 	var vision_fog: CanvasLayer = VisionFogScript.new()
 	vision_fog.name = "VisionFog"
+	vision_fog.set("in_game", true) ## vision_fog.gd GAME_TEMP_DISABLED: oyunda sis geçici kapalı
 	add_child(vision_fog)
 	move_child(vision_fog, hud.get_index())
 
@@ -505,17 +510,21 @@ func _ready() -> void:
 		## Orman parçaları 2 karakterlerin üstünde; duvar geçen (uçan) karakter onun üstüne çıkar (bkz. forest_canopy.gd).
 		ForestCanopyScript.new().setup(harita_node)
 		## Harita gölgeleri (2026-10-02, "B - Tepe gölgesi"): pişmiş doku zeminin üstüne, objelerin altına (bkz. map_shadows.gd).
-		MapShadowsScript.attach(harita_node)
+		MapShadowsScript.attach(harita_node, MapProfilesScript.map_shadow_texture())
 		## Zemin shader'ları (çimen/toprak) dünya pikseli çözünürlüğünde çizilip büyütülür - telefonda GPU'nun en büyük yükü
 		## (bkz. ground_texel_pass.gd, görüntü birebir aynı).
 		## Harita görünümü (madde 181/184/186): renk ayarı, sakin doku, başıboş çimen karoları, plato deseni. Ön kopyalardan SONRA (onların
 		## materyalleri de ayarlansın), zemin geçişinden ÖNCE (ground_texel_pass.gd ayrıntı ayarını değiştirilmiş orman shader'ına uygulasın).
 		## Başıboş çimen / köprü altı bitki ayıklaması Harita.tmx'in belirli karolarına göre - Kara Bataklık'ta yok ("harita_ayiklama").
-		MapColorGradeScript.attach(harita_node, true, MapProfilesScript.feature("harita_ayiklama"))
+		MapColorGradeScript.attach(harita_node, true, MapProfilesScript.feature("harita_ayiklama"), MapProfilesScript.grass_style(),
+			MapProfilesScript.dirt_style(), MapProfilesScript.green_harmony(), MapProfilesScript.water_tint())
 		## Su (madde 214): akıntılı dalgacık shader'ına kıyı uzaklığı + akış dokuları, çarpışmasız su da aynı materyal (bkz. water_fx.gd).
 		## Madde 714: bütün haritaların suyu bu shader (profilin "su_doku"su: sabit renk + kendi pişmiş dokuları; zindan haritasında dungeon_manager.gd bağlar).
 		if MapProfilesScript.feature("su_efekti"):
 			WaterFxScript.attach(harita_node)
+		## Su yaşamı: balıklar + deniz tabanı süsleri "Su altı" ile "Su" katmanı arasında (bkz. su_yasami.gd).
+		if MapProfilesScript.feature("su_yasami"):
+			preload("res://scripts/su_yasami.gd").attach(harita_node)
 		if MapProfilesScript.feature("zemin_gecisi"):
 			GroundTexelPassScript.attach(harita_node)
 		## Kara Bataklık: ateş böcekleri + meşale / cadı kulübesi gece ışıkları (bkz. bataklik_fx.gd).
@@ -545,7 +554,7 @@ func _ready() -> void:
 		if MapProfilesScript.cold_climate():
 			add_child(KisSogukScript.new())
 		## Kara Bataklık suyu yürünür (madde 525): suya giren yürüyen karakter / yaratık / evcilin ayağı suyun altında (bkz. wade_fx.gd).
-		if MapProfilesScript.water_walkable():
+		if MapProfilesScript.water_walkable() or MapProfilesScript.creatures_from_sea(): ## Dört Köşe: denizden gelen yaratıkların ayağı suda
 			var wade: Node = preload("res://scripts/wade_fx.gd").new()
 			add_child(wade)
 	## Yaratık-oyuncu derinliği: oyuncunun önünde duran yaratık oyuncunun üstüne çizilir (bkz. creature_depth.gd).
@@ -655,6 +664,8 @@ func _restore_rejoined_player() -> void:
 	if snap.has("pos") and not bool(snap.get("indoors", false)):
 		player.global_position = Vector2(snap["pos"])
 		player.reset_physics_interpolation()
+	## Çıkarken ölü / yerde olan öyle döner (madde 872) - konumdan SONRA (ceset son bilinen yerde).
+	player.restore_life_state(str((pending.get("life", {}) as Dictionary).get("state", "")))
 	if missed > 0:
 		player._spawn_floating_text(Loc.t("%d SEVİYE KAÇIRDIN - RASTGELE KARTLAR VERİLDİ") % missed, Color(1.0, 0.85, 0.4), true, -58.0)
 
@@ -1112,6 +1123,8 @@ func _process_multiplayer_sync(delta: float) -> void:
 			"elara_evasion": player._elara_evasion_timer > 0.0 if "_elara_evasion_timer" in player else false,
 			## Ninja'nın El Kitabı (eşya): host'taki yaratıklar bu oyuncunun kuklasını itmesin (remote_player is_ghost_now).
 			"ninja": player.has_item("ninjanin_el_kitabi") if player.has_method("has_item") else false,
+			## Assasin pasifi (madde 770): yetenekten sonraki 3 sn birimlerin içinden geçer - host'taki yaratıklar kuklayı itmesin.
+			"asa_gh": player.assasin_passive_active() if player.has_method("assasin_passive_active") else false,
 			## Ruhani Yetenek "Savaş Şevki" - infaz kontrolünün diğer istemcilerde de doğru çalışması için
 			## (bkz. enemy.gd _attacker_has_savas_sevki, remote_player.gd has_savas_sevki). Seçim kendisi
 			## ("hangi ruhani yetenek") ağa hiç gitmiyor (bkz. lobby_menu.gd notu) - sadece bu TEK bayrak.
@@ -1136,7 +1149,6 @@ func _process_multiplayer_sync(delta: float) -> void:
 			## dizilimi BAŞKA hiçbir kanaldan öğrenemez. "" / "salvo" / "mirror"
 			## (bkz. remote_player.gd _update_talon_formation).
 			"talon_formation": ("salvo" if ("_talon_weapon_salvo_active" in player and player._talon_weapon_salvo_active) else ("mirror" if ("_talon_mirror_form_active" in player and player._talon_mirror_form_active) else "")),
-			"matthew_dome": player.matthew_dome_active if "matthew_dome_active" in player else false,
 			## Oakley Koruyucu Büyü (R) hedefi mi - diğer oyuncularda yeşil yaprak bariyeri için (remote_player.gd _oakley_bond_on).
 			"oakley_bond": player.oakley_bond_active if "oakley_bond_active" in player else false,
 			## Klasik canlanma sistemi (bkz. player.gd is_downed) - diğer
@@ -1182,6 +1194,8 @@ func _process_multiplayer_sync(delta: float) -> void:
 			## gerçek yenilenme mantığı) veriliyor - o kararı doğrudan
 			## senkronize ediyoruz ki uzak kopya da AYNI anlarda görünsün.
 			"shield_bubble_visible": player._bubble_active if "_bubble_active" in player else false,
+			## Madde 842: Mana Kalkanı açık mı (kuklada açılış/kapanış animasyonu, çubuk rengi, mermi-baloncuk kuralı).
+			"mana_shield_on": player.mana_shield_on if "mana_shield_on" in player else false,
 			## DÜZELTME (derin multiplayer görsel denetimi): kalkan baloncuğunun
 			## GÖRSEL türü (standart/enerji/kale/savaş - bkz. player.gd
 			## shield_enchant_defs.gd/_owned_shield_type_key/shield_visual.set_shield_type)
@@ -1601,6 +1615,9 @@ func _grant_starting_shield() -> void:
 	GameManager.shield_standart_level = 1
 	if player.has_method("refresh_shield_stats"):
 		player.refresh_shield_stats()
+	## Madde 878: herkes koruma AÇIKken başlar (diğer oyunculara extra["mana_shield_on"] ile yansır).
+	if player.has_method("set_mana_shield") and not player.mana_shield_on:
+		player.set_mana_shield(true)
 
 
 ## ==============================================================================
@@ -2282,6 +2299,7 @@ func _enter_local_limbo() -> void:
 		_local_limbo = true
 		if NetworkManager.is_multiplayer_active:
 			NetworkManager.set_level_up_busy(true) ## call_local: sinyal -> _refresh_limbo
+	_sync_death_window_with_limbo()
 	_refresh_limbo()
 
 
@@ -2290,7 +2308,21 @@ func _exit_local_limbo() -> void:
 		_local_limbo = false
 		if NetworkManager.is_multiplayer_active:
 			NetworkManager.set_level_up_busy(false)
+	_sync_death_window_with_limbo()
 	_refresh_limbo()
+
+
+## Ölü oyuncu da kart / sandık alır (madde 840): menüler (katman 1) ölüm penceresinin (katman 95) altında kalmasın diye akış sürerken
+## pencere gizlenir, bitince geri gelir. Oyun bittiyse her zaman görünür; dükkan molasında gizli kalma kuralına dokunulmaz.
+func _sync_death_window_with_limbo() -> void:
+	if not _death_overlay_layer or not is_instance_valid(_death_overlay_layer):
+		return
+	if GameManager.is_game_over:
+		_death_overlay_layer.visible = true
+	elif _local_limbo:
+		_death_overlay_layer.visible = false
+	elif not _mini_shop_pause_active:
+		_death_overlay_layer.visible = true
 
 
 func _limbo_peer_set() -> Dictionary:
@@ -2996,14 +3028,38 @@ func _record_log_once(msg: String) -> void:
 ## (ölüm/zafer ekranında "+N Ruh Kıymığı"). Banka sayacı GameManager'da (host devrinde Main yeniden kurulur).
 func _bank_meta(summary: Dictionary, kind: String, result: Dictionary) -> void:
 	var gained: int = 0
+	var xp_before: int = MetaProgressScript.mastery_xp() ## Ruh Ağacı Ustalık Puanı (madde 888): kıymıkla aynı bankadan gelir
+	_bank_meta_shards(summary, kind, result, gained)
+	_run_results["mastery"] = int(_run_results.get("mastery", 0)) + maxi(0, MetaProgressScript.mastery_xp() - xp_before)
+
+
+func _bank_meta_shards(summary: Dictionary, kind: String, result: Dictionary, gained: int) -> void:
 	var banked: int = MetaProgressScript.bank_run(summary, GameManager.run_shards_banked)
-	gained += banked - GameManager.run_shards_banked
+	if banked > GameManager.run_shards_banked:
+		gained += banked - GameManager.run_shards_banked
+		## HUD kulağı (hud_soul_tab.gd) kazancı parça parça gösterir: "Kademe IV +8", "Süre +2" (bkz. MetaProgress.gain_parts).
+		var marks: Dictionary = MetaProgressScript.run_marks(summary)
+		for part: Dictionary in MetaProgressScript.gain_parts(GameManager.run_shard_marks, marks):
+			_emit_shard_gain(int(part["amount"]), str(part["kind"]), int(part["n"]))
+		GameManager.run_shard_marks = marks
 	GameManager.run_shards_banked = banked
 	if kind == "victory" and not GameManager.run_victory_shards_given:
 		GameManager.run_victory_shards_given = true
-		gained += MetaProgressScript.grant_victory()
-	gained += MetaProgressScript.grant_achievements((result.get("achievements", []) as Array).size())
+		var v: int = MetaProgressScript.grant_victory()
+		gained += v
+		_emit_shard_gain(v, "victory", 0)
+	var ach: int = MetaProgressScript.grant_achievements((result.get("achievements", []) as Array).size())
+	gained += ach
+	_emit_shard_gain(ach, "achievement", 0)
 	_run_results["shards"] = int(_run_results.get("shards", 0)) + gained
+
+
+## reason: "tier:4" / "layer:2" / "time:1" / "victory:0" / "achievement:0" (kulak yerel dilde etiketler).
+func _emit_shard_gain(amount: int, kind: String, n: int) -> void:
+	if amount <= 0:
+		return
+	GameManager.run_shards_earned += amount
+	GameManager.run_shards_gained.emit(amount, "%s:%d" % [kind, n])
 
 
 func _on_meta_bank_tick() -> void:
@@ -4009,6 +4065,7 @@ func _show_death_overlay(is_final: bool) -> void:
 		if spectate_row_node:
 			spectate_row_node.visible = true
 		_begin_spectate_mode()
+	_sync_death_window_with_limbo() ## kart / sandık açıkken ölünürse (ya da oyun biterse) görünürlük doğru kalsın
 	## Telefon (2026-10-19, prototip S B_oyun_bitti): masaüstü penceresi gizli kalır (veri + düğme işleyicileri orada), üstüne
 	## tam ekran telefon görünümü (phone_game_over.gd).
 	if MobileUI.enabled:

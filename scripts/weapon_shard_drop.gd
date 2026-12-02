@@ -6,7 +6,7 @@ extends Area2D
 ##
 ## food_drop.gd ile AYNI desen: kök (position.y) zıplar, gölge yerde kalır (drop_shadow.gd), 300 sn sonra kendiliğinden kaybolur, host'un GERÇEK
 ## drop'u fiziksel olarak da toplanabilir, istemcide görsel kopya (network_spawned) toplanınca host'a "weapon_shard" isteği gider. Fark: ödül
-## BÖLÜNMEZ - toplayan kim olursa olsun yaşayan HER oyuncuya `amount` kadar gider (NetworkManager.host_award_weapon_shards). Tek oyunculuda
+## BÖLÜNMEZ - toplayan kim olursa olsun ölüler dahil HER oyuncuya `amount` kadar gider (NetworkManager.host_award_weapon_shards). Tek oyunculuda
 ## doğrudan oyuncuya. Boss 5 AYRI drop düşürür (her biri amount = 1), böylece boss ganimeti yerde 5 parça olarak görünür.
 
 const FloatingText := preload("res://scenes/floating_text.tscn")
@@ -109,8 +109,8 @@ func _on_body_entered(body: Node) -> void:
 	queue_free()
 
 
-## Ödülü dağıtır (host / tek oyunculu): çok oyunculuda yaşayan HER katılımcıya `amount` (bölünmez); kimse kalmadıysa (herkes kalıcı
-## ölü - normalde buraya hiç gelinmez) toplayana. Tek oyunculuda doğrudan oyuncuya. Dönen: ödül alan oyuncu sayısı.
+## Ödülü dağıtır (host / tek oyunculu): çok oyunculuda ölüler dahil HER katılımcıya `amount` (bölünmez, madde 840); katılımcı listesi boşsa
+## (normalde buraya hiç gelinmez) toplayana. Tek oyunculuda doğrudan oyuncuya. Dönen: ödül alan oyuncu sayısı.
 func award_to_everyone(collector: Node) -> int:
 	if NetworkManager.is_multiplayer_active:
 		var n: int = NetworkManager.host_award_weapon_shards(amount)

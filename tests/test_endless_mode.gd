@@ -282,7 +282,9 @@ func test_regular_spawns_in_endless_use_the_scaled_tier_but_the_tier_10_roster()
 	GameManager.game_time = RUN_START + 250.0
 	sp._process_endless()
 	assert(sp.get_endless_layer() == 3)
-	sp._spawn_regular_enemy()
+	sp._wave_tick()
+	while not sp._wave_queue.is_empty():
+		sp._drain_wave_queue(1.0)
 	var spawned: Array[Node] = []
 	for e: Node in get_tree().get_nodes_in_group("enemies"):
 		if is_instance_valid(e) and e.get("is_boss") != true:

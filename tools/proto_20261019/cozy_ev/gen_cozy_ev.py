@@ -135,7 +135,7 @@ WIN_PNG = os.path.join(EV, "Pencere.png")
 _cam_maske = None
 
 
-def make_window_sheet():
+def make_window_sheet(save=True):
     global _cam_maske
     gece = Image.open(os.path.join(EV, "Walls_floor.png")).convert("RGBA").crop((21 * 16, 16, 22 * 16, 32))
     gunduz = gece.copy()
@@ -148,6 +148,8 @@ def make_window_sheet():
                 px[x, y] = CAM_GUNDUZ[c[:3]] + (c[3],)
                 maske[y, x] = True
     _cam_maske = maske
+    if not save:   # B yerleşimi: sayfalar zaten var, yalnız gündüz render'ının cam maskesi lazım
+        return
     sheet = Image.new("RGBA", (32, 16))
     sheet.paste(gece, (0, 0))
     sheet.paste(gunduz, (16, 0))
@@ -485,8 +487,21 @@ LEFT_DOOR = 17        # sol yatak odası kapısı sütun 17-18 (kanat x 281..296
 ALT_PENCERE = (112, 296, 462, 552)   # alt duvardan ışık giren yerlerin x'i: mutfak, ayı postu yanı, girişin sağı, okuma köşesi
 RIGHT_DOOR = 31       # sağ yatak odası kapısı sütun 31-32 (kanat x 505..520), köşe kütüklerinin hemen yanında: okuma köşesine yer
 
+# B YERLEŞİMİ (2026-11-19, kullanıcı: "soldaki yatak odasını soldaki duvara sabitle, mutfakla yatak odasının yerini değiştir,
+# mutfağı salonla birleştir; ayrı yap ki diğerine dönmem kolay olsun"): sol yatak odası (+ önündeki içki köşesi / ayı postu) 11 sütun
+# SOLA, dış sol duvara yaslanır (iç x 16..144, bölme direği sütun 9); mutfak kanadı 9 sütun SAĞA (sütun 10..20), sol yatak odası ile
+# salon arasındaki direk (LEFT_PART) kalkar -> mutfak salona açık. Sağ yatak odası, ocak başı, giriş, okuma köşesi AYNI.
+# Çıktı ayrı dosya: harita/cozy_ev_b.tmx (A = harita/cozy_ev.tmx dokunulmaz). Oyunda seçim house_interior.gd EV_YERLESIMI_B.
+YERLESIM = {
+    "a": dict(bd=0, kd=0, tmx="cozy_ev.tmx", png="cozy_ev"),
+    "b": dict(bd=-11, kd=9, tmx="cozy_ev_b.tmx", png="cozy_ev_b"),
+}
 
-def build():
+
+def build(yer="a"):
+    bd, kd = YERLESIM[yer]["bd"], YERLESIM[yer]["kd"]   # bd: sol yatak odası + içki köşesi kayması, kd: mutfak kayması (sütun)
+    yb = yer == "b"
+    left_door = LEFT_DOOR + bd
     m = House()
     rnd = random.Random(7)
     # --- zemin: dikey tahta şeritleri (ev içi.tmx gibi sütun sütun, ara ara değişen)
@@ -522,66 +537,73 @@ def build():
             m.wf("Duvarlar", x, BOTTOM, 117 if x % 3 == 0 else 119)
     m.wf("Duvarlar", W - 1, BOTTOM, 30)
     # --- bölme direkleri (duvar yüzünden ön duvara kadar)
+    left_l = 0 if yb else KITCHEN_PART            # sol yatak odasının sol sınırı (B: dış sol duvar)
+    left_r = LEFT_PART + bd                       # sağ sınırı (bölme direği)
     for y in range(FACE[0], FRONT[0]):
-        m.wf("Duvarlar", KITCHEN_PART, y, 28)
-        m.wf("Duvarlar", LEFT_PART, y, 30)
+        if not yb:
+            m.wf("Duvarlar", KITCHEN_PART, y, 28)
+        m.wf("Duvarlar", left_r, y, 30)
         m.wf("Duvarlar", RIGHT_PART, y, 28)
     # --- ön duvarlar (kütük) + kütük kapılar; mutfak kanadının önü AÇIK
     for k, y in enumerate(FRONT):
-        m.wf("Duvarlar", KITCHEN_PART, y, (56, 84, 112)[k])
-        for x in range(KITCHEN_PART + 1, LEFT_PART):
-            if x not in (LEFT_DOOR, LEFT_DOOR + 1):
+        if yb:   # dış sol duvarın ön duvarla birleştiği yer (sağ dış duvarın 30/38/30'unun aynası)
+            m.wf("Duvarlar", 0, y, (28, 37, 28)[k])
+        else:
+            m.wf("Duvarlar", KITCHEN_PART, y, (56, 84, 112)[k])
+        for x in range(left_l + 1, left_r):
+            if x not in (left_door, left_door + 1):
                 m.wf("Duvarlar", x, y, (57, 85, 113)[k])
-        m.wf("Duvarlar", LEFT_PART, y, (58, 86, 114)[k])
+        m.wf("Duvarlar", left_r, y, (58, 86, 114)[k])
         m.wf("Duvarlar", RIGHT_PART, y, (56, 84, 112)[k])
         for x in range(RIGHT_PART + 1, W - 1):
             if x not in (RIGHT_DOOR, RIGHT_DOOR + 1):
                 m.wf("Duvarlar", x, y, (57, 85, 113)[k])
         m.wf("Duvarlar", W - 1, y, (30, 38, 30)[k])
-    m.door(LEFT_DOOR, FRONT[0])
+    m.door(left_door, FRONT[0])
     m.door(RIGHT_DOOR, FRONT[0])
 
-    # ================= MUTFAK KANADI (x 16..184): arka duvarda erzak rafı + KAZAN OCAĞI + tezgah + pencere + asılı et/sarımsak
-    m.obj("erzak_rafi", 1, 3)                     # x 22..73, sebze/sarımsak/ekmek/çuval
-    m.obj("kazan_ocak", 5, 5)                     # x 80..111, taş ocakta fokurdayan kazan (ateşi ışık kaynağı); y 80..128 - bir karo
+    # ================= MUTFAK KANADI (x 16..184; B: x 160..336): arka duvarda erzak rafı + KAZAN OCAĞI + tezgah + pencere + asılı et
+    m.obj("erzak_rafi", 1 + kd, 3)                # x 22..73, sebze/sarımsak/ekmek/çuval
+    m.obj("kazan_ocak", 5 + kd, 5)                # x 80..111, taş ocakta fokurdayan kazan (ateşi ışık kaynağı); y 80..128 - bir karo
     # aşağıda (kullanıcı 2026-10-19: "duvarın üstüne çıkmış"), önündeki 8. satır boş: babaanne kazanın ÖNÜNDE yukarı dönük karıştırır
     # (babaanne_npc.gd STIR_FEET); kazanın sağı (x 112..130) da boş, asılı sarımsak dizisi kalktı (erzak rafında zaten sarımsak var)
-    m.obj("tezgah_lahana", 8, 5)                  # x 130..174, lahana/ekmek/bıçak
-    m.window(9, 4)                                # tezgahın üstünde pencere
-    m.obj("et_buyuk", 10, 3, kind="wall")         # x 162..182, duvarda asılı but
-    m.obj("tabaklar", 10, 5, kind="top")
-    m.obj("mum", 8, 4, kind="top")                # tezgahta mum
+    m.obj("tezgah_lahana", 8 + kd, 5)             # x 130..174, lahana/ekmek/bıçak
+    m.window(9 + kd, 4)                           # tezgahın üstünde pencere
+    m.obj("et_buyuk", 10 + kd, 3, kind="wall")    # x 162..182, duvarda asılı but
+    m.obj("tabaklar", 10 + kd, 5, kind="top")
+    m.obj("mum", 8 + kd, 4, kind="top")           # tezgahta mum
     # orta: iş tezgahı (ekmek, tencere, testi, mum)
-    m.obj("tezgah", 4, 9)                         # x 66..110
-    m.obj("ekmek", 4, 9, kind="top")
-    m.obj("tencere", 5, 9, kind="top")
-    m.obj("testi", 6, 9, kind="top")
-    m.obj("mum", 5, 8, kind="top")
+    m.obj("tezgah", 4 + kd, 9)                    # x 66..110
+    m.obj("ekmek", 4 + kd, 9, kind="top")
+    m.obj("tencere", 5 + kd, 9, kind="top")
+    m.obj("testi", 6 + kd, 9, kind="top")
+    m.obj("mum", 5 + kd, 8, kind="top")
     # alt: mavi halıda mumlu yemek masası + yanında ayaklı lamba (mutfağın alt yarısının ışığı)
-    m.obj("hali_mavi_oval", 2, 13, kind="rug")    # x 46..133
-    m.obj("yemek_masasi", 3, 14)                  # x 50..120
-    m.obj("mum", 5, 14, kind="top")
-    m.obj("ekmek_sepet", 4, 15, kind="top")
-    m.obj("lamba", 8, 12)                         # x 140..167
-    # kiler: sol duvar boyunca şarap fıçısı + fıçı (köşelerdeki sandık/çuval/tek fıçı kalktı - kullanıcı: "gereksiz kutular")
-    m.obj("sarap_fici", 1, 8)                     # x 18..47
-    m.obj("fici", 1, 11)
+    m.obj("hali_mavi_oval", 2 + kd, 13, kind="rug")   # x 46..133
+    m.obj("yemek_masasi", 3 + kd, 14)             # x 50..120
+    m.obj("mum", 5 + kd, 14, kind="top")
+    m.obj("ekmek_sepet", 4 + kd, 15, kind="top")
+    m.obj("lamba", 8 + kd, 12)                    # x 140..167
+    # kiler: sol duvar boyunca şarap fıçısı + fıçı (köşelerdeki sandık/çuval/tek fıçı kalktı - kullanıcı: "gereksiz kutular");
+    # B'de yatak odasının sağ duvarına (bölme direği + ön duvar köşesi) yaslı
+    m.obj("sarap_fici", 1 + kd, 8)                # x 18..47
+    m.obj("fici", 1 + kd, 11)
 
-    # ================= İÇKİ KÖŞESİ (sol yatak odasının önü, x 192..320): tabak + şişe rafı, önünde ayı postu
+    # ================= İÇKİ KÖŞESİ (sol yatak odasının önü, x 192..320; B: x 16..144): tabak + şişe rafı, önünde ayı postu
     # (v3'teki testili küçük masa kalktı - kullanıcı: "gereksiz, solda zaten yemek masası var")
-    m.obj("tabak_rafi", 12, 11)                   # x 195..224
-    m.obj("sise_rafi", 14, 11)                    # x 230..276
-    m.obj("ayi_postu", 12, 14, kind="rug")        # x 195..272
+    m.obj("tabak_rafi", 12 + bd, 11)              # x 195..224
+    m.obj("sise_rafi", 14 + bd, 11)               # x 230..276
+    m.obj("ayi_postu", 12 + bd, 14, kind="rug")   # x 195..272
 
-    # ================= SOL YATAK ODASI (x 192..320): yatak başında pencere, iki komodin + mum, ayak ucunda halı ve sandık
-    m.window(4 + K, 4)
-    m.obj("komodin", 1 + K, 5)
-    m.obj("yatak_cift", 3 + K, 4)                 # blok artık satır 0'dan: bir satır yukarıdan yerleşir
-    m.obj("komodin", 6 + K, 5)
-    m.obj("mum", 1 + K, 4, kind="top")
-    m.obj("mum", 6 + K, 4, kind="top")
-    m.obj("gardirop", 7 + K, 4)
-    m.obj("hali_kucuk", 3 + K, 7, kind="rug")
+    # ================= SOL YATAK ODASI (x 192..320; B: x 16..144): yatak başında pencere, iki komodin + mum, ayak ucunda halı
+    m.window(4 + K + bd, 4)
+    m.obj("komodin", 1 + K + bd, 5)
+    m.obj("yatak_cift", 3 + K + bd, 4)            # blok artık satır 0'dan: bir satır yukarıdan yerleşir
+    m.obj("komodin", 6 + K + bd, 5)
+    m.obj("mum", 1 + K + bd, 4, kind="top")
+    m.obj("mum", 6 + K + bd, 4, kind="top")
+    m.obj("gardirop", 7 + K + bd, 4)
+    m.obj("hali_kucuk", 3 + K + bd, 7, kind="rug")
 
     # ================= SAĞ YATAK ODASI (x 496..624): iki tek kişilik yatak, ortada komodin + mum, başlarında pencere
     m.window(21 + K, 4)
@@ -596,8 +618,8 @@ def build():
     m.big("FP", 0, 13 + K, 6, 3, 4, bottom_px=7 * 16)   # 48x64 animasyonlu şömine
     m.lights.append((232 + K * 16, 96, 178, (1.0, 0.64, 0.34), 1.3, 0.72, 0.0, "kaynak"))   # alev (titrer)
     m.window(18 + K, 4)
-    m.obj("fener", 11 + K, 3, kind="wall")
-    m.obj("fener", 16 + K, 3, kind="wall")
+    # şöminenin iki yanındaki duvar fenerleri (11+K,3) / (16+K,3) KALKTI (madde 803, kullanıcı 2026-11-20: "şömine fenerlerini
+    # oyundan kaldır"; önce fragman sahnesinde silinmişti, madde 802)
     m.obj("kitaplik", 10 + K, 4)
     m.stamp_ev_ici("Eşya alt", 13, 8, 5, 6, 12 + K, 8)   # kırmızı oval halı (ev içi.tmx'teki döndürülmüş hâli)
     m.obj("kanepe", 11 + K, 9, flip=True)         # sağa (ateşe/sehpaya) bakar
@@ -622,7 +644,10 @@ def build():
     m.obj("kanepe", 37, 15)                       # x 603..621, sola (sehpaya) bakar
     # alt duvardaki görünmeyen pencereler (kullanıcı: "alt tarafta da pencere varmış da oradan ışık geliyormuş gibi olsun bazı
     # yerlerde"): sadece gündüz, alt duvardan yukarı ışık lekesi; giriş kapısının (x 384..432) önüne denk gelmez
-    for ax in ALT_PENCERE:
+    # B: ilk ikisi (mutfak, ayı postu yanı) kendi bölgeleriyle kayar -> [120, 256, 462, 552]; oyunda cozy_ev_light.gd BOTTOM_WINDOW_X(_B)
+    alt = sorted([ALT_PENCERE[0] + kd * 16, ALT_PENCERE[1] + bd * 16] + list(ALT_PENCERE[2:]))
+    print("alt pencere x:", alt)
+    for ax in alt:
         m.lights.append((ax, BOTTOM * 16 + 8, 0, (0, 0, 0), 0, 1.0, None, "alt_pencere"))
     m.allocate()
     check_cuts(m.used)
@@ -796,18 +821,27 @@ def karsilastirma():
 
 def main():
     os.makedirs(OUT, exist_ok=True)
-    import_sheets()
-    make_door_sheet()
-    make_window_sheet()
-    make_bed_sheet()
-    make_book_sheet()
-    m = build()
-    write_tmx(m, TMX_OUT)
+    # --yerlesim b: B yerleşimi (harita/cozy_ev_b.tmx); sayfaları yeniden ÜRETMEZ (dış paket gerekmez, A'nın png'lerine dokunmaz)
+    # --tmx-out <yol>: tmx'i başka yere yaz (A'yı mevcut dosyayla karşılaştırmak için)
+    yer = sys.argv[sys.argv.index("--yerlesim") + 1] if "--yerlesim" in sys.argv else "a"
+    tmx_out = sys.argv[sys.argv.index("--tmx-out") + 1] if "--tmx-out" in sys.argv else os.path.join(HARITA, YERLESIM[yer]["tmx"])
+    if yer == "a" and "--tmx-out" not in sys.argv:
+        import_sheets()
+        make_door_sheet()
+        make_window_sheet()
+        make_bed_sheet()
+        make_book_sheet()
+    else:
+        make_window_sheet(save=False)
+    m = build(yer)
+    write_tmx(m, tmx_out)
     sc = 3
-    for lit, fn in ((False, "cozy_ev.png"), ("gece", "cozy_ev_aksam.png"), ("gunduz", "cozy_ev_gunduz.png")):
+    pre = YERLESIM[yer]["png"]
+    for lit, fn in ((False, ".png"), ("gece", "_aksam.png"), ("gunduz", "_gunduz.png")):
         im = render(m, 0, lit=lit)
-        im.resize((im.width * sc, im.height * sc), Image.NEAREST).save(os.path.join(OUT, fn))
-    karsilastirma()
+        im.resize((im.width * sc, im.height * sc), Image.NEAREST).save(os.path.join(OUT, pre + fn))
+    if yer == "a":
+        karsilastirma()
     if "--gif" in sys.argv:
         # 60 x 100 ms = 6 sn: şömine (6x120=720), mum (3x300=900), kazan (12x100=1200) tam döngü;
         # kapılar 0-7 kapalı, 8-11 açılır, 12-41 açık, 42-45 kapanır
@@ -821,7 +855,7 @@ def main():
             frames[0].save(os.path.join(OUT, fn), save_all=True, append_images=frames[1:], duration=100, loop=0,
                            lossless=False, quality=92, method=4)
     print("katmanlar:", used_layers(m))
-    print("yazildi:", TMX_OUT)
+    print("yazildi:", tmx_out)
 
 
 if __name__ == "__main__":

@@ -31,10 +31,21 @@ const SUN_RAYS_ENABLED := false
 ## Bulut gölgesi: madde 484 ("gölgeleri kapat") ile kapalı - tek anahtar shadows_flag.gd `clouds`. İkisi de kapalıyken iki geçiş + pişirme
 ## hiç çizilmez (maliyet yok) ve Ayarlar > Grafik "Güneş Işığı / Bulut Gölgesi" satırı gizlenir (`any_enabled`).
 const ShadowsFlag := preload("res://scripts/shadows_flag.gd")
+## GÖK IŞIĞI (madde 764, prototip G2 "Canlı" madde 763): gökten inen yumuşak güneş / ay huzmeleri + suda pırıltı + toz zerreleri
+## (shaders/gok_isigi.gdshader). light_layer'da eski huzmenin yerinde (sisin HEMEN arkası). Kendi gücü: açık havada tam, yağmur /
+## sağanak / kum fırtınasında FADE_RATE ile söner; ev içi / yeraltı / grafik ayarı kapalıyken ANINDA kapanır (hiç çizilmez).
+## Gündüz/gece seçimini shader karanlik'tan yapar. Ayarlar > Grafik "Güneş Işığı / Bulut Gölgesi" düğmesi bunu açıp kapar.
+const SKY_LIGHT_ENABLED := true
+const SkyShaderRes: Shader = preload("res://shaders/gok_isigi.gdshader")
+## IŞIK PERDESİ (2026-11-29, kullanıcı madde 282 prototip A'yı göstererek: "bunu geri istiyorum şuanki kötü"): true = aynı "GokIsigi"
+## rect'i gök ışığı yerine shaders/gunes_perde.gdshader çizer - geniş çapraz ışık perdeleri + toz zerreleri, YALNIZ GÜNDÜZ (gece ay
+## huzmesi yok, rect hiç çizilmez), su pırıltısı yok. Gök ışığına (madde 764-769) dönüş: false.
+const SKY_LIGHT_PERDE := true
+const PerdeShaderRes: Shader = preload("res://shaders/gunes_perde.gdshader")
 
 
 static func any_enabled() -> bool:
-	return SUN_RAYS_ENABLED or ShadowsFlag.clouds
+	return SUN_RAYS_ENABLED or ShadowsFlag.clouds or SKY_LIGHT_ENABLED
 ## Bulut gölgesi gücü / kaplaması: açık hava -> yağmur.
 ## Kullanıcı isteği (2026-09-26): "bulutların yarattığı karanlığın gücünü %50 azalt" - 0.19/0.1 -> yarısı.
 const CLOUD_STRENGTH_CLEAR := 0.095
@@ -70,6 +81,13 @@ var _time: float = 0.0
 var _sun_k: float = 0.0
 var _cloud_k: float = 0.0
 var _cover: float = CLOUD_COVER_CLEAR
+var _sky_rect: ColorRect = null
+var _sky_mat: ShaderMaterial = null
+var _sky_k: float = 0.0
+## Suyun kıyı dokusu (water_fx.gd "SuEfekti" düğümünün materyalinden) - bulunana kadar birkaç kez denenir; su yoksa pırıltı yok.
+var _water_tries: int = 0
+## Ölçüm anahtarı (tools/fps_micro/proc_ab.ps1 -EnvA "GOK_ISIGI=0" -EnvB "GOK_ISIGI=1"): 0 = gök ışığı hiç çizilmez.
+var _sky_env_off: bool = OS.get_environment("GOK_ISIGI") == "0"
 
 
 func _ready() -> void:
@@ -96,6 +114,15 @@ func _ready() -> void:
 	_light_rect.material = _light_mat
 	light_layer.add_child(_light_rect)
 	_light_rect.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	_sky_mat = ShaderMaterial.new()
+	_sky_mat.shader = PerdeShaderRes if SKY_LIGHT_PERDE else SkyShaderRes
+	_sky_rect = ColorRect.new()
+	_sky_rect.name = "GokIsigi"
+	_sky_rect.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_sky_rect.material = _sky_mat
+	_sky_rect.visible = false
+	light_layer.add_child(_sky_rect)
+	_sky_rect.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	_bake_mat = ShaderMaterial.new()
 	_bake_mat.shader = ShaderRes
 	_bake_mat.set_shader_parameter("gecis", 2)
@@ -138,14 +165,23 @@ func _process(delta: float) -> void:
 	var step: float = FADE_RATE * delta
 	_sun_k = move_toward(_sun_k, sun_target, step)
 	_cloud_k = move_toward(_cloud_k, cloud_target, step)
+	## Gök ışığı: gündüz de gece de var (shader karanlik'la seçer); yalnız ıslak/kumlu havada söner. Ev içi/yeraltında ANINDA kapalı.
+	if indoors or not SKY_LIGHT_ENABLED or _sky_env_off:
+		_sky_k = 0.0
+	else:
+		## Işık perdesi yalnız gündüz (eski güneş huzmesi gibi gündüz^2); gök ışığı gece de var.
+		var sky_day: float = day * day if SKY_LIGHT_PERDE else 1.0
+		_sky_k = move_toward(_sky_k, sky_day * (1.0 - maxf(wet, sand)), step)
 	## Grafik ayarı (UISound.gfx_sun_clouds, Düşük/Orta'da kapalı): ANINDA kapanır - iki tam ekran geçiş + pişirme hiç çizilmez.
 	if not UISound.gfx_sun_clouds:
 		_sun_k = 0.0
 		_cloud_k = 0.0
+		_sky_k = 0.0
 	_cover = move_toward(_cover, cover_target, step * 0.2)
 	_rect.visible = _cloud_k > 0.002
 	_light_rect.visible = _sun_k > 0.002
-	if not _rect.visible and not _light_rect.visible:
+	_sky_rect.visible = _sky_k > 0.002
+	if not _rect.visible and not _light_rect.visible and not _sky_rect.visible:
 		_bake.render_target_update_mode = SubViewport.UPDATE_DISABLED
 		return
 	_time += delta
@@ -156,6 +192,18 @@ func _process(delta: float) -> void:
 	var size: Vector2 = vp.get_visible_rect().size
 	var tl: Vector2 = inv * Vector2.ZERO
 	var br: Vector2 = inv * size
+	if _sky_rect.visible:
+		if not SKY_LIGHT_PERDE and _water_tries >= 0 and _water_tries < 300:
+			_bind_water()
+		_sky_mat.set_shader_parameter("dunya_sol_ust", tl)
+		_sky_mat.set_shader_parameter("dunya_boyut", br - tl)
+		_sky_mat.set_shader_parameter("kamera", (tl + br) * 0.5)
+		_sky_mat.set_shader_parameter("zaman", _time)
+		_sky_mat.set_shader_parameter("karanlik", darkness)
+		_sky_mat.set_shader_parameter("guc", _sky_k)
+	if not _rect.visible and not _light_rect.visible:
+		_bake.render_target_update_mode = SubViewport.UPDATE_DISABLED
+		return
 	## Pişirme dokusu: görünen dünya texel'leri + 1 texel pay (tam sayı köşe).
 	var koken: Vector2 = tl.floor() - Vector2.ONE
 	var bake_size := Vector2i(ceili(br.x - koken.x) + 2, ceili(br.y - koken.y) + 2)
@@ -180,6 +228,22 @@ func _process(delta: float) -> void:
 		m.set_shader_parameter("bulut_guc", CLOUD_STRENGTH_CLEAR * _cloud_k)
 		m.set_shader_parameter("bulut_kaplama", _cover)
 		m.set_shader_parameter("gunes_guc", SUN_STRENGTH * _sun_k)
+
+
+## Gök ışığının su pırıltısı için suyun kıyı dokusu: water_fx.gd'nin Harita altındaki "SuEfekti" düğümü su materyaline dokuyu ve
+## dünya dönüşümlü köşe/boyutu zaten yazıyor - aynılarını kopyala. Bulununca _water_tries = -1 (bir daha aranmaz); su olmayan haritada
+## 300 denemeden sonra vazgeçer (pırıltı yok, huzmeler çalışır).
+func _bind_water() -> void:
+	_water_tries += 1
+	var scene: Node = get_tree().current_scene
+	var fx: Node = scene.get_node_or_null("Harita/SuEfekti") if scene != null else null
+	var mat: ShaderMaterial = fx.get("_mat") as ShaderMaterial if fx != null else null
+	if mat == null or mat.get_shader_parameter("su_mesafe") == null:
+		return
+	_sky_mat.set_shader_parameter("su_mesafe", mat.get_shader_parameter("su_mesafe"))
+	_sky_mat.set_shader_parameter("doku_origin", mat.get_shader_parameter("doku_origin"))
+	_sky_mat.set_shader_parameter("doku_size", mat.get_shader_parameter("doku_size"))
+	_water_tries = -1
 
 
 func _local_player_indoors() -> bool:

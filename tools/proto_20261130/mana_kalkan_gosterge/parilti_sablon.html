@@ -1,0 +1,373 @@
+<title>Kalkan Yuvası Parıltısı</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible:wght@400;700&display=swap">
+<style>
+/* Yerleşim: oyunun koyu ahşap HUD paleti (scripts/hud_theme.gd), tek koyu görünüm; üstte TAB şeridi, altta 4 canlı canvas kartı (2 sütun, telefonda 1). */
+@font-face { font-family: "m5x7"; src: url(data:font/ttf;base64,__M5X7__) format("truetype"); }
+:root {
+  --deep: #140e09; --win: #271a11; --card: #342316; --well: #1a110a;
+  --line: #4b3320; --line-hi: #6a4a30;
+  --text: #f3e6cc; --dim: #c4b090; --accent: #f0c070; --accent-dk: #6a4416; --accent-text: #24160a;
+  --blue: #3d96e8; --blue-lo: #2e71ae; --blue-hi: #94bef8; --key: #fff2b2;
+  --pix: "m5x7", ui-monospace, monospace;
+  --body: "Atkinson Hyperlegible", system-ui, sans-serif;
+  color-scheme: dark;
+}
+* { box-sizing: border-box; }
+body {
+  background: var(--deep); color: var(--text); font-family: var(--body); font-size: 16px; line-height: 1.5;
+  padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px));
+  padding-block: 28px 56px;
+}
+body::before { content: ""; position: fixed; inset: 0 0 auto; height: env(safe-area-inset-top, 0px); z-index: 10; background: var(--deep); }
+.wrap { max-width: 1000px; margin: 0 auto; display: grid; gap: 24px; }
+h1, h2, .pix { font-family: var(--pix); font-weight: normal; -webkit-font-smoothing: none; }
+h1 { font-size: 48px; line-height: 1; margin: 0; color: var(--accent); text-wrap: balance; }
+h2 { font-size: 32px; line-height: 1; margin: 0; }
+p { margin: 0; }
+.lead { color: var(--dim); max-width: 70ch; }
+.bar {
+  position: sticky; top: env(safe-area-inset-top, 0px); z-index: 5;
+  display: flex; flex-wrap: wrap; align-items: center; gap: 12px 16px;
+  background: var(--win); border: 3px solid var(--line-hi); box-shadow: 0 0 0 3px var(--deep); padding: 12px 16px;
+}
+.keycap {
+  font-family: var(--pix); font-size: 32px; line-height: 1; -webkit-font-smoothing: none;
+  color: var(--key); background: #1c120b; border: 3px solid var(--line); border-bottom-width: 6px;
+  box-shadow: 0 0 0 3px #20150d; padding: 6px 12px 4px; cursor: pointer;
+}
+body.on .keycap { color: var(--text); background: var(--blue); border-color: var(--blue-lo); }
+.state { font-family: var(--pix); font-size: 32px; line-height: 1; color: var(--dim); -webkit-font-smoothing: none; min-width: 4.5em; }
+body.on .state { color: var(--blue-hi); }
+.btn {
+  font-family: var(--body); font-size: 14px; font-weight: 700; color: var(--text); background: var(--card);
+  border: 3px solid var(--line); padding: 6px 12px; cursor: pointer;
+}
+.keycap:focus-visible, .btn:focus-visible { outline: 3px solid var(--accent); outline-offset: 3px; }
+.hint { color: var(--dim); font-size: 14px; flex: 1 1 220px; min-width: 0; }
+.grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 420px), 1fr)); gap: 20px; }
+.card { background: var(--win); border: 3px solid var(--line); padding: 18px; display: grid; gap: 12px; align-content: start; min-width: 0; }
+.card.pick { border-color: var(--accent); }
+.head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px 12px; }
+.tag { font-family: var(--pix); font-size: 32px; line-height: 1; color: var(--accent); -webkit-font-smoothing: none; }
+.badge { font-size: 13px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: var(--accent-text); background: var(--accent); border: 2px solid var(--accent-dk); padding: 1px 8px; }
+.views { display: flex; flex-wrap: wrap; gap: 12px; align-items: end; }
+.views figure { margin: 0; display: grid; gap: 4px; min-width: 0; }
+.views figcaption { font-family: var(--pix); font-size: 16px; line-height: 1; color: var(--dim); -webkit-font-smoothing: none; }
+canvas { display: block; image-rendering: pixelated; border: 3px solid #20150d; background: var(--well); max-width: 100%; }
+canvas.zoom { width: 477px; }
+canvas.real { width: 159px; }
+.desc { font-size: 15px; }
+.note { background: var(--card); border-left: 6px solid var(--accent); padding: 14px 16px; display: grid; gap: 8px; }
+.note h2 { color: var(--accent); }
+.note ul { margin: 0; padding-left: 20px; display: grid; gap: 4px; }
+code { font-family: ui-monospace, monospace; font-size: 13px; color: var(--dim); overflow-wrap: anywhere; }
+@media (max-width: 520px) { h1 { font-size: 32px; } }
+</style>
+
+<div class="wrap">
+  <header style="display:grid;gap:10px">
+    <h1>KALKAN YUVASI PARILTISI</h1>
+    <p class="lead">B prototipinin yeri ve görünüşü (efsanevi paneldeki kalkan yuvası + yanındaki TAB tuşu), koruma açıkken canlı bir büyü parıltısıyla. Dört öneri, hepsi oyun ekranının üstünde gerçek zamanlı çalışıyor. Parıltı oyunun piksel ızgarasında (1 sanat pikseli = 3 ekran pikseli), kumlanma yok.</p>
+  </header>
+
+  <div class="bar" role="group" aria-label="Kalkan durumu">
+    <button class="keycap" id="tabkey" type="button" aria-pressed="true" title="Aç / kapat">TAB</button>
+    <span class="state" id="state">AÇIK</span>
+    <button class="btn" id="pause" type="button">Durdur</button>
+    <span class="hint">TAB'a bas: açılış ve kapanış animasyonunu da görürsün. Büyük görüntü 3x, yanındaki oyundaki gerçek boyut.</span>
+  </div>
+
+  <div class="grid">
+    <section class="card" aria-labelledby="h1v">
+      <div class="head"><span class="tag">B1</span><h2 id="h1v">NEFES</h2></div>
+      <div class="views">
+        <figure><canvas class="zoom" id="z1" width="477" height="450" aria-label="B1 Nefes, 3x büyütülmüş canlı önizleme"></canvas><figcaption>3x</figcaption></figure>
+        <figure><canvas class="real" id="r1" width="159" height="150" aria-label="B1 Nefes, gerçek boyut"></canvas><figcaption>gerçek boyut</figcaption></figure>
+      </div>
+      <p class="desc">Yuvanın mavi çerçevesi ve TAB harfleri yavaşça nefes alır. İçi açık, dışı mavi bir hale büyüyüp küçülür. En sakini.</p>
+    </section>
+
+    <section class="card" aria-labelledby="h2v">
+      <div class="head"><span class="tag">B2</span><h2 id="h2v">DOLAŞAN IŞIK</h2></div>
+      <div class="views">
+        <figure><canvas class="zoom" id="z2" width="477" height="450" aria-label="B2 Dolaşan Işık, 3x büyütülmüş canlı önizleme"></canvas><figcaption>3x</figcaption></figure>
+        <figure><canvas class="real" id="r2" width="159" height="150" aria-label="B2 Dolaşan Işık, gerçek boyut"></canvas><figcaption>gerçek boyut</figcaption></figure>
+      </div>
+      <p class="desc">Çerçevenin üstünde parlak bir ışık dolaşır, arkasında incelen mavi bir iz bırakır. TAB tuşunun kenarında ikinci, küçük bir ışık ters yönde döner.</p>
+    </section>
+
+    <section class="card pick" aria-labelledby="h3v">
+      <div class="head"><span class="tag">B3</span><h2 id="h3v">KIVILCIM</h2><span class="badge">Önerim</span></div>
+      <div class="views">
+        <figure><canvas class="zoom" id="z3" width="477" height="450" aria-label="B3 Kıvılcım, 3x büyütülmüş canlı önizleme"></canvas><figcaption>3x</figcaption></figure>
+        <figure><canvas class="real" id="r3" width="159" height="150" aria-label="B3 Kıvılcım, gerçek boyut"></canvas><figcaption>gerçek boyut</figcaption></figure>
+      </div>
+      <p class="desc">Çerçevenin çevresinde ve TAB harflerinin üstünde artı biçimli kıvılcımlar yanıp söner. Yuvadan yukarı küçük mana zerreleri süzülür. Altta hafif nefes alan bir hale var.</p>
+    </section>
+
+    <section class="card" aria-labelledby="h4v">
+      <div class="head"><span class="tag">B4</span><h2 id="h4v">IŞIK SÜPÜRMESİ</h2></div>
+      <div class="views">
+        <figure><canvas class="zoom" id="z4" width="477" height="450" aria-label="B4 Işık Süpürmesi, 3x büyütülmüş canlı önizleme"></canvas><figcaption>3x</figcaption></figure>
+        <figure><canvas class="real" id="r4" width="159" height="150" aria-label="B4 Işık Süpürmesi, gerçek boyut"></canvas><figcaption>gerçek boyut</figcaption></figure>
+      </div>
+      <p class="desc">Birkaç saniyede bir çapraz bir ışık şeridi önce yuvanın, sonra TAB tuşunun üstünden geçer. Çerçevenin köşeleri sırayla parlar.</p>
+    </section>
+  </div>
+
+  <section class="note" aria-labelledby="n-h">
+    <h2 id="n-h">ÖNERİM: B3</h2>
+    <p>En "sihirli" duran B3. Kıvılcımlar ve zerreler birbirinden bağımsız hareket ettiği için sürekli canlı görünüyor, ama ekranın köşesinde gözü yormayacak kadar küçük kalıyor. Daha sakin bir şey istersen B1. İstersen ikisi birleştirilebilir: B1'in nefesi, üstüne B2'nin dolaşan ışığı gibi.</p>
+    <ul>
+      <li>Dördünde de ortak: açılışta çerçeveden dışarı bir ışık halkası yayılır ve TAB harfleri bir an beyaz parlar. Kapanışta hale söner, halka içe çekilir.</li>
+      <li>Kapalıyken parıltı yok. Yuva ve tuş B'nin sönük hâline döner.</li>
+      <li>Dosyalar: <code>tools/proto_20261130/mana_kalkan_gosterge/parilti_sablon.html</code></li>
+    </ul>
+  </section>
+</div>
+
+<script>
+(function () {
+  "use strict";
+  var IMG_ON = "data:image/png;base64,__B_ON__";
+  var IMG_OFF = "data:image/png;base64,__B_OFF__";
+  var REG = { x: 646, y: 50, w: 159, h: 150 };   // kırpım koordinatında görünen bölge (efsanevi panel + TAB kulağı)
+  var GX = 0, GY = 1, C = 3;                     // sanat pikseli ızgarası: hücre (i, j) = x 3i, y 1+3j
+  var SLOT = { x0: 696, y0: 142, x1: 742, y1: 188, hx0: 705, hy0: 151, hx1: 733, hy1: 180 }; // açık çerçeve bandı
+  var KEY = { x0: 744, y0: 155, x1: 798, y1: 181 };
+  var WHITE = [255, 255, 255], PALE = [205, 232, 255], MID = [125, 188, 250], BLU = [61, 150, 232];
+
+  var i0 = Math.floor((REG.x - GX) / C), j0 = Math.floor((REG.y - GY) / C);
+  var i1 = Math.ceil((REG.x + REG.w - GX) / C), j1 = Math.ceil((REG.y + REG.h - GY) / C);
+  var cells = [];      // {i, j, dS, dT}
+  var letters = [];    // TAB harf pikselleri [x, y]
+  var slotPerim = [], keyPerim = [], sparkCand = [], moteCand = [];
+  var iA = 232, iB = 246, jA = 47, jB = 61;     // yuva çerçevesinin hücre halkası
+  var kA = 248, kB = 265, lA = 51, lB = 59;     // TAB tuşunun hücre halkası
+
+  function inBand(x, y) {
+    return x >= SLOT.x0 && x < SLOT.x1 && y >= SLOT.y0 && y < SLOT.y1 && !(x >= SLOT.hx0 && x < SLOT.hx1 && y >= SLOT.hy0 && y < SLOT.hy1);
+  }
+  function mix(a, b, k) { return [a[0] + (b[0] - a[0]) * k, a[1] + (b[1] - a[1]) * k, a[2] + (b[2] - a[2]) * k]; }
+  function rgba(c, a) { return "rgba(" + (c[0] | 0) + "," + (c[1] | 0) + "," + (c[2] | 0) + "," + a.toFixed(3) + ")"; }
+  function cell(ctx, i, j, c, a) {
+    if (a <= 0.004) return;
+    ctx.fillStyle = rgba(c, Math.min(1, a));
+    ctx.fillRect(GX + C * i, GY + C * j, C, C);
+  }
+  function rampColor(d) { return d <= 1.01 ? PALE : (d <= 2.3 ? MID : BLU); }
+  function fall(d) { return d <= 1.01 ? 0.55 : d <= 1.5 ? 0.42 : d <= 2.3 ? 0.27 : d <= 3.2 ? 0.14 : d <= 4.3 ? 0.06 : 0; }
+
+  function prepare(onImg) {
+    var cv = document.createElement("canvas"); cv.width = 805; cv.height = 206;
+    var cx = cv.getContext("2d"); cx.drawImage(onImg, 0, 0);
+    var data = cx.getImageData(KEY.x0, KEY.y0, KEY.x1 - KEY.x0, KEY.y1 - KEY.y0).data;
+    var letterSet = {};
+    for (var y = KEY.y0; y < KEY.y1; y++) for (var x = KEY.x0; x < KEY.x1; x++) {
+      var o = ((y - KEY.y0) * (KEY.x1 - KEY.x0) + (x - KEY.x0)) * 4;
+      if (data[o] > 200 && data[o + 1] > 190 && data[o + 2] > 150) { letters.push([x, y]); letterSet[x + "," + y] = 1; }
+    }
+    var srcS = [], srcT = [];
+    for (var j = j0; j < j1; j++) for (var i = i0; i < i1; i++) {
+      var nS = 0, nT = 0;
+      for (var yy = 0; yy < C; yy++) for (var xx = 0; xx < C; xx++) {
+        var px = GX + C * i + xx, py = GY + C * j + yy;
+        if (inBand(px, py)) nS++;
+        if (letterSet[px + "," + py]) nT++;
+      }
+      var c = { i: i, j: j, dS: 99, dT: 99 };
+      if (nS >= 3) { c.dS = 0; srcS.push(c); }
+      if (nT >= 2) { c.dT = 0; srcT.push(c); }
+      cells.push(c);
+    }
+    cells.forEach(function (c) {
+      if (c.dS > 0) srcS.forEach(function (s) { var d = Math.hypot(s.i - c.i, s.j - c.j); if (d < c.dS) c.dS = d; });
+      if (c.dT > 0) srcT.forEach(function (s) { var d = Math.hypot(s.i - c.i, s.j - c.j); if (d < c.dT) c.dT = d; });
+      if ((c.dS > 0 && c.dS <= 1.5) || c.dT === 0) sparkCand.push(c);
+    });
+    function perim(a, b, p, q, out) {
+      for (var i = a; i <= b; i++) out.push([i, p]);
+      for (var j = p + 1; j <= q; j++) out.push([b, j]);
+      for (var i2 = b - 1; i2 >= a; i2--) out.push([i2, q]);
+      for (var j2 = q - 1; j2 > p; j2--) out.push([a, j2]);
+    }
+    perim(iA, iB, jA, jB, slotPerim);
+    perim(kA, kB, lA, lB, keyPerim);
+    for (var m = iA + 1; m < iB; m++) moteCand.push([m, jA - 1]);
+    for (var n = kA + 1; n < kB; n++) moteCand.push([n, lA - 1]);
+  }
+
+  // ---- ortak katmanlar
+  function halo(ctx, ampS, ampT) {
+    for (var k = 0; k < cells.length; k++) {
+      var c = cells[k], a = 0, d = 99;
+      if (c.dS === 0) { cell(ctx, c.i, c.j, PALE, ampS * 0.12); continue; }
+      if (c.dS <= 4.3) { a = ampS * fall(c.dS); d = c.dS; }
+      if (c.dT > 0 && c.dT <= 4.3) { var b = ampT * fall(c.dT); if (b > a) { a = b; d = c.dT; } }
+      if (a > 0) cell(ctx, c.i, c.j, rampColor(d), a);
+    }
+  }
+  function letterTint(ctx, k) {
+    if (k <= 0.01) return;
+    ctx.fillStyle = rgba(mix([243, 230, 204], WHITE, Math.min(1, k)), 1);
+    for (var n = 0; n < letters.length; n++) ctx.fillRect(letters[n][0], letters[n][1], 1, 1);
+  }
+  function ring(ctx, r, a) { // açılış/kapanış halkası: kaynağa uzaklığı r olan hücreler
+    for (var k = 0; k < cells.length; k++) {
+      var c = cells[k], d = Math.min(c.dS, c.dT);
+      if (d > 0 && Math.abs(d - r) < 0.75) cell(ctx, c.i, c.j, d < 2 ? PALE : MID, a);
+    }
+  }
+  function plus(ctx, i, j, L, a) {
+    cell(ctx, i, j, WHITE, a);
+    for (var k = 1; k <= L; k++) {
+      var col = k === L ? BLU : PALE, aa = a * (k === L ? 0.7 : 0.9);
+      cell(ctx, i + k, j, col, aa); cell(ctx, i - k, j, col, aa); cell(ctx, i, j + k, col, aa); cell(ctx, i, j - k, col, aa);
+    }
+    if (L >= 2) { cell(ctx, i + 1, j + 1, BLU, a * 0.35); cell(ctx, i - 1, j - 1, BLU, a * 0.35); cell(ctx, i + 1, j - 1, BLU, a * 0.35); cell(ctx, i - 1, j + 1, BLU, a * 0.35); }
+  }
+  function rnd(seed) { var x = Math.sin(seed * 127.1 + 311.7) * 43758.5453; return x - Math.floor(x); }
+
+  // ---- varyantlar: f(ctx, t, amp)
+  var V = {};
+  V[1] = function (ctx, t, amp) {
+    var b = 0.5 + 0.5 * Math.sin(t * Math.PI * 2 / 2.4);
+    halo(ctx, amp * (0.5 + 0.5 * b), amp * (0.45 + 0.55 * b));
+    return amp * b * 0.55; // harf aydınlanması
+  };
+  V[2] = function (ctx, t, amp) {
+    halo(ctx, amp * 0.42, amp * 0.35);
+    comet(ctx, slotPerim, t / 2.2, 16, amp, 1);
+    comet(ctx, keyPerim, -t / 2.9 + 0.5, 10, amp * 0.8, -1);
+    return amp * 0.15;
+  };
+  function comet(ctx, per, phase, TR, amp, dir) {
+    var N = per.length, head = ((phase % 1) + 1) % 1 * N;
+    for (var k = TR; k >= 0; k--) {
+      var idx = ((Math.floor(head - dir * k) % N) + N) % N, f = 1 - k / (TR + 1), p = per[idx];
+      var col = k < 1 ? WHITE : k < 3 ? PALE : mix(MID, BLU, Math.min(1, (k - 3) / (TR - 3)));
+      cell(ctx, p[0], p[1], col, amp * Math.pow(f, 1.5) * 0.95);
+    }
+    var h = per[Math.floor(head) % N];
+    for (var dj = -2; dj <= 2; dj++) for (var di = -2; di <= 2; di++) {
+      var d = Math.hypot(di, dj);
+      if (d > 0 && d <= 2.3) cell(ctx, h[0] + di, h[1] + dj, d < 1.5 ? PALE : BLU, amp * (d < 1.5 ? 0.38 : 0.16));
+    }
+  }
+  V[3] = function (ctx, t, amp) {
+    var b = 0.5 + 0.5 * Math.sin(t * Math.PI * 2 / 3.1);
+    halo(ctx, amp * (0.32 + 0.16 * b), amp * (0.28 + 0.14 * b));
+    var NS = 7, LIFE = 1.15;
+    for (var s = 0; s < NS; s++) {
+      var tt = t + s * (LIFE / NS) * 1.37, gen = Math.floor(tt / LIFE), p = (tt / LIFE) - gen;
+      var c = sparkCand[Math.floor(rnd(gen * 13.7 + s * 3.1) * sparkCand.length)];
+      var L = p < 0.2 ? 0 : p < 0.38 ? 1 : p < 0.66 ? 2 : p < 0.84 ? 1 : 0;
+      var a = (p < 0.1 || p > 0.92) ? 0.45 : 1;
+      plus(ctx, c.i, c.j, L, amp * a);
+    }
+    var NM = 5, ML = 2.1;
+    for (var m = 0; m < NM; m++) {
+      var mt = t + m * (ML / NM) * 1.13, mg = Math.floor(mt / ML), mp = mt / ML - mg;
+      var mc = moteCand[Math.floor(rnd(mg * 7.3 + m * 11.9) * moteCand.length)];
+      var mi = mc[0] + Math.round(Math.sin(mp * Math.PI * 2 + m) * 0.7), mj = mc[1] - Math.round(mp * 7);
+      cell(ctx, mi, mj, mp < 0.4 ? PALE : MID, amp * 0.85 * (1 - mp));
+    }
+    return amp * 0.25 * b;
+  };
+  V[4] = function (ctx, t, amp) {
+    halo(ctx, amp * 0.36, amp * 0.3);
+    var P = 2.8, ts = t % P, flash = 0;
+    flash = Math.max(flash, sweep(ctx, ts, iA, jA, iB, jB, amp, 32));
+    flash = Math.max(flash, sweep(ctx, ts - 0.38, kA, lA, kB, lB, amp, 29));
+    var corners = [[iA, jA], [iB, jA], [iB, jB], [iA, jB]];
+    for (var k = 0; k < 4; k++) {
+      var ct = ts - (1.15 + 0.22 * k);
+      if (ct > 0 && ct < 0.4) { var q = Math.sin(ct / 0.4 * Math.PI); plus(ctx, corners[k][0], corners[k][1], q > 0.6 ? 1 : 0, amp * q); }
+    }
+    return amp * (0.12 + flash);
+  };
+  function sweep(ctx, ts, a, p, b, q, amp, span) {
+    if (ts < 0 || ts > 0.6) return 0;
+    var c = -3 + (span + 6) * (ts / 0.6), lit = 0;
+    for (var j = p; j <= q; j++) for (var i = a; i <= b; i++) {
+      var dd = Math.abs((i - a) + (j - p) - c);
+      if (dd < 0.5) cell(ctx, i, j, WHITE, amp * 0.5);
+      else if (dd < 1.5) cell(ctx, i, j, PALE, amp * 0.3);
+      else if (dd < 2.5) cell(ctx, i, j, BLU, amp * 0.13);
+    }
+    if (a === kA) lit = Math.max(0, 1 - Math.abs(c - span / 2) / (span / 2)) * 0.6;
+    return lit;
+  }
+
+  // ---- çalıştırma
+  var on = true, tr = 1, tChange = -10, paused = false, tPause = 0, tOffset = 0;
+  var views = [];
+  function now() { return (paused ? tPause : performance.now() / 1000) - tOffset; }
+  function frame() {
+    var t = now();
+    var dt = Math.min(0.05, t - (frame.last || t)); frame.last = t;
+    tr = Math.max(0, Math.min(1, tr + (on ? dt / 0.4 : -dt / 0.3)));
+    var since = t - tChange;
+    var ease = on ? 1 - Math.pow(1 - tr, 3) : tr;
+    for (var v = 0; v < views.length; v++) {
+      var w = views[v], ctx = w.ctx;
+      ctx.setTransform(1, 0, 0, 1, -REG.x, -REG.y);
+      ctx.globalCompositeOperation = "source-over"; ctx.globalAlpha = 1;
+      ctx.drawImage(w.off, 0, 0);
+      if (tr > 0) { ctx.globalAlpha = Math.min(1, tr * 1.6); ctx.drawImage(w.on, 0, 0); ctx.globalAlpha = 1; }
+      var bright = 0;
+      if (tr > 0) {
+        ctx.globalCompositeOperation = "lighter";
+        bright = V[w.n](ctx, t + w.n * 0.7, ease);
+        if (on && since < 0.55) { var p = since / 0.55; ring(ctx, 0.5 + 5.5 * p, 0.75 * (1 - p)); }
+        ctx.globalCompositeOperation = "source-over";
+        if (on && since < 0.4) bright = Math.max(bright, 1 - since / 0.4);
+        letterTint(ctx, bright * Math.min(1, tr * 1.6));
+      }
+      if (!on && since < 0.35) { ctx.globalCompositeOperation = "lighter"; var q = since / 0.35; ring(ctx, 3.5 * (1 - q), 0.45 * (1 - q)); ctx.globalCompositeOperation = "source-over"; }
+      ctx.setTransform(1, 0, 0, 1, 0, 0);
+      w.zctx.drawImage(w.cv, 0, 0, REG.w, REG.h, 0, 0, REG.w * 3, REG.h * 3);
+      w.rctx.drawImage(w.cv, 0, 0);
+    }
+    if (!paused) requestAnimationFrame(frame);
+  }
+
+  function setOn(v) {
+    on = v; tChange = now();
+    document.body.classList.toggle("on", on);
+    document.getElementById("tabkey").setAttribute("aria-pressed", on ? "true" : "false");
+    document.getElementById("state").textContent = on ? "AÇIK" : "KAPALI";
+    if (paused) { tr = on ? 1 : 0; frame(); }
+  }
+  function setPaused(v) {
+    if (v === paused) return;
+    if (v) { tPause = performance.now() / 1000; paused = true; }
+    else { tOffset += performance.now() / 1000 - tPause; paused = false; frame.last = undefined; requestAnimationFrame(frame); }
+    document.getElementById("pause").textContent = paused ? "Oynat" : "Durdur";
+  }
+
+  function load(src) { return new Promise(function (res) { var im = new Image(); im.onload = function () { res(im); }; im.src = src; }); }
+  Promise.all([load(IMG_ON), load(IMG_OFF)]).then(function (ims) {
+    prepare(ims[0]);
+    for (var n = 1; n <= 4; n++) {
+      var cv = document.createElement("canvas"); cv.width = REG.w; cv.height = REG.h;
+      var z = document.getElementById("z" + n), r = document.getElementById("r" + n);
+      var zc = z.getContext("2d"), rc = r.getContext("2d");
+      zc.imageSmoothingEnabled = false; rc.imageSmoothingEnabled = false;
+      views.push({ n: n, cv: cv, ctx: cv.getContext("2d"), zctx: zc, rctx: rc, on: ims[0], off: ims[1] });
+    }
+    document.body.classList.add("on");
+    var reduce = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    if (reduce) { paused = true; tPause = 1.3; document.getElementById("pause").textContent = "Oynat"; frame(); }
+    else requestAnimationFrame(frame);
+  });
+
+  document.getElementById("tabkey").addEventListener("click", function () { setOn(!on); });
+  document.getElementById("pause").addEventListener("click", function () { setPaused(!paused); });
+  document.addEventListener("keydown", function (e) {
+    if (e.key === "Tab" && !e.shiftKey && !e.altKey && !e.ctrlKey && !e.metaKey) { e.preventDefault(); setOn(!on); }
+  });
+})();
+</script>

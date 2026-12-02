@@ -15,7 +15,10 @@ extends SceneTree
 ## Sahneler preload EDİLMEZ (-s betiği autoload'lardan önce derlenir) - _run'da load edilir.
 
 const DIR := "res://tools/proto_20261116/gok_isik/"
-const SHADERS := {"A": "gi_A_huzme", "B": "gi_B_ayna", "C": "gi_C_kuyu"}
+const SHADERS := {"A": "gi_A_huzme", "B": "gi_B_ayna", "C": "gi_C_kuyu", "A1": "gi_A2_huzme", "A2": "gi_A2_huzme", "A3": "gi_A2_huzme",
+	"G1": "gi_G_gok", "G2": "gi_G_gok", "G3": "gi_G_gok"}
+## A 2. tur (A1-A3, gi_A2_huzme) ve 3. tur (G1-G3, gi_G_gok) sürümleri = aynı shader'ın bayrakları
+const PARAMS := {"A2": {"zerre": true, "nabiz": true}, "A3": {"golge": true}, "G2": {"zerre": true, "nabiz": true}, "G3": {"golge": true}}
 const STEP := 4.0
 const DT := 1.0 / 12.0
 const DIK_BIT := 2 ## görünürlük katmanı 2
@@ -139,6 +142,9 @@ func _set_uniforms(m: ShaderMaterial, t: float) -> void:
 	m.set_shader_parameter("karanlik", float(load("res://scripts/atmosphere_math.gd").darkness(float(_atm.get("cycle_time")))))
 	m.set_shader_parameter("dik_koken", _cam.global_position - Vector2(DIK_SIZE) * 0.5)
 	m.set_shader_parameter("dik_boyut", Vector2(DIK_SIZE))
+	## G (gökten) sürümleri: üstten sönüş kaydedilen kadraja (ortadaki 640x360 dünya px) göre - GIF'teki "ekran" o
+	m.set_shader_parameter("ekran_ust_y", _cam.global_position.y - float(CROP.y) * 0.25)
+	m.set_shader_parameter("ekran_boy_y", float(CROP.y) * 0.5)
 
 
 func _material(tag: String) -> ShaderMaterial:
@@ -152,6 +158,9 @@ func _material(tag: String) -> ShaderMaterial:
 	mat.set_shader_parameter("dik_doku", _dik_vp.get_texture())
 	if tag == "B":
 		mat.set_shader_parameter("isik_ekran", _isik_ekran)
+	var pr: Dictionary = PARAMS.get(tag, {})
+	for key: String in pr:
+		mat.set_shader_parameter(key, pr[key])
 	return mat
 
 
@@ -184,9 +193,19 @@ func _capture_tag(spec: String, frames: int) -> void:
 	var dark: float = float(load("res://scripts/atmosphere_math.gd").darkness(saat))
 	var day: float = 1.0 - dark
 	_sc.visible = true
-	_sc.light_layer.visible = false
-	_sc.set("_sun_k", day * day)
-	_sc.set("_cloud_k", day)
+	## "oyun" = OYUNDAKİ gök ışığı (madde 764, sun_clouds.gd light_layer "GokIsigi"), prototip katmanı yok; eski huzme + bulut gölgesi
+	## oyunda kapalı olduğu için burada da sıfır.
+	## "oyun1".."oyun3" = oyundaki güneş perdesi, gunes_perde.gdshader `stil` prototipi (2026-11-30, madde 814 3. tur)
+	var oyun: bool = tag.begins_with("oyun")
+	if oyun:
+		var sky_mat: ShaderMaterial = _sc.get("_sky_mat") as ShaderMaterial
+		if sky_mat:
+			sky_mat.set_shader_parameter("stil", int(tag.substr(4)) if tag.length() > 4 else 0)
+	_sc.light_layer.visible = oyun
+	_sc.set("_sun_k", 0.0 if oyun else day * day)
+	_sc.set("_cloud_k", 0.0 if oyun else day)
+	if oyun:
+		_sc.set("_sky_k", 1.0)
 	_post.visible = false
 	var mat: ShaderMaterial = null
 	if SHADERS.has(tag):
@@ -209,13 +228,20 @@ func _capture_tag(spec: String, frames: int) -> void:
 	await _frames(20)
 	var dir: String = _out.path_join("%s_t%d" % [klasor, int(saat)])
 	DirAccess.make_dir_recursive_absolute(dir)
+	## GI_ZAMAN_ADIM (sn): "oyun" etiketinde hızlandırılmış çekim - her kare SunClouds saatini bu kadar ileri alır (madde 764 değişkenliği)
+	var adim: float = float(OS.get_environment("GI_ZAMAN_ADIM")) if OS.get_environment("GI_ZAMAN_ADIM") != "" else 0.0
 	for i in range(frames):
 		_dik_cam.global_position = _cam.global_position
+		if oyun and adim > 0.0:
+			_sc.set("_time", float(i) * adim)
 		if mat:
 			_set_uniforms(mat, t)
 		await process_frame
 		await RenderingServer.frame_post_draw
-		_grab().save_png(dir.path_join("f_%03d.png" % i))
+		if OS.get_environment("GI_TAM") != "":
+			root.get_texture().get_image().save_png(dir.path_join("f_%03d.png" % i)) ## tam ekran (oyunun 1080p görünümü)
+		else:
+			_grab().save_png(dir.path_join("f_%03d.png" % i))
 		if i == 0 and tag == "B" and OS.get_environment("GI_DIK_DEBUG") != "":
 			_dik_vp.get_texture().get_image().save_png(_out.path_join("dik_%d.png" % int(saat)))
 		t += DT

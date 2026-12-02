@@ -1,0 +1,236 @@
+<title>Efekt Parıltı Seçimi</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Pixelify+Sans:wght@500;700&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400&display=swap">
+<style>
+/* Düzen: üstte yapışkan özet + görünüm/grup filtresi; "Yeteneğe göre": her kullanım (yetenek/silah/ruhani) bir kart = oyundaki anın önce/sonra
+   görüntüsü + o anda çıkan efekt parçaları ve her parçanın Onay/Red'i. "Parça listesi": parçalar tek tek (aynı karar, ikisi eşzamanlı). */
+:root {
+  --bg: #eef0ea; --panel: #f9faf6; --ink: #1f2420; --muted: #5d665e; --line: #d3d8cf;
+  --glow: #c98a1b; --glow-soft: #f3e3c2; --ok: #2f7d4a; --ok-soft: #d8eedf; --no: #a8413b; --no-soft: #f4dad7;
+  --img-bg: #24312a;
+  --f-display: "Pixelify Sans", "Inter", system-ui, sans-serif;
+  --f-body: "Inter", system-ui, sans-serif;
+  --f-mono: "JetBrains Mono", ui-monospace, Consolas, monospace;
+}
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) {
+  --bg: #161b18; --panel: #1e2521; --ink: #e6ebe4; --muted: #9aa59c; --line: #323c35;
+  --glow: #e7a93a; --glow-soft: #3b3020; --ok: #5cc07e; --ok-soft: #1f3a29; --no: #e07a70; --no-soft: #3d2422; --img-bg: #0f1411; color-scheme: dark } }
+:root[data-theme="dark"] {
+  --bg: #161b18; --panel: #1e2521; --ink: #e6ebe4; --muted: #9aa59c; --line: #323c35;
+  --glow: #e7a93a; --glow-soft: #3b3020; --ok: #5cc07e; --ok-soft: #1f3a29; --no: #e07a70; --no-soft: #3d2422; --img-bg: #0f1411; color-scheme: dark }
+body { background: var(--bg); color: var(--ink); font-family: var(--f-body); font-size: 14px; line-height: 1.45;
+  padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); padding-block: 0 48px; }
+body::before { content: ""; position: fixed; inset: 0 0 auto; height: env(safe-area-inset-top, 0px); z-index: 10; background: var(--bg); }
+.wrap { max-width: 1180px; margin: 0 auto; }
+header.intro { padding-block: 28px 12px; display: grid; gap: 8px; }
+h1 { font-family: var(--f-display); font-weight: 700; font-size: 32px; margin: 0; letter-spacing: .5px; text-wrap: balance; }
+.lead { color: var(--muted); max-width: 75ch; margin: 0; }
+.lead b { color: var(--ink); font-weight: 600; }
+.bar { position: sticky; top: env(safe-area-inset-top, 0px); z-index: 5; background: var(--bg); padding-block: 10px; border-bottom: 1px solid var(--line); display: grid; gap: 8px; }
+.tally { display: flex; flex-wrap: wrap; gap: 8px 16px; align-items: center; font-variant-numeric: tabular-nums; }
+.pill { display: inline-flex; align-items: center; gap: 6px; padding: 3px 10px; border-radius: 999px; font-weight: 600; font-size: 13px; }
+.pill.ok { background: var(--ok-soft); color: var(--ok); }
+.pill.no { background: var(--no-soft); color: var(--no); }
+.status { color: var(--muted); font-size: 13px; margin-left: auto; }
+.status.warn { color: var(--no); }
+.filters { display: flex; flex-wrap: wrap; gap: 6px; }
+.chip { font: inherit; font-size: 13px; padding: 4px 10px; border-radius: 6px; border: 1px solid var(--line); background: var(--panel); color: var(--ink); cursor: pointer; }
+.chip[aria-pressed="true"] { border-color: var(--glow); background: var(--glow-soft); }
+.chip.view { font-weight: 600; }
+button:focus-visible { outline: 2px solid var(--glow); outline-offset: 2px; }
+section.grp { margin-top: 26px; }
+.grp-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px 14px; margin-bottom: 10px; }
+h2 { font-family: var(--f-display); font-weight: 500; font-size: 22px; margin: 0; }
+.muted { color: var(--muted); font-size: 13px; font-variant-numeric: tabular-nums; }
+.grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 470px), 1fr)); gap: 12px; }
+.grid.parts { grid-template-columns: repeat(auto-fill, minmax(min(100%, 340px), 1fr)); }
+.card { background: var(--panel); border: 1px solid var(--line); border-radius: 8px; overflow: hidden; display: grid; grid-template-rows: auto 1fr; min-width: 0; }
+.shot { background: var(--img-bg); position: relative; }
+.shot img { width: 100%; display: block; image-rendering: pixelated; }
+.shot .lbl { position: absolute; top: 6px; font-size: 11px; font-weight: 600; padding: 1px 6px; border-radius: 4px; background: rgba(15, 20, 17, .72); color: #e6ebe4; }
+.shot .lbl.l { left: 6px; } .shot .lbl.r { left: calc(50% + 6px); color: #f3c66b; }
+.noshot { display: grid; place-items: center; text-align: center; padding: 16px; min-height: 90px; color: #b8c2b9; font-size: 12.5px; }
+.body { padding: 10px 12px 12px; display: grid; gap: 8px; min-width: 0; }
+.title { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 10px; }
+.name { font-weight: 600; font-size: 15px; overflow-wrap: anywhere; }
+.bulk { display: flex; gap: 6px; margin-left: auto; }
+.bulk button { font: inherit; font-size: 12px; padding: 3px 9px; border-radius: 6px; border: 1px solid var(--line); background: transparent; color: var(--muted); cursor: pointer; }
+.prow { display: grid; grid-template-columns: 1fr auto; gap: 4px 10px; align-items: center; padding-top: 6px; border-top: 1px dashed var(--line); min-width: 0; }
+.pname { font-size: 13.5px; font-weight: 500; overflow-wrap: anywhere; }
+.pkey { font-family: var(--f-mono); font-size: 11px; color: var(--muted); overflow-wrap: anywhere; }
+.pnote { font-size: 11.5px; color: var(--muted); grid-column: 1 / -1; }
+.tag { display: inline-block; font-size: 11px; padding: 1px 6px; border-radius: 4px; background: var(--glow-soft); color: var(--ink); margin-right: 4px; }
+.seg { display: inline-grid; grid-template-columns: auto auto; gap: 4px; }
+.seg button { font: inherit; font-weight: 600; font-size: 12.5px; padding: 4px 12px; border-radius: 6px; border: 1px solid var(--line); background: transparent; color: var(--muted); cursor: pointer; }
+.seg button.ok[aria-pressed="true"] { background: var(--ok); border-color: var(--ok); color: #fff; }
+.seg button.no[aria-pressed="true"] { background: var(--no); border-color: var(--no); color: #fff; }
+.seg button:disabled { cursor: not-allowed; opacity: .55; }
+.fixed { font-size: 12px; color: var(--muted); font-style: italic; }
+.empty { color: var(--muted); font-size: 13px; }
+@media (prefers-reduced-motion: no-preference) { .seg button { transition: background .15s, border-color .15s; } }
+</style>
+
+<div class="wrap">
+  <header class="intro">
+    <h1>Efekt Parıltı Seçimi</h1>
+    <p class="lead">Her yetenek, silah, ruhani yetenek ve ruhani eşya <b>gerçek oyunda kullanıldı</b>; kartlardaki görüntü o anın aynı karesi: <b>solda şu an, sağda parıltılı</b>. Altında o anda çıkan efekt parçaları var. <b>Onay</b> = parlasın, <b>Red</b> = olduğu gibi kalsın. Bir parça birden çok yerde kullanılıyorsa kararı her yerde aynıdır. Kendi shader'ı olan parçalar değiştirilemez (dokunulmuyor). Seçimler kaydedilir, Claude buradan okur.</p>
+  </header>
+  <div class="bar">
+    <div class="tally">
+      <span class="pill ok" id="cOk">Onay 0</span>
+      <span class="pill no" id="cNo">Red 0</span>
+      <span id="cAll" class="muted"></span>
+      <span class="status" id="status" role="status">Kayıtlar yükleniyor…</span>
+    </div>
+    <div class="filters" id="views"></div>
+    <div class="filters" id="filters" aria-label="Grup filtresi"></div>
+  </div>
+  <main id="list"></main>
+</div>
+
+<script>
+const D = __DATA__;            // {uses: [{id, grup, ad, img, parts: [pid]}], parts: {pid: {...}}, groups: [..]}
+const decisions = {};
+const pending = new Set();
+let db = null, canWrite = true, view = "yetenek", filter = "Hepsi";
+
+const el = (tag, cls, txt) => { const e = document.createElement(tag); if (cls) e.className = cls; if (txt != null) e.textContent = txt; return e; };
+const P = D.parts;
+const decisionOf = pid => decisions[pid] || P[pid].varsayilan;
+const togglable = pid => P[pid].uygun;
+
+function groupsOf(list, key) { const g = new Map(); for (const x of list) { if (!g.has(x[key])) g.set(x[key], []); g.get(x[key]).push(x); } return g; }
+
+function renderViews() {
+  const box = document.getElementById("views"); box.textContent = "";
+  for (const [v, label] of [["yetenek", "Yeteneğe göre"], ["parca", "Parça listesi"]]) {
+    const b = el("button", "chip view", label); b.type = "button"; b.id = "view-" + v;
+    b.setAttribute("aria-pressed", String(view === v)); b.onclick = () => { view = v; filter = "Hepsi"; renderAll(); }; box.append(b);
+  }
+  const fb = document.getElementById("filters"); fb.textContent = "";
+  const names = view === "yetenek" ? D.groups : [...new Set(Object.values(P).map(p => p.grup))];
+  for (const name of ["Hepsi", ...names]) {
+    const b = el("button", "chip", name); b.type = "button"; b.id = "flt-" + view + "-" + name.replace(/[^a-z0-9]/gi, "");
+    b.setAttribute("aria-pressed", String(filter === name)); b.onclick = () => { filter = name; renderAll(); }; fb.append(b);
+  }
+}
+
+function seg(pid) {
+  const s = el("div", "seg");
+  const d = decisionOf(pid);
+  for (const [val, cls, label] of [["onay", "ok", "Onay"], ["red", "no", "Red"]]) {
+    const b = el("button", cls, label); b.type = "button"; b.id = "b-" + view + "-" + pid + "-" + val;
+    b.setAttribute("aria-pressed", String(d === val)); b.disabled = !canWrite || pending.has(pid);
+    b.onclick = () => choose([pid], val); s.append(b);
+  }
+  return s;
+}
+
+function partRow(pid) {
+  const p = P[pid];
+  const r = el("div", "prow");
+  const left = el("div");
+  left.append(el("div", "pname", p.ad), el("div", "pkey", p.key));
+  r.append(left);
+  if (togglable(pid)) r.append(seg(pid)); else r.append(el("span", "fixed", p.neden));
+  const notes = [];
+  if (p.kucuk) notes.push("küçük efekt: %60 güç");
+  if (p.notlar) notes.push(...p.notlar);
+  if (notes.length) { const n = el("div", "pnote"); for (const t of notes) n.append(el("span", "tag", t)); r.append(n); }
+  return r;
+}
+
+function shot(img) {
+  const s = el("div", "shot");
+  if (img) {
+    const i = el("img"); i.src = img; i.alt = "solda şu an, sağda parıltılı"; i.loading = "lazy";
+    s.append(i, el("span", "lbl l", "şu an"), el("span", "lbl r", "parıltılı"));
+  } else { s.classList.add("noshot"); s.textContent = "Görüntü yok"; }
+  return s;
+}
+
+function renderUses() {
+  const list = document.getElementById("list");
+  for (const [g, uses] of groupsOf(D.uses, "grup")) {
+    if (filter !== "Hepsi" && filter !== g) continue;
+    const sec = el("section", "grp");
+    const head = el("div", "grp-head"); head.append(el("h2", null, g), el("span", "muted", uses.length + " kullanım")); sec.append(head);
+    const grid = el("div", "grid");
+    for (const u of uses) {
+      const c = el("article", "card"); c.id = "u-" + u.id;
+      const body = el("div", "body");
+      const t = el("div", "title"); t.append(el("div", "name", u.ad));
+      const tog = u.parts.filter(togglable);
+      if (tog.length > 1) {
+        const bulk = el("div", "bulk");
+        for (const [val, label] of [["onay", "Hepsini onayla"], ["red", "Hepsini reddet"]]) { const b = el("button", null, label); b.type = "button"; b.disabled = !canWrite; b.onclick = () => choose(tog, val); bulk.append(b); }
+        t.append(bulk);
+      }
+      body.append(t);
+      if (!u.parts.length) body.append(el("div", "empty", "Bu kullanımda yeni efekt sprite'ı çıkmadı (etkisi sayı/durum ya da kendi shader'lı)."));
+      for (const pid of u.parts) body.append(partRow(pid));
+      c.append(shot(u.img), body); grid.append(c);
+    }
+    sec.append(grid); list.append(sec);
+  }
+}
+
+function renderParts() {
+  const list = document.getElementById("list");
+  for (const [g, items] of groupsOf(Object.entries(P).map(([pid, p]) => ({ pid, ...p })), "grup")) {
+    if (filter !== "Hepsi" && filter !== g) continue;
+    const sec = el("section", "grp");
+    const head = el("div", "grp-head"); head.append(el("h2", null, g), el("span", "muted", items.length + " parça")); sec.append(head);
+    const grid = el("div", "grid parts");
+    for (const p of items) {
+      const c = el("article", "card"); c.id = "p-" + p.pid;
+      const body = el("div", "body"); body.append(partRow(p.pid));
+      if (p.yer.length) body.append(el("div", "pnote", "Çıktığı yer: " + p.yer.join(" · ")));
+      c.append(shot(p.img), body); grid.append(c);
+    }
+    sec.append(grid); list.append(sec);
+  }
+}
+
+function renderAll() {
+  renderViews();
+  document.getElementById("list").textContent = "";
+  if (view === "yetenek") renderUses(); else renderParts();
+  const ids = Object.keys(P).filter(togglable);
+  const ok = ids.filter(i => decisionOf(i) === "onay").length;
+  document.getElementById("cOk").textContent = "Onay " + ok;
+  document.getElementById("cNo").textContent = "Red " + (ids.length - ok);
+  document.getElementById("cAll").textContent = `${ids.length} seçilebilir parça · ${D.uses.length} kullanım`;
+}
+
+function setStatus(t, warn) { const s = document.getElementById("status"); s.textContent = t; s.classList.toggle("warn", !!warn); }
+
+async function choose(pids, val) {
+  if (!db) { setStatus("Kayıt bağlantısı yok: seçim kaydedilemedi.", true); return; }
+  const todo = pids.filter(p => decisionOf(p) !== val || !decisions[p]).filter(p => !pending.has(p));
+  if (!todo.length) return;
+  for (const p of todo) { decisions[p] = val; pending.add(p); }
+  renderAll(); setStatus("Kaydediliyor…");
+  let failed = 0;
+  for (const p of todo) {
+    try { await db.collection("secim").doc(p).set({ karar: val, anahtar: P[p].key }); }
+    catch (e) { failed++; if (e && (e.code === "not_granted" || e.code === "permission_denied")) canWrite = false; }
+    pending.delete(p);
+  }
+  renderAll();
+  setStatus(failed ? `${failed} seçim kaydedilemedi. Düzenleme izniniz olmayabilir.` : "Kaydedildi.", !!failed);
+}
+
+renderAll();
+(async () => {
+  try { db = await (window.claude && window.claude.use ? window.claude.use("db") : null); } catch (e) { db = null; }
+  if (!db) { canWrite = false; renderAll(); setStatus("Kayıt bağlantısı yok (giriş yapmadan açılmış olabilir). Öneriler gösteriliyor.", true); return; }
+  const timer = setTimeout(() => setStatus("Kayıtlara henüz ulaşılamadı; gösterilenler eski olabilir.", true), 10000);
+  db.collection("secim").onSnapshot(snap => {
+    for (const d of snap.docs) { const v = d.data(); if (v && (v.karar === "onay" || v.karar === "red")) decisions[d.id] = v.karar; }
+    if (!snap.metadata || !snap.metadata.fromCache) { clearTimeout(timer); if (!pending.size) setStatus(snap.size ? `${snap.size} kayıtlı seçim` : "Henüz seçim yok: öneriler gösteriliyor."); }
+    renderAll();
+  }, () => { clearTimeout(timer); setStatus("Kayıtlar okunamadı.", true); });
+})();
+</script>

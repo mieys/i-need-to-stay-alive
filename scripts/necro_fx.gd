@@ -1,6 +1,6 @@
 extends RefCounted
 
-## Corvina birliklerinin dünya efektleri (2026-11-16): ok, ateş sütunu (Kemik Büyücüsü), yeniden doğuş oku. Kasterde ve diğer
+## Morgana birliklerinin dünya efektleri (2026-11-16): ok, ateş sütunu (Kemik Büyücüsü), yeniden doğuş oku. Kasterde ve diğer
 ## oyuncularda AYNI fonksiyon çağrılır (MP iki-yer kuralı): kaster send_player_vfx "necro_fx" {t, to, ghost} yollar, network_manager.gd
 ## o dalda buradaki spawn_* ile aynısını kurar (owner_player null = kozmetik, hasar yok).
 ## Dokular: assets/pets/necro_iskelet/fx/*.png (tools/necro_iskelet/build_frames.py), boyları NecroUnits.FX.

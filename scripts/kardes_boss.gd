@@ -28,7 +28,7 @@ const GROUP := "kardes_boss"
 const LEGACY := {ROLE_KILIC: "dash", ROLE_OK: "rain", ROLE_BUYU: "meteor"}
 
 ## --- öfke (kardeş başına bir kademe; iki kardeş ölünce 2) ---
-const RAGE_DAMAGE_STEP := 0.25   ## hasar +%25 / kademe (temas + yetenekler)
+const RAGE_DAMAGE_STEP := 0.15   ## hasar +%15 / kademe (temas + yetenekler; madde 868: 0,25 -> 0,15)
 const RAGE_SPEED_STEP := 0.15    ## yürüme +%15 / kademe
 const RAGE_CD_STEP := 0.30       ## bekleme sayaçları %30 daha hızlı akar / kademe
 const RAGE_SHIELD_REFILL := 0.35 ## kalanların kalkanı azami kalkanın %35'i kadar dolar

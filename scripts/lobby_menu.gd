@@ -29,6 +29,7 @@ const LobbyUI := preload("res://scripts/menu_lobby_ui.gd")
 const ChatScript: GDScript = preload("res://scripts/menu_lobby_chat.gd")
 const CharSelectScript: GDScript = preload("res://scripts/character_select.gd")
 const MetaProgressScript: GDScript = preload("res://scripts/meta_progress.gd")
+const RandomCharacter := preload("res://scripts/random_character.gd")
 const DesktopScript: GDScript = preload("res://scripts/lobby_select_desktop.gd")
 const HearthBg := preload("res://scripts/menu_hearth_bg.gd")
 const WorldMapScript: GDScript = preload("res://scripts/world_map_screen.gd") ## dünya haritası seçim ekranı (madde 606)
@@ -95,6 +96,8 @@ func _ready() -> void:
 
 	selected_char_id = NetworkManager.local_char_id if Characters.DEFS.has(NetworkManager.local_char_id) \
 			and MetaProgressScript.is_unlocked(MetaProgressScript.CHAR, NetworkManager.local_char_id) else 1
+	if NetworkManager.local_char_id < 0: ## henüz oyuna girmemiş rastgele seçim (oyun başlayınca gerçek kimliğe döner)
+		selected_char_id = RandomCharacter.ID
 	_on_character_pressed(selected_char_id)
 	_update_lobby_ui()
 	## Yeniden başlatma onaylandıysa (bkz. network_manager.gd _return_to_lobby_for_restart) herkes
@@ -278,7 +281,8 @@ func _build_lock(r: Rect2) -> void:
 func _on_character_pressed(char_id: int) -> void:
 	selected_char_id = char_id
 	## Kilitli karakter (Ruh Mağazası, bkz. meta_progress.gd) incelenebilir ama SEÇİLMEZ: ağa gönderilmez, hazır/başlat düğmeleri kapanır.
-	_viewing_locked = not MetaProgressScript.is_unlocked(MetaProgressScript.CHAR, char_id)
+	var rnd: bool = RandomCharacter.is_random(char_id)
+	_viewing_locked = not rnd and not MetaProgressScript.is_unlocked(MetaProgressScript.CHAR, char_id)
 	if roster:
 		roster.select(char_id)
 	if details:
@@ -288,7 +292,7 @@ func _on_character_pressed(char_id: int) -> void:
 	if _desk:
 		_desk.call("show_character", char_id, _viewing_locked)
 	if not _viewing_locked:
-		NetworkManager.update_local_character(char_id)
+		NetworkManager.update_local_character(RandomCharacter.net_token() if rnd else char_id)
 	_update_lobby_ui()
 
 
@@ -309,6 +313,11 @@ func _on_start_game_pressed() -> void:
 	var team_block: String = TeamsScript.lobby_start_block() ## 2v2: iki takımda da oyuncu olmalı (madde 608)
 	if team_block != "":
 		_set_status(team_block)
+		return
+	## Geçici zorunlu harita (map_profiles.gd FORCED_MAP): dünya haritası / oylama açılmaz, host doğrudan başlatır.
+	var forced: String = preload("res://scripts/map_profiles.gd").forced_map()
+	if forced != "":
+		_on_world_map_chosen(forced)
 		return
 	var vote: bool = NetworkManager.world_map_vote_needed()
 	_open_world_map(vote, GameManager.selected_map)

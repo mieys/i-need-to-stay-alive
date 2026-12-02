@@ -6,7 +6,7 @@ extends RefCounted
 ## korsan_parrot_event) diğer oyunculara görünür.
 ##  - kopek: eski Matthew köpeği (player_pet.gd) - yakındaki yaratıklara saldırır, hasar/saldırı hızı/kritik sahibin statlarından.
 ##  - papagan: eski Korsan papağanı (korsan_parrot.gd) - yakındaki ağaçları 3-4 sn gagalayıp yere eşya düşürür (yiyecek / kalkan orbu / mıknatıs / silah parçacığı, değerliler nadir) + LUCK_BONUS şans.
-##  - kelebek: Kelebek Ruhu (kelebek_ruhu.gd) - KELEBEK_ATTACK_SPEED saldırı hızı + sahibin İLK silahının vurduğu düşmana pembe lazer
+##  - kelebek: Kelebek Ruhu (kelebek_ruhu.gd) - KELEBEK_ATTACK_SPEED saldırı hızı + sahibin silahlarının vurduğu düşmana pembe lazer
 ##    atışı (hedefin mevcut canının KELEBEK_CURRENT_HP_PERCENT'i, boss/elitte KELEBEK_BOSS_CURRENT_HP_PERCENT); kuklası ilk olayında kurulur (remote_player.gd kelebek_ruhu_event).
 ##  - peri: Peri (peri_pet.gd) - sahibin canı eksikken PERI_HEAL_INTERVAL saniyede bir can basar (saldırı gücünün PERI_HEAL_RATIO
 ##    kadarı ya da azami canının PERI_HEAL_MAX_HP_RATIO'su, hangisi büyükse); kuklası ilk olayında kurulur (remote_player.gd peri_event).
@@ -30,7 +30,8 @@ const LUCK_BONUS := 10.0
 const KELEBEK_ATTACK_SPEED := 0.10
 ## Lazer atışının hasarı = hedefin MEVCUT canı x bu oran (2026-11-15 kullanıcı: saldırı gücünün %20'si yerine; boss/elitte az, normalde çok etkili).
 ## Saldırı gücüne bakmaz; varışta okunur (silah vuruşundan sonraki can). Canavarlaştırma Özütü (weapon.gd _item_hit_bonus) ile aynı "health" alanı.
-const KELEBEK_CURRENT_HP_PERCENT := 0.06
+## 2026-11-30: oran %6 -> %8 (boss/elit %0,6 aynı), artık TÜM silahların isabeti tetikler (madde 856).
+const KELEBEK_CURRENT_HP_PERCENT := 0.08
 const KELEBEK_BOSS_CURRENT_HP_PERCENT := 0.006 ## boss VE elit
 ## Aynı yaratığa en sık bu aralıkla atış (ışın/alev gibi sık vuran silahlarda atış yağmuru olmasın; her atış istemcide host'a bir RPC).
 ## 2026-11-15: önce 0,2 -> 0,5 denendi, aynı gün kullanıcı 0,2'ye geri aldı (normal yaratıkta güçlü olsun; hızlı silahta en çok ~%27/sn
@@ -61,7 +62,7 @@ const HAYALET_COOLDOWN := 80.0 ## 2026-11-09 kullanıcı: 90 -> 80 (madde 513)
 const DESCRIPTIONS := {
 	"kopek": "Yakındaki yaratıklara saldırır. Statları senin statlarınla aynıdır.",
 	"papagan": "Ağaçları gagalayıp yere eşya düşürür (yiyecek, kalkan, nadiren mıknatıs/parçacık). +10 şans verir.",
-	"kelebek": "+%10 saldırı hızı. İlk silahının vurduğuna lazer atar (mevcut canının %6'sı, boss ve elitlere %0,6).",
+	"kelebek": "+%10 saldırı hızı. Silahlarının vurduğuna lazer atar (mevcut canının %8'i, boss ve elitlere %0,6).",
 	"peri": "Canın eksikken 6 saniyede bir can basar (saldırı gücünün %10'u ya da azami canının %1,5'i, hangisi büyükse).",
 	"kirpi": "Saldıran yaratıklar mana kalkanı gücünün %12'si kadar hasar alır. Mana kalkanın varken %8 az hasar alırsın.",
 	"slime": "Ulti bekleme süren %15 azalır (bekleme süresi azaltma sınırından ayrı hesaplanır). Ultini kullanınca büyü yapar: 8 sn canın, hasarın, boyun ve menzilin %15 artar. (60 sn bekleme)",

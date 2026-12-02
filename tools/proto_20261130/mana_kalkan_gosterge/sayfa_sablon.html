@@ -1,0 +1,207 @@
+<title>Mana Kalkanı Göstergesi</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible:wght@400;700&display=swap">
+<style>
+/* Yerleşim: oyunun koyu ahşap HUD paleti (scripts/hud_theme.gd), tek koyu görünüm; üstte TAB anahtarı, altta 4 öneri kartı alt alta. */
+@font-face { font-family: "m5x7"; src: url(data:font/ttf;base64,__M5X7__) format("truetype"); }
+:root {
+  --deep: #140e09;      /* DEEP */
+  --win: #271a11;       /* WIN_PANEL */
+  --card: #342316;      /* WIN_PANEL2 */
+  --well: #1a110a;      /* WIN_INSET */
+  --line: #4b3320;      /* WIN_LINE */
+  --line-hi: #6a4a30;   /* WIN_LINE_HI */
+  --text: #f3e6cc;      /* TEXT */
+  --dim: #c4b090;       /* DIM */
+  --accent: #f0c070;    /* ACCENT */
+  --accent-dk: #6a4416; /* ACCENT_DK */
+  --accent-text: #24160a;
+  --blue: #3d96e8;      /* SHIELD_BAR */
+  --blue-hi: #94bef8;   /* INK shield */
+  --key: #fff2b2;       /* Q/E/R/F harfi */
+  --good: #b5d98a;
+  --bad: #f09a80;
+  --pix: "m5x7", ui-monospace, monospace;
+  --body: "Atkinson Hyperlegible", system-ui, sans-serif;
+  color-scheme: dark;
+}
+* { box-sizing: border-box; }
+body {
+  background: var(--deep);
+  color: var(--text);
+  font-family: var(--body);
+  font-size: 16px;
+  line-height: 1.5;
+  padding-left: max(16px, env(safe-area-inset-left, 0px));
+  padding-right: max(16px, env(safe-area-inset-right, 0px));
+  padding-block: 28px 56px;
+}
+.wrap { max-width: 900px; margin: 0 auto; display: grid; gap: 28px; }
+h1, h2, .pix { font-family: var(--pix); font-weight: normal; letter-spacing: 0; -webkit-font-smoothing: none; }
+h1 { font-size: 48px; line-height: 1; margin: 0; color: var(--accent); text-wrap: balance; }
+h2 { font-size: 32px; line-height: 1; margin: 0; color: var(--text); }
+p { margin: 0; }
+.lead { color: var(--dim); max-width: 65ch; }
+
+/* TAB anahtarı şeridi */
+.bar {
+  position: sticky; top: env(safe-area-inset-top, 0px); z-index: 5;
+  display: flex; flex-wrap: wrap; align-items: center; gap: 12px 16px;
+  background: var(--win); border: 3px solid var(--line-hi); box-shadow: 0 0 0 3px var(--deep);
+  padding: 12px 16px;
+}
+body::before { content: ""; position: fixed; inset: 0 0 auto; height: env(safe-area-inset-top, 0px); z-index: 10; background: var(--deep); }
+.keycap {
+  font-family: var(--pix); font-size: 32px; line-height: 1; -webkit-font-smoothing: none;
+  color: var(--key); background: #1c120b; border: 3px solid var(--line); border-bottom-width: 6px;
+  box-shadow: 0 0 0 3px #20150d; padding: 6px 12px 4px; cursor: pointer;
+}
+.keycap:focus-visible, .seg button:focus-visible, .zoom input:focus-visible + span { outline: 3px solid var(--accent); outline-offset: 3px; }
+body.on .keycap { color: var(--text); background: var(--blue); border-color: #2e71ae; }
+.state { font-family: var(--pix); font-size: 32px; line-height: 1; color: var(--dim); -webkit-font-smoothing: none; }
+body.on .state { color: var(--blue-hi); }
+.hint { color: var(--dim); font-size: 14px; flex: 1 1 220px; min-width: 0; }
+.zoom { display: flex; align-items: center; gap: 8px; color: var(--dim); font-size: 14px; cursor: pointer; }
+.zoom input { accent-color: var(--accent); width: 18px; height: 18px; }
+
+/* Kartlar */
+.card { background: var(--win); border: 3px solid var(--line); padding: 20px; display: grid; gap: 14px; }
+.card.pick { border-color: var(--accent); }
+.head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px 14px; }
+.tag { font-family: var(--pix); font-size: 32px; line-height: 1; color: var(--accent); -webkit-font-smoothing: none; }
+.badge { font-size: 13px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: var(--accent-text); background: var(--accent); border: 2px solid var(--accent-dk); padding: 1px 8px; }
+.shot { overflow-x: auto; background: var(--well); border: 3px solid #20150d; }
+.shot img { display: block; width: 100%; max-width: 805px; image-rendering: pixelated; }
+body.zoomed .shot img { width: 1610px; max-width: none; }
+.shot .off { }
+body.on .shot .off, body:not(.on) .shot .on { display: none; }
+.meta { display: grid; grid-template-columns: max-content 1fr; gap: 4px 14px; font-size: 15px; }
+.meta dt { color: var(--dim); }
+.meta dd { margin: 0; min-width: 0; }
+.plus { color: var(--good); }
+.minus { color: var(--bad); }
+.pair { display: flex; flex-wrap: wrap; gap: 12px; }
+.pair figure { margin: 0; display: grid; gap: 4px; min-width: 0; }
+.pair img { display: block; max-width: 100%; image-rendering: pixelated; border: 3px solid #20150d; }
+.pair figcaption { font-family: var(--pix); font-size: 16px; line-height: 1; color: var(--dim); -webkit-font-smoothing: none; }
+.pair figcaption b { font-weight: normal; color: var(--blue-hi); }
+.ref { display: grid; gap: 10px; }
+.note { background: var(--card); border-left: 6px solid var(--accent); padding: 14px 16px; display: grid; gap: 6px; }
+.note h2 { color: var(--accent); }
+code { font-family: ui-monospace, monospace; font-size: 13px; color: var(--dim); overflow-wrap: anywhere; }
+@media (max-width: 520px) {
+  h1 { font-size: 32px; }
+  .meta { grid-template-columns: 1fr; }
+  .meta dt { margin-top: 6px; }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .keycap { transition: background .12s, color .12s; }
+}
+</style>
+
+<div class="wrap">
+  <header style="display:grid;gap:10px">
+    <h1>MANA KALKANI GÖSTERGESİ</h1>
+    <p class="lead">TAB ile açılıp kapanan korumanın durumu panelde nerede ve nasıl görünsün? Dört öneri. Hepsi bugünkü oyun ekranının (1920x1080) üstüne, HUD paletiyle ve piksel ızgarasında çizildi. Oyuna bağlı değil.</p>
+  </header>
+
+  <div class="bar" role="group" aria-label="Kalkan durumu">
+    <button class="keycap" id="tabkey" type="button" aria-pressed="false" title="Aç / kapat">TAB</button>
+    <span class="state" id="state">KAPALI</span>
+    <span class="hint">Klavyede TAB'a bas ya da tuşa tıkla: dört öneri birlikte açılır / kapanır. Oyun kapalı başlar.</span>
+    <label class="zoom" for="zoom"><input type="checkbox" id="zoom"><span>2x büyüt</span></label>
+  </div>
+
+  <section class="card pick" aria-labelledby="a-h">
+    <div class="head"><span class="tag">A</span><h2 id="a-h">ÇUBUK UCU TUŞU</h2><span class="badge">Önerim</span></div>
+    <div class="shot"><img class="on" src="img/A_acik.png" alt="A, açık: kalkan çubuğunun sağ ucunda mavi yanan TAB tuşu"><img class="off" src="img/A_kapali.png" alt="A, kapalı: kalkan çubuğunun sağ ucunda koyu tuşta sarı TAB"></div>
+    <dl class="meta">
+      <dt>Konum</dt><dd>Kalkan çubuğunun sağ ucu, panelin içinde. Çubuk 50 px kısalır, yenilenme yazısı (+13) tuşun soluna geçer.</dd>
+      <dt>Görünüş</dt><dd>Çubuğun ucuna takılı küçük tuş. Açıkken mavi yanar, kapalıyken koyu tuşta sarı TAB (Q/E/R/F harfiyle aynı renk).</dd>
+      <dt class="plus">Artı</dt><dd>Durum, korumanın ait olduğu çubuğun üstünde. Göz zaten oraya bakıyor. Yeni panel ya da şerit yok.</dd>
+      <dt class="minus">Eksi</dt><dd>Küçük. Can çubuğu ile kalkan çubuğunun boyu artık eşit değil.</dd>
+    </dl>
+    <div class="pair">
+      <figure><img src="img/A_yakin_acik.png" alt="A açık, yakın plan"><figcaption><b>AÇIK</b> · yakın plan 2x</figcaption></figure>
+      <figure><img src="img/A_yakin_kapali.png" alt="A kapalı, yakın plan"><figcaption>KAPALI · yakın plan 2x</figcaption></figure>
+    </div>
+  </section>
+
+  <section class="card" aria-labelledby="b-h">
+    <div class="head"><span class="tag">B</span><h2 id="b-h">KALKAN YUVASI</h2></div>
+    <div class="shot"><img class="on" src="img/B_acik.png" alt="B, açık: kalkan türü yuvasında çift mavi çerçeve, yanında TAB kulağı"><img class="off" src="img/B_kapali.png" alt="B, kapalı: kalkan türü yuvasında sönük halka"></div>
+    <dl class="meta">
+      <dt>Konum</dt><dd>Efsanevi paneldeki kalkan türü yuvası (sağ alt). TAB tuşu, panelin sağ kenarına yapışık küçük bir kulakta.</dd>
+      <dt>Görünüş</dt><dd>Açıkken yuvanın çevresinde kalın çift mavi çerçeve (açık yetenek gibi), kulaktaki tuş mavi. Kapalıyken yuvanın halkası söner, tuş koyu.</dd>
+      <dt class="plus">Artı</dt><dd>Kalkan zaten bu yuvada gösteriliyor. Ana panel hiç değişmiyor.</dd>
+      <dt class="minus">Eksi</dt><dd>Ekranın en az bakılan köşesi. Savaş sırasında gözden kaçabilir.</dd>
+    </dl>
+    <div class="pair">
+      <figure><img src="img/B_yakin_acik.png" alt="B açık, yakın plan"><figcaption><b>AÇIK</b> · yakın plan 2x</figcaption></figure>
+      <figure><img src="img/B_yakin_kapali.png" alt="B kapalı, yakın plan"><figcaption>KAPALI · yakın plan 2x</figcaption></figure>
+    </div>
+  </section>
+
+  <section class="card" aria-labelledby="c-h">
+    <div class="head"><span class="tag">C</span><h2 id="c-h">ÜST SEKME</h2></div>
+    <div class="shot"><img class="on" src="img/C_acik.png" alt="C, açık: panelin üst kenarında TAB, mavi kalkan, AÇIK yazılı sekme"><img class="off" src="img/C_kapali.png" alt="C, kapalı: panelin üst kenarında TAB, sönük kalkan, KAPALI yazılı sekme"></div>
+    <dl class="meta">
+      <dt>Konum</dt><dd>Ana panelin üst kenarından çıkan ahşap sekme, sağ üstte (kalplerin üstü). Panelle tek parça.</dd>
+      <dt>Görünüş</dt><dd>TAB tuşu, kalkan simgesi ve AÇIK / KAPALI yazısı. Açıkken tuş ve simge mavi, yazı açık mavi. Kapalıyken simge sönük soket, yazı soluk.</dd>
+      <dt class="plus">Artı</dt><dd>En okunaklısı: durumu yazıyla da söylüyor. Yeni oyuncu ne olduğunu hemen anlar.</dd>
+      <dt class="minus">Eksi</dt><dd>Panel 35 px yukarı uzar, dünyanın bir parçasını örter.</dd>
+    </dl>
+    <div class="pair">
+      <figure><img src="img/C_yakin_acik.png" alt="C açık, yakın plan"><figcaption><b>AÇIK</b> · yakın plan 2x</figcaption></figure>
+      <figure><img src="img/C_yakin_kapali.png" alt="C kapalı, yakın plan"><figcaption>KAPALI · yakın plan 2x</figcaption></figure>
+    </div>
+  </section>
+
+  <section class="card" aria-labelledby="d-h">
+    <div class="head"><span class="tag">D</span><h2 id="d-h">SOL KANAT</h2></div>
+    <div class="shot"><img class="on" src="img/D_acik.png" alt="D, açık: portrenin solunda mavi çerçeveli kalkan yuvası, altında TAB"><img class="off" src="img/D_kapali.png" alt="D, kapalı: portrenin solunda ahşap çerçeveli kalkan yuvası, altında TAB"></div>
+    <dl class="meta">
+      <dt>Konum</dt><dd>Portrenin soluna yapışık küçük panel. Sağdaki efsanevi panelin aynası.</dd>
+      <dt>Görünüş</dt><dd>Kalkan simgeli yuva, altında TAB. Açıkken çerçeve mavi, kapalıyken ahşap. Simge hiç grileşmez, durumu yalnız çerçeve söyler.</dd>
+      <dt class="plus">Artı</dt><dd>Yetenek yuvası gibi okunur (Q/E/R/F ailesi). Büyük, kolay görülür.</dd>
+      <dt class="minus">Eksi</dt><dd>Panel sola 70 px genişler. Ekranda yeni bir parça daha olur.</dd>
+    </dl>
+    <div class="pair">
+      <figure><img src="img/D_yakin_acik.png" alt="D açık, yakın plan"><figcaption><b>AÇIK</b> · yakın plan 2x</figcaption></figure>
+      <figure><img src="img/D_yakin_kapali.png" alt="D kapalı, yakın plan"><figcaption>KAPALI · yakın plan 2x</figcaption></figure>
+    </div>
+  </section>
+
+  <section class="note" aria-labelledby="n-h">
+    <h2 id="n-h">ÖNERİM: A</h2>
+    <p>Koruma kalkan çubuğunu ilgilendiriyor ve oyuncu kalkanına zaten o çubuktan bakıyor. A, durumu tam oraya koyuyor ve ekrana yeni parça eklemiyor. Kapalıyken sarı TAB "bas" diyor, açıkken tuş mavi yanıyor. Daha görünür ve yazılı bir işaret istersen C.</p>
+    <p class="lead">Hangisi seçilirse seçilsin bugünkü çubuktaki solgun "TAB" yazısı kalkar, gösterge onun yerini alır.</p>
+  </section>
+
+  <section class="ref" aria-labelledby="r-h">
+    <h2 id="r-h" style="color:var(--dim)">ŞU AN</h2>
+    <div class="shot"><img src="img/simdi.png" alt="Bugünkü panel: ayrı bir gösterge yok"></div>
+    <p class="lead">Bugün ayrı gösterge yok. Tek işaret, kalkan doluyken ve kapalıyken çubuğun sağındaki solgun TAB yazısı. Kalkan dolmuyorsa orada yenilenme (+13) yazdığı için hiç görünmüyor. Dosyalar: <code>tools/proto_20261130/mana_kalkan_gosterge/</code></p>
+  </section>
+</div>
+
+<script>
+(function () {
+  var body = document.body, key = document.getElementById('tabkey'), st = document.getElementById('state'), zoom = document.getElementById('zoom');
+  function set(on) {
+    body.classList.toggle('on', on);
+    key.setAttribute('aria-pressed', on ? 'true' : 'false');
+    st.textContent = on ? 'AÇIK' : 'KAPALI';
+  }
+  key.addEventListener('click', function () { set(!body.classList.contains('on')); });
+  document.addEventListener('keydown', function (e) {
+    if (e.key === 'Tab' && !e.shiftKey && !e.altKey && !e.ctrlKey && !e.metaKey) {
+      e.preventDefault();
+      set(!body.classList.contains('on'));
+    }
+  });
+  zoom.addEventListener('change', function () { body.classList.toggle('zoomed', zoom.checked); });
+  set(false);
+})();
+</script>

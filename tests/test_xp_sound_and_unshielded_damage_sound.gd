@@ -75,6 +75,7 @@ func test_shielded_damage_does_not_play_the_new_sound() -> void:
 	player.dodge_chance = 0.0
 	player.damage_taken_mult = 1.0
 	player.is_shielded = false
+	player.mana_shield_on = true ## madde 842
 	player.item_shield_max = 100.0
 	player.item_shield_hp = 100.0
 	player.shield_protection = 0.5 ## vuruşun yarısını kalkan emer

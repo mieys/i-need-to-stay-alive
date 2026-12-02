@@ -27,6 +27,8 @@ const HP_RED := Color("#d63838")
 const HP_GREEN_UNTIL := 0.5
 ## Kalkan çubuğu dolgusu (oyuncu paneli + grup paneli). Değer yazısı madde 511 den beri can yazısıyla aynı krem.
 const SHIELD_BAR := Color(0.24, 0.59, 0.91)
+## Karakter üstü çubuğun mana kalkanı koruma konturu (overhead_bar.gd set_mana_guard): koruma açık ama kalkan 0 -> bu griye %70 kayar (korumuyor).
+const MANA_GUARD_DIM := Color("#6f7780")
 const HP_RED_BELOW := 0.2 ## bunun altında düz kırmızı (düşük can uyarısı turuncuya kaymasın)
 ## Ayaz Dağı ısı çubuğu (overhead_bar.gd set_warmth, madde 709): dolu = kor turuncusu, WARMTH_COLD_BELOW altında buz mavisi (uyarı); donarken
 ## boş yuva buz tutar (WARMTH_FROST).

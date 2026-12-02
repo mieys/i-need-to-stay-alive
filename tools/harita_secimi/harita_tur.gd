@@ -125,6 +125,10 @@ func _run() -> void:
 			var hedef: Vector3 = AtmosphereMath.weather_targets(int(atmo2.get("weather")))
 			atmo2.set("rain_intensity", hedef.x)
 			atmo2.set("wind_intensity", hedef.y)
+	## CAP_DISARI=1: açılışta evde başlayan oyuncu (ev_acilisi haritaları) evden çıkarılır - yoksa "ev içi" karartması dışarıyı karanlık gösterir.
+	if OS.get_environment("CAP_DISARI") == "1" and main.get_node_or_null("HouseInterior") != null:
+		main.get_node("HouseInterior").call("_do_exit_house")
+		await _wait(1.0)
 	var p: Node2D = main.get_node("Player")
 	var reps: int = maxi(1, int(OS.get_environment("CAP_TEKRAR")))
 	var mats: Array = _floor_materials(main)

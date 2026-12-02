@@ -173,7 +173,7 @@ func test_killing_the_tier_10_boss_is_the_victory_and_the_clock_waits_for_it() -
 	assert(ids == ["kardes_buyu1", "kardes_kilic1", "kardes_ok1"], "Kademe 10'da Üç Kardeş: %s" % str(ids))
 	assert(sp._final_spawned and sp._final_bosses.size() == 3, "son boss kaydı = üç kardeş (zafer üçünün ölümüne bakar)")
 	for b: Node in bosses:
-		assert(is_equal_approx(float(b.max_health), 140000.0) and is_equal_approx(float(b.item_shield_max), 180000.0), "kardeş başına can/kalkan")
+		assert(is_equal_approx(float(b.max_health), 105000.0) and is_equal_approx(float(b.item_shield_max), 135000.0), "kardeş başına can/kalkan (madde 868)")
 	## Biri ya da ikisi ölünce zafer yok, üçü ölünce var (aşağıda)
 	bosses[0].is_dead = true
 	bosses[1].is_dead = true
@@ -299,7 +299,9 @@ func test_the_spawned_elite_uses_the_table_the_computed_base_and_the_15x_multipl
 	var sp: Node = _spawner()
 	GameManager.game_time = 350.0 ## Kademe 4
 	sp._elite_due_time[4] = 0.0
-	sp._spawn_regular_enemy()
+	sp._wave_tick()
+	while not sp._wave_queue.is_empty():
+		sp._drain_wave_queue(1.0)
 	var elites: Array = _elite_nodes()
 	assert(elites.size() == 1, "vadesi gelen ilk doğum ELİT olmalı")
 	var elite: Node = elites[0]

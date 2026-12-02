@@ -5,7 +5,7 @@ extends Area2D
 ## oyuncuya gider elit sandıklar ise paylaşılır". 2026-10-07: "elit sandıklardan sadece epik item çıkacak çünkü efsunları
 ## kaldırmıştık" + "normal sandıklar sırayla oyunculara verilecek (alan kişi sıradaki değilse sandık grup penceresinden
 ## sıradakinin barına gidecek), elit sandıklar herkese eşit dağıtılacak". Normal: SIRADAKİ oyuncuya
-## (NetworkManager.host_award_chest / next_chest_turn), açılınca parça kartı (chest_menu.gd). Elit: HER yaşayan oyuncuya bir
+## (NetworkManager.host_award_chest / next_chest_turn), açılınca parça kartı (chest_menu.gd). Elit: ölüler dahil HER oyuncuya bir
 ## elit sandık (NetworkManager.host_award_elite_chest), açılınca epik eşya kartı (main.gd _show_elite_chest, chest_menu.gd
 ## elit mod). Düşme kuralları enemy.gd _drop_chest'te.
 ##
@@ -60,6 +60,12 @@ func _ready() -> void:
 	## objeleri gibi standart gölge; sprite dinlenme konumundayken (kapalı kare) ölçülür, açılışta sallanan sprite'a bağlı değildir.
 	## root_bob true: kök süzüldüğü için gölge yerde sabit kalır (bkz. food_drop.gd).
 	DropShadowScript.attach(self, sprite, true, 3, Rect2(), true)
+	_watch_shore.call_deferred() ## konum add_child'dan sonra atanıyor olabilir
+
+
+## Adada suya düşen sandık karaya çekilir (drop_shore_drift.gd; diğer eşyalar drop_attraction.gd place_on_ground'dan kaydolur).
+func _watch_shore() -> void:
+	preload("res://scripts/drop_shore_drift.gd").watch(self)
 
 
 func _process(delta: float) -> void:
@@ -182,7 +188,7 @@ func _open_chest_for(_body: Node, award_to_local: bool = true) -> void:
 
 
 ## Multiplayer: host tarafında, sandığı GERÇEKTEN toplayan oyuncu için açar. Normal sandık SIRADAKİ oyuncuya gider (toplayan
-## sıradaki değilse sandık ona uçar - 2026-10-07, NetworkManager.host_award_chest); elit sandık yaşayan HER oyuncuya birer tane
+## sıradaki değilse sandık ona uçar - 2026-10-07, NetworkManager.host_award_chest); elit sandık ölüler dahil (madde 840) HER oyuncuya birer tane
 ## (2026-09-25, NetworkManager.host_award_elite_chest). Tek oyunculu (multiplayer kapalı) akışta toplayan alır.
 ## Kullanıcı isteği (2026-10-02, yeni eşya sistemiyle birlikte): "oyunda yere düşen sandıklardan 90-150 civarı altın
 ## çıkmasını ve bu altınların oyuncularla paylaşılmasını istiyorum (herkese aynı miktar gönderilir oyuncu başına bu miktar
@@ -211,7 +217,7 @@ func _award_chest_gold(chest_receivers: Array) -> void:
 	if not NetworkManager.is_multiplayer_active:
 		GameManager.add_pending_chest_gold(is_elite, chest_gold_share(amount, 1))
 		return
-	var participants: Array = NetworkManager.get_reward_participants(int(chest_receivers[0]) if not chest_receivers.is_empty() else 0) ## 2v2: yalnız alanın takımı bölüşür (madde 617)
+	var participants: Array = NetworkManager.get_reward_participants(int(chest_receivers[0]) if not chest_receivers.is_empty() else 0, true) ## 2v2: yalnız alanın takımı bölüşür (madde 617); ölüler de pay alır (madde 840)
 	if participants.is_empty():
 		return
 	var share: int = chest_gold_share(amount, participants.size())

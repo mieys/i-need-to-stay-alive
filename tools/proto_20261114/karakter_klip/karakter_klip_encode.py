@@ -18,8 +18,8 @@ import sys
 
 import imageio_ffmpeg
 
-NAMES = {1: "Talon", 2: "Oakley", 3: "Matthew", 4: "Lyra", 5: "Kestrel", 7: "Aldric", 8: "Elara", 9: "Flint", 10: "Seraphine",
-         11: "Corvina", 12: "Ulric", 13: "Nox", 14: "Hadime", 15: "Hazel"}
+NAMES = {1: "Talon", 2: "Oakley", 3: "Matthew", 4: "Lyra", 5: "Felix", 7: "Aldric", 8: "Elara", 9: "Flint", 10: "Seraphine",
+         11: "Corvina", 12: "Ulric", 13: "Damian", 14: "Hadime", 15: "Hazel"}
 FPS = 30
 ## JPG kareler tam aralik (yuvj420p) gelir; telefon/oynatici uyumu icin sinirli aralik yuv420p.
 VF = "scale=in_range=pc:out_range=tv,format=yuv420p"

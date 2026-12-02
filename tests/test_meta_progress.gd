@@ -25,6 +25,12 @@ func _end() -> void:
 	_tmp = ""
 
 
+func _give_shards(n: int) -> void:
+	var d: Dictionary = MetaProgressScript.load_all()
+	d["shards"] = n
+	MetaProgressScript.commit(d)
+
+
 func _run(time: float, tier: int, layer: int = 0) -> Dictionary:
 	return {"time": time, "tier": tier, "layer": layer}
 
@@ -32,9 +38,9 @@ func _run(time: float, tier: int, layer: int = 0) -> Dictionary:
 func test_fresh_player_has_only_starters() -> void:
 	_begin()
 	assert(MetaProgressScript.shards() == 0, "yeni oyuncu: bakiye 0")
-	for id in [1, 2, 4, 7]:
+	for id in [1, 2, 4, 7, 5, 8, 9]:
 		assert(MetaProgressScript.is_unlocked("char", id), "başlangıç karakteri %d açık olmalı" % id)
-	for id in [3, 5, 8, 9, 10, 11, 12, 13, 14, 15]:
+	for id in [3, 10, 11, 12, 13, 14, 15]:
 		assert(not MetaProgressScript.is_unlocked("char", id), "karakter %d kilitli başlamalı" % id)
 	assert(MetaProgressScript.is_unlocked("weapon", "dagger") and not MetaProgressScript.is_unlocked("weapon", "buz_asasi"))
 	assert(MetaProgressScript.is_unlocked("pet", "kopek") and not MetaProgressScript.is_unlocked("pet", "peri"))
@@ -164,7 +170,7 @@ func test_locked_items_listing_is_sorted_by_cost() -> void:
 	var items: Array = MetaProgressScript.locked_items()
 	## silah sayısı katalogla büyür (Gökkuşağı/Mızrak 2026-10-19) - kilitli silah adedi COSTS tablosundan
 	## evcil sayısı da katalogla büyür (Minik Cadı + Hayalet 2026-11-09, madde 509)
-	assert(items.size() == 10 + (MetaProgressScript.COSTS[MetaProgressScript.WEAPON] as Dictionary).size() \
+	assert(items.size() == 7 + (MetaProgressScript.COSTS[MetaProgressScript.WEAPON] as Dictionary).size() \
 		+ (MetaProgressScript.COSTS[MetaProgressScript.PET] as Dictionary).size() + (MetaProgressScript.COSTS[MetaProgressScript.SPIRIT] as Dictionary).size(), "kilitli toplam: %d" % items.size())
 	var last_by_kind: Dictionary = {}
 	for it: Dictionary in items:
@@ -180,11 +186,47 @@ func test_soul_shop_builds_and_buys_with_confirmation() -> void:
 	add_child(shop)
 	assert(shop.get_child_count() > 0, "ekran kuruldu")
 	## Onay iki adımlı: ilk basış sadece "ONAYLA?" yapar, para harcamaz.
-	shop.call("_on_buy_pressed", "pet", "papagan")
-	assert(MetaProgressScript.shards() == 150 and not MetaProgressScript.is_unlocked("pet", "papagan"), "ilk basış satın almaz")
-	shop.call("_on_buy_pressed", "pet", "papagan")
-	assert(MetaProgressScript.is_unlocked("pet", "papagan") and MetaProgressScript.shards() == 150 - 120, "ikinci basış alır")
+	shop.call("_on_buy_pressed", "char", 3) ## 250'lik: 150 yetmez -> iki basışta da almaz
+	shop.call("_on_buy_pressed", "char", 3)
+	assert(MetaProgressScript.shards() == 150 and not MetaProgressScript.is_unlocked("char", 3), "yetmeyen bakiyeyle alınmaz")
+	## Sürpriz Yumurta (evcil açmanın tek yolu, 150)
+	var egg: String = MetaProgressScript.PET_EGG
+	shop.call("_on_buy_pressed", "pet", egg)
+	assert(MetaProgressScript.shards() == 150 and MetaProgressScript.egg_pool().size() == 6, "ilk basış yumurtayı açmaz")
+	shop.call("_on_buy_pressed", "pet", egg)
+	assert(MetaProgressScript.shards() == 0 and MetaProgressScript.egg_pool().size() == 5, "ikinci basış açar")
+	var hatched: String = str(shop.get("_hatched"))
+	assert(hatched != "" and MetaProgressScript.is_unlocked("pet", hatched), "çıkan evcil açıldı: " + hatched)
+	assert(str((shop.get("_sel") as Dictionary).get("pet", "")) == hatched, "çıkan evcil seçili")
 	shop.queue_free()
+	_end()
+
+
+func test_pet_egg_hatches_each_locked_pet_once() -> void:
+	_begin()
+	assert(not MetaProgressScript.buy("pet", "papagan") and not MetaProgressScript.can_buy("pet", "papagan"), "evcil doğrudan alınmaz")
+	assert(MetaProgressScript.buy_egg() == "" and not MetaProgressScript.can_buy_egg(), "kıymıksız yumurta açılmaz")
+	var n: int = (MetaProgressScript.COSTS[MetaProgressScript.PET] as Dictionary).size()
+	_give_shards(MetaProgressScript.PET_EGG_COST * (n + 1))
+	var seen: Dictionary = {}
+	for i in n:
+		var got: String = MetaProgressScript.buy_egg()
+		assert(got != "" and not seen.has(got) and PetCatalog.is_valid(got), "%d. yumurta yeni bir evcil: %s" % [i + 1, got])
+		assert(not MetaProgressScript.is_starter("pet", got), "başlangıç evcili çıkmaz")
+		seen[got] = true
+	assert(MetaProgressScript.egg_pool().is_empty() and not MetaProgressScript.can_buy_egg(), "hepsi çıktı")
+	assert(MetaProgressScript.buy_egg() == "" and MetaProgressScript.shards() == MetaProgressScript.PET_EGG_COST, "boş yumurta kıymık yakmaz")
+	MetaProgressScript.set_path_override(_tmp)
+	for k: String in seen.keys():
+		assert(MetaProgressScript.is_unlocked("pet", k), "kayıttan da açık: " + k)
+	_end()
+
+
+func test_pet_egg_pick_is_deterministic_for_tests() -> void:
+	_begin()
+	_give_shards(MetaProgressScript.PET_EGG_COST)
+	var first: String = str(MetaProgressScript.egg_pool()[0])
+	assert(MetaProgressScript.buy_egg(0) == first and MetaProgressScript.shards() == 0)
 	_end()
 
 

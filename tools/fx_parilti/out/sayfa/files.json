@@ -1,0 +1,737 @@
+[
+{
+"path": "img/arcane_skull_bounce.png"
+},
+{
+"path": "img/assasin_dash.png"
+},
+{
+"path": "img/assasin_shadow_hit.png"
+},
+{
+"path": "img/assasin_slash.png"
+},
+{
+"path": "img/assasin_stealth.png"
+},
+{
+"path": "img/blood_splatter.png"
+},
+{
+"path": "img/burn_status.png"
+},
+{
+"path": "img/buyucu_fastfire.png"
+},
+{
+"path": "img/buyucu_meteor_channel.png"
+},
+{
+"path": "img/buyucu_surge_wave.png"
+},
+{
+"path": "img/buyucu_tornado.png"
+},
+{
+"path": "img/buyucu_tornado_cast.png"
+},
+{
+"path": "img/buyucu_tornado_hit.png"
+},
+{
+"path": "img/crossbow_muzzle.png"
+},
+{
+"path": "img/dagger_stab.png"
+},
+{
+"path": "img/death.png"
+},
+{
+"path": "img/enemy_burn_status.png"
+},
+{
+"path": "img/evo_assasin_empower.png"
+},
+{
+"path": "img/evo_assasin_evade.png"
+},
+{
+"path": "img/evo_bat_swoop.png"
+},
+{
+"path": "img/evo_blood_burst.png"
+},
+{
+"path": "img/evo_blood_shield.png"
+},
+{
+"path": "img/evo_buyucu_enchant.png"
+},
+{
+"path": "img/evo_cooldown_reset.png"
+},
+{
+"path": "img/evo_curse_burst.png"
+},
+{
+"path": "img/evo_gain.png"
+},
+{
+"path": "img/evo_heal_pulse.png"
+},
+{
+"path": "img/evo_hole_burst.png"
+},
+{
+"path": "img/evo_kunai_hit.png"
+},
+{
+"path": "img/evo_mine_pop.png"
+},
+{
+"path": "img/evo_reflect_spark.png"
+},
+{
+"path": "img/evo_retribution.png"
+},
+{
+"path": "img/evo_shadow_puff.png"
+},
+{
+"path": "img/evo_shield_refill.png"
+},
+{
+"path": "img/evo_shockwave.png"
+},
+{
+"path": "img/evo_spin_spark.png"
+},
+{
+"path": "img/evo_talon_block.png"
+},
+{
+"path": "img/evo_talon_ward.png"
+},
+{
+"path": "img/evo_vanish.png"
+},
+{
+"path": "img/fire_impact.png"
+},
+{
+"path": "img/fisek_impact.png"
+},
+{
+"path": "img/frost_nova_burst.png"
+},
+{
+"path": "img/hadime_black_hole.png"
+},
+{
+"path": "img/hadime_curse.png"
+},
+{
+"path": "img/hadime_curse_impact.png"
+},
+{
+"path": "img/hadime_curse_launch.png"
+},
+{
+"path": "img/hadime_nightmare.png"
+},
+{
+"path": "img/hadime_nightmare_burst.png"
+},
+{
+"path": "img/hit_big_burst.png"
+},
+{
+"path": "img/hit_bullet_burst.png"
+},
+{
+"path": "img/hit_kabarcik.png"
+},
+{
+"path": "img/hit_mini_spark.png"
+},
+{
+"path": "img/hit_purple_burst.png"
+},
+{
+"path": "img/hit_slash_streak.png"
+},
+{
+"path": "img/hit_tabanca_combo.png"
+},
+{
+"path": "img/hit_void_crack.png"
+},
+{
+"path": "img/ice_impact.png"
+},
+{
+"path": "img/item_aegis.png"
+},
+{
+"path": "img/item_azrail_mark.png"
+},
+{
+"path": "img/item_blood_shield.png"
+},
+{
+"path": "img/item_crimson_harvest.png"
+},
+{
+"path": "img/item_kings_chalice.png"
+},
+{
+"path": "img/item_light_guard.png"
+},
+{
+"path": "img/item_phoenix.png"
+},
+{
+"path": "img/kalkan_ring.png"
+},
+{
+"path": "img/kalkan_wall.png"
+},
+{
+"path": "img/korsan_explosion.png"
+},
+{
+"path": "img/korsan_puff_smoke.png"
+},
+{
+"path": "img/korsan_puff_spark.png"
+},
+{
+"path": "img/korsan_strike.png"
+},
+{
+"path": "img/lightning_beam.png"
+},
+{
+"path": "img/lightning_chain.png"
+},
+{
+"path": "img/mage_swap.png"
+},
+{
+"path": "img/makineli_muzzle.png"
+},
+{
+"path": "img/matthew_claw_slash.png"
+},
+{
+"path": "img/matthew_explosion.png"
+},
+{
+"path": "img/matthew_fox_shield.png"
+},
+{
+"path": "img/melek_halo.png"
+},
+{
+"path": "img/mizrak_end.png"
+},
+{
+"path": "img/mizrak_line.png"
+},
+{
+"path": "img/necro_summon.png"
+},
+{
+"path": "img/oakley_bee_guard.png"
+},
+{
+"path": "img/oakley_ward_cast.png"
+},
+{
+"path": "img/paladin_shatter.png"
+},
+{
+"path": "img/pence_slash.png"
+},
+{
+"path": "img/poison_hit.png"
+},
+{
+"path": "img/poison_status.png"
+},
+{
+"path": "img/pompali_hit.png"
+},
+{
+"path": "img/pompali_muzzle.png"
+},
+{
+"path": "img/rainbow_beam.png"
+},
+{
+"path": "img/recovery_life.png"
+},
+{
+"path": "img/recovery_mana.png"
+},
+{
+"path": "img/revive_heart.png"
+},
+{
+"path": "img/revolver_muzzle.png"
+},
+{
+"path": "img/shaman_cast_attack.png"
+},
+{
+"path": "img/shaman_cast_shield.png"
+},
+{
+"path": "img/shaman_golem_land.png"
+},
+{
+"path": "img/shaman_golem_quake.png"
+},
+{
+"path": "img/shaman_golem_slam.png"
+},
+{
+"path": "img/shaman_golem_transform.png"
+},
+{
+"path": "img/skill_ring.png"
+},
+{
+"path": "img/sovalye_guard.png"
+},
+{
+"path": "img/sovalye_slash.png"
+},
+{
+"path": "img/spirit_adc.png"
+},
+{
+"path": "img/spirit_can.png"
+},
+{
+"path": "img/spirit_tank.png"
+},
+{
+"path": "img/storm_strike.png"
+},
+{
+"path": "img/sword_hit.png"
+},
+{
+"path": "img/tabanca_impact.png"
+},
+{
+"path": "img/tirpan_ground.png"
+},
+{
+"path": "img/tirpan_top.png"
+},
+{
+"path": "img/tirpan_trail.png"
+},
+{
+"path": "img/topuz_slam_ground.png"
+},
+{
+"path": "img/topuz_slam_smear.png"
+},
+{
+"path": "img/topuz_slam_top.png"
+},
+{
+"path": "img/topuz_slash.png"
+},
+{
+"path": "img/totem_collapse_dust.png"
+},
+{
+"path": "img/totem_plant_dust.png"
+},
+{
+"path": "img/totem_rune_flash.png"
+},
+{
+"path": "img/tufek_hit.png"
+},
+{
+"path": "img/tufek_muzzle.png"
+},
+{
+"path": "img/uzunkilic_slash.png"
+},
+{
+"path": "img/void_slow_status.png"
+},
+{
+"path": "img/wave_beam.png"
+},
+{
+"path": "img/yinyang_hit.png"
+},
+{
+"path": "img/zehir_bulut.png"
+},
+{
+"path": "kul/c10_E.png"
+},
+{
+"path": "kul/c10_E_evo.png"
+},
+{
+"path": "kul/c10_Q.png"
+},
+{
+"path": "kul/c10_Q_evo.png"
+},
+{
+"path": "kul/c10_R.png"
+},
+{
+"path": "kul/c10_R_evo.png"
+},
+{
+"path": "kul/c11_E.png"
+},
+{
+"path": "kul/c11_E_evo.png"
+},
+{
+"path": "kul/c11_Q.png"
+},
+{
+"path": "kul/c11_Q_evo.png"
+},
+{
+"path": "kul/c11_R.png"
+},
+{
+"path": "kul/c11_R_evo.png"
+},
+{
+"path": "kul/c12_E.png"
+},
+{
+"path": "kul/c12_E_evo.png"
+},
+{
+"path": "kul/c12_Q.png"
+},
+{
+"path": "kul/c12_Q_evo.png"
+},
+{
+"path": "kul/c12_R.png"
+},
+{
+"path": "kul/c12_R_evo.png"
+},
+{
+"path": "kul/c13_E.png"
+},
+{
+"path": "kul/c13_E_evo.png"
+},
+{
+"path": "kul/c13_Q.png"
+},
+{
+"path": "kul/c13_Q_evo.png"
+},
+{
+"path": "kul/c13_R.png"
+},
+{
+"path": "kul/c13_R_evo.png"
+},
+{
+"path": "kul/c14_E.png"
+},
+{
+"path": "kul/c14_E_evo.png"
+},
+{
+"path": "kul/c14_Q.png"
+},
+{
+"path": "kul/c14_Q_evo.png"
+},
+{
+"path": "kul/c14_R.png"
+},
+{
+"path": "kul/c14_R_evo.png"
+},
+{
+"path": "kul/c15_E.png"
+},
+{
+"path": "kul/c15_E_evo.png"
+},
+{
+"path": "kul/c15_Q.png"
+},
+{
+"path": "kul/c15_Q_evo.png"
+},
+{
+"path": "kul/c15_R.png"
+},
+{
+"path": "kul/c15_R_evo.png"
+},
+{
+"path": "kul/c1_E.png"
+},
+{
+"path": "kul/c1_E_evo.png"
+},
+{
+"path": "kul/c1_Q.png"
+},
+{
+"path": "kul/c1_Q_evo.png"
+},
+{
+"path": "kul/c1_R.png"
+},
+{
+"path": "kul/c1_R_evo.png"
+},
+{
+"path": "kul/c2_E.png"
+},
+{
+"path": "kul/c2_E_evo.png"
+},
+{
+"path": "kul/c2_Q.png"
+},
+{
+"path": "kul/c2_Q_evo.png"
+},
+{
+"path": "kul/c2_R.png"
+},
+{
+"path": "kul/c2_R_evo.png"
+},
+{
+"path": "kul/c3_E.png"
+},
+{
+"path": "kul/c3_E_evo.png"
+},
+{
+"path": "kul/c3_Q.png"
+},
+{
+"path": "kul/c3_Q_evo.png"
+},
+{
+"path": "kul/c3_R.png"
+},
+{
+"path": "kul/c3_R_evo.png"
+},
+{
+"path": "kul/c4_E.png"
+},
+{
+"path": "kul/c4_E_evo.png"
+},
+{
+"path": "kul/c4_Q.png"
+},
+{
+"path": "kul/c4_Q_evo.png"
+},
+{
+"path": "kul/c4_R.png"
+},
+{
+"path": "kul/c4_R_evo.png"
+},
+{
+"path": "kul/c5_E.png"
+},
+{
+"path": "kul/c5_E_evo.png"
+},
+{
+"path": "kul/c5_Q.png"
+},
+{
+"path": "kul/c5_Q_evo.png"
+},
+{
+"path": "kul/c5_R.png"
+},
+{
+"path": "kul/c5_R_evo.png"
+},
+{
+"path": "kul/c7_E.png"
+},
+{
+"path": "kul/c7_E_evo.png"
+},
+{
+"path": "kul/c7_Q.png"
+},
+{
+"path": "kul/c7_Q_evo.png"
+},
+{
+"path": "kul/c7_R.png"
+},
+{
+"path": "kul/c7_R_evo.png"
+},
+{
+"path": "kul/c8_E.png"
+},
+{
+"path": "kul/c8_E_evo.png"
+},
+{
+"path": "kul/c8_Q.png"
+},
+{
+"path": "kul/c8_Q_evo.png"
+},
+{
+"path": "kul/c8_R.png"
+},
+{
+"path": "kul/c8_R_evo.png"
+},
+{
+"path": "kul/c9_E.png"
+},
+{
+"path": "kul/c9_E_evo.png"
+},
+{
+"path": "kul/c9_Q.png"
+},
+{
+"path": "kul/c9_Q_evo.png"
+},
+{
+"path": "kul/c9_R.png"
+},
+{
+"path": "kul/c9_R_evo.png"
+},
+{
+"path": "kul/i_ahenk_bastiyonu.png"
+},
+{
+"path": "kul/i_canavarlastirma_ozutu.png"
+},
+{
+"path": "kul/i_kan_aglayan.png"
+},
+{
+"path": "kul/i_kanli_yakut.png"
+},
+{
+"path": "kul/i_kol_saati.png"
+},
+{
+"path": "kul/i_sarsilmaz_kabuk.png"
+},
+{
+"path": "kul/i_urkek_yurek.png"
+},
+{
+"path": "kul/s_adc.png"
+},
+{
+"path": "kul/s_can.png"
+},
+{
+"path": "kul/s_kalkan_bagi.png"
+},
+{
+"path": "kul/s_para.png"
+},
+{
+"path": "kul/s_savas_sevki.png"
+},
+{
+"path": "kul/s_taktik.png"
+},
+{
+"path": "kul/s_tank.png"
+},
+{
+"path": "kul/s_toplayici.png"
+},
+{
+"path": "kul/w_arcane.png"
+},
+{
+"path": "kul/w_boomerang.png"
+},
+{
+"path": "kul/w_buz_asasi.png"
+},
+{
+"path": "kul/w_crossbow.png"
+},
+{
+"path": "kul/w_dagger.png"
+},
+{
+"path": "kul/w_fire_staff.png"
+},
+{
+"path": "kul/w_fisek.png"
+},
+{
+"path": "kul/w_gokkusagi.png"
+},
+{
+"path": "kul/w_lightning_staff.png"
+},
+{
+"path": "kul/w_makineli.png"
+},
+{
+"path": "kul/w_mizrak.png"
+},
+{
+"path": "kul/w_pence.png"
+},
+{
+"path": "kul/w_pompali.png"
+},
+{
+"path": "kul/w_tabanca.png"
+},
+{
+"path": "kul/w_topuz.png"
+},
+{
+"path": "kul/w_tufek.png"
+},
+{
+"path": "kul/w_tuftuf.png"
+},
+{
+"path": "kul/w_uzunkilic.png"
+},
+{
+"path": "kul/w_yay.png"
+},
+{
+"path": "kul/w_yinyang.png"
+}
+]

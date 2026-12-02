@@ -1,0 +1,164 @@
+{
+  "source": "C:\\Users\\perva\\Desktop\\editlenecek fragman.mov",
+  "output": "C:\\Users\\perva\\Desktop\\Potpourri_trailer.mp4",
+  "fade_in": 0.8,
+  "fade_out": 1.2,
+  "captions": [
+    {
+      "start": 0.6,
+      "end": 1.1,
+      "text": "You can be alone",
+      "size": 6,
+      "pos": "serbest",
+      "x": 960,
+      "y": 978
+    },
+    {
+      "start": 1.7,
+      "end": 5,
+      "text": "or with other outcasts",
+      "size": 6,
+      "pos": "alt"
+    },
+    {
+      "start": 4.8,
+      "end": 7.8,
+      "text": "Each of you has 4 special powers.",
+      "size": 5,
+      "pos": "alt"
+    },
+    {
+      "start": 7,
+      "end": 9.4,
+      "text": "Make *your strategy*",
+      "size": 6,
+      "pos": "serbest",
+      "x": 960,
+      "y": 921
+    },
+    {
+      "start": 9.7,
+      "end": 14,
+      "text": "Show them your imagination",
+      "size": 6,
+      "pos": "alt"
+    },
+    {
+      "start": 16,
+      "end": 20,
+      "text": "RESIST!",
+      "size": 6,
+      "pos": "alt"
+    },
+    {
+      "start": 20.3,
+      "end": 24.2,
+      "text": "",
+      "size": 6,
+      "pos": "serbest",
+      "x": 960,
+      "y": 898
+    },
+    {
+      "start": 23.9,
+      "end": 28.3,
+      "text": "13 outcast with ",
+      "size": 8,
+      "pos": "serbest",
+      "x": 532,
+      "y": 905
+    },
+    {
+      "start": 29.5,
+      "end": 35.5,
+      "text": "Survive with what makes you, *you*.",
+      "size": 6,
+      "pos": "alt"
+    },
+    {
+      "start": 32.4,
+      "end": 35.4,
+      "text": "New textEVOLVE",
+      "size": 5,
+      "pos": "alt"
+    },
+    {
+      "start": 35.7,
+      "end": 38.7,
+      "text": "21 unique weapons with skills",
+      "size": 6,
+      "pos": "alt"
+    },
+    {
+      "start": 39,
+      "end": 40.6,
+      "text": "be slow but deadly",
+      "size": 6,
+      "pos": "alt"
+    },
+    {
+      "start": 40.5,
+      "end": 43.8,
+      "text": "or drink their blood and survive",
+      "size": 5,
+      "pos": "alt"
+    },
+    {
+      "start": 43.9,
+      "end": 45.9,
+      "text": "protect yourself with shield",
+      "size": 6,
+      "pos": "serbest",
+      "x": 960,
+      "y": 651
+    },
+    {
+      "start": 47.5,
+      "end": 49.1,
+      "text": "combine your abilities",
+      "size": 6,
+      "pos": "alt"
+    },
+    {
+      "start": 49.8,
+      "end": 56.2,
+      "text": "Fight with your friends ",
+      "size": 6,
+      "pos": "alt"
+    },
+    {
+      "start": 56.4,
+      "end": 59.4,
+      "text": "More than 50+ monsters and bosses",
+      "size": 5,
+      "pos": "alt"
+    },
+    {
+      "start": 62.8,
+      "end": 66.8,
+      "text": "You may die",
+      "size": 6,
+      "pos": "alt"
+    },
+    {
+      "start": 67,
+      "end": 70,
+      "text": "other outcasts risk their life to save you",
+      "size": 6,
+      "pos": "alt"
+    },
+    {
+      "start": 71.4,
+      "end": 74.4,
+      "text": "so you are",
+      "size": 5,
+      "pos": "alt"
+    }
+  ],
+  "end_card": {
+    "enabled": true,
+    "duration": 4.5,
+    "line1": "Wishlist *on Steam* if you are alone like us.",
+    "line2": "Coming Q1 2027"
+  }
+}

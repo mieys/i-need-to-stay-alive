@@ -39,7 +39,7 @@ const CAN_COOLDOWN := 90.0
 
 const ADC_DURATION := 10.0
 const ADC_ATTACK_SPEED := 0.30 ## +%30 saldırı hızı
-const ADC_SHIELD_PEN := 0.15 ## +%15 kalkan delme
+const ADC_AP_PERCENT := 0.15 ## +%15 saldırı gücü (2026-11-17: kalkan delme -> saldırı gücü, kullanıcı isteği)
 const ADC_LIFESTEAL := 0.02 ## +%2 can emme (2026-11-09: %1 -> %2, kullanıcı isteği)
 const ADC_COOLDOWN := 75.0 ## 2026-11-14 denge turu: 120 -> 75 (10 sn güçlenme = %8 çalışma süresi yerine %13)
 
@@ -140,8 +140,8 @@ const DEFS := {
 		"duration": ADC_DURATION,
 		"icon": "res://assets/skills/spirit_adc_icon.png",
 		"sound": "res://assets/audio/spiritual/spirit_adc.wav",
-		"desc": "10 saniyeliğine %30 saldırı hızı ve %15 kalkan delme kazanırsın, ayrıca %2 can emme kazanırsın. (75sn bekleme)",
-		"short_desc": "10sn boyunca %30 saldırı hızı, %15 kalkan delme ve %2 can emme kazanırsın.",
+		"desc": "10 saniyeliğine %30 saldırı hızı ve %15 saldırı gücü kazanırsın, ayrıca %2 can emme kazanırsın. (75sn bekleme)",
+		"short_desc": "10sn boyunca %30 saldırı hızı, %15 saldırı gücü ve %2 can emme kazanırsın.",
 	},
 	TANK: {
 		"name": "Tank",

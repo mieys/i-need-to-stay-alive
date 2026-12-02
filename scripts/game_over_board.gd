@@ -192,6 +192,9 @@ func _row_h() -> float:
 func _reward_lines() -> Array:
 	## [simge, yazı, renk]
 	var out: Array = []
+	var mxp: int = int(_results.get("mastery", 0)) ## Ruh Ağacı Ustalık Puanı (madde 888) + bu koşuda atlanan seviye
+	if mxp > 0:
+		out.append(["star", RunSummaryUI.mastery_text(mxp), HT.GOOD])
 	for key in _results.get("records", []):
 		var label: String = str(RunRecords.RECORD_LABELS.get(key, key))
 		var value: String = RunSummaryUI.record_value_text(str(key), _summary)

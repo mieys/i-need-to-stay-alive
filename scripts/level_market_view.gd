@@ -4,7 +4,7 @@ extends Control
 ##  - "cards": level_up_screen.gd'nin 3 kart Button'ı ekranın ortasında tek sütun (madde 396 "C - Artı / Eksi" yüzleri, fill_card)
 ##    + kart karıştırma. Karta tıklamak seçer ve ekranı kapatır (DEVAM yok).
 ##  - "market": level_market_screen.gd'nin içi, seviye kuyruğunun SONUNDA bir kez (madde 472 "B3 - Geniş Önizleme"): solda
-##    GELİŞTİRMELER + EŞYALAR satır listesi, sağda geniş önizleme (yazılı KAYDET / YASAKLA, tarif, ELİNDE + SATIN AL), altta
+##    üç sekmeli satır listesi (SİLAH & KALKAN / EŞYALAR / GELİŞTİRME, madde 877), sağda geniş önizleme (yazılı KAYDET / YASAKLA, tarif, ELİNDE + SATIN AL), altta
 ##    KARIŞTIR + yasak hakkı ve DEVAM ET (+ çok oyunculuda sayaç). Satıra TIKLAMAK = seç; alma önizlemedeki düğmeyle.
 ## Kurallar/fiyatlar level_market.gd'de. Koordinatlar 1920x1080 tuvali (canvas_items germesi); simgeler 48 px sanatın tam katı.
 ## Yalnız masaüstü (telefon eski ekranında, pazarsız).
@@ -20,6 +20,26 @@ const ModalSafeArea := preload("res://scripts/modal_safe_area.gd")
 const StatIcon := preload("res://scripts/stat_icon.gd")
 const ROW_GLOW := preload("res://assets/ui/game/levelup_row_glow.png")
 const DIE := preload("res://assets/ui/game/levelup_die.png")
+
+## Madde 877 (kullanıcı 2026-12-02, prototip madde 876 "B - Sekmeler"): listenin üstünde üç sekme, Market.SECTIONS sırasıyla; açık
+## sekmenin satırları görünür, önizleme hep açık sekmedeki seçili seçeneği gösterir. Simgeler Raven paketinden (kullanıcı seçimi:
+## sekmeler fa729 / fa158 / fa865, alt başlıklar fa671 + fa2151; tools/proto_20261202/pazar_silahhane/ikon/ikon_kes.py), 16 px x3.
+const TAB_CAPTIONS := {"arms": "SİLAH & KALKAN", "items": "EŞYALAR", "upgrades": "GELİŞTİRME"}
+const TAB_ICONS := {
+	"arms": preload("res://assets/ui/market_tabs/silah_kalkan.png"),
+	"items": preload("res://assets/ui/market_tabs/esyalar.png"),
+	"upgrades": preload("res://assets/ui/market_tabs/gelistirme.png"),
+}
+const HEAD_WEAPON_ICON := preload("res://assets/ui/market_tabs/silahlar.png")
+const HEAD_SHIELD_ICON := preload("res://assets/ui/market_tabs/kalkanlar.png")
+const TAB_ICON := 48.0
+const TAB_H := 104.0
+const TAB_GAP := 6
+const TAB_PAD := 10.0 ## kitin "tab" kutusunun yatay iç payı (btn_style sb pad 10)
+const TAB_FS := 32
+const TAB_FS_SMALL := 16 ## çeviri 32'de sekmelere sığmazsa (m5x7 tam katı, keskin kalsın)
+const TAB_OFF_ALPHA := 0.6
+const HEAD_ICON := 32.0 ## alt başlık simgesi 16 px x2 = m5x7 32 ile aynı piksel boyu (açıklama satırı ikonu gibi)
 
 ## ---------------------------------------------------------------- kart kipi (madde 396 ölçüleri -> madde 456)
 ## Madde 456 (kullanıcı 2026-11-08, prototip `tools/proto_20261107/kart_yumusak` "M"): simge ÇERÇEVESİZ (madalyon kutusu yok), kademe
@@ -108,8 +128,8 @@ const Signpost := preload("res://scripts/pixel_signpost.gd")
 var mode: String = ""
 var _k = null
 var _player: Node = null
-## Pazar: {"items": [...], "upgrades": [...]} (level_market.gd seçenekleri)
-var offers: Dictionary = {"items": [], "upgrades": []}
+## Pazar: {"arms": [...], "items": [...], "upgrades": [...]} (level_market.gd seçenekleri)
+var offers: Dictionary = {"arms": [], "items": [], "upgrades": []}
 var shop_rerolls: int = 0
 ## Ayrıntıda gösterilen seçenek [bölüm, dizin] (fare / odak üstündeki; ayrılınca sonuncusu kalır)
 ## SEÇİLİ seçenek (tık): ayrıntı bunu gösterir, SATIN AL bunu alır (madde 433 ek 3).
@@ -128,7 +148,16 @@ var _cards_box: VBoxContainer = null
 var _free_badge_host: HBoxContainer = null
 var _item_box: VBoxContainer = null
 var _upg_box: VBoxContainer = null
-var _slots: Dictionary = {"items": [], "upgrades": []}
+var _slots: Dictionary = {"arms": [], "items": [], "upgrades": []}
+## Madde 877 sekmeleri: açık sekme (bölüm adı), sekme düğmeleri / sayfaları bölüm adıyla; SİLAH & KALKAN sayfasında iki alt grup
+var _tab: String = ""
+var _tab_btns: Dictionary = {}
+var _pages: Dictionary = {}
+var _weapon_box: VBoxContainer = null
+var _shield_box: VBoxContainer = null
+var _weapon_head: Control = null
+var _shield_head: Control = null
+var _arms_gap: Control = null
 var _detail: VBoxContainer = null
 var _detail_box: PanelContainer = null ## madde 462: kenarı seçilenin rengi (envanter kartı gibi)
 var _shop_reroll: Button = null
@@ -190,6 +219,7 @@ func setup_market(player: Node, _level: int, given: Dictionary = {}) -> void:
 	_place(self, ch, Vector2(GO_RECT.end.x + 16.0, GO_RECT.position.y))
 	offers = given if not given.is_empty() else Market.open_offers(_player)
 	_rebuild_slots()
+	_set_tab(_first_tab())
 	UISound.connect_all_buttons(self)
 	_fit_safe_area()
 
@@ -297,13 +327,124 @@ func set_countdown(sec: float) -> void:
 	_countdown_lbl.text = tr("%d sn") % int(ceil(maxf(sec, 0.0)))
 
 
-func _sec_head(pat: Array, title: String, note: String = "") -> HBoxContainer:
+## ---------------------------------------------------------------- sekmeler (madde 877)
+## Alt başlık (madde 462'nin kod glifli bölüm başlığının yerine): paket simgesi (32 = 16 px x2) + başlık yazısı (32, başlık altını).
+func _sec_head_icon(tex: Texture2D, title: String) -> HBoxContainer:
 	var r: HBoxContainer = _k.h(12)
-	r.add_child(_k.glyph(pat, _k.c("accent"), 3)) ## madde 462: envanterin HEYBE başlığı gibi 3 kat simge
+	var ic: CenterContainer = _k.icon(tex, HEAD_ICON)
+	ic.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	r.add_child(ic)
 	r.add_child(_k.lbl(title, 32, _k.c("accent")))
-	if note != "":
-		r.add_child(_k.lbl(note, 24, _k.c("dim")))
 	return r
+
+
+func _page(section: String, node_name: String, parent: Container) -> VBoxContainer:
+	var p: VBoxContainer = _k.v(ROW_GAP)
+	p.name = node_name
+	p.visible = false
+	parent.add_child(p)
+	_pages[section] = p
+	return p
+
+
+## Sekme çubuğu: her sekme simge (48) + yazı; genişlik yazısıyla orantılı (uzun "SİLAH & KALKAN" sığsın). Çevirisi 32'de sığmayan dilde
+## bütün yazılar 16 (tam kat). Odak almaz (kumandada LB / RB, _input); satırlar odak sırasında kalır.
+func _build_tabs() -> HBoxContainer:
+	var bar: HBoxContainer = _k.h(TAB_GAP)
+	bar.name = "MarketTabs"
+	var room: float = LIST_W - 2.0 * SEC_PAD - float(TAB_GAP) * float(Market.SECTIONS.size() - 1)
+	var need: float = 0.0
+	for sec: String in Market.SECTIONS:
+		need += _k.tw(tr(TAB_CAPTIONS[sec]), TAB_FS) + 2.0 * TAB_PAD
+	var fs: int = TAB_FS if need <= room else TAB_FS_SMALL
+	for sec: String in Market.SECTIONS:
+		var b := Button.new()
+		b.name = "Tab_" + sec
+		b.focus_mode = Control.FOCUS_NONE
+		b.custom_minimum_size = Vector2(0, TAB_H)
+		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		b.size_flags_stretch_ratio = _k.tw(tr(TAB_CAPTIONS[sec]), fs) + 2.0 * TAB_PAD
+		b.tooltip_text = TAB_CAPTIONS[sec]
+		var box: VBoxContainer = _k.v(4)
+		box.name = "Box"
+		box.alignment = BoxContainer.ALIGNMENT_CENTER
+		box.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		box.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+		var ic: CenterContainer = _k.icon(TAB_ICONS[sec], TAB_ICON)
+		ic.name = "Icon"
+		ic.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		box.add_child(ic)
+		var cap: Label = _k.lbl(TAB_CAPTIONS[sec], fs, _k.c("dim"), HORIZONTAL_ALIGNMENT_CENTER)
+		cap.name = "Caption"
+		box.add_child(cap)
+		b.add_child(box)
+		b.pressed.connect(_set_tab.bind(sec))
+		bar.add_child(b)
+		_tab_btns[sec] = b
+		_style_tab(b, false)
+	return bar
+
+
+func _style_tab(b: Button, on: bool) -> void:
+	_k.btn_style(b, "tab_on" if on else "tab", 8)
+	var cap: Label = b.get_node_or_null("Box/Caption") as Label
+	if cap:
+		cap.add_theme_color_override("font_color", _k.c("accent") if on else _k.c("dim"))
+	var ic: Control = b.get_node_or_null("Box/Icon") as Control
+	if ic:
+		ic.modulate = Color(1, 1, 1, 1.0 if on else TAB_OFF_ALPHA)
+
+
+## Açılışta ilk dolu sekme (SİLAH & KALKAN boşsa - silah yuvaları dolu ve kalkan türü seçili - EŞYALAR).
+func _first_tab() -> String:
+	for sec: String in Market.SECTIONS:
+		if not (offers.get(sec, []) as Array).is_empty():
+			return sec
+	return str(Market.SECTIONS[0])
+
+
+## Sekmeyi açar: yalnız onun sayfası görünür; seçili seçenek başka sekmedeyse bu sekmenin ilk satırı seçilir (önizleme gizli
+## sekmedekini göstermesin, SATIN AL görüneni alsın). Boş sekmede önizleme "seçenek yok" yazar.
+func _set_tab(section: String) -> void:
+	if not _pages.has(section):
+		return
+	var owner: Control = get_viewport().gui_get_focus_owner() if get_viewport() else null
+	var had_row_focus: bool = owner != null and _list_has(owner)
+	_show_tab(section)
+	if _focus.size() != 2 or str(_focus[0]) != section:
+		var old: Array = _focus
+		_focus = [section, 0]
+		if old.size() == 2:
+			_fill(str(old[0]), int(old[1]))
+		_fill(section, 0)
+		_refresh_detail()
+	if had_row_focus:
+		var first: Control = _slot_node(section, 0)
+		if first:
+			first.grab_focus()
+
+
+## Yalnız görünüş: sayfa + sekme kutusu (seçimi _set_tab / _select yönetir).
+func _show_tab(section: String) -> void:
+	if not _pages.has(section):
+		return
+	_tab = section
+	for sec: String in _pages:
+		(_pages[sec] as Control).visible = sec == section
+		_style_tab(_tab_btns[sec], sec == section)
+
+
+func _cycle_tab(step: int) -> void:
+	var n: int = Market.SECTIONS.size()
+	var at: int = maxi(0, Market.SECTIONS.find(_tab))
+	_set_tab(str(Market.SECTIONS[(at + step + n) % n]))
+
+
+func _list_has(c: Control) -> bool:
+	for sec: String in _pages:
+		if (_pages[sec] as Control).is_ancestor_of(c):
+			return true
+	return false
 
 
 ## ---------------------------------------------------------------- level kartları (kart kipi)
@@ -557,26 +698,44 @@ func _build_market() -> void:
 	var body: HBoxContainer = _k.h(int(BODY_GAP))
 	body.name = "MarketBody"
 	win.add_child(body)
-	## liste: GELİŞTİRMELER + EŞYALAR satırları tek kuyuda
+	## liste: üstte sekmeler, altında açık sekmenin satırları (madde 877; eskiden GELİŞTİRMELER + EŞYALAR alt alta)
 	var lb: PanelContainer = _k.box(_k.c("inset"), _k.c("line"), SEC_PAD, 3, 6)
 	lb.name = "MarketList"
 	lb.custom_minimum_size.x = LIST_W
 	body.add_child(lb)
 	var lv: VBoxContainer = _k.v(ROW_GAP)
 	lb.add_child(lv)
-	var uh: HBoxContainer = _sec_head(DarkKit.G_HAMMER, "GELİŞTİRMELER")
-	uh.name = "UpgradesHead"
-	lv.add_child(uh)
-	_upg_box = _k.v(ROW_GAP)
-	_upg_box.name = "UpgradeRows"
-	lv.add_child(_upg_box)
-	lv.add_child(_k.sp(0, 8))
-	var ih: HBoxContainer = _sec_head(DarkKit.G_BAG, "EŞYALAR")
-	ih.name = "ItemsHead"
-	lv.add_child(ih)
+	lv.add_child(_build_tabs())
+	lv.add_child(_k.sp(0, 6))
+	## SİLAH & KALKAN: SİLAHLAR + MANA KALKANLARI alt grupları (boş grubun başlığı gizlenir, _rebuild_section)
+	var ap: VBoxContainer = _page("arms", "ArmsPage", lv)
+	_weapon_head = _sec_head_icon(HEAD_WEAPON_ICON, "SİLAHLAR")
+	_weapon_head.name = "WeaponsHead"
+	ap.add_child(_weapon_head)
+	_weapon_box = _k.v(ROW_GAP)
+	_weapon_box.name = "WeaponRows"
+	ap.add_child(_weapon_box)
+	_arms_gap = _k.sp(0, 12)
+	ap.add_child(_arms_gap)
+	_shield_head = _sec_head_icon(HEAD_SHIELD_ICON, "MANA KALKANLARI")
+	_shield_head.name = "ShieldsHead"
+	ap.add_child(_shield_head)
+	_shield_box = _k.v(ROW_GAP)
+	_shield_box.name = "ShieldRows"
+	ap.add_child(_shield_box)
+	var ip: VBoxContainer = _page("items", "ItemsPage", lv)
 	_item_box = _k.v(ROW_GAP)
 	_item_box.name = "ItemRows"
-	lv.add_child(_item_box)
+	ip.add_child(_item_box)
+	var up: VBoxContainer = _page("upgrades", "UpgradesPage", lv)
+	_upg_box = _k.v(ROW_GAP)
+	_upg_box.name = "UpgradeRows"
+	up.add_child(_upg_box)
+	for sec: String in _pages:
+		var el: Label = _k.wrap("Bu bölümde şu an seçenek yok.", DESC_FS, _k.c("dim"), LIST_W - 2.0 * SEC_PAD, HORIZONTAL_ALIGNMENT_CENTER)
+		el.name = "Empty"
+		el.visible = false
+		(_pages[sec] as Control).add_child(el)
 	## önizleme
 	var dbox: PanelContainer = _k.box(_k.c("panel2"), _k.c("line_hi"), DETAIL_PAD, 3, 6)
 	dbox.name = "Detail"
@@ -645,31 +804,48 @@ func _rebuild_slots() -> void:
 	refresh()
 
 
+## SİLAH & KALKAN sekmesinde satırlar türüne göre SİLAHLAR / MANA KALKANLARI grubuna girer (boş yuva kutusu yok; boş grubun başlığı
+## gizli); EŞYALAR / GELİŞTİRMELER eksik yuvayı boş kutuyla gösterir. Sekme tamamen boşsa "seçenek yok" yazar.
 func _rebuild_section(section: String) -> void:
-	var host: Container = _item_box if section == "items" else _upg_box
-	for c in host.get_children():
-		host.remove_child(c)
-		c.queue_free()
+	var arms: bool = section == "arms"
+	var hosts: Array = [_weapon_box, _shield_box] if arms else [_item_box if section == "items" else _upg_box]
+	for host: Container in hosts:
+		for c in host.get_children():
+			host.remove_child(c)
+			c.queue_free()
 	var list: Array = []
 	var arr: Array = offers.get(section, [])
 	for i in int(Market.SECTION_SIZE[section]):
 		if i < arr.size():
 			var b: Button = _slot_button(section, i)
+			var host: Container = hosts[0]
+			if arms and str((arr[i] as Dictionary).get("type", "")) == "shield":
+				host = _shield_box
 			host.add_child(b)
 			list.append(b)
-		else:
+		elif not arms and not arr.is_empty():
 			var e: Panel = _k.empty_slot(ROW_H)
 			e.custom_minimum_size = Vector2(0, ROW_H)
-			host.add_child(e)
+			(hosts[0] as Container).add_child(e)
 	_slots[section] = list
-	UISound.connect_all_buttons(host)
-	UiAnim.cascade(host)
+	if arms:
+		var nw: int = _weapon_box.get_child_count()
+		var ns: int = _shield_box.get_child_count()
+		_weapon_head.visible = nw > 0
+		_shield_head.visible = ns > 0
+		_arms_gap.visible = nw > 0 and ns > 0
+	var empty: Node = (_pages[section] as Node).get_node_or_null("Empty")
+	if empty:
+		(empty as CanvasItem).visible = arr.is_empty()
+	for host: Container in hosts:
+		UISound.connect_all_buttons(host)
+		UiAnim.cascade(host)
 
 
 ## Liste satırı: tık = SEÇ (önizleme onu gösterir; alma önizlemedeki SATIN AL ile). Kaydet / yasakla önizlemede yazılı düğmeler.
 func _slot_button(section: String, i: int) -> Button:
 	var b := Button.new()
-	b.name = "%s%d" % ["Slot" if section == "items" else "Upgrade", i]
+	b.name = "%s%d" % [{"arms": "Arms", "items": "Slot"}.get(section, "Upgrade"), i]
 	b.flat = true
 	b.custom_minimum_size = Vector2(0, ROW_H)
 	for st: String in ["normal", "hover", "pressed", "disabled", "focus"]:
@@ -728,6 +904,8 @@ func _on_slot_pressed(section: String, i: int) -> void:
 
 
 func _select(section: String, i: int) -> void:
+	if _tab != "" and section != _tab:
+		_show_tab(section) ## madde 877: önizleme hep açık sekmedekini gösterir
 	var old: Array = _focus
 	_focus = [section, i]
 	if old.size() == 2 and old != _focus:
@@ -806,7 +984,7 @@ func _disarm_ban(k: String, section: String, i: int) -> void:
 		_refresh_detail()
 
 
-## Tek KARIŞTIR iki bölümü birden yeniler (kaydedilenler yerinde kalır); bedel satıcının formülü, sayaç bu pazara ait.
+## Tek KARIŞTIR bütün bölümleri (üç sekme) birden yeniler (kaydedilenler yerinde kalır); bedel satıcının formülü, sayaç bu pazara ait.
 func reroll() -> void:
 	var cost: int = Market.reroll_cost(shop_rerolls)
 	if GameManager.gold < cost:
@@ -987,14 +1165,16 @@ func _price_row(e: Dictionary, fs: int, center: bool) -> HBoxContainer:
 	var r: HBoxContainer = _k.h(14)
 	if center:
 		r.alignment = BoxContainer.ALIGNMENT_CENTER
-	var full: int = Market.full_price(e)
-	if full > 0:
-		r.add_child(_k.strike_lbl(str(full), mini(fs, 32), _k.c("dim")))
-	var cost: int = Market.price(e)
-	r.add_child(_k.amt(cost, fs, _k.c("bad") if GameManager.gold < cost else _k.c("price")))
+	if str(e.get("type", "")) == "item": ## altın yalnız eşyada
+		var full: int = Market.full_price(e)
+		if full > 0:
+			r.add_child(_k.strike_lbl(str(full), mini(fs, 32), _k.c("dim")))
+		var cost: int = Market.price(e)
+		r.add_child(_k.amt(cost, fs, _k.c("bad") if GameManager.gold < cost else _k.c("price")))
+		return r
+	## silah / mana kalkanı ve geliştirmeleri: yalnız parçacık
 	var sh: int = Market.shards(e)
-	if sh > 0:
-		r.add_child(_k.amt(sh, fs, _k.c("bad") if GameManager.weapon_shards < sh else DarkKit.SHARD_TEXT, "shard"))
+	r.add_child(_k.amt(sh, fs, _k.c("bad") if GameManager.weapon_shards < sh else DarkKit.SHARD_TEXT, "shard"))
 	return r
 
 
@@ -1012,7 +1192,8 @@ func _refresh_detail() -> void:
 	var i: int = int(_focus[1]) if _focus.size() == 2 else 0
 	var e: Dictionary = _offer(section, i)
 	if e.is_empty():
-		for s: String in Market.SECTIONS:
+		## sekmeler varken yalnız açık sekmeden (önizleme gizli sekmedekini göstermesin, madde 877)
+		for s: String in ([_tab] if _tab != "" else Market.SECTIONS):
 			if not (offers.get(s, []) as Array).is_empty():
 				section = s
 				i = 0
@@ -1020,7 +1201,8 @@ func _refresh_detail() -> void:
 				_focus = [s, 0] ## SATIN AL önizlemede görüneni alsın
 				break
 	if e.is_empty():
-		_detail.add_child(_k.wrap("Pazarda alınabilecek bir şey kalmadı.", DESC_FS, _k.c("dim"), DETAIL_TEXT_W, HORIZONTAL_ALIGNMENT_CENTER))
+		var msg: String = "Bu bölümde şu an seçenek yok." if _tab != "" else "Pazarda alınabilecek bir şey kalmadı."
+		_detail.add_child(_k.wrap(msg, DESC_FS, _k.c("dim"), DETAIL_TEXT_W, HORIZONTAL_ALIGNMENT_CENTER))
 		return
 	var d: Dictionary = Market.describe(e, _player)
 	var saved: bool = Market.is_saved(e)
@@ -1438,7 +1620,15 @@ func _notch_rect(pop: Control, vertical: bool, a: float, a_len: float, o: float,
 
 
 ## Pencerenin dışına tık / Esc kapatır. Penceredeki tık ve açan simgenin kendi tıkı (aç/kapa) burada kapatmaz.
+## Kumandada LB / RB sekme değiştirir (madde 877; sekmeler odak almaz).
 func _input(event: InputEvent) -> void:
+	var jb := event as InputEventJoypadButton
+	if jb != null and jb.pressed and mode == "market" and _tab != "" and is_visible_in_tree() \
+			and jb.button_index in [JOY_BUTTON_LEFT_SHOULDER, JOY_BUTTON_RIGHT_SHOULDER]:
+		_close_item_popup()
+		_cycle_tab(-1 if jb.button_index == JOY_BUTTON_LEFT_SHOULDER else 1)
+		get_viewport().set_input_as_handled()
+		return
 	if _pop == null:
 		return
 	var mb := event as InputEventMouseButton

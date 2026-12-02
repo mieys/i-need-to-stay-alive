@@ -30,6 +30,19 @@ class FakeBoss extends Node2D:
 	var item_shield_max: float = 0.0
 
 
+## madde 868: kardeşlerin bütün hasarları K10 yuvasında x0,75 (enemy_spawner.gd BOSS_SLOT_EXTRA_DAMAGE).
+const SLOT_DMG := 0.75
+
+
+## _apply_fixed_boss_stats'ın yazdığı alanlar (madde 868 testi).
+class FakeStatBoss extends FakeBoss:
+	signal health_changed(h: float, m: float)
+	signal item_shield_changed(h: float, m: float)
+	var shield_protection: float = 0.0
+	var contact_damage: float = 0.0
+	var ranged_damage: float = 0.0
+
+
 func _cleanup() -> void:
 	for e: Node in get_tree().get_nodes_in_group("enemies"):
 		if is_instance_valid(e):
@@ -108,7 +121,7 @@ func test_tables_scenes_and_sheets() -> void:
 		var fam: String = id.trim_suffix("1")
 		assert(SpawnerScript.SCENES.has(id) and SpawnerScript.ID_FAMILY[id] == fam, "doğuş tabloları: %s" % id)
 		assert(AbilitiesScript.family_has_ability(fam), "yetenekli aile: %s" % fam)
-		assert(SpawnerScript.BOSS_HOME_TIER[id] == 10 and is_equal_approx(SpawnerScript.boss_slot_damage_mult(id, 10), 1.0), "K10'a göre yazılı hasar")
+		assert(SpawnerScript.BOSS_HOME_TIER[id] == 10 and is_equal_approx(SpawnerScript.boss_slot_damage_mult(id, 10), 0.75), "K10'a göre yazılı hasar x0,75 (madde 868)")
 		var b: Node = (SpawnerScript.SCENES[id] as PackedScene).instantiate()
 		_add(b)
 		assert(b.cell_size == 64 and b.special_textures.has("cast") and b.special_textures.has("attack"), "özel dokular: %s" % id)
@@ -134,10 +147,24 @@ func test_each_sibling_has_its_share_of_the_pool() -> void:
 		var b: Node = _boss(sp, KitScript.TRIO_IDS[i], Vector2(200 * i, 0), 777001 + i)
 		total_hp += b.max_health
 		total_sh += b.item_shield_max
-		assert(is_equal_approx(b.shield_protection, 0.9), "soğurma %90")
-	assert(is_equal_approx(total_hp, 420000.0) and is_equal_approx(total_sh, 540000.0), "toplam havuz 420.000 / 540.000: %.0f / %.0f" % [total_hp, total_sh])
-	var medusa: Dictionary = SpawnerScript.boss_fixed_stats("medusa1", 10)
-	assert(total_hp > float(medusa["health"]) and total_sh > float(medusa["shield"]), "en zor boss: Medusa'dan dayanıklı")
+		assert(is_equal_approx(b.shield_protection, 0.75), "soğurma %75 (madde 868)")
+	assert(is_equal_approx(total_hp, 315000.0) and is_equal_approx(total_sh, 405000.0), "toplam havuz 315.000 / 405.000: %.0f / %.0f" % [total_hp, total_sh])
+	var slot: Dictionary = SpawnerScript.BOSS_SLOT_STATS[10]
+	assert(total_hp > float(slot["health"]) and total_sh > float(slot["shield"]), "K10 yuva değerinin üstünde")
+	_cleanup()
+
+
+## madde 868: çok oyunculuda kardeşler ek oyuncu başına +%35 (diğer bosslar +%50).
+func test_coop_scaling_is_gentler_for_the_siblings() -> void:
+	var fixed: Dictionary = SpawnerScript.boss_fixed_stats("kardes_ok1", 10)
+	assert(is_equal_approx(float(fixed["coop_defense"]), 0.35), "kardeş ek oyuncu payı")
+	assert(not SpawnerScript.boss_fixed_stats("medusa1", 10).has("coop_defense"), "diğer bosslar varsayılan")
+	var sp: Node = _spawner()
+	var b := FakeStatBoss.new()
+	_add(b)
+	b.set_meta("mp_player_count", 3)
+	sp._apply_fixed_boss_stats(b, fixed)
+	assert(is_equal_approx(b.max_health, 105000.0 * 1.7) and is_equal_approx(b.item_shield_max, 135000.0 * 1.7), "3 oyuncu x1,7: %.0f" % b.max_health)
 	_cleanup()
 
 
@@ -176,11 +203,12 @@ func test_a_dying_sibling_enrages_the_others_and_hands_down_its_signature() -> v
 	_kit(kb).on_owner_died() ## Kılıç Kardeş öldü
 	assert(_kit(ob).rage_level() == 1 and _kit(bb).rage_level() == 1, "kalanlar 1. kademe öfke")
 	assert(_kit(ob).inherited() == ["dash"] and _kit(bb).inherited() == ["dash"], "Kılıç'ın atılması devredildi")
-	assert(is_equal_approx(ob.contact_damage, ok_contact * 1.25) and is_equal_approx(ob.speed, ok_speed * 1.15), "hasar +%%25, hız +%%15")
+	assert(is_equal_approx(ob.contact_damage, ok_contact * (1.0 + KitScript.RAGE_DAMAGE_STEP)) and is_equal_approx(ob.speed, ok_speed * 1.15), "hasar +%%15, hız +%%15")
+	assert(is_equal_approx(KitScript.RAGE_DAMAGE_STEP, 0.15), "öfke hasar adımı %%15 (madde 868)")
 	assert(is_equal_approx(ob.item_shield_hp, ob.item_shield_max * KitScript.RAGE_SHIELD_REFILL), "kalkan %35 doldu")
 	_kit(ob).on_owner_died() ## Ok Kardeş de öldü: Büyü son kalan
 	assert(_kit(bb).rage_level() == 2 and _kit(bb).inherited() == ["dash", "rain"], "son kalan: 2. kademe + iki imza")
-	assert(is_equal_approx(_kit(bb)._scaled(100.0), 150.0), "yetenek hasarı x1,5")
+	assert(is_equal_approx(_kit(bb)._scaled(100.0), 100.0 * SLOT_DMG * 1.3), "yetenek hasarı x0,75 x 1,3 (madde 868)")
 	## Büyü Kardeş ölürse kimse kalmaz: çağrı güvenli
 	_kit(bb).on_owner_died()
 	_cleanup()
@@ -197,7 +225,7 @@ func test_blade_sibling_dashes_through_the_player_after_a_lane_warning() -> void
 	assert(p.hits.is_empty() and b.global_position.distance_to(Vector2.ZERO) < 1.0, "uyarı sırasında yerinde, hasar yok")
 	_step_kit(kit, p, 40) ## uyarı 0,45 sn + 300 px / 1150 px/sn
 	assert(p.hits.size() >= 1 and p.hits[0][1] == "kardes_cut", "atılma oyuncuyu kesti: %s" % str(p.hits))
-	assert(is_equal_approx(float(p.hits[0][0]), KitScript.DASH_DAMAGE), "atılma hasarı %.0f" % KitScript.DASH_DAMAGE)
+	assert(is_equal_approx(float(p.hits[0][0]), KitScript.DASH_DAMAGE * SLOT_DMG), "atılma hasarı %.0f" % (KitScript.DASH_DAMAGE * SLOT_DMG))
 	assert(b.global_position.x > 250.0, "boss oyuncunun üstünden geçti: %.0f" % b.global_position.x)
 	_cleanup()
 
@@ -214,7 +242,7 @@ func test_blade_whirlwind_hits_nearby_players_after_its_warning() -> void:
 	_step_nodes("kardes_zone", 20)
 	assert(near.hits.is_empty(), "uyarı süresinde hasar yok")
 	_step_nodes("kardes_zone", 30)
-	assert(near.hits.size() == 1 and near.hits[0][1] == "kardes_spin" and is_equal_approx(float(near.hits[0][0]), KitScript.SPIN_DAMAGE), "kasırga: %s" % str(near.hits))
+	assert(near.hits.size() == 1 and near.hits[0][1] == "kardes_spin" and is_equal_approx(float(near.hits[0][0]), KitScript.SPIN_DAMAGE * SLOT_DMG), "kasırga: %s" % str(near.hits))
 	_cleanup()
 
 
@@ -265,7 +293,7 @@ func test_spell_sibling_casts_fireballs_and_a_meteor_shower() -> void:
 	_step_kit(kit, p, 1)
 	var zones: Array = _nodes("kardes_zone")
 	assert(zones.size() >= 4, "büyük + küçük meteorlar: %d" % zones.size())
-	assert(zones[0].data["style"] == "meteor" and is_equal_approx(float(zones[0].damage), KitScript.METEOR_DAMAGE), "büyük meteor %.0f" % KitScript.METEOR_DAMAGE)
+	assert(zones[0].data["style"] == "meteor" and is_equal_approx(float(zones[0].damage), KitScript.METEOR_DAMAGE * SLOT_DMG), "büyük meteor %.0f" % (KitScript.METEOR_DAMAGE * SLOT_DMG))
 	_cleanup()
 
 

@@ -62,10 +62,10 @@ func _row(shop: Node, id: String) -> PanelContainer:
 	return null
 
 
-## Seçili satırın zemini vurgulu.
+## Seçili yuvanın kenarı altın (2026-11-25 satırlar yuva ızgarası oldu: her yuvanın zemini dolu, ayıran kenar rengi).
 func _row_on(shop: Node, id: String) -> bool:
 	var r := _row(shop, id)
-	return r != null and (r.get_theme_stylebox("panel").get("bg_color") as Color).a > 0.05 ## PixelBox (madde 417)
+	return r != null and (r.get_theme_stylebox("panel").get("border_color") as Color).is_equal_approx(SoulShopScript.C_ACCENT) ## PixelBox (madde 417)
 
 
 ## Sahne figürü: ortadan çapalı TextureRect - karakterde alttan, diğerlerinde ortada (stüdyo ışığı kalkınca 2026-11-13, madde 656).
@@ -117,18 +117,21 @@ func test_page_in_selection_purchase_restore() -> void:
 	_assert_settled(shop, "seçim")
 	assert(is_zero_approx(fig.offset_left + fig.offset_right), "figür ortaya oturmalı: %s %s" % [fig.offset_left, fig.offset_right])
 
-	## Satın alma (papağan 120): bakiye eskisinden sayar, figür parlar.
-	shop.call("_select", _find(shop, a))
+	## Satın alma (Sürpriz Yumurta 150): bakiye eskisinden sayar, ÇIKAN evcil seçilir, figürü + yuvası parlar.
+	var egg: String = "pet:" + MetaProgressScript.PET_EGG
+	shop.call("_select", _find(shop, egg))
 	await _wait(SETTLE)
-	shop.call("_on_buy_pressed", "pet", "papagan")
-	shop.call("_on_buy_pressed", "pet", "papagan")
-	assert(MetaProgressScript.is_unlocked("pet", "papagan"), "satın alındı")
+	shop.call("_on_buy_pressed", "pet", MetaProgressScript.PET_EGG)
+	shop.call("_on_buy_pressed", "pet", MetaProgressScript.PET_EGG)
+	var got: String = "pet:" + str(shop.get("_hatched"))
+	assert(got != "pet:" and MetaProgressScript.is_unlocked("pet", got.substr(4)), "yumurta açıldı: " + got)
 	var bal: Label = shop.get("_balance_label")
 	assert(bal.text == "150", "sayaç eski bakiyeden başlamalı: %s" % bal.text)
-	assert(_figure(shop).modulate.r > 1.0, "alınan figür parlamalı: %s" % _figure(shop).modulate)
-	assert(_row(shop, a).modulate.r > 1.0, "alınan satır parlamalı: %s" % _row(shop, a).modulate)
+	assert(_figure(shop).modulate.r > 1.0, "çıkan evcilin figürü parlamalı: %s" % _figure(shop).modulate)
+	assert(_row(shop, got).modulate.r > 1.0, "çıkan evcilin yuvası parlamalı: %s" % _row(shop, got).modulate)
+	assert(_row_on(shop, got), "çıkan evcil seçili")
 	await _wait(SETTLE)
-	assert(bal.text == str(MetaProgressScript.shards()) and bal.text == "30", "sayaç yeni bakiyede durmalı: %s" % bal.text)
+	assert(bal.text == str(MetaProgressScript.shards()) and bal.text == "0", "sayaç yeni bakiyede durmalı: %s" % bal.text)
 	_assert_settled(shop, "satın alma")
 	_end(shop)
 
@@ -147,8 +150,8 @@ func test_disabled_setting_is_instant() -> void:
 		var fig := _figure(shop)
 		assert(is_zero_approx(fig.offset_left + fig.offset_right), "kapalıyken figür anında yerinde")
 		assert(_row_on(shop, id), "kapalıyken vurgu anında seçili satırda")
-	shop.call("_on_buy_pressed", "pet", "papagan")
-	shop.call("_on_buy_pressed", "pet", "papagan")
-	assert((shop.get("_balance_label") as Label).text == "30", "kapalıyken bakiye anında")
+	shop.call("_on_buy_pressed", "pet", MetaProgressScript.PET_EGG)
+	shop.call("_on_buy_pressed", "pet", MetaProgressScript.PET_EGG)
+	assert((shop.get("_balance_label") as Label).text == "0", "kapalıyken bakiye anında")
 	_assert_settled(shop, "kapalı satın alma")
 	_end(shop)

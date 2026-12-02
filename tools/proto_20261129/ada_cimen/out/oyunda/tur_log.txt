@@ -1,0 +1,45 @@
+Godot Engine v4.7.2.stable.official.ed1daf0bf - https://godotengine.org
+Vulkan 1.4.351 - Forward+ - Using Device #0: NVIDIA - NVIDIA GeForce RTX 5060
+
+WARNING: Camera2D overridden to physics process mode due to use of physics interpolation.
+   at: _update_process_callback (scene/2d/camera_2d.cpp:88)
+   GDScript backtrace (most recent call first):
+       [0] opt_in (res://scripts/physics_interp.gd:34)
+       [1] _ready (res://scripts/player.gd:1255)
+ERROR: Signal 'process_frame' is already connected to given callable 'GDScript::_apply_deferred' in that object.
+   at: connect (core/object/object.cpp:1562)
+   GDScript backtrace (most recent call first):
+       [0] _apply_deferred (res://scripts/fx_glow_auto.gd:56)
+ERROR: Signal 'process_frame' is already connected to given callable 'GDScript::_apply_deferred' in that object.
+   at: connect (core/object/object.cpp:1562)
+   GDScript backtrace (most recent call first):
+       [0] _apply_deferred (res://scripts/fx_glow_auto.gd:56)
+ERROR: Signal 'process_frame' is already connected to given callable 'GDScript::_apply_deferred' in that object.
+   at: connect (core/object/object.cpp:1562)
+   GDScript backtrace (most recent call first):
+       [0] _apply_deferred (res://scripts/fx_glow_auto.gd:56)
+ERROR: Signal 'process_frame' is already connected to given callable 'GDScript::_apply_deferred' in that object.
+   at: connect (core/object/object.cpp:1562)
+   GDScript backtrace (most recent call first):
+       [0] _apply_deferred (res://scripts/fx_glow_auto.gd:56)
+ERROR: Signal 'process_frame' is already connected to given callable 'GDScript::_apply_deferred' in that object.
+   at: connect (core/object/object.cpp:1562)
+   GDScript backtrace (most recent call first):
+       [0] _apply_deferred (res://scripts/fx_glow_auto.gd:56)
+ERROR: Signal 'process_frame' is already connected to given callable 'GDScript::_apply_deferred' in that object.
+   at: connect (core/object/object.cpp:1562)
+   GDScript backtrace (most recent call first):
+       [0] _apply_deferred (res://scripts/fx_glow_auto.gd:56)
+ERROR: Signal 'process_frame' is already connected to given callable 'GDScript::_apply_deferred' in that object.
+   at: connect (core/object/object.cpp:1562)
+   GDScript backtrace (most recent call first):
+       [0] _apply_deferred (res://scripts/fx_glow_auto.gd:56)
+[Yaratık sistemi] C++ EnemyWorld
+CAP iceride=false
+CAP katman Yer/Zemin Çimen: res://scenes/çimen yaprak.gdshader
+CAP katman Su/Su ayrıntılar 2: res://scenes/çimen yaprak.gdshader
+CAP katman Orman parçaları/Orman parçaları 2: res://scenes/orman_parcalari_doku.gdshader
+CAP orta tamam
+CAP plato_bati tamam
+CAP plato_kuzey tamam
+CAP guney tamam

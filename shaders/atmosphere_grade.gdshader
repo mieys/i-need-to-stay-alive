@@ -33,6 +33,8 @@ uniform float glow_gain = 0.0;
 // etrafındaki hafif ışık (atmosphere_overlay.gd PLAYER_LIGHT_*) eşiğin altında kalır - karanlığı biraz açar ama etrafında
 // renkli bir hale/leke oluşturup "sırıtmaz" (kullanıcı geri bildirimi 2026-09-25).
 uniform float bloom_threshold = 0.2;
+// Gündüz efekt parlaklığı (madde 796): ışık haritasının eşiksiz, renkli eklenen payı (yalnız gündüz loşluğu açıkken > 0).
+uniform float day_glow = 0.0;
 
 // ÜST ÜSTE BİNEN IŞIKLAR (kullanıcı bildirimi 2026-11-08: "parlaklığı olan şeyler üst üste binince çok parlak oluyor"):
 // ışık haritası lekeleri TOPLAR, tek ışık tavanı (atmosphere_overlay.gd GLOW_ENERGY_CAP) toplamı sınırlamaz; parıltı da
@@ -54,8 +56,11 @@ uniform float light_map_scale = 2.0;
 // sınırları dünyaya yapışık 4x4 Bayer dither ile kırılır (light_dither = geçiş bandının genişliği, 0 = sert basamak).
 // Uniform'ları atmosphere_overlay.gd her karede verir.
 // Madde 711 (2026-11-15): light_dither 0,4 -> 0 = DÜZ BANT. Dither kalıcı yasak (kullanıcı: "parazit"); Bayer yolu yalnız geri dönüş için duruyor.
+// Madde 768 (2026-11-16, kullanıcı: "gece ışıklarının katman katman olduğunu farkettim karakterlerde onu düzelt"): light_step 0,05 -> 0 =
+// BANTSIZ, yumuşak ışık (karakter ışığı / fener / yetenek parıltısı halka halka değil). Dünya pikseline oturma (1) duruyor; dither yine yok.
+// light_step > 0 verilirse eski düz bantlar geri gelir.
 uniform float light_pixel_size = 1.0;
-uniform float light_step = 0.05;
+uniform float light_step = 0.0;
 uniform float light_dither = 0.0;
 // Şu anki kamera: ekran(tuval) = dünya * view_zoom + view_origin; view_size = görünür alan (UV 0..1 bunu kaplar).
 uniform vec2 view_origin = vec2(0.0);
@@ -95,6 +100,9 @@ vec3 pixel_light(vec2 uv) {
 		return vec3(0.0);
 	}
 	raw *= soft_cap(m0) / m0;
+	if (light_step <= 0.0) {
+		return raw; // bantsız (madde 768)
+	}
 	float m = max(raw.r, max(raw.g, raw.b));
 	float x = m / light_step;
 	float f = fract(x);
@@ -119,5 +127,8 @@ void fragment() {
 	vec3 illumination = max(ambient, min(ambient + light, vec3(1.0)));
 	vec3 bloom = max(light - vec3(bloom_threshold), vec3(0.0)) / (1.0 - bloom_threshold);
 	col = col * illumination + lift * (1.0 - lit) + bloom * bloom * glow_gain;
+	// Gündüz loşluğu (madde 796, AtmosphereMath.apply_day_dim): gündüz ışık zayıf, eşikli parıltı doğmaz - efektin çevresine ışığın kendi
+	// renginde hafif, eşiksiz bir parlaklık eklenir (gece 0).
+	col += light * day_glow;
 	COLOR = vec4(col, 1.0);
 }

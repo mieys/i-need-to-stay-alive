@@ -37,7 +37,7 @@ const SIZE_MULT := {
 	"uzunkilic": 1.06, "mizrak": 1.26, "pence": 1.55, "kalkan": 1.2, "yinyang": 1.15,
 	"fire_staff": 1.07, "arcane": 1.06, "tuftuf": 1.09, "gokkusagi": 1.15, "buz_asasi": 1.22, "lightning_staff": 1.09,
 	"yay": 1.22, "crossbow": 1.2, "tufek": 1.1, "pompali": 0.78, "makineli": 0.78, ## Tüfek 0,86 -> 1,1 (2026-11-13, kullanıcı: "tüfek çok küçük görünüyor"): 64 px çizim ~40 dünya px (karakterden biraz uzun, tüfeğe yakışır)
-	"tabanca": 1.5, "topuz": 1.3, "boomerang": 1.3, "fisek": 1.3, ## Dinamit (madde 651) = Çakram pikseli; firework_projectile.gd ART_WORLD_PX aynı
+	"tabanca": 1.2, "topuz": 1.3, "boomerang": 1.3, "fisek": 1.3, ## Dinamit (madde 651) = Çakram pikseli; firework_projectile.gd ART_WORLD_PX aynı
 }
 
 

@@ -34,9 +34,12 @@ func _setup() -> void:
 		_mobs.append({"n": e, "arrive": WAVE_T0 + k * WAVE_DUR})
 
 
+## ÇÖKME DÜZELTMESİ (2026-12-02): donmuş yaratık öldüğünde (queue_free) _mobs'taki düğüm serbest kalır. RELEASE'de serbest kalmış nesneye
+## `as Node2D` cast'i / tipli yerele atama doğrudan motora gider ve ÇÖKER (editörde yalnız hata). Dört oyuncunun dump'ı aynı yerde
+## (`_marks` -> `m["n"] as Node2D`) düştü. Kural: kayıtlı nesne ÖNCE tipsiz (Variant) alınır, `is_instance_valid` geçince cast edilir.
 func _step(_delta: float) -> void:
 	for m in _mobs:
-		var n: Node = m["n"]
+		var n: Variant = m["n"]
 		if not is_instance_valid(n):
 			continue
 		var fx: Variant = n.get("_freeze_status_fx")
@@ -47,7 +50,7 @@ func _step(_delta: float) -> void:
 func _exit_tree() -> void:
 	## başka bir kaynak (buz silahı...) aynı yaratığı hâlâ donduruyorsa buzu geri göster
 	for m in _mobs:
-		var n: Node = m["n"]
+		var n: Variant = m["n"]
 		if is_instance_valid(n):
 			var fx: Variant = n.get("_freeze_status_fx")
 			if fx is CanvasItem and is_instance_valid(fx):
@@ -124,8 +127,11 @@ func _moon(center: Vector2, r: float, tone: int) -> void:
 
 func _marks(L: int, ci: CanvasItem) -> void:
 	for m in _mobs:
-		var n: Node2D = m["n"] as Node2D
-		if not is_instance_valid(n) or n.get("is_frozen") != true:
+		var nv: Variant = m["n"] ## serbest kalmış olabilir: cast ETMEDEN önce denetle (üstteki çökme notu)
+		if not is_instance_valid(nv) or nv.get("is_frozen") != true:
+			continue
+		var n: Node2D = nv as Node2D
+		if n == null:
 			continue
 		var at: float = float(m["arrive"])
 		if _t < at:

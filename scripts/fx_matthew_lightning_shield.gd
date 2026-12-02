@@ -1,6 +1,6 @@
 extends Node2D
 
-## Matthew R "Yıldırım Kalkanı"nın halkası (madde 98; tilki kulaklı fx_matthew_fox_shield.gd'nin yerine - o dosya duruyor, ileride
+## [KULLANILMIYOR - madde 787: R artık kalkan değil] Matthew R "Yıldırım Kalkanı"nın halkası (madde 98; tilki kulaklı fx_matthew_fox_shield.gd'nin yerine - o dosya duruyor, ileride
 ## köpekle birlikte kullanılabilir). Kasterde player.gd _skill_shield_dome, diğer ekranlarda remote_player.gd
 ## _ensure_matthew_dome_visual (main.gd extra["matthew_dome"]) AYNI sahneyi kurar. Yarıçap kullanıcının seçtiği dar halka
 ## (prototipte gövdeye göre 26 px = oyunda 34 efekt pikseli, bkz. tools/gen_matthew_lightning_fx.py ORAN DÜZELTMESİ).

@@ -1,0 +1,695 @@
+<title>Ruh Ağacı</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="stylesheet" href="fonts.css">
+<style>
+/* Düzen: oyunun ahşap penceresi; solda kökten yukarı dallanan ağaç kuyusu, sağda seçili düğüm + yapı özeti, altta örnek yapılar.
+   Renkler scripts/hud_theme.gd paletinden; yazı m5x7 16/32/48, sayılar PixeloidSans 9/18. */
+:root{
+  color-scheme: dark;
+  --deep:#140e09; --well:#1a110a; --inset:#271a11; --panel:#5a4734; --rim:#6a4a30; --rim-hi:#86623f; --rim-lo:#4b3320;
+  --outline:#20150d; --mark:#392618; --stripe:#342316; --plate:#3e2b1c;
+  --text:#f3e6cc; --dim:#c4b090; --faint:#8f7a5c; --price:#f6d27e; --accent:#f0c070; --accent-dk:#6a4416; --accent-text:#24160a;
+  --good:#b5d98a; --bad:#f09a80; --soul:#f2c4ff;
+  --talih:#f6d27e; --can:#b5d98a; --kalkan:#8cc0e6; --saldiri:#e8885a; --kopru:#d8aef4; --kok:#f2c4ff;
+  --f-txt:"m5x7", ui-monospace, Consolas, monospace;
+  --f-num:"PixeloidSans", ui-monospace, Consolas, monospace;
+}
+html,body{background:var(--deep);color:var(--text)}
+body{font-family:var(--f-txt);font-size:32px;line-height:1;font-weight:normal}
+b,strong,h1,h2,h3{font-weight:normal}
+button{font:inherit;color:inherit}
+.backdrop{position:fixed;inset:-12px;background:var(--deep) url(img/bg.png) center/cover no-repeat;image-rendering:pixelated;filter:blur(4px) brightness(.38);z-index:0}
+.wrap{position:relative;z-index:1;max-width:1580px;margin:0 auto;padding-block:20px 32px;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));display:grid;gap:16px}
+
+/* pencere: dış hat + ahşap kenar + damarlı panel */
+.window{background:var(--panel) url(img/grain.png);border:3px solid var(--outline);box-shadow:inset 0 0 0 6px var(--rim),inset 0 0 0 9px var(--outline);padding:21px;display:grid;gap:15px}
+.win-head{display:flex;flex-wrap:wrap;align-items:flex-end;gap:12px 24px;justify-content:space-between}
+.title h1{margin:0;font-size:64px;line-height:.9;color:var(--accent);letter-spacing:2px;text-shadow:4px 4px 0 var(--outline)}
+.title p{margin:4px 0 0;color:var(--dim)}
+.wallet{display:flex;align-items:center;gap:12px;flex-wrap:wrap;background:var(--inset);border:3px solid var(--outline);box-shadow:inset 0 0 0 3px var(--rim-lo);padding:9px 12px}
+.wallet img{width:32px;height:32px;image-rendering:pixelated}
+.wallet .bal{font-family:var(--f-num);font-size:27px;color:var(--soul);min-width:5ch}
+.btn{background:var(--plate);border:3px solid var(--outline);box-shadow:inset 0 0 0 3px var(--rim);padding:4px 12px 6px;cursor:pointer;color:var(--text);font-size:32px;line-height:1}
+.btn:hover:not(:disabled){box-shadow:inset 0 0 0 3px var(--rim-hi)}
+.btn:disabled{opacity:.45;cursor:default}
+.btn:focus-visible,.node:focus-visible{outline:3px solid var(--text);outline-offset:2px}
+.btn.on{background:var(--accent-dk);box-shadow:inset 0 0 0 3px var(--accent);color:var(--accent)}
+.btn.gold{background:var(--accent);color:var(--accent-text);box-shadow:inset 0 0 0 3px #f6d9a9,inset 0 -6px 0 0 #b07a32}
+.btn.gold:hover:not(:disabled){box-shadow:inset 0 0 0 3px #fff1d0,inset 0 -6px 0 0 #b07a32}
+.btn.warn{color:var(--bad)}
+.num{font-family:var(--f-num);font-size:18px}
+.num.s{font-size:9px}
+
+.body{display:grid;grid-template-columns:minmax(0,1fr) 400px;gap:15px;align-items:start}
+@media (max-width:1100px){.body{grid-template-columns:minmax(0,1fr)}}
+
+/* ağaç kuyusu */
+.well{background:var(--well);border:3px solid var(--outline);box-shadow:inset 0 0 0 3px var(--rim-lo);overflow-x:auto;overflow-y:hidden;position:relative;min-width:0}
+.sizer{position:relative;margin:0 auto}
+.stage{position:absolute;left:0;top:0;transform-origin:0 0}
+.stage svg.edges{position:absolute;inset:0;overflow:visible}
+.edges .lane{opacity:.07}
+.edges line,.edges path{fill:none;stroke-linecap:square}
+.e-off{stroke:var(--mark);stroke-width:4}
+.e-near{stroke:var(--rim-hi);stroke-width:4;stroke-dasharray:6 6}
+.e-on{stroke:var(--ec);stroke-width:5}
+.e-glow{stroke:var(--ec);stroke-width:13;opacity:.16}
+.bough-name{position:absolute;transform:translate(-50%,-50%);font-size:32px;letter-spacing:2px;text-shadow:3px 3px 0 var(--outline);white-space:nowrap}
+.or{position:absolute;transform:translate(-50%,-50%);color:var(--faint);white-space:nowrap;pointer-events:none}
+
+/* düğümler */
+.node{position:absolute;transform:translate(-50%,-50%);background:none;border:0;padding:0;cursor:pointer;display:grid;place-items:center;--bc:var(--rim-hi)}
+.node svg{position:absolute;inset:0;width:100%;height:100%;overflow:visible;shape-rendering:crispEdges}
+.ol{fill:var(--outline)} .rm{fill:var(--mark)} .fl{fill:var(--inset)}
+.node img,.mini img{position:relative;width:48px;height:48px;image-rendering:pixelated;opacity:.42;filter:grayscale(1) brightness(.85);pointer-events:none}
+.k-root img{width:64px;height:64px}
+.x{stroke:var(--bad);stroke-width:4;opacity:0}
+.avail .rm,.poor .rm{fill:var(--rim-hi)}
+.avail img{opacity:.92;filter:none}
+.poor img{opacity:.55;filter:grayscale(.6)}
+.own .rm{fill:var(--bc)}
+.own .fl,.max .fl{fill:color-mix(in srgb,var(--bc) 18%,var(--inset))}
+.own img,.max img{opacity:1;filter:none}
+.max .rm{fill:var(--accent)}
+.max .ol{fill:#3a2408}
+.excl .rm{fill:var(--stripe)} .excl img{opacity:.16} .excl .x{opacity:.8}
+.node.own,.node.max{filter:drop-shadow(0 0 7px color-mix(in srgb,var(--bc) 55%,transparent))}
+.node.avail{animation:breathe 2.4s ease-in-out infinite}
+@keyframes breathe{0%,100%{filter:drop-shadow(0 0 0 transparent)}50%{filter:drop-shadow(0 0 7px color-mix(in srgb,var(--bc) 60%,transparent))}}
+.node:hover .rm{filter:brightness(1.25)}
+.node.pop{animation:pop .27s steps(3) 1}
+@keyframes pop{0%{transform:translate(-50%,-50%) scale(1)}50%{transform:translate(-50%,-50%) scale(1.16)}100%{transform:translate(-50%,-50%) scale(1)}}
+.node.deny{animation:deny .24s steps(4) 1}
+@keyframes deny{0%,100%{margin-left:0}25%{margin-left:-4px}75%{margin-left:4px}}
+.pips{position:absolute;top:100%;left:50%;transform:translateX(-50%);margin-top:5px;display:flex;gap:3px;pointer-events:none}
+.pips i{width:6px;height:6px;background:var(--mark);outline:2px solid var(--outline)}
+.pips i.on{background:var(--bc)}
+.max .pips i.on{background:var(--accent)}
+.k-root{--bc:var(--kok)}
+.k-root .rm{fill:var(--kok)} .k-root img{opacity:1;filter:none}
+.k-root{filter:drop-shadow(0 0 10px color-mix(in srgb,var(--kok) 45%,transparent))}
+
+.tip{position:absolute;z-index:5;transform:translate(-50%,-100%);background:var(--inset);border:3px solid var(--outline);box-shadow:inset 0 0 0 3px var(--rim);padding:7px 10px 8px;pointer-events:none;white-space:nowrap;display:grid;gap:2px}
+.tip .n{color:var(--text)} .tip .s{color:var(--dim)}
+
+/* yan panel */
+.side{display:grid;gap:15px;min-width:0}
+.card{background:var(--inset);border:3px solid var(--outline);box-shadow:inset 0 0 0 3px var(--rim-lo);padding:15px;display:grid;gap:10px;min-width:0}
+.eyebrow{color:var(--faint);letter-spacing:1px}
+.d-head{display:grid;grid-template-columns:auto minmax(0,1fr);gap:12px;align-items:center}
+.mini{position:relative;display:grid;place-items:center}
+.mini svg{position:absolute;inset:0;width:100%;height:100%;overflow:visible;shape-rendering:crispEdges}
+.d-head h2{margin:2px 0 0;font-size:48px;line-height:.9;color:var(--text)}
+.d-desc{margin:0;color:var(--dim)}
+.fx{margin:0;padding:0;list-style:none;display:grid;gap:4px}
+.fx li{padding-left:18px;position:relative}
+.fx li::before{content:"";position:absolute;left:2px;top:11px;width:8px;height:8px}
+.fx .up{color:var(--good)} .fx .up::before{background:var(--good)}
+.fx .down{color:var(--bad)} .fx .down::before{background:var(--bad)}
+.fx .note{color:var(--faint)} .fx .note::before{background:var(--faint)}
+.vals{display:grid;grid-template-columns:auto 1fr;gap:4px 12px;align-items:baseline}
+.vals .k{color:var(--faint)}
+.state{color:var(--bad);min-height:1.15em}
+.state.ok{color:var(--good)}
+.buyrow{display:flex;gap:9px;flex-wrap:wrap}
+.buyrow .btn.gold{flex:1;display:flex;justify-content:center;align-items:center;gap:8px;padding:8px 12px 10px}
+.buyrow img{width:32px;height:32px;image-rendering:pixelated}
+.tag{display:inline-block;vertical-align:middle;background:var(--accent-dk);color:var(--accent);padding:0 6px 3px;margin-left:8px;font-size:32px}
+.big-pips{display:flex;gap:4px}
+.big-pips i{width:12px;height:9px;background:var(--mark);outline:2px solid var(--outline)}
+.big-pips i.on{background:var(--bc)}
+
+.sum-head{display:flex;justify-content:space-between;align-items:baseline;gap:8px;flex-wrap:wrap}
+.sum-head h3,.legend h3{margin:0;font-size:48px;line-height:.9;color:#e2c08a}
+.stats{display:grid;gap:2px}
+.srow{display:grid;grid-template-columns:32px minmax(0,1fr) auto;gap:8px;align-items:center;padding:2px 4px}
+.srow:nth-child(odd){background:var(--stripe)}
+.srow img{width:32px;height:32px;image-rendering:pixelated}
+.srow .v{color:var(--good)}
+.srow .v.neg{color:var(--good)}
+.specials{display:grid;gap:6px}
+.sp{display:grid;grid-template-columns:12px minmax(0,1fr);gap:8px;align-items:start}
+.sp i{width:9px;height:9px;margin-top:10px;background:var(--bc)}
+.sp .nm{color:var(--text)} .sp .ln{color:var(--dim)}
+.empty{color:var(--faint);margin:0}
+.costline{color:var(--dim);display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+.costline img{width:32px;height:32px;image-rendering:pixelated}
+.costline .num{color:var(--soul)}
+
+/* alt şerit */
+.win-foot{display:flex;flex-wrap:wrap;gap:12px 20px;align-items:center;justify-content:space-between}
+.presets{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.presets .lbl{color:var(--dim);margin-right:4px}
+.foot-r{display:flex;gap:12px;align-items:center;flex-wrap:wrap;color:var(--dim)}
+.hint{color:var(--faint)}
+
+/* kurallar */
+.legend{background:color-mix(in srgb,var(--panel) 92%,transparent) url(img/grain.png);border:3px solid var(--outline);box-shadow:inset 0 0 0 6px var(--rim),inset 0 0 0 9px var(--outline);padding:21px;display:grid;gap:14px}
+.rules{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
+@media (max-width:1100px){.rules{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media (max-width:640px){.rules{grid-template-columns:minmax(0,1fr)}}
+.rule{background:var(--inset);border:3px solid var(--outline);padding:12px;display:grid;grid-template-columns:auto minmax(0,1fr);gap:12px;align-items:center}
+.rule p{margin:0;color:var(--dim)}
+.rule b{color:var(--text);display:block;margin-bottom:2px}
+.cmp{margin:0;color:var(--dim);max-width:110ch}
+.cmp b{color:var(--text)}
+
+@media (prefers-reduced-motion:reduce){.node.avail,.node.pop,.node.deny{animation:none}}
+</style>
+
+<div class="backdrop" aria-hidden="true"></div>
+<main class="wrap">
+  <section class="window" aria-label="Ruh Ağacı">
+    <header class="win-head">
+      <div class="title">
+        <h1>RUH AĞACI</h1>
+        <p>Ruh Kıymığı mağazası · Geliştirmeler sekmesi için prototip</p>
+      </div>
+      <div class="wallet">
+        <img src="img/shard.png" alt="Ruh Kıymığı">
+        <b class="bal" id="bal">0</b>
+        <button class="btn" id="add" type="button">+250</button>
+        <button class="btn" id="inf" type="button" aria-pressed="false">SINIRSIZ</button>
+      </div>
+    </header>
+    <div class="body">
+      <div class="well" id="well">
+        <div class="sizer" id="sizer">
+          <div class="stage" id="stage"><svg class="edges" id="edges" aria-hidden="true"></svg></div>
+          <div class="tip" id="tip" hidden></div>
+        </div>
+      </div>
+      <aside class="side">
+        <div class="card" id="detail" aria-live="polite"></div>
+        <div class="card" id="summary"></div>
+      </aside>
+    </div>
+    <footer class="win-foot">
+      <div class="presets" id="presets"><span class="lbl">ÖRNEK YAPILAR:</span></div>
+      <div class="foot-r">
+        <span class="hint">sol tık: al · sağ tık: geri al (yalnız prototipte)</span>
+        <button class="btn warn" id="reset" type="button">SIFIRLA</button>
+      </div>
+    </footer>
+  </section>
+
+  <section class="legend" aria-label="Kurallar">
+    <h3>NASIL İŞLER</h3>
+    <div class="rules" id="rules"></div>
+    <p class="cmp" id="cmp"></p>
+  </section>
+</main>
+
+<script>
+(() => {
+"use strict";
+// ---------------------------------------------------------------- yerleşim
+const UX = 76, UY = 104, PADX = 48, W = PADX * 2 + 14 * UX, H = 800;
+const PX = x => PADX + (x - 1) * UX;
+const PY = y => H - 64 - y * UY;
+const SIZE = { stat: [60, 60], notable: [68, 68], fork: [72, 80], key: [96, 96], root: [84, 84] };
+
+const BOUGH = {
+  talih:   { n: "TALİH",   cx: 2,  c: "var(--talih)" },
+  can:     { n: "CAN",     cx: 6,  c: "var(--can)" },
+  kalkan:  { n: "KALKAN",  cx: 10, c: "var(--kalkan)" },
+  saldiri: { n: "SALDIRI", cx: 14, c: "var(--saldiri)" },
+  kopru:   { n: "KÖPRÜ",   c: "var(--kopru)" },
+  kok:     { n: "KÖK",     c: "var(--kok)" },
+};
+const KIND = { stat: "KADEMELİ STAT", notable: "ÖZEL ETKİ", fork: "ÇATAL · İKİSİNDEN BİRİ", key: "ANA TAŞ · İKİSİNDEN BİRİ", root: "KÖK" };
+
+// stat anahtarı -> özet adı / birim (eski meta_upgrades.gd LIST ile aynı statlar + 3 yeni)
+const STATS = {
+  attack: { n: "Saldırı Gücü", u: "flat", i: "damage" },
+  atk_speed: { n: "Saldırı Hızı", u: "pct", i: "fire_rate" },
+  crit_chance: { n: "Kritik Oran", u: "pct", i: "crit_chance" },
+  crit_damage: { n: "Kritik Hasar", u: "pct", i: "crit_damage" },
+  shield_pen: { n: "Kalkan Delme", u: "pct", i: "shield_pen_percent" },
+  range: { n: "Menzil", u: "pct", i: "range" },
+  shield_amount: { n: "Kalkan Miktarı", u: "pct", i: "shield_amount" },
+  shield_regen: { n: "Kalkan Yenilenmesi", u: "flat", s: " / sn", i: "shield_regen" },
+  cooldown: { n: "Bekleme Süresi Azaltma", u: "pct", i: "cooldown_reduction" },
+  skill_cost: { n: "Yetenek Kalkan Bedeli", u: "pct", neg: 1, i: "shield_amount" },
+  shield_protection: { n: "Kalkan Soğurma", u: "pct", i: "shield_protection" },
+  heal: { n: "İyileştirme ve Kalkan Gücü", u: "pct", i: "heal_power" },
+  health: { n: "Can", u: "flat", i: "max_health" },
+  regen: { n: "Can Yenilenmesi", u: "flat", s: " / 5 sn", i: "health_regen" },
+  lifesteal: { n: "Can Çalma", u: "pct", i: "lifesteal" },
+  dodge: { n: "Sıvışma", u: "pct", i: "dodge" },
+  speed: { n: "Hareket Hızı", u: "pct", i: "speed" },
+  pickup: { n: "Toplama Mesafesi", u: "pct", i: "pickup_range" },
+  luck: { n: "Şans", u: "flat", i: "luck" },
+  discount: { n: "Fiyat İndirimi", u: "pct", i: "discount" },
+  exp: { n: "Tecrübe Kazanımı", u: "pct", i: "exp_gain" },
+};
+const NEW_STATS = new Set(["dodge", "range", "exp"]);
+const OLD_TOTAL = 12252; // eski 20 satırın hepsini almak (meta_upgrades.gd LIST, first*max + step*max*(max-1)/2)
+
+// ---------------------------------------------------------------- düğümler
+const N = [];
+// kademeli stat: max seviye, seviye başı etki, fiyat = first + step * mevcut seviye (eski LIST ile aynı formül)
+const st = (id, b, x, y, stat, name, max, per, first, step, desc) =>
+  N.push({ id, b, kind: "stat", x, y, stat, icon: STATS[stat].i, name, max, per, first, step, desc });
+// tek alımlık özel düğüm (özel etki / çatal / ana taş); ex = birlikte alınamayan eşi
+const sp = (id, b, kind, x, y, icon, name, cost, desc, up = [], down = [], ex = null, note = "") =>
+  N.push({ id, b, kind, x, y, icon, name, max: 1, first: cost, step: 0, desc, up, down, ex, note });
+
+N.push({ id: "root", b: "kok", kind: "root", x: 8, y: 0, icon: "ruh_kiymigi", name: "Ruh Çekirdeği", max: 1, first: 0, step: 0,
+  desc: "Ağacın kökü, her zaman açık. Buradan dört dala uzanırsın; dalların arasındaki köprüler karma yapılara izin verir." });
+
+// TALİH
+st("t1", "talih", 2, 1, "pickup", "Toplama Mesafesi", 5, 0.16, 20, 27, "Altın, XP ve eşyaları daha uzaktan toplarsın.");
+st("t2a", "talih", 1, 2, "luck", "Şans", 5, 1, 50, 40, "Yaratıkların bir şey düşürme ihtimali artar.");
+st("t2b", "talih", 2, 2, "discount", "Fiyat İndirimi", 5, 0.02, 40, 30, "Dükkan fiyatları düşer (en fazla %50).");
+st("t2c", "talih", 3, 2, "exp", "Tecrübe Kazanımı", 4, 0.04, 50, 40, "Kazandığın XP artar.");
+sp("t3", "talih", "notable", 2, 3, "free_reroll", "Ücretsiz Karıştırma", 300, "Her level atlama kartında karıştırmanın ilki bedava.");
+sp("t4a", "talih", "fork", 1, 4, "discount", "Hazine Avcısı", 500, "Altın odaklı koşu.", ["Düşen altın +%25"], [], "t4b");
+sp("t4b", "talih", "fork", 3, 4, "exp_gain", "Bilge", 500, "Daha erken level atlarsın.", ["Kazanılan XP +%20"], [], "t4a");
+sp("t5", "talih", "notable", 2, 5, "evo_reroll", "Evrim Karıştırma", 300, "Oyun başına ücretsiz evrim kartı karıştırma hakkın 1'den 2'ye çıkar.");
+sp("t6a", "talih", "key", 1, 6, "luck", "Kumarbaz", 1000, "Daha çok seçenek görürsün, ama yenilemek pahalıdır.", ["Level kartında 3 yerine 4 seçenek"], ["Karıştırma bedeli 2 katı"], "t6b");
+sp("t6b", "talih", "key", 3, 6, "ruh_kiymigi", "Ruh Hasadı", 1000, "Koşudan daha zengin dönersin, ama yaratıklar sertleşir.", ["Koşu sonu Ruh Kıymığı +%30"], ["Yaratık canı +%10"], "t6a");
+// köprü TALİH - CAN
+st("b1s", "kopru", 4, 2.5, "speed", "Hareket Hızı", 4, 0.03, 50, 49, "Daha hızlı koşarsın.");
+sp("b1n", "kopru", "notable", 4, 3.5, "revive", "Dirilme Hakkı", 600, "Her koşuya +1 dirilme hakkıyla başlarsın.");
+// CAN
+st("c1", "can", 6, 1, "health", "Can", 5, 12, 30, 30, "Azami canın artar.");
+st("c2a", "can", 5, 2, "regen", "Can Yenilenmesi", 4, 3, 60, 45, "5 saniyede yenilenen can artar.");
+st("c2b", "can", 6, 2, "lifesteal", "Can Çalma", 5, 0.03, 60, 44, "Her isabette bu ihtimalle 1 can yenilersin (alan hasarında %33).");
+st("c2c", "can", 7, 2, "dodge", "Sıvışma", 4, 0.015, 60, 45, "Saldırılardan kaçınma şansı (en fazla %40).");
+sp("c3", "can", "notable", 6, 3, "health_regen", "İkinci Nefes", 400, "Zor anda toparlanırsın.", ["Can %30'un altına inince 4 sn boyunca can yenilenmesi 4 katı"], [], null, "45 sn'de bir tetiklenir");
+sp("c4a", "can", "fork", 5, 4, "max_health", "Kalın Deri", 500, "Küçük vuruşları hissetmezsin.", ["Aldığın her vuruş 2 eksik hasar verir (en az 1)"], [], "c4b");
+sp("c4b", "can", "fork", 7, 4, "lifesteal", "Kana Susamış", 500, "Vurdukça yaşarsın.", ["Can çalmayla gelen can 2 katı"], [], "c4a");
+st("c5", "can", 6, 5, "health", "Güçlü Beden", 3, 15, 80, 40, "Azami canın daha da artar.");
+sp("c6a", "can", "key", 5, 6, "revive", "Ölümsüz İrade", 1000, "Ölümü bir kez geri çevirirsin.", ["Koşu başına 1 kez: ölümcül vuruşta 1 canla kalır, 2 sn dokunulmaz olursun"], ["Dirilme hakkı -1"], "c6b");
+sp("c6b", "can", "key", 7, 6, "heal_power", "Dev", 1000, "Kocaman bir can havuzu, ağır adımlar.", ["Azami can +%35"], ["Hareket hızı -%8"], "c6a");
+// köprü CAN - KALKAN
+st("b2s", "kopru", 8, 2.5, "heal", "Şifa Gücü", 4, 0.05, 80, 46, "Sağladığın tüm can ve kalkan büyür.");
+sp("b2n", "kopru", "notable", 8, 3.5, "shield_regen", "Taşan Şifa", 500, "Fazla iyileşme boşa gitmez.", ["Canın doluyken gelen iyileşme kalkanına eklenir"]);
+// KALKAN
+st("k1", "kalkan", 10, 1, "shield_amount", "Kalkan Miktarı", 4, 0.08, 40, 44, "Azami mana kalkanın artar.");
+st("k2a", "kalkan", 9, 2, "shield_regen", "Kalkan Yenilenmesi", 5, 0.8, 40, 31, "Mana kalkanın saniyede daha çok yenilenir.");
+st("k2b", "kalkan", 10, 2, "cooldown", "Bekleme Süresi Azaltma", 4, 0.03, 80, 50, "Yeteneklerin daha çabuk yenilenir (en fazla %60).");
+st("k2c", "kalkan", 11, 2, "skill_cost", "Yetenek Kalkan Bedeli", 4, 0.05, 70, 37, "Yetenekler daha az mana kalkanı harcar.");
+sp("k3", "kalkan", "notable", 10, 3, "shield_pen_percent", "Kalkan Patlaması", 400, "Kalkanın kırılınca çevrene vurursun.", ["Kalkan tükenince yakındaki yaratıklar geri itilir ve 1 sn sersemler"], [], null, "30 sn'de bir tetiklenir");
+sp("k4a", "kalkan", "fork", 9, 4, "shield_regen", "Sabırlı Kalkan", 500, "Geri çekil, toparlan.", ["3 sn hasar almazsan kalkan yenilenmesi 2 katı"], [], "k4b");
+sp("k4b", "kalkan", "fork", 11, 4, "shield_amount", "Savaş Kalkanı", 500, "Öldürdükçe kalkanın dolar.", ["Her öldürme kalkana +2"], [], "k4a");
+st("k5", "kalkan", 10, 5, "shield_protection", "Kalkan Soğurma", 5, 0.02, 45, 35, "Mana kalkanın hasarın daha büyük kısmını emer.");
+sp("k6a", "kalkan", "key", 9, 6, "shield_protection", "Mana Zırhı", 1000, "Kalkan varken canına dokunulmaz.", ["Kalkan hasarın tamamını emer"], ["Kalkan yenilenmesi -%40"], "k6b");
+sp("k6b", "kalkan", "key", 11, 6, "cooldown_reduction", "Kan Büyüsü", 1000, "Yeteneklerini canınla beslersin.", ["Yetenekler kalkan harcamaz"], ["Bedelin yarısı kadar can harcar (seni 1 canın altına indirmez)"], "k6a");
+// köprü KALKAN - SALDIRI
+st("b3s", "kopru", 12, 2.5, "range", "Menzil", 4, 0.04, 60, 40, "Silahların daha uzağa vurur.");
+sp("b3n", "kopru", "notable", 12, 3.5, "crit_chance", "Ruh Kılıcı", 500, "Dolu kalkan, keskin kılıç.", ["Kalkanın yarıdan doluyken tüm hasar +%12"]);
+// SALDIRI
+st("s1", "saldiri", 14, 1, "attack", "Saldırı Gücü", 5, 6, 45, 84, "Tüm saldırı ve yetenek hasarın artar.");
+st("s2a", "saldiri", 13, 2, "atk_speed", "Saldırı Hızı", 5, 0.04, 50, 40, "Silahların daha sık vurur.");
+st("s2b", "saldiri", 14, 2, "crit_chance", "Kritik Oran", 5, 0.02, 55, 42, "Kritik vuruş şansın artar.");
+st("s2c", "saldiri", 15, 2, "crit_damage", "Kritik Hasar", 5, 0.06, 55, 42, "Kritik vuruşların daha çok vurur.");
+sp("s3", "saldiri", "notable", 14, 3, "crit_damage", "İlk Kan", 400, "Her savaşa sert girersin.", ["Canı tam yaratığa ilk vuruşun her zaman kritik"]);
+sp("s4a", "saldiri", "fork", 13, 4, "knockback", "Ağır El", 500, "Az ama sert vur.", ["Vuruş hasarı +%18"], ["Saldırı hızı -%8"], "s4b");
+sp("s4b", "saldiri", "fork", 15, 4, "fire_rate", "Seri El", 500, "Çok ve hızlı vur.", ["Saldırı hızı +%15"], ["Vuruş hasarı -%6"], "s4a");
+st("s5", "saldiri", 14, 5, "shield_pen", "Kalkan Delme", 5, 0.02, 50, 40, "Yaratıkların kalkan soğurmasını deler.");
+sp("s6a", "saldiri", "key", 13, 6, "damage", "Cam Top", 1000, "Çok vurursun, çabuk düşersin.", ["Tüm hasar +%30"], ["Azami can -%25"], "s6b");
+sp("s6b", "saldiri", "key", 15, 6, "evo_reroll", "Kızgınlık", 1000, "Öldürdükçe hızlanırsın.", ["Her öldürme 4 sn +%5 saldırı hızı, 5 kez birikir"], ["Yığın yokken saldırı hızı -%5"], "s6a");
+
+const byId = {}; N.forEach(n => { byId[n.id] = n; });
+
+// ---------------------------------------------------------------- bağlantılar
+const E = [];
+const link = (a, b) => E.push([a, b]);
+for (const p of ["t", "c", "k", "s"]) {
+  link("root", p + "1");
+  for (const s of ["2a", "2b", "2c"]) { link(p + "1", p + s); link(p + s, p + "3"); }
+  link(p + "3", p + "4a"); link(p + "3", p + "4b");
+  link(p + "4a", p + "5"); link(p + "4b", p + "5");
+  link(p + "5", p + "6a"); link(p + "5", p + "6b");
+}
+link("t2c", "b1s"); link("b1s", "c2a"); link("b1s", "b1n");
+link("c2c", "b2s"); link("b2s", "k2a"); link("b2s", "b2n");
+link("k2c", "b3s"); link("b3s", "s2a"); link("b3s", "b3n");
+const adj = {}; N.forEach(n => { adj[n.id] = []; });
+E.forEach(([a, b]) => { adj[a].push(b); adj[b].push(a); });
+
+// ---------------------------------------------------------------- örnek yapılar
+const PRESETS = [
+  { n: "Cam Top", d: "Saldırı dalının sonu: çok hasar, az can.",
+    r: { s1: 5, s2a: 5, s2b: 5, s2c: 5, s3: 1, s4a: 1, s5: 3, s6a: 1, b3s: 2 } },
+  { n: "Kalkan Büyücüsü", d: "Mana Zırhı, köprüden Ruh Kılıcı.",
+    r: { k1: 4, k2a: 5, k2b: 4, k2c: 4, k3: 1, k4a: 1, k5: 5, k6a: 1, b3s: 2, b3n: 1 } },
+  { n: "Ölümsüz Tank", d: "Can dalı, köprüden Taşan Şifa.",
+    r: { c1: 5, c2a: 4, c2b: 3, c2c: 4, c3: 1, c4a: 1, c5: 3, c6a: 1, b2s: 4, b2n: 1 } },
+  { n: "Kan Büyücüsü", d: "Can'dan köprüyle Kalkan'a geçer, Kan Büyüsü alır.",
+    r: { c1: 3, c2b: 5, c2c: 2, c3: 1, c4b: 1, b2s: 2, b2n: 1, k2a: 3, k3: 1, k4b: 1, k5: 3, k6b: 1 } },
+  { n: "Hazine Gezgini", d: "Talih dalı, köprüden Dirilme Hakkı.",
+    r: { t1: 5, t2a: 5, t2b: 3, t2c: 4, t3: 1, t4a: 1, t5: 1, t6b: 1, b1s: 4, b1n: 1 } },
+];
+
+// ---------------------------------------------------------------- durum
+const KEY = "ruh-agaci-proto-v1";
+let S = { ranks: {}, wallet: 2400, inf: false };
+try { const raw = localStorage.getItem(KEY); if (raw) { const o = JSON.parse(raw); if (o && typeof o === "object" && o.ranks) S = Object.assign(S, o); } } catch (e) { /* depolama yok */ }
+const save = () => { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) { /* yok say */ } };
+
+const rank = id => id === "root" ? 1 : (S.ranks[id] || 0);
+const owned = id => rank(id) > 0;
+const costAt = (n, r) => n.first + n.step * r;
+const spentOn = (n, r) => r * n.first + n.step * r * (r - 1) / 2;
+const spent = () => N.reduce((a, n) => a + (n.id === "root" ? 0 : spentOn(n, rank(n.id))), 0);
+const balance = () => S.wallet - spent();
+const treeTotal = N.reduce((a, n) => a + (n.id === "root" || (n.ex && n.ex < n.id) ? 0 : spentOn(n, n.max)), 0);
+const color = n => BOUGH[n.b].c;
+
+function status(n) {
+  if (n.kind === "root") return { cls: "own max", msg: "Kök: her zaman açık.", ok: true };
+  const r = rank(n.id);
+  if (n.ex && owned(n.ex)) return { cls: "excl", msg: `Kapalı: ${byId[n.ex].name} seçildi. Değiştirmek için sıfırla.` };
+  if (r >= n.max) return { cls: "own max", msg: n.max > 1 ? "En üst seviyede." : "Alındı.", ok: true };
+  const reach = r > 0 || adj[n.id].some(owned);
+  if (!reach) return { cls: "lock", msg: "Önce buna bağlı bir düğümü al." };
+  const c = costAt(n, r);
+  if (!S.inf && c > balance()) return { cls: (r > 0 ? "own " : "") + "poor", msg: `Yetersiz Ruh Kıymığı (${fmtInt(c - balance())} eksik).` };
+  return { cls: (r > 0 ? "own " : "") + "avail", msg: "", buy: true };
+}
+const canBuy = n => !!status(n).buy;
+
+function canRefund(id) {
+  if (id === "root" || rank(id) <= 0) return false;
+  if (rank(id) > 1) return true;
+  const keep = new Set(Object.keys(S.ranks).filter(k => S.ranks[k] > 0 && k !== id));
+  const seen = new Set(), q = ["root"];
+  while (q.length) { const c = q.pop(); for (const nb of adj[c]) if (keep.has(nb) && !seen.has(nb)) { seen.add(nb); q.push(nb); } }
+  return seen.size === keep.size;
+}
+
+// ---------------------------------------------------------------- biçim
+const fmtInt = v => Math.round(v).toLocaleString("tr-TR");
+const fmtDec = v => String(Math.round(v * 100) / 100).replace(".", ",");
+function fmtStat(stat, v) {
+  const d = STATS[stat];
+  if (d.u === "pct") return (d.neg ? "-%" : "+%") + fmtDec(v * 100);
+  return "+" + fmtDec(v) + (d.s || "");
+}
+const esc = s => String(s).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+const iconSrc = name => name === "ruh_kiymigi" ? "img/shard.png" : `icons/${name}.png`;
+
+// ---------------------------------------------------------------- piksel basamaklı şekiller
+function stairs(pts, p = 3) {
+  const out = [];
+  for (let i = 0; i < pts.length; i++) {
+    const [ax, ay] = pts[i], [bx, by] = pts[(i + 1) % pts.length];
+    const dx = bx - ax, dy = by - ay;
+    out.push([ax, ay]);
+    if (dx === 0 || dy === 0) continue;
+    const n = Math.max(1, Math.round(Math.max(Math.abs(dx), Math.abs(dy)) / p));
+    for (let k = 0; k < n; k++) {
+      const x0 = ax + dx * k / n, y1 = ay + dy * (k + 1) / n, x1 = ax + dx * (k + 1) / n;
+      out.push([Math.round(x1), Math.round(ay + dy * k / n)]);
+      if (k < n - 1) out.push([Math.round(x1), Math.round(y1)]);
+    }
+  }
+  return out.map(([x, y]) => x + "," + y).join(" ");
+}
+function shapePts(kind, w, h, o) {
+  const x0 = o, y0 = o, x1 = w - o, y1 = h - o, cx = w / 2, cy = h / 2;
+  const ww = x1 - x0, hh = y1 - y0;
+  if (kind === "stat") { const c = Math.round(Math.min(ww, hh) * 0.16 / 3) * 3; return [[x0 + c, y0], [x1 - c, y0], [x1, y0 + c], [x1, y1 - c], [x1 - c, y1], [x0 + c, y1], [x0, y1 - c], [x0, y0 + c]]; }
+  if (kind === "notable" || kind === "root") { const c = Math.round(Math.min(ww, hh) * 0.3 / 3) * 3; return [[x0 + c, y0], [x1 - c, y0], [x1, y0 + c], [x1, y1 - c], [x1 - c, y1], [x0 + c, y1], [x0, y1 - c], [x0, y0 + c]]; }
+  if (kind === "fork") { const t = Math.round(hh * 0.24); return [[cx, y0], [x1, y0 + t], [x1, y1 - t], [cx, y1], [x0, y1 - t], [x0, y0 + t]]; }
+  // ana taş: elmas (köşegen kalınlığı dikkate alınarak içe alınır)
+  return [[cx, y0], [x1, cy], [cx, y1], [x0, cy]];
+}
+function shapeSVG(kind, w, h) {
+  const k = kind === "key" ? 1.42 : 1; // elmasın kenar kalınlığı köşegen boyunca ~3px kalsın
+  const L = o => `<polygon points="${stairs(shapePts(kind, w, h, Math.round(o * k)))}"/>`;
+  const L0 = L(0).replace("<polygon", '<polygon class="ol"');
+  const L1 = L(3).replace("<polygon", '<polygon class="rm"');
+  const L2 = L(6).replace("<polygon", '<polygon class="fl"');
+  const xo = Math.round(Math.min(w, h) * 0.24);
+  return `<svg viewBox="0 0 ${w} ${h}" aria-hidden="true">${L0}${L1}${L2}<line class="x" x1="${xo}" y1="${xo}" x2="${w - xo}" y2="${h - xo}"/></svg>`;
+}
+
+// ---------------------------------------------------------------- sahne
+const stage = document.getElementById("stage"), sizer = document.getElementById("sizer"), well = document.getElementById("well");
+const svgE = document.getElementById("edges"), tip = document.getElementById("tip");
+stage.style.width = W + "px"; stage.style.height = H + "px";
+svgE.setAttribute("viewBox", `0 0 ${W} ${H}`); svgE.setAttribute("width", W); svgE.setAttribute("height", H);
+const NS = "http://www.w3.org/2000/svg";
+
+// dal şeritleri (çok soluk renk) + adlar + "ya da" yazıları
+let defs = "";
+for (const k of ["talih", "can", "kalkan", "saldiri"]) {
+  const b = BOUGH[k];
+  defs += `<linearGradient id="g-${k}" x1="0" y1="1" x2="0" y2="0"><stop offset="0" stop-color="${b.c}" stop-opacity="0"/><stop offset="1" stop-color="${b.c}" stop-opacity="1"/></linearGradient>`;
+}
+let lanes = "";
+for (const k of ["talih", "can", "kalkan", "saldiri"]) {
+  const b = BOUGH[k];
+  lanes += `<rect class="lane" x="${PX(b.cx - 1.45)}" y="0" width="${2.9 * UX}" height="${PY(0.6)}" fill="url(#g-${k})"/>`;
+}
+svgE.innerHTML = `<defs>${defs}</defs>${lanes}`;
+for (const k of ["talih", "can", "kalkan", "saldiri"]) {
+  const b = BOUGH[k];
+  const el = document.createElement("div"); el.className = "bough-name"; el.textContent = b.n; el.style.color = b.c;
+  el.style.left = PX(b.cx) + "px"; el.style.top = "30px"; stage.appendChild(el);
+  for (const y of [4, 6]) {
+    const o = document.createElement("div"); o.className = "or"; o.textContent = "ya da";
+    o.style.left = PX(b.cx) + "px"; o.style.top = PY(y) + (y === 6 ? 34 : 0) + "px"; stage.appendChild(o);
+  }
+}
+
+// bağlantı çizgileri
+const edgeEls = E.map(([a, b]) => {
+  const na = byId[a], nb = byId[b];
+  const g = document.createElementNS(NS, "g");
+  let d;
+  if (a === "root") { const x1 = PX(na.x), y1 = PY(na.y), x2 = PX(nb.x), y2 = PY(nb.y); d = `M${x1} ${y1} C${x1} ${y1 - 70} ${x2} ${y2 + 60} ${x2} ${y2}`; }
+  else d = `M${PX(na.x)} ${PY(na.y)} L${PX(nb.x)} ${PY(nb.y)}`;
+  g.innerHTML = `<path class="e-glow" d="${d}"/><path class="e-line" d="${d}"/>`;
+  const ec = (na.b === "kopru" || nb.b === "kopru") ? BOUGH.kopru.c : (a === "root" ? color(nb) : color(na));
+  g.style.setProperty("--ec", ec);
+  svgE.appendChild(g);
+  return { a, b, g, glow: g.firstChild, line: g.lastChild };
+});
+
+// düğüm düğmeleri
+const nodeEls = {};
+for (const n of N) {
+  const [w, h] = SIZE[n.kind];
+  const el = document.createElement("button");
+  el.type = "button"; el.className = `node k-${n.kind}`; el.dataset.id = n.id;
+  el.style.left = PX(n.x) + "px"; el.style.top = PY(n.y) + "px"; el.style.width = w + "px"; el.style.height = h + "px";
+  el.style.setProperty("--bc", color(n));
+  el.innerHTML = shapeSVG(n.kind, w, h) + `<img src="${iconSrc(n.icon)}" alt="">` + (n.max > 1 ? `<span class="pips">${"<i></i>".repeat(n.max)}</span>` : "");
+  stage.appendChild(el);
+  nodeEls[n.id] = el;
+}
+
+// ölçek: kuyunun genişliğine sığdır (en az 0.62, sonra yatay kaydır)
+let scale = 1;
+function fit() {
+  const avail = well.clientWidth;
+  scale = Math.max(0.62, Math.min(1, avail / W));
+  stage.style.transform = `scale(${scale})`;
+  sizer.style.width = W * scale + "px"; sizer.style.height = H * scale + "px";
+}
+new ResizeObserver(fit).observe(well);
+fit();
+
+// ---------------------------------------------------------------- etkileşim
+let hoverId = null, selId = null, lastPointer = "mouse";
+const pulse = (id, cls) => { const el = nodeEls[id]; el.classList.remove(cls); void el.offsetWidth; el.classList.add(cls); setTimeout(() => el.classList.remove(cls), 320); };
+
+function buy(id) {
+  const n = byId[id];
+  if (!n || !canBuy(n)) { if (n && n.kind !== "root") pulse(id, "deny"); return false; }
+  S.ranks[id] = rank(id) + 1; save(); pulse(id, "pop"); render(); return true;
+}
+function refund(id) {
+  if (!canRefund(id)) { pulse(id, "deny"); return false; }
+  S.ranks[id] = rank(id) - 1; if (!S.ranks[id]) delete S.ranks[id]; save(); render(); return true;
+}
+
+stage.addEventListener("pointerdown", e => { lastPointer = e.pointerType || "mouse"; });
+stage.addEventListener("click", e => {
+  const el = e.target.closest(".node"); if (!el) return;
+  const id = el.dataset.id;
+  // dokunmatikte ilk dokunuş seçer, ikincisi alır (üstüne gelme yok)
+  if (lastPointer === "touch" && selId !== id) { selId = id; render(); return; }
+  selId = id; buy(id); render();
+});
+stage.addEventListener("contextmenu", e => {
+  const el = e.target.closest(".node"); if (!el) return;
+  e.preventDefault(); selId = el.dataset.id; refund(el.dataset.id); render();
+});
+stage.addEventListener("pointerover", e => {
+  const el = e.target.closest(".node"); if (!el || e.pointerType === "touch") return;
+  hoverId = el.dataset.id; renderDetail(); showTip(hoverId);
+});
+stage.addEventListener("pointerout", e => {
+  const el = e.target.closest(".node"); if (!el) return;
+  if (e.relatedTarget && el.contains(e.relatedTarget)) return;
+  hoverId = null; tip.hidden = true; renderDetail();
+});
+stage.addEventListener("focusin", e => { const el = e.target.closest(".node"); if (el && el.matches(":focus-visible")) { selId = el.dataset.id; renderDetail(); } });
+stage.addEventListener("keydown", e => {
+  const el = e.target.closest(".node"); if (!el) return;
+  if (e.key === "Delete" || e.key === "Backspace") { e.preventDefault(); refund(el.dataset.id); }
+});
+
+function showTip(id) {
+  const n = byId[id], s = status(n), r = rank(id);
+  const lvl = n.kind === "root" ? "Kök" : (n.max > 1 ? `Seviye ${r}/${n.max}` : (r ? "Alındı" : "Tek alım"));
+  let price = "";
+  if (n.kind !== "root" && r < n.max && !(n.ex && owned(n.ex))) price = ` · ${fmtInt(costAt(n, r))} kıymık`;
+  tip.innerHTML = `<span class="n">${esc(n.name)}</span><span class="s">${lvl}${price}</span>`;
+  tip.hidden = false;
+  const half = SIZE[n.kind][1] / 2;
+  const above = (PY(n.y) - half) * scale - 8;
+  const below = tip.offsetHeight + 8 > above; // ağacın tepesinde: düğümün altına koy
+  tip.style.left = PX(n.x) * scale + "px";
+  tip.style.top = (below ? (PY(n.y) + half) * scale + 14 : above) + "px";
+  tip.style.transform = below ? "translate(-50%,0)" : "translate(-50%,-100%)";
+}
+
+// ---------------------------------------------------------------- çizim
+function render() {
+  document.getElementById("bal").textContent = S.inf ? "SINIRSIZ" : fmtInt(balance());
+  const infBtn = document.getElementById("inf");
+  infBtn.classList.toggle("on", S.inf); infBtn.setAttribute("aria-pressed", String(S.inf));
+  for (const n of N) {
+    const el = nodeEls[n.id], s = status(n), r = rank(n.id);
+    const anim = ["pop", "deny"].filter(c => el.classList.contains(c)).join(" ");
+    el.className = `node k-${n.kind} ${s.cls} ${anim}`;
+    el.setAttribute("aria-label", `${n.name}${n.max > 1 ? `, seviye ${r}/${n.max}` : r ? ", alındı" : ""}`);
+    const pips = el.querySelectorAll(".pips i");
+    pips.forEach((p, i) => p.classList.toggle("on", i < r));
+  }
+  for (const e of edgeEls) {
+    const oa = owned(e.a), ob = owned(e.b);
+    let cls = "e-off";
+    if (oa && ob) cls = "e-on";
+    else if (oa || ob) { const other = byId[oa ? e.b : e.a]; if (!(other.ex && owned(other.ex))) cls = "e-near"; }
+    e.line.setAttribute("class", "e-line " + cls);
+    e.glow.style.display = cls === "e-on" ? "" : "none";
+  }
+  renderDetail(); renderSummary(); renderPresets();
+  if (hoverId) showTip(hoverId);
+  const sp = spent(), fee = resetFee();
+  const rb = document.getElementById("reset");
+  if (!resetArm) rb.textContent = sp > 0 ? `SIFIRLA (ücret ${fmtInt(fee)})` : "SIFIRLA";
+  rb.disabled = sp <= 0;
+}
+
+function miniNode(n, scaleTo = 1) {
+  const [w, h] = SIZE[n.kind];
+  const s = status(n);
+  return `<div class="mini node-like ${s.cls} k-${n.kind}" style="--bc:${color(n)};width:${w * scaleTo}px;height:${h * scaleTo}px">${shapeSVG(n.kind, w, h)}<img src="${iconSrc(n.icon)}" alt=""></div>`;
+}
+
+function renderDetail() {
+  const n = byId[hoverId || selId || "root"];
+  const r = rank(n.id), s = status(n);
+  const b = BOUGH[n.b];
+  let h = `<div class="d-head">${miniNode(n)}<div><div class="eyebrow">${n.kind === "root" ? KIND.root : `${KIND[n.kind]} · ${b.n}`}</div><h2>${esc(n.name)}${n.stat && NEW_STATS.has(n.stat) ? '<span class="tag">YENİ STAT</span>' : ""}</h2></div></div>`;
+  h += `<p class="d-desc">${esc(n.desc)}</p>`;
+  if (n.kind === "stat") {
+    const cur = r ? fmtStat(n.stat, n.per * r) : "-";
+    const nxt = r < n.max ? fmtStat(n.stat, n.per * (r + 1)) : "en üst seviye";
+    h += `<div class="vals" style="--bc:${color(n)}"><span class="k">Seviye</span><span class="big-pips">${Array.from({ length: n.max }, (_, i) => `<i class="${i < r ? "on" : ""}"></i>`).join("")}</span>
+      <span class="k">Seviye başı</span><span>${fmtStat(n.stat, n.per)}</span>
+      <span class="k">Şu an</span><span>${cur}</span>
+      <span class="k">Sonraki</span><span style="color:var(--good)">${nxt}</span></div>`;
+  } else if (n.up || n.down) {
+    const li = [...(n.up || []).map(t => `<li class="up">${esc(t)}</li>`), ...(n.down || []).map(t => `<li class="down">${esc(t)}</li>`), ...(n.note ? [`<li class="note">${esc(n.note)}</li>`] : [])];
+    if (li.length) h += `<ul class="fx">${li.join("")}</ul>`;
+    if (n.ex) h += `<div class="eyebrow">Eşi: ${esc(byId[n.ex].name)} (ikisi birden alınamaz)</div>`;
+  }
+  if (n.kind !== "root") {
+    const price = r < n.max ? costAt(n, r) : null;
+    h += `<div class="state ${s.ok ? "ok" : ""}">${esc(s.msg)}</div>`;
+    h += `<div class="buyrow">
+      <button class="btn gold" type="button" data-act="buy" ${s.buy ? "" : "disabled"}>AL${price !== null ? ` <img src="img/shard.png" alt=""><span class="num">${fmtInt(price)}</span>` : ""}</button>
+      <button class="btn" type="button" data-act="refund" ${canRefund(n.id) ? "" : "disabled"}>GERİ AL</button></div>`;
+  }
+  const d = document.getElementById("detail");
+  d.innerHTML = h; d.dataset.id = n.id;
+}
+document.getElementById("detail").addEventListener("click", e => {
+  const btn = e.target.closest("button[data-act]"); if (!btn) return;
+  const id = document.getElementById("detail").dataset.id;
+  selId = id;
+  if (btn.dataset.act === "buy") buy(id); else refund(id);
+  render();
+});
+
+function renderSummary() {
+  const tot = {};
+  for (const n of N) if (n.kind === "stat" && rank(n.id)) tot[n.stat] = (tot[n.stat] || 0) + n.per * rank(n.id);
+  const rows = Object.keys(STATS).filter(k => tot[k]).map(k =>
+    `<div class="srow"><img src="${iconSrc(STATS[k].i)}" alt=""><span>${STATS[k].n}</span><span class="v">${fmtStat(k, tot[k])}</span></div>`);
+  const specials = N.filter(n => n.kind !== "stat" && n.kind !== "root" && owned(n.id)).map(n =>
+    `<div class="sp" style="--bc:${color(n)}"><i></i><div><div class="nm">${esc(n.name)}</div>${[...(n.up || []), ...(n.down || []).map(t => "· " + t)].map(t => `<div class="ln">${esc(t)}</div>`).join("")}</div></div>`);
+  let h = `<div class="sum-head"><h3>YAPI ÖZETİ</h3></div>
+    <div class="costline">Harcanan <img src="img/shard.png" alt=""><span class="num">${fmtInt(spent())}</span> / ağacın tamamı <span class="num">${fmtInt(treeTotal)}</span></div>`;
+  if (!rows.length && !specials.length) h += `<p class="empty">Henüz bir şey almadın. Kökten çıkan dört dalın ilk düğümlerinden birine tıkla.</p>`;
+  if (rows.length) h += `<div class="eyebrow">STATLAR</div><div class="stats">${rows.join("")}</div>`;
+  if (specials.length) h += `<div class="eyebrow">ÖZEL ETKİLER</div><div class="specials">${specials.join("")}</div>`;
+  document.getElementById("summary").innerHTML = h;
+}
+
+const presetCost = p => Object.entries(p.r).reduce((a, [id, r]) => a + spentOn(byId[id], r), 0);
+function renderPresets() {
+  const box = document.getElementById("presets");
+  if (box.childElementCount > 1) return;
+  for (const p of PRESETS) {
+    const b = document.createElement("button");
+    b.className = "btn"; b.type = "button"; b.title = `${p.d} (${fmtInt(presetCost(p))} kıymık)`;
+    b.textContent = p.n;
+    b.addEventListener("click", () => {
+      S.ranks = Object.assign({}, p.r);
+      if (S.wallet < presetCost(p)) S.inf = true;
+      selId = Object.keys(p.r).find(id => byId[id].kind === "key") || null;
+      save(); render();
+    });
+    box.appendChild(b);
+  }
+}
+
+// sıfırlama: oyundaki gibi ücretli (harcananın %4,5'i, en az 6) - iki adımlı onay
+const resetFee = () => { const sp = spent(); return Math.min(sp, Math.max(6, Math.round(sp * 0.045))); };
+let resetArm = false, resetTimer = 0;
+document.getElementById("reset").addEventListener("click", e => {
+  const btn = e.currentTarget;
+  if (!resetArm) {
+    resetArm = true; btn.textContent = `EMİN MİSİN? ücret ${fmtInt(resetFee())}`;
+    clearTimeout(resetTimer); resetTimer = setTimeout(() => { resetArm = false; render(); }, 3000); return;
+  }
+  resetArm = false; clearTimeout(resetTimer);
+  if (!S.inf) S.wallet -= resetFee();
+  S.ranks = {}; selId = null; save(); render();
+});
+document.getElementById("add").addEventListener("click", () => { S.wallet += 250; save(); render(); });
+document.getElementById("inf").addEventListener("click", () => { S.inf = !S.inf; save(); render(); });
+
+// ---------------------------------------------------------------- kurallar
+const RULES = [
+  ["stat", "Kademeli stat", "Eski 20 geliştirmenin statları burada, ama daha az ve daha büyük basamaklarla (ör. Saldırı Gücü 15 x +2 yerine 5 x +6)."],
+  ["notable", "Özel etki", "Tek alımlık, oyunda hemen hissedilen etki: İlk Kan, İkinci Nefes, Kalkan Patlaması, Dirilme Hakkı."],
+  ["fork", "Çatal", "Dalın ortasında iki yol: birini alınca diğeri kapanır (Ağır El ya da Seri El)."],
+  ["key", "Ana taş", "Dalın ucu. Oynayışı değiştirir, artısı ve eksisi vardır (Cam Top: +%30 hasar, -%25 can)."],
+];
+const rulesBox = document.getElementById("rules");
+for (const [kind, t, d] of RULES) {
+  const fake = { kind, icon: { stat: "damage", notable: "health_regen", fork: "fire_rate", key: "shield_protection" }[kind], b: { stat: "saldiri", notable: "can", fork: "saldiri", key: "kalkan" }[kind], id: "_" };
+  const [w, h] = SIZE[kind];
+  rulesBox.insertAdjacentHTML("beforeend", `<div class="rule"><div class="mini own" style="--bc:${color(fake)};width:${w}px;height:${h}px">${shapeSVG(kind, w, h)}<img src="${iconSrc(fake.icon)}" alt=""></div><p><b>${t}</b>${d}</p></div>`);
+}
+rulesBox.insertAdjacentHTML("beforeend", `<div class="rule"><div class="mini own" style="--bc:var(--kopru);width:60px;height:60px">${shapeSVG("stat", 60, 60)}<img src="icons/heal_power.png" alt=""></div><p><b>Köprü</b>İki dalın arasında. Bir daldan ötekine o dalın girişini almadan geçmeni sağlar, karma yapılar buradan çıkar.</p></div>`);
+rulesBox.insertAdjacentHTML("beforeend", `<div class="rule"><div class="mini own max" style="--bc:var(--kok);width:84px;height:84px">${shapeSVG("root", 84, 84)}<img src="img/shard.png" alt="" style="width:64px;height:64px"></div><p><b>Bağlılık kuralı</b>Yalnız sahip olduğun bir düğüme çizgiyle bağlı olanı alabilirsin. Sıfırlama oyundaki gibi ücretli.</p></div>`);
+document.getElementById("cmp").innerHTML =
+  `<b>Eski listeye göre:</b> aynı 20 stat duruyor (seviye sayıları azaldı, toplamları aynı), 3 yeni stat eklendi (Sıvışma, Menzil, Tecrübe Kazanımı), üstüne 16 özel etki / çatal / ana taş. ` +
+  `Eski listenin tamamı ${fmtInt(OLD_TOTAL)} kıymıktı; bu ağacın tamamı (her çataldan biri) ${fmtInt(treeTotal)} kıymık. Bütün sayılar tahmini, oyunda ayarlanacak.`;
+
+render();
+})();
+</script>

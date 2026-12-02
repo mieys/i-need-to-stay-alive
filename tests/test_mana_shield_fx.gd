@@ -24,6 +24,7 @@ func _make_player() -> Node:
 	var player: Node = PlayerScene.instantiate()
 	add_child(player)
 	_spawned.append(player)
+	player.mana_shield_on = true ## madde 842: kalkan yalnız açıkken korur
 	return player
 
 

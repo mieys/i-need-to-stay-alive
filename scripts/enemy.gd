@@ -3374,6 +3374,14 @@ func _process_fear(delta: float) -> void:
 ## (Melek / Necro) bunu ezer (apply_fear / apply_fear_wander _base_repel'i kapatır).
 const BASE_REPEL_SPEED_MULT := 1.5
 var _base_repel: bool = false
+## DENİZDE YAVAŞ (Dört Köşe adası, madde 813; kullanıcı: "yaratıklar sudan gelirken ... hız olarak azcık daha yavaş gelsinler sudayken"):
+## MapProfiles.creatures_from_sea haritasında yaratığın kökü su hücresindeyse (terrain_collision.gd _water_cells) C++ hız çarpanı x SEA_SPEED_MULT.
+## _sea_wading suda iken her itişte (_ew_push_state) yenilenir ve uykuyu engeller (_ew_hard_active + _ew_tick hızlı yol zinciri): uyuyan yaratık
+## itilmez, karaya çıkınca çarpan eski hâline dönmezdi. Uyurken suya giren yaratık uyanana kadar tam hızdadır (yaratıklar denizde doğar -> uyanık).
+const SEA_SPEED_MULT := 0.75
+const TerrainCollisionScript := preload("res://scripts/terrain_collision.gd")
+var _sea_slow_on: bool = preload("res://scripts/map_profiles.gd").creatures_from_sea()
+var _sea_wading: bool = false
 
 func apply_base_repel(center: Vector2, duration: float) -> void:
 	if is_dead:
@@ -4203,7 +4211,7 @@ func _ew_hard_active() -> bool:
 			or shock_time_left > 0.0 or _sleep_time > 0.0 or not _plague.is_empty() or not _enchant_flags.is_empty() \
 			or chill_stacks > 0 or _boss_chill_stacks > 0 \
 			or _slow_timer > 0.0 or _slow_fx_time_left > 0.0 or _slow_fx_broadcast_cooldown > 0.0 \
-			or _root_timer > 0.0 or not _bee_poison_stacks.is_empty() or is_mad
+			or _root_timer > 0.0 or not _bee_poison_stacks.is_empty() or is_mad or _sea_wading
 
 
 ## Sessiz yaratığı köprünün uyku listesine koyar (bkz. dosya içi UYKU notu). Çağıran: bu karenin tiki bitti, _ew_hard_active() false, yetenek ya da kalkan beklemede.
@@ -4385,7 +4393,7 @@ func _ew_tick(delta: float) -> void:
 			or shock_time_left > 0.0 or _sleep_time > 0.0 or chill_stacks > 0 or _boss_chill_stacks > 0 or _slow_timer > 0.0 \
 			or _slow_fx_time_left > 0.0 or _slow_fx_broadcast_cooldown > 0.0 or _root_timer > 0.0 or is_mad \
 			or (_state != State.WALK and _state != State.IDLE) or not _poison_stack_time.is_empty() or not _plague.is_empty() \
-			or not _enchant_flags.is_empty() or not _bee_poison_stacks.is_empty()):
+			or not _enchant_flags.is_empty() or not _bee_poison_stacks.is_empty() or _sea_wading):
 		if _abilities.process_fast(delta):
 			if _ew_try_dormant(delta): ## sessiz bekleme uzun sürecekse uyut (yalnız sayaç azalıyor)
 				_ew_awake = false
@@ -4514,6 +4522,10 @@ func _ew_push_state() -> void:
 	var sm: float = maxf(0.0, 1.0 - chill_stacks * 0.20) * maxf(0.0, 1.0 - _slow_percent) ## _chill_speed_mult x _slow_speed_mult
 	if _base_repel:
 		sm *= BASE_REPEL_SPEED_MULT ## takım üssünden hızla geri dönüş (madde 607)
+	if _sea_slow_on and not _ew_puppet:
+		_sea_wading = TerrainCollisionScript.in_water(global_position)
+		if _sea_wading:
+			sm *= SEA_SPEED_MULT
 	if sm != _ew_sent_speed_mult:
 		_ew_sent_speed_mult = sm
 		_ew_world.set_speed_mult(_ew_slot, sm)
@@ -5162,6 +5174,12 @@ func take_damage(amount: float, is_crit: bool = false, shield_pen_percent: float
 	if amount > 0.0 and _bl_src.begins_with("s:") and _dealer and _dealer.has_method("has_item") and _dealer.has_item("kralice_andrea_kitabi") \
 			and (DamageStatsScript.slot_of(_bl_src) in ["q", "e", "r", "f"]):
 		amount *= 1.3
+	## Ruh Ağacı (madde 888): vuranın kalıcı hasar çarpanı (Ağır El / Seri El / Cam Top / Ruh Kılıcı / Ruh Hasadı) + "İlk Kan" (canı tam
+	## hedefe kritik). Vuran makinede, istatistik + ağ yönlendirmesinden ÖNCE (Andrea kitabıyla aynı yer). İstemcide can host anlık görüntüsü.
+	if amount > 0.0 and _dealer and _dealer.has_method("meta_tree_hit"):
+		var mt: Array = _dealer.meta_tree_hit(amount, is_crit, health >= max_health)
+		amount = float(mt[0])
+		is_crit = bool(mt[1])
 	if amount > 0.0 and _dealer and "match_damage_dealt" in _dealer:
 		_dealer.match_damage_dealt += amount
 		BalanceLogScript.on_hit(_bl_src, amount, is_crit)

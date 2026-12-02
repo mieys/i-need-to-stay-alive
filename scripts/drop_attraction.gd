@@ -48,6 +48,7 @@ static func place_on_ground(drop: Node) -> void:
 	if drop == null or not is_instance_valid(drop) or not drop.is_inside_tree():
 		return
 	preload("res://scripts/enemy_abilities.gd").place_on_ground(drop.get_tree(), drop)
+	preload("res://scripts/drop_shore_drift.gd").watch(drop as Node2D) ## adada suya düşen eşya karaya çekilir
 
 
 static var _sleeping: Array = [] ## tipsiz: silinmiş düşme okunurken tipli değişken ataması hata verirdi

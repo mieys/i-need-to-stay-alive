@@ -1,0 +1,331 @@
+<title>Kalkan Yuvası Parıltısı</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible:wght@400;700&display=swap">
+<style>
+/* Yerleşim: oyunun koyu ahşap HUD paleti (scripts/hud_theme.gd), tek koyu görünüm; üstte TAB şeridi, altta 4 kalkan türü kartı (2 sütun, telefonda 1). */
+@font-face { font-family: "m5x7"; src: url(data:font/ttf;base64,__M5X7__) format("truetype"); }
+:root {
+  --deep: #140e09; --win: #271a11; --card: #342316; --well: #1a110a;
+  --line: #4b3320; --line-hi: #6a4a30;
+  --text: #f3e6cc; --dim: #c4b090; --accent: #f0c070; --accent-dk: #6a4416; --accent-text: #24160a;
+  --blue: #3d96e8; --blue-lo: #2e71ae; --blue-hi: #94bef8; --key: #fff2b2;
+  --t-enerji: #9254d6; --t-kale: #4a88e8; --t-savas: #de4440; /* türün ana tonu (rampa[2]) */
+  --pix: "m5x7", ui-monospace, monospace;
+  --body: "Atkinson Hyperlegible", system-ui, sans-serif;
+  color-scheme: dark;
+}
+* { box-sizing: border-box; }
+body {
+  background: var(--deep); color: var(--text); font-family: var(--body); font-size: 16px; line-height: 1.5;
+  padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px));
+  padding-block: 28px 56px;
+}
+body::before { content: ""; position: fixed; inset: 0 0 auto; height: env(safe-area-inset-top, 0px); z-index: 10; background: var(--deep); }
+.wrap { max-width: 1040px; margin: 0 auto; display: grid; gap: 24px; }
+h1, h2 { font-family: var(--pix); font-weight: normal; -webkit-font-smoothing: none; }
+h1 { font-size: 48px; line-height: 1; margin: 0; color: var(--accent); text-wrap: balance; }
+h2 { font-size: 32px; line-height: 1; margin: 0; }
+p { margin: 0; }
+.lead { color: var(--dim); max-width: 70ch; }
+.bar {
+  position: sticky; top: env(safe-area-inset-top, 0px); z-index: 5;
+  display: flex; flex-wrap: wrap; align-items: center; gap: 12px 16px;
+  background: var(--win); border: 3px solid var(--line-hi); box-shadow: 0 0 0 3px var(--deep); padding: 12px 16px;
+}
+.keycap {
+  font-family: var(--pix); font-size: 32px; line-height: 1; -webkit-font-smoothing: none;
+  color: var(--key); background: #1c120b; border: 3px solid var(--line); border-bottom-width: 6px;
+  box-shadow: 0 0 0 3px #20150d; padding: 6px 12px 4px; cursor: pointer;
+}
+body.on .keycap { color: var(--text); background: var(--blue); border-color: var(--blue-lo); }
+.state { font-family: var(--pix); font-size: 32px; line-height: 1; color: var(--dim); -webkit-font-smoothing: none; min-width: 4.5em; }
+body.on .state { color: var(--blue-hi); }
+.btn { font-family: var(--body); font-size: 14px; font-weight: 700; color: var(--text); background: var(--card); border: 3px solid var(--line); padding: 6px 12px; cursor: pointer; }
+.btn[aria-pressed="true"] { background: var(--accent); color: var(--accent-text); border-color: var(--accent-dk); }
+.seg { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+.seg span { color: var(--dim); font-size: 14px; margin-right: 4px; }
+.keycap:focus-visible, .btn:focus-visible { outline: 3px solid var(--accent); outline-offset: 3px; }
+.hint { color: var(--dim); font-size: 14px; flex: 1 1 100%; min-width: 0; }
+.grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 460px), 1fr)); gap: 20px; }
+.card { background: var(--win); border: 3px solid var(--line); padding: 18px; display: grid; gap: 12px; align-content: start; min-width: 0; }
+.head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px 12px; }
+.chip { display: inline-block; width: 18px; height: 18px; border: 3px solid #20150d; align-self: center; }
+.tone { font-size: 14px; color: var(--dim); }
+.views { display: flex; flex-wrap: wrap; gap: 12px; align-items: end; }
+.views figure { margin: 0; display: grid; gap: 4px; min-width: 0; }
+.views figcaption { font-family: var(--pix); font-size: 16px; line-height: 1; color: var(--dim); -webkit-font-smoothing: none; }
+canvas { display: block; image-rendering: pixelated; border: 3px solid #20150d; background: var(--well); max-width: 100%; }
+canvas.real { width: 220px; }
+.card.wide { grid-column: 1 / -1; }
+.note { background: var(--card); border-left: 6px solid var(--accent); padding: 14px 16px; display: grid; gap: 8px; }
+.note h2 { color: var(--accent); }
+.note ul { margin: 0; padding-left: 20px; display: grid; gap: 4px; }
+code { font-family: ui-monospace, monospace; font-size: 13px; color: var(--dim); overflow-wrap: anywhere; }
+@media (max-width: 520px) { h1 { font-size: 32px; } }
+</style>
+
+<div class="wrap">
+  <header style="display:grid;gap:10px">
+    <h1>KALKAN YUVASI PARILTISI</h1>
+    <p class="lead">K4 "Dolan Çerçeve", dükkandan alınan her mana kalkanının kendi efekt renginde. Yuvada türün kendi ikonu var. Yuvanın çerçevesi kapalıyken de o renkte. Açıkken ikondan çerçeveye o renkte enerji akar ve TAB tuşu renklenir. Oyun başındaki eski Standart'ın adı artık Mana. Mana aktifleşmez, TAB'a basınca karakterin üstünde yalnız uyarı çıkar.</p>
+  </header>
+
+  <div class="bar" role="group" aria-label="Kalkan durumu">
+    <button class="keycap" id="tabkey" type="button" aria-pressed="true" title="Aç / kapat">TAB</button>
+    <span class="state" id="state">AÇIK</span>
+    <button class="btn" id="pause" type="button">Durdur</button>
+    <div class="seg" role="group" aria-label="TAB tuşunun rengi">
+      <span>TAB tuşu:</span>
+      <button class="btn" id="tabType" type="button" aria-pressed="true">Kalkan rengi</button>
+      <button class="btn" id="tabBlue" type="button" aria-pressed="false">Hep mavi</button>
+    </div>
+    <span class="hint">TAB'a bas: açılış ve kapanışı görürsün. Büyük görüntü 4x, yanındaki oyundaki gerçek boyut.</span>
+  </div>
+
+  <div class="grid" id="grid"></div>
+
+  <section class="note" aria-labelledby="n-h">
+    <h2 id="n-h">RENKLER NEREDEN</h2>
+    <p>Her türün rengi, oyunda o kalkan açıkken gördüğün efektten alındı. Türün adından ya da kart renginden alınmadı. Kodda bu eşleme <code>shield_enchant_defs.gd EFFECT_OF</code> içinde:</p>
+    <ul>
+      <li><b>Mana</b> (eski Standart): aktifleşmez, rengi yok. Yuva boş kalkan yuvası. TAB'a basınca karakterin üstünde "MANA KALKANIN YOK" yazar, oyundaki "MANA YETERSİZ" yazısıyla aynı yer, renk ve hareket.</li>
+      <li><b>Enerji</b>: mor mühür ve mor-yeşil baloncuk. Yuva mor, ikonuyla aynı.</li>
+      <li><b>Kale</b>: mavi mühür ve mavi baloncuk. Yuva mavi.</li>
+      <li><b>Savaş</b>: kırmızı mühür ve kırmızı baloncuk. Yuva kırmızı.</li>
+      <li>TAB tuşu varsayılan olarak kalkan renginde. Üstteki düğmeyle hep mavi hâline bakabilirsin. İkisinde de parlamıyor.</li>
+      <li>Çerçeve kapalıyken de türün renginde: bu, kalkanın renk teması. Açıkken üstüne enerji akışı gelir ve TAB tuşu renklenir. Kapalıyken tuş koyu, yazısı sarı.</li>
+      <li>Dosyalar: <code>tools/proto_20261130/mana_kalkan_gosterge/tur_renk_sablon.html</code>, taban kareleri <code>gen.py var_T</code></li>
+    </ul>
+  </section>
+</div>
+
+<script>
+(function () {
+  "use strict";
+  var TYPES = [
+    { key: "enerji", name: "ENERJİ", tone: "mor", css: "--t-enerji", ramp: [[34, 12, 64], [86, 38, 148], [146, 84, 214], [204, 156, 250], [244, 228, 255]],
+      off: "__T_enerji_kapali__", on: "__T_enerji_acik__", onBlue: "__T_enerji_acik_mavi__" },
+    { key: "kale", name: "KALE", tone: "mavi", css: "--t-kale", ramp: [[14, 22, 70], [36, 70, 164], [74, 136, 232], [150, 204, 255], [228, 244, 255]],
+      off: "__T_kale_kapali__", on: "__T_kale_acik__", onBlue: "__T_kale_acik_mavi__" },
+    { key: "savas", name: "SAVAŞ", tone: "kırmızı", css: "--t-savas", ramp: [[64, 8, 20], [146, 28, 40], [222, 68, 64], [255, 146, 124], [255, 230, 222]],
+      off: "__T_savas_kapali__", on: "__T_savas_acik__", onBlue: "__T_savas_acik_mavi__" },
+    // Mana (eski Standart, oyun başında): aktifleşmez; yuva boş kalkan yuvası, TAB kulağı var, TAB'a basınca yalnız uyarı
+    { key: "mana", name: "MANA", tone: "boş kalkan yuvası, aktifleşmez", css: "--line-hi", inert: true, wide: true,
+      off: "__T_mana_bos__", on: "__T_mana_bos__", onBlue: "__T_mana_bos__" }
+  ];
+  // TAB'a basınca karakterin üstünde "MANA KALKANIN YOK" (oyundaki "MANA YETERSİZ" yüzen yazısı gibi: floating_text.gd
+  // m5x7 16 dünya = 32 ekran px, siyah 4 yön dış hat, 0,9 sn ömür, 12 ekran px yükselme). Karakter karesi aynı oyun görüntüsünden.
+  var MSG = "__MSG_UST__", CHAR_IMG = "__KARAKTER__", charImg = null;
+  var REG = { x: 585, y: 50, w: 220, h: 150 };   // taban kareleri bu bölgenin kırpımı (kırpım koordinatı)
+  var ZR = { x: 688, y: 132, w: 117, h: 62 };    // renkli kartların 4x yakın planı
+  var IN = { x0: 705, y0: 151, x1: 733, y1: 180 }; // yuvanın içi
+  var LX = 703, RX = 734, TY = 149, BY = 181;   // çerçeve bandının orta çizgisi
+  var BG = [15, 25, 43], WHITE = [255, 255, 255];
+  var path = [];
+
+  (function () {
+    var x, y;
+    for (x = LX; x <= RX; x++) path.push([x, TY, 0, -1]);
+    for (y = TY + 1; y <= BY; y++) path.push([RX, y, 1, 0]);
+    for (x = RX - 1; x >= LX; x--) path.push([x, BY, 0, 1]);
+    for (y = BY - 1; y > TY; y--) path.push([LX, y, -1, 0]);
+  })();
+
+  function px(ctx, x, y, c, a) {
+    if (a <= 0.004) return;
+    ctx.fillStyle = "rgba(" + (c[0] | 0) + "," + (c[1] | 0) + "," + (c[2] | 0) + "," + Math.min(1, a).toFixed(3) + ")";
+    ctx.fillRect(x, y, 1, 1);
+  }
+
+  // ikon pikselleri, çevresindeki iç pikseller ve çerçeve üzerindeki giriş/buluşma noktaları (her tür kendi ikonundan)
+  function makeSlot(onImg) {
+    var cv = document.createElement("canvas"); cv.width = 805; cv.height = 206;
+    var cx = cv.getContext("2d"); cx.drawImage(onImg, REG.x, REG.y);
+    var W = IN.x1 - IN.x0, H = IN.y1 - IN.y0, d = cx.getImageData(IN.x0, IN.y0, W, H).data;
+    var S = { icon: [], glow: [], top: 999, bot: -1 }, set = {};
+    for (var y = IN.y0; y < IN.y1; y++) for (var x = IN.x0; x < IN.x1; x++) {
+      var o = ((y - IN.y0) * W + (x - IN.x0)) * 4;
+      if (Math.abs(d[o] - BG[0]) + Math.abs(d[o + 1] - BG[1]) + Math.abs(d[o + 2] - BG[2]) > 30) {
+        S.icon.push([x, y]); set[x + "," + y] = 1;
+        if (y < S.top) S.top = y;
+        if (y > S.bot) S.bot = y;
+      }
+    }
+    for (var gy = IN.y0; gy < IN.y1; gy++) for (var gx = IN.x0; gx < IN.x1; gx++) {
+      if (set[gx + "," + gy]) continue;
+      var best = 99;
+      for (var n = 0; n < S.icon.length; n++) { var dd = Math.hypot(S.icon[n][0] - gx, S.icon[n][1] - gy); if (dd < best) best = dd; }
+      if (best <= 3.2) S.glow.push([gx, gy, best]);
+    }
+    var midY = Math.round((S.top + S.bot) / 2), midX = Math.round((LX + RX) / 2);
+    for (var k = 0; k < path.length; k++) {
+      var p = path[k];
+      if (p[2] === -1 && p[1] === midY) S.idxL = k;
+      if (p[2] === 1 && p[1] === midY) S.idxR = k;
+      if (p[3] === -1 && p[0] === midX) S.idxTop = k;
+      if (p[3] === 1 && p[0] === midX) S.idxBot = k;
+    }
+    return S;
+  }
+
+  // ---- katmanlar (C = türün renkleri: pale / mid / main)
+  function frameGlow(ctx, C, k, a) {
+    if (a <= 0.004) return;
+    var N = path.length, p = path[((k % N) + N) % N];
+    px(ctx, p[0], p[1], a > 0.6 ? WHITE : C.pale, a * 0.9);
+    px(ctx, p[0] + p[2], p[1] + p[3], C.pale, a * 0.55);
+    px(ctx, p[0] - p[2], p[1] - p[3], C.mid, a * 0.5);
+  }
+  function iconLight(ctx, S, C, a) { for (var n = 0; n < S.icon.length; n++) px(ctx, S.icon[n][0], S.icon[n][1], C.mid, a * 0.35); }
+  function iconHalo(ctx, S, C, a) {
+    for (var n = 0; n < S.glow.length; n++) {
+      var g = S.glow[n], f = g[2] <= 1.01 ? 0.5 : g[2] <= 2.01 ? 0.28 : 0.12;
+      px(ctx, g[0], g[1], g[2] <= 1.01 ? C.pale : g[2] <= 2.01 ? C.mid : C.main, a * f);
+    }
+  }
+  function walk(from, steps, dir) { var N = path.length; return (((from + dir * steps) % N) + N) % N; }
+  // enerji ikonun iki yanından çerçeveye girer, dört kol yukarı/aşağı koşup üst ve alt ortada buluşur
+  function fill(ctx, S, C, t0, t, dur, amp) {
+    var N = path.length;
+    var legs = [[S.idxL, 1, S.idxTop], [S.idxL, -1, S.idxBot], [S.idxR, -1, S.idxTop], [S.idxR, 1, S.idxBot]];
+    for (var l = 0; l < 4; l++) {
+      var L = legs[l], len = ((L[2] - L[0]) * L[1] + N) % N;
+      for (var s = 0; s <= len; s++) {
+        var age = t - (t0 + (s / len) * dur);
+        if (age < 0) break;
+        frameGlow(ctx, C, walk(L[0], s, L[1]), amp * (age < 0.06 ? 1 : Math.max(0, 1 - (age - 0.06) / 0.6)));
+      }
+    }
+    var meet = t - (t0 + dur);
+    if (meet >= 0 && meet < 0.45) {
+      var m = 1 - meet / 0.45;
+      [S.idxTop, S.idxBot].forEach(function (c) { for (var o = -3; o <= 3; o++) frameGlow(ctx, C, c + o, amp * m * (1 - Math.abs(o) / 4)); });
+    }
+  }
+  function k4(ctx, S, C, t, amp) {
+    var P = 2.1, cyc = Math.floor(t / P), ts = t - cyc * P, pulse = Math.max(0, 1 - ts / 0.4);
+    iconHalo(ctx, S, C, amp * (0.25 + 0.6 * pulse)); iconLight(ctx, S, C, amp * (0.2 + 0.55 * pulse));
+    fill(ctx, S, C, cyc * P + 0.12, t, 0.62, amp);
+    if (ts < 0.5) fill(ctx, S, C, (cyc - 1) * P + 0.12, t, 0.62, amp);
+  }
+
+  // ---- kartlar
+  var grid = document.getElementById("grid");
+  TYPES.forEach(function (T, n) {
+    T.zr = T.zr || ZR; T.zs = T.zs || 4;
+    var zw = T.zr.w * T.zs, zh = T.zr.h * T.zs;
+    var sec = document.createElement("section");
+    sec.className = "card" + (T.wide ? " wide" : ""); sec.setAttribute("aria-labelledby", "h-" + T.key);
+    sec.innerHTML = '<div class="head"><span class="chip" style="background:var(' + T.css + ')"></span><h2 id="h-' + T.key + '">' + T.name +
+      '</h2><span class="tone">' + T.tone + '</span></div><div class="views"><figure><canvas class="zoom" width="' + zw + '" height="' + zh +
+      '" style="width:' + zw + 'px" aria-label="' + T.name + ', ' + T.zs + 'x canlı önizleme"></canvas><figcaption>' + T.zs +
+      'x</figcaption></figure><figure><canvas class="real" width="' + REG.w + '" height="' + REG.h + '" aria-label="' +
+      T.name + ', gerçek boyut"></canvas><figcaption>gerçek boyut</figcaption></figure></div>';
+    grid.appendChild(sec);
+    T.zc = sec.querySelector("canvas.zoom").getContext("2d");
+    T.rc = sec.querySelector("canvas.real").getContext("2d");
+    T.zc.imageSmoothingEnabled = false; T.rc.imageSmoothingEnabled = false;
+    if (T.inert) {
+      var fig = document.createElement("figure");
+      fig.innerHTML = '<canvas class="char" width="480" height="320" style="width:480px" aria-label="Karakterin üstündeki uyarı, 2x"></canvas><figcaption>karakterin üstü, 2x</figcaption>';
+      sec.querySelector(".views").appendChild(fig);
+      T.cc = fig.querySelector("canvas").getContext("2d");
+      T.cc.imageSmoothingEnabled = false;
+      var note = document.createElement("p");
+      note.className = "tone";
+      note.textContent = "Oyun başındaki eski Standart kalkan, adı artık yalnız Mana. Aktifleşmez. Yuvası boş kalkan yuvası: kemer yok, silik bir kalkan işareti ve sönük halka var. TAB kulağı duruyor; TAB'a basınca karakterin üstünde \"MANA KALKANIN YOK\" yazısı çıkar, \"MANA YETERSİZ\" yazısıyla aynı biçimde. Dükkandan bir mana kalkanı alınınca yuva o türün ikonuna ve rengine geçer.";
+      sec.appendChild(note);
+    } else {
+      T.C = { main: T.ramp[2], mid: T.ramp[3], pale: T.ramp[4] };
+    }
+    T.phase = n * 0.53;
+  });
+
+  // ---- çalıştırma
+  var on = true, tr = 1, tChange = -10, paused = false, tPause = 0, tOffset = 0, tabBlue = false, msgT = -10, msgImg = null;
+  var work = document.createElement("canvas"); work.width = REG.w; work.height = REG.h;
+  var ctx = work.getContext("2d");
+  function now() { return (paused ? tPause : performance.now() / 1000) - tOffset; }
+  function frame() {
+    var t = now();
+    var dt = Math.min(0.05, t - (frame.last === undefined ? t : frame.last)); frame.last = t;
+    tr = Math.max(0, Math.min(1, tr + (on ? dt / 0.35 : -dt / 0.25)));
+    var since = t - tChange;
+    for (var v = 0; v < TYPES.length; v++) {
+      var T = TYPES[v];
+      if (!T.S) continue;
+      ctx.setTransform(1, 0, 0, 1, -REG.x, -REG.y);
+      ctx.globalCompositeOperation = "source-over"; ctx.globalAlpha = 1;
+      ctx.drawImage(T.imgOff, REG.x, REG.y);
+      if (T.inert) {
+        if (T.cc && charImg) {                 // karakter karesi + uyarı (floating_text.gd zamanlaması)
+          T.cc.globalAlpha = 1;
+          T.cc.drawImage(charImg, 0, 0, 480, 320);
+          var ms = t - msgT;
+          if (msgImg && ms >= 0 && ms < 0.9) {
+            var rise = Math.round(12 * Math.sin(Math.min(1, ms / 0.9) * Math.PI / 2));
+            var fo = 0.08 + 0.36;
+            T.cc.globalAlpha = ms < 0.08 ? ms / 0.08 : ms < fo ? 1 : Math.cos((ms - fo) / 0.54 * Math.PI / 2);
+            T.cc.drawImage(msgImg, (120 - Math.round(msgImg.width / 2)) * 2, (33 - rise) * 2, msgImg.width * 2, msgImg.height * 2);
+            T.cc.globalAlpha = 1;
+          }
+        }
+        ctx.setTransform(1, 0, 0, 1, 0, 0);
+        T.zc.drawImage(work, T.zr.x - REG.x, T.zr.y - REG.y, T.zr.w, T.zr.h, 0, 0, T.zr.w * T.zs, T.zr.h * T.zs);
+        T.rc.drawImage(work, 0, 0);
+        continue;
+      }
+      if (tr > 0) { ctx.globalAlpha = tr; ctx.drawImage(tabBlue ? T.imgOnBlue : T.imgOn, REG.x, REG.y); ctx.globalAlpha = 1; }
+      ctx.globalCompositeOperation = "lighter";
+      if (on && since < 1.0) { iconLight(ctx, T.S, T.C, Math.max(0, 1 - since / 0.5) * 2); fill(ctx, T.S, T.C, tChange + 0.05, t, 0.3, 1); }
+      if (tr > 0 && (!on || since > 0.45)) k4(ctx, T.S, T.C, t + T.phase, on ? Math.min(1, (since - 0.45) / 0.4) * tr : tr);
+      ctx.globalCompositeOperation = "source-over";
+      ctx.setTransform(1, 0, 0, 1, 0, 0);
+      T.zc.drawImage(work, T.zr.x - REG.x, T.zr.y - REG.y, T.zr.w, T.zr.h, 0, 0, T.zr.w * T.zs, T.zr.h * T.zs);
+      T.rc.drawImage(work, 0, 0);
+    }
+    if (!paused) requestAnimationFrame(frame);
+  }
+  function redrawIfPaused() { if (paused) frame(); }
+  function setOn(v) {
+    on = v; tChange = now(); msgT = paused ? tPause - tOffset - 0.3 : tChange;
+    document.body.classList.toggle("on", on);
+    document.getElementById("tabkey").setAttribute("aria-pressed", on ? "true" : "false");
+    document.getElementById("state").textContent = on ? "AÇIK" : "KAPALI";
+    if (paused) { tr = on ? 1 : 0; tChange = -10; frame(); }
+  }
+  function setPaused(v) {
+    if (v === paused) return;
+    if (v) { tPause = performance.now() / 1000; paused = true; }
+    else { tOffset += performance.now() / 1000 - tPause; paused = false; frame.last = undefined; requestAnimationFrame(frame); }
+    document.getElementById("pause").textContent = paused ? "Oynat" : "Durdur";
+  }
+  function setTabBlue(v) {
+    tabBlue = v;
+    document.getElementById("tabBlue").setAttribute("aria-pressed", v ? "true" : "false");
+    document.getElementById("tabType").setAttribute("aria-pressed", v ? "false" : "true");
+    redrawIfPaused();
+  }
+
+  function load(src) { return new Promise(function (res) { var im = new Image(); im.onload = function () { res(im); }; im.src = "data:image/png;base64," + src; }); }
+  Promise.all(TYPES.map(function (T) {
+    return Promise.all([load(T.off), load(T.on), load(T.onBlue)]).then(function (ims) {
+      T.imgOff = ims[0]; T.imgOn = ims[1]; T.imgOnBlue = ims[2]; T.S = makeSlot(ims[1]);
+    });
+  }).concat([load(MSG).then(function (im) { msgImg = im; }), load(CHAR_IMG).then(function (im) { charImg = im; })])).then(function () {
+    document.body.classList.add("on");
+    var reduce = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    if (reduce) { paused = true; tPause = 1.0; document.getElementById("pause").textContent = "Oynat"; frame(); }
+    else requestAnimationFrame(frame);
+  });
+
+  document.getElementById("tabkey").addEventListener("click", function () { setOn(!on); });
+  document.getElementById("pause").addEventListener("click", function () { setPaused(!paused); });
+  document.getElementById("tabType").addEventListener("click", function () { setTabBlue(false); });
+  document.getElementById("tabBlue").addEventListener("click", function () { setTabBlue(true); });
+  document.addEventListener("keydown", function (e) {
+    if (e.key === "Tab" && !e.shiftKey && !e.altKey && !e.ctrlKey && !e.metaKey) { e.preventDefault(); setOn(!on); }
+  });
+})();
+</script>

@@ -51,14 +51,17 @@ void fragment() {
 
 
 ## main.gd _ready'de Harita düğümüyle çağrılır. Doku yoksa (henüz pişirilmemiş) sessizce hiçbir şey yapmaz.
-static func attach(harita: Node) -> Sprite2D:
-	if not ShadowsFlag.map: ## madde 484: harita gölgeleri kapalı
+## map_texture (madde 823): haritaya ÖZEL doku (map_profiles.gd "harita_golgesi", Dört Köşe adası) - verilirse genel bayraktan bağımsız AÇIK;
+## boşsa eski yol: shadows_flag.map (madde 484: kapalı) + ana haritanın dokusu.
+static func attach(harita: Node, map_texture: String = "") -> Sprite2D:
+	var tex_path: String = map_texture if map_texture != "" else TEXTURE_PATH
+	if map_texture == "" and not ShadowsFlag.map: ## madde 484: harita gölgeleri kapalı
 		return null
-	if harita == null or not ResourceLoader.exists(TEXTURE_PATH) or harita.get_node_or_null(NODE_NAME) != null:
+	if harita == null or not ResourceLoader.exists(tex_path) or harita.get_node_or_null(NODE_NAME) != null:
 		return null
 	var spr := Sprite2D.new()
 	spr.name = NODE_NAME
-	spr.texture = load(TEXTURE_PATH) as Texture2D
+	spr.texture = load(tex_path) as Texture2D
 	spr.centered = false
 	spr.position = Vector2.ZERO ## kayma shader'da (sola uzatma, bkz. SUN_SHIFT_X)
 	spr.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST

@@ -1,0 +1,1662 @@
+[
+ {
+  "id": "arcane_skull_bounce",
+  "dosya": "fx_arcane_skull_bounce.tscn",
+  "grup": "Büyücü",
+  "karisik": true,
+  "kullanim": [
+   "network_manager.gd broadcast_player_vfx",
+   "player.gd _spawn_arcane_bounce_fx"
+  ],
+  "varsayilan": "onay",
+  "kucuk": false
+ },
+ {
+  "id": "assasin_dash",
+  "dosya": "fx_assasin_dash.tscn",
+  "grup": "Assasin",
+  "karisik": true,
+  "kullanim": [
+   "player.gd _assasin_dash2_execute",
+   "player.gd _skill_assasin_dash"
+  ],
+  "varsayilan": "onay",
+  "kucuk": false
+ },
+ {
+  "id": "assasin_shadow_hit",
+  "dosya": "fx_assasin_shadow_hit.tscn",
+  "grup": "Assasin",
+  "karisik": false,
+  "kullanim": [
+   "player.gd _assasin_dash2_execute",
+   "network_manager.gd broadcast_weapon_attack",
+   "player.gd _spawn_assasin_dash_hit_fx"
+  ],
+  "varsayilan": "onay",
+  "kucuk": false
+ },
+ {
+  "id": "assasin_slash",
+  "dosya": "fx_assasin_slash.tscn",
+  "grup": "Assasin",
+  "karisik": false,
+  "kullanim": [
+   "network_manager.gd broadcast_weapon_attack",
+   "player.gd _assasin_dash2_execute",
+   "player.gd _skill_assasin_dash"
+  ],
+  "varsayilan": "onay",
+  "kucuk": false
+ },
+ {
+  "id": "assasin_stealth",
+  "dosya": "fx_assasin_stealth.tscn",
+  "grup": "Assasin",
+  "karisik": false,
+  "kullanim": [
+   "player.gd _skill_invisibility"
+  ],
+  "varsayilan": "red",
+  "kucuk": false
+ },
+ {
+  "id": "blood_splatter",
+  "dosya": "fx_blood_splatter.tscn",
+  "grup": "Genel",
+  "karisik": false,
+  "kullanim": [
+   "player.gd take_damage"
+  ],
+  "varsayilan": "red",
+  "kucuk": false
+ },
+ {
+  "id": "burn_status",
+  "dosya": "fx_burn_status.tscn",
+  "grup": "Durum efektleri",
+  "karisik": false,
+  "kullanim": [
+   "enemy.gd _spawn_burn_status_fx",
+   "enemy.gd apply_burn"
+  ],
+  "varsayilan": "onay",
+  "kucuk": false
+ },
+ {
+  "id": "buyucu_fastfire",
+  "dosya": "fx_buyucu_fastfire.tscn",
+  "grup": "Büyücü",
+  "karisik": false,
+  "kullanim": [
+   "player.gd _skill_haste"
+  ],
+  "varsayilan": "onay",
+  "kucuk": false
+ },
+ {
+  "id": "buyucu_meteor_channel",
+  "dosya": "fx_buyucu_meteor_channel.tscn",
+  "grup": "Büyücü",
+  "karisik": false,
+  "kullanim": [
+   "player.gd _skill_buyucu_meteor"
+  ],
+  "varsayilan": "onay",
+  "kucuk": false
+ },
+ {
+  "id": "buyucu_surge_wave",
+  "dosya": "fx_buyucu_surge_wave.tscn",
+  "grup": "Büyücü",
+  "karisik": false,
+  "kullanim": [
+   "player.gd _evo_scene"
+  ],
+  "varsayilan": "onay",
+  "kucuk": false
+ },
+ {
+  "id": "buyucu_tornado",
+  "dosya": "fx_buyucu_tornado.tscn",
+  "grup": "Büyücü",
+  "karisik": false,
+  "kullanim": [
+   "player.gd _skill_buyucu_tornado"
+  ],
+  "varsayilan": "onay",
+  "kucuk": false
+ },
+ {
+  "id": "buyucu_tornado_cast",
+  "dosya": "fx_buyucu_tornado_cast.tscn",
+  "grup": "Büyücü",
+  "karisik": false,
+  "kullanim": [
+   "player.gd _skill_buyucu_tornado"
+  ],
+  "varsayilan": "onay",
+  "kucuk": false
+ },
+ {
+  "id": "buyucu_tornado_hit",
+  "dosya": "fx_buyucu_tornado_hit.tscn",
+  "grup": "Büyücü",
+  "karisik": false,
+  "kullanim": [
+   "fx_buyucu_tornado.gd _spawn_hit_fx",
+   "mizrak_thrust_math.gd _append_throw",
+   "mizrak_thrust_math.gd schedule_hit_stars"
+  ],
+  "varsayilan": "onay",
+  "kucuk": false
+ },
+ {
+  "id": "crossbow_muzzle",
+  "dosya": "fx_crossbow_muzzle.tscn",
+  "grup": "Silahlar",
+  "karisik": false,
+  "kullanim": [],
+  "varsayilan": "onay",
+  "kucuk": true
+ },
+ {
+  "id": "dagger_stab",
+  "dosya": "fx_dagger_stab.tscn",
+  "grup": "Silahlar",
+  "karisik": false,
+  "kullanim": [
+   "dagger_stab_math.gd spawn_fx"
+  ],
+  "varsayilan": "onay",
+  "kucuk": false
+ },
+ {
+  "id": "death",
+  "dosya": "fx_death.tscn",
+  "grup": "Genel",
+  "karisik": false,
+  "kullanim": [
+   "player.gd _update_death_status_fx",
+   "remote_player.gd _update_death_status_fx"
+  ],
+  "varsayilan": "red",
+  "kucuk": false
+ },
+ {
+  "id": "enemy_burn_status",
+  "dosya": "fx_enemy_burn_status.tscn",
+  "grup": "Durum efektleri",
+  "karisik": false,
+  "kullanim": [
+   "player.gd apply_enemy_burn"
+  ],
+  "varsayilan": "onay",
+  "kucuk": false
+ },
+ {
+  "id": "evo_assasin_empower",
+  "dosya": "fx_evo_assasin_empower.tscn",
+  "grup": "Assasin",
+  "karisik": false,
+  "kullanim": [
+   "player.gd _evo_scene"
+  ],
+  "varsayilan": "onay",
+  "kucuk": false
+ },
+ {
+  "id": "evo_assasin_evade",
+  "dosya": "fx_evo_assasin_evade.tscn",
+  "grup": "Assasin",
+  "karisik": false,
+  "kullanim": [
+   "player.gd _evo_scene"
+  ],
+  "varsayilan": "onay",
+  "kucuk": false
+ },
+ {
+  "id": "evo_bat_swoop",
+  "dosya": "fx_evo_bat_swoop.tscn",
+  "grup": "Evrimler",
+  "karisik": false,
+  "kullanim": [
+   "player.gd _evo_scene"
+  ],
+  "varsayilan": "onay",
+  "kucuk": false
+ },
+ {
+  "id": "evo_blood_burst",
+  "dosya": "fx_evo_blood_burst.tscn",
+  "grup": "Evrimler",
+  "karisik": false,
+  "kullanim": [
+   "player.gd _evo_scene"
+  ],
+  "varsayilan": "red",
+  "kucuk": false
+ },
+ {
+  "id": "evo_blood_shield",
+  "dosya": "fx_evo_blood_shield.tscn",
+  "grup": "Evrimler",
+  "karisik": false,
+  "kullanim": [
+   "player.gd _evo_scene"
+  ],
+  "varsayilan": "red",
+  "kucuk": false
+ },
+ {
+  "id": "evo_buyucu_enchant",
+  "dosya": "fx_evo_buyucu_enchant.tscn",
+  "grup": "Büyücü",
+  "karisik": false,
+  "kullanim": [
+   "player.gd _evo_scene"
+  ],
+  "varsayilan": "onay",
+  "kucuk": false
+ },
+ {
+  "id": "evo_cooldown_reset",
+  "dosya": "fx_evo_cooldown_reset.tscn",
+  "grup": "Evrimler",
+  "karisik": false,
+  "kullanim": [
+   "player.gd _evo_scene"
+  ],
+  "varsayilan": "onay",
+  "kucuk": false
+ },
+ {
+  "id": "evo_curse_burst",
+  "dosya": "fx_evo_curse_burst.tscn",
+  "grup": "Evrimler",
+  "karisik": false,
+  "kullanim": [
+   "player.gd _evo_scene"
+  ],
+  "varsayilan": "onay",
+  "kucuk": false
+ },
+ {
+  "id": "evo_gain",
+  "dosya": "fx_evo_gain.tscn",
+  "grup": "Evrimler",
+  "karisik": false,
+  "kullanim": [
+   "player.gd _evo_scene"
+  ],
+  "varsayilan": "onay",
+  "kucuk": false
+ },
+ {
+  "id": "evo_heal_pulse",
+  "dosya": "fx_evo_heal_pulse.tscn",
+  "grup": "Evrimler",
+  "karisik": false,
+  "kullanim": [
+   "player.gd _evo_scene"
+  ],
+  "varsayilan": "onay",
+  "kucuk": false
+ },
+ {
+  "id": "evo_hole_burst",
+  "dosya": "fx_evo_hole_burst.tscn",
+  "grup": "Evrimler",
+  "karisik": false,
+  "kullanim": [
+   "player.gd _evo_scene"
+  ],
+  "varsayilan": "onay",
+  "kucuk": false
+ },
+ {
+  "id": "evo_kunai_hit",
+  "dosya": "fx_evo_kunai_hit.tscn",
+  "grup": "Evrimler",
+  "karisik": false,
+  "kullanim": [
+   "player.gd _evo_scene"
+  ],
+  "varsayilan": "onay",
+  "kucuk": false
+ },
+ {
+  "id": "evo_mine_pop",
+  "dosya": "fx_evo_mine_pop.tscn",
+  "grup": "Evrimler",
+  "karisik": false,
+  "kullanim": [
+   "evo_area.gd _pop"
+  ],
+  "varsayilan": "onay",
+  "kucuk": false
+ },
+ {
+  "id": "evo_reflect_spark",
+  "dosya": "fx_evo_reflect_spark.tscn",
+  "grup": "Evrimler",
+  "karisik": false,
+  "kullanim": [
+   "player.gd _evo_scene"
+  ],
+  "varsayilan": "onay",
+  "kucuk": false
+ },
+ {
+  "id": "evo_retribution",
+  "dosya": "fx_evo_retribution.tscn",
+  "grup": "Evrimler",
+  "karisik": false,
+  "kullanim": [
+   "player.gd _evo_scene"
+  ],
+  "varsayilan": "onay",
+  "kucuk": false
+ },
+ {
+  "id": "evo_shadow_puff",
+  "dosya": "fx_evo_shadow_puff.tscn",
+  "grup": "Evrimler",
+  "karisik": false,
+  "kullanim": [
+   "evo_area.gd _pop",
+   "player.gd _evo_scene"
+  ],
+  "varsayilan": "red",
+  "kucuk": false
+ },
+ {
+  "id": "evo_shield_refill",
+  "dosya": "fx_evo_shield_refill.tscn",
+  "grup": "Evrimler",
+  "karisik": false,
+  "kullanim": [
+   "player.gd _evo_scene"
+  ],
+  "varsayilan": "onay",
+  "kucuk": false
+ },
+ {
+  "id": "evo_shockwave",
+  "dosya": "fx_evo_shockwave.tscn",
+  "grup": "Evrimler",
+  "karisik": false,
+  "kullanim": [
+   "player.gd _evo_scene"
+  ],
+  "varsayilan": "onay",
+  "kucuk": false
+ },
+ {
+  "id": "evo_spin_spark",
+  "dosya": "fx_evo_spin_spark.tscn",
+  "grup": "Evrimler",
+  "karisik": false,
+  "kullanim": [
+   "player.gd _evo_scene"
+  ],
+  "varsayilan": "onay",
+  "kucuk": false
+ },
+ {
+  "id": "evo_talon_block",
+  "dosya": "fx_evo_talon_block.tscn",
+  "grup": "Talon",
+  "karisik": false,
+  "kullanim": [
+   "enemy_projectile.gd _spawn_ward_block",
+   "kalkan_guard.gd _spawn_spark"
+  ],
+  "varsayilan": "onay",
+  "kucuk": false
+ },
+ {
+  "id": "evo_talon_ward",
+  "dosya": "fx_evo_talon_ward.tscn",
+  "grup": "Talon",
+  "karisik": false,
+  "kullanim": [
+   "player.gd _evo_scene"
+  ],
+  "varsayilan": "onay",
+  "kucuk": false
+ },
+ {
+  "id": "evo_vanish",
+  "dosya": "fx_evo_vanish.tscn",
+  "grup": "Evrimler",
+  "karisik": false,
+  "kullanim": [
+   "player.gd _evo_scene"
+  ],
+  "varsayilan": "red",
+  "kucuk": false
+ },
+ {
+  "id": "fire_impact",
+  "dosya": "fx_fire_impact.tscn",
+  "grup": "Silahlar",
+  "karisik": false,
+  "kullanim": [],
+  "varsayilan": "onay",
+  "kucuk": false
+ },
+ {
+  "id": "fisek_impact",
+  "dosya": "fx_fisek_impact.tscn",
+  "grup": "Silahlar",
+  "karisik": false,
+  "kullanim": [],
+  "varsayilan": "onay",
+  "kucuk": false
+ },
+ {
+  "id": "frost_nova_burst",
+  "dosya": "fx_frost_nova_burst.tscn",
+  "grup": "Genel",
+  "karisik": true,
+  "kullanim": [
+   "player.gd _buyucu_nova_release"
+  ],
+  "varsayilan": "onay",
+  "kucuk": false
+ },
+ {
+  "id": "hadime_black_hole",
+  "dosya": "fx_hadime_black_hole.tscn",
+  "grup": "Hadime",
+  "karisik": false,
+  "kullanim": [
+   "hadime_math.gd spawn_black_hole",
+   "hadime_math.gd spawn_fx"
+  ],
+  "varsayilan": "onay",
+  "kucuk": false
+ },
+ {
+  "id": "hadime_curse",
+  "dosya": "fx_hadime_curse.tscn",
+  "grup": "Hadime",
+  "karisik": false,
+  "kullanim": [
+   "hadime_math.gd spawn_fx",
+   "hadime_math.gd remove_corpse"
+  ],
+  "varsayilan": "onay",
+  "kucuk": false
+ },
+ {
+  "id": "hadime_curse_impact",
+  "dosya": "fx_hadime_curse_impact.tscn",
+  "grup": "Hadime",
+  "karisik": false,
+  "kullanim": [
+   "fx_hadime_curse.gd _land"
+  ],
+  "varsayilan": "onay",
+  "kucuk": false
+ },
+ {
+  "id": "hadime_curse_launch",
+  "dosya": "fx_hadime_curse_launch.tscn",
+  "grup": "Hadime",
+  "karisik": false,
+  "kullanim": [
+   "fx_hadime_curse.gd setup"
+  ],
+  "varsayilan": "onay",
+  "kucuk": false
+ },
+ {
+  "id": "hadime_curse_mote",
+  "dosya": "fx_hadime_curse_mote.tscn",
+  "grup": "Hadime",
+  "karisik": false,
+  "kullanim": [
+   "fx_hadime_curse.gd _process"
+  ],
+  "varsayilan": "onay",
+  "kucuk": false
+ },
+ {
+  "id": "hadime_levitate",
+  "dosya": "fx_hadime_levitate.tscn",
+  "grup": "Hadime",
+  "karisik": false,
+  "kullanim": [
+   "hadime_math.gd set_levitate_fx"
+  ],
+  "varsayilan": "onay",
+  "kucuk": false
+ },
+ {
+  "id": "hadime_nightmare",
+  "dosya": "fx_hadime_nightmare.tscn",
+  "grup": "Hadime",
+  "karisik": false,
+  "kullanim": [
+   "hadime_math.gd set_nightmare_aura"
+  ],
+  "varsayilan": "onay",
+  "kucuk": false
+ },
+ {
+  "id": "hadime_nightmare_burst",
+  "dosya": "fx_hadime_nightmare_burst.tscn",
+  "grup": "Hadime",
+  "karisik": false,
+  "kullanim": [
+   "player.gd _skill_hadime_nightmare"
+  ],
+  "varsayilan": "onay",
+  "kucuk": false
+ },
+ {
+  "id": "hit_big_burst",
+  "dosya": "fx_hit_big_burst.tscn",
+  "grup": "Silahlar",
+  "karisik": false,
+  "kullanim": [
+   "firework_projectile.gd _spawn_impact"
+  ],
+  "varsayilan": "onay",
+  "kucuk": true
+ },
+ {
+  "id": "hit_bullet_burst",
+  "dosya": "fx_hit_bullet_burst.tscn",
+  "grup": "Silahlar",
+  "karisik": false,
+  "kullanim": [],
+  "varsayilan": "onay",
+  "kucuk": true
+ },
+ {
+  "id": "hit_kabarcik",
+  "dosya": "fx_hit_kabarcik.tscn",
+  "grup": "Silahlar",
+  "karisik": false,
+  "kullanim": [
+   "poison_drip_fx.gd _process"
+  ],
+  "varsayilan": "onay",
+  "kucuk": true
+ },
+ {
+  "id": "hit_mini_spark",
+  "dosya": "fx_hit_mini_spark.tscn",
+  "grup": "Silahlar",
+  "karisik": false,
+  "kullanim": [
+   "golem_pet.gd _land_attack_hit",
+   "skeleton_pet.gd _process_attack"
+  ],
+  "varsayilan": "onay",
+  "kucuk": true
+ },
+ {
+  "id": "hit_purple_burst",
+  "dosya": "fx_hit_purple_burst.tscn",
+  "grup": "Silahlar",
+  "karisik": false,
+  "kullanim": [],
+  "varsayilan": "onay",
+  "kucuk": true
+ },
+ {
+  "id": "hit_slash_streak",
+  "dosya": "fx_hit_slash_streak.tscn",
+  "grup": "Silahlar",
+  "karisik": false,
+  "kullanim": [
+   "weapon.gd _player_flag",
+   "weapon.gd _salvo_melee_contact"
+  ],
+  "varsayilan": "onay",
+  "kucuk": true
+ },
+ {
+  "id": "hit_tabanca_combo",
+  "dosya": "fx_hit_tabanca_combo.tscn",
+  "grup": "Silahlar",
+  "karisik": false,
+  "kullanim": [],
+  "varsayilan": "onay",
+  "kucuk": true
+ },
+ {
+  "id": "hit_void_crack",
+  "dosya": "fx_hit_void_crack.tscn",
+  "grup": "Silahlar",
+  "karisik": false,
+  "kullanim": [],
+  "varsayilan": "onay",
+  "kucuk": true
+ },
+ {
+  "id": "ice_impact",
+  "dosya": "fx_ice_impact.tscn",
+  "grup": "Silahlar",
+  "karisik": false,
+  "kullanim": [],
+  "varsayilan": "onay",
+  "kucuk": false
+ },
+ {
+  "id": "item_aegis",
+  "dosya": "fx_item_aegis.tscn",
+  "grup": "Ruhani / eşya",
+  "karisik": false,
+  "kullanim": [],
+  "varsayilan": "onay",
+  "kucuk": false
+ },
+ {
+  "id": "item_azrail_mark",
+  "dosya": "fx_item_azrail_mark.tscn",
+  "grup": "Ruhani / eşya",
+  "karisik": false,
+  "kullanim": [
+   "weapon.gd _item_first_hit"
+  ],
+  "varsayilan": "onay",
+  "kucuk": false
+ },
+ {
+  "id": "item_blood_shield",
+  "dosya": "fx_item_blood_shield.tscn",
+  "grup": "Ruhani / eşya",
+  "karisik": false,
+  "kullanim": [],
+  "varsayilan": "onay",
+  "kucuk": false
+ },
+ {
+  "id": "item_crimson_harvest",
+  "dosya": "fx_item_crimson_harvest.tscn",
+  "grup": "Ruhani / eşya",
+  "karisik": false,
+  "kullanim": [],
+  "varsayilan": "red",
+  "kucuk": false
+ },
+ {
+  "id": "item_kings_chalice",
+  "dosya": "fx_item_kings_chalice.tscn",
+  "grup": "Ruhani / eşya",
+  "karisik": false,
+  "kullanim": [],
+  "varsayilan": "onay",
+  "kucuk": false
+ },
+ {
+  "id": "item_light_guard",
+  "dosya": "fx_item_light_guard.tscn",
+  "grup": "Ruhani / eşya",
+  "karisik": false,
+  "kullanim": [],
+  "varsayilan": "onay",
+  "kucuk": false
+ },
+ {
+  "id": "item_phoenix",
+  "dosya": "fx_item_phoenix.tscn",
+  "grup": "Ruhani / eşya",
+  "karisik": false,
+  "kullanim": [],
+  "varsayilan": "onay",
+  "kucuk": false
+ },
+ {
+  "id": "kalkan_ring",
+  "dosya": "fx_kalkan_ring.tscn",
+  "grup": "Şovalye",
+  "karisik": false,
+  "kullanim": [
+   "kalkan_bash_math.gd spawn_rings"
+  ],
+  "varsayilan": "onay",
+  "kucuk": false
+ },
+ {
+  "id": "kalkan_wall",
+  "dosya": "fx_kalkan_wall.tscn",
+  "grup": "Şovalye",
+  "karisik": false,
+  "kullanim": [
+   "kalkan_bash_math.gd spawn_ghosts"
+  ],
+  "varsayilan": "onay",
+  "kucuk": false
+ },
+ {
+  "id": "kalkan_yenileme",
+  "dosya": "fx_kalkan_yenileme.tscn",
+  "grup": "Şovalye",
+  "karisik": false,
+  "kullanim": [
+   "player.gd _skill_kalkan_yenileme"
+  ],
+  "varsayilan": "onay",
+  "kucuk": false
+ },
+ {
+  "id": "korsan_explosion",
+  "dosya": "fx_korsan_explosion.tscn",
+  "grup": "Korsan",
+  "karisik": false,
+  "kullanim": [
+   "enchant_fx.gd spawn",
+   "fx_korsan_strike.gd _process",
+   "korsan_bomb.gd _spawn_explosion_fx",
+   "player.gd _skill_korsan_detonate_all"
+  ],
+  "varsayilan": "onay",
+  "kucuk": false
+ },
+ {
+  "id": "korsan_puff_dust",
+  "dosya": "fx_korsan_puff_dust.tscn",
+  "grup": "Korsan",
+  "karisik": false,
+  "kullanim": [
+   "player.gd _spawn_korsan_bombardment_strike_fx"
+  ],
+  "varsayilan": "red",
+  "kucuk": false
+ },
+ {
+  "id": "korsan_puff_smoke",
+  "dosya": "fx_korsan_puff_smoke.tscn",
+  "grup": "Korsan",
+  "karisik": false,
+  "kullanim": [
+   "player.gd _spawn_korsan_bombardment_strike_fx"
+  ],
+  "varsayilan": "red",
+  "kucuk": false
+ },
+ {
+  "id": "korsan_puff_spark",
+  "dosya": "fx_korsan_puff_spark.tscn",
+  "grup": "Korsan",
+  "karisik": false,
+  "kullanim": [
+   "player.gd _spawn_korsan_bombardment_strike_fx"
+  ],
+  "varsayilan": "onay",
+  "kucuk": false
+ },
+ {
+  "id": "korsan_strike",
+  "dosya": "fx_korsan_strike.tscn",
+  "grup": "Korsan",
+  "karisik": false,
+  "kullanim": [
+   "player.gd _spawn_korsan_bombardment_strike_fx"
+  ],
+  "varsayilan": "onay",
+  "kucuk": false
+ },
+ {
+  "id": "korsan_zone",
+  "dosya": "fx_korsan_zone.tscn",
+  "grup": "Korsan",
+  "karisik": false,
+  "kullanim": [
+   "player.gd _skill_korsan_bombardment"
+  ],
+  "varsayilan": "onay",
+  "kucuk": false
+ },
+ {
+  "id": "lightning_beam",
+  "dosya": "fx_lightning_beam.tscn",
+  "grup": "Matthew",
+  "karisik": true,
+  "kullanim": [
+   "mission_player_copy.gd attack_info",
+   "remote_player.gd _start_beam_vfx",
+   "weapon.gd _process_continuous_beam"
+  ],
+  "varsayilan": "onay",
+  "kucuk": false
+ },
+ {
+  "id": "lightning_chain",
+  "dosya": "fx_lightning_chain.tscn",
+  "grup": "Matthew",
+  "karisik": true,
+  "kullanim": [
+   "enchant_fx.gd spawn",
+   "network_manager.gd broadcast_player_vfx",
+   "weapon.gd _spawn_chain_lightning_fx",
+   "player.gd _buyucu_arcane_flight_time"
+  ],
+  "varsayilan": "onay",
+  "kucuk": false
+ },
+ {
+  "id": "mage_swap",
+  "dosya": "fx_mage_swap.tscn",
+  "grup": "Büyücü",
+  "karisik": false,
+  "kullanim": [
+   "player.gd _skill_buyucu_switch_variation"
+  ],
+  "varsayilan": "onay",
+  "kucuk": false
+ },
+ {
+  "id": "makineli_muzzle",
+  "dosya": "fx_makineli_muzzle.tscn",
+  "grup": "Silahlar",
+  "karisik": false,
+  "kullanim": [],
+  "varsayilan": "onay",
+  "kucuk": true
+ },
+ {
+  "id": "matthew_claw_slash",
+  "dosya": "fx_matthew_claw_slash.tscn",
+  "grup": "Matthew",
+  "karisik": true,
+  "kullanim": [
+   "player.gd _spawn_matthew_claw_hit_fx",
+   "player.gd _matthew_fox_end_dash",
+   "player_pet.gd _spawn_claw_slash_at",
+   "player_pet.gd _spawn_slash_fx"
+  ],
+  "varsayilan": "onay",
+  "kucuk": false
+ },
+ {
+  "id": "matthew_explosion",
+  "dosya": "fx_matthew_explosion.tscn",
+  "grup": "Matthew",
+  "karisik": false,
+  "kullanim": [],
+  "varsayilan": "onay",
+  "kucuk": false
+ },
+ {
+  "id": "matthew_fox_afterimage",
+  "dosya": "fx_matthew_fox_afterimage.tscn",
+  "grup": "Matthew",
+  "karisik": false,
+  "kullanim": [
+   "player_pet.gd _spawn_afterimage"
+  ],
+  "varsayilan": "onay",
+  "kucuk": false
+ },
+ {
+  "id": "matthew_fox_shield",
+  "dosya": "fx_matthew_fox_shield.tscn",
+  "grup": "Matthew",
+  "karisik": false,
+  "kullanim": [],
+  "varsayilan": "onay",
+  "kucuk": false
+ },
+ {
+  "id": "matthew_fox_strike",
+  "dosya": "fx_matthew_fox_strike.tscn",
+  "grup": "Matthew",
+  "karisik": true,
+  "kullanim": [
+   "player.gd _skill_matthew_fox_strike"
+  ],
+  "varsayilan": "onay",
+  "kucuk": false
+ },
+ {
+  "id": "matthew_sacrifice",
+  "dosya": "fx_matthew_sacrifice.tscn",
+  "grup": "Matthew",
+  "karisik": false,
+  "kullanim": [],
+  "varsayilan": "onay",
+  "kucuk": false
+ },
+ {
+  "id": "melek_ascend",
+  "dosya": "fx_melek_ascend.tscn",
+  "grup": "Melek",
+  "karisik": false,
+  "kullanim": [
+   "player.gd _skill_melek_fear",
+   "wade_fx.gd is_airborne"
+  ],
+  "varsayilan": "onay",
+  "kucuk": false
+ },
+ {
+  "id": "melek_halo",
+  "dosya": "fx_melek_halo.tscn",
+  "grup": "Melek",
+  "karisik": true,
+  "kullanim": [
+   "player.gd _cancel_active_skill3_early",
+   "player.gd _skill_heal",
+   "player.gd _skill_kalkan_yenileme"
+  ],
+  "varsayilan": "onay",
+  "kucuk": false
+ },
+ {
+  "id": "melek_heal_aura",
+  "dosya": "fx_melek_heal_aura.tscn",
+  "grup": "Melek",
+  "karisik": false,
+  "kullanim": [],
+  "varsayilan": "onay",
+  "kucuk": false
+ },
+ {
+  "id": "melek_holy",
+  "dosya": "fx_melek_holy.tscn",
+  "grup": "Melek",
+  "karisik": false,
+  "kullanim": [
+   "player.gd _skill_melek_fear",
+   "player.gd start_ally_aura_fx",
+   "remote_player.gd start_ally_aura_fx"
+  ],
+  "varsayilan": "onay",
+  "kucuk": false
+ },
+ {
+  "id": "melek_shield_aura",
+  "dosya": "fx_melek_shield_aura.tscn",
+  "grup": "Melek",
+  "karisik": false,
+  "kullanim": [],
+  "varsayilan": "onay",
+  "kucuk": false
+ },
+ {
+  "id": "mizrak_end",
+  "dosya": "fx_mizrak_end.tscn",
+  "grup": "Silahlar",
+  "karisik": false,
+  "kullanim": [
+   "mizrak_thrust_math.gd _append_throw"
+  ],
+  "varsayilan": "onay",
+  "kucuk": false
+ },
+ {
+  "id": "mizrak_hit",
+  "dosya": "fx_mizrak_hit.tscn",
+  "grup": "Silahlar",
+  "karisik": false,
+  "kullanim": [
+   "fx_buyucu_tornado.gd _spawn_hit_fx",
+   "mizrak_thrust_math.gd _append_throw",
+   "mizrak_thrust_math.gd schedule_hit_stars"
+  ],
+  "varsayilan": "onay",
+  "kucuk": true
+ },
+ {
+  "id": "mizrak_line",
+  "dosya": "fx_mizrak_line.tscn",
+  "grup": "Silahlar",
+  "karisik": false,
+  "kullanim": [
+   "mizrak_thrust_math.gd play"
+  ],
+  "varsayilan": "onay",
+  "kucuk": false
+ },
+ {
+  "id": "namlu_kabarcik",
+  "dosya": "fx_namlu_kabarcik.tscn",
+  "grup": "Silahlar",
+  "karisik": false,
+  "kullanim": [],
+  "varsayilan": "onay",
+  "kucuk": true
+ },
+ {
+  "id": "namlu_kaos",
+  "dosya": "fx_namlu_kaos.tscn",
+  "grup": "Silahlar",
+  "karisik": false,
+  "kullanim": [],
+  "varsayilan": "onay",
+  "kucuk": true
+ },
+ {
+  "id": "necro_summon",
+  "dosya": "fx_necro_summon.tscn",
+  "grup": "Necro",
+  "karisik": false,
+  "kullanim": [
+   "player.gd _spawn_necro_summon_fx"
+  ],
+  "varsayilan": "onay",
+  "kucuk": false
+ },
+ {
+  "id": "oakley_bee_guard",
+  "dosya": "fx_oakley_bee_guard.tscn",
+  "grup": "Oakley",
+  "karisik": false,
+  "kullanim": [
+   "player.gd _skill_oakley_bee_swarm"
+  ],
+  "varsayilan": "onay",
+  "kucuk": false
+ },
+ {
+  "id": "oakley_leaf_barrier",
+  "dosya": "fx_oakley_leaf_barrier.tscn",
+  "grup": "Oakley",
+  "karisik": false,
+  "kullanim": [
+   "player.gd ensure_oakley_leaf_barrier",
+   "remote_player.gd update_extra_state_from_net"
+  ],
+  "varsayilan": "onay",
+  "kucuk": false
+ },
+ {
+  "id": "oakley_ward_cast",
+  "dosya": "fx_oakley_ward_cast.tscn",
+  "grup": "Oakley",
+  "karisik": false,
+  "kullanim": [
+   "player.gd _skill_oakley_bond"
+  ],
+  "varsayilan": "onay",
+  "kucuk": false
+ },
+ {
+  "id": "oyku_heal",
+  "dosya": "fx_oyku_heal.tscn",
+  "grup": "Öykü",
+  "karisik": false,
+  "kullanim": [
+   "player.gd _skill_heal",
+   "player.gd _skill_heal_aura"
+  ],
+  "varsayilan": "onay",
+  "kucuk": false
+ },
+ {
+  "id": "paladin_cast",
+  "dosya": "fx_paladin_cast.tscn",
+  "grup": "Şovalye",
+  "karisik": false,
+  "kullanim": [
+   "player.gd _skill_paladin_ulti"
+  ],
+  "varsayilan": "onay",
+  "kucuk": false
+ },
+ {
+  "id": "paladin_shatter",
+  "dosya": "fx_paladin_shatter.tscn",
+  "grup": "Şovalye",
+  "karisik": true,
+  "kullanim": [
+   "player.gd _paladin_barrier_break"
+  ],
+  "varsayilan": "onay",
+  "kucuk": false
+ },
+ {
+  "id": "pence_slash",
+  "dosya": "fx_pence_slash.tscn",
+  "grup": "Silahlar",
+  "karisik": false,
+  "kullanim": [
+   "network_manager.gd broadcast_weapon_attack",
+   "player.gd _configure_dagger_melee",
+   "player.gd _configure_pence_melee",
+   "player_pet.gd _process_attack"
+  ],
+  "varsayilan": "onay",
+  "kucuk": false
+ },
+ {
+  "id": "poison_hit",
+  "dosya": "fx_poison_hit.tscn",
+  "grup": "Silahlar",
+  "karisik": false,
+  "kullanim": [],
+  "varsayilan": "onay",
+  "kucuk": true
+ },
+ {
+  "id": "poison_status",
+  "dosya": "fx_poison_status.tscn",
+  "grup": "Durum efektleri",
+  "karisik": false,
+  "kullanim": [
+   "enemy.gd _apply_poison_stack",
+   "enemy.gd _spawn_poison_status_fx"
+  ],
+  "varsayilan": "onay",
+  "kucuk": false
+ },
+ {
+  "id": "pompali_hit",
+  "dosya": "fx_pompali_hit.tscn",
+  "grup": "Silahlar",
+  "karisik": false,
+  "kullanim": [],
+  "varsayilan": "onay",
+  "kucuk": true
+ },
+ {
+  "id": "pompali_muzzle",
+  "dosya": "fx_pompali_muzzle.tscn",
+  "grup": "Silahlar",
+  "karisik": false,
+  "kullanim": [],
+  "varsayilan": "onay",
+  "kucuk": true
+ },
+ {
+  "id": "rainbow_beam",
+  "dosya": "fx_rainbow_beam.tscn",
+  "grup": "Silahlar",
+  "karisik": true,
+  "kullanim": [
+   "remote_player.gd _start_rbeam_vfx"
+  ],
+  "varsayilan": "onay",
+  "kucuk": false
+ },
+ {
+  "id": "recovery_life",
+  "dosya": "fx_recovery_life.tscn",
+  "grup": "Ruhani / eşya",
+  "karisik": false,
+  "kullanim": [],
+  "varsayilan": "onay",
+  "kucuk": false
+ },
+ {
+  "id": "recovery_mana",
+  "dosya": "fx_recovery_mana.tscn",
+  "grup": "Ruhani / eşya",
+  "karisik": false,
+  "kullanim": [],
+  "varsayilan": "onay",
+  "kucuk": false
+ },
+ {
+  "id": "revive_heart",
+  "dosya": "fx_revive_heart.tscn",
+  "grup": "Ruhani / eşya",
+  "karisik": false,
+  "kullanim": [
+   "player.gd _item_after_health_damage",
+   "player.gd _update_revive_rewind_fx",
+   "player.gd play_heart_fx",
+   "remote_player.gd _update_revive_rewind_fx"
+  ],
+  "varsayilan": "onay",
+  "kucuk": false
+ },
+ {
+  "id": "revive_rewind",
+  "dosya": "fx_revive_rewind.tscn",
+  "grup": "Ruhani / eşya",
+  "karisik": false,
+  "kullanim": [
+   "player.gd _update_revive_rewind_fx",
+   "remote_player.gd _update_revive_rewind_fx"
+  ],
+  "varsayilan": "onay",
+  "kucuk": false
+ },
+ {
+  "id": "revolver_muzzle",
+  "dosya": "fx_revolver_muzzle.tscn",
+  "grup": "Silahlar",
+  "karisik": false,
+  "kullanim": [],
+  "varsayilan": "onay",
+  "kucuk": true
+ },
+ {
+  "id": "shaman_cast_attack",
+  "dosya": "fx_shaman_cast_attack.tscn",
+  "grup": "Şaman",
+  "karisik": false,
+  "kullanim": [],
+  "varsayilan": "onay",
+  "kucuk": false
+ },
+ {
+  "id": "shaman_cast_shield",
+  "dosya": "fx_shaman_cast_shield.tscn",
+  "grup": "Şaman",
+  "karisik": false,
+  "kullanim": [],
+  "varsayilan": "onay",
+  "kucuk": false
+ },
+ {
+  "id": "shaman_golem_land",
+  "dosya": "fx_shaman_golem_land.tscn",
+  "grup": "Şaman",
+  "karisik": false,
+  "kullanim": [],
+  "varsayilan": "onay",
+  "kucuk": false
+ },
+ {
+  "id": "shaman_golem_quake",
+  "dosya": "fx_shaman_golem_quake.tscn",
+  "grup": "Şaman",
+  "karisik": false,
+  "kullanim": [],
+  "varsayilan": "onay",
+  "kucuk": false
+ },
+ {
+  "id": "shaman_golem_slam",
+  "dosya": "fx_shaman_golem_slam.tscn",
+  "grup": "Şaman",
+  "karisik": false,
+  "kullanim": [],
+  "varsayilan": "onay",
+  "kucuk": false
+ },
+ {
+  "id": "shaman_golem_transform",
+  "dosya": "fx_shaman_golem_transform.tscn",
+  "grup": "Şaman",
+  "karisik": false,
+  "kullanim": [],
+  "varsayilan": "onay",
+  "kucuk": false
+ },
+ {
+  "id": "shield_active",
+  "dosya": "fx_shield_active.tscn",
+  "grup": "Durum efektleri",
+  "karisik": false,
+  "kullanim": [
+   "player.gd _skill_shield"
+  ],
+  "varsayilan": "onay",
+  "kucuk": false
+ },
+ {
+  "id": "skill_ring",
+  "dosya": "fx_skill_ring.tscn",
+  "grup": "Genel",
+  "karisik": true,
+  "kullanim": [
+   "player.gd _spawn_local_telegraph_ring",
+   "player.gd _spawn_ring_sized",
+   "remote_player.gd _spawn_ring_vfx"
+  ],
+  "varsayilan": "onay",
+  "kucuk": false
+ },
+ {
+  "id": "sovalye_guard",
+  "dosya": "fx_sovalye_guard.tscn",
+  "grup": "Şovalye",
+  "karisik": false,
+  "kullanim": [
+   "player.gd _refresh_paladin_guard_visual",
+   "remote_player.gd _refresh_paladin_guard_visual",
+   "player.gd _end_paladin_barrier"
+  ],
+  "varsayilan": "onay",
+  "kucuk": false
+ },
+ {
+  "id": "sovalye_slash",
+  "dosya": "fx_sovalye_slash.tscn",
+  "grup": "Şovalye",
+  "karisik": false,
+  "kullanim": [
+   "network_manager.gd broadcast_weapon_attack"
+  ],
+  "varsayilan": "onay",
+  "kucuk": false
+ },
+ {
+  "id": "sovalye_taunt",
+  "dosya": "fx_sovalye_taunt.tscn",
+  "grup": "Şovalye",
+  "karisik": false,
+  "kullanim": [
+   "player.gd _skill_sovalye_taunt",
+   "player.gd _skill_paladin_taunt"
+  ],
+  "varsayilan": "onay",
+  "kucuk": false
+ },
+ {
+  "id": "speed_line",
+  "dosya": "fx_speed_line.tscn",
+  "grup": "Genel",
+  "karisik": true,
+  "kullanim": [
+   "player.gd _spawn_speed_line",
+   "player_pet.gd _spawn_speed_line"
+  ],
+  "varsayilan": "onay",
+  "kucuk": false
+ },
+ {
+  "id": "spirit_adc",
+  "dosya": "fx_spirit_adc.tscn",
+  "grup": "Ruhani / eşya",
+  "karisik": true,
+  "kullanim": [
+   "player.gd _spirit_cast_adc"
+  ],
+  "varsayilan": "onay",
+  "kucuk": false
+ },
+ {
+  "id": "spirit_can",
+  "dosya": "fx_spirit_can.tscn",
+  "grup": "Ruhani / eşya",
+  "karisik": true,
+  "kullanim": [
+   "network_manager.gd _rpc_spirit_team_buff",
+   "player.gd apply_spirit_can_buff"
+  ],
+  "varsayilan": "onay",
+  "kucuk": false
+ },
+ {
+  "id": "spirit_tank",
+  "dosya": "fx_spirit_tank.tscn",
+  "grup": "Ruhani / eşya",
+  "karisik": true,
+  "kullanim": [
+   "player.gd _spirit_cast_tank"
+  ],
+  "varsayilan": "onay",
+  "kucuk": false
+ },
+ {
+  "id": "storm_strike",
+  "dosya": "fx_storm_strike.tscn",
+  "grup": "Matthew",
+  "karisik": false,
+  "kullanim": [
+   "enchant_fx.gd spawn",
+   "weather_storm.gd _on_strike_received"
+  ],
+  "varsayilan": "onay",
+  "kucuk": false
+ },
+ {
+  "id": "sword_hit",
+  "dosya": "fx_sword_hit.tscn",
+  "grup": "Silahlar",
+  "karisik": false,
+  "kullanim": [
+   "weapon.gd _ready"
+  ],
+  "varsayilan": "onay",
+  "kucuk": true
+ },
+ {
+  "id": "tabanca_impact",
+  "dosya": "fx_tabanca_impact.tscn",
+  "grup": "Silahlar",
+  "karisik": false,
+  "kullanim": [],
+  "varsayilan": "onay",
+  "kucuk": true
+ },
+ {
+  "id": "talha_rage",
+  "dosya": "fx_talha_rage.tscn",
+  "grup": "Talha",
+  "karisik": false,
+  "kullanim": [
+   "player.gd _skill_berserk",
+   "player.gd _skill_talon_devasa"
+  ],
+  "varsayilan": "onay",
+  "kucuk": false
+ },
+ {
+  "id": "talon_chains",
+  "dosya": "fx_talon_chains.tscn",
+  "grup": "Talon",
+  "karisik": true,
+  "kullanim": [
+   "player.gd _skill_talon_weapon_salvo"
+  ],
+  "varsayilan": "onay",
+  "kucuk": false
+ },
+ {
+  "id": "talon_dash",
+  "dosya": "fx_talon_dash.tscn",
+  "grup": "Talon",
+  "karisik": true,
+  "kullanim": [
+   "player.gd _skill_talon_dash"
+  ],
+  "varsayilan": "onay",
+  "kucuk": false
+ },
+ {
+  "id": "talon_form",
+  "dosya": "fx_talon_form.tscn",
+  "grup": "Talon",
+  "karisik": true,
+  "kullanim": [
+   "player.gd _skill_talon_mirror_form"
+  ],
+  "varsayilan": "onay",
+  "kucuk": false
+ },
+ {
+  "id": "tirpan_ground",
+  "dosya": "fx_tirpan_ground.tscn",
+  "grup": "Silahlar",
+  "karisik": false,
+  "kullanim": [
+   "tirpan_reap_math.gd play",
+   "tirpan_reap_math.gd spawn_fx",
+   "topuz_slam_math.gd play",
+   "topuz_slam_math.gd spawn_fx"
+  ],
+  "varsayilan": "onay",
+  "kucuk": false
+ },
+ {
+  "id": "tirpan_top",
+  "dosya": "fx_tirpan_top.tscn",
+  "grup": "Silahlar",
+  "karisik": false,
+  "kullanim": [
+   "tirpan_reap_math.gd play",
+   "topuz_slam_math.gd play"
+  ],
+  "varsayilan": "onay",
+  "kucuk": false
+ },
+ {
+  "id": "tirpan_trail",
+  "dosya": "fx_tirpan_trail.tscn",
+  "grup": "Silahlar",
+  "karisik": false,
+  "kullanim": [
+   "tirpan_reap_math.gd play"
+  ],
+  "varsayilan": "onay",
+  "kucuk": false
+ },
+ {
+  "id": "topuz_slam_ground",
+  "dosya": "fx_topuz_slam_ground.tscn",
+  "grup": "Silahlar",
+  "karisik": false,
+  "kullanim": [
+   "tirpan_reap_math.gd play",
+   "tirpan_reap_math.gd spawn_fx",
+   "topuz_slam_math.gd play",
+   "topuz_slam_math.gd spawn_fx"
+  ],
+  "varsayilan": "onay",
+  "kucuk": false
+ },
+ {
+  "id": "topuz_slam_smear",
+  "dosya": "fx_topuz_slam_smear.tscn",
+  "grup": "Silahlar",
+  "karisik": false,
+  "kullanim": [
+   "topuz_slam_math.gd play"
+  ],
+  "varsayilan": "onay",
+  "kucuk": false
+ },
+ {
+  "id": "topuz_slam_top",
+  "dosya": "fx_topuz_slam_top.tscn",
+  "grup": "Silahlar",
+  "karisik": false,
+  "kullanim": [
+   "tirpan_reap_math.gd play",
+   "topuz_slam_math.gd play"
+  ],
+  "varsayilan": "onay",
+  "kucuk": false
+ },
+ {
+  "id": "topuz_slash",
+  "dosya": "fx_topuz_slash.tscn",
+  "grup": "Silahlar",
+  "karisik": false,
+  "kullanim": [
+   "network_manager.gd broadcast_weapon_attack",
+   "player.gd _configure_pence_melee",
+   "player.gd _configure_topuz_melee"
+  ],
+  "varsayilan": "onay",
+  "kucuk": false
+ },
+ {
+  "id": "totem_collapse_dust",
+  "dosya": "fx_totem_collapse_dust.tscn",
+  "grup": "Şaman",
+  "karisik": true,
+  "kullanim": [
+   "totem_base.gd _on_expire"
+  ],
+  "varsayilan": "red",
+  "kucuk": false
+ },
+ {
+  "id": "totem_plant_dust",
+  "dosya": "fx_totem_plant_dust.tscn",
+  "grup": "Şaman",
+  "karisik": true,
+  "kullanim": [
+   "totem_base.gd _play_plant_animation"
+  ],
+  "varsayilan": "red",
+  "kucuk": false
+ },
+ {
+  "id": "totem_rune_flash",
+  "dosya": "fx_totem_rune_flash.tscn",
+  "grup": "Şaman",
+  "karisik": true,
+  "kullanim": [
+   "totem_base.gd _spawn_rune_flash"
+  ],
+  "varsayilan": "onay",
+  "kucuk": false
+ },
+ {
+  "id": "tufek_hit",
+  "dosya": "fx_tufek_hit.tscn",
+  "grup": "Silahlar",
+  "karisik": false,
+  "kullanim": [],
+  "varsayilan": "onay",
+  "kucuk": true
+ },
+ {
+  "id": "tufek_muzzle",
+  "dosya": "fx_tufek_muzzle.tscn",
+  "grup": "Silahlar",
+  "karisik": false,
+  "kullanim": [],
+  "varsayilan": "onay",
+  "kucuk": true
+ },
+ {
+  "id": "uzunkilic_slash",
+  "dosya": "fx_uzunkilic_slash.tscn",
+  "grup": "Silahlar",
+  "karisik": false,
+  "kullanim": [
+   "network_manager.gd broadcast_weapon_attack"
+  ],
+  "varsayilan": "onay",
+  "kucuk": false
+ },
+ {
+  "id": "void_slow_status",
+  "dosya": "fx_void_slow_status.tscn",
+  "grup": "Durum efektleri",
+  "karisik": false,
+  "kullanim": [
+   "enemy.gd _remove_burn_status_fx"
+  ],
+  "varsayilan": "onay",
+  "kucuk": false
+ },
+ {
+  "id": "wave_beam",
+  "dosya": "fx_wave_beam.tscn",
+  "grup": "Genel",
+  "karisik": true,
+  "kullanim": [
+   "network_manager.gd broadcast_wave_fx",
+   "player.gd _spawn_wave_beam_to_ally"
+  ],
+  "varsayilan": "onay",
+  "kucuk": false
+ },
+ {
+  "id": "yinyang_hit",
+  "dosya": "fx_yinyang_hit.tscn",
+  "grup": "Silahlar",
+  "karisik": false,
+  "kullanim": [],
+  "varsayilan": "onay",
+  "kucuk": false
+ },
+ {
+  "id": "zehir_bulut",
+  "dosya": "fx_zehir_bulut.tscn",
+  "grup": "Silahlar",
+  "karisik": false,
+  "kullanim": [
+   "poison_drip_fx.gd _add_leap"
+  ],
+  "varsayilan": "onay",
+  "kucuk": false
+ }
+]

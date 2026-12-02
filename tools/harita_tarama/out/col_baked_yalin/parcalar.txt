@@ -1,0 +1,7 @@
+rect 686 549 4254 3845 used 43 33 223 206
+parca_00_00.png 686 549
+parca_01_00.png 3246 549
+parca_00_01.png 686 1989
+parca_01_01.png 3246 1989
+parca_00_02.png 686 3429
+parca_01_02.png 3246 3429

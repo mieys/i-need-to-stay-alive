@@ -91,6 +91,11 @@ var run_record_suppressed: bool = false
 ## Main'de değil burada: host devrinde Main yeniden kurulur, sayaç sıfırlanırsa aynı koşunun puanı ikinci kez verilirdi.
 var run_shards_banked: int = 0
 var run_victory_shards_given: bool = false
+## HUD Ruh Kıymığı kulağı (hud_soul_tab.gd): bu koşuda diske yazılan TÜM kıymık (süre/kademe/kat + zafer + başarım) ve bankalanan puanın hangi
+## kademe/kat/dakikaya kadar verildiği (kazancı "Kademe IV +8" / "Süre +2" diye parçalara ayırmak için). Host devrinde taşınır (NetworkManager).
+signal run_shards_gained(amount: int, reason: String)
+var run_shards_earned: int = 0
+var run_shard_marks: Dictionary = {"tier": 0, "layer": 0, "min": 0}
 
 ## HARİTA ANAHTARLARI (madde 605, plan docs/harita_icerik/PLAN.md Aşama 4): K5 / K10 bossu ölünce o haritanın anahtarı (anahtar türü =
 ## MapProfiles.current_id()) HERKESE, anında KENDİ kaydına (meta_progress.gd keys) yazılır. Sonsuz mod boss dalgaları (kademe > LAST_TIER) ve
@@ -128,6 +133,25 @@ func grant_boss_keys(map_id: String, n: int) -> void:
 ## Koşunun oyun saati (saniye): seyyar satıcı bölgesindeyken akmayan game_time'a göre.
 func run_elapsed() -> float:
 	return maxf(0.0, game_time - run_clock_origin)
+
+
+## ERKEN OYUN YUMUŞATMASI (madde 854, kullanıcı 2026-11-30: mana kalkanı aç/kapa olunca erken oyuncu çok hassas): oyuncunun aldığı PvE hasarı
+## koşu başında x0,65, EARLY_DAMAGE_RAMP_SEC'te doğrusal olarak x1,0'a çıkar (player.gd take_damage; PvP ve Koruma Bariyeri aktarımı hariç).
+## madde 868 (ada denge planı, 2026-12-01: K1-K4'te kademe başına alınan hasar 100-700, "sıkıcı"): x0,65 / 360 sn -> x0,85 / 180 sn.
+const EARLY_DAMAGE_START_MULT := 0.85
+const EARLY_DAMAGE_RAMP_SEC := 180.0
+var early_damage_softening: bool = false ## main.gd _ready açar; çıplak oyuncu kuran testler etkilenmez
+## HIZLI İLK KADEMELER (madde 868): açıkken K1-K4 kademe saati daha hızlı akar (enemy_spawner.gd tier_clock_from_raw). main.gd _ready açar;
+## spawner'ı doğrudan kuran testler düz saatle (kademe = 150 sn) çalışmaya devam eder.
+var fast_early_tiers: bool = false
+
+
+static func early_damage_mult_at(elapsed: float) -> float:
+	return lerpf(EARLY_DAMAGE_START_MULT, 1.0, clampf(elapsed / EARLY_DAMAGE_RAMP_SEC, 0.0, 1.0))
+
+
+func early_damage_mult() -> float:
+	return early_damage_mult_at(run_elapsed()) if early_damage_softening else 1.0
 
 
 ## Debug modu (kullanıcı isteği, 2026-09-24): chate "baykusseverim" yazılınca (bkz. hud.gd
@@ -466,6 +490,7 @@ const REBINDABLE_ACTIONS := [
 	{"action": "skill2", "label": "E Yeteneği"},
 	{"action": "skill3", "label": "Ulti"},
 	{"action": "skill4", "label": "Ruhani Yetenek"},
+	{"action": "mana_shield", "label": "Mana Kalkanı"},
 	{"action": "interact", "label": "Etkileşim / Eve Gir"},
 	{"action": "inventory", "label": "Envanter"},
 	{"action": "hide_ui", "label": "Arayüzü Gizle"},
@@ -660,6 +685,10 @@ func _setup_input_actions() -> void:
 	_bind_joypad("interact", [{"kind": JoypadKind.BUTTON, "button": JOY_BUTTON_LEFT_SHOULDER}])
 	_bind("skill4", KEY_F)
 	_bind_joypad("skill4", [{"kind": JoypadKind.BUTTON, "button": JOY_BUTTON_RIGHT_STICK}])
+	## Mana Kalkanı aç/kapa (madde 842, kullanıcı 2026-11-30). Kumanda: sağ tetik (boştaki tek rahat giriş).
+	_bind("mana_shield", KEY_TAB)
+	_bind_joypad("mana_shield", [{"kind": JoypadKind.AXIS, "axis": JOY_AXIS_TRIGGER_RIGHT, "sign": 1.0}])
+	InputMap.action_set_deadzone("mana_shield", 0.6)
 	## Test/geliştirme paneli: saldırı efektlerinin rotasyon/boyutunu oyun
 	## içinden ayarlamak için (bkz. debug_tuning_panel.gd). Dev-only - gamepad
 	## varsayılanı bilerek yok.
@@ -959,6 +988,7 @@ var max_revives: int = 3 ## bu makinenin oyuncusunun başlangıç hakkı: 3 + ka
 ## Kalıcı "Ücretsiz Karıştırma" geliştirmesi: HER level atlama kartında (her level_up_screen açılışında) bedava karıştırma hakkı.
 ## Hak koşu başına değil kart başına: kullanılan sayısı ekranın kendisinde tutulur (level_up_screen.gd _free_rerolls_used).
 var free_rerolls_per_card: int = 0
+var reroll_cost_mult: float = 1.0 ## Ruh Ağacı "Kumarbaz" (madde 888): ücretli level kartı karıştırması bu kadar pahalı
 ## EVRİM kartı (5 levelde bir) karıştırması için KOŞU BAŞINA ücretsiz hak (2026-11-13, kullanıcı: "oyun başına en fazla 2"). reset() doldurur:
 ## MetaUpgrades.BASE_FREE_EVO_REROLLS (1) + kalıcı "Evrim Karıştırma" geliştirmesi (+1) = en fazla 2. Altınla karıştırma yok.
 ## Çok oyunculuda her oyuncu kendi makinesindeki hakkı harcar.
@@ -1665,6 +1695,8 @@ func capture_run_state() -> Dictionary:
 		"enchant_banish_left": enchant_banish_left, "enchant_banished": enchant_banished.duplicate(true),
 		"enchant_reaction_power": enchant_reaction_power, "enchant_damage_percent": enchant_damage_percent,
 		"run_kills": run_kills, ## geri katılan "Öldürme" sütununda sıfırdan başlamasın (bkz. NetworkManager.rejoin_snapshot_signature: imzaya girmez)
+		## Koşu başına evrim karıştırma hakkı (madde 872): çıkıp dönmek doldurmasın. set_run_character'dan SONRA geri yüklenmeli.
+		"free_evo_rerolls_left": free_evo_rerolls_left,
 	}
 
 
@@ -1685,12 +1717,36 @@ func restore_run_state(state: Dictionary) -> void:
 	enchant_reaction_power = float(state.get("enchant_reaction_power", enchant_reaction_power))
 	enchant_damage_percent = float(state.get("enchant_damage_percent", enchant_damage_percent))
 	run_kills = int(state.get("run_kills", run_kills))
+	free_evo_rerolls_left = int(state.get("free_evo_rerolls_left", free_evo_rerolls_left))
 
 
 ## reset() koşunun durumunu silmeden HEMEN önce yayınlanır: açık Main koşu sonu toplamlarını (süre/öldürme/koşu sayısı) yazabilsin.
 ## Yeniden başlatma yolları (pause_menu _on_restart, çok oyunculu _rpc_start_game) reset()'i sahne değişmeden ÖNCE çağırıyor; Main'in
 ## _exit_tree'si çalıştığında süre/öldürme zaten sıfırdı ve o koşu kayda geçmiyordu (2026-10-05).
 signal run_about_to_reset
+
+
+## Koşunun karakterini yazan TEK yer (madde 871): reset() karakter atanmadan ÖNCE çalışır (seçim ekranı, HIZLI BAŞLA, lobi başlangıcı,
+## geri katılım, host devri), bu yüzden karaktere bağlı başlangıç hakları burada yeniden hesaplanır. Koşu BAŞLAMADAN çağrılır
+## (hakları doldurur); capture_run_state / restore_run_state'in alanlarına dokunmaz.
+func set_run_character(char_id: int) -> void:
+	selected_char_id = char_id
+	selected_character = int(Characters.get_def(char_id).get("skill", 1))
+	_apply_character_start_rights()
+	revives_updated.emit(revives_remaining)
+
+
+## Dirilme / karıştırma hakları: taban + kalıcı geliştirme + karaktere özel başlangıç statı (Characters.SIGNATURE_STATS, madde 677:
+## Hadime dirilme, Talon ücretsiz karıştırma, Shaman evrim karıştırma).
+func _apply_character_start_rights() -> void:
+	## Ruh Ağacı (madde 888): "Ölümsüz İrade" ana taşı -1 dirilme (yerinde ölüm atlatma karşılığı), "Kumarbaz" +2 ücretsiz karıştırma.
+	max_revives = MetaUpgradesScript.BASE_REVIVES + int(MetaUpgradesScript.bonus("revive")) + int(Characters.signature_value(selected_char_id, "revive")) \
+			- int(MetaUpgradesScript.fx_if("olumsuz_irade", "revive"))
+	free_rerolls_per_card = int(MetaUpgradesScript.bonus("free_reroll")) + int(Characters.signature_value(selected_char_id, "free_reroll")) \
+			+ int(MetaUpgradesScript.fx_if("kumarbaz", "rerolls"))
+	reroll_cost_mult = MetaUpgradesScript.fx_value("kumarbaz", "cost") if MetaUpgradesScript.has_fx("kumarbaz") else 1.0
+	free_evo_rerolls_left = MetaUpgradesScript.BASE_FREE_EVO_REROLLS + int(MetaUpgradesScript.bonus("evo_reroll")) + int(Characters.signature_value(selected_char_id, "evo_reroll"))
+	revives_remaining = max_revives
 
 
 func reset() -> void:
@@ -1722,6 +1778,8 @@ func reset() -> void:
 	run_kills = 0
 	run_shards_banked = 0
 	run_victory_shards_given = false
+	run_shards_earned = 0
+	run_shard_marks = {"tier": 0, "layer": 0, "min": 0}
 	run_keys.clear()
 	_key_tiers_given.clear()
 	leave_test_map() ## test haritasının açtığı debug yeni koşuya taşınmasın (madde 731); test haritası yeniden açılırsa Main._enter_tree yine açar
@@ -1735,11 +1793,7 @@ func reset() -> void:
 	team_xp = 0.0
 	team_xp_needed = _xp_needed_for_level(1)
 	team_xp_changed.emit(team_xp, team_xp_needed)
-	## + karaktere özel başlangıç statı (Characters.SIGNATURE_STATS, madde 677): Hadime dirilme, Talon ücretsiz karıştırma, Shaman evrim karıştırma.
-	max_revives = MetaUpgradesScript.BASE_REVIVES + int(MetaUpgradesScript.bonus("revive")) + int(Characters.signature_value(selected_char_id, "revive"))
-	free_rerolls_per_card = int(MetaUpgradesScript.bonus("free_reroll")) + int(Characters.signature_value(selected_char_id, "free_reroll"))
-	free_evo_rerolls_left = MetaUpgradesScript.BASE_FREE_EVO_REROLLS + int(MetaUpgradesScript.bonus("evo_reroll")) + int(Characters.signature_value(selected_char_id, "evo_reroll"))
-	revives_remaining = max_revives
+	_apply_character_start_rights() ## ESKİ karakterle; yeni karakter yazılınca set_run_character yeniden hesaplar
 	peer_revives.clear()
 	_revive_regen_left.clear()
 	_revive_regen_assist.clear()

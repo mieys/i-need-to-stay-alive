@@ -67,7 +67,7 @@ const LIFETIME := 6.0
 const HIT_RADIUS := 22.0
 const ROOT_DURATION := 4.0
 const BOSS_SLOW_PERCENT := 0.30
-const DAMAGE_RATIO := 0.60 ## saldırı gücünün %60'ı
+const DAMAGE_RATIO := 0.40 ## saldırı gücünün %40'ı (madde 861: %60 -> %40)
 ## Yeni hedef ararken bu mesafedeki yaratıklardan RASTGELE biri seçilir -
 ## "en yakına" değil, böylece 3 sarmaşık aynı yaratığa üşüşmez, dağınık
 ## davranır (kullanıcı isteği: "rastgele hareket etmesi").
@@ -88,11 +88,15 @@ var _target: Node2D = null
 ## Pixel tarzı dikenli sarmaşık görseli (bkz. oakley_vine_visual.gd) - eskiden Line2D'ydi; `points` arayüzü aynı kaldı.
 var _visual: Node2D = null
 var _recent_hits: Dictionary = {} ## instance_id -> kalan cooldown süresi
+## Madde 861: bu kullanımda hasar almış hedefler (instance_id -> true). Aynı kullanımın TÜM sarmaşıkları aynı sözlüğü
+## paylaşır (player.gd _skill_oakley_vines): hedef başına tek hasar; sabitleme / yavaşlatma tekrar işleyebilir.
+var _damaged: Dictionary = {}
 var _wander_point: Vector2 = Vector2.ZERO
 var _has_wander_point: bool = false
 
 
-func setup(caster_damage_bonus: float, evo: Dictionary = {}) -> void:
+func setup(caster_damage_bonus: float, evo: Dictionary = {}, shared_damaged: Dictionary = {}) -> void:
+	_damaged = shared_damaged
 	_damage_bonus = caster_damage_bonus
 	_damage_ratio = float(evo.get("damage_ratio", DAMAGE_RATIO))
 	_root_duration = float(evo.get("root_duration", ROOT_DURATION))
@@ -251,7 +255,8 @@ func _pick_new_target() -> void:
 
 func _on_hit() -> void:
 	if is_instance_valid(_target) and not bool(_target.get("is_dead")):
-		if _target.has_method("take_damage"):
+		if _target.has_method("take_damage") and not _damaged.has(_target.get_instance_id()):
+			_damaged[_target.get_instance_id()] = true
 			BalanceLogScript.tag(&"s:oakley_sarmasik")
 			_target.call("take_damage", _damage_bonus * _damage_ratio)
 		var is_boss: bool = bool(_target.get("is_boss"))

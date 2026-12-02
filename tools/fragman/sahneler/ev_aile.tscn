@@ -1,0 +1,6 @@
+[gd_scene load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://tools/fragman/sahneler/ev_aile.gd" id="1_aile"]
+
+[node name="EvAile" type="Node2D"]
+script = ExtResource("1_aile")

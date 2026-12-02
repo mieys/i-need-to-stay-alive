@@ -69,6 +69,7 @@ var _material: ShaderMaterial = null
 var _light_viewport: SubViewport = null
 var _drawer: LightMapDrawer = null
 var _light_gain: float = 0.0
+var _player_light_k: float = 1.0 ## gündüz loşluğunda karakter ışığı söner (AtmosphereMath.apply_day_dim)
 var _active: bool = false
 
 
@@ -166,6 +167,7 @@ func apply(grade: Dictionary, suppressed: bool) -> void:
 		_light_viewport.render_target_update_mode = SubViewport.UPDATE_DISABLED
 		return
 	_light_gain = float(grade["light_gain"])
+	_player_light_k = float(grade.get("player_light_k", 1.0))
 	var a: Color = grade["ambient"]
 	var l: Color = grade["lift"]
 	_material.set_shader_parameter("ambient", Vector3(a.r, a.g, a.b))
@@ -173,6 +175,7 @@ func apply(grade: Dictionary, suppressed: bool) -> void:
 	_material.set_shader_parameter("lift", Vector3(l.r, l.g, l.b))
 	_material.set_shader_parameter("light_gain", _light_gain)
 	_material.set_shader_parameter("glow_gain", float(grade["glow_gain"]))
+	_material.set_shader_parameter("day_glow", float(grade.get("day_glow", 0.0)))
 
 
 func is_active() -> bool:
@@ -222,7 +225,8 @@ func _gather_lights(xf: Transform2D, map_size: Vector2) -> Array:
 			if body.get("is_dead") == true and body.get("is_downed") != true:
 				continue
 			var wp: Vector2 = PhysicsInterpScript.visual_position(body) + PLAYER_LIGHT_OFFSET
-			_push(out, (xf * wp) * inv, PLAYER_LIGHT_RADIUS * zoom * inv, PLAYER_LIGHT_COLOR * PLAYER_LIGHT_ENERGY, map_size)
+			if _player_light_k > 0.001:
+				_push(out, (xf * wp) * inv, PLAYER_LIGHT_RADIUS * zoom * inv, PLAYER_LIGHT_COLOR * (PLAYER_LIGHT_ENERGY * _player_light_k), map_size)
 
 	var fog: Node = tree.get_first_node_in_group("vision_fog")
 	var fog_active: bool = fog != null and fog.has_method("is_active") and bool(fog.call("is_active"))

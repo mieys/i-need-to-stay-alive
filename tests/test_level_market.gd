@@ -84,45 +84,71 @@ func _ids(arr: Array) -> Array:
 
 ## Kullanıcı: "geliştirmelerin de pazarda ayrı bir bölmesi olsun ... 6 eşya ve 3 geliştirme". Bölüm türleri karışmaz, çekilişte
 ## tekrar yok, havuz her türü kapsar; kalkan türü yalnız Standart'ta, kalkan geliştirmesi yalnız tür alınınca.
-func test_offers_split_into_items_and_upgrades() -> void:
+## Madde 877 (kullanıcı: "silahların ve mana kalkanlarının ayrı bir yerde satıldığı bir panel"): üç bölüm - SİLAH & KALKAN (4: 2 silah +
+## 2 kalkan türü, biri yetmezse öteki doldurur), EŞYALAR (6, yalnız eşya), GELİŞTİRMELER (3).
+func test_offers_split_into_three_sections() -> void:
 	_save_state()
 	var p := FakePlayer.new()
 	add_child(p)
 	var pool: Dictionary = Market.candidates(p)
 	var up_pool: int = (pool["wupgrade"] as Array).size() + (pool["upgrade"] as Array).size()
+	var w_pool: int = (pool["weapon"] as Array).size()
+	var s_pool: int = (pool["shield"] as Array).size()
+	assert(w_pool >= 2 and s_pool >= 2, "deneme havuzunda en az 2 silah + 2 kalkan türü: %d %d" % [w_pool, s_pool])
+	assert(Market.SECTIONS == ["arms", "items", "upgrades"], "sekme sırası SİLAH & KALKAN / EŞYALAR / GELİŞTİRME")
 	var seen: Dictionary = {}
 	for n in 200:
 		var o: Dictionary = Market.open_offers(p)
+		assert((o["arms"] as Array).size() == Market.ARMS_COUNT, "silah & kalkan bölümü 4: %d" % (o["arms"] as Array).size())
 		assert((o["items"] as Array).size() == Market.ITEM_COUNT, "eşya bölümü 6: %d" % (o["items"] as Array).size())
 		assert((o["upgrades"] as Array).size() == mini(Market.UPGRADE_COUNT, up_pool), "geliştirme bölümü 3: %d" % (o["upgrades"] as Array).size())
-		var ids: Array = _ids(o["items"]) + _ids(o["upgrades"])
+		var ids: Array = _ids(o["arms"]) + _ids(o["items"]) + _ids(o["upgrades"])
 		for id in ids:
 			assert(ids.count(id) == 1, "aynı pazarda tekrar: %s" % id)
-		for e: Dictionary in o["items"]:
-			assert(Market.section_of(e) == "items" and not e["type"] in ["wupgrade", "wplus", "upgrade"], "eşya bölümünde geliştirme: %s" % e)
-			seen[e["type"] if e["type"] != "item" else "item%d" % Items.kademe(str(e["key"]))] = true
+		var types: Array = (o["arms"] as Array).map(func(e: Dictionary) -> String: return str(e["type"]))
+		assert(types.count("weapon") == 2 and types.count("shield") == 2, "2 silah + 2 kalkan türü: %s" % [types])
+		assert(types.find("shield") > types.rfind("weapon"), "silahlar önce, kalkanlar sonra: %s" % [types])
+		for e: Dictionary in o["arms"]:
+			assert(Market.section_of(e) == "arms", "silah/kalkan kendi bölümünde: %s" % e)
+			seen[e["type"]] = true
 			if e["type"] == "weapon":
 				assert(not GameManager.owns_weapon(str(e["key"])), "sahip olunan silah satılmaz")
-			if e["type"] == "item" and Items.kademe(str(e["key"])) >= Items.KADEME_EPIK:
+		for e: Dictionary in o["items"]:
+			assert(e["type"] == "item" and Market.section_of(e) == "items", "eşya bölümünde yalnız eşya: %s" % e)
+			seen["item%d" % Items.kademe(str(e["key"]))] = true
+			if Items.kademe(str(e["key"])) >= Items.KADEME_EPIK:
 				assert(not Items.owns(GameManager.owned_items, str(e["key"])), "tekil eşya ikinci kez çıkmaz")
 		for e: Dictionary in o["upgrades"]:
 			assert(e["type"] in ["wupgrade", "wplus"], "tür alınmadan kalkan geliştirmesi çıkmaz / bölüm yalnız geliştirme: %s" % e)
 			seen[e["type"]] = true
-		for e: Dictionary in o["items"] + o["upgrades"]:
+		for e: Dictionary in o["arms"] + o["items"] + o["upgrades"]:
 			var d: Dictionary = Market.describe(e, p)
 			assert(str(d["name"]) != "" and str(d["tag"]) != "" and d["tex"] is Texture2D, "her seçeneğin adı/türü/simgesi olmalı: %s" % e)
 	for k: String in ["weapon", "shield", "item1", "item2", "item3", "wupgrade"]:
 		assert(seen.has(k), "200 çekilişte %s hiç çıkmadı: %s" % [k, seen.keys()])
+	## kalkan türü seçilince: kalkan satılmaz, 4 yuvayı silahlar doldurur; kalkan geliştirmesi GELİŞTİRMELER'e girer
 	GameManager.shield_enchant = "shield_kale"
 	GameManager.shield_enchant_ups = [0, 0]
 	var up_seen: bool = false
 	for n in 100:
 		var o2: Dictionary = Market.open_offers(p)
-		for e: Dictionary in o2["items"]:
-			assert(e["type"] != "shield", "tür seçildikten sonra başka tür satılmaz")
+		assert((o2["arms"] as Array).size() == mini(Market.ARMS_COUNT, w_pool), "kalkansız bölümü silahlar doldurur: %d" % (o2["arms"] as Array).size())
+		for e: Dictionary in o2["arms"]:
+			assert(e["type"] == "weapon", "tür seçildikten sonra başka tür satılmaz")
 		for e: Dictionary in o2["upgrades"]:
 			up_seen = up_seen or e["type"] == "upgrade"
 	assert(up_seen, "tür alınınca kalkan geliştirmesi GELİŞTİRMELER bölümüne girer")
+	## kayıtlı kalkan yerinde kalınca kotası dolu sayılır (2 kalkanı aşmaz)
+	GameManager.shield_enchant = ""
+	GameManager.shield_enchant_ups = []
+	var o3: Dictionary = Market.open_offers(p)
+	var sh: Dictionary = (o3["arms"] as Array).filter(func(e: Dictionary) -> bool: return e["type"] == "shield")[0]
+	Market.set_saved(sh, true)
+	for n in 30:
+		var r: Dictionary = Market.reroll(p, o3)
+		var t2: Array = (r["arms"] as Array).map(func(e: Dictionary) -> String: return str(e["type"]))
+		assert(t2.count("shield") == 2 and t2.count("weapon") == 2 and _ids(r["arms"]).has(Market.offer_id(sh)), "kayıtlı kalkan + 1 yeni kalkan + 2 silah: %s" % [t2])
+	GameManager.market_saved = []
 	p.free()
 	_restore_state()
 
@@ -133,10 +159,10 @@ func test_buying_uses_the_smithy_and_merchant_rules() -> void:
 	var p := FakePlayer.new()
 	add_child(p)
 	var w: Dictionary = {"type": "weapon", "key": "mizrak"}
-	assert(Market.price(w) == Logic.weapon_price(1) and Market.shards(w) == 10, "silah fiyatı demircininki")
+	assert(Market.price(w) == 0 and Market.shards(w) == 10, "silah yalnız parçacık ister")
 	var gold: int = GameManager.gold
 	assert(Market.buy(p, w) and bool(w["sold"]), "silah alınır")
-	assert(GameManager.gold == gold - Logic.weapon_price(1) and GameManager.weapon_shards == 7 and p.bought_weapons == ["mizrak"], "altın + 10 parçacık düşer")
+	assert(GameManager.gold == gold and GameManager.weapon_shards == 7 and p.bought_weapons == ["mizrak"], "yalnız 10 parçacık düşer")
 	assert(not Market.buy(p, w) and Market.block_reason(p, w) == "Alındı", "alınan seçenek ikinci kez alınmaz")
 	var kolye: Dictionary = {"type": "item", "key": "kemik_kolye"}
 	var plan: Dictionary = Items.plan_purchase("kemik_kolye", GameManager.owned_items)
@@ -149,12 +175,13 @@ func test_buying_uses_the_smithy_and_merchant_rules() -> void:
 	assert(Items.owns(GameManager.owned_items, "kemik_kolye") and not Items.owns(GameManager.owned_items, "kanli_yakut"), "tarif parçası tüketilir")
 	var kale: Dictionary = {"type": "shield", "key": "shield_kale"}
 	var savas: Dictionary = {"type": "shield", "key": "shield_savas"}
+	assert(Market.shards(kale) == 2, "mana kalkanı türü 2 parçacık")
 	assert(Market.buy(p, kale) and GameManager.shield_enchant == "shield_kale", "mana kalkanı türü alınır")
 	assert(Market.block_reason(p, savas) != "" and not Market.buy(p, savas), "ikinci tür alınamaz (demirci kuralı)")
 	var up: Dictionary = {"type": "upgrade", "index": 0, "stype": "shield_kale"}
-	assert(Market.price(up) == Logic.upgrade_price(0) and Market.shards(up) == Logic.SHARD_COST_UPGRADE)
-	GameManager.gold = 50
-	assert(Market.block_reason(p, up) == Loc.t("%d altın eksik") % (Logic.upgrade_price(0) - 50) and not Market.buy(p, up), "altın yetmezse alınmaz")
+	assert(Market.price(up) == 0 and Market.shards(up) == Logic.SHARD_COST_UPGRADE)
+	GameManager.gold = 0
+	assert(Market.block_reason(p, up) == "" and Market.buy(p, up) and GameManager.gold == 0, "geliştirme altın istemez")
 	assert(str((Items.DEFS["isik_parcacigi"] as Dictionary)["name"]) == "Işık Küresi", "eşya adı para birimi 'parçacık' ile karışmaz")
 	p.free()
 	_restore_state()
@@ -201,7 +228,7 @@ func test_saved_offers_survive_reroll_and_next_level() -> void:
 	GameManager.owned_weapons.insert(0, EnchantDefs.new_weapon_entry("yay", 1, 0))
 	EnchantDefs.ensure_trait(GameManager.owned_weapons[0])
 	var o3: Dictionary = Market.open_offers(p)
-	assert(not Market.is_saved(w) and not _ids(o3["items"]).has(Market.offer_id(w)), "sahip olunan silahın kaydı düşer")
+	assert(not Market.is_saved(w) and not _ids(o3["arms"]).has(Market.offer_id(w)), "sahip olunan silahın kaydı düşer")
 	p.free()
 	_restore_state()
 
@@ -225,7 +252,7 @@ func test_ban_limit_and_never_offered_again() -> void:
 	assert(Market.bans_left() == 0 and not Market.ban(o["items"][4]), "4. yasak reddedilir")
 	for n in 150:
 		var o2: Dictionary = Market.open_offers(p)
-		for id in _ids(o2["items"]) + _ids(o2["upgrades"]):
+		for id in _ids(o2["arms"]) + _ids(o2["items"]) + _ids(o2["upgrades"]):
 			assert(not banned.has(id), "yasaklı seçenek yeniden çıktı: %s" % id)
 	var ug: Dictionary = {"type": "wupgrade", "slot": 0, "index": 0}
 	var uid: String = Market.offer_id(ug)
@@ -337,7 +364,8 @@ func _open_market(p: Node, offers: Dictionary = {}) -> CanvasLayer:
 	return s
 
 
-## Pazar ekranı (madde 472 "B3 - Geniş Önizleme"): ortalı; solda GELİŞTİRMELER (3) üstte + EŞYALAR (6) altta satır listesi, sağda
+## Pazar ekranı (madde 472 "B3 - Geniş Önizleme"; madde 877 sekmeler): ortalı; solda üç sekmeli satır listesi (SİLAH & KALKAN 4 /
+## EŞYALAR 6 / GELİŞTİRME 3, yalnız açık sekme görünür), sağda
 ## önizleme; havuzdaki HER seçeneğin önizlemesi pencereye sığar; satırlarda tür / nadirlik yazısı yok (tür önizlemede, 32), önizlemenin
 ## kenarı nötr ahşap (kullanıcı: "dışı neden mor"), bakiye önizlemenin altında; silah simgeleri tam kat.
 func test_market_layout_fits_every_offer() -> void:
@@ -353,18 +381,42 @@ func test_market_layout_fits_every_offer() -> void:
 	await get_tree().process_frame
 	var items_box: Container = view.find_child("ItemRows", true, false)
 	var rows: Container = view.find_child("UpgradeRows", true, false)
+	var w_box: Container = view.find_child("WeaponRows", true, false)
+	var s_box: Container = view.find_child("ShieldRows", true, false)
 	assert(items_box.get_child_count() == 6 and rows.get_child_count() == 3, "6 eşya satırı + 3 geliştirme satırı")
-	assert(rows.get_global_rect().end.y <= items_box.get_global_rect().position.y, "GELİŞTİRMELER üstte, EŞYALAR altta")
+	assert(w_box.get_child_count() == 2 and s_box.get_child_count() == 2, "SİLAHLAR 2 + MANA KALKANLARI 2: %d %d" % [w_box.get_child_count(), s_box.get_child_count()])
+	## sekmeler: açılışta SİLAH & KALKAN açık, yalnız onun sayfası görünür; sekme değişince önizleme o sekmenin ilk seçeneği
+	var tabs: Control = view.find_child("MarketTabs", true, false)
+	assert(tabs != null and tabs.get_child_count() == 3, "üç sekme")
+	var pages: Dictionary = {"arms": "ArmsPage", "items": "ItemsPage", "upgrades": "UpgradesPage"}
+	assert(view.get("_tab") == "arms" and str((view.get("_focus") as Array)[0]) == "arms", "açılışta SİLAH & KALKAN")
+	for sec: String in pages:
+		var tb: Button = view.find_child("Tab_" + sec, true, false)
+		assert(tb.focus_mode == Control.FOCUS_NONE and (tb.find_child("Caption", true, false) as Label).get_theme_font_size("font_size") == 32,
+			"sekme yazısı 32 (Türkçe sığar): %s" % sec)
+		var ic: TextureRect = tb.find_child("Icon", true, false).get_child(0) as TextureRect
+		assert(ic.texture_filter == CanvasItem.TEXTURE_FILTER_NEAREST and ic.size.is_equal_approx(Vector2(48, 48)), "sekme simgesi 48 keskin: %s" % sec)
+		tb.pressed.emit()
+		await get_tree().process_frame
+		for other: String in pages:
+			assert((view.find_child(pages[other], true, false) as Control).visible == (other == sec), "yalnız açık sekmenin sayfası: %s/%s" % [sec, other])
+		assert(view.get("_focus") == [sec, 0], "sekme değişince ilk seçeneği seçili: %s" % [view.get("_focus")])
+		var cm: Vector2 = (view.find_child("MarketBody", true, false) as Control).get_combined_minimum_size() + Vector2(2.0, 2.0) * view.PANEL_PAD
+		assert(cm.y <= mr.size.y + 0.5, "%s sekmesi pencereye sığar: %s" % [sec, cm])
+	assert(tabs.get_global_rect().end.y <= rows.get_global_rect().position.y, "sekmeler satırların üstünde (son açılan GELİŞTİRME)")
+	for hb: String in ["WeaponsHead", "ShieldsHead"]:
+		var hi: TextureRect = view.find_child(hb, true, false).get_child(0).get_child(0) as TextureRect
+		assert(hi.texture_filter == CanvasItem.TEXTURE_FILTER_NEAREST and hi.size.is_equal_approx(Vector2(32, 32)), "alt başlık simgesi 32 keskin: %s" % hb)
 	var list: Control = view.find_child("MarketList", true, false)
 	var detail: Control = view.find_child("Detail", true, false)
 	assert(detail.get_global_rect().position.x >= list.get_global_rect().end.x, "önizleme listenin sağında")
 	assert((list as PanelContainer).get_theme_stylebox("panel").get("bg_color").a == 1.0, "liste envanter kuyusu gibi opak")
 	## nadirlik / geliştirme türü yazısı hiçbir yerde yok; tür etiketi satırda değil önizlemede (madde 472)
 	var tag_words: Array = ["PARÇA", "EPİK", "EFSANEVİ", "SİLAH GELİŞTİRME", "KALKAN GELİŞTİRME", "Eşya", "Tarifli eşya"]
-	for host: Node in [items_box, rows, detail]:
+	for host: Node in [w_box, s_box, items_box, rows, detail]:
 		for l: Node in host.find_children("*", "Label", true, false):
 			assert(not tag_words.has((l as Label).text), "tür/nadirlik yazısı görünmemeli: %s" % (l as Label).text)
-	for host: Node in [items_box, rows]:
+	for host: Node in [w_box, s_box, items_box, rows]:
 		for l: Node in host.find_children("Kind", "Label", true, false):
 			assert(false, "satırda tür etiketi yok")
 		for b: Node in host.get_children():
@@ -418,7 +470,7 @@ func test_market_layout_fits_every_offer() -> void:
 	for k: String in pool:
 		for e: Dictionary in pool[k]:
 			var sec: String = Market.section_of(e)
-			view.offers = {"items": [e] if sec == "items" else [], "upgrades": [e] if sec == "upgrades" else []}
+			view.offers = {"arms": [e] if sec == "arms" else [], "items": [e] if sec == "items" else [], "upgrades": [e] if sec == "upgrades" else []}
 			view.set("_focus", [sec, 0])
 			Market.set_saved(e, true) ## kayıtlı hâl: yeşil kuyu + KAYITLI düğmesi
 			view.call("_refresh_detail")
@@ -429,7 +481,7 @@ func test_market_layout_fits_every_offer() -> void:
 			var nm: Label = detail.find_child("DetailName", true, false)
 			assert(nm.get_line_count() <= 2, "önizleme adı en çok 2 satır: %s" % nm.text)
 			name_w = maxf(name_w, nm.size.x)
-			if sec == "items":
+			if sec != "upgrades":
 				var kl: Label = detail.find_child("Kind", true, false)
 				assert(kl != null and kl.text == kinds[str(e["type"])] and kl.get_theme_font_size("font_size") == 32,
 					"önizlemede tür 32: %s" % (kl.text if kl else "yok"))
@@ -619,7 +671,7 @@ func _check_sentences(screen: CanvasLayer, all: Array, phrases: Dictionary, sen:
 			await get_tree().process_frame
 			widest = maxi(widest, sen.get_line_count())
 			assert(sen.get_line_count() <= 2, "%s k%d (%s): cümle 2 satıra sığmıyor: %s" % [id, tier, Loc.current(), sen.get_parsed_text()])
-			if tier == 1 and id in ["crit_damage", "trade_glass", "cooldown_reduction", "class_melee", "dodge"]:
+			if tier == 1 and id in ["crit_damage", "trade_glass", "cooldown_reduction", "dodge"]:
 				print("CÜMLE %s %s: %s" % [Loc.current(), id, sen.get_parsed_text()])
 	return widest
 
@@ -684,6 +736,9 @@ func test_preview_save_and_ban_buttons() -> void:
 	var screen: CanvasLayer = _open_market(p)
 	var view: Control = screen.get("view")
 	for k in 3:
+		await get_tree().process_frame
+	view.call("_set_tab", "items") ## madde 877: satırlar sekmede (açılışta SİLAH & KALKAN)
+	for k in 2:
 		await get_tree().process_frame
 	view.call("_select", "items", 1)
 	await get_tree().process_frame
@@ -900,9 +955,14 @@ func test_market_screen_buy_save_ban_and_close() -> void:
 	## alınamayan seçilince düğme kapalı
 	GameManager.gold = 0
 	view.call("refresh")
-	view.call("_select", "items", 0)
-	var bb0: Button = view.find_child("BuyButton", true, false)
-	assert(bb0 == null or bb0.disabled or bool((o["items"][0] as Dictionary).get("sold", false)), "altın yetmezken SATIN AL kapalı")
+	for i in (o["items"] as Array).size():
+		var poor: Dictionary = o["items"][i]
+		if str(poor["type"]) != "item" or bool(poor.get("sold", false)):
+			continue ## altın yalnız eşyada (madde 841)
+		view.call("_select", "items", i)
+		var bb0: Button = view.find_child("BuyButton", true, false)
+		assert(bb0 == null or bb0.disabled, "altın yetmezken SATIN AL kapalı")
+		break
 	GameManager.gold = 99999
 	view.call("refresh")
 	## kaydet + tek karıştırma

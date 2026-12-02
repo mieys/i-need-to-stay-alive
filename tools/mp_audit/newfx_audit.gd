@@ -228,7 +228,7 @@ func _run() -> void:
 				_events.append([el, "ev.R", str(player.get("skill3_state"))])
 			if el > 22.0 and not did.has("dome_dmg"):
 				did["dome_dmg"] = true
-				player.set("matthew_dome_hp", float(player.get("matthew_dome_max")) * 0.3) ## parıltı basamağı artmalı
+				player.set("_matthew_ult_charge", 0.7) ## madde 787: kalkan yok - ulti basamağı (extra["mt"][3]) şarjla artmalı
 		else:
 			if el > 6.0 and not did.has("e"):
 				did["e"] = true

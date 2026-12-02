@@ -31,7 +31,7 @@ func test_player_gets_signature_stat() -> void:
 	assert(p.crit_chance_bonus >= 0.05 - 0.0001, "Matthew kritik oran: %s" % p.crit_chance_bonus)
 	p.queue_free()
 	p = _spawn(8)
-	assert(absf(p.fire_rate_mult - 0.9) < 0.0001, "Elara saldırı hızı (aralık x0,9): %s" % p.fire_rate_mult)
+	assert(absf(p.fire_rate_mult - 0.88) < 0.0001, "Elara saldırı hızı (aralık x0,88): %s" % p.fire_rate_mult)
 	p.queue_free()
 	p = _spawn(13)
 	## Pasifin %1'i ayrı yoldan (player.gd VAMPIR_LIFESTEAL_RATIO); özel stat genel can çalmaya eklenir.

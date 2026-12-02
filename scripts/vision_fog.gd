@@ -2,6 +2,13 @@ extends CanvasLayer
 
 ## LoL tarzı görüş alanı / "savaş sisi"
 const ENABLED := true
+## GEÇİCİ KAPALI (2026-11-29, kullanıcı: "duvarların arkasından görünmeme ve görüş menzili olayını da geçici olarak kapat"): OYUNDA (main.gd'nin
+## kurduğu sis, in_game = true) sis hiç çalışmaz -> görüş menzili karartması yok, duvar / ağaç arkası gizlenmez, her yaratık görünür ve hedef
+## alınabilir (can_target), own_vision_contains duvar ışını kesmez (engel ızgarası kurulmaz). Görüş ELİPSİ menzil olarak duruyor (mermi ömrü
+## projectile_range.gd, silahın göğse çekilmesi weapon_follow_math.gd) - o oynanış menzili, sis değil. Sisi doğrudan kuran testler etkilenmez.
+## GERİ ALMAK: false.
+const GAME_TEMP_DISABLED := true
+var in_game: bool = false ## main.gd kurarken true
 
 ## Görüş alanının yarıçapı (DÜNYA birimi)
 const VISION_RADIUS := 250.0
@@ -99,7 +106,7 @@ func _ready() -> void:
 	layer = 1
 	process_priority = 1000
 	process_mode = Node.PROCESS_MODE_ALWAYS
-	if not ENABLED:
+	if not ENABLED or (GAME_TEMP_DISABLED and in_game):
 		set_process(false)
 		return
 

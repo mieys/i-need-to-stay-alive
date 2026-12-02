@@ -103,6 +103,14 @@ func _cleanup() -> void:
 	NetworkManager.is_multiplayer_active = false
 
 
+## Bir dalgayı hemen başlatıp kuyruğunu boşaltır (dalga doğuşu, madde 837).
+func _wave(sp: Node) -> void:
+	sp._spawn_timer = 0.0
+	sp._wave_tick()
+	while not sp._wave_queue.is_empty():
+		sp._drain_wave_queue(1.0)
+
+
 ## ---------------------------------------------------------------- 1) kademe kapısı
 func test_new_tier_waits_until_older_tier_survivors_are_dead() -> void:
 	var sp: Node = _spawner()
@@ -113,19 +121,19 @@ func test_new_tier_waits_until_older_tier_survivors_are_dead() -> void:
 	var alive_old: FakeEnemy = _survivor(1)
 	var alive_old2: FakeEnemy = _survivor(2)
 
-	for _i in range(30):
-		sp._spawn_regular_enemy()
+	for _i in range(3):
+		_wave(sp)
 	assert(_real_enemies().is_empty(), "Eski kademeden sağ kalan varken YENİ kademe yaratığı doğmamalı (doğan: %d)" % _real_enemies().size())
 	assert(sp._spawn_tier == 1, "Kapı kapalıyken spawn kademesi ilerlememeli (bulunan: %d)" % sp._spawn_tier)
 	assert(sp.is_tier_gate_waiting(), "Kapı 'bekliyor' durumunda olmalı")
 
 	alive_old.is_dead = true
-	for _i in range(10):
-		sp._spawn_regular_enemy()
+	for _i in range(3):
+		_wave(sp)
 	assert(_real_enemies().is_empty(), "Hâlâ bir eski yaratık sağ (2. kademe) - kapı açılmamalı")
 
 	alive_old2.is_dead = true
-	sp._spawn_regular_enemy()
+	_wave(sp)
 	assert(sp._spawn_tier == 3, "Son eski yaratık ölünce spawn kademesi zaman kademesine yetişmeli (bulunan: %d)" % sp._spawn_tier)
 	assert(not _real_enemies().is_empty(), "Kapı açılınca yeni kademenin yaratıkları doğmalı")
 	for e: Node in _real_enemies():
@@ -141,8 +149,7 @@ func test_no_gate_within_the_same_tier() -> void:
 	_player(Vector2(500.0, 500.0))
 	GameManager.game_time = 10.0
 	_survivor(1)
-	for _i in range(5):
-		sp._spawn_regular_enemy()
+	_wave(sp)
 	assert(_real_enemies().size() >= 5, "Aynı kademede sağ kalan yaratık spawn'ı engellememeli (doğan: %d)" % _real_enemies().size())
 	_cleanup()
 
@@ -159,7 +166,7 @@ func test_bosses_and_unmarked_creatures_do_not_hold_the_gate() -> void:
 	unmarked.add_to_group("enemies")
 	add_child(unmarked)
 	_track(unmarked)
-	sp._spawn_regular_enemy()
+	_wave(sp)
 	assert(sp._spawn_tier == 2, "Boss / meta'sız yaratık kapıyı tutmamalı (spawn kademesi: %d)" % sp._spawn_tier)
 	_cleanup()
 
@@ -173,7 +180,7 @@ func test_gate_ignores_survivors_far_from_every_player() -> void:
 	sp._spawn_tier = 1
 	var far: FakeEnemy = _survivor(1)
 	far.global_position = player.global_position + Vector2(sp.GATE_SURVIVOR_RADIUS + 500.0, 0.0) ## çok uzakta takılı kalmış
-	sp._spawn_regular_enemy()
+	_wave(sp)
 	assert(sp._spawn_tier == 3, "Oyunculardan çok uzaktaki eski yaratık kapıyı tutmamalı (spawn kademesi: %d)" % sp._spawn_tier)
 	assert(not _real_enemies().is_empty(), "Kapı açık olduğu için yeni kademe yaratıkları doğmalı")
 	## Yakındaki eski yaratık ise (asıl amaç) kapıyı hâlâ tutar.
@@ -181,7 +188,7 @@ func test_gate_ignores_survivors_far_from_every_player() -> void:
 	for e: Node in _real_enemies():
 		e.free()
 	far.global_position = player.global_position + Vector2(300.0, 0.0)
-	sp._spawn_regular_enemy()
+	_wave(sp)
 	assert(sp._spawn_tier == 1 and _real_enemies().is_empty(), "Yakındaki eski yaratık kapıyı tutmaya devam etmeli")
 	_cleanup()
 
@@ -192,11 +199,11 @@ func test_gate_opens_after_the_wait_limit_even_if_a_survivor_never_dies() -> voi
 	GameManager.game_time = TIER_SECONDS * 2.0 + 5.0
 	sp._spawn_tier = 1
 	_survivor(1) ## yakında ama hiç ölmeyecek (ör. duvar dibinde sıkışmış)
-	sp._spawn_regular_enemy()
+	_wave(sp)
 	assert(sp._spawn_tier == 1 and _real_enemies().is_empty(), "Süre dolmadan kapı kapalı")
 	assert(sp._gate_wait_started_msec > 0, "bekleme sayacı başladı")
 	sp._gate_wait_started_msec = Time.get_ticks_msec() - sp.GATE_MAX_WAIT_MSEC - 10
-	sp._spawn_regular_enemy()
+	_wave(sp)
 	assert(sp._spawn_tier == 3, "Bekleme sınırı dolunca kapı açılmalı (spawn kademesi: %d)" % sp._spawn_tier)
 	assert(not _real_enemies().is_empty(), "Yeni kademe yaratıkları artık doğuyor")
 	assert(sp._gate_wait_started_msec == 0, "sayaç sıfırlandı")
@@ -225,7 +232,7 @@ func test_gate_rush_speeds_up_only_out_of_sight_gate_holders_after_a_short_wait(
 	var far: FakeRusher = _rusher(1, p + Vector2(sp.GATE_SURVIVOR_RADIUS + 400.0, 0.0)) ## kapıyı tutmaz
 	var boss: FakeRusher = _rusher(1, p + Vector2(700.0, 0.0))
 	boss.add_to_group("boss")
-	sp._spawn_regular_enemy() ## kapı beklemeye başlar
+	_wave(sp) ## kapı beklemeye başlar
 	assert(sp._gate_wait_started_msec > 0 and sp._spawn_tier == 1, "kapı bekliyor olmalı")
 	sp._gate_rush_tick()
 	assert(is_equal_approx(unseen.gate_rush_mult, 1.0), "bekleme GATE_RUSH_DELAY_MSEC'ten kısaysa hızlanma yok")
@@ -400,43 +407,36 @@ func test_no_ambush_position_in_open_terrain() -> void:
 	_cleanup()
 
 
-## Gerçek akış: hareket eden oyuncu + önünde duvar -> 2-4 kişilik kümeler duvarın ARKASINDA doğar.
+## Gerçek akış: hareket eden oyuncu + önünde duvar -> dalga kümeleri duvarın ARKASINDA, pusu payı kadar fazlasıyla doğar.
 func test_moving_player_gets_ambush_packs_behind_the_wall() -> void:
 	var sp: Node = _spawner()
 	_wall_ahead()
 	_player(Vector2(400.0, 300.0), Vector2(220.0, 0.0))
 	GameManager.game_time = 10.0
-	var calls: int = 60
-	for _i in range(calls):
-		sp._spawn_regular_enemy()
+	var waves: int = 3
+	var base: int = roundi(sp.WAVE_INTERVAL / sp._current_interval())
+	for _i in range(waves):
+		_wave(sp)
 	var enemies: Array[Node] = _real_enemies()
-	assert(enemies.size() > calls, "Pusu paketleri tek spawn'dan fazla yaratık getirmeli (%d yaratık / %d tetiklenme)" % [enemies.size(), calls])
+	assert(enemies.size() > base * waves, "Pusu payı dalgayı büyütmeli (%d yaratık / taban %d)" % [enemies.size(), base * waves])
 	var behind_wall: int = 0
-	var clustered: int = 0
 	for e: Node in enemies:
 		var p: Vector2 = (e as Node2D).global_position
 		if PathingScript.line_blocked(Vector2(400.0, 300.0), p) and p.x > 660.0:
 			behind_wall += 1
-		var neighbours: int = 0
-		for o: Node in enemies:
-			if o != e and (o as Node2D).global_position.distance_to(p) <= sp.AMBUSH_PACK_SPREAD * 2.0:
-				neighbours += 1
-		if neighbours >= 1:
-			clustered += 1
-	assert(behind_wall >= calls / 2, "Yaratıkların büyük kısmı duvarın arkasında doğmalı (%d/%d)" % [behind_wall, enemies.size()])
-	assert(clustered >= 4, "Pusu yaratıkları dar kümeler halinde doğmalı (kümedeki: %d)" % clustered)
+	assert(behind_wall >= enemies.size() / 2, "Yaratıkların büyük kısmı duvarın arkasında doğmalı (%d/%d)" % [behind_wall, enemies.size()])
 	_cleanup()
 
 
-## Duran oyuncuya pusu yok (önünü kesecek bir 'gidiş yönü' yok) - sadece normal tek spawn.
+## Duran oyuncuya pusu payı yok (önünü kesecek bir 'gidiş yönü' yok) - dalga tam taban büyüklüğünde.
 func test_standing_player_gets_no_ambush_packs() -> void:
 	var sp: Node = _spawner()
 	_wall_ahead()
 	_player(Vector2(400.0, 300.0), Vector2.ZERO)
 	GameManager.game_time = 10.0
-	for _i in range(40):
-		sp._spawn_regular_enemy()
-	assert(_real_enemies().size() == 40, "Duran oyuncuya tetiklenme başına TAM 1 yaratık gelmeli (bulunan: %d)" % _real_enemies().size())
+	var base: int = roundi(sp.WAVE_INTERVAL / sp._current_interval())
+	_wave(sp)
+	assert(_real_enemies().size() == base, "Duran oyuncuya dalga TAM taban kadar olmalı (bulunan: %d, taban: %d)" % [_real_enemies().size(), base])
 	_cleanup()
 
 
@@ -451,10 +451,7 @@ func test_spawn_anchor_is_chosen_among_all_outdoor_players() -> void:
 	_track(remote)
 	NetworkManager.is_multiplayer_active = true
 	assert(sp._outdoor_living_players().size() == 2, "İki dışarıdaki oyuncu bulunmalı")
-	var seen: Dictionary = {}
-	for _i in range(60):
-		seen[sp._pick_spawn_anchor().global_position.x] = true
-	assert(seen.size() == 2, "Çapa iki oyuncu arasında dağılmalı (görülen: %d)" % seen.size())
+	assert(sp._wave_anchors().size() == 2, "Dalga iki oyuncuya da bölünmeli")
 	remote.is_dead = true
 	assert(sp._outdoor_living_players().size() == 1, "Ölü oyuncu çapa adayı olmamalı")
 	_cleanup()

@@ -64,6 +64,23 @@ static var _outer_forest: ShaderMaterial = null
 const OUTER_FOREST_PREFIX := "Dış orman"
 
 
+## SU RENGİ (madde 833): kaydırmanın yazıldığı su katmanları + kapalı değer; "Zemin ayrıntısı" kapalıyken kıyı katmanı paylaşılan düz materyal
+## yerine water_plain_material() alır (ground_texel_pass.gd) - yoksa kıyıdaki su eski mavide kalır, denizle dikiş olurdu.
+const WATER_TINT_LAYERS: Array[String] = ["Su/Su", "Su/Su ayrıntılar 2", "Su/Su ayrıntılar 3"]
+const WATER_TINT_OFF := Vector4(0.575, 1.0, 1.0, 0.0)
+static var _water_tint: Vector4 = WATER_TINT_OFF
+static var _green_harmony: float = 0.0
+static var _water_plain: ShaderMaterial = null
+
+
+static func water_plain_material() -> ShaderMaterial:
+	if _water_plain == null:
+		_water_plain = plain_material().duplicate() as ShaderMaterial
+	_water_plain.set_shader_parameter("hr_su_ayar", _water_tint)
+	_water_plain.set_shader_parameter("hr_yesil_uyum", _green_harmony)
+	return _water_plain
+
+
 static func plain_material() -> ShaderMaterial:
 	if _plain == null:
 		_plain = ShaderMaterial.new()
@@ -93,13 +110,27 @@ static func apply_calm(mat: Material) -> void:
 
 ## Döner: zeminin altına alınan hücre sayısı (başıboş çimen + köprü altı bitki; test/yakalama için). calm / hide_strays (başıboş çimen + köprü altı bitki) = false sadece önce-sonra karşılaştırması
 ## içindir (tools/proto_20261016/harita_renk/harita_renk_capture.gd HR_TAG=once); oyun varsayılanları kullanır.
-static func attach(harita: Node, calm: bool = true, hide_strays: bool = true) -> int:
+## grass_style = shaders/cimen_desen.gdshaderinc cim_stil (madde 817; harita profilinin "cimen_stil"i, main.gd verir): zemin çimeni, kıyı
+## ve plato tepesi malzemelerinin HEPSİNE yazılır (sahnedeki değer değil -> yeniden bake bozmaz).
+## dirt_style = shaders/toprak_desen.gdshaderinc toprak_stil (madde 828, profil "toprak_stil"): Zemin Toprak malzemesine (kıyı kumu kopyası
+## "toprak_" önekiyle alır). green_harmony = shaders/harita_renk.gdshaderinc hr_yesil_uyum (madde 827/828, profil "yesil_uyum"): HER katman
+## malzemesine yazılır (paylaşılan plain_material dahil -> her harita kendi değerini yazar, 0 = kapalı).
+## water_tint = harita_renk.gdshaderinc hr_su_ayar (madde 833, profil "su_ayar"): YALNIZ WATER_TINT_LAYERS'a; o katman paylaşılan düz
+## materyali kullanıyorsa kendi kopyasını alır (paylaşılana yazılsa mavi çiçek / pencere de dönerdi).
+static func attach(harita: Node, calm: bool = true, hide_strays: bool = true, grass_style: int = 0, dirt_style: int = 0,
+		green_harmony: float = 0.0, water_tint: Vector4 = WATER_TINT_OFF) -> int:
+	_water_tint = water_tint
+	_green_harmony = green_harmony
+	if _water_plain != null:
+		_water_plain.set_shader_parameter("hr_su_ayar", water_tint)
+		_water_plain.set_shader_parameter("hr_yesil_uyum", green_harmony)
 	var forest_shader: Shader = null
 	var ground_grass: ShaderMaterial = null
 	var ground := harita.get_node_or_null(GROUND_LAYER) as TileMapLayer
 	var gm: ShaderMaterial = ground.material as ShaderMaterial if ground else null
 	if gm and gm.shader and gm.shader.resource_path == GROUND_GRASS_SHADER_PATH:
 		ground_grass = gm
+		ground_grass.set_shader_parameter("cim_stil", grass_style)
 	for n: Node in harita.find_children("*", "TileMapLayer", true, false):
 		var layer := n as TileMapLayer
 		var sm := layer.material as ShaderMaterial
@@ -115,9 +146,26 @@ static func attach(harita: Node, calm: bool = true, hide_strays: bool = true) ->
 			sm.shader = forest_shader
 		if sm != null and sm.shader != null and sm.shader.resource_path == FOREST_SHADER_PATH:
 			_copy_grass_params(ground_grass, sm)
+		if sm != null and sm.shader != null and (sm.shader.resource_path == FOREST_SHADER_PATH or sm.shader.resource_path == GROUND_GRASS_SHADER_PATH):
+			sm.set_shader_parameter("cim_stil", grass_style)
 		if calm:
 			apply_calm(layer.material)
+		var lm := layer.material as ShaderMaterial
+		if lm != null:
+			lm.set_shader_parameter("hr_yesil_uyum", green_harmony)
+	var dirt := harita.get_node_or_null(DIRT_LAYER) as TileMapLayer
+	if dirt != null and dirt.material is ShaderMaterial:
+		(dirt.material as ShaderMaterial).set_shader_parameter("toprak_stil", dirt_style)
 	_setup_coast_dirt(harita)
+	for path: String in WATER_TINT_LAYERS:
+		var wl := harita.get_node_or_null(path) as TileMapLayer
+		if wl == null or not (wl.material is ShaderMaterial):
+			continue
+		var wm := wl.material as ShaderMaterial
+		if wm == _plain or wm == _outer_forest:
+			wm = wm.duplicate() as ShaderMaterial
+			wl.material = wm
+		wm.set_shader_parameter("hr_su_ayar", water_tint)
 	if not hide_strays:
 		return 0
 	return _hide_plants_under_bridges(harita) + _hide_stray_grass(harita)

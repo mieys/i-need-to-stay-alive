@@ -91,9 +91,9 @@ func _process(delta: float) -> void:
 	var active: Array[Dictionary] = []
 	for p in _trail:
 		p.life += delta
-		var ghost: Sprite2D = p.sprite as Sprite2D
-		if is_instance_valid(ghost):
-			ghost.modulate.a = (1.0 - p.life / p.max_life) * 0.62
+		var ghost_v: Variant = p.sprite ## release'de serbest kalmış nesneye `as` cast'i çöker (bkz. fx_item_eclipse.gd): önce denetle
+		if is_instance_valid(ghost_v):
+			(ghost_v as Sprite2D).modulate.a = (1.0 - p.life / p.max_life) * 0.62
 		if p.life < p.max_life:
 			active.append(p)
 	_trail = active

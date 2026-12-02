@@ -47,9 +47,9 @@ func test_timings_match_request() -> void:
 	## vampir: görüldükten 1-6 sn sonra, 15 sn'de bir
 	assert(is_equal_approx(AbilitiesScript.VAMPIRE_DELAY_MIN, 1.0) and is_equal_approx(AbilitiesScript.VAMPIRE_DELAY_MAX, 6.0))
 	assert(is_equal_approx(AbilitiesScript.VAMPIRE_COOLDOWN, 15.0))
-	## ağaç dikenleri 10 sn bekleme, zombi asidi 4 sn, yanma 3 sn, lazer kalkana x2
+	## ağaç dikenleri 10 sn bekleme, zombi asidi 2,5 sn, yanma 3 sn, lazer kalkana x2
 	assert(AbilitiesScript.THORNS_COOLDOWN >= 10.0 and AbilitiesScript.THORNS_WARN_TIME > 0.0)
-	assert(is_equal_approx(AbilitiesScript.ACID_DURATION, 4.0))
+	assert(is_equal_approx(AbilitiesScript.ACID_DURATION, 2.5))
 	assert(is_equal_approx(PlayerScript.ENEMY_BURN_DURATION, 3.0))
 	assert(is_equal_approx(PlayerScript.ENEMY_LASER_SHIELD_MULT, 2.0))
 	assert(AbilitiesScript.LASER_WARN_TIME > 0.0, "lazerden önce uyarı çizgisi olmalı")

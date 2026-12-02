@@ -37,7 +37,7 @@ const INFO := {
 	"talon_stack": ["Güç (Talon Pasifi)", "Yetenek kullandıkça yığılan güç: her yük +%5 saldırı gücü, +%4 hasar azaltma verir (en fazla 5 yük). Yeni bir kullanım olmazsa yükler zamanla azalır."],
 	"speed": ["Hız Artışı", "Geçici hareket hızı bonusu."],
 	"invuln": ["Yenilmezlik", "Ruhani Yetenek \"Kalkan\" aktif - bu süre boyunca hiç hasar almazsın."],
-	"bat": ["Yarasa Formu", "Nox'un yarasa formu aktif: daha hızlısın ama sürekli can harcarsın."],
+	"bat": ["Yarasa Formu", "Damian'ın yarasa formu aktif: daha hızlısın ama sürekli can harcarsın."],
 	"shield_slow": ["Mana Kalkanı Yenilemesi Yavaş", "Bir yetenek kullandın - mana kalkanı yenilenme hızın 5 saniyeliğine %20 düştü."],
 	"burn": ["Yanma", "Bir İblis'in ateş topu seni tutuşturdu - 3 saniye boyunca yanarak hasar alırsın."],
 	"bleed": ["Kanama", "Bir yarasa seni ısırdı - 4 saniye boyunca saniyede 5 hasar alırsın."],

@@ -20,8 +20,8 @@ $dirs = @((Join-Path $env:APPDATA "Godot\app_userdata\Temiz Sürüm\balans"), $g
 $all = New-Object System.Collections.ArrayList
 $seen = @{}
 ## Madde 623: unvanlar isme döndü - eski kayıtların char_name'i yeni isme çevrilir (aynı karakter iki satıra bölünmesin).
-$eskiAd = @{ "Büyücü Kız" = "Lyra"; "Assasin Çocuk" = "Kestrel"; "Şovalye Adam" = "Aldric"; "Korsan" = "Flint"; "Melek" = "Seraphine";
-	"Necromancer" = "Corvina"; "Shaman" = "Ulric"; "Vampir Çocuk" = "Nox"; "Cadı" = "Hazel" }
+$eskiAd = @{ "Büyücü Kız" = "Lyra"; "Assasin Çocuk" = "Felix"; "Kestrel" = "Felix"; "Şovalye Adam" = "Aldric"; "Korsan" = "Flint"; "Melek" = "Seraphine";
+	"Necromancer" = "Morgana"; "Shaman" = "Ulric"; "Vampir Çocuk" = "Damian"; "Nox" = "Damian"; "Cadı" = "Hazel" }
 $files = 0
 foreach ($d in $dirs) {
 	if (-not (Test-Path $d)) { continue }

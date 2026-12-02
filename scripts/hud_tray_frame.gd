@@ -39,7 +39,20 @@ static func _col(ch: String, accent: Color, pal: Array = []) -> Color:
 	return Color(0, 0, 0, 0)
 
 
-static func draw(ci: CanvasItem, r: Rect2, layer_px: float, accent: Color = Color(0, 0, 0, 0)) -> void:
+## pal (isteğe bağlı) = [açık kenar H, orta halka A, koyu ahşap L]: kalkan yuvasının tür renk teması (madde 852, hud_legend_slots.gd).
+static func draw(ci: CanvasItem, r: Rect2, layer_px: float, accent: Color = Color(0, 0, 0, 0), pal: Array = []) -> void:
+	var box: Rect2 = px_rect(ci, r, layer_px)
+	if box.size == Vector2.ZERO:
+		return
+	var t: float = maxf(1.0, layer_px)
+	ci.draw_set_transform_matrix(ci.get_global_transform().affine_inverse())
+	_draw_px(ci, box.position, int(box.size.x / t), int(box.size.y / t), t, accent, pal)
+	ci.draw_set_transform_matrix(Transform2D.IDENTITY)
+
+
+## draw()'ın çizdiği çerçevenin EKRAN PİKSELİ dikdörtgeni (konum = sol üst dış hat, boy = aw*t x ah*t); çok küçükse boş. Çerçeve üstüne
+## piksel hizalı efekt çizenler (kalkan yuvası enerjisi, madde 852) aynı hesabı kullanır.
+static func px_rect(ci: CanvasItem, r: Rect2, layer_px: float) -> Rect2:
 	var xf: Transform2D = ci.get_global_transform()
 	var a: Vector2 = (xf * r.position).round()
 	var b: Vector2 = (xf * r.end).round()
@@ -47,12 +60,10 @@ static func draw(ci: CanvasItem, r: Rect2, layer_px: float, accent: Color = Colo
 	var aw: int = int(floorf((b.x - a.x) / t))
 	var ah: int = int(floorf((b.y - a.y) / t))
 	if aw < 12 or ah < 12:
-		return
+		return Rect2()
 	## Sanat pikseli katına yuvarlanırken artan 1 px iki yana bölünmez: dikdörtgen ortalanır.
 	var o := Vector2(a.x + floorf(((b.x - a.x) - aw * t) * 0.5), a.y + floorf(((b.y - a.y) - ah * t) * 0.5))
-	ci.draw_set_transform_matrix(xf.affine_inverse())
-	_draw_px(ci, o, aw, ah, t, accent)
-	ci.draw_set_transform_matrix(Transform2D.IDENTITY)
+	return Rect2(o, Vector2(aw, ah) * t)
 
 
 ## Aynı çerçeve YEREL koordinatta (dönüşüm geri alınmaz): ölçeklenen / kayan / animasyonlu düğmelerin içinde (seçim ekranı portre kartları,

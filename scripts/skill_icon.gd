@@ -208,7 +208,7 @@ func _on_mouse_entered() -> void:
 			current_cd3 = base_cd3 * (1.0 - cdr3)
 		else:
 			current_cd3 = base_cd3
-		## Bekleme süresi olmayan TOGGLE'lar (Vampir Çocuk R'si) - "0 sn" yerine "bekleme yok".
+		## Bekleme süresi olmayan yetenekler - "0 sn" yerine "bekleme yok".
 		if base_cd3 > 0.0:
 			cd_now = current_cd3
 			cd_base = base_cd3

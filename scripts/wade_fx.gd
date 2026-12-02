@@ -40,6 +40,14 @@ const MOVE_EPS := 6.0          ## px/sn üstü = hareket
 const WADE_ENEMY_EVERY := 2
 const VIEW_PAD := 64.0
 const OVERLAY_NAME := "SuAyakOrtusu"
+## SUYUN ALTINDA YARATIK (Dört Köşe adası, madde 813; kullanıcı: "yaratıklar sudan gelirken suyun altında gözüksün"): MapProfiles.creatures_from_sea
+## haritasında yaratığın görseli (sprite self_modulate) kıyıdan uzaklaştıkça SEA_TINT'e (mavimsi + yarı saydam: altından deniz görünür) döner,
+## kıyıya yaklaşınca sudan çıkar gibi açılır; örtünün şeridi / su çizgisi çizilmez (deniz rengi sabit değil, dikdörtgen kalırdı), yüzeyde yalnız
+## halkalar. Görsel + yerel (her peer kendi gördüğünü boyar, ağ olayı yok). Oyuncular denize giremez.
+const SEA_TINT := Color(0.52, 0.76, 0.92, 0.5)
+const SEA_TINT_FULL_W := 0.55   ## su maskesi değeri (kıyıya uzaklık 0..1, 1 = 40 px) bunun üstünde tam batık
+const SEA_RING_WATER := Color(0.22, 0.4, 0.52)
+const SEA_RING_SHINE := Color(0.78, 0.9, 0.97)
 
 var _mask_img: Image = null
 var _mask_tex: Texture2D = null
@@ -47,6 +55,7 @@ var _mask_size := Vector2.ONE
 var _overlays: Dictionary = {} ## sahip örnek kimliği -> Overlay
 var _frame: int = 0
 var _main: Node = null
+var _sea: bool = MapProfilesScript.creatures_from_sea()
 
 
 class Overlay extends Node2D:
@@ -60,6 +69,18 @@ class Overlay extends Node2D:
 	var last_pos := Vector2.INF
 	var seen_frame: int = -1
 	var shadow: CanvasItem = null ## sahibin ayak gölgesi ("Shadow", ground_shadow.gd): suyun içinde koyu delik gibi duruyordu -> suda gizli
+	var vis: CanvasItem = null ## sahibin görseli (denizde batık boyama, SEA_TINT)
+	var tint_base: Color = Color.WHITE
+	var tinted: bool = false
+
+	## Denizde batık boyama: k 0 = kendi rengi, 1 = SEA_TINT (self_modulate; çıkınca eski değer geri)
+	func set_sea_tint(k: float) -> void:
+		if vis == null or not is_instance_valid(vis):
+			return
+		if not tinted:
+			tint_base = vis.self_modulate
+			tinted = true
+		vis.self_modulate = tint_base * Color.WHITE.lerp(SEA_TINT, k)
 
 	## Suda / değil: örtü görünürlüğü + ayak gölgesi (self_modulate: gölgenin başka kodlarca kullanılan visible / modulate'ine dokunmaz).
 	func set_wading(on: bool) -> void:
@@ -67,6 +88,10 @@ class Overlay extends Node2D:
 			visible = on
 		if shadow != null and is_instance_valid(shadow):
 			shadow.self_modulate.a = 0.0 if on else 1.0
+		if not on and tinted:
+			tinted = false
+			if vis != null and is_instance_valid(vis):
+				vis.self_modulate = tint_base
 
 	func _draw() -> void:
 		## Dünya koordinatında tek dörtgen (sahibin ölçek / çevirmesinden bağımsız); shader dünya pikseline göre çizer.
@@ -257,6 +282,8 @@ func _update(n: Node2D, view: Rect2, delta: float, creature: bool) -> void:
 	m.set_shader_parameter("derinlik", depth)
 	m.set_shader_parameter("halkalar", Vector4(ov.rings[0].x, ov.rings[0].y, ov.rings[1].x, ov.rings[1].y))
 	ov.set_wading(true)
+	if creature and _sea:
+		ov.set_sea_tint(smoothstep(0.0, SEA_TINT_FULL_W, w))
 	ov.queue_redraw()
 
 
@@ -291,6 +318,13 @@ func _make_overlay(n: Node2D) -> Overlay:
 	if su_cfg.has("sirt"):
 		m.set_shader_parameter("parilti_rengi", su_cfg["sirt"])
 	WaterFxScript.apply_murk(m, su_cfg) ## bulanık su: örtü suyla aynı dip + pis su rengini çizer (yoksa ayakta dikdörtgen)
+	if _sea: ## denizde yalnız yüzey halkaları (bkz. SEA_TINT notu)
+		m.set_shader_parameter("su_rengi", SEA_RING_WATER)
+		m.set_shader_parameter("parilti_rengi", SEA_RING_SHINE)
+		m.set_shader_parameter("ortu_ust", 0.0)
+		m.set_shader_parameter("ortu_alt", 0.0)
+		m.set_shader_parameter("cizgi_alfa", 0.0)
+	ov.vis = vis
 	ov.mat = m
 	ov.material = m
 	ov.visible = false

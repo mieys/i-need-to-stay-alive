@@ -50,6 +50,46 @@ const TYPE_FRAMES := {
 	"shield_savas": preload("res://assets/fx/shield_bubble_savas/bubble_frames.tres"),
 }
 
+## MANA KALKANI AÇ/KAPA (madde 842): açılışta "grow" biraz hızlı oynar ve sahibi baloncuğu MANA_SHOW_TIME kadar görünür tutar; kapanışta
+## aynı "grow" TERSTEN oynar ve gizlenir (close). Sesler yalnız sahibinin ekranında (with_sound).
+const MANA_SPEED := 1.5
+const MANA_SHOW_TIME := 1.1
+const MANA_CLOSE_PITCH := 0.7
+var _closing: bool = false
+
+
+func is_closing() -> bool:
+	return _closing
+
+
+func open_mana(with_sound: bool = true) -> void:
+	_kill_fade_tween()
+	_closing = false
+	visible = true
+	modulate.a = 1.0
+	if bubble and bubble.sprite_frames and bubble.sprite_frames.has_animation("grow"):
+		bubble.stop()
+		bubble.play("grow", MANA_SPEED)
+	if with_sound and regen_sound:
+		regen_sound.pitch_scale = 1.0
+		regen_sound.play()
+
+
+func close(with_sound: bool = true) -> void:
+	_kill_fade_tween()
+	if bubble == null or bubble.sprite_frames == null or not bubble.sprite_frames.has_animation("grow"):
+		_hide_now()
+		return
+	_closing = true
+	visible = true
+	modulate.a = 1.0
+	bubble.stop()
+	bubble.play("grow", -MANA_SPEED, true)
+	if with_sound and regen_sound:
+		regen_sound.pitch_scale = MANA_CLOSE_PITCH
+		regen_sound.play()
+
+
 ## Gece ışığının rengi (bkz. night_glow_catalog.gd BY_SCRIPT, night_glow.gd kancası) - her türün baloncuk sanatının
 ## ortalama tonundan (standart mavi, enerji yeşil, kale turkuaz, savaş kırmızı).
 const TYPE_GLOW_COLORS := {
@@ -114,6 +154,7 @@ func set_shield_type(type_key: String) -> void:
 ## (bkz. _on_bubble_animation_finished). SADECE bunun için kullanılır - salt
 ## hasar flaşı grow'u TETİKLEMEMELİ (bkz. show_instant).
 func appear() -> void:
+	_closing = false
 	_kill_fade_tween()
 	visible = true
 	modulate.a = 1.0
@@ -132,6 +173,7 @@ func appear() -> void:
 func dismiss() -> void:
 	if not visible:
 		return
+	_closing = false
 	_kill_fade_tween()
 	modulate.a = 1.0
 	if bubble and bubble.sprite_frames and bubble.sprite_frames.has_animation("pop"):
@@ -150,6 +192,7 @@ func dismiss() -> void:
 ## görünmeli, büyüyormuş gibi görünmemeli" - grow artık sadece appear()'da,
 ## gerçek bir yenilenme başlangıcında oynuyor.
 func show_instant() -> void:
+	_closing = false
 	_kill_fade_tween()
 	visible = true
 	modulate.a = 1.0
@@ -179,6 +222,7 @@ func _kill_fade_tween() -> void:
 
 
 func _hide_now() -> void:
+	_closing = false
 	visible = false
 	modulate.a = 1.0
 	if bubble:
@@ -187,7 +231,10 @@ func _hide_now() -> void:
 
 func _on_bubble_animation_finished() -> void:
 	if bubble and bubble.animation == "grow":
-		bubble.play("loop")
+		if _closing:
+			_hide_now()
+		else:
+			bubble.play("loop")
 
 
 func _process(delta: float) -> void:

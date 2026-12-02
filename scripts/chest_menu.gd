@@ -909,7 +909,8 @@ static func _set_desc_font_size(desc_lbl: RichTextLabel, font_size: int) -> void
 ## kadar küçülür (alt sınır CARD_NAME_MIN_FONT_SIZE, o da yetmezse alt satıra kayar); açıklama CARD_DESC_FONT_SIZE'dan başlayıp
 ## metnin yüksekliği ayrılan alana SIĞANA kadar (alt sınır CARD_DESC_MIN_FONT_SIZE) küçülür. Kısa metinler tam boyutta kalır.
 func _fit_card_texts(card: Control) -> void:
-	var name_lbl: Label = (card.get_meta("name_label") if card.has_meta("name_label") else null) as Label
+	var name_v: Variant = card.get_meta("name_label") if card.has_meta("name_label") else null ## serbest kalmış olabilir: cast'ten önce denetle
+	var name_lbl: Label = (name_v as Label) if is_instance_valid(name_v) else null
 	if name_lbl and is_instance_valid(name_lbl) and name_lbl.size.x > 0.0:
 		var font: Font = name_lbl.get_theme_font("font")
 		var fs: int = _name_fs()
@@ -918,7 +919,8 @@ func _fit_card_texts(card: Control) -> void:
 		name_lbl.add_theme_font_size_override("font_size", fs)
 		if font.get_string_size(name_lbl.text, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x > name_lbl.size.x:
 			name_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	var desc_lbl: RichTextLabel = (card.get_meta("desc_label") if card.has_meta("desc_label") else null) as RichTextLabel
+	var desc_v: Variant = card.get_meta("desc_label") if card.has_meta("desc_label") else null
+	var desc_lbl: RichTextLabel = (desc_v as RichTextLabel) if is_instance_valid(desc_v) else null
 	if desc_lbl and is_instance_valid(desc_lbl) and desc_lbl.size.y > 0.0:
 		var dfs: int = _desc_fs()
 		_set_desc_font_size(desc_lbl, dfs)

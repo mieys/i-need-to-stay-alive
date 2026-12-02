@@ -65,9 +65,14 @@ func _run() -> void:
 	for spec in OS.get_environment("KAP_CHARS").split("|", false):
 		var xy: PackedStringArray = spec.split(",")
 		_fake(inner, "res://assets/characters/matthew_frames.tres", "idle_down", Vector2(float(xy[0]), float(xy[1])))
+	## KAP_CLOCK=<gün saati> (ör. 60 gündüz, 450 gece; test_cozy_ev_isik.gd DAY_TIME/NIGHT_TIME): iç ışığın saatini sabitler, dosya genel_<saat>.png
+	var clock: String = OS.get_environment("KAP_CLOCK")
+	var light: Node = inner.get_node_or_null("EvIciIsik")
+	if clock != "" and light != null:
+		light.clock_override = float(clock)
 	await _wait(0.5)
 	await RenderingServer.frame_post_draw
 	var im: Image = vp.get_texture().get_image()
-	im.save_png(_dir.path_join("genel.png"))
+	im.save_png(_dir.path_join("genel.png" if clock == "" else "genel_%s.png" % clock))
 	print("KAP genel tamam")
 	quit(0)

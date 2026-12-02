@@ -6,7 +6,7 @@ const Loc := preload("res://scripts/localization.gd") ## dil desteği: Loc.t / L
 ##   solda SİLAHLARIN (kontürlü ikon + özellik adı + renkli ustalık çubuğu) + MANA KALKANIN,
 ##   ortada seçilenin VİTRİNİ (ışık havuzunda büyük ikon, ad, açıklama; GELİŞTİR'de "USTALIK YOLU" izi),
 ##   sağda sekmenin seçenekleri (SİLAH AL: 15 silah ızgarası / GELİŞTİR: 4 geliştirme + final satırları, seçili satır açık /
-##   MANA KALKANI: 3 tür + alınan türün geliştirmeleri) + GEREKENLER (parçacık / altın: gereken - sende) + büyük eylem düğmesi.
+##   MANA KALKANI: 3 tür + alınan türün geliştirmeleri) + GEREKENLER (parçacık: gereken - sende) + büyük eylem düğmesi.
 ## Görünüş: shop_dark_kit.gd (koyu ahşap + kehribar). Kurallar/fiyatlar weapon_shop_logic.gd'de (TEK kaynak); bu dosya gösterir ve çağırır.
 ## Örs etkileşimi / iç mekan: weapon_shop.gd.
 ## Satın alma: satırı/kartı seç + eylem düğmesi, ya da çift tık; kumandada D-pad seçer, A satın alır.
@@ -58,7 +58,6 @@ var _last_sig: int = 0
 var _left_sig: int = 0
 var _dmg_labels: Dictionary = {} ## silah anahtarı -> "Hasar" satırı etiketi (kart yeniden kurulmadan canlı güncellenir)
 
-var _gold_label: Label = null
 var _shard_label: Label = null
 var _tab_buttons: Dictionary = {}
 var _status_label: Label = null
@@ -79,9 +78,6 @@ var _details_shard_row: PanelContainer
 var _details_shard: Label ## gereken parçacık
 var _details_shard_have: Label ## "/ sendeki"
 var _details_shard_ok: DarkKit.Glyph
-var _details_gold: Label
-var _details_gold_have: Label
-var _details_gold_ok: DarkKit.Glyph
 var _tier_row: HBoxContainer = null
 var _details_block: Label
 var _action_btn: Button
@@ -261,7 +257,7 @@ func _refit_if_party_changed() -> void:
 			c.call()
 
 
-## Başlık: [çekiç DEMİRCİ] SİLAH AL | GELİŞTİR | MANA KALKANI ........ parçacık | altın | X
+## Başlık: [çekiç DEMİRCİ] SİLAH AL | GELİŞTİR | MANA KALKANI ........ parçacık | X
 func _build_header() -> HBoxContainer:
 	var row: HBoxContainer = _k.h(14)
 	var plq: PanelContainer = _k.box(_k.c("inset"), _k.c("line_hi"), 10.0)
@@ -296,9 +292,6 @@ func _header_chips(row: HBoxContainer) -> void:
 	var c1: PanelContainer = _k.chip("shard", "Parçacık")
 	_shard_label = c1.get_meta("label")
 	row.add_child(c1)
-	var c2: PanelContainer = _k.chip("gold", "Altın")
-	_gold_label = c2.get_meta("label")
-	row.add_child(c2)
 
 
 ## Telefon yan rayı (madde 276): geri (kapat) + SİLAHIM (geliştir) / YENİ (silah al) / KALKAN (mana kalkanı).
@@ -709,7 +702,7 @@ func _build_right() -> VBoxContainer:
 	rv.add_child(_k.sp(0, 0, false, true))
 	rv.add_child(_k.lbl("GEREKENLER", 24, _k.c("dim")))
 	var mats: HBoxContainer = _k.h(10)
-	## Parçacık satırı (parçacık istemeyen seçimde gizli) + altın satırı: [ikon] gereken / sende [onay|çarpı]
+	## Parçacık satırı: [ikon] gereken / sende [onay|çarpı]
 	_details_shard_row = _k.box(_k.c("inset"), _k.c("line"), 10.0)
 	_details_shard_row.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	var sh: HBoxContainer = _k.h(10)
@@ -723,19 +716,6 @@ func _build_right() -> VBoxContainer:
 	sh.add_child(_details_shard_ok)
 	_details_shard_row.add_child(sh)
 	mats.add_child(_details_shard_row)
-	var gold_row: PanelContainer = _k.box(_k.c("inset"), _k.c("line"), 10.0)
-	gold_row.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	var gh: HBoxContainer = _k.h(10)
-	gh.add_child(_k.coin(32))
-	gh.add_child(_k.expand(_k.lbl("Altın", 24, _k.c("dim"))))
-	_details_gold = _k.lbl("", 32, _k.c("price"))
-	gh.add_child(_details_gold)
-	_details_gold_have = _k.lbl("", 24, _k.c("dim"))
-	gh.add_child(_details_gold_have)
-	_details_gold_ok = _k.glyph(DarkKit.G_CHECK, _k.c("good"), 3)
-	gh.add_child(_details_gold_ok)
-	gold_row.add_child(gh)
-	mats.add_child(gold_row)
 	rv.add_child(mats)
 	_tier_row = _k.h(10)
 	rv.add_child(_tier_row)
@@ -828,13 +808,13 @@ func _build_weapon_rows() -> void:
 		v.add_child(holder)
 		var pr: HBoxContainer = _k.h(6)
 		pr.alignment = BoxContainer.ALIGNMENT_CENTER
-		var a: HBoxContainer = _k.amt(0, 24, _k.c("price"))
+		var a: HBoxContainer = _k.amt(0, 24, DarkKit.SHARD_TEXT, "shard")
 		pr.add_child(a)
 		v.add_child(pr)
 		cell.tooltip_text = str(WeaponCatalogScript.NAMES.get(key, key))
 		grid.add_child(cell)
 		_rows.append({"entry": entry, "panel": cell, "price": a.get_meta("label"), "coin": a.get_child(0), "holder": holder,
-				"shard_cost": _k.lbl("", 24), "sub": _k.lbl("", 24)})
+				"sub": _k.lbl("", 24)})
 	_list_box.add_child(grid)
 
 
@@ -885,7 +865,7 @@ func _option_panel(entry: Dictionary) -> PanelContainer:
 	return panel
 
 
-## Satır: [rozet / ikon] ad (+ seçiliyse açıklama) ........ fiyat (altın + parçacık) | ALINDI / SENDE / KİLİTLİ
+## Satır: [rozet / ikon] ad (+ seçiliyse açıklama) ........ parçacık bedeli | ALINDI / SENDE / KİLİTLİ
 func _build_line_row(entry: Dictionary) -> PanelContainer:
 	var panel: PanelContainer = _option_panel(entry)
 	var row: HBoxContainer = _k.h(12)
@@ -905,15 +885,12 @@ func _build_line_row(entry: Dictionary) -> PanelContainer:
 	var pv: VBoxContainer = _k.v(0)
 	pv.alignment = BoxContainer.ALIGNMENT_CENTER
 	pv.custom_minimum_size.x = 92
-	var a: HBoxContainer = _k.amt(0, 24, _k.c("price"))
+	var a: HBoxContainer = _k.amt(0, 24, DarkKit.SHARD_TEXT, "shard")
 	a.alignment = BoxContainer.ALIGNMENT_END
 	pv.add_child(a)
-	var s: HBoxContainer = _k.amt(0, 24, DarkKit.SHARD_TEXT, "shard")
-	s.alignment = BoxContainer.ALIGNMENT_END
-	pv.add_child(s)
 	row.add_child(pv)
-	_rows.append({"entry": entry, "panel": panel, "price": a.get_meta("label"), "coin": a.get_child(0), "shard_row": s,
-			"shard_cost": s.get_meta("label"), "sub": sub, "name": name_l, "lead": lead})
+	_rows.append({"entry": entry, "panel": panel, "price": a.get_meta("label"), "coin": a.get_child(0),
+			"sub": sub, "name": name_l, "lead": lead})
 	return panel
 
 
@@ -937,22 +914,7 @@ func _entry_name(entry: Dictionary) -> String:
 
 # ------------------------------------------------------------------ durum / fiyat / satın alma
 
-func _entry_price(entry: Dictionary) -> int:
-	match str(entry.get("type", "")):
-		"weapon":
-			return Logic.weapon_price(GameManager.owned_weapons.size())
-		"shield":
-			return Logic.shield_price()
-		"upgrade":
-			return Logic.upgrade_price(int(entry.get("index", 0)))
-		"wupgrade":
-			return Logic.wupgrade_price(int(entry.get("slot", 0)), int(entry.get("index", 0)))
-		"wplus":
-			return Logic.wplus_price(int(entry.get("slot", 0)))
-	return 0
-
-
-## "" = alınabilir (altın hariç).
+## "" = alınabilir.
 func _entry_block(entry: Dictionary) -> String:
 	var key: String = str(entry.get("key", ""))
 	match str(entry.get("type", "")):
@@ -978,7 +940,7 @@ func _entry_shard_cost(entry: Dictionary) -> int:
 
 
 func _entry_can_buy(entry: Dictionary) -> bool:
-	return _entry_block(entry) == "" and GameManager.gold >= _entry_price(entry)
+	return _entry_block(entry) == ""
 
 
 func _on_buy_pressed(entry: Dictionary) -> void:
@@ -1046,10 +1008,8 @@ func _select(entry: Dictionary) -> void:
 	_refresh_all()
 
 
-## Seçenekler, sol sütun, vitrin, gerekenler, altın/parçacık.
+## Seçenekler, sol sütun, vitrin, gerekenler, parçacık.
 func _refresh_all() -> void:
-	if _gold_label:
-		_gold_label.text = str(GameManager.gold)
 	if _shard_label:
 		_shard_label.text = "%d" % GameManager.weapon_shards
 	for r in _rows:
@@ -1067,7 +1027,7 @@ func _refresh_all() -> void:
 
 ## Ekranın gösterdiği her şeyin ucuz özeti (değişmediyse _refresh_all atlanır).
 func _state_sig() -> int:
-	return hash([GameManager.gold, GameManager.weapon_shards, str(GameManager.owned_weapons), GameManager.shield_enchant,
+	return hash([GameManager.weapon_shards, str(GameManager.owned_weapons), GameManager.shield_enchant,
 			str(GameManager.shield_enchant_ups), str(_selected), _tab, _trait_slot])
 
 
@@ -1079,10 +1039,13 @@ func _refresh_row(r: Dictionary) -> void:
 	var coin: Control = r["coin"]
 	var sel: bool = _selected == entry
 	var closed_row: bool = false
-	var price_text: String = "%d" % _entry_price(entry)
-	var price_color: Color = _k.c("price") if GameManager.gold >= _entry_price(entry) else _k.c("bad")
-	if _entry_block(entry) != "":
-		price_color = _k.c("dim") ## yuva dolu / parçacık yetmiyor / final kilitli: fiyat soluk
+	var cost: int = _entry_shard_cost(entry)
+	var price_text: String = "%d" % cost
+	var price_color: Color = DarkKit.SHARD_TEXT
+	if GameManager.weapon_shards < cost:
+		price_color = _k.c("bad")
+	elif _entry_block(entry) != "":
+		price_color = _k.c("dim") ## yuva dolu / final kilitli: bedel soluk
 	var sub: Label = r["sub"]
 	match kind:
 		"weapon":
@@ -1156,15 +1119,6 @@ func _refresh_row(r: Dictionary) -> void:
 	price.text = price_text
 	price.add_theme_color_override("font_color", price_color)
 	coin.visible = not closed_row
-	## Parçacık maliyeti: sadece alınabilir satırlarda; yetmiyorsa kırmızı.
-	if r.has("shard_row"):
-		var shard_cost: int = _entry_shard_cost(entry)
-		(r["shard_row"] as Control).visible = shard_cost > 0 and not closed_row
-		var scl: Label = r["shard_cost"]
-		scl.text = "%d" % shard_cost
-		scl.add_theme_color_override("font_color", DarkKit.SHARD_TEXT if GameManager.weapon_shards >= shard_cost else _k.c("bad"))
-	else:
-		(r["shard_cost"] as Label).text = "%d" % _entry_shard_cost(entry)
 	var fill: Color = _k.c("panel3") if sel else (_k.c("inset") if closed_row else _k.c("panel2"))
 	var bd: Color = _k.c("accent") if sel else _k.c("line")
 	(r["panel"] as PanelContainer).add_theme_stylebox_override("panel", _k.sb(fill, bd, 3, 6, 8.0))
@@ -1202,39 +1156,28 @@ func _refresh_status() -> void:
 
 ## GEREKENLER (gereken / sende), kademe değişimi, sebep ve eylem düğmesi.
 func _refresh_details() -> void:
-	if _details_gold == null:
+	if _details_shard == null:
 		return
 	for c in _tier_row.get_children():
 		_tier_row.remove_child(c)
 		c.queue_free()
 	if _selected.is_empty():
-		_details_shard_row.visible = false
-		_details_gold.text = "-"
-		_details_gold_have.text = ""
-		_details_gold_ok.visible = false
+		_details_shard.text = "-"
+		_details_shard_have.text = ""
+		_details_shard_ok.visible = false
 		_details_block.text = ""
 		_set_action("GELİŞTİR" if _tab == Tab.ENCHANTS else "SATIN AL", false)
 		return
-	var price: int = _entry_price(_selected)
 	var shard_cost: int = _entry_shard_cost(_selected)
 	var closed_row: bool = not _row_open(_selected)
-	_details_shard_row.visible = shard_cost > 0
+	_details_shard_ok.visible = true
 	_details_shard.text = "%d" % shard_cost
 	_details_shard_have.text = "/ %d" % GameManager.weapon_shards
 	var s_ok: bool = GameManager.weapon_shards >= shard_cost
 	_details_shard.add_theme_color_override("font_color", _k.c("price") if s_ok else _k.c("bad"))
 	_details_shard_ok.rows = DarkKit.G_CHECK if s_ok else DarkKit.G_X
 	_details_shard_ok.set_color(_k.c("good") if s_ok else _k.c("bad"))
-	_details_gold.text = "%d" % price
-	_details_gold_have.text = "/ %d" % GameManager.gold
-	var g_ok: bool = GameManager.gold >= price
-	_details_gold.add_theme_color_override("font_color", _k.c("price") if g_ok else _k.c("bad"))
-	_details_gold_ok.visible = true
-	_details_gold_ok.rows = DarkKit.G_CHECK if g_ok else DarkKit.G_X
-	_details_gold_ok.set_color(_k.c("good") if g_ok else _k.c("bad"))
 	var block: String = _entry_block(_selected)
-	if block == "" and not g_ok:
-		block = "Yetersiz altın"
 	_details_block.text = block
 	## Silah geliştirmesi: kademe (kontür rengi) değişimi.
 	var kind: String = str(_selected.get("type", ""))

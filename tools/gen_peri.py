@@ -26,7 +26,7 @@ from gen_perf_sprite_fx_tres import write_sprite_frames  # noqa: E402
 OUT = os.path.join(ROOT, 'assets', 'pets', 'peri')
 PREVIEW = os.path.join(HERE, 'proto_20261012', 'out')
 CELL = 48
-PAD = 4                      # büyü patlaması + yükselme için üstte ek boşluk (uçuş karelerinin hücredeki yeri değişmez)
+PAD = 5                      # büyü patlaması + yükselme için üstte ek boşluk (uçuş karelerinin hücredeki yeri değişmez)
 ART_W, ART_H = 25, 21 + PAD
 TOP = 3 + PAD                # satırlar yıldız patlaması için aşağı kaydırılır
 ART_AT = (11, 13 - PAD)      # sanatın hücredeki sol üst köşesi
@@ -36,6 +36,7 @@ PAL = {
     'k': (44, 96, 170), 'g': (86, 150, 220), 'G': (150, 204, 250),
     'x': (70, 150, 150), 'v': (150, 220, 214), 'w': (200, 244, 236), 'W': (240, 255, 250),
     'n': (150, 96, 50), 'T': (96, 206, 96), 'Y': (240, 255, 230), 'm': (56, 160, 72),
+    'b': (242, 150, 150), 'i': (70, 110, 190),   # yanak allığı, mavi göz alt pikseli (2026-11-17 saç/yüz)
 }
 ALPHA = {'v': 215, 'w': 215, 'W': 235}
 FLAP = ['U', 'M', 'D', 'M']
@@ -93,16 +94,21 @@ WINGS = {
         ".....x.......",
     ],
 }
+## Gövde satırları BODY_Y0'dan başlar. 2026-11-17 (kullanıcı: "fairynin saçını daha iyi yapar mısın yüzünü de"): kafa 7x6'dan
+## 9x8'e büyüdü (yukarı doğru 2 satır; gövde/kanat satırları AYNI) - perçem, yanlardan inen saç tutamları, arkada omza inen saç,
+## 2 piksel göz (koyu + mavi), yanak allığı. Eski hali: git geçmişi (gen_peri.py + peri_sheet.png).
+BODY_Y0 = -1
 BODY = {
     'down': [
-        "",
         "..........ooooo",
         ".........ohHHhho",
-        ".........ohsssho.n",
-        ".........ohesedo.so",
-        ".........odsssdoso",
-        "..........oooooso",
-        "..........oGGgo",
+        "........ohHHhhhdo",
+        "........ohhhHhhdon",
+        "........ohdssshdon",
+        "........ohsesesdoso",
+        "........ohbisibdso",
+        "........odosssoso",
+        ".........ooGGgo",
         "........osoGGgo",
         ".........oGGggko",
         "........oGgGggkko",
@@ -112,14 +118,15 @@ BODY = {
         "...........o",
     ],
     'up': [
-        "",
         "..........ooooo",
         ".........ohHHhho",
-        ".......n.ohhHhho",
-        "......os.ohhhhdo",
-        ".......osodhhddo",
-        "........osooooo",
-        "..........oGGgo",
+        "........ohHHhhhdo",
+        ".......nohhhhhhdo",
+        ".......nohhhhhhdo",
+        "......osohhhhhddo",
+        ".......osdhhhhddo",
+        "........osdhhhddo",
+        ".........odhdhdo",
         "..........oGGgoso",
         ".........oGGggko",
         "........oGgGggkko",
@@ -129,15 +136,16 @@ BODY = {
         ".............o",
     ],
     'side': [
-        "",
-        "..........ooooo",
-        ".........ohHHhho",
-        ".........ohhhsso",
-        ".........ohhseso",
-        ".........oddssso.n",
-        "..........ooooooon",
-        "..........oGGgsss",
-        "..........oGGgooo",
+        ".........ooooo",
+        "........ohHHhho",
+        ".......ohHhhhhho",
+        ".......ohhhhhhdo",
+        ".......ohhhhdsso",
+        ".......ohhhdseso",
+        ".......ohdhdbiso.n",
+        ".......odhdoossoon",
+        "........odoGGgsss",
+        ".........ooGGgooo",
         ".........oGGggko",
         "........oGgGggkko",
         "........okgkgkgko",
@@ -146,9 +154,9 @@ BODY = {
         "..........oo",
     ],
 }
-STAR_AT = {'down': (17, 1), 'up': (7, 1), 'side': (17, 3)}
+STAR_AT = {'down': (17, 0), 'up': (7, 0), 'side': (17, 3)}   # büyük kafa: ön/arka yıldız 1 px yukarı (peri_pet.gd WAND_ART)
 ## Arka: kanat kökleri sırtta (gövdenin üstüne çizilir; x aynalanır).
-BACK_ROOTS = [(10, 7, 'x'), (11, 8, 'x')]
+BACK_ROOTS = [(10, 8, 'x'), (11, 9, 'x')]
 
 N4 = ((1, 0), (-1, 0), (0, 1), (0, -1))
 DIAG = ((1, 1), (-1, 1), (1, -1), (-1, -1))
@@ -196,10 +204,10 @@ def put(px, x, y, ch):
         px[x, y + TOP] = (c[0], c[1], c[2], ALPHA.get(ch, 255))
 
 
-def draw_rows(px, rows):
+def draw_rows(px, rows, y0=0):
     for y, r in enumerate(rows):
         for x, ch in enumerate(r):
-            put(px, x, y, ch)
+            put(px, x, y + y0, ch)
 
 
 def wing_rows(pose, mirror):
@@ -213,14 +221,14 @@ def frame(direction, pose, star, lift=0, aura=0):
     im = Image.new('RGBA', (ART_W, ART_H), (0, 0, 0, 0))
     px = im.load()
     if direction == 'up':
-        draw_rows(px, BODY['up'])
+        draw_rows(px, BODY['up'], BODY_Y0)
         draw_rows(px, wing_rows(pose, True))
         for x, y, ch in BACK_ROOTS:
             put(px, x, y, ch)
             put(px, ART_W - 1 - x, y, ch)
     else:
         draw_rows(px, wing_rows(pose, direction == 'down'))
-        draw_rows(px, BODY[direction])
+        draw_rows(px, BODY[direction], BODY_Y0)
     if aura:
         solid = [(x, y) for y in range(ART_H) for x in range(ART_W) if px[x, y][3] > 0]
         for x, y in solid:

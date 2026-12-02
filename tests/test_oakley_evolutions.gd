@@ -134,7 +134,7 @@ func test_card_texts_match_constants() -> void:
 	assert(d["oakley_q4"].contains("%%%d ihtimalle" % int(round(OakleyBeeGuard.FLOWER_DUST_CHANCE * 100.0))) and d["oakley_q4"].contains("en fazla %d çiçek" % OakleyBeeGuard.FLOWER_DUST_MAX), "q4 metni")
 	assert(d["oakley_qf"].contains("%d birim" % int(Enemy.BEE_PLAGUE_RADIUS)), "qf metni")
 	assert(d["oakley_e1"].contains("%%%d azalır" % int(round((1.0 - p.EVO_OAKLEY_E_CD_MULT) * 100.0))), "e1 metni")
-	assert(d["oakley_e2"].contains("%%%d'ına" % int(round(p.EVO_OAKLEY_E_DAMAGE_RATIO * 100.0))) and is_equal_approx(VineScript.DAMAGE_RATIO, 0.60), "e2 metni")
+	assert(d["oakley_e2"].contains("%%%d'ına" % int(round(p.EVO_OAKLEY_E_DAMAGE_RATIO * 100.0))) and is_equal_approx(VineScript.DAMAGE_RATIO, 0.40), "e2 metni")
 	assert(d["oakley_e3"].contains("%d'ten %d'e" % [p.OAKLEY_VINES_COUNT, p.EVO_OAKLEY_E_VINE_COUNT]), "e3 metni")
 	assert(d["oakley_e4"].contains("%d saniyeden %d saniyeye" % [int(VineScript.ROOT_DURATION), int(p.EVO_OAKLEY_E_ROOT_DURATION)]) and d["oakley_e4"].contains("%%%d'ye" % int(round(p.EVO_OAKLEY_E_BOSS_SLOW * 100.0))), "e4 metni")
 	assert(d["oakley_ef"].contains("%%%d fazla" % int(round(p.EVO_OAKLEY_E_VULN * 100.0))), "ef metni")
@@ -227,12 +227,21 @@ func test_bee_guard_radius_interval_and_plague_flag() -> void:
 	var inside := _fake_enemy(feet + Vector2(150.0, 0.0)) ## 130'un dışında ama 169'un içinde
 	var outside := _fake_enemy(feet + Vector2(175.0, 0.0))
 	g._authority_area(0.0)
+	## Sürü hücumu (2026-12-01): etki arılar yaratığa çarpınca gelir, alana girer girmez DEĞİL.
+	assert(inside.poisons.is_empty(), "arılar henüz çarpmadı - etki yok")
+	assert(g._charges.size() == 1 and (g._charges[0]["bees"] as PackedInt32Array).size() == OakleyBeeGuard.CHARGE_BEES, "bir hücum, CHARGE_BEES arı")
+	g._tick_bees(OakleyBeeGuard.GATHER_TIME * 0.5)
+	assert(inside.poisons.is_empty(), "kümelenirken etki yok")
+	g._tick_bees(OakleyBeeGuard.GATHER_TIME + OakleyBeeGuard.DASH_TIME)
 	assert(inside.poisons.size() == 1 and outside.poisons.is_empty(), "yarıçap x1,3: 150 içeride, 175 dışarıda")
+	assert(inside.pushes == 1, "itiş çarpışta")
 	assert(bool(inside.poisons[0][1]), "zehir yüküne Salgın Zehir bayrağı eklenmeli")
 	assert(is_equal_approx(float(inside.poisons[0][0]), 40.0 * 0.20 / 4.0), "yük hasarı değişmedi (SG x %20 / 4)")
 	g._authority_area(0.5)
+	g._tick_bees(0.5)
 	assert(inside.poisons.size() == 1, "0,5 sn sonra henüz etkilenmez (aralık 0,7)")
 	g._authority_area(0.3)
+	g._tick_bees(OakleyBeeGuard.GATHER_TIME + OakleyBeeGuard.DASH_TIME)
 	assert(inside.poisons.size() == 2, "0,8 sn: ikinci etki")
 	_cleanup()
 
@@ -251,6 +260,8 @@ func test_flower_dust_drops_flower_when_poisoned_enemy_dies_capped_at_three() ->
 	for i in range(5):
 		victims.append(_fake_enemy(feet + Vector2(20.0 + 10.0 * float(i), 0.0)))
 	g._authority_area(0.0)
+	assert(g._charges.size() == 5, "14 arı 5 hücuma yeter (3+3+3+3+2), bulunan %d" % g._charges.size())
+	g._tick_bees(1.0)
 	assert(g._stung.size() == 5, "sokulan 5 yaratık izlenmeli (bulunan %d)" % g._stung.size())
 	var before: int = _flower_count()
 	for v in victims:
@@ -273,6 +284,7 @@ func test_flower_dust_ignores_deaths_after_poison_expired_and_without_evo() -> v
 	var feet: Vector2 = g.global_position + OakleyBeeGuard.FEET
 	var late := _fake_enemy(feet + Vector2(20.0, 0.0))
 	g._authority_area(0.0)
+	g._tick_bees(1.0)
 	g._t += 5.0 ## zehir (4 sn) bitti
 	late.is_dead = true
 	var before: int = _flower_count()
@@ -284,6 +296,7 @@ func test_flower_dust_ignores_deaths_after_poison_expired_and_without_evo() -> v
 	p.add_child(p2_guard)
 	var victim := _fake_enemy(p2_guard.global_position + OakleyBeeGuard.FEET + Vector2(20.0, 0.0))
 	p2_guard._authority_area(0.0)
+	p2_guard._tick_bees(1.0)
 	assert(p2_guard._stung.is_empty() and victim.poisons.size() == 1 and not bool(victim.poisons[0][1]), "evrimsiz: izleme yok, salgın bayrağı yok")
 	_cleanup()
 
@@ -377,20 +390,42 @@ func test_vine_defaults_without_evolutions() -> void:
 	var vine: Node2D = _make_vine({})
 	vine._target = e
 	vine._on_hit()
-	assert(is_equal_approx(e.damage, 50.0 * 0.60), "temel hasar SG x %60")
+	assert(is_equal_approx(e.damage, 50.0 * 0.40), "temel hasar SG x %40")
 	assert(e.roots.size() == 1 and is_equal_approx(float(e.roots[0][0]), 4.0), "temel sabitleme 4 sn")
 	assert(e.elements.is_empty(), "evrimsiz: zayıflık yok")
 	_cleanup()
 
 
+## Madde 861: aynı kullanımın sarmaşıkları bir hedefe yalnız 1 kez hasar verir; sabitleme tekrar işler, yeni kullanım yeniden vurur.
+func test_vine_damages_each_target_once_per_cast() -> void:
+	var p: Node = _make_player()
+	var e := _fake_enemy(p.global_position)
+	p._skill_oakley_vines()
+	var vines: Array = get_tree().get_nodes_in_group("oakley_vines")
+	for v in [vines[0], vines[1], vines[0]]:
+		v._target = e
+		v._on_hit()
+	var one_hit: float = float(p.damage_bonus) * VineScript.DAMAGE_RATIO
+	assert(is_equal_approx(e.damage, one_hit), "tek kullanımda tek hasar: %f" % e.damage)
+	assert(e.roots.size() == 3, "sabitleme her isabette sürer")
+	for v in vines:
+		v.free()
+	p._skill_oakley_vines()
+	var again: Node = get_tree().get_nodes_in_group("oakley_vines")[0]
+	again._target = e
+	again._on_hit()
+	assert(is_equal_approx(e.damage, one_hit * 2.0), "yeni kullanım yeniden hasar verir")
+	_cleanup()
+
+
 func test_vine_evolution_values() -> void:
 	get_tree().current_scene = self
-	var evo := {"damage_ratio": 0.9, "root_duration": 6.0, "boss_slow": 0.5, "vuln": 0.25}
+	var evo := {"damage_ratio": 0.6, "root_duration": 6.0, "boss_slow": 0.5, "vuln": 0.25}
 	var e := _fake_enemy(Vector2(300.0, 300.0))
 	var vine: Node2D = _make_vine(evo)
 	vine._target = e
 	vine._on_hit()
-	assert(is_equal_approx(e.damage, 50.0 * 0.9), "Dikenli Sarmaşık: SG x %90")
+	assert(is_equal_approx(e.damage, 50.0 * 0.6), "Dikenli Sarmaşık: SG x %60")
 	assert(is_equal_approx(float(e.roots[0][0]), 6.0), "Sıkı Dolanma: 6 sn")
 	assert(e.elements.size() == 1 and e.elements[0][0] == "vuln" and is_equal_approx(float(e.elements[0][1]["pct"]), 0.25) and is_equal_approx(float(e.elements[0][1]["dur"]), 6.0), "Kök Hapishanesi: +%25 hasar, sabitleme süresi kadar")
 	var boss := _fake_enemy(Vector2(300.0, 300.0))
@@ -417,7 +452,7 @@ func test_cast_spawns_five_vines_with_evolutions() -> void:
 	var vines: Array = get_tree().get_nodes_in_group("oakley_vines")
 	assert(vines.size() == 5, "Çok Filiz: 5 sarmaşık (bulunan %d)" % vines.size())
 	for v in vines:
-		assert(is_equal_approx(float(v.get("_damage_ratio")), 0.9) and is_equal_approx(float(v.get("_vuln")), 0.25), "evrim değerleri sarmaşığa gitmeli")
+		assert(is_equal_approx(float(v.get("_damage_ratio")), 0.6) and is_equal_approx(float(v.get("_vuln")), 0.25), "evrim değerleri sarmaşığa gitmeli")
 		assert(is_equal_approx(float(v.get("_root_duration")), 4.0), "e4 alınmadı: sabitleme 4 sn")
 	_cleanup()
 

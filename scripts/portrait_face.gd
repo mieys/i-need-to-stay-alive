@@ -10,6 +10,8 @@ extends RefCounted
 ## Kullanım: const PortraitFace := preload("res://scripts/portrait_face.gd") (class_name YOK, hud_theme.gd ile aynı sebep).
 
 const LobbyUI := preload("res://scripts/menu_lobby_ui.gd")
+const RandomCharacter := preload("res://scripts/random_character.gd")
+const HudThemeColors := preload("res://scripts/hud_theme.gd")
 const BG_DIR := "res://assets/ui/portrait_bg/"
 const PANEL_N := 18 ## panel portresi: 18x18 sanat pikseli (ekranda 3x = 54 px)
 const PARTY_N := 16 ## grup paneli avatarı: 16x16 (3x = 48 px = AVATAR_SIZE)
@@ -70,6 +72,9 @@ static func face_icon(char_id: int, bw: float, dim: bool = false) -> CenterConta
 	var cc := CenterContainer.new()
 	cc.custom_minimum_size = Vector2(bw, bw)
 	cc.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	if RandomCharacter.is_random(char_id):
+		cc.add_child(_random_box(bw, dim))
+		return cc
 	var ftex: Texture2D = LobbyUI.face_texture(str(Characters.get_def(char_id).get("portrait", "")))
 	if ftex == null:
 		return cc
@@ -95,6 +100,28 @@ static func face_icon(char_id: int, bw: float, dim: bool = false) -> CenterConta
 		box.modulate = Color(0.45, 0.45, 0.5, 1.0)
 	cc.add_child(box)
 	return cc
+
+
+## RASTGELE kartı / oyuncusu (random_character.gd): yüz yerine düz zeminde soru işareti, yüz portreleriyle aynı katta (24'lük kutu).
+static func _random_box(bw: float, dim: bool) -> Control:
+	var k: float = maxf(1.0, floorf(bw / LobbyUI.FACE_ART))
+	var box := ColorRect.new()
+	box.color = HudThemeColors.PANEL
+	box.custom_minimum_size = Vector2(k, k) * LobbyUI.FACE_ART
+	box.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var icon := TextureRect.new()
+	icon.name = "RandomIcon"
+	icon.texture = RandomCharacter.ICON
+	icon.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	icon.stretch_mode = TextureRect.STRETCH_SCALE
+	icon.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	icon.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	icon.size = RandomCharacter.ICON.get_size() * k
+	icon.position = ((box.custom_minimum_size - icon.size) * 0.5).floor()
+	box.add_child(icon)
+	if dim:
+		box.modulate = Color(0.45, 0.45, 0.5, 1.0)
+	return box
 
 
 ## ÇERÇEVELİ portre (madde 535, 2026-11-09; kullanıcı: seçim ekranında "portrelerin kenarları anında kesiliyor ... çerçeveleri v.s yok tuhaf

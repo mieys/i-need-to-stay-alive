@@ -80,8 +80,10 @@ TIERS = [
     # Kademe 1: beyaz/gri denendi (2026-10-01), kullanici begenmedi -> 2026-10-02 "cimenin ustundeyken zor gorunmeyecek
     # turden bir yesil". Oyundaki cimen ~93 derece sarimsi yesil, doygunluk ~0.38, parlaklik ~0.5 (yakalamadan olculdu);
     # orb ~155 derece zumrut/nane: ton farki ~60 derece, doygunluk ~2 kat, koyu yesil dis hat, hale cimenden parlak nane.
-    ("green", 10, ["#0b3b2c", "#138a5c", "#22d685", "#8cffc6", "#effff7"]),
-    ("blue", 10, ["#152f5f", "#2457b2", "#3f8df0", "#8fcaff", "#e8f7ff"]),
+    # 2026-11-30 "dusuk kademe orblari cok ufak buyut": kademe 1-2 boyu 10 -> 12 (govde 8x12 -> 10x14 px; 11 ayni sinir
+    # kutusunu veriyordu). Carpisma yaricaplari ayni.
+    ("green", 12, ["#0b3b2c", "#138a5c", "#22d685", "#8cffc6", "#effff7"]),
+    ("blue", 12, ["#152f5f", "#2457b2", "#3f8df0", "#8fcaff", "#e8f7ff"]),
     ("purple", 14, ["#3a1a5e", "#6a2fa8", "#9b57e2", "#d09eff", "#f7eaff"]),
     ("yellow", 14, ["#5c3508", "#b06a10", "#f0a920", "#ffe174", "#fffbe2"]),
     ("red", 16, ["#5c1010", "#a82525", "#e8494a", "#ff9c8c", "#fff1ec"]),

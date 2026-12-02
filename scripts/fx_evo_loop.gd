@@ -10,7 +10,7 @@ extends Node2D
 
 @export var fade_in: float = 0.2
 @export var fade_out: float = 0.3
-@export var safety_lifetime: float = 12.0 ## en uzun Gölge Adımı ("Uzun Gölge") 8 sn
+@export var safety_lifetime: float = 26.0 ## en uzun Gölge Adımı ("Uzun Gölge") 16 + 6 = 22 sn (madde 774; eskiden 6 + 2)
 
 var _t: float = 0.0
 var _stopping: bool = false

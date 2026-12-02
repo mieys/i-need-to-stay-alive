@@ -1,0 +1,3646 @@
+{
+ "kullanimlar": [
+  {
+   "ad": "Talon Q · Weapon Salvo",
+   "grup": "Talon",
+   "id": "c1_Q",
+   "parcalar": [
+    "fear_emote"
+   ],
+   "parilti_sprite": 1,
+   "skor": 2.77
+  },
+  {
+   "ad": "Talon E · Lunge Strike",
+   "grup": "Talon",
+   "id": "c1_E",
+   "parcalar": [
+    "fx_talon_dash"
+   ],
+   "parilti_sprite": 0,
+   "skor": 32.61
+  },
+  {
+   "ad": "Talon R · Mirror Form",
+   "grup": "Talon",
+   "id": "c1_R",
+   "parcalar": [],
+   "parilti_sprite": 0,
+   "skor": 2.83
+  },
+  {
+   "ad": "Talon Q · Weapon Salvo (tüm evrimler)",
+   "grup": "Talon",
+   "id": "c1_Q_evo",
+   "parcalar": [
+    "fx_evo_talon_ward"
+   ],
+   "parilti_sprite": 1,
+   "skor": 3.81
+  },
+  {
+   "ad": "Talon E · Lunge Strike (tüm evrimler)",
+   "grup": "Talon",
+   "id": "c1_E_evo",
+   "parcalar": [
+    "fx_talon_dash",
+    "fx_stun_stars"
+   ],
+   "parilti_sprite": 1,
+   "skor": 41.21
+  },
+  {
+   "ad": "Talon R · Mirror Form (tüm evrimler)",
+   "grup": "Talon",
+   "id": "c1_R_evo",
+   "parcalar": [],
+   "parilti_sprite": 0,
+   "skor": 1.72
+  },
+  {
+   "ad": "Oakley Q · Bee Swarm",
+   "grup": "Oakley",
+   "id": "c2_Q",
+   "parcalar": [
+    "fx_oakley_bee_guard",
+    "doku:bee_sting_frames",
+    "fear_emote"
+   ],
+   "parilti_sprite": 18,
+   "skor": 4.76
+  },
+  {
+   "ad": "Oakley E · Vines",
+   "grup": "Oakley",
+   "id": "c2_E",
+   "parcalar": [
+    "oakley_vine_visual",
+    "doku:vine_emerge_frames",
+    "doku:vine_seg_sheet",
+    "doku:bee_sting_frames",
+    "fx_oakley_entangle"
+   ],
+   "parilti_sprite": 15,
+   "skor": 5.18
+  },
+  {
+   "ad": "Oakley R · Tree of Life",
+   "grup": "Oakley",
+   "id": "c2_R",
+   "parcalar": [
+    "oakley_tree",
+    "doku:tumsek",
+    "doku:tohum",
+    "doku:parilti_1",
+    "doku:doku",
+    "doku:vine_seg_sheet",
+    "fx_oakley_entangle",
+    "doku:bee_sting_frames",
+    "doku:parilti_3"
+   ],
+   "parilti_sprite": 54,
+   "skor": 11.55
+  },
+  {
+   "ad": "Oakley Q · Bee Swarm (tüm evrimler)",
+   "grup": "Oakley",
+   "id": "c2_Q_evo",
+   "parcalar": [
+    "fx_oakley_bee_guard",
+    "doku:bee_sting_frames",
+    "doku:parilti_1",
+    "doku:vine_seg_sheet",
+    "fx_oakley_tree_root",
+    "doku:arti",
+    "doku:parilti_3",
+    "doku:vine_head_frames",
+    "oakley_flower",
+    "doku:doku",
+    "oakley_flower_fx"
+   ],
+   "parilti_sprite": 61,
+   "skor": 10.68
+  },
+  {
+   "ad": "Oakley E · Vines (tüm evrimler)",
+   "grup": "Oakley",
+   "id": "c2_E_evo",
+   "parcalar": [
+    "oakley_vine_visual",
+    "doku:vine_emerge_frames",
+    "doku:parilti_1",
+    "doku:vine_seg_sheet",
+    "doku:bee_sting_frames",
+    "doku:arti",
+    "doku:parilti_3"
+   ],
+   "parilti_sprite": 95,
+   "skor": 11.4
+  },
+  {
+   "ad": "Oakley R · Tree of Life (tüm evrimler)",
+   "grup": "Oakley",
+   "id": "c2_R_evo",
+   "parcalar": [
+    "oakley_tree",
+    "doku:tumsek",
+    "doku:tohum",
+    "doku:parilti_1",
+    "doku:doku",
+    "doku:vine_seg_sheet",
+    "doku:bee_sting_frames",
+    "doku:parilti_3",
+    "doku:arti"
+   ],
+   "parilti_sprite": 121,
+   "skor": 15.75
+  },
+  {
+   "ad": "Matthew Q · Lightning Rush",
+   "grup": "Matthew",
+   "id": "c3_Q",
+   "parcalar": [
+    "fx_matthew_spark",
+    "fear_emote"
+   ],
+   "parilti_sprite": 1,
+   "skor": 36.35
+  },
+  {
+   "ad": "Matthew E · Electric Ball",
+   "grup": "Matthew",
+   "id": "c3_E",
+   "parcalar": [
+    "fx_matthew_ball",
+    "fx_matthew_form_burst"
+   ],
+   "parilti_sprite": 0,
+   "skor": 3.31
+  },
+  {
+   "ad": "Matthew R · Plasma Charge",
+   "grup": "Matthew",
+   "id": "c3_R",
+   "parcalar": [
+    "fx_matthew_shield_cast",
+    "fx_matthew_form_burst"
+   ],
+   "parilti_sprite": 0,
+   "skor": 2.39
+  },
+  {
+   "ad": "Matthew Q · Lightning Rush (tüm evrimler)",
+   "grup": "Matthew",
+   "id": "c3_Q_evo",
+   "parcalar": [
+    "fx_matthew_spark"
+   ],
+   "parilti_sprite": 0,
+   "skor": 36.9
+  },
+  {
+   "ad": "Matthew E · Electric Ball (tüm evrimler)",
+   "grup": "Matthew",
+   "id": "c3_E_evo",
+   "parcalar": [
+    "fx_matthew_ball",
+    "fx_matthew_form_burst"
+   ],
+   "parilti_sprite": 0,
+   "skor": 4.15
+  },
+  {
+   "ad": "Matthew R · Plasma Charge (tüm evrimler)",
+   "grup": "Matthew",
+   "id": "c3_R_evo",
+   "parcalar": [
+    "fx_matthew_shield_cast"
+   ],
+   "parilti_sprite": 0,
+   "skor": 1.87
+  },
+  {
+   "ad": "Lyra Q · Spell Swap",
+   "grup": "Lyra",
+   "id": "c4_Q",
+   "parcalar": [
+    "fx_mage_swap",
+    "fear_emote"
+   ],
+   "parilti_sprite": 3,
+   "skor": 2.31
+  },
+  {
+   "ad": "Lyra E · Arcane Curse (Set 1/2)",
+   "grup": "Lyra",
+   "id": "c4_E",
+   "parcalar": [
+    "fx_buyucu_tornado",
+    "fx_buyucu_tornado_cast",
+    "fx_buyucu_surge_wave",
+    "fx_buyucu_tornado_hit"
+   ],
+   "parilti_sprite": 5,
+   "skor": 6.74
+  },
+  {
+   "ad": "Lyra R · Frost Nova (Set 1/2)",
+   "grup": "Lyra",
+   "id": "c4_R",
+   "parcalar": [
+    "fx_buyucu_meteor_channel",
+    "fx_buyucu_surge_wave",
+    "fx_meteor_strike",
+    "fx_buyucu_tornado_hit"
+   ],
+   "parilti_sprite": 8,
+   "skor": 11.39
+  },
+  {
+   "ad": "Lyra Q · Spell Swap (tüm evrimler)",
+   "grup": "Lyra",
+   "id": "c4_Q_evo",
+   "parcalar": [
+    "fx_mage_swap",
+    "fx_evo_shield_refill",
+    "fx_buyucu_tornado_hit",
+    "fx_meteor_strike",
+    "evo_area",
+    "fx_burn_status",
+    "fx_stun_stars"
+   ],
+   "parilti_sprite": 15,
+   "skor": 24.44
+  },
+  {
+   "ad": "Lyra E · Arcane Curse (Set 1/2) (tüm evrimler)",
+   "grup": "Lyra",
+   "id": "c4_E_evo",
+   "parcalar": [
+    "fx_arcane_skull_bounce",
+    "doku:lanet_cast",
+    "fx_buyucu_surge_wave",
+    "doku:lanet_brand",
+    "doku:patlama_ground",
+    "doku:patlama_front",
+    "fx_stun_stars",
+    "fx_buyucu_tornado_hit"
+   ],
+   "parilti_sprite": 5,
+   "skor": 13.26
+  },
+  {
+   "ad": "Lyra R · Frost Nova (Set 1/2) (tüm evrimler)",
+   "grup": "Lyra",
+   "id": "c4_R_evo",
+   "parcalar": [
+    "fx_buyucu_surge_wave",
+    "fx_stun_stars",
+    "fx_buyucu_tornado_hit",
+    "fx_frost_nova_burst",
+    "fx_evo_shockwave",
+    "fx_frost_chill_status"
+   ],
+   "parilti_sprite": 9,
+   "skor": 30.72
+  },
+  {
+   "ad": "Felix Q · Shadow Step",
+   "grup": "Felix",
+   "id": "c5_Q",
+   "parcalar": [
+    "assasin_passive_fx",
+    "fear_emote"
+   ],
+   "parilti_sprite": 1,
+   "skor": 12.12
+  },
+  {
+   "ad": "Felix E · Hawk Dash",
+   "grup": "Felix",
+   "id": "c5_E",
+   "parcalar": [
+    "doku:doku",
+    "doku:idle",
+    "fx_assasin_shadow_hit"
+   ],
+   "parilti_sprite": 3,
+   "skor": 27.48
+  },
+  {
+   "ad": "Felix R · Shadow Assault",
+   "grup": "Felix",
+   "id": "c5_R",
+   "parcalar": [
+    "fx_assasin_ult_flash",
+    "fx_assasin_ult_streak",
+    "doku:run"
+   ],
+   "parilti_sprite": 11,
+   "skor": 31.67
+  },
+  {
+   "ad": "Felix Q · Shadow Step (tüm evrimler)",
+   "grup": "Felix",
+   "id": "c5_Q_evo",
+   "parcalar": [
+    "fx_assasin_ult_streak",
+    "evo_area",
+    "fx_evo_kunai_hit",
+    "doku:run",
+    "fx_assasin_ult_flash"
+   ],
+   "parilti_sprite": 29,
+   "skor": 35.53
+  },
+  {
+   "ad": "Felix E · Hawk Dash (tüm evrimler)",
+   "grup": "Felix",
+   "id": "c5_E_evo",
+   "parcalar": [
+    "fx_evo_assasin_evade",
+    "doku:doku",
+    "doku:idle",
+    "fx_assasin_shadow_hit",
+    "evo_area",
+    "fx_evo_kunai_hit"
+   ],
+   "parilti_sprite": 6,
+   "skor": 34.81
+  },
+  {
+   "ad": "Felix R · Shadow Assault (tüm evrimler)",
+   "grup": "Felix",
+   "id": "c5_R_evo",
+   "parcalar": [
+    "fx_assasin_ult_flash",
+    "fx_assasin_ult_streak",
+    "evo_area",
+    "fx_evo_kunai_hit",
+    "doku:run"
+   ],
+   "parilti_sprite": 23,
+   "skor": 37.03
+  },
+  {
+   "ad": "Aldric Q · Taunt",
+   "grup": "Aldric",
+   "id": "c7_Q",
+   "parcalar": [
+    "fx_sovalye_taunt",
+    "oyuncu_ek:q_cast_front_frames",
+    "fear_emote"
+   ],
+   "parilti_sprite": 3,
+   "skor": 1.84
+  },
+  {
+   "ad": "Aldric E · Guardian Barrier",
+   "grup": "Aldric",
+   "id": "c7_E",
+   "parcalar": [
+    "fx_sovalye_guard"
+   ],
+   "parilti_sprite": 1,
+   "skor": 2.82
+  },
+  {
+   "ad": "Aldric R · Guardian Bubble",
+   "grup": "Aldric",
+   "id": "c7_R",
+   "parcalar": [
+    "fx_paladin_barrier",
+    "doku:doku",
+    "fx_paladin_cast",
+    "fx_shield_hit"
+   ],
+   "parilti_sprite": 7,
+   "skor": 29.33
+  },
+  {
+   "ad": "Aldric Q · Taunt (tüm evrimler)",
+   "grup": "Aldric",
+   "id": "c7_Q_evo",
+   "parcalar": [
+    "fx_taunt_status",
+    "fx_sovalye_taunt",
+    "fx_evo_shield_refill",
+    "oyuncu_ek:q_cast_front_frames"
+   ],
+   "parilti_sprite": 12,
+   "skor": 2.03
+  },
+  {
+   "ad": "Aldric E · Guardian Barrier (tüm evrimler)",
+   "grup": "Aldric",
+   "id": "c7_E_evo",
+   "parcalar": [],
+   "parilti_sprite": 0,
+   "skor": 2.2
+  },
+  {
+   "ad": "Aldric R · Guardian Bubble (tüm evrimler)",
+   "grup": "Aldric",
+   "id": "c7_R_evo",
+   "parcalar": [
+    "fx_paladin_barrier",
+    "doku:doku",
+    "fx_paladin_cast",
+    "fx_evo_reflect_spark",
+    "fx_shield_hit"
+   ],
+   "parilti_sprite": 8,
+   "skor": 25.83
+  },
+  {
+   "ad": "Elara Q · True Damage",
+   "grup": "Elara",
+   "id": "c8_Q",
+   "parcalar": [
+    "doku:e_ring_in",
+    "doku:e_cast",
+    "fear_emote"
+   ],
+   "parilti_sprite": 3,
+   "skor": 2.61
+  },
+  {
+   "ad": "Elara E · Evasion",
+   "grup": "Elara",
+   "id": "c8_E",
+   "parcalar": [
+    "doku:q_cast",
+    "doku:doku"
+   ],
+   "parilti_sprite": 1,
+   "skor": 1.19
+  },
+  {
+   "ad": "Elara R · Double Trigger",
+   "grup": "Elara",
+   "id": "c8_R",
+   "parcalar": [
+    "doku:r_cast_top",
+    "doku:r_cast_ring",
+    "doku:r_wisp_back_in",
+    "doku:r_wisp_front_in",
+    "doku:q_end"
+   ],
+   "parilti_sprite": 2,
+   "skor": 2.91
+  },
+  {
+   "ad": "Elara Q · True Damage (tüm evrimler)",
+   "grup": "Elara",
+   "id": "c8_Q_evo",
+   "parcalar": [
+    "doku:e_ring_in",
+    "doku:e_cast"
+   ],
+   "parilti_sprite": 2,
+   "skor": 2.59
+  },
+  {
+   "ad": "Elara E · Evasion (tüm evrimler)",
+   "grup": "Elara",
+   "id": "c8_E_evo",
+   "parcalar": [
+    "fx_evo_vanish",
+    "doku:q_cast",
+    "doku:shrug"
+   ],
+   "parilti_sprite": 0,
+   "skor": 33.12
+  },
+  {
+   "ad": "Elara R · Double Trigger (tüm evrimler)",
+   "grup": "Elara",
+   "id": "c8_R_evo",
+   "parcalar": [
+    "fx_evo_shield_refill",
+    "doku:q_end"
+   ],
+   "parilti_sprite": 1,
+   "skor": 1.41
+  },
+  {
+   "ad": "Flint Q · Detonate",
+   "grup": "Flint",
+   "id": "c9_Q",
+   "parcalar": [
+    "fear_emote"
+   ],
+   "parilti_sprite": 1,
+   "skor": 2.33
+  },
+  {
+   "ad": "Flint E · Time Bomb",
+   "grup": "Flint",
+   "id": "c9_E",
+   "parcalar": [
+    "korsan_bomb",
+    "fx_korsan_puff_dust"
+   ],
+   "parilti_sprite": 2,
+   "skor": 1.5
+  },
+  {
+   "ad": "Flint R · Bombardment",
+   "grup": "Flint",
+   "id": "c9_R",
+   "parcalar": [
+    "fx_korsan_zone",
+    "fx_korsan_puff_smoke",
+    "fx_korsan_strike"
+   ],
+   "parilti_sprite": 4,
+   "skor": 3.42
+  },
+  {
+   "ad": "Flint Q · Detonate (tüm evrimler)",
+   "grup": "Flint",
+   "id": "c9_Q_evo",
+   "parcalar": [
+    "fx_korsan_puff_spark",
+    "fx_stun_stars",
+    "fx_korsan_explosion",
+    "evo_area",
+    "fx_burn_status",
+    "fx_korsan_strike",
+    "fx_evo_mine_pop"
+   ],
+   "parilti_sprite": 14,
+   "skor": 72.18
+  },
+  {
+   "ad": "Flint E · Time Bomb (tüm evrimler)",
+   "grup": "Flint",
+   "id": "c9_E_evo",
+   "parcalar": [
+    "korsan_bomb",
+    "fx_korsan_puff_dust",
+    "fx_korsan_explosion",
+    "fx_korsan_strike",
+    "xp_orb"
+   ],
+   "parilti_sprite": 9,
+   "skor": 16.87
+  },
+  {
+   "ad": "Flint R · Bombardment (tüm evrimler)",
+   "grup": "Flint",
+   "id": "c9_R_evo",
+   "parcalar": [
+    "fx_korsan_zone",
+    "fx_korsan_puff_smoke",
+    "fx_korsan_strike"
+   ],
+   "parilti_sprite": 4,
+   "skor": 5.99
+  },
+  {
+   "ad": "Seraphine Q · Healing Surge",
+   "grup": "Seraphine",
+   "id": "c10_Q",
+   "parcalar": [
+    "fx_melek_halo",
+    "fear_emote"
+   ],
+   "parilti_sprite": 1,
+   "skor": 2.8
+  },
+  {
+   "ad": "Seraphine E · Shield Renewal",
+   "grup": "Seraphine",
+   "id": "c10_E",
+   "parcalar": [
+    "fx_melek_halo"
+   ],
+   "parilti_sprite": 1,
+   "skor": 1.59
+  },
+  {
+   "ad": "Seraphine R · Holy Dread",
+   "grup": "Seraphine",
+   "id": "c10_R",
+   "parcalar": [
+    "fx_fear_status",
+    "fx_melek_holy",
+    "fx_melek_ascend",
+    "doku:melek_holy_front_frames",
+    "oyuncu_ek:doku",
+    "fx_melek_halo"
+   ],
+   "parilti_sprite": 12,
+   "skor": 5.92
+  },
+  {
+   "ad": "Seraphine Q · Healing Surge (tüm evrimler)",
+   "grup": "Seraphine",
+   "id": "c10_Q_evo",
+   "parcalar": [
+    "fx_melek_halo"
+   ],
+   "parilti_sprite": 1,
+   "skor": 2.28
+  },
+  {
+   "ad": "Seraphine E · Shield Renewal (tüm evrimler)",
+   "grup": "Seraphine",
+   "id": "c10_E_evo",
+   "parcalar": [
+    "fx_melek_halo"
+   ],
+   "parilti_sprite": 1,
+   "skor": 0.81
+  },
+  {
+   "ad": "Seraphine R · Holy Dread (tüm evrimler)",
+   "grup": "Seraphine",
+   "id": "c10_R_evo",
+   "parcalar": [
+    "fx_fear_status",
+    "fx_evo_cooldown_reset",
+    "fx_melek_holy",
+    "fx_melek_ascend",
+    "doku:melek_holy_front_frames",
+    "oyuncu_ek:doku",
+    "fx_melek_halo"
+   ],
+   "parilti_sprite": 8,
+   "skor": 4.69
+  },
+  {
+   "ad": "Corvina Q · Bone Warrior",
+   "grup": "Corvina",
+   "id": "c11_Q",
+   "parcalar": [
+    "necro_warrior",
+    "fx_necro_summon",
+    "fear_emote"
+   ],
+   "parilti_sprite": 3,
+   "skor": 3.05
+  },
+  {
+   "ad": "Corvina E · Bone Archer",
+   "grup": "Corvina",
+   "id": "c11_E",
+   "parcalar": [
+    "necro_archer",
+    "fx_necro_summon",
+    "necro_arrow"
+   ],
+   "parilti_sprite": 2,
+   "skor": 4.38
+  },
+  {
+   "ad": "Corvina R · Army of the Dead",
+   "grup": "Corvina",
+   "id": "c11_R",
+   "parcalar": [
+    "necro_soldier",
+    "necro_arrow"
+   ],
+   "parilti_sprite": 12,
+   "skor": 14.76
+  },
+  {
+   "ad": "Corvina Q · Bone Warrior (tüm evrimler)",
+   "grup": "Corvina",
+   "id": "c11_Q_evo",
+   "parcalar": [
+    "necro_warrior",
+    "fx_necro_summon",
+    "necro_arrow"
+   ],
+   "parilti_sprite": 2,
+   "skor": 17.59
+  },
+  {
+   "ad": "Corvina E · Bone Archer (tüm evrimler)",
+   "grup": "Corvina",
+   "id": "c11_E_evo",
+   "parcalar": [
+    "necro_archer",
+    "fx_necro_summon",
+    "necro_arrow"
+   ],
+   "parilti_sprite": 2,
+   "skor": 15.17
+  },
+  {
+   "ad": "Corvina R · Army of the Dead (tüm evrimler)",
+   "grup": "Corvina",
+   "id": "c11_R_evo",
+   "parcalar": [
+    "necro_soldier",
+    "necro_army_mage",
+    "necro_commander",
+    "necro_arrow"
+   ],
+   "parilti_sprite": 23,
+   "skor": 27.97
+  },
+  {
+   "ad": "Ulric Q · Attack Totem",
+   "grup": "Ulric",
+   "id": "c12_Q",
+   "parcalar": [
+    "totem_rune_stone",
+    "fear_emote"
+   ],
+   "parilti_sprite": 7,
+   "skor": 3.28
+  },
+  {
+   "ad": "Ulric E · Shield Totem",
+   "grup": "Ulric",
+   "id": "c12_E",
+   "parcalar": [
+    "totem_rune_stone",
+    "fx_enemy_ability:wisp_frames"
+   ],
+   "parilti_sprite": 14,
+   "skor": 2.84
+  },
+  {
+   "ad": "Ulric R · Elemental Golem",
+   "grup": "Ulric",
+   "id": "c12_R",
+   "parcalar": [
+    "fx_shaman_golem_transform",
+    "fx_enemy_ability:wisp_frames"
+   ],
+   "parilti_sprite": 1,
+   "skor": 9.5
+  },
+  {
+   "ad": "Ulric Q · Attack Totem (tüm evrimler)",
+   "grup": "Ulric",
+   "id": "c12_Q_evo",
+   "parcalar": [
+    "fx_burn_status",
+    "fx_stun_stars",
+    "fx_shaman_golem_quake",
+    "fx_enemy_ability:wisp_frames"
+   ],
+   "parilti_sprite": 11,
+   "skor": 12.51
+  },
+  {
+   "ad": "Ulric E · Shield Totem (tüm evrimler)",
+   "grup": "Ulric",
+   "id": "c12_E_evo",
+   "parcalar": [
+    "fx_enemy_ability:wisp_frames",
+    "fx_shaman_golem_land",
+    "fx_shaman_golem_slam"
+   ],
+   "parilti_sprite": 2,
+   "skor": 35.65
+  },
+  {
+   "ad": "Ulric R · Elemental Golem (tüm evrimler)",
+   "grup": "Ulric",
+   "id": "c12_R_evo",
+   "parcalar": [
+    "fx_shaman_golem_transform",
+    "fx_enemy_ability:wisp_frames",
+    "fx_shaman_golem_slam"
+   ],
+   "parilti_sprite": 1,
+   "skor": 10.38
+  },
+  {
+   "ad": "Damian Q · Blood Drain",
+   "grup": "Damian",
+   "id": "c13_Q",
+   "parcalar": [
+    "fear_emote"
+   ],
+   "parilti_sprite": 1,
+   "skor": 3.02
+  },
+  {
+   "ad": "Damian E · Bat Form",
+   "grup": "Damian",
+   "id": "c13_E",
+   "parcalar": [
+    "vampir_fx"
+   ],
+   "parilti_sprite": 2,
+   "skor": 2.77
+  },
+  {
+   "ad": "Damian R · Blood Bats",
+   "grup": "Damian",
+   "id": "c13_R",
+   "parcalar": [],
+   "parilti_sprite": 0,
+   "skor": 2.69
+  },
+  {
+   "ad": "Damian Q · Blood Drain (tüm evrimler)",
+   "grup": "Damian",
+   "id": "c13_Q_evo",
+   "parcalar": [
+    "fx_evo_blood_shield",
+    "fx_evo_blood_burst"
+   ],
+   "parilti_sprite": 0,
+   "skor": 9.31
+  },
+  {
+   "ad": "Damian E · Bat Form (tüm evrimler)",
+   "grup": "Damian",
+   "id": "c13_E_evo",
+   "parcalar": [
+    "vampir_fx",
+    "fx_evo_blood_burst"
+   ],
+   "parilti_sprite": 2,
+   "skor": 7.67
+  },
+  {
+   "ad": "Damian R · Blood Bats (tüm evrimler)",
+   "grup": "Damian",
+   "id": "c13_R_evo",
+   "parcalar": [],
+   "parilti_sprite": 0,
+   "skor": 5.84
+  },
+  {
+   "ad": "Hadime Q · Book of Curses",
+   "grup": "Hadime",
+   "id": "c14_Q",
+   "parcalar": [
+    "fx_hadime_levitate",
+    "fx_hadime_curse",
+    "fx_hadime_curse_launch",
+    "fx_hadime_curse_mote",
+    "fear_emote",
+    "fx_hadime_curse_impact"
+   ],
+   "parilti_sprite": 11,
+   "skor": 3.86
+  },
+  {
+   "ad": "Hadime E · Cursed Pit",
+   "grup": "Hadime",
+   "id": "c14_E",
+   "parcalar": [
+    "fx_hadime_black_hole"
+   ],
+   "parilti_sprite": 2,
+   "skor": 8.95
+  },
+  {
+   "ad": "Hadime R · Nightmare",
+   "grup": "Hadime",
+   "id": "c14_R",
+   "parcalar": [
+    "fx_hadime_nightmare_burst",
+    "fx_hadime_nightmare",
+    "fx_fear_status"
+   ],
+   "parilti_sprite": 6,
+   "skor": 7.72
+  },
+  {
+   "ad": "Hadime Q · Book of Curses (tüm evrimler)",
+   "grup": "Hadime",
+   "id": "c14_Q_evo",
+   "parcalar": [
+    "fx_hadime_levitate",
+    "fx_hadime_curse",
+    "fx_hadime_curse_launch",
+    "fx_hadime_curse_mote",
+    "fx_fear_status",
+    "fx_hadime_curse_impact",
+    "fx_evo_curse_burst"
+   ],
+   "parilti_sprite": 29,
+   "skor": 13.13
+  },
+  {
+   "ad": "Hadime E · Cursed Pit (tüm evrimler)",
+   "grup": "Hadime",
+   "id": "c14_E_evo",
+   "parcalar": [
+    "fx_hadime_black_hole",
+    "fx_fear_status"
+   ],
+   "parilti_sprite": 6,
+   "skor": 13.27
+  },
+  {
+   "ad": "Hadime R · Nightmare (tüm evrimler)",
+   "grup": "Hadime",
+   "id": "c14_R_evo",
+   "parcalar": [
+    "fx_hadime_nightmare_burst",
+    "fx_fear_status"
+   ],
+   "parilti_sprite": 0,
+   "skor": 15.56
+  },
+  {
+   "ad": "Hazel Q · Toxic Smoke",
+   "grup": "Hazel",
+   "id": "c15_Q",
+   "parcalar": [
+    "cadi_potion_visual",
+    "cadi_smoke",
+    "fear_emote"
+   ],
+   "parilti_sprite": 4,
+   "skor": 3.05
+  },
+  {
+   "ad": "Hazel E · Flying Broom",
+   "grup": "Hazel",
+   "id": "c15_E",
+   "parcalar": [
+    "doku:poof_frames",
+    "cadi_broom_visual"
+   ],
+   "parilti_sprite": 2,
+   "skor": 3.4
+  },
+  {
+   "ad": "Hazel R · Potion Bag",
+   "grup": "Hazel",
+   "id": "c15_R",
+   "parcalar": [
+    "cadi_bottle",
+    "doku:shatter_frames",
+    "cadi_zone"
+   ],
+   "parilti_sprite": 1,
+   "skor": 7.86
+  },
+  {
+   "ad": "Hazel Q · Toxic Smoke (tüm evrimler)",
+   "grup": "Hazel",
+   "id": "c15_Q_evo",
+   "parcalar": [
+    "cadi_potion_visual",
+    "cadi_smoke"
+   ],
+   "parilti_sprite": 3,
+   "skor": 6.49
+  },
+  {
+   "ad": "Hazel E · Flying Broom (tüm evrimler)",
+   "grup": "Hazel",
+   "id": "c15_E_evo",
+   "parcalar": [
+    "doku:poof_frames"
+   ],
+   "parilti_sprite": 0,
+   "skor": 6.95
+  },
+  {
+   "ad": "Hazel R · Potion Bag (tüm evrimler)",
+   "grup": "Hazel",
+   "id": "c15_R_evo",
+   "parcalar": [
+    "cadi_bottle",
+    "doku:shatter_frames",
+    "cadi_zone",
+    "fx_ice_freeze_status"
+   ],
+   "parilti_sprite": 1,
+   "skor": 8.87
+  },
+  {
+   "ad": "Bıçak",
+   "grup": "Silahlar",
+   "id": "w_dagger",
+   "parcalar": [
+    "weapon_dagger",
+    "oyuncu_ek:bicak",
+    "shadow_blob",
+    "fear_emote",
+    "fx_dagger_stab",
+    "fx_enchant_sprite:shuriken_hit_frames"
+   ],
+   "parilti_sprite": 4,
+   "skor": 2.65
+  },
+  {
+   "ad": "Ateş Asası",
+   "grup": "Silahlar",
+   "id": "w_fire_staff",
+   "parcalar": [
+    "weapon_fire",
+    "oyuncu_ek:fire_staff",
+    "shadow_blob",
+    "fx_enchant_sprite:flamethrower_fire_frames",
+    "fx_enchant_sprite:doku",
+    "fx_burn_status"
+   ],
+   "parilti_sprite": 9,
+   "skor": 3.8
+  },
+  {
+   "ad": "Yıldırım Asası",
+   "grup": "Silahlar",
+   "id": "w_lightning_staff",
+   "parcalar": [
+    "weapon_lightning",
+    "oyuncu_ek:yildirim_asasi",
+    "staff_tip_fx",
+    "shadow_blob",
+    "fx_lightning_beam",
+    "fx_lightning_chain"
+   ],
+   "parilti_sprite": 5,
+   "skor": 3.92
+  },
+  {
+   "ad": "Tabanca",
+   "grup": "Silahlar",
+   "id": "w_tabanca",
+   "parcalar": [
+    "weapon_tabanca",
+    "oyuncu_ek:tabanca",
+    "shadow_blob",
+    "oakley_flower",
+    "doku:doku",
+    "oakley_flower_fx",
+    "fx_revolver_muzzle",
+    "shell_casing_fx",
+    "tabanca_projectile",
+    "fx_hit_tabanca_combo",
+    "doku:casings"
+   ],
+   "parilti_sprite": 7,
+   "skor": 2.24
+  },
+  {
+   "ad": "Zehir Asası",
+   "grup": "Silahlar",
+   "id": "w_tuftuf",
+   "parcalar": [
+    "weapon_tuftuf",
+    "oyuncu_ek:zehir_asasi",
+    "shadow_blob",
+    "doku:casings",
+    "dart_projectile",
+    "fx_namlu_kabarcik",
+    "fx_poison_status",
+    "fx_hit_kabarcik"
+   ],
+   "parilti_sprite": 4,
+   "skor": 1.83
+  },
+  {
+   "ad": "Tüfek",
+   "grup": "Silahlar",
+   "id": "w_tufek",
+   "parcalar": [
+    "weapon_tufek",
+    "oyuncu_ek:tufek",
+    "shadow_blob",
+    "fx_tufek_muzzle",
+    "shell_casing_fx",
+    "tufek_projectile",
+    "fx_tufek_hit",
+    "doku:casings"
+   ],
+   "parilti_sprite": 4,
+   "skor": 4.18
+  },
+  {
+   "ad": "Arcane Asası",
+   "grup": "Silahlar",
+   "id": "w_arcane",
+   "parcalar": [
+    "weapon_arcane",
+    "oyuncu_ek:arcane",
+    "shadow_blob",
+    "arcane_projectile",
+    "fx_namlu_kaos",
+    "fx_hit_void_crack"
+   ],
+   "parilti_sprite": 2,
+   "skor": 4.37
+  },
+  {
+   "ad": "Yay",
+   "grup": "Silahlar",
+   "id": "w_yay",
+   "parcalar": [
+    "weapon_yay",
+    "oyuncu_ek:yay_d1",
+    "shadow_blob",
+    "arrow_projectile",
+    "fx_hit_blood_2"
+   ],
+   "parilti_sprite": 2,
+   "skor": 3.71
+  },
+  {
+   "ad": "Arbalet",
+   "grup": "Silahlar",
+   "id": "w_crossbow",
+   "parcalar": [
+    "weapon_crossbow",
+    "oyuncu_ek:arbalet",
+    "shadow_blob",
+    "arrow_projectile",
+    "fx_hit_blood_2"
+   ],
+   "parilti_sprite": 2,
+   "skor": 4.84
+  },
+  {
+   "ad": "Çakram",
+   "grup": "Silahlar",
+   "id": "w_boomerang",
+   "parcalar": [
+    "weapon_boomerang",
+    "oyuncu_ek:chakram",
+    "shadow_blob",
+    "boomerang_projectile",
+    "fx_hit_blood_1",
+    "doku:cut_frames",
+    "doku:catch_frames",
+    "oakley_flower",
+    "doku:doku",
+    "oakley_flower_fx"
+   ],
+   "parilti_sprite": 8,
+   "skor": 6.11
+  },
+  {
+   "ad": "Buz Asası",
+   "grup": "Silahlar",
+   "id": "w_buz_asasi",
+   "parcalar": [
+    "weapon_buz_asasi",
+    "oyuncu_ek:buz_asasi",
+    "shadow_blob",
+    "ice_bolt_projectile",
+    "fx_ice_impact",
+    "xp_orb"
+   ],
+   "parilti_sprite": 4,
+   "skor": 5.52
+  },
+  {
+   "ad": "Dinamit",
+   "grup": "Silahlar",
+   "id": "w_fisek",
+   "parcalar": [
+    "weapon_fisek",
+    "shadow_blob",
+    "firework_projectile",
+    "fx_hit_big_burst",
+    "fx_enchant_sprite:mini_pop_frames",
+    "xp_orb"
+   ],
+   "parilti_sprite": 2,
+   "skor": 18.45
+  },
+  {
+   "ad": "Tırpan",
+   "grup": "Silahlar",
+   "id": "w_pence",
+   "parcalar": [
+    "weapon_pence",
+    "oyuncu_ek:tirpan",
+    "shadow_blob",
+    "fx_tirpan_ground",
+    "fx_tirpan_trail",
+    "fx_tirpan_top",
+    "fx_hit_blood_3",
+    "xp_orb",
+    "fx_enchant_sprite:shuriken_hit_frames"
+   ],
+   "parilti_sprite": 6,
+   "skor": 7.53
+  },
+  {
+   "ad": "Balyoz",
+   "grup": "Silahlar",
+   "id": "w_topuz",
+   "parcalar": [
+    "weapon_topuz",
+    "oyuncu_ek:topuz",
+    "shadow_blob",
+    "fx_topuz_slam_smear",
+    "fx_hit_blood_1",
+    "fx_topuz_slam_ground",
+    "fx_topuz_slam_top",
+    "xp_orb"
+   ],
+   "parilti_sprite": 6,
+   "skor": 5.7
+  },
+  {
+   "ad": "Uzunkılıç",
+   "grup": "Silahlar",
+   "id": "w_uzunkilic",
+   "parcalar": [
+    "weapon_uzunkilic",
+    "oyuncu_ek:uzunkilic",
+    "shadow_blob",
+    "doku:sweep_frames",
+    "fx_sword_hit",
+    "enchant_area",
+    "xp_orb"
+   ],
+   "parilti_sprite": 6,
+   "skor": 5.71
+  },
+  {
+   "ad": "Gökkuşağı Asası",
+   "grup": "Silahlar",
+   "id": "w_gokkusagi",
+   "parcalar": [
+    "weapon_gokkusagi",
+    "oyuncu_ek:gokkusagi",
+    "shadow_blob",
+    "fx_rainbow_beam"
+   ],
+   "parilti_sprite": 16,
+   "skor": 5.2
+  },
+  {
+   "ad": "Mızrak",
+   "grup": "Silahlar",
+   "id": "w_mizrak",
+   "parcalar": [
+    "weapon_mizrak",
+    "oyuncu_ek:mizrak_L1",
+    "shadow_blob",
+    "oakley_flower",
+    "doku:doku",
+    "oakley_flower_fx",
+    "fx_mizrak_line",
+    "fx_mizrak_hit"
+   ],
+   "parilti_sprite": 5,
+   "skor": 2.52
+  },
+  {
+   "ad": "Yin Yang Kitabı",
+   "grup": "Silahlar",
+   "id": "w_yinyang",
+   "parcalar": [
+    "weapon_yinyang",
+    "oyuncu_ek:yinyang_L1",
+    "shadow_blob",
+    "yinyang_projectile",
+    "yinyang_light",
+    "fx_yinyang_hit"
+   ],
+   "parilti_sprite": 5,
+   "skor": 3.4
+  },
+  {
+   "ad": "Pompalı Tüfek",
+   "grup": "Silahlar",
+   "id": "w_pompali",
+   "parcalar": [
+    "weapon_pompali",
+    "oyuncu_ek:icon",
+    "shadow_blob",
+    "fx_pompali_muzzle",
+    "pompali_projectile",
+    "fx_pompali_hit",
+    "shell_casing_fx"
+   ],
+   "parilti_sprite": 9,
+   "skor": 3.57
+  },
+  {
+   "ad": "Hafif Makineli Tüfek",
+   "grup": "Silahlar",
+   "id": "w_makineli",
+   "parcalar": [
+    "weapon_makineli",
+    "oyuncu_ek:icon",
+    "shadow_blob",
+    "fx_makineli_muzzle",
+    "makineli_projectile",
+    "fx_hit_tabanca_combo",
+    "shell_casing_fx"
+   ],
+   "parilti_sprite": 7,
+   "skor": 4.56
+  },
+  {
+   "ad": "Coin",
+   "grup": "Ruhani yetenekler",
+   "id": "s_para",
+   "parcalar": [
+    "doku:casings"
+   ],
+   "parilti_sprite": 1,
+   "skor": 2.79
+  },
+  {
+   "ad": "Health",
+   "grup": "Ruhani yetenekler",
+   "id": "s_can",
+   "parcalar": [
+    "fx_spirit_can"
+   ],
+   "parilti_sprite": 1,
+   "skor": 6.73
+  },
+  {
+   "ad": "Adc",
+   "grup": "Ruhani yetenekler",
+   "id": "s_adc",
+   "parcalar": [],
+   "parilti_sprite": 0,
+   "skor": 2.98
+  },
+  {
+   "ad": "Tank",
+   "grup": "Ruhani yetenekler",
+   "id": "s_tank",
+   "parcalar": [],
+   "parilti_sprite": 0,
+   "skor": 3.04
+  },
+  {
+   "ad": "Tactical",
+   "grup": "Ruhani yetenekler",
+   "id": "s_taktik",
+   "parcalar": [
+    "fx_spirit_blink"
+   ],
+   "parilti_sprite": 0,
+   "skor": 33.12
+  },
+  {
+   "ad": "Battle Fervor",
+   "grup": "Ruhani yetenekler",
+   "id": "s_savas_sevki",
+   "parcalar": [],
+   "parilti_sprite": 0,
+   "skor": 1.34
+  },
+  {
+   "ad": "Shield Link",
+   "grup": "Ruhani yetenekler",
+   "id": "s_kalkan_bagi",
+   "parcalar": [],
+   "parilti_sprite": 0,
+   "skor": 2.3
+  },
+  {
+   "ad": "Gatherer",
+   "grup": "Ruhani yetenekler",
+   "id": "s_toplayici",
+   "parcalar": [],
+   "parilti_sprite": 0,
+   "skor": 1.05
+  },
+  {
+   "ad": "Blood Ruby",
+   "grup": "Ruhani eşyalar",
+   "id": "i_kanli_yakut",
+   "parcalar": [
+    "oakley_flower",
+    "doku:doku",
+    "oakley_flower_fx"
+   ],
+   "parilti_sprite": 1,
+   "skor": 3.46
+  },
+  {
+   "ad": "Life Crystal",
+   "grup": "Ruhani eşyalar",
+   "id": "i_yasam_kristali",
+   "parcalar": [],
+   "parilti_sprite": 0,
+   "skor": 1.43
+  },
+  {
+   "ad": "Arrow Feather",
+   "grup": "Ruhani eşyalar",
+   "id": "i_ceviklik_yuzugu",
+   "parcalar": [],
+   "parilti_sprite": 0,
+   "skor": 1.33
+  },
+  {
+   "ad": "Holy Charm",
+   "grup": "Ruhani eşyalar",
+   "id": "i_kutsal_tilsim",
+   "parcalar": [],
+   "parilti_sprite": 0,
+   "skor": 1.17
+  },
+  {
+   "ad": "Whetstone",
+   "grup": "Ruhani eşyalar",
+   "id": "i_bile_tasi",
+   "parcalar": [],
+   "parilti_sprite": 0,
+   "skor": 0.98
+  },
+  {
+   "ad": "Light Orb",
+   "grup": "Ruhani eşyalar",
+   "id": "i_isik_parcacigi",
+   "parcalar": [],
+   "parilti_sprite": 0,
+   "skor": 1.31
+  },
+  {
+   "ad": "Blood Fang",
+   "grup": "Ruhani eşyalar",
+   "id": "i_kan_disi",
+   "parcalar": [],
+   "parilti_sprite": 0,
+   "skor": 1.28
+  },
+  {
+   "ad": "Tome of Experience",
+   "grup": "Ruhani eşyalar",
+   "id": "i_tecrube_kitabi",
+   "parcalar": [],
+   "parilti_sprite": 0,
+   "skor": 1.16
+  },
+  {
+   "ad": "Leather Boots",
+   "grup": "Ruhani eşyalar",
+   "id": "i_ayakkabi_bagcigi",
+   "parcalar": [],
+   "parilti_sprite": 0,
+   "skor": 1.17
+  },
+  {
+   "ad": "Wizard's Robe",
+   "grup": "Ruhani eşyalar",
+   "id": "i_kol_saati",
+   "parcalar": [
+    "oakley_flower",
+    "doku:doku",
+    "oakley_flower_fx"
+   ],
+   "parilti_sprite": 1,
+   "skor": 4.08
+  },
+  {
+   "ad": "Screwdriver",
+   "grup": "Ruhani eşyalar",
+   "id": "i_tornavida",
+   "parcalar": [],
+   "parilti_sprite": 0,
+   "skor": 2.47
+  },
+  {
+   "ad": "Bone Necklace",
+   "grup": "Ruhani eşyalar",
+   "id": "i_kemik_kolye",
+   "parcalar": [],
+   "parilti_sprite": 0,
+   "skor": 1.44
+  },
+  {
+   "ad": "Assassin's Kris",
+   "grup": "Ruhani eşyalar",
+   "id": "i_suikastci_kamasi",
+   "parcalar": [],
+   "parilti_sprite": 0,
+   "skor": 1.96
+  },
+  {
+   "ad": "Soul Siphon",
+   "grup": "Ruhani eşyalar",
+   "id": "i_ruh_emici",
+   "parcalar": [],
+   "parilti_sprite": 0,
+   "skor": 1.65
+  },
+  {
+   "ad": "Keen-Eye Dagger",
+   "grup": "Ruhani eşyalar",
+   "id": "i_keskin_goz_hanceri",
+   "parcalar": [],
+   "parilti_sprite": 0,
+   "skor": 2.96
+  },
+  {
+   "ad": "Wind Glove",
+   "grup": "Ruhani eşyalar",
+   "id": "i_ruzgar_eldiveni",
+   "parcalar": [],
+   "parilti_sprite": 0,
+   "skor": 2.03
+  },
+  {
+   "ad": "Armor-Rending Dagger",
+   "grup": "Ruhani eşyalar",
+   "id": "i_zirh_soken_hancer",
+   "parcalar": [],
+   "parilti_sprite": 0,
+   "skor": 2.01
+  },
+  {
+   "ad": "Warrior's Sword",
+   "grup": "Ruhani eşyalar",
+   "id": "i_savascinin_kilici",
+   "parcalar": [],
+   "parilti_sprite": 0,
+   "skor": 1.62
+  },
+  {
+   "ad": "Unshakable Shell",
+   "grup": "Ruhani eşyalar",
+   "id": "i_sarsilmaz_kabuk",
+   "parcalar": [
+    "oakley_flower",
+    "doku:doku",
+    "oakley_flower_fx"
+   ],
+   "parilti_sprite": 1,
+   "skor": 4.75
+  },
+  {
+   "ad": "Unbreakable Will",
+   "grup": "Ruhani eşyalar",
+   "id": "i_kirilmaz_irade",
+   "parcalar": [],
+   "parilti_sprite": 0,
+   "skor": 3.67
+  },
+  {
+   "ad": "Aura Crystal",
+   "grup": "Ruhani eşyalar",
+   "id": "i_aura_kristali",
+   "parcalar": [],
+   "parilti_sprite": 0,
+   "skor": 1.93
+  },
+  {
+   "ad": "Medallion of Grace",
+   "grup": "Ruhani eşyalar",
+   "id": "i_lutuf_madalyonu",
+   "parcalar": [],
+   "parilti_sprite": 0,
+   "skor": 2.62
+  },
+  {
+   "ad": "Essence of Renewal",
+   "grup": "Ruhani eşyalar",
+   "id": "i_yenilenme_ozutu",
+   "parcalar": [],
+   "parilti_sprite": 0,
+   "skor": 2.35
+  },
+  {
+   "ad": "Death's Door",
+   "grup": "Ruhani eşyalar",
+   "id": "i_olum_esigi",
+   "parcalar": [],
+   "parilti_sprite": 0,
+   "skor": 3.33
+  },
+  {
+   "ad": "Crimson Harvest",
+   "grup": "Ruhani eşyalar",
+   "id": "i_kizil_hasat",
+   "parcalar": [],
+   "parilti_sprite": 0,
+   "skor": 2.54
+  },
+  {
+   "ad": "Warrior's Hone",
+   "grup": "Ruhani eşyalar",
+   "id": "i_savasci_bileyi",
+   "parcalar": [],
+   "parilti_sprite": 0,
+   "skor": 2.52
+  },
+  {
+   "ad": "Vampire Fangs",
+   "grup": "Ruhani eşyalar",
+   "id": "i_vampir_disleri",
+   "parcalar": [],
+   "parilti_sprite": 0,
+   "skor": 2.47
+  },
+  {
+   "ad": "Craven Heart",
+   "grup": "Ruhani eşyalar",
+   "id": "i_urkek_yurek",
+   "parcalar": [
+    "oakley_flower",
+    "doku:doku",
+    "oakley_flower_fx"
+   ],
+   "parilti_sprite": 1,
+   "skor": 4.83
+  },
+  {
+   "ad": "Blood Drop Necklace",
+   "grup": "Ruhani eşyalar",
+   "id": "i_kan_damlasi_kolyesi",
+   "parcalar": [],
+   "parilti_sprite": 0,
+   "skor": 4.58
+  },
+  {
+   "ad": "Deserter's Boots",
+   "grup": "Ruhani eşyalar",
+   "id": "i_kackinin_cizmeleri",
+   "parcalar": [],
+   "parilti_sprite": 0,
+   "skor": 2.81
+  },
+  {
+   "ad": "Bandit's Pouch",
+   "grup": "Ruhani eşyalar",
+   "id": "i_haydut_kesesi",
+   "parcalar": [],
+   "parilti_sprite": 0,
+   "skor": 3.05
+  },
+  {
+   "ad": "Gladiator Gloves",
+   "grup": "Ruhani eşyalar",
+   "id": "i_gladyator_eldivenleri",
+   "parcalar": [],
+   "parilti_sprite": 0,
+   "skor": 2.94
+  },
+  {
+   "ad": "Hunter's Quiver",
+   "grup": "Ruhani eşyalar",
+   "id": "i_avci_oklugu",
+   "parcalar": [],
+   "parilti_sprite": 0,
+   "skor": 3.31
+  },
+  {
+   "ad": "Mask of Souls",
+   "grup": "Ruhani eşyalar",
+   "id": "i_ruhlarin_akisi",
+   "parcalar": [],
+   "parilti_sprite": 0,
+   "skor": 3.1
+  },
+  {
+   "ad": "Heart of the Phoenix",
+   "grup": "Ruhani eşyalar",
+   "id": "i_anka_kusunun_kalbi",
+   "parcalar": [],
+   "parilti_sprite": 0,
+   "skor": 3.03
+  },
+  {
+   "ad": "Ilıdaric's Blade",
+   "grup": "Ruhani eşyalar",
+   "id": "i_ilidaricin_kilici",
+   "parcalar": [],
+   "parilti_sprite": 0,
+   "skor": 3.02
+  },
+  {
+   "ad": "Essence of Savagery",
+   "grup": "Ruhani eşyalar",
+   "id": "i_canavarlastirma_ozutu",
+   "parcalar": [
+    "oakley_flower",
+    "doku:doku",
+    "oakley_flower_fx"
+   ],
+   "parilti_sprite": 1,
+   "skor": 5.07
+  },
+  {
+   "ad": "Claw of the Last Calamity",
+   "grup": "Ruhani eşyalar",
+   "id": "i_son_felaket_pencesi",
+   "parcalar": [],
+   "parilti_sprite": 0,
+   "skor": 5.17
+  },
+  {
+   "ad": "Shell Piercer",
+   "grup": "Ruhani eşyalar",
+   "id": "i_kabuk_delen",
+   "parcalar": [],
+   "parilti_sprite": 0,
+   "skor": 3.37
+  },
+  {
+   "ad": "King's Goblet",
+   "grup": "Ruhani eşyalar",
+   "id": "i_kralin_kadehi",
+   "parcalar": [],
+   "parilti_sprite": 0,
+   "skor": 3.66
+  },
+  {
+   "ad": "Ninja's Handbook",
+   "grup": "Ruhani eşyalar",
+   "id": "i_ninjanin_el_kitabi",
+   "parcalar": [],
+   "parilti_sprite": 0,
+   "skor": 3.21
+  },
+  {
+   "ad": "Timebender's Gauntlet",
+   "grup": "Ruhani eşyalar",
+   "id": "i_zamanbukenin_eldiveni",
+   "parcalar": [],
+   "parilti_sprite": 0,
+   "skor": 3.86
+  },
+  {
+   "ad": "Scroll of the Light Warden",
+   "grup": "Ruhani eşyalar",
+   "id": "i_isigin_muhafizi",
+   "parcalar": [],
+   "parilti_sprite": 0,
+   "skor": 3.96
+  },
+  {
+   "ad": "Day and Night",
+   "grup": "Ruhani eşyalar",
+   "id": "i_zaman_kiran",
+   "parcalar": [],
+   "parilti_sprite": 0,
+   "skor": 3.63
+  },
+  {
+   "ad": "Astral Armor Essence",
+   "grup": "Ruhani eşyalar",
+   "id": "i_astral_zirh_ozu",
+   "parcalar": [],
+   "parilti_sprite": 0,
+   "skor": 3.7
+  },
+  {
+   "ad": "Bloodweeper",
+   "grup": "Ruhani eşyalar",
+   "id": "i_kan_aglayan",
+   "parcalar": [
+    "oakley_flower",
+    "doku:doku",
+    "oakley_flower_fx"
+   ],
+   "parilti_sprite": 1,
+   "skor": 4.55
+  },
+  {
+   "ad": "Will of the Sun",
+   "grup": "Ruhani eşyalar",
+   "id": "i_gunesin_iradesi",
+   "parcalar": [],
+   "parilti_sprite": 0,
+   "skor": 6.18
+  },
+  {
+   "ad": "Last Chance",
+   "grup": "Ruhani eşyalar",
+   "id": "i_son_sans",
+   "parcalar": [],
+   "parilti_sprite": 0,
+   "skor": 3.42
+  },
+  {
+   "ad": "Eye of the Reaper",
+   "grup": "Ruhani eşyalar",
+   "id": "i_azrailin_gozu",
+   "parcalar": [],
+   "parilti_sprite": 0,
+   "skor": 3.8
+  },
+  {
+   "ad": "Lantern of Healing",
+   "grup": "Ruhani eşyalar",
+   "id": "i_sifa_feneri",
+   "parcalar": [],
+   "parilti_sprite": 0,
+   "skor": 3.75
+  },
+  {
+   "ad": "Hand of God",
+   "grup": "Ruhani eşyalar",
+   "id": "i_anka_muhru",
+   "parcalar": [],
+   "parilti_sprite": 0,
+   "skor": 3.42
+  },
+  {
+   "ad": "Sage's Compass",
+   "grup": "Ruhani eşyalar",
+   "id": "i_bilgenin_pusulasi",
+   "parcalar": [],
+   "parilti_sprite": 0,
+   "skor": 3.55
+  },
+  {
+   "ad": "Windwalker Boots",
+   "grup": "Ruhani eşyalar",
+   "id": "i_ruzgar_yuruyen_cizmeleri",
+   "parcalar": [],
+   "parilti_sprite": 0,
+   "skor": 3.56
+  },
+  {
+   "ad": "Blood Medallion",
+   "grup": "Ruhani eşyalar",
+   "id": "i_kanli_bicer",
+   "parcalar": [],
+   "parilti_sprite": 0,
+   "skor": 3.48
+  },
+  {
+   "ad": "Gem of Harmony",
+   "grup": "Ruhani eşyalar",
+   "id": "i_ahenk_bastiyonu",
+   "parcalar": [
+    "oakley_flower",
+    "doku:doku",
+    "oakley_flower_fx"
+   ],
+   "parilti_sprite": 1,
+   "skor": 5.01
+  },
+  {
+   "ad": "Doomblade",
+   "grup": "Ruhani eşyalar",
+   "id": "i_kiyamet_bicagi",
+   "parcalar": [],
+   "parilti_sprite": 0,
+   "skor": 5.94
+  },
+  {
+   "ad": "Aegis, Eternal Guardian",
+   "grup": "Ruhani eşyalar",
+   "id": "i_aegisin_muhafizi",
+   "parcalar": [],
+   "parilti_sprite": 0,
+   "skor": 4.03
+  },
+  {
+   "ad": "Blood Trap",
+   "grup": "Ruhani eşyalar",
+   "id": "i_kan_kapani",
+   "parcalar": [],
+   "parilti_sprite": 0,
+   "skor": 4.3
+  },
+  {
+   "ad": "Bandit King's Crown",
+   "grup": "Ruhani eşyalar",
+   "id": "i_haydut_kralinin_taci",
+   "parcalar": [],
+   "parilti_sprite": 0,
+   "skor": 3.56
+  },
+  {
+   "ad": "Barbarian King's Helm",
+   "grup": "Ruhani eşyalar",
+   "id": "i_barbar_kralin_migferi",
+   "parcalar": [],
+   "parilti_sprite": 0,
+   "skor": 3.88
+  },
+  {
+   "ad": "Queen Andrea's Book",
+   "grup": "Ruhani eşyalar",
+   "id": "i_kralice_andrea_kitabi",
+   "parcalar": [],
+   "parilti_sprite": 0,
+   "skor": 4.28
+  },
+  {
+   "ad": "Wings of the Sky Eagle",
+   "grup": "Ruhani eşyalar",
+   "id": "i_gok_kartalin_kanatlari",
+   "parcalar": [],
+   "parilti_sprite": 0,
+   "skor": 4.07
+  }
+ ],
+ "parcalar": {
+  "arcane_projectile": {
+   "dosya": "",
+   "malzemeli": 0,
+   "tur": [
+    "sprite"
+   ],
+   "uygun": 2
+  },
+  "arrow_projectile": {
+   "dosya": "",
+   "malzemeli": 0,
+   "tur": [
+    "sprite"
+   ],
+   "uygun": 6
+  },
+  "assasin_passive_fx": {
+   "dosya": "",
+   "malzemeli": 5,
+   "tur": [
+    "sprite"
+   ],
+   "uygun": 0
+  },
+  "boomerang_projectile": {
+   "dosya": "",
+   "malzemeli": 0,
+   "tur": [
+    "sprite"
+   ],
+   "uygun": 6
+  },
+  "cadi_bottle": {
+   "dosya": "",
+   "malzemeli": 0,
+   "tur": [
+    "sprite"
+   ],
+   "uygun": 2
+  },
+  "cadi_broom_visual": {
+   "dosya": "",
+   "malzemeli": 0,
+   "tur": [
+    "sprite"
+   ],
+   "uygun": 2
+  },
+  "cadi_potion_visual": {
+   "dosya": "",
+   "malzemeli": 0,
+   "tur": [
+    "sprite"
+   ],
+   "uygun": 4
+  },
+  "cadi_smoke": {
+   "dosya": "",
+   "malzemeli": 0,
+   "tur": [
+    "sprite"
+   ],
+   "uygun": 2
+  },
+  "cadi_zone": {
+   "dosya": "",
+   "malzemeli": 0,
+   "tur": [
+    "sprite"
+   ],
+   "uygun": 2
+  },
+  "dart_projectile": {
+   "dosya": "",
+   "malzemeli": 0,
+   "tur": [
+    "sprite"
+   ],
+   "uygun": 2
+  },
+  "doku:arti": {
+   "dosya": "",
+   "malzemeli": 0,
+   "tur": [
+    "sprite"
+   ],
+   "uygun": 4
+  },
+  "doku:bee_sting_frames": {
+   "dosya": "",
+   "malzemeli": 0,
+   "tur": [
+    "sprite"
+   ],
+   "uygun": 59
+  },
+  "doku:casings": {
+   "dosya": "",
+   "malzemeli": 0,
+   "tur": [
+    "sprite"
+   ],
+   "uygun": 4
+  },
+  "doku:catch_frames": {
+   "dosya": "",
+   "malzemeli": 0,
+   "tur": [
+    "sprite"
+   ],
+   "uygun": 1
+  },
+  "doku:cut_frames": {
+   "dosya": "",
+   "malzemeli": 0,
+   "tur": [
+    "sprite"
+   ],
+   "uygun": 4
+  },
+  "doku:doku": {
+   "dosya": "",
+   "malzemeli": 7,
+   "tur": [
+    "sprite",
+    "parcacik"
+   ],
+   "uygun": 1
+  },
+  "doku:e_cast": {
+   "dosya": "",
+   "malzemeli": 0,
+   "tur": [
+    "sprite"
+   ],
+   "uygun": 2
+  },
+  "doku:e_ring_in": {
+   "dosya": "",
+   "malzemeli": 0,
+   "tur": [
+    "sprite"
+   ],
+   "uygun": 2
+  },
+  "doku:idle": {
+   "dosya": "",
+   "malzemeli": 0,
+   "tur": [
+    "sprite"
+   ],
+   "uygun": 11
+  },
+  "doku:lanet_brand": {
+   "dosya": "",
+   "malzemeli": 0,
+   "tur": [
+    "sprite"
+   ],
+   "uygun": 5
+  },
+  "doku:lanet_cast": {
+   "dosya": "",
+   "malzemeli": 0,
+   "tur": [
+    "sprite"
+   ],
+   "uygun": 1
+  },
+  "doku:melek_holy_front_frames": {
+   "dosya": "",
+   "malzemeli": 0,
+   "tur": [
+    "sprite"
+   ],
+   "uygun": 2
+  },
+  "doku:parilti_1": {
+   "dosya": "",
+   "malzemeli": 0,
+   "tur": [
+    "sprite"
+   ],
+   "uygun": 39
+  },
+  "doku:parilti_3": {
+   "dosya": "",
+   "malzemeli": 0,
+   "tur": [
+    "sprite"
+   ],
+   "uygun": 34
+  },
+  "doku:patlama_front": {
+   "dosya": "",
+   "malzemeli": 5,
+   "tur": [
+    "sprite"
+   ],
+   "uygun": 0
+  },
+  "doku:patlama_ground": {
+   "dosya": "",
+   "malzemeli": 5,
+   "tur": [
+    "sprite"
+   ],
+   "uygun": 0
+  },
+  "doku:poof_frames": {
+   "dosya": "",
+   "malzemeli": 0,
+   "tur": [
+    "sprite"
+   ],
+   "uygun": 2
+  },
+  "doku:q_cast": {
+   "dosya": "",
+   "malzemeli": 0,
+   "tur": [
+    "sprite"
+   ],
+   "uygun": 2
+  },
+  "doku:q_end": {
+   "dosya": "",
+   "malzemeli": 0,
+   "tur": [
+    "sprite"
+   ],
+   "uygun": 2
+  },
+  "doku:r_cast_ring": {
+   "dosya": "",
+   "malzemeli": 0,
+   "tur": [
+    "sprite"
+   ],
+   "uygun": 1
+  },
+  "doku:r_cast_top": {
+   "dosya": "",
+   "malzemeli": 0,
+   "tur": [
+    "sprite"
+   ],
+   "uygun": 1
+  },
+  "doku:r_wisp_back_in": {
+   "dosya": "",
+   "malzemeli": 0,
+   "tur": [
+    "sprite"
+   ],
+   "uygun": 1
+  },
+  "doku:r_wisp_front_in": {
+   "dosya": "",
+   "malzemeli": 0,
+   "tur": [
+    "sprite"
+   ],
+   "uygun": 1
+  },
+  "doku:run": {
+   "dosya": "",
+   "malzemeli": 48,
+   "tur": [
+    "sprite"
+   ],
+   "uygun": 0
+  },
+  "doku:shatter_frames": {
+   "dosya": "",
+   "malzemeli": 0,
+   "tur": [
+    "sprite"
+   ],
+   "uygun": 2
+  },
+  "doku:shrug": {
+   "dosya": "",
+   "malzemeli": 2,
+   "tur": [
+    "sprite"
+   ],
+   "uygun": 0
+  },
+  "doku:sweep_frames": {
+   "dosya": "",
+   "malzemeli": 0,
+   "tur": [
+    "sprite"
+   ],
+   "uygun": 1
+  },
+  "doku:tohum": {
+   "dosya": "",
+   "malzemeli": 0,
+   "tur": [
+    "sprite"
+   ],
+   "uygun": 2
+  },
+  "doku:tumsek": {
+   "dosya": "",
+   "malzemeli": 0,
+   "tur": [
+    "sprite"
+   ],
+   "uygun": 18
+  },
+  "doku:vine_emerge_frames": {
+   "dosya": "",
+   "malzemeli": 0,
+   "tur": [
+    "sprite"
+   ],
+   "uygun": 8
+  },
+  "doku:vine_head_frames": {
+   "dosya": "",
+   "malzemeli": 0,
+   "tur": [
+    "sprite"
+   ],
+   "uygun": 3
+  },
+  "doku:vine_seg_sheet": {
+   "dosya": "",
+   "malzemeli": 0,
+   "tur": [
+    "sprite"
+   ],
+   "uygun": 265
+  },
+  "enchant_area": {
+   "dosya": "",
+   "malzemeli": 0,
+   "tur": [
+    "sprite"
+   ],
+   "uygun": 1
+  },
+  "evo_area": {
+   "dosya": "",
+   "malzemeli": 0,
+   "tur": [
+    "sprite"
+   ],
+   "uygun": 165
+  },
+  "fear_emote": {
+   "dosya": "",
+   "malzemeli": 0,
+   "tur": [
+    "sprite"
+   ],
+   "uygun": 15
+  },
+  "firework_projectile": {
+   "dosya": "",
+   "malzemeli": 0,
+   "tur": [
+    "sprite"
+   ],
+   "uygun": 2
+  },
+  "fx_arcane_skull_bounce": {
+   "dosya": "",
+   "malzemeli": 0,
+   "tur": [
+    "sprite"
+   ],
+   "uygun": 5
+  },
+  "fx_assasin_shadow_hit": {
+   "dosya": "",
+   "malzemeli": 0,
+   "tur": [
+    "sprite"
+   ],
+   "uygun": 2
+  },
+  "fx_assasin_ult_flash": {
+   "dosya": "",
+   "malzemeli": 0,
+   "tur": [
+    "sprite"
+   ],
+   "uygun": 18
+  },
+  "fx_assasin_ult_streak": {
+   "dosya": "",
+   "malzemeli": 0,
+   "tur": [
+    "sprite"
+   ],
+   "uygun": 131
+  },
+  "fx_burn_status": {
+   "dosya": "",
+   "malzemeli": 0,
+   "tur": [
+    "sprite"
+   ],
+   "uygun": 20
+  },
+  "fx_buyucu_meteor_channel": {
+   "dosya": "",
+   "malzemeli": 0,
+   "tur": [
+    "sprite"
+   ],
+   "uygun": 2
+  },
+  "fx_buyucu_surge_wave": {
+   "dosya": "",
+   "malzemeli": 0,
+   "tur": [
+    "sprite"
+   ],
+   "uygun": 4
+  },
+  "fx_buyucu_tornado": {
+   "dosya": "",
+   "malzemeli": 0,
+   "tur": [
+    "sprite"
+   ],
+   "uygun": 3
+  },
+  "fx_buyucu_tornado_cast": {
+   "dosya": "",
+   "malzemeli": 0,
+   "tur": [
+    "sprite"
+   ],
+   "uygun": 1
+  },
+  "fx_buyucu_tornado_hit": {
+   "dosya": "",
+   "malzemeli": 0,
+   "tur": [
+    "sprite"
+   ],
+   "uygun": 15
+  },
+  "fx_dagger_stab": {
+   "dosya": "res://scenes/fx_dagger_stab.tscn",
+   "malzemeli": 0,
+   "tur": [
+    "sprite"
+   ],
+   "uygun": 1
+  },
+  "fx_enchant_sprite:doku": {
+   "dosya": "",
+   "malzemeli": 1,
+   "tur": [
+    "sprite"
+   ],
+   "uygun": 0
+  },
+  "fx_enchant_sprite:flamethrower_fire_frames": {
+   "dosya": "",
+   "malzemeli": 0,
+   "tur": [
+    "sprite"
+   ],
+   "uygun": 1
+  },
+  "fx_enchant_sprite:mini_pop_frames": {
+   "dosya": "",
+   "malzemeli": 0,
+   "tur": [
+    "sprite"
+   ],
+   "uygun": 1
+  },
+  "fx_enchant_sprite:shuriken_hit_frames": {
+   "dosya": "",
+   "malzemeli": 0,
+   "tur": [
+    "sprite"
+   ],
+   "uygun": 14
+  },
+  "fx_enemy_ability:wisp_frames": {
+   "dosya": "",
+   "malzemeli": 0,
+   "tur": [
+    "sprite"
+   ],
+   "uygun": 41
+  },
+  "fx_evo_assasin_evade": {
+   "dosya": "res://scenes/fx_evo_assasin_evade.tscn",
+   "malzemeli": 0,
+   "tur": [
+    "sprite"
+   ],
+   "uygun": 1
+  },
+  "fx_evo_blood_burst": {
+   "dosya": "res://scenes/fx_evo_blood_burst.tscn",
+   "malzemeli": 0,
+   "tur": [
+    "sprite"
+   ],
+   "uygun": 14
+  },
+  "fx_evo_blood_shield": {
+   "dosya": "res://scenes/fx_evo_blood_shield.tscn",
+   "malzemeli": 0,
+   "tur": [
+    "sprite"
+   ],
+   "uygun": 1
+  },
+  "fx_evo_cooldown_reset": {
+   "dosya": "res://scenes/fx_evo_cooldown_reset.tscn",
+   "malzemeli": 0,
+   "tur": [
+    "sprite"
+   ],
+   "uygun": 1
+  },
+  "fx_evo_curse_burst": {
+   "dosya": "res://scenes/fx_evo_curse_burst.tscn",
+   "malzemeli": 0,
+   "tur": [
+    "sprite"
+   ],
+   "uygun": 6
+  },
+  "fx_evo_kunai_hit": {
+   "dosya": "res://scenes/fx_evo_kunai_hit.tscn",
+   "malzemeli": 0,
+   "tur": [
+    "sprite"
+   ],
+   "uygun": 27
+  },
+  "fx_evo_mine_pop": {
+   "dosya": "res://scenes/fx_evo_mine_pop.tscn",
+   "malzemeli": 0,
+   "tur": [
+    "sprite"
+   ],
+   "uygun": 1
+  },
+  "fx_evo_reflect_spark": {
+   "dosya": "res://scenes/fx_evo_reflect_spark.tscn",
+   "malzemeli": 0,
+   "tur": [
+    "sprite"
+   ],
+   "uygun": 4
+  },
+  "fx_evo_shield_refill": {
+   "dosya": "res://scenes/fx_evo_shield_refill.tscn",
+   "malzemeli": 0,
+   "tur": [
+    "sprite"
+   ],
+   "uygun": 3
+  },
+  "fx_evo_shockwave": {
+   "dosya": "res://scenes/fx_evo_shockwave.tscn",
+   "malzemeli": 0,
+   "tur": [
+    "sprite"
+   ],
+   "uygun": 1
+  },
+  "fx_evo_talon_ward": {
+   "dosya": "",
+   "malzemeli": 0,
+   "tur": [
+    "sprite"
+   ],
+   "uygun": 1
+  },
+  "fx_evo_vanish": {
+   "dosya": "res://scenes/fx_evo_vanish.tscn",
+   "malzemeli": 0,
+   "tur": [
+    "sprite"
+   ],
+   "uygun": 1
+  },
+  "fx_fear_status": {
+   "dosya": "res://scenes/fx_fear_status.tscn",
+   "malzemeli": 0,
+   "tur": [
+    "sprite"
+   ],
+   "uygun": 36
+  },
+  "fx_frost_chill_status": {
+   "dosya": "",
+   "malzemeli": 0,
+   "tur": [
+    "sprite"
+   ],
+   "uygun": 8
+  },
+  "fx_frost_nova_burst": {
+   "dosya": "",
+   "malzemeli": 0,
+   "tur": [
+    "sprite"
+   ],
+   "uygun": 1
+  },
+  "fx_hadime_black_hole": {
+   "dosya": "",
+   "malzemeli": 0,
+   "tur": [
+    "sprite"
+   ],
+   "uygun": 4
+  },
+  "fx_hadime_curse": {
+   "dosya": "",
+   "malzemeli": 0,
+   "tur": [
+    "sprite"
+   ],
+   "uygun": 9
+  },
+  "fx_hadime_curse_impact": {
+   "dosya": "res://scenes/fx_hadime_curse_impact.tscn",
+   "malzemeli": 0,
+   "tur": [
+    "sprite"
+   ],
+   "uygun": 9
+  },
+  "fx_hadime_curse_launch": {
+   "dosya": "res://scenes/fx_hadime_curse_launch.tscn",
+   "malzemeli": 0,
+   "tur": [
+    "sprite"
+   ],
+   "uygun": 9
+  },
+  "fx_hadime_curse_mote": {
+   "dosya": "res://scenes/fx_hadime_curse_mote.tscn",
+   "malzemeli": 0,
+   "tur": [
+    "sprite"
+   ],
+   "uygun": 117
+  },
+  "fx_hadime_levitate": {
+   "dosya": "",
+   "malzemeli": 0,
+   "tur": [
+    "sprite"
+   ],
+   "uygun": 2
+  },
+  "fx_hadime_nightmare": {
+   "dosya": "",
+   "malzemeli": 0,
+   "tur": [
+    "sprite"
+   ],
+   "uygun": 1
+  },
+  "fx_hadime_nightmare_burst": {
+   "dosya": "res://scenes/fx_hadime_nightmare_burst.tscn",
+   "malzemeli": 0,
+   "tur": [
+    "sprite"
+   ],
+   "uygun": 2
+  },
+  "fx_hit_big_burst": {
+   "dosya": "res://scenes/fx_hit_big_burst.tscn",
+   "malzemeli": 0,
+   "tur": [
+    "sprite"
+   ],
+   "uygun": 1
+  },
+  "fx_hit_blood_1": {
+   "dosya": "res://scenes/fx_hit_blood_1.tscn",
+   "malzemeli": 5,
+   "tur": [
+    "sprite"
+   ],
+   "uygun": 0
+  },
+  "fx_hit_blood_2": {
+   "dosya": "res://scenes/fx_hit_blood_2.tscn",
+   "malzemeli": 3,
+   "tur": [
+    "sprite"
+   ],
+   "uygun": 0
+  },
+  "fx_hit_blood_3": {
+   "dosya": "res://scenes/fx_hit_blood_3.tscn",
+   "malzemeli": 1,
+   "tur": [
+    "sprite"
+   ],
+   "uygun": 0
+  },
+  "fx_hit_kabarcik": {
+   "dosya": "res://scenes/fx_hit_kabarcik.tscn",
+   "malzemeli": 0,
+   "tur": [
+    "sprite"
+   ],
+   "uygun": 1
+  },
+  "fx_hit_tabanca_combo": {
+   "dosya": "",
+   "malzemeli": 0,
+   "tur": [
+    "sprite"
+   ],
+   "uygun": 8
+  },
+  "fx_hit_void_crack": {
+   "dosya": "res://scenes/fx_hit_void_crack.tscn",
+   "malzemeli": 0,
+   "tur": [
+    "sprite"
+   ],
+   "uygun": 1
+  },
+  "fx_ice_freeze_status": {
+   "dosya": "res://scenes/fx_ice_freeze_status.tscn",
+   "malzemeli": 1,
+   "tur": [
+    "sprite"
+   ],
+   "uygun": 0
+  },
+  "fx_ice_impact": {
+   "dosya": "res://scenes/fx_ice_impact.tscn",
+   "malzemeli": 0,
+   "tur": [
+    "sprite"
+   ],
+   "uygun": 2
+  },
+  "fx_korsan_explosion": {
+   "dosya": "",
+   "malzemeli": 0,
+   "tur": [
+    "sprite"
+   ],
+   "uygun": 20
+  },
+  "fx_korsan_puff_dust": {
+   "dosya": "res://scenes/fx_korsan_puff_dust.tscn",
+   "malzemeli": 0,
+   "tur": [
+    "sprite"
+   ],
+   "uygun": 2
+  },
+  "fx_korsan_puff_smoke": {
+   "dosya": "res://scenes/fx_korsan_puff_smoke.tscn",
+   "malzemeli": 0,
+   "tur": [
+    "sprite"
+   ],
+   "uygun": 2
+  },
+  "fx_korsan_puff_spark": {
+   "dosya": "res://scenes/fx_korsan_puff_spark.tscn",
+   "malzemeli": 0,
+   "tur": [
+    "sprite"
+   ],
+   "uygun": 1
+  },
+  "fx_korsan_strike": {
+   "dosya": "",
+   "malzemeli": 0,
+   "tur": [
+    "sprite"
+   ],
+   "uygun": 12
+  },
+  "fx_korsan_zone": {
+   "dosya": "",
+   "malzemeli": 0,
+   "tur": [
+    "sprite"
+   ],
+   "uygun": 2
+  },
+  "fx_lightning_beam": {
+   "dosya": "",
+   "malzemeli": 0,
+   "tur": [
+    "sprite"
+   ],
+   "uygun": 4
+  },
+  "fx_lightning_chain": {
+   "dosya": "",
+   "malzemeli": 0,
+   "tur": [
+    "sprite"
+   ],
+   "uygun": 6
+  },
+  "fx_mage_swap": {
+   "dosya": "",
+   "malzemeli": 0,
+   "tur": [
+    "sprite"
+   ],
+   "uygun": 4
+  },
+  "fx_makineli_muzzle": {
+   "dosya": "res://scenes/fx_makineli_muzzle.tscn",
+   "malzemeli": 0,
+   "tur": [
+    "sprite"
+   ],
+   "uygun": 3
+  },
+  "fx_matthew_ball": {
+   "dosya": "",
+   "malzemeli": 2,
+   "tur": [
+    "sprite"
+   ],
+   "uygun": 0
+  },
+  "fx_matthew_form_burst": {
+   "dosya": "",
+   "malzemeli": 3,
+   "tur": [
+    "sprite"
+   ],
+   "uygun": 0
+  },
+  "fx_matthew_shield_cast": {
+   "dosya": "",
+   "malzemeli": 2,
+   "tur": [
+    "sprite"
+   ],
+   "uygun": 0
+  },
+  "fx_matthew_spark": {
+   "dosya": "",
+   "malzemeli": 12,
+   "tur": [
+    "sprite"
+   ],
+   "uygun": 0
+  },
+  "fx_melek_ascend": {
+   "dosya": "",
+   "malzemeli": 0,
+   "tur": [
+    "sprite"
+   ],
+   "uygun": 2
+  },
+  "fx_melek_halo": {
+   "dosya": "",
+   "malzemeli": 4,
+   "tur": [
+    "sprite"
+   ],
+   "uygun": 15
+  },
+  "fx_melek_holy": {
+   "dosya": "",
+   "malzemeli": 0,
+   "tur": [
+    "sprite"
+   ],
+   "uygun": 2
+  },
+  "fx_meteor_strike": {
+   "dosya": "",
+   "malzemeli": 0,
+   "tur": [
+    "sprite"
+   ],
+   "uygun": 20
+  },
+  "fx_mizrak_hit": {
+   "dosya": "res://scenes/fx_mizrak_hit.tscn",
+   "malzemeli": 0,
+   "tur": [
+    "sprite"
+   ],
+   "uygun": 1
+  },
+  "fx_mizrak_line": {
+   "dosya": "res://scenes/fx_mizrak_line.tscn",
+   "malzemeli": 0,
+   "tur": [
+    "sprite"
+   ],
+   "uygun": 1
+  },
+  "fx_namlu_kabarcik": {
+   "dosya": "res://scenes/fx_namlu_kabarcik.tscn",
+   "malzemeli": 0,
+   "tur": [
+    "sprite"
+   ],
+   "uygun": 1
+  },
+  "fx_namlu_kaos": {
+   "dosya": "res://scenes/fx_namlu_kaos.tscn",
+   "malzemeli": 0,
+   "tur": [
+    "sprite"
+   ],
+   "uygun": 1
+  },
+  "fx_necro_summon": {
+   "dosya": "res://scenes/fx_necro_summon.tscn",
+   "malzemeli": 0,
+   "tur": [
+    "sprite"
+   ],
+   "uygun": 4
+  },
+  "fx_oakley_bee_guard": {
+   "dosya": "",
+   "malzemeli": 0,
+   "tur": [
+    "sprite"
+   ],
+   "uygun": 30
+  },
+  "fx_oakley_entangle": {
+   "dosya": "",
+   "malzemeli": 0,
+   "tur": [
+    "sprite"
+   ],
+   "uygun": 5
+  },
+  "fx_oakley_tree_root": {
+   "dosya": "",
+   "malzemeli": 0,
+   "tur": [
+    "sprite"
+   ],
+   "uygun": 1
+  },
+  "fx_paladin_barrier": {
+   "dosya": "",
+   "malzemeli": 0,
+   "tur": [
+    "sprite"
+   ],
+   "uygun": 8
+  },
+  "fx_paladin_cast": {
+   "dosya": "",
+   "malzemeli": 0,
+   "tur": [
+    "sprite"
+   ],
+   "uygun": 2
+  },
+  "fx_poison_status": {
+   "dosya": "res://scenes/fx_poison_status.tscn",
+   "malzemeli": 0,
+   "tur": [
+    "sprite"
+   ],
+   "uygun": 1
+  },
+  "fx_pompali_hit": {
+   "dosya": "res://scenes/fx_pompali_hit.tscn",
+   "malzemeli": 0,
+   "tur": [
+    "sprite"
+   ],
+   "uygun": 6
+  },
+  "fx_pompali_muzzle": {
+   "dosya": "res://scenes/fx_pompali_muzzle.tscn",
+   "malzemeli": 0,
+   "tur": [
+    "sprite"
+   ],
+   "uygun": 1
+  },
+  "fx_rainbow_beam": {
+   "dosya": "",
+   "malzemeli": 2,
+   "tur": [
+    "sprite"
+   ],
+   "uygun": 14
+  },
+  "fx_revolver_muzzle": {
+   "dosya": "res://scenes/fx_revolver_muzzle.tscn",
+   "malzemeli": 0,
+   "tur": [
+    "sprite"
+   ],
+   "uygun": 2
+  },
+  "fx_shaman_golem_land": {
+   "dosya": "res://scenes/fx_shaman_golem_land.tscn",
+   "malzemeli": 0,
+   "tur": [
+    "sprite"
+   ],
+   "uygun": 1
+  },
+  "fx_shaman_golem_quake": {
+   "dosya": "res://scenes/fx_shaman_golem_quake.tscn",
+   "malzemeli": 0,
+   "tur": [
+    "sprite"
+   ],
+   "uygun": 1
+  },
+  "fx_shaman_golem_slam": {
+   "dosya": "res://scenes/fx_shaman_golem_slam.tscn",
+   "malzemeli": 0,
+   "tur": [
+    "sprite"
+   ],
+   "uygun": 2
+  },
+  "fx_shaman_golem_transform": {
+   "dosya": "res://scenes/fx_shaman_golem_transform.tscn",
+   "malzemeli": 0,
+   "tur": [
+    "sprite"
+   ],
+   "uygun": 2
+  },
+  "fx_shield_hit": {
+   "dosya": "",
+   "malzemeli": 0,
+   "tur": [
+    "sprite"
+   ],
+   "uygun": 8
+  },
+  "fx_sovalye_guard": {
+   "dosya": "",
+   "malzemeli": 0,
+   "tur": [
+    "sprite"
+   ],
+   "uygun": 1
+  },
+  "fx_sovalye_taunt": {
+   "dosya": "",
+   "malzemeli": 0,
+   "tur": [
+    "sprite"
+   ],
+   "uygun": 3
+  },
+  "fx_spirit_blink": {
+   "dosya": "",
+   "malzemeli": 5,
+   "tur": [
+    "sprite"
+   ],
+   "uygun": 0
+  },
+  "fx_spirit_can": {
+   "dosya": "",
+   "malzemeli": 0,
+   "tur": [
+    "sprite"
+   ],
+   "uygun": 1
+  },
+  "fx_stun_stars": {
+   "dosya": "res://scenes/fx_stun_stars.tscn",
+   "malzemeli": 0,
+   "tur": [
+    "sprite"
+   ],
+   "uygun": 22
+  },
+  "fx_sword_hit": {
+   "dosya": "res://scenes/fx_sword_hit.tscn",
+   "malzemeli": 0,
+   "tur": [
+    "sprite"
+   ],
+   "uygun": 1
+  },
+  "fx_talon_dash": {
+   "dosya": "",
+   "malzemeli": 26,
+   "tur": [
+    "sprite"
+   ],
+   "uygun": 0
+  },
+  "fx_taunt_status": {
+   "dosya": "res://scenes/fx_taunt_status.tscn",
+   "malzemeli": 0,
+   "tur": [
+    "sprite"
+   ],
+   "uygun": 8
+  },
+  "fx_tirpan_ground": {
+   "dosya": "res://scenes/fx_tirpan_ground.tscn",
+   "malzemeli": 0,
+   "tur": [
+    "sprite"
+   ],
+   "uygun": 1
+  },
+  "fx_tirpan_top": {
+   "dosya": "res://scenes/fx_tirpan_top.tscn",
+   "malzemeli": 0,
+   "tur": [
+    "sprite"
+   ],
+   "uygun": 1
+  },
+  "fx_tirpan_trail": {
+   "dosya": "res://scenes/fx_tirpan_trail.tscn",
+   "malzemeli": 0,
+   "tur": [
+    "sprite"
+   ],
+   "uygun": 1
+  },
+  "fx_topuz_slam_ground": {
+   "dosya": "res://scenes/fx_topuz_slam_ground.tscn",
+   "malzemeli": 0,
+   "tur": [
+    "sprite"
+   ],
+   "uygun": 1
+  },
+  "fx_topuz_slam_smear": {
+   "dosya": "res://scenes/fx_topuz_slam_smear.tscn",
+   "malzemeli": 0,
+   "tur": [
+    "sprite"
+   ],
+   "uygun": 1
+  },
+  "fx_topuz_slam_top": {
+   "dosya": "res://scenes/fx_topuz_slam_top.tscn",
+   "malzemeli": 0,
+   "tur": [
+    "sprite"
+   ],
+   "uygun": 1
+  },
+  "fx_tufek_hit": {
+   "dosya": "res://scenes/fx_tufek_hit.tscn",
+   "malzemeli": 0,
+   "tur": [
+    "sprite"
+   ],
+   "uygun": 1
+  },
+  "fx_tufek_muzzle": {
+   "dosya": "res://scenes/fx_tufek_muzzle.tscn",
+   "malzemeli": 0,
+   "tur": [
+    "sprite"
+   ],
+   "uygun": 1
+  },
+  "fx_yinyang_hit": {
+   "dosya": "res://scenes/fx_yinyang_hit.tscn",
+   "malzemeli": 0,
+   "tur": [
+    "sprite"
+   ],
+   "uygun": 1
+  },
+  "house_damage_fx": {
+   "dosya": "",
+   "malzemeli": 0,
+   "tur": [
+    "sprite"
+   ],
+   "uygun": 60
+  },
+  "ice_bolt_projectile": {
+   "dosya": "",
+   "malzemeli": 0,
+   "tur": [
+    "sprite"
+   ],
+   "uygun": 4
+  },
+  "korsan_bomb": {
+   "dosya": "",
+   "malzemeli": 0,
+   "tur": [
+    "sprite"
+   ],
+   "uygun": 4
+  },
+  "makineli_projectile": {
+   "dosya": "",
+   "malzemeli": 0,
+   "tur": [
+    "sprite"
+   ],
+   "uygun": 6
+  },
+  "necro_archer": {
+   "dosya": "",
+   "malzemeli": 0,
+   "tur": [
+    "sprite"
+   ],
+   "uygun": 2
+  },
+  "necro_army_mage": {
+   "dosya": "",
+   "malzemeli": 0,
+   "tur": [
+    "sprite"
+   ],
+   "uygun": 2
+  },
+  "necro_arrow": {
+   "dosya": "",
+   "malzemeli": 0,
+   "tur": [
+    "sprite"
+   ],
+   "uygun": 13
+  },
+  "necro_commander": {
+   "dosya": "",
+   "malzemeli": 0,
+   "tur": [
+    "sprite"
+   ],
+   "uygun": 1
+  },
+  "necro_soldier": {
+   "dosya": "",
+   "malzemeli": 0,
+   "tur": [
+    "sprite"
+   ],
+   "uygun": 28
+  },
+  "necro_warrior": {
+   "dosya": "",
+   "malzemeli": 0,
+   "tur": [
+    "sprite"
+   ],
+   "uygun": 2
+  },
+  "oakley_flower": {
+   "dosya": "",
+   "malzemeli": 22,
+   "tur": [
+    "sprite"
+   ],
+   "uygun": 11
+  },
+  "oakley_flower_fx": {
+   "dosya": "",
+   "malzemeli": 11,
+   "tur": [
+    "sprite"
+   ],
+   "uygun": 0
+  },
+  "oakley_tree": {
+   "dosya": "",
+   "malzemeli": 2,
+   "tur": [
+    "sprite"
+   ],
+   "uygun": 0
+  },
+  "oakley_vine_visual": {
+   "dosya": "",
+   "malzemeli": 0,
+   "tur": [
+    "sprite"
+   ],
+   "uygun": 8
+  },
+  "oyuncu_ek:arbalet": {
+   "dosya": "",
+   "malzemeli": 0,
+   "tur": [
+    "sprite"
+   ],
+   "uygun": 1
+  },
+  "oyuncu_ek:arcane": {
+   "dosya": "",
+   "malzemeli": 0,
+   "tur": [
+    "sprite"
+   ],
+   "uygun": 1
+  },
+  "oyuncu_ek:bicak": {
+   "dosya": "",
+   "malzemeli": 0,
+   "tur": [
+    "sprite"
+   ],
+   "uygun": 1
+  },
+  "oyuncu_ek:buz_asasi": {
+   "dosya": "",
+   "malzemeli": 0,
+   "tur": [
+    "sprite"
+   ],
+   "uygun": 1
+  },
+  "oyuncu_ek:chakram": {
+   "dosya": "",
+   "malzemeli": 0,
+   "tur": [
+    "sprite"
+   ],
+   "uygun": 1
+  },
+  "oyuncu_ek:doku": {
+   "dosya": "",
+   "malzemeli": 2,
+   "tur": [
+    "sprite"
+   ],
+   "uygun": 0
+  },
+  "oyuncu_ek:fire_staff": {
+   "dosya": "",
+   "malzemeli": 0,
+   "tur": [
+    "sprite"
+   ],
+   "uygun": 1
+  },
+  "oyuncu_ek:gokkusagi": {
+   "dosya": "",
+   "malzemeli": 0,
+   "tur": [
+    "sprite"
+   ],
+   "uygun": 1
+  },
+  "oyuncu_ek:icon": {
+   "dosya": "",
+   "malzemeli": 0,
+   "tur": [
+    "sprite"
+   ],
+   "uygun": 2
+  },
+  "oyuncu_ek:mizrak_L1": {
+   "dosya": "",
+   "malzemeli": 0,
+   "tur": [
+    "sprite"
+   ],
+   "uygun": 1
+  },
+  "oyuncu_ek:q_cast_front_frames": {
+   "dosya": "",
+   "malzemeli": 0,
+   "tur": [
+    "sprite"
+   ],
+   "uygun": 2
+  },
+  "oyuncu_ek:tabanca": {
+   "dosya": "",
+   "malzemeli": 0,
+   "tur": [
+    "sprite"
+   ],
+   "uygun": 1
+  },
+  "oyuncu_ek:tirpan": {
+   "dosya": "",
+   "malzemeli": 0,
+   "tur": [
+    "sprite"
+   ],
+   "uygun": 1
+  },
+  "oyuncu_ek:topuz": {
+   "dosya": "",
+   "malzemeli": 0,
+   "tur": [
+    "sprite"
+   ],
+   "uygun": 1
+  },
+  "oyuncu_ek:tufek": {
+   "dosya": "",
+   "malzemeli": 0,
+   "tur": [
+    "sprite"
+   ],
+   "uygun": 1
+  },
+  "oyuncu_ek:uzunkilic": {
+   "dosya": "",
+   "malzemeli": 0,
+   "tur": [
+    "sprite"
+   ],
+   "uygun": 1
+  },
+  "oyuncu_ek:yay_d1": {
+   "dosya": "",
+   "malzemeli": 0,
+   "tur": [
+    "sprite"
+   ],
+   "uygun": 1
+  },
+  "oyuncu_ek:yildirim_asasi": {
+   "dosya": "",
+   "malzemeli": 0,
+   "tur": [
+    "sprite"
+   ],
+   "uygun": 1
+  },
+  "oyuncu_ek:yinyang_L1": {
+   "dosya": "",
+   "malzemeli": 0,
+   "tur": [
+    "sprite"
+   ],
+   "uygun": 1
+  },
+  "oyuncu_ek:zehir_asasi": {
+   "dosya": "",
+   "malzemeli": 0,
+   "tur": [
+    "sprite"
+   ],
+   "uygun": 1
+  },
+  "pompali_projectile": {
+   "dosya": "",
+   "malzemeli": 0,
+   "tur": [
+    "sprite"
+   ],
+   "uygun": 6
+  },
+  "shadow_blob": {
+   "dosya": "",
+   "malzemeli": 0,
+   "tur": [
+    "sprite"
+   ],
+   "uygun": 20
+  },
+  "shell_casing_fx": {
+   "dosya": "",
+   "malzemeli": 0,
+   "tur": [
+    "sprite"
+   ],
+   "uygun": 5
+  },
+  "staff_tip_fx": {
+   "dosya": "",
+   "malzemeli": 0,
+   "tur": [
+    "sprite"
+   ],
+   "uygun": 1
+  },
+  "tabanca_projectile": {
+   "dosya": "",
+   "malzemeli": 0,
+   "tur": [
+    "sprite"
+   ],
+   "uygun": 4
+  },
+  "totem_rune_stone": {
+   "dosya": "",
+   "malzemeli": 0,
+   "tur": [
+    "sprite"
+   ],
+   "uygun": 12
+  },
+  "tufek_projectile": {
+   "dosya": "",
+   "malzemeli": 0,
+   "tur": [
+    "sprite"
+   ],
+   "uygun": 2
+  },
+  "vampir_fx": {
+   "dosya": "",
+   "malzemeli": 0,
+   "tur": [
+    "sprite"
+   ],
+   "uygun": 4
+  },
+  "weapon_arcane": {
+   "dosya": "",
+   "malzemeli": 0,
+   "tur": [
+    "sprite"
+   ],
+   "uygun": 1
+  },
+  "weapon_boomerang": {
+   "dosya": "",
+   "malzemeli": 0,
+   "tur": [
+    "sprite"
+   ],
+   "uygun": 1
+  },
+  "weapon_buz_asasi": {
+   "dosya": "",
+   "malzemeli": 0,
+   "tur": [
+    "sprite"
+   ],
+   "uygun": 1
+  },
+  "weapon_crossbow": {
+   "dosya": "",
+   "malzemeli": 0,
+   "tur": [
+    "sprite"
+   ],
+   "uygun": 1
+  },
+  "weapon_dagger": {
+   "dosya": "",
+   "malzemeli": 0,
+   "tur": [
+    "sprite"
+   ],
+   "uygun": 1
+  },
+  "weapon_fire": {
+   "dosya": "",
+   "malzemeli": 0,
+   "tur": [
+    "sprite"
+   ],
+   "uygun": 1
+  },
+  "weapon_fisek": {
+   "dosya": "",
+   "malzemeli": 0,
+   "tur": [
+    "sprite"
+   ],
+   "uygun": 1
+  },
+  "weapon_gokkusagi": {
+   "dosya": "",
+   "malzemeli": 0,
+   "tur": [
+    "sprite"
+   ],
+   "uygun": 1
+  },
+  "weapon_lightning": {
+   "dosya": "",
+   "malzemeli": 0,
+   "tur": [
+    "sprite"
+   ],
+   "uygun": 1
+  },
+  "weapon_makineli": {
+   "dosya": "",
+   "malzemeli": 0,
+   "tur": [
+    "sprite"
+   ],
+   "uygun": 1
+  },
+  "weapon_mizrak": {
+   "dosya": "",
+   "malzemeli": 0,
+   "tur": [
+    "sprite"
+   ],
+   "uygun": 1
+  },
+  "weapon_pence": {
+   "dosya": "",
+   "malzemeli": 0,
+   "tur": [
+    "sprite"
+   ],
+   "uygun": 1
+  },
+  "weapon_pompali": {
+   "dosya": "",
+   "malzemeli": 0,
+   "tur": [
+    "sprite"
+   ],
+   "uygun": 1
+  },
+  "weapon_tabanca": {
+   "dosya": "",
+   "malzemeli": 0,
+   "tur": [
+    "sprite"
+   ],
+   "uygun": 1
+  },
+  "weapon_topuz": {
+   "dosya": "",
+   "malzemeli": 0,
+   "tur": [
+    "sprite"
+   ],
+   "uygun": 1
+  },
+  "weapon_tufek": {
+   "dosya": "",
+   "malzemeli": 0,
+   "tur": [
+    "sprite"
+   ],
+   "uygun": 1
+  },
+  "weapon_tuftuf": {
+   "dosya": "",
+   "malzemeli": 0,
+   "tur": [
+    "sprite"
+   ],
+   "uygun": 1
+  },
+  "weapon_uzunkilic": {
+   "dosya": "",
+   "malzemeli": 0,
+   "tur": [
+    "sprite"
+   ],
+   "uygun": 1
+  },
+  "weapon_yay": {
+   "dosya": "",
+   "malzemeli": 0,
+   "tur": [
+    "sprite"
+   ],
+   "uygun": 2
+  },
+  "weapon_yinyang": {
+   "dosya": "",
+   "malzemeli": 0,
+   "tur": [
+    "sprite"
+   ],
+   "uygun": 1
+  },
+  "xp_orb": {
+   "dosya": "",
+   "malzemeli": 0,
+   "tur": [
+    "sprite"
+   ],
+   "uygun": 8
+  },
+  "yinyang_light": {
+   "dosya": "",
+   "malzemeli": 0,
+   "tur": [
+    "sprite"
+   ],
+   "uygun": 5
+  },
+  "yinyang_projectile": {
+   "dosya": "",
+   "malzemeli": 0,
+   "tur": [
+    "sprite"
+   ],
+   "uygun": 2
+  }
+ }
+}

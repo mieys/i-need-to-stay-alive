@@ -116,6 +116,60 @@ func test_plateau_tops_use_the_ground_grass_pattern() -> void:
 	h.free()
 
 
+func test_island_grass_style_reaches_ground_coast_and_plateau_main_map_stays_default() -> void:
+	## madde 817/828: Dört Köşe adası "Örnek çayır" (cim_stil 1, profilin "cimen_stil"i), ana harita "Canlı çayır" (0). Zemin, kıyı kopyası ve
+	## plato tepesi AYNI stilde olmalı (yoksa plato/kıyı dikişi görünür).
+	var style: int = int(load("res://scripts/map_profiles.gd").get_profile("dort_kose").get("cimen_stil", 0))
+	assert(style == 1, "adanın cimen_stil'i 1 değil: %d" % style)
+	var ada: Node = (load("res://scenes/dort_kose_baked.tscn") as PackedScene).instantiate()
+	ada.name = "Harita"
+	add_child(ada)
+	## madde 828: + toprak_stil 1 (Zemin Toprak + kıyı kumu kopyası), yeşil uyumu 1.0 HER katmanda (paylaşılan plain dahil); ana harita 0 / 0.
+	var prof: Dictionary = load("res://scripts/map_profiles.gd").get_profile("dort_kose")
+	var dstyle: int = int(prof.get("toprak_stil", 0))
+	var harmony: float = float(prof.get("yesil_uyum", 0.0))
+	assert(dstyle == 1 and is_equal_approx(harmony, 1.0), "adanın toprak_stil / yesil_uyum değeri beklenmedik: %d / %f" % [dstyle, harmony])
+	var tint: Vector4 = prof.get("su_ayar", MapColorGradeScript.WATER_TINT_OFF)
+	assert(tint.w > 0.0, "adanın su_ayar'ı kapalı")
+	MapColorGradeScript.attach(ada, true, false, style, dstyle, harmony, tint)
+	## madde 833: su rengi yalnız su katmanlarında; paylaşılan düz materyal kapalı kalır (mavi çiçek / pencere dönmesin)
+	for path: String in MapColorGradeScript.WATER_TINT_LAYERS:
+		var wl := ada.get_node_or_null(path) as TileMapLayer
+		if wl == null:
+			continue
+		var wm := wl.material as ShaderMaterial
+		assert(wm != MapColorGradeScript.plain_material(), "%s paylaşılan düz materyali kullanıyor" % path)
+		assert((wm.get_shader_parameter("hr_su_ayar") as Vector4).is_equal_approx(tint), "%s su rengi yazılmadı" % path)
+	var pw: Variant = MapColorGradeScript.plain_material().get_shader_parameter("hr_su_ayar")
+	assert(pw == null or is_zero_approx((pw as Vector4).w), "paylaşılan düz materyale su rengi yazıldı")
+	assert(is_equal_approx((MapColorGradeScript.water_plain_material().get_shader_parameter("hr_su_ayar") as Vector4).w, tint.w))
+	for path: String in ["Yer/Zemin Çimen", "Su/Su ayrıntılar 2", "Orman parçaları/Orman parçaları 2"]:
+		var sm := (ada.get_node(path) as TileMapLayer).material as ShaderMaterial
+		assert(sm.shader.code.contains("cimen_desen"), "%s çimen desenini çağırmıyor" % path)
+		assert(int(sm.get_shader_parameter("cim_stil")) == 1, "%s cim_stil 1 değil" % path)
+	for path: String in ["Yer/Zemin Toprak", "Su/Su ayrıntılar 2"]:
+		var dm := (ada.get_node(path) as TileMapLayer).material as ShaderMaterial
+		assert(int(dm.get_shader_parameter("toprak_stil")) == 1, "%s toprak_stil 1 değil" % path)
+	var harmonized := 0
+	for n: Node in ada.find_children("*", "TileMapLayer", true, false):
+		var lm := (n as TileMapLayer).material as ShaderMaterial
+		if lm != null and lm.shader != null and lm.shader.code.contains("harita_renk"):
+			assert(is_equal_approx(float(lm.get_shader_parameter("hr_yesil_uyum")), 1.0), "%s yeşil uyumu 1 değil" % n.name)
+			harmonized += 1
+	assert(harmonized >= 10, "yeşil uyumu alan katman az: %d" % harmonized)
+	ada.free()
+	var h: Node = _load()
+	MapColorGradeScript.attach(h)
+	for path: String in ["Yer/Zemin Çimen", "Orman parçaları/Orman parçaları 2"]:
+		var sm := (h.get_node(path) as TileMapLayer).material as ShaderMaterial
+		assert(int(sm.get_shader_parameter("cim_stil")) == 0, "ana harita %s cim_stil 0 değil" % path)
+	assert(int(((h.get_node("Yer/Zemin Toprak") as TileMapLayer).material as ShaderMaterial).get_shader_parameter("toprak_stil")) == 0)
+	assert(is_equal_approx(float(MapColorGradeScript.plain_material().get_shader_parameter("hr_yesil_uyum")), 0.0), "ana harita yeşil uyumu açık kaldı")
+	var mw: Variant = ((h.get_node("Su/Su") as TileMapLayer).material as ShaderMaterial).get_shader_parameter("hr_su_ayar")
+	assert(mw == null or is_zero_approx((mw as Vector4).w), "ana harita suyu renk kaydırması aldı")
+	h.free()
+
+
 func test_ground_detail_toggle_also_switches_the_plateau_pattern() -> void:
 	## "Zemin ayrıntısı" kapalıyken zemin desensiz -> plato tepesi de desensiz olmalı (ground_texel_pass.gd, main.gd sırası: attach ÖNCE).
 	## Ayar değişkeni doğrudan değiştirilir (set_gfx_option diske yazardı) ve sonda eski hâline döner.

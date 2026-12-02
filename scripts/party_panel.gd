@@ -96,6 +96,35 @@ class _StatsTab extends Button:
 			draw_rect(Rect2(Vector2(25 + i * 5, 15 - h) + d, Vector2(4, h)), HudTheme.OUTLINE)
 			draw_rect(Rect2(Vector2(26 + i * 5, 16 - h) + d, Vector2(2, h - 2)), GOLD if lit else VALUE)
 		PixelIcons.draw_flat(self, ARROW_OPEN if on else ARROW_CLOSED, Vector2(9, 5) + d, 2.0, GOLD)
+
+
+## Grup paneli aç/kapa kulpu (kullanıcı 2026-12-02: "oyun içinde grup penceresi açılıp kapatılabilsin ... yandan açılan bir pencere"):
+## masaüstünde tepsinin SOLUNA yapışık çekmece kulpu - Hasar sekmesiyle aynı levha + yön oku (açık ">": sağa kapanır, kapalı "<") +
+## Raven fa1077 iki figür simgesi (`assets/ui/grup_ikonu.png`, `tools/proto_20261202/grup_ikonu/ikon_kes.py`). Kapanınca panel sağa kayıp
+## solar, kulp sağ sütuna (minimap çerçevesinin sağ hizası) yerleşir; konum _place_group_tab.
+class _GroupTab extends Button:
+	const ICON: Texture2D = preload("res://assets/ui/grup_ikonu.png")
+	var is_open: bool = true
+	func _ready() -> void:
+		flat = true
+		focus_mode = Control.FOCUS_NONE
+		for st: String in ["normal", "hover", "pressed", "hover_pressed", "focus", "disabled"]:
+			add_theme_stylebox_override(st, StyleBoxEmpty.new())
+		mouse_entered.connect(queue_redraw)
+		mouse_exited.connect(queue_redraw)
+		texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	func _draw() -> void:
+		var hov: bool = is_hovered()
+		var d := Vector2(0, 1) if get_draw_mode() == DRAW_PRESSED else Vector2.ZERO
+		PixelIcons.draw_plate(self, Rect2(Vector2.ZERO, size), HudTheme.DOCK_STRIPE if hov else HudTheme.DOCK_INSET)
+		draw_rect(Rect2(Vector2(2, 2), Vector2(size.x - 4, 1)), Color(_StatsTab.GOLD, 0.55) if hov else HudTheme.RIM_LO)
+		var arrow: Array[String] = _StatsTab.ARROW_OPEN if is_open else _StatsTab.ARROW_CLOSED
+		PixelIcons.draw_flat(self, arrow, Vector2(8, floorf((size.y - 10.0) * 0.5)) + d, 2.0, _StatsTab.GOLD)
+		var isz: Vector2 = ICON.get_size()
+		draw_texture(ICON, Vector2(size.x - 6.0 - isz.x, floorf((size.y - isz.y) * 0.5)) + d, Color.WHITE if hov else Color(0.92, 0.92, 0.92))
+const GROUP_TAB_SIZE := Vector2(58.0, 44.0)
+const GROUP_TAB_GAP := 6.0 ## kulp ile tepsinin sol kenarı arası
+const SLIDE_TIME := 0.18 ## aç/kapa kayma süresi (sn)
 const FS_ROW_TRAY := 32
 var _list_tray: Panel = null
 
@@ -344,6 +373,15 @@ func _build_static_ui() -> void:
 		_stats_button.tooltip_text = "Hasar sıralaması"
 		_stats_button.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
 
+	if _tray_ui():
+		_group_tab = _GroupTab.new()
+		_group_tab.name = "GroupTab"
+		_group_tab.custom_minimum_size = GROUP_TAB_SIZE
+		_group_tab.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
+		_group_tab.tooltip_text = "Grup penceresini gizle"
+		_group_tab.pressed.connect(toggle_collapsed)
+		add_child(_group_tab)
+
 	_build_gift_popup()
 	_build_stats_popup()
 	if _stats_button is _StatsTab:
@@ -469,6 +507,9 @@ func _pad_shortcuts() -> void:
 	if Input.is_action_just_pressed("party_stats"):
 		_on_stats_button_pressed()
 	elif Input.is_action_just_pressed("party_gift"):
+		if collapsed and _tray_ui():
+			set_collapsed(false) ## kapalı grup penceresinde LT önce pencereyi açar (satırlar görünmeden altın penceresi yerleşemez)
+			return
 		_pad_gift_next()
 
 
@@ -522,6 +563,7 @@ func _input(event: InputEvent) -> void:
 
 func _process(delta: float) -> void:
 	_pad_shortcuts()
+	_update_slide(delta)
 	_refresh_timer += delta
 	if _refresh_timer >= REFRESH_INTERVAL:
 		_refresh_timer = 0.0
@@ -581,7 +623,8 @@ func _rebuild_rows() -> void:
 				_hide_gift_popup()
 			_rows.erase(pid)
 
-	visible = not _rows.is_empty() and not collapsed and _suppress.is_empty()
+	## Masaüstünde "kapalı" kökü gizlemez: kulp + Hasar sekmesi görünür kalır, satırlar sağa kayıp gizlenir (_update_slide).
+	visible = not _rows.is_empty() and (_tray_ui() or not collapsed) and _suppress.is_empty()
 	_apply_list_height()
 	if not visible:
 		_hide_stats_popup()
@@ -589,12 +632,59 @@ func _rebuild_rows() -> void:
 
 
 ## Telefonda grup paneli aç/kapa (kullanıcı isteği 2026-10-04, düğme chat'in altında - bkz. hud.gd _fit_mobile_party).
+## Masaüstünde (2026-12-02) tepsinin solundaki kulp (_GroupTab) - panel yandan kayarak açılır/kapanır.
 var collapsed: bool = false
+var _group_tab: _GroupTab = null
+var _slide_t: float = 0.0 ## 0 = açık, 1 = kapalı (kayma ilerlemesi)
+var _open_w: float = ROW_WIDTH + 6.0 ## açıkken tepsi genişliği (kapalıyken kulbun açık konumunu hesaplamak için saklanır)
 
 
 func set_collapsed(v: bool) -> void:
 	collapsed = v
+	if v:
+		_hide_gift_popup()
+	if _group_tab != null:
+		_group_tab.is_open = not v
+		_group_tab.tooltip_text = "Grup penceresini göster" if v else "Grup penceresini gizle"
+		_group_tab.queue_redraw()
 	_rebuild_rows()
+
+
+func toggle_collapsed() -> void:
+	set_collapsed(not collapsed)
+
+
+## Masaüstü: kayma ilerlemesi -> kök sağa kayar (tepsi ekran dışına), satırlar solar; sonunda Background gizlenir (görev satırları /
+## bildirimler / modal güvenli alan gizli Background'ı saymaz, yukarı / sağa genişler). Açarken önce görünür olur, sonra kayar.
+func _update_slide(delta: float) -> void:
+	if not _tray_ui():
+		return
+	var target: float = 1.0 if collapsed else 0.0
+	_slide_t = move_toward(_slide_t, target, delta / SLIDE_TIME) if delta > 0.0 else target
+	var e: float = smoothstep(0.0, 1.0, _slide_t)
+	var bg: Control = get_node_or_null("Background") as Control
+	if bg != null:
+		if _slide_t <= 0.0 and bg.visible:
+			_open_w = bg.size.x + 6.0
+		bg.visible = _slide_t < 1.0
+		bg.modulate.a = 1.0 - e
+	if _list_tray != null:
+		_list_tray.modulate.a = 1.0 - e
+	var shift: float = roundf(e * (_open_w + RIGHT_MARGIN + 6.0))
+	offset_left = -RIGHT_MARGIN + shift
+	offset_right = offset_left
+	_place_group_tab(e, shift)
+
+
+## Kulp: açıkken tepsinin solunda (üst kenarı tepsiyle hizalı), kapalıyken sağ kenarı sağ sütunda (minimap çerçevesi / tepsinin sağı).
+func _place_group_tab(e: float, shift: float) -> void:
+	if _group_tab == null or not is_instance_valid(_group_tab):
+		return
+	var col_right: float = global_position.x - shift
+	var open_x: float = col_right - _open_w - GROUP_TAB_GAP - GROUP_TAB_SIZE.x
+	var closed_x: float = col_right - GROUP_TAB_SIZE.x
+	_group_tab.size = GROUP_TAB_SIZE
+	_group_tab.global_position = Vector2(lerpf(open_x, closed_x, e), global_position.y - 3.0).round()
 
 
 ## Gizleme nedenleri (neden -> true). Panel katman 96'da (altın hediyesi için modal ekranların üstünde); kullanıcı (2026-10-19):
@@ -916,11 +1006,14 @@ func _fit_list_tray() -> void:
 		if c is Control and (c as Control).visible:
 			any = true
 			break
+	var bgc: Control = get_node_or_null("Background") as Control
+	if bgc != null and not bgc.visible: ## grup penceresi kapalı (_update_slide)
+		any = false
 	_list_tray.visible = any
 	if not any:
+		_place_stats_tab()
 		return
 	var inv: Transform2D = get_global_transform().affine_inverse()
-	var bgc: Control = get_node_or_null("Background") as Control
 	var r: Rect2 = bgc.get_global_rect() if bgc else _list.get_global_rect()
 	var p0: Vector2 = (inv * r.position).round()
 	var p1: Vector2 = (inv * r.end).round()

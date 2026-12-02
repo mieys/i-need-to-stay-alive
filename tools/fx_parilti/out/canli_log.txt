@@ -1,0 +1,206 @@
+Godot Engine v4.7.2.stable.official.ed1daf0bf - https://godotengine.org
+Vulkan 1.4.351 - Forward+ - Using Device #0: NVIDIA - NVIDIA GeForce RTX 5060
+
+WARNING: Camera2D overridden to physics process mode due to use of physics interpolation.
+   at: _update_process_callback (scene/2d/camera_2d.cpp:88)
+   GDScript backtrace (most recent call first):
+       [0] opt_in (res://scripts/physics_interp.gd:34)
+       [1] _ready (res://scripts/player.gd:1255)
+[Yaratık sistemi] C++ EnemyWorld
+ORTAM ["house_damage_fx"]
+KULLANIM c1_Q parca=1 skor=2.77 izlenen=3 tani={ "gizli": 6, "silinmis": 4 }
+KULLANIM c1_E parca=1 skor=32.61 izlenen=0 tani={  }
+KULLANIM c1_R parca=0 skor=2.83 izlenen=0 tani={  }
+KULLANIM c1_Q_evo parca=1 skor=3.81 izlenen=1 tani={  }
+KULLANIM c1_E_evo parca=2 skor=41.21 izlenen=1 tani={  }
+KULLANIM c1_R_evo parca=0 skor=1.72 izlenen=0 tani={  }
+ORTAM ["house_damage_fx"]
+KULLANIM c2_Q parca=3 skor=4.76 izlenen=27 tani={ "gizli": 6, "silinmis": 24 }
+KULLANIM c2_E parca=5 skor=5.18 izlenen=52 tani={ "silinmis": 8 }
+KULLANIM c2_R parca=9 skor=11.55 izlenen=65 tani={ "gizli": 5 }
+KULLANIM c2_Q_evo parca=11 skor=10.68 izlenen=84 tani={ "silinmis": 42 }
+KULLANIM c2_E_evo parca=7 skor=11.4 izlenen=114 tani={ "silinmis": 32 }
+KULLANIM c2_R_evo parca=9 skor=15.75 izlenen=138 tani={ "gizli": 18, "silinmis": 20 }
+ORTAM ["house_damage_fx"]
+KULLANIM c3_Q parca=2 skor=36.35 izlenen=3 tani={ "gizli": 6, "silinmis": 4 }
+KULLANIM c3_E parca=2 skor=3.31 izlenen=0 tani={  }
+KULLANIM c3_R parca=2 skor=2.39 izlenen=0 tani={  }
+KULLANIM c3_Q_evo parca=1 skor=36.9 izlenen=0 tani={  }
+KULLANIM c3_E_evo parca=2 skor=4.15 izlenen=0 tani={  }
+KULLANIM c3_R_evo parca=1 skor=1.87 izlenen=0 tani={  }
+ORTAM ["house_damage_fx"]
+KULLANIM c4_Q parca=2 skor=2.31 izlenen=5 tani={ "gizli": 6, "silinmis": 4 }
+KULLANIM c4_E parca=4 skor=6.74 izlenen=8 tani={ "gizli": 5, "silinmis": 8 }
+KULLANIM c4_R parca=4 skor=11.39 izlenen=19 tani={ "silinmis": 22 }
+KULLANIM c4_Q_evo parca=7 skor=24.44 izlenen=21 tani={ "silinmis": 14 }
+KULLANIM c4_E_evo parca=8 skor=13.26 izlenen=16 tani={ "silinmis": 24 }
+ERROR: Error calling deferred method: 'Node2D(atmosphere.gd)::_attach_glow': Cannot convert argument 1 from Object to Object.
+   at: _call_function (core/object/message_queue.cpp:220)
+ERROR: Error calling deferred method: 'Node2D(atmosphere.gd)::_attach_glow': Cannot convert argument 1 from Object to Object.
+   at: _call_function (core/object/message_queue.cpp:220)
+ERROR: Error calling deferred method: 'Node2D(atmosphere.gd)::_attach_glow': Cannot convert argument 1 from Object to Object.
+   at: _call_function (core/object/message_queue.cpp:220)
+KULLANIM c4_R_evo parca=6 skor=30.72 izlenen=16 tani={ "silinmis": 8, "gizli": 4 }
+ORTAM ["house_damage_fx"]
+KULLANIM c5_Q parca=2 skor=12.12 izlenen=3 tani={ "gizli": 6, "silinmis": 4 }
+KULLANIM c5_E parca=3 skor=27.48 izlenen=6 tani={ "silinmis": 21 }
+KULLANIM c5_R parca=3 skor=31.67 izlenen=52 tani={ "silinmis": 75, "gizli": 1 }
+KULLANIM c5_Q_evo parca=5 skor=35.53 izlenen=114 tani={ "gizli": 22, "kare0": 14, "silinmis": 118 }
+KULLANIM c5_E_evo parca=6 skor=34.81 izlenen=16 tani={ "silinmis": 41, "kare0": 2 }
+KULLANIM c5_R_evo parca=5 skor=37.03 izlenen=161 tani={ "gizli": 7, "kare0": 16, "silinmis": 123 }
+ORTAM ["house_damage_fx"]
+KULLANIM c7_Q parca=3 skor=1.84 izlenen=5 tani={ "gizli": 6, "silinmis": 4 }
+KULLANIM c7_E parca=1 skor=2.82 izlenen=1 tani={  }
+KULLANIM c7_R parca=4 skor=29.33 izlenen=9 tani={ "gizli": 3, "silinmis": 3 }
+KULLANIM c7_Q_evo parca=4 skor=2.03 izlenen=12 tani={ "silinmis": 3 }
+KULLANIM c7_E_evo parca=0 skor=2.2 izlenen=0 tani={  }
+KULLANIM c7_R_evo parca=5 skor=25.83 izlenen=13 tani={ "gizli": 3, "silinmis": 9 }
+ORTAM ["house_damage_fx"]
+KULLANIM c8_Q parca=3 skor=2.61 izlenen=5 tani={ "gizli": 9, "silinmis": 4 }
+KULLANIM c8_E parca=2 skor=1.19 izlenen=2 tani={ "gizli": 6, "kare0": 6, "silinmis": 2 }
+KULLANIM c8_R parca=5 skor=2.91 izlenen=5 tani={ "gizli": 5, "silinmis": 8 }
+KULLANIM c8_Q_evo parca=2 skor=2.59 izlenen=2 tani={ "gizli": 3 }
+KULLANIM c8_E_evo parca=3 skor=33.12 izlenen=2 tani={ "silinmis": 4 }
+KULLANIM c8_R_evo parca=2 skor=1.41 izlenen=2 tani={ "silinmis": 4 }
+ORTAM ["house_damage_fx"]
+KULLANIM c9_Q parca=1 skor=2.33 izlenen=3 tani={ "gizli": 6, "silinmis": 4 }
+KULLANIM c9_E parca=2 skor=1.5 izlenen=3 tani={ "gizli": 6, "silinmis": 3 }
+KULLANIM c9_R parca=3 skor=3.42 izlenen=5 tani={ "silinmis": 2 }
+KULLANIM c9_Q_evo parca=7 skor=72.18 izlenen=33 tani={ "gizli": 12, "kare0": 11, "silinmis": 24 }
+KULLANIM c9_E_evo parca=5 skor=16.87 izlenen=20 tani={ "gizli": 26, "kare0": 17, "silinmis": 8 }
+KULLANIM c9_R_evo parca=3 skor=5.99 izlenen=5 tani={ "silinmis": 2 }
+ORTAM ["house_damage_fx"]
+KULLANIM c10_Q parca=2 skor=2.8 izlenen=5 tani={ "gizli": 6, "silinmis": 6 }
+KULLANIM c10_E parca=1 skor=1.59 izlenen=3 tani={ "silinmis": 3 }
+KULLANIM c10_R parca=6 skor=5.92 izlenen=13 tani={ "silinmis": 1 }
+KULLANIM c10_Q_evo parca=1 skor=2.28 izlenen=3 tani={ "silinmis": 2 }
+KULLANIM c10_E_evo parca=1 skor=0.81 izlenen=3 tani={ "silinmis": 3 }
+KULLANIM c10_R_evo parca=7 skor=4.69 izlenen=10 tani={ "gizli": 16, "silinmis": 3 }
+ORTAM ["house_damage_fx"]
+KULLANIM c11_Q parca=3 skor=3.05 izlenen=5 tani={ "gizli": 6, "silinmis": 6 }
+KULLANIM c11_E parca=3 skor=4.38 izlenen=3 tani={ "silinmis": 3 }
+KULLANIM c11_R parca=2 skor=14.76 izlenen=13 tani={ "silinmis": 2 }
+KULLANIM c11_Q_evo parca=3 skor=17.59 izlenen=6 tani={ "silinmis": 5 }
+KULLANIM c11_E_evo parca=3 skor=15.17 izlenen=4 tani={ "silinmis": 4 }
+KULLANIM c11_R_evo parca=4 skor=27.97 izlenen=24 tani={ "silinmis": 3 }
+ORTAM ["house_damage_fx"]
+KULLANIM c12_Q parca=2 skor=3.28 izlenen=9 tani={ "gizli": 18, "silinmis": 4 }
+KULLANIM c12_E parca=2 skor=2.84 izlenen=22 tani={ "gizli": 12, "silinmis": 24 }
+KULLANIM c12_R parca=2 skor=9.5 izlenen=9 tani={ "silinmis": 10 }
+KULLANIM c12_Q_evo parca=4 skor=12.51 izlenen=19 tani={ "silinmis": 9 }
+KULLANIM c12_E_evo parca=3 skor=35.65 izlenen=9 tani={ "silinmis": 9 }
+KULLANIM c12_R_evo parca=3 skor=10.38 izlenen=4 tani={ "silinmis": 5 }
+ORTAM ["house_damage_fx"]
+KULLANIM c13_Q parca=1 skor=3.02 izlenen=3 tani={ "gizli": 6, "silinmis": 4 }
+KULLANIM c13_E parca=1 skor=2.77 izlenen=2 tani={ "silinmis": 4 }
+KULLANIM c13_R parca=0 skor=2.69 izlenen=0 tani={  }
+KULLANIM c13_Q_evo parca=2 skor=9.31 izlenen=8 tani={ "silinmis": 11 }
+KULLANIM c13_E_evo parca=2 skor=7.67 izlenen=9 tani={ "silinmis": 14 }
+KULLANIM c13_R_evo parca=0 skor=5.84 izlenen=0 tani={  }
+ORTAM ["house_damage_fx"]
+KULLANIM c14_Q parca=6 skor=3.86 izlenen=52 tani={ "gizli": 6, "silinmis": 58 }
+KULLANIM c14_E parca=1 skor=8.95 izlenen=2 tani={  }
+KULLANIM c14_R parca=3 skor=7.72 izlenen=10 tani={ "silinmis": 6 }
+KULLANIM c14_Q_evo parca=7 skor=13.13 izlenen=107 tani={ "silinmis": 108 }
+KULLANIM c14_E_evo parca=2 skor=13.27 izlenen=8 tani={  }
+KULLANIM c14_R_evo parca=2 skor=15.56 izlenen=7 tani={ "silinmis": 2 }
+ORTAM ["house_damage_fx"]
+KULLANIM c15_Q parca=3 skor=3.05 izlenen=6 tani={ "gizli": 6, "silinmis": 4 }
+KULLANIM c15_E parca=2 skor=3.4 izlenen=3 tani={ "gizli": 6, "silinmis": 3 }
+KULLANIM c15_R parca=3 skor=7.86 izlenen=3 tani={ "silinmis": 4 }
+KULLANIM c15_Q_evo parca=2 skor=6.49 izlenen=3 tani={  }
+KULLANIM c15_E_evo parca=1 skor=6.95 izlenen=1 tani={ "silinmis": 3 }
+KULLANIM c15_R_evo parca=4 skor=8.87 izlenen=3 tani={ "silinmis": 4 }
+ORTAM ["house_damage_fx"]
+KULLANIM w_dagger parca=6 skor=2.65 izlenen=9 tani={ "gizli": 12, "kare0": 6, "silinmis": 15 }
+KULLANIM w_fire_staff parca=6 skor=3.8 izlenen=10 tani={ "gizli": 12, "kare0": 6 }
+KULLANIM w_lightning_staff parca=6 skor=3.92 izlenen=14 tani={ "gizli": 8, "kare0": 6, "silinmis": 28 }
+KULLANIM w_tabanca parca=11 skor=2.24 izlenen=15 tani={ "gizli": 7, "kare0": 6, "silinmis": 14, "malzemeli": 1 }
+KULLANIM w_tuftuf parca=8 skor=1.83 izlenen=9 tani={ "gizli": 8, "kare0": 6, "silinmis": 14 }
+KULLANIM w_tufek parca=8 skor=4.18 izlenen=9 tani={ "gizli": 6, "kare0": 6, "silinmis": 11, "malzemeli": 1 }
+KULLANIM w_arcane parca=6 skor=4.37 izlenen=7 tani={ "gizli": 6, "kare0": 6, "silinmis": 18 }
+KULLANIM w_yay parca=5 skor=3.71 izlenen=8 tani={ "kare0": 12, "gizli": 6, "silinmis": 14 }
+KULLANIM w_crossbow parca=5 skor=4.84 izlenen=5 tani={ "gizli": 6, "kare0": 6, "silinmis": 12 }
+KULLANIM w_boomerang parca=10 skor=6.11 izlenen=15 tani={ "gizli": 14, "kare0": 6, "silinmis": 17 }
+KULLANIM w_buz_asasi parca=6 skor=5.52 izlenen=10 tani={ "gizli": 6, "kare0": 6, "silinmis": 17 }
+KULLANIM w_fisek parca=6 skor=18.45 izlenen=7 tani={ "gizli": 8, "kare0": 6, "silinmis": 5 }
+KULLANIM w_pence parca=9 skor=7.53 izlenen=19 tani={ "gizli": 6, "kare0": 6, "silinmis": 15 }
+KULLANIM w_topuz parca=8 skor=5.7 izlenen=8 tani={ "gizli": 6, "kare0": 6, "silinmis": 8 }
+KULLANIM w_uzunkilic parca=7 skor=5.71 izlenen=7 tani={ "gizli": 6, "kare0": 6, "silinmis": 10 }
+KULLANIM w_gokkusagi parca=4 skor=5.2 izlenen=17 tani={ "gizli": 26, "kare0": 6 }
+KULLANIM w_mizrak parca=8 skor=2.52 izlenen=6 tani={ "gizli": 6, "kare0": 6, "silinmis": 6 }
+KULLANIM w_yinyang parca=6 skor=3.4 izlenen=11 tani={ "gizli": 7, "kare0": 6, "silinmis": 14 }
+KULLANIM w_pompali parca=7 skor=3.57 izlenen=17 tani={ "gizli": 6, "kare0": 6, "silinmis": 57 }
+KULLANIM w_makineli parca=7 skor=4.56 izlenen=19 tani={ "gizli": 7, "kare0": 6, "silinmis": 28 }
+KULLANIM s_para parca=1 skor=2.79 izlenen=1 tani={  }
+KULLANIM s_can parca=1 skor=6.73 izlenen=1 tani={ "gizli": 2 }
+KULLANIM s_adc parca=0 skor=2.98 izlenen=0 tani={  }
+KULLANIM s_tank parca=0 skor=3.04 izlenen=0 tani={  }
+KULLANIM s_taktik parca=1 skor=33.12 izlenen=0 tani={  }
+KULLANIM s_savas_sevki parca=0 skor=1.34 izlenen=0 tani={  }
+KULLANIM s_kalkan_bagi parca=0 skor=2.3 izlenen=0 tani={  }
+KULLANIM s_toplayici parca=0 skor=1.05 izlenen=0 tani={  }
+ORTAM ["house_damage_fx"]
+KULLANIM i_kanli_yakut parca=3 skor=3.46 izlenen=1 tani={  }
+KULLANIM i_yasam_kristali parca=0 skor=1.43 izlenen=0 tani={  }
+KULLANIM i_ceviklik_yuzugu parca=0 skor=1.33 izlenen=0 tani={  }
+KULLANIM i_kutsal_tilsim parca=0 skor=1.17 izlenen=0 tani={  }
+KULLANIM i_bile_tasi parca=0 skor=0.98 izlenen=0 tani={  }
+KULLANIM i_isik_parcacigi parca=0 skor=1.31 izlenen=0 tani={  }
+KULLANIM i_kan_disi parca=0 skor=1.28 izlenen=0 tani={  }
+KULLANIM i_tecrube_kitabi parca=0 skor=1.16 izlenen=0 tani={  }
+KULLANIM i_ayakkabi_bagcigi parca=0 skor=1.17 izlenen=0 tani={  }
+KULLANIM i_kol_saati parca=3 skor=4.08 izlenen=1 tani={  }
+KULLANIM i_tornavida parca=0 skor=2.47 izlenen=0 tani={  }
+KULLANIM i_kemik_kolye parca=0 skor=1.44 izlenen=0 tani={  }
+KULLANIM i_suikastci_kamasi parca=0 skor=1.96 izlenen=0 tani={  }
+KULLANIM i_ruh_emici parca=0 skor=1.65 izlenen=0 tani={  }
+KULLANIM i_keskin_goz_hanceri parca=0 skor=2.96 izlenen=0 tani={  }
+KULLANIM i_ruzgar_eldiveni parca=0 skor=2.03 izlenen=0 tani={  }
+KULLANIM i_zirh_soken_hancer parca=0 skor=2.01 izlenen=0 tani={  }
+KULLANIM i_savascinin_kilici parca=0 skor=1.62 izlenen=0 tani={  }
+KULLANIM i_sarsilmaz_kabuk parca=3 skor=4.75 izlenen=1 tani={  }
+KULLANIM i_kirilmaz_irade parca=0 skor=3.67 izlenen=0 tani={  }
+KULLANIM i_aura_kristali parca=0 skor=1.93 izlenen=0 tani={  }
+KULLANIM i_lutuf_madalyonu parca=0 skor=2.62 izlenen=0 tani={  }
+KULLANIM i_yenilenme_ozutu parca=0 skor=2.35 izlenen=0 tani={  }
+KULLANIM i_olum_esigi parca=0 skor=3.33 izlenen=0 tani={  }
+KULLANIM i_kizil_hasat parca=0 skor=2.54 izlenen=0 tani={  }
+KULLANIM i_savasci_bileyi parca=0 skor=2.52 izlenen=0 tani={  }
+KULLANIM i_vampir_disleri parca=0 skor=2.47 izlenen=0 tani={  }
+KULLANIM i_urkek_yurek parca=3 skor=4.83 izlenen=1 tani={  }
+KULLANIM i_kan_damlasi_kolyesi parca=0 skor=4.58 izlenen=0 tani={  }
+KULLANIM i_kackinin_cizmeleri parca=0 skor=2.81 izlenen=0 tani={  }
+KULLANIM i_haydut_kesesi parca=0 skor=3.05 izlenen=0 tani={  }
+KULLANIM i_gladyator_eldivenleri parca=0 skor=2.94 izlenen=0 tani={  }
+KULLANIM i_avci_oklugu parca=0 skor=3.31 izlenen=0 tani={  }
+KULLANIM i_ruhlarin_akisi parca=0 skor=3.1 izlenen=0 tani={  }
+KULLANIM i_anka_kusunun_kalbi parca=0 skor=3.03 izlenen=0 tani={  }
+KULLANIM i_ilidaricin_kilici parca=0 skor=3.02 izlenen=0 tani={  }
+KULLANIM i_canavarlastirma_ozutu parca=3 skor=5.07 izlenen=1 tani={  }
+KULLANIM i_son_felaket_pencesi parca=0 skor=5.17 izlenen=0 tani={  }
+KULLANIM i_kabuk_delen parca=0 skor=3.37 izlenen=0 tani={  }
+KULLANIM i_kralin_kadehi parca=0 skor=3.66 izlenen=0 tani={  }
+KULLANIM i_ninjanin_el_kitabi parca=0 skor=3.21 izlenen=0 tani={  }
+KULLANIM i_zamanbukenin_eldiveni parca=0 skor=3.86 izlenen=0 tani={  }
+KULLANIM i_isigin_muhafizi parca=0 skor=3.96 izlenen=0 tani={  }
+KULLANIM i_zaman_kiran parca=0 skor=3.63 izlenen=0 tani={  }
+KULLANIM i_astral_zirh_ozu parca=0 skor=3.7 izlenen=0 tani={  }
+KULLANIM i_kan_aglayan parca=3 skor=4.55 izlenen=1 tani={  }
+KULLANIM i_gunesin_iradesi parca=0 skor=6.18 izlenen=0 tani={  }
+KULLANIM i_son_sans parca=0 skor=3.42 izlenen=0 tani={  }
+KULLANIM i_azrailin_gozu parca=0 skor=3.8 izlenen=0 tani={  }
+KULLANIM i_sifa_feneri parca=0 skor=3.75 izlenen=0 tani={  }
+KULLANIM i_anka_muhru parca=0 skor=3.42 izlenen=0 tani={  }
+KULLANIM i_bilgenin_pusulasi parca=0 skor=3.55 izlenen=0 tani={  }
+KULLANIM i_ruzgar_yuruyen_cizmeleri parca=0 skor=3.56 izlenen=0 tani={  }
+KULLANIM i_kanli_bicer parca=0 skor=3.48 izlenen=0 tani={  }
+KULLANIM i_ahenk_bastiyonu parca=3 skor=5.01 izlenen=1 tani={  }
+KULLANIM i_kiyamet_bicagi parca=0 skor=5.94 izlenen=0 tani={  }
+KULLANIM i_aegisin_muhafizi parca=0 skor=4.03 izlenen=0 tani={  }
+KULLANIM i_kan_kapani parca=0 skor=4.3 izlenen=0 tani={  }
+KULLANIM i_haydut_kralinin_taci parca=0 skor=3.56 izlenen=0 tani={  }
+KULLANIM i_barbar_kralin_migferi parca=0 skor=3.88 izlenen=0 tani={  }
+KULLANIM i_kralice_andrea_kitabi parca=0 skor=4.28 izlenen=0 tani={  }
+KULLANIM i_gok_kartalin_kanatlari parca=0 skor=4.07 izlenen=0 tani={  }
+CANLI bitti kullanim=174 parca=214

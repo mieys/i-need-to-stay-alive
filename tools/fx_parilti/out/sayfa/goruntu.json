@@ -1,0 +1,610 @@
+{
+ "arcane_skull_bounce": {
+  "gorsel": true,
+  "skor": 4.8
+ },
+ "assasin_dash": {
+  "gorsel": true,
+  "skor": 4.93
+ },
+ "assasin_shadow_hit": {
+  "gorsel": true,
+  "skor": 12.84
+ },
+ "assasin_slash": {
+  "gorsel": true,
+  "skor": 14.01
+ },
+ "assasin_stealth": {
+  "gorsel": true,
+  "skor": 4.09
+ },
+ "blood_splatter": {
+  "gorsel": true,
+  "skor": 2.98
+ },
+ "burn_status": {
+  "gorsel": true,
+  "skor": 2.67
+ },
+ "buyucu_fastfire": {
+  "gorsel": true,
+  "skor": 2.66
+ },
+ "buyucu_meteor_channel": {
+  "gorsel": true,
+  "skor": 3.18
+ },
+ "buyucu_surge_wave": {
+  "gorsel": true,
+  "skor": 22.58
+ },
+ "buyucu_tornado": {
+  "gorsel": true,
+  "skor": 8.29
+ },
+ "buyucu_tornado_cast": {
+  "gorsel": true,
+  "skor": 3.33
+ },
+ "buyucu_tornado_hit": {
+  "gorsel": true,
+  "skor": 3.8
+ },
+ "crossbow_muzzle": {
+  "gorsel": true,
+  "skor": 12.51
+ },
+ "dagger_stab": {
+  "gorsel": true,
+  "skor": 6.48
+ },
+ "death": {
+  "gorsel": true,
+  "skor": 4.51
+ },
+ "enemy_burn_status": {
+  "gorsel": true,
+  "skor": 4.68
+ },
+ "evo_assasin_empower": {
+  "gorsel": true,
+  "skor": 5.21
+ },
+ "evo_assasin_evade": {
+  "gorsel": true,
+  "skor": 4.98
+ },
+ "evo_bat_swoop": {
+  "gorsel": true,
+  "skor": 5.02
+ },
+ "evo_blood_burst": {
+  "gorsel": true,
+  "skor": 8.31
+ },
+ "evo_blood_shield": {
+  "gorsel": true,
+  "skor": 5.11
+ },
+ "evo_buyucu_enchant": {
+  "gorsel": true,
+  "skor": 16.66
+ },
+ "evo_cooldown_reset": {
+  "gorsel": true,
+  "skor": 4.62
+ },
+ "evo_curse_burst": {
+  "gorsel": true,
+  "skor": 9.85
+ },
+ "evo_gain": {
+  "gorsel": true,
+  "skor": 6.86
+ },
+ "evo_heal_pulse": {
+  "gorsel": true,
+  "skor": 6.02
+ },
+ "evo_hole_burst": {
+  "gorsel": true,
+  "skor": 12.64
+ },
+ "evo_kunai_hit": {
+  "gorsel": true,
+  "skor": 2.9
+ },
+ "evo_mine_pop": {
+  "gorsel": true,
+  "skor": 4.63
+ },
+ "evo_reflect_spark": {
+  "gorsel": true,
+  "skor": 2.84
+ },
+ "evo_retribution": {
+  "gorsel": true,
+  "skor": 22.89
+ },
+ "evo_shadow_puff": {
+  "gorsel": true,
+  "skor": 5.1
+ },
+ "evo_shield_refill": {
+  "gorsel": true,
+  "skor": 5.62
+ },
+ "evo_shockwave": {
+  "gorsel": true,
+  "skor": 20.66
+ },
+ "evo_spin_spark": {
+  "gorsel": true,
+  "skor": 3.49
+ },
+ "evo_talon_block": {
+  "gorsel": true,
+  "skor": 3.2
+ },
+ "evo_talon_ward": {
+  "gorsel": true,
+  "skor": 5.56
+ },
+ "evo_vanish": {
+  "gorsel": true,
+  "skor": 5.01
+ },
+ "fire_impact": {
+  "gorsel": true,
+  "skor": 18.21
+ },
+ "fisek_impact": {
+  "gorsel": true,
+  "skor": 42.33
+ },
+ "frost_nova_burst": {
+  "gorsel": true,
+  "skor": 108.56
+ },
+ "hadime_black_hole": {
+  "gorsel": true,
+  "skor": 19.61
+ },
+ "hadime_curse": {
+  "gorsel": true,
+  "skor": 3.27
+ },
+ "hadime_curse_impact": {
+  "gorsel": true,
+  "skor": 3.27
+ },
+ "hadime_curse_launch": {
+  "gorsel": true,
+  "skor": 2.16
+ },
+ "hadime_curse_mote": {
+  "gorsel": false,
+  "skor": 1.3
+ },
+ "hadime_levitate": {
+  "gorsel": false,
+  "skor": 1.16
+ },
+ "hadime_nightmare": {
+  "gorsel": true,
+  "skor": 15.7
+ },
+ "hadime_nightmare_burst": {
+  "gorsel": true,
+  "skor": 15.7
+ },
+ "hit_big_burst": {
+  "gorsel": true,
+  "skor": 47.48
+ },
+ "hit_bullet_burst": {
+  "gorsel": true,
+  "skor": 14.16
+ },
+ "hit_kabarcik": {
+  "gorsel": true,
+  "skor": 2.44
+ },
+ "hit_mini_spark": {
+  "gorsel": true,
+  "skor": 2.16
+ },
+ "hit_purple_burst": {
+  "gorsel": true,
+  "skor": 10.59
+ },
+ "hit_slash_streak": {
+  "gorsel": true,
+  "skor": 5.34
+ },
+ "hit_tabanca_combo": {
+  "gorsel": true,
+  "skor": 2.92
+ },
+ "hit_void_crack": {
+  "gorsel": true,
+  "skor": 2.36
+ },
+ "ice_impact": {
+  "gorsel": true,
+  "skor": 8.13
+ },
+ "item_aegis": {
+  "gorsel": true,
+  "skor": 12.99
+ },
+ "item_azrail_mark": {
+  "gorsel": true,
+  "skor": 6.39
+ },
+ "item_blood_shield": {
+  "gorsel": true,
+  "skor": 10.86
+ },
+ "item_crimson_harvest": {
+  "gorsel": true,
+  "skor": 5.44
+ },
+ "item_kings_chalice": {
+  "gorsel": true,
+  "skor": 8.14
+ },
+ "item_light_guard": {
+  "gorsel": true,
+  "skor": 14.03
+ },
+ "item_phoenix": {
+  "gorsel": true,
+  "skor": 8.37
+ },
+ "kalkan_ring": {
+  "gorsel": true,
+  "skor": 2.33
+ },
+ "kalkan_wall": {
+  "gorsel": true,
+  "skor": 8.37
+ },
+ "kalkan_yenileme": {
+  "gorsel": false,
+  "skor": 1.37
+ },
+ "korsan_explosion": {
+  "gorsel": true,
+  "skor": 131.41
+ },
+ "korsan_puff_dust": {
+  "gorsel": false,
+  "skor": 1.56
+ },
+ "korsan_puff_smoke": {
+  "gorsel": true,
+  "skor": 2.53
+ },
+ "korsan_puff_spark": {
+  "gorsel": true,
+  "skor": 2.19
+ },
+ "korsan_strike": {
+  "gorsel": true,
+  "skor": 16.96
+ },
+ "korsan_zone": {
+  "gorsel": false,
+  "skor": 1.96
+ },
+ "lightning_beam": {
+  "gorsel": true,
+  "skor": 3.64
+ },
+ "lightning_chain": {
+  "gorsel": true,
+  "skor": 2.19
+ },
+ "mage_swap": {
+  "gorsel": true,
+  "skor": 11.74
+ },
+ "makineli_muzzle": {
+  "gorsel": true,
+  "skor": 2.09
+ },
+ "matthew_claw_slash": {
+  "gorsel": true,
+  "skor": 3.57
+ },
+ "matthew_explosion": {
+  "gorsel": true,
+  "skor": 55.49
+ },
+ "matthew_fox_afterimage": {
+  "gorsel": false,
+  "skor": 1.56
+ },
+ "matthew_fox_shield": {
+  "gorsel": true,
+  "skor": 17.2
+ },
+ "matthew_fox_strike": {
+  "gorsel": false,
+  "skor": 1.76
+ },
+ "matthew_sacrifice": {
+  "gorsel": false,
+  "skor": 1.36
+ },
+ "melek_ascend": {
+  "gorsel": false,
+  "skor": 1.55
+ },
+ "melek_halo": {
+  "gorsel": true,
+  "skor": 2.25
+ },
+ "melek_heal_aura": {
+  "gorsel": false,
+  "skor": 1.85
+ },
+ "melek_holy": {
+  "gorsel": false,
+  "skor": 1.85
+ },
+ "melek_shield_aura": {
+  "gorsel": false,
+  "skor": 1.8
+ },
+ "mizrak_end": {
+  "gorsel": true,
+  "skor": 2.06
+ },
+ "mizrak_hit": {
+  "gorsel": false,
+  "skor": 1.67
+ },
+ "mizrak_line": {
+  "gorsel": true,
+  "skor": 5.68
+ },
+ "namlu_kabarcik": {
+  "gorsel": false,
+  "skor": 1.44
+ },
+ "namlu_kaos": {
+  "gorsel": false,
+  "skor": 1.84
+ },
+ "necro_summon": {
+  "gorsel": true,
+  "skor": 7.84
+ },
+ "oakley_bee_guard": {
+  "gorsel": true,
+  "skor": 13.18
+ },
+ "oakley_leaf_barrier": {
+  "gorsel": false,
+  "skor": 1.52
+ },
+ "oakley_ward_cast": {
+  "gorsel": true,
+  "skor": 7.24
+ },
+ "oyku_heal": {
+  "gorsel": false,
+  "skor": 1.46
+ },
+ "paladin_cast": {
+  "gorsel": false,
+  "skor": 1.41
+ },
+ "paladin_shatter": {
+  "gorsel": true,
+  "skor": 16.89
+ },
+ "pence_slash": {
+  "gorsel": true,
+  "skor": 47.55
+ },
+ "poison_hit": {
+  "gorsel": true,
+  "skor": 5.33
+ },
+ "poison_status": {
+  "gorsel": true,
+  "skor": 2.17
+ },
+ "pompali_hit": {
+  "gorsel": true,
+  "skor": 2.31
+ },
+ "pompali_muzzle": {
+  "gorsel": true,
+  "skor": 4.23
+ },
+ "rainbow_beam": {
+  "gorsel": true,
+  "skor": 2.41
+ },
+ "recovery_life": {
+  "gorsel": true,
+  "skor": 2.37
+ },
+ "recovery_mana": {
+  "gorsel": true,
+  "skor": 2.26
+ },
+ "revive_heart": {
+  "gorsel": true,
+  "skor": 4.87
+ },
+ "revive_rewind": {
+  "gorsel": false,
+  "skor": 1.89
+ },
+ "revolver_muzzle": {
+  "gorsel": true,
+  "skor": 2.33
+ },
+ "shaman_cast_attack": {
+  "gorsel": true,
+  "skor": 9.88
+ },
+ "shaman_cast_shield": {
+  "gorsel": true,
+  "skor": 10.42
+ },
+ "shaman_golem_land": {
+  "gorsel": true,
+  "skor": 21.48
+ },
+ "shaman_golem_quake": {
+  "gorsel": true,
+  "skor": 27.59
+ },
+ "shaman_golem_slam": {
+  "gorsel": true,
+  "skor": 12.2
+ },
+ "shaman_golem_transform": {
+  "gorsel": true,
+  "skor": 15.76
+ },
+ "shield_active": {
+  "gorsel": false,
+  "skor": 1.29
+ },
+ "skill_ring": {
+  "gorsel": true,
+  "skor": 9.44
+ },
+ "sovalye_guard": {
+  "gorsel": true,
+  "skor": 3.79
+ },
+ "sovalye_slash": {
+  "gorsel": true,
+  "skor": 44.81
+ },
+ "sovalye_taunt": {
+  "gorsel": false,
+  "skor": 1.66
+ },
+ "speed_line": {
+  "gorsel": false,
+  "skor": 1.84
+ },
+ "spirit_adc": {
+  "gorsel": true,
+  "skor": 2.0
+ },
+ "spirit_can": {
+  "gorsel": true,
+  "skor": 2.14
+ },
+ "spirit_tank": {
+  "gorsel": true,
+  "skor": 2.23
+ },
+ "storm_strike": {
+  "gorsel": true,
+  "skor": 7.51
+ },
+ "sword_hit": {
+  "gorsel": true,
+  "skor": 2.99
+ },
+ "tabanca_impact": {
+  "gorsel": true,
+  "skor": 3.08
+ },
+ "talha_rage": {
+  "gorsel": false,
+  "skor": 2.0
+ },
+ "talon_chains": {
+  "gorsel": false,
+  "skor": 1.74
+ },
+ "talon_dash": {
+  "gorsel": false,
+  "skor": 1.66
+ },
+ "talon_form": {
+  "gorsel": false,
+  "skor": 1.69
+ },
+ "tirpan_ground": {
+  "gorsel": true,
+  "skor": 2.07
+ },
+ "tirpan_top": {
+  "gorsel": true,
+  "skor": 3.13
+ },
+ "tirpan_trail": {
+  "gorsel": true,
+  "skor": 11.65
+ },
+ "topuz_slam_ground": {
+  "gorsel": true,
+  "skor": 20.06
+ },
+ "topuz_slam_smear": {
+  "gorsel": true,
+  "skor": 11.55
+ },
+ "topuz_slam_top": {
+  "gorsel": true,
+  "skor": 13.09
+ },
+ "topuz_slash": {
+  "gorsel": true,
+  "skor": 45.54
+ },
+ "totem_collapse_dust": {
+  "gorsel": true,
+  "skor": 3.12
+ },
+ "totem_plant_dust": {
+  "gorsel": true,
+  "skor": 2.44
+ },
+ "totem_rune_flash": {
+  "gorsel": true,
+  "skor": 7.74
+ },
+ "tufek_hit": {
+  "gorsel": true,
+  "skor": 2.74
+ },
+ "tufek_muzzle": {
+  "gorsel": true,
+  "skor": 2.4
+ },
+ "uzunkilic_slash": {
+  "gorsel": true,
+  "skor": 33.75
+ },
+ "void_slow_status": {
+  "gorsel": true,
+  "skor": 7.34
+ },
+ "wave_beam": {
+  "gorsel": true,
+  "skor": 2.32
+ },
+ "yinyang_hit": {
+  "gorsel": true,
+  "skor": 2.75
+ },
+ "zehir_bulut": {
+  "gorsel": true,
+  "skor": 4.83
+ }
+}

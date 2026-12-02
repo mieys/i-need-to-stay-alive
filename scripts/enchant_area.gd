@@ -114,7 +114,7 @@ const SHEET_GLOW_COLORS := {
 	"cosmic_disk": Color(0.7, 0.45, 1.0), "astral_orb": Color(0.8, 0.55, 1.0), "heal_orb": Color(0.55, 1.0, 0.5),
 	"crystal_ice_shard": Color(0.55, 0.85, 1.0), "crystal_arcane_shard": Color(0.8, 0.55, 1.0), "mini_fw": Color(1.0, 0.6, 0.25),
 }
-const NO_GLOW_KINDS := ["rain", "dot", "shuriken"]
+const NO_GLOW_KINDS := ["rain", "dot", "shuriken", "poison_cloud"]
 var glow_radius: float = 50.0
 var night_glow_off: bool = false
 
@@ -147,8 +147,6 @@ func get_night_glow_color() -> Color:
 	if SHEET_GLOW_COLORS.has(str(p.get("sheet", ""))):
 		return SHEET_GLOW_COLORS[str(p["sheet"])]
 	match kind:
-		"poison_cloud":
-			return Color(0.55, 0.95, 0.35)
 		"hive", "hammer", "turret", "electric_cloud":
 			return Color(1.0, 0.9, 0.35)
 		"tornado", "arrow_rain", "steam_fog", "blizzard", "wolf":
@@ -809,26 +807,14 @@ func _electric_cloud_tick() -> void:
 
 ## ------------------------------------------------------------------ çizim (her iki kopya)
 func _draw() -> void:
-	if p.has("sheet") or kind in ["rain", "zeus", "shuriken", "mini_fw", "heal_orb", "cosmic", "dot"]:
+	## "poison_cloud" (Zehirli Duman tepkimesi) GÖRÜNMEZ (madde 843, kullanıcı 2026-11-30: içi boş baloncuklar her tarafı kaplıyordu):
+	## alan yalnız zehirler, görünen tek şey zehirlenen düşmanın üstündeki fx_poison_status.
+	if p.has("sheet") or kind in ["rain", "zeus", "shuriken", "mini_fw", "heal_orb", "cosmic", "dot", "poison_cloud"]:
 		return
 	var dur: float = _duration()
 	var fade: float = clampf(minf(_t / 0.25, (dur - _t) / 0.4), 0.0, 1.0)
 	var col: Color = Color(p.get("color", get_night_glow_color()))
 	match kind:
-		"poison_cloud":
-			## 2026-11-15 (kullanıcı: zehirli şeylerde duman değil minik baloncuk): disk/duman topları yerine alanın içinde
-			## yükselip patlayan küçük halkalar (yaratıktaki zehir göstergesi + Cadı Q bulutuyla aynı dil).
-			var rp: float = float(p.get("radius", 80.0))
-			for i in range(12):
-				var ph: float = fmod(_t * 0.8 + PixelDraw.hash01(_seed + i * 13), 1.0)
-				var ang_b: float = TAU * PixelDraw.hash01(_seed + i * 7)
-				var d_b: float = rp * 0.85 * sqrt(PixelDraw.hash01(_seed + i * 5))
-				var pos_b: Vector2 = Vector2(cos(ang_b), sin(ang_b) * 0.65) * d_b - Vector2(0.0, ph * 9.0)
-				var col_b: Color = Color(0.61, 0.85, 0.18) if i % 2 == 0 else Color(0.33, 0.85, 0.5)
-				if ph < 0.88:
-					PixelDraw.ring(self, pos_b, 1.6 + 2.4 * ph, Color(col_b, 0.95 * fade), 1)
-				else:
-					PixelDraw.px(self, pos_b + Vector2(0.0, -2.0), 1, Color(0.91, 0.98, 0.58, 0.9 * fade))
 		"steam_fog":
 			var r: float = float(p.get("radius", 80.0))
 			var base: Color = Color(0.85, 0.9, 0.95)

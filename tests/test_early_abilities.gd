@@ -149,7 +149,8 @@ func test_bone_throw_sets_cooldown_and_pauses() -> void:
 	ab.process(0.016, player, 200.0)
 	assert(stub.attack_anim_calls == 1, "atış animasyonu oynamalı")
 	assert(stub.ability_move_lock > 0.0, "atışta kısa duraklama")
-	assert(ab._cd >= Abilities.BONE_COOLDOWN_MIN and ab._cd <= Abilities.BONE_COOLDOWN_MAX, "bekleme: %s" % ab._cd)
+	var m: float = Abilities.BONE_EARLY_CD_MULT if ab._lvl <= 2 else 1.0
+	assert(ab._cd >= Abilities.BONE_COOLDOWN_MIN * m and ab._cd <= Abilities.BONE_COOLDOWN_MAX * m, "bekleme: %s" % ab._cd)
 	## menzil dışında atış yok
 	ab._cd = 0.0
 	stub.attack_anim_calls = 0

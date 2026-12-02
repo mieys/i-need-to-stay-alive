@@ -243,6 +243,35 @@ func test_puppet_formation_applies_the_strike_to_the_icon_in_the_real_update() -
 	assert(slot_pos.length() > 0.0)
 
 
+func test_puppet_icons_return_to_their_slots_when_the_salvo_ends() -> void:
+	## 2026-12-02 (kullanıcı: "Talon Q diğer oyuncularda farklı görünüyor, kullandıktan sonra silahlar hareketsiz kalıyor"):
+	## ağdan "talon_formation" boşalınca kukla ikonları çember konumunda bırakıyordu (kasterde _reposition_weapon_icons var).
+	var puppet: Node2D = RemoteScene.instantiate() as Node2D
+	add_child(puppet)
+	_spawned.append(puppet)
+	puppet.setup(78, 5, "Dost")
+	puppet.call("snap_to_network_position", Vector2(22000.0, 22000.0))
+	var keys: Array = ["uzunkilic", "tabanca", "fire_staff"]
+	puppet.call("update_weapon_visuals", keys)
+	puppet.call("update_extra_state_from_net", 100.0, 100.0, 0.0, 0.0, false, false, keys, {"talon_formation": "salvo"})
+	assert(str(puppet.get("_talon_formation")) == "salvo")
+	for i in range(20):
+		puppet.call("_update_talon_formation", 0.03)
+	puppet.call("_animate_weapon_fire_full", {"slot_index": 0, "direction_x": 1.0, "direction_y": 0.0, "ss_dur": 0.2})
+	puppet.call("_animate_weapon_recoil", 1)
+	var icons: Array = puppet.get("_weapon_icons")
+	var slots: Array = puppet.get("WEAPON_ICON_SLOTS")
+	assert((icons[1] as Node2D).position.distance_to(slots[1]) > 5.0, "salvoda ikon çemberde olmalı")
+	puppet.call("update_extra_state_from_net", 100.0, 100.0, 0.0, 0.0, false, false, keys, {})
+	assert(str(puppet.get("_talon_formation")) == "")
+	for i in range(icons.size()):
+		assert((icons[i] as Node2D).position.distance_to(slots[i]) < 0.01,
+			"salvo bitince ikon %d yuvasına dönmeli: %s" % [i, str((icons[i] as Node2D).position)])
+	assert((puppet.get("_formation_kick") as Array).is_empty(), "salvo dürtmesi bitişte temizlenir")
+	var rest: float = deg_to_rad(float((puppet.get("_weapon_rest_rotation_deg") as Array)[0]))
+	assert(absf(angle_difference((icons[0] as Node2D).rotation, rest)) < 0.01, "yakın dövüş ikonu dinlenme açısına döner")
+
+
 # ------------------------------------------------------------------ ışın asaları: dümdüz spam
 
 func _beam_weapon(player: Node, key: String) -> Node:

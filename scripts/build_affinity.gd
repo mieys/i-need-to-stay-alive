@@ -249,11 +249,8 @@ static func weight_of(fit: float) -> float:
 	return 1.0 + MAX_BOOST * clampf(fit, 0.0, 1.0)
 
 
-## Level kartının ağırlık çarpanı (düz kart = kendi ekseni; takas = kazanç ekseni; silah türü kartı = o türe adanmışlık zaten şart).
+## Level kartının ağırlık çarpanı (düz kart = kendi ekseni; takas = kazanç ekseni).
 static func card_weight(prof: Dictionary, id: String) -> float:
-	var d: Dictionary = LevelSpecialCardsScript.DEFS.get(id, {})
-	if str(d.get("kind", "")) == "class":
-		return weight_of(0.5)
 	var a: String = card_axis(id)
 	return weight_of(stat_fit(prof, [a])) if a != "" else 1.0
 

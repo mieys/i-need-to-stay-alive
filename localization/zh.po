@@ -125,11 +125,11 @@ msgstr "坚定"
 msgid "10 koşu tamamla."
 msgstr "完成 10 局。"
 
-#: scripts/atmosphere.gd:392
+#: scripts/atmosphere.gd:397
 msgid "%s (%d:%02d / 10:00) - %s"
 msgstr "%s (%d:%02d / 10:00) - %s"
 
-#: scripts/atmosphere.gd:393
+#: scripts/atmosphere.gd:398
 msgid "Kum Fırtınası"
 msgstr "沙尘暴"
 
@@ -149,19 +149,19 @@ msgstr "下雨"
 msgid "Sağanak"
 msgstr "暴雨"
 
-#: scripts/atmosphere_math.gd:179
+#: scripts/atmosphere_math.gd:209
 msgid "Gündüz"
 msgstr "白天"
 
-#: scripts/atmosphere_math.gd:181
+#: scripts/atmosphere_math.gd:211
 msgid "Gün batımı"
 msgstr "日落"
 
-#: scripts/atmosphere_math.gd:183
+#: scripts/atmosphere_math.gd:213
 msgid "Gece"
 msgstr "夜晚"
 
-#: scripts/atmosphere_math.gd:184
+#: scripts/atmosphere_math.gd:214
 msgid "Gün doğumu"
 msgstr "日出"
 
@@ -1209,27 +1209,27 @@ msgstr "使被触及的生物恐惧 2 秒，并造成 100% 攻击力的伤害。
 msgid "Üstünde duran müttefikler her saniye saldırı gücünün %25'i kadar mana kalkanı yeniler."
 msgstr "站在上面的友方每秒恢复相当于 25% 攻击力的法力护盾。"
 
-#: scripts/character_select.gd:73
+#: scripts/character_select.gd:74
 msgid "KİLİTLİ"
 msgstr "未解锁"
 
-#: scripts/character_select.gd:73
+#: scripts/character_select.gd:74
 msgid "BAŞLA"
 msgstr "开始"
 
-#: scripts/character_select.gd:84
+#: scripts/character_select.gd:85
 msgid "Pasif"
 msgstr "被动"
 
-#: scripts/character_select.gd:124
+#: scripts/character_select.gd:125
 msgid "< Geri"
 msgstr "< 返回"
 
-#: scripts/character_select.gd:128
+#: scripts/character_select.gd:129
 msgid "Karakterini Seç"
 msgstr "选择你的角色"
 
-#: scripts/character_select.gd:261
+#: scripts/character_select.gd:262
 msgid "%s  ·  %s\n%s"
 msgstr "%s  ·  %s\n%s"
 
@@ -1302,12 +1302,12 @@ msgid "Sarmaşıklar"
 msgstr "藤蔓"
 
 #: scripts/characters.gd:131
-msgid "TEMEL: Yakındaki yaratıklara doğru ilerleyen 3 sarmaşık yaratır (6sn). İsabet eden yaratığı 4sn yere sabitler (hareket edemez, saldırabilir) ve saldırı gücünün %60'ı kadar hasar verir. Bosslar sabitlenmez, bunun yerine %30 yavaşlar. (16sn bekleme)"
-msgstr "基础: 生成 3 条爬向附近生物的藤蔓（6 秒）。被击中的生物被定身 4 秒（不能移动，但仍可攻击）并受到 60% 攻击力的伤害。首领不会被定身，改为减速 30%。(16秒冷却)"
+msgid "TEMEL: Yakındaki yaratıklara doğru ilerleyen 3 sarmaşık yaratır (6sn). İsabet eden yaratığı 4sn yere sabitler (hareket edemez, saldırabilir) ve saldırı gücünün %40'ı kadar hasar verir (aynı hedef bir kullanımda yalnız 1 kez hasar alır). Bosslar sabitlenmez, bunun yerine %30 yavaşlar. (16sn bekleme)"
+msgstr "基础: 生成 3 条爬向附近生物的藤蔓（6 秒）。被击中的生物被定身 4 秒（不能移动，但仍可攻击）并受到 40% 攻击力的伤害（每次施放同一目标只受到1次伤害）。首领不会被定身，改为减速 30%。(16秒冷却)"
 
 #: scripts/characters.gd:132
-msgid "TEMEL: Yaratıklara 3 sarmaşık salar; isabet edeni 4sn yere sabitler ve saldırı gücünün %60'ı kadar hasar verir."
-msgstr "基础: 向生物放出 3 条藤蔓；被击中者定身 4 秒并受到 60% 攻击力的伤害。"
+msgid "TEMEL: Yaratıklara 3 sarmaşık salar; isabet edeni 4sn yere sabitler ve saldırı gücünün %40'ı kadar hasar verir (hedef başına 1 kez)."
+msgstr "基础: 向生物放出 3 条藤蔓；被击中者定身 4 秒并受到 40% 攻击力的伤害（每个目标1次）。"
 
 #: scripts/characters.gd:144
 msgid "Hayat Ağacı"
@@ -1338,614 +1338,626 @@ msgid "Şimşek Hücumu"
 msgstr "闪电冲锋"
 
 #: scripts/characters.gd:189
-msgid "YETENEK: Görüş alanındaki en yakın 6 düşmana sırayla şimşek çaktırır, her biri saldırı gücünün %110'u kadar hasar verir. (10sn bekleme)"
-msgstr "技能: 依次用闪电打击最近的 6 个可见敌人，每道闪电造成 110% 攻击力的伤害。(10秒冷却)"
+msgid "YETENEK: Görüş alanındaki en yakın 6 düşmana sırayla yıldırım hızıyla atılıp vurursun, her vuruş saldırı gücünün %110'u kadar hasar verir; sonra başladığın yere dönersin. Atılırken hasar almazsın. (10sn bekleme)"
+msgstr "技能: 以闪电般的速度依次冲向最近的 6 个可见敌人，每次打击造成 110% 攻击力的伤害，然后返回出发点。冲刺期间不受伤害。(10秒冷却)"
 
 #: scripts/characters.gd:190
-msgid "YETENEK: En yakın 6 düşmana sırayla şimşek çaktırır, her biri saldırı gücünün %110'u kadar hasar verir."
-msgstr "技能: 依次用闪电打击最近的 6 个敌人，每道造成 110% 攻击力的伤害。"
+msgid "YETENEK: En yakın 6 düşmana sırayla atılıp vurursun (her biri saldırı gücünün %110'u), sonra geri dönersin; atılırken hasar almazsın."
+msgstr "技能: 依次冲向最近的 6 个敌人并打击（每次 110% 攻击力），然后返回；冲刺时不受伤害。"
 
 #: scripts/characters.gd:193
 msgid "Elektrik Topu"
 msgstr "电球"
 
-#: scripts/characters.gd:194
-msgid "TEMEL: 3 saniye boyunca elektrik topuna dönüşürsün: dokunulmaz olursun, silahların içe çekilir ve %20 toplam hareket hızı kazanırsın. Değdiğin yaratık saldırı gücünün %200'ü kadar hasar alıp fırlar; fırlayan yaratık başka bir yaratığa çarparsa o da aynı hasarı alır. (20sn bekleme)"
-msgstr "基础: 化身电球 3 秒：无法被选中，武器收起，并获得 20% 总移动速度。被你碰到的生物受到 200% 攻击力的伤害并被击飞；被击飞的生物撞上其他生物时对其造成同样的伤害。(20秒冷却)"
-
 #: scripts/characters.gd:195
+msgid "TEMEL: 3 saniye boyunca elektrik topuna dönüşürsün: dokunulmaz olursun ve silahların içe çekilir. Değdiğin yaratık saldırı gücünün %200'ü kadar hasar alıp fırlar; fırlayan yaratık başka bir yaratığa çarparsa o da aynı hasarı alır. Her çarpma 1 saniyeliğine %5 toplam hareket hızı verir (en fazla %25). (20sn bekleme)"
+msgstr "基础: 化身电球 3 秒：无法被选中，武器收起。被你碰到的生物受到 200% 攻击力的伤害并被击飞；被击飞的生物撞上其他生物时对其造成同样的伤害。每次撞击使总移动速度提高 5%，持续 1 秒（最多 25%）。(20秒冷却)"
+
+#: scripts/characters.gd:196
 msgid "TEMEL: 3sn dokunulmaz bir elektrik topuna dönüşürsün; çarptığın yaratıklar saldırı gücünün %200'ü kadar hasar alıp fırlar."
 msgstr "基础: 化身无法被选中的电球 3 秒；被你碰到的生物受到 200% 攻击力的伤害并被击飞。"
 
-#: scripts/characters.gd:198
-msgid "Yıldırım Kalkanı"
-msgstr "雷霆护盾"
-
-#: scripts/characters.gd:199
-msgid "ULTİ: 15sn süren yıldırımdan bir mana kalkanı çemberi kurar. Kalkan saldırı gücünün %1000'i kadar hasarı emer. Kırılınca ya da süre dolunca patlar: çevresindeki yaratıklara saldırı gücünün %400'ü + kalkanın emdiği hasarın %25'i kadar hasar verip onları iter. Kalkan açıkken Şimşek Hücumu ve pasifin çalışmaya devam eder. (120sn bekleme)"
-msgstr "终极: 升起一圈持续 15 秒的闪电法力护盾，吸收相当于 1000% 攻击力的伤害。破碎或到期时爆炸，对附近生物造成 400% 攻击力 + 已吸收伤害 25% 的伤害并将其推开。护盾存在期间闪电冲锋和你的被动照常生效。(120秒冷却)"
-
-#: scripts/characters.gd:200
-msgid "ULTİ: 15sn saldırı gücünün %1000'i kadar hasar emen bir yıldırım kalkanı kurar; kırılınca ya da süre bitince patlar."
-msgstr "终极: 升起持续 15 秒的闪电护盾，吸收相当于 1000% 攻击力的伤害；破碎或到期时爆炸。"
-
-#: scripts/characters.gd:202
-msgid "Yıldırım Hızı: hareket ettiğin her saniye %1 hareket hızı kazanırsın (en fazla %15); durunca bonus 5 saniyede söner. Her kaynaktan kazandığın toplam hareket hızının her %1'i sana %0,5 saldırı hızı verir (toplam saldırı hızı sınırı %600). Arkanda 1 saniye süren bir yıldırım izi bırakırsın. Tam hızda iz güçlenir: değdiği yaratığı 1 saniye sersemletir ve saldırı gücünün %80'i kadar hasar verir."
-msgstr "闪电速度：持续移动每秒获得 1% 移动速度（最多 15%）；停下后加成在 5 秒内消退。任何来源的总移动速度每 1% 给予 0.5% 攻击速度（攻击速度总上限 600%）。你会留下持续 1 秒的闪电轨迹。满速时轨迹强化：使触及的生物眩晕 1 秒并造成 80% 攻击力的伤害。"
+#: scripts/characters.gd:201
+msgid "Plazma Yükü"
+msgstr "等离子充能"
 
 #: scripts/characters.gd:203
+msgid "ULTİ: 15 saniye boyunca bedenin yıldırımla dolar: gözlerin sarı parlar, %20 toplam hareket hızı kazanırsın ve attığın her adım sınırsız şarj biriktirir (taban hızla her saniyelik yol saldırı gücünün %20'si kadar; ne kadar hızlı ve uzağa gidersen o kadar büyür); şarj arttıkça bedenin plazmaya döner. R'ye tekrar basarak istediğin an patlayabilirsin, yoksa süre dolunca kendiliğinden patlarsın: çevrendeki yaratıklara saldırı gücünün %400'ü + biriken şarj kadar hasar verip onları itersin. (120sn bekleme)"
+msgstr "终极: 15 秒内你的身体充满闪电：双眼发出黄光，总移动速度提高 20%，每一步都会无限积蓄充能（以基础速度每移动一秒增加 20% 攻击力；越快越远，积蓄越多）；充能越多，身体越化为等离子体。可再次按 R 随时引爆，否则结束时自行爆炸，对附近生物造成 400% 攻击力 + 已积蓄充能的伤害并将其推开。(120秒冷却)"
+
+#: scripts/characters.gd:204
+msgid "ULTİ: 15sn %20 hızlanırsın, gittiğin yol sınırsız şarj biriktirir; R'ye tekrar basınca ya da süre bitince patlarsın."
+msgstr "终极: 15 秒内移速 +20%，移动距离无限积蓄充能；再次按 R 或结束时爆炸。"
+
+#: scripts/characters.gd:206
+msgid "Yıldırım Hızı: hareket ettiğin her saniye %1 hareket hızı kazanırsın (en fazla %15); durunca bonus 5 saniyede söner. Her kaynaktan kazandığın toplam hareket hızının her %1'i sana %0,5 saldırı hızı verir (toplam saldırı hızı sınırı %600). Koşarken arkanda hızınla uzayan hayalet bir iz bırakırsın. Tam hızda iz güçlenir: değdiği yaratığı 1 saniye sersemletir ve saldırı gücünün %80'i kadar hasar verir."
+msgstr "闪电速度：持续移动每秒获得 1% 移动速度（最多 15%）；停下后加成在 5 秒内消退。任何来源的总移动速度每 1% 给予 0.5% 攻击速度（攻击速度总上限 600%）。移动时你会留下随速度变长的幽影轨迹。满速时轨迹强化：使触及的生物眩晕 1 秒并造成 80% 攻击力的伤害。"
+
+#: scripts/characters.gd:207
 msgid "Yıldırım Hızı: Hareket ettikçe hız kazanırsın (en fazla %15) ve hız saldırı hızı da verir; tam hızdaki izin yaratıkları sersemletir."
 msgstr "闪电速度：移动时获得速度（最多 15%），速度也会提供攻击速度；满速时你的轨迹会眩晕生物。"
 
-#: scripts/characters.gd:228
+#: scripts/characters.gd:232
 msgid "Lyra"
 msgstr "莉拉"
 
-#: scripts/characters.gd:229
+#: scripts/characters.gd:233
 msgid "Yıldız Çağıran"
 msgstr "唤星者"
 
-#: scripts/characters.gd:240
+#: scripts/characters.gd:244
 msgid "Büyü Değişimi"
 msgstr "法术切换"
 
-#: scripts/characters.gd:243
+#: scripts/characters.gd:247
 msgid "YETENEK: TEMEL (E) ve ULTİ (R) setini birlikte değiştirir (Set 1: Arcane Lanet + Don Nova <-> Set 2: Hortum + Meteor Patlaması). (1sn bekleme)"
 msgstr "技能: 同时切换你的基础 (E) 和终极 (R) 套组（套组 1：奥术诅咒 + 冰霜新星 <-> 套组 2：龙卷风 + 流星雨）。(1秒冷却)"
 
-#: scripts/characters.gd:244
+#: scripts/characters.gd:248
 msgid "YETENEK: E ve R yetenek setini değiştirir (Arcane Lanet + Don Nova <-> Hortum + Meteor Patlaması)."
 msgstr "技能: 切换 E 和 R 套组（奥术诅咒 + 冰霜新星 <-> 龙卷风 + 流星雨）。"
 
-#: scripts/characters.gd:265
+#: scripts/characters.gd:269
 msgid "Arcane Lanet (Set 1/2)"
 msgstr "奥术诅咒（套组 1/2）"
 
-#: scripts/characters.gd:266
+#: scripts/characters.gd:270
 msgid "TEMEL (2 setli - Q ile değiştirilir):\n1) Arcane Lanet (mana kalkanı harcamaz): yaratıklar arasında 4 kez sekip her sekişte saldırı gücünün %80'i kadar hasar verir. (4sn bekleme)\n2) Hortum: 15sn boyunca dolaşan 3 hortum çıkarır, her biri değdiği yaratığa saniyede en fazla 1 kez saldırı gücünün %90'ı kadar hasar verir. (30sn bekleme)"
 msgstr "基础 (2 套，用 Q 切换):\n1) 奥术诅咒（不消耗法力护盾）：在生物之间弹跳 4 次，每次弹跳造成 80% 攻击力的伤害。(4秒冷却)\n2) 龙卷风：召唤 3 个游荡 15 秒的龙卷风，每个对触及的生物每秒最多造成一次 90% 攻击力的伤害。(30秒冷却)"
 
-#: scripts/characters.gd:267
+#: scripts/characters.gd:271
 msgid "TEMEL (Q ile değişir):\n1) Arcane Lanet: 4 kez seken büyü, sekiş başı %80 hasar.\n2) Hortum: 15sn dolaşan 3 hortum, %90 hasar."
 msgstr "基础 (用 Q 切换):\n1) 奥术诅咒：弹跳 4 次，每次 80% 伤害。\n2) 龙卷风：3 个龙卷风游荡 15 秒，90% 伤害。"
 
-#: scripts/characters.gd:281
+#: scripts/characters.gd:285
+msgid "Hortum (Set 2/2)"
+msgstr "龙卷风（套组 2/2）"
+
+#: scripts/characters.gd:286
+msgid "Meteor Patlaması (Set 2/2)"
+msgstr "流星雨（套组 2/2）"
+
+#: scripts/characters.gd:291
 msgid "Don Nova (Set 1/2)"
 msgstr "冰霜新星（套组 1/2）"
 
-#: scripts/characters.gd:283
+#: scripts/characters.gd:293
 msgid "ULTİ (2 setli - Q ile değiştirilir):\n1) Don Nova: 0.5sn durup odaklanır, sonra yavaşça yayılan buz dalgası değdiği yaratıkları 6sn boyunca %80 yavaşlatır ve saldırı gücünün %200'ü kadar hasar verir. (35sn bekleme)\n2) Meteor Patlaması: 3sn odaklanıp (yürüyebilirsin) çevrendeki yaratıkların üstüne saldırı gücünün %120'si kadar hasar veren meteorlar yağdırır. (75sn bekleme)"
 msgstr "终极 (2 套，用 Q 切换):\n1) 冰霜新星：原地站立专注 0.5 秒，随后缓慢扩散的冰波使触及的生物减速 80%，持续 6 秒，并造成 200% 攻击力的伤害。(35秒冷却)\n2) 流星雨：引导 3 秒（可以走动），向附近生物降下流星，每颗造成 120% 攻击力的伤害。(75秒冷却)"
 
-#: scripts/characters.gd:284
+#: scripts/characters.gd:294
 msgid "ULTİ (Q ile değişir):\n1) Don Nova: buz dalgası 6sn %80 yavaşlatır, %200 hasar.\n2) Meteor Patlaması: 3sn odaklanıp meteor yağdırır, %120 hasar."
 msgstr "终极 (用 Q 切换):\n1) 冰霜新星：冰波减速 80%，持续 6 秒，200% 伤害。\n2) 流星雨：引导 3 秒降下流星，120% 伤害。"
 
-#: scripts/characters.gd:295
+#: scripts/characters.gd:305
 msgid "Arcane Lanet / Hortum"
 msgstr "奥术诅咒 / 龙卷风"
 
-#: scripts/characters.gd:296
+#: scripts/characters.gd:306
 msgid "Don Nova / Meteor Patlaması"
 msgstr "冰霜新星 / 流星雨"
 
-#: scripts/characters.gd:300
+#: scripts/characters.gd:310
 msgid "Büyü Dalgası: E veya ulti yeteneğini kullandığında silahların hedefin tersine sertçe geri tepip aynı anda ateş eder - saldırı bekleme süreleri sıfırlanır ve bu atış %60 daha fazla hasar verir."
 msgstr "法术涌动：使用 E 或终极技能时，你的武器会猛地从目标处后撤并同时开火，攻击计时重置，这一轮齐射多造成 60% 伤害。"
 
-#: scripts/characters.gd:301
+#: scripts/characters.gd:311
 msgid "Büyü Dalgası: E ya da R kullanınca silahların beklemesi sıfırlanır ve hemen %60 fazla hasarla ateş ederler."
 msgstr "法术涌动：使用 E 或 R 时武器的攻击计时重置，并立即开火，多造成 60% 伤害。"
 
-#: scripts/characters.gd:321
-msgid "Kestrel"
-msgstr "凯斯特尔"
+#: scripts/characters.gd:331
+msgid "Felix"
+msgstr "菲利克斯"
 
-#: scripts/characters.gd:322
+#: scripts/characters.gd:332
 msgid "Gölge Şahin"
 msgstr "影鹰"
 
-#: scripts/characters.gd:347
+#: scripts/characters.gd:357
 msgid "Gölge Adımı"
 msgstr "暗影步"
 
-#: scripts/characters.gd:350
-msgid "YETENEK: 2 saniye odaklanıp yavaşça kaybolur, sonra 6 saniye boyunca görünmez olur ve yaratıkların içinden geçebilir. (60sn bekleme)"
-msgstr "技能: 专注 2 秒并逐渐隐去，然后隐身 6 秒并可穿过生物。(60秒冷却)"
+#: scripts/characters.gd:360
+msgid "YETENEK: 2 saniye odaklanıp yavaşça kaybolur, sonra 16 saniye boyunca görünmez olur ve yaratıkların içinden geçebilir. Görünmezken mana kalkanı saniyede %1 azalır ve yenilenmez. (60sn bekleme)"
+msgstr "技能: 专注 2 秒并逐渐隐去，然后隐身 16 秒并可穿过生物。隐身期间法力护盾每秒减少 1% 且无法恢复。(60秒冷却)"
 
-#: scripts/characters.gd:351
-msgid "YETENEK: 2sn odaklanıp kaybolur; 6sn görünmez olur ve yaratıkların içinden geçer."
-msgstr "技能: 专注 2 秒后隐去；隐身 6 秒并可穿过生物。"
+#: scripts/characters.gd:361
+msgid "YETENEK: 2sn odaklanıp kaybolur; 16sn görünmez olur, yaratıkların içinden geçer; kalkan saniyede %1 erir."
+msgstr "技能: 专注 2 秒后隐去；隐身 16 秒，可穿过生物；护盾每秒 -1%。"
 
-#: scripts/characters.gd:354
+#: scripts/characters.gd:364
 msgid "Şahin Hamlesi"
 msgstr "鹰击冲刺"
 
-#: scripts/characters.gd:357
+#: scripts/characters.gd:367
 msgid "TEMEL: Yürüdüğü yöne (8 yön) hızla hamle yapıp içinden geçtiği düşmanlara tüm silahlarının toplam hasarının %150'si kadar hasar verir. 2 yükü vardır, her yük ayrı ayrı 8sn'de yenilenir."
 msgstr "基础: 朝你行走的方向冲刺（8 个方向），对穿过的敌人造成你所有武器总伤害 150% 的伤害。有 2 次充能，每次充能独立在 8 秒内恢复。"
 
-#: scripts/characters.gd:358
+#: scripts/characters.gd:368
 msgid "TEMEL: Yürüdüğün yöne atılıp geçtiğin düşmanlara silahlarının toplam hasarının %150'sini vurur (2 yük)."
 msgstr "基础: 朝你行走的方向冲刺，对穿过的敌人造成你所有武器总伤害 150% 的伤害（2 次充能）。"
 
-#: scripts/characters.gd:367
+#: scripts/characters.gd:377
 msgid "Gölge Hücumu"
 msgstr "暗影突袭"
 
-#: scripts/characters.gd:372
+#: scripts/characters.gd:382
 msgid "ULTİ: Görüş alanındaki yaratıklara sırayla hızla çarpar, en fazla 15 kez; her çarpış saldırı gücünün %450'si kadar hasar verir (saniyede yaklaşık 4,5 çarpış). Vurulmamış yaratık kalmazsa (tek yaratık olsa bile) aynı yaratıklara tekrar saldırır. Bitince kullandığı konuma geri döner. (18sn bekleme)"
 msgstr "终极: 快速逐一撞向可见的生物，最多 15 次；每次命中造成 450% 攻击力的伤害（约每秒 4.5 次）。所有生物都被击中后（哪怕只有一只）会再次攻击同样的目标。结束后回到施放位置。(18秒冷却)"
 
-#: scripts/characters.gd:373
+#: scripts/characters.gd:383
 msgid "ULTİ: Görüşteki yaratıklara 15 kez hızla çarpar (her biri saldırı gücünün %450'si), sonra yerine döner."
 msgstr "终极: 快速撞击可见的生物 15 次（每次 450% 攻击力），然后返回原处。"
 
-#: scripts/characters.gd:375
-msgid "Bıçak Uzmanlığı: yetenek kullanımından sonraki 3 saniye boyunca garantili kritik vurur."
-msgstr "利刃精通：使用技能后 3 秒内必定暴击。"
+#: scripts/characters.gd:385
+msgid "Bıçak Uzmanlığı: her yetenek kullanımından sonraki 3 saniye boyunca +%30 kritik şansı ve +%15 hareket hızı kazanır, birimlerin içinden geçebilir."
+msgstr "利刃精通：每次使用技能后 3 秒内，暴击率 +30%、移动速度 +15%，并可穿过单位。"
 
-#: scripts/characters.gd:388
+#: scripts/characters.gd:386
+msgid "Bıçak Uzmanlığı: Yetenekten sonra 3 sn +%30 kritik, +%15 hız; birimlerin içinden geçer."
+msgstr "利刃精通：技能后 3 秒内暴击率 +30%、移速 +15%，可穿过单位。"
+
+#: scripts/characters.gd:399
 msgid "Aldric"
 msgstr "奥德里克"
 
-#: scripts/characters.gd:389
+#: scripts/characters.gd:400
 msgid "Sarsılmaz"
 msgstr "不动者"
 
-#: scripts/characters.gd:396
+#: scripts/characters.gd:407
 msgid "Kışkırtma"
 msgstr "嘲讽"
 
-#: scripts/characters.gd:398
+#: scripts/characters.gd:409
 msgid "YETENEK: 6 saniye boyunca her saniye EKSİK mana kalkanının %5'i + MAKSİMUM mana kalkanının %5'i kadar mana kalkanı yeniler. (22,5sn bekleme)"
 msgstr "技能: 6 秒内每秒恢复 5% 已损失的法力护盾 + 5% 最大法力护盾。(22.5秒冷却)"
 
-#: scripts/characters.gd:399
+#: scripts/characters.gd:410
 msgid "YETENEK: 6sn boyunca her saniye mana kalkanının %5'i + eksik kalkanının %5'i kadar yenilenir."
 msgstr "技能: 6 秒内每秒恢复 5% 法力护盾 + 5% 已损失的护盾。"
 
-#: scripts/characters.gd:402
+#: scripts/characters.gd:413
 msgid "Koruma Bariyeri"
 msgstr "守护屏障"
 
-#: scripts/characters.gd:403
-msgid "TEMEL: Yakındaki dostların etrafında 15sn boyunca dönen bir bariyer oluşturur, aldıkları hasarın %30'unu kendine yansıtır (kendi mana kalkanından geçer). Dost çok uzaklaşırsa bariyeri kaybolur. Canı %25'in altındayken yansıtmaz. (54sn bekleme)"
-msgstr "基础: 在附近友方周围生成持续 15 秒的屏障，把他们受到的 30% 伤害转移给你（通过你自己的法力护盾）。离得太远的友方会失去屏障。生命低于 25% 时不会转移伤害。(54秒冷却)"
+#: scripts/characters.gd:414
+msgid "TEMEL: Yakındaki dostların etrafında 15sn boyunca dönen bir bariyer oluşturur, aldıkları hasarın %30'unu kendine yansıtır (kendi mana kalkanından geçer). Aktifken kendin %30 daha az hasar alırsın. Dost çok uzaklaşırsa bariyeri kaybolur. Canı %25'in altındayken yansıtmaz. (54sn bekleme)"
+msgstr ""
 
-#: scripts/characters.gd:404
-msgid "TEMEL: 15sn yakındaki dostların aldığı hasarın %30'unu kendi üstüne alır."
-msgstr "基础: 15 秒内替附近友方承受其所受伤害的 30%。"
+#: scripts/characters.gd:415
+msgid "TEMEL: 15sn yakındaki dostların aldığı hasarın %30'unu kendi üstüne alır; aktifken sen %30 az hasar alırsın."
+msgstr ""
 
-#: scripts/characters.gd:412
+#: scripts/characters.gd:423
 msgid "Dirençli Duruş: Canı %40'un altına düştüğünde aldığı hasar %20 azalır."
 msgstr "坚定姿态：生命低于 40% 时受到的伤害降低 20%。"
 
-#: scripts/characters.gd:418
+#: scripts/characters.gd:429
 msgid "Koruma Baloncuğu"
 msgstr "守护气泡"
 
-#: scripts/characters.gd:419
+#: scripts/characters.gd:430
 msgid "ULTİ: Mana kalkanı bitene kadar içine düşman/mermi girmeyen koruma alanı açar (%30 menzil, mana kalkanı hasarı %92 azalır). Hareket edemez. (108sn bekleme)"
 msgstr "终极: 展开一个保护区，在你的法力护盾耗尽前任何敌人和投射物都无法进入（30% 范围，法力护盾受到的伤害降低 92%）。期间无法移动。(108秒冷却)"
 
-#: scripts/characters.gd:420
+#: scripts/characters.gd:431
 msgid "ULTİ: Mana kalkanı bitene dek düşman ve merminin giremediği bir koruma alanı açar; bu sırada hareket edemez."
 msgstr "终极: 展开敌人和投射物无法进入的保护区，直到法力护盾耗尽；期间无法移动。"
 
-#: scripts/characters.gd:435
+#: scripts/characters.gd:446
 msgid "Elara"
 msgstr "Elara"
 
-#: scripts/characters.gd:454
+#: scripts/characters.gd:465
 msgid "Gerçek Hasar"
 msgstr "真实伤害"
 
-#: scripts/characters.gd:457
-msgid "YETENEK: 6 saniye boyunca saldırı hızın, normal saldırı hızının %30'u kadar artar. (20sn bekleme)"
-msgstr "技能: 6 秒内攻击速度提高你正常攻击速度的 30%。(20秒冷却)"
+#: scripts/characters.gd:468
+msgid "YETENEK: 6 saniye boyunca saldırı hızın, normal saldırı hızının %30'u kadar artar. Basınca şarjörler anında dolar ve silahlar hemen ateşler. (20sn bekleme)"
+msgstr "技能: 6 秒内攻击速度提高你正常攻击速度的 30%。发动时弹匣瞬间装满，武器立即开火。(20秒冷却)"
 
-#: scripts/characters.gd:463
+#: scripts/characters.gd:474
 msgid "Sıvışma"
 msgstr "闪避"
 
-#: scripts/characters.gd:467
+#: scripts/characters.gd:478
 msgid "TEMEL: 3 saniye boyunca %30 hareket hızı kazandırır ve yaratıkların içinden geçebilmeni sağlar. Kalkan harcamaz. (10sn bekleme)"
 msgstr "基础: 3 秒内获得 30% 移动速度并可穿过生物。不消耗护盾。(10秒冷却)"
 
-#: scripts/characters.gd:468
+#: scripts/characters.gd:479
 msgid "TEMEL: 3sn %30 hızlanır ve yaratıkların içinden geçer."
 msgstr "基础: 3 秒内加速 30% 并可穿过生物。"
 
-#: scripts/characters.gd:471
+#: scripts/characters.gd:482
 msgid "Çift Tetik"
 msgstr "双重扳机"
 
-#: scripts/characters.gd:472
-msgid "ULTİ: 15 saniye boyunca saldırılar 2 kez tetiklenir ama %60 hasar verir. (100sn bekleme)"
-msgstr "终极: 15 秒内攻击触发两次，但只造成 60% 伤害。(100秒冷却)"
+#: scripts/characters.gd:483
+msgid "ULTİ: 15 saniye boyunca saldırılar 2 kez tetiklenir ama %70 hasar verir. Basınca şarjörler anında dolar ve silahlar hemen ateşler. (100sn bekleme)"
+msgstr "终极: 15 秒内攻击触发两次，但只造成 70% 伤害。发动时弹匣瞬间装满，武器立即开火。(100秒冷却)"
 
-#: scripts/characters.gd:474
-msgid "Seviye başına %1 saldırı hızı kazanır. (En fazla %30)"
-msgstr "每级获得 1% 攻击速度。（最多 30%）"
+#: scripts/characters.gd:485
+msgid "Seviye başına %1 saldırı hızı kazanır. (En fazla %40)"
+msgstr "每级获得 1% 攻击速度。（最多 40%）"
 
-#: scripts/characters.gd:491
+#: scripts/characters.gd:502
 msgid "Flint"
 msgstr "弗林特"
 
-#: scripts/characters.gd:492
+#: scripts/characters.gd:503
 msgid "Kara Fitil"
 msgstr "黑引信"
 
-#: scripts/characters.gd:498
+#: scripts/characters.gd:509
 msgid "Patlat"
 msgstr "引爆"
 
-#: scripts/characters.gd:502
+#: scripts/characters.gd:513
 msgid "YETENEK: Görüş alanındaki (turuncu kesik çizgili sınır) tüm saatli bombaları patlatır. (Bekleme yok, mana kalkanı harcamaz)"
 msgstr "技能: 引爆你视野内（橙色虚线边界）的所有定时炸弹。（无冷却，不消耗法力护盾）"
 
-#: scripts/characters.gd:503
+#: scripts/characters.gd:514
 msgid "YETENEK: Görüş alanındaki tüm saatli bombaları patlatır."
 msgstr "技能: 引爆视野内的所有定时炸弹。"
 
-#: scripts/characters.gd:506
+#: scripts/characters.gd:517
 msgid "Saatli Bomba"
 msgstr "定时炸弹"
 
-#: scripts/characters.gd:509
+#: scripts/characters.gd:520
 msgid "TEMEL: Bulunduğu konuma saatli bomba bırakır (3 yük, yük başına 7sn yenilenir, yerde aynı anda en fazla 6 bomba olabilir). Patladığında 32 + saldırı gücünün %100'ü kadar hasar verir."
 msgstr "基础: 在你的位置放下一枚定时炸弹（3 次充能，每次 7 秒恢复，地上同时最多 6 枚）。爆炸时造成 32 + 100% 攻击力的伤害。"
 
-#: scripts/characters.gd:510
+#: scripts/characters.gd:521
 msgid "TEMEL: Yere saatli bomba bırakır (3 yük); patlayınca 32 + saldırı gücünün %100'ü kadar hasar verir."
 msgstr "基础: 放下一枚定时炸弹（3 次充能）；爆炸时造成 32 + 100% 攻击力的伤害。"
 
-#: scripts/characters.gd:521
+#: scripts/characters.gd:532
 msgid "Bombardıman"
 msgstr "轰炸"
 
-#: scripts/characters.gd:523
+#: scripts/characters.gd:534
 msgid "ULTİ: Bulunduğu noktadaki geniş bir alanı 8 saniye boyunca bombardımana tutar (alan yerinde kalır), her saniye saldırı gücünün %110'u kadar hasar verir. (90sn bekleme)"
 msgstr "终极: 对你位置周围的大片区域轰炸 8 秒（区域固定不动），每秒造成 110% 攻击力的伤害。(90秒冷却)"
 
-#: scripts/characters.gd:524
+#: scripts/characters.gd:535
 msgid "ULTİ: Bulunduğu yeri 8sn bombardımana tutar, saniyede saldırı gücünün %110'u kadar hasar."
 msgstr "终极: 对所在位置轰炸 8 秒，每秒造成 110% 攻击力的伤害。"
 
-#: scripts/characters.gd:533
+#: scripts/characters.gd:544
 msgid "Altın Avcısı: Her öldürmede 1 altın kazanırsın. Cüzdanındaki her 30 altın için +1 saldırı gücü kazanırsın (güncel altınına göre hesaplanır, altın harcayınca düşer)."
 msgstr "淘金者：每次击杀获得 1 金币。钱包里每有 30 金币获得 +1 攻击力（按当前金币计算；花掉会降低）。"
 
-#: scripts/characters.gd:534
+#: scripts/characters.gd:545
 msgid "Altın Avcısı: Her öldürme 1 altın verir; cüzdanındaki her 30 altın +1 saldırı gücü demektir."
 msgstr "淘金者：每次击杀获得 1 金币；钱包里每有 30 金币获得 +1 攻击力。"
 
-#: scripts/characters.gd:561
+#: scripts/characters.gd:572
 msgid "Seraphine"
 msgstr "瑟拉芬"
 
-#: scripts/characters.gd:562
+#: scripts/characters.gd:573
 msgid "Işık Kanadı"
 msgstr "光之翼"
 
-#: scripts/characters.gd:576
+#: scripts/characters.gd:587
 msgid "Can Basma"
 msgstr "治愈涌流"
 
-#: scripts/characters.gd:580
+#: scripts/characters.gd:591
 msgid "YETENEK: Anında %15 can yeniler, sonraki 6sn boyunca saniyede %1 can + saldırı gücünün %30'u kadar can yeniler (kendine+müttefiğe). (26sn bekleme)"
 msgstr "技能: 立即恢复 15% 生命，之后 6 秒内每秒恢复 1% 生命 + 30% 攻击力（自己 + 友方）。(26秒冷却)"
 
-#: scripts/characters.gd:581
+#: scripts/characters.gd:592
 msgid "YETENEK: Kendine ve dostlara anında %15 can verir, ardından 6sn can yeniler."
 msgstr "技能: 立即为自己和友方恢复 15% 生命，之后 6 秒内持续恢复生命。"
 
-#: scripts/characters.gd:587
+#: scripts/characters.gd:598
 msgid "Kalkan Yenileme"
 msgstr "护盾更新"
 
-#: scripts/characters.gd:591
+#: scripts/characters.gd:602
 msgid "TEMEL: 6 saniye boyunca saniyede %1 mana kalkanı + saldırı gücünün %40'ı kadar mana kalkanı yeniler (kendine+müttefiğe). (17.25sn bekleme)"
 msgstr "基础: 6 秒内每秒恢复 1% 法力护盾 + 相当于 40% 攻击力的法力护盾（自己 + 友方）。(17.25秒冷却)"
 
-#: scripts/characters.gd:592
+#: scripts/characters.gd:603
 msgid "TEMEL: 6sn boyunca kendine ve dostlara mana kalkanı yeniler."
 msgstr "基础: 6 秒内为自己和友方恢复法力护盾。"
 
-#: scripts/characters.gd:600
+#: scripts/characters.gd:611
 msgid "Kutsal Korku"
 msgstr "神圣恐惧"
 
-#: scripts/characters.gd:603
+#: scripts/characters.gd:614
 msgid "ULTİ: 2 saniyeliğine kanatlanıp havalanır (bu sırada hareket edemez) ve parlayarak etrafındaki tüm yaratıkları geri itip 5 saniye boyunca korkutur (bossları uzağa iter ve 5 saniye %80 yavaşlatır). Kullandığı an kendisine ve etrafındaki dostlara saldırı gücünün %100'ü kadar can ve mana kalkanı yeniler. (120sn bekleme)"
 msgstr "终极: 展开双翼升空 2 秒（期间无法移动），随后迸发光芒，击退附近所有生物并使其恐惧 5 秒（首领被远远推开并减速 80%，持续 5 秒）。施放时你和附近友方恢复相当于 100% 攻击力的生命和法力护盾。(120秒冷却)"
 
-#: scripts/characters.gd:604
+#: scripts/characters.gd:615
 msgid "ULTİ: Havalanıp etrafındaki yaratıkları geri iter ve 5sn korkutur; dostlarına can ve mana kalkanı verir."
 msgstr "终极: 升空，击退附近的生物并使其恐惧 5 秒；为友方恢复生命和法力护盾。"
 
-#: scripts/characters.gd:613
+#: scripts/characters.gd:624
 msgid "Kendisinin ve yakındaki takım arkadaşlarının mana kalkanını saniyede saldırı gücünün %2'si kadar yeniler."
 msgstr "每秒为你和附近队友恢复相当于 2% 攻击力的法力护盾。"
 
-#: scripts/characters.gd:636
-msgid "Corvina"
-msgstr "科尔维娜"
+#: scripts/characters.gd:647
+msgid "Morgana"
+msgstr "摩根娜"
 
-#: scripts/characters.gd:637
+#: scripts/characters.gd:648
 msgid "Kemik Kraliçesi"
 msgstr "骸骨女王"
 
-#: scripts/characters.gd:672
+#: scripts/characters.gd:683
 msgid "Kemik Savaşçısı"
 msgstr "骸骨战士"
 
-#: scripts/characters.gd:673
+#: scripts/characters.gd:684
 msgid "YETENEK: 10 Ruh tüketerek yanında savaşan bir iskelet savaşçı çağırır: canı saldırı gücünün 6 katı + 60, mana kalkanı saldırı gücünün 2 katı, her vuruşu saldırı gücünün %40'ı (saldırı hızı bonusunun yarısı kadar hızlanır). 30sn yaşar, en fazla 5 savaşçı. Her Q evrimi rütbesini yükseltir: Zırhlı (1. evrim, vuruşların %20'sini kalkanla engeller), Yüzbaşı (3. evrim, önündeki yaydaki herkese vurur, %30 engeller). Ruh yetmezse çağrılamaz. (3sn bekleme)"
 msgstr "技能: 消耗 10 个灵魂召唤一名在你身旁作战的骷髅战士：生命为 6 倍攻击力 + 60，法力护盾为 2 倍攻击力，每击造成 40% 攻击力的伤害（获得你攻击速度加成的一半）。存活 30 秒，最多 5 名战士。每次 Q 进化都会提升其军衔：重甲兵（第 1 次进化，用盾牌格挡 20% 的攻击），队长（第 3 次进化，攻击前方弧形范围内的所有敌人，格挡 30%）。灵魂不足时无法施放。(3秒冷却)"
 
-#: scripts/characters.gd:674
+#: scripts/characters.gd:685
 msgid "YETENEK: 10 Ruh harcayıp 30sn savaşan bir iskelet savaşçı çağırır (en fazla 5)."
 msgstr "技能: 消耗 10 个灵魂召唤一名作战 30 秒的骷髅战士（最多 5 名）。"
 
-#: scripts/characters.gd:679
+#: scripts/characters.gd:690
 msgid "Kemik Okçusu"
 msgstr "骸骨弓手"
 
-#: scripts/characters.gd:680
+#: scripts/characters.gd:691
 msgid "YETENEK: 6 Ruh tüketerek uzaktan ok atan bir iskelet okçu çağırır: canı saldırı gücünün 3 katı + 30, mana kalkanı saldırı gücü kadar, her oku saldırı gücünün %30'u, menzil 280 birim (saldırı hızı bonusunun yarısı kadar hızlanır). 30sn yaşar, en fazla 5 okçu. 2. E evriminde Hayalet Okçu olur: oku ilk düşmanı delip arkasındakine de vurur. Ruh yetmezse çağrılamaz. (0.2sn bekleme)"
 msgstr "技能: 消耗 6 个灵魂召唤一名远程射箭的骷髅弓手：生命为 3 倍攻击力 + 30，法力护盾等于攻击力，每支箭造成 30% 攻击力的伤害，射程 280 单位（获得你攻击速度加成的一半）。存活 30 秒，最多 5 名弓手。第 2 次 E 进化时变为幽灵弓手：箭矢会贯穿第一个敌人并命中其身后的敌人。灵魂不足时无法施放。(0.2秒冷却)"
 
-#: scripts/characters.gd:681
+#: scripts/characters.gd:692
 msgid "YETENEK: 6 Ruh harcayıp 30sn uzaktan ok atan bir iskelet okçu çağırır (en fazla 5)."
 msgstr "技能: 消耗 6 个灵魂召唤一名远程射箭 30 秒的骷髅弓手（最多 5 名）。"
 
-#: scripts/characters.gd:687
+#: scripts/characters.gd:698
 msgid "Ölüler Ordusu"
 msgstr "亡者大军"
 
-#: scripts/characters.gd:688
+#: scripts/characters.gd:699
 msgid "ULTİ: Etrafında 12 iskelet asker yerden çıkar (1 Yüzbaşı, 3 Zırhlı, 8 Er) ve 20 saniye savaşıp dağılır. Her askerin canı saldırı gücünün 4 katı + 40, vuruşu saldırı gücünün %25'i. Ruh harcamaz, savaşçı ve okçu sınırına sayılmaz. (60sn bekleme)"
 msgstr "终极: 你周围的地面升起 12 名骷髅士兵（1 名队长、3 名重甲兵、8 名列兵），战斗 20 秒后消散。每名士兵的生命为 4 倍攻击力 + 40，每击造成 25% 攻击力的伤害。不消耗灵魂，也不计入战士和弓手上限。(60秒冷却)"
 
-#: scripts/characters.gd:689
+#: scripts/characters.gd:700
 msgid "ULTİ: Etrafında yerden 12 iskelet asker çıkar ve 20sn savaşır. Ruh harcamaz."
 msgstr "终极: 你周围的地面升起 12 名骷髅士兵，战斗 20 秒。不消耗灵魂。"
 
-#: scripts/characters.gd:691
+#: scripts/characters.gd:702
 msgid "Etrafta ölen her düşman 1 ruh biriktirir (bosslar 5 ruh). Biriken ruh sayısı pasif ikonunun üstünde görünür."
 msgstr "附近每有一个敌人死亡就储存 1 个灵魂（首领给 5 个）。灵魂数量显示在被动图标上。"
 
-#: scripts/characters.gd:692
+#: scripts/characters.gd:703
 msgid "Ölen her düşman 1 ruh verir (bosslar 5); ruhlar iskelet çağırmaya harcanır."
 msgstr "每个敌人死亡给予 1 个灵魂（首领给 5 个）；灵魂用于召唤骷髅。"
 
-#: scripts/characters.gd:707
+#: scripts/characters.gd:718
 msgid "Ulric"
 msgstr "乌尔里克"
 
-#: scripts/characters.gd:708
+#: scripts/characters.gd:719
 msgid "Taşların Sesi"
 msgstr "石之声"
 
-#: scripts/characters.gd:727
+#: scripts/characters.gd:738
 msgid "Saldırı Totemi"
 msgstr "攻击图腾"
 
-#: scripts/characters.gd:728
-msgid "YETENEK: Bulunduğun konuma bir totem diker. Totem 30sn boyunca düzenli olarak en yakın düşmana ateş eder (saldırı gücü ve saldırı hızı senin statlarının %150'si kadardır). 2 yük birikebilir, her yük ayrı ayrı yenilenir. (yük başına 20sn bekleme)"
-msgstr "技能: 在你的位置放置一个图腾。30 秒内持续射击最近的敌人（攻击力和攻击速度为你的 150%）。最多储存 2 次充能，每次充能独立恢复。(每次充能20秒冷却)"
+#: scripts/characters.gd:739
+msgid "YETENEK: Bulunduğun konuma bir totem diker. Totem 30sn boyunca düzenli olarak en yakın düşmana ateş eder (saldırı gücü ve saldırı hızı senin statlarının %100'ü kadardır). 2 yük birikebilir, her yük ayrı ayrı yenilenir. (yük başına 20sn bekleme)"
+msgstr ""
 
-#: scripts/characters.gd:729
+#: scripts/characters.gd:740
 msgid "YETENEK: 30sn en yakın düşmana ateş eden bir saldırı totemi diker (2 yük)."
 msgstr "技能: 放置一个攻击图腾，30 秒内射击最近的敌人（2 次充能）。"
 
-#: scripts/characters.gd:732
+#: scripts/characters.gd:743
 msgid "Kalkan Totemi"
 msgstr "护盾图腾"
 
-#: scripts/characters.gd:733
+#: scripts/characters.gd:744
 msgid "TEMEL (mana kalkanı harcamaz): Bulunduğun konuma bir totem diker. Totem 30sn boyunca her saniye etrafındaki müttefiklere (ve sana) kendi mana kalkanının %0.5'i + saldırı gücünün %7'si kadar mana kalkanı yeniler ve etrafına bir alan açar - alanda duran düşmanlar her saniye saldırı gücünün %20'si kadar hasar alır. (45sn bekleme)"
 msgstr "基础 (不消耗法力护盾): 在你的位置放置一个图腾。30 秒内每秒为附近友方（和你）恢复其自身 0.5% 的法力护盾 + 相当于 7% 攻击力的法力护盾，并投射一个区域：区域内的敌人每秒受到 20% 攻击力的伤害。(45秒冷却)"
 
-#: scripts/characters.gd:734
+#: scripts/characters.gd:745
 msgid "TEMEL: 30sn dostlara mana kalkanı yenileyen, alanındaki düşmanlara hasar veren bir totem diker."
 msgstr "基础: 放置一个持续 30 秒的图腾，为友方恢复法力护盾并伤害区域内的敌人。"
 
-#: scripts/characters.gd:741
+#: scripts/characters.gd:752
 msgid "Elemental Golem"
 msgstr "Elemental Golem"
 
-#: scripts/characters.gd:742
+#: scripts/characters.gd:753
 msgid "ULTİ: 20sn boyunca dev bir elemental goleme dönüşür. Yakınında yaratık varsa saldırı hızına bağlı olarak düzenli aralıklarla yere alan hasarı veren darbeler indirir (yakın mesafe, her darbe saldırı gücünün %120'si kadar hasar verir, kritik vurabilir). Form boyunca aldığın hasar %40 azalır, yeteneklerin mana kalkanı harcamaz, silahlar gövdeye çekilir ve Q ile E değişir: Q - Sarsıcı Darbe, E - Golem Sıçrayışı. (90sn bekleme)"
 msgstr "终极: 化身巨型元素魔像 20 秒。附近有生物时，按攻击速度的节奏猛击地面造成范围伤害（近距离，每次猛击造成 120% 攻击力的伤害，可暴击）。变身期间受到的伤害降低 40%，技能不消耗法力护盾，武器收起，Q 和 E 改变：Q - 地震猛击，E - 魔像跳跃。(90秒冷却)"
 
-#: scripts/characters.gd:743
+#: scripts/characters.gd:754
 msgid "ULTİ: 20sn dev bir golem olursun: yakındakilere darbe indirir, %40 az hasar alırsın; Q ve E değişir."
 msgstr "终极: 化身巨型魔像 20 秒：猛击附近的敌人，受到的伤害降低 40%；Q 和 E 改变。"
 
-#: scripts/characters.gd:745
+#: scripts/characters.gd:756
 msgid "Sarsıcı Darbe"
 msgstr "地震猛击"
 
-#: scripts/characters.gd:746
+#: scripts/characters.gd:757
 msgid "GOLEM FORMU (mana kalkanı harcamaz): Yere sert bir darbe indirerek etraftaki yaratıkları 1 saniye sersemletir ve saldırı gücünün %250'si kadar hasar verir (bosslar sersemlemez). (3sn bekleme)"
 msgstr "魔像形态 (不消耗法力护盾): 猛击地面，使附近生物眩晕 1 秒并造成 250% 攻击力的伤害（首领不会被眩晕）。(3秒冷却)"
 
-#: scripts/characters.gd:747
+#: scripts/characters.gd:758
 msgid "GOLEM FORMU: Yere vurup etraftakileri 1sn sersemletir, saldırı gücünün %250'si kadar hasar verir."
 msgstr "魔像形态: 猛击地面，使附近生物眩晕 1 秒并造成 250% 攻击力的伤害。"
 
-#: scripts/characters.gd:749
+#: scripts/characters.gd:760
 msgid "Golem Sıçrayışı"
 msgstr "魔像跳跃"
 
-#: scripts/characters.gd:750
+#: scripts/characters.gd:761
 msgid "GOLEM FORMU (mana kalkanı harcamaz): Zıplayıp ileri doğru atlar; düştüğü yerdeki yaratıkları birbirine çeker ve saldırı gücünün %150'si kadar hasar verir. (8sn bekleme)"
 msgstr "魔像形态 (不消耗法力护盾): 向前跳跃；落地时把附近的生物聚到一起并造成 150% 攻击力的伤害。(8秒冷却)"
 
-#: scripts/characters.gd:751
+#: scripts/characters.gd:762
 msgid "GOLEM FORMU: İleri sıçrar; düştüğü yerdeki yaratıkları toplayıp saldırı gücünün %150'si kadar hasar verir."
 msgstr "魔像形态: 向前跳跃；落地时把生物聚到一起并造成 150% 攻击力的伤害。"
 
-#: scripts/characters.gd:753
+#: scripts/characters.gd:764
 msgid "Totem Auraları: totemlerine yakın müttefiklerin düşmanlara verdiği hasar, düşmana 3sn boyunca her saniye o müttefiğin saldırı gücünün %10'u kadar yakma hasarı bırakır."
 msgstr "图腾光环：友方在你的图腾附近造成的伤害会在敌人身上留下灼烧，3 秒内每秒造成该友方 10% 攻击力的伤害。"
 
-#: scripts/characters.gd:754
+#: scripts/characters.gd:765
 msgid "Totem Auraları: Totemlerinin yakınındaki dostların vuruşları düşmanı 3sn yakar."
 msgstr "图腾光环：在你的图腾附近的友方攻击会灼烧敌人 3 秒。"
 
-#: scripts/characters.gd:770
-msgid "Nox"
-msgstr "诺克斯"
+#: scripts/characters.gd:781
+msgid "Damian"
+msgstr "达米安"
 
-#: scripts/characters.gd:771
+#: scripts/characters.gd:782
 msgid "Gece Yavrusu"
 msgstr "夜之子"
 
-#: scripts/characters.gd:779
+#: scripts/characters.gd:790
 msgid "Kan Emme"
 msgstr "吸血"
 
-#: scripts/characters.gd:780
-msgid "YETENEK: Yakınındaki en yakın 4 düşmanın kanını emip kendine çeker, her birine saldırı gücünün %130'u kadar hasar verir. (6sn bekleme)"
-msgstr "技能: 吸取最近 4 个敌人的血液，各造成 130% 攻击力的伤害。(6秒冷却)"
+#: scripts/characters.gd:791
+msgid "YETENEK: Yakınındaki en yakın 4 düşmanın kanını emip kendine çeker, her birine saldırı gücünün %130'u kadar hasar verir. Her kullanımda maksimum canın kalıcı olarak 1 artar. (6sn bekleme)"
+msgstr "技能: 吸取最近 4 个敌人的血液，各造成 130% 攻击力的伤害。每次使用，最大生命永久提高 1。(6秒冷却)"
 
-#: scripts/characters.gd:781
-msgid "YETENEK: En yakın 4 düşmanın kanını emer, her birine saldırı gücünün %130'u kadar hasar verir."
-msgstr "技能: 吸取最近 4 个敌人的血液，各造成 130% 攻击力的伤害。"
+#: scripts/characters.gd:792
+msgid "YETENEK: En yakın 4 düşmanın kanını emer, her birine saldırı gücünün %130'u kadar hasar verir. Her kullanım kalıcı +1 maksimum can verir."
+msgstr "技能: 吸取最近 4 个敌人的血液，各造成 130% 攻击力的伤害。每次使用永久 +1 最大生命。"
 
-#: scripts/characters.gd:784
+#: scripts/characters.gd:795
 msgid "Yarasa Formu"
 msgstr "蝙蝠形态"
 
-#: scripts/characters.gd:785
+#: scripts/characters.gd:796
 msgid "TEMEL (maksimum canının %4'ünü harcar): 5sn boyunca büyük bir yarasaya dönüşür - %30 hareket hızı kazanır, yaratıkların içinden geçebilir ve temas ettiği her yaratığa saldırı gücünün %80'i kadar hasar verir. Bu esnada silahlarını kullanamaz: silahlar karakterin içine çekilip kaybolur, form bitince geri çıkar. E'ye tekrar basarak süre dolmadan normal forma dönebilirsin (bekleme o an başlar). (22sn bekleme)"
 msgstr "基础 (消耗 4% 最大生命): 变成一只大蝙蝠 5 秒，获得 30% 移动速度，穿过生物，对触及的每个生物造成 80% 攻击力的伤害。期间无法使用武器：武器收起，形态结束后恢复。再次按 E 可提前恢复原形（冷却从那时开始）。(22秒冷却)"
 
-#: scripts/characters.gd:786
+#: scripts/characters.gd:797
 msgid "TEMEL (%4 can harcar): 5sn yarasa olur: hızlanır, yaratıkların içinden geçer ve değdiğine hasar verir."
 msgstr "基础 (消耗 4% 生命): 变成蝙蝠 5 秒：加速，穿过生物，并伤害触及的目标。"
 
-#: scripts/characters.gd:789
+#: scripts/characters.gd:800
 msgid "Kan Yarasaları"
 msgstr "血蝠"
 
-#: scripts/characters.gd:790
-msgid "ULTİ (BASILIP KAPATILABİLİR): Açıkken her saniye maksimum canının %2,5'ini harcar. Yakınındaki yaratıklara 3 küçük yarasa gönderir; yarasalar vurup saldırı gücünün %60'ı kadar hasar verir ve sana geri döner (hızları saldırı hızınla artar). Yarasalar her döndüğünde saldırı gücünün %4'ü kadar can yenilenir."
-msgstr "终极 (开关): 开启期间每秒消耗 2.5% 最大生命。放出 3 只小蝙蝠飞向附近的生物，造成 60% 攻击力的伤害后飞回你身边（攻击速度越快越快）。每有一只蝙蝠返回，你恢复相当于 4% 攻击力的生命。"
+#: scripts/characters.gd:801
+msgid "ULTİ: 20sn boyunca aktif kalır, elle kapatılamaz. Yakınındaki yaratıklara 3 küçük yarasa gönderir; yarasalar vurup saldırı gücünün %60'ı kadar hasar verir ve sana geri döner (hızları saldırı hızınla artar). Yarasalar her döndüğünde saldırı gücünün %4'ü kadar can yenilenir. (90sn bekleme)"
+msgstr "终极: 持续20秒，无法手动关闭。向附近的怪物放出3只小蝙蝠，造成攻击力60%的伤害后飞回你身边（飞行速度随攻击速度提升）。蝙蝠每次返回时恢复攻击力4%的生命值。(90秒冷却)"
 
-#: scripts/characters.gd:791
-msgid "ULTİ (AÇ/KAPA): Açıkken saniyede canının %2,5'ini harcar; 3 yarasa yaratıklara saldırır, dönüşte seni iyileştirir."
-msgstr "终极 (开关): 开启期间每秒消耗 2.5% 生命；3 只蝙蝠攻击生物，返回时为你恢复生命。"
+#: scripts/characters.gd:802
+msgid "ULTİ: 20sn boyunca 3 yarasa yaratıklara saldırır, dönüşte seni iyileştirir."
+msgstr "终极: 20秒内3只蝙蝠攻击怪物，返回时为你治疗。"
 
-#: scripts/characters.gd:793
+#: scripts/characters.gd:804
 msgid "Kan Emme: %1 can emme kazanır (verdiği hasarın %1'i kadar can yenilenir) ve her 1 saldırı gücü için 1 maksimum can kazanır."
 msgstr "吸血：每点攻击力获得 1% 生命汲取（恢复造成伤害的 1%）和 1 点最大生命。"
 
-#: scripts/characters.gd:794
+#: scripts/characters.gd:805
 msgid "Kan Emme: %1 can emme kazanır; her 1 saldırı gücü 1 maksimum can verir."
 msgstr "吸血：获得 1% 生命汲取；每 1 点攻击力提供 1 点最大生命。"
 
-#: scripts/characters.gd:829
+#: scripts/characters.gd:840
 msgid "Hadime"
 msgstr "Hadime"
 
-#: scripts/characters.gd:831
+#: scripts/characters.gd:842
 msgid "Lanet Kitabı"
 msgstr "诅咒之书"
 
-#: scripts/characters.gd:832
+#: scripts/characters.gd:843
 msgid "YETENEK (AÇ/KAPA): Kitabını okuyarak odaklanır; hafifçe havaya süzülür, birimlerin içinden geçebilir ve %30 yavaş hareket eder. Saniyede bir kitaptan yukarı 3 lanet birden fırlar, etraftaki farklı yaratıklara düşer ve her biri saldırı gücünün %110'u kadar hasar verir. Açık kaldığı sürece her saniye temel yetenek mana kalkanı bedelinin yarısı kadar mana kalkanı harcar. Tekrar basınca (ya da mana kalkanı yetmeyince) kapanır ve 8sn bekleme süresine girer."
 msgstr "技能 (开关): 专心读书；微微漂浮，可穿过单位，移动速度降低 30%。每秒从书中飞出 3 道诅咒，落在不同的附近生物身上，各造成 110% 攻击力的伤害。开启期间每秒消耗基础技能法力护盾消耗的一半。再次按下（或法力护盾耗尽）即停止，随后进入 8 秒冷却。"
 
-#: scripts/characters.gd:833
+#: scripts/characters.gd:844
 msgid "YETENEK (AÇ/KAPA): Kitabını okurken süzülür ve saniyede 3 lanet fırlatır (her biri saldırı gücünün %110'u). Mana kalkanı harcar."
 msgstr "技能 (开关): 读书时漂浮，每秒放出 3 道诅咒（各 110% 攻击力）。消耗法力护盾。"
 
-#: scripts/characters.gd:838
+#: scripts/characters.gd:849
 msgid "Lanet Çukuru"
 msgstr "诅咒深坑"
 
-#: scripts/characters.gd:839
+#: scripts/characters.gd:850
 msgid "TEMEL: Bulunduğu yerde zemini çökertip 6 saniye süren lanetli bir çukur açar. Çukur yakınındaki yaratıkları hafifçe içine doğru çeker ve her saniye saldırı gücünün %80'i kadar hasar verir (bosslar çekilmez). Lanet Kitabı basılıyken de kullanılabilir. (18sn bekleme)"
 msgstr "基础: 使你所在位置的地面塌陷，形成一个持续 6 秒的诅咒深坑。它会缓缓吸引附近的生物，每秒造成 80% 攻击力的伤害（首领不会被吸引）。诅咒之书开启时也可使用。(18秒冷却)"
 
-#: scripts/characters.gd:840
+#: scripts/characters.gd:851
 msgid "TEMEL: 6sn süren, yaratıkları içine çeken ve saniyede saldırı gücünün %80'i kadar hasar veren bir çukur açar."
 msgstr "基础: 打开一个持续 6 秒的深坑，吸引生物并每秒造成 80% 攻击力的伤害。"
 
-#: scripts/characters.gd:843
+#: scripts/characters.gd:854
 msgid "Karabasan"
 msgstr "梦魇"
 
-#: scripts/characters.gd:844
+#: scripts/characters.gd:855
 msgid "ULTİ: 12 saniye boyunca korkutucu karanlık Karabasan formuna bürünür. Yakınına yaklaşan tüm yaratıklar 1 saniyeliğine korkar, yakınındaki yaratıklar her saniye saldırı gücünün %80'i kadar hasar alır (bosslar korkmaz). (100sn bekleme)"
 msgstr "终极: 化为可怕的黑暗梦魇形态 12 秒。靠近的生物会恐惧 1 秒，附近的生物每秒受到 80% 攻击力的伤害（首领不会恐惧）。(100秒冷却)"
 
-#: scripts/characters.gd:845
+#: scripts/characters.gd:856
 msgid "ULTİ: 12sn Karabasan formuna girer: yaklaşan yaratıkları korkutur, yakınındakilere saniyede saldırı gücünün %80'i kadar hasar verir."
 msgstr "终极: 化为梦魇形态 12 秒：使靠近的生物恐惧，每秒对附近生物造成 80% 攻击力的伤害。"
 
-#: scripts/characters.gd:847
+#: scripts/characters.gd:858
 msgid "Ruh Göçü: Yere düştüğünde 2 saniye sonra ruhu bedeninden ayrılır ve yarı saydam bir hayalet olarak ayağa kalkar; bedeni yerde kalır. Hayaletken yaratıklar onu görmezden gelir, sadece yetenekleriyle %80 daha az hasar vererek savaşabilir; hiçbir şey toplayamaz, kimseyi diriltemez, silah kullanamaz, dükkan ve görevlerle etkileşemez. Arkadaşları bedenini diriltince hayalet bedenine döner (tek oyunculuda 20 saniye sonra kendiliğinden)."
 msgstr "灵魂迁移：倒地 2 秒后，灵魂离开身体，化为半透明的幽灵升起；身体留在地上。幽灵状态下生物会无视你，你只能用技能战斗，伤害降低 80%；不能拾取任何东西、复活他人、使用武器，也不能与商店和任务互动。朋友复活你的身体后，幽灵回到身体里（单人模式下 20 秒后自动复活）。"
 
-#: scripts/characters.gd:848
+#: scripts/characters.gd:859
 msgid "Ruh Göçü: Yere düşünce hayalet olarak kalkar; yaratıklar seni görmez, yalnız yeteneklerinle (%80 az hasar) savaşırsın."
 msgstr "灵魂迁移：倒地后化为幽灵升起；生物会无视你，你只能用技能战斗（伤害降低 80%）。"
 
-#: scripts/characters.gd:864
+#: scripts/characters.gd:875
 msgid "Hazel"
 msgstr "黑兹尔"
 
-#: scripts/characters.gd:865
+#: scripts/characters.gd:876
 msgid "Kazan Anası"
 msgstr "坩埚之母"
 
-#: scripts/characters.gd:867
+#: scripts/characters.gd:878
 msgid "Zehirli Duman"
 msgstr "毒烟"
 
-#: scripts/characters.gd:868
+#: scripts/characters.gd:879
 msgid "YETENEK (AÇ/KAPA): Arkasında uçan zehir şişesi dumanını yere döker; bulut 6 saniye yerde kalır. Dumana değen yaratıklar her saniye saldırı gücünün %120'si kadar hasar alır. Açık kaldığı sürece her saniye azami mana kalkanın %0,5'i + 5 mana kalkanı harcar. Tekrar basınca (ya da mana kalkanı yetmeyince) kapanır ve 8sn bekleme süresine girer."
 msgstr "技能 (开关): 漂浮在你身后的毒药瓶向地面倾倒毒烟；每团烟雾持续 6 秒。接触烟雾的生物每秒受到 120% 攻击力的伤害。开启期间每秒消耗 0.5% 最大法力护盾 + 5 点法力护盾。再次按下（或法力护盾耗尽）即停止，随后进入 8 秒冷却。"
 
-#: scripts/characters.gd:869
+#: scripts/characters.gd:880
 msgid "YETENEK (AÇ/KAPA): Arkasına zehirli duman döker; değen yaratıklar saniyede saldırı gücünün %120'si kadar hasar alır. Mana kalkanı harcar."
 msgstr "技能 (开关): 在身后倾倒毒烟；接触烟雾的生物每秒受到 120% 攻击力的伤害。消耗法力护盾。"
 
-#: scripts/characters.gd:872
+#: scripts/characters.gd:883
 msgid "Uçan Süpürge"
 msgstr "飞天扫帚"
 
-#: scripts/characters.gd:873
+#: scripts/characters.gd:884
 msgid "TEMEL: Süpürgesine atlar; 8 saniye boyunca %20 hareket hızı kazanır ve her saniye saldırı gücünün %10'u kadar can ve mana kalkanı yeniler. Değdiği takım arkadaşları da süpürgeye biner: aynı bonusları kazanır, silah ve yetenek kullanabilir, ilk 1 saniyeden sonra hareket ederek inebilirler. Süpürgeyi yalnızca Hazel sürer. (20sn bekleme)"
 msgstr "基础: 骑上扫帚；8 秒内获得 20% 移动速度，并每秒恢复相当于 10% 攻击力的生命和法力护盾。她碰到的队友也会坐上来：获得相同加成，可以使用武器和技能，第一秒后移动即可下来。只有黑兹尔能操控方向。(20秒冷却)"
 
-#: scripts/characters.gd:874
+#: scripts/characters.gd:885
 msgid "TEMEL: 8sn süpürgeyle uçar: %20 hız, can ve mana kalkanı yenilemesi; değdiği dostlar da biner."
 msgstr "基础: 骑扫帚飞行 8 秒：20% 速度，恢复生命和法力护盾；碰到的队友也会坐上来。"
 
-#: scripts/characters.gd:877
+#: scripts/characters.gd:888
 msgid "İksir Çantası"
 msgstr "药水包"
 
-#: scripts/characters.gd:878
+#: scripts/characters.gd:889
 msgid "ULTİ: 5 yükü vardır (yük başına 8sn bekleme). Her yük rastgele bir iksir fırlatır - sıradaki iksir ikonda görünür. Şişe kırıldığı yerde 6 saniyelik bir alan açar: Delilik (yaratıklar 4sn birbirine saldırır), Don (2sn dondurur, %100 saldırı gücü hasar), Patlama (alan açmaz, %200 hasar), Şifa (üstündeki müttefikler saniyede saldırı gücünün %20'si kadar can yeniler), Korku (2sn korkutur, %100 hasar), Kalkan (üstündeki müttefikler saniyede saldırı gücünün %25'i kadar mana kalkanı yeniler). Saldırı iksirleri en kalabalık yaratık kümesine, şifa canı, kalkan iksiri mana kalkanı en az müttefike atılır."
 msgstr "终极: 有 5 次充能（每次充能 8 秒冷却）。每次投掷一瓶随机药水，下一瓶显示在图标上。药瓶碎裂处会形成持续 6 秒的区域：疯狂（生物互相攻击 4 秒）、冰霜（冻结 2 秒，100% 攻击力伤害）、爆炸（无区域，200% 伤害）、治疗（站在上面的友方每秒恢复相当于 20% 攻击力的生命）、恐惧（恐惧 2 秒，100% 伤害）、护盾（站在上面的友方每秒恢复相当于 25% 攻击力的法力护盾）。进攻型药水瞄准最密集的生物群；治疗给生命最少的友方，护盾给法力护盾最少的友方。"
 
-#: scripts/characters.gd:879
+#: scripts/characters.gd:890
 msgid "ULTİ: 5 yüklü rastgele iksir fırlatır: Delilik, Don, Patlama, Şifa, Korku ya da Kalkan."
 msgstr "终极: 投掷随机药水（5 次充能）：疯狂、冰霜、爆炸、治疗、恐惧或护盾。"
 
-#: scripts/characters.gd:881
+#: scripts/characters.gd:892
 msgid "Şans Tılsımı: Eksik her %5 canı için 1 şans kazanır."
 msgstr "幸运符：每损失 5% 生命获得 1 点幸运。"
 
-#: scripts/characters.gd:1021
+#: scripts/characters.gd:1061
 msgid "ch:%d"
 msgstr "ch:%d"
 
@@ -2165,67 +2177,67 @@ msgstr "传说栏已满"
 msgid "yer yok"
 msgstr "没有空位"
 
-#: scripts/chest_menu.gd:1027
+#: scripts/chest_menu.gd:1029
 msgid "PARÇA"
 msgstr "部件"
 
-#: scripts/chest_menu.gd:1027
+#: scripts/chest_menu.gd:1029
 msgid "EPİK"
 msgstr "史诗"
 
-#: scripts/chest_menu.gd:1027
+#: scripts/chest_menu.gd:1029
 msgid "EFSANEVİ"
 msgstr "传说"
 
-#: scripts/chest_menu.gd:1028
+#: scripts/chest_menu.gd:1030
 msgid "Çantandaki parçalar"
 msgstr "背包里的部件"
 
-#: scripts/chest_menu.gd:1028
+#: scripts/chest_menu.gd:1030
 msgid "Çantandaki epikler"
 msgstr "背包里的史诗"
 
-#: scripts/chest_menu.gd:1028
+#: scripts/chest_menu.gd:1030
 msgid "Çantandaki efsaneviler"
 msgstr "背包里的传说"
 
-#: scripts/chest_menu.gd:1095
+#: scripts/chest_menu.gd:1097
 msgid "SANDIK"
 msgstr "宝箱"
 
-#: scripts/chest_menu.gd:1096
+#: scripts/chest_menu.gd:1098
 msgid "Al ya da sat"
 msgstr "拿取或出售"
 
-#: scripts/chest_menu.gd:1127
+#: scripts/chest_menu.gd:1129
 msgid "Pasif:"
 msgstr "被动:"
 
-#: scripts/chest_menu.gd:1171
+#: scripts/chest_menu.gd:1173
 msgid "SİLAH"
 msgstr "武器"
 
-#: scripts/chest_menu.gd:1196
+#: scripts/chest_menu.gd:1198
 msgid "PASİF"
 msgstr "被动"
 
-#: scripts/chest_menu.gd:1228
+#: scripts/chest_menu.gd:1230
 msgid "DOLU"
 msgstr "已满"
 
-#: scripts/chest_menu.gd:1228
+#: scripts/chest_menu.gd:1230
 msgid "çantaya ekle"
 msgstr "放入背包"
 
-#: scripts/chest_menu.gd:1232
+#: scripts/chest_menu.gd:1234
 msgid "SAT"
 msgstr "出售"
 
-#: scripts/chest_menu.gd:1232
+#: scripts/chest_menu.gd:1234
 msgid "+%d altın"
 msgstr "+%d 金币"
 
-#: scripts/chest_menu.gd:1294
+#: scripts/chest_menu.gd:1296
 msgid "Silahların"
 msgstr "你的武器"
 
@@ -2270,8 +2282,8 @@ msgid "Elektrik topu"
 msgstr "电球"
 
 #: scripts/damage_stats.gd:80
-msgid "Kalkan patlaması"
-msgstr "护盾爆发"
+msgid "Plazma patlaması"
+msgstr "等离子爆炸"
 
 #: scripts/damage_stats.gd:80
 msgid "Köpek"
@@ -2561,227 +2573,235 @@ msgstr "物品"
 msgid "Etiketsiz"
 msgstr "未标记"
 
-#: scripts/damage_stats.gd:239
+#: scripts/damage_stats.gd:258
 msgid "Dostlardan üstlenilen hasar"
 msgstr "替友方承受的伤害"
 
-#: scripts/damage_stats.gd:240
+#: scripts/damage_stats.gd:259
 msgid "Etki sürerken silah hasarı"
 msgstr "生效期间的武器伤害"
 
-#: scripts/damage_stats.gd:241
+#: scripts/damage_stats.gd:260
 msgid "Etki sürerken verilen hasar"
 msgstr "生效期间造成的伤害"
 
-#: scripts/damage_stats.gd:242
+#: scripts/damage_stats.gd:261
 msgid "Sabitlenen yaratık"
 msgstr "定身的生物"
 
-#: scripts/damage_stats.gd:242
+#: scripts/damage_stats.gd:261
 msgid "Yavaşlatılan yaratık"
 msgstr "减速的生物"
 
-#: scripts/damage_stats.gd:242
+#: scripts/damage_stats.gd:261
 msgid "Korkutulan yaratık"
 msgstr "恐惧的生物"
 
-#: scripts/damage_stats.gd:242
+#: scripts/damage_stats.gd:261
 msgid "Dondurulan yaratık"
 msgstr "冻结的生物"
 
-#: scripts/damage_stats.gd:243
+#: scripts/damage_stats.gd:262
 msgid "Sersemletilen yaratık"
 msgstr "眩晕的生物"
 
-#: scripts/damage_stats.gd:243
+#: scripts/damage_stats.gd:262
 msgid "Çıldırtılan yaratık"
 msgstr "发狂的生物"
 
-#: scripts/damage_stats.gd:244
+#: scripts/damage_stats.gd:263
 msgid "Güçlendirilmiş atış"
 msgstr "强化射击"
 
-#: scripts/damage_stats.gd:244
+#: scripts/damage_stats.gd:263
 msgid "Patlatılan bomba"
 msgstr "引爆的炸弹"
 
-#: scripts/damage_stats.gd:244
+#: scripts/damage_stats.gd:263
 msgid "Kazanılan altın"
 msgstr "获得的金币"
 
-#: scripts/damage_stats.gd:244
+#: scripts/damage_stats.gd:263
 msgid "Toplanan ruh"
 msgstr "收集的灵魂"
 
-#: scripts/damage_stats.gd:245
+#: scripts/damage_stats.gd:264
 msgid "Çağrılan"
 msgstr "召唤数"
 
-#: scripts/damage_stats.gd:245
+#: scripts/damage_stats.gd:264
 msgid "Diriltilen iskelet"
 msgstr "复活的骷髅"
 
-#: scripts/damage_stats.gd:245
+#: scripts/damage_stats.gd:264
 msgid "Süpürgeye binen arkadaş"
 msgstr "坐上扫帚的朋友"
 
-#: scripts/damage_stats.gd:245
+#: scripts/damage_stats.gd:264
 msgid "Alınan çiçek"
 msgstr "拾取的花"
 
-#: scripts/damage_stats.gd:247
+#: scripts/damage_stats.gd:265
+msgid "Karşı darbe"
+msgstr "反击次数"
+
+#: scripts/damage_stats.gd:265
+msgid "Üçlü atış"
+msgstr "三重射击次数"
+
+#: scripts/damage_stats.gd:267
 msgid "Kullanım"
 msgstr "使用次数"
 
-#: scripts/damage_stats.gd:247
+#: scripts/damage_stats.gd:267
 msgid "Dükkan indirimiyle tasarruf (altın)"
 msgstr "商店折扣节省（金币）"
 
-#: scripts/damage_stats.gd:247
+#: scripts/damage_stats.gd:267
 msgid "Toplam kâr (altın)"
 msgstr "总利润（金币）"
 
-#: scripts/damage_stats.gd:248
+#: scripts/damage_stats.gd:268
 msgid "Kazanılan kalıcı saldırı gücü"
 msgstr "获得的永久攻击力"
 
-#: scripts/damage_stats.gd:248
+#: scripts/damage_stats.gd:268
 msgid "İnfaz edilen düşman"
 msgstr "处决的敌人"
 
-#: scripts/damage_stats.gd:249
+#: scripts/damage_stats.gd:269
 msgid "Çekilen XP kristali"
 msgstr "吸取的经验水晶"
 
-#: scripts/damage_stats.gd:249
+#: scripts/damage_stats.gd:269
 msgid "Çekilen XP"
 msgstr "吸取的经验"
 
-#: scripts/damage_stats.gd:271
+#: scripts/damage_stats.gd:291
 msgid "• %s: [color=%s][b]%s[/b][/color]"
 msgstr "• %s: [color=%s][b]%s[/b][/color]"
 
-#: scripts/damage_stats.gd:285
+#: scripts/damage_stats.gd:305
 msgid "Ruhani yetenek"
 msgstr "灵魂技能"
 
-#: scripts/damage_stats.gd:295
+#: scripts/damage_stats.gd:315
 msgid "Diğer: evcil, eşya, süregelen"
 msgstr "其他：宠物、物品、持续伤害"
 
-#: scripts/damage_stats.gd:306
+#: scripts/damage_stats.gd:326
 msgid "%.1f Mn"
 msgstr "%.1f百万"
 
-#: scripts/damage_stats.gd:330
+#: scripts/damage_stats.gd:350
 msgid "  [color=%s](%d isabet, kritik %%%d)[/color]"
 msgstr "  [color=%s](%d 次命中，%d%% 暴击)[/color]"
 
-#: scripts/damage_stats.gd:331
+#: scripts/damage_stats.gd:351
 msgid "• Hasar: [color=%s][b]%s[/b][/color]%s"
 msgstr "• 伤害：[color=%s][b]%s[/b][/color]%s"
 
-#: scripts/damage_stats.gd:333
+#: scripts/damage_stats.gd:353
 msgid "• Can: [color=%s][b]%s[/b][/color]"
 msgstr "• 生命：[color=%s][b]%s[/b][/color]"
 
-#: scripts/damage_stats.gd:335
+#: scripts/damage_stats.gd:355
 msgid "• Kalkan: [color=%s][b]%s[/b][/color]"
 msgstr "• 护盾：[color=%s][b]%s[/b][/color]"
 
-#: scripts/damage_stats.gd:337
+#: scripts/damage_stats.gd:357
 msgid "• Engellenen hasar: [color=%s][b]%s[/b][/color]"
 msgstr "• 抵挡的伤害：[color=%s][b]%s[/b][/color]"
 
-#: scripts/damage_stats.gd:343
+#: scripts/damage_stats.gd:366
 msgid "[color=%s]Bu oyunda henüz bir etkisi olmadı.[/color]"
 msgstr "[color=%s]本局还没有效果。[/color]"
 
-#: scripts/damage_stats.gd:350
+#: scripts/damage_stats.gd:373
 msgid "%s hasar"
 msgstr "%s 伤害"
 
-#: scripts/damage_stats.gd:352
+#: scripts/damage_stats.gd:375
 msgid "%s can"
 msgstr "%s 生命"
 
-#: scripts/damage_stats.gd:354
+#: scripts/damage_stats.gd:377
 msgid "%s kalkan"
 msgstr "%s 护盾"
 
-#: scripts/damage_stats.gd:356
+#: scripts/damage_stats.gd:379
 msgid "[color=%s]   %s: %s[/color]"
 msgstr "[color=%s]   %s: %s[/color]"
 
-#: scripts/damage_stats.gd:375
+#: scripts/damage_stats.gd:398
 msgid "• Şu an: [color=%s][b]%s[/b][/color] %s"
 msgstr "• 当前：[color=%s][b]%s[/b][/color] %s"
 
-#: scripts/damage_stats.gd:381
+#: scripts/damage_stats.gd:406
 msgid "hareket hızı (+%%%s saldırı hızı)"
 msgstr "移动速度（+%s%% 攻击速度）"
 
-#: scripts/damage_stats.gd:398
+#: scripts/damage_stats.gd:423
 msgid "dükkan indirimi"
 msgstr "商店折扣"
 
-#: scripts/damage_stats.gd:403
+#: scripts/damage_stats.gd:428
 msgid "%d/%d"
 msgstr "%d/%d"
 
-#: scripts/damage_stats.gd:403
+#: scripts/damage_stats.gd:428
 msgid "savaş şevki"
 msgstr "战斗热忱"
 
-#: scripts/damage_stats.gd:408
+#: scripts/damage_stats.gd:433
 msgid "%d sn"
 msgstr "%d秒"
 
-#: scripts/damage_stats.gd:408
+#: scripts/damage_stats.gd:433
 msgid "sonraki çekiş"
 msgstr "下次吸取"
 
-#: scripts/damage_stats.gd:467
+#: scripts/damage_stats.gd:492
 msgid "  [color=%s](%d isabet)[/color]"
 msgstr "  [color=%s](%d 次命中)[/color]"
 
-#: scripts/damage_stats.gd:472
+#: scripts/damage_stats.gd:497
 msgid "• İyileştirme: [color=%s][b]%s[/b][/color]"
 msgstr "• 治疗：[color=%s][b]%s[/b][/color]"
 
-#: scripts/damage_stats.gd:476
+#: scripts/damage_stats.gd:501
 msgid "• Ağaçtan düşürülen eşya: [color=%s][b]%d[/b][/color]"
 msgstr "• 从树上打落的物品：[color=%s][b]%d[/b][/color]"
 
-#: scripts/damage_stats.gd:481
+#: scripts/damage_stats.gd:506
 msgid "[color=%s]Bu oyunda henüz bir şey yapmadı.[/color]"
 msgstr "[color=%s]本局还什么都没做。[/color]"
 
-#: scripts/damage_stats.gd:497
+#: scripts/damage_stats.gd:522
 msgid "saldırı hızı"
 msgstr "攻击速度"
 
-#: scripts/damage_stats.gd:499
+#: scripts/damage_stats.gd:524
 msgid "şans"
 msgstr "幸运"
 
-#: scripts/damage_stats.gd:501
+#: scripts/damage_stats.gd:526
 msgid "ulti bekleme süresi"
 msgstr "终极技能冷却"
 
-#: scripts/damage_stats.gd:503
+#: scripts/damage_stats.gd:528
 msgid "• Büyü açık, kalan: [color=%s][b]%s[/b][/color]"
 msgstr "• 法术生效中，剩余：[color=%s][b]%s[/b][/color]"
 
-#: scripts/damage_stats.gd:503
+#: scripts/damage_stats.gd:528
 msgid "%.1f sn"
 msgstr "%.1f 秒"
 
-#: scripts/damage_stats.gd:505
+#: scripts/damage_stats.gd:530
 msgid "sıvışma"
 msgstr "闪避"
 
-#: scripts/damage_stats.gd:507
+#: scripts/damage_stats.gd:532
 msgid "• Örtü açık, kalan: [color=%s][b]%s[/b][/color]"
 msgstr "• 隐匿生效中，剩余：[color=%s][b]%s[/b][/color]"
 
@@ -4109,47 +4129,47 @@ msgstr "已粉碎"
 msgid "Kobra"
 msgstr "眼镜蛇"
 
-#: scripts/enemy.gd:4778
+#: scripts/enemy.gd:4790
 msgid "_Walk_"
 msgstr ""
 
-#: scripts/enemy.gd:4778
+#: scripts/enemy.gd:4790
 msgid "_Idle_"
 msgstr ""
 
-#: scripts/enemy.gd:4778
+#: scripts/enemy.gd:4790
 msgid "Walk"
 msgstr ""
 
-#: scripts/enemy.gd:4778
+#: scripts/enemy.gd:4790
 msgid "Idle"
 msgstr ""
 
-#: scripts/enemy.gd:4964
+#: scripts/enemy.gd:4976
 msgid "hitflash_%d"
 msgstr ""
 
-#: scripts/enemy.gd:5290
+#: scripts/enemy.gd:5308
 msgid "dmgnum_%d_%d"
 msgstr ""
 
-#: scripts/enemy_spawner.gd:2608
+#: scripts/enemy_spawner.gd:2775
 msgid "Sadece host yaratık doğurabilir."
 msgstr ""
 
-#: scripts/enemy_spawner.gd:2611
+#: scripts/enemy_spawner.gd:2778
 msgid "Bilinmeyen yaratık: %s"
 msgstr ""
 
-#: scripts/enemy_spawner.gd:2679
+#: scripts/enemy_spawner.gd:2846
 msgid "Üç Kardeş zaten sahada - önce 'Sahayı temizle' ya da hepsini öldür."
 msgstr ""
 
-#: scripts/enemy_spawner.gd:2700
+#: scripts/enemy_spawner.gd:2867
 msgid "Üç Kardeş'ten yalnız %d kardeş doğabildi."
 msgstr ""
 
-#: scripts/enemy_spawner.gd:2729
+#: scripts/enemy_spawner.gd:2896
 msgid "Sadece host sahayı temizleyebilir."
 msgstr ""
 
@@ -4177,6 +4197,14 @@ msgstr ""
 msgid "frost_chill_%s_front"
 msgstr ""
 
+#: scripts/fx_glow_secim.gd:153
+msgid "oyuncu_ek:yinyang_L1"
+msgstr ""
+
+#: scripts/fx_glow_secim.gd:250
+msgid "oyuncu_ek:mizrak_L1"
+msgstr ""
+
 #: scripts/fx_lightning_beam.gd:85
 msgid "Bolt"
 msgstr ""
@@ -4193,123 +4221,127 @@ msgstr ""
 msgid "q_front_%d"
 msgstr ""
 
-#: scripts/game_manager.gd:461
+#: scripts/game_manager.gd:485
 msgid "Yukarı Hareket"
 msgstr "向上移动"
 
-#: scripts/game_manager.gd:462
+#: scripts/game_manager.gd:486
 msgid "Aşağı Hareket"
 msgstr "向下移动"
 
-#: scripts/game_manager.gd:463
+#: scripts/game_manager.gd:487
 msgid "Sola Hareket"
 msgstr "向左移动"
 
-#: scripts/game_manager.gd:464
+#: scripts/game_manager.gd:488
 msgid "Sağa Hareket"
 msgstr "向右移动"
 
-#: scripts/game_manager.gd:465
+#: scripts/game_manager.gd:489
 msgid "Q Yeteneği"
 msgstr "Q 技能"
 
-#: scripts/game_manager.gd:466
+#: scripts/game_manager.gd:490
 msgid "E Yeteneği"
 msgstr "E 技能"
 
-#: scripts/game_manager.gd:467
+#: scripts/game_manager.gd:491
 msgid "Ulti"
 msgstr "终极技能"
 
-#: scripts/game_manager.gd:468
+#: scripts/game_manager.gd:492
 msgid "Ruhani Yetenek"
 msgstr "灵魂技能"
 
-#: scripts/game_manager.gd:469
+#: scripts/game_manager.gd:493
+msgid "Mana Kalkanı"
+msgstr "法力护盾"
+
+#: scripts/game_manager.gd:494
 msgid "Etkileşim / Eve Gir"
 msgstr "互动 / 进屋"
 
-#: scripts/game_manager.gd:470
+#: scripts/game_manager.gd:495
 msgid "Envanter"
 msgstr "背包"
 
-#: scripts/game_manager.gd:471
+#: scripts/game_manager.gd:496
 msgid "Arayüzü Gizle"
 msgstr "隐藏界面"
 
-#: scripts/game_manager.gd:755
+#: scripts/game_manager.gd:784
 msgid "ETKİLEŞİM"
 msgstr "互动"
 
-#: scripts/game_manager.gd:760
+#: scripts/game_manager.gd:789
 msgid "BOŞLUK"
 msgstr "空格"
 
-#: scripts/game_manager.gd:789
+#: scripts/game_manager.gd:818
 msgid "LB"
 msgstr "LB"
 
-#: scripts/game_manager.gd:790
+#: scripts/game_manager.gd:819
 msgid "RB"
 msgstr "RB"
 
-#: scripts/game_manager.gd:791
+#: scripts/game_manager.gd:820
 msgid "L3"
 msgstr "L3"
 
-#: scripts/game_manager.gd:792
+#: scripts/game_manager.gd:821
 msgid "R3"
 msgstr "R3"
 
-#: scripts/game_manager.gd:793
+#: scripts/game_manager.gd:822
 msgid "SELECT"
 msgstr "SELECT"
 
-#: scripts/game_manager.gd:794
+#: scripts/game_manager.gd:823
 msgid "START"
 msgstr "START"
 
-#: scripts/game_manager.gd:795
+#: scripts/game_manager.gd:824
 msgid "D-YUK"
 msgstr "十字上"
 
-#: scripts/game_manager.gd:796
+#: scripts/game_manager.gd:825
 msgid "D-AŞA"
 msgstr "十字下"
 
-#: scripts/game_manager.gd:797
+#: scripts/game_manager.gd:826
 msgid "D-SOL"
 msgstr "十字左"
 
-#: scripts/game_manager.gd:798
+#: scripts/game_manager.gd:827
 msgid "D-SAĞ"
 msgstr "十字右"
 
-#: scripts/game_manager.gd:799
+#: scripts/game_manager.gd:828
 msgid "B%d"
 msgstr "B%d"
 
-#: scripts/game_manager.gd:802
+#: scripts/game_manager.gd:831
 msgid "LT"
 msgstr "LT"
 
-#: scripts/game_manager.gd:804
+#: scripts/game_manager.gd:833
 msgid "RT"
 msgstr "RT"
 
-#: scripts/game_manager.gd:808
+#: scripts/game_manager.gd:837
 msgid "SOL"
 msgstr "左"
 
-#: scripts/game_manager.gd:808
+#: scripts/game_manager.gd:837
 msgid "SAĞ"
 msgstr "右"
 
-#: scripts/game_manager.gd:808
+#: scripts/game_manager.gd:837
 msgid "YUK"
 msgstr "上"
 
-#: scripts/game_manager.gd:808
+#: scripts/game_manager.gd:837
 msgid "AŞA"
 msgstr "下"
 
@@ -4361,79 +4393,79 @@ msgstr ""
 msgid "..OAO.."
 msgstr ""
 
-#: scripts/game_over_board.gd:198
+#: scripts/game_over_board.gd:201
 msgid "Yeni rekor · %s"
 msgstr "新纪录 · %s"
 
-#: scripts/game_over_board.gd:202
+#: scripts/game_over_board.gd:205
 msgid "Başarım · %s"
 msgstr "成就 · %s"
 
-#: scripts/game_over_board.gd:202
+#: scripts/game_over_board.gd:205
 msgid " (%s)"
 msgstr " (%s)"
 
-#: scripts/game_over_board.gd:208
+#: scripts/game_over_board.gd:211
 msgid "+%d %s"
 msgstr "+%d %s"
 
-#: scripts/game_over_board.gd:428
+#: scripts/game_over_board.gd:431
 msgid "SÜRE"
 msgstr "时间"
 
-#: scripts/game_over_board.gd:429
+#: scripts/game_over_board.gd:432
 msgid "KADEME"
 msgstr "阶段"
 
-#: scripts/game_over_board.gd:431
+#: scripts/game_over_board.gd:434
 msgid "SONSUZ KAT"
 msgstr "无尽层数"
 
-#: scripts/game_over_board.gd:432
+#: scripts/game_over_board.gd:435
 msgid "SEVİYE"
 msgstr "等级"
 
-#: scripts/game_over_board.gd:433
+#: scripts/game_over_board.gd:436
 msgid "ÖLDÜRME"
 msgstr "击杀"
 
-#: scripts/game_over_board.gd:484
+#: scripts/game_over_board.gd:487
 msgid "OYUNCU"
 msgstr "玩家"
 
-#: scripts/game_over_board.gd:485
+#: scripts/game_over_board.gd:488
 msgid "VERDİĞİ HASAR"
 msgstr "造成伤害"
 
-#: scripts/game_over_board.gd:486
+#: scripts/game_over_board.gd:489
 msgid "TANKLADIĞI"
 msgstr "承受伤害"
 
-#: scripts/game_over_board.gd:498
+#: scripts/game_over_board.gd:501
 msgid "Takım istatistikleri bekleniyor..."
 msgstr "正在等待队伍数据……"
 
-#: scripts/game_over_board.gd:527
+#: scripts/game_over_board.gd:530
 msgid "SİLAH HASARIN"
 msgstr "你的武器伤害"
 
-#: scripts/game_over_board.gd:528
+#: scripts/game_over_board.gd:531
 msgid "YETENEK HASARIN"
 msgstr "你的技能伤害"
 
-#: scripts/game_over_board.gd:535
+#: scripts/game_over_board.gd:538
 msgid "Bu oyunda hasar yok"
 msgstr "本局没有伤害"
 
-#: scripts/game_over_board.gd:565
+#: scripts/game_over_board.gd:568
 msgid " (Set 1/2)"
 msgstr " (Set 1/2)"
 
-#: scripts/game_over_board.gd:594
+#: scripts/game_over_board.gd:597
 msgid "+%s can"
 msgstr "+%s 生命"
 
-#: scripts/game_over_board.gd:598
+#: scripts/game_over_board.gd:601
 msgid "+%s kalkan"
 msgstr "+%s 护盾"
 
@@ -4657,67 +4689,67 @@ msgstr "房屋被毁"
 msgid "ONARIM %%%d"
 msgstr "修复 %d%%"
 
-#: scripts/house_interior.gd:69
+#: scripts/house_interior.gd:74
 msgid "İç oda giriş"
 msgstr ""
 
-#: scripts/house_interior.gd:121
+#: scripts/house_interior.gd:126
 msgid "../Harita/ev/Ev"
 msgstr ""
 
-#: scripts/house_interior.gd:124
+#: scripts/house_interior.gd:129
 msgid "../Harita/Su/Su"
 msgstr ""
 
-#: scripts/house_interior.gd:125
+#: scripts/house_interior.gd:130
 msgid "../Harita/Orman parçaları/Orman parçaları"
 msgstr ""
 
-#: scripts/house_interior.gd:938
+#: scripts/house_interior.gd:943
 msgid "Ev yıkıldı - onarılıyor %%%d (savaştıkça)"
 msgstr "房屋被毁，正在修复 %d%%（战斗时进行）"
 
-#: scripts/house_interior.gd:942
+#: scripts/house_interior.gd:947
 msgid "Eve girmek için %s tuşuna bas"
 msgstr "按 %s 进屋"
 
-#: scripts/house_interior.gd:949
+#: scripts/house_interior.gd:954
 msgid "Babaanneyle konuşmak için %s"
 msgstr "按 %s 与奶奶交谈"
 
-#: scripts/house_interior.gd:1396
+#: scripts/house_interior.gd:1401
 msgid "EVE SALDIRIYORLAR!"
 msgstr "它们在攻击房子！"
 
-#: scripts/house_interior.gd:1396
+#: scripts/house_interior.gd:1401
 msgid "Duvarlar çok dayanmaz - dışarı çık ve savaş!"
 msgstr "墙撑不了多久了，出去战斗！"
 
-#: scripts/house_interior.gd:1404
+#: scripts/house_interior.gd:1409
 msgid "EV YIKILDI!"
 msgstr "房屋被毁！"
 
-#: scripts/house_interior.gd:1404
+#: scripts/house_interior.gd:1409
 msgid "Babaanne dışarıda - onu canavarlardan koru!"
 msgstr "奶奶在外面，保护她不被怪物伤害！"
 
-#: scripts/house_interior.gd:1404
+#: scripts/house_interior.gd:1409
 msgid "Savaşarak evi onarın."
 msgstr "战斗来修复房屋。"
 
-#: scripts/house_interior.gd:1415
+#: scripts/house_interior.gd:1420
 msgid "EV ONARILDI"
 msgstr "房屋已修复"
 
-#: scripts/house_interior.gd:1415
+#: scripts/house_interior.gd:1420
 msgid "Kapı yeniden açıldı."
 msgstr "门又打开了。"
 
-#: scripts/house_interior.gd:1445
+#: scripts/house_interior.gd:1450
 msgid "BABAANNE ÖLDÜ"
 msgstr "奶奶去世了"
 
-#: scripts/house_interior.gd:1445
+#: scripts/house_interior.gd:1450
 msgid "Bir daha dönmeyecek..."
 msgstr "她不会再回来了……"
 
@@ -4737,123 +4769,123 @@ msgstr "怪物来了"
 msgid "Saldırı başlıyor"
 msgstr "进攻开始"
 
-#: scripts/hud.gd:265
+#: scripts/hud.gd:266
 msgid "XPBar"
 msgstr ""
 
-#: scripts/hud.gd:847
+#: scripts/hud.gd:859
 msgid "%s@%d,"
 msgstr ""
 
-#: scripts/hud.gd:866
+#: scripts/hud.gd:878
 msgid "P@%d,"
 msgstr ""
 
-#: scripts/hud.gd:1434
+#: scripts/hud.gd:1449
 msgid "Dükkan"
 msgstr "商店"
 
-#: scripts/hud.gd:1434
+#: scripts/hud.gd:1449
 msgid "Demirci"
 msgstr "铁匠"
 
-#: scripts/hud.gd:1838
+#: scripts/hud.gd:1853
 msgid "Kullan"
 msgstr "使用"
 
-#: scripts/hud.gd:1856
+#: scripts/hud.gd:1871
 msgid "%d ms"
 msgstr "%d ms"
 
-#: scripts/hud.gd:1936
+#: scripts/hud.gd:1954
 msgid "İstatistik"
 msgstr "属性"
 
-#: scripts/hud.gd:2109
+#: scripts/hud.gd:2127
 msgid "ph%d"
 msgstr ""
 
-#: scripts/hud.gd:2392
+#: scripts/hud.gd:2432
 msgid "FPS %d | kare %.1f ms | GPU %.1f ms | çizim %d | yaratık %d"
 msgstr ""
 
-#: scripts/hud.gd:2904
+#: scripts/hud.gd:2944
 msgid "Kapat"
 msgstr "关闭"
 
-#: scripts/hud.gd:2909
+#: scripts/hud.gd:2949
 msgid "ÇANTA"
 msgstr "背包"
 
-#: scripts/hud.gd:2909
+#: scripts/hud.gd:2949
 msgid "ÖZELLİK"
 msgstr "属性"
 
-#: scripts/hud.gd:3135
+#: scripts/hud.gd:3175
 msgid "Mesaj yazmak için Enter'a bas..."
 msgstr "按 Enter 聊天……"
 
-#: scripts/hud.gd:3137
+#: scripts/hud.gd:3177
 msgid "Mesajını yaz..."
 msgstr "输入消息……"
 
-#: scripts/hud.gd:3153
+#: scripts/hud.gd:3193
 msgid "Gönder"
 msgstr "发送"
 
-#: scripts/hud.gd:3188
+#: scripts/hud.gd:3228
 msgid "Enter"
 msgstr "Enter"
 
-#: scripts/hud.gd:3303
+#: scripts/hud.gd:3343
 msgid "DEBUG"
 msgstr "DEBUG"
 
-#: scripts/hud.gd:3330
+#: scripts/hud.gd:3370
 msgid "DEBUG MODUNU AÇTI (her şey açık)"
 msgstr "已开启调试模式（全部解锁）"
 
-#: scripts/hud.gd:3347
+#: scripts/hud.gd:3387
 msgid "%s » %s"
 msgstr ""
 
-#: scripts/hud.gd:3373
+#: scripts/hud.gd:3413
 msgid "[color=#%s]%s:[/color] %s"
 msgstr "[color=#%s]%s:[/color] %s"
 
-#: scripts/hud.gd:3388
+#: scripts/hud.gd:3428
 msgid "%s: %s"
 msgstr "%s: %s"
 
-#: scripts/hud.gd:3467
+#: scripts/hud.gd:3509
 msgid "FPS: %d"
 msgstr "FPS: %d"
 
-#: scripts/hud_legend_slots.gd:24
+#: scripts/hud_legend_slots.gd:32
 msgid "Efsanevi Eşya Yuvası (Boş)"
 msgstr "传说物品栏（空）"
 
-#: scripts/hud_legend_slots.gd:29
+#: scripts/hud_legend_slots.gd:37
 msgid "Mana Kalkanı Yuvası (Boş)"
 msgstr "法力护盾栏（空）"
 
-#: scripts/hud_legend_slots.gd:91
+#: scripts/hud_legend_slots.gd:171
 msgid "%s\n%s"
 msgstr "%s\n%s"
 
-#: scripts/hud_legend_slots.gd:115
+#: scripts/hud_legend_slots.gd:206
 msgid "Mana Kalkanı: %d"
 msgstr "法力护盾：%d"
 
-#: scripts/hud_legend_slots.gd:116
+#: scripts/hud_legend_slots.gd:207
 msgid "Hasar soğurma: %%%d"
 msgstr "伤害吸收：%d%%"
 
-#: scripts/hud_legend_slots.gd:117
+#: scripts/hud_legend_slots.gd:208
 msgid "Yenilenme: %s/sn"
 msgstr "恢复：%s/秒"
 
-#: scripts/hud_legend_slots.gd:118
+#: scripts/hud_legend_slots.gd:209
 msgid "Bekleme: %s"
 msgstr "延迟：%s"
 
@@ -4872,6 +4904,14 @@ msgstr ""
 #: scripts/hud_pixel_icons.gd:10
 msgid "..X.."
 msgstr ""
+
+#: scripts/hud_soul_tab.gd:68
+msgid "Ruh Kıymığı"
+msgstr "灵魂碎片"
+
+#: scripts/hud_soul_tab.gd:88
+msgid "Bu modda kıymık yazılmaz"
+msgstr "此模式下不会保存碎片"
 
 #: scripts/hud_stat_panel.gd:51
 msgid "Saldırı Gücü"
@@ -5073,179 +5113,179 @@ msgstr "%s  %d/%d"
 msgid " % [Items.item_name(key), Items.describe(key), Items.sell_refund(key)]"
 msgstr ""
 
-#: scripts/inventory_panel.gd:857
+#: scripts/inventory_panel.gd:858
 msgid "(Satmak için tıklayın)"
 msgstr "（点击出售）"
 
-#: scripts/inventory_panel.gd:912
+#: scripts/inventory_panel.gd:913
 msgid "SAT  +%d"
 msgstr "出售  +%d"
 
-#: scripts/inventory_panel.gd:918
+#: scripts/inventory_panel.gd:919
 msgid "Bir eşyaya dokun"
 msgstr "点击一件物品"
 
-#: scripts/inventory_panel.gd:920
+#: scripts/inventory_panel.gd:921
 msgid "Ne işe yaradığı ve satış fiyatı burada görünür."
 msgstr "这里会显示它的作用和售价。"
 
-#: scripts/inventory_panel.gd:1021
+#: scripts/inventory_panel.gd:1022
 msgid "SALDIRI"
 msgstr "进攻"
 
-#: scripts/inventory_panel.gd:1022
+#: scripts/inventory_panel.gd:1023
 msgid "SAVUNMA"
 msgstr "防御"
 
-#: scripts/inventory_panel.gd:1023
+#: scripts/inventory_panel.gd:1024
 msgid "DESTEK"
 msgstr "辅助"
 
-#: scripts/inventory_panel.gd:1123
+#: scripts/inventory_panel.gd:1124
 msgid "KAHRAMAN ÇANTASI"
 msgstr "英雄背包"
 
-#: scripts/inventory_panel.gd:1138
+#: scripts/inventory_panel.gd:1139
 msgid "Kapat (ESC)"
 msgstr "关闭 (ESC)"
 
-#: scripts/inventory_panel.gd:1304
+#: scripts/inventory_panel.gd:1305
 msgid " Sv %d "
 msgstr " 等级 %d "
 
-#: scripts/inventory_panel.gd:1308
+#: scripts/inventory_panel.gd:1309
 msgid "%d / %d XP"
 msgstr "%d / %d XP"
 
-#: scripts/inventory_panel.gd:1340
+#: scripts/inventory_panel.gd:1341
 msgid " Sv 1 "
 msgstr " 等级 1 "
 
-#: scripts/inventory_panel.gd:1392
+#: scripts/inventory_panel.gd:1393
 msgid " +%d"
 msgstr " +%d"
 
-#: scripts/inventory_panel.gd:1459
+#: scripts/inventory_panel.gd:1460
 msgid "%s:%d:%d:%d:%s:%d,"
 msgstr ""
 
-#: scripts/inventory_panel.gd:1478
+#: scripts/inventory_panel.gd:1479
 msgid "Boş silah yuvası (demirciden silah alınır)"
 msgstr "空武器栏（从铁匠处购买武器）"
 
-#: scripts/inventory_panel.gd:1478
+#: scripts/inventory_panel.gd:1479
 msgid "Boş silah yuvası (level pazarından silah alınır)"
 msgstr "空武器栏（从升级市场购买武器）"
 
-#: scripts/inventory_panel.gd:1536
+#: scripts/inventory_panel.gd:1537
 msgid "MANA KALKANI"
 msgstr "法力护盾"
 
-#: scripts/inventory_panel.gd:1536
+#: scripts/inventory_panel.gd:1537
 msgid "Yok"
 msgstr "无"
 
-#: scripts/inventory_panel.gd:1565
+#: scripts/inventory_panel.gd:1566
 msgid "HEYBE"
 msgstr "挎包"
 
-#: scripts/inventory_panel.gd:1597
+#: scripts/inventory_panel.gd:1598
 msgid "%d / %d yuva"
 msgstr "%d / %d 格"
 
-#: scripts/inventory_panel.gd:1789
+#: scripts/inventory_panel.gd:1790
 msgid "+%d altın geri alırsın."
 msgstr "你获得 +%d 金币返还。"
 
-#: scripts/inventory_panel.gd:1791
+#: scripts/inventory_panel.gd:1792
 msgid "TARİF"
 msgstr "配方"
 
-#: scripts/inventory_panel.gd:1792
+#: scripts/inventory_panel.gd:1793
 msgid "Satış fiyatı tam fiyatın yarısı. "
 msgstr "以全价的一半出售。"
 
-#: scripts/inventory_panel.gd:1806
+#: scripts/inventory_panel.gd:1807
 msgid "ŞUNA DÖNÜŞÜR"
 msgstr "可合成"
 
-#: scripts/inventory_panel.gd:1808
+#: scripts/inventory_panel.gd:1809
 msgid "SATARSAN"
 msgstr "如果出售"
 
-#: scripts/inventory_panel.gd:1812
+#: scripts/inventory_panel.gd:1813
 msgid "Pasifi de gider."
 msgstr "它的被动也会消失。"
 
-#: scripts/inventory_panel.gd:1821
+#: scripts/inventory_panel.gd:1822
 msgid "KADEME "
 msgstr "阶段 "
 
-#: scripts/inventory_panel.gd:1827
+#: scripts/inventory_panel.gd:1828
 msgid "USTALIK %d/5"
 msgstr "精通 %d/5"
 
-#: scripts/inventory_panel.gd:1832
+#: scripts/inventory_panel.gd:1836
 msgid "+%d altın ve +%d Silah Parçacığı geri alırsın."
 msgstr "你获得 +%d 金币和 +%d 武器碎片返还。"
 
-#: scripts/inventory_panel.gd:1833
+#: scripts/inventory_panel.gd:1839
 msgid "Son silah satılamaz."
 msgstr "不能出售你的最后一把武器。"
 
-#: scripts/inventory_panel.gd:1833
+#: scripts/inventory_panel.gd:1839
 msgid " Geliştirmeler silahla gider."
 msgstr " 升级会随武器一起失去。"
 
-#: scripts/inventory_panel.gd:1835
+#: scripts/inventory_panel.gd:1841
 msgid "SON SİLAH"
 msgstr "最后一把武器"
 
-#: scripts/inventory_panel.gd:1838
+#: scripts/inventory_panel.gd:1844
 msgid "ÖZELLİK: "
 msgstr "特性："
 
-#: scripts/inventory_panel.gd:1843
+#: scripts/inventory_panel.gd:1849
 msgid "Kademesini ve geliştirmelerini demirciden alırsın."
 msgstr "阶段和升级从铁匠处购买。"
 
-#: scripts/inventory_panel.gd:1843
+#: scripts/inventory_panel.gd:1849
 msgid "Kademesini ve geliştirmelerini level pazarından alırsın."
 msgstr "阶段和升级从升级市场购买。"
 
-#: scripts/inventory_panel.gd:1853
+#: scripts/inventory_panel.gd:1859
 msgid "Mana kalkanı satılmaz; türünü ve geliştirmelerini demirciden alırsın."
 msgstr "法力护盾不能出售；它的类型和升级从铁匠处获得。"
 
-#: scripts/inventory_panel.gd:1853
+#: scripts/inventory_panel.gd:1859
 msgid "Mana kalkanı satılmaz; türünü ve geliştirmelerini level pazarından alırsın."
 msgstr "法力护盾不能出售；它的类型和升级从升级市场获得。"
 
-#: scripts/inventory_panel.gd:1855
+#: scripts/inventory_panel.gd:1861
 msgid "%d Güç"
 msgstr "%d 强度"
 
-#: scripts/inventory_panel.gd:1856
+#: scripts/inventory_panel.gd:1862
 msgid "%%%d Soğurma"
 msgstr "%d%% 吸收"
 
-#: scripts/inventory_panel.gd:1857
+#: scripts/inventory_panel.gd:1863
 msgid "%s / sn Yenilenme"
 msgstr "%s / 秒 恢复"
 
-#: scripts/inventory_panel.gd:1859
+#: scripts/inventory_panel.gd:1865
 msgid "Hasardan sonra %s sn bekler"
 msgstr "受伤后等待 %s 秒"
 
-#: scripts/inventory_panel.gd:1859
+#: scripts/inventory_panel.gd:1865
 msgid "Hasar alınca beklemez"
 msgstr "受击时不中断"
 
-#: scripts/inventory_panel.gd:1869
+#: scripts/inventory_panel.gd:1875
 msgid "EVCİL HAYVAN"
 msgstr "宠物"
 
-#: scripts/inventory_panel.gd:1871
+#: scripts/inventory_panel.gd:1877
 msgid "Evcil hayvan oyun başında seçilir."
 msgstr "宠物在一局开始时选择。"
 
@@ -5701,10 +5741,6 @@ msgstr "远程武器伤害提高 18%。（3 把武器均为远程时出现。）
 msgid "İyileştirme ve Mana Kalkanı Gücü"
 msgstr "治疗与法力护盾强度"
 
-#: scripts/items.gd:291
-msgid "Mana Kalkanı"
-msgstr "法力护盾"
-
 #: scripts/items.gd:292
 msgid "Mana Kalkanı Yenilenme Hızı"
 msgstr "法力护盾恢复速度"
@@ -5789,199 +5825,215 @@ msgstr "刺猬"
 msgid "%s, %s, %s"
 msgstr "%s, %s, %s"
 
-#: scripts/level_market.gd:46
+#: scripts/level_market.gd:55
 msgid "II"
 msgstr "II"
 
-#: scripts/level_market.gd:46
+#: scripts/level_market.gd:55
 msgid "III"
 msgstr "III"
 
-#: scripts/level_market.gd:46
+#: scripts/level_market.gd:55
 msgid "IV"
 msgstr "IV"
 
-#: scripts/level_market.gd:409
+#: scripts/level_market.gd:430
 msgid "Alındı"
 msgstr "已购买"
 
-#: scripts/level_market.gd:426
+#: scripts/level_market.gd:447
 msgid "%d altın eksik"
 msgstr "还差 %d 金币"
 
-#: scripts/level_market.gd:485
+#: scripts/level_market.gd:506
 msgid "Silah yuvası %d/%d"
 msgstr "武器栏 %d/%d"
 
-#: scripts/level_market.gd:499
+#: scripts/level_market.gd:520
 msgid "Güçlendirme +%d"
 msgstr "强化 +%d"
 
-#: scripts/level_market.gd:508
+#: scripts/level_market.gd:529
 msgid "Kademe %s → %s · %s"
 msgstr "阶段 %s → %s · %s"
 
-#: scripts/level_market.gd:511
+#: scripts/level_market.gd:532
 msgid "%s → %s"
 msgstr "%s → %s"
 
-#: scripts/level_market.gd:516
+#: scripts/level_market.gd:537
 msgid "SİLAH GELİŞTİRME"
 msgstr "武器升级"
 
-#: scripts/level_market.gd:529
+#: scripts/level_market.gd:550
 msgid "Standart kalkanın yerine geçer"
 msgstr "替换标准护盾"
 
-#: scripts/level_market.gd:533
+#: scripts/level_market.gd:554
 msgid "%+d Mana Kalkanı"
 msgstr "%+d 法力护盾"
 
-#: scripts/level_market.gd:534
+#: scripts/level_market.gd:555
 msgid "%+d%% Soğurma"
 msgstr "%+d%% 吸收"
 
-#: scripts/level_market.gd:535
+#: scripts/level_market.gd:556
 msgid "%s Yenilenme/sn"
 msgstr "%s 恢复/秒"
 
-#: scripts/level_market.gd:544
+#: scripts/level_market.gd:565
 msgid "KALKAN GELİŞTİRME"
 msgstr "护盾升级"
 
-#: scripts/level_market.gd:547
+#: scripts/level_market.gd:568
 msgid "Geliştirme %d · %s"
 msgstr "升级 %d · %s"
 
-#: scripts/level_market.gd:547
+#: scripts/level_market.gd:568
 msgid "%d/%d alındı"
 msgstr "已拿 %d/%d"
 
-#: scripts/level_market.gd:547
+#: scripts/level_market.gd:568
 msgid "%d kez alındı"
 msgstr "已拿 %d 次"
 
-#: scripts/level_market.gd:557
+#: scripts/level_market.gd:578
 msgid "EŞYA"
 msgstr "物品"
 
-#: scripts/level_market.gd:580
+#: scripts/level_market.gd:601
 msgid "+%%%d hasar, +%%%d saldırı hızı"
 msgstr "+%d%% 伤害，+%d%% 攻击速度"
 
-#: scripts/level_market.gd:587
+#: scripts/level_market.gd:608
 msgid "hasar"
 msgstr "伤害"
 
-#: scripts/level_market.gd:611
+#: scripts/level_market.gd:632
 msgid "Tarif: %s sende"
 msgstr "配方：你拥有 %s"
 
-#: scripts/level_market.gd:613
+#: scripts/level_market.gd:634
 msgid "%d. kopya · fiyat +%%%d"
 msgstr "第 %d 份 · 价格 +%d%%"
 
-#: scripts/level_market_view.gd:161
-msgid "SEVİYE %d"
-msgstr "等级 %d"
+#: scripts/level_market_view.gd:27
+msgid "SİLAH & KALKAN"
+msgstr "武器与护盾"
 
-#: scripts/level_market_view.gd:216
-msgid "DEVAM ET"
-msgstr "继续"
-
-#: scripts/level_market_view.gd:227
-msgid "GELİŞTİR"
-msgstr "升级"
-
-#: scripts/level_market_view.gd:227
-msgid "SATIN AL"
-msgstr "购买"
-
-#: scripts/level_market_view.gd:285
-msgid "KALAN"
-msgstr "剩余"
-
-#: scripts/level_market_view.gd:514
-msgid "KULLANILDI"
-msgstr "已用"
-
-#: scripts/level_market_view.gd:514
-msgid "1 ÜCRETSİZ"
-msgstr "1 次免费"
-
-#: scripts/level_market_view.gd:567
-msgid "GELİŞTİRMELER"
-msgstr "升级"
-
-#: scripts/level_market_view.gd:574
+#: scripts/level_market_view.gd:27
 msgid "EŞYALAR"
 msgstr "物品"
 
-#: scripts/level_market_view.gd:593
+#: scripts/level_market_view.gd:27
+msgid "GELİŞTİRME"
+msgstr "升级"
+
+#: scripts/level_market_view.gd:190
+msgid "SEVİYE %d"
+msgstr "等级 %d"
+
+#: scripts/level_market_view.gd:246
+msgid "DEVAM ET"
+msgstr "继续"
+
+#: scripts/level_market_view.gd:257
+msgid "GELİŞTİR"
+msgstr "升级"
+
+#: scripts/level_market_view.gd:257
+msgid "SATIN AL"
+msgstr "购买"
+
+#: scripts/level_market_view.gd:315
+msgid "KALAN"
+msgstr "剩余"
+
+#: scripts/level_market_view.gd:655
+msgid "KULLANILDI"
+msgstr "已用"
+
+#: scripts/level_market_view.gd:655
+msgid "1 ÜCRETSİZ"
+msgstr "1 次免费"
+
+#: scripts/level_market_view.gd:712
+msgid "SİLAHLAR"
+msgstr "武器"
+
+#: scripts/level_market_view.gd:720
+msgid "MANA KALKANLARI"
+msgstr "法力护盾"
+
+#: scripts/level_market_view.gd:735
+msgid "Bu bölümde şu an seçenek yok."
+msgstr "这里暂时没有可选项。"
+
+#: scripts/level_market_view.gd:752
 msgid "Kaydettiklerin yerinde kalır, gerisi yenilenir"
 msgstr "保存的报价保留，其余会被替换"
 
-#: scripts/level_market_view.gd:611
+#: scripts/level_market_view.gd:770
 msgid "KARIŞTIR"
 msgstr "重抽"
 
-#: scripts/level_market_view.gd:836
+#: scripts/level_market_view.gd:1014
 msgid "YASAK HAKKI %d/%d"
 msgstr "禁用 %d/%d"
 
-#: scripts/level_market_view.gd:911
+#: scripts/level_market_view.gd:1089
 msgid "Kayıtlı %s için alt parça"
 msgstr "已收藏物品 %s 的组件"
 
-#: scripts/level_market_view.gd:921
+#: scripts/level_market_view.gd:1099
 msgid "ALINDI"
 msgstr "已购买"
 
-#: scripts/level_market_view.gd:1023
+#: scripts/level_market_view.gd:1204
 msgid "Pazarda alınabilecek bir şey kalmadı."
 msgstr "市场里没有可买的东西了。"
 
-#: scripts/level_market_view.gd:1068
+#: scripts/level_market_view.gd:1250
 msgid "Yasaklamak için tekrar bas: bu oyun boyunca bir daha çıkmaz (kalan hak %d)"
 msgstr "再按一次禁用：本局不会再出现（剩余 %d 次）"
 
-#: scripts/level_market_view.gd:1073
+#: scripts/level_market_view.gd:1255
 msgid "Kayıtlı %s için alt parça: almanı öneririm"
 msgstr "已收藏物品 %s 的组件：建议购买"
 
-#: scripts/level_market_view.gd:1082
+#: scripts/level_market_view.gd:1264
 msgid "ELİNDE"
 msgstr "已拥有"
 
-#: scripts/level_market_view.gd:1139
+#: scripts/level_market_view.gd:1321
 msgid "KAYITLI"
 msgstr "已保存"
 
-#: scripts/level_market_view.gd:1139
+#: scripts/level_market_view.gd:1321
 msgid "KAYDET"
 msgstr "保存"
 
-#: scripts/level_market_view.gd:1146
+#: scripts/level_market_view.gd:1328
 msgid "Kaydı kaldır"
 msgstr "取消保存"
 
-#: scripts/level_market_view.gd:1146
+#: scripts/level_market_view.gd:1328
 msgid "Kaydet: karıştırınca ve sonraki seviyede kaybolmaz"
 msgstr "保存：重抽和下一级时都会保留"
 
-#: scripts/level_market_view.gd:1159
+#: scripts/level_market_view.gd:1341
 msgid "TEKRAR BAS"
 msgstr "再按一次"
 
-#: scripts/level_market_view.gd:1159
+#: scripts/level_market_view.gd:1341
 msgid "YASAKLA"
 msgstr "禁用"
 
-#: scripts/level_market_view.gd:1165
+#: scripts/level_market_view.gd:1347
 msgid "Yasakla (iki kez bas): bu oyun boyunca bir daha çıkmaz · kalan hak %d"
 msgstr "禁用（按两次）：本局不会再出现 · 剩余 %d 次"
 
-#: scripts/level_market_view.gd:1265
+#: scripts/level_market_view.gd:1447
 msgid "%s (%d altın)"
 msgstr "%s（%d 金币）"
 
@@ -5989,93 +6041,69 @@ msgstr "%s（%d 金币）"
 msgid "Takas"
 msgstr "取舍"
 
-#: scripts/level_special_cards.gd:26
+#: scripts/level_special_cards.gd:25
 msgid "Azami Can"
 msgstr "最大生命"
 
-#: scripts/level_special_cards.gd:31
-msgid "Yakın Dövüş Hasarı"
-msgstr "近战伤害"
-
-#: scripts/level_special_cards.gd:32
-msgid "Menzilli Hasar"
-msgstr "远程伤害"
-
-#: scripts/level_special_cards.gd:33
+#: scripts/level_special_cards.gd:30
 msgid "Kritik Oran"
 msgstr "暴击几率"
 
-#: scripts/level_special_cards.gd:34
+#: scripts/level_special_cards.gd:31
 msgid "Kritik Hasar"
 msgstr "暴击伤害"
 
-#: scripts/level_special_cards.gd:51
+#: scripts/level_special_cards.gd:48
 msgid "Cam Top"
 msgstr "玻璃大炮"
 
-#: scripts/level_special_cards.gd:52
+#: scripts/level_special_cards.gd:49
 msgid "Demir Kabuk"
 msgstr "铁甲壳"
 
-#: scripts/level_special_cards.gd:53
+#: scripts/level_special_cards.gd:50
 msgid "Rüzgâr Ayakları"
 msgstr "风之足"
 
-#: scripts/level_special_cards.gd:58
+#: scripts/level_special_cards.gd:55
 msgid "Çılgın Tetik"
 msgstr "疯狂扳机"
 
-#: scripts/level_special_cards.gd:59
+#: scripts/level_special_cards.gd:56
 msgid "Kan Anlaşması"
 msgstr "血之契约"
 
-#: scripts/level_special_cards.gd:60
+#: scripts/level_special_cards.gd:57
 msgid "Dev Kalkan"
 msgstr "巨盾"
 
-#: scripts/level_special_cards.gd:63
+#: scripts/level_special_cards.gd:60
 msgid "Adrenalin"
 msgstr "Adrenalin"
 
-#: scripts/level_special_cards.gd:64
+#: scripts/level_special_cards.gd:61
 msgid "Sabit Nişan"
 msgstr "稳定瞄准"
 
-#: scripts/level_special_cards.gd:65
+#: scripts/level_special_cards.gd:62
 msgid "Cellat"
 msgstr "处刑者"
 
-#: scripts/level_special_cards.gd:66
+#: scripts/level_special_cards.gd:63
 msgid "Hayalet Pelerin"
 msgstr "幽灵斗篷"
 
-#: scripts/level_special_cards.gd:67
+#: scripts/level_special_cards.gd:64
 msgid "Hafif Kuşanım"
 msgstr "轻装"
 
-#: scripts/level_special_cards.gd:69
-msgid "Yakın Dövüş Ustalığı"
-msgstr "近战精通"
-
-#: scripts/level_special_cards.gd:70
-msgid "Nişancılık"
-msgstr "神射"
-
-#: scripts/level_special_cards.gd:168
+#: scripts/level_special_cards.gd:162
 msgid "%%%s"
 msgstr "%s%%"
 
-#: scripts/level_special_cards.gd:182
+#: scripts/level_special_cards.gd:176
 msgid "-%s %s"
 msgstr "-%s %s"
-
-#: scripts/level_special_cards.gd:194
-msgid "yalnız yakın dövüş"
-msgstr "仅限近战"
-
-#: scripts/level_special_cards.gd:196
-msgid "yalnız menzilli"
-msgstr "仅限远程"
 
 #: scripts/level_up_screen.gd:67
 msgid "Hız"
@@ -6113,187 +6141,179 @@ msgstr "+0.8/秒"
 msgid "Süre dolarsa otomatik seçilir"
 msgstr "时间结束时自动选择"
 
-#: scripts/level_up_screen.gd:567
+#: scripts/level_up_screen.gd:603
 msgid "%dx alındı"
 msgstr "已拿 %d 次"
 
-#: scripts/level_up_screen.gd:791
+#: scripts/level_up_screen.gd:827
 msgid "SIRADAN"
 msgstr "普通"
 
-#: scripts/level_up_screen.gd:791
+#: scripts/level_up_screen.gd:827
 msgid "NADİR"
 msgstr "稀有"
 
-#: scripts/level_up_screen.gd:842
+#: scripts/level_up_screen.gd:878
 msgid "SEVİYE %d!"
 msgstr "等级 %d！"
 
-#: scripts/level_up_screen.gd:842
+#: scripts/level_up_screen.gd:878
 msgid "SEVİYE ATLADIN!"
 msgstr "升级了！"
 
-#: scripts/level_up_screen.gd:951
+#: scripts/level_up_screen.gd:987
 msgid "x%d"
 msgstr "x%d"
 
-#: scripts/level_up_screen.gd:969
+#: scripts/level_up_screen.gd:1005
 msgid "Şu an"
 msgstr "当前"
 
-#: scripts/level_up_screen.gd:1017
+#: scripts/level_up_screen.gd:1053
 msgid "[color=#%s]%s  ·  %s[/color]"
 msgstr "[color=#%s]%s  ·  %s[/color]"
 
-#: scripts/level_up_screen.gd:1020
+#: scripts/level_up_screen.gd:1056
 msgid "[color=#%s]  ·  %s[/color]"
 msgstr "[color=#%s]  ·  %s[/color]"
 
-#: scripts/level_up_screen.gd:1053
+#: scripts/level_up_screen.gd:1089
 msgid "hareket hızın"
 msgstr "你的移动速度"
 
-#: scripts/level_up_screen.gd:1053
+#: scripts/level_up_screen.gd:1089
 msgid "canın"
 msgstr "你的生命"
 
-#: scripts/level_up_screen.gd:1053
+#: scripts/level_up_screen.gd:1089
 msgid "saldırı gücün"
 msgstr "你的攻击力"
 
-#: scripts/level_up_screen.gd:1053
+#: scripts/level_up_screen.gd:1089
 msgid "saldırı hızın"
 msgstr "你的攻击速度"
 
-#: scripts/level_up_screen.gd:1054
+#: scripts/level_up_screen.gd:1090
 msgid "can yenilenmen"
 msgstr "你的生命恢复"
 
-#: scripts/level_up_screen.gd:1054
+#: scripts/level_up_screen.gd:1090
 msgid "kritik oranın"
 msgstr "你的暴击几率"
 
-#: scripts/level_up_screen.gd:1054
+#: scripts/level_up_screen.gd:1090
 msgid "kritik hasarın"
 msgstr "你的暴击伤害"
 
-#: scripts/level_up_screen.gd:1054
+#: scripts/level_up_screen.gd:1090
 msgid "tecrübe kazanımın"
 msgstr "你的经验获取"
 
-#: scripts/level_up_screen.gd:1055
+#: scripts/level_up_screen.gd:1091
 msgid "şansın"
 msgstr "你的幸运"
 
-#: scripts/level_up_screen.gd:1055
+#: scripts/level_up_screen.gd:1091
 msgid "sıvışma şansın"
 msgstr "你的闪避"
 
-#: scripts/level_up_screen.gd:1055
+#: scripts/level_up_screen.gd:1091
 msgid "mana kalkanın"
 msgstr "你的法力护盾"
 
-#: scripts/level_up_screen.gd:1055
+#: scripts/level_up_screen.gd:1091
 msgid "yetenek bekleme sürelerin"
 msgstr "你的技能冷却"
 
-#: scripts/level_up_screen.gd:1056
+#: scripts/level_up_screen.gd:1092
 msgid "can çalman"
 msgstr "你的生命偷取"
 
-#: scripts/level_up_screen.gd:1056
+#: scripts/level_up_screen.gd:1092
 msgid "kalkan yenilenmen"
 msgstr "你的护盾恢复"
 
-#: scripts/level_up_screen.gd:1056
+#: scripts/level_up_screen.gd:1092
 msgid "iyileştirme gücün"
 msgstr "你的治疗强度"
 
-#: scripts/level_up_screen.gd:1057
-msgid "yakın dövüş hasarın"
-msgstr "你的近战伤害"
-
-#: scripts/level_up_screen.gd:1057
-msgid "menzilli hasarın"
-msgstr "你的远程伤害"
-
-#: scripts/level_up_screen.gd:1072
+#: scripts/level_up_screen.gd:1108
 msgid "{stat} {amount} azalır"
 msgstr "{stat}降低 {amount}"
 
-#: scripts/level_up_screen.gd:1072
+#: scripts/level_up_screen.gd:1108
 msgid "{stat} {amount} artar"
 msgstr "{stat}提高 {amount}"
 
-#: scripts/level_up_screen.gd:1074
+#: scripts/level_up_screen.gd:1110
 msgid "{stat}"
 msgstr "{stat}"
 
-#: scripts/level_up_screen.gd:1110
+#: scripts/level_up_screen.gd:1146
 msgid " [color=#%s]%s[/color] "
 msgstr " [color=#%s]%s[/color] "
 
-#: scripts/level_up_screen.gd:1110
+#: scripts/level_up_screen.gd:1146
 msgid "ancak"
 msgstr "但"
 
-#: scripts/level_up_screen.gd:1127
+#: scripts/level_up_screen.gd:1163
 msgid "azalır"
 msgstr "降低"
 
-#: scripts/level_up_screen.gd:1127
+#: scripts/level_up_screen.gd:1163
 msgid "artar"
 msgstr "提高"
 
-#: scripts/level_up_screen.gd:1249
+#: scripts/level_up_screen.gd:1285
 msgid "sn"
 msgstr "秒"
 
-#: scripts/level_up_screen.gd:1258
+#: scripts/level_up_screen.gd:1294
 msgid "[color=%s][b]%s[/b][/color]\n[font_size=%d][color=%s]%s[/color][/font_size]\n[font_size=%d][color=%s]%s[/color]\n[color=%s]%s[/color][/font_size]"
 msgstr "[color=%s][b]%s[/b][/color]\n[font_size=%d][color=%s]%s[/color][/font_size]\n[font_size=%d][color=%s]%s[/color]\n[color=%s]%s[/color][/font_size]"
 
-#: scripts/level_up_screen.gd:1265
+#: scripts/level_up_screen.gd:1301
 msgid "[color=%s][b]%s[/b][/color]"
 msgstr "[color=%s][b]%s[/b][/color]"
 
-#: scripts/level_up_screen.gd:1268
+#: scripts/level_up_screen.gd:1304
 msgid "[font_size=%d][color=%s]%s%s[/color][/font_size]"
 msgstr "[font_size=%d][color=%s]%s%s[/color][/font_size]"
 
-#: scripts/level_up_screen.gd:1277
+#: scripts/level_up_screen.gd:1313
 msgid "%s\n%s\n[font_size=%d][color=%s]%s[/color][/font_size]"
 msgstr "%s\n%s\n[font_size=%d][color=%s]%s[/color][/font_size]"
 
-#: scripts/level_up_screen.gd:1425
+#: scripts/level_up_screen.gd:1461
 msgid "%s x%d"
 msgstr "%s x%d"
 
-#: scripts/level_up_screen.gd:1425
+#: scripts/level_up_screen.gd:1461
 msgid "Karıştır\nÜCRETSİZ"
 msgstr "重抽\n免费"
 
-#: scripts/level_up_screen.gd:1425
+#: scripts/level_up_screen.gd:1461
 msgid "Yeniden Karıştır (ÜCRETSİZ)"
 msgstr "重抽（免费）"
 
-#: scripts/level_up_screen.gd:1644
+#: scripts/level_up_screen.gd:1680
 msgid "YETENEK EVRİMİ!"
 msgstr "技能进化！"
 
-#: scripts/level_up_screen.gd:1809
+#: scripts/level_up_screen.gd:1845
 msgid "FİNAL EVRİM"
 msgstr "最终进化"
 
-#: scripts/level_up_screen.gd:1809
+#: scripts/level_up_screen.gd:1845
 msgid "EVRİM %d/%d"
 msgstr "进化 %d/%d"
 
-#: scripts/level_up_screen.gd:1814
+#: scripts/level_up_screen.gd:1850
 msgid "%s  ·  %s"
 msgstr "%s  ·  %s"
 
-#: scripts/level_up_screen.gd:1817
+#: scripts/level_up_screen.gd:1853
 msgid "[color=#%s]%s[/color]\n\n%s"
 msgstr "[color=#%s]%s[/color]\n\n%s"
 
@@ -6337,343 +6357,343 @@ msgstr "你的 Q、E、R 技能会随等级提升解锁。"
 msgid "YÜKLENİYOR"
 msgstr "加载中"
 
-#: scripts/loading_screen.gd:250
+#: scripts/loading_screen.gd:251
 msgid "İPUCU  "
 msgstr "提示  "
 
-#: scripts/loading_screen.gd:415
+#: scripts/loading_screen.gd:416
 msgid "DİĞER OYUNCULAR BEKLENİYOR"
 msgstr "正在等待其他玩家"
 
-#: scripts/loading_screen.gd:415
+#: scripts/loading_screen.gd:416
 msgid "HOST BEKLENİYOR"
 msgstr "正在等待房主"
 
-#: scripts/loading_screen.gd:457
+#: scripts/loading_screen.gd:458
 msgid "PATHS"
 msgstr ""
 
-#: scripts/loading_screen.gd:585
+#: scripts/loading_screen.gd:586
 msgid "path=\""
 msgstr ""
 
-#: scripts/loading_screen.gd:598
+#: scripts/loading_screen.gd:599
 msgid "OYUN BAŞLIYOR"
 msgstr "游戏即将开始"
 
-#: scripts/loading_screen.gd:645
+#: scripts/loading_screen.gd:646
 msgid "BAĞLANTI KESİLDİ. ANA MENÜYE DÖNÜLÜYOR..."
 msgstr "连接已断开，正在返回主菜单……"
 
-#: scripts/lobby_menu.gd:104
+#: scripts/lobby_menu.gd:107
 msgid "Yeniden başlatma onaylandı: karakterini yeniden seç ve hazır ol, host oyunu başlatsın."
 msgstr "重新开始已获批准：请重新选择角色并做好准备，房主将开始游戏。"
 
-#: scripts/lobby_menu.gd:146
+#: scripts/lobby_menu.gd:149
 msgid "< Kapat"
 msgstr "< 关闭"
 
-#: scripts/lobby_menu.gd:146
+#: scripts/lobby_menu.gd:149
 msgid "< Çık"
 msgstr "< 退出"
 
-#: scripts/lobby_menu.gd:226
+#: scripts/lobby_menu.gd:229
 msgid "Karakterini, silahını ve ruhani yeteneğini seç, sonra HAZIRIM'a bas."
 msgstr "选择你的角色、武器和灵魂技能，然后按“准备”。"
 
-#: scripts/lobby_menu.gd:231
+#: scripts/lobby_menu.gd:234
 msgid "Oyuncular"
 msgstr "玩家"
 
-#: scripts/lobby_menu.gd:250
+#: scripts/lobby_menu.gd:253
 msgid "HAZIRIM"
 msgstr "准备"
 
-#: scripts/lobby_menu.gd:252
+#: scripts/lobby_menu.gd:255
 msgid "OYUNU BAŞLAT"
 msgstr "开始游戏"
 
-#: scripts/lobby_menu.gd:254
+#: scripts/lobby_menu.gd:257
 msgid "ODAYI KAPAT"
 msgstr "关闭房间"
 
-#: scripts/lobby_menu.gd:254
+#: scripts/lobby_menu.gd:257
 msgid "ODADAN ÇIK"
 msgstr "离开房间"
 
-#: scripts/lobby_menu.gd:270
+#: scripts/lobby_menu.gd:273
 msgid "Hazırsın - değiştirmek için HAZIR DEĞİLİM'e bas."
 msgstr "你已准备好，按“取消准备”可更改。"
 
-#: scripts/lobby_menu.gd:376
+#: scripts/lobby_menu.gd:385
 msgid "Herkes hazır değil: harita seçimi kapandı."
 msgstr "并非所有人都已准备：地图选择已关闭。"
 
-#: scripts/lobby_menu.gd:443
+#: scripts/lobby_menu.gd:452
 msgid "%s   (%d / %d hazır)"
 msgstr "%s   (%d / %d 已准备)"
 
-#: scripts/lobby_menu.gd:451
+#: scripts/lobby_menu.gd:460
 msgid "OYUN BAŞLAMIŞ"
 msgstr "游戏进行中"
 
-#: scripts/lobby_menu.gd:455
+#: scripts/lobby_menu.gd:464
 msgid "OYUNA KATILIYOR..."
 msgstr "正在加入游戏……"
 
-#: scripts/lobby_menu.gd:455
+#: scripts/lobby_menu.gd:464
 msgid "OYUNA KATIL"
 msgstr "加入游戏"
 
-#: scripts/lobby_menu.gd:458
+#: scripts/lobby_menu.gd:467
 msgid "HAZIR DEĞİLİM"
 msgstr "取消准备"
 
-#: scripts/lobby_menu.gd:461
+#: scripts/lobby_menu.gd:470
 msgid "KİLİTLİ KARAKTER"
 msgstr "角色未解锁"
 
-#: scripts/lobby_select_desktop.gd:227
+#: scripts/lobby_select_desktop.gd:256
 msgid "Karakterini, silahını, evcilini ve ruhani yeteneğini seç."
 msgstr "选择你的角色、武器、宠物和灵魂技能。"
 
-#: scripts/lobby_select_desktop.gd:241
+#: scripts/lobby_select_desktop.gd:270
 msgid "SOHBET"
 msgstr "聊天"
 
-#: scripts/lobby_select_desktop.gd:250
+#: scripts/lobby_select_desktop.gd:280
 msgid "Mesaj yaz... (Enter)"
 msgstr "输入消息……(Enter)"
 
-#: scripts/lobby_select_desktop.gd:267
+#: scripts/lobby_select_desktop.gd:297
 msgid "TEK OYUNCULU"
 msgstr "单人游戏"
 
-#: scripts/lobby_select_desktop.gd:270
+#: scripts/lobby_select_desktop.gd:300
 msgid "ANA MENÜ"
 msgstr "主菜单"
 
-#: scripts/lobby_select_desktop.gd:272
+#: scripts/lobby_select_desktop.gd:302
 msgid "Ana menüye dön (Esc)"
 msgstr "返回主菜单 (Esc)"
 
-#: scripts/lobby_select_desktop.gd:277
+#: scripts/lobby_select_desktop.gd:307
 msgid "Tek oyuncu"
 msgstr "单人游戏"
 
-#: scripts/lobby_select_desktop.gd:286
+#: scripts/lobby_select_desktop.gd:316
 msgid "Ruh Kıymığı - kilitli karakter/silah/evcil/ruhani Ruh Mağazası'nda açılır"
 msgstr "灵魂碎片：未解锁的角色/武器/宠物/灵魂技能可在灵魂商店解锁"
 
-#: scripts/lobby_select_desktop.gd:321
+#: scripts/lobby_select_desktop.gd:351
 msgid "EN İYİ KOŞULARIN"
 msgstr "你的最佳战绩"
 
-#: scripts/lobby_select_desktop.gd:321
+#: scripts/lobby_select_desktop.gd:351
 msgid "%d koşu"
 msgstr "%d 局"
 
-#: scripts/lobby_select_desktop.gd:323
+#: scripts/lobby_select_desktop.gd:353
 msgid "Henüz koşu yok. İlk koşunu başlat - en yüksek kademen, en uzun süren ve en çok öldürmen burada görünür."
 msgstr "还没有对局。开始你的第一局吧，最高阶段、最长时间和最多击杀会显示在这里。"
 
-#: scripts/lobby_select_desktop.gd:328
+#: scripts/lobby_select_desktop.gd:358
 msgid "EN YÜKSEK KADEME"
 msgstr "最高阶段"
 
-#: scripts/lobby_select_desktop.gd:328
+#: scripts/lobby_select_desktop.gd:358
 msgid "Kademe %d"
 msgstr "第 %d 阶段"
 
-#: scripts/lobby_select_desktop.gd:329
+#: scripts/lobby_select_desktop.gd:359
 msgid "EN UZUN SÜRE"
 msgstr "最长时间"
 
-#: scripts/lobby_select_desktop.gd:338
+#: scripts/lobby_select_desktop.gd:368
 msgid "Tek koşuda en çok öldürme"
 msgstr "单局最多击杀"
 
-#: scripts/lobby_select_desktop.gd:339
+#: scripts/lobby_select_desktop.gd:369
 msgid "Zafer"
 msgstr "胜利"
 
-#: scripts/lobby_select_desktop.gd:340
+#: scripts/lobby_select_desktop.gd:370
 msgid "En hızlı zafer"
 msgstr "最快胜利"
 
-#: scripts/lobby_select_desktop.gd:341
+#: scripts/lobby_select_desktop.gd:371
 msgid "Toplam öldürme"
 msgstr "总击杀"
 
-#: scripts/lobby_select_desktop.gd:376
+#: scripts/lobby_select_desktop.gd:406
 msgid "Şifreli"
 msgstr "密码"
 
-#: scripts/lobby_select_desktop.gd:376
+#: scripts/lobby_select_desktop.gd:406
 msgid "Şifresiz"
 msgstr "无密码"
 
-#: scripts/lobby_select_desktop.gd:378
+#: scripts/lobby_select_desktop.gd:408
 msgid "İnternet"
 msgstr "在线"
 
-#: scripts/lobby_select_desktop.gd:380
+#: scripts/lobby_select_desktop.gd:410
 msgid "LAN %s"
 msgstr "LAN %s"
 
-#: scripts/lobby_select_desktop.gd:380
+#: scripts/lobby_select_desktop.gd:410
 msgid "LAN"
 msgstr "LAN"
 
-#: scripts/lobby_select_desktop.gd:449
+#: scripts/lobby_select_desktop.gd:479
 msgid "BU TAKIMA GEÇ"
 msgstr "加入此队"
 
-#: scripts/lobby_select_desktop.gd:453
+#: scripts/lobby_select_desktop.gd:483
 msgid "Takım dolu"
 msgstr "队伍已满"
 
-#: scripts/lobby_select_desktop.gd:453
+#: scripts/lobby_select_desktop.gd:483
 msgid "%s takımına geç"
 msgstr "切换到%s"
 
-#: scripts/lobby_select_desktop.gd:464
+#: scripts/lobby_select_desktop.gd:494
 msgid "TAKIMIN"
 msgstr "你的队伍"
 
-#: scripts/lobby_select_desktop.gd:502
+#: scripts/lobby_select_desktop.gd:532
 msgid "Oyuncu"
 msgstr "玩家"
 
-#: scripts/lobby_select_desktop.gd:511
+#: scripts/lobby_select_desktop.gd:541
 msgid "Host"
 msgstr "Host"
 
-#: scripts/lobby_select_desktop.gd:527
+#: scripts/lobby_select_desktop.gd:555
 msgid "Silah: "
 msgstr "武器："
 
-#: scripts/lobby_select_desktop.gd:531
+#: scripts/lobby_select_desktop.gd:559
 msgid "Evcil: "
 msgstr "宠物："
 
-#: scripts/lobby_select_desktop.gd:534
+#: scripts/lobby_select_desktop.gd:562
 msgid "Ruhani: "
 msgstr "灵魂："
 
-#: scripts/lobby_select_desktop.gd:537
+#: scripts/lobby_select_desktop.gd:565
 msgid "Odadan at (bu oda kapanana kadar geri giremez)"
 msgstr "踢出房间（房间关闭前无法再加入）"
 
-#: scripts/lobby_select_desktop.gd:568
+#: scripts/lobby_select_desktop.gd:596
 msgid "Oyuncu bağlanıyor"
 msgstr "玩家正在连接"
 
-#: scripts/lobby_select_desktop.gd:586
-msgid "SEN"
-msgstr "你"
-
-#: scripts/lobby_select_desktop.gd:596
+#: scripts/lobby_select_desktop.gd:613
 msgid "HAZIR"
 msgstr "已准备"
 
-#: scripts/lobby_select_desktop.gd:598
+#: scripts/lobby_select_desktop.gd:615
 msgid "SEÇİYOR"
 msgstr "选择中"
 
-#: scripts/lobby_select_desktop.gd:662
+#: scripts/lobby_select_desktop.gd:679
 msgid "KARAKTERİNİ SEÇ"
 msgstr "选择你的角色"
 
-#: scripts/lobby_select_desktop.gd:861
+#: scripts/lobby_select_desktop.gd:902
 msgid "Güç"
 msgstr "强度"
 
-#: scripts/lobby_select_desktop.gd:878
+#: scripts/lobby_select_desktop.gd:919
 msgid "%s %s"
 msgstr "%s %s"
 
-#: scripts/lobby_select_desktop.gd:932
+#: scripts/lobby_select_desktop.gd:987
 msgid "AYRINTILI"
 msgstr "详情"
 
-#: scripts/lobby_select_desktop.gd:934
+#: scripts/lobby_select_desktop.gd:989
 msgid "Yeteneklerin ve ruhani yeteneğin tam açıklaması"
 msgstr "技能与灵魂技能的完整说明"
 
-#: scripts/lobby_select_desktop.gd:974
+#: scripts/lobby_select_desktop.gd:1029
 msgid "KAPAT"
 msgstr "关闭"
 
-#: scripts/lobby_select_desktop.gd:976
+#: scripts/lobby_select_desktop.gd:1031
 msgid "%s - AYRINTILI AÇIKLAMA"
 msgstr "%s - 详细说明"
 
-#: scripts/lobby_select_desktop.gd:993
+#: scripts/lobby_select_desktop.gd:1048
 msgid "%s  [%s]"
 msgstr "%s  [%s]"
 
-#: scripts/lobby_select_desktop.gd:998
+#: scripts/lobby_select_desktop.gd:1053
 msgid "Ruhani: %s"
 msgstr "灵魂：%s"
 
-#: scripts/lobby_select_desktop.gd:1044
+#: scripts/lobby_select_desktop.gd:1111
+msgid "Set %d/%d - Tıkla"
+msgstr "套组 %d/%d - 点击"
+
+#: scripts/lobby_select_desktop.gd:1150
 msgid "%s%s\n%s"
 msgstr "%s%s\n%s"
 
-#: scripts/lobby_select_desktop.gd:1044
+#: scripts/lobby_select_desktop.gd:1150
 msgid "  (%d. seviyede açılır)"
 msgstr "  （%d 级解锁）"
 
-#: scripts/lobby_select_desktop.gd:1094
+#: scripts/lobby_select_desktop.gd:1236
 msgid "RUHANİ"
 msgstr "灵魂"
 
-#: scripts/lobby_select_desktop.gd:1337
+#: scripts/lobby_select_desktop.gd:1638
 msgid "Aktif (%s)"
 msgstr "主动（%s）"
 
-#: scripts/lobby_select_desktop.gd:1394
+#: scripts/lobby_select_desktop.gd:1695
 msgid "Tek oyunculu  ·  Esc: ana menü"
 msgstr "单人游戏  ·  Esc：主菜单"
 
-#: scripts/lobby_select_desktop.gd:1403
+#: scripts/lobby_select_desktop.gd:1704
 msgid "%d/%d hazır"
 msgstr "%d/%d 已准备"
 
-#: scripts/lobby_select_desktop.gd:1405
+#: scripts/lobby_select_desktop.gd:1706
 msgid "  ·  %d oyuncu bağlanıyor"
 msgstr "  ·  %d 名玩家正在连接"
 
-#: scripts/lobby_select_desktop.gd:1414
+#: scripts/lobby_select_desktop.gd:1715
 msgid "Kilitli karakterle başlatılamaz  ·  "
 msgstr "无法使用未解锁的角色开始  ·  "
 
-#: scripts/lobby_select_desktop.gd:1416
+#: scripts/lobby_select_desktop.gd:1717
 msgid "  ·  herkes hazır olunca başlatabilirsin"
 msgstr "  ·  所有人准备好后你就可以开始"
 
-#: scripts/lobby_select_desktop.gd:1436
+#: scripts/lobby_select_desktop.gd:1737
 msgid "  ·  host herkes hazır olunca başlatır"
 msgstr "  ·  所有人准备好后房主开始"
 
-#: scripts/lobby_select_desktop.gd:1492
+#: scripts/lobby_select_desktop.gd:1790
 msgid "TAKIM"
 msgstr "队伍"
 
-#: scripts/lobby_select_desktop.gd:1494
+#: scripts/lobby_select_desktop.gd:1792
 msgid "KAHRAMAN"
 msgstr "英雄"
 
-#: scripts/lobby_select_desktop.gd:1649
+#: scripts/lobby_select_desktop.gd:1949
 msgid "Mesaj yaz"
 msgstr "输入消息"
 
-#: scripts/lobby_select_desktop.gd:1755
+#: scripts/lobby_select_desktop.gd:2056
 msgid "%s%s: %s"
 msgstr "%s%s: %s"
 
-#: scripts/lobby_select_desktop.gd:1755
+#: scripts/lobby_select_desktop.gd:2056
 msgid " (%d. sv.)"
 msgstr "（%d 级）"
 
@@ -6745,343 +6765,343 @@ msgstr "宝藏逃走了。它掉落的金币还在地上。"
 msgid "Harita"
 msgstr "地图"
 
-#: scripts/main.gd:305
+#: scripts/main.gd:307
 msgid "koşu başladı: kayıt %s"
 msgstr ""
 
-#: scripts/main.gd:305
+#: scripts/main.gd:307
 msgid "AÇIK"
 msgstr "开"
 
-#: scripts/main.gd:305
+#: scripts/main.gd:307
 msgid "KAPALI - "
 msgstr ""
 
-#: scripts/main.gd:651
+#: scripts/main.gd:670
 msgid "%d SEVİYE KAÇIRDIN - RASTGELE KARTLAR VERİLDİ"
 msgstr "你错过了 %d 次升级，已发放随机卡牌"
 
-#: scripts/main.gd:759
+#: scripts/main.gd:778
 msgid "hayalet kukla temizlendi: peer %d bağlı değil"
 msgstr ""
 
-#: scripts/main.gd:1871
+#: scripts/main.gd:1896
 msgid "Diriltmeyi Satın Al (%d Altın)"
 msgstr "购买复活（%d 金币）"
 
-#: scripts/main.gd:1983
+#: scripts/main.gd:2008
 msgid "Bir oyuncu dükkanı kapattı"
 msgstr "有玩家关闭了商店"
 
-#: scripts/main.gd:1983
+#: scripts/main.gd:2008
 msgid "Süre dolunca dükkan kapanır."
 msgstr "时间结束时商店关闭。"
 
-#: scripts/main.gd:2541
+#: scripts/main.gd:2581
 msgid "Host oyunu yeniden başlatmak istiyor.\nOnaylarsanız herkes odaya dönüp\nkarakterini yeniden seçecek. Onaylıyor musunuz?"
 msgstr "房主想要重新开始游戏。\n如果你同意，所有人会回到房间\n并重新选择角色。你同意吗？"
 
-#: scripts/main.gd:2552
+#: scripts/main.gd:2592
 msgid "Onayla"
 msgstr "同意"
 
-#: scripts/main.gd:2562
+#: scripts/main.gd:2602
 msgid "Reddet"
 msgstr "拒绝"
 
-#: scripts/main.gd:2594
+#: scripts/main.gd:2634
 msgid "Yeniden Başla"
 msgstr "重新开始"
 
-#: scripts/main.gd:2599
+#: scripts/main.gd:2639
 msgid "%s yeniden başlatmayı reddetti."
 msgstr "%s 拒绝了重新开始。"
 
-#: scripts/main.gd:2601
+#: scripts/main.gd:2641
 msgid "Yeniden başlatma onaylanmadı (süre doldu)."
 msgstr "重新开始未获批准（时间已到）。"
 
-#: scripts/main.gd:2623
+#: scripts/main.gd:2663
 msgid "Sunucu bağlantısı koptu"
 msgstr "与服务器的连接已断开"
 
-#: scripts/main.gd:2623
+#: scripts/main.gd:2663
 msgid "Ana menüye dönülüyor..."
 msgstr "正在返回主菜单……"
 
-#: scripts/main.gd:2648
+#: scripts/main.gd:2688
 msgid "Host oyundan ayrıldı"
 msgstr "房主离开了游戏"
 
-#: scripts/main.gd:2663
+#: scripts/main.gd:2703
 msgid "%s oyundan ayrıldı"
 msgstr "%s 离开了游戏"
 
-#: scripts/main.gd:2880
+#: scripts/main.gd:2920
 msgid "Seyyar Satıcı geldi"
 msgstr "流浪商人到了"
 
-#: scripts/main.gd:2880
+#: scripts/main.gd:2920
 msgid "Konumu haritada işaretlendi."
 msgstr "他的位置已在地图上标出。"
 
-#: scripts/main.gd:2926
+#: scripts/main.gd:2966
 msgid "%s ATLANDI: %s"
 msgstr ""
 
-#: scripts/main.gd:2947
+#: scripts/main.gd:2987
 msgid "%s yazıldı: süre=%.0f kademe=%d öldürme=%d solo=%s takım=%d"
 msgstr ""
 
-#: scripts/main.gd:2967
+#: scripts/main.gd:3007
 msgid "kilit açık modu (GameManager.content_unlock_mode, ana menü 'Debug Modu')"
 msgstr ""
 
-#: scripts/main.gd:2976
+#: scripts/main.gd:3016
 msgid "!kayıt: "
 msgstr ""
 
-#: scripts/main.gd:3005
+#: scripts/main.gd:3069
 msgid "tick ATLANDI: host devri (run_record_suppressed)"
 msgstr ""
 
-#: scripts/main.gd:3009
+#: scripts/main.gd:3073
 msgid "tick ATLANDI: %s"
 msgstr ""
 
-#: scripts/main.gd:3015
+#: scripts/main.gd:3079
 msgid "tick #%d: süre=%.0f banka %d -> %d"
 msgstr ""
 
-#: scripts/main.gd:3028
+#: scripts/main.gd:3092
 msgid "balans kaydı yazılmadı: %s"
 msgstr ""
 
-#: scripts/main.gd:3037
+#: scripts/main.gd:3101
 msgid "balans kaydı yazıldı: run_id=%s, host'a gönderildi=%s"
 msgstr ""
 
-#: scripts/main.gd:3056
+#: scripts/main.gd:3120
 msgid "Başarım: %s"
 msgstr "成就：%s"
 
-#: scripts/main.gd:3072
+#: scripts/main.gd:3136
 msgid "end ATLANDI: host devri (run_record_suppressed)"
 msgstr ""
 
-#: scripts/main.gd:3077
+#: scripts/main.gd:3141
 msgid "end ATLANDI: koşu süresi %.0f sn < 30 sn"
 msgstr ""
 
-#: scripts/main.gd:3126
+#: scripts/main.gd:3190
 msgid "Her kat yaratıklar güçlenir"
 msgstr "每一层生物都会变强"
 
-#: scripts/main.gd:3127
+#: scripts/main.gd:3191
 msgid ", 3 katta bir boss dalgası gelir."
 msgstr "，每 3 层会来一波首领。"
 
-#: scripts/main.gd:3128
+#: scripts/main.gd:3192
 msgid "SONSUZ MOD BAŞLADI"
 msgstr "无尽模式开始"
 
-#: scripts/main.gd:3134
+#: scripts/main.gd:3198
 msgid "Yaratıklar güçlendi."
 msgstr "生物变强了。"
 
-#: scripts/main.gd:3135
+#: scripts/main.gd:3199
 msgid "SONSUZ KAT %d"
 msgstr "无尽第 %d 层"
 
-#: scripts/main.gd:3137
+#: scripts/main.gd:3201
 msgid " Bu katta BOSS DALGASI var!"
 msgstr " 这一层有首领波！"
 
-#: scripts/main.gd:3139
+#: scripts/main.gd:3203
 msgid " - BOSS DALGASI"
 msgstr " - 首领波"
 
-#: scripts/main.gd:3166
+#: scripts/main.gd:3230
 msgid "SONSUZ MOD - KAT %d"
 msgstr "无尽模式 - 第 %d 层"
 
-#: scripts/main.gd:3174
+#: scripts/main.gd:3238
 msgid "Seyyar Satıcı ayrıldı"
 msgstr "流浪商人离开了"
 
-#: scripts/main.gd:3196
+#: scripts/main.gd:3260
 msgid " Konumu haritada işaretlendi."
 msgstr " 他的位置已在地图上标出。"
 
-#: scripts/main.gd:3200
+#: scripts/main.gd:3264
 msgid " Kristaller başlayınca haritaya saçılacak."
 msgstr " 开始时水晶会散落在地图各处。"
 
-#: scripts/main.gd:3202
+#: scripts/main.gd:3266
 msgid "Görev yakında başlıyor."
 msgstr "任务即将开始。"
 
-#: scripts/main.gd:3232
+#: scripts/main.gd:3296
 msgid "%s BAŞLADI"
 msgstr "%s 开始"
 
-#: scripts/main.gd:3433
+#: scripts/main.gd:3497
 msgid "%s süresi doldu"
 msgstr "%s 超时"
 
-#: scripts/main.gd:3434
+#: scripts/main.gd:3498
 msgid "Görev iptal edildi."
 msgstr "任务已取消。"
 
-#: scripts/main.gd:3545
+#: scripts/main.gd:3609
 msgid "Sen"
 msgstr "你"
 
-#: scripts/main.gd:3632
+#: scripts/main.gd:3696
 msgid "[DEBUG] %s: %s"
 msgstr ""
 
-#: scripts/main.gd:3633
+#: scripts/main.gd:3697
 msgid "DEBUG MODU UYARISI"
 msgstr "调试模式警告"
 
-#: scripts/main.gd:3706
+#: scripts/main.gd:3770
 msgid "Onay bekleniyor..."
 msgstr "正在等待批准……"
 
-#: scripts/main.gd:3752
+#: scripts/main.gd:3816
 msgid " (F1 evet / F2 hayır)"
 msgstr " (F1 赞成 / F2 反对)"
 
-#: scripts/main.gd:3753
+#: scripts/main.gd:3817
 msgid "TESLİM"
 msgstr "投降"
 
-#: scripts/main.gd:3753
+#: scripts/main.gd:3817
 msgid "%s teslim oylaması başlattı."
 msgstr "%s 发起了投降投票。"
 
-#: scripts/main.gd:3761
+#: scripts/main.gd:3825
 msgid "Teslim oylaması geçmedi (%d/%d evet)."
 msgstr "投降投票未通过（%d/%d 赞成）。"
 
-#: scripts/main.gd:3862
+#: scripts/main.gd:3926
 msgid "< Önceki"
 msgstr "< 上一页"
 
-#: scripts/main.gd:3877
+#: scripts/main.gd:3941
 msgid "Sonraki >"
 msgstr "下一页 >"
 
-#: scripts/main.gd:3886
+#: scripts/main.gd:3950
 msgid "Pencereyi Gizle"
 msgstr "隐藏窗口"
 
-#: scripts/main.gd:3938
+#: scripts/main.gd:4002
 msgid "Ana Menüye Dön"
 msgstr "返回主菜单"
 
-#: scripts/main.gd:3975
+#: scripts/main.gd:4039
 msgid "TESLİM OLUNDU"
 msgstr "已投降"
 
-#: scripts/main.gd:3975
+#: scripts/main.gd:4039
 msgid "OYUN BİTTİ"
 msgstr "游戏结束"
 
-#: scripts/main.gd:3979
+#: scripts/main.gd:4043
 msgid "Tüm takım elendi."
 msgstr "全队覆灭。"
 
-#: scripts/main.gd:3979
+#: scripts/main.gd:4043
 msgid "Öldün."
 msgstr "你死了。"
 
-#: scripts/main.gd:3983
+#: scripts/main.gd:4047
 msgid "Takım oybirliğiyle teslim oldu."
 msgstr "全队一致同意投降。"
 
-#: scripts/main.gd:3983
+#: scripts/main.gd:4047
 msgid "Teslim oldun."
 msgstr "你投降了。"
 
-#: scripts/main.gd:3985
+#: scripts/main.gd:4049
 msgid " Sonsuz Kat %d'e kadar dayandınız."
 msgstr " 你坚持到了无尽第 %d 层。"
 
-#: scripts/main.gd:3986
+#: scripts/main.gd:4050
 msgid " Sonsuz Kat %d'e kadar dayandın."
 msgstr " 你坚持到了无尽第 %d 层。"
 
-#: scripts/main.gd:3998
+#: scripts/main.gd:4062
 msgid "SEN ÖLDÜN"
 msgstr "你死了"
 
-#: scripts/main.gd:4000
+#: scripts/main.gd:4064
 msgid "İzleyicisin - takım arkadaşların hâlâ hayatta. Herkes elenirse oyun burada biter."
 msgstr "你正在观战：队友还活着。如果所有人都被消灭，游戏就在这里结束。"
 
-#: scripts/main.gd:4014
+#: scripts/main.gd:4079
 msgid "BERABERE"
 msgstr "平局"
 
-#: scripts/main.gd:4015
+#: scripts/main.gd:4080
 msgid "KAZANDINIZ"
 msgstr "胜利"
 
-#: scripts/main.gd:4015
+#: scripts/main.gd:4080
 msgid "KAYBETTİNİZ"
 msgstr "失败"
 
-#: scripts/main.gd:4021
+#: scripts/main.gd:4086
 msgid "İki takım aynı anda elendi."
 msgstr "两队同时被淘汰。"
 
-#: scripts/main.gd:4025
+#: scripts/main.gd:4090
 msgid "Haritanın son bossunu takımınız yıktı."
 msgstr "你们的队伍击败了地图的最终首领。"
 
-#: scripts/main.gd:4025
+#: scripts/main.gd:4090
 msgid "Rakip takım haritanın son bossunu yıktı."
 msgstr "敌方队伍击败了地图的最终首领。"
 
-#: scripts/main.gd:4027
+#: scripts/main.gd:4092
 msgid "Rakip takım teslim oldu."
 msgstr "敌方队伍投降了。"
 
-#: scripts/main.gd:4027
+#: scripts/main.gd:4092
 msgid "Takımınız teslim oldu."
 msgstr "你们的队伍投降了。"
 
-#: scripts/main.gd:4029
+#: scripts/main.gd:4094
 msgid "Rakip takım oyundan ayrıldı."
 msgstr "敌方队伍已离开游戏。"
 
-#: scripts/main.gd:4029
+#: scripts/main.gd:4094
 msgid "Takımınız oyundan ayrıldı."
 msgstr "你们的队伍已离开游戏。"
 
-#: scripts/main.gd:4030
+#: scripts/main.gd:4095
 msgid "Rakip takım elendi."
 msgstr "敌方队伍已被淘汰。"
 
-#: scripts/main.gd:4030
+#: scripts/main.gd:4095
 msgid "Takımınız elendi."
 msgstr "你们的队伍已被淘汰。"
 
-#: scripts/main.gd:4117
+#: scripts/main.gd:4182
 msgid "Hayatta müttefik yok"
 msgstr "没有存活的友方"
 
-#: scripts/main.gd:4123
+#: scripts/main.gd:4188
 msgid "Müttefik"
 msgstr "友方"
 
-#: scripts/main.gd:4124
+#: scripts/main.gd:4189
 msgid "İzleniyor: %s"
 msgstr "正在观战：%s"
 
-#: scripts/main.gd:4178
+#: scripts/main.gd:4243
 msgid "Pencereyi Aç"
 msgstr "显示窗口"
 
@@ -7141,159 +7161,199 @@ msgstr "退出"
 msgid "Masaüstüne dön"
 msgstr "返回桌面"
 
-#: scripts/main_menu.gd:308
+#: scripts/main_menu.gd:309
 msgid "Kilit aç, kalıcı geliştir"
 msgstr "永久解锁与升级"
 
-#: scripts/main_menu.gd:308
+#: scripts/main_menu.gd:309
 msgid "%d kıymık · kilit aç"
 msgstr "%d 碎片 · 解锁"
 
-#: scripts/main_menu.gd:348
+#: scripts/main_menu.gd:349
 msgid "TEK OYUNCU"
 msgstr "单人"
 
-#: scripts/main_menu.gd:349
+#: scripts/main_menu.gd:350
 msgid "ÇOK OYUNCU"
 msgstr "多人游戏"
 
-#: scripts/main_menu.gd:349
+#: scripts/main_menu.gd:350
 msgid "İnternet ya da LAN odası"
 msgstr "在线或局域网房间"
 
-#: scripts/main_menu.gd:351
+#: scripts/main_menu.gd:352
 msgid "En iyiler ve başarımlar"
 msgstr "最佳战绩与成就"
 
-#: scripts/main_menu.gd:352
+#: scripts/main_menu.gd:353
 msgid "Ses, grafik, dokunmatik"
 msgstr "声音、图像、触控"
 
-#: scripts/main_menu.gd:393
+#: scripts/main_menu.gd:394
 msgid "Son seçim"
 msgstr "上次选择"
 
-#: scripts/main_menu.gd:401
+#: scripts/main_menu.gd:402
 msgid "HIZLI BAŞLA"
 msgstr "快速开始"
 
-#: scripts/main_menu.gd:490
+#: scripts/main_menu.gd:493
 msgid "Debug Modu"
 msgstr "调试模式"
 
-#: scripts/main_menu.gd:564
+#: scripts/main_menu.gd:621
+msgid "RUH AĞACI"
+msgstr ""
+
+#: scripts/main_menu.gd:629
+msgid "%d PUAN"
+msgstr ""
+
+#: scripts/main_menu.gd:632
+msgid "Ustalık Seviyesi %d"
+msgstr ""
+
+#: scripts/main_menu.gd:638
+msgid "%d gelişim puanı seni bekliyor"
+msgstr ""
+
+#: scripts/main_menu.gd:639
+msgid "Ağaç tamamlandı"
+msgstr ""
+
+#: scripts/main_menu.gd:639
+msgid "Sonraki seviye: %d / %d"
+msgstr ""
+
+#: scripts/main_menu.gd:647
+msgid "Her koşu Ustalık Puanı kazandırır; her ustalık seviyesi %d gelişim puanı verir."
+msgstr ""
+
+#: scripts/main_menu.gd:710
 msgid "Ana menüye dön"
 msgstr "返回主菜单"
 
-#: scripts/map_profiles.gd:22
+#: scripts/map_profiles.gd:23
 msgid "Orman parçaları"
 msgstr ""
 
-#: scripts/map_profiles.gd:71
+#: scripts/map_profiles.gd:94
 msgid "Ana Harita"
 msgstr "主地图"
 
-#: scripts/map_profiles.gd:72
+#: scripts/map_profiles.gd:95
 msgid "Orman, ev ve nehirler - asıl harita."
 msgstr "森林、房屋和河流：主地图。"
 
-#: scripts/map_profiles.gd:83
+#: scripts/map_profiles.gd:106
 msgid "Test Haritası"
 msgstr ""
 
-#: scripts/map_profiles.gd:84
+#: scripts/map_profiles.gd:107
 msgid "Yalnız debug: hiçbir yaratık kendiliğinden doğmaz; DEBUG menüsünden istenen yaratık ya da boss doğar."
 msgstr ""
 
-#: scripts/map_profiles.gd:101
+#: scripts/map_profiles.gd:124
 msgid "Kara Bataklık"
 msgstr "黑色沼泽"
 
-#: scripts/map_profiles.gd:102
+#: scripts/map_profiles.gd:125
 msgid "Sisli göl, sazlıklar ve yosunlu kadim ağaçlar: cadı oyuğu, kemik tarlası, mantar korusu, yıkık tapınak, yüzlü ağaç."
 msgstr "雾湖、芦苇丛和长满苔藓的古树：女巫洼地、骸骨原野、蘑菇林、废弃神殿和人面树。"
 
-#: scripts/map_profiles.gd:131
+#: scripts/map_profiles.gd:148
+msgid "Su/Su süsleri"
+msgstr ""
+
+#: scripts/map_profiles.gd:160
 msgid "Altın Kumlar"
 msgstr "金色沙海"
 
-#: scripts/map_profiles.gd:132
+#: scripts/map_profiles.gd:161
 msgid "Vahalar, palmiyeler ve rüzgârın oyduğu kaya sütunları: Büyük Vaha, Firavun Vadisi, Küre Tapınağı, Yılan Mezarlığı, Ölü Ağaçlar Ovası, Kaktüs Bahçesi."
 msgstr "绿洲、棕榈树和风蚀石柱：大绿洲、法老谷、宝珠神殿、巨蛇墓地、枯树平原和仙人掌园。"
 
-#: scripts/map_profiles.gd:156
+#: scripts/map_profiles.gd:185
 msgid "Ayaz Dağı"
 msgstr "寒霜山"
 
-#: scripts/map_profiles.gd:157
+#: scripts/map_profiles.gd:186
 msgid "Karlı çam ormanları, donmuş Ayna Göl ve meşaleli patikalar: Ocak Başı Kampı, Kadim Buz Ağacı, Kristal Vadisi, Ayı Totemi Tapınağı, Yılbaşı Meydanı, Sıcak Kaynak."
 msgstr "白雪覆盖的松林、冰封的镜湖和火把照亮的小径：炉火营地、远古冰树、水晶谷、熊图腾神殿、新年广场和温泉。"
 
-#: scripts/map_profiles.gd:180
+#: scripts/map_profiles.gd:215
+msgid "Dört Köşe"
+msgstr "四角岛"
+
+#: scripts/map_profiles.gd:216
+msgid "Denizin ortasında küçük bir çayır adası: dört köşede kayalık yükseltiler."
+msgstr "大海中央的一座小草地岛：四个角落各有一处岩石高地。"
+
+#: scripts/map_profiles.gd:252
 msgid "Kadim Derinlikler"
 msgstr "远古深渊"
 
-#: scripts/map_profiles.gd:181
+#: scripts/map_profiles.gd:253
 msgid "Yeraltı: beş dev salon, geniş yollar ve koridorlu oda kümeleri (Kemik, Et, Boynuz bölgeleri)."
 msgstr "地下世界：五座巨大厅堂、宽阔道路和由走廊相连的房间群（骨、肉、角三个区域）。"
 
-#: scripts/map_profiles.gd:201
+#: scripts/map_profiles.gd:273
 msgid "Batık Nekropol"
 msgstr "沉没墓城"
 
-#: scripts/map_profiles.gd:202
+#: scripts/map_profiles.gd:274
 msgid "Su basmış sarnıcın çevresinde ölüler şehri: katedral, mozole avluları, lahit galerileri, kemik odaları. Ejder başları ruh ateşi püskürtür."
 msgstr "环绕被淹没的蓄水池的亡者之城：大教堂、陵墓庭院、石棺长廊、骸骨室。龙头喷吐灵魂之火。"
 
-#: scripts/map_profiles.gd:210
+#: scripts/map_profiles.gd:282
 msgid "Su ayrıntı"
 msgstr ""
 
-#: scripts/map_profiles.gd:210
+#: scripts/map_profiles.gd:282
 msgid "Su ayrıntı 2"
 msgstr ""
 
-#: scripts/map_profiles.gd:223
+#: scripts/map_profiles.gd:295
 msgid "Taşkın Hisar"
 msgstr "水淹要塞"
 
-#: scripts/map_profiles.gd:224
+#: scripts/map_profiles.gd:296
 msgid "Kanalla ikiye bölünmüş kale: hisar, mahzenler, liman, zindan hücreleri. Köprü kollarıyla iki köprünün parmaklığı birden iner."
 msgstr "一条运河把城堡一分为二：主塔、地窖、港口、地牢牢房。桥梁拉杆能同时放下两座桥的闸门。"
 
-#: scripts/map_profiles.gd:237
+#: scripts/map_profiles.gd:309
 msgid "Lağım Ağı"
 msgstr "下水道网络"
 
-#: scripts/map_profiles.gd:238
+#: scripts/map_profiles.gd:310
 msgid "Kanallı tüneller, kavşak havuzları, simyacının laboratuvarı. Gaz fıçılarını ateşle, peşindeki sürüyü havaya uçur."
 msgstr "运河隧道、交汇水池、炼金术士的实验室。点燃燃气桶，炸飞紧追不舍的怪物群。"
 
-#: scripts/map_profiles.gd:248
+#: scripts/map_profiles.gd:320
 msgid "Kemik Katakombu"
 msgstr "白骨地下墓穴"
 
-#: scripts/map_profiles.gd:249
+#: scripts/map_profiles.gd:321
 msgid "Gri taş kripta: ruh alevli sunak salonu, lahit galerileri, kemik ocakları. Parmaklık + diken kapılar, diken tuzakları."
 msgstr "灰石墓穴：灵魂之火祭坛大厅、石棺长廊、骸骨坑。闸门与尖刺门、尖刺陷阱。"
 
-#: scripts/map_profiles.gd:258
+#: scripts/map_profiles.gd:330
 msgid "Kızıl Lağım"
 msgstr "猩红下水道"
 
-#: scripts/map_profiles.gd:259
+#: scripts/map_profiles.gd:331
 msgid "Kanalizasyon: köprülü kan kanalları, hücre koğuşu, simya salonu, et bahçesi. Kafes kapılar, giyotinler, simyacı."
 msgstr "下水道：架着桥的血之运河、牢房区、炼金大厅、血肉花园。笼门、断头台、一名炼金术士。"
 
-#: scripts/map_profiles.gd:268
+#: scripts/map_profiles.gd:340
 msgid "Boynuz Mağaraları"
 msgstr "犄角洞窟"
 
-#: scripts/map_profiles.gd:269
+#: scripts/map_profiles.gd:341
 msgid "Tapınak ve kristal mağaralar: lav yarığı, mantar korusu, mühür salonu. Demir kapılar, kristal duvarlar, boynuz totemi."
 msgstr "神殿和水晶洞：熔岩裂谷、蘑菇林、封印大厅。铁门、水晶墙、犄角图腾。"
 
-#: scripts/map_profiles.gd:338
+#: scripts/map_profiles.gd:442
 msgid "HARITA"
 msgstr ""
 
@@ -7337,11 +7397,11 @@ msgstr ""
 msgid "Hasar"
 msgstr "伤害"
 
-#: scripts/menu_lobby_chat.gd:22
+#: scripts/menu_lobby_chat.gd:23
 msgid "Sohbet"
 msgstr "聊天"
 
-#: scripts/menu_lobby_chat.gd:39
+#: scripts/menu_lobby_chat.gd:41
 msgid "Mesaj yaz..."
 msgstr "输入消息……"
 
@@ -7517,149 +7577,485 @@ msgstr "背包 %d"
 msgid "%s %d/%d"
 msgstr "%s %d/%d"
 
-#: scripts/meta_progress.gd:37
-msgid "Ruh Kıymığı"
-msgstr "灵魂碎片"
+#: scripts/meta_progress.gd:191
+msgid "ustalık puanı kazanımı aşıyor (%d > %d)"
+msgstr ""
 
-#: scripts/meta_progress.gd:160
+#: scripts/meta_progress.gd:196
 msgid "kıymık bakiyesi kazanımı aşıyor (%d > %d)"
 msgstr "kıymık bakiyesi kazanımı aşıyor (%d > %d)"
 
-#: scripts/meta_progress.gd:271
+#: scripts/meta_progress.gd:317
+msgid "Kilitli - Sürpriz Yumurta'dan çıkar (Ruh Mağazası)"
+msgstr "未解锁 - 从惊喜蛋中孵出（灵魂商店）"
+
+#: scripts/meta_progress.gd:320
 msgid "Kilitli - %d %s (Ruh Mağazası)"
 msgstr "未解锁 - %d %s（灵魂商店）"
 
-#: scripts/meta_progress.gd:272
+#: scripts/meta_progress.gd:321
 msgid "Kilitli - %d %s + %d %s (Ruh Mağazası)"
 msgstr "未解锁 - %d %s + %d %s（灵魂商店）"
 
-#: scripts/meta_upgrades.gd:30
+#: scripts/meta_upgrades.gd:37
 msgid "Toplama Mesafesi"
 msgstr "拾取范围"
 
-#: scripts/meta_upgrades.gd:30
+#: scripts/meta_upgrades.gd:37
 msgid "Altın, XP ve eşyaları daha uzaktan toplarsın."
 msgstr "你能从更远处拾取金币、经验和物品。"
 
-#: scripts/meta_upgrades.gd:32
+#: scripts/meta_upgrades.gd:38
 msgid "Tüm saldırı ve yetenek hasarın artar."
 msgstr "所有攻击和技能伤害提高。"
 
-#: scripts/meta_upgrades.gd:34
+#: scripts/meta_upgrades.gd:39
 msgid "Silahların daha sık vurur."
 msgstr "你的武器攻击更频繁。"
 
-#: scripts/meta_upgrades.gd:39
+#: scripts/meta_upgrades.gd:40
 msgid "5 saniyede yenilenen can artar."
 msgstr "每 5 秒恢复的生命提高。"
 
-#: scripts/meta_upgrades.gd:43
+#: scripts/meta_upgrades.gd:41
 msgid "Azami canın artar."
 msgstr "最大生命提高。"
 
-#: scripts/meta_upgrades.gd:49
+#: scripts/meta_upgrades.gd:43
 msgid "Her isabette bu ihtimalle 1 can yenilersin (alan hasarında etkisi %33)."
 msgstr "每次命中有此几率为你恢复 1 点生命（范围伤害效果为 33%）。"
 
-#: scripts/meta_upgrades.gd:51
+#: scripts/meta_upgrades.gd:44
 msgid "Daha hızlı koşarsın."
 msgstr "你跑得更快。"
 
-#: scripts/meta_upgrades.gd:53
+#: scripts/meta_upgrades.gd:45
 msgid "Kalkan Miktarı"
 msgstr "护盾量"
 
-#: scripts/meta_upgrades.gd:53
+#: scripts/meta_upgrades.gd:45
 msgid "Azami mana kalkanın artar."
 msgstr "最大法力护盾提高。"
 
-#: scripts/meta_upgrades.gd:55
+#: scripts/meta_upgrades.gd:46
 msgid "Mana kalkanın saniyede daha çok yenilenir."
 msgstr "法力护盾每秒恢复更多。"
 
-#: scripts/meta_upgrades.gd:57
+#: scripts/meta_upgrades.gd:47
 msgid "İyileştirme ve Kalkan Gücü"
 msgstr "治疗与护盾强度"
 
-#: scripts/meta_upgrades.gd:57
+#: scripts/meta_upgrades.gd:47
 msgid "Şifa Gücü"
 msgstr "治疗强度"
 
-#: scripts/meta_upgrades.gd:57
+#: scripts/meta_upgrades.gd:47
 msgid "Sağladığın tüm can ve kalkan büyür."
 msgstr "你提供的所有生命和护盾都会提高。"
 
-#: scripts/meta_upgrades.gd:59
+#: scripts/meta_upgrades.gd:48
 msgid "Kritik vuruş şansın artar."
 msgstr "暴击几率提高。"
 
-#: scripts/meta_upgrades.gd:61
+#: scripts/meta_upgrades.gd:49
 msgid "Kritik vuruşların daha çok vurur."
 msgstr "暴击伤害更高。"
 
-#: scripts/meta_upgrades.gd:63
+#: scripts/meta_upgrades.gd:50
 msgid "Yaratıkların bir şey düşürme ihtimali artar."
 msgstr "生物更容易掉落东西。"
 
-#: scripts/meta_upgrades.gd:65
+#: scripts/meta_upgrades.gd:51
 msgid "Fiyat İndirimi"
 msgstr "折扣"
 
-#: scripts/meta_upgrades.gd:65
+#: scripts/meta_upgrades.gd:51
 msgid "Dükkan fiyatları düşer (Para ruhaniyle toplanır, en fazla %50)."
 msgstr "商店价格降低（与“金币”灵魂叠加，最多 50%）。"
 
-#: scripts/meta_upgrades.gd:67
+#: scripts/meta_upgrades.gd:52
 msgid "Kalkan Soğurma"
 msgstr "护盾吸收"
 
-#: scripts/meta_upgrades.gd:67
+#: scripts/meta_upgrades.gd:52
 msgid "Mana kalkanın hasarın daha büyük kısmını emer."
 msgstr "法力护盾吸收更大比例的伤害。"
 
-#: scripts/meta_upgrades.gd:69
+#: scripts/meta_upgrades.gd:53
 msgid "Ücretsiz Karıştırma"
 msgstr "免费重抽"
 
-#: scripts/meta_upgrades.gd:69
+#: scripts/meta_upgrades.gd:53
 msgid "Her level atlama kartında karıştırmanın ilki bedava."
 msgstr "每张升级卡的第一次重抽免费。"
 
-#: scripts/meta_upgrades.gd:71
+#: scripts/meta_upgrades.gd:54
 msgid "Evrim Karıştırma"
 msgstr "进化重抽"
 
-#: scripts/meta_upgrades.gd:71
+#: scripts/meta_upgrades.gd:54
 msgid "Evrim Yenile"
 msgstr "进化重抽"
 
-#: scripts/meta_upgrades.gd:71
+#: scripts/meta_upgrades.gd:54
 msgid "Oyun başına ücretsiz evrim kartı karıştırma hakkın 1'den 2'ye çıkar."
 msgstr "每局免费重抽进化卡的次数从 1 次提升到 2 次。"
 
-#: scripts/meta_upgrades.gd:73
+#: scripts/meta_upgrades.gd:55
 msgid "Dirilme Hakkı"
 msgstr "复活"
 
-#: scripts/meta_upgrades.gd:73
+#: scripts/meta_upgrades.gd:55
 msgid "Her koşuya +1 dirilme hakkıyla başlarsın."
 msgstr "每局开始时 +1 次复活。"
 
-#: scripts/meta_upgrades.gd:75
+#: scripts/meta_upgrades.gd:56
 msgid "Yeteneklerin daha çabuk yenilenir (en fazla %60)."
 msgstr "技能恢复更快（最多 60%）。"
 
-#: scripts/meta_upgrades.gd:77
+#: scripts/meta_upgrades.gd:57
 msgid "Yetenek Mana K. Bedeli"
 msgstr "技能法力护盾消耗"
 
-#: scripts/meta_upgrades.gd:77
+#: scripts/meta_upgrades.gd:57
 msgid "Yetenekler daha az mana kalkanı harcar."
 msgstr "技能消耗更少的法力护盾。"
 
-#: scripts/meta_upgrades.gd:79
+#: scripts/meta_upgrades.gd:58
 msgid "Yaratıkların kalkan soğurmasını deler."
 msgstr "穿透生物的护盾吸收。"
+
+#: scripts/meta_upgrades.gd:59
+msgid "Saldırılardan kaçınma şansın artar (en fazla %40)."
+msgstr ""
+
+#: scripts/meta_upgrades.gd:60
+msgid "Silahların daha uzağa vurur."
+msgstr ""
+
+#: scripts/meta_upgrades.gd:61
+msgid "Kazandığın XP artar."
+msgstr ""
+
+#: scripts/meta_upgrades.gd:82
+msgid "TALİH"
+msgstr ""
+
+#: scripts/meta_upgrades.gd:83
+msgid "CAN"
+msgstr ""
+
+#: scripts/meta_upgrades.gd:84
+msgid "KALKAN"
+msgstr "护盾"
+
+#: scripts/meta_upgrades.gd:86
+msgid "KÖPRÜ"
+msgstr ""
+
+#: scripts/meta_upgrades.gd:87
+msgid "KÖK"
+msgstr ""
+
+#: scripts/meta_upgrades.gd:119
+msgid "Ruh Çekirdeği"
+msgstr ""
+
+#: scripts/meta_upgrades.gd:120
+msgid "Ağacın kökü, her zaman açık. Buradan dört dala uzanırsın; dalların arasındaki köprüler karma yapılara izin verir."
+msgstr ""
+
+#: scripts/meta_upgrades.gd:127
+msgid "Hazine Avcısı"
+msgstr ""
+
+#: scripts/meta_upgrades.gd:128
+msgid "Altın odaklı koşu."
+msgstr ""
+
+#: scripts/meta_upgrades.gd:128
+msgid "Kazandığın altın +%s"
+msgstr ""
+
+#: scripts/meta_upgrades.gd:129
+msgid "Bilge"
+msgstr ""
+
+#: scripts/meta_upgrades.gd:130
+msgid "Daha erken level atlarsın."
+msgstr ""
+
+#: scripts/meta_upgrades.gd:130
+msgid "Kazandığın tecrübe +%s"
+msgstr ""
+
+#: scripts/meta_upgrades.gd:132
+msgid "Kumarbaz"
+msgstr ""
+
+#: scripts/meta_upgrades.gd:133
+msgid "Zarı sık atarsın, ama ücretlisi pahalıdır."
+msgstr ""
+
+#: scripts/meta_upgrades.gd:133
+msgid "Her level kartında +%s ücretsiz karıştırma"
+msgstr ""
+
+#: scripts/meta_upgrades.gd:134
+msgid "Şans +%s"
+msgstr ""
+
+#: scripts/meta_upgrades.gd:134
+msgid "Ücretli karıştırma %s katı pahalı"
+msgstr ""
+
+#: scripts/meta_upgrades.gd:135
+msgid "Ruh Hasadı"
+msgstr ""
+
+#: scripts/meta_upgrades.gd:136
+msgid "Koşulardan daha zengin dönersin, ama elin hafifler."
+msgstr ""
+
+#: scripts/meta_upgrades.gd:136
+msgid "Koşudan kazanılan Ruh Kıymığı ve Ustalık Puanı +%s"
+msgstr ""
+
+#: scripts/meta_upgrades.gd:137
+msgid "Verdiğin hasar -%s"
+msgstr ""
+
+#: scripts/meta_upgrades.gd:146
+msgid "İkinci Nefes"
+msgstr ""
+
+#: scripts/meta_upgrades.gd:147
+msgid "Zor anda toparlanırsın."
+msgstr ""
+
+#: scripts/meta_upgrades.gd:147
+msgid "Canın %s altına inince %s sn içinde azami canının %s kadarı yenilenir"
+msgstr ""
+
+#: scripts/meta_upgrades.gd:148
+msgid "%s sn'de bir tetiklenir"
+msgstr ""
+
+#: scripts/meta_upgrades.gd:149
+msgid "Kalın Deri"
+msgstr ""
+
+#: scripts/meta_upgrades.gd:150
+msgid "Küçük vuruşları hissetmezsin."
+msgstr ""
+
+#: scripts/meta_upgrades.gd:150
+msgid "Canına gelen her vuruş %s eksik (en az 1)"
+msgstr ""
+
+#: scripts/meta_upgrades.gd:151
+msgid "Kana Susamış"
+msgstr ""
+
+#: scripts/meta_upgrades.gd:152
+msgid "Vurdukça yaşarsın."
+msgstr ""
+
+#: scripts/meta_upgrades.gd:152
+msgid "Can çalmayla gelen can %s katı"
+msgstr ""
+
+#: scripts/meta_upgrades.gd:153
+msgid "Güçlü Beden"
+msgstr ""
+
+#: scripts/meta_upgrades.gd:154
+msgid "Ölümsüz İrade"
+msgstr ""
+
+#: scripts/meta_upgrades.gd:155
+msgid "Ölümü bir kez geri çevirirsin."
+msgstr ""
+
+#: scripts/meta_upgrades.gd:155
+msgid "Koşu başına 1 kez: ölümcül vuruşta 1 canla kalır, %s sn dokunulmaz olursun"
+msgstr ""
+
+#: scripts/meta_upgrades.gd:156
+msgid "Dirilme hakkı -%s"
+msgstr ""
+
+#: scripts/meta_upgrades.gd:157
+msgid "Dev"
+msgstr ""
+
+#: scripts/meta_upgrades.gd:158
+msgid "Kocaman bir can havuzu, ağır adımlar."
+msgstr ""
+
+#: scripts/meta_upgrades.gd:158
+msgid "Koşu başında azami can +%s"
+msgstr ""
+
+#: scripts/meta_upgrades.gd:158
+msgid "Hareket hızı -%s"
+msgstr ""
+
+#: scripts/meta_upgrades.gd:161
+msgid "Taşan Şifa"
+msgstr ""
+
+#: scripts/meta_upgrades.gd:162
+msgid "Fazla iyileşme boşa gitmez."
+msgstr ""
+
+#: scripts/meta_upgrades.gd:162
+msgid "Canın doluyken gelen iyileşme kalkanına eklenir"
+msgstr ""
+
+#: scripts/meta_upgrades.gd:168
+msgid "Kalkan Patlaması"
+msgstr ""
+
+#: scripts/meta_upgrades.gd:169
+msgid "Kalkanın kırılınca çevrene vurursun."
+msgstr ""
+
+#: scripts/meta_upgrades.gd:169
+msgid "Kalkan tükenince yakındaki yaratıklar geri itilir ve %s sn sersemler"
+msgstr ""
+
+#: scripts/meta_upgrades.gd:171
+msgid "Sabırlı Kalkan"
+msgstr ""
+
+#: scripts/meta_upgrades.gd:172
+msgid "Geri çekil, toparlan."
+msgstr ""
+
+#: scripts/meta_upgrades.gd:172
+msgid "%s sn hasar almazsan kalkan yenilenmesi %s katı"
+msgstr ""
+
+#: scripts/meta_upgrades.gd:173
+msgid "Savaş Kalkanı"
+msgstr ""
+
+#: scripts/meta_upgrades.gd:174
+msgid "Öldürdükçe kalkanın dolar."
+msgstr ""
+
+#: scripts/meta_upgrades.gd:174
+msgid "Her öldürme kalkanına +%s"
+msgstr ""
+
+#: scripts/meta_upgrades.gd:176
+msgid "Mana Zırhı"
+msgstr ""
+
+#: scripts/meta_upgrades.gd:177
+msgid "Kalkan varken canına dokunulmaz."
+msgstr ""
+
+#: scripts/meta_upgrades.gd:177
+msgid "Kalkanın hasarın tamamını emer"
+msgstr ""
+
+#: scripts/meta_upgrades.gd:177
+msgid "Kalkan yenilenmesi -%s"
+msgstr ""
+
+#: scripts/meta_upgrades.gd:178
+msgid "Kan Büyüsü"
+msgstr ""
+
+#: scripts/meta_upgrades.gd:179
+msgid "Yeteneklerini canınla beslersin."
+msgstr ""
+
+#: scripts/meta_upgrades.gd:179
+msgid "Yetenekler kalkan harcamaz"
+msgstr ""
+
+#: scripts/meta_upgrades.gd:180
+msgid "Bedelin %s kadarını candan ödersin (seni 1 canın altına indirmez)"
+msgstr ""
+
+#: scripts/meta_upgrades.gd:183
+msgid "Ruh Kılıcı"
+msgstr ""
+
+#: scripts/meta_upgrades.gd:184
+msgid "Dolu kalkan, keskin kılıç."
+msgstr ""
+
+#: scripts/meta_upgrades.gd:184
+msgid "Kalkanın %s üstündeyken verdiğin hasar +%s"
+msgstr ""
+
+#: scripts/meta_upgrades.gd:190
+msgid "İlk Kan"
+msgstr ""
+
+#: scripts/meta_upgrades.gd:191
+msgid "Her savaşa sert girersin."
+msgstr ""
+
+#: scripts/meta_upgrades.gd:191
+msgid "Canı tam yaratığa vuruşun her zaman kritik"
+msgstr ""
+
+#: scripts/meta_upgrades.gd:192
+msgid "Ağır El"
+msgstr ""
+
+#: scripts/meta_upgrades.gd:193
+msgid "Az ama sert vur."
+msgstr ""
+
+#: scripts/meta_upgrades.gd:193
+msgid "Verdiğin hasar +%s"
+msgstr ""
+
+#: scripts/meta_upgrades.gd:193
+msgid "Saldırı hızı -%s"
+msgstr ""
+
+#: scripts/meta_upgrades.gd:194
+msgid "Seri El"
+msgstr ""
+
+#: scripts/meta_upgrades.gd:195
+msgid "Çok ve hızlı vur."
+msgstr ""
+
+#: scripts/meta_upgrades.gd:195
+msgid "Saldırı hızı +%s"
+msgstr ""
+
+#: scripts/meta_upgrades.gd:198
+msgid "Çok vurursun, çabuk düşersin."
+msgstr ""
+
+#: scripts/meta_upgrades.gd:198
+msgid "Koşu başında azami can -%s"
+msgstr ""
+
+#: scripts/meta_upgrades.gd:199
+msgid "Kızgınlık"
+msgstr ""
+
+#: scripts/meta_upgrades.gd:200
+msgid "Öldürdükçe hızlanırsın."
+msgstr ""
+
+#: scripts/meta_upgrades.gd:200
+msgid "Her öldürme %s sn boyunca saldırı hızı +%s, %s kez birikir"
+msgstr ""
+
+#: scripts/meta_upgrades.gd:201
+msgid "Birikim yokken saldırı hızı -%s"
+msgstr ""
 
 #: scripts/mine_world.gd:194
 msgid "Maden tükendi"
@@ -7693,295 +8089,295 @@ msgstr "等等！"
 msgid "Sağ olun!"
 msgstr "谢谢！"
 
-#: scripts/network_manager.gd:267
+#: scripts/network_manager.gd:268
 msgid "%s odası"
 msgstr "%s 的房间"
 
-#: scripts/network_manager.gd:343
+#: scripts/network_manager.gd:344
 msgid "Bu oda şifreli. Şifreyi girip tekrar dene."
 msgstr "此房间有密码。输入密码后再试。"
 
-#: scripts/network_manager.gd:345
+#: scripts/network_manager.gd:346
 msgid "Şifre yanlış. Tekrar dene."
 msgstr "密码错误，请重试。"
 
-#: scripts/network_manager.gd:347
+#: scripts/network_manager.gd:348
 msgid "Oda dolu."
 msgstr "房间已满。"
 
-#: scripts/network_manager.gd:349
+#: scripts/network_manager.gd:350
 msgid "Host seni bu odadan çıkardı."
 msgstr "房主把你踢出了这个房间。"
 
-#: scripts/network_manager.gd:351
+#: scripts/network_manager.gd:352
 msgid "Oyun sürümün bu odayla uyuşmuyor. İkiniz de aynı sürümü kullanmalısınız."
 msgstr "你的游戏版本与此房间不一致，双方需要相同版本。"
 
-#: scripts/network_manager.gd:353
+#: scripts/network_manager.gd:354
 msgid "Kimlik doğrulanamadı."
 msgstr "无法验证身份。"
 
-#: scripts/network_manager.gd:354
+#: scripts/network_manager.gd:355
 msgid "Odaya girilemedi."
 msgstr "无法加入房间。"
 
-#: scripts/network_manager.gd:447
+#: scripts/network_manager.gd:448
 msgid "Oda cevap vermedi (sürüm farkı olabilir). Listeyi yenileyip tekrar dene."
 msgstr "房间没有响应（可能版本不一致）。刷新列表后再试。"
 
-#: scripts/network_manager.gd:605
+#: scripts/network_manager.gd:606
 msgid "LAN:%d"
 msgstr ""
 
-#: scripts/network_manager.gd:611
+#: scripts/network_manager.gd:612
 msgid "LAN Sunucu başlatılamadı: %s"
 msgstr "无法启动局域网服务器：%s"
 
-#: scripts/network_manager.gd:628
+#: scripts/network_manager.gd:629
 msgid "LAN Sunucu Kuruldu! Port: %d"
 msgstr "局域网服务器已启动！端口：%d"
 
-#: scripts/network_manager.gd:652
+#: scripts/network_manager.gd:653
 msgid "LAN Sunucuya bağlanılamadı: %s"
 msgstr "无法连接到局域网服务器：%s"
 
-#: scripts/network_manager.gd:657
+#: scripts/network_manager.gd:658
 msgid "LAN Sunucuya bağlanılıyor (%s:%d)..."
 msgstr "正在连接局域网服务器（%s:%d）……"
 
-#: scripts/network_manager.gd:691
+#: scripts/network_manager.gd:692
 msgid "Epic'e bağlanılıyor..."
 msgstr "正在连接 Epic……"
 
-#: scripts/network_manager.gd:700
+#: scripts/network_manager.gd:701
 msgid "İnternet odası kurulamadı (Epic P2P)."
 msgstr "无法创建在线房间（Epic P2P）。"
 
-#: scripts/network_manager.gd:702
+#: scripts/network_manager.gd:703
 msgid "İnternet odası ilan ediliyor..."
 msgstr "正在发布在线房间……"
 
-#: scripts/network_manager.gd:712
+#: scripts/network_manager.gd:713
 msgid "Epic oda ilanı oluşturulamadı."
 msgstr "无法创建 Epic 房间列表项。"
 
-#: scripts/network_manager.gd:719
+#: scripts/network_manager.gd:720
 msgid "İnternet (Epic) - %s"
 msgstr "在线（Epic）- %s"
 
-#: scripts/network_manager.gd:733
+#: scripts/network_manager.gd:734
 msgid "İnternet odası kuruldu! Arkadaşların listede görüp katılabilir."
 msgstr "在线房间已创建！好友可以在列表中看到并加入。"
 
-#: scripts/network_manager.gd:753
+#: scripts/network_manager.gd:754
 msgid "Odaya bağlanılamadı (Epic P2P)."
 msgstr "无法连接到房间（Epic P2P）。"
 
-#: scripts/network_manager.gd:765
+#: scripts/network_manager.gd:766
 msgid "%s odasına bağlanılıyor..."
 msgstr "正在连接 %s……"
 
-#: scripts/network_manager.gd:787
+#: scripts/network_manager.gd:788
 msgid "Odaya bağlanılamadı (zaman aşımı). Oda kapanmış olabilir, listeyi yenile."
 msgstr "无法连接到房间（超时）。房间可能已关闭，请刷新列表。"
 
-#: scripts/network_manager.gd:814
+#: scripts/network_manager.gd:815
 msgid "INSA_LAN_v2"
 msgstr ""
 
-#: scripts/network_manager.gd:957
+#: scripts/network_manager.gd:958
 msgid "Bağlantı kesildi."
 msgstr "已断开连接。"
 
-#: scripts/network_manager.gd:961
+#: scripts/network_manager.gd:962
 msgid "_clear_peer_state (oturum kapanıyor / tek oyunculuya dönüş) çağıran: %s"
 msgstr ""
 
-#: scripts/network_manager.gd:1047
+#: scripts/network_manager.gd:1049
 msgid "Bağlanıldı, oda onayı bekleniyor..."
 msgstr "已连接，正在等待房间批准……"
 
-#: scripts/network_manager.gd:1063
+#: scripts/network_manager.gd:1065
 msgid "Odaya girildi: %s"
 msgstr "已加入房间：%s"
 
-#: scripts/network_manager.gd:1446
+#: scripts/network_manager.gd:1449
 msgid "Oyun bitti"
 msgstr "游戏结束"
 
-#: scripts/network_manager.gd:1448
+#: scripts/network_manager.gd:1451
 msgid "Oy verdin"
 msgstr "你已投票"
 
-#: scripts/network_manager.gd:1451
+#: scripts/network_manager.gd:1454
 msgid "Yeni oylama %d sn sonra"
 msgstr "%d 秒后可再次投票"
 
-#: scripts/network_manager.gd:1679
+#: scripts/network_manager.gd:1682
 msgid "_rpc_close_room alındı, gönderen %d"
 msgstr ""
 
-#: scripts/network_manager.gd:1849
+#: scripts/network_manager.gd:1852
 msgid "Sunucuya bağlanılamadı. IP/port doğru mu ve host sunucuyu kurdu mu?"
 msgstr "无法连接到服务器。IP/端口是否正确，房主是否已建立服务器？"
 
-#: scripts/network_manager.gd:1869
+#: scripts/network_manager.gd:1872
 msgid "[%s] %s | %s peer=%d host_peer=%d online=%s oyunda=%s devir=%s | %s"
 msgstr ""
 
-#: scripts/network_manager.gd:1869
+#: scripts/network_manager.gd:1872
 msgid "t=%.0f"
 msgstr ""
 
-#: scripts/network_manager.gd:1875
+#: scripts/network_manager.gd:1878
 msgid "server_disconnected sinyali; son host mesajından beri %d ms"
 msgstr ""
 
-#: scripts/network_manager.gd:1891
+#: scripts/network_manager.gd:1894
 msgid "Bu oyun başlamış - sadece oyundan düşen oyuncular geri katılabilir."
 msgstr "游戏已经开始，只有掉线的玩家可以重新加入。"
 
-#: scripts/network_manager.gd:1893
+#: scripts/network_manager.gd:1896
 msgid "Sunucu bağlantısı koptu."
 msgstr "与服务器的连接已断开。"
 
-#: scripts/network_manager.gd:1898
+#: scripts/network_manager.gd:1901
 msgid "peer_connected: %d"
 msgstr ""
 
-#: scripts/network_manager.gd:1924
+#: scripts/network_manager.gd:1927
 msgid "peer_disconnected: %d (oyun peer'i: %s)"
 msgstr ""
 
-#: scripts/network_manager.gd:1937
+#: scripts/network_manager.gd:1941
 msgid "Bir oyuncu"
 msgstr "一名玩家"
 
-#: scripts/network_manager.gd:2843
+#: scripts/network_manager.gd:2849
 msgid "balans: istemci kaydı REDDEDİLDİ (peer %d): peer başına 20 kayıt sınırı ya da geçersiz gönderen"
 msgstr ""
 
-#: scripts/network_manager.gd:2847
+#: scripts/network_manager.gd:2853
 msgid "balans: istemci kaydı alındı (peer %d, %d karakter)"
 msgstr ""
 
-#: scripts/network_manager.gd:2849
+#: scripts/network_manager.gd:2855
 msgid "balans: istemci kaydı REDDEDİLDİ (peer %d, %d karakter): %s"
 msgstr ""
 
-#: scripts/network_manager.gd:4676
+#: scripts/network_manager.gd:4690
 msgid "+%d Silah Parçacığı"
 msgstr "+%d 武器碎片"
 
-#: scripts/network_manager.gd:4724
+#: scripts/network_manager.gd:4738
 msgid "+1 ELİT SANDIK"
 msgstr "+1 精英宝箱"
 
-#: scripts/network_manager.gd:4724
+#: scripts/network_manager.gd:4738
 msgid "+1 ELİT SANDIK (%s)"
 msgstr "+1 精英宝箱（%s）"
 
-#: scripts/network_manager.gd:4767
+#: scripts/network_manager.gd:4781
 msgid "SANDIK SENİN! (sıra sende)"
 msgstr "宝箱归你了！（轮到你）"
 
-#: scripts/network_manager.gd:4767
+#: scripts/network_manager.gd:4781
 msgid "SANDIK SENİN!"
 msgstr "宝箱归你了！"
 
-#: scripts/network_manager.gd:4769
+#: scripts/network_manager.gd:4783
 msgid "%s sandığı aldı (sıra onda)"
 msgstr "%s 拿到了宝箱（轮到他）"
 
-#: scripts/network_manager.gd:4769
+#: scripts/network_manager.gd:4783
 msgid "%s sandığı aldı"
 msgstr "%s 拿到了宝箱"
 
-#: scripts/network_manager.gd:5002
+#: scripts/network_manager.gd:5016
 msgid "parrot_tree_%d"
 msgstr ""
 
-#: scripts/network_manager.gd:5092
+#: scripts/network_manager.gd:5106
 msgid "support_%d"
 msgstr ""
 
-#: scripts/network_manager.gd:5212
+#: scripts/network_manager.gd:5226
 msgid "%s'ten +%d altın hediye!"
 msgstr "来自 %s 的礼物：+%d 金币！"
 
-#: scripts/network_manager.gd:6168
+#: scripts/network_manager.gd:6202
 msgid "balans toplama bitti: bekleyen=%d, süre=%.2f sn"
 msgstr ""
 
-#: scripts/network_manager.gd:6299
+#: scripts/network_manager.gd:6334
 msgid "KALP ATIŞI SESSİZLİĞİ: %d ms host'tan ses yok (limit %d) -> host düşmüş sayılıyor"
 msgstr ""
 
-#: scripts/network_manager.gd:6320
+#: scripts/network_manager.gd:6355
 msgid "HOST DEVRİ BAŞLIYOR: aday sayısı %d, ben %d. sıradayım"
 msgstr ""
 
-#: scripts/network_manager.gd:6349
+#: scripts/network_manager.gd:6384
 msgid "Host ayrıldı. Yeni host belirleniyor..."
 msgstr "房主离开了，正在选择新房主……"
 
-#: scripts/network_manager.gd:6411
+#: scripts/network_manager.gd:6461
 msgid "%s=%s"
 msgstr ""
 
-#: scripts/network_manager.gd:6412
+#: scripts/network_manager.gd:6462
 msgid "ağ: Epic %s %s"
 msgstr ""
 
-#: scripts/network_manager.gd:6458
+#: scripts/network_manager.gd:6508
 msgid "peer %d rtt=%.0f jitter=%.0f kayıp=%%%.0f"
 msgstr ""
 
-#: scripts/network_manager.gd:6462
+#: scripts/network_manager.gd:6512
 msgid " (enet rtt=%d kayıp=%%%.1f)"
 msgstr ""
 
-#: scripts/network_manager.gd:6465
+#: scripts/network_manager.gd:6515
 msgid "ağ: fps=%d fizik=%.1fms | %s"
 msgstr ""
 
-#: scripts/network_manager.gd:6512
+#: scripts/network_manager.gd:6562
 msgid "zaman aşımı"
 msgstr "超时"
 
-#: scripts/network_manager.gd:6517
+#: scripts/network_manager.gd:6567
 msgid "sıradaki aday kalmadı"
 msgstr "没有候选人了"
 
-#: scripts/network_manager.gd:6530
+#: scripts/network_manager.gd:6580
 msgid "Yeni host: %s - bağlanılıyor..."
 msgstr "新房主：%s，正在连接……"
 
-#: scripts/network_manager.gd:6592
+#: scripts/network_manager.gd:6642
 msgid "YENİ HOST OLUYORUM (devir): sunucu kuruluyor"
 msgstr ""
 
-#: scripts/network_manager.gd:6667
+#: scripts/network_manager.gd:6717
 msgid "Yeni host sensin! Oyun yeniden kuruluyor..."
 msgstr "你是新房主！正在重新建立游戏……"
 
-#: scripts/network_manager.gd:6674
+#: scripts/network_manager.gd:6724
 msgid "HOST DEVRİ İPTAL: %s"
 msgstr ""
 
-#: scripts/network_manager.gd:6680
+#: scripts/network_manager.gd:6730
 msgid "Host ayrıldı ve yeni host kurulamadı (%s)."
 msgstr "房主离开了，且无法建立新房主（%s）。"
 
-#: scripts/network_manager.gd:6718
+#: scripts/network_manager.gd:6855
 msgid "kimlik REDDEDİLDİ: peer %d uid %s... kanıt %s"
 msgstr ""
 
-#: scripts/network_manager.gd:6718
+#: scripts/network_manager.gd:6855
 msgid "uyuşmuyor"
 msgstr ""
 
-#: scripts/network_manager.gd:6727
+#: scripts/network_manager.gd:6864
 msgid "aynı kimlikle yeni bağlantı: eski peer %d temizleniyor (yeni %d)"
 msgstr ""
 
@@ -7993,55 +8389,63 @@ msgstr ""
 msgid "%d_"
 msgstr ""
 
-#: scripts/oakley_vine.gd:206
+#: scripts/oakley_vine.gd:210
 msgid "oakleyvine_%s"
 msgstr ""
 
-#: scripts/party_panel.gd:336
+#: scripts/party_panel.gd:365
 msgid "Kimin ne kadar hasar verdiğini göster"
 msgstr "显示谁造成了多少伤害"
 
-#: scripts/party_panel.gd:344
+#: scripts/party_panel.gd:373
 msgid "Hasar sıralaması"
 msgstr "伤害排名"
 
-#: scripts/party_panel.gd:385
+#: scripts/party_panel.gd:381
+msgid "Grup penceresini gizle"
+msgstr "隐藏队伍窗口"
+
+#: scripts/party_panel.gd:423
 msgid "Altın gönder"
 msgstr "赠送金币"
 
-#: scripts/party_panel.gd:397
+#: scripts/party_panel.gd:435
 msgid "Hepsi"
 msgstr "全部"
 
-#: scripts/party_panel.gd:401
+#: scripts/party_panel.gd:439
 msgid "İptal"
 msgstr "取消"
 
-#: scripts/party_panel.gd:434
+#: scripts/party_panel.gd:472
 msgid "Hasar Sıralaması"
 msgstr "伤害排名"
 
-#: scripts/party_panel.gd:772
+#: scripts/party_panel.gd:648
+msgid "Grup penceresini göster"
+msgstr "显示队伍窗口"
+
+#: scripts/party_panel.gd:862
 msgid "YERDE"
 msgstr "倒地"
 
-#: scripts/party_panel.gd:1022
+#: scripts/party_panel.gd:1115
 msgid "ÖLÜ"
 msgstr "死亡"
 
-#: scripts/party_panel.gd:1091
+#: scripts/party_panel.gd:1184
 msgid "%s'e altın gönder\n(Senin altının: %d)"
 msgstr "向 %s 赠送金币\n（你的金币：%d）"
 
-#: scripts/party_panel.gd:1175
+#: scripts/party_panel.gd:1268
 msgid "Veri yok"
 msgstr "无数据"
 
-#: scripts/party_panel.gd:1188
+#: scripts/party_panel.gd:1281
 msgid "Verilen"
 msgstr "造成"
 
-#: scripts/party_panel.gd:1188
+#: scripts/party_panel.gd:1281
 msgid "Alınan"
 msgstr "承受"
 
@@ -8185,31 +8589,31 @@ msgstr "蝴蝶之灵"
 msgid "Minik Cadı"
 msgstr "小女巫"
 
-#: scripts/pet_catalog.gd:62
+#: scripts/pet_catalog.gd:63
 msgid "Yakındaki yaratıklara saldırır. Statları senin statlarınla aynıdır."
 msgstr "攻击附近的生物。属性与你相同。"
 
-#: scripts/pet_catalog.gd:63
+#: scripts/pet_catalog.gd:64
 msgid "Ağaçları gagalayıp yere eşya düşürür (yiyecek, kalkan, nadiren mıknatıs/parçacık). +10 şans verir."
 msgstr "啄树打落物品（食物、护盾，偶尔有磁铁/碎片）。提供 +10 幸运。"
 
-#: scripts/pet_catalog.gd:64
-msgid "+%10 saldırı hızı. İlk silahının vurduğuna lazer atar (mevcut canının %6'sı, boss ve elitlere %0,6)."
-msgstr "+10% 攻击速度。向你第一把武器命中的目标发射激光（其当前生命值的 6%，对首领和精英为 0.6%）。"
-
 #: scripts/pet_catalog.gd:65
+msgid "+%10 saldırı hızı. Silahlarının vurduğuna lazer atar (mevcut canının %8'i, boss ve elitlere %0,6)."
+msgstr "+10% 攻击速度。向你的武器命中的目标发射激光（其当前生命值的 8%，对首领和精英为 0.6%）。"
+
+#: scripts/pet_catalog.gd:66
 msgid "Canın eksikken 6 saniyede bir can basar (saldırı gücünün %10'u ya da azami canının %1,5'i, hangisi büyükse)."
 msgstr "你受伤时每 6 秒为你治疗一次（10% 攻击力或 1.5% 最大生命值，取较大者）。"
 
-#: scripts/pet_catalog.gd:66
+#: scripts/pet_catalog.gd:67
 msgid "Saldıran yaratıklar mana kalkanı gücünün %12'si kadar hasar alır. Mana kalkanın varken %8 az hasar alırsın."
 msgstr "攻击你的生物受到相当于你法力护盾强度 12% 的伤害。拥有法力护盾时你受到的伤害降低 8%。"
 
-#: scripts/pet_catalog.gd:67
+#: scripts/pet_catalog.gd:68
 msgid "Ulti bekleme süren %15 azalır (bekleme süresi azaltma sınırından ayrı hesaplanır). Ultini kullanınca büyü yapar: 8 sn canın, hasarın, boyun ve menzilin %15 artar. (60 sn bekleme)"
 msgstr "你的终极技能冷却缩短 15%（与冷却缩减上限分开计算）。使用终极技能时她会施放法术：你的生命、伤害、体型和射程提高 15%，持续 8 秒。(60秒冷却)"
 
-#: scripts/pet_catalog.gd:68
+#: scripts/pet_catalog.gd:69
 msgid "+%5 sıvışma. Canın %25'in altına düşünce üstünü kaplar: 8 sn görünmez ve dokunulmaz olursun. (80 sn bekleme)"
 msgstr "+5% 闪避。生命低于 25% 时它会掩护你：8 秒内隐身且无法被攻击。(80秒冷却)"
 
@@ -8289,247 +8693,267 @@ msgstr ""
 msgid "%d_%d_%s_%s_%s"
 msgstr ""
 
-#: scripts/player.gd:1735
+#: scripts/player.gd:1732
 msgid "ENGEL"
 msgstr "已封锁"
 
-#: scripts/player.gd:1780
+#: scripts/player.gd:1777
 msgid "+%d saldırı gücü"
 msgstr "+%d 攻击力"
 
-#: scripts/player.gd:2452
+#: scripts/player.gd:2451
 msgid "SEVİYE %d'DE AÇILIR"
 msgstr "%d 级解锁"
 
-#: scripts/player.gd:4202
+#: scripts/player.gd:3189
+msgid "MANA KALKANIN YOK"
+msgstr "没有法力护盾"
+
+#: scripts/player.gd:4278
 msgid "BOMBA YOK"
 msgstr "没有炸弹"
 
-#: scripts/player.gd:4208
+#: scripts/player.gd:4284
 msgid "EN FAZLA %d BOMBA"
 msgstr "最多 %d 枚炸弹"
 
-#: scripts/player.gd:4530
+#: scripts/player.gd:4606
 msgid "RUH YETERSİZ (%d)"
 msgstr "灵魂不足（%d）"
 
-#: scripts/player.gd:4534
+#: scripts/player.gd:4610
 msgid "SAVAŞÇI SINIRI (%d)"
 msgstr "战士上限（%d）"
 
-#: scripts/player.gd:4534
+#: scripts/player.gd:4610
 msgid "OKÇU SINIRI (%d)"
 msgstr "弓手上限（%d）"
 
-#: scripts/player.gd:4900
+#: scripts/player.gd:4990
 msgid "YÜK YOK"
 msgstr "没有充能"
 
-#: scripts/player.gd:5403
+#: scripts/player.gd:5490
 msgid "Ulti: HAZIR (R)"
 msgstr "终极技能：就绪 (R)"
 
-#: scripts/player.gd:5405
+#: scripts/player.gd:5492
 msgid "Ulti AKTİF (%.0fs)"
 msgstr "终极技能生效中（%.0f秒）"
 
-#: scripts/player.gd:5407
+#: scripts/player.gd:5494
 msgid "Ulti bekleniyor (%.0fs)"
 msgstr "终极技能冷却中（%.0f秒）"
 
-#: scripts/player.gd:5413
+#: scripts/player.gd:5500
 msgid "Temel: HAZIR (E)"
 msgstr "基础技能：就绪 (E)"
 
-#: scripts/player.gd:5415
+#: scripts/player.gd:5502
 msgid "Temel AKTİF (%.0fs)"
 msgstr "基础技能生效中（%.0f秒）"
 
-#: scripts/player.gd:5417
+#: scripts/player.gd:5504
 msgid "Temel bekleniyor (%.0fs)"
 msgstr "基础技能冷却中（%.0f秒）"
 
-#: scripts/player.gd:6620
+#: scripts/player.gd:6362
+msgid "Kalkan Patlaması!"
+msgstr ""
+
+#: scripts/player.gd:6374
+msgid "İkinci Nefes!"
+msgstr ""
+
+#: scripts/player.gd:6878
 msgid "SIYRILDI"
 msgstr "闪避"
 
-#: scripts/player.gd:7142
+#: scripts/player.gd:7153
+msgid "Ölümsüz İrade!"
+msgstr ""
+
+#: scripts/player.gd:7406
 msgid "DOĞDUN!"
 msgstr "已重生！"
 
-#: scripts/player.gd:7180
+#: scripts/player.gd:7444
 msgid "DÜŞTÜN!"
 msgstr "你倒下了！"
 
-#: scripts/player.gd:7307
+#: scripts/player.gd:7571
 msgid "CANLANDIN!"
 msgstr "已复活！"
 
-#: scripts/player.gd:8196
-msgid "MANA K. YETERSİZ"
-msgstr "法力护盾不足"
+#: scripts/player.gd:8461
+msgid "MANA YETERSİZ"
+msgstr "法力不足"
 
-#: scripts/player.gd:8320
-msgid "MANA K. YETERSİZ (%20)"
-msgstr "法力护盾不足（20%）"
+#: scripts/player.gd:8585
+msgid "MANA YETERSİZ (%20)"
+msgstr "法力不足（20%）"
 
-#: scripts/player.gd:8494
+#: scripts/player.gd:8771
 msgid "BOMBA MENZİLDE DEĞİL"
 msgstr "范围内没有炸弹"
 
-#: scripts/player.gd:8501
+#: scripts/player.gd:8778
 msgid "HEDEF YOK"
 msgstr "没有目标"
 
-#: scripts/player.gd:9189
+#: scripts/player.gd:9466
 msgid "Arcane Lanet"
 msgstr "奥术诅咒"
 
-#: scripts/player.gd:9189
+#: scripts/player.gd:9466
 msgid "Meteor Patlaması"
 msgstr "流星雨"
 
-#: scripts/player.gd:9353
+#: scripts/player.gd:9630
 msgid "TEMEL (Arcane Lanet): mana kalkanı harcamaz; yaratıklar arasında %d kez sekip her sekişte saldırı gücünün %%%d'ü kadar hasar verir. (%.0fsn bekleme)"
 msgstr "基础 (奥术诅咒): 不消耗法力护盾；在生物之间弹跳 %d 次，每次弹跳造成 %d%% 攻击力的伤害。(%.0f秒冷却)"
 
-#: scripts/player.gd:9356
+#: scripts/player.gd:9633
 msgid "TEMEL (Don Nova): 0.5sn durup odaklanır, sonra yavaşça yayılan buz dalgası değdiği yaratıkları %.0fsn boyunca %%%d yavaşlatır ve saldırı gücünün %%%d'ü kadar hasar verir. (%.0fsn bekleme)"
 msgstr "基础 (冰霜新星): 原地站立专注 0.5 秒，随后缓慢扩散的冰波使触及的生物在 %.0f 秒内减速 %d%%，并造成 %d%% 攻击力的伤害。(%.0f秒冷却)"
 
-#: scripts/player.gd:9359
+#: scripts/player.gd:9636
 msgid "ULTİ (Hortum): %.0fsn boyunca dolaşan %d hortum çıkarır, her biri değdiği yaratığa saniyede en fazla 1 kez saldırı gücünün %%%d'ü kadar hasar verir. (%.0fsn bekleme)"
 msgstr "终极 (龙卷风): %.0f 秒内有 %d 个龙卷风游荡；每个对触及的生物每秒最多造成一次 %d%% 攻击力的伤害。(%.0f秒冷却)"
 
-#: scripts/player.gd:9362
+#: scripts/player.gd:9639
 msgid "ULTİ (Meteor Patlaması): %.0fsn odaklanıp (yürüyebilirsin) çevrendeki yaratıkların üstüne saldırı gücünün %%%d'ü kadar hasar veren meteorlar yağdırır. (%.0fsn bekleme)"
 msgstr "终极 (流星雨): 引导 %.0f 秒（可以走动），向附近的生物降下流星，每颗造成 %d%% 攻击力的伤害。(%.0f秒冷却)"
 
-#: scripts/player.gd:9374
+#: scripts/player.gd:9651
 msgid "TEMEL (Arcane Lanet): %d kez seken büyü, her sekişte saldırı gücünün %%%d'ü kadar hasar."
 msgstr "基础 (奥术诅咒): 弹跳 %d 次的法术，每次弹跳造成 %d%% 攻击力的伤害。"
 
-#: scripts/player.gd:9377
+#: scripts/player.gd:9654
 msgid "TEMEL (Don Nova): buz dalgası %.0fsn %%%d yavaşlatır, saldırı gücünün %%%d'ü kadar hasar verir."
 msgstr "基础 (冰霜新星): 冰波在 %.0f 秒内减速 %d%%，并造成 %d%% 攻击力的伤害。"
 
-#: scripts/player.gd:9380
+#: scripts/player.gd:9657
 msgid "ULTİ (Hortum): %.0fsn dolaşan %d hortum, değdiğine saldırı gücünün %%%d'ü kadar hasar."
 msgstr "终极 (龙卷风): %.0f 秒内有 %d 个龙卷风游荡，对触及者造成 %d%% 攻击力的伤害。"
 
-#: scripts/player.gd:9383
+#: scripts/player.gd:9660
 msgid "ULTİ (Meteor Patlaması): %.0fsn odaklanıp çevreye saldırı gücünün %%%d'ü kadar hasar veren meteorlar yağdırır."
 msgstr "终极 (流星雨): 引导 %.0f 秒，向周围降下造成 %d%% 攻击力伤害的流星。"
 
-#: scripts/player.gd:9393
+#: scripts/player.gd:9670
 msgid "TEMEL"
 msgstr "基础"
 
-#: scripts/player.gd:9397
+#: scripts/player.gd:9674
 msgid "ULTİ"
 msgstr "终极"
 
-#: scripts/player.gd:9762
+#: scripts/player.gd:10039
 msgid "buyucu_chain_%d"
 msgstr ""
 
-#: scripts/player.gd:10885
+#: scripts/player.gd:11250
 msgid "HAMLE YOK"
 msgstr "没有充能"
 
-#: scripts/player.gd:11384
+#: scripts/player.gd:11750
 msgid "%d_%d"
 msgstr ""
 
-#: scripts/player.gd:13243
+#: scripts/player.gd:13753
 msgid "CAN YETERSİZ"
 msgstr "生命不足"
 
-#: scripts/player.gd:13367
+#: scripts/player.gd:13879
 msgid "+%d Maks. Can"
 msgstr "+%d 最大生命"
 
-#: scripts/player.gd:13864
+#: scripts/player.gd:14366
 msgid "KAPATILDI"
 msgstr "关"
 
-#: scripts/player.gd:13933
+#: scripts/player.gd:14435
 msgid "+%d mana kalkanı"
 msgstr "+%d 法力护盾"
 
-#: scripts/player.gd:13984
+#: scripts/player.gd:14486
 msgid "BURADA KULLANILAMAZ"
 msgstr "这里无法使用"
 
-#: scripts/player.gd:13993
+#: scripts/player.gd:14495
 msgid "YOL KAPALI"
 msgstr "道路被挡"
 
-#: scripts/player.gd:14193
+#: scripts/player.gd:14731
 msgid "ARKADAŞ YOK"
 msgstr "没有朋友"
 
-#: scripts/player.gd:14247
+#: scripts/player.gd:14785
 msgid "KALKAN BAĞI KOPTU"
 msgstr "护盾链接断开"
 
-#: scripts/player.gd:14919
+#: scripts/player.gd:15457
 msgid "RUH GÖÇÜ"
 msgstr "灵魂迁移"
 
-#: scripts/player.gd:15780
+#: scripts/player.gd:16322
 msgid "%s - sıradaki: %s"
 msgstr "%s - 下一个：%s"
 
-#: scripts/player.gd:15781
+#: scripts/player.gd:16323
 msgid "SIRADAKİ - %s: %s"
 msgstr "下一个 - %s：%s"
 
-#: scripts/player.gd:15783
+#: scripts/player.gd:16325
 msgid " % [str(CadiMath.POTION_NAMES[p]), str(CadiMath.POTION_DESCS[p]), str(Characters.get_def(CadiMath.CHAR_ID).get("
 msgstr ""
 
-#: scripts/player.gd:15784
+#: scripts/player.gd:16326
 msgid "SIRADAKİ - %s: %s\n\n%s"
 msgstr ""
 
-#: scripts/player.gd:16138
+#: scripts/player.gd:16679
 msgid " (FİNAL)"
 msgstr "（最终）"
 
-#: scripts/player.gd:16139
+#: scripts/player.gd:16680
 msgid "EVRİM: %s%s"
 msgstr "进化：%s%s"
 
-#: scripts/player.gd:16602
+#: scripts/player.gd:17149
 msgid "İNTİKAM %d"
 msgstr "复仇 %d"
 
-#: scripts/player.gd:16822
+#: scripts/player.gd:17397
 msgid "UPGRADES"
 msgstr ""
 
-#: scripts/player.gd:16888
+#: scripts/player.gd:17481
 msgid "EFSUNLU!"
 msgstr "已附魔！"
 
-#: scripts/player.gd:16925
+#: scripts/player.gd:17518
 msgid "EFSUN: %s"
 msgstr "附魔：%s"
 
-#: scripts/player.gd:17784
+#: scripts/player.gd:18300
+msgid "SON KALKAN"
+msgstr ""
+
+#: scripts/player.gd:18447
 msgid "ANKA MÜHRÜ!"
 msgstr "凤凰印记！"
 
-#: scripts/player.gd:17853
+#: scripts/player.gd:18516
 msgid "+1 MAKS CAN"
 msgstr "+1 最大生命"
 
-#: scripts/portrait_face.gd:27
+#: scripts/portrait_face.gd:29
 msgid "f%d_%d"
 msgstr ""
 
-#: scripts/portrait_face.gd:49
+#: scripts/portrait_face.gd:51
 msgid "b%d_%d"
 msgstr ""
 
@@ -8572,6 +8996,14 @@ msgstr "%d 金币"
 #: scripts/production_button.gd:132
 msgid "%s\nSeviye: %d/%d\nGelir: %s\nYükseltme Maliyeti: %s"
 msgstr "%s\n等级：%d/%d\n收入：%s\n升级费用：%s"
+
+#: scripts/random_character.gd:12
+msgid "Rastgele"
+msgstr "随机"
+
+#: scripts/random_character.gd:13
+msgid "Oyun başlayınca açık karakterlerinden biri rastgele seçilir."
+msgstr "游戏开始时从已解锁的角色中随机选择一个。"
 
 #: scripts/recipe_tree.gd:44
 msgid "SENDE"
@@ -8737,7 +9169,7 @@ msgstr "最近解锁"
 msgid "Henüz yok"
 msgstr "暂无"
 
-#: scripts/remote_player.gd:478
+#: scripts/remote_player.gd:500
 msgid "remote_player_%d"
 msgstr ""
 
@@ -9053,6 +9485,10 @@ msgstr "房间正在游戏中：你可以从中断处继续。"
 msgid "Host karakter seçimine geçince ekran kendiliğinden değişir."
 msgstr "房主进入角色选择时画面会自动切换。"
 
+#: scripts/ruh_tree_view.gd:343
+msgid "ya da"
+msgstr ""
+
 #: scripts/run_records.gd:36
 msgid "En uzun süre"
 msgstr "最长时间"
@@ -9081,15 +9517,23 @@ msgstr "第 %s 阶段"
 msgid "Kat %d"
 msgstr "第 %d 层"
 
-#: scripts/run_summary_ui.gd:118
+#: scripts/run_summary_ui.gd:112
+msgid "+%d Ustalık Puanı · Seviye %d"
+msgstr ""
+
+#: scripts/run_summary_ui.gd:114
+msgid " (+%d seviye, Ruh Ağacı'nda puan seni bekliyor)"
+msgstr ""
+
+#: scripts/run_summary_ui.gd:131
 msgid "+%d %s (Ruh Mağazası'nda kullan)"
 msgstr "+%d %s（在灵魂商店使用）"
 
-#: scripts/run_summary_ui.gd:124
+#: scripts/run_summary_ui.gd:139
 msgid "YENİ REKOR: %s"
 msgstr "新纪录：%s"
 
-#: scripts/run_summary_ui.gd:131
+#: scripts/run_summary_ui.gd:146
 msgid "BAŞARIM: %s - %s"
 msgstr "成就：%s - %s"
 
@@ -9370,8 +9814,8 @@ msgid "Eksen %d"
 msgstr "轴 %d"
 
 #: scripts/shield_enchant_defs.gd:24
-msgid "Standart Mana Kalkanı"
-msgstr "标准法力护盾"
+msgid "Mana"
+msgstr "Mana"
 
 #: scripts/shield_enchant_defs.gd:28
 msgid "Savaş Mana Kalkanı"
@@ -9397,51 +9841,51 @@ msgstr "堡垒法力护盾"
 msgid "En çok mana kalkanı ve en yüksek soğurma, ama yavaş dolar."
 msgstr "法力护盾量最多、吸收最高，但充能很慢。"
 
-#: scripts/shield_enchant_defs.gd:134
+#: scripts/shield_enchant_defs.gd:141
 msgid "%s#%d"
 msgstr "%s#%d"
 
-#: scripts/shield_enchant_defs.gd:163
+#: scripts/shield_enchant_defs.gd:170
 msgid "Mana Kalkanı efsunu"
 msgstr "法力护盾附魔"
 
-#: scripts/shield_enchant_defs.gd:171
+#: scripts/shield_enchant_defs.gd:178
 msgid "%s · Mana Kalkanı"
 msgstr "%s · 法力护盾"
 
-#: scripts/shield_enchant_defs.gd:178
+#: scripts/shield_enchant_defs.gd:185
 msgid "%s · Geliştirme %d"
 msgstr "%s · 升级 %d"
 
-#: scripts/shield_enchant_defs.gd:181
+#: scripts/shield_enchant_defs.gd:188
 msgid "%s · Mana Kalkanı geliştirmesi"
 msgstr "%s · 法力护盾升级"
 
-#: scripts/shield_enchant_defs.gd:195
+#: scripts/shield_enchant_defs.gd:202
 msgid "Mana Kalkanı: %d → %d"
 msgstr "法力护盾：%d → %d"
 
-#: scripts/shield_enchant_defs.gd:199
+#: scripts/shield_enchant_defs.gd:206
 msgid "Hasar soğurma: %%%d → %%%d"
 msgstr "伤害吸收：%d%% → %d%%"
 
-#: scripts/shield_enchant_defs.gd:203
+#: scripts/shield_enchant_defs.gd:210
 msgid "Yenilenme: %s/sn → %s/sn"
 msgstr "恢复：%s/秒 → %s/秒"
 
-#: scripts/shield_enchant_defs.gd:207
+#: scripts/shield_enchant_defs.gd:214
 msgid "Bekleme: %s → %s"
 msgstr "延迟：%s → %s"
 
-#: scripts/shield_enchant_defs.gd:215
+#: scripts/shield_enchant_defs.gd:222
 msgid "yok (savaşta da dolar)"
 msgstr "无（战斗中也会充能）"
 
-#: scripts/shield_enchant_defs.gd:216
+#: scripts/shield_enchant_defs.gd:223
 msgid "%s sn"
 msgstr "%s秒"
 
-#: scripts/shield_enchant_defs.gd:230
+#: scripts/shield_enchant_defs.gd:237
 msgid "Mana Kalkanı: %s (%d geliştirme)"
 msgstr "法力护盾：%s（%d 次升级）"
 
@@ -9710,12 +10154,12 @@ msgid "Karabasan formu aktifken yeteneklerin mana kalkanı harcamaz."
 msgstr "梦魇形态期间技能不消耗法力护盾。"
 
 #: scripts/skill_evolutions.gd:81
-msgid "Kan Bağı"
-msgstr "血之契约"
+msgid "Doymak Bilmez"
+msgstr "贪得无厌"
 
 #: scripts/skill_evolutions.gd:81
-msgid "Kan Emme'yi her kullandığında maksimum canın kalıcı olarak 1 artar."
-msgstr "每次使用吸血，最大生命永久提高 1。"
+msgid "Kan Emme 4 yerine 6 yaratığın kanını emer."
+msgstr "吸血作用于 6 只生物而不是 4 只。"
 
 #: scripts/skill_evolutions.gd:82
 msgid "Açlık"
@@ -9746,8 +10190,8 @@ msgid "Kan Ziyafeti"
 msgstr "血之宴会"
 
 #: scripts/skill_evolutions.gd:85
-msgid "Kan Emme 4 yerine 5 yaratığın kanını emer."
-msgstr "吸血作用于 5 只生物而不是 4 只。"
+msgid "Kan Emme 6 yerine 7 yaratığın kanını emer."
+msgstr "吸血作用于 7 只生物而不是 6 只。"
 
 #: scripts/skill_evolutions.gd:88
 msgid "Gölge Kanatlar"
@@ -9970,8 +10414,8 @@ msgid "Dikenli Sarmaşık"
 msgstr "荆棘藤蔓"
 
 #: scripts/skill_evolutions.gd:136
-msgid "Sarmaşıkların isabet hasarı saldırı gücünün %60'ından %90'ına çıkar."
-msgstr "藤蔓命中伤害从 60% 提高到 90% 攻击力。"
+msgid "Sarmaşıkların isabet hasarı saldırı gücünün %40'ından %60'ına çıkar."
+msgstr "藤蔓命中伤害从 40% 提高到 60% 攻击力。"
 
 #: scripts/skill_evolutions.gd:137
 msgid "Çok Filiz"
@@ -10134,8 +10578,8 @@ msgid "Kan Oku"
 msgstr "血箭"
 
 #: scripts/skill_evolutions.gd:173
-msgid "Yetenek aktifken %10 can çalma kazanırsın."
-msgstr "技能生效期间获得 10% 生命偷取。"
+msgid "Yetenek aktifken %15 can çalma kazanırsın."
+msgstr "技能生效期间获得 15% 生命偷取。"
 
 #: scripts/skill_evolutions.gd:174
 msgid "Ağır Atış"
@@ -10386,12 +10830,12 @@ msgid "Dostların aldığı hasarı emme oranı %50'ye çıkar."
 msgstr "你吸收的友方伤害比例提高到 50%。"
 
 #: scripts/skill_evolutions.gd:225
-msgid "Sağlam Duruş"
-msgstr "坚实姿态"
+msgid "Öfkeli Siper"
+msgstr ""
 
 #: scripts/skill_evolutions.gd:225
-msgid "Yetenek aktifken aldığın tüm hasar %25 azalır (emdiğin hasar da bu azaltmadan sonra hesaplanır)."
-msgstr "技能生效期间受到所有来源的伤害降低 25%（吸收的伤害也会降低）。"
+msgid "Yetenek aktifken verdiğin tüm hasar %20 artar (silahlar ve yetenekler)."
+msgstr ""
 
 #: scripts/skill_evolutions.gd:226
 msgid "Koruyucu Adım"
@@ -10438,8 +10882,8 @@ msgid "Savuran Şimşek"
 msgstr "击飞闪电"
 
 #: scripts/skill_evolutions.gd:240
-msgid "Şimşek vurduğu yaratıkları senden uzağa iter."
-msgstr "闪电会把被击中的生物推离你。"
+msgid "Vurduğun yaratıkları senden uzağa iter."
+msgstr "把你击中的生物推离你。"
 
 #: scripts/skill_evolutions.gd:241
 msgid "Bedava Akım"
@@ -10498,8 +10942,8 @@ msgid "Elektrik Topu'yla verdiğin hasarın %5'i kadar iyileşirsin."
 msgstr "恢复电球所造成伤害的 5%。"
 
 #: scripts/skill_evolutions.gd:250
-msgid "Elektrik Topu'nun hareket hızı bonusu %30 toplam hareket hızına çıkar."
-msgstr "电球的移动速度加成提高到总移动速度的 30%。"
+msgid "Elektrik Topu'nun çarpma hızı en fazla %40 toplam hareket hızına çıkar."
+msgstr "电球的撞击加速最多叠加至 40% 总移动速度。"
 
 #: scripts/skill_evolutions.gd:251
 msgid "Dev Küre"
@@ -10509,437 +10953,433 @@ msgstr "巨型球体"
 msgid "Elektrik topunun büyüklüğü %50 artar."
 msgstr "电球大小 +50%。"
 
-#: scripts/skill_evolutions.gd:254
-msgid "Yoğun Alan"
-msgstr "密集力场"
-
-#: scripts/skill_evolutions.gd:254
-msgid "Yıldırım Kalkanı'nın koruma kapasitesi %50 artar."
-msgstr "雷霆护盾容量 +50%。"
-
 #: scripts/skill_evolutions.gd:255
+msgid "Plazma Yükü'nün şarjı %50 daha hızlı birikir."
+msgstr "等离子充能的积蓄速度提高 50%。"
+
+#: scripts/skill_evolutions.gd:256
 msgid "Çabuk Dolum"
 msgstr "快速回充"
 
-#: scripts/skill_evolutions.gd:255
-msgid "Yıldırım Kalkanı'nın bekleme süresi %25 azalır."
-msgstr "雷霆护盾冷却 -25%。"
-
 #: scripts/skill_evolutions.gd:256
+msgid "Plazma Yükü'nün bekleme süresi %25 azalır."
+msgstr "等离子充能冷却时间 -25%。"
+
+#: scripts/skill_evolutions.gd:257
 msgid "Statik Yük"
 msgstr "静电荷"
 
-#: scripts/skill_evolutions.gd:256
-msgid "Yıldırım Kalkanı aktifken saldırıların yaratıkları %30 yavaşlatır."
-msgstr "雷霆护盾生效期间你的攻击使生物减速 30%。"
+#: scripts/skill_evolutions.gd:257
+msgid "Plazma Yükü aktifken saldırıların yaratıkları %30 yavaşlatır."
+msgstr "等离子充能生效期间，你的攻击使生物减速 30%。"
 
-#: scripts/skill_evolutions.gd:266
+#: scripts/skill_evolutions.gd:267
 msgid "Uzun Gölge"
 msgstr "长影"
 
-#: scripts/skill_evolutions.gd:266
-msgid "Görünmezliğin süresi 2 saniye uzar."
-msgstr "隐身持续时间延长 2 秒。"
-
 #: scripts/skill_evolutions.gd:267
+msgid "Görünmezliğin süresi 6 saniye uzar."
+msgstr "隐身持续时间延长 6 秒。"
+
+#: scripts/skill_evolutions.gd:268
 msgid "Pusu"
 msgstr "伏击"
 
-#: scripts/skill_evolutions.gd:267
+#: scripts/skill_evolutions.gd:268
 msgid "Gölge Adımı aktifken %25 saldırı gücü kazanırsın."
 msgstr "暗影步生效期间获得 25% 攻击力。"
 
-#: scripts/skill_evolutions.gd:268
-msgid "Gölge Nefesi"
-msgstr "暗影之息"
-
-#: scripts/skill_evolutions.gd:268
-msgid "Görünmezlik aktifleştiğinde mana kalkanı yenilenmesinin bekleme süresi sıfırlanır; mana kalkanın hemen dolmaya başlar."
-msgstr "隐身启动时重置法力护盾恢复延迟；法力护盾立即开始回充。"
+#: scripts/skill_evolutions.gd:269
+msgid "Kesintisiz Uzmanlık"
+msgstr "不间断精通"
 
 #: scripts/skill_evolutions.gd:269
+msgid "Görünmez olduğun sürece Bıçak Uzmanlığı açık kalır (+%30 kritik şansı, +%15 hareket hızı, birimlerin içinden geçme)."
+msgstr "隐身期间利刃精通始终生效（暴击率 +30%、移动速度 +15%、可穿过单位）。"
+
+#: scripts/skill_evolutions.gd:270
 msgid "Sessiz Adımlar"
 msgstr "无声步伐"
 
-#: scripts/skill_evolutions.gd:269
+#: scripts/skill_evolutions.gd:270
 msgid "Görünmezken %20 hareket hızı kazanırsın."
 msgstr "隐身时获得 20% 移动速度。"
 
-#: scripts/skill_evolutions.gd:270
+#: scripts/skill_evolutions.gd:271
 msgid "Gölge Kopyası"
 msgstr "暗影分身"
 
-#: scripts/skill_evolutions.gd:270
+#: scripts/skill_evolutions.gd:271
 msgid "Görünmezliği aktifleştirdiğinde bulunduğun yere bir gölge kopyanı bırakırsın; görünmezlik sürerken Q'ya tekrar basmak seni kopyana geri ışınlar."
 msgstr "启动隐身时在原地留下暗影分身；隐身时再次按 Q 会传送回分身处。"
 
-#: scripts/skill_evolutions.gd:273
+#: scripts/skill_evolutions.gd:274
 msgid "Üçüncü Hamle"
 msgstr "第三次冲刺"
 
-#: scripts/skill_evolutions.gd:273
+#: scripts/skill_evolutions.gd:274
 msgid "Şahin Hamlesi fazladan 1 yüke sahip olur (2 yerine 3 yük)."
 msgstr "鹰击冲刺获得 1 次额外充能（3 次而不是 2 次）。"
 
-#: scripts/skill_evolutions.gd:274
+#: scripts/skill_evolutions.gd:275
 msgid "Av Zinciri"
 msgstr "狩猎连锁"
 
-#: scripts/skill_evolutions.gd:274
+#: scripts/skill_evolutions.gd:275
 msgid "Bu yetenekle öldürdüğün her yaratık, dolmakta olan yükün bekleme süresini 0,2 saniye azaltır."
 msgstr "用此技能每击杀一只生物，正在恢复的充能缩短 0.2 秒。"
 
-#: scripts/skill_evolutions.gd:275
+#: scripts/skill_evolutions.gd:276
 msgid "Keskin Pençe"
 msgstr "锐利之爪"
 
-#: scripts/skill_evolutions.gd:275
+#: scripts/skill_evolutions.gd:276
 msgid "Şahin Hamlesi'nin hasar oranı %30 artar."
 msgstr "鹰击冲刺伤害系数 +30%。"
 
-#: scripts/skill_evolutions.gd:276
+#: scripts/skill_evolutions.gd:277
 msgid "Rüzgar Gibi"
 msgstr "如风"
 
-#: scripts/skill_evolutions.gd:276
+#: scripts/skill_evolutions.gd:277
 msgid "Hamle attığında 0,75 saniye boyunca %100 sıvışma kazanırsın (sıvışma sınırını aşar)."
 msgstr "冲刺时获得 100% 闪避，持续 0.75 秒（突破闪避上限）。"
 
-#: scripts/skill_evolutions.gd:277
+#: scripts/skill_evolutions.gd:278
 msgid "Kunai Yağmuru"
 msgstr "苦无之雨"
 
-#: scripts/skill_evolutions.gd:277
+#: scripts/skill_evolutions.gd:278
 msgid "Hamle attığında çevrene 6 kunai fırlatırsın; her kunai isabet ettiği yaratıkları delip geçerek saldırı gücünün %50'si kadar hasar verir."
 msgstr "冲刺时向四周投出 6 枚苦无；每枚贯穿命中的生物，造成 50% 攻击力的伤害。"
 
-#: scripts/skill_evolutions.gd:280
+#: scripts/skill_evolutions.gd:281
 msgid "Hızlanan Hücum"
 msgstr "加速突袭"
 
-#: scripts/skill_evolutions.gd:280
+#: scripts/skill_evolutions.gd:281
 msgid "Gölge Hücumu'nun saldırı sıklığı saldırı hızına bağlı olarak artar."
 msgstr "暗影突袭的命中频率随攻击速度提高。"
 
-#: scripts/skill_evolutions.gd:281
+#: scripts/skill_evolutions.gd:282
 msgid "Çabuk Gölge"
 msgstr "迅捷暗影"
 
-#: scripts/skill_evolutions.gd:281
+#: scripts/skill_evolutions.gd:282
 msgid "Gölge Hücumu'nun bekleme süresi %25 azalır."
 msgstr "暗影突袭冷却 -25%。"
 
-#: scripts/skill_evolutions.gd:282
+#: scripts/skill_evolutions.gd:283
 msgid "Gölge İzi"
 msgstr "暗影轨迹"
 
-#: scripts/skill_evolutions.gd:282
+#: scripts/skill_evolutions.gd:283
 msgid "Gölge Hücumu sırasında arkanda 1 saniye süren bir gölge izi bırakırsın; ize temas eden yaratıklar saldırı gücünün %80'i kadar hasar alır."
 msgstr "暗影突袭期间留下持续 1 秒的暗影轨迹；触及的生物受到 80% 攻击力的伤害。"
 
-#: scripts/skill_evolutions.gd:291
+#: scripts/skill_evolutions.gd:292
 msgid "Üçüncü Totem"
 msgstr "第三个图腾"
 
-#: scripts/skill_evolutions.gd:291
+#: scripts/skill_evolutions.gd:292
 msgid "Saldırı Totemi'nin yük sayısı 3'e çıkar."
 msgstr "攻击图腾充能提高到 3 次。"
 
-#: scripts/skill_evolutions.gd:292
+#: scripts/skill_evolutions.gd:293
 msgid "Alev Dokunuşu"
 msgstr "火焰之触"
 
-#: scripts/skill_evolutions.gd:292
+#: scripts/skill_evolutions.gd:293
 msgid "Totemin saldırıları senin pasifinden yararlanır: her saldırı hedefi yakar (3 saniye boyunca saniyede saldırı gücünün %10'u)."
 msgstr "图腾的攻击享受你的被动：每次攻击都会点燃目标（3 秒内每秒 10% 攻击力）。"
 
-#: scripts/skill_evolutions.gd:293
+#: scripts/skill_evolutions.gd:294
 msgid "Çabuk Totem"
 msgstr "快速图腾"
 
-#: scripts/skill_evolutions.gd:293
+#: scripts/skill_evolutions.gd:294
 msgid "Saldırı Totemi'nin bekleme süresi %20 azalır."
 msgstr "攻击图腾冷却 -20%。"
 
-#: scripts/skill_evolutions.gd:294
+#: scripts/skill_evolutions.gd:295
 msgid "Totemin saldırıları %5 can çalma kazanır ve can çalma statlarından da faydalanır; çalınan can sana yenilenir."
 msgstr "图腾攻击获得 5% 生命偷取，并享受你的生命偷取属性；偷取的生命治疗你。"
 
-#: scripts/skill_evolutions.gd:295
+#: scripts/skill_evolutions.gd:296
 msgid "Patlayan Alev"
 msgstr "爆裂火焰"
 
-#: scripts/skill_evolutions.gd:295
+#: scripts/skill_evolutions.gd:296
 msgid "Totemin saldırıları isabet ettiği hedefte patlar ve etrafındaki yaratıklara hasarın %50'si kadar hasar verir."
 msgstr "图腾攻击在目标处爆炸，对附近生物造成 50% 的伤害。"
 
-#: scripts/skill_evolutions.gd:298
+#: scripts/skill_evolutions.gd:299
 msgid "Geniş Alan"
 msgstr "宽广区域"
 
-#: scripts/skill_evolutions.gd:298
+#: scripts/skill_evolutions.gd:299
 msgid "Kalkan Totemi'nin alanı %30 büyür."
 msgstr "护盾图腾区域 +30%。"
 
-#: scripts/skill_evolutions.gd:299
+#: scripts/skill_evolutions.gd:300
 msgid "Savaş Ritmi"
 msgstr "战争节奏"
 
-#: scripts/skill_evolutions.gd:299
+#: scripts/skill_evolutions.gd:300
 msgid "Alanın içindeki oyuncular %15 saldırı hızı kazanır."
 msgstr "区域内的玩家获得 15% 攻击速度。"
 
-#: scripts/skill_evolutions.gd:300
+#: scripts/skill_evolutions.gd:301
 msgid "Yapışkan Zemin"
 msgstr "黏稠地面"
 
-#: scripts/skill_evolutions.gd:300
+#: scripts/skill_evolutions.gd:301
 msgid "Alandaki yaratıklar %70 yavaşlar."
 msgstr "区域内的生物减速 70%。"
 
-#: scripts/skill_evolutions.gd:301
+#: scripts/skill_evolutions.gd:302
 msgid "Totemin verdiği mana kalkanı %50 artar."
 msgstr "图腾提供的法力护盾 +50%。"
 
-#: scripts/skill_evolutions.gd:302
+#: scripts/skill_evolutions.gd:303
 msgid "İtici Dalga"
 msgstr "斥退之波"
 
-#: scripts/skill_evolutions.gd:302
+#: scripts/skill_evolutions.gd:303
 msgid "Alan her hasar verdiğinde yaratıkları totemin merkezinden bir miktar dışarı iter."
 msgstr "区域每次造成伤害时，会把生物从图腾中心稍微推开。"
 
-#: scripts/skill_evolutions.gd:305
+#: scripts/skill_evolutions.gd:306
 msgid "Taş Deri"
 msgstr "石肤"
 
-#: scripts/skill_evolutions.gd:305
+#: scripts/skill_evolutions.gd:306
 msgid "Golem formundayken hasar azaltma %60 seviyesine yükselir."
 msgstr "魔像形态下的伤害减免提高到 60%。"
 
-#: scripts/skill_evolutions.gd:306
+#: scripts/skill_evolutions.gd:307
 msgid "Taşın Dirilişi"
 msgstr "岩石复苏"
 
-#: scripts/skill_evolutions.gd:306
+#: scripts/skill_evolutions.gd:307
 msgid "Golem formundayken öldürdüğün her yaratık başına eksik canının %1'i kadar can yenilersin."
 msgstr "魔像形态下每击杀一只生物恢复 1% 已损失生命。"
 
-#: scripts/skill_evolutions.gd:307
+#: scripts/skill_evolutions.gd:308
 msgid "Dev Golem"
 msgstr "巨型魔像"
 
-#: scripts/skill_evolutions.gd:307
+#: scripts/skill_evolutions.gd:308
 msgid "Golem formundayken boyutun %30 büyür, %15 saldırı gücü kazanırsın ve golem yeteneklerinin alanı %30 artar."
 msgstr "魔像形态下体型增大 30%，获得 15% 攻击力，魔像技能范围扩大 30%。"
 
-#: scripts/skill_evolutions.gd:316
+#: scripts/skill_evolutions.gd:317
 msgid "Kalkan Akışı"
 msgstr "护盾流动"
 
-#: scripts/skill_evolutions.gd:316
+#: scripts/skill_evolutions.gd:317
 msgid "Her set değiştirdiğinde maksimum mana kalkanının %10'u yenilenir (bu etkinin 10 saniye bekleme süresi vardır)."
 msgstr "每次切换套组恢复 10% 最大法力护盾（此效果有 10 秒冷却）。"
 
-#: scripts/skill_evolutions.gd:317
+#: scripts/skill_evolutions.gd:318
 msgid "Büyü Rüzgarı"
 msgstr "法术之风"
 
-#: scripts/skill_evolutions.gd:317
+#: scripts/skill_evolutions.gd:318
 msgid "E veya ulti yeteneğini kullandığında 2 saniye boyunca %20 hareket hızı kazanırsın."
 msgstr "使用 E 或终极技能时获得 20% 移动速度，持续 2 秒。"
 
-#: scripts/skill_evolutions.gd:318
+#: scripts/skill_evolutions.gd:319
 msgid "Akıcı Büyü"
 msgstr "流畅魔法"
 
-#: scripts/skill_evolutions.gd:318
+#: scripts/skill_evolutions.gd:319
 msgid "Tüm yeteneklerinin bekleme süresi %15 azalır."
 msgstr "所有技能冷却 -15%。"
 
-#: scripts/skill_evolutions.gd:319
+#: scripts/skill_evolutions.gd:320
 msgid "Tutumlu Büyü"
 msgstr "节俭魔法"
 
-#: scripts/skill_evolutions.gd:319
+#: scripts/skill_evolutions.gd:320
 msgid "Yeteneklerinin mana kalkanı bedeli %25 azalır."
 msgstr "技能的法力护盾消耗 -25%。"
 
-#: scripts/skill_evolutions.gd:320
+#: scripts/skill_evolutions.gd:321
 msgid "Efsunlu Büyü"
 msgstr "附魔魔法"
 
-#: scripts/skill_evolutions.gd:320
+#: scripts/skill_evolutions.gd:321
 msgid "Her 5 yetenek kullanımında (Q hariç) yeteneklerinden biri efsunlanır ve butonu parıldar: bir sonraki kullanımında boyutu ve hasarı %25 artar."
 msgstr "每使用 5 次技能（不含 Q），你的一个技能会被附魔，其按钮发光：下一次使用时大小和伤害提高 25%。"
 
-#: scripts/skill_evolutions.gd:323
+#: scripts/skill_evolutions.gd:324
 msgid "Arcane Patlama"
 msgstr "奥术爆破"
 
-#: scripts/skill_evolutions.gd:323
+#: scripts/skill_evolutions.gd:324
 msgid "Arcane Lanet her isabette patlar ve çevresindeki yaratıklara verdiği hasarın %75'i kadar hasar verir. Hortuma yakalanan yaratıklar %20 daha fazla hasar alır."
 msgstr "奥术诅咒每次命中都会爆炸，对附近生物造成 75% 的伤害。被困在龙卷风中的生物受到的伤害提高 20%。"
 
-#: scripts/skill_evolutions.gd:324
+#: scripts/skill_evolutions.gd:325
 msgid "Çabuk Büyü"
 msgstr "快速法术"
 
-#: scripts/skill_evolutions.gd:324
+#: scripts/skill_evolutions.gd:325
 msgid "Arcane Lanet'in ve Hortum'un bekleme süresi %20 azalır."
 msgstr "奥术诅咒和龙卷风冷却 -20%。"
 
-#: scripts/skill_evolutions.gd:325
+#: scripts/skill_evolutions.gd:326
 msgid "Güçlü Büyü"
 msgstr "强力法术"
 
-#: scripts/skill_evolutions.gd:325
+#: scripts/skill_evolutions.gd:326
 msgid "Arcane Lanet'in ve Hortum'un saldırı gücü oranları %30 artar."
 msgstr "奥术诅咒和龙卷风的攻击力系数 +30%。"
 
-#: scripts/skill_evolutions.gd:326
+#: scripts/skill_evolutions.gd:327
 msgid "Savuran Büyü"
 msgstr "击飞法术"
 
-#: scripts/skill_evolutions.gd:326
+#: scripts/skill_evolutions.gd:327
 msgid "Arcane Lanet'in çarptığı yaratıklar geriye itilir; hortuma yakalanan yaratıklar 1 saniye sersemler."
 msgstr "被奥术诅咒击中的生物会被击退；被困在龙卷风中的生物眩晕 1 秒。"
 
-#: scripts/skill_evolutions.gd:327
+#: scripts/skill_evolutions.gd:328
 msgid "Büyü Fırtınası"
 msgstr "法术风暴"
 
-#: scripts/skill_evolutions.gd:327
+#: scripts/skill_evolutions.gd:328
 msgid "Arcane Lanet 4 yerine 7 yaratığa seker. Hortum sayısı 5'e çıkar."
 msgstr "奥术诅咒弹跳 7 只生物而不是 4 只。龙卷风数量提高到 5 个。"
 
-#: scripts/skill_evolutions.gd:330
+#: scripts/skill_evolutions.gd:331
 msgid "Yükseliş"
 msgstr "升腾"
 
-#: scripts/skill_evolutions.gd:330
+#: scripts/skill_evolutions.gd:331
 msgid "Meteor Patlaması süresince havaya yükselir ve hedef alınamaz olursun. Don Nova yaratıkları etki alanının dışına iter."
 msgstr "流星雨期间你升到空中，无法被选中。冰霜新星会把生物推出其范围。"
 
-#: scripts/skill_evolutions.gd:331
+#: scripts/skill_evolutions.gd:332
 msgid "Meteor Sağanağı"
 msgstr "流星暴雨"
 
-#: scripts/skill_evolutions.gd:331
+#: scripts/skill_evolutions.gd:332
 msgid "Meteorlar %30 daha sık düşer. Don Nova mana kalkanı harcamaz."
 msgstr "流星落下的频率提高 30%。冰霜新星不消耗法力护盾。"
 
-#: scripts/skill_evolutions.gd:332
+#: scripts/skill_evolutions.gd:333
 msgid "Ateş ve Buz"
 msgstr "冰与火"
 
-#: scripts/skill_evolutions.gd:332
+#: scripts/skill_evolutions.gd:333
 msgid "Meteorlar yere krater bırakır; üstüne basan yaratıklar yanarak 3 saniye boyunca saniyede saldırı gücünün %30'u kadar hasar alır. Don Nova yaratıkları ilk 3 saniye dondurur."
 msgstr "流星会留下陨坑；踩进去的生物 3 秒内每秒受到 30% 攻击力的灼烧。冰霜新星在最初 3 秒内冻结生物。"
 
-#: scripts/skill_evolutions.gd:342
+#: scripts/skill_evolutions.gd:343
 msgid "Kemik Ordusu"
 msgstr "白骨大军"
 
-#: scripts/skill_evolutions.gd:342
+#: scripts/skill_evolutions.gd:343
 msgid "Aynı anda sahip olabileceğin savaşçı sınırı 5'ten 8'e çıkar. Savaşçıların rütbesi 1 artar."
 msgstr "战士上限从 5 提高到 8。战士军衔提升 1 级。"
 
-#: scripts/skill_evolutions.gd:343
+#: scripts/skill_evolutions.gd:344
 msgid "Ucuz Ruhlar"
 msgstr "廉价灵魂"
 
-#: scripts/skill_evolutions.gd:343
+#: scripts/skill_evolutions.gd:344
 msgid "Savaşçı çağırmanın ruh bedeli 10 yerine 7 olur. Savaşçıların rütbesi 1 artar."
 msgstr "召唤战士消耗 7 个灵魂而不是 10 个。战士军衔提升 1 级。"
 
-#: scripts/skill_evolutions.gd:344
+#: scripts/skill_evolutions.gd:345
 msgid "Sert Kemikler"
 msgstr "坚硬骨骼"
 
-#: scripts/skill_evolutions.gd:344
+#: scripts/skill_evolutions.gd:345
 msgid "Savaşçıların canı %30 artar. Savaşçıların rütbesi 1 artar."
 msgstr "战士的生命值提高 30%。战士军衔提升 1 级。"
 
-#: scripts/skill_evolutions.gd:345
+#: scripts/skill_evolutions.gd:346
 msgid "Dayanıklı Ruhlar"
 msgstr "持久灵魂"
 
-#: scripts/skill_evolutions.gd:345
+#: scripts/skill_evolutions.gd:346
 msgid "Savaşçılar 10 saniye daha uzun yaşar. Savaşçıların rütbesi 1 artar."
 msgstr "战士多存活 10 秒。战士军衔提升 1 级。"
 
-#: scripts/skill_evolutions.gd:346
-msgid "Kemik Şövalyesi"
-msgstr "骸骨骑士"
-
-#: scripts/skill_evolutions.gd:346
-msgid "Savaşçıların Kemik Şövalyesi'ne dönüşür: canları %50 artar ve 3'lü kombo vururlar; her 3. vuruş 60 birim çevresindeki tüm düşmanlara saldırı gücünün %80'i kadar hasar verir ve onları 1 saniye sersemletir."
-msgstr "你的战士进化为骸骨骑士：生命值提高 50%，并打出 3 段连击；每第 3 击对 60 单位内的所有敌人造成 80% 攻击力的伤害，并使其眩晕 1 秒。"
+#: scripts/skill_evolutions.gd:349
+msgid "Karşı Darbe"
+msgstr "反击"
 
 #: scripts/skill_evolutions.gd:349
+msgid "Savaşçıların engelleme şansı %30'dan %40'a çıkar; bir saldırıyı engelleyen savaşçı hemen karşılık verip saldırgana saldırı gücünün %60'ı kadar hasar verir (her savaşçı saniyede en fazla bir kez)."
+msgstr "你的战士格挡几率从 30% 提高到 40%；格挡攻击的战士会立即反击，对攻击者造成 60% 攻击力的伤害（每名战士每秒最多一次）。"
+
+#: scripts/skill_evolutions.gd:352
 msgid "Dolu Sadak"
 msgstr "满载箭袋"
 
-#: scripts/skill_evolutions.gd:349
+#: scripts/skill_evolutions.gd:352
 msgid "Aynı anda sahip olabileceğin okçu sınırı 5'ten 8'e çıkar. Okçuların rütbesi 1 artar."
 msgstr "弓手上限从 5 提高到 8。弓手军衔提升 1 级。"
 
-#: scripts/skill_evolutions.gd:350
+#: scripts/skill_evolutions.gd:353
 msgid "Ucuz Kemik"
 msgstr "廉价骸骨"
 
-#: scripts/skill_evolutions.gd:350
+#: scripts/skill_evolutions.gd:353
 msgid "Okçu çağırmanın ruh bedeli 6 yerine 4 olur. Okçuların rütbesi 1 artar."
 msgstr "召唤弓手消耗 4 个灵魂而不是 6 个。弓手军衔提升 1 级。"
 
-#: scripts/skill_evolutions.gd:351
+#: scripts/skill_evolutions.gd:354
 msgid "Gergin Kiriş"
 msgstr "紧绷弓弦"
 
-#: scripts/skill_evolutions.gd:351
+#: scripts/skill_evolutions.gd:354
 msgid "Okçuların saldırı hızı %30 artar. Okçuların rütbesi 1 artar."
 msgstr "弓手的攻击速度提高 30%。弓手军衔提升 1 级。"
 
-#: scripts/skill_evolutions.gd:352
+#: scripts/skill_evolutions.gd:355
 msgid "Kartal Gözü"
 msgstr "鹰眼"
 
-#: scripts/skill_evolutions.gd:352
+#: scripts/skill_evolutions.gd:355
 msgid "Okçuların menzili %25, ok hasarı %15 artar. Okçuların rütbesi 1 artar."
 msgstr "弓手的射程提高 25%，箭矢伤害提高 15%。弓手军衔提升 1 级。"
 
-#: scripts/skill_evolutions.gd:353
-msgid "Kemik Büyücüsü"
-msgstr "骸骨法师"
-
-#: scripts/skill_evolutions.gd:353
-msgid "Okçuların Kemik Büyücüsü'ne dönüşür: ok yerine hedefin üstünde bir ateş sütunu çıkarır (hedefe ve 40 birim çevresine saldırı gücünün %45'i kadar hasar); her büyücü 15 saniyede bir, yakında ölen bir iskeletini aynı rütbede yeniden doğurur."
-msgstr "你的弓手进化为骸骨法师：不再射箭，而是在目标上方召出一道火柱（对目标及其周围 40 单位内造成 45% 攻击力的伤害）；每名法师每 15 秒会以相同军衔复活一具在附近阵亡的骷髅。"
+#: scripts/skill_evolutions.gd:356
+msgid "Üçlü Atış"
+msgstr "三重射击"
 
 #: scripts/skill_evolutions.gd:356
+msgid "Okçuların her 3. atışı yelpaze şeklinde 3 ok fırlatır; her ok normal ok hasarı verir."
+msgstr "你的弓手每第 3 次射击会扇形射出 3 支箭；每支箭造成普通箭矢伤害。"
+
+#: scripts/skill_evolutions.gd:359
 msgid "Kalabalık Saflar"
 msgstr "密集军阵"
 
-#: scripts/skill_evolutions.gd:356
-msgid "Ölüler Ordusu 12 yerine 18 askerle gelir."
-msgstr "亡者大军的士兵从 12 名增加到 18 名。"
+#: scripts/skill_evolutions.gd:359
+msgid "Ölüler Ordusu 12 yerine 16 askerle gelir ve 20 yerine 25 saniye kalır."
+msgstr "亡者大军的士兵从 12 名增加到 16 名，持续时间从 20 秒延长到 25 秒。"
 
-#: scripts/skill_evolutions.gd:357
-msgid "Uzun Sefer"
-msgstr "持久征战"
+#: scripts/skill_evolutions.gd:360
+msgid "Kemik Büyücüleri"
+msgstr "骸骨法师"
 
-#: scripts/skill_evolutions.gd:357
-msgid "Ordu 20 yerine 30 saniye kalır."
-msgstr "大军持续 30 秒而不是 20 秒。"
+#: scripts/skill_evolutions.gd:360
+msgid "Orduya 2 Kemik Büyücüsü katılır: hedefin üstünde ateş sütunu çıkarırlar (hedefe ve 40 birim çevresine saldırı gücünün %35'i kadar hasar) ve her biri 8 saniyede bir yakında ölen bir askeri yeniden kaldırır (her asker bir kez)."
+msgstr "2 名骸骨法师加入大军：在目标上方召出火柱（对目标及其周围 40 单位内造成 35% 攻击力的伤害），每名法师每 8 秒会让一名在附近阵亡的士兵重新站起（每名士兵限一次）。"
 
-#: scripts/skill_evolutions.gd:358
-msgid "Hayalet Komutan"
-msgstr "幽灵统帅"
+#: scripts/skill_evolutions.gd:361
+msgid "Kemik Komutanı"
+msgstr "骸骨统帅"
 
-#: scripts/skill_evolutions.gd:358
-msgid "Ordunun başında bir Kemik Şövalyesi çıkar (canı saldırı gücünün 10 katı + 80, 3'lü kombo); o yaşadıkça askerler %25 fazla hasar verir ve ordu dağılınca hayatta kalan her asker 1 ruh bırakır."
-msgstr "大军前方出现一名骸骨骑士（生命为 10 倍攻击力 + 80，3 段连击）；它存活期间士兵造成的伤害提高 25%，大军消散时每名存活的士兵留下 1 个灵魂。"
+#: scripts/skill_evolutions.gd:361
+msgid "Ordunun başında bir Kemik Şövalyesi çıkar (canı saldırı gücünün 10 katı + 80, 3'lü kombo; her 3. vuruşu 60 birim çevresine saldırı gücünün %80'i kadar hasar verip 1 saniye sersemletir); o yaşadıkça ordu %25 fazla hasar verir ve ordu dağılınca hayatta kalan her asker 1 ruh bırakır."
+msgstr "大军前方出现一名骸骨骑士（生命为 10 倍攻击力 + 80，3 段连击；每第 3 击对 60 单位内造成 80% 攻击力的伤害并眩晕 1 秒）；它存活期间大军造成的伤害提高 25%，大军消散时每名存活的士兵留下 1 个灵魂。"
 
 #: scripts/skill_icon.gd:118
 msgid "YETENEK"
@@ -11025,10 +11465,6 @@ msgstr "护盾"
 msgid "mana"
 msgstr "mana"
 
-#: scripts/skill_icon.gd:475
-msgid "Mana"
-msgstr "Mana"
-
 #: scripts/skill_icon.gd:478
 msgid "%s [color=%s]%s[/color]"
 msgstr "%s [color=%s]%s[/color]"
@@ -11077,209 +11513,289 @@ msgstr ""
 msgid "Slime"
 msgstr ""
 
-#: scripts/soul_shop_screen.gd:71
+#: scripts/soul_shop_screen.gd:72
 msgid "KARAKTERLER"
 msgstr "角色"
 
-#: scripts/soul_shop_screen.gd:71
-msgid "SİLAHLAR"
-msgstr "武器"
-
-#: scripts/soul_shop_screen.gd:71
+#: scripts/soul_shop_screen.gd:72
 msgid "EVCİL HAYVANLAR"
 msgstr "宠物"
 
-#: scripts/soul_shop_screen.gd:71
+#: scripts/soul_shop_screen.gd:72
 msgid "RUHANİ YETENEKLER"
 msgstr "灵魂技能"
 
-#: scripts/soul_shop_screen.gd:72
+#: scripts/soul_shop_screen.gd:73
 msgid "Karakterler"
 msgstr "角色"
 
-#: scripts/soul_shop_screen.gd:72
+#: scripts/soul_shop_screen.gd:73
 msgid "Silahlar"
 msgstr "武器"
 
-#: scripts/soul_shop_screen.gd:72
+#: scripts/soul_shop_screen.gd:73
 msgid "Evcil Hayvanlar"
 msgstr "宠物"
 
-#: scripts/soul_shop_screen.gd:72
+#: scripts/soul_shop_screen.gd:73
 msgid "Ruhani Yetenekler"
 msgstr "灵魂技能"
 
-#: scripts/soul_shop_screen.gd:73
+#: scripts/soul_shop_screen.gd:74
 msgid "KARAKTER"
 msgstr "角色"
 
-#: scripts/soul_shop_screen.gd:73
+#: scripts/soul_shop_screen.gd:74
 msgid "BAŞLANGIÇ SİLAHI"
 msgstr "初始武器"
 
-#: scripts/soul_shop_screen.gd:73
+#: scripts/soul_shop_screen.gd:74
 msgid "RUHANİ YETENEK"
 msgstr "灵魂技能"
 
-#: scripts/soul_shop_screen.gd:74
+#: scripts/soul_shop_screen.gd:75
 msgid "Başlangıç silahı"
 msgstr "初始武器"
 
-#: scripts/soul_shop_screen.gd:246
+#: scripts/soul_shop_screen.gd:260
 msgid "sk:%d"
 msgstr ""
 
-#: scripts/soul_shop_screen.gd:293
+#: scripts/soul_shop_screen.gd:308
 msgid "%s - %s"
 msgstr "%s - %s"
 
-#: scripts/soul_shop_screen.gd:351
+#: scripts/soul_shop_screen.gd:342
+msgid "Sürpriz Yumurta"
+msgstr "惊喜蛋"
+
+#: scripts/soul_shop_screen.gd:343
+msgid "Henüz sende olmayan evcillerden rastgele biri çıkar; aynısı iki kez çıkmaz. İçinde %d evcil kaldı."
+msgstr "随机孵出一只你还没有的宠物，同一只不会出现两次。里面还剩 %d 只宠物。"
+
+#: scripts/soul_shop_screen.gd:391
 msgid "%d kıymık eksik"
 msgstr "还差 %d 碎片"
 
-#: scripts/soul_shop_screen.gd:352
+#: scripts/soul_shop_screen.gd:392
 msgid "%d anahtar eksik"
 msgstr "缺少钥匙：%d"
 
-#: scripts/soul_shop_screen.gd:384
+#: scripts/soul_shop_screen.gd:424
 msgid "%d / %d %s"
 msgstr ""
 
-#: scripts/soul_shop_screen.gd:873
+#: scripts/soul_shop_screen.gd:915
+msgid "YUMURTADAN ÇIKAR"
+msgstr "从蛋中孵出"
+
+#: scripts/soul_shop_screen.gd:921
+msgid "HEPSİ ÇIKTI"
+msgstr "已全部孵出"
+
+#: scripts/soul_shop_screen.gd:925
 msgid "ONAYLA?"
 msgstr "确认？"
 
-#: scripts/soul_shop_screen.gd:875
+#: scripts/soul_shop_screen.gd:927
 msgid "AÇ"
 msgstr "解锁"
 
-#: scripts/soul_shop_screen.gd:994
+#: scripts/soul_shop_screen.gd:1056
 msgid "%d/%d seviye"
 msgstr "%d/%d 级"
 
-#: scripts/soul_shop_screen.gd:994
+#: scripts/soul_shop_screen.gd:1056
 msgid "%d/%d açık"
 msgstr "已解锁 %d/%d"
 
-#: scripts/soul_shop_screen.gd:996
+#: scripts/soul_shop_screen.gd:1058
 msgid "%d anahtar"
 msgstr "钥匙：%d"
 
-#: scripts/soul_shop_screen.gd:998
+#: scripts/soul_shop_screen.gd:1060
+msgid "Ustalık %d, %d puan"
+msgstr ""
+
+#: scripts/soul_shop_screen.gd:1062
 msgid ", %d %s"
 msgstr ", %d %s"
 
-#: scripts/soul_shop_screen.gd:998
-msgid "yükseltilebilir"
-msgstr "可升级"
-
-#: scripts/soul_shop_screen.gd:998
+#: scripts/soul_shop_screen.gd:1062
 msgid "alınabilir"
 msgstr "可用"
 
-#: scripts/soul_shop_screen.gd:1006
+#: scripts/soul_shop_screen.gd:1070
 msgid "Geri"
 msgstr "返回"
 
-#: scripts/soul_shop_screen.gd:1029
+#: scripts/soul_shop_screen.gd:1093
 msgid "%d / %d seviye"
 msgstr "%d / %d 级"
 
-#: scripts/soul_shop_screen.gd:1029
+#: scripts/soul_shop_screen.gd:1093
 msgid "%d / %d açık"
 msgstr "已解锁 %d / %d"
 
-#: scripts/soul_shop_screen.gd:1055
+#: scripts/soul_shop_screen.gd:1117
 msgid "Bu bölümde açılacak bir şey yok."
 msgstr "此分区没有可解锁的内容。"
 
-#: scripts/soul_shop_screen.gd:1387
-msgid "Harcanan %d kıymıktan %d ücret kesilir, %d geri gelir."
-msgstr "已花费的 %d 碎片中，扣除 %d 手续费，返还 %d。"
+#: scripts/soul_shop_screen.gd:1255
+msgid "Ustalık %d"
+msgstr ""
 
-#: scripts/soul_shop_screen.gd:1390
-msgid "Hepsini sıfırla"
-msgstr "全部重置"
+#: scripts/soul_shop_screen.gd:1263
+msgid "PUAN"
+msgstr ""
 
-#: scripts/soul_shop_screen.gd:1411
+#: scripts/soul_shop_screen.gd:1375
+msgid "YUMURTADAN ÇIKTI!"
+msgstr "孵出来了！"
+
+#: scripts/soul_shop_screen.gd:1611
+msgid "KADEMELİ STAT"
+msgstr ""
+
+#: scripts/soul_shop_screen.gd:1611
+msgid "ÖZEL ETKİ"
+msgstr ""
+
+#: scripts/soul_shop_screen.gd:1611
+msgid "ÇATAL: İKİSİNDEN BİRİ"
+msgstr ""
+
+#: scripts/soul_shop_screen.gd:1611
+msgid "ANA TAŞ: İKİSİNDEN BİRİ"
+msgstr ""
+
+#: scripts/soul_shop_screen.gd:1616
+msgid "%s · %s"
+msgstr ""
+
+#: scripts/soul_shop_screen.gd:1629
+msgid "Kademe %d/%d"
+msgstr ""
+
+#: scripts/soul_shop_screen.gd:1635
 msgid "Sonraki"
 msgstr "下一个"
 
-#: scripts/soul_shop_screen.gd:1420
-msgid "EN ÜST SEVİYE"
-msgstr "最高等级"
+#: scripts/soul_shop_screen.gd:1644
+msgid "Eşi: %s (ikisi birden alınamaz)"
+msgstr ""
 
-#: scripts/soul_shop_screen.gd:1423
-msgid "YÜKSELT"
-msgstr "升级"
+#: scripts/soul_shop_screen.gd:1653
+msgid "Kök: her zaman açık. Dallar buradan başlar."
+msgstr ""
 
-#: scripts/soul_shop_screen.gd:1478
+#: scripts/soul_shop_screen.gd:1655
+msgid "Tamamlandı."
+msgstr ""
+
+#: scripts/soul_shop_screen.gd:1657
+msgid "Kapalı: eşi seçildi. Değiştirmek için ağacı sıfırla (bedava)."
+msgstr ""
+
+#: scripts/soul_shop_screen.gd:1659
+msgid "Önce buna bağlı bir düğümü al."
+msgstr ""
+
+#: scripts/soul_shop_screen.gd:1661
+msgid "Gelişim puanı yetmiyor (%d eksik). Ustalık seviyesi atladıkça puan gelir."
+msgstr ""
+
+#: scripts/soul_shop_screen.gd:1662
+msgid "Alınabilir. Ağaçta seçili düğüme yeniden tıklamak da alır."
+msgstr ""
+
+#: scripts/soul_shop_screen.gd:1670
+msgid "TAMAMLANDI"
+msgstr ""
+
+#: scripts/soul_shop_screen.gd:1673
+msgid "KAPALI"
+msgstr ""
+
+#: scripts/soul_shop_screen.gd:1676
+msgid "BAĞLI DEĞİL"
+msgstr ""
+
+#: scripts/soul_shop_screen.gd:1679
+msgid "AL · %d PUAN"
+msgstr ""
+
+#: scripts/soul_shop_screen.gd:1690
+msgid "ONAYLA? (puanlar geri gelir)"
+msgstr ""
+
+#: scripts/soul_shop_screen.gd:1690
+msgid "Ağacı sıfırla (bedava)"
+msgstr ""
+
+#: scripts/soul_shop_screen.gd:1743
 msgid "Anahtarlar"
 msgstr "钥匙"
 
-#: scripts/soul_shop_screen.gd:1479
+#: scripts/soul_shop_screen.gd:1744
 msgid "Geliştirmeler"
 msgstr "升级"
 
-#: scripts/soul_shop_screen.gd:1484
+#: scripts/soul_shop_screen.gd:1749
 msgid "ANAHTARLAR"
 msgstr "钥匙"
 
-#: scripts/soul_shop_screen.gd:1601
+#: scripts/soul_shop_screen.gd:1750
+msgid "GELİŞTİRMELER"
+msgstr "升级"
+
+#: scripts/soul_shop_screen.gd:1861
 msgid "Harita: %s"
 msgstr "地图：%s"
 
-#: scripts/soul_shop_screen.gd:1607
+#: scripts/soul_shop_screen.gd:1867
 msgid "NEREDEN DÜŞER"
 msgstr "获取途径"
 
-#: scripts/soul_shop_screen.gd:1611
+#: scripts/soul_shop_screen.gd:1871
 msgid "Kademe %d bossu: %d anahtar"
 msgstr "第 %d 阶段首领 - 钥匙：%d"
 
-#: scripts/soul_shop_screen.gd:1612
+#: scripts/soul_shop_screen.gd:1872
 msgid "NEYİ AÇAR"
 msgstr "解锁内容"
 
-#: scripts/soul_shop_screen.gd:1873
-msgid "Seçim ekranında seçebilirsin"
-msgstr "可在选择界面中选用"
+#: scripts/soul_shop_screen.gd:2143
+msgid "YUMURTA AÇ  %d"
+msgstr "打开蛋  %d"
 
-#: scripts/soul_shop_screen.gd:1877
+#: scripts/soul_shop_screen.gd:2143
 msgid "KİLİDİ AÇ  %d"
 msgstr "解锁  %d"
 
-#: scripts/soul_shop_screen.gd:1877
+#: scripts/soul_shop_screen.gd:2148
+msgid "Sürpriz Yumurta'yı aç"
+msgstr "打开惊喜蛋"
+
+#: scripts/soul_shop_screen.gd:2151
+msgid "Bütün evciller sende"
+msgstr "你已拥有全部宠物"
+
+#: scripts/soul_shop_screen.gd:2151
+msgid "Seçim ekranında seçebilirsin"
+msgstr "可在选择界面中选用"
+
+#: scripts/soul_shop_screen.gd:2156
 msgid "Kalan: %d"
 msgstr "剩余：%d"
 
-#: scripts/soul_shop_screen.gd:1952
-msgid "MAKS"
-msgstr "满级"
+#: scripts/soul_shop_screen.gd:2219
+msgid "Ustalık seviyesi %d"
+msgstr ""
 
-#: scripts/soul_shop_screen.gd:1972
-msgid "KALICI GÜÇ"
-msgstr "永久强化"
-
-#: scripts/soul_shop_screen.gd:1973
-msgid "Kalıcı güçlendirmeler her koşuda otomatik uygulanır. Seviye atladıkça fiyat artar."
-msgstr "永久升级每局自动生效。每升一级价格都会提高。"
-
-#: scripts/soul_shop_screen.gd:1977
-msgid "Toplam seviye %d / %d"
-msgstr "总等级 %d / %d"
-
-#: scripts/soul_shop_screen.gd:1982
-msgid "Sıfırlanacak geliştirme yok."
-msgstr "没有可重置的升级。"
-
-#: scripts/soul_shop_screen.gd:1984
-msgid "Sıfırlarsan harcanan %d kıymıktan %d ücret kesilir, %d geri gelir."
-msgstr "如果重置，已花费的 %d 碎片中扣除 %d 手续费，返还 %d。"
-
-#: scripts/soul_shop_screen.gd:1991
-msgid "HEPSİNİ SIFIRLA"
-msgstr "全部重置"
+#: scripts/soul_shop_screen.gd:2225
+msgid "AĞACI SIFIRLA (BEDAVA)"
+msgstr ""
 
 #: scripts/spiritual_picker.gd:61
 msgid "Ruhani Yetenek (%s)"
@@ -11306,12 +11822,12 @@ msgid "Adc"
 msgstr "Adc"
 
 #: scripts/spiritual_skills.gd:143
-msgid "10 saniyeliğine %30 saldırı hızı ve %15 kalkan delme kazanırsın, ayrıca %2 can emme kazanırsın. (75sn bekleme)"
-msgstr "10 秒内获得 30% 攻击速度、15% 护盾穿透和 2% 生命汲取。(75秒冷却)"
+msgid "10 saniyeliğine %30 saldırı hızı ve %15 saldırı gücü kazanırsın, ayrıca %2 can emme kazanırsın. (75sn bekleme)"
+msgstr "10 秒内获得 30% 攻击速度、15% 攻击力和 2% 生命汲取。(75秒冷却)"
 
 #: scripts/spiritual_skills.gd:144
-msgid "10sn boyunca %30 saldırı hızı, %15 kalkan delme ve %2 can emme kazanırsın."
-msgstr "10 秒内获得 30% 攻击速度、15% 护盾穿透和 2% 生命汲取。"
+msgid "10sn boyunca %30 saldırı hızı, %15 saldırı gücü ve %2 can emme kazanırsın."
+msgstr "10 秒内获得 30% 攻击速度、15% 攻击力和 2% 生命汲取。"
 
 #: scripts/spiritual_skills.gd:153
 msgid "10 saniye boyunca aldığın hasarın %200'ünü hasarı verene yansıtırsın ve her hasar aldığında eksik mana kalkanının %3'ü yenilenir. (100sn bekleme)"
@@ -11506,8 +12022,8 @@ msgid "Ruhani Yetenek \"Kalkan\" aktif - bu süre boyunca hiç hasar almazsın."
 msgstr "灵魂技能“护盾”生效中：持续期间不受伤害。"
 
 #: scripts/status_effect_badge.gd:40
-msgid "Nox'un yarasa formu aktif: daha hızlısın ama sürekli can harcarsın."
-msgstr "诺克斯的蝙蝠形态生效中：你更快，但会持续消耗生命。"
+msgid "Damian'ın yarasa formu aktif: daha hızlısın ama sürekli can harcarsın."
+msgstr "达米安的蝙蝠形态生效中：你更快，但会持续消耗生命。"
 
 #: scripts/status_effect_badge.gd:41
 msgid "Mana Kalkanı Yenilemesi Yavaş"
@@ -11688,6 +12204,14 @@ msgstr "充能：%d"
 #: scripts/status_effect_badge.gd:195
 msgid "Kalan: %.0fs"
 msgstr "剩余：%.0f秒"
+
+#: scripts/su_yasami.gd:73
+msgid "Su/Su altı"
+msgstr ""
+
+#: scripts/su_yasami.gd:73
+msgid "Su/Su ayrıntılar 3"
+msgstr ""
 
 #: scripts/surrender_vote_panel.gd:98
 msgid "TESLİM OYLAMASI"
@@ -11881,11 +12405,11 @@ msgstr "由房主决定是否继续……"
 msgid "Başlıyor..."
 msgstr "正在开始……"
 
-#: scripts/wade_fx.gd:266
+#: scripts/wade_fx.gd:294
 msgid "Anim"
 msgstr ""
 
-#: scripts/wade_fx.gd:266
+#: scripts/wade_fx.gd:294
 msgid "Sprite"
 msgstr ""
 
@@ -11929,23 +12453,23 @@ msgstr ""
 msgid "kılıç"
 msgstr ""
 
-#: scripts/weapon.gd:3499
+#: scripts/weapon.gd:3507
 msgid "chain_%d"
 msgstr ""
 
-#: scripts/weapon.gd:3772
+#: scripts/weapon.gd:3780
 msgid "hitscan_%d"
 msgstr ""
 
-#: scripts/weapon.gd:5026
+#: scripts/weapon.gd:5034
 msgid "muzzle_%d"
 msgstr ""
 
-#: scripts/weapon.gd:5108
+#: scripts/weapon.gd:5116
 msgid "recoil_%d_%d"
 msgstr ""
 
-#: scripts/weapon.gd:5137
+#: scripts/weapon.gd:5145
 msgid "wfire_%d_%d"
 msgstr ""
 
@@ -11986,8 +12510,8 @@ msgid "HASAR: %99 saldırı gücü · Ateş hızı 1.3sn · Menzil 220"
 msgstr "伤害：99% 攻击力 · 射速 1.3 秒 · 射程 220"
 
 #: scripts/weapon_catalog.gd:76
-msgid "HASAR: %81 saldırı gücü · Ateş hızı 0.5sn · Menzil 150 · Çarptığı ilk düşmandan geri döner; saldırı hızı arttıkça daha hızlı gidip döner"
-msgstr "伤害：81% 攻击力 · 射速 0.5 秒 · 射程 150 · 击中第一个敌人后返回；攻击速度越高往返越快"
+msgid "HASAR: %135 saldırı gücü · Ateş hızı 0.5sn · Menzil 150 · Çarptığı ilk düşmandan geri döner; saldırı hızı arttıkça daha hızlı gidip döner"
+msgstr "伤害：135% 攻击力 · 射速 0.5 秒 · 射程 150 · 击中第一个敌人后返回；攻击速度越高往返越快"
 
 #: scripts/weapon_catalog.gd:77
 msgid "HASAR: %60 saldırı gücü · Ateş hızı 1.0sn · Menzil 151 · Her isabet %30 yavaşlatır, her 2. isabet dondurur"
@@ -12061,71 +12585,71 @@ msgstr "按 %s 购买武器和法力护盾"
 msgid "Demirciye girmek için %s tuşuna bas"
 msgstr "按 %s 进入铁匠铺"
 
-#: scripts/weapon_shop_logic.gd:112
+#: scripts/weapon_shop_logic.gd:89
 msgid "Silah parçacığı yetersiz (%d/%d)"
 msgstr "武器碎片不足（%d/%d）"
 
-#: scripts/weapon_shop_logic.gd:119
+#: scripts/weapon_shop_logic.gd:96
 msgid "Bilinmeyen silah"
 msgstr "未知武器"
 
-#: scripts/weapon_shop_logic.gd:121
+#: scripts/weapon_shop_logic.gd:98
 msgid "Silah kilitli (Ruh Mağazası)"
 msgstr "武器未解锁（灵魂商店）"
 
-#: scripts/weapon_shop_logic.gd:123
+#: scripts/weapon_shop_logic.gd:100
 msgid "Bu silaha zaten sahipsin"
 msgstr "你已经拥有这把武器"
 
-#: scripts/weapon_shop_logic.gd:126
+#: scripts/weapon_shop_logic.gd:103
 msgid "Silah slotları dolu (%d/%d)"
 msgstr "武器栏已满（%d/%d）"
 
-#: scripts/weapon_shop_logic.gd:206
+#: scripts/weapon_shop_logic.gd:173
 msgid "Bu silahın geliştirmesi yok"
 msgstr "这把武器没有升级"
 
-#: scripts/weapon_shop_logic.gd:208
+#: scripts/weapon_shop_logic.gd:175
 msgid "Bu geliştirme alındı"
 msgstr "已拥有此升级"
 
-#: scripts/weapon_shop_logic.gd:212
+#: scripts/weapon_shop_logic.gd:179
 msgid "Önce %d geliştirmenin hepsini al (%d/%d)"
 msgstr "请先购买全部 %d 个升级（%d/%d）"
 
-#: scripts/weapon_shop_logic.gd:260
+#: scripts/weapon_shop_logic.gd:222
 msgid "Önce 5. kademeyi (final) tamamla"
 msgstr "请先完成第 5 阶段（最终）"
 
-#: scripts/weapon_shop_logic.gd:296
+#: scripts/weapon_shop_logic.gd:253
 msgid "Bilinmeyen mana kalkanı"
 msgstr "未知法力护盾"
 
-#: scripts/weapon_shop_logic.gd:298
+#: scripts/weapon_shop_logic.gd:255
 msgid "Bu mana kalkanı sende"
 msgstr "你已经有这个法力护盾"
 
-#: scripts/weapon_shop_logic.gd:300
+#: scripts/weapon_shop_logic.gd:257
 msgid "Başka bir mana kalkanı türü seçildi"
 msgstr "已选择了另一种法力护盾类型"
 
-#: scripts/weapon_shop_logic.gd:342
+#: scripts/weapon_shop_logic.gd:293
 msgid "Önce bir mana kalkanı türü al"
 msgstr "请先购买一种法力护盾类型"
 
-#: scripts/weapon_shop_logic.gd:345
+#: scripts/weapon_shop_logic.gd:296
 msgid "Bilinmeyen geliştirme"
 msgstr "未知升级"
 
-#: scripts/weapon_shop_logic.gd:348
+#: scripts/weapon_shop_logic.gd:299
 msgid "Sınıra ulaşıldı (%d/%d)"
 msgstr "已达上限（%d/%d）"
 
-#: scripts/weapon_shop_logic.gd:379
+#: scripts/weapon_shop_logic.gd:329
 msgid "%s sn Bekleme"
 msgstr "延迟 %s 秒"
 
-#: scripts/weapon_shop_logic.gd:401
+#: scripts/weapon_shop_logic.gd:351
 msgid "%d mana kalkanı · %%%d soğurma · %s/sn"
 msgstr "%d 法力护盾 · %d%% 吸收 · %s/秒"
 
@@ -12133,191 +12657,183 @@ msgstr "%d 法力护盾 · %d%% 吸收 · %s/秒"
 msgid "SİLAH AL"
 msgstr "购买武器"
 
-#: scripts/weapon_shop_screen.gd:270
+#: scripts/weapon_shop_screen.gd:266
 msgid "DEMİRCİ"
 msgstr "铁匠"
 
-#: scripts/weapon_shop_screen.gd:296
+#: scripts/weapon_shop_screen.gd:292
 msgid "Parçacık"
 msgstr "碎片"
 
-#: scripts/weapon_shop_screen.gd:312
+#: scripts/weapon_shop_screen.gd:305
 msgid "SİLAHIM"
 msgstr "我的武器"
 
-#: scripts/weapon_shop_screen.gd:312
-msgid "KALKAN"
-msgstr "护盾"
-
-#: scripts/weapon_shop_screen.gd:336
+#: scripts/weapon_shop_screen.gd:329
 msgid "SİLAHLARIN"
 msgstr "你的武器"
 
-#: scripts/weapon_shop_screen.gd:348
+#: scripts/weapon_shop_screen.gd:341
 msgid "Boş yuva"
 msgstr "空栏位"
 
-#: scripts/weapon_shop_screen.gd:349
+#: scripts/weapon_shop_screen.gd:342
 msgid "SİLAH AL sekmesinden"
 msgstr "从“购买武器”页签获取"
 
-#: scripts/weapon_shop_screen.gd:354
+#: scripts/weapon_shop_screen.gd:347
 msgid "MANA KALKANIN"
 msgstr "你的法力护盾"
 
-#: scripts/weapon_shop_screen.gd:409
+#: scripts/weapon_shop_screen.gd:402
 msgid "TAMAM"
 msgstr "完成"
 
-#: scripts/weapon_shop_screen.gd:409
+#: scripts/weapon_shop_screen.gd:402
 msgid "FİNAL HAZIR"
 msgstr "最终就绪"
 
-#: scripts/weapon_shop_screen.gd:428
+#: scripts/weapon_shop_screen.gd:421
 msgid "Hasar -"
 msgstr "伤害 -"
 
-#: scripts/weapon_shop_screen.gd:429
+#: scripts/weapon_shop_screen.gd:422
 msgid "Hasar %s · %%%d"
 msgstr "伤害 %s · %d%%"
 
-#: scripts/weapon_shop_screen.gd:466
+#: scripts/weapon_shop_screen.gd:459
 msgid "Soğurma"
 msgstr "吸收"
 
-#: scripts/weapon_shop_screen.gd:467
+#: scripts/weapon_shop_screen.gd:460
 msgid "Yenilenme"
 msgstr "恢复"
 
-#: scripts/weapon_shop_screen.gd:467
+#: scripts/weapon_shop_screen.gd:460
 msgid "Bekleme"
 msgstr "延迟"
 
-#: scripts/weapon_shop_screen.gd:537
+#: scripts/weapon_shop_screen.gd:530
 msgid "Önce bir silah al: her silah kendi özelliğiyle gelir, geliştirmeleri burada satılır."
 msgstr "先购买一把武器：每把都有自己的特性，它的升级在这里出售。"
 
-#: scripts/weapon_shop_screen.gd:545
+#: scripts/weapon_shop_screen.gd:538
 msgid "Yakın dövüş"
 msgstr "近战"
 
-#: scripts/weapon_shop_screen.gd:545
+#: scripts/weapon_shop_screen.gd:538
 msgid "  ·  SENDE"
 msgstr "  ·  已拥有"
 
-#: scripts/weapon_shop_screen.gd:550
+#: scripts/weapon_shop_screen.gd:543
 msgid "\n\nÖZELLİĞİ - %s: %s"
 msgstr "\n\n特性 - %s：%s"
 
-#: scripts/weapon_shop_screen.gd:564
+#: scripts/weapon_shop_screen.gd:557
 msgid "GÜÇLENDİRME (SINIRSIZ)"
 msgstr "强化（无上限）"
 
-#: scripts/weapon_shop_screen.gd:565
+#: scripts/weapon_shop_screen.gd:558
 msgid "Özel geliştirmeler 5. kademede biter. Bundan sonra her güçlendirme silaha yalnız stat verir (+%%%d hasar, +%%%d saldırı hızı). Sınır yok; fiyat her alımda artar."
 msgstr "特殊升级到第 5 阶段为止。之后每次强化只给武器提供属性（+%d%% 伤害，+%d%% 攻击速度）。没有上限；每次购买价格都会提高。"
 
-#: scripts/weapon_shop_screen.gd:568
+#: scripts/weapon_shop_screen.gd:561
 msgid "TEMEL ÖZELLİK"
 msgstr "基础特性"
 
-#: scripts/weapon_shop_screen.gd:576
+#: scripts/weapon_shop_screen.gd:569
 msgid "Mana Kalkanı türü"
 msgstr "法力护盾类型"
 
-#: scripts/weapon_shop_screen.gd:576
+#: scripts/weapon_shop_screen.gd:569
 msgid "Mana Kalkanı geliştirmesi"
 msgstr "法力护盾升级"
 
-#: scripts/weapon_shop_screen.gd:577
+#: scripts/weapon_shop_screen.gd:570
 msgid "%s\n\n%s\nBir tür seçildi mi değiştirilemez; diğer türler kilitlenir."
 msgstr "%s\n\n%s\n类型一旦选定就无法更改，其他类型会被锁定。"
 
-#: scripts/weapon_shop_screen.gd:586
+#: scripts/weapon_shop_screen.gd:579
 msgid "Mana Kalkanı: %d\nHasar soğurma: %%%d\nYenilenme: %s/sn\nBekleme: %s"
 msgstr "法力护盾：%d\n伤害吸收：%d%%\n恢复：%s/秒\n延迟：%s"
 
-#: scripts/weapon_shop_screen.gd:592
+#: scripts/weapon_shop_screen.gd:585
 msgid "USTALIK YOLU"
 msgstr "精通之路"
 
-#: scripts/weapon_shop_screen.gd:710
+#: scripts/weapon_shop_screen.gd:703
 msgid "GEREKENLER"
 msgstr "需要"
 
-#: scripts/weapon_shop_screen.gd:847
+#: scripts/weapon_shop_screen.gd:827
 msgid "Geliştirmeler, bir mana kalkanı türü aldıktan sonra burada satılır."
 msgstr "购买法力护盾类型后，升级会在这里出售。"
 
-#: scripts/weapon_shop_screen.gd:928
+#: scripts/weapon_shop_screen.gd:905
 msgid "Geliştirme %d"
 msgstr "升级 %d"
 
-#: scripts/weapon_shop_screen.gd:1122
+#: scripts/weapon_shop_screen.gd:1085
 msgid "%s  (%d/%s)"
 msgstr "%s  (%d/%s)"
 
-#: scripts/weapon_shop_screen.gd:1145
+#: scripts/weapon_shop_screen.gd:1108
 msgid "w%s"
 msgstr ""
 
-#: scripts/weapon_shop_screen.gd:1151
+#: scripts/weapon_shop_screen.gd:1114
 msgid "Yalnız stat: +%%%d hasar, +%%%d saldırı hızı · sınırsız"
 msgstr "仅属性：+%d%% 伤害，+%d%% 攻击速度 · 无上限"
 
-#: scripts/weapon_shop_screen.gd:1152
+#: scripts/weapon_shop_screen.gd:1115
 msgid "5. kademeden (final) sonra açılır · sınırsız"
 msgstr "第 5 阶段（最终）后解锁 · 无上限"
 
-#: scripts/weapon_shop_screen.gd:1153
+#: scripts/weapon_shop_screen.gd:1116
 msgid "p%s%d"
 msgstr ""
 
-#: scripts/weapon_shop_screen.gd:1194
+#: scripts/weapon_shop_screen.gd:1148
 msgid "TAMAM · güçlendirme +%d"
 msgstr "完成 · 强化 +%d"
 
-#: scripts/weapon_shop_screen.gd:1196
+#: scripts/weapon_shop_screen.gd:1150
 msgid "%d/4 · sıra serbest"
 msgstr "%d/4 · 顺序不限"
 
-#: scripts/weapon_shop_screen.gd:1198
+#: scripts/weapon_shop_screen.gd:1152
 msgid "Şu an: Standart"
 msgstr "当前：标准"
 
-#: scripts/weapon_shop_screen.gd:1200
+#: scripts/weapon_shop_screen.gd:1154
 msgid "Şu an: %s"
 msgstr "当前：%s"
 
-#: scripts/weapon_shop_screen.gd:1223
+#: scripts/weapon_shop_screen.gd:1175
 msgid "/ %d"
 msgstr "/ %d"
 
-#: scripts/weapon_shop_screen.gd:1237
-msgid "Yetersiz altın"
-msgstr "金币不足"
-
-#: scripts/weapon_shop_screen.gd:1249
+#: scripts/weapon_shop_screen.gd:1192
 msgid " %s "
 msgstr " %s "
 
-#: scripts/weapon_shop_screen.gd:1253
+#: scripts/weapon_shop_screen.gd:1196
 msgid "kontür %s"
 msgstr ""
 
-#: scripts/weapon_shop_screen.gd:1253
+#: scripts/weapon_shop_screen.gd:1196
 msgid "yeşil"
 msgstr ""
 
-#: scripts/weapon_shop_screen.gd:1253
+#: scripts/weapon_shop_screen.gd:1196
 msgid "kırmızı"
 msgstr ""
 
-#: scripts/weapon_shop_screen.gd:1274
+#: scripts/weapon_shop_screen.gd:1217
 msgid "SEÇ VE AL"
 msgstr "选择并购买"
 
-#: scripts/weapon_shop_screen.gd:1276
+#: scripts/weapon_shop_screen.gd:1219
 msgid "SEÇİLDİ"
 msgstr "已选择"
 
@@ -12749,23 +13265,23 @@ msgstr "2v2 团队"
 msgid "Ortak"
 msgstr "合作"
 
-#: scripts/pvp/pvp_score_strip.gd:112
+#: scripts/pvp/pvp_score_strip.gd:114
 msgid "Sv %d"
 msgstr "等级 %d"
 
-#: scripts/pvp/pvp_score_strip.gd:151
+#: scripts/pvp/pvp_score_strip.gd:153
 msgid "Oyuncu %d"
 msgstr "玩家 %d"
 
-#: scripts/pvp/pvp_score_strip.gd:152
+#: scripts/pvp/pvp_score_strip.gd:154
 msgid "K %d  Ö %d"
 msgstr "杀 %d  亡 %d"
 
-#: scripts/pvp/pvp_score_strip.gd:159
+#: scripts/pvp/pvp_score_strip.gd:161
 msgid "MAVİ"
 msgstr "蓝队"
 
-#: scripts/pvp/pvp_score_strip.gd:159
+#: scripts/pvp/pvp_score_strip.gd:161
 msgid "KIZIL"
 msgstr "红队"
 
@@ -14062,6 +14578,105 @@ msgid "Kapatmak için ENVANTER'e tekrar bas"
 msgstr "再按一次“背包”关闭"
 
 # --- Kodda artık yok (yüklenmez, çeviri saklanıyor) ---
+#~ msgid "yükseltilebilir"
+#~ msgstr "可升级"
+
+#~ msgid "Harcanan %d kıymıktan %d ücret kesilir, %d geri gelir."
+#~ msgstr "已花费的 %d 碎片中，扣除 %d 手续费，返还 %d。"
+
+#~ msgid "Hepsini sıfırla"
+#~ msgstr "全部重置"
+
+#~ msgid "EN ÜST SEVİYE"
+#~ msgstr "最高等级"
+
+#~ msgid "YÜKSELT"
+#~ msgstr "升级"
+
+#~ msgid "MAKS"
+#~ msgstr "满级"
+
+#~ msgid "KALICI GÜÇ"
+#~ msgstr "永久强化"
+
+#~ msgid "Kalıcı güçlendirmeler her koşuda otomatik uygulanır. Seviye atladıkça fiyat artar."
+#~ msgstr "永久升级每局自动生效。每升一级价格都会提高。"
+
+#~ msgid "Toplam seviye %d / %d"
+#~ msgstr "总等级 %d / %d"
+
+#~ msgid "Sıfırlanacak geliştirme yok."
+#~ msgstr "没有可重置的升级。"
+
+#~ msgid "Sıfırlarsan harcanan %d kıymıktan %d ücret kesilir, %d geri gelir."
+#~ msgstr "如果重置，已花费的 %d 碎片中扣除 %d 手续费，返还 %d。"
+
+#~ msgid "HEPSİNİ SIFIRLA"
+#~ msgstr "全部重置"
+
+#~ msgid "Toplam"
+#~ msgstr "总计"
+
+#~ msgid "Bu oyun"
+#~ msgstr "本局"
+
+#~ msgid "Sonraki kademe"
+#~ msgstr "下一阶段"
+
+#~ msgid "Başarım"
+#~ msgstr "成就"
+
+#~ msgid "Yakın Dövüş Hasarı"
+#~ msgstr "近战伤害"
+
+#~ msgid "Menzilli Hasar"
+#~ msgstr "远程伤害"
+
+#~ msgid "Yakın Dövüş Ustalığı"
+#~ msgstr "近战精通"
+
+#~ msgid "Nişancılık"
+#~ msgstr "神射"
+
+#~ msgid "yalnız yakın dövüş"
+#~ msgstr "仅限近战"
+
+#~ msgid "yalnız menzilli"
+#~ msgstr "仅限远程"
+
+#~ msgid "yakın dövüş hasarın"
+#~ msgstr "你的近战伤害"
+
+#~ msgid "menzilli hasarın"
+#~ msgstr "你的远程伤害"
+
+#~ msgid "Standart Mana Kalkanı"
+#~ msgstr "标准法力护盾"
+
+#~ msgid "Yetersiz altın"
+#~ msgstr "金币不足"
+
+#~ msgid "TEMEL: Yakındaki dostların etrafında 15sn boyunca dönen bir bariyer oluşturur, aldıkları hasarın %30'unu kendine yansıtır (kendi mana kalkanından geçer). Dost çok uzaklaşırsa bariyeri kaybolur. Canı %25'in altındayken yansıtmaz. (54sn bekleme)"
+#~ msgstr "基础: 在附近友方周围生成持续 15 秒的屏障，把他们受到的 30% 伤害转移给你（通过你自己的法力护盾）。离得太远的友方会失去屏障。生命低于 25% 时不会转移伤害。(54秒冷却)"
+
+#~ msgid "TEMEL: 15sn yakındaki dostların aldığı hasarın %30'unu kendi üstüne alır."
+#~ msgstr "基础: 15 秒内替附近友方承受其所受伤害的 30%。"
+
+#~ msgid "YETENEK: Bulunduğun konuma bir totem diker. Totem 30sn boyunca düzenli olarak en yakın düşmana ateş eder (saldırı gücü ve saldırı hızı senin statlarının %150'si kadardır). 2 yük birikebilir, her yük ayrı ayrı yenilenir. (yük başına 20sn bekleme)"
+#~ msgstr "技能: 在你的位置放置一个图腾。30 秒内持续射击最近的敌人（攻击力和攻击速度为你的 150%）。最多储存 2 次充能，每次充能独立恢复。(每次充能20秒冷却)"
+
+#~ msgid "ruh"
+#~ msgstr "灵魂"
+
+#~ msgid "SEN"
+#~ msgstr "你"
+
+#~ msgid "Sağlam Duruş"
+#~ msgstr "坚实姿态"
+
+#~ msgid "Yetenek aktifken aldığın tüm hasar %25 azalır (emdiğin hasar da bu azaltmadan sonra hesaplanır)."
+#~ msgstr "技能生效期间受到所有来源的伤害降低 25%（吸收的伤害也会降低）。"
+
 #~ msgid "%s basılı tut: bu oyundaki etkisi"
 #~ msgstr "按住 %s：查看本局效果"
 

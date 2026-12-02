@@ -145,6 +145,7 @@ func _ready() -> void:
 
 func start_loader() -> void:
 	if main_scene_path == MAIN_SCENE_PATH:
+		MapProfilesScript.apply_forced_map() ## geçici zorunlu harita (map_profiles.gd FORCED_MAP): her başlatma yolu buradan geçer
 		_boot_extra = boot_extra_paths(GameManager.selected_char_id, str(GameManager.selected_spiritual))
 		## Seçili harita ana harita değilse sahnesi + verisi (madde 444): Main._enter_tree onu load() eder, burada iş parçacığında önbelleğe girer.
 		for mp: String in MapProfilesScript.preload_paths():

@@ -1,7 +1,7 @@
 extends Node
 
-## Corvina (Necromancer) kiti 2026-11-16 (kullanıcı onayı): Q = Kemik Savaşçısı, E = Kemik Okçusu, R = Ölüler Ordusu.
-## Statlar Corvina'nın saldırı gücünden (NecroArmyMath), görünüm alınan evrim sayısından (rütbe), evrimler skill_evolutions.gd DEFS[11].
+## Morgana (Necromancer) kiti 2026-11-16 (kullanıcı onayı): Q = Kemik Savaşçısı, E = Kemik Okçusu, R = Ölüler Ordusu.
+## Statlar Morgana'nın saldırı gücünden (NecroArmyMath), görünüm alınan evrim sayısından (rütbe), evrimler skill_evolutions.gd DEFS[11].
 ## Birlik kareleri: test_necro_units.gd.
 
 const PlayerScene: PackedScene = preload("res://scenes/player.tscn")
@@ -148,12 +148,13 @@ func test_hit_cap_and_shield_absorb() -> void:
 
 func test_rank_follows_evolution_count() -> void:
 	var p: Node = _make_player()
-	var seq_q: Array = [["necro_q1", "armored"], ["necro_q2", "armored"], ["necro_q3", "captain"], ["necro_q4", "captain"], ["necro_qf", "knight"]]
+	## 2026-11-16: final görünümü değiştirmez (Kemik Şövalyesi / Kemik Büyücüsü yalnız R ordusunda).
+	var seq_q: Array = [["necro_q1", "armored"], ["necro_q2", "armored"], ["necro_q3", "captain"], ["necro_q4", "captain"], ["necro_qf", "captain"]]
 	assert(p.necro_unit_key("warrior") == "common")
 	for step in seq_q:
 		p.apply_skill_evolution(step[0], true)
 		assert(p.necro_unit_key("warrior") == step[1], "%s -> %s (%s)" % [step[0], step[1], p.necro_unit_key("warrior")])
-	var seq_e: Array = [["necro_e3", "archer"], ["necro_e1", "ghost_archer"], ["necro_e4", "ghost_archer"], ["necro_ef", "mage"]]
+	var seq_e: Array = [["necro_e3", "archer"], ["necro_e1", "ghost_archer"], ["necro_e4", "ghost_archer"], ["necro_ef", "ghost_archer"]]
 	assert(p.necro_unit_key("archer") == "archer")
 	for step in seq_e:
 		p.apply_skill_evolution(step[0], true)
@@ -237,38 +238,128 @@ func test_army_size_composition_and_commander_refund() -> void:
 	assert(p.necro_unit_count("warrior") == 0, "ordu sınıra sayılmaz")
 	p._necro_end_army(true)
 	assert(p._necro_army.is_empty())
+	## 2026-11-16: R1 = 16 asker + 25 sn, R2 = 2 Kemik Büyücüsü, RF = Kemik Komutanı (Kemik Şövalyesi).
 	p.apply_skill_evolution("necro_r1", true)
+	p._skill_necro_army()
+	assert(p._necro_army.size() == 16 and is_equal_approx(p._necro_army_timer, 25.0), "R1 16 asker, 25 sn (%d)" % p._necro_army.size())
+	assert(p._necro_army.all(func(u): return u.kind == "soldier"), "R2 yokken büyücü yok")
 	p.apply_skill_evolution("necro_r2", true)
 	p.apply_skill_evolution("necro_rf", true)
 	p.necro_souls = 0
 	p._skill_necro_army()
-	assert(p._necro_army.size() == 19, "18 asker + komutan (%d)" % p._necro_army.size())
-	assert(p.necro_commander_alive() and is_equal_approx(p._necro_army_timer, 30.0)) ## R2 2026-11-16: 15 -> 30
-	p._process_necro_army(31.0)
-	assert(p.necro_souls == 18, "hayatta kalan her asker 1 ruh (%d)" % p.necro_souls)
+	assert(p._necro_army.size() == 19, "16 asker + 2 büyücü + komutan (%d)" % p._necro_army.size())
+	var mages: Array = p._necro_army.filter(func(u): return u.kind == "army_mage")
+	assert(mages.size() == 2 and mages.all(func(u): return u.unit_key == "mage" and u.is_ranged()), "R2 büyücüleri menzilli")
+	assert(is_equal_approx(mages[0].attack_range, 260.0) and is_equal_approx(mages[0].attack_power, 20.0 * 0.35))
+	assert(p.necro_commander_alive() and p._necro_commander.unit_key == "knight" and is_equal_approx(p._necro_army_timer, 25.0))
+	p._process_necro_army(26.0)
+	assert(p.necro_souls == 16, "hayatta kalan her asker 1 ruh, büyücüler sayılmaz (%d)" % p.necro_souls)
 	_cleanup()
 
 
-# ------------------------------------------------------------------ Kemik Büyücüsü diriltmesi
-
-func test_mage_reborn_records_only_killed_units() -> void:
+## R2 büyücüsünün ateş sütunu: hedef + 40 birim çevresi, komutan yaşarken %25 fazla.
+func test_army_mage_fire_hits_area_and_gets_commander_aura() -> void:
 	var p: Node = _make_player()
-	var w: Node = p._spawn_necro_unit("warrior", Vector2(1100, 1000))
-	w._die()
-	assert(p._necro_fallen.is_empty(), "final yokken kayıt tutulmaz")
-	p.apply_skill_evolution("necro_ef", true)
-	var w2: Node = p._spawn_necro_unit("warrior", Vector2(1100, 1000))
-	w2._expire()
+	p.apply_skill_evolution("necro_r1", true)
+	p.apply_skill_evolution("necro_r2", true)
+	p._skill_necro_army()
+	var m: Node = _ready_unit(p._necro_army.filter(func(u): return u.kind == "army_mage")[0])
+	var t: FakeEnemy = _fake_enemy(Vector2(1200, 1000))
+	var side: FakeEnemy = _fake_enemy(Vector2(1230, 1000))
+	var far: FakeEnemy = _fake_enemy(Vector2(1300, 1000))
+	m._strike_target = t
+	m._do_strike()
+	assert(t.hits.size() == 1 and side.hits.size() == 1 and far.hits.is_empty(), "sütun hedef + çevresi")
+	assert(is_equal_approx(float(t.hits[0]), 20.0 * 0.35), "AP'nin %%35'i (%f)" % float(t.hits[0]))
+	p.apply_skill_evolution("necro_rf", true)
+	p._skill_necro_army()
+	m = _ready_unit(p._necro_army.filter(func(u): return u.kind == "army_mage")[0])
+	m._strike_target = t
+	m._do_strike()
+	assert(is_equal_approx(float(t.hits[1]), 20.0 * 0.35 * 1.25), "komutan aurası büyücüye de")
+	_cleanup()
+
+
+# ------------------------------------------------------------------ R2 Kemik Büyücüleri diriltmesi
+
+func test_army_mage_reborn_raises_killed_soldiers_once() -> void:
+	var p: Node = _make_player()
+	p._skill_necro_army()
+	p._necro_army[0]._die()
+	assert(p._necro_fallen.is_empty(), "R2 yokken kayıt tutulmaz")
+	p.apply_skill_evolution("necro_r1", true)
+	p.apply_skill_evolution("necro_r2", true)
+	p._skill_necro_army()
+	var size0: int = p._necro_army.size()
+	p._necro_army[1]._expire()
 	assert(p._necro_fallen.is_empty(), "ömrü dolan diriltilmez")
-	var w3: Node = p._spawn_necro_unit("warrior", Vector2(1100, 1000))
-	w3._die()
+	var s: Node = p._necro_army[2]
+	var key: String = s.unit_key
+	s._die()
 	assert(p._necro_fallen.size() == 1)
-	assert(p.necro_take_fallen(Vector2(2000, 2000), 100.0).is_empty(), "uzaktaki kayıt alınmaz")
-	var rec: Dictionary = p.necro_take_fallen(Vector2(1000, 1000), 320.0)
-	assert(str(rec.get("kind", "")) == "warrior" and p._necro_fallen.is_empty())
-	var before: int = p.necro_unit_count("warrior")
+	assert(p.necro_take_fallen(s.global_position + Vector2(2000, 0), 100.0).is_empty(), "uzaktaki kayıt alınmaz")
+	var rec: Dictionary = p.necro_take_fallen(s.global_position, 320.0)
+	assert(str(rec.get("key", "")) == key and p._necro_fallen.is_empty())
+	p._necro_army_timer = 10.0
 	p.necro_reborn(rec)
-	assert(p.necro_unit_count("warrior") == before + 1, "aynı türde geri döner")
+	var back: Node = p._necro_army[p._necro_army.size() - 1]
+	assert(p._necro_army.size() == size0 + 1 and back.kind == "soldier" and back.unit_key == key, "aynı rütbede orduya döner")
+	assert(back.temporary and is_equal_approx(back.lifespan, 11.0), "ordunun kalan süresiyle (%f)" % back.lifespan)
+	back._die()
+	assert(p._necro_fallen.is_empty(), "diriltilen asker ikinci kez kaydedilmez")
+	p._necro_end_army(false)
+	assert(p.necro_take_fallen(Vector2(1000, 1000), 9999.0).is_empty(), "ordu yokken diriltme yok")
+	_cleanup()
+
+
+# ------------------------------------------------------------------ Q / E finalleri (2026-11-16)
+
+func test_q_final_riposte_blocks_more_and_strikes_back() -> void:
+	var p: Node = _make_player()
+	var w: Node = _ready_unit(p._spawn_necro_unit("warrior", Vector2(1000, 1000)))
+	assert(not w.riposte)
+	for id in ["necro_q1", "necro_q2", "necro_q3", "necro_q4", "necro_qf"]:
+		p.apply_skill_evolution(id, true)
+	w._poll_rank(1.0)
+	assert(w.riposte and w.unit_key == "captain", "final: Karşı Darbe, görünüm Yüzbaşı")
+	var e: FakeEnemy = _fake_enemy(Vector2(1030, 1000))
+	w._riposte(e)
+	assert(e.hits.size() == 1 and is_equal_approx(float(e.hits[0]), 20.0 * 0.6), "karşılık AP'nin %60'ı")
+	w._riposte(e)
+	assert(e.hits.size() == 1, "savaşçı başına 1 sn'de bir")
+	w._riposte_cd = 0.0
+	var far: FakeEnemy = _fake_enemy(Vector2(1300, 1000))
+	w._riposte(far)
+	assert(far.hits.is_empty(), "uzaktaki saldırgana vurmaz")
+	## Engelleme şansı en az %40 (Yüzbaşı %30): çok denemede hasarsız geçen oran ~0,4.
+	seed(7)
+	var blocked: int = 0
+	for i in 400:
+		var before: float = w.health + w.shield
+		w._riposte_cd = 1.0
+		w.take_damage(1.0, e)
+		if is_equal_approx(w.health + w.shield, before):
+			blocked += 1
+		w.health = w.max_health
+		w.shield = w.max_shield
+	assert(blocked > 130 and blocked < 190, "engelleme ~%%40 (%d/400)" % blocked)
+	_cleanup()
+
+
+func test_e_final_triple_shot_every_third_arrow() -> void:
+	var p: Node = _make_player()
+	for id in ["necro_e1", "necro_e2", "necro_e3", "necro_e4", "necro_ef"]:
+		p.apply_skill_evolution(id, true)
+	var a: Node = _ready_unit(p._spawn_necro_unit("archer", Vector2(1000, 1000)))
+	assert(a.volley and a.unit_key == "ghost_archer", "final: Üçlü Atış, görünüm Hayalet Okçu")
+	var t: FakeEnemy = _fake_enemy(Vector2(1200, 1000))
+	a._strike_target = t
+	var counts: Array = []
+	for i in 3:
+		var before: int = get_tree().current_scene.get_children().size()
+		a._shoot_arrow()
+		counts.append(get_tree().current_scene.get_children().size() - before)
+	assert(counts == [1, 1, 3], "3. atış 3 ok (%s)" % str(counts))
 	_cleanup()
 
 

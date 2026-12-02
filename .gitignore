@@ -40,3 +40,6 @@ tools/tanitim/out/sahne1_tr.mp4
 
 # Godot capture/proto kosularinin user:// ciktisi (shader cache vb.) - uretilebilir, bazi yollar Windows yol siniri asiyor (2026-11-16)
 **/out/appdata/
+
+# fragman gecici ciktilari (167 MB mp4, GitHub 100 MB siniri)
+tools/fragman/_tmp/

@@ -161,7 +161,7 @@ func test_puppet_no_back_weapon_in_bat_form() -> void:
 	var puppet: Node2D = RemotePlayerScene.instantiate() as Node2D
 	add_child(puppet)
 	_track(puppet)
-	puppet.setup(79, 13, "Nox")
+	puppet.setup(79, 13, "Damian")
 	puppet.call("snap_to_network_position", Vector2(12000.0, 12000.0))
 	puppet.call("update_weapon_visuals", ["tabanca"])
 	await _frames(4)

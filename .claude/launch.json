@@ -6,6 +6,12 @@
       "runtimeExecutable": "python",
       "runtimeArgs": ["-m", "http.server", "8765", "--bind", "127.0.0.1", "--directory", "tools/proto_20261113/sarjor"],
       "port": 8765
+    },
+    {
+      "name": "fragman-editor",
+      "runtimeExecutable": "python",
+      "runtimeArgs": ["tools/fragman/editor_server.py", "--no-browser", "--port", "8790"],
+      "port": 8790
     }
   ]
 }

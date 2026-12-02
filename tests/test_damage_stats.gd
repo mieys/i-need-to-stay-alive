@@ -325,6 +325,31 @@ func test_spiritual_pet_and_passive_counters_madde_531() -> void:
 	_end()
 
 
+## Morgana pasif ipucu (kullanıcı isteği 2026-11-16): "BU OYUNDA" toplam toplanan ruhu değil MEVCUT (harcanmamış) ruhu gösterir.
+func test_corvina_passive_tooltip_shows_current_souls_not_total() -> void:
+	_begin()
+	var ink: Dictionary = UIKit.INK
+	var old_char: int = GameManager.selected_char_id
+	var fake_src := GDScript.new()
+	fake_src.source_code = "extends Node\nvar souls: int = 0\nfunc get_necro_souls() -> int:\n\treturn souls\n"
+	fake_src.reload()
+	var fake: Node = fake_src.new()
+	fake.add_to_group("player")
+	add_child(fake)
+	GameManager.selected_char_id = 11
+	BalanceLogScript.on_util("s:necro_ruh", "souls", 34.0) ## birikimli sayaç 34 (eskiden satırda bu görünüyordu)
+	fake.set("souls", 7) ## ama 27'si iskelete harcandı -> mevcut 7
+	var t: String = DamageStats.tooltip_bbcode("p", ink)
+	assert(t.contains("[b]7[/b]"), "mevcut ruh (7) görünmeli: " + t)
+	assert(not t.contains("34") and not t.contains("Toplanan ruh"), "toplam toplanan ruh görünmemeli: " + t)
+	fake.set("souls", 0)
+	assert(DamageStats.tooltip_bbcode("p", ink).contains("[b]0[/b]"), "0 ruh da gösterilir (henüz etkisi yok notu değil)")
+	GameManager.selected_char_id = old_char
+	fake.remove_from_group("player")
+	fake.queue_free()
+	_end()
+
+
 func test_assasin_slots_match_keys() -> void:
 	## 2026-11-12 (dash yetenekleri E'de): E = Şahin Hamlesi (dash2), Q = Gölge Adımı (görünmezlik), R = Gölge Hücumu (dash) - eskiden R hasarı Q'ya yazılıyordu.
 	assert(DamageStats.slot_of("s:assasin_dash2") == "e")

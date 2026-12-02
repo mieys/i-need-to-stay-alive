@@ -30,6 +30,7 @@ const StormScript := preload("res://scripts/weather_storm.gd")
 const AudioBuses := preload("res://scripts/audio_buses.gd")
 const NightGlowScript := preload("res://scripts/night_glow.gd")
 const GlowCatalog := preload("res://scripts/night_glow_catalog.gd")
+const FxGlowAuto := preload("res://scripts/fx_glow_auto.gd")
 const MapProfilesScript := preload("res://scripts/map_profiles.gd")
 const KumFirtinasi := preload("res://scripts/kum_firtinasi.gd")
 const SandstormScript := preload("res://scripts/weather_sandstorm.gd")
@@ -104,6 +105,7 @@ var _overlay: CanvasLayer = null
 var _rain: Node2D = null
 var _snowfall: bool = false ## Ayaz Dağı: _rain düğümü kar çizer (weather_snow.gd)
 var _sandstorm_map: bool = false ## Altın Kumlar: Sağanak = kum fırtınası (map_profiles "kum_firtinasi")
+var _day_dim_map: float = 1.0 ## gündüz loşluğu izni (zindan biçimli haritada 0, bkz. AtmosphereMath.apply_day_dim)
 var _sand_layer: CanvasLayer = null
 var _wind: Node2D = null
 var _storm: Node = null
@@ -130,6 +132,8 @@ func _ready() -> void:
 	## Ayaz Dağı (kış, map_profiles "kar_yagisi"): yağmur yerine kar - aynı set_intensity arayüzü, yağmur sesi çalmaz (_update_sounds).
 	_snowfall = MapProfilesScript.snowfall()
 	_sandstorm_map = MapProfilesScript.sandstorm()
+	## Gündüz loşluğu (AtmosphereMath.apply_day_dim) yalnız açık hava haritalarında - zindan biçimli haritanın gündüzü yok.
+	_day_dim_map = 0.0 if str(MapProfilesScript.current().get("tur", "")) == MapProfilesScript.KIND_ZINDAN else 1.0
 	_rain.set_script(SnowScript if _snowfall else RainScript)
 	add_child(_rain)
 	_wind = Node2D.new()
@@ -249,6 +253,7 @@ func _process(delta: float) -> void:
 	var indoors: bool = _local_player_indoors()
 	_storm.call("set_storm", storm_intensity, indoors)
 	_grade = AtmosphereMath.grade(cycle_time, rain_intensity, wind_intensity, storm_intensity, float(_storm.get("flash")))
+	_grade = AtmosphereMath.apply_day_dim(_grade, AtmosphereMath.DAY_DIM_STRENGTH * _day_dim_map)
 	if _overlay and is_instance_valid(_overlay) and _overlay.has_method("apply"):
 		_overlay.call("apply", _grade, indoors)
 	var outdoor_k: float = 0.0 if indoors else 1.0
@@ -399,6 +404,8 @@ func debug_describe() -> String:
 ## (2) efektin setup(...)'ı (renk/yarıçap) çağrılmış olsun, (3) uzak oyuncunun silah ikonu weapon_root'tan alınıp
 ## RemotePlayer'a taşınmış olsun (bkz. remote_player.gd update_weapon_visuals) - ışık ikonla birlikte gider.
 func _on_node_added(node: Node) -> void:
+	## Efekt parıltısı (madde 800, gündüz de görünür hale): kullanıcının onayladığı efekt parçalarına (scripts/fx_glow_secim.gd).
+	FxGlowAuto.queue(node)
 	var scene_path: String = node.scene_file_path
 	if not scene_path.is_empty() and GlowCatalog.WEAPON_TIPS.has(scene_path):
 		var icon: Node = node.get_node_or_null("Icon")

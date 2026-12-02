@@ -25,7 +25,7 @@ class_name TotemAttack
 ## Silah/yetenek hedef seçiminde görünürlük şartı (bkz. VisionFogScript.can_target).
 const VisionFogScript: GDScript = preload("res://scripts/vision_fog.gd")
 
-const ATTACK_POWER_RATIO := 1.5
+const ATTACK_POWER_RATIO := 1.0 ## 2026-11-19: 1,5 -> 1,0 (kullanıcı: "Shaman Q çok güçlü, hasarı nerflenmeli")
 
 ## Yeteneğe özgü saldırı efekti (KOZMETİK - hasarla hiçbir ilgisi yok):
 ## her atışta RÜN TAŞINDAN hedefe bir alev oku uçar (bkz. fx_totem_fire_bolt.gd; madde 557: "ateş topları bu taştan atılacak").
@@ -154,7 +154,7 @@ func _explode(hit_target: Node2D, center: Vector2, blast_dmg: float, radius: flo
 ## düşer - sadece kozmetik atış ritmini etkiler, hasarı değil.
 func _current_tick_interval() -> float:
 	if is_instance_valid(caster) and ("fire_rate_mult" in caster):
-		return max(0.05, TICK_INTERVAL * float(caster.fire_rate_mult) / 1.5)
+		return max(0.05, TICK_INTERVAL * float(caster.fire_rate_mult)) ## 2026-11-19: /1.5 bonusu kaldırıldı (kullanıcı: saldırı hızı %100)
 	return TICK_INTERVAL
 
 

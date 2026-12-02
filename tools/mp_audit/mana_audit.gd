@@ -55,6 +55,16 @@ func _fx_state(prefix: String, holder: Node) -> void:
 	_note(prefix + ".rise", bool((fx.get("_rise_front") as Sprite2D).visible))
 	_note(prefix + ".type", str(fx.get("_type")))
 	_note(prefix + ".shield", int(float(holder.get("item_shield_hp"))))
+	## Madde 842: Mana Kalkanı aç/kapa - durum + baloncuğun açılış (ileri) / kapanış (ters) animasyonu.
+	var sv: Node2D = holder.get("shield_visual") as Node2D
+	if sv == null:
+		return
+	var bub: AnimatedSprite2D = sv.get_node("BubbleSprite") as AnimatedSprite2D
+	var growing: bool = sv.visible and bub.animation == &"grow" and bub.is_playing()
+	_note(prefix + ".on", bool(holder.get("mana_shield_on")))
+	_note(prefix + ".opening", growing and not bool(sv.call("is_closing")))
+	_note(prefix + ".closing_reversed", growing and bool(sv.call("is_closing")) and bub.get_playing_speed() < 0.0)
+	_note(prefix + ".bubble", sv.visible)
 
 
 func _run() -> void:
@@ -121,6 +131,16 @@ func _run() -> void:
 				player.set("item_shield_max", 150.0)
 				player.set("item_shield_hp", 150.0)
 				player.set("shield_protection", 0.65)
+				player.call("set_mana_shield", true) ## madde 842: açık değilse kalkan hiç korumaz
+			## Madde 842: kapat (ters animasyon), sonra yeniden aç
+			if el > 14.5 and not did.has("off"):
+				did["off"] = true
+				player.call("set_mana_shield", false)
+				_events.append([el, "ev.off", 0])
+			if el > 16.2 and not did.has("on2"):
+				did["on2"] = true
+				player.call("set_mana_shield", true)
+				_events.append([el, "ev.on2", 1])
 			## 3 darbe: soldan, sağdan, kuzeyden (kalkan 150 -> ~20, kırılmaz)
 			var hits := [[3.0, Vector2(-60, 0)], [4.2, Vector2(60, 0)], [5.4, Vector2(0, -60)]]
 			for i in hits.size():
@@ -162,7 +182,8 @@ func _run() -> void:
 	for k in mkeys:
 		_log("ÖZET en büyük  %-18s %s" % [str(k), str(_max[k])])
 	for ev in _events:
-		if str(ev[1]).ends_with(".type") or str(ev[1]).begins_with("ev."):
+		if str(ev[1]).ends_with(".type") or str(ev[1]).begins_with("ev.") or str(ev[1]).ends_with(".on") or str(ev[1]).ends_with(".opening") \
+				or str(ev[1]).ends_with(".closing_reversed") or str(ev[1]).ends_with(".bubble"):
 			_log("ÖZET olay %.2f %s = %s" % [float(ev[0]), str(ev[1]), str(ev[2])])
 	_log("bitti: %d olay" % _events.size())
 	await _wait(2.0)

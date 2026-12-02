@@ -56,7 +56,7 @@ func test_alternative_profile_flags_and_files() -> void:
 	for p: String in paths:
 		assert(ResourceLoader.exists(p))
 	assert(not MapProfiles.is_selectable(ALT) and MapProfiles.is_selectable("ana")) ## madde 445: karışık harita seçimden kalktı
-	assert(MapProfiles.selectable_ids() == ["ana", "bataklik", "col", "kis", "batik_nekropol"]) ## madde 449: Batık Nekropol, Kemik Katakombu'nun yerine; madde 524: Kara Bataklık; Altın Kumlar (çöl); madde 629: Ayaz Dağı (kış); madde 626: Lağım Ağı geçici kapalı
+	assert(MapProfiles.selectable_ids() == ["ana", "bataklik", "col", "kis", "dort_kose", "batik_nekropol"]) ## Dört Köşe (küçük arena, 2026-11-29); madde 449: Batık Nekropol, Kemik Katakombu'nun yerine; madde 524: Kara Bataklık; Altın Kumlar (çöl); madde 629: Ayaz Dağı (kış); madde 626: Lağım Ağı geçici kapalı
 	_set_map("ana")
 
 
@@ -325,3 +325,27 @@ func test_winter_profile_flags_spawn_heat_and_layers() -> void:
 	assert(main.get_node_or_null("WorldEventManager") != null)
 	main.free()
 	_set_map("ana")
+
+
+## madde 823 -> 832: ada harita gölgesi kullanıcı isteğiyle KAPALI (profil "harita_golgesi" yorumda); genel bayrak (madde 484) kapalı, ana harita gölgesiz.
+## Doku dosyası duruyor + attach() yolu çalışıyor (geri açılırsa diye).
+func test_island_map_shadow_on_main_map_off() -> void:
+	const MapShadows := preload("res://scripts/map_shadows.gd")
+	const Flag := preload("res://scripts/shadows_flag.gd")
+	assert(String(MapProfiles.get_profile("dort_kose").get("harita_golgesi", "")) == "")
+	var tex: String = "res://assets/map/dort_kose_golgeleri.png"
+	assert(ResourceLoader.exists(tex))
+	assert(String(MapProfiles.get_profile("ana").get("harita_golgesi", "")) == "")
+	assert(not Flag.map)
+	var h1 := Node2D.new()
+	for nm: String in ["Yer", "Su", "Orman parçaları"]:
+		var n := Node2D.new()
+		n.name = nm
+		h1.add_child(n)
+	var spr: Sprite2D = MapShadows.attach(h1, tex)
+	assert(spr != null and spr.get_parent() == h1 and spr.get_index() == 2) ## zemin + suyun hemen üstü, objelerin altı
+	assert(spr.texture != null and spr.texture.get_width() == 4096)
+	h1.free()
+	var h2 := Node2D.new()
+	assert(MapShadows.attach(h2, "") == null) ## ana harita: bayrak kapalı -> düğüm yok
+	h2.free()

@@ -74,6 +74,9 @@ const PROP_FULL_MAX := 48.0
 const PROP_MIN_BAND := 8.0
 
 static var _cells: Dictionary = {} ## orman katmanı hücre koordinatı (Vector2i) -> true
+## DENİZDEN GELEN YARATIKLAR (Dört Köşe, MapProfiles.creatures_from_sea, madde 813): su hücreleri _cells yerine burada - is_blocked (oyuncu /
+## evcil / NPC / GameManager.is_position_blocked_by_walls) engel sayar, yaratık yol ızgarası (enemy_pathing.gd: ensure() = _cells) saymaz.
+static var _water_cells: Dictionary = {}
 static var _layer_id: int = 0
 static var _inv: Transform2D = Transform2D.IDENTITY
 static var _cell_px: float = 16.0
@@ -85,6 +88,7 @@ static var by_category: Dictionary = {}
 ## Testler ve yeni harita yükleyen kod için: kurulu hücreleri at (bir sonraki sorguda yeniden hesaplanır).
 static func reset() -> void:
 	_cells = {}
+	_water_cells = {}
 	_layer_id = 0
 	stats = {}
 	by_category = {}
@@ -110,7 +114,35 @@ static func is_blocked(forest: TileMapLayer, world_pos: Vector2) -> bool:
 	if ensure(forest).is_empty():
 		return false
 	var local: Vector2 = _inv * world_pos
-	return _cells.has(Vector2i(floori(local.x / _cell_px), floori(local.y / _cell_px)))
+	var c := Vector2i(floori(local.x / _cell_px), floori(local.y / _cell_px))
+	return _cells.has(c) or _water_cells.has(c)
+
+
+## Dünya konumu (ayak kaydırmalı) DENİZ hücresinde mi - yalnız MapProfiles.creatures_from_sea haritasında dolu (_water_cells); yaratığın denizde
+## yavaşlaması (enemy.gd SEA_SPEED_MULT). Kurulmamışsa / başka haritada false.
+static func in_water(world_pos: Vector2) -> bool:
+	if _water_cells.is_empty():
+		return false
+	var local: Vector2 = _inv * world_pos
+	return _water_cells.has(Vector2i(floori(local.x / _cell_px), floori(local.y / _cell_px)))
+
+
+## Hücre sorguları (island_safety.gd; ensure() kurulmuş olmalı): dünya konumu -> hücre, hücre merkezi -> dünya, hücre bu dosyanın engeli / suyu mu.
+static func cell_of(world_pos: Vector2) -> Vector2i:
+	var local: Vector2 = _inv * world_pos
+	return Vector2i(floori(local.x / _cell_px), floori(local.y / _cell_px))
+
+
+static func cell_center(cell: Vector2i) -> Vector2:
+	return _inv.affine_inverse() * ((Vector2(cell) + Vector2(0.5, 0.5)) * _cell_px)
+
+
+static func is_cell_blocked(cell: Vector2i) -> bool:
+	return _cells.has(cell) or _water_cells.has(cell)
+
+
+static func is_cell_water(cell: Vector2i) -> bool:
+	return _water_cells.has(cell)
 
 
 static func _find_harita(forest: TileMapLayer) -> Node:
@@ -127,6 +159,7 @@ static func _find_harita(forest: TileMapLayer) -> Node:
 static func _build(forest: TileMapLayer) -> void:
 	_layer_id = forest.get_instance_id()
 	_cells = {}
+	_water_cells = {}
 	stats = {}
 	by_category = {}
 	_inv = forest.global_transform.affine_inverse()
@@ -349,8 +382,9 @@ static func _add_water(helper: Node, harita: Node, g0: Vector2) -> void:
 		var bshift := Vector2i(roundi((bofs.x - g0.x) / 16.0), roundi((bofs.y - g0.y) / 16.0) - 1)
 		for cell in bridge.get_used_cells():
 			found.erase(cell + bshift)
+	var target: Dictionary = _water_cells if MapFrameScript.MapProfilesScript.creatures_from_sea() else _cells
 	for c: Vector2i in found:
-		_cells[c] = true
+		target[c] = true
 	stats["water"] = found.size()
 	by_category["water"] = found.keys()
 

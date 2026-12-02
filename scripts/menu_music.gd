@@ -4,7 +4,9 @@ extends AudioStreamPlayer
 ## sahne değişse de kesilmez. Sadece MENU_SCENES'te çalar; ana menüde / yükleme ekranında / oyunda yumuşakça söner.
 ## Müzik bus'ına (Ayarlar > Müzik Sesi) çalar; boss müziğiyle aynı yol.
 
-const MUSIC_PATH := "res://assets/audio/menu_music_home_stretch.mp3"
+## 2026-11-21 (kullanıcı): karakter seçimi müziği (Home Stretch) telifliymiş -> dosya silindi, seçim ekranları SESSİZ
+## (MENU_SCENES'te yok). Ana menü / oda sahnelerinde For Originz çalmaya devam eder.
+const MUSIC_PATH := "res://assets/audio/menu_music_for_originz.mp3"
 ## Boss müziği -9,94 dB. İlk hâli -14 idi, kullanıcı "biraz fazla kısık" dedi (2026-11-13) -> -10.
 const PLAY_DB := -10.0
 const SILENT_DB := -60.0
@@ -13,13 +15,11 @@ const FADE_OUT_SEC := 1.2
 const CHECK_INTERVAL := 0.0 ## her karede (ucuz: tek dizgi karşılaştırması); sahne girişinde gecikme olmasın
 ## 2026-11-15 (kullanıcı): Kevin MacLeod "For Originz" ANA MENÜ müziği - karakter seçim ekranına girene kadar (ana menü, oda listesi, oda lobisi);
 ## seçim ekranlarında Home Stretch. Sahne -> parça yolu; listede olmayan sahnede (yükleme, oyun, splash) sönük.
-const MAIN_TRACK := "res://assets/audio/menu_music_for_originz.mp3"
+const MAIN_TRACK := MUSIC_PATH
 const MENU_SCENES: Dictionary = {
 	"res://scenes/main_menu.tscn": MAIN_TRACK,
 	"res://scenes/room_browser.tscn": MAIN_TRACK,
 	"res://scenes/room_lobby.tscn": MAIN_TRACK,
-	"res://scenes/character_select.tscn": MUSIC_PATH, ## tek oyunculu karakter seçimi
-	"res://scenes/lobby_menu.tscn": MUSIC_PATH, ## çok oyunculu karakter seçimi
 }
 
 var _check_left: float = 0.0

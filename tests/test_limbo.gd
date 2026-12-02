@@ -88,6 +88,77 @@ func test_limbo_freezes_player_and_makes_it_untouchable() -> void:
 	_cleanup()
 
 
+## Şovalye R kubbesi sahibi level/pazar menüsündeyken (ruh hâli) YERİNDE kalır (2026-12-02): köprü kubbe yarıçapını sıfırlamaz, sahibi hayalet
+## yapmaz (yoksa hayalet hedefin kendi kubbesi atlanır -> kubbe odağı sahibe kilitlenen yaratık içeri girer); kubbesiz limbo hâlâ hayalet.
+func test_limbo_paladin_dome_stays_a_hard_wall_in_enemy_bridge() -> void:
+	var player: Node = _make_player()
+	var bridge: Node = load("res://scripts/enemy_world/enemy_world_bridge.gd").new()
+	add_child(bridge)
+	player.paladin_zone_active = true
+	player.paladin_zone_radius = 280.0
+	player.set_limbo(true)
+	var pos := PackedVector2Array()
+	var kind := PackedInt32Array()
+	var targetable := PackedByteArray()
+	var ghost := PackedByteArray()
+	var body := PackedFloat32Array()
+	var zone := PackedFloat32Array()
+	var ids := PackedInt64Array()
+	bridge._add_target(player, bridge.T_PLAYER, false, pos, kind, targetable, ghost, body, zone, ids)
+	assert(is_equal_approx(zone[0], 280.0), "limbo'daki Şovalye'nin kubbesi sönmez: %s" % zone[0])
+	assert(ghost[0] == 0, "kubbeli limbo sahibi hayalet değil (kendi kubbesi atlanmasın)")
+	player.paladin_zone_active = false
+	player.paladin_zone_radius = 0.0
+	var zone2 := PackedFloat32Array()
+	var ghost2 := PackedByteArray()
+	bridge._add_target(player, bridge.T_PLAYER, false, PackedVector2Array(), PackedInt32Array(), PackedByteArray(), ghost2, PackedFloat32Array(), zone2, PackedInt64Array())
+	assert(zone2[0] == 0.0 and ghost2[0] == 1, "kubbesiz limbo hâlâ hayalet, bölge yok")
+	player.set_limbo(false)
+	bridge.free()
+	_cleanup()
+
+
+## Menüdeki Şovalye'nin kubbesi hasarsız DEĞİL (2026-12-02): menüde bekleyerek kubbeyi sonsuza kadar tutamaz - vuruşlar kalkana işler,
+## kalkan bitince kubbe kırılır (sahip donuk, kalkan yenilenmez), sahibin canı yine dokunulmaz.
+func test_limbo_paladin_dome_takes_damage_and_breaks() -> void:
+	var cid: int = -1
+	for i in range(0, 60):
+		var d: Variant = Characters.get_def(i)
+		if d is Dictionary and int(d.get("skill3", -1)) == 11:
+			cid = i
+			break
+	assert(cid >= 0, "Şovalye karakteri bulunamadı")
+	var player: Node = _make_player(cid)
+	player.paladin_zone_active = true
+	player.paladin_zone_radius = 280.0
+	player.skill3_state = "active"
+	player.item_shield_max = 100.0
+	player.item_shield_hp = 100.0
+	var hp0: float = player.health
+	player.set_limbo(true)
+	## İçeride oynayan (menüde olmayan) bir dost yok: kubbe hasar almaz
+	player.take_paladin_barrier_damage(100.0)
+	assert(is_equal_approx(player.item_shield_hp, 100.0), "içeride aktif kimse yokken kubbe hasar almaz: %s" % player.item_shield_hp)
+	## İçerideki dost da menüdeyse (in_limbo) hâlâ hasar yok
+	var ally: Node2D = _owned_node(&"in_limbo", true)
+	ally.add_to_group("remote_players")
+	ally.global_position = player.global_position + Vector2(50.0, 0.0)
+	player.take_paladin_barrier_damage(100.0)
+	assert(is_equal_approx(player.item_shield_hp, 100.0), "içerideki dost da menüdeyse kubbe hasar almaz: %s" % player.item_shield_hp)
+	## Dost oyuna dönünce (menüde değil) hasar işler
+	ally.set("in_limbo", false)
+	player.take_paladin_barrier_damage(100.0)
+	assert(player.item_shield_hp < 100.0 and player.item_shield_hp > 0.0, "içeride aktif dost varken menüdeki kubbe hasar alır: %s" % player.item_shield_hp)
+	assert(player.paladin_zone_active, "kalkan bitmeden kubbe durur")
+	for _i in 20:
+		player.take_paladin_barrier_damage(100.0)
+	assert(not player.paladin_zone_active, "kalkan tükenince menüdeyken de kubbe kırılır")
+	assert(is_equal_approx(player.health, hp0), "sahibin canı dokunulmaz kalır")
+	ally.remove_from_group("remote_players")
+	player.set_limbo(false)
+	_cleanup()
+
+
 func test_world_nodes_of_limbo_owner_freeze_and_resume() -> void:
 	var player: Node = _make_player()
 	var me: int = LimboScript.local_peer()

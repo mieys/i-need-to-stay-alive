@@ -298,6 +298,7 @@ func _build_left_panel() -> void:
 	_settings_btn.pressed.connect(_on_settings_pressed)
 	_exit_btn.pressed.connect(_on_exit_pressed)
 
+	_build_tree_card()
 	## Masaüstünde sol alttaki parti yüzleri + "En iyi" satırı kullanıcı isteğiyle kaldırıldı (2026-11-15); rekor REKORLAR öğesinin alt yazısında.
 	## Debug Modu düğmesi (sol alt) kullanıcı isteğiyle GERİ (2026-11-16: karakter/silah seçimi için lazım, madde 614).
 	_create_debug_mode_button()
@@ -472,6 +473,8 @@ func _ph_item_selected(b: Button, on: bool) -> void:
 ## HIZLI BAŞLA: son tek oyunculu seçimle (kilitliler varsayılana çekilmiş) doğrudan yükleme ekranına - karakter seçimi atlanır.
 func _on_quick_start_pressed() -> void:
 	var lo: Dictionary = LastLoadout.load_valid()
+	NetworkManager.disconnect_from_room()
+	GameManager.reset() ## "Tek Oyunculu" ile aynı: önceki koşunun altını / süresi / "oyun bitti" durumu yeni koşuya taşınmasın (madde 871)
 	LastLoadout.apply(lo)
 	get_tree().change_scene_to_file("res://scenes/loading_screen.tscn")
 
@@ -537,6 +540,149 @@ func _on_records_pressed() -> void:
 	_records_screen.size = SCREEN
 
 
+## ------------------------------------------------------------------ RUH AĞACI KARTI (madde 889)
+## Kullanıcı (2026-12-02): Ruh Ağacı "dükkanda değil, ana menünün sağ kısmında makul bir yerde ilgi çekici şekilde" görünsün. SAĞ ALTTA
+## (köşeye çapalı; ilk sürüm sağ üstteydi, üstüne gelince sola kayıyordu - UiAnim.slide_x mutlak x yazar, KULLANMA) kart: ağacın kök kristali + RUH AĞACI + ustalık seviyesi + XP çubuğu + durum satırı. Harcanmamış
+## gelişim puanı varsa kart altın kenarla nefes alır, kristal hafifçe süzülür ve yeşil "N PUAN" rozeti çıkar; yoksa sakin durur.
+## Basınca mağaza ekranı yalnız ağaç modunda açılır (soul_shop_screen.gd tree_only). Telefonda yok (kullanıcı: android sürümünü atla).
+const RuhTreeView := preload("res://scripts/ruh_tree_view.gd")
+const MetaUpgradesScript: GDScript = preload("res://scripts/meta_upgrades.gd")
+const TREE_CARD_MARGIN := Vector2(48, 56) ## sağ alt köşeden uzaklık (2026-12-02 kullanıcı: "sağ alt taraflarda")
+const TREE_CARD_SIZE := Vector2(460, 168)
+var _tree_card: Button = null
+var _tree_pulse: Tween = null
+
+
+class TreeCardIcon extends Control: ## kök kristali, ağaçtaki çizimle aynı (RuhTreeView.draw_node_shape)
+	var bob: float = 0.0:
+		set(v):
+			bob = v
+			queue_redraw()
+
+	func _draw() -> void:
+		var tv = load("res://scripts/ruh_tree_view.gd")
+		var s: float = minf(size.x, size.y)
+		tv.draw_node_shape(self, "root", Rect2(Vector2((size.x - s) * 0.5, (size.y - s) * 0.5 - bob).floor(), Vector2(s, s)), 0.25, false, false)
+
+
+class TreeCardBar extends Control: ## ustalık XP çubuğu (kuyu + altın dolgu, 1 sanat px = 3 px kenar)
+	var frac: float = 0.0
+
+	func _draw() -> void:
+		draw_rect(Rect2(Vector2.ZERO, size), HT.OUTLINE)
+		draw_rect(Rect2(Vector2(3, 3), size - Vector2(6, 6)), HT.INSET)
+		var w: float = floorf((size.x - 6.0) * clampf(frac, 0.0, 1.0))
+		if w > 0.0:
+			draw_rect(Rect2(Vector2(3, 3), Vector2(w, size.y - 6.0)), HT.ACCENT)
+			draw_rect(Rect2(Vector2(3, 3), Vector2(w, 3)), HT.ACCENT.lightened(0.3))
+
+
+func _build_tree_card() -> void:
+	if is_instance_valid(_tree_card):
+		_tree_card.queue_free()
+	var free_pts: int = MetaUpgradesScript.points_free()
+	var lp: Array = MetaUpgradesScript.level_progress()
+	var card := Button.new()
+	card.name = "TreeCard"
+	card.flat = true
+	card.focus_mode = Control.FOCUS_ALL
+	card.custom_minimum_size = TREE_CARD_SIZE
+	for sname: String in ["normal", "hover", "pressed", "focus", "hover_pressed", "disabled"]:
+		card.add_theme_stylebox_override(sname, StyleBoxEmpty.new())
+	var glow := DK.box(Color(0, 0, 0, 0), HT.ACCENT, 0, 4, 8) ## nefes alan altın kenar (puan bekliyorsa)
+	glow.name = "Glow"
+	glow.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	glow.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	glow.modulate.a = 0.0
+	var panel := DK.box(Color(HT.WIN_INSET, 0.9), HT.RIM, 16, 3, 6)
+	panel.name = "Panel"
+	panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	panel.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	card.add_child(panel)
+	card.add_child(glow)
+	var h := HBoxContainer.new()
+	h.add_theme_constant_override("separation", 16)
+	h.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	panel.add_child(h)
+	var ic := TreeCardIcon.new()
+	ic.name = "Icon"
+	ic.custom_minimum_size = Vector2(96, 96)
+	ic.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	ic.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	ic.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	h.add_child(ic)
+	var v := VBoxContainer.new()
+	v.add_theme_constant_override("separation", 6)
+	v.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	v.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	h.add_child(v)
+	var top := HBoxContainer.new()
+	top.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var title := _lbl("RUH AĞACI", 48, C_GOLD)
+	title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	top.add_child(title)
+	if free_pts > 0: ## yeşil rozet: harcanmamış puan
+		var badge := DK.box(HT.GOOD, HT.OUTLINE, 6, 3, 4)
+		badge.name = "Badge"
+		badge.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		badge.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		badge.add_child(_lbl(tr("%d PUAN") % free_pts, 24, HT.ACCENT_TEXT))
+		top.add_child(badge)
+	v.add_child(top)
+	v.add_child(_lbl(tr("Ustalık Seviyesi %d") % int(lp[0]), 24, C_CREAM))
+	var bar := TreeCardBar.new()
+	bar.frac = 1.0 if int(lp[2]) <= 0 else float(lp[1]) / float(lp[2])
+	bar.custom_minimum_size = Vector2(0, 15)
+	bar.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	v.add_child(bar)
+	var status: String = tr("%d gelişim puanı seni bekliyor") % free_pts if free_pts > 0 \
+			else (tr("Ağaç tamamlandı") if int(lp[2]) <= 0 else tr("Sonraki seviye: %d / %d") % [int(lp[1]), int(lp[2])])
+	v.add_child(_lbl(status, 24, HT.GOOD if free_pts > 0 else C_SUB))
+	add_child(card)
+	card.set_anchors_preset(Control.PRESET_BOTTOM_RIGHT)
+	card.offset_left = -TREE_CARD_MARGIN.x - TREE_CARD_SIZE.x
+	card.offset_right = -TREE_CARD_MARGIN.x
+	card.offset_top = -TREE_CARD_MARGIN.y - TREE_CARD_SIZE.y
+	card.offset_bottom = -TREE_CARD_MARGIN.y
+	card.tooltip_text = tr("Her koşu Ustalık Puanı kazandırır; her ustalık seviyesi %d gelişim puanı verir.") % MetaUpgradesScript.POINTS_PER_LEVEL
+	card.pressed.connect(_on_tree_pressed)
+	card.mouse_entered.connect(_tree_card_hover.bind(true))
+	card.mouse_exited.connect(_tree_card_hover.bind(false))
+	card.focus_entered.connect(_tree_card_hover.bind(true))
+	card.focus_exited.connect(_tree_card_hover.bind(false))
+	_tree_card = card
+	if is_instance_valid(_tree_pulse):
+		_tree_pulse.kill()
+	if free_pts > 0 and UiAnim.is_enabled(): ## dikkat çeksin: kenar nefes alır, kristal süzülür
+		_tree_pulse = create_tween().set_loops()
+		_tree_pulse.tween_property(glow, "modulate:a", 1.0, 0.9).set_trans(Tween.TRANS_SINE)
+		_tree_pulse.parallel().tween_property(ic, "bob", 4.0, 0.9).set_trans(Tween.TRANS_SINE)
+		_tree_pulse.tween_property(glow, "modulate:a", 0.2, 0.9).set_trans(Tween.TRANS_SINE)
+		_tree_pulse.parallel().tween_property(ic, "bob", 0.0, 0.9).set_trans(Tween.TRANS_SINE)
+	elif free_pts > 0:
+		glow.modulate.a = 0.8
+
+
+func _tree_card_hover(on: bool) -> void:
+	if not is_instance_valid(_tree_card):
+		return
+	var panel := _tree_card.get_node_or_null("Panel") as PanelContainer
+	if panel:
+		panel.self_modulate = Color(1.15, 1.1, 1.0) if on else Color.WHITE ## yer değiştirmez, yalnız aydınlanır
+
+
+func _on_tree_pressed() -> void:
+	var screen: CanvasLayer = SoulShopScreenScript.new()
+	screen.set("tree_only", true)
+	add_child(screen)
+	screen.closed.connect(func() -> void:
+		_set_menu_parts_visible(true)
+		_build_tree_card() ## harcanan puan / rozet yenilensin
+		if is_instance_valid(_tree_card):
+			_tree_card.grab_focus()
+	)
+
+
 ## Ruh Mağazası (bkz. soul_shop_screen.gd, meta_progress.gd): koşularda kazanılan Ruh Kıymığı ile karakter/silah/evcil/ruhani yetenek kilidi açılır.
 func _on_soul_shop_pressed() -> void:
 	var screen: CanvasLayer = SoulShopScreenScript.new()
@@ -554,7 +700,7 @@ func _on_soul_shop_pressed() -> void:
 ## Ayarlar (madde 234): ortak "Ateş Işığı" ayar ekranı, kendi başlığı + kategori sütunuyla; açıkken menünün tabelası/öğeleri gizlenir.
 ## Tasarım boyutunda (1920x1080) sola-üste yaslı - telefonda RootFitter tam ekran çocukları ekrana yayar, bu ekranın içeriği
 ## tasarım koordinatında kalmalı.
-const SETTINGS_HIDE := ["TitleSign", "MenuPanel", "PartyLine", "DebugButton", "PhoneMenu"] ## PhoneMenu: telefon menüsü (madde 279)
+const SETTINGS_HIDE := ["TitleSign", "MenuPanel", "PartyLine", "DebugButton", "PhoneMenu", "TreeCard"] ## PhoneMenu: telefon menüsü (madde 279); TreeCard: Ruh Ağacı kartı (madde 889)
 
 
 func _on_settings_pressed() -> void:

@@ -122,7 +122,9 @@ func _apply_detail() -> void:
 	for ci: CanvasItem in _detail_materials:
 		if is_instance_valid(ci):
 			## Ayrıntı kapalıyken bile harita renk ayarı kalsın (madde 181) - null verilirse zemin eski parlak renkte çizilir.
-			ci.material = _detail_materials[ci] if UISound.gfx_ground_detail else MapColorGradeScript.plain_material()
+			## kıyı katmanı (karoya çizili su) su rengi kaydırmasını taşıyan düz kopyayı alır (madde 833)
+			var off: ShaderMaterial = MapColorGradeScript.water_plain_material() if ci.name == "Su ayrıntılar 2" else MapColorGradeScript.plain_material()
+			ci.material = _detail_materials[ci] if UISound.gfx_ground_detail else off
 	if _plateau_material:
 		_plateau_material.set_shader_parameter("cim_efekt", 1.0 if UISound.gfx_ground_detail else 0.0)
 

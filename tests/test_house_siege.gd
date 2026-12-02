@@ -493,7 +493,11 @@ func test_interior_walls_are_continuous_doors_open_furniture_only_footprint() ->
 	add_child(house)
 	var rects: Array = house.collision_rects()
 	## odaları ayıran dikey duvarlar boydan boya (eskiden kesik kesik: içinden geçiliyordu)
-	for wall_x: Array in [[168.0, 200.0], [312.0, 340.0], [478.0, 504.0]]:
+	## B yerleşimi (madde 790): sol yatak odası dış sol duvarda (bölme direği sütun 9), mutfak-salon arası direk yok; ön duvar/kapı 176 px solda
+	var yb: bool = HouseInteriorScript.EV_YERLESIMI_B
+	var dx: int = -176 if yb else 0
+	var walls: Array = [[136.0, 164.0], [478.0, 504.0]] if yb else [[168.0, 200.0], [312.0, 340.0], [478.0, 504.0]]
+	for wall_x: Array in walls:
 		for y in range(100, 172, 4):
 			var hit: bool = false
 			var x: float = wall_x[0]
@@ -502,12 +506,12 @@ func test_interior_walls_are_continuous_doors_open_furniture_only_footprint() ->
 				x += 1.0
 			assert(hit, "dikey duvar %s y=%d kesintisiz" % [str(wall_x), y])
 	## sol yatak odası ön duvarı: kapı dışında geçilmez, kapı aralığı açık
-	for x in range(200, 268, 4):
+	for x in range(200 + dx, 268 + dx, 4):
 		var hit: bool = false
 		for y in range(188, 224):
 			hit = hit or _blocked(rects, Vector2(float(x), float(y)))
 		assert(hit, "ön duvar x=%d kapalı" % x)
-	for x in range(280, 298, 2):
+	for x in range(280 + dx, 298 + dx, 2):
 		for y in range(180, 230, 2):
 			assert(not _blocked(rects, Vector2(float(x), float(y))), "kapı aralığı açık (%d,%d)" % [x, y])
 	## koltuk: yalnız taban izi engel, sırtın arkası yürünebilir (oyuncu koltuğun arkasına geçer, koltuk onu örter)
@@ -541,7 +545,8 @@ func test_room_door_frame_front_covers_lintel_but_not_the_opening() -> void:
 	var front: TileMapLayer = door_front["front"]
 	assert(front.get_used_cells().size() == 12, "iki kapı x 6 karo: %d" % front.get_used_cells().size())
 	## ön kopyanın dokusu maskeli: kiriş/sütun opak, açılan aralık saydam (her açılma karesinde aynı)
-	var cell: Vector2i = Vector2i(17, 11) ## sol kapının sol üst karosu (cozy_ev.tmx)
+	## sol kapının sol üst karosu: A (cozy_ev.tmx) sütun 17, B (cozy_ev_b.tmx, madde 790) sütun 6
+	var cell: Vector2i = Vector2i(6, 11) if HouseInteriorScript.EV_YERLESIMI_B else Vector2i(17, 11)
 	assert(front.get_cell_source_id(cell) >= 0, "kapı hücresi ön kopyada")
 	var src := front.tile_set.get_source(front.get_cell_source_id(cell)) as TileSetAtlasSource
 	var img: Image = src.texture.get_image()

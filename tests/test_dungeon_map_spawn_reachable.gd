@@ -104,7 +104,7 @@ func test_ambush_and_pack_positions_use_the_same_rule() -> void:
 		var center: Vector2 = SpotsScript.pick(rng, 24.0)
 		var base: Vector2 = sp._random_spawn_position(center, false, Vector2.ZERO)
 		for k in range(1, 4):
-			var m: Vector2 = sp._ambush_pack_member_position(base, k)
+			var m: Vector2 = sp._wave_member_position(base, center, k, 12)
 			assert(m == base or SpotsScript.is_reachable_world(m), "paket üyesi ulaşılabilir zeminde (ya da noktanın kendisinde): %s" % str(m))
 		var amb: Variant = sp._ambush_spawn_position(center, Vector2.RIGHT)
 		if amb != null:

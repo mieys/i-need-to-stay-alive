@@ -38,12 +38,21 @@ extends Node2D
 ## GÜNCELLEME (2026-11-13, kullanıcı yeni yanma GIF'i gönderdi, "rotasyonu bozuk, yanma efekti dikey olmalı"): ateş katmanı artık
 ## tools/fx_kaynak/yanma_alevi_yan.gif'in saat yönünde 90 derece döndürülmüş hali (tools/gen_gif_fire_fx.py -> yanma_gif_*; 13x28 kare,
 ## 10 kare / 60 ms). Yer alevi (yer_alevi_*) dosyaları duruyor, kullanılmıyor. Konum / piksel ölçeği / duman aynen.
-const FIRE_FRAMES := preload("res://assets/fx/burn/yanma_gif_frames.tres")
+## GÜNCELLEME (madde 839, 2026-11-30, kullanıcı: "yanma efektini kaldırıp minik küçük ateş partikülleri halinde bir efektle değiştir" -> prototip
+## B "Minik Alev Dilleri" seçildi): ayak dibindeki tek büyük alev yerine bedenin ÜSTÜNDE 3 minik alev (3 px enli, 4-6 px boylu, kenarı kırmızı):
+## baş tepesi sürekli ("burn"), omuz + kalça sırayla söner / tutuşur ("burn_aralikli", yarım tur kaydırmalı); döngü başına uçtan tek kor kopar.
+## Noktalar görünen bedenin (body_rect) oranı (FLAME_SPOTS). GÜNDÜZ PARILTISI: her alevde FxPixelGlow (karanlığa bağlı değil). Sayfa:
+## tools/gen_minik_alev_fx.py. yanma_gif_* dosyaları duruyor, kullanılmıyor. Duman, kalabalık sınırı (_fire görünürlüğü üçünü birden yönetir) aynen.
+const FIRE_FRAMES := preload("res://assets/fx/burn/minik_alev_frames.tres")
+const FxPixelGlow := preload("res://scripts/fx_pixel_glow.gd")
 const IceFreeze := preload("res://scripts/fx_ice_freeze_status.gd") ## body_rect: yaratığın görünen bedeni (sprite satırının opak sınırı)
 const FLAME_WORLD_PX := 0.903
-const FLAME_ANCHOR_OFFSET := Vector2(0.0, -14.0) ## kare 13x28, tutunma noktası taban ortası -> ortalı sprite ofseti
-const FLAME_FOOT_LIFT := 2.0 ## dünya birimi: alevin tabanı bedenin en alt pikselinin (sprite'a gömülü gölge) bu kadar üstünde
-const FLAME_FALLBACK_FOOT := Vector2(0.0, 10.0) ## beden okunamazsa (headless / dokusuz) yaratık yerelinde ayak noktası
+const FLAME_CELL := Vector2(13.0, 22.0) ## minik_alev karesi (alevin çevresinde 4 px hale payı)
+const FLAME_ANCHOR_OFFSET := Vector2(0.0, -7.0) ## taban satırı y=17 (alt kenarı 18), ortalı kare merkezi 11 -> taban noktası tutunma noktasında
+## Alev noktaları: görünen beden dikdörtgeninde (0,0 sol üst - 1,1 sağ alt) oran. [0] baş tepesi (sürekli), [1] omuz, [2] kalça (aralıklı).
+const FLAME_SPOTS: Array[Vector2] = [Vector2(0.5, 0.07), Vector2(0.78, 0.52), Vector2(0.33, 0.70)]
+const SIDE_FRAME_START: Array[int] = [0, 18] ## omuz / kalça aralıklı döngüde yarım tur kaydırmalı: biri sönerken öteki yanar
+const FLAME_FALLBACK_BODY := Rect2(-8.0, -14.0, 16.0, 24.0) ## beden okunamazsa (headless / dokusuz) yaratık yerelinde beden
 const OLD_FIRE_FRAME_H := 124.0 ## eski fx_burn_fire_v2 karesinin boyu - duman tabanı buna göre hizalı kalır
 const SMOKE_VARIANTS := [
 	preload("res://assets/generated/fx_burn_smoke_a_frames.tres"),
@@ -103,6 +112,8 @@ static var _rank_msec: int = -1000000
 static var _flames_ok: Dictionary = {} ## instance_id -> true (alev gösterilecekler)
 var _timer: Timer = null
 var _flame_on: bool = true
+var _side_flames: Array[AnimatedSprite2D] = [] ## omuz + kalça minik alevi (_fire'ın çocukları)
+var _host_flip: int = -1 ## yaratık sprite'ının flip_h + yön satırı (yön dönünce siluet noktaları yeniden yerleşir)
 
 
 ## Testler: paylaşılan sıralamayı sıfırla.
@@ -136,6 +147,10 @@ static func _rank(tree: SceneTree, cap: int) -> void:
 func _budget_tick() -> void:
 	if _timer != null:
 		_timer.wait_time = BUDGET_EVERY ## ilk (rastgele fazlı) turdan sonra düzenli aralık
+	var flip: int = _read_host_flip()
+	if flip != _host_flip:
+		_host_flip = flip
+		_place_flame()
 	var cap: int = AllyFxDensity.burn_flame_cap()
 	var on: bool = true
 	if cap > 0 and is_inside_tree():
@@ -143,11 +158,15 @@ func _budget_tick() -> void:
 		on = _flames_ok.has(get_instance_id())
 	if on != _flame_on:
 		_flame_on = on
-		_fire.visible = on
+		_fire.visible = on ## yan alevler _fire'ın çocuğu: görünürlük üçünde birden
 		if on:
 			_fire.play("burn")
+			for s: AnimatedSprite2D in _side_flames:
+				s.play("burn_aralikli")
 		else:
 			_fire.pause()
+			for s: AnimatedSprite2D in _side_flames:
+				s.pause()
 
 
 func _ready() -> void:
@@ -167,8 +186,21 @@ func _ready() -> void:
 	_fire.sprite_frames = FIRE_FRAMES
 	_fire.modulate = Color.WHITE
 	_fire.offset = FLAME_ANCHOR_OFFSET
+	_fire.material = FxPixelGlow.material(FLAME_CELL)
 	_fire.animation_finished.connect(_on_fire_anim_finished)
 	_fire.play("ignite")
+	for i in SIDE_FRAME_START.size():
+		var s := AnimatedSprite2D.new()
+		s.name = "Fire%d" % (i + 2)
+		s.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+		s.sprite_frames = FIRE_FRAMES
+		s.offset = FLAME_ANCHOR_OFFSET
+		s.material = _fire.material
+		_fire.add_child(s)
+		s.play("burn_aralikli")
+		s.frame = SIDE_FRAME_START[i]
+		_side_flames.append(s)
+	_host_flip = _read_host_flip()
 	_place_flame()
 	_smoke.scale = Vector2(SMOKE_ONLY_SCALE, SMOKE_ONLY_SCALE)
 
@@ -186,20 +218,180 @@ func _ready() -> void:
 		_smoke.position.y = (fire_h - smoke_h) * 0.5
 
 
+func _read_host_flip() -> int:
+	var host: Node = get_parent()
+	if host == null:
+		return 0
+	var s: Node = host.get_node_or_null("Sprite2D")
+	if s == null or not (s as CanvasItem).visible:
+		s = host.get_node_or_null("AnimatedSprite2D")
+	if s == null:
+		return 0
+	## yön satırı / yön animasyonu da değişebilir (4 yönlü sayfalar)
+	var row: int = (s as Sprite2D).frame_coords.y if s is Sprite2D else (hash(String((s as AnimatedSprite2D).animation)) & 0xffff)
+	return (1 if bool(s.get("flip_h")) else 0) + 2 * row
+
+
 func _on_fire_anim_finished() -> void:
 	if _fire.animation == &"ignite" and _flame_on:
 		_fire.play("burn")
 
 
-## Alevi yaratığın ayak dibine koyar ve dünya pikselini sabitler. Kök (konum VERTICAL_OFFSET, ölçek EFFECT_SCALE) dumanla ortak olduğu için
-## alevin yerel konumu/ölçeği kökün dönüşümünü geri alır: hedef yaratık yerelinde, boy dünya biriminde.
+## Minik alevleri bedenin üstündeki noktalarına koyar ve dünya pikselini sabitler. Kök (konum VERTICAL_OFFSET, ölçek EFFECT_SCALE) dumanla ortak
+## olduğu için alevin yerel konumu/ölçeği kökün dönüşümünü geri alır: hedef yaratık yerelinde, boy dünya biriminde. Yan alevler _fire'ın
+## çocuğu (ölçek 1, konum _fire'ın yerelinde).
 func _place_flame() -> void:
 	var gs: Vector2 = global_scale
 	_fire.scale = Vector2(FLAME_WORLD_PX / maxf(absf(gs.x), 0.001), FLAME_WORLD_PX / maxf(absf(gs.y), 0.001))
 	var host: Node2D = get_parent() as Node2D
-	var foot: Vector2 = FLAME_FALLBACK_FOOT
-	if host != null:
-		var body: Rect2 = IceFreeze.body_rect(host)
-		if body.size.x > 1.0 and body.size.y > 1.0:
-			foot = Vector2(body.get_center().x, body.end.y - FLAME_FOOT_LIFT / maxf(absf(host.global_scale.y), 0.001))
-	_fire.position = (foot - position) / scale
+	var host_spots: Array[Vector2] = silhouette_spots(host)
+	if host_spots.is_empty():
+		var body: Rect2 = FLAME_FALLBACK_BODY
+		if host != null:
+			var r: Rect2 = IceFreeze.body_rect(host)
+			if r.size.x > 1.0 and r.size.y > 1.0:
+				body = r
+		for f: Vector2 in FLAME_SPOTS:
+			host_spots.append(body.position + body.size * f)
+	var spots: Array[Vector2] = []
+	for p: Vector2 in host_spots:
+		spots.append((p - position) / scale) ## kök yerelinde
+	_fire.position = spots[0]
+	for i in _side_flames.size():
+		_side_flames[i].position = (spots[i + 1] - _fire.position) / _fire.scale
+
+
+## SİLUET NOKTALARI (madde 839): beden dikdörtgeni (body_rect) tüm karelerin + gölgenin + silahın birleşimi olduğu için iskelet gibi
+## kılıçlı / kuyruklu yaratıklarda oran noktası havada kalıyordu. Yaratığın O ANKİ karesinin opak piksellerinden: [0] baş = en üst 3 satırın
+## ortası, [1] omuz = boyun %45'inde gövdenin (satır ortancasından kesintisiz uzanan parça) sağ ucu, [2] kalça = %68'inde sol ucu.
+## Kare = satırın / animasyonun İLK karesi (yürüyüş kareleri birbirine yakın; önbellek anahtarı yaratık türü x yön kadar kalır, analiz
+## ~1 ms ve anahtar başına bir kez). Yaratık yerelinde döner; okunamazsa boş (çağıran body_rect oranına düşer).
+static var _spot_cache: Dictionary = {} ## "doku|bölge" -> Array (ortalı kare yerelinde, çevirmesiz)
+const SPOT_SHOULDER_Y := 0.45
+const SPOT_HIP_Y := 0.68
+
+
+static func silhouette_spots(host: Node2D) -> Array[Vector2]:
+	var out: Array[Vector2] = []
+	if host == null:
+		return out
+	var node: Node2D = null
+	var tex: Texture2D = null
+	var region := Rect2i()
+	var centered := true
+	var offset := Vector2.ZERO
+	var flip_h := false
+	var flip_v := false
+	var spr: Sprite2D = host.get_node_or_null("Sprite2D") as Sprite2D
+	if spr != null and spr.visible and spr.texture != null and not spr.region_enabled:
+		node = spr
+		tex = spr.texture
+		var cs := Vector2i(tex.get_size() / Vector2(maxi(spr.hframes, 1), maxi(spr.vframes, 1)))
+		region = Rect2i(Vector2i(0, spr.frame_coords.y) * cs, cs) ## satırın ilk karesi: anahtar yaratık türü x yön başına bir
+		centered = spr.centered
+		offset = spr.offset
+		flip_h = spr.flip_h
+		flip_v = spr.flip_v
+	else:
+		var anim: AnimatedSprite2D = host.get_node_or_null("AnimatedSprite2D") as AnimatedSprite2D
+		if anim == null or anim.sprite_frames == null or not anim.sprite_frames.has_animation(anim.animation):
+			return out
+		var t: Texture2D = anim.sprite_frames.get_frame_texture(anim.animation, 0) ## animasyonun ilk karesi (anahtar az kalsın)
+		if t == null:
+			return out
+		node = anim
+		if t is AtlasTexture and (t as AtlasTexture).atlas != null:
+			tex = (t as AtlasTexture).atlas
+			region = Rect2i((t as AtlasTexture).region)
+		else:
+			tex = t
+			region = Rect2i(Vector2i.ZERO, Vector2i(t.get_size()))
+		centered = anim.centered
+		offset = anim.offset
+		flip_h = anim.flip_h
+		flip_v = anim.flip_v
+	var tkey: String = tex.resource_path if tex.resource_path != "" else str(tex.get_rid())
+	var key: String = "%s|%s" % [tkey, region]
+	var local: Array = []
+	if _spot_cache.has(key):
+		local = _spot_cache[key]
+	else:
+		local = _frame_spots(tex, region)
+		_spot_cache[key] = local
+	if local.is_empty():
+		return out
+	var sc: Vector2 = node.scale.abs()
+	var cell := Vector2(region.size)
+	for p: Vector2 in local:
+		var q: Vector2 = p
+		if flip_h:
+			q.x = -q.x
+		if flip_v:
+			q.y = -q.y
+		q += offset
+		if not centered:
+			q += cell * 0.5
+		out.append(node.position + q * sc)
+	return out
+
+
+static func _frame_spots(tex: Texture2D, region: Rect2i) -> Array:
+	var img: Image = tex.get_image()
+	if img == null:
+		return []
+	if img.is_compressed():
+		img.decompress()
+	region = region.intersection(Rect2i(Vector2i.ZERO, img.get_size()))
+	if region.size.x < 4 or region.size.y < 4:
+		return []
+	## Opak eşik: gömülü gölge (yarı saydam) dışarıda kalsın; hayalet gibi yarı saydam bedenlerde yarıya iner.
+	for thr: float in [0.98, 0.5]:
+		var top := -1
+		var bottom := -1
+		for y in region.size.y:
+			for x in region.size.x:
+				if img.get_pixel(region.position.x + x, region.position.y + y).a >= thr:
+					if top < 0:
+						top = y
+					bottom = y
+					break
+		if top < 0 or bottom - top < 6:
+			continue
+		var h: int = bottom - top
+		var head_xs: Array[int] = []
+		for y in range(top, mini(top + 3, bottom + 1)):
+			head_xs.append_array(_row_xs(img, region, y, thr))
+		if head_xs.is_empty():
+			continue
+		var hx: float = 0.0
+		for x: int in head_xs:
+			hx += float(x)
+		hx /= float(head_xs.size())
+		var sh := _row_run_end(img, region, top + roundi(h * SPOT_SHOULDER_Y), thr, 1)
+		var hip := _row_run_end(img, region, top + roundi(h * SPOT_HIP_Y), thr, -1)
+		if sh.x < 0 or hip.x < 0:
+			continue
+		var half := Vector2(region.size) * 0.5
+		return [Vector2(hx + 0.5, float(top) + 1.5) - half, sh + Vector2(0.5, 0.5) - half, hip + Vector2(0.5, 0.5) - half]
+	return []
+
+
+static func _row_xs(img: Image, region: Rect2i, y: int, thr: float) -> Array[int]:
+	var xs: Array[int] = []
+	for x in region.size.x:
+		if img.get_pixel(region.position.x + x, region.position.y + y).a >= thr:
+			xs.append(x)
+	return xs
+
+
+## Satırın ortanca opak pikselinden dir (+1 sağ / -1 sol) yönünde kesintisiz giden parçanın ucunun 1 px içi (silah / kuyruk boşlukla ayrılır).
+static func _row_run_end(img: Image, region: Rect2i, y: int, thr: float, dir: int) -> Vector2:
+	var xs := _row_xs(img, region, y, thr)
+	if xs.is_empty():
+		return Vector2(-1, -1)
+	var x: int = xs[xs.size() / 2]
+	while x + dir >= 0 and x + dir < region.size.x and img.get_pixel(region.position.x + x + dir, region.position.y + y).a >= thr:
+		x += dir
+	if xs.size() > 2:
+		x -= dir
+	return Vector2(x, y)

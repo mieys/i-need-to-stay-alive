@@ -1,0 +1,191 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Level Başı Stat</title>
+<style>
+:root {
+  --bg: #1d1712; --panel: #2a211a; --line: #4a3a2c; --text: #f1e4cf; --muted: #b39d82;
+  --accent: #e8b25a; --good: #8fcf6a; --bad: #e0705a; --input: #15100c;
+}
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--bg); color: var(--text); font: 15px/1.4 system-ui, "Segoe UI", sans-serif; padding: 16px; }
+h1 { font-size: 20px; margin: 0 0 4px; color: var(--accent); }
+p.sub { margin: 0 0 14px; color: var(--muted); font-size: 13px; }
+.box { background: var(--panel); border: 1px solid var(--line); border-radius: 6px; padding: 12px; margin-bottom: 14px; }
+.wrap { overflow-x: auto; }
+table { border-collapse: collapse; width: 100%; min-width: 1500px; }
+th, td { padding: 6px 8px; border-bottom: 1px solid var(--line); text-align: center; white-space: nowrap; }
+th { color: var(--muted); font-weight: 600; font-size: 12px; letter-spacing: .03em; }
+th.grp { color: var(--accent); border-bottom: 1px solid var(--accent); }
+td.name { text-align: left; font-weight: 600; }
+td.tot { color: var(--muted); font-size: 12px; }
+td.pts { font-weight: 700; font-size: 13px; }
+td.why { text-align: left; white-space: normal; min-width: 260px; font-size: 12px; color: var(--muted); }
+td.sep, th.sep { border-left: 1px solid var(--line); }
+tfoot td { color: var(--muted); font-size: 12px; border-bottom: none; border-top: 1px solid var(--accent); }
+.p-ok { color: var(--good); } .p-hi { color: var(--accent); } .p-lo { color: var(--bad); }
+input[type=number] { width: 62px; background: var(--input); color: var(--text); border: 1px solid var(--line); border-radius: 4px; padding: 4px; font: inherit; text-align: center; }
+input[type=number].changed { border-color: var(--accent); }
+.btns { display: flex; flex-wrap: wrap; gap: 8px; margin: 10px 0 0; align-items: center; }
+button { background: #3a2d22; color: var(--text); border: 1px solid var(--line); border-radius: 4px; padding: 6px 12px; font: inherit; cursor: pointer; }
+button:hover { border-color: var(--accent); }
+button.primary { background: var(--accent); color: #1d1712; border-color: var(--accent); font-weight: 700; }
+textarea { width: 100%; min-height: 300px; background: var(--input); color: var(--text); border: 1px solid var(--line); border-radius: 4px; padding: 8px; font: 12px/1.45 Consolas, monospace; }
+.note { font-size: 12px; color: var(--muted); margin: 8px 0 0; }
+#copied { color: var(--good); font-size: 13px; }
+</style>
+</head>
+<body>
+<h1>Level başı stat artışı</h1>
+<p class="sub">Son yapıştırdığın değerlerle dolu. Her seviye atlayışta (2. seviyeden itibaren) Can / Saldırı Gücü / Can Yenilenmesi aynı miktarda artar. Turuncu çerçeve = oyundaki ŞİMDİKİ değerden farklı. Puan sütunları başlangıcı da içerir. Düzenle, en alttaki metni kopyalayıp bana yapıştır. Değerler bu tarayıcıda saklanır.</p>
+
+<div class="box">
+  <div class="wrap">
+    <table>
+      <thead>
+        <tr>
+          <th rowspan="2" style="text-align:left">Karakter</th>
+          <th colspan="3" class="grp">Başlangıç</th>
+          <th colspan="4" class="grp sep">Her seviyede</th>
+          <th colspan="3" class="grp sep">Lv10 toplam</th>
+          <th colspan="3" class="grp sep">Lv20 toplam</th>
+          <th rowspan="2" class="sep" style="text-align:left">Rol</th>
+        </tr>
+        <tr>
+          <th>Can</th><th>SG</th><th>Puan</th>
+          <th class="sep">Can</th><th>SG</th><th>Regen</th><th>Puan</th>
+          <th class="sep">Can / SG</th><th>Regen</th><th>Puan</th>
+          <th class="sep">Can / SG</th><th>Regen</th><th>Puan</th>
+        </tr>
+      </thead>
+      <tbody id="rows"></tbody>
+      <tfoot><tr id="avg"></tr></tfoot>
+    </table>
+  </div>
+  <div class="btns">
+    <span class="note" style="margin:0">Hepsine uygula:</span>
+    <button id="fillProp">Yapıştırdığım liste</button>
+    <button id="fillCur">Oyundaki şimdiki değerler</button>
+  </div>
+  <p class="note"><b>Puan</b> = Can/10 + SG + Regen/0,3 (10 can = 1 SG = 0,3 regen; regen birimi "5 sn'de +N", 1,5 = 0,3/sn). Başlangıç puanında regen yok (taban herkeste aynı). Toplam puan = başlangıç puanı + 9 x seviye başı puanı (Lv10) ya da + 19 x (Lv20). Renk, o sütunun tüm karakter ortalamasına göre: yeşil = ortalamanın %8'i içinde, turuncu = üstünde, kırmızı = altında (alttaki satır ortalamayı verir). Vampir'in pasifi (1 SG = 1 maks can) puana ve can toplamına dahil. Oyundaki şimdiki seviye başı değer: 2-10. seviyeler +15 can / +2 SG, 11. seviyeden sonra +1 SG (yeni sistemde tek değer olur). Toplamlarda oyunun taban 1,5 regeni, kart / eşya / Ruh Mağazası bonusları ve hız dahil değildir.</p>
+</div>
+
+<div class="box">
+  <div class="btns" style="margin:0 0 8px">
+    <button class="primary" id="copy">Metni kopyala</button><span id="copied"></span>
+  </div>
+  <textarea id="out" readonly></textarea>
+</div>
+
+<script>
+// [id, ad, öneri başlangıç can, öneri başlangıç SG, öneri seviye başı [can, sg, regen], vampir(1 SG = 1 maks can), rol, oyundaki şimdiki başlangıç can, şimdiki başlangıç SG]
+const CHARS = [
+  [1,  "Talon",         110, 16, [15, 1.4, 0.1], false, "Ön safta dövüşçü: yüksek SG, hamle + salvo", 110, 16],
+  [2,  "Oakley",         95,  8, [15, 1,   0.3], false, "Destek/iyileştirici (Hayat Ağacı, çiçek)", 100, 11],
+  [3,  "Matthew",        90, 14, [13, 1.4, 0.2], false, "Hızlı şimşek hücumcusu", 90, 10],
+  [4,  "Büyücü Kız",     80, 17, [10, 1.8, 0.3], false, "Cam top büyücü", 80, 12],
+  [5,  "Assasin Çocuk",  95, 14, [12, 2,   0.1], false, "Kırılgan vurucu suikastçı", 95, 14],
+  [7,  "Şovalye Adam",  130,  8, [18, 1,   0.5], false, "Tank (kışkırtma, bariyer)", 150, 8],
+  [8,  "Elara",          90, 18, [10, 2.8, 0.1], false, "Nişancı, Sıvışma ile kaçınan", 90, 18],
+  [9,  "Korsan",        110, 17, [18, 1,   0.4], false, "Bomba atıcı, sağlam; 30 altın = +1 SG", 110, 12],
+  [10, "Melek",          95, 15, [12, 1.4, 0.1], false, "Destek (iyileştirme/kalkan)", 90, 12],
+  [11, "Necromancer",    85, 18, [12, 1.3, 0.3], false, "Ordu çağırıcı, arkada", 85, 12],
+  [12, "Shaman",        100, 12, [16, 1.5, 0.2], false, "Totem + golem, yarı destek", 100, 11],
+  [13, "Vampir Çocuk",   95, 13, [10, 1.8, 0.2], true,  "Can emme; pasif: 1 SG = 1 maks can", 80, 12],
+  [14, "Hadime",         90, 16, [12, 2,   0.3], false, "Lanet + hayalet dirilişi", 90, 12],
+  [15, "Cadı",           95, 10, [14, 1.4, 0.2], false, "Zehir, süpürge, iksir", 95, 10],
+];
+const CUR_LEVEL = [15, 2, 0]; // oyundaki şimdiki seviye başı (2-10. seviyeler)
+// satır = [seviye başı can, seviye başı SG, seviye başı regen, başlangıç can, başlangıç SG]
+const prop = c => [...c[4], c[2], c[3]];
+const cur = c => [...CUR_LEVEL, c[7], c[8]];
+const KEY = "level_basi_stat_v5";
+let state = CHARS.map(prop);
+try {
+  const saved = JSON.parse(localStorage.getItem(KEY) || "null");
+  if (saved && saved.length === CHARS.length && saved.every(r => r.length === 5)) state = saved;
+} catch (e) {}
+const save = () => { try { localStorage.setItem(KEY, JSON.stringify(state)); } catch (e) {} };
+const $ = id => document.getElementById(id);
+const fmt = n => (Math.round(n * 100) / 100).toString().replace(".", ",");
+// başlangıç puanı (regen yok) / seviye başı puanı; vampir: her SG ayrıca +1 maks can (= +0,1 puan)
+const startPts = (v, vamp) => v[3] / 10 + v[4] * (vamp ? 1.1 : 1);
+const levelPts = (v, vamp) => v[0] / 10 + v[1] * (vamp ? 1.1 : 1) + v[2] / 0.3;
+
+const COLS = ["sp", "lp", "t10", "t20"]; // ortalaması alınan puan sütunları
+const stepOf = k => (k === 2 ? 0.1 : (k === 1 ? 0.5 : 1));
+
+function build() {
+  const tb = $("rows");
+  tb.innerHTML = "";
+  CHARS.forEach((c, i) => {
+    const tr = document.createElement("tr");
+    const inp = k => `<td class="${k === 0 ? "sep" : ""}"><input type="number" data-i="${i}" data-k="${k}" step="${stepOf(k)}"></td>`;
+    tr.innerHTML = `<td class="name">${c[1]}</td>` +
+      inp(3) + inp(4) + `<td class="pts" data-t="sp"></td>` +
+      inp(0) + inp(1) + inp(2) + `<td class="pts" data-t="lp"></td>` +
+      `<td class="tot sep" data-t="10a"></td><td class="tot" data-t="10r"></td><td class="pts" data-t="t10"></td>` +
+      `<td class="tot sep" data-t="20a"></td><td class="tot" data-t="20r"></td><td class="pts" data-t="t20"></td>` +
+      `<td class="why sep">${c[6]}</td>`;
+    tb.appendChild(tr);
+  });
+  tb.addEventListener("input", e => {
+    const t = e.target;
+    if (t.dataset.k === undefined) return;
+    state[+t.dataset.i][+t.dataset.k] = parseFloat(t.value) || 0;
+    refresh(false);
+  });
+  refresh(true);
+}
+
+const cls = (p, mean) => Math.abs(p - mean) <= mean * 0.08 ? "p-ok" : (p > mean ? "p-hi" : "p-lo");
+
+function refresh(fill) {
+  const rows = $("rows").children;
+  const P = CHARS.map((c, i) => {
+    const v = state[i], vamp = c[5];
+    const sp = startPts(v, vamp), lp = levelPts(v, vamp);
+    return {sp, lp, t10: sp + 9 * lp, t20: sp + 19 * lp};
+  });
+  const mean = {};
+  COLS.forEach(k => mean[k] = P.reduce((s, p) => s + p[k], 0) / P.length);
+  CHARS.forEach((c, i) => {
+    const v = state[i], tr = rows[i], vamp = c[5], base = cur(c);
+    tr.querySelectorAll("input").forEach(inp => {
+      const k = +inp.dataset.k;
+      if (fill) inp.value = v[k];
+      inp.classList.toggle("changed", v[k] !== base[k]);
+    });
+    const set = (k, txt, cn) => { const e = tr.querySelector(`[data-t="${k}"]`); e.textContent = txt; if (cn !== undefined) e.className = cn; };
+    COLS.forEach(k => set(k, fmt(P[i][k]), "pts " + cls(P[i][k], mean[k]) + (k === "lp" ? "" : "")));
+    const vm = vamp ? v[1] : 0; // Vampir: her SG +1 maks can
+    set("10a", `${fmt(v[3] + 9 * (v[0] + vm))} / ${fmt(v[4] + 9 * v[1])}`);
+    set("10r", `+${fmt(9 * v[2])}`);
+    set("20a", `${fmt(v[3] + 19 * (v[0] + vm))} / ${fmt(v[4] + 19 * v[1])}`);
+    set("20r", `+${fmt(19 * v[2])}`);
+  });
+  $("avg").innerHTML = `<td style="text-align:left">Ortalama</td><td></td><td></td><td>${fmt(mean.sp)}</td><td></td><td></td><td></td><td>${fmt(mean.lp)}</td><td></td><td></td><td>${fmt(mean.t10)}</td><td></td><td></td><td>${fmt(mean.t20)}</td><td></td>`;
+  save();
+  let t = "KARAKTER STATLARI: başlangıç Can / SG ; her seviye atlayışta Can / SG / Regen[5 sn'de]\n";
+  CHARS.forEach((c, i) => {
+    const v = state[i];
+    t += `${c[0]} ${c[1]}: başlangıç ${fmt(v[3])} / ${fmt(v[4])} ; seviye başı ${fmt(v[0])} / ${fmt(v[1])} / ${fmt(v[2])}\n`;
+  });
+  $("out").value = t;
+}
+
+$("fillProp").onclick = () => { state = CHARS.map(prop); refresh(true); };
+$("fillCur").onclick = () => { state = CHARS.map(cur); refresh(true); };
+$("copy").onclick = () => {
+  const ta = $("out");
+  ta.select();
+  const done = () => { $("copied").textContent = "Kopyalandı"; setTimeout(() => $("copied").textContent = "", 1500); };
+  if (navigator.clipboard) navigator.clipboard.writeText(ta.value).then(done, () => { document.execCommand("copy"); done(); });
+  else { document.execCommand("copy"); done(); }
+};
+build();
+</script>
+</body>
+</html>

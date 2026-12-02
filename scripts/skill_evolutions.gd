@@ -78,11 +78,11 @@ const DEFS := {
 	## ---------------------------------------------------------------- Vampir Çocuk
 	13: {
 		"skill": [
-			{"id": "vampir_q1", "name": "Kan Bağı", "desc": "Kan Emme'yi her kullandığında maksimum canın kalıcı olarak 1 artar."},
+			{"id": "vampir_q1", "name": "Doymak Bilmez", "desc": "Kan Emme 4 yerine 6 yaratığın kanını emer."},
 			{"id": "vampir_q2", "name": "Açlık", "desc": "Kan Emme'nin bekleme süresi %50 azalır."},
 			{"id": "vampir_q3", "name": "Kanla Beslenme", "desc": "Kan Emme ile verdiğin hasarın %3'ü kadar can yenilersin."},
 			{"id": "vampir_q4", "name": "Kan Kalkanı", "desc": "Kan Emme ile verdiğin hasarın %6'sı kadar mana kalkanı yenilersin."},
-			{"id": "vampir_qf", "name": "Kan Ziyafeti", "desc": "Kan Emme 4 yerine 5 yaratığın kanını emer.", "final": true},
+			{"id": "vampir_qf", "name": "Kan Ziyafeti", "desc": "Kan Emme 6 yerine 7 yaratığın kanını emer.", "final": true},
 		],
 		"skill2": [
 			{"id": "vampir_e1", "name": "Gölge Kanatlar", "desc": "Yarasa formundayken aldığın hasar %70 azalır."},
@@ -133,7 +133,7 @@ const DEFS := {
 		],
 		"skill2": [
 			{"id": "oakley_e1", "name": "Çabuk Filiz", "desc": "Sarmaşıklar'ın bekleme süresi %25 azalır."},
-			{"id": "oakley_e2", "name": "Dikenli Sarmaşık", "desc": "Sarmaşıkların isabet hasarı saldırı gücünün %60'ından %90'ına çıkar."},
+			{"id": "oakley_e2", "name": "Dikenli Sarmaşık", "desc": "Sarmaşıkların isabet hasarı saldırı gücünün %40'ından %60'ına çıkar."},
 			{"id": "oakley_e3", "name": "Çok Filiz", "desc": "Sarmaşık sayısı 3'ten 5'e çıkar."},
 			{"id": "oakley_e4", "name": "Sıkı Dolanma", "desc": "Sarmaşıkların yere sabitleme süresi 4 saniyeden 6 saniyeye çıkar; bosslardaki yavaşlatma %30'dan %50'ye çıkar."},
 			{"id": "oakley_ef", "name": "Kök Hapishanesi", "desc": "Sarmaşıklarla sabitlenen (bosslarda yavaşlatılan) yaratıklar bu süre boyunca tüm kaynaklardan %25 fazla hasar alır.", "final": true},
@@ -170,7 +170,7 @@ const DEFS := {
 	8: {
 		"skill": [
 			{"id": "elara_q1", "name": "Delici Oklar", "desc": "Yetenek aktifken saldırıların fazladan %15 gerçek hasar verir (kalkanı yok sayar)."},
-			{"id": "elara_q2", "name": "Kan Oku", "desc": "Yetenek aktifken %10 can çalma kazanırsın."},
+			{"id": "elara_q2", "name": "Kan Oku", "desc": "Yetenek aktifken %15 can çalma kazanırsın."},
 			{"id": "elara_q3", "name": "Ağır Atış", "desc": "Yetenek aktifken saldırıların yaratıkları kısa bir mesafe geri iter."},
 			{"id": "elara_q4", "name": "Uzun Odak", "desc": "Yeteneğin etki süresi 2 saniye uzar."},
 			{"id": "elara_qf", "name": "Tam Odak", "desc": "Saldırı hızı bonusu TOPLAM saldırı hızına uygulanır.", "final": true},
@@ -222,7 +222,7 @@ const DEFS := {
 		"skill2": [
 			{"id": "sovalye_e1", "name": "Çabuk Bariyer", "desc": "Koruma Bariyeri'nin bekleme süresi %25 azalır."},
 			{"id": "sovalye_e2", "name": "Büyük Fedakarlık", "desc": "Dostların aldığı hasarı emme oranı %50'ye çıkar."},
-			{"id": "sovalye_e3", "name": "Sağlam Duruş", "desc": "Yetenek aktifken aldığın tüm hasar %25 azalır (emdiğin hasar da bu azaltmadan sonra hesaplanır)."},
+			{"id": "sovalye_e3", "name": "Öfkeli Siper", "desc": "Yetenek aktifken verdiğin tüm hasar %20 artar (silahlar ve yetenekler)."},
 			{"id": "sovalye_e4", "name": "Koruyucu Adım", "desc": "Yetenek aktifken hareket hızın %20 artar."},
 			{"id": "sovalye_ef", "name": "İntikam Patlaması", "desc": "Yetenek aktifken aldığın tüm hasar birikir; yetenek bitince patlayarak çevrendeki yaratıklara verilir.", "final": true},
 		],
@@ -237,7 +237,7 @@ const DEFS := {
 		"skill": [
 			## 2026-10-12 REWORK (madde 98): köpek gitti, kit şimşek oldu. Q ve R geliştirmelerinin ETKİLERİ (ve id'leri) aynı, yalnız
 			## adlar/açıklamalar şimşeğe uyarlandı; E geliştirmeleri kullanıcının yeni listesi (Elektrik Topu).
-			{"id": "matthew_q1", "name": "Savuran Şimşek", "desc": "Şimşek vurduğu yaratıkları senden uzağa iter."},
+			{"id": "matthew_q1", "name": "Savuran Şimşek", "desc": "Vurduğun yaratıkları senden uzağa iter."},
 			{"id": "matthew_q2", "name": "Bedava Akım", "desc": "Şimşek Hücumu mana kalkanı harcamaz."},
 			{"id": "matthew_q3", "name": "Yüksek Gerilim", "desc": "Şimşek Hücumu'nun hasarı %30 artar."},
 			{"id": "matthew_q4", "name": "Hızlı Şarj", "desc": "Şimşek Hücumu'nun bekleme süresi %30 azalır."},
@@ -247,13 +247,14 @@ const DEFS := {
 			{"id": "matthew_e1", "name": "Hız Akımı", "desc": "Elektrik Topu'nun hasarı her 10 hareket hızı başına %1 artar."},
 			{"id": "matthew_e2", "name": "Uzun Deşarj", "desc": "Elektrik Topu'nun etki süresi 1,5 saniye uzar."},
 			{"id": "matthew_e3", "name": "Geri Besleme", "desc": "Elektrik Topu'yla verdiğin hasarın %5'i kadar iyileşirsin."},
-			{"id": "matthew_e4", "name": "Aşırı Yük", "desc": "Elektrik Topu'nun hareket hızı bonusu %30 toplam hareket hızına çıkar."},
+			{"id": "matthew_e4", "name": "Aşırı Yük", "desc": "Elektrik Topu'nun çarpma hızı en fazla %40 toplam hareket hızına çıkar."},
 			{"id": "matthew_ef", "name": "Dev Küre", "desc": "Elektrik topunun büyüklüğü %50 artar.", "final": true},
 		],
 		"skill3": [
-			{"id": "matthew_r1", "name": "Yoğun Alan", "desc": "Yıldırım Kalkanı'nın koruma kapasitesi %50 artar."},
-			{"id": "matthew_r2", "name": "Çabuk Dolum", "desc": "Yıldırım Kalkanı'nın bekleme süresi %25 azalır."},
-			{"id": "matthew_rf", "name": "Statik Yük", "desc": "Yıldırım Kalkanı aktifken saldırıların yaratıkları %30 yavaşlatır.", "final": true},
+			## Madde 787: R artık kalkan değil (Plazma Yükü) - r1 kapasite evrimi şarj hızına döndü.
+			{"id": "matthew_r1", "name": "Yüksek Gerilim", "desc": "Plazma Yükü'nün şarjı %50 daha hızlı birikir."},
+			{"id": "matthew_r2", "name": "Çabuk Dolum", "desc": "Plazma Yükü'nün bekleme süresi %25 azalır."},
+			{"id": "matthew_rf", "name": "Statik Yük", "desc": "Plazma Yükü aktifken saldırıların yaratıkları %30 yavaşlatır.", "final": true},
 		],
 	},
 	## ---------------------------------------------------------------- Assasin Çocuk (kullanıcı isteği 2026-09-30)
@@ -263,9 +264,9 @@ const DEFS := {
 	## yeni yuvaya göre: assasin_e* = Şahin Hamlesi (E, dash), assasin_q* = Gölge Adımı (Q).
 	5: {
 		"skill": [
-			{"id": "assasin_q1", "name": "Uzun Gölge", "desc": "Görünmezliğin süresi 2 saniye uzar."},
+			{"id": "assasin_q1", "name": "Uzun Gölge", "desc": "Görünmezliğin süresi 6 saniye uzar."},
 			{"id": "assasin_q2", "name": "Pusu", "desc": "Gölge Adımı aktifken %25 saldırı gücü kazanırsın."},
-			{"id": "assasin_q3", "name": "Gölge Nefesi", "desc": "Görünmezlik aktifleştiğinde mana kalkanı yenilenmesinin bekleme süresi sıfırlanır; mana kalkanın hemen dolmaya başlar."},
+			{"id": "assasin_q3", "name": "Kesintisiz Uzmanlık", "desc": "Görünmez olduğun sürece Bıçak Uzmanlığı açık kalır (+%30 kritik şansı, +%15 hareket hızı, birimlerin içinden geçme)."}, ## madde 775: eski "Gölge Nefesi" (kalkan beklemesi sıfırlama) yerine,
 			{"id": "assasin_q4", "name": "Sessiz Adımlar", "desc": "Görünmezken %20 hareket hızı kazanırsın."},
 			{"id": "assasin_qf", "name": "Gölge Kopyası", "desc": "Görünmezliği aktifleştirdiğinde bulunduğun yere bir gölge kopyanı bırakırsın; görünmezlik sürerken Q'ya tekrar basmak seni kopyana geri ışınlar.", "final": true},
 		],
@@ -335,7 +336,7 @@ const DEFS := {
 	## ---------------------------------------------------------------- Necromancer (kit yenilendi 2026-11-16, kullanıcı onayı)
 	## Q = Kemik Savaşçısı (19, yakın dövüş), E = Kemik Okçusu (20, menzilli), R = Ölüler Ordusu (44, iskelet askerler; 2026-11-16 öncesi hayalet). Kimlikler yuvaya göre:
 	## necro_q* = savaşçı, necro_e* = okçu, necro_r* = ordu. Q/E'de alınan her evrim o birliğin RÜTBESİNİ (görünümünü) yükseltir - bkz.
-	## NecroArmyMath.warrior_unit/archer_unit. Sayıların TEK kaynağı scripts/necro_army_math.gd (metin onlarla aynı kalmalı).
+	## NecroArmyMath.warrior_unit/archer_unit (final görünümü değiştirmez). Sayıların TEK kaynağı scripts/necro_army_math.gd (metin onlarla aynı kalmalı).
 	## Eski kit (İskelet Çağır / Golem / Lanetli Kafatası ve evrimleri) bu turda kaldırıldı.
 	11: {
 		"skill": [
@@ -343,19 +344,21 @@ const DEFS := {
 			{"id": "necro_q2", "name": "Ucuz Ruhlar", "desc": "Savaşçı çağırmanın ruh bedeli 10 yerine 7 olur. Savaşçıların rütbesi 1 artar."},
 			{"id": "necro_q3", "name": "Sert Kemikler", "desc": "Savaşçıların canı %30 artar. Savaşçıların rütbesi 1 artar."},
 			{"id": "necro_q4", "name": "Dayanıklı Ruhlar", "desc": "Savaşçılar 10 saniye daha uzun yaşar. Savaşçıların rütbesi 1 artar."},
-			{"id": "necro_qf", "name": "Kemik Şövalyesi", "desc": "Savaşçıların Kemik Şövalyesi'ne dönüşür: canları %50 artar ve 3'lü kombo vururlar; her 3. vuruş 60 birim çevresindeki tüm düşmanlara saldırı gücünün %80'i kadar hasar verir ve onları 1 saniye sersemletir.", "final": true},
+			## 2026-11-16 (kullanıcı: "Q ve E deki final yaratıkları alıp R ye ekle"): Q/E finali görünümü değiştirmez (Yüzbaşı / Hayalet Okçu kalır);
+			## eski QF Kemik Şövalyesi R finali komutanı, eski EF Kemik Büyücüsü R2 oldu.
+			{"id": "necro_qf", "name": "Karşı Darbe", "desc": "Savaşçıların engelleme şansı %30'dan %40'a çıkar; bir saldırıyı engelleyen savaşçı hemen karşılık verip saldırgana saldırı gücünün %60'ı kadar hasar verir (her savaşçı saniyede en fazla bir kez).", "final": true},
 		],
 		"skill2": [
 			{"id": "necro_e1", "name": "Dolu Sadak", "desc": "Aynı anda sahip olabileceğin okçu sınırı 5'ten 8'e çıkar. Okçuların rütbesi 1 artar."},
 			{"id": "necro_e2", "name": "Ucuz Kemik", "desc": "Okçu çağırmanın ruh bedeli 6 yerine 4 olur. Okçuların rütbesi 1 artar."},
 			{"id": "necro_e3", "name": "Gergin Kiriş", "desc": "Okçuların saldırı hızı %30 artar. Okçuların rütbesi 1 artar."},
 			{"id": "necro_e4", "name": "Kartal Gözü", "desc": "Okçuların menzili %25, ok hasarı %15 artar. Okçuların rütbesi 1 artar."},
-			{"id": "necro_ef", "name": "Kemik Büyücüsü", "desc": "Okçuların Kemik Büyücüsü'ne dönüşür: ok yerine hedefin üstünde bir ateş sütunu çıkarır (hedefe ve 40 birim çevresine saldırı gücünün %45'i kadar hasar); her büyücü 15 saniyede bir, yakında ölen bir iskeletini aynı rütbede yeniden doğurur.", "final": true},
+			{"id": "necro_ef", "name": "Üçlü Atış", "desc": "Okçuların her 3. atışı yelpaze şeklinde 3 ok fırlatır; her ok normal ok hasarı verir.", "final": true},
 		],
 		"skill3": [
-			{"id": "necro_r1", "name": "Kalabalık Saflar", "desc": "Ölüler Ordusu 12 yerine 18 askerle gelir."},
-			{"id": "necro_r2", "name": "Uzun Sefer", "desc": "Ordu 20 yerine 30 saniye kalır."},
-			{"id": "necro_rf", "name": "Hayalet Komutan", "desc": "Ordunun başında bir Kemik Şövalyesi çıkar (canı saldırı gücünün 10 katı + 80, 3'lü kombo); o yaşadıkça askerler %25 fazla hasar verir ve ordu dağılınca hayatta kalan her asker 1 ruh bırakır.", "final": true},
+			{"id": "necro_r1", "name": "Kalabalık Saflar", "desc": "Ölüler Ordusu 12 yerine 16 askerle gelir ve 20 yerine 25 saniye kalır."},
+			{"id": "necro_r2", "name": "Kemik Büyücüleri", "desc": "Orduya 2 Kemik Büyücüsü katılır: hedefin üstünde ateş sütunu çıkarırlar (hedefe ve 40 birim çevresine saldırı gücünün %35'i kadar hasar) ve her biri 8 saniyede bir yakında ölen bir askeri yeniden kaldırır (her asker bir kez)."},
+			{"id": "necro_rf", "name": "Kemik Komutanı", "desc": "Ordunun başında bir Kemik Şövalyesi çıkar (canı saldırı gücünün 10 katı + 80, 3'lü kombo; her 3. vuruşu 60 birim çevresine saldırı gücünün %80'i kadar hasar verip 1 saniye sersemletir); o yaşadıkça ordu %25 fazla hasar verir ve ordu dağılınca hayatta kalan her asker 1 ruh bırakır.", "final": true},
 		],
 	},
 }

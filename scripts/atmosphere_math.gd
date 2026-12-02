@@ -147,6 +147,36 @@ const LIGHT_STRENGTH := 0.8
 ## 2026-09-25: "tüm parıltı efektlerinin gücünü %30 azalt" - 1.1 -> 0.77 (x0.7), bkz. atmosphere_overlay.gd GLOW_ENERGY_SCALE.
 ## 2026-09-25 ikinci tur ("hala çok kamaştırıcı"): 0.77 -> 0.5 - parlama (bloom) çekirdeği daha sönük.
 const GLOW_GAIN_MAX := 0.5
+## GÜNDÜZ LOŞLUĞU (2026-11-19, kullanıcı: "gündüz vakti olan haritaların (zindan hariç) çok çok az loş olmasını ve özel efektlerdeki
+## parlaklık hissinin gündüz de minimal düzeyde hissedilebilmesini istiyorum") - PROTOTİP, kullanıcı onayı bekliyor: DAY_DIM_STRENGTH 0 =
+## kapalı (bugünkü görünüş birebir). Gündüzlüğe göre (gece 0, tam gündüz 1) ortam DAY_DIM_AMBIENT'e çekilir, yetenek/mermi ışıkları
+## DAY_LIGHT_GAIN / DAY_GLOW_GAIN kadar görünür; karakterin kendi ışığı gündüz yanmaz (player_light_k, hale/leke olmasın).
+## Not: açıkken tam gündüz de ekran renk geçişi çizilir (gece zaten çizilen tek tam ekran geçişi + 1/4 ışık haritası).
+const DAY_DIM_AMBIENT := Color(0.92, 0.92, 0.94)
+const DAY_LIGHT_GAIN := 0.5
+const DAY_GLOW_GAIN := 0.14
+## Gündüz eşiksiz efekt parlaklığı (atmosphere_grade.gdshader day_glow): eşikli parıltı zayıf ışıkta doğmadığı için.
+const DAY_ADD_GLOW := 0.35
+static var DAY_DIM_STRENGTH: float = 0.0
+
+
+## grade() sonucuna gündüz loşluğunu uygular (strength 0..1 = DAY_DIM_STRENGTH x harita izni; zindan biçimli haritada 0).
+## Loşluk miktarı strength'le ölçeklenir; efekt ışığı açıkken (strength > 0) gündüzlük kadar TAM - en hafif loşlukta da hissedilsin.
+static func apply_day_dim(g: Dictionary, strength: float) -> Dictionary:
+	var light_raw: float = clampf(float(g["light_gain"]) / LIGHT_STRENGTH, 0.0, 1.0)
+	var on: float = 1.0 if strength > 0.0 else 0.0
+	var day_k: float = (1.0 - light_raw) * on
+	var dim_k: float = day_k * clampf(strength, 0.0, 1.0)
+	g["player_light_k"] = 1.0 - day_k ## kapalıyken (strength 0) 1: karakter ışığı bugünkü gibi
+	g["day_glow"] = DAY_ADD_GLOW * day_k
+	if day_k <= 0.0:
+		return g
+	var white := Color(1.0, 1.0, 1.0)
+	var a: Color = (g["ambient"] as Color) * white.lerp(DAY_DIM_AMBIENT, dim_k)
+	g["ambient"] = Color(a.r, a.g, a.b, 1.0)
+	g["light_gain"] = maxf(float(g["light_gain"]), DAY_LIGHT_GAIN * day_k)
+	g["glow_gain"] = maxf(float(g["glow_gain"]), DAY_GLOW_GAIN * day_k)
+	return g
 
 
 static func wrap_time(t: float) -> float:

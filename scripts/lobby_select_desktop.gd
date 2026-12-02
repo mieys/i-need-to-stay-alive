@@ -20,12 +20,16 @@ signal leave_pressed
 
 const HT := preload("res://scripts/hud_theme.gd") ## tek arayüz paleti (stil rehberi, madde 403)
 const DK := preload("res://scripts/menu_dark_kit.gd")
+const TipHBox := preload("res://scripts/tip_hbox.gd")
+const TipButton := preload("res://scripts/tip_button.gd")
+const TipCenter := preload("res://scripts/tip_center.gd")
 const WC := preload("res://scripts/weapon_catalog.gd")
 const PC := preload("res://scripts/pet_catalog.gd")
 const SS := preload("res://scripts/spiritual_skills.gd")
 const MP := preload("res://scripts/meta_progress.gd")
 const LU := preload("res://scripts/menu_lobby_ui.gd")
 const PortraitFace := preload("res://scripts/portrait_face.gd") ## yüz + karaktere özel bulanık arka plan (madde 464/485)
+const RandomCharacter := preload("res://scripts/random_character.gd") ## ızgaranın başındaki "?" kartı
 const PetBadge := preload("res://scripts/pet_badge.gd") ## evcile özel bulanık arka plan (madde 585)
 ## Oyuncu kartındaki silah / evcil / ruhani yuva yüzü (madde 681): 64 = 32 px silah çizimi 2x; çerçeveyle 72 = portre boyu.
 const CARD_SLOT_PX := 64.0
@@ -121,8 +125,8 @@ var _card_face: float = 96.0
 var _tile: Vector2 = TILE
 var _fs_lab: int = DK.FS_LABEL
 var _fs_small: int = DK.FS_SMALL
-var _prev_k: int = 3
-var _prev_ground: float = 158.0
+## Vitrin önizlemesi: karakter kutuyu bu payla doldurur (menu_character_preview.gd fit_margin).
+const PREVIEW_MARGIN := 10.0
 
 
 func build() -> void:
@@ -519,7 +523,7 @@ func _player_card(pid: int, index: int) -> PanelContainer:
 	stripe.custom_minimum_size = Vector2(6, 0)
 	stripe.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	hb.add_child(stripe)
-	var cid: int = int(info.get("char_id", 1))
+	var cid: int = int(info.get("char_id", 1)) ## rastgele seçen: eksi / 0 -> "?" (random_character.gd)
 	hb.add_child(PortraitFace.framed_icon(cid, 72, 2.0))
 	var v := DK.v(6)
 	v.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -537,13 +541,11 @@ func _player_card(pid: int, index: int) -> PanelContainer:
 		cr.tooltip_text = "Host"
 		cr.mouse_filter = Control.MOUSE_FILTER_PASS
 		top.add_child(cr)
-	if me:
-		top.add_child(_me_tag())
 	if not solo:
 		top.add_child(_state_badge(bool(info.get("is_ready", false))))
 	v.add_child(top)
 	var bot := DK.h(6)
-	var cn := DK.lbl(str(Characters.get_def(cid).get("name", "")), DK.FS_LABEL, col)
+	var cn := DK.lbl(RandomCharacter.display_name(cid), DK.FS_LABEL, col)
 	cn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	cn.clip_text = true
 	cn.custom_minimum_size.x = 40
@@ -602,17 +604,6 @@ func _pending_card() -> PanelContainer:
 	hb.add_child(v)
 	card.add_child(hb)
 	return card
-
-
-func _me_tag() -> PanelContainer:
-	var p := DK.box(DK.C_ACCENT, Color(0, 0, 0, 0), 2, 0, 3)
-	var st = p.get_theme_stylebox("panel") ## PixelBox (madde 417)
-	st.content_margin_left = 8
-	st.content_margin_right = 8
-	var l := DK.lbl("SEN", DK.FS_LABEL, DK.C_ACCENT_TEXT)
-	l.add_theme_color_override("font_shadow_color", Color(0, 0, 0, 0))
-	p.add_child(l)
-	return p
 
 
 func _state_badge(is_ready: bool) -> HBoxContainer:
@@ -683,7 +674,8 @@ func _build_mid() -> void:
 	## sığmıyordu (37 px taşma) -> başlık satırının sağında.
 	var th := DK.h(12)
 	th.add_child(_open_count)
-	th.add_child(_details_button(DK.FS_LABEL, 34.0))
+	## 2026-11-17: AYRINTILI düğmesi masaüstünde kalktı - yetenek satırının üstüne gelince tam açıklama (kaydıran ipucu) çıkar.
+	## Dokunmatikte (_ph_fill_skills) imleç olmadığı için düğme + pencere durur.
 	mv.add_child(DK.title_bar("KARAKTERİNİ SEÇ", th))
 	var grid := GridContainer.new()
 	grid.columns = 5
@@ -692,6 +684,7 @@ func _build_mid() -> void:
 	var ids: Array = Characters.DEFS.keys()
 	ids.sort()
 	var open_n: int = 0
+	grid.add_child(_char_card(RandomCharacter.ID))
 	for id in ids:
 		## Yalnız sahip olunan karakterler listelenir; kilitliler Ruh Mağazası'nda görünür.
 		if not MP.is_unlocked(MP.CHAR, int(id)):
@@ -732,11 +725,13 @@ func _build_mid() -> void:
 
 
 func _char_card(id: int) -> Button:
-	var def: Dictionary = Characters.get_def(id)
+	var def: Dictionary = {"name": RandomCharacter.NAME} if RandomCharacter.is_random(id) else Characters.get_def(id)
 	var lk: bool = not MP.is_unlocked(MP.CHAR, id)
 	var b := Button.new()
 	b.custom_minimum_size = _card
 	b.tooltip_text = str(def.get("name", "")) + ("\n" + MP.lock_text(MP.CHAR, id) if lk else "")
+	if RandomCharacter.is_random(id):
+		b.tooltip_text = RandomCharacter.DESC
 	b.pressed.connect(func() -> void: character_picked.emit(id))
 	var single: bool = not _phone ## TEK KUTU yalnız masaüstü (madde 759)
 	var v := DK.v(CARD_NAME_GAP if single else 2)
@@ -854,21 +849,29 @@ func show_character(id: int, locked: bool) -> void:
 	var prev: int = _sel_char
 	_sel_char = id
 	_viewing_locked = locked
+	if id != prev:
+		_set_view = 0
 	if _cards.has(prev):
 		_style_card(prev)
 	if _cards.has(id):
 		_style_card(id)
-	var def: Dictionary = Characters.get_def(id)
-	_char_name.text = str(def.get("name", ""))
+	var rnd: bool = RandomCharacter.is_random(id) ## "?" kartı: stat / çubuk yok, vitrinde soru işareti
+	var def: Dictionary = {} if rnd else Characters.get_def(id)
+	_char_name.text = RandomCharacter.NAME if rnd else str(def.get("name", ""))
 	if _char_title:
 		_char_title.text = str(def.get("title_name", ""))
 		_char_title.visible = _char_title.text != ""
 	_fill_stats(id)
 	if _char_bars != null:
-		_char_bars.call("show_values", Characters.stat_bars(id))
+		_char_bars.visible = not rnd
+		if not rnd:
+			_char_bars.call("show_values", Characters.stat_bars(id))
 	_fill_skills(id)
 	if _preview:
-		_preview.call("setup", def, _prev_k, _prev_ground)
+		if rnd:
+			_preview.call("show_still", RandomCharacter.ICON)
+		else:
+			_preview.call("setup", def, 1, 0.0) ## ölçek + yer kutudan (fit_margin)
 	_refresh_loadout_header()
 	_refresh_start()
 	if solo:
@@ -892,6 +895,8 @@ func _fill_stats(id: int) -> void:
 	for c in _stats.get_children():
 		_stats.remove_child(c)
 		c.queue_free()
+	if RandomCharacter.is_random(id):
+		return
 	var bs: Dictionary = Characters.get_base_stats(id)
 	var rows: Array = [["max_health", "Can", str(int(bs.get("hp", 100)))], ["speed", "Hız", str(int(bs.get("speed", 252)))],
 			["damage", "Güç", str(int(bs.get("ap", 10)))]]
@@ -951,7 +956,11 @@ static func first_sentence(t: String, n: int = 150) -> String:
 ## ---------------------------------------------------------------- kısa / ayrıntılı yetenek açıklaması (madde 756)
 ## Orta paneldeki yetenek satırının açıklama satır sayısı (kısa metin; sığma: tests/test_skill_short_desc.gd).
 const SKILL_ROW_LINES := 2
+## Açıklamadaki bekleme notunun dil sözcükleri (skill_icon.gd'deki kalıpla aynı küme; yeni dil eklenince ikisine de yaz).
+const COOLDOWN_WORDS := "sn bekleme|s cooldown|s Abklingzeit|s de enfriamiento|s de recharge|s di ricarica|s de recarga|s odnowienia|с перезарядки|秒冷却" ## dil:yok (kalıp)
 var _details_ov: Control = null
+## Setli karakterde (Lyra, Characters.set_count) E/R satırlarının gösterdiği set (0 / 1); Q satırına tıklayınca değişir, karakter değişince 0.
+var _set_view: int = 0
 
 
 ## Kısa açıklama tek satırlık gösterime: tür öneki ("ULTİ:", "TEMEL (Q ile değişir):"), gömülü bekleme notu ve satır sonları atılır.
@@ -961,9 +970,17 @@ static func short_line(t: String) -> String:
 	## silinmiyor, Lyra satırı 2 satıra sığmıyordu). Parantezsiz Han önek (pasif adı "闪电速度：") korunur.
 	re.compile("^\\s*(?:\\p{Lu}+(?:\\s*\\([^)]*\\))?|\\p{Han}+\\s*\\([^)]*\\))\\s*[:：]\\s*")
 	var s: String = re.sub(t.strip_edges(), "")
-	re.compile("\\s*\\(\\d+(?:[.,]\\d+)?\\s*(?:sn bekleme|s cooldown|s Abklingzeit|s de enfriamiento|s de recharge|s di ricarica|s de recarga|s odnowienia|с перезарядки|秒冷却)\\)")
+	re.compile("\\s*\\(\\d+(?:[.,]\\d+)?\\s*(?:" + COOLDOWN_WORDS + ")\\)")
 	s = re.sub(s, "", true)
 	return s.replace("\n", " ").strip_edges()
+
+
+## Uzun metindeki "(4sn bekleme)" notunun içi ("4sn bekleme" / "4s cooldown" / "4秒冷却"); yoksa "". Setli satırın başlığında gösterilir.
+static func cooldown_note(t: String) -> String:
+	var re := RegEx.new()
+	re.compile("\\((\\d+(?:[.,]\\d+)?\\s*(?:" + COOLDOWN_WORDS + "))\\)")
+	var m: RegExMatch = re.search(t)
+	return m.get_string(1) if m != null else ""
 
 
 func _details_button(fs: int, hh: float) -> Button:
@@ -1055,10 +1072,22 @@ func _fill_skills(id: int) -> void:
 	for c in _skills.get_children():
 		_skills.remove_child(c)
 		c.queue_free()
+	if RandomCharacter.is_random(id):
+		var note: Label
+		if _phone:
+			note = PK.lbl(RandomCharacter.DESC, PK.FS_SMALL, DK.C_DIM)
+			note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		else:
+			note = DK.wrap(RandomCharacter.DESC, DK.FS_BODY, DK.C_DIM, MID.size.x - 32, 3)
+		note.name = "RandomNote"
+		_skills.add_child(note)
+		return
 	var d: Dictionary = Characters.get_def(id)
 	if _phone:
 		_ph_fill_skills(id, d)
 		return
+	var sets: int = Characters.set_count(d)
+	_set_view = clampi(_set_view, 0, maxi(sets - 1, 0))
 	for slot: Array in [["skill", "skill"], ["skill2", "skill2"], ["skill3", "skill3"], ["passive", ""]]:
 		var key: String = slot[0]
 		var nm: String = "Pasif" if key == "passive" else str(d.get(key + "_name", ""))
@@ -1067,7 +1096,36 @@ func _fill_skills(id: int) -> void:
 			continue
 		var badge: String = "P" if key == "passive" else GameManager.get_action_key_label(str(slot[1]))
 		var lvl: int = 0 if key == "passive" else Characters.skill_unlock_level(id, key)
+		if sets > 1 and key != "passive":
+			_skills.add_child(_set_skill_row(d, key, badge, lvl, sets))
+			continue
 		_skills.add_child(_skill_row(_tex(str(d.get(key + "_icon", ""))), badge, nm, desc, lvl, short_line(Characters.short_desc(d, key))))
+
+
+## Setli karakterde (Lyra) Q / E / R satırı. Q: tıklanınca E ve R öbür setin yeteneğini gösterir (başlıkta "Set 1/2 - Tıkla" etiketi, imleç el).
+## E / R: seçili setin TEK yeteneği - o setin adı + ikonu + kısa açıklaması, başlığın sağında bekleme süresi, ipucunda o yeteneğin tam metni.
+func _set_skill_row(d: Dictionary, key: String, badge: String, lvl: int, sets: int) -> HBoxContainer:
+	var long_all: String = Characters.long_desc(d, key)
+	if key == "skill":
+		return _skill_row(_tex(str(d.get("skill_icon", ""))), badge, str(d.get("skill_name", "")), long_all, lvl, short_line(Characters.short_desc(d, key)), {
+			"cd": cooldown_note(long_all), "chip": Loc.t("Set %d/%d - Tıkla") % [_set_view + 1, sets], "on_click": _toggle_set_view})
+	## Metin "BAŞLIK:\n1) ...\n2) ..." kalıbını korumuyorsa (çeviri) tam metne düşer - satır yine de doğru yeteneği anlatır.
+	var long_part: String = Characters.set_part(long_all, _set_view)
+	var short_part: String = Characters.set_part(Characters.short_desc(d, key), _set_view)
+	var long_txt: String = long_part if long_part != "" else long_all
+	var short_txt: String = short_part if short_part != "" else Characters.short_desc(d, key)
+	return _skill_row(_tex(Characters.set_slot_icon(d, key, _set_view)), badge, Characters.set_slot_name(d, key, _set_view), long_txt, lvl,
+		short_line(short_txt), {"cd": cooldown_note(long_txt)})
+
+
+## Q'ya tıklayınca: bir sonraki sete geç, satırları yeniden kur.
+func _toggle_set_view() -> void:
+	var n: int = Characters.set_count(Characters.get_def(_sel_char))
+	if n < 2:
+		return
+	_set_view = (_set_view + 1) % n
+	UISound.play_click()
+	_fill_skills(_sel_char)
 
 
 func _tex(path: String) -> Texture2D:
@@ -1083,8 +1141,11 @@ func _skill_frame(tex: Texture2D) -> CenterContainer:
 	return PortraitFace.wrap_framed(DK.icon(tex, SKILL_ICON), Vector2(SKILL_ICON, SKILL_ICON), 2.0)
 
 
-func _skill_row(tex: Texture2D, key: String, nm: String, desc: String, unlock_lvl: int, short: String = "") -> HBoxContainer:
+## extra (hepsi isteğe bağlı, setli karakter satırları): "cd" başlığın sağında bekleme süresi; "chip" başlığın sağında çerçeveli etiket;
+## "on_click" satıra sol tıkla çağrılır (imleç el, üstüne gelince ikon + etiket vurgulanır).
+func _skill_row(tex: Texture2D, key: String, nm: String, desc: String, unlock_lvl: int, short: String = "", extra: Dictionary = {}) -> HBoxContainer:
 	var hb := DK.h(SKILL_GAP)
+	hb.set_script(TipHBox) ## kaydıran ipucu (yerleşik ipucu uzun metni kaydırmaz)
 	hb.mouse_filter = Control.MOUSE_FILTER_PASS
 	hb.tooltip_text = "%s%s\n%s" % [nm, (Loc.t("  (%d. seviyede açılır)") % unlock_lvl) if unlock_lvl > 1 else "", desc]
 	var holder := Control.new()
@@ -1104,10 +1165,42 @@ func _skill_row(tex: Texture2D, key: String, nm: String, desc: String, unlock_lv
 	hb.add_child(holder)
 	var v := DK.v(0)
 	v.alignment = BoxContainer.ALIGNMENT_CENTER
-	v.add_child(DK.lbl(nm, DK.FS_BODY))
+	var cd: String = str(extra.get("cd", ""))
+	var chip_txt: String = str(extra.get("chip", ""))
+	var chip: PanelContainer = null
+	if cd == "" and chip_txt == "":
+		v.add_child(DK.lbl(nm, DK.FS_BODY))
+	else:
+		var th := DK.h(12)
+		var nl := DK.lbl(nm, DK.FS_BODY)
+		nl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		th.add_child(nl)
+		if cd != "":
+			th.add_child(DK.lbl(cd, DK.FS_LABEL, DK.C_DIM))
+		if chip_txt != "":
+			chip = DK.box(DK.C_INSET, DK.C_LINE_HI, 6, 2, 3)
+			chip.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+			chip.add_child(DK.lbl(chip_txt, DK.FS_SMALL, DK.C_ACCENT, HORIZONTAL_ALIGNMENT_CENTER))
+			th.add_child(chip)
+		v.add_child(th)
 	if desc != "":
 		v.add_child(DK.wrap(short if short != "" else first_sentence(desc), DK.FS_LABEL, DK.C_DIM, MID.size.x - 32 - SKILL_BOX - SKILL_GAP, SKILL_ROW_LINES))
 	hb.add_child(v)
+	var on_click: Callable = extra.get("on_click", Callable())
+	if on_click.is_valid():
+		hb.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
+		hb.gui_input.connect(func(e: InputEvent) -> void:
+			if e is InputEventMouseButton and (e as InputEventMouseButton).pressed and (e as InputEventMouseButton).button_index == MOUSE_BUTTON_LEFT:
+				hb.accept_event()
+				on_click.call())
+		hb.mouse_entered.connect(func() -> void:
+			fr.modulate = Color(1.3, 1.25, 1.1)
+			if chip != null:
+				chip.add_theme_stylebox_override("panel", DK.sb(DK.C_INSET, DK.C_ACCENT, 2, 3, 6.0)))
+		hb.mouse_exited.connect(func() -> void:
+			fr.modulate = Color.WHITE
+			if chip != null:
+				chip.add_theme_stylebox_override("panel", DK.sb(DK.C_INSET, DK.C_LINE_HI, 2, 3, 6.0)))
 	return hb
 
 
@@ -1122,6 +1215,7 @@ func _build_right() -> void:
 	sc.custom_minimum_size = Vector2(184, 184)
 	_preview = PreviewScript.new()
 	_preview.custom_minimum_size = Vector2(184, 184)
+	_preview.set("fit_margin", PREVIEW_MARGIN)
 	sc.add_child(_preview)
 	_preview.set("playing", true)
 	hv.add_child(sc)
@@ -1254,6 +1348,7 @@ func _kind_slot(kind: String, key: String, px: float, tip: String) -> Control:
 	var fs: Vector2 = face.custom_minimum_size if kind == "pet" and face.custom_minimum_size.x > 0.0 else Vector2(px, px)
 	var cc := PortraitFace.wrap_framed(face, fs, 1.0)
 	if tip != "":
+		cc.set_script(TipCenter)
 		cc.tooltip_text = tip
 		cc.mouse_filter = Control.MOUSE_FILTER_PASS
 	return cc
@@ -1412,6 +1507,7 @@ func _fill_tab() -> void:
 			continue ## sahip olunmayanlar burada gizli (Ruh Mağazası'nda görünür)
 		var on: bool = key == cur
 		var b := Button.new()
+		b.set_script(TipButton)
 		b.tooltip_text = _opt_tip(_tab, key) + ("\n" + MP.lock_text(_meta_kind(_tab), key) if lk else "")
 		if not _phone:
 			_single_tile(b, key, on)
@@ -1684,8 +1780,6 @@ func _build_phone() -> void:
 	_tile = Vector2(196, 232)
 	_fs_lab = 32
 	_fs_small = 32
-	_prev_k = 6
-	_prev_ground = 312.0
 	var root := Control.new()
 	root.name = "PhoneSelect"
 	root.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -1766,6 +1860,7 @@ func _ph_hero_page() -> Control:
 	var ids: Array = Characters.DEFS.keys()
 	ids.sort()
 	var open_n: int = 0
+	grid.add_child(_char_card(RandomCharacter.ID))
 	for id in ids:
 		if not MP.is_unlocked(MP.CHAR, int(id)):
 			continue
@@ -1871,6 +1966,7 @@ func _ph_build_detail(det: VBoxContainer) -> void:
 	sc.custom_minimum_size = Vector2(0, 340)
 	_preview = PreviewScript.new()
 	_preview.custom_minimum_size = Vector2(0, 340)
+	_preview.set("fit_margin", PREVIEW_MARGIN)
 	sc.add_child(_preview)
 	_preview.set("playing", true)
 	det.add_child(sc)

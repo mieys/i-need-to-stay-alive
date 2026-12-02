@@ -20,7 +20,7 @@ class CountingSpawner extends "res://scripts/enemy_spawner.gd":
 	func _any_living_player_outdoors() -> bool:
 		return true
 
-	func _spawn_regular_enemy() -> void:
+	func _process_waves(_delta: float) -> void:
 		pass
 
 	func _check_tier_announcement() -> void:

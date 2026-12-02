@@ -109,7 +109,7 @@ func test_slots_swapped_and_base_nerfs() -> void:
 	p._activate_skill()
 	## Madde 533: önce 2 sn odak - henüz görünmez değil, yavaşça soluyor, ekran kararmaya başlıyor.
 	assert(p.skill_state == "active" and not p.is_invisible, "Q önce odaklanır (henüz görünmez değil)")
-	assert(is_equal_approx(p.skill_timer, 6.0 + p.ASSASIN_INVIS_FOCUS_TIME), "aktif süre = odak + 6 sn: %s" % p.skill_timer)
+	assert(is_equal_approx(p.skill_timer, 16.0 + p.ASSASIN_INVIS_FOCUS_TIME), "aktif süre = odak + 16 sn (madde 774): %s" % p.skill_timer)
 	p._process_assasin_invis_focus(1.0)
 	assert(p.modulate.a < 0.9 and p.modulate.a > p.SKILL_INVIS_ALPHA, "odak ortasında yarı solmuş: %s" % p.modulate.a)
 	assert(not p.is_invisible and is_equal_approx(p.stealth_vision_amount(), 0.5), "odak ortası: görünmez değil, karartma yarı")
@@ -118,11 +118,27 @@ func test_slots_swapped_and_base_nerfs() -> void:
 	assert(is_equal_approx(p.modulate.a, p.SKILL_INVIS_ALPHA) and is_equal_approx(p.stealth_vision_amount(), 1.0), "görünmez: tam soluk + tam karartma")
 	assert(p.skill2_state == "ready", "Q (Gölge Adımı), E yuvasını (hamle) etkilememeli")
 	assert(is_equal_approx(p.damage_bonus, ap0), "Gölge Adımı temelde saldırı gücü vermemeli (%s -> %s)" % [ap0, p.damage_bonus])
-	assert(is_equal_approx(float(p._skill_timing_for(30)["duration"]), 6.0), "görünmezlik temel 6 sn")
+	## Madde 771: görünmezken kalkan saniyede maksimumun %1'i erir; doğal yenilenme / birikim / dışarıdan kalkan dolduramaz.
+	p.item_shield_hp = p.item_shield_max * 0.5
+	p.item_shield_regen_delay = 0.0
+	var sh0: float = p.item_shield_hp
+	p._process_item_shield(2.0)
+	p._process_shield_regen_tick(1.0)
+	assert(is_equal_approx(p.item_shield_hp, sh0), "görünmezken kalkan yenilenmemeli: %s -> %s" % [sh0, p.item_shield_hp])
+	p._process_assasin_invis_shield_drain(1.0)
+	var sh1: float = sh0 - p.item_shield_max * 0.01
+	assert(is_equal_approx(p.item_shield_hp, sh1), "görünmezken 1 sn'de kalkan %%1 erimeli: %s -> %s" % [sh0, p.item_shield_hp])
+	p.heal_shield(50.0)
+	assert(is_equal_approx(p.item_shield_hp, sh1), "görünmezken dışarıdan kalkan gelmemeli: %s" % p.item_shield_hp)
+	assert(is_equal_approx(float(p._skill_timing_for(30)["duration"]), 16.0), "görünmezlik temel 16 sn (madde 774)")
 	assert(is_equal_approx(float(p._skill_timing_for(30)["cooldown"]), 60.0), "görünmezlik bekleme 60 sn")
 	_expire_q(p)
 	assert(not p.is_invisible and p.skill_state == "cooldown", "Q süresi dolunca görünmezlik kapanmalı, bekleme başlamalı")
 	assert(is_equal_approx(p.modulate.a, 1.0) and p.stealth_vision_amount() == 0.0, "bitince tam görünür, karartma kapalı")
+	var sh2: float = p.item_shield_hp
+	p._process_assasin_invis_shield_drain(2.0)
+	p.heal_shield(5.0)
+	assert(p.item_shield_hp > sh2, "görünmezlik bitince erime durur, kalkan yeniden dolabilir: %s -> %s" % [sh2, p.item_shield_hp])
 	## BUG DÜZELTMESİ: bitişteki eski "collision_mask |= 4" oyuncuyu yaratıklarla kalıcı çarpıştırıyordu.
 	assert(p.collision_mask == 0, "Gölge Adımı yaratık fizik katmanını açmamalı: mask=%d" % p.collision_mask)
 	## R temposu saldırı hızından bağımsız (kartsız ~0.22 sn), "Hızlanan Hücum" ile bağlanır.
@@ -166,26 +182,52 @@ func test_real_key_presses() -> void:
 
 # ------------------------------------------------------------------ Q (Gölge Adımı)
 
-func test_q_evolutions_duration_ap_shield_speed() -> void:
+func test_q_evolutions_duration_ap_speed() -> void:
 	var p := _make_player()
-	for id in ["assasin_q1", "assasin_q2", "assasin_q3", "assasin_q4"]:
+	## assasin_q3 (Kesintisiz Uzmanlık) ayrı testte: görünmezken pasifin +%15 hızını açık tutar, Sessiz Adımlar ölçümünü bozardı.
+	for id in ["assasin_q1", "assasin_q2", "assasin_q4"]:
 		p.apply_skill_evolution(id, true)
-	assert(is_equal_approx(float(p._skill_timing_for(30)["duration"]), 8.0), "Uzun Gölge: 6 + 2 sn")
+	assert(is_equal_approx(float(p._skill_timing_for(30)["duration"]), 22.0), "Uzun Gölge: 16 + 6 sn (madde 774)")
 	var cd0: float = float(p.SKILL_TIMING[30]["cooldown"])
 	assert(is_equal_approx(float(p._skill_timing_for(30)["cooldown"]), cd0), "Uzun Gölge bekleme süresine dokunmaz")
-	p.item_shield_regen_delay = 3.0
 	var ap0: float = p.damage_bonus
 	var speed0: float = p.get_effective_move_speed()
 	p._activate_skill()
 	_finish_focus(p)
 	assert(is_equal_approx(p.damage_bonus, ap0 * 1.25), "Pusu: +%%25 saldırı gücü (%s -> %s)" % [ap0, p.damage_bonus])
-	assert(p.item_shield_regen_delay <= 0.0 and p.item_shield_ability_slow_timer <= 0.0,
-		"Gölge Nefesi: kalkan bekleme / yavaşlama sıfırlanmalı (%s / %s)" % [p.item_shield_regen_delay, p.item_shield_ability_slow_timer])
+	p._assasin_passive_timer = 0.0 ## Q pasifi de tetikler (+%15 hız, madde 770) - burada yalnız evrimin +%20'si ölçülür
 	assert(is_equal_approx(p.get_effective_move_speed(), speed0 * 1.2), "Sessiz Adımlar: görünmezken +%%20 hız")
 	assert(is_instance_valid(p._assasin_empower_fx), "Pusu parıltısı açık olmalı")
 	_expire_q(p)
 	assert(is_equal_approx(p.damage_bonus, ap0), "Pusu bitince saldırı gücü geri düşmeli")
 	assert(is_equal_approx(p.get_effective_move_speed(), speed0), "görünmezlik bitince hız normale dönmeli")
+	_cleanup()
+
+
+## "Kesintisiz Uzmanlık" (assasin_q3, madde 775; eski Gölge Nefesi): görünmez olduğun sürece Bıçak Uzmanlığı açık, Gölge Yankısı görseli
+## görünmezlik boyunca sürer, bitince solma payına iner. Evrim yokken görünmezlik pasifi uzatmaz.
+func test_q3_keeps_the_passive_on_while_invisible() -> void:
+	var p := _make_player()
+	p.apply_skill_evolution("assasin_q3", true)
+	p._activate_skill()
+	_finish_focus(p)
+	p._assasin_passive_timer = 0.0 ## Q'nun kendi 3 sn'lik tetiği bitmiş say
+	assert(p.assasin_passive_active() and is_equal_approx(p.assasin_passive_crit_bonus(), 0.30) and p.is_ghost_now(),
+		"görünmezken pasif açık (kritik + birimlerden geçme)")
+	var fx: Node = p.get_node_or_null("AssasinPassiveFx")
+	assert(fx != null and float(fx.call("time_left")) > 15.0, "görsel görünmezlik boyunca sürmeli: %s" % [fx.call("time_left") if fx else -1.0])
+	p._assasin_passive_on_skill_used() ## arada E/R kullanımı görseli 3 sn'ye KISALTMAMALI
+	assert(float(fx.call("time_left")) > 15.0, "yeniden tetik görseli kısaltmamalı: %s" % fx.call("time_left"))
+	p._assasin_passive_timer = 0.0
+	_expire_q(p)
+	assert(not p.assasin_passive_active(), "görünmezlik bitince pasif kapanır (sayaç da bitmişse)")
+	assert(float(fx.call("time_left")) <= 0.61, "görsel solma payına inmeli: %s" % fx.call("time_left"))
+	_cleanup()
+	var q := _make_player()
+	q._activate_skill()
+	_finish_focus(q)
+	q._assasin_passive_timer = 0.0
+	assert(not q.assasin_passive_active(), "evrim yokken görünmezlik pasifi açık tutmaz")
 	_cleanup()
 
 

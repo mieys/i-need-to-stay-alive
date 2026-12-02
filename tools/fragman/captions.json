@@ -1,0 +1,79 @@
+{
+  "source": "C:\\Users\\perva\\Desktop\\editlenecek fragman.mov",
+  "output": "C:\\Users\\perva\\Desktop\\Potpourri_trailer.mp4",
+  "fade_in": 0.8,
+  "fade_out": 1.2,
+  "captions": [
+    {
+      "start": 7,
+      "end": 10,
+      "text": "Plan your strategy",
+      "size": 7,
+      "pos": "serbest",
+      "x": 960,
+      "y": 903
+    },
+    {
+      "start": 16,
+      "end": 20,
+      "text": "Team up with other pariahs",
+      "size": 6,
+      "pos": "alt"
+    },
+    {
+      "start": 23.2,
+      "end": 31.1,
+      "text": "Pick from *13 pariahs*",
+      "size": 6,
+      "pos": "alt"
+    },
+    {
+      "start": 30,
+      "end": 38,
+      "text": "21 weapons, each with its own skill",
+      "size": 6,
+      "pos": "alt"
+    },
+    {
+      "start": 50.4,
+      "end": 56.2,
+      "text": "Snow, desert, swamps and dungeons",
+      "size": 6,
+      "pos": "alt"
+    },
+    {
+      "start": 63.3,
+      "end": 67.1,
+      "text": "You may die...",
+      "size": 6,
+      "pos": "alt"
+    },
+    {
+      "start": 68.2,
+      "end": 71.2,
+      "text": "...but you have second chances",
+      "size": 5,
+      "pos": "alt"
+    }
+  ],
+  "end_card": {
+    "enabled": true,
+    "duration": 4.5,
+    "line1": "Wishlist *on Steam*",
+    "line2": "Coming Q1 2027",
+    "tagline": "A blend of beautiful art",
+    "size0": 3
+  },
+  "cuts": [
+    {
+      "start": 20.3,
+      "end": 23.7
+    },
+    {
+      "start": 29,
+      "end": 47.4
+    }
+  ],
+  "zooms": [],
+  "remove_cursor": true
+}

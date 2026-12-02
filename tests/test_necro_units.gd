@@ -108,3 +108,42 @@ func _foot_local_via_main(vis: Node2D) -> float:
 	if m is Node:
 		(m as Node).free()
 	return r
+
+
+## 2026-11-19 (kullanıcı: "Morgana'nın yaratıkları diğer oyuncularda tick tick, anlık donup devam ediyor"): kopya birlik paketler
+## ARASINDA da (ölü hesaplama) son bilinen hızla akmalı, hedefe varıp durmamalı; kaster durunca (idle paketi) hemen durmalı;
+## çok uzak konum (ışınlanma) anında yerine gitmeli. Zaman sentetik: _net_last_ms geriye çekilir, gerçek bekleme yok.
+func test_network_visual_keeps_moving_between_packets() -> void:
+	var unit: Node2D = (load("res://scenes/necro_warrior.tscn") as PackedScene).instantiate()
+	add_child(unit)
+	unit.mark_as_network_visual()
+	var walk_code: int = unit._net_code() # idle kodu; walk = +10 * indeks farkı
+	var ukey: int = maxi(0, unit.NET_UNITS.find(unit.unit_key))
+	var walk_row: int = (walk_code % 10) + 10 * unit.NET_ANIMS.find("walk") + 100 * ukey
+	var idle_row: int = (walk_code % 10) + 100 * ukey
+	unit.update_network_pet_state(Vector2(0, 0), false, walk_row)
+	unit._net_last_ms = Time.get_ticks_msec() - 200
+	unit.update_network_pet_state(Vector2(20, 0), false, walk_row) ## 0,2 sn'de 20 px = 100 px/sn
+	assert(unit._net_velocity.x > 40.0, "yürürken hız çıkarılmalı: %s" % unit._net_velocity)
+	## Paket gelmezken 0,3 sn ilerle: hedefe (20) varıp durmak yerine ötesine akmalı.
+	for i in 18:
+		unit._process_network_visual(1.0 / 60.0)
+	assert(unit.global_position.x > 20.0, "paketler arası akmalı (hedefe varıp durmamalı): x=%.1f" % unit.global_position.x)
+	## Ardışık karelerde sürekli hareket (dur-kalk yok): her karede ilerlemeli.
+	var prev: float = unit.global_position.x
+	for i in 6:
+		unit._process_network_visual(1.0 / 60.0)
+		assert(unit.global_position.x > prev, "her karede ilerlemeli (kare %d)" % i)
+		prev = unit.global_position.x
+	## Kaster durdu (idle paketi): hız hemen sıfır, kopya aşmadan yerine oturur.
+	unit._net_last_ms = Time.get_ticks_msec() - 200
+	unit.update_network_pet_state(Vector2(26, 0), false, idle_row)
+	assert(unit._net_velocity == Vector2.ZERO, "idle paketi hızı sıfırlamalı: %s" % unit._net_velocity)
+	for i in 60:
+		unit._process_network_visual(1.0 / 60.0)
+	assert(absf(unit.global_position.x - 26.0) < 1.5, "durunca hedefe oturmalı: x=%.1f" % unit.global_position.x)
+	## Uzak konum: kayma değil, anında.
+	unit.update_network_pet_state(Vector2(600, 0), false, idle_row)
+	unit._process_network_visual(1.0 / 60.0)
+	assert(unit.global_position.distance_to(Vector2(600, 0)) < 1.0, "uzak konuma anında geçmeli: %s" % unit.global_position)
+	unit.queue_free()

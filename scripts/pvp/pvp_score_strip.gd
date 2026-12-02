@@ -13,6 +13,8 @@ const FONT: Font = preload("res://assets/fonts/m5x7.ttf")
 const NUM_FONT: Font = preload("res://assets/fonts/PixeloidSans-Bold.ttf")
 
 const TOP_Y := 6.0
+## Ayrıntı tablosu tuşu: TAB'ın üstündeki tuş (TR klavyede é / "). TAB artık Mana Kalkanı (madde 842).
+const BOARD_KEY := KEY_QUOTELEFT
 const FS := 32
 const NUM_FS := 18
 
@@ -51,7 +53,7 @@ class Strip extends Control:
 			x += _width(part) + GAP2
 
 
-## TAB'a basılı tutunca açılan ayrıntı tablosu: iki takımın oyuncuları, öldürme / ölme sayıları (madde 617). Kendi takım üstte.
+## BOARD_KEY'e basılı tutunca açılan ayrıntı tablosu: iki takımın oyuncuları, öldürme / ölme sayıları (madde 617). Kendi takım üstte.
 class Board extends Control:
 	var rows: Array = [] ## [{"left": String, "right": String, "color": Color, "head": bool}]
 	var well: StyleBox = null
@@ -122,7 +124,7 @@ func _update() -> void:
 func _process(delta: float) -> void:
 	if _board == null:
 		return
-	var want: bool = Input.is_physical_key_pressed(KEY_TAB)
+	var want: bool = Input.is_physical_key_pressed(BOARD_KEY)
 	if want != _board.visible:
 		_board.visible = want
 		_board_t = 0.0

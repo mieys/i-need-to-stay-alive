@@ -2,7 +2,9 @@
 
 Çalıştır:  python tools/gen_app_icon.py [varyant] [çıktı_klasörü]      (sonra Godot `--headless --import`, sonra export)
 
-GÜNCEL İKON (2026-11-10, madde 488): varyant "alacakaranlik" (varsayılan) = Büyücü Kız / Alacakaranlık, prototip v12
+GÜNCEL İKON (2026-11-18): varyant "sade" (varsayılan) = güncel (mavi saçlı) Büyücü Kız büstü, ARKAPLANSIZ ve çerçevesiz
+(kullanıcı: "arkaplanı olmasını istemiyorum sadece büyücü kız olsun"; prototipte A büst / B tam boy, A seçildi). Ayrıntı: `art_sade`.
+Önceki ikon (2026-11-10, madde 488): varyant "alacakaranlik" = Büyücü Kız / Alacakaranlık, prototip v12
 (tools/proto_20261108/app_ikon/: v7 C kırpımı -> v9 C2 ince + yumuşak gök zemini -> v12 9x). Büyük resim doğrudan 256 px
 ekran pikselinde kurulur, küçük boylar ondan yumuşak küçültülür. Ayrıntı: `art_dusk`.
 Eski Hadime çayırı ikonu `python tools/gen_app_icon.py cayir` ile birebir geri gelir.
@@ -276,6 +278,19 @@ def dusk_star_contacts():
     return bad
 
 
+SADE_BUST = (12, 2, 36, 27)     # 24x25: şapka ucu dahil, yüz ortada, alt kenar göğüs hizasında kesik
+SADE_S = 10                     # sanat pikseli = 10 ekran px (240x250)
+
+
+def art_sade():
+    """256x256 arkaplansız ikon: güncel büyücü portresinden büst, 10x nearest, yatay ortalı, kesik alt kenar ikonun altında."""
+    bust = Image.open(DUSK_PORTRAIT).convert('RGBA').crop(SADE_BUST)
+    big = bust.resize((bust.width * SADE_S, bust.height * SADE_S), Image.NEAREST)
+    img = Image.new('RGBA', (DUSK_SIZE, DUSK_SIZE), (0, 0, 0, 0))
+    img.alpha_composite(big, ((DUSK_SIZE - big.width) // 2, DUSK_SIZE - big.height))
+    return img
+
+
 def at_size(a, size):
     """`size` px'lik kare: en büyük tam sayı ölçek, ortalanmış. Tam sayı ölçek kareyi yeterince doldurmuyorsa (ör. 26 px
     sanat 48 px'te 1x kalırdı) ya da hiç sığmıyorsa büyük hâlden yumuşak küçültme - sadece 16..48 px'lik minik boylar."""
@@ -289,7 +304,7 @@ def at_size(a, size):
 
 
 def build(variant, outdir):
-    a = art_dusk() if variant == 'alacakaranlik' else art(variant)
+    a = art_sade() if variant == 'sade' else art_dusk() if variant == 'alacakaranlik' else art(variant)
     sizes = [256, 128, 64, 48, 32, 24, 16]
     frames = [at_size(a, s) for s in sizes]
     png = os.path.join(outdir, 'app_icon.png')
@@ -300,7 +315,7 @@ def build(variant, outdir):
 
 
 if __name__ == '__main__':
-    variant = sys.argv[1] if len(sys.argv) > 1 else 'alacakaranlik'
+    variant = sys.argv[1] if len(sys.argv) > 1 else 'sade'
     outdir = sys.argv[2] if len(sys.argv) > 2 else os.path.join(ROOT, 'assets')
     print(*build(variant, outdir))
     if variant == 'alacakaranlik':

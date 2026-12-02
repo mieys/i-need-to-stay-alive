@@ -205,7 +205,8 @@ const MAX_PLAYERS := 8
 ## Host devri: kabul edilen herkes şifreyi bilir (room_password = girdiği şifre) - yeni host aynı ayarlarla kurar, diğerleri aynı
 ## şifreyle otomatik doğrulanır.
 const ROOM_MIN_PLAYERS := 2
-const LOBBY_PROTOCOL := "lobi-42" ## (2026-11-15: lobi-41 -> lobi-42: eski asist yolu silindi - "grant_kill_gold" ve "_rpc_report_support" RPC'leri yok, eski exe RPC listesi uyuşmaz.) (2026-11-13: lobi-40 -> lobi-41, madde 652: yeni silah anahtarı "makineli" - eski exe kuklada sahnesini bulamaz. 2026-11-12: lobi-39 -> lobi-40, madde 625: Toplayıcı ruhanisi - yeni "request_toplayici_pull" / "request_toplayici_cancel" / "sync_toplayici_pull" / "sync_toplayici_cancel", eski exe RPC listesi uyuşmaz.) (2026-11-12: lobi-38 -> lobi-39, madde 617: 2v2 PvP tamamlandı - PvpNet yeni "_rpc_report_death" / "_rpc_score" / "_rpc_match_end" / "_rpc_boss_buff", "_rpc_cc" yeni "slow" türü, takım başına XP (sync_team_xp yalnız kendi takımına), teslim oylaması takım içi; eski exe RPC listesi uyuşmaz.) (2026-11-12: lobi-37 -> lobi-38, madde 620: dünya haritası OYLAMASI - yeni "_rpc_cast_world_map_vote" (eş host'a oyunu yollar) / "_rpc_world_map_votes" (host herkese oy listesi + süre) / "_rpc_world_map_vote_result" (kazanan), eski exe RPC listesi uyuşmaz.) (2026-11-12: lobi-36 -> lobi-37, madde 615: PvP hasarı - PvpNet yeni "_rpc_hit" / "_rpc_cc" (rakip oyuncuya hasar / kontrol, kurban doğrular), eski exe RPC listesi uyuşmaz.) (2026-11-12: lobi-35 -> lobi-36, madde 613: kimlik doğrulayıcı - "_rpc_register_uid" 3. argüman (kanıt), "_rpc_migration_roster" 4. argüman (doğrulayıcılar); eski exe imzası uyuşmaz.) (2026-11-12: lobi-34 -> lobi-35, madde 608: PvpNet yeni "_rpc_request_team" (2v2 seçim ekranında oyuncu takım seçer, host doğrular, "_rpc_state" yayınlar); lobi-33 -> lobi-34, madde 607: PvPvE modu - NetworkManager altında yeni "PvpNet" düğümü (_rpc_state / _rpc_bases / _rpc_request_bases), eski exe düğümü bilmez.) (2026-11-12: lobi-32 -> lobi-33, madde 607: dünya haritası seçim ekranı - host "_rpc_world_map" RPC'si (açık/seçim) yollar, eski exe bilmez; harita artık OYUNU BAŞLAT'tan sonra seçilir.) (2026-11-12: lobi-31 -> lobi-32, madde 605: harita anahtarı - host "broadcast_boss_keys" RPC'si yollar, eski exe bilmez (RPC düğüm yolu uyuşmaz); anahtar kaydı her oyuncunun kendi makinesinde.) (2026-11-11: lobi-30 -> lobi-31, madde 591: Çakram özelliği Seken Çelik - uzak çakram kopyası "bounce_left"/"net_pid" alır ve kasterin "chakram_leg" mesajıyla seker, final kopyası "chakram_mill" - eski exe sekmeyi göstermez, çakram kopyası düşmanda döner.) (2026-11-10: lobi-29 -> lobi-30, madde 551: Gökkuşağı Asası "rbeam_update" yeni "sp" (finalde ışık saçılmasının merkezi) + "rbeam_start" "ln" (gönderiliş) + "rbeam_stop" kuklada incelerek söner - eski exe finalde saçılmayı göstermez, eski ve yeni exe farklı menzil/hasar görür.) (2026-11-10: lobi-28 -> lobi-29, madde 550: Ateş Asası püskürtmesi yeni sayfa adları "flame_shower_*" + sprite verisinde "under" - eski exe sayfayı bulamaz, başkasının alevini hiç göstermez.) (2026-11-09: lobi-27 -> lobi-28, madde 543: "Dükkan" ruhani yeteneği silindi - eski exe "dukkan" seçip "spirit_cancel"/FxSpiritDukkan gönderir, yeni exe tanımaz.) (2026-11-09: lobi-26 -> lobi-27, madde 540: teslim oylaması RPC'leri `_rpc_*surrender*` - eski exe bilmez.) (2026-11-09: lobi-25 -> lobi-26, madde 516: Vampir Yarasa Formu geçişi "vampir_fx" kind "bat_in"/"bat_out" (eski "puff" kalktı) - eski exe yeni türü tanımaz, geçiş efektini hiç göstermez) (2026-11-09: lobi-24 -> lobi-25, madde 509: yeni evciller Minik Cadı + Hayalet - broadcast_slime / broadcast_hayalet RPCleri, durum anlık görüntüsünde "psz" - eski exe RPC listesi uyuşmaz) (2026-11-08: lobi-23 -> lobi-24, madde 499: altın hediyesi duyurusu _rpc_announce_gold_gift (herkesin sohbetinde satır) - eski exe RPC listesi uyuşmaz) (2026-11-08: lobi-22 -> lobi-23, madde 496: 4 yeni görev + vurulabilen görev hedefi RPC'leri broadcast_world_event_target_state / _dead / request_world_event_target_damage, zindan haritalarında görevler - eski exe RPC listesi uyuşmaz) (2026-11-08: lobi-21 -> lobi-22, madde 463: ana haritada DungeonManager düğümü yok, derin orman / zindan kalktı) (2026-11-07: lobi-20 -> lobi-21, Taşkın Hisar KÖPRÜ KOLU: DungeonManager._rpc_req_lever (kol gruptaki parmaklıkları indirir) + Lağım Ağı GAZ FIÇISI: _rpc_req_barrel / _rpc_barrel, _rpc_full_state 4. argüman (fıçılar) - eski exe RPC listesi uyuşmaz, madde 449); (2026-11-07: lobi-19 -> lobi-20, yeni silah Pompalı Tüfek "pompali" + request_enemy_damage 5. argüman (sep: saçma hasar sayıları ayrı) + "damage_number" "sep" alanı - eski exe silahı tanımaz, madde 448); (2026-11-07: lobi-18 -> lobi-19, HARİTA SEÇİMİ: _rpc_start_game / _rpc_join_in_progress_game harita kimliği argümanı + LAN ilanına 9. alan (harita) - eski exe RPC imzası uyuşmaz, madde 444); (2026-11-06: lobi-17 -> lobi-18, level pazarı ayrı ekran: _rpc_extend_level_up_countdown (pazarın kendi süresi) - eski exe RPC listesi uyuşmaz, madde 432); (2026-11-06: lobi-16 -> lobi-17, lobi seçimlerine evcil hayvan: _rpc_sync_player_loadout üçüncü argüman "pet" - eski exe 2 argümanla çağırır, RPC reddedilir); (2026-11-06: lobi-15 -> lobi-16, ağ gecikmesi düzeltmesi: güvenilir RPC'ler ayrı aktarım kanallarında (CH_*), oyuncu durum paketi delta (main.gd _rpc_player_state), yaratık senkron kaydında değişmeyen can/kalkan atlanır (enemy_sync_codec FLAG_NO_HP), bağlantı kalitesi ping/pong RPC'leri - eski exe ile kanal/RPC listesi uyuşmaz, madde 419); (2026-10-23: lobi-14 -> lobi-15, yaratık yeteneği "bone" (İskelet Kemik Atışı) dünya efekti - eski exe tanımaz, görünmez kemikten hasar alırdı, madde 368); (2026-10-21: lobi-13 -> lobi-14, Oakley yetenek evrimleri: "oakley_revive" oyuncu efekti + "oakley_tree" süre/alan verisi + bee_poison RPC param2 (Salgın Zehir) - eski exe tanımaz, madde 348); (2026-10-20: lobi-12 -> lobi-13, yeni silah Kalkan "kalkan" + "kalkan_*" darbe verisi - eski exe silahı tanımaz, madde 338); (2026-10-19: lobi-11 -> lobi-12, yeni silah Gökkuşağı Asası "gokkusagi" + "rbeam_*" oyuncu efektleri - eski exe silahı/ışını tanımaz, madde 306); (lobi-10 -> lobi-11, Yıldırım Asası vuruş sesi: "beam_hit" oyuncu efekti - eski exe tanımaz, tikleri sessiz duyar, madde 294); lobi-10: (2026-10-19: lobi-9 -> lobi-10, saklanma çalılığı: request_brush_reveal RPC'si + "brush_search_*"/"brush_alert" yaratık efektleri, madde 283); lobi-9: (2026-10-19: lobi-8 -> lobi-9, broadcast_enemy_projectile'a mermi stili argümanı - lich Ruh Alevi, madde 280); lobi-8: (2026-10-15: lobi-7 -> lobi-8, asist sistemi: destek bildirimi RPC'si + grant_kill_gold imzası); lobi-7: (2026-10-15: lobi-6 -> lobi-7, yaratık altını yere düşmez: grant_kill_gold RPC'si - eski exe bu RPC'yi tanımaz); lobi-6: (2026-10-14: lobi-5 -> lobi-6, kalkan orbu düşmesi - eski exe "shield_orb" türünü tanımaz, orbu göremez); lobi-5: (2026-10-14: lobi-4 -> lobi-5, host menüye dönerken istemci balans kayıtlarını toplama RPC'leri); lobi-4: (2026-10-13: lobi-3 -> lobi-4, debug uyarısı RPC; önce lobi-2 -> lobi-3, Cadı/Peri/Necro değişiklikleri; eski exe'li oyuncu host'a girmesin) eski sürümle (doğrulamasız) karışmasın: farklıysa host reddeder
+## lobi-44 (madde 872): geri katılım / host devri RPC'leri yaşam durumunu da taşır (_rpc_receive_rejoin_snapshot, _rpc_migration_roster).
+const LOBBY_PROTOCOL := "lobi-44"## (2026-12-01: lobi-42 -> lobi-43, rastgele karakter kartı: "?" seçenin char_id'si EKSİ gider ve oyun başlarken açılır - eski exe açmaz, o oyuncuyu Talon sanır.) (2026-11-15: lobi-41 -> lobi-42: eski asist yolu silindi - "grant_kill_gold" ve "_rpc_report_support" RPC'leri yok, eski exe RPC listesi uyuşmaz.) (2026-11-13: lobi-40 -> lobi-41, madde 652: yeni silah anahtarı "makineli" - eski exe kuklada sahnesini bulamaz. 2026-11-12: lobi-39 -> lobi-40, madde 625: Toplayıcı ruhanisi - yeni "request_toplayici_pull" / "request_toplayici_cancel" / "sync_toplayici_pull" / "sync_toplayici_cancel", eski exe RPC listesi uyuşmaz.) (2026-11-12: lobi-38 -> lobi-39, madde 617: 2v2 PvP tamamlandı - PvpNet yeni "_rpc_report_death" / "_rpc_score" / "_rpc_match_end" / "_rpc_boss_buff", "_rpc_cc" yeni "slow" türü, takım başına XP (sync_team_xp yalnız kendi takımına), teslim oylaması takım içi; eski exe RPC listesi uyuşmaz.) (2026-11-12: lobi-37 -> lobi-38, madde 620: dünya haritası OYLAMASI - yeni "_rpc_cast_world_map_vote" (eş host'a oyunu yollar) / "_rpc_world_map_votes" (host herkese oy listesi + süre) / "_rpc_world_map_vote_result" (kazanan), eski exe RPC listesi uyuşmaz.) (2026-11-12: lobi-36 -> lobi-37, madde 615: PvP hasarı - PvpNet yeni "_rpc_hit" / "_rpc_cc" (rakip oyuncuya hasar / kontrol, kurban doğrular), eski exe RPC listesi uyuşmaz.) (2026-11-12: lobi-35 -> lobi-36, madde 613: kimlik doğrulayıcı - "_rpc_register_uid" 3. argüman (kanıt), "_rpc_migration_roster" 4. argüman (doğrulayıcılar); eski exe imzası uyuşmaz.) (2026-11-12: lobi-34 -> lobi-35, madde 608: PvpNet yeni "_rpc_request_team" (2v2 seçim ekranında oyuncu takım seçer, host doğrular, "_rpc_state" yayınlar); lobi-33 -> lobi-34, madde 607: PvPvE modu - NetworkManager altında yeni "PvpNet" düğümü (_rpc_state / _rpc_bases / _rpc_request_bases), eski exe düğümü bilmez.) (2026-11-12: lobi-32 -> lobi-33, madde 607: dünya haritası seçim ekranı - host "_rpc_world_map" RPC'si (açık/seçim) yollar, eski exe bilmez; harita artık OYUNU BAŞLAT'tan sonra seçilir.) (2026-11-12: lobi-31 -> lobi-32, madde 605: harita anahtarı - host "broadcast_boss_keys" RPC'si yollar, eski exe bilmez (RPC düğüm yolu uyuşmaz); anahtar kaydı her oyuncunun kendi makinesinde.) (2026-11-11: lobi-30 -> lobi-31, madde 591: Çakram özelliği Seken Çelik - uzak çakram kopyası "bounce_left"/"net_pid" alır ve kasterin "chakram_leg" mesajıyla seker, final kopyası "chakram_mill" - eski exe sekmeyi göstermez, çakram kopyası düşmanda döner.) (2026-11-10: lobi-29 -> lobi-30, madde 551: Gökkuşağı Asası "rbeam_update" yeni "sp" (finalde ışık saçılmasının merkezi) + "rbeam_start" "ln" (gönderiliş) + "rbeam_stop" kuklada incelerek söner - eski exe finalde saçılmayı göstermez, eski ve yeni exe farklı menzil/hasar görür.) (2026-11-10: lobi-28 -> lobi-29, madde 550: Ateş Asası püskürtmesi yeni sayfa adları "flame_shower_*" + sprite verisinde "under" - eski exe sayfayı bulamaz, başkasının alevini hiç göstermez.) (2026-11-09: lobi-27 -> lobi-28, madde 543: "Dükkan" ruhani yeteneği silindi - eski exe "dukkan" seçip "spirit_cancel"/FxSpiritDukkan gönderir, yeni exe tanımaz.) (2026-11-09: lobi-26 -> lobi-27, madde 540: teslim oylaması RPC'leri `_rpc_*surrender*` - eski exe bilmez.) (2026-11-09: lobi-25 -> lobi-26, madde 516: Vampir Yarasa Formu geçişi "vampir_fx" kind "bat_in"/"bat_out" (eski "puff" kalktı) - eski exe yeni türü tanımaz, geçiş efektini hiç göstermez) (2026-11-09: lobi-24 -> lobi-25, madde 509: yeni evciller Minik Cadı + Hayalet - broadcast_slime / broadcast_hayalet RPCleri, durum anlık görüntüsünde "psz" - eski exe RPC listesi uyuşmaz) (2026-11-08: lobi-23 -> lobi-24, madde 499: altın hediyesi duyurusu _rpc_announce_gold_gift (herkesin sohbetinde satır) - eski exe RPC listesi uyuşmaz) (2026-11-08: lobi-22 -> lobi-23, madde 496: 4 yeni görev + vurulabilen görev hedefi RPC'leri broadcast_world_event_target_state / _dead / request_world_event_target_damage, zindan haritalarında görevler - eski exe RPC listesi uyuşmaz) (2026-11-08: lobi-21 -> lobi-22, madde 463: ana haritada DungeonManager düğümü yok, derin orman / zindan kalktı) (2026-11-07: lobi-20 -> lobi-21, Taşkın Hisar KÖPRÜ KOLU: DungeonManager._rpc_req_lever (kol gruptaki parmaklıkları indirir) + Lağım Ağı GAZ FIÇISI: _rpc_req_barrel / _rpc_barrel, _rpc_full_state 4. argüman (fıçılar) - eski exe RPC listesi uyuşmaz, madde 449); (2026-11-07: lobi-19 -> lobi-20, yeni silah Pompalı Tüfek "pompali" + request_enemy_damage 5. argüman (sep: saçma hasar sayıları ayrı) + "damage_number" "sep" alanı - eski exe silahı tanımaz, madde 448); (2026-11-07: lobi-18 -> lobi-19, HARİTA SEÇİMİ: _rpc_start_game / _rpc_join_in_progress_game harita kimliği argümanı + LAN ilanına 9. alan (harita) - eski exe RPC imzası uyuşmaz, madde 444); (2026-11-06: lobi-17 -> lobi-18, level pazarı ayrı ekran: _rpc_extend_level_up_countdown (pazarın kendi süresi) - eski exe RPC listesi uyuşmaz, madde 432); (2026-11-06: lobi-16 -> lobi-17, lobi seçimlerine evcil hayvan: _rpc_sync_player_loadout üçüncü argüman "pet" - eski exe 2 argümanla çağırır, RPC reddedilir); (2026-11-06: lobi-15 -> lobi-16, ağ gecikmesi düzeltmesi: güvenilir RPC'ler ayrı aktarım kanallarında (CH_*), oyuncu durum paketi delta (main.gd _rpc_player_state), yaratık senkron kaydında değişmeyen can/kalkan atlanır (enemy_sync_codec FLAG_NO_HP), bağlantı kalitesi ping/pong RPC'leri - eski exe ile kanal/RPC listesi uyuşmaz, madde 419); (2026-10-23: lobi-14 -> lobi-15, yaratık yeteneği "bone" (İskelet Kemik Atışı) dünya efekti - eski exe tanımaz, görünmez kemikten hasar alırdı, madde 368); (2026-10-21: lobi-13 -> lobi-14, Oakley yetenek evrimleri: "oakley_revive" oyuncu efekti + "oakley_tree" süre/alan verisi + bee_poison RPC param2 (Salgın Zehir) - eski exe tanımaz, madde 348); (2026-10-20: lobi-12 -> lobi-13, yeni silah Kalkan "kalkan" + "kalkan_*" darbe verisi - eski exe silahı tanımaz, madde 338); (2026-10-19: lobi-11 -> lobi-12, yeni silah Gökkuşağı Asası "gokkusagi" + "rbeam_*" oyuncu efektleri - eski exe silahı/ışını tanımaz, madde 306); (lobi-10 -> lobi-11, Yıldırım Asası vuruş sesi: "beam_hit" oyuncu efekti - eski exe tanımaz, tikleri sessiz duyar, madde 294); lobi-10: (2026-10-19: lobi-9 -> lobi-10, saklanma çalılığı: request_brush_reveal RPC'si + "brush_search_*"/"brush_alert" yaratık efektleri, madde 283); lobi-9: (2026-10-19: lobi-8 -> lobi-9, broadcast_enemy_projectile'a mermi stili argümanı - lich Ruh Alevi, madde 280); lobi-8: (2026-10-15: lobi-7 -> lobi-8, asist sistemi: destek bildirimi RPC'si + grant_kill_gold imzası); lobi-7: (2026-10-15: lobi-6 -> lobi-7, yaratık altını yere düşmez: grant_kill_gold RPC'si - eski exe bu RPC'yi tanımaz); lobi-6: (2026-10-14: lobi-5 -> lobi-6, kalkan orbu düşmesi - eski exe "shield_orb" türünü tanımaz, orbu göremez); lobi-5: (2026-10-14: lobi-4 -> lobi-5, host menüye dönerken istemci balans kayıtlarını toplama RPC'leri); lobi-4: (2026-10-13: lobi-3 -> lobi-4, debug uyarısı RPC; önce lobi-2 -> lobi-3, Cadı/Peri/Necro değişiklikleri; eski exe'li oyuncu host'a girmesin) eski sürümle (doğrulamasız) karışmasın: farklıysa host reddeder
 const AUTH_TIMEOUT_MS := 10000 ## host: bu sürede doğrulanmayanı atar; istemci: bu sürede kabul gelmezse vazgeçer
 
 ## AKTARIM KANALLARI (madde 419, ağ gecikmesi düzeltmesi; analiz madde 349): güvenilir (reliable) paketler kanal başına SIRALI gelir -
@@ -1019,6 +1020,7 @@ func _clear_peer_state() -> void:
 	_ready_roster = []
 	_ready_roster_known = false
 	_rejoin_snapshots.clear()
+	_clear_life_states()
 	_join_blocked_by_game = false
 	_denied_by_game = false
 	_pending_rejoin = {}
@@ -1353,6 +1355,7 @@ func _reset_for_restart_lobby() -> void:
 	_game_peers.clear()
 	_main_ready_peers.clear()
 	_rejoin_snapshots.clear()
+	_clear_life_states()
 	_join_blocked_by_game = false
 	## Önceki oyundan kalma "biri hâlâ sandık/level/dükkan ekranında" bekleme durumları yeni oyuna sızmasın.
 	chest_busy_peers.clear()
@@ -1923,6 +1926,7 @@ func _on_peer_connected(peer_id: int) -> void:
 func _on_peer_disconnected(peer_id: int) -> void:
 	_net_log("peer_disconnected: %d (oyun peer'i: %s)" % [peer_id, str(_game_peers.has(peer_id))])
 	_link.forget(peer_id)
+	_stash_leaver_life(peer_id) ## madde 872: aşağıdaki silmelerden ve kukla kaldırılmadan ÖNCE
 	_admitted.erase(peer_id)
 	_auth_nonce.erase(peer_id)
 	var was_game_peer: bool = _game_peers.erase(peer_id)
@@ -2800,6 +2804,8 @@ func report_self_alive_again() -> void:
 func _check_all_players_dead() -> void:
 	if not is_host or GameManager.is_game_over or lobby_players.is_empty():
 		return
+	if _is_awaiting_return():
+		return ## host devri: yaşayan oyuncular henüz geri bağlanmadı (madde 872)
 	if GameModeScript.is_pvp(): ## 2v2: oyun herkes ölünce değil, bir takımın TÜM oyuncuları kalıcı ölünce biter (madde 617)
 		var net: Node = get_node_or_null("PvpNet")
 		if net != null:
@@ -3739,7 +3745,7 @@ func broadcast_enemy_vfx(network_id: int, vfx_type: String, extra_data: Dictiona
 ## Generic player VFX broadcast: muzzle flash, skill burst/ring, hit impacts, etc.
 ## vfx_type: "muzzle_flash", "skill_burst", "skill_ring", "hitscan_impact", "melee_hit",
 ## "skill_scene", "beam_start", "beam_stop", "beam_update", "paladin_barrier_flash",
-## "shield_hit_flash", "oakley_bee_sting" (pos = sokulan yaratığın konumu, bkz. fx_oakley_bee_guard.gd),
+## "shield_hit_flash",
 ## "hadime_fx" (Suriyeli Hadime Q laneti: kind "curse" pos = kitap, to/net_id = hedef - bkz. hadime_math.gd spawn_fx;
 ## E Kara Delik oyun etkisi taşıdığı için AYRI ve reliable: broadcast_hadime_black_hole),
 ## "teleport_snap" (pos = kaster kuklasının anında sıçrayacağı nokta - Assasin "Gölge Kopyası" ışınlanması)
@@ -3881,7 +3887,7 @@ func broadcast_oakley_vine_state(player_id: int, instance_id: String, pos: Vecto
 		rp._update_vine_visual_state(instance_id, pos, target_pos, has_target)
 
 
-## Corvina birlik efektleri (ok / ateş sütunu / diriltme) - bkz. "necro_fx" dalı.
+## Morgana birlik efektleri (ok / ateş sütunu / diriltme) - bkz. "necro_fx" dalı.
 const NecroFxScript := preload("res://scripts/necro_fx.gd")
 
 
@@ -3901,7 +3907,7 @@ const RELIABLE_PLAYER_VFX := {
 	"cadi_fx": true, ## Cadı Q bulutu + biniş dumanı - kaybolursa diğer ekranda bulut eksik/erken söner (0,3-1,2 sn'de bir, trafik önemsiz)
 	"cadi_throw": true, ## Cadı R şişesi - kaybolursa alan/patlama diğer oyuncularda hiç görünmez (8 sn'de bir, trafik önemsiz)
 	"assasin_blink": true, ## Assasin R cast/dönüş patlaması - ulti başına 2 (sıçrayış/kesik "assasin_fx" saniyede ~9, güvenilmez kalır)
-	"assasin_passive": true, ## Assasin pasifi (Bıçak Uzmanlığı) tetiklenmesi - yetenek başına bir kez; kaybolursa 3 sn'lik dış hat hiç görünmez
+	"assasin_passive": true, ## Assasin pasifi (Bıçak Uzmanlığı) tetiklenmesi - yetenek başına bir kez; kaybolursa 3 sn'lik gölge kopyaları hiç görünmez
 	"oakley_tree": true, ## Oakley R Hayat Ağacı dikimi - ulti başına bir kez; kaybolursa ağaç diğer oyuncularda hiç çıkmaz
 	"oakley_tree_root": true, ## Hayat Ağacı kök dalgası (2 sn'de bir, 3 hedef) - kaybolursa yer altı izi eksik kalır
 	"oakley_revive": true, ## Kadim Diriliş (Oakley R finali, madde 348) - ağaç başına bir kez; kaybolursa dost ayağa kalkmaz
@@ -4041,14 +4047,6 @@ func broadcast_player_vfx(player_id: int, vfx_type: String, pos: Vector2, extra_
 					impact_fx.call("setup", float(extra_data.get("radius", 80.0)), Color(extra_data.get("color", Color.WHITE)))
 			if AllyFxDensity.is_personal_scene(scene_path): ## golem darbesi/meteor/halka gibi tablo dışı etkiler tam kalır
 				AllyFxDensity.soften(impact_fx, rp)
-		## Oakley Arı Sürüsü (ikinci tasarım, fx_oakley_bee_guard.gd): kasterin arısı bu noktadaki yaratığa daldı -
-		## kuklanın üstündeki kozmetik sürüden bir arı aynı noktaya dalıp sokma efektini oynatır (hasar VERMEZ - zehir/itme sadece
-		## kasterin kopyasında; burada da uygulansa host-yetkili enemy.gd'de yük katlanırdı).
-		"oakley_bee_sting":
-			for child in rp.get_children():
-				if child is OakleyBeeGuard and not child.is_queued_for_deletion():
-					child.remote_sting(pos)
-					break
 		## Oakley'in Çiçek yeteneği - bkz. player.gd _try_oakley_flower/
 		## scripts/oakley_flower.gd. chain_lightning/arcane_skull_bounce ile
 		## AYNI desen: uzak istemcide gerçek Oakley referansı olmadığı için
@@ -4092,7 +4090,7 @@ func broadcast_player_vfx(player_id: int, vfx_type: String, pos: Vector2, extra_
 			if chain_fx.has_method("setup_positions"):
 				chain_fx.setup_positions(Vector2(extra_data.get("from_pos", pos)), pos)
 			AllyFxDensity.soften(chain_fx, rp)
-		## Corvina birlik efektleri (kit 2026-11-16, bkz. necro_fx.gd): t = "arrow" (pos = çıkış, to = nişan, g = hayalet ok), "fire"
+		## Morgana birlik efektleri (kit 2026-11-16, bkz. necro_fx.gd): t = "arrow" (pos = çıkış, to = nişan, g = hayalet ok), "fire"
 		## (Kemik Büyücüsü ateş sütunu, pos = hedef), "reborn" (diriltme oku). Kozmetik: hasar kasterin istemcisinden gelir. Güvenilmez
 		## kanal (ok saniyede birkaç kez; kaybolan tek ok fark edilmez).
 		"necro_fx":
@@ -4270,6 +4268,9 @@ func broadcast_player_vfx(player_id: int, vfx_type: String, pos: Vector2, extra_
 				var mfx: Node = rp.get_node_or_null("ManaShieldFx")
 				if mfx and mfx.has_method("hit"):
 					mfx.hit(flash_angle, bool(extra_data.get("broke", false)))
+				var ob: Variant = rp.get("overhead_bar")
+				if ob is Node and is_instance_valid(ob) and (ob as Node).has_method("guard_hit"):
+					(ob as Node).call("guard_hit") ## koruma konturu parlaması (madde 869)
 			elif rp.shield_visual and rp.shield_visual.has_method("flash"):
 				rp.shield_visual.flash(flash_angle)
 		## Vampir Çocuk pixel FX'i (bkz. vampir_math.gd spawn_fx / vampir_fx.gd): kind = "hit" (vuruş
@@ -4337,6 +4338,13 @@ func broadcast_player_vfx(player_id: int, vfx_type: String, pos: Vector2, extra_
 					revive_me.call("receive_oakley_revive")
 		"oakley_tree_root":
 			OakleyTree.spawn_root_visuals(get_tree().current_scene, pos, PackedVector2Array(extra_data.get("to", PackedVector2Array())))
+		## Oakley Q sürü hücumu (2026-12-01, fx_oakley_bee_guard.gd): kukladaki sürünün AYNI arıları aynı yaratığa dalar (pos = yaratık,
+		## "b" = arı sıraları, "e" = yaratığın ağ kimliği). Kozmetik - zehir/itme kasterden host'a gider. Güvenilmez (saniyede birkaç).
+		"oakley_bee_charge":
+			var bee_target: Node = find_enemy_by_net_id(int(extra_data.get("e", 0)))
+			for c in rp.get_children():
+				if c is OakleyBeeGuard and not c.is_queued_for_deletion():
+					(c as OakleyBeeGuard).remote_charge(PackedInt32Array(extra_data.get("b", PackedInt32Array())), bee_target, pos)
 		"cadi_throw":
 			CadiMathScript.spawn_bottle(get_tree().current_scene, clampi(int(extra_data.get("potion", 0)), 0, CadiMathScript.POTION_COUNT - 1), pos,
 					Vector2(extra_data.get("to", pos)), Callable(), {
@@ -4359,9 +4367,14 @@ func broadcast_player_vfx(player_id: int, vfx_type: String, pos: Vector2, extra_
 						bool(extra_data.get("flip", false)), int(extra_data.get("snd", 0)), true)
 		"assasin_blink":
 			AssasinUltFxScript.spawn_blink(get_tree().current_scene, pos, bool(extra_data.get("vanish", true)))
-		##  "assasin_passive" t = garantili kritik süresi: kuklada tetiklenme parlaması + kırmızı dış hat (assasin_passive_fx.gd)
+		##  "assasin_passive" t = pasif süresi: kuklada "Gölge Yankısı" kırmızı silüet kopyaları (assasin_passive_fx.gd, madde 770)
+		##  "cap" true: görseli en fazla t sn'ye indir (Kesintisiz Uzmanlık görünmezliği bitince, madde 775); t en çok 30 (Uzun Gölge 22 sn)
 		"assasin_passive":
-			AssasinUltFxScript.trigger_passive(rp, clampf(float(extra_data.get("t", 3.0)), 0.1, 6.0))
+			var asa_t: float = clampf(float(extra_data.get("t", 3.0)), 0.1, 30.0)
+			if bool(extra_data.get("cap", false)):
+				AssasinUltFxScript.cap_passive(rp, asa_t)
+			else:
+				AssasinUltFxScript.trigger_passive(rp, asa_t)
 		## Suriyeli Hadime (bkz. hadime_math.gd spawn_fx - yerel oyuncu AYNI fonksiyonu çağırır, iki taraf sapamaz).
 		## Kozmetik: hasar/kalkan emme sadece kasterin kendi kopyasında (on_land burada yok).
 		"hadime_fx":
@@ -4559,24 +4572,25 @@ func open_chest_for_peer(chest_tier: int) -> void:
 ## (herkesin payı kendisine doğru uçar)". İkisi de SADECE host'ta çalışır (gerçek drop host'ta yaşar, bkz. chest_drop.gd/
 ## gold_drop.gd) - tek oyunculuda hiçbir şey değişmez.
 ##
-## Katılımcılar: host'un yerel oyuncusu + tüm uzak oyuncular; kalıcı olarak ölmüş (is_dead) olanlar dışarıda
-## (ödülü kullanamazlar). [{"peer_id": int, "node": Node}]
+## Katılımcılar: host'un yerel oyuncusu + tüm uzak oyuncular; ölü (is_dead) olanlar varsayılan olarak dışarıda (destek
+## sayacı). ALTIN, SİLAH PARÇACIĞI ve SANDIK (sıra + elit) paylaşımları include_dead = true geçer (madde 840, kullanıcı: ölen oyuncular da bu paylaşımlardan
+## faydalansın). [{"peer_id": int, "node": Node}]
 ## 2v2 PvP (madde 617): `for_peer` verilirse yalnız o oyuncunun TAKIMI (sandık sırası / elit sandık / boss altını / takım payı kendi takımına gider,
 ## rakip takım paylaşıma girmez). Co-op'ta ya da for_peer 0 iken hepsi (eski davranış).
-func get_reward_participants(for_peer: int = 0) -> Array:
-	var all: Array = _all_reward_participants()
+func get_reward_participants(for_peer: int = 0, include_dead: bool = false) -> Array:
+	var all: Array = _all_reward_participants(include_dead)
 	if for_peer <= 0 or not GameModeScript.is_pvp():
 		return all
 	return all.filter(func(e: Dictionary) -> bool: return TeamsScript.is_ally(int(e["peer_id"]), for_peer))
 
 
-func _all_reward_participants() -> Array:
+func _all_reward_participants(include_dead: bool = false) -> Array:
 	var out: Array = []
 	var local_p: Node = get_tree().get_first_node_in_group("player")
-	if local_p and is_instance_valid(local_p) and local_p.get("is_dead") != true:
+	if local_p and is_instance_valid(local_p) and (include_dead or local_p.get("is_dead") != true):
 		out.append({"peer_id": multiplayer.get_unique_id() if multiplayer.has_multiplayer_peer() else 1, "node": local_p})
 	for rp: Node in get_tree().get_nodes_in_group("remote_players"):
-		if not is_instance_valid(rp) or rp.get("is_dead") == true or not ("peer_id" in rp) or int(rp.peer_id) <= 0:
+		if not is_instance_valid(rp) or (not include_dead and rp.get("is_dead") == true) or not ("peer_id" in rp) or int(rp.peer_id) <= 0:
 			continue
 		out.append({"peer_id": int(rp.peer_id), "node": rp})
 	return out
@@ -4585,8 +4599,8 @@ func _all_reward_participants() -> Array:
 ## Normal sandığı SIRAYLA bir oyuncuya verir. Kullanıcı isteği (2026-10-07): "oyundaki normal sandıklar sırayla oyunculara
 ## verilecek. bir oyuncu normal sandığı aldığında sıra onda değilse sandık grup penceresinden o kişinin barına gidecek" -
 ## eski kurallar kalktı: 2026-09-24 "sandığı alan kişiye gider" ve 2026-09-21 "rastgele birine (1/N)". Sıra peer id'ye göre
-## küçükten büyüğe döner (host = 1 önce), son sandığı alandan sonraki yaşayan oyuncu alır (_chest_turn_last_peer); biri
-## ölürse/ayrılırsa atlanır, yeni katılan peer id'sine göre sıraya girer. Sandığı yerden alan (picker) sıradaki değilse
+## küçükten büyüğe döner (host = 1 önce), son sandığı alandan sonraki oyuncu alır (_chest_turn_last_peer; ölüler de
+## sırada, madde 840); ayrılan atlanır, yeni katılan peer id'sine göre sıraya girer. Sandığı yerden alan (picker) sıradaki değilse
 ## herkesin ekranında bir sandık onun çubuğundan sıradakinin çubuğuna uçar (chest_pass_fx.gd). Elit sandık bundan ETKİLENMEZ
 ## (host_award_elite_chest herkese birer tane verir, sıra ilerlemez).
 ## Döner: kazanan peer id (0 = kimse yok, çağıran kendi yerel yoluna düşer). Kazanan host'sa yerel kuyruğa eklenir,
@@ -4598,7 +4612,7 @@ var _chest_turn_last_peer: int = 0 ## host: sandığı en son alan peer (0 = hen
 func host_award_chest(chest_tier: int, picker_peer_id: int = 0) -> int:
 	if not is_host:
 		return 0
-	var participants: Array = get_reward_participants(picker_peer_id)
+	var participants: Array = get_reward_participants(picker_peer_id, true) ## ölüler de sırada (madde 840)
 	if participants.is_empty():
 		return 0
 	var candidate_ids: Array = []
@@ -4635,12 +4649,12 @@ static func next_chest_turn(peer_ids: Array, last_peer_id: int) -> int:
 
 
 ## SİLAH PARÇACIĞI paylaşımı (kullanıcı isteği 2026-10-08: "bu silah parçacıkları oyunculara eşit miktarda gidecek, biri 5 tane alırsa 5 tane
-## herkese"): toplayan kim olursa olsun yaşayan HER katılımcıya aynı miktar gider - BÖLÜNMEZ (boss altını / sandık altın payının aksine).
+## herkese"): toplayan kim olursa olsun HER katılımcıya (ölüler dahil, madde 840) aynı miktar gider - BÖLÜNMEZ (boss altını / sandık altın payının aksine).
 ## Host kendi sayacına ekler, uzak oyunculara grant_weapon_shards RPC'si. Döner: ödül verilen oyuncu sayısı (0 = kimse yok).
 func host_award_weapon_shards(amount: int) -> int:
 	if not is_host or amount <= 0:
 		return 0
-	var participants: Array = get_reward_participants()
+	var participants: Array = get_reward_participants(0, true)
 	var local_id: int = multiplayer.get_unique_id() if multiplayer.has_multiplayer_peer() else 1
 	for p: Dictionary in participants:
 		var pid: int = int(p["peer_id"])
@@ -4677,14 +4691,14 @@ func show_weapon_shard_text(amount: int) -> void:
 
 
 ## Elit sandık (kullanıcı isteği 2026-09-25: "normal sandıklar tek oyuncuya gider elit sandıklar ise paylaşılır"):
-## toplayan kim olursa olsun yaşayan HER katılımcıya birer elit sandık (açılınca epik eşya kartı, bkz. main.gd
+## toplayan kim olursa olsun ölüler dahil HER katılımcıya birer elit sandık (açılınca epik eşya kartı, bkz. main.gd
 ## _show_elite_chest; 2026-10-07'ye kadar efsun ekranıydı). Normal sandık sırası (_chest_turn_last_peer) ilerlemez. Host kendi kuyruğuna
 ## ekler, uzak oyunculara open_elite_chest_for_peer. Herkesin ekranında kendi oyuncusunun üstünde duyuru.
 ## Döner: sandık verilen oyuncu sayısı (0 = kimse yok, çağıran kendi yerel yoluna düşer).
 func host_award_elite_chest(picker_peer_id: int = 0) -> int:
 	if not is_host:
 		return 0
-	var participants: Array = get_reward_participants(picker_peer_id)
+	var participants: Array = get_reward_participants(picker_peer_id, true) ## ölüler de alır (madde 840)
 	var local_id: int = multiplayer.get_unique_id() if multiplayer.has_multiplayer_peer() else 1
 	for p: Dictionary in participants:
 		var pid: int = int(p["peer_id"])
@@ -4718,7 +4732,7 @@ func _rpc_announce_elite_chest(picker_id: int) -> void:
 	if not _from_host():
 		return
 	var local_p: Node = get_tree().get_first_node_in_group("player")
-	if local_p == null or not (local_p is Node2D) or local_p.get("is_dead") == true:
+	if local_p == null or not (local_p is Node2D):
 		return
 	var local_id: int = multiplayer.get_unique_id() if multiplayer.has_multiplayer_peer() else 0
 	var text: String = "+1 ELİT SANDIK" if picker_id == local_id or picker_id <= 0 else Loc.t("+1 ELİT SANDIK (%s)") % get_player_names([picker_id])
@@ -4818,7 +4832,7 @@ func host_share_boss_gold(amount: int, from_pos: Vector2, picker: Node) -> bool:
 	var picker_id: int = local_id
 	if picker != null and is_instance_valid(picker) and not picker.is_in_group("player") and "peer_id" in picker:
 		picker_id = int(picker.peer_id)
-	var participants: Array = get_reward_participants(picker_id)
+	var participants: Array = get_reward_participants(picker_id, true) ## ölüler de pay alır (madde 840)
 	if participants.size() <= 1:
 		return false
 	var peer_ids: Array = []
@@ -4844,8 +4858,8 @@ func host_share_boss_gold(amount: int, from_pos: Vector2, picker: Node) -> bool:
 
 
 ## SIRADAN YARATIK ALTINI TAKIM PAYLAŞIMI (2026-11-15, kullanıcı: "öldüremeyenler fazla altın kasamıyor" + "toplayana azcık daha fazla versin";
-## oran kill_gold.gd PICKER_SHARE_WEIGHT / split_shares). Host: yerden toplanan altını (gold_drop.gd, drop_merge.gd credit_gold) canlı
-## katılımcılara böler. Döner: TOPLAYANIN payı - çağıran onu eskisi gibi hemen verir (yerel KillGold.credit, uzak collect_gold). Diğerlerinin
+## oran kill_gold.gd PICKER_SHARE_WEIGHT / split_shares). Host: yerden toplanan altını (gold_drop.gd, drop_merge.gd credit_gold) tüm
+## katılımcılara (ölüler dahil, madde 840) böler. Döner: TOPLAYANIN payı - çağıran onu eskisi gibi hemen verir (yerel KillGold.credit, uzak collect_gold). Diğerlerinin
 ## payı _team_gold_pending'de birikir ve TEAM_GOLD_FLUSH_INTERVAL'de bir oyuncu başına TEK RPC ile gider (mıknatısla 40 altın birden
 ## toplanınca 160 RPC + 160 uçan para olmasın). Paylaşılacak kimse yoksa (host değil, tek katılımcı, toplayan katılımcı değil) amount aynen döner.
 ## 2v2'de yalnız toplayanın takımı bölüşür (get_reward_participants).
@@ -4863,7 +4877,7 @@ func host_split_creature_gold(amount: int, from_pos: Vector2, picker: Node) -> i
 	if picker != null and is_instance_valid(picker) and not picker.is_in_group("player") and "peer_id" in picker:
 		picker_id = int(picker.peer_id)
 	var peer_ids: Array = []
-	for p: Dictionary in get_reward_participants(picker_id):
+	for p: Dictionary in get_reward_participants(picker_id, true):
 		peer_ids.append(int(p["peer_id"]))
 	if peer_ids.size() <= 1 or not peer_ids.has(picker_id):
 		return amount
@@ -5594,7 +5608,7 @@ func announce_meta_revive_bonus() -> void:
 	if not is_multiplayer_active:
 		return
 	var bonus: int = GameManager.max_revives - GameManager.MetaUpgradesScript.BASE_REVIVES
-	if bonus <= 0:
+	if bonus == 0: ## eksi de bildirilir: Ruh Ağacı "Ölümsüz İrade" -1 dirilme (madde 888)
 		return
 	if is_host:
 		_host_apply_meta_revive_bonus(multiplayer.get_unique_id(), bonus)
@@ -5610,12 +5624,17 @@ func request_meta_revive_bonus(bonus: int) -> void:
 
 
 func _host_apply_meta_revive_bonus(peer_id: int, bonus: int) -> void:
+	## Üst sınır: Ruh Ağacı Dirilme Hakkı + Hadime'nin özel statı (madde 677); alt sınır: Ölümsüz İrade'nin -1'i (madde 888).
+	var extra: int = clampi(bonus, -int(GameManager.MetaUpgradesScript.fx_value("olumsuz_irade", "revive")),
+			int(GameManager.MetaUpgradesScript.max_bonus("revive")) + Characters.SIGNATURE_MAX_REVIVES)
+	if extra == 0:
+		return
+	var cap: int = GameManager.MetaUpgradesScript.BASE_REVIVES + extra
 	if GameManager.peer_revives.has(peer_id):
+		## Kaydı olan (kalp harcamış / geri katılan) oyuncunun kalbi doldurulmaz, yalnız yenilenme tavanı hatırlanır (madde 872).
+		GameManager._revive_peak[peer_id] = maxi(int(GameManager._revive_peak.get(peer_id, 0)), cap)
 		return
-	var extra: int = clampi(bonus, 0, GameManager.MetaUpgradesScript.max_level("revive") + Characters.SIGNATURE_MAX_REVIVES) ## + Hadime'nin özel statı (madde 677)
-	if extra <= 0:
-		return
-	sync_revive_consumed.rpc(peer_id, GameManager.MetaUpgradesScript.BASE_REVIVES + extra)
+	sync_revive_consumed.rpc(peer_id, cap)
 
 
 @rpc("any_peer", "reliable")
@@ -5949,6 +5968,20 @@ func update_world_map_vote_timer(delta: float) -> void:
 			world_map_vote_finished.emit(world_map_vote_winner)
 
 
+const RandomCharacterScript := preload("res://scripts/random_character.gd")
+
+
+## Oyun başlarken (HER eşte, aynı lobby_players verisiyle): "?" seçenlerin eksi kimliği gerçek karaktere döner. local_char_id de döner
+## (host devri / geri katılım onu kullanır).
+func _resolve_random_characters() -> void:
+	for pid in lobby_players:
+		var info: Dictionary = lobby_players[pid]
+		if int(info.get("char_id", 1)) < 0:
+			info["char_id"] = RandomCharacterScript.resolve(int(info["char_id"]))
+	if local_char_id < 0:
+		local_char_id = RandomCharacterScript.resolve(local_char_id)
+
+
 ## map_id (madde 444): host'un seçtiği harita - herkes yüklemeden önce kendi GameManager.selected_map'ine yazar (Main onu yükler).
 @rpc("any_peer", "call_local", "reliable")
 func _rpc_start_game(map_id: String = "ana") -> void:
@@ -5968,16 +6001,15 @@ func _rpc_start_game(map_id: String = "ana") -> void:
 	## başlatılıp lobiye dönünce lobby_menu _ready bayat world_map_open ile oylama ekranını tekrar açıp karakter seçimini kapatıyordu).
 	world_map_open = false
 	_world_map_reset_votes()
+	_resolve_random_characters()
 	GameManager.reset()
 	GameManager.selected_map = map_id if MapProfilesScript.has_profile(map_id) else MapProfilesScript.DEFAULT_ID
 	# Set local player selected character from our lobby info
 	var my_id: int = multiplayer.get_unique_id() if multiplayer.has_multiplayer_peer() else 0
 	if lobby_players.has(my_id):
-		GameManager.selected_char_id = lobby_players[my_id]["char_id"]
+		GameManager.set_run_character(lobby_players[my_id]["char_id"])
 	else:
-		GameManager.selected_char_id = local_char_id
-	var def: Dictionary = Characters.get_def(GameManager.selected_char_id)
-	GameManager.selected_character = def.get("skill", 1)
+		GameManager.set_run_character(local_char_id)
 
 	## Yükleme ekranı senkronizasyonu - bkz. yukarıdaki _loading_done notu.
 	## Burada temizlemek (sahne değişiminden hemen önce, TÜM peer'lerde bu
@@ -5985,6 +6017,7 @@ func _rpc_start_game(map_id: String = "ana") -> void:
 	## getiriyor: bir peer "yüklemem bitti" RPC'sini ancak KENDİSİ bu satırı
 	## (dolayısıyla temizliği) zaten geçtikten SONRA gönderebilir.
 	_loading_done.clear()
+	_clear_life_states() ## önceki koşunun ölü / kalp kayıtları (istemcilerdeki kopya dahil)
 
 	## Geri katılım listesi: oyun BAŞLARKEN odada olanlar (host'ta) - sonradan düşenler buradan tanınır.
 	if is_host:
@@ -6041,14 +6074,15 @@ func _rpc_join_in_progress_game(map_id: String = "ana") -> void:
 	_last_host_msg_msec = Time.get_ticks_msec()
 	GameManager.reset()
 	GameManager.selected_map = map_id if MapProfilesScript.has_profile(map_id) else MapProfilesScript.DEFAULT_ID ## harita seçimi (madde 444)
-	_apply_rejoin_game_state()
+	## Geç / geri katılırken "?" seçiliyse karakter şimdi belli olur ve herkese yayınlanır (diğerleri oyundaki kuklayı bundan kurar).
+	if local_char_id < 0:
+		update_local_character(RandomCharacterScript.resolve(local_char_id))
 	var my_id: int = multiplayer.get_unique_id() if multiplayer.has_multiplayer_peer() else 0
 	if lobby_players.has(my_id):
-		GameManager.selected_char_id = lobby_players[my_id]["char_id"]
+		GameManager.set_run_character(lobby_players[my_id]["char_id"])
 	else:
-		GameManager.selected_char_id = local_char_id
-	var def: Dictionary = Characters.get_def(GameManager.selected_char_id)
-	GameManager.selected_character = def.get("skill", 1)
+		GameManager.set_run_character(local_char_id)
+	_apply_rejoin_game_state() ## set_run_character'dan SONRA: karakterin dolu haklarının üstüne kaydedilen değerler yazılır (madde 872)
 	_is_rejoining_midgame = true
 	_catchup_requested = false
 	game_started.emit()
@@ -6239,13 +6273,14 @@ func _publish_migration_roster() -> void:
 	_migration_known_ver = _uid_verifier.duplicate()
 	for pid in connected:
 		if int(pid) != local_id:
-			_rpc_migration_roster.rpc_id(int(pid), _migration_roster, _migration_port, _migration_known_uids, _migration_known_ver)
+			_rpc_migration_roster.rpc_id(int(pid), _migration_roster, _migration_port, _migration_known_uids, _migration_known_ver, _life_by_uid)
 
 
 @rpc("any_peer", "call_remote", "reliable")
-func _rpc_migration_roster(entries: Array, port: int, known_uids: Array = [], known_ver: Dictionary = {}) -> void:
+func _rpc_migration_roster(entries: Array, port: int, known_uids: Array = [], known_ver: Dictionary = {}, life: Dictionary = {}) -> void:
 	if is_host or not _from_host():
 		return
+	_life_by_uid = life ## ayrılmış oyuncuların durumu: sonraki host ben olabilirim (madde 872)
 	_migration_roster = entries
 	_migration_port = port
 	_migration_known_uids = known_uids
@@ -6357,10 +6392,21 @@ func _capture_migration_resume() -> void:
 	if pl != null and pl.has_method("get_rejoin_snapshot"):
 		snap = pl.call("get_rejoin_snapshot")
 	_pending_rejoin = {"snap": snap, "team_level": GameManager.team_level, "team_xp": GameManager.team_xp, "team_xp_needed": GameManager.team_xp_needed}
+	## Yaşam durumu (madde 872): reset() kalp aynasını siler; ayna ve kuklalar hâlâ elimdeyken herkesinki kimlikle saklanır.
+	for e in _migration_roster:
+		var uid: String = str((e as Dictionary).get("uid", ""))
+		var pid: int = int((e as Dictionary).get("peer", 0))
+		if uid == "" or pid <= 0:
+			continue
+		var stored: Dictionary = _life_by_uid.get(uid, {})
+		_life_by_uid[uid] = _capture_life(pid, uid == local_player_uid, str(stored.get("state", LIFE_ALIVE)))
+	if _life_by_uid.has(local_player_uid):
+		_pending_rejoin["life"] = _life_by_uid[local_player_uid]
 	_migration_resume_gm = {"game_time": GameManager.game_time, "victory": GameManager.victory_reached, "endless": GameManager.endless_active,
 		"layer": GameManager.endless_layer, "max_tier": GameManager.run_max_tier,
 		## Ruh Kıymığı banka sayacı: reset() sıfırlıyordu, devirden sonra tüm koşu ikinci kez bankalanıyordu (bkz. main.gd _bank_meta).
-		"banked": GameManager.run_shards_banked, "victory_given": GameManager.run_victory_shards_given}
+		"banked": GameManager.run_shards_banked, "victory_given": GameManager.run_victory_shards_given,
+		"earned": GameManager.run_shards_earned, "marks": GameManager.run_shard_marks.duplicate()}
 
 
 func _apply_migration_resume_gm() -> void:
@@ -6373,6 +6419,10 @@ func _apply_migration_resume_gm() -> void:
 	GameManager.run_max_tier = maxi(GameManager.run_max_tier, int(_migration_resume_gm.get("max_tier", 1)))
 	GameManager.run_shards_banked = maxi(GameManager.run_shards_banked, int(_migration_resume_gm.get("banked", 0)))
 	GameManager.run_victory_shards_given = GameManager.run_victory_shards_given or bool(_migration_resume_gm.get("victory_given", false))
+	GameManager.run_shards_earned = maxi(GameManager.run_shards_earned, int(_migration_resume_gm.get("earned", 0)))
+	var marks: Dictionary = _migration_resume_gm.get("marks", {})
+	if not marks.is_empty() and int(marks.get("min", 0)) >= int(GameManager.run_shard_marks.get("min", 0)):
+		GameManager.run_shard_marks = marks.duplicate()
 	_migration_resume_gm = {}
 
 
@@ -6638,6 +6688,7 @@ func _migration_host_start() -> void:
 		if uid != local_player_uid:
 			_roster_order.append(uid)
 	_rejoin_snapshots.clear()
+	_begin_awaiting_return(cands, online) ## _life_by_uid devirde yakalandı (_capture_migration_resume), SİLİNMEZ
 	_game_peers = {1: true}
 	_main_ready_peers.clear()
 	_ready_roster = []
@@ -6659,10 +6710,9 @@ func _migration_host_start() -> void:
 	get_tree().paused = false
 	GameManager.run_record_suppressed = true ## eski Main koşuyu kayda 'bitti' diye yazmasın
 	GameManager.reset()
-	_apply_rejoin_game_state()
+	GameManager.set_run_character(local_char_id)
+	_apply_rejoin_game_state() ## karakterden SONRA (madde 872); peer'im artık 1: kalbim bu anahtara yazılır
 	_apply_migration_resume_gm()
-	GameManager.selected_char_id = local_char_id
-	GameManager.selected_character = Characters.get_def(GameManager.selected_char_id).get("skill", 1)
 	_last_host_msg_msec = Time.get_ticks_msec()
 	host_migration_state.emit("Yeni host sensin! Oyun yeniden kuruluyor...", true)
 	lobby_updated.emit()
@@ -6701,6 +6751,93 @@ var _last_reported_snapshot_hash: int = 0
 var _last_report_msec: int = 0
 
 
+## ---------- YAŞAM DURUMU (madde 872) ----------
+## Kalp, ölü / yerde olma ve kalp yenilenme sayacı host'ta peer id ile tutulur; geri katılan YENİ peer id alır. Host ayrılanınkini kalıcı
+## kimlikle saklar (sıra listesiyle herkese de gider), geri girince yeni id'ye yazar. Devirde her istemci reset()'ten önce herkesinkini
+## kendi aynasından / kuklalardan yakalar. İstemciden gelen anlık görüntüye GÜVENİLMEZ (bayat olabilir, ölüp hemen çıkmak diriltmesin).
+const LIFE_ALIVE := "alive"
+const LIFE_DOWNED := "downed"
+const LIFE_DEAD := "dead"
+var _life_by_uid: Dictionary = {} ## uid -> {"hearts", "state", "regen" (kalan sn, -1 yok), "peak"}
+var _awaiting_return: Dictionary = {} ## yeni host: devirde beklenen, ölü OLMAYAN oyuncular (uid -> true)
+var _awaiting_return_until_msec: int = 0
+
+
+func _clear_life_states() -> void:
+	_life_by_uid.clear()
+	_awaiting_return.clear()
+
+
+## peer_id'nin şu anki durumu. is_me: bu makinenin oyuncusu. Sahnede düğümü yoksa (henüz yükleniyor) `fallback_state` geçerli.
+func _capture_life(peer_id: int, is_me: bool, fallback_state: String = LIFE_ALIVE) -> Dictionary:
+	var node: Node = null
+	if is_me:
+		node = get_tree().get_first_node_in_group("player")
+	else:
+		for rp: Node in get_tree().get_nodes_in_group("remote_players"):
+			if is_instance_valid(rp) and int(rp.get("peer_id")) == peer_id:
+				node = rp
+				break
+	var state: String = fallback_state if node == null else LIFE_ALIVE
+	if node != null and node.get("is_downed") == true:
+		state = LIFE_DOWNED ## yerdeki oyuncuda is_dead de true olabilir: önce bu bakılır
+	elif _confirmed_dead_peers.has(peer_id) or (node != null and node.get("is_dead") == true):
+		state = LIFE_DEAD
+	## get_peer_revives KULLANILMAZ: devirde bağlantı kopmuşken kendi peer id'm sorulamaz.
+	var base: int = GameManager.max_revives if is_me else GameManager.MetaUpgradesScript.BASE_REVIVES
+	return {"hearts": int(GameManager.peer_revives.get(peer_id, base)), "state": state,
+		"regen": float(GameManager._revive_regen_left.get(peer_id, -1.0)), "peak": int(GameManager._revive_peak.get(peer_id, 0))}
+
+
+## Host: oyundaki bir oyuncu ayrılırken. Main'ini kurmadan (yükleme ekranında) tekrar kopan geri katılanın saklı durumu korunur.
+func _stash_leaver_life(peer_id: int) -> void:
+	if not is_host or not _is_game_in_progress or not _game_peers.has(peer_id):
+		return
+	var uid: String = str(_peer_uid.get(peer_id, ""))
+	if uid == "" or not _game_roster_uids.has(uid):
+		return
+	if _life_by_uid.has(uid) and not _main_ready_peers.has(peer_id):
+		return
+	_life_by_uid[uid] = _capture_life(peer_id, false)
+
+
+## Host: geri katılanın saklı kalp / ölü durumunu yeni peer id'sine yazar ve herkese bildirir.
+func _host_apply_life(peer_id: int, uid: String) -> void:
+	_awaiting_return.erase(uid)
+	var life: Dictionary = _life_by_uid.get(uid, {})
+	if life.is_empty():
+		return
+	if str(life.get("state", LIFE_ALIVE)) == LIFE_DEAD:
+		_confirmed_dead_peers[peer_id] = true ## yüklenirken diğerleri ölürse oyun onu beklemesin; dirilirse kendisi bildirir
+	if int(life.get("peak", 0)) > 0:
+		GameManager._revive_peak[peer_id] = int(life["peak"])
+	GameManager.apply_revive_regen_sync(peer_id, float(life.get("regen", -1.0)))
+	sync_revive_consumed.rpc(peer_id, int(life.get("hearts", GameManager.MetaUpgradesScript.BASE_REVIVES)))
+
+
+## Yeni host: eski sıra listesindeki ölü olmayanlar geri bağlanana (ya da devir süresi dolana) kadar "herkes öldü" kararı verilmez.
+func _begin_awaiting_return(cands: Array, online: bool) -> void:
+	_awaiting_return.clear()
+	for e in cands:
+		var uid: String = str((e as Dictionary).get("uid", ""))
+		if uid != "" and uid != local_player_uid and str((_life_by_uid.get(uid, {}) as Dictionary).get("state", LIFE_ALIVE)) != LIFE_DEAD:
+			_awaiting_return[uid] = true
+	if _awaiting_return.is_empty():
+		return
+	var wait: float = HostMigrationScript.TOTAL_TIMEOUT_ONLINE_SEC if online else HostMigrationScript.TOTAL_TIMEOUT_SEC
+	_awaiting_return_until_msec = Time.get_ticks_msec() + int(wait * 1000.0)
+	get_tree().create_timer(wait + 0.1).timeout.connect(_on_awaiting_return_expired)
+
+
+func _is_awaiting_return() -> bool:
+	return not _awaiting_return.is_empty() and Time.get_ticks_msec() < _awaiting_return_until_msec
+
+
+func _on_awaiting_return_expired() -> void:
+	_awaiting_return.clear()
+	_check_all_players_dead()
+
+
 @rpc("any_peer", "reliable")
 func _rpc_register_uid(uid: String, eos_id: String = "", proof: String = "") -> void:
 	if not is_host or _from_unadmitted_peer():
@@ -6725,6 +6862,7 @@ func _rpc_register_uid(uid: String, eos_id: String = "", proof: String = "") -> 
 		for old_id in _peer_uid.keys():
 			if int(old_id) != sender_id and str(_peer_uid[old_id]) == uid:
 				_net_log("aynı kimlikle yeni bağlantı: eski peer %d temizleniyor (yeni %d)" % [int(old_id), sender_id])
+				_stash_leaver_life(int(old_id)) ## kimlik silinmeden önce (madde 872)
 				_peer_uid.erase(old_id)
 				if _peer != null and multiplayer.get_peers().has(int(old_id)):
 					_peer.disconnect_peer(int(old_id))
@@ -6847,16 +6985,19 @@ func _rpc_report_rejoin_snapshot(snapshot: Dictionary) -> void:
 ## Host -> geri katılan: kaydedilmiş durum + güncel takım ilerlemesi. Katılma RPC'sinden ÖNCE gelir (aynı güvenilir kanal, sıralı):
 ## GameManager kısmı hemen (Player kurulmadan önce), oyuncu kısmı Main hazır olunca (main.gd) uygulanır.
 @rpc("any_peer", "reliable")
-func _rpc_receive_rejoin_snapshot(snapshot: Dictionary, team_level: int, team_xp: float, team_xp_needed: float) -> void:
+func _rpc_receive_rejoin_snapshot(snapshot: Dictionary, team_level: int, team_xp: float, team_xp_needed: float, life: Dictionary = {}) -> void:
 	if is_host or multiplayer.get_remote_sender_id() != _host_peer_id():
 		return
-	## Host devri: yeni host'un bu oyuncuya dair kaydı yok (boş gelir) - devirde yakaladığım KENDİ görüntümü koru, sadece takım ilerlemesini al.
+	## Host devri: yeni host'un bu oyuncuya dair kaydı yok (boş gelir) - devirde yakaladığım KENDİ görüntümü koru, takım ilerlemesini
+	## ve host'un bildirdiği yaşam durumunu (madde 872) al.
 	if snapshot.is_empty() and not _pending_rejoin.is_empty():
 		_pending_rejoin["team_level"] = team_level
 		_pending_rejoin["team_xp"] = team_xp
 		_pending_rejoin["team_xp_needed"] = team_xp_needed
+		if not life.is_empty():
+			_pending_rejoin["life"] = life
 		return
-	_pending_rejoin = {"snap": snapshot, "team_level": team_level, "team_xp": team_xp, "team_xp_needed": team_xp_needed}
+	_pending_rejoin = {"snap": snapshot, "team_level": team_level, "team_xp": team_xp, "team_xp_needed": team_xp_needed, "life": life}
 
 
 func has_pending_rejoin() -> bool:
@@ -6881,6 +7022,12 @@ func _apply_rejoin_game_state() -> void:
 	GameManager.team_xp_changed.emit(GameManager.team_xp, GameManager.team_xp_needed)
 	var gm_state: Dictionary = (_pending_rejoin.get("snap", {}) as Dictionary).get("gm", {})
 	GameManager.restore_run_state(gm_state)
+	## Kalplerim (HUD Main kurulurken buradan okur). Ölü / yerde olma Main hazır olunca uygulanır (main.gd _restore_rejoined_player).
+	var life: Dictionary = _pending_rejoin.get("life", {})
+	if not life.is_empty():
+		var my_id: int = multiplayer.get_unique_id() if multiplayer.has_multiplayer_peer() else 0
+		GameManager.peer_revives[my_id] = int(life.get("hearts", GameManager.max_revives))
+		GameManager.apply_revive_regen_sync(my_id, float(life.get("regen", -1.0)))
 
 
 ## Client tarafı: lobide (oyun zaten başlamışken) "HAZIRIM"a basınca çağrılır
@@ -6905,8 +7052,13 @@ func request_join_in_progress_game() -> void:
 		var pvp_xp: Array = pvp_xp_node.xp_triplet_for(sender_id) ## 2v2: geri katılanın TAKIMININ seviyesi (madde 617)
 		if not pvp_xp.is_empty():
 			rejoin_xp = pvp_xp
-	_rpc_receive_rejoin_snapshot.rpc_id(sender_id, _rejoin_snapshots.get(uid, {}), rejoin_xp[0], rejoin_xp[1], rejoin_xp[2])
+	_host_apply_life(sender_id, uid)
+	_rpc_receive_rejoin_snapshot.rpc_id(sender_id, _rejoin_snapshots.get(uid, {}), rejoin_xp[0], rejoin_xp[1], rejoin_xp[2], _life_by_uid.get(uid, {}))
 	_rpc_join_in_progress_game.rpc_id(sender_id, GameManager.selected_map)
+	## Diğerlerinin kalpleri: katılma RPC'sinden SONRA (istemcideki reset() aynayı siler). Sonra host olursa bunlardan yakalar.
+	for pid in _game_peers:
+		if int(pid) != sender_id and GameManager.peer_revives.has(int(pid)):
+			sync_revive_consumed.rpc_id(sender_id, int(pid), int(GameManager.peer_revives[int(pid)]))
 	## "Yakalama" gönderimi (hayattaki yaratıklar, atmosfer, satıcı) BURADA DEĞİL: istemci bu anda daha yükleme ekranına
 	## geçiyor, Main yok - paketler "Node not found: Main/EnemySpawner" ile boşa gidiyordu (2026-10-04, iki süreçli testte
 	## görüldü: host'ta 8 yaratık, geç katılanda 0). İstemci Main'i kurunca notify_main_ready_for_catchup ile ister.

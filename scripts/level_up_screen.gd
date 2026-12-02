@@ -439,7 +439,40 @@ const ATTACK_CATEGORY_WEIGHT_BONUS := 0.5
 ## Affinity.EXPLORE_PICKS kart profilsiz (keşif). prof boşsa eski davranış.
 const BuildAffinityScript := preload("res://scripts/build_affinity.gd")
 
-func _weighted_sample(pool: Array, count: int, prof: Dictionary = {}) -> Array:
+## Madde 864: yetenekleri silahlarından çok hasar veren oyuncuda (damage_stats.gd ability_damage_leads) Saldırı Hızı kartının
+## ağırlığının bu oranı Saldırı Gücü kartına geçer - toplam ağırlık aynı, kaybedilen olasılık aynen Saldırı Gücü'ne eklenir.
+const ABILITY_FIRE_RATE_SHIFT := 0.5
+const DamageStatsScript := preload("res://scripts/damage_stats.gd")
+
+## Yetenekleri saldırı hızından yararlanan karakterler kuraldan MUAF (kullanıcı isteği): Talon (salvo), Elara (Q bonusu),
+## Morgana (iskeletler), Ulric (totem/golem), Damian (R yarasalar), Hadime (Q lanet). Assasin yalnız R evrimi "Hızlanan Hücum" ile.
+const ATTACK_SPEED_CHAR_IDS := [1, 8, 11, 12, 13, 14]
+const ASSASIN_CHAR_ID := 5
+
+static func _uses_attack_speed(char_id: int, player: Node) -> bool:
+	if char_id == ASSASIN_CHAR_ID:
+		return player != null and player.has_method("has_evo") and bool(player.call("has_evo", "assasin_r1"))
+	return ATTACK_SPEED_CHAR_IDS.has(char_id)
+
+
+## İki kart da havuzdaysa ağırlık aktarır (profil çarpanından SONRA); biri yoksa dokunmaz.
+static func _shift_to_attack_power(pool: Array, weights: Array) -> void:
+	var from: int = -1
+	var to: int = -1
+	for i in pool.size():
+		match str(pool[i]["id"]):
+			"fire_rate":
+				from = i
+			"damage":
+				to = i
+	if from < 0 or to < 0:
+		return
+	var moved: float = float(weights[from]) * ABILITY_FIRE_RATE_SHIFT
+	weights[from] -= moved
+	weights[to] += moved
+
+
+func _weighted_sample(pool: Array, count: int, prof: Dictionary = {}, ability_build: bool = false) -> Array:
 	var working: Array = pool.duplicate()
 	var result: Array = []
 	for i in range(count):
@@ -454,6 +487,8 @@ func _weighted_sample(pool: Array, count: int, prof: Dictionary = {}) -> Array:
 				w *= BuildAffinityScript.card_weight(prof, str(item["id"]))
 			weights.append(w)
 			total += w
+		if ability_build:
+			_shift_to_attack_power(working, weights)
 		var r: float = randf() * total
 		var idx: int = weights.size() - 1
 		var acc: float = 0.0
@@ -474,7 +509,7 @@ func _weighted_sample(pool: Array, count: int, prof: Dictionary = {}) -> Array:
 ## son çare olarak sıfırlanır - sonsuza dek tekrarsız kalmak mümkün değil.
 var _shown_upgrade_ids: Array = []
 
-## Madde 367: 3 kartın 1'i ÖZEL havuzdan (takas / silah türü - level_special_cards.gd), 2'si düz stat kartı. Özel havuz boşsa (oyuncuda hiç
+## Madde 367: 3 kartın 1'i ÖZEL havuzdan (takas - level_special_cards.gd), 2'si düz stat kartı. Özel havuz boşsa (oyuncuda hiç
 ## uygun kart yok) eski gibi 3 düz kart. Reroll'da özel kart da tekrarlanmaz (_shown_upgrade_ids).
 const LevelSpecialCardsScript := preload("res://scripts/level_special_cards.gd")
 const ROW_COST_COLOR := Color("#ff9a86") ## takas kartında bedel satırı
@@ -494,11 +529,12 @@ func _populate_cards() -> void:
 			available = UPGRADES.duplicate() ## neredeyse hiçbir bedel ödenemiyor: kart yine çıkar, bedel zeminde yutulur (_trade_apply_stat)
 		special_avail = special_ids.duplicate()
 	var prof: Dictionary = BuildAffinityScript.profile(player)
-	var pool: Array = _weighted_sample(available, stat_need, prof)
+	var ability_build: bool = DamageStatsScript.ability_damage_leads() and not _uses_attack_speed(GameManager.selected_char_id, player)
+	var pool: Array = _weighted_sample(available, stat_need, prof, ability_build)
 	if not special_avail.is_empty():
 		var si: int = BuildAffinityScript.pick_index(special_avail.map(func(id) -> float: return BuildAffinityScript.card_weight(prof, str(id))))
 		var sc: Dictionary = LevelSpecialCardsScript.as_card(str(special_avail[si]))
-		sc["color"] = CAT_ATTACK if str(sc["kind"]) == "class" else CAT_UTILITY
+		sc["color"] = CAT_UTILITY
 		pool.append(sc)
 		pool.shuffle() ## özel kart hep aynı sırada olmasın
 	for u in pool:
@@ -1054,7 +1090,7 @@ const SENTENCE_STAT := {
 	"health_regen": "can yenilenmen", "crit_chance": "kritik oranın", "crit_damage": "kritik hasarın", "exp_gain": "tecrübe kazanımın",
 	"luck": "şansın", "dodge": "sıvışma şansın", "shield_amount": "mana kalkanın", "cooldown_reduction": "yetenek bekleme sürelerin",
 	"lifesteal": "can çalman", "shield_regen": "kalkan yenilenmen", "heal_power": "iyileştirme gücün",
-	"shield": "mana kalkanın", "melee": "yakın dövüş hasarın", "ranged": "menzilli hasarın",
+	"shield": "mana kalkanın",
 }
 
 
@@ -1307,7 +1343,7 @@ func _free_rerolls_left() -> int:
 
 
 func _reroll_cost() -> int:
-	return MerchantShopScript.reroll_cost(_rerolls_this_screen)
+	return int(round(float(MerchantShopScript.reroll_cost(_rerolls_this_screen)) * GameManager.reroll_cost_mult)) ## Kumarbaz (madde 888)
 
 ## Kullanıcı seçimi (2026-09-25, prototip "Karıştır 2 - Altın Kenarlı + Zar"; eskiden kitin ahşap butonu): koyu gövde +
 ## altın kenarlı 9-slice buton (tools/gen_menu_kit.py levelup_reroll: 10x10 sanat px, pay 3 sanat px = 9 px), solda piksel

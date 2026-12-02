@@ -49,6 +49,71 @@ vec3 hr_hsv2rgb(vec3 c) {
 	return c.z * mix(K.xxx, clamp(p - K.xxx, 0.0, 1.0), c.y);
 }
 
+// YEŞİL UYUMU (madde 827, kullanıcı 2026-11-30: zemin örneğin koyu serin yeşiline geçince "mapte diğer asset parçalarındaki yeşillerin rengi
+// bu yeşille uyumlu değil ... aynı renk olmalarına gerek yok daha yakın tonda olması lazım"): sıcak SARI-YEŞİL pikseller (ağaç, çalı, filiz,
+// çatı yaprağı...) hedef tona (HR_UYUM_TON, örneğin #22764c ~ 0.41) doğru KISMEN kayar + koyulaşır; zaten o tonda olan (zemin) kıpırdamaz -
+// kayma miktarı tona uzaklıkla orantılı. 0 = kapalı (varsayılan; ana harita vb. değişmez). map_color_grade.gd attach haritanın profilinden yazar.
+uniform float hr_yesil_uyum : hint_range(0.0, 1.0) = 0.0;
+// 2. SÜRÜM (madde 829, kullanıcı oyunda: filiz yaprakları + çatı yaprağı "çok sırıtıyorlar ... yeşilleri iyi değil"): yalnız ton kaydırmak
+// açık sarı-yeşili bastırmıyordu. Artık sıcak yeşil piksel, parlaklığı zeminin parlaklığına doğru SIKIŞTIRILIP zeminin teal rampasına
+// (cimen_desen.gdshaderinc cd_ornek_renk ile aynı 8 ton) taşınır ve onunla karışır. Zaten teal olan (ton >= HR_UYUM_SINIR, B2 zemini ve
+// rampa çıktıları) KIPIRDAMAZ; tonu sınırdan uzak (sarı-yeşil) olan tam etki alır.
+const float HR_UYUM_SINIR = 0.38;      // bu tonun üstü (teal) etkilenmez
+const float HR_UYUM_GECIS = 0.06;      // sınırın altında bu kadar ton içinde etki 0 -> tam
+const float HR_UYUM_ZEMIN_L = 0.58;    // parlaklık sıkıştırma merkezi (oyunun çimen tabanı #7aad55'in parlaklığı -> rampada zemin tonu)
+const float HR_UYUM_SIKISTIR = 0.55;   // parlaklık farkının bu kadarı kalır (filiz / çatı ışığı zeminden çok ayrılmasın)
+const float HR_UYUM_KARISIM = 0.92;    // rampa rengine en çok bu kadar (aynı renk olmasın, sanatın ton farkı kalsın)
+const float HR_UYUM_DIZ = 0.30;        // (madde 834) bu parlaklığın altı korunur (etkilenmeyen koyu yeşillerle süreklilik)
+const float HR_UYUM_ISIK_KALAN = 0.55; // (madde 834) dizin üstündeki parlaklık farkının bu kadarı kalır (açık yaprak bastırılır, sıra korunur)
+
+vec3 hr_teal_rampa(float L) {
+	float a[8] = float[8](0.25, 0.4256, 0.4798, 0.5104, 0.5789, 0.6721, 0.7472, 0.90);
+	vec3 c[8] = vec3[8](vec3(0.059, 0.231, 0.173), vec3(0.106, 0.357, 0.231), vec3(0.082, 0.412, 0.337), vec3(0.110, 0.408, 0.282),
+		vec3(0.133, 0.463, 0.298), vec3(0.145, 0.533, 0.278), vec3(0.184, 0.600, 0.373), vec3(0.204, 0.725, 0.396));
+	if (L <= a[0]) { return c[0] * (L / a[0]); }
+	for (int i = 1; i < 8; i++) {
+		if (L <= a[i]) { return mix(c[i - 1], c[i], (L - a[i - 1]) / (a[i] - a[i - 1])); }
+	}
+	return c[7];
+}
+
+vec3 hr_yesil_uyumu(vec3 c) {
+	if (hr_yesil_uyum <= 0.0) {
+		return c;
+	}
+	vec3 hsv = hr_rgb2hsv(c);
+	float w = smoothstep(0.15, 0.20, hsv.x) * clamp((HR_UYUM_SINIR - hsv.x) / HR_UYUM_GECIS, 0.0, 1.0) * smoothstep(0.10, 0.22, hsv.y);
+	if (w <= 0.0) {
+		return c;
+	}
+	float L = hr_luma(c);
+	// Rampadan yalnız RENK (ton/doygunluk) alınır; harita_renk yeşilleri x0.88 koyulaştırmıştı: rampa oyunun çimen parlaklığıyla eşlenir.
+	vec3 r = hr_teal_rampa(mix(HR_UYUM_ZEMIN_L, L / 0.88, HR_UYUM_SIKISTIR));
+	// 3. SÜRÜM (madde 834, kullanıcı ada evi: "rengi uyumlu ama bi renk bozunması var"): rampanın kendi parlaklığı kullanılınca çatının
+	// açık yaprakları (luma 0.39..0.66) 0.33..0.41'e sıkışıp etkilenmeyen koyu-teal orta tonların ALTINA düşüyordu -> ışık sırası tersine
+	// döndü, yaprak hacmi kayboldu. Artık parlaklık TEK YÖNLÜ: HR_UYUM_DIZ altı aynı kalır, üstünün HR_UYUM_ISIK_KALAN'ı kalır.
+	float Lo = L <= HR_UYUM_DIZ ? L : HR_UYUM_DIZ + (L - HR_UYUM_DIZ) * HR_UYUM_ISIK_KALAN;
+	r = clamp(r * (Lo / max(hr_luma(r), 0.0001)), 0.0, 1.0);
+	return mix(c, r, w * hr_yesil_uyum * HR_UYUM_KARISIM);
+}
+
+// SU RENGİ (madde 832, kullanıcı 2026-11-30: "suyun rengini şuanki çim tasarımıyla daha uyumlu olacak bir mavi tonlarında ... renk prototipleri"):
+// MAVİ su pikselleri (ton 0.46..0.70, deniz karosu #3f739e ~0.575 merkezli; kıyı karosundaki koyu mavi / açık sığ / köpük de) hedef tona
+// döndürülür (aralarındaki ton farkının yarısı korunur), doygunluk ve parlaklık çarpılır. Yalnız su katmanlarının malzemelerine yazılır
+// (Su/Su, kıyı Su ayrıntılar 2, nilüfer Su ayrıntılar 3) -> mavi çiçek / pencere etkilenmez. x = hedef ton, y = doygunluk x, z = parlaklık x,
+// w = güç (0 = kapalı, varsayılan).
+uniform vec4 hr_su_ayar = vec4(0.575, 1.0, 1.0, 0.0);
+
+vec3 hr_su_rengi(vec3 c) {
+	if (hr_su_ayar.w <= 0.0) {
+		return c;
+	}
+	vec3 hsv = hr_rgb2hsv(c);
+	float w = smoothstep(0.44, 0.48, hsv.x) * (1.0 - smoothstep(0.68, 0.72, hsv.x)) * smoothstep(0.15, 0.25, hsv.y);
+	vec3 h2 = vec3(fract(hr_su_ayar.x + (hsv.x - 0.575) * 0.5), clamp(hsv.y * hr_su_ayar.y, 0.0, 1.0), clamp(hsv.z * hr_su_ayar.z, 0.0, 1.0));
+	return mix(c, hr_hsv2rgb(h2), w * hr_su_ayar.w);
+}
+
 vec3 harita_renk(vec3 src) {
 	if (HR_GUC <= 0.0) {
 		return src;
@@ -73,6 +138,8 @@ vec3 harita_renk(vec3 src) {
 		l = nl;
 	}
 	c += HR_GOLGE_TONU * (1.0 - clamp(l, 0.0, 1.0));
+	c = hr_yesil_uyumu(clamp(c, 0.0, 1.0));
+	c = hr_su_rengi(c);
 	return mix(src, clamp(c, 0.0, 1.0), HR_GUC);
 }
 
