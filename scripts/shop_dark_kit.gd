@@ -1,16 +1,10 @@
 extends RefCounted
 
-## DÜKKANLARIN KOYU KİTİ (2026-10-16, madde 197). Kullanıcı prototiplerden seyyar satıcıda "A - Klasik Pazar" (LoL düzeni),
-## demircide "A - Örs Vitrini" seçti (tools/proto_20261016/dukkan_proto.gd, madde 195). Bu dosya o prototipin çizim yardımcılarının
-## oyun sürümü: merchant_shop_screen.gd + weapon_shop_screen.gd paylaşır. Palet örnek başına (satıcı kayrak+altın, demirci koyu ahşap).
-## Kurallar/fiyatlar BURADA DEĞİL (items.gd, weapon_shop_logic.gd); bu kit sadece görünüş.
-## Yazı m5x7 (MenuKit.font), 24/32/40/48 boyutları; panel köşeleri piksel basamak + kabartma (pixel_box.gd, madde 417).
 
-## STİL REHBERİ (madde 403, 2026-11-06): TEK palet. Eskiden satıcı "kayrak" (PAL_SLATE), demirci/envanter "koyu ahşap"
-## (PAL_WOOD), telefon "Gece Sıvası" (PAL_NIGHT) idi; üçü de artık hud_theme.gd'den gelen aynı ahşap. Eski adlar çağıranlar
-## bozulmasın diye takma ad olarak duruyor - yeni kodda PAL_WOOD kullan.
 const HT := preload("res://scripts/hud_theme.gd")
 const PixelBox := preload("res://scripts/pixel_box.gd")
+const WoodPlank := preload("res://scripts/wood_plank.gd")
+static var wood_buttons := true
 const PAL_WOOD := {
 	"panel": HT.WIN_PANEL, "panel2": HT.WIN_PANEL2, "panel3": HT.WIN_PANEL3, "inset": HT.WIN_INSET,
 	"line": HT.WIN_LINE, "line_hi": HT.WIN_LINE_HI, "text": HT.TEXT, "dim": HT.DIM,
@@ -20,13 +14,11 @@ const PAL_WOOD := {
 const PAL_SLATE := PAL_WOOD
 const PAL_NIGHT := PAL_WOOD
 
-## Eşya kademesi çerçeve renkleri (oyundaki kahve / mavi / mor) - koyu zeminde okunsun diye açılmış tonlar.
 const TIER_COL := [Color("#c39a64"), Color("#6f9df2"), Color("#b98af2")]
 const TIER_NAME := ["PARÇA", "EPİK", "EFSANEVİ"]
-## Efsun kontür renkleri (enchant_weapon_glow.gd TIER_COLORS ile aynı), dizin = kademe (1 kontürsüz).
 const ENCH_COL := [Color(0, 0, 0, 0), Color(0, 0, 0, 0), Color(0.47, 0.91, 0.35), Color(0.31, 0.63, 1.0), Color(0.73, 0.49, 1.0), Color(1.0, 0.33, 0.28)]
 const ROMAN := ["I", "II", "III", "IV", "V"]
-const SHARD_TEXT := HT.SHARD ## silah parçacığı yazısı = simgenin kor turuncusu (tek palet, madde 519/560)
+const SHARD_TEXT := HT.SHARD
 
 const COIN_PATH := "res://assets/ui/newui/icon_gold_coin.png"
 const SHARD_PATH := "res://assets/pickups/weapon_shard/shard_icon.png"
@@ -59,8 +51,6 @@ func _init(pal: Dictionary) -> void:
 	P = pal
 
 
-## ---------------------------------------------------------------- çizim sınıfları
-## Piksel desenli küçük simge ("#" = dolu piksel).
 class Glyph extends Control:
 	var rows: Array = []
 	var col: Color = Color.WHITE
@@ -114,7 +104,6 @@ class Bar extends Control:
 			draw_rect(Rect2(3, 3, fw, 2), fill.lightened(0.3))
 
 
-## Renkli ustalık çubuğu: her bölüm kendi renginde (4 geliştirme + final).
 class TierPips extends Control:
 	var cols: Array = []
 	var on: int = 0
@@ -140,7 +129,6 @@ class TierPips extends Control:
 				draw_rect(Rect2(x, 0, seg, 2), c.lightened(0.35))
 
 
-## Bağlantı çizgileri (tarif ağacı): [PackedVector2Array, Color, kalınlık].
 class Lines extends Control:
 	var segs: Array = []
 
@@ -152,7 +140,6 @@ class Lines extends Control:
 			draw_polyline(s[0] as PackedVector2Array, s[1] as Color, float(s[2]))
 
 
-## Üstü çizili eski fiyat.
 class StrikeLabel extends Label:
 	var strike: Color = Color.WHITE
 
@@ -160,13 +147,12 @@ class StrikeLabel extends Label:
 		draw_rect(Rect2(0, floorf(size.y * 0.5), size.x, 2), strike)
 
 
-## ---------------------------------------------------------------- temel yardımcılar
 func c(k: String) -> Color:
 	return P[k]
 
 
 func sb(fill: Color, border: Color = Color(0, 0, 0, 0), bw: int = 3, r: int = 6, pad: float = -1.0) -> PixelBox:
-	var s := PixelBox.new() ## piksel kenar + kabartma (madde 417; StyleBoxFlat ile aynı özellikler)
+	var s := PixelBox.new()
 	s.bg_color = fill
 	if border.a > 0.0 and bw > 0:
 		s.border_color = border
@@ -191,7 +177,6 @@ func theme() -> Theme:
 	th.set_stylebox("scroll", "VScrollBar", track)
 	for st: String in ["grabber", "grabber_highlight", "grabber_pressed"]:
 		th.set_stylebox(st, "VScrollBar", sb(c("line_hi"), Color(0, 0, 0, 0), 0, 3))
-	## İpucu kutusu (kumanda/fare üstü açıklamaları) koyu kitte okunsun.
 	th.set_stylebox("panel", "TooltipPanel", sb(c("panel2"), c("line_hi"), 2, 4, 8.0))
 	th.set_color("font_color", "TooltipLabel", c("text"))
 	th.set_font_size("font_size", "TooltipLabel", 24)
@@ -298,14 +283,12 @@ func glyph(pat: Array, col: Color, px: int = 3) -> Glyph:
 	return Glyph.new(pat, col, px)
 
 
-## ---------------------------------------------------------------- ikonlar
 static func tex(path: String) -> Texture2D:
 	if not _tex_cache.has(path):
 		_tex_cache[path] = load(path) as Texture2D if path != "" and ResourceLoader.exists(path) else null
 	return _tex_cache[path]
 
 
-## Kutuya sığan en büyük TAM katlı büyütme (piksel bozulmasın); kutudan büyük doku (silah ikonları 250 px) yumuşak küçültülür.
 func icon_tr(t: Texture2D, bx: float) -> TextureRect:
 	var tr := TextureRect.new()
 	tr.texture = t
@@ -351,7 +334,6 @@ func shard(bx: float = 24.0, dim: bool = false) -> CenterContainer:
 	return icon(tex(SHARD_PATH), bx, dim)
 
 
-## [ikon] sayı - kind "gold" | "shard". Sayı etiketi meta "label"de (sonradan güncellenir).
 func amt(n: int, fs: int, col: Color, kind: String = "gold") -> HBoxContainer:
 	var row := h(6)
 	var bx: float = 32.0 if fs >= 32 else 24.0
@@ -379,7 +361,6 @@ func sil_mat(col: Color) -> ShaderMaterial:
 	return _sil_mats[k]
 
 
-## Silah ikonu + efsun kademesi kontürü (oyundaki gibi; kademe 1 kontürsüz).
 func wicon(t: Texture2D, bx: float, tier: int, dim: bool = false) -> Control:
 	var host := Control.new()
 	host.custom_minimum_size = Vector2(bx, bx)
@@ -404,7 +385,6 @@ func wicon(t: Texture2D, bx: float, tier: int, dim: bool = false) -> Control:
 	return host
 
 
-## Eşya yuvası: koyu iç + kenar rengi + tam katlı ikon. o: sel / dim / sold / owned / stock / fill
 func tile(t: Texture2D, s: float, border: Color, o: Dictionary = {}) -> Control:
 	var host := Control.new()
 	host.custom_minimum_size = Vector2(s, s)
@@ -426,7 +406,7 @@ func tile(t: Texture2D, s: float, border: Color, o: Dictionary = {}) -> Control:
 	bg.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	var fill: Color = o.get("fill", c("inset"))
 	var owned_tile: bool = bool(o.get("owned", false))
-	if owned_tile: ## sendeki parça: fareyle dokunmadan belli olsun (yeşil kenar + yeşil iç + büyük tik)
+	if owned_tile:
 		border = c("good")
 		fill = fill.lerp(c("good"), 0.28)
 	bg.add_theme_stylebox_override("panel", sb(fill, border.darkened(0.55) if dim else border, bw, 4))
@@ -479,8 +459,9 @@ func empty_slot(s: float) -> Panel:
 	return p
 
 
-## ---------------------------------------------------------------- düğmeler
 func btn_style(b: Button, kind: String, r: int = 6) -> void:
+	if wood_buttons and _wood_btn(b, kind, r):
+		return
 	var fill: Color = c("accent")
 	var bd: Color = c("accent_dk")
 	match kind:
@@ -507,6 +488,20 @@ func btn_style(b: Button, kind: String, r: int = 6) -> void:
 	b.add_theme_color_override("font_disabled_color", c("dim"))
 
 
+func _wood_btn(b: Button, kind: String, r: int) -> bool:
+	match kind:
+		"tab", "tab_on":
+			return false
+		"ghost":
+			WoodPlank.skin(b, "sq", false, 10.0)
+		"off":
+			WoodPlank.skin(b, "sq", false, 10.0, Color(0, 0, 0, 0), true)
+		_:
+			WoodPlank.skin(b, "pill" if b.custom_minimum_size.y >= 52.0 else "sq", false, 10.0)
+	b.add_theme_stylebox_override("focus", sb(Color(0, 0, 0, 0), c("accent").lightened(0.3), 3, r, 10.0))
+	return true
+
+
 func btn_tc(kind: String) -> Color:
 	match kind:
 		"ghost":
@@ -515,7 +510,7 @@ func btn_tc(kind: String) -> Color:
 			return c("dim")
 		"tab_on":
 			return c("accent")
-	return c("accent_text")
+	return c("text") if wood_buttons else c("accent_text")
 
 
 func btn(t: String, kind: String = "primary", fs: int = 32, ht: float = 60.0, w: float = 0.0) -> Button:
@@ -527,7 +522,6 @@ func btn(t: String, kind: String = "primary", fs: int = 32, ht: float = 60.0, w:
 	return b
 
 
-## İçine ortalanmış satır koyulan düğme (simge + yazı + fiyat). Satır meta "row"da.
 func row_btn(row: HBoxContainer, kind: String = "primary", ht: float = 64.0, w: float = 0.0) -> Button:
 	var b := btn("", kind, 32, ht, w)
 	var cc := CenterContainer.new()
@@ -541,7 +535,6 @@ func row_btn(row: HBoxContainer, kind: String = "primary", ht: float = 64.0, w: 
 	return b
 
 
-## Ağaca eklenmeden önce genişlik tahmini (Label'ın en küçük boyutu ağaç dışında yedek fontla ölçülür - yanlış çıkar).
 func est_w(n: Node) -> float:
 	if n is Label:
 		return tw((n as Label).text, (n as Label).get_theme_font_size("font_size"))
@@ -559,7 +552,6 @@ func est_w(n: Node) -> float:
 	return 0.0
 
 
-## Bakiye çipi: [ikon] başlık / değer. Değer etiketi meta "label"de.
 func chip(kind: String, caption: String) -> PanelContainer:
 	var p := box(c("inset"), c("line_hi"), 8.0)
 	var row := h(10)
@@ -578,9 +570,6 @@ func chip(kind: String, caption: String) -> PanelContainer:
 	return p
 
 
-## ---------------------------------------------------------------- telefon "yan ray" (madde 276; prototip B "Yan Ray + Detay")
-## Solda dar dikey şerit: üstte geri (kapat) düğmesi, altında simgeli sekmeler (seçili = koyu levha + altın kenar, altın simge/yazı;
-## diğerleri çerçevesiz, soluk). Seyyar satıcı / demirci / envanter aynı parçaları kullanır.
 const G_BACK := ["...#...", "..#....", ".#.....", "#######", ".#.....", "..#....", "...#..."]
 const G_BAG := ["..####..", ".#....#.", "########", "########", "###..###", "########", ".######."]
 const G_STAR := ["...#...", "...#...", "#######", ".#####.", "..###..", ".##.##.", "##...##"]
@@ -633,4 +622,3 @@ func set_rail_tab(b: Button, on: bool) -> void:
 	var l: Label = b.get_node_or_null("Box/Caption") as Label
 	if l:
 		l.add_theme_color_override("font_color", col)
-

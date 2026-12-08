@@ -1,17 +1,5 @@
 extends Node2D
 
-## Korsan'ın patlaması (Patlat/Q bomba patlamaları + Bombardıman/R mermi patlamaları; ayrıca bu sahneyi kullanan diğer
-## patlamalar) - PIŞIRILMIŞ PIXEL-ART SPRITESHEET.
-## Kullanıcı isteği (2026-09-24): "korsanın patlama yeteneğini 48x48 pixel art olarak yeniden tasarla ve spritesheete
-## dönüştür pixeldraw olarak kalmasın fpsi çok düşürüyor" - eski sürüm HER KAREDE pixel_draw.gd ile 4 büyük dolu disk
-## (ateş topu) + 5 yanık izi diski + duman diskleri + yüzlerce kor/diken karesi çiziyordu (patlama başına binlerce
-## draw_rect; Bombardıman saniyede 3 patlama doğurur). Artık tools/gen_korsan_fx_sprites.py'nin pişirdiği 14 karelik
-## (büyük) / 12 karelik (küçük) animasyon TEK bir AnimatedSprite2D ile oynatılır. Tasarım: yıldız biçimli parlama ->
-## birleşik loblardan oluşan sert renk bantlı, koyu konturlu ateş bulutu -> aynı lobların iki tonlu duman bulutuna
-## dönüşüp yükselmesi; ince kesikli şok halkası, uçuşan korlar, zeminde alfa ile solan yanık izi (dama deseni yok).
-## Piksel yoğunluğu karakterlerle aynı (1 sanat pikseli = TEXEL dünya birimi, 48x48 karakter dili).
-## setup(radius, color): görsel yarıçap. Referans yarıçapa (BIG_R0/SMALL_R0) göre en yakın sayfa seçilir ve oranla
-## ölçeklenir (bomba ~150, Bombardıman mermisi 68). color varsayılan turuncudan farklıysa modulate edilir.
 
 const SOUND_EXPLOSION: AudioStream = preload("res://assets/audio/fire_staff_explosion.mp3")
 const BIG_FRAMES := preload("res://assets/fx/korsan/explosion_big_frames.tres")
@@ -19,7 +7,7 @@ const SMALL_FRAMES := preload("res://assets/fx/korsan/explosion_small_frames.tre
 const CameraShakeScript: GDScript = preload("res://scripts/camera_shake.gd")
 const BIG_R0 := 150.0
 const SMALL_R0 := 68.0
-const TEXEL := 1.212 ## PixelDraw.TEXEL
+const TEXEL := 1.212
 const DEFAULT_TINT := Color(1.0, 0.6, 0.2)
 
 var blast_radius: float = 150.0
@@ -34,7 +22,7 @@ func setup(radius: float, color: Color = DEFAULT_TINT) -> void:
 	blast_radius = clampf(radius, 30.0, 320.0)
 	tint = color
 	_apply_size()
-	if blast_radius >= 120.0: ## sadece büyük patlama (bomba); Bombardıman mermileri (68) sarsmaz
+	if blast_radius >= 120.0:
 		call_deferred("_shake")
 
 
@@ -43,10 +31,10 @@ func _shake() -> void:
 
 
 func _ready() -> void:
-	CameraShakeScript.mark_fx_origin(self) ## madde 711: başkasının kopyası mı (sarsıntı yalnız kasterde)
+	CameraShakeScript.mark_fx_origin(self)
 	z_index = 12
 	if sprite:
-		sprite.visible = false ## eski sprite artık çizilmiyor
+		sprite.visible = false
 	if sound:
 		sound.stream = SOUND_EXPLOSION
 		sound.pitch_scale = randf_range(0.9, 1.1)
@@ -57,7 +45,6 @@ func _ready() -> void:
 	_apply_size()
 	_anim.play("play")
 	_anim.animation_finished.connect(_on_finished)
-	## Güvenlik: animasyon ya da ses bir sebeple bitmezse sahnede asılı kalmasın.
 	get_tree().create_timer(2.5).timeout.connect(func() -> void:
 		if is_instance_valid(self):
 			queue_free())

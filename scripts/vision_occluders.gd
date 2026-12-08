@@ -1,59 +1,21 @@
 extends RefCounted
 
-## Görüşü ENGELLEYEN harita karolarının (orman/uçurum duvarı, bkz.
-## GameManager.get_forest_layer) hafif bir ızgara kopyası - vision_fog.gd
-## tarafından iki yerde kullanılır:
-##   - CPU: düşman/mermi gizleme için is_ray_blocked() (bkz. _target_visibility),
-##   - GPU: vision_fog_mask.gdshader'a R8 bir texture olarak (make_texture) verilir,
-##     shader AYNI ışın algoritmasını piksel başına çalıştırıp duvarın arkasını
-##     görüş dışı sayar (normal sis: soluk arazi, gizli düşman - kapkara DEĞİL).
-## Izgara TileMapLayer'dan okunduğu için harita Tiled'da düzenlenip yeniden bake
-## edilince otomatik güncel kalır (bkz. GameManager'daki su/ev karo sorgusu ile aynı gerekçe).
-##
-## ışın kuralı (duvarın KENDİSİ görünür, ARKASI görünmez): ışın kaynaktan hedefe
-## karo karo (DDA) yürür; bir engel karosuna GİRİLİP sonra engel olmayan bir karoya
-## ÇIKILIRSA (ve duvarın içinden en az MIN_WALL_CROSSING karo yol katedilmişse - köşe
-## sürtünmesi sayılmaz) duvarın arkasındayız -> engelli. Hedef engel karosunun içindeyse
-## (duvarın yüzü) ışın hiç çıkmadığı için engelli SAYILMAZ; kaynağın kendi karosu yok sayılır.
-## Böylece kaya duvar kalınlığı ne olursa olsun (saçak + kaya + ...) tamamen görünür,
-## sadece ardındaki dünya "görüş dışı" olur. GLSL karşılığı: vision_fog_mask.gdshader ray_blocked().
-##
-## AĞAÇLAR (kullanıcı isteği 2026-10-09: "ağaçların arkasının da görünmesini istemiyorum", soruya cevap: "tüm ağaç, taç dahil görüşü kessin"):
-## ağaç katmanlarının ("Shader Eklenecek/Ağaç 0/1/2", bkz. GameManager.get_vision_tree_layers) dolu hücreleri de AYNI ızgaraya girer.
-## Taç oyuncunun üstüne gelebildiği için kural bir şeyle genişledi: KAYNAK bir engel karosunun İÇİNDEYSE (ağacın altında/tacında duruyor), o
-## engel kümesinden İLK çıkış sayılmaz - kendi tacının altından dışarıyı görür (yoksa ağacın altında kör kalırdı). Dışarıdaki başka bir
-## ağaç/duvar yine keser. Orman duvarında kaynak normalde içeride olmaz, o yüzden eski davranış aynı. EnemyWorld C++ (fog_ray_blocked)
-## ve GLSL (ray_blocked) AYNI kuralı uygular - üçü birlikte değişir.
 
-## Ağaç katmanları da görüşü keser mi (kullanıcı isteği 2026-10-09, bkz. dosya başı AĞAÇLAR notu)? false = sadece orman/uçurum duvarı (eski davranış).
-const TREES_BLOCK_VISION := false ## 2026-10-11 (kullanıcı: "ağaçların arkasının görünmemesi olayını kapat"): ağaçlar görüşü KESMEZ; çarpışma (TerrainCollision) değişmedi
+const TREES_BLOCK_VISION := false
 
-## Işının atlayabileceği en fazla karo adımı (görüş menzili ~35 karo yatay + ~25 dikey).
-## vision_fog_mask.gdshader'daki döngü sınırıyla AYNI olmalı.
 const MAX_RAY_STEPS := 96
 
-## Işın, bir duvarın içinden en az bu kadar karo yol kat etmedikçe "duvarın arkası"
-## sayılmaz. Sebep: duvarın merdiven gibi basamaklı kenarındaki tek karoluk çıkıntıların
-## KÖŞESİNE sürtünen ışınlar da görüşü kesip duvar dibinde uzun, sert kenarlı, doğal
-## olmayan gölge çizgileri çıkarıyordu (kullanıcı bildirimi: "duvarda çok keskin çizgiler
-## var, anormal gözüküyor"). Gerçek duvar gövdesi (>= ~1 karo kalınlık) yine keser.
-## vision_fog_mask.gdshader'a uniform olarak verilir - TEK kaynak burası.
 const MIN_WALL_CROSSING := 0.75
 
-## HIZLI RET (2026-10-19, FPS turu 4; madde 278): ışının sınır kutusunda (1 karo payla) HİÇ engel karosu yoksa DDA hiçbir engele giremez -> sonuç false, BİREBİR aynı.
-## Engel sayıları 4x4 karelik makro hücrelerde toplam-tablosu (summed-area table) olarak tutulur, kutu sorgusu O(1). Yalnız build() kurar (elle _cells verilen ızgarada
-## tablo boş kalır -> eski yol). Düşman / mermi / yerdeki öğe başına görüş yönetimi (vision_fog.gd _manage_item) elips içindeki her öğe için bu ışını atıyordu (~15-20 us).
-## VF_RAYBOX=0 ortam değişkeni kapatır (süreç düzeyi A/B hakemi: tools/fps_micro/proc_ab.ps1).
 static var _raybox_on: bool = OS.get_environment("VF_RAYBOX") != "0"
 
 
-## Hızlı reti açar / kapatır (testler: aynı ışının hızlı ret ve tam DDA sonuçları karşılaştırılır).
 static func set_raybox(on: bool) -> void:
 	_raybox_on = on
 
 const MACRO_SHIFT := 2
-var _macro_w: int = 0 ## makro ızgara genişliği (hücre); 0 = tablo yok
-var _macro_sat: PackedInt32Array = PackedInt32Array() ## (genişlik+1) x (yükseklik+1) toplam tablosu
+var _macro_w: int = 0
+var _macro_sat: PackedInt32Array = PackedInt32Array()
 
 var _cells: PackedByteArray = PackedByteArray()
 var _grid_origin: Vector2i = Vector2i.ZERO
@@ -63,13 +25,6 @@ var _cell_size: float = 16.0
 var _texture: ImageTexture = null
 
 
-## `layer`'daki DOLU hücrelerin HEPSİ engel olur (çarpışmayla aynı küme, bkz.
-## GameManager.is_position_blocked_by_forest). Kullanıcı isteği: "küçük parçaların
-## görüşü engellememe sınırını kaldır, onları haritadan kaldırdım, bu layerdaki HER ŞEY
-## görüşü engellesin" - eskiden burada bitişik hücre kümelerinden küçük olanlar (taş,
-## mantar, çalı gibi dağınık dekorlar) eleniyordu; o filtre kaldırıldı. Boş/null katmanda
-## ızgara boş kalır. `extra_layers` (ağaç katmanları): hücreleri aynı ızgaraya eklenir; hepsi `layer` ile AYNI dönüşümde (kardeş katmanlar) olmalı.
-## `extra_cells`: aynı ızgarada ek engel hücreleri (ZİNDAN duvarları, madde 373 - DungeonWorld.wall_cells).
 func build(layer: TileMapLayer, extra_layers: Array = [], extra_cells: Array = []) -> void:
 	_cells = PackedByteArray()
 	_macro_w = 0
@@ -87,7 +42,6 @@ func build(layer: TileMapLayer, extra_layers: Array = [], extra_cells: Array = [
 	var rect := Rect2i(used[0], Vector2i.ONE)
 	for cell: Vector2i in used:
 		rect = rect.expand(cell)
-	## 1 karo boşluk payı: sınırdaki hücrelerin komşusu ızgara dışına taşmasın.
 	_grid_origin = rect.position - Vector2i.ONE
 	_grid_size = rect.size + Vector2i(2, 2)
 	_world_origin = layer.to_global(Vector2.ZERO)
@@ -146,7 +100,6 @@ func blocks_world_pos(world_pos: Vector2) -> bool:
 	return blocks_cell(Vector2i(world_to_cell_f(world_pos).floor()))
 
 
-## Izgaranın shader'a verilen hali: 1 texel = 1 harita karosu, R8 (255 = engel).
 func make_texture() -> ImageTexture:
 	if _cells.is_empty():
 		return null
@@ -155,14 +108,13 @@ func make_texture() -> ImageTexture:
 	return _texture
 
 
-## a-b (hücre koordinatı) ışınının sınır kutusu, 1 karo payla, hiç engel karosu içermiyor mu? (Hızlı ret, bkz. dosya başı HIZLI RET notu; DDA kutunun dışına çıkmaz.)
 func _box_is_clear(a: Vector2, b: Vector2) -> bool:
 	var x0: int = int(floorf(minf(a.x, b.x))) - 1 - _grid_origin.x
 	var x1: int = int(floorf(maxf(a.x, b.x))) + 1 - _grid_origin.x
 	var y0: int = int(floorf(minf(a.y, b.y))) - 1 - _grid_origin.y
 	var y1: int = int(floorf(maxf(a.y, b.y))) + 1 - _grid_origin.y
 	if x1 < 0 or y1 < 0 or x0 >= _grid_size.x or y0 >= _grid_size.y:
-		return true ## kutu ızgaranın tamamen dışında: dışarısı engelsiz (blocks_cell false)
+		return true
 	x0 = maxi(x0, 0)
 	y0 = maxi(y0, 0)
 	x1 = mini(x1, _grid_size.x - 1)
@@ -175,8 +127,6 @@ func _box_is_clear(a: Vector2, b: Vector2) -> bool:
 	return _macro_sat[(my1 + 1) * sw + (mx1 + 1)] - _macro_sat[my0 * sw + (mx1 + 1)] - _macro_sat[(my1 + 1) * sw + mx0] + _macro_sat[my0 * sw + mx0] == 0
 
 
-## `from_world`'den `to_world`'e görüş, bir duvarın ARKASINDAN geçiyorsa true (kural
-## için dosya başındaki nota bak).
 func is_ray_blocked(from_world: Vector2, to_world: Vector2) -> bool:
 	if _cells.is_empty():
 		return false
@@ -194,7 +144,6 @@ func is_ray_blocked(from_world: Vector2, to_world: Vector2) -> bool:
 		(cell.y + 1 - a.y) if d.y > 0.0 else (a.y - cell.y))
 	var t_max: Vector2 = to_edge * inv
 	var ray_length: float = d.length()
-	## Kaynak bir engelin içindeyse (ağaç tacının altı) o kümeden ilk çıkış sayılmaz (dosya başı notu).
 	var ignore_exit: bool = blocks_cell(cell)
 	var entered: bool = ignore_exit
 	var t_enter: float = 0.0
@@ -217,7 +166,6 @@ func is_ray_blocked(from_world: Vector2, to_world: Vector2) -> bool:
 				ignore_exit = false
 				entered = false
 				continue
-			## Duvardan çıkış: yeterince kalın bir gövdeden mi geçtik, yoksa köşesine mi sürtündük?
 			if (t_cross - t_enter) * ray_length >= MIN_WALL_CROSSING:
 				return true
 			entered = false

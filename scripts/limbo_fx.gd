@@ -1,19 +1,11 @@
 extends Node2D
-## RUH HÂLİ görseli (madde 438/439, 2026-11-07): level/sandık menüsündeki oyuncu (yerel Player VEYA RemotePlayer kuklası) dünyada değilmiş gibi
-## MAVİ RUH olarak çizilir - kullanıcının seçtiği prototip "A - Hayalet" + GÖLGESİZ (kullanıcı: "hayalet olsun ama gölge olmamalı").
-## Asıl AnimatedSprite2D gizlenir (kare ilerlemeye devam eder - okuma klibi oynar), bu düğüm her karede onun karesini kopyalayıp
-## `shaders/ruh_hali.gdshader` ile çizer: kendi çiziminden camgöbeği, yarı saydam, aşağı doğru silinen kuyruk; yerden 2 sanat px yukarıda
-## +-1 px süzülür. Ayak gölgesi ("Shadow" düğümü, ground_shadow.gd - 15 karakterin hepsinde) ruh hâli boyunca gizli.
-## Sahibi PROCESS_MODE_DISABLED iken de çalışsın diye ALWAYS. Kaster ve kukla AYNI düğümü kurar (ek ağ yok: durum
-## NetworkManager.level_up_busy_peers'tan gelir, bkz. limbo.gd).
 
 const ShaderRes: Shader = preload("res://shaders/ruh_hali.gdshader")
 const NODE_NAME := "LimboFx"
-const FLOAT_PX := 2.0 ## sanat pikseli: yerden yükseklik
-const BOB_PX := 1.0 ## sanat pikseli: süzülme genliği (tam piksele yuvarlanır)
+const FLOAT_PX := 2.0
+const BOB_PX := 1.0
 const BOB_SPEED := 2.4
 
-## Karenin opak satır aralığı önbelleği (atlas + bölge -> Vector2i(üst, alt)); kuyruk silinmesi gövdenin kendi boyuna göre.
 static var _rows_cache: Dictionary = {}
 
 var src: AnimatedSprite2D = null
@@ -33,7 +25,6 @@ static func attach(host: Node2D, anim: AnimatedSprite2D) -> void:
 	if old != null:
 		if not old.is_queued_for_deletion():
 			return
-		## Aynı karede bitip yeniden başlayan ruh hâli (art arda seviye): silinmeyi bekleyen eskisi yeni görseli engellemesin.
 		old.name = NODE_NAME + "_eski"
 	var fx := Node2D.new()
 	fx.set_script(load("res://scripts/limbo_fx.gd"))
@@ -70,7 +61,6 @@ func _ready() -> void:
 	add_child(_copy)
 	_src_was_visible = src.visible
 	src.visible = false
-	## Gövde zaten gizliyse (Matthew topu gibi bir form karakteri saklıyor) ruh kopyası da çizilmez - form son hâliyle donar.
 	_copy.visible = _src_was_visible
 	if not _src_was_visible:
 		set_process(false)
@@ -78,9 +68,6 @@ func _ready() -> void:
 	_sync_copy()
 
 
-## Ruh hâli bitti: sprite + gölge eski hâline. Bundan sonra bu düğüm (kare sonunda silinene dek) HİÇBİR şeye dokunmaz - kullanıcı
-## 2026-11-07 "level atladıktan sonra oyun devam edince karakter görünmez oldu": silinmeden önceki son karede _process sprite'ı
-## yeniden gizliyordu (test_limbo test_character_visible_after_frames_once_limbo_ends).
 func restore() -> void:
 	if _restored:
 		return
@@ -105,7 +92,7 @@ func _process(delta: float) -> void:
 		queue_free()
 		return
 	_t += delta
-	if src.visible: ## başka bir kod geri açtıysa (form/görünmezlik) yine gizle - ruh tek görüntü
+	if src.visible:
 		src.visible = false
 	if is_instance_valid(_shadow) and _shadow.visible:
 		_shadow.visible = false

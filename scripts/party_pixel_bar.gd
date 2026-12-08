@@ -1,12 +1,8 @@
 extends Control
 
-## Grup panelindeki müttefik can/kalkan çubuğu (2026-10-10, kullanıcı: "grup penceresindeki can kalkan sayıları berbat görünüyor, çok tuhaf ve kalitesiz;
-## tıpkı karakterlerin üstündeki can ve kalkan barları gibi olsun fakat daha geniş, içine yazı sığabilecek şekilde"). Çizim karakter üstü çubukla AYNI
-## fonksiyon (overhead_bar.gd draw_pixel_bar: kalın siyah çerçeve, hafif yuvarlak köşe, sert gölge, üstte parlama şeridi) - iki görünüm ayrışmasın.
-## Eski TextureProgressBar (görev çubuğu dokusu) arayüzüyle uyumlu: `value` (0..1) + `tint_progress`. Sayı çocuk bar_value_label.gd'dir.
 
 const OverheadBarScript := preload("res://scripts/overhead_bar.gd")
-const INSET := 3.0 ## çerçeve (2) + gölge (1) çubuğun kutusunun içinde kalsın
+const INSET := 3.0
 
 var bg_color := Color(0.12, 0.04, 0.04, 1.0)
 var max_value: float = 1.0

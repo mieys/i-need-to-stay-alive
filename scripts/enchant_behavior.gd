@@ -1,25 +1,10 @@
 extends Node
 const BalanceLogScript: GDScript = preload("res://scripts/balance_log.gd")
 
-## EFSUN DAVRANIŞI TEMEL SINIFI. Her efsunun mantığı scripts/enchants/<efsun id>.gd içinde bunu genişletir; silah
-## (weapon.gd set_enchant) onu kendi çocuğu olarak kurar ve atış/isabet anlarında kancaları çağırır.
-## Davranış SADECE yerel oyuncunun gerçek silahında çalışır (uzak kuklalarda weapon.gd yok) - hasar take_damage,
-## elementler enemy.apply_element üzerinden gider (istemcide ikisi de host'a yönlendirilir). Dünyadaki görseller
-## EnchantFx.play / EnchantArea.spawn ile yayınlanır, uzak oyuncular aynı efekti görür.
-##
-## ORTAK MEKANİKLER BURADA (stats anahtarlarıyla, EnchantDefs'teki adım "set"/"add" alanlarından): zehir/yanma/kanama/
-## şok/donma/yavaşlatma/işaret/sersemletme/can çalma, durum bonusları, kritik, kalkan delme, delme/sekme/güdüm/itme/
-## boyut/hız, yelpaze ve seri ek atışlar, saldırı hızı/menzil/alan, yakın dövüş parça sayısı, ışın zinciri. Efsun
-## scriptleri sadece kendine özgü kısmı *_extra kancalarıyla ekler.
-##
-## power: 2026-09-30 yeni efsun setinde nadirlik/Aşkın kalktı -> her zaman 1.0 (pw() etkisiz; eski kancalar için duruyor).
-## Yeni set (scripts/enchants/<id>.gd, 21 efsun) buradaki YARDIMCILARI kullanır: wdmg() (silah hasarı), sprite() (efsun
-## sprite sayfası - fx_enchant_sprite.gd, diğer oyunculara da gider), mark_kill() (öldürme olayı - enemy.gd "evo_kill"),
-## set_ward() (düşman mermisi yok eden çember - player.gd get_talon_ward_radius üzerinden, ağa extra["ench_ward"]).
-## replaces_shot(): true dönen efsun (Destiny of Ice and Fire püskürtmesi) silahın normal atışını tamamen kapatır.
 
 const EnchantFx := preload("res://scripts/enchant_fx.gd")
 const EnchantArea := preload("res://scripts/enchant_area.gd")
+const BleedWoundFx := preload("res://scripts/bleed_wound_fx.gd")
 const VisionFogScript := preload("res://scripts/vision_fog.gd")
 const BOUNCE_RANGE := 220.0
 const HOMING_TURN := 9.0
@@ -27,20 +12,17 @@ const HOMING_TURN := 9.0
 var weapon: Node2D = null
 var stats: Dictionary = {}
 var power: float = 1.0
-## Gerçek (ek atış olmayan) saldırı sayacı - "her N. saldırıda" tetikleyicileri için.
 var attacks: int = 0
-var _hits_on: Dictionary = {} ## düşman id -> bu silahın isabet sayısı ("N isabette donar")
-var _bled: Dictionary = {} ## düşman id -> son kanatma anı (istemcide kanama görünmediği için yerel kayıt)
+var _hits_on: Dictionary = {}
+var _bled: Dictionary = {}
 var _combo_id: int = 0
 var _combo: int = 0
 var _elem_hits: int = 0
-var _homing: Array = [] ## [mermi, hedef]
+var _homing: Array = []
 var _haste: float = 0.0
 var _haste_until_msec: int = 0
 var _still_time: float = 0.0
 var _heal_budget: float = 0.0
-## Yakın dövüş darbe sayısı arttığında (Fırtına Bıçakları, Dörtlü Pençe) weapon.gd toplam hasarı parçalara BÖLÜYOR
-## (_deal_melee_damage) - "darbe 3 -> 4" gerçekten daha çok vursun diye hasar yeni/eski oranıyla çarpılır.
 var _segment_mult: float = 1.0
 
 
@@ -61,32 +43,25 @@ func _on_setup() -> void:
 	pass
 
 
-## ------------------------------------------------------------------ yardımcılar
-## Bu kopyanın silah anahtarı (Ateş/Buz Asası gibi çift silahlı efsunlar davranışı buna göre seçer).
 func weapon_key() -> String:
 	return str(stats.get("weapon", ""))
 
 
-## "Silah hasarı" (kartlarda "silah hasarının %X'i") = silahın o anki vuruş hasarı.
 func wdmg() -> float:
 	return float(weapon.get("damage")) if is_instance_valid(weapon) and "damage" in weapon else ap()
 
 
-## Efsun sprite sayfası (tools/gen_enchant_fx.py): yerelde + diğer oyunculara aynı efekt.
 func sprite(sheet_name: String, pos: Vector2, data: Dictionary = {}) -> void:
 	var d: Dictionary = data.duplicate()
 	d["sheet"] = sheet_name
 	fx("sprite", pos, d)
 
 
-## Bu düşman kısa süre içinde ölürse host bu oyuncuya "event" olayını yollar (enemy.gd "evo_kill" -> player.on_enchant_event
-## -> silahlar -> on_event). Hasardan ÖNCE çağrılmalı (bayrak isteği hasar isteğinden önce aynı güvenilir kanaldan gider).
 func mark_kill(t: Node, event: String, dur: float = 0.6) -> void:
 	if is_enemy(t):
 		el(t, "evo_kill", {"dur": dur, "event": event})
 
 
-## Sahibin çevresinde düşman mermilerini yok eden çember (yarıçap, süre) - bkz. player.gd enchant_ward.
 func set_ward(radius: float, dur: float) -> void:
 	var pl: Node = owner_player()
 	if pl and pl.has_method("set_enchant_ward"):
@@ -97,20 +72,19 @@ func replaces_shot() -> bool:
 	return false
 
 
-## Silah ikonunun nişan alacağı hedef (weapon.gd _update_aim) - null = silahın kendi hedef seçimi.
 func aim_target() -> Node2D:
 	return null
 
 
-## Süreli hasar (kanama elementi yaratık ölene kadar sürer - "4 sn kanama" gibi süreli etkiler için): saniyede "dps",
-## "dur" sn, her tikte hedefte küçük sayfa efekti. enchant_area "dot" (yalnız bu makinede, hedef listesiyle).
-func timed_dot(victims: Array, dps: float, dur: float, fx_sheet: String = "shuriken_hit") -> void:
+func timed_dot(victims: Array, dps: float, dur: float) -> void:
 	if victims.is_empty() or dps <= 0.0 or dur <= 0.0:
 		return
-	var d: Node2D = area("dot", (victims[0] as Node2D).global_position, {"duration": dur + 0.05, "damage": dps,
-		"fx_sheet": fx_sheet, "no_net": true})
+	var d: Node2D = area("dot", (victims[0] as Node2D).global_position, {"duration": dur + 0.05, "damage": dps, "no_net": true})
 	if d:
 		d.set("targets", victims.duplicate())
+	for v in victims:
+		if is_enemy(v):
+			_bleed_show(v, TIMED_BLEED_LOOK, dur + 0.1, 1.0, false)
 
 
 func f(key: String, d: float = 0.0) -> float:
@@ -125,7 +99,6 @@ func flag(key: String) -> bool:
 	return bool(stats.get(key, false))
 
 
-## Efsun gücü bu etkiyi çarpıyor mu?
 func pw(kind: String) -> float:
 	return power if str(stats.get("power_on", "hit")) == kind else 1.0
 
@@ -138,7 +111,6 @@ func my_peer() -> int:
 	return multiplayer.get_unique_id() if (NetworkManager.is_multiplayer_active and multiplayer.has_multiplayer_peer()) else 0
 
 
-## Zamanlayıcıyla kendi başına tetiklenen etkiler için: sahip ölü/yerde/satıcı bölgesinde değilken.
 func can_act() -> bool:
 	var p: Node = owner_player()
 	if p == null:
@@ -146,7 +118,6 @@ func can_act() -> bool:
 	return p.get("is_dead") != true and p.get("is_downed") != true and p.get("is_in_merchant_zone") != true
 
 
-## SG = oyuncunun saldırı gücü (damage_bonus).
 func ap() -> float:
 	var p: Node = owner_player()
 	return float(p.get("damage_bonus")) if p and "damage_bonus" in p else 10.0
@@ -169,7 +140,6 @@ func luck() -> float:
 	return float(p.get("luck")) if p and "luck" in p else 0.0
 
 
-## Kaos Kitabı'nın çift atış şansı (bazı finaller onu kendi etkilerine de uygular).
 func double_fire_chance() -> float:
 	var p: Node = owner_player()
 	return float(p.get("item_double_fire_chance")) if p and "item_double_fire_chance" in p else 0.0
@@ -180,8 +150,6 @@ func max_hp() -> float:
 	return float(p.get("max_health")) if p and "max_health" in p else 100.0
 
 
-## Efsun kartı (Aşkın dahil) her alındığında davranış yeniden kurulur - sıfırlanmaması gereken sayaçlar/bekleme
-## süreleri (Kelle Avcısı, Ruh Hasadı, Küllerinden Doğuş) silah düğümünün meta'sında tutulur.
 func keep_get(key: String, d: Variant = 0) -> Variant:
 	return weapon.get_meta("ench_" + key, d) if is_instance_valid(weapon) else d
 
@@ -191,7 +159,6 @@ func keep_set(key: String, v: Variant) -> void:
 		weapon.set_meta("ench_" + key, v)
 
 
-## Bu silahın dünyada duran kalıcı alanları (kuş, kalıcı fırtına, kristal) - yeniden kurulumda çoğalmasın diye grupla sayılır.
 func own_group(tag: String) -> String:
 	return "ench_%s_%d" % [tag, weapon.get_instance_id()]
 
@@ -211,8 +178,6 @@ func tagged_area(tag: String, kind: String, pos: Vector2, params: Dictionary) ->
 	return a
 
 
-## Yerel yük tahmini (istemcide düşmanın zehir/kanama/işaret yükleri görünmez): bu silahın bıraktığı yükleri sayar,
-## "window" sn yeni yük gelmezse sıfırlar. Döndürdüğü = güncel tahmin.
 var _stack_book: Dictionary = {}
 
 func track_stacks(t: Node, add: int, cap: int, window: float) -> int:
@@ -244,14 +209,16 @@ func random_enemies(pos: Vector2, radius: float, count: int, exclude: Node = nul
 	return c.slice(0, mini(count, c.size()))
 
 
+const EnemyAim := preload("res://scripts/enemy_aim.gd")
+
+
 func dir_to(from_pos: Vector2, t: Node) -> Vector2:
 	if not is_instance_valid(t):
 		return Vector2.RIGHT
-	var d: Vector2 = (t as Node2D).global_position - from_pos
+	var d: Vector2 = EnemyAim.point(t as Node2D) - from_pos
 	return d.normalized() if d.length() > 0.5 else Vector2.RIGHT
 
 
-## Alan hasarı + halka görseli (patlama, dalga, deprem). Vurulanları döndürür.
 func blast(pos: Vector2, radius: float, amount: float, color: Color, fx_kind: String = "explosion") -> Array:
 	fx(fx_kind, pos, {"radius": radius, "color": color})
 	var victims: Array = enemies_near(pos, radius)
@@ -264,8 +231,6 @@ func every(count: int) -> bool:
 	return count > 0 and attacks > 0 and attacks % count == 0
 
 
-## Şans + kötü şans koruması (2026-10-04 efsun denge turu: şansa bağlı efsunlar art arda tutmayınca "hiç çalışmıyor" gibi
-## hissettiriyordu). `pity` deneme üst üste tutmazsa sonraki deneme kesin tutar. Sayaç anahtar başına.
 var _pity_miss: Dictionary = {}
 
 func roll_pity(key: String, chance: float, pity: int) -> bool:
@@ -277,14 +242,10 @@ func roll_pity(key: String, chance: float, pity: int) -> bool:
 	return false
 
 
-## Hasar alabilen her düşman (gerçek yaratık, boss, görev kopyası...). 2026-10-11: eskiden apply_element şartı vardı -
-## görev kopyasında yoktu, özellikler (Ateş Asası püskürtmesi vb.) "Kopyanı Öldür" görevinde hiç vurmuyordu.
 func is_enemy(t: Node) -> bool:
 	return is_instance_valid(t) and t.has_method("take_damage") and t.get("is_dead") != true
 
 
-## Element/durum uygula (yanma, zehir, kanama, donma, sersemletme, yavaşlatma, itme...) - TEK giriş: elementi bilmeyen
-## hedefte sessizce atlanır. Özellik kodları doğrudan `e.apply_element(...)` çağırmaz.
 func el(t: Node, kind: String, p: Dictionary) -> void:
 	if is_instance_valid(t) and t.has_method("apply_element") and t.get("is_dead") != true:
 		t.call("apply_element", kind, p)
@@ -339,7 +300,7 @@ func area(kind: String, pos: Vector2, params: Dictionary) -> Node2D:
 	var d: Dictionary = params.duplicate()
 	d["peer"] = my_peer()
 	if is_instance_valid(weapon) and weapon.has_meta("shop_key"):
-		d["wk"] = str(weapon.get_meta("shop_key")) ## balans telemetrisi: alan hasarı silaha yazılsın (bkz. enchant_area.gd _hit)
+		d["wk"] = str(weapon.get_meta("shop_key"))
 	return EnchantArea.spawn(get_tree(), kind, pos, d, true)
 
 
@@ -347,7 +308,6 @@ func fx(kind: String, pos: Vector2, data: Dictionary = {}) -> void:
 	EnchantFx.play(get_tree(), kind, pos, data)
 
 
-## Alan/ek hasar (patlama, dalga, dal) - is_area = true (can emme %33 kuralı).
 func hit(t: Node, amount: float) -> void:
 	if amount > 0.0 and is_enemy(t):
 		BalanceLogScript.tag_weapon(weapon)
@@ -360,8 +320,6 @@ func heal_owner(amount: float) -> void:
 		p.heal(amount)
 
 
-## Süreli hasar tiki (kanama...) "isabet" sayılmasın (2026-10-19): genel can çalma (player.gd on_damage_dealt, isabet başına şans) tikte
-## atılmaz. Yoksa her 0,5 sn'de kanayan HER yaratık için ayrı zar atılıyordu (kalabalıkta saniyede onlarca zar; Pençe her hedefi kanatır).
 func hit_no_lifesteal(t: Node, amount: float) -> void:
 	var p: Node = owner_player()
 	var gated: bool = p != null and "lifesteal_blocked" in p
@@ -372,18 +330,15 @@ func hit_no_lifesteal(t: Node, amount: float) -> void:
 		p.lifesteal_blocked = false
 
 
-## Bu davranışın kanama/süreli hasar tikleri genel can çalma zarı atar mı (varsayılan evet; Kanlı Pençe hayır).
 func dot_rolls_lifesteal() -> bool:
 	return true
 
 
-## Kısa süreli ek saldırı hızı (bu silah için).
 func haste(pct: float, dur: float) -> void:
 	_haste = maxf(_haste if Time.get_ticks_msec() < _haste_until_msec else 0.0, pct)
 	_haste_until_msec = Time.get_ticks_msec() + int(dur * 1000.0)
 
 
-## ------------------------------------------------------------------ element yardımcıları
 func apply_poison_to(t: Node, extra: Dictionary = {}) -> void:
 	if not is_enemy(t):
 		return
@@ -395,7 +350,6 @@ func apply_poison_to(t: Node, extra: Dictionary = {}) -> void:
 	el(t, "poison", p)
 
 
-## Efsuna özgü zehir parametreleri (Salgın: bulaşma) - her zehir uygulamasına eklenir.
 func poison_extra() -> Dictionary:
 	return {}
 
@@ -405,7 +359,6 @@ func apply_burn_to(t: Node, extra: Dictionary = {}) -> void:
 		return
 	var tick: float = ap() * f("burn_ap", 0.10) * pw("burn")
 	if flag("burn_death_blast"):
-		## Cehennem Tohumu: Sigara'nın hasar bonusu yanmaya iki kat işler.
 		var pl: Node = owner_player()
 		tick *= 1.0 + 2.0 * (float(pl.get("item_damage_mult_bonus")) if pl and "item_damage_mult_bonus" in pl else 0.0)
 	var bp: Dictionary = elem({"tick": tick, "dur": f("burn_dur", 3.0), "max_stacks": n("burn_stacks", 1),
@@ -414,7 +367,6 @@ func apply_burn_to(t: Node, extra: Dictionary = {}) -> void:
 	el(t, "burn", bp)
 
 
-## Sahnesiz alanlara (lav, alev izi) verilecek yanma parametreleri.
 func burn_area_params() -> Dictionary:
 	return {"burn_tick": ap() * f("burn_ap", 0.10) * pw("burn"), "burn_dur": f("burn_dur", 3.0), "max_stacks": n("burn_stacks", 1),
 		"ap": ap(), "rp": GameManager.enchant_reaction_power + f("reaction_power")}
@@ -446,13 +398,14 @@ func apply_mark_to(t: Node, stacks: int = -1) -> void:
 			"mark_soul": flag("mark_soul"), "mark_death_blast": flag("mark_death_blast")}))
 
 
-func freeze(t: Node, dur: float) -> void:
+func freeze(t: Node, dur: float, extra: Dictionary = {}) -> void:
 	if is_enemy(t):
-		el(t, "freeze", elem({"dur": dur, "boss_hits": n("boss_freeze_hits"), "linger_slow": f("linger_slow"),
-			"contagious": flag("contagious"), "frozen_shards": flag("frozen_shards"), "shards_freeze": flag("shards_freeze")}))
+		var p: Dictionary = {"dur": dur, "boss_hits": n("boss_freeze_hits"), "linger_slow": f("linger_slow"),
+			"contagious": flag("contagious"), "frozen_shards": flag("frozen_shards"), "shards_freeze": flag("shards_freeze")}
+		p.merge(extra, true)
+		el(t, "freeze", elem(p))
 
 
-## ------------------------------------------------------------------ kancalar (weapon.gd çağırır)
 func on_fire(target: Node2D, is_extra: bool) -> void:
 	if not is_extra:
 		attacks += 1
@@ -558,19 +511,15 @@ func projectile_extra(_proj: Node2D, _target: Node2D, _is_extra: bool) -> void:
 	pass
 
 
-## Kasterde apply_projectile_look ile uygulanır VE broadcast_projectile ile uzak kopyaya gönderilir.
 func projectile_look(proj: Node2D) -> Dictionary:
 	var d: Dictionary = {}
 	var el: String = str(stats.get("element", "fiziksel"))
 	if el != "fiziksel":
 		d["tint"] = EnchantDefs.element_color(el).lerp(Color.WHITE, 0.55)
-	## Sekme (bounce) uzak kopyanın delme sayısına EKLENMEZ: kopya ilk düşmanda biter, her sekişte kaster sekme noktasından
-	## yeni görsel kopya yayınlar (weapon.broadcast_projectile_redirect) - eskiden kopya sekmeden düz uçuyordu.
 	if n("pierce") > 0:
 		d["pierce"] = n("pierce")
 	if f("apex_pause") > 0.0:
 		d["apex_pause"] = f("apex_pause")
-	## Güdümlü mermi: uzak kopya aynı hedefe aynı dönüş hızıyla yönelir (projectile.gd "home_id") - eskiden düz uçuyordu.
 	if proj != null and int(proj.get_meta("home_net_id", 0)) > 0:
 		d["home_id"] = int(proj.get_meta("home_net_id"))
 	return look_extra(proj, d)
@@ -580,7 +529,6 @@ func look_extra(_proj: Node2D, d: Dictionary) -> Dictionary:
 	return d
 
 
-## Hem yakın dövüş isabetleri (proj = null), mermi/bumerang/fişek isabetleri hem ışın tikleri.
 func on_hit(t: Node, dmg: float, is_primary: bool, proj: Node2D) -> void:
 	if is_enemy(t) and (is_primary or not flag("primary_only")):
 		_generic_hit(t, dmg, is_primary, proj)
@@ -601,11 +549,8 @@ func _generic_hit(t: Node, dmg: float, is_primary: bool, proj: Node2D) -> void:
 		if _elem_hits % maxi(1, n("shock_every", 1)) == 0:
 			apply_shock_to(t)
 	if f("slow_pct") > 0.0:
-		## slow_chill (madde 749, Buz Asası): yavaşlayan yaratık hafif buz mavisine döner (enemy.gd _apply_chill_tint_host).
 		el(t, "slow", {"pct": f("slow_pct"), "dur": f("slow_dur", 2.0), "chill": flag("slow_chill")})
 	if n("freeze_after") > 0:
-		## freeze_count_global: sayaç düşmana değil SİLAHA bağlı ("asanın her N. isabeti"). Buz Asası hedeflerini bilerek farklı donmamış düşmanlara dağıttığı için
-		## düşman başına sayaçla aynı düşman N kez neredeyse hiç vurulmuyordu -> "hiç dondurmuyor" (kullanıcı 2026-10-10).
 		var id: int = 0 if flag("freeze_count_global") else t.get_instance_id()
 		var c: int = int(_hits_on.get(id, 0)) + 1
 		if c >= n("freeze_after"):
@@ -626,7 +571,6 @@ func _generic_hit(t: Node, dmg: float, is_primary: bool, proj: Node2D) -> void:
 		_lifesteal(dmg * ls * (1.0 if is_primary else 0.33))
 
 
-## Can çalma - Kan Lordu (fazla iyileşmenin %10'u kalıcı maks can) gibi kancalar için ayrı fonksiyon.
 func _lifesteal(amount: float) -> void:
 	heal_owner(amount)
 
@@ -672,15 +616,13 @@ func _projectile_follow_up(t: Node, proj: Node2D) -> void:
 		nxt = nearest_enemy(t.global_position, rng, hit_list)
 	if nxt == null:
 		return
-	var dir: Vector2 = (nxt.global_position - proj.global_position).normalized()
+	var dir: Vector2 = (EnemyAim.point(nxt as Node2D) - proj.global_position).normalized()
 	proj.set("direction", dir)
 	if bool(proj.get("face_direction")):
 		proj.rotation = dir.angle() + float(weapon.get("ranged_projectile_rotation_offset"))
-	## Uzak ekranlar sekmeyi görsün: sekme noktasından yeni yöne görsel kopya (uzaktaki eski kopya bu düşmanda bitti).
 	if weapon.has_method("broadcast_projectile_redirect"):
 		weapon.broadcast_projectile_redirect(proj, dir, projectile_look(proj))
 	if f("bounce_split") > 0.0 and randf() < f("bounce_split") * (1.0 + 0.05 * float((owner_player().get("luck") if owner_player() else 0.0))):
-		## Bölünen kopya da sekme noktasında (düşmanın içinde) doğar: uzak kopyası o düşmanı delip geçsin (pierce +1).
 		var split_look: Dictionary = projectile_look(proj)
 		split_look["pierce"] = int(split_look.get("pierce", 0)) + 1
 		weapon.spawn_enchant_projectile(proj.global_position, dir.rotated(0.5), float(proj.get("damage")), hit_list.duplicate(),
@@ -743,7 +685,6 @@ func orbit_cd_mult() -> float:
 	return f("orbit_cd_mult", 1.0)
 
 
-## Yıldırım ışını zinciri (weapon.gd _deal_beam_tick/_apply_chain_jumps).
 func chain_bonus() -> int:
 	return n("chain_add")
 
@@ -764,13 +705,10 @@ func on_beam_tick(target: Node, dmg: float) -> void:
 	on_hit(target, dmg, true, null)
 
 
-## Sürekli ışının parlaklığı (weapon.gd _update_beam_reach -> ışın efekti set_glow): 0..1 = hedefte tutma oranı, >= 2 = hedef kamaştı.
-## Yalnız Göz Kamaştıran Işık (Gökkuşağı Asası) doldurur.
 func beam_glow(_t: Node) -> float:
 	return 0.0
 
 
-## Uzunkılıç: her savuruşun temas anında (weapon.gd _sword_contact) - "her N savuruşta" sayacı. (Ad eski dönen kılıçtan kaldı.)
 func on_revolution(pos: Vector2) -> void:
 	attacks += 1
 	revolution_extra(pos)
@@ -788,17 +726,14 @@ func on_boomerang_caught(_proj: Node2D) -> void:
 	pass
 
 
-## Çakram sekti (boomerang_projectile.gd _try_bounce) - yalnız kasterde.
 func on_boomerang_bounce(_proj: Node2D, _from_body: Node, _to_body: Node) -> void:
 	pass
 
 
-## Fişek patlaması (firework_projectile.gd _explode) - vurduğu düşmanlar ayrıca on_hit ile gelir.
 func on_explode(_proj: Node2D, _pos: Vector2) -> void:
 	pass
 
 
-## Hedef seçimini efsun belirlesin mi (ör. Düello: en yüksek canlı). null = silahın normal seçimi.
 func pick_target() -> Node2D:
 	return null
 
@@ -815,7 +750,6 @@ func on_event(_event: String, _data: Dictionary) -> void:
 	pass
 
 
-## Sahip hasar aldı (player.gd take_damage, kalkandan önce). Dönen değer yeni hasar (engelleme/azaltma).
 func on_owner_damaged(amount: float, _source: Node) -> float:
 	return amount
 
@@ -824,7 +758,6 @@ func block_chance() -> float:
 	return 0.0
 
 
-## Sahibin engellediği saldırı (player.gd _enchant_owner_damaged) - Karşı Saldırı.
 func on_blocked(_amount: float, _source: Node) -> void:
 	pass
 
@@ -833,7 +766,6 @@ func on_dodge() -> void:
 	pass
 
 
-## Ölümcül darbe (player.gd die öncesi) - true dönerse ölüm iptal (Küllerinden Doğuş).
 func cheat_death() -> bool:
 	return false
 
@@ -847,13 +779,12 @@ func _process(delta: float) -> void:
 	if not _homing.is_empty():
 		var alive: Array = []
 		for pair in _homing:
-			## Tipsiz: serbest bırakılmış bir mermiyi tipli değişkene atamak hata verir (bkz. hafıza: freed == null).
 			var proj = pair[0]
 			var tgt = pair[1]
 			if not is_instance_valid(proj) or not is_instance_valid(tgt) or tgt.get("is_dead") == true:
 				continue
 			var cur: Vector2 = Vector2(proj.get("direction"))
-			var want: Vector2 = (tgt.global_position - proj.global_position).normalized()
+			var want: Vector2 = (EnemyAim.point(tgt as Node2D) - proj.global_position).normalized()
 			var nd: Vector2 = cur.slerp(want, clampf(HOMING_TURN * delta, 0.0, 1.0)).normalized()
 			proj.set("direction", nd)
 			if bool(proj.get("face_direction")):
@@ -861,6 +792,7 @@ func _process(delta: float) -> void:
 			alive.append(pair)
 		_homing = alive
 	_tick_dots()
+	_flush_bleed_net()
 	process_extra(delta)
 
 
@@ -868,15 +800,10 @@ func process_extra(_delta: float) -> void:
 	pass
 
 
-## ------------------------------------------------------------------ süreli, yığınlı hasar (Kanayan Kesikler, Kanlı Pençe)
-## Kanama elementi yaratık ölene kadar sürer (enemy.gd apply_bleed) - "4 saniyelik kanama" gibi SÜRELİ etkiler bu yerel kayıtla
-## yürür: düşman kimliği -> {"node", "stacks": [bitiş msec...], "dps", "next", "pos"}. Hasar hit() ile gider (istemcide host'a
-## yönlenir); sadece KASTERDE çalışır. Tik görseli yerel (ağa yayınlanmaz - tik başına RPC yağmasın).
 const DOT_TICK_MSEC := 500
 var _dots: Dictionary = {}
 
 
-## Hedefe bir yük ekler (en çok `cap`; üstündeyse en eski düşer = süre tazelenir). Dönen: güncel yük sayısı.
 func dot_add(t: Node, dps: float, dur: float, cap: int) -> int:
 	if not is_enemy(t):
 		return 0
@@ -893,6 +820,7 @@ func dot_add(t: Node, dps: float, dur: float, cap: int) -> int:
 	rec["stacks"] = st
 	rec["dps"] = dps
 	_dots[id] = rec
+	_bleed_show(t, bleed_look(st.size()), float(int(st.max()) - now) / 1000.0, float(DOT_TICK_MSEC) / 1000.0)
 	return st.size()
 
 
@@ -910,7 +838,6 @@ func dot_stacks(t: Node) -> int:
 	return c
 
 
-## Hedefteki yüklerin kalan toplam hasarı (patlatma için).
 func dot_remaining(t: Node) -> float:
 	if not is_instance_valid(t):
 		return 0.0
@@ -928,21 +855,73 @@ func dot_remaining(t: Node) -> float:
 func dot_clear(t: Node) -> void:
 	if is_instance_valid(t):
 		_dots.erase(t.get_instance_id())
+		_bleed_show(t, 0, 0.0, 0.5)
 
 
-## Ölen kurbanın yüklerini başka bir düşmana geçirir (rec["left"] = kalan süreler, sn).
 func dot_transfer(rec: Dictionary, to: Node, cap: int) -> void:
 	for secs in (rec.get("left", []) as Array):
 		dot_add(to, float(rec["dps"]), float(secs), cap)
 
 
-## Yükü olan bir düşman ölünce (kendi tikimiz ya da başka bir kaynak) bir kez çağrılır: rec["left"] kalan süreler, rec["pos"] ölüm yeri.
 func on_dot_victim_died(_rec: Dictionary) -> void:
 	pass
 
 
-func dot_tick_fx(t: Node, _stacks: int) -> void:
-	EnchantFx.spawn(get_tree(), "sprite", (t as Node2D).global_position, {"sheet": "shuriken_hit", "scale": Vector2(0.7, 0.7), "z": 9})
+func dot_tick_fx(t: Node, stacks: int) -> void:
+	BleedWoundFx.pulse_on(t, bleed_look(stacks), my_peer())
+
+
+const TIMED_BLEED_LOOK := 3
+const BLEED_NET_MSEC := 200
+const BLEED_NET_SLACK := 700
+var _bleed_sent: Dictionary = {}
+var _bleed_dirty: Dictionary = {}
+var _bleed_flush_at: int = 0
+
+
+func bleed_look(stacks: int) -> int:
+	return stacks
+
+
+func _bleed_show(t: Node, look: int, secs: float, tick: float, manual: bool = true) -> void:
+	BleedWoundFx.show_on(t, look, secs, my_peer(), tick, false, manual)
+	if not NetworkManager.is_multiplayer_active:
+		return
+	var net_id: int = int(t.get_meta("network_enemy_id", 0))
+	if net_id <= 0:
+		return
+	var end: int = Time.get_ticks_msec() + int(secs * 1000.0)
+	var was: Array = _bleed_sent.get(net_id, [0, 0])
+	if look == int(was[0]) and end - int(was[1]) < BLEED_NET_SLACK:
+		return
+	_bleed_dirty[net_id] = [look, end, tick]
+
+
+func _flush_bleed_net() -> void:
+	if _bleed_dirty.is_empty():
+		return
+	var now: int = Time.get_ticks_msec()
+	if now < _bleed_flush_at:
+		return
+	_bleed_flush_at = now + BLEED_NET_MSEC
+	for k in _bleed_sent.keys():
+		if int((_bleed_sent[k] as Array)[1]) < now:
+			_bleed_sent.erase(k)
+	var ids := PackedInt32Array()
+	var info := PackedByteArray()
+	for net_id: int in _bleed_dirty:
+		var e: Array = _bleed_dirty[net_id]
+		ids.append(net_id)
+		info.append(clampi(int(e[0]), 0, 255))
+		info.append(clampi(int(ceilf(float(int(e[1]) - now) / 100.0)), 0, 255))
+		info.append(clampi(int(roundf(float(e[2]) * 10.0)), 1, 255))
+		_bleed_sent[net_id] = [int(e[0]), int(e[1])]
+		if ids.size() >= NetworkManager.BLEED_MAX_PER_MSG:
+			break
+	for net_id: int in ids:
+		_bleed_dirty.erase(net_id)
+	if NetworkManager.is_multiplayer_active:
+		NetworkManager.broadcast_bleed_wounds.rpc(ids, info)
 
 
 func _tick_dots() -> void:
@@ -951,7 +930,6 @@ func _tick_dots() -> void:
 	var now: int = Time.get_ticks_msec()
 	for id in _dots.keys():
 		var rec: Dictionary = _dots[id]
-		## Tipsiz: serbest bırakılmış düğümü tipli değişkene atamak hata verir (bkz. hafıza: freed == null).
 		var t = rec["node"]
 		if not is_instance_valid(t):
 			_dots.erase(id)

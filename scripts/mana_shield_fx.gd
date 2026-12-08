@@ -1,23 +1,5 @@
 extends Node2D
 
-## MANA KALKANI görseli "B - Mühür" (kullanıcı 2026-10-14, CLAUDE.md madde 148: prototip B seçildi; Kale mor, Enerji sarı;
-## "kazmayla vurunca çatlama olmamalı"; "kalkan kırılınca her taraftan kırılmış gibi görünmeli"). Eski su baloncuğu
-## (shield_visual.gd) artık SADECE Şovalye R kubbesi (is_shielded) için; mana kalkanının bütün görseli burada:
-##   - darbe (madde 572, eski dönen mühür kalktı - "3D izometrik gibi"): darbe baloncuğa DIŞARIDAN vurur - vurulan noktada
-##     baloncuğun kendi sanatı yuvarlak yama hâlinde belirip söner, kenar parlar (A "Işıyan Yüzey", shaders/kalkan_darbe);
-##     menzilli atışta (ranged_hit, shield_bubble_hit.gd: mermi baloncuğun kenarında söner) ek olarak kıvılcımlar DIŞARI seker
-##   - kırılma (darbe kalkanı 0'a indirdi): karakteri saran küre mühür her yanından çatlar, parçalar dört bir yana saçılır
-##   - yenilenme: ayak altında mühür; dolan kısım (kalkan/azami) parlak, kalanı soluk; her tikte ilerler
-##   - doldu: yer mührü parlayıp söner, ayaktan başa bir halka tarar
-##   - yetenek bedeli / kazma / kalkan azalması: HİÇBİR görsel yok
-## Savaş Mana Kalkanı sürekli yenilendiği için yer mührü/doldu göstermez (eski kural: "sadece hasar alınca görünsün").
-## Yenilenme/doldu sahibin item_shield_hp/item_shield_max değerlerinden OKUNUR -> yerel oyuncu ile uzak kukla aynı kodu
-## çalıştırır (kukla değerleri anlık görüntüden alır). Darbe/kırılma olayla gelir: yerelde player.gd take_damage,
-## uzakta network_manager.gd "shield_hit_flash" (with_ring + broke) - MP iki-yer kuralı.
-## Katmanlar: bu düğüm ÖN katman (sahibin son çocuklarından, karakter sprite'ından sonra çizilir); arka katman sahibin
-## show_behind_parent çocuğu "ManaShieldBack". İkisi de her kare ayak noktasına + karakter piksel ölçeğine (anim.scale)
-## oturur: 1 sanat px = 1 karakter pikseli (prototiple birebir). Sayfalar tools/gen_mana_shield_fx.py'den (ton numaralı),
-## renk shaders/mana_shield.gdshader + PALETTES.
 
 const BREAK_BACK_TEX: Texture2D = preload("res://assets/fx/mana_shield/break_back.png")
 const BREAK_FRONT_TEX: Texture2D = preload("res://assets/fx/mana_shield/break_front.png")
@@ -29,37 +11,30 @@ const EnemyAbilitiesScript := preload("res://scripts/enemy_abilities.gd")
 const SHADER: Shader = preload("res://shaders/mana_shield.gdshader")
 const HIT_SHADER: Shader = preload("res://shaders/kalkan_darbe.gdshader")
 
-## --- tools/gen_mana_shield_fx.py ile AYNI tutulmalı ---
 const BREAK_FRAMES := 14
-const BREAK_BODY := Vector2(44.0, 42.0) ## kırılma hücresinde gövde merkezi
-const GROUND_C := Vector2(23.0, 11.0) ## yer mührü hücresinde elips merkezi
+const BREAK_BODY := Vector2(44.0, 42.0)
+const GROUND_C := Vector2(23.0, 11.0)
 const GROUND_R := Vector2(17.0, 6.0)
 const RISE_FRAMES := 11
 const RISE_FEET := Vector2(20.0, 48.0)
 const FEET_TO_BODY := 15.0
-const DEBRIS_FRAMES := 2 ## 0 = yeni düşmüş (parıltılı), 1 = sönmüş
+const DEBRIS_FRAMES := 2
 const DEBRIS_FEET := Vector2(44.0, 24.0)
 const FPS := 20.0
-## ---
 
-## --- Darbe (madde 572): baloncuğun texel ızgarasında; düğüm ölçeği = ShieldVisual/BubbleSprite ölçeği ---
-const HIT_CANVAS := 48 ## shader tuvali (texel); baloncuk karesi 24x24, kıvılcımlar dışarı taşar
-const BUBBLE_R := 11.0 ## baloncuğun görünen yarıçapı (texel) - shield_bubble_hit.gd BUBBLE_R ile aynı
-const HIT_LIFE := 0.55 ## yama 0,5 sn'de söner
-const MAX_HITS := 4 ## shader dizisi
-const SPARK_TIME := 0.32 ## menzilli: seken kıvılcımların uçuşu
-const SPARK_OFFS := [-1.05, -0.45, 0.45, 1.05] ## dış normale göre (rad), her darbede +-0,15 sarsılır
-const BUBBLE_LOOP_FPS := 10.0 ## baloncuk "loop" klibinin hızı (bubble_frames.tres)
-const REGEN_HOLD := 1.3 ## son artıştan sonra yer mührü bu kadar açık kalır (tik saniyede 1, SHIELD_REGEN_TICK_INTERVAL)
+const HIT_CANVAS := 48
+const BUBBLE_R := 11.0
+const HIT_LIFE := 0.55
+const MAX_HITS := 4
+const SPARK_TIME := 0.32
+const SPARK_OFFS := [-1.05, -0.45, 0.45, 1.05]
+const BUBBLE_LOOP_FPS := 10.0
+const REGEN_HOLD := 1.3
 const REGEN_FADE := 0.2
 const RISE_DURATION := RISE_FRAMES / FPS
 const BREAK_DURATION := BREAK_FRAMES / FPS
-## Yere düşen kırıklar (kullanıcı 2026-10-14: "kalkan patladığında çatlaklar yere düşüp yavaşça kaybolsun"): kırılmanın
-## son karesiyle birebir başlar, DÜNYAYA sabit (oyuncu yürüse de yerinde kalır), zemin katmanında.
-## Kalkan görsellerinin ortak saydamlığı (kullanıcı 2026-10-14: "kalkanın bir miktar saydam olmasını istiyorum"):
-## mühür, küre, yer mührü, tarama, kıvılcım ve yerdeki kırıkların hepsi bununla çarpılır. 1 = tam opak.
 const SHIELD_ALPHA := 0.7
-const DEBRIS_DIM_AT := 0.6 ## parıltı söner
+const DEBRIS_DIM_AT := 0.6
 const DEBRIS_FADE_FROM := 1.0
 const DEBRIS_FADE := 1.6
 const GLINT_LIFE := 0.3
@@ -68,8 +43,6 @@ const STANDART := "shield_standart"
 
 const CREAM := Color8(255, 250, 228)
 const WHITE := Color8(255, 255, 255)
-## [kontur, koyu, orta, açık, parlak] - gen_mana_shield_fx.py PALS ile aynı. Anahtar = GÖRSEL anahtarı: oyunda hangi türün hangi paleti
-## gösterdiği ShieldEnchantDefs.EFFECT_OF'ta (2026-11-09: Standart sarı, Enerji mor, Kale mavi); paletin kendisi Kale mor, Enerji sarı (2026-10-14).
 const PALETTES := {
 	"shield_standart": [Color8(14, 22, 70), Color8(36, 70, 164), Color8(74, 136, 232), Color8(150, 204, 255), Color8(228, 244, 255)],
 	"shield_savas": [Color8(64, 8, 20), Color8(146, 28, 40), Color8(222, 68, 64), Color8(255, 146, 124), Color8(255, 230, 222)],
@@ -79,8 +52,6 @@ const PALETTES := {
 
 var host: Node2D = null
 var play_sounds: bool = false
-## true: SADECE darbe mührü (hasar alma efekti) çalışır; kırılma/yenilenme/doldu görselleri kapalı (eski kalkan baloncuğu
-## onları gösterir). 2026-10-14: kullanıcı "herşey eski kalkandaki gibi, sadece hasar alma efekti yeni".
 var hit_only: bool = false
 var _back: Node2D = null
 var _mat: ShaderMaterial = null
@@ -90,8 +61,8 @@ var _break_back: Sprite2D = null
 var _break_front: Sprite2D = null
 var _rise_back: Sprite2D = null
 var _rise_front: Sprite2D = null
-var _hits: Array = [] ## {"angle": float, "age": float, "ranged": bool, "spark": Array, "reach": float}
-var _surf: Node2D = null ## darbe katmanı: sahibin son çocuğu, BubbleSprite'ın konum + ölçeğinde
+var _hits: Array = []
+var _surf: Node2D = null
 var _surf_spr: Sprite2D = null
 var _surf_px: Node2D = null
 var _surf_mat: ShaderMaterial = null
@@ -102,12 +73,12 @@ var _last_ranged_msec: int = -100000
 var _type: String = "-"
 var _pal: Array = []
 var _break_age: float = -1.0
-var _break_anchor: Vector2 = Vector2.ZERO ## kırılma anındaki gövde merkezi (dünya): parçalar orada uçar, oraya düşer
+var _break_anchor: Vector2 = Vector2.ZERO
 var _break_px: Vector2 = Vector2.ONE
 var _rise_age: float = -1.0
 var _regen_on: bool = false
 var _regen_hold: float = 0.0
-var _ground_fade: float = -1.0 ## >= 0: yer mührü sönüyor
+var _ground_fade: float = -1.0
 var _ground_fade_dur: float = REGEN_FADE
 var _shown_progress: float = 0.0
 var _last_hp: float = -1.0
@@ -119,11 +90,10 @@ var _break_sound: AudioStreamPlayer2D = null
 var _regen_sound: AudioStreamPlayer2D = null
 
 
-## Sahibe ön + arka katmanı ekler. with_sounds: kırılma/yenilenme sesleri (eskiden baloncukta; sadece yerel oyuncuda).
 static func attach(owner_node: Node2D, with_sounds: bool) -> Node2D:
 	var back := Node2D.new()
 	back.name = "ManaShieldBack"
-	back.show_behind_parent = true ## karakter sprite'ından (kardeş düğüm) ÖNCE çizilir
+	back.show_behind_parent = true
 	owner_node.add_child(back)
 	var fx: Node2D = (load("res://scripts/mana_shield_fx.gd") as GDScript).new()
 	fx.name = "ManaShieldFx"
@@ -164,8 +134,6 @@ func _ready() -> void:
 		_regen_sound = _copy_sound("ShieldVisual/RegenSound")
 
 
-## Darbe katmanı (madde 572): sahibin SON çocuğu (karakter sprite'ından + baloncuktan sonra çizilir), her karede
-## ShieldVisual/BubbleSprite'ın konum + ölçeğine oturur -> 1 birim = 1 baloncuk texel'i. Shader yüzeyi + piksel çocuğu.
 func _build_hit_layer() -> void:
 	_surf = Node2D.new()
 	_surf.name = "ManaShieldHit"
@@ -226,12 +194,11 @@ func _copy_sound(path: String) -> AudioStreamPlayer2D:
 	return p
 
 
-## Kalkan türü -> palet (yerelde player.gd _update_shield_bubble, uzakta anlık görüntü "shield_type").
 func set_shield_type(key: String) -> void:
 	if key == _type:
 		return
 	_type = key
-	_pal = PALETTES.get(ShieldEnchantDefs.effect_key(key), PALETTES[STANDART]) ## efekt eşlemesi: shield_enchant_defs.gd EFFECT_OF
+	_pal = PALETTES.get(ShieldEnchantDefs.effect_key(key), PALETTES[STANDART])
 	for m: ShaderMaterial in [_mat, _ground_mat]:
 		if m == null:
 			continue
@@ -243,13 +210,11 @@ func set_shield_type(key: String) -> void:
 		_stop_regen()
 
 
-## Kalkan hasar soğurdu (yakın dövüş / temas). broke = bu darbe kalkanı 0'a indirdi -> her taraftan kırılma.
-## Yerelde player.gd take_damage, uzakta network_manager.gd "shield_hit_flash".
 func hit(angle: float, broke: bool) -> void:
 	if _is_suppressed():
 		return
 	if hit_only and broke:
-		return ## kalkanı bitiren darbede efekt YOK (kırılmayı eski baloncuk gösterir)
+		return
 	if broke:
 		_play_break()
 	else:
@@ -257,8 +222,6 @@ func hit(angle: float, broke: bool) -> void:
 	_after_hit()
 
 
-## MENZİLLİ atış baloncuğun dış kenarında söndü (shield_bubble_hit.gd impact - her makine kendi mermi kopyasıyla çağırır,
-## ağ olayı yok): A yaması + dışarı seken kıvılcımlar. Hasar (ve kalkanın düşmesi) ayrıca hedefin kendi makinesinde gelir.
 func ranged_hit(angle: float) -> void:
 	if _is_suppressed():
 		return
@@ -267,8 +230,6 @@ func ranged_hit(angle: float) -> void:
 	_after_hit()
 
 
-## Menzilli hasar geldi ama bu makinede o merminin kopyası baloncuğa değmedi (kalkan durumu ağda bir an farklıydı ya da
-## ateş topu patlaması gibi alan hasarı): son 0,25 sn'de menzilli darbe gösterilmediyse kaynağın yönünde gösterir.
 func ranged_hit_if_missing(angle: float) -> void:
 	if Time.get_ticks_msec() - _last_ranged_msec > 250:
 		ranged_hit(angle)
@@ -285,20 +246,17 @@ func _add_hit(angle: float, ranged: bool) -> void:
 
 
 func _after_hit() -> void:
-	## Darbe yenilenme beklemesini sıfırlar: yer mührü söner.
 	_regen_hold = 0.0
 	if _regen_on:
 		_stop_regen()
 
 
-## Ölü/düşmüş yerel oyuncu: her kare çağrılır (player.gd _hide_combat_visuals_while_dead).
 func suppress() -> void:
 	_suppress_until_msec = Time.get_ticks_msec() + 150
 	if is_anything_visible():
 		hide_all()
 
 
-## Uzak kukla: kalıcı ölü iken hiçbir şey gösterme.
 func set_suppressed(value: bool) -> void:
 	_suppressed = value
 	if value and is_anything_visible():
@@ -334,7 +292,6 @@ func is_regen_shown() -> bool:
 	return _regen_on
 
 
-## Görünen darbe sayısı (yakın + menzilli); ranged_only: yalnız menzilliler.
 func hit_count(ranged_only: bool = false) -> int:
 	if not ranged_only:
 		return _hits.size()
@@ -373,7 +330,6 @@ func _process(delta: float) -> void:
 		_back.queue_redraw()
 
 
-## Katmanları ayak noktasına ve karakter piksel ölçeğine oturtur; çalıdaki/görünmez karakterin saydamlığını izler.
 func _follow_host() -> void:
 	var anim: AnimatedSprite2D = host.get_node_or_null("AnimatedSprite2D") as AnimatedSprite2D
 	var s := Vector2.ONE
@@ -386,7 +342,6 @@ func _follow_host() -> void:
 			var tex: Texture2D = anim.sprite_frames.get_frame_texture(anim.animation, anim.frame)
 			if tex:
 				half_h = tex.get_height() * 0.5
-		## 48x48 hücrede ayak 40. satırda: merkez + 16 = yarı yükseklik x 2/3.
 		feet = anim.position + (Vector2(0.0, half_h * 2.0 / 3.0) + anim.offset) * s
 		if anim.visible:
 			alpha = anim.modulate.a * anim.self_modulate.a
@@ -409,8 +364,6 @@ func _update_regen(delta: float) -> void:
 			_stop_regen()
 		return
 	var frac := clampf(hp / mx, 0.0, 1.0)
-	## Yalnız ARTIŞ yer mührünü açar; azalma (darbe olay ile gelir, yetenek bedeli/kazma) görsel üretmez. Azami kalkan bu
-	## kare değiştiyse (kart/eşya, kuklanın ilk anlık görüntüsü) artış yenilenme sayılmaz - sahte "doldu" oynamasın.
 	var same_max := absf(mx - _last_max) < 0.01
 	_last_max = mx
 	if same_max and _last_hp >= 0.0 and hp > _last_hp + 0.01 and _type != SAVAS and _break_age < 0.0:
@@ -492,7 +445,6 @@ func _update_rise(delta: float) -> void:
 	_rise_front.frame = fr
 
 
-## Darbeleri yaşlandırır; varsa katmanı baloncuğun o anki konum/ölçeğine + "loop" karesine oturtup shader'a yazar.
 func _update_hits(delta: float) -> void:
 	if _hits.is_empty():
 		if _surf and _surf.visible:
@@ -509,7 +461,7 @@ func _update_hits(delta: float) -> void:
 		_surf.visible = false
 		return
 	_surf.visible = true
-	_surf.modulate.a = modulate.a / SHIELD_ALPHA ## karakterin saydamlığı (çalı / görünmezlik), _follow_host
+	_surf.modulate.a = modulate.a / SHIELD_ALPHA
 	var ang := PackedFloat32Array([0.0, 0.0, 0.0, 0.0])
 	var ages := PackedFloat32Array([-1.0, -1.0, -1.0, -1.0])
 	for i in _hits.size():
@@ -520,7 +472,6 @@ func _update_hits(delta: float) -> void:
 	_surf_px.queue_redraw()
 
 
-## Katmanı ShieldVisual/BubbleSprite'a oturtur + o anki "loop" karesini shader'a verir (tür değişince kare de değişir).
 func _bind_bubble() -> bool:
 	var bub: AnimatedSprite2D = host.get_node_or_null("ShieldVisual/BubbleSprite") as AnimatedSprite2D
 	if bub == null or bub.sprite_frames == null or not bub.sprite_frames.has_animation("loop"):
@@ -541,10 +492,9 @@ func _bind_bubble() -> bool:
 	return true
 
 
-static var _light_cache: Dictionary = {} ## sayfa yolu -> kıvılcım/flaş açık tonu
+static var _light_cache: Dictionary = {}
 
 
-## Baloncuk sanatının belirgin piksellerinin ortalaması, beyaza %45 açılmış (kıvılcım + elmas flaş türün renginde).
 static func _light_of(tex: AtlasTexture) -> Color:
 	var key := str(tex.atlas.resource_path)
 	if _light_cache.has(key):
@@ -573,8 +523,6 @@ func _dot(p: Vector2, col: Color) -> void:
 	_surf_px.draw_rect(Rect2(p.floor(), Vector2.ONE), col)
 
 
-## Darbe pikselleri baloncuğun texel ızgarasında (1 birim = 1 texel, tam sayı konum - kesirli blok yok, madde 564 ek 4):
-## değme noktasında artı -> elmas flaş; menzilli darbede 4 kıvılcım dış normale yakın açılarla DIŞARI seker.
 func _draw_hit_pixels() -> void:
 	var light := _surf_light
 	var dim := Color(light.r, light.g, light.b, 0.55)
@@ -647,14 +595,11 @@ func _update_break(delta: float) -> void:
 	_pin_break()
 
 
-## Kırılma parçaları dünyada sabit uçar (oyuncu yürürken onunla kaymasın); ön/arka katman ayrımı korunur.
 func _pin_break() -> void:
 	_break_front.position = to_local(_break_anchor) - BREAK_BODY
 	_break_back.position = _back.to_local(_break_anchor) - BREAK_BODY
 
 
-## Kırılmanın son karesi = yerdeki kırıklar: sahnenin zemin katmanına (yaratık/oyuncuların altına) bırakılır, önce parıltısı
-## söner, sonra saydamlaşarak kaybolur. Olay iki tarafta da çalıştığı için (yerel + kukla) ek RPC yok.
 func _spawn_debris() -> void:
 	var tree := get_tree()
 	if tree == null or tree.current_scene == null or modulate.a < 0.3 * SHIELD_ALPHA:
@@ -672,7 +617,7 @@ func _spawn_debris() -> void:
 	spr.hframes = DEBRIS_FRAMES
 	spr.centered = false
 	spr.position = -DEBRIS_FEET
-	spr.material = _mat.duplicate() ## palet kopyası: oyuncu sonradan tür değiştirse de kırıklar kendi renginde kalır
+	spr.material = _mat.duplicate()
 	holder.add_child(spr)
 	var tw := holder.create_tween()
 	tw.tween_interval(DEBRIS_DIM_AT)
@@ -682,7 +627,6 @@ func _spawn_debris() -> void:
 	tw.tween_callback(holder.queue_free)
 
 
-## Arka katman: yenilenme tikinde yer mührünün ilerleyen ucunda yıldız parıltısı.
 func _draw_back() -> void:
 	if _glint <= 0.0 or not _regen_on or _pal.is_empty():
 		return

@@ -1,64 +1,60 @@
 extends RefCounted
 
-## EVCİL HAYVAN kataloğu (kullanıcı isteği 2026-10-12: "petler karakter seçim ekranında silah seçer gibi seçilecek").
-## Seçim GameManager.selected_pet'e yazılır (menu_pet_picker.gd); oyun başlayınca player.gd _setup_pet() kurar. Silah/ruhani
-## yetenek gibi yerel tercih - ağdan gitmez; köpek zaten broadcast_pet_spawn ile, papağan ilk olayında (remote_player.gd
-## korsan_parrot_event) diğer oyunculara görünür.
-##  - kopek: eski Matthew köpeği (player_pet.gd) - yakındaki yaratıklara saldırır, hasar/saldırı hızı/kritik sahibin statlarından.
-##  - papagan: eski Korsan papağanı (korsan_parrot.gd) - yakındaki ağaçları 3-4 sn gagalayıp yere eşya düşürür (yiyecek / kalkan orbu / mıknatıs / silah parçacığı, değerliler nadir) + LUCK_BONUS şans.
-##  - kelebek: Kelebek Ruhu (kelebek_ruhu.gd) - KELEBEK_ATTACK_SPEED saldırı hızı + sahibin silahlarının vurduğu düşmana pembe lazer
-##    atışı (hedefin mevcut canının KELEBEK_CURRENT_HP_PERCENT'i, boss/elitte KELEBEK_BOSS_CURRENT_HP_PERCENT); kuklası ilk olayında kurulur (remote_player.gd kelebek_ruhu_event).
-##  - peri: Peri (peri_pet.gd) - sahibin canı eksikken PERI_HEAL_INTERVAL saniyede bir can basar (saldırı gücünün PERI_HEAL_RATIO
-##    kadarı ya da azami canının PERI_HEAL_MAX_HP_RATIO'su, hangisi büyükse); kuklası ilk olayında kurulur (remote_player.gd peri_event).
-##  - kirpi: Kirpi (kirpi_pet.gd) - sahibine saldıran yaratıklar sahibinin azami kalkanının KIRPI_REFLECT_RATIO'su kadar hasar alır, kalkan
-##    varken alınan hasar KIRPI_SHIELD_REDUCTION azalır (player.gd _kirpi_on_hit); dikenleri sahibin görüşünde yaratık varsa açık, yoksa
-##    kapalı (sadece görsel). Kuklası ilk olayında kurulur (remote_player.gd kirpi_event).
 
-##  - slime: Minik Cadı (iyi slime, slime_pet.gd; madde 509) - ulti bekleme süresi -SLIME_ULT_CDR (player.gd get_pet_ult_cd_mult; 2026-11-15 saldırı gücü payının yerine);
-##    sahibi ULTİSİNİ (R) kullanınca, bekleme dolduysa kulakları parlayıp büyü yapar: SLIME_BUFF_TIME sn can/hasar/boyut/menzil +SLIME_BUFF_PERCENT
-##    (player.gd apply_slime_buff; menzil ince çizgiyle görünür, slime_range_ring.gd). Bekleme SLIME_COOLDOWN.
-##  - hayalet: Hayalet (hayalet_pet.gd, yarı opak; madde 509) - +HAYALET_DODGE sıvışma; sahibin canı HAYALET_HP_THRESHOLD altına düşünce,
-##    bekleme dolduysa bedeniyle sahibini kaplar: HAYALET_COVER_TIME sn görünmez + dokunulmaz (player.gd ghost_cover_active). Bekleme HAYALET_COOLDOWN.
-
-const KEYS := ["kopek", "papagan", "kelebek", "peri", "kirpi", "slime", "hayalet"]
+const Loc := preload("res://scripts/localization.gd")
+const SIMPLE_KEYS := ["uzayli", "araknea", "cin", "paskalya", "balon", "damla"]
+const KEYS := ["kopek", "papagan", "kelebek", "peri", "kirpi", "slime", "hayalet",
+	"uzayli", "araknea", "cin", "paskalya", "balon", "damla", "ayi"]
 const DEFAULT_KEY := "kopek"
 const NAMES := {"kopek": "Köpek", "papagan": "Papağan", "kelebek": "Kelebek Ruhu", "peri": "Peri", "kirpi": "Kirpi", "slime": "Minik Cadı",
-	"hayalet": "Hayalet"}
-## Papağanın verdiği şans (player.gd luck PUAN sayacı - kart +1,5, Şanslı Zar +2; bkz. stats_panel.gd Şans notu).
+	"hayalet": "Hayalet", "uzayli": "Uzaylı", "araknea": "Araknea", "cin": "Cin", "paskalya": "Paskalya Tavşanı", "balon": "Balon",
+	"damla": "Damla", "ayi": "Ayı"}
+const STATS := {
+	"uzayli": {"item_skill_shield_cost_reduction": 0.15},
+	"araknea": {"crit_chance_bonus": 0.06},
+	"cin": {"item_extra_gold_chance": 0.12},
+	"paskalya": {"heal_shield_power": 0.12},
+	"balon": {"pickup_range_percent": 0.5},
+	"damla": {"item_health_regen": 4.0},
+}
+const STAT_LABELS := {
+	"item_skill_shield_cost_reduction": ["yetenek kalkan bedeli", "neg_pct"], "crit_chance_bonus": ["kritik şansı", "pct"],
+	"item_extra_gold_chance": ["fazladan altın şansı", "pct"], "heal_shield_power": ["iyileştirme ve kalkan gücü", "pct"],
+	"pickup_range_percent": ["toplama mesafesi", "pct"], "item_health_regen": ["can yenilenmesi", "flat"],
+}
+const FLYING := ["cin", "balon"]
+const VISUAL_SCALE := {"uzayli": 0.85}
 const LUCK_BONUS := 10.0
-## Kelebek Ruhu: saldırı hızı eşyalarla AYNI toplanan havuza girer (item_fire_rate_percent gibi 0.10 = "+%10 saldırı hızı").
 const KELEBEK_ATTACK_SPEED := 0.10
-## Lazer atışının hasarı = hedefin MEVCUT canı x bu oran (2026-11-15 kullanıcı: saldırı gücünün %20'si yerine; boss/elitte az, normalde çok etkili).
-## Saldırı gücüne bakmaz; varışta okunur (silah vuruşundan sonraki can). Canavarlaştırma Özütü (weapon.gd _item_hit_bonus) ile aynı "health" alanı.
-## 2026-11-30: oran %6 -> %8 (boss/elit %0,6 aynı), artık TÜM silahların isabeti tetikler (madde 856).
 const KELEBEK_CURRENT_HP_PERCENT := 0.08
-const KELEBEK_BOSS_CURRENT_HP_PERCENT := 0.006 ## boss VE elit
-## Aynı yaratığa en sık bu aralıkla atış (ışın/alev gibi sık vuran silahlarda atış yağmuru olmasın; her atış istemcide host'a bir RPC).
-## 2026-11-15: önce 0,2 -> 0,5 denendi, aynı gün kullanıcı 0,2'ye geri aldı (normal yaratıkta güçlü olsun; hızlı silahta en çok ~%27/sn
-## mevcut can). Boss/elitte saniyede bir ayrı kalır.
+const KELEBEK_BOSS_CURRENT_HP_PERCENT := 0.006
 const KELEBEK_SHOT_INTERVAL := 0.2
 const KELEBEK_BOSS_SHOT_INTERVAL := 1.0
-## Peri: can %100'ün altındayken bu aralıkla can basar; miktar = sahibin saldırı gücü (damage_bonus) x oran.
 const PERI_HEAL_INTERVAL := 6.0
 const PERI_HEAL_RATIO := 0.10
-## 2026-11-14 denge turu: düşük saldırı gücünde Peri işe yaramıyordu - can = max(saldırı gücü x PERI_HEAL_RATIO, azami can x PERI_HEAL_MAX_HP_RATIO).
 const PERI_HEAL_MAX_HP_RATIO := 0.015
-## Kirpi: sahibine saldıran yaratığa sahibin AZAMİ kalkanı (item_shield_max, Yansıtan Kubbe ile aynı "kalkan gücü" tanımı) x oran hasar;
-## sahibin kalkanı (item_shield_hp) varken alınan hasar bu oran kadar azalır.
-## 2026-11-14 denge turu (kayıtta hasarın %0,4-1,9'u): yansıtma 0,05 -> 0,12, kalkan azaltma 0,05 -> 0,08.
 const KIRPI_REFLECT_RATIO := 0.12
 const KIRPI_SHIELD_REDUCTION := 0.08
-## Minik Cadı (iyi slime): kalıcı saldırı gücü yüzdesi (item_ap_percent ile AYNI havuz: damage_bonus'u okuyan her yer etkin değeri görür).
-## Ulti büyüsü: SLIME_BUFF_TIME sn boyunca azami can, saldırı gücü (= hasar), karakter boyu ve silah menzili +SLIME_BUFF_PERCENT.
-const SLIME_ULT_CDR := 0.15 ## 2026-11-15 kullanıcı: kalıcı +%8 saldırı gücü kalktı -> ulti bekleme süresi -%15 (cooldown_reduction sınırı dışında, çarpımsal)
+const SLIME_ULT_CDR := 0.15
 const SLIME_BUFF_PERCENT := 0.15
 const SLIME_BUFF_TIME := 8.0
-const SLIME_COOLDOWN := 60.0 ## 2026-11-15 kullanıcı: 90 -> 60 (önce 2026-11-09 120 -> 90, madde 513)
-## Hayalet: sıvışma stat olarak eklenir (kart/eşya sıvışmasıyla aynı sınır). Can bu oranın altına düşünce kaplar.
+const SLIME_COOLDOWN := 60.0
 const HAYALET_DODGE := 0.05
 const HAYALET_HP_THRESHOLD := 0.25
-const HAYALET_COVER_TIME := 8.0 ## 2026-11-09 kullanıcı: 5 -> 8 (madde 513)
-const HAYALET_COOLDOWN := 80.0 ## 2026-11-09 kullanıcı: 90 -> 80 (madde 513)
+const HAYALET_COVER_TIME := 8.0
+const HAYALET_COOLDOWN := 80.0
+const AYI_HP_MULT := 4.0
+const AYI_ARMOR := 0.5
+const AYI_MAX_LOSS_PER_SEC := 0.04
+const AYI_FEAR_HP := 0.2
+const AYI_COOLDOWN := 30.0
+const AYI_ROAR_RADIUS := 60.0
+const AYI_ROAR_INTERVAL := 4.5
+const AYI_TAUNT_TIME := 5.0
+const AYI_CLAW_RATIO := 0.3
+const AYI_CLAW_TARGETS := 3
+const AYI_SLAM_RATIO := 0.4
+const AYI_SLEEP_REGEN := 0.05
 const DESCRIPTIONS := {
 	"kopek": "Yakındaki yaratıklara saldırır. Statları senin statlarınla aynıdır.",
 	"papagan": "Ağaçları gagalayıp yere eşya düşürür (yiyecek, kalkan, nadiren mıknatıs/parçacık). +10 şans verir.",
@@ -67,8 +63,14 @@ const DESCRIPTIONS := {
 	"kirpi": "Saldıran yaratıklar mana kalkanı gücünün %12'si kadar hasar alır. Mana kalkanın varken %8 az hasar alırsın.",
 	"slime": "Ulti bekleme süren %15 azalır (bekleme süresi azaltma sınırından ayrı hesaplanır). Ultini kullanınca büyü yapar: 8 sn canın, hasarın, boyun ve menzilin %15 artar. (60 sn bekleme)",
 	"hayalet": "+%5 sıvışma. Canın %25'in altına düşünce üstünü kaplar: 8 sn görünmez ve dokunulmaz olursun. (80 sn bekleme)",
+	"uzayli": "Yeteneklerin %15 daha az mana kalkanı harcar.",
+	"araknea": "+%6 kritik vuruş şansı.",
+	"cin": "Öldürdüğün yaratıklardan %12 ihtimalle fazladan altın düşer.",
+	"paskalya": "Sağladığın tüm can ve kalkan %12 büyür.",
+	"balon": "Altın, XP ve eşyaları %50 daha uzaktan toplarsın.",
+	"damla": "+4 can yenilenmesi.",
+	"ayi": "Dayanıklı tank: canı seninkinin 4 katıdır. Pençe atar, yere çakar ve kükreyip yakınındaki yaratıkları kendine çeker (bosslar hariç). Canı azalınca bir çalıya saklanıp kaybolur, 30 sn sonra dolu canla döner.",
 }
-## Ikon: oyundaki hayvanın kendi sprite karesi (yeni sanat yok) - bkz. icon().
 const FRAMES := {
 	"kopek": ["res://assets/pets/dog/dog_frames.tres", &"idle_down"],
 	"papagan": ["res://assets/characters/korsan_parrot/parrot_frames.tres", &"perch"],
@@ -77,6 +79,13 @@ const FRAMES := {
 	"kirpi": ["res://assets/pets/kirpi/kirpi_frames.tres", &"acik_down"],
 	"slime": ["res://assets/pets/slime/slime_frames.tres", &"idle_down"],
 	"hayalet": ["res://assets/pets/hayalet/hayalet_frames.tres", &"idle"],
+	"uzayli": ["res://assets/pets/uzayli/uzayli_frames.tres", &"idle_down"],
+	"araknea": ["res://assets/pets/araknea/araknea_frames.tres", &"idle_down"],
+	"cin": ["res://assets/pets/cin/cin_frames.tres", &"idle_down"],
+	"paskalya": ["res://assets/pets/paskalya/paskalya_frames.tres", &"idle_down"],
+	"balon": ["res://assets/pets/balon/balon_frames.tres", &"idle_down"],
+	"damla": ["res://assets/pets/damla/damla_frames.tres", &"idle_down"],
+	"ayi": ["res://assets/pets/ayi/ayi_frames.tres", &"otur"],
 }
 
 static var _icon_cache: Dictionary = {}
@@ -86,7 +95,47 @@ static func is_valid(key: String) -> bool:
 	return KEYS.has(key)
 
 
-## Geçerli seçim (GameManager'da yoksa / bozuksa varsayılan).
+static func is_simple(key: String) -> bool:
+	return SIMPLE_KEYS.has(key)
+
+
+static func is_flying(key: String) -> bool:
+	return FLYING.has(key)
+
+
+static func visual_scale(key: String) -> float:
+	return float(VISUAL_SCALE.get(key, 1.0))
+
+
+static func stats(key: String) -> Dictionary:
+	return STATS.get(key, {})
+
+
+static func frames(key: String) -> SpriteFrames:
+	var spec: Array = FRAMES.get(key, [])
+	if spec.is_empty() or not ResourceLoader.exists(str(spec[0])):
+		return null
+	return load(str(spec[0])) as SpriteFrames
+
+
+static func stat_lines(key: String) -> Array:
+	var out: Array = []
+	var st: Dictionary = stats(key)
+	for prop: String in st:
+		var spec: Array = STAT_LABELS.get(prop, [prop, "flat"])
+		var v: float = float(st[prop])
+		var amount: String
+		match str(spec[1]):
+			"pct":
+				amount = Loc.pct("+%%%d" % int(round(v * 100.0)))
+			"neg_pct":
+				amount = Loc.pct("-%%%d" % int(round(v * 100.0)))
+			_:
+				amount = ("+%d" % int(round(v))) if is_equal_approx(v, round(v)) else ("+" + String.num(v, 1))
+		out.append([amount, str(spec[0])])
+	return out
+
+
 static func selected() -> String:
 	var k: String = str(GameManager.selected_pet)
 	return k if is_valid(k) else DEFAULT_KEY
@@ -100,7 +149,6 @@ static func description(key: String) -> String:
 	return str(DESCRIPTIONS.get(key, ""))
 
 
-## Hayvanın duruş karesi, saydam kenarları kırpılmış (48x48 karede hayvan küçük kalıyor; menüde büyük görünsün).
 static func icon(key: String) -> Texture2D:
 	if _icon_cache.has(key):
 		return _icon_cache[key]

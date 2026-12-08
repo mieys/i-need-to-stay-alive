@@ -216,6 +216,31 @@ func test_dungeon_rings_fit_on_every_dungeon_map() -> void:
 		_leave_dungeon_mode(prev)
 
 
+func test_debug_start_replaces_and_stop_cleans_up() -> void:
+	var w: Node = _wem()
+	var at := Vector2(20000, 20000)
+	_player(at)
+	var cancelled: Array = []
+	var on_cancel := func(mid: int) -> void: cancelled.append(mid)
+	NetworkManager.world_event_cancelled.connect(on_cancel)
+	var nests: Dictionary = await _start(w, "close_nests", at)
+	assert(w.call("debug_force_start_mission", "break_ritual", at))
+	for i in range(3):
+		await get_tree().process_frame
+	var ritual: Dictionary = _active_slot(w, "break_ritual")
+	assert(w.call("_running_slots", "").size() == 1, "tek görev kalır")
+	assert(_targets_of(int(nests["id"])).is_empty() and _targets_of(int(ritual["id"])).size() > 0, "eski hedefler kalkar")
+	assert(cancelled == [int(nests["id"])], "iptal yayını: %s" % [cancelled])
+	assert(not w.call("debug_is_mission_running", "close_nests") and w.call("debug_is_mission_running", "break_ritual"))
+	assert(w.call("debug_stop_missions") == 1)
+	await _frames(3)
+	assert(_targets_of(int(ritual["id"])).is_empty() and cancelled.size() == 2)
+	assert(_completed.is_empty(), "durdurmak başarı/başarısızlık sayılmaz")
+	assert(w.call("debug_stop_missions") == 0)
+	NetworkManager.world_event_cancelled.disconnect(on_cancel)
+	_cleanup()
+
+
 ## ------------------------------------------------------------------ görev akışları (tek oyuncu, host yolu)
 func test_close_nests_solo_success() -> void:
 	var w: Node = _wem()

@@ -1,66 +1,37 @@
 extends Node2D
 
-## DİNAMİT (madde 651, 2026-11-13; eski adıyla Fişek - anahtar `fisek`, sahne/betik adları AYNI: kayıt/ağ/efsun uyumu).
-## Kullanıcı: "oyundaki fişeği bununla değiştir ancak fişek artık dinamit olduğu için yukarı çıkıp uçmucak fırlatılıp
-## patlıcak, ayrıca ucundaki ipte de efekt olmalı."
-## - Görünüş: kullanıcının 32x32 dinamit çizimi (assets/weapons/yeni/dinamit.png = WeaponTierArt ART["fisek"]), kafadaki
-##   ikonla AYNI piksel boyunda (ART_WORLD_PX).
-## - Uçuş: eski "yukarı fırlayıp hedefin üstüne çakılan roket" (Bezier, burun teğete dönük) YOK. Dinamit hedefin ateş anındaki
-##   SABİT noktasına alçak bir kavisle FIRLATILIR (yatayda sabit hız, yükseklik parabol), havada takla atar (gövde döner),
-##   yere düşünce kısa bir sekip fitil son kez cızırdar, sonra patlar. Yerde altında, yükseldikçe küçülen bir gölge.
-## - Fitil: ucunda Korsan bombasıyla AYNI tasarım kıvılcım (nefes alan hale + titreyen çekirdek + uçuşan korlar,
-##   tools/gen_dinamit_fitil.py -> assets/fx/dinamit/fuse_*). Kıvılcım ayrı düğüm: fitil ucunu izler ama DÖNMEZ (korlar hep
-##   aşağı düşer). Arkasında düşen kıvılcım izi (fx_particle_trail "fisek_kivilcim"); roketin duman izi kalktı.
-## - Kural (değişmedi): yolda kimseye çarpmaz; inince ANINDA splash_radius içine alan hasarı. Uzak oyuncudaki kopya AYNI
-##   sahne/betik (network_manager.gd broadcast_projectile, network_spawned): aynı başlangıç/hedeften aynı yörünge, hasarsız.
 
-## Hava süresi (sn) - TABAN atış mesafesinde (REF_DIST); yakına daha kısa, uzağa biraz daha uzun (DIST_MIN..MAX çarpanı).
-## Efsun hız çarpanı bunu böler (enchant_behavior.gd "flight_duration").
 @export var flight_duration: float = 0.62
 const REF_DIST := 180.0
 const DIST_MULT_MIN := 0.7
 const DIST_MULT_MAX := 1.3
-## Kavis tepesi (dünya px): mesafeyle orantılı, sınırlı - "yukarı uçma" değil, el ile atış.
 const ARC_PER_DIST := 0.24
 const ARC_MIN := 16.0
 const ARC_MAX := 52.0
-## Takla hızı (rad/sn; yönü atış yönüne göre) ve yere düşünce sekme + son cızırtı.
 const SPIN_SPEED := 13.0
 const LAND_HOLD := 0.2
 const BOUNCE_HEIGHT := 4.0
-## Yerde yatış açısı: çizimin gövde ekseni -48,8 derece (sol-alt -> sağ-üst); +48,8 döndürünce yatay yatar.
 const REST_ANGLE := 0.852
 
-## 2026-10-10 (kullanıcı: "havai fişeğin patlama alanını %20 arttır"): 66 -> 79,2. Patlama efekti de aynı oranda büyür
-## (_spawn_impact: FX_BASE_RADIUS'a göre ölçek). Ayrıntılı geçmiş: docs/notlar (fişek dengesi).
 @export var splash_radius: float = 79.2
-const FX_BASE_RADIUS := 66.0 ## fx_hit_big_burst.tscn bu yarıçapa göre boyutlu
+const FX_BASE_RADIUS := 66.0
 @export var impact_scene: PackedScene
 @export var impact_sounds: Array[AudioStream] = []
 @export var impact_sound_volume_db: float = -8.79
 
 var damage: float = 10.0
 var is_crit: bool = false
-## Efsun (bkz. weapon.gd enchant_on_projectile_hit / enchant_on_explode).
 var source_weapon: Node = null
 var shield_pen_percent: float = 0.0
-## weapon.gd _fire_at() bunu ateş yönüne göre doldurur - target_position henüz (0,0) ise (güvenlik) iniş noktası tahmini.
 var direction: Vector2 = Vector2.RIGHT
-## weapon.gd _fire_at() bunu hedefin ateş anındaki SABİT konumuna ayarlar - dinamit hep bu noktaya düşer.
 var target_position: Vector2 = Vector2.ZERO
-## Kafanın üstündeki ikonu havadayken gizleyip patlayınca tekrar gösteren silaha geri bildirim (weapon.gd
-## hide_icon_while_projectile_flying / _on_ranged_projectile_landed).
 var return_callback_target: Node = null
 
 const WeaponTierArtScript := preload("res://scripts/weapon_tier_art.gd")
-## Dinamit pikseli (dünya px) = kafadaki ikonun pikseli (weapon_tier_art.gd WORLD_PX x SIZE_MULT["fisek"]).
 const ART_WORLD_PX := WeaponTierArtScript.WORLD_PX * 1.3
-## Fitil ucu, çizimin dokusunda (32x32, merkeze göre): kıvrılan ipin serbest ucu (27,3) pikselinin ortası.
 const FUSE_TIP_TEX := Vector2(11.5, -12.5)
-## Kıvılcım sayfasında (gen_dinamit_fitil.py) fitil ucu kare merkezinin 2 px altında.
 const FUSE_SHEET_OFFSET := Vector2(0.0, -2.0)
 const FUSE_FRAMES := preload("res://assets/fx/dinamit/fuse_frames.tres")
-## Gölge (sanat pikseli): Korsan bombası gibi sert kenarlı iki tonlu elips, yükseldikçe küçülür.
 const SHADOW_RX := 7.0
 const SHADOW_RY := 2.2
 
@@ -93,14 +64,10 @@ func _ready() -> void:
 	ParticleTrail.attach(self, "fisek_kivilcim")
 
 
-## Kök ölçeği (weapon.gd _fire_at: karakter ölçeği 0,5; uzak kopyada proj_scale) ateşten SONRA atanır -> sanat ölçeği her
-## karede kök ölçeğine göre (dünya pikseli hep ART_WORLD_PX).
 func _art_local_scale() -> float:
 	return ART_WORLD_PX / maxf(0.01, absf(scale.x))
 
 
-## weapon.gd _fire_at() önce add_child() çağırıp SONRA global_position/direction/target_position atıyor - yörünge ilk
-## _process'te kurulur (o noktada atamalar tamam).
 func _init_trajectory() -> void:
 	_trajectory_ready = true
 	_launch_position = global_position
@@ -115,7 +82,6 @@ func _init_trajectory() -> void:
 		launch_sound.play()
 
 
-## Saf yörünge (test + iki istemcide aynı): t 0..1 -> [yerdeki nokta, yükseklik].
 static func throw_ground_point(from: Vector2, to: Vector2, t: float) -> Vector2:
 	return from.lerp(to, clampf(t, 0.0, 1.0))
 
@@ -145,7 +111,7 @@ func _process(delta: float) -> void:
 		if t >= 1.0:
 			_landed = true
 			if fuse:
-				fuse.speed_scale = 2.0 ## son cızırtı
+				fuse.speed_scale = 2.0
 	else:
 		_land_elapsed += delta
 		var k: float = clampf(_land_elapsed / LAND_HOLD, 0.0, 1.0)
@@ -153,7 +119,6 @@ func _process(delta: float) -> void:
 		global_position = target_position + Vector2(0.0, -_height)
 		if icon:
 			icon.rotation = lerp_angle(icon.rotation, _rest_angle(icon.rotation), minf(1.0, delta * 25.0))
-			## patlamadan hemen önce titrer
 			icon.position = Vector2((randf() - 0.5) * 1.2, 0.0) * k
 		if k >= 1.0:
 			global_position = target_position
@@ -164,14 +129,12 @@ func _process(delta: float) -> void:
 	queue_redraw()
 
 
-## Yatışın iki yönünden (ip sağda / solda) dönüşe en yakını.
 func _rest_angle(cur: float) -> float:
 	var a: float = REST_ANGLE
 	var b: float = REST_ANGLE + PI
 	return a if absf(angle_difference(cur, a)) <= absf(angle_difference(cur, b)) else b
 
 
-## Gölge: kök yerel uzayında, gövdenin _height kadar altında (yer), sanat pikseli ızgarasında.
 func _draw() -> void:
 	if _done or not _trajectory_ready:
 		return
@@ -199,16 +162,12 @@ func _draw() -> void:
 func _explode() -> void:
 	_done = true
 	queue_redraw()
-	## Ağ üzerinden spawnlanan görsel kopyalar hasar vermez — sadece darbe efektini ve sesini oynatır.
 	if get_meta("network_spawned", false):
 		_spawn_impact()
 		_play_impact_sound()
 		queue_free()
 		return
-	## Şaman pasifi (Totem Auraları): bu patlama TEK bir "saldırı" sayılır - yakma EN FAZLA 1 düşmanda tetiklenebilir (bkz.
-	## enemy.gd try_shaman_weapon_burn() üstündeki kök neden notu).
 	var _shaman_burn_applied: bool = false
-	## FPS (2026-10-18): tüm "enemies" grubu yerine patlama merkezinin çevresindeki adaylar (C++ ızgara sorgusu).
 	for e in EnemyQueryScript.candidates(get_tree(), global_position, splash_radius):
 		if not is_instance_valid(e) or e.get("is_dead") == true:
 			continue
@@ -216,7 +175,7 @@ func _explode() -> void:
 			continue
 		if global_position.distance_to(e.global_position) <= splash_radius:
 			BalanceLogScript.tag(&"w:fisek")
-			e.take_damage(damage, is_crit, shield_pen_percent, true) ## patlama alanı
+			e.take_damage(damage, is_crit, shield_pen_percent, true)
 			if is_instance_valid(source_weapon) and source_weapon.has_method("enchant_on_projectile_hit"):
 				source_weapon.enchant_on_projectile_hit(self, e, damage, true)
 			if not _shaman_burn_applied and e.has_method("try_shaman_weapon_burn"):

@@ -1,19 +1,13 @@
 shader_type canvas_item;
 render_mode unshaded;
 
-// ALTIN KUMLAR KUM FIRTINASI (madde 718, kullanıcı onayı "Yeni 2 - kum yılanları", prototip tools/proto_20261115/kum_firtinasi/).
-// Tam ekran, DÜNYAYA YAPIŞIK (cam_origin / world_per_px her karede weather_sandstorm.gd'den): ekran rengi kuma çekilir + düz toz örtüsü
-// + rüzgar yönünde hızlı kum çizgileri + yere yakın kıvrılarak akan kum yılanları. Dither / benek YOK: düz alfa bantları (3 kademe).
-// amount (0..1) = fırtına şiddeti (atmosphere.gd sand_intensity) - her öğe onunla ölçeklenir. Katman gün-gece geçişinden ÖNCE çizilir
-// (main.gd): gece karartması kumu da karartır.
-
 uniform sampler2D screen_tex : hint_screen_texture, filter_nearest;
 uniform vec2 cam_origin = vec2(0.0);
 uniform float world_per_px = 0.5;
 uniform float t = 0.0;
 uniform float amount = 0.0;
-uniform float slope = 0.16;          // rüzgar eğimi (y / x)
-uniform float wind_sign = 1.0;       // +1 sağa, -1 sola
+uniform float slope = 0.16;
+uniform float wind_sign = 1.0;
 
 uniform float grade_amt = 0.85;
 uniform vec3 sand_mul = vec3(1.0, 0.82, 0.6);
@@ -49,7 +43,6 @@ float vnoise(vec2 p) {
 
 void fragment() {
 	vec3 col = texture(screen_tex, SCREEN_UV).rgb;
-	// sanat pikseli ızgarası: 1 dünya birimi
 	vec2 w = floor(cam_origin + FRAGCOORD.xy * world_per_px);
 	float u = w.x * wind_sign;
 	float v = w.y - floor(w.x * slope);
@@ -59,7 +52,6 @@ void fragment() {
 	col = mix(col, g, grade_amt * amount);
 	col = mix(col, veil_col, veil_amt * amount);
 
-	// kum yılanları: her şerit kendi dalga boyu / fazıyla kıvrılır, şerit boyunca parçalı (3 düz bant)
 	float uu = u - t * snake_speed;
 	int l0 = int(floor(v / snake_spacing));
 	for (int k = -1; k <= 1; k++) {
@@ -75,7 +67,6 @@ void fragment() {
 		}
 	}
 
-	// kum çizgileri: 1 birim kalın, 3 birimlik şeritler, baş parlak kuyruk soluk
 	if (mod(v, 3.0) < 1.0) {
 		int lane = int(floor(v / 3.0));
 		float hl = h2(ivec2(lane, 7));

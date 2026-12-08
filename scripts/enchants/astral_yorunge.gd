@@ -1,13 +1,5 @@
 extends "res://scripts/enchant_behavior.gd"
 
-## Astral Yörünge (Bumerang / Arcane Asası) - bkz. EnchantDefs "astral_yorunge". İsabet eden mermi yörüngeye girer:
-## sahibinin çevresinde dönen bir nesne (enchant_area "orbit_blade" + astral_orb sayfası, sahibini izler - diğer oyuncular
-## kuklanın çevresinde görür), değdiğine silah hasarının %40'ı. Bumerang yörüngeye girince geri dönmez (mermi "yakalanmış"
-## sayılır, silah yeniden atabilir); Arcane mermisi zaten isabette biter.
-##  - Seviye 2: 2 nesne + yörünge çemberi düşman mermilerini yok eder (player.gd set_enchant_ward).
-##  - Seviye 3: %40 hızlı döner + geri iter.  Seviye 4: 3 nesne; 3 nesne dönerken +%15 hareket hızı ve %10 hasar azaltma.
-##  - Final: 3 nesne birleşip 5 sn kozmik disk (enchant_area "cosmic" + cosmic_disk sayfası): çeker, 0,3 sn'de bir %90,
-##    bitince dışa patlar. Birleşince nesneler her yerde anında kaybolur ("id" + enchant_fx "area_end").
 
 const ORBIT_RADIUS := 62.0
 const ORBIT_SPEED := 3.2
@@ -15,7 +7,7 @@ const WARD_REFRESH := 0.3
 const DISK_RADIUS := 90.0
 const DISK_TIME := 5.0
 
-var _orbiters: Array = [] ## {id, until}
+var _orbiters: Array = []
 var _next: int = 1
 var _ward_t: float = 0.0
 var _disk_until_msec: int = 0
@@ -51,7 +43,6 @@ func hit_extra(_t: Node, _dmg: float, is_primary: bool, proj: Node2D) -> void:
 		"damage": wdmg() * f("orbit_dmg", 0.4), "knock": f("orbit_knock"), "duration": dur,
 		"sheet": "astral_orb", "sheet_scale": 1.0, "color": Color(0.75, 0.55, 1.0)})
 	_orbiters.append({"id": id, "until": Time.get_ticks_msec() + int(dur * 1000.0)})
-	## Bumerang geri dönmez: yakalanmış sayılır (weapon.gd'nin "havadaki mermi bitti" bildirimi) - fizik sinyali içindeyiz.
 	if proj.has_method("_finish"):
 		proj.call_deferred("_finish")
 	if f("cosmic") > 0.0 and _alive().size() >= 3:
@@ -81,7 +72,6 @@ func process_extra(delta: float) -> void:
 	if flag("orbit_ward"):
 		set_ward(ORBIT_RADIUS + 16.0, WARD_REFRESH + 0.15)
 	if flag("orbit_full_buff") and count >= 3:
-		## Evrim buff kanalı (player.gd _evo_move_bonus "speed") - apply_temp_speed_boost diğer geçici hızları (Elara Q...) ezerdi.
 		var pl: Node = owner_player()
 		if pl and pl.has_method("apply_evo_buff") and float(pl.call("_evo_buff", "speed")) <= 0.15:
 			pl.apply_evo_buff("speed", 0.15, WARD_REFRESH + 0.15)

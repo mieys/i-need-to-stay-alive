@@ -1,9 +1,5 @@
 extends Control
 
-## Arayüzdeki küçük can/kalkan/oran çubuğu - karakterin üstündeki çubukla BİREBİR aynı çizim (overhead_bar.gd
-## draw_pixel_bar: kalın siyah çerçeve, hafif oval köşe, sert gölge, üstte parlama şeridi). Kullanıcı isteği (2026-09-25):
-## "grup paneli ... can kalkan barları tıpkı karakterin üstündeki can kalkan barına benzer olmalı gereksiz yer kaplamaması
-## gereksiz ayrıntılı olmaması için" - party_panel.gd satırları ve hasar sıralaması bunu kullanır.
 
 const OverheadBarScript := preload("res://scripts/overhead_bar.gd")
 
@@ -27,7 +23,6 @@ func set_values(new_ratio: float, new_fill: Color) -> void:
 
 
 func _draw() -> void:
-	## Çerçeve (OUTLINE) ve gölge (SHADOW_OFFSET) kontrolün İÇİNDE kalsın diye dolgu dikdörtgeni içeri alınır.
 	var o: float = OverheadBarScript.OUTLINE
 	var inner := Rect2(Vector2(o, o), size - Vector2(o * 2.0 + 1.0, o * 2.0 + 1.0))
 	if inner.size.x <= 0.0 or inner.size.y <= 0.0:

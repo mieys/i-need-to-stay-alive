@@ -11,6 +11,7 @@ const HadimeMath: GDScript = preload("res://scripts/hadime_math.gd")
 const VampirMath: GDScript = preload("res://scripts/vampir_math.gd")
 
 ## Kullanıcının evrimlerini yazdığı karakterler (roster id) - 2026-09-30: Assasin Çocuk (5) eklendi.
+const PARTIAL_EVO := {16: {"skill": 5, "skill2": 5, "skill3": 4}} ## Pembe (madde 985-989): tüm yuvalar yazıldı ama R kullanıcı kararıyla 3 + final (öbür ultiler 2 + final) - EVO_CHARS şekil testine uymaz
 const EVO_CHARS := [14, 13, 10, 1, 8, 9, 7, 3, 5, 12, 4, 11, 15, 2] ## 12 = Shaman, 4 = Büyücü Kız (2026-10-04), 11 = Necromancer (2026-10-11), 2 = Oakley (2026-10-21)
 
 var _spawned: Array[Node] = []
@@ -73,8 +74,17 @@ func test_defs_shape_matches_request() -> void:
 				assert(int(found.get("char_id", -1)) == char_id and str(found.get("slot", "")) == slot, "find() yanlış yer: %s" % str(e["id"]))
 				assert(int(found.get("index", 0)) == i + 1 and int(found.get("count", 0)) == list.size(), "find() sıra/sayı yanlış: %s" % str(e["id"]))
 	## Evrimi henüz yazılmamış karakterler kart görmez (kullanıcı: "o zamana kadar sadece bu herolar").
+	## Kısmi: yalnız bazı yuvaları yazılmış karakter (Pembe: şimdilik yalnız R, madde 984) - yazılan yuva tam şekilde, diğerleri boş.
+	for char_id: int in PARTIAL_EVO:
+		for slot in SkillEvolutions.SLOTS:
+			var n: int = SkillEvolutions.slot_list(char_id, slot).size()
+			var want: int = int((PARTIAL_EVO[char_id] as Dictionary).get(slot, 0))
+			assert(n == want, "kısmi evrim %d %s: %d (beklenen %d)" % [char_id, slot, n, want])
+			var lst: Array = SkillEvolutions.slot_list(char_id, slot)
+			for i in range(lst.size()):
+				assert(bool(lst[i].get("final", false)) == (i == lst.size() - 1), "kısmi evrim: final sonda olmalı (%s)" % str(lst[i]["id"]))
 	for char_id in Characters.DEFS:
-		if not EVO_CHARS.has(int(char_id)):
+		if not EVO_CHARS.has(int(char_id)) and not PARTIAL_EVO.has(int(char_id)):
 			assert(not SkillEvolutions.has_evolutions(int(char_id)), "evrimi yazılmamış karakterde DEFS girdisi: %d" % int(char_id))
 	assert(SkillEvolutions.find("yok_boyle_bir_evrim").is_empty(), "bilinmeyen id boş sözlük döndürmeli")
 

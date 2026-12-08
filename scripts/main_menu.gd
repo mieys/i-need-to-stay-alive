@@ -1,13 +1,5 @@
 extends Control
 
-## Ana menü. 2026-10-16 YENİDEN (kullanıcı: "ana menü için 4 prototip, yapay zeka kullanma, hafif koyu tonlar" -> sol panel yerleşimi;
-## arka plan için "haritanın bir parçası yerine yeni sade bir arka plan, oyunun asset'leriyle" -> 4 sade sahneden "Ocak Başı" seçildi):
-##   arka plan 2026-11-15'ten beri "Nehir Kenarı Kampı" (menu_camp_scene.gd): ana haritanın nehir kıyısında günbatımında kamp yapan
-##   parti (Şovalye, Matthew, Talon, Elara, Hadime, Oakley + köpek), kazanlı kamp ateşi + yiyecekler. Eski "Ocak Başı" (şömine) kodu kalktı.
-##   sol: "D - Panelsiz Ateş Işığı" (2026-10-16, ilk düz koyu panel "ruhsuz ve sıradan" bulundu; 4 prototipten D seçildi): kutu yok,
-##   sol taraf yumuşak kararır (sol_golge.png), büyük başlık + kiriş süsü, öğeler ikon + başlık + alt yazı, seçilide altın yazı (mum 2026-11-06 kalktı).
-## AYARLAR: ortak settings_screen.gd (duraklatma menüsüyle aynı "Ateş Işığı" ekranı, madde 234) - açıkken tabela + menü gizlenir. Davranış (sahne geçişleri, ayarlar, debug modu) eskisiyle AYNI.
-## Telefon: mobile_menu_fit.gd "TitleSign" + "MenuPanel" adlı düğümleri ekrana sığdırır (adlar korunur).
 
 const UiAnim := preload("res://scripts/ui_anim.gd")
 const SettingsScreenScript := preload("res://scripts/settings_screen.gd")
@@ -23,14 +15,13 @@ const MobileUIScript := preload("res://scripts/mobile_ui.gd")
 const PK := preload("res://scripts/phone_menu_kit.gd")
 const FM := preload("res://scripts/fire_menu_kit.gd")
 const LastLoadout := preload("res://scripts/last_loadout.gd")
+const WoodFont := preload("res://scripts/wood_font.gd")
 
-## Oyun adı (2026-11-07): "Potpourri". Eski adlar: "Lil'Slayers", "I NEED TO STAY ALIVE".
 const TITLE := "POTPOURRI"
 const SCREEN := Vector2(1920, 1080)
 const COL_W := 560.0
-## Arka plan sahnesi "Nehir Kenarı Kampı" (2026-11-15): menu_camp_scene.gd (menu_hearth_bg.gd de aynısını kurar).
 const CampScene := preload("res://scripts/menu_camp_scene.gd")
-const BgBlur := preload("res://scripts/menu_bg_blur.gd") ## alt ekranlarda (ayarlar/rekorlar) sahne bulanık, 2026-11-16
+const BgBlur := preload("res://scripts/menu_bg_blur.gd")
 
 var _settings_screen: Control = null
 var _bg_blur: Control = null
@@ -48,8 +39,7 @@ var _shard_label: Label = null
 
 func _ready() -> void:
 	DisplayServer.window_set_title("Potpourri")
-	GameManager.content_unlock_mode = false ## "Debug Modu" düğmesiyle açılan kilit açık modu menüye dönünce biter (madde 614)
-	## TEST HARİTASI (madde 731): menüye dönünce haritanın açtığı debug kapanır, seçim ana haritaya döner (HIZLI BAŞLA test haritasını açmasın).
+	GameManager.content_unlock_mode = false
 	GameManager.leave_test_map()
 	if preload("res://scripts/map_profiles.gd").is_test_map_id(str(GameManager.selected_map)):
 		GameManager.selected_map = preload("res://scripts/map_profiles.gd").DEFAULT_ID
@@ -63,9 +53,6 @@ func _ready() -> void:
 	_start_btn.grab_focus()
 
 
-## ------------------------------------------------------------------ arka plan sahnesi
-## Tam ekran katman (telefonda RootFitter ekranın tamamına yayar) + içinde 1920x1080 sahne; sahne katmanı ÖRTECEK kadar büyütülür
-## (KEEP_ASPECT_COVERED gibi) - ateş/parti arka planla birlikte ölçeklenir, hizası bozulmaz.
 func _build_scene() -> void:
 	var layer := Control.new()
 	layer.name = "BackgroundImage"
@@ -78,7 +65,7 @@ func _build_scene() -> void:
 	layer.add_child(_stage)
 	_stage.size = SCREEN
 	CampScene.build(_stage)
-	var shade := TextureRect.new() ## sol menünün okunurluğu: yumuşak karartma (ışık değil), sahneyle birlikte ölçeklenir
+	var shade := TextureRect.new()
 	shade.texture = load(FM.SHADE_PATH)
 	shade.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
 	shade.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
@@ -88,7 +75,7 @@ func _build_scene() -> void:
 	shade.position = Vector2.ZERO
 	shade.size = SCREEN
 	_bg_blur = BgBlur.add_to(layer)
-	_bg_blur.visible = false ## yalnız ayarlar / rekorlar / (telefonda) Ruh Mağazası açıkken: _set_menu_parts_visible
+	_bg_blur.visible = false
 	layer.resized.connect(_fit_stage.bind(layer))
 	_fit_stage(layer)
 
@@ -101,12 +88,9 @@ func _fit_stage(layer: Control) -> void:
 	_stage.position = ((layer.size - SCREEN * s) * 0.5).floor()
 
 
-## ------------------------------------------------------------------ sol menü: "D - Panelsiz Ateş Işığı" (2026-10-16, kullanıcı seçti)
-## Kutu yok: sahnenin sol tarafı yumuşak kararır (sol_golge.png, sahne katmanında), üstte büyük başlık + kiriş süsü ayracı, öğeler
-## ikon + 48 punto başlık + alt yazı. Seçili öğe (fare üstünde = odak; kumanda/klavye de odakla gezer) altın yazı (yanındaki mum 2026-11-06 kalktı).
 const ITEM_ICON := 48.0
 const ITEM_H := 92.0
-const HT := preload("res://scripts/hud_theme.gd") ## tek arayüz paleti (stil rehberi, madde 403)
+const HT := preload("res://scripts/hud_theme.gd")
 const C_GOLD := HT.ACCENT
 const C_GOLD_DIM := HT.ACCENT_SOFT
 const C_CREAM := HT.TEXT
@@ -114,7 +98,7 @@ const C_SUB := HT.DIM
 const C_TAG := HT.DIM
 const C_RED := HT.BAD
 
-var _items: Array = [] ## [{btn, title, sub, danger, row}]
+var _items: Array = []
 
 
 func _lbl(t: String, fs: int, c: Color) -> Label:
@@ -124,7 +108,6 @@ func _lbl(t: String, fs: int, c: Color) -> Label:
 	return l
 
 
-## Öğe ikonu: yüz / üç yüz / kıymık / eşya ikonu; hepsi aynı genişlikte kutu (yazılar hizalı kalsın).
 func _item_icon(spec: String) -> Control:
 	var box := CenterContainer.new()
 	box.custom_minimum_size = Vector2(ITEM_ICON * 1.6, ITEM_ICON)
@@ -160,8 +143,6 @@ func _record_text() -> String:
 	return tr("En iyi: Kademe %d · %d:%02d") % [int(data.get("best_tier", 0)), t / 60, t % 60]
 
 
-## Bir menü öğesi: görünmez düğme (tıklama/odak) + içinde boş yuva, ikon, başlık, alt yazı. Yuvadaki seçili öğe mumu
-## 2026-11-06'da kullanıcı isteğiyle kalktı; yuva boş 64 px olarak duruyor (yerleşim değişmesin).
 func _menu_item(title: String, sub: String, icon_spec: String, danger: bool = false) -> Button:
 	var b := Button.new()
 	b.custom_minimum_size = Vector2(COL_W, ITEM_H)
@@ -178,6 +159,7 @@ func _menu_item(title: String, sub: String, icon_spec: String, danger: bool = fa
 	var v := DK.v(-2)
 	v.alignment = BoxContainer.ALIGNMENT_CENTER
 	var tl := _lbl(title, DK.FS_TITLE, C_RED if danger else C_CREAM)
+	WoodFont.apply_label(tl, "red" if danger else "cream")
 	v.add_child(tl)
 	var sl := _lbl(sub, DK.FS_LABEL, C_SUB)
 	v.add_child(sl)
@@ -185,7 +167,6 @@ func _menu_item(title: String, sub: String, icon_spec: String, danger: bool = fa
 	b.add_child(row)
 	var it := {"btn": b, "title": tl, "sub": sl, "danger": danger, "row": row}
 	_items.append(it)
-	## Fare üstüne gelmek = odak: tek bir "seçili" görünümü (kumanda/klavyeyle aynı).
 	b.mouse_entered.connect(func() -> void: b.grab_focus())
 	b.focus_entered.connect(_set_item_selected.bind(it, true))
 	b.focus_exited.connect(_set_item_selected.bind(it, false))
@@ -194,28 +175,18 @@ func _menu_item(title: String, sub: String, icon_spec: String, danger: bool = fa
 
 func _set_item_selected(it: Dictionary, on: bool) -> void:
 	var tl: Label = it["title"]
-	UiAnim.slide_x(it["row"] as Control, 12.0 if on else 0.0) ## seçili öğe hafifçe öne (sağa) çıkar, madde 200
+	UiAnim.slide_x(it["row"] as Control, 12.0 if on else 0.0)
 	if on:
-		tl.add_theme_color_override("font_color", C_GOLD)
-		tl.add_theme_color_override("font_outline_color", Color(0.35, 0.16, 0.04, 1))
-		tl.add_theme_constant_override("outline_size", 6)
+		tl.add_theme_font_override("font", WoodFont.font("gold"))
 		(it["sub"] as Label).add_theme_color_override("font_color", C_GOLD_DIM)
 	else:
-		tl.add_theme_color_override("font_color", C_RED if bool(it["danger"]) else C_CREAM)
-		tl.add_theme_constant_override("outline_size", 0)
+		tl.add_theme_font_override("font", WoodFont.font("red" if bool(it["danger"]) else "cream"))
 		(it["sub"] as Label).add_theme_color_override("font_color", C_SUB)
 
 
-## Başlık tabelası (2026-11-13, madde 660; kullanıcı: "şu bölümü ai kullanmadan daha iyi hale getirir misin" -> 3 prototip, seçim
-## "alternatif B kuru çiçek renkleri", tools/proto_20261113/menu_baslik/): m5x7 96 yazının yerine elle çizilmiş piksel logo (harf ızgaraları,
-## harf başına sönük taç yaprağı tonu - gül / altın / adaçayı / lavanta, potpourri = kuru çiçek karışımı - + hafif zıplama, üst kenar parlaması,
-## 2 px kahve derinlik, 1 px dış hat; gen_logo.py --oyun), aynı piksel yoğunluğu (1 sanat px = 6 ekran px). Altında logoya ortalı, harf aralığı
-## açık slogan. B'de yan silahlar yok (SIGN_WEAPONS; true = C: iki yanda aynı boy Bıçak / Ateş Asası). Eski kiriş süsü çubuğu kalktı.
-## Ad "TitleSign" korunur (ayarlar/rekorlar gizler, telefon sığdırır). Masaüstü + telefon aynı tabela.
-## Aynı gün: harfler hafifçe aşağı yukarı dalgalanır (potpourri_logo.gd; prototipteki sabit zıplamanın yerine), logo yükleme ekranında da var.
 const PotpourriLogo := preload("res://scripts/potpourri_logo.gd")
 const LOGO_K := PotpourriLogo.K
-const LOGO_FACE := Vector2(1.0, 11.0) ## logo dokusunda harf yüzünün ilk satırı + yüksekliği (dış hat 1, harf 11 satır)
+const LOGO_FACE := Vector2(1.0, 11.0)
 const SIGN_WEAPONS := false
 const SIGN_WEAPON_K := 3.0
 const SIGN_GAP := 6.0
@@ -225,7 +196,7 @@ func _title_sign(tag_col: Color) -> Control:
 	var root := Control.new()
 	root.name = "TitleSign"
 	root.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	var lsz: Vector2 = PotpourriLogo.TEX.get_size() * LOGO_K ## dalgasız logo (harfler bunun ± PotpourriLogo.art_top() kadar oynar)
+	var lsz: Vector2 = PotpourriLogo.TEX.get_size() * LOGO_K
 	var face_mid: float = (LOGO_FACE.x + LOGO_FACE.y * 0.5) * LOGO_K
 	var wpn: Array[TextureRect] = []
 	for key: String in (["dagger", "fire_staff"] if SIGN_WEAPONS else []):
@@ -242,29 +213,28 @@ func _title_sign(tag_col: Color) -> Control:
 	var top: float = 0.0
 	var lx: float = 0.0
 	if not wpn.is_empty():
-		wpn[0].flip_h = true ## bıçağın ucu sola-yukarı, asanın taşı sağa-yukarı: ayna duruş
-		top = maxf(0.0, wpn[0].size.y * 0.5 - face_mid) ## silahlar logodan uzunsa logo aşağı kayar (hiçbir parça tabelanın üstüne taşmaz)
+		wpn[0].flip_h = true
+		top = maxf(0.0, wpn[0].size.y * 0.5 - face_mid)
 		lx = wpn[0].size.x + SIGN_GAP
 	var logo: Control = PotpourriLogo.new()
 	logo.name = "Logo"
-	logo.position = Vector2(lx, top - PotpourriLogo.art_top()) ## dalgasız harflerin üstü = top
+	logo.position = Vector2(lx, top - PotpourriLogo.art_top())
 	root.add_child(logo)
 	var right: float = lsz.x
 	if not wpn.is_empty():
 		wpn[0].position = Vector2(0.0, top + face_mid - wpn[0].size.y * 0.5).round()
 		wpn[1].position = Vector2(lx + lsz.x + SIGN_GAP, top + face_mid - wpn[1].size.y * 0.5).round()
 		right = wpn[1].position.x + wpn[1].size.x
-	var tag := _lbl("Eğlenceli olan her şey", DK.FS_BODY, tag_col) ## slogan 2026-11-13 (kullanıcı: "Everything that is fun"; eski "Hayatta kal. Birlikte.")
+	var tag := _lbl("Eğlenceli olan her şey", DK.FS_BODY, tag_col)
 	tag.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	tag.vertical_alignment = VERTICAL_ALIGNMENT_TOP ## etiketin en küçük boyu yedek fontlarla 32'den uzun ölçülüyor: ortalanırsa slogan logodan kopar
+	tag.vertical_alignment = VERTICAL_ALIGNMENT_TOP
 	var fv := FontVariation.new()
 	fv.base_font = tag.get_theme_font("font")
-	fv.spacing_glyph = 2 ## m5x7 32'de 1 yazı pikseli: slogan logonun altında seyrek, tabela gibi okunur
+	fv.spacing_glyph = 2
 	tag.add_theme_font_override("font", fv)
-	var tag_y: float = top + lsz.y + PotpourriLogo.art_top() - 2.0 ## en aşağı inen harfin altı
+	var tag_y: float = top + lsz.y + PotpourriLogo.art_top() - 2.0
 	tag.position = Vector2(lx, tag_y)
 	tag.custom_minimum_size = Vector2(lsz.x, 0.0)
-	## Etiket logodan genişse (uzun çeviri) logonun ortasına göre ortalanır.
 	tag.resized.connect(func() -> void: tag.position = Vector2(roundf(lx + (lsz.x - tag.size.x) * 0.5), tag_y))
 	root.add_child(tag)
 	root.custom_minimum_size = Vector2(right, tag_y + DK.FS_BODY)
@@ -290,7 +260,7 @@ func _build_left_panel() -> void:
 		v.add_child(b)
 	add_child(v)
 	MenuKit.place(v, Vector2(40, 320), Vector2(COL_W, 0))
-	UiAnim.cascade(v, 0.05) ## menü öğeleri sırayla belirir (madde 200)
+	UiAnim.cascade(v, 0.05)
 	_start_btn.pressed.connect(_on_start_pressed)
 	_multiplayer_btn.pressed.connect(_on_multiplayer_pressed)
 	_soul_shop_btn.pressed.connect(_on_soul_shop_pressed)
@@ -299,8 +269,6 @@ func _build_left_panel() -> void:
 	_exit_btn.pressed.connect(_on_exit_pressed)
 
 	_build_tree_card()
-	## Masaüstünde sol alttaki parti yüzleri + "En iyi" satırı kullanıcı isteğiyle kaldırıldı (2026-11-15); rekor REKORLAR öğesinin alt yazısında.
-	## Debug Modu düğmesi (sol alt) kullanıcı isteğiyle GERİ (2026-11-16: karakter/silah seçimi için lazım, madde 614).
 	_create_debug_mode_button()
 
 
@@ -311,11 +279,6 @@ func _refresh_shards() -> void:
 		_ph_shard_value.text = str(MetaProgressScript.shards())
 
 
-## ------------------------------------------------------------------ telefon
-## TELEFON (2026-10-19; kullanıcı seçimi prototip S: ana menü = A düzeni + B "Gece Sıvası" renkleri, mobil_proto.gd A_ana_menu): sahne
-## (şömine, parti, köpek) aynı; solda yumuşak lacivert gölge + başlık + 5 iri öğe (seçili = altın zemin + sol şerit,
-## diğerleri soluk elmas), sağ üstte Ruh Kıymığı, sağ altta "Son seçim" kartı + HIZLI BAŞLA (son tek oyunculu seçimle doğrudan
-## oyuna, last_loadout.gd). ÇIKIŞ telefonda yok (sistem geri / ana ekran). MenuFitter bu sahneyi artık büyütmez (PK.fit).
 const PH_ITEM_W := 900.0
 const PH_ITEM_H := 132.0
 const PH_ITEMS_TOP := 352.0
@@ -337,11 +300,9 @@ func _build_phone_menu() -> void:
 	shade.step_w = 80.0
 	shade.steps = 10
 	root.add_child(shade)
-	## Başlık: masaüstüyle aynı tabela (piksel logo + yanlarda silahlar + slogan, _title_sign).
 	var logo := _title_sign(DK.C_DIM)
 	logo.position = Vector2(PK.SIDE + 8.0, 40.0)
 	root.add_child(logo)
-	## Öğeler.
 	var v := DK.v(8)
 	v.name = "MenuPanel"
 	v.position = Vector2(PK.SIDE, PH_ITEMS_TOP)
@@ -360,10 +321,9 @@ func _build_phone_menu() -> void:
 	_records_btn.pressed.connect(_on_records_pressed)
 	_settings_btn.pressed.connect(_on_settings_pressed)
 	UiAnim.cascade(v, 0.05)
-	## Sağ üst: Ruh Kıymığı.
 	var chip := PK.inset(0.85, 0.0, DK.C_LINE)
 	chip.name = "ShardChip"
-	chip.get_theme_stylebox("panel").content_margin_left = 20 ## PixelBox (madde 417)
+	chip.get_theme_stylebox("panel").content_margin_left = 20
 	chip.get_theme_stylebox("panel").content_margin_right = 24
 	var ch := DK.h(14)
 	ch.add_child(DK.ShardIcon.new(40.0))
@@ -377,7 +337,6 @@ func _build_phone_menu() -> void:
 	chip.offset_top = PK.TOP + 8.0
 	chip.offset_bottom = PK.TOP + 8.0 + 88.0
 	root.add_child(chip)
-	## Sağ alt: son seçim + HIZLI BAŞLA.
 	var lo: Dictionary = LastLoadout.load_valid()
 	var card := PK.panel(0.85, 16.0)
 	card.name = "LastPick"
@@ -410,12 +369,11 @@ func _build_phone_menu() -> void:
 	root.add_child(quick)
 	_create_debug_mode_button()
 	var dbg: Control = get_node_or_null("DebugButton") as Control
-	if dbg: ## sol alt köşe, öğelerin altında kalmasın
+	if dbg:
 		dbg.reparent(root, false)
 		dbg.position = Vector2(PK.SIDE, 1080.0 - 64.0)
 
 
-## Öğe: görünmez düğme + seçili zemini (altın %14 + 8 px sol şerit) + elmas (hep; seçili mumu 2026-11-06'da kalktı) + 64 px simge + başlık / alt yazı.
 func _ph_item(title: String, sub: String, icon: Control) -> Button:
 	var b := Button.new()
 	b.custom_minimum_size = Vector2(PH_ITEM_W, PH_ITEM_H)
@@ -470,23 +428,14 @@ func _ph_item_selected(b: Button, on: bool) -> void:
 		(ic as PK.PGlyph).set_color(DK.C_ACCENT if on else DK.C_TEXT)
 
 
-## HIZLI BAŞLA: son tek oyunculu seçimle (kilitliler varsayılana çekilmiş) doğrudan yükleme ekranına - karakter seçimi atlanır.
 func _on_quick_start_pressed() -> void:
 	var lo: Dictionary = LastLoadout.load_valid()
 	NetworkManager.disconnect_from_room()
-	GameManager.reset() ## "Tek Oyunculu" ile aynı: önceki koşunun altını / süresi / "oyun bitti" durumu yeni koşuya taşınmasın (madde 871)
+	GameManager.reset()
 	LastLoadout.apply(lo)
 	get_tree().change_scene_to_file("res://scenes/loading_screen.tscn")
 
 
-## Kullanıcı isteği (2026-09-24): "bu modun otomatik olarak açıldığı bir debugmode haritası
-## seçeneği" - ana ekrandaki büyük TEK OYUNCULU/ÇOK OYUNCULU yığınıyla YARIŞMASIN diye küçük,
-## sol-alt köşede ayrı bir buton (bkz. scripts/debug_menu.gd/hud.gd/GameManager.
-## debug_mode_unlocked notu). Normal "Tek Oyunculu" akışının BİREBİR aynısı, tek fark
-## debug_mode_unlocked'ı sahne değişmeden ÖNCE true yapması - hud.gd _setup_debug_mode() bunu
-## okuyup DEBUG butonunu baştan görünür kurar, chate "baykusseverim" yazmaya gerek kalmaz.
-## MADDE 614: düğme exportta da var ama artık TAM debug değil - tüm karakter/silah/evcil/ruhani kilitleri açık olarak ÇOK OYUNCULU oda listesini
-## açar (`GameManager.content_unlock_mode`); Q/E/R baştan açılmaz, debug menüsü yok.
 func _create_debug_mode_button() -> void:
 	var btn := Button.new()
 	btn.name = "DebugButton"
@@ -501,8 +450,8 @@ func _create_debug_mode_button() -> void:
 
 
 func _on_debug_mode_pressed() -> void:
-	GameManager.content_unlock_mode = true ## ana menü her açılışta kapatır (_ready); oda listesinden geri dönmek de kapatır
-	_on_multiplayer_pressed() ## "Çok Oyunculu" ile aynı akış: oda listesi -> oda kur / odaya gir -> karakter seçimi
+	GameManager.content_unlock_mode = true
+	_on_multiplayer_pressed()
 
 
 func _on_start_pressed() -> void:
@@ -512,17 +461,14 @@ func _on_start_pressed() -> void:
 
 
 func _on_multiplayer_pressed() -> void:
-	## 2026-10-11 lobi sistemi: önce oda listesi (oda kur / şifreli odaya gir), sonra oda lobisi, sonra karakter seçimi.
 	NetworkManager.disconnect_from_room(false)
 	get_tree().change_scene_to_file("res://scenes/room_browser.tscn")
 
 
-## Kullanıcı isteği: "oyunun başlangıç ekranına çıkış düğmesi ekle".
 func _on_exit_pressed() -> void:
 	get_tree().quit()
 
 
-## Rekorlar + başarımlar (madde 250, "A - Ateş Işığı"): ayarlarla AYNI desen - menünün tabelası/öğeleri gizlenir, ekran tasarım boyutunda.
 func _on_records_pressed() -> void:
 	if is_instance_valid(_records_screen) or is_instance_valid(_settings_screen):
 		return
@@ -540,20 +486,15 @@ func _on_records_pressed() -> void:
 	_records_screen.size = SCREEN
 
 
-## ------------------------------------------------------------------ RUH AĞACI KARTI (madde 889)
-## Kullanıcı (2026-12-02): Ruh Ağacı "dükkanda değil, ana menünün sağ kısmında makul bir yerde ilgi çekici şekilde" görünsün. SAĞ ALTTA
-## (köşeye çapalı; ilk sürüm sağ üstteydi, üstüne gelince sola kayıyordu - UiAnim.slide_x mutlak x yazar, KULLANMA) kart: ağacın kök kristali + RUH AĞACI + ustalık seviyesi + XP çubuğu + durum satırı. Harcanmamış
-## gelişim puanı varsa kart altın kenarla nefes alır, kristal hafifçe süzülür ve yeşil "N PUAN" rozeti çıkar; yoksa sakin durur.
-## Basınca mağaza ekranı yalnız ağaç modunda açılır (soul_shop_screen.gd tree_only). Telefonda yok (kullanıcı: android sürümünü atla).
 const RuhTreeView := preload("res://scripts/ruh_tree_view.gd")
 const MetaUpgradesScript: GDScript = preload("res://scripts/meta_upgrades.gd")
-const TREE_CARD_MARGIN := Vector2(48, 56) ## sağ alt köşeden uzaklık (2026-12-02 kullanıcı: "sağ alt taraflarda")
+const TREE_CARD_MARGIN := Vector2(48, 56)
 const TREE_CARD_SIZE := Vector2(460, 168)
 var _tree_card: Button = null
 var _tree_pulse: Tween = null
 
 
-class TreeCardIcon extends Control: ## kök kristali, ağaçtaki çizimle aynı (RuhTreeView.draw_node_shape)
+class TreeCardIcon extends Control:
 	var bob: float = 0.0:
 		set(v):
 			bob = v
@@ -565,7 +506,7 @@ class TreeCardIcon extends Control: ## kök kristali, ağaçtaki çizimle aynı 
 		tv.draw_node_shape(self, "root", Rect2(Vector2((size.x - s) * 0.5, (size.y - s) * 0.5 - bob).floor(), Vector2(s, s)), 0.25, false, false)
 
 
-class TreeCardBar extends Control: ## ustalık XP çubuğu (kuyu + altın dolgu, 1 sanat px = 3 px kenar)
+class TreeCardBar extends Control:
 	var frac: float = 0.0
 
 	func _draw() -> void:
@@ -589,7 +530,7 @@ func _build_tree_card() -> void:
 	card.custom_minimum_size = TREE_CARD_SIZE
 	for sname: String in ["normal", "hover", "pressed", "focus", "hover_pressed", "disabled"]:
 		card.add_theme_stylebox_override(sname, StyleBoxEmpty.new())
-	var glow := DK.box(Color(0, 0, 0, 0), HT.ACCENT, 0, 4, 8) ## nefes alan altın kenar (puan bekliyorsa)
+	var glow := DK.box(Color(0, 0, 0, 0), HT.ACCENT, 0, 4, 8)
 	glow.name = "Glow"
 	glow.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	glow.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
@@ -621,12 +562,12 @@ func _build_tree_card() -> void:
 	var title := _lbl("RUH AĞACI", 48, C_GOLD)
 	title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	top.add_child(title)
-	if free_pts > 0: ## yeşil rozet: harcanmamış puan
+	if free_pts > 0:
 		var badge := DK.box(HT.GOOD, HT.OUTLINE, 6, 3, 4)
 		badge.name = "Badge"
 		badge.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		badge.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-		badge.add_child(_lbl(tr("%d PUAN") % free_pts, 24, HT.ACCENT_TEXT))
+		badge.add_child(_lbl(tr("%d PUAN") % free_pts, 32, HT.ACCENT_TEXT))
 		top.add_child(badge)
 	v.add_child(top)
 	v.add_child(_lbl(tr("Ustalık Seviyesi %d") % int(lp[0]), 24, C_CREAM))
@@ -653,7 +594,7 @@ func _build_tree_card() -> void:
 	_tree_card = card
 	if is_instance_valid(_tree_pulse):
 		_tree_pulse.kill()
-	if free_pts > 0 and UiAnim.is_enabled(): ## dikkat çeksin: kenar nefes alır, kristal süzülür
+	if free_pts > 0 and UiAnim.is_enabled():
 		_tree_pulse = create_tween().set_loops()
 		_tree_pulse.tween_property(glow, "modulate:a", 1.0, 0.9).set_trans(Tween.TRANS_SINE)
 		_tree_pulse.parallel().tween_property(ic, "bob", 4.0, 0.9).set_trans(Tween.TRANS_SINE)
@@ -668,7 +609,7 @@ func _tree_card_hover(on: bool) -> void:
 		return
 	var panel := _tree_card.get_node_or_null("Panel") as PanelContainer
 	if panel:
-		panel.self_modulate = Color(1.15, 1.1, 1.0) if on else Color.WHITE ## yer değiştirmez, yalnız aydınlanır
+		panel.self_modulate = Color(1.15, 1.1, 1.0) if on else Color.WHITE
 
 
 func _on_tree_pressed() -> void:
@@ -677,30 +618,26 @@ func _on_tree_pressed() -> void:
 	add_child(screen)
 	screen.closed.connect(func() -> void:
 		_set_menu_parts_visible(true)
-		_build_tree_card() ## harcanan puan / rozet yenilensin
+		_build_tree_card()
 		if is_instance_valid(_tree_card):
 			_tree_card.grab_focus()
 	)
 
 
-## Ruh Mağazası (bkz. soul_shop_screen.gd, meta_progress.gd): koşularda kazanılan Ruh Kıymığı ile karakter/silah/evcil/ruhani yetenek kilidi açılır.
 func _on_soul_shop_pressed() -> void:
 	var screen: CanvasLayer = SoulShopScreenScript.new()
 	add_child(screen)
-	if MobileUIScript.enabled: ## telefonda mağaza tam ekran - menü altında görünmesin
+	if MobileUIScript.enabled:
 		_set_menu_parts_visible(false)
 	screen.closed.connect(func() -> void:
 		_set_menu_parts_visible(true)
-		_refresh_shards() ## mağazada harcanan kıymık öğedeki bakiyeye yansısın
+		_refresh_shards()
 		if is_instance_valid(_soul_shop_btn):
 			_soul_shop_btn.grab_focus()
 	)
 
 
-## Ayarlar (madde 234): ortak "Ateş Işığı" ayar ekranı, kendi başlığı + kategori sütunuyla; açıkken menünün tabelası/öğeleri gizlenir.
-## Tasarım boyutunda (1920x1080) sola-üste yaslı - telefonda RootFitter tam ekran çocukları ekrana yayar, bu ekranın içeriği
-## tasarım koordinatında kalmalı.
-const SETTINGS_HIDE := ["TitleSign", "MenuPanel", "PartyLine", "DebugButton", "PhoneMenu", "TreeCard"] ## PhoneMenu: telefon menüsü (madde 279); TreeCard: Ruh Ağacı kartı (madde 889)
+const SETTINGS_HIDE := ["TitleSign", "MenuPanel", "PartyLine", "DebugButton", "PhoneMenu", "TreeCard"]
 
 
 func _on_settings_pressed() -> void:
@@ -721,9 +658,8 @@ func _on_settings_closed() -> void:
 	_settings_btn.grab_focus.call_deferred()
 
 
-## Tam ekran alt ekranlar (ayarlar, rekorlar) açıkken menünün tabelası / öğeleri / parti satırı gizlenir.
 func _set_menu_parts_visible(on: bool) -> void:
-	if is_instance_valid(_bg_blur): ## alt ekran açıkken sahne bulanık (menu_bg_blur.gd), ana menünün kendisinde keskin
+	if is_instance_valid(_bg_blur):
 		_bg_blur.visible = not on
 	for n: String in SETTINGS_HIDE:
 		var c := get_node_or_null(n) as CanvasItem

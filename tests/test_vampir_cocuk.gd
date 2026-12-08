@@ -2,9 +2,9 @@ extends Node
 
 ## Kullanıcı isteği (2026-09-21): yeni karakter "Vampir Çocuk" (roster id 13) - yetenekleri kalkan yerine can harcar
 ## (E maks. canın %4'ü, R bedelsiz; Q standart kalkan tarifesini öder - 2026-10-08), pasif %1 can emme + her 1 saldırı gücü için 1 can.
-##   Q: yakındaki 4 düşmana %130 hasar (6sn); Kan Kalkanı evrimi hasarın %6'sı kadar kalkan yeniler
-##   E: 5sn yarasa formu: %60 hız, %80 hasar azaltma, temas hasarı %80, silahlar gövdeye çekilir (22sn)
-##   R: 20 sn süreli (90 sn bekleme, elle kapatılamaz); 3 küçük yarasa, %60 hasar, dönünce saldırı gücünün %4'ü kadar can (2026-10-10: %5 -> %4), hız saldırı hızıyla artar
+##   Q: yakındaki 4 düşmana %220 hasar (6sn); Kan Kalkanı evrimi hasarın %6'sı kadar kalkan yeniler
+##   E: 5sn yarasa formu: %60 hız, %80 hasar azaltma, temas hasarı %140, silahlar gövdeye çekilir (22sn)
+##   R: 20 sn süreli (90 sn bekleme, elle kapatılamaz); 3 küçük yarasa, %100 hasar, dönünce saldırı gücünün %4'ü kadar can (2026-10-10: %5 -> %4), hız saldırı hızıyla artar
 ## Bu test oyun mantığını (player.gd), paylaşılan formülleri (vampir_math.gd) ve diğer istemcideki kozmetik kopyayı
 ## (remote_player.gd) doğrular - kaster görür ama diğerleri görmez hata sınıfı için (bkz. CLAUDE.md).
 
@@ -141,8 +141,8 @@ func test_timing_tables() -> void:
 	assert(float(P.SKILL2_TIMING[41]["duration"]) == 5.0 and float(P.SKILL2_TIMING[41]["cooldown"]) == 22.0, "E 5sn süre / 22sn bekleme")
 	assert(float(P.SKILL3_TIMING[42]["duration"]) == 20.0 and float(P.SKILL3_TIMING[42]["cooldown"]) == 90.0, "R 20sn süre / 90sn bekleme")
 	assert(P.VAMPIR_SKILL_COST_PERCENT == 0.04)
-	assert(P.VAMPIR_Q_DAMAGE_RATIO == 1.3 and P.VAMPIR_BAT_CONTACT_DAMAGE_RATIO == 0.8)
-	assert(P.VAMPIR_R_DAMAGE_RATIO == 0.6 and P.VAMPIR_R_HEAL_RATIO == 0.04)
+	assert(P.VAMPIR_Q_DAMAGE_RATIO == 2.2 and P.VAMPIR_BAT_CONTACT_DAMAGE_RATIO == 1.4)
+	assert(P.VAMPIR_R_DAMAGE_RATIO == 1.0 and P.VAMPIR_R_HEAL_RATIO == 0.04)
 	## 2026-09-28 yetenek evrimleri: taban yarasa formu %30 hız / hasar azaltma yok; "Gece Uçuşu" %60, "Gölge Kanatlar" %70 azaltma.
 	assert(P.VAMPIR_BAT_SPEED_MULT == 1.3 and P.EVO_VAMPIR_BAT_FAST_SPEED_MULT == 1.6 and P.EVO_VAMPIR_BAT_DAMAGE_TAKEN_MULT == 0.3)
 	assert(VampirMath.BAT_COUNT == 3 and P.EVO_VAMPIR_R_EXTRA_BATS == 2, "R: 3 yarasa (+2 evrimle)")
@@ -178,7 +178,6 @@ func test_passive_max_health_follows_attack_power_and_lifesteal_is_two_percent()
 	assert(is_equal_approx(player.max_health, mid), "AP geri düşünce maks. can geri düşer")
 	## Can emme: hasarın %1'i (kullanıcı isteği: %4 -> %2 -> 2026-09-24 %1).
 	player.health = player.max_health - 50.0
-	player.lifesteal_percent -= Characters.signature_value(13, "lifesteal") ## özel stat (+%6 genel can çalma, madde 677) bu ölçümü kirletmesin
 	var h0: float = player.health
 	player.on_dealer_hit(100.0)
 	assert(is_equal_approx(player.health, h0 + 1.0), "100 hasar -> 1 can emme (%%1), bulunan +%s" % str(player.health - h0))
@@ -228,9 +227,9 @@ func test_q_hits_nearest_four_and_pays_the_standard_shield_cost() -> void:
 	player.crit_chance_bonus = -player.ABILITY_BASE_CRIT_CHANCE ## kritik yok (taban %5 de sıfırlanır)
 	player._activate_skill()
 	assert(player.skill_state == "active", "Q tetiklenmeli")
-	var expected: float = player.damage_bonus * 1.3
+	var expected: float = player.damage_bonus * 2.2
 	for e in [e1, e2, e3, e4]:
-		assert(e.hits.size() == 1 and is_equal_approx(e.hits[0], expected), "en yakın 4 düşman %%130 alır: %s" % str(e.hits))
+		assert(e.hits.size() == 1 and is_equal_approx(e.hits[0], expected), "en yakın 4 düşman %%220 alır: %s" % str(e.hits))
 	assert(e5.hits.is_empty() and far.hits.is_empty(), "5. yakın ve uzak düşman vurulmamalı")
 	## 2026-12-02: kalıcı +1 maks. can yeniden TEMEL özellik (eski "Kan Bağı" evrimi kalktı).
 	assert(is_equal_approx(player.max_health, max0 + 1.0), "evrimsiz Q de kalıcı +1 maks. can verir: %s -> %s" % [max0, player.max_health])
@@ -269,7 +268,7 @@ func test_blood_shield_evolution_restores_six_percent_of_damage_dealt() -> void:
 	player.crit_chance_bonus = -player.ABILITY_BASE_CRIT_CHANCE
 	var cost: float = _q_shield_cost(player)
 	player._activate_skill()
-	var dealt: float = 4.0 * 130.0
+	var dealt: float = 4.0 * 220.0
 	var expected: float = minf(player.item_shield_max, 100.0 - cost + dealt * 0.06 * player.heal_power_mult())
 	assert(absf(player.item_shield_hp - expected) < 0.05, "kalkan = 100 - bedel %s + hasarın %%6'sı: %s (beklenen %s)" % [cost, player.item_shield_hp, expected])
 	_cleanup()
@@ -358,11 +357,11 @@ func test_e_bat_form_speed_damage_reduction_and_contact_damage() -> void:
 	player._last_damage_taken_at_msec = -999999
 	player.take_damage(50.0)
 	assert(is_equal_approx(h2 - player.health, normal_loss * 0.3), "Gölge Kanatlar: %%70 azalma: %s" % str(h2 - player.health))
-	## Temas hasarı: değdiği yaratığa %80, aynı yaratığa aralıklı.
+	## Temas hasarı: değdiği yaratığa %140, aynı yaratığa aralıklı.
 	var touching: FakeEnemy = _make_enemy(player.global_position + Vector2(20, 0))
 	var away: FakeEnemy = _make_enemy(player.global_position + Vector2(400, 0))
 	player._vampir_process_contact(0.016)
-	assert(touching.hits.size() == 1 and is_equal_approx(touching.hits[0], player.damage_bonus * 0.8), "temas: %%80 - %s" % str(touching.hits))
+	assert(touching.hits.size() == 1 and is_equal_approx(touching.hits[0], player.damage_bonus * 1.4), "temas: %%140 - %s" % str(touching.hits))
 	assert(away.hits.is_empty(), "uzaktaki yaratığa vurmaz")
 	player._vampir_process_contact(0.016)
 	assert(touching.hits.size() == 1, "aynı yaratığa hemen tekrar vurmaz")
@@ -431,7 +430,7 @@ func test_r_costs_nothing_and_bats_attack_and_heal() -> void:
 		player._process_vampir(0.0167)
 		player._vampir_swarm._physics_process(0.0167)
 	assert(enemy.hits.size() >= 3, "yarasalar defalarca vurmalı, vuruş sayısı: %d" % enemy.hits.size())
-	assert(is_equal_approx(enemy.hits[0], player.damage_bonus * 0.6), "yarasa vuruşu %%60 saldırı gücü: %s" % str(enemy.hits[0]))
+	assert(is_equal_approx(enemy.hits[0], player.damage_bonus * 1.0), "yarasa vuruşu %%100 saldırı gücü: %s" % str(enemy.hits[0]))
 	assert(is_equal_approx(player.health, player.max_health), "aktifken can eksilmez: %s" % player.health)
 	_cleanup()
 
@@ -687,7 +686,7 @@ func test_walk_at_normal_speed_and_run_when_speed_bonus_exceeds_fifteen_percent(
 	_cleanup()
 
 
-func test_shrug_plays_on_q_and_r_but_not_on_e() -> void:
+func test_drain_pose_on_q_shrug_on_r_but_not_on_e() -> void:
 	var player: Node = _make_player()
 	_ready_player(player)
 	var target: FakeEnemy = _make_enemy(Vector2(1050, 1000))
@@ -696,13 +695,15 @@ func test_shrug_plays_on_q_and_r_but_not_on_e() -> void:
 	player.crit_chance_bonus = -player.ABILITY_BASE_CRIT_CHANCE
 	player._activate_skill()
 	assert(player.skill_state == "active", "Q tetiklenmeli")
-	assert(str(player.anim.animation) == "shrug_down", "Q: shrug_<yön>: %s" % str(player.anim.animation))
+	## Madde 976: Q emilen yaratığa (sağda) döner ve kısa süre durur.
+	assert(str(player.anim.animation) == "drain_right", "Q: hedefe dönük kan çekme pozu: %s" % str(player.anim.animation))
+	assert(player.is_cast_rooted(), "kan emerken sabit")
 	player._update_animation(true)
-	assert(str(player.anim.animation) == "shrug_down", "shrug bitene kadar yürüme ezmemeli")
+	assert(str(player.anim.animation) == "drain_right", "poz bitene kadar yürüme ezmemeli")
 	## R: standart _activate_skill3 shrug'ı oynatır.
 	player.anim.play("idle_down")
 	player._activate_skill3()
-	assert(str(player.anim.animation) == "shrug_down", "R: shrug_<yön>: %s" % str(player.anim.animation))
+	assert(str(player.anim.animation) == "shrug_" + str(player.facing), "R: shrug_<yön>: %s" % str(player.anim.animation))
 	player._vampir_stop_bats()
 	## E: yarasaya dönüşüm kendi bat_* klibini oynatır, shrug oynamaz.
 	player.anim.play("idle_down")

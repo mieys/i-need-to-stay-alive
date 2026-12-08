@@ -1,21 +1,6 @@
 extends Node2D
 const BalanceLogScript: GDScript = preload("res://scripts/balance_log.gd")
 
-## EFSUN ALAN VARLIKLARI - dünyada bir süre duran/hareket eden efsun etkileri. TEK script hem yetkili kopya
-## (authoritative = true: hasar/element uygular - kaster oyuncunun makinesi, tepkime/ölüm alanlarında host) hem uzak
-## görsel kopya (authoritative = false: aynı çizim, hasar YOK) için kullanılır; spawn() yetkili kopyayı yayınlar, uzakta
-## enchant_fx.gd "area" dalı AYNI spawn()'u authoritative=false ile çağırır (bkz. CLAUDE.md "iki ayrı yer" hata sınıfı).
-## Hasar take_damage/apply_element üzerinden gider - istemcide bunlar zaten host'a yönlendirilir.
-## "follow": true olan alanlar sahibini izler (yetkili kopyada yerel oyuncu, uzak kopyada p["peer"]'in kuklası).
-## Türler: poison_cloud, steam_fog, lava, hive, arrow_rain, volcano, tornado, hammer, meteor, flame_cone, line, blade,
-## sticky_bomb, turret, bird, orbit_blade, blizzard, black_hole, wolf, electric_cloud, field (daire: tik hasarı + element).
-## 2026-09-30 yeni efsun seti: rain (Arrow Rain alanı + balista), zeus (Beam of Zeus ışını, sahibini izler), shuriken (Blade
-## of Valerius: uçar-saplanır-döner), mini_fw (Matryoshka küçük fişeği), heal_orb (Hunter's Eye can küresi), cosmic (Astral
-## Yörünge kozmik diski), dot (görünmez süreli hasar listesi - yalnız kasterde). Mevcut türlere eklenenler: line -> slow /
-## vuln / kapanış ("close", "fault") / bitiş patlaması ("blast"); field -> slow / vuln / stun / freeze; blade -> push /
-## slow / wall_slam; orbit_blade -> knock; black_hole -> "blast" varsa patlar. "sheet" parametresi olan alan kendi
-## sprite sayfasıyla görünür (tools/gen_enchant_fx.py) ve prosedürel çizimi atlar; "to"/"tile_len" varsa sayfa hat boyunca
-## karolanır. "no_net": true -> yayınlanmaz (kasterin iç işi).
 
 const PixelDraw := preload("res://scripts/pixel_draw.gd")
 const TornadoFrames := preload("res://assets/fx/buyucu_tornado/loop_frames.tres")
@@ -24,7 +9,7 @@ const ENCHANT_FX_PATH := "res://scripts/enchant_fx.gd"
 const SELF_PATH := "res://scripts/enchant_area.gd"
 const HIVE_GROUP := "enchant_hives_local"
 const TURRET_GROUP := "enchant_turrets_local"
-const PULL_INTERVAL := 0.2 ## kasırga/kara delik çekme aralığı (bkz. _process_tornado)
+const PULL_INTERVAL := 0.2
 const SpriteFx := preload("res://scripts/fx_enchant_sprite.gd")
 const EnchantLayer := preload("res://scripts/enchant_layer.gd")
 const TEXEL := 1.212
@@ -38,27 +23,25 @@ var _tick: float = 0.0
 var _tick2: float = 0.0
 var _seed: int = 0
 var _done: bool = false
-var _rain_drops: Array = [] ## [zaman, konum, vurdu mu]
-var _balls: Array = [] ## [başlangıç, hedef, zaman]
-var _hit_cd: Dictionary = {} ## düşman instance_id -> bir sonraki isabete kalan sn
-var _hit_once: Dictionary = {} ## blade/line: bir kez vurulanlar
-var _in_zone: Dictionary = {} ## blizzard: düşman id -> alanda geçen süre
+var _rain_drops: Array = []
+var _balls: Array = []
+var _hit_cd: Dictionary = {}
+var _hit_once: Dictionary = {}
+var _in_zone: Dictionary = {}
 var _origin: Vector2 = Vector2.ZERO
 var _sprite: AnimatedSprite2D = null
 var _icon: Sprite2D = null
 var _angle: float = 0.0
 var _struck: bool = false
 var _wolf_target: Node2D = null
-## 2026-09-30 yeni türler
 var _sheet_nodes: Array = []
-var _victims: Dictionary = {} ## zeus aşırı yükü: düşman id -> düğüm (yalnız yetkili kopya)
+var _victims: Dictionary = {}
 var _phase: String = ""
 var _dealt: float = 0.0
 var _kills: int = 0
-var target_node: Node2D = null ## shuriken hedefi (yetkili kopyada doğrudan, uzakta ağ kimliğinden)
-var targets: Array = [] ## dot: hasar alacak düğümler (yalnız yetkili kopya)
+var target_node: Node2D = null
+var targets: Array = []
 var _from: Vector2 = Vector2.ZERO
-## "id" parametreli alanlar erken bitirilebilir (enchant_fx.gd "area_end" - Astral Yörünge nesneleri diske birleşince).
 static var _by_id: Dictionary = {}
 
 
@@ -69,8 +52,6 @@ static func spawn(tree: SceneTree, area_kind: String, pos: Vector2, params: Dict
 	a.kind = area_kind
 	a.p = params
 	a.authoritative = is_authoritative
-	## Konum add_child'DAN ÖNCE: _ready _origin'i (çizgi başlangıcı, çekiç dönüş noktası) global_position'dan okuyor -
-	## sonra verilirse (0,0) kalıyordu. Kök sahne orijinde; yine de ağaca girince global olarak bir kez daha yazılır.
 	a.position = pos
 	tree.current_scene.add_child(a)
 	a.global_position = pos
@@ -79,7 +60,7 @@ static func spawn(tree: SceneTree, area_kind: String, pos: Vector2, params: Dict
 	if is_authoritative and NetworkManager.is_multiplayer_active and not bool(params.get("no_net", false)):
 		var net: Dictionary = params.duplicate()
 		net["area"] = area_kind
-		NetworkManager.broadcast_enchant_area.rpc("area", pos, net) ## güvenilir: tek seferlik, kaybı alanı hiç göstermez
+		NetworkManager.broadcast_enchant_area.rpc("area", pos, net)
 	return a
 
 
@@ -87,7 +68,6 @@ func _fx() -> GDScript:
 	return load(ENCHANT_FX_PATH) as GDScript
 
 
-## Kimlikli alanı bitiş etkisi OLMADAN kaldırır (yerel; ağ için enchant_fx.gd "area_end").
 static func end_by_id(id: String) -> void:
 	var a: Variant = _by_id.get(id)
 	_by_id.erase(id)
@@ -101,12 +81,6 @@ func _exit_tree() -> void:
 		_by_id.erase(str(p["id"]))
 
 
-## ------------------------------------------------------------------ gece ışığı
-## Kullanıcı bildirimi (2026-10-01): "efsunların parıltıları yok, karanlıkta parlamıyorlar" - alanlar eskiden türünden
-## bağımsız 50 birimlik zayıf bir nokta ışık alıyordu (x0,65 sonrası kara delik / kozmik disk / lav gibi büyük alanların
-## çok altında; Zeus ışını, iz ve yarık hatları sadece başlangıç noktasında hafif parlıyordu). Artık: yarıçap alanın
-## kendisinden (glow_radius, katalog "rp"), hatlar hat boyunca (get_glow_segment), renk sayfaya göre; ışık saçmaması
-## gereken türler/sayfalar (ok yağmuru, rüzgar dalgası, görünmez hasar listesi, çelik shuriken) night_glow_off.
 const SHEET_GLOW_COLORS := {
 	"magma_tile": Color(1.0, 0.5, 0.18), "rift_tile": Color(1.0, 0.5, 0.18), "rift_tile_wide": Color(1.0, 0.5, 0.18),
 	"lava_pool": Color(1.0, 0.5, 0.18), "volt_tile": Color(1.0, 0.92, 0.45), "zeus_tile": Color(1.0, 0.92, 0.45),
@@ -130,7 +104,6 @@ func _setup_glow() -> void:
 		glow_radius = 34.0
 
 
-## Hat türleri (sabit "to" hattı ya da sahibini izleyen "tile_len" ışını) hat boyunca parlar; diğerleri nokta (boyu sıfır).
 func get_glow_segment() -> Array:
 	if kind in ["line", "zeus"]:
 		if p.has("to"):
@@ -140,7 +113,6 @@ func get_glow_segment() -> Array:
 	return [global_position, global_position]
 
 
-## Gece ışığının rengi (bkz. night_glow.gd, night_glow_catalog.gd BY_SCRIPT) - alan türüne göre.
 func get_night_glow_color() -> Color:
 	if p.has("color"):
 		return Color(p["color"])
@@ -158,7 +130,7 @@ func get_night_glow_color() -> Color:
 
 func _ready() -> void:
 	_setup_glow()
-	z_index = EnchantLayer.Z ## karakterlerin altında (bkz. enchant_layer.gd; eskiden 3/9 = karakterin üstü)
+	z_index = EnchantLayer.Z
 	texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 	_seed = randi()
 	_origin = global_position
@@ -182,7 +154,7 @@ func _ready() -> void:
 			_sprite.sprite_frames = TornadoFrames
 			_sprite.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 			_sprite.centered = false
-			_sprite.offset = Vector2(-70.0, -95.0) ## bkz. fx_buyucu_tornado.gd - huninin yere değdiği nokta
+			_sprite.offset = Vector2(-70.0, -95.0)
 			_sprite.scale = Vector2(0.6, 0.6)
 			add_child(_sprite)
 			_sprite.play("loop")
@@ -341,11 +313,10 @@ func _enemies_in(radius: float, at: Vector2 = global_position) -> Array:
 
 func _hit(e: Node, amount: float) -> void:
 	if amount > 0.0 and is_instance_valid(e) and e.has_method("take_damage"):
-		BalanceLogScript.tag(StringName("w:" + str(p["wk"])) if p.has("wk") else &"w:efsun") ## silah özelliği alanı = o silahın hasarı
+		BalanceLogScript.tag(StringName("w:" + str(p["wk"])) if p.has("wk") else &"w:efsun")
 		e.take_damage(amount, false, float(p.get("pen", 0.0)), true)
 
 
-## Elementi uygula: host (tepkime/ölüm alanları) doğrudan, istemcideki kaster alanı host'a yönlendirerek.
 func _elem(e: Node, element_kind: String, params: Dictionary) -> void:
 	if not is_instance_valid(e) or not e.has_method("apply_element"):
 		return
@@ -370,7 +341,6 @@ func _on_expire() -> void:
 					for e in _enemies_in(100.0):
 						_elem(e, "freeze", {"dur": 2.0})
 		"black_hole":
-			## 2026-09-30: patlama artık isteğe bağlı ("blast" varsa - Endless Void Finali "Tekillik Çöküşü").
 			if p.has("blast"):
 				var br: float = float(p.get("radius", 200.0))
 				if p.has("blast_sheet"):
@@ -399,10 +369,8 @@ func _on_expire() -> void:
 					_hit(e, float(p.get("damage", 10.0)))
 
 
-## ------------------------------------------------------------------ davranışlar (yalnız yetkili kopya)
 func _poison_cloud_tick() -> void:
 	for e in _enemies_in(float(p.get("radius", 80.0))):
-		## Tepkime zincirlemesin diye "sessiz" (bulut kendisi bir tepkime/ölüm etkisinin ürünü olabilir).
 		_elem(e, "poison", {"dps": float(p.get("dps", 1.0)), "cap": 200.0, "dur": 6.0, "stacks": 1, "quiet": true})
 
 
@@ -417,14 +385,12 @@ func _lava_tick() -> void:
 		"max_stacks": int(p.get("max_stacks", 1)), "ap": float(p.get("ap", 0.0)), "rp": float(p.get("rp", 0.0))}
 	for e in _enemies_in(float(p.get("radius", 60.0))):
 		_elem(e, "burn", bp)
-	## Napalm Fişeği V: yanan zeminde duran sahibine saldırı hızı.
 	if float(p.get("owner_haste", 0.0)) > 0.0:
 		var pl: Node2D = get_tree().get_first_node_in_group("player") as Node2D
 		if pl and pl.global_position.distance_to(global_position) <= float(p.get("radius", 60.0)) and pl.has_method("enchant_haste"):
 			pl.enchant_haste(float(p["owner_haste"]), 1.1)
 
 
-## Kovan patlaması - süre dolunca ya da sahibi yetenek kullanınca (bkz. player.gd _notify_enchants_skill_used).
 func explode_hive() -> void:
 	if _done:
 		return
@@ -484,15 +450,12 @@ func _process_tornado(delta: float) -> void:
 	if not authoritative:
 		return
 	var pull_r: float = float(p.get("radius", 70.0))
-	## Çekme 0,2 sn'de bir (istemcide her "knock" host'a bir RPC - her karede düşman başına RPC ağı boğuyordu).
 	_tick2 -= delta
 	var pull_now: bool = _tick2 <= 0.0
 	if pull_now:
 		_tick2 = PULL_INTERVAL
 	for e in _enemies_in(pull_r):
 		var to_c: Vector2 = global_position - e.global_position
-		## Sahibini izleyen hortum (Hortum Çarkı) çekmez: merkezi oyuncunun kendisi - düşmanları oyuncunun üstüne sürüklerdi
-		## (duman testinde oyuncu 2,5 sn'de öldü). Sadece keser.
 		if pull_now and to_c.length() > 6.0 and not e.is_boss and not bool(p.get("follow", false)):
 			_elem(e, "knock", {"dir": to_c.normalized(), "dist": minf(40.0, to_c.length()), "quiet": true})
 		var id: int = e.get_instance_id()
@@ -504,7 +467,7 @@ func _process_tornado(delta: float) -> void:
 func _process_hammer(delta: float) -> void:
 	var dur: float = float(p.get("duration", 1.6))
 	var k: float = clampf(_t / dur, 0.0, 1.0)
-	var out: float = sin(k * PI) ## 0 -> 1 -> 0 (gidip döner)
+	var out: float = sin(k * PI)
 	var dir: Vector2 = Vector2(p.get("dir", Vector2.RIGHT)).normalized()
 	global_position = _origin + dir * float(p.get("range", 220.0)) * out
 	if _icon:
@@ -597,7 +560,6 @@ func _line_tick() -> void:
 		_hit(e, float(p.get("damage", 0.0)))
 		_line_effect(e)
 		_status_effects(e, float(p.get("tick", 0.5)))
-	## Enerji Kırbacı: ağın değdiği tecrübe küreleri sahibine çekilir.
 	if bool(p.get("collect_xp", false)):
 		var my_id: int = multiplayer.get_unique_id() if NetworkManager.is_multiplayer_active and multiplayer.has_multiplayer_peer() else -1
 		var a: Vector2 = _origin
@@ -639,7 +601,6 @@ func _process_blade(delta: float) -> void:
 		_hit(e, float(p.get("damage", 10.0)))
 		if int(p.get("mark", 0)) > 0:
 			_elem(e, "mark", {"stacks": int(p["mark"]), "cap": 20})
-		## Wind Sword: savurma, yavaşlatma, duvara çarptırma (itme yönünde orman duvarı varsa ek hasar + sersemletme).
 		var push: float = float(p.get("push", 0.0))
 		if push > 0.0 and not e.is_boss:
 			_elem(e, "knock", {"dir": dir, "dist": push, "quiet": true})
@@ -706,7 +667,6 @@ func _process_orbit_thing(delta: float) -> void:
 			_elem(e, "knock", {"dir": aw.normalized() if aw.length() > 1.0 else Vector2.RIGHT, "dist": float(p["knock"]), "quiet": true})
 		if float(p.get("burn_tick", 0.0)) > 0.0:
 			_elem(e, "burn", {"tick": float(p["burn_tick"]), "dur": 3.0, "ap": float(p.get("ap", 0.0))})
-		## Kan Çarkı: kanayan düşmandan can çeker.
 		if float(p.get("drain", 0.0)) > 0.0 and dmg > 0.0:
 			var pl: Node = get_tree().get_first_node_in_group("player")
 			if pl and pl.has_method("heal"):
@@ -729,7 +689,6 @@ func _blizzard_tick() -> void:
 	for id in _in_zone.keys():
 		if not seen.has(id):
 			_in_zone.erase(id)
-	## Kutup Girdabı: içindeki düşman başına can.
 	if float(p.get("regen", 0.0)) > 0.0 and not inside.is_empty():
 		var pl: Node = get_tree().get_first_node_in_group("player")
 		if pl and pl.has_method("heal"):
@@ -781,8 +740,6 @@ func _process_wolf(delta: float) -> void:
 				_hit(_wolf_target, float(p.get("damage", 5.0)))
 
 
-## Daire alan (elektrik alanı, alev halkası, buz zemini): her tikte içindekilere hasar + "mode" elementi (line ile aynı).
-## "ring" > 0 ise sadece o yarıçapın çevresindeki halka (iç yarıçap = radius - ring).
 func _field_tick() -> void:
 	var r: float = float(p.get("radius", 80.0))
 	var inner: float = r - float(p.get("ring", 0.0)) if float(p.get("ring", 0.0)) > 0.0 else -1.0
@@ -805,10 +762,7 @@ func _electric_cloud_tick() -> void:
 		_hit(e, float(p.get("damage", 5.0)))
 
 
-## ------------------------------------------------------------------ çizim (her iki kopya)
 func _draw() -> void:
-	## "poison_cloud" (Zehirli Duman tepkimesi) GÖRÜNMEZ (madde 843, kullanıcı 2026-11-30: içi boş baloncuklar her tarafı kaplıyordu):
-	## alan yalnız zehirler, görünen tek şey zehirlenen düşmanın üstündeki fx_poison_status.
 	if p.has("sheet") or kind in ["rain", "zeus", "shuriken", "mini_fw", "heal_orb", "cosmic", "dot", "poison_cloud"]:
 		return
 	var dur: float = _duration()
@@ -961,9 +915,6 @@ func _draw() -> void:
 			PixelDraw.ring(self, Vector2.ZERO, re, Color(1.0, 0.95, 0.5, 0.3 * fade), 1, 2, 4, _t * 16.0)
 
 
-## ================================================================== 2026-09-30 yeni efsun seti
-## Sprite sayfası görünümü (her iki kopya). Hat türlerinde (line / zeus) sayfa karolanır: "to" (sabit hat) ya da "dir" +
-## "tile_len" (sahibini izleyen ışın). "sheet_scale" float ya da Vector2 (x hat boyunca, y kalınlık).
 func _setup_sheet() -> void:
 	if not p.has("sheet"):
 		return
@@ -979,10 +930,6 @@ func _setup_sheet() -> void:
 	elif p.has("tile_len"):
 		tile_vec = Vector2(p.get("dir", Vector2.RIGHT)).normalized() * float(p["tile_len"])
 	if tile_vec.length() > 1.0:
-		## Kullanıcı (2026-09-30): "başlangıçları/bitişleri keskin, hiç doğal durmuyor". Karolar artık TAM karo genişliği
-		## aralıkla, aynı karede ve çevrilmeden dizilir (sayfalar x'te 16 px periyodik -> desen dikişsiz akar; eskiden 16
-		## birim adımla 19 birimlik karolar üst üste biniyor, her biri farklı karede/ters oynuyordu). İlk karo
-		## "<sayfa>_cap" (uca doğru sivrilir), son karo onun yatay aynası - hat kare kesik başlayıp bitmez.
 		var tex: Texture2D = fr.get_frame_texture(anim, 0)
 		var tile_w: float = maxf(4.0, float(tex.get_width()) * sc.x * TEXEL)
 		var seg: float = tile_vec.length()
@@ -1013,7 +960,6 @@ func _sheet_sprite(fr: SpriteFrames, anim: StringName, sc: Vector2) -> AnimatedS
 	return spr
 
 
-## Hat / daire alanlarının ortak durum etkileri (tik başına): yavaşlatma, "tüm hasardan fazla al", sersemletme, dondurma.
 func _status_effects(e: Node, tick: float) -> void:
 	if float(p.get("slow", 0.0)) > 0.0:
 		_elem(e, "slow", {"pct": float(p["slow"]), "dur": tick + 0.4})
@@ -1028,8 +974,6 @@ func _status_effects(e: Node, tick: float) -> void:
 			_elem(e, "freeze", {"dur": float(p["freeze"]), "quiet": true})
 
 
-## Hat bitişi: "close" (Tektonik Seviye 4 kapanışı), "fault" (Final: merkeze çekip ezen dev patlama), "blast" (Magma /
-## Lightning Trail Finali: patlama + süreli yanma/çarpılma). Hasar içerideki düşman başına %15 artar (close / fault).
 func _line_expire() -> void:
 	var a: Vector2 = _origin
 	var b: Vector2 = _origin + _line_to()
@@ -1068,7 +1012,6 @@ func _line_expire() -> void:
 				d.set("targets", victims)
 
 
-## Arrow Rain: alandakilere tik hasarı (+ Finalde kalkan kırma). Görsel sayfa döngüsü (arrow_rain).
 func _rain_tick() -> void:
 	for e in _enemies_in(float(p.get("radius", 70.0))):
 		if float(p.get("shield_break", 0.0)) > 0.0:
@@ -1076,7 +1019,6 @@ func _rain_tick() -> void:
 		_hit(e, float(p.get("damage", 5.0)))
 
 
-## Beam of Zeus: sahibinden "dir" yönünde tile_len boyunca, "width" kalınlığında. Değenleri Final için kaydeder.
 func _zeus_seg() -> Array:
 	var a: Vector2 = global_position
 	return [a, a + Vector2(p.get("dir", Vector2.RIGHT)).normalized() * float(p.get("tile_len", 300.0))]
@@ -1124,9 +1066,6 @@ func _zeus_expire() -> void:
 			_hit(v, float(p.get("chain_dmg", 5.0)))
 
 
-## Blade of Valerius shurikeni: "fly" (hedefe uçar) -> "stick" (hedefe saplı, saniyede hasar) -> "return" (sahibine döner;
-## Finalde yolundakileri deler) -> sahibine varınca verdiği hasarın "leech" oranı kadar can (yalnız yetkili kopya). Uzak kopya
-## aynı hedefi ağ kimliğinden bulur, aynı yolu çizer, hasar/can YOK. true = düğüm silindi.
 func _process_shuriken(delta: float) -> bool:
 	if _phase == "":
 		_phase = "fly"
@@ -1195,8 +1134,6 @@ func _deal_tracked(e: Node, amount: float) -> void:
 		_hit(e, amount)
 
 
-## Matryoshka küçük fişeği: "to" noktasına yay çizerek uçar, patlar (hasar + isteğe bağlı sersemletme); "micro" > 0 ise
-## yetkili kopya 2 mikro fişek doğurur (onlar da kendilerini yayınlar). true = düğüm silindi.
 func _process_mini_fw() -> bool:
 	var fl: float = float(p.get("flight", 0.35))
 	var k: float = clampf(_t / fl, 0.0, 1.0)
@@ -1227,7 +1164,6 @@ func _process_mini_fw() -> bool:
 	return true
 
 
-## Hunter's Eye can küresi: kısa bekleyip sahibine uçar; varınca (yetkili kopyada) "heal" kadar can. true = silindi.
 func _process_heal_orb(delta: float) -> bool:
 	if _t < 0.35:
 		global_position.y -= 20.0 * delta
@@ -1247,7 +1183,6 @@ func _process_heal_orb(delta: float) -> bool:
 	return false
 
 
-## Astral Yörünge kozmik diski: sahibini izler, bosslar dışındakileri içine çeker, 0,3 sn'de bir hasar; bitince dışa patlar.
 func _process_cosmic(delta: float) -> void:
 	if not authoritative:
 		return
@@ -1268,7 +1203,6 @@ func _process_cosmic(delta: float) -> void:
 			_hit(e, float(p.get("damage", 5.0)))
 
 
-## Görünmez süreli hasar (Lightning Trail Finali "çarpılmaya devam eder"): saniyede bir listedekilere hasar + küçük kıvılcım.
 func _dot_tick() -> void:
 	var alive: Array = []
 	for e in targets:

@@ -1,12 +1,5 @@
 extends Node2D
 
-## KARA BATAKLIK atmosfer efektleri (yeni harita, 2026-11-09; main.gd kurar, MapProfiles "bataklik_fx" bayrağı). Tamamen kozmetik + yerel:
-## ağ gerekmez (gün saati zaten eşitli, konumlar haritanın sabit verisi scripts/bataklik_meta.gd).
-##  - GECE IŞIKLARI: meşale alevleri, cadı kulübesi feneri, kazanlar -> bataklik_isik.gd noktaları (night_glow_catalog.gd ışığı takar).
-##  - ATEŞ BÖCEKLERİ: göl kıyısı ve gölcüklerin üstünde sürüler. Her böcek 1 dünya pikseli (kamera 2x'te 2x2 ekran pikseli), parlarken artı
-##    biçiminde 3 px'lik soluk hale; yolu zamana bağlı kapalı eğri (durum tutulmaz -> hiç bellek/ağ yok), yanıp sönme böcek başına ayrı
-##    evrede. Yalnız karanlıkta görünür (Atmosphere.get_darkness), yalnız görüntüdeki sürüler çizilir; sürü başına kısık titrek ışık
-##    (bataklik_bocek_isik.gd) geceleyin pikselleri karanlıktan çıkarır.
 
 const MetaScript := preload("res://scripts/bataklik_meta.gd")
 const LightScript := preload("res://scripts/bataklik_isik.gd")
@@ -22,10 +15,10 @@ const LIGHT_PROFILES := {
 const BUGS_PER_SWARM := 7
 const BUG_CORE := Color(0.93, 1.0, 0.55)
 const BUG_HALO := Color(0.72, 0.95, 0.35, 0.55)
-const DARK_MIN := 0.08 ## bu karanlığın altında (gündüz) hiç çizilmez
-const REDRAW_INTERVAL := 1.0 / 30.0 ## böcekler 30 kare/sn yeter (her kare yeniden çizmek gereksiz)
+const DARK_MIN := 0.08
+const REDRAW_INTERVAL := 1.0 / 30.0
 
-var _swarms: Array = [] ## [Vector2 merkez, float yarıçap, int tohum]
+var _swarms: Array = []
 var _atmosphere: Node = null
 var _alpha: float = 0.0
 var _t_accum: float = 0.0
@@ -33,7 +26,7 @@ var _visible_swarms: PackedInt32Array = PackedInt32Array()
 
 
 func _ready() -> void:
-	z_index = 4 ## ağaçların ve ön kopyaların (z 2-3) üstünde: havada uçuşurlar
+	z_index = 4
 	z_as_relative = false
 	texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 	for l: Array in MetaScript.LIGHTS:
@@ -106,13 +99,11 @@ func _draw() -> void:
 			var h1: float = _h(seed + b * 3)
 			var h2: float = _h(seed + b * 3 + 1)
 			var h3: float = _h(seed + b * 3 + 2)
-			## kapalı eğri: iki farklı frekanslı salınım + yavaş dönen merkez kayması (böcekler aynı yolda gidip gelmesin)
 			var a1: float = t * (0.21 + h1 * 0.23) + h2 * TAU
 			var a2: float = t * (0.17 + h3 * 0.19) + h1 * TAU
 			var p := c + Vector2(cos(a1) * r * (0.35 + 0.6 * h2) + sin(a2 * 2.3) * 9.0,
 				sin(a2) * r * (0.25 + 0.45 * h3) + cos(a1 * 1.7) * 6.0 - 10.0)
 			p = p.floor()
-			## yanıp sönme: döngünün ~%45'inde yanık, tepe anında hale
 			var ph: float = fposmod(t * (0.35 + h3 * 0.3) + h1 * 5.0, 1.0)
 			var on: float = clampf(sin(ph * TAU) * 1.6 - 0.25, 0.0, 1.0)
 			if on <= 0.0:

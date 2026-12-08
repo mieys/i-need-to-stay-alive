@@ -188,7 +188,7 @@ func test_debug_spawns_the_whole_trio_once_with_real_k10_stats() -> void:
 	want.sort()
 	assert(ids == want, "Kılıç + Ok + Büyü: %s" % str(ids))
 	for b: Node in bosses:
-		assert(b.get("is_boss") == true and float(b.max_health) == 105000.0 and float(b.item_shield_max) == 135000.0, "K10 kardeş statı (madde 868)")
+		assert(b.get("is_boss") == true and is_equal_approx(float(b.max_health), 105000.0 * SpawnerScript.BOSS_SOLO_HEALTH_MULT) and is_equal_approx(float(b.item_shield_max), 135000.0 * SpawnerScript.BOSS_SOLO_HEALTH_MULT), "K10 kardeş statı (madde 868) x solo (madde 934)")
 		b.call("_init_abilities") ## oyunda ilk karede kurulur (enemy.gd); burada kare beklemeden
 		assert(b.is_in_group("kardes_boss"), "kardeş kiti kuruldu (öfke / imza devri)")
 		assert((b as Node2D).global_position.distance_to(Vector2(500, 500)) >= 159.0, "oyuncunun dibinde değil")
@@ -218,7 +218,7 @@ func test_debug_boss_tier_is_the_in_game_tier_and_bosses_are_real() -> void:
 	_player(Vector2(500, 500))
 	assert(sp.debug_spawn_creature("minotaur1", 5, 1, Vector2(500, 500)) == 1)
 	var b: Node = _living("boss")[0]
-	assert(b.get("is_boss") == true and float(b.max_health) == 50000.0 and float(b.item_shield_max) == 60000.0, "K5 yuva statı: %s / %s" % [b.max_health, b.item_shield_max])
+	assert(b.get("is_boss") == true and is_equal_approx(float(b.max_health), 50000.0 * SpawnerScript.BOSS_SOLO_HEALTH_MULT) and is_equal_approx(float(b.item_shield_max), 60000.0 * SpawnerScript.BOSS_SOLO_HEALTH_MULT), "K5 yuva statı x solo (madde 934): %s / %s" % [b.max_health, b.item_shield_max])
 	assert(str(b.get_meta("boss_id", "")) == "minotaur1", "boss müziği kimliği")
 	_cleanup()
 
@@ -303,24 +303,24 @@ func test_world_map_button_only_in_debug_build_and_for_host() -> void:
 	NetworkManager.is_host = false
 
 
-## Debug menüsü: bosslar ayrı bölümde, Üç Kardeş TEK düğme, boss seçilince kademe oyundakine geçer, SPAWNLA üçünü doğurur, test haritasında
-## "Yaratık spawnları" anahtarı kapalı ve basılamaz.
+## Debug menüsü: Üç Kardeş TEK düğme, tek tık doğurur, boss "Oto" kademede oyundaki kademesiyle gelir, test haritasında doğuş anahtarı ve
+## kademe atlama yok.
 func test_debug_menu_boss_section_trio_button_and_spawn_toggle() -> void:
 	var sp: Node = _spawner(MapProfiles.TEST_ID)
 	var menu: Control = DebugMenuScript.new()
 	_add(menu)
+	menu.call("open")
 	var buttons: Dictionary = menu.get("_creature_buttons")
 	assert(buttons.has("kardes_kilic1") and not buttons.has("kardes_ok1") and not buttons.has("kardes_buyu1"), "Üç Kardeş tek düğme")
 	assert(buttons.has("minotaur1") and buttons.has("goblin1"))
-	menu.call("_select_creature", "minotaur1")
-	assert(int(menu.get("_tier")) == 5, "Minotaur seçilince Kademe 5")
-	menu.call("_select_creature", "kardes_kilic1")
-	assert(int(menu.get("_tier")) == 10, "Üç Kardeş seçilince Kademe 10")
-	var spawns_btn: Button = menu.get("_spawns_btn")
-	assert(spawns_btn != null and spawns_btn.disabled and spawns_btn.text.contains("test haritası"), "anahtar test haritasında kapalı")
+	assert(int(menu.call("_spawn_tier_for", "minotaur1")) == 5, "Minotaur oyundaki kademesinde (5)")
+	assert(int(menu.call("_spawn_tier_for", "kardes_kilic1")) == 10, "Üç Kardeş oyundaki kademesinde (10)")
+	for b: Button in (menu.get("_run_tier_buttons") as Dictionary).values():
+		assert(b.disabled, "test haritasında kademe atlanmaz")
+	assert(not sp.debug_jump_to_tier(3) and sp.debug_last_error != "")
 	_player(Vector2(500, 500))
-	menu.call("_on_spawn_pressed")
-	assert(_living("boss").size() == 3, "SPAWNLA üç kardeşi doğurur")
-	menu.call("_on_clear_pressed")
+	(buttons["kardes_kilic1"] as Button).pressed.emit()
+	assert(_living("boss").size() == 3, "tek tık üç kardeşi doğurur")
+	menu.call("_clear_all")
 	assert(_living("enemies").is_empty())
 	_cleanup()

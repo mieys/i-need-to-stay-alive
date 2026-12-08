@@ -1,39 +1,29 @@
 extends Node2D
 class_name FxArcaneSkullBounce
 
-## Büyücü Kız'ın Arcane Lanet varyasyonu: yaratıktan yaratığa seken LANET GÖZÜ (2026-10-16, madde 188, onaylanan prototip
-## tools/proto_20261016/gen_buyucu_buyu.py scene_e_lanet). Eski mor kafatası + hayalet kopyalar kalktı (mekanik aynı - hasar player.gd
-## _run_buyucu_arcane_bounce'ta, bu düğüm sadece görsel).
-##  - badem göz (16 yön sayfası lanet_eye, krem iris + dikey göz bebeği, seyrek eflatun hale) kavisli yoldan uçar (yukarı şişkinlik),
-##  - arkasında incelen eflatun iz + düşen rün kıvılcımları, ilk sekmede kalkış noktasında lanet mührü (lanet_cast),
-##  - varınca FxArcaneImpact: eflatun patlama + yaratığın ayağına lanet mührü + kaynaktan hedefe çözülen "lanet ipi".
-## Her sekme %12 büyük (hop; ses de tizleşiyor). Uzak kopya network_manager.gd "arcane_skull_bounce" -> setup_positions (+ "hop").
 
 const BuyucuFxScript := preload("res://scripts/buyucu_fx.gd")
-const FPS := 20.0 ## prototip 50 ms kare
+const FPS := 20.0
 const HOP_GROWTH := 0.12
-const TRAIL_MAX := 34.0 ## iz uzunluğu üst sınırı (dünya)
+const TRAIL_MAX := 34.0
 const SPARK_EVERY := 1.0 / FPS
 const SPARK_LIFE := 3.0 / FPS
 
 var from_pos: Vector2 = Vector2.ZERO
 var to_target: Node2D = null
 var to_pos: Vector2 = Vector2.ZERO
-## Göz hızı (dünya/sn). player.gd _buyucu_arcane_flight_time hasarı bu hızla varış anına koyar - ikisi aynı sabit (madde 563: 750 -> 600).
 const SPEED := 600.0
 var speed: float = SPEED
 var elapsed: float = 0.0
-## Kaçıncı sekme (0 = karakterden ilk kalkış) - boyut + kalkış mührü. Uzak kopyaya "hop" ile gider.
 var hop: int = 0
-## "Arcane Patlama" (E1) var: varışta küçük lanet_burst çizilmez, patlamayı fx_arcane_blast (Yıldız Tozu) çizer. Uzak kopyaya "blast" ile (madde 563).
 var blast: bool = false
 
-var _base: Vector2 = Vector2.ZERO ## düz hat üstündeki ilerleme noktası (kavis bunun üstüne eklenir)
+var _base: Vector2 = Vector2.ZERO
 var _traveled: float = 0.0
 var _normal: Vector2 = Vector2.UP
 var _amp: float = 0.0
-var _trail: Array = [] ## görsel konum geçmişi (dünya, Vector2)
-var _sparks: Array = [] ## [dünya konumu, yaş]
+var _trail: Array = []
+var _sparks: Array = []
 var _spark_t: float = 0.0
 var _eye: Sprite2D = null
 var _started: bool = false
@@ -69,7 +59,6 @@ func _size() -> float:
 	return 1.0 + HOP_GROWTH * float(hop)
 
 
-## Kavisli yol: düz hat + yukarı doğru sinüs şişkinliği (FxArcaneImpact lanet ipi aynı formülü kullanır).
 static func bulge(p0: Vector2, p1: Vector2) -> Array:
 	var d: Vector2 = p1 - p0
 	var L: float = maxf(d.length(), 1.0)
@@ -151,7 +140,6 @@ func _draw() -> void:
 	var px: float = BuyucuFxScript.PX
 	var inv: float = 1.0 / maxf(scale.x, 0.01)
 	var pal: Array[Color] = BuyucuFxScript.HEX
-	## 1) incelen iz: baştan kuyruğa genişlik 3 -> 0,6 sanat pikseli; 4 katman (koyu kenar, orta, açık, parlak çekirdek)
 	var n: int = _trail.size()
 	if n >= 2:
 		var L: float = 0.0
@@ -178,7 +166,6 @@ func _draw() -> void:
 				if k < 0.5 and ka > 0.5:
 					continue
 				draw_colored_polygon(PackedVector2Array([a + nn * (wa * k + ex), b + nn * (wb * k + ex), b - nn * (wb * k + ex), a - nn * (wa * k + ex)]), layer[2])
-	## 2) düşen rün kıvılcımları (artı -> tek piksel)
 	var s := Vector2(px, px)
 	for sp in _sparks:
 		var c: Vector2 = ((sp[0] as Vector2) - global_position) * inv

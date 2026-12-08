@@ -1,29 +1,10 @@
 extends RefCounted
 
-## OTOMATİK ÜRETİLDİ - elle düzenleme. Yenilemek için: powershell -ExecutionPolicy Bypass -File tools/gen_fx_warmup_list.ps1
-## Karakter yeteneklerinin ve silahların İLK kullanımında diskten okunan kaynaklar (ses örnekleri, doku sayfaları, SpriteFrames, FX sahneleri/betikleri).
-## scripts/fx_warmup.gd bunları oyun açılırken kare başına kısa bir bütçeyle yükleyip TUTAR; ilk kullanımda ~10-40 ms'lik takılma olmaz.
 
 const PATHS: Array[String] = [
 	"res://assets/audio/assasin_swing1.mp3",
 	"res://assets/audio/assasin_swing2.mp3",
 	"res://assets/audio/assasin_swing3.mp3",
-	"res://assets/audio/creature_death/iskelet_1.wav",
-	"res://assets/audio/creature_death/iskelet_2.wav",
-	"res://assets/audio/creature_death/slime_1.wav",
-	"res://assets/audio/creature_death/slime_2.wav",
-	"res://assets/audio/events/merchant_arrive.wav",
-	"res://assets/audio/events/mission_start.wav",
-	"res://assets/audio/events/mission_warn.wav",
-	"res://assets/audio/fire_staff_spray_loop.wav",
-	"res://assets/audio/matthew_fox_impact.wav",
-	"res://assets/audio/oakley/oakley_bees.wav",
-	"res://assets/audio/shaman/shaman_area_pulse.wav",
-	"res://assets/audio/shaman/shaman_bolt_hit.wav",
-	"res://assets/audio/shaman/shaman_bolt_shot.wav",
-	"res://assets/audio/shaman/shaman_plant_attack.wav",
-	"res://assets/audio/shaman/shaman_plant_shield.wav",
-	"res://assets/audio/shaman/shaman_shield_pulse.wav",
 	"res://assets/audio/skills/assasin_gorunmezlik.wav",
 	"res://assets/audio/skills/buyucu_don_nova.wav",
 	"res://assets/audio/skills/elara_evasion.wav",
@@ -49,7 +30,6 @@ const PATHS: Array[String] = [
 	"res://assets/audio/skills/talon_mirror.wav",
 	"res://assets/audio/skills/talon_salvo.wav",
 	"res://assets/audio/skills/vampir_bat_form.wav",
-	"res://assets/audio/skills/vampir_bats.wav",
 	"res://assets/audio/skills/vampir_drain.wav",
 	"res://assets/audio/storm/thunder_strike_3.wav",
 	"res://assets/characters/vampir/mini_bat_1.png",
@@ -60,9 +40,15 @@ const PATHS: Array[String] = [
 	"res://assets/food/drumstick.png",
 	"res://assets/food/platter.png",
 	"res://assets/food/soup.png",
-	"res://assets/fx/buyucu/hortum_cast.png",
+	"res://assets/fx/buyucu/buz_avuc.png",
+	"res://assets/fx/buyucu/buz_el.png",
+	"res://assets/fx/buyucu/buz_salma.png",
+	"res://assets/fx/buyucu/hortum_dogus.png",
+	"res://assets/fx/buyucu/hortum_el.png",
 	"res://assets/fx/buyucu/hortum_hit.png",
 	"res://assets/fx/buyucu/hortum_in.png",
+	"res://assets/fx/buyucu/hortum_inis.png",
+	"res://assets/fx/buyucu/lanet_el.png",
 	"res://assets/fx/buyucu/hortum_loop.png",
 	"res://assets/fx/buyucu/meteor_burst.png",
 	"res://assets/fx/buyucu/meteor_crater.png",
@@ -71,8 +57,9 @@ const PATHS: Array[String] = [
 	"res://assets/fx/buyucu/meteor_warn.png",
 	"res://assets/fx/buyucu/q_back_1.png",
 	"res://assets/fx/buyucu/q_front_1.png",
-	"res://assets/fx/buyucu/r_embers.png",
-	"res://assets/fx/buyucu/r_ring.png",
+	"res://assets/fx/buyucu/r_hand_bolt.png",
+	"res://assets/fx/buyucu/r_hand_draw.png",
+	"res://assets/fx/buyucu/r_hand_flame.png",
 	"res://assets/fx/buyucu/surge_muzzle.png",
 	"res://assets/fx/buyucu/surge_wave.png",
 	"res://assets/fx/cadi/boom_frames.tres",
@@ -118,12 +105,12 @@ const PATHS: Array[String] = [
 	"res://assets/fx/elara/r_wisp_front_loop.png",
 	"res://assets/fx/enchant/ballista_frames.tres",
 	"res://assets/fx/enchant/ballista_sheet.png",
-	"res://assets/fx/enchant/flame_shower_fire_big_frames.tres", ## elle (madde 550): toplayıcı Ejderha Nefesi'ni (final) vermez
-	"res://assets/fx/enchant/flame_shower_fire_big_sheet.png", ## elle (madde 550)
+	"res://assets/fx/enchant/flame_shower_fire_big_frames.tres",
+	"res://assets/fx/enchant/flame_shower_fire_big_sheet.png",
 	"res://assets/fx/enchant/flame_shower_fire_frames.tres",
 	"res://assets/fx/enchant/flame_shower_fire_sheet.png",
-	"res://assets/fx/enchant/flamethrower_fire_frames.tres", ## elle (madde 639): Ateş Asası alevi
-	"res://assets/fx/enchant/flamethrower_fire_sheet.png", ## elle (madde 639)
+	"res://assets/fx/enchant/flamethrower_fire_frames.tres",
+	"res://assets/fx/enchant/flamethrower_fire_sheet.png",
 	"res://assets/fx/enchant/mini_pop_frames.tres",
 	"res://assets/fx/enchant/mini_pop_sheet.png",
 	"res://assets/fx/enchant/seismic_ring_frames.tres",
@@ -132,14 +119,26 @@ const PATHS: Array[String] = [
 	"res://assets/fx/enchant/taichi_seal_sheet.png",
 	"res://assets/fx/enchant/void_rift_open_frames.tres",
 	"res://assets/fx/enchant/void_rift_open_sheet.png",
-	"res://assets/fx/enchant/void_rift_pop_45_frames.tres", ## elle (madde 749): Arcane yarık patlaması 0,8 sn sonra - toplayıcı beklemez
-	"res://assets/fx/enchant/void_rift_pop_45_sheet.png", ## elle (madde 749)
-	"res://assets/fx/enchant/void_rift_pop_60_frames.tres", ## elle (madde 749): Geniş Yankı
-	"res://assets/fx/enchant/void_rift_pop_60_sheet.png", ## elle (madde 749)
+	"res://assets/fx/enchant/void_rift_pop_45_frames.tres",
+	"res://assets/fx/enchant/void_rift_pop_45_sheet.png",
+	"res://assets/fx/enchant/void_rift_pop_60_frames.tres",
+	"res://assets/fx/enchant/void_rift_pop_60_sheet.png",
+	"res://assets/fx/enchant/buz_donma_52_frames.tres",
+	"res://assets/fx/enchant/buz_donma_52_sheet.png",
+	"res://assets/fx/enchant/buz_donma_70_frames.tres",
+	"res://assets/fx/enchant/buz_donma_70_sheet.png",
+	"res://assets/fx/enchant/buz_donma_88_frames.tres",
+	"res://assets/fx/enchant/buz_donma_88_sheet.png",
+	"res://assets/fx/enchant/buz_patlama_52_frames.tres",
+	"res://assets/fx/enchant/buz_patlama_52_sheet.png",
+	"res://assets/fx/enchant/buz_patlama_70_frames.tres",
+	"res://assets/fx/enchant/buz_patlama_70_sheet.png",
+	"res://assets/fx/enchant/buz_patlama_88_frames.tres",
+	"res://assets/fx/enchant/buz_patlama_88_sheet.png",
 	"res://assets/fx/enchant/wind_wave_frames.tres",
 	"res://assets/fx/enchant/wind_wave_sheet.png",
-	"res://assets/fx/gonca/seed_end.png", ## elle (madde 682): boss efekti / durum ikonu - toplayıcı bossları çağırmaz
-	"res://assets/fx/gonca/seed_loop.png", ## elle (madde 682): boss efekti / durum ikonu - toplayıcı bossları çağırmaz
+	"res://assets/fx/gonca/seed_end.png",
+	"res://assets/fx/gonca/seed_loop.png",
 	"res://assets/fx/hadime/cukur/cukur_buyuk_on.tres",
 	"res://assets/fx/hadime/cukur/cukur_buyuk_on_cikis.png",
 	"res://assets/fx/hadime/cukur/cukur_buyuk_on_dongu.png",
@@ -181,7 +180,7 @@ const PATHS: Array[String] = [
 	"res://assets/fx/matthew_lightning/cast.png",
 	"res://assets/fx/matthew_lightning/form_burst.png",
 	"res://assets/fx/matthew_lightning/impact.png",
-	"res://assets/fx/matthew_lightning/nova.png", ## elle (madde 356): toplayıcı R patlamasını yakalamaz (kırılma ya da 15 sn)
+	"res://assets/fx/matthew_lightning/nova.png",
 	"res://assets/fx/matthew_lightning/shield_loop.png",
 	"res://assets/fx/paladin_dome/flash_gold_frames.tres",
 	"res://assets/fx/paladin_dome/flash_gold_sheet.png",
@@ -234,17 +233,19 @@ const PATHS: Array[String] = [
 	"res://assets/skills/cadi_iksir_4_icon.png",
 	"res://assets/skills/cadi_iksir_5_icon.png",
 	"res://assets/skills/cadi_iksir_6_icon.png",
+	"res://assets/skills/necromancer_hucum_icon.png",
+	"res://assets/skills/necromancer_yaylim_icon.png",
 	"res://assets/skills/shaman_golem_sicrayisi_icon.png",
 	"res://assets/skills/shaman_sarsici_darbe_icon.png",
 	"res://assets/ui/game/hud_inset.png",
 	"res://assets/ui/kit/panel_status_badge.png",
 	"res://assets/ui/status/bat.png",
-	"res://assets/ui/status/petrify.png", ## elle (madde 682): boss efekti / durum ikonu - toplayıcı bossları çağırmaz
-	"res://assets/ui/status/poison.png", ## elle (madde 682): boss efekti / durum ikonu - toplayıcı bossları çağırmaz
-	"res://assets/ui/status/sandstorm.png", ## elle (madde 718): kum fırtınası durum ikonu - toplayıcı çöl havasını beklemez
+	"res://assets/ui/status/petrify.png",
+	"res://assets/ui/status/poison.png",
+	"res://assets/ui/status/sandstorm.png",
 	"res://assets/ui/status/shield_slow.png",
 	"res://assets/ui/status/speed.png",
-	"res://assets/ui/status/stone_slow.png", ## elle (madde 682): boss efekti / durum ikonu - toplayıcı bossları çağırmaz
+	"res://assets/ui/status/stone_slow.png",
 	"res://assets/ui/status/talon_stack.png",
 	"res://assets/weapons/mermi/arcane_govde.png",
 	"res://assets/weapons/mermi/arcane_iz.png",
@@ -255,7 +256,7 @@ const PATHS: Array[String] = [
 	"res://assets/weapons/mermi/kaos_iz.png",
 	"res://assets/weapons/mermi/ok_govde.png",
 	"res://assets/weapons/mermi/ok_iz.png",
-	"res://assets/weapons/mermi/pompali_govde.png", ## madde 448 (ProjectileArt load())
+	"res://assets/weapons/mermi/pompali_govde.png",
 	"res://assets/weapons/mermi/tabanca_govde.png",
 	"res://assets/weapons/mermi/tabanca_iz.png",
 	"res://assets/weapons/mermi/tufek_govde.png",
@@ -294,7 +295,7 @@ const PATHS: Array[String] = [
 	"res://scenes/fx_korsan_puff_smoke.tscn",
 	"res://scenes/fx_namlu_kabarcik.tscn",
 	"res://scenes/fx_namlu_kaos.tscn",
-	"res://scenes/fx_petrify.tscn", ## elle (madde 682): boss efekti / durum ikonu - toplayıcı bossları çağırmaz
+	"res://scenes/fx_petrify.tscn",
 	"res://scenes/fx_shaman_golem_slam.tscn",
 	"res://scenes/fx_shaman_golem_transform.tscn",
 	"res://scripts/cadi_bottle.gd",
@@ -307,24 +308,24 @@ const PATHS: Array[String] = [
 	"res://scripts/fx_hadime_ground_loop.gd",
 	"res://scripts/fx_paladin_barrier.gd",
 	"res://scripts/fx_paladin_overlay.gd",
-	"res://scripts/fx_petrify.gd", ## elle (madde 682): boss efekti / durum ikonu - toplayıcı bossları çağırmaz
+	"res://scripts/fx_petrify.gd",
 	"res://scripts/fx_ring.gd",
 	"res://scripts/fx_shield_hit.gd",
-	"res://scripts/gonca_drain.gd", ## elle (madde 682): boss efekti / durum ikonu - toplayıcı bossları çağırmaz
-	"res://scripts/gonca_ring.gd", ## elle (madde 682): boss efekti / durum ikonu - toplayıcı bossları çağırmaz
-	"res://scripts/gonca_seed.gd", ## elle (madde 682): boss efekti / durum ikonu - toplayıcı bossları çağırmaz
+	"res://scripts/gonca_drain.gd",
+	"res://scripts/gonca_ring.gd",
+	"res://scripts/gonca_seed.gd",
 	"res://scripts/hadime_black_hole.gd",
-	"res://scripts/kardes_sheet_fx.gd", ## elle (madde 683, Üç Kardeş): spawn_world_fx / SheetFx.play load() eder; dokular betiklerde preload
-	"res://scripts/kardes_shot.gd", ## elle (madde 683)
-	"res://scripts/kardes_zone.gd", ## elle (madde 683)
-	"res://scripts/medusa_gaze.gd", ## elle (madde 682): boss efekti / durum ikonu - toplayıcı bossları çağırmaz
+	"res://scripts/kardes_sheet_fx.gd",
+	"res://scripts/kardes_shot.gd",
+	"res://scripts/kardes_zone.gd",
+	"res://scripts/medusa_gaze.gd",
 	"res://scripts/vampir_fx.gd",
 	"res://scripts/weapon_traits/ates_nefesi.gd",
 	"res://scripts/weapon_traits/balista.gd",
 	"res://scripts/weapon_traits/cirit.gd",
 	"res://scripts/weapon_traits/denge.gd",
 	"res://scripts/weapon_traits/dip_atis.gd",
-	"res://scripts/weapon_traits/flamethrower_shape.gd", ## elle (madde 639)
+	"res://scripts/weapon_traits/flamethrower_shape.gd",
 	"res://scripts/weapon_traits/goz_kamastiran.gd",
 	"res://scripts/weapon_traits/kanli_pence.gd",
 	"res://scripts/weapon_traits/kirik_buz.gd",
@@ -340,4 +341,27 @@ const PATHS: Array[String] = [
 	"res://scripts/weapon_traits/zincir_yildirim.gd",
 	"res://shaders/hadime_cukur_palet.gdshader",
 	"res://shaders/shield_dome.gdshader",
+	"res://assets/audio/pembe/pembe_e_shot.wav",
+	"res://assets/audio/pembe/pembe_r_beam.wav",
+	"res://assets/audio/pembe/pembe_r_crackle_loop.wav",
+	"res://assets/audio/pembe/pembe_wall_form.wav",
+	"res://assets/audio/pembe/pembe_q_hit_1.wav",
+	"res://assets/audio/pembe/pembe_q_hit_2.wav",
+	"res://assets/audio/pembe/pembe_q_break_1.wav",
+	"res://assets/audio/pembe/pembe_q_break_2.wav",
+	"res://assets/audio/pembe/pembe_q_break_3.wav",
+	"res://assets/audio/pembe/pembe_q_break_4.wav",
+	"res://assets/audio/pembe/pembe_q_break_5.wav",
+	"res://assets/audio/pembe/pembe_q_break_6.wav",
+	"res://assets/audio/pembe/pembe_q_break_7.wav",
+	"res://assets/audio/boss/minotaur_charge.wav",
+	"res://assets/audio/underground/growl_3.wav",
+	"res://assets/fx/hadime/rituel/buyu.png",
+	"res://assets/fx/hadime/rituel/leke.png",
+	"res://assets/fx/hadime/rituel/leke_buyuk.png",
+	"res://assets/fx/hadime/rituel/parca.png",
+	"res://assets/fx/hadime/rituel/sicrama.png",
+	"res://scenes/fx_hadime_ritual.tscn",
+	"res://scripts/fx_hadime_blot.gd",
+	"res://scripts/fx_hadime_ritual.gd",
 ]

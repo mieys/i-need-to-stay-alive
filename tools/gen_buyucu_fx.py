@@ -1,7 +1,7 @@
 """Büyücü Kız efekt sayfaları (madde 188; kullanıcı prototipleri onayladı: "meteor efekti eskisi gibi olsun ... diğerleri harika").
 Çizimler onaylanan prototipten: tools/proto_20261016/gen_buyucu_buyu.py (mote/grimoire/eye/base_swirl + pixfx). MEKANİK AYNI.
 Çıktı assets/fx/buyucu/<ad>.png - yatay şerit (Sprite2D hframes), scripts/buyucu_fx.gd SHEETS ile aynı adlar/kare sayıları.
-1 sayfa pikseli = 1 Büyücü sanat pikseli (0,903 dünya). KARAKTERE BAĞLI sayfalarda (q_*, hortum_cast, surge_wave) karenin merkezi =
+1 sayfa pikseli = 1 Büyücü sanat pikseli (0,903 dünya). KARAKTERE BAĞLI sayfalarda (q_*, surge_wave) karenin merkezi =
 karakterin 48x48 karesinin merkezi (BuyucuFx.char_layer AnimatedSprite2D'nin konum/offset/ölçeğini kopyalar); ayak satırı = merkez + 16.
 Kullanım (proje kökünden): python -I tools/gen_buyucu_fx.py [onizleme.png]   -> sonra Godot --headless --path . --import
   Yalnız hortum (madde 728, C Toz Şeytanı): python -I tools/gen_buyucu_fx.py --hortum
@@ -180,12 +180,6 @@ def hortum_sheets():
         HV.fade(cv, 1.0 if e < 0.5 else 1.0 - (e - 0.5) / 0.5)
         out.append(cv)
     res = [strip_png('hortum_loop', loop), strip_png('hortum_in', grow), strip_png('hortum_out', out)]
-    cast = []
-    for k in range(5):  ## ayağa doğru daralan zemin çizikleri (karaktere bağlı 64x64, karakterin altında)
-        cv = P.Canvas(QW, QH)
-        HV.c_cast(cv, QX, QFEET, k, k + 4)
-        cast.append(cv)
-    res.append(strip_png('hortum_cast', cast))
     hit = []
     for k in range(4):  ## temas: yaratıktan yukarı yelpaze kum çizgileri + sıçrayan çakıl
         cv = P.Canvas(40, 40)
@@ -225,57 +219,10 @@ def surge_sheets():
 # ====================================================================== R Meteor Patlaması (kullanıcı 2026-10-17: "sadece havaya uçma
 # geliştirmesi eskisi gibi olsun ... yeni hazırladığın meteorlar iyiydi onlar kalsın") - prototip scene_r
 FIRE = P.FIRE
-RW, RH = 80, 72  ## kanal çemberi: karaktere bağlı, merkez = karakter karesinin merkezi -> ayak 36 + 16
-RX, RFEET = 40, 52
-R0 = 22.0
-RCH = 45  ## 3 sn kanal = 45 kare (oyunda fps = 45 / kanal süresi)
-EW, EH = 48, 112  ## korlar: merkez (24, 56) = karakter karesinin merkezi
 
 
 def meteor_sheets():
     res = []
-    ring = []
-    dim = [ARC[0], ARC[1], ARC[1], ARC[2], ARC[2]]
-    for k in range(RCH):  ## soluk halka + 3 sn'de dolan ateş yayı + dönen rün çentikleri (ilerlemeye göre yanar)
-        cv = P.Canvas(RW, RH)
-        p = (k + 1) / RCH
-        R = R0 * (0.4 + 0.6 * P.ease_out(min(1.0, (k + 1) / 4.0)))
-        P.ring_band(cv, RX, RFEET, R, 2.0, dim, squash=0.5)
-        P.arc_band(cv, RX, RFEET, R + 0.2, -math.pi / 2, -math.pi / 2 + p * TAU * 0.999, 2.6, 2.2, FIRE, squash=0.5, round_head=False)
-        for q in range(6):
-            a = q * TAU / 6 + k * 0.08
-            lit = ((a + math.pi / 2) % TAU) / TAU < p
-            for d in (R - 4.0, R - 5.0):
-                cv.px(RX + math.cos(a) * d, RFEET + math.sin(a) * d * 0.5, FIRE[3] if lit else ARC[2])
-        ring.append(cv)
-    res.append(strip_png('r_ring', ring))
-    end = []
-    for k in range(7):  ## kanal biter: çember parlayıp parçalanır
-        cv = P.Canvas(RW, RH)
-        kk = k / 7.0
-        P.shock_ring(cv, RX, RFEET, R0 + 10.0 * P.ease_out(kk), 2.6, kk, FIRE, 0.5, seed=3, break_from=0.2)
-        if k == 0:
-            P.disc_flash(cv, RX, RFEET - 1, 5.0, core=P.CREAM, rim=FIRE[4], squash=0.5)
-        end.append(cv)
-    res.append(strip_png('r_ring_end', end))
-    import random as _r
-    tip = (EW / 2 + B.HAT_DX, EH / 2 + B.HAT_DY + 16)
-    embers = []
-    for f in range(20):  ## şapka ucundan göğe yükselen korlar (20 karede dikişsiz döngü)
-        cv = P.Canvas(EW, EH)
-        P.star(cv, tip[0], tip[1] - 1, 1 + (f // 2) % 2, FIRE[4], FIRE[3])
-        for born in range(f - 9, f + 1):
-            if born % 2:
-                continue
-            age = f - born
-            r2 = _r.Random(born % 20)
-            x = tip[0] + r2.uniform(-2.5, 2.5) + math.sin(age * 0.7 + (born % 20)) * 1.5
-            y = tip[1] - 2 - age * 2.4
-            cv.px(x, y, FIRE[4] if age < 2 else (FIRE[3] if age < 5 else FIRE[2]))
-            if age < 3:
-                cv.px(x, y + 1, FIRE[2])
-        embers.append(cv)
-    res.append(strip_png('r_embers', embers))
     fall = []
     for f in range(4):  ## korlu kaya + alev kuyruğu (yön sabit: fx_meteor_strike (-120, -420)'den düşer); kaya karede (24, 38)
         cv = P.Canvas(48, 48)

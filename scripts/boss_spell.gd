@@ -1,14 +1,11 @@
 extends Node2D
 
-## BOSS BÜYÜ MERMİSİ (2026-10-09, Balkabağı Kafa'nın ateş topları; ileride diğer bosslar da kullanabilir): düz çizgide uçan top. Yetkili (host/tek oyunculu) örnek ilk değdiği oyuncuya
-## `damage` verir (take_special_damage kind "bossfire"); istemcideki görsel kopya sadece uçar ve patlama efekti oynatır (enemy_fireball.gd ile aynı sözleşme: data/authoritative/source/damage).
-## Orman duvarına, Şovalye kalkanına, Talon kalkan çemberine ve satıcı bölgesine çarpınca söner.
-## data: dir (Vector2), speed (px/sn), life (sn), radius (isabet yarıçapı), look ("pumpkin": turuncu büyü).
 
-const PaladinDome := preload("res://scripts/paladin_dome.gd") ## Şovalye kubbesi alanı (elips)
-const KalkanGuard := preload("res://scripts/kalkan_guard.gd") ## Kalkan silahı siper duruşu (madde 685)
+const PaladinDome := preload("res://scripts/paladin_dome.gd")
+const PembeWall := preload("res://scripts/pembe_wall.gd")
+const KalkanGuard := preload("res://scripts/kalkan_guard.gd")
 const AbilitiesScript := preload("res://scripts/enemy_abilities.gd")
-const ShieldBubbleHit := preload("res://scripts/shield_bubble_hit.gd") ## mana kalkanı baloncuğu (madde 572)
+const ShieldBubbleHit := preload("res://scripts/shield_bubble_hit.gd")
 const FxUtil := preload("res://scripts/boss_fx_util.gd")
 const FLY_PATH := "res://assets/fx/pumpkin/spell_fly.png"
 const IMPACT_PATH := "res://assets/fx/pumpkin/spell_impact.png"
@@ -36,7 +33,6 @@ func _ready() -> void:
 	_speed = float(data.get("speed", 200.0))
 	_max_life = float(data.get("life", 3.0))
 	_radius = float(data.get("radius", 9.0))
-	## Sayfadaki top SAĞA bakar (beyaz baş sağda, turuncu kuyruk solda): uçuş yönüne göre döndürülür (2026-10-12: eskiden +PI ile ters uçuyordu).
 	rotation = _dir.angle()
 	var sp := AnimatedSprite2D.new()
 	sp.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
@@ -51,28 +47,32 @@ func _physics_process(delta: float) -> void:
 	if _life >= _max_life:
 		queue_free()
 		return
+	var prev_pos: Vector2 = global_position
 	global_position += _dir * _speed * delta
+	var pw: Node2D = PembeWall.shot_blocker(get_tree(), prev_pos, global_position, _radius, _dir, _life <= delta)
+	if pw != null:
+		PembeWall.absorb_shot(pw, self, damage, authoritative)
+		_burst()
+		return
 	if _life >= WALL_IGNORE_TIME and GameManager.is_position_blocked_by_forest(global_position):
 		_burst()
 		return
 	if GameManager.merchant_zone_active and global_position.distance_to(GameManager.merchant_zone_pos) <= GameManager.MERCHANT_ZONE_RADIUS:
 		_burst()
 		return
-	for p in AbilitiesScript.damageable_players(get_tree()):
+	for p in AbilitiesScript.shot_targets(get_tree()):
 		var pn := p as Node2D
 		if PaladinDome.node_contains(pn, global_position):
 			if authoritative:
-				PaladinDome.absorb_ranged_hit(pn, damage, source) ## kubbe atışı emer: kalkana hasar (madde 542)
+				PaladinDome.absorb_ranged_hit(pn, damage, source)
 			_burst()
 			return
-		KalkanGuard.guard_shot(pn, self) ## Kalkan silahı siper duruşu: önden gelen atışın hasarı %30 azalır, atış durmaz (madde 705)
+		KalkanGuard.guard_shot(pn, self)
 		if pn.has_method("get_talon_ward_radius"):
 			var ward_r: float = float(pn.call("get_talon_ward_radius"))
 			if ward_r > 0.0 and global_position.distance_to(pn.global_position) <= ward_r:
 				_burst()
 				return
-		## Mana kalkanı baloncuğu (madde 572): kalkanı olan oyuncuya atış gövdeye değil baloncuğun DIŞ kenarına çarpar;
-		## efekt her makinede kendi kopyasıyla (shield_bubble_hit.gd), hasar yalnız yetkili kopyadan.
 		if ShieldBubbleHit.touches(pn, global_position, _radius):
 			ShieldBubbleHit.impact(pn, global_position)
 			if authoritative:

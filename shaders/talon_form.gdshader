@@ -1,16 +1,7 @@
 shader_type canvas_item;
 
-// Talon Ayna Formu (R) karakter boyaması (kullanıcı 2026-10-12: "ultisinde kırmızı-siyah bir forma geçip gözleri beyaz parıldayacak",
-// prototip A · Kızıl seçildi - tools/proto_20261012/gen_talon_form_zincir.py form_char ile AYNI kural):
-//  - gövde: piksel parlaklığı -> siyahtan kızıla 5 duraklı rampa (saç/gölgeler siyah, ten ve açık yerler kızıl)
-//  - gözler: göz akı rengi (255,240,247) Talon sayfalarında SADECE gözde geçer -> renk anahtarı; ona yatayda komşu koyu piksel göz bebeği.
-//    İkisi de bembeyaz, 4 komşusu kızıl hale, 1,3 sn'de bir kısa "+" çakması
-//  - gövdenin dışında 1 piksel kızıl ışıma (kareler 48x48, kenarları boş - komşu kareye sızmaz; tek istisna kullanılmayan "strike")
-// scripts/fx_talon_form.gd karakterin AnimatedSprite2D'sine takar (yerel oyuncu + uzak kukla AYNI sahne); amount ile açılır/kapanır.
-// Düğümün modulate'i (saydamlık, hasar tonu...) korunur: vertex COLOR = modulate * self_modulate.
-
 uniform float amount : hint_range(0.0, 1.0) = 1.0;
-uniform float flash : hint_range(0.0, 1.0) = 0.0; // dönüşüm anı: beyaz siluet
+uniform float flash : hint_range(0.0, 1.0) = 0.0;
 
 const vec3 EYE = vec3(1.0, 0.9412, 0.9686);
 const vec3 HALO = vec3(1.0, 0.502, 0.4706);
@@ -47,7 +38,6 @@ bool eye_white(vec4 c) {
 	return c.a > 0.5 && distance(c.rgb, EYE) < 0.03;
 }
 
-// Piksel göz mü: göz akı ya da ona yatayda komşu koyu göz bebeği (c = pikselin kendisi, l/r = yatay komşuları)
 bool eye_pixel(vec4 c, vec4 l, vec4 r) {
 	if (c.a < 0.5) {
 		return false;
@@ -61,7 +51,6 @@ bool eye_pixel(vec4 c, vec4 l, vec4 r) {
 	return eye_white(l) || eye_white(r);
 }
 
-// Makro (işlev DEĞİL): TEXTURE yerleşiğini sampler2D parametresi olarak işleve geçirmek "tex_builtin" derleyici hatası veriyordu.
 #define IS_EYE(uv) eye_pixel(texture(TEXTURE, (uv)), texture(TEXTURE, (uv) - vec2(px.x, 0.0)), texture(TEXTURE, (uv) + vec2(px.x, 0.0)))
 
 void fragment() {
@@ -89,7 +78,7 @@ void fragment() {
 				max(texture(TEXTURE, UV + vec2(0.0, px.y)).a, texture(TEXTURE, UV - vec2(0.0, px.y)).a));
 		float ga = step(0.5, near) * 0.588 * amount * (0.6 + 0.4 * pulse);
 		outc = vec4(GLOW, ga);
-		if (eye_h) { // göz çakması gövdenin dışına taşarsa (yandan bakış)
+		if (eye_h) {
 			outc = vec4(mix(GLOW, vec3(1.0), glint), max(ga, glint));
 		}
 	}

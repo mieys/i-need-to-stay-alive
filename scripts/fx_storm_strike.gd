@@ -1,17 +1,5 @@
 extends Node2D
 
-## Sağanak havasında TEK bir yıldırım düşüşü (kullanıcı isteği 2026-09-25: "rasgele aralıklarla rasgele konumlara
-## yıldırım düşmeli, yıldırım düştüğü yerdeki yaratıklara ciddi hasar vermeli ve düşmeden önce düşeceği yerde hafif
-## elektriklenme olmalı ki dikkatli olalım"). Zaman akışı (hepsi bu düğümde, ek düğüm/parçacık yok - optimize):
-##   0 .. warn_time : zeminde titreyen elektrik halkası (etki alanının kendisi) + elektriklenme sesi; düşüş yaklaştıkça
-##                    parlaklık artar, son anlarda hızlanır.
-##   warn_time      : yıldırım (gökten zemine) + çarpma patlaması + gök gürültüsü; on_strike geri çağrısı hasarı uygular.
-##   sonra          : zeminde yanık izi SCORCH_TIME'da solar, düğüm kendini siler.
-## weather_storm.gd kurar - host'un seçtiği konum NetworkManager.broadcast_lightning_strike ile herkese gittiği için HER
-## istemci aynı noktada, aynı akışı kendi yerel olarak oynatır (tek referans: bu script + assets/fx/storm sayfaları).
-##
-## Katmanlar: kök zemine (karakterlerin altına) taşınır (weather_storm.gd, drop_attraction.gd place_on_ground ile aynı
-## yol) -> uyarı halkası ve yanık izi karakterlerin ALTINDA; yıldırım ve patlama z_index 60 ile her şeyin ÜSTÜNDE.
 
 const WarningFrames := preload("res://assets/fx/storm/warning_frames.tres")
 const BoltFrames := preload("res://assets/fx/storm/bolt_frames.tres")
@@ -19,26 +7,18 @@ const ImpactFrames := preload("res://assets/fx/storm/impact_frames.tres")
 const ScorchTexture := preload("res://assets/fx/storm/scorch.png")
 
 const CHARGE_SOUND := "res://assets/audio/storm/charge.wav"
-## Kullanıcı isteği (2026-10-03, "yeni yıldırım sesleri.zip"): 3 yeni ses, her düşüşte rastgele biri. Kaynak mp3'ler mono wav'a
-## çevrildi, eski seslerle aynı seviyeye getirildi ve PATLAMANIN BAŞLANGICI her dosyada 0.10 sn'ye denk gelecek şekilde
-## kırpıldı (orijinallerde 0.09 / 0.38 / 1.80 sn'deydi - doğrudan konsaydı ilkinde gök 1.8 sn geç patlardı).
 const STRIKE_SOUNDS := ["res://assets/audio/storm/thunder_strike_1.wav", "res://assets/audio/storm/thunder_strike_2.wav",
 		"res://assets/audio/storm/thunder_strike_3.wav"]
-## Ses SENKRONU: dosyalardaki patlama 0.10 sn'de, yıldırım zemine bolt_frames'in 2. karesinde (1/24 sn = 0.04 sn) değiyor
-## -> ses düşüşten bu kadar ÖNCE başlatılır, patlama tam yıldırımın yere çarptığı kareye oturur.
 const STRIKE_SOUND_LEAD := 0.10 - 1.0 / 24.0
 
-## Sayfalardaki çapa noktaları (sanat pikseli = dünya birimi, bkz. tools/gen_storm_fx.py): karenin ortasına göre zemin.
-const WARNING_CENTER := Vector2.ZERO ## 128x80, zemin (64,40) = kare ortası
-const BOLT_OFFSET := Vector2(0.0, -(222.0 - 115.0)) ## 72x230, zemin (36,222); kare ortası (36,115)
-const IMPACT_OFFSET := Vector2(0.0, -(50.0 - 45.0)) ## 150x90, zemin (75,50); kare ortası (75,45)
+const WARNING_CENTER := Vector2.ZERO
+const BOLT_OFFSET := Vector2(0.0, -(222.0 - 115.0))
+const IMPACT_OFFSET := Vector2(0.0, -(50.0 - 45.0))
 const ABOVE_Z := 60
 const SCORCH_TIME := 4.0
 
 var warn_time: float = 1.3
-## Yıldırım düştüğü an çağrılır (hasar) - weather_storm.gd bağlar.
 var on_strike: Callable = Callable()
-## Yıldırım anı yerel oyuncunun ekranında görünür mü (ses/flaş kararı weather_storm.gd'de).
 var play_sounds: bool = true
 
 var _t: float = 0.0
@@ -48,7 +28,6 @@ var _bolt: AnimatedSprite2D = null
 var _impact: AnimatedSprite2D = null
 var _scorch: Sprite2D = null
 var _charge_player: AudioStreamPlayer2D = null
-## Gök gürültüsü (2026-09-26 yeni ses ~6 sn) - düğüm, ses bitmeden silinip kuyruğu kesmesin diye tutulur.
 var _strike_player: AudioStreamPlayer2D = null
 
 
@@ -58,7 +37,7 @@ func _ready() -> void:
 	_warning.play("loop")
 	_warning.modulate.a = 0.0
 	if play_sounds:
-		_charge_player = _sound(CHARGE_SOUND, -13.0, 900.0, 1.0) ## 2026-09-25: -4 dB ("hava sesleri biraz fazla")
+		_charge_player = _sound(CHARGE_SOUND, -13.0, 900.0, 1.0)
 
 
 func _sprite(frames: SpriteFrames, offset: Vector2, z: int) -> AnimatedSprite2D:
@@ -89,9 +68,8 @@ func _process(delta: float) -> void:
 	_t += delta
 	if not _struck:
 		if play_sounds and _strike_player == null and _t >= warn_time - STRIKE_SOUND_LEAD:
-			_strike_player = _sound(STRIKE_SOUNDS[randi() % STRIKE_SOUNDS.size()], -3.0, 3000.0, 0.7) ## 2026-09-25: -5 dB
+			_strike_player = _sound(STRIKE_SOUNDS[randi() % STRIKE_SOUNDS.size()], -3.0, 3000.0, 0.7)
 		var k: float = clampf(_t / warn_time, 0.0, 1.0)
-		## Belirir, güçlenir; son %30'da hızlanan titreme (dikkat!).
 		var flicker: float = 1.0
 		if k > 0.7:
 			flicker = 0.75 + 0.25 * signf(sin(_t * 55.0))
@@ -123,13 +101,12 @@ func _strike() -> void:
 	_impact = _sprite(ImpactFrames, IMPACT_OFFSET, ABOVE_Z)
 	_impact.play("burst")
 	_impact.animation_finished.connect(_impact.queue_free)
-	if play_sounds and _strike_player == null: ## normalde STRIKE_SOUND_LEAD kadar önce başladı (bkz. _process)
+	if play_sounds and _strike_player == null:
 		_strike_player = _sound(STRIKE_SOUNDS[randi() % STRIKE_SOUNDS.size()], -3.0, 3000.0, 0.7)
 	if on_strike.is_valid():
 		on_strike.call(global_position)
 
 
-## Gece ışığı kancası (night_glow.gd, bkz. night_glow_catalog.gd BY_SCENE): uyarıda hafif, yıldırımda tam, sonra söner.
 func get_night_glow_energy() -> float:
 	if not _struck:
 		return 0.25 * clampf(_t / warn_time, 0.0, 1.0)

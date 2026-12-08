@@ -1,13 +1,5 @@
 extends RefCounted
 
-## EVCİLE ÖZEL ARKA PLAN (madde 585, 2026-11-11). Kullanıcı: "petlerin bu ikonlardaki ve seçim ekranındaki görünüşleri için arkaplanlarına
-## kendilerine özgü bir arkaplan tasarlar mısın". Karakter portresi arka planıyla (portrait_face.gd, madde 464) AYNI dil: 28x28 bulanık doku
-## (tools/gen_pet_bg.py -> assets/ui/pet_bg/<anahtar>.png; bulanıklık dokuda hazır, çalışma anında shader YOK).
-## - Kutu: arka plan kutuyu dolduran en küçük TAM katla (k = ceil(bw / 28)), kırpım n = floor(bw / k) -> kutu n * k (piksel bölünmez).
-## - Evcil (PetCatalog.icon) kutuya sığan kendi tam katıyla ortada (en az 1x; DK.icon ile aynı boy kuralı).
-## Kullananlar: HUD evcil yuvası + ipucu (hud_pet_slot.gd), seçim ekranı karosu / yükleme satırı / oyuncu kartı (lobby_select_desktop.gd),
-## eski evcil seçici (menu_pet_picker.gd). Arka planı olmayan (yeni) evcil: kutu yalnız evcil (çağıran eski zemine düşer).
-## Kullanım: const PetBadge := preload("res://scripts/pet_badge.gd") (class_name YOK, portrait_face.gd ile aynı sebep).
 
 const PetCatalog := preload("res://scripts/pet_catalog.gd")
 const PortraitFace := preload("res://scripts/portrait_face.gd")
@@ -17,7 +9,6 @@ const BG_SIZE := 28
 static var _cache: Dictionary = {}
 
 
-## Ortadan n x n kırpım (n = 28: dokunun kendisi). Yoksa null.
 static func background(key: String, n: int = BG_SIZE) -> Texture2D:
 	n = clampi(n, 1, BG_SIZE)
 	var ck: String = "%s_%d" % [key, n]
@@ -43,19 +34,17 @@ static func has_background(key: String) -> bool:
 	return background(key) != null
 
 
-## bw kutusu için [arka plan katı, kırpım]: kutu = kırpım * kat (<= bw, tam piksel).
 static func fit(bw: float) -> Vector2i:
 	var k: int = maxi(1, ceili(bw / float(BG_SIZE)))
 	return Vector2i(k, mini(BG_SIZE, int(floorf(bw / float(k)))))
 
 
-## Evcilin side kutusuna sığan tam katı (en az 1).
 static func pet_scale(tex: Texture2D, side: float) -> float:
 	var ts: Vector2 = tex.get_size()
-	return maxf(1.0, floorf(side / maxf(ts.x, ts.y)))
+	var m: float = maxf(ts.x, ts.y)
+	return maxf(1.0, floorf(side / m)) if m <= side else side / m
 
 
-## Arka plan + evcil kare kutusu (Control, clip_contents). dim = kilitli.
 static func box(key: String, bw: float, dim: bool = false) -> Control:
 	var f: Vector2i = fit(bw)
 	var side: float = float(f.x * f.y)
@@ -91,7 +80,6 @@ static func box(key: String, bw: float, dim: bool = false) -> Control:
 	return b
 
 
-## DK.icon yerine: bw x bw kutuda ortalı arka planlı evcil.
 static func icon(key: String, bw: float, dim: bool = false) -> CenterContainer:
 	var cc := CenterContainer.new()
 	cc.custom_minimum_size = Vector2(bw, bw)
@@ -100,7 +88,6 @@ static func icon(key: String, bw: float, dim: bool = false) -> CenterContainer:
 	return cc
 
 
-## Seçim ekranı karosu: karakter kartı portresiyle aynı Gömme Tepsi çerçevesi (PortraitFace.wrap_framed); toplam boy en çok `total`.
 static func framed_icon(key: String, total: float, frame_px: float = 1.0, dim: bool = false) -> CenterContainer:
 	var t: float = maxf(1.0, roundf(frame_px))
 	var b: Control = box(key, total - 8.0 * t)

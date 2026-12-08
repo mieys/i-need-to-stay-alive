@@ -1,30 +1,20 @@
 extends RefCounted
 
-## PORTRE: YÜZ KIRPIMI + KARAKTERE ÖZEL ARKA PLAN (madde 464, 2026-11-08). Tek kaynak: masaüstü oyuncu paneli portresi (hud.gd) ve grup paneli
-## avatarı (party_panel.gd). Kullanıcı: yüzler yakın ve "büyücü kızın şu hali gibi" çerçevelensin + karakter temalı arka plan, "sadece blurlu".
-## - Yüz: LobbyUI.face_texture'ın 24x24 baş kırpımının içinden kare (panel 18, grup 16 sanat pikseli), ekranda 3x. Kırpımın üst satırı karakter
-##   başına FACE_OY (gözler panelde ~%56, grupta %50 = Büyücü Kız'ın çerçevesi); tablo tools/gen_portrait_bg.py çıktısı - onaylanan önizlemeyle
-##   (tools/proto_20261108/portre_tema/) birebir, GDScript round() 0,5'te farklı yuvarladığı için hesaplanmaz.
-## - Arka plan: assets/ui/portrait_bg/<id>.png (28x28, bulanıklık dokuda hazır; çalışma anında shader yok), yüzle aynı katla çizilen orta kare.
-## Tabloda olmayan (yeni) karakter: göz satırı 12 varsayılır, arka plan yok (çağıran eski zemine düşer).
-## Kullanım: const PortraitFace := preload("res://scripts/portrait_face.gd") (class_name YOK, hud_theme.gd ile aynı sebep).
 
 const LobbyUI := preload("res://scripts/menu_lobby_ui.gd")
 const RandomCharacter := preload("res://scripts/random_character.gd")
 const HudThemeColors := preload("res://scripts/hud_theme.gd")
 const BG_DIR := "res://assets/ui/portrait_bg/"
-const PANEL_N := 18 ## panel portresi: 18x18 sanat pikseli (ekranda 3x = 54 px)
-const PARTY_N := 16 ## grup paneli avatarı: 16x16 (3x = 48 px = AVATAR_SIZE)
+const PANEL_N := 18
+const PARTY_N := 16
 const BG_SIZE := 28
-## karakter id -> [panel kırpım üst satırı, grup kırpım üst satırı] (24'lük yüz kırpımı içinde)
 const FACE_OY := {1: [0, 2], 2: [4, 6], 3: [2, 4], 4: [6, 8], 5: [5, 7], 7: [2, 4], 8: [2, 4], 9: [2, 4], 10: [4, 6], 11: [3, 5], 12: [4, 6],
-	13: [2, 4], 14: [2, 4], 15: [4, 6]}
+	13: [2, 4], 14: [2, 4], 15: [4, 6], 16: [0, 2]}
 const DEFAULT_OY := [2, 4]
 
 static var _cache: Dictionary = {}
 
 
-## n = PANEL_N ya da PARTY_N. Kırpılamayan (atlas olmayan) portre olduğu gibi döner.
 static func face(char_id: int, n: int) -> Texture2D:
 	var key: String = "f%d_%d" % [char_id, n]
 	if _cache.has(key):
@@ -46,7 +36,6 @@ static func face(char_id: int, n: int) -> Texture2D:
 	return out
 
 
-## Yüzle aynı katla çizilecek n x n arka plan (28'lik dokunun ortası, bir satır yukarı: motifler üst yarıda). Yoksa null.
 static func background(char_id: int, n: int) -> Texture2D:
 	var key: String = "b%d_%d" % [char_id, n]
 	if _cache.has(key):
@@ -66,8 +55,6 @@ static func background(char_id: int, n: int) -> Texture2D:
 	return out
 
 
-## Seçim ekranı / oyuncu kartı için: 24x24 TAM yüz kırpımı (LobbyUI.face_texture, kırpım değişmez) + arkasında aynı katla karakterin bulanık
-## arka planı (28'liğin ortası, 24x24). DK.icon gibi bw kutusunda tam katla ortalanır; dim = kilitli kart. Arka planı yoksa sadece yüz.
 static func face_icon(char_id: int, bw: float, dim: bool = false) -> CenterContainer:
 	var cc := CenterContainer.new()
 	cc.custom_minimum_size = Vector2(bw, bw)
@@ -102,7 +89,6 @@ static func face_icon(char_id: int, bw: float, dim: bool = false) -> CenterConta
 	return cc
 
 
-## RASTGELE kartı / oyuncusu (random_character.gd): yüz yerine düz zeminde soru işareti, yüz portreleriyle aynı katta (24'lük kutu).
 static func _random_box(bw: float, dim: bool) -> Control:
 	var k: float = maxf(1.0, floorf(bw / LobbyUI.FACE_ART))
 	var box := ColorRect.new()
@@ -124,11 +110,6 @@ static func _random_box(bw: float, dim: bool) -> Control:
 	return box
 
 
-## ÇERÇEVELİ portre (madde 535, 2026-11-09; kullanıcı: seçim ekranında "portrelerin kenarları anında kesiliyor ... çerçeveleri v.s yok tuhaf
-## duruyor kartların içinde"): face_icon'un yüz + arka plan kutusu, oyuncu panelinin portresiyle aynı "Gömme Tepsi" çerçevesinin
-## (HudTrayFrame kalıbı: basamaklı köşe, dış hat - açık kenar - ahşap - iç koyu çizgi) içinde. Çerçeve 4 * frame_px kalınlığında, yüzün
-## DIŞINDA (yüzden piksel yemez); YEREL koordinatta çizilir (`draw_local`) -> düğme nefesi / basma yaylanması / kaydırma ile birlikte hareket eder.
-## Çerçeve katmanı yüzün ÜSTÜNDE: yarım piksele düşen konumda bile kenarda boşluk / taşma görünmez. accent = orta halka rengi (seçili kart).
 static func framed_icon(char_id: int, face_bw: float, frame_px: float = 2.0, dim: bool = false) -> CenterContainer:
 	var inner: CenterContainer = face_icon(char_id, face_bw)
 	var face_size := Vector2(face_bw, face_bw).floor()
@@ -141,8 +122,6 @@ static func framed_icon(char_id: int, face_bw: float, frame_px: float = 2.0, dim
 	return wrap_framed(box, face_size, frame_px, dim)
 
 
-## Herhangi bir kare kutuyu (box, face_size boyunda; null olabilir) aynı Gömme Tepsi çerçevesine sarar - evcil arka planı da kullanır
-## (pet_badge.gd framed_icon, madde 585).
 static func wrap_framed(box: Control, face_size: Vector2, frame_px: float = 2.0, dim: bool = false) -> CenterContainer:
 	var t: float = maxf(1.0, roundf(frame_px))
 	var border: float = 4.0 * t
@@ -167,7 +146,6 @@ static func wrap_framed(box: Control, face_size: Vector2, frame_px: float = 2.0,
 	return cc
 
 
-## framed_icon'un kutusu: yüzün arkasında iç koyu çizgi renginde zemin (yüz yarım piksel kayarsa açık çizgi kalmasın) + çerçeve katmanı.
 class FramedPortrait extends Control:
 	const HudTheme := preload("res://scripts/hud_theme.gd")
 	var frame: FrameLayer = null
@@ -177,7 +155,6 @@ class FramedPortrait extends Control:
 			frame.accent = c
 			frame.queue_redraw()
 
-	## Çerçevenin açık kenar / ahşap / koyu ahşap katmanları başka renkte (seçili kart altın, üstündeki açık ahşap; madde 759). [] = ahşap.
 	func set_palette(p: Array) -> void:
 		if frame and frame.pal != p:
 			frame.pal = p

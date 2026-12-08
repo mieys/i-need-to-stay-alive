@@ -1,0 +1,17 @@
+Godot Engine v4.7.2.stable.official.ed1daf0bf - https://godotengine.org
+Vulkan 1.4.351 - Forward+ - Using Device #0: NVIDIA - NVIDIA GeForce RTX 5060
+
+WARNING: Camera2D overridden to physics process mode due to use of physics interpolation.
+   at: _update_process_callback (scene/2d/camera_2d.cpp:88)
+   GDScript backtrace (most recent call first):
+       [0] _run (res://tools/proto_20261202/yarali_beden/oyun_dogrula.gd:46)
+SHOT kaplama Player vis=true anim=idle_down/idle_down frame=2/2 dmg=0.84615384615385 body_mat=<Object#null>
+SHOT kaplama @CharacterBody2D@19 vis=true anim=idle_down/idle_down frame=2/2 dmg=0.84615384615385 body_mat=<Object#null>
+SHOT kaplama @CharacterBody2D@29 vis=true anim=idle_down/idle_down frame=2/2 dmg=0.84615384615385 body_mat=<Object#null>
+SHOT kaplama @CharacterBody2D@39 vis=true anim=idle_down/idle_down frame=2/2 dmg=0.84615384615385 body_mat=<Object#null>
+SHOT kaplama YOK @CharacterBody2D@49 hp=100.0
+SHOT kaplama @CharacterBody2D@59 vis=true anim=idle_down/idle_down frame=2/2 dmg=0.23076923076923 body_mat=<Object#null>
+SHOT kaplama @CharacterBody2D@69 vis=true anim=idle_down/idle_down frame=2/2 dmg=0.61538461538462 body_mat=<Object#null>
+SHOT kaplama @CharacterBody2D@79 vis=true anim=idle_down/idle_down frame=2/2 dmg=1.0 body_mat=<Object#null>
+SHOT kaplama RemotePlayer vis=true anim=idle_down/idle_down frame=2/2 dmg=0.76923076923077 body_mat=<Object#null>
+SHOT bitti

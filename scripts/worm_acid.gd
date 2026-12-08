@@ -1,21 +1,17 @@
 extends Node2D
 
-## Yeraltı Canavarı'nın asit tükürüğü (bkz. worm_limb.gd _fire_acid, spawn_world_fx kind "worm_acid"): düz bir çizgide uçan zehirli yeşil damla.
-## İlk değdiği oyuncuya data.damage (110) verir, orman duvarına / satıcı bölgesine / Şovalye kalkanına çarpınca ya da menzili bitince sönüp sıçrar.
-## Yetkili (host/tek oyunculu) örnek hasar verir (player.gd take_special_damage kind "worm_acid" = normal vuruş); istemcilerdeki görsel kopya sadece uçar
-## ve değince aynı sıçrama animasyonunu oynar (enemy_fireball.gd ile AYNI desen). Görseller paketin "poison shot" sayfaları (20x21 kare, SAĞA uçar).
-## Sayılar worm_boss_math.gd'de.
 
-const PaladinDome := preload("res://scripts/paladin_dome.gd") ## Şovalye kubbesi alanı (elips)
-const KalkanGuard := preload("res://scripts/kalkan_guard.gd") ## Kalkan silahı siper duruşu (madde 685)
+const PaladinDome := preload("res://scripts/paladin_dome.gd")
+const PembeWall := preload("res://scripts/pembe_wall.gd")
+const KalkanGuard := preload("res://scripts/kalkan_guard.gd")
 const MathScript := preload("res://scripts/worm_boss_math.gd")
 const AbilitiesScript := preload("res://scripts/enemy_abilities.gd")
-const ShieldBubbleHit := preload("res://scripts/shield_bubble_hit.gd") ## mana kalkanı baloncuğu (madde 572)
+const ShieldBubbleHit := preload("res://scripts/shield_bubble_hit.gd")
 const LOOP_TEX := preload("res://assets/enemies/sandworm/acid_loop.png")
 const END_TEX := preload("res://assets/enemies/sandworm/acid_end.png")
 const FRAME_W := 20
 const FRAME_H := 21
-const TEXEL := 1.5 ## dünya birimi / doku pikseli (solucan 2,4); 2026-10-11: 2,2 -> 1,5 (kullanıcı: "asitlerin boyutu çok büyük")
+const TEXEL := 1.5
 const FPS := 14.0
 const WALL_IGNORE_TIME := 0.08
 
@@ -55,8 +51,14 @@ func _ready() -> void:
 func _physics_process(delta: float) -> void:
 	_life += delta
 	var step: float = _speed * delta
+	var prev_pos: Vector2 = global_position
 	global_position += _dir * step
 	_range_left -= step
+	var pw: Node2D = PembeWall.shot_blocker(get_tree(), prev_pos, global_position, MathScript.ACID_HIT_RADIUS, _dir, _life <= delta)
+	if pw != null:
+		PembeWall.absorb_shot(pw, self, damage, authoritative)
+		_splash()
+		return
 	if _range_left <= 0.0:
 		_splash()
 		return
@@ -70,10 +72,10 @@ func _physics_process(delta: float) -> void:
 		var pn := p as Node2D
 		if PaladinDome.node_contains(pn, global_position):
 			if authoritative:
-				PaladinDome.absorb_ranged_hit(pn, damage, source) ## kubbe atışı emer: kalkana hasar (madde 542)
+				PaladinDome.absorb_ranged_hit(pn, damage, source)
 			_splash()
 			return
-		KalkanGuard.guard_shot(pn, self) ## Kalkan silahı siper duruşu: önden gelen atışın hasarı %30 azalır, atış durmaz (madde 705)
+		KalkanGuard.guard_shot(pn, self)
 		if pn.has_method("get_talon_ward_radius"):
 			var ward_r: float = float(pn.call("get_talon_ward_radius"))
 			if ward_r > 0.0 and global_position.distance_to(pn.global_position) <= ward_r:
@@ -81,8 +83,6 @@ func _physics_process(delta: float) -> void:
 				return
 		if pn.get("is_indoors") == true or pn.get("is_downed") == true:
 			continue
-		## Mana kalkanı baloncuğu (madde 572): kalkanı olan oyuncuya atış gövdeye değil baloncuğun DIŞ kenarına çarpar;
-		## efekt her makinede kendi kopyasıyla (shield_bubble_hit.gd), hasar yalnız yetkili kopyadan.
 		if ShieldBubbleHit.touches(pn, global_position, MathScript.ACID_HIT_RADIUS):
 			ShieldBubbleHit.impact(pn, global_position)
 			if authoritative:
@@ -96,7 +96,6 @@ func _physics_process(delta: float) -> void:
 			return
 
 
-## Sıçrama: ending animasyonu tek seferlik (sahne köküne, damla silinse de oynasın).
 func _splash() -> void:
 	var tree: SceneTree = get_tree()
 	if tree != null and tree.current_scene != null and DisplayServer.get_name() != "headless":
@@ -113,7 +112,6 @@ func _splash() -> void:
 	queue_free()
 
 
-## "fly" (3 kare döngü) + "end" (3 kare tek sefer) - iki 60x21 şeritten AtlasTexture dilimleriyle bir kez kurulur.
 static func _sprite_frames() -> SpriteFrames:
 	if _frames != null:
 		return _frames

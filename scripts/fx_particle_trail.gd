@@ -1,47 +1,26 @@
 extends Node2D
 
-## Mermi arkasında bırakılan PARÇACIK izi (kullanıcı istekleri 2026-09-24: "füze ateşlendiğinde arkasında partiküller
-## bıraksın füze olduğu hissedilsin" + "ateş asası, buz asası ateşlendiğinde attığı atışın arkasında kendine uygun
-## partiküller olsun" - "pixel tarzda yapıp spritesheete dönüştür performans düşüşü olmaması için").
-##
-## Görseller tools/gen_projectile_trail_fx.py'nin pişirdiği sayfalar (her stil: 8 karelik parçacık ömrü x 2 varyant,
-## kare 12x12 sanat pikseli). PERF: parçacık başına Node YOK - tek bu Node tüm canlı parçacıkları _draw'da sayfadan
-## draw_texture_rect_region ile çizer. Mermiyle birlikte silinmesin diye sahnenin köküne (current_scene) eklenir: mermi
-## yaşarken onun konumuna parçacık bırakır, mermi yok olunca (ya da çarpıp patlama animasyonuna geçince) yeni parçacık
-## bırakmayı keser, kalanlar sönünce kendini siler.
-##
-## FPS (madde 215): parçacıklar artık GPU'da. Her parçacık bir MultiMesh örneği (konum = doğduğu yer, özel veri = doğuş saati,
-## varyant, hız); yaşa göre konum/yerçekimi/sayfa karesi `shaders/particle_trail.gdshader`da hesaplanır, kare başı GDScript
-## döngüsü + `_draw` yok (eskiden iz başına ~0,03 ms, fişekte 2 iz). Düğüm sadece doğurur ve saati shader'a yazar.
-##
-## Kullanım: `ParticleTrail.attach(mermi, "missile" | "fire" | "ice")` - projectile.gd (PARTICLE_TRAILS, sahne adına göre)
-## ve firework_projectile.gd çağırır. Diğer oyunculardaki kozmetik mermiler AYNI sahne/script olduğu için (bkz.
-## network_manager.gd broadcast_projectile) iz orada da aynen görünür.
 
-const TEXEL := 1.212 ## PixelDraw.TEXEL - 1 sanat pikseli
+const TEXEL := 1.212
 const CELL := 12
 const FRAMES := 8
 const VARIANTS := 2
 const TRAIL_SHADER := preload("res://shaders/particle_trail.gdshader")
 
-## stil -> ayarlar. interval: bırakma aralığı (sn), life: parçacık ömrü (sn), drift: dünya birimi/sn kayma (yukarı eksi),
-## jitter: bırakılış konumuna rastgele sapma (birim), back: merminin gerisine (uçuş yönünün tersine) kaydırma (birim).
 const STYLES := {
 	"missile": {"sheet": preload("res://assets/fx/projectile_trails/missile_sheet.png"), "interval": 0.035, "life": 0.5, "drift": Vector2(0.0, -16.0), "jitter": 2.0, "back": 6.0},
 	"fire": {"sheet": preload("res://assets/fx/projectile_trails/fire_sheet.png"), "interval": 0.03, "life": 0.36, "drift": Vector2(0.0, -26.0), "jitter": 3.0, "back": 4.0},
 	"ice": {"sheet": preload("res://assets/fx/projectile_trails/ice_sheet.png"), "interval": 0.04, "life": 0.45, "drift": Vector2(0.0, 10.0), "jitter": 4.0, "back": 4.0},
-	## MERMİ SANATI (madde 201, tools/gen_mermi_sprites.py): sanat pikseli = silah/mermi pikseli (texel 0,575 dünya px), hücre "cell"
-	## piksel; her parçacık kendi hızıyla (speed = [en az, en çok] dünya px/sn, rastgele yön) ve yerçekimiyle (gravity) uçar.
 	"zehir_damla": {"sheet": preload("res://assets/fx/projectile_trails/zehir_damla_sheet.png"), "interval": 0.022, "life": 0.33, "drift": Vector2.ZERO,
-		"jitter": 0.5, "back": 1.0, "texel": 0.575, "cell": 5, "speed": Vector2(0.0, 5.0), "gravity": 80.0}, ## Tüftüf A: düşen zehir damlası
+		"jitter": 0.5, "back": 1.0, "texel": 0.575, "cell": 5, "speed": Vector2(0.0, 5.0), "gravity": 80.0},
 	"arcane_c": {"sheet": preload("res://assets/fx/projectile_trails/arcane_c_sheet.png"), "interval": 0.014, "life": 0.19, "drift": Vector2.ZERO,
-		"jitter": 2.25, "back": 6.0, "texel": 0.575, "cell": 5, "speed": Vector2(4.0, 12.0), "gravity": 0.0}, ## Arcane C: mor kıvılcım
+		"jitter": 2.25, "back": 6.0, "texel": 0.575, "cell": 5, "speed": Vector2(4.0, 12.0), "gravity": 0.0},
 	"buz_c": {"sheet": preload("res://assets/fx/projectile_trails/buz_c_sheet.png"), "interval": 0.014, "life": 0.22, "drift": Vector2.ZERO,
-		"jitter": 2.25, "back": 7.0, "texel": 0.575, "cell": 5, "speed": Vector2(3.0, 9.0), "gravity": 15.0}, ## Buz C: camgöbeği kar artısı
+		"jitter": 2.25, "back": 7.0, "texel": 0.575, "cell": 5, "speed": Vector2(3.0, 9.0), "gravity": 15.0},
 	"fisek_kivilcim": {"sheet": preload("res://assets/fx/projectile_trails/fisek_kivilcim_sheet.png"), "interval": 0.012, "life": 0.25, "drift": Vector2.ZERO,
-		"jitter": 0.75, "back": 8.0, "texel": 0.575, "cell": 5, "speed": Vector2(7.5, 22.0), "gravity": 30.0}, ## Fişek A: düşen kıvılcım
+		"jitter": 0.75, "back": 8.0, "texel": 0.575, "cell": 5, "speed": Vector2(7.5, 22.0), "gravity": 30.0},
 	"fisek_duman": {"sheet": preload("res://assets/fx/projectile_trails/fisek_duman_sheet.png"), "interval": 0.016, "life": 0.5, "drift": Vector2(0.0, -5.0),
-		"jitter": 0.5, "back": 9.0, "texel": 0.575, "cell": 9, "speed": Vector2(0.0, 3.0), "gravity": 0.0}, ## Fişek A: yükselen duman
+		"jitter": 0.5, "back": 9.0, "texel": 0.575, "cell": 9, "speed": Vector2(0.0, 3.0), "gravity": 0.0},
 }
 
 var source: Node2D = null
@@ -49,7 +28,7 @@ var style: String = "missile"
 var _cfg: Dictionary = {}
 var _mm: MultiMesh = null
 var _mat: ShaderMaterial = null
-var _clock: float = 0.0 ## iz düğümünün kendi saati (dünya saatinden bağımsız, küçük kalsın -> float hassasiyeti)
+var _clock: float = 0.0
 var _capacity: int = 0
 var _next: int = 0
 var _spawned: int = 0
@@ -60,7 +39,6 @@ var _has_last: bool = false
 var _variant_toggle: int = 0
 
 
-## Mermiye iz bağlar. İz, merminin HEMEN ARKASINDA (ağaç sırasında önünde -> altında) çizilir.
 static func attach(projectile: Node2D, trail_style: String) -> Node2D:
 	if projectile == null or not STYLES.has(trail_style):
 		return null
@@ -75,7 +53,6 @@ static func attach(projectile: Node2D, trail_style: String) -> Node2D:
 	return trail
 
 
-## Tek bir parçacığı çizen kare (köşeler merkeze göre, UV sayfa hücresi içinde 0..1).
 static func _quad(half: float) -> ArrayMesh:
 	var arrays: Array = []
 	arrays.resize(Mesh.ARRAY_MAX)
@@ -115,7 +92,6 @@ func _ready() -> void:
 	mmi.material = _mat
 	mmi.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 	add_child(mmi)
-	## Mermiden önce çizilsin (ağaç sırası) - parçacıklar mermi sprite'ının altında kalır.
 	if source and is_instance_valid(source) and source.get_parent() == get_parent():
 		get_parent().move_child(self, source.get_index())
 
@@ -148,7 +124,6 @@ func _process(delta: float) -> void:
 			back = (_last_pos - pos).normalized() * float(_cfg["back"])
 		_acc += delta
 		var interval: float = float(_cfg["interval"])
-		## Aralıktaki her bırakma, son konumla şimdiki arasında eşit dağılır (hızlı mermide boşluklu olmasın).
 		var n: int = int(_acc / interval)
 		if n > 0:
 			_acc -= float(n) * interval

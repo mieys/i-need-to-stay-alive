@@ -1,14 +1,11 @@
 extends "res://scripts/item_trigger_fx_base.gd"
 
-## ÜRKEK YÜREK (urkek_yurek) tetiklenince - "Çarpan Kalp" (madde 742, prototip A): can çubuğunun üstünde kırmızı kalp belirip iki kez
-## hızla çarpar (yanlarda vuruş yayları), sonra küçülüp kaybolur; hız bonusu sürdükçe (6 sn, doğrusal söner = ITEM_URKEK_TIME) karakter
-## koşarken arkasında rüzgâr çizgileri kalır, sayısı bonusla birlikte azalır. Hareket yönü konum farkından (uzak kuklada da aynı).
 
-const BOOST_TIME := 6.0 ## = player.gd ITEM_URKEK_TIME
+const BOOST_TIME := 6.0
 const BEATS: Array = [0.14, 0.38]
 
 var _rng := RandomNumberGenerator.new()
-var _streaks: Array = [] ## {p, d, len, t0}
+var _streaks: Array = []
 var _acc: float = 0.0
 var _prev_o: Vector2 = Vector2.ZERO
 var _dir: Vector2 = Vector2.RIGHT

@@ -1,27 +1,15 @@
 extends RefCounted
 
-## EFEKTLERE HAFİF PARILTI (2026-11-20, madde 800; kullanıcı: "matthew'in yetenek efektlerinin dış kısmına eklediğimiz (aynı şekilde büyücü kızın
-## arcane patlamasına da) özel efektleri oyundaki tüm efektlere uygulamak ..." + "kendi shaderı olan efektlere yapmayalım" + parça parça kendi
-## seçimi: https://claude.ai/artifact/4YZeQXsVJcQKTyzaPDfXuL).
-## atmosphere.gd _on_node_added her Sprite2D / AnimatedSprite2D için queue() çağırır (gece ışığı kataloğuyla aynı kanca: yerel + uzak kopyalar aynı
-## sahne / betik yolundan doğduğu için MP'de kendiliğinden, ek senkron yok). Bir kare sonra (efekt _ready'de kendi malzemesini takabilsin) düğümün
-## PARÇA ANAHTARI hesaplanır; scripts/fx_glow_secim.gd ONAY listesindeyse ve düğüm / atası malzeme taşımıyorsa scripts/fx_pixel_glow.gd malzemesi
-## takılır (Matthew / Arcane ile aynı hale + nefes). Kendi shader'ı olanlar, parçacık / Line2D / Polygon2D / _draw ile çizilenler dokunulmaz.
-## Parça anahtarı tools/fx_parilti/canli_tarama.gd _key_of ile BİREBİR aynı kural (seçim sayfası o taramadan kuruldu) - birini değiştirirsen ikisini.
-## Seçimi değiştirmek: sayfada seç -> python tools/fx_parilti/karar_yaz.py (ArtifactData ile out/secimler'e indirilen kararlardan) -> fx_glow_secim.gd.
 
 const FxPixelGlow := preload("res://scripts/fx_pixel_glow.gd")
 const Secim := preload("res://scripts/fx_glow_secim.gd")
 
-## Genel yardımcı betikler: anahtara doku adı eklenir (aynı betik birçok farklı efekti çizer).
 const GENERIC_SCRIPTS: Array[String] = ["fx_oneshot_sprite", "fx_animation", "fx_animation_sequence", "fx_pixel_burst", "fx_buyucu_sheet",
 	"fx_matthew_sheet", "fx_evo_burst", "fx_evo_loop", "fx_ring", "fx_slash", "fx_enchant_sprite", "fx_enchant_pixel", "fx_enemy_ability",
 	"fx_hit_blood", "fx_particle_trail", "fx_projectile_orb", "item_trigger_fx_base"]
-## Tür başına güç (GLOW x): küçük / sık efektler (vuruş kıvılcımı, namlu, mermi isabeti) hafif - kalabalıkta göz yormasın.
 const STRENGTH_SMALL := 0.6
 const SMALL_PREFIXES: Array[String] = ["fx_hit_", "fx_namlu_", "fx_tabanca_", "fx_tufek_", "fx_pompali_", "fx_revolver_", "fx_makineli_",
 	"fx_crossbow_", "fx_sword_hit", "fx_mizrak_hit", "fx_poison_hit"]
-## Ayar: false = hiçbir efekt parlamaz (eski görünüş birebir).
 static var enabled := true
 
 
@@ -33,14 +21,11 @@ static func strength_for(key: String) -> float:
 	return 1.0
 
 
-## atmosphere.gd node_added: yalnız sprite'lar, bir kare sonra karar (efektin kendi _ready'si bitsin).
 static func queue(node: Node) -> void:
 	if enabled and (node is Sprite2D or node is AnimatedSprite2D):
 		_apply_deferred.call_deferred(node)
 
 
-## Dokusunu add_child'dan SONRA alan efektler (setup(), ilk karede kare seçimi): doku yokken anahtar "...:doku" / kare 0 çıkar -> birkaç kare
-## sonra yeniden bakılır (gerçek oyun doğrulaması: 13 onaylı parça ilk bakışta dokusuzdu).
 const RETRY_FRAMES := 4
 
 
@@ -61,11 +46,9 @@ static func _apply_deferred(node: Node, tries: int = 0) -> void:
 	applied[key] = int(applied.get(key, 0)) + 1
 
 
-## Parlatılan parça -> sayı (doğrulama / test; tools/fx_parilti/dogrula.gd).
 static var applied := {}
 
 
-## Parça anahtarı ("" = efekt değil: arayüz, yaratık / oyuncu gövdesi, harita). canli_tarama.gd _key_of ile aynı.
 static func key_of(n: Node) -> String:
 	if (n as CanvasItem).get_canvas_layer_node() != null:
 		return ""
@@ -113,7 +96,6 @@ static func _tex_name(n: Node) -> String:
 	return "doku"
 
 
-## Kökü (ve kök altındaki uygun sprite'ları) seçimden bağımsız parlatır - önce/sonra çekim araçları (tools/fx_parilti/) için.
 static func apply(root: Node, strength: float = 1.0) -> int:
 	if strength <= 0.0:
 		return 0
@@ -141,7 +123,6 @@ static func _has_material(ci: CanvasItem) -> bool:
 	return false
 
 
-## Shader'ın kare ızgarası (doku pikseli): komşu kare haleye sızmasın.
 static func _cell_px(node: Node) -> Vector2:
 	if node is Sprite2D:
 		var s := node as Sprite2D

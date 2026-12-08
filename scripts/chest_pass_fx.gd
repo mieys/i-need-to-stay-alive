@@ -1,25 +1,19 @@
 extends Control
 
-## Sandık sırası efekti (kullanıcı isteği 2026-10-07: "bir oyuncu normal sandığı aldığında sıra onda değilse sandık grup
-## penceresinden o kişinin barına gidecek"). Normal sandıklar oyunculara SIRAYLA verilir (NetworkManager.next_chest_turn);
-## sandığı yerden alan kişi sıradaki kişi değilse küçük bir sandık, alanın çubuğundan (müttefikse grup panelindeki satırı,
-## kendimizsek alttaki can çubuğu) sıradakinin çubuğuna uçar, varınca halka + kıvılcım patlar. Herkesin ekranında kendi
-## görünümüyle oynar (NetworkManager._rpc_announce_chest_winner) - ağdan konum gitmez, her peer çubukların yerini kendi bilir.
-## Oyun duraklatılmışken de oynar (sandık menüsü açıkken biri sandık alabilir): kendi CanvasLayer'ı PROCESS_MODE_ALWAYS.
 
 const ChestArt := preload("res://scripts/chest_art.gd")
 const SHEET := ChestArt.NORMAL_SHEET
 const SFX_LAND := preload("res://Sound FX Starter Pack Vol. 1/Motions and Impacts/Impact Redwood.wav")
-const FRAME := ChestArt.FRAME_PX * 2.0 ## ekranda 64 px kare: sandık (32 px) x2 tam kat (madde 409; eskisi 48 px)
+const FRAME := ChestArt.FRAME_PX * 2.0
 const LAYER_NAME := "ChestPassLayer"
-const LAYER_INDEX := 100 ## menülerin (bekleme katmanı 90, grup paneli 96) üstünde
+const LAYER_INDEX := 100
 const POP_TIME := 0.18
 const FLY_TIME := 0.8
 const LAND_TIME := 0.3
-const POP_SCALE := 2.0 ## 48 px kare 2x = 96 px: satırdan (~80 px) biraz büyük, uçarken okunur
+const POP_SCALE := 2.0
 const END_SCALE := 1.0
-const ARC_HEIGHT := 90.0 ## uçuş yayının orta noktası doğrudan çizginin bu kadar (ekran px) yukarısında
-const TRAIL_STEP := 0.045 ## uçuşta her bu kadar ilerlemede bir kıvılcım bırakılır (0..1)
+const ARC_HEIGHT := 90.0
+const TRAIL_STEP := 0.045
 const GOLD := Color("#ffd35a")
 const GOLD_LIGHT := Color("#fff1b0")
 
@@ -29,7 +23,6 @@ var _icon: TextureRect = null
 var _trail_next: float = 0.0
 
 
-## İki ekran noktası arasında (canvas koordinatı) uçuş. Katman yoksa kurar. Dönen: efekt düğümü (testler için).
 static func play(tree: SceneTree, from_pos: Vector2, to_pos: Vector2) -> Control:
 	if tree == null or not is_finite(from_pos.x) or not is_finite(to_pos.x):
 		return null
@@ -42,8 +35,6 @@ static func play(tree: SceneTree, from_pos: Vector2, to_pos: Vector2) -> Control
 	return fx
 
 
-## Sandığı alan (picker) -> sıradaki (winner) çubuğu: konumlar bu peer'in HUD'undan okunur. Çubuklardan biri bulunamazsa
-## (panel kapalı / müttefik satırı henüz yok) efekt atlanır - yüzen yazı yine de bilgi verir. local_id: bu peer'in kimliği.
 static func play_between_peers(tree: SceneTree, picker_id: int, winner_id: int, local_id: int) -> Control:
 	if tree == null or picker_id <= 0 or winner_id <= 0 or picker_id == winner_id:
 		return null
@@ -57,7 +48,6 @@ static func play_between_peers(tree: SceneTree, picker_id: int, winner_id: int, 
 	return play(tree, from_pos, to_pos)
 
 
-## Bir oyuncunun çubuğunun ekrandaki ortası; bulunamazsa Vector2.INF.
 static func bar_center(hud: Node, peer_id: int, local_id: int) -> Vector2:
 	if peer_id == local_id:
 		return hud.call("get_own_bar_center") if hud.has_method("get_own_bar_center") else Vector2.INF
@@ -97,7 +87,7 @@ func _start(from_pos: Vector2, to_pos: Vector2) -> void:
 
 	var atlas := AtlasTexture.new()
 	atlas.atlas = SHEET
-	atlas.region = Rect2(ChestArt.FRAME_CLOSED * ChestArt.FRAME_PX, 0, ChestArt.FRAME_PX, ChestArt.FRAME_PX) ## kapalı sandık karesi
+	atlas.region = Rect2(ChestArt.FRAME_CLOSED * ChestArt.FRAME_PX, 0, ChestArt.FRAME_PX, ChestArt.FRAME_PX)
 	_icon = TextureRect.new()
 	_icon.texture = atlas
 	_icon.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
@@ -107,7 +97,6 @@ func _start(from_pos: Vector2, to_pos: Vector2) -> void:
 	_icon.size = size
 	add_child(_icon)
 
-	## 1) Çıkış noktasında belirir; 2) yay çizerek hedefe uçar; 3) varınca halka + kıvılcım, sandık küçülüp söner.
 	var tw: Tween = create_tween()
 	tw.set_parallel(true)
 	tw.tween_property(self, "modulate:a", 1.0, POP_TIME)
@@ -119,7 +108,6 @@ func _start(from_pos: Vector2, to_pos: Vector2) -> void:
 	tw.chain().tween_callback(queue_free)
 
 
-## t: 0..1 uçuş ilerlemesi. İkinci dereceden Bezier: kontrol noktası çizginin ortasının yukarısında.
 func _fly(t: float) -> void:
 	var ctrl: Vector2 = (_from + _to) * 0.5 + Vector2(0.0, -ARC_HEIGHT)
 	var p: Vector2 = _from.lerp(ctrl, t).lerp(ctrl.lerp(_to, t), t)
@@ -148,7 +136,6 @@ func _land() -> void:
 	p.finished.connect(p.queue_free)
 
 
-## Varış halkası: altın çizgili, genişleyip sönen daire (katmana eklenir - sandık küçülüp silinse de görünmeye devam eder).
 func _ring(center: Vector2) -> void:
 	var layer: Node = get_parent()
 	if layer == null:
@@ -173,7 +160,6 @@ func _ring(center: Vector2) -> void:
 	tw.chain().tween_callback(ring.queue_free)
 
 
-## Küçük kare kıvılcım (piksel dilinde): drift kadar (dir yönünde ya da rastgele) süzülüp söner. Katmana eklenir.
 func _spark(center: Vector2, color: Color, px: float, life: float, drift: float, dir: Vector2 = Vector2.ZERO) -> void:
 	var layer: Node = get_parent()
 	if layer == null:

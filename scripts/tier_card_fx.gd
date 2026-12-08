@@ -1,26 +1,13 @@
 extends RefCounted
 
-## Tier SAVAŞ kartlarının (assets/ui/game/tier_card_1..4.png, tools/gen_menu_kit.py tier_card) ortak yerleşimi + ışıltısı.
-## Kullanıcı isteği (2026-09-25): kartlar tamamen tier renginde, savaşla ilgili (kılıçlı arma, kurdele, perçinli metal çerçeve)
-## ve "bir kartı seçince parıltı ve ödüllendirici bir ses efekti çıksın ve 1 saniye boyunca kart parıldasın sonrasında level
-## kart seçim ekranı kapansın". Level atlama (level_up_screen.gd) ve sandık ödülü (chest_menu.gd) kartları AYNI dokuyu
-## kullandığı için bölge ölçüleri TEK yerde: dokudaki kalkan arması / kurdele / parşömen levha bu dikdörtgenlerle hizalı
-## (sanat px x 3; tools/gen_menu_kit.py CARD_CREST_* / CARD_RIBBON_* / CARD_PLAQUE_* ile eşleşir - birini değiştiren ikisini de
-## değiştirmeli).
 
 const CARD_SIZE := Vector2(300, 480)
-## Üst satır (level kartında kategori, sandıkta eşya adı): koyu tier zemini üstünde krem yazı.
 const HEADER_RECT := Rect2(24, 21, 252, 33)
-## Kalkan armasının parşömen yüzü - ikon bunun ortasına oturur (merkez y = 41 sanat px = 123 ekran px).
 const CREST_CENTER := Vector2(150, 123)
-## Tier adı kurdelesinin ön şeridi (sanat px 17..82 x, 67..79 y) - yazı alanı çerçeve konturunun içi.
 const RIBBON_RECT := Rect2(54, 201, 192, 39)
-## Parşömen açıklama levhası (sanat px 9..90 x, 83..151 y) - İÇ yazı alanı (metal kenar + koyu çizgi payı düşülmüş).
 const PLAQUE_INNER_RECT := Rect2(42, 263, 216, 179)
 
-## Tier başına parıltı rengi (seçim halesi + kıvılcımlar): Sıradan pirinç, Nadir mavi, Epik mor, Efsanevi altın.
 const GLOW_COLORS := [Color("#ffd98a"), Color("#9cc4ff"), Color("#dcb0ff"), Color("#ffc65a")]
-## Boşta ışıltı: tier 2+ kartların üstünden ara ara geçen parlama (üst tier daha sık/parlak - "heyecan" ama göz yormadan).
 const IDLE_SHINE_INTERVAL := [0.0, 4.2, 3.2, 2.4]
 const IDLE_SHINE_STRENGTH := [0.0, 0.16, 0.22, 0.3]
 const SHINE_SWEEP_TIME := 0.6
@@ -30,11 +17,9 @@ const PICK_SOUND := preload("res://assets/audio/card_pick.wav")
 const GLOW_TEXTURE := preload("res://assets/ui/game/tier_card_glow.png")
 const SHINE_SHADER := preload("res://shaders/tier_card_shine.gdshader")
 const SparklesScript := preload("res://scripts/ui_pixel_sparkles.gd")
-## Hale dokusu kartın her yanından 5 sanat px (15 ekran px) taşar (bkz. gen_menu_kit.py tier_card_glow pad).
 const GLOW_PAD := 15.0
 
 
-## Frame'e tier dokusunu + ışıltı shader'ını (kart başına AYRI materyal - uniform'lar kartlar arasında paylaşılmasın) verir.
 static func apply_frame(frame: TextureRect, tier: int) -> void:
 	if not is_instance_valid(frame):
 		return
@@ -55,7 +40,6 @@ static func _set_param(frame: TextureRect, param: String, value: float) -> void:
 		(frame.material as ShaderMaterial).set_shader_parameter(param, value)
 
 
-## Tier 2+ için sonsuz döngülü boşta parlama. Dönen tween'i çağıran tutar ve yeniden çekilişte/seçimde öldürür.
 static func start_idle_shine(owner: Node, frame: TextureRect, tier: int, first_delay: float = 0.0) -> Tween:
 	var t: int = clampi(tier, 1, 4)
 	if t <= 1 or not is_instance_valid(frame):
@@ -68,15 +52,11 @@ static func start_idle_shine(owner: Node, frame: TextureRect, tier: int, first_d
 	return tw
 
 
-## Kartın ışıltı rengi: kart "glow_colors" meta'sı verdiyse o (level atlama satırlarında Tier 1 gri/gümüş), yoksa GLOW_COLORS.
 static func glow_color(card: Node, tier: int) -> Color:
 	var cols: Array = card.get_meta("glow_colors", GLOW_COLORS)
 	return cols[clampi(tier, 1, 4) - 1]
 
 
-## Kartın dışına taşan hale (kartın çocuğu, Frame'in hemen üstünde). Kart clip_contents'i kapatılır ki hale kırpılmasın.
-## Hale dokusu/kart boyutu kart başına "glow_texture" / "glow_card_size" meta'larıyla değiştirilebilir (level atlama
-## satırları 804x150 - bkz. level_up_screen.gd _layout_rows); verilmezse savaş kartının 300x480 silüeti.
 static func ensure_glow(card: Control) -> TextureRect:
 	var glow: TextureRect = card.get_node_or_null("PickGlow") as TextureRect
 	if glow:
@@ -89,7 +69,6 @@ static func ensure_glow(card: Control) -> TextureRect:
 	glow.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	glow.stretch_mode = TextureRect.STRETCH_SCALE
 	glow.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	## "glow_pad": kart 3x'ten büyük çizildiyse (telefonda efsun kartı 5x) hale payı da aynı oranda (bkz. mobile_ui.gd CHOICE_*).
 	var pad: float = float(card.get_meta("glow_pad", GLOW_PAD))
 	glow.position = Vector2(-pad, -pad)
 	glow.size = (card.get_meta("glow_card_size", CARD_SIZE) as Vector2) + Vector2(pad, pad) * 2.0
@@ -103,20 +82,15 @@ static func ensure_glow(card: Control) -> TextureRect:
 	return glow
 
 
-## Fare üstündeyken hafif hale (seçim halesinin sönük hali).
 static func set_hover_glow(card: Control, tier: int, on: bool) -> void:
 	var glow := ensure_glow(card)
 	var c: Color = glow_color(card, tier)
 	glow.modulate = Color(c.r, c.g, c.b, 0.32 if on else 0.0)
 
 
-## Seçim kutlaması (PICK_DURATION): ödül sesi, beyaz-altın parlama, kartın hafifçe büyüyüp oturması, nabız gibi atan hale,
-## kartın üstünden hızlı bir parlama geçişi ve dışa saçılan piksel kıvılcımlar. Dönen tween PICK_DURATION sonunda biter -
-## ekranı kapatma işini çağıran onun sonuna ekler (owner'a bağlı: ekran serbest kalırsa tween de kendiliğinden ölür).
 static func celebrate(owner: Node, card: Control, frame: TextureRect, tier: int, fx_parent: Control) -> Tween:
 	var t: int = clampi(tier, 1, 4)
 	var col: Color = glow_color(card, t)
-	## Kart seçme sesi KALDIRILDI (kullanıcı isteği 2026-11-06): seçimde ses çalmaz. PICK_SOUND sabiti durur (geri açmak için).
 
 	card.pivot_offset = card.size * 0.5
 	card.z_index = 5

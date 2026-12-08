@@ -1,21 +1,13 @@
 extends RefCounted
 
-## PİKSEL YOL TABELASI (madde 532, 2026-11-09; kullanıcı seçimi: pazar düğmeleri prototipi "B - Ok Tabela", madde 530). Sağı sivri ahşap
-## tabela biçiminde düğme zemini - level pazarının DEVAM ET'i (SATIN AL ile aynı altın düğmeydi, karıştırılıyordu).
-## Sanat pikselinde boyanır (1 sanat px = 3 ekran px, stil rehberi), x3 en yakın komşu büyütülür ve düğmenin TAM boyunda çizilir (9 dilim yok:
-## uç tüm yüksekliği kaplar -> düğme boyu w_art*3 x h_art*3 olmalı). Sol köşeler 1 px yuvarlak, 1 px kenar (4 komşu), üst/sol iç ışık, alt iç
-## gölge, kısa tahta damarları + solda iki çivi başı. edge_only: yalnız kenar (odak çerçevesi; normal kutunun üstüne çizilir).
-## Renkler hud_theme rolleri. İçerik payı: sağda uç kadar (yazı gövdede ortalanır).
 
 const HT := preload("res://scripts/hud_theme.gd")
 const PX := 3
-## Damarlar 100 sanat px genişliğe göre [x0, satır, x1); başka genişlikte orantılanır, satır yüksekliğe göre kırpılır.
 const GRAIN := [[7, 4, 22], [30, 15, 52], [60, 4, 78], [12, 14, 20]]
 
 static var _cache: Dictionary = {}
 
 
-## Ucun genişliği (ekran px).
 static func tip_px(h_art: int) -> int:
 	return (h_art - 1) / 2 * PX
 
@@ -31,11 +23,10 @@ static func box(w_art: int, h_art: int, fill: Color, edge: Color, edge_only: boo
 	sb.content_margin_left = 0.0
 	sb.content_margin_top = 0.0
 	sb.content_margin_right = float(tip_px(h_art))
-	sb.content_margin_bottom = float(PX) ## alt iç gölge bandı: yazı yüzün ortasına
+	sb.content_margin_bottom = float(PX)
 	return sb
 
 
-## Sanat pikselinde tabela. Tek sayı yükseklikte uç tek pikselde ortalanır.
 static func paint(w: int, h: int, fill: Color, edge: Color, edge_only: bool = false) -> Image:
 	var tip: int = (h - 1) / 2
 	var body_end: int = w - 1 - tip

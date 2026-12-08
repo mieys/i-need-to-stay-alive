@@ -1,23 +1,18 @@
 extends Control
 
-## TELEFON HIZLI SOHBET penceresi (kullanıcı onayı 2026-10-18, madde 253/273; prototip tools/proto_20261018/mobil_proto.gd
-## _ml_quickchat): sohbet düğmesinin altında ahşap levha - son iki mesaj (kuyu), oyuna özgü 6 hazır mesaj (ahşap düğme,
-## dokununca gönderir) ve "Mesaj yaz" alanı (dokununca HUD'un sohbet kutusu + ekran klavyesi açılır; yazma kutusunun
-## kilitlenmeme kuralları orada, bkz. hud.gd _input). Sadece telefonda; hud.gd ChatLayer'a ekler ve konumlar.
 
 signal quick_message(text: String)
 signal write_requested
 signal close_requested
 
 const HudTheme := preload("res://scripts/hud_theme.gd")
-## Kullanıcı (2026-10-18, "yapay zekâ gibi" turu): MOBA kopyası "Saldırın / Geri çekilin" yerine bu oyuna özgü mesajlar.
 const QUICK: Array[String] = ["Buraya gelin!", "Can lazım!", "Sandık burada!", "Elit burada!", "Bekleyin!", "Sağ olun!"]
 const W := 700.0
 const H := 452.0
-const FS := 32 ## m5x7 4x (keskin)
+const FS := 32
 const RECENT := 2
 
-var _recent_rows: Array = [] ## [[ad Label, metin Label], ...]
+var _recent_rows: Array = []
 
 
 func _ready() -> void:
@@ -52,7 +47,6 @@ func _ready() -> void:
 		b.pressed.connect(func() -> void: quick_message.emit(msg))
 		@warning_ignore("integer_division")
 		_put(b, Rect2(18.0 + (i % 2) * (cw + 12.0), 162.0 + (i / 2) * 66.0, cw, 58))
-	## Yazma alanı: kuyu görünüşünde düğme - asıl yazma kutusu HUD'unki (ekran klavyesi, kilitlenmeme kuralları orada).
 	var field := Button.new()
 	field.focus_mode = Control.FOCUS_NONE
 	for st: String in ["normal", "hover", "pressed", "disabled", "focus"]:
@@ -63,7 +57,6 @@ func _ready() -> void:
 	_put(hint, Rect2(36, H - 76.0, 300, 58))
 
 
-## Son mesajlar ([[ad, metin], ...], eskiden yeniye) - kuyuda en yeni RECENT tanesi.
 func set_recent(entries: Array) -> void:
 	for i in _recent_rows.size():
 		var row: Array = _recent_rows[i]

@@ -1,32 +1,6 @@
 extends CanvasLayer
-const Loc := preload("res://scripts/localization.gd") ## dil desteği: Loc.t / Loc.pct (madde 446)
+const Loc := preload("res://scripts/localization.gd")
 
-## SEYYAR SATICI ekranı - "KLASİK PAZAR" (League of Legends dükkan düzeni). Kullanıcı 2026-10-16'da 4 prototipten A'yı seçti
-## (tools/proto_20261016/dukkan_proto.gd, madde 195, 197): solda (KALDIRILDI) stat filtre sütunu, ortada stok kademe kademe (PARÇALAR / EPİK /
-## EFSANEVİ), sağda seçilenin TARİF AĞACI (sendeki parçalar yeşil onaylı, bugün stokta olan parça sarı elmaslı) + statlar + pasif +
-## SATIN AL, altta ÇANTAN (sahip olunan eşyalar; seç + SAT). Görünüş: shop_dark_kit.gd (kayrak + altın).
-##
-## KURALLAR (değişmedi, eski ekrandan):
-##  - Stok traveling_merchant.gd'de oyuncu başına ÜRETİLİR, ziyaret boyunca sabit; setup()'a verilir. Her kart ziyaret başına 1 kez alınır:
-##    "satıldı" kaydı KARTIN sözlüğünde (entry["sold"]) - TravelingMerchant._current_stock ile AYNI nesneler, ekranı kapatıp açmak hakkı
-##    yenilemez; YENİLE (altınla, reroll_cost) ya da yeni ziyaret taze sözlükler üretir.
-##  - Fiyat = Items.plan_purchase (sahip olunan parçalar - alt parçalar dahil - tüketilip fiyattan düşülür) + GameManager.apply_shop_discount.
-##  - Satış iadesi Items.sell_refund (tam fiyatın %50'si), player.sell_owned_item; ikon parçalanıp altına döner (gold_reward_fx.gd).
-##  - Oyunu DURDURMAZ (kişisel/asenkron alışveriş); başka bir modal oyunu durdurunca gizlenir, bitince geri gelir (bkz. _process).
-##  - register_blocking_panel: açıkken ESC duraklatma menüsünü açmaz, yetenek tuşları oyuna gitmez (madde 31).
-## SATIN ALMA: kartı seç + SATIN AL, ya da karta ÇİFT TIK / SAĞ TIK (LoL gibi). Kumanda: D-pad kartı seçer, A satın alır.
-## Eski ekrandaki kart başı "AL" düğmeleri ve sağdaki DURUMUN stat paneli bu tasarımda yok (_buy_buttons testler için boş kalır).
-## Sol stat FİLTRE sütunu 2026-10-17'de kullanıcı isteğiyle KALDIRILDI ("gereksiz"); kartlar artık hiç solmaz.
-## SEÇİM TEK İŞARET: odaklanan kart zaten seçilir (focus_entered), bu yüzden kartta ayrıca kumanda odak halkası YOK - yuva halkası
-## (DarkKit.tile "SelRing") tek göstergedir (eskiden tıklanan kartta iki halka üst üste görünüyordu).
-## ANİMASYON (madde 200 ilkeleri): kartlar sırayla belirir (UiAnim.cascade), üstüne gelince nefes (UiAnim.pop), yuva halkası belirir,
-## ayrıntı paneli seçim değişince yumuşakça gelir (UiAnim.reveal), çanta yuvaları nefes alır.
-##
-## YERLEŞİM DÖNGÜSÜ KORUMASI (2026-10-06 donma + çökme, madde 20): ayrıntı sütunu SABİT genişlikte; açıklama kaydırma kutusunun en az
-## genişliği çubuk payıyla baştan ayrılır (DESC_SCROLLBAR_RESERVE) - çubuk görünüp kaybolunca genişlik <-> yükseklik döngüsü kurulmasın;
-## tarif alanı sabit boyutlu (ağaç sığmazsa küçük yuvayla yeniden kurulur), seçim pencere boyunu değiştirmez.
-## TELEFON (MobileUI): katman PHONE_K büyür, pencere güvenli alanı doldurur; stok + çanta kaydırma kutusunda
-## (_phone_scroll), ayrıntı paneli kendi kaydırma kutusunda ("SidePanelScroll" - pencere boyu içerikten türemesin).
 
 signal closed
 
@@ -42,13 +16,9 @@ const RecipeTree := preload("res://scripts/recipe_tree.gd")
 const NPC_FRAMES := "res://assets/npc/seyyar_satici/seyyar_satici_frames.tres"
 const WINDOW_SCALE := 1.0
 const PHONE_K := 1.5
-const PHONE_EDGE := 24.0 ## telefonda pencerenin ekran kenarlarına uzaklığı (tuval px)
-## Açıklama kutusunun dikey çubuk için ayrılan payı (px) - pay çubuktan büyük olmalı (bkz. dosya başı "yerleşim döngüsü").
+const PHONE_EDGE := 24.0
 const DESC_SCROLLBAR_RESERVE := 28.0
-## Pasif açıklama kutusunun (masaüstü) EN AZ yüksekliği: 4 satır (22 px/satır; en uzun pasif 3 satır). Eskiden 56 px (2 satır) idi - 3 satırlık pasifler kırpılıp çubuk çıkıyordu.
-## Sabit değer: seçim değişince pencere boyu oynamaz (yerleşim döngüsü koruması). Telefonda tüm panel zaten kaydığı için 0.
 const DESC_MIN_H := 88.0
-## Özellikler bloğu sabit yüksekliği için: en çok stat satırı (Rüzgâr Yürüyen Çizmeleri = 4), satır yüksekliği (24 px ikon), satır arası, "PASİF" başlığı (+ pay).
 const STAT_ROWS_MAX := 4
 const STAT_ROW_H := 24.0
 const STAT_ROW_GAP := 2.0
@@ -56,14 +26,12 @@ const PROPS_GAP := 4.0
 const PASSIVE_HEAD_H := 24.0
 const DETAIL_W := 640.0
 const DETAIL_W_PHONE := 440.0
-## Tarif alanı sabit yüksekliği: en uzun ağaç (48 px yuva, 3 kat / epik + "ŞUNA DÖNÜŞÜR" sırası) 264 px - 8 pay (eskiden 332, ~60 px boşluk).
 const TREE_H := 272.0
 const CELL_W := 150.0
 const CELL_TILE := 96.0
-const PHONE_STOCK_COLS := 4 ## telefonda stok ızgarası sütunu
+const PHONE_STOCK_COLS := 4
 const BAG_TILE := 48.0
 
-## Stat satırlarının simgeleri (Items.STAT_LABELS anahtarı -> doku).
 const STAT_ICONS := {
 	"damage_bonus": "res://assets/ui/stat_icons/damage.png", "item_fire_rate_percent": "res://assets/ui/stat_icons/fire_rate.png",
 	"crit_chance_bonus": "res://assets/ui/stat_icons/crit_chance.png", "item_crit_damage_bonus": "res://assets/ui/stat_icons/crit_damage.png", "max_health": "res://assets/ui/stat_icons/max_health.png",
@@ -80,18 +48,17 @@ var _k = DarkKit.new(DarkKit.PAL_SLATE)
 var _player: Node = null
 var _stock: Array = []
 var _selected_index: int = -1
-## Stok indeksine göre: kart (odaklanabilir PanelContainer) ve fiyat yazısı (sayı ya da "SATILDI").
 var _card_panels: Array = []
 var _price_labels: Array = []
-var _buy_buttons: Array = [] ## bu tasarımda kart başı AL yok (eski testlerin okuduğu alan; hep boş)
-var _cells: Array = [] ## [{card, holder, amt, strike}]
+var _buy_buttons: Array = []
+var _cells: Array = []
 var _merchant: Node = null
 var _reroll_btn: Button = null
 var _reroll_amt: HBoxContainer = null
 var _stock_box: VBoxContainer = null
-var _view_bag: int = -1 ## çantada seçili eşya (GameManager.owned_items dizini), -1 = stoktaki seçim gösterilir
+var _view_bag: int = -1
 
-var _details_col: VBoxContainer ## ayrıntı içeriği (seçim değişince yumuşakça gelir)
+var _details_col: VBoxContainer
 var _details_name: Label
 var _details_tier: Label
 var _details_icon_holder: CenterContainer
@@ -109,7 +76,7 @@ var _buy_btn_lbl: Label
 var _buy_btn_amt: HBoxContainer
 
 var _bag_body: HBoxContainer = null
-var _bag_tiles: Dictionary = {} ## owned_items dizini -> yuva (parçalanma efektinin başlangıç noktası)
+var _bag_tiles: Dictionary = {}
 var _sell_btn: Button = null
 var _sell_amt: HBoxContainer = null
 var _gold_label: Label = null
@@ -123,7 +90,6 @@ var _phone: bool = false
 var _phone_scroll: ScrollContainer = null
 
 
-## Seyyar satıcı dükkanı açıkken karakter okuma (read) pozuna geçer - bkz. ReadingUiWatcher.
 func _enter_tree() -> void:
 	add_to_group(ReadingUiWatcher.GROUP)
 
@@ -134,19 +100,14 @@ func setup(player: Node, stock: Array, merchant: Node = null) -> void:
 	_sort_stock_by_cost()
 	_merchant = merchant
 	EventSfx.play(get_tree(), &"shop_open")
-	## HUD'un üstündeki geçici yazıların (satıcı sayacı, ipuçları) üstünde; grup paneli (96) bilerek bunun da üstünde (madde 36).
 	layer = 80
 	_build_ui()
 	UiAnim.window_in(self)
-	## Bu ekran get_tree().paused KULLANMAZ: main.gd'nin genel ESC/duraklatma kontrolü üstüne pause menüsü açmasın.
 	GameManager.register_blocking_panel(self)
-	## Duraklamada da çalışsın ki kendini gizleyip geri açabilsin (bkz. _process).
 	process_mode = Node.PROCESS_MODE_ALWAYS
 
 
 func _process(delta: float) -> void:
-	## 2026-09-24 kilit düzeltmesi: bu ekranın karartması tüm tıklamaları yutar; level atlama / sandık gibi ALTTAKİ katmanlarda açılıp
-	## oyunu duraklatan bir modal varken ekran gizlenir (gizli CanvasLayer girdi almaz), duraklama bitince aynen geri gelir.
 	var paused_by_other: bool = get_tree().paused
 	if visible == paused_by_other:
 		visible = not paused_by_other
@@ -162,7 +123,6 @@ func _process(delta: float) -> void:
 			_refit_if_party_changed()
 		_refresh_header()
 		_refresh_reroll_button()
-		## Altın / eşyalar başka yoldan da değişebilir (paylaşılan altın, sandık, envanterden satış) - fiyatlar sahip olunan parçalara bağlı.
 		if _state_sig() != _last_sig:
 			_refresh_all_buy_states()
 
@@ -171,20 +131,13 @@ func _state_sig() -> int:
 	return hash([GameManager.gold, str(GameManager.owned_items)])
 
 
-# ------------------------------------------------------------------ pencere iskeleti
-
-## Telefonda pencerenin kaplayacağı alan (katman koordinatı = ekran / PHONE_K).
 func _phone_rect() -> Rect2:
 	var view: Vector2 = get_viewport().get_visible_rect().size
 	var safe: Rect2 = MobileUIScript.safe_margins(get_viewport())
-	## Ekran kenarlarından PHONE_EDGE içeride (kullanıcı 2026-10-19: köşelere yapışık durmasın - çerçeve + yuvarlak köşe ekran kenarında
-	## kesiliyordu).
 	return Rect2((safe.position + Vector2.ONE * PHONE_EDGE) / PHONE_K,
 			(view - safe.position - safe.size - Vector2.ONE * PHONE_EDGE * 2.0) / PHONE_K)
 
 
-## Container çocuğun ölçeğini her yerleşimde 1'e sıfırladığı için ölçek ve konum yerleşim BİTTİKTEN sonra (sort_children) verilir;
-## pencere grup panelinin (sağ üst, layer 96) soluna sığıp GÜVENLİ ALANDA ortalanır (modal_safe_area.gd), sığmazsa küçülür.
 func _apply_window_scale(window: Control) -> void:
 	var fit_scale := func() -> void:
 		if not is_instance_valid(window):
@@ -194,7 +147,6 @@ func _apply_window_scale(window: Control) -> void:
 		var safe: Rect2 = ModalSafeArea.rect(window.get_tree(), view)
 		var fit: float = minf(safe.size.x * 0.97 / maxf(1.0, window.size.x), safe.size.y * 0.97 / maxf(1.0, window.size.y))
 		window.scale = Vector2.ONE * minf(WINDOW_SCALE, fit)
-		## position (ham, ölçeksiz) kullanılır - 4.7'de global_position pivot/ölçek kaymasını içeriyor.
 		var parent_ci := window.get_parent() as CanvasItem
 		var center_local: Vector2 = safe.get_center()
 		if parent_ci:
@@ -209,7 +161,6 @@ func _apply_window_scale(window: Control) -> void:
 	fit_scale.call()
 
 
-## Grup paneli sonradan görünür/gizli olursa ya da genişliği değişirse pencere yeniden sığdırılır.
 func _refit_if_party_changed() -> void:
 	var reserved: float = ModalSafeArea.reserved_right(get_tree(), get_viewport().get_visible_rect().size)
 	if is_equal_approx(reserved, _last_reserved):
@@ -229,7 +180,7 @@ func _build_ui() -> void:
 
 	_phone = MobileUIScript.enabled
 	if _phone:
-		_k = DarkKit.new(DarkKit.PAL_NIGHT) ## telefon: Gece Sıvası (madde 276)
+		_k = DarkKit.new(DarkKit.PAL_NIGHT)
 	var window := PanelContainer.new()
 	var wst = _k.sb(_k.c("panel"), _k.c("line_hi"), 3, 8)
 	wst.content_margin_left = 24
@@ -260,7 +211,6 @@ func _build_ui() -> void:
 
 	var col: VBoxContainer = _k.v(14)
 	if _phone:
-		## Telefon (madde 276; prototip B "Yan Ray + Detay"): solda ray (geri, PAZAR / ÇANTA, kalan süre), sağında içerik.
 		var shell: HBoxContainer = _k.h(16)
 		window.add_child(shell)
 		shell.add_child(_build_phone_rail())
@@ -284,7 +234,7 @@ func _build_ui() -> void:
 		inner.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		inner.add_child(_stock_box)
 		_phone_bag_panel = _build_bag()
-		_phone_bag_panel.visible = false ## ÇANTA sekmesinde
+		_phone_bag_panel.visible = false
 		inner.add_child(_phone_bag_panel)
 		_phone_scroll.add_child(inner)
 		body.add_child(_phone_scroll)
@@ -303,10 +253,9 @@ func _build_ui() -> void:
 		_select_index(0)
 
 
-## Başlık: satıcı portresi | SEYYAR SATICI + ayrılmasına kalan süre ...... YENİLE | altın | X
 func _build_header() -> HBoxContainer:
 	var row: HBoxContainer = _k.h(16)
-	if not _phone: ## telefonda portre yok, süre ve kapat yan rayda
+	if not _phone:
 		var por: PanelContainer = _k.box(_k.c("inset"), _k.c("line_hi"), 2.0)
 		var sf := load(NPC_FRAMES) as SpriteFrames
 		if sf != null and sf.has_animation(&"idle_down"):
@@ -337,9 +286,7 @@ func _build_header() -> HBoxContainer:
 	return row
 
 
-## Başlığın sağı: YENİLE + altın (masaüstünde ardından X).
 func _build_header_tail(row: HBoxContainer) -> void:
-	## YENİLE: altınla taze stok (fiyat ziyaret başına artar - reroll_cost; sayaç TravelingMerchant'ta).
 	var rr: HBoxContainer = _k.h(10)
 	rr.add_child(_k.glyph(DarkKit.G_REROLL, _k.c("text"), 3))
 	rr.add_child(_k.lbl("YENİLE", 32, _k.c("text")))
@@ -355,7 +302,6 @@ func _build_header_tail(row: HBoxContainer) -> void:
 	row.add_child(gc)
 
 
-## ---------------------------------------------------------------- telefon yan rayı (madde 276)
 var _phone_tabs: Array = []
 var _phone_bag_panel: Control = null
 
@@ -369,7 +315,7 @@ func _build_phone_rail() -> VBoxContainer:
 	rail.add_child(back)
 	for i in 2:
 		var t: Button = _k.rail_tab(["PAZAR", "ÇANTA"][i], [[], DarkKit.G_BAG][i], i == 0)
-		if i == 0: ## PAZAR simgesi oyunun altın parası
+		if i == 0:
 			var coin: Control = _k.coin(40.0)
 			coin.mouse_filter = Control.MOUSE_FILTER_IGNORE
 			for ch in coin.get_children():
@@ -418,16 +364,13 @@ func _refresh_header() -> void:
 	_timer_bar.set_frac(left / total)
 
 
-# ------------------------------------------------------------------ orta: stok (kademe satırları)
-
-## Kademe satırları (traveling_merchant.gd: 4 parça, 4 epik, 4 efsanevi); kartlar stok sırasıyla (bkz. _sort_stock_by_cost).
 func _populate_stock() -> void:
 	for c in _stock_box.get_children():
 		_stock_box.remove_child(c)
 		c.queue_free()
 	for old in _card_panels:
 		if is_instance_valid(old):
-			(old as Node).remove_from_group(&"gamepad_first_focus") ## yenilemede silinen kart ilk odak adayı kalmasın
+			(old as Node).remove_from_group(&"gamepad_first_focus")
 	_card_panels.clear()
 	_price_labels.clear()
 	_cells.clear()
@@ -456,8 +399,6 @@ func _populate_stock() -> void:
 		_stock_box.add_child(head)
 		var row: Container
 		if _phone:
-			## Telefon: sabit sütunlu ızgara, kartlar sütunu doldurur (kullanıcı 2026-10-19: kartlar sola yığılıp sağda boşluk
-			## kalıyordu; kademede 4'ten fazla eşya varsa satır taşmak yerine alt satıra geçer).
 			var g := GridContainer.new()
 			g.columns = PHONE_STOCK_COLS
 			g.add_theme_constant_override("h_separation", 12)
@@ -477,16 +418,13 @@ func _populate_stock() -> void:
 		_stock_box.add_child(_k.sp(0, 0, false, true))
 		var hint: HBoxContainer = _k.h(8)
 		hint.add_child(_k.glyph(DarkKit.G_DIAMOND, _k.c("price"), 2))
-		## Kırpılan etiket: ipucu stok sütununu genişletmesin.
 		hint.add_child(_k.clip("Yeşil fiyat: sendeki parçalar düşüldü · çift tık / sağ tık: satın al", 24, _k.c("dim"), 600.0))
 		_stock_box.add_child(hint)
-	## Kumanda: dükkan açılınca ilk odak ilk kartta (gamepad_ui.gd FIRST_FOCUS_GROUP).
 	if not _card_panels.is_empty() and _card_panels[0] != null:
 		(_card_panels[0] as Node).add_to_group(&"gamepad_first_focus")
 	for i in _cells.size():
 		_refresh_cell(i)
 	UISound.connect_all_buttons(self)
-	## Giriş animasyonu (madde 200): başlıklar + satırlar sırayla belirir, her satırın kartları da tek tek (YENİLE'de de).
 	const ENTRY_STEP := 0.07
 	const ENTRY_DELAY := 0.04
 	UiAnim.cascade(_stock_box, ENTRY_STEP, 16, ENTRY_DELAY)
@@ -504,10 +442,9 @@ func _build_cell(index: int) -> PanelContainer:
 	card.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
 	card.tooltip_text = Items.item_name(key)
 	card.gui_input.connect(_on_card_gui_input.bind(index))
-	## Kumanda: odaklanan kart seçilir (yuva halkası göstergedir - ayrıca GamepadFocusHelper halkası EKLENMEZ, çift halka olurdu), A satın alır.
 	card.focus_mode = Control.FOCUS_ALL
 	card.focus_entered.connect(_select_index.bind(index))
-	card.mouse_entered.connect(UiAnim.pop.bind(card)) ## üstüne gelince nefes (madde 200); odak gelince _select_index zaten ring gösterir
+	card.mouse_entered.connect(UiAnim.pop.bind(card))
 	var col: VBoxContainer = _k.v(4)
 	card.add_child(col)
 	var holder := CenterContainer.new()
@@ -528,8 +465,6 @@ func _build_cell(index: int) -> PanelContainer:
 	return card
 
 
-## Kartın yuvası (seçim halkası / satıldı) + fiyat satırı: sendeki parçalar düşülmüşse yeşil yeni fiyat + üstü çizili tam fiyat;
-## altın yetmiyorsa kırmızı; alınamıyorsa (yuva dolu / zaten sende) sebebin kısası.
 func _refresh_cell(index: int) -> void:
 	if index < 0 or index >= _cells.size() or (_cells[index] as Dictionary).is_empty():
 		return
@@ -585,7 +520,6 @@ func _on_card_gui_input(event: InputEvent, index: int) -> void:
 			_select_index(index)
 			_on_buy_pressed(index)
 	elif event.is_action_pressed("ui_accept") and not event.is_echo():
-		## Kumanda/klavye: odaktaki kartı satın al (satılmış/yetersiz altınlı kartta _on_buy_pressed sessizce çıkar).
 		_select_index(index)
 		_on_buy_pressed(index)
 
@@ -620,8 +554,6 @@ func _set_cell_ring(index: int, on: bool) -> void:
 			UiAnim.reveal(ring as Control, 0.0, 0.12)
 
 
-# ------------------------------------------------------------------ sağ: ayrıntı (tarif ağacı + statlar + SATIN AL)
-
 func _detail_w() -> float:
 	return DETAIL_W_PHONE if _phone else DETAIL_W
 
@@ -633,7 +565,6 @@ func _build_details() -> Control:
 	var dv: VBoxContainer = _k.v(6)
 	_details_col = dv
 	if _phone:
-		## Telefonda panel içeriği kendi kaydırma kutusunda: en az yüksekliği 0, pencere boyu içerikten türemez.
 		var sc := ScrollContainer.new()
 		sc.name = "SidePanelScroll"
 		sc.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
@@ -678,8 +609,6 @@ func _build_details() -> Control:
 	_details_tree_area.custom_minimum_size = Vector2(inner_w, TREE_H)
 	_details_tree_area.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	dv.add_child(_details_tree_area)
-	## ÖZELLİKLER bloğu: statlar ALT ALTA (tek sütun, kullanıcı isteği 2026-10-17) + PASİF. Masaüstünde bloğun en az yüksekliği SABİT
-	## (en kalabalık eşya = 4 stat satırı + başlık + pasif kutusu): az statlı eşyada boşalan yer pasif kutusuna kalır, seçim pencere boyunu oynatmaz.
 	var props: VBoxContainer = _k.v(int(PROPS_GAP))
 	props.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	if not _phone:
@@ -696,10 +625,9 @@ func _build_details() -> Control:
 	var desc_scroll := ScrollContainer.new()
 	desc_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	desc_scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	## En az genişlik çubuk payıyla baştan sabit (bkz. dosya başı "yerleşim döngüsü").
 	desc_scroll.custom_minimum_size = Vector2(inner_w, 0 if _phone else DESC_MIN_H)
 	if _phone:
-		desc_scroll.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED ## telefonda tüm panel zaten kayar
+		desc_scroll.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	props.add_child(desc_scroll)
 	_details_desc = _k.wrap("", 24, _k.c("text"), inner_w - DESC_SCROLLBAR_RESERVE)
 	_details_desc.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -723,7 +651,6 @@ func _build_details() -> Control:
 	return panel
 
 
-## Ayrıntıda gösterilen eşya: çantadan seçilen ya da stoktaki seçili kart.
 func _view_key() -> String:
 	if _view_bag >= 0 and _view_bag < GameManager.owned_items.size():
 		return str((GameManager.owned_items[_view_bag] as Dictionary).get("key", ""))
@@ -749,7 +676,6 @@ func _refresh_details() -> void:
 		_details_icon_holder.remove_child(c)
 		c.queue_free()
 	_details_icon_holder.add_child(_k.tile(Items.icon(key), 72.0, tc))
-	## Fiyat: stokta ödenecek (parçalar düşülmüş) + tam fiyat; çantada satış iadesi.
 	var plab: Label = _details_price.get_meta("label")
 	var entry: Dictionary = {} if from_bag else _stock[_selected_index]
 	var cost: int = 0
@@ -765,7 +691,6 @@ func _refresh_details() -> void:
 		_details_full_row.visible = cost < full
 		_details_full.text = str(full)
 	_rebuild_tree(key, from_bag)
-	## Statlar + pasif
 	for c in _details_stats.get_children():
 		_details_stats.remove_child(c)
 		c.queue_free()
@@ -777,7 +702,6 @@ func _refresh_details() -> void:
 	var passive: String = str((Items.get_def(key) as Dictionary).get("passive", ""))
 	_details_passive_head.visible = passive != ""
 	_details_desc.text = passive
-	## Sebep + not + düğme
 	var block: String = ""
 	var note: String = ""
 	if from_bag:
@@ -796,12 +720,10 @@ func _refresh_details() -> void:
 			if int(idx) >= 0 and int(idx) < GameManager.owned_items.size():
 				consumed.append(Items.item_name(str((GameManager.owned_items[int(idx)] as Dictionary).get("key", ""))))
 		note = ("Tüketilir: " + ", ".join(consumed)) if not consumed.is_empty() else "Ziyaret başına her eşyadan 1 tane alınır."
-		## Aynı parçanın her kopyası fiyatı artırır (Items.repeat_mult): sebebini söyle ki fiyat sıçraması şaşırtmasın.
 		var copies: int = Items.part_copies(key, GameManager.owned_items)
 		if copies > 0 and consumed.is_empty():
 			note = Loc.t("Çantanda %d tane var: fiyat +%%%d. ") % [copies, int(round((Items.repeat_mult(key, GameManager.owned_items) - 1.0) * 100.0))] + note
 		_set_action_button("SATILDI" if sold else "SATIN AL", "" if sold else str(cost), "primary", _entry_can_buy(entry, _selected_index))
-	## Alınamıyorsa sebep (kırmızı) not yerine yazılır.
 	_details_note.text = block if block != "" else note
 	_details_note.add_theme_color_override("font_color", _k.c("bad") if block != "" else _k.c("dim"))
 
@@ -838,7 +760,6 @@ static func _num(v: float) -> String:
 	return str(int(round(v))) if is_equal_approx(v, round(v)) else ("%.1f" % v).replace(".", ",")
 
 
-## Tarif ağacı (kök üstte, parçalar altta, dirsekli çizgiler) + "ŞUNA DÖNÜŞÜR" sırası; sabit boyutlu alana sığmazsa küçük yuvayla kurulur.
 func _rebuild_tree(key: String, from_bag: bool) -> void:
 	for c in _details_tree_area.get_children():
 		_details_tree_area.remove_child(c)
@@ -895,7 +816,6 @@ func _in_stock(key: String) -> bool:
 	return false
 
 
-## Tarif ağacı ortak scripts/recipe_tree.gd'de (madde 433 ek 5: level pazarı da kullanır); buradakiler ince devreler, davranış aynı.
 func _tree_data(key: String, pool: Array, covered: bool, is_root: bool) -> Dictionary:
 	return RecipeTree.data(key, pool, covered, is_root)
 
@@ -915,8 +835,6 @@ func _tree_h(n: Dictionary, s: float, fs: int) -> float:
 func _tree_view(data: Dictionary, s: float, gx: float, fs: int) -> Control:
 	return RecipeTree.view(_k, data, s, gx, fs, _in_stock)
 
-
-# ------------------------------------------------------------------ alt: çanta (sahip olunan eşyalar + SAT)
 
 func _build_bag() -> PanelContainer:
 	var p: PanelContainer = _k.box(_k.c("inset"), _k.c("line"), 12.0)
@@ -957,7 +875,6 @@ func _refresh_bag() -> void:
 	_bag_tiles.clear()
 	if _view_bag >= GameManager.owned_items.size():
 		_view_bag = -1
-	## [kademe, gösterilen en çok boş yuva dahil yuva sayısı, akış genişliği]
 	for grp: Array in [[Items.KADEME_PARCA, 7, 378.0], [Items.KADEME_EPIK, 6, 324.0], [Items.KADEME_EFSANEVI, Items.LEGENDARY_SLOT_LIMIT, 54.0 * Items.LEGENDARY_SLOT_LIMIT]]:
 		var kd: int = grp[0]
 		var limit: int = Items.slot_limit(kd, _part_slots())
@@ -994,13 +911,13 @@ func _refresh_bag() -> void:
 func _bag_cell(index: int, kd: int) -> Control:
 	var key: String = str((GameManager.owned_items[index] as Dictionary).get("key", ""))
 	var cell := PanelContainer.new()
-	cell.add_theme_stylebox_override("panel", _k.sb(Color(0, 0, 0, 0), Color(0, 0, 0, 0), 0, 4, 0.0)) ## pay 0: akış genişliği yuva sayısına tam yetsin
+	cell.add_theme_stylebox_override("panel", _k.sb(Color(0, 0, 0, 0), Color(0, 0, 0, 0), 0, 4, 0.0))
 	cell.mouse_filter = Control.MOUSE_FILTER_STOP
 	cell.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
 	cell.tooltip_text = "%s\n%s" % [Items.item_name(key), Items.describe(key)]
 	cell.focus_mode = Control.FOCUS_ALL
 	GamepadFocusHelper.add_focus_ring(cell)
-	cell.mouse_entered.connect(UiAnim.pop.bind(cell)) ## madde 200
+	cell.mouse_entered.connect(UiAnim.pop.bind(cell))
 	cell.gui_input.connect(_on_bag_gui_input.bind(index))
 	var t: Control = _k.tile(Items.icon(key), BAG_TILE, DarkKit.TIER_COL[kd - 1], {"sel": index == _view_bag})
 	cell.add_child(t)
@@ -1020,7 +937,6 @@ func _on_bag_gui_input(event: InputEvent, index: int) -> void:
 	UiAnim.reveal(_details_col)
 
 
-## Çantada seçili eşyayı satar (player.sell_owned_item: stat geri alınır, iade altına eklenir); yuvanın ikonu parçalanıp altına döner.
 func _on_sell_pressed() -> void:
 	if _view_bag < 0 or _view_bag >= GameManager.owned_items.size():
 		return
@@ -1028,7 +944,7 @@ func _on_sell_pressed() -> void:
 	var key: String = str((GameManager.owned_items[index] as Dictionary).get("key", ""))
 	var from: Vector2 = Vector2.ZERO
 	var sz: Vector2 = Vector2.ZERO
-	var t_v: Variant = _bag_tiles.get(index) ## yeniden kurulumda serbest kalmış olabilir: cast'ten önce denetle (release'de çöker)
+	var t_v: Variant = _bag_tiles.get(index)
 	var t: Control = (t_v as Control) if is_instance_valid(t_v) else null
 	if t != null and is_instance_valid(t) and t.is_inside_tree():
 		var xf: Transform2D = t.get_global_transform_with_canvas()
@@ -1048,14 +964,9 @@ func _on_sell_pressed() -> void:
 	_refresh_all_buy_states()
 
 
-# ------------------------------------------------------------------ fiyat / satın alma (kurallar eski ekranla aynı)
-
-const MERCHANT_PRICE_TIER_DURATION := 150.0 ## enemy_spawner.gd tier_duration ile AYNI değer (testle eşitliği sınanır - test_tier_pacing)
-const MERCHANT_PRICE_EARLY_SCALE := 0.25 ## Kademe 1'de taban fiyatın ~%25'i
-const MERCHANT_PRICE_PER_TIER_GROWTH := 0.12 ## Kademe başına +%12
-## Karıştırma fiyatının TEK kaynağı (level_up_screen.gd / enchant_screen.gd _reroll_cost da bunu çağırır):
-##   taban = REROLL_BASE_COST x satıcı fiyat ölçeği (Kademe/zaman eğrisi, Kademe 1'e oranlanmış: K1 3, K5 ~9, K15 ~23 altın)
-##   fiyat = taban x (1 + o ekranda/ziyarette yapılan karıştırma sayısı) -> 3, 6, 9, 12 ...
+const MERCHANT_PRICE_TIER_DURATION := 150.0
+const MERCHANT_PRICE_EARLY_SCALE := 0.25
+const MERCHANT_PRICE_PER_TIER_GROWTH := 0.12
 const REROLL_BASE_COST := 3.0
 
 
@@ -1063,15 +974,13 @@ static func reroll_cost(rerolls_done: int) -> int:
 	var tier: int = clampi(1 + int(GameManager.game_time / MERCHANT_PRICE_TIER_DURATION), 1, 15)
 	var price_scale: float = (MERCHANT_PRICE_EARLY_SCALE + float(tier - 1) * MERCHANT_PRICE_PER_TIER_GROWTH) / MERCHANT_PRICE_EARLY_SCALE
 	var base: int = maxi(1, int(round(REROLL_BASE_COST * price_scale)))
-	return GameManager.apply_shop_discount(base * (1 + maxi(0, rerolls_done))) ## Para ruhanisi / kalıcı indirim karıştırmaya da işler (2026-11-09)
+	return GameManager.apply_shop_discount(base * (1 + maxi(0, rerolls_done)))
 
 
-## Ruhani "Para" pasifi indirimi (GameManager.apply_shop_discount) tek seferde, en sonda.
 func _entry_cost(entry: Dictionary) -> int:
 	return GameManager.apply_shop_discount(_entry_cost_raw(entry))
 
 
-## Eşya: tarif fiyatı, sahip olunan parçalar düşülür (Items.plan_purchase). Zaman ölçeklemesi yok (kullanıcı 2026-10-02).
 func _entry_cost_raw(entry: Dictionary) -> int:
 	var key: String = entry.get("key", "")
 	match entry.get("type"):
@@ -1080,7 +989,6 @@ func _entry_cost_raw(entry: Dictionary) -> int:
 	return 0
 
 
-## Kademe satırları için kademeye, satır içinde fiyata göre (kullanıcı: "ucuzdan pahalıya"). Dizi YERİNDE sıralanır (satıcının stoğu).
 func _sort_stock_by_cost() -> void:
 	_stock.sort_custom(func(a, b):
 		var ka: int = Items.kademe(str(a.get("key", "")))
@@ -1107,7 +1015,6 @@ func _entry_can_buy(entry: Dictionary, _index: int) -> bool:
 	return false
 
 
-## Parça yuvası sayısı (seviye başına 1) - oyuncu yoksa (test) 1.
 func _part_slots() -> int:
 	if _player and _player.has_method("get_max_item_slots"):
 		return int(_player.get_max_item_slots())
@@ -1124,17 +1031,15 @@ func _on_buy_pressed(index: int) -> void:
 	var cost: int = _entry_cost(entry)
 	match entry.get("type"):
 		"item":
-			## Tarifli satın alma: sahip olunan bileşenler tüketilir (player.acquire_item kaydı da yazar).
 			var plan: Dictionary = Items.plan_purchase(key, GameManager.owned_items)
 			if _player and _player.has_method("acquire_item") and _player.acquire_item(key, plan, cost):
-				GameManager.spend_shop_gold(cost) ## Para ruhanisi indirim sayacı (madde 531)
+				GameManager.spend_shop_gold(cost)
 				entry["sold"] = true
 	_refresh_all_buy_states()
 	if _entry_sold(entry):
 		_flash_card(index)
 
 
-## Satın alınan kartın kısa parlaması (alındığının görsel onayı).
 func _flash_card(index: int) -> void:
 	if index < 0 or index >= _card_panels.size() or not is_instance_valid(_card_panels[index]):
 		return
@@ -1144,7 +1049,6 @@ func _flash_card(index: int) -> void:
 	tw.tween_property(p, "modulate", Color.WHITE, 0.35)
 
 
-## Kartlar (fiyat / satıldı), çanta, ayrıntı ve altın - satın alma / satış / dışarıdan değişim sonrası.
 func _refresh_all_buy_states() -> void:
 	for i in _cells.size():
 		_refresh_cell(i)
@@ -1169,7 +1073,6 @@ func _refresh_reroll_button() -> void:
 	lab.add_theme_color_override("font_color", _k.c("dim") if _reroll_btn.disabled else _k.c("price"))
 
 
-## Altın ödeyip (reroll_cost) TravelingMerchant'tan taze stok ister; kartları (ve "SATILDI" durumlarını) sıfırdan kurar.
 func _on_reroll_pressed() -> void:
 	if not _merchant or not is_instance_valid(_merchant):
 		return

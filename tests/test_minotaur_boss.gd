@@ -492,10 +492,10 @@ func test_the_tier_5_boss_spawns_on_time_holds_the_tier_clock_and_only_tiers_5_a
 	var sp: Node = _spawner()
 	assert(SpawnerScript.NEW_BOSS_TIERS[5] == ["minotaur1"], "ana harita boss tablosu: Kademe 5 = Minotaur (madde 597; eskiden Kademe 3)")
 	assert(sp._active_boss_tiers() == SpawnerScript.NEW_BOSS_TIERS, "etkin boss tablosu = ana haritanın tablosu")
-	GameManager.game_time = 470.0 ## tetik (4 x 100 + 100 x 0,75 = 475 sn) öncesi
+	GameManager.game_time = 395.0 ## madde 934: boss Kademe 5 BAŞINDA (400 sn) doğar; öncesi Kademe 4
 	sp._check_boss_tiers()
-	assert(_boss_nodes().is_empty(), "tetikten önce boss yok")
-	GameManager.game_time = 480.0
+	assert(_boss_nodes().is_empty(), "Kademe 5'ten önce boss yok")
+	GameManager.game_time = 401.0
 	sp._check_boss_tiers()
 	var bosses: Array = _boss_nodes()
 	assert(bosses.size() == 1 and str(bosses[0].get_meta("creature_id", "")) == "minotaur1", "Kademe 5'te tek boss: Minotaur: %s" % str(bosses))

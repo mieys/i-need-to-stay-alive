@@ -1,11 +1,5 @@
 extends RefCounted
 
-## YÜKLEME ÖN YÜKLEMESİ (madde 440): Main._ready / ilk kare sırasında ANA iş parçacığında çalışma anında `load()` ile okunan, main.tscn'in
-## bağımlılık ağacında GÖRÜNMEYEN kaynaklar (arayüz dokuları, düğme kitleri, harita dokuları, ses döngüleri, shader'lar...). Yükleme ekranının
-## iş parçacığı bunları sahne değişiminden önce okuyup önbelleğe koyar; yoksa %97'deki sahne kurulumu donmasına binerdi.
-## Karaktere bağlı kaynaklar (kare sayfaları, yetenek ikonları, portre) listede değil: loading_screen.gd character_paths() seçili karakterden çıkarır.
-## Yeniden üretmek: `tools/fps_micro/run.ps1 -Mode main_kurulum -Extra "--verbose"` günlüğünde "PG MK instantiate" ile "PG MK ilk_kare" arasındaki
-## "Loading resource:" satırları (.godot/imported hariç). Listede olmayan yol zararsızdır (yalnız ön yükleme olmaz); olmayan dosya atlanır.
 const PATHS: Array[String] = [
 	"res://assets/ui/stat_icons/max_health.png",
 	"res://assets/ui/stat_icons/exp_gain.png",
@@ -74,8 +68,6 @@ const PATHS: Array[String] = [
 	"res://shaders/lightning_yellow.gdshader",
 	"res://shaders/shield_dome.gdshader",
 	"res://assets/audio/rain_ambience_loop.ogg",
-	"res://assets/audio/weather_wind_loop.wav",
-	"res://assets/audio/storm/storm_wind_loop.wav",
 	"res://scenes/saklanma_calilik.gdshader",
 	"res://assets/map/harita_golgeleri.png",
 	"res://shaders/harita_renk_duz.gdshader",
@@ -90,6 +82,4 @@ const PATHS: Array[String] = [
 	"res://assets/audio/assasin_swing2.mp3",
 	"res://assets/audio/assasin_swing3.mp3",
 	"res://scripts/weapon_traits/kanayan_kesikler.gd",
-	"res://assets/audio/creature_death/slime_1.wav",
-	"res://assets/audio/creature_death/slime_2.wav",
 ]

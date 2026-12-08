@@ -1,21 +1,5 @@
 extends Node2D
 
-## EVCİL HAYVAN "HAYALET" (kullanıcı isteği 2026-11-09, madde 509): "%5 sıvışma verir. Canın %25'in altına düştüğünde kendi bedeniyle senin
-## üstünü kaplayarak seni 5 saniye boyunca görünmez ve dokunulmaz yapar (90 saniye bekleme). Hayalet yarı opak olmalı."
-##  - +%5 sıvışma: player.gd _setup_pet dodge_chance'a ekler (stat: kart/eşya sıvışmasıyla aynı sınır).
-##  - Tetik (sahibin ekranı): can < azami x HAYALET_HP_THRESHOLD ve bekleme dolmuşsa -> player.gd start_ghost_cover (görünmez: yaratıklar hedef
-##    almaz [is_invisible_now + ağda extra "is_invisible"], dokunulmaz: take_damage girmez, yaratıkların içinden geçer). Hem her karede
-##    (process_guard) hem take_damage'in can düştüğü anda (player.gd _item_after_health_damage -> check_low_health) bakılır: aynı karedeki
-##    ikinci vuruş da engellenir.
-##  - Görsel (iki ekranda aynı, kullanıcının çizimi tools/gen_hayalet_pet.py): süzülme idle / yana gidiş move_right (sol = ayna) / sahip yerde
-##    ya da ölüyken cry. Kaplama: sahibe uçar -> büyük hayalet (Scale2x, aynı piksel boyu) küçük bir noktadan açılıp üstünü örter (cover_in) ->
-##    cover döngüsü; sahip yürürken doğal hâlindeki gibi gidiş yönüne eğilir (cover_move_right, sola ayna; madde 513) -> süre bitince kıvrılıp
-##    küçülerek kaybolur (cover_out) -> küçük hayalet yanında aynı şekilde açılıp belirir (appear). Yok olma = kaynak 35-41 (kullanıcı seçimi;
-##    toz olup dağılma 21-29 kullanılmıyor). Yarı opak: GHOST_ALPHA / COVER_ALPHA.
-##
-## Çok oyunculu (Peri deseni): seçim ağdan gitmez. Sahibin ekranı kaplama başlayınca/bitince + NET_HEARTBEAT'te bir NetworkManager.broadcast_hayalet
-## yollar; diğer ekranlardaki kukla ilk olayda kurulur (remote_player.gd hayalet_event) ve kaplamayı SADECE görsel oynatır. Görünmezlik/
-## dokunulmazlığın kendisi durum anlık görüntüsüyle gider (main.gd extra "is_invisible").
 
 const CharAnim := preload("res://scripts/char_anim.gd")
 const PetCatalog := preload("res://scripts/pet_catalog.gd")
@@ -23,24 +7,18 @@ const PetFollowScript := preload("res://scripts/pet_follow.gd")
 const PhysicsInterp := preload("res://scripts/physics_interp.gd")
 const FRAMES: SpriteFrames = preload("res://assets/pets/hayalet/hayalet_frames.tres")
 
-const GHOST_ALPHA := 0.62 ## yarı opak (kullanıcı isteği)
-const COVER_ALPHA := 0.72 ## kaplarken biraz daha yoğun: altındaki karakter seçilir ama "örtülü" okunur
-## Süzülme noktası sahibin 48x48 sanat hücresinde (peri_pet.gd ile aynı kural): baş hizasının biraz üstü, yanında.
+const GHOST_ALPHA := 0.62
+const COVER_ALPHA := 0.72
 const HOVER_ART_Y := 4.0
 const HOVER_ART_SIDE := 22.0
 const SNAP_DIST := 240.0
 const BOB_PERIOD := 1.8
-const MOVE_ANIM_SPEED := 40.0 ## yay hızı bunu aşınca yana gidiş klibi
+const MOVE_ANIM_SPEED := 40.0
 const NET_HEARTBEAT := 8.0
-## Kaplama: büyük hayaletin gövdesinin altı (hücre 64, gövde satır 8-58) sahibin ayağının biraz altına gelir.
 const COVER_FEET_ART_Y := 45.0
-const COVER_BODY_BOTTOM := 26.0 ## büyük hücrenin merkezinden gövdenin altına (piksel)
+const COVER_BODY_BOTTOM := 26.0
 const FLY_IN_TIME := 0.15
-const COVER_REMOTE_FALLBACK := 2.0 ## kuklada "bitti" olayı gelmezse süre + bu kadar sonra kendiliğinden biter
-## Örtüde eğilme (madde 513): sahibin yatay hızı (yumuşatılmış) bunu aşınca eğilme klibi, OFF'un altına inince öne döner (eşik aralığı:
-## yürüme hızı sınırda gidip gelirken klip/ayna titremesin). Doğal hâlde aynı karar MOVE_ANIM_SPEED ile hayaletin kendi yay hızından.
-## Örtü boyunca karakterin kendisi de soluklaşır (madde 515): sahibin sprite saydamlığı bu orana iner (çalı saydamlığıyla çarpılır,
-## player.gd / remote_player.gd set_pet_cover_fade); örtü açılırken/kapanırken CHAR_FADE_TIME'da yumuşak geçiş.
+const COVER_REMOTE_FALLBACK := 2.0
 const CHAR_FADE := 0.45
 const CHAR_FADE_TIME := 0.25
 const COVER_MOVE_ON := 40.0
@@ -63,7 +41,7 @@ var _state: int = HOVER
 var _state_t: float = 0.0
 var _fly_from: Vector2 = Vector2.ZERO
 var _cooldown: float = 0.0
-var _covering_owner: bool = false ## sahibin ekranı: sahibin kaplaması bu hayaletten mi açıldı
+var _covering_owner: bool = false
 var _net_idle: float = NET_HEARTBEAT - 1.0
 var _owner_prev: Vector2 = Vector2.ZERO
 var _owner_vel: Vector2 = Vector2.ZERO
@@ -142,8 +120,6 @@ func _process_hover(delta: float) -> void:
 		_apply_hover_clip()
 
 
-## Sahibin sprite solukluğu: örtü görseli sürerken (uçuş + açılma + örtü) CHAR_FADE'e iner, kıvrılıp kaybolurken geri gelir. İki ekranda
-## aynı (kuklada sahip = uzak oyuncu); ağ alanı yok - örtü olayı zaten broadcast_hayalet ile geliyor.
 func _update_char_fade(delta: float) -> void:
 	var want: float = CHAR_FADE if (_state == FLY_IN or _state == COVER_IN or _state == COVER) else 1.0
 	if is_equal_approx(_char_fade, want):
@@ -159,10 +135,9 @@ func char_fade() -> float:
 
 func _exit_tree() -> void:
 	if _char_fade < 1.0 and is_instance_valid(owner_body) and owner_body.has_method("set_pet_cover_fade"):
-		owner_body.set_pet_cover_fade(1.0) ## hayalet silinirse karakter soluk kalmasın
+		owner_body.set_pet_cover_fade(1.0)
 
 
-## Sahibin hızı konum farkından (yerelde de kuklada da aynı çalışır; ışınlanma sayılmaz).
 func _update_owner_velocity(delta: float) -> void:
 	var o: Vector2 = PhysicsInterp.visual_position(owner_body)
 	if _have_owner_prev and delta > 0.0:
@@ -172,8 +147,6 @@ func _update_owner_velocity(delta: float) -> void:
 	_have_owner_prev = true
 
 
-## Örtüde doğal hâlin kuralı: yana giderken gidiş yönüne eğilir (sola ayna), durunca / dikey giderken öne döner. Klip değişirken kare ve
-## ilerleme korunur (ikisi de 8 kare) - süzülme baştan başlamaz.
 func _apply_cover_clip() -> void:
 	var vx: float = _owner_vel.x
 	if _cover_moving:
@@ -203,15 +176,11 @@ func _hover_global() -> Vector2:
 	return owner_body.to_global(char_anim.transform * (art - Vector2(24.0, 24.0) + char_anim.offset))
 
 
-## Kaplama noktası: büyük hayaletin merkezi; gövdesinin altı sahibin ayağının biraz altında. Sahibin EKRANDA çizildiği (fizik ara-değerli)
-## konuma göre (madde 513): ham global_position'a yapışınca yürürken bir fizik adımı önde kalıp titriyordu (sağa yürürken karakterin sağına
-## kayıyordu) - bkz. PhysicsInterp.visual_position.
 func cover_global() -> Vector2:
 	var feet: Vector2 = owner_body.to_global(char_anim.transform * (Vector2(0.0, COVER_FEET_ART_Y - 24.0) + char_anim.offset))
 	return feet - Vector2(0.0, COVER_BODY_BOTTOM) * global_scale.y + _owner_visual_offset()
 
 
-## Sahibin çizilen konumu ile ham fizik konumu arasındaki fark (ara-değerleme kapalıysa / ışınlamada 0).
 func _owner_visual_offset() -> Vector2:
 	return PhysicsInterp.visual_position(owner_body) - owner_body.global_position
 
@@ -295,14 +264,12 @@ func sprite_alpha() -> float:
 	return _sprite.modulate.a
 
 
-## Kaplama görseli başlar (iki ekranda aynı).
 func start_cover_visual() -> void:
 	if is_covering():
 		return
 	_set_state(FLY_IN)
 
 
-## Kaplama görseli biter: büyük hayalet kıvrılıp küçülerek kaybolur, küçük hayalet yanında açılıp belirir.
 func end_cover_visual() -> void:
 	if not is_covering():
 		return
@@ -312,9 +279,6 @@ func end_cover_visual() -> void:
 	_set_state(COVER_OUT)
 
 
-## ---------------------------------------------------------------- sahibinin ekranı
-
-## Her karede (testler doğrudan çağırır): bekleme sayacı (güvenli alanda donar, madde 327) + düşük can tetiği + kaplama bitişi.
 func process_guard(delta: float) -> void:
 	if is_puppet:
 		return
@@ -328,7 +292,6 @@ func process_guard(delta: float) -> void:
 	check_low_health()
 
 
-## player.gd _item_after_health_damage da çağırır (vuruşun düştüğü anda). Döner: kaplama başladı mı.
 func check_low_health() -> bool:
 	if is_puppet or _cooldown > 0.0 or _covering_owner or owner_frozen() or not owner_low():
 		return false
@@ -358,7 +321,6 @@ func owner_frozen() -> bool:
 	return is_instance_valid(owner_body) and owner_body.has_method("is_safe_zone_frozen") and owner_body.is_safe_zone_frozen()
 
 
-## HUD evcil yuvası (hud_pet_slot.gd): kalan bekleme oranı 0..1 (0 = hazır) ve saniyesi.
 func cooldown_fraction() -> float:
 	return clampf(_cooldown / PetCatalog.HAYALET_COOLDOWN, 0.0, 1.0)
 
@@ -374,9 +336,6 @@ func _broadcast(cover: bool) -> void:
 	NetworkManager.broadcast_hayalet.rpc(multiplayer.get_unique_id(), cover)
 
 
-## ---------------------------------------------------------------- kukla (diğer oyuncuların ekranı)
-
-## remote_player.gd -> hayalet_event: sahibinin kaplama durumu (görünmezlik ağdan ayrıca gelir; burada sadece görsel).
 func apply_remote_state(cover: bool) -> void:
 	if cover:
 		start_cover_visual()

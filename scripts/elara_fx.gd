@@ -1,20 +1,5 @@
 class_name ElaraFx
 extends RefCounted
-## Elara'nın Q/E/R efektleri (2026-10-16, madde 178; kullanıcı: "elaranın yeteneklerini silip skill setiyle uyumlu yeni yetenek efektleri
-## üretmen istiyorum ... çevik bir nişancı karakteridir", "silahlarına da efekt verse iyi olabilir çünkü e ve R yeteneği silahlarıyla alakalı").
-## MEKANİK DEĞİŞMEDİ - sadece görsel. Eski efektler (fx_elara_true/fx_elara_double sahneleri, Q'nun renkli patlaması + Matthew hız çizgisi)
-## kaldırıldı. Sanat: tools/gen_elara_fx.py (onaylanan prototip tools/proto_20261016/gen_elara_nisanci.py çizimleri) -> assets/fx/elara/*.png.
-##
-## TEK KOD İKİ YER (CLAUDE.md "MP iki-yer hatası"): kasterde (player.gd) ve uzak kopyada (remote_player.gd) AYNI Driver düğümü çalışır,
-## Elara'nın bayraklarını okur ve kenarlarda (açıldı/kapandı) efektleri kendisi başlatır/bitirir - yeni RPC yok:
-##   Q Sıvışma      kaster _elara_evasion_timer > 0      uzak _elara_evasion  (main.gd extra "elara_evasion")
-##   E Gerçek Hasar kaster elara_true_damage_active      uzak _elara_focus    (main.gd extra "elara_focus", 2026-10-16 yeni)
-##   R Çift Tetik   kaster elara_double_fire_active      uzak _elara_double   (main.gd extra "elara_double")
-## Mermi görünümü (E kehribar iz, R'nin ikinci tetiği turkuaz ikiz mermi) weapon.gd _fire_at'te look["elara"] ile kasterde uygulanır, uzak
-## kopyaya NetworkManager.broadcast_projectile -> EnchantFx.apply_projectile_look ile aynı fonksiyondan (style_projectile) gider.
-##
-## Ölçek: 1 sayfa pikseli = 1 Elara sanat pikseli. Karaktere bağlı sayfalar Elara'nın AnimatedSprite2D ölçeğini (yerel) alır, dünyada sabit
-## olanlar dünya ölçeğini (~0,903 dünya birimi/piksel). Karenin merkezi = AnimatedSprite2D'nin orijini (offset dahil).
 
 const DIR := "res://assets/fx/elara/"
 const FPS := 16.0
@@ -25,26 +10,17 @@ const SHEETS := {
 	"r_wisp_back_in": 3, "r_wisp_back_loop": 15, "r_wisp_back_out": 6,
 	"r_wisp_front_in": 3, "r_wisp_front_loop": 15, "r_wisp_front_out": 6,
 }
-## [kontur, koyu, orta, açık, parlak] - tools/proto_20261016/gen_elara_nisanci.py RUZ / AMB ile aynı.
 const RUZ: Array[Color] = [Color8(22, 58, 70), Color8(36, 116, 128), Color8(78, 184, 182), Color8(164, 234, 218), Color8(236, 255, 246)]
 const AMB: Array[Color] = [Color8(92, 36, 10), Color8(190, 86, 22), Color8(242, 146, 40), Color8(255, 206, 104), Color8(255, 246, 208)]
 const CREAM := Color8(255, 250, 228)
-## Bir Elara sanat pikselinin dünya boyutu (silah/mermi efektleri bunu kullanır; karaktere bağlı sayfalar sprite ölçeğini okur).
 const PX := 0.903
-## Çift Tetik ikizi: silah ikonuna göre DÜNYA kayması (prototip -5, +3 piksel = arka-sol-alt).
 const ECHO_OFFSET := Vector2(-4.5, 2.7)
-## Ardıl görüntü (Q): 2 karede bir doğar, 4 karede Bayer ile seyrelir.
 const GHOST_INTERVAL := 2.0 / FPS
 const GHOST_LEVELS: Array[float] = [0.62, 0.45, 0.28, 0.12]
 const MOVE_SPEED_MIN := 20.0
 const EnemyQueryScript := preload("res://scripts/enemy_world/enemy_query.gd")
 const PhysicsInterpScript := preload("res://scripts/physics_interp.gd")
 
-## Tek shader, üç kip (piksel dilinde). Madde 711 (2026-11-15, dither kalıcı yasak): eski 4x4 Bayer seyreltmesi yerine DÜZ alfa = level:
-##  0 İKİZ  - dokunun turkuaz silüeti (açık yerler parlak) + EKRAN pikselinde dış kenar (dFdx; ölçek/dönmeden bağımsız, enchant_weapon_glow.gd
-##            ile aynı yol) - R silah ikizi (level 0.85) ve ikinci tetik mermisi (level 1).
-##  1 PARILTI - ikon silüetinin içinde, DÜNYA uzayında çapraz kayan kehribar bant (E). glint_c/glint_r ikonun dünya merkezi/yarı köşegeni.
-##  2 ARDIL  - karakter karesinin turkuaz silüeti, 3 ton + 1 doku pikseli iç kenar, Bayer DOKU pikselinde (sanat pikseline oturur) - Q.
 const SHADER_CODE := """
 shader_type canvas_item;
 uniform int mode = 0;
@@ -138,7 +114,6 @@ static func tex(sheet: String) -> Texture2D:
 	return _tex_cache[sheet]
 
 
-## Elara'nın Driver'ını (yoksa) takar - kaster: player.gd _skill_elara_*; uzak: remote_player.gd bayraklardan biri açıldığında.
 static func ensure_driver(owner: Node2D) -> Node:
 	if owner == null:
 		return null
@@ -150,7 +125,6 @@ static func ensure_driver(owner: Node2D) -> Node:
 	return d
 
 
-## [Q, E, R] açık mı - kaster ve uzak kopya alan adları farklı (bkz. dosya başı tablo). Ölüyken hepsi kapalı.
 static func flags(p: Node) -> Array:
 	if p == null or p.get("is_dead") == true:
 		return [false, false, false]
@@ -159,7 +133,6 @@ static func flags(p: Node) -> Array:
 	return [p.get("_elara_evasion") == true, p.get("_elara_focus") == true, p.get("_elara_double") == true]
 
 
-## Silah ikonları (kaster: her silahın icon_sprite'ı - Yay'da AnimatedSprite2D; uzak: _weapon_icons Sprite2D'leri).
 static func icons(p: Node) -> Array:
 	var out: Array = []
 	if "owned_weapon_nodes" in p:
@@ -173,7 +146,6 @@ static func icons(p: Node) -> Array:
 	return out
 
 
-## İkonun ya da karakterin o an çizdiği doku (AnimatedSprite2D'de geçerli kare).
 static func current_texture(n: Node) -> Texture2D:
 	if n is Sprite2D:
 		return (n as Sprite2D).texture
@@ -184,7 +156,6 @@ static func current_texture(n: Node) -> Texture2D:
 	return null
 
 
-## Dokunun dolu bölgesi (silah ikonlarında 250 px tuvalin içindeki silah) - parantez kutusu ve parıltı yarıçapı için.
 static func used_rect(t: Texture2D) -> Rect2:
 	var key: RID = t.get_rid()
 	if not _used_cache.has(key):
@@ -199,8 +170,6 @@ static func used_rect(t: Texture2D) -> Rect2:
 	return _used_cache[key]
 
 
-## İkiz/parıltı için kenar paylı (dış kenar ikonun dışına taşar) mip zincirli kopya - enchant_weapon_glow.gd _build_coverage ile aynı fikir,
-## ama renkler korunur (ikizin açık/koyu tonları ikonun parlaklığından gelir).
 static func padded(t: Texture2D, px: int, py: int) -> Texture2D:
 	var key: String = "%s|%d|%d" % [t.get_rid(), px, py]
 	if not _pad_cache.has(key):
@@ -218,7 +187,6 @@ static func padded(t: Texture2D, px: int, py: int) -> Texture2D:
 	return _pad_cache[key]
 
 
-## Mermi kipi: 2 = Çift Tetik'in ikinci tetiği (ikizden), 1 = E açık (kehribar), 0 = normal. weapon.gd _fire_at çağırır.
 static func projectile_mode(weapon: Node, echo_shot: bool) -> int:
 	if echo_shot:
 		return 2
@@ -228,8 +196,6 @@ static func projectile_mode(weapon: Node, echo_shot: bool) -> int:
 	return 0
 
 
-## Mermiye Elara görünümü: namlu parıltısı + incelen iz (1 kehribar, 2 turkuaz); 2'de mermi sprite'ları turkuaz ikiz silüeti olur.
-## Kaster (weapon.gd _fire_at) ve uzak kopya (EnchantFx.apply_projectile_look, look["elara"]) aynı fonksiyon.
 static func style_projectile(proj: Node2D, mode: int) -> void:
 	if proj == null or mode <= 0 or not proj.is_inside_tree():
 		return
@@ -249,9 +215,6 @@ static func style_projectile(proj: Node2D, mode: int) -> void:
 				(c as CanvasItem).material = make_material(0, 1.0)
 
 
-## ============================================================== sayfa oynatıcı
-## Yatay şerit sayfa (hframes) 16 fps; sıra: [[ad, döngü mü], ...]. Döngüsüz son sayfa bitince kendini siler. finish(): çıkış sayfasına
-## geçer (on_wrap: döngü başa dönünce - R ikiz okları açı sıçramasın diye).
 class SheetAnim extends Sprite2D:
 	var _seq: Array = []
 	var _loop := false
@@ -315,7 +278,6 @@ class SheetAnim extends Sprite2D:
 			frame = _frame
 
 
-## Karaktere bağlı sayfa (Driver'ın çocuğu, karakterle birlikte gider).
 static func char_anim(driver: Node2D, anim: Node2D, seq: Array, z: int, delay_frames: int = 0) -> SheetAnim:
 	var a := SheetAnim.new()
 	a.z_index = z
@@ -326,7 +288,6 @@ static func char_anim(driver: Node2D, anim: Node2D, seq: Array, z: int, delay_fr
 	return a.setup(seq, delay_frames)
 
 
-## Dünyada sabit sayfa (top_level - karakter yürüse de kullanıldığı yerde kalır).
 static func world_anim(driver: Node2D, anim: Node2D, seq: Array, z: int, flip: bool) -> SheetAnim:
 	var a := SheetAnim.new()
 	a.top_level = true
@@ -339,10 +300,6 @@ static func world_anim(driver: Node2D, anim: Node2D, seq: Array, z: int, flip: b
 	return a.setup(seq, 0)
 
 
-## Sprite'ın TABAN ölçeği (vuruş sıkışması gibi geçici ölçek oynamaları efekti titretmesin): kaster char_base_anim_scale, uzak _base_anim_scale.
-## Gece ışığı (madde 744): E kehribar halkası / R turkuaz rüzgârı. İç sınıf düğümleri (SheetAnim) night_glow_catalog.gd'nin betik
-## yolu eşlemesine düşmez -> ışık burada doğrudan takılır; düğümün çocuğu olduğu için onunla söner/silinir. Driver kasterde ve uzak
-## kopyada aynı kenardan çalışır -> iki ekranda da. Q (Sıvışma) BİLEREK ışıksız: rüzgâr/ardıl görüntü, gizlilik ailesi.
 const NightGlowScript := preload("res://scripts/night_glow.gd")
 
 static func attach_glow(n: Node2D, col: Color) -> void:
@@ -361,8 +318,6 @@ static func _base_scale(p: Node, anim: Node2D) -> Vector2:
 	return anim.scale.abs()
 
 
-## Oyuncu fizik interpolasyonlu çizilir (physics_interp.gd): dünyada serbest (top_level) Elara görselleri ham konuma değil EKRANDA çizilen
-## konuma otursun diye eklenen fark (yoksa koşarken 60 Hz'de 1-2 px önde/geride titrer).
 static func vis_delta(p: Node) -> Vector2:
 	if not (p is Node2D):
 		return Vector2.ZERO
@@ -373,7 +328,6 @@ static func _owner_scale(p: Node) -> Vector2:
 	return (p as Node2D).global_transform.get_scale().abs() if p is Node2D else Vector2.ONE
 
 
-## ============================================================== Driver (kaster + uzak kopya)
 class Driver extends Node2D:
 	var _q := false
 	var _e := false
@@ -442,7 +396,6 @@ class Driver extends Node2D:
 		if _e or _r or _wfx_any:
 			_update_weapons(p)
 
-	## ---------------------------------------------------------- Q
 	func _q_start(anim: AnimatedSprite2D) -> void:
 		ElaraFx.world_anim(self, anim, [["q_cast", false]], -1, _facing_left(anim))
 		_ghost_t = 0.0
@@ -474,14 +427,12 @@ class Driver extends Node2D:
 	func _q_tick(delta: float, anim: AnimatedSprite2D) -> void:
 		var moving: bool = _vel.length() > ElaraFx.MOVE_SPEED_MIN
 		var wpx: float = ElaraFx._base_scale(get_parent(), anim).x * ElaraFx._owner_scale(get_parent()).x
-		## Ardıl görüntüler (yalnız hareket ederken)
 		_ghost_t -= delta
 		if moving and _ghost_t <= 0.0:
 			_ghost_t = ElaraFx.GHOST_INTERVAL
 			var g := Ghost.new()
 			add_child(g)
 			g.copy_from(anim, ElaraFx.vis_delta(get_parent()))
-		## Bacak/bel rüzgâr çizgileri
 		_streak_t += delta
 		if _streak_t >= 1.0 / ElaraFx.FPS:
 			_streak_t = fmod(_streak_t, 1.0 / ElaraFx.FPS)
@@ -491,7 +442,6 @@ class Driver extends Node2D:
 		_streaks.center = anim.global_position + ElaraFx.vis_delta(get_parent())
 		_streaks.px = wpx
 		_streaks.refresh()
-		## Yaratığın içinden geçerken siluete turkuaz rüzgâr kabuğu (0,1 sn'de bir aday sorgusu)
 		_shell_t -= delta
 		if _shell_t <= 0.0:
 			_shell_t = 0.1
@@ -514,7 +464,6 @@ class Driver extends Node2D:
 				return true
 		return false
 
-	## ---------------------------------------------------------- silahlar
 	func _update_weapons(p: Node) -> void:
 		var list: Array = ElaraFx.icons(p)
 		var vd: Vector2 = ElaraFx.vis_delta(p)
@@ -533,11 +482,8 @@ class Driver extends Node2D:
 		_wfx_any = any
 
 
-## Q bacak/bel rüzgâr çizgileri: koşu yönünün tersine, eksene hizalı 1 piksellik çizgiler (kuyruk yarısı seyrek), 3 sıra, 16 fps titreşim.
-## FPS (2026-10-16): eskiden her karede ~40 draw_rect. Artık eksen (yatay/dikey) x faz (step % 3) için 6 doku BİR KEZ pişirilir; tek Sprite2D
-## (1 doku pikseli = 1 sanat pikseli, yön tersine dönünce flip). Eski dikey kayma 11,2/5,2/-5,8 en yakın piksele yuvarlandı (<0,2 piksel).
 class Streaks extends Sprite2D:
-	static var _baked: Array = [] ## [eksen 0 yatay / 1 dikey][faz 0..2] -> [Texture2D, offset]
+	static var _baked: Array = []
 	var on := false
 	var dir := Vector2.RIGHT
 	var center := Vector2.ZERO
@@ -551,11 +497,10 @@ class Streaks extends Sprite2D:
 		texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 		visible = false
 
-	## Doku: geri yönü -x (yatay) / -y (dikey) kabul edilir; zıt yön flip ile.
 	static func _bake(horiz: bool, step_phase: int) -> Array:
 		var rows: Array = [[11.2, 16, 0], [5.2, 12, 3], [-5.8, 9, 5]] if horiz else [[-6.0, 12, 0], [0.0, 9, 3], [6.0, 12, 5]]
 		var u0: float = 7.0 if horiz else 18.0
-		var pts: Array = [] ## [Vector2i hücre, Color]
+		var pts: Array = []
 		for r in rows:
 			var ph: int = (step_phase + int(r[2])) % 3
 			if ph == 2:
@@ -590,7 +535,6 @@ class Streaks extends Sprite2D:
 				_baked.append(per)
 		return _baked[0 if horiz else 1][phase]
 
-	## Driver her kare çağırır (on/dir/center/px/step ayarlandıktan sonra).
 	func refresh() -> void:
 		visible = on
 		if not on:
@@ -600,9 +544,8 @@ class Streaks extends Sprite2D:
 		var tex: Texture2D = e[0]
 		var off: Vector2 = e[1]
 		flip_h = horiz and dir.x < 0.0
-		flip_v = (not horiz) and dir.y < 0.0 ## taban: geri = -y (aşağı koşarken); yukarı koşarken geri = +y
+		flip_v = (not horiz) and dir.y < 0.0
 		texture = tex
-		## merkezsiz Sprite2D'de flip dokuyu kendi kutusunda aynalar: kutuyu origin'in öbür yanına taşı
 		var o := off
 		if flip_h:
 			o.x = -(off.x + float(tex.get_width()))
@@ -613,7 +556,6 @@ class Streaks extends Sprite2D:
 		scale = Vector2(px, px)
 
 
-## Q ardıl görüntüsü: karakterin o anki karesi, dünyada sabit, turkuaz silüet; 4 karede Bayer ile seyrelip söner.
 class Ghost extends Sprite2D:
 	var _t := 0.0
 	var _mat: ShaderMaterial
@@ -642,13 +584,10 @@ class Ghost extends Sprite2D:
 		_mat.set_shader_parameter("level", ElaraFx.GHOST_LEVELS[i])
 
 
-## ============================================================== silah ikonu (E parantez + parıltı, R turkuaz ikiz)
-## İkonun çocuğu (enchant_weapon_glow.gd ile aynı yerleşim: ikonla döner/aynalanır/gizlenir). Parantezler dünya uzayında, eksene hizalı
-## (prototipteki gibi) - bu düğüm top_level, ikiz ve parıltı ise ikonun çocuğu olan iki Sprite2D.
 class WeaponFx extends Node2D:
 	const ECHO_LEVELS_IN: Array[float] = [0.3, 0.6, 0.85]
 	const ECHO_LEVELS_OUT: Array[float] = [0.6, 0.35, 0.15]
-	const ECHO_DELAY := 4.0 / ElaraFx.FPS ## ikizler çapraz okların yörüngeye indiği an belirir (prototip SPLIT)
+	const ECHO_DELAY := 4.0 / ElaraFx.FPS
 	var _icon: Node2D = null
 	var _slot := 0
 	var _focus := false
@@ -667,7 +606,6 @@ class WeaponFx extends Node2D:
 		z_index = 3
 		global_transform = Transform2D.IDENTITY
 
-	## Driver her kare çağırır; dönüş: hâlâ bir şey gösteriyor mu (göstermiyorsa kendini siler).
 	func update_state(focus: bool, echo: bool, slot: int, vis_delta: Vector2 = Vector2.ZERO) -> bool:
 		var dt: float = get_process_delta_time()
 		_slot = slot
@@ -685,8 +623,7 @@ class WeaponFx extends Node2D:
 		if tex_now != _src:
 			_rebuild(tex_now)
 		_rect = _world_rect()
-		_rect.position += vis_delta ## parantez/parıltı ikonun EKRANDA çizildiği yere
-		## İkiz (R)
+		_rect.position += vis_delta
 		if _echo:
 			_echo.visible = _echo_level > 0.0 and _icon.visible
 			if _echo.visible:
@@ -694,7 +631,6 @@ class WeaponFx extends Node2D:
 				_echo.position = _icon.get_global_transform().affine_inverse().basis_xform(ElaraFx.ECHO_OFFSET)
 				_echo.flip_h = bool(_icon.get("flip_h"))
 				_echo.flip_v = bool(_icon.get("flip_v"))
-		## Parıltı (E): kilitten sonra 8 karede bir, silahlar 2 kare arayla sırayla
 		var sweep := -1.0
 		if _focus and _focus_t > 8.0 / ElaraFx.FPS:
 			var g: float = fmod(_focus_t * ElaraFx.FPS - 8.0 - float(_slot) * 2.0 + 80.0, 8.0)
@@ -720,7 +656,7 @@ class WeaponFx extends Node2D:
 				return 0.0
 			var k: int = int((_echo_t - ECHO_DELAY) * ElaraFx.FPS)
 			return ECHO_LEVELS_IN[mini(k, ECHO_LEVELS_IN.size() - 1)]
-		if _echo_level <= 0.0: ## hiç görünmedi ya da söndü
+		if _echo_level <= 0.0:
 			return 0.0
 		var i: int = int(_echo_t * ElaraFx.FPS)
 		return ECHO_LEVELS_OUT[i] if i < ECHO_LEVELS_OUT.size() else 0.0
@@ -752,7 +688,6 @@ class WeaponFx extends Node2D:
 		_icon.add_child(s)
 		return s
 
-	## İkonun dolu bölgesinin dünya uzayındaki eksene hizalı kutusu.
 	func _world_rect() -> Rect2:
 		if _src == null:
 			return Rect2(_icon.global_position, Vector2.ZERO)
@@ -765,7 +700,6 @@ class WeaponFx extends Node2D:
 			r = r.expand(xf * c)
 		return r
 
-	## E başlangıcı: köşe parantezleri ikonun üstüne kapanır (6 kare), krem kilit, kehribar sönüş - prototip box_brackets.
 	func _draw() -> void:
 		if not _focus or not _icon.visible:
 			return
@@ -806,15 +740,10 @@ class WeaponFx extends Node2D:
 		queue_free()
 
 
-## ============================================================== mermi izi + namlu parıltısı
-## İncelen iz: merminin arkasında (show_behind_parent), dünya uzayında, 13 birim; kat kat ton (kontur -> parlak çekirdek).
-## FPS (2026-10-16): eskiden her mermi her karede 4 çokgen çiziyordu (40 mermi = +3,2 ms). Artık palete/boya göre BİR KEZ pişirilen tek doku
-## (tam boy üçgen, baş sağ kenarda) + tek Sprite2D: kare başına sadece konum/açı/x-ölçeği (iz boyu kısalırken doku boyuna ölçeklenir).
 class Trail extends Sprite2D:
-	const TEXELS := 6.0 ## dünya birimi başına doku pikseli
+	const TEXELS := 6.0
 	static var _baked: Dictionary = {}
 	var pal: Array[Color] = []
-	## Uzunluk / kalınlık (Elara sanat pikseli). Büyücü pasifinin güçlendirilmiş mermisi (BuyucuFx.style_surge_projectile) daha uzun/kalın kullanır.
 	var len_px := 13.0
 	var width_px := 2.2
 	var _start := Vector2.INF
@@ -822,12 +751,9 @@ class Trail extends Sprite2D:
 	var _dir := Vector2.RIGHT
 	var _len_world := 0.0
 	var _tex_w := 1
-	## Mermi fizik interpolasyonlu (projectile.gd opt_in) ve _physics_process'te ilerler: iz başı ham konumda kalırsa mermiden bir adım
-	## önde görünür -> son iki fizik adımı tutulur, çizimde interpolasyon kesriyle ara konum alınır (physics_interp.gd visual_position fikri).
 	var _prev := Vector2.INF
 	var _cur := Vector2.INF
 
-	## Tam boy iz dokusu (baş sağda, orta çizgi dokunun ortasında). İç içe 4 üçgen: en içteki kaplayan katman rengi kazanır.
 	static func baked_texture(p_pal: Array[Color], p_len_px: float, p_width_px: float) -> Texture2D:
 		var key := "%s|%s|%s%s%s%s" % [p_len_px, p_width_px, p_pal[1].to_html(), p_pal[2].to_html(), p_pal[3].to_html(), p_pal[4].to_html()]
 		if _baked.has(key):
@@ -838,7 +764,7 @@ class Trail extends Sprite2D:
 		var half: int = int(ceil(hws[0] * TEXELS)) + 1
 		var img := Image.create(tw, half * 2, false, Image.FORMAT_RGBA8)
 		for x in range(tw):
-			var t: float = (float(x) + 0.5) / float(tw) ## 0 kuyruk ucu ... 1 baş
+			var t: float = (float(x) + 0.5) / float(tw)
 			for y in range(half * 2):
 				var dy: float = absf(float(y) + 0.5 - float(half)) / TEXELS
 				var col := Color(0.0, 0.0, 0.0, 0.0)
@@ -853,7 +779,7 @@ class Trail extends Sprite2D:
 	func _ready() -> void:
 		top_level = true
 		show_behind_parent = true
-		physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF ## konumu _process'te biz yazıyoruz
+		physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
 		centered = false
 		texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
 		texture = baked_texture(pal, len_px, width_px)
@@ -888,8 +814,6 @@ class Trail extends Sprite2D:
 		scale = Vector2(L / float(_tex_w), 1.0 / TEXELS)
 
 
-## Namlu parıltısı: 2 kare artı (beyaz çekirdek, renkli kollar), dünya pikselinde.
-## FPS (2026-10-16): draw_rect yerine palet başına BİR KEZ pişirilen iki küçük doku (1 doku pikseli = 1 dünya sanat pikseli).
 class Spark extends Sprite2D:
 	static var _baked: Dictionary = {}
 	var pal: Array[Color] = []
@@ -901,7 +825,6 @@ class Spark extends Sprite2D:
 		texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 		scale = Vector2(ElaraFx.PX, ElaraFx.PX)
 
-	## [büyük artı (2 kol), tek nokta]
 	static func baked(p_pal: Array[Color]) -> Array:
 		var key: String = p_pal[3].to_html()
 		if _baked.has(key):

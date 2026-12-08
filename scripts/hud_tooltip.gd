@@ -1,21 +1,15 @@
 extends RefCounted
 
-## HUD İPUCU kiti (2026-10-18, kullanıcı: "mouseu skillerin üstüne gelince açıklamalarını şuanki arayüze uygun olacak şekilde
-## tasarla yeniden"): yetenek panelinin "Kısık Ahşap" levhası (madde 207) + hedef yuvaya inen basamaklı uç + açık yazı.
-## Eski ipucu bej pencereydi (window_tight) - koyu panelin üstünde ayrı bir ekran gibi duruyordu.
-## Kullanım: const HudTooltip := preload("res://scripts/hud_tooltip.gd") ; class_name YOK (hud_theme.gd ile aynı sebep).
-## Ölçüler 3 ekran px = 1 sanat pikseli ızgarasında (MenuKit.T) - levha, kuyu ve uç aynı piksel boyunda.
 
 const HudTheme := preload("res://scripts/hud_theme.gd")
 
-const PX := 3.0 ## 1 sanat pikseli
-const NOTCH_ROWS := 4 ## uç: 4 sanat pikseli boy, 7 genişlik (basamaklı)
-const GAP := 16.0 ## levha alt kenarı ile hedefin üstü arası (ucun ucu ~4 px yukarıda biter)
+const PX := 3.0
+const NOTCH_ROWS := 4
+const GAP := 16.0
 const SCREEN_PAD := 8.0
 const META_NOTCH := &"hud_tip_notch_x"
 
 
-## Koyu levha (yetenek paneli/grup satırlarıyla aynı doku), fareyi yutmaz.
 static func make_panel(min_width: float) -> PanelContainer:
 	var p := PanelContainer.new()
 	p.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -26,7 +20,6 @@ static func make_panel(min_width: float) -> PanelContainer:
 	return p
 
 
-## Koyu kuyu (evrimler / bu oyunda bölümü, ikon yuvası).
 static func well_style(pad_x: float = 12.0, pad_y: float = 9.0) -> StyleBox:
 	return MenuKit._tex_style("hud_inset.png", [4, 4, 4, 4], [pad_x, pad_y, pad_x, pad_y], true, MenuKit.GAME_DIR)
 
@@ -38,7 +31,6 @@ static func make_well(pad_x: float = 12.0, pad_y: float = 9.0) -> PanelContainer
 	return w
 
 
-## Tüm biçim boyutları aynı (kalın metin aksi hâlde tema varsayılanına - 88 px - düşer, bkz. skill_icon.gd eski notu).
 static func make_rich(font_size: int, color: Color, wrap: bool = true) -> RichTextLabel:
 	var r := RichTextLabel.new()
 	r.bbcode_enabled = true
@@ -61,7 +53,6 @@ static func make_label(text: String, font_size: int, color: Color) -> Label:
 	return l
 
 
-## Oyulmuş ayraç: koyu çizgi + altında ışık çizgisi (levhanın üst kenar parlaklığıyla aynı dil).
 static func make_divider() -> Control:
 	var box := VBoxContainer.new()
 	box.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -79,7 +70,6 @@ static func make_divider() -> Control:
 	return box
 
 
-## Tuş kapağı: HUD mini düğme levhası + tuş harfi.
 static func make_keycap(text: String) -> PanelContainer:
 	var k := PanelContainer.new()
 	k.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -92,7 +82,6 @@ static func make_keycap(text: String) -> PanelContainer:
 	return k
 
 
-## Tür etiketi (ULTİ / TEMEL / PASİF): menü kitinin renkli etiket dokuları (karakter seçimindeki yetenek satırlarıyla aynı).
 static func make_tag(kind: String) -> PanelContainer:
 	var k: String = kind.to_upper()
 	var style: String = "tag_ulti" if k.begins_with("ULT") else ("tag_pasif" if k.begins_with("PAS") or k.begins_with("RUH") else "tag_temel")
@@ -106,7 +95,6 @@ static func make_tag(kind: String) -> PanelContainer:
 	return t
 
 
-## İpucunu hedefin üstüne ortalar, ekrana sığdırır (piksel yazı bulanmasın diye tam piksele yuvarlı) ve ucu hedefin ortasına çevirir.
 static func place_above(tip: Control, target: Control) -> void:
 	if not (is_instance_valid(tip) and is_instance_valid(target)):
 		return
@@ -123,15 +111,12 @@ static func place_above(tip: Control, target: Control) -> void:
 		tip.queue_redraw()
 
 
-## Basamaklı uç: levhanın alt konturunu açıp aşağı iner (koyu kenar dolgusu RIM_LO + dış hat OUTLINE, 3 px piksel).
 static func _draw_notch(tip: Control) -> void:
 	if not tip.has_meta(META_NOTCH):
 		return
 	var cx: float = float(tip.get_meta(META_NOTCH))
-	var y0: float = tip.size.y - PX ## levhanın en alt (kontur) satırı
+	var y0: float = tip.size.y - PX
 	var x0: float = roundf(cx - PX * 0.5)
-	## Satır 0 = levhanın kontur satırı (ağız açılır); satır r'de dolgu yarı genişliği NOTCH_ROWS-1-r, kontur ±(NOTCH_ROWS-r)
-	## -> 1:1 basamaklı köşegen, en altta tek kontur pikseli.
 	for r in NOTCH_ROWS:
 		var half: int = NOTCH_ROWS - 1 - r
 		tip.draw_rect(Rect2(x0 - half * PX, y0 + r * PX, (2 * half + 1) * PX, PX), HudTheme.RIM_LO)

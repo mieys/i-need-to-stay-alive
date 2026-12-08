@@ -12,6 +12,24 @@
       "runtimeExecutable": "python",
       "runtimeArgs": ["tools/fragman/editor_server.py", "--no-browser", "--port", "8790"],
       "port": 8790
+    },
+    {
+      "name": "repo-static",
+      "runtimeExecutable": "python",
+      "runtimeArgs": ["tools/ruh_agaci_sunucu.py", "8771"],
+      "port": 8771
+    },
+    {
+      "name": "proto-20261208",
+      "runtimeExecutable": "python",
+      "runtimeArgs": ["-m", "http.server", "8781", "--bind", "127.0.0.1", "--directory", "tools/proto_20261208"],
+      "port": 8781
+    },
+    {
+      "name": "asa-ucu",
+      "runtimeExecutable": "python",
+      "runtimeArgs": ["-m", "http.server", "8786", "--bind", "127.0.0.1", "--directory", "tools/proto_20261208/asa_ucu"],
+      "port": 8786
     }
   ]
 }

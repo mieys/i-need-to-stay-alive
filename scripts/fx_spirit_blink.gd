@@ -1,15 +1,5 @@
 extends Node2D
 
-## Ruhani Yetenek ışınlanma efekti - DÜNYA konumunda tek seferlik (top_level). player.gd _spirit_blink_fx() yerelde doğurur,
-## network_manager.gd "spirit_blink" dalı uzakta (caster = kukla).
-##  kind "streak" (Taktiksel): prototip "A Ruh Işığı" (madde 730, kullanıcı seçimi 2026-11-16, madde 734) - eski ince
-##  çizgiler + nokta serpintisi + kesikli halkalar silindi:
-##   - kalkış noktasında kasterin turkuaz silüeti kalır ve hedefe doğru hafifçe kayarak söner
-##   - yolun %25/%50/%75'inde üç soluk hayalet silüet (hedefe yakın olan daha belirgin), sırayla söner
-##   - gövde hizasında iki ucu sivrilen yumuşak ışık bandı; kuyruğu kalkıştan hedefe doğru çekilir
-##   - varışta ayakta genişleyen turkuaz yer halkası + karakterin üstünde kısa krem parlama (silüet)
-##  Silüetler kasterin ŞU ANKİ karesinden (spirit_fx_util.make_ghost, düz renk shader'ı); caster yoksa yalnız bant + halka.
-## Konumlar oyuncu kökleri (global_position); ayak = kök + (0, 15) dünya.
 
 const U := preload("res://scripts/spirit_fx_util.gd")
 const RING_TEX := preload("res://assets/fx/ruhani/ring_ground.png")
@@ -21,9 +11,9 @@ var kind: String = "streak"
 var from_pos: Vector2 = Vector2.ZERO
 var to_pos: Vector2 = Vector2.ZERO
 var _t: float = 0.0
-var _off: Vector2 = Vector2.ZERO ## kök -> karakter sprite'ı
+var _off: Vector2 = Vector2.ZERO
 var _dep: Sprite2D = null
-var _path: Array = [] ## [Sprite2D, u, alfa]
+var _path: Array = []
 var _flash: Sprite2D = null
 
 

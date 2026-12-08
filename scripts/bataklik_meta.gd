@@ -1,11 +1,8 @@
 extends RefCounted
 
-## KARA BATAKLIK haritasının çalışma anı verisi - tools/bataklik/gen_bataklik.py --write ÜRETİR (elle düzenleme; üreteç ezer).
-## Koordinatlar dünya pikseli (Harita (0,0)'da). Oyun alanı hücre Rect2i(32, 20, 214, 214).
 
 const PLAY_CELLS := Rect2i(32, 20, 214, 214)
 const SPAWN := Vector2(3336, 2984)
-## Işıklar: [tür, dünya konumu] (meşale alevi, cadı kulübesi feneri, kazan)
 const LIGHTS := [
 	["cadi_kulubesi", Vector2(1128.0, 840.5)],
 	["kazan_2", Vector2(1031.5, 930.3)],
@@ -15,7 +12,6 @@ const LIGHTS := [
 	["kucuk_mesale", Vector2(871.5, 3372.0)],
 	["kucuk_mesale", Vector2(2999.5, 1820.0)],
 ]
-## Ateş böceği alanları (gece): [merkez, yarıçap] - göl kıyıları, gölcükler, sazlık
 const FIREFLY_ZONES := [
 	[Vector2(3339.7, 418.1), 82.4],
 	[Vector2(3207.2, 641.3), 82.4],

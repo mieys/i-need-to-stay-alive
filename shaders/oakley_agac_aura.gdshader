@@ -1,28 +1,18 @@
 shader_type canvas_item;
 
-// OAKLEY R "HAYAT AĞACI" GÖLGE ALANI - YAPRAK HALKASI (madde 704; kullanıcı seçimi prototip B, madde 698).
-// Eski alan 169 x 84,5'te çizili dokuların x2,07 büyütülmesiydi (düz sarı elips + kalın basamaklı kenar + kalın ışık çizgileri).
-// Artık her şey 1 dünya pikseli ızgarasında BURADA çizilir, Kadim Gövde (x1,25) dahil her boyda keskin:
-//   zemin katmanı : kenarda yumuşak düz alfa BANTLI halka (titreşim/parazit YOK - kullanıcı kuralı) + tüm yaprak gölgeleri + arka yarı yaprakları
-//   ön katman     : ön yarı (güney) yaprakları - karakterlerin üstünde
-//   halka         : açılış darbesi (eski halka.png ile aynı kural, iki elips çizgisi, 14 fps kare)
-// Yaprak i: alanın kenarında yavaşça döner (OMEGA), havada salınır (yükseklik 4-10 px), 2 karede ters döner, ~3,2 sn'de bir 5x5 pırıltı.
-// Hangi katman olduğu dörtgenin 1x1 dokusunun kırmızısında (0 zemin, 0,5 ön, 1 halka) - oakley_tree.gd _layer_texture.
-// Koordinatlar ağacın (tam sayıya yuvarlanmış) merkezine göre, piksel (x, y) = [x, x+1).
-
-uniform sampler2D leaf_tex : filter_nearest; // 8 x 18: 3 yaprak çeşidi, 8x6 hücre, alta hizalı (oakley_tree.gd LEAF_ROWS)
-uniform vec2 origin;  // dörtgenin sol üstü (ağaç merkezine göre)
-uniform vec2 size;    // dörtgen boyu (dünya px)
-uniform float rx = 350.0; // alan yarıçapları (Kadim Gövde çarpanı dahil)
+uniform sampler2D leaf_tex : filter_nearest;
+uniform vec2 origin;
+uniform vec2 size;
+uniform float rx = 350.0;
 uniform float ry = 175.0;
-uniform float t = 0.0;    // ağacın açılışından beri (sn)
-uniform float za = 0.0;   // alan alfası (0..1, bantlı)
-uniform float ring_f = -1.0; // açılış halkası karesi (0..5)
+uniform float t = 0.0;
+uniform float za = 0.0;
+uniform float ring_f = -1.0;
 
 const float N = 60.0;
 const float SLOT = 6.28318530718 / 60.0;
-const float OMEGA = 0.1122; // rad/sn (prototipte 2,8 sn'de 3 yuva)
-const float CYCLE = 2.8;    // salınım / dönme temposu (prototip döngüsü)
+const float OMEGA = 0.1122;
+const float CYCLE = 2.8;
 const vec3 BAND_C = vec3(226.0, 250.0, 170.0) / 255.0;
 const vec3 SHADOW = vec3(28.0, 48.0, 22.0) / 255.0;
 const vec3 RING_C = vec3(255.0, 248.0, 214.0) / 255.0;
@@ -54,7 +44,6 @@ vec4 ground_band(vec2 px) {
 }
 
 vec4 leaves(vec2 px, bool front, vec4 col) {
-	// pikselin ~9 px altındaki nokta yaprağın yer noktasına yakın: oradan en yakın yuvayı bul, komşularıyla birlikte dene
 	vec2 q = vec2((px.x + 0.5) / rx, (px.y + 9.5) / ry);
 	float rq = length(q);
 	if (rq < 0.86 || rq > 1.08) {
@@ -68,7 +57,6 @@ vec4 leaves(vec2 px, bool front, vec4 col) {
 		float rr = v == 0 ? 0.985 : (v == 1 ? 0.955 : 1.0);
 		vec2 g = floor(vec2(rx * rr * cos(th), ry * rr * sin(th)) + 0.5);
 		bool is_front = sin(th) >= 0.0;
-		// gölge: zemin katmanında, iki yarının yaprakları için de (yerdedir)
 		if (!front && px.y == g.y) {
 			float sw = v == 0 ? 6.0 : (v == 1 ? 7.0 : 4.0);
 			float x0 = g.x - floor(sw * 0.5);
@@ -89,7 +77,6 @@ vec4 leaves(vec2 px, bool front, vec4 col) {
 				col = over(col, tx.rgb, za);
 			}
 		}
-		// pırıltı: her yaprak ~3,2 sn'de bir 0,24 sn; kol boyu 1 -> 2 -> 1 (tam yıldız, tek sönük piksel yok)
 		float gp = fract(t / 3.2 + fi * 0.618);
 		if (gp < 0.075) {
 			vec2 dd = px - vec2(g.x, g.y - h - 9.0);

@@ -1,38 +1,32 @@
 extends Node2D
 
-## ELİT yaratığın başının üstündeki can + kalkan barı (kullanıcı isteği 2026-10-11: "elit düşmanların üstünde can ve kalkan barı görünsün, tıpkı
-## oyuncuların üstündeki gibi ama biraz daha boss can barına benzer olsun ve canı yeşil yerine kırmızı"). Oyuncunun barıyla aynı boy/konum sınıfı
-## (overhead_bar.gd; üstte kalkan şeridi, altta can), ama boss barının (boss_bar_top.gd / boss_bar_art.gd) demir plaka + bantlı kırmızı can +
-## mavi kalkan + %10 dilimleri + "son hasar izi" + solda elit yıldızıyla çizilir. Her zaman görünür (elit hasar almasa da). Çubuk sayıları yok.
-## enemy.gd make_elite() ekler (host ve istemci aynı fonksiyondan geçer); değerleri her karede yaratıktan okur (health / item_shield_hp - istemcide de güncel).
-## 1 sanat pikseli = 1 yerel birim (kamera zoom 2 -> 2 ekran px), boss üstü kafatası plakasıyla aynı ölçek.
 
 const ArtScript: GDScript = preload("res://scripts/boss_bar_art.gd")
 
 const BAR_W := 40
 const HP_H := 5
 const SH_H := 3
-const PAD := 2        ## plaka kenarı (1 koyu anahat + 1 demir)
+const PAD := 2
 const PixelDraw := preload("res://scripts/pixel_draw.gd")
 const StarScript := preload("res://scripts/elite_star.gd")
-const STAR_PX := 11   ## elit yıldızı (9 texel x PixelDraw.TEXEL) - barın solunda
-const PLATE_X := 9    ## plakanın sol kenarı (yıldızın sağında, yıldız plakaya biner)
+const STAR_PX := 11
+const PLATE_X := 9
 const TRAIL_DELAY := 0.35
-const TRAIL_SPEED := 0.9 ## oran/sn
+const TRAIL_SPEED := 0.9
 
 var _enemy: Node = null
-var bottom_y: float = -60.0 ## plakanın ALT kenarı (yaratık köküne göre yerel y)
+var bottom_y: float = -60.0
 var _hp: float = 1.0
 var _sh: float = 0.0
 var _has_shield: bool = false
 var _trail: float = 1.0
 var _trail_hold: float = 0.0
 
-const UiHideScript := preload("res://scripts/ui_hide.gd") ## F3 arayüzü gizle (madde 612): elit çubuğu + yıldızı da kapanır (`visibility_layer`)
+const UiHideScript := preload("res://scripts/ui_hide.gd")
 
 
 func _ready() -> void:
-	pass ## F3 arayüz gizliyken de görünür kalır (kullanıcı isteği 2026-11-14): mark_world YOK
+	pass
 
 
 func setup(enemy: Node, bottom: float) -> void:
@@ -81,7 +75,6 @@ func _draw() -> void:
 	var total_w: int = PLATE_X + plate_w
 	var o := Vector2(-roundf(float(total_w) * 0.5), roundf(bottom_y) - float(plate_h))
 	var s := 1.0
-	# plaka: koyu anahat + demir gövde + üst parlak çizgi + köşelerde altın çivi
 	ArtScript.rrect(self, o, s, PLATE_X, 0, plate_w, plate_h, ArtScript.OUT2)
 	ArtScript.rrect(self, o, s, PLATE_X + 1, 1, plate_w - 2, plate_h - 2, ArtScript.IRON_D)
 	ArtScript.r(self, o, s, PLATE_X + 2, 1, plate_w - 4, 1, ArtScript.IRON_L)
@@ -93,5 +86,4 @@ func _draw() -> void:
 	ArtScript.hp_bar_trail(self, o, s, bx, y, BAR_W, HP_H, _hp, _trail)
 	ArtScript.r(self, o, s, PLATE_X + 1, plate_h - 2, 1, 1, ArtScript.GOLD)
 	ArtScript.r(self, o, s, PLATE_X + plate_w - 2, plate_h - 2, 1, 1, ArtScript.GOLD)
-	# elit yıldızı (plakanın solunda, dikeyde ortalı) - eski kafatasının yeri
 	PixelDraw.art(self, o + Vector2(float(STAR_PX) * 0.5 - 1.0, float(plate_h) * 0.5), StarScript.STAR, StarScript.PALETTE)

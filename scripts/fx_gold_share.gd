@@ -1,15 +1,11 @@
 extends Node2D
 
-## Boss altını paylaşıldığında toplanma noktasından HER oyuncuya doğru uçan pixel-art altın (kullanıcı isteği,
-## 2026-09-21: "herkesin payı kendisine doğru uçar"). Tamamen kozmetik: altın host'ta zaten verildi
-## (bkz. network_manager.gd host_share_boss_gold), bu efekt _rpc_gold_share_fx ile HER istemcide kendi kopyasını doğurur.
-## Hedef hareketli bir düğüm (yerel oyuncu ya da uzak kukla) - her karede güncel konumuna doğru uçar.
 
 const PixelDraw := preload("res://scripts/pixel_draw.gd")
 
 const FLIGHT_TIME := 0.62
 const ARC_HEIGHT := 46.0
-const STAGGER := 0.07 ## her ek oyuncu için başlangıç gecikmesi (paylar art arda saçılsın)
+const STAGGER := 0.07
 const TRAIL_LEN := 6
 
 const COIN := [
@@ -32,7 +28,7 @@ var _t: float = 0.0
 var _pos: Vector2 = Vector2.ZERO
 var _last_target_pos: Vector2 = Vector2.ZERO
 var _trail: Array = []
-var _lateral: float = 1.0 ## yayın hangi yana bombeli olacağı (her payda farklı)
+var _lateral: float = 1.0
 
 
 func setup(from_pos: Vector2, target: Node2D, index: int, is_local: bool) -> void:
@@ -58,7 +54,7 @@ func _process(delta: float) -> void:
 	if _t < _delay:
 		return
 	if _target != null and is_instance_valid(_target):
-		_last_target_pos = _target.global_position + Vector2(0.0, -14.0) ## gövdenin ortası
+		_last_target_pos = _target.global_position + Vector2(0.0, -14.0)
 	var k: float = clampf((_t - _delay) / FLIGHT_TIME, 0.0, 1.0)
 	var eased: float = k * k * (3.0 - 2.0 * k)
 	var dir: Vector2 = (_last_target_pos - _from)
@@ -82,7 +78,6 @@ func _arrive() -> void:
 	queue_free()
 
 
-## Yalnızca payı alan oyuncunun kendi ekranında (herkes herkesinkini duymasın) altın toplama sesi.
 func _play_pickup_sound() -> void:
 	var stream: AudioStream = load("res://assets/audio/gold_pickup.mp3") as AudioStream
 	if stream == null or get_tree().current_scene == null:
@@ -100,7 +95,6 @@ func _play_pickup_sound() -> void:
 func _draw() -> void:
 	if _t < _delay:
 		return
-	## Kuyruk: eski konumlar küçülerek solar.
 	for i in range(_trail.size()):
 		var f: float = 1.0 - float(i) / float(TRAIL_LEN)
 		var col := Color(1.0, 0.85, 0.3, 0.55 * f)

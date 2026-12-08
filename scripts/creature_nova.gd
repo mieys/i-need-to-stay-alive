@@ -1,46 +1,29 @@
 extends Node2D
 
-## YENİ HAVUZUN ALAN EFEKTLERİ (madde 575, 2026-11-11; bkz. enemy_abilities.gd): yaratığın çevresinde UYARI HALKASI (data.warn sn, kırmızı-turuncu
-## nabız + içe doğru daralan ikinci halka) -> PATLAMA. Patlamada (yalnız yetkili örnek) data.radius içindeki her oyuncu BİR kez vurulur.
-## İstemcide görsel kopya (broadcast_enemy_ability_fx "creature_nova"); uyarı sürerken sahibi donar/sersemler/ölürse iki tarafta da iptal
-## (EnemyAbilities.caster_disabled + _owner_gone, data.src = ağ kimliği).
-## data.style:
-##   "scythe" - Kertenkele Adam 3 "Tırpan Kasırgası": iki çelik hilal yaratığın çevresinde bir tur döner + kıvılcımlar.
-##   "fire"   - Ateş Pelte "Alev Halkası": dışa yayılan alev dilleri halkası + 1,4 sn'de sönen kavrulmuş zemin; isabet yakar ("firenova").
-##   "fuse"   - Bomba Pelte fitili: YALNIZ uyarı (hasarsız); bomba ölürse/dağılırsa söner. Patlama ayrı "blast" ile gelir.
-##   "blast"  - Bomba Pelte patlaması: uyarısız, bombanın KENDİ saldırı sayfasının patlama kareleri (3-9) + sarsıntı.
-##   "howl"   - Gnoll 3 "Kan Uluması": hasarsız, dışa yayılan çift kızıl ses dalgası (sürü öfkesi enemy_abilities.gd'de).
-##   "ember"  - İblis 2 "Kor Yağmuru" (madde 597): düğüm İNİŞ noktasında (sahibi izlemez, sahibi donsa da iptal olmaz - top havada). Uyarı = uçuş:
-##              yerde daralan halka + büyüyen gölge, data.from (iniş -> atış noktası) üstünden yay çizen kor topu (çocuk düğüm, karakterlerin
-##              üstünde z 11); inişte "fire" gibi alev dilleri + kavrulmuş zemin, isabet yakar ("ember").
-##   "orbs"   - İblis 3 "Alev Küreleri" (madde 597): hasarsız; sahibin çevresinde data.count küre döner, küre i data.first + i x data.gap'te
-##              (yetenek o anda ateş topunu atar) kaybolur. Sahibi donar/ölürse iki tarafta da iptal (istemcide sahip data.src ile izlenir).
-## Çizim: sanat pikseli = TEXEL dünya px ızgarasına oturan kareler (dither yok, düz tonlar); halkalar yer düzleminde (y x GROUND_Y).
 
 const TEXEL := 1.212
-const GROUND_Y := 0.62 ## yer halkası basıklığı (izometrik his; isabet yine dairesel yarıçapla)
+const GROUND_Y := 0.62
 const AbilitiesScript := preload("res://scripts/enemy_abilities.gd")
 const CameraShakeScript := preload("res://scripts/camera_shake.gd")
 const BOMB_SHEET := preload("res://visuals/Yaratıklar/Tüm Yaratıklar/Pelte 1/PNG/Slime1/With_shadow/Slime1_Attack_with_shadow.png")
-const BOMB_FIRST := 3 ## sayfada patlamanın başladığı kare (0-2 fitil kıvılcımı = yaratığın kendi saldırı klibi)
+const BOMB_FIRST := 3
 const BOMB_COLS := 10
 const BOMB_FPS := 14.0
-const BOMB_SCALE := 1.0545 ## enemy_pelte1.tscn Sprite2D ölçeği (patlama gövdeyle aynı pikselde)
+const BOMB_SCALE := 1.0545
 const BOMB_OFFSET := Vector2(0, -5.4)
 
 const BURST_TIME := {"scythe": 0.42, "fire": 0.5, "fuse": 0.0, "blast": 7.0 / BOMB_FPS, "howl": 0.7, "ember": 0.45, "orbs": 0.0}
-const LINGER := {"fire": 1.4, "ember": 1.4} ## patlamadan sonra zeminde kalan iz (sn)
+const LINGER := {"fire": 1.4, "ember": 1.4}
 const WARN_COL := {"scythe": Color8(232, 72, 56), "fire": Color8(255, 132, 40), "fuse": Color8(255, 64, 48), "blast": Color8(255, 64, 48), "howl": Color8(210, 40, 40),
 	"ember": Color8(255, 110, 36), "orbs": Color8(255, 132, 40)}
-## Kor topu / alev küresi tonları (dıştan içe): ateş topu + Ateş Pelte ile aynı aile
 const FIRE_RED := Color8(214, 60, 30)
 const FIRE_ORANGE := Color8(255, 140, 36)
 const FIRE_CORE := Color8(255, 230, 120)
-const EMBER_ARC_MIN := 46.0 ## kor topunun yay tepesi (dünya px; uzak atışta artar)
-const ORB_RADIUS := 19.0 ## kürelerin dönüş yarıçapı (yatay; dikeyde x ORB_FLAT)
+const EMBER_ARC_MIN := 46.0
+const ORB_RADIUS := 19.0
 const ORB_FLAT := 0.5
-const ORB_HEIGHT := -13.0 ## küre yörüngesinin merkezi: iblisin göğsü (sprite ofseti -6 x 1,17)
-const ORB_SPIN := 5.5 ## rad/sn
+const ORB_HEIGHT := -13.0
+const ORB_SPIN := 5.5
 
 var data: Dictionary = {}
 var authoritative: bool = false
@@ -51,12 +34,12 @@ var _style: String = "scythe"
 var _warn: float = 0.6
 var _radius: float = 70.0
 var _t: float = 0.0
-var _burst: float = -1.0 ## patlamadan beri geçen süre (< 0: uyarıda)
+var _burst: float = -1.0
 var _hit_done: bool = false
 var _seed: float = 0.0
 var _bomb: Sprite2D = null
-var _glob: Node2D = null ## "ember": havada uçan kor topu (karakterlerin üstünde çizilsin diye ayrı z'li çocuk)
-var _owner_ref: Node2D = null ## "orbs" istemci kopyası: data.src kuklası (önbellek)
+var _glob: Node2D = null
+var _owner_ref: Node2D = null
 
 
 func _ready() -> void:
@@ -64,12 +47,12 @@ func _ready() -> void:
 	_warn = float(data.get("warn", 0.0))
 	_radius = float(data.get("radius", 70.0))
 	_seed = randf() * TAU
-	z_index = 0 ## zemin (enemy_abilities.gd place_on_ground haritanın hemen arkasına taşır)
+	z_index = 0
 	if _style == "orbs":
-		z_index = 11 ## küreler iblisin önünde (ateş topu gibi)
+		z_index = 11
 	elif _style == "ember":
 		_glob = Node2D.new()
-		_glob.z_index = 11 ## göreli: zemindeki düğümün üstünde, karakterlerin önünde
+		_glob.z_index = 11
 		add_child(_glob)
 		_glob.draw.connect(_draw_glob)
 	var life: float = _warn + float(BURST_TIME.get(_style, 0.5)) + float(LINGER.get(_style, 0.0)) + 0.5
@@ -80,7 +63,6 @@ func _ready() -> void:
 		_start_burst()
 
 
-## Sahip düğüm: host'ta source, istemcide data.src kuklası (bulunursa önbelleğe alınır).
 func _owner_node() -> Node2D:
 	if is_instance_valid(source):
 		return source
@@ -92,12 +74,11 @@ func _owner_node() -> Node2D:
 	return _owner_ref if is_instance_valid(_owner_ref) else null
 
 
-## Fitilin sahibi (bomba) öldü / dağıldı mı? Host: source düğümü; istemci: data.src ağ kimliğiyle kukla.
 func _owner_gone() -> bool:
 	if is_instance_valid(source):
 		return source.get("is_dead") == true
 	if authoritative:
-		return true ## host'ta sahip silinmiş
+		return true
 	var id: int = int(data.get("src", 0))
 	if id > 0:
 		var c: Variant = NetworkManager.find_enemy_by_net_id(id)
@@ -109,13 +90,13 @@ func _process(delta: float) -> void:
 	_t += delta
 	if _burst < 0.0:
 		if _style != "ember" and (AbilitiesScript.caster_disabled(source, data) or ((_style == "fuse" or _style == "orbs") and _owner_gone())):
-			queue_free() ## sahibi uyarıda dondu/sersemledi (ya da bomba öldü): patlama yok
+			queue_free()
 			return
-		if _style == "orbs": ## küreler iblisle birlikte (istemcide kukla data.src ile)
+		if _style == "orbs":
 			var o: Node2D = _owner_node()
 			if o != null:
 				global_position = o.global_position
-		elif is_instance_valid(source) and _style != "fuse" and _style != "ember": ## halka yaratıkla birlikte kalsın (uyarıda kilitli ama itilebilir)
+		elif is_instance_valid(source) and _style != "fuse" and _style != "ember":
 			global_position = source.global_position
 		if _t >= _warn:
 			if _style == "fuse":
@@ -152,10 +133,10 @@ func _hit_time() -> float:
 func _start_burst() -> void:
 	_burst = 0.0
 	if _glob:
-		_glob.visible = false ## kor topu yere indi
+		_glob.visible = false
 	match _style:
 		"scythe", "blast":
-			z_index = 12 ## savrulan bıçak / patlama bulutu karakterlerin üstünde
+			z_index = 12
 		"howl":
 			z_index = 2
 	if _style == "blast":
@@ -178,15 +159,12 @@ func _apply_hit() -> void:
 			AbilitiesScript.deal_special_damage(p, damage, source, kind)
 
 
-# ------------------------------------------------------------------------------------------------ çizim
-## Sanat pikseli karesi (ızgaraya oturtulmuş).
 func _px(p: Vector2, col: Color, size: int = 2) -> void:
 	var s: float = TEXEL * size
 	var q: Vector2 = (p / TEXEL).round() * TEXEL
 	draw_rect(Rect2(q - Vector2(s, s) * 0.5, Vector2(s, s)), col)
 
 
-## Yer düzleminde halka: yarıçap r, n nokta, aralıklı (dash) ya da dolu.
 func _ring(r: float, col: Color, step_px: float = 4.0, dash: bool = false, size: int = 2) -> void:
 	var circ: float = TAU * r
 	var n: int = maxi(int(circ / (step_px * TEXEL)), 8)
@@ -221,10 +199,9 @@ func _draw_warn() -> void:
 	var k: float = clampf(_t / maxf(_warn, 0.01), 0.0, 1.0)
 	var base: Color = WARN_COL.get(_style, Color.RED)
 	var pulse: float = 0.5 + 0.5 * sin(_t * (14.0 if _style == "fuse" else 9.0))
-	## dış halka: sabit, kesikli; iç halka: dışarıdan merkeze daralan dolu halka (ne zaman patlayacağını gösterir)
 	_ring(_radius, Color(base, 0.45 + 0.35 * pulse), 4.0, true)
 	_ring(_radius * (1.0 - k) + 6.0, Color(base, 0.75), 3.0, false)
-	if _style == "fuse": ## fitil: merkezde kırmızı parıltı noktaları
+	if _style == "fuse":
 		for i in range(4):
 			var a: float = _seed + _t * 6.0 + i * TAU / 4.0
 			_px(Vector2(cos(a), sin(a) * GROUND_Y) * 10.0, Color(1.0, 0.85, 0.3, 0.6 + 0.4 * pulse))
@@ -238,8 +215,6 @@ func _draw_scythe() -> void:
 	var steel := Color8(214, 226, 240)
 	var edge := Color8(255, 255, 255)
 	var dark := Color8(70, 86, 120)
-	## iki hilal: her biri ~110 derecelik DOLU kesik - parlak ağız (uçta beyaz), arkasında içe doğru incelen koyu çelik iz bandı.
-	## Örnekleme sanat pikselinden sık (boşluksuz şerit).
 	var span: float = deg_to_rad(110.0)
 	var segs: int = maxi(int(span * r / (TEXEL * 0.8)), 12)
 	for h in range(2):
@@ -248,11 +223,10 @@ func _draw_scythe() -> void:
 			var u: float = float(i) / float(segs - 1)
 			var a: float = a0 - span * u
 			var dir := Vector2(cos(a), sin(a) * GROUND_Y)
-			var band: int = int(round(lerpf(5.0, 1.0, u))) ## iz bandının kalınlığı (sanat px), uca doğru incelir
+			var band: int = int(round(lerpf(5.0, 1.0, u)))
 			for b in range(band):
 				_px(dir * (r - TEXEL * (2.0 + b)), Color(dark if b > 1 else steel, (0.75 - 0.1 * b) * fade), 1)
 			_px(dir * r, Color(edge if u < 0.2 else steel, fade), 2 if u < 0.7 else 1)
-	## kıvılcımlar
 	for i in range(6):
 		var a2: float = _seed * 2.0 + i * TAU / 6.0
 		var rr: float = r * (0.9 + 0.5 * k)
@@ -263,8 +237,6 @@ func _draw_fire() -> void:
 	var dur: float = float(BURST_TIME[_style])
 	var k: float = clampf(_burst / dur, 0.0, 1.0)
 	var linger_k: float = clampf((_burst - dur) / float(LINGER[_style]), 0.0, 1.0)
-	## kavrulmuş zemin (dolu basık leke, yavaşça söner)
-	## kavrulmuş zemin: tek tonlu dolu basık leke (bant/dither yok), yanma bitince yavaşça söner; kenarı 1 sanat px koyu
 	var scorch := Color8(52, 32, 24)
 	var sa: float = 0.38 * (1.0 - linger_k) * minf(1.0, k * 3.0)
 	if sa > 0.01:
@@ -277,10 +249,9 @@ func _draw_fire() -> void:
 			draw_rect(Rect2(Vector2(-half, y - TEXEL * 0.5), Vector2(half * 2.0, TEXEL)), Color(scorch, sa))
 	if k >= 1.0:
 		return
-	## dışa yayılan alev dilleri: 28 dik dil, her biri 3 tonlu (kor kırmızı taban, turuncu gövde, sarı uç), boyları titrer; arkasında kor tanecikleri
 	var r: float = _radius * (0.25 + 0.75 * k)
 	var fade: float = 1.0 - smoothstep(0.6, 1.0, k)
-	var n: int = maxi(int(_radius * 0.42), 14) ## Ateş Pelte (r 68) 28 dil; kor topu inişi (r 40) 16
+	var n: int = maxi(int(_radius * 0.42), 14)
 	for i in range(n):
 		var a: float = _seed + float(i) / float(n) * TAU
 		var base := Vector2(cos(a) * r, sin(a) * r * GROUND_Y)
@@ -306,7 +277,6 @@ func _draw_howl() -> void:
 		_ring(r - TEXEL * 2.0, Color(Color8(255, 150, 120), 0.5 * fade), 4.0, true, 1)
 
 
-## Sanat pikseli ızgarasında dolu daire (yarıçap sanat px): `ci` üstüne (kendisi ya da kor topu çocuğu).
 func _disc(ci: CanvasItem, center: Vector2, r_px: float, col: Color) -> void:
 	var c: Vector2 = (center / TEXEL).round() * TEXEL
 	var rows: int = int(ceil(r_px))
@@ -317,9 +287,6 @@ func _disc(ci: CanvasItem, center: Vector2, r_px: float, col: Color) -> void:
 		ci.draw_rect(Rect2(c + Vector2(-half - 0.5, yy - 0.5) * TEXEL, Vector2(half * 2.0 + 1.0, 1.0) * TEXEL), col)
 
 
-## Parlayan ateş küresi (kırmızı kenar, turuncu gövde, sarı çekirdek, sol üstte açık nokta); r = gövde yarıçapı (sanat px). Koyu kontür
-## YOK: küçük kürede kontür baskın çıkıp topu kahverengi gösteriyordu (ilk çekim). shade < 1: opak ama koyu (yörüngenin arkası) - iç içe
-## yarı saydam diskler çamurlaşırdı.
 func _fire_ball(ci: CanvasItem, center: Vector2, r: float, shade: float = 1.0) -> void:
 	var d: float = 1.0 - shade
 	_disc(ci, center, r + 1.0, FIRE_RED.darkened(d))
@@ -328,14 +295,12 @@ func _fire_ball(ci: CanvasItem, center: Vector2, r: float, shade: float = 1.0) -
 	_disc(ci, center + Vector2(-1.0, -1.0) * TEXEL * maxf(r * 0.4, 1.0), 0.0, Color(1.0, 0.98, 0.85).darkened(d))
 
 
-## Kor topunun yoldaki konumu (düğüme göre; k = 0 atış, 1 iniş): düz çizgi + yukarı yay.
 func _ember_pos(k: float) -> Vector2:
 	var from: Vector2 = Vector2(data.get("from", Vector2(0, -60)))
 	var h: float = EMBER_ARC_MIN + from.length() * 0.22
 	return from * (1.0 - k) + Vector2(0.0, -h * 4.0 * k * (1.0 - k))
 
 
-## "ember" uyarısı: iniş noktasında büyüyen koyu gölge (top yaklaştıkça koyulaşır).
 func _draw_ember_shadow() -> void:
 	var k: float = clampf(_t / maxf(_warn, 0.01), 0.0, 1.0)
 	var sr: float = (3.0 + 7.0 * k) * TEXEL
@@ -347,7 +312,6 @@ func _draw_ember_shadow() -> void:
 		draw_rect(Rect2(Vector2(-half, y - TEXEL * 0.5), Vector2(half * 2.0, TEXEL)), col)
 
 
-## "ember" kor topu (çocuk düğümün draw sinyali): top + arkasında sönen 4 kor tanesi (yolun geçmiş noktaları).
 func _draw_glob() -> void:
 	if _burst >= 0.0:
 		return
@@ -362,19 +326,17 @@ func _draw_glob() -> void:
 	_fire_ball(_glob, _ember_pos(k), 4.0 + flick)
 
 
-## "orbs": iblisin göğsü çevresinde dönen alev küreleri; küre i, sırası gelince (first + i x gap) atılır ve kaybolur.
 func _draw_orbs() -> void:
 	var n: int = int(data.get("count", 3))
 	var first: float = float(data.get("first", _warn))
 	var gap: float = float(data.get("gap", 0.2))
-	var grow: float = smoothstep(0.0, 0.3, _t) ## çağrılış: merkezden açılır
+	var grow: float = smoothstep(0.0, 0.3, _t)
 	for i in range(n):
 		if _t >= first + gap * float(i):
 			continue
 		var a: float = _seed + _t * ORB_SPIN + float(i) / float(n) * TAU
 		var p := Vector2(cos(a) * ORB_RADIUS * grow, ORB_HEIGHT + sin(a) * ORB_RADIUS * ORB_FLAT * grow)
-		var back: bool = sin(a) < 0.0 ## yörüngenin arka yarısı biraz soluk (derinlik)
-		## kısa iz: yörüngede geride kalan 2 kor tanesi
+		var back: bool = sin(a) < 0.0
 		for j in range(1, 3):
 			var aj: float = a - 0.3 * j
 			var pj := Vector2(cos(aj) * ORB_RADIUS * grow, ORB_HEIGHT + sin(aj) * ORB_RADIUS * ORB_FLAT * grow)
@@ -383,7 +345,6 @@ func _draw_orbs() -> void:
 		_fire_ball(self, p, (2.8 + pulse) * (0.4 + 0.6 * grow) + (0.6 if _t >= first - 0.25 else 0.0), 0.85 if back else 1.0)
 
 
-## Bomba: patlama bulutunun altında zeminde kısa bir şok halkası.
 func _draw_blast_ring() -> void:
 	var k: float = clampf(_burst / 0.3, 0.0, 1.0)
 	if k >= 1.0:

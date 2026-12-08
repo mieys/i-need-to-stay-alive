@@ -8,6 +8,7 @@ extends SceneTree
 ## KAMP_SHOTS="ad:x,y:w,h|..." (hücre merkezi, dünya px boyutu) ile kadrajlar değiştirilebilir.
 
 const DEFAULT_SHOTS := "aday1:138,106:480,270|aday2:128,113:480,270|aday3:150,98:480,270"
+const ADA_PROFIL := "dort_kose" ## menu_camp_scene.gd ADA_PROFIL ile aynı
 
 var _out: String = ProjectSettings.globalize_path("res://").path_join("tools/proto_20261115/kamp_menu/out")
 
@@ -50,7 +51,16 @@ func _run() -> void:
 	load("res://scripts/depth_occluders.gd").new().setup(harita)
 	load("res://scripts/forest_canopy.gd").new().setup(harita)
 	load("res://scripts/map_shadows.gd").attach(harita)
-	load("res://scripts/map_color_grade.gd").attach(harita)
+	## ADA RENGİ (2026-12-03, kullanıcı: "ana menüdeki arkaplan sahnesindeki çimen-su-toprak ve diğer tüm uyum shaderlarını oyunumdaki ada
+	## shaderıyla değiştir"): harita ana haritanın nehir kıyısı (kadraj aynı), ama zemin/su/uyum ayarları ADA profilinden (map_profiles.gd
+	## dort_kose: cimen_stil, toprak_stil, yesil_uyum, su_ayar) - main.gd'nin MapColorGrade.attach çağrısının aynısı. KAMP_ANA=1 = eski ana harita.
+	var grade: GDScript = load("res://scripts/map_color_grade.gd")
+	if OS.get_environment("KAMP_ANA") == "1":
+		grade.attach(harita)
+	else:
+		var ada: Dictionary = load("res://scripts/map_profiles.gd").get_profile(ADA_PROFIL)
+		grade.attach(harita, true, true, int(ada.get("cimen_stil", 0)), int(ada.get("toprak_stil", 0)), float(ada.get("yesil_uyum", 0.0)),
+				ada.get("su_ayar", grade.WATER_TINT_OFF))
 	load("res://scripts/water_fx.gd").attach(harita)
 	## Dalgacıklar KAPALI (2026-11-16): menü nehrin dalgacıklarını kamp_su.gdshader ile canlı çizer; yakalamada donmuş kalmasınlar.
 	var su_katman := harita.get_node_or_null("Su/Su") as TileMapLayer

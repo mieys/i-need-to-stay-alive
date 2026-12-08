@@ -1,16 +1,5 @@
 extends Node
 
-## MADEN DAYANIKLILIĞI + KIRILMA + YENİDEN DOĞMA (kullanıcı isteği 2026-10-14: "madenlerin belli bir dayanıklılığı olup bir süre sonra kırılsın, zaman geçince tekrar
-## spawn olsun"). Maden verisi/hesabı mine_sites.gd, kazma + altın player.gd `_process_mining`; burası DURUM: her kazma vuruşu madenin dayanıklılığını (hp) düşürür,
-## 0'da maden KIRILIR (karoları silinir, collision/yol ızgarası açılır, kazılamaz), RESPAWN_SECONDS sonra yeniden DOĞAR (hp dolu, karolar + collision geri).
-## main.gd kurar (HideBrushManager gibi): KARAR host'ta (tekli oyunda yerel), görsel her peer'de.
-##  - Vuruş: yerel oyuncu `MineWorld.report_hit(tree, indeks)` -> host/tekli `_apply_hit`; istemci `request_mine_hit` RPC'si ile host'a bildirir (altın istemcide anında verilir,
-##    kırılma geç gelirse 1-2 fazladan vuruş sayılabilir - bilinçli, co-op).
-##  - Durum: kırık maden indeks listesi değişince ve 5 sn'de bir host'tan herkese `sync_mine_state` (geç katılan/kaçırılan güncelleme düzelir).
-##  - Yeniden doğma: sayaç host'ta (fizik karesi, duraklatmada durur); maden alanında (ayak izi + 24 px) canlı oyuncu varsa beklenir (içine doğup sıkışmasın).
-## Görsel: asıl katman + DepthOccluders ön kopyası + derinlik kökleri (set_object_tiles), collision TerrainCollision.set_category_cells_blocked + EnemyPathing.sync_cells
-## + C++ yaratık ızgarası (bridge.reload_grid). BİLİNEN: haritanın PİŞMİŞ gölge dokusu (harita_golgeleri.png) ve minimap görüntüsü maden gölgesini/rengini içerir - kırılınca
-## onlar kalır (kozmetik).
 
 const MineSites := preload("res://scripts/mine_sites.gd")
 const TerrainCollisionScript := preload("res://scripts/terrain_collision.gd")
@@ -62,7 +51,6 @@ func register_hit(site_index: int) -> void:
 		NetworkManager.request_mine_hit.rpc_id(NetworkManager._host_peer_id(), site_index)
 
 
-## Yalnız karar veren taraf (host / tekli): bir kazma vuruşu madenin dayanıklılığını düşürür, 0'da kırar.
 func _apply_hit(site_index: int) -> void:
 	if not _is_authority() or site_index < 0 or site_index >= MineSites.sites.size():
 		return
@@ -109,7 +97,6 @@ func broken_indices() -> Array:
 	return out
 
 
-## İstemci: host'tan gelen kırık maden listesini uygular (fark neyse onu kırar/doğurur).
 func _apply_state(broken: Array) -> void:
 	var want: Dictionary = {}
 	for v: Variant in broken:
@@ -143,7 +130,6 @@ func _near_local_player(pos: Vector2) -> bool:
 	return false
 
 
-## Madeni kırar (broken=true) ya da yeniden doğurur (false): karolar, derinlik kökleri, collision, yol ızgarası, C++ yaratık ızgarası, efekt. Aynıysa hiçbir şey yapmaz.
 func _set_broken(site_index: int, broken: bool) -> void:
 	if site_index < 0 or site_index >= MineSites.sites.size():
 		return
@@ -154,7 +140,7 @@ func _set_broken(site_index: int, broken: bool) -> void:
 	s["hp"] = 0 if broken else int(s["max_hits"])
 	var saved: Dictionary = s.get("saved_bases", {})
 	s["saved_bases"] = saved
-	var by_layer: Dictionary = {} ## TileMapLayer -> [karo sözlükleri]
+	var by_layer: Dictionary = {}
 	for t: Dictionary in s["tiles"]:
 		var layer: TileMapLayer = t["layer"]
 		if not is_instance_valid(layer):

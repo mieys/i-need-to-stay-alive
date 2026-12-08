@@ -1,9 +1,5 @@
 extends "res://scripts/enchant_behavior.gd"
 
-## Seri Parmak (Tabanca, kalıcı özellik) - bkz. EnchantDefs "seri_parmak". Öldürdüğün her düşman sp_dur sn saldırı hızı yığını verir
-## (yığın başına sp_per, en çok sp_cap; her öldürme süreyi yeniler). Öldürme: hasardan ÖNCE hedef mark_kill ile işaretlenir
-## (enemy.gd "evo_kill"), kısa süre içinde ölürse host "sp_kill" olayını yollar - istemcide de çalışır.
-## Kurşun Yağmuru: 3+ yığında atış şansla ek mermi; Final: yığın dolunca her atış çift mermi.
 
 const KILL_FLAG_TIME := 0.8
 const MIN_STACKS_EXTRA := 3

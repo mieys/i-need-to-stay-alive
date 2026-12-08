@@ -336,6 +336,8 @@ func test_character_select_phone_faces_and_tabs() -> void:
 	var cards: Dictionary = desk.get("_cards")
 	var face_ok: bool = true
 	for id in cards:
+		if int(id) <= 0: ## RASTGELE düğmesi kart değil (başlıkta, 2026-12-05)
+			continue
 		var b: Button = cards[id]["btn"]
 		face_ok = face_ok and absf(b.custom_minimum_size.x - 196.0) < 1.0
 	var preview: Control = desk.get("_preview")

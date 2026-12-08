@@ -1,17 +1,7 @@
 extends PanelContainer
 
-## Seçili karakterin bilgi paneli (tek/çok oyunculu ekranların ORTAK bileşeni): üstte isim (temel istatistikler vitrinde -
-## menu_character_showcase.gd), altında her yetenek kendi satırında: [ikon] [tuş rozeti + yetenek adı + tür etiketi (ULTİ/TEMEL/PASİF)] + açıklama.
-## Tuş harfi artık GERÇEK tuş atamasından okunuyor (GameManager.get_action_key_label) - eski lobi ekranı Q yeteneğine
-## "(R tuşu)" yazıyordu ve 3. yetenek (R) satırı hiç yoktu; ikisi de bu ortak panelle düzeldi.
-## Açıklama metinleri "ULTİ: ..." / "TEMEL: ..." / "YETENEK: ..." ön ekiyle başlıyor (bkz. characters.gd) - ön ek ayrı
-## bir renkli etikete taşınır, metin tekrarlanmaz.
 
 const SkillIconScript: GDScript = preload("res://scripts/skill_icon.gd")
-## 96 = 48x48 piksel ikonların TAM 2x katı (72 = 1.5x idi, pikseller eşit çizilmiyordu - bkz. tools/gen_elara_korsan_icons.py).
-## Kullanıcı isteği (2026-09-25, 13. karakter Suriyeli Hadime ile kart ızgarası 3. satıra çıktı): "alttaki yetenek
-## açıklamalarındaki çoğu şey gereksiz büyük, okunurluğunu kolay bırakarak boyunu kısalt" - ikon 1x (48 = sanatın kendisi,
-## yine tam sayı kat), tüm yazılar FS_SMALL, boşluklar ve panel payı sıkı. Panel ~280 px'e indi; uzun açıklamalar kayar.
 const ICON_SIZE := 48
 
 var _name_label: Label
@@ -64,14 +54,11 @@ func show_character(char_id: int) -> void:
 		_add_skill_row(def.get("skill2", 1), _icon_path(def, "skill2"), "skill2", str(def.get("skill2_name", "Temel")), str(def.get("skill2_desc", "")))
 	if def.has("skill3"):
 		_add_skill_row(def.get("skill3", 1), _icon_path(def, "skill3"), "skill3", str(def.get("skill3_name", "3. Yetenek")), str(def.get("skill3_desc", "")))
-	## Pasif satırı: hud.gd _setup_ability_icons() ile aynı mantık (gerçek ikon yoksa passive_vector_id vektör ikonu).
 	if def.has("passive") and not str(def["passive"]).is_empty():
-		_add_skill_row(def.get("passive_vector_id", -1), def.get("passive_icon", ""), "", "", TranslationServer.translate("PASİF") + ": " + str(def["passive"])) ## madde 446
+		_add_skill_row(def.get("passive_vector_id", -1), def.get("passive_icon", ""), "", "", TranslationServer.translate("PASİF") + ": " + str(def["passive"]))
 	_scroll.scroll_vertical = 0
 
 
-## "<key>_icon" yoksa 2 setli yeteneklerin (Büyücü Kız) ilk set ikonu - HUD da oyun başında 1. seti gösterir
-## (bkz. hud.gd skill2/skill3_variation_icons).
 static func _icon_path(def: Dictionary, key: String) -> String:
 	if def.has(key + "_icon"):
 		return str(def[key + "_icon"])
@@ -79,9 +66,6 @@ static func _icon_path(def: Dictionary, key: String) -> String:
 	return str(variations[0]) if variations.size() > 0 else ""
 
 
-## desc başındaki ön eki ayırır -> [tür, not, metin]. characters.gd'deki biçimler: "ULTİ: ...", "3. YETENEK: ...",
-## "ULTİ (kalkan harcamaz): ...", "TEMEL (E, 2 setli - ULTİ ile değiştirilir): ...", "R: ..." (tek harf = tuş adı;
-## tuş rozeti zaten gösterdiği için etiket olmaz, yalnızca ön ek atılır). Ön ek yoksa tür/not boş döner.
 static func _split_kind(desc: String) -> Array:
 	var re := RegEx.new()
 	re.compile("^\\s*((?:\\d+\\.\\s*)?(?:\\p{Lu}+|技能|基础|终极|被动|伤害|附魔|进化|特性|成就))\\s*(?:\\(([^)]*)\\))?\\s*:\\s*")
@@ -125,7 +109,6 @@ func _add_skill_row(skill_id: int, icon_path: String, action: String, skill_name
 		key.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 		key.add_child(MenuKit.make_label(GameManager.get_action_key_label(action), MenuKit.FS_SMALL, MenuKit.C_TEXT, HORIZONTAL_ALIGNMENT_CENTER))
 		head.add_child(key)
-	## Pasif satırında başlık yok - yalnızca PASİF etiketi (başlık + etiket aynı kelimeyi tekrar ediyordu).
 	if skill_name != "":
 		var title := MenuKit.make_label(skill_name, MenuKit.FS_SMALL, MenuKit.C_TEXT)
 		title.vertical_alignment = VERTICAL_ALIGNMENT_CENTER

@@ -1,22 +1,16 @@
 extends "res://scripts/enchant_behavior.gd"
 
-## Dip Atış (Pompalı Tüfek, kalıcı özellik) - bkz. weapon_traits.gd "dip_atis" (madde 448). Her atış `pellets` saçma atar (asıl atış +
-## weapon.fire_pellets ile pellets-1 tane, koni scripts/pompali_math.gd); her saçma saldırı gücünün %25'ini vurur, yani hasar
-## hedefin mesafesine göre kendiliğinden değişir: dibinde hepsi isabet eder, uzakta azı. Kırıcı Darbe: `push` birim, 100 birim
-## içinde vurulan sıradan yaratıklar geri itilir (aynı yaratığa 0,25 sn'de bir; bosslar/elitler itilmez). Tam Yük: her
-## `full_every`. atış çift yüktür (2x saçma, koni %30 geniş). Sadece kasterde çalışır; uzak oyuncular mermileri broadcast_projectile ile görür.
 
 const PompaliMath := preload("res://scripts/pompali_math.gd")
 const PUSH_RANGE := 100.0
 const PUSH_GAP_MSEC := 250
 const FULL_CONE_MULT := 1.3
 
-var _last_push: Dictionary = {} ## yaratık id -> son itiş zamanı (ms)
-var volleys: int = 0 ## gözlem/test
+var _last_push: Dictionary = {}
+var volleys: int = 0
 var last_count: int = 0
 
 
-## Bu atışın saçma sayısı + koni açısı (Tam Yük dahil). every(): attacks on_fire'da arttı (4., 8., ... atış).
 func volley_plan() -> Dictionary:
 	var count: int = maxi(1, n("pellets", 6))
 	var cone: float = f("cone", PompaliMath.CONE_DEG) * f("cone_mult", 1.0)

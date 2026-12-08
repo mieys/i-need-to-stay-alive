@@ -1,16 +1,5 @@
 extends "res://scripts/enchant_behavior.gd"
 
-## Hunter's Eye (Tüfek / Arbalet) - bkz. EnchantDefs "hunters_eye".
-##  - Avcı içgüdüsü (2026-10-04 denge turu): canı low_hp_line altındaki her düşmana (bosslar dahil) low_hp_bonus ek hasar.
-##    Eski tek kaynak olan %15 şanslı infaz pratikte boşa çıkıyordu: %30 canın altındaki normal yaratığı mermi zaten
-##    öldürüyordu, yüksek canlılar (boss/elit) kapsam dışıydı.
-##  - İnfaz: canı exec_hp altındaki normal yaratığa isabet exec_chance ihtimalle (artık 1.0 = kesin) onu anında öldürür
-##    (bosslar hiç; Kademe 7+ yaratıklar sadece Final'de, canı exec_elite_hp altındayken exec_elite ihtimalle - elit sandık
-##    eşiği enemy.gd ELITE_CHEST_MIN_TIER ile aynı tanım).
-##  - Avcı işareti: her isabet 1; marks_per_ap'ta kalıcı +1 saldırı gücü (player.gd enchant_add_attack_power). Sayaç silah
-##    meta'sında (kart alınınca sıfırlanmaz).
-##  - Avcının Ganimeti: infazda şansla sahibine uçan can küresi (enchant_area "heal_orb", maks. canın %5'i).
-##  - Final: infazdan sonra 3 sn bu silahın tüm atışları kritik.
 
 const ELITE_TIER := 7
 const ORB_HEAL := 0.05

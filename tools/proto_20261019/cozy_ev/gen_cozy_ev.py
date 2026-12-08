@@ -88,6 +88,8 @@ IMPORTS = {
 FH, FV, FD = 0x80000000, 0x40000000, 0x20000000
 W, H = 40, 21
 DOOR_FRAMES = 4
+# kapı / pencere sayfasının TS anahtarı: hamam evi (tools/hamam_ev/gen_hamam_ev.py, "D") kendi kütük kapısını ve penceresini koyar
+DOOR_KEY, WIN_KEY = "KK", "PN"
 
 
 # ---------------------------------------------------------------- dış paket sayfalarını içeri al
@@ -356,7 +358,7 @@ STACKS = {   # tür -> sırayla denenen katmanlar (çizim sırası = ORDER)
     "top": ["Eşya üst", "Eşya üst 2"],
 }
 FIXED = ["zemin", "Duvar yüzü", "Duvarlar", "Oda kapıları", "Kapı"]
-ORDER = ["zemin", "Eşya alt", "Duvar yüzü", "Duvarlar", "Oda kapıları", "Kapı", "Duvar süsü", "Duvar süsü 2",
+ORDER = ["Dış çerçeve", "zemin", "Eşya alt", "Duvar yüzü", "Duvarlar", "Oda kapıları", "Kapı", "Duvar süsü", "Duvar süsü 2",
          "ekstra", "ekstra 2", "ekstra 3", "ekstra 4", "Eşya üst", "Eşya üst 2"]
 
 
@@ -450,11 +452,11 @@ class House:
         """Kütük kapı (2x3, kare 0 = kapalı) ön duvara; 'Oda kapıları' katmanı (oyunda açılıp kapanacak olan)."""
         for j in range(3):
             for i in range(2):
-                self.set("Oda kapıları", x + i, y + j, TS["KK"][0] + j * TS["KK"][2] + i)
+                self.set("Oda kapıları", x + i, y + j, TS[DOOR_KEY][0] + j * TS[DOOR_KEY][2] + i)
         self.doors.append((x, y))
 
     def window(self, x, y):
-        self.set("Duvar süsü", x, y, TS["PN"][0])   # kare 0 (gece); gündüz kare 1
+        self.set("Duvar süsü", x, y, TS[WIN_KEY][0])   # kare 0 (gece); gündüz kare 1
         # pencere ışığı: gece soğuk ay ışığı, gündüz ılık gün ışığı (renk/boy IŞIK_KIPLERI'nden), aşağı yayılır
         self.lights.append((x * 16 + 8, y * 16 + 22, 34, (0.55, 0.66, 0.95), 0.45, 1.6, None, "pencere"))
 
@@ -495,7 +497,161 @@ RIGHT_DOOR = 31       # sağ yatak odası kapısı sütun 31-32 (kanat x 505..52
 YERLESIM = {
     "a": dict(bd=0, kd=0, tmx="cozy_ev.tmx", png="cozy_ev"),
     "b": dict(bd=-11, kd=9, tmx="cozy_ev_b.tmx", png="cozy_ev_b"),
+    "c": dict(tmx="cozy_ev_c.tmx", png="cozy_ev_c", W=36, H=18),
 }
+
+
+# C YERLEŞİMİ (2026-12-02, kullanıcı: "doğduğumuz evin içi daha ferah aydınlık ama daha küçük olmalı; dikdörtgen olmak zorunda değil,
+# kutu gibi olmasına gerek yok"): B'nin odaları, ~%30 küçük, BASAMAKLI biçim. İki yatak odası kanat gibi: ön duvarlarının yalnız
+# kapı bölümü salona bakar, geri kalanı DIŞ duvar (ince kiriş, satır 11) -> alt iki köşe (eski içki köşesi + okuma köşesi) evin DIŞI
+# (oyunda arka plan siyah). Salon + mutfak tek açık oda; alt duvar 2 satır yukarıda; okuma köşesi, ayı postu, içki rafları, gardırop,
+# asılı et, ocak başı kitaplığı kalktı (ferahlık); tabak rafı sol kapı önünde. 36x18, giriş şömine ekseninde (x 360).
+C_LEFT_PART = 9       # sol yatak odası bölme direği (B ile aynı)
+C_RIGHT_PART = 27     # sağ yatak odası bölme direği
+C_FRONT = 11          # yatak odası ön duvarı / kanat dış kirişi satırı
+C_BOTTOM = 17         # alt duvar kirişi
+C_NOOK_L = 5          # sol kapı önü girintisinin sol duvarı (sütun 0..4 satır 12+ dışarı)
+C_NOOK_R = 30         # sağ kapı önü girintisinin sağ duvarı (sütun 31.. satır 12+ dışarı)
+C_LEFT_DOOR = 6
+C_RIGHT_DOOR = 28
+C_ENTRY = (21, 22, 23)
+C_ALT_PENCERE = (184, 296, 424)
+
+
+def build_c():
+    m = House()
+    rnd = random.Random(7)
+    # girinti yan duvar sütunları (C_NOOK_L / C_NOOK_R) satır 12+ evin DIŞI: kiriş hücrenin yalnız iç yarısında, zemin boyanırsa
+    # duvarın dışında ince bir zemin şeridi kalır (2026-12-05, kullanıcı: "evin içindeki köşelerde bozunma")
+    inside = lambda x, y: (1 <= x <= W - 2 and FACE[0] <= y <= C_BOTTOM and
+                           (y <= C_FRONT or C_NOOK_L < x < C_NOOK_R))
+    for x in range(W):
+        base = rnd.choice((44, 45, 46))
+        for y in range(FACE[0], C_BOTTOM + 1):
+            if rnd.random() < 0.12:
+                base = rnd.choice((44, 45, 46))
+            if inside(x, y):
+                m.set("zemin", x, y, TS["IWF"][0] + base)
+    # çatı kirişi + kuzey duvar yüzü
+    m.wf("Duvarlar", 0, TOP, 0)
+    for x in range(1, W - 1):
+        m.wf("Duvarlar", x, TOP, 1)
+        v = 1 if x % 7 == 3 else 0
+        for k, y in enumerate(FACE):
+            m.wf("Duvar yüzü", x, y, (18, 46, 74)[k] + v)
+    m.wf("Duvarlar", W - 1, TOP, 2)
+    # dış yan duvarlar (kanatların dış kirişine kadar)
+    for y in range(TOP + 1, C_FRONT):
+        m.wf("Duvarlar", 0, y, 28)
+        m.wf("Duvarlar", W - 1, y, 30)
+    # kanatların dış kirişi (alt duvar karoları) + köşeler
+    m.wf("Duvarlar", 0, C_FRONT, 65)
+    for x in range(1, C_NOOK_L):
+        m.wf("Duvarlar", x, C_FRONT, 117 if x % 3 == 0 else 119)
+    for x in range(C_NOOK_R + 1, W - 1):
+        m.wf("Duvarlar", x, C_FRONT, 117 if x % 3 == 0 else 119)
+    m.wf("Duvarlar", W - 1, C_FRONT, 30)
+    # kanat kirişi kütük bloğun çentikli ucunun altından geçsin (yoksa kiriş bloğa değmeden biter, arada zemin boşluğu):
+    # aynı hücrede kütük ucu "Duvarlar"da, kiriş bir alt katmanda ("Duvar yüzü" bu satırda boş)
+    m.wf("Duvar yüzü", C_NOOK_L, C_FRONT, 119)
+    m.wf("Duvar yüzü", C_NOOK_R, C_FRONT, 119)
+    # bölme direkleri
+    for y in range(FACE[0], C_FRONT):
+        m.wf("Duvarlar", C_LEFT_PART, y, 30)
+        m.wf("Duvarlar", C_RIGHT_PART, y, 28)
+    # kapı bölümleri: kütük ön duvar (sol: girinti duvarı ucundan bölme direğine, sağ: bölme direğinden girinti duvarına)
+    for k, y in enumerate(FRONT):
+        # girinti duvarı kütük bloğun içinden direk olarak geçer (B'deki dış duvar / ön duvar birleşimi 28/37/28 ile aynı);
+        # kütük ucu (56/58) + altta başlayan kiriş birbirine oturmuyordu (2026-12-05, kullanıcı: "hala uyumsuzluk var")
+        m.wf("Duvarlar", C_NOOK_L, y, (28, 37, 28)[k])
+        for x in range(C_NOOK_L + 1, C_LEFT_PART):
+            if x not in (C_LEFT_DOOR, C_LEFT_DOOR + 1):
+                m.wf("Duvarlar", x, y, (57, 85, 113)[k])
+        m.wf("Duvarlar", C_LEFT_PART, y, (58, 86, 114)[k])
+        m.wf("Duvarlar", C_RIGHT_PART, y, (56, 84, 112)[k])
+        for x in range(C_RIGHT_PART + 1, C_NOOK_R):
+            if x not in (C_RIGHT_DOOR, C_RIGHT_DOOR + 1):
+                m.wf("Duvarlar", x, y, (57, 85, 113)[k])
+        m.wf("Duvarlar", C_NOOK_R, y, (30, 38, 30)[k])
+    m.door(C_LEFT_DOOR, C_FRONT)
+    m.door(C_RIGHT_DOOR, C_FRONT)
+    # kapı önü girintilerinin yan duvarları
+    for y in range(FRONT[-1] + 1, C_BOTTOM):
+        m.wf("Duvarlar", C_NOOK_L, y, 28)
+        m.wf("Duvarlar", C_NOOK_R, y, 30)
+    # alt duvar + giriş
+    m.wf("Duvarlar", C_NOOK_L, C_BOTTOM, 65)
+    for x in range(C_NOOK_L + 1, C_NOOK_R):
+        if x in C_ENTRY:
+            m.wf("Kapı", x, C_BOTTOM, 121)
+        elif x == C_ENTRY[0] - 1 or x == C_NOOK_R - 1:
+            m.wf("Duvarlar", x, C_BOTTOM, 120)
+        elif x == C_ENTRY[-1] + 1:
+            m.wf("Duvarlar", x, C_BOTTOM, 122)
+        else:
+            m.wf("Duvarlar", x, C_BOTTOM, 117 if x % 3 == 0 else 119)
+    m.wf("Duvarlar", C_NOOK_R, C_BOTTOM, 30)
+
+    furnish_c(m)
+    m.allocate()
+    check_cuts(m.used)
+    return m
+
+
+def furnish_c(m):
+    """C yerleşiminin eşyaları + pencereleri + ışıkları (duvarsız): hamam evi (D) aynı geometride bunu çağırır."""
+    # ================= SOL YATAK ODASI (sütun 1..8): B ile aynı, gardırop yok
+    m.window(4, 4)
+    m.obj("komodin", 1, 5)
+    m.obj("yatak_cift", 3, 4)
+    m.obj("komodin", 6, 5)
+    m.obj("mum", 1, 4, kind="top")
+    m.obj("mum", 6, 4, kind="top")
+    m.obj("hali_kucuk", 3, 7, kind="rug")
+
+    # ================= MUTFAK (sütun 10..18): erzak rafı + kazan ocağı + tezgah + pencere, ortada iş tezgahı, altta yemek masası
+    m.obj("erzak_rafi", 10, 3)
+    m.obj("kazan_ocak", 14, 5)
+    m.obj("tezgah_lahana", 16, 5)
+    m.window(17, 4)
+    m.obj("tabaklar", 18, 5, kind="top")
+    m.obj("mum", 16, 4, kind="top")
+    m.obj("tezgah", 13, 9)
+    m.obj("ekmek", 13, 9, kind="top")
+    m.obj("tencere", 14, 9, kind="top")
+    m.obj("testi", 15, 9, kind="top")
+    m.obj("mum", 14, 8, kind="top")
+    m.obj("sarap_fici", 10, 8)
+    m.obj("tabak_rafi", 8, 11)                    # sol kapı önü girintisinde, ön duvara yaslı (babaannenin silme yeri)
+    m.obj("hali_mavi_oval", 10, 11, kind="rug")
+    m.obj("yemek_masasi", 11, 12)
+    m.obj("mum", 13, 12, kind="top")
+    m.obj("ekmek_sepet", 12, 13, kind="top")
+
+    # ================= OCAK BAŞI (sütun 19..26, eksen x 360): şömine, pencere, karşılıklı koltuklar, sehpa, lamba
+    m.big("FP", 0, 21, 6, 3, 4, bottom_px=7 * 16)
+    m.lights.append((21 * 16 + 24, 96, 178, (1.0, 0.64, 0.34), 1.3, 0.72, 0.0, "kaynak"))
+    m.window(26, 4)
+    m.stamp_ev_ici("Eşya alt", 13, 8, 5, 6, 20, 8)
+    m.obj("kanepe", 19, 9, flip=True)
+    m.obj("kanepe", 24, 9)
+    m.obj("yuvarlak_sehpa", 21, 9)
+    m.obj("kitap_masa", 21, 9, kind="top")
+    m.obj("tencere", 22, 9, kind="top")
+    m.obj("lamba", 25, 7)
+    m.obj("hali_kucuk", 21, 14, kind="rug")   # giriş paspası
+
+    # ================= SAĞ YATAK ODASI (sütun 28..34): iki tek kişilik yatak, ortada komodin
+    m.window(28, 4)
+    m.window(33, 4)
+    m.obj("yatak_mavi", 28, 4)
+    m.obj("komodin", 30, 5)
+    m.obj("mum", 30, 4, kind="top")
+    m.obj("yatak_kirmizi", 32, 4)
+    m.obj("hali_kirmizi", 29, 7, kind="rug")
+
+    for ax in C_ALT_PENCERE:
+        m.lights.append((ax, C_BOTTOM * 16 + 8, 0, (0, 0, 0), 0, 1.0, None, "alt_pencere"))
 
 
 def build(yer="a"):
@@ -762,9 +918,9 @@ def render(m, t_ms=0, lit=False, door_frame=0):
                 key = _key_of(g)
                 s = _sheet(key)
                 local = (g & 0x0FFFFFFF) - TS[key][0]
-                if key == "KK" and (x, y) in door_cells:
+                if key == DOOR_KEY and (x, y) in door_cells:
                     local += door_frame * 2
-                if key == "PN" and lit == "gunduz":
+                if key == WIN_KEY and lit == "gunduz":
                     local = 1
                 if local in s["anims"]:
                     fr = s["anims"][local]
@@ -789,7 +945,7 @@ def render(m, t_ms=0, lit=False, door_frame=0):
                 rgb, al = a[..., :3], a[..., 3:4] / 255.0
                 if lit and (x, y, g) not in m.emissive:
                     lit_rgb = rgb * lm[y0:y0 + th, x0:x0 + tw]
-                    if key == "PN" and lit == "gunduz":   # gündüz camı kendi parlaklığında, çerçeve ışıkla
+                    if key == WIN_KEY and lit == "gunduz":   # gündüz camı kendi parlaklığında, çerçeve ışıkla
                         rgb = np.where(_cam_maske[..., None], rgb, lit_rgb)
                     else:
                         rgb = lit_rgb
@@ -833,7 +989,9 @@ def main():
         make_book_sheet()
     else:
         make_window_sheet(save=False)
-    m = build(yer)
+    global W, H
+    W, H = YERLESIM[yer].get("W", W), YERLESIM[yer].get("H", H)
+    m = build_c() if yer == "c" else build(yer)
     write_tmx(m, tmx_out)
     sc = 3
     pre = YERLESIM[yer]["png"]

@@ -1,12 +1,9 @@
 extends Control
 
-## Oyuncu panelindeki (hud.gd "oyuncu dock'u") can/kalkan çubuğu. Görünüş 2026-11-08'den beri D "Pirinç Kapaklı" + LoL tarzı dolgu
-## animasyonu (madde 470, aşağıda _draw_round_bar); eski düz çizim yalnız çok küçük çubukta.
-## hud.gd update_health / _on_item_shield_changed besler (set_values).
 
 var ratio: float = 1.0
 var fill: Color = HudTheme.HP_GREEN
-var under: Color = HudTheme.DOCK_INSET ## madde 454: Gömme Tepsi kuyusu
+var under: Color = HudTheme.DOCK_INSET
 var text: String = ""
 var font_size: int = 24
 
@@ -14,30 +11,27 @@ const HudTheme := preload("res://scripts/hud_theme.gd")
 const OUTLINE := HudTheme.OUTLINE
 const TEXT_COLOR := Color("#fff0d6")
 
-## 2026-10-14 (oyuncu paneli yeniden tasarımı, kullanıcının seçtiği prototip 2): "birleşik" kip - solda piksel ikon
-## (icon_kind: "heart" / "shield"), değer yazısı çubuğun SAĞ ucunda ve dolgu yazının altından geçer; mevcut değer açık,
-## "/azami" soluk. Yazı kalın piksel yazı tipinin TAM katında (PixeloidSans 9 x 2) - eski bulanıklığın sebebi kesirli
-## ölçekti (22 px x 0,85). Telefon HUD'u bu kipi açmaz (eski ortalanmış yazı).
 const PixelIcons := preload("res://scripts/hud_pixel_icons.gd")
 const VALUE_FONT: Font = preload("res://assets/fonts/PixeloidSans-Bold.ttf")
 const VALUE_FONT_SIZE := 18
-const VALUE_CAP := 14.0 ## rakam yüksekliği (7 sanat pikseli x 2)
+const VALUE_CAP := 14.0
 const VALUE_DIM := HudTheme.DIM
-const ICON_SPACE := 28.0 ## ikon (22 px) + boşluk; çubuk bundan sonra başlar
+const ICON_SPACE := 28.0
 var merged: bool = false
+var split: float = -1.0
+var split_fill: Color = HudTheme.ARMOR_BAR
 var icon_kind: String = ""
 var value_color: Color = TEXT_COLOR
-## Madde 475 (LoL gibi): çubuğun SAĞ ucunda solgun yenilenme yazısı ("+2.5"); boşsa çizilmez. hud.gd _process besler (set_regen).
 var regen_text: String = ""
-const REGEN_ALPHA := 0.7 ## "hafif solgun": VALUE_DIM'in bu saydamlığı (kontur da)
-const PLUS_PX := 5.0 ## yenilenme yazısının elle çizilen artısı (ekran px)
+const REGEN_ALPHA := 0.7
+const PLUS_PX := 5.0
 
 
 func _ready() -> void:
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	resized.connect(queue_redraw)
-	set_notify_transform(true) ## değer yazısı katmanı (top_level) paneli izlesin, bkz. _notification
-	set_process(true) ## LoL dolgu animasyonu + parlaklık geçişi (madde 470); iş yokken yeniden çizmez
+	set_notify_transform(true)
+	set_process(true)
 
 
 func set_regen(t: String) -> void:
@@ -47,11 +41,17 @@ func set_regen(t: String) -> void:
 	queue_redraw()
 
 
+func set_split(new_split: float) -> void:
+	if is_equal_approx(new_split, split):
+		return
+	split = new_split
+	queue_redraw()
+
+
 func set_values(new_ratio: float, new_fill: Color, new_text: String) -> void:
 	new_ratio = clampf(new_ratio, 0.0, 1.0)
 	if is_equal_approx(new_ratio, ratio) and new_fill.is_equal_approx(fill) and new_text == text:
 		return
-	## LoL tarzı (madde 470): düşüşte dolgu hemen iner, kaybedilen kısım `_trail` olarak bekleyip erir; artışta `_shown` _process'te yetişir.
 	if _shown < 0.0:
 		_shown = new_ratio
 		_trail = new_ratio
@@ -92,54 +92,33 @@ func _draw() -> void:
 		var f: Font = get_theme_default_font()
 		var ts: Vector2 = f.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size)
 		var p := Vector2(round((size.x - ts.x) * 0.5), round((size.y + ts.y * 0.62) * 0.5))
-		draw_string_outline(f, p, text, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size, maxi(3, int(round(font_size * 0.2))), OUTLINE) ## kontur yazıyla orantılı (eskiden sabit 6: küçük yazıyı dolduruyordu)
+		draw_string_outline(f, p, text, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size, maxi(3, int(round(font_size * 0.2))), OUTLINE)
 		draw_string(f, p, text, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size, TEXT_COLOR)
 
 
-## Madde 467 (kullanıcı: "can ve kalkan barı pek oval gibi değil pixel bir ovalliğinin olmasını sağla") -> madde 470 (kullanıcı 4 prototipten
-## "D yi beğendim. league of legends gibi yapar mısın içindeki bar sıvısının animasyonunu"): görünüş D "PİRİNÇ KAPAKLI" + LoL tarzı dolgu.
-## EKRAN PİKSELİNDE çizilir (dock 0,92 ölçekli; global dönüşüm geri alınır, dikdörtgen tam piksele ve sanat pikseli katına yuvarlanır),
-## 1 sanat px = BAR_PX ekran px:
-##   - iki uçta perçinli pirinç kapak (CAP_ART sanat px; HudTheme ACCENT_DK / SPOT / ACCENT), arada koyu kanal + kuyu (`under`)
-##   - dolgu 3 bant (üst açık / orta / alt koyu) + dolgunun ucunda açık sıvı yüzeyi sütunu (sabit parlama çizgisi kullanıcı isteğiyle yok)
-##   - LoL: hasarda kaybedilen parça (`_trail`) krem-açık renkte TRAIL_HOLD sn durur sonra üstel erir; iyileşmede dolgu (`_shown`) yumuşak büyür;
-##     her GLEAM_PERIOD sn'de bir hafif parlaklık dolgunun üstünden geçer (kalkanınki kaydırılmış). Yalnız iş varken yeniden çizilir.
-## Sığmayan çok küçük çubukta false döner, eski düz çizim çalışır. Prototipler: tools/proto_20261108/bar_proto/ (A-D).
 const BAR_PX := 2.0
 const CAP_ART := 4
 const BRASS_DK := HudTheme.ACCENT_DK
 const BRASS := HudTheme.SPOT
 const BRASS_HI := HudTheme.ACCENT
-const TRAIL_HOLD := 0.5 ## hasar parçası bu kadar bekler
-const TRAIL_EASE := 5.0 ## sonra kalan farkın bu katı / sn hızla erir
-const TRAIL_MIN_SPEED := 0.15 ## (oran/sn) en yavaş erime - kuyruk uzamasın
+const TRAIL_HOLD := 0.5
+const TRAIL_EASE := 5.0
+const TRAIL_MIN_SPEED := 0.15
 const HEAL_EASE := 8.0
 const HEAL_MIN_SPEED := 0.3
 const GLEAM_PERIOD := 6.0
 const GLEAM_TIME := 1.1
-## Değer yazısı da ekran pikselinde, kenarı keskin ve küçük (kullanıcı: "yazılar çok büyük görünüyor dışarı taşmak üzereler"): eskisi 18 punto
-## x0,92 ölçek + 6'lık kontur (~19 px) 18 px'lik kuyuyu dolduruyordu. Madde 467'de ara boy 13 punto (rakam ~10 px) seçilmişti; madde 474'te yazı
-## çubuğun ORTASINA, yani dolgunun üstüne geçince 13 px'lik dolguda konturuyla kenarlara değdi (kullanıcı: "bar doluyken sayılar çok sınırda
-## duruyor") -> PixeloidSans'ın 1:1 boyu 9 punto (rakam 7 px, stil rehberinin sayı boyu): kontur dahil 9 px, dolguda üstte/altta 2 px pay.
-## 10-12 punto denendi: piksel font ~9 px'e yuvarlanıyor, pay açılmıyor.
 const VALUE_SCREEN_SIZE := 9
-const VALUE_SCREEN_CAP := 7.0 ## rakam yüksekliği (dikey ortalama)
-## Yazı boyu (ekran pikseli punto) - yalnız "outline" biçiminde (madde 474 Pixeloid 9).
+const VALUE_SCREEN_CAP := 7.0
 var value_fs: int = VALUE_SCREEN_SIZE
-## Yazı biçimi. Madde 511 (kullanıcı: "her ekranda yumuşak olsun"): varsayılan "smooth" = sayılar yumuşak kenarlı, kalınlaştırılmış Nunito + yumuşak
-## koyu kontur (Terraria yolu; 2560x1440 gibi tam kat olmayan ölçekte piksel fontun eşitsiz pikselleri okunmuyordu, madde 508). "outline" =
-## eski piksel yazı (Pixeloid 9 + 8 yönlü 1 px kontur) duruyor. Madde 506'nın A-D biçimleri reddedildi, silindi.
 var value_style: String = "smooth"
 const NUNITO: Font = preload("res://assets/fonts/Nunito-SemiBold.ttf")
 const SMOOTH_FS := 13
 const SMOOTH_OUTLINE := 4
-## Kalınlaştırma: Nunito SemiBold 12-13 px'te ince ve gri kalıyordu (1080p'de soluk); 0,8 = Bold'a yakın, rakam içleri açık kalır.
 const SMOOTH_EMBOLDEN := 0.8
 static var _smooth_font: Font = null
 
 
-## Çubuk sayıları için kalınlaştırılmış Nunito (içe aktarma ayarları aynı: 2x yeniden çizim + gri kenar yumuşatma). Denenen: 0 / 12 / 3
-## soluk, kopyada oversampling 0 + hafif ipucu daha da soluk; 0,8 / 13 / 4 iki çözünürlükte en okunur (madde 511).
 static func smooth_font() -> Font:
 	if _smooth_font == null:
 		var v := FontVariation.new()
@@ -163,16 +142,14 @@ func _text_w(s: String, fs: int) -> float:
 
 func _text_cap(fs: int) -> float:
 	if value_style == "smooth":
-		return roundf(float(SMOOTH_FS) * 0.7) ## Nunito büyük harf/rakam yüksekliği ~0,7 em
+		return roundf(float(SMOOTH_FS) * 0.7)
 	return VALUE_SCREEN_CAP * float(fs) / float(VALUE_SCREEN_SIZE)
-var _bar_px: Rect2 = Rect2() ## son çizilen çubuğun yazı dikdörtgeni (tam piksel, sağ kapak hariç); boşsa yazı eski yoldan
-var _shown: float = -1.0 ## çizilen dolgu oranı (iyileşmede ratio'ya yumuşak yetişir); -1 = henüz değer yok
-var _trail: float = 0.0 ## hasar parçasının ucu (>= _shown)
+var _bar_px: Rect2 = Rect2()
+var _shown: float = -1.0
+var _trail: float = 0.0
 var _hold: float = 0.0
 var _anim_t: float = 0.0
 var _gleam_was: bool = false
-## Madde 471'deki "yalnız mevcut değer, fare üstündeyken mevcut/azami" kuralı madde 474'te KALDIRILDI (kullanıcı: "maksimum can-kalkan
-## miktarı da daima gözükür olsun ... o fikirden vazgeçtim"): yazı hep "mevcut/azami" ve çubuğun ORTASINDA.
 
 
 func _process(delta: float) -> void:
@@ -193,7 +170,6 @@ func _process(delta: float) -> void:
 	_gleam_was = gleam
 
 
-## 0..1 parlaklık geçişi sürerken, değilse -1. Kalkan çubuğu yarım dönem kaydırılır (ikisi aynı anda parlamasın).
 func _gleam_phase() -> float:
 	var off: float = GLEAM_PERIOD * 0.5 if icon_kind == "shield" else 0.0
 	var t: float = fmod(_anim_t + off, GLEAM_PERIOD)
@@ -222,10 +198,9 @@ func _draw_round_bar(r: Rect2) -> bool:
 		_bar_px = Rect2()
 		return false
 	var g := Rect2(a + ((b - a - Vector2(w, h)) * 0.5).floor(), Vector2(w, h))
-	_bar_px = g ## değer yazısı bütün çubuğun ortasında (kapaklar simetrik -> kanalın da ortası)
+	_bar_px = g
 	draw_set_transform_matrix(xf.affine_inverse())
 	var cap_w: float = CAP_ART * p
-	## kanal (iki kapak arası): koyu çerçeve + kuyu
 	var ch := Rect2(g.position.x + cap_w - p, g.position.y + p, g.size.x - 2 * cap_w + 2 * p, g.size.y - 2 * p)
 	draw_rect(ch, OUTLINE)
 	var inner := ch.grow(-p)
@@ -235,7 +210,6 @@ func _draw_round_bar(r: Rect2) -> bool:
 	var tw: float = floorf(inner.size.x * clampf(maxf(_trail, shown), 0.0, 1.0) / p) * p
 	var hgt: float = inner.size.y
 	var band: float = floorf(hgt / 3.0 / p) * p
-	## LoL hasar parçası (dolgunun önünde kalan krem-açık kısım)
 	if tw > fw:
 		var tc: Color = fill.lerp(HudTheme.TEXT, 0.6)
 		var tr := Rect2(inner.position.x + fw, inner.position.y, tw - fw, hgt)
@@ -245,9 +219,15 @@ func _draw_round_bar(r: Rect2) -> bool:
 		draw_rect(Rect2(inner.position, Vector2(fw, hgt)), fill)
 		draw_rect(Rect2(inner.position, Vector2(fw, band)), fill.lightened(0.22))
 		draw_rect(Rect2(inner.position.x, inner.end.y - band, fw, band), fill.darkened(0.25))
-		## Sabit cam parıltısı çizgisi KALDIRILDI (kullanıcı: "bu beyazlıklar ne" -> önce dolgu boyunca soluk, sonra "o parıltıyı kaldır en iyisi").
+		if split >= 0.0:
+			var sx: float = minf(floorf(inner.size.x * split / p) * p, fw - p)
+			if fw > sx:
+				var sr := Rect2(inner.position.x + sx, inner.position.y, fw - sx, hgt)
+				draw_rect(sr, split_fill)
+				draw_rect(Rect2(sr.position, Vector2(sr.size.x, band)), split_fill.lightened(0.22))
+				draw_rect(Rect2(sr.position.x, sr.end.y - band, sr.size.x, band), split_fill.darkened(0.25))
 		if fw < inner.size.x:
-			draw_rect(Rect2(inner.position.x + fw - p, inner.position.y, p, hgt), fill.lightened(0.35)) ## sıvı yüzeyi
+			draw_rect(Rect2(inner.position.x + fw - p, inner.position.y, p, hgt), (split_fill if split >= 0.0 else fill).lightened(0.35))
 		var ph: float = _gleam_phase()
 		if ph >= 0.0:
 			var gw: float = 6.0 * p
@@ -260,7 +240,6 @@ func _draw_round_bar(r: Rect2) -> bool:
 				var cx1: float = minf(gx + 4.0 * p, inner.position.x + fw)
 				if cx1 > cx0:
 					draw_rect(Rect2(cx0, inner.position.y, cx1 - cx0, hgt), Color(1, 1, 1, 0.12))
-	## pirinç kapaklar
 	for side in [0, 1]:
 		var cx: float = g.position.x if side == 0 else g.end.x - cap_w
 		var cap := Rect2(cx, g.position.y, cap_w, g.size.y)
@@ -277,7 +256,6 @@ func _draw_round_bar(r: Rect2) -> bool:
 	return true
 
 
-## "1284/2150": çubuğun ORTASINDA (madde 474), mevcut değer value_color, "/azami" soluk; koyu kontur dolgunun üstünde de okutur.
 func _draw_value(r: Rect2) -> void:
 	if text == "":
 		_clear_value_layer()
@@ -298,14 +276,10 @@ func _draw_value(r: Rect2) -> void:
 		draw_string(VALUE_FONT, p + Vector2(w_cur, 0.0), rest, HORIZONTAL_ALIGNMENT_LEFT, -1, VALUE_FONT_SIZE, VALUE_DIM)
 
 
-## Ekran pikselinde keskin değer: çubuğun ortasında (yatay + dikey, madde 474), 1 px kontur (8 yön kopya).
-## TUZAK (madde 467): yazı draw_set_transform_matrix(global^-1) ile çizilirse Godot glif konumunu düğümün KENDİ (0,92 ölçekli) biriminde
-## yuvarlar -> çubuğun hangi piksele düştüğüne göre satırlar kaybolup ikileniyordu (bar_proto'da kalkan değeri bozuk çıktı). Yazı bu yüzden
-## ÖLÇEKSİZ, top_level ve tam piksel konumlu ayrı bir çocukta (_ValueLayer) çizilir.
 class _ValueLayer extends Control:
 	var cur: String = ""
 	var rest: String = ""
-	var base := Vector2.ZERO ## katmanın içinde taban çizgisi başlangıcı
+	var base := Vector2.ZERO
 	var cur_color := Color.WHITE
 	var rest_color := Color.WHITE
 	var outline := Color.BLACK
@@ -313,13 +287,12 @@ class _ValueLayer extends Control:
 	var fs: int = 13
 	var w_cur: float = 0.0
 	var regen: String = ""
-	var cap: float = 7.0 ## rakam yüksekliği (artının dikey ortası)
-	var plus_px: float = PLUS_PX ## artı boyu yazı boyuyla büyür (tek sayı: ortası tam piksel)
+	var cap: float = 7.0
+	var plus_px: float = PLUS_PX
 	var regen_base := Vector2.ZERO
 	var regen_color := Color.WHITE
 	var style: String = "outline"
 	var contour_px: int = 3
-	## yumuşak biçim: önce bütün konturlar, sonra dolgular (bir parçanın konturu yanındaki harfin üstüne binmesin)
 	func _pass(s: String, p: Vector2, col: Color, contour: bool) -> void:
 		if contour:
 			draw_string_outline(font, p, s, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, contour_px, col)
@@ -343,7 +316,6 @@ class _ValueLayer extends Control:
 			_draw_styled()
 			return
 		if regen != "":
-			## "+" 9 puntoda 3 px'lik noktaya dönüyor -> PLUS_PX'lik artı elle (1 px çizgi, konturlu), rakamların dikey ortasında
 			var oc := Color(outline, regen_color.a)
 			var num: String = regen.substr(1) if regen.begins_with("+") else regen
 			var nb: Vector2 = regen_base + (Vector2(plus_px + 1.0, 0.0) if regen.begins_with("+") else Vector2.ZERO)
@@ -368,7 +340,6 @@ class _ValueLayer extends Control:
 var _value_layer: _ValueLayer = null
 
 
-## 9 puntoda 5 px; büyük yazıda oranla, tek sayıya yuvarlı (13 -> 7).
 static func _plus_px(fs: int) -> float:
 	var v: int = int(round(PLUS_PX * float(fs) / float(VALUE_SCREEN_SIZE)))
 	return float(v if v % 2 == 1 else v + 1)
@@ -380,7 +351,6 @@ func _clear_value_layer() -> void:
 		_value_layer.queue_redraw()
 
 
-## Katman top_level: panel yer değiştirince (yeniden yerleşim, pencere boyu) çubuk yeniden çizilsin ki yazı onu izlesin.
 func _notification(what: int) -> void:
 	if what == NOTIFICATION_TRANSFORM_CHANGED:
 		queue_redraw()
@@ -399,7 +369,6 @@ func _draw_value_screen(cur: String, rest: String) -> void:
 		_value_layer.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		add_child(_value_layer)
 	var lay: _ValueLayer = _value_layer
-	## katman çubuğun ekran dikdörtgeninde, ölçek 1, tam pikselde (top_level: konum = kanvas konumu)
 	lay.position = b.position
 	lay.size = b.size
 	lay.scale = Vector2.ONE
@@ -414,17 +383,15 @@ func _draw_value_screen(cur: String, rest: String) -> void:
 	lay.w_cur = w_cur
 	lay.style = value_style
 	lay.contour_px = SMOOTH_OUTLINE
-	## yumuşak font: proje varsayılanı en yakın piksel süzgeci kenarlarını tırtıklıyor -> bu katmanda pürüzsüz süzgeç
 	lay.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR if value_style == "smooth" else CanvasItem.TEXTURE_FILTER_PARENT_NODE
 	if value_style != "outline":
-		lay.rest_color = VALUE_DIM.lerp(HudTheme.TEXT, 0.5) ## "/azami" bir ton açık (yumuşak yazıda soluk DIM fazla kayboluyordu)
-	## yenilenme: sağ kapağın (CAP_ART) 2 sanat px soluna sağa yaslı; ortadaki değere binecekse çizilmez
+		lay.rest_color = VALUE_DIM.lerp(HudTheme.TEXT, 0.5)
 	lay.regen = ""
 	if regen_text != "":
 		var num: String = regen_text.substr(1) if regen_text.begins_with("+") else regen_text
 		var pp: float = _plus_px(fs)
 		var w_reg: float = VALUE_FONT.get_string_size(num, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x + (pp + 1.0 if regen_text.begins_with("+") else 0.0)
-		if value_style != "outline": ## yumuşak: artı fontun kendi glifi
+		if value_style != "outline":
 			w_reg = _text_w(regen_text, fs)
 		var rx: float = roundf(b.end.x - (CAP_ART + 2) * BAR_PX - w_reg)
 		if rx > base.x + w_cur + w_rest + 4.0 * BAR_PX:

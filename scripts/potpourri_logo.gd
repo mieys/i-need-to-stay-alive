@@ -1,27 +1,18 @@
 extends Control
 
-## POTPOURRI piksel logosu, harfler hafifçe aşağı yukarı dalgalanır (madde 660; kullanıcı 2026-11-13: "potpourri başlığı animasyonlu olsun
-## harfler aşağı yukarı hareket etsin hafifçe ve oyun yükleme ekranında da gösterilsin"). Ana menü tabelası (main_menu.gd _title_sign) +
-## yükleme ekranı (loading_screen.gd) bunu kullanır.
-## Doku: assets/ui/ana_menu/logo_potpourri.png (zıplamasız, 84x15 sanat px; tools/proto_20261113/menu_baslik/gen_logo.py --oyun). Harfler
-## dokunun SÜTUN DİLİMLERİ: harf i = yüzü + iki yanındaki 1 px dış hat (harf arası 2 px = iki harfin dış hattı, dilimler çakışmaz).
-## LETTER_W / GAP / PAD gen_logo.py ile AYNI olmalı (doku genişliği tutmazsa logo dalgasız, tek parça çizilir).
-## Hareket: konum (ölçek değil, stil rehberi 3. bölüm); her harf sinüs dalgasında, faz harften harfe kayar; ofset 3 ekran px'e (arayüz ızgarası,
-## yarım sanat pikseli) yuvarlanır, yalnız değişince yeniden çizilir. "Arayüz animasyonları" kapalıysa (UISound.ui_anim_enabled) dalganın
-## t=0 pozu sabit kalır (hafif dalgalı durağan logo).
 
 const TEX: Texture2D = preload("res://assets/ui/ana_menu/logo_potpourri.png")
-const K := 6.0 ## 1 sanat px = 6 ekran px (eski m5x7 96 başlıkla aynı yoğunluk)
-const LETTER_W: Array[int] = [8, 8, 8, 8, 8, 8, 8, 8, 2] ## P O T P O U R R I (gen_logo.py G)
+const K := 6.0
+const LETTER_W: Array[int] = [8, 8, 8, 8, 8, 8, 8, 8, 2]
 const GAP := 2
 const PAD := 1
-const AMP_ART := 1.0 ## genlik, sanat px ("hafifçe")
+const AMP_ART := 1.0
 const STEP_PX := 3.0
-const PERIOD := 2.6 ## sn
-const PHASE := 0.65 ## harfler arası faz (rad): soldan sağa ilerleyen dalga
+const PERIOD := 2.6
+const PHASE := 0.65
 
 var _t: float = 0.0
-var _cols: Array[Vector2i] = [] ## (x0, genişlik) sanat px
+var _cols: Array[Vector2i] = []
 var _offs: PackedFloat32Array = PackedFloat32Array()
 
 
@@ -44,7 +35,6 @@ func _init() -> void:
 	custom_minimum_size = Vector2(TEX.get_width(), TEX.get_height() + AMP_ART * 2.0) * K
 
 
-## Logonun dokusunun (dalgasız) kontrol içindeki üst kenarı: harfler bunun AMP_ART*K altına / üstüne oynar.
 static func art_top() -> float:
 	return AMP_ART * K
 

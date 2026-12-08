@@ -189,6 +189,22 @@ def cadi():  # zehirli duman, iksir, supurge: bataklik gecesi + yesil duman band
     return im
 
 
+def freya():  # Cam Perisi (pembe cam duvar, kristal isin): kizil sac + pembe elbise -> karsit soguk alacakaranlik mavisi + alt koselerde pembe kristal kumeleri
+    im = bands(["#2e4a66", "#385a78", "#436a88", "#4f7896"], [3, 3, 3, 2])
+    for (x, w, h) in [(0, 3, 9), (3, 3, 6), (23, 3, 7), (25, 3, 11)]:  # sivri kiymiklar: sol yuz acik, sag yuz koyu
+        for j in range(h):
+            half = max(0, round((w / 2.0) * (1 - j / float(h)) + 0.49))
+            y = N - 1 - j
+            if half <= 0:
+                continue
+            mid = x + w // 2
+            px(im, [(i, y) for i in range(mid - half + (w % 2 == 0), mid)], "#f2b0d2")
+            px(im, [(i, y) for i in range(mid, mid + half)], "#c4689e")
+    for (x, y) in [(5, 4), (22, 3)]:
+        star(im, x, y, "#f6d8ea")
+    return im
+
+
 CHARS = [
     (1, "Talon", "talha", talon, "Ayna Formu kırmızı-siyahı + ayna kıymıkları"),
     (2, "Oakley", "oyku", oakley, "Çayır + küçük çiçekler (arı, sarmaşık, çiçek kiti)"),
@@ -204,6 +220,7 @@ CHARS = [
     (13, "Vampir Çocuk", "vampir", vampir, "Gece moru + büyük ay + yarasalar"),
     (14, "Hadime", "hadime", hadime, "Lanet kitabının eski sayfası + rün halkası"),
     (15, "Cadı", "cadi", cadi, "Bataklık gecesi + zehir dumanı + hilal"),
+    (16, "Freya", "pembe", freya, "Soğuk alacakaranlık + pembe kristal kıymıkları"),
 ]
 
 

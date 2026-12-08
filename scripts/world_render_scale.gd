@@ -1,21 +1,5 @@
 extends Node
 
-## GRAFİK AYARI "Çözünürlük ölçeği" (UISound.gfx_render_scale: %100 / %75 / %50; Düşük seviyede %75) - kullanıcı isteği
-## (2026-10-03, grafik ayarları): dünya daha az pikselle çizilip ekrana büyütülür, ARAYÜZ ve ekran katmanları (sis, gün-gece
-## rengi, güneş, HUD - hepsi CanvasLayer) her zaman TAM çözünürlükte kalır.
-##
-## Nasıl (düğümler yerinde kalır, hiçbir oyun kodu değişmez):
-##  - Bir SubViewport ana ekranın World2D'sini paylaşır ve dünyayı ekran boyutu x ölçek boyutunda, kameranın canvas
-##    dönüşümünü aynı oranda küçülterek çizer. Bir CanvasLayer (layer -1, tüm diğer katmanların altında) bu dokuyu tam
-##    ekrana "nearest" ile gerer.
-##  - Ana ekranın dünyayı İKİNCİ kez çizmemesi için visibility_layer: Main'e WORLD_BIT verilir ve 1 biti alınır; ana ekranın
-##    canvas_cull_mask'inden WORLD_BIT ve zemin geçişinin biti (ground_texel_pass.gd LAYER_BIT - Main onu da taşır) çıkarılır.
-##    Godot kuralı: öğe ancak KENDİSİ VE TÜM ATALARI maskeyle bit paylaşırsa çizilir -> Main elenince bütün dünya elenir.
-##    CanvasLayer altındaki arayüz öğelerinin CanvasItem atası yoktur (CanvasLayer CanvasItem değil) -> etkilenmez.
-##  - Alt görünümün maskesi 1 | WORLD_BIT: Main (WORLD_BIT) ve dünyadaki her şey (1) çizilir; zemin geçişi açıksa zemin
-##    katmanları sadece kendi bitini taşıdığı için burada çizilmez (onları zemin geçişinin sprite'ı getirir).
-##  - Fare/dokunma -> dünya dönüşümleri ana ekranın (değişmeyen) canvas dönüşümünü kullanmaya devam eder.
-## %100'de hiçbir şey kurulmaz (eski yol birebir). Main sahneden çıkınca ana ekran maskesi geri verilir (menüler etkilenmesin).
 
 const WORLD_BIT := 1 << 20
 const GroundTexelPassScript := preload("res://scripts/ground_texel_pass.gd")
@@ -27,7 +11,6 @@ var _layer: CanvasLayer = null
 var _active: bool = false
 
 
-## main.gd çağırır.
 static func attach(main: Node) -> Node:
 	if main == null or not (main is CanvasItem) or main.get_node_or_null(NODE_NAME) != null:
 		return null
@@ -38,7 +21,7 @@ static func attach(main: Node) -> Node:
 
 
 func _ready() -> void:
-	process_priority = 1001 ## kameradan ve zemin geçişinden (997) sonra
+	process_priority = 1001
 	_main = get_parent() as CanvasItem
 	UISound.graphics_changed.connect(_refresh)
 	_refresh()
@@ -112,7 +95,6 @@ func _process(_delta: float) -> void:
 	if not _active:
 		return
 	var root: Viewport = get_viewport()
-	## Zemin geçişi kapanırken kendi bitini ana maskeye geri ekler - dünya ana ekranda ikinci kez çizilmesin diye her kare.
 	root.canvas_cull_mask &= ~(WORLD_BIT | GroundTexelPassScript.LAYER_BIT)
 	var vis: Vector2 = root.get_visible_rect().size
 	if vis.x <= 0.0 or vis.y <= 0.0:

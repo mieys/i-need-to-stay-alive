@@ -148,12 +148,13 @@ func test_boss_slot_stats_and_damage_multiplier() -> void:
 
 func test_the_tier_5_boss_spawns_with_the_slot_stats_and_does_not_end_the_run() -> void:
 	var sp: Node = _spawner()
-	GameManager.game_time = 480.0 ## K5 tetik zamanı (4 x 100 + %75) = 475
+	GameManager.game_time = 480.0 ## K5 içinde (madde 934: boss kademe başında, kaçış bitince doğar)
 	sp._check_boss_tiers()
 	var bosses: Array = _boss_nodes()
 	assert(bosses.size() == 1 and str(bosses[0].get_meta("creature_id", "")) == "minotaur1", "Kademe 5'te Minotaur")
-	assert(is_equal_approx(float(bosses[0].max_health), 50000.0) and is_equal_approx(float(bosses[0].item_shield_max), 60000.0), "yuva statları (tek oyuncu)")
-	assert(is_equal_approx(float(bosses[0].get_meta("boss_damage_mult", 0.0)), 14.0 / 9.6), "hasar çarpanı metası (özel saldırı betikleri okur)")
+	var m: float = SpawnerScript.BOSS_SOLO_HEALTH_MULT ## madde 934: kalabalıksız kademe bossu
+	assert(is_equal_approx(float(bosses[0].max_health), 50000.0 * m) and is_equal_approx(float(bosses[0].item_shield_max), 60000.0 * m), "yuva statları x solo (tek oyuncu)")
+	assert(is_equal_approx(float(bosses[0].get_meta("boss_damage_mult", 0.0)), 14.0 / 9.6 * SpawnerScript.BOSS_SOLO_DAMAGE_MULT), "hasar çarpanı metası x solo (özel saldırı betikleri okur)")
 	assert(not sp._final_spawned and sp._final_bosses.is_empty(), "K5 bossu SON boss değil")
 	sp._check_victory()
 	assert(sp.get_run_phase() == 0, "K5 bossunun ölümü zafer değil")
@@ -173,7 +174,8 @@ func test_killing_the_tier_10_boss_is_the_victory_and_the_clock_waits_for_it() -
 	assert(ids == ["kardes_buyu1", "kardes_kilic1", "kardes_ok1"], "Kademe 10'da Üç Kardeş: %s" % str(ids))
 	assert(sp._final_spawned and sp._final_bosses.size() == 3, "son boss kaydı = üç kardeş (zafer üçünün ölümüne bakar)")
 	for b: Node in bosses:
-		assert(is_equal_approx(float(b.max_health), 105000.0) and is_equal_approx(float(b.item_shield_max), 135000.0), "kardeş başına can/kalkan (madde 868)")
+		assert(is_equal_approx(float(b.max_health), 105000.0 * SpawnerScript.BOSS_SOLO_HEALTH_MULT) and is_equal_approx(float(b.item_shield_max), 135000.0 * SpawnerScript.BOSS_SOLO_HEALTH_MULT), "kardeş başına can/kalkan (madde 868) x solo (madde 934)")
+		assert(not b.boss_rage_on, "Üç Kardeş genel boss öfkesini almaz (kendi öfkesi var)")
 	## Biri ya da ikisi ölünce zafer yok, üçü ölünce var (aşağıda)
 	bosses[0].is_dead = true
 	bosses[1].is_dead = true

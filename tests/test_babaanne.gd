@@ -108,14 +108,22 @@ func test_cozy_interior_collision_walkable_and_doors() -> void:
 	var spawn_cell := Vector2i(floori(house.INTERIOR_SPAWN_POS.x / 16.0), floori(house.INTERIOR_SPAWN_POS.y / 16.0))
 	assert(walk.has(spawn_cell), "doğma noktası açık zeminde")
 	var blocked: Dictionary = house._collision_cells()
-	for x in [24, 25, 26]:
+	## C yerleşimi (2026-12-02): şömine/giriş sütun 21-23, alt kiriş satır 17, kapılar sütun 6 ve 28
+	var yc: bool = house.EV_YERLESIMI_C
+	var fire_cols: Array = [21, 22, 23] if yc else [24, 25, 26]
+	var exit_row: int = 17 if yc else 20
+	for x: int in fire_cols:
 		assert(blocked.has(Vector2i(x, 6)), "şöminenin tabanı (%d,6) çarpışmalı (48x64 karo)" % x)
-	for x in [24, 25, 26]:
-		assert(not walk.has(Vector2i(x, 20)), "çıkış kapısı karoları yürünebilir sayılmaz (NPC kaçmasın)")
+	for x: int in fire_cols:
+		assert(not walk.has(Vector2i(x, exit_row)), "çıkış kapısı karoları yürünebilir sayılmaz (NPC kaçmasın)")
 	assert(house._room_doors.size() == 2, "iki yatak odası kapısı: %d" % house._room_doors.size())
 	assert(house._windows.size() >= 5, "pencereler bulundu: %d" % house._windows.size())
 	## kapı aralığı yürünebilir (kapı çarpışmasız)
-	assert(walk.has(Vector2i(17, 12)) and walk.has(Vector2i(31, 12)), "kapı aralıkları geçilebilir")
+	var doors_ok: bool = (walk.has(Vector2i(6, 12)) and walk.has(Vector2i(28, 12))) if yc else (walk.has(Vector2i(17, 12)) and walk.has(Vector2i(31, 12)))
+	assert(doors_ok, "kapı aralıkları geçilebilir")
+	if yc: ## basamak köşeleri evin dışı: yürünebilir hücre yok
+		for c: Vector2i in [Vector2i(2, 14), Vector2i(33, 14), Vector2i(2, 16), Vector2i(33, 16)]:
+			assert(not walk.has(c), "evin dışı (%s) yürünebilir değil" % str(c))
 	_cleanup()
 
 
@@ -173,12 +181,16 @@ func test_grandma_finds_furniture_spots_on_open_floor() -> void:
 	assert(bab.is_open(sf + Vector2(0.0, 6.0)), "kazanın önü (karıştırma yeri) açık zemine bitişik: %s" % sf)
 	assert(not bab.chop_spot.is_empty() and bab.is_open(bab.chop_spot["feet"] + Vector2(0.0, 6.0)), "tezgahın önü açık zemine bitişik")
 	assert(bab.bed_origin.is_finite(), "çift kişilik yatak bulundu")
-	assert(bab.seats.size() == 3, "üç koltuk (2 şömine + okuma): %d" % bab.seats.size())
+	## C yerleşiminde (2026-12-02) okuma köşesi yok: yalnız 2 şömine koltuğu, okuma vakti şömine koltuğunda
+	var n_read: int = 0 if w["house"].EV_YERLESIMI_C else 1
+	assert(bab.seats.size() == 2 + n_read, "koltuklar (2 şömine + %d okuma): %d" % [n_read, bab.seats.size()])
 	var kinds: Array = bab.seats.map(func(s: Dictionary) -> String: return s["kind"])
-	assert(kinds.count("fire") == 2 and kinds.count("read") == 1, "koltuk türleri: %s" % [kinds])
+	assert(kinds.count("fire") == 2 and kinds.count("read") == n_read, "koltuk türleri: %s" % [kinds])
+	assert(not bab._target_for(bab.Act.READ).is_empty(), "okuma vaktinin yeri var")
 	for s: Dictionary in bab.seats:
 		assert(bab.is_open(s["approach"]), "koltuğa yanaşma noktası açık zeminde")
-	assert(bab.wipe_spots.size() >= 3, "silinecek raf/masa noktaları: %d" % bab.wipe_spots.size())
+	var min_wipe: int = 2 if w["house"].EV_YERLESIMI_C else 3 ## C (2026-12-02): kitaplıklar kalktı, tabak rafı + yemek masası
+	assert(bab.wipe_spots.size() >= min_wipe, "silinecek raf/masa noktaları: %d" % bab.wipe_spots.size())
 	for s: Dictionary in bab.wipe_spots:
 		assert(bab.is_open(s["feet"]), "silme noktası açık zeminde")
 	_cleanup()

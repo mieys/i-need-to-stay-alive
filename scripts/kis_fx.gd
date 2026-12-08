@@ -1,15 +1,8 @@
 extends Node2D
 
-## AYAZ DAĞI (kış) atmosfer efektleri (2026-11-12; main.gd kurar, MapProfiles "kis_fx" bayrağı). Tamamen kozmetik + yerel: ağ gerekmez
-## (gün saati / hava zaten eşitli, konumlar haritanın sabit verisi scripts/kis_meta.gd - tools/kis/gen_kis.py üretir).
-##  - GECE IŞIKLARI: her alev (meşale / mangal / büyük mangal / kamp ateşi) -> kis_ates_isik.gd (titrek, sıcak); dev kristal, Kadim Buz Ağacı,
-##    sıcak kaynak -> kis_kristal_isik.gd (sakin, soğuk). Işığı night_glow_catalog.gd takar.
-##  - DUMAN: kamp ateşi + büyük mangalın üstünde oyunun onaylı yanma dumanı (fx_burn_smoke_*), kısık; sıcak kaynağın üstünde aynı kareler
-##    beyaz BUHAR olarak (yavaş, rastgele evreli).
-##  - ISINMA NOKTALARI (ileride üşüme / ısınma mekaniği için): kis_meta.gd HEAT_SOURCES'ın her biri "isi_kaynagi" grubunda bir Node2D
-##    (meta "tur" = kamp_atesi / buyuk_mangal / mangal / mesale / kaplica, "yaricap" = dünya px). Mekanik bu grubu okuyacak; şimdilik etkisi yok.
 
 const MetaScript := preload("res://scripts/kis_meta.gd")
+const MapProfilesScript := preload("res://scripts/map_profiles.gd")
 const FireLightScript := preload("res://scripts/kis_ates_isik.gd")
 const ColdLightScript := preload("res://scripts/kis_kristal_isik.gd")
 const SMOKE_FRAMES := [
@@ -28,8 +21,6 @@ const LIGHT_PROFILES := {
 	"kristal": {"c": Color(0.45, 0.85, 1.0), "r": 64.0, "cold": true},
 	"buz_agaci": {"c": Color(0.5, 0.86, 1.0), "r": 120.0, "cold": true},
 }
-## Yanma dumanı kareleri koyu mavi-gri (#3f545b): karda kirli leke gibi durmasın diye modülasyon 1'in üstünde (2B'de çarpım, 1'de kırpılır):
-## kamp dumanı açık gri (#9fa8ab civarı), kaynak buharı neredeyse beyaz; koyu pikseller içte gölge olarak kalır.
 const SMOKE_TINT := Color(2.5, 2.0, 1.9, 0.32)
 const SMOKE_SCALE := 0.55
 const STEAM_TINT := Color(3.6, 2.9, 2.7, 0.2)
@@ -37,10 +28,11 @@ const STEAM_SCALE := 0.7
 
 
 func _ready() -> void:
-	z_index = 4 ## ağaçların ve ön kopyaların (z 2-3) üstünde: duman / buhar havada
+	z_index = 4
 	z_as_relative = false
 	texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
-	for l: Array in MetaScript.LIGHTS:
+	var meta: Dictionary = meta_constants()
+	for l: Array in meta.get("LIGHTS", []):
 		var kind: String = l[0]
 		var prof: Dictionary = LIGHT_PROFILES.get(kind, LIGHT_PROFILES["mesale"])
 		var n: Node2D = (ColdLightScript if prof.get("cold", false) else FireLightScript).new()
@@ -49,7 +41,7 @@ func _ready() -> void:
 		n.set("glow_radius", prof["r"])
 		n.position = l[1]
 		add_child(n)
-	for h: Array in MetaScript.HEAT_SOURCES:
+	for h: Array in meta.get("HEAT_SOURCES", []):
 		var hn := Node2D.new()
 		hn.name = "Isi_" + str(h[0])
 		hn.position = h[1]
@@ -58,10 +50,10 @@ func _ready() -> void:
 		hn.add_to_group(HEAT_GROUP)
 		add_child(hn)
 	var i := 0
-	for p: Vector2 in MetaScript.SMOKE:
+	for p: Vector2 in meta.get("SMOKE", []):
 		_add_puff(p, SMOKE_FRAMES[i % SMOKE_FRAMES.size()], SMOKE_TINT, SMOKE_SCALE, 1.0)
 		i += 1
-	for s: Array in MetaScript.STEAM:
+	for s: Array in meta.get("STEAM", []):
 		var c: Vector2 = s[0]
 		var rx: float = s[1]
 		var ry: float = s[2]
@@ -71,7 +63,12 @@ func _ready() -> void:
 			_add_puff(p.round(), SMOKE_FRAMES[k % SMOKE_FRAMES.size()], STEAM_TINT, STEAM_SCALE, 0.55)
 
 
-## Duman / buhar sütunu: kareler alttan yükselir; sprite'ın alt-ortası verilen noktada. Evre rastgele (yan yana sütunlar aynı anda atmasın).
+static func meta_constants() -> Dictionary:
+	var m: Variant = MapProfilesScript.current().get("meta", null)
+	var s: Script = (m as Script) if m is Script else (load("res://scripts/kis_meta.gd") as Script)
+	return s.get_script_constant_map()
+
+
 func _add_puff(base: Vector2, frames: SpriteFrames, col: Color, sc: float, speed: float) -> void:
 	var s := AnimatedSprite2D.new()
 	s.sprite_frames = frames

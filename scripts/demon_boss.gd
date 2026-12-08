@@ -1,25 +1,30 @@
 extends RefCounted
 
-## UÇAN ŞEYTAN (FİNAL bossu, kullanıcı isteği 2026-10-09, masaüstü "boss ve yetenekleri.txt") - SADECE host / tek oyunculuda çalışır ("ucansetan" ailesi). Tüm kademeler bittikten sonra çıkar;
-## ÖLÜNCE zafer penceresi açılır ve "Sonsuza Devam Et" ile sonsuz mod başlar (enemy_spawner.gd _check_victory -> _begin_victory, kullanıcı: "final bossu öldürdükten sonra sonsuz mod açılacak").
-## Belge: "normal halinden 4 kat, dışa doğru parıltılı. Belli aralıklarla oyunculara doğru çok seri ateş topları (çarpınca patlayıp 200 hasar, sonra yakarak saniyede 50); belli aralıklarla geniş açılı
-## Kozmik ışın, yavaşça 360 derece döner (temas edene her 0,5 sn'de 100); belli aralıklarla oyunculara uçarak normal saldırı (150). Canı %50'nin altına düşünce form değiştirir (gözler hafif kırmızı),
-## özellikleri daha sık, ve bazen kendini saniyede %1 iyileştiren büyü yapar (yaparken saldırmaz). Can 1.000.000 Kalkan 1.200.000 Soğurma %90."
-## Hareketi bu betik sürer (Banshee gibi): yaratık C++'ta UYKUDA (set_dormant), uçar (duvarlara takılmaz), oyuncuların içinden geçilebilir (no_body_block).
-## Durumlar: HOVER (oyuncudan ~HOVER_DIST uzakta yavaşça daire çizer) -> FIRE / BEAM / DASH_IN->STRIKE->DASH_OUT / HEAL (faz 2). Sayılar sabitlerde.
 
 const AbilitiesScript := preload("res://scripts/enemy_abilities.gd")
 const EnemyWorldBridgeScript := preload("res://scripts/enemy_world/enemy_world_bridge.gd")
 const GlowScript := preload("res://scripts/boss_glow.gd")
+const PembeWallScript := preload("res://scripts/pembe_wall.gd")
+const MissionSpotsScript := preload("res://scripts/mission_spots.gd")
 
 enum S { HOVER, FIRE, BEAM, DASH_IN, STRIKE, DASH_OUT, HEAL }
 
-const FIREBALL_DAMAGE := 200.0 ## x0,8 kesintisi iptal edildi (160 -> 200). ## 2026-10-11: x0,8 (kullanıcı: "tüm yaratıkların hasarını %20 azalt"), 200 -> 160
-const BEAM_DAMAGE := 100.0 ## x0,8 kesintisi iptal edildi (80 -> 100). ## 2026-10-11: x0,8 (kullanıcı: "tüm yaratıkların hasarını %20 azalt"), 100 -> 80
-const MELEE_DAMAGE := 150.0 ## x0,8 kesintisi iptal edildi (120 -> 150). ## 2026-10-11: x0,8 (kullanıcı: "tüm yaratıkların hasarını %20 azalt"), 150 -> 120
-const HOVER_DIST := 330.0
+const FIREBALL_DAMAGE := 200.0
+const BEAM_DAMAGE := 100.0
+const MELEE_DAMAGE := 150.0
+const HOVER_DIST := 190.0
+const HOVER_X_STRETCH := 1.4
+const HOVER_UP_SQUASH := 1.5
 const HOVER_SPEED := 150.0
 const STRAFE_SPEED := 70.0
+const MUZZLE := Vector2(0.0, -21.0)
+const GLOW_RADIUS := 95.0
+const LAND_PROBE := 72.0
+const LAND_SLACK := 56.0
+const LAND_TURNS: Array[float] = [0.6, -0.6, 1.2, -1.2, 1.8, -1.8, 2.5, -2.5]
+const FIRE_RANGE := 560.0
+const BEAM_HOLD_FROM := 2
+const BEAM_HOLD_TO := 3
 
 const FIRE_CD_MIN := 5.0
 const FIRE_CD_MAX := 7.0
@@ -28,14 +33,14 @@ const FIRE_COUNT_P2 := 14
 const FIRE_GAP := 0.09
 const FIRE_WINDUP := 0.4
 const FIRE_SPEED := 300.0
-const FIRE_SPREAD := 0.1           ## rad (+-)
+const FIRE_SPREAD := 0.1
 const FIRE_BLAST := 44.0
 const BEAM_FIRST := 8.0
 const BEAM_CD_MIN := 16.0
 const BEAM_CD_MAX := 20.0
 const BEAM_WARN := 1.2
-const BEAM_SPIN := 10.0            ## tam tur süresi (sn): yavaşça
-const BEAM_HALF_ANGLE := 0.35      ## rad (~20 derece: toplam ~40 derece geniş açı)
+const BEAM_SPIN := 10.0
+const BEAM_HALF_ANGLE := 0.35
 const BEAM_LENGTH := 820.0
 const BEAM_TICK := 0.5
 const MELEE_FIRST := 4.0
@@ -48,16 +53,12 @@ const STRIKE_TIME := 0.55
 const HEAL_CD_MIN := 24.0
 const HEAL_CD_MAX := 32.0
 const HEAL_TIME := 5.0
-const HEAL_PER_SEC := 0.01         ## azami canın %1'i / sn
+const HEAL_PER_SEC := 0.01
 const PHASE2_AT := 0.5
 const CD_MULT_P2 := 0.65
 
-## SESLER (madde 533, kullanıcının "final boss kendi sesi" + "yetenek kullanınca çıkardığı kendi sesi"; tools/hazir_ses/gen_hazir_ses.py).
-## Host karar verir (boss_event "voice", v 0 = kendi sesi, 1 = yetenek sesi), HER peer on_boss_event'te yerelde çalar (bossun
-## üstünde, konumlu). Kendi sesi: ortaya çıkınca + bekleme hâlinde VOICE_IDLE_MIN..MAX sn'de bir. Yetenek sesi: ateş topu / ışın /
-## uçarak saldırı / iyileşme başlarken. İkisi üst üste binmesin: son sesten VOICE_MIN_GAP (yetenek sesi 4,0 sn) geçmeden yenisi çalmaz.
 const VOICE_STREAMS: Array[AudioStream] = [preload("res://assets/audio/boss/seytan_ses.wav"), preload("res://assets/audio/boss/seytan_yetenek.wav")]
-const VOICE_DB: Array[float] = [-6.2, -3.8] ## oyun içi ~-20 / -19 dB (400 ms RMS + volume_db)
+const VOICE_DB: Array[float] = [-6.2, -3.8]
 const VOICE_MAX_DISTANCE := 2200.0
 const VOICE_MIN_GAP := 4.3
 const VOICE_IDLE_MIN := 14.0
@@ -79,14 +80,16 @@ var _fire_clock: float = 0.0
 var _struck: bool = false
 var _hover_sign: float = 1.0
 var _glow: Node2D = null
-var _voice_since: float = 999.0 ## son sesten beri geçen süre (host)
-var _voice_idle_cd: float = 0.0 ## 0 = ilk karede (ortaya çıkış) kendi sesi
+var _voice_since: float = 999.0
+var _voice_idle_cd: float = 0.0
+var _target: Node2D = null
+var _land: Vector2 = Vector2.INF
 
 
 func setup(owner_enemy: Node2D) -> void:
 	e = owner_enemy
 	e.set("no_body_block", true)
-	_glow = GlowScript.attach(e)
+	_glow = GlowScript.attach(e, GLOW_RADIUS)
 	_hover_sign = 1.0 if randf() < 0.5 else -1.0
 
 
@@ -94,7 +97,6 @@ func blocks_melee() -> bool:
 	return true
 
 
-## Her peer: faz 2 görseli ve iyileşme rengi (host'ta yerelde, istemcide boss_event ile).
 func on_boss_event(data: Dictionary) -> void:
 	match str(data.get("k", "")):
 		"phase2":
@@ -106,7 +108,6 @@ func on_boss_event(data: Dictionary) -> void:
 			_play_voice(clampi(int(data.get("v", 0)), 0, VOICE_STREAMS.size() - 1))
 
 
-## Bossun üstünde konumlu ses (bossla birlikte gider). Başsız çalışmada sessiz.
 func _play_voice(kind: int) -> void:
 	if e == null or not is_instance_valid(e) or not e.is_inside_tree() or DisplayServer.get_name() == "headless":
 		return
@@ -120,7 +121,6 @@ func _play_voice(kind: int) -> void:
 	p.play()
 
 
-## Host: ses kararı (yetenek sesi ability=true). Aralık dolmadıysa susar.
 func _voice(ability: bool) -> void:
 	if _voice_since < VOICE_MIN_GAP:
 		return
@@ -134,7 +134,7 @@ func _set_look(p2: bool) -> void:
 	if p2:
 		for spr: CanvasItem in [e.get("frame_sprite"), e.get("anim_sprite")]:
 			if spr != null:
-				spr.self_modulate = Color(1.0, 0.82, 0.82) ## gözler hafif kırmızılaşır
+				spr.self_modulate = Color(1.0, 0.82, 0.82)
 		if _glow != null and is_instance_valid(_glow):
 			_glow.call("set_glow_color", Color(1.0, 0.3, 0.3))
 
@@ -149,6 +149,7 @@ func process(delta: float, _player: Node2D, _dist: float) -> void:
 	if _voice_idle_cd <= 0.0 and _state == S.HOVER:
 		_voice(false)
 	var target: Node2D = _nearest_target()
+	_target = target
 	_fire_cd -= delta
 	_beam_cd -= delta
 	_melee_cd -= delta
@@ -160,7 +161,7 @@ func process(delta: float, _player: Node2D, _dist: float) -> void:
 			_process_fire(delta, target)
 		S.BEAM:
 			_v = _v.move_toward(Vector2.ZERO, 600.0 * delta)
-			_apply_motion(delta)
+			_apply_motion(delta, false)
 			if _t >= BEAM_WARN + BEAM_SPIN + 0.4:
 				_go(S.HOVER)
 		S.DASH_IN:
@@ -207,8 +208,12 @@ func _cd_mult() -> float:
 	return CD_MULT_P2 if _phase2 else 1.0
 
 
-func _anim(anim_name: String, duration: float) -> void:
-	e.call("emit_ability_vfx", "boss_event", {"k": "anim", "n": anim_name, "d": duration})
+func _anim(anim_name: String, duration: float, hold_from: int = -1, hold_to: int = -1) -> void:
+	var d: Dictionary = {"k": "anim", "n": anim_name, "d": duration}
+	if hold_from >= 0:
+		d["h0"] = hold_from
+		d["h1"] = hold_to
+	e.call("emit_ability_vfx", "boss_event", d)
 
 
 func _nearest_target() -> Node2D:
@@ -234,37 +239,79 @@ func _face(dir: Vector2) -> void:
 		world.set_face(slot, dir.normalized())
 
 
-func _apply_motion(delta: float) -> void:
+static func reachable(pos: Vector2) -> bool:
+	if MissionSpotsScript.active() and MissionSpotsScript.reachable_count() > 0:
+		return MissionSpotsScript.is_reachable_world(pos)
+	return not GameManager.is_position_blocked_by_walls(pos)
+
+
+static func hover_metric(off: Vector2) -> float:
+	return Vector2(off.x / HOVER_X_STRETCH, off.y * (HOVER_UP_SQUASH if off.y < 0.0 else 1.0)).length()
+
+
+func _toward_target(from: Vector2, to: Vector2) -> bool:
+	if _target == null or not is_instance_valid(_target):
+		return false
+	return to.distance_to(_target.global_position) < from.distance_to(_target.global_position) - 0.01
+
+
+func _steer(want: Vector2) -> Vector2:
+	if want.length() < 1.0:
+		return want
+	var pos: Vector2 = e.global_position
+	var dir: Vector2 = want.normalized()
+	if reachable(pos + dir * LAND_PROBE) or _toward_target(pos, pos + dir * LAND_PROBE):
+		return want
+	for turn: float in LAND_TURNS:
+		var d2: Vector2 = dir.rotated(turn)
+		if reachable(pos + d2 * LAND_PROBE):
+			return d2 * want.length()
+	if _target != null and is_instance_valid(_target):
+		return (_target.global_position - pos).normalized() * want.length()
+	if _land != Vector2.INF:
+		return (_land - pos).normalized() * want.length()
+	return Vector2.ZERO
+
+
+func _apply_motion(delta: float, face: bool = true) -> void:
 	if _v.length() < 0.5:
 		return
-	var next: Vector2 = e.global_position + _v * delta
+	var cur: Vector2 = e.global_position
+	var next: Vector2 = cur + _v * delta
 	var rect: Rect2 = GameManager.get_map_world_rect()
 	if rect.size != Vector2.ZERO:
 		next = Vector2(clampf(next.x, rect.position.x + 30.0, rect.end.x - 30.0), clampf(next.y, rect.position.y + 30.0, rect.end.y - 30.0))
+	if reachable(next):
+		_land = next
+	elif _land != Vector2.INF and next.distance_to(_land) > LAND_SLACK and next.distance_to(_land) > cur.distance_to(_land) and not _toward_target(cur, next):
+		_v = Vector2.ZERO
+		return
 	e.global_position = next
-	_face(_v)
+	if face:
+		_face(_v)
 
 
-# ---------------------------------------------------------------------------------------------------- bekleme + seçim
 func _process_hover(delta: float, target: Node2D) -> void:
 	if target == null:
 		_v = _v.move_toward(Vector2.ZERO, 400.0 * delta)
 		_apply_motion(delta)
 		return
 	var to_t: Vector2 = target.global_position - e.global_position
-	var d: float = to_t.length()
+	var d: float = hover_metric(-to_t)
 	var want: Vector2 = Vector2.ZERO
-	if d > HOVER_DIST + 40.0:
+	if d > HOVER_DIST + 30.0:
 		want = to_t.normalized() * HOVER_SPEED
-	elif d < HOVER_DIST - 70.0:
+	elif d < HOVER_DIST - 50.0:
 		want = -to_t.normalized() * HOVER_SPEED * 0.8
 	else:
 		want = to_t.normalized().orthogonal() * STRAFE_SPEED * _hover_sign
-	_v = _v.move_toward(want, 500.0 * delta)
+	var steered: Vector2 = _steer(want)
+	if want.length() > 1.0 and steered.dot(want) < 0.0 and d >= HOVER_DIST - 50.0:
+		_hover_sign = -_hover_sign
+	_v = _v.move_toward(steered, 500.0 * delta)
 	_apply_motion(delta)
 	if _t < 0.6:
 		return
-	## Eylem seçimi (öncelik: iyileşme büyüsü > ışın > uçarak saldırı > ateş topu)
 	if _phase2 and _heal_cd <= 0.0 and float(e.get("health")) < float(e.get("max_health")):
 		_begin_heal()
 	elif _beam_cd <= 0.0:
@@ -276,7 +323,6 @@ func _process_hover(delta: float, target: Node2D) -> void:
 		_begin_fire()
 
 
-# ---------------------------------------------------------------------------------------------------- ateş topu yağmuru
 func _begin_fire() -> void:
 	_fire_cd = randf_range(FIRE_CD_MIN, FIRE_CD_MAX) * _cd_mult()
 	_fire_count = FIRE_COUNT_P2 if _phase2 else FIRE_COUNT
@@ -302,32 +348,30 @@ func _process_fire(delta: float, target: Node2D) -> void:
 
 
 func _launch_fireball(target: Node2D) -> void:
-	var origin: Vector2 = e.global_position + Vector2(0.0, -34.0)
+	var origin: Vector2 = e.global_position + MUZZLE
 	var aim: Vector2 = Vector2.DOWN
 	if target != null and is_instance_valid(target):
 		aim = (target.global_position - origin).normalized()
 	var dir: Vector2 = aim.rotated(randf_range(-FIRE_SPREAD, FIRE_SPREAD))
-	var pos: Vector2 = origin + dir * 40.0
-	var data: Dictionary = {"dir": dir, "speed": FIRE_SPEED, "life": 3.2, "radius": 9.0, "blast": FIRE_BLAST}
+	var pos: Vector2 = origin + dir * 26.0
+	var data: Dictionary = {"dir": dir, "speed": FIRE_SPEED, "life": FIRE_RANGE / FIRE_SPEED + 0.2, "range": FIRE_RANGE, "radius": 9.0, "blast": FIRE_BLAST}
 	AbilitiesScript.spawn_world_fx(e.get_tree(), "demon_fire", pos, data, true, e, FIREBALL_DAMAGE * _dmg_mult())
 	AbilitiesScript._broadcast_world_fx("demon_fire", pos, data)
 
 
-# ---------------------------------------------------------------------------------------------------- kozmik ışın
 func _begin_beam(target: Node2D) -> void:
 	_beam_cd = randf_range(BEAM_CD_MIN, BEAM_CD_MAX) * _cd_mult()
-	var origin: Vector2 = e.global_position + Vector2(0.0, -34.0)
-	var angle: float = (target.global_position - origin).angle() if target != null else randf() * TAU
+	var origin: Vector2 = e.global_position + MUZZLE
+	var angle: float = (target.global_position - e.global_position).angle() if target != null else randf() * TAU
 	var data: Dictionary = {"angle": angle, "sign": 1.0 if randf() < 0.5 else -1.0, "half_angle": BEAM_HALF_ANGLE, "length": BEAM_LENGTH,
-			"warn": BEAM_WARN, "spin_time": BEAM_SPIN, "tick": BEAM_TICK, "boss": int(e.get_meta("network_enemy_id", 0))}
+			"warn": BEAM_WARN, "spin_time": BEAM_SPIN, "tick": BEAM_TICK, "boss": int(e.get_meta("network_enemy_id", 0)), "oy": MUZZLE.y}
 	AbilitiesScript.spawn_world_fx(e.get_tree(), "cosmic_beam", origin, data, true, e, BEAM_DAMAGE * _dmg_mult())
 	AbilitiesScript._broadcast_world_fx("cosmic_beam", origin, data)
-	_anim("cast", 0.75)
+	_anim("cast", BEAM_WARN + BEAM_SPIN + 0.1, BEAM_HOLD_FROM, BEAM_HOLD_TO)
 	_voice(true)
 	_go(S.BEAM)
 
 
-# ---------------------------------------------------------------------------------------------------- uçarak saldırı
 func _process_dash_in(delta: float, target: Node2D) -> void:
 	if target == null:
 		_go(S.HOVER)
@@ -349,9 +393,10 @@ func _process_strike(delta: float) -> void:
 	_apply_motion(delta)
 	if not _struck and _t >= STRIKE_HIT_AT:
 		_struck = true
+		PembeWallScript.smash_around(e.get_tree(), e.global_position, STRIKE_RANGE)
 		for p in AbilitiesScript.damageable_players(e.get_tree()):
 			if e.global_position.distance_to((p as Node2D).global_position) <= STRIKE_RANGE + AbilitiesScript.TARGET_BODY_RADIUS + 14.0:
-				AbilitiesScript.deal_special_damage(p, MELEE_DAMAGE * _dmg_mult(), e, "demonslash")
+				AbilitiesScript.deal_special_damage(p, MELEE_DAMAGE * _dmg_mult(), e, "demonslash", true)
 	if _t >= STRIKE_TIME:
 		_go(S.DASH_OUT)
 
@@ -361,14 +406,13 @@ func _process_dash_out(delta: float, target: Node2D) -> void:
 		_go(S.HOVER)
 		return
 	var away: Vector2 = e.global_position - target.global_position
-	if away.length() >= HOVER_DIST - 20.0 or _t > 1.2:
+	if hover_metric(away) >= HOVER_DIST - 20.0 or _t > 1.2:
 		_go(S.HOVER)
 		return
-	_v = _v.move_toward(away.normalized() * 420.0, 1000.0 * delta)
+	_v = _v.move_toward(_steer(away.normalized() * 420.0), 1000.0 * delta)
 	_apply_motion(delta)
 
 
-# ---------------------------------------------------------------------------------------------------- iyileşme büyüsü (faz 2)
 func _begin_heal() -> void:
 	_heal_cd = randf_range(HEAL_CD_MIN, HEAL_CD_MAX)
 	_anim("cast", 0.75)
@@ -388,11 +432,9 @@ func _process_heal(delta: float) -> void:
 		_go(S.HOVER)
 
 
-## Sahip öldü: ışın vb. kendiliğinden söner (cosmic_beam.gd boss ölünce kapanır); iyileşme rengi sıfırlanır.
 func on_owner_died() -> void:
 	pass
 
 
-## Sabit hasarlar eski Final (16) için yazılı: kademe yuvasına göre çarpan (enemy_spawner.gd BOSS_HOME_TIER; madde 682: Batık Nekropol K10'unda ~x0,65).
 func _dmg_mult() -> float:
 	return float(e.get_meta("boss_damage_mult", 1.0))

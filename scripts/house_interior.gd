@@ -1,139 +1,112 @@
 extends Node2D
 class_name HouseInterior
-const Loc := preload("res://scripts/localization.gd") ## dil desteği: Loc.t / Loc.pct (madde 446)
+const Loc := preload("res://scripts/localization.gd")
 
-## Başlangıç evine "F" ile girip çıkma sistemi (kullanıcı isteği: "haritamda
-## başlangıç kısmında bir ev var, çok yaklaşınca F'ye basarak içeri
-## girilsin, içerideyken aşağıya yaklaşınca F'ye basıp çıkılabilsin").
-## GÜNCEL: F sadece DIŞARIDAN İÇERİ girmek için; içeriden çıkış artık iç haritadaki "Kapı"
-## katmanına basınca (bkz. _create_exit_trigger). İç haritanın çarpışmaları da (Kapı, Eşya
-## alt, zemin, İç oda giriş HARİÇ tüm katmanlar) çalışma anında üretilir (bkz.
-## _add_interior_collisions).
-##
-## Yaratıkların içeri saldıramaması (kullanıcı isteği) BURADA değil,
-## player.gd'nin is_indoors bayrağı + enemy.gd'nin _find_closest_target_player
-## (oyuncuyu is_invisible_now ile AYNI şekilde hedef dışı bırakıyor) ve
-## enemy_spawner.gd'nin (is_indoors iken yeni yaratık üretmeyi durduruyor)
-## kontrolleriyle sağlanıyor - bu script SADECE giriş/çıkış tetiklemesini,
-## oyuncunun ışınlanmasını ve "F'ye bas" ipucunu yönetiyor.
-##
-## İç mekan (res://scenes/ev_ici_baked.tscn - "Ev içi/ev denemesi.tmx"nin
-## YATI ile bake edilmiş hali, bkz. tools/bake_ev_ici.gd) dünyanın geri
-## kalanından tamamen uzak bir noktaya (INTERIOR_OFFSET) yerleştiriliyor;
-## böylece dışarıdaki hiçbir yaratık/obje ile asla çakışmıyor.
 
-## EV YERLEŞİMİ ANAHTARI (madde 790, 2026-11-19): true = B (sol yatak odası dış sol duvarda, mutfak salona açık; harita/cozy_ev_b.tmx
-## -> scenes/ev_ici_baked_b.tscn), false = eski A (mutfak solda; harita/cozy_ev.tmx -> scenes/ev_ici_baked.tscn). İkisinin de üreticisi
-## gen_cozy_ev.py [--yerlesim b], pişirme tools/bake_ev_ici.gd [-- b]. Eşya/ışık/babaanne noktaları karolardan bulunur; alt pencere ışıkları
-## cozy_ev_light.gd'de sahne adına göre seçilir. Eskiye dönmek için yalnız bunu false yap.
-const EV_YERLESIMI_B := true
-const InteriorScene: PackedScene = preload("res://scenes/ev_ici_baked_b.tscn") if EV_YERLESIMI_B else preload("res://scenes/ev_ici_baked.tscn")
+const EV_YERLESIMI := "c"
+const EV_YERLESIMI_B := EV_YERLESIMI == "b"
+const EV_YERLESIMI_C := EV_YERLESIMI == "c"
+const InteriorScene: PackedScene = preload("res://scenes/ev_ici_baked_c.tscn") if EV_YERLESIMI_C else (preload("res://scenes/ev_ici_baked_b.tscn") if EV_YERLESIMI_B else preload("res://scenes/ev_ici_baked.tscn"))
+const LAYOUT_D := {
+	"scene": "res://scenes/ev_ici_baked_d.tscn",
+	"room_max": Vector2(528.0, 288.0),
+	"spawn": Vector2(392.0, 244.0),
+	"exit": Vector2(392.0, 280.0),
+}
+const LAYOUT_E := {
+	"scene": "res://scenes/ev_ici_baked_e.tscn",
+	"room_max": Vector2(352.0, 304.0),
+	"spawn": Vector2(224.0, 260.0),
+	"exit": Vector2(224.0, 296.0),
+}
+const LAYOUT_F := {
+	"scene": "res://scenes/ev_ici_baked_f.tscn",
+	"room_max": Vector2(400.0, 320.0),
+	"spawn": Vector2(272.0, 276.0),
+	"exit": Vector2(272.0, 312.0),
+}
+const LAYOUTS := {"d": LAYOUT_D, "e": LAYOUT_E, "f": LAYOUT_F}
+const INTRO_SPOTS_F: Array = [
+	["seat", 0], [Vector2(168.0, 240.0), "up"], ["seat", 1], [Vector2(232.0, 232.0), "up"],
+	[Vector2(88.0, 152.0), "up"], [Vector2(296.0, 152.0), "left"], [Vector2(72.0, 232.0), "up"], [Vector2(312.0, 248.0), "left"],
+]
+const INTRO_SPOTS_E: Array = [
+	["seat", 0], [Vector2(240.0, 200.0), "up"], ["seat", 1], [Vector2(296.0, 136.0), "up"],
+	[Vector2(120.0, 136.0), "left"], [Vector2(40.0, 152.0), "right"], [Vector2(104.0, 248.0), "left"], [Vector2(312.0, 184.0), "up"],
+]
+const INTRO_SPOTS_D: Array = [
+	["seat", 0], [Vector2(392.0, 216.0), "up"], ["seat", 1], [Vector2(360.0, 248.0), "left"],
+	["seat", 2], [Vector2(140.0, 150.0), "left"], [Vector2(200.0, 150.0), "left"], [Vector2(232.0, 250.0), "left"],
+]
+var layout_id: String = EV_YERLESIMI
+var _lay_room_max: Vector2 = Vector2(560.0, 288.0) if EV_YERLESIMI_C else Vector2(624.0, 336.0)
+var _lay_spawn: Vector2 = Vector2(360.0, 244.0) if EV_YERLESIMI_C else Vector2(408.0, 292.0)
+var _lay_exit: Vector2 = Vector2(360.0, 280.0) if EV_YERLESIMI_C else Vector2(408.0, 328.0)
 
-## İç mekanın dünya üzerindeki konumu - oynanış alanından (harita 0..4096)
-## tamamen uzak, boş bir bölge.
+
+static func layout_for_current_map() -> String:
+	var lay: String = str(preload("res://scripts/map_profiles.gd").current().get("ev_ici", EV_YERLESIMI))
+	return lay if LAYOUTS.has(lay) else EV_YERLESIMI
+
+
+func _apply_layout() -> void:
+	layout_id = layout_for_current_map()
+	if LAYOUTS.has(layout_id):
+		_lay_room_max = LAYOUTS[layout_id]["room_max"]
+		_lay_spawn = LAYOUTS[layout_id]["spawn"]
+		_lay_exit = LAYOUTS[layout_id]["exit"]
+
+
+func interior_spawn_pos() -> Vector2:
+	return _lay_spawn
+
 const INTERIOR_OFFSET := Vector2(20000.0, 0.0)
 
-## 2026-10-19 (madde 310): iç mekan artık COZY EV (harita/cozy_ev.tmx, 40x21 karo; üreticisi tools/proto_20261019/cozy_ev/
-## gen_cozy_ev.py). Odanın piksel sınırları: yan duvarların içi x:[16,624], kuzey duvar yüzünün tepesi y 48, alt kiriş y 336.
-## Kapı/giriş-çıkış güney (alt) duvarın ortasında (sütun 24-26).
 const ROOM_MIN := Vector2(16.0, 48.0)
-const ROOM_MAX := Vector2(624.0, 336.0)
+const ROOM_MAX := Vector2(560.0, 288.0) if EV_YERLESIMI_C else Vector2(624.0, 336.0)
 const WALL_THICKNESS := 16.0
 
-## Kullanıcı isteği: "smooth vinyet efektini iptal et en iyisi siyah olsun
-## evin dışı" - artık yumuşak geçiş YOK, oda içeriğinin (zemin+duvarlar,
-## bkz. "Tile Layer 1"/"ekstra" katmanlarının ölçülen birleşik piksel sınırı
-## x:[0,320] y:[64,320]) HEMEN dışı düz siyah dolgu ile kaplanıyor (bkz.
-## _add_black_backdrop).
-const VIGNETTE_MIN := Vector2(0.0, 32.0) ## cozy ev: çatı kirişi satırı (y 32..48) dahil
-const VIGNETTE_MAX := Vector2(640.0, 336.0)
-## Siyah dolgunun kapladığı alan (dünya birimi) - kamera hangi zoom'da
-## olursa olsun görünen tüm boşluğu kaplayacak kadar büyük.
+const VIGNETTE_MIN := Vector2(0.0, 32.0)
+const VIGNETTE_MAX := Vector2(576.0, 288.0) if EV_YERLESIMI_C else Vector2(640.0, 336.0)
 const VIGNETTE_SIZE := 3000.0
 
-## Oyuncu içeri girince (ve oyun başında) belirdiği nokta: cozy evin girişinin hemen içi (giriş x 384..432, çıkış karoları y 320+).
-const INTERIOR_SPAWN_POS := Vector2(408.0, 292.0)
-## Kullanıcı isteği (ev içi güncellemesi): dışarı çıkış artık F ile DEĞİL - iç haritadaki
-## "Kapı" katmanına (Tiled'da "Kapı" adlı tile layer) basınca oluyor; F sadece DIŞARIDAN
-## içeri girmek için kalıyor. Çıkış tetikleyicisi çalışma anında bu katmanın hücrelerinden
-## üretilir (bkz. _create_exit_trigger) - kapı Tiled'da taşınırsa kod değişikliği gerekmez.
+const INTERIOR_SPAWN_POS := Vector2(360.0, 244.0) if EV_YERLESIMI_C else Vector2(408.0, 292.0)
 const INTERIOR_DOOR_LAYER := "Kapı"
-## SADECE "Kapı" katmanı iç sahnede bulunamazsa (eski bake, katman yeniden adlandırılmış)
-## kullanılan yedek çıkış alanı: eski kapı bölgesi. Oyuncu içeride hapsolmasın diye.
-const FALLBACK_INTERIOR_EXIT_POS := Vector2(408.0, 328.0)
+const FALLBACK_INTERIOR_EXIT_POS := Vector2(360.0, 280.0) if EV_YERLESIMI_C else Vector2(408.0, 328.0)
 const FALLBACK_INTERIOR_EXIT_RADIUS := 50.0
 
-## Kullanıcı isteği (ev içi güncellemesi): "kapı, eşya alt, zemin ve iç oda giriş haricindeki
-## TÜM layerlara collision shape ile kapla, eşyaları ve duvarları kapsadığı için oyuncular
-## içinden geçememeli". Çarpışması OLMAYAN katmanlar (Tiled'daki tam adlarıyla) - bunların
-## DIŞINDAKİ her TileMapLayer (Duvarlar, Duvarlar -1, iki "ekstra" ...) kaplanır. Dışlama
-## listesi bilerek: aynı adlı ikinci "ekstra" katmanı Godot'ta otomatik ad aldığı için
-## ("@TileMapLayer@3") isimle "dahil etme" yerine isimle "hariç tutma" güvenilir.
-## "Oda kapıları" (cozy ev, madde 310): yatak odası kütük kapıları çarpışmasız - biri (oyuncu/kukla/babaanne) yaklaşınca açılır
-## (bkz. _process_room_doors), kapalı kapıya çarpmak hiç olmaz.
 const INTERIOR_NO_COLLISION_LAYERS: Array[String] = ["Kapı", "Eşya alt", "zemin", "İç oda giriş", "Oda kapıları"]
-## Bir karonun çarpışma vermesi için opak (alfa > 0,5) piksel oranı: mobilyanın saydam taşan kenarları (lamba başı, koltuk/kitaplık
-## kenarı, mum ışıltısı) görünmez duvar olmasın. Duvar/zemin karoları tam doludur.
 const COLLISION_MIN_COVER := 0.2
 const ROOM_DOOR_LAYER := "Oda kapıları"
-const ROOM_DOOR_OPEN_RADIUS := 30.0 ## kapının alt ortasına bu kadar yaklaşan (dünya px) kapıyı açar
+const ROOM_DOOR_OPEN_RADIUS := 30.0
 const ROOM_DOOR_FRAME_TIME := 0.07
-const ROOM_DOOR_FRAMES := 4 ## Kutuk_kapi.png: kare k = atlas sütun 2k..2k+1
-const WINDOW_TEX_NAME := "Pencere.png" ## kare 0 gece (orijinal cam), kare 1 gündüz (parlak cam)
-const WINDOW_DAY_BELOW := 0.5 ## AtmosphereMath.darkness bunun altındayken gündüz camı
+const ROOM_DOOR_FRAMES := 4
+const WINDOW_TEX_NAME := "Pencere.png"
+const WINDOW_DAY_BELOW := 0.5
 const BabaanneNpcScript := preload("res://scripts/babaanne_npc.gd")
-const CozyEvLightScript := preload("res://scripts/cozy_ev_light.gd") ## iç ışık (madde 311)
+const BacaDumaniScript := preload("res://scripts/baca_dumani.gd")
+const CozyEvLightScript := preload("res://scripts/cozy_ev_light.gd")
 const AtmosphereMath := preload("res://scripts/atmosphere_math.gd")
-## Ev içi çarpışma gövdelerinin (InteriorBounds + InteriorCollision) fizik katmanı BİT DEĞERİ
-## (8 = 4. katman). KÖK NEDEN NOTU (kullanıcı bildirimi: "evin duvarlarını collision shape ile
-## kaplamamışsın"): player.tscn'de collision_mask = 0 (yaratıklar oyuncuyu duvara
-## sıkıştırmasın diye bilerek sıfırlandı, bkz. player.gd _block_movement_into_enemies notu) -
-## yani oyuncunun fizik gövdesi HİÇBİR statik gövdeye çarpmıyor. Eskiden burada 4 kullanılıyordu
-## ("player'ın maskesi 4" varsayımı bayattı; 4 aynı zamanda yaratık katmanı): şekiller ve
-## çevre duvarı oyuncuyu hiç durdurmuyordu. Artık ayrı, başka hiçbir yerde kullanılmayan bir
-## katman (8) ve oyuncunun maskesine SADECE içerideyken eklenir (bkz. _do_enter_house/
-## _do_exit_house) - dışarıdaki oyuncu/yaratık davranışı hiç değişmez.
 const INTERIOR_COLLISION_LAYER := 8
 
-## DÜZELTME (kullanıcı bildirimi: "evden çıkınca eski konumundan çıkıyor, evin
-## konumu değişti"): dışarıdaki evin konumu eskiden BURADA sabit koordinatlarla
-## tutuluyordu (3032,1912) - ev Tiled'da taşınınca (şimdi x:[1854,2030] y:[1237,1365])
-## giriş tetikleyicisi ve oyun başındaki dönüş noktası eski yerde kaldı. Artık ikisi
-## de çalışma anında haritadaki "ev/Ev" katmanından türetiliyor (bkz.
-## _locate_exterior_house) - ev bir daha taşınırsa kod değişikliği gerekmez. Aşağıdaki
-## iki FALLBACK sabiti SADECE harita sahnede yokken (testler, ana menü) kullanılır;
-## yeni evin ölçülmüş konumudur (main.tscn'deki (-2,21) harita kaymasıyla dünya
-## koordinatı).
 const FALLBACK_EXTERIOR_ENTRANCE_POS := Vector2(1942.0, 1357.0)
 const EXTERIOR_ENTRANCE_RADIUS := 55.0
 
-## Kullanıcı bildirimi: "oyun başında evden çıkarken evin kapısında takılı
-## kalıyor karakterim" - _do_exit_house() normalde _exterior_return_pos'u
-## kullanır, ve bu değer normal (F ile) girişte oyuncunun O ANDA GERÇEKTEN
-## DURDUĞU - yürüyerek ulaştığı, dolayısıyla çarpışmasız - konumdan alınır.
-## Ama oyun başlangıcındaki OTOMATİK girişte (bkz. _ready()) oyuncu hiç
-## yürümedi; sahnede tanımlı ham başlangıç konumu (main.tscn Player) evin
-## güney duvarına denk gelebiliyor ve oyuncu oraya ışınlanınca duvarın/kapı
-## eşiğinin çarpışma sınırına gömülüp kıpırdayamıyordu. Oyun başlangıcı için
-## evin biraz GÜNEYİNDE, duvardan kesin uzak, su/ev/orman karosu OLMAYAN bir
-## dönüş noktası kullanılıyor (bkz. _locate_exterior_house) - hâlâ
-## EXTERIOR_ENTRANCE_RADIUS içinde kalıyor.
 const FALLBACK_EXTERIOR_SAFE_RETURN_POS := Vector2(1926.0, 1389.0)
 
-## Haritadaki evin (Tiled "ev" grubundaki "Ev" katmanı) sahne yolu - HouseInterior
-## main.tscn'de Harita'nın kardeşi. Su/orman katmanları güvenli dönüş noktasının
-## engelsiz olduğunu doğrulamak için.
 const HOUSE_LAYER_PATH := "../Harita/ev/Ev"
+const HOUSE_DOOR_LAYER_PATH := "../Harita/ev/ev kapı"
 const BLOCKING_LAYER_PATHS: Array[String] = [
 	"../Harita/ev/Ev",
 	"../Harita/Su/Su",
 	"../Harita/Orman parçaları/Orman parçaları",
 ]
 
-## _locate_exterior_house() tarafından haritadan çözülür (bkz. oradaki not).
 var _exterior_entrance_pos: Vector2 = FALLBACK_EXTERIOR_ENTRANCE_POS
 var _exterior_safe_return_pos: Vector2 = FALLBACK_EXTERIOR_SAFE_RETURN_POS
-var exterior_house_rect: Rect2 = Rect2() ## dışarıdaki evin dünya dikdörtgeni (harita yoksa boş)
+var _door_x_min: float = FALLBACK_EXTERIOR_ENTRANCE_POS.x - 8.0
+var _door_x_max: float = FALLBACK_EXTERIOR_ENTRANCE_POS.x + 8.0
+var exterior_house_rect: Rect2 = Rect2()
 
 var _player: CharacterBody2D = null
 var _interior_instance: Node2D = null
@@ -144,26 +117,10 @@ var _prompt_layer: CanvasLayer = null
 
 var _near_entrance: bool = false
 
-## Kullanıcı isteği: "oyunda evin içindeyken ortam müziğinin çalmasını
-## istemiyorum ve rüzgar efektinin olduğu canvaslayer'ın gözükmesini
-## istemiyorum." - evin DIŞINA ait iki atmosfer öğesi:
-##   _wind_layer  = harita sahnesindeki rüzgar katmanı (harita_baked.tscn ->
-##                  "Harita/CanvasLayer", içindeki ColorRect "rüzgar efekti"
-##                  shader'ını kullanıyor; ekranın üstüne rüzgar çizgileri
-##                  çizen bir kaplama).
-##   _ambient_player = main.gd'nin oluşturduğu ortam müziği düğümü
-##                  ("WindBreezeAmbient", bkz. wind_breeze_ambient.gd ->
-##                  forest_ambient.mp3 döngüde).
-## İkisi de eve girince kapatılıyor, çıkınca geri açılıyor (bkz.
-## _set_outdoor_atmosphere_enabled). Referanslar bir kez bulunup önbelleğe
-## alınır; bulunamazlarsa (ör. main.gd onları house_interior'un _ready()'sinden
-## SONRA oluşturuyorsa) _process içinde tekrar aranır.
 var _wind_layer: CanvasLayer = null
 var _ambient_player: AudioStreamPlayer = null
 
 
-## Evin dışına ait atmosfer düğümlerini (rüzgar katmanı + ortam müziği) bulur.
-## Zaten bulunmuş ve hâlâ geçerliyse hiçbir şey yapmaz.
 func _find_outdoor_atmosphere() -> void:
 	if not is_inside_tree():
 		return
@@ -178,10 +135,6 @@ func _find_outdoor_atmosphere() -> void:
 		_ambient_player = root.get_node_or_null("WindBreezeAmbient") as AudioStreamPlayer
 
 
-## enabled=false: içerideyiz -> rüzgar katmanı gizlenir, ortam müziği susar.
-## enabled=true : dışarıdayız -> ikisi de geri gelir.
-## Müzik stop() yerine stream_paused ile duraklatılıyor: döngü kaldığı yerden
-## devam ediyor, eve girip çıkınca müzik baştan başlayıp "zıplamıyor".
 func _set_outdoor_atmosphere_enabled(enabled: bool) -> void:
 	_find_outdoor_atmosphere()
 	if _wind_layer and is_instance_valid(_wind_layer):
@@ -192,19 +145,10 @@ func _set_outdoor_atmosphere_enabled(enabled: bool) -> void:
 			if not _ambient_player.playing:
 				_ambient_player.play()
 		else:
-			## Eve girerken müzik duraklatılır. Ambient düğümü henüz
-			## oluşmamışsa (main.gd onu house_interior'un _ready()'sinden
-			## sonra ekliyor) bu çağrı hiçbir şey bulamaz - _process'teki
-			## "içerideyken referans eksikse tekrar dene" kontrolü bir
-			## sonraki karede yakalayıp susturur.
 			_ambient_player.stream_paused = true
 
 var _exterior_return_pos: Vector2 = Vector2.ZERO
 
-## Kullanıcı isteği: "bir evin içine girince veya çıkınca aniden girip
-## çıkmasın ekran azcık kararsın ve sonra aydınlansın öyle giriş çıkışlar
-## olsun" - scripts/splash_screen.gd ile AYNI ColorRect + Tween "renk alfası"
-## deseni, giriş/çıkış anında burada tekrar kullanılıyor.
 const FADE_DURATION := 0.22
 var _fade_layer: CanvasLayer = null
 var _fade_overlay: ColorRect = null
@@ -213,47 +157,33 @@ var _transitioning: bool = false
 
 func _ready() -> void:
 	_player = get_tree().get_first_node_in_group("player")
+	_apply_layout()
 	_locate_exterior_house()
+	BacaDumaniScript.attach_to_map(get_node_or_null("../Harita"))
 	_spawn_interior()
 	_setup_room_doors()
 	_setup_windows()
 	_setup_lighting()
 	_spawn_babaanne()
-	_setup_depth() ## madde 313: eşya/duvar ön kopyaları (arkasındaki karakteri örter)
+	_setup_depth()
 	_setup_siege()
 	_create_entrance_trigger()
 	_create_exit_trigger()
 	_create_prompt_ui()
 
-	# Kullanıcı isteği: Oyun başladığında karakter direkt evin içinde (yatağın
-	# önünde) başlasın. Burada fade YOK - oyun zaten yeni başlıyor, geçiş
-	# efekti sadece oyuncunun F ile tetiklediği GERÇEK giriş/çıkışlarda
-	# anlamlı (bkz. _enter_house/_exit_house).
 	if is_instance_valid(_player):
 		_do_enter_house()
-		## bkz. FALLBACK_EXTERIOR_SAFE_RETURN_POS üstündeki not - _do_enter_house()'un
-		## az önce yakaladığı ham (main.tscn'deki, eski evin yerinde kalmış olabilen)
-		## başlangıç konumunu, haritadaki GÜNCEL evin güneyindeki güvenli bir
-		## konumla değiştiriyoruz.
 		_exterior_return_pos = _exterior_safe_return_pos
-		## Açılış (madde 313): yeni koşuda herkes evde dinlenirken başlar - oturan/duran yerler + deprem + geri sayım.
 		if _intro_wanted():
 			_intro.begin()
 			place_player_for_intro()
 
 
-## Dışarıdaki evin giriş noktasını ve oyun başındaki güvenli dönüş noktasını
-## haritadaki "ev/Ev" katmanından çözer (bkz. FALLBACK_EXTERIOR_ENTRANCE_POS üstündeki
-## DÜZELTME notu). Harita/katman yoksa ya da boşsa FALLBACK değerleri kalır.
-##  - Ev = katmandaki EN BÜYÜK bitişik (8 komşuluk) hücre kümesi; ev dışında kalmış
-##    tek tük artık karolar (Tiled'da ev taşınırken geride bırakılanlar) yok sayılır.
-##  - Giriş = evin güney (alt) duvarının orta hücresi, hücrenin dünya merkezi
-##    (harita kaymasıyla birlikte - katmanın global dönüşümü kullanılır).
-##  - Güvenli dönüş = girişin 2-6 hücre güneyinde, su/ev/orman karosu olmayan ilk
-##    hücre (önce bir hücre batıya, eski düzenle aynı, sonra doğuya/yanlara).
 func _locate_exterior_house() -> void:
 	_exterior_entrance_pos = FALLBACK_EXTERIOR_ENTRANCE_POS
 	_exterior_safe_return_pos = FALLBACK_EXTERIOR_SAFE_RETURN_POS
+	_door_x_min = FALLBACK_EXTERIOR_ENTRANCE_POS.x - 8.0
+	_door_x_max = FALLBACK_EXTERIOR_ENTRANCE_POS.x + 8.0
 	var house_layer: TileMapLayer = get_node_or_null(HOUSE_LAYER_PATH) as TileMapLayer
 	if house_layer == null:
 		return
@@ -261,8 +191,24 @@ func _locate_exterior_house() -> void:
 	if rect.size == Vector2i.ZERO:
 		return
 	var door_cell := Vector2i(rect.position.x + rect.size.x / 2, rect.end.y - 1)
+	var door_layer: TileMapLayer = get_node_or_null(HOUSE_DOOR_LAYER_PATH) as TileMapLayer
+	var door_cols: Array = [door_cell.x]
+	if door_layer != null:
+		var cols: Dictionary = {}
+		for c: Vector2i in door_layer.get_used_cells():
+			if rect.has_point(c):
+				cols[c.x] = true
+		if not cols.is_empty() and not cols.has(door_cell.x):
+			var xs: Array = cols.keys()
+			xs.sort()
+			door_cell.x = int(xs[(xs.size() - 1) / 2])
+		if not cols.is_empty():
+			door_cols = cols.keys()
+			door_cols.sort()
 	_exterior_entrance_pos = house_layer.to_global(house_layer.map_to_local(door_cell))
-	## evin dünya dikdörtgeni (kuşatmacılar duvar diplerine yürür, madde 313)
+	var tile_half_x: float = float(house_layer.tile_set.tile_size.x) * 0.5
+	_door_x_min = house_layer.to_global(house_layer.map_to_local(Vector2i(int(door_cols[0]), door_cell.y)) - Vector2(tile_half_x, 0.0)).x
+	_door_x_max = house_layer.to_global(house_layer.map_to_local(Vector2i(int(door_cols[-1]), door_cell.y)) + Vector2(tile_half_x, 0.0)).x
 	var half: Vector2 = Vector2(house_layer.tile_set.tile_size) * 0.5
 	var tl: Vector2 = house_layer.to_global(house_layer.map_to_local(rect.position) - half)
 	var br: Vector2 = house_layer.to_global(house_layer.map_to_local(rect.end - Vector2i.ONE) + half)
@@ -281,7 +227,6 @@ func _locate_exterior_house() -> void:
 				return
 
 
-## `world` konumundaki hücre verilen katmanların HİÇBİRİNDE dolu değilse true.
 func _cell_is_free(layers: Array[TileMapLayer], world: Vector2) -> bool:
 	for layer: TileMapLayer in layers:
 		if layer.get_cell_source_id(layer.local_to_map(layer.to_local(world))) != -1:
@@ -289,8 +234,6 @@ func _cell_is_free(layers: Array[TileMapLayer], world: Vector2) -> bool:
 	return true
 
 
-## `layer`daki en büyük 8-komşuluklu bitişik hücre kümesinin hücre dikdörtgeni
-## (son hücre DAHİL; katman boşsa boş Rect2i).
 static func _largest_cluster_rect(layer: TileMapLayer) -> Rect2i:
 	var remaining: Dictionary = {}
 	var used: Array[Vector2i] = layer.get_used_cells()
@@ -324,52 +267,36 @@ static func _largest_cluster_rect(layer: TileMapLayer) -> Rect2i:
 
 
 func _spawn_interior() -> void:
-	_interior_instance = InteriorScene.instantiate()
+	_interior_instance = ((load(LAYOUTS[layout_id]["scene"]) as PackedScene) if LAYOUTS.has(layout_id) else InteriorScene).instantiate()
 	_interior_instance.position = INTERIOR_OFFSET
 	_interior_instance.visible = false
 	add_child(_interior_instance)
 
-	## İç mekanı görünmeyen bir sınırla çevreler - tmx'te henüz gerçek duvar
-	## çarpışma verisi yok (Tiled tarafında hiçbir tile için collision objesi
-	## tanımlanmamış), bu olmadan oyuncu dekore edilmiş zeminin dışına,
-	## boş/karanlık alana yürüyebilirdi.
 	var walls := StaticBody2D.new()
 	walls.name = "InteriorBounds"
 	walls.collision_layer = INTERIOR_COLLISION_LAYER
 	walls.collision_mask = 0
 	walls.position = INTERIOR_OFFSET
 	add_child(walls)
-	var size: Vector2 = ROOM_MAX - ROOM_MIN
-	var center: Vector2 = (ROOM_MIN + ROOM_MAX) * 0.5
+	var size: Vector2 = _lay_room_max - ROOM_MIN
+	var center: Vector2 = (ROOM_MIN + _lay_room_max) * 0.5
 	_add_wall_segment(walls, Vector2(center.x, ROOM_MIN.y - WALL_THICKNESS * 0.5), Vector2(size.x + WALL_THICKNESS * 2.0, WALL_THICKNESS))
-	_add_wall_segment(walls, Vector2(center.x, ROOM_MAX.y + WALL_THICKNESS * 0.5), Vector2(size.x + WALL_THICKNESS * 2.0, WALL_THICKNESS))
+	_add_wall_segment(walls, Vector2(center.x, _lay_room_max.y + WALL_THICKNESS * 0.5), Vector2(size.x + WALL_THICKNESS * 2.0, WALL_THICKNESS))
 	_add_wall_segment(walls, Vector2(ROOM_MIN.x - WALL_THICKNESS * 0.5, center.y), Vector2(WALL_THICKNESS, size.y + WALL_THICKNESS * 2.0))
-	_add_wall_segment(walls, Vector2(ROOM_MAX.x + WALL_THICKNESS * 0.5, center.y), Vector2(WALL_THICKNESS, size.y + WALL_THICKNESS * 2.0))
+	_add_wall_segment(walls, Vector2(_lay_room_max.x + WALL_THICKNESS * 0.5, center.y), Vector2(WALL_THICKNESS, size.y + WALL_THICKNESS * 2.0))
 
 	_add_interior_collisions()
 	_add_black_backdrop()
 
 
-## Ev içindeyken oda içeriğinin (VIGNETTE_MIN/MAX) hemen dışını düz siyaha
-## boyar - kullanıcı isteği: "smooth vinyet efektini iptal et en iyisi siyah
-## olsun evin dışı" (yumuşak geçiş kaldırıldı, sert/dolgun siyah kullanılıyor).
-## Oda etrafını çevreleyen 4 dikdörtgen ("çerçeve") ile yapılıyor - ortadaki
-## delik tam VIGNETTE_MIN/MAX dikdörtgeni, yani oda içeriğinin kendisi hiç
-## kapatılmıyor. _interior_instance'ın SON çocukları olarak ekleniyor ki tüm
-## zemin/duvar/eşya katmanlarının ÜSTÜNDE çizilsinler; interior_instance.
-## visible ile birlikte otomatik gizlenip/gösteriliyorlar.
 func _add_black_backdrop() -> void:
 	var rect := ColorRect.new()
 	rect.name = "IndoorBackdrop"
 	rect.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	rect.color = Color(0.0, 0.0, 0.0, 1.0)
-	# Çok büyük bir siyah arka plan oluşturup en arkaya koyuyoruz.
-	# Böylece hem evin dışı tamamen siyah olur, hem de duvar kenarlarındaki
-	# yarı saydam piksellerin arkasından gri ekran arkaplanı görünmez.
 	rect.position = Vector2(-VIGNETTE_SIZE, -VIGNETTE_SIZE)
 	rect.size = Vector2(VIGNETTE_SIZE * 2.0, VIGNETTE_SIZE * 2.0)
-	
-	# add_child yerine, TileMapLayer'ların ARKASINDA çizilmesi için en başa ekliyoruz.
+
 	_interior_instance.add_child(rect)
 	_interior_instance.move_child(rect, 0)
 
@@ -387,7 +314,7 @@ func _create_entrance_trigger() -> void:
 	_entrance_area = Area2D.new()
 	_entrance_area.name = "HouseEntranceTrigger"
 	_entrance_area.collision_layer = 0
-	_entrance_area.collision_mask = 2 ## bkz. main.tscn Player collision_layer = 2
+	_entrance_area.collision_mask = 2
 	_entrance_area.position = _exterior_entrance_pos
 	var shape := CollisionShape2D.new()
 	var circle := CircleShape2D.new()
@@ -399,14 +326,6 @@ func _create_entrance_trigger() -> void:
 	_entrance_area.body_exited.connect(_on_entrance_body_exited)
 
 
-## Kullanıcı isteği (ev içi güncellemesi) - bkz. INTERIOR_NO_COLLISION_LAYERS. İç sahnedeki
-## çarpışması olması gereken TÜM TileMapLayer'ların dolu hücrelerini TEK bir doluluk
-## ızgarasında birleştirip (katmanlar üst üste binse de çift şekil olmasın) hücreye TAM
-## oturan dikdörtgen çarpışma şekillerine böler: yatay olarak bitişik hücreler önce
-## satır parçalarına, aynı genişlikteki üst üste satırlar da tek dikdörtgene birleşir.
-## Bu, birebir hücre-hücre kare koymaya göre AYNI alanı kaplar ama şekiller arası dikişleri
-## azaltır (CharacterBody2D'nin dikişlerde takılması azalır). Çalışma anında üretildiği
-## için ev içi Tiled'da değişip yeniden bake edilse de otomatik güncel kalır.
 func _add_interior_collisions() -> void:
 	var rects: Array[Rect2] = collision_rects()
 	if rects.is_empty():
@@ -426,24 +345,13 @@ func _add_interior_collisions() -> void:
 		body.add_child(shape)
 
 
-## ÇARPIŞMA v2 + DERİNLİK (madde 313, kullanıcı: "evin içindeki collisionlar kötü ve kocamanlar, Y ekseni ayarı yok, kapıdan geçince
-## odaların duvarı üstümde görünmüyor"). Eskiden %20 opak her karo tam 16x16 engeldi (koltuk sırtı, kitaplığın üstü dahil) ve oyuncunun
-## dairesi gövde ortasındaydı (ayağın ~12 px üstü, 8 px) -> eşyaya önden ~20 px'ten fazla yaklaşılamıyordu.
-##  - Eşya / duvar katmanlarında (FOOT_LAYERS) NESNE = atlasta komşu karolar (depth_occluders.gd object_bases ile aynı kural); nesnenin kökü
-##    (en alt opak satır) ile tepesi arasındaki yüksekliğin FOOT_DEPTH_RATIO'su kadar (FOOT_DEPTH_MIN..MAX) ALT BANT, opak piksellerin enine
-##    kırpılmış, ayak izi engeli. "Duvarlar"da TALL_WALL'dan uzun sütun (odaları ayıran dikey duvar) boydan boya engel.
-##  - "Duvar yüzü" (arka duvar) eskisi gibi karo bazlı (COLLISION_MIN_COVER).
-##  - Oyuncu içerideyken çarpışma dairesi AYAĞINA iner (INDOOR_FOOT_RADIUS, _set_indoor_collider) - ayak izine önden tabana kadar yaklaşır,
-##    arkasına geçince nesne onu örter (DEPTH_LAYERS ön kopyaları, depth_occluders.gd setup_interior; yatak odası ön duvarı + kapı dahil).
 const FOOT_LAYERS: Array[String] = ["Duvarlar", "ekstra", "ekstra 2"]
 const FULL_LAYERS: Array[String] = ["Duvar yüzü"]
-## "Oda kapıları" BİLEREK yok: açık kapı karelerinin aralığı zemin pikseliyle dolu ve ön kopya kapının açılıp kapanmasını izlemez - kapı
-## aralığındaki karakteri örterdi. Odaya girerken kapının iki yanındaki duvar sütunları karakteri örter.
 const DEPTH_LAYERS: Array = ["Duvarlar", "Duvar süsü", "ekstra", "ekstra 2", "Eşya üst", "Eşya üst 2"]
 const FOOT_DEPTH_MIN := 8.0
 const FOOT_DEPTH_MAX := 40.0
 const FOOT_DEPTH_RATIO := 0.6
-const FOOT_LIFT := 4.0 ## bant tabanı kökün bu kadar üstünde: ayak dairesinin yarıçapı (önden ayak tam tabana dayanır)
+const FOOT_LIFT := 4.0
 const TALL_WALL := 72.0
 const INDOOR_FOOT_RADIUS := 4.0
 const OPAQUE_A := 0.5
@@ -455,7 +363,6 @@ var _collision_rects_cache: Array[Rect2] = []
 var _collision_rects_built: bool = false
 
 
-## İç sahne yerelinde engel dikdörtgenleri (önbellekli).
 func collision_rects() -> Array[Rect2]:
 	if _collision_rects_built:
 		return _collision_rects_cache
@@ -482,8 +389,6 @@ func collision_rects() -> Array[Rect2]:
 	return out
 
 
-## Atlasta komşu karolar (aynı kaynak + aynı yatay çevirme) tek nesne - depth_occluders.gd object_bases ile AYNI kural. wall: duvar katmanında
-## üst üste her karo aynı sütun (dikey bölme duvarı aynı karonun tekrarı - atlas komşusu değil, yoksa kesik kesik engel çıkıyordu).
 func _object_groups(layer: TileMapLayer, wall: bool = false) -> Array:
 	var info: Dictionary = {}
 	for cell: Vector2i in layer.get_used_cells():
@@ -527,11 +432,9 @@ static func _uf_union(parent: Dictionary, a: Vector2i, b: Vector2i) -> void:
 		parent[rb] = ra
 
 
-## Nesnenin ayak izi dikdörtgenleri (iç sahne yereli): opak piksel satırları -> kök (en alt) ve tepe; alt bant enine opak piksellere
-## kırpılır. Uzun duvar (dikey bölme): karo karo opak genişlik, üst üste aynı genişlikteki parçalar birleşir (köşe kütük uçları şişirmesin).
 func _footprints(layer: TileMapLayer, group: Array, wall: bool) -> Array[Rect2]:
 	var out: Array[Rect2] = []
-	var rows: Dictionary = {} ## y -> Vector2(min x, max x + 1)
+	var rows: Dictionary = {}
 	for cell: Vector2i in group:
 		_scan_cell(layer, cell, rows)
 	if rows.is_empty():
@@ -566,7 +469,7 @@ func _footprints(layer: TileMapLayer, group: Array, wall: bool) -> Array[Rect2]:
 				out.append(r)
 		if not out.is_empty():
 			var last: Rect2 = out[-1]
-			last.size.y = maxf(3.0, last.size.y - FOOT_LIFT) ## duvarın dibi: ayak dairesi tabana dayanır
+			last.size.y = maxf(3.0, last.size.y - FOOT_LIFT)
 			out[-1] = last
 		return out
 	out.append(_band_rect(rows, ys, base, h))
@@ -590,7 +493,6 @@ func _band_rect(rows: Dictionary, ys: Array, base: float, h: float) -> Rect2:
 	return Rect2(x0, band_top, x1 - x0, band_bottom - band_top)
 
 
-## Karonun opak piksellerini satır satır (iç sahne yereli) rows'a ekler. Büyük karo (şömine 48x64) hücresinin sol-altına hizalı çizilir.
 func _scan_cell(layer: TileMapLayer, cell: Vector2i, rows: Dictionary) -> void:
 	var sid: int = layer.get_cell_source_id(cell)
 	var src := layer.tile_set.get_source(sid) as TileSetAtlasSource
@@ -631,7 +533,6 @@ func _scan_cell(layer: TileMapLayer, cell: Vector2i, rows: Dictionary) -> void:
 		rows[wy] = span
 
 
-## Engel hücreleri (iç sahne yereli): bir engel dikdörtgeninin %25'ten fazlasını kapladığı hücreler (babaanne yol bulması + testler).
 func _collision_cells() -> Dictionary:
 	var cells: Dictionary = {}
 	for r: Rect2 in collision_rects():
@@ -644,7 +545,6 @@ func _collision_cells() -> Dictionary:
 	return cells
 
 
-## İçerideyken oyuncunun çarpışma dairesi ayağa iner (küçük daire); çıkınca eski şekline döner.
 var _saved_shape: Shape2D = null
 var _saved_shape_pos: Vector2 = Vector2.ZERO
 
@@ -674,10 +574,6 @@ func _setup_depth() -> void:
 	DepthOccludersScript.new().setup_interior(_interior_instance, DEPTH_LAYERS, _door_frame_tile_sets())
 
 
-## KAPI ÇERÇEVESİ ön kopyası (madde 328, kullanıcı: "kapılardan geçerken kapının üstü üstümüzde görünmüyor, duvar da aynı şekilde, üstünden
-## yürüyoruz"): kapı katmanı (ROOM_DOOR_LAYER) DEPTH_LAYERS'te olamaz (kare tamamen opak: açılan aralıktaki karakteri de örterdi, ön kopya animasyonu da
-## izlemez) ama kapı kirişi + yan sütunlar duvarın parçası. Çözüm: karenin 4 açılma karesinde AYNI olan piksellerini (kiriş, sütunlar, eşik) taşıyan
-## maskeli bir TileSet ile ön kopya - aralık (kanat + arkasındaki zemin, kareden kareye değişen pikseller) saydam. Kapı açılıp kapanırken çerçeve zaten sabit.
 func _door_frame_tile_sets() -> Dictionary:
 	var out: Dictionary = {}
 	var layer := _interior_instance.get_node_or_null(ROOM_DOOR_LAYER) as TileMapLayer
@@ -705,7 +601,6 @@ func _door_frame_tile_sets() -> Dictionary:
 	return out
 
 
-## Kapı sayfasından (yan yana `frames` açılma karesi, kare = 2 karo genişliğinde) her karede AYNI olan pikselleri taşıyan görüntü; farklı olanlar saydam.
 static func door_frame_image(img: Image, frames: int) -> Image:
 	var fw: int = 32
 	var n: int = mini(frames, img.get_width() / fw)
@@ -726,7 +621,6 @@ static func door_frame_image(img: Image, frames: int) -> Image:
 	return out
 
 
-## Karonun opak piksel oranı (0..1), kaynak + atlas başına önbellekli. Doku okunamazsa 1 (çarpışsın).
 func _tile_cover(src: TileSetAtlasSource, sid: int, atlas: Vector2i) -> float:
 	var key := Vector3i(sid, atlas.x, atlas.y)
 	if _cover_cache.has(key):
@@ -751,7 +645,6 @@ func _tile_cover(src: TileSetAtlasSource, sid: int, atlas: Vector2i) -> float:
 	return cover
 
 
-## Babaanne NPC'sinin yürüyebileceği hücreler: zemin - çarpışma - çıkış kapısı (madde 310).
 func walkable_cells() -> Dictionary:
 	var floor_layer: TileMapLayer = _interior_instance.get_node_or_null("zemin") as TileMapLayer
 	var out: Dictionary = {}
@@ -768,11 +661,8 @@ func walkable_cells() -> Dictionary:
 	return out
 
 
-## Hücre kümesini (Vector2i -> true) çakışmayan hücre dikdörtgenlerine böler: satır satır
-## (soldan sağa) bitişik hücre parçaları, aynı [x0,x1] aralığına sahip ardışık satırlar
-## dikeyde birleştirilir.
 static func _merge_cells_into_rects(cells: Dictionary) -> Array[Rect2i]:
-	var rows: Dictionary = {} ## y -> Array[int] (sıralı x'ler)
+	var rows: Dictionary = {}
 	for cell: Vector2i in cells:
 		if not rows.has(cell.y):
 			rows[cell.y] = []
@@ -780,12 +670,11 @@ static func _merge_cells_into_rects(cells: Dictionary) -> Array[Rect2i]:
 	var ys: Array = rows.keys()
 	ys.sort()
 	var result: Array[Rect2i] = []
-	var open_runs: Dictionary = {} ## Vector2i(x0, x1) -> başlangıç y (henüz kapanmamış dikdörtgen)
+	var open_runs: Dictionary = {}
 	var prev_y: int = 0
 	for y: int in ys:
 		var xs: Array = rows[y]
 		xs.sort()
-		## Bu satırın bitişik hücre parçaları
 		var runs: Array[Vector2i] = []
 		var start: int = xs[0]
 		var last: int = xs[0]
@@ -797,7 +686,6 @@ static func _merge_cells_into_rects(cells: Dictionary) -> Array[Rect2i]:
 				start = xs[i]
 				last = xs[i]
 		runs.append(Vector2i(start, last))
-		## Bir önceki satırla bitişik değilse (arada boş satır) açık dikdörtgenlerin hepsini kapat.
 		if not open_runs.is_empty() and y != prev_y + 1:
 			for key: Vector2i in open_runs:
 				var y0: int = open_runs[key]
@@ -806,11 +694,10 @@ static func _merge_cells_into_rects(cells: Dictionary) -> Array[Rect2i]:
 		var next_open: Dictionary = {}
 		for run: Vector2i in runs:
 			if open_runs.has(run):
-				next_open[run] = open_runs[run] ## aynı aralık: dikeyde uzat
+				next_open[run] = open_runs[run]
 				open_runs.erase(run)
 			else:
 				next_open[run] = y
-		## Devam etmeyenleri kapat
 		for key: Vector2i in open_runs:
 			var y0: int = open_runs[key]
 			result.append(Rect2i(key.x, y0, key.y - key.x + 1, prev_y - y0 + 1))
@@ -822,9 +709,6 @@ static func _merge_cells_into_rects(cells: Dictionary) -> Array[Rect2i]:
 	return result
 
 
-## Kullanıcı isteği (ev içi güncellemesi): dışarı çıkış "Kapı" katmanına basınca - bkz.
-## INTERIOR_DOOR_LAYER. Katmanın her dolu hücresi için bir dikdörtgen alan (oyuncunun
-## gövdesi kapı karosuna değince tetiklenir). Katman yoksa yedek dairesel alan.
 func _create_exit_trigger() -> void:
 	_exit_area = Area2D.new()
 	_exit_area.name = "HouseExitTrigger"
@@ -841,7 +725,7 @@ func _create_exit_trigger() -> void:
 		var circle := CircleShape2D.new()
 		circle.radius = FALLBACK_INTERIOR_EXIT_RADIUS
 		fallback.shape = circle
-		fallback.position = FALLBACK_INTERIOR_EXIT_POS
+		fallback.position = _lay_exit
 		_exit_area.add_child(fallback)
 	else:
 		var tile_size := Vector2(door_layer.tile_set.tile_size) if door_layer.tile_set != null else Vector2(16.0, 16.0)
@@ -856,7 +740,7 @@ func _create_exit_trigger() -> void:
 	_exit_area.body_entered.connect(_on_exit_body_entered)
 
 
-const UiHideScript := preload("res://scripts/ui_hide.gd") ## F3 arayüzü gizle (madde 612): ev ipucu + ev canı çubuğu katmanları kayıtlı
+const UiHideScript := preload("res://scripts/ui_hide.gd")
 
 
 func _create_prompt_ui() -> void:
@@ -866,9 +750,6 @@ func _create_prompt_ui() -> void:
 	UiHideScript.mark_layer(layer)
 	add_child(layer)
 	_prompt_layer = layer
-	## Madde 421: ipucu katmanı (50) seviye/kart/pazar ekranının (katman 1) ÜSTÜNDE çiziliyordu ("Eve girmek için BOŞLUK tuşuna bas" pazar
-	## düğmesine biniyordu). Ağaç duraklıyken (seviye ekranı, sandık, ESC) ya da engelleyici panel açıkken katman gizlenir; SceneTree
-	## sinyali duraklamada da çalışır (bu düğümün _process'i durur).
 	get_tree().process_frame.connect(_sync_prompt_cover)
 	_prompt_label = Label.new()
 	_prompt_label.name = "InteractPrompt"
@@ -879,7 +760,6 @@ func _create_prompt_ui() -> void:
 	_prompt_label.set_anchors_preset(Control.PRESET_CENTER_BOTTOM)
 	_prompt_label.offset_left = -180.0
 	_prompt_label.offset_right = 180.0
-	## 2026-09-27: alttaki oyuncu paneli (hud.gd dock + üstündeki buff satırı) ~-211'e kadar çıkıyor - ipucu onun üstünde.
 	_prompt_label.offset_top = -262.0
 	_prompt_label.offset_bottom = -222.0
 	_prompt_label.visible = false
@@ -887,7 +767,7 @@ func _create_prompt_ui() -> void:
 
 
 func _sync_prompt_cover() -> void:
-	if not is_instance_valid(_prompt_layer) or not is_inside_tree(): ## sahne değişirken sinyal ağaç dışındayken gelebiliyor
+	if not is_instance_valid(_prompt_layer) or not is_inside_tree():
 		return
 	_prompt_layer.visible = not (get_tree().paused or GameManager.is_any_blocking_panel_open())
 
@@ -902,7 +782,6 @@ func _on_entrance_body_exited(body: Node) -> void:
 		_near_entrance = false
 
 
-## Oyuncunun gövdesi "Kapı" katmanının bir karosuna değdi -> dışarı çık (F GEREKMEZ).
 func _on_exit_body_entered(body: Node) -> void:
 	if not body.is_in_group("player") or _transitioning:
 		return
@@ -916,41 +795,30 @@ func _process(_delta: float) -> void:
 		_player = get_tree().get_first_node_in_group("player")
 		if not is_instance_valid(_player):
 			return
-	## Geçiş (fade) sürerken tekrar F'ye basılıp _enter_house/_exit_house'un
-	## üst üste tetiklenmesini engelle.
 	if _transitioning:
 		return
+	_sync_spectate_view()
 
 	var indoors: bool = bool(_player.get("is_indoors"))
-	## Kullanıcı isteği: içerideyken ortam müziği + rüzgar katmanı kapalı
-	## olmalı. Referanslar main.gd tarafından house_interior'un _ready()'sinden
-	## SONRA oluşturulabildiği için (ör. oyun doğrudan evin içinde başlıyorsa)
-	## bulunamadıkları sürece burada tekrar aranıp uygulanır - bulunduktan
-	## sonra bu blok her karede sadece iki null kontrolü yapar.
 	if indoors and (_wind_layer == null or _ambient_player == null):
 		_set_outdoor_atmosphere_enabled(false)
-	## "interact" (varsayılan BOŞLUK) - bkz. game_manager.gd _setup_input_actions. Chat kutusu
-	## açıkken (bkz. player.gd is_chat_typing) mesaj içindeki "f" harfi
-	## yanlışlıkla eve girip çıkmayı tetiklemesin.
 	var f_just_pressed: bool = Input.is_action_just_pressed("interact") and not bool(_player.get("is_chat_typing"))
 
-	## Ölü/yerde yatan (Suriyeli Hadime'nin hayaleti dahil) oyuncu kapının yanında düştüyse eve giremesin.
 	_process_room_doors(_delta)
 	_process_windows(_delta)
 	_process_seat_release()
 	if not indoors and _near_entrance and _player.get("is_dead") != true and _siege != null and _siege.collapsed:
-		## Ev yıkık (madde 313): kapı kapalı, dışarıda savaştıkça onarılır.
 		_prompt_label.text = Loc.t("Ev yıkıldı - onarılıyor %%%d (savaştıkça)") % int(round(_siege.ratio() / HouseSiege.REOPEN_RATIO * 100.0))
 		_prompt_label.remove_from_group(&"interact_prompt")
 		_prompt_label.visible = true
 	elif not indoors and _near_entrance and _player.get("is_dead") != true:
-		_prompt_label.text = Loc.t("Eve girmek için %s tuşuna bas") % GameManager.get_action_hint_label("interact")
-		_prompt_label.add_to_group(&"interact_prompt") ## telefonda ETKİLEŞİM düğmesi bu uyarı görünürken çıkar (touch_controls.gd)
-		_prompt_label.visible = true
-		if f_just_pressed:
+		_prompt_label.visible = false
+		_prompt_label.remove_from_group(&"interact_prompt")
+		var walking_in: bool = not bool(_player.get("is_chat_typing")) and Time.get_ticks_msec() >= _auto_enter_block_until_msec \
+			and _walking_into_door(_player.global_position + Vector2(0.0, PLAYER_FEET_OFFSET), Input.get_vector("move_left", "move_right", "move_up", "move_down"))
+		if walking_in:
 			_enter_house()
 	elif indoors and _player.get("is_dead") != true and is_instance_valid(_babaanne) and _babaanne.can_talk(_player):
-		## Babaanne (madde 310): yakındaki oyuncuya konuşma ipucu, etkileşim tuşu bir cümle söyletir.
 		_prompt_label.text = Loc.t("Babaanneyle konuşmak için %s") % GameManager.get_action_hint_label("interact")
 		_prompt_label.add_to_group(&"interact_prompt")
 		_prompt_label.visible = true
@@ -960,8 +828,40 @@ func _process(_delta: float) -> void:
 		_prompt_label.visible = false
 
 
-## F'ye basınca çağrılır - ekranı kısaca karartıp asıl ışınlama/durum
-## değişimini (_do_enter_house) kararmışken uygular, sonra tekrar aydınlatır.
+const VIEW_RADIUS := 3000.0
+var _spectate_view: bool = false
+var _spectate_view_in: bool = false
+
+
+static func in_interior(world: Vector2) -> bool:
+	return world.distance_to(INTERIOR_OFFSET + (ROOM_MIN + ROOM_MAX) * 0.5) < VIEW_RADIUS
+
+
+func _sync_spectate_view() -> void:
+	if _interior_instance == null:
+		return
+	var spectating: bool = _player.get("is_dead") == true or _player.get("is_downed") == true
+	if not spectating:
+		if _spectate_view:
+			_spectate_view = false
+			_apply_view(bool(_player.get("is_indoors")) and in_interior(_player.global_position))
+		return
+	var cam: Camera2D = get_viewport().get_camera_2d()
+	if cam == null:
+		return
+	var view_in: bool = in_interior(cam.global_position)
+	if _spectate_view and view_in == _spectate_view_in:
+		return
+	_spectate_view = true
+	_spectate_view_in = view_in
+	_apply_view(view_in)
+
+
+func _apply_view(inside: bool) -> void:
+	_interior_instance.visible = inside
+	_set_outdoor_atmosphere_enabled(not inside)
+
+
 func _enter_house() -> void:
 	_near_entrance = false
 	_transitioning = true
@@ -969,42 +869,57 @@ func _enter_house() -> void:
 	_transitioning = false
 
 
+var _auto_enter_block_until_msec: int = 0
+const AUTO_ENTER_COOLDOWN_MSEC := 1200
+const DOOR_ENTER_FRAME_W := 8.0
+const DOOR_ENTER_MIN_HALF_W := 10.0
+const DOOR_ENTER_MAX_DY := 44.0
+
+
+func door_center_x() -> float:
+	return (_door_x_min + _door_x_max) * 0.5
+
+
+func _walking_into_door(feet: Vector2, input: Vector2) -> bool:
+	if input.y > -0.5 or absf(input.x) >= -input.y:
+		return false
+	var half_w: float = maxf(DOOR_ENTER_MIN_HALF_W, (_door_x_max - _door_x_min) * 0.5 - DOOR_ENTER_FRAME_W)
+	if absf(feet.x - door_center_x()) > half_w:
+		return false
+	var dy: float = feet.y - _exterior_entrance_pos.y
+	return dy >= -8.0 and dy <= DOOR_ENTER_MAX_DY
+
+
 func _exit_house() -> void:
 	_transitioning = true
 	await _fade_transition(_do_exit_house)
+	_auto_enter_block_until_msec = Time.get_ticks_msec() + AUTO_ENTER_COOLDOWN_MSEC
 	_transitioning = false
 
 
-## Gerçek ışınlama/durum değişimi - fade YOK, hem _enter_house/_exit_house'un
-## karardığı anda çağırdığı hem de _ready()'nin oyun başında ANINDA (geçişsiz)
-## kullandığı çekirdek mantık burada.
 func _do_enter_house() -> void:
 	_exterior_return_pos = _player.global_position
-	_player.global_position = INTERIOR_OFFSET + INTERIOR_SPAWN_POS
-	_player.reset_physics_interpolation() ## ışınlama: kamera eski yerden kaymasın (bkz. physics_interp.gd)
+	_player.global_position = INTERIOR_OFFSET + _lay_spawn
+	_player.reset_physics_interpolation()
 	_player.is_indoors = true
-	_set_indoor_collider(true) ## madde 313: içeride çarpışma dairesi ayakta
-	## Oyuncu fizik gövdesi içeride duvarlara/eşyalara çarpsın (bkz. INTERIOR_COLLISION_LAYER).
+	_set_indoor_collider(true)
 	_player.collision_mask = int(_player.collision_mask) | INTERIOR_COLLISION_LAYER
 	_interior_instance.visible = true
 	_near_entrance = false
 	_set_combat_visuals_hidden(true)
-	## Kullanıcı isteği: içerideyken ortam müziği çalmasın ve rüzgar efekti
-	## katmanı görünmesin (bkz. _set_outdoor_atmosphere_enabled).
 	_set_outdoor_atmosphere_enabled(false)
 
 
 func _do_exit_house() -> void:
 	if "intro_seat_face" in _player:
-		_player.set("intro_seat_face", "") ## açılışta oturan oyuncu zorla çıkarılırsa (ev yıkıldı / geri katılım) dışarıda oturmasın
+		_player.set("intro_seat_face", "")
 	_player.global_position = _exterior_return_pos
-	_player.reset_physics_interpolation() ## ışınlama: kamera eski yerden kaymasın (bkz. physics_interp.gd)
+	_player.reset_physics_interpolation()
 	_player.is_indoors = false
 	_set_indoor_collider(false)
 	_player.collision_mask = int(_player.collision_mask) & ~INTERIOR_COLLISION_LAYER
 	_interior_instance.visible = false
 	_set_combat_visuals_hidden(false)
-	## Dışarı çıkınca ortam müziği ve rüzgar efekti geri gelir.
 	_set_outdoor_atmosphere_enabled(true)
 
 
@@ -1014,7 +929,7 @@ func _ensure_fade_overlay() -> void:
 	_fade_layer = CanvasLayer.new()
 	_fade_layer.name = "HouseFadeLayer"
 	_fade_layer.process_mode = Node.PROCESS_MODE_ALWAYS
-	_fade_layer.layer = 95 ## ipucu katmanının (50) üstünde
+	_fade_layer.layer = 95
 	add_child(_fade_layer)
 	_fade_overlay = ColorRect.new()
 	_fade_overlay.color = Color(0.0, 0.0, 0.0, 0.0)
@@ -1023,9 +938,6 @@ func _ensure_fade_overlay() -> void:
 	_fade_layer.add_child(_fade_overlay)
 
 
-## Ekranı karartıp (fade in), kararmışken `apply_change`'i çalıştırıp, tekrar
-## aydınlatır (fade out) - giriş/çıkış artık ani bir kesme yerine yumuşak bir
-## geçişle oluyor (bkz. sınıf üstü FADE_DURATION notu).
 func _fade_transition(apply_change: Callable) -> void:
 	_ensure_fade_overlay()
 	var tw_in := create_tween()
@@ -1037,32 +949,16 @@ func _fade_transition(apply_change: Callable) -> void:
 	await tw_out.finished
 
 
-## Kullanıcı bildirimi: "Necromancerin golemi evin içine gelmemeli ve
-## karakterin silahları içeride gözükmemeli" - silahlar (owned_weapon_nodes,
-## oyuncunun çocuğu olduğu için zaten teleport ile birlikte içeri "geliyor")
-## ve Necromancer'ın yaratıkları (_necro_active_pets - golem + iskeletler,
-## sahibini uzaktan takip edip yetişmeye çalışıyor, bkz. golem_pet.gd/
-## skeleton_pet.gd _process_movement) burada tamamen gizlenip işlemesi
-## durduruluyor. process_mode = DISABLED, o node'un (ve varsa alt Timer'larının)
-## HİÇBİR şey yapmamasını (ateş etmeme, hareket etmeme, yaşam süresi
-## tükenmeme) garantiler - dışarı çıkınca INHERIT'e dönünce yaratıklar zaten
-## var olan "sahipten çok uzaksa hemen yanına ışınlan" mantığıyla (bkz.
-## CATCH_UP_DISTANCE) sorunsuz devam eder.
 func _set_combat_visuals_hidden(hidden: bool) -> void:
 	if not is_instance_valid(_player):
 		return
-	## bkz. player.gd set_combat_active() - eskiden buradaki döngüler elle
-	## yazılıydı, artık seyyar satıcının güvenli bölgesiyle (bkz.
-	## traveling_merchant.gd) PAYLAŞILAN tek bir yerden geliyor.
 	if _player.has_method("set_combat_active"):
 		_player.set_combat_active(not hidden)
 
 
-# ------------------------------------------------------------------ cozy ev: babaanne, oda kapıları, pencereler (madde 310)
-
 var _babaanne: BabaanneNpc = null
-var _room_doors: Array[Dictionary] = [] ## {"layer", "sid", "origin": Vector2i, "frame": int, "acc": float}
-var _windows: Array[Dictionary] = [] ## {"layer", "sid", "cell": Vector2i}
+var _room_doors: Array[Dictionary] = []
+var _windows: Array[Dictionary] = []
 var _window_frame: int = -1
 var _window_check: float = 0.0
 
@@ -1078,8 +974,6 @@ func get_light() -> CozyEvLight:
 	return _light
 
 
-## Gece-gündüz İÇ IŞIĞI (madde 311, scripts/cozy_ev_light.gd): iç mekanın çocuğu - iç mekanla birlikte görünür/gizlenir, dış dünyaya
-## dokunmaz. EV_ISIK=0: kurulmaz (FPS A/B, tools/fps_micro/proc_ab.ps1 -EnvA EV_ISIK=0 -EnvB EV_ISIK=1).
 func _setup_lighting() -> void:
 	if OS.get_environment("EV_ISIK") == "0":
 		return
@@ -1092,7 +986,7 @@ func _spawn_babaanne() -> void:
 	var walk: Dictionary = walkable_cells()
 	if walk.is_empty():
 		return
-	var door_local: Vector2 = FALLBACK_INTERIOR_EXIT_POS
+	var door_local: Vector2 = _lay_exit
 	var exit_layer: TileMapLayer = _interior_instance.get_node_or_null(INTERIOR_DOOR_LAYER) as TileMapLayer
 	if exit_layer != null and not exit_layer.get_used_cells().is_empty():
 		door_local = Vector2.ZERO
@@ -1103,14 +997,12 @@ func _spawn_babaanne() -> void:
 	_babaanne.house = self
 	_interior_instance.add_child(_babaanne)
 	_babaanne.window_feet = window_spot(walk)
-	_babaanne.configure(_interior_instance, walk, Vector2(16.0, 16.0), INTERIOR_SPAWN_POS, door_local)
-	if GameManager.babaanne_dead: ## (geri katılım / yeniden kurulum) bu koşuda zaten öldü
+	_babaanne.configure(_interior_instance, walk, Vector2(16.0, 16.0), _lay_spawn, door_local)
+	if GameManager.babaanne_dead:
 		_babaanne.queue_free()
 		_babaanne = null
 
 
-## Yatak odası kütük kapıları: katmandaki her 2x3 blok (kare 0 sol üst karosu atlas (0,0)) bir kapı. Açılma kareleri atlasta yoksa
-## (YATI yalnız haritada kullanılan karoları kurar) burada eklenir.
 func _setup_room_doors() -> void:
 	_room_doors.clear()
 	var layer: TileMapLayer = _interior_instance.get_node_or_null(ROOM_DOOR_LAYER) as TileMapLayer
@@ -1132,8 +1024,6 @@ func _setup_room_doors() -> void:
 		_room_doors.append({"layer": layer, "sid": sid, "origin": c, "frame": 0, "acc": 0.0})
 
 
-## Biri (yerel oyuncu, kukla, babaanne) kapı aralığının dikey ekseninin yakınındaysa kapı kare kare açılır, uzaklaşınca kapanır.
-## Tamamen yerel/görsel (kapı çarpışmasız); herkes kendi ekranında aynı konumlardan aynı sonucu görür.
 func _process_room_doors(delta: float) -> void:
 	if _room_doors.is_empty() or not _interior_instance.visible:
 		return
@@ -1176,7 +1066,6 @@ func room_door_frames() -> Array[int]:
 	return out
 
 
-## Pencereler (Pencere.png karo 0 gece / 1 gündüz): gün saatine göre cam karesi.
 func _setup_windows() -> void:
 	_windows.clear()
 	for child: Node in _interior_instance.get_children():
@@ -1210,30 +1099,25 @@ func _process_windows(delta: float) -> void:
 		(w["layer"] as TileMapLayer).set_cell(w["cell"], int(w["sid"]), Vector2i(frame, 0))
 
 
-# ============================================================================== EV KUŞATMASI + AÇILIŞ (madde 313)
-## Kurallar house_siege.gd (ev canı, yıkılış, babaanne canı - host yetkili) ve house_intro.gd (huzur -> deprem -> 30 sn geri sayım) içinde;
-## burada sadece bağlantılar: oyuncunun açılış yeri/oturuşu, yıkılınca dışarı atma, kapının kilitlenmesi, babaannenin çıkıp dönmesi,
-## bildirimler. Düğüm adları sabit (Main/HouseInterior/HouseSiege, /HouseIntro): RPC yolları her peer'de aynı olmalı.
-
 const HouseSiegeScript := preload("res://scripts/house_siege.gd")
 const HouseIntroScript := preload("res://scripts/house_intro.gd")
 const HouseDamageFxScript := preload("res://scripts/house_damage_fx.gd")
-const PLAYER_FEET_OFFSET: float = 15.0 * 0.85 ## depth_occluders.gd FEET_OFFSET: kök (gövde ortası) ayağın bu kadar üstünde
-## Açılışta oyuncu yerleri (dizin sırasıyla; tek oyuncu = 0): ["seat", n] = babaannenin bulduğu n. koltuk (0-1 şömine, 2 okuma),
-## yoksa [ayak (iç mekan yereli), yön] ayakta. Ayakta duranlar en yakın açık zemine oturtulur.
+const PLAYER_FEET_OFFSET: float = 15.0 * 0.85
 const INTRO_SPOTS: Array = [
 	["seat", 0], [Vector2(440.0, 120.0), "left"], ["seat", 1], [Vector2(286.0, 262.0), "left"],
 	["seat", 2], [Vector2(140.0, 252.0), "left"], [Vector2(148.0, 150.0), "left"], [Vector2(578.0, 292.0), "up"],
 ]
-## Oyuncunun oturuş klibi (ride_) babaanneninkinden alçak: koltuğun ortasına otursun diye babaannenin koltuk noktasından yukarı + sırtlığa
-## doğru kaydırılır (kullanıcı: "koltukların çok aşağısına oturuyor", gerçek çizicide ölçüldü).
-const PLAYER_SEAT_SHIFT := Vector2(1.0, -3.0) ## x: sırtlığa doğru (sağa bakan koltukta sola), y: yukarı (-6 "koltuğun üstüne doğru" kaldı)
-const COLLAPSE_EJECT_DELAY := 1.1 ## yıkılış sesi/döküntüsü görünsün, sonra karartıp dışarı
-const GRANNY_OUT_OFFSET := Vector2(30.0, -4.0) ## dışarıda kapının yanında (güvenli dönüş noktasına göre)
+const INTRO_SPOTS_C: Array = [
+	["seat", 0], [Vector2(392.0, 120.0), "left"], ["seat", 1], [Vector2(280.0, 232.0), "left"],
+	[Vector2(440.0, 200.0), "left"], [Vector2(120.0, 150.0), "left"], [Vector2(500.0, 150.0), "left"], [Vector2(136.0, 248.0), "up"],
+]
+const PLAYER_SEAT_SHIFT := Vector2(1.0, -3.0)
+const COLLAPSE_EJECT_DELAY := 1.1
+const GRANNY_OUT_OFFSET := Vector2(30.0, -4.0)
 
 const HouseHpBarScript := preload("res://scripts/house_hp_bar.gd")
-const HOUSE_BAR_WORLD_W := 96 ## dışarıdaki çubuğun eni (dünya px)
-const HOUSE_BAR_WORLD_OFFSET := Vector2(0.0, -84.0) ## evin kapısının üstü (çatının önünde)
+const HOUSE_BAR_WORLD_W := 96
+const HOUSE_BAR_WORLD_OFFSET := Vector2(0.0, -84.0)
 
 var _siege: HouseSiege = null
 var _intro: HouseIntro = null
@@ -1268,10 +1152,9 @@ func _setup_siege() -> void:
 	_damage_fx = HouseDamageFxScript.new()
 	_interior_instance.add_child(_damage_fx)
 	_damage_fx.setup(self, _siege, walkable_cells(), Vector2(16.0, 16.0))
-	## Evin canı: içeride ekranın üstünde (HUD), dışarıda hasarlı evin kapısının üstünde (house_hp_bar.gd).
 	var hp_layer := CanvasLayer.new()
 	hp_layer.name = "HouseHpLayer"
-	hp_layer.layer = 38 ## boss barıyla aynı katman (main.gd BossBarLayer)
+	hp_layer.layer = 38
 	UiHideScript.mark_layer(hp_layer)
 	add_child(hp_layer)
 	_hp_bar = HouseHpBarScript.new()
@@ -1293,8 +1176,6 @@ func _setup_siege() -> void:
 	_damage_fx.hp_bar = _hp_bar
 
 
-## Açılış yalnız GERÇEK oyun başında: ebeveyn Main (bildirim API'si var), geri/geç katılım değil. (game_time'a bakılmaz: menü ve
-## yükleme ekranında da işlediği için Main kurulurken birkaç sn dolmuş oluyor - MP denetimi 2026-10-19.)
 func _intro_wanted() -> bool:
 	var main: Node = get_parent()
 	if main == null or not main.has_method("_show_banner_notice"):
@@ -1303,17 +1184,16 @@ func _intro_wanted() -> bool:
 			and not GameManager.endless_active and GameManager.run_kills == 0
 
 
-## Pencerenin önü (iç mekan yereli, ayak): şömine eksenine (giriş ortası) en yakın kuzey penceresinin altındaki ilk açık zemin.
 func window_spot(walk: Dictionary = {}) -> Vector2:
 	if walk.is_empty():
 		walk = walkable_cells()
-	var axis: float = INTERIOR_SPAWN_POS.x
+	var axis: float = _lay_spawn.x
 	var best := Vector2.INF
 	for w: Dictionary in _windows:
 		var layer: TileMapLayer = w["layer"]
 		var p: Vector2 = layer.position + layer.map_to_local(w["cell"])
 		if p.y > 120.0:
-			continue ## alt duvar pencereleri değil
+			continue
 		if not best.is_finite() or absf(p.x - axis) < absf(best.x - axis):
 			best = p
 	if not best.is_finite():
@@ -1325,9 +1205,9 @@ func window_spot(walk: Dictionary = {}) -> Vector2:
 	return Vector2.INF
 
 
-## Açılış yeri: dizin -> {"feet", "face", "seat", "approach"} (iç mekan yereli).
 func intro_spot(index: int) -> Dictionary:
-	var spec: Array = INTRO_SPOTS[posmod(index, INTRO_SPOTS.size())]
+	var spots: Array = INTRO_SPOTS_D if layout_id == "d" else INTRO_SPOTS_E if layout_id == "e" else INTRO_SPOTS_F if layout_id == "f" else (INTRO_SPOTS_C if EV_YERLESIMI_C else INTRO_SPOTS)
+	var spec: Array = spots[posmod(index, spots.size())]
 	if spec[0] is String and is_instance_valid(_babaanne):
 		var seats: Array[Dictionary] = []
 		for kind: String in ["fire", "read"]:
@@ -1340,7 +1220,7 @@ func intro_spot(index: int) -> Dictionary:
 			var shift := Vector2(-PLAYER_SEAT_SHIFT.x if face == "right" else PLAYER_SEAT_SHIFT.x, PLAYER_SEAT_SHIFT.y)
 			return {"feet": (seats[n]["feet"] as Vector2) + shift, "face": face, "seat": true, "approach": seats[n]["approach"]}
 	if spec[0] is String:
-		spec = [Vector2(408.0, 128.0), "up"]
+		spec = [Vector2(_lay_spawn.x, 128.0), "up"]
 	var feet: Vector2 = spec[0]
 	var walk: Dictionary = walkable_cells()
 	var c := Vector2i(floori(feet.x / 16.0), floori(feet.y / 16.0))
@@ -1356,7 +1236,6 @@ func intro_spot(index: int) -> Dictionary:
 	return {"feet": feet, "face": spec[1], "seat": false}
 
 
-## Yerel oyuncunun dizini: lobi oyuncularının kimlik sırası (her peer aynı sırayı görür -> herkes farklı yerde).
 func intro_player_index() -> int:
 	if not NetworkManager.is_multiplayer_active:
 		return 0
@@ -1377,7 +1256,6 @@ func place_player_for_intro() -> void:
 	if "facing" in _player:
 		_player.set("facing", spot["face"])
 	if spot["seat"] and "intro_seat_face" in _player:
-		## koltuğun karosu çarpışmalı: oturan oyuncu kalkıp açık zemine basana kadar iç mekan çarpışması kapalı (_process_seat_release)
 		_player.set("intro_seat_face", spot["face"])
 		_player.collision_mask = int(_player.collision_mask) & ~INTERIOR_COLLISION_LAYER
 		_seat_release_pending = true

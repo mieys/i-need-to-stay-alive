@@ -1,26 +1,19 @@
 extends "res://scripts/enchant_behavior.gd"
 
-## Cirit (Mızrak) - bkz. weapon_traits.gd "cirit" (madde 305). Her N. saplamada mızrak fırlatılır: weapon.gd _start_mizrak_thrust
-## wants_throw()/throw_params() sorar, görünüş + zaman çizelgesi scripts/mizrak_thrust_math.gd (ikonun kendisi uçar, kukla aynı planı
-## oynatır). HASAR burada: bırakış anında (weapon.gd _mizrak_release -> release_cirit) karede ilerleyen bir uç başlar, yolundaki her
-## düşmana BİR kez saldırı gücü x cirit_ap (alan hasarı sayılır). Yarık Zırh: vurulan 3 sn mızraktan fazla hasar alır (damage_extra =
-## birincil saplama, vuln_mult = hattaki diğerleri). Final (cirit_skewer): ilk 3 (boss hariç) düşmanı uçta yolun sonuna iter, sonda
-## sersemletme + ek hasar + çevreye pay. Sadece kasterde çalışır (hasar yetkisi silahın sahibinde, diğer silah vuruşları gibi).
 
 const MizrakThrustMath := preload("res://scripts/mizrak_thrust_math.gd")
-const HIT_RADIUS := 14.0 ## uç çevresinde vuruş yarıçapı (k = 1; saplama hattının yarı genişliği)
+const HIT_RADIUS := 14.0
 const VULN_MS := 3000
 const SKEWER_STUN := 1.0
 const SKEWER_AP := 1.0
 const SKEWER_AOE := 70.0
 const SKEWER_AOE_AP := 0.5
 
-var _flights: Array = [] ## {pos, dir, left, speed, r, dmg, hit: {id: true}, skew: [düşman]}
-var _vuln: Dictionary = {} ## düşman id -> bitiş (msec)
-var throws: int = 0 ## bırakılan cirit sayısı (test/gözlem)
+var _flights: Array = []
+var _vuln: Dictionary = {}
+var throws: int = 0
 
 
-## Bu saldırı fırlatma mı (attacks on_fire'da arttı: 4., 8., ... saplama; Hafif Cirit ile 3.).
 func wants_throw() -> bool:
 	return can_act() and every(maxi(1, n("cirit_every", 4)))
 
@@ -43,7 +36,6 @@ func process_extra(delta: float) -> void:
 	var keep: Array = []
 	for fl: Dictionary in _flights:
 		var step: float = minf(float(fl["left"]), float(fl["speed"]) * delta)
-		## hızlı uç küçük yaratığı atlamasın: alt adım <= yarıçap
 		var n_sub: int = maxi(1, ceili(step / maxf(4.0, float(fl["r"]))))
 		for i in range(n_sub):
 			fl["pos"] = Vector2(fl["pos"]) + Vector2(fl["dir"]) * (step / float(n_sub))
@@ -72,7 +64,6 @@ func _hit_around(fl: Dictionary) -> void:
 			el(e, "knock", {"dir": fl["dir"], "dist": float(fl["left"]), "quiet": true})
 
 
-## Final: şişlenenler yolun sonunda sersemler + ek hasar, çakıldığı yerin çevresine pay.
 func _land(fl: Dictionary) -> void:
 	var skew: Array = fl["skew"]
 	if skew.is_empty():
@@ -90,7 +81,6 @@ func _land(fl: Dictionary) -> void:
 	fx("spark_ring", end, {"radius": SKEWER_AOE, "color": Color(1.0, 0.95, 0.8)})
 
 
-## Yarık Zırh: ciritin vurduğu düşman mızraktan bu çarpanla hasar alır (süre dolunca 1).
 func vuln_mult(t: Node) -> float:
 	if f("cirit_vuln") <= 0.0 or not is_instance_valid(t):
 		return 1.0

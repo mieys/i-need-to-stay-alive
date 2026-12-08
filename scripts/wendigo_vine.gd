@@ -1,9 +1,5 @@
 extends Node2D
 
-## WENDİGO SARMAŞIĞI (2026-10-09, kullanıcı: "yerden oyuncunun gideceği yönlere doğru sürekli yerden çıkan sarmaşıklar; isabet halinde 100 hasar"): dünya efekti.
-## Yetkili örnek (host/tek oyunculu) çıkış penceresinde yarıçaptaki her oyuncuya BİR kez `damage` verir (take_special_damage "vine"); istemcideki görsel kopya sadece oynar.
-## Animasyon paketin "branch - full animation (16x32)" şeridi: ilk 6 kare UYARI (büyüyen kırmızı elips, WARN sn), sonraki 13 kare yerden çıkış (GROW sn). Hasar çıkışın
-## orta karelerinde (HIT_FROM..HIT_TO oranı). data: warn, grow, radius, scale.
 
 const AbilitiesScript := preload("res://scripts/enemy_abilities.gd")
 const SHEET := preload("res://assets/fx/wendigo/vine.png")
@@ -37,7 +33,7 @@ func _ready() -> void:
 	_sprite.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 	_sprite.hframes = ANTICIP_FRAMES + GROW_FRAMES
 	_sprite.vframes = 1
-	_sprite.offset = Vector2(0.0, -16.0) ## karenin alt-ortası node'un konumunda
+	_sprite.offset = Vector2(0.0, -16.0)
 	_sprite.scale = Vector2.ONE * float(data.get("scale", 1.9))
 	add_child(_sprite)
 	_sprite.frame = 0

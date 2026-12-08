@@ -1,14 +1,5 @@
 extends Node2D
 
-## Cadı R (İksir Çantası) - kırılan şişenin açtığı alan: Delilik (dönen pembe sis), Don (kırağı + buz sisi), Şifa (ışık
-## çemberi), Korku (kara-mor sis). Patlama iksiri alan açmaz (CadiMath.spawn_boom). Sayfalar: tools/gen_cadi_fx.py zone_*
-## (intro -> loop -> outro).
-## ZEMİN efekti: tüm karakter/yaratıkların ALTINDA çizilir (kullanıcı 2026-10-13: "zeminin üstünde olsun, yaratıkların
-## üstünde olmasın") - EnemyAbilities.place_on_ground, asit gölü / kara delik ile aynı çözüm.
-## Kopyalar:
-##  - authoritative (kasterin kendi kopyası): her ZONE_SCAN_INTERVAL'de on_scan(self) -> player.gd _on_cadi_zone_scan
-##    (kimin içeride olduğuna bakıp delilik/don/korku/şifa uygular; hasar kasterde bir kez hesaplanır).
-##  - diğer istemcilerdeki kopyalar sadece görsel (şişenin uzak kopyası yere değince AYNI süre/boyutla açar).
 
 const CadiMath := preload("res://scripts/cadi_math.gd")
 const EnemyAbilities := preload("res://scripts/enemy_abilities.gd")
@@ -20,7 +11,6 @@ var duration: float = CadiMath.ZONE_DURATION
 var size_mult: float = 1.0
 var authoritative: bool = false
 var on_scan: Callable = Callable()
-## Yetkili taramanın belleği (player.gd doldurur): "bir kez" etkilenen yaratıklar / delilik yenileme zamanları.
 var hit_ids: Dictionary = {}
 var heal_timer: float = 0.0
 
@@ -35,7 +25,6 @@ func _ready() -> void:
 	_sprite = AnimatedSprite2D.new()
 	_sprite.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 	_sprite.sprite_frames = CadiMath.frames(str(CadiMath.ZONE_SHEETS.get(potion, "zone_mad")))
-	## Evrim "Geniş Karışım" (+%40): sayfa büyütülür - 0,903 x 1,4 = 1,26 dünya birimi/piksel (oyunun efekt dokusu 1,212).
 	_sprite.scale = Vector2.ONE * CadiMath.WORLD_TEXEL * size_mult
 	_sprite.offset = -CadiMath.ZONE_CENTER_ART
 	_sprite.modulate.a = float(CadiMath.ZONE_ALPHA[clampi(potion, 0, CadiMath.ZONE_ALPHA.size() - 1)])

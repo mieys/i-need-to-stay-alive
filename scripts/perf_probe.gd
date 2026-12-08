@@ -1,20 +1,5 @@
 extends CanvasLayer
 
-## Cihaz üstü performans testi (Debug menüsü > "Perf") - kullanıcı bildirimi (2026-10-03): telefonda "evden çıkınca 30 fps
-## civarı", evin içinde 60. Masaüstünde ölçülen GPU payları (çimen/toprak/güneş-bulut) düzeltildiği halde telefonda FPS
-## değişmedi -> masaüstü ölçümü telefonu temsil etmiyor (masaüstü GPU'su bant genişliği bol, telefon tam tersi). Bu test
-## TELEFONUN KENDİSİNDE her sistemi sırayla birkaç saniye kapatıp ölçer ve sonucu ekranda tablo olarak gösterir; kullanıcı
-## ekran görüntüsünü gönderir, darboğaz tahmin yerine ölçümle bulunur.
-##
-## Ölçülenler (adım başına ortalama):
-##  - kare ms   : iki kare arası gerçek süre (vsync açıksa 16.7 / 33.3'e yapışır - bu yüzden test sırasında vsync KAPATILMAYA
-##                çalışılır; telefon izin vermezse başlıkta "vsync: açık kaldı" yazar, o zaman GPU/mantık sütunlarına bak).
-##  - mantık ms : karenin ilk fizik/işlem sinyalinden çizim başlangıcına kadar (oyun kodu, CPU).
-##  - GPU ms    : ana ekran + tüm SubViewport'ların ölçülen GPU süresi toplamı.
-##  - rCPU ms   : aynı görünümlerin çizim komutlarını hazırlama (render thread CPU) süresi toplamı - çok karo katmanı/çizim
-##                komutu telefonda burada pahalı olabilir (masaüstünde harita gizlenince GPU değil bu düşüyordu).
-##  - çizim     : karedeki toplam çizim komutu sayısı.
-## Tamamen yerel; oyun durumunu değiştirmez (sadece görünürlük/işlem açılıp geri kapanır). Ölümsüzlük açmak önerilir.
 
 const SETTLE_S := 1.0
 const MEASURE_S := 2.5
@@ -22,7 +7,7 @@ const FS := 28
 const GROUND_LAYERS: Array[String] = ["Zemin Toprak", "Zemin Çimen"]
 
 var _main: Node = null
-var _saved: Array = [] ## [obj, prop, eski değer]
+var _saved: Array = []
 var _status: Label = null
 var _panel: PanelContainer = null
 var _rows: Array = []
@@ -72,7 +57,6 @@ func _exit_tree() -> void:
 		RenderingServer.frame_pre_draw.disconnect(_on_pre_draw)
 
 
-## ------------------------------------------------------------------ adımlar
 func _put(obj: Object, prop: StringName, value: Variant) -> void:
 	if obj == null or not is_instance_valid(obj) or not (prop in obj):
 		return
@@ -148,7 +132,6 @@ func _steps() -> Array:
 	]
 
 
-## ------------------------------------------------------------------ ölçüm
 func _viewports() -> Array[RID]:
 	var out: Array[RID] = [get_tree().root.get_viewport_rid()]
 	var stack: Array[Node] = [get_tree().root]

@@ -236,3 +236,28 @@ func test_laser_ending_at_the_dome_edge_hits_the_dome_once_for_double() -> void:
 func test_laser_dome_multiplier_matches_the_player_shield_multiplier() -> void:
 	var laser_script: GDScript = load("res://scripts/enemy_laser.gd")
 	assert(is_equal_approx(float(laser_script.get_script_constant_map()["DOME_SHIELD_MULT"]), PlayerScript.ENEMY_LASER_SHIELD_MULT), "lazerin kubbe çarpanı player.gd ENEMY_LASER_SHIELD_MULT ile aynı kalmalı")
+
+
+class FakeBoss extends Node2D:
+	var is_boss: bool = true
+
+
+func test_boss_melee_hits_the_dome_five_times_harder_and_only_the_owner_counts_it() -> void:
+	var owner_p: FakePlayer = _make("player", Vector2.ZERO, true)
+	var ally: FakePlayer = _make("remote_players", Vector2(40.0, 0.0), false)
+	var boss := FakeBoss.new()
+	add_child(boss)
+	_track(boss)
+	var mob := Node2D.new()
+	add_child(mob)
+	_track(mob)
+	assert(PaladinDomeScript.boss_melee_amount(10.0, boss) == 50.0)
+	assert(PaladinDomeScript.boss_melee_amount(10.0, mob) == 10.0)
+	assert(PaladinDomeScript.boss_melee_amount(10.0, null) == 10.0)
+	AbilitiesScript.deal_special_damage(owner_p, 10.0, boss, "demonslash", true)
+	AbilitiesScript.deal_special_damage(ally, 10.0, boss, "demonslash", true)
+	assert(owner_p.dome_hits == [[50.0, boss]], str(owner_p.dome_hits))
+	assert(owner_p.hits.is_empty() and ally.hits.is_empty())
+	AbilitiesScript.deal_special_damage(owner_p, 10.0, boss, "scream")
+	assert(owner_p.dome_hits.size() == 1)
+	_cleanup()

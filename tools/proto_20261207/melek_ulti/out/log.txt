@@ -1,0 +1,72 @@
+Godot Engine v4.7.2.stable.official.ed1daf0bf - https://godotengine.org
+Vulkan 1.4.351 - Forward+ - Using Device #0: NVIDIA - NVIDIA GeForce RTX 5060
+
+WARNING: Camera2D overridden to physics process mode due to use of physics interpolation.
+   at: _update_process_callback (scene/2d/camera_2d.cpp:88)
+   GDScript backtrace (most recent call first):
+       [0] opt_in (res://scripts/physics_interp.gd:9)
+       [1] _ready (res://scripts/player.gd:569)
+ERROR: Signal 'process_frame' is already connected to given callable 'GDScript::_apply_deferred' in that object.
+   at: connect (core/object/object.cpp:1562)
+   GDScript backtrace (most recent call first):
+       [0] _apply_deferred (res://scripts/fx_glow_auto.gd:41)
+ERROR: Signal 'process_frame' is already connected to given callable 'GDScript::_apply_deferred' in that object.
+   at: connect (core/object/object.cpp:1562)
+   GDScript backtrace (most recent call first):
+       [0] _apply_deferred (res://scripts/fx_glow_auto.gd:41)
+ERROR: Signal 'process_frame' is already connected to given callable 'GDScript::_apply_deferred' in that object.
+   at: connect (core/object/object.cpp:1562)
+   GDScript backtrace (most recent call first):
+       [0] _apply_deferred (res://scripts/fx_glow_auto.gd:41)
+ERROR: Signal 'process_frame' is already connected to given callable 'GDScript::_apply_deferred' in that object.
+   at: connect (core/object/object.cpp:1562)
+   GDScript backtrace (most recent call first):
+       [0] _apply_deferred (res://scripts/fx_glow_auto.gd:41)
+ERROR: Signal 'process_frame' is already connected to given callable 'GDScript::_apply_deferred' in that object.
+   at: connect (core/object/object.cpp:1562)
+   GDScript backtrace (most recent call first):
+       [0] _apply_deferred (res://scripts/fx_glow_auto.gd:41)
+ERROR: Signal 'process_frame' is already connected to given callable 'GDScript::_apply_deferred' in that object.
+   at: connect (core/object/object.cpp:1562)
+   GDScript backtrace (most recent call first):
+       [0] _apply_deferred (res://scripts/fx_glow_auto.gd:41)
+ERROR: Signal 'process_frame' is already connected to given callable 'GDScript::_apply_deferred' in that object.
+   at: connect (core/object/object.cpp:1562)
+   GDScript backtrace (most recent call first):
+       [0] _apply_deferred (res://scripts/fx_glow_auto.gd:41)
+[Yaratık sistemi] C++ EnemyWorld
+MU scale (0.5, 0.5) pos (1926.0, 1389.0)
+MU day 70.0 night 465.0
+MU gunduz f1 anim=shrug_down
+MU gunduz sprite melek_frames.tres malzeme=<Object#null>
+MU gunduz isik ShieldVisual:<Node2D#1101088691401> r=44 e=0.40
+MU gunduz sprite melek_holy_back_frames.tres malzeme=res://shaders/fx_pixel_glow.gdshader
+MU gunduz isik FxMelekHoly:<Node2D#1606015811511> r=80 e=0.76
+MU gunduz sprite melek_ascend_wings_frames.tres malzeme=res://shaders/fx_pixel_glow.gdshader
+MU gunduz isik FxMelekAscend:<Node2D#1606150029248> r=70 e=0.32
+MU gunduz sprite melek_holy_front_frames.tres malzeme=res://shaders/fx_pixel_glow.gdshader
+MU gunduz isik @Node2D@972:<Node2D#1606116474814> r=48 e=0.70
+MU gunduz isik @Node2D@973:<Node2D#1606133252031> r=48 e=0.70
+MU gunduz f21 anim=shrug_down
+MU gunduz f41 anim=idle_down
+MU gunduz f61 anim=idle_down
+MU gunduz f81 anim=idle_down
+MU gunduz f101 anim=idle_down
+MU gunduz f121 anim=idle_down
+MU gece f1 anim=shrug_down
+MU gece sprite melek_frames.tres malzeme=<Object#null>
+MU gece isik ShieldVisual:<Node2D#1101088691401> r=44 e=0.40
+MU gece sprite melek_holy_back_frames.tres malzeme=res://shaders/fx_pixel_glow.gdshader
+MU gece isik FxMelekHoly:<Node2D#1611871059859> r=80 e=0.76
+MU gece sprite melek_ascend_wings_frames.tres malzeme=res://shaders/fx_pixel_glow.gdshader
+MU gece isik FxMelekAscend:<Node2D#1612005277615> r=70 e=0.31
+MU gece sprite melek_holy_front_frames.tres malzeme=res://shaders/fx_pixel_glow.gdshader
+MU gece isik @Node2D@986:<Node2D#1611971723231> r=48 e=0.70
+MU gece isik @Node2D@987:<Node2D#1611988500411> r=48 e=0.70
+MU gece f21 anim=shrug_down
+MU gece f41 anim=idle_down
+MU gece f61 anim=idle_down
+MU gece f81 anim=idle_down
+MU gece f101 anim=idle_down
+MU gece f121 anim=idle_down
+MU done

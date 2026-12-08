@@ -1,23 +1,18 @@
 extends Node2D
 
-## Minik Cadı büyüsü sürerken karakterin menzili ince bir çizgi olarak görünür (kullanıcı 2026-11-09, madde 509). Silahların hedef arama menzili
-## düz daire (weapon.gd: _attack_origin().distance_to(hedef) <= attack_range, merkez = sahibin y'si); en GENİŞ sonlu silah menzili çizilir
-## (büyüyle +%15 olmuş hâli). Sınırsız menzilli silah (attack_range 0) sayılmaz. Yalnız SAHİBİN ekranında (savaş karmaşası, madde 425).
-## Sahibin z -1 çocuğu (karakterin altında); ince pembe çizgi + çevresinde yavaşça dönen parlak bir yay, açılış/kapanışta yumuşak geçiş.
-## player.gd apply_slime_buff kurar, _end_slime_buff finish() ile söndürür.
 
 const FADE_TIME := 0.3
-const WIDTH := 2.0 ## sahibin yerel birimi (~1 ekran pikseli 1080p'de, kamera x2 + kök x0,5)
+const WIDTH := 2.0
 const C_LINE := Color(1.0, 0.62, 0.84, 0.55)
 const C_SHINE := Color(1.0, 0.9, 0.96, 0.9)
-const SHINE_LEN := 0.45 ## radyan
-const SHINE_SPEED := 1.6 ## radyan/sn
+const SHINE_LEN := 0.45
+const SHINE_SPEED := 1.6
 
 var owner_body: Node2D = null
 var _t: float = 0.0
 var _fade: float = 0.0
 var _ending: bool = false
-var _radius: float = 0.0 ## sahibin yerel uzayında
+var _radius: float = 0.0
 
 
 func setup(body: Node2D) -> void:
@@ -34,7 +29,6 @@ func is_ending() -> bool:
 	return _ending
 
 
-## En geniş sonlu silah menzili (dünya birimi); silah yoksa 0.
 static func max_weapon_range(body: Node) -> float:
 	var best: float = 0.0
 	var ws: Variant = body.get("owned_weapon_nodes") if body != null else null

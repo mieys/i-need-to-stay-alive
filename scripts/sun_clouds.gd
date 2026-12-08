@@ -1,76 +1,35 @@
 extends CanvasLayer
 
-## Güneş ışığı + bulut gölgeleri (shaders/gunes_bulut.gdshader) - kullanıcı isteği (2026-09-26): "oyunuma güneş ışığı
-## yansıması eklemeni istiyorum ayrıca bulut gölgeleri olacak. oyuncunun hareketine göre hafif şekillenmeli ve göz
-## yormamalı."
-##
-## İki ekranı okumayan tam ekran geçiş (aynı shader, "gecis"): main.gd bulut gölgesini (bu katman) gün-gece renk geçişinin
-## (atmosphere_overlay.gd) HEMEN önüne, güneş huzmesini (light_layer) sisin HEMEN arkasına koyar (aynı
-## layer=1, çizim sırasını ağaç sırası belirler): dünya -> bulut gölgesi -> renk geçişi -> sis -> güneş -> HUD. Bulut
-## gölgesi zemine düşer (gece rengi ona da uygulanır); güneş gökyüzünden gelir (sis köşeleri koyulaştırdığı için önce
-## çizilen huzmeler görünmüyordu). Güneş sadece ışık ekler - sisin gizlediği hiçbir şeyi göstermez. HUD etkilenmez.
-##
-## Güç atmosferden (atmosphere.gd): güneş gündüz tam, akşam/gece söner, yağmur/sağanakta söner; bulut gölgeleri gündüz
-## belirgin, gece neredeyse yok, yağmurda gökyüzü kapalı olduğu için daha geniş ama daha soluk. Rüzgar bulutları rüzgar
-## yönünde sürükler. Ev içinde kapalı. Tamamen yerel/kozmetik (ağ yok).
-## ESKİ bulut gölgesi (shaders/cloud_shadows.gdshader, main.gd _apply_cloud_shadows - kapalı) her harita katmanının
-## materyalini DEĞİŞTİRİYORDU (çimen/ot shader'larıyla çakışırdı); bu sistem katmanlara dokunmaz.
 
 const ShaderRes: Shader = preload("res://shaders/gunes_bulut.gdshader")
 const AtmosphereMathRef: GDScript = preload("res://scripts/atmosphere_math.gd")
 
-## Güneş: gündüz tam güç; karanlık (atmosphere_math.darkness) arttıkça söner.
-## 2026-09-26: 0.3 (+ sabit köşe parıltısı) -> 0.19 (kullanıcı: "çok parlak"; köşe parıltısı da kaldırıldı)
-## (Bir ara x0.8 -> 0.152 yapıldı; kullanıcı fikrini değiştirdi: genel güç 0.19'da kalsın, sadece çok parlak anlar kısılsın
-## - bkz. shader'daki parlaklik_esigi / parlaklik_tavani.)
-## Kullanıcı isteği (2026-09-27): "güneş ışığının parlaklığını (yansımalar) %15 kısar mısın çok dikkat çekiyor" - 0.19 -> 0.1615.
 const SUN_STRENGTH := 0.1615
-## Kullanıcı isteği (2026-10-19, madde 282 prototiplerinden sonra): "şimdilik gün ışığını kapatalım" - huzme geçişi hiç çizilmez
-## (pişirmede de hesaplanmaz); bulut gölgeleri aynen kalır. Geri açmak için true.
 const SUN_RAYS_ENABLED := false
-## Bulut gölgesi: madde 484 ("gölgeleri kapat") ile kapalı - tek anahtar shadows_flag.gd `clouds`. İkisi de kapalıyken iki geçiş + pişirme
-## hiç çizilmez (maliyet yok) ve Ayarlar > Grafik "Güneş Işığı / Bulut Gölgesi" satırı gizlenir (`any_enabled`).
 const ShadowsFlag := preload("res://scripts/shadows_flag.gd")
-## GÖK IŞIĞI (madde 764, prototip G2 "Canlı" madde 763): gökten inen yumuşak güneş / ay huzmeleri + suda pırıltı + toz zerreleri
-## (shaders/gok_isigi.gdshader). light_layer'da eski huzmenin yerinde (sisin HEMEN arkası). Kendi gücü: açık havada tam, yağmur /
-## sağanak / kum fırtınasında FADE_RATE ile söner; ev içi / yeraltı / grafik ayarı kapalıyken ANINDA kapanır (hiç çizilmez).
-## Gündüz/gece seçimini shader karanlik'tan yapar. Ayarlar > Grafik "Güneş Işığı / Bulut Gölgesi" düğmesi bunu açıp kapar.
 const SKY_LIGHT_ENABLED := true
 const SkyShaderRes: Shader = preload("res://shaders/gok_isigi.gdshader")
-## IŞIK PERDESİ (2026-11-29, kullanıcı madde 282 prototip A'yı göstererek: "bunu geri istiyorum şuanki kötü"): true = aynı "GokIsigi"
-## rect'i gök ışığı yerine shaders/gunes_perde.gdshader çizer - geniş çapraz ışık perdeleri + toz zerreleri, YALNIZ GÜNDÜZ (gece ay
-## huzmesi yok, rect hiç çizilmez), su pırıltısı yok. Gök ışığına (madde 764-769) dönüş: false.
 const SKY_LIGHT_PERDE := true
 const PerdeShaderRes: Shader = preload("res://shaders/gunes_perde.gdshader")
 
 
 static func any_enabled() -> bool:
 	return SUN_RAYS_ENABLED or ShadowsFlag.clouds or SKY_LIGHT_ENABLED
-## Bulut gölgesi gücü / kaplaması: açık hava -> yağmur.
-## Kullanıcı isteği (2026-09-26): "bulutların yarattığı karanlığın gücünü %50 azalt" - 0.19/0.1 -> yarısı.
 const CLOUD_STRENGTH_CLEAR := 0.095
 const CLOUD_STRENGTH_RAIN := 0.05
 const CLOUD_COVER_CLEAR := 0.4
 const CLOUD_COVER_WINDY := 0.45
 const CLOUD_COVER_RAIN := 0.62
-## Bulut sürüklenmesi (dünya px/sn): sakin havada bile çok yavaş kayar.
 const DRIFT_BASE := 5.0
 const DRIFT_WIND := 22.0
-## Güç değişimleri yumuşak (hava/gün geçişlerinde ani sıçrama olmasın).
 const FADE_RATE := 0.5
-## PİŞİRME (2026-10-03, telefon FPS - bkz. shader "gecis 2"): bulut + güneş bir kez, 1 piksel = 1 dünya texel'i çözünürlükte
-## küçük bir SubViewport'ta hesaplanır; iki ekran geçişi sadece o texel'i okur (görüntü aynı, telefonda ~10 kat az iş).
-## Dünya görünümü ekranın bu oranından büyükse (kamera çok uzak) pişirme kapanır, geçişler eskisi gibi doğrudan hesaplar.
 const BAKE_MAX_PIXEL_RATIO := 0.6
 
 var _rect: ColorRect = null
 var _mat: ShaderMaterial = null
-## Güneş huzmesi SİSİN ÜSTÜNDE ayrı bir katmanda (bkz. shader "gecis"): main.gd bunu vision_fog'un hemen
-## arkasına (HUD'dan önce) yerleştirir. Aynı değerleri bu script yazar.
 var light_layer: CanvasLayer = null
 var _light_rect: ColorRect = null
 var _light_mat: ShaderMaterial = null
-## false = pişirme kapalı, eski doğrudan hesaplama (A/B karşılaştırma).
 var bake_enabled: bool = true
 var _bake: SubViewport = null
 var _bake_rect: ColorRect = null
@@ -84,15 +43,13 @@ var _cover: float = CLOUD_COVER_CLEAR
 var _sky_rect: ColorRect = null
 var _sky_mat: ShaderMaterial = null
 var _sky_k: float = 0.0
-## Suyun kıyı dokusu (water_fx.gd "SuEfekti" düğümünün materyalinden) - bulunana kadar birkaç kez denenir; su yoksa pırıltı yok.
 var _water_tries: int = 0
-## Ölçüm anahtarı (tools/fps_micro/proc_ab.ps1 -EnvA "GOK_ISIGI=0" -EnvB "GOK_ISIGI=1"): 0 = gök ışığı hiç çizilmez.
 var _sky_env_off: bool = OS.get_environment("GOK_ISIGI") == "0"
 
 
 func _ready() -> void:
 	layer = 1
-	process_priority = 998 ## kameradan sonra (atmosphere_overlay 999, sis 1000)
+	process_priority = 998
 	_mat = ShaderMaterial.new()
 	_mat.shader = ShaderRes
 	_rect = ColorRect.new()
@@ -136,7 +93,6 @@ func _ready() -> void:
 	add_child(_bake)
 	for m: ShaderMaterial in [_mat, _light_mat]:
 		m.set_shader_parameter("pisik", _bake.get_texture())
-	## Rastgele başlangıç: her oyunda bulutlar farklı yerde.
 	_drift = Vector2(randf_range(-5000.0, 5000.0), randf_range(-5000.0, 5000.0))
 
 
@@ -148,7 +104,7 @@ func _process(delta: float) -> void:
 	var storm: float = 0.0
 	var wind: float = 0.0
 	var wind_angle: float = 0.0
-	var sand: float = 0.0 ## kum fırtınası (madde 718): güneş huzmesi tozun ardında söner
+	var sand: float = 0.0
 	if _atmosphere:
 		darkness = AtmosphereMathRef.darkness(float(_atmosphere.get("cycle_time")))
 		rain = float(_atmosphere.get("rain_intensity"))
@@ -165,14 +121,11 @@ func _process(delta: float) -> void:
 	var step: float = FADE_RATE * delta
 	_sun_k = move_toward(_sun_k, sun_target, step)
 	_cloud_k = move_toward(_cloud_k, cloud_target, step)
-	## Gök ışığı: gündüz de gece de var (shader karanlik'la seçer); yalnız ıslak/kumlu havada söner. Ev içi/yeraltında ANINDA kapalı.
 	if indoors or not SKY_LIGHT_ENABLED or _sky_env_off:
 		_sky_k = 0.0
 	else:
-		## Işık perdesi yalnız gündüz (eski güneş huzmesi gibi gündüz^2); gök ışığı gece de var.
 		var sky_day: float = day * day if SKY_LIGHT_PERDE else 1.0
 		_sky_k = move_toward(_sky_k, sky_day * (1.0 - maxf(wet, sand)), step)
-	## Grafik ayarı (UISound.gfx_sun_clouds, Düşük/Orta'da kapalı): ANINDA kapanır - iki tam ekran geçiş + pişirme hiç çizilmez.
 	if not UISound.gfx_sun_clouds:
 		_sun_k = 0.0
 		_cloud_k = 0.0
@@ -204,7 +157,6 @@ func _process(delta: float) -> void:
 	if not _rect.visible and not _light_rect.visible:
 		_bake.render_target_update_mode = SubViewport.UPDATE_DISABLED
 		return
-	## Pişirme dokusu: görünen dünya texel'leri + 1 texel pay (tam sayı köşe).
 	var koken: Vector2 = tl.floor() - Vector2.ONE
 	var bake_size := Vector2i(ceili(br.x - koken.x) + 2, ceili(br.y - koken.y) + 2)
 	var baked: bool = bake_enabled and float(bake_size.x * bake_size.y) <= size.x * size.y * BAKE_MAX_PIXEL_RATIO
@@ -230,9 +182,6 @@ func _process(delta: float) -> void:
 		m.set_shader_parameter("gunes_guc", SUN_STRENGTH * _sun_k)
 
 
-## Gök ışığının su pırıltısı için suyun kıyı dokusu: water_fx.gd'nin Harita altındaki "SuEfekti" düğümü su materyaline dokuyu ve
-## dünya dönüşümlü köşe/boyutu zaten yazıyor - aynılarını kopyala. Bulununca _water_tries = -1 (bir daha aranmaz); su olmayan haritada
-## 300 denemeden sonra vazgeçer (pırıltı yok, huzmeler çalışır).
 func _bind_water() -> void:
 	_water_tries += 1
 	var scene: Node = get_tree().current_scene
@@ -248,5 +197,9 @@ func _bind_water() -> void:
 
 func _local_player_indoors() -> bool:
 	var p: Node = get_tree().get_first_node_in_group("player")
+	if p != null and (p.get("is_dead") == true or p.get("is_downed") == true):
+		var cam: Camera2D = get_viewport().get_camera_2d()
+		if cam != null:
+			return CameraMapLimits.off_surface(cam.global_position)
 	return p != null and ((p.has_method("is_indoors_now") and bool(p.call("is_indoors_now")))
-			or (p.has_method("is_underground_now") and bool(p.call("is_underground_now")))) ## zindan (madde 373)
+			or (p.has_method("is_underground_now") and bool(p.call("is_underground_now"))))

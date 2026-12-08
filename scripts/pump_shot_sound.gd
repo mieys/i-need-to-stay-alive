@@ -2,23 +2,17 @@ extends Node2D
 
 const AudioBuses := preload("res://scripts/audio_buses.gd")
 
-## Pompalı Tüfek atış sesi: ATIŞ + POMPA ÇEKİŞİ (madde 448 ek, 2026-11-08; kullanıcı: "pompalı tüfeğin çekiş sesi de vardı attığım
-## seste, ateşledikten sonra hemen o oynatılıyordu"). İki ses kullanıcının dosyasından ayrıldı (tools/gen_pompali_ses.py): pompa tıkları
-## patlamanın yankısına gömülüydü, oyunda duyulmuyordu. Atış hemen, pompa `pump_delay` sonra AYRI çalıcıdan çalar - sonraki atış
-## atış çalıcısını baştan başlatsa da pompa kesilmez.
-## weapon_pompali.tscn'de "AttackSound" adıyla durur; weapon.gd _play_attack_sound play_swing() çağırır, dönen adımları TEK
-## "weapon_sound" mesajında "chain" olarak yollar (network_manager.gd aynı gecikmeyle çalar - madde 406 zinciri, protokol değişmedi).
 
 @export var fire_stream: AudioStream
 @export var pump_stream: AudioStream
 @export var fire_volume_db: float = -8.0
 @export var pump_volume_db: float = -9.0
-@export var pump_delay: float = 0.2 ## atıştan pompanın ilk tıkına (sn)
+@export var pump_delay: float = 0.2
 @export var max_distance: float = 1500.0
 
 var _fire: AudioStreamPlayer2D
 var _pump: AudioStreamPlayer2D
-var _shot: int = 0 ## gecikmeli pompa yalnız EN SON atışınki çalsın (çok hızlı atışta pompa üst üste binmesin)
+var _shot: int = 0
 
 
 func _ready() -> void:
@@ -35,12 +29,11 @@ func _make(stream: AudioStream, db: float) -> AudioStreamPlayer2D:
 	return p
 
 
-## Dönüş: [{sound_path, pitch, delay, volume_db}, ...] (melee_swing_sound.gd ile aynı biçim; yerel çalış ve ağ aynı değerleri kullanır).
 func play_swing() -> Array:
 	var steps: Array = []
 	if _fire == null or _fire.stream == null:
 		return steps
-	var fire_pitch: float = randf_range(0.88, 1.12) ## eski tek ses kuralı: art arda atışlar tekdüze olmasın
+	var fire_pitch: float = randf_range(0.88, 1.12)
 	_fire.pitch_scale = fire_pitch
 	_fire.play()
 	steps.append({"sound_path": _fire.stream.resource_path, "pitch": fire_pitch, "delay": 0.0, "volume_db": _fire.volume_db})
@@ -59,7 +52,6 @@ func _play_pump(shot: int, pitch: float) -> void:
 	_pump.play()
 
 
-## Şovalye kubbesinin halkasından ateşte sert boğuk yol (audio_buses.gd route_rim_sound) - diğer çok sesli çalıcılarla aynı kanca.
 func set_rim_muffled(on: bool) -> void:
 	for p: AudioStreamPlayer2D in [_fire, _pump]:
 		if p != null:

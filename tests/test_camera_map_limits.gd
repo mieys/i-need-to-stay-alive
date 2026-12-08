@@ -99,3 +99,25 @@ func test_limits_follow_camera_position_inside_and_house_interior() -> void:
 	main.queue_free()
 	get_tree().current_scene = null
 	GameManager._map_world_rect_searched = false
+
+
+## İzleyici + ev içi (2026-12-03, "izleyici ölünce evdeki kişiyi izlemeye çalışırken oyun bozuluyor"): ev içi kamerası yüzey dışı sayılır,
+## uzak hedefe kamera ışınlanır (eskiden 900 px/sn ile ~20 sn boşlukta kayıyordu), yakın hedefe kayar.
+func test_spectate_off_surface_and_snap_to_far_target() -> void:
+	var main := _make_main()
+	await get_tree().process_frame
+	assert(not CameraMapLimitsScript.off_surface(Vector2(60, 50)), "harita ustu yuzeyde")
+	var interior: Vector2 = HouseInterior.INTERIOR_OFFSET + HouseInterior.INTERIOR_SPAWN_POS
+	assert(CameraMapLimitsScript.off_surface(interior), "ev ici yuzey disi")
+	assert(HouseInterior.in_interior(interior), "ev ici dogumu evde sayilmali")
+	assert(not HouseInterior.in_interior(Vector2(60, 50)), "harita ustu evde degil")
+	var cam := Camera2D.new()
+	main.add_child(cam)
+	cam.global_position = Vector2(60, 50)
+	CameraMapLimitsScript.spectate_follow(cam, Vector2(100, 50), 15.0)
+	assert(cam.global_position.is_equal_approx(Vector2(75, 50)), "yakin hedefe kaymali: %s" % cam.global_position)
+	CameraMapLimitsScript.spectate_follow(cam, interior, 15.0)
+	assert(cam.global_position.is_equal_approx(interior), "uzak hedefe isinlanmali: %s" % cam.global_position)
+	main.queue_free()
+	get_tree().current_scene = null
+	GameManager._map_world_rect_searched = false

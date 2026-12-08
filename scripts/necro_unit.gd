@@ -1,18 +1,5 @@
 extends CharacterBody2D
 
-## ==============================================================================
-## CORVINA (Necromancer) BİRLİĞİ - Q savaşçı / E okçu / R ordu askeri + komutan (2026-11-16, kullanıcı onayı)
-## ==============================================================================
-## Eski skeleton_pet.gd'nin denenmiş hareket/rota/ayrışma/görüş tasması mantığı + yeni paket (Vol2 The Necromancer's Order)
-## 5 yönlü kareleri. Tür (kind) sahneden gelir: scenes/necro_warrior|archer|soldier|army_mage|commander.tscn - kozmetik kopya da türünü
-## sahneden bilir. Görünüm (unit_key, NecroUnits.UNITS anahtarı) rütbeyle değişir: sahibi (player.gd necro_unit_key) her 0,5 sn
-## sorulur; kozmetik kopyaya durum paketinin sprite_row'unda gider (bkz. _net_code).
-## Statlar NecroArmyMath'ten (Morgana'nın saldırı gücü + saldırı hızı), çağırma anında hesaplanır.
-##
-## Multiplayer (skeleton_pet.gd ile AYNI desen): yapay zeka/hasar YALNIZ kasterde. Diğer istemcide remote_player.gd
-## _spawn_pet_visual aynı sahneyi kurup mark_as_network_visual() der; kopya broadcast_pet_state ile gelen konuma kayar, yön/anim/
-## görünüm sprite_row kodundan okunur. Ok / ateş sütunu / yeniden doğuş "necro_fx" player-vfx ile gider (bkz. necro_fx.gd).
-## Ölüm: broadcast_pet_despawn -> kopyada begin_out() (ölüm animi, sonra silinir).
 
 const BalanceLogScript: GDScript = preload("res://scripts/balance_log.gd")
 const EnemyQueryScript := preload("res://scripts/enemy_world/enemy_query.gd")
@@ -21,10 +8,11 @@ const PetRouterScript := preload("res://scripts/pet_router.gd")
 const NecroUnits := preload("res://scripts/necro_units.gd")
 const NecroMath := preload("res://scripts/necro_army_math.gd")
 const NecroFx := preload("res://scripts/necro_fx.gd")
+const NecroSfx := preload("res://scripts/necro_sfx.gd")
+const SoulAuraScript := preload("res://scripts/necro_soul_aura.gd")
 
 signal died
 
-## warrior | archer | soldier | army_mage | commander - sahne başına sabit (army_mage = R2 Kemik Büyücüsü, menzilli).
 @export var kind: String = "warrior"
 
 const SEEK_RADIUS := 420.0
@@ -43,29 +31,24 @@ const PET_SEPARATION_GAP := 2.0
 const PET_SEPARATION_CHECK_RADIUS := 100.0
 const PET_SEPARATION_FORCE := 130.0
 const HURT_FLASH_TIME := 0.12
-const ARROW_LAUNCH_HEIGHT := 15.5 ## (2026-11-16 ölçek 0,9 -> 1,0 ile 14 -> 15,5) okun çıktığı göğüs yüksekliği (ayaktan, dünya birimi)
+const ARROW_LAUNCH_HEIGHT := 15.5
 const ARROW_AIM_HEIGHT := 11.0
-const NET_BASE_INTERVAL := 0.2 ## konum yayını; birlik sayısı 10'u aşınca orantılı seyrelir (toplam ~50 RPC/sn tavanı)
+const NET_BASE_INTERVAL := 0.2
 const ARMY_RISE_SPEED := 1.4
-const NET_FOLLOW_RATE := 10.0 ## kopyanın (tahmin edilen) hedefe yaklaşma hızı (1/sn): hedef sürekli aktığı için sabit gecikme ~hız/10 px
-const NET_MAX_SPEED := 400.0 ## paket sıçraması yüzünden saçma bir hız tahmini olmasın
-const NET_SNAP_DISTANCE := 220.0 ## bundan uzaksa (ışınlanma / geç katılma / sahibe sıçrama) kayma yok, anında yerine
+const NET_FOLLOW_RATE := 10.0
+const NET_MAX_SPEED := 400.0
+const NET_SNAP_DISTANCE := 220.0
 
-## Ağ kodu: sprite_row = yön(0-4) + 5*aynalı + 10*anim + 100*birim.
 const NET_ANIMS: Array[String] = ["idle", "walk", "attack", "attack2", "attack3", "block", "rise", "death", "cast"]
 const NET_UNITS: Array[String] = ["common", "armored", "captain", "knight", "archer", "mage",
 	"ghost_common", "ghost_armored", "ghost_captain", "ghost_knight", "ghost_archer"]
 const ATTACK_ANIMS: Array[String] = ["attack", "attack2", "attack3"]
-## Ayrışma gövde yarıçapı (dünya). 2026-11-16: WORLD_SCALE 0,9 -> 1,0 ile aynı oranda (x1,11) büyüdü.
 const BODY_RADIUS := {"common": 15.5, "armored": 15.5, "captain": 18.0, "knight": 21.0, "archer": 15.5, "mage": 16.5}
-## AYAK GÖLGESİ (2026-11-16, kullanıcı: "necromancerın spawnladığı yaratıkların gölgesi yok"): paket karelerinde gömülü gölge yok ->
-## oyuncularla aynı piksel elips (ground_shadow.gd), Sprite'tan ÖNCE çizilir. Yarıçap birimin idle S gövde genişliğinden; hayalet birim (yarı saydam) daha soluk.
-## Gölgenin kendi ölüm/yatma büyümesi kapalı (o kural oyuncu sayfalarının yatık pozuna göre; iskelet yere yığılıyor).
 const GroundShadowScript := preload("res://scripts/ground_shadow.gd")
-const SHADOW_RX_PER_BODY_W := 0.42 ## gölge yarı genişliği = gövde genişliği (dünya) x bu
+const SHADOW_RX_PER_BODY_W := 0.42
 const SHADOW_RY_RATIO := 0.36
 const SHADOW_GHOST_ALPHA := 0.55
-static var _body_w_cache: Dictionary = {} ## birim anahtarı -> idle S ilk karenin opak genişliği (sanat px)
+static var _body_w_cache: Dictionary = {}
 const BALANCE_TAGS := {"warrior": &"s:necro_savasci", "archer": &"s:necro_okcu", "soldier": &"s:necro_ordu", "army_mage": &"s:necro_ordu",
 	"commander": &"s:necro_ordu"}
 
@@ -73,10 +56,10 @@ var unit_key: String = ""
 var owner_player: Node2D = null
 var is_dead: bool = false
 var lifespan: float = 30.0
-var temporary: bool = false ## R ordusu: süre bitince dağılır
-var reborn_used: bool = false ## R2 büyücüsünün kaldırdığı asker: tekrar ölünce bir daha diriltilmez
-var riposte: bool = false ## Q finali Karşı Darbe (player.gd necro_apply_mods)
-var volley: bool = false ## E finali Üçlü Atış (player.gd necro_apply_mods)
+var temporary: bool = false
+var reborn_used: bool = false
+var riposte: bool = false
+var volley: bool = false
 var max_health: float = 50.0
 var health: float = 50.0
 var max_shield: float = 0.0
@@ -84,11 +67,11 @@ var shield: float = 0.0
 var speed: float = 120.0
 var attack_power: float = 5.0
 var attack_interval: float = 0.75
-var owner_ap: float = 10.0 ## Morgana'nın çağırma anındaki saldırı gücü (Super vuruş / ateş sütunu bunu çarpar)
+var owner_ap: float = 10.0
 var owner_as_percent: float = 0.0
 var attack_range: float = NecroMath.ARCHER_RANGE
 var pierce: int = 0
-var dmg_mult: float = 1.0 ## evrim çarpanı (E4 ok hasarı ...); komutan aurası ayrıca vuruş anında sorulur
+var dmg_mult: float = 1.0
 var _body_radius: float = 14.0
 
 var _router = PetRouterScript.new()
@@ -116,21 +99,28 @@ var _rank_poll: float = 0.0
 var _net_timer: float = 0.0
 var _fx_timer: float = 0.0
 
-## Kozmetik kopya
+var _order: String = ""
+var _order_t: float = 0.0
+var _order_dir: Vector2 = Vector2.RIGHT
+var _charge_from: Vector2 = Vector2.ZERO
+var _charge_to: Vector2 = Vector2.ZERO
+var _charge_time: float = 0.0
+var _charge_hits: Dictionary = {}
+var _barrage_shots: int = 0
+var _after_image_t: float = 0.0
+var _aura: Node2D = null
+
 var network_instance_id: String = ""
 var _is_network_visual: bool = false
 var _network_target_position: Vector2 = Vector2.ZERO
 var _network_state_received: bool = false
 var _last_net_attacking: bool = false
 var _last_net_anim: String = ""
-## Ölü hesaplama (kullanıcı bildirimi 2026-11-19: "Morgana'nın yaratıkları diğer oyuncularda tick tick, anlık donup devam ediyor"):
-## paketler 0,2 sn'de bir (ordu büyüyünce daha seyrek) gelir; kopya eskiden sadece son konuma üstel yaklaşıp varınca DURUYORDU ->
-## her paket arasında dur-kalk. Artık paketler arası farktan hız çıkarılır, kopya paket gelene kadar o hızla AKMAYA devam eder
-## (enemy.gd _network_velocity ile aynı desen, madde 9).
 var _net_velocity: Vector2 = Vector2.ZERO
 var _net_last_ms: int = 0
 var _net_since_update: float = 0.0
-var _net_interval: float = NET_BASE_INTERVAL ## son iki paket arası (sn): tahmin süresinin üst sınırı bundan türer
+var _net_interval: float = NET_BASE_INTERVAL
+var _net_slam_left: float = -1.0
 
 @onready var sprite: AnimatedSprite2D = $Sprite
 
@@ -168,7 +158,6 @@ func _is_knight() -> bool:
 	return unit_key == "knight" or unit_key == "ghost_knight"
 
 
-## Görünümü değiştirir (rütbe); oynayan anim yeni karelerde sürer.
 func set_unit(key: String) -> void:
 	if not NecroUnits.UNITS.has(key) or key == unit_key:
 		return
@@ -197,14 +186,11 @@ func _ensure_shadow() -> Node2D:
 	sh = GroundShadowScript.new()
 	sh.name = "Shadow"
 	add_child(sh)
-	move_child(sh, 0) ## Sprite'tan önce = altında
+	move_child(sh, 0)
 	sh.set_process(false)
 	return sh
 
 
-## Y-SIRALAMA (2026-11-16, kullanıcı: "Y ekseni sorunları da var"): paket kareleri ayak = düğüm kökü olacak şekilde ofsetli (NecroUnits.UNITS offset),
-## ayak ölçümünü main.gd'ye bırakmak yerine sabit verilir - doğuş anında oynayan "rise" karesi (yerden çıkan yığın) ölçülüp kalıcı önbelleğe yazılıyordu.
-## Derinlik kutusu (creature_depth.gd _extent) tuvalin tamamından (boşluk dahil, ~2 kat boy) değil gövdeden.
 func _apply_depth_and_shadow(key: String, u: Dictionary) -> void:
 	var sc: float = NecroUnits.WORLD_SCALE
 	var body_w: float = _body_width_px(key, u)
@@ -240,22 +226,24 @@ static func _body_width_px(key: String, u: Dictionary) -> float:
 	return w
 
 
-## Kaster: statları Morgana'dan hesapla (çağırma anı). Evrim çarpanları player.gd necro_apply_mods ile sonra gelir.
 func setup_from_owner(player: Node, key: String, life: float, is_temporary: bool = false) -> void:
 	owner_player = player as Node2D
 	lifespan = life
 	temporary = is_temporary
-	owner_ap = float(player.get("damage_bonus")) if player.get("damage_bonus") != null else 10.0
-	owner_as_percent = float(player.get_attack_speed_bonus_percent()) if player.has_method("get_attack_speed_bonus_percent") else 0.0
-	var spd: Variant = player.get("speed")
-	speed = maxf(30.0, float(spd if spd != null else 120.0) * float(NecroMath.STATS[kind]["speed"]))
+	_read_owner_stats(player)
 	set_unit(key)
 	apply_mods(1.0, 0.0, 1.0, 1.0, 0)
 	health = max_health
 	shield = max_shield
 
 
-## Evrim çarpanları (can, ek saldırı hızı %, menzil, hasar, delme). Can/kalkan ORANI korunur (rütbe atlayınca can dolmaz/boşalmaz).
+func _read_owner_stats(player: Node) -> void:
+	owner_ap = float(player.get("damage_bonus")) if player.get("damage_bonus") != null else 10.0
+	owner_as_percent = float(player.get_attack_speed_bonus_percent()) if player.has_method("get_attack_speed_bonus_percent") else 0.0
+	var spd: Variant = player.get("speed")
+	speed = maxf(30.0, float(spd if spd != null else 120.0) * float(NecroMath.STATS[kind]["speed"]))
+
+
 func apply_mods(hp_mult: float, extra_as_percent: float, range_mult: float, damage_mult: float, pierce_count: int) -> void:
 	var hp_ratio: float = health / max_health if max_health > 0.0 else 1.0
 	var sh_ratio: float = shield / max_shield if max_shield > 0.0 else 1.0
@@ -270,13 +258,40 @@ func apply_mods(hp_mult: float, extra_as_percent: float, range_mult: float, dama
 	shield = clampf(sh_ratio, 0.0, 1.0) * max_shield
 
 
-## Doğuş animi (yerden kalkma); bitene kadar yapay zeka ve hasar yok.
+func _sound(key: StringName, pitch: float = 1.0) -> void:
+	if is_inside_tree():
+		NecroSfx.play(get_tree(), key, global_position, _is_network_visual, pitch)
+
+
+func _swing_sound(anim: String) -> void:
+	if is_ranged() or not anim in ATTACK_ANIMS or (anim == "attack3" and _is_knight()):
+		return
+	_sound(&"sword", NecroSfx.KNIGHT_SWORD_PITCH if _is_knight() else 1.0)
+
+
+func _strike_delay(anim: String) -> float:
+	var n: String = NecroUnits.anim_name(sprite.sprite_frames, anim, _dir)
+	var count: int = sprite.sprite_frames.get_frame_count(n)
+	var strike_frame: int = int(NecroUnits.UNITS[unit_key]["strike"].get(anim, count / 2))
+	var fps: float = maxf(1.0, sprite.sprite_frames.get_animation_speed(n)) * maxf(0.01, sprite.speed_scale)
+	return float(strike_frame) / fps
+
+
+func _net_action_sound(anim: String) -> void:
+	if anim == "rise" or (anim == "cast" and _last_net_anim.is_empty()):
+		_sound(&"rise")
+	elif anim == "attack3" and _is_knight():
+		_net_slam_left = _strike_delay(anim)
+	else:
+		_swing_sound(anim)
+
+
 func play_rise() -> void:
 	if sprite == null or sprite.sprite_frames == null:
 		return
+	_sound(&"rise")
 	var n: String = NecroUnits.anim_name(sprite.sprite_frames, "rise", _dir)
 	if n.begins_with("idle"):
-		## Kemik Büyücüsü'nün yerden kalkma animi yok: büyü animiyle belirir (aksiyon döngüsüz biter, takılmaz).
 		_play_action("cast")
 		return
 	_action = "rise"
@@ -301,6 +316,10 @@ func _physics_process(delta: float) -> void:
 	if _action == "rise":
 		_broadcast_network_state(delta)
 		return
+	if not _order.is_empty():
+		_process_order(delta)
+		_broadcast_network_state(delta)
+		return
 	_update_focus_target(delta)
 	_process_movement(delta)
 	_leash_to_owner_vision()
@@ -310,8 +329,6 @@ func _physics_process(delta: float) -> void:
 	_update_locomotion_anim()
 	_broadcast_network_state(delta)
 
-
-## ---------------------------------------------------------------- hedef / hareket (skeleton_pet.gd'den)
 
 func _leash_to_owner_vision() -> void:
 	if owner_player and is_instance_valid(owner_player) and is_inside_tree():
@@ -355,7 +372,6 @@ func _update_focus_target(delta: float) -> void:
 	_focus_target = best
 
 
-## Okçunun hedefle arasında orman var mı (ok ormanda durur - boşa atmasın, dolansın).
 func _has_los(p: Vector2) -> bool:
 	for t in [0.33, 0.66]:
 		if GameManager.is_position_blocked_by_forest(global_position.lerp(p, t)):
@@ -450,8 +466,6 @@ func _compute_pet_separation() -> Vector2:
 	return push * PET_SEPARATION_FORCE
 
 
-## ---------------------------------------------------------------- anim
-
 func _face(v: Vector2) -> void:
 	if v.length() < 0.1:
 		return
@@ -487,7 +501,6 @@ func _update_locomotion_anim() -> void:
 	_play_loco("walk" if moving else "idle")
 
 
-## Aksiyon animi (saldırı/engelleme/büyü). Saldırıda anim saldırı aralığına sığacak kadar hızlanır.
 func _play_action(base: String, speed_scale: float = -1.0) -> void:
 	if sprite == null or sprite.sprite_frames == null:
 		return
@@ -508,6 +521,8 @@ func _on_anim_finished() -> void:
 	if _dying:
 		queue_free()
 		return
+	if _order == "charge" or _order == "barrage":
+		return
 	if not _action.is_empty():
 		_action = ""
 		_play_loco("idle", true)
@@ -521,7 +536,6 @@ func _tick_flash(delta: float) -> void:
 		sprite.modulate = Color.WHITE
 
 
-## Rütbe: sahibinin evrimlerine göre görünüm (evrim sırası rastgele, sayı belirler). Değişince statlar da yenilenir.
 func _poll_rank(delta: float) -> void:
 	_rank_poll -= delta
 	if _rank_poll > 0.0:
@@ -529,13 +543,176 @@ func _poll_rank(delta: float) -> void:
 	_rank_poll = RANK_POLL_INTERVAL
 	if owner_player and is_instance_valid(owner_player) and owner_player.has_method("necro_unit_key"):
 		var want: String = owner_player.necro_unit_key(kind)
-		if not want.is_empty() and want != unit_key:
+		if want.is_empty():
+			return
+		if want != unit_key:
 			set_unit(want)
-			if owner_player.has_method("necro_apply_mods"):
-				owner_player.necro_apply_mods(self)
+		_read_owner_stats(owner_player)
+		if owner_player.has_method("necro_apply_mods"):
+			owner_player.necro_apply_mods(self)
 
 
-## ---------------------------------------------------------------- saldırı
+const ORDER_HOLD_MAX := 0.6
+const ORDER_TINT := Color(0.9, 1.15, 1.3)
+const AFTER_IMAGE_EVERY := 0.05
+const AFTER_IMAGE_LIFE := 0.24
+const AFTER_IMAGE_COLOR := Color(0.3, 0.95, 0.8, 0.5)
+
+
+func soul_aura() -> Node2D:
+	if _aura == null and sprite != null:
+		_aura = SoulAuraScript.new()
+		_aura.name = "SoulAura"
+		_aura.setup(sprite)
+		add_child(_aura)
+		move_child(_aura, sprite.get_index())
+	return _aura
+
+
+func can_take_order() -> bool:
+	return not is_dead and not _dying and visible and _order.is_empty() and _action != "rise" and not has_meta(&"necro_pending")
+
+
+func begin_hold(dir: Vector2) -> void:
+	if is_dead or _dying:
+		return
+	_order = "hold"
+	_order_t = 0.0
+	_order_dir = dir
+	_strike_left = -1.0
+	_action = ""
+	velocity = Vector2.ZERO
+	_face(dir)
+	_play_loco("idle", true)
+	if sprite:
+		sprite.self_modulate = ORDER_TINT
+		soul_aura().ignite()
+
+
+func begin_charge(to: Vector2, hits: Dictionary) -> void:
+	if is_dead or _dying:
+		return
+	_order = "charge"
+	_order_t = 0.0
+	_charge_from = global_position
+	_charge_to = to
+	_charge_hits = hits
+	_charge_time = NecroMath.charge_time(_charge_from, to)
+	_after_image_t = 0.0
+	_face(_order_dir)
+	soul_aura().let_go()
+	_action = "attack"
+	var n: String = NecroUnits.anim_name(sprite.sprite_frames, "attack", _dir)
+	var dur: float = float(sprite.sprite_frames.get_frame_count(n)) / maxf(1.0, sprite.sprite_frames.get_animation_speed(n))
+	_play_base("attack", dur / (_charge_time + 0.12))
+	_swing_sound("attack")
+
+
+func begin_barrage() -> void:
+	if is_dead or _dying:
+		return
+	_order = "barrage"
+	_order_t = 0.0
+	_barrage_shots = 0
+	_face(_order_dir)
+	soul_aura().let_go()
+
+
+func end_order() -> void:
+	if _order.is_empty():
+		return
+	_order = ""
+	if _aura != null:
+		_aura.fade()
+	if sprite:
+		sprite.self_modulate = Color.WHITE
+	if _dying:
+		return
+	_attack_timer = minf(_attack_timer, attack_interval * 0.4)
+	_in_stance = false
+	if _action.is_empty() or not sprite.is_playing():
+		_action = ""
+		_play_loco("idle", true)
+
+
+func _process_order(delta: float) -> void:
+	_order_t += delta
+	match _order:
+		"hold":
+			if _order_t >= ORDER_HOLD_MAX:
+				end_order()
+		"charge":
+			var prev: Vector2 = global_position
+			global_position = _charge_from.lerp(_charge_to, clampf(_order_t / _charge_time, 0.0, 1.0))
+			if not _is_network_visual:
+				_charge_sweep(prev, global_position)
+			_after_image_t -= delta
+			if _after_image_t <= 0.0:
+				_after_image_t = AFTER_IMAGE_EVERY
+				_spawn_after_image(prev)
+			if _order_t >= _charge_time:
+				_network_target_position = _charge_to
+				end_order()
+		"barrage":
+			if _barrage_shots < NecroMath.BARRAGE_SHOTS and _order_t >= float(_barrage_shots) * NecroMath.BARRAGE_GAP:
+				_barrage_shot(_barrage_shots)
+				_barrage_shots += 1
+			if _order_t >= float(NecroMath.BARRAGE_SHOTS) * NecroMath.BARRAGE_GAP + 0.08:
+				end_order()
+
+
+func _charge_sweep(a: Vector2, b: Vector2) -> void:
+	var mid: Vector2 = (a + b) * 0.5
+	for e in EnemyQueryScript.candidates(get_tree(), mid, a.distance_to(b) * 0.5 + NecroMath.CHARGE_RADIUS + 40.0):
+		if not is_instance_valid(e) or e.get("is_dead") == true:
+			continue
+		var id: int = e.get_instance_id()
+		if _charge_hits.has(id):
+			continue
+		var body: Variant = e.get("_body_radius")
+		var reach: float = NecroMath.CHARGE_RADIUS + (float(body) if body != null else 12.0) * 0.5
+		if Geometry2D.get_closest_point_to_segment(e.global_position, a, b).distance_to(e.global_position) > reach:
+			continue
+		_charge_hits[id] = true
+		_hit(e, owner_ap * NecroMath.CHARGE_AP * dmg_mult, true)
+		BalanceLogScript.on_util("s:necro_savasci", "charge_hit", 1.0)
+
+
+func _barrage_shot(shot: int) -> void:
+	_play_base("attack", 2.4)
+	sprite.set_frame_and_progress(0, 0.0)
+	_action = "attack"
+	var from: Vector2 = global_position + Vector2(0.0, -ARROW_LAUNCH_HEIGHT)
+	var to: Vector2 = from + NecroMath.barrage_dir(_order_dir, shot) * 100.0
+	var ghost: bool = unit_key == "ghost_archer"
+	if _is_network_visual:
+		NecroFx.spawn_arrow(get_tree(), from, to, ghost, null, 0.0, 0, attack_range * 1.3)
+	else:
+		NecroFx.spawn_arrow(get_tree(), from, to, ghost, owner_player, attack_power * dmg_mult, pierce + NecroMath.BARRAGE_PIERCE, attack_range * 1.3)
+
+
+func _spawn_after_image(at: Vector2) -> void:
+	if sprite == null or sprite.sprite_frames == null or get_tree().current_scene == null:
+		return
+	var g := Sprite2D.new()
+	g.texture = sprite.sprite_frames.get_frame_texture(sprite.animation, sprite.frame)
+	g.offset = sprite.offset
+	g.flip_h = sprite.flip_h
+	g.scale = sprite.global_scale
+	g.modulate = AFTER_IMAGE_COLOR
+	g.z_as_relative = false
+	g.z_index = z_index
+	get_tree().current_scene.add_child(g)
+	g.global_position = at + (sprite.global_position - global_position)
+	var tw: Tween = g.create_tween()
+	tw.tween_property(g, "modulate:a", 0.0, AFTER_IMAGE_LIFE)
+	tw.tween_callback(g.queue_free)
+
+
+func heal_share(share: float) -> void:
+	if not is_dead:
+		health = minf(max_health, health + max_health * share)
+
 
 func _process_attack(delta: float) -> void:
 	_attack_timer -= delta
@@ -569,16 +746,12 @@ func _start_attack() -> void:
 	_strike_target = _focus_target
 	_strike_target_pos = _focus_target.global_position
 	_play_action(anim)
-	var n: String = NecroUnits.anim_name(sprite.sprite_frames, anim, _dir)
-	var count: int = sprite.sprite_frames.get_frame_count(n)
-	var strike_frame: int = int(NecroUnits.UNITS[unit_key]["strike"].get(anim, count / 2))
-	var fps: float = maxf(1.0, sprite.sprite_frames.get_animation_speed(n)) * maxf(0.01, sprite.speed_scale)
-	_strike_left = float(strike_frame) / fps
+	_swing_sound(anim)
+	_strike_left = _strike_delay(anim)
 
 
 func _do_strike() -> void:
 	_strike_left = -1.0
-	## R finali Kemik Komutanı yaşadıkça ordu (askerler + R2 büyücüleri) daha sert vurur.
 	var aura: float = 1.0
 	if (kind == "soldier" or kind == "army_mage") and owner_player and is_instance_valid(owner_player) \
 			and owner_player.has_method("necro_commander_alive") and owner_player.necro_commander_alive():
@@ -590,7 +763,7 @@ func _do_strike() -> void:
 			_shoot_arrow()
 		return
 	if _strike_anim == "attack3" and _is_knight():
-		## Şövalye (R komutanı) Super: 60 birim çevresine AP'nin %80'i + 1 sn sersemletme (bosslar sersemlemez - enemy.gd apply_stun).
+		_sound(&"slam")
 		_hit_area(global_position, NecroMath.KNIGHT_SUPER_RADIUS, owner_ap * NecroMath.KNIGHT_SUPER_AP * dmg_mult * aura,
 			NecroMath.KNIGHT_SUPER_STUN)
 		return
@@ -613,7 +786,6 @@ func _facing_vector() -> Vector2:
 	return base
 
 
-## Yüzbaşı/Şövalye savurması: önündeki yaydaki herkes.
 func _hit_arc(dmg: float) -> void:
 	var fwd: Vector2 = _facing_vector()
 	var half: float = deg_to_rad(NecroMath.WARRIOR_CLEAVE_ARC_DEG * 0.5)
@@ -658,7 +830,6 @@ func _shoot_arrow() -> void:
 	var aim: Vector2 = to + Vector2(0.0, -ARROW_AIM_HEIGHT)
 	var ghost: bool = unit_key == "ghost_archer"
 	_shot_count += 1
-	## E finali Üçlü Atış: her EVO_VOLLEY_EVERY. atış yelpaze (ortadaki ok hedefe, yanlardakiler açıyla).
 	var arrows: int = NecroMath.EVO_VOLLEY_ARROWS if volley and _shot_count % NecroMath.EVO_VOLLEY_EVERY == 0 else 1
 	var spread: float = deg_to_rad(NecroMath.EVO_VOLLEY_SPREAD_DEG)
 	for i in arrows:
@@ -667,10 +838,9 @@ func _shoot_arrow() -> void:
 		NecroFx.spawn_arrow(get_tree(), from, a, ghost, owner_player, attack_power * dmg_mult, pierce, attack_range * 1.3)
 		_send_fx("arrow", from, a, ghost)
 	if arrows > 1:
-		BalanceLogScript.on_util("s:necro_okcu", "volley", 1.0) ## Shift ipucu "BU OYUNDA": üçlü atış
+		BalanceLogScript.on_util("s:necro_okcu", "volley", 1.0)
 
 
-## R2 Kemik Büyücüsü: ok yerine hedefin ayağında ateş sütunu (hedef + çevresi).
 func _mage_fire(aura: float = 1.0) -> void:
 	var p: Vector2 = _strike_target.global_position if _target_ok(_strike_target) else _strike_target_pos
 	NecroFx.spawn_fire(get_tree(), p)
@@ -678,7 +848,6 @@ func _mage_fire(aura: float = 1.0) -> void:
 	_send_fx("fire", p, p, false)
 
 
-## R2 Kemik Büyücüsü: ARMY_MAGE_REBORN_COOLDOWN sn'de bir yakında öldürülen bir ordu askerini (sahibinin kaydından) aynı rütbede kaldırır.
 func _process_reborn(delta: float) -> void:
 	if kind != "army_mage" or not _action.is_empty():
 		return
@@ -689,7 +858,7 @@ func _process_reborn(delta: float) -> void:
 		return
 	var rec: Dictionary = owner_player.necro_take_fallen(global_position, NecroMath.ARMY_MAGE_REBORN_RADIUS)
 	if rec.is_empty():
-		_reborn_cd = 1.0 ## kayıt yok: 1 sn sonra yine bak
+		_reborn_cd = 1.0
 		return
 	_reborn_cd = NecroMath.ARMY_MAGE_REBORN_COOLDOWN
 	_face(Vector2(rec["pos"]) - global_position)
@@ -703,10 +872,6 @@ func _send_fx(t: String, from: Vector2, to: Vector2, ghost: bool) -> void:
 	NetworkManager.send_player_vfx(multiplayer.get_unique_id(), "necro_fx", from, {"t": t, "to": to, "g": ghost})
 
 
-## ---------------------------------------------------------------- hasar alma
-
-## Yaratıklar bu müttefiğe kendileri vurmaz (enemy.gd yalnız "player"a temas eder): skeleton_pet.gd gibi yakındakileri kendisi tarar.
-## Her yaratığın teması AYRI bir vuruştur (tek vuruş tavanı + engelleme vuruş başına).
 func _process_incoming_damage(delta: float) -> void:
 	_incoming_dmg_timer -= delta
 	if _incoming_dmg_timer > 0.0:
@@ -745,7 +910,7 @@ func take_damage(amount: float, source: Node2D = null) -> void:
 			if riposte:
 				_riposte(source)
 			return
-	var dmg: float = NecroMath.capped_hit(kind, max_health, amount)
+	var dmg: float = NecroMath.capped_hit(kind, NecroMath.max_hp(kind, owner_ap), amount)
 	_shield_idle = 0.0
 	if shield > 0.0:
 		var absorbed: float = minf(shield, dmg)
@@ -761,8 +926,6 @@ func take_damage(amount: float, source: Node2D = null) -> void:
 		_die()
 
 
-## Q finali Karşı Darbe: engellenen saldırının sahibine (bilinmiyorsa yakındaki hedefe) anında AP x EVO_RIPOSTE_AP; savaşçı başına
-## EVO_RIPOSTE_COOLDOWN sn'de bir. Görseli engelleme animi (MP'ye sprite_row ile gider), hasar yalnız kasterde.
 func _riposte(source: Node2D) -> void:
 	if _riposte_cd > 0.0:
 		return
@@ -776,7 +939,7 @@ func _riposte(source: Node2D) -> void:
 		return
 	_riposte_cd = NecroMath.EVO_RIPOSTE_COOLDOWN
 	_hit(t, owner_ap * NecroMath.EVO_RIPOSTE_AP * dmg_mult, false)
-	BalanceLogScript.on_util("s:necro_savasci", "riposte", 1.0) ## Shift ipucu "BU OYUNDA": karşı darbe
+	BalanceLogScript.on_util("s:necro_savasci", "riposte", 1.0)
 
 
 func _tick_shield(delta: float) -> void:
@@ -787,7 +950,6 @@ func _tick_shield(delta: float) -> void:
 		shield = minf(max_shield, shield + max_shield * NecroMath.SHIELD_REGEN_RATE * delta)
 
 
-## Ömrü doldu / ordu dağıldı (öldürülmedi): R2 büyücüsü bunu diriltmez (player.gd _necro_army_unit_fell).
 var expired: bool = false
 
 
@@ -805,15 +967,20 @@ func _die() -> void:
 
 
 func _start_death() -> void:
+	_order = ""
+	if _aura != null:
+		_aura.fade()
 	_dying = true
 	_action = ""
 	if sprite:
 		sprite.modulate = Color.WHITE
+		sprite.self_modulate = Color.WHITE
 	_play_base("death", 1.3)
+	if not _is_network_visual or _network_state_received:
+		_sound(&"death")
 	_broadcast_network_state(INF)
 
 
-## Kozmetik kopya sahibinden despawn alınca (remote_player.gd _despawn_pet_visual).
 func begin_out() -> void:
 	if _dying:
 		return
@@ -821,11 +988,9 @@ func begin_out() -> void:
 	_start_death()
 
 
-## ---------------------------------------------------------------- ağ
-
 func mark_as_network_visual() -> void:
 	_is_network_visual = true
-	visible = false ## ilk durum paketi gelene kadar (sahibinin ayağında belirip kaymasın)
+	visible = false
 
 
 func _net_code() -> int:
@@ -854,7 +1019,6 @@ func update_network_pet_state(pos: Vector2, is_attacking: bool, sprite_row: int 
 	var rem: int = maxi(0, sprite_row) % 100
 	var a: int = rem / 10
 	var d: int = rem % 10
-	## Hız tahmini: yalnız kaster "walk" derken (durunca / saldırırken HEMEN sıfır - yoksa kopya durma noktasını aşıp geri kayar).
 	var now_ms: int = Time.get_ticks_msec()
 	var walking: bool = sprite_row >= 0 and not _dying and NET_ANIMS[a if a < NET_ANIMS.size() else 0] == "walk"
 	if _network_state_received and _net_last_ms > 0:
@@ -877,11 +1041,13 @@ func update_network_pet_state(pos: Vector2, is_attacking: bool, sprite_row: int 
 		return
 	if u < NET_UNITS.size():
 		set_unit(NET_UNITS[u])
+	if not _order.is_empty():
+		if a < NET_ANIMS.size() and NET_ANIMS[a] == "death":
+			begin_out()
+		return
 	_dir = NecroUnits.DIRS[d % 5]
 	_flip = d >= 5
 	var anim: String = NET_ANIMS[a] if a < NET_ANIMS.size() else "idle"
-	## Aksiyon animi yalnız YENİ başladığında oynar (anim değişti ya da saldırı bayrağı yükseldi): paket geç gelirse kaster
-	## hâlâ "attack" derken kopyanın animi bitmiş olabilir - aynı saldırıyı ikinci kez oynatmasın.
 	var rising: bool = is_attacking and not _last_net_attacking
 	if anim == "death":
 		begin_out()
@@ -889,6 +1055,7 @@ func update_network_pet_state(pos: Vector2, is_attacking: bool, sprite_row: int 
 		if anim != _last_net_anim or (rising and anim in ATTACK_ANIMS):
 			_action = anim
 			_play_base(anim, ARMY_RISE_SPEED if (anim == "rise" and kind == "soldier") else 1.0)
+			_net_action_sound(anim)
 	elif _action.is_empty():
 		_play_loco(anim)
 	_last_net_anim = anim
@@ -898,8 +1065,14 @@ func update_network_pet_state(pos: Vector2, is_attacking: bool, sprite_row: int 
 func _process_network_visual(delta: float) -> void:
 	if not _network_state_received:
 		return
-	## Hedef, son paketin konumu + hız x (geçen süre): paket gelene kadar kopya son bilinen yönde akıcı hareket eder. Tahmin süresi
-	## paket aralığıyla sınırlı (daha uzun kesintide kör tahmin sıçrama yapar), durmuş birlikte hız sıfırdır.
+	if _net_slam_left >= 0.0:
+		_net_slam_left -= delta
+		if _net_slam_left < 0.0:
+			_sound(&"slam")
+	if not _order.is_empty():
+		_process_order(delta)
+		_net_velocity = Vector2.ZERO
+		return
 	_net_since_update += delta
 	var extrap: float = minf(_net_since_update, maxf(0.35, _net_interval * 1.3))
 	var predicted: Vector2 = _network_target_position + _net_velocity * extrap

@@ -1,15 +1,8 @@
 extends Node2D
 class_name DungeonProps
 
-## ZİNDAN ETKİLEŞİM GÖRSELLERİ (madde 373): açılıp kapanan / tükenen parçalar TMX'te değil burada çizilir (kapı, kaynak düğümü, sandık, tuzak, NPC).
-## Zindan kökünün çocuğu (yerel px). Durum DungeonManager'dan gelir (host yetkili, ağdan eşitlenir); bu düğüm sadece görsel.
-## Sayfalar: harita/zindan/<zindan>/runtime/*.png ya da harita/zindan/<zindan>/*.png (tools/zindan/gen_*.py yazar). Kare düzenleri STYLE tablosunda:
-##  - kapı "sheet": tek görsel, kareler = [sütun, satır] karo ofsetleri (0 = kapalı ... son = açık), "off" kapı dikdörtgenine göre karo kayması;
-##  - kapı "tiles": hücre başına bir karo (diken), "frames_x" sütunları (0 = içeride/açık ... son = yukarıda/kapalı);
-##  - kapı "slide": tek görsel kapalıyken görünür, açılırken aşağı kayıp söner (barikat, kristal).
-##  - kaynak / sandık / tuzak / npc: "frames" sayısı, "step" [sütun, satır] kare adımı, "fps"; kaynak "spent": "base" (yalnız taban satırı) | "hide".
 
-const DungeonWorldScript := preload("res://scripts/dungeon/dungeon_world.gd") ## AYAK KURALI (FEET_SHIFT)
+const DungeonWorldScript := preload("res://scripts/dungeon/dungeon_world.gd")
 const TILE := 16.0
 const GATE_FRAME_SEC := 0.11
 
@@ -20,15 +13,8 @@ const STYLE: Dictionary = {
 		"kaynak": {"sheet": "runtime/torches.png", "x": 1, "y": 0, "w": 2, "h": 3, "step": [0, 3], "frames": 6, "fps": 7.0, "spent": "base"},
 		"sandik": {"sheet": "runtime/chest_lever.png", "x": 0, "y": 0, "w": 2, "h": 2, "step": [2, 0], "frames": 6},
 		"tuzak": {"mode": "tiles", "sheet": "runtime/Spikes.png", "frames_x": [0, 3, 6, 9], "y": 1},
-		## EJDER BAŞI (madde 449, Batık Nekropol): yüzün alt 2 satırında baş, aşağıya ruh ateşi; kare 0 = sakin baş ... 5 = tam alev.
-		## Hasar alanı nesne dikdörtgeni (başın altındaki 2 x 3 zemin), görsel 2 satır yukarıdan başlar.
-		## madde 492 (kullanıcı: "ateş daha uzun bir çizgide"): uzun alev sayfası (tools/zindan/gen_ejder_alev.py): baş 2 + alev 8 hücre, 8 kare;
-		## 0-4 büyüme (rise), 5-7 tam boy dalgalanma döngüsü (hold). "flame": alev duvara/nesneye gelince kırpılır (DungeonWorld.flame_rows).
 		"tuzak_ejder": {"mode": "sheet1", "sheet": "runtime/dragon_trap_long.png", "w": 2, "h": 10, "step": [2, 0], "frames": 8, "rise": 5,
 				"hold": [5, 6, 7], "off": [0, -2], "unlit": true, "flame": true},
-		## KAFATASI KABARTMASI (madde 627, kullanıcı: "mavi gözlü tuzaklardan uzun ateş püskürtmeleri olmalıydı"): kabartma Duvar süsü karosu
-		## (gözler karo animasyonuyla yanıp söner), burada YALNIZ alev: ejder sayfasının alevi, baş silinmiş + çeneye 4 px kaydırılmış
-		## (tools/zindan/gen_kafatasi_alev.py). Hasar alanı 1 sütun; kafatası 2x2 bloğun sol karosunda ortalı -> sayfa yarım karo sola.
 		"tuzak_kafatasi": {"mode": "sheet1", "sheet": "runtime/skull_flame.png", "w": 2, "h": 10, "step": [2, 0], "frames": 8, "rise": 5,
 				"hold": [5, 6, 7], "off": [-0.5, -2], "unlit": true, "flame": true},
 	},
@@ -39,7 +25,6 @@ const STYLE: Dictionary = {
 		"sandik": {"sheet": "Downstairs_objects.png", "x": 10, "y": 4, "w": 2, "h": 3, "off": [0, -1], "frames": 1, "opened_mod": 0.45},
 		"tuzak": {"mode": "sheet1", "sheet": "runtime/Guillotine.png", "w": 3, "h": 3, "step": [3, 0], "frames": 12},
 		"npc": {"sheet": "runtime/Alchemist_Idle.png", "fw": 32, "fh": 32, "row": 0, "frames": 6, "fps": 6.0, "off": [-8, -24]},
-		## GAZ FIÇISI (madde 449, Lağım Ağı): yeşile boyanmış fıçı; fitilde kırmızı-sarı yanıp söner, patlayınca gizli, dolunca geri
 		"fici": {"sheet": "Downstairs_objects.png", "x": 18, "y": 0, "w": 2, "h": 2, "tint": Color(0.72, 1.0, 0.62)},
 	},
 	"boynuzlu_kapi": {
@@ -49,7 +34,6 @@ const STYLE: Dictionary = {
 		"kaynak": {"sheet": "magara_nesneleri.png", "x": 1, "y": 5, "w": 3, "h": 3, "off": [-0.5, 0], "frames": 1, "spent": "hide", "pulse": true},
 		"sandik": {"sheet": "runtime/doors_lever_chest_animation.png", "x": 8, "y": 1, "w": 2, "h": 2, "step": [0, 3], "frames": 5},
 		"tuzak": {"mode": "sheet1", "sheet": "runtime/trap_animation.png", "w": 3, "h": 3, "off": [0, 0], "step": [0, 6], "frames": 5, "origin": [1, 2]},
-		## KOL (madde 449, Taşkın Hisar köprü kolları): duvar yüzünün alt satırında, 5 kare (0 yukarı ... 4 çekili)
 		"kol": {"sheet": "runtime/doors_lever_chest_animation.png", "x": 0, "y": 0, "w": 1, "h": 1, "step": [0, 3], "frames": 5, "off": [0, -1]},
 	},
 }
@@ -57,15 +41,15 @@ const STYLE: Dictionary = {
 var dungeon_id: String = ""
 var _style: Dictionary = {}
 var _sheets: Dictionary = {}
-var _gates: Dictionary = {} ## anahtar -> {"sprites", "style", "frame", "target", "acc", "kind", "base_pos"}
-var _nodes: Dictionary = {} ## anahtar -> {"sprite", "style", "on", "t", "y0"}
+var _gates: Dictionary = {}
+var _nodes: Dictionary = {}
 var _chests: Dictionary = {}
-var _levers: Dictionary = {} ## anahtar -> {"sprite", "style", "frame", "target", "acc"}
-var _barrels: Dictionary = {} ## anahtar -> {"sprite", "state"}
+var _levers: Dictionary = {}
+var _barrels: Dictionary = {}
 var _traps: Array[Dictionary] = []
 var _npcs: Array[Dictionary] = []
 var _t: float = 0.0
-var light: Node = null ## DungeonLight (kaynak ışıkları)
+var light: Node = null
 
 
 func setup(id: String, data: Resource) -> void:
@@ -118,7 +102,6 @@ static func _off(st: Dictionary) -> Vector2:
 	return Vector2(float(o[0]), float(o[1])) * TILE
 
 
-# ------------------------------------------------------------------ kapılar
 func _add_gate(o: Dictionary) -> void:
 	var r: Rect2 = o["rect"]
 	var kind: String = str((o.get("props", {}) as Dictionary).get("stil", ""))
@@ -236,7 +219,7 @@ func _apply_gate_frame(g: Dictionary) -> void:
 				n += 1
 		"slide":
 			var s2: Sprite2D = (g["sprites"] as Array)[0]
-			var k: float = float(f) / 3.0 ## 0 kapalı (görünür) .. 1 açık (yere gömülü)
+			var k: float = float(f) / 3.0
 			s2.position = (g["base_pos"] as Vector2) + Vector2(0, k * TILE * 1.5)
 			s2.modulate.a = 1.0 - k
 			s2.visible = k < 0.99
@@ -259,7 +242,6 @@ func _step_gates(delta: float) -> void:
 		_apply_gate_frame(g)
 
 
-# ------------------------------------------------------------------ kaynak düğümleri
 func _add_node(o: Dictionary) -> void:
 	var st: Dictionary = _style.get("kaynak", {})
 	var tex: Texture2D = _sheet(str(st.get("sheet", "")))
@@ -305,7 +287,6 @@ func _apply_node(n: Dictionary) -> void:
 		s.modulate = Color(0.55, 0.55, 0.6)
 
 
-# ------------------------------------------------------------------ sandıklar
 func _add_chest(o: Dictionary) -> void:
 	var st: Dictionary = _style.get("sandik", {})
 	var tex: Texture2D = _sheet(str(st.get("sheet", "")))
@@ -338,9 +319,7 @@ func _apply_chest(c: Dictionary) -> void:
 	s.region_rect.position = Vector2(float(st["x"]) + float(step[0]) * int(c["frame"]), float(st["y"]) + float(step[1]) * int(c["frame"])) * TILE
 
 
-# ------------------------------------------------------------------ tuzaklar (zamanlama DungeonManager.trap_level)
 func _add_trap(o: Dictionary) -> void:
-	## tuzak türüne özgü görsel varsa "tuzak_<tur>" (madde 449: Batık Nekropol ejder başı), yoksa zindanın "tuzak" görseli
 	var tur: String = str((o.get("props", {}) as Dictionary).get("tur", ""))
 	var st: Dictionary = _style.get("tuzak_" + tur, _style.get("tuzak", {}))
 	var tex: Texture2D = _sheet(str(st.get("sheet", "")))
@@ -356,14 +335,12 @@ func _add_trap(o: Dictionary) -> void:
 		var spr: Sprite2D = _region_sprite(tex, Rect2(0, 0, float(st["w"]) * TILE, float(st["h"]) * TILE), r.position + _off(st),
 				bool(st.get("unlit", false)))
 		if bool(st.get("flame", false)):
-			## alev boyu: ilk duvar/nesne hücresine kadar (hasar alanıyla aynı sayı); baş 2 satır + alev satırları
 			var rows: int = DungeonWorldScript.flame_rows(to_global(r.position), int(r.size.y / TILE), maxi(1, int(r.size.x / TILE)))
 			spr.region_rect.size.y = float(2 + rows) * TILE
 		sprites.append(spr)
 	_traps.append({"sprites": sprites, "rect": r, "style": st, "key": str(o.get("trap_key", ""))})
 
 
-## up01: 0 = zararsız, 1 = vuruyor (DungeonManager zamanlar).
 func set_trap_level(key: String, up01: float) -> void:
 	for tr: Dictionary in _traps:
 		if str(tr["key"]) != key:
@@ -380,7 +357,6 @@ func set_trap_level(key: String, up01: float) -> void:
 			var frames: int = int(st.get("frames", 1))
 			var fi: int = clampi(int(round(up01 * float(frames - 1))), 0, frames - 1)
 			if st.has("hold"):
-				## büyüme kareleri 0..rise-1, tam boyda dalgalanma karelerinde döngü (alev durağan kalmasın)
 				var rise: int = int(st.get("rise", 5))
 				if up01 >= 0.999:
 					var hold: Array = st["hold"]
@@ -392,7 +368,6 @@ func set_trap_level(key: String, up01: float) -> void:
 			(tr["sprites"][0] as Sprite2D).region_rect.position = Vector2(float(org[0]) + float(step[0]) * fi, float(org[1]) + float(step[1]) * fi) * TILE
 
 
-# ------------------------------------------------------------------ NPC (simyacı...)
 func _add_npc(o: Dictionary) -> void:
 	var st: Dictionary = _style.get("npc", {})
 	var tex: Texture2D = _sheet(str(st.get("sheet", "")))
@@ -401,8 +376,6 @@ func _add_npc(o: Dictionary) -> void:
 	var r: Rect2 = o["rect"]
 	var o2: Array = st.get("off", [0, 0])
 	var s := _region_sprite(tex, Rect2(0, float(st.get("row", 0)) * float(st["fh"]), float(st["fw"]), float(st["fh"])), r.position + Vector2(float(o2[0]), float(o2[1])))
-	## DERİNLİK (2026-11-08, kullanıcı "y ekseni sorunları"): z 1 sabitti -> simyacı önünden geçen oyuncunun da ÜSTÜNE çiziliyordu. Kök = durduğu
-	## hücrenin altı (hücre engel, gen_lagim_agi.py); yerel oyuncunun ayağı kökün altındaysa (önündeyse) z 0, değilse z 1 (_process).
 	s.z_index = 1
 	_npcs.append({"sprite": s, "style": st, "root_y": r.end.y})
 

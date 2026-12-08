@@ -1,11 +1,9 @@
 extends RefCounted
 
-## Boss efektleri için ortak yardımcılar (2026-10-09, Balkabağı Kafa vb.): yatay şerit spritesheet'ten SpriteFrames kurar (önbellekli).
 
 static var _cache: Dictionary = {}
 
 
-## `sheet` tek satırlı yatay şerit, her kare frame_w x frame_h. Önbellek anahtarı: yol + biçim.
 static func frames_from_strip(path: String, frame_w: int, frame_h: int, anim: StringName, fps: float, loop: bool, first: int = 0, count: int = -1) -> SpriteFrames:
 	var key: String = "%s|%d|%d|%s|%s|%s|%d|%d" % [path, frame_w, frame_h, anim, fps, loop, first, count]
 	if _cache.has(key):
@@ -28,7 +26,6 @@ static func frames_from_strip(path: String, frame_w: int, frame_h: int, anim: St
 	return sf
 
 
-## Tek seferlik animasyon efekti (bitince kendini siler).
 static func play_once(parent: Node, world_pos: Vector2, frames: SpriteFrames, anim: StringName, scale_mult: float = 1.0, z: int = 12) -> Node2D:
 	if parent == null or frames == null:
 		return null

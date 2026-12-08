@@ -6,9 +6,7 @@ kutleler, 5 ton rampa, 1 px koyu kontur, krem parlama, hilale asinarak sonme - h
 oyundaki boyutunda cizilir (1 sanat pikseli = 1.212 birim, sahnede olcek ~1). Kayit gen_enchant_fx.py gibi: genis tuvalde (PAD)
 cizilip merkez korunarak simetrik kirpilir -> asagidaki "merkez" notlari oyun kodundaki capalarla birebir.
 
-  buyucu_crater        (dongu, 6 kare)  "Ates ve Buz" (R finali): meteor cukuru - kul halesi, isikli tas kenar, kor/lav canak,
-                                        alev dilleri, yukselen kivilcimlar. Merkez = zemin merkezi; dis kenar rx 44 px
-                                        (evo_area.gd CRATER_ART_RADIUS).
+  (buyucu_crater artik tools/gen_lyra_krater_fx.py'de)
   buyucu_levitate      (dongu, 8 kare)  "Yukselis" (R1): havadaki Buyucu'nun ayaginin altinda donen altin run halkasi, govdesinde
                                         goz kirpan parlak yildizlar, halkadan yere suzulen isik zerreleri. Merkez = govde ortasi;
                                         ayak +28 px (buyucu_levitate.gd SPARKLE_LOCAL).
@@ -60,67 +58,6 @@ def save(name, frames, anim, loop, fps):
     write_sprite_frames(os.path.join(OUT, name + "_frames.tres"), RES + name + "_sheet.png", w, h,
                         [(anim, (0, 0), len(imgs), loop, fps)])
     print("   %-24s %dx%d x %d kare (%s)" % (name, w, h, len(imgs), anim))
-
-
-# ====================================================================== R finali: meteor krateri
-def crater():
-    n = 6
-    W, H = 112, 64
-    cx, cy = W / 2, H / 2
-    RX, RY = 44.0, 20.0
-    rng = random.Random(77)
-    embers = [(rng.uniform(-26, 26), rng.uniform(-7, 6), rng.randint(0, n - 1), rng.uniform(9, 17)) for _ in range(9)]
-    tongues = [(rng.uniform(-22, 22), rng.uniform(-4, 6), rng.randint(0, n - 1), rng.uniform(0.8, 1.2)) for _ in range(6)]
-    rocks = [(rng.uniform(0, TAU), rng.choice((2, 2, 3))) for _ in range(9)]
-    frames = []
-    for i in range(n):
-        cv = P.Canvas(W, H)
-        X, Y = cv.grid()
-        ash = P.blob_mask(cv, cx, cy + 1, RX * 1.0, RY * 1.08, 71, wobble=0.14, lobes=7)
-        rim = P.blob_mask(cv, cx, cy, RX * 0.84, RY * 0.86, 72, wobble=0.07, lobes=6)
-        bowl = P.blob_mask(cv, cx, cy + 1, RX * 0.64, RY * 0.6, 73, wobble=0.1, lobes=5)
-        # kavrulmus zemin halesi (tasin disi) - koyu kul, benekli
-        halo = ash & ~rim
-        cv.put(halo, P.SMOKE[0], 225)
-        cv.put(halo & (P.value_noise(cv, 5, 74) > 0.6), P.SMOKE[1], 225)
-        # tas kenar: ust yarisi isikli (sol ust isik), alt kenar koyu
-        lip = rim & ~bowl
-        cv.put(lip, P.STONE[1])
-        cv.put(lip & (Y < cy - 1), P.STONE[2])
-        cv.put(lip & (Y < cy - RY * 0.45) & (X < cx + RX * 0.3) & (P.value_noise(cv, 4, 75) > 0.5), P.STONE[3])
-        cv.put(lip & ~P.erode(lip) & (Y > cy + 2), P.STONE[0])
-        # canak: komurlesmis kabuk, catlaklarindan kor parlar (damarlar zamanla kayar), ortada sicak cekirdek
-        nz = P.value_noise(cv, 14, 76, t=i / n)
-        ridge = np.abs(nz - 0.5)
-        hot_core = P.ellipse_mask(cv, cx, cy + 1, RX * 0.3, RY * 0.28)
-        cv.put(bowl, P.EMBER[0])
-        cv.put(bowl & (P.value_noise(cv, 5, 79) > 0.62), P.STONE[0])
-        cv.put(bowl & ((ridge < 0.075) | hot_core), P.EMBER[1])
-        cv.put(bowl & ((ridge < 0.045) | (hot_core & (nz < 0.55))), P.FIRE[2])
-        cv.put(bowl & ((ridge < 0.02) | (hot_core & (ridge < 0.12))), P.FIRE[3])
-        cv.put(bowl & hot_core & (ridge < 0.03), P.FIRE[4])
-        # canagin ust ic kenari golgede (cukur derinligi)
-        cv.put(bowl & ~P.erode(bowl) & (Y < cy), P.EMBER[0])
-        # kenara saplanmis kaya parcalari
-        for (a, sz) in rocks:
-            P.chunk(cv, cx + math.cos(a) * RX * 0.8, cy + math.sin(a) * RY * 0.8 - 1, sz, P.STONE)
-        # alev dilleri (kisa omurlu, dongude sirayla)
-        for (tx, ty, ph, sc) in tongues:
-            k = (i - ph) % n
-            if k > 2:
-                continue
-            h = [4.0, 6.5, 3.5][k] * sc
-            x, y = cx + tx, cy + ty
-            m = P.ellipses_mask(cv, [(x, y - h * 0.5, h * 0.55, 1.7, -math.pi / 2 + 0.15 * math.sin(i + tx))])
-            P.heat_fill(cv, m, P.FIRE, levels=(1, 2, 3, 4), outline=False)
-        # yukselen kivilcimlar
-        for (ex, ey, ph, hmax) in embers:
-            k = ((i - ph) % n) / n
-            x = cx + ex + math.sin(k * TAU + ex) * 1.2
-            y = cy + ey - k * hmax
-            cv.px(x, y, P.FIRE[4] if k < 0.35 else (P.FIRE[3] if k < 0.7 else P.EMBER[2]))
-        frames.append(cv)
-    save("buyucu_crater", frames, "loop", True, 8.0)
 
 
 # ====================================================================== R1: havada suzulme parilitisi
@@ -338,7 +275,6 @@ def surge_spark():
 
 
 ALL = {
-    "buyucu_crater": crater,
     "buyucu_levitate": levitate,
     "buyucu_enchant": enchant,
     "buyucu_surge_wave": surge_wave,

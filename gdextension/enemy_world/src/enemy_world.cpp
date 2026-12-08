@@ -1,6 +1,3 @@
-// EnemyWorld - bkz. enemy_world.h ve docs/yaratik_yeniden_yazim/PLAN.md §4.1.
-// Sabitler enemy.gd'deki karşılıklarıyla AYNI tutulur; birini değiştirirsen diğerini de değiştir (yeniden yazım bitene
-// kadar iki yol yan yana yaşıyor).
 #include "enemy_world.h"
 
 #include <godot_cpp/classes/animated_sprite2d.hpp>
@@ -19,7 +16,6 @@
 using namespace godot;
 
 namespace {
-// enemy.gd karşılıkları
 constexpr int AI_THINK_INTERVAL_FRAMES = 3;
 constexpr int TARGET_UPDATE_INTERVAL_FRAMES = 4;
 constexpr float ALLY_AGGRO_RADIUS = 160.0f;
@@ -27,14 +23,14 @@ constexpr float ALLY_AGGRO_BIAS = 0.35f;
 constexpr float ZONE_FOCUS_MARGIN = 24.0f;
 constexpr float KNOCKBACK_DECAY = 1400.0f;
 constexpr float KNOCKBACK_MAX_SPEED = 400.0f;
-constexpr float KNOCKBACK_CLAMP_SKIP = 40.0f; // bu hızın üstünde gövde yapıştırması atlanır
+constexpr float KNOCKBACK_CLAMP_SKIP = 40.0f;
 constexpr float KNOCKBACK_DISTANCE_MAX = 60.0f;
 constexpr float KNOCKBACK_DISTANCE_MULT = 0.20f;
 constexpr int64_t KNOCKBACK_REPEAT_WINDOW_MSEC = 700;
 constexpr float KNOCKBACK_REPEAT_MULT = 0.25f;
 constexpr float SKILL_PUSH_BOSS_MULT = 0.4f;
 constexpr float FOREST_PROBE = 10.0f;
-constexpr float MELEE_EXTRA = 26.0f; // yakın dövüşçü
+constexpr float MELEE_EXTRA = 26.0f;
 constexpr float MELEE_EXTRA_RANGED = 10.0f;
 constexpr float BARRIER_TOLERANCE = 24.0f;
 constexpr int SEPARATION_UPDATE_INTERVAL_FRAMES = 6;
@@ -45,10 +41,10 @@ constexpr float ENEMY_SEPARATION_SCALE = 0.75f;
 constexpr float ENEMY_SEPARATION_SMOOTH = 0.025f;
 constexpr float ENEMY_SEPARATION_DEADZONE = 0.12f;
 constexpr float SEPARATION_GRID_CELL_MAX = 140.0f;
-constexpr float MAX_ROUTE_DISTANCE = 1600.0f; // enemy_pathing.gd (ağaç hedefinde sınır yok)
-constexpr int FLOW_RADIUS_CELLS = 100; // ~1600 dünya birimi (16 px hücre)
-constexpr int LINE_CHECK_FRAMES = 12; // enemy.gd ROUTE_LINE_CHECK_INTERVAL 0,2 sn (60 Hz), yaratık başına kaydırmalı
-constexpr int FLOW_LOOKAHEAD = 16; // enemy_pathing.gd SMOOTH_LOOKAHEAD: akışta en fazla bu kadar hücre ileri bakılır
+constexpr float MAX_ROUTE_DISTANCE = 1600.0f;
+constexpr int FLOW_RADIUS_CELLS = 100;
+constexpr int LINE_CHECK_FRAMES = 12;
+constexpr int FLOW_LOOKAHEAD = 16;
 constexpr float LOS_SAMPLE_STEP = 10.0f;
 constexpr float LOS_END_IGNORE = 10.0f;
 constexpr double LOS_CACHE_SEC = 0.150;
@@ -69,18 +65,15 @@ constexpr float TAU_F = 6.28318530718f;
 constexpr float IDLE_SPEED_THRESHOLD = 6.0f;
 constexpr float IDLE_ENTER_DELAY = 0.12f;
 constexpr float IDLE_SPEED_SMOOTHING = 20.0f;
-// yön satırları (enemy.gd ROW_*)
 constexpr int ROW_DOWN = 0, ROW_UP = 1, ROW_LEFT = 2, ROW_RIGHT = 3;
 
 inline float len2(float x, float y) { return x * x + y * y; }
 
-// Şovalye baloncuğu ELİPS (2026-10-14, izometrik kubbe, madde 160): t_zone = r = elipsin yatay yarıçapı, dikey r/2 (2:1).
-// (ux, uy) birim yönde merkezden kenara uzaklık. GDScript karşılığı: scripts/paladin_dome.gd radius_along (X_MULT 1, Y_MULT 0.5).
 inline float zone_r_along(float r, float ux, float uy) {
 	const float d = ux * ux + 4.0f * uy * uy;
 	return d > 1e-6f ? r / std::sqrt(d) : r;
 }
-} // namespace
+}
 
 void EnemyWorld::_bind_methods() {
 	ClassDB::bind_method(D_METHOD("set_grid", "blocked", "origin", "size", "cell", "layer_origin", "fog_blocked"), &EnemyWorld::set_grid,
@@ -99,6 +92,7 @@ void EnemyWorld::_bind_methods() {
 	ClassDB::bind_method(D_METHOD("set_extra_bodies", "pos", "radius"), &EnemyWorld::set_extra_bodies);
 	ClassDB::bind_method(D_METHOD("set_hit_probe", "center", "radius"), &EnemyWorld::set_hit_probe);
 	ClassDB::bind_method(D_METHOD("set_hit_radius", "slot", "radius"), &EnemyWorld::set_hit_radius);
+	ClassDB::bind_method(D_METHOD("set_aim_lift", "slot", "lift"), &EnemyWorld::set_aim_lift);
 	ClassDB::bind_method(D_METHOD("set_seed", "seed"), &EnemyWorld::set_seed);
 	ClassDB::bind_method(D_METHOD("add_enemy", "node", "sprite", "pos", "params"), &EnemyWorld::add_enemy);
 	ClassDB::bind_method(D_METHOD("remove_enemy", "slot"), &EnemyWorld::remove_enemy);
@@ -181,6 +175,7 @@ void EnemyWorld::_bind_methods() {
 	BIND_ENUM_CONSTANT(T_REMOTE);
 	BIND_ENUM_CONSTANT(T_ALLY);
 	BIND_ENUM_CONSTANT(T_TREE);
+	BIND_ENUM_CONSTANT(T_ALLY_TAUNT);
 	BIND_ENUM_CONSTANT(E_MELEE);
 	BIND_ENUM_CONSTANT(E_BARRIER_HIT);
 	BIND_ENUM_CONSTANT(E_GHOST_REVEAL);
@@ -194,8 +189,6 @@ void EnemyWorld::_bind_methods() {
 	BIND_ENUM_CONSTANT(A_HOLD);
 }
 
-// ===================================================================================================== kurulum
-
 void EnemyWorld::set_grid(const PackedByteArray &p_blocked, const Vector2i &p_origin, const Vector2i &p_size, float p_cell,
 		const Vector2 &p_layer_origin, const PackedByteArray &p_fog_blocked) {
 	gox = p_origin.x;
@@ -206,8 +199,6 @@ void EnemyWorld::set_grid(const PackedByteArray &p_blocked, const Vector2i &p_or
 	lox = p_layer_origin.x;
 	loy = p_layer_origin.y;
 	blocked.assign(p_blocked.ptr(), p_blocked.ptr() + p_blocked.size());
-	// Görüş (sis) ızgarası: SADECE orman duvarı. Hareket/yol ızgarası (blocked) su + bina tabanı + ağaç gövdesi + maden gibi
-	// geçilmez ama görüşü KESMEYEN nesneleri de içerir (2026-10-08); verilmezse (boş / boyut uymuyor) sis da blocked'ı kullanır.
 	if (p_fog_blocked.size() == p_blocked.size() && p_fog_blocked.size() > 0) {
 		fog_blocked.assign(p_fog_blocked.ptr(), p_fog_blocked.ptr() + p_fog_blocked.size());
 	} else {
@@ -222,7 +213,6 @@ void EnemyWorld::set_grid(const PackedByteArray &p_blocked, const Vector2i &p_or
 	}
 }
 
-// reveals[k] = PackedInt64Array: target_ids[k] hedefini görebilen yaratıkların düğüm kimlikleri (boş = kimse göremez). Her çağrı tüm kaydı değiştirir.
 void EnemyWorld::set_stealth(const PackedInt64Array &p_target_ids, const Array &p_reveals) {
 	stealth.clear();
 	for (int k = 0; k < p_target_ids.size(); k++) {
@@ -302,8 +292,6 @@ void EnemyWorld::set_region_rects(const PackedFloat32Array &p_rects) {
 		t_region[i] = region_of(tx[i], ty[i]);
 	}
 }
-
-// ===================================================================================================== yaşam döngüsü
 
 void EnemyWorld::ensure_capacity(int32_t n) {
 	if ((int32_t)alive.size() >= n) {
@@ -398,6 +386,7 @@ void EnemyWorld::ensure_capacity(int32_t n) {
 	goal_mult.resize(s, 1.0f);
 	last_kb_msec.resize(s, -100000);
 	hit_radius.resize(s, 0.0f);
+	aim_lift.resize(s, 0.0f);
 	hit_inside.resize(s, 0);
 	fog_init.resize(s, 0);
 	fog_vis.resize(s, 0.0f);
@@ -502,6 +491,8 @@ int32_t EnemyWorld::add_enemy(Object *p_node, Object *p_sprite, const Vector2 &p
 	goal_mult[i] = 1.0f;
 	last_kb_msec[i] = -100000;
 	hit_radius[i] = (float)p_params.get("hit_radius", 0.0);
+	aim_lift[i] = std::max(0.0f, (float)p_params.get("aim_lift", 0.0));
+	bucket_max_lift = std::max(bucket_max_lift, aim_lift[i]);
 	hit_inside[i] = 0;
 	fog_init[i] = 0;
 	fog_vis[i] = 0.0f;
@@ -534,8 +525,6 @@ void EnemyWorld::remove_enemy(int32_t p_slot) {
 	buckets_dirty = true;
 }
 
-// ===================================================================================================== durum yazma/okuma
-
 #define SLOT_OK(s) ((s) >= 0 && (s) < slot_count && alive[(s)])
 
 void EnemyWorld::set_flags(int32_t s, int64_t f) {
@@ -557,6 +546,12 @@ void EnemyWorld::set_radius(int32_t s, float v) {
 void EnemyWorld::set_hit_radius(int32_t s, float v) {
 	if (SLOT_OK(s)) {
 		hit_radius[s] = v;
+	}
+}
+void EnemyWorld::set_aim_lift(int32_t s, float v) {
+	if (SLOT_OK(s)) {
+		aim_lift[s] = std::max(0.0f, v);
+		bucket_max_lift = std::max(bucket_max_lift, aim_lift[s]);
 	}
 }
 void EnemyWorld::set_speed_mult(int32_t s, float v) {
@@ -592,7 +587,6 @@ void EnemyWorld::set_anim(int32_t s, int32_t cols, float fps, bool walking, floa
 		view_frame[s] = -1;
 	}
 }
-// enemy.gd _enter_state çağırır: WALK/IDLE'da kareyi C++ yazar (kare süresi sıfırlanır), OTHER'da GDScript.
 void EnemyWorld::set_anim_state(int32_t s, int32_t state, int32_t cols, double fps, float walk_mult, bool idle_tex) {
 	if (SLOT_OK(s)) {
 		anim_state[s] = state;
@@ -606,14 +600,12 @@ void EnemyWorld::set_anim_state(int32_t s, int32_t state, int32_t cols, double f
 		anim_pending[s] = 0;
 		view_frame[s] = -1;
 		if (state == A_HOLD && tick_open && anim_walking[s]) {
-			// enemy.gd eski yol: durum bu karenin olay / tik aşamasında girildiyse AYNI karenin tiki kare süresine bir delta ekleyip kareyi yazardı
 			anim_td[s] += step_dd * fps;
 			write_hold_frame(s);
 		}
 	}
 }
 void EnemyWorld::end_tick() { tick_open = false; }
-// A_HOLD karesini şimdi yaz (bakış satırı + kare süresi); write_views ile aynı hesap.
 void EnemyWorld::write_hold_frame(int32_t i) {
 	if (sprite_id[i] == 0 || anim_pending[i]) {
 		return;
@@ -647,7 +639,6 @@ void EnemyWorld::set_fear_source(int32_t s, const Vector2 &p) {
 		fear_y[s] = p.y;
 	}
 }
-// enemy.gd apply_taunt: süre UZAR, kısalmaz; kışkırtan verilmişse hatırlanır.
 void EnemyWorld::set_taunt(int32_t s, int64_t taunter, float duration) {
 	if (SLOT_OK(s)) {
 		taunt_t[s] = std::max(taunt_t[s], duration);
@@ -676,9 +667,9 @@ void EnemyWorld::force_think(int32_t s) {
 }
 void EnemyWorld::set_face(int32_t s, const Vector2 &d) {
 	if (SLOT_OK(s)) {
-		face_apply(s, d.x, d.y); // GDScript yazıcısı: kilitten etkilenmez
+		face_apply(s, d.x, d.y);
 		if (tick_open && anim_state[s] == A_HOLD && anim_walking[s]) {
-			write_hold_frame(s); // bakış satırı geç gelmesin: eski yolda kare tik SONUNDA güncel satırla yazılırdı
+			write_hold_frame(s);
 		}
 	}
 }
@@ -696,7 +687,6 @@ float EnemyWorld::get_net_time(int32_t s) const { return SLOT_OK(s) ? net_t[s] :
 Vector2 EnemyWorld::get_position(int32_t s) const { return SLOT_OK(s) ? Vector2(px[s], py[s]) : Vector2(); }
 Vector2 EnemyWorld::get_prev_position(int32_t s) const { return SLOT_OK(s) ? Vector2(prev_x[s], prev_y[s]) : Vector2(); }
 PackedVector2Array EnemyWorld::get_positions() const {
-	// slot sırasıyla (ölü/boş slotlar dahil) - testler/ölçüm için
 	PackedVector2Array out;
 	out.resize(slot_count);
 	for (int32_t i = 0; i < slot_count; i++) {
@@ -718,7 +708,7 @@ void EnemyWorld::set_dormant(int32_t s, bool on) {
 	if (!on) {
 		goal_on[s] = 0;
 	}
-	has_decision[s] = 0; // bir sonraki karede yeniden düşün
+	has_decision[s] = 0;
 }
 
 void EnemyWorld::set_goal(int32_t s, float x, float y, float mult) {
@@ -741,10 +731,6 @@ void EnemyWorld::set_face_lock(int32_t s, bool on) {
 
 bool EnemyWorld::is_face_locked(int32_t s) const { return SLOT_OK(s) && face_lock[s]; }
 
-
-// ===================================================================================================== itme formülleri
-
-// enemy.gd apply_knockback_force: hız ekler, toplam KNOCKBACK_MAX_SPEED ile kırpılır.
 void EnemyWorld::apply_knockback_force(int32_t s, const Vector2 &dir, float force) {
 	if (!SLOT_OK(s) || force <= 0.0f) {
 		return;
@@ -759,7 +745,6 @@ void EnemyWorld::apply_knockback_force(int32_t s, const Vector2 &dir, float forc
 	}
 }
 
-// enemy.gd apply_knockback_distance: mesafe -> başlangıç hızı, tekrar penceresinde küçülür, yöndeki bileşenle birikmez.
 void EnemyWorld::apply_knockback_distance(int32_t s, const Vector2 &dir, float distance) {
 	if (!SLOT_OK(s) || distance <= 0.0f) {
 		return;
@@ -777,7 +762,6 @@ void EnemyWorld::apply_knockback_distance(int32_t s, const Vector2 &dir, float d
 	}
 }
 
-// enemy.gd apply_skill_push: tam o mesafeyi kat edecek başlangıç hızı (bosslar x0,4), tavan yok.
 void EnemyWorld::apply_skill_push(int32_t s, const Vector2 &dir, float distance) {
 	if (!SLOT_OK(s) || distance <= 0.0f || (flags[s] & F_DEAD)) {
 		return;
@@ -791,12 +775,10 @@ void EnemyWorld::apply_skill_push(int32_t s, const Vector2 &dir, float distance)
 	kvy[s] += d.y * add;
 }
 
-// ===================================================================================================== ızgara / akış alanı
-
 inline bool EnemyWorld::solid_cell(int cx, int cy) const {
 	const int x = cx - gox, y = cy - goy;
 	if (x < 0 || y < 0 || x >= gw || y >= gh) {
-		return false; // ızgara dışı: enemy.gd'deki gibi engel sayılmaz (orman katmanı yok)
+		return false;
 	}
 	return blocked[(size_t)y * gw + x] != 0;
 }
@@ -837,7 +819,6 @@ void EnemyWorld::rebuild_flow(int32_t t) {
 		return;
 	}
 	const int32_t g = f.gen;
-	// Ağaç sabit durur ve TÜM yaratıklar ona yürür: mesafe sınırı yok (enemy.gd _route_direction ağaç istisnası).
 	const int radius_cells = t_kind[t] == T_TREE ? INT32_MAX : FLOW_RADIUS_CELLS;
 	int head = 0, tail = 0;
 	const int i0 = y0 * gw + x0;
@@ -851,7 +832,6 @@ void EnemyWorld::rebuild_flow(int32_t t) {
 			continue;
 		}
 		const int x = idx % gw, y = idx / gw;
-		// 4 komşu; ızgara kenarı = sınır
 		const int nx[4] = { x + 1, x - 1, x, x };
 		const int ny[4] = { y, y, y + 1, y - 1 };
 		for (int k = 0; k < 4; k++) {
@@ -869,8 +849,6 @@ void EnemyWorld::rebuild_flow(int32_t t) {
 	}
 }
 
-// a -> b (kesirli hücre koordinatı, ızgara KÖKENİ DAHİL mutlak hücre) düz çizgisi engelli hücreden geçiyor mu?
-// enemy_pathing.gd _cells_line_blocked'ın BİREBİR karşılığı (Amanatides-Woo DDA, başlangıç/bitiş hücresi sayılmaz).
 bool EnemyWorld::cells_line_blocked(float ax, float ay, float bx, float by) const {
 	const float dx = bx - ax, dy = by - ay;
 	int cx = (int)std::floor(ax), cy = (int)std::floor(ay);
@@ -909,7 +887,6 @@ bool EnemyWorld::world_line_blocked(float ax, float ay, float bx, float by) cons
 	return cells_line_blocked((ax - lox) / cell, (ay - loy) / cell, (bx - lox) / cell, (by - loy) / cell);
 }
 
-// enemy.gd line_of_sight_clear: LOS_SAMPLE_STEP aralıkla örnekleme, uçlardan LOS_END_IGNORE içi sayılmaz.
 bool EnemyWorld::los_clear(float ax, float ay, float bx, float by) const {
 	if (gw <= 0) {
 		return true;
@@ -928,9 +905,6 @@ bool EnemyWorld::los_clear(float ax, float ay, float bx, float by) const {
 	return true;
 }
 
-// Akış alanında yaratığın hücresinden en fazla FLOW_LOOKAHEAD adım iner (8 komşu, çaprazda iki yan komşu da boş
-// olmalı - köşe sızması yok), sonra bu zincirde yaratıktan DÜZ çizgiyle görülebilen en uzak hücrenin merkezini döner.
-// enemy_pathing.gd find_path + _smooth (string-pulling) ile aynı sonuç: basamaklı ızgara zikzağı yok.
 bool EnemyWorld::flow_waypoint(int32_t t, float x, float y, float &wx, float &wy) const {
 	const Flow &f = flows[t];
 	if (f.dist.empty() || f.owner != t_id[t]) {
@@ -941,7 +915,7 @@ bool EnemyWorld::flow_waypoint(int32_t t, float x, float y, float &wx, float &wy
 		return false;
 	}
 	if (f.stamp[cy * gw + cx] != f.gen) {
-		return false; // erişilemez / menzil dışı / duvarın içinde
+		return false;
 	}
 	int chain_x[FLOW_LOOKAHEAD], chain_y[FLOW_LOOKAHEAD];
 	int n = 0;
@@ -998,10 +972,6 @@ bool EnemyWorld::flow_waypoint(int32_t t, float x, float y, float &wx, float &wy
 	return true;
 }
 
-// ===================================================================================================== hedef seçimi
-
-// enemy.gd _find_closest_target_player: hedeflenebilir oyuncu/uzak oyuncu/müttefik arasında en yakın (müttefik
-// ALLY_AGGRO_RADIUS içindeyse mesafesi ALLY_AGGRO_BIAS ile küçültülür). Ağaç burada aday değil (geçersiz kılma).
 int32_t EnemyWorld::find_closest(int32_t i) const {
 	const int n = (int)tx.size();
 	if (dormant[i]) {
@@ -1010,7 +980,7 @@ int32_t EnemyWorld::find_closest(int32_t i) const {
 	int32_t best = -1;
 	float best_d = INFINITY;
 	for (int t = 0; t < n; t++) {
-		if (!t_targetable[t] || t_kind[t] == T_TREE || concealed_from(i, t)) {
+		if (!t_targetable[t] || t_kind[t] == T_TREE || t_kind[t] == T_ALLY_TAUNT || concealed_from(i, t)) {
 			continue;
 		}
 		float d = std::sqrt(len2(tx[t] - px[i], ty[t] - py[i]));
@@ -1025,11 +995,29 @@ int32_t EnemyWorld::find_closest(int32_t i) const {
 	return best;
 }
 
-// enemy.gd _apply_aggro_overrides: ağaç > tahrik (kışkırtan hedeflenemiyorsa tahrik biter + E_TAUNT_LOST) > Şovalye
-// baloncuğu odağı (hedef bir baloncuğun +ZONE_FOCUS_MARGIN içindeyse sahibi; birden çok baloncukta yaratığa en yakını).
 int32_t EnemyWorld::apply_overrides(int32_t i, int32_t t) {
 	zone_focus_id[i] = 0;
 	if (tree_index >= 0 && !concealed_from(i, tree_index)) {
+		int32_t tf = -1;
+		float tfd = INFINITY;
+		for (int z = 0; z < (int)tx.size(); z++) {
+			if (t_zone[z] <= 0.0f || z == tree_index) {
+				continue;
+			}
+			const float ex = px[i] - tx[z], ey = py[i] - ty[z];
+			const float ed = std::sqrt(len2(ex, ey));
+			const float edge = ed > 0.01f ? zone_r_along(t_zone[z], ex / ed, ey / ed) : t_zone[z];
+			if (ed <= edge + radius[i] + ZONE_FOCUS_MARGIN && ed < tfd) {
+				tfd = ed;
+				tf = z;
+			}
+		}
+		if (tf >= 0) {
+			if (concealed_from(i, tf)) {
+				zone_focus_id[i] = t_id[tf];
+			}
+			return tf;
+		}
 		return tree_index;
 	}
 	if (taunt_t[i] > 0.0f && taunt_id[i] != 0) {
@@ -1056,14 +1044,12 @@ int32_t EnemyWorld::apply_overrides(int32_t i, int32_t t) {
 		if (t_zone[z] <= 0.0f) {
 			continue;
 		}
-		// Sahibi çalıda GİZLİ (bu yaratıktan saklı) olsa da kubbe yerinde duran sert bir bariyer: içindeki / yanındaki GÖRÜNÜR hedefe
-		// giden yaratık kubbeye odaklanır ve ona vurur (eskiden atlanıyordu -> kimse kubbeye saldırmıyordu). Sahibin kendisi hedef olmaz.
 		const bool owner_hidden = concealed_from(i, z);
 		if (z == t) {
 			if (owner_hidden) {
 				continue;
 			}
-			return t; // hedef zaten bir baloncuğun sahibi
+			return t;
 		}
 		const float zx = tx[t] - tx[z], zy = ty[t] - ty[z];
 		const float zd = std::sqrt(len2(zx, zy));
@@ -1077,12 +1063,11 @@ int32_t EnemyWorld::apply_overrides(int32_t i, int32_t t) {
 		}
 	}
 	if (focus >= 0 && concealed_from(i, focus)) {
-		zone_focus_id[i] = t_id[focus]; // gizli sahipli kubbe odağı: concealed_ai bunu gizli saymaz
+		zone_focus_id[i] = t_id[focus];
 	}
 	return focus >= 0 ? focus : t;
 }
 
-// enemy.gd _has_line_of_sight: hedef başına LOS_CACHE_SEC önbellek.
 bool EnemyWorld::has_los(int32_t i, int32_t t) {
 	if (los_target[i] == t_id[t] && world_time < los_until[i]) {
 		return los_value[i] != 0;
@@ -1093,20 +1078,19 @@ bool EnemyWorld::has_los(int32_t i, int32_t t) {
 	return los_value[i] != 0;
 }
 
-// ===================================================================================================== itilme
-
 void EnemyWorld::rebuild_buckets() {
 	float max_r = 0.0f;
+	bucket_max_lift = 0.0f;
 	for (int32_t i = 0; i < slot_count; i++) {
 		if (alive[i] && !(flags[i] & F_DEAD)) {
 			max_r = std::max(max_r, radius[i]);
+			bucket_max_lift = std::max(bucket_max_lift, aim_lift[i]);
 		}
 	}
 	for (float r : ext_r) {
 		max_r = std::max(max_r, r);
 	}
 	const float sep_cell = std::clamp(2.0f * max_r * ENEMY_SEPARATION_SCALE + ENEMY_SEPARATION_GAP, 24.0f, SEPARATION_GRID_CELL_MAX);
-	// kova ızgarası: canlı yaratıkların kapladığı alan
 	float minx = INFINITY, miny = INFINITY, maxx = -INFINITY, maxy = -INFINITY;
 	for (int32_t i = 0; i < slot_count; i++) {
 		if (!alive[i] || (flags[i] & F_DEAD)) {
@@ -1200,7 +1184,6 @@ void EnemyWorld::compute_separation(int32_t i) {
 				}
 				float d = std::sqrt(d2);
 				if (d < 0.001f) {
-					// enemy.gd: rastgele küçük yön - burada deterministik (slot farkı)
 					dx = (i < j) ? 0.3f : -0.3f;
 					dy = 0.2f;
 					d = std::sqrt(dx * dx + dy * dy);
@@ -1214,7 +1197,6 @@ void EnemyWorld::compute_separation(int32_t i) {
 			}
 		}
 	}
-	// görev kopyaları (az sayıda, doğrudan): enemy.gd ızgarasında onlar da komşuydu
 	for (size_t k = 0; k < ext_x.size(); k++) {
 		float dx = px[i] - ext_x[k], dy = py[i] - ext_y[k];
 		const float d2 = dx * dx + dy * dy;
@@ -1242,10 +1224,6 @@ void EnemyWorld::compute_separation(int32_t i) {
 	}
 }
 
-// ===================================================================================================== isabet sorguları
-
-// Kovalar adımın BAŞINDAKİ konumlarla kuruldu; o kareden beri yaratık en fazla birkaç px kaydı (hız + geri itme tavanı
-// 400 px/sn = 60 Hz'de ~7 px) - sorgu kutusu QUERY_SLACK kadar genişletilir, kesin test GÜNCEL konumla yapılır.
 static constexpr float QUERY_SLACK = 16.0f;
 
 void EnemyWorld::collect_candidates(float minx, float miny, float maxx, float maxy) {
@@ -1261,7 +1239,6 @@ void EnemyWorld::collect_candidates(float minx, float miny, float maxx, float ma
 	const int x1 = std::min(bw - 1, (int)std::floor((maxx + pad - box) / c));
 	const int y1 = std::min(bh - 1, (int)std::floor((maxy + pad - boy) / c));
 	if (x0 > x1 || y0 > y1) {
-		// kova ızgarasının dışı: kenardaki kovalarda olmayanlar (adımdan sonra eklenenler) aşağıda ayrıca taranır
 	} else {
 		for (int y = y0; y <= y1; y++) {
 			for (int x = x0; x <= x1; x++) {
@@ -1324,13 +1301,32 @@ Array EnemyWorld::query_points(const Vector2 &p_center, float p_radius) {
 	return out;
 }
 
-// Hareket eden çember (mermi, yarıçap p_radius) a -> b süpürmesi: yaratığın gövde çemberine değen her yaratık, ilk
-// temas anına (t, 0..1) göre sıralı. Area2D body_entered ile aynı küme (iki çemberin çakışması), sadece kare içinde
-// atlanan (tünelleme) temaslar da yakalanır.
+static float nearest_body_y(float x, float feet_y, float lift, const Vector2 &a, const Vector2 &b) {
+	const float top = feet_y - lift;
+	const float dx = b.x - a.x, dy = b.y - a.y;
+	const float L2 = dx * dx + dy * dy;
+	float cand[5] = { feet_y, top, std::clamp((float)a.y, top, feet_y), std::clamp((float)b.y, top, feet_y), feet_y };
+	if (std::fabs(dx) > 1e-6f) {
+		const float u = std::clamp((x - (float)a.x) / dx, 0.0f, 1.0f);
+		cand[4] = std::clamp((float)a.y + dy * u, top, feet_y);
+	}
+	float best = feet_y, best_d = INFINITY;
+	for (float y : cand) {
+		const float t = L2 < 1e-8f ? 0.0f : std::clamp(((x - (float)a.x) * dx + (y - (float)a.y) * dy) / L2, 0.0f, 1.0f);
+		const float ex = a.x + dx * t - x, ey = a.y + dy * t - y;
+		const float d = ex * ex + ey * ey;
+		if (d < best_d) {
+			best_d = d;
+			best = y;
+		}
+	}
+	return best;
+}
+
 Array EnemyWorld::query_segment(const Vector2 &p_from, const Vector2 &p_to, float p_radius) {
 	Array out;
 	collect_candidates(std::min(p_from.x, p_to.x) - p_radius, std::min(p_from.y, p_to.y) - p_radius,
-			std::max(p_from.x, p_to.x) + p_radius, std::max(p_from.y, p_to.y) + p_radius);
+			std::max(p_from.x, p_to.x) + p_radius, std::max(p_from.y, p_to.y) + p_radius + bucket_max_lift);
 	const float dx = p_to.x - p_from.x, dy = p_to.y - p_from.y;
 	const float L2 = dx * dx + dy * dy;
 	q_keys.clear();
@@ -1340,7 +1336,8 @@ Array EnemyWorld::query_segment(const Vector2 &p_from, const Vector2 &p_to, floa
 			continue;
 		}
 		const float rr = p_radius + radius[j];
-		const float fx = px[j] - p_from.x, fy = py[j] - p_from.y;
+		const float body_y = aim_lift[j] > 0.0f ? nearest_body_y(px[j], py[j], aim_lift[j], p_from, p_to) : py[j];
+		const float fx = px[j] - p_from.x, fy = body_y - p_from.y;
 		float t;
 		if (L2 < 1e-8f) {
 			if (fx * fx + fy * fy >= rr * rr) {
@@ -1348,9 +1345,8 @@ Array EnemyWorld::query_segment(const Vector2 &p_from, const Vector2 &p_to, floa
 			}
 			t = 0.0f;
 		} else {
-			// en yakın nokta ve ilk temas: |from + t*d - c|^2 = rr^2 çözümünün küçük kökü
 			const float tc = std::clamp((fx * dx + fy * dy) / L2, 0.0f, 1.0f);
-			const float cx = p_from.x + dx * tc - px[j], cy = p_from.y + dy * tc - py[j];
+			const float cx = p_from.x + dx * tc - px[j], cy = p_from.y + dy * tc - body_y;
 			if (cx * cx + cy * cy >= rr * rr) {
 				continue;
 			}
@@ -1376,11 +1372,6 @@ Array EnemyWorld::query_segment(const Vector2 &p_from, const Vector2 &p_to, floa
 	return out;
 }
 
-// ===================================================================================================== görüş sisi
-
-// vision_occluders.gd is_ray_blocked: DDA, duvara GİRİP en az MIN_WALL_CROSSING karo içinden geçip ÇIKARSA engelli
-// (duvarın kendisi görünür, arkası görünmez); en fazla MAX_RAY_STEPS adım. Izgara = orman katmanının dolu hücreleri
-// (vision_occluders.gd build ile aynı küme).
 bool EnemyWorld::fog_ray_blocked(float ax, float ay, float bx, float by) const {
 	constexpr int MAX_RAY_STEPS = 96;
 	constexpr float MIN_WALL_CROSSING = 0.75f;
@@ -1398,7 +1389,6 @@ bool EnemyWorld::fog_ray_blocked(float ax, float ay, float bx, float by) const {
 	float t_max_x = (dx > 0.0f ? (cx + 1 - a_x) : (a_x - cx)) * inv_x;
 	float t_max_y = (dy > 0.0f ? (cy + 1 - a_y) : (a_y - cy)) * inv_y;
 	const float ray_length = std::sqrt(dx * dx + dy * dy);
-	// Kaynak bir engelin içindeyse (ağaç tacının altı) o kümeden ilk çıkış sayılmaz - vision_occluders.gd.
 	bool ignore_exit = fog_solid_cell(cx, cy);
 	bool entered = ignore_exit;
 	float t_enter = 0.0f;
@@ -1448,7 +1438,6 @@ void EnemyWorld::fog_update(const PackedVector2Array &p_sources, float p_radius,
 		if (!alive[i] || (flags[i] & (F_DEAD | F_NO_SIM)) || node_id[i] == 0) {
 			continue;
 		}
-		// _apply_enemy_visibility: ilk kez görülen (meta yok) her kare, sonra (kare + instance_id) % aralık == 0
 		if (fog_init[i] && ((p_frame + (int64_t)node_id[i]) % interval) != 0) {
 			continue;
 		}
@@ -1457,10 +1446,9 @@ void EnemyWorld::fog_update(const PackedVector2Array &p_sources, float p_radius,
 			continue;
 		}
 		const float best = fog_visibility_at(px[i], py[i]);
-		// _manage_item
 		const bool visible = n->is_visible();
 		if (best <= 0.0f && !visible) {
-			continue; // meta yazılmaz (eski yolda da: ilk kez görülmemiş gizli öğe her kare yeniden bakılır)
+			continue;
 		}
 		n->set_meta(VIS_META, best);
 		fog_init[i] = 1;
@@ -1482,8 +1470,6 @@ void EnemyWorld::fog_reset() {
 	fog_active = false;
 }
 
-// vision_fog.gd _target_visibility: kaynaklar arasında en iyi elips görünürlüğü (smoothstep kenar), duvar arkasındaki
-// kaynak sayılmaz (fog_ray_blocked).
 float EnemyWorld::fog_visibility_at(float x, float y) const {
 	const int ns = fog_sources.size();
 	const float rx = fog_radius * std::max(fog_width_scale, 0.05f);
@@ -1508,7 +1494,7 @@ float EnemyWorld::fog_visibility_at(float x, float y) const {
 }
 
 Object *EnemyWorld::query_nearest(const Vector2 &p_origin, float p_min_vis) {
-	ensure_query_ready(); // adımdan sonra kaydolanların konumu
+	ensure_query_ready();
 	int32_t best = -1;
 	float best_d2 = INFINITY;
 	for (int32_t i = 0; i < slot_count; i++) {
@@ -1519,7 +1505,6 @@ Object *EnemyWorld::query_nearest(const Vector2 &p_origin, float p_min_vis) {
 		if (d2 >= best_d2) {
 			continue;
 		}
-		// VisionFog.can_target: meta varsa o, yoksa sis açıkken geometrik, sis yoksa hedeflenebilir
 		if (fog_init[i]) {
 			if (fog_vis[i] < p_min_vis) {
 				continue;
@@ -1532,8 +1517,6 @@ Object *EnemyWorld::query_nearest(const Vector2 &p_origin, float p_min_vis) {
 	}
 	return best >= 0 ? ObjectDB::get_instance(node_id[best]) : nullptr;
 }
-
-// ===================================================================================================== çizim sırası / minimap
 
 Array EnemyWorld::foot_missing() {
 	Array out;
@@ -1571,12 +1554,10 @@ void EnemyWorld::draw_order(Object *p_parent, const Array &p_extras, const Packe
 			continue;
 		}
 		Node2D *n = Object::cast_to<Node2D>(ObjectDB::get_instance(node_id[i]));
-		// main.gd: sadece Main'in doğrudan çocuğu ve görünür (sisin gizlediği çizilmez, sırası önemsiz)
 		if (n == nullptr || !n->is_visible() || n->get_parent() != parent) {
 			continue;
 		}
 		Node2D *v = (foot_known[i] && foot_vis_id[i] != 0) ? Object::cast_to<Node2D>(ObjectDB::get_instance(foot_vis_id[i])) : nullptr;
-		// görsel yoksa kök (main.gd _creature_foot_y ile aynı)
 		const float fy = v != nullptr ? v->get_global_position().y + foot_local[i] * std::fabs(v->get_global_scale().y)
 									   : n->get_global_position().y;
 		draw_ents.push_back({ fy, (int32_t)n->get_index(true), n->get_canvas_item(), (uint64_t)n->get_instance_id(), i });
@@ -1598,12 +1579,11 @@ void EnemyWorld::draw_order(Object *p_parent, const Array &p_extras, const Packe
 		draw_idx[k] = draw_ents[k].idx;
 	}
 	std::sort(draw_idx.begin(), draw_idx.end());
-	// eşit ayakta mevcut sıra korunur (titreme yok)
 	std::sort(draw_ents.begin(), draw_ents.end(), [](const DrawEnt &a, const DrawEnt &b) {
 		return a.y < b.y || (a.y == b.y && a.idx < b.idx);
 	});
 	RenderingServer *rs = RenderingServer::get_singleton();
-	constexpr int32_t DRAW_FULL_REFRESH = 30; // ~1 sn (main.gd 2 karede bir çağırır)
+	constexpr int32_t DRAW_FULL_REFRESH = 30;
 	const bool full = (++draw_calls % DRAW_FULL_REFRESH) == 0;
 	draw_last.resize(draw_ents.size());
 	draw_last_idx.resize(draw_ents.size());
@@ -1631,10 +1611,6 @@ Array EnemyWorld::get_last_draw_order() const {
 	}
 	return out;
 }
-
-// ===================================================================================================== yaratık-oyuncu y-sıralaması
-// creature_depth.gd update_now çekirdeği. Kural creature_depth.gd should_cover + _close_core ile BİREBİR (çift duyarlıklı, aynı
-// eşikler); kaynak veri: slotun ölçü kaydı (depth_set, GDScript'in eski DepthInfo'su) + düğümün KENDİ global konumu.
 
 void EnemyWorld::depth_set(int32_t s, Object *p_visual, double p_foot_local, double p_half_w, double p_height, bool p_measured) {
 	if (SLOT_OK(s)) {
@@ -1677,7 +1653,7 @@ Array EnemyWorld::depth_scan(const PackedFloat64Array &p_chars, const Array &p_e
 	}
 	const double scan = p_params[0], pad = p_params[1], above = p_params[2], hyst = p_params[3], body_hw = p_params[4], slack = p_params[5];
 	const double reach = scan + pad;
-	const float q_r = (float)(reach + slack); // EnemyQuery.candidates: radius + MOVE_SLACK (query_points: float2 mesafe <= r^2)
+	const float q_r = (float)(reach + slack);
 	const float q_r2 = q_r * q_r;
 	struct P {
 		uint64_t id;
@@ -1692,14 +1668,13 @@ Array EnemyWorld::depth_scan(const PackedFloat64Array &p_chars, const Array &p_e
 	const auto cover = [&](double foot, double height, double dx, double feet_y, bool raised) {
 		const double margin = raised ? -hyst : hyst;
 		if (foot <= feet_y + margin) {
-			return false; // ayağı oyuncununkinden yukarıda / aynı hizada: oyuncunun ARKASINDA
+			return false;
 		}
 		if (foot - height >= feet_y) {
-			return false; // görselin tamamı oyuncunun ayağından aşağıda: örtüşme yok
+			return false;
 		}
 		return std::fabs(dx) <= body_hw + std::max(height * 0.5, 20.0);
 	};
-	// kayıtsız adaylar (GDScript süzdü: geçerli / görünür / ölü değil / tarama kutusunda; havuza girenler)
 	const int nex = (int)p_ex_nodes.size();
 	for (int k = 0; k < nex && (k * 4 + 3) < p_ex_data.size(); k++) {
 		Object *o = (Object *)p_ex_nodes[k];
@@ -1722,7 +1697,7 @@ Array EnemyWorld::depth_scan(const PackedFloat64Array &p_chars, const Array &p_e
 			}
 			int32_t pi = dp_pool_of[i];
 			if (pi == -2) {
-				continue; // ölçü kaydı bekleniyor
+				continue;
 			}
 			Node2D *n = Object::cast_to<Node2D>(ObjectDB::get_instance(node_id[i]));
 			if (n == nullptr || !n->is_visible()) {
@@ -1742,7 +1717,7 @@ Array EnemyWorld::depth_scan(const PackedFloat64Array &p_chars, const Array &p_e
 					continue;
 				}
 				const double foot = v != nullptr ? (double)v->get_global_position().y + dp_foot_local[i] * std::fabs((double)v->get_global_scale().y)
-												 : (double)gp.y; // görsel yok: kök noktası
+												 : (double)gp.y;
 				pi = (int32_t)pool.size();
 				dp_pool_of[i] = pi;
 				pool.push_back({ (uint64_t)node_id[i], foot, (double)gp.x, dp_half_w[i], dp_height[i] });
@@ -1758,7 +1733,6 @@ Array EnemyWorld::depth_scan(const PackedFloat64Array &p_chars, const Array &p_e
 	if (!dp_pending.empty()) {
 		return out;
 	}
-	// KAPANIŞ (creature_depth.gd _close_core): ayak sırasında aşağıya doğru kapat
 	const size_t n_all = pool.size();
 	size_t want_n = 0;
 	for (uint8_t w : want) {
@@ -1828,7 +1802,6 @@ PackedVector2Array EnemyWorld::minimap_points(const Vector2 &p_center, float p_w
 		if (!alive[i] || node_id[i] == 0 || (flags[i] & (F_DEAD | F_BOSS | F_UNTARGETABLE))) {
 			continue;
 		}
-		// VisionFog.fog_visibility_of: meta varsa o, yoksa 1
 		if ((fog_init[i] ? fog_vis[i] : 1.0f) < p_min_vis) {
 			continue;
 		}
@@ -1846,10 +1819,8 @@ PackedVector2Array EnemyWorld::minimap_points(const Vector2 &p_center, float p_w
 	}
 	return out;
 }
-// ===================================================================================================== küçük davranışlar
 
 inline float EnemyWorld::randf() {
-	// xorshift64* - yaratık davranışındaki rastgelelik (enemy.gd randf karşılığı); testlerde set_seed ile sabitlenir
 	rng_state ^= rng_state >> 12;
 	rng_state ^= rng_state << 25;
 	rng_state ^= rng_state >> 27;
@@ -1862,10 +1833,9 @@ void EnemyWorld::push_event(int32_t type, int32_t slot, int32_t t) {
 	ev_data.push_back(t);
 }
 
-// enemy.gd _update_facing: 0,1'den kısa yönde değişmez; satır baskın eksene göre, flip_h |x| >= 0,15'te.
 void EnemyWorld::face(int32_t i, float dx, float dy) {
 	if (face_lock[i]) {
-		return; // yönü yalnız GDScript (set_face) yazar - bkz. face_lock
+		return;
 	}
 	face_apply(i, dx, dy);
 }
@@ -1884,7 +1854,6 @@ void EnemyWorld::face_apply(int32_t i, float dx, float dy) {
 	}
 }
 
-// enemy.gd _update_stuck_state (dt = düşünme kareleri arasında biriken süre).
 void EnemyWorld::update_stuck(int32_t i, float dt, bool moving_intent) {
 	stuck_timer[i] -= dt;
 	if (stuck_timer[i] > 0.0f) {
@@ -1900,8 +1869,6 @@ void EnemyWorld::update_stuck(int32_t i, float dt, bool moving_intent) {
 	stuck_y[i] = py[i];
 }
 
-// enemy.gd _steer_around_obstacle. Fark: prob sadece ORMAN ızgarasına bakar (enemy.gd su+ev+orman); su/ev zaten
-// geçilebilir olduğu için orada "sıkışma" fiilen sadece orman duvarında olur.
 void EnemyWorld::steer(int32_t i, float &dx, float &dy) const {
 	if (!is_stuck[i] || dx * dx + dy * dy < 0.0001f) {
 		return;
@@ -1909,7 +1876,6 @@ void EnemyWorld::steer(int32_t i, float &dx, float &dy) const {
 	if (!solid_world(px[i] + dx * STEER_PROBE, py[i] + dy * STEER_PROBE)) {
 		return;
 	}
-	// dir.rotated(PI/2 * side): +90 -> (-y, x), -90 -> (y, -x)
 	const float s = stuck_side[i];
 	const float perx = -dy * s, pery = dx * s;
 	float rx = perx * 0.75f + dx * 0.25f, ry = pery * 0.75f + dy * 0.25f;
@@ -1922,10 +1888,8 @@ void EnemyWorld::steer(int32_t i, float &dx, float &dy) const {
 	dy = ry;
 }
 
-// enemy.gd _compute_wander_velocity.
 void EnemyWorld::wander_velocity(int32_t i, float delta, float &vx, float &vy) {
 	if (dormant[i]) {
-		// kenar bekçisi: rastgele gezinmez; GDScript'in verdiği hedef noktaya yürür (yoksa durur)
 		if (!goal_on[i]) {
 			return;
 		}
@@ -1974,7 +1938,6 @@ void EnemyWorld::wander_velocity(int32_t i, float delta, float &vx, float &vy) {
 	vy = dy * sp;
 }
 
-// enemy.gd _process_ranged_attack: TEK paylaşılan zamanlayıcı; görüş yoksa ateş etmez, sayaç hazır bekler.
 void EnemyWorld::process_ranged(int32_t i, int32_t t, float dist, float delta) {
 	const float rr = ranged_range[i];
 	if (dist > rr * RANGED_MAX_MULT) {
@@ -1997,8 +1960,6 @@ void EnemyWorld::process_ranged(int32_t i, int32_t t, float dist, float delta) {
 	}
 }
 
-// ===================================================================================================== adım
-
 void EnemyWorld::step(double p_delta) {
 	const float delta = (float)p_delta;
 	step_dd = p_delta;
@@ -2008,11 +1969,10 @@ void EnemyWorld::step(double p_delta) {
 	world_time += delta;
 	ev_data.clear();
 
-	// akış alanları: hedef hücre değiştiyse ya da aday sırası kaydıysa yeniden (oyuncu / uzak oyuncu / ağaç)
 	const int nt = (int)tx.size();
 	if (gw > 0) {
 		for (int t = 0; t < nt; t++) {
-			if (t_kind[t] == T_ALLY || !t_targetable[t]) {
+			if (t_kind[t] == T_ALLY || t_kind[t] == T_ALLY_TAUNT || !t_targetable[t]) {
 				continue;
 			}
 			const int cx = (int)std::floor((tx[t] - lox) / cell), cy = (int)std::floor((ty[t] - loy) / cell);
@@ -2044,13 +2004,11 @@ void EnemyWorld::step(double p_delta) {
 		ai_accum[i] += delta;
 
 		float vx = 0.0f, vy = 0.0f;
-		int32_t t = -1; // bu karenin hedefi (enemy.gd "player"; korku/donma/dolaşmada null)
+		int32_t t = -1;
 		float dist = INFINITY, true_contact = 0.0f, min_sep = 0.0f;
 
 		if (frozen) {
-			// hareket yok, yön değişmez
 		} else if (fl & F_FEAR_WANDER) {
-			// enemy.gd _fear_wander_velocity
 			fear_retarget[i] -= delta;
 			if (fear_retarget[i] <= 0.0f) {
 				fear_retarget[i] = randf_range(FEAR_WANDER_TURN_MIN, FEAR_WANDER_TURN_MAX);
@@ -2061,7 +2019,7 @@ void EnemyWorld::step(double p_delta) {
 			float dx = fear_wdx[i], dy = fear_wdy[i];
 			steer(i, dx, dy);
 			face(i, fear_wdx[i], fear_wdy[i]);
-			const float sp = speed[i] * FEAR_WANDER_SPEED_MULT * speed_mult[i]; // rage YOK (enemy.gd ile aynı)
+			const float sp = speed[i] * FEAR_WANDER_SPEED_MULT * speed_mult[i];
 			vx = dx * sp;
 			vy = dy * sp;
 		} else if (fl & F_FEAR_FLEE) {
@@ -2109,7 +2067,6 @@ void EnemyWorld::step(double p_delta) {
 					if (ranged) {
 						process_ranged(i, t, dist, delta);
 					}
-					// her karede: rota izleniyorsa son karar yönü, değilse hedef yönü
 					if (routing[i] && len2(ivx[i], ivy[i]) > 0.01f) {
 						face(i, ivx[i], ivy[i]);
 					} else if (dist > 0.1f) {
@@ -2122,9 +2079,8 @@ void EnemyWorld::step(double p_delta) {
 				has_decision[i] = 1;
 				wandering[i] = 0;
 				routing[i] = 0;
-				// "en yakın" önbelleği 4 karede bir (kaydırmalı) ya da geçersizse; geçersiz kılmalar her düşünmede
 				int32_t c = closest[i];
-				if (c < 0 || c >= nt || !t_targetable[c] || t_kind[c] == T_TREE || concealed_from(i, c) ||
+				if (c < 0 || c >= nt || !t_targetable[c] || t_kind[c] == T_TREE || t_kind[c] == T_ALLY_TAUNT || concealed_from(i, c) ||
 						(frame % TARGET_UPDATE_INTERVAL_FRAMES) == (uint64_t)(i % TARGET_UPDATE_INTERVAL_FRAMES)) {
 					c = find_closest(i);
 					closest[i] = c;
@@ -2144,10 +2100,7 @@ void EnemyWorld::step(double p_delta) {
 					} else {
 						update_stuck(i, think_dt, true);
 						float mx = dirx, my = diry;
-						// enemy.gd _route_direction: hedefe düz çizgi AÇIKKEN düz yürü; orman duvarı araya girince akış
-						// alanında görülebilen en uzak hücreye yönel. Müttefik hedefte rota yok; oyuncu hedefinde
-						// MAX_ROUTE_DISTANCE sınırı (ağaçta yok).
-						const bool route_ok = t_kind[t] != T_ALLY && (t_kind[t] == T_TREE || dist <= MAX_ROUTE_DISTANCE);
+						const bool route_ok = t_kind[t] != T_ALLY && t_kind[t] != T_ALLY_TAUNT && (t_kind[t] == T_TREE || dist <= MAX_ROUTE_DISTANCE);
 						if (route_ok) {
 							if (line_target[i] != t || (frame % LINE_CHECK_FRAMES) == (uint64_t)(i % LINE_CHECK_FRAMES)) {
 								line_target[i] = t;
@@ -2165,7 +2118,7 @@ void EnemyWorld::step(double p_delta) {
 							}
 						}
 						if (!routing[i]) {
-							steer(i, mx, my); // rota izlenirken takılma bükmesi ATLANIR (enemy.gd ile aynı)
+							steer(i, mx, my);
 						} else {
 							fdx = mx;
 							fdy = my;
@@ -2194,7 +2147,6 @@ void EnemyWorld::step(double p_delta) {
 			}
 		}
 
-		// ---- itilme + geri itme (donukken uygulanmaz)
 		if (!frozen) {
 			if ((frame % SEPARATION_UPDATE_INTERVAL_FRAMES) == (uint64_t)(i % SEPARATION_UPDATE_INTERVAL_FRAMES)) {
 				compute_separation(i);
@@ -2208,7 +2160,6 @@ void EnemyWorld::step(double p_delta) {
 			vx = vy = 0.0f;
 		}
 
-		// ---- orman duvarı: eksen probu (zaten duvarın içindeyse atlanır)
 		if ((vx != 0.0f || vy != 0.0f) && !solid_world(px[i], py[i])) {
 			if (vx != 0.0f && solid_world(px[i] + (vx > 0.0f ? FOREST_PROBE : -FOREST_PROBE), py[i])) {
 				vx = 0.0f;
@@ -2220,7 +2171,6 @@ void EnemyWorld::step(double p_delta) {
 		px[i] += vx * delta;
 		py[i] += vy * delta;
 
-		// ---- geri itme sönümü (donukken de - donma bitince birikmiş itiş patlamasın)
 		{
 			const float kl = std::sqrt(kvx[i] * kvx[i] + kvy[i] * kvy[i]);
 			const float dec = KNOCKBACK_DECAY * delta;
@@ -2232,13 +2182,11 @@ void EnemyWorld::step(double p_delta) {
 			}
 		}
 
-		// ---- sert yapıştırmalar
 		const float kl_now = std::sqrt(kvx[i] * kvx[i] + kvy[i] * kvy[i]);
 		if (!frozen && t >= 0 && !t_ghost[t] && min_sep > 0.0f && kl_now < KNOCKBACK_CLAMP_SKIP) {
 			const float ax = tx[t] - px[i], ay = ty[t] - py[i];
 			const float ad = std::sqrt(ax * ax + ay * ay);
 			const float ux = ad > 0.5f ? -ax / ad : 1.0f, uy = ad > 0.5f ? -ay / ad : 0.0f;
-			// elips baloncukta mesafe yöne bağlı: o anki yönde yeniden ölç (min_sep düşünme karesindeki yönden)
 			const float sep = t_zone[t] > 0.0f ? std::max(true_contact, zone_r_along(t_zone[t], ux, uy)) : min_sep;
 			if (ad < sep) {
 				px[i] = tx[t] + ux * sep;
@@ -2269,14 +2217,10 @@ void EnemyWorld::step(double p_delta) {
 				}
 			}
 		}
-		// Şovalye kubbesi SERT bariyerdir (2026-10-17, Yürüyen Kale): yukarıdaki yapıştırmalar donukken ve geri itilirken (hız >=
-		// KNOCKBACK_CLAMP_SKIP) atlanıyor - kayan kubbe silah darbesiyle savrulan / dondurulmuş yaratığın üstünden geçip onu içeri
-		// alıyordu. Bu durumlarda da elipsin dışına çıkarılır (hedef gövde yapıştırması ayrı kalır, sadece kubbe).
 		if (frozen || kl_now >= KNOCKBACK_CLAMP_SKIP) {
 			push_out_of_zones(i, t);
 		}
 
-		// ---- yakın dövüş / baloncuk saldırısı olayları (mesafe hareketten ÖNCEKİ, enemy.gd ile aynı)
 		target_dist[i] = dist;
 		cur_target[i] = t;
 		if (!frozen && t >= 0) {
@@ -2302,7 +2246,6 @@ void EnemyWorld::step(double p_delta) {
 			}
 		}
 
-		// ---- HitArea girişi (Area2D body_entered fizik adımının sonunda gelir -> etkisi bir SONRAKİ karenin temas kontrolünde)
 		if (hit_radius[i] > 0.0f) {
 			const float rr = hit_radius[i] + probe_r;
 			const bool inside = probe_r >= 0.0f && len2(px[i] - probe_x, py[i] - probe_y) < rr * rr;
@@ -2324,9 +2267,7 @@ void EnemyWorld::step(double p_delta) {
 	tick_open = true;
 }
 
-// Yürüme/bekleme + yürüme karesi süresi (host yaratığı ve istemci kuklası ortak).
 void EnemyWorld::step_loco_anim(int32_t i, float delta) {
-	// ---- yürüme/bekleme (enemy.gd _update_locomotion_state: gerçek yer değiştirmeden, her durumda ölçülür)
 	if (!loco_init[i]) {
 		loco_px[i] = px[i];
 		loco_py[i] = py[i];
@@ -2353,7 +2294,6 @@ void EnemyWorld::step_loco_anim(int32_t i, float delta) {
 			}
 		}
 	}
-	// ---- kare süresi (enemy.gd _advance_frame_sprite: yürürken x walk_anim_mult)
 	if (anim_walking[i] && anim_state[i] != A_OTHER) {
 		anim_t[i] += delta * anim_fps[i] * (anim_state[i] == A_WALK ? walk_anim_mult[i] : 1.0f);
 		if (anim_state[i] == A_HOLD) {
@@ -2362,9 +2302,6 @@ void EnemyWorld::step_loco_anim(int32_t i, float delta) {
 	}
 }
 
-// İstemci kuklası (enemy.gd _physics_process istemci dalı BİREBİR): son paketten beri geçen süre kadar (en fazla 0,7 sn)
-// hızla ileri tahmin, oraya delta*18 yumuşatmayla yaklaşma; anlamlı hareket varken yön hareketten, yoksa 3 karede bir
-// ağaca (görevde) ya da en yakın oyuncuya. Paket gelmeden hareket yok.
 void EnemyWorld::step_puppet(int32_t i, float delta) {
 	cur_target[i] = -1;
 	target_dist[i] = INFINITY;
@@ -2391,13 +2328,9 @@ void EnemyWorld::step_puppet(int32_t i, float delta) {
 	const float k = std::min(1.0f, delta * 18.0f);
 	px[i] += tox * k;
 	py[i] += toy * k;
-	// Şovalye kubbesi istemcide de bariyer: host konumları gecikmeli (+ ileri tahmin) geldiği, kubbe sahibi de bu ekranda başka
-	// bir gecikmeyle çizildiği için yürüyen kubbe yaratıkların üstüne biniyordu. Sadece GÖRÜNÜR konum düzeltilir; host kuralı aynı.
 	push_out_of_zones(i, -1);
 }
 
-// Şovalye kubbelerinin (elips) içindeki yaratığı merkezden kenara doğru dışarı iter. skip_ghost_target: hayalet (içinden
-// geçilebilen) hedefin kendi kubbesi atlanır (ana yapıştırmayla aynı kural).
 void EnemyWorld::push_out_of_zones(int32_t i, int32_t skip_ghost_target) {
 	const int nt = (int)tx.size();
 	for (int z = 0; z < nt; z++) {
@@ -2415,8 +2348,6 @@ void EnemyWorld::push_out_of_zones(int32_t i, int32_t skip_ghost_target) {
 	}
 }
 
-// Düğüm konumu C++'ın son yazdığından farklıysa biri dışarıdan taşımıştır (doğumda add_child SONRASI konumlama,
-// vampir ışınlanması, ev/görev ışınlamaları...): onu benimse. Aynı geçişte adım öncesi konum (interpolasyon) saklanır.
 void EnemyWorld::sync_external_moves() {
 	uint64_t cached_parent = 0;
 	bool cached_identity = false;
@@ -2448,9 +2379,6 @@ void EnemyWorld::sync_external_moves() {
 	}
 }
 
-// PERF: görünüm yazımı simülasyonun ~4 katıydı (1,1 µs/yaratık, çoğu motorun dönüşüm bildirimi). Ebeveyni birim
-// dönüşümlü (yaratıklar Main'in çocuğu) düğümlerde set_global_position yerine set_position (ebeveynin global dönüşümü
-// tekrar tekrar sorulmaz); kare ve konum değişmediyse hiç yazılmaz.
 void EnemyWorld::write_views() {
 	uint64_t cached_parent = 0;
 	bool cached_identity = false;

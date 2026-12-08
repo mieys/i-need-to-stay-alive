@@ -1,5 +1,5 @@
 extends Button
-const Loc := preload("res://scripts/localization.gd") ## dil desteği: Loc.t / Loc.pct (madde 446)
+const Loc := preload("res://scripts/localization.gd")
 
 const GOLD_PER_TICK := {"mine": 5, "gold_collector": 1}
 const DISPLAY_NAME := {"mine": "MADEN", "gold_collector": "ALTIN TOPL."}
@@ -16,24 +16,10 @@ func setup(key: String) -> void:
 	item_key = key
 	text = ""
 	clip_text = true
-	## DÜZELTME (kullanıcı isteği: "altın üretim panelindekilerin fontu
-	## güncel fontla aynı değil ve çok ufak görünüyorlar, ayrıca butonlarla
-	## aynı boyutta değiller") - kutu artık ENVANTER/DÜKKAN butonlarıyla
-	## AYNI genişlikte (168), yükseklik de büyütülmüş fontlara sığacak
-	## şekilde artırıldı.
-	## DÜZELTME (kullanıcı isteği: "maden ve altın toplayıcı butonunu alttan
-	## üste doğru %35 kısalt") - dış kutu 128 -> 83.2 (hud.gd BTN_H ile
-	## BİREBİR aynı kalmalı). Yükseklik küçülünce içerik (ikon+2 etiket+
-	## doluluk çubuğu+fiyat etiketi) eskisi gibi sığmazdı, bu yüzden kenar
-	## boşlukları/aralıklar/font boyutları/ikon boyutu da AYNI orantıda
-	## (~%35) küçültüldü - hiçbir metin/ikon kutunun dışına taşmıyor.
 	custom_minimum_size = Vector2(168, 83.2)
 	mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
 	focus_mode = Control.FOCUS_NONE
 
-	## Kullanıcı isteği: "oyundaki bütün butonları bununla değiştirmeni
-	## istiyorum" - eski düz renkli StyleBoxFlat yerine oyundaki HER buton
-	## gibi ShopPanel'in paylaşılan ahşap plaka stiline sahip.
 	ShopPanel._apply_wood_button_style(self)
 
 	var margin: MarginContainer = MarginContainer.new()
@@ -66,14 +52,6 @@ func setup(key: String) -> void:
 	icon_rect.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	title_hbox.add_child(icon_rect)
 
-	## DÜZELTME (kullanıcı isteği: "altın üretim panelindekilerin fontu
-	## güncel fontla aynı değil ve çok ufak görünüyorlar, ayrıca butonlarla
-	## aynı boyutta değiller") - ENVANTER/DÜKKAN butonlarıyla (font_size 45)
-	## aynı görsel ağırlıkta görünmeleri için fontlar belirgin şekilde
-	## büyütüldü (18/15/16 -> 24/20/22). Fontun kendisi zaten proje geneli
-	## temadan (m5x7, bkz. assets/fonts/theme.tres) miras alınıyor, burada
-	## SADECE boyut değişiyor - _make_label açıkça bir font override
-	## yapmıyor, bu yüzden ENVANTER/DÜKKAN ile TAM AYNI font ailesini kullanır.
 	var display_name: String = DISPLAY_NAME.get(key, key)
 	_title_label = _make_label(display_name, 16, Color(0.96, 0.89, 0.74, 1))
 	title_hbox.add_child(_title_label)
@@ -106,11 +84,11 @@ func refresh(level: int, max_level: int, cost: int, fill_progress: float, can_af
 	var title_str: String = "Maden" if item_key == "mine" else "Altın Toplayıcı"
 	var gold_per_tick: int = 5 if item_key == "mine" else 1
 	var fill_base: float = 8.0 if item_key == "mine" else 6.0
-	
+
 	var duration: float = fill_base
 	if level > 0:
 		duration = fill_base / sqrt(float(level))
-	
+
 	duration = round(duration * 10.0) / 10.0
 	var income_str: String = Loc.t("%s saniyede +%d Altın") % [str(duration), gold_per_tick]
 

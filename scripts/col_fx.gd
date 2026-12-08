@@ -1,9 +1,5 @@
 extends Node2D
 
-## ALTIN KUMLAR (çöl) atmosfer efektleri (2026-11-09; main.gd kurar, MapProfiles "col_fx" bayrağı). Tamamen kozmetik + yerel: ağ gerekmez
-## (gün saati zaten eşitli, konumlar haritanın sabit verisi scripts/col_meta.gd).
-##  - GECE IŞIĞI: küre tapınağının mavi küresi -> bataklik_isik.gd noktası (genel gece ışığı noktası: night_glow_catalog.gd BY_SCRIPT ışığı
-##    takar, renk / yarıçap düğümde, "perm": bütçeye sayılmaz).
 
 const MetaScript := preload("res://scripts/col_meta.gd")
 const LightScript := preload("res://scripts/bataklik_isik.gd")

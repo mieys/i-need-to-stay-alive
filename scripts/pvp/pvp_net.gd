@@ -1,25 +1,12 @@
 extends Node
 
-## PvPvE AĞI (madde 607): NetworkManager'ın çocuğu "PvpNet" (her makinede aynı yol /root/NetworkManager/PvpNet -> RPC çalışır; kod
-## network_manager.gd'ye yığılmasın diye ayrı). Host yetkili:
-## - Lobi her değiştiğinde mod + takımlar herkese (_rpc_state). Yeni gelen az kişili takıma girer; takımı kendiliğinden kimse değiştirmez,
-##   oyuncu seçim ekranında istediği takıma kendisi geçer (request_team -> host doğrular -> _rpc_state, madde 608; oyun başlayınca kilitli).
-## - Oyun başlayınca host'un Main'i üs konumlarını seçer (team_bases.gd) ve herkese yollar (_rpc_bases, mod + takımlarla birlikte).
-##   Main'i geç kurulan / geri katılan istemci _rpc_request_bases ile ister.
-## İstemci aldığını static alanlarda saklar; Main'deki TeamBases bases_received sinyalini bekler.
 
 signal bases_received
-## Mod / takım dağılımı değişti (istemcide host'tan gelince, host'ta bir oyuncu takım seçince): seçim ekranı oyuncu kartlarını yeniler.
 signal teams_changed
-## Vuran tarafta bir PvP vuruşu gönderilirken (ağ olmasa da; test / günlük kancası, madde 615).
 signal hit_sent(victim_peer: int, amount: float, is_crit: bool)
-## Skor / seviye durumu değişti (öldürme, takım seviyesi): üst orta skor şeridi yenilenir (madde 617).
 signal score_changed
-## Bir oyuncu bir rakibi ya da bir şey öldürdü (killer 0 = oyuncu öldürmedi): öldürme bildirimi; gold = öldürenin kazandığı altın.
 signal kill_feed(killer: int, victim: int, gold: int)
-## Maç bitti: winner 0 / 1 takım, -2 berabere; reason "eliminated" / "boss" / "surrender" / "left".
 signal match_ended(winner: int, reason: String)
-## Bir takım K5 bossunu aldı (üç dakikalık güç): `own` = bu makinenin takımı mı.
 signal boss_buff(team: int, own: bool)
 
 const GameModeScript := preload("res://scripts/pvp/game_mode.gd")
@@ -29,19 +16,14 @@ const BaseZonesScript := preload("res://scripts/pvp/base_zones.gd")
 
 const NODE_NAME := "PvpNet"
 
-## Takım sırasıyla üs merkezleri (dünya). Boş = bu oyunda henüz seçilmedi.
 static var bases: Array = []
-## Skor durumu (host yazar, `_rpc_score` herkese yayar): takım öldürmeleri / takım seviyeleri, oyuncu öldürme + ölme sayıları (madde 617).
 static var team_kills: Array = [0, 0]
 static var team_levels: Array = [1, 1]
 static var peer_kills: Dictionary = {}
 static var peer_deaths: Dictionary = {}
-## Maç sonucu (-1 = sürüyor, 0 / 1 = kazanan takım, -2 = berabere) + nedeni.
 static var winner_team: int = -1
 static var end_reason: String = ""
-## Kurban tarafında son alınan PvP vuruşları [gönderen, miktar, kabul]; yalnız denetim / hata ayıklama (madde 617).
 static var hit_log: Array = []
-## Kampın sığdığı boş yarıçap (0 = tam kamp; dar zindanda küçük kamp, team_camp.gd).
 static var camp_radius: float = 0.0
 
 
@@ -92,8 +74,6 @@ func _rpc_state(mode: String, teams: Dictionary) -> void:
 		teams_changed.emit()
 
 
-## Yerel oyuncu seçim ekranında bir takıma geçmek ister (madde 608). Host kendi isteğini doğrudan uygular, istemci host'a yollar; host
-## kuralı (`TeamsScript.try_move`: geçerli takım, yer var, oyun başlamamış) doğrular ve yeni atamayı herkese yayınlar.
 func request_team(team: int) -> void:
 	var nm: Node = _nm()
 	if nm == null or not bool(nm.get("is_multiplayer_active")):
@@ -116,7 +96,7 @@ func _rpc_request_team(team: int) -> void:
 func _apply_team_request(peer: int, team: int) -> void:
 	var nm: Node = _nm()
 	if nm == null or not GameModeScript.is_pvp() or bool(nm.get("_is_game_in_progress")):
-		return ## takımlar oyun başlayınca kilitli: üsler / doğuşlar o atamayla kuruldu
+		return
 	var lobby: Dictionary = nm.get("lobby_players")
 	if not lobby.has(peer):
 		return
@@ -130,7 +110,6 @@ func _apply_team_request(peer: int, team: int) -> void:
 	teams_changed.emit()
 
 
-## host (ya da tek oyunculu MOD=pvp): seçilen üsleri yayınla.
 func publish_bases(arr: Array, camp_r: float = 0.0) -> void:
 	bases = arr.duplicate()
 	camp_radius = camp_r
@@ -150,7 +129,6 @@ func _rpc_bases(arr: Array, camp_r: float, mode: String, teams: Dictionary) -> v
 	bases_received.emit()
 
 
-## istemci: Main'i kuruldu ama üsler henüz gelmedi (geç yükleme / geri katılım) -> host'tan iste.
 func request_bases() -> void:
 	var nm: Node = _nm()
 	if nm == null or not bool(nm.get("is_multiplayer_active")) or bool(nm.get("is_host")):
@@ -168,11 +146,6 @@ func _rpc_request_bases() -> void:
 	_rpc_bases.rpc_id(sender, bases, camp_radius, GameModeScript.room_mode, TeamsScript.by_peer)
 
 
-## ---------------------------------------------------------------- PvP HASARI (Aşama 2, madde 615)
-## Yetki KURBANDA: vuran makine rakip kuklanın vekilinden (pvp_target.gd) hasarı / kontrolü kurbana yollar, kurban doğrular ve kendi
-## oyuncusuna uygular (host yolda değil: gecikme eklemez, host avantajı yok). Kanal 1 = NetworkManager.CH_COMBAT (hasar / vuruş).
-
-## Vuran: rakip peer'e `amount` hasar (kategori çarpanı zaten uygulanmış, pvp_rules.gd outgoing).
 func send_hit(victim_peer: int, amount: float, is_crit: bool) -> void:
 	if victim_peer <= 0 or amount <= 0.0:
 		return
@@ -182,7 +155,6 @@ func send_hit(victim_peer: int, amount: float, is_crit: bool) -> void:
 		_rpc_hit.rpc_id(victim_peer, amount, is_crit)
 
 
-## Vuran: rakip peer'e kontrol (kind "stun" sersemletme, "knock" geri itme).
 func send_cc(victim_peer: int, kind: String, duration: float, dir: Vector2 = Vector2.ZERO, force: float = 0.0) -> void:
 	if victim_peer <= 0 or not _mp_active():
 		return
@@ -198,7 +170,7 @@ func _mp_active() -> bool:
 func _rpc_hit(amount: float, is_crit: bool) -> void:
 	var sender: int = multiplayer.get_remote_sender_id()
 	var p: Node2D = victim_check(sender)
-	hit_log.append([sender, snappedf(amount, 0.01), p != null]) ## denetim / hata ayıklama: son alınan vuruşlar ve kabul edilip edilmediği
+	hit_log.append([sender, snappedf(amount, 0.01), p != null])
 	if hit_log.size() > 12:
 		hit_log.pop_front()
 	if p == null or is_nan(amount) or amount <= 0.0:
@@ -221,7 +193,7 @@ func _rpc_cc(kind: String, duration: float, dir: Vector2, force: float) -> void:
 				var stun_secs: float = PvpRulesScript.cc_register(duration)
 				if stun_secs > 0.0:
 					p.call("apply_stun", stun_secs)
-		"slow": ## force = yavaşlatma oranı (0-1): yavaşlatma / kök / korku / buz (madde 617)
+		"slow":
 			if p.has_method("apply_pvp_slow"):
 				var slow_secs: float = PvpRulesScript.cc_register(duration)
 				if slow_secs > 0.0:
@@ -231,14 +203,12 @@ func _rpc_cc(kind: String, duration: float, dir: Vector2, force: float) -> void:
 				p.call("apply_knockback_force", dir, clampf(force * PvpRulesScript.CC_MULT, 0.0, 400.0))
 
 
-## Kurban tarafı doğrulaması (hasar + kontrol ortak): gönderen RAKİP takımdan, hazırlık bitti, ikisi de üste değil, kurban canlı, mesafe makul.
-## Geçerliyse yerel oyuncu, değilse null. Statik değil: kuklayı sahne ağacından bulur.
 func victim_check(sender: int) -> Node2D:
 	if sender <= 0 or not GameModeScript.is_pvp() or not TeamsScript.is_enemy(sender, TeamsScript.local_peer()):
 		return null
 	var nm: Node = _nm()
 	if nm != null and nm.has_method("_from_unadmitted_peer") and bool(nm.call("_from_unadmitted_peer")):
-		return null ## doğrulanmamış eş (madde 613) oyuncuya hasar yazamaz
+		return null
 	if not PvpRulesScript.fighting():
 		return null
 	var p: Node2D = get_tree().get_first_node_in_group("player") as Node2D
@@ -252,17 +222,14 @@ func victim_check(sender: int) -> Node2D:
 	if attacker == null or attacker.global_position.distance_to(p.global_position) > PvpRulesScript.MAX_HIT_RANGE:
 		return null
 	if BaseZonesScript.shelters(p.global_position) or BaseZonesScript.shelters(attacker.global_position):
-		return null ## üste PvP yok (plan 2.2): ne içeriden ne dışarıdan
+		return null
 	if PvpRulesScript.respawn_protected(BaseZonesScript.in_own_base(p.global_position, TeamsScript.local_team())):
-		return null ## üste doğduktan sonra ilk çıkışta 3 sn dokunulmaz (plan 2.1)
+		return null
 	return p
 
 
-## ---------------------------------------------------------------- ÖLÜM / SKOR / ZAFER (Aşama 4, madde 617)
-## Host yetkili: kurban kendi ölümünü bildirir (öldüren = son 8 sn içinde ona en son oyuncu hasarı vuran; 0 = yaratık / çevre), host skoru + altını +
-## eleme kararını verir, herkese `_rpc_score` (öldürme bildirimi dahil) ve gerekirse `_rpc_match_end` yayınlar.
-var _streaks: Dictionary = {} ## host: peer -> ölmeden önceki öldürme serisi
-var _xp_states: Array = [] ## host: takım -> {"xp","needed","level"} (takım başına ayrı XP / seviye, plan K3)
+var _streaks: Dictionary = {}
+var _xp_states: Array = []
 var _xp_dirty: Array = [false, false]
 var _xp_sync_t: float = 0.0
 const XP_SYNC_EVERY := 0.25
@@ -281,7 +248,6 @@ func _process(delta: float) -> void:
 			_push_xp(t)
 
 
-## Kurban: bu makinedeki oyuncu öldü (kalp harcandı ya da kalıcı); killer_peer 0 = oyuncu öldürmedi.
 func report_death(killer_peer: int) -> void:
 	if not GameModeScript.is_pvp():
 		return
@@ -325,7 +291,6 @@ func _host_register_death(victim: int, killer: int) -> void:
 	_broadcast_score(credited, victim, gold)
 
 
-## Host: peer'in kişisel altınına ekler (host'un kendisi yerel yoldan, altın karakterin üstünde "+N" olarak görünür).
 func _pay(peer: int, amount: int) -> void:
 	if amount <= 0:
 		return
@@ -363,7 +328,6 @@ func _apply_score(kills: Array, levels: Array, pk: Dictionary, pd: Dictionary, k
 		kill_feed.emit(killer, victim, gold)
 
 
-## Host: ölen / kopan oyuncudan sonra bir takım tamamen elendi mi (NetworkManager._check_all_players_dead PvP'de buraya yönlenir).
 func host_check_elimination() -> void:
 	if GameManager.is_game_over:
 		return
@@ -373,7 +337,7 @@ func host_check_elimination() -> void:
 	var lobby: Dictionary = nm.get("lobby_players")
 	var winner: int = PvpRulesScript.eliminated_winner(TeamsScript.by_peer, lobby.keys(), nm.get("_confirmed_dead_peers"))
 	if winner != -1:
-		var left: bool = false ## bir takımın bütün oyuncuları odadan ayrıldı (ölmedi): "left"
+		var left: bool = false
 		for t in 2:
 			var any_in_lobby: bool = false
 			for p in lobby.keys():
@@ -384,7 +348,6 @@ func host_check_elimination() -> void:
 		host_end_match(winner, "left" if left else "eliminated")
 
 
-## Host: maçı bitirir (eleme / K10 bossu / teslim / takım kopması). Herkese `_rpc_match_end`; tek oyunculu geliştirme kipinde yerelde uygular.
 func host_end_match(winner: int, reason: String) -> void:
 	if GameManager.is_game_over:
 		return
@@ -411,10 +374,9 @@ func _apply_match_end(winner: int, reason: String) -> void:
 	match_ended.emit(winner, reason)
 	var nm: Node = _nm()
 	if nm != null and nm.has_signal("game_over_synced"):
-		nm.game_over_synced.emit() ## oyun bitti ekranı + istatistik yayını (main.gd _on_game_over_synced) PvP başlığını winner_team'den okur
+		nm.game_over_synced.emit()
 
 
-## Host: K10 bossu (haritanın son bossu) öldü -> son vuruşu yapan takım kazanır (plan K1 b). Vuran bilinmezse çok öldüren takım, eşitse 0.
 func host_final_boss_killed(attacker_peer: int) -> void:
 	var winner: int
 	if attacker_peer > 0:
@@ -424,7 +386,6 @@ func host_final_boss_killed(attacker_peer: int) -> void:
 	host_end_match(winner, "boss")
 
 
-## Host: K5 bossu öldü -> son vuruşu yapan takım üç dakika güç kazanır (plan K8, saldırı hızı).
 func host_boss_defeated(attacker_peer: int) -> void:
 	if attacker_peer <= 0 or not GameModeScript.is_pvp():
 		return
@@ -451,14 +412,12 @@ func _apply_boss_buff(team: int) -> void:
 	boss_buff.emit(team, own)
 
 
-## ---------- Takım başına XP / seviye (plan K3): host iki takımın durumunu ayrı tutar, her takıma yalnız kendi durumunu yollar.
 func _ensure_xp_states() -> void:
 	if _xp_states.is_empty():
 		for t in 2:
 			_xp_states.append({"xp": 0.0, "needed": GameManager._xp_needed_for_level(1), "level": 1})
 
 
-## Host: `collector` takımının XP'sine ekler (NetworkManager.host_collect_xp PvP'de buraya yönlenir).
 func host_collect_xp(amount: float, collector: int) -> void:
 	if amount <= 0.0 or GameManager.is_game_over:
 		return
@@ -495,7 +454,6 @@ func _push_xp(t: int) -> void:
 			_nm().sync_team_xp.rpc_id(int(peer), float(st["xp"]), float(st["needed"]), int(st["level"]))
 
 
-## Host: bu peer'in takımının XP durumu [seviye, xp, gereken] (geri katılım anlık görüntüsü); PvP değilse boş.
 func xp_triplet_for(peer: int) -> Array:
 	if not GameModeScript.is_pvp() or _xp_states.is_empty():
 		return []
@@ -503,7 +461,6 @@ func xp_triplet_for(peer: int) -> Array:
 	return [int(st["level"]), float(st["xp"]), float(st["needed"])]
 
 
-## İki takımın en yüksek seviyesi (yaratık zorluk ölçeği takım seviyesine bakar: PvP'de ikisinin yükseği).
 static func top_team_level() -> int:
 	return maxi(int(team_levels[0]), int(team_levels[1]))
 

@@ -1,50 +1,30 @@
 extends Area2D
 
-## Yerdeki sandık. Kullanıcı isteği (2026-09-25): "elite sandıklar ve normal sandıklar olarak 2 ayrım oluştur - elitler
-## bosslardan ve güçlü yaratıklardan nadiren düşsün, normal sandıklar yaratıklardan rasgele düşsün" + "normal sandıklar tek
-## oyuncuya gider elit sandıklar ise paylaşılır". 2026-10-07: "elit sandıklardan sadece epik item çıkacak çünkü efsunları
-## kaldırmıştık" + "normal sandıklar sırayla oyunculara verilecek (alan kişi sıradaki değilse sandık grup penceresinden
-## sıradakinin barına gidecek), elit sandıklar herkese eşit dağıtılacak". Normal: SIRADAKİ oyuncuya
-## (NetworkManager.host_award_chest / next_chest_turn), açılınca parça kartı (chest_menu.gd). Elit: ölüler dahil HER oyuncuya bir
-## elit sandık (NetworkManager.host_award_elite_chest), açılınca epik eşya kartı (main.gd _show_elite_chest, chest_menu.gd
-## elit mod). Düşme kuralları enemy.gd _drop_chest'te.
-##
-## Görsel (2026-11-11, madde 557): kullanıcının yeni sandık çizimleri (chest_art.gd) - sıradan + elit, her biri kare 0 = KAPALI, kare 1 = AÇIK,
-## 0,8 dünya px/piksel. Yerdeki sandık KAPALI karede durur ve diğer yer objeleri gibi SÜZÜLÜR (kök zıplaması, gölgesi yerde standart drop_shadow.gd); toplanınca kısa sallanır, kapak açılır
-## (kare 1), kısa bir an açık kalıp söner. Kademe bandı (chest_tier) görünüşü değiştirmez, yalnız ödül/başlık içindir.
 
 const ChestArt := preload("res://scripts/chest_art.gd")
 const DropShadowScript := preload("res://scripts/drop_shadow.gd")
-## Sandığın tabanı kökün SHADOW_Y altında: ortalı sprite'ta taban (CHEST_ANCHOR_PX.y - kare/2) x TEXEL aşağıda.
 const SHADOW_Y := 8.0
 const SPRITE_Y := SHADOW_Y - (ChestArt.CHEST_ANCHOR_PX.y - ChestArt.FRAME_PX * 0.5) * ChestArt.TEXEL
-## Açılış: sallanma adımları (sanat px, yatay) -> kapak açılır -> OPEN_HOLD sn açık kalır -> söner.
 const SHAKE_OFFSETS := [-1.0, 1.0, -1.0, 1.0, 0.0]
 const SHAKE_STEP_TIME := 0.05
 const OPEN_HOLD := 0.25
 
-## "KADEME" bandı (0-5) - hangi dünya evresinden düştü (sandık menüsünün başlığı, bkz. chest_menu.gd CHEST_TITLES) + sandığın görünüşü.
 @export var chest_tier: int = 0:
 	set(val):
 		chest_tier = val
 		if is_inside_tree():
 			_update_visual()
-## Elit sandık (epik eşya, herkese). Ağ kopyası için broadcast_drop "elite_chest" türü bunu add_child'dan önce kurar.
 @export var is_elite: bool = false:
 	set(val):
 		is_elite = val
 		if is_inside_tree():
 			_update_visual()
 
-## Gece ışığının rengi (night_glow_catalog.gd "cp", madde 243): ışık sütununun rengi.
 var night_glow_color: Color:
 	get:
-		return Color(0.86, 0.64, 1.0) if is_elite else Color(1.0, 0.8, 0.45) ## elit: koyu mor gece zemininde sönük kalıyordu -> açık mor
+		return Color(0.86, 0.64, 1.0) if is_elite else Color(1.0, 0.8, 0.45)
 var bob_time: float = 0.0
 var sprite: Sprite2D = null
-## SÜZÜLME (2026-11-11, kullanıcı: "yere düşen sandıklar süzülmüyor, diğer eşyalar gibi süzülsün"): yerdeki sandık altın/yemek/mıknatıs ile AYNI
-## kök zıplamasıyla (sin(t*4)*3, konuma artımlı eklenir) yukarı-aşağı süzülür; gölge yerde kalır, sandık yükseldikçe daralır (drop_shadow.gd root_bob).
-## Faz sandık başına rastgele (yan yana düşen sandıklar aynı anda inip kalkmasın). Açılış sallanması sprite'ta, süzülme kökte: çakışmaz.
 const BOB_SPEED := 4.0
 const BOB_AMP := 3.0
 var _last_bob_offset: float = 0.0
@@ -56,14 +36,10 @@ func _ready() -> void:
 		sprite = get_node_or_null("Sprite2D")
 	bob_time = randf() * TAU
 	_update_visual()
-	## Gölge (2026-10-02, harita gölgeleriyle aynı "B" dili - bkz. drop_shadow.gd): yeni sandık çiziminin kendi gölgesi yok -> diğer yer
-	## objeleri gibi standart gölge; sprite dinlenme konumundayken (kapalı kare) ölçülür, açılışta sallanan sprite'a bağlı değildir.
-	## root_bob true: kök süzüldüğü için gölge yerde sabit kalır (bkz. food_drop.gd).
 	DropShadowScript.attach(self, sprite, true, 3, Rect2(), true)
-	_watch_shore.call_deferred() ## konum add_child'dan sonra atanıyor olabilir
+	_watch_shore.call_deferred()
 
 
-## Adada suya düşen sandık karaya çekilir (drop_shore_drift.gd; diğer eşyalar drop_attraction.gd place_on_ground'dan kaydolur).
 func _watch_shore() -> void:
 	preload("res://scripts/drop_shore_drift.gd").watch(self)
 
@@ -89,11 +65,6 @@ func _update_visual() -> void:
 
 
 var _is_opening: bool = false
-## ÇİFT AÇILIŞ DÜZELTMESİ (2026-10-12, kullanıcı: "arkadaşımla aynı elit sandığı aldık, 2 sandık açıldı"): sandığın iki giriş yolu vardı -
-## host'un kendi fiziksel teması (_on_body_entered, _is_opening'i işaretler) ve bir istemcinin RPC'si (request_drop_pickup ->
-## _open_for_player, "claimed" işaretler) - ikisi birbirinin işaretini görmüyordu. Host ile bir istemci aynı anda alınca ödül İKİ KEZ
-## dağıtılıyordu (elitte herkese 2 sandık). Artık ödül dağıtımı TEK kapıdan geçer: _open_for_player ilk çağrıda _awarded'ı kurar,
-## sonrakiler (temas ya da RPC, hangi sırayla gelirse gelsin) hiçbir şey yapmaz.
 var _awarded: bool = false
 
 func _on_body_entered(body: Node) -> void:
@@ -102,35 +73,21 @@ func _on_body_entered(body: Node) -> void:
 	if not (body.is_in_group("player") or body.is_in_group("remote_players")):
 		return
 
-	## Multiplayer: client tarafındaki görsel kopya → host'a sandık açma isteği gönder
 	if NetworkManager.is_multiplayer_active and get_meta("network_spawned", false):
-		# Client tarafındaki GÖRSEL KOPYA: sadece bu istemcinin KENDİ yerel
-		# oyuncusu tetiklesin (bkz. xp_orb.gd aynı notu).
 		if not body.is_in_group("player"):
 			return
 		var drop_id: int = int(get_meta("drop_network_id", 0))
 		if drop_id > 0:
-			## Verimlilik notu (derin multiplayer denetimi bulgusu) - bkz.
-			## gold_drop.gd aynı DÜZELTME notu: broadcast yerine host'a hedefli.
-			## Elit mi normal mi host'taki GERÇEK sandık bilir (aynı "chest" isteği).
 			NetworkManager.request_drop_pickup.rpc_id(NetworkManager._host_peer_id(), drop_id, "chest")
-			## Kritik cokme duzeltmesi: bkz. xp_orb.gd ayni notu.
 			NetworkManager.discard_visual_drop(drop_id)
 		queue_free()
 		return
 
 	_is_opening = true
 
-	# Disconnect body_entered to prevent multiple triggers
 	if body_entered.is_connected(_on_body_entered):
 		body_entered.disconnect(_on_body_entered)
 
-	## BUG DÜZELTMESİ (kullanıcı bildirimi: "diğer karakterler birşey
-	## toplayınca üstlerinde birikiyor ama yok olmuyor") - bkz. xp_orb.gd
-	## aynı notu: host'un GERÇEK sandığı bir uzak oyuncunun host'taki gerçek
-	## kuklasına fiziksel olarak değerse (RPC bir sebeple hiç gelmese bile)
-	## artık burada da doğrudan güvenlik ağı olarak, doğru sahibi için açılıyor.
-	## Çok oyunculuda ödül host'ta dağıtılır (bkz. _open_for_player).
 	if body.is_in_group("remote_players") or NetworkManager.is_multiplayer_active:
 		_open_for_player(body)
 	else:
@@ -138,13 +95,8 @@ func _on_body_entered(body: Node) -> void:
 		_open_chest_for(body)
 
 
-## Sandığı belirtilen oyuncu için açar (hem singleplayer hem multiplayer host). award_to_local=false: sadece açılış
-## animasyonu/sesi + drop temizliği, kuyruğa ekleme YAPMAZ (çok oyunculuda ödülü _open_for_player dağıttı).
 func _open_chest_for(_body: Node, award_to_local: bool = true) -> void:
 	_is_opening = true
-	## DÜZELTME (KRİTİK - oyunun export'ta hiç açılmamasının kök nedeni): eskiden burada projede OLMAYAN
-	## `res://assets/audio/yay_draw.mp3` yükleniyordu ve export'ta tüm zinciri çökertiyordu. Mevcut, ahşap bir darbe
-	## sesi (0.6 pitch ile kalın bir "gıcırtı").
 	var sfx: AudioStreamPlayer2D = AudioStreamPlayer2D.new()
 	sfx.stream = load("res://Sound FX Starter Pack Vol. 1/Motions and Impacts/Impact Redwood.wav") as AudioStream
 	sfx.pitch_scale = 0.6
@@ -153,8 +105,6 @@ func _open_chest_for(_body: Node, award_to_local: bool = true) -> void:
 	sfx.play()
 	sfx.finished.connect(sfx.queue_free)
 
-	## Dünyadaki kısa açılış: sallanma + kapak açılır (ödül ekranındaki uzun animasyonun ilk yarısı). Hareket koddan (madde 557):
-	## çizimde yalnız kapalı + açık kare var.
 	if sprite:
 		sprite.position.y = SPRITE_Y
 	var tw: Tween = create_tween()
@@ -170,9 +120,6 @@ func _open_chest_for(_body: Node, award_to_local: bool = true) -> void:
 	tw.tween_interval(OPEN_HOLD)
 	tw.tween_property(self, "modulate:a", 0.0, 0.18)
 
-	## Sandık seçim ekranı ANINDA açılmaz - kullanıcı isteği: "biriken sandıklar seviye atlayınca otomatik açılsın":
-	## kuyruğa eklenir (normal: GameManager.pending_chest_tiers, elit: pending_elite_chests), main.gd
-	## _try_open_next_pending_chest takım seviye atlayınca sırayla açar.
 	tw.tween_callback(func() -> void:
 		if award_to_local:
 			if is_elite:
@@ -187,17 +134,6 @@ func _open_chest_for(_body: Node, award_to_local: bool = true) -> void:
 	)
 
 
-## Multiplayer: host tarafında, sandığı GERÇEKTEN toplayan oyuncu için açar. Normal sandık SIRADAKİ oyuncuya gider (toplayan
-## sıradaki değilse sandık ona uçar - 2026-10-07, NetworkManager.host_award_chest); elit sandık ölüler dahil (madde 840) HER oyuncuya birer tane
-## (2026-09-25, NetworkManager.host_award_elite_chest). Tek oyunculu (multiplayer kapalı) akışta toplayan alır.
-## Kullanıcı isteği (2026-10-02, yeni eşya sistemiyle birlikte): "oyunda yere düşen sandıklardan 90-150 civarı altın
-## çıkmasını ve bu altınların oyuncularla paylaşılmasını istiyorum (herkese aynı miktar gönderilir oyuncu başına bu miktar
-## %10 azalır)". Yetkili taraf (host / tek oyunculu) bir kez çeker; her katılımcı AYNI payı alır: miktar x (1 - %10 x
-## (oyuncu sayısı - 1)). Sadece NORMAL yer sandıkları verir (elit sandık vermez - kullanıcı isteği, aynı gün).
-## Aynı gün düzeltme ("sandık açılırken kart çıkar çıkmaz ordan gitmesini istiyorum altın barına"): bu yerden SANDIK alan
-## oyuncunun payı sandıkla birlikte bekler (GameManager.add_pending_chest_gold), sandık ekranında kart inince karttan
-## panele uçar. Sandık almayan takım arkadaşlarının payı (normal sandık tek kişiye gider) boss altını gibi sandığın
-## yerinden dünyada KENDİ karakterlerine uçar ve doğrudan eklenir (grant_personal_gold + _rpc_gold_share_fx).
 const CHEST_GOLD_MIN := 90
 const CHEST_GOLD_MAX := 150
 const CHEST_GOLD_CUT_PER_PLAYER := 0.10
@@ -207,9 +143,7 @@ static func chest_gold_share(amount: int, players: int) -> int:
 	return maxi(1, int(round(float(amount) * maxf(0.1, 1.0 - CHEST_GOLD_CUT_PER_PLAYER * float(maxi(1, players) - 1)))))
 
 
-## chest_receivers: bu yerden sandık alan peer id'leri (normal: toplayan/kazanan, elit: herkes). Tek oyunculuda yok sayılır.
 func _award_chest_gold(chest_receivers: Array) -> void:
-	## Kullanıcı isteği (2026-10-02): "elit sandıklardan altın çıkmasını istemiyorum" - sadece normal yer sandıkları.
 	if is_elite or get_meta("gold_awarded", false):
 		return
 	set_meta("gold_awarded", true)
@@ -217,7 +151,7 @@ func _award_chest_gold(chest_receivers: Array) -> void:
 	if not NetworkManager.is_multiplayer_active:
 		GameManager.add_pending_chest_gold(is_elite, chest_gold_share(amount, 1))
 		return
-	var participants: Array = NetworkManager.get_reward_participants(int(chest_receivers[0]) if not chest_receivers.is_empty() else 0, true) ## 2v2: yalnız alanın takımı bölüşür (madde 617); ölüler de pay alır (madde 840)
+	var participants: Array = NetworkManager.get_reward_participants(int(chest_receivers[0]) if not chest_receivers.is_empty() else 0, true)
 	if participants.is_empty():
 		return
 	var share: int = chest_gold_share(amount, participants.size())
@@ -251,7 +185,6 @@ func _open_for_player(player_node: Node) -> void:
 			return
 		queue_free()
 		return
-	## Toplayanın peer id'si: host'un kendi oyuncusuysa host'un id'si, uzak kuklaysa onun peer_id'si.
 	var picker_id: int = 0
 	var picker_is_local: bool = player_node != null and is_instance_valid(player_node) and player_node.is_in_group("player")
 	if player_node and is_instance_valid(player_node):
@@ -261,18 +194,15 @@ func _open_for_player(player_node: Node) -> void:
 			picker_id = int(player_node.peer_id)
 	if is_elite:
 		if NetworkManager.host_award_elite_chest(picker_id) == 0 and picker_is_local:
-			GameManager.add_pending_elite_chest() ## katılımcı yok (herkes ölü): sandık boşa gitmesin
+			GameManager.add_pending_elite_chest()
 	else:
 		var winner_id: int = NetworkManager.host_award_chest(chest_tier, picker_id)
 		if winner_id == 0 and picker_is_local:
-			## Katılımcı listesi boş (ör. herkes ölü): yine de host'un yerel oyuncusuna ver, sandık boşa gitmesin.
 			GameManager.add_pending_chest(chest_tier)
 		_award_chest_gold([winner_id])
 	if picker_is_local:
-		## Toplayan host'un kendisiyse açılış animasyonu/sesi oynasın (ödül yukarıda dağıtıldı).
 		_open_chest_for(player_node, false)
 		return
-	## Toplayan uzak bir client (ya da bulunamadı): host'ta animasyon yok, sandık hemen kalkar.
 	var drop_id2: int = int(get_meta("drop_network_id", 0))
 	if drop_id2 > 0:
 		NetworkManager.remove_drop.rpc(drop_id2)

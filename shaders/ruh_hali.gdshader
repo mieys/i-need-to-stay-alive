@@ -1,14 +1,8 @@
 shader_type canvas_item;
 render_mode unshaded;
 
-// RUH HÂLİ (madde 438/439, 2026-11-07): level/sandık menüsündeki oyuncu dünyada değilmiş gibi MAVİ RUH olarak görünür.
-// Kullanıcının seçtiği prototip "A - Hayalet" (tools/proto_20261107/ruh_hali/ruh_proto_fx.gd style 0): karakterin o anki
-// karesinin kopyası (scripts/limbo_fx.gd) çizilir - her piksel kendi çiziminden parlak camgöbeğine döner (detay korunur),
-// yarı saydam, bacaklar aşağı doğru 4 basamakta silinir (hayalet kuyruğu), dışta 1 texel soluk hale. Dither/bulanıklık yok.
-// Süzülme ve gölgenin gizlenmesi limbo_fx.gd'de.
-
-uniform vec4 region = vec4(0.0, 0.0, 1.0, 1.0); // karenin atlastaki UV dikdörtgeni (komşu kareden örnek almasın)
-uniform vec2 body_y = vec2(0.0, 1.0);           // karedeki opak gövdenin üst/alt UV y'si (kuyruk gövde boyuna göre)
+uniform vec4 region = vec4(0.0, 0.0, 1.0, 1.0);
+uniform vec2 body_y = vec2(0.0, 1.0);
 
 bool inr(vec2 uv) {
 	return uv.x >= region.x && uv.y >= region.y && uv.x < region.x + region.z && uv.y < region.y + region.w;

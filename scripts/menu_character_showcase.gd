@@ -1,8 +1,5 @@
 extends PanelContainer
 
-## Seçili karakterin vitrini (tek/çok oyunculu ekranların ORTAK bileşeni): isim + küçük piksel "sahne" (sıcak gökyüzü,
-## uzak tepeler, çiçekli çimen tümseği - tools/gen_menu_kit.py stage()) üstünde karakterin idle animasyonu, tam sayı
-## ölçekte (büyük sahne 6x, küçük 4x) + 2x2 temel istatistik kutusu. Ekran, get_content() ile panelin altına kendi öğelerini (ör. BAŞLA) ekleyebilir.
 
 const PreviewScript: GDScript = preload("res://scripts/menu_character_preview.gd")
 
@@ -14,7 +11,6 @@ var _stats_grid: Control
 var _stage_def: Dictionary
 
 
-## big=true: tek oyunculu sağ sütun (336x420 sahne, 6x); false: lobi sağ sütunu (336x186, 4x).
 func build(big: bool) -> void:
 	_stage_def = MenuKit.STAGE_BIG if big else MenuKit.STAGE_SMALL
 	add_theme_stylebox_override("panel", MenuKit.style("panel_tight"))
@@ -36,7 +32,6 @@ func build(big: bool) -> void:
 	_preview = PreviewScript.new()
 	_stage.add_child(_preview)
 	MenuKit.place(_preview, Vector2.ZERO, _stage_def["size"])
-	## Temel istatistikler (karakter başına - bkz. Characters.BASE_STATS; show_character günceller).
 	_stats_grid = MenuKit.make_stats_grid()
 	_content.add_child(_stats_grid)
 

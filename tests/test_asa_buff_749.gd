@@ -97,7 +97,7 @@ func test_real_arcane_opens_rift_on_third_hit() -> void:
 	_cleanup()
 
 
-## Gerçek Buz Asası isabeti (on_hit -> _generic_hit): ilk isabet yavaşlatır ve yaratığı yalnız buz mavisine boyar.
+## Gerçek Buz Asası patlaması (madde 914): alandaki yaratığı yavaşlatır ve yalnız buz mavisine boyar.
 func test_real_buz_hit_tints_slime() -> void:
 	var prev_scene: Node = get_tree().current_scene
 	get_tree().current_scene = self
@@ -116,13 +116,13 @@ func test_real_buz_hit_tints_slime() -> void:
 	p.global_position = Vector2(5000.0, 5000.0)
 	assert(p.buy_weapon_copy("buz_asasi", 1))
 	var beh: Node = p.owned_weapon_nodes[0].get("enchant_behavior")
-	assert(beh != null and bool(beh.call("flag", "slow_chill")), "Kırık Buz: slow_chill açık")
+	assert(beh != null and is_equal_approx(float(beh.call("f", "blast_slow")), 0.3), "Kırağı Patlaması: %30 yavaşlatma")
 	var e: Node2D = (load("res://scenes/creatures/enemy_slime1.tscn") as PackedScene).instantiate()
 	add_child(e)
 	_made.append(e)
 	e.global_position = Vector2(4000.0, 4000.0)
 	await get_tree().physics_frame
-	beh.call("on_hit", e, 1.0, true, null)
+	beh.call("_blast", e.global_position) ## madde 914: isabet patlaması yavaşlatır + mavi ton (chill)
 	assert(bool(e.call("_frost_chill_active")), "ilk isabet: buz mavisi ton düğümü")
 	var target: CanvasItem = e.get("anim_sprite") if e.get("anim_sprite") != null else e.get("frame_sprite")
 	var want: Color = e.get_script().get_script_constant_map()["FROST_SLOW_TINT_COLOR"]
@@ -153,9 +153,9 @@ func test_echo_pop_sheet_follows_radius_upgrade() -> void:
 
 func test_buff_numbers() -> void:
 	var zeh: Dictionary = (WeaponTraitsScript.DEFS["sicrayan_zehir"] as Dictionary)["base"]["set"]
-	assert(is_equal_approx(float(zeh["poison_dps"]), 0.10), "Zehir yükü saldırı gücünün %10'u")
+	assert(is_equal_approx(float(zeh["poison_dps"]), 0.50) and is_equal_approx(float(zeh["poison_cap"]), 1.0), "Zehir saniyede saldırı gücünün %50'si, yığılmaz (2026-12-02)")
 	var buz: Dictionary = (WeaponTraitsScript.DEFS["kirik_buz"] as Dictionary)["base"]["set"]
-	assert(bool(buz["slow_chill"]), "Buz yavaşlatması mavi ton açar")
+	assert(is_equal_approx(float(buz["blast_slow"]), 0.3), "Buz patlaması %30 yavaşlatır (mavi ton chill ile)")
 	for pair in [["res://scenes/weapon_arcane.tscn", 1.4], ["res://scenes/weapon_tuftuf.tscn", 1.3]]:
 		var w: Node = (load(pair[0]) as PackedScene).instantiate()
 		var real: float = float(w.get("fire_rate")) / GameManager.WEAPON_ATTACK_SPEED_MULT

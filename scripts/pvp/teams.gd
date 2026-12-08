@@ -1,16 +1,10 @@
 extends RefCounted
 
-## TAKIMLAR (PvPvE, madde 607): peer id -> takım (0 / 1). Host yetkili: lobi değiştikçe yeni gelen oyuncu az kişili takıma girer, var olanların
-## takımı kendiliğinden değişmez (pvp_net.gd yayınlar); oyuncu seçim ekranında istediği takıma geçebilir (`try_move`, madde 608).
-## Co-op'ta (ya da PvP kapalıyken) herkes 0. takımdadır: müttefik soruları bugünkü cevabı verir.
-## TEK OYUNCULU + MOD=pvp (geliştirme): yerel oyuncu 0. takım.
 
 const GameModeScript := preload("res://scripts/pvp/game_mode.gd")
 
 const TEAM_COUNT := 2
-## Takım adları (kamp sancağı / bildirim). Renkler hud_theme.gd TEAM_* rollerinde.
 const NAMES: Array[String] = ["Mavi", "Kızıl"]
-## Seçim ekranı takım başlıkları (büyük harf: Türkçe İ yüzünden to_upper() kullanılmaz).
 const TITLES: Array[String] = ["MAVİ TAKIM", "KIZIL TAKIM"]
 
 static var by_peer: Dictionary = {}
@@ -49,8 +43,6 @@ static func members(team: int) -> Array:
 	return out
 
 
-## Saf kural (test edilir): var olan atamalar korunur, artık olmayan eşler düşer, yeni eş az kişili takıma (eşitse 0'a) girer.
-## Sıra: peers listesinin sırası (lobi = katılma sırası) -> host 0, ikinci gelen 1, üçüncü 0, dördüncü 1.
 static func balanced_assign(current: Dictionary, peers: Array) -> Dictionary:
 	var out: Dictionary = {}
 	var counts: Array[int] = [0, 0]
@@ -70,7 +62,6 @@ static func balanced_assign(current: Dictionary, peers: Array) -> Dictionary:
 	return out
 
 
-## Bir takımın alabileceği en çok oyuncu: odanın yarısı (yukarı yuvarlanır). 8 kişilik odada 4, 4 kişilikte 2.
 static func team_capacity(room_max: int) -> int:
 	return maxi(1, ceili(float(room_max) / float(TEAM_COUNT)))
 
@@ -83,8 +74,6 @@ static func count_in(assign: Dictionary, team: int) -> int:
 	return n
 
 
-## Saf kural (test edilir): oyuncu kendi isteğiyle takım değiştirir. Geçersiz takım, zaten orada olmak, odada olmayan eş ya da dolu hedef takım
-## = değişmez. Dönen sözlük hep `balanced_assign` çıktısıdır (yeni gelenler de yerleşmiş olur), böylece çağıran tek sözlüğü uygular.
 static func try_move(current: Dictionary, peers: Array, peer: int, team: int, capacity: int) -> Dictionary:
 	var out: Dictionary = balanced_assign(current, peers)
 	if not out.has(peer) or team < 0 or team >= TEAM_COUNT or int(out[peer]) == team:
@@ -95,8 +84,6 @@ static func try_move(current: Dictionary, peers: Array, peer: int, team: int, ca
 	return out
 
 
-## Başlatma kuralı: PvP'de iki takımda da en az bir oyuncu olmalı (serbest takım seçimiyle herkes aynı takıma geçebilir; boş takımın üssü
-## ve rakibi olmazdı). Boş string = başlatılabilir. Saf: atamayı ve mod bilgisini dışarıdan alır.
 static func start_block_reason(pvp: bool, assign: Dictionary, peers: Array) -> String:
 	if not pvp or peers.size() < 2:
 		return ""
@@ -108,7 +95,6 @@ static func start_block_reason(pvp: bool, assign: Dictionary, peers: Array) -> S
 	return ""
 
 
-## Seçim ekranı / host başlat düğmesi için kısayol: odanın güncel oyuncuları + takımlarıyla `start_block_reason`.
 static func lobby_start_block() -> String:
 	var loop: MainLoop = Engine.get_main_loop()
 	if not (loop is SceneTree):

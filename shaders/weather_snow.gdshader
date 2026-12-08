@@ -1,15 +1,7 @@
 shader_type canvas_item;
 
-// KAR YAĞIŞI (Ayaz Dağı, 2026-11-12; scripts/weather_snow.gd görünüm alanını kaplayan TEK dikdörtgen çizer). Taneler DÜNYA pikselinde (kamera
-// yürüyünce kar dünyada kalır, ekrana yapışmaz), dither yok, her tane tam piksel:
-//  - 3 derinlik katmanı: uzak (1 px, yavaş, soluk mavi-beyaz), orta (1 px, beyaz), yakın (artı biçimli 5 px ya da 2x2, hızlı);
-//  - her tane kendi evresinde yana salınır, alan rüzgâr yönünde hafif kayar;
-//  - sayı yogunluk ile ölçeklenir (0 = hiç; açık havada weather_snow.gd çok seyrek bir "serpinti" verir).
-// Alan dünyada kayarak düşer: örnekleme noktası zamanla yukarı kayar -> hücredeki tane aşağı iner (durum tutulmaz, CPU işi yok).
-
 uniform float yogunluk : hint_range(0.0, 1.6) = 0.0;
-uniform float ruzgar : hint_range(-1.0, 1.0) = 0.25;      // yatay kayma / düşüş oranı (işaret = rüzgâr yönü)
-// Zemin de kar (#c5dadd): taneler saf beyaza yakın ve opak olmalı, yoksa karın üstünde kaybolur (ilk deneme 0.55-0.92 soluktu).
+uniform float ruzgar : hint_range(-1.0, 1.0) = 0.25;
 uniform vec4 yakin_renk : source_color = vec4(1.0, 1.0, 1.0, 1.0);
 uniform vec4 orta_renk : source_color = vec4(1.0, 1.0, 1.0, 0.92);
 uniform vec4 uzak_renk : source_color = vec4(0.94, 0.97, 1.0, 0.78);
@@ -22,7 +14,6 @@ float ws_hash(vec2 p) {
 	return fract((p3.x + p3.y) * p3.z);
 }
 
-// S hücre boyu, v düşüş hızı (px/sn), d taban yoğunluk, boy 0 = 1 px, 1 = artı (merkez + 4 kol yarı), 2 = 2x2
 float ws_katman(vec2 px, float S, float v, float d, int boy, float t, float tohum) {
 	vec2 q = px - floor(vec2(ruzgar * v * t, v * t));
 	vec2 c = floor(q / S);

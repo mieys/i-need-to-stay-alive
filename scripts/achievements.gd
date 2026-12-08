@@ -1,14 +1,5 @@
 extends RefCounted
 
-## YEREL BAŞARIMLAR (kullanıcı isteği 2026-10-05, öneri 3: "koşu sonu istatistik + rekor + başarım").
-## Bilerek yerel: Epic'in HAchievements eklentisi proje autoload'unda duruyor ama başarımlar Epic geliştirici portalında
-## ayrıca tanımlanmadan çalışmaz; burada hepsi tek tablo, değerlendirme saf fonksiyon (disk yok -> birim testi kolay).
-##
-## Her başarım "ctx[key] >= min" - tek kural, yeni başarım eklemek = tabloya bir satır. ctx'i run_records.gd kurar:
-##   tier / time (sn) / kills / layer       -> BU koşunun değerleri
-##   victory / victory_solo / victory_coop  -> bu koşu zaferle mi bitti (0/1)
-##   victory_chars                          -> zafer kazanılan FARKLI karakter sayısı (kalıcı)
-##   runs_total / total_kills               -> tüm koşuların toplamı (kalıcı)
 
 const DEFS: Array[Dictionary] = [
 	{"id": "tier_5", "name": "Ayakta Kal", "desc": "V. Kademe'ye ulaş.", "key": "tier", "min": 5},
@@ -29,7 +20,6 @@ const DEFS: Array[Dictionary] = [
 ]
 
 
-## `ctx`i sağlayan ve `already`de (id -> zaman damgası) olmayan başarımların id'leri, tablo sırasıyla.
 static func evaluate(ctx: Dictionary, already: Dictionary) -> Array:
 	var out: Array = []
 	for d: Dictionary in DEFS:

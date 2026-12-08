@@ -1,41 +1,25 @@
 extends Node2D
 
-## Yaratık aday sorgusu (yeni yolda C++ ızgarası, eski yolda tüm "enemies" grubu; süzgeçler çağıranda aynen kalır).
 const EnemyQueryScript := preload("res://scripts/enemy_world/enemy_query.gd")
 
-## Vampir Çocuk'un R yeteneği (Kan Yarasaları): karakterin çevresinde dolaşan 6 küçük yarasa. Açıkken
-## menzildeki yaratıklara tek tek fırlayıp vurur (saldırı gücünün %60'ı), sonra karaktere geri döner
-## (her dönüşte saldırı gücünün %5'i kadar can yeniler). Hız saldırı hızına göre artar.
-##
-## İKİ MOD, TEK ÇİZİM (bkz. CLAUDE.md "yeni yetenek eklerken eskisi kalıyor"):
-##  - authoritative=true  : SADECE yeteneği kullanan oyuncunun kendi istemcisinde. Hedef seçer, hareket
-##                          ettirir; vuruş/dönüş olaylarını caster'a (player.gd vampir_bat_hit/
-##                          vampir_bat_returned) bildirir - hasar/can orada işlenir.
-##  - authoritative=false : diğer istemcilerdeki kozmetik kopya. Hiçbir oyun mantığı yok; main.gd'nin
-##                          yayınladığı 6 konumu (apply_net_positions) yumuşakça takip eder.
-## Çizim (_draw) iki modda AYNI koddur, yani caster'ın gördüğüyle diğerlerinin gördüğü yapısal olarak aynı.
 
 const VampirMath := preload("res://scripts/vampir_math.gd")
 
 enum BatState { HOME, OUT, BACK }
 
-const HIDDEN := Vector2(-99999.0, -99999.0) ## ağ paketinde "bu yarasa gizli" işareti
+const HIDDEN := Vector2(-99999.0, -99999.0)
 const HIT_DISTANCE := 20.0
 const HOME_ARRIVE_DISTANCE := 16.0
 const RELAUNCH_DELAY := 0.35
 const HOME_FOLLOW_RATE := 14.0
 const NET_FOLLOW_RATE := 22.0
-## Yarasa sprite'ı 16 sanat pikseli. Kullanıcı isteği (2026-09-21): önce "%60 küçült" (1.8 -> 0.72), sonra "çok küçüldü,
-## küçültmeyi %40'a düşürelim" = eski boyutun %60'ı kalır: 1.8 x 0.6 = 1.08.
 const DRAW_TEXEL := 1.08
 const FRAME_SEQUENCE := [0, 1, 2, 1]
 
 var authoritative: bool = false
 var caster: Node2D = null
 var launch_radius: float = 260.0
-var bat_speed: float = 152.0 ## caster her karede saldırı hızına göre günceller (player.gd VAMPIR_R_BASE_BAT_SPEED)
-## Yarasa sayısı (2026-09-28: taban 3, "Büyüyen Sürü" evrimiyle 5) - yetkili kopyada caster eklemeden ÖNCE verir (bkz. player.gd
-## _vampir_bat_count); kozmetik kopya sayıyı ağdan gelen konum dizisinin uzunluğundan alır (apply_net_positions).
+var bat_speed: float = 152.0
 var bat_count: int = VampirMath.BAT_COUNT
 var retiring: bool = false
 
@@ -59,7 +43,6 @@ func _ready() -> void:
 	set_bat_count(bat_count)
 
 
-## Yarasa sayısını ayarlar (sürü açıkken evrim alınırsa yeni yarasalar karakterin yanından katılır; azalma olmaz).
 func set_bat_count(n: int) -> void:
 	bat_count = maxi(n, _pos.size())
 	var start: Vector2 = caster.global_position if is_instance_valid(caster) else Vector2.ZERO
@@ -67,7 +50,7 @@ func set_bat_count(n: int) -> void:
 		var i: int = _pos.size()
 		_pos.append(start)
 		_state.append(BatState.HOME)
-		_delay.append(0.15 + 0.12 * float(i)) ## sırayla fırlasınlar
+		_delay.append(0.15 + 0.12 * float(i))
 		_active.append(true)
 		_targets.append(null)
 		_net_pos.append(start)
@@ -97,7 +80,6 @@ func unretire() -> void:
 				_pos[i] = caster.global_position
 
 
-## Ağ paketi: her yarasa için dünya konumu (HIDDEN = gizli). main.gd bunu ~20Hz yayınlar.
 func get_net_positions() -> PackedVector2Array:
 	var out := PackedVector2Array()
 	for i in range(_pos.size()):
@@ -106,7 +88,6 @@ func get_net_positions() -> PackedVector2Array:
 
 
 func apply_net_positions(arr: PackedVector2Array) -> void:
-	## Kasterin yarasa sayısı (evrimle 3 -> 5) dizinin uzunluğundan - eksik yuvalar ilk konumlarıyla eklenir.
 	if arr.size() > _pos.size():
 		var first: Vector2 = arr[0] if arr.size() > 0 else Vector2.ZERO
 		while _pos.size() < arr.size():
@@ -160,7 +141,7 @@ func _simulate(delta: float) -> void:
 						_targets[i] = t
 						_state[i] = BatState.OUT
 					else:
-						_delay[i] = 0.2 ## hedef yok - kısa süre sonra tekrar bak
+						_delay[i] = 0.2
 			BatState.OUT:
 				any_flying = true
 				var tgt: Variant = _targets[i]
@@ -195,7 +176,6 @@ func _simulate(delta: float) -> void:
 			queue_free()
 
 
-## Menzildeki, henüz başka bir yarasanın hedeflemediği en yakın yaratık; hepsi hedeflenmişse en yakını.
 func _pick_target(caster_pos: Vector2, self_index: int) -> Node2D:
 	var claimed: Array = []
 	for j in range(_targets.size()):

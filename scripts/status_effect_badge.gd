@@ -1,27 +1,9 @@
 extends Control
-const Loc := preload("res://scripts/localization.gd") ## dil desteği: Loc.t / Loc.pct (madde 446)
+const Loc := preload("res://scripts/localization.gd")
 
-## Buff/debuff durum satırındaki (hud.gd StatusBar) TEK bir rozet - kullanıcı isteği (2026-09-22): "buffların
-## sağladığı etkiler, kalan süresi ve stackle alakalı herşey (skiller v.b)... tıpkı loldeki gibi." Kalan süre
-## rozetin ALTINDA (dışında, ikonun üstünü kapatmadan) bir sayı olarak gösterilir.
-##
-## DÜZELTME (kullanıcı bildirimi 2026-09-22: "fareyi götürünce bişey açıklamıyor") - kök neden: kendisi DAHİL
-## tüm düğümler MOUSE_FILTER_IGNORE'du (skill bar'ın altındaki oyun tıklamalarını engellemesin diye), yani
-## mouse_entered/exited HİÇ tetiklenmiyordu. Artık KÖK Control MOUSE_FILTER_STOP (skill_icon.gd'nin ikon
-## tooltip'iyle AYNI desen), çocuklar IGNORE kalmaya devam ediyor.
-##
-## DÜZELTME (kullanıcı bildirimi: "altlarındaki yeşil dolma barı olmasın onun yerine altlarında süre geri
-## sayımı olsun") - ilk sürümde ikonun İÇİNDE, alt kenarda soldan sağa dolan bir ColorRect ("Fill") vardı;
-## tamamen kaldırıldı. TimeLabel artık Panel'in DIŞINDA, altında ayrı bir şerit (bkz. status_effect_badge.tscn
-## - kök Control artık 30x42, üst 30x30 Panel, alt 12px TimeLabel şeridi).
 
 const WIDTH := 30.0
 const HEIGHT := 42.0
-## Kullanıcı isteği (2026-09-22, referans görsel: kılıç/kalkan/iksir ikonları): "gelen stat neyle ilgiliyse
-## o tarz görünsün" - eski tek harfli (G/H/İ/Y/K) kısaltmalar kaldırıldı, her "kind" kendi gerçek siluetiyle
-## gösteriliyor (bkz. tools/gen_status_effect_icons.py -> assets/ui/status/<kind>.png). Yeni bir efekt
-## eklemek istersen (bkz. player.gd get_status_effects) o üreticiye yeni bir ikon fonksiyonu + burada tek
-## satır yeter.
 const ICON_DIR := "res://assets/ui/status/"
 static var _icon_cache: Dictionary = {}
 
@@ -32,7 +14,6 @@ static func _icon_for(kind: String) -> Texture2D:
 	var tex: Texture2D = load(ICON_DIR + kind + ".png") as Texture2D
 	_icon_cache[kind] = tex
 	return tex
-## Tooltip başlığı/açıklaması - kind -> [başlık, açıklama]. GLYPHS'e yeni bir satır eklerken buraya da ekle.
 const INFO := {
 	"talon_stack": ["Güç (Talon Pasifi)", "Yetenek kullandıkça yığılan güç: her yük +%5 saldırı gücü, +%4 hasar azaltma verir (en fazla 5 yük). Yeni bir kullanım olmazsa yükler zamanla azalır."],
 	"speed": ["Hız Artışı", "Geçici hareket hızı bonusu."],
@@ -41,7 +22,6 @@ const INFO := {
 	"shield_slow": ["Mana Kalkanı Yenilemesi Yavaş", "Bir yetenek kullandın - mana kalkanı yenilenme hızın 5 saniyeliğine %20 düştü."],
 	"burn": ["Yanma", "Bir İblis'in ateş topu seni tutuşturdu - 3 saniye boyunca yanarak hasar alırsın."],
 	"bleed": ["Kanama", "Bir yarasa seni ısırdı - 4 saniye boyunca saniyede 5 hasar alırsın."],
-	## madde 682 (Zehirli Gonca / Medusa)
 	"poison": ["Zehir", "Zehirli bir bitki ya da yılan ısırdı - 4 saniye boyunca zehir hasarı alırsın."],
 	"petrify": ["Taşlaşma", "Medusa'nın bakışına doğru yürüdün - taş kesildin, 2 saniye hiçbir şey yapamazsın. Taşken yılanları sana iki kat vurur."],
 	"stone_slow": ["Taş Ağırlığı", "Medusa'nın bakışı bacaklarını taşa çevirdi - 2 saniye %30 yavaşsın."],
@@ -49,17 +29,13 @@ const INFO := {
 	"golem": ["Elemental Golem", "Golem formundasın: aldığın hasar %40 azalır ve yeteneklerin mana kalkanı harcamaz."],
 	"time_frozen": ["Zaman Durdu", "Güvenli alandasın (demirci veya seyyar satıcının koruması): can ve mana kalkanı yenilenmez; yetenek, ruhani yetenek ve eşya bekleme süreleri ilerlemez; pasif yetenekler, evcil hayvanın ve totemler çalışmaz. Alandan çıkınca her şey kaldığı yerden devam eder."],
 	"slime_buyu": ["Minik Cadı Büyüsü", "Evcil hayvanının büyüsü: canın, hasarın, boyun ve menzilin %15 arttı. Menzilin ince pembe çizgiyle görünür."],
+	"golge_ikizi": ["Gölge İkizi", "Kopyan sahada: yaratıkların dikkatini çeker, yok olunca etrafa bıçak saçar ve yaratıkları korkutur."],
 	"hayalet_ortu": ["Hayalet Örtüsü", "Hayaletin bedeniyle üstünü kapladı: görünmez ve dokunulmazsın, yaratıkların içinden geçebilirsin."],
 	"kalkan_bagi": ["Kalkan Bağı", "Arkadaşınla mana kalkanınız birbirine bağlı - hasar/bedel/artış %50-%50 paylaşılıyor, ikinizin de mana kalkanı daha hızlı yenileniyor."],
-	## Ayaz Dağı (madde 709, kis_soguk.gd): sayılar CHILL_SLOW / FREEZE_SLOW / FREEZE_AT ile aynı tutulmalı.
 	"cold": ["Üşüme", "Ateşten uzaktasın: yavaş yavaş üşüyüp %10'a kadar yavaşlarsın. Alttaki sayı donmaya kalan süre - bir meşale, mangal, kamp ateşi ya da sıcak kaynağın yanında birkaç saniyede ısınırsın."],
 	"freeze": ["Donma", "Çok uzun süre soğukta kaldın ve donmaya başladın: %30'a kadar yavaşlarsın. Hemen bir ateşin ya da sıcak kaynağın yanına git."],
-	## Altın Kumlar kum fırtınası (madde 718, kum_firtinasi.gd): sayı SLOW ile aynı tutulmalı.
 	"sandstorm": ["Kum Fırtınası", "Çölde kum fırtınası esiyor: açık havada %20'ye kadar yavaşlarsın. Fırtına dinince hızın geri gelir."],
-	## Kara Bataklık batma (bataklik_tehlike.gd): sayılar SINK_DELAY / PULL_TIME ile aynı tutulmalı.
 	"sink": ["Çamura Gömüldün", "Bataklık suyunda 1,5 saniye kıpırdamadan durdun, ayakların çamura gömüldü. Yürümeye kalkınca 0,6 saniye yerinden kıpırdayamazsın. Suda hareket etmeye devam et."],
-	## Madde 725 (2026-11-16): rozeti olmayan etkiler, ikonlar Cozy Status Icons. Sayılar player.gd ile aynı tutulmalı:
-	## wade WADE_MOVE_MULT, item_regen ITEM_VITAMIN_WINDOW, gunes ITEM_GUNES_HEAL/_TIME, light_guard ITEM_LIGHT_GUARD_*, urkek ITEM_URKEK_*.
 	"stun": ["Sersemleme", "Sersemledin: yürüyemez, yetenek kullanamaz ve ateş edemezsin. Alttaki sayı kalan süre."],
 	"slow": ["Yavaşlama", "Bir buz saldırısı ya da rakibin yeteneği seni yavaşlattı. Alttaki sayı kalan süre."],
 	"wade": ["Sığ Su", "Suyun içinde yürüyorsun: %25 yavaşsın. Karaya çıkınca hızın geri gelir."],
@@ -101,12 +77,8 @@ func _exit_tree() -> void:
 	_hide_tooltip()
 
 
-## def: player.gd get_status_effects()'in tek bir girişi (bkz. orada).
 func apply(def: Dictionary) -> void:
 	_def = def
-	## Kullanıcı isteği: "Savaş Şevki"nin biriken yığını ikon olarak yeteneğin KENDİ gerçek ikonunu
-	## kullanmalı - "icon_path" varsa assets/ui/status/<kind>.png setinin YERİNE doğrudan o dosya yüklenir
-	## (bkz. player.gd get_status_effects, spiritual_skills.gd DEFS "icon" alanları).
 	var icon_path: String = str(def.get("icon_path", ""))
 	icon.texture = (load(icon_path) as Texture2D) if not icon_path.is_empty() else _icon_for(str(def.get("kind", "")))
 	var stacks: int = int(def.get("stacks", 0))
@@ -122,11 +94,6 @@ func apply(def: Dictionary) -> void:
 		_refresh_tooltip_text()
 
 
-## DÜZELTME (kullanıcı bildirimi 2026-09-23: "Skill açıklama penceresi (buff debuff dahil) fontlar çok ufak
-## çok zor okunuyor ve oyunun arayüz temasıyla çok uyumsuz") - skill_icon.gd'nin tooltip'iyle AYNI kök neden
-## ve AYNI düzeltme (bkz. o dosyadaki BİREBİR AYNI not): düz siyah StyleBoxFlat -> UIKit.panel_style
-## ("window_tight") (ana ekranlarla AYNI ahşap çerçeve), 14-16px -> UIKit.FS_BODY (m5x7'nin standart 32px
-## ölçeği) + UIKit renk paleti.
 func _on_mouse_entered() -> void:
 	_hide_tooltip()
 	var layer: Node = _find_canvas_layer()

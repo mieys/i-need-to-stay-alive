@@ -1,18 +1,14 @@
 extends Node2D
 
-## MEDUSA'NIN TAŞLAŞTIRAN BAKIŞI (madde 682; dünya efekti "medusa_gaze", medusa_boss.gd _fire_gaze). Gözlerden (node konumu) data.angles yönlerinde
-## data.length uzunluğunda, data.width kalınlığında ışınlar - her biri duvarda / Şovalye kubbesinde biter (iki tarafta aynı harita: aynı kesim).
-## data.warn sn UYARI (ince sarı-yeşil raylar + uca doğru dolan çizgi: ne zaman çıkacağı görünür), sonra data.fire sn IŞIN: yetkili örnek
-## herhangi bir ışının içindeki her oyuncuya BİR kez `damage` ("medusa_gaze"; taşlaşma / yavaşlama kararı player.gd'de). İstemci kopyası yalnız çizer.
-## Görünüş oyunun FX dili: dolu kütleler, koyu kenar, krem çekirdek, saydamlık 4 basamaklı bantlarda (dither yok), uçlar sivrilir.
 
 const AbilitiesScript := preload("res://scripts/enemy_abilities.gd")
+const PembeWall := preload("res://scripts/pembe_wall.gd")
 const C_OUT := Color(0.10, 0.13, 0.07)
 const C_DEEP := Color(0.30, 0.42, 0.16)
 const C_MID := Color(0.66, 0.80, 0.34)
 const C_LIGHT := Color(0.90, 0.97, 0.62)
 const C_CREAM := Color(1.0, 1.0, 0.88)
-const TIP := 26.0 ## ışının ucu bu uzunlukta sivrilir
+const TIP := 26.0
 
 var data: Dictionary = {}
 var authoritative: bool = false
@@ -21,6 +17,9 @@ var damage: float = 0.0
 
 var _dirs: Array[Vector2] = []
 var _lens: PackedFloat32Array = PackedFloat32Array()
+var _full_lens: PackedFloat32Array = PackedFloat32Array()
+var _glows: Array[RayGlow] = []
+var _fired: bool = false
 var _width: float = 26.0
 var _warn: float = 0.9
 var _fire: float = 0.3
@@ -40,12 +39,11 @@ func _ready() -> void:
 		l = AbilitiesScript.clip_ray_to_domes(get_tree(), global_position, d, l)
 		_dirs.append(d)
 		_lens.append(maxf(l, 8.0))
+	_full_lens = _lens.duplicate()
 	_add_night_glows()
 	queue_redraw()
 
 
-## Gece ışığı (madde 744): tek düğüm birden çok ışın çizdiği için katalog (tek ışık / düğüm) yerine her ışına kendi çizgi ışığı -
-## yaratık büyüsü kuralıyla sisin içinde çizilmez; uyarıda kısık, ışında tam (glow_energy). İstemci kopyası aynı _ready'den kurar.
 const NightGlowScript := preload("res://scripts/night_glow.gd")
 
 
@@ -74,6 +72,7 @@ func _add_night_glows() -> void:
 		g.a = global_position
 		g.b = global_position + _dirs[i] * _lens[i]
 		add_child(g)
+		_glows.append(g)
 		NightGlowScript.attach(g, {"color": Color(0.8, 0.92, 0.45), "radius": 26.0, "energy": 0.5, "hide_in_fog": true})
 
 
@@ -86,10 +85,11 @@ func _physics_process(delta: float) -> void:
 	if _t >= _warn + _fire:
 		queue_free()
 		return
+	_clip_to_glass()
 	if authoritative and _t >= _warn:
 		for p in AbilitiesScript.damageable_players(get_tree()):
 			var id: int = (p as Node).get_instance_id()
-			if _hit.has(id):
+			if _hit.has(id) or PembeWall.shielded(get_tree(), global_position, (p as Node2D).global_position):
 				continue
 			if in_any_beam((p as Node2D).global_position):
 				_hit[id] = true
@@ -97,7 +97,27 @@ func _physics_process(delta: float) -> void:
 	queue_redraw()
 
 
-## Dünya noktası herhangi bir ışının şeridinde mi (gövde yarıçapı payıyla)?
+func _clip_to_glass() -> void:
+	var firing: bool = not _fired and _t >= _warn
+	var cuts: Array = []
+	for i in _dirs.size():
+		var cut: Array = PembeWall.clip_ray(get_tree(), global_position, _dirs[i], _lens[i] if _fired else _full_lens[i])
+		_lens[i] = float(cut[0])
+		_glows[i].b = global_position + _dirs[i] * _lens[i]
+		if cut[1] != null:
+			cuts.append([cut[1], _glows[i].b])
+	if not firing:
+		return
+	_fired = true
+	if cuts.is_empty():
+		return
+	for p in AbilitiesScript.damageable_players(get_tree()):
+		if PembeWall.shielded(get_tree(), global_position, (p as Node2D).global_position):
+			_hit[(p as Node).get_instance_id()] = true
+	for c: Array in cuts:
+		PembeWall.absorb_shot(c[0], self, damage, authoritative, c[1])
+
+
 func in_any_beam(world_pos: Vector2) -> bool:
 	var rel: Vector2 = world_pos - global_position
 	var pad: float = AbilitiesScript.TARGET_BODY_RADIUS
@@ -131,7 +151,6 @@ func _draw() -> void:
 			var fill: float = l * k
 			if fill > 4.0:
 				draw_line(Vector2.ZERO, d * fill, Color(C_MID, 0.7), 3.0)
-		## gözlerde toplanan ışık
 		draw_circle(Vector2.ZERO, 4.0 + 5.0 * k, Color(C_LIGHT, 0.4 + 0.4 * band(k)))
 		return
 	var f: float = clampf((_t - _warn) / _fire, 0.0, 1.0)

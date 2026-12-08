@@ -1,18 +1,15 @@
 extends "res://scripts/mission_target.gd"
 
-## YARATIK YUVASI (madde 496, "Yuvaları Kapat"): yıkılana kadar yakınında oyuncu varken yaratık çıkarır (doğurma world_event_manager.gd'de,
-## host). Görsel tools/gen_gorev_sanat.py yuva.png: 0-3 nabız döngüsü, 4 = çökmüş yuva (ölünce yerde kalıp söner). Hareket etmez.
 
 const SHEET: Texture2D = preload("res://assets/fx/gorev/yuva.png")
 const HFRAMES := 5
 const FPS := 5.0
-## Kare 44x32: höyük ortası (22, 21) düğüm noktasına otursun (kare ortası y 16 -> 5 px yukarı).
 const SPRITE_OFFSET := Vector2(0, -5)
 const DEATH_TINT := Color(0.85, 0.55, 1.0)
 
 var _spr: Sprite2D = null
 var _t: float = 0.0
-var _pulse_boost: float = 0.0 ## yaratık çıkarınca kısa parlama (host + istemci: doğuşu ağdan bilmiyoruz -> yalnız host'ta, yeterli)
+var _pulse_boost: float = 0.0
 
 
 func _init() -> void:

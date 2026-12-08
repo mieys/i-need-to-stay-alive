@@ -1,7 +1,5 @@
 extends RefCounted
 
-## Görev ağacı atışlarının ortak piksel çizim yardımcıları + renkleri (mission_tree_bolt.gd / mission_tree_blast.gd; 2026-10-19, madde 317).
-## Yuvarlak hatlar dünya pikseli ızgarasında satır satır dikdörtgen (yumuşak daire değil - oyunun piksel efekt dili).
 
 const SoftGlowScript := preload("res://scripts/soft_glow_blend.gd")
 
@@ -10,12 +8,10 @@ const MID := Color(0.45, 0.85, 1.0)
 const EDGE := Color(0.18, 0.48, 0.88)
 
 
-## Toplamalı yerine yumuşak parıltı (2026-11-08, soft_glow_blend.gd): üst üste binen atış izleri beyaza patlamaz.
 static func add_material() -> Material:
 	return SoftGlowScript.material()
 
 
-## Toplamsal hale/iz çizimi için çocuk düğüm (parent'ın ARKASINDA, aynı dönüşüm). draw_fn(ci) her yeniden çizimde çağrılır.
 static func make_glow_child(parent: Node2D, draw_fn: Callable) -> Node2D:
 	var g := Node2D.new()
 	g.material = add_material()
@@ -48,7 +44,6 @@ static func ring(ci: CanvasItem, c: Vector2, r: float, col: Color, px: float) ->
 		ci.draw_rect(Rect2(p - Vector2(px, px) * 0.5, Vector2(px, px)), col)
 
 
-## Gidiş yönüne bakan kristal kıymığı (uç f*len, kuyruk -f*tail, yarı genişlik w).
 static func shard(ci: CanvasItem, c: Vector2, f: Vector2, length: float, tail: float, w: float) -> void:
 	var n := Vector2(-f.y, f.x)
 	ci.draw_colored_polygon(PackedVector2Array([c + f * length, c + n * w, c - f * tail, c - n * w]), EDGE)
@@ -56,7 +51,6 @@ static func shard(ci: CanvasItem, c: Vector2, f: Vector2, length: float, tail: f
 	ci.draw_colored_polygon(PackedVector2Array([c + f * (length - 4.0), c + n * 1.0, c - f * 1.0, c - n * 1.0]), CORE)
 
 
-## İz noktaları MESAFEYLE eklenir (kare hızından bağımsız: düşük FPS'te kopuk noktalara dönüşmesin), toplam boy max_len'i aşınca baştan kırpılır.
 static func push_trail(trail: PackedVector2Array, pos: Vector2, step: float, max_len: float) -> PackedVector2Array:
 	if trail.is_empty() or trail[trail.size() - 1].distance_to(pos) >= step:
 		trail.append(pos)
@@ -68,7 +62,6 @@ static func push_trail(trail: PackedVector2Array, pos: Vector2, step: float, max
 	return trail
 
 
-## Sürekli, kuyruğa doğru incelen iz (dünya noktaları + baş = ci'nin orijini). Eklem yerleri diskle kapatılır.
 static func draw_trail(ci: CanvasItem, trail: PackedVector2Array, w_tail: float, w_head: float, outer: Color, core: Color) -> void:
 	var pts: PackedVector2Array = PackedVector2Array()
 	for p: Vector2 in trail:

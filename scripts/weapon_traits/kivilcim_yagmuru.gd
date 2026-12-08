@@ -1,8 +1,5 @@
 extends "res://scripts/enchant_behavior.gd"
 
-## Kıvılcım Yağmuru (Fişek, kalıcı özellik) - bkz. EnchantDefs "kivilcim_yagmuru". Fişek patlayınca (on_explode) patlama yerinde
-## spark_dur sn boyunca her spark_gap sn'de spark_count kıvılcım patlaması: spark_area yarıçaplı alanda rastgele noktalar, her biri
-## spark_radius içine saldırı gücü x spark_ap x spark_mult hasar (sprite: mini_pop, herkese yayınlanır).
 
 const POP_SCALE := 0.85
 

@@ -1,10 +1,5 @@
 extends Sprite2D
 
-## SAKLANMA ÇALILIĞI ALGI HALKASI (madde 283, 2026-10-19; kullanıcı: "karakterin kendi genişliğinin 2 katı kadar uzaklığa doğru yuvarlak bir sınır çizilecek etrafında
-## (LoL'deki Twitch Q gibi); halkanın dışındaki yaratıklar onu görmeyecek, içine girenler görüp saldırabilir"). Kullanıcı seçimi yarıçap ~36 dünya px (HideBrush.RING_RADIUS,
-## kural hide_brush_manager.gd). Sadece SAHİBİNİN ekranında (player.gd set_brush_state; kukla çizmez - arkadaşlar can barı üstündeki göz simgesini görür, madde 275).
-## Durum 1 (saklı) açık krem-yeşil, durum 2 (görüldü) kırmızı; 0 = solarak kaybolur. Ayak noktasında, 1 sanat pikseli = 1 dünya pikseli (ebeveyn ölçeğinden bağımsız).
-## Önde kalan çalılık ön kopyaları (depth_occluders z 3) halkanın alt yarısını kesmesin diye z 4 mutlak: çizgi karakterin gövdesine değmez (tepesi başın ~14 px üstü).
 
 const HideBrushScript := preload("res://scripts/hide_brush.gd")
 const COLORS := {1: Color8(222, 240, 196), 2: Color8(240, 108, 78)}
@@ -18,7 +13,6 @@ var state: int = 0
 var _tween: Tween = null
 
 
-## Halka dokusu (beyaz; renk modulate'te): R yarıçaplı 1 px çember + 2 px içeride soluk ikinci çember (yumuşaklık). Saf; testler çağırır.
 static func build_image(r: float) -> Image:
 	var n: int = int(ceilf(r)) * 2 + 3
 	var c: float = float(n) * 0.5

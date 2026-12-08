@@ -148,6 +148,14 @@ func test_shared_formulas() -> void:
 	var land_u: Vector2 = CM.smoke_land_offset("up") - feet
 	var land_d: Vector2 = CM.smoke_land_offset("down") - feet
 	assert(is_zero_approx(land_u.x) and land_u.y > 0.0 and is_zero_approx(land_d.x) and land_d.y < 0.0, "yukarı bakarken altına, aşağı bakarken üstüne iner: %s %s" % [land_u, land_d])
+	## Yürürken doğuş noktası hareketin tersinde, yumuşak dönen vektörle: yukarı -> sağa dönüş alttan yana ZIPLAMAZ.
+	var feet_w: Vector2 = CM.FEET_LOCAL * 0.5
+	var b_up: Vector2 = CM.smoke_behind_offset(Vector2.DOWN) - feet_w
+	var b_right: Vector2 = CM.smoke_behind_offset(Vector2.LEFT) - feet_w
+	var b_mid: Vector2 = CM.smoke_behind_offset(Vector2(-1.0, 1.0).normalized()) - feet_w
+	assert(is_zero_approx(b_up.x) and b_up.y > 0.0 and b_right.x < 0.0 and is_zero_approx(b_right.y), "arka: yukarı yürürken altta, sağa yürürken solda, ayak hizasında: %s %s" % [b_up, b_right])
+	assert(b_mid.x < 0.0 and b_mid.y > 0.0 and b_mid.distance_to(b_up) < b_right.distance_to(b_up), "yön dönerken doğuş noktası ara noktadan geçer")
+	assert(CM.back_of_facing("up") == Vector2.DOWN and CM.back_of_facing("right") == Vector2.LEFT, "durağan arka = bakılan yönün tersi")
 	assert(CM.potion_body_offset("right").x < 0.0 and CM.potion_body_offset("left").x > 0.0, "şişe gövdesi yanda bakılan yönün tersinde")
 	assert(is_zero_approx(CM.potion_body_offset("up").x) and is_zero_approx(CM.potion_body_offset("down").x), "dikeyde şişe yanda DEĞİL, tam arkada")
 	## Süpürgedeyken şişe süpürgenin ARKASINDA: yolcu başına sap uzar, şişe kayar; duman yine yere iner.
@@ -219,7 +227,7 @@ func test_q_toggles_drops_smoke_and_pays_per_second() -> void:
 	player._process_cadi_q(0.05)
 	assert(_group_count("cadi_smokes") == 1, "ilk bulut hemen düşer: %d" % _group_count("cadi_smokes"))
 	var smoke: Node2D = get_tree().get_nodes_in_group("cadi_smokes")[0]
-	assert(smoke.global_position.distance_to(player.global_position + CM.smoke_land_offset(player.facing)) < 0.5, "bulut dumanın indiği noktada doğar")
+	assert(smoke.global_position.distance_to(player.global_position + CM.smoke_behind_offset(CM.back_of_facing(player.facing))) < 0.5, "bulut cadının tam arkasında doğar")
 	## Katman: yaratıkların (z 0) üstünde, oyuncunun (aynı z, ağaç sırasında sonra) altında.
 	smoke._place_under_players()
 	assert(smoke.z_index == CM.SMOKE_Z and CM.SMOKE_Z == 1, "bulut z 1: yaratıkların üstünde (main.tscn'de Player da z 1)")
@@ -646,6 +654,10 @@ func test_r_evolutions_reach_the_zone_and_the_bottle() -> void:
 	player._process_cadi_r(0.0)
 	player._cadi_next_potion = CM.POTION_ICE
 	player._cadi_try_throw()
+	## Madde 976: hedefe dönüp kol savurur (throw_), kısa süre durur; şişe kolun önde olduğu karede ELDEN çıkar (anında değil).
+	assert(str(player.anim.animation).begins_with("throw_") and player.is_cast_rooted(), "atış klibi + duruş: %s" % player.anim.animation)
+	assert(get_children().filter(func(c: Node) -> bool: return c.get("zone_opts") != null).is_empty(), "şişe klibin ortasında çıkar, basar basmaz değil")
+	await get_tree().create_timer(0.35).timeout
 	var bottle: Node2D = null
 	for c: Node in get_children():
 		if c.get("zone_opts") != null and c.get("potion") != null:

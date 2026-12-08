@@ -1,18 +1,7 @@
 extends RefCounted
-const Loc := preload("res://scripts/localization.gd") ## dil desteği: Loc.t / Loc.pct (madde 446)
+const Loc := preload("res://scripts/localization.gd")
 
-## EFSUN KART HAVUZU. Yerel oyuncunun sahip olduğu silah kopyalarından 3 kart (2026-09-30 yeni efsun seti kuralları -
-## bkz. enchant_defs.gd dosya başı):
-##   - efsunsuz kopya -> o silaha uyan efsunların Temel kartları (yasaklananlar hariç)
-##   - yolu süren kopya -> alınmamış geliştirmelerinden RASTGELE biri (sıra yok); hepsi alındı + katalizör eşya envanterde
-##     -> Final. Tamamlanmış kopya için kart YOK (Aşkın kaldırıldı).
-## Yolu süren bir kopya varsa kartlardan en az biri onun kartıdır. Havuz 3'ten küçükse genel kartlar (Tepkime Gücü /
-## Keskinlik), o da yetmezse altın kesesi doldurur. Kart = {"type", "slot", "id", "up", "tier"} (+ "gold").
-## Nadirlik YOK: efsun kartları hep mor (EnchantDefs.CARD_TIER), Final kırmızı (FINAL_CARD_TIER).
-## Kalkan efsunları (2026-09-29, bkz. shield_enchant_defs.gd): "shield_pick" / "shield_up" kartları Temel kartlarla AYNI
-## torbaya girer. Değerleri sabittir, hep Epik (mor) görünür.
 
-## chest_menu.gd WEAPON_ICON_TEXTURES ile aynı yollar.
 const WEAPON_ICONS := {
 	"dagger": "res://assets/weapons/yeni/bicak.png",
 	"fire_staff": "res://assets/weapons/yeni/fire_staff.png",
@@ -34,7 +23,7 @@ const WEAPON_ICONS := {
 	"kalkan": "res://assets/weapons/zanaat/kalkan_L1.png",
 	"yinyang": "res://assets/weapons/zanaat/yinyang_L1.png",
 	"pompali": "res://assets/weapons/pompali/icon.png",
-	"makineli": "res://assets/weapons/makineli/icon.png", ## madde 652
+	"makineli": "res://assets/weapons/makineli/icon.png",
 }
 const GOLD_CARD_AMOUNT := 15
 
@@ -43,7 +32,6 @@ static func card_key(c: Dictionary) -> String:
 	return "%s:%d:%s" % [str(c.get("type", "")), int(c.get("slot", -1)), str(c.get("id", ""))]
 
 
-## exclude: bu ekranda daha önce gösterilmiş kart anahtarları (karıştırınca aynı kart tekrar gelmesin; havuz yetmezse yok sayılır).
 static func build(_player: Node, exclude: Array = []) -> Array:
 	var progress: Array = []
 	var temel: Array = []
@@ -73,12 +61,10 @@ static func build(_player: Node, exclude: Array = []) -> Array:
 		if not left.is_empty():
 			progress.append({"type": "step", "slot": i, "id": id2, "up": left[randi() % left.size()]})
 		else:
-			## Tüm geliştirmeler alındı -> Final (2026-10-02: katalizör eşya şartı ekstralarla birlikte kaldırıldı).
 			progress.append({"type": "final", "slot": i, "id": id2})
 	temel.append_array(ShieldEnchantDefs.pool_cards())
 	var picks: Array = _pick(progress, temel, exclude)
 	if picks.size() < 3 and not exclude.is_empty():
-		## Karıştırmada havuz tükendiyse (az silah) tekrar kartlara izin ver.
 		picks = _pick(progress, temel, [])
 	var general: Array = [{"type": "general_rp"}, {"type": "general_dmg"}]
 	general.shuffle()
@@ -114,17 +100,6 @@ static func _pick(progress: Array, temel: Array, exclude: Array) -> Array:
 	return picks
 
 
-## Kartın ekrandaki metinleri. Alanlar:
-##   title      - efsun adı                      tier_line - "Temel" / "Geliştirme 2 / 4" / "Final"
-##   category   - silah adı (aynı silahtan iki kopya varsa numarası)
-##   lead       - efsunun ne yaptığı (tek cümle, element adıyla)
-##   head/body  - kartın başlığı (geliştirmenin adı) + bu kartın verdiği şey
-##   note       - Final için gereken eşya (son geliştirmede ve Final kartında; sende var mı)
-## SADE KART METNİ (kullanıcı isteği 2026-10-03: "efsun kartlarının açıklamasının daha basit olmasını istiyorum geliştirmelerde
-## sadece stat artışları yazsın varsa ek özellikler yazsın efsun başlangıçlarında da çalışma biçimini anlatsın yeter"):
-## kartta artık sadece ad + TEK bir metin var - başlangıç (Temel / kalkan seçimi): nasıl çalıştığı; geliştirme / Final / genel:
-## sadece ne değiştiği. Eski "<element> efsunu. <özet>" girişi, "BU KART (...)" başlığı ve alt notlar kaldırıldı (element adı
-## üst satırda: "Temel · Kanama"). lead/head/note alanları duruyor (altın kartı lead kullanır), boşsa ekran çizmez.
 static func describe(c: Dictionary) -> Dictionary:
 	var kind: String = str(c.get("type", ""))
 	var out: Dictionary = {"title": "", "tier_line": "", "category": "", "lead": "", "head": "", "body": "",
@@ -194,7 +169,6 @@ static func _taken_count(slot: int) -> int:
 	return (EnchantDefs.upgrades_taken(GameManager.owned_weapons[slot].get("enchant", {})) as Array).size()
 
 
-## Ekranın üstündeki "sahip olduğun efsunlar" satırı: her silah kopyası için efsun adı + aşama ya da "efsunsuz".
 static func owned_summary() -> String:
 	var parts: Array = []
 	for i in range(GameManager.owned_weapons.size()):

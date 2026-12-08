@@ -1,28 +1,20 @@
 extends PanelContainer
-const Loc := preload("res://scripts/localization.gd") ## dil desteği: Loc.t / Loc.pct (madde 446)
+const Loc := preload("res://scripts/localization.gd")
 
-## Evcil hayvan seçici (kullanıcı isteği 2026-10-12: "petler karakter seçim ekranında silah seçer gibi seçilecek"). Tek oyunculu karakter
-## seçimi (character_select.gd) ve çok oyunculu lobi (lobby_menu.gd) ORTAK bileşeni - ruhani yetenek / başlangıç silahı seçicilerinin
-## yanında, aynı menü kitiyle. Az hayvan olduğu için silah seçicideki açılır ızgara yok: yuvalar yan yana, birine basmak seçer;
-## altında seçilenin açıklaması. Seçim GameManager.selected_pet'e yazılır (yerel tercih, ağdan gitmez). Veriler pet_catalog.gd'de.
-## İkiden fazla hayvan (Kelebek Ruhu ile 3 oldu): yuvaya ad sığmıyor ("Kelebek Ruhu" 376 px sütunda üçte bir yuvadan geniş) -> yuvalar
-## SADECE ikon, seçilenin adı başlıkta ("Evcil: Kelebek Ruhu"); boşalan yükseklik açıklamaya kalır.
-## mobile = true: telefon boyları (yazılar 40/48, yuva yüksekliği büyük).
 
 signal picked(key: String)
 
 const PetCatalog := preload("res://scripts/pet_catalog.gd")
+const ROW_MAX := 7
 const MetaProgressScript: GDScript = preload("res://scripts/meta_progress.gd")
 const LockBadgeScript: GDScript = preload("res://scripts/lock_badge.gd")
 
-## Çağıranların yerleşim için bildiği asgari yükseklik (başlık + yuvalar + 2 satır açıklama + kenar boşlukları).
 const DESKTOP_HEIGHT := 250.0
-## Kompakt (lobi sağ sütunu - orada ruhani yetenek paneline yer kalsın): yuva yatay (ikon solda, ad sağda).
 const COMPACT_HEIGHT := 190.0
 
 var mobile: bool = false
 var compact: bool = false
-var _slots: Dictionary = {} ## anahtar -> Button
+var _slots: Dictionary = {}
 var _desc_label: Label = null
 var _header_label: Label = null
 var _icon_only: bool = false
@@ -49,10 +41,27 @@ func _build() -> void:
 	_header_label = header.get_node_or_null("Text") as Label
 	v.add_child(header)
 
-	var row := HBoxContainer.new()
-	row.add_theme_constant_override("separation", 10)
-	v.add_child(row)
-	var icon_px: float = 80.0 if mobile else (52.0 if compact else 72.0)
+	var row: Container
+	var many: bool = PetCatalog.KEYS.size() > ROW_MAX
+	if many:
+		var grid := GridContainer.new()
+		grid.columns = ROW_MAX
+		grid.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		grid.add_theme_constant_override("h_separation", 6)
+		grid.add_theme_constant_override("v_separation", 6)
+		var sc := ScrollContainer.new()
+		sc.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+		sc.size_flags_vertical = Control.SIZE_EXPAND_FILL
+		sc.custom_minimum_size = Vector2(0, 120.0 if mobile else 96.0)
+		sc.add_child(grid)
+		v.add_child(sc)
+		row = grid
+	else:
+		var hb := HBoxContainer.new()
+		hb.add_theme_constant_override("separation", 10)
+		v.add_child(hb)
+		row = hb
+	var icon_px: float = (56.0 if mobile else 40.0) if many else (80.0 if mobile else (52.0 if compact else 72.0))
 	for key: String in PetCatalog.KEYS:
 		var b := Button.new()
 		b.custom_minimum_size = Vector2(0, icon_px + 12.0) if (compact or _icon_only) else Vector2(0, icon_px + (60.0 if mobile else 40.0))
@@ -95,7 +104,6 @@ func _build() -> void:
 	v.add_child(_desc_label)
 
 
-## Kilitli hayvan incelenir (ipucu bedeli söyler) ama seçilmez (bkz. meta_progress.gd).
 func _on_slot_pressed(key: String) -> void:
 	if MetaProgressScript.is_unlocked(MetaProgressScript.PET, key):
 		select(key)

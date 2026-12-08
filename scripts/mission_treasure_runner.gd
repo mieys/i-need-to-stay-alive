@@ -1,17 +1,12 @@
 extends "res://scripts/mission_target.gd"
 
-## KAÇAN HAZİNE (madde 496): altın slime oyunculardan kaçar, vuruldukça yere altın saçar (canının her %1/DROP_STEPS'ünde bir yığın), ölünce
-## kalan yığınlar birden; süresi dolarsa kaçıp kaybolur (manager `escape()` çağırır, saçılan altın yerde kalır). Tek oyuncuda da yakalanabilsin
-## diye: oyuncuların taban hızının RUN_SPEED_MULT'u kadar koşar ve RUN_TIME koştuktan sonra REST_TIME soluklanır (yakalama penceresi).
-## Hareket SADECE host'ta (mission_target.gd ağ deseni, `_moving` = durum sürekli gider), istemci konuma yumuşakça yaklaşır.
-## Görsel: Slime 1 yürüme sayfası (enemy_slime1.tscn ile aynı kare düzeni: 8 x 4, satır aşağı/yukarı/sol/sağ) altın tonu shader'ıyla.
 
 const WALK_TEX: Texture2D = preload("res://visuals/Yaratıklar/Tüm Yaratıklar/Slime 1/PNG/Slime1/With_shadow/Slime1_Walk_with_shadow.png")
 const GoldDropScene: PackedScene = preload("res://scenes/gold_drop.tscn")
 const WallSlideScript := preload("res://scripts/wall_slide.gd")
 const MissionSpotsScript := preload("res://scripts/mission_spots.gd")
 
-const SPRITE_SCALE := 1.15 ## slime 0,949 - hazine biraz iri, kalabalıkta seçilsin
+const SPRITE_SCALE := 1.15
 const SPRITE_OFFSET := Vector2(0, -4.86)
 const ANIM_FPS := 11.4
 const ROW_DOWN := 0
@@ -30,11 +25,9 @@ const DIRS := 16
 const DROP_STEPS := 8
 const DROP_GOLD := 12
 
-## Üç duraklı altın rampası (koyu kehribar -> doygun altın -> açık parıltı); slime açık renkli olduğu için parlaklık önce koyulaştırılır,
-## yoksa her şey en açık durağa düşüp soluk bej görünüyordu (ilk gerçek çizici çekimi).
-const GOLD_SHADER: Shader = preload("res://shaders/gorev_altin_ton.gdshader") ## fx_warmup EXTRA_SHADERS ısıtır
+const GOLD_SHADER: Shader = preload("res://shaders/gorev_altin_ton.gdshader")
 
-var base_speed: float = 252.0 ## manager yazar (oyuncuların taban hızı ortalaması)
+var base_speed: float = 252.0
 var home: Vector2 = Vector2.ZERO
 var _spr: Sprite2D = null
 var _vel: Vector2 = Vector2.ZERO
@@ -71,7 +64,6 @@ func _build_visual() -> void:
 	_last_pos = global_position
 
 
-## Görsel (her makinede): yürüme karesi + yön satırı hareketten; soluklanırken yavaş. Ara ara altın pırıltısı.
 func _process(delta: float) -> void:
 	if _spr == null or is_dead:
 		return
@@ -155,7 +147,6 @@ func _nearest_threat() -> Node2D:
 	return best
 
 
-## İstenen yöne en yakın AÇIK yön (DIRS yönden, önü PROBE kadar boş); dönüşler yumuşak olsun diye mevcut hız yönüne küçük pay.
 func _flee_dir(away: Vector2) -> Vector2:
 	if away.length() < 0.01:
 		away = Vector2.RIGHT.rotated(randf() * TAU)
@@ -195,7 +186,6 @@ func _keep_out_of_merchant_zone() -> void:
 	global_position = GameManager.merchant_zone_pos + out_dir * (GameManager.MERCHANT_ZONE_RADIUS + 1.0)
 
 
-## Host: kaybedilen canın her 1/DROP_STEPS'ünde bir altın yığını (ölünce kalanların hepsi).
 func _on_hit_host(_amount: float) -> void:
 	var want: int = DROP_STEPS if health <= 0.0 else int(floor((1.0 - health / maxf(max_health, 1.0)) * float(DROP_STEPS)))
 	while _drops_done < mini(want, DROP_STEPS):
@@ -203,7 +193,6 @@ func _on_hit_host(_amount: float) -> void:
 		_drop_gold(DROP_GOLD)
 
 
-## enemy.gd _spawn_gold_drop ile aynı yol (host düşürür + çok oyunculuda yayınlar); birleştirme yok - yığınlar görünsün.
 func _drop_gold(amount: int) -> void:
 	var scene_root: Node = get_tree().current_scene
 	if scene_root == null:
@@ -222,7 +211,6 @@ func dropped_gold_total() -> int:
 	return _drops_done * DROP_GOLD
 
 
-## Süre doldu: kaçıp kaybolur (host; istemciye ölüm yayınıyla aynı kanal - görsel `_on_vanish_fx` iki yerde de).
 func escape() -> void:
 	vanish()
 

@@ -1,40 +1,20 @@
 class_name WeaponCritAnim
 extends RefCounted
 
-## KRİTİK ATIŞ ANİMASYONLARI - tek kaynak: weapon.gd (gerçek silah) VE remote_player.gd (diğer oyuncuların kozmetik kopyası)
-## aynı fonksiyonları çağırır (CLAUDE.md madde 3). Kullanıcı isteği (2026-09-29): "her silahın kritik animasyonu farklı
-## olacak ... daha tehlikeli ve keskin görünmesi gerekiyor" - örnekler: kılıç saplar, yay daha çok geri teper, yıldırım asası
-## titrer, ateş asası geri teper; "tabanca kritik yaptıktan sonra hafif dönsün". Parlama/renk YOK, sadece hareket (kullanıcı
-## tercihi). Uzunkılıcın saplaması hasar zamanlamasına bağlı olduğu için sword_swing_math.gd'de (make_stab_plan/play_stab).
-##
-## Kritik bilgisi uzak kopyaya "weapon_fire" yayınındaki "crit" alanıyla gider (weapon.gd _broadcast_weapon_fire_anim).
-## Yeni bir silah eklersen STYLES'a bir satır ekle; eklemezsen kritikte normal atış animasyonu oynar.
-##
-## Türler:
-##   recoil  sert geri tepme (kick x recoil_distance) + namlu kalkması (rot, radyan)
-##   twirl   recoil + ardından ikonun kendi etrafında bir tur dönmesi (tabanca)
-##   puff    önce ileri üfleme hamlesi, sonra geri tepme (eski Tüftüf; madde 410'dan beri kullanan yok)
-##   freeze  anlık donma: büyüyüp kısa durur, sonra geri teper (buz asası)
-##   surge   büyü yükselmesi: yukarı süzülüp şişer, sonra sert geri teper (arcane)
-##   jitter  hızlı titreşim (yıldırım asası - sürekli ışının kritik tiki)
-##   throw   fırlatmadan önce geriye çekilip sert savurma (bumerang, fişek - ikon sonra gizlenir)
-##   thrust  bıçak: geri çekilip hedefe derin saplama + bilek çevirme
-##   rake    pençe: hedefin üstünde çapraz "X" yırtma
-##   smash   topuz: yukarı kaldırıp tepeden ağır indirme, çarpmada ezilme
 const STYLES := {
 	"yay": {"kind": "recoil", "kick": 2.0, "rot": 0.22, "back": 0.24},
 	"crossbow": {"kind": "recoil", "kick": 1.9, "rot": 0.35, "back": 0.26},
 	"tufek": {"kind": "recoil", "kick": 2.3, "rot": 0.4, "back": 0.32},
-	"pompali": {"kind": "recoil", "kick": 3.0, "rot": 0.5, "back": 0.36}, ## madde 448: pompa geri tepmesi
-	"makineli": {"kind": "recoil", "kick": 1.6, "rot": 0.22, "back": 0.12}, ## madde 652: hızlı ateş - kısa, hafif tepme
+	"pompali": {"kind": "recoil", "kick": 3.0, "rot": 0.5, "back": 0.36},
+	"makineli": {"kind": "recoil", "kick": 1.6, "rot": 0.22, "back": 0.12},
 	"fire_staff": {"kind": "recoil", "kick": 2.4, "rot": 0.3, "back": 0.3},
 	"tabanca": {"kind": "twirl", "kick": 1.6, "rot": 0.45, "back": 0.2},
-	"tuftuf": {"kind": "recoil", "kick": 2.2, "rot": 0.28, "back": 0.28}, ## Zehir Asası (madde 410): eski "puff" (üfleme hamlesi) yerine asa geri tepmesi
+	"tuftuf": {"kind": "recoil", "kick": 2.2, "rot": 0.28, "back": 0.28},
 	"buz_asasi": {"kind": "freeze", "kick": 1.7, "rot": 0.15, "back": 0.26},
 	"arcane": {"kind": "surge", "kick": 1.6, "rot": 0.0, "back": 0.26},
-	"yinyang": {"kind": "surge", "kick": 1.4, "rot": 0.0, "back": 0.24}, ## Yin Yang Kitabı (madde 334): dönmeden kabarır
+	"yinyang": {"kind": "surge", "kick": 1.4, "rot": 0.0, "back": 0.24},
 	"lightning_staff": {"kind": "jitter"},
-	"gokkusagi": {"kind": "jitter"}, ## Gökkuşağı Asası ışını (madde 306)
+	"gokkusagi": {"kind": "jitter"},
 	"boomerang": {"kind": "throw"},
 	"fisek": {"kind": "throw"},
 	"dagger": {"kind": "thrust"},
@@ -44,7 +24,6 @@ const STYLES := {
 }
 
 const MELEE_KINDS := ["thrust", "rake", "smash"]
-## Fırlatma savurmasının süresi - weapon.gd ikonu bu kadar sonra gizler (bumerang/fişek uçarken ikon görünmez).
 const THROW_DURATION := 0.13
 
 
@@ -56,10 +35,6 @@ static func is_melee_kind(weapon_key: String) -> bool:
 	return MELEE_KINDS.has(kind_of(weapon_key))
 
 
-## Menzilli / ışın / fırlatma kritikleri. icon: ikon düğümü, base_pos: ikonun YEREL dinlenme konumu, base_scale: SABİT
-## dinlenme ölçeği, recoil_dist: silahın normal geri tepme mesafesi. Pozisyon ve ölçek mutlak tween'lenir; rotasyon ise
-## ARTIMLI eklenir (nişan kodu her kare ikonu hedefe çevirdiği için mutlak rotasyon tween'i onunla çekişirdi - artımlı
-## ofset nişanla üst üste biner ve kendiliğinden söner). Dönen tween'i çağıran saklayıp sonraki atışta kesebilir.
 static func play_ranged(host: Node, icon: Node2D, weapon_key: String, dir: Vector2, base_pos: Vector2,
 		base_scale: Vector2, recoil_dist: float) -> Tween:
 	var st: Dictionary = STYLES.get(weapon_key, {})
@@ -67,7 +42,6 @@ static func play_ranged(host: Node, icon: Node2D, weapon_key: String, dir: Vecto
 	if dir.is_zero_approx():
 		dir = Vector2.RIGHT
 	dir = dir.normalized()
-	## Namlu kalkması: ekranda yukarı. Sağa bakan ikonda saat yönünün tersi (-), sola bakanda saat yönü (+).
 	var up_sign: float = -1.0 if dir.x >= 0.0 else 1.0
 	var kick: Vector2 = -dir * recoil_dist * float(st.get("kick", 1.5))
 	var back: float = float(st.get("back", 0.24))
@@ -88,7 +62,6 @@ static func play_ranged(host: Node, icon: Node2D, weapon_key: String, dir: Vecto
 			tw.parallel().tween_property(icon, "scale", base_scale, THROW_DURATION * 0.55)
 			var swing: float = 1.4 * -side
 			_add_rotation_kick(host, icon, swing, THROW_DURATION, false)
-			## İkon bu noktada gizlenir (weapon.gd); geri döndüğünde dinlenme konumunda ve eski açısında olsun.
 			tw.tween_property(icon, "position", base_pos, 0.01)
 			tw.tween_callback(func() -> void:
 				if is_instance_valid(icon):
@@ -118,9 +91,7 @@ static func play_ranged(host: Node, icon: Node2D, weapon_key: String, dir: Vecto
 			tw.tween_property(icon, "position", base_pos, back).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
 			tw.parallel().tween_property(icon, "scale", base_scale, back).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 		_:
-			## recoil / twirl: normal geri tepmenin (0.04 çık / 0.16 dön) sert ve yavaş toparlanan hali + daha derin ezilme.
 			if WeaponJuice.is_rigid(weapon_key):
-				## Ateşli silah (tabanca/tüfek/pompalı/makineli, 2026-11-13): kritikte de ezilip esnemez - sert tepme + dönüş yeter.
 				icon.scale = base_scale
 				tw.tween_property(icon, "position", base_pos + kick, 0.035)
 				tw.tween_property(icon, "position", base_pos, back).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
@@ -133,16 +104,12 @@ static func play_ranged(host: Node, icon: Node2D, weapon_key: String, dir: Vecto
 			if rot != 0.0:
 				_add_rotation_kick(host, icon, rot, back, true)
 			if kind == "twirl":
-				## Geri tepme bitince ikon namlu yönünde bir tur döner (kovboy çevirmesi) - artımlı, nişan açısı korunur.
 				host.get_tree().create_timer(back * 0.6, false).timeout.connect(func() -> void:
 					if is_instance_valid(icon):
 						_add_rotation_kick(host, icon, TAU * -up_sign, 0.32, false))
 	return tw
 
 
-## Yakın dövüş kritikleri (bıçak/pençe/topuz). strike_center: ikonun vuracağı YEREL nokta (normal zikzağın merkezi),
-## forward: sprite'ın kendi "ileri" açısı (radyan), rest_rot: dinlenme rotasyonu, hold: efekt bitene kadar bekleme.
-## Yakın dövüşte nişan kodu ikonu döndürmediği için rotasyon burada mutlak tween'lenir.
 static func play_melee(host: Node, icon: Node2D, weapon_key: String, dir: Vector2, base_pos: Vector2, strike_center: Vector2,
 		forward: float, rest_rot: float, base_scale: Vector2, hold: float) -> Tween:
 	if dir.is_zero_approx():
@@ -191,13 +158,10 @@ static func play_melee(host: Node, icon: Node2D, weapon_key: String, dir: Vector
 	return tw
 
 
-## Dışarıdan (WeaponJuice.ranged_recoil) kullanılan genel ad - bkz. aşağıdaki _add_rotation_kick.
 static func rotation_kick(host: Node, icon: Node2D, amount: float, dur: float, decay: bool) -> void:
 	_add_rotation_kick(host, icon, amount, dur, decay)
 
 
-## Rotasyona toplam `amount` radyanlık ofseti `dur` içinde ARTIMLI ekler. decay=true: hemen eklenip sönen "tepme"
-## (sonunda net 0), false: yumuşak ekleme (tam tur gibi - TAU sonunda aynı açı).
 static func _add_rotation_kick(host: Node, icon: Node2D, amount: float, dur: float, decay: bool) -> void:
 	var applied: Array = [0.0]
 	var step := func(t: float) -> void:
@@ -214,7 +178,6 @@ static func _add_rotation_kick(host: Node, icon: Node2D, amount: float, dur: flo
 	tw.tween_method(step, 0.0, 1.0, maxf(0.01, dur))
 
 
-## Küçük sağ-sol rotasyon titremesi (ışın kritiği), net 0.
 static func _add_rotation_wobble(host: Node, icon: Node2D, amount: float, dur: float) -> void:
 	var applied: Array = [0.0]
 	var step := func(t: float) -> void:

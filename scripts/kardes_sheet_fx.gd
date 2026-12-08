@@ -1,15 +1,12 @@
 extends Sprite2D
 
-## ÜÇ KARDEŞ efektleri için tek satırlık sprite şeridini (assets/enemies/kardesler/fx_*.png, craftpix "gerekebilecek efektler" paketleri) bir kez oynatıp
-## kendini silen düğüm. Her karede _draw yok: tek Sprite2D, kare = hframes. Yalnız görsel (ağdan bir şey gitmez; her peer kendi kopyasında oynatır).
 
-const ART := 2.0 ## 1 sanat pikseli = dünya px: kardeşlerin sprite yoğunluğuyla aynı (sahne 1,1715 x EntityScale.SIZE x BOSS_EXTRA x boss ölçeği 2,2 = ~1,96)
+const ART := 2.0
 
 var fps: float = 14.0
 var _t: float = 0.0
 
 
-## parent'a `tex` şeridini (nframes kare) `pos`'ta oynatır. anchor_bottom: karenin alt kenarı pos'ta (yıldırım / meteor yere iner).
 static func play(parent: Node, pos: Vector2, tex: Texture2D, nframes: int, frame_fps: float, scale_mult: float = 1.0, rot: float = 0.0,
 		z: int = 6, anchor_bottom: bool = false) -> Sprite2D:
 	if parent == null or tex == null or not parent.is_inside_tree():

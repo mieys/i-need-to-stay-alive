@@ -1,20 +1,13 @@
 extends RefCounted
 
-## ORTAK MENÜ ARKA PLANI (2026-10-16, kullanıcı: "çok oyunculu, oda kurma ve tek oyunculunun arka planı ana menüdekiyle aynı olsun"):
-## ana menünün sahnesi - 2026-11-15'ten beri "Nehir Kenarı Kampı" (menu_camp_scene.gd; eskiden "Ocak Başı" şöminesi). Sahne TEK yerde,
-## menu_camp_scene.gd'de: burası onu kurar, kopyalamaz. main_menu.gd bu dosyayı preload ETMESİN (döngü).
-## Kullanan: character_select.gd, room_browser.gd, lobby_menu.gd, soul_shop_screen.gd (masaüstü, load() ile - preload döngüsü olmasın). Hepsi statik: const HearthBg := preload("res://scripts/menu_hearth_bg.gd").
 
-const HT := preload("res://scripts/hud_theme.gd") ## tek arayüz paleti (stil rehberi, madde 403)
+const HT := preload("res://scripts/hud_theme.gd")
 const CampScene := preload("res://scripts/menu_camp_scene.gd")
-const BgBlur := preload("res://scripts/menu_bg_blur.gd") ## sahne bulanık (2026-11-16, ana menü dışındaki her menü)
-## Koyu kit panelleri (menu_dark_kit.gd) sahnenin üstünde okunur kalsın diye düz koyu örtü; kamp ateşi yine seçilir.
-const DIM_COLOR := HT.DEEP ## tek palet: sıcak koyu ahşap (madde 403; eskiden Gece Sıvası mor-laciverti)
+const BgBlur := preload("res://scripts/menu_bg_blur.gd")
+const DIM_COLOR := HT.DEEP
 const DIM_DESKTOP := 0.3
 
 
-## Tam ekran katman ("BackgroundImage", root'un İLK çocuğu olmalı - üstüne ekran kurulur); içindeki 1920x1080 sahne katmanı ÖRTECEK kadar
-## ölçeklenir (KEEP_ASPECT_COVERED gibi, telefonda da ekranın tamamı) - ateş/parti arka planla hizalı kalır. dim > 0: üstüne koyu örtü.
 static func add_to(root: Control, dim: float = 0.0) -> Control:
 	var layer := Control.new()
 	layer.name = "BackgroundImage"
@@ -27,7 +20,7 @@ static func add_to(root: Control, dim: float = 0.0) -> Control:
 	layer.add_child(stage)
 	stage.size = CampScene.SCREEN
 	CampScene.build(stage)
-	BgBlur.add_to(layer) ## sahnenin üstünde, örtünün altında: menü ekranlarında arka plan bulanık
+	BgBlur.add_to(layer)
 	if dim > 0.0:
 		var shade := ColorRect.new()
 		shade.color = Color(DIM_COLOR, dim)

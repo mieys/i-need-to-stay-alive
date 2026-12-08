@@ -1,15 +1,5 @@
 extends Node2D
 
-## Ruhani Yetenek "Tank" (F): 10 sn hasar yansıtma + kalkan yenileme. Görünüm = prototip "B Rün Mührü" (madde 730, kullanıcı
-## seçimi 2026-11-16, madde 734) - eski dönen altıgen çelik bariyer dokuları + şok halkaları silindi.
-##  - ayak altında yavaşça dönen basık altıgen (köşelerde altın perçin; assets/fx/ruhani/tank_hex.png: 6 çizim + 24 dönüş karesi,
-##    60 derece = tam döngü) 0,3 sn'de kenar kenar çizilir
-##  - her köşeden yukarı 30 px ince çelik-mavi ışık sütunu (3 düz bant, yukarı söner); arkadaki köşelerinki karakterin ARKASINDA,
-##    öndekiler önünde
-##  - zap(hedef): yansıyan her vuruşta saldırana EN YAKIN köşe parlar, o köşeden saldırana ince altın çizgi çakar (köşe tarafından
-##    geri çekilir) + saldıranın üstünde krem pırıltı. Kaster player.gd _spirit_tank_on_hit'ten çağırır ve "spirit_tank_zap"
-##    vfx'iyle yayınlar; uzak kopyada network_manager.gd aynı zap()'ı çağırır (MP iki-yer kuralı).
-## Kök ayakta, 1 yerel birim = 1 dünya birimi (bkz. spirit_fx_util.gd).
 
 const U := preload("res://scripts/spirit_fx_util.gd")
 const SpiritualSkillsScript: GDScript = preload("res://scripts/spiritual_skills.gd")
@@ -25,7 +15,7 @@ const FADE := 0.5
 
 var _t: float = 0.0
 var _duration: float = SpiritualSkillsScript.TANK_DURATION
-var _zaps: Array = [] ## [doğuş _t, hedef global konum]
+var _zaps: Array = []
 var _front: Node2D = null
 
 
@@ -35,7 +25,6 @@ func _ready() -> void:
 	_front = U.front_layer(self, _draw_front)
 
 
-## Yansıyan vuruş: saldıranın global konumu.
 func zap(target_global: Vector2) -> void:
 	_zaps.append([_t, target_global])
 	if _zaps.size() > 6:
@@ -60,7 +49,6 @@ func _hex_frame() -> int:
 	return 6 + steps % 24
 
 
-## Pişmiş karedeki köşeler: [x, y, sin] x6 ve görünen köşe sayısı.
 func _verts() -> Array:
 	var fr: int = _hex_frame()
 	var rot: float = 0.0 if fr < 6 else float(fr - 6) * (TAU / 6.0) / 24.0

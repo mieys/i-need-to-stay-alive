@@ -105,9 +105,9 @@ func test_sheets_scene_tables_and_k10_stats() -> void:
 	assert(BossBarArtScript.display_name("medusa1") == "MEDUSA", "boss barı adı")
 	var sp: Node = _spawner()
 	var b: Node = _boss(sp)
-	assert(b.max_health == 360000.0 and b.item_shield_max == 480000.0, "K10: yuvanın %%20 üstü: %.0f / %.0f" % [b.max_health, b.item_shield_max])
-	assert(is_equal_approx(b.shield_protection, 0.9) and is_equal_approx(b.contact_damage, 180.0), "soğurma %90, ısırık 180")
-	assert(is_equal_approx(float(b.get_meta("boss_damage_mult", 0.0)), 1.0), "kendi yuvasında x1")
+	assert(is_equal_approx(b.max_health, 360000.0 * SpawnerScript.BOSS_SOLO_HEALTH_MULT) and is_equal_approx(b.item_shield_max, 480000.0 * SpawnerScript.BOSS_SOLO_HEALTH_MULT), "K10: yuvanın %%20 üstü x solo (madde 934): %.0f / %.0f" % [b.max_health, b.item_shield_max])
+	assert(is_equal_approx(b.shield_protection, 0.9) and is_equal_approx(b.contact_damage, 180.0 * SpawnerScript.BOSS_SOLO_DAMAGE_MULT), "soğurma %90, ısırık 180 x solo (madde 934)")
+	assert(is_equal_approx(float(b.get_meta("boss_damage_mult", 0.0)), SpawnerScript.BOSS_SOLO_DAMAGE_MULT), "kendi yuvasında x1 (x solo, madde 934)")
 	b.play_special_anim("gaze", 0.8)
 	assert(b.frame_sprite.hframes == 7, "bakış klibi 7 kare")
 	_cleanup()
@@ -130,7 +130,7 @@ func test_gaze_fans_out_hits_players_in_a_beam_and_misses_between_far_beams() ->
 	_step(g[0], KitScript.GAZE_WARN * 0.5)
 	assert(target.hits.is_empty(), "uyarı süresinde hasar yok")
 	_step(g[0], 1.0)
-	assert(target.hits.size() == 1 and target.hits[0][1] == "medusa_gaze" and target.hits[0][0] == KitScript.GAZE_DAMAGE, "hedef bakışa yakalandı: %s" % str(target.hits))
+	assert(target.hits.size() == 1 and target.hits[0][1] == "medusa_gaze" and is_equal_approx(float(target.hits[0][0]), KitScript.GAZE_DAMAGE * SpawnerScript.BOSS_SOLO_DAMAGE_MULT), "hedef bakışa yakalandı: %s" % str(target.hits))
 	assert(side.hits.is_empty(), "yelpaze dışı etkilenmez")
 	_cleanup()
 
@@ -192,7 +192,7 @@ func test_snake_lash_hits_the_cone_poisons_and_doubles_on_stone() -> void:
 	assert(kit._busy > 0.0, "yılan kırbacı başladı")
 	for i in range(30):
 		kit.process(0.02, front, 120.0)
-	assert(front.hits.size() == 1 and front.hits[0][1] == "medusa_snake" and front.hits[0][0] == KitScript.SNAKE_DAMAGE, "önündeki: %s" % str(front.hits))
+	assert(front.hits.size() == 1 and front.hits[0][1] == "medusa_snake" and is_equal_approx(float(front.hits[0][0]), KitScript.SNAKE_DAMAGE * SpawnerScript.BOSS_SOLO_DAMAGE_MULT), "önündeki: %s" % str(front.hits))
 	assert(behind.hits.is_empty(), "arkasındaki koni dışında")
 	assert(boss._abilities.handle_melee_hit(front) and front.hits[-1][1] == "medusa_snake", "ısırık da aynı tür")
 	## Gerçek oyuncu: zehir + taşken x2

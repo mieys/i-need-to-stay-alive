@@ -1,70 +1,21 @@
 extends Control
 
-## (2026-09-25: artık SAĞ üstte, minimapın altında - bkz. RIGHT_MARGIN; görünüm 2026-09-27: bkz. İKİNCİ TASARIM.) Klasik MMORPG "party frame" tarzı küçük bir
-## müttefik paneli (kullanıcı isteği: "sağ taraf altın üretim butonlarına -
-## maden/altın toplayıcı - ayrıldığı için mutlaka SOL tarafta olmalı"). Her
-## satırda o müttefikin avatarı+ismi, can/kalkan barı VE tıklanınca miktar
-## seçip altın hediye edilebilen küçük bir altın ikonu var.
-##
-## Kullanıcı notu: "eskiden ayrı bir altın verme paneli/butonu vardı, artık
-## bu YENİ parti panelinden verilecek" - proje genelinde (tüm .gd/.tscn
-## dosyaları) arandı, böyle eski bir panel/buton HİÇ bulunamadı; kaldırılacak
-## bir şey yoktu, altın hediye özelliği doğrudan burada sıfırdan kuruldu
-## (bkz. NetworkManager.request_give_gold/receive_gold_gift).
-##
-## remote_player.gd zaten sadece GERÇEK uzak oyuncu kuklalarını
-## "remote_players" grubuna ekliyor (yerel oyuncu bu grupta DEĞİL, bkz. o
-## script'in _ready() yorumu) - yani bu grubu taramak otomatik olarak
-## "kendim HARİÇ tüm müttefikler" listesini verir (xp_orb.gd
-## _resolve_attraction_target ile AYNI gevşek bağlı/loose-coupling desen).
-## Tek oyunculu modda bu grup hep boş olduğu için panel kendiliğinden gizli
-## kalır, ekstra bir kontrol gerekmez.
 
-
-## YENİDEN TASARIM (kullanıcı isteği 2026-09-25): "grup paneli daha basit görünmeli ..." - ahşap pencere + parşömen
-## kutular kaldırılıp tek sade koyu kutuya (UIKit "hud_flat") geçilmişti.
-## İKİNCİ TASARIM (kullanıcı isteği 2026-09-27: "grup arayüzü diğer panellerle yakışmıyor diğer panellere benzemeli yapısı
-## ve minimalist olmalı"): koyu kutu HUD'un geri kalanından (bej levhalı görev satırları, altın göstergesi, ENVANTER, can/
-## kalkan levhaları) kopuk duruyordu. Artık her müttefik, hemen altındaki görev satırlarıyla (world_event_banner.gd) AYNI
-## yapıda kendi levhası: perçinsiz bej levha (hud_plaque_clean.png, altın göstergesiyle aynı), solda görev okunun kutusuyla
-## aynı koyu kutuda 1:1 portre, isim + durum, altında görev ilerleme çubuğuyla aynı gömme (inset_tight) çukurda HUD çubuk
-## dokusu - can (kalın) ve kalkan (ince) TEK çukurda üst üste. "GRUP" başlığı kaldırıldı; altın butonu satırın sağında
-## küçük ahşap buton, "Hasar" levhaların altında küçük ahşap buton. Açılır pencereler de aynı levha + ahşap butonlar.
-const ROW_WIDTH := 270.0 ## world_event_banner.gd ROW_WIDTH ile aynı - sağ sütun tek hizada
-const AVATAR_SIZE := 48.0 ## portre PNG'leri 48x48 - 1:1 çizilir (bulanık/yamuk ölçek yok)
+const ROW_WIDTH := 270.0
+const AVATAR_SIZE := 48.0
 const AVATAR_BORDER := 2.0
 const GOLD_BTN_SIZE := 32.0
-## Çubukların içine "şimdiki/en çok" sayısı yazılır (kullanıcı isteği 2026-10-09: "dostların can ve kalkan sayısı grup sekmesindeki barlarında görünmüyor"):
-## Sayılar HUD'daki kendi can/kalkan sayısıyla AYNI "%d/%d" biçiminde; 2x (32 punto, rakam 14 px) piksel-net çizilir (bar_value_label.gd) -> çubuklar 10/6 -> 22/18 px.
-## (Kullanıcı 2026-10-09 ikinci tur: "sayıların konumu aşağıda kalmış, zor okunuyor, sığmıyor": ilk sürüm 24 punto Label + 16/14 px çubuktu.)
-const HP_BAR_HEIGHT := 22.0 ## 2026-10-13 (kullanıcı: "çok kalın ve kaba"): 30 -> 22; piksel çubuk (çerçeve+gölge payı 6 px dahil) - içte 16 px, yazı 1,5x (rakam 11 px)
-const SHIELD_BAR_HEIGHT := 20.0 ## 27 -> 20 (içte 14 px)
+const HP_BAR_HEIGHT := 22.0
+const SHIELD_BAR_HEIGHT := 20.0
 const BarValueLabelScript: GDScript = preload("res://scripts/bar_value_label.gd")
 const PartyPixelBarScript: GDScript = preload("res://scripts/party_pixel_bar.gd")
-## Madde 479 (kullanıcı: "grup panelindeki müttefiklerin can ve kalkan barı da tıpkı skill barındaki gibi görünmesini sağlar mısın ama
-## genişliklerini v.s mevcut genişliklerine göre hesapla ve can yenilenmeleri gözükmücek sadece mevcut canları kalkanları ve maksimum canları
-## ve kalkanları gözükecek"): MASAÜSTÜNDE müttefik çubukları oyuncu panelindeki çubukla AYNI çizim (hud_pixel_bar.gd: D Pirinç Kapaklı, LoL
-## hasar izi/iyileşme dolumu, ortada 9 punto "mevcut/azami"), boylar eskisi gibi (HP_BAR_HEIGHT / SHIELD_BAR_HEIGHT, genişlik satırı doldurur);
-## yenilenme yazısı YOK (set_regen hiç çağrılmaz). Sayı çubuğun kendi yazısı (bar.text) -> health_label / shield_label null.
-## Telefon eski çubuk + bar_value_label (ekran pikseli 9 punto telefonda okunmaz).
 const HudPixelBarScript: GDScript = preload("res://scripts/hud_pixel_bar.gd")
 const MobileUIScript := preload("res://scripts/mobile_ui.gd")
-const TeamsScript := preload("res://scripts/pvp/teams.gd") ## PvPvE: grup paneli yalnız takım arkadaşı (madde 615)
-## Madde 483 (kullanıcı madde 480 prototiplerinden "B yi beğendim"): MASAÜSTÜNDE grup paneli "B - Tek Konsol": bütün satırların ARKASINDA tek
-## Gömme Tepsi (paneldeki yan kutu, _ListTray), satır levhaları kalkar (aynı içerik payıyla boş kutu), satırlar arası paneldeki ayraç; portre
-## yuva çerçeveli (hud_tray_frame.gd) koyu kuyuda, altın düğmesi 42 px koyu yuva + çerçeve + oyundaki altın 2x, ad m5x7 32; "Hasar" tepsinin
-## altına asılı kabarık ahşap sekme (HudTrayKit.plate). Telefon eski levhalarında.
+const TeamsScript := preload("res://scripts/pvp/teams.gd")
 const HudTrayKit := preload("res://scripts/hud_tray_kit.gd")
 const HudTrayFrame := preload("res://scripts/hud_tray_frame.gd")
 const TRAY_GOLD_BTN := 42.0
-## Kullanıcı: "minimaple grup yapışık olmasın ve hasar butonunu da bunlara uygun yap": tepsi minimap çerçevesinin (alt kenarı y 196) 9 px
-## altında başlar (TOP_Y 198 -> liste 208, tepsi 205), sağ kenarı listenin sağı = minimap çerçevesi / görev satırı / bildirimlerle aynı hizada.
 const TRAY_TOP_Y := 208.0
-## Hasar (kullanıcı: "hasar butonunu grup paneliyle bir yapma şansın var mı illa hasar yazmasına da gerek yok skill bardaki stat gösterme
-## butonu gibi bişey yapabilirsin"): tepsinin İÇİNDE sağ alt köşede, paneldeki stat düğmesiyle (hud_stat_toggle.gd) aynı çizim - koyu levha +
-## çubuk grafik + yön oku (kapalı "<": pencere sola açılır, açık ">"), yazısız. Kullanıcı (ekran görüntüsünde minimapin solunu işaretleyip):
-## "grup istatistikleri butonu kırmızı kareye aldığım kısımda ayrı bir mini buton olarak gözüksün orası yerine" -> tepsinin İÇİNDE değil,
-## minimap çerçevesinin SOLUNDA ayrı mini düğme (altı çerçevenin altıyla hizalı, 9 px boşluk; _place_stats_tab). Grup paneliyle görünür/gizlenir.
 const PixelIcons := preload("res://scripts/hud_pixel_icons.gd")
 const TRAY_TAB_SIZE := Vector2(64.0, 20.0)
 
@@ -98,10 +49,6 @@ class _StatsTab extends Button:
 		PixelIcons.draw_flat(self, ARROW_OPEN if on else ARROW_CLOSED, Vector2(9, 5) + d, 2.0, GOLD)
 
 
-## Grup paneli aç/kapa kulpu (kullanıcı 2026-12-02: "oyun içinde grup penceresi açılıp kapatılabilsin ... yandan açılan bir pencere"):
-## masaüstünde tepsinin SOLUNA yapışık çekmece kulpu - Hasar sekmesiyle aynı levha + yön oku (açık ">": sağa kapanır, kapalı "<") +
-## Raven fa1077 iki figür simgesi (`assets/ui/grup_ikonu.png`, `tools/proto_20261202/grup_ikonu/ikon_kes.py`). Kapanınca panel sağa kayıp
-## solar, kulp sağ sütuna (minimap çerçevesinin sağ hizası) yerleşir; konum _place_group_tab.
 class _GroupTab extends Button:
 	const ICON: Texture2D = preload("res://assets/ui/grup_ikonu.png")
 	var is_open: bool = true
@@ -122,36 +69,27 @@ class _GroupTab extends Button:
 		PixelIcons.draw_flat(self, arrow, Vector2(8, floorf((size.y - 10.0) * 0.5)) + d, 2.0, _StatsTab.GOLD)
 		var isz: Vector2 = ICON.get_size()
 		draw_texture(ICON, Vector2(size.x - 6.0 - isz.x, floorf((size.y - isz.y) * 0.5)) + d, Color.WHITE if hov else Color(0.92, 0.92, 0.92))
-const GROUP_TAB_SIZE := Vector2(58.0, 44.0)
-const GROUP_TAB_GAP := 6.0 ## kulp ile tepsinin sol kenarı arası
-const SLIDE_TIME := 0.18 ## aç/kapa kayma süresi (sn)
+const GROUP_TAB_SIZE := Vector2(64.0, 44.0)
+const GROUP_TAB_GAP := 6.0
+const SLIDE_TIME := 0.18
 const FS_ROW_TRAY := 32
 var _list_tray: Panel = null
 
-## Madde 491 (kullanıcı: "grup istatistik hasar arayüzünü oyunun arayüzüyle uyumlu görünmesini sağla çerçevenin vb"): MASAÜSTÜNDE Hasar
-## Sıralaması penceresi eski bej levha (perçinsiz plaque, 24 punto, görev çubuğu dokusu, ahşap "x") yerine yanındaki grup paneliyle AYNI
-## Gömme Tepsi (HudTrayKit.tray): başlık m5x7 32 + sol üst konsoldaki kabarık ahşap kapat düğmesi (piksel X), başlık/satır arası paneldeki
-## ayraç, satırda sıra + grup satırıyla aynı yuva çerçeveli yakın yüz portresi + ad (kendin altın) + oyun sonu tablosu gibi iki sütun: sayı
-## PixeloidSans 18 + altında 12 px piksel çubuk (verilen turuncu / alınan mavi, her sütun kendi en büyüğüne göre). Telefon eski levhada.
 const DamageStats := preload("res://scripts/damage_stats.gd")
-const STATS_PAD_X := 21.0 ## tepsi çerçevesi 12 px + 9 px pay
+const STATS_PAD_X := 21.0
 const STATS_PAD_Y := 18.0
 const STATS_NUM_FONT: Font = preload("res://assets/fonts/PixeloidSans-Bold.ttf")
 const STATS_NUM_FS := 18
 const STATS_RANK_W := 27.0
 const STATS_NAME_W := 108.0
-const STATS_DEALT_W := 102.0 ## 3 px ızgara katı ("123.456" PixeloidSans 18 sığar)
+const STATS_DEALT_W := 102.0
 const STATS_TAKEN_W := 90.0
 const STATS_BAR_H := 12.0
 const STATS_GAP := 9.0
-## Pencere minimap çerçevesinin ÜST hizasında, sağ sütunun (minimap + Hasar sekmesi + grup tepsisi) hemen solunda açılır: bir satırı fazla
-## (kendin) olsa da grup tepsisinin altına sarkmaz -> altındaki görev satırları / bildirimlerle (katman 100) çakışmaz (ilk denemede 4 kişide
-## pencerenin alt sağ köşesi "ADAYA CANAVARLAR SALDIRIYOR" levhasının altında kalıyordu).
 
 
-## Sol üst konsoldaki ENVANTER gibi kabarık ahşap düğme + 5x5 piksel X (1 sanat px = 3 ekran px).
 class _StatsClose extends Button:
-	const X_ROWS: Array[String] = ["X...X", ".X.X.", "..X..", ".X.X.", "X...X"] ## dil:yok (piksel deseni)
+	const X_ROWS: Array[String] = ["X...X", ".X.X.", "..X..", ".X.X.", "X...X"]
 	func _ready() -> void:
 		text = ""
 		focus_mode = Control.FOCUS_NONE
@@ -164,7 +102,6 @@ class _StatsClose extends Button:
 		PixelIcons.draw_flat(self, X_ROWS, pos, px, col)
 
 
-## Paneldeki ayraç (grup satırları arasındakiyle aynı), kendi genişliği boyunca.
 class _StatsDivider extends Control:
 	func _init() -> void:
 		custom_minimum_size = Vector2(0.0, 2.0 * HudTrayKit.P)
@@ -173,7 +110,6 @@ class _StatsDivider extends Control:
 		HudTrayKit.draw_divider(self, 0.0, size.x, 0.0)
 
 
-## Oyun sonu tablosunun çubuğu (game_over_board.gd _bar) Gömme Tepsi kuyusunda: 3 px dış hat + koyu kuyu + dolgu (üst 3 px açık).
 class _StatsBar extends Control:
 	var ratio: float = 0.0
 	var fill: Color = Color.WHITE
@@ -206,12 +142,11 @@ class _ListTray extends Panel:
 			if c == null or not c.visible:
 				continue
 			if not first:
-				var y: float = (inv * c.global_position).y - 6.0 ## satır arası boşluk (List separation 6) tam ayraç
+				var y: float = (inv * c.global_position).y - 6.0
 				HudTrayKit.draw_divider(self, 18.0, size.x - 18.0, y)
 			first = false
 
 
-## Yuva çerçevesi (paneldeki yetenek yuvaları gibi) - ebeveyninin üstünde, kendi dikdörtgenine çizer.
 class _TrayOverlay extends Control:
 	var layer_px: float = 1.0
 	func _draw() -> void:
@@ -220,48 +155,40 @@ class _TrayOverlay extends Control:
 
 static func _tray_ui() -> bool:
 	return not MobileUIScript.enabled
-const FS_ROW := 24 ## m5x7 3x - görev satırlarıyla aynı (16 1080p'de okunmuyor)
-## Sağ üstteki minimap'in (hud.tscn MinimapControl: sağdan 36, alt kenar 186) hemen altı.
+const FS_ROW := 24
 const RIGHT_MARGIN := 36.0
 const TOP_Y := 198.0
-const GOLD_ICON_PATH := "res://assets/ui/newui/icon_gold_coin.png" ## oyun içi altın parayla aynı (animasyonsuz ilk kare)
+const GOLD_ICON_PATH := "res://assets/ui/newui/icon_gold_coin.png"
 const AVATAR_BG := preload("res://assets/ui/kit/hud_avatar_bg.png")
-const PortraitFace := preload("res://scripts/portrait_face.gd") ## yüz kırpımı + karakter arka planı (madde 458/464)
+const PortraitFace := preload("res://scripts/portrait_face.gd")
 const PLAQUE_CLEAN := preload("res://assets/ui/game/hud_plaque_clean.png")
 const BarUnder := preload("res://assets/ui/kit/hud_bar_under.png")
 const BarFill := preload("res://assets/ui/kit/hud_bar_fill.png")
-## Görev okunun kutusuyla aynı koyu çerçeve (world_event_banner.gd ArrowBox).
-const HudTheme := preload("res://scripts/hud_theme.gd") ## madde 207: grup satırları + açılır pencereleri koyu HUD temasında
+const HudTheme := preload("res://scripts/hud_theme.gd")
 const BOX_OUTLINE := HudTheme.OUTLINE
 const BOX_FILL := HudTheme.INSET
-const SHIELD_COLOR := Color(0.35, 0.72, 1.0, 1.0) ## overhead_bar.gd kalkan rengi ile AYNI
-const DAMAGE_BAR_COLOR := Color("#e0aa3e") ## görev çubuğunun altın tonu
-## Hasar Sıralaması "Alınan" sütunu (2026-10-18): HUD'un uyarı kırmızısı; sayı sütunları aynı genişlikte.
+const SHIELD_COLOR := Color(0.35, 0.72, 1.0, 1.0)
+const DAMAGE_BAR_COLOR := Color("#e0aa3e")
 const TAKEN_COLOR := HudTheme.BAD
 const STAT_COL_W := 72.0
 
-## Kim ne zaman katıldı/ayrıldı diye satırların Node'larını her karede değil,
-## bu aralıkta bir kontrol ediyoruz (satır içeriği - can/kalkan/isim/durum -
-## yine de her karede güncelleniyor, bkz. _process/_update_rows).
 const REFRESH_INTERVAL := 0.5
 
-## Tek bir satırın Control referanslarını bir arada tutan basit yardımcı.
 class PartyRow:
 	var container: Control
 	var avatar: TextureRect
-	var avatar_bg: TextureRect ## madde 464: karakter arka planı buraya (yoksa AVATAR_BG)
+	var avatar_bg: TextureRect
 	var name_label: Label
-	var health_bar: Control ## party_pixel_bar.gd (2026-10-10: karakter üstü çubuk stili)
+	var health_bar: Control
 	var shield_bar: Control
-	var health_label: Control ## health_bar'ın içinde ortalı sayı (bar_value_label.gd; .text)
-	var shield_label: Control ## shield_bar'ın içinde ortalı sayı (kalkan yoksa boş)
+	var health_label: Control
+	var shield_label: Control
 	var gold_button: Button
 	var downed_label: Label
 	var peer_id: int = 0
 
-var _rows: Dictionary = {} ## peer_id(int) -> PartyRow
+var _rows: Dictionary = {}
 var _list: VBoxContainer = null
-## Satırlar bir kaydırma kutusunda: telefonda kalabalık grup KÜÇÜLMEZ, kaydırılır (bkz. set_max_list_height).
 var _list_scroll: ScrollContainer = null
 var _max_list_h: float = 0.0
 var _gift_popup: PanelContainer = null
@@ -269,19 +196,14 @@ var _gift_amount_label: Label = null
 var _gift_target_peer: int = 0
 var _refresh_timer: float = 0.0
 
-## Kullanıcı isteği: "istatistiklerin oyun içinde de gözükebilsin, grup
-## penceresinde bir buton olacak, kimin ne kadar vurduğu gösterilecek en çok
-## vuran üstte olacak" - bkz. _build_stats_popup/_gather_live_stats.
 var _stats_button: Button = null
 var _stats_popup: PanelContainer = null
 var _stats_list: VBoxContainer = null
 
 
 func _ready() -> void:
-	add_to_group(&"party_panel") ## modal pencereler bu şeridin soluna sığar (bkz. modal_safe_area.gd)
+	add_to_group(&"party_panel")
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
-	## Sağ üst, minimapın altı (bkz. RIGHT_MARGIN/TOP_Y). Kök sıfır genişlikte sağ kenara yapışık; arka plan kutusu
-	## (Background) sağdan SOLA doğru büyür - içerik genişlese de ekran dışına taşmaz.
 	set_anchors_preset(Control.PRESET_TOP_RIGHT)
 	offset_left = -RIGHT_MARGIN
 	offset_right = -RIGHT_MARGIN
@@ -290,15 +212,13 @@ func _ready() -> void:
 	visible = false
 	_build_static_ui()
 	_rebuild_rows()
-	## Sonradan yaratılan satır butonları (_create_row) kendi tık sesini ayrıca bağlar.
 	UISound.connect_all_buttons(self)
 
 
-## Perçinsiz levha (altın göstergesiyle aynı: plaque.png payları + hud_plaque_clean.png dokusu; madde 207 HUD teması).
-static func _plaque_style(pad_x: float, pad_y: float) -> StyleBoxTexture:
+static func _plaque_style(pad_x: float, pad_y: float) -> StyleBox:
 	var sb := MenuKit._tex_style("plaque.png", [6, 5, 6, 5], [pad_x, pad_y, pad_x, pad_y], false, MenuKit.GAME_DIR)
 	sb.texture = PLAQUE_CLEAN
-	return sb
+	return HudTrayKit.grain(sb, UIKit.PLAQUE_INSET)
 
 
 static func _wood_button(text: String, min_size: Vector2) -> Button:
@@ -312,15 +232,13 @@ static func _wood_button(text: String, min_size: Vector2) -> Button:
 
 func _build_static_ui() -> void:
 	theme = UIKit.theme()
-	## "Background": levhaların + Hasar butonunun toplam alanı (main.gd görev satırlarını bunun ALTINA hizalar, açılır
-	## pencereler bunun SOLUNA açılır). Kendisi çizim yapmaz.
 	if _tray_ui():
 		_list_tray = _ListTray.new()
 		_list_tray.name = "ListTray"
 		_list_tray.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		_list_tray.add_theme_stylebox_override("panel", HudTrayKit.tray(0.0, 0.0))
 		_list_tray.visible = false
-		add_child(_list_tray) ## Background'dan ÖNCE = satırların arkasında
+		add_child(_list_tray)
 	var bg := VBoxContainer.new()
 	bg.name = "Background"
 	bg.custom_minimum_size = Vector2(ROW_WIDTH, 0)
@@ -346,7 +264,6 @@ func _build_static_ui() -> void:
 		_list.resized.connect(_fit_list_tray)
 		_list.sort_children.connect(_fit_list_tray)
 
-	## Levhaların altında, sağa yaslı küçük ahşap "Hasar" butonu (hasar sıralaması). Masaüstü: tepsinin içinde stat düğmesi gibi sekme.
 	var footer := HBoxContainer.new()
 	footer.alignment = BoxContainer.ALIGNMENT_END
 	footer.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -354,8 +271,6 @@ func _build_static_ui() -> void:
 		bg.add_child(footer)
 	else:
 		footer.free()
-		## kullanıcı: "alt sınırla çok bitişik aşağıdaki oyuncunun barları arada mesafe olmalı azcık" -> tepsinin altına 9 px pay
-		## (çerçevenin iç kenarı listenin altında; son satırın çubukları 8 px yukarıda kalır)
 		var bottom_pad := Control.new()
 		bottom_pad.name = "TrayBottomPad"
 		bottom_pad.custom_minimum_size = Vector2(0.0, 9.0)
@@ -365,7 +280,7 @@ func _build_static_ui() -> void:
 	_stats_button.tooltip_text = "Kimin ne kadar hasar verdiğini göster"
 	_stats_button.pressed.connect(_on_stats_button_pressed)
 	if _tray_ui():
-		add_child(_stats_button) ## kökün çocuğu: konumu _place_stats_tab (minimapin solu)
+		add_child(_stats_button)
 	else:
 		footer.add_child(_stats_button)
 	if _tray_ui():
@@ -389,7 +304,6 @@ func _build_static_ui() -> void:
 		_stats_popup.visibility_changed.connect(_stats_button.queue_redraw)
 
 
-## Altın hediye penceresinin düğmesi: masaüstünde kabarık ahşap levha (HudTrayKit.plate) + m5x7 32, telefonda eski küçük ahşap düğme.
 static func _gift_button(text: String, min_size: Vector2, tray: bool) -> Button:
 	if not tray:
 		return _wood_button(text, min_size)
@@ -409,8 +323,6 @@ func _build_gift_popup() -> void:
 	_gift_popup.name = "GiftPopup"
 	_gift_popup.visible = false
 	_gift_popup.z_index = 100
-	## Madde 491 ek (kullanıcı: "Evet, onu da"): masaüstünde Hasar Sıralaması gibi Gömme Tepsi + 32 punto yazı + ayraç + kabarık ahşap düğmeler
-	## (sol üst konsolun Envanter düğmesi); telefon eski bej levha + küçük ahşap düğmeler.
 	var tray: bool = _tray_ui()
 	_gift_popup.add_theme_stylebox_override("panel", HudTrayKit.tray(STATS_PAD_X, STATS_PAD_Y) if tray else _plaque_style(14.0, 10.0))
 
@@ -440,25 +352,18 @@ func _build_gift_popup() -> void:
 	cancel_btn.pressed.connect(_hide_gift_popup)
 	vbox.add_child(cancel_btn)
 
-	# Liste akışının (VBoxContainer) DIŞINDA, kök seviyesinde - böylece
-	# satırların üstünde serbestçe konumlandırılıp en üstte çizilebiliyor.
 	add_child(_gift_popup)
-	## Kumanda (denetim 547): açıkken kumandayla gezilen pencere (gamepad_ui.gd odağı ilk düğmeye verir) + yetenek tuşları oyuna sızmasın
-	## (X/Y/RB aynı zamanda yetenek düğmesi). Düğmeler FOCUS_NONE kalır (klavye odağı çalmasın); kumandayla açılınca geçici olarak odaklanır.
-	## Telefon HUD'u (hud.gd _mobile_modal_open) "gamepad_modal" üyesini tam ekran pencere sayıp dokunmatik arayüzü gizler -> yalnız masaüstü.
 	if tray:
 		_gift_popup.add_to_group(&"gamepad_modal")
 		GameManager.register_blocking_panel(_gift_popup)
 
 
-## Hasar sıralaması - grup satırlarıyla AYNI levha; başlık + köşede küçük "x", satırlarda sıra/isim/hasar ve altında en çok
-## vurana göre oranlı ince çubuk (görev çubuğuyla aynı gömme çukur + doku).
 func _build_stats_popup() -> void:
 	_stats_popup = PanelContainer.new()
 	_stats_popup.name = "StatsPopup"
 	_stats_popup.visible = false
 	_stats_popup.z_index = 100
-	var tray: bool = _tray_ui() ## madde 491: masaüstü Gömme Tepsi
+	var tray: bool = _tray_ui()
 	_stats_popup.add_theme_stylebox_override("panel", HudTrayKit.tray(STATS_PAD_X, STATS_PAD_Y) if tray else _plaque_style(14.0, 10.0))
 
 	var vbox := VBoxContainer.new()
@@ -474,7 +379,6 @@ func _build_stats_popup() -> void:
 	title.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	UIKit.style_label(title, FS_ROW_TRAY if tray else FS_ROW, HudTheme.ACCENT, 0)
 	header.add_child(title)
-	## Kullanıcı bildirimi (eski): sadece kendi kapat butonuyla kapanmalı (dışına tıklayınca değil).
 	var close_btn: Button = _StatsClose.new() if tray else _wood_button("x", Vector2(32, 32))
 	if tray:
 		close_btn.custom_minimum_size = Vector2(36.0, 36.0)
@@ -491,13 +395,9 @@ func _build_stats_popup() -> void:
 	_stats_list.custom_minimum_size = Vector2(0 if tray else 330, 0)
 	vbox.add_child(_stats_list)
 
-	# _gift_popup ile AYNI sebep: liste akışının DIŞINDA, kök seviyesinde.
 	add_child(_stats_popup)
 
 
-## ---------------------------------------------------------------- kumanda kısayolları (denetim 547)
-## L3 (party_stats) = Hasar sıralaması aç/kapa, LT (party_gift) = arkadaşa altın gönder penceresi; pencere açıkken LT tekrar = sıradaki arkadaş,
-## A = odaktaki miktar, B / Start / Esc = kapat. Yalnız başka bir pencere (envanter, kart, dükkan...) açık değilken çalışır.
 func _pad_shortcuts() -> void:
 	if not is_visible_in_tree() or is_suppressed() or get_tree().paused:
 		return
@@ -508,12 +408,11 @@ func _pad_shortcuts() -> void:
 		_on_stats_button_pressed()
 	elif Input.is_action_just_pressed("party_gift"):
 		if collapsed and _tray_ui():
-			set_collapsed(false) ## kapalı grup penceresinde LT önce pencereyi açar (satırlar görünmeden altın penceresi yerleşemez)
+			set_collapsed(false)
 			return
 		_pad_gift_next()
 
 
-## Altın gönderilebilecek (hayatta) arkadaşların eş kimlikleri, sıralı.
 func _pad_ally_ids() -> Array:
 	var ids: Array = []
 	for pid: Variant in _rows.keys():
@@ -532,11 +431,10 @@ func _pad_gift_next() -> void:
 		return
 	var idx: int = 0
 	if _gift_popup.visible:
-		idx = (ids.find(_gift_target_peer) + 1) % ids.size() ## bulunamazsa (-1) başa döner
+		idx = (ids.find(_gift_target_peer) + 1) % ids.size()
 	_on_gold_button_pressed(ids[idx])
 
 
-## Gift penceresinin düğmeleri kumandayla gezilebilsin diye (yalnız kumandayla oynanırken) odaklanır yapılır; kapanınca eski hâline döner.
 func _set_gift_pad_focus(on: bool) -> void:
 	if _gift_popup == null:
 		return
@@ -544,7 +442,6 @@ func _set_gift_pad_focus(on: bool) -> void:
 		(b as Button).focus_mode = Control.FOCUS_ALL if on else Control.FOCUS_NONE
 
 
-## B (kumanda) hasar sıralamasını da kapatır; Esc/Start yalnız altın penceresini kapatır (Esc duraklatmayı açmaya devam etsin).
 func _input(event: InputEvent) -> void:
 	if _gift_popup != null and _gift_popup.visible and event.is_action_pressed("ui_cancel") and not event.is_echo():
 		_hide_gift_popup()
@@ -571,15 +468,6 @@ func _process(delta: float) -> void:
 		if _stats_popup and _stats_popup.visible:
 			_refresh_stats_popup()
 	_update_rows()
-## Hediye popup'ı dışına tıklanırsa kapatır - Button'lar kendi tıklamalarını
-## zaten GUI input aşamasında tükettiği için (bkz. Godot input akışı), bu
-## SADECE popup'ın dışına yapılan tıklamalarda tetiklenir, popup'ı açan
-## tıklamayla çakışmaz.
-## DÜZELTME (kullanıcı bildirimi: "İstatistikler penceresi kapat tuşuna
-## basmamama rağmen başka bişeye basınca kapanıyor") - istatistik popup'ı
-## eskiden hediye popup'ıyla AYNI "dışına tıklayınca kapan" davranışını
-## paylaşıyordu; artık SADECE kendi Kapat butonuyla (bkz. _hide_stats_popup
-## çağıran yerler) kapanıyor.
 func _unhandled_input(event: InputEvent) -> void:
 	if not (event is InputEventMouseButton and event.pressed):
 		return
@@ -594,15 +482,11 @@ func _current_allies() -> Array:
 		return []
 	var allies: Array = []
 	for node in get_tree().get_nodes_in_group("remote_players"):
-		if is_instance_valid(node) and (node.get("peer_id") == null or not TeamsScript.is_enemy(TeamsScript.local_peer(), int(node.get("peer_id")))): ## PvPvE: rakip takım panelde değil (madde 615)
+		if is_instance_valid(node) and (node.get("peer_id") == null or not TeamsScript.is_enemy(TeamsScript.local_peer(), int(node.get("peer_id")))):
 			allies.append(node)
 	return allies
 
 
-## Katılan/ayrılan müttefiklere göre satır Node'larını ekler/siler - sadece
-## REFRESH_INTERVAL'de bir çağrılır (ucuz olsa da her karede Node.new()/
-## queue_free() döngüsüne gerek yok, can/kalkan/isim güncellemesi zaten her
-## karede _update_rows() ile ayrı yapılıyor).
 func _rebuild_rows() -> void:
 	var allies: Array = _current_allies()
 	var seen_ids: Dictionary = {}
@@ -623,7 +507,6 @@ func _rebuild_rows() -> void:
 				_hide_gift_popup()
 			_rows.erase(pid)
 
-	## Masaüstünde "kapalı" kökü gizlemez: kulp + Hasar sekmesi görünür kalır, satırlar sağa kayıp gizlenir (_update_slide).
 	visible = not _rows.is_empty() and (_tray_ui() or not collapsed) and _suppress.is_empty()
 	_apply_list_height()
 	if not visible:
@@ -631,12 +514,10 @@ func _rebuild_rows() -> void:
 		_hide_gift_popup()
 
 
-## Telefonda grup paneli aç/kapa (kullanıcı isteği 2026-10-04, düğme chat'in altında - bkz. hud.gd _fit_mobile_party).
-## Masaüstünde (2026-12-02) tepsinin solundaki kulp (_GroupTab) - panel yandan kayarak açılır/kapanır.
 var collapsed: bool = false
 var _group_tab: _GroupTab = null
-var _slide_t: float = 0.0 ## 0 = açık, 1 = kapalı (kayma ilerlemesi)
-var _open_w: float = ROW_WIDTH + 6.0 ## açıkken tepsi genişliği (kapalıyken kulbun açık konumunu hesaplamak için saklanır)
+var _slide_t: float = 0.0
+var _open_w: float = ROW_WIDTH + 6.0
 
 
 func set_collapsed(v: bool) -> void:
@@ -654,8 +535,6 @@ func toggle_collapsed() -> void:
 	set_collapsed(not collapsed)
 
 
-## Masaüstü: kayma ilerlemesi -> kök sağa kayar (tepsi ekran dışına), satırlar solar; sonunda Background gizlenir (görev satırları /
-## bildirimler / modal güvenli alan gizli Background'ı saymaz, yukarı / sağa genişler). Açarken önce görünür olur, sonra kayar.
 func _update_slide(delta: float) -> void:
 	if not _tray_ui():
 		return
@@ -676,9 +555,13 @@ func _update_slide(delta: float) -> void:
 	_place_group_tab(e, shift)
 
 
-## Kulp: açıkken tepsinin solunda (üst kenarı tepsiyle hizalı), kapalıyken sağ kenarı sağ sütunda (minimap çerçevesi / tepsinin sağı).
 func _place_group_tab(e: float, shift: float) -> void:
 	if _group_tab == null or not is_instance_valid(_group_tab):
+		return
+	_group_tab.size = GROUP_TAB_SIZE
+	if _minimap_frame() != null and _stats_button is _StatsTab and is_instance_valid(_stats_button):
+		var sr: Rect2 = Rect2(_stats_button.global_position, _stats_button.size)
+		_group_tab.global_position = Vector2(sr.end.x - GROUP_TAB_SIZE.x, sr.position.y - GROUP_TAB_GAP - GROUP_TAB_SIZE.y).round()
 		return
 	var col_right: float = global_position.x - shift
 	var open_x: float = col_right - _open_w - GROUP_TAB_GAP - GROUP_TAB_SIZE.x
@@ -687,9 +570,6 @@ func _place_group_tab(e: float, shift: float) -> void:
 	_group_tab.global_position = Vector2(lerpf(open_x, closed_x, e), global_position.y - 3.0).round()
 
 
-## Gizleme nedenleri (neden -> true). Panel katman 96'da (altın hediyesi için modal ekranların üstünde); kullanıcı (2026-10-19):
-## "grup penceresi üstte görünmemeli ayarlar açıkken" -> ayarlar ekranı "settings" ile gizler; telefonda tam ekran pencereler
-## (duraklatma, envanter, dükkanlar, level/sandık kartları, oyun bitti) hud.gd'den "phone_modal" ile.
 var _suppress: Dictionary = {}
 
 
@@ -711,8 +591,6 @@ func has_allies() -> bool:
 	return not _rows.is_empty()
 
 
-## Sandık sırası efekti (bkz. chest_pass_fx.gd): bu müttefikin satırının ekrandaki (canvas) ortası; satır yoksa ya da panel
-## gizliyse (telefonda kapalı) Vector2.INF.
 func get_row_center(peer_id: int) -> Vector2:
 	var row: PartyRow = _rows.get(peer_id) as PartyRow
 	if row == null or not is_instance_valid(row.container) or not row.container.is_visible_in_tree():
@@ -720,8 +598,6 @@ func get_row_center(peer_id: int) -> Vector2:
 	return row.container.get_global_transform_with_canvas() * (row.container.size * 0.5)
 
 
-## Telefon (kullanıcı isteği 2026-10-04: "oyuncu sayısı çok fazla olunca grup paneli küçülmek yerine kaydırılsın"):
-## satır listesi en fazla `h` (panel birimi) uzar, fazlası parmakla kaydırılır (touch_scroll.gd). h <= 0: sınırsız (masaüstü).
 func set_max_list_height(h: float) -> void:
 	_max_list_h = h
 	_apply_list_height()
@@ -738,20 +614,16 @@ func _apply_list_height() -> void:
 	_list_scroll.custom_minimum_size.y = minf(_max_list_h, _list.get_combined_minimum_size().y)
 
 
-## Telefonda "Hasar" düğmesi panelin altında değil, HUD'un üst düğme sırasında (kullanıcı isteği 2026-10-04: "hasar butonu da
-## üstte olmalı") - paneldeki kendi düğmesi gizlenir, sıralama penceresi o düğmenin hizasında açılır.
 func set_footer_visible(v: bool) -> void:
 	if _stats_button and _stats_button.get_parent() is Control:
 		(_stats_button.get_parent() as Control).visible = v
 
 
-## Telefon (madde 273): alt düğmenin yazısı - "Hasar" yerine "İstatistik" (pencere verilen + alınan hasarı gösteriyor).
 func set_footer_text(t: String) -> void:
 	if _stats_button:
 		_stats_button.text = t
 
 
-## Telefon (madde 273): alt düğme panel genişliğinde (prototipteki tam genişlik ahşap "İstatistik" düğmesi).
 func set_footer_full_width(v: bool) -> void:
 	if _stats_button:
 		_stats_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL if v else Control.SIZE_FILL
@@ -768,7 +640,6 @@ func toggle_stats_popup(anchor: Control) -> void:
 	_place_stats_popup(anchor)
 
 
-## Telefon: panelin ve açık pencerelerinin dokunuşu joystick başlatmasın (bkz. touch_controls.gd joy_exclude).
 func touch_blocking_controls() -> Array:
 	return [get_node_or_null("Background"), _gift_popup, _stats_popup]
 
@@ -779,10 +650,10 @@ func _create_row(peer_id: int) -> PartyRow:
 
 	var plaque := PanelContainer.new()
 	plaque.custom_minimum_size = Vector2(ROW_WIDTH, 0.0)
-	if _tray_ui(): ## madde 483: levha yok (ortak tepsi arkada), içerik payı aynı
+	if _tray_ui():
 		var empty := StyleBoxEmpty.new()
 		empty.content_margin_left = 14.0
-		empty.content_margin_right = 17.0 ## tepsi sağa taşmaz: altın düğmesi çerçeveden 5 px içeride
+		empty.content_margin_right = 17.0
 		empty.content_margin_top = 8.0
 		empty.content_margin_bottom = 8.0
 		plaque.add_theme_stylebox_override("panel", empty)
@@ -797,7 +668,6 @@ func _create_row(peer_id: int) -> PartyRow:
 	hbox.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	plaque.add_child(hbox)
 
-	## Portre: görev okunun kutusuyla aynı koyu çerçeve, içinde HUD avatarının zemini + 1:1 portre.
 	var box_size: float = AVATAR_SIZE + AVATAR_BORDER * 2.0
 	var avatar_box := Panel.new()
 	avatar_box.custom_minimum_size = Vector2(box_size, box_size)
@@ -830,7 +700,7 @@ func _create_row(peer_id: int) -> PartyRow:
 	avatar.size = Vector2(AVATAR_SIZE, AVATAR_SIZE)
 	avatar_box.add_child(avatar)
 	row.avatar = avatar
-	if _tray_ui(): ## madde 483: koyu kuyu + paneldeki yuva çerçevesi (portrenin 4 px dışı)
+	if _tray_ui():
 		avatar_border.bg_color = HudTheme.DOCK_INSET
 		avatar_border.set_border_width_all(0)
 		var av_frame := _TrayOverlay.new()
@@ -846,7 +716,6 @@ func _create_row(peer_id: int) -> PartyRow:
 	info_vbox.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	hbox.add_child(info_vbox)
 
-	## 1. satır: isim (taşarsa ...) + durum etiketi (YERDE / ÖLÜ)
 	var name_row := HBoxContainer.new()
 	name_row.add_theme_constant_override("separation", 6)
 	name_row.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -865,11 +734,9 @@ func _create_row(peer_id: int) -> PartyRow:
 	name_row.add_child(downed_label)
 	row.downed_label = downed_label
 
-	## 2. satır: görev çubuğuyla aynı gömme çukur; içinde can (kalın) + kalkan (ince) üst üste.
-	## 2026-10-10: gömme çukur (inset panel) kalktı - çubuklar karakter üstü çubuklarla aynı kendi çerçeveleriyle çizilir (party_pixel_bar.gd).
 	var well := MarginContainer.new()
 	well.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	well.mouse_filter = Control.MOUSE_FILTER_PASS ## can değeri ipucu (tooltip) için
+	well.mouse_filter = Control.MOUSE_FILTER_PASS
 	info_vbox.add_child(well)
 	var bars := VBoxContainer.new()
 	bars.add_theme_constant_override("separation", 0)
@@ -889,11 +756,9 @@ func _create_row(peer_id: int) -> PartyRow:
 		bars.add_child(row.shield_bar)
 		row.shield_label = _add_bar_label(row.shield_bar)
 
-	## Sağda küçük ahşap altın butonu (tıklanınca miktar seçip hediye).
 	var gold_button := _wood_button("", Vector2(GOLD_BTN_SIZE, GOLD_BTN_SIZE))
 	gold_button.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	gold_button.tooltip_text = "Altın gönder"
-	## İkon, boyutu garanti edilen ayrı bir TextureRect olarak butonun ÜSTÜNE (Button.icon tema/sürüme göre çok küçük kalıyordu).
 	var gold_icon_applied: bool = false
 	if ResourceLoader.exists(GOLD_ICON_PATH):
 		var icon_tex: Texture2D = load(GOLD_ICON_PATH) as Texture2D
@@ -913,7 +778,7 @@ func _create_row(peer_id: int) -> PartyRow:
 			gold_icon_applied = true
 	if not gold_icon_applied:
 		gold_button.text = "$"
-	if _tray_ui(): ## madde 483: 42 px koyu yuva + yuva çerçevesi, altın 16 px x2
+	if _tray_ui():
 		gold_button.custom_minimum_size = Vector2(TRAY_GOLD_BTN, TRAY_GOLD_BTN)
 		for st: Array in [["normal", HudTheme.DOCK_INSET], ["hover", HudTheme.DOCK_PLATE_ON], ["pressed", HudTheme.DEEP],
 				["hover_pressed", HudTheme.DEEP], ["disabled", HudTheme.DOCK_INSET]]:
@@ -932,7 +797,6 @@ func _create_row(peer_id: int) -> PartyRow:
 		gb_frame.set_anchors_preset(Control.PRESET_FULL_RECT)
 		gold_button.add_child(gb_frame)
 	gold_button.pressed.connect(_on_gold_button_pressed.bind(peer_id))
-	## Bu buton _ready()'deki tek seferlik UISound taramasından SONRA yaratıldığı için tık sesi burada elle bağlanır.
 	if not gold_button.pressed.is_connected(UISound.play_click):
 		gold_button.pressed.connect(UISound.play_click)
 	hbox.add_child(gold_button)
@@ -942,7 +806,6 @@ func _create_row(peer_id: int) -> PartyRow:
 
 enum BarKind { HP, SHIELD }
 
-## Madde 479: masaüstü müttefik çubuğu = oyuncu panelinin çubuğu (hud_pixel_bar.gd, ikonsuz birleşik kip).
 func _make_brass_bar(height: float, fill: Color, kind: int) -> Control:
 	var bar: Control = HudPixelBarScript.new()
 	bar.set("merged", true)
@@ -952,7 +815,6 @@ func _make_brass_bar(height: float, fill: Color, kind: int) -> Control:
 	return bar
 
 
-## Satırdaki can / kalkan sayısı (masaüstünde çubuğun kendi yazısı, telefonda etiket) - testler de bunu okur.
 static func row_value_text(row: PartyRow, shield: bool) -> String:
 	var lbl: Control = row.shield_label if shield else row.health_label
 	if lbl != null:
@@ -969,16 +831,14 @@ func _make_pixel_bar(height: float, bg: Color) -> Control:
 	return bar
 
 
-## Çubuğun içine ortalanmış piksel-net sayı etiketi (çubuğun çocuğu: çubukla birlikte konumlanır/boyutlanır, fareyi geçirir).
 func _add_bar_label(bar: Control) -> Control:
 	var lbl: Control = BarValueLabelScript.new()
-	lbl.max_font = 24 ## 2026-10-13: ince çubuk - 1,5x yazı
+	lbl.max_font = 24
 	lbl.set_anchors_preset(Control.PRESET_FULL_RECT)
 	bar.add_child(lbl)
 	return lbl
 
 
-## Görev ilerleme çubuğuyla (world_event_banner.gd) aynı HUD çubuk dokusu - 9 parçalı, piksel.
 func _make_bar(height: float) -> TextureProgressBar:
 	var bar := TextureProgressBar.new()
 	bar.texture_under = BarUnder
@@ -997,7 +857,6 @@ func _make_bar(height: float) -> TextureProgressBar:
 	return bar
 
 
-## Ortak tepsi: Background (satırlar) + solda 6 / üstte, altta 3 px (sağ kenar listeyle aynı), satır yoksa gizli.
 func _fit_list_tray() -> void:
 	if _list_tray == null or not is_instance_valid(_list):
 		return
@@ -1007,7 +866,7 @@ func _fit_list_tray() -> void:
 			any = true
 			break
 	var bgc: Control = get_node_or_null("Background") as Control
-	if bgc != null and not bgc.visible: ## grup penceresi kapalı (_update_slide)
+	if bgc != null and not bgc.visible:
 		any = false
 	_list_tray.visible = any
 	if not any:
@@ -1018,20 +877,17 @@ func _fit_list_tray() -> void:
 	var p0: Vector2 = (inv * r.position).round()
 	var p1: Vector2 = (inv * r.end).round()
 	_list_tray.position = p0 + Vector2(-6.0, -3.0)
-	_list_tray.size = (p1 - p0) + Vector2(6.0, 6.0) ## sağ kenar = listenin sağı (minimap çerçevesiyle hizalı)
+	_list_tray.size = (p1 - p0) + Vector2(6.0, 6.0)
 	_list_tray.queue_redraw()
 	_place_stats_tab()
 
 
-## İstatistik mini düğmesi: minimap çerçevesinin (HUD/MinimapControl/TrayFrame) solunda, alt kenarı çerçevenin altıyla hizalı, 9 px boşluk.
-## Çerçeve yoksa tepsinin sol üstünün üstünde. Konum ekran pikselinde (iki katman da ölçeksiz).
 func _place_stats_tab() -> void:
 	if not (_stats_button is _StatsTab) or not is_instance_valid(_stats_button):
 		return
-	var hud: Node = get_parent().get_parent() if get_parent() != null else null
-	var fr: Control = hud.get_node_or_null("MinimapControl/TrayFrame") as Control if hud != null else null
+	var fr: Control = _minimap_frame()
 	var gp: Vector2
-	if fr != null and fr.is_visible_in_tree():
+	if fr != null:
 		var r: Rect2 = fr.get_global_rect()
 		gp = Vector2(r.position.x - 9.0 - TRAY_TAB_SIZE.x, r.end.y - TRAY_TAB_SIZE.y)
 	else:
@@ -1039,6 +895,14 @@ func _place_stats_tab() -> void:
 		gp = Vector2(tr.position.x, tr.position.y - 9.0 - TRAY_TAB_SIZE.y)
 	_stats_button.size = TRAY_TAB_SIZE
 	_stats_button.global_position = gp.round()
+	if fr != null:
+		_place_group_tab(0.0, 0.0)
+
+
+func _minimap_frame() -> Control:
+	var hud: Node = get_parent().get_parent() if get_parent() != null else null
+	var fr: Control = hud.get_node_or_null("MinimapControl/TrayFrame") as Control if hud != null else null
+	return fr if fr != null and fr.is_visible_in_tree() else null
 
 
 func _update_rows() -> void:
@@ -1071,9 +935,6 @@ func _update_row(row: PartyRow, ally: Node) -> void:
 	if portrait_path != "" and str(row.avatar.get_meta("portrait_path", "")) != portrait_path:
 		row.avatar.set_meta("portrait_path", portrait_path)
 		if ResourceLoader.exists(portrait_path):
-			## Madde 458 (kullanıcı: "karakterlerin yüzleri portrede olsun vücutları değil, grup paneli de dahil") + madde 464: yakın yüz
-			## (16x16, Büyücü çerçevesi) avatar kutusunda (48) tam 3 kat + karaktere özel bulanık arka plan aynı katla; yoksa eski 1:1 portre /
-			## eski zemin. Tek kaynak PortraitFace (panel portresiyle aynı).
 			var face: Texture2D = PortraitFace.face(char_id, PortraitFace.PARTY_N)
 			row.avatar.texture = face if face else load(portrait_path)
 			row.avatar.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED if face else TextureRect.STRETCH_KEEP_CENTERED
@@ -1084,19 +945,17 @@ func _update_row(row: PartyRow, ally: Node) -> void:
 	var health: float = float(ally.get("health"))
 	var max_health: float = max(float(ally.get("max_health")), 0.001)
 	var pct: float = clampf(health / max_health, 0.0, 1.0)
-	## Karakter üstü çubukla aynı yeşil; azaldıkça kırmızıya kayar (hud.gd update_health ile aynı geçiş).
 	var tip: String = "%d/%d" % [int(round(maxf(health, 0.0))), int(round(max_health))]
-	if row.health_label == null: ## madde 479: masaüstü pirinç kapaklı çubuk (sayı çubuğun içinde, yenilenme yok)
+	if row.health_label == null:
 		row.health_bar.call("set_values", pct, HudTheme.hp_color(pct), tip)
 	else:
-		_set_bar(row.health_bar, pct, HudTheme.hp_color(pct)) ## madde 473: dock ile aynı
+		_set_bar(row.health_bar, pct, HudTheme.hp_color(pct))
 	var well: Control = row.health_bar.get_parent().get_parent() as Control
 	if well != null and well.tooltip_text != tip:
 		well.tooltip_text = tip
 	if row.health_label != null and row.health_label.text != tip:
 		row.health_label.text = tip
 
-	## Kalkan çubuğu hep görünür (kalkansızken boş) - satır yüksekliği kalkan alınca zıplamasın.
 	var shield_max: float = float(ally.get("item_shield_max"))
 	var shield_hp: float = float(ally.get("item_shield_hp"))
 	var sh_pct: float = clampf(shield_hp / max(shield_max, 0.001), 0.0, 1.0) if shield_max > 0.0 else 0.0
@@ -1108,7 +967,6 @@ func _update_row(row: PartyRow, ally: Node) -> void:
 		if row.shield_label.text != sh_tip:
 			row.shield_label.text = sh_tip
 
-	## Ölü/yerde yatan (downed) müttefik: portre griye boyanır ve durum yazısı çıkar (remote_player.gd ile aynı görsel dil).
 	var is_dead: bool = bool(ally.get("is_dead"))
 	var is_downed: bool = bool(ally.get("is_downed"))
 	row.downed_label.visible = is_downed or is_dead
@@ -1127,9 +985,6 @@ func _set_bar(bar: Control, ratio: float, tint: Color) -> void:
 		bar.tint_progress = tint
 
 
-## Panel ekranın SAĞINDA - açılır pencereler panelin (arka plan kutusunun) SOLUNA, tetikleyen butonun hizasında açılır:
-## ekran dışına taşmaz ve panelin kendi satırlarını örtmez (gerçek oyun görüntüsünde butonun hemen soluna açılınca paneli
-## örttüğü görüldü, 2026-09-25).
 func _place_popup_left_of(popup: Control, anchor_btn: Control) -> void:
 	popup.reset_size()
 	var w: float = popup.get_combined_minimum_size().x
@@ -1137,19 +992,15 @@ func _place_popup_left_of(popup: Control, anchor_btn: Control) -> void:
 	var left_x: float = bg.global_position.x if bg != null else anchor_btn.global_position.x
 	var x: float = left_x - w - 8.0
 	var y: float = anchor_btn.global_position.y - 6.0
-	## Madde 491 ek: masaüstünde ortak tepsinin 9 px solu (Hasar Sıralaması gibi) ve altı tepsinin altını geçmez - alt satırdaki dosta açılan
-	## altın penceresi aşağıdaki görev satırları / bildirimlerin (katman 100) üstüne sarkmasın.
 	if _tray_ui() and _list_tray != null and _list_tray.visible:
 		var tr: Rect2 = _list_tray.get_global_rect()
 		x = minf(left_x, tr.position.x) - w - 9.0
 		y = minf(y, tr.end.y - popup.get_combined_minimum_size().y)
-	## Telefonda panel SOL kenarda (bkz. hud.gd _fit_mobile_party) - solda yer yoksa panelin SAĞINA aç.
 	if x < 8.0 and bg != null:
 		x = bg.get_global_rect().end.x + 8.0
 	popup.global_position = Vector2(x, y).round()
 
 
-## Madde 491: masaüstünde minimap çerçevesinin üst hizası + sağ sütunun (grup tepsisi / Hasar sekmesi) solu; telefon eski yerleşim.
 func _place_stats_popup(anchor_btn: Control) -> void:
 	if not _tray_ui():
 		_place_popup_left_of(_stats_popup, anchor_btn)
@@ -1201,8 +1052,6 @@ func _on_gift_amount_pressed(amount: int) -> void:
 	if _gift_target_peer <= 0:
 		_hide_gift_popup()
 		return
-	## amount == -1 -> "Hepsi" (tüm mevcut altın) - tıklama ANINDA okunuyor,
-	## popup açılırken gösterilen değer bayatlamış olabilir diye.
 	var send_amount: int = amount if amount > 0 else GameManager.gold
 	if send_amount > 0:
 		NetworkManager.request_give_gold(_gift_target_peer, send_amount)
@@ -1224,15 +1073,6 @@ func _hide_stats_popup() -> void:
 		_stats_popup.visible = false
 
 
-## Kullanıcı isteği: "istatistiklerin oyun içinde de gözükebilsin" - kendi
-## CANLI toplamımız player.gd match_damage_dealt'ten (bkz. orada
-## on_damage_dealt notu - hasar verildikçe SÜREKLİ birikiyor), müttefiklerin
-## CANLI toplamı main.gd _process_multiplayer_sync "dmg_dealt" alanıyla
-## senkronize edilen remote_player.gd match_damage_dealt'ten (bkz. orada).
-## Oyun SONU istatistik ekranındaki (main.gd _match_stats_by_peer/
-## sync_match_stats) AYRI ve tek seferlik bir mekanizma - bu panel maç DEVAM
-## EDERKEN de güncel olmalı olduğu için KARIŞTIRILMAMALI, zaten sürekli akan
-## senkron kanalını (extra_state) kullanıyor.
 func _gather_live_stats() -> Array:
 	var entries: Array = []
 	if is_inside_tree():
@@ -1256,12 +1096,12 @@ func _refresh_stats_popup() -> void:
 	if not _stats_list:
 		return
 	for child in _stats_list.get_children():
-		_stats_list.remove_child(child) ## hemen çıkar: kuyruktaki eski satırlar bir kare pencereyi büyütmesin
+		_stats_list.remove_child(child)
 		child.queue_free()
 	var entries: Array = _gather_live_stats()
 	if _tray_ui():
 		_refresh_stats_tray(entries)
-		_stats_popup.reset_size() ## oyuncu ayrılınca pencere küçülsün (sol üst sabit)
+		_stats_popup.reset_size()
 		return
 	if entries.is_empty():
 		var empty_lbl := Label.new()
@@ -1270,7 +1110,6 @@ func _refresh_stats_popup() -> void:
 		_stats_list.add_child(empty_lbl)
 		return
 	var top: float = maxf(float(entries[0].get("dealt", 0.0)), 1.0)
-	## Sütun başlıkları: verilen + ALINAN hasar (kullanıcı isteği 2026-10-18: "grup istatistiklerinde alınan hasar da olmalı").
 	var head := HBoxContainer.new()
 	head.add_theme_constant_override("separation", 8)
 	_stats_list.add_child(head)
@@ -1302,7 +1141,7 @@ func _refresh_stats_popup() -> void:
 
 		var name_lbl := Label.new()
 		name_lbl.text = str(entry.get("name", "?"))
-		name_lbl.auto_translate_mode = Node.AUTO_TRANSLATE_MODE_DISABLED ## oyuncu adı çevrilmez ("Can" -> "Health" olmasın, 2026-11-15)
+		name_lbl.auto_translate_mode = Node.AUTO_TRANSLATE_MODE_DISABLED
 		name_lbl.clip_text = true
 		name_lbl.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 		name_lbl.custom_minimum_size = Vector2(110, 0)
@@ -1334,7 +1173,6 @@ func _refresh_stats_popup() -> void:
 		well.add_child(bar)
 
 
-## Madde 491: masaüstü Hasar Sıralaması satırları (Gömme Tepsi dili; düzen için bkz. _StatsClose üstündeki not).
 func _refresh_stats_tray(entries: Array) -> void:
 	if entries.is_empty():
 		var empty_lbl := Label.new()
@@ -1347,7 +1185,6 @@ func _refresh_stats_tray(entries: Array) -> void:
 	for e: Dictionary in entries:
 		top_dealt = maxf(top_dealt, float(e.get("dealt", 0.0)))
 		top_taken = maxf(top_taken, float(e.get("taken", 0.0)))
-	## Sütun başlıkları (kullanıcı isteği 2026-10-18: "grup istatistiklerinde alınan hasar da olmalı").
 	var head := HBoxContainer.new()
 	head.add_theme_constant_override("separation", int(STATS_GAP))
 	head.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -1386,7 +1223,7 @@ func _refresh_stats_tray(entries: Array) -> void:
 
 		var name_lbl := Label.new()
 		name_lbl.text = str(entry.get("name", "?"))
-		name_lbl.auto_translate_mode = Node.AUTO_TRANSLATE_MODE_DISABLED ## oyuncu adı çevrilmez ("Can" -> "Health" olmasın, 2026-11-15)
+		name_lbl.auto_translate_mode = Node.AUTO_TRANSLATE_MODE_DISABLED
 		name_lbl.clip_text = true
 		name_lbl.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 		name_lbl.custom_minimum_size = Vector2(STATS_NAME_W, 0.0)
@@ -1401,7 +1238,6 @@ func _refresh_stats_tray(entries: Array) -> void:
 		row.add_child(_stats_cell(taken, taken / top_taken, HudTheme.STAT_TAKEN, STATS_TAKEN_W))
 
 
-## Oyun sonu tablosunun hücresi (game_over_board.gd _stat_cell): sağa yaslı sayı (PixeloidSans 18, sütunun renginde) + altında çubuk.
 func _stats_cell(v: float, ratio: float, col: Color, w: float) -> Control:
 	var cell := VBoxContainer.new()
 	cell.custom_minimum_size = Vector2(w, 0.0)
@@ -1422,7 +1258,6 @@ func _stats_cell(v: float, ratio: float, col: Color, w: float) -> Control:
 	return cell
 
 
-## Grup satırının portresiyle aynı: koyu kuyuda karaktere özel bulanık arka plan + yakın yüz (16x16, 3x = 48) + yuva çerçevesi (4 px dışı).
 func _stats_portrait(char_id: int) -> Control:
 	var box := Control.new()
 	box.custom_minimum_size = Vector2(AVATAR_SIZE + 8.0, AVATAR_SIZE + 8.0)

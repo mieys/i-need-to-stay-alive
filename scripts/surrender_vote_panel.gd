@@ -1,25 +1,19 @@
 extends CanvasLayer
 
-## TESLİM OYLAMASI PANELİ (madde 540, 2026-11-09; kullanıcı: "oyuna esc de teslim olma seçeneği ekle oylama ile loldeki gibi").
-## Yalnız çok oyunculuda (main.gd kurar). Biri ESC > TESLİM OL'a basınca herkeste açılır: başlık, başlatan + kalan süre, oyuncu başına
-## oy kutusu (yeşil evet / kırmızı hayır / koyu bekliyor), süre çubuğu, EVET / HAYIR düğmeleri (masaüstünde F1 / F2). Oy verince
-## düğmeler yerine "Evet dedin"; oylama geçmezse 2,5 sn "TESLİM GEÇMEDİ" kalır, geçerse oyun bitti ekranı açılır (panel kapanır).
-## Veri NetworkManager'ın teslim bloğundan (surrender_vote_*); oyun durmaz, panel kimseyi engellemez (blocking panel DEĞİL).
-## Masaüstünde sol üst konsolun (hud.gd CONSOLE_SIZE 228x126 @ 20,20) altında, telefonda üst ortada.
 
 const HudTheme := preload("res://scripts/hud_theme.gd")
 const HudTrayKit := preload("res://scripts/hud_tray_kit.gd")
 const MobileUIScript := preload("res://scripts/mobile_ui.gd")
 const Loc := preload("res://scripts/localization.gd")
 
-const PANEL_POS := Vector2(20.0, 158.0) ## konsolun alt kenarı 146 + 12
+const PANEL_POS := Vector2(20.0, 158.0)
 const PANEL_W := 330.0
-const FS := 32 ## m5x7 (stil rehberi 16/32/48)
-const PIP := 27.0 ## oy kutusu (9 sanat pikseli)
+const FS := 32
+const PIP := 27.0
 const PIP_GAP := 6.0
 const BAR_H := 12.0
 const RESULT_HOLD := 2.5
-const PHONE_TOP_FRAC := 0.2 ## telefonda ekran yüksekliğinin bu oranında, ortada
+const PHONE_TOP_FRAC := 0.2
 
 var _panel: PanelContainer = null
 var _title: Label = null
@@ -31,10 +25,9 @@ var _btn_row: HBoxContainer = null
 var _yes: Button = null
 var _no: Button = null
 var _mine: Label = null
-var _result_t: float = 0.0 ## > 0: sonuç gösteriliyor, sıfıra inince kapanır
+var _result_t: float = 0.0
 
 
-## Oyuncu başına oy kutusu: dış hat + iç (evet yeşil, hayır kırmızı, bekliyor koyu kuyu).
 class Pips extends Control:
 	var voters: PackedInt32Array = PackedInt32Array()
 	var votes: Dictionary = {}
@@ -54,12 +47,11 @@ class Pips extends Control:
 			if votes.has(pid):
 				c = HudTheme.HP_GREEN if bool(votes[pid]) else HudTheme.HP_RED
 			draw_rect(r.grow(-3.0), c)
-			if votes.has(pid): ## üst ışık şeridi (kabartma, 1 sanat pikseli)
+			if votes.has(pid):
 				draw_rect(Rect2(r.position + Vector2(3.0, 3.0), Vector2(PIP - 6.0, 3.0)), Color(1, 1, 1, 0.22))
 			x += PIP + PIP_GAP
 
 
-## Kalan süre çubuğu: koyu kuyu + altın dolgu (sağdan erir).
 class TimeBar extends Control:
 	var frac: float = 1.0
 
@@ -67,27 +59,27 @@ class TimeBar extends Control:
 		var r := Rect2(Vector2.ZERO, size)
 		draw_rect(r, HudTheme.OUTLINE)
 		draw_rect(r.grow(-3.0), HudTheme.DOCK_INSET)
-		var w: float = floorf((size.x - 6.0) * clampf(frac, 0.0, 1.0) / 3.0) * 3.0 ## 3 px ızgara
+		var w: float = floorf((size.x - 6.0) * clampf(frac, 0.0, 1.0) / 3.0) * 3.0
 		if w > 0.0:
 			draw_rect(Rect2(3.0, 3.0, w, size.y - 6.0), HudTheme.ACCENT)
 
 
 func _ready() -> void:
 	name = "SurrenderVotePanel"
-	layer = 46 ## HUD + sohbet (40) üstünde, modal ekranların (90+) altında
-	process_mode = Node.PROCESS_MODE_ALWAYS ## ruh hâli duraklatmasında da (madde 438) oy verilebilsin
+	layer = 46
+	process_mode = Node.PROCESS_MODE_ALWAYS
 	_build()
 	_panel.visible = false
 	NetworkManager.surrender_vote_changed.connect(_refresh)
 	NetworkManager.surrender_vote_ended.connect(_on_ended)
-	if NetworkManager.surrender_vote_active: ## geç kurulduysa
+	if NetworkManager.surrender_vote_active:
 		_refresh()
 
 
 func _build() -> void:
 	_panel = PanelContainer.new()
 	_panel.name = "Panel"
-	_panel.mouse_filter = Control.MOUSE_FILTER_STOP ## tıklama dünyaya geçmesin
+	_panel.mouse_filter = Control.MOUSE_FILTER_STOP
 	_panel.add_theme_stylebox_override("panel", HudTrayKit.tray(18.0, 15.0))
 	_panel.custom_minimum_size.x = PANEL_W
 	add_child(_panel)
@@ -158,7 +150,7 @@ func _lbl(text: String, col: Color) -> Label:
 func _button(text: String, col: Color) -> Button:
 	var b := Button.new()
 	b.text = text
-	b.focus_mode = Control.FOCUS_NONE ## klavye odağını çalmasın (WASD / boşluk oyuna gitsin)
+	b.focus_mode = Control.FOCUS_NONE
 	b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	b.custom_minimum_size.y = 45.0
 	b.add_theme_font_size_override("font_size", FS)
@@ -168,7 +160,6 @@ func _button(text: String, col: Color) -> Button:
 	return b
 
 
-## Masaüstü: sol üst konsolun altı. Telefon: üst orta, HUD ölçeğinde.
 func _place() -> void:
 	if not is_instance_valid(_panel):
 		return
@@ -190,8 +181,6 @@ func _vote(yes: bool) -> void:
 	_refresh()
 
 
-## Kumanda (denetim 547: düğmeler FOCUS_NONE + oy yalnız F1/F2 idi -> kumandayla oy verilemiyordu): A = EVET, B = HAYIR. Yalnız oy verilmemişken,
-## başka pencere (envanter, duraklatma, kartlar...) açık değilken - yanlışlıkla bir menü onayı oy olmasın. Start'a (ui_cancel) dokunulmaz.
 func _pad_vote_allowed() -> bool:
 	if not _panel.visible or _result_t > 0.0 or not _btn_row.visible:
 		return false
@@ -221,7 +210,6 @@ func _input(event: InputEvent) -> void:
 		get_viewport().set_input_as_handled()
 
 
-## Düğme yazıları: kumandayla oynanırken A / B, masaüstünde F1 / F2, telefonda yalnız EVET / HAYIR.
 func _sync_button_labels() -> void:
 	var yes_t: String = "EVET"
 	var no_t: String = "HAYIR"
@@ -270,7 +258,7 @@ func _refresh() -> void:
 	var me: int = multiplayer.get_unique_id() if multiplayer.has_multiplayer_peer() else 0
 	var mine: int = NetworkManager.my_surrender_vote()
 	if mine >= 0 and not votes.has(me):
-		votes[me] = mine == 1 ## kendi oyum host yayınından önce de görünsün
+		votes[me] = mine == 1
 	_pips.set_data(NetworkManager.surrender_voters, votes)
 	_btn_row.visible = mine < 0
 	_mine.visible = mine >= 0

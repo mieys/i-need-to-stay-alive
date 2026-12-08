@@ -1,10 +1,6 @@
 shader_type canvas_item;
 render_mode world_vertex_coords;
 
-// Mermi parçacık izi (scripts/fx_particle_trail.gd, madde 215): parçacıklar GPU'da yaşar.
-// Örnek (instance) başına: konum = doğduğu yer (MODEL_MATRIX), INSTANCE_CUSTOM = (doğuş saati, varyant satırı, hız.x, hız.y).
-// Konum/yerçekimi/sayfa karesi yaştan hesaplanır; merkez sanat pikseli ızgarasına oturur (kayarken titremesin).
-
 uniform float clock = 0.0;
 uniform float life = 0.3;
 uniform vec2 drift = vec2(0.0);

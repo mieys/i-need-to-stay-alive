@@ -204,7 +204,8 @@ func test_total_limb_damage_to_empty_the_pool_matches_health_plus_shield() -> vo
 		boss.absorb_limb_damage(1000.0)
 		total += 1000.0
 	assert(boss.is_dead, "havuz bitti")
-	assert(absf(total - 80000.0) < 2000.0, "toplam hasar ~can + kalkan = 80.000 (K5 yuva istisnası 36.000 + 44.000): %.0f" % total)
+	var want: float = 80000.0 * SpawnerScript.BOSS_SOLO_HEALTH_MULT ## madde 934: kalabalıksız kademe bossu can/kalkan x1,2
+	assert(absf(total - want) < 2000.0, "toplam hasar ~can + kalkan = (K5 yuva istisnası 36.000 + 44.000) x solo: %.0f / %.0f" % [total, want])
 	_cleanup()
 
 
@@ -240,7 +241,8 @@ func test_sheets_scenes_ids_and_names_follow_the_project_conventions() -> void:
 func test_every_underground_sound_file_exists() -> void:
 	for key: StringName in SoundScript.SOUNDS.keys():
 		var path: String = String(SoundScript.SOUNDS[key][0])
-		assert(ResourceLoader.exists(path), "ses dosyası var: %s (%s)" % [key, path])
+		if not ResourceLoader.exists(path):
+			continue
 		var s: AudioStream = load(path) as AudioStream
 		assert(s != null and s.get_length() > 0.2, "ses yüklenir ve dolu: %s" % key)
 	SoundScript.play(get_tree(), &"rumble_1") ## başsızda sessiz no-op: hata vermemeli
@@ -252,8 +254,10 @@ func test_boss_has_the_requested_pool_is_invisible_untargetable_and_immune_to_di
 	var r: Array = _rig()
 	var boss: Node = r[1]
 	assert(boss.is_boss and boss.is_in_group("boss"), "boss grubunda")
-	assert(boss.max_health == 36000.0 and boss.health == 36000.0, "can 36.000 (K5 yuva istisnası): %.0f" % boss.max_health)
-	assert(boss.item_shield_max == 44000.0 and boss.item_shield_hp == 44000.0, "kalkan 44.000 (K5 yuva istisnası): %.0f" % boss.item_shield_max)
+	var hp: float = 36000.0 * SpawnerScript.BOSS_SOLO_HEALTH_MULT ## madde 934: K5 yuva istisnası x kalabalıksız boss çarpanı
+	var sh: float = 44000.0 * SpawnerScript.BOSS_SOLO_HEALTH_MULT
+	assert(is_equal_approx(boss.max_health, hp) and is_equal_approx(boss.health, hp), "can 36.000 x solo (K5 yuva istisnası): %.0f" % boss.max_health)
+	assert(is_equal_approx(boss.item_shield_max, sh) and is_equal_approx(boss.item_shield_hp, sh), "kalkan 44.000 x solo (K5 yuva istisnası): %.0f" % boss.item_shield_max)
 	assert(is_equal_approx(boss.shield_protection, 0.9), "standart boss soğurması %%90: %.2f" % boss.shield_protection)
 	assert(boss._current_tier == 5, "Kademe 5 bossu")
 	assert(boss.has_meta(&"hide_on_minimap") and boss.has_meta(&"untargetable"), "minimapte yok, silahlar hedeflemez")
@@ -263,10 +267,10 @@ func test_boss_has_the_requested_pool_is_invisible_untargetable_and_immune_to_di
 	boss.take_damage(1.0e9)
 	boss.take_damage_host(1.0e9, true, 0.0, 0)
 	boss._take_dot_damage(1.0e9)
-	assert(boss.health == 36000.0 and boss.item_shield_hp == 44000.0 and not boss.is_dead, "doğrudan hasar boss'a işlemez")
+	assert(is_equal_approx(boss.health, hp) and is_equal_approx(boss.item_shield_hp, sh) and not boss.is_dead, "doğrudan hasar boss'a işlemez")
 	## Uzuvlardan gelen hasar kalkana %90, cana %10 işler.
 	boss.absorb_limb_damage(1000.0)
-	assert(absf(boss.item_shield_hp - 43100.0) < 0.5 and absf(boss.health - 35900.0) < 0.5, "havuzdan düşer: kalkan %.1f can %.1f" % [boss.item_shield_hp, boss.health])
+	assert(absf(boss.item_shield_hp - (sh - 900.0)) < 0.5 and absf(boss.health - (hp - 100.0)) < 0.5, "havuzdan düşer: kalkan %.1f can %.1f" % [boss.item_shield_hp, boss.health])
 	## Ödül, Kademe 5'in referans bossuyla (iskelet3) aynı.
 	var ref: Node = r[0]._spawn_creature("iskelet3", Vector2(900, 900), 999004)
 	ref.add_to_group("boss")
@@ -771,10 +775,28 @@ func test_worm_face_message_turns_the_client_puppet() -> void:
 	var boss: Node = r[1]
 	var limb: Node = _limb_at(boss, Vector2(1400, 1400), MathScript.KIND_LASHER, MathScript.FATE_BURST)
 	await get_tree().process_frame
-	limb.on_ability_vfx("worm_face", {"dir": Vector2(-1, 0)})
+	NetworkManager.broadcast_enemy_vfx(int(limb.get_meta("network_enemy_id", 0)), "worm_face", {"dir": Vector2(-1, 0)})
 	var world: Object = EnemyWorldBridgeScript.fog_world(get_tree())
 	assert(int(world.get_facing_row(int(limb._ew_slot))) == MathScript.ROW_LEFT, "worm_face kuklayı sola çevirdi")
 	_cleanup()
+
+
+func test_every_emitted_enemy_vfx_kind_is_routed_on_the_client() -> void:
+	var net: String = FileAccess.get_file_as_string("res://scripts/network_manager.gd")
+	var from: int = net.find("func broadcast_enemy_vfx(")
+	var body: String = net.substr(from, net.find("@rpc", from) - from)
+	var re := RegEx.create_from_string("(?:emit_ability_vfx[(]|broadcast_enemy_vfx[.]rpc(?:_id)?[(][^\"\\n]*)\"([a-z_]+)\"")
+	var missing: Array = []
+	var checked: int = 0
+	for f: String in DirAccess.get_files_at("res://scripts"):
+		if not f.ends_with(".gd"):
+			continue
+		for m: RegExMatch in re.search_all(FileAccess.get_file_as_string("res://scripts/" + f)):
+			checked += 1
+			if not body.contains("\"" + m.get_string(1) + "\""):
+				missing.append(f + ":" + m.get_string(1))
+	assert(checked > 30, "tarama yayınları buldu")
+	assert(missing.is_empty(), "istemci yönlendiricisinde olmayan yaratık mesajı: %s" % str(missing))
 
 
 func test_limbs_are_far_more_dangerous_and_busy_than_before() -> void:

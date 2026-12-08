@@ -1,12 +1,5 @@
 extends Node2D
 
-## Ruhani Yetenek "Adc" (F): 10 sn saldırı hızı / kalkan delme / can emme. Görünüm = prototip "B Rün Mührü" (madde 730, kullanıcı
-## seçimi 2026-11-16, madde 734) - eski kızıl zemin + 12 kareli alev + dönen elmaslar + kıvılcım serpintisi silindi.
-##  - ayak altında kızıl mühür: iki ince halka 0,25 sn'de saat yönünde çizilerek açılır (assets/fx/ruhani/adc_sigil.png, 5 kare)
-##    + üzerinde dönen 3 krem elmas
-##  - açılışta genişleyen tek açık sarı yer halkası
-##  - süre boyunca 0,42 sn'de bir, gövdenin iki yanından sırayla yükselen çift ok başı (hız ritmi; yüzü örtmez)
-## Mühür karakterin ARKASINDA (show_behind_parent), ok başları önünde. Kök ayakta, 1 yerel birim = 1 dünya birimi.
 
 const U := preload("res://scripts/spirit_fx_util.gd")
 const SpiritualSkillsScript: GDScript = preload("res://scripts/spiritual_skills.gd")
@@ -21,7 +14,7 @@ const CHEV_LIFE := 0.75
 
 var _t: float = 0.0
 var _duration: float = SpiritualSkillsScript.ADC_DURATION
-var _top: Node2D = null ## mühür dokusunun üstüne elmaslar (aynı z, sonra çizilir)
+var _top: Node2D = null
 var _front: Node2D = null
 
 

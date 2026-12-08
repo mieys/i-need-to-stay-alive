@@ -1,20 +1,5 @@
 extends Node
 
-## Tabanca / Tüfek / Pompalı / Makineli ŞARJÖR DOLDURMA görseli + sesi. İlk hâli 2026-10-19 (madde 296: sadece poz + gri şarjör + üretilmiş
-## sesler); 2026-11-13 yeniden, madde 645 (kullanıcı: "şarjör doldururken mermi veya şarjör çıkarılıp eklenmiyor", sesler masaüstündeki 3
-## dosyadan; prototip tools/proto_20261113/sarjor/index.html onaylandı). Zaman çizelgesi + parçalar + ses anları SAF:
-## gun_reload_math.gd. Kaster (weapon.gd) VE uzak kukla (remote_player.gd, "weapon_reload" yayını) AYNI sürücüyü kurar.
-##  - Tabanca (Luger): boş şarjör kabzadan eğik kayıp düşer, yenisi aşağıdan kayıp oturur (kıvılcım), üstteki kol kalkıp çakılır.
-##  - Tüfek: kutu şarjör düşer, yenisi alttan oturur, sürgü açılınca yatakta pirinç mermi görünür, ileri itilir.
-##  - Pompalı: eksik fişek kadar kırmızı fişek alttaki yuvaya tek tek sürülür, sonra kundak geri-ileri (pompa).
-##  - Makineli (madde 652): uzun düz şarjör aşağı kayıp düşer, yenisi alttan oturur (kıvılcım), kurma kolu geri-ileri (iki tepme).
-## Parçalar ikonun iki çocuk katmanında çizilir (arka: show_behind_parent - gövdenin içinde kalan kısım görünmez; ön), ikonun
-## dönüş/ölçek/aynalamasını izler. Gövdeden ayrılan parça varken ikon dokusu geçici olarak parçasız sürüme döner (_restore geri alır).
-## Sesler: her olayın kendi parçası (assets/audio/gun/reload/), anahtar anı olaya oturacak şekilde önceden başlar; doldurma
-## kısalınca en çok MAX_RATE hızlanır. Silahın üstünde mermi sayısı / doldurma göstergesi YOK (kullanıcı 2026-10-19).
-## Kasterde ilerleme weapon.gd'den itilir (set_progress), kuklada yayındaki süreyle kendi saatinde ilerler. İkon meta "gun_reload"
-## = bu sürücü (kukla nişan döngüsü o ikonu atlar).
-## İkinci kip: pompalı ATIŞ SONRASI pompa (on_shot): kundak geri-ileri + boş fişek geri vuruşta fırlar (META yok, nişanı durdurmaz).
 
 const GunMagMath := preload("res://scripts/gun_mag_math.gd")
 const GunReloadMath := preload("res://scripts/gun_reload_math.gd")
@@ -33,10 +18,9 @@ const PIECES := {
 	&"pompali_shell": preload("res://assets/fx/gun/reload/pompali_shell.png"),
 	&"pompali_fore": preload("res://assets/fx/gun/reload/pompali_fore.png"),
 	&"pompali_nofore": preload("res://assets/fx/gun/reload/pompali_nofore.png"),
-	&"makineli_mag": preload("res://assets/fx/gun/reload/makineli_mag.png"), ## madde 652
+	&"makineli_mag": preload("res://assets/fx/gun/reload/makineli_mag.png"),
 	&"makineli_nomag": preload("res://assets/fx/gun/reload/makineli_nomag.png"),
 }
-## Gövde yerine geçen (parçası çıkarılmış) dokular - yalnız bunlar geri alınır, başka bir sistemin koyduğu doku ezilmez.
 const BODY_VARIANTS := [&"tabanca_toggle_open", &"tufek_nomag", &"tufek_bolt_open", &"pompali_nofore", &"makineli_nomag"]
 const SOUNDS := {
 	&"tabanca_out": preload("res://assets/audio/gun/reload/tabanca_out.wav"),
@@ -47,7 +31,6 @@ const SOUNDS := {
 	&"tufek_bolt": preload("res://assets/audio/gun/reload/tufek_bolt.wav"),
 	&"pompali_shell": preload("res://assets/audio/gun/reload/pompali_shell.wav"),
 	&"pompali_pump": preload("res://assets/audio/gun/reload/pompali_pump.wav"),
-	## Makineli (madde 652): kullanıcının "ses efekti.mp3" dosyasından (tools/gen_makineli_ses.py)
 	&"makineli_out": preload("res://assets/audio/gun/reload/makineli_out.wav"),
 	&"makineli_in": preload("res://assets/audio/gun/reload/makineli_in.wav"),
 	&"makineli_back": preload("res://assets/audio/gun/reload/makineli_back.wav"),
@@ -56,8 +39,8 @@ const SOUNDS := {
 
 const META := &"gun_reload"
 const PUMP_META := &"gun_pump_shot"
-const SND_DB := -7.0 ## parçalar -1 dBFS tepeye normalize (gen_gun_reload_fx.py); atış sesinin (-6,5 / -8) biraz altında
-const TAKEOVER_AT := 0.16 ## bu ilerlemeden önce konum/ölçek son atışın geri tepme tween'ine bırakılır (poz o ana kadar sadece döner)
+const SND_DB := -7.0
+const TAKEOVER_AT := 0.16
 
 var icon: Node2D = null
 var key: String = ""
@@ -72,7 +55,7 @@ var up_sign: float = -1.0
 var barrel_world: Vector2 = Vector2.RIGHT
 var forward_deg: float = 0.0
 var kill_tweens: Callable = Callable()
-var shells: int = -1 ## pompalı: sürülecek fişek (eksik mermi); diğerleri kullanmaz
+var shells: int = -1
 var pump_mode: bool = false
 var aim_dir: Vector2 = Vector2.RIGHT
 
@@ -90,8 +73,6 @@ var _front: Node2D = null
 var _ejected: bool = false
 
 
-## host: sürücünün ebeveyni (kaster: silah düğümü, kukla: remote_player). opts: base_pos, base_scale, forward_deg, external,
-## kill_tweens (Callable - konum devralınırken son atışın tween'ini keser), shells (pompalı: sürülecek fişek sayısı).
 static func begin(host: Node, p_icon: Node2D, p_key: String, p_duration: float, p_owner: Node2D, opts: Dictionary = {}) -> Node:
 	if host == null or p_icon == null or not is_instance_valid(p_icon) or not GunMagMath.has_mag(p_key):
 		return null
@@ -99,7 +80,7 @@ static func begin(host: Node, p_icon: Node2D, p_key: String, p_duration: float, 
 	if old is Node and is_instance_valid(old):
 		(old as Node).call("abort")
 	if p_key == "makineli":
-		MakineliHeatFx.cool(p_icon) ## namlu kızarması doldurmada söner (madde 652)
+		MakineliHeatFx.cool(p_icon)
 	var d: Node = (load("res://scripts/gun_reload_fx.gd") as GDScript).new()
 	d.name = "GunReloadFx"
 	d.set("icon", p_icon)
@@ -118,10 +99,6 @@ static func begin(host: Node, p_icon: Node2D, p_key: String, p_duration: float, 
 	return d
 
 
-## Atış anında (kaster weapon.gd _fire_at, kukla remote_player.gd "weapon_fire"): boş kovan. Pompalı: kovan hemen değil, atıştan
-## sonraki pompanın geri vuruşunda (pump_shot_sound.gd ile aynı 0,2 sn) çıkar + kundak geri-ileri kayar.
-## Makineli (madde 652): namlu ısınır (makineli_heat_fx.gd) ve kovan 2 atışta 1 çıkar (saniyede 12+ atışta kovan yağmuru + tavan 48
-## en eski kovanları anında silerdi). Sayaç ikonun meta'sında - kaster ve kukla kendi ikonunda aynı kuralı işler.
 const CASING_EVERY := {"makineli": 2}
 
 
@@ -140,7 +117,7 @@ static func on_shot(p_icon: Node2D, p_key: String, p_aim: Vector2, p_owner: Node
 		return
 	var old: Variant = p_icon.get_meta(PUMP_META) if p_icon.has_meta(PUMP_META) else null
 	if old is Node and is_instance_valid(old):
-		(old as Node).call("_pump_finish") ## önceki atışın pompası yarıdaysa kovanını hemen bırakır, yenisi baştan
+		(old as Node).call("_pump_finish")
 	var d: Node = (load("res://scripts/gun_reload_fx.gd") as GDScript).new()
 	d.name = "GunPumpShotFx"
 	d.set("icon", p_icon)
@@ -162,7 +139,6 @@ func _start() -> void:
 	_setup_parts()
 
 
-## Parça katmanları yalnız ikon bu silahın OYUN çizimini gösterirken (koordinatlar o çizime göre); yoksa poz + ses yine çalışır.
 func _setup_parts() -> void:
 	if not (icon is Sprite2D) or not GunReloadMath.has_reload(key):
 		return
@@ -193,7 +169,6 @@ func _is_variant(tex: Texture2D) -> bool:
 	return false
 
 
-## Namlunun dünyadaki yönü (sanatın ileri açısı + aynalama + ikonun küresel dönüşü).
 func _barrel_world_dir() -> Vector2:
 	var local := Vector2.RIGHT.rotated(deg_to_rad(forward_deg))
 	if icon is Sprite2D and (icon as Sprite2D).flip_h:
@@ -249,7 +224,6 @@ func _apply() -> void:
 	if du >= 0.0 and u >= du and not _dropped:
 		_dropped = true
 		ShellCasingFx.drop_mag(icon, key, owner_body, GunReloadMath.drop_piece(key))
-	## sesler: parça, anahtar anı olaya denk gelecek kadar önce başlar (speed = temel sn / gerçek sn)
 	var speed: float = _len / duration
 	while _si < _sounds.size():
 		var s: Array = _sounds[_si]
@@ -275,7 +249,6 @@ func _redraw() -> void:
 		_front.queue_redraw()
 
 
-## Katman çizimi ikonun yerel uzayında: doku pikseli (sol-üst köşeye göre) -> ikon merkezine göre; aynalama ölçekle.
 func _draw_layer(n: Node2D, behind: bool) -> void:
 	if _state.is_empty() or not is_instance_valid(icon) or not (icon is Sprite2D) or _base_tex == null:
 		return
@@ -291,7 +264,6 @@ func _draw_layer(n: Node2D, behind: bool) -> void:
 			n.draw_rect(Rect2((sp[0] as Vector2) - half, Vector2.ONE), Color(sp[1] as Color, float(sp[2])))
 
 
-## Doldurma tamam: ikon nişan pozuna döner, uç parıltısı.
 func finish() -> void:
 	if _done:
 		return
@@ -299,7 +271,6 @@ func finish() -> void:
 	t = 1.0
 	if is_instance_valid(icon):
 		if not _dropped and GunReloadMath.drop_u(key) >= 0.0:
-			## çok kısa doldurmada kare atlandıysa görsel yine olsun (ses yığılmasın)
 			ShellCasingFx.drop_mag(icon, key, owner_body, GunReloadMath.drop_piece(key))
 		_restore_icon()
 		if icon.is_visible_in_tree():
@@ -307,7 +278,6 @@ func finish() -> void:
 	queue_free()
 
 
-## İptal (sahip öldü / silah kaldırıldı): poz geri, ses/parıltı yok.
 func abort() -> void:
 	if pump_mode:
 		_pump_finish()
@@ -352,7 +322,6 @@ func _sound(clip: StringName, rate: float) -> void:
 	asp.play()
 
 
-## ---------------------------------------------------------------- atış sonrası pompa (yalnız pompalı)
 func _pump_start() -> void:
 	icon.set_meta(PUMP_META, self)
 	_base_tex = WeaponTierArt.texture(key)
@@ -364,7 +333,6 @@ func _pump_start() -> void:
 
 func _pump_process(delta: float) -> void:
 	t += delta
-	## doldurma sürücüsü ikonu devraldıysa kundağa o dokunur; burada yalnız kovan kalır
 	var reload_owns: bool = icon.has_meta(META)
 	if _parts_ok and not reload_owns:
 		_state = GunReloadMath.pump_shot_parts(t)

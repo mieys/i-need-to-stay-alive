@@ -73,7 +73,8 @@ Yalnız genel tablolar: şimdilik TÜM haritalar ana haritanın tablolarını ku
 - Gözle bakılmadı: K10 "FİNAL KADEMESİ" bildirimi / kırmızı kafalar, zafer penceresi, gerçek bir tam oyun (10 kademe ~25 dk). Kullanıcı oynayınca K5 boss süresi ve K10 zorluğu (plan bölüm 5b
   hedefleri) ölçülür; ayar kuralı planda.
 
-## Aşama 2 - Haritaya özel havuz + hesaplanan stat + haritaya özel elit: BAŞLANMADI
+## Aşama 2 - Haritaya özel havuz + hesaplanan stat + haritaya özel elit: YAPILDI (2026-12-07, madde 1022)
+- Plandaki listeler yerine bugün açık olan 4 ada için yeni listeler (dort_kose, col_ada, bataklik_ada, kis_ada); `REF_P` yerine `map_stats` (kademe ortalaması genel tabloya eşit). Pasif haritalar genel tabloda.
 
 ## Aşama 3 - Mevcut bossların dağıtımı + harita başına zafer: BOSS DAĞITIMI YAPILDI (2026-11-14, madde 682), zafer kaydı harita başına YAPILMADI
 - Profil `bosslar` + `enemy_spawner.gd boss_tiers_for_map`: ana Minotaur/Wendigo, bataklik Gonca(yeni)/Banshee, col Yeraltı/Medusa(yeni), batik_nekropol Balkabağı/Uçan Şeytan,

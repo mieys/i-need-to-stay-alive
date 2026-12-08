@@ -1,9 +1,5 @@
 extends Node2D
 
-## Görev ağacının kristal mermisi (2026-10-10; mission_tree.gd). Hedefe güdümlü mavi kristal kıymığı + ışık izi, piksel tarzı (kodla çizilir).
-## 2026-10-19 (kullanıcı: "ağacın attığı atışlar çok ufak ve görünmüyor"; madde 317): kıymık 9x4 -> 21x10 dünya px, toplamsal hale + kalın parlak iz +
-## arkada sönen kıvılcımlar + isabette küçük parlama halkası (ortak çizim mission_tree_fx_draw.gd). Hasar isabet anında, parlama sonra söner.
-## HER istemcide yerel doğar (ağaç her istemcide var, aynı hedefleme kuralı); hasarı SADECE damage > 0 olan (host / tek oyunculu) kopya işler.
 
 const Fx := preload("res://scripts/mission_tree_fx_draw.gd")
 
@@ -11,7 +7,7 @@ const SPEED := 400.0
 const MAX_LIFE := 1.6
 const HIT_RADIUS := 10.0
 const AIM_UP := Vector2(0.0, -10.0)
-const TRAIL_PX := 44.0 ## iz boyu (dünya px)
+const TRAIL_PX := 44.0
 const SPARK_EVERY := 0.035
 const SPARK_LIFE := 0.3
 const HIT_FX_TIME := 0.22
@@ -21,9 +17,9 @@ var damage: float = 0.0
 var _dir := Vector2.RIGHT
 var _life := 0.0
 var _trail: PackedVector2Array = PackedVector2Array()
-var _sparks: Array = [] ## [dünya konumu, yaş]
+var _sparks: Array = []
 var _spark_acc := 0.0
-var _hit_t := -1.0 ## >= 0: isabet parlaması oynuyor (mermi artık uçmuyor)
+var _hit_t := -1.0
 var _glow: Node2D = null
 
 
@@ -92,7 +88,6 @@ func _draw() -> void:
 		Fx.shard(self, Vector2.ZERO, _dir, 12.0, 9.0, 5.0)
 
 
-## Toplamsal katman: iz, kıvılcımlar, baş halesi, isabet parlaması.
 func _draw_glow(ci: Node2D) -> void:
 	Fx.draw_trail(ci, _trail, 1.0, 5.0, Color(Fx.MID.r, Fx.MID.g, Fx.MID.b, 0.6), Color(Fx.CORE.r, Fx.CORE.g, Fx.CORE.b, 0.7))
 	for s: Array in _sparks:

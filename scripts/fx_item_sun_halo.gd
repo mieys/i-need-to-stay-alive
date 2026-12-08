@@ -1,17 +1,13 @@
 extends "res://scripts/item_trigger_fx_base.gd"
 
-## GÜNEŞİN İRADESİ (gunesin_iradesi) tetiklenince - "Güneş Halesi" (madde 742, prototip A): başın ARKASINDA 8 ışınlı güneş açar
-## (krem parlama + sıcak hale), 1 sn sonra küçülüp can çubuğunun üstüne çıkar ve iyileşme boyunca (6 sn = ITEM_GUNES_HEAL_TIME)
-## 4 ışınlı küçük güneş olarak döner; gövdeden aralıkla sıcak pırıltılar yükselir. Tamamen zamana bağlı.
 
-const HEAL_TIME := 6.0 ## = player.gd ITEM_GUNES_HEAL_TIME
+const HEAL_TIME := 6.0
 
 
 func _setup() -> void:
 	_life = HEAL_TIME
 
 
-## Işınlı güneş: çift ışınlar uzun, tekler kısa (üçgen), ortada disk; tek konturla.
 func _sun(center: Vector2, r: float, ray_len: float, rays: int, rot: float) -> void:
 	for i in rays:
 		var ang: float = rot + float(i) * TAU / float(rays)
@@ -42,7 +38,6 @@ func _render(L: int, ci: CanvasItem) -> void:
 			_spark(ci, c, lerpf(10.0, 3.0, _k(t, 0.08, 0.3)), GOLD[5], GOLD[3], 1.0)
 	if L != TOP:
 		return
-	## iyileşme boyunca gövdeden yükselen sıcak pırıltılar
 	for j in 11:
 		var age: float = t - (1.25 + float(j) * 0.42)
 		if age < 0.0 or age > 0.7:

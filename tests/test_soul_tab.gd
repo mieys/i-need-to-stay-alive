@@ -73,6 +73,29 @@ func test_badge_shows_run_shards_and_counts_up() -> void:
 	_end()
 
 
+## Kullanıcı 2026-12-04: "kazanılınca gösterge büyüyüp parıldasın". Kazançta rozet x POP_SCALE büyür + hale yanar, sonra eski boyuna döner.
+func test_gain_pops_and_glows_then_settles() -> void:
+	_begin()
+	GameManager.run_shards_earned = 0
+	var tab: Control = SoulTabScript.new()
+	add_child(tab)
+	await get_tree().process_frame
+	var badge: Control = tab.get("_tab") as Control
+	var glow: Control = tab.get("_glow") as Control
+	assert(badge.scale == Vector2.ONE and glow.modulate.a == 0.0, "boşta rozet normal boy, hale sönük")
+	GameManager.run_shards_earned = 4
+	GameManager.run_shards_gained.emit(4, "tier:1")
+	await get_tree().create_timer(SoulTabScript.POP_IN + 0.15).timeout
+	assert(badge.scale.x > 1.8, "kazançta rozet büyür: %s" % badge.scale)
+	assert(glow.modulate.a > 0.3, "kazançta hale yanar: %s" % glow.modulate.a)
+	await get_tree().create_timer(SoulTabScript.ROLL_SEC + SoulTabScript.POP_OUT + 0.5).timeout
+	assert(badge.scale.is_equal_approx(Vector2.ONE), "sonra eski boyuna döner: %s" % badge.scale)
+	assert(glow.modulate.a < 0.01, "hale söner: %s" % glow.modulate.a)
+	tab.queue_free()
+	await get_tree().process_frame
+	_end()
+
+
 func test_tick_plan_rises_and_ends_on_octave() -> void:
 	var small: Array = SoulTabScript.tick_plan(2)
 	var big: Array = SoulTabScript.tick_plan(22)

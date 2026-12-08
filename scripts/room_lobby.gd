@@ -1,10 +1,6 @@
 extends Control
-const Loc := preload("res://scripts/localization.gd") ## dil desteği: Loc.t / Loc.pct (madde 446)
+const Loc := preload("res://scripts/localization.gd")
 
-## ODA LOBİSİ (2026-10-11 lobi sistemi, onaylanan prototipin 3. adımı): sadece toplanma - karakter seçimi YOK. Solda oda
-## adı + oyuncular (yüz, isim, [HOST]) + sınıra kadar boş yerler, host'ta her oyuncunun yanında "At"; sağda oda bilgisi +
-## sohbet. Host "KARAKTER SEÇİMİNE GEÇ" deyince herkes karakter seçimine (lobby_menu.gd) geçer (NetworkManager.set_lobby_phase).
-## Oda oyundaysa (oyundan düşüp geri gelen) "OYUNA GERİ KATIL". Bağlantı koparsa / atılırsa oda listesine dönülür.
 
 const LobbyUI := preload("res://scripts/menu_lobby_ui.gd")
 const ChatScript: GDScript = preload("res://scripts/menu_lobby_chat.gd")
@@ -65,14 +61,12 @@ func _build() -> void:
 	MenuKit.place(banner, Vector2(rect.position.x + roundf((rect.size.x - bs.x) * 0.5), rect.position.y + (6.0 if _mobile else 18.0)), bs)
 
 	var body := Rect2(rect.position + Vector2(16, top_h + 12.0), rect.size - Vector2(32, top_h + 28.0))
-	## Masaüstünde pencereler ekranı kaplamaz (2026-10-11 "arayüzün kendisi çok büyük"): en çok BODY_MAX, ortada.
 	if not _mobile:
 		var bsz: Vector2 = Vector2(minf(BODY_MAX.x, body.size.x), minf(BODY_MAX.y, body.size.y))
 		body = Rect2(body.position + Vector2(roundf((body.size.x - bsz.x) * 0.5), roundf((body.size.y - bsz.y) * 0.35)), bsz)
 	var left_w: float = roundf(body.size.x * 0.52)
 	var gap: float = 16.0
 
-	## Sol: oyuncular + düğmeler
 	var left := MenuKit.make_panel("panel_tight")
 	add_child(left)
 	MenuKit.place(left, body.position, Vector2(left_w, body.size.y))
@@ -116,7 +110,6 @@ func _build() -> void:
 	_primary_btn.pressed.connect(_on_primary_pressed)
 	btns.add_child(_primary_btn)
 
-	## Sağ: oda bilgisi + sohbet
 	var right := MenuKit.make_panel("panel_tight")
 	add_child(right)
 	MenuKit.place(right, body.position + Vector2(left_w + gap, 0), Vector2(body.size.x - left_w - gap, body.size.y))

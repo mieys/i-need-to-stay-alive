@@ -1,29 +1,20 @@
 extends Node2D
 
-## Nehir akıntısı sesi (kullanıcı isteği 2026-09-27: "oyunda nehire yaklaşınca nehir su akıntısı sesi eklemeni istiyorum").
-## Ses: SOUND_PATH. 2026-09-27: üretilen ses kullanıcı isteğiyle iptal edildi ("nehir sesini iptal et ben sonra yüklerim") -
-## dosya bu yola konana kadar main.gd bu bileşeni hiç kurmaz. Döngü açık olmalı (WAV ise çalışma anında açılır).
-##
-## Haritanın "Su" katmanlarındaki (harita_baked.tscn: Su/Su, Su/Su altı) dolu hücrelerden kaba bir ızgara (GRID_CELL dünya
-## birimi) kurulur; her UPDATE_INTERVAL'da YEREL oyuncuya en yakın su noktası bulunur ve tek bir AudioStreamPlayer2D oraya
-## (yumuşakça) taşınır - ses nehre yaklaştıkça artar, sağdan/soldan geldiği duyulur (2D kaynak kamerayı dinleyici alır).
-## Ev içindeyken ya da yakında su yokken ses kısılır. Ortam yolu (Ambient bus) - Şovalye kubbesinde boğulur, ayarlardaki
-## ses düzeyleri geçerli. Her istemci kendi oyuncusu için yerel hesaplar (ağ yok).
 
 const SOUND_PATH := "res://assets/audio/river_flow_loop.wav"
 const WATER_LAYER_NAMES: Array[String] = ["Su", "Su altı"]
-const GRID_CELL := 64.0 ## dünya birimi - her ızgara hücresi o hücredeki suyun ortalama noktasını tutar
-const HEAR_RADIUS := 460.0 ## bu mesafeden uzakta su yok sayılır (ses tamamen söner)
-const MAX_DISTANCE := 520.0 ## AudioStreamPlayer2D duyulma mesafesi
+const GRID_CELL := 64.0
+const HEAR_RADIUS := 460.0
+const MAX_DISTANCE := 520.0
 const ATTENUATION := 1.6
 const VOLUME_DB := -8.0
 const UPDATE_INTERVAL := 0.2
-const FOLLOW_RATE := 6.0 ## ses kaynağının hedef noktaya kayma hızı (1/sn) - nehir boyunca yürürken sıçramasın
-const FADE_RATE := 1.5 ## 0..1 / sn
+const FOLLOW_RATE := 6.0
+const FADE_RATE := 1.5
 
 const AudioBuses := preload("res://scripts/audio_buses.gd")
 
-var _grid: Dictionary = {} ## Vector2i -> Vector2 (o hücredeki su noktalarının ortalaması, dünya)
+var _grid: Dictionary = {}
 var _player: AudioStreamPlayer2D = null
 var _timer: float = 0.0
 var _target_pos: Vector2 = Vector2.ZERO
@@ -36,7 +27,6 @@ func setup(harita: Node) -> void:
 		var layer: TileMapLayer = harita.get_node_or_null("Su/" + n) as TileMapLayer
 		if layer:
 			_add_layer(layer)
-	## Her hücre toplamı -> ortalama.
 	for k in _grid.keys():
 		var acc: Vector3 = _grid[k]
 		_grid[k] = Vector2(acc.x, acc.y) / maxf(acc.z, 1.0)
@@ -67,7 +57,6 @@ func _ready() -> void:
 			wav.loop_end = int(round(wav.get_length() * float(wav.mix_rate)))
 		_player.stream = stream
 	add_child(_player)
-	## Seviye atlama / duraklatma ekranlarında akıntı birden susmasın (hava sesleriyle aynı).
 	process_mode = Node.PROCESS_MODE_ALWAYS
 
 
@@ -113,7 +102,7 @@ func _refresh_target() -> void:
 				best = g
 				found = true
 	if found and not _has_target:
-		_player.global_position = best ## ilk bulunuşta kaymadan oraya
+		_player.global_position = best
 	_has_target = found
 	if found:
 		_target_pos = best

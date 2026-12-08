@@ -108,7 +108,7 @@ func test_regen_only_when_nobody_inside_and_fighting_outside_then_reopens() -> v
 		secs += 1
 	assert(not s.collapsed and opened == [false], "onarılınca kapı açılır")
 	assert(absf(float(secs) - SiegeScript.MAX_HP * SiegeScript.REOPEN_RATIO / SiegeScript.REGEN_PER_SEC) <= 2.0,
-			"sıfırdan açılış ~8 dk savaş: %d sn" % secs)
+			"sıfırdan açılış ~16 dk savaş: %d sn" % secs)
 	_cleanup()
 
 
@@ -378,7 +378,8 @@ func test_intro_spots_seat_first_player_and_spread_others() -> void:
 			assert(walk.has(Vector2i(floori(f.x / 16.0), floori(f.y / 16.0))), "ayakta duran açık zeminde (%d: %s)" % [i, f])
 	assert(house.intro_spot(0)["seat"], "ilk oyuncu koltukta oturur")
 	assert(not house.intro_spot(1)["seat"], "ikinci şöminenin yanında ayakta")
-	assert(seated == 3, "3 koltuk (2 şömine + okuma): %d" % seated)
+	var want_seats: int = 2 if HouseInteriorScript.EV_YERLESIMI_C else 3 ## C (2026-12-02): okuma köşesi yok
+	assert(seated == want_seats, "%d koltuk (2 şömine + okuma): %d" % [want_seats, seated])
 	_cleanup()
 
 
@@ -494,9 +495,13 @@ func test_interior_walls_are_continuous_doors_open_furniture_only_footprint() ->
 	var rects: Array = house.collision_rects()
 	## odaları ayıran dikey duvarlar boydan boya (eskiden kesik kesik: içinden geçiliyordu)
 	## B yerleşimi (madde 790): sol yatak odası dış sol duvarda (bölme direği sütun 9), mutfak-salon arası direk yok; ön duvar/kapı 176 px solda
-	var yb: bool = HouseInteriorScript.EV_YERLESIMI_B
+	## C yerleşimi (2026-12-02): kapılar B ile aynı sütunda (6-7), sağ bölme direği sütun 27, ön duvar yalnız kapı bölümü (sütun 5..9),
+	## kanatların geri kalanı dış kiriş (satır 11) -> alt köşeler kapalı; koltuklar 3 sütun (48 px) solda
+	var yc: bool = HouseInteriorScript.EV_YERLESIMI_C
+	var yb: bool = HouseInteriorScript.EV_YERLESIMI_B or yc
 	var dx: int = -176 if yb else 0
-	var walls: Array = [[136.0, 164.0], [478.0, 504.0]] if yb else [[168.0, 200.0], [312.0, 340.0], [478.0, 504.0]]
+	var sofa_dx: float = -48.0 if yc else 0.0
+	var walls: Array = [[136.0, 164.0], [424.0, 452.0]] if yc else ([[136.0, 164.0], [478.0, 504.0]] if yb else [[168.0, 200.0], [312.0, 340.0], [478.0, 504.0]])
 	for wall_x: Array in walls:
 		for y in range(100, 172, 4):
 			var hit: bool = false
@@ -506,7 +511,8 @@ func test_interior_walls_are_continuous_doors_open_furniture_only_footprint() ->
 				x += 1.0
 			assert(hit, "dikey duvar %s y=%d kesintisiz" % [str(wall_x), y])
 	## sol yatak odası ön duvarı: kapı dışında geçilmez, kapı aralığı açık
-	for x in range(200 + dx, 268 + dx, 4):
+	var front_xs: Array = [88, 92, 132, 136, 140, 144, 148, 152] if yc else range(200 + dx, 268 + dx, 4)
+	for x: int in front_xs:
 		var hit: bool = false
 		for y in range(188, 224):
 			hit = hit or _blocked(rects, Vector2(float(x), float(y)))
@@ -515,8 +521,22 @@ func test_interior_walls_are_continuous_doors_open_furniture_only_footprint() ->
 		for y in range(180, 230, 2):
 			assert(not _blocked(rects, Vector2(float(x), float(y))), "kapı aralığı açık (%d,%d)" % [x, y])
 	## koltuk: yalnız taban izi engel, sırtın arkası yürünebilir (oyuncu koltuğun arkasına geçer, koltuk onu örter)
-	assert(not _blocked(rects, Vector2(361.0, 168.0)), "koltuk sırtının arkası açık")
-	assert(_blocked(rects, Vector2(361.0, 176.0)), "koltuğun tabanı engel")
+	assert(not _blocked(rects, Vector2(361.0 + sofa_dx, 168.0)), "koltuk sırtının arkası açık")
+	assert(_blocked(rects, Vector2(361.0 + sofa_dx, 176.0)), "koltuğun tabanı engel")
+	if yc: ## basamak: kanatların dış kirişi + kapı önü girintilerinin yan duvarları geçilmez (evin dışına çıkılmaz)
+		for x in range(24, 76, 8):
+			var hit: bool = false
+			for y in range(168, 192):
+				hit = hit or _blocked(rects, Vector2(float(x), float(y)))
+			assert(hit, "sol kanat dış kirişi x=%d kapalı" % x)
+		for y in range(228, 268, 8):
+			var hit_l: bool = false
+			var hit_r: bool = false
+			for x in range(78, 98):
+				hit_l = hit_l or _blocked(rects, Vector2(float(x), float(y)))
+			for x in range(478, 498):
+				hit_r = hit_r or _blocked(rects, Vector2(float(x), float(y)))
+			assert(hit_l and hit_r, "girinti yan duvarları y=%d kapalı" % y)
 	## eşya/duvar ön kopyaları kuruldu; yatak odası kapısı da var ama yalnız SABİT çerçevesiyle (aşağıdaki test)
 	var occ: Node = house._interior_instance.get_node_or_null("DepthOccluders")
 	assert(occ != null, "derinlik ön kopyaları kuruldu")
@@ -546,7 +566,7 @@ func test_room_door_frame_front_covers_lintel_but_not_the_opening() -> void:
 	assert(front.get_used_cells().size() == 12, "iki kapı x 6 karo: %d" % front.get_used_cells().size())
 	## ön kopyanın dokusu maskeli: kiriş/sütun opak, açılan aralık saydam (her açılma karesinde aynı)
 	## sol kapının sol üst karosu: A (cozy_ev.tmx) sütun 17, B (cozy_ev_b.tmx, madde 790) sütun 6
-	var cell: Vector2i = Vector2i(6, 11) if HouseInteriorScript.EV_YERLESIMI_B else Vector2i(17, 11)
+	var cell: Vector2i = Vector2i(6, 11) if (HouseInteriorScript.EV_YERLESIMI_B or HouseInteriorScript.EV_YERLESIMI_C) else Vector2i(17, 11)
 	assert(front.get_cell_source_id(cell) >= 0, "kapı hücresi ön kopyada")
 	var src := front.tile_set.get_source(front.get_cell_source_id(cell)) as TileSetAtlasSource
 	var img: Image = src.texture.get_image()

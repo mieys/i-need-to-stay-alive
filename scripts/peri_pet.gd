@@ -1,39 +1,20 @@
 extends Node2D
 
-## EVCİL HAYVAN "PERİ" (kullanıcı isteği 2026-10-12): sahibinin canı %100'ün altındayken her PERI_HEAL_INTERVAL (6 sn) saniyede bir can
-## basma büyüsü yapar: saldırı gücünün (damage_bonus) PERI_HEAL_RATIO'su (%10) ya da azami canının PERI_HEAL_MAX_HP_RATIO'su (%1,5), hangisi büyükse kadar can. Sabitler pet_catalog.gd'de.
-##  - Büyü HAZIR bekler: can doluyken sayaç 0'da durur, can eksilir eksilmez basar, sonra 6 sn bekler.
-##  - Can player.gd heal() ile verilir (yeşil sayı + İyileştirme ve Kalkan Gücü çarpanı - oyuncunun KENDİ sağladığı can).
-##  - Sahip yerdeyken/ölüyken basmaz (madde 104 kuralı; heal() de is_dead iken zaten işlemez).
-##
-## Görsel: kullanıcının seçtiği "J" prototipi (sarışın, mavi elbise, asa havada) - 4 yön: fly_<down|up|side> döngüsü, büyü anında
-## cast_<yön> (8 kare: peri yükselir, yeşil ışıldar, asanın yıldızı halka halinde patlar; kareler tools/gen_peri.py) + asadan
-## sahibe uçan ışık taneleri, yükselen halka ve artılar (fx_peri_heal.gd). 2026-10-13'e kadar büyü 4 karelik küçük bir yıldız
-## değişimi + Melek'in iki artısıydı; oyunda fark edilmiyordu. Kelebek Ruhu ile aynı takip: sahibin baş hizasında, arka tarafında süzülür.
-##
-## Çok oyunculu (Kelebek Ruhu deseni): seçim ağdan gitmez; sahibin ekranı her büyüde + büyü yokken NET_HEARTBEAT'te bir
-## NetworkManager.broadcast_peri yollar, diğer ekranlardaki kukla ilk olayda kurulur (remote_player.gd peri_event) ve büyüyü SADECE
-## görsel oynatır. Canı yalnız sahibinin ekranı verir (can zaten normal durum senkronuyla gider).
 
 const CharAnim := preload("res://scripts/char_anim.gd")
 const PetCatalog := preload("res://scripts/pet_catalog.gd")
 const FxHealScript: GDScript = preload("res://scripts/fx_peri_heal.gd")
 const FRAMES: SpriteFrames = preload("res://assets/pets/peri/peri_frames.tres")
 
-## Süzülme noktası karakterin 48x48 hücresinde (sanat pikseli): baş hizası, gövdenin 21 piksel yanında.
 const HOVER_ART_Y := 7.0
 const HOVER_ART_SIDE := 21.0
 const PetFollowScript := preload("res://scripts/pet_follow.gd")
 const SNAP_DIST := 240.0
 const BOB_PERIOD := 1.4
 const NET_HEARTBEAT := 8.0
-## Asanın yıldızı, sprite merkezine göre (sanat pikseli; yan = sağa bakış, sola bakışta x aynalanır). Bkz. gen_peri.py STAR_AT.
 const WAND_ART := {"down": Vector2(4.5, -7.5), "up": Vector2(-5.5, -7.5), "side": Vector2(4.5, -4.5)}
-## Efektin sahibin 48x48 hücresindeki dayanak satırları (sanat pikseli): ayak ve baş.
 const OWNER_FEET_ART_Y := 40.0
 const OWNER_HEAD_ART_Y := 10.0
-## Büyü sırasında oval tur (kullanıcı 2026-10-13: "can basınca peri hafif yakınlaşıp oval bir şekilde uzaklaşarak geri dönse"):
-## sahibe doğru CAST_LOOP_NEAR sanat pikseli yaklaşır, elipsin öbür yarısından yerine döner (yarı yükseklik CAST_LOOP_HALF).
 const CAST_LOOP_TIME := 0.9
 const CAST_LOOP_NEAR := 9.0
 const CAST_LOOP_HALF := 4.0
@@ -42,17 +23,17 @@ var owner_body: Node2D = null
 var char_anim: AnimatedSprite2D = null
 var is_puppet: bool = false
 var _vel: Vector2 = Vector2.ZERO
-var _base: Vector2 = Vector2.ZERO ## yaylı takibin konumu; ekrandaki konum = _base + oval tur kayması
-var _loop_t: float = CAST_LOOP_TIME ## >= CAST_LOOP_TIME: tur yok
+var _base: Vector2 = Vector2.ZERO
+var _loop_t: float = CAST_LOOP_TIME
 var _follow = PetFollowScript.new()
 
 var _sprite: AnimatedSprite2D = null
-var _side: float = 1.0 ## +1 = sahibin sağında, -1 = solunda
+var _side: float = 1.0
 var _t: float = 0.0
-var _dir: String = "down" ## sayfa yönü: down | up | side
+var _dir: String = "down"
 var _casting: bool = false
 var _cooldown: float = 0.0
-var _net_idle: float = NET_HEARTBEAT - 1.0 ## ilk "buradayım" kurulumdan 1 sn sonra
+var _net_idle: float = NET_HEARTBEAT - 1.0
 
 
 func setup(body: Node2D, anim_src: AnimatedSprite2D, puppet: bool) -> void:
@@ -88,7 +69,6 @@ func _process(delta: float) -> void:
 		_base = dest
 		_vel = Vector2.ZERO
 	else:
-		## Yaylı takip (bkz. pet_follow.gd): sahip koşunca geride kalır, durunca hafif aşıp oturur; hedefe yavaş bir salınım biner.
 		var st: Array = PetFollowScript.spring_step(_base, _vel, dest + _follow.drift(_t), delta)
 		_base = st[0]
 		_vel = st[1]
@@ -110,7 +90,6 @@ func _hover_global() -> Vector2:
 	return owner_body.to_global(char_anim.transform * (art - Vector2(24.0, 24.0) + char_anim.offset))
 
 
-## Yön değişirken kare korunur (kanat / büyü baştan başlamaz).
 func _face(facing: String) -> void:
 	_dir = "up" if facing == "up" else ("side" if (facing == "left" or facing == "right") else "down")
 	_sprite.flip_h = facing == "left"
@@ -128,7 +107,6 @@ func _on_animation_finished() -> void:
 		_sprite.play(StringName("fly_" + _dir))
 
 
-## Büyü görseli (iki ekranda aynı): peri büyü karelerini oynar + asadan sahibe can efekti (fx_peri_heal.gd).
 func _play_cast() -> void:
 	_casting = true
 	_loop_t = 0.0
@@ -137,13 +115,11 @@ func _play_cast() -> void:
 		return
 	var fx: Node2D = FxHealScript.new()
 	fx.name = "PeriHealFx"
-	var u: float = global_scale.x / maxf(0.001, owner_body.global_scale.x) ## perinin pikseli, sahibin yerel uzayında
+	var u: float = global_scale.x / maxf(0.001, owner_body.global_scale.x)
 	fx.setup(owner_body.to_local(wand_global()), _owner_art_local(OWNER_FEET_ART_Y), _owner_art_local(OWNER_HEAD_ART_Y), u)
 	owner_body.add_child(fx, true)
 
 
-## Oval turun kayması (sanat pikseli): q 0..1; `toward` = periden sahibe yön. Önce alttan sahibe yaklaşır (q 0,5'te en yakın),
-## üstten yerine döner; q 0 ve 1'de sıfır.
 static func cast_loop_offset(q: float, toward: Vector2) -> Vector2:
 	if q <= 0.0 or q >= 1.0 or toward.length_squared() < 0.0001:
 		return Vector2.ZERO
@@ -154,7 +130,6 @@ static func cast_loop_offset(q: float, toward: Vector2) -> Vector2:
 	return dir * CAST_LOOP_NEAR * (1.0 - cos(q * TAU)) * 0.5 - up * CAST_LOOP_HALF * sin(q * TAU)
 
 
-## Asanın yıldızının dünya konumu (efektin çıkış noktası).
 func wand_global() -> Vector2:
 	var w: Vector2 = WAND_ART[_dir]
 	if _sprite.flip_h:
@@ -166,22 +141,18 @@ func _owner_art_local(art_y: float) -> Vector2:
 	return char_anim.transform * (Vector2(0.0, art_y - 24.0) + char_anim.offset)
 
 
-## ---------------------------------------------------------------- sahibinin ekranı
-
-## Her karede (testler doğrudan çağırır): bekleme dolduysa ve sahibin canı eksikse can basar.
 func process_heal(delta: float) -> void:
-	if owner_frozen(): ## güvenli alanda (satıcı koruması / demirci) zaman donar: sayaç ilerlemez, büyü yapılmaz (madde 327)
+	if owner_frozen():
 		return
 	_cooldown = maxf(0.0, _cooldown - delta)
 	if _cooldown > 0.0 or is_puppet or not owner_needs_heal():
 		return
 	_cooldown = PetCatalog.PERI_HEAL_INTERVAL
-	owner_body.heal(heal_amount(), true, &"s:evcil_peri") ## kaynaklı: gerçekten basılan can evcil yuvası ipucunda (damage_stats.gd)
+	owner_body.heal(heal_amount(), true, &"s:evcil_peri")
 	_play_cast()
 	_broadcast(true)
 
 
-## Sahip güvenli alanda mı (player.gd is_safe_zone_frozen): evcil hayvanlar orada çalışmaz.
 func owner_frozen() -> bool:
 	return is_instance_valid(owner_body) and owner_body.has_method("is_safe_zone_frozen") and owner_body.is_safe_zone_frozen()
 
@@ -206,8 +177,5 @@ func _broadcast(cast: bool) -> void:
 	NetworkManager.broadcast_peri.rpc(multiplayer.get_unique_id(), cast)
 
 
-## ---------------------------------------------------------------- kukla (diğer oyuncuların ekranı)
-
-## remote_player.gd -> peri_event: sahibi büyü yaptı; can vermez, sadece görsel.
 func play_cast_visual() -> void:
 	_play_cast()

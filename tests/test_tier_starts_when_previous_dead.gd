@@ -216,32 +216,61 @@ func test_stuck_tier_boss_out_of_sight_is_teleported_while_it_holds_the_clock() 
 
 
 # ---------------------------------------------------------------- kapı: boss
-func test_tier_boss_does_not_spawn_before_its_tier_has_started() -> void:
+## madde 934 (2026-12-03): boss kademesi eskileri BEKLEMEZ - eskiler korkup kaçar (enemy.gd begin_boss_retreat), kaçış bitince boss doğar.
+## (Eskiden: eskiler ölmeden boss doğmazdı.) Ayrıntılı kaçış testleri tests/test_boss_tier_retreat.gd.
+class Retreater extends FakeEnemy:
+	var begun: bool = false
+	var gone: bool = false
+
+	func begin_boss_retreat(_center: Vector2) -> void:
+		begun = true
+		add_to_group(&"boss_retreat")
+
+	func finish_boss_retreat() -> void:
+		gone = true
+		remove_from_group(&"boss_retreat")
+
+
+func _retreater(spawn_tier: int) -> Retreater:
+	var e := Retreater.new()
+	e.add_to_group("enemies")
+	e.set_meta("spawn_tier", spawn_tier)
+	add_child(e)
+	e.global_position = Vector2(520.0, 500.0) ## oyuncunun yanında, görüşte
+	_made.append(e)
+	return e
+
+
+func test_tier_boss_does_not_wait_for_older_creatures_they_flee_first() -> void:
 	var sp: Node = _spawner()
-	var old: FakeEnemy = _survivor(1)
-	GameManager.game_time = 4.0 * TIER_SECONDS + 76.0 ## kademe 5'in %75'i: boss zamanı (madde 597: ilk boss Kademe 5'te)
+	var old: Retreater = _retreater(4)
+	GameManager.game_time = 4.0 * TIER_SECONDS + 1.0
 	sp._check_boss_tiers()
-	assert(not sp._tier_bosses.has(5) and not sp._boss_tiers_spawned.has(5), "Eski kademeden yaratık sağken 5. kademenin bossu doğmamalı")
-	old.is_dead = true
+	assert(old.begun and not old.gone, "boss kademesi başlar başlamaz eski yaratık kaçar")
+	assert(not sp._boss_tiers_spawned.has(5), "kaçış bitmeden boss doğmaz")
+	sp._boss_retreat_until_msec = 1 ## kaçış süresi doldu
+	sp._boss_retreat_tick()
+	assert(old.gone, "süre dolunca kaçan silinir")
 	sp._check_boss_tiers()
-	assert(sp._tier_bosses.has(5) and sp._boss_tiers_spawned.has(5), "Kademe başlayınca (eskiler ölünce) boss doğmalı")
+	assert(sp._tier_bosses.has(5) and sp._boss_tiers_spawned.has(5), "kaçış bitince boss doğar")
 	_cleanup()
 
 
 # ---------------------------------------------------------------- kapı: SON boss (madde 597: ayrı Final kademesi yok)
-func test_the_last_boss_also_waits_for_every_older_creature() -> void:
+func test_the_last_boss_also_starts_after_the_retreat() -> void:
 	var sp: Node = _spawner()
-	var old: FakeEnemy = _survivor(9)
-	sp._boss_tiers_spawned[5] = true ## zaman atlandığı için K5 bossu da tetik zamanını geçmiş sayılır: onu doğurma
-	GameManager.game_time = 9.0 * TIER_SECONDS + 76.0 ## kademe 10'un %75'i: son boss zamanı
+	var old: Retreater = _retreater(9)
+	sp._boss_tiers_spawned[5] = true ## zaman atlandığı için K5 bossu da doğmuş sayılır: onu doğurma
+	GameManager.game_time = 9.0 * TIER_SECONDS + 1.0
 	sp._check_boss_tiers()
-	assert(not sp._final_spawned and not sp._boss_tiers_spawned.has(10), "9. kademenin yaratığı sağken son boss doğmamalı")
-	old.is_dead = true
+	assert(old.begun and not sp._final_spawned and not sp._boss_tiers_spawned.has(10), "9. kademenin yaratığı kaçarken son boss doğmamalı")
+	sp._boss_retreat_until_msec = 1
+	sp._boss_retreat_tick()
 	sp._check_boss_tiers()
 	## Son kademe bir grup olabilir (ana harita: Üç Kardeş, 2026-11-14) - grubun tamamı kaydedilmeli.
 	var final_ids: Array = sp._active_boss_tiers()[10]
 	assert(sp._final_spawned and sp._final_bosses.size() == final_ids.size(),
-		"eskiler ölünce son boss(lar) doğmalı ve zafer için kaydedilmeli: %d / %d" % [sp._final_bosses.size(), final_ids.size()])
+		"kaçış bitince son boss(lar) doğmalı ve zafer için kaydedilmeli: %d / %d" % [sp._final_bosses.size(), final_ids.size()])
 	_cleanup()
 
 

@@ -391,3 +391,109 @@ func test_real_map_creature_behind_a_tree_gets_a_mask_entry() -> void:
 	dep.free()
 	tree_sway.free()
 	_cleanup()
+
+
+# ------------------------------------------------------------------ bina = yaratık sırası (2026-12-08: "çöldeki ev ... sıralamaları berbat")
+
+func test_buildings_join_the_creature_draw_order_by_their_base() -> void:
+	var main := Node2D.new()
+	main.name = "Main"
+	_track(main)
+	add_child(main)
+	var harita: Node2D = _make_map()
+	main.add_child(harita)
+	var dep: Node = DepthScript.new()
+	dep.setup(harita)
+	var made: Array = dep.sort_buildings_with_creatures(harita)
+	assert(made.size() == 2, "iki bina = iki sıra düğümü: %d" % made.size())
+	var by_base: Dictionary = {}
+	for n: Node2D in made:
+		assert(n.get_parent() == main, "sıra düğümü yaratıklarla aynı ebeveynde (Main)")
+		assert(n.is_in_group("ysort_props") and n.z_index == 0, "yaratık sıralama grubunda, z 0")
+		assert(n.get_meta("_foot_visual") == n and float(n.get_meta("_foot_local")) == 0.0, "ayak = düğümün y'si")
+		by_base[roundi(n.global_position.y)] = n
+	assert(by_base.has(183) and by_base.has(497), "ayak = bina kökü (183 / 497): %s" % str(by_base.keys()))
+	var a: Node2D = by_base[183]
+	var wall: TileMapLayer = harita.get_node("ev/Ev")
+	var roof: TileMapLayer = harita.get_node("ev/Ev Çatı 1")
+	var a_cells: int = 0
+	for c: Node in a.get_children():
+		var l := c as TileMapLayer
+		assert(l.global_position.is_equal_approx(wall.global_position), "kopya asılla aynı yerde")
+		assert(not l.get_used_cells().has(Vector2i(30, 30)), "uzak bina A'nın düğümünde olmamalı")
+		a_cells += l.get_used_cells().size()
+	assert(a_cells == 6, "A: 2 duvar + 4 çatı hücresi: %d" % a_cells)
+	assert(not wall.enabled and not roof.enabled, "asıl katmanlar artık çizilmez")
+	assert(wall.get_used_cells().size() == 2 and roof.get_used_cells().size() == 5, "asılların hücreleri duruyor (çarpışma / kapı okuyanlar)")
+	for f: Dictionary in dep.fronts:
+		assert((f["front"] as TileMapLayer).enabled, "oyuncu ön kopyaları yerinde")
+	wall.visible = false
+	for c: Node in a.get_children():
+		if (c as TileMapLayer).name == wall.name:
+			assert(not (c as CanvasItem).visible, "asıl gizlenince sıra kopyası da gizlenir")
+	wall.visible = true
+	assert(dep.sort_buildings_with_creatures(harita).is_empty(), "ikinci çağrı aynı binayı iki kez kopyalamaz")
+	dep.free()
+	_cleanup()
+
+
+func test_faint_building_tiles_stay_with_their_building() -> void:
+	var img := Image.create(32, 16, false, Image.FORMAT_RGBA8)
+	for y in range(16):
+		for x in range(32):
+			img.set_pixel(x, y, Color(0.6, 0.4, 0.2, 1.0) if x < 16 else Color(0.2, 0.2, 0.2, 0.25))
+	var src := TileSetAtlasSource.new()
+	src.texture = ImageTexture.create_from_image(img)
+	src.texture_region_size = Vector2i(16, 16)
+	src.create_tile(Vector2i(0, 0))
+	src.create_tile(Vector2i(1, 0))
+	var ts := TileSet.new()
+	ts.tile_size = Vector2i(16, 16)
+	ts.add_source(src, 0)
+	var main := Node2D.new()
+	_track(main)
+	add_child(main)
+	var harita := Node2D.new()
+	harita.name = "Harita"
+	main.add_child(harita)
+	var ev := Node2D.new()
+	ev.name = "ev"
+	harita.add_child(ev)
+	_layer(ev, "Ev", ts, {Vector2i(5, 10): Vector2i(0, 0)})
+	_layer(ev, "Ev ayrıntı", ts, {Vector2i(6, 9): Vector2i(1, 0)})
+	var dep: Node = DepthScript.new()
+	dep.setup(harita)
+	var made: Array = dep.sort_buildings_with_creatures(harita)
+	assert(made.size() == 1, "yarı saydam karo ayrı bina sayılmaz: %d" % made.size())
+	var total: int = 0
+	for c: Node in (made[0] as Node).get_children():
+		total += (c as TileMapLayer).get_used_cells().size()
+	assert(total == 2, "yarı saydam karo kopyada kalır (asıl artık çizilmiyor): %d" % total)
+	dep.free()
+	_cleanup()
+
+
+func test_real_desert_house_is_one_sort_node_with_all_tiles() -> void:
+	var main := Node2D.new()
+	main.name = "Main"
+	_track(main)
+	add_child(main)
+	var harita: Node = (load("res://scenes/col_ada_baked.tscn") as PackedScene).instantiate()
+	harita.name = "Harita"
+	main.add_child(harita)
+	var dep: Node = DepthScript.new()
+	dep.setup(harita)
+	var want: int = 0
+	for p: String in DepthScript.BUILDING_GROUPS[0]:
+		var l := harita.get_node_or_null(p) as TileMapLayer
+		if l != null:
+			want += l.get_used_cells().size()
+	var made: Array = dep.sort_buildings_with_creatures(harita)
+	assert(made.size() == 1, "çöl evi (tente + sandıklar dahil) TEK taban: %d" % made.size())
+	var got: int = 0
+	for c: Node in (made[0] as Node).get_children():
+		got += (c as TileMapLayer).get_used_cells().size()
+	assert(got == want and want > 80, "evin bütün karoları sıra düğümünde: %d / %d" % [got, want])
+	assert(absf((made[0] as Node2D).global_position.y - 1165.0) < 0.5, "çöl evi tabanı (satır 72): %s" % str((made[0] as Node2D).global_position.y))
+	dep.free()
+	_cleanup()

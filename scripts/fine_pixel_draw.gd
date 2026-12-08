@@ -1,15 +1,9 @@
 extends RefCounted
 
-## pixel_draw.gd'nin KARAKTER PİKSELİ yoğunluğundaki eşi: 1 sanat pikseli = TEXEL 0,9 dünya birimi (Şovalye 0,903; pixel_draw.gd
-## 1,212 ile ~1,5 kat iridir). Dünyaya konan (sahne kökünün çocuğu) ince efektler için - prototipi karakter pikseliyle çizilen
-## efektler (tools/proto_20261014/sovalye_e_emilim_proto.py) oyunda aynı yoğunlukta görünsün. Konumlar bu ızgaraya oturur,
-## alfa da prototipteki gibi az seviyeye (q_alpha) yuvarlanır. Tüm fonksiyonlar _draw() içinde, CanvasItem'in YEREL uzayında.
-## Kullananlar: fx_sovalye_echo.gd (Şovalye E Yankı Darbesi), fx_shard_stream.gd (Melek E kalkan kırıntıları).
 
 const TEXEL := 0.9
 
 
-## Pixel dili: 0 / .3 / .55 / .8 / 1.
 static func q_alpha(a: float) -> float:
 	if a >= 0.88:
 		return 1.0
@@ -26,8 +20,6 @@ static func snap(v: Vector2) -> Vector2:
 	return (v / TEXEL).round() * TEXEL
 
 
-## Kare başı yüzlerce kez çağrılır (Şovalye yankı yayı, Melek kırıntı izi): q_alpha/snap/Rect2 çağrıları içe açıldı
-## (2026-10-15 FPS: ayrı fonksiyon çağrıları maliyetin çoğuydu).
 const _HALF := TEXEL * 0.5
 const _SIZE := Vector2(TEXEL, TEXEL)
 
@@ -40,10 +32,9 @@ static func px(ci: CanvasItem, pos: Vector2, col: Color, a: float = 1.0) -> void
 	ci.draw_rect(Rect2(Vector2(roundf(pos.x / TEXEL) * TEXEL - _HALF, roundf(pos.y / TEXEL) * TEXEL - _HALF), _SIZE), Color(col, qa))
 
 
-static var _diamond_tex: Dictionary = {} ## [r, kontur mu] -> ImageTexture (beyaz maske; renk/alfa modulate ile)
+static var _diamond_tex: Dictionary = {}
 
 
-## Elmas maskesi: kontur=false -> |dx|+|dy| <= r (kenar 2r+1), kontur=true -> |dx|+|dy| == r+1 (kenar 2r+3).
 static func _diamond_mask(r: int, outline: bool) -> ImageTexture:
 	var key := Vector2i(r, 1 if outline else 0)
 	if _diamond_tex.has(key):
@@ -61,10 +52,6 @@ static func _diamond_mask(r: int, outline: bool) -> ImageTexture:
 	return tex
 
 
-## r sanat pikseli yarıçaplı elmas (|dx|+|dy| <= r); out verilirse 1 piksel koyu kontur. Önceden piksel piksel çiziliyordu
-## (elmas başına ~30 draw_rect, Melek kırıntı efekti 7 elmas x kare): artık önbellekli maske dokusu, elmas başına 1-2 çizim.
-## Dokuyu piksel net çizmek için çağıran düğümde texture_filter = NEAREST olmalı.
-## sc: sanat pikseli çarpanı (c çağıranın hazırladığı konumdur, ızgaraya oturtma çağırana ait).
 static func diamond(ci: CanvasItem, c: Vector2, r: int, col: Color, a: float = 1.0, out: Color = Color(0, 0, 0, 0), sc: float = 1.0) -> void:
 	var o: Vector2 = snap(c) if sc == 1.0 else c
 	if out.a > 0.0:
@@ -78,10 +65,9 @@ static func diamond(ci: CanvasItem, c: Vector2, r: int, col: Color, a: float = 1
 		ci.draw_texture_rect(_diamond_mask(r, false), Rect2(o - Vector2(side2, side2) * 0.5, Vector2(side2, side2)), false, Color(col, qf))
 
 
-static var _ring_tex: Dictionary = {} ## yarıçap (0,5 sanat pikseli adımı) -> ImageTexture (beyaz maske)
+static var _ring_tex: Dictionary = {}
 
 
-## Tam halka maskesi: piksel = (round(r cos a), round(r sin a)); eskiden her açı örneği ayrı draw_rect'ti (halka başına 20-100).
 static func _ring_mask(r2: int) -> ImageTexture:
 	if _ring_tex.has(r2):
 		return _ring_tex[r2]
@@ -98,8 +84,6 @@ static func _ring_mask(r2: int) -> ImageTexture:
 	return tex
 
 
-## Yarıçapı r sanat pikseli olan halka (isteğe bağlı yay: from_angle'dan sweep kadar). Tam halka önbellekli dokuyla TEK çizimdir
-## (çağıran düğümde texture_filter = NEAREST olmalı); yay hâlâ piksel piksel. sc: sanat pikseli çarpanı (tam halka için).
 static func ring(ci: CanvasItem, c: Vector2, r: float, col: Color, a: float = 1.0, from_angle: float = 0.0, sweep: float = TAU, sc: float = 1.0) -> void:
 	if from_angle == 0.0 and sweep >= TAU - 0.001:
 		var qa: float = q_alpha(a * col.a)
@@ -117,7 +101,6 @@ static func ring(ci: CanvasItem, c: Vector2, r: float, col: Color, a: float = 1.
 		px(ci, c + Vector2(cos(ang), sin(ang)) * r * TEXEL, col, a)
 
 
-## Artı işareti: ortası core, kolları arm (arm_len sanat pikseli; 2. halka daha soluk).
 static func plus(ci: CanvasItem, c: Vector2, core: Color, arm: Color, a: float = 1.0, arm_len: int = 1) -> void:
 	for k in range(1, arm_len + 1):
 		var ka: float = a * (1.0 if k == 1 else 0.55)

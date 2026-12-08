@@ -36,6 +36,7 @@ const F_FEAR_WANDER := 1 << 11
 const T_PLAYER := 0
 const T_ALLY := 2
 const T_TREE := 3
+const T_ALLY_TAUNT := 4
 
 
 ## Tüm testleri koşar; başarısız sayısını döner (her test "PASS ad" / "FAIL ad: neden" yazar).
@@ -51,6 +52,8 @@ func run_all() -> int:
 	_test_zone_focus_and_barrier()
 	_test_hidden_owner_dome_still_attacked()
 	_test_ally_bias_and_tree()
+	_test_taunt_only_ally()
+	_test_tree_dome_blocks()
 	_test_wander()
 	_test_knockback_formulas()
 	_test_merchant_zone()
@@ -281,6 +284,20 @@ func _test_hidden_owner_dome_still_attacked() -> void:
 			"hedef %d (beklenen -1), kalkan %d" % [int(w2.call("get_target", s2)), _ev(E_BARRIER)])
 
 
+func _test_taunt_only_ally() -> void:
+	_events = {}
+	var w := _world()
+	_targets(w, [{"pos": Vector2(700, 500), "id": 11}, {"pos": Vector2(530, 500), "kind": T_ALLY_TAUNT, "id": 22}])
+	var s := _add(w, Vector2(500, 500))
+	_steps(w, 4)
+	_check("ayi_kendiliginden_hedef_degil", int(w.call("get_target", s)) == 0, "hedef %d (beklenen 0 = oyuncu)" % int(w.call("get_target", s)))
+	w.call("set_taunt", s, 22, 1.0)
+	_steps(w, 6)
+	_check("ayi_tahrikle_hedef", int(w.call("get_target", s)) == 1, "hedef %d (beklenen 1 = ayı)" % int(w.call("get_target", s)))
+	_steps(w, 90)
+	_check("ayi_tahrik_bitince_birakilir", int(w.call("get_target", s)) == 0, "hedef %d (beklenen 0)" % int(w.call("get_target", s)))
+
+
 func _test_ally_bias_and_tree() -> void:
 	_events = {}
 	var w := _world()
@@ -292,6 +309,26 @@ func _test_ally_bias_and_tree() -> void:
 	_targets(w, [{"pos": Vector2(600, 500)}, {"pos": Vector2(900, 900), "kind": T_TREE}])
 	_steps(w, 4)
 	_check("agac_onceligi", int(w.call("get_target", s)) == 1, "hedef %d (beklenen 1 = ağaç)" % int(w.call("get_target", s)))
+
+
+## "Ağacı Koru" + Şovalye kubbesi (2026-12-03): ağaca giden yol kubbeyle kesilince yaratık kubbeye dayanıp ona VURMALI
+## (eskiden ağaç önceliği kubbe odağını eziyordu, yaratık kubbeye yaslanıp ağaca yürümeye çalışıyordu). Kubbeden uzaktaki ağaca gider.
+func _test_tree_dome_blocks() -> void:
+	_events = {}
+	var w := _world()
+	_targets(w, [{"pos": Vector2(500, 500), "zone": 120.0, "id": 1}, {"pos": Vector2(300, 500), "kind": T_TREE, "id": 2}])
+	var s := _add(w, Vector2(800, 500))
+	_steps(w, 60 * 8)
+	var t: int = w.call("get_target", s)
+	var d: float = _pos(w, s).distance_to(Vector2(500, 500))
+	_check("agac_yolunda_kubbe_vurulur", t == 0 and d >= 119.5 and _ev(E_BARRIER) >= 2,
+			"hedef %d (beklenen 0 = Şovalye), A'ya mesafe %.1f, kalkan %d" % [t, d, _ev(E_BARRIER)])
+	_events = {}
+	var w2 := _world()
+	_targets(w2, [{"pos": Vector2(500, 500), "zone": 120.0, "id": 1}, {"pos": Vector2(900, 900), "kind": T_TREE, "id": 2}])
+	var s2 := _add(w2, Vector2(800, 700))
+	_steps(w2, 4)
+	_check("kubbeden_uzakta_agac", int(w2.call("get_target", s2)) == 1, "hedef %d (beklenen 1 = ağaç)" % int(w2.call("get_target", s2)))
 
 
 func _test_wander() -> void:

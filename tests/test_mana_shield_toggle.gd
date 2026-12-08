@@ -164,6 +164,35 @@ func test_off_hides_regen_bubble() -> void:
 	_cleanup()
 
 
+func test_regen_bubble_only_after_low_shield_until_full() -> void:
+	var p: Node = _make_player()
+	p.mana_shield_on = true
+	p.item_shield_max = 100.0
+	p.item_shield_hp = 80.0
+	p._mana_show_timer = 0.0
+	p._shield_regenerating = true
+	p._update_shield_bubble(DT)
+	assert(not p._bubble_active, "%80 kalkanda küçük dolum baloncuk açmaz")
+	p.item_shield_hp = 40.0
+	p._update_shield_bubble(DT)
+	assert(p._bubble_active, "%50 altına inince dolum baloncuğu açılır")
+	p._shield_regenerating = false
+	p._update_shield_bubble(DT)
+	assert(not p._bubble_active, "hasarda dolum durunca baloncuk kapanır")
+	p.item_shield_hp = 70.0
+	p._shield_regenerating = true
+	p._update_shield_bubble(DT)
+	assert(p._bubble_active, "dolmadan devam eden dolumda (%70) yine açılır")
+	p.item_shield_hp = 100.0
+	p._shield_regenerating = false
+	p._update_shield_bubble(DT)
+	p.item_shield_hp = 90.0
+	p._shield_regenerating = true
+	p._update_shield_bubble(DT)
+	assert(not p._bubble_active, "dolduktan sonra %90'dan dolum baloncuk açmaz")
+	_cleanup()
+
+
 func test_input_action_toggles() -> void:
 	var p: Node = _make_player()
 	Input.action_press("mana_shield")

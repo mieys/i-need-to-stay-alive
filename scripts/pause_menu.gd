@@ -1,11 +1,6 @@
 extends CanvasLayer
-const Loc := preload("res://scripts/localization.gd") ## dil desteği: Loc.t / Loc.pct (madde 446)
+const Loc := preload("res://scripts/localization.gd")
 
-## DURAKLATMA (ESC) MENÜSÜ - "B - Ateş Işığı" (2026-10-17, madde 234; prototip madde 229, kullanıcı "B" seçti).
-## Ana menünün D dili (madde 192): kutu yok, oyun dünyası hafif kararır + sol yumuşak gölge, büyük altın başlık + koşu satırı
-## (kademe / süre / takım seviyesi) + kiriş süsü, öğeler ikon + başlık + alt yazı. "Ayarlar" aynı katmanda ortak
-## settings_screen.gd'yi açar (sol sütun kategorilere döner) - eski bej pencere + ayrı Grafik / Tuş Atamaları pencereleri kalktı.
-## Sahne (pause_menu.tscn) sadece kök + betik; arayüz kodla kurulur. Yeniden başlatma / ana menü / çok oyunculu davranışı aynı.
 
 const FM := preload("res://scripts/fire_menu_kit.gd")
 const DK := preload("res://scripts/menu_dark_kit.gd")
@@ -17,22 +12,17 @@ const MobileUIScript := preload("res://scripts/mobile_ui.gd")
 const PK := preload("res://scripts/phone_menu_kit.gd")
 const OverheadBarScript := preload("res://scripts/overhead_bar.gd")
 
-## TELEFON (2026-10-19; kullanıcı seçimi prototip S "A düzeni + B renkleri", tools/proto_20261018/mobil_proto.gd A_duraklat):
-## solda büyük başlık + iri öğeler (piksel simge + 64 px yazı, seçili = altın zemin + sol şerit), sağda KOŞU (süre / kademe /
-## seviye / öldürme / altın) + TAKIM (portre + PC'nin karakter üstü can/kalkan çubuğu) levhası. Sohbet öğesi YOK (kullanıcı
-## 2026-10-18). Ayarlar aynı katmanda telefon ayarlarını açar (settings_screen.gd). MenuFitter bu ekranı artık büyütmez.
 const PH_ITEM_W := 900.0
 const PH_ITEM_H := 148.0
 const PH_ITEMS_TOP := 280.0
 const PH_PANEL_W := 864.0
 
 
-## Sağ levhadaki takım listesi: sen + müttefikler; portre (baş bölgesi 3x) + ad + can (bölmeli) / kalkan çubuğu (PC 3x).
 class PhTeam extends Control:
 	const ROW := 108.0
 	const FACE := 96.0
 	const BAR_K := 3.0
-	const HP_COL := Color(0.30, 0.82, 0.24) ## overhead_bar.gd ile aynı
+	const HP_COL := Color(0.30, 0.82, 0.24)
 	const HP_BG := Color(0.12, 0.04, 0.04)
 	const SH_COL := Color(0.35, 0.72, 1.0)
 	const SH_BG := Color(0.04, 0.08, 0.14)
@@ -103,23 +93,22 @@ var _resume_btn: Button = null
 var _settings_btn: Button = null
 var _restart_btn: Button = null
 var _menu_btn: Button = null
-var _surrender_btn: Button = null ## TESLİM OL (madde 540): tek oyunculuda iki basışla biter, çok oyunculuda oylama başlatır / evet oyu verir
-var _surrender_confirm: bool = false ## ilk basış alındı, ikinci basış teslim eder
+var _surrender_btn: Button = null
+var _surrender_confirm: bool = false
 var _surrender_refresh_t: float = 0.0
 var _settings: Control = null
-## Telefon TESLİM OL simgesi: beyaz bayrak (direk + bez).
 const G_FLAG := ["##......", "######..", "########", "########", "######..", "#.......", "#.......", "#.......", "#......."]
 
 
 func _ready() -> void:
-	add_to_group(&"gamepad_modal") ## kumandayla menü gezinmesi: açılınca ilk düğmeye odak (bkz. gamepad_ui.gd)
+	add_to_group(&"gamepad_modal")
 	process_mode = Node.PROCESS_MODE_ALWAYS
-	layer = 91 ## modal ekranlar 90+: HUD + sohbet (40) üstünde, yeniden başlatma onayı (98) altında; ölüm/zafer ekranı varken main.gd katmanı 97'ye çıkarır (_raise_pause_menu_over_end_screens)
+	layer = 91
 	var mp: bool = NetworkManager.is_multiplayer_active
 	_root = Control.new()
 	_root.name = "Root"
 	_root.set_anchors_preset(Control.PRESET_FULL_RECT)
-	_root.mouse_filter = Control.MOUSE_FILTER_STOP ## oyun dünyasına tıklama geçmesin
+	_root.mouse_filter = Control.MOUSE_FILTER_STOP
 	_root.theme = DK.theme()
 	add_child(_root)
 	FM.use_phone_palette(MobileUIScript.enabled)
@@ -134,21 +123,17 @@ func _ready() -> void:
 	_menu_btn.pressed.connect(_on_menu)
 	_settings_btn.pressed.connect(_on_settings_pressed)
 	_surrender_btn.pressed.connect(_on_surrender)
-	_surrender_btn.focus_exited.connect(func() -> void: ## onay yalnız art arda iki basışta
+	_surrender_btn.focus_exited.connect(func() -> void:
 		if _surrender_confirm:
 			_surrender_confirm = false
 			_refresh_surrender_item())
-	_surrender_btn.visible = not GameManager.is_game_over ## oyun bittiyse teslim anlamsız (madde 536: ESC bitiş ekranında da açılır)
+	_surrender_btn.visible = not GameManager.is_game_over
 	NetworkManager.surrender_vote_changed.connect(_refresh_surrender_item)
 	NetworkManager.surrender_vote_ended.connect(func(_p: bool, _y: int, _t: int) -> void: _refresh_surrender_item())
 	_refresh_surrender_item()
-	## Çok oyunculuda yeniden başlatmayı SADECE host görür ve basması bir onay oylaması başlatır (bkz. _on_restart,
-	## NetworkManager.request_restart_vote); client'lar sadece gelen onay isteğine cevap verir (main.gd _on_restart_request_received).
 	if mp and not NetworkManager.is_host:
 		_restart_btn.visible = false
 	if mp and NetworkManager.is_host:
-		## Oylama reddedilirse/zaman aşımına uğrarsa (asıl toast/unpause işi main.gd _on_restart_vote_result) menü hâlâ açıksa
-		## "onay bekleniyor" donuk hâlinde kalmasın.
 		NetworkManager.restart_vote_result.connect(func(_approved: bool, _rejecter: String):
 			if is_instance_valid(self) and is_instance_valid(_restart_btn):
 				_restart_btn.disabled = false
@@ -173,7 +158,6 @@ func _build_desktop(mp: bool) -> void:
 	_main_view.set_anchors_preset(Control.PRESET_FULL_RECT)
 	_main_view.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_root.add_child(_main_view)
-	## Çok oyunculuda oyun durmaz (main.gd _toggle_pause: sadece yerel karakter kilitlenir) - başlık bunu söylesin.
 	var sub := DK.v(0)
 	sub.add_child(_run_line())
 	if mp:
@@ -210,7 +194,6 @@ func _build_desktop(mp: bool) -> void:
 	hint.position = Vector2(64, 1000)
 
 
-## ------------------------------------------------------------------ telefon
 func _build_phone(mp: bool) -> void:
 	_main_view = Control.new()
 	_main_view.name = "MainView"
@@ -236,7 +219,7 @@ func _build_phone(mp: bool) -> void:
 		sub.position = Vector2(PK.SIDE, 152)
 		sub.size = Vector2(1100, 56)
 		_main_view.add_child(sub)
-	var v := DK.v(8) ## 5 öğe (TESLİM OL, madde 540) 1080'e sığsın: 280 + 5 x 148 + 4 x 8 = 1052
+	var v := DK.v(8)
 	v.name = "MenuPanel"
 	v.position = Vector2(PK.SIDE, PH_ITEMS_TOP)
 	_resume_btn = _ph_item("DEVAM ET", PK.G_PLAY, false)
@@ -257,7 +240,6 @@ func _build_phone(mp: bool) -> void:
 	PK.fit(_main_view)
 
 
-## Öğe: görünmez düğme + seçili zemini (altın %16 + 8 px sol şerit) + 72 px piksel simge + 64 px yazı.
 func _ph_item(title: String, pat: Array, danger: bool) -> Button:
 	var b := Button.new()
 	b.custom_minimum_size = Vector2(PH_ITEM_W, PH_ITEM_H)
@@ -293,7 +275,6 @@ func _ph_item(title: String, pat: Array, danger: bool) -> Button:
 	return b
 
 
-## Sağ levha: KOŞU özeti + TAKIM listesi.
 func _ph_run_panel() -> PanelContainer:
 	var p := PK.panel(0.92, 32.0)
 	p.name = "RunPanel"
@@ -360,7 +341,6 @@ func _restart_sub() -> String:
 	return "Herkesin onayıyla baştan" if NetworkManager.is_multiplayer_active else "Aynı karakterle baştan"
 
 
-## TESLİM OL öğesi -> [başlık, alt yazı, basılabilir mi] (madde 540; durum NetworkManager teslim bloğunda).
 func _surrender_texts() -> Array:
 	if _surrender_confirm:
 		return ["EMİN MİSİN?", "Tekrar bas: koşu burada biter", true]
@@ -382,7 +362,7 @@ func _refresh_surrender_item() -> void:
 	var t: Array = _surrender_texts()
 	var key: String = "%s|%s|%s" % t
 	if key == str(_surrender_btn.get_meta("surrender_key", "")):
-		return ## 0,5 sn'lik yoklamada değişiklik yoksa dokunma (seçili kayma animasyonu yeniden başlamasın)
+		return
 	_surrender_btn.set_meta("surrender_key", key)
 	var can: bool = bool(t[2])
 	_surrender_btn.disabled = not can
@@ -392,8 +372,6 @@ func _refresh_surrender_item() -> void:
 	_set_item_selected(_surrender_btn, _surrender_btn.has_focus())
 
 
-## Tek oyunculu (ya da odada yalnız kalınmış): ilk basış onay ister, ikincisi koşuyu bitirir (main.gd _on_surrender_passed menüyü kapatır).
-## Çok oyunculu: oylama başlatır (başlatan "evet" sayılır) ya da sürmekte olana evet oyu verir; menü kapanır ki panel görünsün.
 func _on_surrender() -> void:
 	if GameManager.is_game_over or _surrender_btn.disabled:
 		return
@@ -408,7 +386,6 @@ func _on_surrender() -> void:
 		_on_resume()
 
 
-## "KADEME IV  ◆  12:34  ◆  SEVİYE 18" (GameManager.run_max_tier / run_elapsed / team_level)
 func _run_line() -> HBoxContainer:
 	var h := DK.h(14)
 	h.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -422,9 +399,6 @@ func _run_line() -> HBoxContainer:
 	return h
 
 
-## #28 DÜZELTME: main.gd _toggle_pause() multiplayer'da get_tree().paused KULLANMIYOR - bu menü DOĞRUDAN (ESC'ye değil,
-## kendi düğmesine) kapandığında da aynı şekilde SADECE bu istemcinin kendi karakterinin hareket kilidini açması gerekiyor,
-## yoksa "Devam Et"e basan oyuncu menü kapandıktan sonra da hareketsiz kalırdı.
 func _unlock_local_input() -> void:
 	get_tree().paused = false
 	if NetworkManager.is_multiplayer_active:
@@ -438,18 +412,13 @@ func _on_resume() -> void:
 	queue_free()
 
 
-## Tek oyunculuda menü açılınca get_tree().paused=true olur ve main.gd'nin _process'i durur - ikinci ESC'yi bu menü (ALWAYS)
-## yakalar. Çok oyunculuda ağaç durmaz, ESC'yi main.gd'nin "pause_game" denetimi işler (burada no-op). Ayarlar açıkken ESC
-## ayarlar ekranınındır (settings_screen.gd kapanırken mark_ui_cancel_consumed - aynı basış menüyü de kapatmasın).
 func _process(delta: float) -> void:
-	## Teslim bekleme süresi (çok oyunculu) saniye saniye yazılsın.
 	_surrender_refresh_t -= delta
 	if _surrender_refresh_t <= 0.0:
 		_surrender_refresh_t = 0.5
 		_refresh_surrender_item()
 	if not get_tree().paused:
 		return
-	## Host "yeniden başlatma onayı" beklerken de (çok oyunculuda BİLEREK) paused=true - oylama sonucu main.gd'de yönetilir.
 	if NetworkManager.is_multiplayer_active and NetworkManager.restart_vote_pending:
 		return
 	if is_instance_valid(_settings) or GameManager.was_ui_cancel_consumed():
@@ -458,7 +427,6 @@ func _process(delta: float) -> void:
 		_on_resume()
 
 
-## Öğeler arasında W/S (oklar/D-pad zaten Godot odak gezinmesiyle çalışır).
 func _input(event: InputEvent) -> void:
 	if is_instance_valid(_settings) or not _main_view.visible:
 		return
@@ -483,31 +451,25 @@ func _input(event: InputEvent) -> void:
 	get_viewport().set_input_as_handled()
 
 
-## Çok oyunculuda (SADECE host görür) doğrudan resetlemek yerine onay oylaması başlatılır (network_manager.gd "YENİDEN BAŞLATMA
-## ONAYI"); gerçek yeniden başlatma herkes onaylarsa main.gd _on_restart_vote_result -> _rpc_start_game ile olur.
 func _on_restart() -> void:
 	if NetworkManager.is_multiplayer_active:
 		if not NetworkManager.is_host or NetworkManager.restart_vote_pending:
 			return
 		NetworkManager.request_restart_vote()
-		## Diğer oyuncular cevap verene kadar oyunu duraklat (client'larda da aynı, bkz. main.gd _on_restart_request_received).
 		get_tree().paused = true
 		_restart_btn.disabled = true
 		_set_item_texts(_restart_btn, "ONAY BEKLENİYOR", "Diğer oyuncuların cevabı bekleniyor")
 		_set_item_selected(_restart_btn, false)
 		_resume_btn.grab_focus()
 		return
-	## Tek oyunculu: aynı karakterle doğrudan yeniden başlamak yerine karakter seçimine döner (ana menü "Tek Oyunculu" ile aynı akış).
 	_unlock_local_input()
 	GameManager.reset()
 	get_tree().change_scene_to_file("res://scenes/character_select.tscn")
 
 
-## Host ise close_room() ile TÜM peer'lere "oda kapandı" bildirilip bağlantı düzgünce kesilir, client sadece kendi bağlantısını
-## keser (eskiden sahne doğrudan değişiyor, diğer oyuncular oyunda kalıyordu).
 func _on_menu() -> void:
 	_unlock_local_input()
-	await NetworkManager.flush_balance_before_leave() ## koşu kaydı bağlantı kesilmeden host'a ulaşsın
+	await NetworkManager.flush_balance_before_leave()
 	if NetworkManager.is_multiplayer_active:
 		if NetworkManager.is_host:
 			NetworkManager.close_room()
@@ -531,6 +493,5 @@ func _on_settings_closed() -> void:
 	_settings_btn.grab_focus.call_deferred()
 
 
-## Testler / araçlar için: açık ayarlar ekranı (yoksa null).
 func get_settings_screen() -> Control:
 	return _settings if is_instance_valid(_settings) else null

@@ -1,20 +1,5 @@
 extends RefCounted
 
-## Yerdeki XP küresi / altın BİRLEŞTİRME + ÜST SINIR (kullanıcı isteği 2026-10-12: "yere düşen şeyler FPS düşürüyor" - seçenek B ve C;
-## A = uyuyan düşmenin görsel işlerini durdurma, bkz. drop_attraction.gd).
-##
-## Sorun: her ölüm ayrı bir düğüm (+ 300 sn sayaç + çok oyunculuda ayrı ağ mesajı) bırakıyordu; kalabalık savaşta yerde yüzlerce
-## düşme birikiyordu (ölçüm: 1500 altın +12,5 ms). Çözüm (TOPLAM XP/ALTIN KORUNUR, denge sabitleri DEĞİŞMEZ):
-##  B) Yeni düşme, yakınında (MERGE_RADIUS) aynı kademede duran, henüz çekilmeye başlamamış bir düşme varsa YENİ DÜĞÜM AÇMAZ,
-##     değerini ona ekler (`merge_in`). Çok oyunculuda birleştirme SADECE host'ta, doğuştan önce: yeni kimlik/ağ mesajı yok;
-##     istemcilerin görsel kopyası aynı kalır (değer yalnız host'un gerçek düşmesinde işe yarar, bkz. request_drop_pickup).
-##  C) Düşme sayısı XP_CAP / GOLD_CAP'i aşınca birleştirme yarıçapı OVERFLOW_RADIUS'a genişler; orada da hedef yoksa değer doğrudan en
-##     yakın canlı oyuncuya yazılır (`credit_xp`/`credit_gold`) - hiçbir şey kaybolmaz.
-## Küre başına tetiklenen eşya etkileri (Ruhların Akışı, XP can şansı) birleşen küre sayısı kadar tekrarlanır (xp_orb.gd merged_count,
-## player.gd on_xp_collected_extra) - birleştirme eşyaları zayıflatmasın. Boss altını (paylaşımlı) ASLA birleşmez.
-##
-## Izgara: yalnız GERÇEK (host/tek oyunculu, "network_spawned" olmayan) düşmeler kayıtlıdır; hücre doğuş konumundan hesaplanır ve
-## düşme çekilmeye başlayınca hareket eder - bu yüzden adayın CANLI konumu ayrıca denetlenir, çekilen/toplanan düşme aday sayılmaz.
 
 const DropAttraction := preload("res://scripts/drop_attraction.gd")
 
@@ -23,14 +8,14 @@ const KIND_GOLD := "gold"
 const CELL := 56.0
 const MERGE_RADIUS := 56.0
 const OVERFLOW_RADIUS := 260.0
-const XP_MERGE_MAX := 8 ## bir küre en çok bu kadar öldürmenin değerini taşır (normal durum)
+const XP_MERGE_MAX := 8
 const GOLD_MERGE_MAX := 12
-const OVERFLOW_MERGE_MAX := 40 ## sınır aşılınca
-static var xp_cap: int = 300 ## testler değiştirir
+const OVERFLOW_MERGE_MAX := 40
+static var xp_cap: int = 300
 static var gold_cap: int = 200
 
-static var _grids: Dictionary = {KIND_XP: {}, KIND_GOLD: {}} ## tür -> {Vector2i hücre: {instance_id: düğüm}}
-static var _cells: Dictionary = {} ## instance_id -> [tür, hücre]
+static var _grids: Dictionary = {KIND_XP: {}, KIND_GOLD: {}}
+static var _cells: Dictionary = {}
 static var _counts: Dictionary = {KIND_XP: 0, KIND_GOLD: 0}
 
 
@@ -38,7 +23,6 @@ static func cell_of(pos: Vector2) -> Vector2i:
 	return Vector2i(floori(pos.x / CELL), floori(pos.y / CELL))
 
 
-## Düğümün _enter_tree'sinde (yalnız gerçek/host düşmesi). Tekrar çağrı zararsız.
 static func register(kind: String, node: Node2D) -> void:
 	var id: int = node.get_instance_id()
 	if _cells.has(id):
@@ -85,7 +69,6 @@ static func gold_over_cap() -> bool:
 	return count(KIND_GOLD) >= gold_cap
 
 
-## Yarıçap içinde birleşmeye uygun en yakın düşme (yoksa null). tier: XP için kademe (altında -1 = önemsiz).
 static func find_target(kind: String, pos: Vector2, tier: int, radius: float, max_merged: int) -> Node2D:
 	var grid: Dictionary = _grids[kind]
 	if grid.is_empty():
@@ -113,8 +96,6 @@ static func find_target(kind: String, pos: Vector2, tier: int, radius: float, ma
 	return best
 
 
-## XP: yeni küre YERİNE mevcut bir küreye ekle. true = emildi (çağıran yeni düğüm açmaz).
-## kill_team (2v2, madde 625): küre öldürenin takımını taşır - başka takımın küresine karışmaz (yeni küre düşer). -1 = etiket yok.
 static func absorb_xp(pos: Vector2, tier: int, value: float, kill_team: int = -1) -> bool:
 	var over: bool = xp_over_cap()
 	var target: Node2D = find_target(KIND_XP, pos, tier, OVERFLOW_RADIUS if over else MERGE_RADIUS, OVERFLOW_MERGE_MAX if over else XP_MERGE_MAX)
@@ -135,18 +116,17 @@ static func absorb_gold(pos: Vector2, amount: int) -> bool:
 	return true
 
 
-## Sınır aşıldı ve birleşecek küre yok: değer en yakın canlı oyuncuya doğrudan yazılır (false = oyuncu yok, çağıran normal düşürür).
 static func credit_xp(tree: SceneTree, pos: Vector2, value: float) -> bool:
 	var p: Node2D = DropAttraction.nearest_collector(tree, pos)
 	if p == null:
 		return false
-	var v: float = value * (load("res://scripts/xp_orb.gd") as GDScript).call("xp_gain_mult_for", p) ## load: xp_orb.gd bu dosyayı preload eder (döngüsel preload olmasın)
+	var v: float = value * (load("res://scripts/xp_orb.gd") as GDScript).call("xp_gain_mult_for", p)
 	if NetworkManager.is_multiplayer_active:
 		NetworkManager.host_collect_xp(v, int(p.get("peer_id")) if "peer_id" in p else 0)
 	else:
 		GameManager.add_team_xp(v)
 	if p.is_in_group("player") and p.has_method("on_xp_collected_extra"):
-		p.on_xp_collected_extra(1) ## ses yok, yalnız küre başına eşya etkileri
+		p.on_xp_collected_extra(1)
 	return true
 
 
@@ -156,11 +136,10 @@ static func credit_gold(tree: SceneTree, pos: Vector2, amount: int) -> bool:
 		return false
 	if not p.is_in_group("player") and not p.has_method("collect_gold"):
 		return false
-	## 2026-11-15: çok oyunculuda bu altın da takımca bölünür (toplayan = en yakın oyuncu; bkz. NetworkManager.host_split_creature_gold)
 	if NetworkManager.is_multiplayer_active:
 		amount = NetworkManager.host_split_creature_gold(amount, pos, p)
 	if p.is_in_group("player"):
-		GameManager.gold += amount ## 2026-11-06: karakterin üstünde "+N altın" yazısı çıkmaz (kullanıcı isteği, bkz. KillGold.SHOW_PICKUP_TEXT)
+		GameManager.gold += amount
 	elif amount > 0:
 		p.collect_gold(amount)
 	return true

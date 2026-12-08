@@ -1,42 +1,19 @@
 extends RefCounted
 
-## MADEN BÖLGELERİ + KAZMA ÖDÜLÜ + DAYANIKLILIK (kullanıcı isteği 2026-10-14): "oyunun sol ve sağ köşelerinde madenler var; yakınına gelen oyuncu otomatik maden
-## toplama (kazma) animasyonuyla toplar, her vuruşta altın kazanır, gri madenler daha çok verir" + "madenlerin dayanıklılığı olup bir süre sonra kırılsın,
-## zaman geçince tekrar spawn olsun".
-## Bu dosya SADECE hesap + durum verisi: harita katmanlarından (terrain_collision.gd MINE_LAYERS = "Etkileşimler/Maden" + "Maden 1") maden nesnelerini bulur, her
-## birinin türünü (bakır/gri), dayanıklılığını, karolarını ve collision hücrelerini tutar, bir noktaya en yakın (kırık olmayan) madeni verir. Kazma durumu/animasyonu/
-## altın player.gd `_process_mining`'de; kırılma/yeniden doğma/ağ senkronu/görsel mine_world.gd'de (host karar verir, herkes uygular).
-##
-## Nesne = madenin opak karolarının 8-komşu bağlı bileşeni (iki katmanın birleşimi; büyük kristal + yanındaki küçükler tek maden sayılır). Sıra: sol-üstten
-## (bounds.position.x, y) - İNDEKS ağ üzerinden maden kimliği olarak kullanılır, her istemcide AYNI harita => aynı sıra.
-## Tür = karoların ortalama rengi: mavi bileşen > kırmızı bileşen -> GRİ-MAVİ kristal ("gri maden", sağ köşe), değilse BAKIR (turuncu, sol köşe).
-## Tuzak: harita Tiled'da değişip yeniden bake edilince kendiliğinden güncellenir (karo piksellerinden okunur); ama tür renkten çıkar - yeni bir maden
-## karosu (ör. yeşil) eklenirse `_is_gray` kuralına bakılmalı.
 
 const TerrainCollisionScript := preload("res://scripts/terrain_collision.gd")
 const DepthScript := preload("res://scripts/depth_occluders.gd")
 
-## --- DENGE (kullanıcı ayarlar) ---
 const GOLD_PER_HIT_COPPER := 5
 const GOLD_PER_HIT_GRAY := 10
-## Dayanıklılık = madenin opak karo sayısı x HITS_PER_CELL (en az MIN_HITS vuruş): büyük kristal küçüğünden çok dayanır. Tüm oyuncuların vuruşları ortak sayılır.
 const HITS_PER_CELL := 1.5
 const MIN_HITS := 8
-## Kırılan maden bu kadar saniye sonra yeniden doğar (üstünde/yanında oyuncu varken beklenir, bkz. mine_world.gd). Duraklatmada (level atlama ekranı) sayım durur.
 const RESPAWN_SECONDS := 120.0
-## Karaktere göre ayak noktasından madenin opak karosuna en çok bu kadar (dünya px) uzaklıktayken kazılır.
 const REACH := 18.0
-## Karoda en az bu kadar opak piksel yoksa (köşedeki boş/gölge karoları) o karo madenin parçası sayılmaz.
 const MIN_OPAQUE_PIXELS := 12
-## Collision hücresi (orman ızgarası) bir madene bu mesafeden (dünya px) yakınsa o madenin ayak izi sayılır.
 const COLLISION_ASSIGN_DISTANCE := 24.0
 
 static var _layer_id: int = 0
-## Her eleman (sözlük):
-##  "index": int - ağ kimliği | "cells": Array[Rect2] (opak karoların dünya dikdörtgenleri) | "gray": bool | "bounds": Rect2
-##  "tiles": Array[Dictionary] - madenin TÜM karoları (opak olmayan gölge karoları dahil): {"layer", "cell", "sid", "atlas", "alt"} (kırılınca silinir, doğunca geri konur)
-##  "gcs": Array[Vector2i] - madenin collision hücreleri (TerrainCollision orman ızgarası)
-##  "max_hits": int | "hp": int (sadece host/tek oyunculuda anlamlı) | "broken": bool | "respawn_left": float (host)
 static var sites: Array = []
 
 
@@ -45,7 +22,6 @@ static func reset() -> void:
 	sites = []
 
 
-## Orman katmanına göre madenleri (bir kez) hesaplar; harita yoksa boş liste.
 static func ensure(forest: TileMapLayer) -> Array:
 	if forest == null or not is_instance_valid(forest):
 		return []
@@ -55,7 +31,6 @@ static func ensure(forest: TileMapLayer) -> Array:
 	return sites
 
 
-## feet noktasına REACH içindeki EN YAKIN KIRIK OLMAYAN maden: {"site": Dictionary, "point": Vector2 (madenin en yakın noktası), "dist": float}; yoksa boş sözlük.
 static func nearest(forest: TileMapLayer, feet: Vector2, reach: float = REACH) -> Dictionary:
 	var best: Dictionary = {}
 	var best_d: float = reach
@@ -84,9 +59,8 @@ static func _build(forest: TileMapLayer) -> void:
 	var harita: Node = TerrainCollisionScript._find_harita(forest)
 	if harita == null:
 		return
-	var helper: Node = DepthScript.new() ## sahneye eklenmez: sadece saf hesap işlevleri (terrain_collision.gd ile aynı desen)
+	var helper: Node = DepthScript.new()
 	var layers: Array[TileMapLayer] = []
-	## hücre (Vector2i) -> [karo dünya dikdörtgeni, gri mi]; katmanlar birleşik (üst katman aynı hücreyi tekrar yazmaz)
 	var cells: Dictionary = {}
 	for path: String in TerrainCollisionScript.MINE_LAYERS:
 		var layer := harita.get_node_or_null(path) as TileMapLayer
@@ -106,7 +80,7 @@ static func _build(forest: TileMapLayer) -> void:
 	var g0: Vector2 = helper.cell_origin(forest)
 	helper.free()
 	var seen: Dictionary = {}
-	var comps: Array = [] ## [{"rects", "gray", "bounds", "keys": Array[Vector2i]}]
+	var comps: Array = []
 	for start: Vector2i in cells:
 		if seen.has(start):
 			continue
@@ -136,7 +110,7 @@ static func _build(forest: TileMapLayer) -> void:
 		var pa: Vector2 = (a["bounds"] as Rect2).position
 		var pb: Vector2 = (b["bounds"] as Rect2).position
 		return pa.x < pb.x or (pa.x == pb.x and pa.y < pb.y))
-	var cell_site: Dictionary = {} ## opak hücre -> maden indeksi
+	var cell_site: Dictionary = {}
 	for i in range(comps.size()):
 		var comp: Dictionary = comps[i]
 		var max_hits: int = maxi(MIN_HITS, roundi(float((comp["rects"] as Array).size()) * HITS_PER_CELL))
@@ -146,7 +120,6 @@ static func _build(forest: TileMapLayer) -> void:
 		})
 		for k: Vector2i in comp["keys"]:
 			cell_site[k] = i
-	## Madenin TÜM karoları: kendi opak hücreleri + onlara bitişik (8 komşu) opak olmayan karolar (gölge/kenar parçaları) - kırılınca hepsi silinir.
 	for layer: TileMapLayer in layers:
 		for cell: Vector2i in layer.get_used_cells():
 			var idx: int = int(cell_site.get(cell, -1))
@@ -161,7 +134,6 @@ static func _build(forest: TileMapLayer) -> void:
 				"layer": layer, "cell": cell, "sid": layer.get_cell_source_id(cell),
 				"atlas": layer.get_cell_atlas_coords(cell), "alt": layer.get_cell_alternative_tile(cell),
 			})
-	## Collision hücreleri (orman ızgarası): her hücre en yakın madene (COLLISION_ASSIGN_DISTANCE içinde) atanır.
 	TerrainCollisionScript.ensure(forest)
 	for gc: Vector2i in TerrainCollisionScript.by_category.get("mines", []):
 		var grect := Rect2(g0 + Vector2(gc) * 16.0, Vector2(16.0, 16.0))
@@ -183,7 +155,6 @@ static func _rect_distance(a: Rect2, b: Rect2) -> float:
 	return sqrt(dx * dx + dy * dy)
 
 
-## Karonun opak piksellerinin ortalama rengi mavimsi mi (gri-mavi kristal) yoksa turuncu/bakır mı.
 static func _is_gray(layer: TileMapLayer, cell: Vector2i, image_cache: Dictionary) -> bool:
 	var sid: int = layer.get_cell_source_id(cell)
 	var src := layer.tile_set.get_source(sid) as TileSetAtlasSource

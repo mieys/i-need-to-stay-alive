@@ -1,23 +1,17 @@
 extends Node2D
 
-## Görev ağacının kristali atış yaparken PARLAR (2026-10-19, kullanıcı: "ağacın kristalinin parlaması gerek o atışı yaptığında"; madde 317).
-## İki katman, ikisi de toplamsal (ADD) karışım:
-##  - TAŞIN KENDİSİ: ağaç sayfasındaki kristal pikselleri (mavi, CRYSTAL_REGION içinde) kare kare beyaz maskeye çevrilir (bir kez, statik önbellek) ve
-##    ağacın AnimatedSprite2D'sine çocuk Sprite2D olarak aynı karede çizilir -> taş tam kendi biçimiyle aydınlanır.
-##  - HALE + YILDIZ: bu düğüm (kristalin ortasında, dünya pikseli) basamaklı elips hale + dikey/yatay ışın çizer.
-## pulse(): kristal mermisi (kısa), charge(): sihirli atış şarjı (yükselen parıltı, sonunda güçlü pulse). Her istemcide yerel (atışlar zaten yerel doğar).
 
-const CRYSTAL_REGION := Rect2i(55, 0, 50, 90) ## kare içinde kristali arama bölgesi (sanat px) - taş x 72-94, y 13-71
-const IDLE := 0.08 ## atış yokken taşın hafif nefesi
+const CRYSTAL_REGION := Rect2i(55, 0, 50, 90)
+const IDLE := 0.08
 const MASK_TINT := Color(0.55, 0.9, 1.0)
 const HALO := Color(0.45, 0.85, 1.0)
 const RAY := Color(0.85, 0.98, 1.0)
-const WARM_SHEET := preload("res://assets/fx/mission_tree/tree_active.png") ## mission_tree.gd ACTIVE_SHEET ile aynı
+const WARM_SHEET := preload("res://assets/fx/mission_tree/tree_active.png")
 const WARM_FRAMES := 6
 const WARM_FRAME_SIZE := 160
 
-static var _mask_cache: Dictionary = {} ## sayfa yolu -> Array[Texture2D]
-static var _partial: Array = [] ## ısınmada yarım kalan sayfanın kareleri
+static var _mask_cache: Dictionary = {}
+static var _partial: Array = []
 static var _partial_key: String = ""
 
 var _anim: AnimatedSprite2D = null
@@ -28,7 +22,7 @@ var _pulse_decay: float = 4.0
 var _charge_t: float = -1.0
 var _charge_len: float = 0.0
 var _time: float = 0.0
-var intensity: float = 0.0 ## son karedeki toplam parıltı (testler okur)
+var intensity: float = 0.0
 
 
 func setup(anim: AnimatedSprite2D, sheet: Texture2D, frames: int, frame_size: int) -> void:
@@ -45,8 +39,6 @@ func setup(anim: AnimatedSprite2D, sheet: Texture2D, frames: int, frame_size: in
 	anim.add_child(_mask)
 
 
-## Kristal piksellerinin beyaz maskesi, kare başına bir doku. Mavi + kırmızısı düşük + bölge içinde = taş (yapraklar nane yeşili, r yüksek).
-## Tamamı ~7 ms (GDScript piksel döngüsü) -> fx_warmup.gd arka plan ısınması warm_step() ile kare başına BİR kare çıkarır; görev başında önbellekten gelir.
 static func mask_frames(sheet: Texture2D, frames: int, frame_size: int) -> Array:
 	var key: String = sheet.resource_path
 	while not _mask_cache.has(key):
@@ -54,7 +46,6 @@ static func mask_frames(sheet: Texture2D, frames: int, frame_size: int) -> Array
 	return _mask_cache[key]
 
 
-## Isınma adımı (fx_warmup.gd _step): görev ağacı sayfasının bir sonraki maske karesi. Hepsi hazırsa true.
 static func warm_step() -> bool:
 	if _mask_cache.has(WARM_SHEET.resource_path):
 		return true
@@ -93,7 +84,6 @@ func pulse(strength: float, decay_time: float) -> void:
 	_pulse = maxf(_pulse, strength)
 
 
-## Sihirli atış şarjı: length sn boyunca yükselir, bitince güçlü pulse.
 func charge(length: float) -> void:
 	_charge_t = 0.0
 	_charge_len = maxf(length, 0.01)
@@ -138,7 +128,6 @@ func _draw() -> void:
 	_ell(7.0 + 5.0 * i, 20.0 + 6.0 * i, Color(HALO.r, HALO.g, HALO.b, 0.14 * i))
 	if i < 0.3:
 		return
-	## yıldız ışınları: dikey uzun, yatay kısa; uçlara doğru incelir
 	var v: int = int(10.0 + 22.0 * i)
 	var h: int = int(6.0 + 12.0 * i)
 	var a: float = clampf(i, 0.0, 1.0)
@@ -147,7 +136,6 @@ func _draw() -> void:
 	draw_rect(Rect2(0, v, 1, 3), Color(RAY.r, RAY.g, RAY.b, 0.2 * a))
 	draw_rect(Rect2(-h, -1, h * 2, 2), Color(RAY.r, RAY.g, RAY.b, 0.3 * a))
 	draw_rect(Rect2(-3, -3, 6, 6), Color(RAY.r, RAY.g, RAY.b, 0.45 * a))
-	## şarjda taşın çevresinde dönen 4 kıvılcım
 	if _charge_t >= 0.0:
 		for k in range(4):
 			var ang: float = _time * 5.0 + TAU * float(k) / 4.0

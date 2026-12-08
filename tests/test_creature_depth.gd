@@ -442,3 +442,35 @@ func test_pet_depth_proxy_hosts_the_visual_under_main() -> void:
 	spr2.free()
 	pet2.free()
 	_cleanup()
+
+
+## CESET HEP ÜSTTE (madde 946, kullanıcı: "karakterler öldüğü zaman daima cesetleri diğer yaratıkların üstünde gözüksün"): canlı oyuncunun önünde
+## z 2'ye çıkan yaratık, yanındaki ölü/yere düşmüş oyuncunun (is_dead) üstüne çizilmemeli; dirilince ceset eski z'ye döner. Parçalar da ceset z'sinde.
+func test_dead_character_is_drawn_over_raised_creatures() -> void:
+	var alive := Node2D.new()
+	alive.add_to_group("player")
+	alive.z_index = 1
+	_track(alive)
+	add_child(alive)
+	alive.global_position = Vector2(100, 100)
+	var corpse := DeadCreature.new() ## is_dead = true (yere düşüş de is_dead)
+	corpse.add_to_group("remote_players")
+	corpse.z_index = 1
+	_track(corpse)
+	add_child(corpse)
+	corpse.global_position = Vector2(110, 120)
+	var raised: Node2D = _creature(Vector2(105, 135))
+	var cd: Node = CreatureDepthScript.new()
+	_track(cd)
+	add_child(cd)
+	cd.update_now()
+	assert(raised.z_index == CreatureDepthScript.FRONT_Z, "canlı oyuncunun önündeki yaratık yükselir")
+	assert(corpse.z_index == CreatureDepthScript.CORPSE_Z and corpse.z_index > raised.z_index, "ceset yükselen yaratığın da üstünde: z=%d" % corpse.z_index)
+	assert(CreatureDepthScript.base_z_of(corpse) == 1, "yeni kukla cesedin değil eski z'yi almalı")
+	corpse.is_dead = false
+	cd.update_now()
+	assert(corpse.z_index == 1 and not corpse.has_meta(CreatureDepthScript.META_CORPSE_BASE_Z), "dirilince eski z: z=%d" % corpse.z_index)
+	assert(PlayerGibs.CORPSE_Z == CreatureDepthScript.CORPSE_Z and PlayerGibs.CORPSE_Z > CreatureDepthScript.FRONT_Z, "parçalar da öne alınan yaratıkların üstünde")
+	cd.free()
+	_spawned.erase(cd)
+	_cleanup()

@@ -323,3 +323,70 @@ func test_puppet_icons_ride_pivots_and_hide_without_enemies() -> void:
 	await _wait(0.9)
 	assert((pivots[0] as CanvasItem).modulate.a > 0.99, "dirilince düşman görüşte -> yeniden çıktı")
 	_cleanup()
+
+
+func test_ascend_curve_rises_then_settles_and_final_is_stronger() -> void:
+	var peak: Dictionary = {}
+	for tier: int in [3, 5]:
+		var st: Dictionary = {"s": WeaponFollowMath.HIDDEN}
+		WeaponFollowMath.queue_ascend(st, tier)
+		assert(is_equal_approx(float(WeaponFollowMath.step_ascend(st, 10.0, 0)["scale"]), 1.0) and not st.has("asc_t"), "silah gizliyken beklenir")
+		st["s"] = WeaponFollowMath.SHOWN
+		var best: float = 1.0
+		var glints: int = 0
+		for i in 60:
+			var a: Dictionary = WeaponFollowMath.step_ascend(st, 10.0 + float(i) / 60.0, 0)
+			best = maxf(best, float(a["scale"]))
+			glints += 1 if bool(a["glint"]) else 0
+		assert(not WeaponFollowMath.is_ascending(st), "bitince kendini siler")
+		assert(is_equal_approx(float(WeaponFollowMath.step_ascend(st, 20.0, 0)["scale"]), 1.0), "sonunda normal boy")
+		assert(glints == (2 if tier == 5 else 1), "parıltı sayısı: %d" % glints)
+		peak[tier] = best
+	assert(float(peak[3]) > 1.2 and float(peak[5]) > float(peak[3]), "final daha güçlü: %s" % str(peak))
+
+
+func test_local_weapon_ascends_after_the_panel_closes_without_enemies() -> void:
+	var o: FakeOwner = _make_owner(Vector2(11000.0, 11000.0))
+	var w: Node2D = TabancaScene.instantiate()
+	o.add_child(w)
+	await _frames(4)
+	var panel := Control.new()
+	add_child(panel)
+	_track(panel)
+	GameManager.register_blocking_panel(panel)
+	var base: float = w.scale.x
+	w.call("play_ascend")
+	await _wait(0.5)
+	assert(w.modulate.a < 0.01, "panel açıkken bekler")
+	GameManager.unregister_blocking_panel(panel)
+	var best: float = 0.0
+	var flash: float = 0.0
+	for i in 100:
+		await get_tree().physics_frame
+		if WeaponFollowMath.is_shown(w.get("_wf_vis")):
+			best = maxf(best, w.scale.x / base)
+			flash = maxf(flash, w.modulate.r)
+	assert(best > 1.2 and flash > 1.5, "panel kapanınca büyür ve parlar: %f %f" % [best, flash])
+	await _wait(1.4)
+	assert(w.modulate.a < 0.01, "düşman yoksa yine yerine döner")
+	_cleanup()
+
+
+func test_puppet_ascends_the_right_slot_including_the_animated_bow() -> void:
+	var puppet: Node2D = RemotePlayerScene.instantiate() as Node2D
+	add_child(puppet)
+	_track(puppet)
+	puppet.setup(79, 5, "Dost")
+	puppet.call("snap_to_network_position", Vector2(12000.0, 12000.0))
+	puppet.call("update_weapon_visuals", ["tabanca", "yay"])
+	await _frames(4)
+	NetworkManager.broadcast_player_vfx(79, "weapon_ascend", Vector2.ZERO, {"slot_index": 1, "t": 5})
+	assert(WeaponFollowMath.is_ascending(puppet.get("_wf_vis")[1]), "ağ mesajı doğru silaha ulaşır")
+	var pivots: Array = puppet.get("_wf_pivots")
+	var best: float = 0.0
+	for i in 100:
+		await get_tree().physics_frame
+		best = maxf(best, (pivots[1] as Node2D).scale.x)
+		assert((pivots[0] as CanvasItem).modulate.a < 0.01, "diğer silah yerinde kalır")
+	assert(best > 1.3, "kuklada yay yükselir: %f" % best)
+	_cleanup()

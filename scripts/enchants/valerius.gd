@@ -1,9 +1,5 @@
 extends "res://scripts/enchant_behavior.gd"
 
-## Blade of Valerius (Bıçak / Pençe) - bkz. EnchantDefs "valerius". Her N. saldırıda en yakın düşmanlara shuriken atar.
-## Shuriken'in tüm yaşamı (uçuş, saplanma, saniyede hasar, dönüş, dönüşte delme, sahibine varınca can) enchant_area.gd
-## "shuriken" türünde: yetkili kopya burada kurulur (hedef düğümü doğrudan verilir), diğer oyuncular aynı türü hedefin ağ
-## kimliğinden kurar. Can emme = shurikenin verdiği hasar x oran (kullanıcı seçimi).
 
 const THROW_RANGE := 260.0
 

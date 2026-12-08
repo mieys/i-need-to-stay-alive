@@ -1,17 +1,5 @@
 extends CanvasLayer
 
-## Gün-gece + hava durumunun EKRAN renk geçişi ve gece ışıkları (bkz. atmosphere.gd dosya başı,
-## shaders/atmosphere_grade.gdshader). atmosphere.gd her karede apply() ile renk ayarını verir; bu düğüm:
-##  1) ışık kaynaklarını (her oyuncunun etrafı + "night_glow" grubundaki yetenek/mermi/namlu/görev ışıkları, bkz.
-##     night_glow.gd) ekranın 1/4 çözünürlüğündeki bir SubViewport'a yumuşak, renkleri toplanan lekeler olarak çizer
-##     (vision_fog.gd'nin maske SubViewport'uyla AYNI dünya->ekran dönüşümü),
-##     (ekran geçişi bu yumuşak haritayı dünya piksel ızgarasına oturtup basamaklı + dither'lı piksel ışığa çevirir),
-##  2) tüm ekranı kaplayan ColorRect ile sahneye renk ayarı + ışıkları uygular.
-## main.gd bu katmanı VisionFog'un hemen ÖNCESİNE taşır (aynı layer=1'deki CanvasLayer'ların çizim sırasını ağaç
-## sırası belirliyor, bkz. main.gd'deki sis notu): dünya -> BU geçiş -> sis -> HUD. HUD etkilenmez.
-##
-## PERF: tam gündüz + açık havada (renk ayarı birim) geçiş, ekran kopyası ve ışık haritası HİÇ çalışmaz; ışık kazancı
-## ~0 iken (gündüz yağmur/rüzgar) sadece renk geçişi çalışır, ışık haritası çizilmez.
 
 const GradeShader: Shader = preload("res://shaders/atmosphere_grade.gdshader")
 const AtmosphereMathRef: GDScript = preload("res://scripts/atmosphere_math.gd")
@@ -21,46 +9,19 @@ const PhysicsInterpScript: GDScript = preload("res://scripts/physics_interp.gd")
 const LIGHT_DOWNSCALE := 4
 const LIGHT_TEX_SIZE := 64
 
-## Kullanıcı isteği: "hava karardığında ve gece olduğunda karakterin etrafı hafif daha aydınlık görünecek" - her
-## oyuncunun (yerel + uzak kuklalar; ölü değil ya da yerde yatıyor) etrafında nötr, hafif bir ışık havuzu.
-## Yarıçap DÜNYA birimi (karakter ~30 birim boyunda).
-## DENGE (kullanıcı geri bildirimi 2026-09-25: "karakterden çıkan parıltı efektinin sırıtmaması gerekiyor, özellikle onu
-## dengelemen lazım"): ilk sürüm 100 birim/0.4 güç/sıcak sarı (1, 0.9, 0.74) idi - karakterin etrafında belirgin, renkli
-## bir leke gibi duruyordu. Artık daha geniş (kenar geçişi daha yumuşak), yarı güçte ve neredeyse nötr beyaz; ayrıca
-## gücü parıltı eşiğinin (atmosphere_grade.gdshader bloom_threshold) ALTINDA kalıyor - sadece karanlığı biraz açar, hale yapmaz.
 const PLAYER_LIGHT_RADIUS := 125.0
 const PLAYER_LIGHT_ENERGY := 0.2
 const PLAYER_LIGHT_COLOR := Color(1.0, 0.97, 0.92)
-## Yetenek/mermi/namlu/görev ışıklarının genel gücü (kullanıcı: "parıltıları %20 azalt").
-## Kullanıcı isteği (2026-09-25): "Oyundaki tüm parıltı efektlerinin gücünü %30 azalt" - 0.8 -> 0.56 (x0.7). Oyuncunun
-## kendi etrafındaki ışık (PLAYER_LIGHT_*) bir "parıltı efekti" değil, dokunulmadı; bloom tarafı atmosphere_math.gd
-## GLOW_GAIN_MAX'ta aynı oranda.
 const GLOW_ENERGY_SCALE := 0.56
-## Kullanıcı bildirimi (2026-09-25, ikinci tur): "parıltılar hala çok kamaştırıcı ve yoğun (bazıları) yoğun olanları
-## zayıflatman ve genel olarak parıltıların daha ufak olması gerekiyor çok genişler" - (1) HER yetenek/mermi/efekt
-## ışığının yarıçapı x0.65 (katalogdaki tek tek değerlere dokunmadan, tek yerden); (2) tek bir ışığın gücü
-## GLOW_ENERGY_CAP'te kırpılır: zaten zayıf olanlar aynen kalır, en yoğunlar (patlama, namlu, meteor, flaşlar) tavana
-## iner. Oyuncunun kendi etrafındaki ışık (PLAYER_LIGHT_*) bu değildir, dokunulmadı. Bloom: atmosphere_math GLOW_GAIN_MAX.
 const GLOW_RADIUS_SCALE := 0.65
 const GLOW_ENERGY_CAP := 0.4
-## PERF (kullanıcı bildirimi 2026-09-25: "hava durumları fpsi düşürüyor"): yağmurlu/sağanak gündüzde bile ışık kazancı
-## > 0 olduğu için ışık haritası (tüm night_glow düğümlerinin toplanması + 1/4 çözünürlüklü SubViewport çizimi) HER
-## karede çalışıyordu. Artık LIGHT_MAP_EVERY karede bir güncellenir (arada son harita kullanılır) - yumuşak, 1/4
-## çözünürlüklü ışık lekelerinde bir karelik gecikme fark edilmez.
 const LIGHT_MAP_EVERY := 2
-## Karakter kökü gövdenin ortasına yakın; ışık ayakların biraz üstünde dursun (zemine düşen ışık).
 const PLAYER_LIGHT_OFFSET := Vector2(0.0, 6.0)
 const PLAYER_GROUPS: Array[String] = ["player", "remote_players"]
-## Toplu ışık sağlayıcıları (get_night_lights(); bkz. _gather_lights sonu, ates_bocegi_fx.gd).
 const LIGHT_PROVIDER_GROUP := &"night_light_provider"
-## Çizgi ışıklarında (şimşek ışını, lazer) leke aralığı / yarıçap ve tek çizgideki en fazla leke.
 const SEGMENT_SPACING := 0.6
 const SEGMENT_MAX_DOTS := 48
-## Işık kazancı bunun altındaysa ışık haritası hiç güncellenmez.
 const MIN_LIGHT_GAIN := 0.01
-## ÜST ÜSTE BİNME (2026-11-08): harita 8 bit, toplanan ışık 1'de kırpılıyor ve ton beyaza kayıyordu -> lekeler bu
-## çarpanla kısık çizilir, shader `light_map_scale` (= 1 / bu) ile geri açar; 2'ye kadar toplam kırpılmadan taşınır.
-## Toplamın tavanı shader'da (atmosphere_grade.gdshader light_knee / light_ceiling).
 const LIGHT_MAP_HEADROOM := 0.5
 
 var _rect: ColorRect = null
@@ -69,14 +30,12 @@ var _material: ShaderMaterial = null
 var _light_viewport: SubViewport = null
 var _drawer: LightMapDrawer = null
 var _light_gain: float = 0.0
-var _player_light_k: float = 1.0 ## gündüz loşluğunda karakter ışığı söner (AtmosphereMath.apply_day_dim)
+var _player_light_k: float = 1.0
 var _active: bool = false
 
 
-## Işık haritasını çizen düğüm - SubViewport'un içinde, kendi (birim) tuvalinde ekran/4 piksel koordinatıyla çizer.
 class LightMapDrawer extends Node2D:
 	var light_tex: Texture2D = null
-	## [merkez (px), yarıçap (px), renk (güç çarpılmış)]
 	var lights: Array = []
 
 	func _draw() -> void:
@@ -88,12 +47,12 @@ class LightMapDrawer extends Node2D:
 
 func _ready() -> void:
 	layer = 1
-	process_priority = 999 ## hareket eden her şeyden (ve kameradan) sonra - sisle (1000) aynı mantık
+	process_priority = 999
 
 	_light_viewport = SubViewport.new()
 	_light_viewport.name = "LightMap"
 	_light_viewport.disable_3d = true
-	_light_viewport.transparent_bg = true ## (0,0,0,0)'a temizlenir; ışıklar RGB'de toplanır
+	_light_viewport.transparent_bg = true
 	_light_viewport.render_target_clear_mode = SubViewport.CLEAR_MODE_ALWAYS
 	_light_viewport.render_target_update_mode = SubViewport.UPDATE_DISABLED
 	_fit_light_map(get_viewport().get_visible_rect().size)
@@ -102,7 +61,7 @@ func _ready() -> void:
 	_drawer = LightMapDrawer.new()
 	_drawer.name = "Lights"
 	_drawer.light_tex = _make_light_texture()
-	_drawer.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR ## proje varsayılanı NEAREST - ışık yumuşak olmalı
+	_drawer.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
 	var add_mat := CanvasItemMaterial.new()
 	add_mat.blend_mode = CanvasItemMaterial.BLEND_MODE_ADD
 	_drawer.material = add_mat
@@ -113,9 +72,6 @@ func _ready() -> void:
 	_material.set_shader_parameter("light_map", _light_viewport.get_texture())
 	_material.set_shader_parameter("light_map_scale", 1.0 / LIGHT_MAP_HEADROOM)
 
-	## Ekranı okuyan (hint_screen_texture) iki geçiş (bu + sis) art arda çizildiğinde Godot ekranı sadece İLK okuyan için
-	## kopyalayabilir; bu kopya garantisi dünya çizimi bittikten SONRAKİ hâli okumamızı sağlar (sis de kendi kopyasını
-	## alıyor, bkz. vision_fog.gd).
 	_copy = BackBufferCopy.new()
 	_copy.name = "ScreenCopy"
 	_copy.copy_mode = BackBufferCopy.COPY_MODE_VIEWPORT
@@ -131,7 +87,6 @@ func _ready() -> void:
 	_rect.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 
 
-## Yumuşak ışık lekesi: beyaz, alfa = (1 - d^2)^2 (merkez düz, kenar yavaşça sıfıra iner - sert çember yok).
 static func _make_light_texture() -> ImageTexture:
 	var img := Image.create(LIGHT_TEX_SIZE, LIGHT_TEX_SIZE, false, Image.FORMAT_RGBA8)
 	var half: float = LIGHT_TEX_SIZE * 0.5
@@ -154,7 +109,6 @@ func _fit_light_map(size: Vector2) -> void:
 		_light_viewport.size = wanted
 
 
-## atmosphere.gd her karede çağırır. suppressed = yerel oyuncu evin içinde (ev içi her zaman aydınlık/havasız).
 func apply(grade: Dictionary, suppressed: bool) -> void:
 	if _material == null:
 		return
@@ -191,7 +145,6 @@ func _process(_delta: float) -> void:
 	var size: Vector2 = vp.get_visible_rect().size
 	if size.x <= 0.0 or size.y <= 0.0:
 		return
-	## Piksel ışık (atmosphere_grade.gdshader pixel_light): ızgara dünyaya yapışık kalsın diye şu anki kamera HER karede.
 	var xf: Transform2D = vp.get_canvas_transform()
 	_material.set_shader_parameter("view_origin", xf.origin)
 	_material.set_shader_parameter("view_zoom", absf(xf.get_scale().x))
@@ -203,7 +156,6 @@ func _process(_delta: float) -> void:
 	_light_viewport.render_target_update_mode = SubViewport.UPDATE_ONCE
 	_drawer.lights = _gather_lights(xf, Vector2(_light_viewport.size))
 	_drawer.queue_redraw()
-	## Haritanın hangi kamerayla çizildiği: arada (güncellenmeyen) karede shader dünya noktasını haritada doğru yerden okur.
 	_material.set_shader_parameter("map_origin", xf.origin)
 	_material.set_shader_parameter("map_zoom", absf(xf.get_scale().x))
 	_material.set_shader_parameter("map_uv_scale", Vector2.ONE / (Vector2(_light_viewport.size) * float(LIGHT_DOWNSCALE)))
@@ -233,7 +185,7 @@ func _gather_lights(xf: Transform2D, map_size: Vector2) -> Array:
 	for n: Node in tree.get_nodes_in_group(NightGlowScript.GROUP):
 		var glow := n as Node2D
 		if glow == null or glow.get_canvas_layer_node() != null:
-			continue ## arayüzdeki (CanvasLayer altındaki) önizlemeler dünyaya ışık saçmaz
+			continue
 		var own_cap: float = float(glow.get("energy_cap"))
 		var e: float = minf(float(glow.call("current_energy")) * GLOW_ENERGY_SCALE, own_cap if own_cap > 0.0 else GLOW_ENERGY_CAP)
 		if e <= 0.01:
@@ -254,9 +206,6 @@ func _gather_lights(xf: Transform2D, map_size: Vector2) -> Array:
 				_push_segment(out, (xf * Vector2(seg[0])) * inv, (xf * Vector2(seg[1])) * inv, r_px, col, map_size)
 		else:
 			_push(out, (xf * glow.global_position) * inv, r_px, col, map_size)
-	## TOPLU IŞIK SAĞLAYICILARI (madde 761, ana haritanın ateş böcekleri - ates_bocegi_fx.gd): tek düğüm çok sayıda küçük, hareketli ışık verir
-	## (her biri için night_glow düğümü kurmadan). get_night_lights() -> [[dünya konumu, yarıçap (dünya), renk, güç 0..1], ...]; ölçek / tavan
-	## night_glow ışıklarıyla aynı.
 	for p: Node in tree.get_nodes_in_group(LIGHT_PROVIDER_GROUP):
 		for l: Array in p.call("get_night_lights"):
 			var pe: float = minf(float(l[3]) * GLOW_ENERGY_SCALE, GLOW_ENERGY_CAP)
@@ -275,7 +224,6 @@ func _push(out: Array, center: Vector2, r: float, col: Color, map_size: Vector2)
 	out.append([center, r, Color(col.r * LIGHT_MAP_HEADROOM, col.g * LIGHT_MAP_HEADROOM, col.b * LIGHT_MAP_HEADROOM, 1.0)])
 
 
-## Kırık çizgi ışık (3+ nokta; bükülen alev): yol boyunca eşit aralıklı lekeler, yoğunluk _push_segment ile aynı hesap.
 func _push_polyline(out: Array, pts: Array, r: float, col: Color, map_size: Vector2) -> void:
 	var total: float = 0.0
 	for i in range(1, pts.size()):
@@ -298,8 +246,6 @@ func _push_polyline(out: Array, pts: Array, r: float, col: Color, map_size: Vect
 		_push(out, Vector2(pts[seg_i - 1]).lerp(Vector2(pts[seg_i]), w), r, c, map_size)
 
 
-## Çizgi ışık: çizgi boyunca eşit aralıklı lekeler. Lekeler üst üste bindiği için her birinin gücü, çizginin ortası tek
-## bir noktasal ışıkla aynı parlaklıkta kalacak şekilde ölçeklenir ((1-u^2)^2'nin integrali 16/15).
 func _push_segment(out: Array, a: Vector2, b: Vector2, r: float, col: Color, map_size: Vector2) -> void:
 	var length: float = a.distance_to(b)
 	var spacing: float = maxf(r * SEGMENT_SPACING, 1.0)

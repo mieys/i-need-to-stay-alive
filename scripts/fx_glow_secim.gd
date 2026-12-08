@@ -1,8 +1,5 @@
 extends RefCounted
 
-## ÜRETİLİR - elle düzenleme: tools/fx_parilti/karar_yaz.py (madde 800). Kullanıcının efekt parıltısı seçimi
-## (https://claude.ai/artifact/4YZeQXsVJcQKTyzaPDfXuL, 2026-11-20): bu parçalar parlar (scripts/fx_glow_auto.gd), gerisi olduğu gibi.
-## Onay 156, red 112 parça. Anahtar = efektin kök sahnesi / sahnesiz kökün betiği (+ ":" doku adı), bkz. fx_glow_auto.gd key_of.
 
 const ONAY := {
 	"arcane_projectile": true,
@@ -37,7 +34,6 @@ const ONAY := {
 	"fx_burn_status": true,
 	"fx_buyucu_fastfire": true,
 	"fx_buyucu_meteor_channel": true,
-	"fx_buyucu_tornado_cast": true,
 	"fx_dagger_stab": true,
 	"fx_enchant_sprite:flamethrower_fire_frames": true,
 	"fx_enchant_sprite:mini_pop_frames": true,
@@ -163,7 +159,6 @@ const ONAY := {
 	"yinyang_projectile": true,
 }
 
-## Reddedilenler (bilgi; kullanılmaz - listede olmayan her parça zaten parlamaz).
 const RED: Array[String] = [
 	"arrow_projectile",
 	"boomerang_projectile",

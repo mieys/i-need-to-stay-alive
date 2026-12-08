@@ -1,19 +1,15 @@
 extends RefCounted
 
-## Morgana birliklerinin dünya efektleri (2026-11-16): ok, ateş sütunu (Kemik Büyücüsü), yeniden doğuş oku. Kasterde ve diğer
-## oyuncularda AYNI fonksiyon çağrılır (MP iki-yer kuralı): kaster send_player_vfx "necro_fx" {t, to, ghost} yollar, network_manager.gd
-## o dalda buradaki spawn_* ile aynısını kurar (owner_player null = kozmetik, hasar yok).
-## Dokular: assets/pets/necro_iskelet/fx/*.png (tools/necro_iskelet/build_frames.py), boyları NecroUnits.FX.
 
 const NecroUnits := preload("res://scripts/necro_units.gd")
 const ArrowScript := preload("res://scripts/necro_arrow.gd")
+const NecroSfx := preload("res://scripts/necro_sfx.gd")
 
 const FX_FPS := 14.0
 
 static var _frames_cache: Dictionary = {}
 
 
-## Tek satırlık şeritten (NecroUnits.FX[key]) bir kez SpriteFrames kurar.
 static func strip_frames(key: String) -> SpriteFrames:
 	if _frames_cache.has(key):
 		return _frames_cache[key]
@@ -34,7 +30,6 @@ static func strip_frames(key: String) -> SpriteFrames:
 	return sf
 
 
-## Ok yönü karesi: şerit sırası e, se, s, ne, n -> doğu karesini döndürüp kullanırız (5 karenin ilki).
 static func arrow_texture(ghost: bool) -> Texture2D:
 	var key: String = "ghost_arrow" if ghost else "arrow"
 	var sf: SpriteFrames = strip_frames(key)
@@ -50,7 +45,6 @@ static func _one_shot(tree: SceneTree, key: String, pos: Vector2, bottom_anchor:
 	spr.z_as_relative = false
 	spr.z_index = 2
 	if bottom_anchor:
-		## ayak noktası = şeridin alt kenarı
 		spr.offset = Vector2(0.0, -float(NecroUnits.FX[key][2]) * 0.5)
 	tree.current_scene.add_child(spr)
 	spr.global_position = pos
@@ -59,17 +53,53 @@ static func _one_shot(tree: SceneTree, key: String, pos: Vector2, bottom_anchor:
 	return spr
 
 
-## Kemik Büyücüsü ateş sütunu (hedefin ayağında).
-static func spawn_fire(tree: SceneTree, pos: Vector2) -> void:
+static func spawn_fire(tree: SceneTree, pos: Vector2, remote: bool = false) -> void:
 	_one_shot(tree, "fire", pos, true)
+	NecroSfx.play(tree, &"fire", pos, remote)
 
 
-## Yeniden doğuş oku (büyücü bir iskeleti diriltince, ayak noktasında).
 static func spawn_reborn(tree: SceneTree, pos: Vector2) -> void:
 	_one_shot(tree, "reborn", pos, true)
 
 
-## Ok: owner_player verilirse hasar verir (kaster), null ise yalnız uçar (kozmetik kopya).
+const CastBoltScript := preload("res://scripts/fx_necro_cast_bolt.gd")
+
+static func spawn_bolts(tree: SceneTree, froms: Array, tos: Array, impact: bool) -> void:
+	if tree == null or tree.current_scene == null:
+		return
+	for i in mini(froms.size(), tos.size()):
+		var b: Node2D = CastBoltScript.new()
+		b.setup(Vector2(froms[i]), Vector2(tos[i]), impact)
+		tree.current_scene.add_child(b)
+
+
+const CommandFxScript := preload("res://scripts/fx_necro_command.gd")
+
+
+static func begin_command(tree: SceneTree, caster: Node2D, units: Array, dir: Vector2) -> Node2D:
+	for u: Node in units:
+		u.begin_hold(dir)
+	if tree == null or tree.current_scene == null:
+		return null
+	var fx: Node2D = CommandFxScript.new()
+	fx.setup(caster, dir)
+	tree.current_scene.add_child(fx)
+	return fx
+
+
+static func release_command(fx: Variant, kind: String, units: Array, dir: Vector2, tos: Array) -> void:
+	if is_instance_valid(fx):
+		fx.release()
+	var hits: Dictionary = {}
+	for i in units.size():
+		var u: Node = units[i]
+		u.begin_hold(dir)
+		if kind == "warrior":
+			u.begin_charge(Vector2(tos[i]), hits)
+		else:
+			u.begin_barrage()
+
+
 static func spawn_arrow(tree: SceneTree, from: Vector2, to: Vector2, ghost: bool, owner_player: Node = null,
 		damage: float = 0.0, pierce: int = 0, max_dist: float = 360.0) -> Node2D:
 	if tree == null or tree.current_scene == null:
@@ -77,4 +107,5 @@ static func spawn_arrow(tree: SceneTree, from: Vector2, to: Vector2, ghost: bool
 	var a: Node2D = ArrowScript.new()
 	a.setup(from, to, ghost, owner_player, damage, pierce, max_dist)
 	tree.current_scene.add_child(a)
+	NecroSfx.play(tree, &"arrow", from, owner_player == null)
 	return a

@@ -1,13 +1,6 @@
 extends RefCounted
 
-## Pixel-art efektlerinin ORTAK çizim yardımcıları (Vampir FX, Melek dalgası, Talon, Korsan, Matthew hepsi bunu kullanır).
-##
-## Kural (bkz. hafıza: "Pixel-style FX"): efektler karakter dokusunun piksel boyutunda (1 sanat pikseli = TEXEL
-## dünya birimi) KARELERDEN oluşur; konumlar bu ızgaraya oturtulur, bulanık/yumuşak çizgi-daire-parçacık yok.
-## Tüm fonksiyonlar bir CanvasItem alır ve o öğenin _draw() (ya da draw sinyali) sırasında çağrılmalıdır;
-## konumlar o CanvasItem'in YEREL uzayındadır.
 
-## DEFAULT_ANIM_SCALE (1.27575) x EntityScale.SIZE (0.95) - karakter kareleri 64x64 sanat pikseli.
 const TEXEL := 1.212
 const ShadowsFlag := preload("res://scripts/shadows_flag.gd")
 
@@ -16,19 +9,16 @@ static func snap(v: Vector2) -> Vector2:
 	return (v / TEXEL).round() * TEXEL
 
 
-## n x n sanat pikselinlik bir kare (merkezi pos).
 static func px(ci: CanvasItem, pos: Vector2, n: int, col: Color) -> void:
 	var s: float = float(n) * TEXEL
 	ci.draw_rect(Rect2(snap(pos) - Vector2(s, s) * 0.5, Vector2(s, s)), col)
 
 
-## w x h sanat pikselinlik dikdörtgen (merkezi pos).
 static func rect(ci: CanvasItem, pos: Vector2, w: int, h: int, col: Color) -> void:
 	var size := Vector2(float(w), float(h)) * TEXEL
 	ci.draw_rect(Rect2(snap(pos) - size * 0.5, size), col)
 
 
-## Pikselden oluşan düz çizgi (n = kalınlık, sanat pikseli).
 static func line(ci: CanvasItem, a: Vector2, b: Vector2, col: Color, n: int = 1) -> void:
 	var step: float = TEXEL * float(maxi(n, 1))
 	var steps: int = maxi(1, int(a.distance_to(b) / step))
@@ -36,7 +26,6 @@ static func line(ci: CanvasItem, a: Vector2, b: Vector2, col: Color, n: int = 1)
 		px(ci, a.lerp(b, float(i) / float(steps)), n, col)
 
 
-## Pikselden halka. dash_on/dash_off > 0 ise kesik çizgi (phase ile kayar - "yürüyen karıncalar" efekti).
 static func ring(ci: CanvasItem, center: Vector2, radius: float, col: Color, n: int = 1, dash_on: int = 0, dash_off: int = 0, phase: float = 0.0, from_angle: float = 0.0, sweep: float = TAU) -> void:
 	var step: float = TEXEL * float(maxi(n, 1))
 	var count: int = maxi(8, int(absf(sweep) * radius / step))
@@ -48,7 +37,6 @@ static func ring(ci: CanvasItem, center: Vector2, radius: float, col: Color, n: 
 		px(ci, center + Vector2(cos(a), sin(a)) * radius, n, col)
 
 
-## Dolu daire (satır satır). Kenarı pixel-art gibi basamaklı.
 static func disc(ci: CanvasItem, center: Vector2, radius: float, col: Color) -> void:
 	var c: Vector2 = snap(center)
 	var rt: int = int(radius / TEXEL)
@@ -59,15 +47,10 @@ static func disc(ci: CanvasItem, center: Vector2, radius: float, col: Color) -> 
 		ci.draw_rect(Rect2(c.x - hw * TEXEL, c.y + float(iy) * TEXEL - TEXEL * 0.5, hw * 2.0 * TEXEL, TEXEL), col)
 
 
-## Eskiden dama (checker) desenli daireydi; çağıranlar paritenin her karede değişmesiyle dama her kare tersine dönüyordu (strobo).
-## Madde 711 (2026-11-15, dither kalıcı yasak): artık DÜZ yarı saydam daire - dama yarı pikseli boyadığı için alfa * 0,5 aynı ortalama
-## parlaklığı verir. parity / cell imza uyumu için duruyor, kullanılmıyor.
 static func disc_dither(ci: CanvasItem, center: Vector2, radius: float, col: Color, _parity: int = 0, _cell: int = 1) -> void:
 	disc(ci, center, radius, Color(col.r, col.g, col.b, col.a * 0.5))
 
 
-## ASCII pixel-art: rows'un her karakteri palette'teki bir renk ('.' ya da palette'te olmayan = boş). center =
-## sprite'ın ortası. scale = sanat pikselinin katı (1.0 = TEXEL).
 static func art(ci: CanvasItem, center: Vector2, rows: Array, palette: Dictionary, scale: float = 1.0, flip_x: bool = false, flip_y: bool = false) -> void:
 	var h: int = rows.size()
 	if h == 0:
@@ -86,20 +69,13 @@ static func art(ci: CanvasItem, center: Vector2, rows: Array, palette: Dictionar
 			ci.draw_rect(Rect2(origin + Vector2(float(xx), float(yy)) * cell, Vector2(cell, cell)), palette[ch])
 
 
-## Standart "ayak/mini gölge" elipsi - sert pixel kenar, ortada koyu ikinci kat (bkz. ground_shadow.gd - karakterler
-## GroundShadow.apply_to ile bunu kullanır). Dünya nesneleri (bomba vb.) _draw() içinden DOĞRUDAN çağırabilir ki
-## gölge her yerde AYNI görünsün (kullanıcı isteği 2026-09-22: "standart normal mini gölgelerden ekle" - Korsan
-## bombasındaki dither/dama desenli "kare kare" gölge yerine). radius = (yatay, dikey) yarıçap, dünya birimi.
-## TEK TON (2026-11-08, madde 487; kullanıcı: "karakterlerin neden 2 gölgesi var gibi görünüyor?"): açık dış elips + %68 genişlikte koyu
-## iç elips yakın çekimde iki ayrı gölge gibi okunuyordu -> tek düz elips, koyuluk iki katın alan ortalaması. Eski iki ton = true.
 const GROUND_SHADOW_TWO_TONE := false
 const GROUND_SHADOW_CORE_W := 0.68
 static func ground_shadow(ci: CanvasItem, center: Vector2, radius: Vector2, edge_color: Color = Color(0.0, 0.0, 0.0, 0.28), core_color: Color = Color(0.0, 0.0, 0.0, 0.2)) -> void:
-	if not ShadowsFlag.entities: ## ShadowsFlag.entities kapalıysa (karakter/evcil ayak gölgesi + efsun nesneleri; madde 484: açık)
+	if not ShadowsFlag.entities:
 		return
 	if radius.x <= 0.0 or radius.y <= 0.0:
 		return
-	## Tek ton: iki katın elips alanına göre ortalama koyuluğu (toplam gölge aynı, iç elips çizilmez).
 	var flat := Color(edge_color.r, edge_color.g, edge_color.b,
 			edge_color.a + (1.0 - edge_color.a) * core_color.a * GROUND_SHADOW_CORE_W)
 	var rows: int = int(ceil(radius.y / TEXEL))
@@ -121,8 +97,6 @@ static func ground_shadow(ci: CanvasItem, center: Vector2, radius: Vector2, edge
 			ci.draw_rect(Rect2(center.x - wc, y, wc * 2.0, TEXEL), core_color)
 
 
-## Ateş renk rampası: t 0 (en sıcak, sarı-beyaz) -> 1 (soğuk, koyu kırmızı).
-## (Madde 215: durak dizisi her çağrıda yeniden kurulmuyordu diye sabite alındı - efektler kare başı onlarca kez çağırıyor.)
 const _FIRE_STOPS: Array[Color] = [
 	Color(1.0, 0.96, 0.7),
 	Color(1.0, 0.78, 0.22),
@@ -138,7 +112,6 @@ static func fire_color(t: float) -> Color:
 	return _FIRE_STOPS[i].lerp(_FIRE_STOPS[i + 1], f - float(i))
 
 
-## Deterministik (id ile) 0..1 sahte rastgele - yeniden çizimde titremesin diye.
 static func hash01(seed_value: int) -> float:
 	var x: int = seed_value * 374761393 + 668265263
 	x = (x ^ (x >> 13)) * 1274126177
@@ -146,8 +119,6 @@ static func hash01(seed_value: int) -> float:
 	return float(x & 0xFFFF) / 65535.0
 
 
-## Dünya konumunda kısa ömürlü pixel parçacık patlaması doğurur (vampir_fx.gd'nin eski "puff"ının genel hali; Vampir artık pişmiş "bat_in"/"bat_out" kullanır, madde 516).
-## palette: "fire" | "smoke" | "spark" | "dust". Ağ senkronu için network_manager.gd "pixel_burst" dalı da bunu çağırır.
 static func spawn_burst(host: Node, world_pos: Vector2, palette: String = "fire", count: int = 18, speed: float = 160.0, life: float = 0.5) -> Node2D:
 	if host == null or not is_instance_valid(host):
 		return null

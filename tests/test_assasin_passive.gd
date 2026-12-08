@@ -1,21 +1,29 @@
 extends Node
 
-## Assasin Çocuk pasifi "Bıçak Uzmanlığı" (kullanıcı bildirimi 2026-10-08: "assasin çocuğun pasifi çalışmıyor"): yetenek kullanımından sonraki
-## 3 saniye boyunca garantili kritik. KÖK NEDEN: pasif hiç uygulanmamıştı (sadece characters.gd açıklama metni). + Q (Şahin Hamlesi) yük başı
-## bekleme 8 sn. Gerçek Player + sahte yaratıklarla (bkz. test_assasin_evolutions.gd düzeni).
-## REWORK (madde 770, 2026-11-16): garantili kritik yerine 3 sn +%30 kritik şansı + %15 hareket hızı + birimlerin içinden geçme;
-## görsel "Gölge Yankısı" (kırmızı silüet kopyaları).
+## Felix (Assasin, roster 5) pasifi "Gölge İkizi" + E hamle duruşu (madde 1038): canı %30'un altına düşünce 1 sn görünmezlik + bağımsız kopya;
+## kopya ölünce ya da 12 sn sonra bıçak saçar (%300 SG, tek vuruş) ve 3 sn korkutur; 60 sn bekleme.
 
 const PlayerScene: PackedScene = preload("res://scenes/player.tscn")
+const DecoyScene: PackedScene = preload("res://scenes/assasin_decoy.tscn")
+const AbilitiesScript: GDScript = preload("res://scripts/enemy_abilities.gd")
 const ASSASIN := 5
 
 
 class FakeEnemy extends Node2D:
 	var is_dead: bool = false
-	var crits: Array = []
+	var contact_damage: float = 10.0
+	var hits: Array = []
+	var fears: Array = []
 
-	func take_damage(_amount: float, is_crit: bool = false, _pen: float = 0.0, _is_area: bool = false) -> void:
-		crits.append(is_crit)
+	func take_damage(amount: float, _is_crit: bool = false, _pen: float = 0.0, _is_area: bool = false) -> void:
+		hits.append(amount)
+
+	func apply_fear(source_pos: Vector2, duration: float = 2.0) -> void:
+		fears.append([source_pos, duration])
+
+
+class FakeRemote extends Node2D:
+	var peer_id: int = 7
 
 
 var _spawned: Array[Node] = []
@@ -24,29 +32,51 @@ var _prev_char_id: int = 1
 var _prev_character: int = 1
 
 
-func _make_player() -> Node:
+func _make_player(char_id: int = ASSASIN) -> Node:
 	_prev_scene = get_tree().current_scene
 	get_tree().current_scene = self
 	_prev_char_id = GameManager.selected_char_id
 	_prev_character = GameManager.selected_character
-	GameManager.selected_char_id = ASSASIN
-	GameManager.selected_character = int(Characters.DEFS[ASSASIN]["skill"])
+	GameManager.selected_char_id = char_id
+	GameManager.selected_character = int(Characters.DEFS[char_id]["skill"])
 	NetworkManager.is_multiplayer_active = false
 	var p: Node = PlayerScene.instantiate()
 	add_child(p)
 	_spawned.append(p)
 	p.global_position = Vector2(1000.0, 1000.0)
-	p.item_shield_max = 1000.0
-	p.item_shield_hp = 1000.0
-	## Taban %5 yetenek kritiği de sıfırlansın: kritik SADECE pasiften gelsin.
+	p.item_shield_max = 0.0
+	p.item_shield_hp = 0.0
+	p.dodge_chance = 0.0
+	p.max_health = 200.0
+	p.health = 200.0
 	p.crit_chance_bonus = -p.ABILITY_BASE_CRIT_CHANCE
 	return p
+
+
+func _enemy(pos: Vector2) -> FakeEnemy:
+	var e := FakeEnemy.new()
+	e.add_to_group("enemies")
+	add_child(e)
+	_spawned.append(e)
+	e.global_position = pos
+	return e
+
+
+func _hurt(p: Node, to_health: float) -> void:
+	p._last_damage_taken_at_msec = -100000
+	p.health = to_health + 5.0
+	p.take_damage(5.0)
 
 
 func _cleanup() -> void:
 	NetworkManager.is_multiplayer_active = false
 	GameManager.selected_char_id = _prev_char_id
 	GameManager.selected_character = _prev_character
+	for n: Node in get_tree().get_nodes_in_group("player_decoys"):
+		n.free()
+	for n: Node in get_children():
+		if n.get("kind") == "assasin_blades":
+			n.free()
 	for n: Node in _spawned:
 		if is_instance_valid(n):
 			n.free()
@@ -55,134 +85,175 @@ func _cleanup() -> void:
 		get_tree().current_scene = _prev_scene
 
 
-func test_passive_is_off_until_a_skill_is_used_then_lasts_three_seconds() -> void:
+func _decoys() -> Array:
+	return get_tree().get_nodes_in_group("player_decoys").filter(func(d: Node) -> bool: return d.get("is_dead") != true)
+
+
+func _run_blades(steps: int = 60) -> void:
+	for n: Node in get_children():
+		if n.get("kind") == "assasin_blades":
+			for i in range(steps):
+				if not n.is_queued_for_deletion():
+					n._process(1.0 / 60.0)
+
+
+func test_low_health_hit_makes_him_vanish_and_split() -> void:
 	var p := _make_player()
-	assert(not p.assasin_passive_active() and p.assasin_passive_crit_bonus() == 0.0, "yetenek kullanılmadan pasif kapalı")
-	assert(not p._roll_ability_crit(), "kritik şansı sıfırken yetenek kritiği çıkmamalı (pasif kapalı)")
-	p._assasin_passive_on_skill_used()
-	assert(p.assasin_passive_active() and is_equal_approx(p.assasin_passive_crit_bonus(), 0.30), "yetenekten sonra +%30 kritik")
-	## Taban şans sıfır: kritik oranı ~%30 olmalı (garantili DEĞİL). Sabit tohum - tekrarlanabilir.
-	seed(764)
-	var crits: int = 0
-	for i in range(2000):
-		if p._roll_ability_crit():
-			crits += 1
-	assert(crits > 500 and crits < 700, "pasif açık + taban %%0: yetenek kritiği ~%%30 olmalı: %d / 2000" % crits)
-	p._process_assasin_dash2_charges(2.9)
-	assert(p.assasin_passive_active(), "2,9 sn sonra hâlâ aktif")
-	p._process_assasin_dash2_charges(0.2)
-	assert(not p.assasin_passive_active(), "3 sn dolunca biter")
-	assert(not p._roll_ability_crit(), "bitince yetenek kritiği geri normale")
+	_hurt(p, 70.0)
+	assert(_decoys().is_empty() and not p.is_invisible_now(), "canı %%30 üstündeyken pasif çalışmaz (can %s)" % p.health)
+	_hurt(p, 50.0)
+	assert(p.health > 0.0 and p.health < 60.0, "vuruş canı %%30 altına indirmeli: %s" % p.health)
+	assert(_decoys().size() == 1 and p.assasin_decoy_alive(), "tek kopya çıkmalı: %d" % _decoys().size())
+	assert(p.is_invisible_now() and p.is_ghost_now() and p.assasin_vanish_active(), "1 sn görünmez + birimlerden geçer")
+	assert(is_equal_approx(p.modulate.a, p.SKILL_INVIS_ALPHA), "yarı saydam çizilir")
+	var hp: float = p.health
+	p._last_damage_taken_at_msec = -100000
+	p.take_damage(20.0)
+	assert(is_equal_approx(p.health, hp), "görünmezken hasar almaz")
+	p._process_assasin_vanish(0.9)
+	assert(p.is_invisible_now(), "0,9 sn'de hâlâ görünmez")
+	p._process_assasin_vanish(0.2)
+	assert(not p.is_invisible_now() and is_equal_approx(p.modulate.a, 1.0), "1 sn sonra görünür")
 	_cleanup()
 
 
-## +%15 hareket hızı (get_effective_move_speed toplamına) ve birimlerin içinden geçme (yaratık itişi atlanır + is_ghost_now).
-func test_passive_gives_move_speed_and_passes_through_units() -> void:
+func test_cooldown_is_sixty_seconds() -> void:
 	var p := _make_player()
-	var before: float = p.get_effective_move_speed()
-	assert(not p.is_ghost_now(), "pasif kapalıyken hayalet değil")
-	var e := FakeEnemy.new()
-	e.add_to_group("enemies")
-	add_child(e)
-	_spawned.append(e)
-	e.global_position = p.global_position + Vector2(10.0, 0.0)
-	p.velocity = Vector2(100.0, 0.0)
-	p._block_movement_into_enemies()
-	assert(p.velocity.x < 99.0, "pasif kapalıyken yaratığa doğru hız kesilmeli: %s" % str(p.velocity))
-	p._assasin_passive_on_skill_used()
-	var after: float = p.get_effective_move_speed()
-	assert(after > before * 1.10 and after <= before * 1.1501, "pasif +%%15 hız (toplamsal): %.2f -> %.2f" % [before, after])
-	assert(p.is_ghost_now(), "pasif açıkken yaratıklar içinden geçer (köprü is_ghost_now okur)")
-	p.velocity = Vector2(100.0, 0.0)
-	p._block_movement_into_enemies()
-	assert(is_equal_approx(p.velocity.x, 100.0), "pasif açıkken yaratık hızı kesmemeli: %s" % str(p.velocity))
-	p._process_assasin_dash2_charges(3.1)
-	assert(is_equal_approx(p.get_effective_move_speed(), before) and not p.is_ghost_now(), "süre bitince hız + hayalet geri normale")
+	_hurt(p, 50.0)
+	assert(is_equal_approx(p._assasin_decoy_cd, 60.0) and is_equal_approx(p.get_assasin_decoy_cooldown()[1], 60.0), "60 sn bekleme")
+	p._process_assasin_vanish(1.1)
+	_hurt(p, 40.0)
+	assert(_decoys().size() == 1 and not p.is_invisible_now(), "beklemede ikinci kez çalışmaz")
+	p._process_assasin_dash2_charges(59.0)
+	_hurt(p, 40.0)
+	assert(_decoys().size() == 1, "59 sn'de hâlâ beklemede")
+	p._process_assasin_dash2_charges(1.1)
+	_hurt(p, 40.0)
+	assert(_decoys().size() == 2 and p.is_invisible_now(), "60 sn dolunca yeniden çalışır")
 	_cleanup()
 
 
-## Her yetenek kullanımı (E hamle, Q, R) sayacı kurar; yeni kullanım süreyi yeniler.
-func test_every_skill_use_arms_the_passive_and_refreshes_it() -> void:
+func test_other_characters_never_split() -> void:
+	var p := _make_player(2)
+	_hurt(p, 40.0)
+	assert(_decoys().is_empty() and not p.assasin_vanish_active(), "pasif yalnız Felix'te")
+	_cleanup()
+
+
+func test_decoy_walks_to_creatures_takes_half_damage_and_never_attacks() -> void:
 	var p := _make_player()
-	assert(p.assasin_dash2_charges == 2)
+	var e := _enemy(Vector2(1300.0, 1000.0))
+	_hurt(p, 50.0)
+	var d: Node2D = _decoys()[0]
+	assert(is_equal_approx(d.max_health, 200.0) and is_equal_approx(d.health, 200.0), "kopya tam canla başlar: %s" % d.health)
+	assert(d.is_in_group("player_allies"), "yaratık hedef listesinde (köprü player_allies okur)")
+	assert(AbilitiesScript.shot_targets(get_tree()).has(d), "yaratık atışları kopyaya isabet eder")
+	assert(not AbilitiesScript.damageable_players(get_tree()).has(d), "oyuncu listesine karışmaz")
+	d.take_damage(40.0)
+	assert(is_equal_approx(d.health, 180.0), "%%50 az hasar: %s" % d.health)
+	var x0: float = d.global_position.x
+	for i in range(60):
+		d._physics_process(1.0 / 60.0)
+	assert(d.global_position.x > x0 + 20.0, "yaratığa doğru yürür: %s -> %s" % [x0, d.global_position.x])
+	assert(d.facing == "right" and String(d.sprite.animation).ends_with("_right"), "yürüdüğü yöne bakar: %s" % d.sprite.animation)
+	d.global_position = e.global_position + Vector2(-20.0, 0.0)
+	var hp: float = d.health
+	for i in range(70):
+		d._physics_process(1.0 / 60.0)
+	assert(e.hits.is_empty(), "kopya saldırmaz")
+	assert(d.health < hp, "temas eden yaratık kopyaya hasar verir")
+	_cleanup()
+
+
+func test_killed_decoy_scatters_blades_once_per_creature_and_frightens() -> void:
+	var p := _make_player()
+	p.damage_bonus = 20.0
+	_hurt(p, 50.0)
+	var d: Node2D = _decoys()[0]
+	var near := _enemy(d.global_position + Vector2(40.0, 0.0))
+	var edge := _enemy(d.global_position + Vector2(0.0, -170.0))
+	var far := _enemy(d.global_position + Vector2(0.0, 320.0))
+	d.take_damage(5000.0)
+	assert(d.is_dead and not p.assasin_decoy_alive(), "kopya öldü")
+	_run_blades()
+	for e: FakeEnemy in [near, edge]:
+		assert(e.hits.size() == 1 and is_equal_approx(e.hits[0], 60.0), "%%300 SG tek vuruş: %s" % str(e.hits))
+		assert(e.fears.size() == 1 and is_equal_approx(e.fears[0][1], 3.0), "3 sn korku: %s" % str(e.fears))
+	assert((near.fears[0][0] as Vector2).x < near.global_position.x, "kopyadan uzağa kaçar")
+	assert(far.hits.is_empty() and far.fears.is_empty(), "alan dışı etkilenmez")
+	_cleanup()
+
+
+func test_decoy_bursts_by_itself_after_twelve_seconds() -> void:
+	var p := _make_player()
+	p.damage_bonus = 20.0
+	_hurt(p, 50.0)
+	var d: Node2D = _decoys()[0]
+	d._physics_process(11.9)
+	assert(not d.is_dead, "11,9 sn'de yaşıyor")
+	var e := _enemy(d.global_position + Vector2(60.0, 0.0))
+	d.set_physics_process(false)
+	await get_tree().physics_frame
+	await get_tree().physics_frame
+	d._physics_process(0.2)
+	assert(d.is_dead, "12 sn dolunca yok olur")
+	_run_blades()
+	assert(e.hits.size() == 1 and e.fears.size() == 1, "süre dolunca da bıçak saçar")
+	_cleanup()
+
+
+func test_remote_copy_follows_the_network_state_and_never_bursts() -> void:
+	var p := _make_player()
+	_hurt(p, 50.0)
+	var d: Node2D = _decoys()[0]
+	d.facing = "left"
+	d._moving = true
+	var r: Node2D = DecoyScene.instantiate()
+	add_child(r)
+	_spawned.append(r)
+	var rp := FakeRemote.new()
+	var spr := AnimatedSprite2D.new()
+	spr.name = "AnimatedSprite2D"
+	spr.sprite_frames = p.anim.sprite_frames
+	rp.add_child(spr)
+	add_child(rp)
+	_spawned.append(rp)
+	r.setup_from_remote(rp, "x1")
+	assert(r.owner_peer == 7, "sahibin eş kimliği")
+	r.update_network_golem_state(Vector2(700.0, 800.0), false, 0.4, 0.0, d.net_code())
+	assert(r.global_position == Vector2(700.0, 800.0) and r.facing == "left" and r._moving, "konum + yön + yürüyüş ağdan gelir")
+	assert(String(r.sprite.animation).ends_with("_left") and is_equal_approx(r.health / r.max_health, 0.4), "klip + can çubuğu")
+	r.take_damage(9999.0)
+	r._physics_process(20.0)
+	assert(not r.is_dead, "uzak kopya kendi kendine ölmez")
+	r.begin_out()
+	assert(r.is_dead and get_children().filter(func(n: Node) -> bool: return n.get("kind") == "assasin_blades").is_empty(), "bıçakları sahibi yayınlar")
+	_cleanup()
+
+
+func test_e_plays_the_dash_pose_in_the_dash_direction() -> void:
+	var p := _make_player()
+	p.facing = "right"
 	p._try_assasin_dash2()
-	assert(p.assasin_passive_active(), "E (Şahin Hamlesi) pasifi tetiklemeli")
-	p._process_assasin_dash2_charges(2.5)
+	assert(p.anim.animation == &"dash_right", "E'de hamle duruşu: %s" % p.anim.animation)
+	p._update_animation(true)
+	assert(p.anim.animation == &"dash_right", "hamle sürerken yürüme klibine dönmez: %s" % p.anim.animation)
+	p._assasin_dash2_moving_until_msec = 0
+	p._update_animation(false)
+	assert(p.anim.animation == &"idle_right", "hamle bitince normal duruş: %s" % p.anim.animation)
+	_cleanup()
+
+
+func test_skills_no_longer_give_crit_or_speed() -> void:
+	var p := _make_player()
+	p.item_shield_max = 1000.0
+	p.item_shield_hp = 1000.0
+	var speed0: float = p.get_effective_move_speed()
 	p._try_assasin_dash2()
-	p._process_assasin_dash2_charges(0.6)
-	assert(p.assasin_passive_active(), "ikinci kullanım süreyi yenilemeli (2,5 + 0,6 > 3 olsa da aktif)")
-	p._assasin_passive_timer = 0.0
 	p._activate_skill()
-	assert(p.skill_state == "active" and p.assasin_passive_active(), "Q (Gölge Adımı) pasifi tetiklemeli")
-	p._assasin_passive_timer = 0.0
-	var target := FakeEnemy.new()
-	target.add_to_group("enemies")
-	add_child(target)
-	_spawned.append(target)
-	target.global_position = Vector2(1100.0, 1000.0)
-	p._activate_skill3()
-	assert(p.skill3_state == "active" and p.assasin_passive_active(),
-		"R (Gölge Hücumu) pasifi tetiklemeli: durum=%s sayaç=%s kalkan=%s" % [p.skill3_state, p._assasin_passive_timer, p.item_shield_hp])
-	_cleanup()
-
-
-## Silah vuruşları da +%30 kritik şansı (weapon.gd _passive_crit_bonus) - gerçek silah.
-func test_weapon_hits_get_the_crit_bonus_while_the_passive_is_active() -> void:
-	var p := _make_player()
-	for w in p.owned_weapon_nodes.duplicate():
-		if is_instance_valid(w):
-			w.queue_free()
-	p.owned_weapon_nodes.clear()
-	GameManager.owned_weapons = [{"key": "dagger", "level": 1}]
-	assert(p.buy_weapon_copy("dagger", 1), "silah verilemedi")
-	var w: Node = p.owned_weapon_nodes[0]
-	w.crit_chance = 0.0
-	assert(w._passive_crit_bonus() == 0.0, "pasif kapalıyken silah kritik bonusu yok")
-	p._assasin_passive_on_skill_used()
-	assert(is_equal_approx(w._passive_crit_bonus(), 0.30), "pasif açıkken silaha +%30 kritik şansı")
-	p._process_assasin_dash2_charges(3.1)
-	assert(w._passive_crit_bonus() == 0.0, "süre bitince kapanır")
-	GameManager.owned_weapons = []
-	_cleanup()
-
-
-## UÇTAN UCA: Şimşek Asası'nın gerçek ışın tiki (weapon.gd _deal_beam_tick): %0 şansla pasif kapalıyken hiç kritik yok; %70 şans + pasif (+%30)
-## = %100 -> her tik kritik (bonus gerçekten vuruşa ekleniyor).
-func test_real_beam_tick_crits_only_while_the_passive_is_active() -> void:
-	var p := _make_player()
-	for w in p.owned_weapon_nodes.duplicate():
-		if is_instance_valid(w):
-			w.queue_free()
-	p.owned_weapon_nodes.clear()
-	GameManager.owned_weapons = [{"key": "lightning_staff", "level": 1}]
-	assert(p.buy_weapon_copy("lightning_staff", 1), "silah verilemedi")
-	var w: Node = p.owned_weapon_nodes[0]
-	w.crit_chance = 0.0
-	var target := FakeEnemy.new()
-	target.add_to_group("enemies")
-	add_child(target)
-	_spawned.append(target)
-	target.global_position = Vector2(1100.0, 1000.0)
-	for i in range(20):
-		w._deal_beam_tick(target)
-	assert(target.crits.size() == 20 and not target.crits.has(true), "pasif kapalı + %0 şans: hiç kritik yok: %s" % str(target.crits))
-	target.crits.clear()
-	w.crit_chance = 0.70
-	p._assasin_passive_on_skill_used()
-	for i in range(20):
-		w._deal_beam_tick(target)
-	assert(target.crits.size() == 20 and not target.crits.has(false), "%%70 + pasif %%30: her tik kritik: %s" % str(target.crits))
-	GameManager.owned_weapons = []
-	_cleanup()
-
-
-## Assasin olmayan karakterde pasif hiçbir şey yapmaz.
-func test_non_assasin_never_gets_the_passive() -> void:
-	var p := _make_player()
-	GameManager.selected_character = 1 ## Oakley'nin yeteneği
-	GameManager.selected_char_id = 2 ## pasif kimliği roster'dan okunur (2026-11-12: yetenek id'sinden değil) - Oakley
-	p._assasin_passive_on_skill_used()
-	assert(not p.assasin_passive_active(), "Assasin olmayan oyuncuda pasif yok")
+	assert(not p.assasin_mastery_active() and p.assasin_mastery_crit_bonus() == 0.0, "eski Bıçak Uzmanlığı kalktı")
+	assert(is_equal_approx(p.get_effective_move_speed(), speed0), "yetenek sonrası hız artışı yok")
+	assert(p.get_node_or_null("AssasinPassiveFx") == null, "eski pasif görseli yok")
 	_cleanup()
 
 
@@ -196,47 +267,4 @@ func test_e_hamle_recharge_is_eight_seconds_per_charge() -> void:
 	p._process_assasin_dash2_charges(0.2)
 	assert(p.assasin_dash2_charges == 2, "8 sn'de yük geri gelir")
 	assert(String(Characters.DEFS[ASSASIN]["skill2_desc"]).contains("8sn"), "açıklama 8sn demeli (Şahin Hamlesi E'de)")
-	_cleanup()
-
-
-## Pasif GÖRSELİ "Gölge Yankısı" (madde 770; eski kırmızı dış hat madde 183): tetiklenince gövdeye TEK "AssasinPassiveFx" düğümü (gövde
-## sprite'ının ARKASINDA) eklenir: 5 düz silüet kopyası (yakın çift iki yanda, uzak çift, hareket izi); yeni kullanım ikinci düğüm açmadan
-## süreyi yeniler, süre dolunca silinir; Assasin olmayan oyuncuda görsel de yok.
-func test_passive_visual_follows_the_passive_window() -> void:
-	const EchoShader: Shader = preload("res://shaders/assasin_passive_echo.gdshader")
-	var p := _make_player()
-	assert(p.get_node_or_null("AssasinPassiveFx") == null, "yetenek kullanılmadan görsel yok")
-	p._assasin_passive_on_skill_used()
-	var fx: Node = p.get_node_or_null("AssasinPassiveFx")
-	assert(fx != null, "pasif tetiklenince görsel düğümü eklenmeli")
-	var body_sprite: Node2D = p.get_node("AnimatedSprite2D") as Node2D
-	assert(fx.get_index() < body_sprite.get_index(), "kopyalar karakterin ARKASINDA çizilmeli (çocuk sırası)")
-	fx._process(0.4)
-	var echoes: Array = fx.echo_nodes()
-	assert(echoes.size() == 5, "5 kopya: %d" % echoes.size())
-	for e: Sprite2D in echoes:
-		assert(e.material is ShaderMaterial and (e.material as ShaderMaterial).shader == EchoShader, "kopya silüet shader'ı")
-	var near_l: Sprite2D = echoes[0]
-	var near_r: Sprite2D = echoes[1]
-	assert(near_l.visible and near_r.visible and near_l.texture != null, "yakın çift görünür + karakter karesini alır")
-	assert(near_l.position.x < body_sprite.position.x and near_r.position.x > body_sprite.position.x,
-		"yakın çift gövdenin iki yanında: %s / %s" % [near_l.position, near_r.position])
-	assert(not (echoes[4] as Sprite2D).visible, "gövde yerinde dururken iz kopyası çizilmez")
-	assert(near_l.self_modulate.a > 0.3, "kopya görünür alfada: %s" % near_l.self_modulate)
-	fx._process(2.5)
-	p._assasin_passive_on_skill_used()
-	var count: int = 0
-	for c: Node in p.get_children():
-		if String(c.name).begins_with("AssasinPassiveFx"):
-			count += 1
-	assert(count == 1 and is_equal_approx(float(fx.call("time_left")), p.ASSASIN_PASSIVE_DURATION),
-		"yeniden kullanım aynı düğümü yenilemeli: düğüm=%d kalan=%.2f" % [count, float(fx.call("time_left"))])
-	fx._process(p.ASSASIN_PASSIVE_DURATION + 0.05)
-	assert(fx.is_queued_for_deletion(), "süre dolunca görsel silinmeli")
-	_cleanup()
-	var other := _make_player()
-	GameManager.selected_character = 1
-	GameManager.selected_char_id = 2 ## Assasin değil (pasif kimliği roster'dan okunur)
-	other._assasin_passive_on_skill_used()
-	assert(other.get_node_or_null("AssasinPassiveFx") == null, "Assasin olmayan oyuncuda pasif görseli yok")
 	_cleanup()

@@ -1,6 +1,5 @@
 extends CenterContainer
 
-## Satır kaydıran ipucu (bkz. wrap_tip.gd).
 const WrapTip := preload("res://scripts/wrap_tip.gd")
 
 

@@ -10,7 +10,6 @@ extends Node
 
 const SAVE_PATH := "user://combat_tuning.json"
 
-## char_id (String) -> {"rotation_offset_deg": float, "scale_mult": float}
 var overrides: Dictionary = {}
 
 

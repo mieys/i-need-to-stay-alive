@@ -8,7 +8,7 @@ extends Node2D
 ## Karakterin (Player) ya da diğer istemcideki kuklanın (RemotePlayer) ÇOCUĞU olarak doğar: Melek'te _play_and_broadcast_skill_fx,
 ## bağlı dostta _set_ally_aura(ally, "holy") ile (yerel + ağ). Tek seferliktir, kendini siler.
 
-const PixelDraw := preload("res://scripts/pixel_draw.gd")
+const PxCells := preload("res://tools/fx_bake_src/px_cells.gd")
 
 ## player.gd MELEK_FEAR_RADIUS bunu okur (tek kaynak): korkunun etki yarıçapı = şok halkasının yarıçapı.
 const RADIUS := 260.0
@@ -72,48 +72,20 @@ func _draw() -> void:
 	var env: float = _envelope()
 	if env <= 0.0:
 		return
-	var texel: float = PixelDraw.TEXEL
-	## Dither ışıma: dıştaki altın, içteki beyaz-altın; her 0.08sn'de dama deseni yer değiştirir (parıldama)
-	var flick: int = int(_t * 12.0)
-	PixelDraw.disc_dither(self, BODY_CENTER, 44.0 * env, Color(GOLD_DEEP.r, GOLD_DEEP.g, GOLD_DEEP.b, 0.6), flick, 2)
-	PixelDraw.disc_dither(self, BODY_CENTER, 28.0 * env, Color(GOLD_LIGHT.r, GOLD_LIGHT.g, GOLD_LIGHT.b, 0.7), flick + 1, 2)
-	## 14 ışın: dönerken uzunlukları nabız atar
+	var breath: float = 0.92 + 0.08 * sin(_t * 9.0)
+	PxCells.glow(self, BODY_CENTER, 56.0 * env, Color(GOLD, 0.5 * breath * env))
+	PxCells.glow(self, BODY_CENTER, 36.0 * env, Color(GOLD_LIGHT, 0.55 * breath * env))
+	var cells := {}
 	for k in range(14):
 		var a: float = float(k) * TAU / 14.0 + _t * 0.7
 		var d: Vector2 = Vector2(cos(a), sin(a))
 		var pulse: float = 0.5 + 0.5 * sin(_t * 9.0 + float(k) * 1.3)
 		var length: float = (34.0 + 40.0 * pulse) * env
 		var thick: int = 2 if k % 2 == 0 else 1
-		PixelDraw.line(self, BODY_CENTER + d * 20.0, BODY_CENTER + d * (20.0 + length * 0.5), WHITE_GOLD if k % 2 == 0 else GOLD_LIGHT, thick)
-		PixelDraw.line(self, BODY_CENTER + d * (20.0 + length * 0.5), BODY_CENTER + d * (20.0 + length), GOLD if k % 2 == 0 else GOLD_DEEP, 1)
+		PxCells.line(cells, BODY_CENTER + d * (20.0 + length * 0.5), BODY_CENTER + d * (20.0 + length), GOLD if k % 2 == 0 else GOLD_DEEP, 1)
+		PxCells.line(cells, BODY_CENTER + d * 20.0, BODY_CENTER + d * (20.0 + length * 0.5), WHITE_GOLD if k % 2 == 0 else GOLD_LIGHT, thick)
+	PxCells.flush(self, cells, minf(1.0, env * 1.6))
 
 
 func _draw_front() -> void:
-	var env: float = _envelope()
-	var texel: float = PixelDraw.TEXEL
-	## İlk anda güçlü beyaz-altın parlama (dither)
-	if _t < 0.12:
-		PixelDraw.disc_dither(_front, BODY_CENTER, 54.0, Color(1.0, 0.98, 0.8, 0.9), int(_t * 60.0), 2)
-	## Korku yarıçapına genişleyen kesikli şok halkası (+ silik yankısı)
-	var rk: float = _t / 0.65
-	if rk < 1.0:
-		var e: float = 1.0 - (1.0 - rk) * (1.0 - rk)
-		var dash_off: int = 3 + int(rk * 16.0)
-		PixelDraw.ring(_front, BODY_CENTER, RADIUS * e, GOLD, 2, 8, dash_off, _t * 24.0)
-		PixelDraw.ring(_front, BODY_CENTER, RADIUS * e * 0.86, GOLD_LIGHT, 1, 3, dash_off + 3, -_t * 30.0)
-	## Halo: başın üstünde parlayan pixel elips (Melek = melek)
-	if env > 0.0:
-		var hp: Vector2 = BODY_CENTER + Vector2(0, -36.0)
-		for i in range(28):
-			var ha: float = float(i) * TAU / 28.0
-			var col: Color = WHITE_GOLD if (i + int(_t * 14.0)) % 5 == 0 else GOLD
-			PixelDraw.px(_front, hp + Vector2(cos(ha) * 15.0, sin(ha) * 5.0), 1, col)
-	## Yükselen altın "+" parıltılar
-	for s in _sparkles:
-		var k: float = float(s[1]) / float(s[2])
-		var p: Vector2 = s[0]
-		var col2: Color = WHITE_GOLD if k < 0.5 else GOLD
-		PixelDraw.px(_front, p, 1, col2)
-		if k > 0.15 and k < 0.8:
-			for o in [Vector2(2, 0), Vector2(-2, 0), Vector2(0, 2), Vector2(0, -2)]:
-				PixelDraw.px(_front, p + o * texel, 1, col2)
+	pass

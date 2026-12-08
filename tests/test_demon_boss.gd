@@ -10,6 +10,7 @@ const AbilitiesScript: GDScript = preload("res://scripts/enemy_abilities.gd")
 const KitScript: GDScript = preload("res://scripts/demon_boss.gd")
 const BossBarArtScript: GDScript = preload("res://scripts/boss_bar_art.gd")
 const PlayerScene: PackedScene = preload("res://scenes/player.tscn")
+const WallLayerFactory: GDScript = preload("res://tests/wall_layer_factory.gd")
 
 var _made: Array[Node] = []
 
@@ -37,7 +38,31 @@ func _cleanup() -> void:
 			c.free()
 	GameManager.bosses_enabled = false
 	GameManager.game_time = 0.0
+	GameManager._terrain_forest_layer = null
+	GameManager._terrain_layers_searched = false
 	NetworkManager.is_multiplayer_active = false
+
+
+func _walls(cells: Array[Vector2i]) -> void:
+	var layer: TileMapLayer = WallLayerFactory.make_layer(self, cells)
+	_made.append(layer)
+	GameManager._terrain_forest_layer = layer
+	GameManager._terrain_layers_searched = true
+
+
+func _fireball_run(from: Vector2, dir: Vector2) -> Array:
+	var data: Dictionary = {"dir": dir, "speed": KitScript.FIRE_SPEED, "life": KitScript.FIRE_RANGE / KitScript.FIRE_SPEED + 0.2, "range": KitScript.FIRE_RANGE, "radius": 9.0, "blast": 44.0}
+	var ball: Node2D = AbilitiesScript.spawn_world_fx(get_tree(), "demon_fire", from, data, true, null, 200.0)
+	var far: float = 0.0
+	var last: Vector2 = from
+	for i in range(60 * 4):
+		if not is_instance_valid(ball) or ball.is_queued_for_deletion() or bool(ball.get("_done")):
+			break
+		ball._physics_process(1.0 / 60.0)
+		last = ball.global_position
+		far = maxf(far, from.distance_to(last))
+	var exploded: bool = is_instance_valid(ball) and bool(ball.get("_done"))
+	return [far, exploded, last]
 
 
 func _add(n: Node) -> Node:
@@ -95,7 +120,7 @@ func test_sheets_scene_tables_stats_size_and_glow() -> void:
 	var b: Node = _boss(sp, Vector2(500, 500))
 	assert(b.max_health == 1000000.0 and b.item_shield_max == 1200000.0, "can/kalkan: %.0f / %.0f" % [b.max_health, b.item_shield_max])
 	assert(is_equal_approx(b.shield_protection, 0.9) and is_equal_approx(b.contact_damage, 150.0 * SpawnerScript.CREATURE_DAMAGE_CUT), "soğurma %90, saldırı 150 x0,8 (2026-10-11)")
-	assert(absf(b.frame_sprite.scale.x - 1.6 * EntityScale.SIZE * EntityScale.BOSS_EXTRA * 4.0) < 0.001, "4x boyut")
+	assert(absf(b.frame_sprite.scale.x - 1.6 * EntityScale.SIZE * EntityScale.BOSS_EXTRA * 2.5) < 0.001, "2,5x boyut (2026-12-08: 4x fazla büyüktü)")
 	assert(b.get_node_or_null("BossGlow") != null and b.no_body_block, "dışa parıltı + içinden geçilebilir")
 	_cleanup()
 
@@ -231,4 +256,94 @@ func test_phase_two_below_half_health_turns_red_attacks_faster_and_heals_one_per
 	assert(absf(gained - boss.max_health * KitScript.HEAL_PER_SEC * 2.0) < boss.max_health * 0.002, "2 sn'de %%2 can: +%.0f" % gained)
 	assert(_fx("demon_fireball").is_empty() and _fx("cosmic_beam").is_empty(), "iyileşirken saldırmaz")
 	assert(player.hits.is_empty())
+	_cleanup()
+
+
+func test_fireball_reaches_far_but_still_stops_at_walls() -> void:
+	_spawner()
+	var open: Array = _fireball_run(Vector2.ZERO, Vector2.UP)
+	assert(float(open[0]) >= KitScript.FIRE_RANGE - 20.0 and not bool(open[1]), "açıkta görüş elipsinde (250) kesilmez, FIRE_RANGE kadar gider: %.0f" % float(open[0]))
+	_walls(WallLayerFactory.rect_cells(-4, -20, 4, -19))
+	var hit: Array = _fireball_run(Vector2.ZERO, Vector2.UP)
+	assert(bool(hit[1]) and Vector2(hit[2]).y > -330.0 and Vector2(hit[2]).y < -280.0, "duvarda patlar: %s" % str(hit))
+	_cleanup()
+	_spawner()
+	_walls(WallLayerFactory.rect_cells(-2, -2, 2, 1))
+	var cover: Array = _fireball_run(Vector2.ZERO, Vector2.UP)
+	assert(float(cover[0]) >= KitScript.FIRE_RANGE - 20.0 and not bool(cover[1]), "boss ağacın üstündeyken top çıkışta patlamaz: %s" % str(cover))
+	_cleanup()
+
+
+func test_cosmic_beam_is_cut_by_walls_and_lights_the_night() -> void:
+	_spawner()
+	var behind: FakePlayer = _player(Vector2(300, 0))
+	_walls(WallLayerFactory.rect_cells(10, -12, 11, 12) + WallLayerFactory.rect_cells(0, -1, 2, 0))
+	var src := Node2D.new()
+	_add(src)
+	var beam := Node2D.new()
+	beam.set_script(load("res://scripts/cosmic_beam.gd"))
+	beam.set("data", {"angle": 0.0, "sign": 1.0, "half_angle": 0.35, "length": 820.0, "warn": 1.2, "spin_time": 10.0, "tick": 0.5, "boss": 0})
+	beam.set("authoritative", true)
+	beam.set("damage", 100.0)
+	beam.set("source", src)
+	_add(beam)
+	beam.global_position = Vector2.ZERO
+	for i in range(int(1.6 * 60.0)):
+		beam._physics_process(1.0 / 60.0)
+	var reach: float = beam.reach_at(0.0)
+	assert(reach > 140.0 and reach < 200.0, "ışın duvarda kesilir (boss'un altındaki örtü saymaz): %.0f" % reach)
+	assert(beam._in_beam(Vector2(120, 0)) and not beam._in_beam(Vector2(300, 0)), "duvarın önü vurulur, arkası vurulmaz")
+	assert(behind.hits.is_empty(), "duvar arkasındaki oyuncu hasar almadı: %s" % str(behind.hits))
+	var lights: Array = beam.get_night_lights()
+	assert(lights.size() >= 4, "gece ışın boyunca ışık: %d" % lights.size())
+	for l: Array in lights:
+		assert(Vector2(l[0]).x < 200.0, "ışık duvarı geçmez: %s" % str(l[0]))
+	_cleanup()
+
+
+func test_boss_does_not_hover_over_unreachable_ground() -> void:
+	var sp: Node = _spawner()
+	_walls(WallLayerFactory.rect_cells(20, -40, 60, 40))
+	var player: FakePlayer = _player(Vector2(250, 0))
+	var boss: Node = _boss(sp, Vector2(300, 0))
+	await get_tree().process_frame
+	var kit: RefCounted = boss._abilities._boss_kit
+	kit._fire_cd = 999.0
+	kit._beam_cd = 999.0
+	kit._melee_cd = 999.0
+	kit._t = 1.0
+	var worst: float = 0.0
+	for i in range(60 * 6):
+		kit.process(1.0 / 60.0, null, INF)
+		worst = maxf(worst, boss.global_position.x - 320.0)
+	assert(worst <= KitScript.LAND_SLACK + 6.0, "ulaşılamayan bölgeye en çok %.0f px taşar: %.0f" % [KitScript.LAND_SLACK, worst])
+	var d: float = KitScript.hover_metric(boss.global_position - player.global_position)
+	assert(d >= KitScript.HOVER_DIST - 60.0, "oyuncudan yine de uzaklaştı (karaya doğru): %.0f" % d)
+	_cleanup()
+
+
+func test_beam_comes_from_the_casting_hand_and_holds_the_cast_pose() -> void:
+	var sp: Node = _spawner()
+	_player(Vector2(-250, 0))
+	var boss: Node = _boss(sp, Vector2(0, 0))
+	await get_tree().process_frame
+	var kit: RefCounted = boss._abilities._boss_kit
+	kit._fire_cd = 999.0
+	kit._melee_cd = 999.0
+	kit._beam_cd = 0.0
+	kit._t = 1.0
+	kit.process(0.02, null, INF)
+	assert(kit._state == KitScript.S.BEAM, "ışın başladı: %d" % kit._state)
+	var beams: Array = _fx("cosmic_beam")
+	assert(beams.size() == 1, "ışın düğümü")
+	var beam: Node2D = beams[0]
+	beam._physics_process(0.02)
+	var off: Vector2 = beam.global_position - boss.global_position
+	assert(off.x < -30.0 and off.y < -20.0, "sola bakan şeytanın sol elinden çıkar (popodan değil): %s" % str(off))
+	assert(boss._ew_world.get_facing_row(boss._ew_slot) == 2, "şeytan ışına döndü")
+	assert(boss._special_hold == Vector2i(KitScript.BEAM_HOLD_FROM, KitScript.BEAM_HOLD_TO), "büyü pozu tutuluyor")
+	for i in range(20):
+		boss._advance_frame_sprite(0.1)
+	var col: int = boss.frame_sprite.frame % boss.frame_sprite.hframes
+	assert(col == KitScript.BEAM_HOLD_FROM or col == KitScript.BEAM_HOLD_TO, "ışın boyunca el parlayan karelerde: %d" % col)
 	_cleanup()

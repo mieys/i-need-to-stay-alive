@@ -1,9 +1,6 @@
 extends Node2D
 class_name KalkanYenilemeFx
 
-## Kalkan Yenileme (altıgen bariyer + içe toplanan kalkan kıvılcımları). Madde 215: kare kare `_draw` + parçacık benzetimi SPRITE SAYFASINA pişirildi (assets/fx/baked/kalkan_yenileme_*,
-## `tools/fx_bake.ps1`; özgün kod `tools/fx_bake_src/fx_kalkan_yenileme.gd` - görünümü değiştirirsen oradan yeniden pişir).
-## Tek AnimatedSprite2D oynar, kare başı GDScript/çizim yok. Çok oyunculu: sahne aynı, ek RPC yok.
 
 const BakedFx := preload("res://scripts/baked_fx.gd")
 const FRAMES := preload("res://assets/fx/baked/kalkan_yenileme_frames.tres")

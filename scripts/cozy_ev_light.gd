@@ -1,45 +1,25 @@
 extends Node2D
 class_name CozyEvLight
 
-## COZY EV İÇ IŞIĞI (madde 311, kullanıcı önizlemeyi seçti: "ışıklandırma olarak bunu seçiyorum, en doğalı bu oldu").
-## Tek kaynak tools/proto_20261019/cozy_ev/gen_cozy_ev.py (IŞIK_KIPLERI, EMIT, light_map, _huzme); buradaki sayılar oradan.
-##  - ORTAM: CanvasModulate (gece 0,35/0,30/0,41, gündüz 0,66/0,60/0,56 - madde 791; değer geçmişi AMBIENT_* yanında), atmosferin EŞİTLENEN saatinden AtmosphereMath.darkness
-##    ile aradaki geçiş. Bu düğüm iç mekanın çocuğu: iç mekan gizlenince (oyuncu dışarı çıkınca) CanvasModulate ve ışıklar kendiliğinden
-##    kapanır, dış dünya hiç etkilenmez (dışarıda CanvasModulate / Light2D yok - gün-gece orada atmosphere_overlay shader'ı).
-##  - KAYNAKLAR: PointLight2D + yumuşak (1-d)^2.2 hale dokusu (basamaksız; "ışıkların piksel piksel olmasını istemiyorum"), elips =
-##    düğümün dikey ölçeği (basıklık). Yerler pişmiş sahnenin karolarından (babaanne_npc.gd _find_spots yöntemi: doku adı + bloğun
-##    kesin dolu bir karosu): şömine + kazan ocağı (farklı evrede titrer), mumlar, duvar fenerleri, ayaklı lambalar. Gündüz şiddet x0,85 (madde 791).
-##  - PENCERELER: gündüz kuzey pencerelerinden düz öne yumuşak YELPAZE + camın çevresinde küçük ılık aydınlık, alt duvardaki görünmeyen
-##    pencerelerden yukarı geniş yelpaze (dokular tools/gen_cozy_ev_isik.py); gece yelpazeler kapalı, pencerelerde soğuk ay halesi.
-##  - IŞIKSIZ EŞYALAR: ışık veren eşyaların karoları (ve pencere CAMI - yalnız cam pikselleri, ayrı katman, madde 792) LIGHT_MODE_UNSHADED malzemeyle çizilir - önizlemedeki
-##    "emissive" (unshaded öğeye ne CanvasModulate ne Light2D işler). İç mekanın TileSet'i ortak kaynak: malzeme karoya bir kez yazılır.
-##  - Oyuncu başındaki isim / can çubuğu / sohbet balonu gece karartılmasın: içerideyken bunlara da aynı unshaded malzeme (dışarıda
-##    ışık ve CanvasModulate olmadığından görünüşe etkisi yok).
-## FPS A/B: EV_ISIK=0 ortam değişkeni ışığı hiç kurmaz (house_interior.gd; tools/fps_micro/proc_ab.ps1).
 
 const AtmosphereMath := preload("res://scripts/atmosphere_math.gd")
 const HALO_TEX: Texture2D = preload("res://assets/fx/cozy_ev_isik/hale.png")
 const FAN_TEX: Texture2D = preload("res://assets/fx/cozy_ev_isik/pencere_yelpaze.png")
 const BOTTOM_FAN_TEX: Texture2D = preload("res://assets/fx/cozy_ev_isik/alt_yelpaze.png")
-const HALO_TEX_RADIUS := 256.0 ## hale.png 512 px: yarıçap R için düğüm ölçeği R / 256
-const FAN_TEX_SCALE := 0.5 ## yelpaze dokuları 2 doku pikseli / dünya pikseli
+const HALO_TEX_RADIUS := 256.0
+const FAN_TEX_SCALE := 0.5
 const TILE := 16.0
 
-## IŞIK_KIPLERI["gece" / "gunduz"]["ortam"] ve ["kaynak"]
-## 2026-11-19 (madde 791, kullanıcı: "içerinin biraz daha karanlık olmasını istiyorum, ışıklarla aydınlansın, daha cozy olur"): ortam
-## koyulaştı (gece 0,42/0,37/0,48 -> 0,35/0,30/0,41; gündüz 0,95/0,92/0,87 -> 0,66/0,60/0,56), gündüz lambalar yanık (x0,4 -> x0,85),
-## mum/fener/lamba haleleri biraz büyüdü. Önceki tur ters yöndeydi (2026-11-07: "evin içi çok karanlık dışarısı gündüz olmasına
-## rağmen" -> 0,72 -> 0,95): gündüz pencere yelpazeleri aynı kaldı, içerisi gündüz hâlâ geceden belirgin aydınlık.
-const AMBIENT_NIGHT := Color(0.35, 0.30, 0.41)
-const AMBIENT_DAY := Color(0.66, 0.60, 0.56)
+const AMBIENT_NIGHT := Color(0.44, 0.39, 0.50)
+const AMBIENT_DAY := Color(0.86, 0.82, 0.76)
 const SOURCE_DAY_MULT := 0.85
 
-## EMIT: eşya -> doku + bloğun kesin dolu karosu (atlas) + o karonun bloktaki yeri (rel) + ışıksız çizilecek blok karoları +
-## blok sol üstüne göre ışık noktası (at), yarıçap, renk, şiddet, basıklık (dikey/yatay), titreme evresi (yoksa NAN).
 const WARM := Color(1.0, 0.68, 0.38)
 const SOURCES: Array[Dictionary] = [
 	{"key": "somine", "tex": "Fireplace.png", "atlas": Vector2i(0, 0), "rel": Vector2i(0, 3), "block": Rect2i(0, 0, 1, 1),
 		"at": Vector2(24.0, 48.0), "radius": 178.0, "color": Color(1.0, 0.64, 0.34), "energy": 1.3, "squash": 0.72, "phase": 0.0},
+	{"key": "soba", "tex": "Hamam_soba.png", "atlas": Vector2i(0, 0), "rel": Vector2i(0, 3), "block": Rect2i(0, 0, 1, 1),
+		"at": Vector2(24.0, 40.0), "radius": 160.0, "color": Color(1.0, 0.64, 0.34), "energy": 1.3, "squash": 0.72, "phase": 0.0},
 	{"key": "kazan_ocak", "tex": "Kazan_ocak.png", "atlas": Vector2i(0, 0), "rel": Vector2i(0, 0), "block": Rect2i(0, 0, 2, 3),
 		"at": Vector2(16.0, 36.0), "radius": 140.0, "color": Color(1.0, 0.56, 0.28), "energy": 1.3, "squash": 0.78, "phase": 2.1},
 	{"key": "mum", "tex": "Candles.png", "atlas": Vector2i(0, 0), "rel": Vector2i(0, 0), "block": Rect2i(0, 0, 2, 2),
@@ -50,28 +30,24 @@ const SOURCES: Array[Dictionary] = [
 		"at": Vector2(22.0, 16.0), "radius": 92.0, "color": Color(1.0, 0.72, 0.42), "energy": 0.95, "squash": 0.85, "phase": NAN},
 ]
 
-## Pencere (Pencere.png karo 0 gece / 1 gündüz, house_interior.gd _setup_windows). Noktalar pencere hücresinin sol üstüne göre.
 const WINDOW_TEX := "Pencere.png"
-const WINDOW_DAY_ATLAS := Vector2i(1, 0) ## Pencere.png gündüz karesi (cam pikselleri = iki kare arasında değişenler)
-## CAM KATMANI (madde 792, kullanıcı: "pencereler düzenlenmedi, gece ve gündüze ortam ışığına uygun değil"): eskiden gündüz karosunun
-## TAMAMI ışıksızdı -> ortam koyulaşınca kütük çerçeve duvarda açık bir kare gibi parlıyordu, cam da karanlık 0,5'te sertçe değişiyordu.
-## Artık pencere karosu (çerçeve) duvar gibi ışık alır; yalnız CAM pikselleri pencere katmanının çocuğu olan iki ışıksız katmanda
-## "dışarının görüntüsü" olarak çizilir: gece camı (GLASS_NIGHT_LEVEL kısık, hep tam örter) + üstünde gündüz camı (alfa = 1 - karanlık).
+const WINDOW_DAY_ATLAS := Vector2i(1, 0)
 const GLASS_NIGHT_LEVEL := 0.75
 const MOON := {"at": Vector2(8.0, 22.0), "radius": 34.0, "color": Color(0.55, 0.66, 0.95), "energy": 0.45, "squash": 1.6}
 const WINDOW_GLOW := {"at": Vector2(8.0, 8.0), "radius": 20.0, "color": Color(1.0, 0.95, 0.85), "energy": 0.45, "squash": 1.0}
-## huzme: pencerenin ortasından, hücre tepesinin 10 px altından (önizlemede bas 74 = satır 4) aşağı 100 px.
 const FAN := {"x": 8.0, "start": 10.0, "length": 100.0, "color": Color(1.0, 0.94, 0.78), "energy": 0.6}
-## alt_huzme: alt duvardaki görünmeyen pencereler (ALT_PENCERE), BOTTOM * 16 + 8'den yukarı 92 px.
 const BOTTOM_WINDOW_X: Array[float] = [112.0, 296.0, 462.0, 552.0]
-## B yerleşimi (madde 790, scenes/ev_ici_baked_b.tscn): mutfak 9 sütun sağa, ayı postu 11 sütun sola kaydı
 const BOTTOM_WINDOW_X_B: Array[float] = [120.0, 256.0, 462.0, 552.0]
 const BOTTOM_WINDOW_Y := 328.0
+const BOTTOM_WINDOW_X_C: Array[float] = [184.0, 296.0, 424.0]
+const BOTTOM_WINDOW_Y_C := 280.0
+const BOTTOM_WINDOW_X_D: Array[float] = [120.0, 312.0, 456.0]
+const BOTTOM_WINDOW_X_E: Array[float] = [72.0, 224.0, 312.0]
+const BOTTOM_WINDOW_Y_E := 296.0
+const BOTTOM_WINDOW_X_F: Array[float] = [72.0, 200.0, 344.0]
+const BOTTOM_WINDOW_Y_F := 312.0
 const BOTTOM_FAN := {"length": 92.0, "color": Color(1.0, 0.94, 0.78), "energy": 0.42}
 
-## Godot 2D bir çizim öğesini (karo katmanında bir dörtgen) en fazla 16 ışıkla aydınlatır, fazlası sessizce düşer (dörtgen sınırında
-## ışık kesilir). Varsayılan 16 karoluk (256 px) dörtgende alacakaranlıkta (gündüz + gece pencere ışıkları birlikte açık) 18 ışık
-## düşüyordu -> iç mekan katmanları 8 karoluk dörtgen (en kötü 12; tests/test_cozy_ev_isik.gd bütçeyi denetler).
 const LIGHT_QUADRANT := 8
 const MAX_LIGHTS_PER_ITEM := 15
 
@@ -82,13 +58,13 @@ const OVERLAY_CHECK := 0.5
 static var _unlit: CanvasItemMaterial = null
 
 var ambient: CanvasModulate = null
-var darkness: float = 0.0 ## son uygulanan (test)
-var clock_override: float = -1.0 ## test / yakalama: >= 0 iken atmosfer yerine bu gün saati
-var _sources: Array[Dictionary] = [] ## {"light", "energy", "phase", "key"}
-var _day: Array[Dictionary] = [] ## gündüz pencere ışıkları {"light", "energy"}
-var _night: Array[Dictionary] = [] ## gece ay haleleri
-var _glass_day: TileMapLayer = null ## pencere camı (madde 792): gündüz camı, alfa 1 - karanlık
-var _glass_night: TileMapLayer = null ## gece camı, hep tam örter (alttaki ışık alan cam görünmez)
+var darkness: float = 0.0
+var clock_override: float = -1.0
+var _sources: Array[Dictionary] = []
+var _day: Array[Dictionary] = []
+var _night: Array[Dictionary] = []
+var _glass_day: TileMapLayer = null
+var _glass_night: TileMapLayer = null
 var _t: float = 0.0
 var _overlay_check: float = 0.0
 
@@ -100,7 +76,6 @@ static func unlit_material() -> CanvasItemMaterial:
 	return _unlit
 
 
-## house_interior.gd çağırır (bu düğüm interior'un çocuğu olarak eklendikten sonra).
 func setup(interior: Node2D) -> void:
 	name = "EvIciIsik"
 	ambient = CanvasModulate.new()
@@ -135,7 +110,6 @@ func _current_darkness() -> float:
 	return 0.0
 
 
-## Gün-gece karışımı: ortam rengi, kaynak şiddeti (gündüz x0,6), pencere yelpazeleri (gündüz) / ay haleleri (gece), ateş titremesi.
 func _apply(dark: float) -> void:
 	darkness = dark
 	ambient.color = AMBIENT_DAY.lerp(AMBIENT_NIGHT, dark)
@@ -145,7 +119,7 @@ func _apply(dark: float) -> void:
 		var l: PointLight2D = s["light"]
 		var e: float = float(s["energy"]) * mult
 		var ph: float = s["phase"]
-		if not is_nan(ph): ## ateş: yavaş + hızlı iki dalga, yarıçap ve şiddet birlikte (light_map)
+		if not is_nan(ph):
 			var f: float = 0.06 * sin(ms / 260.0 + ph) + 0.04 * sin(ms / 97.0 + 1.3 + ph * 1.7)
 			l.texture_scale = 1.0 + f
 			e *= 1.0 + 1.4 * f
@@ -155,13 +129,9 @@ func _apply(dark: float) -> void:
 	for w: Dictionary in _night:
 		_set_level(w, dark)
 	if _glass_day != null:
-		_glass_day.modulate.a = 1.0 - dark ## self_modulate karolara geçmez (karolar alt çizim öğeleri)
+		_glass_day.modulate.a = 1.0 - dark
 
 
-## Pencere camı katmanları (bkz. GLASS_NIGHT_LEVEL): pencere katmanının hemen ARDINDAKİ kardeşler - çizim sırası pencereyle aynı
-## (sonraki eşya katmanlarının altında). TUZAK: TileMapLayer'ın ÇOCUĞU olan TileMapLayer kendi visible/modulate'ini yok sayıyordu
-## (karoları ebeveyninkiyle çiziliyor: gece de tam parlak gündüz camı). Çarpışma katmanları isimle seçilir (FULL/FOOT_LAYERS), eşya /
-## pencere taramaları doku adına bakar (cam dokusunun yolu yok) -> bu katmanlar hiçbir taramaya girmez.
 func _build_glass(interior: Node2D) -> void:
 	for child: Node in interior.get_children():
 		var layer := child as TileMapLayer
@@ -233,7 +203,6 @@ static func _set_level(w: Dictionary, k: float) -> void:
 	l.enabled = k > 0.001
 
 
-## Işık veren eşyaların karolarına (ve gündüz camına) unshaded malzeme: TileSet'teki atlas kaynağı doku adından bulunur.
 func _mark_emissive(interior: Node2D) -> void:
 	var sets: Dictionary = {}
 	for child: Node in interior.get_children():
@@ -246,7 +215,7 @@ func _mark_emissive(interior: Node2D) -> void:
 			if src == null or src.texture == null:
 				continue
 			var tex_name: String = src.texture.resource_path.get_file()
-			if tex_name == WINDOW_TEX: ## çerçeve ışık alır, cam ayrı ışıksız katmanda (_build_glass, madde 792)
+			if tex_name == WINDOW_TEX:
 				if not src.has_tile(WINDOW_DAY_ATLAS):
 					src.create_tile(WINDOW_DAY_ATLAS)
 				continue
@@ -293,9 +262,14 @@ func _place_lights(interior: Node2D) -> void:
 					var l := _halo(origin + (s["at"] as Vector2), s["radius"], s["squash"], s["color"])
 					l.name = "Isik_%s_%d" % [s["key"], _sources.size()]
 					_sources.append({"light": l, "energy": s["energy"], "phase": s["phase"], "key": s["key"]})
-	var bottom_x: Array[float] = BOTTOM_WINDOW_X_B if interior.scene_file_path.ends_with("_b.tscn") else BOTTOM_WINDOW_X
+	var is_e: bool = interior.scene_file_path.ends_with("_e.tscn")
+	var is_f: bool = interior.scene_file_path.ends_with("_f.tscn")
+	var is_d: bool = interior.scene_file_path.ends_with("_d.tscn")
+	var is_c: bool = interior.scene_file_path.ends_with("_c.tscn") or is_d
+	var bottom_x: Array[float] = BOTTOM_WINDOW_X_F if is_f else BOTTOM_WINDOW_X_E if is_e else BOTTOM_WINDOW_X_D if is_d else BOTTOM_WINDOW_X_C if is_c else (BOTTOM_WINDOW_X_B if interior.scene_file_path.ends_with("_b.tscn") else BOTTOM_WINDOW_X)
+	var bottom_y: float = BOTTOM_WINDOW_Y_F if is_f else BOTTOM_WINDOW_Y_E if is_e else BOTTOM_WINDOW_Y_C if is_c else BOTTOM_WINDOW_Y
 	for x: float in bottom_x:
-		var l := _fan(BOTTOM_FAN_TEX, Vector2(x, BOTTOM_WINDOW_Y - float(BOTTOM_FAN["length"]) * 0.5), BOTTOM_FAN["color"])
+		var l := _fan(BOTTOM_FAN_TEX, Vector2(x, bottom_y - float(BOTTOM_FAN["length"]) * 0.5), BOTTOM_FAN["color"])
 		l.name = "AltPencere_%d" % _day.size()
 		_day.append({"light": l, "energy": BOTTOM_FAN["energy"]})
 
@@ -332,7 +306,6 @@ func _fan(tex: Texture2D, center: Vector2, color: Color) -> PointLight2D:
 	return l
 
 
-## İçerideki oyuncu / kukla / NPC başındaki yazı ve çubuklar ışıksız (okunur kalsın).
 func _keep_overlays_unlit() -> void:
 	for g: StringName in OVERLAY_GROUPS:
 		for n: Node in get_tree().get_nodes_in_group(g):

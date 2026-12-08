@@ -1,9 +1,5 @@
 extends Node2D
 
-## MEDUSA TAŞLAŞMASI görseli (madde 682; player.gd apply_petrify / apply_stone_slow). Oyuncuya (ya da uzak kopyasına, "skill_scene" yayınıyla -
-## player.gd _play_and_broadcast_skill_fx) çocuk olarak eklenir: sahibinin AnimatedSprite2D'sinin o anki karesini birebir kopyalayan bir kaplama,
-## renkleri gri taş tonlarına çevrilmiş (parlaklık korunur -> figür, gölge ve kontür okunur). mode 0 = TAŞLAŞMA (tüm beden), mode 1 = TAŞ AĞIRLIĞI
-## (yavaşlama: yalnız bacaklar, karenin alt LEG_FRACTION'ı). `duration` sonunda FADE ile söner, kendini siler. Sahibin malzemesine/rengine dokunmaz.
 
 const LEG_FRACTION := 0.42
 const FADE := 0.25
@@ -53,7 +49,6 @@ func _ready() -> void:
 	_sync()
 
 
-## Aynı tazelemeyle tekrar uygulanırsa süre baştan.
 func refresh(new_duration: float) -> void:
 	_t = 0.0
 	duration = maxf(duration, new_duration)

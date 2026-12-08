@@ -195,7 +195,6 @@ func test_q_evolutions_duration_ap_speed() -> void:
 	p._activate_skill()
 	_finish_focus(p)
 	assert(is_equal_approx(p.damage_bonus, ap0 * 1.25), "Pusu: +%%25 saldırı gücü (%s -> %s)" % [ap0, p.damage_bonus])
-	p._assasin_passive_timer = 0.0 ## Q pasifi de tetikler (+%15 hız, madde 770) - burada yalnız evrimin +%20'si ölçülür
 	assert(is_equal_approx(p.get_effective_move_speed(), speed0 * 1.2), "Sessiz Adımlar: görünmezken +%%20 hız")
 	assert(is_instance_valid(p._assasin_empower_fx), "Pusu parıltısı açık olmalı")
 	_expire_q(p)
@@ -211,23 +210,18 @@ func test_q3_keeps_the_passive_on_while_invisible() -> void:
 	p.apply_skill_evolution("assasin_q3", true)
 	p._activate_skill()
 	_finish_focus(p)
-	p._assasin_passive_timer = 0.0 ## Q'nun kendi 3 sn'lik tetiği bitmiş say
-	assert(p.assasin_passive_active() and is_equal_approx(p.assasin_passive_crit_bonus(), 0.30) and p.is_ghost_now(),
+	assert(p.assasin_mastery_active() and is_equal_approx(p.assasin_mastery_crit_bonus(), 0.30) and p.is_ghost_now(),
 		"görünmezken pasif açık (kritik + birimlerden geçme)")
 	var fx: Node = p.get_node_or_null("AssasinPassiveFx")
 	assert(fx != null and float(fx.call("time_left")) > 15.0, "görsel görünmezlik boyunca sürmeli: %s" % [fx.call("time_left") if fx else -1.0])
-	p._assasin_passive_on_skill_used() ## arada E/R kullanımı görseli 3 sn'ye KISALTMAMALI
-	assert(float(fx.call("time_left")) > 15.0, "yeniden tetik görseli kısaltmamalı: %s" % fx.call("time_left"))
-	p._assasin_passive_timer = 0.0
 	_expire_q(p)
-	assert(not p.assasin_passive_active(), "görünmezlik bitince pasif kapanır (sayaç da bitmişse)")
+	assert(not p.assasin_mastery_active(), "görünmezlik bitince pasif kapanır (sayaç da bitmişse)")
 	assert(float(fx.call("time_left")) <= 0.61, "görsel solma payına inmeli: %s" % fx.call("time_left"))
 	_cleanup()
 	var q := _make_player()
 	q._activate_skill()
 	_finish_focus(q)
-	q._assasin_passive_timer = 0.0
-	assert(not q.assasin_passive_active(), "evrim yokken görünmezlik pasifi açık tutmaz")
+	assert(not q.assasin_mastery_active(), "evrim yokken görünmezlik pasifi açık tutmaz")
 	_cleanup()
 
 

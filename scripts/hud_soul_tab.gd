@@ -1,35 +1,31 @@
 extends Control
-## RUH KIYMIĞI ROZETİ (madde 865 kulağı, kullanıcı 2026-12-02: "paneli ufalt, sadece mevcut oyunda kazanılan ruh kıymıkları görünsün,
-## oyun içinde birikince de arttığı gözüksün o kadar"). HUD'un SOL kenarına yapışık KÜÇÜK rozet: mor yıldız + BU OYUNDA kazanılan kıymık.
-## Açılır panel / toplam / son kazançlar / sonraki kademe KALDIRILDI.
-##
-## Kazanç kaynağı: GameManager.run_shards_gained (main.gd _bank_meta -> _emit_shard_gain; her peer KENDİ kaydına yazar, ağ yok).
-## Kazanınca: rozetten "+N" yükselir, sayı sayarak artar, rozet parlar, kıymık sesi yükselen tıklarla çalar.
-## Debug / kilit açık modunda kıymık yazılmaz -> sayı sönük + ipucu. Telefon arayüzünde kurulmaz (hud.gd _create_soul_tab).
 
 const DK := preload("res://scripts/menu_dark_kit.gd")
 const HT := preload("res://scripts/hud_theme.gd")
 const Loc := preload("res://scripts/localization.gd")
 
-const FS := 32 ## m5x7 tam katı (stil rehberi 16/32/48)
+const FS := 32
 const TAB_W := 96.0
 const TAB_H := 48.0
-const TOP_FRAC := 0.40 ## rozetin ekran yüksekliğindeki yeri (sağ sütundaki minimap + grup listesinin altı)
+const TOP_FRAC := 0.40
 const ROLL_SEC := 0.7
-## SAYAÇ SESİ (kullanıcı 2026-12-01: "artarken ses efekti çıkmalı tatmin edici"): sayı sayarken oyunun MEVCUT kıymık sesi (Ruh Mağazası /
-## anahtar: events/crystal_collect.wav, sentez YOK) kısa aralıklarla tıklar, her tık majör gamda bir basamak yükselir, son tık bir oktav
-## yukarıda ve biraz daha yüksek. Tık sayısı kazançla artar (+2 -> 2 tık, kademe -> 6-8 tık). Önizleme: tools/proto_20261201/ruh_kulak/ses_onizleme.py
 const TICK_STREAM := preload("res://assets/audio/events/crystal_collect.wav")
-const TICK_SCALE: Array[int] = [0, 2, 4, 5, 7, 9, 11] ## yarım ton; son tık her zaman 12 (oktav)
+const TICK_SCALE: Array[int] = [0, 2, 4, 5, 7, 9, 11]
 const TICK_MIN := 2
 const TICK_MAX := 8
 const TICK_GAP_MIN := 0.075
 const TICK_DB := -11.0
 const TICK_FINAL_DB := -7.0
 const TICK_VOICES := 4
+const POP_SCALE := 2.0
+const POP_IN := 0.14
+const POP_OUT := 0.35
+const GLOW_SIZE := 18
 
 var _tab: PanelContainer
 var _tab_count: Label
+var _glow: Panel
+var _pop_tw: Tween
 
 var _shown: int = 0
 var _roll_tw: Tween
@@ -43,7 +39,7 @@ var _tick_tw: Tween
 
 func _ready() -> void:
 	name = "SoulTab"
-	process_mode = Node.PROCESS_MODE_ALWAYS ## duraklatma (kart seçimi, dükkan) sırasında da sayar
+	process_mode = Node.PROCESS_MODE_ALWAYS
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	set_anchors_preset(Control.PRESET_FULL_RECT)
 	_build()
@@ -57,16 +53,26 @@ func _ready() -> void:
 
 
 func _build() -> void:
-	## Rozet: ekranın sol kenarına yapışık, sol köşeleri düz
 	_tab = PanelContainer.new()
 	var tsb := DK.sb(Color(HT.WIN_PANEL, 0.92), HT.WIN_LINE, 3, 6, 9.0)
 	tsb.corner_radius_top_left = 0
 	tsb.corner_radius_bottom_left = 0
 	_tab.add_theme_stylebox_override("panel", tsb)
 	_tab.custom_minimum_size = Vector2(TAB_W, TAB_H)
-	_tab.mouse_filter = Control.MOUSE_FILTER_PASS ## yalnız ipucu için; tıklama yok
+	_tab.mouse_filter = Control.MOUSE_FILTER_PASS
 	_tab.tooltip_text = Loc.t("Ruh Kıymığı")
 	add_child(_tab)
+	_glow = Panel.new()
+	_glow.show_behind_parent = true
+	_glow.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var gsb := StyleBoxFlat.new()
+	gsb.bg_color = Color(HT.SOUL, 0.0)
+	gsb.shadow_color = Color(HT.SOUL, 0.9)
+	gsb.shadow_size = GLOW_SIZE
+	gsb.set_expand_margin_all(9.0)
+	_glow.add_theme_stylebox_override("panel", gsb)
+	_glow.modulate.a = 0.0
+	_tab.add_child(_glow)
 	var th := DK.h(6)
 	_tab.add_child(th)
 	th.add_child(DK.ShardIcon.new(23.0))
@@ -78,7 +84,7 @@ func _build() -> void:
 func _place() -> void:
 	if not is_inside_tree():
 		return
-	_tab.position = Vector2(-3.0, roundf(get_viewport_rect().size.y * TOP_FRAC)) ## sol çerçeve ekran dışında
+	_tab.position = Vector2(-3.0, roundf(get_viewport_rect().size.y * TOP_FRAC))
 
 
 func _apply_disabled() -> void:
@@ -88,11 +94,8 @@ func _apply_disabled() -> void:
 	_tab.tooltip_text = Loc.t("Bu modda kıymık yazılmaz")
 
 
-## reason "tier:4" / "layer:2" / "time:3" / "victory:0" / "achievement:0" (main.gd _emit_shard_gain).
-## main.gd sinyalden ÖNCE GameManager.run_shards_earned'i artırır -> hedef her zaman o.
 func _on_gained(amount: int, _reason: String) -> void:
 	_roll_to(GameManager.run_shards_earned)
-	## Aynı bankalamada gelen parçalar (Kademe I/II/III + Süre) tek "+N" olarak yükselir, üst üste binmez.
 	_pending_plus += amount
 	if not _plus_queued:
 		_plus_queued = true
@@ -114,13 +117,13 @@ func _set_shown(v: int) -> void:
 func _flush_plus() -> void:
 	_plus_queued = false
 	if _pending_plus > 0 and is_instance_valid(_tab):
+		_pop()
 		_float_plus(_pending_plus)
 		_flash()
 		_play_ticks(_pending_plus)
 	_pending_plus = 0
 
 
-## (oktav dahil) tık dizisi: [yarım ton, dB] - saf fonksiyon (test). Son tık oktav.
 static func tick_plan(amount: int) -> Array:
 	var n: int = clampi(amount, TICK_MIN, TICK_MAX)
 	var out: Array = []
@@ -139,7 +142,7 @@ func _play_ticks(amount: int) -> void:
 			add_child(p)
 			_voices.append(p)
 	if _tick_tw and _tick_tw.is_valid():
-		_tick_tw.kill() ## yeni kazanç eski diziyi keser (üst üste binmesin)
+		_tick_tw.kill()
 	var plan: Array = tick_plan(amount)
 	var gap: float = maxf(TICK_GAP_MIN, ROLL_SEC / float(plan.size()))
 	_tick_tw = create_tween()
@@ -157,19 +160,33 @@ func _tick(semitones: int, db: float) -> void:
 	p.play()
 
 
-## Rozetten "+N" yükselir (konum + saydamlık; ölçek animasyonu piksel yazıyı bulandırırdı, stil rehberi 3).
 func _float_plus(amount: int) -> void:
 	var l := DK.lbl("+%d" % amount, FS, HT.SOUL, HORIZONTAL_ALIGNMENT_CENTER)
 	l.add_theme_color_override("font_outline_color", HT.DEEP)
 	l.add_theme_constant_override("outline_size", 6)
 	add_child(l)
-	l.size = Vector2(TAB_W, 36)
-	var start := _tab.position + Vector2(0.0, -30.0)
+	l.size = Vector2(TAB_W * POP_SCALE, 36)
+	var start := _tab.position + Vector2(0.0, -_tab.size.y * 0.5 * (POP_SCALE - 1.0) - 34.0)
 	l.position = start
 	var tw := l.create_tween().set_parallel(true)
 	tw.tween_property(l, "position:y", start.y - 54.0, 1.3).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
 	tw.tween_property(l, "modulate:a", 0.0, 0.5).set_delay(0.8)
 	tw.chain().tween_callback(l.queue_free)
+
+
+func _pop() -> void:
+	if _pop_tw and _pop_tw.is_valid():
+		_pop_tw.kill()
+	_tab.pivot_offset = Vector2(0.0, _tab.size.y * 0.5)
+	_pop_tw = _tab.create_tween()
+	_pop_tw.tween_property(_tab, "scale", Vector2.ONE * POP_SCALE, POP_IN).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	_pop_tw.parallel().tween_property(_glow, "modulate:a", 1.0, POP_IN)
+	var beat: float = ROLL_SEC / 4.0
+	for i in range(2):
+		_pop_tw.tween_property(_glow, "modulate:a", 0.45, beat).set_trans(Tween.TRANS_SINE)
+		_pop_tw.tween_property(_glow, "modulate:a", 1.0, beat).set_trans(Tween.TRANS_SINE)
+	_pop_tw.tween_property(_tab, "scale", Vector2.ONE, POP_OUT).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN_OUT)
+	_pop_tw.parallel().tween_property(_glow, "modulate:a", 0.0, POP_OUT + 0.25)
 
 
 func _flash() -> void:

@@ -1,9 +1,5 @@
 extends "res://scripts/enchant_behavior.gd"
 
-## Üçlü Ok (Yay, kalıcı özellik) - bkz. EnchantDefs "uclu_ok". Her fan_every. atışta ana okun yanında fan_extra ok daha yelpaze
-## halinde (fan_deg derece aralıkla, iki yana dönüşümlü; yan oklar fan_dmg hasar). Oklar silahın normal atış yolundan geçer
-## (weapon.gd fire_enchant_shot) -> ses/efekt/uzak kopya normal atışla aynı. Delici Uçlar = ortak "pierce". Final: yelpaze sonrası
-## fan_haste kadar kısa süre saldırı hızı.
 
 const HASTE_TIME := 1.5
 

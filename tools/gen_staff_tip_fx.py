@@ -9,7 +9,7 @@ Satırların bir kısmı ömrün daha erken bir yerinde biter (prototipteki rast
 kendi hızıyla shader'da uçar (emitter rastgele hız verir); mor zerrenin girdabı ve kıvılcımların yörüngesi (yerçekimi dahil)
 sayfaya pişirilir (kıvılcım çizgisi hız yönünde - döndürülemeyen sayfada yön satırla seçilir).
 
-Çıktılar assets/fx/staff_tip/: ember_sheet.png (Ateş), frost_sheet.png (Buz), mote_sheet.png (Arcane), spark_tip_sheet.png
+Çıktılar assets/fx/staff_tip/: mote_sheet.png (Arcane), spark_tip_sheet.png
 (Yıldırım ucu, 8 yukarı yön), spark_hit_sheet.png (Yıldırım isabeti, 8 dış yön), crackle_sheet.png (uçta cızırtı, 8 kare),
 prism_sheet.png (Gökkuşağı Asası, madde 309: ışın paletinin 6 rengi x 3 satır; satır = renk, emitter rastgele satır seçer ->
 tanecik başına rastgele renk).
@@ -90,26 +90,6 @@ def frac(k, end):
 
 
 # ------------------------------------------------------------------ partikül kareleri (prototip Emitter.draw kuralları)
-def ember(cell, f, big):
-    i = min(4, int((f ** 1.5) * 5.0))
-    if big and f < 0.35:
-        cell.plus(0, 0, 1, FIRE[0], FIRE[2], 1.0)
-    else:
-        cell.put(0, 0, FIRE[i], 1.0 if f < 0.8 else 0.75)
-        if f < 0.55:
-            cell.put(0, 1, FIRE[min(4, i + 1)], 0.75)
-
-
-def frost(cell, f, glint):
-    if glint:
-        r = [0, 1, 2, 1, 0][min(4, int(f * 5.0))]
-        cell.plus(0, 0, r, ICE[0], ICE[1 + min(2, int(f * 3.0))], 1.0 if f < 0.8 else 0.75)
-    else:
-        cell.put(0, 0, ICE[min(3, int(f * 3.0))], 1.0 if f < 0.75 else 0.5)
-        if f < 0.45:
-            cell.put(1, 0, ICE[1], 0.75)
-
-
 def mote(cell, f, dia, ph, life):
     age = f * life
     ox = (9.0 / 6.0) * (math.sin(age * 6.0 + ph) - math.sin(ph)) / TEXEL  # prototip: vx += cos(6 yaş + faz) x 9
@@ -190,10 +170,6 @@ HIT_LIFE = 0.36
 
 
 def main():
-    bake("ember_sheet.png", [(1.0, False), (0.6, False), (0.8, True), (0.75, False)],
-         lambda c, f, row: ember(c, f, row[1]), 5)
-    bake("frost_sheet.png", [(1.0, False), (0.65, False), (1.0, True), (0.75, True)],
-         lambda c, f, row: frost(c, f, row[1]), 7)
     bake("mote_sheet.png", [(1.0, False, 0.0), (0.7, False, math.pi), (1.0, True, math.pi / 2), (0.75, True, math.pi * 1.5)],
          lambda c, f, row: mote(c, f, row[1], row[2], LIFE["mote"] * row[0]), 11)
     # satır 3k..3k+2 = RB[k]: uzun toz / kısa toz / parıltı (bitişler renkten renge kayar, hep aynı anda sönmesinler);

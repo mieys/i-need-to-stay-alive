@@ -48,7 +48,7 @@ func test_profile_only_desert() -> void:
 	var prev: String = str(GameManager.selected_map)
 	for id: String in MapProfiles.ids():
 		GameManager.selected_map = id
-		assert(MapProfiles.sandstorm() == (id == "col"), "kum fırtınası yalnız Altın Kumlar'da: %s" % id)
+		assert(MapProfiles.sandstorm() == (id in ["col", "col_ada"]), "kum fırtınası yalnız çöl haritalarında (Altın Kumlar, Çöl Yarımadası): %s" % id)
 	GameManager.selected_map = "col"
 	assert(MapProfiles.map_weather(AtmosphereMath.Weather.STORM) == AtmosphereMath.Weather.STORM, "çölde sağanak yuvası açığa çevrilmez")
 	GameManager.selected_map = prev

@@ -1,22 +1,18 @@
 extends Node2D
 
-## RİTÜEL HEYKELİ (madde 496, "Ritüeli Boz"): salt görsel + hareket engeli, her makinede main.gd kurar (host'ta da; kristaller host'ta gerçek,
-## istemcide kozmetik - ikisi de "mission_targets" grubunda, heykel onları görev kimliğiyle bulur). Sanat: Batık Nekropol setinin ruh ateşli
-## heykeli (harita/zindan/batik_nekropol/Statue_fire.png, 6 x 80x80) - ana haritada da aynı (oyunun kendi sanatı). Ruh ateşinden yaşayan her
-## kristale titreyen enerji ipi; ritüel süresi azaldıkça ip parlar, heykel hızlanır. Bitince: bozulduysa alev söner, tamamlandıysa parlayıp söner.
 
 const SHEET: Texture2D = preload("res://harita/zindan/batik_nekropol/Statue_fire.png")
 const HFRAMES := 6
 const FPS := 8.0
-const SPRITE_OFFSET := Vector2(0, -34) ## heykel tabanı düğüm noktasında
-const FLAME_POS := Vector2(0, -58) ## ipin heykel ucu (ruh ateşi)
+const SPRITE_OFFSET := Vector2(0, -34)
+const FLAME_POS := Vector2(0, -58)
 const DEPTH_HEIGHT := 70.0
 const DEPTH_HALF_WIDTH := 26.0
 const BEAM_CORE := Color(0.92, 0.78, 1.0, 0.95)
 const BEAM_EDGE := Color(0.55, 0.3, 0.85, 0.55)
 
 var mission_id: int = 0
-var block_radius: float = 18.0 ## "move_blockers" (player.gd)
+var block_radius: float = 18.0
 var _spr: Sprite2D = null
 var _t: float = 0.0
 var _duration: float = 75.0
@@ -63,7 +59,6 @@ func _crystals() -> Array:
 	return out
 
 
-## Enerji ipi: kristalden heykelin ateşine, ortası hafifçe sarkan ve titreyen 2 px çekirdek + kenar (piksel ızgarasına oturur).
 func _draw() -> void:
 	if _done:
 		return
@@ -98,7 +93,6 @@ func _update_depth() -> void:
 	z_index = 2 if behind else 0
 
 
-## Görev bitti (her makinede, main.gd tamamlandı yayınında): bozulduysa (başarı) ateş söner; tamamlandıysa (başarısızlık) parlar. Sonra silinir.
 func finish(broken: bool) -> void:
 	if _done:
 		return

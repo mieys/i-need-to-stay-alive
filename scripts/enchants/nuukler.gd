@@ -1,8 +1,5 @@
 extends "res://scripts/enchant_behavior.gd"
 
-## Nuukler (Fişek) - bkz. EnchantDefs "nuukler". Fişek patladığı yerde radyasyon alanı (enchant_area "field" + radiation
-## sayfası): 0,5 sn'de bir hasar, (Doku Çürümesi) yavaşlatma + "tüm hasardan fazla al". Final: çarpma anında mantar bulutu
-## (mushroom sayfası, 100 birim %200) ve radyasyon kalkanı tamamen yok sayar ("pen" 1.0).
 
 const MUSHROOM_RADIUS := 100.0
 

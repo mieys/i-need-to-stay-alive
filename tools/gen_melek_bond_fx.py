@@ -148,10 +148,7 @@ def halo_table():
             rows.append('\t\tVector2i(%d, %d): [Vector2(%.1f, %.1f), Vector2(%.1f, %.1f)],' % (x, y, lx + 0.5, ly + 0.5, rx + 0.5, ry + 0.5))
         if rows:
             blocks.append('\t"%s": {\n%s\n\t},' % (name, '\n'.join(rows)))
-    src = ('## OTOMATİK ÜRETİLDİ - elle düzenleme: tools/gen_melek_bond_fx.py (Melek sanatı değişirse yeniden çalıştır).\n'
-           '## Melek sayfa adı (assets/characters/melek/sheets/<ad>.png) -> 48x48 bölge konumu -> halenin en sol ve en sağ ALTIN\n'
-           '## pikselinin merkezi (kare pikseli, sol üst 0,0). Melek Q/E bağı (melek_bond_fx.gd) haleden buradan çıkar; halesiz kareler yok.\n'
-           'const POINTS := {\n' + '\n'.join(blocks) + '\n}\n')
+    src = ('const POINTS := {\n' + '\n'.join(blocks) + '\n}\n')
     with open(os.path.join(PROJECT, 'scripts', 'melek_halo_table.gd'), 'w', encoding='utf-8', newline='\n') as fh:
         fh.write(src)
     return n_found, n_total

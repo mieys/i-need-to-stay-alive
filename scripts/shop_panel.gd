@@ -1,46 +1,9 @@
 extends Control
-## class_name eklendi (kullanıcı isteği: mini dükkan aktivitesi) - yeni
-## mini_shop_screen.gd, dükkanın kendi geliştirme fiyat formüllerini
-## (MAX_LEVELS/_upgrade_cost/_copy_cost/_item_cost, hepsi zaten instance
-## state'ine bağımsız/pure fonksiyonlardı) İKİNCİ bir kopya yazmadan doğrudan
-## ShopPanel._upgrade_cost(...) gibi çağırabilsin diye.
 class_name ShopPanel
-const Loc := preload("res://scripts/localization.gd") ## dil desteği: Loc.t / Loc.pct (madde 446)
+const Loc := preload("res://scripts/localization.gd")
 
-## Kullanıcı isteği: "Dükkanı açınca sağında stat penceresinin de açılmasını
-## istiyorum" + "mini dükkan yerine direk dükkan açılsın" - hud.gd (eşleşen
-## istatistik panelini kapatmak için) VE main.gd (periyodik dükkan molasının
-## ne zaman bittiğini anlamak için, bkz. main.gd _on_mini_shop_screen_closed)
-## panel KENDİ X butonuyla kapandığında haberdar olmalı - eskiden hiçbir
-## sinyal yoktu (inventory_panel.gd'deki "closed" ile AYNI desen).
 signal closed
 
-## Every purchasable upgrade in the shop is a "leveled" item (spray).
-## Silah yükseltmeleri (dagger/fire_staff/lightning_staff/tabanca/tuftuf/
-## tufek) - hiçbiri "ana silah" değil, hepsi birebir aynı muamele gören,
-## satılabilir/yükseltilebilir normal owned_weapons kopyaları (bkz.
-## player.gd STARTING_WEAPON_BY_CHAR - hiçbir karakterin ayrı, ücretsiz bir
-## ana silahı yok).
-## Kalkan dükkandan satılmıyor (2026-09-29: herkes Standart Kalkanla başlıyor, bkz. main.gd
-## _grant_starting_shield); kalkan modları tamamen kaldırıldı.
-## DÜZELTME (kullanıcı isteği: "Tüm silah/kalkan geliştirmelerini 100 levele
-## yükseltip gelişim başına artan statları da buna göre güncelle... geliştirme
-## bedellerini buna göre büyük miktarda ucuzlatıp dengele") - eskiden silahlar
-## 10 (bazıları 30), kalkanlar 30, kalkan modları 10 seviyeye kapalıydı; artık
-## HEPSİ 100 (aynı toplam güç, 100 küçük artışa yayılmış - bkz. player.gd
-## _tier_from_level10/_visual_tier_from_level ve _upgrade_cost/
-## _weapon_upgrade_cost üstündeki yeni fiyat eğrisi notu). mine/gold_collector
-## (zaten 100'dü, silah/kalkan değil) ve spray (silah/kalkan değil, kapsam
-## dışı) DOKUNULMADI.
-## DÜZELTME (kullanıcı isteği: "Silah ve kalkan tierlarını 100 yapmanı
-## istemiştim onu 20'ye düşürerek geliştirme bedellerinin fiyatını ve
-## geliştirme başına artan gücünü buna göre eşitle. 100 leveldeki güç nasılsa
-## 20 leveldeki güç de öyle olacak şekilde güncelle." + takip mesajı: "altın
-## toplayıcı ve maden i de 100 levelden 20 levele düşür. ve onlar da aynı
-## şekilde dengelensin.") - silah/kalkan/kalkan modu VE mine/gold_collector
-## artık 20 (spray hâlâ kapsam dışı, 10'da kalıyor). Uç nokta gücü/toplam
-## maliyet KORUNDU - bkz. player.gd _tier_from_level10 (max 100->20, uç
-## noktalar aynı) ve aşağıdaki LEVEL_SCALE_TO_OLD_100/_upgrade_cost notu.
 const MAX_LEVELS := {
 	"spray": 10,
 	"dagger": 20, "fire_staff": 20, "lightning_staff": 20, "tabanca": 20, "tuftuf": 20, "tufek": 20, "arcane": 20, "yay": 20,
@@ -54,9 +17,6 @@ const UPGRADE_NAMES := {
 	"pence": "Tırpan", "topuz": "Balyoz", "uzunkilic": "Uzunkılıç",
 }
 
-## Biriktirilebilir silahların ikonları - Geliştirmeler sekmesindeki her slot
-## hangi silahı gösteriyorsa o silahın ikon dokusu burada aranır (bkz.
-## _refresh_upgrade_page).
 const WEAPON_ICON_TEXTURES := {
 	"dagger": "res://assets/weapons/yeni/bicak.png",
 	"fire_staff": "res://assets/weapons/yeni/fire_staff.png",
@@ -75,30 +35,9 @@ const WEAPON_ICON_TEXTURES := {
 	"uzunkilic": "res://assets/weapons/yeni/uzunkilic.png",
 }
 const WEAPON_KEYS := ["dagger", "fire_staff", "lightning_staff", "tabanca", "tuftuf", "tufek", "arcane", "yay", "crossbow", "boomerang", "buz_asasi", "fisek", "pence", "topuz", "uzunkilic"]
-## player.gd MAX_OWNED_WEAPONS ile birebir aynı olmalı - dükkandan satın
-## alınabilecek/başlangıçta sahip olunan, türü karışık olabilecek en fazla
-## silah sayısı (başlangıç silahı dahil). Hiçbir karakterin ayrı bir ana
-## silahı olmadığı için herkeste aynı: WEAPON_ICON_SLOTS.size() (bkz.
-## player.gd) ile birebir = 5.
-const MAX_OWNED_WEAPONS := 3 ## 2026-10-12 deneme: 5 -> 3 (bkz. player.gd MAX_OWNED_WEAPONS)
-## Fiyat etiketi eklendiğinde kartın custom_minimum_size.y'sine eklenen ekstra
-## boşluk (bkz. _ready() içindeki PriceLabel oluşturma döngüsü) - metnin
-## kartın dışına taşmaması için.
+const MAX_OWNED_WEAPONS := 3
 const PRICE_LABEL_EXTRA_HEIGHT := 36.0
 
-## NOT: "mine"/"gold_collector" satırları KALDIRILDI - kullanıcı isteğiyle
-## ("altın toplayıcı ve madeni oyundan tamamen kaldır ve ekranın sağındaki
-## arayüzlerini de sil") bu iki özellik oyundan tamamen çıktı: GameManager
-## durumu/pasif üretimi, hud.gd'nin sağdaki üretim butonları, MAX_LEVELS/
-## UPGRADE_NAMES kayıtları, maliyet dalları ve aşağıdaki fill bar'ları hepsi
-## silindi. Sahnedeki (zaten kalıcı olarak gizli olan) ProductionPage/
-## MineRow/GoldCollectorRow düğümleri artık hiçbir koddan referans almıyor.
-## "Geliştirmeler" sekmesi artık silah TÜRÜNE göre değil, SIRAYA (index)
-## göre çalışıyor - 5 hazır satır var ama her biri "boş bir slot", hangi
-## silahı gösterdiği GameManager.owned_weapons[i]'ye göre her _refresh()'te
-## yeniden belirleniyor (ikon/isim/seviye dahil). i < owned_weapons.size()
-## olduğu sürece görünür, fazlası gizlenir. Bu yüzden dict değil, sıralı bir
-## dizi - sıra ÖNEMLİ, owned_weapons ile aynı index'e karşılık gelmeli.
 @onready var upgrade_slot_panels: Array = [
 	$Frame/Margin/VBox/Body/Scroll/PagesVBox/UpgradesPage/FireUpgradeRow,
 	$Frame/Margin/VBox/Body/Scroll/PagesVBox/UpgradesPage/LightningUpgradeRow,
@@ -114,21 +53,6 @@ const PRICE_LABEL_EXTRA_HEIGHT := 36.0
 	$Frame/Margin/VBox/Body/Scroll/PagesVBox/UpgradesPage/TufekUpgradeRow/Inner/RowVBox/HBox,
 ]
 
-## Dükkandaki her "seçilebilir" ürün satırının PanelContainer'ı (tıklama
-## hedefi + seçiliyken vurgulanan kutu - bkz. self_modulate, _refresh_
-## selection_highlight). Referans görselde her satırın kendi satın alma
-## butonu / isim yazısı YOK: ikona tıklayıp seçiyorsun, sonra panelin
-## altındaki TEK paylaşılan "Satın Al" butonuna basıyorsun (bkz. BuyBar,
-## _on_row_gui_input, _on_buy_bar_pressed, _refresh_buy_bar). Açıklama metni
-## de artık tıkla-aç bir Label değil, satırın kendi "tooltip_text"i (imleç
-## üstünde bekletince görünür).
-## "kind": "upgrade" -> _upgrade_cost + GameManager.<item>_level
-##         "copy"    -> _copy_cost + owned_weapons'a yeni kopya ekler
-## NOT: "mine"/"gold_collector" girdileri kullanıcı isteğiyle KALDIRILDI (bkz.
-## yukarıdaki "satırlar KALDIRILDI" notu) - eskiden bu iki girdi, paylaşılan
-## _upgrade_cost/MAX_LEVELS ve hud.gd'nin üretim butonları hâlâ bunlara
-## baktığı için BİLEREK duruyordu; artık üçü de aynı anda kaldırıldığı için
-## burada da hiçbir referans kalmadı.
 @onready var selectable_rows := {
 	"spray": {"panel": $Frame/Margin/VBox/Body/Scroll/PagesVBox/OtherPage/SprayRow, "kind": "upgrade"},
 	"dagger": {"panel": $Frame/Margin/VBox/Body/Scroll/PagesVBox/WeaponsPage/DaggerRow, "kind": "copy"},
@@ -146,69 +70,24 @@ const PRICE_LABEL_EXTRA_HEIGHT := 36.0
 	"pence": {"panel": $Frame/Margin/VBox/Body/Scroll/PagesVBox/WeaponsPage/PenceRow, "kind": "copy"},
 	"topuz": {"panel": $Frame/Margin/VBox/Body/Scroll/PagesVBox/WeaponsPage/TopuzRow, "kind": "copy"},
 	"uzunkilic": {"panel": $Frame/Margin/VBox/Body/Scroll/PagesVBox/WeaponsPage/UzunkilicRow, "kind": "copy"},
-	## 2026-10-02: eski ekstralar silindi (bkz. items.gd) - ItemsPage satırları ve "Ekstralar" sekmesi _ready()'de gizlenir.
-	## Yeni bir ekstra dükkanda satılacaksa buraya {"panel": <satır>, "kind": "item"} kaydı eklenir.
 }
 
-## Şu an seçili (son tıklanan) ürünün anahtarı - boşsa hiçbir şey seçili
-## değildir, paylaşılan buton "Seç..." yazıp devre dışı kalır.
 var selected_key: String = ""
 
-## Bir ürüne tıklanınca artık paylaşılan bir buton yerine dükkanın SOLUNDA
-## açılan ayrı bir önizleme paneli gösteriliyor (bkz. kullanıcı bildirimi):
-## büyük ikon önizlemesi + tüm açıklama/istatistik metni + satın alma butonu
-## hep bu panelin içinde (bkz. _refresh_preview). Dükkan temasıyla aynı
-## renkler (tan içerik + yeşil başlık) kullanıldı.
 @onready var preview_panel: Control = $PreviewPanel
 @onready var preview_name_label: Label = $PreviewPanel/PreviewNameLabel
 @onready var preview_icon_holder: Control = $PreviewPanel/PreviewMargin/PreviewVBox/IconHolder
 @onready var preview_status_label: Label = $PreviewPanel/PreviewMargin/PreviewVBox/StatusLabel
 @onready var preview_desc_label: Label = $PreviewPanel/PreviewMargin/PreviewVBox/DescScroll/DescLabel
 @onready var preview_buy_button: Button = $PreviewPanel/PreviewMargin/PreviewVBox/PreviewBuyButton
-## Sadece seçili ürün sahip olunan kalkan türüyse görünür (bkz. _refresh_
-## preview) - "sadece 1 kalkan alınabilmeli" kısıtlaması yüzünden, başka bir
-## türe geçmeden önce bununla mevcut tür satılmalı.
 
-## 7 sekme tek satıra sığmayıp sağdan taşdığı için (bkz. kullanıcı bildirimi)
-## TabBar artık HBoxContainer değil, 4 sütunlu bir GridContainer (2 satır:
-## 4+3) - her butonun payına düşen genişlik neredeyse ikiye katlandı, metin
-## artık hiçbir font boyutunda panelin dışına taşamaz.
 @onready var tab_bar: GridContainer = $Frame/Margin/VBox/Body/TabBar
-## "upgrades" ("Geliştirmeler") bilinçli olarak burada YOK - "Hepsi"
-## sekmesinde diğer her şeyle birlikte görünmesin diye _on_tab_selected()
-## onu ayrı ele alıyor (bkz. orada).
-## "defense" (Savunma) bilinçli olarak burada YOK - kullanıcı isteğiyle
-## "Diğer" (artık "İşlevsellik") sekmesine birleştirildi, ayrı bir sekme/
-## sayfa olarak tamamen kaldırıldı (bkz. shop_panel.tscn'deki DefenseTab/
-## DefensePage/DefenseHeader/DefenseDivider'ın silinmesi).
-## Kullanıcı isteği: "Maden ve Altın Toplayıcı artık dükkan açmadan, ekranın
-## sağındaki 2 ayrı dikey butona tıklanarak alınıp yükseltilebilsin" - bu
-## ikisi ARTIK dükkanın "Üretim" sekmesinde YOK (bkz. hud.gd production_
-## button.gd + _refresh_production_buttons/_on_production_button_pressed).
-## "production" bu yüzden bilerek "pages"/"page_headers" sözlüklerinden
-## ÇIKARILDI (aksi halde "Hepsi" sekmesi _on_tab_selected("all") ile onu
-## yine göstermeye devam ederdi) - ProductionPage artık BOŞ kaldığı için
-## (MineRow/GoldCollectorRow'dan başka içeriği yoktu) tüm sekme kalıcı
-## olarak _ready()'de gizleniyor (bkz. aşağıdaki "Üretim sekmesi HUD'a
-## taşındı" bloğu).
-## GÜNCELLEME (kullanıcı isteği: "altın toplayıcı ve madeni oyundan tamamen
-## kaldır ve ekranın sağındaki arayüzlerini de sil") - o sağdaki butonlar da
-## kaldırıldığı için artık MAX_LEVELS/_upgrade_cost/_on_buy_upgrade (ve
-## GameManager'daki maden/toplayıcı durumu) bu iki anahtarı HİÇ bilmiyor;
-## burada sadece boş sekmenin gizlenmesi kaldı.
 @onready var pages := {
 	"weapons": $Frame/Margin/VBox/Body/Scroll/PagesVBox/WeaponsPage,
 	"other": $Frame/Margin/VBox/Body/Scroll/PagesVBox/OtherPage,
 }
-## Her kategori sayfasının üstündeki başlık etiketi + ayırıcı çizgi (bkz.
-## kullanıcı bildirimi: "kategoriler kafa karıştırıcı, ürün dizilimlerinde
-## çizgiler yok") - "Hepsi" görünümünde art arda gelen kategoriler artık
-## kendi başlıklarıyla (SİLAHLAR/SAVUNMA/...) ve altlarındaki ince bir
-## çizgiyle net şekilde ayrılıyor. Sayfayla BİRLİKTE gizlenip gösterilmesi
-## gerektiği için pages ile aynı anahtarları kullanan paralel bir dizi.
 @onready var page_headers := {
 	"weapons": [$Frame/Margin/VBox/Body/Scroll/PagesVBox/WeaponsHeader, $Frame/Margin/VBox/Body/Scroll/PagesVBox/WeaponsDivider],
-	## "production" burada da bilerek YOK - bkz. "pages" sözlüğü üstündeki yorum.
 	"other": [$Frame/Margin/VBox/Body/Scroll/PagesVBox/OtherHeader, $Frame/Margin/VBox/Body/Scroll/PagesVBox/OtherDivider],
 }
 @onready var upgrades_page: GridContainer = $Frame/Margin/VBox/Body/Scroll/PagesVBox/UpgradesPage
@@ -217,57 +96,23 @@ var selected_key: String = ""
 	$Frame/Margin/VBox/Body/Scroll/PagesVBox/UpgradesDivider,
 ]
 
-## Seçili ürün kutusunun vurgu stili - varsayılan PanelContainer stili (bkz.
-## theme.tres SBF_panel) neredeyse siyah, self_modulate=1 ile göstermek
-## siyah bir kutu gibi görünüyordu (bkz. kullanıcı bildirimi). Bunun yerine
-## seçiliyken bu açık kahverengi/bej stil override ediliyor (bkz.
-## _refresh_selection_highlight) - tek bir örnek oluşturulup paylaşılıyor.
 var _selected_row_style: StyleBoxFlat
-## Seçili OLMAYAN ürün kartının stili - envanter panelindeki "koyu içerik"
-## kutusuyla birebir aynı (bkz. _ready(), kullanıcı isteği: dükkanın da
-## envanter panelleriyle aynı arkaplan/kenarlık renklerine sahip olması).
 var _card_normal_style: StyleBoxFlat
 
-## ---------------------------------------------------------------------
-## ENVANTER/İSTATİSTİK PANELİ RENK PALETİ
-## ---------------------------------------------------------------------
-## Kullanıcı isteği: "dükkan panelimi seviyorum ancak arkaplanları ve
-## kenarlıkları renkleri pek hoşuma gitmiyor, tıpkı envanter panellerine
-## yaptığın gibi yapmanı istiyorum". Aşağıdaki renkler inventory_panel.tscn
-## ve stats_panel.tscn'deki StyleBoxFlat'lerden BİREBİR alındı.
-##
-## NOT: Bu stiller neden .tscn yerine KODDA uygulanıyor? Dükkan sahnesindeki
-## arkaplanlar eskiden shop_redesign/*.png dokularına dayanan
-## StyleBoxTexture'lardı. Bunları .tscn içinde StyleBoxFlat'e çevirmeyi
-## denedim, ancak Godot editörü sahne açıkken kendi (eski) bellek kopyasını
-## diske geri yazıp KAYNAK TÜRÜ değişen her stili eski haline döndürüyor
-## (aynı sorunu hud.tscn'de de yaşadık). Kodda uygulamak bu sorundan tamamen
-## bağımsız ve her çalıştırmada garanti.
 const PAL_WINDOW_BG := Color(0.47, 0.39, 0.23, 1.0)
-## Ana pencerenin dış kontürü: arkaplandan ayrışsın ama pixel paletinden
-## kopmasın diye koyu kahverengi tutuluyor.
 const PAL_WINDOW_BORDER := Color(0.25, 0.15, 0.08, 1.0)
 const PAL_HEADER_BG := Color(0.42, 0.28, 0.16, 1.0)
 const PAL_HEADER_BORDER := Color(0.28, 0.17, 0.09, 1.0)
 const PAL_CONTENT_BG := Color(0.23921569, 0.2, 0.14901961, 1.0)
 const PAL_CONTENT_BORDER := Color(0.16862746, 0.13725491, 0.101960786, 1.0)
-## Seçili/vurgulu ögelerde kullanılan altın sarısı aksan.
 const PAL_ACCENT := Color(0.83, 0.56, 0.30, 1.0)
 
-## Açılış animasyonu - inventory_panel.gd/stats_panel.gd'deki BİREBİR aynı
-## desen (kullanıcı isteği: "dükkan animasyonlu ease ease açılmıyor onu
-## yapmamışsın" - o iki panelde vardı, dükkanda unutulmuştu). hud.gd bu
-## paneli sadece "visible = not visible" ile açıp kapatıyor, davranışı hiç
-## değiştirmeden animasyonu eklemek için NOTIFICATION_VISIBILITY_CHANGED
-## dinleniyor - hud.gd'ye dokunmaya gerek yok.
 const OPEN_ANIM_DURATION := 0.2
 const OPEN_ANIM_START_SCALE := 0.9
 var _open_tween: Tween = null
 
 
 const ReadingUiWatcher := preload("res://scripts/reading_ui_watcher.gd")
-## Dükkan paneli görünürken (hud.gd open_shop_panel) karakter okuma (read) pozuna geçer - panel kalıcı bir
-## HUD düğümü olduğu için "açık" olması görünürlüğe bakılarak anlaşılır, bkz. ReadingUiWatcher.
 func _enter_tree() -> void:
 	add_to_group(ReadingUiWatcher.GROUP)
 
@@ -277,8 +122,6 @@ func _notification(what: int) -> void:
 		_play_open_animation()
 
 
-## Kısa, tek seferlik bir ease-out büyüme+belirme - zıplama/elastik yok, göz
-## yormasın diye hızlı (bkz. OPEN_ANIM_DURATION).
 func _play_open_animation() -> void:
 	if _open_tween and _open_tween.is_valid():
 		_open_tween.kill()
@@ -292,18 +135,6 @@ func _play_open_animation() -> void:
 	_open_tween.tween_property(self, "scale", Vector2.ONE, OPEN_ANIM_DURATION)
 
 
-## Paletten tek satırda StyleBoxFlat üretir - envanter/istatistik
-## panellerindeki kutuların hepsi bu şekilde (düz renk + tek renk kenarlık +
-## yuvarlatılmış köşe) tanımlı olduğu için tek bir yardımcı yeterli.
-##
-## DÜZELTME (kullanıcı isteği: "dükkan, envanter, kart seçim ekranı ve sandık
-## seçim ekranı kartlarına/panellerine dışlarına çerçeve eklemeni istiyorum
-## hafif gölgesi olsun ve panele sızsın, böyle çok çiğ duruyorlar") - artık
-## HER kutu varsayılan olarak dışına doğru yumuşakça yayılan (bg'ye "sızan")
-## hafif bir gölge alıyor. StyleBoxFlat'in yerleşik shadow_* özellikleri tam
-## bunun için var - kutunun kendi kenarlığının HEMEN dışında, arkaplanın
-## üzerine binen soft bir karartma çiziyor. with_shadow=false ile (ör. çok
-## küçük/ince ayırıcı çizgiler için) devre dışı bırakılabilir.
 static func _make_flat(bg: Color, border: Color, border_width: int, radius: int, with_shadow: bool = true) -> StyleBoxFlat:
 	var sb := StyleBoxFlat.new()
 	sb.bg_color = bg
@@ -323,52 +154,12 @@ static func _make_flat(bg: Color, border: Color, border_width: int, radius: int,
 	return sb
 
 
-## Kullanıcı isteği: "oyundaki bütün butonları bununla değiştirmeni istiyorum.
-## tıklanabilen bütün butonlar bununla değişecek" - ahşap plaka görseli
-## (assets/ui/newui/button_wood.png). Oyundaki HER Button'ın (dükkan/mini
-## dükkan/envanter/dükkan sekmeleri/level atlama/silah-kalkan seçimi/sandık/
-## keybind/karakter seçimi/lobi v.b.) normal/hover/pressed/disabled
-## stilleri artık TEK bu dokudan üretiliyor - önceki düz renkli StyleBoxFlat
-## butonları (bkz. _make_flat'in KENDİSİ, hâlâ panel/kart arkaplanları için
-## kullanılıyor, SADECE Button'lar bundan ayrıldı) yerini aldı. Tek bir
-## PNG'den 4 durumu üretebilmek için StyleBoxTexture'ın modulate_color'ı
-## kullanılıyor (bkz. assets/fonts/theme.tres'teki AYNI teknik, eski yeşil
-## buton setinde de zaten vardı) - ayrı hover/pressed/disabled görseli
-## ÜRETMEYE gerek yok, tek kaynak dosya asla iki yere kopyalanmıyor.
-## DÜZELTME (kullanıcı isteği: "assets/ui/new shop design içindeki Button
-## resmini oyunumdaki tüm butonlarla değiştir, boyutlarını bu resmi
-## bozmayacak şekilde ayarla") - eski button_wood.png (94x34) yerine yeni
-## doku (83x23). texture_margin'ler ayarlanıp 9-patch köşeler/kenarlık HİÇ
-## esnemesin, sadece düz iç dolgu gerektiği kadar yatayda uzasın diye.
-## DÜZELTME 2 (kullanıcı bildirimi: "bu butonlar seçtiğim butona benzemiyor,
-## yanlış yapılmış" - ekran görüntüsünde geniş menü butonlarında ahşap damar
-## çizgileri ortaya doğru gerilip bulanıklaşıyordu): ilk ölçüm SADECE tek bir
-## orta satırı örneklemişti ve o satır tam damar çizgileri arasındaki boşluğa
-## denk gelmişti - margin 7px çıkmıştı. Görselin TÜM satırları taranınca asıl
-## damar deseninin sol/sağ kenardan ~20px içeri kadar uzandığı ortaya çıktı
-## (bkz. y=7/11/15/18 satırlarındaki koyu pikseller x=19'a kadar gidiyor) -
-## eski 7px margin bu deseni ortadan kesip esneyen bölgeye sızdırıyordu.
-## Durum başına ton (bkz. yukarıdaki not) - normal=doku olduğu gibi,
-## hover=hafif aydınlık, pressed=belirgin koyu/basılmış hissi, disabled=soluk/
-## gri-mat. Tıpkı theme.tres'teki SBT_disabled'ın modulate_color'ı gibi.
 const BUTTON_WOOD_TINT_NORMAL := Color(1.0, 1.0, 1.0, 1.0)
 const BUTTON_WOOD_TINT_HOVER := Color(1.22, 1.14, 1.04, 1.0)
 const BUTTON_WOOD_TINT_PRESSED := Color(0.72, 0.68, 0.64, 1.0)
 const BUTTON_WOOD_TINT_DISABLED := Color(0.55, 0.55, 0.55, 0.75)
-## DÜZELTME (kullanıcı isteği: "gamepad desteği ekle") - "focus" stili
-## eskiden BUTTON_WOOD_TINT_NORMAL ile AYNIYDI (bkz. aşağıdaki _apply_*
-## fonksiyonları), yani klavye/gamepad odağı oyunda HİÇBİR yerde görünmüyordu
-## (bu iki fonksiyon neredeyse her ekranın kendi butonlarında kullanılıyor,
-## bkz. UISound.apply_wood_buttons). Belirgin ama göz yormayan altın bir
-## parlaklık - mouse tıklamasından sonra da kısaca görünür (Godot'un
-## varsayranı budur), bilerek yumuşak tutuldu.
 const BUTTON_WOOD_TINT_FOCUS := Color(1.4, 1.15, 0.6, 1.0)
 
-## Kullanıcı isteği (2026-09-21): "oyundaki butonları pixel tarzında cozy ve level atlama kartlarıyla aşırı uyumsuz olmayacak şekilde
-## yeniden tasarla, doğal dursunlar ve esnemeden kaynaklı kalite kaybı yaşanmasın" - eski Button.png/mini button.png (83x23 / 30x30, damar
-## desenli, 9-slice'ta esneyip bozuluyordu) yerine artık TEK kaynak UIKit (assets/ui/kit, bkz. scripts/ui_kit.gd). Bu fonksiyonların
-## imzaları/adları ESKİSİYLE AYNI kaldı ki oyundaki ~15 ekran (UISound.apply_wood_buttons dahil) hiç değişmeden yeni görünümü alsın.
-## tint -> kit durumu eşlemesi: TINT_HOVER=hover, TINT_PRESSED=pressed, TINT_DISABLED=disabled, TINT_FOCUS=focus, diğer=normal.
 static func _state_for_tint(tint: Color) -> String:
 	if tint.is_equal_approx(BUTTON_WOOD_TINT_HOVER):
 		return "hover"
@@ -381,7 +172,6 @@ static func _state_for_tint(tint: Color) -> String:
 	return "normal"
 
 
-## Çağıran taraf (ör. chat_bubble.gd) içerik boşluklarını değiştirebildiği için önbellekteki paylaşılan stil DEĞİL, kopyası döner.
 static func _make_wood_button_style(tint: Color = BUTTON_WOOD_TINT_NORMAL) -> StyleBoxTexture:
 	return UIKit.button_style("wood", _state_for_tint(tint), false).duplicate() as StyleBoxTexture
 
@@ -398,24 +188,14 @@ static func _apply_mini_wood_button_style(btn: Button) -> void:
 	UIKit.style_button(btn, "wood", true)
 
 
-## Dükkanın tüm arkaplan/kenarlık stillerini envanter ve istatistik
-## panelleriyle aynı palete çeker (bkz. PAL_* sabitleri ve oradaki not -
-## bu iş bilerek .tscn'de değil BURADA yapılıyor).
 func _apply_inventory_palette() -> void:
-	## Ana pencere gövdesi + soldaki önizleme panelinin gövdesi.
-	## Kullanıcı isteği: "dükkan panelinin kenarları oval olması gerekiyor" -
-	## köşe yarıçapı büyük tutuluyor (28) ki pencere belirgin şekilde
-	## yuvarlak/oval görünsün.
 	var window_style: StyleBoxFlat = _make_flat(PAL_WINDOW_BG, PAL_WINDOW_BORDER, 4, 28)
 	for path: String in ["Frame/ContentBG", "PreviewPanel/PreviewBG"]:
 		var bg: Panel = get_node_or_null(path) as Panel
 		if bg:
-			## Sahnedeki eski doku stilinin üstüne binen renk çarpanı
-			## (self_modulate) düz renkte yanlış tona sebep olur - nötrle.
 			bg.self_modulate = Color(1, 1, 1, 1)
 			bg.add_theme_stylebox_override("panel", window_style)
 
-	## Başlık çubukları - envanterdeki başlıkla aynı: sadece ALT kenarlık.
 	var header_style := StyleBoxFlat.new()
 	header_style.bg_color = PAL_HEADER_BG
 	header_style.border_width_bottom = 4
@@ -431,7 +211,6 @@ func _apply_inventory_palette() -> void:
 			header.self_modulate = Color(1, 1, 1, 1)
 			header.add_theme_stylebox_override("panel", header_style)
 
-	## Sol kategori şeridi - envanterdeki "koyu içerik" tonu.
 	var sidebar: Panel = get_node_or_null("Frame/SidebarBG") as Panel
 	if sidebar:
 		var sidebar_style := StyleBoxFlat.new()
@@ -446,10 +225,6 @@ func _apply_inventory_palette() -> void:
 		sidebar.self_modulate = Color(1, 1, 1, 1)
 		sidebar.add_theme_stylebox_override("panel", sidebar_style)
 
-	## Önizleme panelindeki açıklama kutusu - stats_panel.tscn'deki
-	## GridScroll ile aynı (koyu içerik kutusu). Eskiden hiç stili yoktu, bu
-	## yüzden temanın açık krem varsayılanına düşüp panelin geri kalanıyla
-	## uyumsuz duruyordu.
 	var desc_scroll: ScrollContainer = get_node_or_null(
 		"PreviewPanel/PreviewMargin/PreviewVBox/DescScroll") as ScrollContainer
 	if desc_scroll:
@@ -459,20 +234,10 @@ func _apply_inventory_palette() -> void:
 		desc_style.content_margin_top = 6.0
 		desc_style.content_margin_bottom = 6.0
 		desc_scroll.add_theme_stylebox_override("panel", desc_style)
-		## BUG DÜZELTMESİ: kutunun arkaplanı koyulaştı ama içindeki metnin
-		## rengi (.tscn'de hâlâ eski AÇIK temaya göre ayarlanmış koyu kahve,
-		## Color(0.22,0.15,0.08)) hiç güncellenmemişti - koyu metin koyu
-		## arkaplanın üstünde neredeyse tamamen görünmez oluyordu (bkz.
-		## kullanıcı bildirimi: "eşyaların özelliklerini gösteren panelde
-		## yazılar hiç görünmüyor"). Diğer panellerdeki açık krem metin
-		## rengiyle aynısı uygulanıyor.
 		var desc_label: Label = desc_scroll.get_node_or_null("DescLabel") as Label
 		if desc_label:
 			desc_label.add_theme_color_override("font_color", Color(0.96, 0.89, 0.74, 1))
 
-	## Ana ürün listesi kaydırma alanı - sayfadaki ürünlerin kenarlara sıkışmasını
-	## ve sağdaki dikey kaydırma çubuğuyla üst üste binmesini önlemek için
-	## simetrik iç kenar boşlukları (paddings) uygulandı.
 	var scroll: ScrollContainer = get_node_or_null("Frame/Margin/VBox/Body/Scroll") as ScrollContainer
 	if scroll:
 		var scroll_style := StyleBoxFlat.new()
@@ -492,33 +257,24 @@ func _apply_inventory_palette() -> void:
 		scroll_style.content_margin_bottom = 14.0
 		scroll.add_theme_stylebox_override("panel", scroll_style)
 
-	# Asimetrik boşlukları (kırmızı oklarla işaretlenen üst ve alt boşlukları) kapatmak
-	# ve kutucukların olduğu paneli sağa kaydırmak için hizalamalar.
 	var margin_node: MarginContainer = get_node_or_null("Frame/Margin") as MarginContainer
 	if margin_node:
 		margin_node.add_theme_constant_override("margin_bottom", 0)
 		margin_node.add_theme_constant_override("margin_top", 15)
-		
+
 	var vbox_node: VBoxContainer = get_node_or_null("Frame/Margin/VBox") as VBoxContainer
 	if vbox_node:
 		vbox_node.add_theme_constant_override("separation", 15)
-		
+
 	var body_node: HBoxContainer = get_node_or_null("Frame/Margin/VBox/Body") as HBoxContainer
 	if body_node:
 		body_node.add_theme_constant_override("separation", 20)
 
-	## Aynı bug: seviye/sahiplik durumu yazısı (StatusLabel) da eski koyu
-	## kahve renkteydi - artık koyulaşan genel pencere arkaplanında zayıf
-	## okunuyordu, aynı açık krem tona çekildi.
 	var status_label: Label = get_node_or_null(
 		"PreviewPanel/PreviewMargin/PreviewVBox/StatusLabel") as Label
 	if status_label:
 		status_label.add_theme_color_override("font_color", Color(0.96, 0.89, 0.74, 1))
 
-	## Satın alma / yükseltme butonları - hem önizleme panelindeki tek
-	## "Satın Al" butonu hem de "Geliştirmeler" sekmesindeki 5 slotun kendi
-	## butonu, oyundaki HER buton gibi ahşap plaka stiline sahip (bkz.
-	## _apply_wood_button_style üstündeki kullanıcı isteği notu).
 	var buy_buttons: Array[Button] = []
 	var preview_buy: Button = get_node_or_null(
 		"PreviewPanel/PreviewMargin/PreviewVBox/PreviewBuyButton") as Button
@@ -535,10 +291,6 @@ func _apply_inventory_palette() -> void:
 	for btn: Button in buy_buttons:
 		_apply_wood_button_style(btn)
 
-	## Kategori sekmeleri - seçili sekme "pressed" tonuyla (daha koyu/basılmış
-	## görünsün diye) işaretleniyor, diğerleri normal ahşap kalıyor. Kare
-	## (64x64) oldukları için GENİŞ Button.png yerine KARE mini button.png
-	## kullanılıyor (bkz. _make_mini_wood_button_style üstündeki not).
 	var bar: Node = get_node_or_null("Frame/Margin/VBox/Body/TabBar")
 	if bar:
 		for child: Node in bar.get_children():
@@ -556,37 +308,12 @@ func _ready() -> void:
 	if _ready_done:
 		return
 	_ready_done = true
-	## DÜZELTME (kullanıcı isteği: "gamepad desteği ekle") - bu panel bilerek
-	## get_tree().paused kullanmıyor (takım arkadaşları dışarıda oynamaya
-	## devam edebilsin diye), bu yüzden main.gd'nin genel ui_cancel/pause-
-	## toggle kontrolü bu panel açıkken de çalışıp pause menüsünü ÜSTÜNE
-	## açardı - artık GameManager'a kaydolup (bkz. o dosyadaki "ENGELLEYİCİ
-	## PANEL KAYDI" notu) kendi ui_cancel'ını kendi _process()'inde işliyor.
 	GameManager.register_blocking_panel(self)
 	pivot_offset = size * 0.5
-	## Kullanıcı isteği (#34, ve tekrar: "dükkan paneli ekranın ortasında
-	## açılsın sağ altta değil") - eskiden burada .tscn'deki köşe anchor'ına
-	## rağmen açılışta merkeze zıplatan bir global_position hilesi vardı, ama
-	## anchor'lar hâlâ köşedeyken bu Godot'un kendi layout yeniden
-	## hesaplamasıyla ezilip panel köşeye geri dönebiliyordu. Artık kök
-	## Control'ün anchor'ının KENDİSİ merkez (bkz. shop_panel.tscn) - ayrı bir
-	## koda gerek yok, sürükleme sistemi (window_drag_handler.gd) zaten
-	## global_position ile çalışıp anchor'dan bağımsız.
-	## Kullanıcı isteği: dükkan artık envanter/istatistik panelleriyle AYNI
-	## renk paletini kullanıyor (bkz. shop_panel.tscn üstündeki palet notu).
-	## Seçili kart ve seçili olmayan kart stilleri - kutucukların kontürleri belirginleştirildi,
-	## arka plan renkleri farklılaştırılarak sayfayla kaynaşması önlendi.
 	_selected_row_style = _make_flat(Color(0.42, 0.33, 0.24, 1.0), PAL_ACCENT, 4, 16)
 	_card_normal_style = _make_flat(Color(0.34, 0.27, 0.20, 1.0), Color(0.18, 0.12, 0.07, 1.0), 3, 16)
 	_apply_inventory_palette()
 
-	## NOT: Bu "Üretim" sekmesi kalıcı olarak gizleniyor. Sekmenin içeriği
-	## (Maden/Altın Toplayıcı satırları) KULLANICI İSTEĞİYLE TAMAMEN KALDIRILDI
-	## (bkz. yukarıdaki "satırlar KALDIRILDI" notu) - sahnedeki ProductionPage/
-	## MineRow/GoldCollectorRow düğümleri artık hiçbir koddan referans almıyor,
-	## bu blok yalnızca boş sekmenin görünmemesini garanti ediyor.
-	## Ekstralar sekmesi de (2026-10-02, ekstralar silindi - bkz. items.gd) aynı şekilde gizli: eski satırlar artık hiçbir
-	## kayda bağlı değil, sekme/sayfa/başlık "Hepsi" görünümünde de çıkmasın.
 	for items_path in ["Frame/Margin/VBox/Body/TabBar/ItemsTab", "Frame/Margin/VBox/Body/Scroll/PagesVBox/ItemsPage",
 			"Frame/Margin/VBox/Body/Scroll/PagesVBox/ItemsHeader", "Frame/Margin/VBox/Body/Scroll/PagesVBox/ItemsDivider"]:
 		var items_node: Control = get_node_or_null(items_path) as Control
@@ -608,8 +335,6 @@ func _ready() -> void:
 	if production_divider:
 		production_divider.visible = false
 
-	## Kategori başlıkları koyu yeşil yerine kartlardaki metinle aynı
-	## açık krem tonda; seçili sekme dışındaki başlıklar zaten gizlenir.
 	for key: String in page_headers:
 		var header_label: Label = page_headers[key][0] as Label
 		header_label.add_theme_color_override("font_color", Color(0.96, 0.89, 0.74, 1))
@@ -621,52 +346,29 @@ func _ready() -> void:
 	upgrades_header_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 
 	UISound.connect_all_buttons(self)
-	## bkz. ui_sound.gd apply_wood_buttons - dükkandaki geri kalan tüm
-	## butonlar (satın al/sat/sekmeler/geliştir satırları) YUKARIDA
-	## _apply_inventory_palette()'te zaten ayrı ayrı stillendi; bu SADECE
-	## kare (44x44) olduğu için o taramanın bilerek atladığı Kapat butonu için.
-	## Kare olduğu için (bkz. yukarısı) GENİŞ Button.png yerine mini button.png
-	## kullanılıyor - bkz. _make_mini_wood_button_style üstündeki kullanıcı
-	## isteği notu.
 	ShopPanel._apply_mini_wood_button_style($Frame/Margin/VBox/TitleBar/CloseButton)
 	$Frame/Margin/VBox/TitleBar/CloseButton.pressed.connect(_on_close_pressed)
 
-	## Her satır kendi butonuna değil, tıklanınca seçilip (bkz. self_modulate
-	## vurgusu) SOLDAKİ önizleme panelinin (PreviewPanel) tek "Satın Al"
-	## butonuna bağlanıyor - bkz. selectable_rows üstündeki yorum.
 	for key in selectable_rows:
 		var entry: Dictionary = selectable_rows[key]
 		var panel: PanelContainer = entry["panel"]
 		var row_name_label: Label = panel.get_node_or_null("Inner/RowVBox/HBox/NameLabel") as Label
 		if row_name_label:
-			## DÜZELTME (kullanıcı bildirimi: "ekstralarda item isimleri dosya
-			## isimleriyle adlandırılmış") - bu satır TÜM satırların (upgrade/
-			## copy/item) isim etiketini UPGRADE_NAMES'ten okuyordu, ama
-			## UPGRADE_NAMES sadece "upgrade"/"copy" türü anahtarları içeriyor
-			## (silahlar/kalkanlar/modlar) - "item" türü (Ekstralar sekmesi,
-			## bkz. items.gd) anahtarları orada YOK, bu yüzden .get(key, key)
-			## FALLBACK'i devreye girip ham anahtarı (ör. "kalkan_yuzugu") ham
-			## haliyle basıyordu - .tscn'de elle yazılmış doğru isim ("Kalkan
-			## Yüzüğü") bu satırla EZİLİYORDU. "item" türü artık kendi asıl
-			## kaynağından (Items.get_def) okunuyor.
 			if entry.get("kind") == "item":
 				row_name_label.text = Items.get_def(key).get("name", key.capitalize())
 			else:
 				row_name_label.text = UPGRADE_NAMES.get(key, key)
 		panel.gui_input.connect(_on_row_gui_input.bind(key))
-		
-		# Açıklamayı kaydedip varsayılan hover tooltip'i kapatıyoruz
+
 		panel.set_meta("description", panel.tooltip_text)
 		panel.tooltip_text = ""
-		
-		# Eşyaların yeni pixel art ikonları için anahtar bilgisini ve opak modulate rengini ayarla
+
 		if entry.get("kind") == "item":
 			var icon_node = panel.get_node_or_null("Inner/RowVBox/HBox/Icon")
 			if icon_node:
 				if "item_key" in icon_node:
 					icon_node.item_key = key
 				icon_node.modulate = Color(1, 1, 1, 1)
-		# Silah kopyalarının ikonlarını dükkanda da karakter üzerindeki (yeni v3) görsellerle eşleştir
 		elif entry.get("kind") == "copy":
 			var icon_node = panel.get_node_or_null("Inner/RowVBox/HBox/Icon")
 			if icon_node and icon_node is TextureRect:
@@ -674,21 +376,9 @@ func _ready() -> void:
 				if tex_path != "":
 					icon_node.texture = load(tex_path) as Texture2D
 
-		## Kullanıcı isteği: "dükkandaki her eşyanın altında fiyatının
-		## yazmasını istiyorum" - 39 kart hepsi .tscn'de elle kopyalanmış
-		## olduğu için (bkz. selectable_rows üstündeki not) her birine tek
-		## tek Label eklemek yerine burada TEK bir döngüyle ekleniyor. Kart
-		## yüksekliği de PRICE_LABEL_EXTRA_HEIGHT kadar artırılıyor - aksi
-		## halde bu yeni satır kartın alt kenarının dışına taşardı (bkz.
-		## kullanıcı isteği "yazıların dışarı taşmamasına özen göster").
 		var row_vbox: VBoxContainer = panel.get_node("Inner/RowVBox")
 		var price_label := Label.new()
 		price_label.name = "PriceLabel"
-		## Kullanıcı isteği: "dükkandaki altın bedellerinin yazısını azcık
-		## büyüt", sonra netleştirildi: "%30 büyüt" - 16->21 (×1.3), kutunun
-		## yüksekliği de taşmaması için artırıldı. outline_size ince m5x7
-		## fontunun detaylarını yutmasın diye orana göre küçültüldü (bkz.
-		## hud.tscn'deki aynı düzeltme).
 		price_label.custom_minimum_size = Vector2(104, 27)
 		price_label.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 		price_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -700,22 +390,12 @@ func _ready() -> void:
 		panel.custom_minimum_size.y += PRICE_LABEL_EXTRA_HEIGHT
 	preview_buy_button.pressed.connect(_on_buy_bar_pressed)
 
-	## Her slot butonunun bağlandığı SIRA sabit (0..4), hangi silahı temsil
-	## ettiği (owned_weapons[i]) her _refresh()'te değişebilir - bkz.
-	## upgrade_slot_rows üzerindeki yorum.
 	for i in range(upgrade_slot_rows.size()):
 		upgrade_slot_rows[i].get_node("UpgradeButton").pressed.connect(_on_upgrade_weapon.bind(i))
 		upgrade_slot_rows[i].get_node("SellButton").pressed.connect(_on_sell_weapon.bind(i))
 
 	$Frame/Margin/VBox/Body/TabBar/AllTab.pressed.connect(_on_tab_selected.bind("all"))
 	$Frame/Margin/VBox/Body/TabBar/WeaponsTab.pressed.connect(_on_tab_selected.bind("weapons"))
-	## DefenseTab (Savunma) kaldırıldı - kalkanlar artık "other" (İşlevsellik)
-	## sekmesinin içinde, bkz. pages/page_headers/selectable_rows.
-	## ProductionTab artık _ready() içinde kalıcı olarak gizli/disabled
-	## (bkz. yukarıdaki "Üretim sekmesi HUD'a taşındı" notu) - bu bağlantı
-	## bu yüzden asla tetiklenmiyor, sadece ileride biri butonu yanlışlıkla
-	## tekrar görünür yaparsa "all" mantığıyla tutarlı davransın diye
-	## kasıtlı olarak silinmedi.
 	$Frame/Margin/VBox/Body/TabBar/ProductionTab.pressed.connect(_on_tab_selected.bind("production"))
 	$Frame/Margin/VBox/Body/TabBar/OtherTab.pressed.connect(_on_tab_selected.bind("other"))
 	$Frame/Margin/VBox/Body/TabBar/UpgradesTab.pressed.connect(_on_tab_selected.bind("upgrades"))
@@ -727,24 +407,15 @@ func _ready() -> void:
 
 func _on_close_pressed() -> void:
 	$AnimHelper.close_shop()
-	## Animasyon bitene kadar beklemeden hemen yayınlanıyor - dinleyenler
-	## (hud.gd eşleşen istatistik paneli, main.gd periyodik dükkan molası)
-	## için "kullanıcı kapatmayı seçti" anı asıl önemli olan, görsel geçiş
-	## kapanmayı bekletmemeli (bkz. shop_panel_anim.gd close_shop, ~160-320ms).
 	closed.emit()
 
 
-## Bir ürün ikonuna (satırın herhangi bir yerine) tıklanınca o ürünü "seçili"
-## yapar - referans görselde satırların kendi butonu yok, seçili ürün panelin
-## altındaki TEK paylaşılan "Satın Al" butonuyla (BuyBar) satın alınıyor.
 func _on_row_gui_input(event: InputEvent, key: String) -> void:
 	if event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT:
 		selected_key = key
 		_refresh()
 
 
-## BuyBar'daki paylaşılan butona basılınca, o an seçili ürünün TÜRÜNE göre
-## (bkz. selectable_rows) doğru satın alma fonksiyonuna yönlendirir.
 func _on_buy_bar_pressed() -> void:
 	if selected_key == "" or not selectable_rows.has(selected_key):
 		return
@@ -757,19 +428,10 @@ func _on_buy_bar_pressed() -> void:
 		_on_buy_copy(selected_key)
 
 
-## "all" shows every category stacked together (scrollable if it doesn't
-## fit); any other value shows just that one category's page. "Geliştirmeler"
-## (upgrades_page) bilinçli olarak "all"a dahil DEĞİL - kullanıcı isteği
-## üzerine ayrı tutuldu, sadece kendi sekmesi tıklandığında görünür, yoksa
-## "Hepsi" görünümü hem silah satın alma hem de aynı silahların seviye/satış
-## satırlarını art arda göstererek karmaşıklaşırdı.
 func _on_tab_selected(category: String) -> void:
 	for key in pages:
 		var page_visible: bool = category == "all" or key == category
 		pages[key].visible = page_visible
-		## "Hepsi" görünümünde bütün kategori başlıkları; tek bir kategori
-		## seçiliyken ise yalnızca seçili sayfanın kendi başlığı görünür.
-		## Böylece hangi sekmenin açık olduğu içerikte de net anlaşılır.
 		var show_header: bool = category == "all" or key == category
 		for header_node: Control in page_headers[key]:
 			header_node.visible = show_header
@@ -779,27 +441,13 @@ func _on_tab_selected(category: String) -> void:
 
 
 func _process(_delta: float) -> void:
-	## PERF (2026-09-27 FPS analizi): fiyat etiketleri dükkan KAPALIYKEN de her karede yeniden hesaplanıyordu (~0.3 ms/kare,
-	## ölçüldü) - görünmüyorken hiçbir şey yapma; açılınca ilk karede güncellenir.
 	if not is_visible_in_tree():
 		return
-	## NOT: Eskiden burada maden/altın toplayıcının dolum barları
-	## (mine_fill_bar/gold_collector_fill_bar) güncelleniyordu - ikisi de
-	## kullanıcı isteğiyle kaldırıldı (bkz. yukarıdaki aynı not).
 	_refresh_price_labels()
-	## DÜZELTME (kullanıcı isteği: "gamepad desteği ekle") - bkz. _ready()
-	## içindeki register_blocking_panel notu; bu panel kendi ui_cancel'ını
-	## kendi işliyor (main.gd'nin genel pause-toggle'ı bu panel açıkken
-	## atlanıyor, bkz. GameManager.is_any_blocking_panel_open).
 	if visible and Input.is_action_just_pressed("ui_cancel"):
 		_on_close_pressed()
 
 
-## Her kartın altındaki PriceLabel'ı günceller (bkz. _ready() içindeki
-## oluşturma döngüsü) - her karede çalışır çünkü fiyatlar seviye/sahiplik
-## değiştikçe (satın alma, satma) anında değişebilir. _display_cost_text
-## _refresh_preview()'daki BİREBİR aynı maliyet mantığını (kind'e göre
-## upgrade/item/copy) tekrar kullanır, sadece metne çeviriyor.
 func _refresh_price_labels() -> void:
 	for key in selectable_rows:
 		var entry: Dictionary = selectable_rows[key]
@@ -808,8 +456,6 @@ func _refresh_price_labels() -> void:
 			price_label.text = _display_cost_text(key)
 
 
-## Bir kartın fiyat etiketinde gösterilecek metni hesaplar - "MAX"/"DOLU"
-## durumları da dahil, _refresh_preview()'daki mantıkla tutarlı.
 func _display_cost_text(key: String) -> String:
 	var entry: Dictionary = selectable_rows[key]
 	var kind: String = entry["kind"]
@@ -826,72 +472,24 @@ func _display_cost_text(key: String) -> String:
 			return "DOLU"
 		return Loc.t("%d Altın") % _item_cost(key, owned_count + 1)
 	else:
-		## Sahip olunan bir silah türü de tekrar alınabilir (kullanıcı düzeltmesi: "envanterimizde
-		## sahip olduğumuz silahları bir daha alamıyoruz" - "aynı silah birden fazla alınmaz"
-		## isteği aslında seyyar satıcıda kart başına ziyaret başına 1 kez alma hakkıydı, bkz.
-		## merchant_shop_screen.gd _entry_sold; bu kalıcı dükkanda sadece slot sınırı geçerli).
 		if GameManager.owned_weapons.size() >= _max_owned_weapons():
 			return "DOLU"
 		return Loc.t("%d Altın") % _copy_cost(key, GameManager.owned_weapons.size() + 1)
 
 
-## Cost to go from the current level to next_level. Every item uses the same
-## "base * next_level^2" quadratic shape so the whole shop feels consistent,
-## just with a base tuned to that item's level cap/power so maxing anything
-## out is a comparably big late-run investment:
-##   mine (100 lvl, passive income engine): 4   -> 40 000 gold at lvl 100
-##   spray (10 lvl, utility knockback):     15  ->  1 500 gold at lvl 10
-##   dagger/fire_staff/lightning_staff/tabanca/tuftuf/tufek (10-30 lvl, "Geliştirmeler"
-##   sekmesinde TÜM kopyalara birden uygulanan seviye): bkz. WEAPON_KEYS +
-##   ilgili sabitler - fiyat tabanları aynı kaldı, sadece artık "silahı satın
-##   alma" değil "sahip olunan silahı(ları) güçlendirme" fiyatı.
-## TEST MODU: açıkken dükkandaki her şeyin fiyatı 1 altın oluyor, aşağıdaki
-## gerçek fiyat tablosuna hiç bakılmıyor. Kullanıcı isteğiyle ("bütün
-## eşyalara dengeli bir oyun deneyimi sunabilecek fiyatlar biç") artık
-## KAPALI - gerçek, dengeli quadratic fiyat tablosu (aşağıdaki yorum bloğu)
-## geçerli.
 const DEBUG_ALL_COSTS_ONE := false
 
-## Silah geliştirme (Geliştirmeler sekmesi) fiyat eğrisi - DÜZELTME (100-level
-## rebalance, kullanıcı isteği: "geliştirme bedellerini buna göre büyük
-## miktarda ucuzlatıp dengele"). Eski üstel eğri (base * level^1.6) 100
-## seviyeye taşınsaydı son seviye BAŞLI BAŞINA astronomik olurdu (ör. base=100
-## için ~e binlerce altın SADECE 100. seviye için) - kademe artık 100 küçük
-## adıma yayıldığı için (bkz. player.gd _tier_from_level10) fiyat da öyle
-## yayılmalı. Yeni eğri KAREKÖK tabanlı (level^0.5) - her tekil seviye ucuz
-## kalıyor (level 2'de ~24 altın, level 100'de ~167 altın, base=100 için) VE
-## 2-100 arası TOPLAM maliyet eski 2-10 arası toplamın kabaca %65'i (aynı
-## base için) - hem "ucuzlat" hem "ufak ufak" isteğini birlikte karşılıyor.
 const WEAPON_UPGRADE_COST_EXPONENT := 0.5
 const WEAPON_UPGRADE_COST_MULT := 0.167
 
-## DÜZELTME (100->20 level rebalance): silah/kalkan/mod/mine/gold_collector
-## artık 100 yerine 20 seviyeye kapalı (bkz. MAX_LEVELS üstündeki not) ama
-## fiyat eğrilerinin ŞEKLİNİ (karekök/karesel) VE altındaki taban çarpanları
-## (WEAPON_UPGRADE_COST_MULT vb.) DEĞİŞTİRMEDEN, "yeni seviye L'nin fiyatı,
-## eski sistemdeki KARŞILIK GELEN seviyenin (L * 5, çünkü 100/20=5) fiyatına
-## eşit olsun" mantığıyla eşitleniyor - next_level bu sabitle çarpılarak
-## formüllere veriliyor, ayrı ayrı yeni MULT sabitleri hesaplamaya gerek
-## kalmıyor. Sonuç: eski seviye 100'ün maliyeti neyse yeni seviye 20'nin
-## maliyeti de AYNI (uç nokta korunuyor), aradaki her seviye orantılı.
 const LEVEL_SCALE_TO_OLD_100 := 5.0
 
-## DÜZELTME (kullanıcı bildirimi: "maden ve altın toplayıcının 20 level
-## olmasını istemiştim, hala 100 level sınırındalar") - MAX_LEVELS sözlüğü
-## zaten "mine"/"gold_collector" için 20 diyordu, ama hud.gd _refresh_
-## production_buttons() bunu OKUMAK için `shop.call("_get_max_level", key)`
-## kullanıyordu ve bu fonksiyon ShopPanel'de HİÇ TANIMLI DEĞİLDİ - has_method
-## kontrolü her zaman false dönüp sessizce hardcoded "100" varsayılanına
-## düşüyordu. Üretim butonları bu yüzden MAX_LEVELS'a hiç bakmadan hep 100'e
-## kilitli görünüyordu. Artık gerçekten var, MAX_LEVELS'ı okuyor.
 static func _get_max_level(item: String) -> int:
 	return MAX_LEVELS.get(item, 100)
 
 static func _weapon_upgrade_cost(base: int, next_level: int) -> int:
 	return int(round(base * pow(float(next_level) * LEVEL_SCALE_TO_OLD_100, WEAPON_UPGRADE_COST_EXPONENT) * WEAPON_UPGRADE_COST_MULT))
 
-## Kullanıcı isteği (2026-09-21): Ruhani Yetenek "Para" pasifi dükkandaki altın bedellerini %10 düşürür - üç fiyat
-## fonksiyonunun (_upgrade_cost/_copy_cost/_item_cost) ham hesabı *_raw'da, herkesin çağırdığı ad indirimden geçirir.
 static func _upgrade_cost(item: String, next_level: int) -> int:
 	return GameManager.apply_shop_discount(_upgrade_cost_raw(item, next_level))
 
@@ -900,8 +498,6 @@ static func _upgrade_cost_raw(item: String, next_level: int) -> int:
 	if DEBUG_ALL_COSTS_ONE:
 		return 1
 	match item:
-		## NOT: "mine"/"gold_collector" maliyet dalları kullanıcı isteğiyle
-		## kaldırıldı (bkz. yukarıdaki "satırlar KALDIRILDI" notu).
 		"spray":
 			return 15 * next_level * next_level
 		"dagger":
@@ -937,19 +533,6 @@ static func _upgrade_cost_raw(item: String, next_level: int) -> int:
 	return next_level
 
 
-## "Silahlar" sekmesinde YENİ, bağımsız bir silah satın almanın maliyeti.
-## DÜZELTME (kullanıcı isteği: "Multiplayerda ilk seçtiğimiz silahtan sonra
-## alacağımız 2. silah ucuz olacak 3. 4 .5 silahı 80 gold civarında
-## başlat") - artık silah TÜRÜNDEN (eski COPY_COST_BASE tablosu artık hiç
-## kullanılmadığı için kaldırıldı) TAMAMEN bağımsız, sahip olunan TOPLAM silah
-## sayısına göre kademeli: karakterin başlangıç silahı zaten 1. silah
-## olduğu için dükkandan alınan İLK kopya (next_total_count=2) 2. silah
-## olur ve ucuza gelir, ondan sonraki her kopya (next_total_count 3/4/5,
-## aynı zamanda aynı türden ikinci bir kopya artık hiç satın alınamadığı
-## için - bkz. _on_buy_copy/_refresh_preview'daki "zaten sahipsin"
-## kontrolü - en fazla 5 silaha kadar mümkün) ~80 altın. "item" parametresi
-## artık fiyata etki etmiyor, imza çağıran yerlerle uyumlu kalsın diye
-## korundu.
 const SECOND_WEAPON_COST := 30
 const LATER_WEAPON_COST := 80
 static func _copy_cost(_item: String, next_total_count: int) -> int:
@@ -964,8 +547,6 @@ static func _copy_cost_raw(_item: String, next_total_count: int) -> int:
 	return LATER_WEAPON_COST
 
 
-## O eşyadan (Items.KEYS'ten biri) şu an kaç kopya sahip olunduğunu sayar -
-## _count_owned(silah) ile aynı fikir, sadece GameManager.owned_items'a bakıyor.
 func _item_count_owned(key: String) -> int:
 	var n := 0
 	for entry in GameManager.owned_items:
@@ -974,8 +555,6 @@ func _item_count_owned(key: String) -> int:
 	return n
 
 
-## Eşya kopyası fiyatı - _copy_cost ile birebir aynı "base * next_count^2"
-## şekli, taban Items.DEFS[key]["cost_base"]'ten geliyor.
 static func _item_cost(item: String, next_count: int) -> int:
 	return GameManager.apply_shop_discount(_item_cost_raw(item, next_count))
 
@@ -987,9 +566,6 @@ static func _item_cost_raw(item: String, next_count: int) -> int:
 	return base * next_count * next_count
 
 
-## Kaynak gerçek her zaman player.gd (get_max_item_slots) - burada sadece
-## player yoksa (ör. dükkan panel önizlemesi) 0'a düşülür (henüz seviye
-## atlanmadıysa da zaten 0, bkz. player.gd max_item_slots).
 func _max_item_slots() -> int:
 	var player = get_tree().get_first_node_in_group("player")
 	if player and player.has_method("get_max_item_slots"):
@@ -997,10 +573,6 @@ func _max_item_slots() -> int:
 	return 0
 
 
-## Eşyalar sekmesi: KEYS'ten biri için yeni bir kopya satın alır - tüm eşya
-## TÜRLERİ TEK bir slot havuzunu (_max_item_slots) paylaşır, silahlardan
-## bağımsız. Geliştirilemezler, sadece kopya sayısı önemli (bkz. items.gd
-## üstündeki "additive stacking" yorumu).
 func _on_buy_item(item: String) -> void:
 	if GameManager.owned_items.size() >= _max_item_slots():
 		return
@@ -1009,29 +581,16 @@ func _on_buy_item(item: String) -> void:
 	if GameManager.gold < cost:
 		return
 
-	## ÖNEMLİ: player.buy_item() KENDİ İÇİNDE de aynı slot kontrolünü yapıyor
-	## (bkz. player.gd) - GameManager.owned_items dizisine EKLEMEDEN ÖNCE
-	## çağrılmalı, yoksa bu satın almanın kendisi diziye önce eklenmiş
-	## sayılıp kontrol yanlışlıkla "dolu" görür (bkz. weapon kopyası
-	## deseninden FARKLI, orada player tarafında ayrı bir kapasite kontrolü
-	## yok - burada var, sıralama bu yüzden önemli).
 	var player = get_tree().get_first_node_in_group("player")
 	if not player or not player.has_method("buy_item") or not player.buy_item(item):
 		return
 
-	## Kullanıcı isteği: "oyundaki para ortak olmamalı herkesin parası kişisel
-	## olmalı" - harcama artık başka hiçbir peer'e senkron edilmiyor (bkz.
-	## spend_gold.rpc kaldırıldı), her oyuncunun altını kendi GameManager
-	## kopyasında tamamen bağımsız yönetiliyor.
-	GameManager.spend_shop_gold(cost) ## kayıt player.buy_item -> acquire_item içinde yazıldı (2026-10-02)
+	GameManager.spend_shop_gold(cost)
 
 	_refresh()
 
 
 func _on_buy_upgrade(item: String) -> void:
-	## Savunma: MAX_LEVELS'ta bulunmayan bir anahtar gelirse (ör. kaldırılan
-	## "mine"/"gold_collector") sessizce çık - yoksa aşağıdaki MAX_LEVELS[item]
-	## erişimi çöker.
 	if not MAX_LEVELS.has(item):
 		return
 	var level_prop := item + "_level"
@@ -1049,8 +608,6 @@ func _on_buy_upgrade(item: String) -> void:
 	_refresh()
 
 
-## O türden şu an kaç bağımsız kopya sahip olunduğunu sayar - kopya fiyatının
-## (_copy_cost) "kaçıncı kopya" olduğunu bulmak için kullanılır.
 func _count_owned(key: String) -> int:
 	var n := 0
 	for entry in GameManager.owned_weapons:
@@ -1059,9 +616,6 @@ func _count_owned(key: String) -> int:
 	return n
 
 
-## Kaynak gerçek her zaman player.gd (get_max_owned_weapons) - burada sadece
-## player yoksa (ör. dükkan panel önizlemesi) sabit değere düşülür. Hiçbir
-## karakterin ayrı bir ana silahı olmadığı için artık herkes için aynı (5).
 func _max_owned_weapons() -> int:
 	var player = get_tree().get_first_node_in_group("player")
 	if player and player.has_method("get_max_owned_weapons"):
@@ -1069,10 +623,6 @@ func _max_owned_weapons() -> int:
 	return MAX_OWNED_WEAPONS
 
 
-## Silahlar sekmesi: WEAPON_KEYS'ten biri için bağımsız YENİ bir kopya satın
-## alır - ana silahtan TAMAMEN bağımsız, kendine özel seviyesi 1'den başlar,
-## diğer kopyalarla hiçbir şey paylaşmaz. Toplamda (türü fark etmeksizin)
-## _max_owned_weapons()'a ulaşıldıysa yeni kopya alınamaz.
 func _on_buy_copy(item: String) -> void:
 	if GameManager.owned_weapons.size() >= _max_owned_weapons() or GameManager.owns_weapon(item):
 		return
@@ -1089,8 +639,6 @@ func _on_buy_copy(item: String) -> void:
 	_refresh()
 
 
-## Geliştirmeler sekmesi: SADECE owned_weapons[index] kopyasının kendine özel
-## seviyesini arttırır - aynı türden başka kopyalar (varsa) hiç etkilenmez.
 func _on_upgrade_weapon(index: int) -> void:
 	if index < 0 or index >= GameManager.owned_weapons.size():
 		return
@@ -1116,12 +664,6 @@ func _on_upgrade_weapon(index: int) -> void:
 	_refresh()
 
 
-## Geliştirmeler sekmesi: owned_weapons[index] kopyasını satar. İadenin
-## tutarı, o kopyaya o ana kadar harcanan TOPLAM altının (kopya + seviye
-## maliyetleri) %70'i - her kopya bağımsız olduğu için paylaşım/bölüştürme
-## hesabına gerek yok, doğrudan o kopyanın kendi "spent" değeri kullanılır.
-## Son kalan silah da satılabilir (kullanıcı isteğiyle bu kısıtlama
-## kaldırıldı) - oyuncu bilerek silahsız kalabilir.
 func _on_sell_weapon(index: int) -> void:
 	if index < 0 or index >= GameManager.owned_weapons.size():
 		return
@@ -1146,12 +688,6 @@ func _refresh() -> void:
 	_refresh_upgrade_page()
 
 
-## Seçili ürünün satırını vurgulu gösterir, diğerlerinin kutusunu (referans
-## görseldeki gibi) tamamen görünmez bırakır. Vurgu artık self_modulate'i
-## tam açmak yerine (bu, temanın neredeyse siyah varsayılan panel stilini
-## ortaya çıkarıyordu - bkz. kullanıcı bildirimi "arkaplanı siyah oluyor")
-## _selected_row_style adlı açık kahverengi bir StyleBoxFlat override'ı ile
-## yapılıyor; self_modulate sadece seçili olmayanları gizlemek için kalıyor.
 func _refresh_selection_highlight() -> void:
 	for key in selectable_rows:
 		var panel: PanelContainer = selectable_rows[key]["panel"]
@@ -1159,25 +695,10 @@ func _refresh_selection_highlight() -> void:
 			panel.self_modulate = Color(1, 1, 1, 1)
 			panel.add_theme_stylebox_override("panel", _selected_row_style)
 		else:
-			## Seçili olmayan ürün kartları HER ZAMAN görünür (net bir kart
-			## sınırı olsun diye). ESKİDEN: stylebox override'ı tamamen
-			## KALDIRILIP (remove_theme_stylebox_override) temanın neredeyse
-			## siyah varsayılan paneline düşülüyor, sonra self_modulate ile
-			## 1.55x aydınlatılıyordu - bu yüzden kartların rengi paletten
-			## bağımsız, kontrolsüz bir kahverengiydi. ARTIK envanter
-			## panelindeki "koyu içerik" kutusunun birebir aynısı olan
-			## _card_normal_style uygulanıyor (bkz. _ready()) ve self_modulate
-			## nötr (1,1,1,1) bırakılıyor - böylece renk tam olarak paletten
-			## geliyor (kullanıcı isteği).
 			panel.self_modulate = Color(1, 1, 1, 1)
 			panel.add_theme_stylebox_override("panel", _card_normal_style)
 
 
-## Dükkanın SOLUNDA açılan önizleme panelini (PreviewPanel) o an seçili
-## ürüne göre günceller: büyük ikon (satırın kendi Icon'undan bire bir
-## kopyalanır - texture'lı ya da vektörel fark etmez), isim, seviye/sahiplik
-## durumu, tam açıklama metni (satırın tooltip_text'i) ve satın alma butonu.
-## Hiçbir şey seçili değilse panel tamamen gizlenir.
 func _refresh_preview() -> void:
 	if selected_key == "" or not selectable_rows.has(selected_key):
 		preview_panel.visible = false
@@ -1188,22 +709,16 @@ func _refresh_preview() -> void:
 	var row_panel: PanelContainer = entry["panel"]
 	var kind: String = entry["kind"]
 
-	## DÜZELTME: bkz. _ready()'deki row_name_label AYNI düzeltme notu - "item"
-	## türü anahtarlar UPGRADE_NAMES'te yok, fallback ham anahtarı basıyordu.
 	if kind == "item":
 		preview_name_label.text = Items.get_def(selected_key).get("name", selected_key.capitalize())
 	else:
 		preview_name_label.text = UPGRADE_NAMES.get(selected_key, selected_key)
-	
-	# Eşya açıklamalarının sadece statlardan ve pasiflerden ibaret olması sağlanır
+
 	if kind == "item":
 		preview_desc_label.text = Items.get_def(selected_key).get("desc", "")
 	else:
 		preview_desc_label.text = str(row_panel.get_meta("description", ""))
 
-	## Büyük önizleme ikonu: satırın küçük Icon'unu (TextureRect ya da
-	## shop_item_icon.gd'li vektör Control) aynen kopyalayıp büyütüyoruz -
-	## böylece iki ayrı yerde aynı ikonu elle senkronize tutmaya gerek kalmıyor.
 	for child in preview_icon_holder.get_children():
 		child.queue_free()
 	var src_icon: Control = row_panel.get_node("Inner/RowVBox/HBox/Icon")
@@ -1236,10 +751,6 @@ func _refresh_preview() -> void:
 	elif kind == "item":
 		var owned_count: int = _item_count_owned(selected_key)
 		var slot_max: int = _max_item_slots()
-		## Kısa ve tek satır tutuluyor - StatusLabel'in dar (PreviewPanel ~300px)
-		## genişliğine güvenle sığması için (bkz. kullanıcı bildirimi: dükkanda
-		## eşya önizleme panelindeki yazılar taşıyordu, StatusLabel'e ayrıca
-		## autowrap_mode/clip_text de eklendi, bkz. shop_panel.tscn).
 		preview_status_label.text = Loc.t("Sahip: %d  Slot: %d/%d") % [owned_count, GameManager.owned_items.size(), slot_max]
 		if GameManager.owned_items.size() >= slot_max:
 			preview_buy_button.text = "DOLU"
@@ -1251,7 +762,6 @@ func _refresh_preview() -> void:
 	else:
 		var count: int = _count_owned(selected_key)
 		preview_status_label.text = Loc.t("Sahip olunan: %d") % count
-		## Sahip olunan silah da tekrar alınabilir (bkz. _display_cost_text notu) - sadece slot sınırı.
 		if GameManager.owned_weapons.size() >= _max_owned_weapons():
 			preview_buy_button.text = "DOLU"
 			preview_buy_button.disabled = true
@@ -1261,11 +771,6 @@ func _refresh_preview() -> void:
 			preview_buy_button.disabled = GameManager.gold < cost
 
 
-## Geliştirmeler sekmesi artık silah TÜRÜNE göre değil, SIRAYA göre - her
-## slot (upgrade_slot_panels[i]/upgrade_slot_rows[i]) i < owned_weapons.size()
-## olduğu sürece görünür ve o index'teki kopyayı (ikonu, ismi, seviyesi,
-## fiyatı) gösterir; fazlası gizlenir. Hiçbir karakterin ayrı bir ana
-## silahı yok - başlangıç silahı DAHİL herkes burada, index 0'da görünür.
 func _refresh_upgrade_page() -> void:
 	for i in range(upgrade_slot_panels.size()):
 		var panel: PanelContainer = upgrade_slot_panels[i]
@@ -1303,7 +808,6 @@ func _refresh_upgrade_page() -> void:
 		var sell_button: Button = row.get_node("SellButton")
 		var refund: int = EnchantDefs.sell_refund_gold(entry)
 		var shard_refund: int = EnchantDefs.sell_refund_shards(entry)
-		## Son kalan silah da satılabilir (bkz. _on_sell_weapon üstündeki not).
 		sell_button.disabled = false
 		sell_button.text = Loc.t("Sat (%d)") % refund
 		sell_button.tooltip_text = (Loc.t("Satınca +%d Silah Parçacığı da geri gelir") % shard_refund) if shard_refund > 0 else ""

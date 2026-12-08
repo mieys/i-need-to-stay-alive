@@ -1,11 +1,5 @@
 extends Node2D
 
-## Efsun tek seferlik pixel efektleri (bkz. enchant_fx.gd spawn): hepsi PixelDraw ızgarasında, yumuşak çizgi yok.
-##   ring       - genişleyip sönen ince halka (tepkime/bulaşma/ışık alanı)
-##   wave       - yere vuran şok dalgası: iki halka + kesik iç halka (Topuz Deprem)
-##   slam       - dev darbe: kalın halka + toprak parçaları (Tektonik Darbe)
-##   holy       - altın halka + dışa uzanan ışık çizgileri (Kutsal Topuz)
-##   spark_ring - sarı kıvılcımlı kesik halka (şok patlaması, kovan)
 
 const PixelDraw := preload("res://scripts/pixel_draw.gd")
 const EnchantLayer := preload("res://scripts/enchant_layer.gd")
@@ -19,7 +13,7 @@ var _seed: int = 0
 
 
 func _ready() -> void:
-	z_index = EnchantLayer.Z ## karakterlerin altında (bkz. enchant_layer.gd)
+	z_index = EnchantLayer.Z
 	texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 	_seed = randi()
 	if kind == "slam":
@@ -36,7 +30,7 @@ func _process(delta: float) -> void:
 
 func _draw() -> void:
 	var k: float = clampf(_t / maxf(0.01, duration), 0.0, 1.0)
-	var grow: float = 1.0 - pow(1.0 - k, 3.0) ## ease-out
+	var grow: float = 1.0 - pow(1.0 - k, 3.0)
 	var a: float = 1.0 - k
 	match kind:
 		"ring":

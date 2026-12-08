@@ -1,10 +1,5 @@
 extends "res://scripts/enchant_behavior.gd"
 
-## Tektonik Yarık (Topuz / Uzunkılıç) - bkz. EnchantDefs "tektonik_yarik". Her ana hedef isabeti vuruş yönünde bir zemin
-## yarığı açar (enchant_area "line" + rift_tile karoları): saniyede silah hasarının %30'u; Seviye 2 geniş + %40 yavaşlatma +
-## "%20 fazla hasar al"; Seviye 3 her 3. vuruşta X patlaması (crack_x sayfası, %60 + 0,75 sn savrulma/sersemleme);
-## Seviye 4 kapanışta içindekilere %40 (içerideki düşman başına +%15); Final kapanışı merkeze çekip ezen %400'lük fay
-## patlamasına çevirir (fault_blast sayfası). Kapanışlar enchant_area.gd _line_expire'da.
 
 const X_RADIUS := 60.0
 

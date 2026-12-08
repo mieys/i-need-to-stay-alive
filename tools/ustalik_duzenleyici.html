@@ -1,0 +1,404 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<title>Ustalık Düzenleyici - meta.cfg</title>
+<!--
+  Geliştirici aracı (2026-12-04): mühürlü user://meta.cfg dosyasını (secure_cfg.gd: Godot "GDEC" AES-256-CFB + MD5, içinde
+  [LSv1, ConfigFile metni, HMAC-SHA256]) tarayıcıda açar, ustalık / kıymık / anahtar değerlerini değiştirip AYNI biçimde yeniden mühürler.
+  Anahtar malzemesi ve seviye eğrisi koddan kopya: secure_cfg.gd _M1/_M2/_S1/_S2, meta_upgrades.gd XP_FIRST/XP_STEP/POINTS_PER_LEVEL/MAX_LEVEL,
+  meta_progress.gd MASTERY_PER_SHARD/KEY_MAPS/KEY_CAP. Bunlar değişirse burayı da güncelle.
+  Hile koruması (meta_progress.gd load_all): exportta mastery_xp <= total_earned x 10 ve shards <= total_earned olmalı, yoksa kırpılır ->
+  araç total_earned'i gerektiği kadar kendisi yükseltir.
+-->
+<style>
+  :root { --bg:#1d1712; --panel:#2a211a; --card:#352a21; --line:#4a3b2e; --text:#efe3cf; --dim:#a8957c; --gold:#e8b85c; --ok:#8fc46b; --bad:#e0745a; }
+  * { box-sizing: border-box; }
+  body { margin:0; background:var(--bg); color:var(--text); font:15px/1.45 "Segoe UI", system-ui, sans-serif; }
+  main { max-width:760px; margin:0 auto; padding:28px 20px 60px; }
+  h1 { font-size:22px; margin:0 0 4px; color:var(--gold); }
+  .sub { color:var(--dim); margin:0 0 20px; }
+  section { background:var(--panel); border:1px solid var(--line); border-radius:8px; padding:16px 18px; margin-bottom:16px; }
+  h2 { font-size:15px; margin:0 0 12px; color:var(--gold); letter-spacing:.04em; text-transform:uppercase; }
+  button { background:var(--card); color:var(--text); border:1px solid var(--line); border-radius:6px; padding:8px 14px; font:inherit; cursor:pointer; }
+  button:hover { border-color:var(--gold); }
+  button.main { background:#6b4a1f; border-color:var(--gold); font-weight:600; }
+  button:disabled { opacity:.45; cursor:default; }
+  .row { display:flex; gap:10px; align-items:center; flex-wrap:wrap; margin:8px 0; }
+  label { color:var(--dim); min-width:150px; }
+  input[type=number] { width:130px; background:var(--bg); color:var(--text); border:1px solid var(--line); border-radius:5px; padding:6px 8px; font:inherit; }
+  input[type=range] { flex:1; min-width:200px; accent-color:var(--gold); }
+  .big { font-size:28px; font-weight:700; color:var(--gold); min-width:60px; text-align:center; }
+  .bar { height:10px; background:var(--bg); border-radius:5px; overflow:hidden; border:1px solid var(--line); flex:1; min-width:200px; }
+  .bar > div { height:100%; background:var(--gold); }
+  .note { color:var(--dim); font-size:13px; }
+  .warn { color:var(--bad); font-size:13px; }
+  .ok { color:var(--ok); }
+  .grid { display:grid; grid-template-columns:repeat(auto-fill, minmax(200px,1fr)); gap:8px 16px; }
+  .grid .row label { min-width:100px; }
+  pre { background:var(--bg); border:1px solid var(--line); border-radius:6px; padding:10px; max-height:260px; overflow:auto; font-size:12px; color:var(--dim); white-space:pre-wrap; }
+  #status { min-height:1.4em; }
+  .hidden { display:none; }
+  code { background:var(--bg); padding:1px 5px; border-radius:4px; font-size:13px; }
+</style>
+</head>
+<body>
+<main>
+  <h1>Ustalık Düzenleyici</h1>
+  <p class="sub">Mühürlü <code>meta.cfg</code> kaydını açar, ustalık seviyesini / puanını (ve istersen kıymık + anahtarları) değiştirip yeniden mühürler.</p>
+
+  <section>
+    <h2>1. Kaydı aç</h2>
+    <p class="note">Dosya: <code>%APPDATA%\Godot\app_userdata\Temiz Sürüm\meta.cfg</code> (exe başka adla kaydediyorsa onun klasörü).
+      <b>Oyunu kapat</b>: açıkken oyun kendi bellekteki değerini tekrar yazar.</p>
+    <div class="row">
+      <button class="main" id="btnOpen">meta.cfg aç</button>
+      <input type="file" id="fileInput" class="hidden">
+      <span id="status"></span>
+    </div>
+  </section>
+
+  <div id="editor" class="hidden">
+    <section>
+      <h2>2. Ustalık</h2>
+      <div class="row">
+        <span class="big" id="lvlBig">0</span>
+        <input type="range" id="lvlRange" min="0" max="40" step="1">
+        <span class="note" id="lvlInfo"></span>
+      </div>
+      <div class="row">
+        <label>Seviye içi ilerleme</label>
+        <div class="bar"><div id="lvlBar" style="width:0%"></div></div>
+        <span class="note" id="lvlProg"></span>
+      </div>
+      <div class="row">
+        <label for="xp">Ustalık Puanı (UP)</label>
+        <input type="number" id="xp" min="0" step="1">
+        <span class="note">Kaydırıcı seviyenin tam başına koyar; kesir için UP'yi elle yaz.</span>
+      </div>
+      <div class="row note" id="gpInfo"></div>
+      <div class="row warn" id="treeWarn"></div>
+    </section>
+
+    <section>
+      <h2>3. Ruh Kıymığı (isteğe bağlı)</h2>
+      <div class="row"><label for="shards">Bakiye</label><input type="number" id="shards" min="0" step="1"></div>
+      <div class="row"><label for="earned">Toplam kazanılan</label><input type="number" id="earned" min="0" step="1">
+        <span class="note" id="earnedNote"></span></div>
+    </section>
+
+    <section>
+      <h2>4. Harita anahtarları (isteğe bağlı)</h2>
+      <div class="grid" id="keysGrid"></div>
+    </section>
+
+    <section>
+      <h2>5. Kaydet</h2>
+      <div class="row">
+        <button class="main" id="btnSave">Kaydet</button>
+        <button id="btnDownload">Ayrı dosya olarak indir</button>
+        <span id="saveStatus"></span>
+      </div>
+      <p class="note" id="saveNote"></p>
+      <details><summary class="note">Yazılacak kayıt metni</summary><pre id="preview"></pre></details>
+    </section>
+  </div>
+</main>
+
+<script>
+"use strict";
+// ---------------------------------------------------------------- koddan kopya sabitler
+const M1=[70,52,56,31,222,168,186,204,29,39,126,130,212,217,67,234,217,21,192,168,60,199,199,151,190,250,207,169,95,171,113,217,172,80,34,142,243,193,13,111,6,217,242,141,87,54,53,84];
+const M2=[59,19,220,240,213,233,24,89,98,96,89];
+const S1=[41,21,58,31,136,222,108,174,212,102,217,31,227,82,82,221,221,80,97,122,198,97,102,107,63,58,4,133,66,151,224,148,51,34,251,29,224,106,117,119,135,131,80,32,193,175,10,96];
+const S2=[98,64,186,144,36,164,208,119,213,57,35,239,171];
+const TAG="meta", MAGIC="LSv1", HEADER=[0x47,0x44,0x45,0x43];
+const XP_FIRST=450, XP_STEP=55, POINTS_PER_LEVEL=11, MAX_LEVEL=40, MASTERY_PER_SHARD=10;
+const KEY_MAPS=[["ana","Ana harita"],["bataklik","Bataklık"],["col","Çöl"],["kis","Kış / Ayaz Dağı"],["batik_nekropol","Batık Nekropol"]];
+const KEY_CAP=999;
+
+// ---------------------------------------------------------------- seviye eğrisi (meta_upgrades.gd)
+const xpForLevel = l => { l=Math.max(0,l); return XP_FIRST*l + XP_STEP*l*(l-1)/2; };
+const xpToNext = l => XP_FIRST + XP_STEP*Math.max(0,l);
+function levelForXp(xp){ let l=0; while(l<MAX_LEVEL && xp>=xpForLevel(l+1)) l++; return l; }
+
+// ---------------------------------------------------------------- kripto (saf JS: WebCrypto file:// / data: sayfalarında kapalı olabiliyor)
+const enc = new TextEncoder(), dec = new TextDecoder();
+const SHA_K = new Uint32Array([0x428a2f98,0x71374491,0xb5c0fbcf,0xe9b5dba5,0x3956c25b,0x59f111f1,0x923f82a4,0xab1c5ed5,0xd807aa98,0x12835b01,0x243185be,0x550c7dc3,0x72be5d74,0x80deb1fe,0x9bdc06a7,0xc19bf174,0xe49b69c1,0xefbe4786,0x0fc19dc6,0x240ca1cc,0x2de92c6f,0x4a7484aa,0x5cb0a9dc,0x76f988da,0x983e5152,0xa831c66d,0xb00327c8,0xbf597fc7,0xc6e00bf3,0xd5a79147,0x06ca6351,0x14292967,0x27b70a85,0x2e1b2138,0x4d2c6dfc,0x53380d13,0x650a7354,0x766a0abb,0x81c2c92e,0x92722c85,0xa2bfe8a1,0xa81a664b,0xc24b8b70,0xc76c51a3,0xd192e819,0xd6990624,0xf40e3585,0x106aa070,0x19a4c116,0x1e376c08,0x2748774c,0x34b0bcb5,0x391c0cb3,0x4ed8aa4a,0x5b9cca4f,0x682e6ff3,0x748f82ee,0x78a5636f,0x84c87814,0x8cc70208,0x90befffa,0xa4506ceb,0xbef9a3f7,0xc67178f2]);
+function sha256(bytes){
+  const n=bytes.length, total=(((n+8)>>6)+1)*64, m=new Uint8Array(total);
+  m.set(bytes); m[n]=0x80;
+  const dv=new DataView(m.buffer); dv.setUint32(total-8,Math.floor(n/536870912),false); dv.setUint32(total-4,(n*8)>>>0,false);
+  const H=new Uint32Array([0x6a09e667,0xbb67ae85,0x3c6ef372,0xa54ff53a,0x510e527f,0x9b05688c,0x1f83d9ab,0x5be0cd19]);
+  const W=new Uint32Array(64), rotr=(x,r)=>(x>>>r)|(x<<(32-r));
+  for (let off=0; off<total; off+=64){
+    for (let i=0;i<16;i++) W[i]=dv.getUint32(off+i*4,false);
+    for (let i=16;i<64;i++){
+      const s0=rotr(W[i-15],7)^rotr(W[i-15],18)^(W[i-15]>>>3), s1=rotr(W[i-2],17)^rotr(W[i-2],19)^(W[i-2]>>>10);
+      W[i]=(W[i-16]+s0+W[i-7]+s1)>>>0;
+    }
+    let [a,b,c,d,e,f,g,h]=H;
+    for (let i=0;i<64;i++){
+      const t1=(h+(rotr(e,6)^rotr(e,11)^rotr(e,25))+((e&f)^(~e&g))+SHA_K[i]+W[i])>>>0;
+      const t2=((rotr(a,2)^rotr(a,13)^rotr(a,22))+((a&b)^(a&c)^(b&c)))>>>0;
+      h=g; g=f; f=e; e=(d+t1)>>>0; d=c; c=b; b=a; a=(t1+t2)>>>0;
+    }
+    H[0]+=a; H[1]+=b; H[2]+=c; H[3]+=d; H[4]+=e; H[5]+=f; H[6]+=g; H[7]+=h;
+  }
+  const out=new Uint8Array(32), ov=new DataView(out.buffer);
+  H.forEach((v,i)=>ov.setUint32(i*4,v,false));
+  return out;
+}
+function derive(a,b,tag){
+  const raw = a.map((v,i)=>v ^ b[i % b.length]);
+  return sha256(new Uint8Array([...raw, ...enc.encode(tag)]));
+}
+function hmacHex(text){
+  const key=new Uint8Array(64); key.set(derive(S1,S2,TAG)); // anahtar 32 bayt < blok 64
+  const msg=enc.encode(text), inner=new Uint8Array(64+msg.length), outer=new Uint8Array(64+32);
+  for (let i=0;i<64;i++){ inner[i]=key[i]^0x36; outer[i]=key[i]^0x5c; }
+  inner.set(msg,64); outer.set(sha256(inner),64);
+  return [...sha256(outer)].map(x=>x.toString(16).padStart(2,"0")).join("");
+}
+// AES-256 (yalnız şifreleme yönü: CFB çözmek için de bu yeter)
+const SBOX=new Uint8Array(256);
+(function(){
+  const rotl8=(x,s)=>((x<<s)|(x>>>(8-s)))&0xff;
+  let p=1, q=1;
+  do {
+    p = p ^ ((p<<1)&0xff) ^ (p&0x80 ? 0x1b : 0);
+    q ^= q<<1; q ^= q<<2; q ^= q<<4; q &= 0xff; if (q&0x80) q ^= 0x09;
+    SBOX[p] = (q ^ rotl8(q,1) ^ rotl8(q,2) ^ rotl8(q,3) ^ rotl8(q,4) ^ 0x63) & 0xff;
+  } while (p!==1);
+  SBOX[0]=0x63;
+})();
+const xtime = x => ((x<<1) ^ (x&0x80 ? 0x1b : 0)) & 0xff;
+function aesKey(){
+  const w=new Uint8Array(240); w.set(derive(M1,M2,TAG)); let rcon=1;
+  for (let i=32;i<240;i+=4){
+    let t=[w[i-4],w[i-3],w[i-2],w[i-1]];
+    if (i%32===0){ t=[SBOX[t[1]]^rcon,SBOX[t[2]],SBOX[t[3]],SBOX[t[0]]]; rcon=xtime(rcon); }
+    else if (i%32===16){ t=t.map(x=>SBOX[x]); }
+    for (let j=0;j<4;j++) w[i+j]=w[i-32+j]^t[j];
+  }
+  return w;
+}
+function aesBlock(w, block){
+  let s=new Uint8Array(16);
+  for (let i=0;i<16;i++) s[i]=block[i]^w[i];
+  for (let r=1;r<=14;r++){
+    const t=new Uint8Array(16);
+    for (let c=0;c<4;c++) for (let row=0;row<4;row++) t[row+4*c]=SBOX[s[row+4*((c+row)%4)]]; // SubBytes + ShiftRows
+    if (r<14) for (let c=0;c<4;c++){ // MixColumns
+      const a0=t[4*c],a1=t[4*c+1],a2=t[4*c+2],a3=t[4*c+3];
+      t[4*c]  =xtime(a0)^xtime(a1)^a1^a2^a3;
+      t[4*c+1]=a0^xtime(a1)^xtime(a2)^a2^a3;
+      t[4*c+2]=a0^a1^xtime(a2)^xtime(a3)^a3;
+      t[4*c+3]=xtime(a0)^a0^a1^a2^xtime(a3);
+    }
+    for (let i=0;i<16;i++) t[i]^=w[16*r+i];
+    s=t;
+  }
+  return s;
+}
+// Godot FileAccessEncrypted: AES-256-CFB128, veri 16'nın katına sıfırla doldurulur.
+async function cfb(key, iv, data, decrypt){
+  const out = new Uint8Array(data.length);
+  let prev = iv.slice();
+  for (let o=0; o<data.length; o+=16){
+    const ks = aesBlock(key, prev);
+    const blk = data.subarray(o,o+16);
+    for (let i=0;i<16;i++) out[o+i] = blk[i] ^ ks[i];
+    prev = (decrypt ? blk : out.subarray(o,o+16)).slice();
+  }
+  return out;
+}
+// MD5 (WebCrypto'da yok; Godot başlıktaki düz metin özetini bununla denetler)
+function md5(bytes){
+  const K=new Uint32Array(64), S=[7,12,17,22,7,12,17,22,7,12,17,22,7,12,17,22,5,9,14,20,5,9,14,20,5,9,14,20,5,9,14,20,4,11,16,23,4,11,16,23,4,11,16,23,4,11,16,23,6,10,15,21,6,10,15,21,6,10,15,21,6,10,15,21];
+  for(let i=0;i<64;i++) K[i]=Math.floor(Math.abs(Math.sin(i+1))*4294967296)>>>0;
+  const n=bytes.length, total=(((n+8)>>6)+1)*64, m=new Uint8Array(total);
+  m.set(bytes); m[n]=0x80;
+  const dv=new DataView(m.buffer); dv.setUint32(total-8,(n*8)>>>0,true); dv.setUint32(total-4,Math.floor(n/536870912),true);
+  let a0=0x67452301,b0=0xefcdab89,c0=0x98badcfe,d0=0x10325476;
+  for(let off=0;off<total;off+=64){
+    let A=a0,B=b0,C=c0,D=d0;
+    for(let i=0;i<64;i++){
+      let F,g;
+      if(i<16){F=(B&C)|(~B&D);g=i;} else if(i<32){F=(D&B)|(~D&C);g=(5*i+1)%16;}
+      else if(i<48){F=B^C^D;g=(3*i+5)%16;} else {F=C^(B|~D);g=(7*i)%16;}
+      F=(F+A+K[i]+dv.getUint32(off+g*4,true))>>>0;
+      A=D;D=C;C=B;B=(B+((F<<S[i])|(F>>>(32-S[i]))))>>>0;
+    }
+    a0=(a0+A)>>>0;b0=(b0+B)>>>0;c0=(c0+C)>>>0;d0=(d0+D)>>>0;
+  }
+  const out=new Uint8Array(16), ov=new DataView(out.buffer);
+  [a0,b0,c0,d0].forEach((v,i)=>ov.setUint32(i*4,v,true));
+  return out;
+}
+const eq = (a,b) => a.length===b.length && a.every((v,i)=>v===b[i]);
+
+// ---------------------------------------------------------------- mühür aç / kapa
+async function unseal(buf){
+  const b = new Uint8Array(buf);
+  if (!eq(b.subarray(0,4), HEADER)) throw new Error("Bu dosya mühürlü değil (GDEC başlığı yok). Doğru meta.cfg mi?");
+  const dv = new DataView(b.buffer, b.byteOffset);
+  const sum = b.subarray(4,20), len = Number(dv.getBigUint64(20,true)), iv = b.subarray(28,44), ct = b.subarray(44);
+  const plain = (await cfb(await aesKey(), iv, ct, true)).subarray(0,len);
+  if (!eq(md5(plain), sum)) throw new Error("Şifre çözülemedi (MD5 uymuyor): anahtar farklı ya da dosya bozuk.");
+  const pv = new DataView(plain.buffer, plain.byteOffset); let o=0;
+  const pstr = () => { const n=pv.getUint32(o,true); o+=4; const s=dec.decode(plain.subarray(o,o+n)); o+=n; return s; };
+  const magic=pstr(), text=pstr(), sig=pstr();
+  if (magic!==MAGIC) throw new Error("Tanınmayan kayıt sürümü: "+magic);
+  if (sig !== await hmacHex(text)) throw new Error("İmza uymuyor: dosya elle değiştirilmiş, oyun bunu reddeder.");
+  return text;
+}
+async function seal(text){
+  const parts=[MAGIC, text, await hmacHex(text)].map(s=>enc.encode(s));
+  const len = parts.reduce((t,p)=>t+4+p.length,0);
+  const plain = new Uint8Array(len); const pv=new DataView(plain.buffer); let o=0;
+  for (const p of parts){ pv.setUint32(o,p.length,true); o+=4; plain.set(p,o); o+=p.length; }
+  const padded = new Uint8Array(Math.ceil(len/16)*16); padded.set(plain);
+  const iv = crypto.getRandomValues(new Uint8Array(16));
+  const ct = await cfb(await aesKey(), iv, padded, false);
+  const out = new Uint8Array(4+16+8+16+ct.length); const ov=new DataView(out.buffer);
+  out.set(HEADER,0); out.set(md5(plain),4); ov.setBigUint64(20,BigInt(len),true); out.set(iv,28); out.set(ct,44);
+  return out;
+}
+
+// ---------------------------------------------------------------- ConfigFile metni (yalnız dokunulan anahtarlar değişir, gerisi aynen kalır)
+function sectionRange(lines, sec){
+  const start = lines.findIndex(l => l.trim()===`[${sec}]`);
+  if (start<0) return null;
+  let end = lines.length;
+  for (let i=start+1;i<lines.length;i++) if (/^\[.*\]\s*$/.test(lines[i].trim())) { end=i; break; }
+  return [start,end];
+}
+function getVal(text, sec, key){
+  const lines=text.split("\n"), r=sectionRange(lines,sec); if(!r) return null;
+  for (let i=r[0]+1;i<r[1];i++){ const m=lines[i].match(/^([^=]+)=(.*)$/); if (m && m[1].trim()===key) return m[2].trim(); }
+  return null;
+}
+function setVal(text, sec, key, val){ // val === null -> sil
+  let lines=text.split("\n"), r=sectionRange(lines,sec);
+  if (!r){
+    if (val===null) return text;
+    while (lines.length && lines[lines.length-1].trim()==="") lines.pop();
+    lines.push("", `[${sec}]`, "", `${key}=${val}`, "");
+    return lines.join("\n");
+  }
+  for (let i=r[0]+1;i<r[1];i++){
+    const m=lines[i].match(/^([^=]+)=/);
+    if (m && m[1].trim()===key){ if (val===null) lines.splice(i,1); else lines[i]=`${key}=${val}`; return lines.join("\n"); }
+  }
+  if (val===null) return text;
+  let at=r[1]; while (at>r[0]+1 && lines[at-1].trim()==="") at--;
+  lines.splice(at,0,`${key}=${val}`);
+  return lines.join("\n");
+}
+
+// ---------------------------------------------------------------- arayüz
+const $ = id => document.getElementById(id);
+let origText="", fileHandle=null, fileName="meta.cfg", treeCount=0, treeLevels=0;
+
+function intOf(el){ const v=parseInt(el.value,10); return isNaN(v)||v<0 ? 0 : v; }
+
+function buildText(){
+  let t = origText;
+  const xp=intOf($("xp")), shards=intOf($("shards")), earned=intOf($("earned"));
+  t=setVal(t,"meta","shards",shards);
+  t=setVal(t,"meta","total_earned",earned);
+  t=setVal(t,"meta","mastery_xp",xp);
+  for (const [id] of KEY_MAPS){
+    const v=Math.min(KEY_CAP,intOf($("key_"+id)));
+    t=setVal(t,"keys",id, v>0 ? v : null); // _save 0'ları yazmaz; aynı davranış
+  }
+  return t;
+}
+
+function refresh(fromRange){
+  if (fromRange){ $("xp").value = xpForLevel(+$("lvlRange").value); }
+  const xp=intOf($("xp")), l=levelForXp(xp);
+  if (!fromRange) $("lvlRange").value=l;
+  $("lvlBig").textContent=l;
+  $("lvlInfo").textContent = l>=MAX_LEVEL ? "AZAMİ seviye" : `/ ${MAX_LEVEL}`;
+  if (l>=MAX_LEVEL){ $("lvlBar").style.width="100%"; $("lvlProg").textContent="azami"; }
+  else { const cur=xp-xpForLevel(l), need=xpToNext(l); $("lvlBar").style.width=(100*cur/need)+"%"; $("lvlProg").textContent=`${cur} / ${need} UP`; }
+  $("gpInfo").textContent = `Gelişim Puanı: ${l*POINTS_PER_LEVEL} GP (seviye x ${POINTS_PER_LEVEL}). Ruh Ağacı'nda ${treeCount} düğüm / ${treeLevels} kademe alınmış.`;
+  $("treeWarn").textContent = treeLevels>0 ? "Seviyeyi düşürürsen alınmış düğümler kalır ama boş puan eksiye düşmez (0 görünür); gerekirse oyunda ağacı bedava sıfırla." : "";
+  // hile koruması: total_earned en az ceil(xp/10) ve en az bakiye olmalı
+  const minEarned=Math.max(Math.ceil(xp/MASTERY_PER_SHARD), intOf($("shards")));
+  if (intOf($("earned"))<minEarned){ $("earned").value=minEarned; }
+  $("earnedNote").textContent = `en az ${minEarned} (oyun UP <= kazanılan x ${MASTERY_PER_SHARD} ve bakiye <= kazanılan ister; araç kendisi yükseltir)`;
+  $("preview").textContent = buildText();
+}
+
+async function loadBuffer(buf, name){
+  try {
+    origText = await unseal(buf);
+  } catch(e){ $("status").innerHTML=`<span class="warn">${e.message}</span>`; $("editor").classList.add("hidden"); return; }
+  fileName=name||"meta.cfg";
+  $("xp").value = parseInt(getVal(origText,"meta","mastery_xp")||"0",10);
+  $("shards").value = parseInt(getVal(origText,"meta","shards")||"0",10);
+  $("earned").value = parseInt(getVal(origText,"meta","total_earned")||"0",10);
+  const grid=$("keysGrid"); grid.innerHTML="";
+  for (const [id,label] of KEY_MAPS){
+    const v=parseInt(getVal(origText,"keys",id)||"0",10);
+    grid.insertAdjacentHTML("beforeend",`<div class="row"><label for="key_${id}">${label}</label><input type="number" id="key_${id}" min="0" max="${KEY_CAP}" value="${v}"></div>`);
+    $("key_"+id).addEventListener("input",()=>refresh(false));
+  }
+  treeCount=0; treeLevels=0;
+  const lines=origText.split("\n"), r=sectionRange(lines,"tree");
+  if (r) for (let i=r[0]+1;i<r[1];i++){ const m=lines[i].match(/^([^=]+)=(\d+)/); if(m){ treeCount++; treeLevels+=+m[2]; } }
+  $("status").innerHTML=`<span class="ok">Açıldı: ${fileName} (imza geçerli)</span>`;
+  $("saveNote").textContent = fileHandle ? "Kaydet aynı dosyanın üzerine yazar (tarayıcı izin isteyebilir). Eski hali oyunun meta.cfg.bak dosyasında da durur." :
+    "Bu tarayıcı dosyaya doğrudan yazamıyor: Kaydet yeni bir meta.cfg indirir, onu kayıt klasörüne kopyalayıp eskisinin yerine koy.";
+  $("saveStatus").textContent="";
+  $("editor").classList.remove("hidden");
+  refresh(false);
+}
+
+$("btnOpen").onclick = async () => {
+  if (window.showOpenFilePicker){
+    try {
+      [fileHandle] = await showOpenFilePicker({types:[{description:"Godot kayıt", accept:{"application/octet-stream":[".cfg"]}}]});
+      const f=await fileHandle.getFile(); await loadBuffer(await f.arrayBuffer(), f.name); return;
+    } catch(e){ if (e.name==="AbortError") return; fileHandle=null; }
+  }
+  $("fileInput").click();
+};
+$("fileInput").onchange = async e => { const f=e.target.files[0]; if(!f) return; fileHandle=null; await loadBuffer(await f.arrayBuffer(), f.name); };
+$("lvlRange").oninput = () => refresh(true);
+$("xp").oninput = () => refresh(false);
+$("shards").oninput = () => refresh(false);
+$("earned").oninput = () => refresh(false);
+$("earned").onchange = () => refresh(false);
+
+function download(bytes){
+  const a=document.createElement("a");
+  a.href=URL.createObjectURL(new Blob([bytes],{type:"application/octet-stream"}));
+  a.download="meta.cfg"; a.click(); setTimeout(()=>URL.revokeObjectURL(a.href),2000);
+}
+async function sealAndCheck(){
+  refresh(false);
+  const text=buildText(), bytes=await seal(text);
+  if (await unseal(bytes.buffer) !== text) throw new Error("Doğrulama başarısız: mühürlenen dosya geri okunamadı.");
+  return bytes;
+}
+$("btnSave").onclick = async () => {
+  try {
+    const bytes=await sealAndCheck();
+    if (fileHandle){
+      const w=await fileHandle.createWritable(); await w.write(bytes); await w.close();
+      origText=buildText();
+      $("saveStatus").innerHTML=`<span class="ok">Kaydedildi (${fileName}). Oyunu açınca Ruh Ağacı'nda görünür.</span>`;
+    } else { download(bytes); $("saveStatus").innerHTML=`<span class="ok">meta.cfg indirildi; kayıt klasörüne koy.</span>`; }
+  } catch(e){ $("saveStatus").innerHTML=`<span class="warn">${e.message}</span>`; }
+};
+$("btnDownload").onclick = async () => {
+  try { download(await sealAndCheck()); $("saveStatus").innerHTML=`<span class="ok">meta.cfg indirildi.</span>`; }
+  catch(e){ $("saveStatus").innerHTML=`<span class="warn">${e.message}</span>`; }
+};
+</script>
+</body>
+</html>

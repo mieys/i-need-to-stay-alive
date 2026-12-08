@@ -9,12 +9,20 @@ const VisionFogScript: GDScript = preload("res://scripts/vision_fog.gd")
 const Meta: GDScript = preload("res://scripts/dort_kose_meta.gd")
 
 
+## madde 937 (2026-12-03): zorunlu harita KALKTI, seçim ekranı açık (yalnız ada + çöl yarımadası seçilebilir). Pasif bir harita seçili kalmışsa
+## (HIZLI BAŞLA / eski kayıt "ana") yükleme ekranı onu adaya çeker; seçilebilir harita ve test haritası olduğu gibi kalır.
 func test_forced_map_is_island() -> void:
-	assert(MapProfiles.forced_map() == "dort_kose", "geçici zorunlu harita Dört Köşe")
+	assert(MapProfiles.forced_map() == "", "zorunlu harita yok (seçim ekranı açık)")
 	var before: String = GameManager.selected_map
 	GameManager.selected_map = "ana"
 	MapProfiles.apply_forced_map()
-	assert(GameManager.selected_map == "dort_kose", "yükleme ekranı seçimi zorunlu haritaya çeker")
+	assert(GameManager.selected_map == "dort_kose", "pasif harita seçiliyse yükleme ekranı adaya çeker")
+	GameManager.selected_map = "col_ada"
+	MapProfiles.apply_forced_map()
+	assert(GameManager.selected_map == "col_ada", "seçilebilir harita değişmez")
+	GameManager.selected_map = MapProfiles.TEST_ID
+	MapProfiles.apply_forced_map()
+	assert(GameManager.selected_map == MapProfiles.TEST_ID, "test haritası (debug) değişmez")
 	GameManager.selected_map = before
 
 

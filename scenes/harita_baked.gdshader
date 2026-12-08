@@ -1,7 +1,6 @@
 shader_type canvas_item;
 render_mode blend_mix;
 
-// Wind settings.
 uniform vec2 wind = vec2(1, 1);
 
 uniform float heightOffset : hint_range(0.0, 1.0);

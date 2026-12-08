@@ -1,73 +1,45 @@
 extends Node2D
 
-## ASA UCU PARTİKÜLLERİ (CLAUDE.md madde 299; prototip madde 295 "A - Sade Toz"). Kullanıcı (2026-10-19): "buz asası ucundan
-## buza benzer parlak partikülleri ateş asası da ateş partikülleri döksün arcane asası morumsu sihirli partiküller döksün (hepsi
-## harekete bağlı olarak arkada kalacak çıkardığı partiküller) yıldırım asasının ucunda elektrik parçacıkları olsun ve isabet ettiği
-## yaratıklardan elektrik partikülleri dökülsün hafif" + seçim: "A ları beğendim fakat çok uzuyor parıltının kuyruğu, biraz daha kısa
-## olmalı" (ömürler prototipin ~%60'ı).
-##
-## Partiküller asanın ÇİZİLİ UCUNDAN (weapon_tip.gd) DÜNYAYA bırakılır: asa yürüdükçe arkada iz kalır, dururken uçta hafif damla.
-## Doğma hızı = taban + uç hızı x katsayı. Görsel tools/gen_staff_tip_fx.py sayfaları (1 sanat px = karakter pikseli 0,903 dünya px);
-## parçacık başına düğüm YOK - fx_particle_trail.gd ile aynı GPU yolu (MultiMesh + shaders/particle_trail.gdshader, yaş/kare/hız
-## shader'da). Yıldırım ucunda ayrıca sürekli küçük cızırtı (crackle_sheet, 0,04-0,08 sn'de bir yeni kare).
-##
-## İKİ YER (CLAUDE.md "MP iki-yer"): yerel weapon.gd ikonu VE uzak kuklanın ikon kopyası (remote_player.gd update_weapon_visuals)
-## AYRI AYRI attach() çağırır; ağ verisi yok (her istemci kendi gördüğü ikonun ucundan doğurur). İkon gizliyken (HÜCUM çekilmesi,
-## saklanma çalılığı, ölüm, görünmezlik: ata zincirinde modulate.a) doğurmaz; ikon silinince kalanlar söner, düğüm kendini siler.
-## Yıldırım isabeti: fx_lightning_beam.gd hedefte make_hit_emitter() + emit_hit() (ışın sahnesi kukla tarafında da aynı).
 
 const WeaponTipScript := preload("res://scripts/weapon_tip.gd")
 const WeaponTierArtScript := preload("res://scripts/weapon_tier_art.gd")
+const StaffGemFx := preload("res://scripts/staff_gem_fx.gd")
 const TRAIL_SHADER := preload("res://shaders/particle_trail.gdshader")
 
-const TEXEL := 0.903 ## sanat pikseli -> dünya px (Şovalye karakter pikseli; silah pikseli 0,575 1080p'de kayboluyordu)
+const TEXEL := 0.903
 const FRAMES := 8
-const MAX_TIP_SPEED := 220.0 ## dünya px/sn: daha hızlı uç (atılma, ışınlanma) doğma hızını artırmaz
-const MAX_PER_FRAME := 8 ## uzun karede (takılma) bir seferde en fazla
+const FX_META := &"staff_tip_fx"
+const MAX_TIP_SPEED := 220.0
+const MAX_PER_FRAME := 8
 const JITTER := 1.2 * TEXEL
-## Oyuncularla (ve silahlarıyla) AYNI katman: orman örtüsü (z 2) ve derinlik ön kopyaları (z 3, depth_occluders.gd) silahı örttüğü yerde
-## partikülleri de örter (z 5'te iken yamacın / ağacın arkasındaki oyuncunun asası örtülüyor, partikülleri üstte kalıyordu - gerçek
-## çizici yakalaması). Sahne kökünde oyunculardan sonra eklendiği için aynı z'de onların üstünde çizilir.
 const Z := 1
-const MIN_ALPHA := 0.6 ## ata zinciri saydamlığı bunun altındaysa (çekiliyor / saklı) doğurmaz
 
-## life: stilin en uzun ömrü (sayfanın kısa satırları erken biter). vx / vy: rastgele hız aralığı (dünya px/sn). rows: satır sayısı.
-## Kıvılcım sayfalarının hareketi pişmiş (hız 0); satır = yön.
 const STYLES := {
-	"fire": {"sheet": preload("res://assets/fx/staff_tip/ember_sheet.png"), "cell": 5, "rows": 4, "life": 0.45,
-		"base": 10.0, "per_px": 0.33, "vx": Vector2(-6.0, 6.0), "vy": Vector2(-26.0, -14.0)},
-	"ice": {"sheet": preload("res://assets/fx/staff_tip/frost_sheet.png"), "cell": 7, "rows": 4, "life": 0.54,
-		"base": 10.0, "per_px": 0.33, "vx": Vector2(-5.0, 5.0), "vy": Vector2(4.0, 12.0)},
 	"arc": {"sheet": preload("res://assets/fx/staff_tip/mote_sheet.png"), "cell": 11, "rows": 4, "life": 0.51,
 		"base": 10.0, "per_px": 0.33, "vx": Vector2(-5.0, 5.0), "vy": Vector2(-10.0, -3.0)},
 	"elec": {"sheet": preload("res://assets/fx/staff_tip/spark_tip_sheet.png"), "cell": 21, "rows": 8, "life": 0.25,
 		"base": 7.0, "per_px": 0.25, "vx": Vector2.ZERO, "vy": Vector2.ZERO, "crackle": true},
 	"elec_hit": {"sheet": preload("res://assets/fx/staff_tip/spark_hit_sheet.png"), "cell": 29, "rows": 8, "life": 0.36,
 		"base": 0.0, "per_px": 0.0, "vx": Vector2.ZERO, "vy": Vector2.ZERO},
-	## Gökkuşağı Asası (madde 309): ışın paletinin (gokkusagi_isin.gdshader RB) 6 rengi x 3 satır (uzun toz / kısa toz / krem
-	## merkezli parıltı); rastgele satır = tanecik başına rastgele renk. Hafifçe dağılıp çöken ışık tozu (ateş yükselir, buz düşer).
 	"rainbow": {"sheet": preload("res://assets/fx/staff_tip/prism_sheet.png"), "cell": 5, "rows": 18, "life": 0.5,
 		"base": 10.0, "per_px": 0.33, "vx": Vector2(-6.0, 6.0), "vy": Vector2(-4.0, 8.0)},
-	## Zehir Asası (madde 410, "A - Zehir Damlası"): asanın başından SEYREK damla belirip sahibin ayak hizasına düşer, orada küçük
-	## gölcük olur - parçacık MultiMesh'i kurulmaz, damlayı poison_drip_fx.gd çizer ("drip"). Hızla biraz artar.
 	"poison": {"drip": true, "life": 0.0, "base": 1.6, "per_px": 0.012},
 }
-## weapon_tier_art.gd anahtarı -> stil
 const KEY_STYLE := {"fire_staff": "fire", "buz_asasi": "ice", "arcane": "arc", "lightning_staff": "elec", "gokkusagi": "rainbow",
 	"tuftuf": "poison"}
 const PoisonDripFx := preload("res://scripts/poison_drip_fx.gd")
-const ShellCasingFx := preload("res://scripts/shell_casing_fx.gd") ## ground_y: sahibin ayak hizası (kovanla aynı)
-const RAINBOW_ROWS_PER_COLOR := 3 ## prism_sheet satır 3k..3k+2 = RB[k] (tools/gen_staff_tip_fx.py)
+const ShellCasingFx := preload("res://scripts/shell_casing_fx.gd")
+const RAINBOW_ROWS_PER_COLOR := 3
 const CRACKLE_SHEET := preload("res://assets/fx/staff_tip/crackle_sheet.png")
 const CRACKLE_CELL := 17
 const CRACKLE_FRAMES := 8
-const HIT_RATE := 10.0 ## isabet kıvılcımı / sn (hafif)
-const HIT_RX := 8.0 ## yaratık gövdesi elipsi (dünya px; prototipteki slime)
+const HIT_RATE := 10.0
+const HIT_RX := 8.0
 const HIT_RY := 5.5
 
 var source: Sprite2D = null
 var forward_deg: float = -45.0
-var style: String = "fire"
+var style: String = "arc"
 
 var _cfg: Dictionary = {}
 var _mm: MultiMesh = null
@@ -80,33 +52,48 @@ var _acc: float = 0.0
 var _last_tip: Vector2 = Vector2.ZERO
 var _has_last: bool = false
 var _last_emit_clock: float = -1.0e9
-var _owned_source: bool = false ## kaynak bağlandıysa: kaynak gidince kendini siler (isabet yayıcısı elle silinir)
+var _owned_source: bool = false
 var _crackle: Sprite2D = null
 var _crackle_t: float = 0.0
 var _hit_acc: float = 0.0
-var _pos := PackedVector2Array() ## doğuş konumu / saati (MultiMesh başsız çizicide geri okunamıyor; testler + hata ayıklama)
+var _pos := PackedVector2Array()
 var _born := PackedFloat32Array()
-var _row := PackedInt32Array() ## sayfa satırı (Gökkuşağı: renk = satır / RAINBOW_ROWS_PER_COLOR)
+var _row := PackedInt32Array()
 
 
-## Asa ikonuna partikül yayıcı bağlar (asa değilse null). key = weapon_tier_art.gd anahtarı.
+static func detach(icon: Sprite2D) -> void:
+	if icon == null or not icon.has_meta(FX_META):
+		return
+	var old: Object = instance_from_id(int(icon.get_meta(FX_META)))
+	icon.remove_meta(FX_META)
+	if old is Node2D:
+		old.set("source", null)
+		(old as Node2D).queue_free()
+
+
 static func attach(icon: Sprite2D, key: String) -> Node2D:
 	if icon == null or not KEY_STYLE.has(key):
 		return null
+	detach(icon)
 	var scene: Node = _scene_root(icon)
 	if scene == null:
 		return null
+	if StaffGemFx.STYLES.has(String(KEY_STYLE[key])):
+		var gem: Node2D = StaffGemFx.create(icon, String(KEY_STYLE[key]))
+		icon.set_meta(FX_META, gem.get_instance_id())
+		scene.add_child.call_deferred(gem)
+		return gem
 	var fx := Node2D.new()
 	fx.set_script(load("res://scripts/staff_tip_fx.gd"))
 	fx.set("source", icon)
 	fx.set("forward_deg", float(WeaponTierArtScript.FORWARD.get(key, -45.0)))
 	fx.set("style", String(KEY_STYLE[key]))
 	fx.set("_owned_source", true)
+	icon.set_meta(FX_META, fx.get_instance_id())
 	scene.add_child.call_deferred(fx)
 	return fx
 
 
-## Kaynaksız yayıcı (Yıldırım isabeti): emit_hit() ile elle doğurulur, işi bitince release() çağrılır.
 static func make_hit_emitter(near: Node) -> Node2D:
 	var scene: Node = _scene_root(near)
 	if scene == null:
@@ -137,13 +124,13 @@ static func _quad(half: float) -> ArrayMesh:
 
 
 func _ready() -> void:
-	_cfg = STYLES.get(style, STYLES["fire"])
+	_cfg = STYLES.get(style, STYLES["arc"])
 	top_level = true
 	global_position = Vector2.ZERO
-	z_index = Z
+	z_index = preload("res://scripts/creature_depth.gd").ABOVE_CREATURES_Z + 1 if style == "elec_hit" else Z
 	texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 	if bool(_cfg.get("drip", false)):
-		return ## damlaları poison_drip_fx.gd çizer
+		return
 	var life: float = float(_cfg["life"])
 	var peak: float = float(_cfg["base"]) + float(_cfg["per_px"]) * MAX_TIP_SPEED
 	if style == "elec_hit":
@@ -183,20 +170,6 @@ func _ready() -> void:
 		add_child(_crackle)
 
 
-## Ata zincirinde görünür + yeterince opak mı (HÜCUM çekilmesi / saklanma / ölüm / görünmezlik modulate.a ile gelir).
-func _source_shown() -> bool:
-	if not source.is_visible_in_tree():
-		return false
-	var a: float = source.self_modulate.a
-	var n: Node = source
-	while n != null and n is CanvasItem:
-		a *= (n as CanvasItem).modulate.a
-		if a < MIN_ALPHA:
-			return false
-		n = n.get_parent()
-	return true
-
-
 func _emit(at: Vector2, age0: float, vel: Vector2, row: int) -> void:
 	var i: int = _next
 	_next = (_next + 1) % _capacity
@@ -222,7 +195,7 @@ func _process(delta: float) -> void:
 		_mat.set_shader_parameter("clock", _clock)
 	if not _owned_source:
 		if _hit_acc < 0.0 and _clock - _last_emit_clock > float(_cfg["life"]) + 0.1:
-			queue_free() ## release() sonrası kalanlar söndü
+			queue_free()
 		return
 	if source == null or not is_instance_valid(source) or source.is_queued_for_deletion():
 		_set_crackle(false)
@@ -230,7 +203,7 @@ func _process(delta: float) -> void:
 			queue_free()
 		return
 	var tip: Vector2 = WeaponTipScript.tip_global(source, forward_deg)
-	if not _source_shown():
+	if not StaffGemFx.icon_shown(source):
 		_has_last = false
 		_acc = 0.0
 		_set_crackle(false)
@@ -240,7 +213,7 @@ func _process(delta: float) -> void:
 		speed = minf(MAX_TIP_SPEED, tip.distance_to(_last_tip) / delta)
 	_acc += (float(_cfg["base"]) + float(_cfg["per_px"]) * speed) * delta
 	var n: int = mini(int(_acc), MAX_PER_FRAME)
-	if n > 0 and _mm == null: ## "drip" (Zehir Asası): damla uçtan sahibin ayak hizasına düşer
+	if n > 0 and _mm == null:
 		_acc -= float(int(_acc))
 		var gy: float = ShellCasingFx.ground_y(_owner_body())
 		for k in range(n):
@@ -261,7 +234,6 @@ func _process(delta: float) -> void:
 		_crackle_t -= delta
 		if _crackle_t <= 0.0:
 			_crackle_t = randf_range(0.04, 0.08)
-			## %25 boş aralık: cızırtı titresin, sürekli yanan bir top gibi durmasın
 			_set_crackle(randf() >= 0.25)
 			_crackle.frame = randi() % CRACKLE_FRAMES
 			_crackle.flip_h = randf() < 0.5
@@ -271,7 +243,6 @@ func _process(delta: float) -> void:
 var _owner_cache: Node2D = null
 
 
-## Asanın sahibi (yerel oyuncu: ikon -> silah -> Player; kukla: ikon -> pivot -> RemotePlayer) - damla onun ayak hizasına düşer.
 func _owner_body() -> Node2D:
 	if is_instance_valid(_owner_cache):
 		return _owner_cache
@@ -289,8 +260,6 @@ func _set_crackle(on: bool) -> void:
 		_crackle.visible = on
 
 
-## Yıldırım isabeti: hedef merkezi `center` için bu karenin kıvılcımlarını doğurur (fx_lightning_beam.gd her kare çağırır).
-## Kıvılcım gövde elipsinin kenarından dışa doğru çıkar; sayfa satırı = dış yön (k x 45 derece, gen_staff_tip_fx.py).
 func emit_hit(center: Vector2, delta: float) -> void:
 	if _mm == null or _hit_acc < 0.0:
 		return
@@ -303,7 +272,6 @@ func emit_hit(center: Vector2, delta: float) -> void:
 		_emit(at, 0.0, Vector2.ZERO, row)
 
 
-## Şu an yaşayan partiküllerin DOĞUŞ konumları (dünya).
 func alive_positions() -> PackedVector2Array:
 	var out := PackedVector2Array()
 	var life: float = float(_cfg.get("life", 0.0))
@@ -313,7 +281,6 @@ func alive_positions() -> PackedVector2Array:
 	return out
 
 
-## Şu an yaşayan partiküllerin sayfa satırları (alive_positions ile aynı sıra).
 func alive_rows() -> PackedInt32Array:
 	var out := PackedInt32Array()
 	var life: float = float(_cfg.get("life", 0.0))
@@ -323,6 +290,5 @@ func alive_rows() -> PackedInt32Array:
 	return out
 
 
-## Işın bitti: yeni kıvılcım yok, kalanlar sönünce düğüm kendini siler.
 func release() -> void:
 	_hit_acc = -1.0

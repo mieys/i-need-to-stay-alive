@@ -1,13 +1,5 @@
 extends "res://scripts/enchant_behavior.gd"
 
-## Gölge Yankısı (Bıçak / Pençe) - bkz. EnchantDefs "golge_yankisi".
-##  - Kombo = art arda ana hedef isabetleri (Bıçak 3, Pençe 2; 2 sn ara verince sıfırlanır). Tamamlanınca hedefin yerinde
-##    sahibinin koyu gölgesi (evo_area.gd "assasin_clone" - karakterin kendi sprite'ı, diğer oyuncular da görür) belirir;
-##    1,5 sn sonra komboyu aynı yerde tekrarlar (shade_slash sayfası, silah hasarının %35 / %55'i; Seviye 2 Derin Kanama 3 sn).
-##  - Seviye 3: bir hareket tuşuna çift basınca en son gölgeyle yer değiştirir (network "teleport_snap") + 0,5 sn hasar almaz.
-##  - Seviye 4: 2 gölge; iki gölgenin arasında duran sahip %20 saldırı hızı kazanır.
-##  - Final: 2 gölge varken kombo tamamlanırsa sahip ve gölgeler 0,75 sn hedef alınamaz; 80 birim içindeki düşmanlara
-##    8 ardışık darbe (toplam silah hasarının %500'ü).
 
 const EvoAreaScript := preload("res://scripts/evo_area.gd")
 const COMBO_RESET := 2.0
@@ -25,7 +17,7 @@ const MOVE_ACTIONS := ["move_left", "move_right", "move_up", "move_down"]
 
 var _shade_combo: int = 0
 var _last_hit_msec: int = -100000
-var _shades: Array = [] ## {node, pos, born}
+var _shades: Array = []
 var _invuln_until_msec: int = 0
 var _last_tap: String = ""
 var _last_tap_msec: int = -100000
@@ -102,7 +94,6 @@ func _pop_shade(rec: Dictionary) -> void:
 	node.call("_pop")
 
 
-## Gölge komboyu tekrarlar: combo uzunluğu kadar darbe, STRIKE_GAP arayla.
 func _shade_strike(at: Vector2, idx: int) -> void:
 	if not is_inside_tree() or not can_act():
 		return
@@ -140,7 +131,6 @@ func _swap() -> void:
 	var old_pos: Vector2 = pl.global_position
 	_pop_shade(rec)
 	_shades.erase(rec)
-	## Gölge oyuncunun eski yerine geçer (kalan ömrüyle).
 	var node: Node2D = _spawn_shade_visual(old_pos)
 	_shades.append({"node": node, "pos": old_pos, "born": int(rec["born"])})
 	pl.global_position = target_pos
@@ -156,7 +146,6 @@ func on_owner_damaged(amount: float, _source: Node) -> float:
 	return amount
 
 
-## Seviye 4: sahip iki gölgeyi birleştiren çizgiye yakınsa (aralarında) +%20 saldırı hızı.
 func attack_speed_extra() -> float:
 	if n("shade_max", 1) < 2:
 		return 0.0
@@ -168,7 +157,7 @@ func attack_speed_extra() -> float:
 	var b: Vector2 = Vector2(shades[1]["pos"])
 	var cp: Vector2 = Geometry2D.get_closest_point_to_segment(pl.global_position, a, b)
 	if cp.distance_to(a) < 1.0 or cp.distance_to(b) < 1.0:
-		return 0.0 ## uç noktadaysa "arasında" değil
+		return 0.0
 	return 0.2 if pl.global_position.distance_to(cp) <= BETWEEN_DIST else 0.0
 
 

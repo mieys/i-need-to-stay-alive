@@ -55,7 +55,7 @@ func test_base_tier_has_no_outline_and_upgrades_add_then_remove_it() -> void:
 	_cleanup()
 
 
-func test_tier_sets_color_and_final_gets_the_second_ring() -> void:
+func test_tier_sets_color_and_outline_stays_thin_and_faint() -> void:
 	if not GlowScript.GLOW_ENABLED:
 		return ## kademe kontürü oyundan kaldırıldı (2026-10-17); kontür kuralları yeniden açılınca sınanır
 	var icon: Sprite2D = _icon()
@@ -63,11 +63,11 @@ func test_tier_sets_color_and_final_gets_the_second_ring() -> void:
 	var mat: ShaderMaterial = g.material as ShaderMaterial
 	assert(mat != null, "shader malzemesi var")
 	assert((mat.get_shader_parameter("glow_color") as Color).is_equal_approx(GlowScript.TIER_COLORS[1]), "kademe 3 = mavi")
-	assert(is_equal_approx(float(mat.get_shader_parameter("double_ring")), 0.0), "kademe 3: tek halka")
+	assert(GlowScript.OUTLINE_PX <= 1.3 and float(mat.get_shader_parameter("strength")) <= 0.6, "kontür ince ve soluk")
 	assert(is_equal_approx(float(mat.get_shader_parameter("thick")), GlowScript.OUTLINE_PX), "kalınlık ekran pikseli sabiti")
 	GlowScript.attach(icon, 5)
 	assert((mat.get_shader_parameter("glow_color") as Color).is_equal_approx(GlowScript.TIER_COLORS[3]), "final = kırmızı")
-	assert(is_equal_approx(float(mat.get_shader_parameter("double_ring")), 1.0), "final: ikinci halka açık")
+	assert(not GlowScript.GLOW_SHADER.contains("double_ring"), "final: ikinci halka yok")
 	_cleanup()
 
 

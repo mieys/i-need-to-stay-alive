@@ -1,44 +1,19 @@
 extends RefCounted
-const Loc := preload("res://scripts/localization.gd") ## dil desteği: Loc.t / Loc.pct (madde 446)
+const Loc := preload("res://scripts/localization.gd")
 
-## SİLAH SATICISI (demirci dükkanı) - satın alma kuralları, TEK kaynak (ekran: weapon_shop_screen.gd, giriş/örs: weapon_shop.gd).
-## Kullanıcı isteği (2026-10-07): "bundan sonra silahlar ve kalkanlar burada satılacak. seyyar satıcıda silah satılmayacak.
-## içinde tüm silahlar görünebilir ve alınabilir sınırlar dahilinde" + "kalkanlar satılsın, geliştirmeleri de geliştirme olarak
-## satılsın bir kalkanı aldıktan sonra" + "silahlar aynı fiyat, kalkanlar 250".
-##
-## ALTIN BEDELİ YOK (madde 841, kullanıcı 2026-11-30: "silah-kalkan geliştirme ve satın alma altın bedellerini kaldır. sadece parçacık
-## bedeli kalsın"): silah, silah geliştirmesi / final / güçlendirme ve kalkan geliştirmesi yalnız SİLAH PARÇACIĞI ister (SHARD_COST_*);
-## mana kalkanı türü ve geliştirmesi 2'şer parçacık (madde 844). Altın yalnız eşyalarda (items.gd) kullanılır.
-##
-## SİLAH: WeaponCatalog.KEYS'teki açık silahlar satılır, her silahtan en fazla 1. Sınır: toplam silah slotu
-## (player.get_max_owned_weapons). Parçacık yaratıklardan düşer ve herkese eşit gider (bkz. weapon_shard_drop.gd). "Para" indirimi
-## parçacığa uygulanmaz.
-##
-## KALKAN: Savaş / Enerji / Kale (ShieldEnchantDefs.ENCHANT_KEYS), alınınca Standart'ın yerine geçer. Tür KALICI (eski efsun
-## kuralı: bir tür seçilince diğer ikisi o oyunda bir daha alınamaz) - değiştirilebilir olsun istenirse shield_block_reason'daki
-## ikinci koşul kalkar, geliştirmeler sıfırlanır. GELİŞTİRMELER (türün "upgrades" listesi, limit 0 = sınırsız) ancak tür alındıktan
-## sonra. Kalkanın durum etkisi ShieldEnchantDefs.apply + player.apply_enchant_choice ile (eski efsun kartlarıyla birebir aynı yol).
 
 const WeaponCatalogScript := preload("res://scripts/weapon_catalog.gd")
 const MetaProgressScript := preload("res://scripts/meta_progress.gd")
 
-const DEFAULT_MAX_WEAPONS := 3 ## 2026-10-12 deneme: 5 -> 3 (bkz. player.gd MAX_OWNED_WEAPONS)
+const DEFAULT_MAX_WEAPONS := 3
 const SHARD_COST_WEAPON := 10
-const SHARD_COST_UPGRADE := 2 ## kalkan geliştirmesi başına (2026-10-10: 0 -> 1; 2026-11-30: 1 -> 2)
-const SHARD_COST_SHIELD := 2 ## mana kalkanı türü alımı (2026-11-30: 0 -> 2)
-## SİLAH EFSUNU GELİŞTİRMELERİ: normal geliştirme 5, final 10 parçacık. Geliştirmeler o silah KOPYASINA özel.
+const SHARD_COST_UPGRADE := 2
+const SHARD_COST_SHIELD := 2
 const SHARD_COST_WUPGRADE := 5
 const SHARD_COST_WFINAL := 10
-## FİNAL SONRASI GÜÇLENDİRME (kullanıcı isteği 2026-10-19: "silahlar tıpkı kalkanlar gibi sınırsız olarak geliştirilebilsin fakat sadece
-## 5 levele kadar özel geliştirme verecek ... sonrasında sadece stat artışı olacak"): final alınınca açılır, sınırsız; her biri yalnız
-## kademe statı (+%10 taban hasar, +%5 saldırı hızı, weapon.gd tier_*).
 const SHARD_COST_WPLUS := 3
 
 
-# ------------------------------------------------------------------ silah
-
-## Demirci SADECE Ruh Mağazası'nda açılmış silahları gösterir/satar (2026-10-14, kullanıcı: "demirci sahip olmadığımız silahları bile
-## alabilmemizi sağlıyor, silahlar görünmemeli"). Kilitli silah listede hiç yok (debug modunda hepsi açık - MetaProgress.is_unlocked).
 static func weapon_keys() -> Array:
 	var out: Array = []
 	for key in WeaponCatalogScript.KEYS:
@@ -65,7 +40,6 @@ static func weapon_shard_cost() -> int:
 	return SHARD_COST_WEAPON
 
 
-## Satır türüne ("weapon" / "shield" / "upgrade") göre parçacık maliyeti (ekran bunu gösterir, kurallar yukarıda uygular).
 static func entry_shard_cost(kind: String) -> int:
 	match kind:
 		"weapon":
@@ -83,21 +57,19 @@ static func entry_shard_cost(kind: String) -> int:
 	return 0
 
 
-## Parçacık yetmiyorsa gösterilecek sebep ("" = yeter). cost <= 0 ise hiç sormaz.
 static func shard_shortfall_reason(cost: int) -> String:
 	if cost > 0 and GameManager.weapon_shards < cost:
 		return Loc.t("Silah parçacığı yetersiz (%d/%d)") % [GameManager.weapon_shards, cost]
 	return ""
 
 
-## "" = alınabilir, değilse oyuncuya gösterilecek sebep (parçacık eksikliği dahil).
 static func weapon_block_reason(player: Node, key: String) -> String:
 	if not WeaponCatalogScript.is_valid(key):
 		return "Bilinmeyen silah"
 	if not MetaProgressScript.is_unlocked(MetaProgressScript.WEAPON, key):
-		return "Silah kilitli (Ruh Mağazası)" ## görünmez olmalı; son savunma
+		return "Silah kilitli (Ruh Mağazası)"
 	if GameManager.owns_weapon(key):
-		return "Bu silaha zaten sahipsin" ## her silahtan en fazla 1 (2026-10-14)
+		return "Bu silaha zaten sahipsin"
 	var max_w: int = max_weapons(player)
 	if GameManager.owned_weapons.size() >= max_w:
 		return Loc.t("Silah slotları dolu (%d/%d)") % [GameManager.owned_weapons.size(), max_w]
@@ -108,8 +80,6 @@ static func can_buy_weapon(player: Node, key: String) -> bool:
 	return weapon_block_reason(player, key) == ""
 
 
-## Silahı alır: parçacığı düşer, deftere yazar, gerçek silah düğümünü oyuncuya ekler (shop_panel.gd _on_buy_copy /
-## seyyar satıcıdaki eski silah satışıyla AYNI sıra). Oyuncu silahı eklemezse (slot) işlem geri alınır (parçacık iade).
 static func buy_weapon(player: Node, key: String) -> bool:
 	if not can_buy_weapon(player, key):
 		return false
@@ -124,9 +94,6 @@ static func buy_weapon(player: Node, key: String) -> bool:
 	return true
 
 
-# ------------------------------------------------------------------ silah efsunu (kalıcı özellik) geliştirmeleri
-
-## Silah kopyasının (owned_weapons dizini) efsun kaydı ({} = özelliği yok).
 static func slot_enchant(slot: int) -> Dictionary:
 	if slot < 0 or slot >= GameManager.owned_weapons.size():
 		return {}
@@ -139,7 +106,6 @@ static func slot_trait_id(slot: int) -> String:
 	return str(slot_enchant(slot).get("id", ""))
 
 
-## [{index, name, text, final}]: 4 normal geliştirme + final.
 static func slot_upgrade_rows(slot: int) -> Array:
 	return EnchantDefs.upgrade_rows(slot_trait_id(slot))
 
@@ -184,8 +150,6 @@ static func can_buy_wupgrade(slot: int, index: int) -> bool:
 	return wupgrade_block_reason(slot, index) == ""
 
 
-## Satın alır: parçacığı düşer, efsun kaydına işler (player.apply_enchant_choice: silah düğümünü yeniden kurar + halka efekti;
-## oyuncu yoksa - test - kayda doğrudan yazılır).
 static func buy_wupgrade(player: Node, slot: int, index: int) -> bool:
 	if not can_buy_wupgrade(slot, index):
 		return false
@@ -193,7 +157,7 @@ static func buy_wupgrade(player: Node, slot: int, index: int) -> bool:
 	var shards: int = wupgrade_shard_cost(slot, index)
 	GameManager.add_weapon_shards(-shards)
 	if slot >= 0 and slot < GameManager.owned_weapons.size():
-		EnchantDefs.record_shards_spent(GameManager.owned_weapons[slot], shards) ## satışta %70'i geri gelir
+		EnchantDefs.record_shards_spent(GameManager.owned_weapons[slot], shards)
 	var card: Dictionary = {"type": "final", "slot": slot} if final_up else {"type": "step", "slot": slot, "up": index}
 	if player != null and is_instance_valid(player) and player.has_method("apply_enchant_choice"):
 		player.apply_enchant_choice(card)
@@ -207,8 +171,6 @@ static func buy_wupgrade(player: Node, slot: int, index: int) -> bool:
 			ench["ups"] = ups
 	return true
 
-
-# ------------------------------------------------------------------ final sonrası güçlendirme (sınırsız, yalnız stat)
 
 static func wplus_count(slot: int) -> int:
 	return EnchantDefs.plus_count(slot_enchant(slot))
@@ -227,13 +189,11 @@ static func can_buy_wplus(slot: int) -> bool:
 	return wplus_block_reason(slot) == ""
 
 
-## Satın alır: parçacığı düşer, kayıtta "plus" +1 (player.apply_enchant_choice "plus": silahı yeniden kurar + halka efekti;
-## oyuncu yoksa - test - kayda doğrudan yazılır).
 static func buy_wplus(player: Node, slot: int) -> bool:
 	if not can_buy_wplus(slot):
 		return false
 	GameManager.add_weapon_shards(-SHARD_COST_WPLUS)
-	EnchantDefs.record_shards_spent(GameManager.owned_weapons[slot], SHARD_COST_WPLUS) ## satışta iade defteri
+	EnchantDefs.record_shards_spent(GameManager.owned_weapons[slot], SHARD_COST_WPLUS)
 	if player != null and is_instance_valid(player) and player.has_method("apply_enchant_choice"):
 		player.apply_enchant_choice({"type": "plus", "slot": slot})
 	else:
@@ -241,8 +201,6 @@ static func buy_wplus(player: Node, slot: int) -> bool:
 		ench["plus"] = EnchantDefs.plus_count(ench) + 1
 	return true
 
-
-# ------------------------------------------------------------------ kalkan türleri
 
 static func shield_keys() -> Array:
 	return ShieldEnchantDefs.ENCHANT_KEYS
@@ -270,9 +228,6 @@ static func buy_shield(player: Node, key: String) -> bool:
 	return true
 
 
-# ------------------------------------------------------------------ kalkan geliştirmeleri
-
-## Sahip olunan kalkan türünün geliştirme satırları ([] = tür henüz alınmadı).
 static func upgrade_lines() -> Array:
 	if GameManager.shield_enchant == "":
 		return []
@@ -312,7 +267,6 @@ static func buy_upgrade(player: Node, index: int) -> bool:
 	return true
 
 
-## Geliştirmenin etkisi: "+60 Kalkan\n+2 Yenilenme/sn" (limit/yenilenme/soğurma/bekleme alanlarından).
 static func upgrade_effect_text(index: int) -> String:
 	var lines: Array = upgrade_lines()
 	if index < 0 or index >= lines.size():
@@ -330,7 +284,6 @@ static func upgrade_effect_text(index: int) -> String:
 	return "\n".join(parts)
 
 
-## upgrade_effect_text satırlarıyla aynı sırada stat ikonu (stat_icon.gd ICON_PATHS anahtarı; level pazarı açıklaması).
 static func upgrade_effect_icons(index: int) -> Array:
 	var lines: Array = upgrade_lines()
 	if index < 0 or index >= lines.size():
@@ -343,7 +296,6 @@ static func upgrade_effect_icons(index: int) -> Array:
 	return out
 
 
-## Kalkan türünün tek satırlık özeti (kart alt yazısı): "160 kalkan · %60 soğurma · 4/sn".
 static func shield_summary(key: String) -> String:
 	var d: Dictionary = ShieldEnchantDefs.TYPES.get(key, {})
 	if d.is_empty():
@@ -351,7 +303,6 @@ static func shield_summary(key: String) -> String:
 	return Loc.t("%d mana kalkanı · %%%d soğurma · %s/sn") % [int(round(float(d["power"]))), int(round(float(d["absorption"]) * 100.0)), type_regen_text(d)]
 
 
-## Kalkan türünün tabanındaki yenilenme, oyunda işleyen değerle (ShieldEnchantDefs.stats() x SHIELD_REGEN_SPEED_MULT) aynı sayı.
 static func type_regen_text(type_def: Dictionary) -> String:
 	return _num(float(type_def["regen"]) * GameManager.SHIELD_REGEN_SPEED_MULT)
 
@@ -364,8 +315,6 @@ static func _signed(v: float) -> String:
 	return ("+" if v > 0.0 else "") + _num(v)
 
 
-## Kartı oyuncuya (efsun kartlarıyla AYNI yol: halka/kıvılcım efekti + kalkan statlarını yenileme) ya da oyuncu yoksa
-## (test) doğrudan GameManager durumuna işler.
 static func _apply_card(player: Node, card: Dictionary) -> void:
 	if player != null and is_instance_valid(player) and player.has_method("apply_enchant_choice"):
 		player.apply_enchant_choice(card)

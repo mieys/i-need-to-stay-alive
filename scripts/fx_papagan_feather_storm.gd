@@ -1,15 +1,10 @@
 extends Node2D
 const BalanceLogScript: GDScript = preload("res://scripts/balance_log.gd")
 
-## Yaratık aday sorgusu (yeni yolda C++ ızgarası, eski yolda tüm "enemies" grubu; süzgeçler çağıranda aynen kalır).
 const EnemyQueryScript := preload("res://scripts/enemy_world/enemy_query.gd")
 
 const PhysicsInterp := preload("res://scripts/physics_interp.gd")
 
-## Papağan'ın ULTİ'si (Tüy Fırtınası, skill 22) için oyuncunun etrafında
-## dönen yeşil/kırmızı tüy fırtınası. Oyuncunun global konumunu takip eder,
-## içine giren yaratıklara saniyede en fazla 1 kez hasar verir, sonra solup
-## kaybolur (bkz. player.gd _skill_papagan_feather_storm).
 
 var owner_player: Node2D = null
 var radius: float = 120.0
@@ -46,7 +41,6 @@ func _process(delta: float) -> void:
 	if not is_instance_valid(owner_player):
 		queue_free()
 		return
-	## Oyuncunun çizilen (interpolasyonlu) konumu - bkz. PhysicsInterp.visual_position.
 	global_position = PhysicsInterp.visual_position(owner_player)
 	_spin += delta * 5.0
 
@@ -84,6 +78,5 @@ func _draw() -> void:
 		var col: Color = Color(0.9, 0.25, 0.2, 0.9) if ft["red"] else Color(0.3, 0.85, 0.3, 0.9)
 		col.a = 0.9 * modulate.a
 		var sz: float = ft["size"] * 0.5
-		# küçük tüy: iki yapraklı elips
 		draw_line(pos - Vector2(sz, 0), pos + Vector2(sz, 0), col, 1.5)
 		draw_line(pos - Vector2(0, sz * 0.6), pos + Vector2(0, sz * 0.6), col, 1.5)

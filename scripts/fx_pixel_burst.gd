@@ -1,8 +1,5 @@
 extends Node2D
 
-## Genel pixel parçacık patlaması (bkz. pixel_draw.gd spawn_burst): kare parçacıklar dışa saçılır, sürtünmeyle
-## yavaşlar, ömrün sonunda küçülüp yok olur. palette: "fire" (sarı-turuncu-kırmızı), "smoke" (koyu gri),
-## "spark" (beyaz-sarı kıvılcım), "dust" (toprak tozu), "void" (mor boşluk - Alan Totemi).
 
 const PixelDraw := preload("res://scripts/pixel_draw.gd")
 
@@ -12,7 +9,7 @@ var speed: float = 160.0
 var life: float = 0.5
 
 var _t: float = 0.0
-var _parts: Array = [] ## [pos, vel, color, size, delay]
+var _parts: Array = []
 
 
 func _ready() -> void:
@@ -24,7 +21,7 @@ func _ready() -> void:
 		var a: float = randf() * TAU
 		var v: Vector2 = Vector2(cos(a), sin(a)) * randf_range(speed * 0.35, speed)
 		if palette == "smoke":
-			v.y -= speed * 0.3 ## duman yükselir
+			v.y -= speed * 0.3
 		_parts.append([Vector2.ZERO, v, colors[randi() % colors.size()], randi_range(1, 3), randf() * 0.06])
 	queue_redraw()
 
@@ -39,7 +36,6 @@ func _palette_colors(name: String) -> Array:
 			return [Color(0.94, 0.8, 1.0), Color(0.72, 0.4, 0.95), Color(0.45, 0.2, 0.75), Color(0.2, 0.08, 0.4)]
 		"dust":
 			return [Color(0.55, 0.45, 0.32), Color(0.7, 0.6, 0.44), Color(0.4, 0.32, 0.22)]
-		## Maden kazma kıvılcımı (bkz. player.gd _mine_hit): bakır = turuncu parçalar, gri = mavimsi kristal parçaları.
 		"ore_copper":
 			return [Color(1.0, 0.86, 0.55), Color(0.92, 0.52, 0.22), Color(0.68, 0.3, 0.14), Color(1.0, 0.95, 0.75)]
 		"ore_gray":

@@ -1,18 +1,10 @@
 extends Control
-const Loc := preload("res://scripts/localization.gd") ## dil desteği: Loc.t / Loc.pct (madde 446)
+const Loc := preload("res://scripts/localization.gd")
 
-## REKORLAR + BAŞARIMLAR ekranı - "A - Ateş Işığı" (2026-10-17, madde 250; prototip tools/proto_20261017/rekor_proto.gd, madde 249).
-## Ayarlar ekranının (settings_screen.gd, madde 234) dili: kutu yok, solda büyük başlık + kategori sütunu (EN İYİLER / BAŞARIMLAR /
-## [BALANS VERİSİ] / GERİ, seçilide altın yazı), sağda panelsiz satırlar (altın bölüm başlığı + ince ayraç), uzun liste kayar.
-## Ana menü açar (main_menu.gd _on_records_pressed, ayarlarla AYNI desen): menünün tabelası/öğeleri gizlenir, bu ekran tasarım boyutunda
-## (1920x1080) sola-üste yaslı - telefonda RootFitter ana menüyü ölçekler (eskiden CanvasLayer'dı, mobile_ui FIT_LAYER_SCRIPTS'teydi).
-## Veri tek yerde: run_records.gd (rekorlar, açılmış başarımlar + tarihleri, son koşuda kırılan rekorlar), katalog achievements.gd. Sadece okur.
-## Kilitli başarımların ilerlemesi bugünkü kayıttan (en iyi kademe/öldürme/süre/kat, toplam öldürme, koşu, zafer karakter sayısı).
-## Gezinme: W/S (ok/D-pad) satır, Q/E (LB/RB, Tab) bölüm, ESC/B geri. Fare: satır üstü = seçili, tekerlek kaydırır, kategoriye tıkla.
 
 signal closed
 
-const HT := preload("res://scripts/hud_theme.gd") ## tek arayüz paleti (stil rehberi, madde 403)
+const HT := preload("res://scripts/hud_theme.gd")
 const FM := preload("res://scripts/fire_menu_kit.gd")
 const DK := preload("res://scripts/menu_dark_kit.gd")
 const UiAnim := preload("res://scripts/ui_anim.gd")
@@ -24,12 +16,12 @@ const SkullIcon := preload("res://scripts/skull_icon.gd")
 const MobileUIScript := preload("res://scripts/mobile_ui.gd")
 const PK := preload("res://scripts/phone_menu_kit.gd")
 
-const COL_X := 660.0 ## settings_screen.gd ile aynı satır sütunu
+const COL_X := 660.0
 const COL_Y := 150.0
 const COL_W := 840.0
-const LIST_H := 890.0 ## liste penceresi (altında ekran kenarı)
+const LIST_H := 890.0
 const ROW_H := 64.0
-const ROW_H_SUB := 72.0 ## alt yazılı satır
+const ROW_H_SUB := 72.0
 const MAX_VICTORY_FACES := 6
 
 enum Cat { REKOR, BASARIM }
@@ -38,9 +30,6 @@ const G_BACK := ["...#...", "..#....", "#######", "..#....", "...#..."]
 const G_FOLDER := ["###......", "#########", "#.......#", "#.......#", "#.......#", "#########"]
 const G_CHECK := ["......#", ".....##", "#...##.", "##.##..", ".###...", "..#...."]
 
-## Piksel desenler: # ana, h parlak, k koyu (madalyada oyuk).
-## Kafatası simgeleri desen DEĞİL, kullanıcının kafatası çizimidir (skull_icon.gd, 2026-11-11): bu iki sabit yalnız "kafatası" /
-## "Final kafatası (kırmızı)" işaretidir; Medal (_draw) ve _rec_icon dokuyu kendisi çizer.
 const P_SKULL := ["skull"]
 const P_HORNS := ["skull_red"]
 const P_CROWN := ["#...#...#", "##.###.##", "#########", "#h##h##h#", "#########", ".#######."]
@@ -51,7 +40,6 @@ const P_HOURGLASS := ["#########", ".#hhhhh#.", "..#hhh#..", "...#h#...", "...#.
 const P_FLAG := ["##.......", "#######..", "#hhhhhh#.", "#hhhhh#..", "#######..", "#........", "#........", "##......."]
 const P_LOCK := ["..###..", ".#...#.", ".#...#.", "#######", "###.###", "###.###", "#######"]
 
-## Başarım madalyasının metali (kolaydan zora bronz -> gümüş -> altın; Final/çok kahraman kızıl). Tabloda olmayan yeni başarım bronz.
 const METAL := {
 	"bronz": [Color("#f0b47a"), Color("#b8743e"), Color("#5c3418")],
 	"gumus": [Color("#eef3f7"), Color("#a9b7c6"), Color("#4e5a6c")],
@@ -65,7 +53,6 @@ const ACH_METAL := {
 }
 
 
-## Piksel desenli küçük simge (cols: karakter -> renk; desende olup cols'ta olmayan karakter boş kalır).
 class Pic extends Control:
 	var rows: Array = []
 	var cols: Dictionary = {}
@@ -89,7 +76,6 @@ class Pic extends Control:
 					draw_rect(Rect2(off + Vector2(i * px, j * px), Vector2(px, px)), cols[ch])
 
 
-## Yuvarlak başarım madalyası (3 px hücreli disk + desen); kilitli = koyu silüet + kilit rozeti.
 class Medal extends Control:
 	const CELL := 3.0
 	const _HT := preload("res://scripts/hud_theme.gd")
@@ -100,7 +86,7 @@ class Medal extends Control:
 	var rows: Array = []
 	var metal: Array = []
 	var locked := false
-	var pat_px: float = 0.0 ## desen pikseli (0 = CELL); telefonun iri madalyaları büyütür
+	var pat_px: float = 0.0
 
 	func _init(r: Array, m: Array, is_locked: bool, s: float) -> void:
 		rows = r
@@ -142,7 +128,7 @@ class Medal extends Control:
 		if locked:
 			var g: Color = DARK_RIM.lightened(0.14)
 			cols = {"#": g, "h": g, "k": DARK_FILL.darkened(0.35)}
-		if rows == P_SKULL or rows == P_HORNS: ## kafatası çizimi: iç diske en uygun tam katlı boy, kilitliyken koyu silüet
+		if rows == P_SKULL or rows == P_HORNS:
 			SkullIcon.draw_fit(self, c, 2.0 * (rad - 9.0), 2, rows == P_HORNS, Color(0.33, 0.31, 0.36) if locked else Color.WHITE)
 		else:
 			var px: float = pat_px if pat_px > 0.0 else CELL
@@ -156,7 +142,6 @@ class Medal extends Control:
 			_pat(P_LOCK, lp - Vector2(7, 7), 2.0, {"#": LOCK_COL})
 
 
-## İlerleme çubuğu (koyu yuva + altın dolgu + üst parıltı).
 class Bar extends Control:
 	var frac := 0.0
 
@@ -175,7 +160,6 @@ class Bar extends Control:
 			draw_rect(Rect2(2, 2, fw, 2), FM.C_GOLD.lightened(0.35))
 
 
-## Listenin altında, aşağıda daha satır varken görünen yumuşak karartma (2026-10-20'ye kadar 6 basamaklıydı).
 class Fade extends Control:
 	var col := Color.BLACK
 
@@ -241,7 +225,6 @@ func _ready() -> void:
 		v.add_child(b)
 		_cat_btns.append(b)
 	v.add_child(DK.sp(0, 24))
-	## Balans telemetrisi (balance_log.gd): koşu verisi klasörünü aç - arkadaşın kosular.jsonl dosyasını sana yollayabilsin.
 	if OS.has_feature("pc"):
 		var bal := FM.item("BALANS VERİSİ", "Koşu kayıtları klasörünü aç", DK.glyph(G_FOLDER, FM.C_SUB, 5), false, false)
 		bal.name = "BalanceButton"
@@ -286,12 +269,11 @@ func _ready() -> void:
 	hv.add_child(FM.hint([["W/S", "kaydır"], ["Q/E", "bölüm"]]))
 	hv.add_child(FM.hint([["ESC", tr("geri")]]))
 	add_child(hv)
-	hv.position = Vector2(64, 952) ## sol altta iki satır (ayarlar ekranıyla aynı yer)
+	hv.position = Vector2(64, 952)
 	_set_category(Cat.REKOR, false)
 	UiAnim.cascade(v, 0.04)
 
 
-## ------------------------------------------------------------------ veri yardımcıları
 static func _num(n: int) -> String:
 	var s := str(absi(n))
 	var out := ""
@@ -330,12 +312,11 @@ static func _tier_txt(n: int) -> String:
 
 
 static func _date(unix: int) -> String:
-	var bias: int = int(Time.get_time_zone_from_system().get("bias", 0)) ## dakika; kayıt UTC
+	var bias: int = int(Time.get_time_zone_from_system().get("bias", 0))
 	var d: Dictionary = Time.get_datetime_dict_from_unix_time(unix + bias * 60)
 	return "%02d.%02d.%d" % [int(d["day"]), int(d["month"]), int(d["year"])]
 
 
-## Başarımın ölçtüğü değerin bugünkü kayıttaki karşılığı (achievements.gd ctx anahtarları; "bu koşu" anahtarları için en iyi değer).
 func _ach_val(key: String) -> float:
 	match key:
 		"tier":
@@ -354,7 +335,7 @@ func _ach_val(key: String) -> float:
 			return float(_data["runs"])
 		"total_kills":
 			return float(_data["total_kills"])
-	return 0.0 ## victory_solo / victory_coop: kayıtta ayrı sayaç yok, kilitliyse 0
+	return 0.0
 
 
 func _ach_frac(d: Dictionary) -> float:
@@ -396,7 +377,6 @@ func _medal(d: Dictionary, s: float = 48.0) -> Medal:
 	return m
 
 
-## ------------------------------------------------------------------ kategoriler
 func _set_category(c: int, with_sound: bool) -> void:
 	_cat = clampi(c, 0, Cat.size() - 1)
 	for i in _cat_btns.size():
@@ -442,7 +422,6 @@ func _section(title: String, extra: String = "") -> void:
 	_col.add_child(h)
 
 
-## Satır: simge + yazı (+ alt yazı) solda, değer sağda; seçiliyken altın zemin + sol altın şerit (ayarlar ekranıyla aynı).
 func _add_row(id: String, icon: Control, label: String, sub: String, right: Control) -> void:
 	var pc := PanelContainer.new()
 	pc.name = "Row_" + id
@@ -507,7 +486,6 @@ func _progress(d: Dictionary, bar_w: float) -> HBoxContainer:
 	return h
 
 
-## Rekor satırı simgesi: desen ya da (kafatası işareti) kullanıcının kafatası çizimi (30 px yüksekliğe tam katlı).
 func _rec_icon(pat: Array, gl: Dictionary) -> Control:
 	if pat == P_SKULL:
 		var ic: Control = DK.icon(SkullIcon.tex(), 30.0)
@@ -555,7 +533,6 @@ func _build_records() -> void:
 	_focus = maxi(first_fresh, 0)
 
 
-## En yakın kilitli başarım (ilerleme oranı en yüksek; eşitlikte tablo sırası). Hepsi açıksa boş.
 func _next_achievement() -> Dictionary:
 	var best: Dictionary = {}
 	var best_f: float = -1.0
@@ -579,7 +556,6 @@ func _build_achievements() -> void:
 			done.append(d)
 		else:
 			locked.append(d)
-	## sort_custom kararlı değil: eşitlikte tablo sırası korunsun diye sıra no'su ikinci anahtar
 	var order: Dictionary = {}
 	for i in AchievementsScript.DEFS.size():
 		order[str(AchievementsScript.DEFS[i]["id"])] = i
@@ -604,7 +580,6 @@ func _build_achievements() -> void:
 			_add_row(str(d["id"]), _medal(d), str(d["name"]), str(d["desc"]), right)
 
 
-## ------------------------------------------------------------------ odak + kaydırma
 func _update_focus() -> void:
 	for i in _rows.size():
 		var r: Dictionary = _rows[i]
@@ -630,7 +605,6 @@ func _move_focus(d: int) -> void:
 		return
 	_focus = n
 	_update_focus()
-	## seçili satır listenin görünen kısmında kalsın (alttaki solma payıyla); ilk satırda bölüm başlığı da görünsün
 	if _focus == 0:
 		_scroll.scroll_vertical = 0
 	else:
@@ -654,17 +628,17 @@ func _act(event: InputEvent, names: Array) -> bool:
 func _input(event: InputEvent) -> void:
 	if not is_visible_in_tree():
 		return
-	if _phone: ## telefonda dokunmatik: sadece geri (sistem geri tuşu = ui_cancel)
+	if _phone:
 		if _act(event, ["ui_cancel", "pause_game"]) and not event.is_echo():
 			close()
 			get_viewport().set_input_as_handled()
 		return
 	if event is InputEventMouseMotion:
 		if not Rect2(Vector2.ZERO, _scroll.size).has_point(_scroll.get_local_mouse_position()):
-			return ## liste penceresi dışında (kaymış, görünmeyen satırlar seçilmesin)
+			return
 		for i in _rows.size():
 			var pc: Control = _rows[i]["panel"]
-			if Rect2(Vector2.ZERO, pc.size).has_point(pc.get_local_mouse_position()): ## telefonda ölçekli - yerel konum
+			if Rect2(Vector2.ZERO, pc.size).has_point(pc.get_local_mouse_position()):
 				if i != _focus:
 					_focus = i
 					_update_focus()
@@ -699,10 +673,6 @@ func _on_open_balance_folder() -> void:
 	OS.shell_open(dir)
 
 
-## ------------------------------------------------------------------ telefon
-## TELEFON (2026-10-19; kullanıcı seçimi prototip S = B "Yan Ray + Detay", mobil_proto.gd B_rekor): ray EN İYİ / BAŞARIM, ortada
-## rekor satırları (madalya + ad + iri değer, son koşuda kırılana YENİ) ya da başarım listesi (kilitliler ilerlemeyle, açılanlar
-## tarihle), sağda SIRADAKİ başarım (iri madalya + ilerleme) + SON AÇILANLAR. Veri / sıralama masaüstüyle aynı yardımcılardan.
 var _phone: bool = false
 var _ph: Dictionary = {}
 var _ph_tab: int = 0
@@ -828,7 +798,6 @@ func _ph_achievements_page() -> Control:
 	return v
 
 
-## Masaüstüyle aynı sıra: kilitliler ilerleme oranına göre (eşitlikte tablo sırası), sonra açılanlar en yeniden.
 func _ph_sorted_achievements() -> Array:
 	var unlocked: Dictionary = _data["achievements"]
 	var order: Dictionary = {}
@@ -849,7 +818,6 @@ func _ph_sorted_achievements() -> Array:
 	return locked + done
 
 
-## Sağ sütun: sıradaki başarım + son açılanlar.
 func _ph_fill_detail() -> void:
 	var det: VBoxContainer = _ph["det"]
 	det.add_child(PK.lbl("SIRADAKİ", PK.FS_TITLE, DK.C_ACCENT))
@@ -890,7 +858,6 @@ func _ph_fill_detail() -> void:
 	det.add_child(DK.sp(0, 24))
 
 
-## Ekranı kapatır: ESC/B ya da GERİ (ayarlar ekranıyla aynı: aynı basış menüde başka bir şeyi tetiklemesin).
 func close() -> void:
 	GameManager.mark_ui_cancel_consumed()
 	UISound.play_click()

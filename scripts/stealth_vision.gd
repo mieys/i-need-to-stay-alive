@@ -1,15 +1,9 @@
 extends CanvasLayer
 
-## GÖRÜNMEZKEN KARANLIK GÖRÜŞ (madde 533, kullanıcı: "görünmez olabilen herkes (assasin çocuk, elara ve hayaletin sağladığı
-## görünmezlik) etrafı league of legends'da görünmez oluncaki gibi hafif daha karanlık görmeli"): YALNIZ yerel oyuncunun kendi
-## ekranı - LoL'de gizlenen şampiyonun ekranı kenarlardan kararır, orta açık kalır. Diğer oyunculara hiçbir şey gitmez (ağ yok).
-## Miktar player.gd stealth_vision_amount() (Assasin E / Elara "Kaybolan Gölge" / evcil Hayalet örtüsü = 1; Assasin odağında
-## solmayla birlikte 0 -> 1). Çizim shaders/stealth_vision.gdshader (ekran kopyası yok). main.gd bu katmanı sisten sonra, HUD'dan
-## HEMEN önce koyar (aynı layer=1, ağaç sırası): dünya -> renk geçişi -> sis -> BU -> HUD (arayüz kararmaz).
 
 const Shader_: Shader = preload("res://shaders/stealth_vision.gdshader")
-const FADE_IN := 0.35 ## sn (0 -> 1)
-const FADE_OUT := 0.45 ## sn (1 -> 0)
+const FADE_IN := 0.35
+const FADE_OUT := 0.45
 
 var amount: float = 0.0
 var _rect: ColorRect = null
@@ -40,7 +34,6 @@ func _process(delta: float) -> void:
 	set_amount_toward(target, delta)
 
 
-## Testler de kullanır: miktarı hedefe FADE_IN / FADE_OUT hızında yaklaştırır, karartmayı açar/kapar.
 func set_amount_toward(target: float, delta: float) -> void:
 	var rate: float = 1.0 / (FADE_IN if target > amount else FADE_OUT)
 	amount = move_toward(amount, target, rate * delta)

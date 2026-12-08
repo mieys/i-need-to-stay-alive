@@ -1,37 +1,38 @@
 extends Control
 
-## RUH AĞACI GÖRÜNÜMÜ (madde 888): Ruh Mağazası GELİŞTİRMELER sayfasındaki yetenek ağacı (masaüstü + telefon aynı denetim).
-## Veri / kurallar meta_upgrades.gd'de (NODES, links(), state()); burası yalnız çizer ve seçimi bildirir. Görünüm onaylı HTML prototipiyle aynı
-## (docs/oneri/ruh_agaci_prototip.html, madde 881): kökten yukarı dallanan 4 dal + köprüler, piksel basamaklı şekiller (stat = pahlı kare,
-## özel etki = sekizgen, çatal = altıgen, ana taş = elmas), dal şeridi, "ya da" yazıları, kademe noktaları.
-## Taban ölçü BASE_W x BASE_H (1 sanat px = 3 ekran px'lik ikonlar 48 px); alan küçükse orantılı küçülür, büyükse 1'de kalıp ortalanır.
-## Tıklama SEÇER (node_selected); seçili düğüme yeniden basmak ALIR (node_activated) - kazara alım olmasın. Gamepad/klavye: düğümler odaklanabilir.
 
 const MU := preload("res://scripts/meta_upgrades.gd")
 const HT := preload("res://scripts/hud_theme.gd")
 const Loc := preload("res://scripts/localization.gd")
 const StatIconRef := preload("res://scripts/stat_icon.gd")
+const HudTooltip := preload("res://scripts/hud_tooltip.gd")
+const PixelBox := preload("res://scripts/pixel_box.gd")
+const TIP_W := 480.0
 const SOUL_TEX := "res://assets/ui/ruh_kiymigi/ruh_kiymigi.png"
 const FONT_PATH := "res://assets/fonts/m5x7.ttf"
 
 signal node_selected(id: String)
 signal node_activated(id: String)
+signal node_refund_requested(id: String)
 
-const UX := 80.0 ## ızgara birimi (yatay)
-const UY := 85.0 ## ızgara birimi (dikey)
+const UX := 80.0
+const UY := 85.0
 const PADX := 48.0
-const BASE_W := PADX * 2.0 + 14.0 * UX ## x 1..15
+const BASE_W := PADX * 2.0 + 14.0 * UX
 const BASE_H := 652.0
-const RIM := 3.0 ## kenar kalınlığı = 1 sanat pikseli
+const RIM := 3.0
 const SIZES := {"stat": Vector2(60, 60), "notable": Vector2(68, 68), "fork": Vector2(72, 80), "key": Vector2(96, 96), "root": Vector2(84, 84)}
 
 var selected: String = ""
+var refund_hint: bool = true
 var _scale: float = 1.0
 var _origin: Vector2 = Vector2.ZERO
-var _buttons: Dictionary = {} ## id -> NodeButton
+var _buttons: Dictionary = {}
 var _font: Font = null
 var _time: float = 0.0
 var _any_pulse: bool = false
+var _tip: Control = null
+var _tip_owner: Button = null
 static var _tex_cache: Dictionary = {}
 
 
@@ -62,7 +63,6 @@ static func icon_texture(icon: String) -> Texture2D:
 	return tex
 
 
-## Düğüm durumuna göre renkler: [dış hat, kenar, iç, ikon çarpanı].
 static func node_colors(id: String) -> Array:
 	var n: Dictionary = MU.node(id)
 	var bc: Color = branch_color(str(n.get("branch", "")))
@@ -71,7 +71,7 @@ static func node_colors(id: String) -> Array:
 	var ol: Color = HT.OUTLINE
 	var rim: Color = HT.MARK
 	var fill: Color = HT.INSET
-	var mod := Color(0.62, 0.58, 0.52, 0.42) ## kilitli: soluk, kahveye çekik
+	var mod := Color(0.62, 0.58, 0.52, 0.42)
 	match st:
 		"root":
 			rim = HT.SOUL
@@ -94,7 +94,6 @@ static func node_colors(id: String) -> Array:
 	return [ol, rim, fill, mod]
 
 
-## ---------------------------------------------------------------- piksel basamaklı çokgen
 static func stairs(pts: PackedVector2Array, p: float = 3.0) -> PackedVector2Array:
 	var out := PackedVector2Array()
 	for i in pts.size():
@@ -121,10 +120,9 @@ static func _push(out: PackedVector2Array, v: Vector2) -> void:
 	out.append(v)
 
 
-## kind'a göre köşe noktaları; o = içe alma (px). Şekil (0,0)-(w,h) kutusunda.
 static func shape_points(kind: String, w: float, h: float, o: float) -> PackedVector2Array:
 	if kind == "key":
-		o *= 1.42 ## elmasın köşegen kenarı ~3 px kalınlıkta kalsın
+		o *= 1.42
 	var x0: float = o
 	var y0: float = o
 	var x1: float = w - o
@@ -154,8 +152,6 @@ static func _offset(pts: PackedVector2Array, by: Vector2) -> PackedVector2Array:
 	return out
 
 
-## Bir düğüm şeklini (dış hat + kenar + iç + ikon) verilen kutuya çizer. Ağaç düğmeleri ve mağazanın ayrıntı simgesi bunu kullanır.
-## glow: kenar renginde dış hale (0 = yok); ring: seçili altın halka.
 static func draw_node_shape(ci: CanvasItem, id: String, box: Rect2, glow: float = 0.0, ring: bool = false, hover: bool = false) -> void:
 	var n: Dictionary = MU.node(id)
 	var kind: String = str(n.get("kind", "stat"))
@@ -187,19 +183,17 @@ static func draw_node_shape(ci: CanvasItem, id: String, box: Rect2, glow: float 
 		ci.draw_line(box.position + Vector2(m, m), box.position + Vector2(w - m, h - m), HT.BAD, 4.0)
 
 
-## ---------------------------------------------------------------- düğme
 class NodeButton extends Button:
 	var nid: String = ""
 	var view: Control = null
 	var hovered_now: bool = false
 
 	func _draw() -> void:
-		var v = view ## tipsiz: çizim dış sınıfın örnek yöntemiyle (iç sınıftan dış sabitlere bağımlı kalmasın)
+		var v = view
 		if v != null:
 			v._draw_button(self)
 
 
-## NodeButton._draw buradan çizer (düğmenin kendi çizim bildirimi sırasında çağrılır).
 func _draw_button(b: Button) -> void:
 	var nid: String = str(b.get("nid"))
 	var st: String = MU.state(nid)
@@ -224,7 +218,6 @@ func _draw_button(b: Button) -> void:
 			x += pw + gap
 
 
-## ---------------------------------------------------------------- kurulum
 func _init() -> void:
 	mouse_filter = Control.MOUSE_FILTER_PASS
 	texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
@@ -243,17 +236,19 @@ func _ready() -> void:
 		b.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 		for sname: String in ["normal", "hover", "pressed", "focus", "disabled", "hover_pressed"]:
 			b.add_theme_stylebox_override(sname, StyleBoxEmpty.new())
-		## ad + açıklama (yan panel sade tutulduğu için ayrıntı burada, madde 892)
-		b.tooltip_text = Loc.t(str(MU.node(id).get("name", ""))) + "\n" + Loc.t(str(MU.node(id).get("desc", "")))
-		b.set_meta("sid", "node:" + id) ## mağazanın yeniden kurulumda odağı geri vermesi için (_restore_view)
+		b.set_meta("sid", "node:" + id)
 		b.pressed.connect(_on_pressed.bind(id))
 		b.focus_entered.connect(_on_focus.bind(id))
+		b.focus_exited.connect(_hide_tip.bind(b))
+		b.gui_input.connect(_on_button_input.bind(b))
 		b.mouse_entered.connect(func() -> void:
 			b.hovered_now = true
-			b.queue_redraw())
+			b.queue_redraw()
+			_show_tip(b))
 		b.mouse_exited.connect(func() -> void:
 			b.hovered_now = false
-			b.queue_redraw())
+			b.queue_redraw()
+			_hide_tip(b))
 		add_child(b)
 		_buttons[id] = b
 		if MU.state(id) == "can" and MU.rank(id) == 0:
@@ -313,25 +308,156 @@ func _on_pressed(id: String) -> void:
 		select(id)
 
 
-## Klavye/gamepad ile gelen odak seçer; fare tıklaması zaten _on_pressed'den geçer (orada seçili değilse seçer).
+func _on_button_input(event: InputEvent, b: Button) -> void:
+	var mb := event as InputEventMouseButton
+	if mb == null or mb.button_index != MOUSE_BUTTON_RIGHT or not mb.pressed:
+		return
+	b.accept_event()
+	var id: String = str(b.get("nid"))
+	select(id)
+	node_refund_requested.emit(id)
+
+
 func _on_focus(id: String) -> void:
 	if not Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT):
 		select(id)
+		_show_tip(_buttons.get(id))
 
 
-## ---------------------------------------------------------------- çizim (şerit, bağlantı, yazılar)
+func _show_tip(b: Button) -> void:
+	if b == null or not is_instance_valid(b) or not b.is_visible_in_tree():
+		return
+	if _tip != null and is_instance_valid(_tip) and _tip_owner == b:
+		return
+	_free_tip()
+	var nid: String = str(b.get("nid"))
+	var n: Dictionary = MU.node(nid)
+	_tip = PanelContainer.new()
+	_tip.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_tip.custom_minimum_size = Vector2(TIP_W, 0)
+	var sb := PixelBox.new()
+	sb.bg_color = HT.WIN_PANEL
+	sb.border_color = HT.RIM
+	sb.set_border_width_all(3)
+	sb.set_corner_radius_all(6)
+	sb.set_content_margin(SIDE_LEFT, 18)
+	sb.set_content_margin(SIDE_RIGHT, 18)
+	sb.set_content_margin(SIDE_TOP, 12)
+	sb.set_content_margin(SIDE_BOTTOM, 15)
+	_tip.add_theme_stylebox_override("panel", sb)
+	_tip.top_level = true
+	_tip.z_index = 100
+	_tip_owner = b
+	var col := VBoxContainer.new()
+	col.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	col.add_theme_constant_override("separation", 6)
+	_tip.add_child(col)
+	var title: Label = HudTooltip.make_label(Loc.t(str(n.get("name", ""))), UIKit.FS_BODY, branch_color(str(n.get("branch", ""))))
+	col.add_child(title)
+	var desc_t: String = Loc.t(str(n.get("desc", "")))
+	if desc_t != "":
+		col.add_child(HudTooltip.make_divider())
+		var desc: Label = HudTooltip.make_label(desc_t, UIKit.FS_BODY, HT.TEXT)
+		desc.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		col.add_child(desc)
+	var lines: Array = tip_lines(nid)
+	if not lines.is_empty():
+		col.add_child(HudTooltip.make_divider())
+		for l: Array in lines:
+			col.add_child(_tip_line(str(l[0]), str(l[1])))
+	if MU.state(nid) == "gate":
+		col.add_child(HudTooltip.make_divider())
+		col.add_child(_tip_line("down", Loc.t("Açmak için bu dalın alt sıralarına %d puan harca (şu an %d).") % [MU.gate_req(nid), MU.gate_spent(nid)]))
+	if refund_hint and MU.rank(nid) > 0:
+		var hint: String = Loc.t("Sağ tık: geri al") if MU.can_refund(nid) else Loc.t("Geri almak için önce ona bağlı düğümleri geri al")
+		col.add_child(HudTooltip.make_divider())
+		col.add_child(_tip_line("note", hint))
+	add_child(_tip)
+	HudTooltip.place_above(_tip, b)
+	var tip: Control = _tip
+	tip.minimum_size_changed.connect(func() -> void: HudTooltip.place_above(tip, b), CONNECT_DEFERRED)
+
+
+static func tip_lines(id: String) -> Array:
+	var n: Dictionary = MU.node(id)
+	var out: Array = []
+	if n.has("stat"):
+		var stat: String = str(n["stat"])
+		var sname: String = Loc.t(str(MU.def(stat).get("name", "")))
+		var per: float = float(n.get("per", 0.0))
+		var mx: int = MU.max_rank(id)
+		if mx > 1:
+			var r: int = MU.rank(id)
+			var each: String = Loc.pct(MU.format_value(stat, per))
+			if MU.stat_uneven(id):
+				var parts: PackedStringArray = []
+				for i in mx:
+					parts.append(Loc.pct(MU.format_value(stat, MU.stat_at(id, i + 1) - MU.stat_at(id, i))))
+				each = " / ".join(parts)
+			out.append(["up", Loc.t("Her geliştirme: %s %s") % [each, sname]])
+			var now: String = Loc.pct(MU.format_value(stat, MU.stat_at(id, r))) if r > 0 else Loc.t("yok")
+			out.append(["note", Loc.t("Tamamı %s (%d geliştirme) · sende %s") % [Loc.pct(MU.format_value(stat, MU.stat_at(id, mx))), mx, now]])
+		else:
+			out.append(["up", "%s %s" % [Loc.pct(MU.format_value(stat, MU.stat_at(id, 1))), sname]])
+	else:
+		out.append_array(MU.line_texts(id))
+	var ex: String = str(n.get("ex", ""))
+	if ex != "":
+		out.append(["note", Loc.t("Ya bu ya %s: birini alınca öteki kapanır.") % Loc.t(str(MU.node(ex).get("name", "")))])
+	return out
+
+
+func _tip_line(kind: String, text: String) -> Control:
+	var col: Color = HT.GOOD if kind == "up" else (HT.BAD if kind == "down" else HT.DIM)
+	var h := HBoxContainer.new()
+	h.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	h.add_theme_constant_override("separation", 9)
+	var mk := ColorRect.new()
+	mk.color = col
+	mk.custom_minimum_size = Vector2(9, 9)
+	mk.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
+	mk.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var pad := MarginContainer.new()
+	pad.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	pad.add_theme_constant_override("margin_top", 12)
+	pad.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
+	pad.add_child(mk)
+	h.add_child(pad)
+	var l: Label = HudTooltip.make_label(text, UIKit.FS_BODY, col if kind != "note" else HT.DIM)
+	l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	l.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	h.add_child(l)
+	return h
+
+
+func _hide_tip(b: Button) -> void:
+	if _tip_owner == b:
+		_free_tip()
+
+
+func _free_tip() -> void:
+	if _tip != null and is_instance_valid(_tip):
+		_tip.queue_free()
+	_tip = null
+	_tip_owner = null
+
+
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_VISIBILITY_CHANGED and not is_visible_in_tree():
+		_free_tip()
+
+
+func tip_panel() -> Control:
+	return _tip if _tip != null and is_instance_valid(_tip) else null
+
+
 func _draw() -> void:
 	var s: float = _scale
-	## dal şeritleri: aşağıdan yukarı koyulaşan çok soluk renk. Kullanıcı (2026-12-02, madde 891): "keskin bitişli olmasın, içindekiler
-	## dışarı taşmış görünüyor" -> şerit ana taş elmaslarını da içine alacak kadar geniş (cx +-1.75 birim) ve DÖRT kenarı yumuşak söner
-	## (3x3 ızgara, dış halka saydam; renk yalnız kenarlarda gradyan, bant/dither yok).
 	for b: String in ["talih", "can", "kalkan", "saldiri"]:
 		var cx: float = float(MU.BRANCHES[b]["x"])
 		_draw_soft_lane(_pos(cx - 1.75, 6.95), _pos(cx + 1.75, 0.45), branch_color(b), 46.0 * s)
-	## bağlantılar
 	for l: Array in MU.links():
 		_draw_link(str(l[0]), str(l[1]), s)
-	## dal adları + "ya da"
 	if _font != null:
 		var fs: int = 32 if s >= 0.75 else 16
 		for b2: String in ["talih", "can", "kalkan", "saldiri"]:
@@ -346,7 +472,6 @@ func _draw() -> void:
 			_text(or_t, _pos(cx2, 6.0) + Vector2(0, 30.0 * s), ofs, Color(HT.DIM, 0.55), false)
 
 
-## Kenarları yumuşak dikdörtgen: tl sol üst, br sağ alt; fade = kenardan içe sönme genişliği. Renk yukarıda koyu, aşağıda soluk.
 func _draw_soft_lane(tl: Vector2, br: Vector2, c: Color, fade: float) -> void:
 	var xs: Array = [tl.x, tl.x + fade, br.x - fade, br.x]
 	var ys: Array = [tl.y, tl.y + fade, br.y - fade, br.y]
@@ -397,7 +522,6 @@ func _draw_link(a: String, b: String, s: float) -> void:
 			col = branch_color(str(na["branch"]))
 	var pts := PackedVector2Array()
 	if a == "root":
-		## kökten çıkanlar kıvrık (gövde ayrılıyor gibi): kübik eğri
 		var c1: Vector2 = p1 + Vector2(0, -70.0 * s)
 		var c2: Vector2 = p2 + Vector2(0, 60.0 * s)
 		for i in 21:

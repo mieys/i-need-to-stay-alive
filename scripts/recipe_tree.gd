@@ -1,17 +1,10 @@
 extends RefCounted
-const Loc := preload("res://scripts/localization.gd") ## dil desteği: Loc.t / Loc.pct (madde 446)
+const Loc := preload("res://scripts/localization.gd")
 
-## TARİF AĞACI - seyyar satıcının ayrıntısı (madde 197) ile level pazarının ayrıntısı (madde 433 ek 5) ORTAK. Kod eskiden
-## merchant_shop_screen.gd içindeydi; yerleşim, renkler ve durumlar birebir aynı taşındı (satıcı artık buraya devreder).
-##   k        = shop_dark_kit.gd örneği (yuva/yazı/çizgi çizimi)
-##   in_stock = func(key) -> bool: alt parça satıcının vitrininde var mı (yuvada "stok" işareti); pazarda verilmez.
-## Düğüm durumu: owned = sendeki parça (tüketilecek, Items._obtain ile AYNI sıra), covered = sendeki bir parçanın alt parçası (soluk),
-## need = alınması gereken (altında fiyat).
 
 const DarkKit := preload("res://scripts/shop_dark_kit.gd")
 
 
-## Sahip olunan eşyaların anahtarları (ağaçta "SENDE" eşleşmesi için; her eşleşme havuzdan bir kopya düşer).
 static func owned_pool() -> Array:
 	var pool: Array = []
 	for e in GameManager.owned_items:
@@ -19,8 +12,6 @@ static func owned_pool() -> Array:
 	return pool
 
 
-## levels: kökün altında kaç kat gösterilsin (-1 = hepsi; pazar 1 = yalnız doğrudan alt eşyalar, madde 433 ek 7). Kesilen düğümün
-## kendi parçaları ipucunda "Tarif: ..." yazar.
 static func data(key: String, pool: Array, covered: bool = false, is_root: bool = true, levels: int = -1) -> Dictionary:
 	var st: String = "need"
 	if covered:
@@ -36,7 +27,6 @@ static func data(key: String, pool: Array, covered: bool = false, is_root: bool 
 	return n
 
 
-## Düğüm genişliği = yuva ya da altındaki fiyat/SENDE yazısı (hangisi genişse).
 static func width(k, n: Dictionary, s: float, gx: float, fs: int) -> float:
 	var own: float = s
 	match str(n["state"]):
@@ -83,8 +73,6 @@ static func view(k, d: Dictionary, s: float, gx: float, fs: int, in_stock: Calla
 	return host
 
 
-## Alana (area) sığan EN BÜYÜK yuva boyuyla ağaç (sizes büyükten küçüğe); her boyda önce normal aralık, sığmazsa dar aralık (4 px; geniş
-## satırda yer kaplayan fiyat yazılarıdır, yuva değil - madde 433 ek 7); hiçbiri sığmazsa en küçük boy + dar aralık.
 const TIGHT_GAP := 4.0
 static func fit_view(k, d: Dictionary, area: Vector2, sizes: Array, fs: int, in_stock: Callable = Callable()) -> Control:
 	for c in sizes:
@@ -95,8 +83,6 @@ static func fit_view(k, d: Dictionary, area: Vector2, sizes: Array, fs: int, in_
 	return view(k, d, float(sizes[sizes.size() - 1]), TIGHT_GAP, fs, in_stock)
 
 
-## Kök OLMADAN yalnız doğrudan alt eşyaların sırası (level pazarı, madde 433 ek 7: kök zaten ayrıntı başlığında; yer açılınca yuva 104 =
-## 48 px sanat 2 kat). d = data(..., levels 1). Sıraya sığan en büyük boy (sizes büyükten küçüğe), her boyda normal sonra dar aralık.
 static func fit_row(k, d: Dictionary, area: Vector2, sizes: Array, fs: int) -> Control:
 	var kids: Array = d["kids"]
 	for c in sizes:
@@ -118,7 +104,7 @@ static func _row_view(k, kids: Array, s: float, gx: float, fs: int) -> Control:
 	var host := Control.new()
 	host.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	host.custom_minimum_size = Vector2(_row_w(k, kids, s, gx, fs) + 12.0, s + fs + 14.0)
-	var ln := DarkKit.Lines.new() ## _place ister; sırada çizgi yok
+	var ln := DarkKit.Lines.new()
 	var x: float = 6.0
 	for c: Dictionary in kids:
 		_place(k, c, x, 0, host, ln, Vector2.INF, s, gx, fs + 8.0, fs, Callable())
@@ -141,7 +127,7 @@ static func _place(k, n: Dictionary, x0: float, d: int, host: Control, ln: DarkK
 	t.mouse_filter = Control.MOUSE_FILTER_PASS
 	t.tooltip_text = Loc.t("%s (%d altın)") % [Loc.t(Items.item_name(key)), Items.cost(key)] + ("  - " + Loc.t("sende var") if st == "owned" else "")
 	var rec: Array = Items.recipe(key)
-	if (n["kids"] as Array).is_empty() and not rec.is_empty(): ## kat sınırında kesilen düğüm: parçaları ipucunda
+	if (n["kids"] as Array).is_empty() and not rec.is_empty():
 		t.tooltip_text += "\n" + Loc.t("Tarif:") + " " + " + ".join(rec.map(func(c) -> String: return Loc.t(Items.item_name(str(c)))))
 	host.add_child(t)
 	if st != "covered":

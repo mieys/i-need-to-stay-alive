@@ -1,44 +1,30 @@
 extends RefCounted
 
-## MINOTAUR (Kademe 3 bossu) hücum durum makinesi - SADECE host / tek oyunculuda çalışır (enemy_abilities.gd her fizik karesinde process()'i
-## çağırır; bkz. orada "minotaur" ailesi). Sayılar ve saf hesaplar minotaur_math.gd'de.
-##
-## AKIŞ:  CHASE (C++ normal kovalama + temas saldırısı) -> WINDUP (durur, eğilir; AIM_LOCK_AT'ta yön kilitlenir, uyarı şeridi belirir)
-##        -> CHARGE (hareketi BU betik sürer: ability_move_lock ile C++ hareketi kapalı, konumu her karede elle ilerletir; C++ dışarıdan
-##        taşınan konumu benimser, vampir ışınlanmasıyla aynı yol) -> RECOVER (nefes alır; duvara çarptıysa daha uzun) -> CHASE.
-##
-## ÇOK OYUNCULU (CLAUDE.md "iki yerde aynı bilgi" sınıfı): karar + hasar + savrulma SADECE host'ta. İstemciler üç şeyi alır:
-##  - uyarı şeridi: dünyada duran etki olarak (enemy_abilities.gd spawn_synced_world_fx -> "charge_lane", istemcide hasarsız kopya),
-##  - boss pozu + dust: broadcast_enemy_vfx "minotaur_pose" (enemy.gd on_ability_vfx -> _apply_minotaur_pose; hücum boyunca ağ hızı
-##    tavanı da yükselir, yoksa kukla 3,5x hız sınırında kalıp geriden gelirdi) ve "minotaur_impact" (toz + kamera sarsıntısı),
-##  - konum: her zamanki yaratık konum paketi (host düğümü her karede ilerlediği için paketler hücumu izler).
-## Oyuncuya hasar: deal_special_damage(kind "minotaur") (uzak oyuncuda RemotePlayer -> forward_special_damage_to_peer), hemen ardından
-## savrulma (yerelde player.apply_boss_fling, uzakta NetworkManager.forward_player_fling_to_peer). Savrulma SADECE hasar gerçekten
-## işlendiyse uygulanır (player.gd _minotaur_hit_msec damgası) - kaçınılan / dokunulmaz oyuncu savrulmaz.
 
 const MathScript := preload("res://scripts/minotaur_math.gd")
+const PembeWallScript := preload("res://scripts/pembe_wall.gd")
 
 enum Phase { CHASE, WINDUP, CHARGE, RECOVER }
 
-var e: Node2D = null ## sahip yaratık (Enemy)
+var e: Node2D = null
 var phase: int = Phase.CHASE
 var mode: int = MathScript.MODE_HORN
 
-var _cd: float = 0.0 ## sonraki hücuma kalan süre (CHASE'te azalır)
-var _t: float = 0.0 ## içinde bulunulan fazın süresi
+var _cd: float = 0.0
+var _t: float = 0.0
 var _dir: Vector2 = Vector2.DOWN
 var _speed: float = 0.0
-var _planned_length: float = 0.0 ## uyarı şeridinin (duvara kısaltılmış) uzunluğu
+var _planned_length: float = 0.0
 var _travel_left: float = 0.0
 var _lane_shown: bool = false
 var _lane_clipped: bool = false
 var _recover_time: float = MathScript.RECOVER_TIME
-var _hit_ids: Dictionary = {} ## bu hücumda vurulan oyuncuların instance id'leri (hücum başına BİR kez)
+var _hit_ids: Dictionary = {}
 var _hit_count: int = 0
 var _first_hit_t: float = -1.0
+var _broke_wall: bool = false
 var _pose: int = MathScript.POSE_NONE
 var _last_process_msec: int = 0
-## Test dikişi: >= 0 ise hücum türü rastgele seçilmez, bu değer kullanılır (MathScript.MODE_*).
 var forced_mode: int = -1
 
 
@@ -48,8 +34,6 @@ func setup(owner_enemy: Node2D) -> void:
 	_last_process_msec = Time.get_ticks_msec()
 
 
-## C++ temas saldırısı olayını (enemy.gd _ew_on_event EW_E_MELEE) bastırır: hücum/toparlanma sırasında yakın dövüş vuruşu yok,
-## aksi halde hücum hasarının üstüne bir de temas vuruşu biner ve poz/animasyon bozulur.
 func blocks_melee() -> bool:
 	return phase != Phase.CHASE
 
@@ -57,7 +41,7 @@ func blocks_melee() -> bool:
 func process(delta: float, player: Node2D, dist: float) -> void:
 	var now: int = Time.get_ticks_msec()
 	if phase != Phase.CHASE and now - _last_process_msec > MathScript.ABORT_GAP_MSEC:
-		_abort() ## yaratık bir süre tiklenmedi (donma/korku/sersemleme): yarım kalan hücumu temizle
+		_abort()
 	_last_process_msec = now
 	match phase:
 		Phase.CHASE:
@@ -70,7 +54,6 @@ func process(delta: float, player: Node2D, dist: float) -> void:
 			_process_recover(delta)
 
 
-# ---------------------------------------------------------------------------------------------------- kovalama
 func _process_chase(delta: float, player: Node2D, dist: float) -> void:
 	_cd -= delta
 	if _cd > 0.0:
@@ -78,7 +61,7 @@ func _process_chase(delta: float, player: Node2D, dist: float) -> void:
 	if not _valid_target(player) or dist < MathScript.RANGE_MIN or dist > MathScript.RANGE_MAX:
 		return
 	if not bool(e.call("_has_line_of_sight", player)):
-		_cd = 0.4 ## görüş yok: kısa süre sonra yeniden bak (her kare LOS sorgusu yapma)
+		_cd = 0.4
 		return
 	_begin_windup(player, dist)
 
@@ -92,6 +75,7 @@ func _begin_windup(player: Node2D, dist: float) -> void:
 	_hit_ids.clear()
 	_hit_count = 0
 	_first_hit_t = -1.0
+	_broke_wall = false
 	_set_pose(MathScript.POSE_CROUCH)
 	_lock(0.4)
 
@@ -124,7 +108,7 @@ func _show_lane(player: Node2D) -> void:
 	else:
 		length = MathScript.STAMPEDE_RUN_LEN
 	var clipped: float = MathScript.clip_travel(e.global_position, _dir, length, _blocked_cb())
-	_lane_clipped = clipped < length - 0.5 ## şerit duvara kısaldı: şeridin sonu = duvara çarpma
+	_lane_clipped = clipped < length - 0.5
 	length = clipped
 	_planned_length = length
 	var warn: float = MathScript.WINDUP_TIME - MathScript.AIM_LOCK_AT
@@ -133,11 +117,10 @@ func _show_lane(player: Node2D) -> void:
 	_abilities_script().spawn_synced_world_fx(e.get_tree(), "charge_lane", e.global_position, data, e)
 
 
-# ---------------------------------------------------------------------------------------------------- hücum
 func _begin_charge() -> void:
 	var horn: bool = mode == MathScript.MODE_HORN
 	if _planned_length < 60.0:
-		_end_charge(true) ## önü hemen duvar: atılacak yer yok, boynuzu duvara vurup sersemler
+		_end_charge(true)
 		return
 	phase = Phase.CHARGE
 	_t = 0.0
@@ -159,15 +142,18 @@ func _process_charge(delta: float, player: Node2D) -> void:
 	else:
 		_speed = MathScript.stampede_speed(_speed, delta)
 		_dir = MathScript.turn_toward(_dir, toward, deg_to_rad(MathScript.STAMPEDE_TURN_DEG) * delta)
-	var step: float = minf(_speed * delta, _travel_left) ## iki hücum da çizilen şeridin sonunda durur
+	var step: float = minf(_speed * delta, _travel_left)
 	var from: Vector2 = e.global_position
 	var to: Vector2 = from + _dir * step
 	if MathScript.step_blocked(from, to, _blocked_cb()):
-		_end_charge(true) ## duvar/engel: durur, çarpma tozu + sarsıntı, uzun sersemleme
+		_end_charge(true)
 		return
 	e.global_position = to
 	e.call("_update_facing", _dir)
 	_lock(0.25)
+	if PembeWallScript.smash_path(e.get_tree(), from, to, _hit_radius()):
+		_broke_wall = true
+		_emit_vfx("minotaur_impact", {"pos": to + _dir * 28.0, "dir": -_dir, "power": 0.6})
 	_check_hits(from, to)
 	_travel_left -= step
 	if horn:
@@ -177,14 +163,18 @@ func _process_charge(delta: float, player: Node2D) -> void:
 		if _first_hit_t < 0.0 and _hit_count > 0:
 			_first_hit_t = _t
 		if _travel_left <= 0.5:
-			_end_charge(_lane_clipped) ## şerit duvarda bittiyse koşu duvara çarpmış sayılır (toz + uzun sersemleme)
+			_end_charge(_lane_clipped)
 		elif _t >= MathScript.STAMPEDE_MAX_TIME or (_first_hit_t >= 0.0 and _t - _first_hit_t >= MathScript.STAMPEDE_AFTER_HIT):
 			_end_charge(false)
 
 
-func _check_hits(from: Vector2, to: Vector2) -> void:
+func _hit_radius() -> float:
 	var lane_w: float = MathScript.LANE_WIDTH if mode == MathScript.MODE_HORN else MathScript.STAMPEDE_LANE_WIDTH
-	var radius: float = lane_w * 0.5 + MathScript.HIT_MARGIN
+	return lane_w * 0.5 + MathScript.HIT_MARGIN
+
+
+func _check_hits(from: Vector2, to: Vector2) -> void:
+	var radius: float = _hit_radius()
 	for p: Node in _abilities_script().damageable_players(e.get_tree()):
 		if not is_instance_valid(p) or not (p is Node2D):
 			continue
@@ -202,7 +192,9 @@ func _check_hits(from: Vector2, to: Vector2) -> void:
 func _hit_player(p: Node2D) -> void:
 	_hit_count += 1
 	var dmg: float = float(e.get("contact_damage")) * MathScript.HORN_DAMAGE_MULT
-	_abilities_script().deal_special_damage(p, dmg, e, "minotaur")
+	if _broke_wall:
+		dmg *= MathScript.BROKE_WALL_DAMAGE_MULT
+	_abilities_script().deal_special_damage(p, dmg, e, "minotaur", true)
 	var fling: Vector2 = MathScript.fling_direction(_dir, e.global_position, p.global_position)
 	if p.is_in_group("remote_players"):
 		var peer_id: int = int(p.get("peer_id"))
@@ -222,7 +214,6 @@ func _end_charge(by_wall: bool) -> void:
 		_emit_vfx("minotaur_impact", {"pos": e.global_position + _dir * 28.0, "dir": -_dir, "power": 0.6})
 
 
-# ---------------------------------------------------------------------------------------------------- toparlanma
 func _process_recover(delta: float) -> void:
 	_t += delta
 	_lock(0.25)
@@ -243,17 +234,14 @@ func _abort() -> void:
 	_finish(1.0)
 
 
-# ---------------------------------------------------------------------------------------------------- yardımcılar
 func _valid_target(player: Node2D) -> bool:
 	return player != null and is_instance_valid(player) and player.get("is_dead") != true
 
 
-## C++ kendi hareketini bu süre boyunca kapatır (her tik tazelenir; yetenek tikleri kesilirse kısa süre sonra kendiliğinden açılır).
 func _lock(seconds: float) -> void:
 	e.set("ability_move_lock", maxf(float(e.get("ability_move_lock")), seconds))
 
 
-## Duvar sorgusu: oyunda GameManager.is_position_blocked_by_walls (orman + su/bina/ağaç/maden hücreleri); testler kendi engelini verir.
 var blocked_override: Callable = Callable()
 
 
@@ -266,10 +254,12 @@ func _blocked_cb() -> Callable:
 func _set_pose(pose: int) -> void:
 	_pose = pose
 	var cap: float = MathScript.NET_SPEED_CAP if pose == MathScript.POSE_CHARGE else 0.0
-	_emit_vfx("minotaur_pose", {"pose": pose, "cap": cap})
+	var data: Dictionary = {"pose": pose, "cap": cap}
+	if pose == MathScript.POSE_CROUCH:
+		data["w"] = _windup_time()
+	_emit_vfx("minotaur_pose", data)
 
 
-## Olayı HOST'ta yerelde işler (enemy.gd on_ability_vfx) ve çok oyunculuda istemcilere yayınlar - iki taraf AYNI işlevi çalıştırır.
 func _emit_vfx(kind: String, data: Dictionary) -> void:
 	e.call("on_ability_vfx", kind, data)
 	if NetworkManager.is_multiplayer_active and NetworkManager.is_host:
@@ -278,6 +268,5 @@ func _emit_vfx(kind: String, data: Dictionary) -> void:
 			NetworkManager.broadcast_enemy_vfx.rpc(net_id, kind, data)
 
 
-## enemy_abilities.gd'yi çalışma anında yükle: o dosya bu betiği preload ediyor (döngüsel preload "Could not preload" verir).
 static func _abilities_script() -> GDScript:
 	return load("res://scripts/enemy_abilities.gd")

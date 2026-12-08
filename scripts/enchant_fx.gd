@@ -1,11 +1,5 @@
 extends RefCounted
 
-## EFSUN GÖRSELLERİ - TEK KAYNAK (bkz. CLAUDE.md "yeni yetenek eklerken eskisi kalıyor" hata sınıfı).
-## play()  = yerelde spawn() + NetworkManager.broadcast_enchant_fx ile diğer istemcilere AYNI çağrı.
-## spawn() = sadece yerel; uzak istemcideki RPC de bunu çağırır -> kaster ile diğer oyuncular birebir aynı efekti görür.
-## Kalıcı alanlar (lav, zehir bulutu, kovan, ok yağmuru...) enchant_area.gd'de; bunların uzak kopyası "area" türüyle gelir.
-## Efsunlu mermilerin görünümü apply_projectile_look ile hem kasterde (weapon.gd) hem uzak kopyada (broadcast_projectile).
-## Tüm çizimler pixel ızgarasında (PixelDraw) - bkz. hafıza "Pixel-style FX".
 
 const ExplosionScene := preload("res://scenes/fx_korsan_explosion.tscn")
 const ChainScene := preload("res://scenes/fx_lightning_chain.tscn")
@@ -16,22 +10,17 @@ const PixelFxScript := preload("res://scripts/fx_enchant_pixel.gd")
 const ParticleTrail := preload("res://scripts/fx_particle_trail.gd")
 const ENCHANT_AREA_PATH := "res://scripts/enchant_area.gd"
 const POISON_DRIP_PATH := "res://scripts/poison_drip_fx.gd"
-## Seken Çelik (madde 591): kopya görseli preload (yalnız weapon_tier_art + kendi sayfaları - döngü yok; uzak oyuncunun ilk Çelik
-## Değirmen'inde derleme/doku takılması olmasın). Çakram mermisi load ile: uzak kopya sahnesi zaten yüklü (broadcast_projectile), preload
-## enemy.gd sınıf zinciri yüzünden döngü riski taşır.
 const ChakramMillScript := preload("res://scripts/chakram_mill_fx.gd")
 const CHAKRAM_PROJ_PATH := "res://scripts/boomerang_projectile.gd"
 const SpriteFxScript := preload("res://scripts/fx_enchant_sprite.gd")
-## Efsun efektleri karakterlerin ALTINDA (bkz. enchant_layer.gd).
 const EnchantLayer := preload("res://scripts/enchant_layer.gd")
 
 
 static func play(tree: SceneTree, kind: String, pos: Vector2, data: Dictionary = {}) -> void:
 	if kind == "sprite" and SpriteFxScript.over_budget(data):
-		return ## efekt bütçesi dolu (bkz. fx_enchant_sprite.gd MAX_ONESHOT): kozmetik efekt atlanır, ağa da gitmez
+		return
 	spawn(tree, kind, pos, data)
 	if NetworkManager.is_multiplayer_active:
-		## Kalıcı alan / alan bitişi tek seferlik ve kaybı görünür -> güvenilir kanal (bkz. broadcast_enchant_area).
 		if kind == "area" or kind == "area_end":
 			NetworkManager.broadcast_enchant_area.rpc(kind, pos, data)
 		else:
@@ -63,14 +52,12 @@ static func spawn(tree: SceneTree, kind: String, pos: Vector2, data: Dictionary 
 			bolt.set("warn_time", float(data.get("warn", 0.05)))
 			bolt.set("play_sounds", bool(data.get("sound", false)))
 			root.add_child(bolt)
-			## Kök (uyarı halkası, yanık izi) karakterlerin altında; gökten inen ışın kendi z'siyle (fx_storm_strike) üstte.
 			EnchantLayer.apply(bolt)
 			bolt.global_position = pos
 		"burst":
 			EnchantLayer.apply(PixelDraw.spawn_burst(root, pos, str(data.get("palette", "spark")), int(data.get("count", 14)),
 				float(data.get("speed", 140.0)), float(data.get("life", 0.5))))
 		"bursts":
-			## Tek RPC'de birden çok küçük patlama (Havai Fişek Gösterisi parçacıkları, buz kıymıkları).
 			for pt in data.get("points", []):
 				EnchantLayer.apply(PixelDraw.spawn_burst(root, Vector2(pt), str(data.get("palette", "spark")), int(data.get("count", 8)),
 					float(data.get("speed", 90.0)), float(data.get("life", 0.35))))
@@ -98,20 +85,15 @@ static func spawn(tree: SceneTree, kind: String, pos: Vector2, data: Dictionary 
 		"area_end":
 			var area_script2: GDScript = load(ENCHANT_AREA_PATH) as GDScript
 			area_script2.end_by_id(str(data.get("id", "")))
-		## Sıçrayan Zehir (Zehir Asası, madde 592): cesetten hedefe yay çizen damla + varışta taç sıçraması (poison_drip_fx.gd leap).
 		"poison_leap":
 			var drip_script: GDScript = load(POISON_DRIP_PATH) as GDScript
 			drip_script.leap(tree, pos, Vector2(data.get("to", pos)), float(data.get("time", 0.28)))
-		## Seken Çelik finali Çelik Değirmen (madde 591): çakramın döndüğü yerde yerinde dönen çelik kopya (yalnız görsel, hasar kasterde).
 		"chakram_mill":
 			ChakramMillScript.spawn(tree, pos, data)
-		## Seken Çelik sekmesi (madde 591): uzak ekrandaki çakram kopyası kasterin sekme noktasından yeni hedefe döner (pid ile bulunur).
 		"chakram_leg":
 			(load(CHAKRAM_PROJ_PATH) as GDScript).call("apply_net_leg", int(data.get("pid", 0)), pos, Vector2(data.get("to", pos)))
-		## 2026-09-30 yeni efsun seti: sprite sayfası (tools/gen_enchant_fx.py) - tek seferlik ya da süreli döngü.
 		"sprite":
 			SpriteFxScript.spawn(tree, pos, data)
-		## Bir hat boyunca aynı sayfadan karolar (sarsıntı hattı, patlayan iz): pos -> data.to, data.step aralıkla.
 		"tiles":
 			var to: Vector2 = Vector2(data.get("to", pos))
 			var step: float = maxf(4.0, float(data.get("step", 18.0)))
@@ -124,8 +106,6 @@ static func spawn(tree: SceneTree, kind: String, pos: Vector2, data: Dictionary 
 				SpriteFxScript.spawn(tree, q, d2)
 
 
-## Efsunlu mermi görünümü: tint (Color), trail ("fire"/"ice"/"missile"), scale (çarpan), pierce (uzak kopya kaç düşmanın
-## içinden geçsin - görsel), life (ek uçuş süresi sn).
 static func apply_projectile_look(proj: Node2D, look: Dictionary) -> void:
 	if proj == null or look.is_empty():
 		return
@@ -137,28 +117,20 @@ static func apply_projectile_look(proj: Node2D, look: Dictionary) -> void:
 		ParticleTrail.attach(proj, str(look["trail"]))
 	if look.has("pierce"):
 		proj.set_meta("visual_pierce", int(look["pierce"]))
-	## Zanaatkâr seti (madde 196): bumerang/fişek mermisi silahın kademe sanatıyla (kaster weapon.gd _fire_at aynı anahtar).
 	if look.has("art_tier") and proj.has_method("set_art_tier"):
 		proj.call("set_art_tier", int(look["art_tier"]))
-	## Güdüm hedefinin ağ kimliği - yalnız uzak (network_spawned) kopya kullanır (projectile.gd _net_homing); kasterde
-	## güdüm enchant_behavior'da.
 	if look.has("home_id"):
 		proj.set_meta("home_id", int(look["home_id"]))
 	if look.has("life") and "_extra_life" in proj:
 		proj.set("_extra_life", float(look["life"]))
 	if look.has("apex_pause") and "apex_pause" in proj:
 		proj.set("apex_pause", float(look["apex_pause"]))
-	## 2026-09-30 yeni efsun seti: mermi özellikleri (bumerang delip geçme / büyüme / dönüş vuruşu...) - kaster ve uzak kopya aynı.
 	for k in (look.get("props", {}) as Dictionary):
 		if k in proj:
 			proj.set(k, look["props"][k])
-	## Kritik bumerang (efsun değil, bkz. weapon.gd _fire_at CRIT_SPIN_MULT): uzak kopya da hızlı döner. Kasterde ayrıca
-	## çarpıldığı için bu anahtar yalnızca ağdan gelen kopyada uygulanır.
 	if look.has("spin_mult") and "spin_speed_deg" in proj:
 		proj.set("spin_speed_deg", float(proj.get("spin_speed_deg")) * float(look["spin_mult"]))
-	## Elara E/R mermi görünümü (madde 178) - yalnızca ağdan gelen kopyada buraya gelir (kaster weapon.gd _fire_at'te doğrudan uygular).
 	if look.has("elara"):
 		ElaraFx.style_projectile(proj, int(look["elara"]))
-	## Büyücü pasifi güçlendirilmiş mermi (madde 188) - kaster weapon.gd _fire_at'te doğrudan uygular.
 	if look.has("surge"):
 		preload("res://scripts/buyucu_fx.gd").style_surge_projectile(proj)

@@ -1,16 +1,9 @@
 extends Control
 
-## AYARLAR ekranı - "B - Ateş Işığı" (2026-10-17, madde 234; prototip tools/proto_20261017/esc_ayar_proto.gd, madde 229).
-## Duraklatma (ESC) menüsü VE ana menü aynı ekranı açar (eskiden iki ayrı kopya panel + ayrı Grafik / Tuş Atamaları pencereleri
-## vardı). Kutu yok: solda büyük başlık + kategori sütunu (GENEL / GRAFİK / TUŞLAR / GERİ, seçilide altın yazı), sağda panelsiz
-## satırlar (altın bölüm başlığı + ince ayraç), çoklu seçimler konsol tarzı "< değer >" döngüsü. Sağ kenarda arka plan görünür.
-## Değerler ve kaydetme TEK yerde: UISound (her set_* anında dosyaya yazar); bu ekran sadece o API'yi çağırır.
-## Gezinme: W/S (ok/D-pad) satır, A/D değiştir, Enter/A etkinleştir, Q/E (LB/RB, Tab) bölüm, ESC/B geri. Fare: satır üstü =
-## seçili, döngüde sol yarı = önceki / sağ yarı = sonraki, kaydırıcı tıkla-sürükle.
 
 signal closed
 
-const HT := preload("res://scripts/hud_theme.gd") ## tek arayüz paleti (stil rehberi, madde 403)
+const HT := preload("res://scripts/hud_theme.gd")
 const FM := preload("res://scripts/fire_menu_kit.gd")
 const DK := preload("res://scripts/menu_dark_kit.gd")
 const UiAnim := preload("res://scripts/ui_anim.gd")
@@ -22,7 +15,7 @@ const SunCloudsScript := preload("res://scripts/sun_clouds.gd")
 const COL_X := 660.0
 const COL_Y := 150.0
 const COL_W := 840.0
-const ROWS_BOTTOM := 940.0 ## satır kaydırma alanının alt kenarı: altındaki 952'de klavye ipucu satırları var
+const ROWS_BOTTOM := 940.0
 const ROW_H := 64.0
 const SLIDER_W := 300.0
 const VALUE_W := 90.0
@@ -30,10 +23,6 @@ const CHOICE_W := SLIDER_W + VALUE_W
 
 enum Cat { GENEL, GRAFIK, TUSLAR, DOKUNMATIK, SES }
 
-## TELEFON (2026-10-19; kullanıcı seçimi prototip S "A düzeni + B renkleri", tools/proto_20261018/mobil_proto.gd A_ayarlar):
-## üstte kare geri düğmesi + başlık, ortada tek levhada satırlar (ince çizgiyle ayrılır, seçili = altın zemin + sol şerit), altta
-## sekmeler GENEL / GRAFİK / DOKUNMATİK / SES. TUŞLAR telefonda yok; GENEL'den ses ve pencere satırları çıkar (SES sekmesi /
-## telefonda pencere yok). Kaydırıcı + "< değer >" seçicisi aynı sınıflar, k = 2 (prototip ölçüsü).
 const PH_ROW_H := 120.0
 const PH_FS := 48
 const PH_AREA_TOP := 160.0
@@ -64,10 +53,9 @@ const JOY_AXIS_LABELS := {
 }
 
 
-## Piksel kaydırıcı (Range: value / min_value / max_value / step + value_changed). Tıkla-sürükle değer verir.
 class FireSlider extends Range:
 	var focused: bool = false
-	var k: float = 1.0 ## telefonda 2 (prototip ölçüsü)
+	var k: float = 1.0
 	var _drag: bool = false
 
 	func _init() -> void:
@@ -92,7 +80,7 @@ class FireSlider extends Range:
 
 	func _set_from_x(x: float) -> void:
 		var f: float = clampf((x - 3.0 * k) / maxf(size.x - 6.0 * k, 1.0), 0.0, 1.0)
-		value = min_value + f * (max_value - min_value) ## Range step'e yuvarlar
+		value = min_value + f * (max_value - min_value)
 
 	func _r(x: float, y: float, w: float, h: float, c: Color) -> void:
 		if w > 0.0 and h > 0.0:
@@ -113,7 +101,7 @@ class FireSlider extends Range:
 				_r(tx - 1.0 * k, ty + 3.0 * k, 3 * k, 8 * k, FM.C_LINE)
 		var kw := 18.0 * k
 		var kx: float = clampf(fx - kw * 0.5, 0.0, w - kw)
-		if focused and k <= 1.0: ## telefonda seçili satırın zemini yeter (halka satırın dışına taşardı)
+		if focused and k <= 1.0:
 			for rc: Rect2 in [Rect2(kx - 2, -3, kw + 4, 3), Rect2(kx - 2, h, kw + 4, 3), Rect2(kx - 5, 0, 3, h), Rect2(kx + kw + 2, 0, 3, h)]:
 				_r(rc.position.x, rc.position.y, rc.size.x, rc.size.y, FM.C_GOLD)
 		_r(kx, 2 * k, kw, h - 4 * k, FM.C_KNOB_DK)
@@ -121,15 +109,14 @@ class FireSlider extends Range:
 		_r(kx + 3 * k, 5 * k, kw - 6 * k, 3 * k, FM.C_CREAM.lightened(0.35))
 
 
-## "< değer >" döngüsü (aç/kapa dahil tüm çoklu seçimler). Fare: sol yarı önceki, sağ yarı sonraki. locked: kilit simgesi, değişmez.
 class Carousel extends Control:
 	signal changed(index: int)
 	var options: Array = []
 	var index: int = 0
-	var override_text: String = "" ## ör. grafik "Özel" - adım atılınca normale döner
+	var override_text: String = ""
 	var locked: bool = false
 	var focused: bool = false
-	var well: bool = false ## telefon: koyu kuyu içinde, iri ok + 48 px yazı (dokunma alanı belli olsun)
+	var well: bool = false
 
 	func _init() -> void:
 		custom_minimum_size = Vector2(CHOICE_W, 44)
@@ -190,11 +177,10 @@ class Carousel extends Control:
 		var fs: int = PH_FS if well else DK.FS_BODY
 		var mx: float = 88.0 if well else 22.0
 		var by: float = roundf((h - (f.get_ascent(fs) + f.get_descent(fs))) * 0.5 + f.get_ascent(fs))
-		draw_string(f, Vector2(mx, by), atr(t), ## atr: draw_string kendiliğinden çevrilmez (madde 446)
+		draw_string(f, Vector2(mx, by), atr(t),
 				 HORIZONTAL_ALIGNMENT_CENTER, w - 2.0 * mx, fs, tc)
 
 
-## Tuş satırının iki hücresi (klavye / kumanda). Tıklanan hücre dinlemeye geçer.
 class KeyCells extends Control:
 	signal cell_pressed(cell: int)
 	const CELL_W := 190.0
@@ -227,7 +213,7 @@ class KeyCells extends Control:
 			var fill: Color = Color(FM.C_GOLD, 0.16) if lis else Color(0.08, 0.05, 0.03, 0.85)
 			draw_rect(Rect2(x, 0, CELL_W, size.y), bd)
 			draw_rect(Rect2(x + 2, 2, CELL_W - 4, size.y - 4), fill)
-			var t: String = atr(("Bir tuşa bas..." if c == 0 else "Kumandaya bas...") if lis else str(texts[c])) ## madde 446
+			var t: String = atr(("Bir tuşa bas..." if c == 0 else "Kumandaya bas...") if lis else str(texts[c]))
 			var tc: Color = FM.C_GOLD if (on or lis) else (FM.C_CREAM if c == 0 else FM.C_TAG)
 			var by: float = roundf((size.y - (f.get_ascent(fs) + f.get_descent(fs))) * 0.5 + f.get_ascent(fs))
 			draw_string(f, Vector2(x + 6, by), t, HORIZONTAL_ALIGNMENT_CENTER, CELL_W - 12, fs, tc)
@@ -238,11 +224,10 @@ var band_alpha: float = 0.8
 
 var _cat: int = Cat.GENEL
 var _cat_btns: Array[Button] = []
-## Görünen kategoriler (sekme / Q-E sırası); _cat_btns aynı sırada.
 var _cats: Array = [Cat.GENEL, Cat.GRAFIK, Cat.TUSLAR]
 var _phone: bool = false
 var _col: VBoxContainer = null
-var _rows_scroll: ScrollContainer = null ## yalnız masaüstü kabuğunda (telefonun kendi "Scroll"u var)
+var _rows_scroll: ScrollContainer = null
 var _hint_holder: Control = null
 var _rows: Array[Dictionary] = []
 var _focus: int = 0
@@ -259,7 +244,7 @@ func _init(sub_for_back: String = "Geri dön", shade_alpha: float = 0.8) -> void
 func _ready() -> void:
 	name = "SettingsScreen"
 	process_mode = Node.PROCESS_MODE_ALWAYS
-	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT) ## ağaçtayken set_anchors_preset eski (0) boyutu korurdu
+	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	mouse_filter = Control.MOUSE_FILTER_STOP
 	theme = DK.theme()
 	_phone = MobileUIScript.enabled
@@ -305,8 +290,6 @@ func _ready() -> void:
 	_col = DK.v(0)
 	_col.name = "Rows"
 	_col.custom_minimum_size.x = COL_W
-	## Satırlar ekrana sığmayınca (GENEL ~1300 px, tuval 1080) kaydırılır: eskiden sabit VBox'tı, OYUN bölümü ekranın altında
-	## kalıp erişilemiyordu (2026-11-10 oyuncu bildirimi). Fare tekeri kendiliğinden, W/S odağı `_move_focus` kaydırır.
 	_rows_scroll = ScrollContainer.new()
 	_rows_scroll.name = "RowsScroll"
 	_rows_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
@@ -319,12 +302,11 @@ func _ready() -> void:
 	_hint_holder = Control.new()
 	_hint_holder.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(_hint_holder)
-	_hint_holder.position = Vector2(64, 952) ## sol altta iki satır: sağ alt oyuncu panelinin (HUD) üstüne binmesin
+	_hint_holder.position = Vector2(64, 952)
 	_set_category(Cat.GENEL, false)
 	UiAnim.cascade(v, 0.04)
 
 
-## ------------------------------------------------------------------ kategoriler
 func _set_category(c: int, with_sound: bool) -> void:
 	_cancel_listen()
 	_cat = c if _cats.has(c) else int(_cats[0])
@@ -338,7 +320,7 @@ func _set_category(c: int, with_sound: bool) -> void:
 		ch.queue_free()
 	_rows.clear()
 	if _rows_scroll:
-		_rows_scroll.scroll_vertical = 0 ## yeni sekme hep en üstten başlar
+		_rows_scroll.scroll_vertical = 0
 	match _cat:
 		Cat.GENEL:
 			_build_genel()
@@ -373,8 +355,6 @@ func _cycle_category(d: int) -> void:
 	_set_category(int(_cats[wrapi(i + d, 0, _cats.size())]), true)
 
 
-## Telefon kabuğu: karartma + üst/alt sönümleme, geri + başlık, satır levhası (kaydırılabilir), alt sekmeler. Konumlar çapalı -
-## tuval genişliği telefona göre değişir.
 func _build_phone_shell() -> void:
 	_cats = [Cat.GENEL, Cat.GRAFIK, Cat.DOKUNMATIK, Cat.SES]
 	add_child(PK.dim(0.72))
@@ -399,8 +379,6 @@ func _build_phone_shell() -> void:
 	_col.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	sc.add_child(_col)
 	add_child(area)
-	## Alt sıra levhanın iki kenarına hizalı: sekmeler soldan VARSAYILAN'a kadar (prototip genişlik oranlarıyla) yayılır, VARSAYILAN
-	## sağ kenarda - ortada boşluk kalıp sıra sola yığılmasın.
 	var tabs := DK.h(20)
 	tabs.name = "CategoryTabs"
 	tabs.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -433,7 +411,6 @@ func _build_phone_shell() -> void:
 	PK.fit(self)
 
 
-## Telefon VARSAYILAN: açık sekmenin ayarlarını ilk kurulum değerlerine döndürür (UISound değişkenlerinin başlangıç değerleri).
 func _reset_category() -> void:
 	match _cat:
 		Cat.GENEL:
@@ -457,7 +434,7 @@ func _reset_category() -> void:
 
 
 func _section(title: String) -> void:
-	if _phone: ## telefonda tek levha, bölüm başlığı yok (sekmeler ayırır)
+	if _phone:
 		return
 	var h := DK.h(10)
 	h.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -479,7 +456,6 @@ func _section(title: String) -> void:
 	_col.add_child(h)
 
 
-## Satır: yazı solda, denetim sağda; seçiliyken altın zemin + sol altın şerit. r: {id, label, ctrl, step(dir), activate(joy), sync}
 func _add_row(r: Dictionary, extra: Control = null) -> void:
 	var pc := PanelContainer.new()
 	pc.name = "Row_" + str(r["id"])
@@ -489,7 +465,7 @@ func _add_row(r: Dictionary, extra: Control = null) -> void:
 	h.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	var lab := DK.lbl(r["label"], PH_FS if _phone else DK.FS_BODY, FM.C_CREAM)
 	lab.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	if _phone: ## prototip: yazı satırın ~%48'i, denetim kalanı
+	if _phone:
 		lab.size_flags_stretch_ratio = 0.92
 		(r["ctrl"] as Control).size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	h.add_child(lab)
@@ -521,7 +497,6 @@ func _add_row(r: Dictionary, extra: Control = null) -> void:
 	(r["sync"] as Callable).call()
 
 
-## stp: klavye/kumanda adımı; snap: kaydırıcının yuvarlama adımı (fare) - ses eskiden 1'lik adımla kaydediliyordu, yuvarlanmasın.
 func _slider_row(id: String, label: String, lo: float, hi: float, stp: float, getter: Callable, setter: Callable, fmt: Callable,
 		snap: float = -1.0) -> void:
 	var box := DK.h(20 if _phone else 14)
@@ -536,7 +511,7 @@ func _slider_row(id: String, label: String, lo: float, hi: float, stp: float, ge
 	vl.name = id.capitalize().replace(" ", "") + "Value"
 	vl.custom_minimum_size.x = VALUE_W - 14.0
 	box.add_child(vl)
-	if _phone: ## prototip: değer solda, kaydırıcı kalan genişlikte
+	if _phone:
 		s.k = 2.0
 		s.custom_minimum_size = Vector2(240, 64)
 		s.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -560,7 +535,6 @@ func _slider_row(id: String, label: String, lo: float, hi: float, stp: float, ge
 	_add_row(r)
 
 
-## options: gösterilecek yazılar; getter -> mevcut dizin; setter(dizin). lock_fn -> kilitli mi; override_fn -> yerine yazı ("" = yok).
 func _choice_row(id: String, label: String, options: Array, getter: Callable, setter: Callable,
 		lock_fn: Callable = Callable(), override_fn: Callable = Callable(), lock_hint: String = "") -> void:
 	var c := Carousel.new()
@@ -595,11 +569,11 @@ func _toggle_row(id: String, label: String, getter: Callable, setter: Callable) 
 
 
 func _pct(v: float) -> String:
-	return tr("%%%d") % roundi(v) ## İngilizcede "50%" (madde 446)
+	return tr("%%%d") % roundi(v)
 
 
 func _build_genel() -> void:
-	if _phone: ## telefonda pencere/çözünürlük yok, ses kendi sekmesinde, opaklık DOKUNMATİK'te
+	if _phone:
 		_language_row()
 		_slider_row("shake", "Ekran Sarsıntısı", 0.0, 100.0, 10.0, func() -> float: return UISound.camera_shake_percent,
 				func(v: float) -> void: UISound.set_camera_shake_percent(v),
@@ -637,7 +611,6 @@ func _build_genel() -> void:
 			func(v: float) -> String: return "Kapalı" if roundi(v) == 0 else _pct(v))
 	_toggle_row("ui_anim", "Arayüz Animasyonları", func() -> bool: return UISound.ui_anim_enabled,
 			func(on: bool) -> void: UISound.set_ui_anim_enabled(on))
-	## Level atlama / sandık kartını kendiliğinden seçer (afk oyuncu arkadaşlarını bekletmesin; auto_pick.gd).
 	_section("OYUN")
 	_toggle_row("auto_pick", "Otomatik Kart Seçimi", func() -> bool: return UISound.auto_pick_cards,
 			func(on: bool) -> void: UISound.set_auto_pick_cards(on))
@@ -645,13 +618,10 @@ func _build_genel() -> void:
 			func(on: bool) -> void: UISound.set_show_player_names(on))
 	_choice_row("dmg_numbers", "Hasar Sayıları", UISound.DAMAGE_NUMBER_MODES, func() -> int: return UISound.damage_numbers_mode,
 			func(i: int) -> void: UISound.set_damage_numbers_mode(i))
-	## Başkalarının KİŞİSEL efektlerini (namlu, vuruş izi, kast süsü, asa ucu, mermi) soluklaştırır; takım destek/çağrılan/dönüşüm efektleri hep tam.
 	_choice_row("ally_fx", "Efekt Yoğunluğu", UISound.ALLY_FX_MODES, func() -> int: return UISound.ally_fx_mode,
 			func(i: int) -> void: UISound.set_ally_fx_mode(i))
 
 
-## Dil satırı (madde 446): seçenekler her dilin KENDİ adı (çevrilmez). Düz metinli etiketler dil değişince kendiliğinden yenilenir;
-## tr() ile kurulanlar (biçimli değerler) için kategori bir kare sonra baştan kurulur (basılan düğme kendi sinyali içinde silinmesin).
 func _language_row() -> void:
 	_choice_row("language", "Dil", LocalizationScript.names(), func() -> int: return LocalizationScript.index_of(LocalizationScript.current()),
 			func(i: int) -> void:
@@ -667,7 +637,6 @@ func _build_grafik() -> void:
 	_choice_row("preset", "Kalite", names, func() -> int: return mini(UISound.gfx_preset, 2),
 			func(i: int) -> void: UISound.set_gfx_preset(i), Callable(),
 			func() -> String: return UISound.GFX_PRESET_NAMES[UISound.GfxPreset.CUSTOM] if UISound.gfx_preset == UISound.GfxPreset.CUSTOM else "")
-	## Güneş huzmesi (madde 282) + bulut gölgesi (madde 484) kapalıyken düğme hiçbir şey değiştirmez -> satır gizli.
 	if SunCloudsScript.any_enabled():
 		_toggle_row("sun", "Güneş Işığı / Bulut Gölgesi", func() -> bool: return UISound.gfx_sun_clouds,
 				func(on: bool) -> void: UISound.set_gfx_option("sun_clouds", on))
@@ -700,7 +669,6 @@ func _build_grafik() -> void:
 	_col.add_child(m)
 
 
-## Telefon: dokunmatik kontroller (UISound touch_* ayarları; joystick touch_controls.gd, düğme boyutu hud.gd) + arayüz opaklığı.
 func _build_dokunmatik() -> void:
 	_choice_row("joystick", "Joystick", ["Yüzen", "Sabit"], func() -> int: return 1 if UISound.touch_joystick_fixed else 0,
 			func(i: int) -> void: UISound.set_touch_joystick_fixed(i == 1))
@@ -758,12 +726,10 @@ static func joypad_label(d: Dictionary) -> String:
 		return "Atanmamış"
 	if int(d.get("kind", -1)) == GameManager.JoypadKind.BUTTON:
 		return JOY_BUTTON_LABELS.get(int(d.get("button", -1)), TranslationServer.translate("Buton %d") % int(d.get("button", -1)))
-	## eksen adı "+"/"-" ile birleşir -> Label'ın kendi çevirisi tutmaz, burada çevrilir (madde 446)
 	var axis_name: String = TranslationServer.translate(JOY_AXIS_LABELS.get(int(d.get("axis", -1)), TranslationServer.translate("Eksen %d") % int(d.get("axis", -1))))
 	return "%s %s" % [axis_name, "+" if float(d.get("sign", 1.0)) > 0.0 else "-"]
 
 
-## ------------------------------------------------------------------ seçili satır
 func _sync_all() -> void:
 	for r: Dictionary in _rows:
 		(r["sync"] as Callable).call()
@@ -815,9 +781,6 @@ func _move_focus(d: int) -> void:
 		_scroll_focus_into_view()
 
 
-## W/S ile odaklanan satırı kaydırma alanında görünür tutar. Yalnız klavye/kumanda hareketinde (fare üstünde gezerken
-## `_focus_row` kaydırmaz: kenardaki yarım satıra gelince liste kaçıp fareyi başka satıra düşürürdü). Düzen bir kare sonra
-## oturduğu için bir kare beklenir.
 func _scroll_focus_into_view() -> void:
 	if _rows_scroll == null or not is_inside_tree():
 		return
@@ -829,9 +792,6 @@ func _scroll_focus_into_view() -> void:
 		_rows_scroll.ensure_control_visible(panel)
 
 
-## ------------------------------------------------------------------ tuş atama dinleme (eski keybind_menu.gd mantığı)
-## Kumanda sütunu dinlerken iptal tuşu yok (basılan HER düğme atanır - B / Start dahil; klavyede ESC iptal eder). Kumanda denetimi 547:
-## yanlışlıkla dinlemeye geçen kumandalı oyuncu bir düğmeyi istemeden atamasın diye 5 sn içinde basış gelmezse dinleme kendiliğinden biter.
 const LISTEN_PAD_TIMEOUT_MS := 5000
 var _listen_deadline_ms: int = 0
 
@@ -893,11 +853,9 @@ func _handle_listen(event: InputEvent) -> bool:
 			GameManager.set_keybind_joypad_override(_listen_action, d)
 			_finish_listen()
 			return true
-	return event is InputEventKey or event is InputEventJoypadButton ## dinlerken başka hiçbir şey tetiklenmesin
+	return event is InputEventKey or event is InputEventJoypadButton
 
 
-## ------------------------------------------------------------------ girdi
-## Çubuk (eksen) olayları sürekli akar: eylem başına bir kez, eşiği geçince (mandal) - yoksa çubuk tutulunca satırlar uçardı.
 var _axis_latch: Dictionary = {}
 
 
@@ -928,7 +886,7 @@ func _input(event: InputEvent) -> void:
 	if event is InputEventMouseMotion:
 		for i in _rows.size():
 			var pc: Control = _rows[i]["panel"]
-			if Rect2(Vector2.ZERO, pc.size).has_point(pc.get_local_mouse_position()): ## telefonda katman ölçekli - yerel konum
+			if Rect2(Vector2.ZERO, pc.size).has_point(pc.get_local_mouse_position()):
 				if i != _focus:
 					_focus = i
 					_update_focus()
@@ -967,8 +925,6 @@ func _step_focused(d: int) -> void:
 		UISound.play_click()
 
 
-## Grup paneli (HUD, katman 96) ayarlar açıkken görünmez - kullanıcı (2026-10-19): "grup penceresi üstte görünmemeli ayarlar
-## açıkken" (bkz. party_panel.gd set_suppressed).
 func _enter_tree() -> void:
 	get_tree().call_group(&"party_panel", &"set_suppressed", "settings", true)
 
@@ -977,7 +933,6 @@ func _exit_tree() -> void:
 	get_tree().call_group(&"party_panel", &"set_suppressed", "settings", false)
 
 
-## Ekranı kapatır: ESC/B ya da GERİ. Aynı basışla duraklatma menüsü de kapanmasın (main.gd / pause_menu.gd ui_cancel denetimi).
 func close() -> void:
 	_cancel_listen()
 	GameManager.mark_ui_cancel_consumed()

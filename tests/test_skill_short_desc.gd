@@ -6,7 +6,7 @@ extends Node
 const L := preload("res://scripts/localization.gd")
 const SS := preload("res://scripts/spiritual_skills.gd")
 const MetaProgressScript: GDScript = preload("res://scripts/meta_progress.gd")
-const KEYS := ["skill", "skill2", "skill3", "passive", "golem_skill", "golem_skill2"]
+const KEYS := ["skill", "skill2", "skill3", "passive", "golem_skill", "golem_skill2", "order_skill", "order_skill2"]
 const MID := Rect2(488, 24, 760, 1024)
 
 

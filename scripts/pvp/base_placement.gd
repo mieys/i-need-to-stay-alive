@@ -1,29 +1,13 @@
 extends RefCounted
 
-## TAKIM ÜSSÜ YERLEŞİMİ (PvPvE, madde 607; kullanıcı 2026-11-12: "her haritanın birbirinden uzak rasgele noktalarında kamp oluşmasını sağla").
-## Saf algoritma (harita sorguları çağırana ait, test edilir):
-## 1. Oyun alanı `step` birimlik ızgaraya bölünür; hücre ortası `blocked` (hareket engeli) değilse yürünür.
-## 2. Başlangıç noktasından (haritanın doğuşu) yürünür hücreler taşınır: ULAŞILABİLİR küme (kapalı cep / duvar ardı / dış çerçeve elenir).
-## 3. Kamp için uygun = ulaşılabilir + `unsuitable` değil (su / bina / orman) + kaçınılacak noktalara uzak. Her uygun hücrenin en yakın
-##    uygun-olmayan hücreye uzaklığı (8-komşulu, çok kaynaklı yayılım) = boş yarıçap.
-## 4. ÖNCE UZAKLIK: boşluk eşiği büyükten küçüğe denenir; her eşikte rastgele aday çiftleri örneklenir. En uzak çift ulaşılabilir alanın
-##    köşegeninin SEP_FRACTION'ı kadar uzaksa o eşikte kalınır (en uzak çiftin %85'i kadar uzak olanlardan biri RASTGELE seçilir: her oyunda
-##    farklı, hep uzak); değilse eşik düşer (dar zindan: kamp küçülür, team_camp.gd kamp yarıçapı). Hiçbir eşik yetmezse en uzak çift.
-##    (2026-11-12 duman: tam kamp eşiğinde zindan haritalarında tek büyük salon kalıyor, üsler 195-517 birim yakın düşüyordu.)
 
 const SAMPLE_PAIRS := 900
 const FAR_KEEP := 0.85
-## Küçük kamp merkezden ~150 birim yana, ~100 yukarı taşar (kamp_yerlesim.gd KAPSAM); önce tam boşluk aranır, yoksa daralır.
 const CLEAR_STEPS: Array[float] = [152.0, 128.0, 104.0, 80.0, 64.0]
-## İki üs arası en az: ulaşılabilir alanın sınır kutusu köşegeninin bu oranı.
 const SEP_FRACTION := 0.42
-## Küçük kampın TAMAMININ sığdığı boşluk (team_camp.gd fits: 128'de bütün parçalar kurulur). Hiçbir eşik uzaklığı tutturamazsa önce bu boşluğu
-## sağlayan en uzak çift seçilir; yalnız o da yoksa daha dar (kırpılmış kamp).
 const FULL_CAMP_CLEAR := 128.0
 
 
-## blocked(pos) / unsuitable(pos): Callable(Vector2) -> bool. avoid: [[merkez: Vector2, yarıçap: float], ...].
-## Dönüş: {"bases": [üs0, üs1] (dünya), "clear": kampın sığdığı boş yarıçap} ya da bulunamazsa {}.
 static func pick(blocked: Callable, unsuitable: Callable, origin: Vector2, play_rect: Rect2, step: float, rng: RandomNumberGenerator,
 		avoid: Array = []) -> Dictionary:
 	var cols: int = maxi(1, int(play_rect.size.x / step))
@@ -40,7 +24,6 @@ static func pick(blocked: Callable, unsuitable: Callable, origin: Vector2, play_
 			if not bool(blocked.call(p)):
 				walk[i] = 1
 				good[i] = 0 if bool(unsuitable.call(p)) else 1
-	## 2. ulaşılabilirlik
 	var start: int = _nearest_walk(walk, cols, rows, play_rect, step, origin)
 	if start < 0:
 		return {}
@@ -68,7 +51,6 @@ static func pick(blocked: Callable, unsuitable: Callable, origin: Vector2, play_
 			rmin = Vector2i(mini(rmin.x, i % cols), mini(rmin.y, i / cols))
 			rmax = Vector2i(maxi(rmax.x, i % cols), maxi(rmax.y, i / cols))
 	var need_sep: float = Vector2(rmax - rmin).length() * step * SEP_FRACTION
-	## 3. uygunluk + boş yarıçap
 	var free := PackedByteArray()
 	free.resize(n)
 	for i in range(n):
@@ -97,7 +79,6 @@ static func pick(blocked: Callable, unsuitable: Callable, origin: Vector2, play_
 			continue
 		var best: float = float(res[2])
 		var out: Dictionary = {"bases": [res[0], res[1]], "clear": need}
-		## Tam küçük kampın sığdığı son eşikte uzaklık şartı %30 gevşer: dar zindanda çadırsız kamp yerine biraz daha yakın ama tam kamp.
 		if best >= need_sep or (is_equal_approx(need, FULL_CAMP_CLEAR) and best >= need_sep * 0.7):
 			return out
 		var full: bool = need >= FULL_CAMP_CLEAR
@@ -108,7 +89,6 @@ static func pick(blocked: Callable, unsuitable: Callable, origin: Vector2, play_
 	return fallback
 
 
-## Rastgele çiftlerden en uzağın %85'i kadar uzak olanlardan biri: [a, b, en_uzak_mesafe] (sıra rastgele) ya da [].
 static func _far_pair(cands: Array[int], cols: int, play_rect: Rect2, step: float, rng: RandomNumberGenerator) -> Array:
 	var pairs: Array = []
 	var best: float = 0.0
@@ -153,7 +133,6 @@ static func _nearest_walk(walk: PackedByteArray, cols: int, rows: int, rect: Rec
 	return -1
 
 
-## Her serbest hücrenin en yakın serbest-olmayan hücreye (ya da ızgara dışına) 8-komşulu uzaklığı (hücre).
 static func _clearance(free: PackedByteArray, cols: int, rows: int) -> PackedInt32Array:
 	var n: int = cols * rows
 	var dist := PackedInt32Array()

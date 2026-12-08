@@ -1,42 +1,13 @@
 class_name EnchantDefs
 extends RefCounted
-const Loc := preload("res://scripts/localization.gd") ## dil desteği: Loc.t / Loc.pct (madde 446)
+const Loc := preload("res://scripts/localization.gd")
 
-## EFSUN SİSTEMİ - TEK VERİ KAYNAĞI. Kart ekranı (enchant_screen.gd), havuz (enchant_pool.gd), silah davranışları
-## (scripts/enchants/<id>.gd) ve durum çözümü (resolve) hep buradan okur - bir efsunun adı/sayısı TEK yerde değişir
-## (bkz. CLAUDE.md "iki ayrı yer, biri unutulmuş" hata sınıfı).
-##
-## 2026-09-30 YENİ SET (kullanıcının yazdığı 21 efsun; eski 75'i aynı gün silindi - git 7d22fac). Soru-cevapla netleşenler
-## (hafıza: project-new-enchants-2026-09-30):
-##  - Yapı: Temel kartı (mekaniği başlangıç değerleriyle açar) + 4 geliştirme + Final = 6 kart; "Seviye 1-5" biçimindeki
-##    üç efsunda (Tektonik / Gölge / Astral) Seviye 1 = Temel, 2-4 = 3 geliştirme, 5 = Final (5 kart). Geliştirmeler RASTGELE
-##    sırayla gelir (kullanıcı: "sıra sıra değil"); Final 4'ü de alınınca havuza girer (2026-10-02: ekstralar silinince
-##    katalizör eşya şartı kaldırıldı - kullanıcı seçimi; yeni ekstralar gelince istenirse yeniden atanır).
-##    Metindeki sıralı zincirler (60→45→30, 4→5→7 ...) eklemeli adımlar ("add") olarak yazıldı: hangi sırayla alınırsa
-##    alınsın sonuç kullanıcının yazdığı değer.
-##  - Nadirlik YOK (kartlar yazıldığı güçte; normal kart mor = Tier 3, Final kırmızı = Tier 4). Aşkın YOK: biten efsun
-##    için kart gelmez. Bir silah kopyası bir efsun alınca oyun sonuna kadar başka efsun almaz.
-##  - Birden çok silaha uyan efsunda kart hangi silaha gideceğini söyler (her silah kopyası için ayrı Temel kartı).
-##
-## Tanım: weapons (uyduğu silahlar), name, element (+ element_by_weapon), desc (tek cümle kimlik),
-## base {"text", "set"}, upgrades [4 ya da 3 x {"name", "text", "set"/"add"}], final {"name", "text", "set"}.
-## resolve() sırası: base.set -> alınan geliştirmeler (set yazar, add toplar) -> final.set. Anahtarları o efsunun scripti okur.
-##
-## KART METİNLERİ: tam cümle, kısaltma yok ("SG" değil "saldırı gücü"), değişimler "önce → sonra".
-## Efsun ekranı SADECE elit sandıklardan gelir (bkz. enemy.gd _drop_chest / main.gd _show_elite_chest).
 
-## 2026-10-07 KULLANICI İSTEĞİ: "Efsunu oyundan kaldır ama bilgilerini silme" - efsunlar OYUNDAN çıkarıldı (kartlarda hiç çıkmaz,
-## kimse alamaz) ama TÜM veri (DEFS, scripts/enchants/*.gd, assets/fx/enchant, enchant_area/behavior altyapısı, testler) yerinde:
-## geri açmak için bu anahtarı true yapmak yeter. Sadece SİLAH efsunları kapanır; kalkan seçimi/geliştirmeleri
-## (shield_enchant_defs.gd, aynı elit sandık ekranından gelir) ve genel kartlar (Tepkime Gücü / Keskinlik / altın) aynen çalışır.
-## Tek giriş noktası enchants_for(): kart havuzu Temel kartları SADECE buradan üretir; elde efsunlu silah olmadığı sürece
-## geliştirme/Final kartı da çıkmaz. Testler ihtiyaç duyunca true yapıp işi bitince false'a döndürür.
 static var enabled: bool = false
 
-const GENERAL_REACTION_POWER := 0.03 ## genel kart: Tepkime Gücü (efsun kalmayınca doldurucu)
-const GENERAL_DAMAGE_PERCENT := 0.02 ## genel kart: Keskinlik
+const GENERAL_REACTION_POWER := 0.03
+const GENERAL_DAMAGE_PERCENT := 0.02
 const BANISH_PER_RUN := 3
-## Kart çerçevesi rengi (TierSystem sırası): normal efsun kartları Epik (mor), Final Efsanevi (kırmızı) - kullanıcı isteği.
 const CARD_TIER := 3
 const FINAL_CARD_TIER := 4
 
@@ -58,11 +29,10 @@ const WEAPON_NAMES := {
 	"dagger": "Bıçak", "fire_staff": "Ateş Asası", "lightning_staff": "Yıldırım Asası", "tabanca": "Tabanca",
 	"tuftuf": "Zehir Asası", "tufek": "Tüfek", "arcane": "Arcane Asası", "yay": "Yay", "crossbow": "Arbalet",
 	"boomerang": "Çakram", "buz_asasi": "Buz Asası", "fisek": "Dinamit", "pence": "Tırpan", "topuz": "Balyoz",
-	"uzunkilic": "Uzunkılıç", "gokkusagi": "Gökkuşağı Asası", "mizrak": "Mızrak", "kalkan": "Kalkan", "yinyang": "Yin Yang Kitabı", "pompali": "Pompalı Tüfek", "makineli": "Hafif Makineli Tüfek", ## madde 652: kullanıcı "adını hafif makineli tüfek yap, thompson kafa karıştırıcı" (anahtar makineli aynı: kayıt/ağ uyumu)
+	"uzunkilic": "Uzunkılıç", "gokkusagi": "Gökkuşağı Asası", "mizrak": "Mızrak", "kalkan": "Kalkan", "yinyang": "Yin Yang Kitabı", "pompali": "Pompalı Tüfek", "makineli": "Hafif Makineli Tüfek",
 }
 
 const DEFS := {
-	## ------------------------------------------------------------------ Ateş / Buz Asası
 	"destiny": {
 		"weapons": ["fire_staff", "buz_asasi"], "name": "Destiny of Ice and Fire", "element": "yanma",
 		"element_by_weapon": {"buz_asasi": "donma"},
@@ -81,7 +51,6 @@ const DEFS := {
 		"final": {"name": "Ejderha Hükmü", "text": "Püskürtmenin boyutu iki katına çıkar. Ateş nefesi yere lav birikintileri bırakır (3 saniye, içindekiler saniyede saldırı gücünün %20'si kadar yanar). Buz nefesi zemini dondurur: donmuş zemindeki düşmanlar tamamen donar ve sersemler.",
 			"set": {"spray_size": 2.0, "dragon": true}},
 	},
-	## ------------------------------------------------------------------ Bıçak / Pençe
 	"valerius": {
 		"weapons": ["dagger", "pence"], "name": "Blade of Valerius", "element": "kanama",
 		"desc": "Saldırılar arasında düşmanlara saplanan shurikenler fırlatırsın; geri döndüklerinde verdikleri hasarın bir kısmı can olarak döner.",
@@ -97,7 +66,6 @@ const DEFS := {
 		"final": {"name": "Valerius'un İntikamı", "text": "Geri dönen shurikenler yolundaki tüm düşmanları delip geçer (saldırı gücünün %60'ı). Dönüşte düşman öldüren shurikenin can emmesi %4'e çıkar.",
 			"set": {"return_pierce": true, "return_hit": 0.6, "kill_leech": 0.04}},
 	},
-	## ------------------------------------------------------------------ Uzunkılıç
 	"wind_sword": {
 		"weapons": ["uzunkilic"], "name": "Wind Sword", "element": "fiziksel",
 		"desc": "Kılıç savuruşları şansa bağlı olarak düşmanları savuran ileri doğru bir rüzgar dalgası yaratır.",
@@ -114,7 +82,6 @@ const DEFS := {
 		"final": {"name": "Fırtına Biçici", "text": "Her savuruş rüzgar dalgası yaratır. Dalganın duvara ya da engele çarptırdığı düşmanlar %100 ek hasar alır ve 1 saniye sersemler.",
 			"set": {"wave_chance_final": 1.0, "wall_slam": true}},
 	},
-	## ------------------------------------------------------------------ Arcane Asası
 	"endless_void": {
 		"weapons": ["arcane"], "name": "Endless Void", "element": "kaos",
 		"desc": "İsabetler boşluk yükü biriktirir; yük dolunca hedefin yerinde düşmanları içine çeken bir karadelik açılır.",
@@ -130,7 +97,6 @@ const DEFS := {
 		"final": {"name": "Tekillik Çöküşü", "text": "Karadeliğin süresi bitince merkezinde dev bir patlama olur: içindeki tüm düşmanlara saldırı gücünün %150'si kadar hasar.",
 			"set": {"void_collapse": 1.5}},
 	},
-	## ------------------------------------------------------------------ Arbalet / Yay
 	"arrow_rain": {
 		"weapons": ["crossbow", "yay"], "name": "Arrow Rain", "element": "fiziksel",
 		"desc": "İsabetler şansa bağlı olarak hedefin üstüne bir süre yağan bir ok yağmuru çağırır.",
@@ -145,7 +111,6 @@ const DEFS := {
 		"final": {"name": "Gökyüzü Gazabı", "text": "Tetiklenme ihtimali %40 olur. Yağmurun altındaki düşmanların kalkan koruması %30 düşer ve yağmur bittiğinde merkeze dev bir balista oku düşer: 90 birim içindekilere saldırı gücünün %200'ü kadar hasar.",
 			"set": {"rain_chance_final": 0.40, "rain_shield_break": 0.3, "ballista": 2.0}},
 	},
-	## ------------------------------------------------------------------ Yıldırım Asası
 	"beam_of_zeus": {
 		"weapons": ["lightning_staff"], "name": "Beam of Zeus", "element": "sok",
 		"desc": "Belirli aralıklarla en kalabalık yöne kendiliğinden, düşmanları delip geçen kalın bir yıldırım ışını atarsın.",
@@ -160,7 +125,6 @@ const DEFS := {
 		"final": {"name": "Olimpos Yıldırımı", "text": "Bekleme süresi 7 saniyeye iner. Işının değdiği düşmanlar aşırı yüklenir; ışın bittiği an her biri patlar (saldırı gücünün %80'i) ve en yakın 3 düşmana zincirleme şimşek atlar (%50).",
 			"set": {"zeus_cd_final": 7.0, "overcharge": true}},
 	},
-	## ------------------------------------------------------------------ Ateş / Yıldırım Asası
 	"trail": {
 		"weapons": ["fire_staff", "lightning_staff"], "name": "Magma Trail / Lightning Trail", "element": "yanma",
 		"element_by_weapon": {"lightning_staff": "sok"},
@@ -176,7 +140,6 @@ const DEFS := {
 		"final": {"name": "Kıyamet Patikası", "text": "Süresi dolan iz patlar: hattın üstündekilere saldırı gücünün %60'ı kadar hasar; patlamaya yakalananlar 3 saniye boyunca yanar ya da çarpılır (saniyede %10).",
 			"set": {"trail_blast": 0.6, "trail_blast_dot": 0.10}},
 	},
-	## ------------------------------------------------------------------ Tüfek / Arbalet
 	"hunters_eye": {
 		"weapons": ["tufek", "crossbow"], "name": "Hunter's Eye", "element": "isaret",
 		"desc": "Canı azalmış düşmanlara daha çok vurur, çok azalmışları infaz edersin; her isabet kalıcı saldırı gücüne dönüşen avcı işareti biriktirir.",
@@ -192,7 +155,6 @@ const DEFS := {
 		"final": {"name": "Kusursuz Avcı", "text": "Elit yaratıklar (Kademe 7+) da canları %10'un altına inince infaz edilir. Her infazdan sonraki 3 saniye boyunca bu silahın tüm atışları kritik vurur.",
 			"set": {"exec_elite": 1.0, "exec_elite_hp": 0.10, "exec_crit_time": 3.0}},
 	},
-	## ------------------------------------------------------------------ Arbalet / Tüfek
 	"loaded_chamber": {
 		"weapons": ["crossbow", "tufek"], "name": "Loaded Chamber", "element": "fiziksel",
 		"desc": "Belirli sayıda atışta bir, çok daha büyük ve güçlü bir mermi atarsın.",
@@ -207,7 +169,6 @@ const DEFS := {
 		"final": {"name": "Ağır Kuşatma", "text": "Güçlü mermi çarptığı an şok dalgası yaratır: ilk hedefi 1 saniye sersemletir ve 100 birim içindeki tüm düşmanlara saldırı gücünün %120'si kadar hasar verir.",
 			"set": {"charged_shock": 1.2}},
 	},
-	## ------------------------------------------------------------------ Bumerang
 	"bigerang": {
 		"weapons": ["boomerang"], "name": "BIGerang", "element": "fiziksel",
 		"desc": "Bumerang düşmanları delip geçer ve vurdukça büyür; büyüdükçe daha çok vurur, büyüklüğü atıştan atışa korunur.",
@@ -222,7 +183,6 @@ const DEFS := {
 		"final": {"name": "Titanyum Girdabı", "text": "En büyük boyuta ulaşan bumerang çevresindeki düşmanları (120 birim) içine çeken ve 0,3 saniyede bir saldırı gücünün %10'u kadar vuran bir hava burgacı yaratır. Büyüklük artık hiç küçülmez.",
 			"set": {"titan": true}},
 	},
-	## ------------------------------------------------------------------ Fişek
 	"nuukler": {
 		"weapons": ["fisek"], "name": "Nuukler", "element": "radyasyon",
 		"desc": "Fişek patladığı yerde bir süre kalan radyasyon alanı bırakır.",
@@ -251,7 +211,6 @@ const DEFS := {
 		"final": {"name": "Sonsuz Kaskad", "text": "Patlayan her küçük fişek bir kez daha 2 mikro fişeğe bölünür (her biri fişeğin hasarının %20'si).",
 			"set": {"micro": 0.2}},
 	},
-	## ------------------------------------------------------------------ Pençe / Uzunkılıç
 	"donen_saldiri": {
 		"weapons": ["pence", "uzunkilic"], "name": "Dönen Saldırı", "element": "kanama",
 		"desc": "Birkaç saniyede bir, sıradaki vuruşun çevrendeki herkesi biçen 360°'lik bir savurmaya dönüşür.",
@@ -266,7 +225,6 @@ const DEFS := {
 		"final": {"name": "Kan Kasırgası", "text": "Savurma değdiği herkese 4 saniyelik kanama uygular (saniyede saldırı gücünün %8'i) ve çevrende 120 birim içindeki düşman mermilerini yok eden bir hava dalgası çıkarır.",
 			"set": {"spin_bleed": 0.08, "spin_ward": 120.0}},
 	},
-	## ------------------------------------------------------------------ Buz Asası / Arcane Asası
 	"prizm": {
 		"weapons": ["buz_asasi", "arcane"], "name": "Prizm", "element": "donma", "element_by_weapon": {"arcane": "kaos"},
 		"desc": "İsabetler şansa bağlı olarak havada bir kristal bırakır; kristalin içinden geçen mermilerin bölünüp saçılmasını sağlar.",
@@ -281,7 +239,6 @@ const DEFS := {
 		"final": {"name": "Kırılma Matrisi", "text": "Kristalden çıkan kopyalar en yakın düşmanlara hafifçe güdümlenir. Süresi biten kristal patlayıp çevresine 6 delici şarapnel saçar (her biri saldırı gücünün %40'ı).",
 			"set": {"split_homing": true, "shrapnel": 0.4}},
 	},
-	## ------------------------------------------------------------------ Bumerang
 	"bumerang_testeresi": {
 		"weapons": ["boomerang"], "name": "Bumerang Testeresi", "element": "fiziksel",
 		"desc": "Bumerang uç noktada bir süre yerinde dönen bir testereye dönüşür.",
@@ -296,7 +253,6 @@ const DEFS := {
 		"final": {"name": "Öğütücü", "text": "Testere döndüğü her saniye hasarını %15 artırır; dönüş yolunda değdiği herkese kesin kritik vurur.",
 			"set": {"saw_ramp": 0.15, "return_crit": true}},
 	},
-	## ------------------------------------------------------------------ Tabanca / Tüftüf
 	"seken_mermiler": {
 		"weapons": ["tabanca", "tuftuf"], "name": "Seken Mermiler", "element": "fiziksel",
 		"desc": "Mermiler vurduğu düşmandan sıradakine seker ve her sekişte güçlenir.",
@@ -311,7 +267,6 @@ const DEFS := {
 		"final": {"name": "Kinetik Çığ", "text": "Sekiş başına hasar artışı %15 olur. Mermi son hedefine vardığında biriktirdiği tüm ek hasarı 70 birimlik bir patlamayla çevreye saçar.",
 			"set": {"bounce_ramp": 0.15, "avalanche": true}},
 	},
-	## ------------------------------------------------------------------ Topuz
 	"earthquake": {
 		"weapons": ["topuz"], "name": "Earthquake", "element": "fiziksel",
 		"desc": "Her 3 vuruşta bir, vuruş yönünde düşmanları sersemleten bir sarsıntı hattı açarsın.",
@@ -340,7 +295,6 @@ const DEFS := {
 		"final": {"name": "Episantr", "text": "Dalga ihtimali %60 olur. Dalga düşmanları 1,5 saniye yere serer (sersemletir); savrulan düşmanlar birbirine çarparsa ikisi de saldırı gücünün %30'u kadar hasar alır.",
 			"set": {"seis_chance_final": 0.6, "seis_knockdown": 1.5, "seis_collide": 0.3}},
 	},
-	## ------------------------------------------------------------------ Topuz / Uzunkılıç ("Seviye" biçimi)
 	"tektonik_yarik": {
 		"weapons": ["topuz", "uzunkilic"], "name": "Tektonik Yarık", "element": "fiziksel",
 		"desc": "Her darbe zemini kırar; vuruş yönünde düşmanları yakan ve yavaşlatan çatlaklar bırakır.",
@@ -358,7 +312,6 @@ const DEFS := {
 		"final": {"name": "Fay Kırığı", "text": "Yarık kapanırken zemin lav ve sivri kayalarla fışkırır: hattaki tüm düşmanlar merkeze çekilip ezilir ve silah hasarının %400'ü kadar (içerideki her düşman için %15 fazla) tek bir sismik patlama olur.",
 			"set": {"fault": 4.0}},
 	},
-	## ------------------------------------------------------------------ Bıçak / Pençe ("Seviye" biçimi)
 	"golge_yankisi": {
 		"weapons": ["dagger", "pence"], "name": "Gölge Yankısı", "element": "golge",
 		"desc": "Tamamladığın vuruş serileri arkanda, komboyu gecikmeli tekrarlayan bir gölge bırakır.",
@@ -375,7 +328,6 @@ const DEFS := {
 		"final": {"name": "Bin Bıçak Dansı", "text": "Sahada 2 gölge varken kombo tamamlarsan sen ve gölgelerin 0,75 saniye hedef alınamaz olursunuz; 80 birim içindeki düşmanlar arasında ışınlanarak 8 ardışık darbe indirirsin (toplam silah hasarının %500'ü).",
 			"set": {"dance": 5.0}},
 	},
-	## ------------------------------------------------------------------ Bumerang / Arcane Asası ("Seviye" biçimi)
 	"astral_yorunge": {
 		"weapons": ["boomerang", "arcane"], "name": "Astral Yörünge", "element": "kaos",
 		"desc": "Vuran mermiler kaybolmak yerine etrafında yörüngeye girip koruyucu bir testere çemberi oluşturur.",
@@ -393,27 +345,18 @@ const DEFS := {
 	},
 }
 
-## KALICI SİLAH ÖZELLİKLERİ artık silah kodlarının yanında: scripts/weapon_traits/weapon_traits.gd (tablo + tanımlar) ve
-## scripts/weapon_traits/<id>.gd (davranışlar) - kullanıcı 2026-10-11: "silah efsunları artık silahın bir parçası, silahın kodlarıyla
-## aynı yerde olmalı". Buradaki DEFS sadece ESKİ, kapalı efsun kartları (enabled = false). get_def önce özelliklere bakar.
 const WeaponTraits := preload("res://scripts/weapon_traits/weapon_traits.gd")
 
 
-## Bu silahın doğuştan efsun kimliği ("" = yok).
 static func trait_of(weapon_key: String) -> String:
 	return WeaponTraits.trait_of(weapon_key)
 
 
-## Silah kopyasının başlangıç efsun kaydı ({"id","ups","final"}); özelliği olmayan silah için {}.
 static func new_trait_record(weapon_key: String) -> Dictionary:
 	var id: String = trait_of(weapon_key)
 	return {"id": id, "ups": [], "final": false} if id != "" else {}
 
 
-## SATIŞ İADESİ (kullanıcı 2026-10-09: "silahı satınca harcanan silah parçacığının %70ini geri vermiyor"): bir silah kopyası satılınca harcanan
-## altının VE harcanan silah parçacığının %70'i geri verilir. Altın defteri "spent", parçacık defteri "shards_spent" (demirci: silahı alırken
-## 10 + her efsun geliştirmesinde 5/10; bkz. weapon_shop_logic.gd). Defteri olmayan eski/başlangıç silahı 0 sayılır. İki satış yolu da
-## (envanter: inventory_panel.gd, geliştirmeler sekmesi: shop_panel.gd) bu iki işlevi çağırır - oran tek yerde.
 const SELL_REFUND_RATIO := 0.7
 
 
@@ -425,13 +368,11 @@ static func sell_refund_shards(entry: Dictionary) -> int:
 	return int(round(int(entry.get("shards_spent", 0)) * SELL_REFUND_RATIO))
 
 
-## Bir silah kopyasına parçacık harcandığını deftere yazar (alım ve geliştirme yolları çağırır).
 static func record_shards_spent(entry: Dictionary, amount: int) -> void:
 	if amount > 0:
 		entry["shards_spent"] = int(entry.get("shards_spent", 0)) + amount
 
 
-## Yeni bir owned_weapons girdisi: özellik kaydıyla birlikte (tüm silah ekleme yolları bunu kullanır).
 static func new_weapon_entry(weapon_key: String, level: int = 1, spent: int = 0, shards_spent: int = 0) -> Dictionary:
 	var e: Dictionary = {"key": weapon_key, "level": level, "spent": spent}
 	record_shards_spent(e, shards_spent)
@@ -441,11 +382,9 @@ static func new_weapon_entry(weapon_key: String, level: int = 1, spent: int = 0,
 	return e
 
 
-## Yeniden adlandırılan özellikler (eski kayıt / geri katılım anlık görüntüsü): geliştirmeler aynen taşınır (aynı yapı).
-const RENAMED_TRAITS := {"destiny": "ates_nefesi"} ## 2026-10-11 Ateş Asası: Destiny of Ice and Fire -> Ateş Nefesi
+const RENAMED_TRAITS := {"destiny": "ates_nefesi"}
 
 
-## Girdide özellik kaydı yoksa (eski kayıt, geri katılım, debug ekleme) doğuştan olanı ekler; eski adlı kaydı yeni ada çevirir. true = değişti.
 static func ensure_trait(entry: Dictionary) -> bool:
 	if entry.has("enchant") and not (entry["enchant"] as Dictionary).is_empty():
 		var rec: Dictionary = entry["enchant"]
@@ -462,7 +401,6 @@ static func ensure_trait(entry: Dictionary) -> bool:
 	return true
 
 
-## Demirci dükkanındaki geliştirme satırları: 4 normal + final ([{name, text, final}]).
 static func upgrade_rows(id: String) -> Array:
 	var def: Dictionary = get_def(id)
 	var out: Array = []
@@ -477,25 +415,23 @@ static func upgrade_rows(id: String) -> Array:
 
 static func get_def(id: String) -> Dictionary:
 	var t: Dictionary = WeaponTraits.DEFS.get(id, {})
-	return Loc.localized("en:" + id, t if not t.is_empty() else DEFS.get(id, {})) ## ad/açıklama/geliştirme satırları seçili dilde (madde 446)
+	return Loc.localized("en:" + id, t if not t.is_empty() else DEFS.get(id, {}))
 
 
 static func has_weapon(weapon_key: String) -> bool:
 	return WEAPON_NAMES.has(weapon_key)
 
 
-## Bu silaha uyan efsunlar (DEFS sırasıyla).
 static func enchants_for(weapon_key: String) -> Array:
 	var out: Array = []
 	if not enabled:
-		return out ## efsunlar oyundan kaldırıldı (bkz. enabled) - veri duruyor, havuz boş
+		return out
 	for id in DEFS:
 		if (DEFS[id]["weapons"] as Array).has(weapon_key):
 			out.append(id)
 	return out
 
 
-## Efsunun elementi - silaha göre değişebilir (Ateş/Buz Asası).
 static func element_of(id: String, weapon_key: String) -> String:
 	var def: Dictionary = get_def(id)
 	return str((def.get("element_by_weapon", {}) as Dictionary).get(weapon_key, def.get("element", "fiziksel")))
@@ -509,7 +445,6 @@ static func element_name(element: String) -> String:
 	return str(ELEMENTS.get(element, ELEMENTS["fiziksel"])["name"])
 
 
-## Kayıt: {"id", "ups": [alınan geliştirme indeksleri], "final": bool}. Eski biçim ({"steps"}) artık yok.
 static func upgrades_taken(ench: Dictionary) -> Array:
 	return ench.get("ups", [])
 
@@ -518,13 +453,10 @@ static func is_complete(ench: Dictionary) -> bool:
 	return bool(ench.get("final", false))
 
 
-## Final sonrası SINIRSIZ güçlendirme sayısı (kayıtta "plus", 2026-10-19): her biri yalnız stat verir (weapon.gd tier_*), özellik/kademe sanatı 5'te kalır.
 static func plus_count(ench: Dictionary) -> int:
 	return maxi(0, int(ench.get("plus", 0))) if is_complete(ench) else 0
 
 
-## Kaydı davranış scriptinin okuyacağı düz istatistik sözlüğüne çevirir: base.set -> alınan geliştirmeler (indeks sırasıyla;
-## "add" toplandığı için sıra sonucu değiştirmez) -> final.set. "weapon" = kopyanın silah anahtarı (element_by_weapon için).
 static func resolve(ench: Dictionary, weapon_key: String = "") -> Dictionary:
 	var id: String = str(ench.get("id", ""))
 	var def: Dictionary = get_def(id)

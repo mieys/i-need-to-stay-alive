@@ -1,29 +1,20 @@
 extends Node2D
 class_name DungeonLight
 
-## ZİNDAN IŞIĞI (madde 373): cozy ev ışığıyla (cozy_ev_light.gd, madde 311) aynı Godot 2D modeli - ortam = CanvasModulate (zindanın kendi rengi,
-## gün saatine göre hafif: gece biraz daha karanlık), kaynaklar = TMX "isik" nesneleri (meşale / mum / ruh alevi, üretici koyar) PointLight2D +
-## yumuşak hale dokusu (titreşim). Işık veren karolar (mum/meşale/heykel alevi...) unshaded: karanlıkta da parlak. Zindandaki her oyuncunun etrafında
-## küçük bir FENER (kendi rengi) - karanlıkta kendi çevresini görür, yaratıklar ışığın dışında sezilir.
-## Zindan kökünün çocuğu: kök gizlenince (kamera zindanda değilken) CanvasModulate ve ışıklar kendiliğinden kapanır, dış dünya etkilenmez.
-## Işık bütçesi: Godot 2D bir öğeyi en çok 16 ışıkla aydınlatır -> karo katmanları quadrant 8 (cozy ev tuzağı); kameradan uzak ışıklar kapalı.
 
 const AtmosphereMath := preload("res://scripts/atmosphere_math.gd")
 const CozyEvLightScript := preload("res://scripts/cozy_ev_light.gd")
 const HALO_TEX: Texture2D = preload("res://assets/fx/cozy_ev_isik/hale.png")
 const HALO_TEX_RADIUS := 256.0
 const LIGHT_QUADRANT := 8
-const ACTIVE_RANGE := 760.0 ## kameradan bu kadar uzaktaki ışık kapalı (px)
+const ACTIVE_RANGE := 760.0
 const LANTERN_RADIUS := 92.0
 const LANTERN_ENERGY := 0.62
 const LANTERN_OFFSET := Vector2(0.0, -6.0)
 const LANTERN_GROUPS: Array[StringName] = [&"player", &"remote_players"]
 const LANTERN_CHECK := 0.4
-## ÜST ÜSTE BİNEN FENERLER (kullanıcı bildirimi 2026-11-08: "parlaklığı olan şeyler üst üste binince çok parlak"): fenerler
-## toplamalı ve ortam ~0,4 + tek fener 0,62 zaten ~1; 4 oyuncu bir aradayken merkez ~2,9 -> beyaz. Her fenerin gücü
-## 1 / (1 + yakın fenerlerin örtüşme payı) ile paylaştırılır: tam üst üste n fener = TEK fener kadar, uzaktakiler tam güç.
 const LANTERN_SHARE_RANGE := LANTERN_RADIUS * 1.5
-const LANTERN_FADE_RATE := 3.0 ## güç / sn (paylaşım değişince yumuşak geçiş)
+const LANTERN_FADE_RATE := 3.0
 const OVERLAY_CHECK := 0.5
 
 var ambient: CanvasModulate = null
@@ -31,15 +22,14 @@ var dungeon_id: String = ""
 var _ambient_day: Color = Color(0.4, 0.4, 0.45)
 var _ambient_night: Color = Color(0.32, 0.32, 0.38)
 var _lantern_color: Color = Color(0.9, 0.95, 1.0)
-var _sources: Array[Dictionary] = [] ## {"light", "energy", "phase", "pos"}
-var _lanterns: Dictionary = {} ## sahip instance_id -> PointLight2D
-var _lantern_target: Dictionary = {} ## sahip instance_id -> paylaşılmış hedef güç
+var _sources: Array[Dictionary] = []
+var _lanterns: Dictionary = {}
+var _lantern_target: Dictionary = {}
 var _t: float = 0.0
 var _cull_acc: float = 0.0
 var _lantern_acc: float = 0.0
 var _overlay_acc: float = 0.0
 var _rect: Rect2 = Rect2()
-## Kaynak düğümleri (ruh kandili / et kesesi / kristal) gibi açılıp kapanan ışıklar: anahtar -> {"light", "energy"}.
 var _keyed: Dictionary = {}
 
 
@@ -70,7 +60,6 @@ func setup(root: Node2D, def: Dictionary, data: Resource, rect: Rect2, emissive_
 	_apply()
 
 
-## Açılıp kapanan ışık (kaynak düğümü): local = zindan yerel px.
 func add_keyed_light(key: String, local: Vector2, radius: float, color: Color, energy: float) -> void:
 	var l := _halo(local, radius, color)
 	_keyed[key] = {"light": l, "energy": energy}
@@ -158,7 +147,6 @@ func _cull() -> void:
 		(s["light"] as PointLight2D).enabled = (s["pos"] as Vector2).distance_to(c) < ACTIVE_RANGE
 
 
-## Zindandaki oyuncular (yerel + kuklalar) fener taşır.
 func _update_lanterns() -> void:
 	var alive: Dictionary = {}
 	for g: StringName in LANTERN_GROUPS:
@@ -173,10 +161,9 @@ func _update_lanterns() -> void:
 				l.name = "ZindanFeneri"
 				l.texture = HALO_TEX
 				l.color = _lantern_color
-				l.energy = 0.0 ## _fade_lanterns paylaşılmış hedefe yumuşakça çıkarır
+				l.energy = 0.0
 				l.blend_mode = Light2D.BLEND_MODE_ADD
 				b.add_child(l)
-				## oyuncu kökü 0,5 ölçekli: yarıçap dünya px'inde kalsın
 				var gs: float = maxf(0.01, absf(b.global_scale.x))
 				l.scale = Vector2.ONE * (LANTERN_RADIUS / HALO_TEX_RADIUS / gs)
 				l.position = LANTERN_OFFSET / gs
@@ -190,7 +177,6 @@ func _update_lanterns() -> void:
 	_retarget_lanterns()
 
 
-## Fenerlerin paylaşılmış hedef gücü (LANTERN_SHARE_RANGE notu).
 func _retarget_lanterns() -> void:
 	_lantern_target.clear()
 	var ids: Array[int] = []
@@ -205,7 +191,6 @@ func _retarget_lanterns() -> void:
 		_lantern_target[ids[i]] = LANTERN_ENERGY * share[i]
 
 
-## i. fenerin güç payı: 1 / (1 + Σ max(0, 1 - mesafe / LANTERN_SHARE_RANGE)). Tek fener / uzaktakiler 1.
 static func lantern_share(positions: Array[Vector2]) -> PackedFloat32Array:
 	var out := PackedFloat32Array()
 	out.resize(positions.size())
@@ -242,7 +227,6 @@ func _exit_tree() -> void:
 	_clear_lanterns()
 
 
-## Işık veren karolar (mum, meşale, heykel alevi, kristal...): unshaded -> karanlıkta kendi parlaklığında.
 func _mark_emissive(root: Node2D, textures: Array) -> void:
 	if textures.is_empty():
 		return
@@ -267,7 +251,6 @@ func _mark_emissive(root: Node2D, textures: Array) -> void:
 					td.material = mat
 
 
-## Başüstü yazıları / can çubuğu karanlıkta okunur kalsın (cozy_ev_light.gd ile aynı kural).
 func _keep_overlays_unlit() -> void:
 	var mat: CanvasItemMaterial = CozyEvLightScript.unlit_material()
 	for g: StringName in [&"player", &"remote_players", &"npc_actors"]:

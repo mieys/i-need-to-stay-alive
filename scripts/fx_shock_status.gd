@@ -1,12 +1,7 @@
 extends Node2D
 
-## Efsun "Şok" durumu göstergesi (bkz. enemy.gd _spawn_shock_status_fx): yaratığın gövdesi etrafında titreyen küçük sarı
-## pixel yıldırım çatlakları. Host'ta durum başlayınca kurulur, istemcilerde broadcast_enemy_vfx "shock_start" ile -
-## istemcideki enemy.is_shocked() bu düğümün varlığından okunur (Şimşek Dikeni/Çekici'nin "şoklu hedefe +%" bonusu).
 
 const PixelDraw := preload("res://scripts/pixel_draw.gd")
-## Madde 711 (2026-11-15, göz yorgunluğu): çatlaklar 0,09 sn'de bir (~11 Hz) yeniden çiziliyordu ve şok sürüye yayıldığı için
-## kalabalıkta strobo oluyordu -> 0,3 sn (~3 Hz), alfa 0,95 -> 0,6, uç pikseli 1,0 -> 0,7.
 const FLICKER := 0.3
 const CRACK_COL := Color(1.0, 0.92, 0.35, 0.6)
 const TIP_COL := Color(1.0, 1.0, 0.85, 0.7)

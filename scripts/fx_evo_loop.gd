@@ -1,16 +1,9 @@
 extends Node2D
 
-## Yetenek evrimlerinin karaktere bağlı SÜREKLİ efektleri (2026-09-30 - ilk kullanıcı Assasin "Pusu", fx_evo_assasin_empower):
-## çocuk "Sprite" (AnimatedSprite2D) "loop" animasyonunu yetenek sürdükçe oynatır, stop() ile solarak kaybolur. Kaster
-## player.gd _play_and_broadcast_skill_fx ile kurar, bitişte _stop_and_broadcast_skill_fx -> stop(); diğer oyuncular AYNI
-## sahneyi "skill_scene" ile kurar ve kapanışı broadcast_player_fx_stop ile alır. Kapanış paketi kaybolursa safety_lifetime'da
-## kendi kendine söner.
-## DİKKAT: kök AnimatedSprite2D OLAMAZ - stop() onun yerel stop()'unu ezer, projede bu uyarı hata sayılır (script hiç
-## yüklenmez, düğüm scriptsiz kalır ve stop() sadece animasyonu dondurur - efekt hiç silinmez). Bkz. fx_evo_talon_ward.gd.
 
 @export var fade_in: float = 0.2
 @export var fade_out: float = 0.3
-@export var safety_lifetime: float = 26.0 ## en uzun Gölge Adımı ("Uzun Gölge") 16 + 6 = 22 sn (madde 774; eskiden 6 + 2)
+@export var safety_lifetime: float = 26.0
 
 var _t: float = 0.0
 var _stopping: bool = false

@@ -1,18 +1,11 @@
 extends "res://scripts/projectile.gd"
 
-## YİN YANG KİTABI kara küresi (yin, madde 334) - kasterde gerçek mermi, uzak ekranlarda broadcast_projectile kopyası (aynı script).
-## Kitaptan ak küreyle birlikte sarmal çizerek YinYangBook.RISE sn yükselir (bu sırada çarpmaz), tepede ayrılır: kara hedefe güdümlenir,
-## ak küre (yinyang_light.gd, ayrı düğüm - kara küre isabette silinse de yoluna devam eder) kalkanı alana uçar.
-## Kalkan / Yin hasarı / Denge kancası kasterde GERÇEK isabette: YinYangBook.resolve_hit.
-## Ağ: alıcı "props" -> yy_rcp_peer (Denge look_extra), hedef "home_id" (projectile_extra home_net_id), sahibin kuklası player_node
-## (broadcast_projectile bumerangdaki gibi doldurur). Sahnedeki "Light" sprite'ı yalnız görev kopyasının salt görsel mermisi içindir
-## (mission_copy_bolt.make_visual betiği söker); burada silinir.
 
 const YinYang := preload("res://scripts/yinyang_book.gd")
 const LightScript := preload("res://scripts/yinyang_light.gd")
 
-var yy_rcp_peer: int = -1 ## -1 karar yok, 0 Yin (kimse kalkan alamıyor -> ak küre de düşmana), > 0 alıcının ağ kimliği
-var player_node: Node2D = null ## kitabın sahibi
+var yy_rcp_peer: int = -1
+var player_node: Node2D = null
 
 var _yy_target: Node2D = null
 var _yy_rcp: Node2D = null
@@ -32,10 +25,9 @@ func _ready() -> void:
 	if l:
 		remove_child(l)
 		l.queue_free()
-	monitoring = false ## yükselirken çarpmaz
+	monitoring = false
 
 
-## Kaster (Denge özelliği projectile_extra): hedef + atış anındaki kalkan alıcısı (null = Yin).
 func yy_setup(target: Node2D, rcp: Node2D) -> void:
 	_yy_target = target
 	_yy_rcp = rcp
@@ -53,7 +45,7 @@ func _yy_init() -> void:
 	else:
 		if player_node == null and is_instance_valid(source_weapon):
 			player_node = source_weapon.get_parent() as Node2D
-		if yy_rcp_peer == -1: ## özellik kurmadıysa (yedek yol) kasterde burada karar verilir
+		if yy_rcp_peer == -1:
 			_yy_rcp = YinYang.pick_recipient(player_node, YinYang.recipient_range(source_weapon))
 			yy_rcp_peer = YinYang.peer_of(_yy_rcp) if _yy_rcp != null else 0
 	if _dark:
@@ -88,7 +80,7 @@ func _physics_process(delta: float) -> void:
 		if _dark:
 			_dark.z_index = YinYang.Z_FRONT
 	if is_instance_valid(_yy_target) and _yy_target.get("is_dead") != true:
-		direction = (_yy_target.global_position - global_position).normalized()
+		direction = (EnemyAim.point(_yy_target) - global_position).normalized()
 	if not ProjectileRangeScript.within(self):
 		queue_free()
 		return

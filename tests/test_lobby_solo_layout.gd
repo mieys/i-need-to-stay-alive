@@ -25,7 +25,7 @@ func _wait_previews_warm() -> void:
 
 func test_solo_stack_and_world_map_on_start() -> void:
 	var old_map: String = GameManager.selected_map
-	GameManager.selected_map = "col"
+	GameManager.selected_map = "col_ada" ## madde 937: seçilebilir yalnız ada + çöl yarımadası
 	var scene: Control = (load("res://scenes/character_select.tscn") as PackedScene).instantiate()
 	add_child(scene)
 	await get_tree().process_frame
@@ -43,11 +43,57 @@ func test_solo_stack_and_world_map_on_start() -> void:
 	await get_tree().process_frame
 	var wm: Control = scene.get("_world_map")
 	assert(wm != null and wm.is_inside_tree(), "OYUNU BAŞLAT dünya haritasını açar")
-	assert(wm.call("get_pick") == "col")
+	assert(wm.call("get_pick") == "col_ada")
 	wm.emit_signal("cancelled")
 	await get_tree().process_frame
 	assert(scene.get("_world_map") == null, "GERİ dünya haritasını kapatır")
-	assert(GameManager.selected_map == "col")
+	assert(GameManager.selected_map == "col_ada")
 	GameManager.selected_map = old_map
 	scene.queue_free()
 	await get_tree().process_frame
+
+
+func test_room_status_never_hidden_under_player_list() -> void:
+	var loc: GDScript = load("res://scripts/localization.gd")
+	var old_lang: String = loc.call("current")
+	var old_players: Dictionary = NetworkManager.lobby_players
+	var old_code: String = NetworkManager.room_code
+	var mode: GDScript = load("res://scripts/pvp/game_mode.gd")
+	var old_mode: String = mode.get("room_mode")
+	var old_active: bool = NetworkManager.is_multiplayer_active
+	NetworkManager.lobby_players = {
+		1: {"name": "Host", "char_id": 1, "weapon": "dagger", "spirit": "", "is_host": true, "is_ready": true},
+		7: {"name": "Ali", "char_id": 4, "weapon": "dagger", "spirit": "", "is_host": false, "is_ready": false},
+	}
+	NetworkManager.room_code = "192.168.100.105:7791"
+	NetworkManager.is_multiplayer_active = true
+	mode.call("set_room_mode", "pvp")
+	for code: String in loc.call("codes"):
+		loc.call("apply", code)
+		var desk: Control = LobbyDesktopScript.new()
+		add_child(desk)
+		desk.call("build")
+		desk.call("refresh")
+		desk.call("set_status", "Yeniden başlatma onaylandı: karakterini yeniden seç ve hazır ol, host oyunu başlatsın.")
+		for i in 4:
+			await get_tree().process_frame
+		var column: Control = desk.find_child("LeftColumn", true, false)
+		var room: Control = column.get_child(0)
+		var list: Control = column.get_child(1)
+		var chat: Control = column.get_child(2)
+		var status: Label = desk.get("_status")
+		assert((desk.get("_chips") as Control).get_child_count() == 4, "%s: şifre + ağ + oyuncu + mod çipleri" % code)
+		assert(status.get_visible_line_count() == status.get_line_count(), "%s: durum yazısının tüm satırları görünür" % code)
+		assert(status.get_global_rect().end.y <= room.get_global_rect().end.y, "%s: durum yazısı oda kutusunun içinde" % code)
+		assert(room.get_global_rect().end.y <= list.get_global_rect().position.y, "%s: oyuncu listesi oda kutusuna binmiyor" % code)
+		assert(list.get_global_rect().end.y <= chat.get_global_rect().position.y, "%s: sohbet listeye binmiyor" % code)
+		assert(chat.get_global_rect().end.y <= LobbyDesktopScript.LEFT.end.y + 0.5, "%s: sohbet ekranın altını geçmiyor" % code)
+		assert(column.size.x <= LobbyDesktopScript.LEFT.size.x + 0.5, "%s: sol sütun orta panele taşmıyor (%.0f)" % [code, column.size.x])
+		await _wait_previews_warm()
+		desk.queue_free()
+		await get_tree().process_frame
+	loc.call("apply", old_lang)
+	NetworkManager.lobby_players = old_players
+	NetworkManager.room_code = old_code
+	NetworkManager.is_multiplayer_active = old_active
+	mode.call("set_room_mode", old_mode)

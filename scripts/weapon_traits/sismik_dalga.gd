@@ -1,16 +1,8 @@
 extends "res://scripts/enchant_behavior.gd"
 
-## Sismik Dalga (Topuz) - bkz. EnchantDefs "sismik_dalga". Her ana hedef isabeti şansa bağlı olarak VURUŞ NOKTASINDAN (ana hedefin
-## konumu = topuzun kendi alan hasarının merkezi) yayılan bir dalga (seismic_ring sayfası): hasar + hafif itme. 2026-10-17 (madde 239,
-## kullanıcı: "patlama alanı topuzun vuruşunun merkezinde olmalı karakterin merkezinde değil"): eskiden sahibin çevresindeydi.
-## İtme 2026-10-04'te 60 -> 20 birim (eski itme düşmanları topuzun 120'lik menzilinden atıp silahın kendi hasarını düşürüyordu); seis_pity vuruş üst üste tutmazsa sonraki kesin; Çift Nabız ile 0,25 sn arayla 2 dalga. Final: şans %50, dalga düşmanları
-## 1,5 sn yere serer (sersemletme); savrulan düşmanın düşeceği yerde başka bir düşman varsa ikisi de çarpışma hasarı alır.
 
 const PULSE_GAP := 0.25
 const COLLIDE_DIST := 26.0
-## Hedef sınırı (2026-10-19 maç analizi: dalga yarıçaptaki HER düşmana saldırı gücünün %70-90'ını vuruyordu, hasar düşman sayısıyla doğrusal
-## büyüyordu - 100+ yaratıklı kademelerde tek topuz takım hasarının %36'sıydı; 2026-11-14 denge turu: 8 -> 4 hedef, dalga %70 -> %50): merkeze en yakın FULL_TARGETS düşman tam hasar alır, sonrakiler
-## EXTRA_DAMAGE_MULT katı. Sarsma / sersemletme herkese uygulanır; çarpışma hasarı yalnız tam hasar alan düşmanlar arasında.
 const FULL_TARGETS := 4
 const EXTRA_DAMAGE_MULT := 0.35
 
@@ -20,7 +12,6 @@ func hit_extra(t: Node, _dmg: float, is_primary: bool, proj: Node2D) -> void:
 		return
 	if not roll_pity("seis", maxf(f("seis_chance"), f("seis_chance_final")), n("seis_pity")):
 		return
-	## Merkez isabet anında sabitlenir: Çift Nabız'ın ikinci dalgası da aynı noktada (hedef ölüp kaybolsa / savrulsa bile).
 	var at: Vector2 = (t as Node2D).global_position
 	var pulses: int = maxi(1, n("seis_pulses", 1))
 	for i in range(pulses):
@@ -55,7 +46,6 @@ func _pulse(at: Vector2) -> void:
 			el(e, "stun", {"dur": f("seis_knockdown")})
 	if f("seis_collide") <= 0.0:
 		return
-	## Savrulan düşmanın düşeceği noktada başka bir düşman varsa ikisi de çarpışma hasarı alır (düşman başına bir kez).
 	var struck: Dictionary = {}
 	for id in landing:
 		var rec: Array = landing[id]

@@ -1,34 +1,22 @@
 extends Control
 
-## Sandık açılış animasyonu - ödül ekranında (normal + elit: chest_menu.gd; efsun elit sandığı: enchant_screen.gd intro_chest). Kartlar burst
-## anında sandığın ağzından fırlar (reward_reveal.gd). Kullanıcı isteği (2026-09-25): "sandık açarken daha iyi ve ödüllendirici heyecan
-## uyandırıcı sandık açma animasyonu".
-## 2026-11-11 (madde 557): sandık çizimi artık kullanıcının yeni 32x32 çizimi (chest_art.gd; kare 0 kapalı, kare 1 açık) - sallanma ve
-## kapak patlaması KODDAN: kısa bekleme -> sallanma (yatay +-1 sanat px) -> kapak patlar (kare 1 + ekran flaşı + sarsıntı + ses) -> açık
-## bekleme. Ödül ışığının rengi (ekran flaşı) çıkacak eşyanın nadirliği (tier 1-4) - kart görünmeden önce ipucu; ışık sütunu kalktı.
-## Tıklama / herhangi bir tuş animasyonu atlar (çok oyunculuda 25 sn'lik sandık süresi zaten işliyor).
-## Oyun duraklatılmışken çalışır: süreyi kendi _process'i sayar (sahibi PROCESS_MODE_ALWAYS bir CanvasLayer).
 
-signal burst ## kapağın açıldığı an (BURST_FRAME adımı) - sahibi ödülü hazırlamaya başlayabilir
-signal finished ## animasyon (ya da atlama) bitti
+signal burst
+signal finished
 
 const ChestArt := preload("res://scripts/chest_art.gd")
-const FRAME := ChestArt.FRAME_PX ## doku px
-## Kutu 384 px (yerleşim aynı), sandık 1 doku px = TEXEL_SCALE ekran px (tam kat) ile kutunun içinde; tabanı kutunun %87,5'inde.
+const FRAME := ChestArt.FRAME_PX
 const BOX := 384.0
 const TEXEL_SCALE := 8
 const BASE_FRAC := 84.0 / 96.0
-const BURST_FRAME := 8 ## zaman çizelgesinde kapağın patladığı adım (bu adımdan itibaren AÇIK kare)
-const HOLD_AFTER := 0.3 ## açık beklemede ne kadar kalınır (finished'dan önce)
-## [adım, süre sn]: 0-3 kapalı bekleme (0,46), 4-7 sallanma (0,52), 8 kapak patlar + açık (0,55) -> ~1,5 sn, + HOLD_AFTER.
+const BURST_FRAME := 8
+const HOLD_AFTER := 0.3
 const TIMELINE := [
 	[0, 0.18], [1, 0.12], [2, 0.08], [3, 0.08],
 	[4, 0.14], [5, 0.12], [6, 0.12], [7, 0.14],
 	[8, 0.55],
 ]
-## Sallanma adımlarının yatay kayması (sanat px; çizimde sallanma karesi yok).
 const SHAKE := {4: -1.0, 5: 1.0, 6: -1.0, 7: 1.0}
-## Ekran flaşının rengi (nadirlik tier 1-4).
 const LIGHT_COLORS := [Color("#e6ebf2"), Color("#9cc4ff"), Color("#dcb0ff"), Color("#ffc65a")]
 const ELITE_LIGHT := Color("#c77dff")
 
@@ -43,22 +31,17 @@ var _elite: bool = false
 var _tier: int = 1
 var _rect: TextureRect = null
 var _atlas: AtlasTexture = null
-var _home: Vector2 = Vector2.ZERO ## sandık dikdörtgeninin dinlenme konumu (sallanma/sarsıntı buna göre)
+var _home: Vector2 = Vector2.ZERO
 var _step: int = -1
 var _t: float = 0.0
 var _last_us: int = 0
 var _hold_left: float = -1.0
 var _burst_sent: bool = false
 var _done: bool = false
-## Oyuncu animasyonu atladı (tıklama/tuş): sahibi (chest_menu.gd) altın patlamasını bekletmeden kartı hemen gösterir.
 var skipped: bool = false
-## Ödül çınlaması (Reward.wav / elitte Magic Seal) kapak patlayınca çalar. Kartı sonradan çıkaran sahip (chest_menu.gd: altın önce, eşya
-## sonra) bunu false yapar ve çınlamayı kart ekrana inip oturunca kendisi çalar (play_reward_chime) - ses karta denk gelsin.
 var chime_on_burst: bool = true
 
 
-## elite=false: reward_tier (1-4) ekran flaşının rengini seçer. kademe_band (0-5, chest_menu _chest_tier) artık sandığın görünüşünü
-## DEĞİŞTİRMEZ (tek sıradan sandık çizimi var, madde 557); imza çağıranlar için aynı kaldı.
 func setup(elite: bool, reward_tier: int = 1, _kademe_band: int = 0) -> void:
 	_elite = elite
 	_tier = clampi(reward_tier, 1, 4)
@@ -92,7 +75,6 @@ func _build_chest_rect(sz: Vector2, pos: Vector2) -> void:
 	add_child(_rect)
 
 
-## Zaman çizelgesindeki adımın görüntüsü: BURST_FRAME'den itibaren AÇIK kare, öncesi KAPALI (+ sallanma adımlarında yatay kayma).
 func _show_step(step_id: int) -> void:
 	var f: int = ChestArt.FRAME_OPEN if step_id >= BURST_FRAME else ChestArt.FRAME_CLOSED
 	_atlas.region = Rect2(f * FRAME, 0, FRAME, FRAME)
@@ -114,9 +96,6 @@ func _advance(step: int) -> void:
 		_on_burst()
 
 
-## Süre GERÇEK saatle sayılır (motorun delta'sıyla değil): oyun duraklatılmışken ölçümde delta gerçek zamanın ~%60'ında
-## kaldı (patlama 0,98 sn yerine 1,67 sn'de geldi). Kare düşse bile biriken süre kadar adım atlanır; patlama anı yine
-## _advance içinde tetiklenir.
 func _process(_delta: float) -> void:
 	if _done:
 		return
@@ -148,7 +127,6 @@ func skip() -> void:
 func _input(event: InputEvent) -> void:
 	if _done or _hold_left >= 0.0 or not is_visible_in_tree():
 		return
-	## Kumanda düğmesi de atlatır (denetim 547: yalnız fare/klavye vardı); çubuk hareketi atlatmaz.
 	var pressed: bool = (event is InputEventMouseButton and event.pressed) or (event is InputEventKey and event.pressed and not event.echo) \
 			or (event is InputEventJoypadButton and event.pressed)
 	if pressed:
@@ -164,7 +142,6 @@ func _on_burst() -> void:
 	if chime_on_burst:
 		play_reward_chime(get_tree(), _tier, _elite)
 	_flash_screen()
-	## Sarsıntı: 3 kısa itme (sprite, kutunun kendisi değil - yerleşim bozulmasın); dinlenme konumuna (_home) göre.
 	var tw := create_tween()
 	for off: Vector2 in [Vector2(-6, 3), Vector2(5, -3), Vector2(-3, 2), Vector2.ZERO]:
 		tw.tween_property(_rect, "position", _home + off, 0.035)
@@ -174,7 +151,6 @@ func _on_burst() -> void:
 	burst.emit()
 
 
-## Tüm ekranı kısa süre sandığın ışık renginde aydınlatır (CanvasLayer'ın en üstünde, tıklamayı engellemez).
 func _flash_screen() -> void:
 	var layer: Node = get_parent()
 	while layer != null and not (layer is CanvasLayer):
@@ -191,7 +167,6 @@ func _flash_screen() -> void:
 	tw.tween_callback(flash.queue_free)
 
 
-## Ödül çınlaması: elitte mühür sesi, aksi halde nadirlik arttıkça biraz daha tiz ve güçlü. Kart çıkış anında (chest_menu.gd) da bu çağrılır.
 static func play_reward_chime(tree: SceneTree, reward_tier: int, elite: bool) -> void:
 	if elite:
 		_play_on_root(tree, SFX_ELITE, -7.0, 1.0)
@@ -204,7 +179,6 @@ func _play(stream: AudioStream, volume_db: float, pitch: float) -> void:
 	_play_on_root(get_tree(), stream, volume_db, pitch)
 
 
-## Ses kökte çalar: sandık görseli kart çıkınca silinir, 2 sn'lik ödül sesi yarıda kesilmesin. Oyun duraklatılmışken de çalsın.
 static func _play_on_root(tree: SceneTree, stream: AudioStream, volume_db: float, pitch: float) -> void:
 	if tree == null:
 		return

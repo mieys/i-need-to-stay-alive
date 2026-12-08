@@ -29,7 +29,7 @@ func _body(src: String, start_marker: String, end_marker: String) -> String:
 ## Onaylanan oylama artık doğrudan _rpc_start_game()'e DEĞİL odaya dönüşe gitmeli.
 func test_approved_vote_returns_everyone_to_the_lobby() -> void:
 	var src: String = FileAccess.get_file_as_string("res://scripts/network_manager.gd")
-	var result_fn: String = _body(src, "func _rpc_broadcast_restart_vote_result(", "## true iken lobby_menu.gd")
+	var result_fn: String = _body(src, "func _rpc_broadcast_restart_vote_result(", "var restart_returned_to_lobby")
 	assert(result_fn.contains("_return_to_lobby_for_restart()"), "Onaylanan oylama odaya dönüşü tetiklemeli")
 	assert(not result_fn.contains("_rpc_start_game"), "Onaylanan oylama aynı oyunu doğrudan yeniden başlatmamalı")
 	var return_fn: String = _body(src, "func _return_to_lobby_for_restart()", "func update_restart_vote_timer")

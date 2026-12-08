@@ -14,6 +14,8 @@ var _gm: Node
 var _samples: Array = [] ## [t, boss_hp, boss_shield, n_limbs, n_acid, px, py, player_pool]
 var _limb_log: Array = [] ## [t, {net_id: [x, y, pose, kind, health]}]
 var _events: Array = []
+var _clips: Array = []
+var _open_clips: Dictionary = {}
 var _stress: bool = OS.get_environment("MP_STRESS") == "1" ## 1: iki oyuncu da uzuvlara doğrudan hasar basar (parçalanma/geri dönüş/boss ölümü senkronu)
 
 
@@ -147,6 +149,7 @@ func _run() -> void:
 			Input.action_press(acts[phase])
 		if bool(_gm.call("is_position_blocked_by_walls", player.global_position)):
 			wall_ever = true
+		_track_clips(el)
 		if el >= next_sample:
 			next_sample = el + 0.25
 			var b: Node2D = _boss()
@@ -162,11 +165,33 @@ func _run() -> void:
 	for a2 in ["move_right", "move_left", "move_down", "move_up"]:
 		Input.action_release(a2)
 	var out := FileAccess.open(_dir.path_join(_role + ".json"), FileAccess.WRITE)
-	out.store_string(JSON.stringify({"role": _role, "samples": _samples, "limbs": _limb_log, "events": _events, "wall_ever": wall_ever}))
+	out.store_string(JSON.stringify({"role": _role, "samples": _samples, "limbs": _limb_log, "events": _events, "clips": _clips, "wall_ever": wall_ever}))
 	out.close()
 	_log("bitti: %d örnek, %d uzuv kaydı, %d olay, duvara girdi=%s" % [_samples.size(), _limb_log.size(), _events.size(), wall_ever])
 	await _wait(2.0)
 	quit()
+
+
+func _track_clips(el: float) -> void:
+	var seen: Dictionary = {}
+	for l in _limbs():
+		var spr: Sprite2D = l.get("frame_sprite") as Sprite2D
+		var pose: int = int(l.get("_pose_override"))
+		if spr == null or spr.texture == null or pose == 0:
+			continue
+		var key: String = "%d:%d" % [int(l.get_meta("network_enemy_id", 0)), pose]
+		seen[key] = true
+		if not _open_clips.has(key):
+			_open_clips[key] = {"id": int(l.get_meta("network_enemy_id", 0)), "pose": pose, "t": snappedf(el, 0.01), "tex": spr.texture.resource_path.get_file(), "rows": {}, "cols": {}, "vis": spr.is_visible_in_tree()}
+		var c: Dictionary = _open_clips[key]
+		c["end"] = snappedf(el, 0.01)
+		c["last_row"] = spr.frame / maxi(spr.hframes, 1)
+		c["rows"][str(spr.frame / maxi(spr.hframes, 1))] = true
+		c["cols"][str(spr.frame % maxi(spr.hframes, 1))] = true
+	for key: String in _open_clips.keys():
+		if not seen.has(key):
+			_clips.append(_open_clips[key])
+			_open_clips.erase(key)
 
 
 func _wait(sec: float) -> void:

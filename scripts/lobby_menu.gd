@@ -1,21 +1,6 @@
 extends Control
-const Loc := preload("res://scripts/localization.gd") ## dil desteği: Loc.t / Loc.pct (madde 446)
+const Loc := preload("res://scripts/localization.gd")
 
-## Çok oyunculu KARAKTER SEÇİMİ. 2026-10-16 (kullanıcı: "oda kurulduktan sonra direk karakter seçim ekranına geçilsin ve o esnada
-## oyuncular bağlansın"): oda kurulunca/katılınca DOĞRUDAN burası açılır (oda lobisi aşaması yok). MASAÜSTÜ yerleşimi artık
-## lobby_select_desktop.gd ("SEÇİM D", koyu kit menu_dark_kit.gd) - bu dosya onu kurar, ağ olaylarını iletir. Aşağıdaki eski
-## yerleşim notu sadece TELEFON yerleşimi (_build_mobile) için geçerli.
-## (eski) 2026-10-11 lobi sistemi (kullanıcı onaylı prototip A): bağlantı /
-## oda kurma / katılma artık oda listesinde (room_browser.gd), toplanma oda lobisinde (room_lobby.gd); burası sadece seçim:
-##   sol  : oda adı + "x / y hazır" + odadaki oyuncular (yüz portresi + seçtiği silah/ruhani ikon + HAZIR/SEÇİYOR rozeti) +
-##          sohbet + HAZIRIM / OYUNU BAŞLAT (host) / LOBİYE DÖN (host) / ODADAN ÇIK
-##   orta : kurdele başlık + karakter kartları (YÜZ portreli, bkz. menu_character_card.gd face) + yetenek bilgi paneli +
-##          başlangıç silahı satırı ("Değiştir" -> 15 silahın açılır ızgarası, menu_weapon_picker.gd)
-##   sağ  : seçili karakterin vitrini (tam boy, idle animasyonlu) + Ruhani Yetenek seçici
-## Hazır olan oyuncunun seçimleri kilitlenir (orta + sağ üstünde yarı saydam kilit; HAZIR DEĞİLİM ile açılır).
-## Host "LOBİYE DÖN" derse herkes oda lobisine döner (NetworkManager.set_lobby_phase). Yeniden başlatma oylaması onaylanınca
-## herkes buraya döner (network_manager.gd _return_to_lobby_for_restart, restart_returned_to_lobby bayrağı).
-## Telefon: kendi tam ekran yerleşimi (_build_mobile).
 
 const SpiritualPickerScript: GDScript = preload("res://scripts/spiritual_picker.gd")
 const RosterScript: GDScript = preload("res://scripts/menu_character_roster.gd")
@@ -24,7 +9,7 @@ const ShowcaseScript: GDScript = preload("res://scripts/menu_character_showcase.
 const WeaponPickerScript: GDScript = preload("res://scripts/menu_weapon_picker.gd")
 const PetPickerScript: GDScript = preload("res://scripts/menu_pet_picker.gd")
 const MobileUIScript := preload("res://scripts/mobile_ui.gd")
-const TeamsScript := preload("res://scripts/pvp/teams.gd") ## 2v2 başlatma kuralı (madde 608)
+const TeamsScript := preload("res://scripts/pvp/teams.gd")
 const LobbyUI := preload("res://scripts/menu_lobby_ui.gd")
 const ChatScript: GDScript = preload("res://scripts/menu_lobby_chat.gd")
 const CharSelectScript: GDScript = preload("res://scripts/character_select.gd")
@@ -32,9 +17,8 @@ const MetaProgressScript: GDScript = preload("res://scripts/meta_progress.gd")
 const RandomCharacter := preload("res://scripts/random_character.gd")
 const DesktopScript: GDScript = preload("res://scripts/lobby_select_desktop.gd")
 const HearthBg := preload("res://scripts/menu_hearth_bg.gd")
-const WorldMapScript: GDScript = preload("res://scripts/world_map_screen.gd") ## dünya haritası seçim ekranı (madde 606)
+const WorldMapScript: GDScript = preload("res://scripts/world_map_screen.gd")
 
-## Telefon kart ızgarası: yan yana 3 (kullanıcı isteği 2026-10-03 "karakterler 3 sıralı olsun").
 const M_COLUMNS := 3
 const M_TOPBAR_FRAC := 0.11
 const M_LEFT_FRAC := 0.32
@@ -47,14 +31,14 @@ var player_list_container: VBoxContainer
 var start_game_btn: Button
 var ready_btn: Button
 var close_room_btn: Button
-var _desk: Control = null ## masaüstü SEÇİM D ekranı (telefonda null)
+var _desk: Control = null
 
 var roster: GridContainer
 var details: PanelContainer
 var showcase: PanelContainer
 
 var selected_char_id: int = 1
-var _viewing_locked: bool = false ## şu an kilitli bir karaktere bakılıyor (hazır/başlat kapalı)
+var _viewing_locked: bool = false
 
 var _mobile: bool = false
 var _sz: Dictionary = {}
@@ -62,7 +46,6 @@ var _fs_body: int = MenuKit.FS_BODY
 var _fs_small: int = MenuKit.FS_SMALL
 var _ctl_h: float = 48.0
 var _portrait_k: int = 1
-## Hazırken seçim kilidi (orta + sağ alanın üstünde).
 var _lock: Control = null
 var _leaving: bool = false
 
@@ -70,7 +53,6 @@ var _leaving: bool = false
 func _ready() -> void:
 	theme = MenuKit.theme()
 	_mobile = MobileUIScript.enabled
-	## Arka plan ana menüyle aynı "Ocak Başı" sahnesi (2026-10-16); masaüstünde koyu kite uysun diye kısılır.
 	HearthBg.add_to(self, 0.0 if _mobile else HearthBg.DIM_DESKTOP)
 	_sz = LobbyUI.sizes(_mobile)
 	_fs_body = int(_sz["fs_body"])
@@ -80,8 +62,6 @@ func _ready() -> void:
 	if LobbyUI.leave_if_disconnected(self):
 		_leaving = true
 		return
-	## 2026-10-19 (madde 279): telefonda da SEÇİM D ekranı (lobby_select_desktop.gd) kurulur - o kendi telefon yerleşimini seçer
-	## (_build_phone, prototip S = B). Aşağıdaki eski bej telefon kurucusu (_build_mobile) artık çağrılmıyor.
 	_build_desktop()
 
 	NetworkManager.lobby_updated.connect(_update_lobby_ui)
@@ -91,17 +71,15 @@ func _ready() -> void:
 	NetworkManager.world_map_votes_changed.connect(_on_world_map_votes_changed)
 	NetworkManager.world_map_vote_resolved.connect(_on_world_map_vote_resolved)
 	NetworkManager.world_map_vote_finished.connect(_on_world_map_vote_finished)
-	if NetworkManager.world_map_open and not NetworkManager.is_host: ## host haritayı açıkken odaya girildi
+	if NetworkManager.world_map_open and not NetworkManager.is_host:
 		_open_world_map.call_deferred(true, NetworkManager.world_map_pick)
 
 	selected_char_id = NetworkManager.local_char_id if Characters.DEFS.has(NetworkManager.local_char_id) \
 			and MetaProgressScript.is_unlocked(MetaProgressScript.CHAR, NetworkManager.local_char_id) else 1
-	if NetworkManager.local_char_id < 0: ## henüz oyuna girmemiş rastgele seçim (oyun başlayınca gerçek kimliğe döner)
+	if NetworkManager.local_char_id < 0:
 		selected_char_id = RandomCharacter.ID
 	_on_character_pressed(selected_char_id)
 	_update_lobby_ui()
-	## Yeniden başlatma onaylandıysa (bkz. network_manager.gd _return_to_lobby_for_restart) herkes
-	## buraya döner: karakter seçimi yeniden yapılır, hazır olunur, host oyunu başlatır.
 	if NetworkManager.restart_returned_to_lobby:
 		NetworkManager.restart_returned_to_lobby = false
 		_set_status("Yeniden başlatma onaylandı: karakterini yeniden seç ve hazır ol, host oyunu başlatsın.")
@@ -119,7 +97,6 @@ func _place(c: Control, pos: Vector2, sz: Vector2) -> void:
 
 
 func _build_desktop() -> void:
-	## Ekran lobby_select_desktop.gd'de kurulur (arka plan _ready'de, menu_hearth_bg.gd).
 	_desk = DesktopScript.new()
 	add_child(_desk)
 	_desk.call("build")
@@ -129,10 +106,6 @@ func _build_desktop() -> void:
 	_desk.connect("leave_pressed", _on_close_room_pressed)
 
 
-## ------------------------------------------------------------------ telefon
-## TAM EKRAN + her telefona uyumlu (character_select.gd _build_mobile ile AYNI dil): üst şerit (Geri + başlık) + kenardan
-## kenara üç panel, oransal genişlik: sol oda paneli (kaydırılabilir - oyuncular/sohbet), orta karakter kartları (3 sütun),
-## sağ ruhani yetenek + başlangıç silahı. Güvenli kenar payına uyar.
 func _build_mobile() -> void:
 	var view: Vector2 = get_viewport().get_visible_rect().size
 	var safe: Rect2 = MobileUIScript.safe_margins(get_viewport())
@@ -202,8 +175,6 @@ func _build_mobile() -> void:
 	_build_lock(Rect2(x0 + left_w, body_y, x1 - x0 - left_w, body_h))
 
 
-## ------------------------------------------------------------------ sol: oda paneli
-## Masaüstü + telefon ortak (boyutlar _fs_body/_fs_small/_ctl_h). Yerleştirmeyi çağıran yapar.
 func _build_lobby_panel() -> PanelContainer:
 	var panel := MenuKit.make_panel("panel_tight")
 	panel.name = "LeftPanel"
@@ -211,7 +182,6 @@ func _build_lobby_panel() -> PanelContainer:
 	var v := VBoxContainer.new()
 	v.add_theme_constant_override("separation", 14 if _mobile else 10)
 	if _mobile:
-		## Telefonda büyük satırlar panele sığmaz - parmakla kaydırılır.
 		var scroll := ScrollContainer.new()
 		scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 		panel.add_child(scroll)
@@ -234,7 +204,6 @@ func _build_lobby_panel() -> PanelContainer:
 	v.add_child(MenuKit.make_section_header("Oyuncular", _fs_body))
 	var players_box := MenuKit.make_panel("inset")
 	players_box.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	## En az 3 oyuncu satırı görünsün (telefonda kaydırma kabında EXPAND_FILL büyümez).
 	players_box.custom_minimum_size = Vector2(0, 340.0 if _mobile else 260.0)
 	v.add_child(players_box)
 	var player_scroll := ScrollContainer.new()
@@ -262,7 +231,6 @@ func _build_lobby_panel() -> PanelContainer:
 	return panel
 
 
-## Hazırken seçim kilidi: orta + sağ alanın üstünde fareyi yutan yarı saydam katman.
 func _build_lock(r: Rect2) -> void:
 	_lock = ColorRect.new()
 	(_lock as ColorRect).color = Color(0.1, 0.06, 0.03, 0.35)
@@ -280,7 +248,6 @@ func _build_lock(r: Rect2) -> void:
 
 func _on_character_pressed(char_id: int) -> void:
 	selected_char_id = char_id
-	## Kilitli karakter (Ruh Mağazası, bkz. meta_progress.gd) incelenebilir ama SEÇİLMEZ: ağa gönderilmez, hazır/başlat düğmeleri kapanır.
 	var rnd: bool = RandomCharacter.is_random(char_id)
 	_viewing_locked = not rnd and not MetaProgressScript.is_unlocked(MetaProgressScript.CHAR, char_id)
 	if roster:
@@ -301,20 +268,16 @@ func _local_ready() -> bool:
 	return bool(NetworkManager.lobby_players.get(my_id, {}).get("is_ready", false))
 
 
-## DÜNYA HARİTASI (madde 606 + OYLAMA madde 620): host OYUNU BAŞLAT'a basınca dünya haritası ekranı herkeste açılır. Odada 2+ oyuncu varsa
-## harita OYLA seçilir (NetworkManager.host_begin_world_map_vote; oy = haritaya tıklamak, süre dolunca / herkes oy verince kazanan belli olur,
-## birkaç sn gösterilir, host oyunu başlatır: world_map_vote_finished -> _on_world_map_chosen). Tek kişilik odada eski akış: host seçer + YOLA ÇIK.
 var _world_map: Control = null
 
 
 func _on_start_game_pressed() -> void:
 	if not NetworkManager.is_host or not NetworkManager.all_players_ready() or _world_map != null:
 		return
-	var team_block: String = TeamsScript.lobby_start_block() ## 2v2: iki takımda da oyuncu olmalı (madde 608)
+	var team_block: String = TeamsScript.lobby_start_block()
 	if team_block != "":
 		_set_status(team_block)
 		return
-	## Geçici zorunlu harita (map_profiles.gd FORCED_MAP): dünya haritası / oylama açılmaz, host doğrudan başlatır.
 	var forced: String = preload("res://scripts/map_profiles.gd").forced_map()
 	if forced != "":
 		_on_world_map_chosen(forced)
@@ -332,20 +295,18 @@ func _open_world_map(vote: bool, map_id: String) -> void:
 	_world_map.set("voting", vote)
 	_world_map.set("initial_map", map_id)
 	if vote:
-		_world_map.set("can_cancel", NetworkManager.is_host) ## oylamayı yalnız host iptal eder
+		_world_map.set("can_cancel", NetworkManager.is_host)
 		_world_map.connect("voted", NetworkManager.cast_world_map_vote)
-	## Oylamada `chosen` yalnız host'un TEST HARİTASI düğmesinden gelir (madde 731: oylamayı atlar, herkes test haritasına); istemcide düğme yok.
 	_world_map.connect("chosen", _on_world_map_chosen)
 	_world_map.connect("cancelled", _close_world_map.bind(true))
 	add_child(_world_map)
 	UISound.connect_all_buttons(_world_map)
 	if vote:
-		_on_world_map_votes_changed() ## sonradan açılan ekran (geç giren / yeniden lobiye dönen) mevcut oyları + sonucu hemen göstersin
+		_on_world_map_votes_changed()
 		if NetworkManager.world_map_vote_winner != "":
 			_world_map.call("show_winner", NetworkManager.world_map_vote_winner, NetworkManager.world_map_vote_tie)
 
 
-## oylama ekranına güncel oy listesini ver (NetworkManager.world_map_votes_changed).
 func _on_world_map_votes_changed() -> void:
 	if _world_map == null or not bool(_world_map.get("voting")):
 		return
@@ -353,7 +314,6 @@ func _on_world_map_votes_changed() -> void:
 	_world_map.call("set_votes", NetworkManager.world_map_votes, me, NetworkManager.lobby_players.size())
 
 
-## kazanan belli oldu (herkeste): son döküm + kazanan satırı; ekran birkaç sn açık kalır, sonra host oyunu başlatır.
 func _on_world_map_vote_resolved(map_id: String, tie: bool) -> void:
 	if _world_map == null or not bool(_world_map.get("voting")):
 		return
@@ -361,7 +321,6 @@ func _on_world_map_vote_resolved(map_id: String, tie: bool) -> void:
 	_world_map.call("show_winner", map_id, tie)
 
 
-## yalnız host: kazananın gösterim süresi doldu.
 func _on_world_map_vote_finished(map_id: String) -> void:
 	if _world_map == null:
 		return
@@ -379,12 +338,12 @@ func _close_world_map(broadcast: bool = false) -> void:
 
 func _on_world_map_chosen(map_id: String) -> void:
 	if not NetworkManager.is_host:
-		return ## harita kararı host'un (istemci ekranında YOLA ÇIK / TEST HARİTASI yok)
+		return
 	if not NetworkManager.all_players_ready():
 		_close_world_map(true)
 		_set_status("Herkes hazır değil: harita seçimi kapandı.")
 		return
-	var team_block: String = TeamsScript.lobby_start_block() ## harita seçilirken biri takım değiştirmiş olabilir
+	var team_block: String = TeamsScript.lobby_start_block()
 	if team_block != "":
 		_close_world_map(true)
 		_set_status(team_block)
@@ -393,7 +352,6 @@ func _on_world_map_chosen(map_id: String) -> void:
 	NetworkManager.start_multiplayer_game()
 
 
-## istemci: host dünya haritasını açtı / kapattı. Odada istemci varsa en az iki oyuncu vardır -> ekran hep OYLAMA kipinde açılır.
 func _on_world_map_changed(open: bool, map_id: String) -> void:
 	if NetworkManager.is_host:
 		return
@@ -418,10 +376,9 @@ func _on_close_room_pressed() -> void:
 
 
 func _on_back_pressed() -> void:
-	_on_close_room_pressed() ## oda lobisi yok (2026-10-16): geri = odayı kapat / odadan çık
+	_on_close_room_pressed()
 
 
-## Eski sürümlü bir host oda lobisine dönerse (PHASE_ROOM) eski ekrana geçilir; bu sürüm bu aşamaya hiç geçmez.
 func _on_phase_changed(phase: String) -> void:
 	if phase == NetworkManager.PHASE_ROOM and is_inside_tree():
 		get_tree().change_scene_to_file.call_deferred("res://scenes/room_lobby.tscn")
@@ -455,7 +412,6 @@ func _update_lobby_ui() -> void:
 	start_game_btn.disabled = not NetworkManager.all_players_ready() or _viewing_locked
 	ready_btn.visible = not host
 	var local_ready: bool = _local_ready()
-	## Oda zaten oyundaysa (geç katılım) hazır olmak oyuna girmek demek - düğme bunu söylesin.
 	if NetworkManager.is_join_blocked_by_game():
 		ready_btn.text = "OYUN BAŞLAMIŞ"
 		ready_btn.disabled = true

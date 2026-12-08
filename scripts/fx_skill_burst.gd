@@ -1,16 +1,7 @@
 extends Node2D
 class_name SkillBurstFx
 
-## Uzaktaki oyuncu kuklalarında (RemotePlayer) yetenek anındaki parçacık
-## patlamasını gösterir - player.gd _spawn_burst()'ün YERELDE yaptığı
-## CPUParticles2D efektinin ağ üzerinden tetiklenen eşdeğeri (bkz.
-## network_manager.gd broadcast_player_vfx "skill_burst" -> remote_player.gd
-## _spawn_burst_vfx). Bu sahne dosyası eskiden HİÇ YOKTU - remote_player.gd
-## onu load() ile yüklemeye çalışıp null dönünce .instantiate() çağırıyor,
-## sonra add_child(null) ile host'un motorunu çöktürüyordu (kullanıcı
-## bildirimi: "hostun oyunu kapanıyor bianda").
 
-## Gece ışığının rengi (bkz. night_glow_catalog.gd "cp": "glow_color") - parçacıklarla aynı.
 var glow_color: Color = Color(1.0, 0.9, 0.7)
 
 

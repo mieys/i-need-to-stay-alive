@@ -1,14 +1,9 @@
 extends "res://scripts/enchant_behavior.gd"
 
-## Bumerang Testeresi (Bumerang) - bkz. EnchantDefs "bumerang_testeresi". Bumerang uç noktada (ortak "apex_pause" - uzak
-## kopya da aynı süre durur) saw_dur sn yerinde döner: saw_tick'te bir çevresindekilere hasar (bumerangın kendi duraklama
-## vuruşları kapalı - "pause_hits": false, çift sayılmasın), (Girdap Tutuşu) merkezine çeker. Görsel: saw sayfası (süreli
-## döngü). Final: testere döndüğü her saniye %15 güçlenir; dönüşte değdiği herkese kesin kritik ("hit_on_return" +
-## "return_crit" - boomerang_projectile.gd).
 
 const SHEET_R := 33.0
 
-var _saws: Array = [] ## {proj, t, tick, pos}
+var _saws: Array = []
 
 
 func _on_setup() -> void:

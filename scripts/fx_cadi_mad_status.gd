@@ -1,12 +1,9 @@
 extends AnimatedSprite2D
 
-## Delirmiş yaratığın başının üstünde dönen hipnoz sarmalı + iki baş dönmesi yıldızı (tools/gen_cadi_fx.py "mad_status" -
-## 20x16, 8 kare döngü). Cadı'nın Delilik İksiri (enemy.gd apply_madness) kullanır. Host başlatır, broadcast_enemy_vfx
-## "mad_start"/"mad_stop" ile diğer istemcilere yayınlanır. Korku göstergesiyle (fx_fear_status.gd) aynı yaşam döngüsü.
 
 const CadiMath := preload("res://scripts/cadi_math.gd")
-const TEXEL := 1.212 ## 1 sanat pikseli = bu kadar dünya birimi (ebeveyn ölçeğinden bağımsız tutulur)
-const HEAD_RATIO := 0.45 ## bkz. fx_fear_status.gd
+const TEXEL := 1.212
+const HEAD_RATIO := 0.45
 
 var _timer: float = 0.0
 var _parent_body: Node2D = null

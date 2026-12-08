@@ -1,20 +1,17 @@
 extends Node2D
 
-## İskelet kemiği (madde 368, bkz. enemy_abilities.gd _process_bone; kullanıcı: "K1-K2'ye ... kemik atan iskelet"): düz çizgide dönerek uçan küçük
-## kemik; ilk değdiği oyuncuya iskeletin temas hasarının bir kısmını verir. Orman duvarına, Şovalye kalkanına, Talon çemberine ve satıcı bölgesine
-## çarpınca kırılır. enemy_fireball.gd ile AYNI yapı: yetkili (host/tek oyunculu) örnek hasar verir, istemcideki görsel kopya sadece uçar.
-## Sanat: doku kodla çizilir (bkz. build_image, 14x8 piksel, koyu kontür) - dosya yok, ısınma listesi gerekmez.
 
-const TEXEL := 1.212 ## ateş topu ve diğer yaratık yetenek efektleriyle aynı piksel yoğunluğu
+const TEXEL := 1.212
 const PaladinDome := preload("res://scripts/paladin_dome.gd")
-const KalkanGuard := preload("res://scripts/kalkan_guard.gd") ## Kalkan silahı siper duruşu (madde 685)
+const PembeWall := preload("res://scripts/pembe_wall.gd")
+const KalkanGuard := preload("res://scripts/kalkan_guard.gd")
 const AbilitiesScript := preload("res://scripts/enemy_abilities.gd")
-const ShieldBubbleHit := preload("res://scripts/shield_bubble_hit.gd") ## mana kalkanı baloncuğu (madde 572)
+const ShieldBubbleHit := preload("res://scripts/shield_bubble_hit.gd")
 const ProjectileRangeScript := preload("res://scripts/projectile_range.gd")
 const LIFETIME := 1.8
 const HIT_RADIUS := 6.0
 const WALL_IGNORE_TIME := 0.08
-const SPIN_SPEED := 11.0 ## rad/sn
+const SPIN_SPEED := 11.0
 const POOF_TIME := 0.18
 
 const CREAM := Color8(236, 226, 198)
@@ -35,7 +32,6 @@ var _poof: float = -1.0
 var _sprite: Sprite2D = null
 
 
-## Kemik dokusu: iki ucu çentikli kalın uçlar + ince gövde, krem dolgu, üst gövde satırı parlak, 1 px koyu kontür.
 static func build_image() -> Image:
 	var w: int = 14
 	var h: int = 8
@@ -44,14 +40,14 @@ static func build_image() -> Image:
 		fill.append([])
 		for x in range(w):
 			fill[y].append(0)
-	for x in range(2, 12): ## gövde
+	for x in range(2, 12):
 		fill[3][x] = 2 if x % 2 == 0 else 1
 		fill[4][x] = 1
-	for ex: int in [0, 11]: ## uçlar: 3 geniş, ortasında çentik
+	for ex: int in [0, 11]:
 		for y in range(1, 7):
 			for x in range(ex, ex + 3):
 				if y >= 3 and y <= 4 and x == (ex if ex == 0 else ex + 2):
-					continue ## dış çentik
+					continue
 				fill[y][x] = 1
 	var img := Image.create(w + 2, h + 2, false, Image.FORMAT_RGBA8)
 	img.fill(Color(0, 0, 0, 0))
@@ -109,30 +105,33 @@ func _physics_process(delta: float) -> void:
 	if not ProjectileRangeScript.within(self):
 		queue_free()
 		return
+	var prev_pos: Vector2 = global_position
 	global_position += _dir * _speed * delta
 	rotation += SPIN_SPEED * delta
+	var pw: Node2D = PembeWall.shot_blocker(get_tree(), prev_pos, global_position, HIT_RADIUS, _dir, _life <= delta)
+	if pw != null:
+		PembeWall.absorb_shot(pw, self, damage, authoritative)
+		_break()
+		return
 	if _life >= WALL_IGNORE_TIME and GameManager.is_position_blocked_by_forest(global_position):
 		_break()
 		return
 	if GameManager.merchant_zone_active and global_position.distance_to(GameManager.merchant_zone_pos) <= GameManager.MERCHANT_ZONE_RADIUS:
 		_break()
 		return
-	for p in AbilitiesScript.damageable_players(get_tree()):
+	for p in AbilitiesScript.shot_targets(get_tree()):
 		var pn := p as Node2D
 		if PaladinDome.node_contains(pn, global_position):
 			if authoritative:
-				PaladinDome.absorb_ranged_hit(pn, damage, source) ## kubbe atışı emer: kalkana hasar (madde 542)
+				PaladinDome.absorb_ranged_hit(pn, damage, source)
 			_break()
 			return
-		KalkanGuard.guard_shot(pn, self) ## Kalkan silahı siper duruşu: önden gelen atışın hasarı %30 azalır, atış durmaz (madde 705)
-		## Talon "Kalkan Çemberi" evrimi: salvo çemberine değen yaratık atışı söner (ateş topuyla aynı kural).
+		KalkanGuard.guard_shot(pn, self)
 		if pn.has_method("get_talon_ward_radius"):
 			var ward_r: float = float(pn.call("get_talon_ward_radius"))
 			if ward_r > 0.0 and global_position.distance_to(pn.global_position) <= ward_r:
 				_break()
 				return
-		## Mana kalkanı baloncuğu (madde 572): kalkanı olan oyuncuya atış gövdeye değil baloncuğun DIŞ kenarına çarpar;
-		## efekt her makinede kendi kopyasıyla (shield_bubble_hit.gd), hasar yalnız yetkili kopyadan.
 		if ShieldBubbleHit.touches(pn, global_position, HIT_RADIUS):
 			ShieldBubbleHit.impact(pn, global_position)
 			if authoritative:
@@ -146,7 +145,6 @@ func _physics_process(delta: float) -> void:
 			return
 
 
-## Kırılma: kemik kaybolur, 5 krem kırıntı dışa saçılıp söner.
 func _break() -> void:
 	_poof = 0.0
 	if _sprite:

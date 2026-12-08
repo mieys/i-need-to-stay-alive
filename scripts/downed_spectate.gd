@@ -1,33 +1,21 @@
 extends CanvasLayer
 
-## YERE DÜŞEN OYUNCU DA ARKADAŞLARINI İZLER (2026-10-19, kullanıcı: "yere düşen dostlar diğer oyuncuları izleyemiyor sadece
-## ölünce izleyebiliyorlar"). İzleyici kamerası (main.gd _begin_spectate_mode) sadece KALICI ölüm ekranında açılıyordu; yerde yatan
-## oyuncunun (player.gd is_downed) kamerası cesedine kilitli kalıyordu. Burada yerdeyken, hayatta/yerde olan en az bir arkadaş
-## varsa alt ortada küçük bir şerit çıkar: "<  Ad  >" (masaüstünde ok tuşları da çalışır; A/D çalışmaz - panikle basılan
-## hareket tuşları kamerayı cesetten koparmasın). Sıra: Kendin -> arkadaş 1 -> arkadaş 2 -> ... -> Kendin.
-##
-## Kamera: oyuncunun kendi Camera2D'si (player.death_camera, Player'ın çocuğu) izleme sürerken top_level yapılıp arkadaşa kaydırılır;
-## diriltilince önce cesedine kayarak döner, sonra eski yerine (yerel 0,0) takılır. Kalıcı ölümde dokunulmaz: player.gd
-## _detach_death_camera devralır (top_level'ı orada sıfırlanır) ve main.gd'nin ölüm izleyicisi çalışır.
-## Ek RPC YOK: arkadaşların konumu zaten "remote_players" kuklalarında, görüş sisi de tüm oyuncuları kaynak sayıyor
-## (vision_fog.gd _collect_source_positions) - izlenen arkadaşın çevresi görünür.
 
 const MobileUI := preload("res://scripts/mobile_ui.gd")
 const PhysicsInterp := preload("res://scripts/physics_interp.gd")
 const HudTheme := preload("res://scripts/hud_theme.gd")
 
-const LAYER := 55 ## HUD'un (1) ve sohbetin (40) üstünde, modal ekranların (90) altında
-const FS := 32 ## m5x7 2x/4x - keskin
+const LAYER := 55
+const FS := 32
 const FS_HINT := 16
-const FOLLOW_SPEED := 900.0 ## main.gd SPECTATE_CAMERA_FOLLOW_SPEED ile aynı
-const RETURN_SPEED := 1800.0 ## diriltilince cesede dönüş
+const FOLLOW_SPEED := 900.0
+const RETURN_SPEED := 1800.0
 const RELEASE_DIST := 3.0
-## Yetenek paneli (hud.gd DOCK_H 152 x DOCK_UI_SCALE 0,92 + DOCK_BOTTOM_MARGIN 30 = ~170) üstünde kalsın.
 const BOTTOM_OFFSET := 186.0
-const PHONE_TOP := 96.0 ## telefonda alt kenar joystick/yetenek sütunlarıyla dolu: şerit üstte
+const PHONE_TOP := 96.0
 
-var _target: Node2D = null ## null = kendi cesedi
-var _held: bool = false ## oyuncunun kamerası bizde (top_level)
+var _target: Node2D = null
+var _held: bool = false
 var _bar: PanelContainer = null
 var _prev_btn: Button = null
 var _next_btn: Button = null
@@ -35,7 +23,7 @@ var _name_label: Label = null
 var _hint_label: Label = null
 
 
-const UiHideScript := preload("res://scripts/ui_hide.gd") ## F3 arayüzü gizle (madde 612): izleyici şeridi gizlenir, ok tuşları yine çalışır
+const UiHideScript := preload("res://scripts/ui_hide.gd")
 
 
 func _ready() -> void:
@@ -45,7 +33,6 @@ func _ready() -> void:
 	_bar.visible = false
 
 
-## Döngü: indeks -1 = kendin, 0..ally_count-1 = arkadaşlar. direction +1 / -1.
 static func next_index(current: int, ally_count: int, direction: int) -> int:
 	if ally_count <= 0:
 		return -1
@@ -56,7 +43,6 @@ func _process(delta: float) -> void:
 	step(delta)
 
 
-## Bir kare: durumu oku, şeridi göster/gizle, girdiyi işle, kamerayı sür. Testler doğrudan çağırır.
 func step(delta: float) -> void:
 	var p: Node2D = get_tree().get_first_node_in_group("player") as Node2D
 	var cam: Camera2D = null
@@ -69,7 +55,6 @@ func step(delta: float) -> void:
 		_target = null
 		_bar.visible = false
 		if _held:
-			## Diriltildi (ölü değil): cesedine kayarak dön. Kalıcı ölüm / oyuncu yok: kamera player.gd'nin (detach) elinde.
 			if cam != null and cam.get_parent() == p and p.get("is_dead") != true:
 				_glide_back(cam, p, delta)
 			else:
@@ -77,7 +62,6 @@ func step(delta: float) -> void:
 		return
 	var allies: Array = _living_allies()
 	if _target != null and not allies.has(_target):
-		## İzlenen arkadaş kalıcı öldü / ayrıldı: sıradakine geç (ölüm ekranı izleyicisiyle aynı davranış), kimse yoksa kendine dön.
 		_target = null
 		cycle(1, allies)
 	_bar.visible = not allies.is_empty()
@@ -94,12 +78,11 @@ func step(delta: float) -> void:
 	if _target != null:
 		if not _held:
 			_take(cam)
-		cam.global_position = cam.global_position.move_toward(PhysicsInterp.visual_position(_target), FOLLOW_SPEED * delta)
+		CameraMapLimits.spectate_follow(cam, PhysicsInterp.visual_position(_target), FOLLOW_SPEED * delta)
 	elif _held:
 		_glide_back(cam, p, delta)
 
 
-## Sıradaki / önceki hedefe geç (butonlar ve ok tuşları). allies verilmezse canlı liste okunur.
 func cycle(direction: int, allies: Array = []) -> void:
 	if allies.is_empty():
 		allies = _living_allies()
@@ -109,7 +92,6 @@ func cycle(direction: int, allies: Array = []) -> void:
 	_refresh_label()
 
 
-## Hayatta VEYA yerde yatan (kalıcı ölmemiş) arkadaşlar: kukla yere düşünce is_dead false gelir (main.gd state_snapshot "dead").
 func _living_allies() -> Array:
 	var result: Array = []
 	for rp: Node in get_tree().get_nodes_in_group("remote_allies"):
@@ -125,14 +107,13 @@ func is_following() -> bool:
 func _take(cam: Camera2D) -> void:
 	var gp: Vector2 = cam.global_position
 	cam.top_level = true
-	## Oyuncunun kamerası fizik interpolasyonunda (physics_interp.gd); _process'te sürülen top_level kamera titrerdi.
 	cam.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
 	cam.global_position = gp
 	_held = true
 
 
 func _glide_back(cam: Camera2D, p: Node2D, delta: float) -> void:
-	cam.global_position = cam.global_position.move_toward(p.global_position, RETURN_SPEED * delta)
+	CameraMapLimits.spectate_follow(cam, p.global_position, RETURN_SPEED * delta)
 	if cam.global_position.distance_to(p.global_position) <= RELEASE_DIST:
 		_release(cam)
 
@@ -165,7 +146,7 @@ func _build() -> void:
 	add_child(root)
 
 	_bar = PanelContainer.new()
-	_bar.mouse_filter = Control.MOUSE_FILTER_STOP ## şeride tıklamak oyuna gitmesin
+	_bar.mouse_filter = Control.MOUSE_FILTER_STOP
 	_bar.add_theme_stylebox_override("panel", UIKit.panel_style("hud_plaque"))
 	_bar.anchor_left = 0.5
 	_bar.anchor_right = 0.5

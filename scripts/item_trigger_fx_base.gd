@@ -1,19 +1,11 @@
 extends Node2D
 
-## TETİKLENEN EŞYA efektleri (madde 742, prototip tools/proto_20261116/esya_tetik/) - ortak piksel çizim tabanı.
-## Sahne karaktere çocuk olarak eklenir (player.gd _item_fx -> _play_and_broadcast_skill_fx; uzak oyuncuda RemotePlayer'a), ama
-## top_level: çizim koordinatı = DÜNYA koordinatı, karakterin konumu her karede okunur. Her şey sahibinin KARAKTER PİKSELİNDE
-## (sprite'ın küresel ölçeği; Talon 0,903 dünya birimi) dünya ızgarasına oturur: dolu kütleler 5 tonlu rampa + 1 px koyu kontur,
-## ışık/hale düz alfa bantları. Dither / titreşim / saçılan tek piksel YOK (kalıcı kural).
-## Katmanlar: ÜST (bu düğüm, karakterin önü) + ARKA (mutlak z 0: haritanın üstü, oyuncu/yaratıkların altı - halkaların arka yarısı,
-## başın arkasındaki güneş). Can/kalkan çubuğu başın üstünde (-31..-24): baş üstü efektler -34'ün üstünde durur.
 
 const N4: Array[Vector2i] = [Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, 1), Vector2i(0, -1)]
 const TOP := 0
 const BACK := 1
-const REF_PX := 0.903 ## konumlar Talon'un karakter pikseline göre yazıldı; başka boydaki karakterde orantılanır
+const REF_PX := 0.903
 
-## Rampalar: [kontur, koyu, orta, açık, parlak, krem]
 const GOLD: Array[Color] = [Color8(78, 40, 18), Color8(176, 96, 30), Color8(234, 150, 44), Color8(252, 204, 86), Color8(255, 238, 160), Color8(255, 250, 226)]
 const NIGHT: Array[Color] = [Color8(22, 18, 50), Color8(50, 46, 112), Color8(84, 86, 172), Color8(138, 148, 222), Color8(198, 210, 250), Color8(240, 244, 255)]
 const BLUE: Array[Color] = [Color8(14, 34, 70), Color8(34, 82, 150), Color8(62, 138, 214), Color8(118, 194, 246), Color8(194, 234, 255), Color8(240, 250, 255)]
@@ -25,8 +17,8 @@ const DUST: Array[Color] = [Color8(70, 58, 44), Color8(132, 116, 92), Color8(176
 var PX: float = REF_PX
 var FEET := Vector2(0, 11)
 var CHEST := Vector2(0, -1)
-var HEAD := Vector2(0, -14)       ## başın üstü
-var OVER := Vector2(0, -42)       ## can çubuğunun üstü
+var HEAD := Vector2(0, -14)
+var OVER := Vector2(0, -42)
 
 var owner_node: Node2D = null
 var _sc: float = 1.0
@@ -54,7 +46,6 @@ func _ready() -> void:
 	_setup()
 
 
-## Karakter pikseli = gövde sprite'ının küresel ölçeği (Player / RemotePlayer kökü 0,5 dahil); konumlar onunla orantılanır.
 func _measure_owner() -> void:
 	if owner_node == null or not is_instance_valid(owner_node):
 		return
@@ -70,7 +61,6 @@ func _measure_owner() -> void:
 	OVER = Vector2(0, minf(-42.0, -42.0 * _sc))
 
 
-## Talon'a göre yazılmış dünya ofsetini sahibinin boyuna orantılar.
 func _w(v: Vector2) -> Vector2:
 	return v * _sc
 
@@ -80,9 +70,6 @@ func _follow() -> void:
 		_o = owner_node.global_position
 
 
-## Gece ışığı (madde 744): düğüm top_level + dünya orijininde durduğu için katalogdan takılan ışık (night_glow_catalog.gd) kendi
-## konumunda (0,0) yanıyordu. Sıfır boylu çizgi = karakterin göğsünde nokta ışık (atmosphere_overlay _push_segment, tek leke);
-## ömrün son GLOW_FADE sn'sinde söner (efekt de çizimiyle söner, ışık bir anda kopmasın).
 const GLOW_FADE := 0.4
 
 func get_glow_segment() -> Array:
@@ -109,7 +96,6 @@ func _draw() -> void:
 	_render(TOP, self)
 
 
-## Alt sınıflar doldurur.
 func _setup() -> void:
 	pass
 
@@ -122,7 +108,6 @@ func _render(_layer: int, _ci: CanvasItem) -> void:
 	pass
 
 
-# ---------------------------------------------------------------- yumuşatma
 static func _sstep(x: float) -> float:
 	x = clampf(x, 0.0, 1.0)
 	return x * x * (3.0 - 2.0 * x)
@@ -142,7 +127,6 @@ static func _k(t: float, a: float, b: float) -> float:
 	return clampf((t - a) / maxf(b - a, 0.0001), 0.0, 1.0)
 
 
-## Saydamlık 4 düz basamak (dither yok).
 static func _band(a: float) -> float:
 	if a > 0.85:
 		return 1.0
@@ -158,7 +142,6 @@ static func _bez(a: Vector2, c: Vector2, b: Vector2, t: float) -> Vector2:
 	return a * u * u + c * 2.0 * u * t + b * t * t
 
 
-# ---------------------------------------------------------------- hücre toplama (rampalı kütle)
 func _put(c: Vector2i, tone: int) -> void:
 	if tone > int(_cells.get(c, 0)):
 		_cells[c] = tone
@@ -168,7 +151,6 @@ func _cellv(p: Vector2) -> Vector2i:
 	return Vector2i(floori(p.x / PX), floori(p.y / PX))
 
 
-## Gölgeli dolu disk (r sanat pikseli); ışık sol üstten.
 func _disc(center: Vector2, r: float, tone_base: int = 2, hi: bool = true) -> void:
 	var cc: Vector2 = center / PX
 	if r < 0.8:
@@ -190,7 +172,6 @@ func _disc(center: Vector2, r: float, tone_base: int = 2, hi: bool = true) -> vo
 			_put(Vector2i(x, y), clampi(tone, 1, 5))
 
 
-## Uçları yuvarlak, kalınlığı ra -> rb incelen kapsül; üst yüzü açık ton.
 func _seg(a: Vector2, b: Vector2, ra: float, rb: float, tone_base: int = 2) -> void:
 	var aa: Vector2 = a / PX
 	var bb: Vector2 = b / PX
@@ -221,7 +202,6 @@ func _seg(a: Vector2, b: Vector2, ra: float, rb: float, tone_base: int = 2) -> v
 			_put(Vector2i(x, y), clampi(tone, 1, 5))
 
 
-## Çokgen (dünya noktaları) dolgusu; shade: üst üçte bir açık, alt üçte bir koyu.
 func _poly(pts: PackedVector2Array, tone_base: int = 2, shade: bool = true) -> void:
 	if pts.size() < 3:
 		return
@@ -249,7 +229,6 @@ func _poly(pts: PackedVector2Array, tone_base: int = 2, shade: bool = true) -> v
 			_put(Vector2i(x, y), clampi(tone, 1, 5))
 
 
-## Toplanan hücreler: önce 1 px kontur (4 komşu), sonra dolgular; alfa düz.
 func _flush(ci: CanvasItem, ramp: Array[Color], alpha: float = 1.0, outline: bool = true) -> void:
 	if _cells.is_empty():
 		return
@@ -270,8 +249,6 @@ func _flush(ci: CanvasItem, ramp: Array[Color], alpha: float = 1.0, outline: boo
 	_cells.clear()
 
 
-## Işık kütlesi: kenardan içe ton artar (kenar orta, içeri açık / parlak / krem), kontur koyu-orta yarı saydam;
-## inner_mul: 2+ hücre içerinin alfa çarpanı (büyük kalkan dolgusunun ortası daha saydam - baloncuk gibi).
 func _flush_glow(ci: CanvasItem, ramp: Array[Color], alpha: float = 1.0, edge_alpha: float = 0.6, inner_mul: float = 1.0) -> void:
 	if _cells.is_empty():
 		return
@@ -306,9 +283,6 @@ func _cell(ci: CanvasItem, c: Vector2i, col: Color, alpha: float) -> void:
 	ci.draw_rect(Rect2(Vector2(c) * PX, Vector2(PX, PX)), col)
 
 
-# ---------------------------------------------------------------- doğrudan çizimler (ışık / halka / pırıltı)
-## Halka (r sanat pikseli, squash < 1 = yerde elips); kalınlık thick hücre; parametrik örnekleme (büyük halkada da ucuz).
-## [a0, a1] açı aralığı (radyan, 0 = sağ, PI/2 = aşağı).
 func _ring(ci: CanvasItem, center: Vector2, r: float, col: Color, alpha: float, squash: float = 1.0, thick: int = 1,
 		a0: float = 0.0, a1: float = TAU) -> void:
 	if alpha <= 0.0 or r < 0.6:
@@ -329,7 +303,6 @@ func _ring(ci: CanvasItem, center: Vector2, r: float, col: Color, alpha: float, 
 			_cell(ci, c, col, alpha)
 
 
-## Yerde duran halkanın üst yarısı ARKA katmanda (karakterin arkası), alt yarısı ÜST katmanda.
 func _ring_half(ci: CanvasItem, center: Vector2, r: float, col: Color, alpha: float, squash: float, back: bool, thick: int = 1) -> void:
 	if back:
 		_ring(ci, center, r, col, alpha, squash, thick, PI, TAU)
@@ -337,7 +310,6 @@ func _ring_half(ci: CanvasItem, center: Vector2, r: float, col: Color, alpha: fl
 		_ring(ci, center, r, col, alpha, squash, thick, 0.0, PI)
 
 
-## Dolu elips (r sanat pikseli), satır satır tek dikdörtgen.
 func _ell(ci: CanvasItem, center: Vector2, rx: float, ry: float, col: Color, alpha: float) -> void:
 	if alpha <= 0.0 or rx < 0.5 or ry < 0.5:
 		return
@@ -356,7 +328,6 @@ func _ell(ci: CanvasItem, center: Vector2, rx: float, ry: float, col: Color, alp
 		ci.draw_rect(Rect2(Vector2(x0, y) * PX, Vector2(x1 - x0 + 1, 1) * PX), col)
 
 
-## 4 köşeli pırıltı: merkez + eksen kolları (arm sanat pikseli); iç yarı krem, uçlar renkli.
 func _spark(ci: CanvasItem, center: Vector2, arm: float, core: Color, tip: Color, alpha: float) -> void:
 	if alpha <= 0.0 or arm < 0.5:
 		return
@@ -371,7 +342,6 @@ func _spark(ci: CanvasItem, center: Vector2, arm: float, core: Color, tip: Color
 			_cell(ci, c + d, tip, alpha)
 
 
-## 1 px düz çizgi (hücrelerle).
 func _line(ci: CanvasItem, a: Vector2, b: Vector2, col: Color, alpha: float) -> void:
 	if alpha <= 0.0:
 		return
@@ -388,7 +358,6 @@ func _line(ci: CanvasItem, a: Vector2, b: Vector2, col: Color, alpha: float) -> 
 		_cell(ci, c, col, alpha)
 
 
-## Hale: iç içe düz alfa elipsleri (dış renkli az saydam, iç soluk daha opak).
 func _halo(ci: CanvasItem, center: Vector2, r: float, ramp: Array[Color], alpha: float, squash: float = 1.0) -> void:
 	if alpha <= 0.0:
 		return

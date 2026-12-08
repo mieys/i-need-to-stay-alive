@@ -1,11 +1,5 @@
 extends RefCounted
 
-## FİLİZ (madde 682) - Zehirli Gonca'nın tohumundan çıkan küçük çiçek canavarı ("filiz" ailesi; SADECE host / tek oyunculuda process()).
-##   - Doğunca topraktan çıkar ("grow" klibi), yerinden KIPIRDAMAZ (SUMMON_STATS hız 0).
-##   - Yaklaşan oyuncuyu ısırır: C++ temas saldırısı, isabet handle_melee_hit -> "gonca_bite" (hasar + zehir, player.gd).
-##   - Kendisi de belli aralıklarla etrafına bir tohum saçar (gonca_boss.gd throw_seed, tavan bossun filiz_cap'i) -> sürü giderek çoğalır.
-##   - Öldürülünce (die, host) bossun canından ve kalkanından pay keser (gonca_boss.gd drain_boss) + bossa akan öz görseli (gonca_drain).
-##     Boss onu Kök Göçü'nde içine çekerse (meta "gonca_absorbed", ödülsüz dağılma) kesinti YOK. Boss ölünce/yok olunca ödülsüz dağılır.
 
 const AbilitiesScript := preload("res://scripts/enemy_abilities.gd")
 const BossKit := preload("res://scripts/gonca_boss.gd")
@@ -28,6 +22,7 @@ var _seed_cd: float = 0.0
 var _busy: float = 0.0
 var _throw_at: float = -1.0
 var _grown: bool = false
+var _root: Vector2 = Vector2.INF
 
 
 func setup(owner_enemy: Node2D) -> void:
@@ -43,6 +38,7 @@ func _boss() -> Node2D:
 
 
 func process(delta: float, _player: Node2D, _dist: float) -> void:
+	_root = BossKit.keep_rooted(e, _root)
 	if not _grown:
 		_grown = true
 		_busy = GROW_TIME
@@ -71,7 +67,7 @@ func process(delta: float, _player: Node2D, _dist: float) -> void:
 	var kit: Variant = _boss_kit(boss)
 	_seed_cd = randf_range(SEED_CD_MIN, SEED_CD_MAX) * (float(kit.haste()) if kit != null else 1.0)
 	if kit != null and BossKit.filiz_count(boss) >= int(kit.filiz_cap()):
-		return ## tavan dolu: bu tur saçmaz
+		return
 	_busy = SEED_BUSY
 	e.set("ability_move_lock", SEED_BUSY)
 	e.set("_ranged_timer", maxf(float(e.get("_ranged_timer")), SEED_BUSY))
@@ -95,13 +91,11 @@ static func _boss_kit(boss: Node) -> Variant:
 	return kit if kit != null and (kit as Object).has_method("filiz_cap") else null
 
 
-## Isırık: hasar + zehir (player.gd take_special_damage "gonca_bite"). true = vuruş burada işlendi.
 func handle_melee_hit(target: Node) -> bool:
 	AbilitiesScript.deal_special_damage(target, float(e.get("contact_damage")), e, "gonca_bite")
 	return true
 
 
-## Öldü (enemy.gd die(); istemcide de çalışır -> karar yalnız host / tek oyunculuda): bossun canı ve kalkanı azalır.
 func on_owner_died() -> void:
 	if NetworkManager.is_multiplayer_active and not NetworkManager.is_host:
 		return

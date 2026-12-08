@@ -1,11 +1,5 @@
 extends Control
 
-## Tek oyunculu karakter seçim ekranı; ekran tamamen KODLA kurulur (.tscn sadece kök).
-## MASAÜSTÜ (2026-10-16, kullanıcı: "tek oyunculu modun tasarımını çok oyunculu moda uygun hale getir"): çok oyunculu "SEÇİM D" ekranının
-## (lobby_select_desktop.gd, koyu kit menu_dark_kit.gd) TEK OYUNCULU kipi - sol mod kutusu (ANA MENÜ, Ruh Kıymığı) + kendi kartın + en iyi
-## koşular, orta karakter ızgarası + statlar + Q/E/R, sağ vitrin + SİLAH/EVCİL/RUHANİ sekmeleri, alt sağ OYUNU BAŞLAT. Arka plan ana
-## menüyle aynı "Ocak Başı" sahnesi (menu_hearth_bg.gd).
-## TELEFON: eski bej MenuKit yerleşimi (_build_mobile, prototip P1; ortak bileşenler menu_character_roster/menu_weapon_picker/...).
 
 const SpiritualPickerScript: GDScript = preload("res://scripts/spiritual_picker.gd")
 const RosterScript: GDScript = preload("res://scripts/menu_character_roster.gd")
@@ -23,15 +17,13 @@ var start_button: Button
 var back_button: Button
 var weapon_picker: PanelContainer
 var pet_picker: PanelContainer
-var _desk: Control = null ## masaüstü SEÇİM D ekranı (telefonda null)
+var _desk: Control = null
 
 
 func _ready() -> void:
 	theme = MenuKit.theme()
 	var mobile: bool = MobileUIScript.enabled
 	HearthBg.add_to(self, 0.0 if mobile else HearthBg.DIM_DESKTOP)
-	## 2026-10-19 (madde 279): telefonda da SEÇİM D ekranı - lobby_select_desktop.gd kendi telefon yerleşimini kurar (prototip S = B,
-	## yüz kartları + sağda boydan önizleme). Eski bej telefon kurucusu (_build_mobile) artık çağrılmıyor.
 	_desk = DesktopScript.new()
 	_desk.set("solo", true)
 	add_child(_desk)
@@ -45,7 +37,6 @@ func _ready() -> void:
 	_desk.call("focus_character", first)
 
 
-## Son seçilen karakter (açıksa), yoksa Talon.
 func _first_character() -> int:
 	var prev: int = GameManager.selected_char_id
 	return prev if Characters.DEFS.has(prev) and MetaProgressScript.is_unlocked(MetaProgressScript.CHAR, prev) else 1
@@ -63,7 +54,6 @@ func _unhandled_input(event: InputEvent) -> void:
 
 func _on_character_pressed(char_id: int) -> void:
 	selected_char = char_id
-	## Kilitli karakter (Ruh Mağazası, bkz. meta_progress.gd) incelenebilir ama başlatılamaz.
 	var locked: bool = not RandomCharacter.is_random(char_id) and not MetaProgressScript.is_unlocked(MetaProgressScript.CHAR, char_id)
 	if _desk:
 		_desk.call("show_character", char_id, locked)
@@ -74,11 +64,6 @@ func _on_character_pressed(char_id: int) -> void:
 	start_button.text = "KİLİTLİ" if locked else "BAŞLA"
 
 
-## ---------------------------------------------------------------- TELEFON (prototip P1 "Büyütülmüş Klasik", 2026-10-03)
-## Kullanıcı seçimi: masaüstü düzeni korunur, her şey telefon boyunda. Kök tam ekran (mobile_menu_fit.gd RootFitter bu ekranı
-## artık 1920 tasarımına sıkıştırmaz). Sol: ruhani yetenek + başlangıç silahı (telefon boyu); orta: karakter kartları 4/3
-## (240x288 = 4x sanat px), sütun sayısı ekran genişliğinden; sağ: vitrin (6x sahne) + yetenek ikonları (dokununca
-## açıklaması altta) + BAŞLA. Masaüstünde bu fonksiyonlar çalışmaz.
 const MobileUIScript := preload("res://scripts/mobile_ui.gd")
 const PreviewScript: GDScript = preload("res://scripts/menu_character_preview.gd")
 const M_SKILL_KEYS := [["skill_icon", "skill_name", "skill_desc", "Q"], ["skill2_icon", "skill2_name", "skill2_desc", "E"],
@@ -91,12 +76,6 @@ var _m_skill_desc: Label = null
 var _m_skill_index: int = 0
 
 
-## TAM EKRAN (kullanıcı isteği 2026-10-04: "karakter seçme ekranları ... dükkan ekranı v.b bir pencere değil direk ekranı
-## komple kaplayan bir arayüz olsun, gereksiz boş alanlar kalıyor çevrede her alanın değerlendirilmesini istiyorum" +
-## "arayüz galaxy s22 ye göre değil tüm telefonlarla uyumlu olsun"): üst şerit + kenardan kenara üç panel, aralarında boşluk
-## yok. Ölçüler ekran boyutundan ORANSAL (mantıksal tuval her telefonda en az 1920x1080 - geniş telefonlarda yana, tabletlerde
-## aşağı uzar). Kart ölçeği orta sütunu doldurur, piksel sanatı bozulmasın diye 1/3'ün katına yuvarlanır (kitin dokuları 3x),
-## artan genişlik kart aralarına dağıtılır. Yan sütun oranları M_LEFT_FRAC / M_RIGHT_FRAC.
 const M_TOPBAR_FRAC := 0.11
 const M_LEFT_FRAC := 0.26
 const M_RIGHT_FRAC := 0.30
@@ -118,7 +97,6 @@ func _build_mobile() -> void:
 	var w: float = x1 - x0
 	var topbar_h: float = clampf(roundf(view.y * M_TOPBAR_FRAC), 96.0, 150.0)
 
-	## Üst şerit: Geri (sol) + başlık (orta), tam genişlik.
 	var bar := MenuKit.make_panel("panel_tight")
 	add_child(bar)
 	_place(bar, Vector2(x0, y0), Vector2(w, topbar_h))
@@ -138,7 +116,6 @@ func _build_mobile() -> void:
 	var right_w: float = roundf(w * M_RIGHT_FRAC)
 	var center_w: float = w - left_w - right_w
 
-	## Sol: ruhani yetenek (üst) + başlangıç silahı (alt).
 	var weapon_h: float = roundf(body_h * 0.32)
 	var pet_h: float = roundf(body_h * 0.34)
 	var spirit_picker: PanelContainer = SpiritualPickerScript.new()
@@ -154,11 +131,10 @@ func _build_mobile() -> void:
 	weapon_picker.setup(true)
 	_place(weapon_picker, Vector2(x0, body_y + body_h - weapon_h), Vector2(left_w, weapon_h))
 
-	## Orta: kart ızgarası (3 sütun, kaydırılır) bir panelin içinde - panel tüm sütunu kaplar.
 	var center := MenuKit.make_panel("panel_tight")
 	add_child(center)
 	_place(center, Vector2(x0 + left_w, body_y), Vector2(center_w, body_h))
-	var pad: float = 28.0 ## panel çerçevesi + kaydırma çubuğu payı
+	var pad: float = 28.0
 	var avail: float = center_w - 2.0 * pad - 16.0
 	var k: float = mobile_card_k(avail, M_COLUMNS, 8.0)
 	var card: Vector2 = (MenuKit.CARD_SIZE * k).floor()
@@ -167,8 +143,6 @@ func _build_mobile() -> void:
 	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	center.add_child(scroll)
 	roster = RosterScript.new()
-	## Kartlarda YÜZ, tam boy yalnız sağdaki vitrinde (kullanıcı 2026-10-19: "karakter seçimlerinde (hepsi) karakterin yüzü görünsün
-	## sağdaki hali boydan olsun sadece") - çok oyunculu seçimle aynı (lobby_menu.gd).
 	roster.build(M_COLUMNS, k, true)
 	roster.add_theme_constant_override("h_separation", sep)
 	roster.add_theme_constant_override("v_separation", 8)
@@ -176,7 +150,6 @@ func _build_mobile() -> void:
 	roster.character_picked.connect(_on_character_pressed)
 	scroll.add_child(roster)
 
-	## Sağ: ad + vitrin + yetenek ikonları (dokununca açıklama) + BAŞLA.
 	var panel := MenuKit.make_panel("panel_tight")
 	add_child(panel)
 	_place(panel, Vector2(x1 - right_w, body_y), Vector2(right_w, body_h))
@@ -243,7 +216,6 @@ func _mobile_show_character(char_id: int) -> void:
 	_mobile_select_skill(0)
 
 
-## Yetenek ikonuna dokununca açıklaması altta ("Q · Patlat: ..."); seçili ikonun çerçevesi altın.
 func _mobile_select_skill(i: int) -> void:
 	_m_skill_index = i
 	for j in _m_skill_frames.size():
@@ -255,7 +227,7 @@ func _mobile_select_skill(i: int) -> void:
 	var desc: String = str(def.get(keys[2], ""))
 	var colon: int = desc.find(": ")
 	if colon >= 0 and colon < 12:
-		desc = desc.substr(colon + 2) ## "ULTİ: ..." / "TEMEL: ..." ön eki
+		desc = desc.substr(colon + 2)
 	var title: String = str(def.get(keys[1], "")) if keys[1] != "" else desc.split(":")[0]
 	if keys[1] == "":
 		desc = desc.substr(desc.find(":") + 1).strip_edges() if desc.find(":") >= 0 else desc
@@ -270,13 +242,10 @@ func _on_start_pressed() -> void:
 	var rnd: bool = selected_char == RandomCharacter.ID
 	if selected_char == -1 or (not rnd and not MetaProgressScript.is_unlocked(MetaProgressScript.CHAR, selected_char)):
 		return
-	## "?" kartında karakter burada DEĞİL, oyun gerçekten başlarken belli olur (_on_world_map_chosen; harita ekranından vazgeçilebilir).
 	if not rnd:
 		_commit_character(selected_char)
-	## DÜNYA HARİTASI (madde 606): harita OYUNU BAŞLAT'tan sonra dünya haritasında seçilir; YOLA ÇIK -> yükleme ekranı.
 	if _world_map != null:
 		return
-	## Geçici zorunlu harita (map_profiles.gd FORCED_MAP): dünya haritası seçim ekranı açılmaz, doğrudan yükleme ekranına.
 	var forced: String = MapProfilesScript.forced_map()
 	if forced != "":
 		_on_world_map_chosen(forced)
@@ -298,14 +267,11 @@ var _world_map: Control = null
 
 func _commit_character(char_id: int) -> void:
 	GameManager.set_run_character(char_id)
-	LastLoadoutScript.save() ## ana menünün "Son seçim" kartı + HIZLI BAŞLA (telefon, madde 279)
+	LastLoadoutScript.save()
 
 
 func _on_world_map_chosen(map_id: String) -> void:
 	if selected_char == RandomCharacter.ID:
 		_commit_character(RandomCharacter.pick())
 	GameManager.selected_map = map_id
-	## Kullanıcı isteği: "oyuna başla dediğimizde yükleme ekranı olsun" -
-	## artık main.tscn'e doğrudan değil, önce loading_screen.gd'nin kendi
-	## yüklediği (ve barını doldurduğu) yükleme ekranına geçiliyor.
 	get_tree().change_scene_to_file("res://scenes/loading_screen.tscn")

@@ -20,10 +20,9 @@ const Guard := preload("res://scripts/security/security_guard.gd")
 const MAGIC := "LSv1"
 const BACKUP_SUFFIX := ".bak"
 const BAD_SUFFIX := ".bozuk"
-const LEGACY_PLAIN_UNTIL_UNIX := 1798761600 ## 2027-01-01 00:00 UTC
-const ENC_HEADER: PackedByteArray = [0x47, 0x44, 0x45, 0x43] ## motorun şifreli dosya başlığı ("GDEC")
+const LEGACY_PLAIN_UNTIL_UNIX := 1798761600
+const ENC_HEADER: PackedByteArray = [0x47, 0x44, 0x45, 0x43]
 
-## Anahtar malzemesi: iki bayt dizisinin XOR'u (düz metin dizgi olarak exe'de aranamasın). Türe (tag) göre ayrışır.
 const _M1: Array = [70, 52, 56, 31, 222, 168, 186, 204, 29, 39, 126, 130, 212, 217, 67, 234, 217, 21, 192, 168, 60, 199, 199, 151, 190, 250, 207, 169, 95, 171, 113, 217, 172, 80, 34, 142, 243, 193, 13, 111, 6, 217, 242, 141, 87, 54, 53, 84]
 const _M2: Array = [59, 19, 220, 240, 213, 233, 24, 89, 98, 96, 89]
 const _S1: Array = [41, 21, 58, 31, 136, 222, 108, 174, 212, 102, 217, 31, 227, 82, 82, 221, 221, 80, 97, 122, 198, 97, 102, 107, 63, 58, 4, 133, 66, 151, 224, 148, 51, 34, 251, 29, 224, 106, 117, 119, 135, 131, 80, 32, 193, 175, 10, 96]
@@ -54,7 +53,6 @@ static func _sign(text: String, tag: String) -> String:
 	return crypto.hmac_digest(HashingContext.HASH_SHA256, _derive(_S1, _S2, tag), text.to_utf8_buffer()).hex_encode()
 
 
-## Dosya motorun şifreli biçiminde mi? (Düz metin dosyayı open_encrypted'a vermek motor ERROR satırı basar - önce başlığa bak.)
 static func _is_sealed(path: String) -> bool:
 	var f := FileAccess.open(path, FileAccess.READ)
 	if f == null:
@@ -95,8 +93,6 @@ static func _load_one(path: String, tag: String) -> Dictionary:
 	return res
 
 
-## Dosyayı oku. Dönen sözlük: {"status": Status, "cfg": ConfigFile, "restored": bool}. `real_file`: true ise (varsayılan oyuncu dosyası)
-## geçersiz dosya `.bozuk`a taşınır ve `.bak`tan dönülmeye çalışılır; testler/geçici yollar için false (yan dosya bırakmaz).
 static func load_cfg(path: String, tag: String, real_file: bool = false) -> Dictionary:
 	var res: Dictionary = _load_one(path, tag)
 	res["restored"] = false
@@ -107,7 +103,7 @@ static func load_cfg(path: String, tag: String, real_file: bool = false) -> Dict
 		return res
 	var abs_path: String = ProjectSettings.globalize_path(path)
 	DirAccess.remove_absolute(abs_path + BAD_SUFFIX)
-	DirAccess.rename_absolute(abs_path, abs_path + BAD_SUFFIX) ## bozuk dosya kenara (bir sonraki okuma "yok" görür; kullanıcı elle bakabilir)
+	DirAccess.rename_absolute(abs_path, abs_path + BAD_SUFFIX)
 	var bak: Dictionary = _load_one(path + BACKUP_SUFFIX, tag)
 	if int(bak["status"]) == Status.OK or int(bak["status"]) == Status.LEGACY:
 		bak["restored"] = true
@@ -115,7 +111,6 @@ static func load_cfg(path: String, tag: String, real_file: bool = false) -> Dict
 	return res
 
 
-## Mühürlü yaz (atomik). `real_file`: true ise önceki GEÇERLİ dosya `.bak`a kopyalanır. Hata kodu döner (OK = başarılı).
 static func save_cfg(cfg: ConfigFile, path: String, tag: String, real_file: bool = false) -> Error:
 	var text: String = cfg.encode_to_text()
 	var tmp: String = path + ".tmp"

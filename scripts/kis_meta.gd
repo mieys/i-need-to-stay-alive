@@ -1,11 +1,8 @@
 extends RefCounted
 
-## AYAZ DAĞI (kış) haritasının çalışma anı verisi - tools/kis/gen_kis.py --write ÜRETİR (elle düzenleme; üreteç ezer).
-## Koordinatlar dünya pikseli (Harita (0,0)'da). Oyun alanı hücre Rect2i(32, 20, 256, 256).
 
 const PLAY_CELLS := Rect2i(32, 20, 256, 256)
 const SPAWN := Vector2(1352, 3784)
-## Gece ışıkları: [tür, dünya konumu] (alevler, kristal, dev buz ağacı, sıcak kaynak) - kis_fx.gd kurar
 const LIGHTS := [
 	["buyuk_mangal", Vector2(1343.5, 3726.4)],
 	["kamp_atesi", Vector2(1432.0, 3781.0)],
@@ -74,8 +71,6 @@ const LIGHTS := [
 	["buz_agaci", Vector2(2760.0, 2164.4)],
 	["kristal", Vector2(3871.5, 1000.5)],
 ]
-## ISINMA NOKTALARI (ileride üşüme / ısınma mekaniği okur): [tür, dünya konumu (ateşin dibi), yarıçap px]. Türler: kamp_atesi,
-## buyuk_mangal, mangal, mesale, kaplica. kis_fx.gd her birine "isi_kaynagi" grubunda bir düğüm koyar (meta: tur, yaricap).
 const HEAT_SOURCES := [
 	["buyuk_mangal", Vector2(1352.0, 3737.6), 150.0],
 	["kamp_atesi", Vector2(1432.0, 3785.6), 120.0],
@@ -142,7 +137,6 @@ const HEAT_SOURCES := [
 	["mesale", Vector2(4136.0, 1545.6), 64.0],
 	["mesale", Vector2(3976.0, 1337.6), 64.0],
 ]
-## Duman tüten ateşler (kamp ateşi + büyük mangal): alevin tepesi (dünya px)
 const SMOKE := [
 	Vector2(1343.5, 3714.0),
 	Vector2(1432.0, 3765.0),
@@ -151,7 +145,6 @@ const SMOKE := [
 	Vector2(1224.0, 2741.0),
 	Vector2(4127.5, 3970.0),
 ]
-## Sıcak kaynak buharı: [merkez dünya px, yarıçap x, yarıçap y] (hücre ortası)
 const STEAM := [
 	[Vector2(4128.0, 2000.0), 80.0, 54.4],
 ]

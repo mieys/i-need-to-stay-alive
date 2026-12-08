@@ -1,25 +1,19 @@
 extends Node2D
 
-## İblis ateş topu (bkz. enemy_abilities.gd _process_fireball): düz bir çizgide uçan alev topu; ilk değdiği oyuncuya
-## iblisin normal hasarını verir ve onu 3 saniye yakar (yanma player.gd take_special_damage("fireball") ->
-## apply_enemy_burn - kurbanın KENDİ makinesinde işlenir). Orman duvarına, Şovalye kalkanına ve satıcı bölgesine
-## çarpınca söner. Yetkili (host/tek oyunculu) örnek hasar verir, istemcilerdeki görsel kopya sadece uçar ve isabet
-## anında patlama efekti oynatır (enemy_projectile.gd "network_spawned" deseniyle aynı).
-## Görseller tools/gen_enemy_ability_fx.py spritesheet'leri (tek AnimatedSprite2D, uçuş yönüne döndürülür).
 
 const TEXEL := 1.212
-const PaladinDome := preload("res://scripts/paladin_dome.gd") ## Şovalye kubbesi alanı (elips)
-const KalkanGuard := preload("res://scripts/kalkan_guard.gd") ## Kalkan silahı siper duruşu (madde 685)
+const PaladinDome := preload("res://scripts/paladin_dome.gd")
+const PembeWall := preload("res://scripts/pembe_wall.gd")
+const KalkanGuard := preload("res://scripts/kalkan_guard.gd")
 const FLY_FRAMES := preload("res://assets/fx/enemy_abilities/fireball_frames.tres")
 const IMPACT_FRAMES := preload("res://assets/fx/enemy_abilities/fire_impact_frames.tres")
 const FxScript := preload("res://scripts/fx_enemy_ability.gd")
 const AbilitiesScript := preload("res://scripts/enemy_abilities.gd")
-const ShieldBubbleHit := preload("res://scripts/shield_bubble_hit.gd") ## mana kalkanı baloncuğu (madde 572)
-const ProjectileRangeScript := preload("res://scripts/projectile_range.gd") ## menzil = görüş elipsi (bkz. projectile_range.gd)
+const ShieldBubbleHit := preload("res://scripts/shield_bubble_hit.gd")
+const ProjectileRangeScript := preload("res://scripts/projectile_range.gd")
 const LIFETIME := 2.2
 const HIT_RADIUS := 9.0
 const WALL_IGNORE_TIME := 0.08
-## fireball_sheet karesinde (30x20) topun merkezi x=21 - sprite'ı top merkezi node'un konumuna gelecek şekilde kaydır.
 const BALL_OFFSET := Vector2(-(21.0 - 15.0), 0.0)
 
 var data: Dictionary = {}
@@ -58,29 +52,32 @@ func _physics_process(delta: float) -> void:
 	if not ProjectileRangeScript.within(self):
 		queue_free()
 		return
+	var prev_pos: Vector2 = global_position
 	global_position += _dir * _speed * delta
+	var pw: Node2D = PembeWall.shot_blocker(get_tree(), prev_pos, global_position, HIT_RADIUS, _dir, _life <= delta)
+	if pw != null:
+		PembeWall.absorb_shot(pw, self, damage, authoritative)
+		_explode()
+		return
 	if _life >= WALL_IGNORE_TIME and GameManager.is_position_blocked_by_forest(global_position):
 		_explode()
 		return
 	if GameManager.merchant_zone_active and global_position.distance_to(GameManager.merchant_zone_pos) <= GameManager.MERCHANT_ZONE_RADIUS:
 		_explode()
 		return
-	for p in AbilitiesScript.damageable_players(get_tree()):
+	for p in AbilitiesScript.shot_targets(get_tree()):
 		var pn := p as Node2D
 		if PaladinDome.node_contains(pn, global_position):
 			if authoritative:
-				PaladinDome.absorb_ranged_hit(pn, damage, source) ## kubbe atışı emer: kalkana hasar (madde 542)
+				PaladinDome.absorb_ranged_hit(pn, damage, source)
 			_explode()
 			return
-		KalkanGuard.guard_shot(pn, self) ## Kalkan silahı siper duruşu: önden gelen atışın hasarı %30 azalır, atış durmaz (madde 705)
-		## Talon "Kalkan Çemberi" evrimi (2026-09-28): salvo çemberine değen ateş topu söner.
+		KalkanGuard.guard_shot(pn, self)
 		if pn.has_method("get_talon_ward_radius"):
 			var ward_r: float = float(pn.call("get_talon_ward_radius"))
 			if ward_r > 0.0 and global_position.distance_to(pn.global_position) <= ward_r:
 				_explode()
 				return
-		## Mana kalkanı baloncuğu (madde 572): kalkanı olan oyuncuya atış gövdeye değil baloncuğun DIŞ kenarına çarpar;
-		## efekt her makinede kendi kopyasıyla (shield_bubble_hit.gd), hasar yalnız yetkili kopyadan.
 		if ShieldBubbleHit.touches(pn, global_position, HIT_RADIUS):
 			ShieldBubbleHit.impact(pn, global_position)
 			if authoritative:

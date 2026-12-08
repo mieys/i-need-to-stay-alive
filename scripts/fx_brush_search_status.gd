@@ -1,20 +1,12 @@
 extends Sprite2D
 
-## SAKLANMA ÇALILIĞI arama göstergesi (madde 283, 2026-10-19; kullanıcı: "kovalayan yaratıkların kafası karışacak, üstlerinde soru işareti çıkacak ve etrafı arayıp onu
-## bulmaya çalışacaklar; halkayı geçerse onu görüp herkesin saldırmasını sağlayabilir").
-##  - KIND_SEARCH "?": arayan yaratığın başında, aranırken sürer (enemy.gd _spawn_brush_search_fx / _remove_brush_search_fx); hafif zıplama + "etrafa bakınma" eğilmesi.
-##  - KIND_ALERT "!": halkada gören (ve alarmla saldırıya geçen) yaratığın başında kısa yaylanma, ~1 sn sonra söner.
-## Karar host'ta (hide_brush_manager.gd), istemcilere NetworkManager.broadcast_enemy_vfx "brush_search_start/stop" / "brush_alert".
-## Sanat: 1 sanat pikseli = TEXEL dünya pikseli (ebeveyn ölçeğinden bağımsız), koyu kontür + 1 px gölge (can barı/göz simgesiyle aynı dil, madde 275); doku desenden kodda
-## kurulur (load() yok -> ısınma listesi gerekmez).
 
 const TEXEL := 1.0
-const HEAD_RATIO := 0.4 ## enemy.get_overhead_bar_offset() oranı (başın hemen üstü; 0,62 kafanın ~45 px yukarısında kalıyordu)
+const HEAD_RATIO := 0.4
 const KIND_SEARCH := 0
 const KIND_ALERT := 1
 const ALERT_LIFE := 1.0
 
-## o kontür, Y dolgu, H parıltı
 const GLYPHS := {
 	KIND_SEARCH: [
 		"..oooooo..",
@@ -110,13 +102,11 @@ func _process(delta: float) -> void:
 		queue_free()
 		return
 	_update_position()
-	## açılış yaylanması (0,18 sn), sonra tür davranışı
 	var pop: float = clampf(_t / 0.18, 0.0, 1.0)
 	var s: float = _base_scale * (0.3 + 0.7 * pop + (0.25 * sin(pop * PI) if kind == KIND_ALERT else 0.12 * sin(pop * PI)))
 	scale = Vector2.ONE * s
 	if kind == KIND_SEARCH:
 		position.y += roundf(sin(_t * 4.0) * 1.0) * _base_scale
-		## Madde 711 (2026-11-15): +-0,2 rad sallanma kaldırıldı - dönen NEAREST piksel sprite her karede titriyordu (kalabalıkta onlarca "?").
 	else:
 		modulate.a = 1.0 - clampf((_t - (ALERT_LIFE - 0.25)) / 0.25, 0.0, 1.0)
 		if _t >= ALERT_LIFE:

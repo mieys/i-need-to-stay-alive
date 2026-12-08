@@ -1,32 +1,5 @@
 extends Node
 
-## DERİNLİK ÖN KATMANLARI (y-sıralama) - kullanıcı isteği (2026-10-08): "y ekseni sorununu çöz: bir şeyin arkasındayken karakter onun altında
-## (nesne karakteri örter), önündeyken üstünde görünsün". Eskiden oyuncular z_index 1'de (haritanın tamamının üstünde) çizildiği için bir ağacın,
-## evin ya da madenin ARKASINA geçince bile onların üstünde görünüyordu; sadece otlarda bu mantık vardı (grass_sway.gd).
-##
-## Neden Godot'un Y-Sort'u değil: sallanan ot.gdshader / grass_sway.gd başındaki gerekçe aynen geçerli - y-sıralama ortak y-sıralı bir ebeveyn ister;
-## Main'e Y-Sort açmak yaratık/FX/küre/telegraph halkası sırasını oyunun her yerinde değiştirirdi. Bunun yerine otlarla AYNI yerel çözüm:
-##  - Nesneler haritada aynen çizilir (herkesin altında, eskisi gibi).
-##  - Katmanların bir KOPYASI z_index 2'de (oyuncuların üstünde) çizilir; shader kopyada SADECE kökü (yere değdiği çizgi) bir karakterin ayağından
-##    AŞAĞIDA olan (yani karakterin önünde duran) nesne piksellerini ve SADECE o karakterin gövde dikdörtgeninde bırakır (derinlik_on_katman.gdshader).
-##  - Karakter nesnenin arkasındayken (ayağı kökün üstünde) kopya hiçbir şey çizmez -> oyuncu önde kalır; "önündeyken" nesne zaten oyuncunun altında.
-## Karakterler = yerel oyuncu + uzak oyuncu kuklaları (grass_sway.gd ile AYNI ayak/gövde ölçüleri). Tamamen yerel/kozmetik: ağ gerekmez.
-##
-## YARATIKLAR (2026-10-09, kullanıcı: "yaratıklar ağaçların ve evlerin üstünde yürüyor"): AYNI kural yaratıklara da uygulanır. Yaratık sayısı yüzlerce olabilir ve
-## shader'a hepsi verilemez; bu yüzden her 2 karede bir SADECE görüntüdeki, bir nesne kümesine değen (altında/yanında kökü ayağından aşağıda ya da hemen yakınında
-## olan nesne hücresi var: kaba ızgara `_coarse`, 32 px) en çok MAX_CREATURES yaratığın gövde dikdörtgeni `yaratiklar` dizisine yazılır. Açık arazide dizi boştur
-## (shader döngüsü hiç çalışmaz). Gövde ölçüsü sprite karesinin görünen (opak) alanından, bir kez ölçülür (`creature_body`). Kopyalar z_index 3'te: öne alınmış
-## (oyuncunun önündeki, z 2) yaratıklar da ağacın arkasındaysa örtülsün (bkz. creature_depth.gd).
-##
-## KÖK nasıl bulunur (hepsi haritadaki GERÇEK yerleşimden, oyun başında):
-##  - AĞAÇLAR ("Shader Eklenecek/Ağaç 0/1/2"): sallanan ağaç shader'ının kendi hücre verisi zaten ağaç başına kökü taşıyor (tree_sway.gd, atlasta komşu
-##    karo = aynı ağaç); kopya AYNI materyali (aynı köşe kaydırması: sallanma birebir örtüşür) + on_katman ile kullanır.
-##  - BİNALAR (BUILDING_GROUPS): gruptaki katmanların (duvar, çatı, kapı, ayrıntı) dolu hücreleri 8-komşu bağlı bileşenlere ayrılır, her bina TEK köke sahip
-##    (en alttaki opak satır) - çatı ile duvar farklı katmanda olsa da aynı anda önde/arkada kalır (yoksa kafa çatının, gövde duvarın altında/üstünde kalırdı).
-##  - MADEN / çalı katmanları (OBJECT_LAYERS): atlasta komşu karolar (aynı kaynak + aynı çevirme) bir nesne; kök o nesnenin en alt opak satırı.
-## Ormanlar ("Orman parçaları", plato/uçurum duvarları) ve zemin katmanları BİLEREK dışarıda: büyük bağlı bloklar, "kök" kavramı yok (oyuncu zaten
-## orman duvarından geçemiyor, bkz. GameManager.is_position_blocked_by_forest).
-## Tuzak: Tiled'da bu katman adları değişirse aşağıdaki sabitler güncellenmeli; bulunamayan katman sessizce atlanır (test_depth_occluders bulunduklarını sınar).
 
 const EnemyQueryScript := preload("res://scripts/enemy_world/enemy_query.gd")
 const HideBrushScript := preload("res://scripts/hide_brush.gd")
@@ -37,91 +10,77 @@ const TREE_PARENT := "Shader Eklenecek"
 const TREE_PREFIX := "Ağaç"
 const FRONT_ROOT_NAME := "DerinlikOnKatman"
 const MAX_CHARACTERS := 8
-const MAX_CREATURES := 32 ## shader'daki `yaratiklar` dizisi uzunluğu (derinlik_on_katman.gdshader + sallanan ağaç.gdshader ile AYNI)
-const FRONT_Z := 3 ## kopya katmanların z_index'i: oyuncular 1, oyuncunun önüne alınan yaratıklar 2 (creature_depth.gd)
-const COARSE := 32.0 ## kaba nesne ızgarası hücre boyu (dünya px)
-## Yaratığın ayağının bu kadar altına kadar kökü olan nesneler de "ilgili" sayılır: yaratık nesnenin ÖNÜNDEYSE de aynı pikselde başka bir varlığı
-## örtmesin diye shader'ın bilmesi gerekir (shader orter(): önündeki varlık hep görünür kalır).
+const MAX_CREATURES := 32
+const FRONT_Z := 3
+const COARSE := 32.0
 const FRONT_SLACK := 48.0
 const CREATURE_UPDATE_FRAMES := 2
-const CREATURE_VIEW_PAD := 120.0 ## görüş yarıçapına eklenen pay (yaratık gövdesi ekran dışından içeri taşar)
+const CREATURE_VIEW_PAD := 120.0
 const BODY_FALLBACK := Vector2(24.0, 44.0)
-const NEAR_CELLS := 3 ## ön eleme çevresi (kaba hücre = 96 px): yaratık gövdesinin yarı genişliği + ayak payı
-const BODY_MARGIN := 1.15 ## ölçülen opak alana ek pay (animasyon kareleri birbirinden biraz farklı)
-## Karakter ayak noktası / gövde (dünya px) - grass_sway.gd FEET_OFFSET/BODY_* ile AYNI (oyuncu kökü ölçek 0.5'te, sprite zemine ~+15 px'te değer).
-const FEET_OFFSET := 15.0 * EntityScale.BODY_REL ## 2026-10-09: karakterler %15 küçüldü (eski ölçü 15 / 11 / 34)
+const NEAR_CELLS := 3
+const BODY_MARGIN := 1.15
+const FEET_OFFSET := 15.0 * EntityScale.BODY_REL
 const BODY_HALF_WIDTH := 11.0 * EntityScale.BODY_REL
 const BODY_HEIGHT := 34.0 * EntityScale.BODY_REL
 const OPAQUE_ALPHA := 0.4
 const CELL := 16.0
 
-## Birlikte tek yapı sayılan katmanlar (Harita'ya göre yol). Kapı/çatı/duvar/ayrıntı farklı katmanlarda ama aynı binanın parçaları.
 const BUILDING_GROUPS: Array = [
 	["ev/Blacksmith", "ev/blacksmith kapı", "ev/Ev ayrıntı", "ev/Ev", "ev/ev kapı", "ev/Ev Çatı 1"],
 ]
-## Tek tek nesne katmanları (atlas komşuluğu = aynı nesne).
-## "Kayalar 1..3" (2026-11-09): Altın Kumlar (çöl) haritasında üst üste binen kaya / kaya sütunu / kaktüs yığınları için ek y-sıralı nesne
-## katmanları ("Animasyonsuz çalılar"ın devamı: güneydeki nesne üstteki katmanda). Ana haritada yok (bulunamayan katman atlanır).
 const OBJECT_LAYERS: Array = [
 	"Etkileşimler/Maden", "Etkileşimler/Maden 1", "Shader Eklenecek/Animasyonsuz çalılar", "Düşman Üssü/Düşman üssü", "Düşman Üssü/Özel maden",
 	"Shader Eklenecek/Kayalar 1", "Shader Eklenecek/Kayalar 2", "Shader Eklenecek/Kayalar 3",
 ]
 
-## KÖPRÜLER (2026-10-09, kullanıcı: "buranın altından geçen insanların üstünde köprü görünmeli"): alt + üst katman TEK yapı (bina gibi tek kök). Fark: kopya
-## SADECE köprünün ALTINDAN geçen (zemin katı) karakterlere uygulanır; güvertede yürüyen karakter köprünün üstünde kalır (bkz. bridge_deck.gd). Yaratıklar
-## köprü kopyasına dahil DEĞİL (hep köprünün üstünde çizilir, eskisi gibi).
 const BRIDGE_LAYERS: Array = ["Köprü/Köprü alt", "Köprü/Köprü üst"]
 const BridgeDeckScript := preload("res://scripts/bridge_deck.gd")
-const BRIDGE_ROOT_SLACK := 8.0 ## köprü kökü payı (dünya px), bkz. _setup_bridges
-## Güvertedeki karakterin köprü kenarlarından kuzey/güney çıkışı engellenir (korkuluk); sadece uçlardan inilir. Yoklama mesafesi (px, ayak noktasından ileri).
+const BRIDGE_ROOT_SLACK := 8.0
 const DECK_PROBE := 3.0
-## Yatay köprüde yürünebilir şerit: dikdörtgenin üstündeki korkuluk satırı (px) ve alttaki sarkma payı dışarıda kalır (ayak tahtaların üstünde dursun).
 const DECK_TOP_INSET := 12.0
 const DECK_BOTTOM_INSET := 1.0
 
-## Demirci iç mekanı (scenes/silah_saticisi_baked.tscn) mobilya katmanları - yere serili/duvara asılı süslerin (Various_objects, Torches_back) hiçbiri YOK:
-## yassı bir nesne "önde" sayılırsa oyuncuyu ayağının üstünde örterdi.
 const SMITHY_INTERIOR_LAYERS: Array = [
 	"Boxes_grindstone_barrel_rack", "Forge_pillars_boxes", "Bellows_tannery_rack_table", "Tables_shields_w_weapon", "Örs",
 ]
 
 var _front_root: Node2D = null
 var _front_materials: Array[ShaderMaterial] = []
-var _brush_materials: Array[ShaderMaterial] = [] ## saklanma çalılığı kopyası: içindeki karakter için yaprak opaklığı karakter başına yazılır
+var _brush_materials: Array[ShaderMaterial] = []
 var _last_brush_orter: Array[float] = []
-var brush_visual: Node = null ## hide_brush_visual.gd (sallanma + hışırtı)
-var _bridge_materials: Array[ShaderMaterial] = [] ## köprü kopyalarının materyalleri: karakter listesi süzülür (güvertedekiler hariç), yaratık yok
-var bridge_rects: Array[Rect2] = [] ## köprü dikdörtgenleri (dünya px) - bridge_deck.gd durum makinesi bunlara göre çalışır
-var _deck: Dictionary = {} ## karakter düğümü örnek kimliği -> bridge_deck.gd durumu
+var brush_visual: Node = null
+var _bridge_materials: Array[ShaderMaterial] = []
+var bridge_rects: Array[Rect2] = []
+var _deck: Dictionary = {}
 var _last_bridge_chars: Array[Vector4] = []
-## Ağaç kopyaları asıl katmanın materyalini paylaşamaz (on_katman farklı) - sallanma gücü (rüzgar) asıldan kopyaya her karede taşınır.
-var _tree_pairs: Array = [] ## [asıl materyal, kopya materyal]
+var _tree_pairs: Array = []
 var _image_cache: Dictionary = {}
 var _rows_cache: Dictionary = {}
-## Madde 366 (harita yükleme süresi): collision kurulumu aynı karoyu her katmanda / her hücrede yeniden tarıyordu -> karo başına sonuç önbelleği (sonuçlar AYNI).
-var _opaque_cache: Dictionary = {} ## Vector4i(kaynak, atlas x, atlas y, çevirme + satır aralığı) -> opak piksel listesi (SALT OKUNUR, çağıranlar yalnız gezer)
-var _alpha_bytes: Dictionary = {} ## Image -> RGBA8 ham baytları (RGBA8 değilse boş: eski yavaş yol)
-var _alpha_ok := PackedByteArray() ## alfa baytı -> "a > OPAQUE_ALPHA" (Image.get_pixel(...).a ile birebir aynı eşik, tablo get_pixel'dan kurulur)
-var tile_bounds_cache: Dictionary = {} ## terrain_collision.object_groups: karo -> [sayı, min x, min y, max x, max y]
+var _opaque_cache: Dictionary = {}
+var _alpha_bytes: Dictionary = {}
+var _alpha_ok := PackedByteArray()
+var tile_bounds_cache: Dictionary = {}
 var _last_chars: Array[Vector4] = []
 var _last_front: Array[Vector4] = []
 var _last_below := PackedFloat32Array()
-var _main: Node = null ## harita kökünün ebeveyni (Main): yaratık ayağı için _creature_foot_y
-var _coarse: Dictionary = {} ## Vector2i(kaba hücre) -> o hücreye değen nesne hücrelerinin EN BÜYÜK kök y'si (sadece setup(); iç mekanda yok)
-var _near: Dictionary = {} ## Vector2i(kaba hücre) -> true: bir nesne hücresine NEAR_CELLS kaba hücre içinde olan her hücre (ucuz ön eleme: açık arazideki yaratık tek sorguda elenir)
+var _main: Node = null
+var _coarse: Dictionary = {}
+var _near: Dictionary = {}
 var _creatures_on: bool = false
-var _creature_entries: Array[Vector4] = [] ## son yazılan (ayak x, ayak y, yarım genişlik, boy) listesi (testler/hata ayıklama)
+var _creature_entries: Array[Vector4] = []
 var _creature_frame: int = 0
-static var _body_cache: Dictionary = {} ## "doku|hframes|vframes" -> opak alan boyu (px, ölçeksiz)
-## Bulunan/kurulan ön katmanlar (testler ve hata ayıklama için): [{"layer": asıl, "front": kopya, "mode": "tree"|"building"|"object"}]
+var _cover_src: Dictionary = {}
+var _cover: Dictionary = {}
+var _cover_ready: bool = false
+static var _body_cache: Dictionary = {}
 var fronts: Array = []
-## Zindan haritaları (2026-11-12, kullanıcı: "necropoliste Y ekseni ve sıralama sorunu"): serbest sütun 4 karo (başlık, gövde, AYNI gövde, taban);
-## alt alta AYNI karo nesneyi ikiye bölüyordu -> üst yarının kökü sütunun ortasında kalıyor, arkasındaki karakter üst yarının ÜSTÜNDE çiziliyordu.
-## true: alt alta aynı karo (aynı kaynak + atlas + çevirme) da aynı nesne sayılır. Yalnız DungeonManager._setup_map açar (ev içi/ana harita/collision aynı).
 var join_vertical_repeats: bool = false
+var building_sorts: Array[Node2D] = []
+const SORT_GROUP := "ysort_props"
+const SORT_NODE_NAME := "BinaSirasi"
+const FAINT_SEARCH := 4
 
 
-## main.gd çağırır (TreeSway.setup'tan SONRA: ağaç materyalleri hazır olmalı). Harita/katmanlar yoksa sessizce hiçbir şey yapmaz.
 func setup(harita: Node) -> void:
 	if harita == null:
 		return
@@ -133,8 +92,6 @@ func setup(harita: Node) -> void:
 		var layer := harita.get_node_or_null(path) as TileMapLayer
 		if layer != null and layer.tile_set != null and not layer.get_used_cells().is_empty():
 			_setup_object_layer(layer)
-	## Saklanma çalılığı (2026-10-09): içindeki karakter, ayağından aşağıdaki tutamların ARKASINDA kalır (çalının içinde durma görünümü); katman Tiled'da
-	## taşınabildiği için AD'la bulunur (hide_brush.gd). 2026-10-10: sallanan çalı + içindeki karakter için yarı saydam yaprak (hide_brush_visual.gd).
 	var brush_layer: TileMapLayer = HideBrushScript.find_layer(harita)
 	if brush_layer != null and brush_layer.tile_set != null and not brush_layer.get_used_cells().is_empty():
 		brush_visual = HideBrushVisualScript.install(self, brush_layer)
@@ -144,14 +101,6 @@ func setup(harita: Node) -> void:
 	_creatures_on = not _coarse.is_empty()
 
 
-## İç mekanlar (demirci, ev içi, seyyar satıcı arabası): kökün altındaki adı verilen mobilya/nesne katmanları atlas komşuluğuyla nesne sayılır (maden/çalı
-## ile aynı kural), kopyalar iç mekan kökünün altına konur (kök gizlenirse kopyalar da gizlenir). Kök KONUMLANDIKTAN SONRA çağrılmalı (kökler dünya
-## koordinatıyla hesaplanır). Zemin/duvar katmanlarını vermeyin.
-##
-## masked_tile_sets (katman adı -> TileSet): o katmanın ön kopyası asıl karolarla DEĞİL bu TileSet'le çizilir (aynı kaynak/atlas koordinatları, yalnız
-## bazı pikseller saydam). Kökler asıl katmandan hesaplanır. Madde 327: açılıp kapanan kapının SABİT çerçevesi (üst kiriş + yan sütunlar) karakteri örter,
-## açılan aralık (kanat + arkasındaki zemin pikseli) örtmez - kapı karesi tamamen opak olduğundan karolarıyla öne alınsa aralıktaki karakter de gizlenirdi.
-## creatures: yaratıklar da nesnenin arkasında örtülsün (madde 492: zindan haritaları; ev içi / demirci eskisi gibi kapalı - orada yaratık yok).
 func setup_interior(interior_root: Node, layer_names: Array, masked_tile_sets: Dictionary = {}, creatures: bool = false) -> void:
 	if interior_root == null:
 		return
@@ -174,10 +123,6 @@ func setup_interior(interior_root: Node, layer_names: Array, masked_tile_sets: D
 		_creatures_on = not _coarse.is_empty()
 
 
-## Karo malzemesi (TileData.material) katmanın malzemesini EZER: cozy_ev_light.gd'nin ışıksız eşyaları (kazan, mum, fener, lamba, şömine,
-## gündüz camı) ön kopyada derinlik shader'ı olmadan HER ZAMAN karakterlerin üstüne çiziliyordu (2026-10-19, kullanıcı: "kazan büyükannenin
-## üstünde duruyor"). Bu hücreler ön kopyadan silinip ayrı bir kopyaya taşınır: kendi TileSet'i (karo malzemeleri silinmiş derin kopya) +
-## aynı derinlik malzemesinin ışıksız (render_mode unshaded) sürümü - asıl karo gibi ışıksız, ama yalnız arkasındaki karakteri örter.
 func _split_material_tiles(f: Dictionary) -> void:
 	var front: TileMapLayer = f["front"]
 	var cells: Dictionary = {}
@@ -243,8 +188,6 @@ func _begin(root: Node) -> void:
 	root.add_child(_front_root)
 
 
-# ------------------------------------------------------------------ kurulum
-
 func _setup_trees(harita: Node) -> void:
 	var parent: Node = harita.get_node_or_null(TREE_PARENT)
 	if parent == null:
@@ -255,7 +198,7 @@ func _setup_trees(harita: Node) -> void:
 			continue
 		var src_mat := layer.material as ShaderMaterial
 		if src_mat == null or src_mat.shader == null or src_mat.shader.resource_path != TREE_SHADER_PATH:
-			continue ## TreeSway kurulmamış (test sahnesi): hücre verisi yok, kök bilinmez
+			continue
 		var mat: ShaderMaterial = _copy_material(src_mat)
 		mat.set_shader_parameter("on_katman", true)
 		var front: TileMapLayer = _make_front(layer, mat)
@@ -277,7 +220,104 @@ func _setup_building_group(harita: Node, paths: Array) -> void:
 		_add_object_front(layer, per_layer.get(layer, {}), "building")
 
 
-## Köprüler: alt + üst katman bina gibi TEK kökte birleşir (kopya yalnız zemin katı karakterler için, bkz. BRIDGE_LAYERS / bridge_deck.gd).
+func sort_buildings_with_creatures(harita: Node) -> Array[Node2D]:
+	var made: Array[Node2D] = []
+	var main: Node = harita.get_parent() if harita != null else null
+	if main == null:
+		return made
+	for group: Array in BUILDING_GROUPS:
+		var layers: Array[TileMapLayer] = []
+		for path: String in group:
+			var layer := harita.get_node_or_null(path) as TileMapLayer
+			if layer != null and layer.tile_set != null and layer.enabled and not layer.get_used_cells().is_empty():
+				layers.append(layer)
+		if layers.is_empty():
+			continue
+		var per_layer: Dictionary = _bases_with_faint_cells(layers, building_bases(layers))
+		var bases: Dictionary = {}
+		for layer in layers:
+			var cb: Dictionary = per_layer.get(layer, {})
+			for cell: Vector2i in cb:
+				bases[float(cb[cell])] = true
+		for base: float in bases:
+			var node := Node2D.new()
+			node.name = SORT_NODE_NAME
+			main.add_child(node)
+			node.global_position = Vector2(0.0, base)
+			node.set_meta("_foot_visual", node)
+			node.set_meta("_foot_local", 0.0)
+			for layer in layers:
+				var cb: Dictionary = per_layer.get(layer, {})
+				var dup := layer.duplicate(0) as TileMapLayer
+				for cell: Vector2i in dup.get_used_cells():
+					if not cb.has(cell) or float(cb[cell]) != base:
+						dup.erase_cell(cell)
+				if dup.get_used_cells().is_empty():
+					dup.free()
+					continue
+				dup.material = _effective_material(layer, harita)
+				dup.use_parent_material = false
+				node.add_child(dup)
+				dup.global_transform = layer.global_transform
+				dup.visible = layer.is_visible_in_tree()
+				layer.visibility_changed.connect(func() -> void:
+					if is_instance_valid(dup):
+						dup.visible = layer.is_visible_in_tree())
+			node.add_to_group(SORT_GROUP)
+			made.append(node)
+		for layer in layers:
+			layer.enabled = false
+	building_sorts.append_array(made)
+	return made
+
+
+func _bases_with_faint_cells(layers: Array[TileMapLayer], per_layer: Dictionary) -> Dictionary:
+	var world: Dictionary = {}
+	var all_bases: Array[float] = []
+	for layer in layers:
+		var ofset: Vector2 = _cell_origin(layer)
+		var cb: Dictionary = per_layer.get(layer, {})
+		for cell: Vector2i in cb:
+			world[Vector2i(roundi((ofset.x + float(cell.x) * CELL) / CELL), roundi((ofset.y + float(cell.y) * CELL) / CELL))] = float(cb[cell])
+			all_bases.append(float(cb[cell]))
+	if all_bases.is_empty():
+		return per_layer
+	var fallback: float = all_bases.max()
+	var out: Dictionary = {}
+	for layer in layers:
+		var ofset: Vector2 = _cell_origin(layer)
+		var cb: Dictionary = (per_layer.get(layer, {}) as Dictionary).duplicate()
+		for cell: Vector2i in layer.get_used_cells():
+			if cb.has(cell):
+				continue
+			var wk := Vector2i(roundi((ofset.x + float(cell.x) * CELL) / CELL), roundi((ofset.y + float(cell.y) * CELL) / CELL))
+			var found: float = fallback
+			var best: int = 1 << 30
+			for r in range(1, FAINT_SEARCH + 1):
+				for dx in range(-r, r + 1):
+					for dy in range(-r, r + 1):
+						var k: Vector2i = wk + Vector2i(dx, dy)
+						var d: int = dx * dx + dy * dy
+						if world.has(k) and d < best:
+							best = d
+							found = float(world[k])
+				if best < (1 << 30):
+					break
+			cb[cell] = found
+		out[layer] = cb
+	return out
+
+
+func _effective_material(layer: CanvasItem, stop: Node) -> Material:
+	var n: Node = layer
+	while n is CanvasItem:
+		var ci := n as CanvasItem
+		if ci.material != null or not ci.use_parent_material or n == stop:
+			return ci.material
+		n = n.get_parent()
+	return null
+
+
 func _setup_bridges(harita: Node) -> void:
 	var layers: Array[TileMapLayer] = []
 	for path: String in BRIDGE_LAYERS:
@@ -287,14 +327,11 @@ func _setup_bridges(harita: Node) -> void:
 	if layers.is_empty():
 		return
 	var per_layer: Dictionary = building_bases(layers)
-	## KÖPRÜ KÖKÜ PAYI (2026-10-09, kullanıcı: "köprünün altından geçince köprünün bir kısmı üstümde görünüyor, bir kısmı görünmüyor"): köprü karakterin üstünde
-	## durur; kök en alt opak satır olunca ayağı tahtaların son satırını biraz geçen karakter (köprü dikdörtgeninin güney kenarı) "önde" sayılıp tahtalar gövdesini
-	## örtmüyor, sadece korkuluk örtüyordu. Kök payı kadar aşağıya taşınır: ayağı köprü dikdörtgeninin içindeyken (ve kenarından BRIDGE_ROOT_SLACK px sonrasına kadar) tüm köprü örter.
 	for layer in layers:
 		var cb: Dictionary = per_layer.get(layer, {})
 		for k in cb.keys():
 			cb[k] = float(cb[k]) + BRIDGE_ROOT_SLACK
-	var world_cells: Dictionary = {} ## dünya hücre anahtarı -> sol-üst dünya px (katmanlar arası birleşik)
+	var world_cells: Dictionary = {}
 	for layer in layers:
 		_add_object_front(layer, per_layer.get(layer, {}), "bridge")
 		var ofset: Vector2 = _cell_origin(layer)
@@ -304,10 +341,7 @@ func _setup_bridges(harita: Node) -> void:
 	bridge_rects = BridgeDeckScript.component_rects(world_cells, CELL)
 
 
-## Birlikte tek yapı sayılan katmanların hücre kökleri: layer -> {harita hücresi -> kökün dünya y'si}. Katmanların dolu hücreleri 8-komşu bağlı bileşenlere
-## ayrılır, her bileşen (bina) TEK köke sahip (bileşendeki en alt opak satır). Saf hesap: sahneye dokunmaz (collision de kullanır, bkz. terrain_collision.gd).
 func building_bases(layers: Array) -> Dictionary:
-	## Hücre (dünya sol-üst px) -> bu hücredeki karonun alt kenarının dünya y'si (sadece opak pikseli olan hücreler).
 	var bottoms: Dictionary = {}
 	for layer in layers:
 		var ofset: Vector2 = _cell_origin(layer)
@@ -318,8 +352,7 @@ func building_bases(layers: Array) -> Dictionary:
 			var key := Vector2i(roundi(ofset.x + float(cell.x) * CELL), roundi(ofset.y + float(cell.y) * CELL))
 			var bottom: float = float(key.y) + float(rows.y) + 1.0
 			bottoms[key] = maxf(float(bottoms.get(key, -1.0e9)), bottom)
-	## 8-komşu bağlı bileşenler: her bina tek kök (bileşendeki en alt kenar).
-	var comp_base: Dictionary = {} ## hücre anahtarı -> bileşen kökü
+	var comp_base: Dictionary = {}
 	var step := Vector2i(int(CELL), int(CELL))
 	for start: Vector2i in bottoms:
 		if comp_base.has(start):
@@ -342,7 +375,7 @@ func building_bases(layers: Array) -> Dictionary:
 			comp_base[m] = base
 	var result: Dictionary = {}
 	for layer in layers:
-		var cell_bases: Dictionary = {} ## harita hücresi -> kök
+		var cell_bases: Dictionary = {}
 		var ofset: Vector2 = _cell_origin(layer)
 		for cell in layer.get_used_cells():
 			var key := Vector2i(roundi(ofset.x + float(cell.x) * CELL), roundi(ofset.y + float(cell.y) * CELL))
@@ -356,11 +389,9 @@ func _setup_object_layer(layer: TileMapLayer) -> void:
 	_add_object_front(layer, object_bases(layer), "object")
 
 
-## Tek katmandaki nesnelerin hücre kökleri: harita hücresi -> kökün dünya y'si. Nesne = atlasta komşu karolar (aynı kaynak + aynı çevirme); kök = nesnenin
-## en alt opak satırı. Saf hesap (sahneye dokunmaz; collision de kullanır).
 func object_bases(layer: TileMapLayer) -> Dictionary:
 	var cells: Array[Vector2i] = layer.get_used_cells()
-	var info: Dictionary = {} ## hücre -> [kaynak, atlas koordinatı, yatay çevrik mi, dikey çevrik mi, dönmüş mü]
+	var info: Dictionary = {}
 	for cell in cells:
 		var sid: int = layer.get_cell_source_id(cell)
 		var td: TileData = layer.get_cell_tile_data(cell)
@@ -383,7 +414,7 @@ func object_bases(layer: TileMapLayer) -> Dictionary:
 				_union(parent, cell, down)
 	var ofset: Vector2 = _cell_origin(layer)
 	var group_base: Dictionary = {}
-	var rows_of: Dictionary = {} ## hücre -> karonun (ilk opak satır, son opak satır); her hücre için TEK kez (eskiden iki kez API'den okunuyordu)
+	var rows_of: Dictionary = {}
 	for cell: Vector2i in info:
 		var inf: Array = info[cell]
 		var rows: Vector2i = _tile_rows_of(layer, inf[0], inf[1], inf[3], inf[4])
@@ -401,7 +432,6 @@ func object_bases(layer: TileMapLayer) -> Dictionary:
 	return cell_bases
 
 
-## cell_bases: harita hücresi -> nesne kökünün dünya y'si. Veri dokusunu yazar, kopya katmanı kurar.
 func _add_object_front(layer: TileMapLayer, cell_bases: Dictionary, mode: String) -> void:
 	var rect: Rect2i = layer.get_used_rect()
 	if rect.size.x <= 0 or rect.size.y <= 0 or cell_bases.is_empty():
@@ -419,14 +449,12 @@ func _add_object_front(layer: TileMapLayer, cell_bases: Dictionary, mode: String
 	mat.set_shader_parameter("hucre_ofset", _cell_origin(layer))
 	var front: TileMapLayer = _make_front(layer, mat)
 	if mode == "bridge":
-		_bridge_materials.append(mat) ## karakter listesi _update_bridges'ten gelir; yaratık dizisi hep boş
+		_bridge_materials.append(mat)
 	else:
 		_front_materials.append(mat)
 	fronts.append({"layer": layer, "front": front, "mode": mode, "bases": cell_bases})
 
 
-## Nesne katmanındaki bazı karoları SİL / GERİ KOY (maden kırılınca/doğunca, bkz. mine_world.gd): asıl katman + ön kopya + derinlik kökleri.
-## tiles: [{"cell", "sid", "atlas", "alt"}, ...]; saved_bases: silerken kökler buraya yazılır, geri koyarken buradan okunur (hücre -> kök y).
 func set_object_tiles(layer: TileMapLayer, tiles: Array, present: bool, saved_bases: Dictionary) -> void:
 	var changed: bool = false
 	for f: Dictionary in fronts:
@@ -452,7 +480,6 @@ func set_object_tiles(layer: TileMapLayer, tiles: Array, present: bool, saved_ba
 		_build_coarse()
 
 
-## Saklanma çalılığı ön kopyası (hide_brush_visual.gd çağırır): yer katmanının sallanan materyalinin kopyası + derinlik kökleri. cell_bases: hücre -> ÇALININ kökünün dünya y'si.
 func add_brush_front(layer: TileMapLayer, cell_bases: Dictionary, ground_mat: ShaderMaterial) -> void:
 	var rect: Rect2i = layer.get_used_rect()
 	if rect.size.x <= 0 or rect.size.y <= 0 or cell_bases.is_empty():
@@ -474,7 +501,6 @@ func add_brush_front(layer: TileMapLayer, cell_bases: Dictionary, ground_mat: Sh
 	fronts.append({"layer": layer, "front": front, "mode": "brush", "bases": cell_bases})
 
 
-## Asıl katmanın kopyası: aynı karolar/dönüşüm, oyuncuların üstünde (z_index 2 köklü Node2D altında).
 func _make_front(layer: TileMapLayer, mat: ShaderMaterial) -> TileMapLayer:
 	var front := layer.duplicate() as TileMapLayer
 	front.name = String(layer.name) + " ön"
@@ -489,7 +515,6 @@ func _make_front(layer: TileMapLayer, mat: ShaderMaterial) -> TileMapLayer:
 	return front
 
 
-## ShaderMaterial.duplicate() script'ten set_shader_parameter ile verilen değerleri KOPYALAMIYOR (bkz. grass_sway.gd aynı not): tek tek aktarılır.
 func _copy_material(src: ShaderMaterial) -> ShaderMaterial:
 	var dst := ShaderMaterial.new()
 	dst.shader = src.shader
@@ -501,20 +526,14 @@ func _copy_material(src: ShaderMaterial) -> ShaderMaterial:
 	return dst
 
 
-## Hücre (0,0)'ın dünyadaki sol-üstü (karolar bu noktadan 16'şar).
 func _cell_origin(layer: TileMapLayer) -> Vector2:
 	return layer.to_global(layer.map_to_local(Vector2i.ZERO)) - Vector2(layer.tile_set.tile_size) * 0.5
 
 
-# ------------------------------------------------------------------ karo piksel analizi
-
-## Hücre (0,0)'ın dünyadaki sol-üstü (public: terrain_collision.gd de kullanır).
 func cell_origin(layer: TileMapLayer) -> Vector2:
 	return _cell_origin(layer)
 
 
-## Karonun GÖRÜNTÜLENEN satırları r0..r1 (dahil, 0..15) içindeki opak piksellerin karo içi (x, y) konumları. Yatay/dikey çevirme hesaba katılır; dönmüş
-## (transpose) karoda aralıktaki tüm pikseller opak sayılır. Collision ayak izi (bkz. terrain_collision.gd) nesne tabanındaki bandı buradan alır.
 func opaque_pixels(layer: TileMapLayer, cell: Vector2i, r0: int, r1: int) -> Array[Vector2i]:
 	var out: Array[Vector2i] = []
 	var sid: int = layer.get_cell_source_id(cell)
@@ -565,8 +584,6 @@ func opaque_pixels(layer: TileMapLayer, cell: Vector2i, r0: int, r1: int) -> Arr
 	return out
 
 
-## Karonun TÜM opak piksellerinin (sayı, min x, min y, max x, max y) özeti - opaque_pixels(layer, cell, 0, 15) listesini gezip toplamakla AYNI sonuç, liste kurmadan
-## (terrain_collision.object_groups karo başına bunu soruyor, madde 372). Opak yoksa / karo yoksa [0, 99, 99, -1, -1].
 func opaque_bounds(layer: TileMapLayer, cell: Vector2i) -> Array:
 	var none: Array = [0, 99, 99, -1, -1]
 	var sid: int = layer.get_cell_source_id(cell)
@@ -648,14 +665,12 @@ func _alpha_ok_table() -> PackedByteArray:
 			_alpha_ok[b] = 1 if probe.get_pixel(b, 0).a > OPAQUE_ALPHA else 0
 	return _alpha_ok
 
-## (ilk opak satır, son opak satır) karonun kendi içinde (0..15); boşsa (-1, -1). Dikey çevirme dikkate alınır, dönmüş (transpose) karo tam hücre sayılır.
 func _tile_rows(layer: TileMapLayer, cell: Vector2i) -> Vector2i:
 	var coords: Vector2i = layer.get_cell_atlas_coords(cell)
 	var td: TileData = layer.get_cell_tile_data(cell)
 	return _tile_rows_of(layer, layer.get_cell_source_id(cell), coords, td != null and td.flip_v, td != null and td.transpose)
 
 
-## _tile_rows'un hücre sorgusuz hâli (object_bases hücre bilgisini zaten okudu): önce önbellek, sonra kaynak/karo denetimi - sonuç AYNI.
 func _tile_rows_of(layer: TileMapLayer, sid: int, coords: Vector2i, flip_v: bool, transpose: bool) -> Vector2i:
 	var key := Vector4i(sid, coords.x, coords.y, (1 if flip_v else 0) + (2 if transpose else 0))
 	if _rows_cache.has(key):
@@ -687,13 +702,11 @@ func _image_of(tex: Texture2D) -> Image:
 	return _image_cache[tex]
 
 
-## (ilk opak satır, son opak satır) - boşsa (-1, -1).
 func _opaque_rows(img: Image, r: Rect2i) -> Vector2i:
 	var first: int = -1
 	var last: int = -1
 	var bytes: PackedByteArray = _bytes_of(img)
 	if not bytes.is_empty():
-		## RGBA8: ham baytlardan (get_pixel'dan çok daha hızlı; eşik tablosu get_pixel'dan kurulu -> sonuç aynı, madde 372)
 		var ok: PackedByteArray = _alpha_ok_table()
 		var w: int = img.get_width()
 		for y in range(r.size.y):
@@ -729,9 +742,6 @@ func _union(parent: Dictionary, a: Vector2i, b: Vector2i) -> void:
 		parent[rb] = ra
 
 
-# ------------------------------------------------------------------ çalışma anı
-
-## Karakter listesi: yerel oyuncu + uzak oyuncu kuklaları (ayak x, ayak y, yarım genişlik, boy) - grass_sway.gd ile aynı kurallar.
 static func collect_characters(tree: SceneTree) -> Array[Vector4]:
 	var chars: Array[Vector4] = []
 	for n: Node2D in character_nodes(tree):
@@ -741,10 +751,6 @@ static func collect_characters(tree: SceneTree) -> Array[Vector4]:
 	return chars
 
 
-## Karakterin örtülecek gövdesi (yarım genişlik, ayaktan yukarı boy; dünya px). 2026-10-10 (kullanıcı: "Assasin çocuğun saçı ağaçların arkasında
-## görünmüyor"): eskiden HERKES sabit 29 px boy alıyordu; uzun saçlı/şapkalı karakterlerin tepesi bu dikdörtgenin dışında kaldığı için ağacın önünde
-## çiziliyordu. Artık karakterin AnimatedSprite2D'sinin geçerli animasyonunun ilk karesindeki opak alanın TEPESİ ölçülür (animasyon başına bir kez, meta
-## önbelleği), en az eski sabitler. Yön/kare değişince tepe birkaç px oynayabilir - +2 px pay.
 static func character_extent(n: Node2D) -> Vector2:
 	var a: AnimatedSprite2D = n.get_node_or_null("AnimatedSprite2D") as AnimatedSprite2D
 	if a == null or a.sprite_frames == null or not a.sprite_frames.has_animation(a.animation):
@@ -773,10 +779,6 @@ static func character_extent(n: Node2D) -> Vector2:
 	return Vector2(minf(half_w, BODY_HALF_WIDTH * 1.6), clampf(feet_y - top_y + 2.0, BODY_HEIGHT, BODY_HEIGHT * 2.2))
 
 
-## Gövdeden TAŞAN, karakterle birlikte örtülmesi gereken görünür eklenti (2026-10-19, kullanıcı: "başka Y ekseni sorunları da var bu şekilde tuhaf
-## tuhaf" - ağacın arkasındaki oyuncunun gövdesi örtülüyor ama kalkan baloncuğunun ~52 px'lik kalanı ağacın üstünde düz kesik kenarlarla kalıyordu).
-## Şimdilik kalkan baloncuğu (ShieldVisual/BubbleSprite, oyuncu + kukla). Döner (yarım genişlik, ayaktan yukarı boy, ayaktan aşağı taşma); yoksa sıfır.
-## Silahlar / can barı / ad BİLEREK dışarıda: savaşta görünür kalmaları gerekiyor.
 static func attachment_extent(n: Node2D) -> Vector3:
 	var a: AnimatedSprite2D = n.get_node_or_null("ShieldVisual/BubbleSprite") as AnimatedSprite2D
 	if a == null or not a.is_visible_in_tree() or a.sprite_frames == null or not a.sprite_frames.has_animation(a.animation):
@@ -791,10 +793,8 @@ static func attachment_extent(n: Node2D) -> Vector3:
 	return Vector3(absf(center.x - n.global_position.x) + half.x, feet_y - (center.y - half.y), maxf(0.0, center.y + half.y - feet_y))
 
 
-## collect_characters'ın düğümleri (aynı süzgeç, aynı sıra): köprü katı durumu karakter başına tutulur.
 static func character_nodes(tree: SceneTree) -> Array[Node2D]:
 	var nodes: Array[Node2D] = []
-	## "npc_actors": demirci / seyyar satıcı NPC'leri (npc_actor.gd) - oyuncularla aynı derinlik kuralı; SON sırada, oyuncuların yerini almazlar.
 	for group_name in ["player", "remote_players", "npc_actors"]:
 		for n in tree.get_nodes_in_group(group_name):
 			if nodes.size() >= MAX_CHARACTERS:
@@ -805,7 +805,6 @@ static func character_nodes(tree: SceneTree) -> Array[Node2D]:
 	return nodes
 
 
-## Köprü katı: her karakterin durumunu (güvertede mi / altında mı) ilerletir, SADECE zemin katındakileri köprü kopyalarına verir.
 func _update_bridges() -> void:
 	var ground: Array[Vector4] = []
 	var live: Dictionary = {}
@@ -815,7 +814,6 @@ func _update_bridges() -> void:
 		var feet: Vector2 = n.global_position + Vector2(0.0, FEET_OFFSET)
 		var st: Dictionary = BridgeDeckScript.step_state(_deck.get(id, {}), feet, bridge_rects)
 		_deck[id] = st
-		## Köprüden uzaktaki karakter listeye girmez (liste sabit kalır -> shader parametresi her karede yazılmaz).
 		if not bool(st["deck"]) and _near_bridge(feet):
 			var hb: Vector2 = character_extent(n)
 			ground.append(Vector4(feet.x, feet.y, hb.x, hb.y))
@@ -840,9 +838,6 @@ func _near_bridge(feet: Vector2) -> bool:
 	return false
 
 
-## GÜVERTE KORKULUĞU (2026-10-09, kullanıcı: "köprünün üstündeyken yere yürüyebiliyorum"): güvertedeki karakter ayağı `to_feet`'e giderse köprü dikdörtgeninin
-## YANINDAN (uzun eksene dik kenar: korkuluk) çıkıyorsa true (engelle); köprünün iki ucundan (uzun eksen boyunca, dikdörtgenin genişliği içinde) çıkış serbest.
-## Güvertede değilse ya da köprü yoksa false. player.gd `_block_movement_into_terrain` çağırır.
 func deck_blocks(n: Node2D, to_feet: Vector2) -> bool:
 	var st: Dictionary = _deck.get(n.get_instance_id(), {})
 	if not bool(st.get("deck", false)):
@@ -863,8 +858,7 @@ static func deck_exit_blocked(rect: Rect2, to_feet: Vector2, from_feet: Vector2 
 		c0 = minf(c0 + DECK_TOP_INSET, c1 - 4.0)
 		c1 -= DECK_BOTTOM_INSET
 	if across >= c0 and across < c1:
-		return false ## şeridin içinde: köprüde yürümek ya da uçtan dışarı çıkmak serbest
-	## Şerit dışı: sadece şeride DÖNEN adım serbest (uçtan girip korkuluk satırında doğan karakter sıkışmasın).
+		return false
 	if from_feet.is_finite():
 		var from_across: float = from_feet.y if long_x else from_feet.x
 		var d_from: float = maxf(c0 - from_across, from_across - c1)
@@ -874,7 +868,6 @@ static func deck_exit_blocked(rect: Rect2, to_feet: Vector2, from_feet: Vector2 
 	return true
 
 
-## Karakter köprünün GÜVERTESİNDE mi (testler / hata ayıklama).
 func is_on_deck(n: Node2D) -> bool:
 	return bool((_deck.get(n.get_instance_id(), {}) as Dictionary).get("deck", false))
 
@@ -889,7 +882,7 @@ func _process(_delta: float) -> void:
 		if strength != null and strength != (pair[1] as ShaderMaterial).get_shader_parameter("strength"):
 			(pair[1] as ShaderMaterial).set_shader_parameter("strength", strength)
 	var chars: Array[Vector4] = []
-	var front: Array[Vector4] = [] ## kopyalara giden dikdörtgen: gövde + görünür eklenti (attachment_extent)
+	var front: Array[Vector4] = []
 	var below := PackedFloat32Array()
 	for n: Node2D in character_nodes(get_tree()):
 		var feet: Vector2 = n.global_position + Vector2(0.0, FEET_OFFSET)
@@ -914,13 +907,11 @@ func _process(_delta: float) -> void:
 	if not _brush_materials.is_empty():
 		_update_brush_alpha(_last_chars)
 	if _creatures_on:
-		## CreatureDepth + main.gd çizim sırası ÇİFT karelerde çalışır: bu güncelleme TEK karelerde (aynı karede yığılmasınlar)
 		_creature_frame += 1
 		if _creature_frame % CREATURE_UPDATE_FRAMES == 1:
 			update_creatures()
 
 
-## Saklanma çalılığı: çalının İÇİNDEKİ karakterin (ayağı çalılık hücresinde) üstüne yapraklar INSIDE_FOLIAGE_ALPHA opaklıkla çizilir, dışındakine tam (karakter_orter = opaklık + 1; 0 = yazılmadı).
 func _update_brush_alpha(chars: Array[Vector4]) -> void:
 	var vals: Array[float] = []
 	var tree: SceneTree = get_tree()
@@ -935,15 +926,17 @@ func _update_brush_alpha(chars: Array[Vector4]) -> void:
 		m.set_shader_parameter("karakter_orter", vals)
 
 
-# ------------------------------------------------------------------ yaratıklar (ağaç/ev arkasında yürüyen yaratık örtülsün)
-
-## Kaba ızgara: her kopya katmanın nesne hücresi -> o hücreye değen 32 px'lik kaba hücrelerde EN BÜYÜK kök y'si.
 func _build_coarse() -> void:
+	_cover_ready = true
+	_cover_src.clear()
+	_cover.clear()
 	_coarse.clear()
 	_near.clear()
-	for f: Dictionary in fronts:
+	for fi in range(fronts.size()):
+		var f: Dictionary = fronts[fi]
 		if f["mode"] == "bridge":
-			continue ## yaratıklar köprü kopyasına dahil değil
+			continue
+		var cover: bool = f["mode"] != "brush"
 		var layer: TileMapLayer = f["layer"]
 		var ofset: Vector2 = _cell_origin(layer)
 		var bases: Dictionary = f["bases"]
@@ -956,13 +949,16 @@ func _build_coarse() -> void:
 					var key := Vector2i(cx, cy)
 					if base > float(_coarse.get(key, -1.0e9)):
 						_coarse[key] = base
+					if cover:
+						if not _cover_src.has(key):
+							_cover_src[key] = []
+						(_cover_src[key] as Array).append(Vector3i(cell.x, cell.y, fi))
 	for key: Vector2i in _coarse:
 		for dx in range(-NEAR_CELLS, NEAR_CELLS + 1):
 			for dy in range(-NEAR_CELLS, NEAR_CELLS + 1):
 				_near[key + Vector2i(dx, dy)] = true
 
 
-## Dikdörtgene (x0..x1, y0..y1) değen kaba hücrelerdeki en büyük nesne kökü (yoksa -1e9).
 func max_base_in(x0: float, y0: float, x1: float, y1: float) -> float:
 	var best: float = -1.0e9
 	for cx in range(floori(x0 / COARSE), floori(x1 / COARSE) + 1):
@@ -973,7 +969,50 @@ func max_base_in(x0: float, y0: float, x1: float, y1: float) -> float:
 	return best
 
 
-## Görüntü merkezi + yarıçap (z). Kamera yoksa (testler) ilk karakterin çevresi; o da yoksa yarıçap -1.
+func front_cover_points(points: PackedVector2Array, rect: Rect2, feet_y: float, hit: PackedByteArray) -> PackedByteArray:
+	if not _cover_ready:
+		_build_coarse()
+	if _cover_src.is_empty():
+		return hit
+	for cx in range(floori(rect.position.x / COARSE), floori(rect.end.x / COARSE) + 1):
+		for cy in range(floori(rect.position.y / COARSE), floori(rect.end.y / COARSE) + 1):
+			var key := Vector2i(cx, cy)
+			if not _cover_src.has(key):
+				continue
+			if not _cover.has(key):
+				_cover[key] = _cover_entries(key)
+			for e: Array in _cover[key]:
+				if float(e[0]) <= feet_y + 0.5 or not rect.intersects(e[1]):
+					continue
+				var tile: Rect2 = e[1]
+				var mask: PackedByteArray = e[2]
+				for i in range(points.size()):
+					if hit[i] == 0 and tile.has_point(points[i]):
+						var l: Vector2 = points[i] - tile.position
+						hit[i] = mask[int(l.y) * int(CELL) + int(l.x)]
+	return hit
+
+
+func _cover_entries(key: Vector2i) -> Array:
+	var out: Array = []
+	for v: Vector3i in _cover_src[key]:
+		var f: Dictionary = fronts[v.z]
+		var layer: TileMapLayer = f["layer"]
+		var cell := Vector2i(v.x, v.y)
+		var base: Variant = (f["bases"] as Dictionary).get(cell)
+		if base == null or not is_instance_valid(layer) or layer.tile_set == null:
+			continue
+		var px: Array[Vector2i] = opaque_pixels(layer, cell, 0, int(CELL) - 1)
+		if px.is_empty():
+			continue
+		var mask := PackedByteArray()
+		mask.resize(int(CELL) * int(CELL))
+		for q: Vector2i in px:
+			mask[q.y * int(CELL) + q.x] = 1
+		out.append([float(base), Rect2(_cell_origin(layer) + Vector2(cell) * CELL, Vector2(CELL, CELL)), mask])
+	return out
+
+
 func _view_circle() -> Vector3:
 	var cam: Camera2D = get_viewport().get_camera_2d() if is_inside_tree() else null
 	if cam != null:
@@ -985,14 +1024,12 @@ func _view_circle() -> Vector3:
 	return Vector3(0.0, 0.0, -1.0)
 
 
-## Yaratığın ayağının dünya y'si (main.gd'nin ölçtüğü değer; main yoksa kök noktası).
 func _foot_y(n: Node2D) -> float:
 	if _main != null and is_instance_valid(_main) and _main.has_method("_creature_foot_y"):
 		return float(_main.call("_creature_foot_y", n))
 	return n.global_position.y
 
 
-## Nesne kümesine değen yaratıkların gövde dikdörtgenlerini (ayak x, ayak y, yarım genişlik, boy) bulup tüm kopya katmanlara yazar.
 func update_creatures() -> void:
 	var entries: Array[Vector4] = []
 	var view: Vector3 = _view_circle()
@@ -1001,7 +1038,7 @@ func update_creatures() -> void:
 		var found: Array = []
 		var seen: Dictionary = {}
 		var cand: Array = EnemyQueryScript.candidates(get_tree(), center, view.z)
-		for group_name in ["player_ally", "pvp_rivals", "player_allies", "ysort_pets", "depth_props"]: ## ysort_pets: yer evcili vekili (pet_depth_proxy.gd); depth_props: Oakley çiçeği + zemin efekti (oakley_flower.gd DERİNLİK notu)
+		for group_name in ["player_ally", "pvp_rivals", "player_allies", "ysort_pets", "depth_props"]:
 			cand = cand + get_tree().get_nodes_in_group(group_name)
 		var half: Vector2 = Vector2(view.z, view.z)
 		var cam: Camera2D = get_viewport().get_camera_2d()
@@ -1015,7 +1052,6 @@ func update_creatures() -> void:
 			var d: Vector2 = pos - center
 			if absf(d.x) > half.x or absf(d.y) > half.y:
 				continue
-			## ucuz ön eleme: yakınında hiç nesne hücresi olmayan (açık arazi) yaratığın gövdesi/ayağı hesaplanmaz
 			if not _near.has(Vector2i(floori(pos.x / COARSE), floori(pos.y / COARSE))):
 				continue
 			if seen.has(n2) or n2.get("is_dead") == true:
@@ -1041,7 +1077,6 @@ func update_creatures() -> void:
 		m.set_shader_parameter("yaratiklar", entries)
 
 
-## Yaratığın gövde yarı genişliği ve boyu (dünya px): görselin ilk karesindeki opak alandan x ölçek, BODY_MARGIN payla. Düğüm başına bir kez (meta).
 func creature_body(n: Node2D) -> Vector2:
 	if n.has_meta("_depth_body"):
 		return n.get_meta("_depth_body")
@@ -1061,7 +1096,6 @@ func creature_body(n: Node2D) -> Vector2:
 	return body
 
 
-## Sprite karesinin (hframes x vframes bölünmüş ilk kare ya da AnimatedSprite2D'nin geçerli animasyonunun ilk karesi) opak alan boyu (px, ölçeksiz); ölçülemezse (0,0).
 func _used_size(vis: Node2D) -> Vector2:
 	var tex: Texture2D = null
 	var frame_size := Vector2.ZERO

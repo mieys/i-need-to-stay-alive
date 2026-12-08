@@ -1,12 +1,5 @@
 extends Node
 
-## TAKIM ÜSSÜ KAMPI görünüşü (PvPvE, madde 607; kullanıcının kamp.zip paketi, tools/kamp/gen_kamp.py -> kamp_yerlesim.gd + assets/map/kamp/).
-## - Parçalar Main'in DOĞRUDAN çocukları (çadır, kamp ateşi, kütük, kaya, kamp karakterleri): "ysort_props" ile yaratık / evcil ayak sırasına girer
-##   (main.gd CREATURE_SORT_GROUPS) ve totem_base.gd DERİNLİK yöntemiyle arkasında karakter duran parça z 2'ye çıkar (oyuncu z 1'in üstü,
-##   ağaç / ev ön kopyası z 3'ün altı). Derinlik denetimi tek düğümde, birkaç karede bir, bütün parçalar için.
-## - Çadırlar "move_blockers" çemberi (player.gd _block_movement_into_blockers): oyuncu çadırın içinden geçemez. Diğer parçalar geçilir.
-## - Zemin / ağaç çizilmez: kamp kurulduğu haritanın zeminine oturur. Animasyonlu parçalar paketin 150 ms karesiyle döner (rastgele başlangıç).
-## - Kozmetik: her makine kendi kurar (konum pvp_net.gd ile host'tan), ağ trafiği yok.
 
 const LayoutScript := preload("res://scripts/pvp/kamp_yerlesim.gd")
 const DepthOccludersScript := preload("res://scripts/depth_occluders.gd")
@@ -18,12 +11,10 @@ const DEPTH_EVERY := 3
 
 var center: Vector2 = Vector2.ZERO
 var team: int = 0
-var _pieces: Array = [] ## [{"node": CanvasItem, "x": orta x, "base": ayak y, "top": üst y, "half": yarım genişlik}]
+var _pieces: Array = []
 var _blockers: Array[Node2D] = []
 
 
-## main: parçaların ekleneceği düğüm (Main). Parçalar bu düğümün silinmesiyle değil, _exit_tree'de temizlenir.
-## max_r > 0: dar yer (zindan) - yalnız ayak ortası + yarım genişliğinin yarısı bu yarıçapa sığan parçalar (kamp ateşi hep) kurulur.
 func build(main: Node, at: Vector2, team_index: int, max_r: float = 0.0) -> void:
 	center = at
 	team = team_index
@@ -79,7 +70,6 @@ func build(main: Node, at: Vector2, team_index: int, max_r: float = 0.0) -> void
 			_blockers.append(b)
 
 
-## Parça dar kampa sığar mı (ayak ortasının kamp merkezine uzaklığı + yarım genişliğin yarısı).
 static func fits(e: Dictionary, max_r: float) -> bool:
 	var foot := Vector2(float(e["x"]) + float(e["w"]) * 0.5, float(e["y"]) + float(e["ayak"]))
 	return foot.length() + float(e["w"]) * 0.25 <= max_r
@@ -117,7 +107,6 @@ func _exit_tree() -> void:
 	_blockers.clear()
 
 
-## Çadır çarpışma çemberi ("move_blockers" sözleşmesi, player.gd _block_movement_into_blockers).
 class TentBlocker extends Node2D:
 	var block_radius: float = 24.0
 

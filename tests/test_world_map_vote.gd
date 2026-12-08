@@ -5,6 +5,8 @@ extends Node
 ## istemci RPC gövdeleri tek tek çağrılır. İki süreçli gerçek doğrulama ayrı (tools/mp_audit).
 
 const MapProfiles := preload("res://scripts/map_profiles.gd")
+const MetaProgress := preload("res://scripts/meta_progress.gd")
+const META_TMP := "user://test_world_map_vote_meta.cfg"
 
 var _resolved: Array = []
 var _finished: Array = []
@@ -17,6 +19,8 @@ func _ids() -> Array:
 
 func _host_room(peers: Array) -> void:
 	_cleanup()
+	MetaProgress.set_path_override(META_TMP)
+	MetaProgress.set_unlock_all(true)
 	NetworkManager.is_multiplayer_active = true
 	NetworkManager.is_host = true
 	NetworkManager._host_peer = 1
@@ -54,14 +58,18 @@ func _cleanup() -> void:
 	NetworkManager.is_multiplayer_active = false
 	NetworkManager.is_host = false
 	NetworkManager._host_peer = 0
+	MetaProgress.set_unlock_all(false)
+	MetaProgress.set_path_override("")
+	DirAccess.remove_absolute(ProjectSettings.globalize_path(META_TMP))
 
 
 func test_decide_majority_tie_and_fallback() -> void:
 	var ids: Array = _ids()
-	assert(ids.size() >= 3, "en az üç seçilebilir harita")
+	## madde 937 (2026-12-03): seçilebilir yalnız iki harita (ada + çöl yarımadası); yedek harita oylanmayan bir kimlik
+	assert(ids.size() >= 2, "en az iki seçilebilir harita")
 	var a: String = ids[0]
 	var b: String = ids[1]
-	var c: String = ids[2]
+	var c: String = "yedek_harita"
 	assert(NetworkManager.world_map_decide({}, c, 5) == [c, false], "hiç oy yok: yedek harita")
 	assert(NetworkManager.world_map_decide({1: a}, c, 5) == [a, false], "tek oy")
 	assert(NetworkManager.world_map_decide({1: a, 2: b, 3: b}, c, 0) == [b, false], "çoğunluk kazanır (roll etkisiz)")
@@ -69,7 +77,7 @@ func test_decide_majority_tie_and_fallback() -> void:
 	assert(NetworkManager.world_map_decide({1: b, 2: a}, c, 0) == [a, true], "eşitlik roll 0 -> profil sırasında ilk")
 	assert(NetworkManager.world_map_decide({1: b, 2: a}, c, 1) == [b, true], "eşitlik roll 1 -> ikinci")
 	assert(NetworkManager.world_map_decide({1: b, 2: a}, c, 3) == [b, true], "roll eşit sayıya göre döner")
-	assert(NetworkManager.world_map_decide({1: a, 2: b, 3: c, 4: c}, a, 7) == [c, false], "3 oy dağılımı: en çok alan")
+	assert(NetworkManager.world_map_decide({1: a, 2: b, 3: b, 4: a, 5: b}, c, 7) == [b, false], "5 oy dağılımı: en çok alan")
 
 
 func test_vote_needed_only_with_two_or_more_players() -> void:
@@ -94,7 +102,7 @@ func test_everyone_voted_resolves_then_host_starts_after_hold() -> void:
 	NetworkManager.cast_world_map_vote(ids[1]) ## host'un kendi oyu
 	NetworkManager._host_record_world_map_vote(77, ids[1])
 	assert(_resolved.is_empty() and NetworkManager.world_map_vote_winner == "", "herkes oy vermeden bitmemeli")
-	NetworkManager._host_record_world_map_vote(88, ids[2])
+	NetworkManager._host_record_world_map_vote(88, ids[0])
 	assert(_resolved == [[ids[1], false]], "herkes oy verdi: çoğunluk kazanır: %s" % str(_resolved))
 	assert(NetworkManager.world_map_vote_winner == ids[1])
 	assert(_finished.is_empty(), "kazanan önce gösterilir, oyun hemen başlamaz")
@@ -112,8 +120,8 @@ func test_vote_can_change_until_result_and_invalid_votes_are_ignored() -> void:
 	_host_room([1, 77, 88])
 	NetworkManager.host_begin_world_map_vote(ids[0])
 	NetworkManager._host_record_world_map_vote(77, ids[0])
-	NetworkManager._host_record_world_map_vote(77, ids[2]) ## oyunu değiştirdi
-	assert(NetworkManager.world_map_votes[77] == ids[2], "son oy geçerli")
+	NetworkManager._host_record_world_map_vote(77, ids[1]) ## oyunu değiştirdi
+	assert(NetworkManager.world_map_votes[77] == ids[1], "son oy geçerli")
 	NetworkManager._host_record_world_map_vote(999, ids[1]) ## odada olmayan
 	NetworkManager._host_record_world_map_vote(88, "yok_boyle_harita") ## geçersiz harita
 	assert(not NetworkManager.world_map_votes.has(999) and not NetworkManager.world_map_votes.has(88))
@@ -124,8 +132,8 @@ func test_vote_can_change_until_result_and_invalid_votes_are_ignored() -> void:
 	NetworkManager._host_record_world_map_vote(88, ids[0])
 	assert(NetworkManager.world_map_vote_winner == ids[0])
 	NetworkManager.cast_world_map_vote(ids[1])
-	NetworkManager._host_record_world_map_vote(77, ids[1])
-	assert(NetworkManager.world_map_votes[77] == ids[2] and NetworkManager.world_map_votes[1] == ids[0], "sonuç sonrası oy değişmez")
+	NetworkManager._host_record_world_map_vote(77, ids[0])
+	assert(NetworkManager.world_map_votes[77] == ids[1] and NetworkManager.world_map_votes[1] == ids[0], "sonuç sonrası oy değişmez")
 	_cleanup()
 
 
@@ -133,11 +141,11 @@ func test_timeout_counts_only_cast_votes() -> void:
 	var ids: Array = _ids()
 	_host_room([1, 77, 88])
 	NetworkManager.host_begin_world_map_vote(ids[0])
-	NetworkManager._host_record_world_map_vote(77, ids[2])
+	NetworkManager._host_record_world_map_vote(77, ids[1])
 	NetworkManager.update_world_map_vote_timer(NetworkManager.WORLD_MAP_VOTE_TIMEOUT - 1.0)
 	assert(_resolved.is_empty(), "süre dolmadan bitmez")
 	NetworkManager.update_world_map_vote_timer(1.5)
-	assert(_resolved == [[ids[2], false]], "süre doldu: oy veren tek kişinin haritası: %s" % str(_resolved))
+	assert(_resolved == [[ids[1], false]], "süre doldu: oy veren tek kişinin haritası: %s" % str(_resolved))
 	_cleanup()
 
 
@@ -208,16 +216,36 @@ func test_client_rpc_bodies_validate_and_keep_my_pending_vote() -> void:
 	assert(NetworkManager.world_map_votes == {5: ids[0], 7: ids[1]}, "geçersiz harita yok sayılır: %s" % str(NetworkManager.world_map_votes))
 	assert(is_equal_approx(NetworkManager.world_map_vote_time_left, 12.5))
 	## host yayını benim son oyumdan önce üretildiyse bekleyen oyum ezilmez
-	NetworkManager._world_map_my_vote = ids[2]
+	NetworkManager._world_map_my_vote = ids[1]
 	NetworkManager._rpc_world_map_votes(PackedInt32Array([5]), PackedStringArray([ids[0]]), 10.0)
-	assert(NetworkManager.world_map_votes.get(me, "") == ids[2] and NetworkManager.my_world_map_vote() == ids[2], "bekleyen oyum korunur")
+	assert(NetworkManager.world_map_votes.get(me, "") == ids[1] and NetworkManager.my_world_map_vote() == ids[1], "bekleyen oyum korunur")
 	## sonuç: kazanan + beraberlik bayrağı + sinyal; sonra gelen oy listesi yok sayılır
 	NetworkManager._rpc_world_map_vote_result(ids[1], true)
 	assert(NetworkManager.world_map_vote_winner == ids[1] and NetworkManager.world_map_vote_tie)
 	NetworkManager._rpc_world_map_votes(PackedInt32Array([5]), PackedStringArray([ids[0]]), 3.0)
-	assert(NetworkManager.world_map_votes.get(me, "") == ids[2], "sonuçtan sonra liste değişmez")
+	assert(NetworkManager.world_map_votes.get(me, "") == ids[1], "sonuçtan sonra liste değişmez")
 	## yeni açılış önceki oylamayı sıfırlar
 	NetworkManager.world_map_open = false
-	NetworkManager._rpc_world_map(true, ids[0])
+	NetworkManager._rpc_world_map(true, ids[0], PackedStringArray(ids))
 	assert(NetworkManager.world_map_votes.is_empty() and NetworkManager.world_map_vote_winner == "" and NetworkManager.my_world_map_vote() == "")
+	_cleanup()
+
+
+## Sıralı açılma (madde 1068): host yalnız KENDİ ilerlemesinde açık haritaya gelen oyu sayar; istemci açık listeyi host'tan alır.
+func test_locked_map_votes_are_ignored() -> void:
+	_host_room([1, 77])
+	MetaProgress.set_unlock_all(false)
+	assert(MapProfiles.open_ids() == ["dort_kose"], "yeni kayıtta yalnız ada açık: %s" % str(MapProfiles.open_ids()))
+	NetworkManager.host_begin_world_map_vote("dort_kose")
+	assert(NetworkManager.world_map_open_ids == ["dort_kose"])
+	NetworkManager._host_record_world_map_vote(77, "col_ada")
+	assert(not NetworkManager.world_map_votes.has(77), "kilitli haritaya oy sayılmaz")
+	NetworkManager._host_record_world_map_vote(77, "dort_kose")
+	assert(NetworkManager.world_map_votes.get(77, "") == "dort_kose")
+	_cleanup()
+	NetworkManager._rpc_world_map(true, "dort_kose", PackedStringArray(["col_ada", "yok_boyle", "ana"]))
+	assert(NetworkManager.world_map_open_ids == ["col_ada"], "istemci: bilinmeyen / pasif harita atılır: %s" % str(NetworkManager.world_map_open_ids))
+	NetworkManager._rpc_world_map(true, "dort_kose", PackedStringArray())
+	assert(NetworkManager.world_map_open_ids == [MapProfiles.fallback_id()], "boş liste yedeğe düşer")
+	NetworkManager._rpc_world_map(false, "", PackedStringArray())
 	_cleanup()

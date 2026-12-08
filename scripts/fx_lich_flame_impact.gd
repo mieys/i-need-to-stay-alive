@@ -1,8 +1,5 @@
 extends Sprite2D
 
-## Lich "Ruh Alevi" isabeti (madde 280): yukarı kıvrılan turkuaz alev dilleri + merkez parlama + yere yayılan kesik halka, pişmiş sayfa
-## (tools/gen_lich_ruh_alevi.py, 25 fps). fx_enemy_bolt_impact.gd'nin lich karşılığı - aynı MAX_ALIVE bütçesi (aynı anda çok isabet
-## oyuncunun üstünde tek parlama gibi görünür, fazlası atlanır). `color` gece ışığı içindir (night_glow_catalog BY_SCRIPT "cp").
 
 const PixelDraw := preload("res://scripts/pixel_draw.gd")
 const LichFlame := preload("res://scripts/lich_soul_flame.gd")
@@ -15,7 +12,6 @@ const MAX_ALIVE := 16
 
 static var _alive: int = 0
 
-## Normal atışın (STYLE_SMALL) küçük isabeti.
 var small: bool = false
 var color: Color = LichFlame.TINT
 var _t: float = 0.0

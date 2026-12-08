@@ -1,48 +1,31 @@
 extends RefCounted
 
-## ÜÇ KARDEŞ (ana haritanın SON bossu, Kademe 10; kullanıcı isteği 2026-11-14): Kılıç / Ok / Büyü Kardeş TEK bir bossu temsil eder - üçü birlikte doğar,
-## canları ve kalkanları üst bardaki ORTAK barın 3 parçasıdır (boss_bar_top.gd trio_entry). Kullanıcı: "oyundaki en zor boss olmalı".
-## Bir kardeş ölünce (kullanıcı seçimi "Ölür, kalanlar öfkelenir") kalanlar ÖFKELENİR (on_sibling_died): hasar / hız / yetenek sıklığı artar, kalkanları
-## bir miktar dolar ve ölen kardeşin imza yeteneğini devralırlar (Kılıç -> Atılma, Ok -> Ok Yağmuru, Büyü -> Meteor). Son kalan en tehlikelisidir.
-## SADECE host / tek oyunculuda çalışır (enemy_abilities.gd "kardes_*" aileleri). Görseller istemcilere: özel animasyon boss_event "anim",
-## mermi/alan efektleri broadcast_enemy_ability_fx ("kardes_shot" / "kardes_zone" / "charge_lane"), atılma sırasında ağ hızı tavanı boss_event "netcap",
-## ışınlanma boss_event "warp" (enemy.gd on_ability_vfx).
-##   KILIÇ KARDEŞ (yakın dövüş, çevik): ATILMA KESİĞİ (şerit uyarısı -> 2 zincir atılma, yolundakine kanama), KASIRGA (yakındaki herkese alan + savurma),
-##     KILIÇ DALGASI (uzaktaki hedefe zemin boyunca ilerleyen 4 kesik). Normal saldırı = C++ temas.
-##   OK KARDEŞ (vur-kaç, menzil tutar - sahnede is_ranged): SALVO (3-5 ok yelpaze), OK YELPAZESİ (11 ok), OK YAĞMURU (her oyuncunun çevresine düşen oklar),
-##     GERİ SIÇRAMA (yakına gelen oyuncudan geri atlar + anında salvo).
-##   BÜYÜ KARDEŞ (elemental): ATEŞ TOPLARI (3'lü, yanma), BUZ HALKASI (2 halka buz oku, yavaşlatma), YILDIRIM (her oyuncuya 3 ardışık çarpma, kısa sersemleme),
-##     BUZ DİKENİ HATTI (hedefe doğru ilerleyen diken sırası), METEOR YAĞMURU (büyük + 4 küçük alan, yanma), IŞINLANMA (yakına gelen oyuncudan kaçar).
-## Hasar sabitleri Kademe 10 için yazıldı (BOSS_HOME_TIER 10 -> çarpan 1,0); öfke çarpanı _rage_mult. Sayılar tek yerde (sabitler), kullanıcı oynayıp ayarlar.
 
 const AbilitiesScript := preload("res://scripts/enemy_abilities.gd")
 const MinoMath := preload("res://scripts/minotaur_math.gd")
+const PembeWallScript := preload("res://scripts/pembe_wall.gd")
 
 const ROLE_KILIC := "kardes_kilic"
 const ROLE_OK := "kardes_ok"
 const ROLE_BUYU := "kardes_buyu"
-## Bar sırası (soldan sağa) = bu sıra. enemy_spawner NEW_BOSS_TIERS[10] ve boss_bar_top.gd aynı listeyi kullanır.
 const TRIO_IDS := ["kardes_kilic1", "kardes_ok1", "kardes_buyu1"]
 const GROUP := "kardes_boss"
-## Ölen kardeşin kalanlara bıraktığı imza yeteneği.
 const LEGACY := {ROLE_KILIC: "dash", ROLE_OK: "rain", ROLE_BUYU: "meteor"}
 
-## --- öfke (kardeş başına bir kademe; iki kardeş ölünce 2) ---
-const RAGE_DAMAGE_STEP := 0.15   ## hasar +%15 / kademe (temas + yetenekler; madde 868: 0,25 -> 0,15)
-const RAGE_SPEED_STEP := 0.15    ## yürüme +%15 / kademe
-const RAGE_CD_STEP := 0.30       ## bekleme sayaçları %30 daha hızlı akar / kademe
-const RAGE_SHIELD_REFILL := 0.35 ## kalanların kalkanı azami kalkanın %35'i kadar dolar
+const RAGE_DAMAGE_STEP := 0.15
+const RAGE_SPEED_STEP := 0.15
+const RAGE_CD_STEP := 0.30
+const RAGE_SHIELD_REFILL := 0.35
 
-## --- KILIÇ ---
 const DASH_DAMAGE := 190.0
 const DASH_CD := Vector2(5.0, 6.5)
-const DASH_RANGE := Vector2(90.0, 560.0)  ## hedef bu aralıktayken atılır
+const DASH_RANGE := Vector2(90.0, 560.0)
 const DASH_WARN := 0.45
-const DASH_WARN_CHAIN := 0.28   ## zincirdeki sonraki atılmaların uyarısı
+const DASH_WARN_CHAIN := 0.28
 const DASH_LEN := 400.0
 const DASH_SPEED := 1150.0
 const DASH_WIDTH := 64.0
-const DASH_CHAIN := 2           ## bir dizideki atılma sayısı (+1 / öfke kademesi)
+const DASH_CHAIN := 2
 const DASH_PAUSE := 0.22
 const SPIN_DAMAGE := 230.0
 const SPIN_CD := Vector2(4.0, 5.5)
@@ -58,13 +41,12 @@ const WAVE_COUNT := 5
 const WAVE_STEP := 70.0
 const WAVE_RADIUS := 40.0
 
-## --- OK ---
 const ARROW_DAMAGE := 85.0
 const ARROW_SPEED := 560.0
 const VOLLEY_CD := Vector2(1.3, 1.7)
 const VOLLEY_RANGE := 620.0
-const VOLLEY_ARROWS := 3        ## +1 / öfke kademesi
-const VOLLEY_SPREAD_DEG := 9.0  ## oklar arası açı
+const VOLLEY_ARROWS := 3
+const VOLLEY_SPREAD_DEG := 9.0
 const FAN_CD := Vector2(7.0, 9.0)
 const FAN_ARROWS := 11
 const FAN_ARC_DEG := 80.0
@@ -79,9 +61,8 @@ const LEAP_TRIGGER := 160.0
 const LEAP_LEN := 250.0
 const LEAP_SPEED := 900.0
 
-## --- BÜYÜ ---
 const FIRE_DAMAGE := 120.0
-const FIRE_SPLASH := 60.0       ## patlama alanı (vurduğu yerde çevresine)
+const FIRE_SPLASH := 60.0
 const FIRE_SPEED := 340.0
 const FIRE_CD := Vector2(2.4, 3.0)
 const FIRE_RANGE := 650.0
@@ -126,12 +107,10 @@ var _busy: float = 0.0
 var _queue: Array = []
 var _last_pos: Dictionary = {}
 var _vel: Dictionary = {}
-## Elle sürülen hareket (atılma / geri sıçrama): {"dir", "left", "speed", "dmg", "ids", "then"}; boş = yok
 var _move: Dictionary = {}
 var _dash_chain: int = 0
 var _base_contact: float = -1.0
 var _base_speed: float = -1.0
-## Testler duvar sorgusunu değiştirebilir (oyunda GameManager.is_position_blocked_by_walls).
 var blocked_override: Callable = Callable()
 
 
@@ -148,7 +127,6 @@ func setup(owner_enemy: Node2D, fam: String) -> void:
 			_cd = {"fire": 1.5, "ice": 5.0, "bolt": 3.5, "spike": 6.5, "meteor": 9.0, "blink": 0.0}
 
 
-## Atılma sırasında yakın dövüş (C++ temas) vuruşu yok - isabet atılmanın kendisi.
 func blocks_melee() -> bool:
 	return not _move.is_empty()
 
@@ -167,7 +145,7 @@ func process(delta: float, _player: Node2D, _dist: float) -> void:
 	_track(delta)
 	_run_queue(delta)
 	if role != ROLE_KILIC:
-		e.set("_ranged_timer", 5.0) ## menzil tutma C++'ta (is_ranged), atışlar bu kitte: C++'ın düz büyü mermisi hiç ateşlenmesin
+		e.set("_ranged_timer", 5.0)
 	if not _move.is_empty():
 		_move_step(delta)
 		return
@@ -188,7 +166,6 @@ func process(delta: float, _player: Node2D, _dist: float) -> void:
 		_think_inherited()
 
 
-# ---------------------------------------------------------------------------------------------------- karar
 func _ready_cd(key: String) -> bool:
 	return float(_cd.get(key, 1.0)) <= 0.0
 
@@ -244,7 +221,6 @@ func _think_buyu() -> void:
 		_begin_fireballs(near)
 
 
-## Ölen kardeşten devralınan imza yetenekleri (kendi sayaçlarıyla, rolün kendi yeteneklerinden sonra denenir).
 func _think_inherited() -> void:
 	for skill: String in _inherited:
 		if not _ready_cd("legacy_" + skill):
@@ -271,8 +247,6 @@ func _think_inherited() -> void:
 					return
 
 
-# ---------------------------------------------------------------------------------------------------- öfke
-## Bir kardeş öldü (ölen kardeşin kiti on_owner_died'da çağırır; yalnız host): öfke kademesi, imza yeteneği, kalkan dolumu.
 func on_sibling_died(dead_role: String) -> void:
 	if e == null or not is_instance_valid(e) or e.get("is_dead") == true:
 		return
@@ -293,7 +267,6 @@ func on_sibling_died(dead_role: String) -> void:
 		e.set("item_shield_hp", minf(sh_max, float(e.get("item_shield_hp")) + sh_max * RAGE_SHIELD_REFILL))
 		if e.has_signal("item_shield_changed"):
 			e.emit_signal("item_shield_changed", e.get("item_shield_hp"), sh_max)
-	## Öfke işareti (herkeste): alevli patlama + büyü pozu
 	_spawn("kardes_zone", e.global_position, {"style": "rage", "warn": 0.0, "radius": 0.0}, 0.0)
 	_anim("cast", 0.6)
 	_busy = maxf(_busy, 0.5)
@@ -307,7 +280,6 @@ func _own_signature() -> String:
 	return str(LEGACY.get(role, ""))
 
 
-## Sahip öldü: kalan kardeşleri öfkelendir.
 func on_owner_died() -> void:
 	if e == null or not is_instance_valid(e) or not e.is_inside_tree():
 		return
@@ -322,7 +294,6 @@ func on_owner_died() -> void:
 			kit.on_sibling_died(role)
 
 
-# ---------------------------------------------------------------------------------------------------- KILIÇ
 func _begin_dash_chain(target: Node2D, count: int, own: bool = true) -> void:
 	if own:
 		_set_cd("dash", DASH_CD)
@@ -366,6 +337,7 @@ func _move_step(delta: float) -> void:
 		e.call("_update_facing", dir)
 	_lock(0.2)
 	if float(_move["dmg"]) > 0.0:
+		PembeWallScript.smash_path(e.get_tree(), from, to, DASH_WIDTH * 0.5 + MinoMath.HIT_MARGIN)
 		_move_hits(from, to)
 	_move["left"] = float(_move["left"]) - step
 	if float(_move["left"]) <= 0.5:
@@ -399,7 +371,7 @@ func _end_move() -> void:
 				else:
 					_dash_chain = 0)
 		else:
-			_busy = 0.45 ## atılma sonu toparlanma: kaçma penceresi
+			_busy = 0.45
 			_lock(0.45)
 
 
@@ -410,6 +382,7 @@ func _begin_spin() -> void:
 	_anim("spin", SPIN_WARN + 0.3)
 	_spawn("kardes_zone", e.global_position, {"style": "spin", "warn": SPIN_WARN, "radius": SPIN_RADIUS, "kind": "kardes_spin",
 			"fling": SPIN_FLING}, SPIN_DAMAGE)
+	_after(SPIN_WARN, func() -> void: PembeWallScript.smash_around(e.get_tree(), e.global_position, SPIN_RADIUS))
 
 
 func _begin_wave(target: Node2D) -> void:
@@ -426,7 +399,6 @@ func _begin_wave(target: Node2D) -> void:
 		_spawn("kardes_zone", pos, {"style": "slash", "warn": 0.35 + 0.09 * float(i), "radius": WAVE_RADIUS, "kind": "kardes_cut"}, WAVE_DAMAGE)
 
 
-# ---------------------------------------------------------------------------------------------------- OK
 func _begin_volley(target: Node2D, count: int) -> void:
 	_set_cd("volley", VOLLEY_CD)
 	_busy = 0.35
@@ -472,7 +444,6 @@ func _begin_leap(target: Node2D) -> void:
 	_set_cd("leap", LEAP_CD)
 	var away: Vector2 = (e.global_position - target.global_position)
 	away = away.normalized() if away.length() > 1.0 else Vector2.from_angle(randf() * TAU)
-	## Duvara doğru atlamasın: geri yön kapalıysa yana dene
 	var best_dir: Vector2 = away
 	var best_len: float = MinoMath.clip_travel(e.global_position, away, LEAP_LEN, _blocked_cb())
 	for ang: float in [0.7, -0.7, 1.4, -1.4]:
@@ -483,14 +454,12 @@ func _begin_leap(target: Node2D) -> void:
 			best_len = l2
 	_spawn("kardes_zone", e.global_position, {"style": "dust", "warn": 0.0, "radius": 0.0}, 0.0)
 	_start_move(best_dir, best_len, LEAP_SPEED, 0.0, "", "cast")
-	## İner inmez karşılık salvosu (bir ok fazla)
 	_after(best_len / LEAP_SPEED + 0.05, func() -> void:
 		var t: Node2D = _nearest_target(VOLLEY_RANGE)
 		if t != null:
 			_begin_volley(t, VOLLEY_ARROWS + 1 + _rage))
 
 
-# ---------------------------------------------------------------------------------------------------- BÜYÜ
 func _begin_fireballs(target: Node2D) -> void:
 	_set_cd("fire", FIRE_CD)
 	var n: int = FIRE_COUNT + _rage
@@ -588,11 +557,9 @@ func _begin_blink(target: Node2D) -> void:
 	_event({"k": "warp", "to": to})
 	_spawn("kardes_zone", to, {"style": "spark", "warn": 0.0, "radius": 0.0}, 0.0)
 	_busy = 0.35
-	## Işınlandığı yerde ilk iş: yakındaki oyuncuya buz halkası (kaçış + karşılık)
 	_cd["ice"] = minf(float(_cd.get("ice", 0.0)), 0.3)
 
 
-# ---------------------------------------------------------------------------------------------------- yardımcılar
 func _track(delta: float) -> void:
 	if delta <= 0.0:
 		return
@@ -605,7 +572,6 @@ func _track(delta: float) -> void:
 		_last_pos[id] = pn.global_position
 
 
-## Hedefin `seconds` sn sonraki tahmini yer değişimi (sınırlı - ışınlanan/savrulan oyuncu nişanı fırlatmasın).
 func _lead(p: Node2D, seconds: float) -> Vector2:
 	var v: Vector2 = Vector2(_vel.get(p.get_instance_id(), Vector2.ZERO))
 	return (v * clampf(seconds, 0.0, 1.2)).limit_length(240.0)
@@ -676,13 +642,12 @@ func _dmg_mult_meta() -> float:
 	return float(e.get_meta("boss_damage_mult", 1.0))
 
 
-## Yetenek hasarı: sabit x kademe yuvası çarpanı x öfke.
 func _scaled(dmg: float) -> float:
 	return dmg * _dmg_mult_meta() * _rage_mult()
 
 
 func _deal(p: Node2D, dmg: float, kind: String) -> void:
-	AbilitiesScript.deal_special_damage(p, _scaled(dmg), e, kind)
+	AbilitiesScript.deal_special_damage(p, _scaled(dmg), e, kind, true)
 
 
 func _spawn(kind: String, pos: Vector2, data: Dictionary, dmg: float) -> Node2D:

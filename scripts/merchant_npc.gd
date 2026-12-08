@@ -1,36 +1,25 @@
 extends NpcActor
 class_name MerchantNpc
 
-## SEYYAR SATICI NPC'si (kullanıcı isteği 2026-10-13, madde 112): arabanın (traveling_merchant.gd görseli) yanında, KORUMA BALONCUĞUNUN içinde durur.
-##  - OYUNCU YOKKEN: balonun içindeki dinlenme noktalarında bekler (idle), ara sıra düşünme klibine girer ("think"), ara sıra başka bir dinlenme noktasına yürür.
-##  - OYUNCU YAKLAŞINCA (APPROACH_RADIUS): selam verir, dükkanına (arabanın tezgah önü, SERVICE_POST) yürür, oyunculara bakar (en yakına döner);
-##    bekleme sırasında ara sıra düşünür.
-##  - OYUNCULAR UZAKLAŞINCA (LEAVE_RADIUS, histerezis): "hoşça kal" der, dinlenme noktasına döner.
-## Koordinatlar ARABA GÖRSELİNİN yerelinde (traveling_merchant.gd _load_baked_visual: çalışma kutusunun merkezi köke kaydırılır; çadır/araba/at karoları
-## köke göre sabit) - yani ayak noktaları dünya px, kökte araba tezgahı (x ~ +5..+34, y ~ +5..+11), tekerlek altı y ~ +27.
-## Tamamen yerel/kozmetik (ağ yok): oyuncu konumlarından türer, her istemci kendi satıcısını çalıştırır.
 
 const FRAMES: SpriteFrames = preload("res://assets/npc/seyyar_satici/seyyar_satici_frames.tres")
 
 enum State { REST, TO_POST, SERVE, FAREWELL }
 
-## Dükkan noktası: tezgahın önü, tekerlekler arası (araba güney yüzü). Satıcı arabanın ÖNÜNDE (güney) durur: NPC z=1 karo katmanlarının (z=0) üstünde çizilir.
 const SERVICE_POST := Vector2(18.0, 33.0)
-## Dinlenme noktaları: at yanı, arabanın doğusu, arabanın önü. Hepsi balonun içinde (GameManager.MERCHANT_ZONE_RADIUS 185) ve araba/atın güneyinde
-## (NPC kuzey tarafta karo katmanlarının üstünde "havada" görünürdü); noktalar arası düz çizgi tekerlek/at altından geçmez.
 const REST_SPOTS: Array[Vector2] = [Vector2(-30.0, 38.0), Vector2(62.0, 31.0), Vector2(20.0, 50.0)]
-const APPROACH_RADIUS := 280.0 ## oyuncu araba merkezine bu kadar yaklaşınca satıcı dükkana geçer (koruma balonu 185 + pay)
-const LEAVE_RADIUS := 360.0 ## hepsi bu kadar uzaklaşınca vedalaşıp döner (APPROACH_RADIUS'tan büyük: sınırda gidip gelmeyi önler)
+const APPROACH_RADIUS := 280.0
+const LEAVE_RADIUS := 360.0
 const GREETINGS: Array[String] = ["Merhaba, yolcu!", "Hoş geldin! Mallarıma bir göz at.", "Selam! Ne lazımdı?"]
 const FAREWELLS: Array[String] = ["Hoşça kal!", "Yolun açık olsun!", "Yine beklerim!"]
-const THINK_MIN := 7.0 ## iki düşünme arası (sn)
+const THINK_MIN := 7.0
 const THINK_MAX := 15.0
-const THINK_TIME_MIN := 2.5 ## bir düşünme ne kadar sürer (sn)
+const THINK_TIME_MIN := 2.5
 const THINK_TIME_MAX := 4.0
 const WANDER_MIN := 12.0
 const WANDER_MAX := 24.0
 const FAREWELL_TIME := 1.6
-const RETARGET_INTERVAL := 0.3 ## en yakın oyuncuya dönme sıklığı (sn)
+const RETARGET_INTERVAL := 0.3
 
 var state: State = State.REST
 var _spot: int = 0
@@ -41,7 +30,6 @@ var _timer: float = 0.0
 var _retarget_cd: float = 0.0
 
 
-## traveling_merchant.gd çağırır; ebeveyn = araba görseli (yerel koordinatlar araba merkezine göre).
 func configure() -> void:
 	setup(FRAMES)
 	name = "MerchantNpc"
@@ -82,7 +70,6 @@ func _behave(delta: float) -> void:
 				_return_to_rest()
 
 
-## Düşünme: _think_cd bitince think klibi _think_left sn oynar, sonra idle'a döner (kilit "think" klibi yönü korur).
 func _tick_think(delta: float) -> void:
 	if _think_left > 0.0:
 		_think_left -= delta
@@ -144,7 +131,6 @@ func _other_spot() -> int:
 	return (_spot + 1 + randi() % (REST_SPOTS.size() - 1)) % REST_SPOTS.size()
 
 
-## Araba merkezine (ebeveyn konumu) `radius` içindeki canlı oyuncular.
 func _players_within(radius: float) -> Array[Node2D]:
 	var out: Array[Node2D] = []
 	var origin: Vector2 = (get_parent() as Node2D).global_position

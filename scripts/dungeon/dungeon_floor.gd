@@ -1,9 +1,5 @@
 extends Node
 
-## ZİNDAN ZEMİN SHADER'I (madde 449, prototip "C - Döşeme Taşları"): haritanın zemin katmanlarına (FLOOR_LAYERS) tek ShaderMaterial takar.
-## Maske haritanın kendisinden (hücre başına 1 piksel: R duvar, G su - DungeonData.cells) - ek dosya yok, her zindan
-## haritasında çalışır. Profil bayrağı "zemin_tasi" açık haritalarda DungeonManager harita kipi kurar (dungeon_manager.gd _setup_map).
-## Grafik > Zemin ayrıntısı kapalıyken taş derzleri kapanır, duvar dibi gölgesi kalır (water_fx.gd ile aynı ayar).
 
 const FloorShader := preload("res://shaders/zindan_zemin.gdshader")
 const DungeonDataScript := preload("res://scripts/dungeon/dungeon_data.gd")
@@ -12,7 +8,6 @@ const FLOOR_LAYERS: Array[String] = ["Zemin", "Zemin ayrıntı", "Zemin desen", 
 var material: ShaderMaterial = null
 
 
-## R duvar, G su. (Taş derzi hangi piksele işler: shader'da kum rengi - hücre başına döşeli maskesi kaldırıldı.)
 static func mask_texture(data: Resource) -> ImageTexture:
 	var sz: Vector2i = data.size
 	var cells: PackedByteArray = data.cells
@@ -27,7 +22,6 @@ static func mask_texture(data: Resource) -> ImageTexture:
 	return ImageTexture.create_from_image(img)
 
 
-## root: harita kökü (zemin katmanları doğrudan çocukları), data: DungeonData. Takılan katman sayısını döner.
 func setup(root: Node2D, data: Resource) -> int:
 	name = "ZindanZemin"
 	material = ShaderMaterial.new()
@@ -36,7 +30,7 @@ func setup(root: Node2D, data: Resource) -> int:
 	material.set_shader_parameter("harita_origin", root.global_position)
 	material.set_shader_parameter("harita_hucre", Vector2(data.size))
 	var prof: Dictionary = preload("res://scripts/map_profiles.gd").current()
-	if prof.has("zemin_rengi"): ## setin zemin rengi (Dungeon1 mavi-gri); yoksa shader varsayılanı (Dungeon3 kum)
+	if prof.has("zemin_rengi"):
 		var c: Color = prof["zemin_rengi"]
 		material.set_shader_parameter("kum_renk", Vector3(c.r, c.g, c.b))
 	var n: int = 0

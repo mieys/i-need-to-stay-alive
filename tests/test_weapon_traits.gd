@@ -328,8 +328,9 @@ func _run_trait(key: String) -> Dictionary:
 			if attacks >= 2 and int(beh.get("bounces")) < 1:
 				fails.append("çakram hiç sekmedi (%d saldırı, 8 düşman 55-95 birimde)" % attacks)
 		"kirik_buz":
-			if not any_frozen:
-				fails.append("hiçbir düşman donmadı")
+			notes += " patlama=%d" % int(beh.get("blasts")) ## madde 914: taban donmaz, her isabette alan patlaması açar
+			if attacks >= 1 and int(beh.get("blasts")) < 1:
+				fails.append("kırağı patlaması hiç açılmadı (%d saldırı)" % attacks)
 		"kivilcim_yagmuru":
 			if _trace_nodes <= 0:
 				fails.append("kıvılcım yağmuru izi yok")
@@ -363,88 +364,143 @@ func _run_trait(key: String) -> Dictionary:
 	return {"damage": damage, "traces": _trace_nodes, "notes": notes, "fails": fails}
 
 
-# ------------------------------------------------------------------ Kırık Buz parçalanması (birim)
+# ------------------------------------------------------------------ Kırağı Patlaması (madde 914, birim)
 
-func test_kirik_buz_shatter_hits_neighbours_and_slows_them() -> void:
-	var prev_scene: Node = get_tree().current_scene
-	get_tree().current_scene = self
+## Buz Asası özelliğini kurar (asa 1 adet, oyuncu uzakta: kendi atışı yaratıklara değmesin).
+func _make_buz(ups: Array = [], final_card: bool = false) -> Dictionary:
 	NetworkManager.is_multiplayer_active = false
 	GameManager.selected_char_id = 1
 	GameManager.selected_character = int(Characters.DEFS[1]["skill"])
 	_saved_weapons = GameManager.owned_weapons.duplicate(true)
-	GameManager.owned_weapons = [EnchantDefs.new_weapon_entry("buz_asasi", 1, 0)]
+	var entry: Dictionary = EnchantDefs.new_weapon_entry("buz_asasi", 1, 0)
+	if not ups.is_empty() or final_card:
+		entry["enchant"] = {"id": "kirik_buz", "ups": ups, "final": final_card}
+	GameManager.owned_weapons = [entry]
 	var p: Node2D = PlayerScene.instantiate()
 	add_child(p)
 	for w in p.owned_weapon_nodes.duplicate():
 		if is_instance_valid(w):
 			w.queue_free()
 	p.owned_weapon_nodes.clear()
-	p.global_position = Vector2(3000.0, 3000.0)
+	p.global_position = Vector2(1000.0, 1000.0)
 	assert(p.buy_weapon_copy("buz_asasi", 1))
 	var beh: Node = p.owned_weapon_nodes[0].get("enchant_behavior")
-	var victim: Node2D = _make_enemy(Vector2(3060.0, 3000.0), ENEMY_HP)
+	assert(beh != null, "Buz Asası doğuştan Kırağı Patlaması özelliğiyle gelir")
+	return {"player": p, "beh": beh}
+
+
+func _end_buz(nodes: Array) -> void:
+	for n in nodes:
+		if is_instance_valid(n):
+			n.free()
+	GameManager.owned_weapons = _saved_weapons
+
+
+## Taban: patlama alandaki HERKESİ yavaşlatır (hedefin yanındakiler dahil), uzaktakini ve donmayı etkilemez.
+func test_kirik_buz_blast_slows_everyone_in_radius_but_never_freezes_at_base() -> void:
+	var prev_scene: Node = get_tree().current_scene
+	get_tree().current_scene = self
+	var k: Dictionary = _make_buz()
+	var beh: Node = k["beh"]
+	var hit_e: Node2D = _make_enemy(Vector2(3060.0, 3000.0), ENEMY_HP)
 	var near: Node2D = _make_enemy(Vector2(3100.0, 3000.0), ENEMY_HP)
 	var far: Node2D = _make_enemy(Vector2(3400.0, 3000.0), ENEMY_HP)
-	beh.call("_shatter", victim.global_position, victim)
 	await get_tree().physics_frame
-	var ap: float = float(beh.call("ap"))
-	assert(float(near.health) <= ENEMY_HP - ap * 0.99, "yakındaki düşman parçalanma hasarı almalı: %.1f / %.1f" % [float(near.health), ENEMY_HP - ap])
-	assert(is_equal_approx(float(far.health), ENEMY_HP), "uzaktaki düşman etkilenmemeli")
-	assert(is_equal_approx(float(victim.health), ENEMY_HP), "parçalanan düşmanın kendisi vurulmaz (zaten ölü)")
-	for n in [p, victim, near, far]:
-		if is_instance_valid(n):
-			n.free()
-	GameManager.owned_weapons = _saved_weapons
+	for i in range(8): ## taban dondurmaz: kaç patlama olursa olsun
+		beh.call("_blast", hit_e.global_position)
+	assert(is_equal_approx(float(hit_e.get("_slow_percent")), 0.3) and is_equal_approx(float(near.get("_slow_percent")), 0.3), "alandaki herkes %30 yavaşlar")
+	assert(is_equal_approx(float(far.get("_slow_percent")), 0.0), "alanın dışındaki etkilenmez")
+	assert(not bool(hit_e.get("is_frozen")) and not bool(near.get("is_frozen")), "taban dondurmaz")
+	assert(is_equal_approx(float(hit_e.health), ENEMY_HP), "patlamanın kendisi hasar vermez")
+	assert(int(beh.get("blasts")) == 8)
+	_end_buz([k["player"], hit_e, near, far])
 	if prev_scene != null and is_instance_valid(prev_scene) and prev_scene.get_parent() == get_tree().root:
 		get_tree().current_scene = prev_scene
 
 
-## 2026-10-10 (kullanıcı: "buz asası hiç dondurmuyor"): asa hedeflerini bilerek FARKLI donmamış düşmanlara dağıtıyor; dondurma sayacı düşman başına olunca aynı düşman
-## 2-3 kez neredeyse hiç vurulmuyordu. Sayaç artık asaya bağlı: her biri FARKLI düşmana giden isabetlerin her 2.'si dondurur.
-func test_kirik_buz_freezes_every_second_hit_even_when_every_hit_is_a_different_enemy() -> void:
+## Dondurma geliştirmesi alınınca HER patlama (sayaçsız) alandaki HERKESİ dondurur; taban yavaşlatır.
+func test_kirik_buz_final_freezes_everyone_in_area_on_every_blast() -> void:
 	var prev_scene: Node = get_tree().current_scene
 	get_tree().current_scene = self
-	NetworkManager.is_multiplayer_active = false
-	GameManager.selected_char_id = 1
-	GameManager.selected_character = int(Characters.DEFS[1]["skill"])
-	_saved_weapons = GameManager.owned_weapons.duplicate(true)
-	GameManager.owned_weapons = [EnchantDefs.new_weapon_entry("buz_asasi", 1, 0)]
-	var p: Node2D = PlayerScene.instantiate()
-	add_child(p)
-	for w in p.owned_weapon_nodes.duplicate():
-		if is_instance_valid(w):
-			w.queue_free()
-	p.owned_weapon_nodes.clear()
-	p.global_position = Vector2(3000.0, 3000.0)
-	assert(p.buy_weapon_copy("buz_asasi", 1))
-	var beh: Node = p.owned_weapon_nodes[0].get("enchant_behavior")
-	assert(beh != null, "Buz Asası doğuştan Kırık Buz özelliğiyle gelir")
-	var foes: Array = []
-	for i in range(6):
-		foes.append(_make_enemy(Vector2(3060.0 + 40.0 * i, 3000.0), ENEMY_HP))
+	var k: Dictionary = _make_buz([0, 1, 2, 3], true)
+	var beh: Node = k["beh"]
+	assert(is_equal_approx(float(beh.call("f", "blast_radius")), 88.0) and is_equal_approx(float(beh.call("f", "blast_freeze_dur")), 3.0), "final: 88 birim, 3 sn donma")
+	var a: Node2D = _make_enemy(Vector2(3060.0, 3000.0), ENEMY_HP)
+	var b: Node2D = _make_enemy(Vector2(3130.0, 3000.0), ENEMY_HP) ## 70 birim: yalnız final alanı (88) yakalar
+	var far: Node2D = _make_enemy(Vector2(3400.0, 3000.0), ENEMY_HP)
 	await get_tree().physics_frame
-	for e in foes:
-		beh.call("on_hit", e, 10.0, true, null)
-	var frozen: Array = []
-	for i in range(foes.size()):
-		frozen.append(bool(foes[i].get("is_frozen")))
-	assert(frozen == [false, true, false, true, false, true], "her 2. isabet (farklı düşmanlara) dondurmalı: %s" % str(frozen))
-	for n in [p] + foes:
-		if is_instance_valid(n):
-			n.free()
-	GameManager.owned_weapons = _saved_weapons
+	beh.call("_blast", a.global_position)
+	assert(bool(a.get("is_frozen")) and bool(b.get("is_frozen")), "ilk patlama hemen alandaki herkesi dondurur (sayaç yok)")
+	assert(not bool(far.get("is_frozen")), "uzaktaki donmaz")
+	assert(is_equal_approx(float(a.call("_damage_taken_mult")), 1.2) and is_equal_approx(float(b.call("_damage_taken_mult")), 1.2), "Derin Kırağı: donmuş düşman herkesten %20 fazla hasar alır")
+	assert(is_equal_approx(float(far.call("_damage_taken_mult")), 1.0), "alanın dışındaki düşmana zayıflık yok")
+	_end_buz([k["player"], a, b, far])
 	if prev_scene != null and is_instance_valid(prev_scene) and prev_scene.get_parent() == get_tree().root:
 		get_tree().current_scene = prev_scene
+
+
+func test_kirik_buz_cannot_refreeze_same_enemy_back_to_back() -> void:
+	var prev_scene: Node = get_tree().current_scene
+	get_tree().current_scene = self
+	var k: Dictionary = _make_buz([0, 1, 2, 3], true)
+	var beh: Node = k["beh"]
+	var a: Node2D = _make_enemy(Vector2(3060.0, 3000.0), ENEMY_HP)
+	await get_tree().physics_frame
+	assert(is_equal_approx(float(beh.call("f", "freeze_lockout")), 3.0))
+	beh.call("_blast", a.global_position)
+	assert(bool(a.get("is_frozen")) and is_equal_approx(float(a.get("_freeze_timer")), 3.0), "ilk patlama 3 sn dondurur")
+	a.set("_freeze_timer", 1.0)
+	beh.call("_blast", a.global_position)
+	assert(is_equal_approx(float(a.get("_freeze_timer")), 1.0), "donukken yeni patlama süreyi yenilemez")
+	a.call("_end_freeze_now")
+	a.set("_vuln_until_msec", 0)
+	beh.call("_blast", a.global_position)
+	assert(not bool(a.get("is_frozen")), "çözülen düşman kilit süresince yeniden donmaz")
+	assert(is_equal_approx(float(a.call("_damage_taken_mult")), 1.0), "donmayan düşmana donma zayıflığı da gelmez")
+	assert(is_equal_approx(float(a.get("_slow_percent")), 0.45), "yavaşlatma kilitten etkilenmez")
+	a.set("_refreeze_ready_msec", 0)
+	beh.call("_blast", a.global_position)
+	assert(bool(a.get("is_frozen")), "kilit bitince yeniden donar")
+	a.call("_end_freeze_now")
+	a.call("apply_element", "freeze", {"dur": 2.0})
+	assert(bool(a.get("is_frozen")), "kilit yalnız Buz Asası donmasını bağlar")
+	_end_buz([k["player"], a])
+	if prev_scene != null and is_instance_valid(prev_scene) and prev_scene.get_parent() == get_tree().root:
+		get_tree().current_scene = prev_scene
+
+
+## Sayılar + sayfalar: taban 52 / %30 / 1,5 sn dondurmaz; geliştirmeler 70, %45 / 2 sn, her 4. -> 3.; final 88 + her 2.; her yarıçap kendi sayfası.
+func test_kirik_buz_numbers_and_sheets() -> void:
+	var base: Dictionary = EnchantDefs.resolve({"id": "kirik_buz", "ups": [], "final": false}, "buz_asasi")
+	assert(is_equal_approx(float(base["blast_radius"]), 52.0) and is_equal_approx(float(base["blast_slow"]), 0.3) and is_equal_approx(float(base["blast_slow_dur"]), 3.0), "temel: 52 birim, %30, 3 sn")
+	assert(float(base["blast_freeze_dur"]) == 0.0 and not base.has("blast_freeze_every"), "temel dondurmaz, sayaç anahtarı yok")
+	for old in ["slow_pct", "freeze_after", "shatter_ap"]:
+		assert(not base.has(old), "eski tek hedef / parçalanma anahtarı kalktı: %s" % old)
+	var wide: Dictionary = EnchantDefs.resolve({"id": "kirik_buz", "ups": [0, 1], "final": false}, "buz_asasi")
+	assert(is_equal_approx(float(wide["blast_radius"]), 70.0) and is_equal_approx(float(wide["blast_slow"]), 0.45) and is_equal_approx(float(wide["blast_slow_dur"]), 5.0), "Geniş Soğuk + Sert Ayaz")
+	var first: Dictionary = EnchantDefs.resolve({"id": "kirik_buz", "ups": [2], "final": false}, "buz_asasi")
+	assert(is_equal_approx(float(first["blast_freeze_dur"]), 1.2), "İlk Kırağı: her patlama 1,2 sn dondurur")
+	var deep: Dictionary = EnchantDefs.resolve({"id": "kirik_buz", "ups": [2, 3], "final": false}, "buz_asasi")
+	assert(is_equal_approx(float(deep["blast_freeze_dur"]), 2.0) and is_equal_approx(float(deep["frozen_vuln"]), 0.2), "Derin Kırağı: 2 sn + donmuş herkesten %20 fazla hasar alır")
+	var full: Dictionary = EnchantDefs.resolve({"id": "kirik_buz", "ups": [0, 1, 2, 3], "final": true}, "buz_asasi")
+	assert(is_equal_approx(float(full["blast_radius"]), 88.0) and is_equal_approx(float(full["blast_freeze_dur"]), 3.0), "Buzul Patlaması: 88, 3 sn")
+	var KB: GDScript = load("res://scripts/weapon_traits/kirik_buz.gd")
+	assert(KB.sheet_name(52.0, false) == "buz_patlama_52" and KB.sheet_name(70.0, true) == "buz_donma_70" and KB.sheet_name(88.0, false) == "buz_patlama_88", "sayfa adı yarıçapa göre")
+	assert(KB.sheet_name(60.0, false) == "buz_patlama_70", "ara yarıçap bir üst sayfaya yuvarlanır")
+	for r in [52, 70, 88]:
+		for kind in ["buz_patlama", "buz_donma"]:
+			var fr: SpriteFrames = load("res://assets/fx/enchant/%s_%d_frames.tres" % [kind, r])
+			assert(fr != null and fr.has_animation(&"play") and not fr.get_animation_loop(&"play"), "%s_%d tek seferlik sayfa" % [kind, r])
 
 
 ## Madde 592 (2026-11-11, kullanıcı: "çoğu yaratık çabucak ölüyor zaten" -> Sıçrayan Zehir seçildi): sayılar + tanım.
 func test_sicrayan_zehir_numbers() -> void:
 	var base: Dictionary = EnchantDefs.resolve({"id": "sicrayan_zehir", "ups": [], "final": false}, "tuftuf")
-	assert(is_equal_approx(float(base["leap_ap"]), 0.5) and is_equal_approx(float(base["leap_range"]), 110.0), "temel: %50 SG / 110 birim")
-	assert(int(base["leap_hops"]) == 3 and int(base["leap_count"]) == 1, "temel: zincir 3, ölümde 1 damla")
+	assert(is_equal_approx(float(base["leap_ap"]), 1.0) and is_equal_approx(float(base["leap_range"]), 160.0), "temel: %100 SG / 160 birim")
+	assert(int(base["leap_hops"]) == 4 and int(base["leap_count"]) == 1, "temel: zincir 4, ölümde 1 damla")
 	assert(is_equal_approx(float(base["poison_dur"]), 6.0) and not base.has("plague_radius"), "zehir 6 sn (2026-11-14: 4 -> 6), eski bulaşma anahtarı yok")
 	var full: Dictionary = EnchantDefs.resolve({"id": "sicrayan_zehir", "ups": [0, 1, 2, 3], "final": true}, "tuftuf")
-	assert(is_equal_approx(float(full["leap_ap"]), 0.7) and int(full["leap_hops"]) == 4 and is_equal_approx(float(full["leap_range"]), 150.0), "geliştirmeler")
+	assert(is_equal_approx(float(full["leap_ap"]), 1.2) and int(full["leap_hops"]) == 5 and is_equal_approx(float(full["leap_range"]), 200.0), "geliştirmeler")
 	assert(is_equal_approx(float(full["poison_dur"]), 8.0) and int(full["leap_count"]) == 2, "Uzun Etki 8 sn + Kara Veba 2 damla")
 	assert(not ResourceLoader.exists("res://scripts/weapon_traits/bulasici_salgi.gd"), "Bulaşıcı Salgı kaldırıldı")
 
@@ -482,24 +538,24 @@ func test_sicrayan_zehir_leaps_from_poisoned_corpse_and_chains() -> void:
 	assert(int(beh.get("leaps")) == 0, "zehirsiz düşmanın ölümü damla sıçratmamalı")
 	## Zehirle + öldür -> yakındakine damla.
 	beh.call("apply_poison_to", victim)
-	assert(int((beh.get("_poisoned") as Dictionary)[victim.get_instance_id()]["hops"]) == 3, "asanın atışı tam zincir (3)")
+	assert(int((beh.get("_poisoned") as Dictionary)[victim.get_instance_id()]["hops"]) == 4, "asanın atışı tam zincir (4)")
 	victim.call("die")
 	assert(int(beh.get("leaps")) == 1, "zehirli ölüm tek damla sıçratmalı (leaps %d)" % int(beh.get("leaps")))
 	var drip: Node = get_node_or_null("PoisonDripFx")
 	assert(drip != null and int(drip.call("leap_count")) == 1, "damla görseli uçuyor")
 	assert(is_equal_approx(float(near.health), ENEMY_HP), "damla varmadan hasar yok")
 	await get_tree().create_timer(leap_time + 0.12).timeout
-	assert(float(near.health) <= ENEMY_HP - ap * 0.5 * 0.99, "varışta %%50 SG: %.1f" % float(near.health))
+	assert(float(near.health) <= ENEMY_HP - ap * 1.0 * 0.99, "varışta %%100 SG: %.1f" % float(near.health))
 	assert(bool(near.call("is_poisoned")), "damla hedefi zehirler")
-	assert(int((beh.get("_poisoned") as Dictionary)[near.get_instance_id()]["hops"]) == 2, "zincir 1 kısalır")
+	assert(int((beh.get("_poisoned") as Dictionary)[near.get_instance_id()]["hops"]) == 3, "zincir 1 kısalır")
 	assert(is_equal_approx(float(third.health), ENEMY_HP) and is_equal_approx(float(far.health), ENEMY_HP), "başkasına dokunulmaz")
 	assert(int(drip.call("leap_count")) == 0, "varan damla görselden düşer (taç sıçraması kalır)")
 	## Zincir: yakındaki ölünce üçüncüye sıçrar (uzaktaki menzil dışı).
 	near.call("die")
 	await get_tree().create_timer(leap_time + 0.12).timeout
 	assert(int(beh.get("leaps")) == 2 and float(third.health) < ENEMY_HP, "zincir ikinci kez sıçramalı")
-	assert(int((beh.get("_poisoned") as Dictionary)[third.get_instance_id()]["hops"]) == 1, "zincir yine kısalır")
-	assert(is_equal_approx(float(far.health), ENEMY_HP), "110 birim dışı sıçramaz")
+	assert(int((beh.get("_poisoned") as Dictionary)[third.get_instance_id()]["hops"]) == 2, "zincir yine kısalır")
+	assert(is_equal_approx(float(far.health), ENEMY_HP), "160 birim dışı sıçramaz")
 	## Kalan sıçrama 0: hiç gönderilmez.
 	beh.call("_leap_from", third.global_position, third, 0)
 	assert(int(beh.get("leaps")) == 2, "kalan sıçrama 0 iken damla yok")

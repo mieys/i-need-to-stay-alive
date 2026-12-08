@@ -1,16 +1,12 @@
 extends RefCounted
-const Loc := preload("res://scripts/localization.gd") ## dil desteği: Loc.t / Loc.pct (madde 446)
+const Loc := preload("res://scripts/localization.gd")
 
-## KOŞU ÖZETİ arayüz parçaları (kullanıcı isteği 2026-10-05: koşu sonu süre/kademe/öldürme + rekor + başarım). Ölüm ekranı
-## (main.gd _show_death_overlay) ve zafer penceresi (victory_overlay.gd) AYNI parçaları kullanır - ikinci bir kopya yok.
-## Oyun içi bej kit (UIKit); değerler main.gd'nin derlediği "özet" sözlüğünden gelir:
-##   {"time" sn, "tier", "kills", "layer" (0 = sonsuz değil), "victory", "solo", "char_id"}
 
 const RunRecordsScript: GDScript = preload("res://scripts/run_records.gd")
 const AchievementsScript: GDScript = preload("res://scripts/achievements.gd")
 const TierDisplayScript: GDScript = preload("res://scripts/tier_display.gd")
 const MetaProgressScript: GDScript = preload("res://scripts/meta_progress.gd")
-const KeyIconScript := preload("res://scripts/key_icon.gd") ## harita anahtarı adları (madde 605)
+const KeyIconScript := preload("res://scripts/key_icon.gd")
 
 const STAT_FS := 24
 
@@ -26,14 +22,13 @@ static func format_time(seconds: float) -> String:
 	return "%02d:%02d" % [m, s]
 
 
-## SÜRE | KADEME | (SONSUZ KAT) | ÖLDÜRME - büyük değer, altında küçük başlık.
 static func summary_row(summary: Dictionary) -> HBoxContainer:
 	var row := HBoxContainer.new()
 	row.name = "SummaryRow"
 	row.alignment = BoxContainer.ALIGNMENT_CENTER
 	row.add_theme_constant_override("separation", 36)
 	_add_stat(row, "SÜRE", format_time(float(summary.get("time", 0.0))))
-	_add_stat(row, "KADEME", TierDisplayScript.to_roman(int(summary.get("tier", 1)))) ## Romen rakamı (2026-10-05)
+	_add_stat(row, "KADEME", TierDisplayScript.to_roman(int(summary.get("tier", 1))))
 	if int(summary.get("layer", 0)) > 0:
 		_add_stat(row, "SONSUZ KAT", str(int(summary["layer"])))
 	_add_stat(row, "ÖLDÜRME", str(int(summary.get("kills", 0))))
@@ -56,8 +51,6 @@ static func _add_stat(parent: Control, caption: String, value: String) -> void:
 	parent.add_child(col)
 
 
-## Takım istatistik tablosu: Oyuncu | Verdiği Hasar | Tankladığı Hasar | Öldürme, en çok hasar veren üstte.
-## stats_by_peer: {peer_id: {"name", "dealt", "taken", "kills"}} (bkz. main.gd _match_stats_by_peer).
 static func fill_stats_grid(grid: GridContainer, stats_by_peer: Dictionary) -> void:
 	for child in grid.get_children():
 		child.queue_free()
@@ -73,7 +66,7 @@ static func fill_stats_grid(grid: GridContainer, stats_by_peer: Dictionary) -> v
 		var entry: Dictionary = stats_by_peer[peer_id]
 		var name_lbl := Label.new()
 		name_lbl.text = str(entry.get("name", "?"))
-		name_lbl.auto_translate_mode = Node.AUTO_TRANSLATE_MODE_DISABLED ## oyuncu adı çevrilmez ("Can" -> "Health" olmasın, 2026-11-15)
+		name_lbl.auto_translate_mode = Node.AUTO_TRANSLATE_MODE_DISABLED
 		UIKit.style_label(name_lbl, STAT_FS, UIKit.C_TEXT, 0)
 		grid.add_child(name_lbl)
 		_add_cell(grid, "%d" % int(round(float(entry.get("dealt", 0.0)))), Color(UIKit.INK["damage"]))
@@ -89,7 +82,6 @@ static func _add_cell(grid: GridContainer, text: String, color: Color) -> void:
 	grid.add_child(l)
 
 
-## Rekor anahtarının bu koşudaki değeri (özetten) - "YENİ REKOR: En uzun süre - 24:51".
 static func record_value_text(key: String, summary: Dictionary) -> String:
 	match key:
 		"time", "victory_time":
@@ -103,7 +95,6 @@ static func record_value_text(key: String, summary: Dictionary) -> String:
 	return ""
 
 
-## "+850 Ustalık Puanı · Seviye 12 (+1)" (Ruh Ağacı, madde 888). Seviye şimdiki toplamdan; atlanan = bu koşudan önceki seviyeyle fark.
 static func mastery_text(gained: int) -> String:
 	var mu: GDScript = load("res://scripts/meta_upgrades.gd") as GDScript
 	var xp: int = int(MetaProgressScript.mastery_xp())
@@ -115,13 +106,12 @@ static func mastery_text(gained: int) -> String:
 	return t
 
 
-## "YENİ REKOR" + "BAŞARIM" satırları. results = {"records": [...], "achievements": [...]}; ikisi de boşsa null döner.
 static func extras_box(results: Dictionary, summary: Dictionary) -> VBoxContainer:
 	var records: Array = results.get("records", [])
 	var achievements: Array = results.get("achievements", [])
 	var shards: int = int(results.get("shards", 0))
-	var mastery: int = int(results.get("mastery", 0)) ## Ruh Ağacı Ustalık Puanı (madde 888)
-	var run_keys: Dictionary = GameManager.run_keys ## bu koşuda kazanılan harita anahtarları (madde 605)
+	var mastery: int = int(results.get("mastery", 0))
+	var run_keys: Dictionary = GameManager.run_keys
 	if records.is_empty() and achievements.is_empty() and shards <= 0 and mastery <= 0 and run_keys.is_empty():
 		return null
 	var box := VBoxContainer.new()

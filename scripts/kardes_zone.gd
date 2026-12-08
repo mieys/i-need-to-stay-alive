@@ -1,11 +1,5 @@
 extends Node2D
 
-## ÜÇ KARDEŞ alan efektleri (kardes_boss.gd _spawn "kardes_zone"; host'ta yetkili + istemcide görsel kopya, AYNI veriyle).
-## data.warn sn yerde uyarı halkası (renk türe göre), sonra isabet: yarıçap içindeki oyunculara `damage` (yalnız yetkili örnek, data.kind türüyle) +
-## craftpix sprite şeridi. data.fling > 0: isabet edeni merkezden dışa savurur (Kılıç Kardeş Kasırga). Zemine konur (spawn_world_fx place_on_ground);
-## isabet sprite'ı kendi z'siyle yaratıkların üstünde çizilir.
-## data.style: spin / slash (kılıç) · arrows (ok yağmuru) · bolt (yıldırım) · spikes (buz dikeni) · meteor · rage (öfke patlaması, hasarsız) ·
-## dust (sıçrama tozu, hasarsız) · spark (ışınlanma çakması, hasarsız).
 
 const AbilitiesScript := preload("res://scripts/enemy_abilities.gd")
 const SheetFx := preload("res://scripts/kardes_sheet_fx.gd")
@@ -18,14 +12,12 @@ const TEX_METEOR := preload("res://assets/enemies/kardesler/fx_meteor.png")
 const TEX_BURST := preload("res://assets/enemies/kardesler/fx_fire_burst.png")
 const TEX_ARROW := preload("res://assets/enemies/kardesler/fx_arrow.png")
 
-## Uyarı rengi (halka, dolgu) türe göre
 const COLORS := {
 	"spin": Color(1.0, 0.82, 0.3), "slash": Color(1.0, 0.82, 0.3), "arrows": Color(1.0, 0.35, 0.25),
 	"bolt": Color(0.75, 0.85, 1.0), "spikes": Color(0.45, 0.8, 1.0), "meteor": Color(1.0, 0.45, 0.15),
 }
-## Şeridin isabetten bu kadar ÖNCE başlaması (düşen meteor / çakan yıldırım isabet anında yere değsin)
 const SHEET_LEAD := {"meteor": 0.25, "bolt": 0.12, "spikes": 0.1}
-const FALL_TIME := 0.22 ## ok yağmurunda okların düşüş süresi
+const FALL_TIME := 0.22
 const LINGER := 0.25
 
 var data: Dictionary = {}
@@ -73,7 +65,7 @@ func _impact() -> void:
 				continue
 			if global_position.distance_to(pn.global_position) > _radius + AbilitiesScript.TARGET_BODY_RADIUS:
 				continue
-			AbilitiesScript.deal_special_damage(pn, damage, source, kind)
+			AbilitiesScript.deal_special_damage(pn, damage, source, kind, kind == "kardes_spin")
 			if fling > 0.0:
 				_fling(pn, fling)
 	match _style:
@@ -100,8 +92,6 @@ func _play_sheet() -> void:
 	if parent == null:
 		return
 	var pos: Vector2 = global_position
-	## Sayfalar HEP oyun boyunda (ölçek 1 = 1 sanat px x ART; kullanıcı kuralı: efekt büyütülmez, piksel yoğunluğu kardeşlerle aynı). Yarıçapı sayfadan
-	## büyük alanda (meteor yağmuru, kasırga) aynı sayfanın birkaç kopyası alana dağılır.
 	match _style:
 		"spin":
 			SheetFx.play(parent, pos + Vector2(0.0, -10.0), TEX_SWORD, 7, 18.0)
@@ -140,7 +130,6 @@ func _draw() -> void:
 		draw_arc(Vector2.ZERO, _radius, 0.0, TAU, 40, Color(col, 0.9), 3.0)
 		draw_arc(Vector2.ZERO, _radius * k, 0.0, TAU, 40, Color(col.lightened(0.4), 0.7), 1.5)
 		if _style == "arrows" and _t >= _warn - FALL_TIME:
-			## Düşen oklar: alanın içine üç ok gökten iner (aşağı bakan ok sprite'ı)
 			var f: float = clampf((_t - (_warn - FALL_TIME)) / FALL_TIME, 0.0, 1.0)
 			var s: Vector2 = Vector2.ONE * SheetFx.ART
 			for i in range(3):

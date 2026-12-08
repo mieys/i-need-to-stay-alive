@@ -1,31 +1,19 @@
 extends Control
-const Loc := preload("res://scripts/localization.gd") ## dil desteği: Loc.t / Loc.pct (madde 446)
+const Loc := preload("res://scripts/localization.gd")
 
-## Oyuncu panelinin (hud.gd dock) SOLUNA yapışık mini stat paneli (LoL tarzı), kullanıcı isteği (2026-10-14): "skill ve can mana barı
-## penceresinin sol tarafına minik bir stat paneli ... 2 sütun 4 satır 8 stat, portrenin altındaki butonla açılsın, üstünde 1-2
-## butonları 2. sayfaya geçsin (16 stat). Can-kalkan miktarı ve toplama mesafesi olmasın, önemliden önemsize."
-## "Sayılar ASLA taşmamalı" (sütun genişliği en geniş olası yazıdan; aşan değer kısaltılır).
-## Normalde kapalı; aç/kapa = hud_stat_toggle.gd (portre altı). Panelin sağ 12 px'i ana panelin ARKASINDA kalır (efsanevi panelin aynası),
-## altı efsanevi panelin altıyla hizalı. Sayfa sekmeleri panelin üst kenarına biner. Sadece masaüstü (telefon HUD'u kurmaz).
-## 2026-10-18 (kullanıcı: "yazılar ve ikonlar çok çirkin, LoL gibi olsun, okunurluk"; 3 prototipten "B - Düz Glif" seçildi):
-## panel ÖLÇEKSİZ (hud.gd DOCK_UI_SCALE 0,92 piksel yazıyı/simgeyi düzensiz çiziyordu), LoL HUD'u gibi düz tek renk pürüzsüz simgeler
-## (tools/proto_20261018/gen_stat_icons_lol2.py el "b", 48 px -> 24 px doğrusal süzgeç), kalın koyu hatlı piksel yazı (madde 403: PixeloidSans Bold, eskiden Nunito). Simge + yazı
-## ayrı LINEAR çocukta (_content; Nunito zamanından kalma), ahşap çerçeve bu düğümde (NEAREST).
 
 const PixelIcons := preload("res://scripts/hud_pixel_icons.gd")
 const StatsPanelScript := preload("res://scripts/stats_panel.gd")
-## STİL REHBERİ (madde 403, 2026-11-06): pürüzsüz Nunito kalktı -> can/kalkan çubuğunun sayı fontu PixeloidSans Bold,
-## yerel boyutunun (9) tam katlarında (18 / 9) - oyunda ikinci ve son font ailesi bu (yazı m5x7, sayı Pixeloid).
 const BASE_FONT: Font = preload("res://assets/fonts/PixeloidSans-Bold.ttf")
-const ICON_DIR := "res://assets/ui/stat_icons/" ## <id>.png, 48x48 (Raven 16x16 x3), 24 px çizilir; StatIcon ile aynı klasör
+const ICON_DIR := "res://assets/ui/stat_icons/"
 const FONT_PX := 18
 const TAB_FONT_PX := 9
-const EMBOLDEN := 0.0 ## Pixeloid zaten kalın (Nunito SemiBold için 0,35'ti)
+const EMBOLDEN := 0.0
 const TEXT_OUTLINE := 4
 static var _font: FontVariation = null
 const HudTheme := preload("res://scripts/hud_theme.gd")
 const OUTLINE := HudTheme.OUTLINE
-const PLATE := HudTheme.DOCK_INSET ## madde 454
+const PLATE := HudTheme.DOCK_INSET
 const STRIPE := HudTheme.DOCK_STRIPE
 const VALUE := Color(0.97, 0.93, 0.84)
 const TAB_ON := HudTheme.RIM_HI
@@ -33,20 +21,17 @@ const TAB_OFF := HudTheme.RIM_LO
 const TAB_OFF_TEXT := HudTheme.DIM
 const ICON := 24.0
 const ROW_H := 28.0
-const PAD := 3.0 ## hücre sol/sağ payı
-const GAP := 5.0 ## simge-yazı arası
-const INSET := 3.0 ## levha içi pay
-const EDGE := 7.0 ## ahşap kenar -> levha
-const OVERLAP := 12.0 ## sağ kenar ana panelin altına girer (hud.gd DOCK_LEGEND_OVERLAP ile aynı)
+const PAD := 3.0
+const GAP := 5.0
+const INSET := 3.0
+const EDGE := 7.0
+const OVERLAP := 12.0
 const TAB_SIZE := Vector2(20, 16)
-const TAB_BITE := 4.0 ## sekme panelin üst kenarına bu kadar biner
+const TAB_BITE := 4.0
 const TAB_X := 10.0
-## Sütun bu yazıların en genişine göre açılır; bundan geniş bir değer _fit ile kısaltılır - panel hiç taşmaz.
 const WORST: Array[String] = ["%600", "%250", "9999", "999.9", "x9.99"]
 const REFRESH_INTERVAL := 0.25
 
-## En önemliden en önemsize; 8'li iki sayfa. [id (= ICON_DIR/<id>.png), ad, ipucu anahtarı ya da metni]
-## İpucu "@anahtar" ise stats_panel.gd STAT_TIPS / EXTRA_ROWS metni kullanılır (Özellikler penceresiyle tek kaynak).
 const STATS: Array = [
 	["damage", "Saldırı Gücü", "@damage"],
 	["fire_rate", "Saldırı Hızı", "@fire_rate"],
@@ -67,7 +52,6 @@ const STATS: Array = [
 ]
 const PER_PAGE := 8
 
-## Oturum içinde hatırlanır (yeni koşuda/HUD yeniden kurulunca aynı sayfa).
 static var remembered_page: int = 0
 
 var page: int = 0
@@ -79,7 +63,7 @@ var _tab_hover: int = -1
 var _timer: float = 0.0
 var _panel_box: StyleBox = null
 var _tips: Dictionary = {}
-var _content: Control = null ## LINEAR süzgeçli çocuk: simgeler + yazı
+var _content: Control = null
 var _hover_cell: int = -1
 
 
@@ -106,13 +90,11 @@ static func plate_size() -> Vector2:
 	return Vector2(2.0 * col_w() + 2.0 * INSET, 4.0 * ROW_H + 2.0 * INSET)
 
 
-## Ahşap panel (sekmeler HARİÇ).
 static func panel_size() -> Vector2:
 	var ps: Vector2 = plate_size()
 	return Vector2(EDGE + ps.x + 4.0 + OVERLAP, EDGE + ps.y + EDGE)
 
 
-## Düğümün tamamı: üstte sekmeler (panelin üst kenarına TAB_BITE kadar biner).
 static func node_size() -> Vector2:
 	return panel_size() + Vector2(0.0, TAB_SIZE.y - TAB_BITE)
 
@@ -120,7 +102,7 @@ static func node_size() -> Vector2:
 func _ready() -> void:
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
-	_panel_box = UIKit.panel_style("dock_side_stats") ## madde 454: Gömme Tepsi yan kutusu
+	_panel_box = UIKit.panel_style("dock_side_stats")
 	page = clampi(remembered_page, 0, 1)
 	_build_tips()
 	for s in STATS:
@@ -245,7 +227,6 @@ static func _num(v: float) -> String:
 	return StatsPanelScript.format_luck(snappedf(v, 0.1))
 
 
-## Sütuna sığmayan değeri kısaltır: 12500 -> "12k", %1234 -> "%1k", ondalık atılır; yine de sığmazsa sondan kırpılır.
 static func fit(t: String) -> String:
 	var budget: float = value_w()
 	var f: Font = font()
@@ -260,7 +241,6 @@ static func fit(t: String) -> String:
 
 
 func _refresh() -> void:
-	## Görünürlük bildirimi _ready()'den ÖNCE gelebilir (hud.gd _create_player_dock): _values henüz boyutlanmadı.
 	if _values.size() != STATS.size():
 		return
 	var p: Node = _player()
@@ -277,7 +257,6 @@ func _refresh() -> void:
 		_redraw()
 
 
-## Ham değer yazıları (kısaltmadan önce) - stats_panel.gd ile aynı kaynaklar.
 static func values_for(p: Node) -> Dictionary:
 	var w = p.call("get_primary_weapon") if p.has_method("get_primary_weapon") else null
 	var regen: float = float(p.get("heal_regen_card_bonus") if "heal_regen_card_bonus" in p else 0.0) \
@@ -302,12 +281,11 @@ static func values_for(p: Node) -> Dictionary:
 	}
 
 
-## Yazı _content üstüne (LINEAR), kalın koyu hatlı.
 func _text(pos: Vector2, s: String, col: Color, px: int = FONT_PX) -> void:
-	s = Loc.pct(s) ## yalnız sayı yazılır: İngilizcede "45%" (madde 446) - dil:yok
+	s = Loc.pct(s)
 	var f: Font = font()
 	_content.draw_string_outline(f, pos, s, HORIZONTAL_ALIGNMENT_LEFT, -1, px, TEXT_OUTLINE, OUTLINE)
-	_content.draw_string(f, pos, s, HORIZONTAL_ALIGNMENT_LEFT, -1, px, col) ## dil:yok (sayı)
+	_content.draw_string(f, pos, s, HORIZONTAL_ALIGNMENT_LEFT, -1, px, col)
 
 
 func _tab_rect(i: int) -> Rect2:
@@ -332,7 +310,6 @@ func _cell_pos(k: int) -> Vector2:
 
 func _draw() -> void:
 	var p := Vector2(0.0, TAB_SIZE.y - TAB_BITE)
-	## Etkin olmayan sekme panelin ARKASINDA, etkin olan önünde (panelle birleşir).
 	for i in 2:
 		if i != page:
 			_draw_tab(i)
@@ -349,7 +326,6 @@ func _draw() -> void:
 		draw_rect(Rect2(inner.position + Vector2(3.0, r * ROW_H), Vector2(inner.size.x - 6.0, 1.0)), STRIPE)
 
 
-## LINEAR çocuk: 48 px simgeler 24 px'e (1080p'de kutu ortalaması, büyük pencerede keskin) + değer ve sekme yazıları.
 func _draw_content() -> void:
 	var f: Font = font()
 	var base: float = roundf((ROW_H - (f.get_ascent(FONT_PX) + f.get_descent(FONT_PX))) * 0.5 + f.get_ascent(FONT_PX))

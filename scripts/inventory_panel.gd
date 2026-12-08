@@ -1,13 +1,6 @@
 extends Control
-const Loc := preload("res://scripts/localization.gd") ## dil desteği: Loc.t / Loc.pct (madde 446)
+const Loc := preload("res://scripts/localization.gd")
 
-## ENVANTER. İki ayrı görünüş, satış kuralları ortak (_do_sell_item / _do_sell_weapon_equip):
-##  - MASAÜSTÜ "KAHRAMAN ÇANTASI" (madde 341, 2026-10-20; kullanıcı madde 336 prototiplerinden B'yi seçti): tek ekran - solda gruplu
-##    özellikler, ortada ışık havuzunda karakter + çevresinde 3 silah yuvası (Zanaatkâr sanatı + efsun kontürü) + Mana Kalkanı / evcil,
-##    sağda HEYBE (kademe satırları) + seçili şeyin kartı (statlar, pasif, tarif, SATARSAN, SAT). Satış = seç -> SAT (onay penceresi yok).
-##    Özellikler paneli (stats_panel) masaüstünde artık ayrıca açılmaz (hud.gd _on_envanter_toggle). Kod: dosyanın sonundaki "_ch_" bölümü.
-##  - TELEFON (MobileUI.enabled): eski yuva düzeni + Gece Sıvası (madde 276), hud.gd apply_mobile_layout'u çağırır; özellikler paneli
-##    rayın ÖZELLİK sekmesinde. Bu yol eski kurulumu (_build_legacy) kullanır.
 
 const WEAPON_ICON_TEXTURES := {
 	"dagger": preload("res://assets/weapons/yeni/bicak.png"),
@@ -30,26 +23,18 @@ const WEAPON_ICON_TEXTURES := {
 	"kalkan": preload("res://assets/weapons/zanaat/kalkan_L1.png"),
 	"yinyang": preload("res://assets/weapons/zanaat/yinyang_L1.png"),
 	"pompali": preload("res://assets/weapons/pompali/icon.png"),
-	"makineli": preload("res://assets/weapons/makineli/icon.png"), ## madde 652
+	"makineli": preload("res://assets/weapons/makineli/icon.png"),
 }
 const WEAPON_NAMES := {
 	"dagger": "Bıçak", "fire_staff": "Ateş Asası", "lightning_staff": "Yıldırım Asası", "tabanca": "Tabanca",
 	"tuftuf": "Zehir Asası", "tufek": "Tüfek", "arcane": "Arcane Asası", "yay": "Yay",
 	"crossbow": "Arbalet", "boomerang": "Çakram", "buz_asasi": "Buz Asası", "fisek": "Dinamit",
-	"pence": "Tırpan", "topuz": "Balyoz", "uzunkilic": "Uzunkılıç", "gokkusagi": "Gökkuşağı Asası", "mizrak": "Mızrak", "kalkan": "Kalkan", "yinyang": "Yin Yang Kitabı", "pompali": "Pompalı Tüfek", "makineli": "Hafif Makineli Tüfek", ## madde 652: kullanıcı "adını hafif makineli tüfek yap, thompson kafa karıştırıcı" (anahtar makineli aynı: kayıt/ağ uyumu)
+	"pence": "Tırpan", "topuz": "Balyoz", "uzunkilic": "Uzunkılıç", "gokkusagi": "Gökkuşağı Asası", "mizrak": "Mızrak", "kalkan": "Kalkan", "yinyang": "Yin Yang Kitabı", "pompali": "Pompalı Tüfek", "makineli": "Hafif Makineli Tüfek",
 }
 
-## Eşyalar (bkz. scripts/items.gd) - dükkandaki ItemsPage satırlarıyla BİREBİR
-## AYNI tonlar (bkz. shop_panel.tscn) kullanıcı iki yerde de aynı eşyayı hemen
-## tanısın diye.
-## 2026-10-02: eski ekstralar silindi (bkz. items.gd) - yeni ekstraların tonları buraya (anahtar -> Color).
 const ITEM_TINTS := {
 }
 
-## HUD, bu paneli istatistik paneliyle EŞLEŞTİRİP birlikte açıp kapatıyor
-## (bkz. hud.gd _on_envanter_toggle/_on_envanter_closed) - paneldeki X'e
-## basınca sadece kendini değil, eşleştiği istatistik panelini de kapatması
-## gerektiği için bu sinyali yayınlıyoruz.
 signal closed
 
 @onready var close_button: Button = $Frame/CloseButton
@@ -64,16 +49,9 @@ signal closed
 ]
 @onready var items_grid: GridContainer = $Frame/ItemsScroll/ItemsGrid
 
-## Kullanıcı isteği (2026-09-22): "Envanter arayüzünü seyyar satıcı gibi pixel tarzda, diğer arayüzlerle uyumlu yap" - yuvalar artık
-## seyyar satıcıdaki gibi TierSystem.MINI_FRAME_TEXTURES çerçeveli 96 px kareler (ikon alanı 64 px = eşya ikonları 2x), pencere/başlık/altın
-## alanı UIKit (assets/ui/kit) ile. Satış/sürükleme mantığı DEĞİŞMEDİ.
 const GoldRewardFx := preload("res://scripts/gold_reward_fx.gd")
 const SLOT_SIZE := 80.0
 const SLOT_INSET := 8.0
-## Telefon (kullanıcı bildirimi 2026-10-03: "envanter paneli çok kötü mobile uyumlu değil"): hud.gd paneli küçültüp
-## sığdırmak yerine apply_mobile_layout'u çağırır - pencere ekranın yarısından büyük, yuvalar 136 px (eşya ikonu 32 px'in
-## 3 katı), yazılar 40/48. Telefonda ipucu (tooltip) görünmediği için yuvaya dokunmak satış onayı açmaz: alttaki bilgi
-## şeridinde ad + açıklama + büyük SAT düğmesi belirir (iki adım = yanlışlıkla satış yok). Masaüstünde hiçbir şey değişmez.
 var _mobile: bool = false
 var _slot: float = SLOT_SIZE
 var _icon_px: float = 64.0
@@ -84,7 +62,6 @@ var _detail_sell: Button = null
 var _detail_action: Callable = Callable()
 
 
-## Yuva düğmesi: kendi stili boş (çerçeveyi biz çiziyoruz), çerçeve dokusu çocuk TextureRect; fare üstüne gelince çerçeve parlar.
 func _decorate_slot(btn: Button) -> void:
 	var empty := StyleBoxEmpty.new()
 	for st in ["normal", "hover", "pressed", "focus", "disabled"]:
@@ -95,9 +72,8 @@ func _decorate_slot(btn: Button) -> void:
 	frame.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	frame.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	frame.stretch_mode = TextureRect.STRETCH_SCALE
-	## 2026-09-25: tier mini kartları tamamen tier rengine geçti; envanter yuvası kademesiz olduğu için eski sade hücreyi kullanır.
 	frame.texture = UIKit.game_tex("slot_cell.png")
-	if _mobile: ## telefon (madde 276): bej hücre yerine Gece Sıvası kuyusu (dolu eşyada kademe çerçevesi yine üstte)
+	if _mobile:
 		frame.texture = null
 		for st2 in ["normal", "hover", "pressed", "disabled"]:
 			btn.add_theme_stylebox_override(st2, _ph_sb(Color(PH_INSET, 0.92), PH_LINE, 2, 10))
@@ -119,19 +95,9 @@ func _dim_slot(btn: Button) -> void:
 
 var player: Node = null
 
-## GameManager.owned_items'ın son bilinen "imzası" (anahtarların sıralı
-## listesi) - ItemsGrid her _process() karesinde DEĞİL, SADECE bu değiştiğinde
-## (satın alma/satış) yeniden kuruluyor (bkz. _refresh_items_grid) - her
-## karede N tane Button/Icon node'unu baştan yaratmak gereksiz maliyet olurdu.
 var _last_items_signature: String = ""
-## Eşya yuvalarının ikonları (eşya dizini -> TextureRect): satışta ikon parçalanıp altına döner (bkz. _do_sell_item).
 var _item_slot_icons: Dictionary = {}
 
-## Açılış animasyonu (bkz. _play_open_animation) - kullanıcı isteği:
-## "envanter penceresi de animasyonla açılsın, ease ease olmalı ve yorucu
-## olmamalı." hud.gd bu paneli sadece "visible = true" yaparak açıyor,
-## davranışı değiştirmeden animasyonu eklemek için NOTIFICATION_VISIBILITY_
-## CHANGED dinleniyor - hud.gd'ye hiç dokunmaya gerek kalmıyor.
 const OPEN_ANIM_DURATION := 0.2
 const OPEN_ANIM_START_SCALE := 0.9
 var _open_tween: Tween = null
@@ -145,8 +111,6 @@ func _notification(what: int) -> void:
 			_ch_on_open()
 
 
-## Kısa, tek seferlik bir ease-out büyüme+belirme - zıplama/elastik yok,
-## göz yormasın diye hızlı (bkz. OPEN_ANIM_DURATION).
 func _play_open_animation() -> void:
 	if _open_tween and _open_tween.is_valid():
 		_open_tween.kill()
@@ -162,49 +126,29 @@ func _play_open_animation() -> void:
 
 
 var main_layout: VBoxContainer = null
-## Masaüstünde (Kahraman Çantası): weapons_grid = sahnedeki silah yuvaları, equip_grid = kalkan + evcil yuvaları, items_grid_box = HEYBE.
 var weapons_grid: Control = null
 var equip_grid: Control = null
-var items_grid_box: VBoxContainer = null ## 2026-10-02: kademe bölümleri (bkz. _refresh_items_grid)
+var items_grid_box: VBoxContainer = null
 
 var _last_weapons_signature: String = ""
 var _last_equip_signature: String = ""
 
-## #37 DÜZELTME (kullanıcı bildirimi: "Envanterden bir şey satınca parasını
-## vermiyor, ayrıca tıklayınca direkt satılmamalı - dükkandan zaten
-## satılabiliyor"): silah/kalkan/işlevsellik/eşya yuvalarına tıklamak eskiden
-## HİÇBİR onay istemeden AN'INDA satıyordu - kazayla tıklanan (özellikle
-## "spent": 0 olan BAŞLANGIÇ silahı gibi) bir eşya sessizce kayboluyor, kullanıcı
-## bunu "para vermiyor" (0 altın iade - aslında doğru davranış, çünkü bedava
-## verilmişti) sanıp karıştırıyordu. Artık HER satış tek bir paylaşılan
-## ConfirmationDialog üzerinden onay istiyor, gerçek satış mantığı SADECE
-## kullanıcı "Evet" dediğinde çalışıyor. 2026-10-20 (madde 341): onay penceresi kalktı - masaüstünde tıklamak SEÇER, satış kartın SAT
-## düğmesiyle (iki adım); telefonda alttaki bilgi şeridi + SAT (madde 276).
 func _request_sell_confirmation(item_label: String, refund: int, action: Callable, desc: String = "", shard_refund: int = 0) -> void:
-	## Telefon: alttaki bilgi şeridi (ad + açıklama + büyük SAT) - dokunmak önce bilgiyi gösterir.
 	if shard_refund > 0:
 		desc += Loc.t("\n+%d Silah Parçacığı geri alırsın.") % shard_refund
 	_show_detail(item_label, desc, refund, action)
 
-## Kalkan adları shield_enchant_defs.gd'den (ShieldEnchantDefs.type_name) gelir.
 const EQUIP_NAMES: Dictionary = {
 	"spray": "İtici Sprey"
 }
 
-## Kullanıcı isteği: "karakterin sadece 1 kalkan yuvası + 2 işlevsellik
-## yuvası olmalı" - kalkan tek yuva (herkesin Standart Kalkanı, bkz.
-## _owned_shield_type()). İşlevsellik (dükkandaki eski
-## "Diğer", artık "İşlevsellik" sekmesi - bkz. shop_panel.gd) tarafında şu an
-## SADECE "İtici Sprey" var ama yuva sayısı ileride eklenecek başka
-## işlevsellik eşyalarına yer açacak şekilde 2'ye çıkarıldı (bkz.
-## MAX_UTILITY_SLOTS/_refresh_equipments).
 const UTILITY_KEYS: Array = ["spray"]
 const MAX_UTILITY_SLOTS: int = 2
 
 var _ready_done := false
 
 func _ready() -> void:
-	add_to_group(&"gamepad_modal") ## kumandayla menü gezinmesi: açılınca ilk düğmeye odak (bkz. gamepad_ui.gd)
+	add_to_group(&"gamepad_modal")
 	if _ready_done:
 		return
 	_ready_done = true
@@ -217,39 +161,31 @@ func _ready() -> void:
 	_build_legacy()
 
 
-## Eski (telefon) kurulumu: bej sahne düğümleri + kaydırmalı yuva düzeni; apply_mobile_layout bunu Gece Sıvası'na çevirir.
 func _build_legacy() -> void:
 	if main_layout != null:
 		return
 	UISound.connect_all_buttons(self)
-	UISound.apply_wood_buttons(self) ## bkz. ui_sound.gd - tüm butonları ahşap stile çevirir
-	## DÜZELTME (bkz. hud.gd ShieldModeSlot ile AYNI kök neden) - CloseButton
-	## (40x40, kare) custom_minimum_size yerine offset ile boyutlandırıldığı
-	## için ui_sound.gd'nin _looks_like_icon_slot kontrolünü atlayıp yukarıdaki
-	## taramadan GENİŞ Button.png stiliyle çıkıyordu - kare olduğu için KARE
-	## mini button.png stiliyle EZİLİYOR.
+	UISound.apply_wood_buttons(self)
 	_apply_kit_layout()
 	if not close_button.pressed.is_connected(_on_close_pressed):
 		close_button.pressed.connect(_on_close_pressed)
 	if is_inside_tree() and get_tree() != null:
 		player = get_tree().get_first_node_in_group("player")
 	pivot_offset = size * 0.5
-	
-	# Hide old static nodes
+
 	var old_weapons_title: Label = $Frame.get_node_or_null("WeaponsTitle") as Label
 	if old_weapons_title: old_weapons_title.visible = false
 	var old_items_title: Label = $Frame.get_node_or_null("ItemsTitle") as Label
 	if old_items_title: old_items_title.visible = false
 	var old_items_scroll: ScrollContainer = $Frame.get_node_or_null("ItemsScroll") as ScrollContainer
 	if old_items_scroll: old_items_scroll.visible = false
-	
+
 	for i in range(1, 6):
 		var bg_node: NinePatchRect = $Frame.get_node_or_null("WeaponSlot" + str(i) + "BG") as NinePatchRect
 		if bg_node: bg_node.visible = false
 		var slot_node: TextureRect = $Frame.get_node_or_null("WeaponSlot" + str(i)) as TextureRect
 		if slot_node: slot_node.visible = false
 
-	# Build MMORPG layout
 	var main_scroll: ScrollContainer = ScrollContainer.new()
 	main_scroll.custom_minimum_size = Vector2(640, 420)
 	main_scroll.set_anchors_preset(Control.PRESET_FULL_RECT)
@@ -258,33 +194,30 @@ func _build_legacy() -> void:
 	main_scroll.offset_right = -30
 	main_scroll.offset_bottom = -104
 	$Frame.add_child(main_scroll)
-	
+
 	main_layout = VBoxContainer.new()
 	main_layout.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	main_layout.add_theme_constant_override("separation", 14)
 	main_scroll.add_child(main_layout)
 
-	# 1. Silahlar
 	var title_weapons: Label = Label.new()
 	title_weapons.text = "SİLAHLAR (Satmak için tıklayın)"
 	UIKit.style_label(title_weapons, UIKit.FS_BODY, UIKit.C_ACCENT, 3)
 	main_layout.add_child(title_weapons)
-	
+
 	weapons_grid = HBoxContainer.new()
 	weapons_grid.add_theme_constant_override("separation", 10)
 	main_layout.add_child(weapons_grid)
 
-	# 2. Ekipmanlar (Shield & Utility/İşlevsellik)
 	var title_equip: Label = Label.new()
 	title_equip.text = "EKİPMANLAR (Satmak için tıklayın)"
 	UIKit.style_label(title_equip, UIKit.FS_BODY, UIKit.C_ACCENT, 3)
 	main_layout.add_child(title_equip)
-	
+
 	equip_grid = HBoxContainer.new()
 	equip_grid.add_theme_constant_override("separation", 10)
 	main_layout.add_child(equip_grid)
 
-	# 4. Eşyalar (2026-10-02 yeni eşya sistemi): Efsanevi / Epik / Parça bölümleri, kendi slot sınırlarıyla.
 	var title_items: Label = Label.new()
 	title_items.text = "EŞYALAR (Satmak için tıklayın)"
 	UIKit.style_label(title_items, UIKit.FS_BODY, UIKit.C_ACCENT, 3)
@@ -297,12 +230,9 @@ func _build_legacy() -> void:
 	_refresh()
 
 
-## Kullanıcı isteği (2026-09-22): pencere çerçevesi/başlık tahtası/kapat/alt bilgi UIKit ile (bkz. seyyar satıcı ekranı, merchant_shop_screen.gd).
 func _apply_kit_layout() -> void:
-	## 2026-09-24: oyun içi bej kit teması (menülerle aynı dil, bir ton koyu) - etiketler varsayılan olarak koyu kahve.
 	theme = UIKit.theme()
 	$Frame.add_theme_stylebox_override("panel", UIKit.panel_style("window_tight"))
-	## Sahnede krem verilmiş bölüm başlıkları (SİLAHLAR / EŞYALAR) bej zeminde okunmuyordu -> kiremit başlık rengi.
 	for sec_name in ["WeaponsTitle", "ItemsTitle"]:
 		var sec: Label = $Frame.get_node_or_null(sec_name) as Label
 		if sec:
@@ -326,7 +256,6 @@ func _apply_kit_layout() -> void:
 	close_button.offset_right = -32.0
 	close_button.offset_bottom = 74.0
 	UIKit.style_button(close_button, "red", true, UIKit.FS_BODY)
-	## Altın / tecrübe alt bilgisi: koyu çukur zemin + büyük pixel yazı
 	var footer_bg := Panel.new()
 	footer_bg.name = "FooterBG"
 	footer_bg.set_anchors_preset(Control.PRESET_BOTTOM_WIDE)
@@ -390,17 +319,17 @@ func _refresh_weapons() -> void:
 		return
 	if not main_layout or not is_instance_valid(main_layout):
 		return
-		
+
 	var sig: String = ""
 	for entry: Dictionary in GameManager.owned_weapons:
-		sig += entry.get("key", "") + ":" + str(entry.get("level", 1)) + ":" + str(entry.get("shards_spent", 0)) + "," ## parçacık defteri: ipucundaki iade/efsun sayısı güncel kalsın
+		sig += entry.get("key", "") + ":" + str(entry.get("level", 1)) + ":" + str(entry.get("shards_spent", 0)) + ","
 	if sig == _last_weapons_signature:
 		return
 	_last_weapons_signature = sig
-		
+
 	for child: Node in weapons_grid.get_children():
 		child.queue_free()
-		
+
 	var slot_tex: Texture2D = load("res://assets/ui/shop_redesign/item_slot.png") as Texture2D
 	var style_box: StyleBoxTexture = StyleBoxTexture.new()
 	style_box.texture = slot_tex
@@ -408,13 +337,13 @@ func _refresh_weapons() -> void:
 	style_box.texture_margin_top = 5.0
 	style_box.texture_margin_right = 5.0
 	style_box.texture_margin_bottom = 5.0
-	
+
 	var weapon_slot_count: int = int(player.get_max_owned_weapons()) if is_instance_valid(player) and player.has_method("get_max_owned_weapons") else 3
 	for i: int in range(weapon_slot_count):
 		var btn: Button = Button.new()
 		btn.custom_minimum_size = Vector2(_slot, _slot)
 		_decorate_slot(btn)
-		
+
 		if i < GameManager.owned_weapons.size():
 			var entry: Dictionary = GameManager.owned_weapons[i]
 			var key: String = entry.get("key", "")
@@ -423,7 +352,6 @@ func _refresh_weapons() -> void:
 			var shard_refund: int = EnchantDefs.sell_refund_shards(entry)
 
 			btn.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
-			## Kalıcı silah özelliği (EnchantDefs.TRAITS): adı + alınan geliştirme sayısı (geliştirmeler demirci dükkanında).
 			var trait_line: String = ""
 			var trait_rec: Dictionary = entry.get("enchant", {})
 			var trait_def: Dictionary = EnchantDefs.get_def(str(trait_rec.get("id", "")))
@@ -433,7 +361,7 @@ func _refresh_weapons() -> void:
 			btn.tooltip_text = Loc.t("%s Lv%d%s\n\nSatmak için tıklayın (+%d Altın%s)") % [WEAPON_NAMES.get(key, key), level, trait_line, refund,
 					(Loc.t(", +%d Silah Parçacığı") % shard_refund) if shard_refund > 0 else ""]
 			btn.pressed.connect(_on_sell_weapon_equip.bind(i))
-			
+
 			var icon_tex: Texture2D = WEAPON_ICON_TEXTURES.get(key)
 			if icon_tex:
 				var icon_tr: TextureRect = TextureRect.new()
@@ -451,7 +379,7 @@ func _refresh_weapons() -> void:
 				icon_tr.offset_top = -_icon_px * 0.5
 				icon_tr.offset_bottom = _icon_px * 0.5
 				btn.add_child(icon_tr)
-				
+
 				var lvl_lbl: Label = Label.new()
 				lvl_lbl.text = "Sv%d" % level
 				lvl_lbl.add_theme_font_size_override("font_size", UIKit.FS_BODY)
@@ -471,18 +399,18 @@ func _refresh_weapons() -> void:
 		else:
 			btn.tooltip_text = "Silah Yuvası (Boş)"
 			_dim_slot(btn)
-			
+
 		weapons_grid.add_child(btn)
 
 
 func _on_sell_weapon_equip(index: int) -> void:
 	if index < 0 or index >= GameManager.owned_weapons.size():
 		return
-	if _chest != null: ## masaüstü: tıklama seçer, satış kartın SAT düğmesiyle
+	if _chest != null:
 		_ch_select("weapon", index)
 		return
 	if GameManager.owned_weapons.size() <= 1:
-		if _mobile: ## telefonda bilgi yine görünür, son silah satılamaz (SAT yok)
+		if _mobile:
 			var only: Dictionary = GameManager.owned_weapons[index]
 			_show_detail(WEAPON_NAMES.get(str(only.get("key", "")), "Silah"), Loc.t("Silah  ·  Seviye %d\nSon silah satılamaz.") % int(only.get("level", 1)), 0, Callable())
 		return
@@ -503,7 +431,6 @@ func _do_sell_weapon_equip(index: int) -> void:
 	var entry: Dictionary = GameManager.owned_weapons[index]
 	var refund: int = EnchantDefs.sell_refund_gold(entry)
 	var shard_refund: int = EnchantDefs.sell_refund_shards(entry)
-	## Masaüstü: eşya satışı gibi silah ikonu da parçalanıp altına döner (yuva ikonu = kaynak).
 	var shatter: Array = _ch_icon_rect(_ch_weapon_icons.get(index) as TextureRect)
 
 	if player and is_instance_valid(player) and player.has_method("remove_owned_weapon"):
@@ -535,7 +462,7 @@ func _refresh_equipments() -> void:
 		return
 	if not main_layout or not is_instance_valid(main_layout):
 		return
-		
+
 	var shield_key: String = _owned_shield_type()
 	var sig: String = shield_key + ":" + str(GameManager.shield_enchant_ups)
 	for utility_key: String in UTILITY_KEYS:
@@ -543,10 +470,10 @@ func _refresh_equipments() -> void:
 	if sig == _last_equip_signature:
 		return
 	_last_equip_signature = sig
-		
+
 	for child: Node in equip_grid.get_children():
 		child.queue_free()
-		
+
 	var slot_tex: Texture2D = load("res://assets/ui/shop_redesign/item_slot.png") as Texture2D
 	var style_box: StyleBoxTexture = StyleBoxTexture.new()
 	style_box.texture = slot_tex
@@ -554,24 +481,20 @@ func _refresh_equipments() -> void:
 	style_box.texture_margin_top = 5.0
 	style_box.texture_margin_right = 5.0
 	style_box.texture_margin_bottom = 5.0
-	
-	# 1. Shield slot
+
 	var shield_btn: Button = Button.new()
 	shield_btn.custom_minimum_size = Vector2(_slot, _slot)
 	_decorate_slot(shield_btn)
-	
-	## 2026-09-29: kalkan satılamaz (herkes Standart Kalkanla başlıyor, dükkanda kalkan yok; tür/geliştirme sadece kalkan
-	## efsunlarıyla - bkz. shield_enchant_defs.gd) - yuva sadece
-	## sahip olunan kalkanı gösterir, tıklanınca satış YOK (yoksa oyuncu o oyun boyunca kalkansız kalırdı).
+
 	if shield_key != "":
 		var shield_sum: String = ShieldEnchantDefs.summary()
 		shield_btn.tooltip_text = shield_sum if shield_sum != "" else ShieldEnchantDefs.type_name(shield_key)
-		if _mobile: ## telefonda ipucu yok - dokununca bilgi şeridinde (satılamaz, SAT yok)
+		if _mobile:
 			shield_btn.pressed.connect(_show_detail.bind(ShieldEnchantDefs.type_name(shield_key), shield_sum, 0, Callable()))
 		var icon: Control = Control.new()
 		icon.set_script(load("res://scripts/shop_item_icon.gd"))
 		icon.item_type = "shield"
-		icon.shield_type = shield_key ## yeni tür ikonları (assets/ui/shields) kendi renginde - eski tint modülasyonu kaldırıldı
+		icon.shield_type = shield_key
 		icon.custom_minimum_size = Vector2(_icon_px, _icon_px)
 		icon.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		icon.anchor_left = 0.5
@@ -586,12 +509,9 @@ func _refresh_equipments() -> void:
 	else:
 		shield_btn.tooltip_text = "Mana Kalkanı Yuvası (Boş)"
 		_dim_slot(shield_btn)
-		
+
 	equip_grid.add_child(shield_btn)
-	
-	# 2. İşlevsellik yuvaları (kullanıcı isteği: "1 kalkan + 2 işlevsellik
-	## yuvası") - sahip olunan UTILITY_KEYS türleri (şu an sadece spray)
-	## sırayla dolduruluyor, kalan yuvalar boş placeholder olarak kalıyor.
+
 	var owned_utility_keys: Array = []
 	for utility_key: String in UTILITY_KEYS:
 		if int(GameManager.get(utility_key + "_level")) > 0:
@@ -652,10 +572,6 @@ func _refresh_equipments() -> void:
 		equip_grid.add_child(util_btn)
 
 
-## "key" hangi İşlevsellik yuvasına basıldığını belirtir (bkz.
-## UTILITY_KEYS/MAX_UTILITY_SLOTS) - artık tek bir sabit "spray" değil,
-## genel bir anahtar parametresi (ileride eklenecek başka işlevsellik
-## eşyaları için de aynı fonksiyon kullanılabilsin diye).
 func _on_sell_utility_equip(key: String) -> void:
 	var level: int = int(GameManager.get(key + "_level"))
 	if level <= 0:
@@ -716,7 +632,6 @@ func _refresh_items_grid() -> void:
 		grid.add_theme_constant_override("h_separation", 8)
 		grid.add_theme_constant_override("v_separation", 8)
 		items_grid_box.add_child(grid)
-		## Boş yuvalar: sınır küçükse (efsanevi 6) hepsi, büyükse bir sıra.
 		var cols: int = grid.columns
 		var shown: int = mini(limit, maxi(indices.size(), cols * int(ceil(float(maxi(indices.size(), 1)) / float(cols)))))
 		for n in range(maxi(shown, indices.size())):
@@ -765,9 +680,6 @@ func _on_sell_item(index: int) -> void:
 			Items.KADEME_NAMES[Items.kademe(key) - 1] + "  ·  " + Items.describe(key))
 
 
-## Satış iadesi eşyanın TAM fiyatının %50'si (tarifle ucuza alınmış olsa da - parçaları tek tek satmakla aynı değer).
-## Kullanıcı isteği (2026-10-08): "item satınca itemin parçalanıp altına dönüşme animasyonu" - yuvanın ikonu parçalanır, parçalar altın
-## paraya dönüp altın paneline uçar (gold_reward_fx.gd show_shatter; altın burada/oyuncuda eklenir, animasyon çift eklemez).
 func _do_sell_item(index: int) -> void:
 	if index < 0 or index >= GameManager.owned_items.size():
 		return
@@ -775,7 +687,7 @@ func _do_sell_item(index: int) -> void:
 	var shatter_tex: Texture2D = Items.icon(key)
 	var shatter_from: Vector2 = Vector2.ZERO
 	var shatter_size: Vector2 = Vector2.ZERO
-	var slot_icon_v: Variant = _item_slot_icons.get(index) ## yeniden kurulumda serbest kalmış olabilir: cast'ten önce denetle (release'de çöker)
+	var slot_icon_v: Variant = _item_slot_icons.get(index)
 	var slot_icon: TextureRect = (slot_icon_v as TextureRect) if is_instance_valid(slot_icon_v) else null
 	if shatter_tex != null and is_instance_valid(slot_icon) and slot_icon.is_inside_tree():
 		var xf: Transform2D = slot_icon.get_global_transform_with_canvas()
@@ -795,10 +707,8 @@ func _do_sell_item(index: int) -> void:
 	_refresh()
 
 
-## ---------------------------------------------------------------- TELEFON YERLEŞİMİ (bkz. dosya başındaki _mobile notu)
-## rect: tuval px (hud.gd verir). Başlık levhası + altın/tecrübe üstte, X sağ üstte, yuvalar kaydırmalı alanda, altta bilgi şeridi.
 func apply_mobile_layout(rect: Rect2) -> void:
-	if _chest != null: ## masaüstü görünüşü kurulmuşken telefon yerleşimi istendi: eski (telefon) kuruluma dön
+	if _chest != null:
 		_chest.queue_free()
 		_chest = null
 		($Frame as Control).visible = true
@@ -826,11 +736,9 @@ func apply_mobile_layout(rect: Rect2) -> void:
 	close_button.offset_top = 22.0
 	close_button.offset_bottom = 118.0
 	close_button.add_theme_font_size_override("font_size", 48)
-	## Altın / tecrübe: alt bilgi yerine başlık levhasının sağ yarısında.
 	var footer: Control = frame.get_node_or_null("FooterBG") as Control
 	if footer:
 		footer.visible = false
-	## Sağ kenara yaslı (28 px iç pay - ayrıntı sütunuyla aynı hizada; eskiden başlığın ortasında yüzüyordu).
 	var row: Array = [[frame.get_node("GoldIcon"), 0.0], [gold_label, 52.0], [frame.get_node("XPIcon"), 260.0], [xp_label, 312.0]]
 	for r in row:
 		var c: Control = r[0] as Control
@@ -840,8 +748,6 @@ func apply_mobile_layout(rect: Rect2) -> void:
 		c.offset_right = c.offset_left + (44.0 if is_icon else 180.0)
 		c.offset_top = 48.0 if is_icon else 34.0
 		c.offset_bottom = 92.0 if is_icon else 106.0
-	## Yuva alanı solda kendi genişliğinde (5 yuva), kalan genişlik sağdaki ayrıntı sütununa (prototip B "Yan Ray + Detay"; kullanıcı
-	## 2026-10-19: yuvalar sola yığılıp sağ taraf boş kalıyordu, ayrıntı ekran boyu alt şeritteydi).
 	var slots_w: float = 5.0 * _slot + 4.0 * 12.0 + 2.0 * 28.0 + 24.0
 	var detail_w: float = maxf(560.0, rect.size.x - slots_w - 28.0 * 3.0)
 	var col_h: float = rect.size.y - 136.0 - 28.0
@@ -859,8 +765,6 @@ func apply_mobile_layout(rect: Rect2) -> void:
 			l.add_theme_font_size_override("font_size", 40)
 	weapons_grid.add_theme_constant_override("separation", 12)
 	equip_grid.add_theme_constant_override("separation", 12)
-	## Bilgi şeridi (bir kez kurulur; ekran yeniden yerleşince sadece boyutlanır - madde 276: eskiden her çağrıda yenisi eklenip
-	## stil eskisine gidiyordu).
 	var strip: Panel = frame.get_node_or_null("MobileDetail") as Panel
 	var fresh: bool = strip == null
 	if fresh:
@@ -895,7 +799,6 @@ func apply_mobile_layout(rect: Rect2) -> void:
 	_detail_sell.size = Vector2(detail_w - 64.0, 136.0)
 	_apply_night_style()
 	_clear_detail()
-	## Yuvalar yeni boyutla yeniden kurulsun.
 	_last_weapons_signature = "-"
 	_last_equip_signature = "-"
 	_last_items_signature = "-"
@@ -929,10 +832,7 @@ func _on_detail_sell() -> void:
 	_clear_detail()
 
 
-## ---------------------------------------------------------------- TELEFON: Gece Sıvası (madde 276; kullanıcı onayı 2026-10-18,
-## madde 253 "B"): bej kit telefonda mavi-mor sıva paneline döner (çerçeve, başlık, boş yuvalar, kademe başlıkları, ayrıntı şeridi,
-## SAT). Kapatma telefonda hud.gd'nin yan rayındaki geri düğmesi (X gizli). Masaüstü aynı.
-const HT := preload("res://scripts/hud_theme.gd") ## tek arayüz paleti (stil rehberi, madde 403)
+const HT := preload("res://scripts/hud_theme.gd")
 const PH_PANEL := HT.WIN_PANEL
 const PH_INSET := HT.WIN_INSET
 const PH_LINE := HT.WIN_LINE
@@ -985,12 +885,6 @@ func _apply_night_style() -> void:
 			_detail_sell.add_theme_color_override(fc, PH_TEXT)
 
 
-
-## ================================================================ MASAÜSTÜ: "KAHRAMAN ÇANTASI" (madde 341)
-## Prototip: tools/proto_20261020/envanter_proto.gd _build_b (madde 336). Görünüş ShopDarkKit PAL_WOOD (demirci "Örs Vitrini") + HUD Kısık Ahşap
-## kenarı; simgeler: silah = oyundaki sabit görünüş (madde 402, WeaponTierArt) + efsun kontürü (DarkKit.wicon), stat = assets/ui/stat_icons (HUD mini paneliyle aynı),
-## eşya = kademe renkli yuva (satıcıdaki tile). Pencere dükkanlar gibi grup panelinin solundaki güvenli alanda ortalanır, sığmazsa küçülür.
-## Oyunu durdurmaz; arkadaki karartmaya tıklamak kapatır. Kurallar (satış iadesi, son silah, kalkan satılmaz) bu dosyanın üst kısmıyla aynı.
 const MobileUIScript := preload("res://scripts/mobile_ui.gd")
 const DarkKit := preload("res://scripts/shop_dark_kit.gd")
 const HudTheme := preload("res://scripts/hud_theme.gd")
@@ -998,24 +892,23 @@ const HudStatPanel := preload("res://scripts/hud_stat_panel.gd")
 const StatsPanelScript := preload("res://scripts/stats_panel.gd")
 const WeaponTierArt := preload("res://scripts/weapon_tier_art.gd")
 const WeaponCatalogScript := preload("res://scripts/weapon_catalog.gd")
-const ShopsFlag := preload("res://scripts/shops_flag.gd") ## cila A6: demirci kapalıyken (enabled=false) metinler "level pazarı"nı söyler
+const ShopsFlag := preload("res://scripts/shops_flag.gd")
 const PetCatalog := preload("res://scripts/pet_catalog.gd")
 const ModalSafeArea := preload("res://scripts/modal_safe_area.gd")
 
 const CH_SIZE := Vector2(1600, 1000)
 const CH_LEFT_W := 360.0
 const CH_STAGE := Vector2(520, 860)
-const CH_TILE := 72.0 ## 32 px eşya ikonu 2x (yuva kenarıyla >= 72 olmalı, yoksa 1x kalır)
+const CH_TILE := 72.0
 const CH_COLS := 7
-const CH_BAG_H := 332.0 ## 3 kademe satırı; fazlası kayar
+const CH_BAG_H := 332.0
 const CH_WSLOT := 112.0
-const CH_WSLOT_SMALL := 88.0 ## 4+ silah (Talon Ayna Formu): küçük yuva, ad yazısı yok
+const CH_WSLOT_SMALL := 88.0
 const CH_EQ_SLOT := 96.0
 const CH_REFRESH_MS := 250
-## Silah yayı: karakterin çevresinde 210° -> 330° (üst yarı), merkez/yarıçaplar sahne px.
 const CH_ARC_CENTER := Vector2(260, 408)
 const CH_ARC_RADIUS := Vector2(208, 312)
-const CH_CHEST := Vector2(260, 370) ## bağ çizgilerinin hedefi (karakterin göğsü)
+const CH_CHEST := Vector2(260, 370)
 const CH_XP := Color("#c9a2f0")
 const CH_XP_TEXT := Color("#d0a8f6")
 const CH_GROUPS := [
@@ -1023,7 +916,6 @@ const CH_GROUPS := [
 	["SAVUNMA", ["shield_protection", "shield_amount", "shield_regen", "health_regen", "lifesteal", "dodge"]],
 	["DESTEK", ["cooldown_reduction", "heal_power", "speed", "luck"]],
 ]
-## Eşya stat anahtarı -> stat ikonu (assets/ui/stat_icons/<id>.png, HudStatPanel.ICON_DIR).
 const CH_STAT_ICON := {
 	"damage_bonus": "damage", "item_flat_hit_damage": "damage", "item_damage_mult_bonus": "damage", "item_ap_percent": "damage",
 	"item_fire_rate_percent": "fire_rate", "crit_chance_bonus": "crit_chance", "item_crit_damage_bonus": "crit_damage",
@@ -1035,28 +927,28 @@ const CH_STAT_ICON := {
 	"max_health": "max_health", "exp_gain_percent": "exp_gain",
 }
 
-var _k = null ## DarkKit örneği (PAL_WOOD)
-var _chest: Control = null ## tam ekran kök: karartma + pencere
+var _k = null
+var _chest: Control = null
 var _ch_win: Control = null
 var _ch_gold: Label = null
 var _ch_shard: Label = null
-var _ch_stat_vals: Dictionary = {} ## stat id -> değer Label'ı
+var _ch_stat_vals: Dictionary = {}
 var _ch_tips: Dictionary = {}
 var _ch_stage: Control = null
-var _ch_lines = null ## DarkKit.Lines - silah yuvası -> göğüs bağları
+var _ch_lines = null
 var _ch_sprite: AnimatedSprite2D = null
 var _ch_name: Label = null
 var _ch_level: Label = null
-var _ch_xp_bar = null ## DarkKit.Bar
+var _ch_xp_bar = null
 var _ch_xp_text: Label = null
 var _ch_bag_count: Label = null
 var _ch_detail: PanelContainer = null
 var _ch_detail_box: VBoxContainer = null
 var _ch_sell_btn: Button = null
-var _ch_sell_note: String = "" ## seçili şeyin iade metni (testler okur)
-var _ch_sel: Dictionary = {} ## {"kind": "item" | "weapon" | "shield" | "pet", "index": int}
-var _ch_rings: Array = [] ## [tür, dizin, seçim halkası]
-var _ch_weapon_icons: Dictionary = {} ## silah dizini -> ikon TextureRect (satışta parçalanma kaynağı)
+var _ch_sell_note: String = ""
+var _ch_sel: Dictionary = {}
+var _ch_rings: Array = []
+var _ch_weapon_icons: Dictionary = {}
 var _ch_last_stats_ms: int = -100000
 var _ch_reserved: float = -1.0
 
@@ -1084,10 +976,9 @@ func _build_chest() -> void:
 	dim.mouse_filter = Control.MOUSE_FILTER_STOP
 	dim.gui_input.connect(_ch_on_dim_input)
 	_chest.add_child(dim)
-	## ahşap kenar (HUD Kısık Ahşap) + iç panel (demirci ahşabı)
 	var rim: PanelContainer = _k.box(HudTheme.RIM, HudTheme.OUTLINE, 8, 4, 6)
 	rim.name = "Window"
-	rim.mouse_filter = Control.MOUSE_FILTER_STOP ## pencereye tıklama arkadaki karartmaya (kapat) düşmesin
+	rim.mouse_filter = Control.MOUSE_FILTER_STOP
 	rim.custom_minimum_size = CH_SIZE
 	_chest.add_child(rim)
 	_ch_win = rim
@@ -1152,7 +1043,6 @@ func _ch_on_dim_input(e: InputEvent) -> void:
 		_on_close_pressed()
 
 
-## Pencere grup panelinin solundaki güvenli alanda ortalanır (dükkanlarla aynı kural, madde 36), sığmazsa küçülür.
 func _ch_fit() -> void:
 	if _ch_win == null or not is_inside_tree():
 		return
@@ -1166,13 +1056,11 @@ func _ch_fit() -> void:
 
 
 func _ch_on_open() -> void:
-	## Grup paneli (aynı katman) pencerenin ÜSTÜNDE kalsın: envanter açıkken de arkadaşa altın gönderilebilsin (hud.gd PartyPanelLayer notu).
 	var layer: Node = get_parent()
 	if layer is CanvasLayer and get_index() != 0:
 		layer.move_child.call_deferred(self, 0)
 	_ch_sync_sprite()
 	_ch_fit()
-	## Her açılış ilk eşyadan başlar (panel oyun başında, çanta boşken kurulur; eski seçim evcilde kalıyordu).
 	_ch_sel = _ch_default_sel()
 	_ch_last_stats_ms = -100000
 	_ch_refresh()
@@ -1181,7 +1069,6 @@ func _ch_on_open() -> void:
 	_ch_mark_first_focus()
 
 
-## Kumandayla açılışta ilk odak KAPAT düğmesinde kalmasın (ilk A pencereyi kapatıyordu - denetim 547): seçili yuva (halkası görünen) ilk odak adayı.
 func _ch_mark_first_focus() -> void:
 	for n: Node in get_tree().get_nodes_in_group(&"gamepad_first_focus"):
 		if is_ancestor_of(n):
@@ -1190,7 +1077,7 @@ func _ch_mark_first_focus() -> void:
 		var ring: Node = r[2]
 		if not is_instance_valid(ring) or not (ring as CanvasItem).visible:
 			continue
-		var btn: Node = ring.get_parent() ## halka yuva düğmesinin çocuğu (ya da içeriğin çocuğu: bir üst)
+		var btn: Node = ring.get_parent()
 		while btn != null and not (btn is Button) and btn != self:
 			btn = btn.get_parent()
 		if btn is Button:
@@ -1231,7 +1118,6 @@ func _ch_has_player() -> bool:
 	return player != null and is_instance_valid(player)
 
 
-## ---------------------------------------------------------------- sol: gruplu özellikler
 func _ch_stats_column() -> Control:
 	_ch_build_tips()
 	var box: PanelContainer = _k.box(_k.c("inset"), _k.c("line"), 14)
@@ -1256,10 +1142,10 @@ func _ch_stats_column() -> Control:
 
 func _ch_stat_row(id: String, stripe: bool) -> Control:
 	var p: PanelContainer = _k.box(Color(_k.c("panel3"), 0.45) if stripe else Color(0, 0, 0, 0), Color(0, 0, 0, 0), 0, 0, 2)
-	var sb = p.get_theme_stylebox("panel") ## PixelBox (madde 417)
+	var sb = p.get_theme_stylebox("panel")
 	sb.content_margin_left = 8
 	sb.content_margin_right = 8
-	p.mouse_filter = Control.MOUSE_FILTER_STOP ## ipucu (stat açıklaması)
+	p.mouse_filter = Control.MOUSE_FILTER_STOP
 	p.tooltip_text = str(_ch_tips.get(id, ""))
 	var r: HBoxContainer = _k.h(10)
 	r.custom_minimum_size.y = 30
@@ -1279,7 +1165,6 @@ func _ch_stat_name(id: String) -> String:
 	return id
 
 
-## İpuçları HUD mini stat paneliyle aynı kaynaktan (hud_stat_panel.gd _build_tips).
 func _ch_build_tips() -> void:
 	var extra: Dictionary = {}
 	for row in StatsPanelScript.EXTRA_ROWS:
@@ -1309,7 +1194,6 @@ func _ch_refresh_stats() -> void:
 		_ch_xp_text.text = Loc.t("%d / %d XP") % [int(have), int(need)]
 
 
-## ---------------------------------------------------------------- orta: sahne (karakter + silah yayı + kalkan/evcil)
 func _ch_build_stage() -> Control:
 	_ch_stage = Control.new()
 	_ch_stage.name = "Stage"
@@ -1331,7 +1215,6 @@ func _ch_build_stage() -> Control:
 	equip_grid.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	equip_grid.size = CH_STAGE
 	_ch_stage.add_child(equip_grid)
-	## ad + seviye + XP
 	var nv: VBoxContainer = _k.v(4)
 	var nr: HBoxContainer = _k.h(12)
 	nr.alignment = BoxContainer.ALIGNMENT_CENTER
@@ -1353,7 +1236,6 @@ func _ch_build_stage() -> Control:
 	return _ch_stage
 
 
-## Oyuncunun GERÇEK kareleri (form/görünüm değişse de doğru), yoksa karakter tanımı; idle_down döngüde.
 func _ch_sync_sprite() -> void:
 	if _ch_sprite == null:
 		return
@@ -1413,7 +1295,6 @@ func _ch_pips(entry: Dictionary, w: float, h: float = 10.0) -> Control:
 	return DarkKit.TierPips.new(cols, n, _k.c("inset"), w, h)
 
 
-## Yuva düğmesi: görünmez Button + içerik (çocuk) + seçim halkası. Halka _ch_rings'e kaydedilir.
 func _ch_slot_button(kind: String, index: int, s: float, content: Control, tip: String) -> Button:
 	var b := Button.new()
 	b.flat = true
@@ -1507,8 +1388,6 @@ func _ch_build_weapons() -> bool:
 	return true
 
 
-## Serbest yerleşen yazı: boyut AĞACA EKLENDİKTEN sonra verilir - ağaç dışında Label'ın en küçük boyutu yedek yazı tipiyle ölçülüp
-## kutuyu büyütüyordu (180x26 -> 237x70; yazılar kayıp üst üste biniyordu, bkz. ShopDarkKit.est_w notu).
 func _ch_put_label(parent: Control, l: Label, pos: Vector2, sz: Vector2) -> void:
 	parent.add_child(l)
 	l.size = sz
@@ -1555,7 +1434,6 @@ func _ch_build_equip() -> bool:
 	return true
 
 
-## ---------------------------------------------------------------- sağ: heybe (kademe satırları)
 func _ch_bag_box() -> Control:
 	var box: PanelContainer = _k.box(_k.c("inset"), _k.c("line"), 14)
 	box.mouse_filter = Control.MOUSE_FILTER_PASS
@@ -1611,7 +1489,6 @@ func _ch_build_bag() -> bool:
 		grid.columns = CH_COLS
 		grid.add_theme_constant_override("h_separation", 8)
 		grid.add_theme_constant_override("v_separation", 8)
-		## En az bir sıra; sınır küçükse (efsanevi 6) hepsi, büyükse sahip olunanları kapsayan sıralar.
 		var shown: int = mini(lim, maxi(CH_COLS, CH_COLS * int(ceil(float(idx.size()) / float(CH_COLS)))))
 		for n in maxi(shown, idx.size()):
 			if n >= idx.size():
@@ -1630,7 +1507,6 @@ func _ch_build_bag() -> bool:
 	return true
 
 
-## ---------------------------------------------------------------- seçim + kart
 func _ch_default_sel() -> Dictionary:
 	if not GameManager.owned_items.is_empty():
 		return {"kind": "item", "index": 0}
@@ -1686,9 +1562,8 @@ func _ch_build_detail() -> void:
 	UISound.connect_all_buttons(_ch_detail_box)
 
 
-## Kartın iskeleti: üst satır (ikon + ad + alt satır + sağ ek), kayan gövde, alt satır (not + SAT). Gövde VBox'ını döndürür.
 func _ch_card(icon: Control, title: String, sub: Control, border: Color, right: Control, note: String, sell_text: String, can_sell: bool) -> VBoxContainer:
-	_ch_detail.get_theme_stylebox("panel").set("border_color", border) ## PixelBox (madde 417)
+	_ch_detail.get_theme_stylebox("panel").set("border_color", border)
 	var top: HBoxContainer = _k.h(14)
 	top.add_child(icon)
 	var tv: VBoxContainer = _k.v(2)
@@ -1712,10 +1587,10 @@ func _ch_card(icon: Control, title: String, sub: Control, border: Color, right: 
 	bottom.add_child(_k.expand(_k.wrap(note, 24, _k.c("dim"), 300)))
 	if sell_text != "":
 		var r: HBoxContainer = _k.h(10)
-		r.add_child(_k.lbl(sell_text, 32, _k.c("accent_text") if can_sell else _k.c("dim")))
+		r.add_child(_k.lbl(sell_text, 32, _k.btn_tc("primary") if can_sell else _k.c("dim")))
 		if can_sell:
 			r.add_child(_k.coin(32))
-			r.add_child(_k.lbl("+%d" % _ch_sel_refund(), 32, _k.c("accent_text")))
+			r.add_child(_k.lbl("+%d" % _ch_sel_refund(), 32, _k.btn_tc("primary")))
 		_ch_sell_btn = _k.row_btn(r, "primary", 60, 240)
 		_ch_sell_btn.name = "SellButton"
 		_ch_sell_btn.disabled = not can_sell
@@ -1743,7 +1618,6 @@ func _ch_icon_box(c: Control, s: float, border: Color) -> PanelContainer:
 	return p
 
 
-## Eşyanın stat satırları ([simge anahtarı, metin]) - Items.describe ile aynı sıra/biçim.
 func _ch_item_lines(key: String) -> Array:
 	var stats: Dictionary = Items.get_def(key).get("stats", {})
 	var keys: Array = []
@@ -1830,7 +1704,7 @@ func _ch_detail_weapon(i: int) -> void:
 	var last: bool = GameManager.owned_weapons.size() <= 1
 	var refund: int = EnchantDefs.sell_refund_gold(entry)
 	var shards: int = EnchantDefs.sell_refund_shards(entry)
-	if refund <= 0: ## silahlar yalnız parçacıkla alınır (madde 841); altın satırı yalnız eski kayıtta
+	if refund <= 0:
 		_ch_sell_note = Loc.t("\n+%d Silah Parçacığı geri alırsın.").strip_edges() % shards
 	elif shards > 0:
 		_ch_sell_note = Loc.t("+%d altın ve +%d Silah Parçacığı geri alırsın.") % [refund, shards]
@@ -1881,7 +1755,7 @@ func _ch_detail_pet() -> void:
 func _ch_sell() -> void:
 	var kind: String = str(_ch_sel.get("kind", ""))
 	var i: int = int(_ch_sel.get("index", -1))
-	_ch_sel = {} ## satıştan sonra yeniden kurulumda varsayılan seçime düşer
+	_ch_sel = {}
 	match kind:
 		"item":
 			_do_sell_item(i)
@@ -1893,7 +1767,6 @@ func _ch_sell() -> void:
 		_ch_build_detail()
 
 
-## Satışta parçalanma kaynağı: [merkez (tuval), doku, boyut]; ikon yoksa [].
 func _ch_icon_rect(tr: TextureRect) -> Array:
 	if tr == null or not is_instance_valid(tr) or not tr.is_inside_tree() or tr.texture == null:
 		return []

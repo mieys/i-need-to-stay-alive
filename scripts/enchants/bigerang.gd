@@ -1,20 +1,12 @@
 extends "res://scripts/enchant_behavior.gd"
 
-## BIGerang (Bumerang) - bkz. EnchantDefs "bigerang". Bumerang düşmanları delip geçer, dönüşte de vurur ve her isabette
-## büyür (boomerang_projectile.gd enchant_* anahtarları - mermi görünümünün "props"u ile kasterde VE uzak kopyada aynı büyür).
-## 2026-10-04 denge turu (kullanıcı: "çok ağır ve efektsiz"): eski kural (delişte x1,03 çarpımsal, uç noktada sıfırlanır)
-## 2,5 kata ancak tek gidişte 31 düşman delerek varıyordu - fiilen hiç büyümüyor, Final hiç açılmıyordu; delip geçtiği için
-## her atış tam menzile gidip normal bumeranga göre ~2,5 kat seyrek atılıyordu. Yeni kural: büyüme toplamalı (+grow/isabet,
-## gidiş VE dönüş), uç noktada sıfırlanmaz, büyüklük ATIŞTAN ATIŞA taşınır (enchant_grow_start); GROW_HOLD sn isabet yoksa
-## yavaşça küçülür. Büyüklük hasarı da artırır (size_dmg: hasar x (1 + (boyut-1) x size_dmg)). Gidiş out_speed kat hızlı.
-## Final (Titanyum Girdabı): en büyük boyuttaki bumerang çevresini çeker + vurur, büyüklük hiç küçülmez.
 
 const VORTEX_RADIUS := 120.0
 const VORTEX_EVERY := 0.3
 const VORTEX_AP := 0.10
 const RETURN_SPEED_MULT := 1.4
-const GROW_HOLD := 2.0 ## son isabetten bu kadar sn sonra küçülmeye başlar
-const SHRINK_PER_SEC := 0.25 ## boyut katsayısı / sn
+const GROW_HOLD := 2.0
+const SHRINK_PER_SEC := 0.25
 
 var _projs: Array = []
 var _vortex_t: float = 0.0
@@ -25,8 +17,6 @@ func _size() -> float:
 
 
 func look_extra(_proj: Node2D, d: Dictionary) -> Dictionary:
-	## hit_on_return: kullanıcı bildirimi (2026-10-01) "BIGerang düşmanı deldikten sonra oyuncuya dönerken hasar vermiyor" -
-	## düz bumerang dönüşte bilerek vurmaz (2026-09-26 kararı), BIGerang bunu açıyor. Düşman başına gidişte bir, dönüşte bir.
 	d["props"] = {"enchant_pierce_all": true, "enchant_grow": f("grow", 0.08), "enchant_grow_max": f("grow_max", 2.0),
 		"enchant_grow_start": minf(_size(), f("grow_max", 2.0)), "enchant_size_dmg": f("size_dmg", 0.3),
 		"enchant_titan": flag("titan"), "hit_on_return": true, "enchant_return_speed_mult": RETURN_SPEED_MULT,
@@ -38,8 +28,6 @@ func projectile_extra(proj: Node2D, _target: Node2D, _is_extra: bool) -> void:
 	_projs.append(proj)
 
 
-## Büyüklük kayıtta mermiyle aynı kuralla ilerler (mermi kendi boyutunu kendisi büyütür, burada sadece bir sonraki atışa
-## taşınacak değer tutulur).
 func hit_extra(t: Node, _dmg: float, _is_primary: bool, proj: Node2D) -> void:
 	if proj == null or not is_enemy(t):
 		return
@@ -53,7 +41,6 @@ func hit_extra(t: Node, _dmg: float, _is_primary: bool, proj: Node2D) -> void:
 func process_extra(delta: float) -> void:
 	var alive: Array = []
 	for pr in _projs:
-		## Tipsiz: bumerang yakalanınca serbest kalır (bkz. hafıza: freed == null).
 		if is_instance_valid(pr):
 			alive.append(pr)
 	_projs = alive

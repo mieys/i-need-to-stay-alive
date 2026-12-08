@@ -369,11 +369,13 @@ func test_game_over_board_grows_with_damage_section() -> void:
 	var board: Control = BoardScript.new()
 	add_child(board)
 	board.set_summary({"time": 100.0, "tier": 2, "kills": 5, "layer": 0, "level": 3}, {})
-	var h0: float = board.custom_minimum_size.y
+	## Madde 919: pano sabit boylu, dört sayfalı -> silah/yetenek verisi HASAR sayfasında + telefonun satırlarında.
+	assert((board.get("_own_weapons") as Array).is_empty())
 	BalanceLogScript.on_hit("w:yay", 100.0, false)
 	BalanceLogScript.on_hit("s:talon_dash", 100.0, false)
 	board.set_summary({"time": 100.0, "tier": 2, "kills": 5, "layer": 0, "level": 3}, {})
-	assert(board.custom_minimum_size.y > h0 + 60.0, "silah/yetenek bölümü yer açmalı")
+	assert((board.get("_own_weapons") as Array).size() == 1 and (board.get("_own_skills") as Array).size() == 1, "silah/yetenek satırları")
+	board.call("set_page", BoardScript.PAGE_DAMAGE)
 	board.queue_redraw()
 	await get_tree().process_frame ## _draw hatasız çalışmalı
 	board.queue_free()

@@ -1,11 +1,5 @@
 extends CanvasLayer
 
-## ZAFER penceresi (kullanıcı isteği 2026-10-05: Final'in 13 bossunu yenince "Hayatta Kaldın" + "Sonsuza Devam Et").
-## main.gd, NetworkManager.victory_reached geldiğinde (HER peer'de) kurar. Dünya arkada görünür kalır (ölüm ekranıyla AYNI
-## yarı saydam desen) ve OYUN DURMAZ - çok oyunculuda bir peer'in duraklaması herkesi durduramaz, zaten yaratıklar dağıldı ve
-## doğuş durdu (bkz. enemy_spawner.gd _begin_victory), oyuncular dropları toplayabilir.
-## Devam kararını SADECE host (ya da tek oyunculu) verir: "Sonsuza Devam Et" -> continue_pressed. İstemcide düğme yerine
-## "host karar veriyor" yazısı çıkar; herkes "Ana Menü" ile ayrılabilir. Pencere endless_started gelince main.gd tarafından kapatılır.
 
 signal continue_pressed
 signal menu_pressed
@@ -23,7 +17,6 @@ var _menu_btn: Button = null
 var _wait_label: Label = null
 
 
-## add_child'dan ÖNCE çağrılır (arayüz _ready'de bu değerlerle kurulur).
 func setup(summary: Dictionary, is_host: bool, solo: bool) -> void:
 	_summary = summary
 	_is_host = is_host
@@ -31,9 +24,9 @@ func setup(summary: Dictionary, is_host: bool, solo: bool) -> void:
 
 
 func _ready() -> void:
-	layer = 96 ## ölüm ekranının (95) üstünde: izleyici modundaki ölü oyuncu da zaferi görsün
+	layer = 96
 	process_mode = Node.PROCESS_MODE_ALWAYS
-	add_to_group(&"gamepad_modal") ## kumandayla düğmelere basılabilsin (bkz. gamepad_ui.gd)
+	add_to_group(&"gamepad_modal")
 	var dim := ColorRect.new()
 	dim.color = Color(0.12, 0.07, 0.03, 0.4)
 	dim.set_anchors_preset(Control.PRESET_FULL_RECT)
@@ -140,27 +133,23 @@ func _on_continue() -> void:
 	continue_pressed.emit()
 
 
-## Devam seçildi: çift basılmasın (pencere endless_started ile kapanana kadar).
 func lock_for_continue() -> void:
 	if _continue_btn:
 		_continue_btn.disabled = true
 		_continue_btn.text = "Başlıyor..."
 
 
-## Sonsuz mod başlatılamadıysa (ör. spawner henüz zafer evresinde değil) düğme tekrar basılabilir olsun.
 func unlock_continue() -> void:
 	if _continue_btn:
 		_continue_btn.disabled = false
 		_continue_btn.text = "Sonsuza Devam Et"
 
 
-## Takım tablosu - diğer peer'lerin istatistikleri RPC ile art arda geldikçe main.gd çağırır.
 func refresh_stats(stats_by_peer: Dictionary) -> void:
 	if _grid and is_instance_valid(_grid):
 		RunSummaryUIScript.fill_stats_grid(_grid, stats_by_peer)
 
 
-## "YENİ REKOR" / "BAŞARIM" satırları (results = {"records": [...], "achievements": [...]}).
 func set_results(results: Dictionary) -> void:
 	if _extras_slot == null or not is_instance_valid(_extras_slot):
 		return

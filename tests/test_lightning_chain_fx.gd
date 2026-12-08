@@ -24,6 +24,16 @@ func test_weapon_has_chain_fx_scene_reference() -> void:
 	assert(w.has_method("_spawn_chain_lightning_fx"), "Weapon, sıçrama FX'i oluşturan bir fonksiyona sahip olmalı")
 
 
+func test_weapon_chain_scene_is_not_empty() -> void:
+	var w: Node = WeaponScene.instantiate()
+	add_child(w)
+	assert(w.FxLightningChainScene.get_state().get_node_count() > 0, "zincir sahnesi weapon.gd içinde boş yüklendi (preload döngüsü)")
+	var fx: Node2D = w.FxLightningChainScene.instantiate() as Node2D
+	assert(fx != null and fx.has_method("setup"), "zincir arkı kurulamıyor")
+	add_child(fx)
+	assert(fx.z_index == load("res://scripts/creature_depth.gd").ABOVE_CREATURES_Z, "ark yaratıkların üstünde çizilmeli")
+
+
 func test_chain_fx_setup_positions_builds_zigzag_path() -> void:
 	var fx = ChainFxScene.instantiate()
 	add_child(fx)

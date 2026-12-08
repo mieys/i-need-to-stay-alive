@@ -15,7 +15,7 @@ from PIL import Image, ImageDraw, ImageFont
 
 OUT = os.path.join(HERE, "out")
 ROOT = G.ROOT
-EYES = {1: 10.5, 2: 14, 3: 12, 4: 16, 5: 15, 7: 12, 8: 11.5, 9: 12, 10: 14, 11: 13, 12: 14.5, 13: 12, 14: 12.5, 15: 14}
+EYES = {1: 10.5, 2: 14, 3: 12, 4: 16, 5: 15, 7: 12, 8: 11.5, 9: 12, 10: 14, 11: 13, 12: 14.5, 13: 12, 14: 12.5, 15: 14, 16: 10.5}
 EYE_AT = 0.42
 ## Kullanici (2026-11-08): "buyucu kizin su hali gibi olsa cok iyi olur ... digerleri de bunun gibi olmali yuz konumlandirmasinda":
 ## Buyucu 3x'te alttan kirpildigi icin gozleri panelde 10/18 (~%56), grupta 8/16 (%50) satirdaydi -> herkes ayni oranla.

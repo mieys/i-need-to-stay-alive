@@ -1,30 +1,18 @@
 extends Node2D
 
-## Assasin Çocuk ULTİ (Gölge Hücumu) - TEK bir sıçrayışın yolu (kurulum: scripts/assasin_ult_fx.gd spawn_step).
-##  - Işık çizgisi: ult_streak karoları TAM karo genişliği aralıkla dizilir (sayfa x'te 16 px periyodik -> dikişsiz), ilk
-##    karo kuyruk ucu (ult_streak_cap, sivri), son karo onun yatay aynası (baş). Her karo sıçrayış onun üstünden geçtiği an
-##    belirir (kuyruktan başa "fermuar"), HOLD kadar tam parlak kalır, sonra 6 kareyle söner - baş en son söner.
-##  - Hayaletler: yol boyunca GHOST_FRACS noktalarında, sıçrayış oradan geçtiği an mor silüet (shaders/assasin_ghost.gdshader).
-##    Kare: gidiş yönündeki atılma pozu dash_<yön> (kullanıcı isteği 2026-10-16: "sabit durmasın, koşarkenki atılmaya benzer
-##    framelerden biri olsun gittiği yöne doğru, o şekilde görünsün gölgesi" - CharAnim.DASH_POSE_*); klip yoksa o anki kare.
-##    Hepsi TAM DOLU başlar, GHOST_HOLDS kadar dolu kalır (kuyruktaki en kısa) ve düz alfa ile söner (madde 711; eskiden Bayer dağılması).
-## Düğüm dünya konumunda `from`'da durur, rotation = sıçrayış açısı (+x = yön). Hayaletler döndürülmez (sahneye eklenir).
 
 const TEXEL := 1.212
 const BODY_TEX: Texture2D = preload("res://assets/fx/assasin/ult_streak_sheet.png")
 const CAP_TEX: Texture2D = preload("res://assets/fx/assasin/ult_streak_cap_sheet.png")
 const FRAMES := 6
-const VARIANTS := 3 ## gövde sayfasının satırları: hız çizgisi varyantları (tools/gen_assasin_ult_fx.py FLECKS)
+const VARIANTS := 3
 const FPS := 30.0
 const HOLD := 0.05
-## Karonun yarısından kısa sıçrayışta çizgi çizilmez (yan yana duran iki yaratık) - sadece hayalet.
 const MIN_TILE_FRACTION := 0.75
 
 const CharAnim := preload("res://scripts/char_anim.gd")
 const GHOST_SHADER: Shader = preload("res://shaders/assasin_ghost.gdshader")
 const GHOST_FRACS: Array[float] = [0.2, 0.46, 0.72]
-## Dolu bekleme süreleri (kuyruk -> baş). Yarı alfayla başlatmak (ilk deneme 0,5/0,7/0,9) oyunda silüet değil dama deseni gibi
-## okundu (Bayer %50 = dama): hepsi tam dolu başlar, kademeyi dağılma sırası verir.
 const GHOST_HOLDS: Array[float] = [0.03, 0.06, 0.09]
 const GHOST_FADE := 0.16
 
@@ -38,14 +26,12 @@ var _sweep: float = 0.09
 var _from: Vector2 = Vector2.ZERO
 var _to: Vector2 = Vector2.ZERO
 var _ghost_src: AnimatedSprite2D = null
-var _ghost_tex: Texture2D = null ## atılma pozunun karesi (setup'ta bir kez; yoksa _spawn_ghost o anki kareyi alır)
+var _ghost_tex: Texture2D = null
 var _ghost_rel: Vector2 = Vector2.ZERO
 var _ghost_z: int = 0
 var _ghost_next: int = 0
 
 
-## Sahneye eklendikten SONRA çağrılır. body: sıçrayan oyuncu (yerel Player ya da uzak kukla) - hayaletin karesi onun
-## "AnimatedSprite2D"inden okunur; yoksa hayalet çizilmez.
 func setup(from: Vector2, to: Vector2, sweep_time: float, body: Node2D) -> void:
 	_from = from
 	_to = to
@@ -133,7 +119,7 @@ func _spawn_ghost(frac: float, hold: float) -> void:
 	ghost.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 	ghost.material = _ghost_mat
 	ghost.z_index = _ghost_z
-	ghost.modulate = Color.WHITE ## alfa = shader'daki dağılma eşiği
+	ghost.modulate = Color.WHITE
 	parent.add_child(ghost)
 	ghost.global_position = _from.lerp(_to, frac) + _ghost_rel
 	ghost.global_scale = src.global_scale

@@ -1,27 +1,16 @@
 extends Control
 
-## TELEFON DOKUNMATİK KONTROLLERİ (kullanıcı isteği 2026-10-01, bkz. mobile_ui.gd) - yalnız MobileUI.enabled iken
-## hud.gd kurar. Yeni oyun mantığı YOK: dokunuşlar mevcut eylemlere basar -
-##   joystick -> move_left/right/up/down (analog güç; player.gd Input.get_vector okur),
-##   yetenek düğmeleri (hud.gd'nin kendi yetenek ikonları) -> skill / skill2 / skill3 / skill4,
-##   etkileşim düğmesi (sadece "interact_prompt" grubundaki bir uyarı görünürken) -> interact,
-##   duraklat düğmesi -> ui_cancel.
-## Bu yüzden oyuncu, yetenek ve ağ kodu değişmez; multiplayer aynen çalışır.
-##
-## ÇOKLU DOKUNUŞ: Godot'nun "dokunuştan fare" öykünmesi yalnız İLK parmak için çalışır - joystick tutulurken ikinci
-## parmakla yetenek basılabilsin diye düğmeler fareyle değil InputEventScreenTouch ile (parmak kimliği başına) izlenir.
-## Görseller fare olaylarını yutmaz (mouse_filter IGNORE).
 
 const MobileUIScript := preload("res://scripts/mobile_ui.gd")
 const GROUP := &"touch_controls"
-const JOY_ZONE_W := 0.45 ## ekranın sol bu kadarı joystick bölgesi
-const JOY_ZONE_TOP := 0.30 ## üstteki can/envanter düğmeleri joystick başlatmasın
-const JOY_RADIUS := 62.0 ## HUD birimi (x MobileUI.HUD_SCALE)
+const JOY_ZONE_W := 0.45
+const JOY_ZONE_TOP := 0.30
+const JOY_RADIUS := 62.0
 const KNOB_RADIUS := 25.0
 const DEAD_ZONE := 0.12
-const HIT_PAD := 1.2 ## düğme isabet yarıçapı görsel yarıçapın bu katı (parmak toleransı)
-const REST_POS := Vector2(0.17, 0.74) ## joystick'in boştaki hayalet konumu (ekran oranı) - rest_center yoksa
-const FIXED_GRAB := 2.0 ## sabit joystick: dokunuş merkezden en fazla bu kadar yarıçap uzakta başlar
+const HIT_PAD := 1.2
+const REST_POS := Vector2(0.17, 0.74)
+const FIXED_GRAB := 2.0
 
 const C_FILL := Color(1.0, 0.96, 0.86, 0.12)
 const C_RING := Color(1.0, 0.94, 0.82, 0.6)
@@ -29,36 +18,28 @@ const C_OUTLINE := Color(0.24, 0.15, 0.08, 0.55)
 const C_KNOB := Color(0.95, 0.86, 0.7, 0.95)
 const C_KNOB_LO := Color(0.78, 0.6, 0.4, 0.95)
 
-## {"node": Control, "action": StringName, "round": bool}
 var _buttons: Array = []
 var interact_button: Control = null
 var pause_button: Control = null
-## HUD'un duraklatmayan panelleri (envanter/özellikler) açıkken true döner - joystick başlamaz/çizilmez.
 var extra_block: Callable = Callable()
-## -> Array[Control]: üstüne dokunulunca joystick BAŞLAMAYAN alanlar (bkz. hud.gd _mobile_joy_exclude).
 var joy_exclude: Callable = Callable()
 var _u: float = MobileUIScript.HUD_SCALE
-## Boştaki hayalet joystick merkezi (tuval px) - hud.gd Q düğmesine simetrik verir; sıfırsa REST_POS.
 var rest_center: Vector2 = Vector2.ZERO
 
 var _joy_id: int = -1
 var _joy_center: Vector2 = Vector2.ZERO
 var _joy_knob: Vector2 = Vector2.ZERO
-var _held: Dictionary = {} ## parmak -> eylem
+var _held: Dictionary = {}
 var _axes: Dictionary = {&"move_left": 0.0, &"move_right": 0.0, &"move_up": 0.0, &"move_down": 0.0}
 
 
 func _ready() -> void:
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
-	## Duraklayınca basılı eylemleri bırakabilmek için.
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	add_to_group(GROUP)
 
 
-## Bu parmak şu an joystick'i ya da bir yetenek/düğme eylemini tutuyor mu? touch_scroll.gd (liste/sohbet kaydırma) bunu
-## sorar: oyun girdisi kullanan parmak aynı anda bir listeyi de kaydırmasın (kullanıcı bildirimi 2026-10-05: "chat ve grup
-## penceresini kaydırırken karakter yürüyor / oyun bozuluyor").
 func owns_touch(index: int) -> bool:
 	return index == _joy_id or _held.has(index)
 
@@ -113,8 +94,6 @@ func _input(event: InputEvent) -> void:
 
 
 func _on_down(index: int, pos: Vector2) -> void:
-	## Envanter/özellikler gibi HUD paneli açıkken (extra_block) yetenek düğmeleri de basılmaz - panel ekranı kaplıyor,
-	## altında kalan bir yetenek düğmesinin yerine dokunmak yanlışlıkla yetenek kullandırmasın.
 	if _blocked() or (extra_block.is_valid() and bool(extra_block.call())):
 		return
 	for b in _buttons:
@@ -126,13 +105,11 @@ func _on_down(index: int, pos: Vector2) -> void:
 			Input.action_press(action)
 			_held[index] = action
 			return
-	## Joystick bölgesindeki dokunulabilir HUD parçaları (grup paneli satırları/pencereleri, sohbet kutusu) joystick başlatmaz.
 	if joy_exclude.is_valid():
 		for c in joy_exclude.call():
 			if c is Control and is_instance_valid(c) and (c as Control).is_visible_in_tree() 					and (c as Control).get_global_rect().has_point(pos):
 				return
 	if _joy_id == -1 and not _joy_blocked() and pos.x < size.x * JOY_ZONE_W and pos.y > size.y * JOY_ZONE_TOP:
-		## SABİT joystick (Ayarlar > DOKUNMATİK): merkez boştaki yerinde kalır, dokunuş halkanın yakınında başlamalı.
 		var fixed: bool = bool(UISound.get("touch_joystick_fixed"))
 		if fixed and pos.distance_to(_rest()) > JOY_RADIUS * _u * FIXED_GRAB:
 			return
@@ -202,8 +179,6 @@ func _rest() -> Vector2:
 	return rest_center if rest_center != Vector2.ZERO else Vector2(size.x * REST_POS.x, size.y * REST_POS.y)
 
 
-## Joystick: dokunulan yerde belirir (yüzen) ya da boştaki yerinde kalır (sabit, ayar); boştayken sol altta soluk hayaleti.
-## Piksel kenar (kenar yumuşatma yok).
 func _draw() -> void:
 	if _joy_blocked():
 		return

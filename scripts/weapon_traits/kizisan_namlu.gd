@@ -1,9 +1,5 @@
 extends "res://scripts/enchant_behavior.gd"
 
-## Kızışan Namlu (Makineli, kalıcı özellik) - bkz. weapon_traits.gd "kizisan_namlu" (madde 652). Hızlanma + şarjör boyu + sıcak başlangıç
-## + tavan hızı weapon.gd'de (_mag_next_gap / _mag_capacity: "mag_add", "hot_start", "ramp_floor_mult" bu özelliğin istatistiklerinden
-## okunur). Burada yalnız en yüksek hızdaki merminin ekleri: Kızgın Mermiler (+hot_dmg hasar) ve final Kurşun Fırtınası (1 delme, tam
-## hasar). Sadece kasterde çalışır; uzak oyuncular mermiyi broadcast_projectile ile görür (delme host'ta/kasterde işler).
 
 func _at_top() -> bool:
 	return is_instance_valid(weapon) and weapon.has_method("ramp_at_top") and bool(weapon.call("ramp_at_top"))

@@ -1,22 +1,10 @@
 extends Node2D
 
-## GEZİCİ IŞIK (madde 496): ruh feneri bir rota boyunca süzülür (host ilerletir: ışığın içinde canlı oyuncu varken; bkz. world_event_manager.gd
-## WANDERING_LIGHT). Bu düğüm her makinede main.gd'nin kurduğu GÖRSEL + YEREL KARANLIK HASARI:
-##  - konum = rota üzerinde ilerleme (mission_van.gd point_on_path - host'la aynı fonksiyon), gelen ilerlemeye yumuşakça yaklaşır;
-##  - ışığın çevresi karanlık halka (LIGHT_RADIUS .. DARK_OUTER): yumuşak kenarlı, zifiri değil (sis kuralı, hafıza fog-vision-style),
-##    ışık sınırında ince parıltı; kalan rota sönük noktalarla, bitiş ucu küçük bir işaretle;
-##  - halka EKRAN DÜZEYİNDE (madde 534): dünyanın üstünde (layer 1) kendi CanvasLayer'ında, yalnız halkanın ekrandaki dörtgenini kaplar;
-##    halkadaki yaratık / oyuncu / ağaç tepesi / efekt / can çubuğu zemin gibi kararır (ilk sürüm z 0 zemin sprite'ıydı, üstündeki her şey
-##    aydınlık kalıyordu). Katman düğüm ağacında bu düğümün ÇOCUĞU: sublayer = çocuk dizini (küçük) -> aynı layer'daki gün-gece/sis/HUD
-##    katmanlarının ALTINDA kalır (gece geçişi karartılmış sahneyi okur, HUD ve sis etkilenmez);
-##  - karanlık hasarı: halkanın içinde (ışığın dışında) DARK_GRACE sn'den uzun kalan YEREL oyuncu, DARK_TICK'te bir azami canının
-##    DARK_DPS_RATIO x DARK_TICK'i kadar hasar alır (tuzak hasarıyla aynı desen: her makine yalnız kendi oyuncusunu, dungeon_manager.gd).
-##    Halkanın dışındaki (görevden uzak) oyuncuya bir şey olmaz.
 
 const VanScript := preload("res://scripts/mission_van.gd")
 const SoftGlowScript := preload("res://scripts/soft_glow_blend.gd")
 const SHEET: Texture2D = preload("res://assets/fx/gorev/fener.png")
-const GLOW: Texture2D = preload("res://assets/fx/gorev/fener_isik.png") ## zemine düşen ışık (3 düz bant, toplamalı)
+const GLOW: Texture2D = preload("res://assets/fx/gorev/fener_isik.png")
 const HFRAMES := 6
 const FPS := 9.0
 const HOVER_Y := -28.0
@@ -28,16 +16,16 @@ const OUTER_FADE := 170.0
 const DARK_COLOR := Color(0.05, 0.03, 0.09, 0.42)
 const RIM_COLOR := Color(0.62, 0.95, 1.0, 0.55)
 const DARK_GRACE := 1.5
-const DARK_TICK := 1.0 ## saniyede bir tik (aynı %3/sn): 0,5 sn'de bir kan sıçraması + hasar parlaması savaşta göz yoruyordu
+const DARK_TICK := 1.0
 const DARK_DPS_RATIO := 0.03
 const NET_SMOOTHING := 6.0
 
-const RING_SHADER: Shader = preload("res://shaders/gorev_karanlik_halka.gdshader") ## fx_warmup EXTRA_SHADERS ısıtır
+const RING_SHADER: Shader = preload("res://shaders/gorev_karanlik_halka.gdshader")
 
 var mission_id: int = 0
 var light_radius: float = 150.0
 var dark_outer: float = 620.0
-var damage_enabled: bool = true ## testler / izleyici kapatabilir
+var damage_enabled: bool = true
 var _route: PackedVector2Array = PackedVector2Array()
 var _progress: float = 0.0
 var _target_progress: float = 0.0
@@ -66,10 +54,10 @@ func setup(mid: int, route: PackedVector2Array, p_light_radius: float, p_dark_ou
 
 
 func _ready() -> void:
-	process_priority = 999 ## kameradan sonra: halka dörtgeni bu karenin kamerasıyla hizalanır (atmosphere_overlay.gd ile aynı sebep)
+	process_priority = 999
 	_dark_layer = CanvasLayer.new()
 	_dark_layer.name = "DarkLayer"
-	_dark_layer.layer = 1 ## dünya layer 0; sublayer = çocuk dizini (bu ilk çocuk) -> main'in layer-1 katmanlarının altında
+	_dark_layer.layer = 1
 	add_child(_dark_layer)
 	_dark_rect = ColorRect.new()
 	_dark_rect.name = "DarkRing"
@@ -89,7 +77,7 @@ func _ready() -> void:
 	_glow = Sprite2D.new()
 	_glow.texture = GLOW
 	_glow.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
-	_glow.material = SoftGlowScript.material() ## toplamalı yerine yumuşak parıltı (2026-11-08, soft_glow_blend.gd)
+	_glow.material = SoftGlowScript.material()
 	_glow.z_index = 0
 	add_child(_glow)
 	_wisp = Sprite2D.new()
@@ -110,7 +98,6 @@ func _apply_ring_params() -> void:
 	_ring_mat.set_shader_parameter("rim", RIM_COLOR)
 
 
-## main.gd: world_event_progress (değer = rota üzerindeki mesafe).
 func set_progress(value: float, _target: float) -> void:
 	if value > _target_progress + 0.01:
 		_moving_glow = 1.0
@@ -142,8 +129,6 @@ func _process(delta: float) -> void:
 		_local_darkness(delta)
 
 
-## Karanlık halkanın ekran dörtgeni: halkanın (dış yarıçap + pay) kamera dönüşümüyle ekrana düşen kutusu, görünür alanla kesişimi
-## (ekran dışındaysa gizli = çizim yok). Shader dünya konumunu bu dörtgenden + kameradan çözer (shaders/gorev_karanlik_halka.gdshader).
 func _update_dark_ring() -> void:
 	if _dark_rect == null or _ring_mat == null:
 		return
@@ -171,7 +156,6 @@ func _update_dark_ring() -> void:
 	_ring_mat.set_shader_parameter("t", _t)
 
 
-## Kalan rota: ilerlemeden bitişe sönük nokta dizisi + bitişte küçük elmas (dünya koordinatı; katman top_level).
 func _draw_path() -> void:
 	if _route.size() < 2:
 		return
@@ -185,7 +169,6 @@ func _draw_path() -> void:
 	_path_layer.draw_colored_polygon(pts, Color(PATH_COLOR, 0.85))
 
 
-## Yalnız bu makinenin yerel oyuncusu (bkz. dosya başı). Ölü / yere düşmüş / Hadime hayaleti / ruh hâlindeki (dokunulmaz) oyuncu sayılmaz.
 func _local_darkness(delta: float) -> void:
 	var p: Node = get_tree().get_first_node_in_group("player")
 	if p == null or not is_instance_valid(p) or not (p is Node2D) or p.get("is_dead") == true or p.get("is_downed") == true:
@@ -196,7 +179,6 @@ func _local_darkness(delta: float) -> void:
 		return
 	var ppos: Vector2 = (p as Node2D).global_position
 	var d: float = ppos.distance_to(global_position)
-	## seyyar satıcının güvenli alanı (zaman donar) karanlıktan da korur; ruh hâli zaten dokunulmaz (take_damage)
 	var safe: bool = GameManager.merchant_zone_active and GameManager.is_position_in_merchant_zone(ppos)
 	if d <= light_radius or d >= dark_outer or safe or p.get("in_limbo") == true:
 		_outside_t = 0.0

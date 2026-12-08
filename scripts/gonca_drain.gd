@@ -1,7 +1,5 @@
 extends Node2D
 
-## KAN BAĞI GÖRSELİ (madde 682; dünya efekti "gonca_drain", gonca_filiz.gd on_owner_died): öldürülen Filiz'den Zehirli Gonca'ya 3 pembe yaprak süzülür -
-## "bu yavruyu kesmek bossu yaraladı" geri bildirimi. Hasarsız; kesinti host'ta drain_boss ile anında işlenir. data.to: bossun gövde noktası.
 
 const C_OUT := Color(0.22, 0.09, 0.20)
 const C_MID := Color(0.84, 0.44, 0.72)
@@ -44,7 +42,6 @@ func _draw() -> void:
 		if k <= 0.0 or k >= 1.0:
 			continue
 		var s: float = 1.0 - pow(1.0 - k, 2.0)
-		## yukarı kavisli yol (ikinci derece Bezier)
 		var mid: Vector2 = (_from + _to) * 0.5 + lift
 		var p: Vector2 = _from.lerp(mid, s).lerp(mid.lerp(_to, s), s)
 		var ang: float = _t * 9.0 + float(i) * 2.1

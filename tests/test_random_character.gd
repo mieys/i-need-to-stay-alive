@@ -58,11 +58,18 @@ func test_select_screen_card_and_preview_fit() -> void:
 	await get_tree().process_frame
 	var desk: Node = scene.get("_desk")
 	var cards: Dictionary = desk.get("_cards")
-	assert(cards.has(RC.ID), "ızgarada rastgele kartı yok")
+	assert(cards.has(RC.ID), "rastgele düğmesi yok")
 	var btn: Button = cards[RC.ID]["btn"]
-	var grid: Node = btn.get_parent()
-	assert(grid.get_child(0) == btn, "rastgele kartı ızgaranın başında")
-	assert(_find(btn, "RandomIcon") != null, "kartta soru işareti")
+	## 2026-12-05: "?" ızgarada DEĞİL, başlık satırında (kullanıcı: "karakter seçim kısmında olmasın").
+	var in_grid: bool = false
+	var p: Node = btn.get_parent()
+	while p != null and p != desk:
+		in_grid = in_grid or p is GridContainer
+		p = p.get_parent()
+	assert(not in_grid, "rastgele düğmesi karakter ızgarasının dışında")
+	for id in cards:
+		assert(int(id) == RC.ID or (cards[id]["btn"] as Node).get_parent() is GridContainer, "karakter kartı ızgarada")
+	assert(_find(btn, "RandomIcon") != null, "düğmede soru işareti")
 
 	## Vitrin: her karakter kutunun içinde, kenarlara değmeden ve kutunun en az üçte ikisini dolduracak boyda.
 	var preview: Control = desk.get("_preview")

@@ -1,0 +1,198 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Asa ucu efekti prototipleri</title>
+<style>
+:root{color-scheme:dark;--bg:#1f1710;--wood:#5a4734;--wood2:#3d3024;--ink:#f3e6cc;--dim:#c9b898;--acc:#f0b850}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 system-ui,sans-serif}
+.band{padding:24px max(3vw,14px);max-width:1320px;margin:0 auto}
+h1{font-size:28px;line-height:1.1;margin:0 0 4px}
+h2{font-size:19px;margin:22px 0 8px}
+.sub{color:var(--dim);margin:0 0 14px}
+.stage{border:5px solid var(--wood);border-radius:6px;background:#5f9150;overflow:hidden;width:fit-content;max-width:100%}
+canvas{display:block;image-rendering:pixelated}
+#cv{width:1280px;max-width:100%;height:auto}
+.ctl{display:flex;flex-wrap:wrap;gap:8px 16px;margin:12px 0 0;align-items:center;color:var(--dim)}
+button{font:inherit;min-height:40px;padding:0 14px;border-radius:5px;border:2px solid #120c06;background:var(--wood2);color:var(--ink);cursor:pointer}
+button[aria-pressed=true]{background:var(--acc);color:#2a1a08}
+button:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+.row{display:grid;grid-template-columns:repeat(5,1fr);gap:10px}
+@media(max-width:860px){.row{grid-template-columns:repeat(2,1fr)}}
+.card{display:flex;flex-direction:column;align-items:stretch;text-align:left;padding:0;overflow:hidden;background:var(--wood2);border:3px solid #120c06;border-radius:6px}
+.card[aria-pressed=true]{background:var(--wood2);color:var(--ink);border-color:var(--acc)}
+.card canvas{width:100%;height:auto}
+.card div{padding:8px 10px 10px;font-size:14px;color:var(--dim)}
+.card b{display:block;font-size:16px;color:var(--ink)}
+</style>
+</head>
+<body>
+<div class="band">
+<h1>Asa ucu efekti · 2. tur: parıldayan taş</h1>
+<p class="sub">Aşağıdan Ateş ve Buz için ayrı ayrı seç, üstteki sahnede yürürken gör. WASD / ok tuşlarıyla da yürütebilirsin.</p>
+<div class="stage"><canvas id="cv" width="1280" height="472"></canvas></div>
+<div class="ctl">
+ <button data-b="2" aria-pressed="true">Yakın (2 kat)</button><button data-b="1" aria-pressed="false">Oyundaki boy</button>
+ <button id="yavas" aria-pressed="false">Yavaş çekim</button>
+</div>
+<h2>Ateş Asası</h2><div class="row" id="rfire"></div>
+<h2>Buz Asası</h2><div class="row" id="rice"></div>
+<p class="sub" style="margin-top:18px"><a href="tur1.html" style="color:var(--acc)">İlk turdaki sade seçenekler (A-D)</a></p>
+</div>
+<script>
+(()=>{'use strict';
+const A=__ASSETS__;
+const T=0.903,WS={fire:0.575*1.07,ice:0.575*1.22},KO=2.2368375*0.8075*0.5,OROW=[0,3,1,2],WW=320,WH=118;
+const OPT={
+ fire:{o:['Şu anki','Sürekli çıkan sarı toz, yürüdükçe çoğalır.'],e:['E · Canlı Kor','Taş içten yanar, çevresine titreyen sıcak ışık yayar.'],
+  f:['F · Taş Işıltısı','Taşın yüzeylerinde sırayla altın parıltılar çakar.'],g:['G · Ateş Huzmesi','Taşın arkasından kıpır kıpır ışık huzmeleri çıkar.'],h:['H · Güç Toplama','Işık zerreleri taşa çekilir, her biri girince taş parlar.']},
+ ice:{o:['Şu anki','Sürekli çıkan beyaz toz ve artı şekilli yıldızlar.'],e:['E · Buzul Nefesi','Taş ağır ağır aydınlanıp söner, soğuk ışık yayar.'],
+  f:['F · Kristal Işıltısı','Kristalde altı kollu, kar tanesi gibi parıltılar çakar.'],g:['G · Buz Huzmesi','Altı keskin soğuk huzme taşın çevresinde yavaşça döner.'],h:['H · Güç Toplama','Soğuk zerreler taşa çekilir, her biri girince taş parlar.']}};
+const st={fire:'h',ice:'h',hiz:1};
+const GEM={fire:[9.2,-8.6],ice:[8.7,-8.4]},LN=41,LH=20;
+const LC={fire:[hexs('#ffe9a8'),hexs('#ff8a2a')],ice:[hexs('#f2ffff'),hexs('#4fd0ff')]};
+function hexs(h){return[1,3,5].map(i=>parseInt(h.slice(i,i+2),16))}
+const img={},clamp=(v,a,b)=>Math.max(a,Math.min(b,v)),rnd=(a,b)=>a+Math.random()*(b-a);
+const hex=h=>[1,3,5].map(i=>parseInt(h.slice(i,i+2),16));
+let base={},TIP={};
+
+function prep(k){const c=document.createElement('canvas');c.width=c.height=32;const x=c.getContext('2d',{willReadFrequently:true});x.drawImage(img[k],0,0);
+ const d=x.getImageData(0,0,32,32),mask=[];let best=-1e9,pts=[];
+ for(let py=0;py<32;py++)for(let qx=0;qx<32;qx++){const i=(py*32+qx)*4;if(d.data[i+3]<128)continue;const r=d.data[i],g=d.data[i+1],b=d.data[i+2];
+  const f=(qx+0.5-16)*Math.SQRT1_2-(py+0.5-16)*Math.SQRT1_2;pts.push([qx+0.5-16,py+0.5-16,f]);best=Math.max(best,f);
+  const gem=k==='fire'?(qx>=19&&py<=13&&r>120&&r>g*1.7):(qx>=17&&py<=13&&b>150&&b>r);
+  if(gem)mask.push([i,qx-py,(r+g+b)/765])}
+ base[k]={d,mask};const s=pts.filter(p=>p[2]>=best-3);let sx=0,sy=0;for(const p of s){sx+=p[0];sy+=p[1]}
+ TIP[k]=[sx/s.length,sy/s.length]}
+
+class Staff{
+ constructor(k,opt){this.k=k;this.opt=opt;this.x=0;this.y=0;this.ang=-Math.PI/4;this.t=rnd(0,5);this.parts=[];this.acc=0;this.lx=null;this.vx=0;this.vy=0;this.sh=[0,0];
+  this.fl=0;this.gl=[];this.mo=[];this.na=rnd(0,0.5);this.lc=document.createElement('canvas');this.lc.width=this.lc.height=LN;this.lx2=this.lc.getContext('2d');this.c=document.createElement('canvas');this.c.width=this.c.height=32;this.cc=this.c.getContext('2d')}
+ tip(pull){const r=this.ang+Math.PI/4,s=WS[this.k],p=TIP[this.k],ux=p[0]-pull*Math.SQRT1_2,uy=p[1]+pull*Math.SQRT1_2;
+  return[this.x+(ux*Math.cos(r)-uy*Math.sin(r))*s,this.y+(ux*Math.sin(r)+uy*Math.cos(r))*s]}
+ gem(p){const r=this.ang+Math.PI/4,s=WS[this.k],q=p||GEM[this.k];return[this.x+(q[0]*Math.cos(r)-q[1]*Math.sin(r))*s,this.y+(q[0]*Math.sin(r)+q[1]*Math.cos(r))*s]}
+ power(){const t=this.t,o=this.opt,f=this.k==='fire';
+  if(o==='e')return f?0.72+0.16*Math.sin(t*3.1)+0.07*Math.sin(t*11.3)+0.05*Math.sin(t*17.9):0.62+0.38*Math.sin(t*1.9);
+  if(o==='f')return 0.34+0.45*this.fl;
+  if(o==='g')return f?0.62+0.09*Math.sin(t*4.3)+0.05*Math.sin(t*12):0.6+0.1*Math.sin(t*2);
+  if(o==='h')return 0.32+0.7*this.fl;return 0}
+ glowTick(dt){const f=this.k==='fire',o=this.opt;this.fl*=Math.exp(-dt*(o==='h'?4.2:5.5));this.na-=dt;
+  for(const g of this.gl)g.t+=dt;this.gl=this.gl.filter(g=>g.t<g.d);
+  for(const m of this.mo)m.t+=dt;this.mo=this.mo.filter(m=>{if(m.t<m.d)return true;this.fl=Math.min(1,this.fl+0.42);return false});
+  if(o==='f'&&this.na<=0){this.na=f?rnd(0.45,0.8):rnd(0.7,1.1);const b=base[this.k].mask.filter(m=>m[2]>0.45),m=b[Math.floor(Math.random()*b.length)],q=m[0]/4;
+   this.gl.push({p:[q%32+0.5-16,Math.floor(q/32)+0.5-16],t:0,d:f?0.42:0.6,big:Math.random()<0.45?1:0});this.fl=1}
+  if(o==='h'&&this.na<=0){this.na=f?rnd(0.13,0.26):rnd(0.16,0.3);this.si=((this.si||0)+(f?1:5))%12;
+   this.mo.push({a:f?rnd(0,6.283):this.si*Math.PI/6+rnd(-0.1,0.1),r:rnd(11,14.5),t:0,d:f?rnd(0.6,0.85):rnd(0.75,1),w:f?(Math.random()<0.5?-1:1)*rnd(1.1,1.8):0.35})}}
+ light(g,S,k){const P=this.power()*k;if(P<=0.01)return;const[cx0,cy0]=this.gem(),ox=Math.floor(cx0/T)-LH,oy=Math.floor(cy0/T)-LH,d=this.lx2.createImageData(LN,LN),fire=this.k==='fire',[C0,C1]=LC[this.k],ray=this.opt==='g',R=this.opt==='g'?10:12.5,t=this.t;
+  for(let y=0;y<LN;y++)for(let x=0;x<LN;x++){const dx=(ox+x+0.5)*T-cx0,dy=(oy+y+0.5)*T-cy0,q=Math.hypot(dx,dy);let v=q<R?Math.pow(1-q/R,2)*0.95:0;
+   if(ray){const a=Math.atan2(dy,dx);let w,L;
+    if(fire){const s=a*7/6.2832+t*0.12,n=Math.floor(s+0.5),e=s-n,h=((n%7)+7)%7;L=12.5+3*Math.sin(t*(2.3+h*0.37)+h*2.1);w=Math.max(0,1-Math.abs(e)*3.1)}
+    else{const s=a*6/6.2832+t*0.1,n=Math.floor(s+0.5),e=s-n,h=((n%6)+6)%6;L=h%2?12:16;w=Math.max(0,1-Math.abs(e)*q*1.05/1.5)}
+    if(q<L)v+=w*(1-q/L)*0.8*Math.min(1,q/3)}
+   v=Math.min(1,v*P);if(v<0.012)continue;const i=(y*LN+x)*4,m=clamp(v*1.5-0.35,0,1);for(let c=0;c<3;c++)d.data[i+c]=C1[c]+(C0[c]-C1[c])*m;d.data[i+3]=v*255}
+  this.lx2.putImageData(d,0,0);const blit=(m,a)=>{g.globalCompositeOperation=m;g.globalAlpha=a;g.drawImage(this.lc,Math.round(ox*T*S),Math.round(oy*T*S),LN*T*S,LN*T*S)};blit('source-over',0.55);blit('lighter',0.6);g.globalCompositeOperation='source-over';g.globalAlpha=1}
+ update(dt){this.t+=dt;this.glowTick(dt);const[tx,ty]=this.tip(this.opt==='o'?6:4);if(this.lx===null){this.lx=tx;this.ly=ty}
+  const dx=tx-this.lx,dy=ty-this.ly,sp=Math.min(220,Math.hypot(dx,dy)/dt),q=1-Math.exp(-dt*9);
+  this.vx+=(dx/dt-this.vx)*q;this.vy+=(dy/dt-this.vy)*q;
+  const ss=1-Math.exp(-dt*6);this.sh[0]+=(-this.vx*0.035-this.sh[0])*ss;this.sh[1]+=(-this.vy*0.035-this.sh[1])*ss;
+  const fire=this.k==='fire',o=this.opt;let rate=0,follow=0;
+  if(o==='o')rate=10+0.33*sp;else if(o==='c'){rate=(fire?2.6:2.4)+0.015*sp;follow=0.55}else if(o==='d'){rate=24;follow=0.82}
+  for(const p of this.parts){p.age+=dt;p.x+=p.vx*dt+dx*follow;p.y+=p.vy*dt+dy*follow}
+  this.parts=this.parts.filter(p=>p.age<p.life);
+  this.acc+=rate*dt;
+  while(this.acc>=1){this.acc-=1;const f=Math.random();
+   if(o==='o')this.parts.push({x:this.lx+dx*f+rnd(-1.1,1.1),y:this.ly+dy*f+rnd(-1.1,1.1),vx:fire?rnd(-6,6):rnd(-5,5),vy:fire?rnd(-26,-14):rnd(4,12),age:0,life:fire?0.45:0.54,row:Math.floor(rnd(0,4))});
+   else if(o==='c')this.parts.push({x:tx+rnd(-1.8,1.8),y:ty+rnd(-1,1),vx:rnd(-1.5,1.5),vy:fire?rnd(-17,-12):rnd(7,10),age:0,life:fire?rnd(0.7,1):rnd(1,1.4),ph:rnd(0,6.28),big:Math.random()<0.4});
+   else this.parts.push({x:tx,y:ty,vx:0,vy:fire?-17:11,age:0,life:fire?0.62:0.8,ph:this.t})}
+  this.lx=tx;this.ly=ty}
+ drawBody(g,S){const b=base[this.k];const d=new ImageData(new Uint8ClampedArray(b.d.data),32,32);
+  if(this.opt==='a'){const fire=this.k==='fire',to=fire?hex('#ffb648'):hex('#f4ffff');
+   for(const[i,f,l]of b.mask){let h;
+    if(fire){h=0.5+0.5*Math.sin(this.t*2.4-f*0.42);h=Math.round(h*4)/4*(0.3+0.55*l)}
+    else{const ph=(this.t%2.6)*34-6,q=Math.abs(f-ph);h=q<1.6?0.95:q<3.2?0.5:0}
+    for(let c=0;c<3;c++)d.data[i+c]=d.data[i+c]*(1-h)+to[c]*h}}
+  if('efgh'.includes(this.opt)){const P=this.power(),[C0,C1]=LC[this.k],G0=GEM[this.k];
+   for(const[i,f,l]of b.mask){const q=i/4,e=Math.hypot(q%32+0.5-16-G0[0],Math.floor(q/32)+0.5-16-G0[1]),h=clamp(P*(1.35-e*0.11)*(0.6+0.8*l),0,0.97),m=clamp(h*1.5-0.3,0,1);
+    for(let c=0;c<3;c++)d.data[i+c]=d.data[i+c]*(1-h)+(C1[c]+(C0[c]-C1[c])*m)*h}}
+  this.cc.putImageData(d,0,0);const s=WS[this.k]*S;
+  g.save();g.translate(Math.round(this.x*S),Math.round(this.y*S));g.rotate(this.ang+Math.PI/4);g.scale(s,s);g.drawImage(this.c,-16,-16);g.restore()}
+ draw(g,S){const fire=this.k==='fire',o=this.opt;
+  const px=(gx,gy,col,a)=>{const x0=Math.round(gx*T*S),y0=Math.round(gy*T*S);g.globalAlpha=a;g.fillStyle=col;g.fillRect(x0,y0,Math.round((gx+1)*T*S)-x0,Math.round((gy+1)*T*S)-y0);g.globalAlpha=1};
+  const G=v=>Math.floor(v/T);
+  const shards=back=>{const[tx,ty]=this.tip(4);
+   for(let i=0;i<3;i++){const a=this.t*1.5+i*2.094,z=Math.sin(a);if((z<0)!==back)continue;
+    const lag=1+i*0.25,x=G(tx+Math.cos(a)*7.2+this.sh[0]*lag),y=G(ty+z*2.6+Math.sin(this.t*2+i*2)*0.9+this.sh[1]*lag);
+    const C=back?['#8fc9dc','#5fa3c0','#3f7896']:['#f2feff','#9fe6f4','#4fa9cc'];
+    px(x,y-2,C[0],1);px(x,y-1,C[0],1);px(x+1,y-1,C[1],1);px(x,y,C[1],1);px(x+1,y,C[2],1);px(x,y+1,C[2],1)}};
+  if(o==='b'&&!fire)shards(true);
+  const lit='efgh'.includes(o);if(lit)this.light(g,S,1);
+  this.drawBody(g,S);
+  if(lit){this.light(g,S,0.3);const C=fire?['#fffbe0','#ffd66e','#ff9a34']:['#ffffff','#c8f6ff','#7fdcff'];
+   for(const q of this.gl){const u=q.t/q.d,k=Math.sin(Math.PI*Math.pow(u,0.7)),[wx,wy]=this.gem(q.p),x=G(wx),y=G(wy),n=Math.round(k*(3+q.big*2));
+    const D=fire?[[1,0,1],[-1,0,1],[0,1,1],[0,-1,1]]:[[0,1,1],[0,-1,1],[1,0.5,0.9],[-1,-0.5,0.9],[1,-0.5,0.9],[-1,0.5,0.9]];
+    for(const[ax,ay,m]of D)for(let i=1;i<=Math.round(n*m);i++)px(x+ax*i,y+Math.trunc(ay*i),i===1?C[0]:i<n?C[1]:C[2],1-0.55*(i-1)/Math.max(1,n));
+    if(k>0.15)px(x,y,C[0],1)}
+   const[mx,my]=this.gem();
+   for(const m of this.mo)for(let j=3;j>=0;j--){const u=(m.t-j*0.035)/m.d;if(u<0)continue;const e=1-u*u,rr=m.r*e,a=m.a+m.w*u;px(G(mx+Math.cos(a)*rr),G(my+Math.sin(a)*rr*0.9),j===0?C[0]:j===1?C[1]:C[2],Math.min(1,u*5)*[1,0.8,0.5,0.25][j])}}
+  if(o==='o'){const im=fire?img.ember:img.frost,n=fire?5:7;
+   for(const p of this.parts){const f=Math.min(7,Math.floor(p.age/p.life*8)),x=(Math.round(p.x/T)-n/2)*T*S,y=(Math.round(p.y/T)-n/2)*T*S;g.drawImage(im,f*n,p.row*n,n,n,Math.round(x),Math.round(y),n*T*S,n*T*S)}}
+  else if(o==='b'&&fire){const[tx,ty]=this.tip(3),bx=tx/T,by=G(ty)+1,q=Math.floor(this.t*12)/12;
+   const W=[1.3,2.2,2.6,2.5,2.1,1.7,1.25,0.85,0.5],H=clamp(8.6+Math.sin(q*9.1)*0.9+Math.sin(q*5.3)*0.7+this.vy*0.03,6,12),lean=clamp(-this.vx*0.055,-5,5);
+   for(let r=0;r<H;r++){const u=r/H,w=W[Math.min(8,Math.floor(u*9))],off=Math.sin(q*8-u*3.2)*u*1.25+lean*Math.pow(u,1.4);
+    for(let x=-9;x<=9;x++){const gx=Math.floor(bx)+x,e=Math.abs(gx+0.5-bx-off);if(e>w)continue;
+     px(gx,by-r,e<=w-1.7&&u<0.5?'#fff0b4':e<=w-0.8&&u<0.78?'#fbb13a':'#e2601f',1)}}}
+  else if(o==='b')shards(false);
+  else if(o==='c')for(const p of this.parts){const u=p.age/p.life,x=G(p.x+Math.sin(p.ph+p.age*(fire?5:3.4))*(fire?1.6:2.2)),y=G(p.y),a=u<0.75?1:u<0.9?0.65:0.35;
+    if(fire){const c=u<0.25?'#ffd36a':u<0.55?'#f8922c':u<0.8?'#d9541c':'#97341a';px(x,y,c,a);if(p.big&&u<0.5)px(x,y+1,'#d9541c',a)}
+    else{px(x,y,'#f4fdff',a);if(p.big&&u<0.8){px(x+1,y,'#c4ebf6',a);px(x,y+1,'#c4ebf6',a);px(x+1,y+1,'#93cfe4',a)}}}
+  else if(o==='d'){const seen=new Set(),P=this.parts.map(p=>{const u=p.age/p.life;return[p.x+Math.sin(p.ph*5.5+p.age*2)*u*(fire?2.6:3),p.y,u]});
+   const[hx,hy]=this.tip(4);P.push([hx,hy,0]);
+   for(let i=P.length-1;i>0;i--){const a=P[i],b=P[i-1],n=Math.max(1,Math.ceil(Math.max(Math.abs(a[0]-b[0]),Math.abs(a[1]-b[1]))/T*1.5));
+    for(let j=0;j<n;j++){const m=j/n,x=G(a[0]+(b[0]-a[0])*m),y=G(a[1]+(b[1]-a[1])*m),u=a[2]+(b[2]-a[2])*m,k=x+','+y;if(seen.has(k))continue;seen.add(k);
+     if(fire)px(x,y,u<0.22?'#ffd98a':u<0.5?'#f8962e':u<0.78?'#d9541c':'#97341a',u<0.5?0.95:u<0.78?0.75:0.45);
+     else px(x,y,u<0.3?'#f4fdff':u<0.65?'#cdeff8':'#a5d8e8',u<0.3?0.9:u<0.65?0.65:0.35)}}}}
+}
+
+const cv=document.getElementById('cv'),cx=cv.getContext('2d'),keys={};
+let S=4;
+const pl={x:110,y:78,fr:0,row:0,mov:false,tx:210,ty:78,idle:1.2,man:0,vx:0,vy:0};
+let sf,si,cards=[];
+function update(dt){
+ let mx=(keys.d||keys.arrowright?1:0)-(keys.a||keys.arrowleft?1:0),my=(keys.s||keys.arrowdown?1:0)-(keys.w||keys.arrowup?1:0);
+ if(mx||my)pl.man=3;else pl.man-=dt;
+ if(pl.man<=0){if(pl.idle>0)pl.idle-=dt;else{const dx=pl.tx-pl.x,dy=pl.ty-pl.y,d=Math.hypot(dx,dy);
+  if(d<2){pl.idle=rnd(1.2,2.2);pl.tx=pl.x>WW/2?rnd(60,120):rnd(200,262);pl.ty=rnd(66,108)}else{mx=dx/d;my=dy/d}}}
+ const L=Math.hypot(mx,my)||1;mx/=L;my/=L;pl.mov=!!(mx||my);
+ pl.x=clamp(pl.x+mx*82*dt,45,WW-45);pl.y=clamp(pl.y+my*82*dt,62,WH-4);
+ if(pl.mov)pl.face=Math.abs(mx)>=Math.abs(my)?(mx<0?2:3):(my<0?1:0);
+ pl.fr+=dt*(pl.mov?9:5);
+ const e=1-Math.exp(-dt*9);pl.vx+=(mx-pl.vx)*e;pl.vy+=(my-pl.vy)*e;
+ const time=sf.t;
+ [[sf,31,-0.9],[si,-31,-2.2]].forEach(([s,ox,a0],i)=>{s.x=pl.x+ox+pl.vx*10;s.y=pl.y-35+pl.vy*10+Math.sin(time*2.2+i*2)*1.75;
+  s.ang=a0+Math.sin(time*0.55+i)*0.75;s.update(dt)});
+ for(const c of cards){c.s.x=12;c.s.y=20+Math.sin(c.s.t*2.2)*1.2;c.s.update(dt)}}
+function draw(){cx.imageSmoothingEnabled=false;cx.drawImage(img.bg,0,0,WW*S,WH*S);
+ const im=pl.mov?img.owalk:img.oidle,c=Math.floor(pl.fr)%(pl.mov?6:4),r=OROW[pl.face||0];
+ cx.drawImage(im,c*48,r*48,48,48,Math.round((pl.x-24*KO)*S),Math.round((pl.y-41*KO)*S),48*KO*S,48*KO*S);
+ si.draw(cx,S);sf.draw(cx,S);
+ for(const k of cards){k.g.imageSmoothingEnabled=false;k.g.drawImage(img.bg,112,49,32,32,0,0,352,352);k.s.draw(k.g,11)}}
+function press(){for(const c of cards)c.el.setAttribute('aria-pressed',st[c.k]===c.o);sf.opt=st.fire;si.opt=st.ice;for(const q of[sf,si]){q.parts=[];q.mo=[];q.gl=[];q.fl=0;q.na=0}}
+function build(){for(const k of['fire','ice'])for(const o of['o','e','f','g','h']){const el=document.createElement('button');el.className='card';
+  const c=document.createElement('canvas');c.width=c.height=352;const t=document.createElement('div'),b=document.createElement('b');b.textContent=OPT[k][o][0];t.append(b,OPT[k][o][1]);el.append(c,t);
+  document.getElementById('r'+k).append(el);cards.push({k,o,el,g:c.getContext('2d'),s:new Staff(k,o)});el.onclick=()=>{st[k]=o;press()}}
+ sf=new Staff('fire',st.fire);si=new Staff('ice',st.ice);press()}
+document.querySelectorAll('[data-b]').forEach(b=>b.onclick=()=>{S=2*+b.dataset.b;cv.width=WW*S;cv.height=WH*S;cv.style.width=WW*S+'px';document.querySelectorAll('[data-b]').forEach(q=>q.setAttribute('aria-pressed',q===b))});
+document.getElementById('yavas').onclick=e=>{st.hiz=st.hiz===1?0.3:1;e.currentTarget.setAttribute('aria-pressed',st.hiz!==1)};
+addEventListener('keydown',e=>{const k=e.key.toLowerCase();if(/^(w|a|s|d|arrow.*)$/.test(k)){keys[k]=1;if(k.startsWith('arrow'))e.preventDefault()}});
+addEventListener('keyup',e=>{keys[e.key.toLowerCase()]=0});addEventListener('blur',()=>{for(const k in keys)keys[k]=0});
+let paused=false,last=0;
+window.adimla=sn=>{paused=true;for(let i=0;i<sn*60;i++)update(1/60);draw();return{x:pl.x,mov:pl.mov,n:cards.map(c=>c.k+c.o+c.s.parts.length)}};
+window.sec=(f,i)=>{st.fire=f;st.ice=i;press()};window.devam=()=>{paused=false};
+function loop(n){if(!paused){update(Math.max(0.001,Math.min(0.04,(n-last)/1000))*st.hiz);draw()}last=n;requestAnimationFrame(loop)}
+Promise.all(Object.keys(A).map(k=>new Promise(r=>{const i=new Image();i.onload=()=>{img[k]=i;r()};i.src=A[k]}))).then(()=>{prep('fire');prep('ice');build();requestAnimationFrame(loop)});
+})();
+</script>
+</body>
+</html>

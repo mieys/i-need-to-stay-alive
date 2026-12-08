@@ -1,14 +1,5 @@
 extends RefCounted
 
-## Oyuncu yaratıklarının (Necromancer iskeleti/golemi) duvar dolanma yapay zekası - kullanıcı bildirimi (2026-09-24):
-## "Necromancerın tüm yaratıkları duvarları dolanmayı bilmiyor engelleri aşma yapay zekasına sahip değil". Eskiden
-## hedefe/sahibine DÜZ çizgide yürüyüp orman duvarına dayanınca orada kalıyorlardı. Yaratıklarla (enemy.gd
-## _route_direction) AYNI yöntem ve AYNI A* ızgarası (enemy_pathing.gd): düz çizgi açıkken hiçbir şey değişmez; araya
-## orman duvarı girince seyrek aralıklarla yol bulunur ve dönüş noktaları izlenir. Yol bulunamazsa (kapalı cep) düz
-## yön döner (eski davranış). Kare başına A* bütçesi (MAX_NEW_PATHS_PER_FRAME) yaratıklarla paylaşılır.
-##
-## Kullanım: her pet kendi örneğini tutar (`var _router := PetRouterScript.new()`), hareket yönünü
-## `_router.direction(global_position, hedef_konum, delta)` ile alır.
 
 const EnemyPathingScript: GDScript = preload("res://scripts/enemy_pathing.gd")
 const LINE_CHECK_INTERVAL := 0.2
@@ -23,7 +14,6 @@ var _goal: Vector2 = Vector2.ZERO
 var _line_timer: float = 0.0
 var _replan_timer: float = 0.0
 var _line_blocked: bool = false
-## Son direction() çağrısında bir yol izleniyor muydu (bakış yönü için).
 var following_route: bool = false
 
 
@@ -56,6 +46,5 @@ func direction(from: Vector2, to: Vector2, delta: float) -> Vector2:
 	return (_route[_index] - from).normalized()
 
 
-## Hedefe giden düz çizgi şu an orman duvarı tarafından kesiliyor mu (son kontrol).
 func is_line_blocked() -> bool:
 	return _line_blocked

@@ -1,16 +1,7 @@
 extends Control
 
-## LEVEL ATLAMA ekranının görünüşü - iki kip (madde 432, kullanıcı 2026-11-06: menü "karmaşık" bulunuyordu -> önce kart, sonra pazar):
-##  - "cards": level_up_screen.gd'nin 3 kart Button'ı ekranın ortasında tek sütun (madde 396 "C - Artı / Eksi" yüzleri, fill_card)
-##    + kart karıştırma. Karta tıklamak seçer ve ekranı kapatır (DEVAM yok).
-##  - "market": level_market_screen.gd'nin içi, seviye kuyruğunun SONUNDA bir kez (madde 472 "B3 - Geniş Önizleme"): solda
-##    üç sekmeli satır listesi (SİLAH & KALKAN / EŞYALAR / GELİŞTİRME, madde 877), sağda geniş önizleme (yazılı KAYDET / YASAKLA, tarif, ELİNDE + SATIN AL), altta
-##    KARIŞTIR + yasak hakkı ve DEVAM ET (+ çok oyunculuda sayaç). Satıra TIKLAMAK = seç; alma önizlemedeki düğmeyle.
-## Kurallar/fiyatlar level_market.gd'de. Koordinatlar 1920x1080 tuvali (canvas_items germesi); simgeler 48 px sanatın tam katı.
-## Yalnız masaüstü (telefon eski ekranında, pazarsız).
 
 signal continue_pressed
-## Pazarda altın harcandı / seçenekler değişti (alım, karıştırma, yasak).
 signal market_changed
 
 const Market := preload("res://scripts/level_market.gd")
@@ -21,9 +12,6 @@ const StatIcon := preload("res://scripts/stat_icon.gd")
 const ROW_GLOW := preload("res://assets/ui/game/levelup_row_glow.png")
 const DIE := preload("res://assets/ui/game/levelup_die.png")
 
-## Madde 877 (kullanıcı 2026-12-02, prototip madde 876 "B - Sekmeler"): listenin üstünde üç sekme, Market.SECTIONS sırasıyla; açık
-## sekmenin satırları görünür, önizleme hep açık sekmedeki seçili seçeneği gösterir. Simgeler Raven paketinden (kullanıcı seçimi:
-## sekmeler fa729 / fa158 / fa865, alt başlıklar fa671 + fa2151; tools/proto_20261202/pazar_silahhane/ikon/ikon_kes.py), 16 px x3.
 const TAB_CAPTIONS := {"arms": "SİLAH & KALKAN", "items": "EŞYALAR", "upgrades": "GELİŞTİRME"}
 const TAB_ICONS := {
 	"arms": preload("res://assets/ui/market_tabs/silah_kalkan.png"),
@@ -35,110 +23,75 @@ const HEAD_SHIELD_ICON := preload("res://assets/ui/market_tabs/kalkanlar.png")
 const TAB_ICON := 48.0
 const TAB_H := 104.0
 const TAB_GAP := 6
-const TAB_PAD := 10.0 ## kitin "tab" kutusunun yatay iç payı (btn_style sb pad 10)
+const TAB_PAD := 10.0
 const TAB_FS := 32
-const TAB_FS_SMALL := 16 ## çeviri 32'de sekmelere sığmazsa (m5x7 tam katı, keskin kalsın)
+const TAB_FS_SMALL := 16
 const TAB_OFF_ALPHA := 0.6
-const HEAD_ICON := 32.0 ## alt başlık simgesi 16 px x2 = m5x7 32 ile aynı piksel boyu (açıklama satırı ikonu gibi)
+const HEAD_ICON := 32.0
 
-## ---------------------------------------------------------------- kart kipi (madde 396 ölçüleri -> madde 456)
-## Madde 456 (kullanıcı 2026-11-08, prototip `tools/proto_20261107/kart_yumusak` "M"): simge ÇERÇEVESİZ (madalyon kutusu yok), kademe
-## rengi satırın kenarında (HudTheme.LEVEL_TIER_EDGE), "LEVEL KARTI" başlığı ve "Bir kart seç" yazısı yok, çerçeveler büyük (yazı kenara
-## yapışmasın): sütun 380 -> 456, satır 88 -> 108, satır iç payı 12/10 -> 21/15, kartlar arası 8 -> 12.
 const LEFT_W := 456.0
 const PANEL_PAD := 16
-## Kart satırı (prototip C): 48 px simge (288'lik sanatın tam bölümü, keskin) + başlık 32 / kazanç 24 / bedel 24 (bedelsiz kartta bedel
-## satırı gizli). Satır kutusu koyu kuyu + kademe renkli kenar, seçilince / üstündeyken açık dolgu + altın kenar.
-const CARD_H := 114.0 ## en uzun satırın kendi boyu (takas kartı: pay 2x15 + başlık 32 + kazanç 24 + bedel 24 + aralık 4) (test_card_lines_fit_every_card ölçer)
+const CARD_H := 114.0
 const CARD_PAD_X := 21.0
 const CARD_PAD_Y := 15.0
 const CARD_GAP := 16.0
-const CARD_MEDAL := 48.0 ## simge yuvası (madde 456'ten beri çerçevesiz, simgeyle aynı boy)
+const CARD_MEDAL := 48.0
 const CARD_ICON := 48.0
 const CARD_SEP := 12
-## Kart yazı sütunu: sütun 456 - 2x16 - satır payı 2x21 - simge 48 - ara 16 = 318 (başlık 32, kazanç/bedel satırı buna sığar).
 const CARD_TEXT_W := LEFT_W - 2.0 * PANEL_PAD - 2.0 * CARD_PAD_X - CARD_MEDAL - CARD_GAP
-const CARD_EDGE_ALPHA := 0.55 ## kademe kenarı (satırın kendisi; madalyon halkası yerine)
-## level_up_screen.gd ROW_GLOW_COLORS / ROW_VALUE_COLOR / ROW_COST_COLOR ile aynı aile
+const CARD_EDGE_ALPHA := 0.55
 const TIER_RIM := [Color("#dfe4ea"), Color("#9cc4ff"), Color("#dcb0ff"), Color("#ffc65a")]
-## Kısık kazanç yeşili / bedel kırmızısı (eski parlak altın değer + kırmızı hap "göz yorucu"ydu).
 const GAIN_COL := Color("#a9cf9b")
 const COST_COL := Color("#d99386")
 const G_UP := ["..#..", ".###.", "#.#.#", "..#..", "..#.."]
 const G_DOWN := ["..#..", "..#..", "#.#.#", ".###.", "..#.."]
 
-## ---------------------------------------------------------------- pazar kipi
-## Madde 472 (kullanıcı 2026-11-08, prototip `tools/proto_20261108/pazar_yeni` "B3 - Geniş Önizleme"): solda dar LİSTE (GELİŞTİRMELER /
-## EŞYALAR satırları: kademe şeridi + simge 48 + ad 32 + fiyat 32), sağda GENİŞ ÖNİZLEME (simge 144 | tür + ad 48 + fiyat 48 | yazılı
-## KAYDET / YASAKLA; açıklama kuyusu; TARİF + ŞUNA DÖNÜŞÜR yan yana; ELİNDE + SATIN AL - alınamıyorsa düğme nedeni yazar). Karıştır +
-## yasak hakkı pencerenin altında solda, DEVAM sağda (oyuncu panelinin iki yanı). Pencere envanterin çift ahşap çerçevesi (madde 462).
-## Madde 518 (kullanıcı 2026-11-09: "pazarı azıcık küçült"): 1420x792 -> 1300x720, liste 520 -> 480, satır 64 -> 58; pencerenin ALT
-## kenarı yerinde (852) - karıştır / DEVAM satırı oyuncu panelinin yanında kalır, pencere yukarıdan kısalır.
 const MARKET_W := 1300.0
 const PANEL_H := 720.0
 const MARKET_BOTTOM := 852.0
 const MARKET_RECT := Rect2((1920.0 - MARKET_W) * 0.5, MARKET_BOTTOM - PANEL_H, MARKET_W, PANEL_H)
-## 56 -> 57 (madde 532): DEVAM ET yol tabelası 19 sanat satırı (sivri uç tek pikselde ortalanır); karıştır da aynı boyda kalsın.
 const GO_H := 57.0
 const BOTTOM_Y := MARKET_RECT.end.y + 14.0
-## DEVAM + KARIŞTIR 400 / 340 -> 300 (madde 518): pencere daralınca oyuncu paneline biniyorlardı. Panel en geniş hâlinde (F yuvası açık,
-## 1920 ekranda yaklaşık x 629-1291, üstü y 910) iki düğmenin de ~19 px dışında kalır.
 const GO_W := 300.0
 const GO_RECT := Rect2(MARKET_RECT.end.x - GO_W, BOTTOM_Y, GO_W, GO_H)
 const LIST_W := 480.0
 const BODY_GAP := 18.0
 const SEC_PAD := 12
-## Liste satırı: [kademe şeridi 6 | simge 48 | ad 32 | (kilit) | fiyat 32]; satır iç payı yanlarda 8, üst/altta ROW_PAD_Y (58 = 48 + 2x5).
-## (Madde 497: ikonu kademe kenarlı 60 px yuvaya almak denendi, kullanıcı "çerçevesiz daha iyiymiş" dedi, geri alındı.)
 const ROW_H := 58.0
 const ROW_PAD_Y := 5.0
 const ROW_GAP := 5
 const ROW_PRICE_W := 130.0
-## Silah çizimi bu kareye sığan en büyük tam katla çizilir (kullanıcı 2026-11-06: "silahlar çok büyük görünüyor"); kademe kontürü /
-## parıltı pazarda çizilmez.
 const WEAPON_FIT := 96.0
-## Önizleme: simge 48 px sanatın 3 katı (keskin); yazı alanı = pencere - liste - aralar - önizleme payı.
 const DETAIL_ICON := 144.0
 const DETAIL_PAD := 18.0
 const DETAIL_TEXT_W := MARKET_W - 2.0 * PANEL_PAD - LIST_W - BODY_GAP - 2.0 * DETAIL_PAD - 6.0
-const TOOL_W := 230.0 ## yazılı KAYDET / YASAKLA düğmeleri
+const TOOL_W := 230.0
 const TOOL_H := 56.0
-## YASAKLA iki basış ister; ilk basıştan sonra bu kadar saniye "TEKRAR BAS" durumunda kalır.
 const BAN_ARM_SEC := 3.0
 const BUY_W := 400.0
 const BUY_H := 64.0
-## Eşya önizlemesi (madde 433 ek 5): TARİF (yalnız doğrudan alt eşyalar) + ŞUNA DÖNÜŞÜR; ikisi de varsa yan yana (tarif RECIPE_SIDE_W).
-## Ağaç alana sığan en büyük yuva boyuyla çizilir (104 = 48 px sanatın 2 katı; yükseklik yuva + fiyat yazısı + 14 ister).
 const RecipeTree := preload("res://scripts/recipe_tree.gd")
-const RECIPE_AREA := Vector2(720.0, 144.0) ## en çok DETAIL_TEXT_W (728)
+const RECIPE_AREA := Vector2(720.0, 144.0)
 const RECIPE_SIDE_W := 470.0
 const RECIPE_SIZES := [104.0, 64.0, 56.0]
 const RECIPE_FS := 24
 const RECIPE_LEVELS := 1
-## ŞUNA DÖNÜŞÜR simgeleri (madde 494, kullanıcı: "çok ufak"): 104 = 48 px sanatın 2 katı (TARİF yuvalarıyla aynı), sığmazsa 56 (1 kat).
-## Ara boylar sanatı büyütmez, yalnız boş kenar ekler (icon_tr tam kat çizer). Yükseklik bütçesi: tarifli eşyada TARİF ağacının boyu
-## (sıra büyümesin), tarifsizde UPS_AREA_H (104'lük iki sıra).
 const UPS_SIZES := [104.0, 56.0]
 const UPS_GAP := 6.0
 const UPS_AREA_H := 220.0
-## Kayıtlı seçeneğin renkleri hud_theme.gd SAVED_* (madde 433 "B - Yosun Kuyu" + kilit simgesi).
 const HudTheme := preload("res://scripts/hud_theme.gd")
 const Signpost := preload("res://scripts/pixel_signpost.gd")
 
 var mode: String = ""
 var _k = null
 var _player: Node = null
-## Pazar: {"arms": [...], "items": [...], "upgrades": [...]} (level_market.gd seçenekleri)
 var offers: Dictionary = {"arms": [], "items": [], "upgrades": []}
 var shop_rerolls: int = 0
-## Ayrıntıda gösterilen seçenek [bölüm, dizin] (fare / odak üstündeki; ayrılınca sonuncusu kalır)
-## SEÇİLİ seçenek (tık): ayrıntı bunu gösterir, SATIN AL bunu alır (madde 433 ek 3).
 var _focus: Array = ["items", 0]
 var _hover: Array = []
 var _ban_armed: String = ""
 var _ban_armed_at: int = 0
 var _chosen: int = -1
-## Eşya penceresi (madde 494): açık pencere, onu açan simge, eşya anahtarı; açıklama yüksekliği ölçen gizli etiket
 var _pop: Control = null
 var _pop_owner: Control = null
 var _pop_key: String = ""
@@ -149,7 +102,6 @@ var _free_badge_host: HBoxContainer = null
 var _item_box: VBoxContainer = null
 var _upg_box: VBoxContainer = null
 var _slots: Dictionary = {"arms": [], "items": [], "upgrades": []}
-## Madde 877 sekmeleri: açık sekme (bölüm adı), sekme düğmeleri / sayfaları bölüm adıyla; SİLAH & KALKAN sayfasında iki alt grup
 var _tab: String = ""
 var _tab_btns: Dictionary = {}
 var _pages: Dictionary = {}
@@ -159,7 +111,7 @@ var _weapon_head: Control = null
 var _shield_head: Control = null
 var _arms_gap: Control = null
 var _detail: VBoxContainer = null
-var _detail_box: PanelContainer = null ## madde 462: kenarı seçilenin rengi (envanter kartı gibi)
+var _detail_box: PanelContainer = null
 var _shop_reroll: Button = null
 var _ban_lbl: Label = null
 var _countdown: PanelContainer = null
@@ -175,12 +127,10 @@ func _base(player: Node) -> void:
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 
 
-## Kart kipi. cards: level_up_screen'in 3 kart Button'ı; level_reroll: ekranın kart karıştırma düğmesi (mantığı ekranda kalır).
 func setup_cards(player: Node, level: int, cards: Array, level_reroll: Button) -> void:
 	mode = "cards"
 	_base(player)
 	_cards = cards
-	## 1920x1080 tuvalinin ortası (pazar penceresiyle aynı koordinatlar); boy içerikten, her boy değişiminde yeniden ortalanır.
 	var col: VBoxContainer = _k.v(12)
 	col.name = "CardColumn"
 	col.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -189,11 +139,11 @@ func setup_cards(player: Node, level: int, cards: Array, level_reroll: Button) -
 	var head: HBoxContainer = _k.h(20)
 	var t: Label = _k.lbl(tr("SEVİYE %d") % level, 56, _k.c("accent"))
 	t.name = "MarketTitle"
-	head.add_child(t) ## madde 456: "Bir kart seç" yazısı yok (kullanıcı 2026-11-08)
+	head.add_child(t)
 	head.alignment = BoxContainer.ALIGNMENT_CENTER
 	col.add_child(head)
 	var lb: PanelContainer = _build_left(level_reroll)
-	lb.size_flags_horizontal = Control.SIZE_SHRINK_CENTER ## başlık daha genişse sütun yine 380
+	lb.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	col.add_child(lb)
 	var ch: HBoxContainer = _k.h(0)
 	ch.alignment = BoxContainer.ALIGNMENT_CENTER
@@ -203,11 +153,9 @@ func setup_cards(player: Node, level: int, cards: Array, level_reroll: Button) -
 	_fit_safe_area()
 
 
-## Pazar kipi. given: hazır seçenekler (boşsa level_market.gd open_offers - kayıtlılar + yeni çekiliş).
 func setup_market(player: Node, _level: int, given: Dictionary = {}) -> void:
 	mode = "market"
 	_base(player)
-	## Başlık satırı ve pencereye yapışık bakiye sekmesi yok: bakiye önizlemenin altında ("ELİNDE", madde 472).
 	_build_market()
 	go_button = _go_signpost()
 	go_button.name = "MarketContinue"
@@ -224,20 +172,17 @@ func setup_market(player: Node, _level: int, given: Dictionary = {}) -> void:
 	_fit_safe_area()
 
 
-## SATIN AL ile DEVAM ET aynı altın düğmeydi, oyuncular karıştırıyordu (madde 532, kullanıcı seçimi prototip madde 530 "B - Ok Tabela"):
-## DEVAM ET = sağı sivri AHŞAP YOL TABELASI (pixel_signpost.gd; kenar rengi zemin, krem yazı), SATIN AL altın kalır + heybe / çekiç glifi.
-## Tabela yazısı Label'da: kitin Label gölgesi (Button yazısı gölgesiz), ucun genişliği kadar soldan ortalanır (kutunun içerik payı).
 func _go_signpost() -> Button:
 	var w: int = int(GO_W) / Signpost.PX
 	var h: int = int(GO_H) / Signpost.PX
 	var b := Button.new()
 	b.custom_minimum_size = GO_RECT.size
-	b.add_theme_stylebox_override("normal", Signpost.box(w, h, HudTheme.RIM, HudTheme.OUTLINE))
-	b.add_theme_stylebox_override("hover", Signpost.box(w, h, HudTheme.RIM_HI, HudTheme.OUTLINE))
+	b.add_theme_stylebox_override("normal", Signpost.box(w, h, HudTheme.PLANK, HudTheme.OUTLINE))
+	b.add_theme_stylebox_override("hover", Signpost.box(w, h, HudTheme.PLANK_HI, HudTheme.OUTLINE))
 	for st: String in ["pressed", "hover_pressed"]:
-		b.add_theme_stylebox_override(st, Signpost.box(w, h, HudTheme.RIM_LO, HudTheme.OUTLINE))
+		b.add_theme_stylebox_override(st, Signpost.box(w, h, HudTheme.PLANK_LO, HudTheme.OUTLINE))
 	b.add_theme_stylebox_override("disabled", Signpost.box(w, h, HudTheme.STRIPE, HudTheme.OUTLINE))
-	b.add_theme_stylebox_override("focus", Signpost.box(w, h, HudTheme.RIM, HudTheme.ACCENT, true))
+	b.add_theme_stylebox_override("focus", Signpost.box(w, h, HudTheme.PLANK, HudTheme.ACCENT, true))
 	var cc := CenterContainer.new()
 	cc.set_anchors_preset(Control.PRESET_FULL_RECT)
 	cc.offset_right = -float(Signpost.tip_px(h))
@@ -250,22 +195,18 @@ func _go_signpost() -> Button:
 	return b
 
 
-## Alınabilir seçenekte SATIN AL / GELİŞTİR: altın düğme + heybe (eşya) / çekiç (geliştirme) glifi. Alınamıyorsa düğme nedeni yazar (eski).
 func _buy_button(upgrade: bool) -> Button:
 	var r: HBoxContainer = _k.h(16)
-	r.add_child(_k.glyph(DarkKit.G_HAMMER if upgrade else DarkKit.G_BAG, _k.c("accent_text"), 3))
-	var l: Label = _k.lbl("GELİŞTİR" if upgrade else "SATIN AL", 32, _k.c("accent_text"))
+	r.add_child(_k.glyph(DarkKit.G_HAMMER if upgrade else DarkKit.G_BAG, _k.btn_tc("primary"), 3))
+	var l: Label = _k.lbl("GELİŞTİR" if upgrade else "SATIN AL", 32, _k.btn_tc("primary"))
 	l.name = "Verb"
-	l.add_theme_color_override("font_shadow_color", Color(0, 0, 0, 0)) ## altın zeminde gölge yazıyı kalın gösterir
+	l.add_theme_color_override("font_shadow_color", Color(0, 0, 0, 0))
 	r.add_child(l)
 	return _k.row_btn(r, "primary", BUY_H, BUY_W)
 
 
-## Grup paneli (HUD, katman 96, çok oyunculuda sağ şerit) bu ekranlar açıkken görünmez: düzen o şeridin soluna ortalanınca sola
-## kayık duruyordu (kullanıcı 2026-10-28). Bekleyen oyuncular wait_overlay.gd'de görünmeye devam eder.
 func _enter_tree() -> void:
 	get_tree().call_group(&"party_panel", &"set_suppressed", "level_market", true)
-	## Görev satırları (main.gd WorldEventBannerLayer, katman 40) pazarın sağ üstüne biniyordu (kullanıcı ekran görüntüsü 2026-11-07).
 	get_tree().call_group(&"world_event_banner_layer", &"hide")
 
 
@@ -274,7 +215,6 @@ func _exit_tree() -> void:
 	get_tree().call_group(&"world_event_banner_layer", &"show")
 
 
-## Düzen ekranın tam ortasında 1:1; başka bir şey sağ şeridi ayırırsa (ModalSafeArea) o alana ortalanıp gerekirse küçülür.
 func _fit_safe_area() -> void:
 	if not is_inside_tree():
 		return
@@ -286,7 +226,6 @@ func _fit_safe_area() -> void:
 	position = Vector2(roundf(safe.position.x + safe.size.x * 0.5 - 960.0 * s), roundf((view.y - 1080.0 * s) * 0.5))
 
 
-## ---------------------------------------------------------------- iskelet
 func _place(parent: Control, n: Control, pos: Vector2, sz: Vector2 = Vector2.ZERO) -> void:
 	parent.add_child(n)
 	n.position = pos
@@ -295,7 +234,6 @@ func _place(parent: Control, n: Control, pos: Vector2, sz: Vector2 = Vector2.ZER
 		n.size = sz
 
 
-## Sağ alt köşesi (right_x, bottom_y)'de sabit, en küçük boyu sola ve yukarı büyür (ağaç dışında ölçülen boy yanlış çıkabiliyor).
 func _place_corner(n: Control, right_x: float, bottom_y: float) -> void:
 	add_child(n)
 	n.grow_horizontal = Control.GROW_DIRECTION_BEGIN
@@ -306,7 +244,6 @@ func _place_corner(n: Control, right_x: float, bottom_y: float) -> void:
 	n.offset_bottom = bottom_y
 
 
-## Çok oyunculu sayaç (görününce yerleşim kaymaz: kart kipinde sütunun altında, pazarda DEVAM'ın sağında).
 func _build_countdown() -> PanelContainer:
 	_countdown = _k.box(_k.c("inset"), _k.c("line_hi"), 8, 3, 6)
 	_countdown.name = "Countdown"
@@ -316,7 +253,7 @@ func _build_countdown() -> PanelContainer:
 	_countdown_lbl = _k.lbl("", 32, _k.c("accent"))
 	cr.add_child(_countdown_lbl)
 	_countdown.add_child(cr)
-	_countdown.modulate.a = 0.0 ## yer kaplasın (kart sütunu zıplamasın), görünmesin
+	_countdown.modulate.a = 0.0
 	return _countdown
 
 
@@ -327,8 +264,6 @@ func set_countdown(sec: float) -> void:
 	_countdown_lbl.text = tr("%d sn") % int(ceil(maxf(sec, 0.0)))
 
 
-## ---------------------------------------------------------------- sekmeler (madde 877)
-## Alt başlık (madde 462'nin kod glifli bölüm başlığının yerine): paket simgesi (32 = 16 px x2) + başlık yazısı (32, başlık altını).
 func _sec_head_icon(tex: Texture2D, title: String) -> HBoxContainer:
 	var r: HBoxContainer = _k.h(12)
 	var ic: CenterContainer = _k.icon(tex, HEAD_ICON)
@@ -347,8 +282,6 @@ func _page(section: String, node_name: String, parent: Container) -> VBoxContain
 	return p
 
 
-## Sekme çubuğu: her sekme simge (48) + yazı; genişlik yazısıyla orantılı (uzun "SİLAH & KALKAN" sığsın). Çevirisi 32'de sığmayan dilde
-## bütün yazılar 16 (tam kat). Odak almaz (kumandada LB / RB, _input); satırlar odak sırasında kalır.
 func _build_tabs() -> HBoxContainer:
 	var bar: HBoxContainer = _k.h(TAB_GAP)
 	bar.name = "MarketTabs"
@@ -395,7 +328,6 @@ func _style_tab(b: Button, on: bool) -> void:
 		ic.modulate = Color(1, 1, 1, 1.0 if on else TAB_OFF_ALPHA)
 
 
-## Açılışta ilk dolu sekme (SİLAH & KALKAN boşsa - silah yuvaları dolu ve kalkan türü seçili - EŞYALAR).
 func _first_tab() -> String:
 	for sec: String in Market.SECTIONS:
 		if not (offers.get(sec, []) as Array).is_empty():
@@ -403,8 +335,6 @@ func _first_tab() -> String:
 	return str(Market.SECTIONS[0])
 
 
-## Sekmeyi açar: yalnız onun sayfası görünür; seçili seçenek başka sekmedeyse bu sekmenin ilk satırı seçilir (önizleme gizli
-## sekmedekini göstermesin, SATIN AL görüneni alsın). Boş sekmede önizleme "seçenek yok" yazar.
 func _set_tab(section: String) -> void:
 	if not _pages.has(section):
 		return
@@ -424,7 +354,6 @@ func _set_tab(section: String) -> void:
 			first.grab_focus()
 
 
-## Yalnız görünüş: sayfa + sekme kutusu (seçimi _set_tab / _select yönetir).
 func _show_tab(section: String) -> void:
 	if not _pages.has(section):
 		return
@@ -447,16 +376,12 @@ func _list_has(c: Control) -> bool:
 	return false
 
 
-## ---------------------------------------------------------------- level kartları (kart kipi)
-## Sütunun boyu içeriği kadar; rozet kutusuz ("1 ÜCRETSİZ" / "KULLANILDI").
 func _build_left(level_reroll: Button) -> PanelContainer:
 	var lb: PanelContainer = _k.box(_k.c("panel"), _k.c("line_hi"), PANEL_PAD, 3, 8)
 	lb.name = "LevelCards"
 	lb.custom_minimum_size = Vector2(LEFT_W, 0.0)
 	var lv: VBoxContainer = _k.v(CARD_SEP)
 	lb.add_child(lv)
-	## (madde 432: "1 ÜCRETSİZ" rozeti kalktı - pazar ayrı ekranda, kart zaten hep ücretsiz; _free_badge_host boş kalır)
-	## (madde 456: "★ LEVEL KARTI" başlık satırı kalktı - kullanıcı 2026-11-08 "level kartında level kartı yazmasın")
 	_cards_box = _k.v(CARD_SEP)
 	lv.add_child(_cards_box)
 	for card: Button in _cards:
@@ -468,14 +393,13 @@ func _build_left(level_reroll: Button) -> PanelContainer:
 		card.flat = true
 		for st: String in ["normal", "hover", "pressed", "disabled", "focus"]:
 			card.add_theme_stylebox_override(st, StyleBoxEmpty.new())
-		## Eski parşömen/satır parçaları gizli (level_up_screen.gd onları doldurmaya devam eder, görünmez).
 		for c in card.get_children():
 			if c is CanvasItem:
 				(c as CanvasItem).visible = false
 		card.set_meta("glow_texture", ROW_GLOW)
 		card.set_meta("glow_card_size", Vector2(LEFT_W - 2.0 * PANEL_PAD, CARD_H))
 		card.set_meta("glow_colors", TIER_RIM)
-		UiAnim.skip(card) ## kartın kendi giriş/üstüne gelme/seçim animasyonu var
+		UiAnim.skip(card)
 	lv.add_child(_k.sp(0, 4))
 	if level_reroll:
 		level_reroll.reparent(lv, false)
@@ -490,10 +414,6 @@ func _build_left(level_reroll: Button) -> PanelContainer:
 	return lb
 
 
-## data: {title, tier, value, cost, cost_red, label, icon} - kademe adı / tür / açıklama satırı YOK (kullanıcı 2026-10-28: "epik ve
-## açıklaması vb görünmesin"); kademe yalnız madalyon halkasının renginde. Prototip C "Artı / Eksi" (madde 396): başlık 32, altında
-## "▲ kazanç" yeşil + "▼ bedel" kırmızı (24, aynı hizada) - büyük sayı / hap yok. Takas kartında kazancın yanında neyin arttığı
-## (label, ör. "+70 Azami Can") yazar, çünkü başlık kartın adıdır (ör. "Demir Kabuk").
 func fill_card(card: Button, data: Dictionary) -> void:
 	var old: Node = card.get_node_or_null("MarketFace")
 	if old:
@@ -536,7 +456,6 @@ func fill_card(card: Button, data: Dictionary) -> void:
 		cost = _k.h(6)
 		cost.add_child(_k.lbl(str(data.get("cost", "")), 24, _k.c("dim")))
 	cost.name = "Cost"
-	## Madde 398'den beri düz kartlar bedelsiz: ikinci satırda tek başına sönük "artar" kalıyordu -> bedelsiz kartta gizli (madde 456).
 	cost.visible = bool(data.get("cost_red", true))
 	v.add_child(cost)
 	r.add_child(v)
@@ -545,7 +464,6 @@ func fill_card(card: Button, data: Dictionary) -> void:
 	card.modulate = Color(1, 1, 1, card.modulate.a)
 
 
-## ▲ / ▼ + 24 px yazı (ok 2 px piksel, yazıyla dikeyde ortalı).
 func _sign_line(pat: Array, col: Color, t: String) -> HBoxContainer:
 	var r: HBoxContainer = _k.h(6)
 	var g: Control = _k.glyph(pat, col, 2)
@@ -555,7 +473,6 @@ func _sign_line(pat: Array, col: Color, t: String) -> HBoxContainer:
 	return r
 
 
-## Level simgeleri 288 px (48'in 6 katı): 48'de NEAREST tam örnekler (keskin), başka boydaki sanat doğrusal.
 func _card_icon(t: Texture2D) -> TextureRect:
 	var tr := TextureRect.new()
 	tr.texture = t
@@ -570,14 +487,11 @@ func _card_icon(t: Texture2D) -> TextureRect:
 	return tr
 
 
-## Satır kutusu + madalyon halkası: seçili = açık dolgu + altın kenar / altın halka, değilse koyu kuyu + kademe renkli halka.
 func _style_card(card: Button, on: bool) -> void:
 	var face: PanelContainer = card.get_node_or_null("MarketFace") as PanelContainer
 	if face == null:
 		return
 	var tier: int = int(card.get_meta("mk_tier", 1))
-	## Madde 456: kademe rengi satırın kenarında (madalyon halkası yerine; simge çerçevesiz - kullanıcı 2026-11-08 "simgelerin dışında
-	## çerçeve olmasın"); üstünde / seçili = açık dolgu + altın kenar.
 	var edge: Color = _k.c("accent") if on else Color(HudTheme.LEVEL_TIER_EDGE[tier - 1], CARD_EDGE_ALPHA)
 	var fs = _k.sb(_k.c("panel3") if on else Color(_k.c("inset"), 0.6), edge, 3, 8)
 	fs.content_margin_left = CARD_PAD_X
@@ -590,15 +504,12 @@ func _style_card(card: Button, on: bool) -> void:
 		med.add_theme_stylebox_override("panel", StyleBoxEmpty.new())
 
 
-## Fare kartın üstündeyken (level_up_screen.gd _on_card_hover): hale yerine seçili kartın görünüşü (altın kenar); seçimden sonra dokunmaz.
 func hover_card(card: Button, on: bool) -> void:
 	if _chosen >= 0 or not is_instance_valid(card):
 		return
 	_style_card(card, on)
 
 
-## Açıklama satırı: stat satırıysa [stat ikonu | yazı] (kullanıcı 2026-11-13: verilen statın ikonu + alt alta), değilse düz yazı.
-## İkon DESC_ICON (16 sanat px x2 = m5x7 32 yazısıyla aynı piksel yoğunluğu), yazı ikonun yanında dikey ortalı.
 func _desc_line(text: String, icon_id: String, fs: int, w: float) -> Control:
 	var tex: Texture2D = _stat_tex(icon_id) if icon_id != "" else null
 	if tex == null:
@@ -626,7 +537,6 @@ func _stat_tex(id: String) -> Texture2D:
 	return load(StatIcon.ICON_DIR + f) as Texture2D if f != "" else null
 
 
-## Seçilen kart: açık dolgu + altın kenar; diğerleri söner. -1 = henüz seçim yok.
 func set_chosen(index: int) -> void:
 	_chosen = index
 	for i in _cards.size():
@@ -656,32 +566,22 @@ func _refresh_free_badge() -> void:
 	_free_badge_host.add_child(r)
 
 
-## ---------------------------------------------------------------- pazar iskeleti
-## Pencere envanterin (inventory_panel.gd _build_chest) ÇİFT AHŞAP ÇERÇEVESİ (madde 462): dış `RIM` dolgu + `OUTLINE` 4 px kenar, iç
-## `panel` + `RIM_LO` 3 px kenar; içerik kenardan PANEL_PAD (8 + 8). Madde 472 (B3): solda tek opak liste kuyusu (GELİŞTİRMELER üstte,
-## EŞYALAR altta), sağda önizleme. Önizlemenin kenarı NÖTR ahşap (kullanıcı 2026-11-08: "dışı neden mor gözüküyor" - eskiden seçilenin
-## nadirlik rengiydi); kademe rengi simge kuyusunun kenarında ve satırın şeridinde.
 const FRAME_RIM_PAD := 8.0
 const FRAME_WIN_PAD := PANEL_PAD - FRAME_RIM_PAD
-## Önizlemedeki durum satırları + AÇIKLAMA (eskiden 24, "çok ufak"). Açıklama başlığın altında, üstten hizalı (madde 494; ortalanmış
-## deneme beğenilmedi). Madde 494'te sığdıkça 48'e çıkıyordu; madde 518'de (kullanıcı 2026-11-09: "item açıklamasındaki yazılar çok
-## büyük") hep 32 - m5x7'de 16/32/48 dışı boy yok (stil rehberi), 48 -> 32 tek basamak.
 const DESC_FS := 32
-const DESC_PAD := 18.0 ## açıklama kuyusunun iç payı
-const DESC_GAP := 4 ## açıklama satırları arası
-const DETAIL_SEP := 14 ## önizleme bölümleri arası (taşan önizlemede _fit_recipe daraltır)
-const DESC_ICON := 32.0 ## stat satırı ikonu (16 sanat px x2 = DESC_FS 32 m5x7 ile aynı piksel boyu)
+const DESC_PAD := 18.0
+const DESC_GAP := 4
+const DETAIL_SEP := 14
+const DESC_ICON := 32.0
 const DESC_ICON_GAP := 10
 
-## ŞUNA DÖNÜŞÜR simgesine tıklayınca açılan eşya penceresi (madde 494): envanterin çift ahşap çerçevesi + yetenek ipucu gibi simgeye
-## basamaklı uçla bağlı; üstte yer yoksa altta açılır. Dışına tık / Esc / aynı simgeye tekrar tık kapatır.
 const POP_W := 640.0
 const POP_ICON := 96.0
-const POP_WIN_PAD := 14.0 ## iç panelin iç payı
-const POP_RECIPE_H := 130.0 ## tarif sırasına ayrılan yükseklik (yuva 64 + fiyat + pay = 102)
+const POP_WIN_PAD := 14.0
+const POP_RECIPE_H := 130.0
 const POP_FS := 32
 const POP_NAME_FS := 48
-const POP_GAP := 6.0 ## pencere kenarı ile simge arası: simgenin üstündeki "ŞUNA DÖNÜŞÜR" başlığı tam örtülür (yarım kesilmesin), uç simgeye değer
+const POP_GAP := 6.0
 const POP_SCREEN_PAD := 8.0
 const POP_RECIPE_SIZES := [64.0, 56.0]
 const NOTCH_PX := 3.0
@@ -698,7 +598,6 @@ func _build_market() -> void:
 	var body: HBoxContainer = _k.h(int(BODY_GAP))
 	body.name = "MarketBody"
 	win.add_child(body)
-	## liste: üstte sekmeler, altında açık sekmenin satırları (madde 877; eskiden GELİŞTİRMELER + EŞYALAR alt alta)
 	var lb: PanelContainer = _k.box(_k.c("inset"), _k.c("line"), SEC_PAD, 3, 6)
 	lb.name = "MarketList"
 	lb.custom_minimum_size.x = LIST_W
@@ -707,7 +606,6 @@ func _build_market() -> void:
 	lb.add_child(lv)
 	lv.add_child(_build_tabs())
 	lv.add_child(_k.sp(0, 6))
-	## SİLAH & KALKAN: SİLAHLAR + MANA KALKANLARI alt grupları (boş grubun başlığı gizlenir, _rebuild_section)
 	var ap: VBoxContainer = _page("arms", "ArmsPage", lv)
 	_weapon_head = _sec_head_icon(HEAD_WEAPON_ICON, "SİLAHLAR")
 	_weapon_head.name = "WeaponsHead"
@@ -736,7 +634,6 @@ func _build_market() -> void:
 		el.name = "Empty"
 		el.visible = false
 		(_pages[sec] as Control).add_child(el)
-	## önizleme
 	var dbox: PanelContainer = _k.box(_k.c("panel2"), _k.c("line_hi"), DETAIL_PAD, 3, 6)
 	dbox.name = "Detail"
 	dbox.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -744,7 +641,6 @@ func _build_market() -> void:
 	_detail_box = dbox
 	_detail = _k.v(DETAIL_SEP)
 	dbox.add_child(_detail)
-	## pencerenin altında solda: tek karıştırma + yasak hakkı (DEVAM sağda, setup_market)
 	var bottom: HBoxContainer = _k.h(20)
 	bottom.name = "MarketBottom"
 	_shop_reroll = _k.row_btn(_die_row(0), "ghost", GO_H, GO_W)
@@ -774,8 +670,6 @@ func _die_row(cost: int) -> HBoxContainer:
 	return r
 
 
-## "→" m5x7'de YOK (yedek fontla ince/bulanık çizilir ve satırı uzatır -> Label'ın tek tip satır boyuyla hesaplanan yüksekliğine sığmayıp
-## kesilir, madde 465 ek); fontta olan "»" ile yazılır.
 static func _txt(t: String) -> String:
 	return t.replace("→", "»")
 
@@ -784,8 +678,6 @@ static func _is_upgrade(e: Dictionary) -> bool:
 	return ["wupgrade", "wplus", "upgrade"].has(str(e.get("type", "")))
 
 
-## Satırın / önizlemenin başlığı: eşyada adı; silah geliştirmesinde geliştirmenin ADI (silah adı tür satırında), güçlendirmede
-## "Güçlendirme +N"; kalkan geliştirmesinde satırda etkisi, önizlemede kalkanın adı (etkisi açıklamada).
 func _title(e: Dictionary, d: Dictionary, detail: bool = false) -> String:
 	match str(e.get("type", "")):
 		"wupgrade":
@@ -797,15 +689,12 @@ func _title(e: Dictionary, d: Dictionary, detail: bool = false) -> String:
 	return str(d["name"])
 
 
-## ---------------------------------------------------------------- pazar satırları
 func _rebuild_slots() -> void:
 	for section: String in Market.SECTIONS:
 		_rebuild_section(section)
 	refresh()
 
 
-## SİLAH & KALKAN sekmesinde satırlar türüne göre SİLAHLAR / MANA KALKANLARI grubuna girer (boş yuva kutusu yok; boş grubun başlığı
-## gizli); EŞYALAR / GELİŞTİRMELER eksik yuvayı boş kutuyla gösterir. Sekme tamamen boşsa "seçenek yok" yazar.
 func _rebuild_section(section: String) -> void:
 	var arms: bool = section == "arms"
 	var hosts: Array = [_weapon_box, _shield_box] if arms else [_item_box if section == "items" else _upg_box]
@@ -842,7 +731,6 @@ func _rebuild_section(section: String) -> void:
 		UiAnim.cascade(host)
 
 
-## Liste satırı: tık = SEÇ (önizleme onu gösterir; alma önizlemedeki SATIN AL ile). Kaydet / yasakla önizlemede yazılı düğmeler.
 func _slot_button(section: String, i: int) -> Button:
 	var b := Button.new()
 	b.name = "%s%d" % [{"arms": "Arms", "items": "Slot"}.get(section, "Upgrade"), i]
@@ -875,15 +763,12 @@ func _check_hover_left(section: String, i: int) -> void:
 	_set_hover(section, i, false)
 
 
-## Üstüne gelmek yalnız satırı vurgular; önizleme SEÇİLİ olanı gösterir (madde 433 ek 3: fareyi SATIN AL'a götürürken aradaki satırlar
-## önizlemeyi değiştirmesin).
 func _set_hover(section: String, i: int, on: bool) -> void:
 	var prev: Array = _hover
 	if on:
 		_hover = [section, i]
 	elif _hover == [section, i]:
 		_hover = []
-	## Hover bir satırdan ötekine geçince eski satır yeniden çizilmezse vurgulu kalır (mouse_exited kontrolü _hover değiştiği için erken döner).
 	if prev.size() == 2 and prev != _hover and prev != [section, i]:
 		_fill(str(prev[0]), int(prev[1]))
 	_fill(section, i)
@@ -898,14 +783,13 @@ func _offer(section: String, i: int) -> Dictionary:
 	return arr[i] if i >= 0 and i < arr.size() else {}
 
 
-## Tık = SEÇ (kullanıcı 2026-11-06: "tıklayınca hemen almasın, sağdaki önizlemeden alma tuşuyla alınsın").
 func _on_slot_pressed(section: String, i: int) -> void:
 	_select(section, i)
 
 
 func _select(section: String, i: int) -> void:
 	if _tab != "" and section != _tab:
-		_show_tab(section) ## madde 877: önizleme hep açık sekmedekini gösterir
+		_show_tab(section)
 	var old: Array = _focus
 	_focus = [section, i]
 	if old.size() == 2 and old != _focus:
@@ -932,7 +816,6 @@ func _slot_node(section: String, i: int) -> Control:
 	return list[i] if i < list.size() and is_instance_valid(list[i]) else null
 
 
-## Satın alır (level_market.gd: demirci/satıcı yolları); başarılıysa satır "ALINDI" olur, diğerlerinin engelleri yenilenir.
 func buy(section: String, i: int) -> bool:
 	var e: Dictionary = _offer(section, i)
 	if e.is_empty() or not Market.buy(_player, e):
@@ -946,7 +829,6 @@ func buy(section: String, i: int) -> bool:
 	return true
 
 
-## KAYDET aç/kapa: kayıtlı seçenek karıştırmada yerinde kalır, sonraki pazarda yeniden gelir (alınınca düşer).
 func toggle_save(section: String, i: int) -> void:
 	var e: Dictionary = _offer(section, i)
 	if e.is_empty() or bool(e.get("sold", false)):
@@ -955,7 +837,6 @@ func toggle_save(section: String, i: int) -> void:
 	_select(section, i)
 
 
-## YASAKLA: ilk basış kurar ("TEKRAR BAS", BAN_ARM_SEC), ikinci basış yasaklar - satıra ücretsiz yeni seçenek gelir.
 func press_ban(section: String, i: int) -> void:
 	var e: Dictionary = _offer(section, i)
 	if e.is_empty() or bool(e.get("sold", false)) or Market.bans_left() <= 0:
@@ -964,7 +845,6 @@ func press_ban(section: String, i: int) -> void:
 	if _ban_armed != k or Time.get_ticks_msec() - _ban_armed_at > int(BAN_ARM_SEC * 1000.0):
 		_ban_armed = k
 		_ban_armed_at = Time.get_ticks_msec()
-		## yöntem bağlaması (lambda değil): ekran önce kapanırsa bağlantı kendiliğinden düşer ("Lambda capture ... freed" olmasın)
 		get_tree().create_timer(BAN_ARM_SEC, true).timeout.connect(_disarm_ban.bind(k, section, i))
 		_select(section, i)
 		return
@@ -984,7 +864,6 @@ func _disarm_ban(k: String, section: String, i: int) -> void:
 		_refresh_detail()
 
 
-## Tek KARIŞTIR bütün bölümleri (üç sekme) birden yeniler (kaydedilenler yerinde kalır); bedel satıcının formülü, sayaç bu pazara ait.
 func reroll() -> void:
 	var cost: int = Market.reroll_cost(shop_rerolls)
 	if GameManager.gold < cost:
@@ -998,7 +877,6 @@ func reroll() -> void:
 	market_changed.emit()
 
 
-## Satırlar (fiyat/engel/ALINDI/kayıt), önizleme (bakiye dahil), karıştırma ve yasak hakkı - her alım/karıştırma/yasak sonrası.
 func refresh() -> void:
 	if mode != "market":
 		return
@@ -1016,8 +894,6 @@ func refresh() -> void:
 	_refresh_detail()
 
 
-## Satır yüzü: zebra / üstünde (açık dolgu + kademe kenarı) / SEÇİLİ (altın kenar) / kayıtlı (madde 433 "B - Yosun Kuyu": yosun iç +
-## yeşil kenar + adın sağında kilit) / yasak kurulu (kırmızı kenar). Solda kademe rengi şerit; alınmışsa fiyat yerine "ALINDI".
 func _fill(section: String, i: int) -> void:
 	var b: Control = _slot_node(section, i)
 	if b == null:
@@ -1049,7 +925,7 @@ func _fill(section: String, i: int) -> void:
 	if _ban_armed == _key(section, i):
 		rim = _k.c("bad")
 	var face: PanelContainer = _k.box(fill, rim, 8, 3, 6)
-	var fsb: StyleBox = face.get_theme_stylebox("panel") ## _k.sb her çağrıda yeni kutu: payı değiştirmek başka satırı etkilemez
+	var fsb: StyleBox = face.get_theme_stylebox("panel")
 	fsb.content_margin_top = ROW_PAD_Y
 	fsb.content_margin_bottom = ROW_PAD_Y
 	face.name = "Face"
@@ -1113,9 +989,6 @@ func _icon(d: Dictionary, s: float, dim: bool = false) -> Control:
 	return _k.icon(d["tex"], s, dim)
 
 
-## Silah sanatı 48 px tuvalin ortasına ince/çapraz çizili: boş kenar kırpılır (AtlasTexture) ve WEAPON_FIT karesine sığan en
-## büyük TAM katla çizilir (2026-10-28 "çok ufak" -> kutuyu dolduruyordu; 2026-11-06 "çok büyük" -> eşyalarla aynı boy). Kademe
-## kontürü / parıltısı YOK (kullanıcı 2026-11-06); kademe önizlemede yazıyla.
 func _weapon_icon(t: Texture2D, box: float, dim: bool) -> Control:
 	var host := Control.new()
 	host.custom_minimum_size = Vector2(box, box)
@@ -1129,8 +1002,6 @@ func _weapon_icon(t: Texture2D, box: float, dim: bool) -> Control:
 	var at := AtlasTexture.new()
 	at.atlas = t
 	at.region = region
-	## Küçük piksel çizimi tam katla büyür; sığmayan büyük doku (madde 402: eski 250 px ikonlar) oranla küçülür + doğrusal
-	## süzgeç (shop_dark_kit.gd icon_tr ile aynı kural).
 	var fit: float = minf(box, WEAPON_FIT)
 	var big: float = maxf(region.size.x, region.size.y)
 	var shrink: bool = big > fit
@@ -1150,7 +1021,6 @@ func _weapon_icon(t: Texture2D, box: float, dim: bool) -> Control:
 	return host
 
 
-## Dokunun dolu piksel dikdörtgeni (önbellekli; satırlar her üstüne gelişte yeniden kurulur).
 static var _region_cache: Dictionary = {}
 func _used_region(t: Texture2D) -> Rect2:
 	var key: String = t.resource_path if t.resource_path != "" else str(t.get_rid().get_id())
@@ -1165,26 +1035,23 @@ func _price_row(e: Dictionary, fs: int, center: bool) -> HBoxContainer:
 	var r: HBoxContainer = _k.h(14)
 	if center:
 		r.alignment = BoxContainer.ALIGNMENT_CENTER
-	if str(e.get("type", "")) == "item": ## altın yalnız eşyada
+	if str(e.get("type", "")) == "item":
 		var full: int = Market.full_price(e)
 		if full > 0:
 			r.add_child(_k.strike_lbl(str(full), mini(fs, 32), _k.c("dim")))
 		var cost: int = Market.price(e)
 		r.add_child(_k.amt(cost, fs, _k.c("bad") if GameManager.gold < cost else _k.c("price")))
 		return r
-	## silah / mana kalkanı ve geliştirmeleri: yalnız parçacık
 	var sh: int = Market.shards(e)
 	r.add_child(_k.amt(sh, fs, _k.c("bad") if GameManager.weapon_shards < sh else DarkKit.SHARD_TEXT, "shard"))
 	return r
 
 
-## ---------------------------------------------------------------- önizleme
-## [simge kuyusu 144 | tür satırı + ad 48 + fiyat 48 | KAYDET / YASAKLA] + açıklama kuyusu + (TARİF | ŞUNA DÖNÜŞÜR) + [ELİNDE ... SATIN AL].
 func _refresh_detail() -> void:
 	if _detail == null:
 		return
-	_close_item_popup() ## önizleme yeniden kurulurken simgeler gider; açık pencere de kapanır
-	_detail.add_theme_constant_override("separation", DETAIL_SEP) ## _fit_recipe daraltmış olabilir
+	_close_item_popup()
+	_detail.add_theme_constant_override("separation", DETAIL_SEP)
 	for c in _detail.get_children():
 		_detail.remove_child(c)
 		c.queue_free()
@@ -1192,13 +1059,12 @@ func _refresh_detail() -> void:
 	var i: int = int(_focus[1]) if _focus.size() == 2 else 0
 	var e: Dictionary = _offer(section, i)
 	if e.is_empty():
-		## sekmeler varken yalnız açık sekmeden (önizleme gizli sekmedekini göstermesin, madde 877)
 		for s: String in ([_tab] if _tab != "" else Market.SECTIONS):
 			if not (offers.get(s, []) as Array).is_empty():
 				section = s
 				i = 0
 				e = _offer(s, 0)
-				_focus = [s, 0] ## SATIN AL önizlemede görüneni alsın
+				_focus = [s, 0]
 				break
 	if e.is_empty():
 		var msg: String = "Bu bölümde şu an seçenek yok." if _tab != "" else "Pazarda alınabilecek bir şey kalmadı."
@@ -1207,7 +1073,6 @@ func _refresh_detail() -> void:
 	var d: Dictionary = Market.describe(e, _player)
 	var saved: bool = Market.is_saved(e)
 	var sold: bool = bool(e.get("sold", false))
-	## baş
 	var head: HBoxContainer = _k.h(20)
 	head.name = "DetailHead"
 	var well: PanelContainer = _k.box(HudTheme.SAVED_FILL if saved else _k.c("inset"),
@@ -1232,8 +1097,6 @@ func _refresh_detail() -> void:
 	tools.add_child(_ban_button(section, i, sold))
 	head.add_child(tools)
 	_detail.add_child(head)
-	## açıklama kuyusu: başlığın hemen altında, yazıya göre sıkı, satırlar ÜSTTEN hizalı (madde 494; kullanıcı 2026-11-08: ortalanmış hâli
-	## beğenilmedi, "üstten hizalı daha iyi"); boşluk kuyunun altında kalır. Yazı hep DESC_FS (32; madde 518).
 	var lines: Array = d["lines"]
 	if not lines.is_empty():
 		var dw: PanelContainer = _k.box(HudTheme.WIN_INSET, Color(0, 0, 0, 0), DESC_PAD, 0, 12)
@@ -1254,8 +1117,7 @@ func _refresh_detail() -> void:
 			_detail.add_child(_status_line(DarkKit.G_DIAMOND, HudTheme.ACCENT_SOFT,
 				tr("Kayıtlı %s için alt parça: almanı öneririm") % tr(Items.item_name(want))))
 		_add_recipe(str(e["key"]))
-	_detail.add_child(_k.sp(0, 0, false, true)) ## kalan boşluk altta: ELİNDE / SATIN AL satırını aşağıda tutar
-	## alt: ELİNDE (bakiye) + SATIN AL / GELİŞTİR (alınamıyorsa düğme nedeni yazar ve kapalı; madde 433 ek 3: alma YALNIZ bu düğmeyle)
+	_detail.add_child(_k.sp(0, 0, false, true))
 	var foot: HBoxContainer = _k.h(18)
 	foot.name = "DetailFoot"
 	var have: HBoxContainer = _k.h(12)
@@ -1286,8 +1148,6 @@ func _refresh_detail() -> void:
 	UISound.connect_all_buttons(_detail)
 
 
-## Tür satırı (32): eşyada heybe + tür (SİLAH / EŞYA / MANA KALKANI; nadirlik yazısı YOK, o kuyunun kenarında) + silahta "Silah yuvası
-## n/m"; geliştirmede çekiç + silah adı + kademe ("III » IV").
 func _kind_row(e: Dictionary, d: Dictionary) -> HBoxContainer:
 	var r: HBoxContainer = _k.h(12)
 	r.name = "KindRow"
@@ -1311,8 +1171,6 @@ func _kind_row(e: Dictionary, d: Dictionary) -> HBoxContainer:
 	return r
 
 
-## Yazılı KAYDET düğmesi (madde 472; eskiden satırın köşesinde simge). Kayıtlıyken yeşil "KAYITLI" (basınca kayıt kalkar).
-## Düğmeler kendi basışlarında önizlemeyle yeniden kurulduğu için ERTELENMİŞ bağlanır.
 func _save_button(section: String, i: int, saved: bool, sold: bool) -> Button:
 	var r: HBoxContainer = _k.h(10)
 	var g: Control = _k.glyph(DarkKit.G_LOCK, _k.c("accent_text") if saved else HudTheme.SAVED, 3)
@@ -1321,7 +1179,7 @@ func _save_button(section: String, i: int, saved: bool, sold: bool) -> Button:
 	r.add_child(_k.lbl("KAYITLI" if saved else "KAYDET", 32, _k.c("accent_text") if saved else _k.c("text")))
 	var b: Button = _k.row_btn(r, "ghost", TOOL_H, TOOL_W)
 	b.name = "SaveButton"
-	if saved: ## kayıtlıyken yeşil (altın "primary" değil; madde 433)
+	if saved:
 		b.add_theme_stylebox_override("normal", _k.sb(HudTheme.SAVED_BTN, HudTheme.SAVED_BTN_EDGE, 3, 6, 10.0))
 		b.add_theme_stylebox_override("hover", _k.sb(HudTheme.SAVED_BTN.lightened(0.1), HudTheme.SAVED_BTN_EDGE, 3, 6, 10.0))
 		b.add_theme_stylebox_override("pressed", _k.sb(HudTheme.SAVED_BTN.darkened(0.12), HudTheme.SAVED_BTN_EDGE, 3, 6, 10.0))
@@ -1331,7 +1189,6 @@ func _save_button(section: String, i: int, saved: bool, sold: bool) -> Button:
 	return b
 
 
-## Yazılı YASAKLA düğmesi: ilk basış kurar (kırmızı "TEKRAR BAS"), ikinci basış yasaklar; hak bitince kapalı.
 func _ban_button(section: String, i: int, sold: bool) -> Button:
 	var armed: bool = _ban_armed == _key(section, i)
 	var r: HBoxContainer = _k.h(10)
@@ -1350,11 +1207,6 @@ func _ban_button(section: String, i: int, sold: bool) -> Button:
 	return b
 
 
-## TARİF (alt eşyalar; sendekiler "SENDE", alt parçaları ipucunda) + ŞUNA DÖNÜŞÜR (bu eşyanın girdiği tarifler) - seyyar satıcının
-## ağacı (scripts/recipe_tree.gd). İkisi de varsa yan yana (önizleme dikeyde sığsın).
-## Önizleme pencereye sığmıyorsa (uzun dillerde 2 satırlık ad + 3 satırlık pasif; İngilizcede Kan Kapanı 754 > 688) yalnız TARİF /
-## ŞUNA DÖNÜŞÜR satırı kalan yüksekliğe göre küçük boyla (ağaç 64 / 56, simgeler 56) yeniden kurulur; sığıyorsa hiçbir şey değişmez.
-## Ölçüm aynı karede: sarılan yazıların genişliği yerleşimden önce 0 olduğu için (ad 2 satır sayılıyordu) son genişlikleri burada verilir.
 func _fit_recipe(key: String, nm: Label, head: Control) -> void:
 	var row: Control = _detail.get_node_or_null("RecipeRow") as Control
 	if row == null:
@@ -1378,7 +1230,6 @@ func _fit_recipe(key: String, nm: Label, head: Control) -> void:
 	_add_recipe(key, max_h)
 	var nr: Node = _detail.get_child(_detail.get_child_count() - 1)
 	_detail.move_child(nr, at)
-	## ağaç en küçük boyunda da sığmıyorsa (Kan Kapanı İngilizce: 18 px) bölümler arası boşluk gerektiği kadar daralır (14 -> en az 6)
 	over = _detail_box.get_combined_minimum_size().y - room
 	if over > 0.0:
 		var gaps: int = maxi(1, _detail.get_child_count() - 1)
@@ -1392,14 +1243,12 @@ func _add_recipe(key: String, max_h: float = INF) -> void:
 		return
 	var row: HBoxContainer = _k.h(24)
 	row.name = "RecipeRow"
-	var recipe_w: float = 0.0 ## TARİF sütununun genişliği / ağaç boyu: ŞUNA DÖNÜŞÜR kalan yere ve aynı yüksekliğe sığar
-	var head_h: float = 32.0 + 6.0 ## "TARİF" / "ŞUNA DÖNÜŞÜR" başlığı + aralık
+	var recipe_w: float = 0.0
+	var head_h: float = 32.0 + 6.0
 	var recipe_h: float = minf(UPS_AREA_H, max_h - head_h)
 	if has_recipe:
 		var rv: VBoxContainer = _k.v(6)
 		rv.add_child(_k.lbl("TARİF", 32, HudTheme.ACCENT_SOFT))
-		## Yalnız DOĞRUDAN alt eşyalar, kök yok (eşya başlıkta): tam ağaç efsanevide 9 yaprağı 32 px'e küçültüp okunmaz yapıyordu (kullanıcı
-		## 2026-11-07: "çok zor okunuyor, ufacıklar").
 		var area: Vector2 = RECIPE_AREA if ups.is_empty() else Vector2(RECIPE_SIDE_W, RECIPE_AREA.y)
 		area.y = minf(area.y, max_h - head_h)
 		var tv: Control = RecipeTree.fit_row(_k, RecipeTree.data(key, RecipeTree.owned_pool(), false, true, RECIPE_LEVELS), area,
@@ -1421,7 +1270,6 @@ func _add_recipe(key: String, max_h: float = INF) -> void:
 		flow.custom_minimum_size.x = ups_w
 		flow.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		var chip_s: float = _ups_size(ups.size(), ups_w, recipe_h)
-		## akışın yüksekliği açıkça: HFlowContainer yerleşimden önce 0 bildirir, _fit_recipe aynı karede ölçer
 		var per_row: int = maxi(1, int(floorf((ups_w + UPS_GAP) / (chip_s + UPS_GAP))))
 		var n_rows: int = ceili(float(ups.size()) / float(per_row))
 		flow.custom_minimum_size.y = n_rows * chip_s + (n_rows - 1) * UPS_GAP
@@ -1432,9 +1280,6 @@ func _add_recipe(key: String, max_h: float = INF) -> void:
 	_detail.add_child(row)
 
 
-## ---------------------------------------------------------------- eşya penceresi (madde 494)
-## ŞUNA DÖNÜŞÜR simgesi: tıklanınca eşyanın ne olduğunu ayrı pencerede gösterir (yetenek ipucu gibi, ama pazarın ahşap çerçevesinde).
-## Görünmez düz Button (el imleci + tık sesi + klavye/kumanda) + üstünde yuva; üstüne gelince / pencere açıkken seçim halkası yanar.
 func _item_chip(key: String, s: float) -> Button:
 	var b := Button.new()
 	b.name = "Chip_%s" % key
@@ -1453,7 +1298,6 @@ func _item_chip(key: String, s: float) -> Button:
 	return b
 
 
-## Seçim halkası: fare üstünde / odakta / penceresi açıkken yanık.
 func _chip_ring(b: Button) -> void:
 	if not is_instance_valid(b) or b.get_child_count() == 0:
 		return
@@ -1469,8 +1313,6 @@ func _toggle_item_popup(key: String, chip: Button) -> void:
 		_open_item_popup(key, chip)
 
 
-## Pencere: dış çerçeve pazarla aynı ahşap (RIM + OUTLINE), iç panel RIM_LO; [simge | tür + ad 48 + fiyat] + açıklama kuyusu + TARİF.
-## Boyu içerikten çıkar; yerleşince (resized) simgenin üstüne (yer yoksa altına) basamaklı uçla oturtulur.
 func _open_item_popup(key: String, chip: Button) -> void:
 	_close_item_popup()
 	var e: Dictionary = {"type": "item", "key": key}
@@ -1478,13 +1320,12 @@ func _open_item_popup(key: String, chip: Button) -> void:
 	var inner_w: float = POP_W - 2.0 * FRAME_RIM_PAD - 2.0 * POP_WIN_PAD
 	var rb: PanelContainer = _k.box(HudTheme.RIM, HudTheme.OUTLINE, FRAME_RIM_PAD, 4, 6)
 	rb.name = "ItemPopup"
-	rb.mouse_filter = Control.MOUSE_FILTER_STOP ## içine tık altındaki pencereye geçmesin
+	rb.mouse_filter = Control.MOUSE_FILTER_STOP
 	rb.custom_minimum_size.x = POP_W
 	var win: PanelContainer = _k.box(_k.c("panel"), HudTheme.RIM_LO, POP_WIN_PAD, 3, 4)
 	rb.add_child(win)
 	var col: VBoxContainer = _k.v(12)
 	win.add_child(col)
-	## baş: kademe kenarlı simge kuyusu | tür + ad + fiyat
 	var head: HBoxContainer = _k.h(16)
 	var well: PanelContainer = _k.box(_k.c("inset"), Color(Color(d["tag_col"]), 0.75), 10, 3, 6)
 	well.name = "PopupWell"
@@ -1500,7 +1341,6 @@ func _open_item_popup(key: String, chip: Button) -> void:
 	tv.add_child(_price_row(e, POP_FS, false))
 	head.add_child(tv)
 	col.add_child(head)
-	## açıklama: stat satırları + pasif
 	var lines: Array = d["lines"]
 	if not lines.is_empty():
 		var dw: PanelContainer = _k.box(HudTheme.WIN_INSET, Color(0, 0, 0, 0), 14, 0, 10)
@@ -1511,7 +1351,6 @@ func _open_item_popup(key: String, chip: Button) -> void:
 			dv.add_child(_desc_line(str(lines[n]), str(icons[n]) if n < icons.size() else "", POP_FS, inner_w - 28.0))
 		dw.add_child(dv)
 		col.add_child(dw)
-	## tarif: neden yapıldığı (doğrudan alt eşyalar, pazardaki TARİF ile aynı ağaç)
 	if not (Items.recipe(key) as Array).is_empty():
 		col.add_child(_k.lbl("TARİF", POP_FS, HudTheme.ACCENT_SOFT))
 		var rt: Control = RecipeTree.fit_row(_k, RecipeTree.data(key, RecipeTree.owned_pool(), false, true, RECIPE_LEVELS),
@@ -1519,16 +1358,14 @@ func _open_item_popup(key: String, chip: Button) -> void:
 		rt.name = "PopupRecipe"
 		col.add_child(rt)
 	rb.draw.connect(_draw_popup_notch.bind(rb))
-	## Çerçeve ağaca girerken etiketler henüz genişliğini bilmez, asgari boy şişkin çıkar ve boy ona yapışır -> asgari boy değişince
-	## boy asgariye çekilir; sonra yerleşim.
 	rb.minimum_size_changed.connect(rb.reset_size)
 	rb.resized.connect(_place_item_popup)
 	_pop = rb
 	_pop_owner = chip
 	_pop_key = key
 	chip.set_meta("tip", chip.tooltip_text)
-	chip.tooltip_text = "" ## pencere açıkken ad/fiyat ipucu üstüne binmesin
-	add_child(rb) ## en son çocuk = en üstte
+	chip.tooltip_text = ""
+	add_child(rb)
 	_chip_ring(chip)
 	UiAnim.reveal(rb, 0.2, 0.12)
 
@@ -1548,9 +1385,6 @@ func _close_item_popup() -> void:
 		_chip_ring(owner_chip)
 
 
-## Pencereyi simgenin ÜSTÜNE ortalar; yer yoksa ALTINA, o da yoksa SOLUNA, sonra SAĞINA (simgeler artık 104 px ve satır önizlemenin
-## ortalarında - 525 px'lik pencere ne üstte ne altta sığabiliyordu); ekrana sığdırır, uç simgeye bakar. Konumlar görünümün 1920x1080 yerelinde.
-## meta "notch" = [uç kenarı boyunca simge ortası, pencerenin simgeye göre yeri ("above" | "below" | "left" | "right")].
 func _place_item_popup() -> void:
 	if not is_instance_valid(_pop) or not is_instance_valid(_pop_owner) or _pop.size.x < 1.0:
 		return
@@ -1573,7 +1407,7 @@ func _place_item_popup() -> void:
 		side = "right"
 		pos = Vector2(chip_r.end.x + POP_GAP, cy - sz.y * 0.5)
 	else:
-		pos = Vector2(cx - sz.x * 0.5, lo) ## hiçbiri sığmıyor (olmamalı): tepeye yaslan
+		pos = Vector2(cx - sz.x * 0.5, lo)
 	pos.x = clampf(pos.x, lo, maxf(lo, 1920.0 - sz.x - lo))
 	pos.y = clampf(pos.y, lo, maxf(lo, 1080.0 - sz.y - lo))
 	pos = pos.round()
@@ -1583,9 +1417,6 @@ func _place_item_popup() -> void:
 	_pop.queue_redraw()
 
 
-## Basamaklı uç (yetenek ipucuyla aynı 3 px piksel dili): dolgu çerçevenin ahşabı (RIM), 1 piksellik OUTLINE kenar. d = çerçeve kenarından
-## dışa uzaklık; satır 0 çerçevenin 4 px'lik dış hattını açar (ağız), sonraki satırlar daralıp tek pikselde biter. Uç, pencerenin simgeye
-## bakan kenarında: üstteki pencerenin alt kenarında aşağı, soldaki pencerenin sağ kenarında sağa...
 func _draw_popup_notch(pop: Control) -> void:
 	if not pop.has_meta("notch"):
 		return
@@ -1594,15 +1425,14 @@ func _draw_popup_notch(pop: Control) -> void:
 	var vertical: bool = side == "above" or side == "below"
 	var edge_len: float = pop.size.x if vertical else pop.size.y
 	var c: float = clampf(float(nm[0]), NOTCH_PX * 8.0, edge_len - NOTCH_PX * 8.0)
-	var outward: float = 1.0 if (side == "above" or side == "left") else -1.0 ## d artarken eksende yön (alt / sağ kenar +, üst / sol -)
+	var outward: float = 1.0 if (side == "above" or side == "left") else -1.0
 	var base: float = pop.size.y if side == "above" else (pop.size.x if side == "left" else 0.0)
 	var a0: float = roundf(c - NOTCH_PX * 0.5)
-	## satır: [d başı, d sonu, dolgu yarı genişliği (hücre), dış hat hücresi (-1 yok)]
 	var rows: Array = [[-4.0, 0.0, 3, -1], [0.0, 3.0, 2, 3], [3.0, 6.0, 1, 2], [6.0, 9.0, 0, 1], [9.0, 12.0, -1, 0]]
 	for r: Array in rows:
 		var d0: float = float(r[0])
 		var d1: float = float(r[1])
-		var o0: float = base + d0 if outward > 0.0 else base - d1 ## kenara dik eksendeki başlangıç
+		var o0: float = base + d0 if outward > 0.0 else base - d1
 		var ext: float = d1 - d0
 		var half: int = int(r[2])
 		if half >= 0:
@@ -1614,13 +1444,10 @@ func _draw_popup_notch(pop: Control) -> void:
 				_notch_rect(pop, vertical, a0 + o * NOTCH_PX, NOTCH_PX, o0, ext, HudTheme.OUTLINE)
 
 
-## a = kenar boyunca başlangıç/uzunluk, o = kenara dik başlangıç/kalınlık; dikey uçta (üst/alt kenar) x = a, yatay uçta x = o.
 func _notch_rect(pop: Control, vertical: bool, a: float, a_len: float, o: float, o_len: float, col: Color) -> void:
 	pop.draw_rect(Rect2(a, o, a_len, o_len) if vertical else Rect2(o, a, o_len, a_len), col)
 
 
-## Pencerenin dışına tık / Esc kapatır. Penceredeki tık ve açan simgenin kendi tıkı (aç/kapa) burada kapatmaz.
-## Kumandada LB / RB sekme değiştirir (madde 877; sekmeler odak almaz).
 func _input(event: InputEvent) -> void:
 	var jb := event as InputEventJoypadButton
 	if jb != null and jb.pressed and mode == "market" and _tab != "" and is_visible_in_tree() \
@@ -1641,18 +1468,16 @@ func _input(event: InputEvent) -> void:
 		return
 	var key := event as InputEventKey
 	var pad_back: bool = event is InputEventJoypadButton and event.pressed and (event as InputEventJoypadButton).button_index == JOY_BUTTON_B
-	if (key != null and key.pressed and not key.echo and key.keycode == KEY_ESCAPE) or pad_back: ## B (kumanda) de kapatır - denetim 547
+	if (key != null and key.pressed and not key.echo and key.keycode == KEY_ESCAPE) or pad_back:
 		_close_item_popup()
 		get_viewport().set_input_as_handled()
 		GameManager.mark_ui_cancel_consumed()
 
 
-## Denetimin ekran koordinatındaki dikdörtgeni (görünüm ölçeklense bile boyut dahil).
 static func _grect(c: Control) -> Rect2:
 	return c.get_global_transform() * Rect2(Vector2.ZERO, c.size)
 
 
-## ŞUNA DÖNÜŞÜR yuva boyu: n simge w genişliğe sarılırken toplam yüksekliği h'yi aşmayan EN BÜYÜK boy; hiçbiri sığmazsa en küçük.
 func _ups_size(n: int, w: float, h: float) -> float:
 	for s: float in UPS_SIZES:
 		var per_row: int = maxi(1, int(floorf((w + UPS_GAP) / (s + UPS_GAP))))

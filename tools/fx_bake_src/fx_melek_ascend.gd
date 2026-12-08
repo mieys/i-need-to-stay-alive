@@ -9,7 +9,7 @@ extends Node2D
 ## Karakterin (Player) ya da diğer istemcideki kuklanın (RemotePlayer) ÇOCUĞU olarak doğar (player.gd _play_and_broadcast_skill_fx).
 ## Hareket kilidi player.gd'de (_melek_ascending) - bu dosya sadece görsel.
 
-const PixelDraw := preload("res://scripts/pixel_draw.gd")
+const PxCells := preload("res://tools/fx_bake_src/px_cells.gd")
 
 ## player.gd MELEK_R_ASCEND_TIME / SKILL3_TIMING[32]["duration"] bunu okur (tek kaynak).
 const LIFE := 2.0
@@ -121,29 +121,24 @@ func _draw() -> void:
 	if env <= 0.0:
 		return
 	var base: Vector2 = _wing_root()
-	var flick: int = int(_t * 12.0)
-	## Gövde çevresinde dither altın ışıma
-	PixelDraw.disc_dither(self, base + Vector2(0, 10), 34.0 * env, Color(GOLD.r, GOLD.g, GOLD.b, 0.45), flick, 2)
+	PxCells.glow(self, base + Vector2(0, 10), 44.0 * env, Color(GOLD, 0.34 * env))
 	## Kanatlar: açılma (env, yumuşak) + çırpma (yavaş, ~1.3 vuruş/sn)
 	var open: float = env * env * (3.0 - 2.0 * env)
 	var flap: float = sin(_t * 8.0)
+	var cells := {}
 	for side in [-1.0, 1.0]:
-		_draw_wing(base, side, open, flap, env)
-	## Kanat uçlarından dökülen parıltılar
-	var texel: float = PixelDraw.TEXEL
+		_draw_wing(cells, base, side, open, flap)
+	PxCells.flush(self, cells, env)
 	for s in _sparkles:
 		var k: float = float(s[1]) / float(s[2])
-		var col: Color = WHITE_GOLD if k < 0.5 else GOLD
-		col.a = env
-		PixelDraw.px(self, s[0], 1, col)
-		if k > 0.15 and k < 0.75:
-			for o in [Vector2(2, 0), Vector2(-2, 0), Vector2(0, 2), Vector2(0, -2)]:
-				PixelDraw.px(self, s[0] + o * texel, 1, col)
+		var spark := {}
+		PxCells.plus(spark, s[0], WHITE_GOLD if k < 0.5 else GOLD)
+		PxCells.flush(self, spark, env * clampf(minf(k / 0.2, (1.0 - k) / 0.4), 0.0, 1.0))
 
 
 ## Tek kanat: omuzdan bileğe uzanan kemik + kemik boyunca dizilmiş FEATHERS tüy (içtekiler aşağı, dıştakiler dışa-yukarı).
 ## Önce tüm tüylerin koyu altın kenarı, sonra açık dolgu, sonra beyaz öz - tüyler birbirine kaynayıp tek kanat siluetine döner.
-func _draw_wing(base: Vector2, side: float, open: float, flap: float, env: float) -> void:
+func _draw_wing(cells: Dictionary, base: Vector2, side: float, open: float, flap: float) -> void:
 	var root: Vector2 = base + Vector2(side * 3.0, 0)
 	var wrist: Vector2 = root + Vector2(side * 22.0, -18.0 - flap * 4.0) * open
 	var tips: Array = []
@@ -157,20 +152,20 @@ func _draw_wing(base: Vector2, side: float, open: float, flap: float, env: float
 		var length: float = lerpf(18.0, 32.0, k) * open
 		roots.append(r)
 		tips.append(r + dir * length)
-	var a: float = env
+	var a: float = 1.0
 	var outline := Color(GOLD_DEEP.r, GOLD_DEEP.g, GOLD_DEEP.b, a)
 	var fill := Color(WHITE_GOLD.r, WHITE_GOLD.g, WHITE_GOLD.b, a)
 	var core := Color(1.0, 1.0, 1.0, a)
 	var tip_col := Color(GOLD_LIGHT.r, GOLD_LIGHT.g, GOLD_LIGHT.b, a)
-	PixelDraw.line(self, root, wrist, outline, 4)
+	PxCells.line(cells, root, wrist, outline, 4)
 	for i in range(FEATHERS):
-		PixelDraw.line(self, roots[i], tips[i], outline, 4)
-	PixelDraw.line(self, root, wrist, Color(GOLD.r, GOLD.g, GOLD.b, a), 2)
+		PxCells.line(cells, roots[i], tips[i], outline, 4)
+	PxCells.line(cells, root, wrist, Color(GOLD.r, GOLD.g, GOLD.b, a), 2)
 	for i in range(FEATHERS):
-		PixelDraw.line(self, roots[i], tips[i], fill, 2)
+		PxCells.line(cells, roots[i], tips[i], fill, 2)
 	for i in range(FEATHERS):
 		var tip: Vector2 = tips[i]
-		PixelDraw.line(self, roots[i], (roots[i] as Vector2).lerp(tip, 0.6), core, 1)
+		PxCells.line(cells, roots[i], (roots[i] as Vector2).lerp(tip, 0.6), core, 1)
 		## Parıldayan uç: sırayla yanıp sönen beyaz-altın piksel
 		var glint: bool = (i + int(_t * 10.0)) % 4 == 0
-		PixelDraw.px(self, tip, 2, core if glint else tip_col)
+		PxCells.dot(cells, tip, 2, core if glint else tip_col)

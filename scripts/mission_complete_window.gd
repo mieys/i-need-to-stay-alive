@@ -1,20 +1,11 @@
 extends CanvasLayer
 
-## "Görev Tamamlandı" penceresi (kullanıcı isteği 2026-10-02: "görev tamamlanınca da görev tamamlandı penceresi
-## açılmasını ve o pencereden aynı şekilde para paneline gitmesini istiyorum"). main.gd _on_world_event_completed başarıda
-## açar (eskiden yalnız sağ üstte bir bildirim yazısı vardı). Görev altını world_event_manager.gd / NetworkManager.
-## grant_reward_gold tarafından GoldRewardFx.hold(&"mission") ile zaten eklendi ve bekletiliyor: pencere belirince altın
-## satırındaki külçeden release edilir, paralar sol üstteki altın paneline uçar (gold_reward_fx.gd). Bu oyuncu görev
-## bölgesinde değildiyse altın satırı çıkmaz. Oyunu durdurmaz, tıklamaları yutmaz, kendi kendine kapanır.
-
-## 2026-10-18 (madde 264): görünüş "A Ahşap Levha" - HUD levhası + altın kumaş kurdele + ödül kuyuları (game_notice.gd complete);
-## eski bej PanelContainer + etiketler kalktı. Paralar altın kuyusunun merkezinden uçar.
 
 const UiAnim := preload("res://scripts/ui_anim.gd")
 const GoldRewardFx := preload("res://scripts/gold_reward_fx.gd")
 const GameNotice := preload("res://scripts/game_notice.gd")
 
-const LAYER := 40 ## altın uçuş katmanının (41) hemen altı - paralar pencerenin üstünden çıkar
+const LAYER := 40
 const TOP := 128.0
 const STACK_GAP := 12.0
 const POP_TIME := 0.25
@@ -29,11 +20,10 @@ var _panel: Control = null
 var _gold: int = 0
 var _t: float = 0.0
 var _released: bool = false
-var _compact: bool = false ## madde 404: küçük levha (Main'in sağ sütununda)
+var _compact: bool = false
 const COMPACT_HOLD := 3.0
 
 
-## Pencereyi açar. Başlıktan önce çağıran (main.gd) etiketi verir.
 static func open(parent: Node, label: String) -> void:
 	if parent == null:
 		return
@@ -42,7 +32,7 @@ static func open(parent: Node, label: String) -> void:
 	parent.add_child(w)
 
 
-const UiHideScript := preload("res://scripts/ui_hide.gd") ## F3 arayüzü gizle (madde 612): Görev Tamamlandı levhası da gizlenir
+const UiHideScript := preload("res://scripts/ui_hide.gd")
 
 
 func _ready() -> void:
@@ -57,8 +47,6 @@ func _ready() -> void:
 	UiAnim.window_in(self)
 
 
-## Madde 404 (bildirimler "çok dikkat çekiyor"): küçük levhada pencere yok - tek satırlık levha (✓ <görev> TAMAMLANDI + altın +
-## parçacık) Main'in sağ sütun bildirimlerine katılır (yığma/solma orada, katman 40); bu düğüm yalnız altını zamanında bırakır.
 func _build_compact() -> bool:
 	var main: Node = get_parent()
 	if not GameNotice.compact or main == null or not main.has_method("_present_notice"):
@@ -72,12 +60,10 @@ func _build_compact() -> bool:
 
 func _exit_tree() -> void:
 	_open.erase(self)
-	## Kapanırken hâlâ bırakılmamış altın varsa (çok kısa ömür) bekletilmesin.
 	if not _released and _gold > 0:
 		_release_gold()
 
 
-## Paralar altın kuyusunun ekran merkezinden altın paneline uçar.
 func _release_gold() -> void:
 	if not is_instance_valid(_panel):
 		return
@@ -88,11 +74,9 @@ func _release_gold() -> void:
 
 
 func _build() -> void:
-	## 2026-10-10: görev ödülü elit sandık yerine silah parçacığı (bkz. world_event_manager.gd MISSION_SHARD_REWARD).
 	var shards: int = int((load("res://scripts/world_event_manager.gd") as GDScript).get_script_constant_map().get("MISSION_SHARD_REWARD", 5))
 	_panel = GameNotice.complete(mission_label, _gold, shards, HOLD_TIME)
 	add_child(_panel)
-	## Boyut içerikten - ekranın üst ortasına, açık başka bir pencere varsa onun altına.
 	var view: Vector2 = get_viewport().get_visible_rect().size
 	var y: float = TOP
 	for w in _open:
@@ -115,10 +99,10 @@ func _process(delta: float) -> void:
 				_released = true
 				if _gold > 0:
 					_release_gold()
-			queue_free() ## levhanın kendisi Main'in bildirim katmanında, onunla söner
+			queue_free()
 		return
 	var pop: float = clampf(_t / POP_TIME, 0.0, 1.0)
-	var back: float = 1.0 + 2.70158 * pow(pop - 1.0, 3.0) + 1.70158 * pow(pop - 1.0, 2.0) ## easeOutBack
+	var back: float = 1.0 + 2.70158 * pow(pop - 1.0, 3.0) + 1.70158 * pow(pop - 1.0, 2.0)
 	_panel.scale = Vector2.ONE * lerpf(0.85, 1.0, back)
 	_panel.modulate.a = pop
 	if not _released and _t >= RELEASE_AT:

@@ -1,17 +1,5 @@
 extends CharacterBody2D
 
-## VURULABİLEN GÖREV HEDEFİ (madde 496, 2026-11-08): Yuvaları Kapat'ın yuvaları, Ritüeli Boz'un kristalleri, Kaçan Hazine'nin altın slime'ı.
-## "Kopyanı Öldür" kopyasının (mission_player_copy.gd) hedef sözleşmesi aynen: "enemies" + "mission_copies" grubu (C++'ta kayıtlı olmayan
-## vurulabilir hedef - EnemyQuery.candidates / silah en yakın hedef / sis / yaratık gövde itişi / derinlik / minimap aynı yoldan görür; ayrıca
-## weapon_target_priority.gd: menzildeki görev hedefine silahlar odaklanır), yaratıkla AYNI take_damage / apply_* imzaları (silah özellikleri,
-## yetenekler, eşyalar hiçbir şey bilmeden vurur), collision_layer 4.
-## AĞ: SADECE host simüle eder (can/kalkan/ölüm, hareket eden hedefte hareket). İstemcide aynı sınıf kozmetik kurulur (simulated = false):
-##  - istemcinin vuruşu host'a gider (request_world_event_target_damage), vuran tarafın işleri (hasar sayısı, maç istatistiği, balans, can çalma)
-##    vuranın makinesinde yapılır - kopyayla aynı;
-##  - host durum yayını (broadcast_world_event_target_state, güvenilmez): değişince en sık STATE_INTERVAL'da bir + her STATE_HEARTBEAT'te bir
-##    (kayıp paketler/geri katılan için), hareket edende sürekli; ölüm ayrı GÜVENİLİR yayın (broadcast_world_event_target_dead).
-## Ölüm/yok olma görseli `_on_death_fx` iki yerde de (host + istemci) çağrılır (CLAUDE.md "iki yer" kuralı).
-## Alt sınıflar: `_build_visual()` (görsel), `_host_tick(delta)` (host'ta kare işi; hareket), `_on_death_fx()`, `_body_radius`, `bar_offset`.
 
 signal died(target: Node)
 
@@ -24,7 +12,6 @@ const STATE_HEARTBEAT := 1.0
 const ELEMENT_DOT_TICK := 1.0
 const BLEED_FOREVER := 9999.0
 const DMG_MAX_LIVE := 5
-## Kalkanın bir isabetten emdiği pay (kopya / ağaç ile aynı kural): %80 kalkana, %20 doğrudan cana.
 const SHIELD_ABSORB_RATIO := 0.8
 const NET_SMOOTHING := 12.0
 const NET_SNAP_DISTANCE := 200.0
@@ -32,37 +19,36 @@ const NET_SNAP_DISTANCE := 200.0
 var mission_id: int = 0
 var target_index: int = 0
 var is_dead: bool = false
-var is_boss: bool = false ## silah özellikleri "boss değilse it/sersemlet" kuralına bakar (sabit hedefi itmek zaten bir şey yapmaz)
+var is_boss: bool = false
 var health: float = 100.0
 var max_health: float = 100.0
 var shield: float = 0.0
 var max_shield: float = 0.0
-var damage_bonus: float = 0.0 ## kopyayla aynı alan (okuyan kod varsa)
-var block_radius: float = 0.0 ## > 0: "move_blockers" sözleşmesi (player.gd _block_movement_into_blockers) - oyuncu içinden geçemez
+var damage_bonus: float = 0.0
+var block_radius: float = 0.0
 var bar_offset: float = -30.0
 var dmg_spawn_offset: Vector2 = Vector2(0, -36)
-var _body_radius: float = 16.0 ## enemy_world_bridge.gd _build_extra_bodies okur (yaratıklar içine girmesin)
+var _body_radius: float = 16.0
 var _is_host_simulated: bool = true
 var _overhead_bar: Node2D = null
 var _state_acc: float = 0.0
 var _heartbeat_acc: float = 0.0
 var _state_dirty: bool = true
-var _moving: bool = false ## alt sınıf (hareket eden hedef) true yapar: durum her STATE_INTERVAL'da gider
+var _moving: bool = false
 var _net_pos: Vector2 = Vector2.ZERO
 var _has_net_pos: bool = false
 var _dmg_ids: Array[int] = []
-## Element / durum (kopyanın sade sistemi: yanma / zehir / kanama saniyede bir hasar; sersem / donma / yavaşlama hareket edende işler).
 var _dots: Dictionary = {}
 var _dot_timer: float = ELEMENT_DOT_TICK
 var _stun_until_msec: int = 0
 var _frozen_until_msec: int = 0
+var _refreeze_ready_msec: int = 0
 var _slow_pct: float = 0.0
 var _slow_until_msec: int = 0
-var mark_stacks: int = 0 ## enemy.gd ile aynı ad: element_reactions.gd doğrudan okur
+var mark_stacks: int = 0
 var _mark_until_msec: int = 0
 
 
-## add_child'dan SONRA çağrılır (kopyayla aynı sıra): alt sınıf görseli _ready'de kurar, setup değerleri yazar.
 func setup(mid: int, idx: int, p_max_health: float, p_max_shield: float, simulated: bool) -> void:
 	mission_id = mid
 	target_index = idx
@@ -76,7 +62,7 @@ func setup(mid: int, idx: int, p_max_health: float, p_max_shield: float, simulat
 
 func _ready() -> void:
 	add_to_group("enemies")
-	add_to_group("mission_copies") ## bkz. dosya başı: C++ dışı vurulabilir görev hedefi grubu (adı kopyadan kaldı)
+	add_to_group("mission_copies")
 	add_to_group("mission_targets")
 	collision_layer = 4
 	collision_mask = 0
@@ -99,7 +85,6 @@ func _ready() -> void:
 	NetworkManager.world_event_target_damage_requested.connect(_on_remote_damage)
 
 
-## Alt sınıflar ezer.
 func _build_visual() -> void:
 	pass
 
@@ -162,10 +147,8 @@ func _sync_state(delta: float) -> void:
 			health / maxf(max_health, 1.0), (shield / max_shield) if max_shield > 0.0 else 0.0)
 
 
-## Enemy.gd ile AYNI imza: gerçek oyuncu silahları/yetenekleri bunu çağırır. Vuran tarafın işleri bu makinenin yerel oyuncusu için burada,
-## hasarın kendisi host'ta (_apply_hit); istemcideki kozmetik hedef miktarı host'a iletir.
 func take_damage(amount: float, is_crit: bool = false, _shield_pen_percent: float = 0.0, is_area: bool = false) -> void:
-	var bl_src: String = BalanceLogScript.take_src() ## balans etiketi erken dönüşte de silinsin
+	var bl_src: String = BalanceLogScript.take_src()
 	if is_dead or amount <= 0.0:
 		return
 	_credit_local_dealer(amount, is_crit, is_area, bl_src)
@@ -176,7 +159,6 @@ func take_damage(amount: float, is_crit: bool = false, _shield_pen_percent: floa
 	_apply_hit(amount)
 
 
-## Host'ta başka bir oyuncunun vuruşu (vuranın işleri onun makinesinde yapıldı).
 func take_damage_host(amount: float, _is_crit: bool = false, _shield_pen_percent: float = 0.0, _attacker_id: int = 0) -> void:
 	if _is_host_simulated:
 		_apply_hit(amount)
@@ -198,7 +180,6 @@ func _apply_hit(amount: float) -> void:
 		_die()
 
 
-## Host'ta her isabetten sonra (alt sınıf: Kaçan Hazine altın düşürür).
 func _on_hit_host(_amount: float) -> void:
 	pass
 
@@ -214,8 +195,6 @@ func _die() -> void:
 	queue_free()
 
 
-## Görev bitince ölümsüz kaldırma (başarısızlık / süre): görsel söner, ödül/ölüm sayılmaz. Host çağırırsa istemcilerdeki kopya da söner
-## (görev tamamlandı yayını da main.gd'de görselleri temizler; bu, sönme görselinin iki yerde aynı olması için).
 func vanish() -> void:
 	if is_dead:
 		return
@@ -230,8 +209,6 @@ func _on_vanish_fx() -> void:
 	pass
 
 
-## Yaşayan SIRADAN yaratıkların (boss / minyon / bekçi / görev hedefi değil) ortalama azami canı - görev hedeflerinin canı bunun katı
-## (kademeye ve oyuncu sayısına kendiliğinden uyar; mission_tree.gd _calibrate ile aynı süzgeç). Ölçülecek yaratık yoksa 0.
 static func calibrate_hp(tree: SceneTree) -> float:
 	if tree == null:
 		return 0.0
@@ -254,7 +231,6 @@ static func calibrate_hp(tree: SceneTree) -> float:
 const BURST_FRAMES := preload("res://assets/fx/enchant/crystal_burst_frames.tres")
 
 
-## Ölüm / kırılma patlaması (kristal kırılma halkası, renk alt sınıftan): sahneye bağlı tek seferlik sprite, bitince kendini siler.
 static func spawn_burst(tree: SceneTree, pos: Vector2, tint: Color, scale_k: float = 1.0) -> void:
 	if tree == null or tree.current_scene == null:
 		return
@@ -270,7 +246,6 @@ static func spawn_burst(tree: SceneTree, pos: Vector2, tint: Color, scale_k: flo
 	a.play(&"play")
 
 
-## Sönerek kaybolan kalıntı (çökmüş yuva vb.): hold sn bekler, fade sn'de saydamlaşır.
 static func spawn_fading_sprite(tree: SceneTree, pos: Vector2, tex: Texture2D, hframes: int, frame: int, offset: Vector2, hold: float, fade: float) -> void:
 	if tree == null or tree.current_scene == null or tex == null:
 		return
@@ -298,7 +273,7 @@ func _credit_local_dealer(shown: float, is_crit: bool, is_area: bool, bl_src: St
 			BalanceLogScript.on_hit(bl_src, shown, is_crit)
 		if dealer.has_method("on_dealer_hit"):
 			dealer.on_dealer_hit(shown, is_area)
-	if not UISound.damage_number_allowed(is_crit): ## Ayarlar > Hasar Sayıları (madde 406)
+	if not UISound.damage_number_allowed(is_crit):
 		return
 	var dn = DamageNumbersScript.get_instance(get_tree())
 	if dn == null:
@@ -307,7 +282,6 @@ func _credit_local_dealer(shown: float, is_crit: bool, is_area: bool, bl_src: St
 	dn.spawn_hit(self, global_position + dmg_spawn_offset, int(round(shown)), kind, _dmg_ids, DMG_MAX_LIVE, max_health)
 
 
-## ------------------------------------------------------------------ AĞ
 func _on_remote_damage(mid: int, idx: int, amount: float) -> void:
 	if not _is_host_simulated or mid != mission_id or idx != target_index:
 		return
@@ -338,7 +312,6 @@ func _on_net_dead(mid: int, idx: int, vanished: bool) -> void:
 	queue_free()
 
 
-## ------------------------------------------------------------------ ELEMENT / YARATIK API UYUMU (mission_player_copy.gd ile aynı imzalar)
 func apply_element(kind: String, p: Dictionary) -> void:
 	if is_dead:
 		return
@@ -351,7 +324,11 @@ func apply_element(kind: String, p: Dictionary) -> void:
 		"bleed":
 			_add_dot("bleed", float(p.get("tick", 1.0)), maxi(1, int(p.get("stacks", 1))), maxi(1, int(p.get("cap", 10))), BLEED_FOREVER, now)
 		"freeze":
-			_frozen_until_msec = maxi(_frozen_until_msec, now + int(float(p.get("dur", 1.5)) * 1000.0))
+			var lockout: float = float(p.get("lockout", 0.0))
+			if lockout <= 0.0 or now >= _refreeze_ready_msec:
+				_frozen_until_msec = maxi(_frozen_until_msec, now + int(float(p.get("dur", 1.5)) * 1000.0))
+				if lockout > 0.0:
+					_refreeze_ready_msec = _frozen_until_msec + int(lockout * 1000.0)
 		"stun":
 			_stun_until_msec = maxi(_stun_until_msec, now + int(float(p.get("dur", 0.5)) * 1000.0))
 		"slow":
@@ -504,7 +481,6 @@ func get_mark_damage_mult() -> float:
 	return 1.0 + mark_stacks * Enemy.MARK_PERCENT_PER_STACK
 
 
-## Şaman totemi içindeki hedefe silah vuruşunda yanma (enemy.gd / kopya ile aynı kural).
 func try_shaman_weapon_burn() -> bool:
 	var dealer: Node = get_tree().get_first_node_in_group("player")
 	if not (dealer and "damage_bonus" in dealer and dealer is Node2D):

@@ -109,6 +109,8 @@ func test_hortum_casts_from_e_and_marks_e_active() -> void:
 	p._buyucu_try_activate_variation()
 	assert(p.item_shield_hp < shield0, "E (TEMEL) kalkan bedeli ödendi")
 	assert(p._buyucu_variation_cooldowns[2] > 29.0 and p._buyucu_variation_cooldowns[2] < 31.0, "Hortum 30 sn bekleme")
+	assert(p._buyucu_active_tornadoes.is_empty() and p.is_skill2_active(), "hortumlar elde büyürken de E aktif görünür")
+	p._process_buyucu_cast(1.0)
 	assert(p._buyucu_active_tornadoes.size() == p.BUYUCU_TORNADO_COUNT, "3 hortum çıktı: %d" % p._buyucu_active_tornadoes.size())
 	assert(p.is_skill2_active() and not p.is_skill3_active(), "hortum süresince E aktif, R değil")
 	for t in p._buyucu_active_tornadoes:
@@ -123,6 +125,7 @@ func test_active_look_follows_the_variation_in_the_slot() -> void:
 	var p: Node = _make_player()
 	p._skill_buyucu_switch_variation() ## Set 2: E = Hortum, R = Meteor
 	p._buyucu_try_activate_variation()
+	p._process_buyucu_cast(1.0)
 	assert(p.is_skill2_active(), "Set 2: hortum varken E aktif görünür")
 	p._skill_buyucu_switch_variation() ## Set 1: E = Arcane Lanet
 	assert(not p.is_skill2_active(), "Set 1'e geçince E butonu (Arcane) hortumun aktif görselini taşımaz")

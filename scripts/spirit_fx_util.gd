@@ -1,12 +1,7 @@
 extends RefCounted
 
-## Ruhani yetenek efektlerinin ortak çizim yardımcıları (madde 734; seçilen prototipler madde 730: Can A, Adc B, Tank B,
-## Taktiksel A, Kalkan Bağı A). Efekt kökleri Player/RemotePlayer'ın (0,5 ölçekli) çocuğu olarak scale 2 + ayak noktasına
-## (FEET_LOCAL) konur: kökün yerel birimi = 1 DÜNYA birimi = prototipteki 1 piksel, (0, 0) = ayak. Bu yüzden tüm sayılar
-## prototipteki (x - ayak_x, y - ayak_y) değerleriyle birebir aynı.
-## TİTREŞİM YOK (hafıza no-dither): yumuşaklık yalnız düz alfa bantları (band()).
 
-const FEET_LOCAL := Vector2(0.0, 30.0) ## oyuncu kökünün yerel biriminde ayak teması (gölge sprite'a gömülü, hafıza pixel-style-fx)
+const FEET_LOCAL := Vector2(0.0, 30.0)
 const ROOT_SCALE := Vector2(2.0, 2.0)
 const GHOST_SHADER := preload("res://scenes/fx_ghost_silhouette.gdshader")
 
@@ -64,12 +59,10 @@ static func with_a(c: Color, a: float) -> Color:
 	return Color(c.r, c.g, c.b, a)
 
 
-## Kök (dünya birimi) uzayında 1 piksel = 1x1 dikdörtgen; koordinat piksele oturtulur.
 static func px(ci: CanvasItem, x: float, y: float, col: Color) -> void:
 	ci.draw_rect(Rect2(floorf(x), floorf(y), 1.0, 1.0), col)
 
 
-## 4 uçlu pırıltı (prototip sparkle): kol boyu k; k >= 2'de merkeze bitişik pikseller de çekirdek rengi.
 static func sparkle(ci: CanvasItem, x: float, y: float, k: int, core: Color, arm: Color, a: float = 1.0) -> void:
 	if k <= 0 or a <= 0.004:
 		return
@@ -84,7 +77,6 @@ static func sparkle(ci: CanvasItem, x: float, y: float, k: int, core: Color, arm
 	ci.draw_rect(Rect2(cx, cy, 1, 1), with_a(core, a))
 
 
-## ASCII glif ('#' = piksel), merkezi (cx, cy) - prototip m_glyph ile aynı yerleşim.
 static func glyph(ci: CanvasItem, rows: Array[String], cx: float, cy: float, col: Color) -> void:
 	if col.a <= 0.004:
 		return
@@ -101,7 +93,6 @@ static func glyph(ci: CanvasItem, rows: Array[String], cx: float, cy: float, col
 				ci.draw_rect(Rect2(x0 + x, y0 + y, 1, 1), col)
 
 
-## Dolu elips (piksel merkezleri içerde) satır satır; küçük şekiller için (ışık sütunu ucu).
 static func ellipse(ci: CanvasItem, cx: float, cy: float, rx: float, ry: float, col: Color) -> void:
 	if rx < 0.5 or ry < 0.5 or col.a <= 0.004:
 		return
@@ -116,7 +107,6 @@ static func ellipse(ci: CanvasItem, cx: float, cy: float, rx: float, ry: float, 
 			ci.draw_rect(Rect2(xa, yi, xb - xa + 1, 1), col)
 
 
-## Pişmiş yatay sayfadan bir kareyi (hframes) merkezi (cx, cy) olacak şekilde çizer.
 static func frame(ci: CanvasItem, tex: Texture2D, hframes: int, idx: int, cx: float, cy: float, col: Color) -> void:
 	if tex == null or col.a <= 0.004:
 		return
@@ -126,14 +116,12 @@ static func frame(ci: CanvasItem, tex: Texture2D, hframes: int, idx: int, cx: fl
 	ci.draw_texture_rect_region(tex, Rect2(floorf(cx) - fw * 0.5, floorf(cy) - fh * 0.5, fw, fh), Rect2(fw * idx, 0.0, fw, fh), col)
 
 
-## Ayağa oturtulmuş, dünya birimli efekt kökü kurar (Player/RemotePlayer çocuğu için).
 static func setup_root(n: Node2D) -> void:
 	n.scale = ROOT_SCALE
 	n.position = FEET_LOCAL
 	n.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 
 
-## Kökün üstüne çizilen katman (karakterin ÖNÜ): ayrı Node2D, kendi draw sinyaline bağlı.
 static func front_layer(parent: Node2D, draw_fn: Callable, z: int = 2) -> Node2D:
 	var f := Node2D.new()
 	f.z_index = z
@@ -143,7 +131,6 @@ static func front_layer(parent: Node2D, draw_fn: Callable, z: int = 2) -> Node2D
 	return f
 
 
-## Karakter karesinden düz renkli silüet (hayalet) - renk/alfa = self_modulate.
 static func ghost_material() -> ShaderMaterial:
 	if _ghost_mat == null:
 		_ghost_mat = ShaderMaterial.new()
@@ -151,7 +138,6 @@ static func ghost_material() -> ShaderMaterial:
 	return _ghost_mat
 
 
-## host'un (Player/RemotePlayer) görünen karakter sprite'ı: AnimatedSprite2D "anim" alanı.
 static func host_sprite(host: Node) -> AnimatedSprite2D:
 	if host == null or not is_instance_valid(host):
 		return null
@@ -161,7 +147,6 @@ static func host_sprite(host: Node) -> AnimatedSprite2D:
 	return null
 
 
-## Sprite'ın şu anki karesinin silüet kopyası (dünyada; konum/ölçek/yön kaynağınkiyle aynı). Ebeveyne eklenmez.
 static func make_ghost(src: AnimatedSprite2D, col: Color) -> Sprite2D:
 	if src == null or src.sprite_frames == null:
 		return null

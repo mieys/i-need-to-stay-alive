@@ -1,26 +1,24 @@
 extends Node2D
 
-## ZEHİRLİ GONCA TOHUMU (madde 682; dünya efekti "gonca_seed", gonca_boss.gd throw_seed). Paketin "plant shot" sanatı (36x40, 3 kare döngü + 3 kare patlama).
-##  1. UÇUŞ (data.flight sn): başlangıçtan data.to'ya kavis (tepe data.arc px), yerde gölgesi; bu sırada kimseye değmez.
-##  2. DÜŞÜŞ: düştüğü yerde oyuncu varsa (HIT_RADIUS) ona hasar + zehir ("gonca_seed", player.gd) ve tohum patlar (filizlenmez).
-##  3. YERDE (data.sprout sn): hafifçe nabız atar; üstüne basan oyuncu (CRUSH_RADIUS) tohumu EZER.
-##  4. FİLİZLENME: süre dolunca yetkili örnek (host / tek oyunculu) tohumun yerinde bir Filiz doğurur (EnemySpawner.spawn_summon) - boss ölüyse ya da
-##     Filiz tavanı doluysa tohum kurur (patlar). İstemci kopyası o anda kendini siler (Filiz normal yaratık doğuş RPC'siyle gelir).
-## Patlama kararı host'ta: istemcilere data {"pop": sid} ile aynı türün ikinci bir yayını gider; istemcideki kopya kimliğiyle bulunup patlatılır.
 
 const AbilitiesScript := preload("res://scripts/enemy_abilities.gd")
 const BossKit := preload("res://scripts/gonca_boss.gd")
 const LOOP_TEX := preload("res://assets/fx/gonca/seed_loop.png")
 const END_TEX := preload("res://assets/fx/gonca/seed_end.png")
-const FRAMES := 3
-const FPS := 10.0
+const FRAMES := 11
+const SPIN_FRAMES := 8
+const SPIN_FPS := 14.0
+const LYING_FRAME := 8
+const SPROUT_FRAMES: Array[float] = [0.45, 0.75]
+const END_FRAMES := 4
 const END_FPS := 14.0
-const SPRITE_SCALE := 0.8 ## 200% sanat: Balkabağı büyüsüyle aynı piksel yoğunluğu
+const SPRITE_SCALE := 1.6
+const LAND_LIFT := 4.0
 const HIT_RADIUS := 22.0
 const CRUSH_RADIUS := 20.0
 const SHADOW := Color(0.05, 0.08, 0.04, 0.32)
 
-static var _live: Dictionary = {} ## sid -> WeakRef (istemcide patlama olayını bulmak için)
+static var _live: Dictionary = {}
 
 var data: Dictionary = {}
 var authoritative: bool = false
@@ -82,34 +80,32 @@ func _physics_process(delta: float) -> void:
 	if _ended:
 		_end_t += delta
 		var f: int = int(_end_t * END_FPS)
-		if f >= FRAMES:
+		if f >= END_FRAMES:
 			queue_free()
 			return
 		_sprite.frame = f
 		return
 	_t += delta
-	_sprite.frame = int(_t * FPS) % FRAMES
 	if _t < _flight:
 		var k: float = _t / _flight
 		global_position = _from.lerp(_to, k)
 		_height = 4.0 * _arc * k * (1.0 - k)
-		var dh: float = 4.0 * _arc * (1.0 - 2.0 * k) / _flight ## yükseklik değişim hızı
-		var vel: Vector2 = (_to - _from) / _flight - Vector2(0.0, dh)
 		_sprite.position = Vector2(0.0, -_height)
-		_sprite.rotation = vel.angle()
+		_sprite.flip_h = _to.x < _from.x
+		_sprite.frame = int(_t * SPIN_FPS) % SPIN_FRAMES
 		queue_redraw()
 		return
 	if not _landed:
 		_landed = true
 		global_position = _to
 		_height = 0.0
-		_sprite.position = Vector2(0.0, -4.0)
-		_sprite.rotation = 0.0 if (_to - _from).x >= 0.0 else PI
+		_sprite.position = Vector2(0.0, -LAND_LIFT)
 		queue_redraw()
 		if authoritative and _hit_on_landing():
 			return
-	var pulse: float = 1.0 + 0.12 * sin((_t - _flight) * 14.0)
-	_sprite.scale = Vector2.ONE * SPRITE_SCALE * pulse
+	var grow: float = (_t - _flight) / maxf(_sprout, 0.05)
+	_sprite.frame = ground_frame(grow)
+	_sprite.position.x = SPRITE_SCALE * signf(sin(_t * 34.0)) * 0.5 if fmod(grow, 0.3) > 0.18 else 0.0
 	if authoritative and _crushed():
 		pop(true)
 		return
@@ -120,6 +116,14 @@ func _physics_process(delta: float) -> void:
 				return
 		set_physics_process(false)
 		queue_free()
+
+
+static func ground_frame(grow: float) -> int:
+	var f: int = LYING_FRAME
+	for at: float in SPROUT_FRAMES:
+		if grow >= at:
+			f += 1
+	return f
 
 
 func _hit_on_landing() -> bool:
@@ -140,7 +144,6 @@ func _crushed() -> bool:
 	return false
 
 
-## Filiz doğur (yetkili örnek). false = doğmadı (boss yok / tavan dolu / sahne yok) -> tohum kurur.
 func _sprout_filiz() -> bool:
 	if source == null or not is_instance_valid(source) or source.get("is_dead") == true:
 		return false
@@ -162,15 +165,14 @@ static func _boss_kit(boss: Node) -> Variant:
 	return kit if kit != null and (kit as Object).has_method("filiz_cap") else null
 
 
-## Patla (yere değdi / ezildi / kurudu). broadcast: host istemcilere de bildirir.
 func pop(broadcast: bool) -> void:
 	if _ended:
 		return
 	_ended = true
 	_end_t = 0.0
-	_sprite.texture = END_TEX
-	_sprite.hframes = FRAMES
 	_sprite.frame = 0
+	_sprite.texture = END_TEX
+	_sprite.hframes = END_FRAMES
 	_sprite.scale = Vector2.ONE * SPRITE_SCALE
 	_height = 0.0
 	queue_redraw()
@@ -181,7 +183,6 @@ func pop(broadcast: bool) -> void:
 func _draw() -> void:
 	if _ended:
 		return
-	## Gölge: yükseldikçe küçülür ve solar (bantlı).
 	var k: float = clampf(1.0 - _height / maxf(_arc, 1.0) * 0.5, 0.4, 1.0)
 	var r: float = 7.0 * k
 	var pts := PackedVector2Array()

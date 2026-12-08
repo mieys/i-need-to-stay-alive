@@ -1,10 +1,5 @@
 shader_type canvas_item;
 
-// Matthew pasifi "Yıldırım Hızı" hayalet kopyası (madde 781; prototip tools/proto_20261117/matthew_pasif, kullanıcı seçimi A).
-// Karakter karesinin kopyası DÜZ renkli silüet: dolu texel = düğümün rengi/alfası (self_modulate x miras modulate), silüetin hemen
-// dışındaki 1 texel'lik halka = sabit sarı hale, kopyanın alfasının %35'i (prototipteki "hafif hale"). Dither YOK.
-// Renk vertex()'te okunur: fragment()'teki COLOR zaten vertex x doku.
-
 uniform vec4 halo_color : source_color = vec4(0.98, 0.816, 0.204, 1.0);
 uniform float halo_alpha = 0.35;
 

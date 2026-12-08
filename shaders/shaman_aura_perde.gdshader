@@ -1,19 +1,12 @@
 shader_type canvas_item;
 
-// Shaman E (Kalkan Totemi) AURA SINIRI - "C Işık Perdesi" (madde 586; prototip tools/proto_20261111/shaman_aura/, kullanıcı seçti).
-// Sınır = totem_radius (kalkan + şerit alanı, mesafe = DAİRE). Yerde 1 hücre açık çizgi + üstünden yükselen alçak ışık duvarı (silindir:
-// arka yay çizginin üstünde arkada, ön yay alanın içine doğru önde ve daha soluk). Duvar boyu 7..13 hücre, tepe çizgisi yumuşak dalga
-// (sütundan sütuna rastgele DEĞİL -> parazitsiz), ön/arka ters yönde akar; seyrek beyaz zerreler yükselip tepeyi geçerek söner.
-// PARAZİTSİZ (madde 562 ek 4, totem_shield_link.gdshader ile aynı kural): her parça kendi DÜNYA ızgara hücresinin (cell = karakter pikseli
-// 0,903) MERKEZİNE göre karar verir -> hücre ya tam dolu ya boş, dither yok, düz tonlar. Düğüm dönüşümü dünya -> world_pos.
-
 uniform float cell = 0.903;
 uniform vec2 center;
-uniform float radius = 220.0;    // dünya
+uniform float radius = 220.0;
 uniform float time_s = 0.0;
-uniform float alpha_mult = 1.0;  // belirme / sönme
-uniform float grow = 1.0;        // 0..1 açılış (perde boyu)
-uniform vec4 c_base : source_color = vec4(0.290, 0.659, 1.0, 1.0);   // E mavisi (kalkan şeridiyle aynı)
+uniform float alpha_mult = 1.0;
+uniform float grow = 1.0;
+uniform vec4 c_base : source_color = vec4(0.290, 0.659, 1.0, 1.0);
 uniform vec4 c_light : source_color = vec4(0.651, 0.847, 1.0, 1.0);
 uniform vec4 c_hot : source_color = vec4(1.0, 1.0, 1.0, 1.0);
 
@@ -33,9 +26,9 @@ float hash11(float p) {
 void fragment() {
 	vec2 cc = (floor(world_pos / cell) + 0.5) * cell;
 	vec2 c0 = (floor(center / cell) + 0.5) * cell;
-	vec2 rel = (cc - c0) / cell;          // hücre
+	vec2 rel = (cc - c0) / cell;
 	float r = radius / cell;
-	float e = length(rel) - r;             // + dışarı, - içeri (hücre)
+	float e = length(rel) - r;
 	vec4 col = vec4(0.0);
 	if (abs(e) <= 0.5) {
 		col = vec4(c_light.rgb, 0.72);
@@ -43,8 +36,8 @@ void fragment() {
 	float X = rel.x;
 	if (abs(X) < r) {
 		float s = sqrt(r * r - X * X);
-		float hb = s - rel.y;   // ön yay (alt) üstündeki yükseklik
-		float ht = -s - rel.y;  // arka yay (üst) üstündeki yükseklik
+		float hb = s - rel.y;
+		float ht = -s - rel.y;
 		float Hf = floor(10.0 + 3.0 * sin(X * 0.075 + time_s * 1.2) + 0.5) * grow;
 		float Hb = floor(10.0 + 3.0 * sin(X * 0.075 - time_s * 1.2 + 2.1) + 0.5) * grow;
 		float best = -1.0;
@@ -53,7 +46,7 @@ void fragment() {
 		if (hb > 0.5 && hb <= Hf) {
 			best = hb;
 			H = Hf;
-			wall_a = 0.80; // ön perde alanın içini örtmesin: biraz daha soluk
+			wall_a = 0.80;
 		} else if (ht > 0.5 && ht <= Hb) {
 			best = ht;
 			H = Hb;
@@ -64,7 +57,7 @@ void fragment() {
 			float a = f < 0.25 ? 0.52 : (f < 0.6 ? 0.32 : 0.17);
 			col = vec4(c_base.rgb, a * wall_a);
 			if (best > H - 1.0) {
-				col = vec4(c_light.rgb, 0.62 * wall_a); // perdenin tepe çizgisi
+				col = vec4(c_light.rgb, 0.62 * wall_a);
 			}
 			if (mote_col) {
 				float hm = fract(time_s * 0.4 + hash11(X + 5.0)) * (H + 4.0);
@@ -73,7 +66,6 @@ void fragment() {
 				}
 			}
 		} else if (mote_col) {
-			// tepenin üstüne çıkan zerre (perde dışında, son 4 hücre), yükseldikçe söner
 			bool front = hb > 0.5 && hb <= Hf + 4.0;
 			float h2 = front ? hb : (ht > 0.5 && ht <= Hb + 4.0 ? ht : -1.0);
 			float H2 = front ? Hf : Hb;

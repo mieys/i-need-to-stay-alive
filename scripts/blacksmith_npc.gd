@@ -1,32 +1,19 @@
 extends NpcActor
 class_name BlacksmithNpc
 
-## DEMİRCİ NPC'si (kullanıcı isteği 2026-10-13, madde 112): demirci dükkanının (weapon_shop.gd iç mekanı) içinde yaşar.
-##  - İÇERİDE OYUNCU YOKKEN: raflara bakar gibi dolaşır - SHELF_SPOTS'tan rastgele bir noktaya yürür, rafa dönük durur, sonra bir diğerine geçer.
-##  - OYUNCU İÇERİ GİRİNCE: selam verir (konuşma balonu, oyuncuya döner), örse doğru yürür, ÖRSÜN ARKASINDA (kuzeyinde) örse doğru
-##    (aşağı) dönüp "strike_down" klibini döngüde oynar (çekiçle örse vurma).
-##  - OYUNCU ÇIKIŞ KAPISINA YAKLAŞINCA (örsten uzaklaşıp kapıya dönünce): çekici bırakıp oyuncuya döner, "hoşça kal" der, sonra işine döner.
-##  - Herkes çıkınca: iç mekan zaten gizli; demirci rastgele bir raf noktasına geri alınır (bir sonraki girişte örse yürüyüşü görünsün).
-## Yol bulma: iç mekanın çarpışma hücrelerinden (weapon_shop.gd _collision_cells) AStarGrid2D - mobilyaların/duvarların içinden geçmez.
-## Tamamen yerel/kozmetik (ağ yok): her istemci demircisini kendi başına çalıştırır; "içeride kim var" oyuncu konumlarından türetilir.
 
 const FRAMES: SpriteFrames = preload("res://assets/npc/demirci/demirci_frames.tres")
 
 enum State { REST_LOOK, REST_WALK, GREET, TO_ANVIL, WORK, FAREWELL }
 
-## Dükkanın içinde bulunmak: oyuncu bu kadar yakınsa (iç mekan kökünden) dükkandadır. weapon_shop.gd is_interior_position() ile AYNI eşik
-## (iç mekan haritadan 24000 birim uzakta, bkz. INTERIOR_OFFSET).
 const INSIDE_RADIUS := 3000.0
-## Örsün işaretçi hücresinin merkezinden (weapon_shop _anvil_local) demircinin AYAK noktasına: örsün demir yüzeyinin hemen arkası (kuzey);
-## çekiç aşağı-sağa iner, bu yüzden ayak örsün üst kenarına değer (gerçek görüntüde ölçüldü: ayak y ~ -64, demir yüzey ~ -63).
 const WORK_OFFSET := Vector2(0.0, 8.0)
-## Raf noktaları: iç mekan yerel ayak koordinatı + bakış yönü (rafa/duvara). weapon_shop.gd tüm noktaların yürünebilir olduğunu sınar (test_npc_actors).
 const SHELF_SPOTS: Array = [
-	{"pos": Vector2(-8.0, 8.0), "face": "down"}, ## zırh standı (güney)
-	{"pos": Vector2(40.0, 8.0), "face": "down"}, ## kılıçlı masa
-	{"pos": Vector2(104.0, 8.0), "face": "down"}, ## silah rafı (güneydoğu)
-	{"pos": Vector2(120.0, -8.0), "face": "right"}, ## doğu rafı
-	{"pos": Vector2(24.0, -24.0), "face": "up"}, ## ocak
+	{"pos": Vector2(-8.0, 8.0), "face": "down"},
+	{"pos": Vector2(40.0, 8.0), "face": "down"},
+	{"pos": Vector2(104.0, 8.0), "face": "down"},
+	{"pos": Vector2(120.0, -8.0), "face": "right"},
+	{"pos": Vector2(24.0, -24.0), "face": "up"},
 ]
 const GREETINGS: Array[String] = ["Hoş geldin, dostum!", "Selam! Buyur, silahlara bak.", "Hoş geldiniz!"]
 const FAREWELLS: Array[String] = ["Hoşça kal!", "Güle güle, dostum!", "Yolun açık olsun!"]
@@ -34,30 +21,25 @@ const GREET_TIME := 1.3
 const FAREWELL_TIME := 1.8
 const LOOK_TIME_MIN := 3.0
 const LOOK_TIME_MAX := 7.0
-## Çıkış kapısı: oyuncu kapıdan en az ARM_DISTANCE uzaklaşmış olmalı (içeri girdiği noktada kapıya zaten yakındır), sonra NEAR_DISTANCE'a
-## dönünce vedalaşılır. Mesafeler gövde merkezi - kapı merkezi arası (dünya px).
 const DOOR_ARM_DISTANCE := 100.0
 const DOOR_NEAR_DISTANCE := 62.0
 const FAREWELL_COOLDOWN := 6.0
 
 var state: State = State.REST_LOOK
-var _walkable: Dictionary = {} ## Vector2i hücre -> true (yürünebilir)
+var _walkable: Dictionary = {}
 var _grid: AStarGrid2D = null
-var _main_cells: Dictionary = {} ## ilk raf noktasından ulaşılabilen hücreler (8 komşu, köşe kesmeden): yol bulmanın "açık zemin"i
+var _main_cells: Dictionary = {}
 var _tile: Vector2 = Vector2(16.0, 16.0)
 var _anvil_local: Vector2 = Vector2.ZERO
 var _door_local: Vector2 = Vector2.ZERO
 var _timer: float = 0.0
 var _spot_index: int = -1
 var _was_occupied: bool = false
-var _door_armed: Dictionary = {} ## oyuncu düğümü örnek kimliği -> bool
+var _door_armed: Dictionary = {}
 var _farewell_cd: float = 0.0
 var _farewell_target: Node2D = null
 
 
-## weapon_shop.gd çağırır (ebeveyn = iç mekan kökü, yerel koordinatlar iç mekan yereli).
-## walkable: yürünebilir hücreler (zemin - çarpışma - kapı), tile: hücre boyu, anvil_local: "Eleman pozisyon" karosunun merkezi,
-## door_local: çıkış kapısı hücrelerinin merkezi.
 func configure(walkable: Dictionary, tile: Vector2, anvil_local: Vector2, door_local: Vector2) -> void:
 	setup(FRAMES)
 	name = "BlacksmithNpc"
@@ -70,7 +52,6 @@ func configure(walkable: Dictionary, tile: Vector2, anvil_local: Vector2, door_l
 	_enter_rest(true)
 
 
-## Örsün arkasındaki çalışma noktası (ayak, iç mekan yereli).
 func work_feet() -> Vector2:
 	return _anvil_local + WORK_OFFSET
 
@@ -97,7 +78,6 @@ func _build_grid() -> void:
 	_main_cells = _flood_from(_nearest_walkable(cell_of(SHELF_SPOTS[0]["pos"])))
 
 
-## start'tan ulaşılabilen yürünebilir hücreler (köşegen adım iki dik komşu da açıksa).
 func _flood_from(start: Vector2i) -> Dictionary:
 	var seen: Dictionary = {start: true}
 	var queue: Array[Vector2i] = [start]
@@ -121,7 +101,6 @@ func cell_of(p: Vector2) -> Vector2i:
 	return Vector2i(floori(p.x / _tile.x), floori(p.y / _tile.y))
 
 
-## En yakın yürünebilir hücre (p'nin hücresi yürünebilirse o).
 func _nearest_walkable(c: Vector2i) -> Vector2i:
 	return _nearest_in(_walkable, c)
 
@@ -139,9 +118,6 @@ func _nearest_in(cells: Dictionary, c: Vector2i) -> Vector2i:
 	return best
 
 
-## Ayak noktasından hedefe yol (ayak noktaları; ilk nokta = mevcut hücre atlanır, son nokta tam hedef). Izgara yoksa doğrudan çizgi.
-## Başlangıç ya da hedef açık zeminden AYRI bir cepteyse (örsün arkası: oyuncu oraya fiziksel olarak giremez, çarpışma ayak izleriyle kapalı)
-## cep ile en yakın açık hücre arası düz bir adım dizisi kullanılır (kapalı hücreye en az değen giriş seçilir), açık zeminde A*.
 func path_to(target: Vector2) -> PackedVector2Array:
 	if _grid == null:
 		return PackedVector2Array([target])
@@ -167,7 +143,6 @@ func path_to(target: Vector2) -> PackedVector2Array:
 	return out
 
 
-## from -> to arasında hücre adımı sıklığında ara noktalar (from ve to hariç).
 func _line_steps(from: Vector2, to: Vector2) -> PackedVector2Array:
 	var out := PackedVector2Array()
 	var steps: int = maxi(1, int(ceil(maxf(absf(to.x - from.x) / _tile.x, absf(to.y - from.y) / _tile.y))))
@@ -176,7 +151,6 @@ func _line_steps(from: Vector2, to: Vector2) -> PackedVector2Array:
 	return out
 
 
-## a'dan b'ye hücre merkezleri (a'nın kendisi hariç); yol yoksa boş.
 func _astar_points(a: Vector2i, b: Vector2i) -> PackedVector2Array:
 	var out := PackedVector2Array()
 	var pts: PackedVector2Array = _grid.get_point_path(a, b)
@@ -189,7 +163,6 @@ func _center_of(c: Vector2i) -> Vector2:
 	return (Vector2(c) + Vector2(0.5, 0.5)) * _tile
 
 
-## Cepteki hedefe giriş: hedefe 3 hücre içindeki açık hücreler arasında, hedefe düz çizgide en az kapalı örnek taşıyan (eşitse en yakın).
 func _pocket_entry(tc: Vector2i, target: Vector2) -> Vector2i:
 	var best: Vector2i = _nearest_in(_main_cells, tc)
 	var best_key: Vector2 = Vector2(INF, INF)
@@ -211,8 +184,6 @@ func _pocket_entry(tc: Vector2i, target: Vector2) -> Vector2i:
 	return best
 
 
-# ------------------------------------------------------------------ davranış
-
 func _behave(delta: float) -> void:
 	_farewell_cd = maxf(0.0, _farewell_cd - delta)
 	var inside: Array[Node2D] = _players_inside()
@@ -228,7 +199,7 @@ func _behave(delta: float) -> void:
 			if _timer <= 0.0:
 				_next_spot()
 		State.REST_WALK:
-			pass ## varış `arrived` ile
+			pass
 		State.GREET:
 			_timer -= delta
 			_face_nearest(inside)
@@ -277,7 +248,7 @@ func _on_arrived() -> void:
 func _start_work() -> void:
 	state = State.WORK
 	set_feet(work_feet())
-	lock_clip("strike", "down") ## örsün arkasından örse (aşağı) dönük
+	lock_clip("strike", "down")
 
 
 func _resume_work() -> void:
@@ -287,7 +258,6 @@ func _resume_work() -> void:
 	_start_work()
 
 
-## Boşta: raf noktası seç (snap: gizli iç mekanda anında oraya git; görünürken yürü).
 func _enter_rest(snap: bool) -> void:
 	unlock_clip()
 	if not arrived.is_connected(_on_arrived):
@@ -356,14 +326,11 @@ func _say_farewell(to: Node2D) -> void:
 	say(FAREWELLS[randi() % FAREWELLS.size()])
 
 
-# ------------------------------------------------------------------ yardımcılar
-
 func _interior_visible() -> bool:
 	var p: Node = get_parent()
 	return p is CanvasItem and (p as CanvasItem).is_visible_in_tree()
 
 
-## Dükkanın içindeki canlı oyuncular (yerel oyuncu + uzak kuklalar), konuma göre.
 func _players_inside() -> Array[Node2D]:
 	var out: Array[Node2D] = []
 	var origin: Vector2 = (get_parent() as Node2D).global_position

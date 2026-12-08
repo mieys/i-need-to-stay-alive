@@ -41,7 +41,7 @@ PREVIEW_SIZE = (1050, 494) ## world_map_screen.gd PREVIEW_SIZE ile aynı
 THUMB_SIZE = 96
 ## Kıtada yeri OLMAYAN seçilebilir haritalar (yalnız önizleme + küçük resim; seçim ekranı kıtaya bakmaz): (kimlik, oyun alanı görüntü içinde).
 ## Dört Köşe (2026-11-29, küçük arena): kıta altı bölgeyle dolu, yer açmak diğer bölgeleri kaydırırdı.
-KITA_DISI = [('dort_kose', (22, 10, 107, 69))]
+KITA_DISI = [('dort_kose', (22, 10, 107, 69)), ('col_ada', (32, 20, 92, 92)), ('bataklik_ada', (32, 20, 90, 90)), ('kis_ada', (32, 20, 110, 75))]  ## col_ada: Çöl Yarımadası (madde 936/937), bataklik_ada: Sisli Bataklık, kis_ada: Ayaz Zirvesi; scripts/<id>_meta.gd PLAY_CELLS
 PREVIEW_FOCUS = {} ## kimlik -> (x, y) oyun alanında hücre; yoksa oyun alanının ortası
 
 
@@ -53,6 +53,20 @@ def load_full(rid):
     """render.gd'nin tam çözünürlüklü (1 px = 1 dünya px) görüntüsü, önbellekli."""
     if rid not in _FULL:
         _FULL[rid] = Image.open(os.path.join(OUT, 'render1_%s.png' % rid)).convert('RGBA')
+        ## Ayaz Zirvesi: uçurumun altı karosuz (oyunda scripts/gok_arka.gd'nin göğü) -> görselde de gök dokusu döşenir
+        gok = os.path.join(ROOT, 'assets', 'map', '%s_gok.png' % rid)
+        if os.path.exists(gok):
+            g = Image.open(gok).convert('RGBA')
+            bg = Image.new('RGBA', _FULL[rid].size)
+            for y in range(0, bg.height, g.height):
+                for x in range(0, bg.width, g.width):
+                    bg.paste(g, (x, y))
+            bg.alpha_composite(_FULL[rid])
+            _FULL[rid] = bg
+        ## madde 938: oyundaki geçilmez sınır karartması (scripts/sinir_karartma.gd) görsele de bindirilir
+        kar = os.path.join(ROOT, 'assets', 'map', '%s_sinir_karartma.png' % rid)
+        if os.path.exists(kar):
+            _FULL[rid].alpha_composite(Image.open(kar).convert('RGBA').resize(_FULL[rid].size, Image.BILINEAR))
     return _FULL[rid]
 
 
@@ -208,6 +222,14 @@ def previews(rid, px, py, pw, ph, edge_fill=False):
         e = np.concatenate([np.asarray(full)[0], np.asarray(full)[-1], np.asarray(full)[:, 0], np.asarray(full)[:, -1]])
         fill = tuple(int(v) for v in np.median(e, axis=0))
     pv = Image.new('RGB', (cw, ch), fill)
+    ## Sisli Bataklık: dört yanı da sisli orman -> satır satır dolgu yatay çizgiler yapıyordu; tek ortanca renk (yukarıdaki fill) yeter
+    if edge_fill and rid not in ('bataklik_ada', 'kis_ada') and os.path.exists(os.path.join(ROOT, 'assets', 'map', '%s_sinir_karartma.png' % rid)):
+        ## madde 938: kararan anakara kenara kadar uzansın - her satır görüntünün o satırdaki sol/sağ kenar ortancasıyla doldurulur
+        a = np.asarray(full)
+        for y in range(ch):
+            sy = min(max(0, top + y - (ch - h_in) // 2), full.height - 1)
+            row = np.concatenate([a[sy, :12], a[sy, -12:]])
+            pv.paste(tuple(int(v) for v in np.median(row, axis=0)), (0, y, cw, y + 1))
     pv.paste(full.crop((left, top, left + w_in, top + h_in)), ((cw - w_in) // 2, (ch - h_in) // 2))
     pv.save(os.path.join(ASSET_DIR, 'onizleme_%s.png' % rid))
     ## küçük resim: oyun alanının tamamı, kutu filtresi

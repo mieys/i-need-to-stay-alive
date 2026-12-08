@@ -1,10 +1,5 @@
 extends RefCounted
 
-## TELEFON MENÜ KİTİ (2026-10-19): telefon ekranlarının (duraklatma, ayarlar, oyun bitti, ana menü, oda, karakter seçimi, Ruh
-## Mağazası, rekorlar) ortak parçaları. Kaynak: kullanıcının seçtiği prototip "S" seti (tools/proto_20261018/mobil_proto.gd,
-## madde 253): B "Gece Sıvası" derisi = MenuDarkKit renkleri, 2400x1080 tuval (EXPAND: genişlik telefona göre değişir, boy 1080),
-## kenar payı 96, üstte 120 px kare geri düğmesi + 64 px başlık, altta 136 px yüksek düğme sırası (alt kenardan 28 px yukarıda),
-## gövde yazısı 48, küçük yazı 32 (m5x7 8'in katlarında keskin). Hepsi statik: const PK := preload("res://scripts/phone_menu_kit.gd").
 
 const DK := preload("res://scripts/menu_dark_kit.gd")
 const PixelBox := preload("res://scripts/pixel_box.gd")
@@ -22,17 +17,14 @@ const FS_TITLE := 64
 const FS_BODY := 48
 const FS_SMALL := 32
 const DIMBG := HT.DEEP
-## Panel dolgusu prototipteki "panel" (#1a1a2c) - DK.C_PANEL hafif saydam (ana menü sahnesi seçilsin diye) olduğundan ayrı.
-const HT := preload("res://scripts/hud_theme.gd") ## tek arayüz paleti (stil rehberi, madde 403)
+const HT := preload("res://scripts/hud_theme.gd")
 const C_PANEL := HT.WIN_PANEL
 const C_DANGER_FILL := Color("#4e2018")
 const C_DANGER_TEXT := Color("#ffd8c8")
-const C_SOUL := HT.SOUL ## Ruh Kıymığı sayısı = mor yıldızın açık orkide tonu (madde 559; tek palet)
+const C_SOUL := HT.SOUL
 
-## Tasarım genişliği (20:9 telefon). Tuval daha darsa kök orantılı küçülür (bkz. fit).
 const DESIGN_W := 2400.0
 
-## Piksel simgeler ("#" ana renk, "h" açık ton, "k" koyu ton) - prototipteki desenler.
 const G_BACK := ["...#......", "..##......", ".#########", "##########", ".#########", "..##......", "...#......"]
 const G_PLAY := ["##.......", "####.....", "######...", "########.", "#########", "########.", "######...", "####.....", "##......."]
 const G_GEAR := ["...#.#...", ".#######.", ".##...##.", "##.....##", ".#.....#.", "##.....##", ".##...##.", ".#######.", "...#.#..."]
@@ -61,7 +53,6 @@ const G_CHEV_L := ["....#", "...##", "..##.", ".##..", "##...", ".##..", "..##."
 const G_CHEV_R := ["#....", "##...", ".##..", "..##.", "...##", "..##.", ".##..", "##...", "#...."]
 
 
-## Çok tonlu piksel simge: "#" ana renk, "h" açık, "k" koyu ton.
 class PGlyph extends Control:
 	var rows: Array = []
 	var col: Color = Color.WHITE
@@ -93,9 +84,6 @@ class PGlyph extends Control:
 				draw_rect(Rect2(off + Vector2(x * px, y * px), Vector2(px, px)), col if ch == "#" else (hi if ch == "h" else lo))
 
 
-## Ekran kökünü tuvale oturtur: tuval 2400'den darsa (16:9 telefon 1920, 4:3 tablet 1440) kök orantılı küçülür ve boyu tasarım
-## alanında uzar (alta/üste çapalı parçalar yayılır, yan yana parçalar üst üste binmez); genişse (21:9) kök tuval kadar genişler.
-## Görünür alan değişince yeniden uygulanır. Kökün kendi çapaları kullanılmaz (sol üst + boyut).
 class Fitter extends Node:
 	func _ready() -> void:
 		get_viewport().size_changed.connect(apply)
@@ -110,7 +98,6 @@ class Fitter extends Node:
 		if root == null or not root.is_inside_tree():
 			return
 		var vp: Vector2 = root.get_viewport().get_visible_rect().size
-		## Gerçek telefonda çentik / kamera deliği payı (masaüstü denemesinde sıfır): kök o kadar içeriden başlar.
 		var safe: Rect2 = MobileUIScript.safe_margins(root.get_viewport())
 		var avail: Vector2 = vp - safe.position - safe.size
 		var sc: float = minf(1.0, avail.x / DESIGN_W)
@@ -140,16 +127,14 @@ static func lbl(t: String, fs: int = FS_BODY, c: Color = DK.C_TEXT, align: int =
 	return l
 
 
-## Görünür tuval boyutu (telefonda genişlik en-boy oranına göre değişir).
 static func view(n: Node) -> Vector2:
 	return n.get_viewport().get_visible_rect().size if n and n.is_inside_tree() else Vector2(2400, 1080)
 
 
-static func sb(fill: Color, border: Color = Color(0, 0, 0, 0), bw: int = 3, r: int = RAD, pad: float = -1.0) -> PixelBox: ## madde 417
+static func sb(fill: Color, border: Color = Color(0, 0, 0, 0), bw: int = 3, r: int = RAD, pad: float = -1.0) -> PixelBox:
 	return DK.sb(fill, border, bw, r, pad)
 
 
-## Ekranı kaplayan lacivert karartma.
 static func dim(alpha: float) -> ColorRect:
 	var d := ColorRect.new()
 	d.name = "PhoneDim"
@@ -159,7 +144,6 @@ static func dim(alpha: float) -> ColorRect:
 	return d
 
 
-## Kenardan içeri sönen karartma. edge: SIDE_TOP / SIDE_BOTTOM / SIDE_LEFT; extent: px (üst/alt için boy, sol için genişlik).
 static func fade(edge: int, extent: float, alpha: float) -> TextureRect:
 	var g := Gradient.new()
 	g.set_color(0, Color(DIMBG, alpha))
@@ -198,7 +182,6 @@ static func fade(edge: int, extent: float, alpha: float) -> TextureRect:
 	return tr
 
 
-## Prototipteki levha: panel dolgusu (alpha) + 3 px çizgi kenar + 14 px pahlı köşe.
 static func panel(alpha: float = 0.92, pad: float = 24.0, border: Color = DK.C_LINE) -> PanelContainer:
 	var p := PanelContainer.new()
 	p.add_theme_stylebox_override("panel", sb(Color(C_PANEL, alpha), border, 3, RAD, pad))
@@ -206,7 +189,6 @@ static func panel(alpha: float = 0.92, pad: float = 24.0, border: Color = DK.C_L
 	return p
 
 
-## Koyu iç kuyu (stat karosu, liste satırı zemini).
 static func inset(alpha: float = 0.92, pad: float = 16.0, border: Color = DK.C_LINE) -> PanelContainer:
 	var p := PanelContainer.new()
 	p.add_theme_stylebox_override("panel", sb(Color(DK.C_INSET, alpha), border, 3, RAD, pad))
@@ -214,8 +196,6 @@ static func inset(alpha: float = 0.92, pad: float = 16.0, border: Color = DK.C_L
 	return p
 
 
-## ---------------------------------------------------------------- düğmeler
-## kind: primary (altın dolgu), secondary (koyu levha), selected (seçili sekme: altın kenar + yazı), ghost (soluk), danger, disabled.
 static func kind_colors(kind: String) -> Array:
 	match kind:
 		"primary":
@@ -231,7 +211,6 @@ static func kind_colors(kind: String) -> Array:
 	return [DK.C_PANEL3, DK.C_LINE_HI, DK.C_TEXT]
 
 
-## Düğme: ortada [simge] + yazı (fs). w = 0: yazıya göre. Yazı / simge meta "pk_label" / "pk_glyph"da, tür meta "pk_kind"de.
 static func button(t: String, kind: String = "secondary", fs: int = FS_BODY, pat: Array = [], w: float = 0.0, h: float = BTN_H) -> Button:
 	var b := Button.new()
 	b.focus_mode = Control.FOCUS_NONE
@@ -253,7 +232,7 @@ static func button(t: String, kind: String = "secondary", fs: int = FS_BODY, pat
 		l.name = "Text"
 		row.add_child(l)
 	b.add_child(row)
-	if l: ## null set_meta anahtarı siler - yoksa hiç yazılmaz
+	if l:
 		b.set_meta("pk_label", l)
 	if g:
 		b.set_meta("pk_glyph", g)
@@ -281,7 +260,6 @@ static func set_kind(b: Button, kind: String) -> void:
 	var g: PGlyph = (b.get_meta("pk_glyph") if b.has_meta("pk_glyph") else null)
 	if g:
 		g.set_color(cs[2])
-	## Altın düğmenin üst parlaklığı + alt gölge şeridi (prototip _btn "primary").
 	var hl: Node = b.get_node_or_null("PkShine")
 	if kind == "primary" and hl == null:
 		for i in 2:
@@ -314,14 +292,12 @@ static func set_text(b: Button, t: String) -> void:
 		l.text = t
 
 
-## Sol üstteki 120 px kare geri düğmesi (ya da başka simgeli kare düğme).
 static func square(pat: Array = G_BACK, s: float = BACK, kind: String = "secondary") -> Button:
 	var b := button("", kind, FS_BODY, pat, s, s)
 	b.name = "PhoneBack"
 	return b
 
 
-## Üst satır: geri düğmesi + başlık (+ alt yazı). parent'a eklenir; başlık etiketini döndürür.
 static func header(parent: Control, title: String, sub: String = "", back: Callable = Callable()) -> Label:
 	var tx: float = SIDE
 	if back.is_valid():
@@ -345,12 +321,10 @@ static func header(parent: Control, title: String, sub: String = "", back: Calla
 	return t
 
 
-## Alt düğme sırası y'si (tuvalin alt kenarından BOTTOM + BTN_H yukarıda).
 static func bottom_y(vp: Vector2) -> float:
 	return vp.y - BOTTOM - BTN_H
 
 
-## Prototipteki stat karosu: koyu kuyu, solda simge + büyük değer, altında küçük başlık.
 static func stat_tile(value: String, caption: String, pat: Array, col: Color = DK.C_TEXT, icon_tex: Texture2D = null,
 		value_fs: int = FS_TITLE, cap_fs: int = 24) -> PanelContainer:
 	var p := PanelContainer.new()
@@ -378,7 +352,6 @@ static func stat_tile(value: String, caption: String, pat: Array, col: Color = D
 	return p
 
 
-## Karakter yüzü (lobi portresi) koyu kare kuyu içinde.
 static func portrait(tex: Texture2D, s: float) -> PanelContainer:
 	var p := PanelContainer.new()
 	p.add_theme_stylebox_override("panel", sb(DK.C_INSET, DK.C_LINE_HI, 3, 6, 3.0))
@@ -388,10 +361,6 @@ static func portrait(tex: Texture2D, s: float) -> PanelContainer:
 	return p
 
 
-## ---------------------------------------------------------------- B "Yan Ray + Detay" iskeleti (prototip _B_frame)
-## Solda ekranın kenarına taşan koyu ray (üstte geri, altında simgeli sekmeler - sekmeler rayda ORTALI), ortada levha, sağda ekranın
-## kenarına taşan ayrıntı sütunu (içerik iki yandan EDGE). Döner: {back, tabs: Array[Button], mid: Control (levhanın içerik kutusu),
-## det: VBoxContainer (ayrıntı içeriği), mid_panel}. Sekme seçimi: set_rail(tabs, i). Kök fit(root) ile tasarım alanında olmalı.
 const RAIL_W := 272.0
 const RAIL_TAB := Vector2(176, 156)
 const EDGE := 48.0
@@ -461,7 +430,6 @@ static func b_frame(root: Control, tabs: Array, back: Callable, det_w: float = 8
 	return {"back": back_btn, "tabs": out_tabs, "mid": mid, "det": det, "mid_panel": mid_panel}
 
 
-## Ray sekmesi 176x156: simge (desen dizisi ya da hazır Control) + küçük yazı; seçili = koyu levha + altın kenar + sol kenarda altın şerit.
 static func rail_tab(caption: String, icon: Variant) -> Button:
 	var b := Button.new()
 	b.focus_mode = Control.FOCUS_NONE
@@ -505,7 +473,6 @@ static func set_rail(tabs: Array, sel: int) -> void:
 		(b.find_child("Caption", true, false) as Label).add_theme_color_override("font_color", DK.C_ACCENT if on else DK.C_DIM)
 
 
-## Sayfa: levha içeriğini temizleyip yeni sayfayı tam boy yerleştirir.
 static func set_page(mid: Control, page: Control) -> void:
 	for c in mid.get_children():
 		mid.remove_child(c)
@@ -520,7 +487,6 @@ static func clear(box: Node) -> void:
 		c.queue_free()
 
 
-## Kaydırılabilir dikey liste (dokunarak kaydırılır; çubuk ince). Döner: [scroll, vbox].
 static func scroll_list(sep: int = 12) -> Array:
 	var sc := ScrollContainer.new()
 	sc.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
@@ -533,7 +499,6 @@ static func scroll_list(sep: int = 12) -> Array:
 	return [sc, v]
 
 
-## Yazı kutusu (B): koyu kuyu + çizgi kenar, odakta altın kenar; m5x7 yazı.
 static func line_edit(placeholder: String = "", fs: int = FS_BODY, h: float = 96.0) -> LineEdit:
 	var e := LineEdit.new()
 	e.placeholder_text = placeholder
@@ -551,8 +516,6 @@ static func line_edit(placeholder: String = "", fs: int = FS_BODY, h: float = 96
 	return e
 
 
-## İki satırlı iri düğme: [simge] başlık + altında küçük açıklama (prototip _btn(..., sub)). Başlık meta "pk_label"de (set_kind boyar),
-## açıklama meta "pk_sub"da.
 static func big_button(t: String, sub: String, kind: String, pat: Array, w: float, h: float, fs: int = FS_TITLE) -> Button:
 	var b := Button.new()
 	b.focus_mode = Control.FOCUS_NONE

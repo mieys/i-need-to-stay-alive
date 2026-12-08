@@ -1,0 +1,200 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Yeni evciller kontrol</title>
+<meta name="claude:search" content="Bir piksel sanat oyununa eklenen 20 yeni evcil hayvanın kontrol sayfası. Her evcil numaralı bir kartta dört yönde (aşağı, sol, sağ, yukarı) canlı yürüme ve bekleme animasyonuyla, oyun karakterinin yanında gerçek ölçekte görünür. Çimen zemin, yaratık koleksiyonu defteri görünümü; sprite önizleme ve geri bildirim listesi.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Pixelify+Sans:wght@500;700&family=Nunito+Sans:opsz,wght@6..12,400;6..12,700&display=swap" rel="stylesheet">
+<style>
+/* VOICE everyday review sheet for a solo game developer, calm and exact
+   IDEA a creature-collection binder: numbered specimen cards on the game's own grass
+   PICTURE the pets themselves, animated large in four directions, plus a true-scale pairing with the hero
+   COLOUR deep forest ground, game-grass stages, warm yellow numbers, coral flag for derived views
+   TYPE Pixelify Sans display + Nunito Sans text
+   LAYOUT title and controls in one band, then an auto-fill grid of cards; one column on phones */
+:root{color-scheme:light dark;--bg:light-dark(#eef2e4,#121c15);--card:light-dark(#ffffff,#1b2a1f);--ink:light-dark(#18231b,#e8efe3);--dim:light-dark(#56645a,#9fb2a3);--line:light-dark(#d5ddcc,#2b3d30);--acc:light-dark(#b8860b,#f4c542);--flag:light-dark(#c2481f,#ff8a5c);--grass:#5f8f3e;--grass2:#567f38}
+:root[data-theme=light]{color-scheme:light}
+:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0}
+body{background:var(--bg);color:var(--ink);font:16px/1.5 "Nunito Sans",system-ui,sans-serif;overflow-x:clip}
+.band{padding:clamp(20px,3vw,40px) max(4vw,16px)}
+h1{font:700 clamp(32px,5vw,48px)/1.05 "Pixelify Sans",monospace;letter-spacing:-.01em;margin:0 0 8px;text-wrap:balance}
+.lead{margin:0;max-width:68ch;color:var(--dim)}
+.bar{display:flex;flex-wrap:wrap;gap:10px 18px;align-items:center;margin-top:18px}
+.seg{display:flex;flex-wrap:wrap;border:1px solid var(--line);border-radius:10px;overflow:hidden;background:var(--card)}
+.seg button{font:inherit;font-size:15px;border:0;background:none;color:var(--ink);padding:0 14px;min-height:44px;cursor:pointer}
+.seg button[aria-pressed=true]{background:var(--acc);color:#1a1405;font-weight:700}
+.seg button:focus-visible,.zoom input:focus-visible{outline:3px solid var(--flag);outline-offset:-3px}
+.zoom{display:flex;align-items:center;gap:8px;font-size:15px;color:var(--dim)}
+.zoom input{accent-color:var(--acc);width:120px;height:44px}
+.count{font-size:15px;color:var(--dim);white-space:nowrap}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,340px),1fr));gap:18px;padding-top:0}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;overflow:hidden;display:flex;flex-direction:column}
+.head{display:flex;align-items:baseline;gap:10px;padding:12px 14px 8px}
+.num{font:700 26px/1 "Pixelify Sans",monospace;color:var(--acc);min-width:1.6em}
+.name{font:700 20px/1.15 "Pixelify Sans",monospace;flex:1}
+.chip{font-size:13px;padding:2px 8px;border-radius:99px;border:1px solid var(--line);color:var(--dim);white-space:nowrap}
+.chip.d{border-color:var(--flag);color:var(--flag)}
+.stage{background:repeating-linear-gradient(45deg,var(--grass) 0 14px,var(--grass2) 14px 28px);position:relative}
+.stage canvas{display:block;width:100%;image-rendering:pixelated}
+.dirs{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));font-size:13px;color:#eef6e6;text-align:center;padding:0 0 6px;position:absolute;left:0;bottom:0;max-width:100%;pointer-events:none}
+.pair{display:flex;align-items:center;gap:12px;padding:8px 14px;border-top:1px solid var(--line)}
+.pair canvas{background:var(--grass);border-radius:6px;image-rendering:pixelated;flex:none}
+.pair p{margin:0;font-size:13px;color:var(--dim)}
+.info{padding:10px 14px 14px;display:grid;gap:6px;border-top:1px solid var(--line)}
+.info .ab{font-weight:700}
+.info .nt{font-size:14px;color:var(--dim)}
+.foot{color:var(--dim);font-size:14px;padding-top:0}
+.foot code{overflow-wrap:anywhere}
+@media(prefers-reduced-motion:reduce){.stage canvas{animation:none}}
+@media(max-width:600px){.zoom input{width:96px}}
+</style>
+</head>
+<body>
+<header class="band">
+<h1>6 yeni evcil: kontrol sayfası</h1>
+<p class="lead">Her kart oyuna eklenen bir evcil. Üst şeritte dört yön (aşağı, sol, sağ, yukarı), altta oyundaki boyutuyla Talon'un yanında. Sorunlu olanları numarasıyla söylemen yeterli.</p>
+<p class="lead"><b>4. tur:</b> 6 evcil kaldı (Televizyon da iptal). Balon aşağıda önden bakıyor; Damla sağda/solda profil, aşağıda önden.</p>
+<div class="bar">
+<div class="seg" role="group" aria-label="Animasyon">
+<button id="m-walk" aria-pressed="true">Yürüme</button><button id="m-idle" aria-pressed="false">Bekleme</button>
+</div>
+<div class="seg" role="group" aria-label="Süzgeç">
+<button id="f-all" aria-pressed="true">Hepsi</button><button id="f-tiny" aria-pressed="false">Minikler</button><button id="f-four" aria-pressed="false">4 yönlü kaynak</button>
+</div>
+<label class="zoom" for="z">Büyütme <input id="z" type="range" min="2" max="6" step="1" value="4"></label>
+<span class="count" id="cnt"></span>
+</div>
+</header>
+<main class="band grid" id="grid"></main>
+<p class="band foot">Kaynak dosyalar <code>tools/pet_kaynak/yeni_petler/</code>, üretim betiği <code>tools/gen_yeni_petler.py</code>. Boyutlar oyundaki ölçekle: karakter pikseli 0,90, evcil pikseli 0,81 dünya birimi. Yetenek sayıları ilk taslak.</p>
+<script>
+{
+const PETS = /*PETS*/[];
+const REF = /*REF*/{};
+const DIRS = ["down", "left", "right", "up"];
+const DIR_TR = ["Aşağı", "Sol", "Sağ", "Yukarı"];
+const CHAR_K = 0.903, PET_K = 0.8075, FLY_LIFT = 9;
+const state = {mode: "walk", filter: "all", zoom: 4};
+try { const s = JSON.parse(localStorage.getItem("yeni-evcil-onizleme") || "{}"); Object.assign(state, s); } catch (e) {}
+const save = () => { try { localStorage.setItem("yeni-evcil-onizleme", JSON.stringify(state)); } catch (e) {} };
+const esc = s => String(s).replace(/[&<>"']/g, c => ({"&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"}[c]));
+const load = src => { const im = new Image(); im.src = src; return im; };
+const refImg = {idle: load(REF.idle_down.img), walk: load(REF.walk_down.img)};
+const grid = document.getElementById("grid");
+grid.innerHTML = PETS.map(p => {
+  const der = p.src === "yan görünüşten" || p.src === "katmanlı kit";
+  return `<article class="card" data-k="${esc(p.key)}" data-src="${esc(p.src)}">
+<div class="head"><span class="num">${p.n}</span><span class="name">${esc(p.name)}</span><span class="chip${der ? " d" : ""}">${esc(p.src)}</span></div>
+<div class="stage"><canvas class="st" aria-label="${esc(p.name)} dört yön animasyonu"></canvas><div class="dirs">${DIR_TR.map(d => `<span>${d}</span>`).join("")}</div></div>
+<div class="pair"><canvas class="pr" aria-label="${esc(p.name)} ve Talon oyundaki ölçekte"></canvas><p>Oyundaki boyut: Talon ve ${esc(p.name)}${p.fly ? " (uçuyor)" : ""}</p></div>
+<div class="info"><span class="ab">${esc(p.desc)}</span><span class="nt">${esc(p.note)}</span></div>
+</article>`;
+}).join("");
+const cards = [...grid.querySelectorAll(".card")].map((el, i) => {
+  const p = PETS[i];
+  return {el, p, st: el.querySelector(".st"), pr: el.querySelector(".pr"), img: load(p.img)};
+});
+const TINY = new Set(["balon", "damla"]);
+function visible(c) {
+  if (state.filter === "tiny") return TINY.has(c.p.key);
+  if (state.filter === "four") return c.p.src === "4 yönlü kaynak";
+  return true;
+}
+function layout() {
+  let n = 0;
+  for (const c of cards) {
+    const on = visible(c);
+    c.el.hidden = !on;
+    if (!on) continue;
+    n++;
+    const avail = c.el.clientWidth || 340;
+    const slot = c.p.w + 6;
+    const z = Math.max(1, Math.min(state.zoom, Math.floor(avail / (4 * slot))));
+    c.z = z;
+    c.st.width = slot * 4 * z;
+    c.st.height = (c.p.h + 12 + (c.p.fly ? FLY_LIFT : 0)) * z + 22;
+    c.st.style.width = c.st.width + "px";
+    c.st.style.maxWidth = "100%";
+    c.el.querySelector(".dirs").style.width = c.st.width + "px";
+    const S = 3;
+    const ph = REF.idle_down.h * CHAR_K * S;
+    c.pr.width = Math.round((REF.idle_down.w * CHAR_K + c.p.w * PET_K * c.p.k + 10) * S);
+    c.pr.height = Math.round(Math.max(ph, (c.p.h + FLY_LIFT + 4) * PET_K * c.p.k * S) + 8);
+  }
+  document.getElementById("cnt").textContent = `${n} / ${PETS.length} evcil`;
+}
+function frameOf(a, t) {
+  return a.f[Math.floor(t * a.fps) % a.f.length];
+}
+function draw(t) {
+  for (const c of cards) {
+    if (c.el.hidden || !c.img.complete) continue;
+    const {p, z} = c;
+    const g = c.st.getContext("2d");
+    g.imageSmoothingEnabled = false;
+    g.clearRect(0, 0, c.st.width, c.st.height);
+    const slot = p.w + 6;
+    const bob = p.fly ? Math.round(Math.sin(t * 2.4) * 1.5) : 0;
+    DIRS.forEach((d, i) => {
+      const a = p.a[`${state.mode}_${d}`];
+      if (!a) return;
+      const [fx, fy] = frameOf(a, t);
+      const x = (i * slot + 3) * z;
+      const y = 4 * z + bob * z;
+      g.globalAlpha = 0.25;
+      g.fillStyle = "#1d2b12";
+      g.beginPath();
+      g.ellipse(x + p.w * z / 2, (4 + p.h + (p.fly ? FLY_LIFT : 0)) * z - z, p.w * z * 0.32, z * 1.6, 0, 0, Math.PI * 2);
+      g.fill();
+      g.globalAlpha = 1;
+      g.drawImage(c.img, fx, fy, p.w, p.h, x, y, p.w * z, p.h * z);
+    });
+    const q = c.pr.getContext("2d");
+    q.imageSmoothingEnabled = false;
+    q.clearRect(0, 0, c.pr.width, c.pr.height);
+    const S = 3, base = c.pr.height - 4;
+    const r = REF[state.mode === "walk" ? "walk_down" : "idle_down"];
+    const ri = refImg[state.mode];
+    if (ri.complete) {
+      const k = Math.floor(t * r.fps) % r.n;
+      const s = CHAR_K * S;
+      q.drawImage(ri, k * r.w, 0, r.w, r.h, 2, base - (r.h - r.pad) * s, r.w * s, r.h * s);
+    }
+    const a = p.a[`${state.mode}_down`];
+    const [fx, fy] = frameOf(a, t);
+    const s = PET_K * p.k * S;
+    const lift = p.fly ? (FLY_LIFT - bob) * s : 0;
+    q.drawImage(c.img, fx, fy, p.w, p.h, Math.round(REF.idle_down.w * CHAR_K * S + 4), Math.round(base - p.h * s - lift + s), p.w * s, p.h * s);
+  }
+}
+let last = -1;
+const reduce = matchMedia("(prefers-reduced-motion: reduce)").matches;
+function tick(ms) {
+  const t = reduce ? 0 : ms / 1000;
+  const q = reduce ? 0 : Math.floor(t * 30);
+  if (q !== last) { last = q; draw(t); }
+  if (!reduce) requestAnimationFrame(tick);
+}
+function setPressed(ids, on) { ids.forEach(id => document.getElementById(id).setAttribute("aria-pressed", String(id === on))); }
+function sync() {
+  setPressed(["m-walk", "m-idle"], state.mode === "walk" ? "m-walk" : "m-idle");
+  setPressed(["f-all", "f-tiny", "f-four"], "f-" + state.filter);
+  document.getElementById("z").value = state.zoom;
+  layout();
+  draw(performance.now() / 1000);
+}
+document.getElementById("m-walk").addEventListener("click", () => { state.mode = "walk"; save(); sync(); });
+document.getElementById("m-idle").addEventListener("click", () => { state.mode = "idle"; save(); sync(); });
+for (const f of ["all", "tiny", "four"]) document.getElementById("f-" + f).addEventListener("click", () => { state.filter = f; save(); sync(); });
+document.getElementById("z").addEventListener("input", e => { state.zoom = +e.target.value; save(); sync(); });
+const ro = new ResizeObserver(() => { layout(); draw(performance.now() / 1000); });
+ro.observe(grid);
+Promise.all(cards.map(c => c.img.decode().catch(() => {}))).then(() => { sync(); requestAnimationFrame(tick); });
+}
+</script>
+</body>
+</html>

@@ -1,7 +1,5 @@
 extends Node2D
 
-## BOSS PARILTISI (Uçan Şeytan FİNAL: "dışa doğru parıltılı olmalı", 2026-10-09): bossun ARKASINDA, toplamalı (additive) yumuşak dairesel hale; nefes alır. Her peer yerelde kurar (kozmetik).
-## Renk faz/büyüye göre değişir (set_glow_color): mavi-mor (normal), kızıl (faz 2), yeşil (iyileşme). Boss'un çocuğu, `show_behind_parent` ile sprite'ın altında.
 
 const BASE_RADIUS := 150.0
 var _color: Color = Color(0.5, 0.4, 1.0)

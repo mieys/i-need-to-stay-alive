@@ -1,19 +1,6 @@
 extends CanvasLayer
-const Loc := preload("res://scripts/localization.gd") ## dil desteği: Loc.t / Loc.pct (madde 446)
+const Loc := preload("res://scripts/localization.gd")
 
-## EFSUN EKRANI (tasarım belgesi "Efsun ekranı akışı"). Kullanıcının efsun sistemi için sakladığı "A9 - İpucu Tarzı" koyu
-## kart (hafıza: project-enchant-system-card-style) - doku tools/gen_enchant_card.py (360x540, 3 ekran px = 1 sanat px).
-## Kart 4x ölçekte (480x720 - 120x180 sanat pikseli, tam sayı ölçek): açık metinler (efsun ne yapar / bu kart ne verir /
-## efsun gücü önce -> sonra / Final eşyası) 3x kartın dar metin alanına sığmıyordu (kullanıcı: "açıklamalar belirsiz").
-## Tamamen kodla kurulur (sahne dosyası yok - açık editör .tscn'yi eski hâliyle ezemesin). main.gd açar; seçim
-## enchant_chosen ile döner ({"type": "skip"} = geç). Oyun zaten duraklatılmış (process_mode ALWAYS).
-## Kısayollar level ekranıyla aynı: 1/2/3 kart, Space karıştır. Çok oyunculuda level ekranının 25 sn geri sayımı kullanılır.
-## (2026-10-07: elit sandık artık epik eşya veriyor ve chest_menu.gd'yi açıyor; bu ekran efsunlar kapalıyken sadece debug menüsünden
-## gelir. Aşağıdaki intro_chest akışı, efsun elit sandığı geri getirilirse diye duruyor.)
-## Elit sandıktan açılınca (intro_chest) ekran önce elit sandığın açılış animasyonunu kendisi
-## oynatır; kapak patlayınca üç kart sandığın ağzından yelpaze gibi fırlayıp yerlerine iner (reward_reveal.gd), arkalarında
-## tier'a göre ışık huzmeleri yanar (reward_rays.gd - elitte daha parlak + mor hale). Kullanıcı isteği 2026-09-25: "kart
-## içinden fırlamış gibi görünmüyor ... elitte daha da ödüllendirici gözükmesi gerekiyor".
 
 signal enchant_chosen(choice: Dictionary)
 
@@ -22,15 +9,10 @@ const EnchantPool := preload("res://scripts/enchant_pool.gd")
 const ChestOpenAnim := preload("res://scripts/chest_open_anim.gd")
 const RewardReveal := preload("res://scripts/reward_reveal.gd")
 const RewardRays := preload("res://scripts/reward_rays.gd")
-## Kullanıcı isteği (2026-10-02): "yetenek evrimlerindeki kart panelinin ve efsun panelinin kartların vb biraz küçülmesini
-## istiyorum nerdeyse tüm ekranı kaplıyorlar %20 küçülsünler" - kart 4x -> 3x (480x720 -> 360x540, %25). %20 = 3.2x olurdu ve
-## piksel sanatını/yazıyı düzensizleştirirdi (seyyar satıcı 0.75 ölçeğinde yaşandı); 3x tam sayı ve kart dokusunun
-## (levelup_enchant_card_*.png 360x540, hale 390x570) KENDİ boyutu - artık esnetilmeden birebir çiziliyor. Evrim kartları
-## (level_up_screen.gd) bu sabitleri okur, ikisi birlikte küçüldü.
-const CARD_TEXEL := 3.0 ## kart 3x ölçekte (120x180 sanat px)
+const CARD_TEXEL := 3.0
 const FAN_SPIN := [-0.12, 0.0, 0.12]
 const FAN_DELAY := 0.1
-const RAYS_REACH_SCALE := 0.75 ## üç büyük kart yan yana - ışık ekranın tepesine/dibine taşmasın
+const RAYS_REACH_SCALE := 0.75
 const TierCardFx := preload("res://scripts/tier_card_fx.gd")
 const MerchantShopScript := preload("res://scripts/merchant_shop_screen.gd")
 const ReadingUiWatcher := preload("res://scripts/reading_ui_watcher.gd")
@@ -47,7 +29,6 @@ const CARD_TEXTURES := [
 	preload("res://assets/ui/game/levelup_enchant_card_5.png"),
 ]
 const GLOW_TEXTURE := preload("res://assets/ui/game/levelup_enchant_glow.png")
-## Tier yazı rengi (dokudaki tier "hi" tonu; 5 = Final altını) ve seçim halesi renkleri.
 const TIER_TEXT := [Color("#cdd1d6"), Color("#a6c6f4"), Color("#d8aef4"), Color("#f8a890"), Color("#ffe39a")]
 const GLOW_COLORS := [Color("#dfe4ea"), Color("#9cc4ff"), Color("#dcb0ff"), Color("#ffc65a")]
 const DIM_COLOR := Color("#e6d2b0")
@@ -55,8 +36,6 @@ const LEAD_COLOR := Color("#b9a78c")
 const HEAD_COLOR := Color("#ffd66e")
 const POWER_COLOR := Color("#9cc4ff")
 const NOTE_COLOR := Color("#ffb070")
-## Kart içi yerleşim (ekran px, 3x - eski 4x değerlerin 3/4'ü): ikon yuvası, sağında nadirlik·aşama / silah; gömük metin
-## alanı. İkon 64 px = 32 px ikonların tam 2 katı (yuvanın ortasında).
 const ICON_RECT := Rect2(34, 34, 64, 64)
 const BADGE_RECT := Rect2(84, 84, 18, 18)
 const TIER_RECT := Rect2(120, 30, 225, 38)
@@ -66,14 +45,9 @@ const BODY_FONT := 32
 const BODY_MIN_FONT := 24
 const HEADER_FONTS := [32, 24]
 const MobileUIScript := preload("res://scripts/mobile_ui.gd")
-## Telefon (kullanıcı seçimi 2026-10-03, prototip "A - ekranı dolduran kartlar"): kart 3x yerine k katı (k = 5/3 -> 600x900,
-## sığmazsa 4/3) - doku tam sayı sanat pikseli katında, iç dikdörtgenler k ile ölçeklenir, yazılar telefon boylarında
-## (mobile_ui.gd CHOICE_*). Karıştır solda, Geç + geri sayım sağda dikey büyük düğmeler; Yasakla kartın alt kenarında.
-## Masaüstünde k = 1, her şey eskisi gibi. Evrim kartları (level_up_screen.gd) aynı yardımcıları kullanır.
 const MOBILE_CARD_GAP := 48.0
 
 
-## Kartın k katı dikdörtgeni (k = 1 masaüstü 3x).
 static func card_rect(r: Rect2, k: float) -> Rect2:
 	return Rect2((r.position * k).round(), (r.size * k).round())
 
@@ -87,7 +61,6 @@ static func body_fonts(k: float) -> Array:
 
 var player_ref: Node = null
 var use_chest_timer: bool = false
-## true: elit sandık girişi (sandık -> kartlar fırlar). false: kartlar doğrudan belirir (debug menüsü).
 var intro_chest: bool = false
 var _revealed: bool = true
 var _rays: Array = []
@@ -133,7 +106,6 @@ func _ready() -> void:
 			r.fade = 1.0
 	UISound.connect_all_buttons(self)
 	if NetworkManager.is_multiplayer_active:
-		## Level akışında level ekranının, sandık akışında (efsun sandığı) sandığın geri sayımı - süre dolunca ilk kart.
 		if use_chest_timer:
 			NetworkManager.chest_countdown_tick.connect(_on_timer_tick)
 		else:
@@ -154,7 +126,6 @@ func _build() -> void:
 	dim.set_anchors_preset(Control.PRESET_FULL_RECT)
 	dim.mouse_filter = Control.MOUSE_FILTER_STOP
 	add_child(dim)
-	## Kartların arkası: sandık sahnesi, sonra ışık huzmeleri (kartlar her şeyin önünde).
 	_stage = _make_layer("ChestStage")
 	_rays_layer = _make_layer("RewardRays")
 
@@ -174,7 +145,6 @@ func _build() -> void:
 	add_child(title)
 	_title = title
 
-	## Sahip olunan efsunlar - hangi silahta hangi efsun, hangi aşamada (kartların neyi ilerlettiği anlaşılsın).
 	_owned_label = Label.new()
 	_owned_label.set_anchors_preset(Control.PRESET_CENTER_TOP)
 	_owned_label.offset_left = -900.0
@@ -185,7 +155,6 @@ func _build() -> void:
 	_owned_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	_owned_label.clip_text = true
 	UIKit.style_label(_owned_label, 24, UIKit.C_TEXT, 0)
-	## Kartların ışık huzmeleri bu satırın arkasından geçer - koyu gömük zemin okunur kalsın (genişlik metne göre, bkz. _roll_choices).
 	_owned_label.add_theme_stylebox_override("normal", UIKit.panel_style("inset_tight"))
 	add_child(_owned_label)
 
@@ -201,14 +170,12 @@ func _build() -> void:
 	row.offset_top = -_card_size.y * 0.5 - 20.0
 	row.offset_bottom = _card_size.y * 0.5 - 20.0
 	if mobile:
-		## Telefonda kartlar başlığın altından ekranın dibine kadar (bkz. mobile_ui.gd CHOICE_TOP).
 		row.offset_top = MobileUIScript.CHOICE_TOP - view.y * 0.5
 		row.offset_bottom = row.offset_top + _card_size.y
 	row.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(row)
 	for i in range(3):
 		var col := VBoxContainer.new()
-		## Telefonda Yasakla kartın alt kenarının üstüne biner (kart ekranın boyu kadar - altında yer yok).
 		col.add_theme_constant_override("separation", -40 if mobile else 10)
 		col.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		row.add_child(col)
@@ -220,7 +187,7 @@ func _build() -> void:
 		card.focus_entered.connect(_on_card_hover.bind(i, true))
 		card.focus_exited.connect(_on_card_hover.bind(i, false))
 		_cards.append(card)
-		UiAnim.skip(card) ## kendi animasyonu var (madde 200)
+		UiAnim.skip(card)
 		var rays: Control = RewardRays.new()
 		_rays_layer.add_child(rays)
 		rays.setup(card, _card_size, CARD_TEXEL * _k, 1, intro_chest, RAYS_REACH_SCALE)
@@ -270,8 +237,6 @@ func _build() -> void:
 	add_child(_fx_layer)
 
 
-## Telefon: alt çubuk yerine ekranın iki yanında dikey büyük düğmeler (karıştır solda, geç + geri sayım sağda). _bar tüm
-## ekranı kaplayan saydam bir kap olur (giriş animasyonundaki görünürlük geçişi aynen çalışsın).
 func _layout_mobile_bar(bar: HBoxContainer) -> void:
 	var holder := Control.new()
 	holder.name = "SideButtons"
@@ -320,7 +285,6 @@ func _set_title(text: String) -> void:
 	_title.offset_right = roundf(tw * 0.5)
 
 
-## Elit sandık girişi: kartlar/butonlar gizli, ekranın ortasında elit sandık açılır (chest_open_anim.gd - tıklama/tuş atlar).
 func _start_chest_intro() -> void:
 	_set_title("ELİT SANDIK")
 	for card in _cards:
@@ -336,7 +300,7 @@ func _start_chest_intro() -> void:
 	var view: Vector2 = get_viewport().get_visible_rect().size
 	anim.size = anim.custom_minimum_size
 	anim.position = Vector2((view.x - anim.size.x) * 0.5, view.y * 0.5 - 20.0 - anim.size.y * 0.55)
-	_chest_center = anim.position + anim.size * Vector2(0.5, 0.52) ## altın kesesi buradan fışkırır (bkz. _on_card_pressed)
+	_chest_center = anim.position + anim.size * Vector2(0.5, 0.52)
 	anim.pivot_offset = anim.size * 0.5
 	anim.scale = Vector2(0.6, 0.6)
 	anim.modulate.a = 0.0
@@ -354,7 +318,6 @@ func _start_chest_intro() -> void:
 	anim.burst.connect(_reveal_from_chest, CONNECT_ONE_SHOT)
 
 
-## Kapak patladı: kartlar sandığın ağzından sırayla (sol, orta, sağ) fırlar; her biri inince parlar ve ışığı yanar.
 func _reveal_from_chest() -> void:
 	if _revealed:
 		return
@@ -382,7 +345,6 @@ func _on_card_landed(i: int) -> void:
 	RewardReveal.land_fx(self, card, card.get_node("Frame") as TextureRect, int(card.get_meta("ray_tier", 1)), true, _fx_layer, _rays[i])
 
 
-## Kartlar indi (ya da süre doldu): butonlar/başlık satırı belirir, sandık aşağı kayarak söner, seçim açılır.
 func _finish_reveal() -> void:
 	if _revealed:
 		return
@@ -415,7 +377,6 @@ func _make_card() -> Button:
 	var card := Button.new()
 	card.custom_minimum_size = _card_size
 	card.flat = true
-	## Kumandayla seçilebilsin (bkz. gamepad_ui.gd - odak sadece kumanda kullanılırken verilir, Space/fare akışı aynı).
 	card.focus_mode = Control.FOCUS_ALL
 	card.add_to_group(&"gamepad_first_focus")
 	for st in ["normal", "hover", "pressed", "focus", "disabled", "hover_pressed"]:
@@ -510,7 +471,6 @@ func _fill_card(i: int) -> void:
 	var card: Button = _cards[i]
 	var c: Dictionary = _choices[i] if i < _choices.size() else {}
 	var d: Dictionary = EnchantPool.describe(c)
-	## 2026-09-30: nadirlik yok - efsun kartları mor (Tier 3), Final kırmızı (Tier 4); havuz kartın "tier"ini zaten böyle yazar.
 	var tier: int = clampi(int(c.get("tier", 1)), 1, 4)
 	var frame: TextureRect = card.get_node("Frame")
 	frame.texture = CARD_TEXTURES[tier - 1]
@@ -548,8 +508,6 @@ func _fill_card(i: int) -> void:
 	ban.text = Loc.t("Yasakla (%d)") % GameManager.enchant_banish_left
 
 
-## Kart metni: ad + tek metin (başlangıçta nasıl çalıştığı, geliştirmede ne değiştiği - bkz. EnchantPool.describe sade kart
-## notu). lead/head/power/note boşsa çizilmez (altın kartı lead kullanır).
 static func _card_bbcode(d: Dictionary) -> String:
 	var parts: Array = ["[color=#fff0d6]%s[/color]" % str(d["title"])]
 	if str(d["lead"]) != "":
@@ -565,7 +523,6 @@ static func _card_bbcode(d: Dictionary) -> String:
 	return "\n\n".join(parts)
 
 
-## Tek satırlık başlık etiketi sığmıyorsa 32 -> 24 px (piksel yazı tipi 8'in katlarında net kalır).
 static func _fit_header(lbl: Label, width: float, fonts: Array = HEADER_FONTS) -> void:
 	for fs in fonts:
 		lbl.add_theme_font_size_override("font_size", fs)
@@ -586,7 +543,6 @@ func _fit_text(text: RichTextLabel) -> void:
 	while fs > int(sizes[-1]) and float(text.get_content_height()) > card_rect(TEXT_RECT, _k).size.y:
 		fs -= 8
 		_set_text_size(text, fs)
-		## İçerik yüksekliği bir sonraki karede güncellenir - hemen tekrar ölçmek eski değeri okur.
 		await get_tree().process_frame
 		if not is_instance_valid(text):
 			return
@@ -643,7 +599,6 @@ func _on_banish_pressed(i: int) -> void:
 		return
 	GameManager.enchant_banish_left -= 1
 	GameManager.enchant_banished.append("%d:%s" % [int(c["slot"]), str(c["id"])])
-	## Sadece o kart yenilenir: havuzdan ekranda olmayan yeni bir kart.
 	var visible_keys: Array = _shown_keys.duplicate()
 	var fresh: Array = EnchantPool.build(player_ref, visible_keys)
 	var replacement: Dictionary = {}
@@ -693,8 +648,6 @@ func _on_card_pressed(i: int) -> void:
 	var tw: Tween = TierCardFx.celebrate(self, card, card.get_node("Frame") as TextureRect, int(card.get_meta("tier", 1)), _fx_layer)
 	tw.chain().tween_callback(func() -> void:
 		var choice: Dictionary = _choices[i]
-		## Altın kesesi kartı: ekran kapanınca elit sandık yerinde yeniden belirir, altın ağzından sol üstteki altın paneline
-		## fışkırır (player.apply_enchant_choice -> gold_reward_fx.gd). Sandıksız açılışta (debug) kartın yerinden.
 		if str(choice.get("type", "")) == "gold" and is_instance_valid(card):
 			choice = choice.duplicate()
 			choice["fx_from"] = _chest_center if intro_chest else card.get_global_transform_with_canvas() * (card.size * 0.5)
@@ -732,7 +685,6 @@ func _on_timer_tick(remaining: float) -> void:
 		_countdown_label.text = "%ds" % int(ceil(remaining))
 	if remaining <= 0.0 and not _has_chosen:
 		if not _revealed:
-			## Süre giriş animasyonunda dolduysa (neredeyse imkânsız, 25 sn) kartları anında göster ve ilkini seç.
 			for c in _cards:
 				c.modulate.a = 1.0
 			_finish_reveal()

@@ -71,7 +71,7 @@ const ALIVE_TARGET := 6
 ## Kovalayan canı = saldırı gücü x bu (2-3 isabette ölür): öldürmeyle tetiklenen özellikler (Seri Parmak, Sıçrayan Zehir, Kırık Buz parçalanması)
 ## klipte gerçekten çalışsın (kullanıcı 2026-11-15: "silahların özelliklerinin aktifleştiğinden emin ol").
 const CHASER_HP_AP := 3.0
-## Silaha göre can çarpanı: Gökkuşağı özelliği (Göz Kamaştırma) ışın AYNI düşmanda 3 sn tutulunca -> düşman ~4 sn dayanmalı; Buz Asası (Kırık Buz:
+## Silaha göre can çarpanı: Gökkuşağı özelliği (Göz Kamaştırma) ışın AYNI düşmanda 3 sn tutulunca -> düşman ~4 sn dayanmalı; Buz Asası (Kırağı Patlaması:
 ## her 2. isabet dondurur, donmuşken ölen parçalanır) isabeti zayıf -> 3. isabette ölsün.
 const WEAPON_HP_AP := {"gokkusagi": 6.0, "buz_asasi": 1.5, "dagger": 5.0, "tabanca": 0.9} ## tabanca (Seri Parmak): her atış öldürsün -> 3 sn içinde 2+ yığın
 ## Bıçak (Kanayan Kesikler): 2 sn içinde art arda 3 isabet -> patlama; hedef 3. isabette hâlâ CANLI olmalı (ölüde kanama silinir) ve
@@ -112,7 +112,7 @@ const TRAIT_PROOF := {
 	"yay": [["var", "attacks", 4]],
 	"crossbow": [["var", "drops", 1]],
 	"boomerang": [["var", "bounces", 4]],
-	"buz_asasi": [["add", "fx_enchant_sprite:crystal_burst", 1]],
+	"buz_asasi": [["var", "blasts", 3]], ## madde 914: Kırağı Patlaması (isabet başına alan patlaması)
 	"fisek": [["add", "fx_enchant_sprite:mini_pop", 8]],
 	"pence": [["add", "fx_enchant_sprite:shuriken_hit", 8]],
 	"topuz": [["add", "fx_enchant_sprite:seismic_ring", 1]],

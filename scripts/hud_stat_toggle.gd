@@ -1,14 +1,11 @@
 extends Control
 
-## Portrenin (seviye rozetinin) altındaki küçük düğme: mini stat panelini (hud_stat_panel.gd) açar/kapar - kullanıcı isteği 2026-10-14
-## ("normalde kapalı olacak ancak karakter portresinin altındaki boşlukta butonla açılacak"). Seçilen prototip "B": koyu levha +
-## küçük çubuk grafik + yön oku (kapalı "<" = sola açılır, açık ">" + basılı). Açık/kapalı oturum içinde hatırlanır.
 
 const PixelIcons := preload("res://scripts/hud_pixel_icons.gd")
 const SIZE := Vector2(64, 20)
 const HudTheme := preload("res://scripts/hud_theme.gd")
 const OUTLINE := HudTheme.OUTLINE
-const PLATE := HudTheme.DOCK_INSET ## madde 454
+const PLATE := HudTheme.DOCK_INSET
 const PLATE_ON := HudTheme.DOCK_PLATE_ON
 const PLATE_HOVER := HudTheme.DOCK_STRIPE
 const GOLD := Color(0.98, 0.82, 0.30)
@@ -19,7 +16,7 @@ const BARS: Array[int] = [4, 8, 6, 11]
 
 static var remembered_open: bool = false
 
-var panel: Control = null ## hud.gd bağlar
+var panel: Control = null
 var _hover: bool = false
 
 

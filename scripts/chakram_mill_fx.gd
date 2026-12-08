@@ -1,12 +1,5 @@
 extends Node2D
 
-## ÇELİK DEĞİRMEN görseli (madde 591, Seken Çelik finali - scripts/weapon_traits/seken_celik.gd): çakramın döndüğü yerde bıraktığı,
-## yerinde testere gibi dönen ÇELİK KOPYASI. Yalnız görsel - hasarı kasterdeki özellik davranışı verir (yerinde tik). Kaster ve diğer
-## oyuncular AYNI yoldan kurar: EnchantFx "chakram_mill" (spawn yerelde, broadcast_enchant_area güvenilir kanaldan; CLAUDE.md iki-yer kuralı).
-## Katmanlar çakramın kendi sayfaları, aynı sanat ızgarasında (1 piksel = 0,7475 dünya px, uçan çakram ve kafadaki ikonla aynı):
-##   mill (dış bıçak halkası + gövdeye sarmal inen buz izi, tools/gen_chakram_fx.py) -> whirl (gövdenin girdabı) -> gövde (RotSprite).
-## Kare dönüş açısına göre SEÇİLİR (gövde döndürülmez - piksel ızgarası), uçan çakramla aynı kural. Açılış: küçükten büyüyerek belirir,
-## kapanış: son FADE_OUT sn küçülerek söner. Ruh hâli (madde 438): owner_peer alanı -> sahibi menüdeyken donar (Limbo).
 const WeaponTierArtScript := preload("res://scripts/weapon_tier_art.gd")
 const RotFrames := preload("res://assets/weapons/chakram/spin_frames.tres")
 const WhirlFrames := preload("res://assets/fx/chakram/whirl_frames.tres")
@@ -15,7 +8,6 @@ const ROT_STEPS := 24
 const SPIN_DEG := 720.0
 const FADE_IN := 0.12
 const FADE_OUT := 0.35
-## Çelik kopya: gövde hafif soğuk ve az saydam (asıl çakramdan ayırt edilsin, sahnede ikinci bir silah gibi durmasın).
 const TINT := Color(0.86, 0.94, 1.0, 0.88)
 
 var duration: float = 2.5

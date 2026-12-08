@@ -1,32 +1,26 @@
 shader_type canvas_item;
 
-// Shaman E (Kalkan Totemi) KALKAN ŞERİDİ - "Işık Tülü" (madde 567; prototip madde 562 D2 + ızgara G1, kullanıcı seçti).
-// Taşın rün merkezinden (p0) hedefin KALKAN BALONCUĞUNUN taşa bakan yüzüne (p1) kavisli, dalgalanarak akan tül + parlak orta çizgi;
-// son üçte birde hedefin kalkan rengine döner, değdiği yerde baloncuk yüzeyinde parlak yay.
-// PARAZİTSİZ (madde 562 ek 4): her parça kendi DÜNYA ızgara hücresinin (cell = karakter pikseli 0,903) MERKEZİNE göre karar verir ->
-// hücre ya tam dolu ya boş, kenarlar tırtıksız, dalga tam piksel adımlarla akar. Düğüm top_level (0,0)'da: yerel köşe = dünya.
-
 uniform float cell = 0.903;
 uniform vec2 p0;
 uniform vec2 p1;
-uniform float arc_h = 10.0;      // kavis yüksekliği (dünya)
-uniform float wave_len = 34.0;   // dalga boyu (dünya)
-uniform float wave_amp = 1.4;    // dalga genliği (dünya)
-uniform float wave_speed = 1.0;  // saniyede dalga
+uniform float arc_h = 10.0;
+uniform float wave_len = 34.0;
+uniform float wave_amp = 1.4;
+uniform float wave_speed = 1.0;
 uniform float time_s = 0.0;
-uniform float half_outer = 2.5;  // hücre: dış tül
-uniform float half_inner = 1.5;  // hücre: iç tül
-uniform vec4 col_outer_a : source_color = vec4(0.290, 0.659, 1.0, 1.0);  // taş ucu (E mavisi)
+uniform float half_outer = 2.5;
+uniform float half_inner = 1.5;
+uniform vec4 col_outer_a : source_color = vec4(0.290, 0.659, 1.0, 1.0);
 uniform vec4 col_inner_a : source_color = vec4(0.651, 0.847, 1.0, 1.0);
 uniform vec4 col_hot_a : source_color = vec4(1.0, 1.0, 1.0, 1.0);
-uniform vec4 col_outer_b : source_color = vec4(0.290, 0.659, 1.0, 1.0); // kalkan ucu (baloncuk rengi)
+uniform vec4 col_outer_b : source_color = vec4(0.290, 0.659, 1.0, 1.0);
 uniform vec4 col_inner_b : source_color = vec4(0.651, 0.847, 1.0, 1.0);
 uniform vec4 col_hot_b : source_color = vec4(1.0, 1.0, 1.0, 1.0);
 uniform vec2 bub_c;
-uniform float bub_r = 0.0;       // 0 = baloncuk yok (yay çizilmez)
-uniform float th0 = 0.0;         // baloncuk merkezinden taşa açı
-uniform float span = 0.733;      // yay yarı açısı (42 derece)
-uniform float alpha_mult = 1.0;  // bağ belirme / sönme
+uniform float bub_r = 0.0;
+uniform float th0 = 0.0;
+uniform float span = 0.733;
+uniform float alpha_mult = 1.0;
 
 varying vec2 world_pos;
 
@@ -79,7 +73,6 @@ void fragment() {
 		col = vec4(c_line, clamp((0.7 + 0.3 * bright) * fade, 0.0, 1.0));
 	}
 	if (bub_r > 0.0) {
-		// baloncuk yüzeyinde yay: dalga tepesi vardıkça parlar
 		float glow = 0.6 + 0.4 * (0.5 + 0.5 * cos(len / wave_len * TAU - time_s * TAU * wave_speed));
 		vec2 rel = cc - bub_c;
 		float rr = length(rel) / cell;

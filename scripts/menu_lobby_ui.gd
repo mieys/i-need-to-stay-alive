@@ -1,21 +1,15 @@
 extends RefCounted
 
-## Çok oyunculu menülerin ORTAK parçaları (2026-10-11 lobi sistemi): oda listesi (room_browser.gd), oda lobisi (room_lobby.gd)
-## ve karakter seçimi (lobby_menu.gd) aynı oyuncu satırını, yüz portresini ve sohbet kutusunu kullanır. Eskiden bunlar
-## lobby_menu.gd'nin içindeydi.
 
 const WeaponCatalog := preload("res://scripts/weapon_catalog.gd")
 const PetCatalog := preload("res://scripts/pet_catalog.gd")
 const SpiritualSkillsScript: GDScript = preload("res://scripts/spiritual_skills.gd")
 const PreviewScript: GDScript = preload("res://scripts/menu_character_preview.gd")
 
-## Portreler (characters.gd "portrait") 48x48 TAM BOY çizimler - yüz o boyutta seçilmiyor. Çizili alanın üst-ortasından
-## FACE_ART x FACE_ART sanat pikseli (baş + şapka) kesilir, tam sayı katında büyütülür - piksel sanatı bozulmaz.
 const FACE_ART := 24
 static var _face_cache: Dictionary = {}
 
 
-## Portrenin baş kısmı: çizili alanın yatay ortası, üst kenarından bir piksel yukarısı. Kesimler önbellekte.
 static func face_texture(path: String) -> Texture2D:
 	if path == "" or not ResourceLoader.exists(path):
 		return null
@@ -58,9 +52,6 @@ static func face_rect(char_id: int, px: float) -> Control:
 	return face
 
 
-## Odadaki bir oyuncu satırı: YÜZ + 1. satır isim [HOST] (+ hazır rozeti), 2. satır karakter adı + başlangıç silahı ve ruhani
-## yetenek ikonu (lobby_players "weapon"/"spirit"). opts: fs_body, fs_small, k (portre katı), ready_badge (bool), extra (Control:
-## satırın sonuna, ör. "At" düğmesi).
 static func make_player_row(pinfo: Dictionary, opts: Dictionary) -> Control:
 	var fs_body: int = int(opts.get("fs_body", MenuKit.FS_BODY))
 	var fs_small: int = int(opts.get("fs_small", MenuKit.FS_SMALL))
@@ -86,7 +77,7 @@ static func make_player_row(pinfo: Dictionary, opts: Dictionary) -> Control:
 	var host_tag: String = "  [HOST]" if pinfo.get("is_host", false) else ""
 	var name_lbl := MenuKit.make_label("%s%s" % [pinfo.get("name", "Oyuncu"), host_tag], fs_body, MenuKit.C_TEXT)
 	name_lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	name_lbl.auto_translate_mode = Node.AUTO_TRANSLATE_MODE_DISABLED ## oyuncu adı çevrilmez ("Can" -> "Health" olmasın, 2026-11-15)
+	name_lbl.auto_translate_mode = Node.AUTO_TRANSLATE_MODE_DISABLED
 	name_lbl.clip_text = true
 	name_lbl.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 	top.add_child(name_lbl)
@@ -126,7 +117,6 @@ static func make_player_row(pinfo: Dictionary, opts: Dictionary) -> Control:
 	return row
 
 
-## Boş oda yeri satırı (oda lobisi: sınıra kadar).
 static func make_empty_row(fs_body: int, k: int) -> Control:
 	var row := HBoxContainer.new()
 	row.add_theme_constant_override("separation", 10)
@@ -153,8 +143,6 @@ static func _loadout_icon(tex: Texture2D, px: float, tip: String) -> Control:
 	return frame
 
 
-## Bağlantı koptuysa (host kapattı, atıldım, ağ gitti) oda listesine döner; sebep NetworkManager.last_status_message'ta.
-## Oda lobisi ve karakter seçimi her karede çağırır.
 static func leave_if_disconnected(node: Node) -> bool:
 	if NetworkManager.is_multiplayer_active:
 		return false
@@ -162,16 +150,12 @@ static func leave_if_disconnected(node: Node) -> bool:
 	return true
 
 
-## Ekran ölçüleri (masaüstü / telefon): fs_body, fs_small, ctl_h, k + oda ekranlarının İÇERİK ölçüleri (2026-10-11, kullanıcı:
-## "oda kurma arayüzlerinin içindeki şeyler çok ufak ve arayüzün kendisi çok büyük - butonlar hariç"): fs_label (etiket/liste/sohbet
-## yazısı), fs_input + input_h (yazı kutuları). Piksel yazı tipi (m5x7) 16'nın katlarında net: 32 / 48. Düğmeler fs_body + ctl_h ile aynı kalır.
 static func sizes(mobile: bool) -> Dictionary:
 	if mobile:
 		return {"fs_body": 40, "fs_small": 32, "ctl_h": 96.0, "k": 2, "fs_label": 40, "fs_input": 48, "input_h": 96.0}
 	return {"fs_body": MenuKit.FS_BODY, "fs_small": MenuKit.FS_SMALL, "ctl_h": 48.0, "k": 1, "fs_label": MenuKit.FS_BODY, "fs_input": 48, "input_h": 64.0}
 
 
-## Ekranın kullanılabilir alanı (telefonda güvenli kenar payı düşülmüş).
 static func safe_rect(node: Control, mobile: bool) -> Rect2:
 	var view: Vector2 = node.get_viewport().get_visible_rect().size
 	if not mobile:

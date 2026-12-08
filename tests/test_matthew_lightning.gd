@@ -102,8 +102,11 @@ func test_ball_and_shield_formulas() -> void:
 	var t_part: float = ML.push_travel_time(140.0, 34.0)
 	assert(t_part > 0.0 and t_part < t_full and t_full < 0.6, "fırlayan yaratık yakındakine daha çabuk varır: %s / %s" % [t_part, t_full])
 	## Madde 787 (2. tur): R şarjı GİDİLEN YOLDAN, tavansız: taban hızla 1 sn'lik yol = +%20 SG (r1 evrimiyle x1,5); ışınlanma sayılmaz.
-	assert(is_equal_approx(ML.charge_gain(ML.GHOST_BASE_SPEED * 0.5), 0.1) and is_zero_approx(ML.charge_gain(0.0)), "şarj: yol / taban hız x %20")
-	assert(is_equal_approx(ML.charge_gain(ML.GHOST_BASE_SPEED * 0.5, true), 0.15) and is_zero_approx(ML.charge_gain(ML.GHOST_TELEPORT_DIST + 1.0)), "Yüksek Gerilim %50 hızlı, ışınlanma sayılmaz")
+	assert(is_equal_approx(ML.charge_gain(ML.GHOST_BASE_SPEED * 0.5), 0.075) and is_zero_approx(ML.charge_gain(0.0)), "şarj: yol / taban hız x %15")
+	assert(is_equal_approx(ML.charge_gain(ML.GHOST_BASE_SPEED * 0.5, true), 0.1125) and is_zero_approx(ML.charge_gain(ML.GHOST_TELEPORT_DIST + 1.0)), "Yüksek Gerilim %50 hızlı, ışınlanma sayılmaz")
+	assert(is_equal_approx(ML.path_charge(ML.GHOST_BASE_SPEED * 4.0), 0.6) and is_zero_approx(ML.path_charge(-5.0)), "Q yolu: ışınlanma sınırı yok, aynı oran")
+	assert(is_equal_approx(ML.ult_speed_mult(0.0), 1.2) and is_equal_approx(ML.ult_speed_mult(15.0), 1.95) and is_equal_approx(ML.ult_speed_mult(-3.0), 1.2), "ulti hızı: %20 + her sn %5")
+	assert(is_equal_approx(ML.ball_speed_mult(0), 1.2) and is_equal_approx(ML.ball_speed_mult(5), 1.45), "top hızı: %20 taban + çarpma başına %5")
 	assert(is_equal_approx(ML.ult_visual(1.5), 0.5) and is_equal_approx(ML.ult_visual(9.0), 1.0), "görünüm +%300'de tam plazma, sonra en parlak kalır")
 	assert(ML.glow_step(0.84) == 8 and ML.glow_step(1.0) == 10 and ML.glow_step(0.0) == 0, "ağ basamağı 0..10")
 	assert(ML.pack_state(2, true, 7) == [2, 1, 7, -1] and ML.pack_state(0, false, 0, 5) == [0, 0, 0, 5], "ağ paketi [top, güçlenmiş, parıltı, ulti]")
@@ -489,6 +492,26 @@ func test_q_dashes_strikes_each_target_and_returns() -> void:
 	_cleanup()
 
 
+func test_q_path_feeds_ult_charge_once() -> void:
+	var player: Node = _make_player()
+	await _phys(2)
+	var origin: Vector2 = player.global_position
+	var e: Node2D = _enemy(origin + Vector2(90.0, 0.0))
+	player._skill_shield_dome()
+	player._skill_matthew_lightning_strike()
+	await get_tree().create_timer(1.2).timeout
+	assert(not bool(player.is_matthew_q_dashing()) and player.global_position.distance_to(origin) < 1.0, "Q bitti, başa döndü")
+	var leg: float = 90.0 - (float(player._matthew_enemy_radius(e)) + ML.Q_STOP_GAP)
+	var expect: float = ML.path_charge(leg * 2.0)
+	var got: float = float(player._matthew_ult_charge)
+	assert(leg > 5.0 and got >= expect * 0.99 and got <= expect * 1.3, "Q'nun gidiş + dönüş yolu şarj biriktirir (tek sayım; çarpışma itmesi birkaç px ekler): %s / %s" % [got, expect])
+	player._pop_matthew_dome(false)
+	player._skill_matthew_lightning_strike()
+	await get_tree().create_timer(1.2).timeout
+	assert(is_zero_approx(float(player._matthew_ult_charge)), "ulti kapalıyken Q şarj biriktirmez")
+	_cleanup()
+
+
 func test_q_without_targets_does_not_dash() -> void:
 	var player: Node = _make_player()
 	player._skill_matthew_lightning_strike()
@@ -497,43 +520,57 @@ func test_q_without_targets_does_not_dash() -> void:
 
 # ------------------------------------------------------------------ E
 
-func test_ball_form_is_invulnerable_and_pulls_weapons_in() -> void:
+func test_ball_form_cuts_damage_speeds_up_and_pulls_weapons_in() -> void:
 	var player: Node = _make_player()
 	await _phys(2)
-	var hp0: float = player.health
+	player.set_physics_process(false)
 	var move0: float = player.get_effective_move_speed()
+	player.health = player.max_health
+	player._last_damage_taken_at_msec = 0
+	var hp_a: float = player.health
+	player.take_damage(50.0)
+	var normal_loss: float = hp_a - player.health
+	assert(normal_loss > 0.0, "form dışında hasar alınır: %s" % normal_loss)
 	player._skill_matthew_ball()
 	assert(bool(player._matthew_ball_active) and not player.anim.visible, "top formunda karakter sprite'ı gizli")
 	assert(is_instance_valid(player.get("_matthew_ball_fx")), "top görseli kuruldu")
 	assert(player.is_ghost_now() and player._vampir_weapons_absorbed(), "yaratıkların içinden geçer, silahlar içeride")
-	## Madde 787 2. tur: sabit %20 kalktı - hız yalnız çarptıkça (her isabet 1 sn +%5, en çok %25).
-	assert(is_equal_approx(player.get_effective_move_speed(), move0), "formun başında hız bonusu yok")
+	assert(is_equal_approx(player.get_effective_move_speed(), move0 * 1.2), "formun başında %%20 hız bonusu: %s" % (player.get_effective_move_speed() / move0))
 	var dummy: Node2D = _enemy(player.global_position + Vector2(600.0, 0.0))
 	for _i in range(7):
 		player._matthew_ball_damage(dummy)
-	assert(is_equal_approx(player.get_effective_move_speed(), move0 * 1.25), "çarptıkça hızlanır, tavan %%25: %s" % (player.get_effective_move_speed() / move0))
+	assert(is_equal_approx(player.get_effective_move_speed(), move0 * 1.45), "çarptıkça ek hız, tavan %%25 (toplam %%45): %s" % (player.get_effective_move_speed() / move0))
 	player._process_matthew_ball(ML.BALL_HIT_SPEED_TIME + 0.01)
-	assert(is_equal_approx(player.get_effective_move_speed(), move0), "yığınlar 1 sn sonra düşer")
+	assert(is_equal_approx(player.get_effective_move_speed(), move0 * 1.2), "yığınlar 1 sn sonra düşer, %%20 taban kalır")
 	player._matthew_ball_damage(dummy)
 	player._process_matthew_ball(0.5)
 	player._matthew_ball_damage(dummy)
 	player._process_matthew_ball(0.6)
-	assert(is_equal_approx(player.get_effective_move_speed(), move0 * 1.05), "her yığının kendi süresi var")
-	player.take_damage(500.0)
-	assert(is_equal_approx(player.health, hp0), "top formunda dokunulmaz")
+	assert(is_equal_approx(player.get_effective_move_speed(), move0 * 1.25), "her yığının kendi süresi var")
+	player.health = player.max_health
+	player._last_damage_taken_at_msec = 0
+	var hp_b: float = player.health
+	player.take_damage(50.0)
+	var ball_loss: float = hp_b - player.health
+	assert(ball_loss > 0.0 and absf(ball_loss - normal_loss * 0.2) < 0.001, "top formunda hasar %%80 azalır, dokunulmaz değil: %s / %s" % [ball_loss, normal_loss])
 	assert(int(player.matthew_net_state()[0]) == 1, "ağ durumu: top açık")
 	player._end_matthew_ball()
 	assert(not bool(player._matthew_ball_active) and player.anim.visible, "form bitince karakter geri görünür")
 	assert(not player.is_ghost_now() and not player._vampir_weapons_absorbed(), "form bitince silahlar geri çıkar")
 	assert(is_equal_approx(player.get_effective_move_speed(), move0), "hız bonusu biter")
+	player.health = player.max_health
+	player._last_damage_taken_at_msec = 0
+	var hp_c: float = player.health
+	player.take_damage(50.0)
+	assert(is_equal_approx(hp_c - player.health, normal_loss), "form bitince hasar azaltma biter")
 	## Geliştirmeler: çarpma hızı tavanı %40, final büyük top.
 	player.apply_skill_evolution("matthew_e4", true)
 	player.apply_skill_evolution("matthew_ef", true)
 	player._skill_matthew_ball()
-	assert(is_equal_approx(player.get_effective_move_speed(), move0), "yeni formda yığın yok")
+	assert(is_equal_approx(player.get_effective_move_speed(), move0 * 1.2), "yeni formda yığın yok, taban %%20 var")
 	for _i in range(10):
 		player._matthew_ball_damage(dummy)
-	assert(is_equal_approx(player.get_effective_move_speed(), move0 * 1.4), "Aşırı Yük: tavan %%40: %s" % (player.get_effective_move_speed() / move0))
+	assert(is_equal_approx(player.get_effective_move_speed(), move0 * 1.6), "Aşırı Yük: tavan %%40 (toplam %%60): %s" % (player.get_effective_move_speed() / move0))
 	assert(bool(player.get("_matthew_ball_fx").get("big")) and int(player.matthew_net_state()[0]) == 2, "Dev Küre: büyük sayfa + ağda 2")
 	assert(is_equal_approx(player._matthew_ball_radius(), ML.BALL_REACH * ML.BALL_BIG_MULT), "Dev Küre: temas %50 geniş")
 	player._end_matthew_ball()
@@ -598,6 +635,10 @@ func test_ult_has_no_shield_and_lights_up_with_charge() -> void:
 	player._skill_shield_dome()
 	assert(bool(player.matthew_dome_active), "R ultisi açılır")
 	assert(is_equal_approx(player.get_effective_move_speed(), spd0 * ML.ULT_SPEED_MULT), "ulti açıkken %%20 toplam hareket hızı: %s -> %s" % [spd0, player.get_effective_move_speed()])
+	player.set_physics_process(false)
+	player._process_matthew_lightning(4.0)
+	assert(is_equal_approx(player.get_effective_move_speed(), spd0 * (ML.ULT_SPEED_MULT + 4.0 * ML.ULT_SPEED_RAMP_PER_SEC)), "ulti sürdükçe hız her sn %%5 artar: %s" % (player.get_effective_move_speed() / spd0))
+	player.set_physics_process(true)
 	for c: Node in player.get_children():
 		assert(c.scene_file_path != "res://scenes/fx_matthew_lightning_shield.tscn", "dış kalkan halkası yok")
 	var mat: ShaderMaterial = player.anim.material as ShaderMaterial
@@ -657,7 +698,7 @@ func test_ult_charges_while_moving_and_bursts_on_r_or_timeout() -> void:
 	assert(player.skill3_state == "active" and bool(player.matthew_dome_active), "R ultiyi açar: %s" % player.skill3_state)
 	await _press("skill3")
 	assert(bool(player.matthew_dome_active), "spam koruması: açılıştan hemen sonraki basış patlatmaz")
-	## Taban hızla 5 sn'lik yol (ileri-geri, 10 x 40,95 birim) -> +%100; durmak şarjı söndürmez; ışınlanma (tek karede 300 birim) sayılmaz.
+	## Taban hızla 5 sn'lik yol (ileri-geri, 10 x 40,95 birim) -> +%75; durmak şarjı söndürmez; ışınlanma (tek karede 300 birim) sayılmaz.
 	player.set_physics_process(false)
 	player._process_matthew_lightning(0.016)
 	for i in range(10):
@@ -668,13 +709,13 @@ func test_ult_charges_while_moving_and_bursts_on_r_or_timeout() -> void:
 	player._process_matthew_lightning(0.016)
 	player.global_position.x -= 300.0
 	player._process_matthew_lightning(0.016)
-	assert(is_equal_approx(float(player._matthew_ult_charge), 1.0), "5 sn'lik yol = +%%100 (ışınlanma hariç): %s" % player._matthew_ult_charge)
-	## R'ye tekrar basınca hemen patlar: 100 x (4 + 1) = 500.
+	assert(is_equal_approx(float(player._matthew_ult_charge), 0.75), "5 sn'lik yol = +%%75 (ışınlanma hariç): %s" % player._matthew_ult_charge)
+	## R'ye tekrar basınca hemen patlar: 100 x (4 + 0,75) = 475.
 	player._toggle_opened_msec["skill3"] = Time.get_ticks_msec() - 2000 ## 1 sn'lik koruma geçti
 	player.set_physics_process(true)
 	await _press("skill3")
 	assert(not bool(player.matthew_dome_active) and player.skill3_state == "cooldown", "R'ye tekrar basınca patlar, bekleme başlar: %s" % player.skill3_state)
-	assert(is_equal_approx(_lost(near), 500.0), "şarjlı patlama %%500 SG: %s" % _lost(near))
+	assert(is_equal_approx(_lost(near), 475.0), "şarjlı patlama %%475 SG: %s" % _lost(near))
 	assert(is_zero_approx(_lost(far)), "yarıçap dışı vurulmaz: %s" % _lost(far))
 	var bolts: int = 0
 	var novas: int = 0

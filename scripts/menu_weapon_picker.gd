@@ -1,14 +1,5 @@
 extends PanelContainer
 
-## Başlangıç silahı seçici (kullanıcı isteği 2026-10-03: "bundan sonra başlangıç silahı karakter seçim ekranından seçilsin
-## oradan isteyen oyuncu istediği silahı seçebilsin başlangıç için ... karakter seçim arayüzünü güncellemen gerekiyor hem
-## pcde hem androidde"). Tek oyunculu karakter seçimi (character_select.gd) ve çok oyunculu lobi (lobby_menu.gd) ORTAK
-## bileşeni - ruhani yetenek seçicinin (spiritual_picker.gd) yanında, aynı menü kitiyle.
-## Kompakt satır: seçili silahın ikonu (ahşap yuva) + adı + türü + "Değiştir" + kısa açıklama. Satıra / ikona / düğmeye
-## basınca 15 silahın ızgarası açılır (_open_grid, ayrı CanvasLayer - hangi ekranda olursa olsun en üstte); birine basmak
-## seçer ve kapatır. Seçim GameManager.selected_start_weapon'a yazılır (ruhani yetenek gibi yerel tercih, ağdan gitmez);
-## oyun başlayınca main.gd _start_initial_loadout_selection verir. Veriler scripts/weapon_catalog.gd'de.
-## mobile = true: telefon boyları (ikon 144, yazılar 40/48, ızgara hücresi 260 px).
 
 signal picked(key: String)
 
@@ -18,7 +9,6 @@ const LockBadgeScript: GDScript = preload("res://scripts/lock_badge.gd")
 const SELECT_RING_COLOR := Color(1.0, 0.78, 0.22)
 
 var mobile: bool = false
-## Izgara (açılan pencere) telefonda her zaman büyük - lobide satır masaüstü boyunda kalsa bile (bkz. lobby_menu.gd).
 var _big_grid: bool = false
 const MobileUIScript := preload("res://scripts/mobile_ui.gd")
 var _icon: TextureRect = null
@@ -66,7 +56,7 @@ func _build() -> void:
 	icon_btn.tooltip_text = "Başlangıç silahını değiştir"
 	icon_btn.pressed.connect(_open_grid)
 	frame.add_child(icon_btn)
-	_icon = TextureRect.new() ## görünen ikon (TextureButton'ın dokusu değişince boyut hesabı oynamasın diye ayrı)
+	_icon = TextureRect.new()
 	_icon.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	_icon.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 	_icon.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
@@ -99,7 +89,7 @@ func _build() -> void:
 
 func select(key: String, emit: bool = true) -> void:
 	if not WeaponCatalog.is_valid(key) or not MetaProgressScript.is_unlocked(MetaProgressScript.WEAPON, key):
-		key = WeaponCatalog.DEFAULT_KEY ## geçersiz ya da Ruh Mağazası'nda kilitli (bkz. meta_progress.gd)
+		key = WeaponCatalog.DEFAULT_KEY
 	GameManager.selected_start_weapon = key
 	if _icon:
 		_icon.texture = WeaponCatalog.menu_icon(key)
@@ -109,19 +99,17 @@ func select(key: String, emit: bool = true) -> void:
 		_cat_label.text = WeaponCatalog.category_label(key)
 		_cat_label.add_theme_color_override("font_color", WeaponCatalog.category_color(key))
 	if _desc_label:
-		## "HASAR: 13 + %100 saldırı gücü · Ateş hızı ..." - kart metninin "HASAR:" başlığı kompakt satırda gereksiz.
-		_desc_label.text = WeaponCatalog.trait_text(key) ## 2026-10-10: istatistik yerine silahın doğuştan özelliği
+		_desc_label.text = WeaponCatalog.trait_text(key)
 	if emit:
 		picked.emit(key)
 
 
-## ---------------------------------------------------------------- 15 silahın ızgarası
 func _open_grid() -> void:
 	if is_instance_valid(_popup):
 		return
 	_popup = CanvasLayer.new()
 	_popup.layer = 60
-	_popup.add_to_group(&"gamepad_modal") ## kumandayla gezinme (bkz. gamepad_ui.gd)
+	_popup.add_to_group(&"gamepad_modal")
 	_popup.process_mode = Node.PROCESS_MODE_ALWAYS
 	var host: Node = get_tree().current_scene if get_tree().current_scene else get_tree().root
 	host.add_child(_popup)
@@ -182,7 +170,7 @@ func _open_grid() -> void:
 " + MetaProgressScript.lock_text(MetaProgressScript.WEAPON, key)
 		b.pressed.connect(func() -> void:
 			if locked:
-				return ## kilitli silah incelenir (ipucu bedeli söyler) ama seçilmez
+				return
 			select(key)
 			_close_grid())
 		var ic := TextureRect.new()
@@ -196,7 +184,6 @@ func _open_grid() -> void:
 		var nm := MenuKit.make_label(WeaponCatalog.display_name(key), _gs(MenuKit.FS_SMALL, 40), MenuKit.C_TEXT, HORIZONTAL_ALIGNMENT_CENTER)
 		nm.clip_text = true
 		b.add_child(nm)
-		## MenuKit.place (ofset) - ağaca girmeden verilen size, varsayılan temanın büyük yazısıyla şişip hücreden taşıyordu.
 		MenuKit.place(nm, Vector2(4.0, icon_px + 14.0), Vector2(cell.x - 8.0, _gs(30, 48)))
 		MenuKit.fit_label_font(nm, nm.text, _gs(MenuKit.FS_SMALL, 40), cell.x - 16.0)
 		var cat := MenuKit.make_label(WeaponCatalog.category_label(key), _gs(MenuKit.FS_SMALL, 32), WeaponCatalog.category_color(key), HORIZONTAL_ALIGNMENT_CENTER)

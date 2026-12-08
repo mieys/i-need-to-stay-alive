@@ -1,30 +1,16 @@
 extends Node
 
-## Kubbe/baloncuk içindeyken DIŞARIDA çalan konumlu sesleri (AudioStreamPlayer2D) boğuk + yankılı MUFFLE bus'ına yollayan TEK
-## yönlendirici (2026-10-17, madde 218). Kubbeleri dome_sound_muffle.gd bildirir (yerel oyuncu içindeyken her kare set_dome).
-##
-## NEDEN Area2D DEĞİL: eskiden kubbenin dışını kaplayan audio_bus_override'lı halka Area2D kuruluyordu; Godot 4.7.2'de bu
-## AudioStreamPlayer2D'nin bus'ını HİÇ değiştirmiyor (ölçüldü: headless Dummy sürücü gerçek karıştırır, AudioEffectCapture ile; alan
-## fizik sorgusunda bulunuyor ama ses birebir aynı seviyede çıkıyor - boş bir projede, fizik iş parçacığı açık da kapalı da). Yani dış
-## sesler hiç boğulmuyordu. Şimdi çalıcının KENDİ `bus`'ı konumuna göre değiştirilir (doğrudan bus atamak çalışıyor).
-##
-## NASIL: yerel oyuncu en az bir kubbedeyken açılır: ağaçtaki tüm AudioStreamPlayer2D'ler bir kez taranır + node_added ile yenileri
-## yakalanır. Bus'ı Master olup kubbelerin dışında kalan -> MUFFLE, MUFFLE olup kubbeye giren -> Master; başka bus'lara (taç silahı
-## BarrierRimWeapon - audio_buses.gd route_rim_sound) dokunmaz. Oyuncu/kukla sesleri (sınırı geçebilir) her kare, geri kalanı
-## (yaratık/dünya sesleri - yaratık kubbeye giremez) karede SWEEP_PER_FRAME tane döner. Kubbeden çıkınca hepsi Master'a döner.
-## Yeni ses düğümü eklenir eklenmez (ebeveyninin konumuyla) ve kare sonunda (asıl konumu atanmış olarak) yönlendirilir.
 
 const AudioBuses := preload("res://scripts/audio_buses.gd")
 const PaladinDome := preload("res://scripts/paladin_dome.gd")
 const SWEEP_PER_FRAME := 96
-const OWNER_SEARCH_DEPTH := 4 ## ses düğümünün kaç ata yukarısına kadar oyuncu aranır
+const OWNER_SEARCH_DEPTH := 4
 
 static var _instance: Node = null
 
-## anahtar (kubbe düğümünün instance id'si) -> [merkez: Vector2, yarıçap: float, elips: bool]
 var _domes: Dictionary = {}
-var _hot: Array = [] ## oyuncu/kukla sesleri: her kare
-var _cold: Array = [] ## diğerleri: sırayla
+var _hot: Array = []
+var _cold: Array = []
 var _sweep: int = 0
 var _active: bool = false
 var _tree: SceneTree = null
@@ -50,7 +36,6 @@ static func clear_dome(key: int) -> void:
 		_instance._deactivate()
 
 
-## `pos` yerel oyuncunun içinde olduğu kubbelerin hepsinin dışında mı (= boğuk duyulmalı).
 static func is_outside(pos: Vector2) -> bool:
 	if _instance == null or not is_instance_valid(_instance) or _instance._domes.is_empty():
 		return false
@@ -68,7 +53,7 @@ func _outside(pos: Vector2) -> bool:
 func _activate(tree: SceneTree) -> void:
 	_active = true
 	_tree = tree
-	AudioBuses.muffle_bus() ## bus'ı kur
+	AudioBuses.muffle_bus()
 	_hot.clear()
 	_cold.clear()
 	_sweep = 0

@@ -1,39 +1,17 @@
 extends Node
 
-## KENAR BEKÇİLERİ (2026-10-09, kullanıcı: "bazı yaratıkların haritanın kenarlarında olmasını istiyorum; özellikle sağ alt kenarında daha tehlikeli sayıda olmalılar.
-## Oyuncuları görünce agrolanmalılar. Yerini görünce takip etmeliler; görüş alanının dışına çıkınca bir süre takip etmeli ve bulmaya çalışmalılar").
-## Haritanın kenarlarındaki KAMPLARDA (CAMPS; sağ alt = düşman üssü çevresi, 3 büyük kamp) duran yaratıklar. Karar SADECE host/tekli oyunda; main.gd her peer'e ekler ama
-## istemcide hiçbir şey yapmaz (yaratıklar ağdan kukla olarak gelir).
-##
-## Durumlar (yaratık başına): IDLE (kampında gezinir; C++ "uykuda": hiçbir oyuncuyu hedeflemez) -> oyuncuyu GÖRÜNCE (SIGHT içinde + C++ görüş hattı açık, saklı oyuncu sayılmaz)
-## CHASE (uykudan çıkar: normal yaratık gibi en yakın oyuncuyu kovalar; aynı kamptaki ALERT_RADIUS içindeki arkadaşlarını da uyandırır) -> kimseyi göremeden MEMORY sn sonra
-## SEARCH (son görülen konuma koşar, orada SEARCH_TIME sn dolanıp arar; görürse yine CHASE) -> RETURN (kampa döner; varınca canı dolar) -> IDLE. Kampından LEASH'ten uzağa giden
-## kovalamayı bırakıp döner. Hareket C++ EnemyWorld'de (set_dormant + set_goal: uykudaki yaratık hedef noktaya yürür), bu betik sadece karar verir.
-## Kamp boşalınca REFILL_DELAY sonra (oyuncular CLEAR_RADIUS dışındayken) o anki kademeden yeniden dolar. Bekçiler "guards" grubundadır: doğuş tavanını doldurmaz,
-## kademe kapısını tutmaz (spawn_tier meta'sı yok). Elit değil.
 
 const EnemyWorldBridgeScript := preload("res://scripts/enemy_world/enemy_world_bridge.gd")
 const DungeonWorldScript := preload("res://scripts/dungeon/dungeon_world.gd")
 const MapProfilesScript := preload("res://scripts/map_profiles.gd")
 const DungeonDefsScript := preload("res://scripts/dungeon/dungeon_defs.gd")
-## HARİTA KİPİ (madde 444): zindan biçimli haritada kenar kampları (CAMPS: ana haritanın hücreleri) YOK; haritanın kendi "sakin" / "avci"
-## nesneleri zindan kampı gibi kurulur (yaratık listesi + avcı nesnenin `tema`sının zindanından), oyuncu haritadayken (in_dungeon boş) dolu.
 const MAP_THEME_DUNGEON := {"kemik": "kemik_mahzeni", "et": "et_kuyusu", "boynuz": "boynuzlu_kapi"}
 
-## ZİNDAN KAMPLARI (madde 373): zindan haritasındaki her "sakin" nesnesi (oda dikdörtgeni + profil + adet) bir kamp, her zindanın "avci" nesnesi
-## bir AVCI (rotası büyük odaları dolaşan elit). Aynı durum makinesi (uykuda dolaşır -> görünce kovalar -> kaybedince arar -> döner); farklar:
-## kamp yalnız zindanda bir oyuncu varken DOLAR (DUNGEON_DESPAWN_AFTER sn kimse yoksa sakinler silinir, sayıları hatırlanır), görme mesafesi
-## kısa (karanlık), yalnız AYNI zindandaki oyuncuyu görür, arkadaşlarını DUNGEON_ALERT içinde uyandırır (oda uyanır). Avcı uykuda rotasını yürür,
-## görünce hızlanır (HUNTER_RAGE) ve gördüğü oyuncuya kırmızı uyarı gider (DungeonManager.hunter_alert); uzun hatırlar, geniş arar, dönerken
-## rotasına döner. Kaçış: duvarlar görüşü keser (C++ is_los_clear), kapanan kapılar yolu keser, saklanma yerleri (hide_brush) görünmez yapar.
 const DUNGEON_DESPAWN_AFTER := 150.0
-## Zindan sakinleri YALNIZ oyuncuya yakın odalarda yaşar (madde 376: girişte tüm zindanın ~96 sakini birden doğuyordu -> dışarıdakilerle
-## 200+ yaratık + giriş takılması). Kamp merkezine WAKE px'ten yakın oyuncu varsa uyanır; SLEEP px'ten uzakta SLEEP_AFTER sn kalınca
-## (kovalayan/arayan sakini yoksa) sakinleri kalkar, canlı sayısı hatırlanır. Avcı tüm zindanda dolaşır (zindan doluyken hep açık).
-const DUNGEON_WAKE_DIST := 720.0 ## görüş sisinin (~450 px) ötesinde doğar: göz önünde belirmez
+const DUNGEON_WAKE_DIST := 720.0
 const DUNGEON_SLEEP_DIST := 1050.0
 const DUNGEON_SLEEP_AFTER := 8.0
-const DUNGEON_SPAWN_BUDGET := 2 ## tik başına tüm zindan kamplarında en çok bu kadar doğuş (aynı kare yığılması yok)
+const DUNGEON_SPAWN_BUDGET := 2
 const DUNGEON_REFILL := 240.0
 const DUNGEON_SIGHT := 280.0
 const DUNGEON_ALERT := 300.0
@@ -47,13 +25,8 @@ const HUNTER_IDLE_SPEED := 0.6
 const HUNTER_RAGE := 1.22
 const HUNTER_RESPAWN := 300.0
 
-## Kamplar: hücre (Harita karo koordinatı; tools/ analizinde açık alan, yarıçap >= 6 hücre boşluk), bekçi sayısı, dağılma yarıçapı (px), yeniden dolma süresi (sn).
-## İsteğe bağlı: "alert" (uyanan bekçinin arkadaşlarını uyandırma yarıçapı px, 0 = kimseyi çağırmaz; yoksa ALERT_RADIUS) ve "ahead" = [p1, p2]: bekçinin o anki kademenin 1 / 2
-## kademe ÖTESİNDEN doğma olasılığı (kalanı o anki kademeden; kademe 15'te kısılır, bkz. enemy_spawner.gd spawn_guard).
-## SAĞ ALT TEHLİKELİ BÖLGE (2026-10-14, kullanıcı: "haritanın sağ alt kısmı çok tehlikeli olsun, çok sayıda düşman, haritayı gezmesinler, bizi görenler gelsin - hepsi bir anda
-## değil, sonraki kademeden yaratıklar da olabilir"): GD-* kampları (7 kamp, 106 bekçi), `alert` 0 (SADECE görenler kovalar), `ahead` karışımı. Eskiden 3 kamp / 29 bekçi.
 const CAMPS: Array = [
-	{"name": "GD-A", "cell": Vector2i(219, 225), "count": 24, "radius": 130.0, "refill": 150.0, "alert": 0.0, "ahead": [0.45, 0.25]},   ## düşman üssü çevresi (en tehlikeli)
+	{"name": "GD-A", "cell": Vector2i(219, 225), "count": 24, "radius": 130.0, "refill": 150.0, "alert": 0.0, "ahead": [0.45, 0.25]},
 	{"name": "GD-B", "cell": Vector2i(205, 236), "count": 16, "radius": 110.0, "refill": 150.0, "alert": 0.0, "ahead": [0.4, 0.2]},
 	{"name": "GD-C", "cell": Vector2i(244, 182), "count": 14, "radius": 100.0, "refill": 150.0, "alert": 0.0, "ahead": [0.4, 0.15]},
 	{"name": "GD-D", "cell": Vector2i(201, 195), "count": 16, "radius": 130.0, "refill": 150.0, "alert": 0.0, "ahead": [0.4, 0.15]},
@@ -71,24 +44,24 @@ const CAMPS: Array = [
 ]
 
 const TICK := 0.2
-const SIGHT := 340.0          ## oyuncuyu görme mesafesi (oyuncunun görüş elipsi ~350)
-const ALERT_RADIUS := 420.0   ## uyanan bekçinin kampından uyandırdığı arkadaşların mesafesi
-const MEMORY := 4.5           ## kimseyi göremeden kovalamaya devam (sn), sonra SEARCH
-const SEARCH_TIME := 7.0      ## son görülen yerde arama süresi (sn); varış en çok ARRIVE_TIMEOUT beklenir
+const SIGHT := 340.0
+const ALERT_RADIUS := 420.0
+const MEMORY := 4.5
+const SEARCH_TIME := 7.0
 const ARRIVE_TIMEOUT := 6.0
-const LEASH := 1000.0         ## kampından bu kadar uzaktaki kovalamayı bırakır
-const RETURN_WARP_AFTER := 45.0   ## kampına dönemeyip takılan bekçi (kimse görmüyorsa) buraya ışınlanır
+const LEASH := 1000.0
+const RETURN_WARP_AFTER := 45.0
 const PATROL_RADIUS := 85.0
 const IDLE_SPEED := 0.35
 const SEARCH_SPEED := 1.0
 const RETURN_SPEED := 0.9
-const CLEAR_RADIUS := 800.0   ## yeniden dolmak için oyuncuların kampa en az bu kadar uzak olması
-const SPAWN_PER_TICK := 3     ## başlangıçta/yeniden dolmada tick başına en çok doğan bekçi (takılma olmasın)
+const CLEAR_RADIUS := 800.0
+const SPAWN_PER_TICK := 3
 
 enum S { IDLE, CHASE, SEARCH, RETURN }
 
-var _camps: Array = []        ## {"def", "center": Vector2, "guards": Array (düğüm), "empty_since": float, "queue": int (doğmayı bekleyen)}
-var _g: Dictionary = {}       ## yaratık düğüm kimliği -> {"state", "camp", "home", "last_seen", "timer", "goal_timer", "arrived", "return_time"}
+var _camps: Array = []
+var _g: Dictionary = {}
 var _acc: float = 0.0
 var _inited: bool = false
 var _clock: float = 0.0
@@ -109,7 +82,6 @@ func _physics_process(delta: float) -> void:
 	tick(dt)
 
 
-## Bir karar adımı (testler doğrudan çağırır).
 func tick(dt: float) -> void:
 	_clock += dt
 	if GameManager.is_game_over:
@@ -121,7 +93,7 @@ func tick(dt: float) -> void:
 	var players: Array = _players()
 	_update_dungeon_activity(players, dt)
 	_refill(players)
-	var world: Object = EnemyWorldBridgeScript.fog_world(get_tree()) ## ilk bekçi doğana kadar köprü yok: doğuş buna bakmaz
+	var world: Object = EnemyWorldBridgeScript.fog_world(get_tree())
 	if world == null:
 		return
 	for id: int in _g.keys():
@@ -132,7 +104,6 @@ func tick(dt: float) -> void:
 		_think(e as Node2D, _g[id], dt, world, players)
 
 
-## Kamp merkezlerini dünya konumuna çevirir ve ilk doğuşu kuyruğa alır. Harita/spawner henüz yoksa false (sonraki tick yeniden dener).
 func _init_camps() -> bool:
 	var layer: TileMapLayer = GameManager.get_forest_layer()
 	var spawner: Node = _spawner()
@@ -153,7 +124,6 @@ func _spawner() -> Node:
 	return s if s != null and s.has_method("spawn_guard") else null
 
 
-## Hedeflenebilir oyuncular: yerel + uzak; ölü/yerde yatan/içerideki/görünmez/çalıda SAKLI olanlar hariç.
 func _players() -> Array:
 	var out: Array = []
 	var tree: SceneTree = get_tree()
@@ -181,9 +151,9 @@ func _seen_player(pos: Vector2, players: Array, world: Object, sight: float = SI
 	var best_d: float = sight
 	for p: Node2D in players:
 		if int(p.get("brush_state") if p.get("brush_state") != null else 0) == 1:
-			continue ## çalıda saklı (kimse görmedi) - bekçi de göremez
+			continue
 		if _dungeon_of(p) != dungeon:
-			continue ## (madde 492: harita kipinde in_dungeon boş, bekçinin zindanı haritanın kimliği - eskiden hiç eşleşmiyor, sakinler oyuncuyu GÖRMÜYORDU) zindan bekçisi yalnız kendi zindanındakini, kenar bekçisi yalnız ana haritadakini görür (madde 373)
+			continue
 		var d: float = pos.distance_to(p.global_position)
 		if d < best_d and world.is_los_clear(pos, p.global_position):
 			best_d = d
@@ -231,7 +201,6 @@ func _refill(players: Array) -> void:
 				register_guard(e, camp)
 
 
-## Kampın "ahead" tablosuna göre bu bekçi kaç kademe ötesinden doğsun (0, 1 ya da 2).
 func _roll_ahead(def: Dictionary) -> int:
 	var table: Array = def.get("ahead", [])
 	if table.size() < 2:
@@ -244,7 +213,6 @@ func _roll_ahead(def: Dictionary) -> int:
 	return 0
 
 
-## Bir yaratığı bekçi olarak kaydeder (uykuda IDLE). Testler de kullanır.
 func register_guard(e: Node2D, camp: Dictionary) -> void:
 	_g[e.get_instance_id()] = {"state": S.IDLE, "camp": camp, "home": e.global_position, "last_seen": e.global_position, "timer": 0.0,
 			"goal_timer": randf_range(0.5, 3.0), "arrived": false, "return_time": 0.0, "slot_ready": false}
@@ -275,7 +243,7 @@ func _slot(e: Object) -> int:
 func _think(e: Node2D, g: Dictionary, dt: float, world: Object, players: Array) -> void:
 	var slot: int = _slot(e)
 	if slot < 0:
-		return ## henüz C++'a kayıtlı değil (kayıt bir sonraki adımda)
+		return
 	if not bool(g["slot_ready"]):
 		g["slot_ready"] = true
 		_enter(e, g, slot, world, S.IDLE)
@@ -364,7 +332,6 @@ func _enter(e: Node2D, g: Dictionary, slot: int, world: Object, state: int) -> v
 			world.set_goal(slot, 0.0, 0.0, 0.0)
 
 
-## Uykudaki bekçi `center` çevresinde rastgele noktalara yavaşça gezinir (bazen durur).
 func _patrol(e: Node2D, g: Dictionary, slot: int, world: Object, dt: float, center: Vector2, speed_mult: float, radius: float = PATROL_RADIUS) -> void:
 	g["goal_timer"] = float(g["goal_timer"]) - dt
 	if float(g["goal_timer"]) > 0.0:
@@ -380,15 +347,12 @@ func _patrol(e: Node2D, g: Dictionary, slot: int, world: Object, dt: float, cent
 			return
 
 
-## ---------------------------------------------------------------- zindan kampları (madde 373)
-
 var _dungeon_ready: bool = false
-var _map_id: String = "" ## harita kipi: zindan biçimli haritanın kimliği (sakin/avcı kampları haritanın nesnelerinden)
-var _dungeon_seen: Dictionary = {} ## zindan id -> içinde oyuncu olan son _clock
-var _dungeon_budget: int = 0 ## bu tikte kalan zindan doğuş hakkı
+var _map_id: String = ""
+var _dungeon_seen: Dictionary = {}
+var _dungeon_budget: int = 0
 
 
-## Zindan verisi kayıtlıysa (DungeonWorld) sakin kamplarını + avcıları bir kez kurar (pasif: oyuncu girince dolar).
 func _ensure_dungeon_camps() -> void:
 	if _dungeon_ready:
 		return
@@ -412,7 +376,6 @@ func _ensure_dungeon_camps() -> void:
 				def = DungeonDefsScript.by_id(str(MAP_THEME_DUNGEON.get(str(props.get("tema", "")), "")))
 				profiles = def.get("profiles", {})
 			var wr := Rect2(DungeonWorldScript.local_to_world(id, (o["rect"] as Rect2).position), (o["rect"] as Rect2).size)
-			## madde 492: profilde "zindan_sakinleri" kapalıysa (Batık Nekropol / Taşkın Hisar / Lağım Ağı) sakin + avcı kampı kurulmaz.
 			if id == _map_id and (t == "sakin" or t == "avci") and not bool((MapProfilesScript.current().get("ozellik", {}) as Dictionary).get("zindan_sakinleri", true)):
 				continue
 			if t == "sakin":
@@ -435,7 +398,6 @@ func _ensure_dungeon_camps() -> void:
 				_camps.append({"def": cd2, "center": wr.get_center(), "guards": [], "empty_since": -1.0, "queue": 0, "active": false, "remember": 1})
 
 
-## Oyuncunun bulunduğu zindan; harita kipinde zindanda değilse haritanın kendisi.
 func _dungeon_of(p: Node) -> String:
 	var d: String = str(p.get("in_dungeon") if p.get("in_dungeon") != null else "")
 	if d == "" and _map_id != "":
@@ -443,7 +405,6 @@ func _dungeon_of(p: Node) -> String:
 	return d
 
 
-## DungeonManager girişte çağırır (host'ta hemen dolsun; istemcide etkisiz).
 func notify_dungeon_entered(id: String) -> void:
 	_dungeon_seen[id] = _clock
 
@@ -463,7 +424,6 @@ func _update_dungeon_activity(players: Array, _dt: float) -> void:
 		var id: String = str(def["dungeon"])
 		var occupied: bool = _clock - float(_dungeon_seen.get(id, -9999.0)) < DUNGEON_DESPAWN_AFTER
 		if occupied and not bool(def.get("hunter", false)):
-			## oda kampı: yakınlık kuralı (avcı zindan doluyken hep açık)
 			var near_d: float = 1.0e9
 			for p: Node2D in players:
 				if _dungeon_of(p) == id:
@@ -477,14 +437,13 @@ func _update_dungeon_activity(players: Array, _dt: float) -> void:
 			elif not bool(camp["active"]):
 				occupied = false
 			else:
-				camp["far_since"] = -1.0  ## orta bantta / kovalarken: uyku sayacı sıfırlanır
+				camp["far_since"] = -1.0
 		if occupied and not bool(camp["active"]):
 			camp["active"] = true
 			camp["queue"] = int(camp["remember"])
 			camp["empty_since"] = -1.0
 			camp["far_since"] = -1.0
 		elif not occupied and bool(camp["active"]):
-			## kimse yok: sakinleri kaldır (canlı sayısını hatırla), oyuncu dönünce aynı sayıda yeniden doğar
 			camp["active"] = false
 			var alive: int = 0
 			for e: Variant in camp["guards"]:
@@ -497,7 +456,6 @@ func _update_dungeon_activity(players: Array, _dt: float) -> void:
 			camp["queue"] = 0
 
 
-## Kampın bir sakini kovalıyor / arıyor mu (uyutma onu ortadan kaldırmasın).
 func _camp_engaged(camp: Dictionary) -> bool:
 	for e: Variant in camp["guards"]:
 		if is_instance_valid(e):
@@ -550,7 +508,6 @@ func _refill_dungeon_camp(camp: Dictionary, spawner: Node, players: Array) -> vo
 			register_guard(e, camp)
 
 
-## Profil listesi zayıftan güçlüye: koşunun kademesi ilerledikçe listenin daha derini açılır.
 func _pick_dungeon_id(def: Dictionary) -> String:
 	var ids: Array = def.get("ids", [])
 	if ids.is_empty():
@@ -561,7 +518,6 @@ func _pick_dungeon_id(def: Dictionary) -> String:
 	return str(ids[randi() % depth])
 
 
-## Avcı uykudayken rotasını sırayla yürür (bir sonraki noktaya varınca ilerler).
 func _route_patrol(e: Node2D, g: Dictionary, slot: int, world: Object, route: Array) -> void:
 	if route.is_empty():
 		return
@@ -593,8 +549,6 @@ func _hunter_alert(seen: Node2D, title: String) -> void:
 		dm.call("hunter_alert", seen, title)
 
 
-## Uyanan bekçi aynı kamptaki uyuyan/arayan/dönen arkadaşlarını (kampın "alert" yarıçapı, yoksa ALERT_RADIUS içinde) kovalamaya çağırır.
-## Sağ alt tehlikeli bölgede "alert" 0: arkadaşlarını ÇAĞIRMAZ, yalnız oyuncuyu kendi gören (SIGHT + görüş hattı) bekçiler kovalar.
 func _alert_pack(src: Node2D, sg: Dictionary) -> void:
 	var alert: float = float(((sg["camp"] as Dictionary)["def"] as Dictionary).get("alert", ALERT_RADIUS))
 	if alert <= 0.0:
@@ -625,7 +579,6 @@ func _heal(e: Node2D) -> void:
 			e.health_changed.emit(e.get("health"), e.get("max_health"))
 
 
-## Durumu (testler/hata ayıklama): yaratık düğümü -> S.*; kayıtlı değilse -1.
 func state_of(e: Object) -> int:
 	if e == null:
 		return -1

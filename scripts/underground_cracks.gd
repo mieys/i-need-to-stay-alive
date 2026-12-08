@@ -1,21 +1,5 @@
 extends Node2D
 
-## NOT (2026-11-08): görünen çatlaklar + uzuv çıkış yıldızları KAPALI (`CRACKS_VISIBLE` false); aşağıdaki çatlak anlatımı geri açılırsa geçerli. Gümbürtü tozu da kapalı (`PULSE_DUST`); hafif deprem tabanı + kısa gümbürtü sarsıntısı duruyor.
-## YERALTI CANAVARI: ZEMİN ÇATLAKLARI + HAFİF DEPREM (2026-10-10, kullanıcı: "yeraltı canavarı aktifken zeminin çatlaklarla dolu olması ve hafif deprem oluyormuş gibi parçalanmasını
-## istiyorum efekt olarak"). Boss (underground_boss.gd) yaşadıkça HER peer'de yerelde çalışan, tamamen görsel bir efekt düğümü:
-##  - ZEMİN ÇATLAKLARI: görüntüdeki her CELL px'lik hücrede (tohuma bağlı, her peer'de AYNI) ~%85 olasılıkla 1-2 çatlak karesi; her küme kendi gecikmesiyle (boss doğduktan sonra ilk
-##    FADE_IN sn içinde) çıkmaya başlar ve GROW_TIME sn'de 4 büyüme karesinden geçerek tam boyuna uzar (yer yavaş yavaş çatlıyor).
-##  - UZUV ÇIKIŞ YILDIZI: her solucan uzvu yüzeye çıkarken (worm_limb.gd POSE_EMERGE, add_burst) o noktada kısa sürede açılan ışınsal çatlak; 16 sn kalır, sonra söner.
-##  - DEPREM: kameraya sürekli HAFİF titreme tabanı (QUAKE_FLOOR travma; ayar kapalıysa/duraklayınca hiçbir şey yapmaz), yeraltı gümbürtüsünde (pulse) çatlaklar bir an koyulaşır
-##    + birkaç noktada toz kalkar + belirgin ama kısa sarsıntı (underground_boss.gd).
-## Boss ölünce çatlaklar FADE_OUT sn içinde solar ve düğüm silinir. KATMAN: haritanın ZEMİN grubunun ("Harita/Yer") hemen üstü - su, uçurum duvarı, ağaç, çalı, bina ve tüm yaratık/oyuncular
-## çatlakların ÜSTÜNDE çizilir (ilk sürüm haritanın en üstündeydi: çatlaklar ağaçların üzerinden geçiyordu); harita sınırının dışına konmaz.
-## AĞDAN HİÇBİR ŞEY GİTMEZ: boss ve uzuvlar zaten her peer'de var; tohum bossun ağ kimliğinden (aynı çatlaklar herkeste).
-##
-## SPRITE SAYFALARI (2026-10-10, kullanıcı: "çatlaklar zeminle uyumsuz; çatlaklar olduğunda fps inanılmaz düştü, spritesheet yap"). KÖK NEDEN: eski sürüm görüntüdeki ~100 hücrenin
-## yüzlerce çatlağını HER KAREDE _draw() ile (çokgen + çizgi + daire) yeniden çiziyordu - uzuv çıkış yıldızları 19 sn yaşadığı için neredeyse sürekli. Artık her çatlak hazır piksel
-## sanatı bir karedir (tools/gen_underground_cracks.py: zemin tonlarında ince yarık + yırtık çim dudağı + kırıntı; siyah kalın çizgi yok), hücre başına Sprite2D havuzu; bölge (kare)
-## yalnız büyüme karesi DEĞİŞİNCE yazılır, solma/gümbürtü tek bir modulate. Görüntüye giren/çıkan hücrelerin sprite'ları havuza döner. _draw() YOK.
 
 const AbilitiesScript := preload("res://scripts/enemy_abilities.gd")
 const CameraShakeScript := preload("res://scripts/camera_shake.gd")
@@ -23,55 +7,50 @@ const MinotaurDustScript := preload("res://scripts/minotaur_dust.gd")
 const CRACK_SHEET := preload("res://assets/fx/underground_cracks/cracks.png")
 const BURST_SHEET := preload("res://assets/fx/underground_cracks/bursts.png")
 
-## 2026-11-08 (kullanıcı: "yeraltı canavarı çıktığında yerler çatlamasın, o efekti kaldır"): görünen ZEMİN ÇATLAKLARI (hücre decal'ları) + UZUV ÇIKIŞ YILDIZLARI kapalı.
-## Hafif kamera depremi tabanı duruyor (çatlak değil, kullanıcı ona dokunmadı). Geri açmak: true.
 const CRACKS_VISIBLE := false
-## 2026-11-08 (kullanıcı: "toz kalksın"): yeraltı gümbürtüsünde (`_on_pulse`) yerden kalkan toz kapalı. Hafif deprem tabanı + kısa gümbürtü sarsıntısı duruyor. Geri açmak: true.
 const PULSE_DUST := false
 
 const GROUP := &"underground_cracks"
-const CELL := 112.0 ## çatlak hücresi (dünya px)
-const CELL_CHANCE := 0.85 ## hücrede çatlak kümesi olma olasılığı
-const FADE_IN := 6.0 ## kümelerin çıkış gecikmesi 0..FADE_IN sn
-const GROW_TIME := 2.2 ## bir çatlağın tam boyuna uzaması
-const FADE_OUT := 4.0 ## boss gidince solma süresi
-const QUAKE_FLOOR := 0.12 ## 2026-10-10: 0,24 -> 0,12 (kullanıcı: "sarsıntıyı biraz daha az yap"); ## sürekli deprem tabanı (kamera travması: genlik 12 x 0,24^2 = ~0,7 dünya px, zoom 2'de ~1,4 ekran px - "hafif")
-const QUAKE_RAMP := 2.5 ## taban boss doğduktan bu kadar sn içinde tam değere çıkar
-const PULSE_DECAY := 0.9 ## gümbürtü parlaması saniyede bu kadar söner (1 -> 0 ~1,1 sn)
+const CELL := 112.0
+const CELL_CHANCE := 0.85
+const FADE_IN := 6.0
+const GROW_TIME := 2.2
+const FADE_OUT := 4.0
+const QUAKE_FLOOR := 0.12
+const QUAKE_RAMP := 2.5
+const PULSE_DECAY := 0.9
 const MAX_BURSTS := 40
 const BURST_GROW := 0.22
 const BURST_LIFE := 16.0
 const BURST_FADE := 3.0
 const CACHE_LIMIT := 700
 const DUST_PER_PULSE := 2
-const CRACK_PX := 64 ## cracks.png karesi (sütun = büyüme karesi, satır = çeşit)
-const BURST_PX := 48 ## bursts.png karesi
+const CRACK_PX := 64
+const BURST_PX := 48
 const CRACK_VARIANTS := 8
 const BURST_VARIANTS := 4
 const SHEET_FRAMES := 4
-const PULSE_TINT := Color(0.78, 0.72, 0.68) ## gümbürtüde çatlaklar bir an koyulaşır (çarpımsal)
-const MAP_EDGE_MARGIN := 24.0 ## harita kenarına bu kadar yakın kare konmaz (taşmasın)
+const PULSE_TINT := Color(0.78, 0.72, 0.68)
+const MAP_EDGE_MARGIN := 24.0
 
 var boss: Node = null
 var seed_value: int = 0
 var _age: float = 0.0
-var _fade: float = 0.0 ## 0..1 (boss varken 1'e çıkar, gidince iner)
+var _fade: float = 0.0
 var _pulse: float = 0.0
-var _bursts: Array = [] ## [{"pos": Vector2, "t": float, "variant": int, "node": Sprite2D}]
-var _cache: Dictionary = {} ## hücre -> küme (cluster_for)
+var _bursts: Array = []
+var _cache: Dictionary = {}
 var _last_view := Rect2i()
-var _shown: Dictionary = {} ## hücre -> Array (görüntüdeki hücrelerin çatlak sprite'ları)
+var _shown: Dictionary = {}
 var _pool: Array[Sprite2D] = []
 var _layer: Node2D = null
 var _growing: bool = true
 var _rng := RandomNumberGenerator.new()
-var force_quake: bool = false ## testler: başsız çalışmada da kamera depremini uygula
+var force_quake: bool = false
 var _map_rect: Rect2 = Rect2()
 var _map_rect_checked: bool = false
 
 
-# ---------------------------------------------------------------- static API (boss / uzuv çağırır)
-## Boss için efekti kurar (zaten varsa aynı düğümü döndürür). HER peer'de çağrılır.
 static func ensure(boss_node: Node) -> Node:
 	if boss_node == null or not boss_node.is_inside_tree():
 		return null
@@ -91,7 +70,6 @@ static func ensure(boss_node: Node) -> Node:
 	return fx
 
 
-## Düğümü haritanın zemin grubunun ("Harita/Yer") HEMEN ÜSTÜNE koyar: su/uçurum/ağaç/çalı/bina/yaratıklar çatlakların üstünde çizilir. Harita yoksa (test/menü) sahne köküne eklenir.
 static func _place_on_map_ground(tree: SceneTree, fx: Node2D) -> void:
 	var root: Node = tree.current_scene
 	var harita: Node = root.get_node_or_null("Harita")
@@ -99,29 +77,23 @@ static func _place_on_map_ground(tree: SceneTree, fx: Node2D) -> void:
 	if harita != null and ground != null:
 		harita.add_child(fx)
 		harita.move_child(fx, ground.get_index() + 1)
-		## DİKKAT: top_level KULLANMA - Godot top_level bir öğeyi tuval köküne alıp en üste çıkarır (çatlaklar ağaçların/yaratıkların üstünde çizilirdi). Harita ve Main dönüşümleri birim.
 	else:
 		root.add_child(fx)
 		AbilitiesScript.place_on_ground(tree, fx)
 
 
-## Yeraltı gümbürtüsü: çatlaklar bir an koyulaşır + toz.
 static func pulse(tree: SceneTree) -> void:
 	var fx: Node = tree.get_first_node_in_group(GROUP) if tree != null else null
 	if fx != null and is_instance_valid(fx):
 		fx.call("_on_pulse")
 
 
-## Bir uzuv yüzeye çıktı: o noktada ışınsal çatlak yıldızı.
 static func add_burst(tree: SceneTree, pos: Vector2) -> void:
 	var fx: Node = tree.get_first_node_in_group(GROUP) if tree != null else null
 	if fx != null and is_instance_valid(fx):
 		fx.call("_add_burst", pos)
 
 
-## Hücrenin çatlak kümesi (saf, tohum + hücreye göre AYNI sonuç; testli). Boş sözlük = bu hücrede çatlak yok.
-## {"origin": Vector2, "delay": 0..FADE_IN, "decals": Array[{"pos","v" (sayfa satırı),"fh","fv"}], "cracks": Array[{"pts","w"}], "chips": PackedVector2Array}
-## GÖRÜNEN = "decals" (sprite kareleri). "cracks"/"chips" eski geometri verisi: artık çizilmez, toz noktaları/testler için duruyor.
 static func cluster_for(cell: Vector2i, seed_v: int) -> Dictionary:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = hash(Vector3i(cell.x, cell.y, seed_v))
@@ -147,7 +119,6 @@ static func cluster_for(cell: Vector2i, seed_v: int) -> Dictionary:
 	return {"origin": origin, "delay": rng.randf() * FADE_IN, "decals": decals, "cracks": cracks, "chips": chips}
 
 
-## Uzuv çıkış yıldızı: 6-9 zikzaklı kol (saf; `rng` testlerde tohumlanır). Artık görsel bursts.png'den; bu veri yalnız geometri/test için.
 static func burst_spokes(rng: RandomNumberGenerator) -> Array[PackedVector2Array]:
 	var out: Array[PackedVector2Array] = []
 	var count: int = rng.randi_range(6, 9)
@@ -164,14 +135,12 @@ static func burst_spokes(rng: RandomNumberGenerator) -> Array[PackedVector2Array
 	return out
 
 
-## Büyüme oranından (0..1) sayfa karesi: -1 = henüz çıkmadı, 0..SHEET_FRAMES-1 (saf, testli).
 static func grow_frame(grow: float) -> int:
 	if grow <= 0.0:
 		return -1
 	return mini(SHEET_FRAMES - 1, int(ceil(clampf(grow, 0.0, 1.0) * float(SHEET_FRAMES - 1))))
 
 
-# ---------------------------------------------------------------- yaşam döngüsü
 func _ready() -> void:
 	z_index = 0
 	texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
@@ -196,7 +165,7 @@ func _process(delta: float) -> void:
 		if _fade <= 0.0:
 			queue_free()
 			return
-		_growing = true ## solarken hepsi tam boy
+		_growing = true
 	_pulse = maxf(0.0, _pulse - delta * PULSE_DECAY)
 	modulate = Color.WHITE.lerp(PULSE_TINT, _pulse) * Color(1.0, 1.0, 1.0, clampf(_fade, 0.0, 1.0))
 	_update_bursts(delta)
@@ -208,7 +177,6 @@ func _process(delta: float) -> void:
 		_growing = _update_growth()
 
 
-## Görüntüdeki hücre kümesini günceller: çıkan hücrelerin sprite'ları havuza, giren hücrelere sprite.
 func _sync_cells(view: Rect2i) -> void:
 	for cell: Vector2i in _shown.keys():
 		if not view.has_point(cell):
@@ -223,7 +191,7 @@ func _sync_cells(view: Rect2i) -> void:
 				continue
 			var list: Array = []
 			if not CRACKS_VISIBLE:
-				_shown[cell] = list ## çatlak sprite'ı yok; hücre listesi (toz geri açılırsa konum kaynağı, _on_pulse) duruyor
+				_shown[cell] = list
 				continue
 			var cl: Dictionary = _cluster(cell)
 			for d: Dictionary in cl.get("decals", []):
@@ -253,11 +221,10 @@ func _take_sprite() -> Sprite2D:
 	return sp
 
 
-## Kareyi yalnız DEĞİŞİNCE yazar. Dönüş: hâlâ büyüyor mu.
 func _apply_growth(sp: Sprite2D) -> bool:
 	var grow: float = (_age - float(sp.get_meta(&"delay"))) / GROW_TIME
 	if not _boss_alive():
-		grow = 1.0 ## boss gittikten sonra solarken çatlaklar geri kapanmasın (alfa iner)
+		grow = 1.0
 	var frame: int = grow_frame(grow)
 	if frame != int(sp.get_meta(&"frame")):
 		sp.set_meta(&"frame", frame)
@@ -299,7 +266,6 @@ func _update_bursts(delta: float) -> void:
 	_bursts = keep
 
 
-## Sürekli HAFİF deprem: kamera travması en az QUAKE_FLOOR (ayar kapalıysa add() zaten hiçbir şey yapmaz). Duraklayınca sürücü ofseti sıfırlar.
 func _quake() -> void:
 	if DisplayServer.get_name() == "headless" and not force_quake:
 		return
@@ -326,7 +292,7 @@ func _on_pulse() -> void:
 
 func _add_burst(pos: Vector2) -> void:
 	if not CRACKS_VISIBLE:
-		return ## uzuv çıkış yıldızı (ışınsal çatlak) kapalı
+		return
 	if _bursts.size() >= MAX_BURSTS:
 		var old: Dictionary = _bursts.pop_front()
 		var osp: Sprite2D = old.get("node")
@@ -347,8 +313,6 @@ func _add_burst(pos: Vector2) -> void:
 	_bursts.append({"pos": pos, "t": 0.0, "variant": variant, "node": sp})
 
 
-# ---------------------------------------------------------------- görüntü
-## Haritanın dünya dikdörtgeni (GameManager.get_map_world_rect; harita yoksa/boşsa Rect2() = kırpma yok). Otoyükleme düğümü yolla okunur (test/araç betiklerinde de güvenli).
 func _inside_map(p: Vector2) -> bool:
 	if not _map_rect_checked:
 		_map_rect_checked = true
@@ -358,7 +322,6 @@ func _inside_map(p: Vector2) -> bool:
 	return _map_rect.size == Vector2.ZERO or _map_rect.grow(-MAP_EDGE_MARGIN).has_point(p)
 
 
-## Görüntünün (kamera) çevresindeki hücre aralığı: Rect2i(ilk hücre, hücre sayısı). Kamera yoksa (başsız/test) boş.
 func _view_cells() -> Rect2i:
 	var cam: Camera2D = get_viewport().get_camera_2d() if is_inside_tree() else null
 	if cam == null:

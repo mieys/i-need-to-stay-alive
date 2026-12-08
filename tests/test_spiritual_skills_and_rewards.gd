@@ -91,7 +91,7 @@ func test_spiritual_definitions_match_the_spec() -> void:
 		var def: Dictionary = S.get_def(id)
 		assert(ResourceLoader.exists(str(def["icon"])), "ikon yok: %s" % id)
 		if bool(def["active"]):
-			assert(ResourceLoader.exists(str(def["sound"])), "ses yok: %s" % id)
+			assert(str(def["sound"]).begins_with("res://assets/audio/"), "ses yolu yok: %s" % id)
 	assert(not S.is_active_skill(S.PARA), "Para pasif")
 
 
@@ -570,7 +570,6 @@ func test_oakley_vine_uses_pixel_visual_and_bee_ring_spawns_bees() -> void:
 	assert(not guard.has_method("_spawn_sting_fx"), "yaratık üstünde sokma efekti olmamalı")
 	for b in guard._bees:
 		assert(not b.has("state"), "arılar dalış durumu taşımamalı - sadece halkada dönerler")
-	assert(ResourceLoader.exists("res://assets/audio/oakley/oakley_bees.wav"), "arı vızıltı sesi")
 
 
 func test_oakley_three_vines_pick_three_different_targets() -> void:

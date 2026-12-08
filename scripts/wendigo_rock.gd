@@ -1,9 +1,5 @@
 extends Node2D
 
-## WENDİGO KAYASI (2026-10-09, kullanıcı: "belli aralıklarla yere vurarak oyuncunun üstüne gökten kayalar indirir; taş atışları isabet halinde 130 hasar"): dünya efekti.
-## WARN sn yerde kırmızı uyarı halkası (isabet alanı), sonra kaya FALL sn'de gökten düşer; inince alan hasarı (yarıçap) + toz + kamera sarsıntısı + kısa süre kalan enkaz.
-## Yetkili örnek (host/tek oyunculu) alandaki HER oyuncuya `damage` verir (take_special_damage "rock"); istemcideki görsel kopya sadece çizer. Paketin kaya sprite'ı olmadığı için
-## kaya kodla çizilir (piksel dilinde birkaç çokgen, TEXEL ızgarası). data: warn, fall, radius.
 
 const AbilitiesScript := preload("res://scripts/enemy_abilities.gd")
 const DustScript: GDScript = preload("res://scripts/minotaur_dust.gd")
@@ -52,7 +48,6 @@ func _impact() -> void:
 	DustScript.burst(get_tree(), global_position, Vector2.UP, 0.45)
 
 
-## Kaya gövdesi (piksel çokgenleri) - merkez (0,0) = kayanın tabanı.
 func _rock_polys() -> Array:
 	return [
 		[_poly([Vector2(-9, 0), Vector2(-11, -6), Vector2(-6, -13), Vector2(2, -15), Vector2(9, -10), Vector2(11, -3), Vector2(7, 0)]), Color(0.46, 0.42, 0.38)],
@@ -71,7 +66,6 @@ func _poly(pts: Array) -> PackedVector2Array:
 func _draw() -> void:
 	var land_t: float = _warn + _fall
 	if _t < _warn:
-		## Uyarı: halka + içi yavaşça dolan kırmızı (sert piksel dili: 2 yay + dolgu)
 		var k: float = clampf(_t / _warn, 0.0, 1.0)
 		var pulse: float = 0.5 + 0.5 * sin(_t * 14.0)
 		draw_circle(Vector2.ZERO, _radius * k, Color(0.9, 0.2, 0.15, 0.18 + 0.12 * pulse))
@@ -87,7 +81,6 @@ func _draw() -> void:
 			draw_colored_polygon(poly[0], poly[1])
 		draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 		return
-	## Enkaz: iki küçük taş + solan iz halkası
 	var r: float = clampf((_t - land_t) / RUBBLE_TIME, 0.0, 1.0)
 	var a: float = 1.0 - r
 	draw_arc(Vector2.ZERO, _radius * (0.8 + 0.2 * r), 0.0, TAU, 40, Color(0.7, 0.62, 0.5, 0.5 * a), 2.0)

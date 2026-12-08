@@ -1,8 +1,5 @@
 extends CanvasLayer
 
-## 2v2 SKOR ŞERİDİ (PvPvE Aşama 4, madde 617): üst ortada iki takımın öldürme sayısı + seviyesi. Kendi takımın solda (renk hep takımın: mavi / kızıl).
-## "MAVİ  Sv 5  3  -  2  Sv 4  KIZIL". Veri PvpNet'in statik skor alanlarından (host yazar, `score_changed` ile yenilenir): ağ yok, tek çizim.
-## Boss barının (y 50) üstünde, FPS göstergesinin (sol üst) sağında durur; F3 (arayüzü gizle) bu katmanı da kapatır. Yalnız PvP'de Main'e eklenir (pvp_targets.gd).
 
 const HT := preload("res://scripts/hud_theme.gd")
 const HudTrayKit := preload("res://scripts/hud_tray_kit.gd")
@@ -13,14 +10,13 @@ const FONT: Font = preload("res://assets/fonts/m5x7.ttf")
 const NUM_FONT: Font = preload("res://assets/fonts/PixeloidSans-Bold.ttf")
 
 const TOP_Y := 6.0
-## Ayrıntı tablosu tuşu: TAB'ın üstündeki tuş (TR klavyede é / "). TAB artık Mana Kalkanı (madde 842).
 const BOARD_KEY := KEY_QUOTELEFT
 const FS := 32
 const NUM_FS := 18
 
 
 class Strip extends Control:
-	var parts: Array = [] ## [{"text", "color", "font", "size"}]
+	var parts: Array = []
 	var well: StyleBox = null
 
 	func refresh(p_parts: Array) -> void:
@@ -53,9 +49,8 @@ class Strip extends Control:
 			x += _width(part) + GAP2
 
 
-## BOARD_KEY'e basılı tutunca açılan ayrıntı tablosu: iki takımın oyuncuları, öldürme / ölme sayıları (madde 617). Kendi takım üstte.
 class Board extends Control:
-	var rows: Array = [] ## [{"left": String, "right": String, "color": Color, "head": bool}]
+	var rows: Array = []
 	var well: StyleBox = null
 	const ROW_H := 36.0
 	const PAD := 18.0
@@ -156,7 +151,6 @@ func _board_rows() -> Array:
 	return rows
 
 
-## Takım adı kısa (şerit): "MAVİ" / "KIZIL" (draw_string çizdiği için çeviri elle).
 func _team_name(team: int) -> String:
 	return tr("MAVİ") if team == 0 else tr("KIZIL")
 

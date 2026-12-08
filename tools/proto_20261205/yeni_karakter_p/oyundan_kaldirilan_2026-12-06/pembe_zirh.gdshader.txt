@@ -1,0 +1,77 @@
+shader_type canvas_item;
+
+uniform sampler2D lab_tex : filter_nearest;
+uniform vec2 region_pos = vec2(0.0);
+uniform vec2 cell = vec2(48.0);
+uniform float form_t = 10.0;
+uniform int crack = 0;
+uniform float flash = 0.0;
+uniform float shine = -100.0;
+
+const vec3 RA0 = vec3(178.0, 52.0, 128.0) / 255.0;
+const vec3 RA1 = vec3(232.0, 104.0, 182.0) / 255.0;
+const vec3 RA2 = vec3(250.0, 150.0, 210.0) / 255.0;
+const vec3 RA3 = vec3(255.0, 204.0, 234.0) / 255.0;
+const vec3 PK_LITE = vec3(252.0, 168.0, 216.0) / 255.0;
+const vec3 PK_PALE = vec3(255.0, 210.0, 236.0) / 255.0;
+const vec3 PK_ROSE = vec3(150.0, 40.0, 100.0) / 255.0;
+const vec3 WHITE = vec3(255.0, 250.0, 253.0) / 255.0;
+
+vec3 ramp(int i) {
+	if (i <= 0) return RA0;
+	if (i == 1) return RA1;
+	if (i == 2) return RA2;
+	return RA3;
+}
+
+float reveal(int p) {
+	float o = 0.0;
+	if (p == 2) o = 0.10;
+	else if (p == 3) o = 0.18;
+	else if (p == 4) o = 0.26;
+	else if (p == 1) o = 0.36;
+	return clamp((form_t - o) / 0.14, 0.0, 1.0);
+}
+
+void fragment() {
+	vec2 px = floor(UV / TEXTURE_PIXEL_SIZE) - region_pos;
+	vec4 lab = texture(lab_tex, (px + 0.5) / cell);
+	int p = int(round(lab.r * 255.0 / 40.0));
+	if (p <= 0) {
+		COLOR = vec4(0.0);
+	} else {
+		int fl = int(round(lab.b * 255.0));
+		bool seam = (fl & 1) != 0;
+		bool tl = (fl & 2) != 0;
+		bool face = (fl & 4) != 0;
+		bool eye = (fl & 8) != 0;
+		bool inside = (fl & 16) != 0;
+		float k = reveal(p);
+		float rel = lab.a;
+		if (k <= 0.0 || rel > k + 0.001 || (seam && !inside)) {
+			COLOR = vec4(0.0);
+		} else {
+			vec4 src = texture(TEXTURE, UV);
+			vec3 col;
+			float a;
+			if (inside) {
+				float lum = dot(src.rgb, vec3(0.299, 0.587, 0.114));
+				int idx = lum < 0.30 ? 0 : (lum < 0.48 ? 1 : (lum < 0.70 ? 2 : 3));
+				vec3 g = ramp(tl ? min(idx + 1, 3) : idx);
+				float kk = eye ? 0.12 : (face ? 0.30 : 0.62);
+				col = mix(src.rgb, g, kk);
+				a = src.a;
+			} else {
+				col = tl ? PK_PALE : PK_LITE;
+				a = 225.0 / 255.0;
+			}
+			if (seam) col = mix(col, PK_ROSE, 0.9);
+			if (abs((px.x + px.y) - shine) < 1.5) col = mix(col, PK_PALE, 0.55);
+			int cl = int(round(lab.g * 255.0 / 100.0));
+			if (cl > 0 && crack >= cl && !eye) col = WHITE;
+			if (k < 1.0 && rel > k - 0.09) col = WHITE;
+			col = mix(col, vec3(1.0), 0.6 * flash);
+			COLOR = vec4(col, a);
+		}
+	}
+}

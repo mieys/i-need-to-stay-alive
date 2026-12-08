@@ -1,8 +1,5 @@
 extends RefCounted
 
-## SON TEK OYUNCULU SEÇİM (2026-10-19; telefon ana menüsü "Son seçim" kartı + HIZLI BAŞLA, prototip S): karakter, evcil, başlangıç
-## silahı, ruhani yetenek. Tek oyunculu karakter seçiminde OYUNU BAŞLAT'ta yazılır (character_select.gd); okurken kilitli / geçersiz
-## olanlar varsayılana çekilir (lobby_select_desktop.gd _validate_loadout ile aynı kural). Dosya yoksa o anki GameManager seçimi.
 
 const PATH := "user://last_loadout.cfg"
 const MP := preload("res://scripts/meta_progress.gd")
@@ -20,7 +17,6 @@ static func save() -> void:
 	c.save(PATH)
 
 
-## {char, pet, weapon, spirit} - hepsi geçerli ve açık.
 static func load_valid() -> Dictionary:
 	var c := ConfigFile.new()
 	var ok: bool = c.load(PATH) == OK
@@ -39,13 +35,11 @@ static func load_valid() -> Dictionary:
 	return {"char": cid, "pet": p, "weapon": w, "spirit": s}
 
 
-## Kartta gösterilen kısa özet: "Oakley, Peri, Tüfek".
 static func summary(lo: Dictionary) -> String:
 	return "%s, %s, %s" % [str(Characters.get_def(int(lo["char"])).get("name", "")), PC.display_name(str(lo["pet"])),
 			WC.display_name(str(lo["weapon"]))]
 
 
-## Seçimi GameManager'a yazar (oyuna başlamadan önce).
 static func apply(lo: Dictionary) -> void:
 	GameManager.set_run_character(int(lo["char"]))
 	GameManager.selected_pet = str(lo["pet"])

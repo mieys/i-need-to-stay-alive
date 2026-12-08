@@ -1,9 +1,5 @@
 extends "res://scripts/creature_shot.gd"
 
-## ÜÇ KARDEŞ mermileri (kardes_boss.gd _shot; dünya efekti "kardes_shot"). Uçuş / isabet / kubbe / Talon çemberi / kalkan baloncuğu kuralları
-## creature_shot.gd'den AYNEN gelir; burada yalnız görünüm (craftpix sprite'ları) ve bitiş patlaması değişir.
-## data.style: "arrow" (Ok Kardeş), "fireball" (Büyü: vurduğu yerde patlama + çevresine alan hasarı data.splash), "ice" (Büyü: buz oku, yavaşlatır).
-## data.kind: oyuncuya giden hasar türü (player.gd take_special_damage: "fireball" yanma, "kardes_frost" yavaşlatma, "kardes_arrow" düz).
 
 const SheetFx := preload("res://scripts/kardes_sheet_fx.gd")
 const TEX_ARROW := preload("res://assets/enemies/kardesler/fx_arrow.png")
@@ -19,7 +15,7 @@ var _vis: String = "arrow"
 func _ready() -> void:
 	super()
 	_vis = str(data.get("style", "arrow"))
-	_style = str(data.get("kind", "kardes_arrow")) ## creature_shot isabette _style'ı hasar türü olarak geçer
+	_style = str(data.get("kind", "kardes_arrow"))
 	match _vis:
 		"fireball":
 			_sprite.texture = TEX_FIREBALL
@@ -30,7 +26,7 @@ func _ready() -> void:
 			_sprite.scale = Vector2.ONE * SheetFx.ART
 		_:
 			_sprite.texture = TEX_ARROW
-			_sprite.scale = Vector2.ONE * SheetFx.ART ## okçunun kendi saldırı klibindeki okla aynı piksel yoğunluğu
+			_sprite.scale = Vector2.ONE * SheetFx.ART
 
 
 func _process(_delta: float) -> void:
@@ -49,7 +45,7 @@ func _break() -> void:
 		"fireball":
 			SheetFx.play(parent, at, TEX_FIRE_BOOM, 6, 16.0, 1.0, ang)
 			var splash: float = float(data.get("splash", 0.0))
-			if authoritative and splash > 0.0 and is_inside_tree():
+			if authoritative and splash > 0.0 and not _walled and is_inside_tree():
 				for p in AbilitiesScript.damageable_players(get_tree()):
 					if (p as Node2D).global_position.distance_to(at) <= SPLASH_RADIUS + AbilitiesScript.TARGET_BODY_RADIUS:
 						AbilitiesScript.deal_special_damage(p, splash, source, "fireball")

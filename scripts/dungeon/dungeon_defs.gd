@@ -1,16 +1,12 @@
 extends RefCounted
 
-## ZİNDAN TEMALARI (madde 373; madde 463'den beri ana haritada zindan YOK). Eski üç zindanın (Kemik Mahzeni / Et Kuyusu / Boynuzlu Kapı) tanımları
-## zindan biçimli haritaların TEMALARI olarak duruyor: nesnenin `tema` özelliği (DungeonManager.MAP_THEME_DUNGEON) hangisinin yaratık profilleri,
-## avcısı, kaynağı, ortam ışığı ve sunak teklifleri olduğunu seçer; görselleri harita/zindan/<id>/ sayfa klasörlerinden (dungeon_props.gd).
 
 const DUNGEONS: Array[Dictionary] = [
 	{
 		"id": "kemik_mahzeni", "title": "Kemik Mahzeni",
 		"resource": "ruh_kozu",
-		"ambient_night": Color(0.30, 0.34, 0.40), "ambient_day": Color(0.36, 0.40, 0.46), ## ortam (CanvasModulate): soğuk mavi-gri, ruh alevi camgöbeği
+		"ambient_night": Color(0.30, 0.34, 0.40), "ambient_day": Color(0.36, 0.40, 0.46),
 		"player_light": Color(0.78, 0.92, 1.0),
-		## yaratık profilleri (TMX "sakin" nesnelerinin profil özelliği): kademeye göre seçilen türler
 		"profiles": {
 			"lahit": ["iskelet1", "iskelet2", "rontgen1", "iskelet3"],
 			"kemik": ["iskelet1", "iskelet2", "zombie1", "rontgen1"],
@@ -52,7 +48,6 @@ const DUNGEONS: Array[Dictionary] = [
 	},
 ]
 
-## Zindan kaynakları: KİŞİSEL koşu sayacı (GameManager.dungeon_resources), zindanın kendi sunağında / simyacısında harcanır.
 const RESOURCES: Dictionary = {
 	"ruh_kozu": {"name": "Ruh Közü", "color": Color(0.55, 1.0, 0.95)},
 	"kan_kehribari": {"name": "Kan Kehribarı", "color": Color(1.0, 0.55, 0.3)},

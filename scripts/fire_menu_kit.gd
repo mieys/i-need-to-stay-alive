@@ -1,22 +1,17 @@
 extends RefCounted
 
-## "ATEŞ IŞIĞI" menü dili - duraklatma (ESC) menüsü + ayarlar ekranının ortak parçaları (2026-10-17, madde 234; prototip B,
-## madde 229). Kaynak dil ana menünün D sol menüsü (madde 192): kutu yok, sol taraf yumuşak kararır (sol_golge.png), büyük
-## altın başlık + kiriş süsü, öğeler = boş yuva + ikon + başlık + alt yazı, seçilide altın yazı (yanan mum 2026-11-06'da kalktı).
-## Renkler/ölçüler main_menu.gd ile AYNI değerler (orada kendi kopyası var; birini değiştirirsen ötekini de).
 
 const DK := preload("res://scripts/menu_dark_kit.gd")
 const UiAnim := preload("res://scripts/ui_anim.gd")
+const WoodFont := preload("res://scripts/wood_font.gd")
+const WOOD_DISABLED := Color(0.6, 0.6, 0.6)
 
 const COL_W := 560.0
 const ITEM_H := 92.0
 const ITEM_ICON := 48.0
 const TITLE_POS := Vector2(48, 72)
-const COL_POS := Vector2(40, 320) ## ana menü MenuPanel ile aynı yer
+const COL_POS := Vector2(40, 320)
 
-## Renkler static var: telefonda (2026-10-19, kullanıcı seçimi "A düzeni + B renkleri") use_phone_palette() Gece Sıvası'na çevirir;
-## kaydırıcı / seçici / ipucu çizimleri hep buradan okur. Masaüstünde Ateş Işığı değerleri.
-## STİL REHBERİ (madde 403, 2026-11-06): renkler tek paletten (hud_theme.gd); telefon da aynı ahşap (Gece Sıvası kalktı).
 const HT := preload("res://scripts/hud_theme.gd")
 static var C_GOLD := HT.ACCENT
 static var C_GOLD_DIM := HT.ACCENT_SOFT
@@ -24,13 +19,11 @@ static var C_CREAM := HT.TEXT
 static var C_SUB := HT.DIM
 static var C_TAG := HT.DIM
 static var C_RED := HT.BAD
-static var C_DARK := HT.DEEP ## kaydırıcı yuvası
+static var C_DARK := HT.DEEP
 static var C_LINE := HT.WIN_LINE
 static var C_KNOB_DK := HT.WIN_INSET
 
 
-## Eskiden on = telefon Gece Sıvası renklerine geçerdi; tek palet olduğundan iki kipte de aynı değerler (çağıranlar + testler
-## için imza duruyor).
 static func use_phone_palette(_on: bool) -> void:
 	C_GOLD = HT.ACCENT
 	C_GOLD_DIM = HT.ACCENT_SOFT
@@ -49,8 +42,6 @@ const TRIM_PATH := "res://assets/ui/ana_menu/kiris_suslu.png"
 const G_DIAMOND := ["..#..", ".###.", "#####", ".###.", "..#.."]
 
 
-## Eski seçili öğe mumu (Candles.png 3. sütun, iki alev karesi). 2026-11-06'dan beri menülerde KULLANILMIYOR (kullanıcı
-## kaldırttı); yalnız eski prototipler (tools/proto_20261027/level_pazar) çağırdığı için duruyor.
 class Candle extends Control:
 	const COL := 3
 	var tex: Texture2D = null
@@ -61,7 +52,7 @@ class Candle extends Control:
 		custom_minimum_size = Vector2(64, 64)
 		mouse_filter = Control.MOUSE_FILTER_IGNORE
 		texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
-		process_mode = Node.PROCESS_MODE_ALWAYS ## duraklatılmış ağaçta da titresin
+		process_mode = Node.PROCESS_MODE_ALWAYS
 
 	func _process(delta: float) -> void:
 		if not is_visible_in_tree():
@@ -76,8 +67,6 @@ class Candle extends Control:
 		draw_texture_rect_region(tex, Rect2(Vector2.ZERO, Vector2(64, 64)), Rect2(Vector2(COL * 32, row * 32), Vector2(32, 32)))
 
 
-## Karartma bandı: x0'a kadar tam, sonra steps * step_w genişliğinde YUMUŞAK söner (ayar satırlarının okunurluğu). Ad eski:
-## 2026-10-20'ye kadar step_w'lik basamaklarla sönüyordu ("pixel pixel" bulundu); şimdi köşe renkli dilimlerle smoothstep geçişi.
 class StepShade extends Control:
 	const FADE_SLICES := 16
 	var col: Color = Color(0.05, 0.035, 0.025, 0.8)
@@ -100,7 +89,7 @@ class StepShade extends Control:
 			draw_polygon(PackedVector2Array([Vector2(xa, 0), Vector2(xb, 0), Vector2(xb, size.y), Vector2(xa, size.y)]),
 				PackedColorArray([ca, cb, cb, ca]))
 
-	static func _ease(t: float) -> float: ## 0 -> 1 (tam), 1 -> 0
+	static func _ease(t: float) -> float:
 		return 1.0 - smoothstep(0.0, 1.0, t)
 
 
@@ -115,8 +104,6 @@ static func tex_icon(tex: Texture2D, s: float = ITEM_ICON) -> Control:
 	return DK.icon(tex, s)
 
 
-## Sol yumuşak karartma (ana menü sahnesindeki ile aynı doku, 480x1, DOĞRUSAL gerilir), tam ekran. 2026-10-20'ye kadar doku Bayer
-## titreşimli basamaklıydı ve en yakın komşuyla gerildiği için ESC menüsünde soldan 4 px'lik dama deseni görünüyordu.
 static func left_shade() -> TextureRect:
 	var shade := TextureRect.new()
 	shade.texture = load(SHADE_PATH)
@@ -128,7 +115,6 @@ static func left_shade() -> TextureRect:
 	return shade
 
 
-## Büyük altın başlık + altında satır (Control) + kiriş süsü. Konum: TITLE_POS.
 static func title_block(title: String, sub: Control) -> VBoxContainer:
 	var logo := DK.v(4)
 	logo.name = "TitleSign"
@@ -153,8 +139,6 @@ static func title_block(title: String, sub: Control) -> VBoxContainer:
 	return logo
 
 
-## Bir menü öğesi: görünmez düğme + boş yuva, ikon, başlık, alt yazı. follow_focus: fare üstü = odak, odak = seçili görünüm
-## (ESC menüsü). false ise seçili görünüm elle verilir (ayarlar kategorileri - klavye satırları gezer, kategori Q/E ile değişir).
 static func item(title: String, sub: String, icon: Control, danger: bool = false, follow_focus: bool = true) -> Button:
 	var b := Button.new()
 	b.custom_minimum_size = Vector2(COL_W, ITEM_H)
@@ -165,7 +149,6 @@ static func item(title: String, sub: String, icon: Control, danger: bool = false
 	var row := DK.h(14)
 	row.set_anchors_preset(Control.PRESET_FULL_RECT)
 	row.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	## Eski mum yuvası (2026-11-06'da mum kaldırıldı): boş 64 px, yerleşim aynı kalsın.
 	var slot := Control.new()
 	slot.custom_minimum_size = Vector2(64, 64)
 	slot.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -180,6 +163,7 @@ static func item(title: String, sub: String, icon: Control, danger: bool = false
 	v.alignment = BoxContainer.ALIGNMENT_CENTER
 	v.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	var tl := lbl(title, DK.FS_TITLE, C_RED if danger else C_CREAM)
+	WoodFont.apply_label(tl, "red" if danger else "cream")
 	v.add_child(tl)
 	var sl := lbl(sub, DK.FS_LABEL, C_SUB)
 	sl.visible = sub != ""
@@ -202,16 +186,15 @@ static func set_selected(b: Button, on: bool) -> void:
 	var it: Dictionary = b.get_meta("fm_item")
 	var tl: Label = it["title"]
 	var sl: Label = it["sub"]
-	UiAnim.slide_x(it["row"] as Control, 12.0 if on else 0.0) ## seçili öğe hafifçe öne (sağa) çıkar, madde 200
+	UiAnim.slide_x(it["row"] as Control, 12.0 if on else 0.0)
 	if on:
-		tl.add_theme_color_override("font_color", C_GOLD)
-		tl.add_theme_color_override("font_outline_color", Color(0.35, 0.16, 0.04, 1))
-		tl.add_theme_constant_override("outline_size", 6)
+		tl.add_theme_font_override("font", WoodFont.font("gold"))
+		tl.add_theme_color_override("font_color", Color.WHITE)
 		sl.add_theme_color_override("font_color", C_GOLD_DIM)
 	else:
 		var dis: bool = b.disabled
-		tl.add_theme_color_override("font_color", C_SUB if dis else (C_RED if bool(it["danger"]) else C_CREAM))
-		tl.add_theme_constant_override("outline_size", 0)
+		tl.add_theme_font_override("font", WoodFont.font("red" if bool(it["danger"]) and not dis else "cream"))
+		tl.add_theme_color_override("font_color", WOOD_DISABLED if dis else Color.WHITE)
 		sl.add_theme_color_override("font_color", C_SUB)
 
 
@@ -224,7 +207,6 @@ static func set_texts(b: Button, title: String, sub: String) -> void:
 	(it["sub"] as Label).visible = sub != ""
 
 
-## Alt köşedeki tuş ipuçları: [[tuş, açıklama], ...]
 static func hint(pairs: Array) -> HBoxContainer:
 	var h := DK.h(10)
 	h.mouse_filter = Control.MOUSE_FILTER_IGNORE

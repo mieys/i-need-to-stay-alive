@@ -95,3 +95,22 @@ if hd is not None or cd is not None:
     last_h = hs[-1][3]
     last_c = cs[-1][3]
     print("sonda yüzeyde kalan uzuv: host %d, istemci %d (boss ölünce hepsi dağılmalı)" % (last_h, last_c))
+
+POSES = {11: "cikis", 12: "savurma", 13: "tukurme", 14: "gomulme"}
+for pose, name in POSES.items():
+    h = [c for c in host.get("clips", []) if c["pose"] == pose]
+    pool = [c for c in cli.get("clips", []) if c["pose"] == pose]
+    found = row_ok = tex_ok = 0
+    hcols = ccols = 0
+    for c in h:
+        near = [x for x in pool if x["id"] == c["id"]]
+        if not near:
+            continue
+        m = min(near, key=lambda x: abs(x["t"] - c["t"] - shift))
+        found += 1
+        row_ok += m.get("last_row") == c.get("last_row")
+        tex_ok += m["tex"] == c["tex"] and m["vis"]
+        hcols += len(c["cols"])
+        ccols += len(m["cols"])
+    n = max(found, 1)
+    print("KLIP %-8s host %d, istemcide bulunan %d | doku ayni %d | yon ayni %d | oynayan kare ort host %.1f istemci %.1f" % (name, len(h), found, tex_ok, row_ok, hcols / n, ccols / n))

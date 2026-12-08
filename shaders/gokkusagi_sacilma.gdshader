@@ -1,12 +1,5 @@
 shader_type canvas_item;
 
-// GÖKKUŞAĞI ASASI IŞIK SAÇILMASI (madde 551; prototip tools/proto_20261110/gokkusagi_v2 "nefes" kipi Flow("C2") = "C + yıldız"):
-// ışın düşmana değdiği sürece vurulandan RASTGELE yönlere yarı saydam tayf konileri - her koni kendi yönünde yumuşakça uzar ve geri kısalır
-// (sin^0,85), boyu dipteyken yeni rastgele yöne geçer (görünmez), uç incelerek ve 8 adımda söner; gelen ışının üstüne düşen koni orada kısılır
-// (back_ang). Ortada krem ışık lekesi + D'nin dönen 8 kollu yıldızı. Hasar alanı (60 px) koni boyuyla (48-64, son %70'i söner) okunur.
-// Quad: fx_rainbow_beam.gd Scatter - merkez = vurulan düşman, 1 piksel = 1 dünya px, top_level dünya koordinatı. Hesap tamamen burada
-// (yalnız t / back_ang / seed / alpha uniform), kaster ve uzak kuklada aynı kural - ağ verisi yok (rastgele görünüş eşitlenmez, gerek de yok).
-
 uniform float size = 144.0;
 uniform float t = 0.0;
 uniform float back_ang = 3.14159;
@@ -14,8 +7,8 @@ uniform float seed = 0.0;
 uniform float alpha = 1.0;
 
 const int N = 5;
-const float LOOP = 3.0; // PI Godot shader dilinde yerleşik (yeniden tanımlamak derlemeyi kırar)
-const float BACK_SEP = 0.4887; // 28 derece
+const float LOOP = 3.0;
+const float BACK_SEP = 0.4887;
 const vec3 CREAM = vec3(1.0, 0.980, 0.941);
 const vec3 RB[6] = vec3[6](
 	vec3(0.941, 0.416, 0.353), vec3(0.969, 0.635, 0.290), vec3(0.957, 0.847, 0.353),
@@ -46,10 +39,9 @@ void fragment() {
 	vec2 p = floor(UV * size) + 0.5 - size * 0.5;
 	vec4 acc = vec4(0.0);
 	float spacing = 2.0 * PI / float(N);
-	// ---- ışık konileri
 	for (int i = 0; i < N; i++) {
 		float fi = float(i);
-		float cyc = h01(fi, 1.0, 0.0) < 0.25 ? 2.0 : (h01(fi, 1.0, 0.0) < 0.75 ? 3.0 : 4.0); // döngüde kaç nefes
+		float cyc = h01(fi, 1.0, 0.0) < 0.25 ? 2.0 : (h01(fi, 1.0, 0.0) < 0.75 ? 3.0 : 4.0);
 		float ph = fi / float(N) + (h01(fi, 2.0, 0.0) - 0.5) * 0.16;
 		float x = cyc * t / LOOP + ph;
 		float k = floor(x);
@@ -63,7 +55,7 @@ void fragment() {
 			continue;
 		}
 		vec2 dir = vec2(cos(ang), sin(ang));
-		float s = dot(p, dir) - 4.0; // koni vurulandan 4 px dışarıda başlar
+		float s = dot(p, dir) - 4.0;
 		float d = floor(dir.x * p.y - dir.y * p.x + 0.5);
 		float len = L - 4.0;
 		if (s < 0.0 || s > len) {
@@ -84,12 +76,10 @@ void fragment() {
 		float a = q8((core ? 0.75 : 0.5) * edge * fade * vis);
 		acc = over(acc, c, a);
 	}
-	// ---- merkez ışık lekesi (5 x 4, radyal söner)
 	float rr = length(p / vec2(5.0, 4.0));
 	if (rr <= 1.0) {
 		acc = over(acc, CREAM, q8(0.6 * (1.0 - rr * rr)));
 	}
-	// ---- D'nin dönen yıldızı: 8 kol (uzun/kısa), ilk pikseller krem, sönüş uca ertelenir
 	for (int i = 0; i < 8; i++) {
 		float fi = float(i);
 		float an = radians(fi * 45.0) + t * 0.7;
@@ -106,7 +96,6 @@ void fragment() {
 		vec3 c = j < (long_arm ? 5.0 : 3.0) ? CREAM : (long_arm ? mix(RB[ci], CREAM, 0.5) : RB[ci]);
 		acc = over(acc, c, q8((1.0 - pow(j / ln, 2.0)) * 0.9));
 	}
-	// ---- merkez artı
 	if ((abs(p.x) < 2.5 && abs(p.y) < 0.5) || (abs(p.y) < 2.5 && abs(p.x) < 0.5)) {
 		acc = over(acc, CREAM, 1.0);
 	}

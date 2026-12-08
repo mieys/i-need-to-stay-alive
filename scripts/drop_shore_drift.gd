@@ -1,25 +1,20 @@
 extends Node
 
-## SUYA DÜŞEN ÖDÜLLER KARAYA ÇEKİLİR (kullanıcı 2026-11-30: "suya düşen ödüllerin karaya yavaşça çekilmesini istiyorum"). Yerdeki her eşya
-## doğunca watch() ile buraya yazılır (drop_attraction.gd place_on_ground + chest_drop.gd); DELAY sn sonra bir kez bakılır: karadaysa listeden
-## çıkar (sonraki karelerde maliyeti yok), suda / dış adacıktaysa en yakın karaya SPEED hızıyla süzülür. Yalnız denizli ada haritasında
-## (island_safety.gd). Host'un gerçek eşyası da istemcinin görsel kopyası da aynı haritadan aynı hedefi hesaplar: ağ mesajı yok.
-## Uyuyan (fiziği kapalı) eşya da buradan taşınır; mıknatısla çekilen ve açılan sandık atlanır.
 
 const IslandSafety := preload("res://scripts/island_safety.gd")
 const MapProfilesScript := preload("res://scripts/map_profiles.gd")
 
-const DELAY := 0.6 ## suya düştüğü görünsün
-const SPEED := 28.0 ## dünya px/sn (yürüme ~82)
-const ACCEL := 28.0 ## ilk saniyede hızlanır
+const DELAY := 0.6
+const SPEED := 28.0
+const ACCEL := 28.0
 
 static var _ticker: Node = null
 
-var _items: Array = [] ## {"drop": Node2D, "age": float, "speed": float, "to": Vector2}
+var _items: Array = []
 
 
 static func watch(drop: Node2D) -> void:
-	if not MapProfilesScript.creatures_from_sea() or drop == null or not drop.is_inside_tree():
+	if not MapProfilesScript.creatures_from_outside() or drop == null or not drop.is_inside_tree():
 		return
 	if _ticker == null or not is_instance_valid(_ticker) or _ticker.is_queued_for_deletion():
 		_ticker = (load("res://scripts/drop_shore_drift.gd") as GDScript).new()
@@ -34,9 +29,8 @@ func _physics_process(delta: float) -> void:
 			_items.remove_at(i)
 
 
-## false = listeden çıkar.
 func _step(item: Dictionary, delta: float) -> bool:
-	var raw: Variant = item["drop"] ## tipsiz: silinmiş düğüm tipli değişkene atanamaz
+	var raw: Variant = item["drop"]
 	if not is_instance_valid(raw):
 		return false
 	var drop: Node2D = raw as Node2D

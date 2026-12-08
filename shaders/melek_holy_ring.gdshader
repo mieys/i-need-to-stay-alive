@@ -1,16 +1,11 @@
 shader_type canvas_item;
-
-// Melek R (Kutsal Korku) genişleyen kesikli şok halkaları (scripts/fx_melek_holy.gd, madde 215). Eskiden PixelDraw.ring ile
-// her karede ~2000 draw_rect; şimdi tek dörtgen. Sanat pikseli ızgarasında (yerel birim, texel 1,212) iki halka: dıştaki 2 piksel
-// kalın (açık altın değil GOLD), içteki 1 piksel (GOLD_LIGHT), ikisi de açı boyunca kesikli ve kayan (yürüyen karınca).
+render_mode blend_premul_alpha;
 
 uniform vec2 center = vec2(0.0);
 uniform float radius1 = 0.0;
 uniform float radius2 = 0.0;
-uniform float phase1 = 0.0;
-uniform float phase2 = 0.0;
-uniform int off1 = 3;
-uniform int off2 = 6;
+uniform float fade = 1.0;
+uniform float glow_px = 9.0;
 uniform float texel = 1.212;
 uniform vec4 col1 : source_color = vec4(1.0, 0.82, 0.22, 1.0);
 uniform vec4 col2 : source_color = vec4(1.0, 0.95, 0.6, 1.0);
@@ -21,35 +16,24 @@ void vertex() {
 	v_local = VERTEX;
 }
 
-bool on_ring(vec2 cell_pos, float radius, float n, int on_len, int off_len, float phase) {
-	vec2 d = cell_pos - center;
-	float dd = length(d);
-	if (abs(dd - radius) > 0.5 * texel * n) {
-		return false;
-	}
-	float a = atan(d.y, d.x);
-	if (a < 0.0) {
-		a += 6.28318530718;
-	}
-	float count = max(8.0, floor(6.28318530718 * radius / (texel * n)));
-	float idx = floor(a / 6.28318530718 * count);
-	float v = trunc(idx + phase);
-	int period = on_len + off_len;
-	float m = v - float(period) * trunc(v / float(period));
-	return m < float(on_len);
+float ring_line(float dist, float half_px) {
+	return 1.0 - smoothstep(half_px - 0.25, half_px + 0.75, dist);
+}
+
+float ring_halo(float dist) {
+	float k = max(0.0, 1.0 - dist / glow_px);
+	return k * k;
 }
 
 void fragment() {
 	vec2 cell = floor(v_local / texel + 0.5) * texel;
-	vec4 c = vec4(0.0);
-	if (radius1 > 0.0 && on_ring(cell, radius1, 2.0, 8, off1, phase1)) {
-		c = col1;
-	}
-	if (radius2 > 0.0 && on_ring(cell, radius2, 1.0, 3, off2, phase2)) {
-		c = col2;
-	}
-	if (c.a < 0.5) {
-		discard;
-	}
-	COLOR = c;
+	float dd = length(cell - center);
+	float d1 = abs(dd - radius1) / texel;
+	float d2 = abs(dd - radius2) / texel;
+	float a1 = ring_line(d1, 1.0) * fade;
+	float a2 = ring_line(d2, 0.5) * 0.6 * fade;
+	float a = a1 + a2 * (1.0 - a1);
+	vec3 rgb = col1.rgb * a1 + col2.rgb * a2 * (1.0 - a1);
+	vec3 halo = (col1.rgb * ring_halo(d1) * 0.34 + col2.rgb * ring_halo(d2) * 0.16) * fade;
+	COLOR = vec4(rgb + halo * (1.0 - a * 0.7), a);
 }

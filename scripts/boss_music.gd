@@ -1,15 +1,8 @@
 extends AudioStreamPlayer
-## Boss müziği (kullanıcı isteği 2026-10-13: "boss geldiğinde ParagonX9 müziği çalsın").
-## "boss" grubunda yaşayan bir yaratık varsa çalar; son boss ölünce yumuşakça söner. Her peer KENDİ sahnesindeki gruptan okur
-## (boss_bar_top.gd ile aynı kural; host/istemci boss'u zaten aynı grupla kurar) - ağdan bir şey gitmez.
 
-## WAV (kırpılmış, başı/sonu sessizliksiz, içe aktarımda ileri döngü): MP3 kodlayıcı dolgusu döngü başında/sonunda ~0,45 sn boşluk bırakıyordu.
 const MUSIC_PATH := "res://assets/audio/boss_music_haunted_woods.wav"
-## 2026-10-19 (kullanıcı: "boss müziğinin sesini %20 azalt"): eski -8,0 dB x 0,8 genlik (-1,94 dB). Ayarlar'daki Müzik Sesi ayrıca bus'ta uygulanır.
 const PLAY_DB := -9.94
-## Boss başına özel parça (2026-11-15, kullanıcı: Zehirli Gonca için Kevin MacLeod "Tikopia"): boss kimliği ("boss_id" meta, enemy_spawner
-## _setup_boss_enemy) -> MP3 (döngülü). Listede olmayan boss varsayılan parçayı çalar; özel bossla başkası aynı anda yaşıyorsa özel parça kazanır.
-const KARDES_TRACK := "res://assets/audio/boss_music_in_a_heartbeat.mp3" ## Üç Kardeş (Kevin MacLeod "In a Heartbeat"), üçü de aynı parça
+const KARDES_TRACK := "res://assets/audio/boss_music_in_a_heartbeat.mp3"
 const BOSS_TRACKS := {
 	"gonca1": "res://assets/audio/boss_music_tikopia.mp3",
 	"kardes_kilic1": KARDES_TRACK, "kardes_ok1": KARDES_TRACK, "kardes_buyu1": KARDES_TRACK,
@@ -27,13 +20,13 @@ var _current_track: String = ""
 
 
 func _ready() -> void:
-	process_mode = Node.PROCESS_MODE_ALWAYS ## seviye atlama ekranında müzik kesilmesin
+	process_mode = Node.PROCESS_MODE_ALWAYS
 	var stream_res: AudioStreamWAV = load(MUSIC_PATH) as AudioStreamWAV
 	if stream_res:
 		stream = stream_res
 		_default_stream = stream_res
 	volume_db = SILENT_DB
-	bus = preload("res://scripts/audio_buses.gd").music_bus() ## Ayarlar > Müzik Sesi bu yoldan
+	bus = preload("res://scripts/audio_buses.gd").music_bus()
 
 
 func _process(delta: float) -> void:
@@ -60,7 +53,6 @@ func _any_boss_alive() -> bool:
 	return false
 
 
-## Yaşayan bosslardan özel parçası olan varsa onu seçer (yoksa varsayılan); parça değişirse baştan çalar.
 func _select_track() -> void:
 	var want: String = ""
 	for b in get_tree().get_nodes_in_group("boss"):

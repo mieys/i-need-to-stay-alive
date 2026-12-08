@@ -1,43 +1,19 @@
 extends Control
 
-## Yükleme ekranı: "BAŞLAT"tan sonra ana oyun sahnesine (main.tscn) geçişte gösterilir.
-##
-## YÜKLEME TEK BİR ÖZEL İŞ PARÇACIĞINDA (2026-10-17, kullanıcı: "yüklenirken animasyonlar donmasın"). Geçmiş:
-## - 2026-09-27: bağımlılıklar ana iş parçacığında yüklenince büyük betiklerin derlemesi ekranı donduruyordu.
-## - 2026-10-05: ResourceLoader.load_threaded_request (WorkerThreadPool) ile betik derlemesi ARALIKLI kilitleniyordu: player.gd görevi
-##   sonsuza dek "devam ediyor" kalıyor, ardından gelen her istek de takılıyordu (bar %20-30'da sonsuz takılma). O gün çözüm "betikler
-##   ana iş parçacığında" oldu - bedeli donmalar: 2026-10-17 başsız ölçüm, 15,5 sn'lik yüklemenin 13,6 sn'si donmuş kare (player.gd
-##   3,3 sn, main.gd 3,5 sn, enemy_spawner 1,4 sn, hud 1,1 sn, sahne kurulumu 2,7 sn).
-## - 2026-10-17 ölçüm: WorkerThreadPool'da betik derlemesi 4.7.2'de HÂLÂ kilitleniyor (12 denemenin 3'ü, hep player.gd). Aynı yükleme
-##   KENDİ Thread'imizde düz ResourceLoader.load ile 15/15 temiz ve yükleme boyunca hiç uzun kare yok. Yani kilit WorkerThreadPool
-##   görevlerinde; bu yüzden: bağımlılık ağacı taraması + her bağımlılığın sırayla yüklenmesi + main.tscn tek bir Thread'de
-##   (_load_worker). Ana iş parçacığı sadece çizer ve ilerlemeyi okur (_mutex). load_threaded_request KULLANMA.
-## Sahne kurulumu (Main._ready + ilk kare) zorunlu ana iş parçacığı işidir (~1-3 sn) ve donar: o ana kadar bar %97'ye akar, yürüyen
-## parti durur ve yazı "OYUN BAŞLIYOR" olur (_arrive) - donma duran bir karede geçer, yürüyüşün ortasında değil. Görsel en üst katmanıyla
-## (loading_overlay.gd) köke taşınır, oyunun ilk karesi hazır olunca bar %100 olur ve katman solarak kaybolur.
-## Görünüş (madde 411, "Sade"): aşağıda SADE GÖRÜNÜŞ.
-## İlerleme DOSYA SAYISINA göre değil yaklaşık maliyete göre (türe göre ağırlık x boyut, bkz. LOAD_WEIGHT_PER_KB); uzun bir adım
-## (büyük betik) sürerken bar o adımın payına doğru süzülür.
-##
-## Multiplayer'da (kullanıcı isteği: "bundan sonra multiplayerda herkesin yükleme barı dolmadan oyun başlamamalı") yerel yükleme
-## bitince NetworkManager'a bildirilir; TÜM oyuncular bitirene kadar (NetworkManager.all_players_loading_done) "Diğer oyuncular
-## bekleniyor..." yazısıyla beklenir. Bir peer donup asla haber vermezse sonsuza dek takılı kalınmasın diye zaman aşımı var.
 
 const MAIN_SCENE_PATH := "res://scenes/main.tscn"
-const LOAD_SHARE := 95.0 ## yükleme bitince barın ulaştığı yer; kalan %5 = sahne kurulumu + ilk kare
-const HANDOFF_VALUE := 97.0 ## sahne değişirken (kurulum sürerken) gösterilen değer
-const FILL_SPEED := 160.0 ## gösterilen değer hedefe en fazla bu hızla (%/sn) yaklaşır - önbellekten anında yüklenince zıplamasın
+const LOAD_SHARE := 95.0
+const HANDOFF_VALUE := 97.0
+const FILL_SPEED := 160.0
 const NO_DEP_SCAN_EXT: Array[String] = ["png", "jpg", "webp", "svg", "wav", "mp3", "ogg", "ttf", "otf", "gdshader"]
 const OverlayScript: GDScript = preload("res://scripts/loading_overlay.gd")
-## İlerleme ağırlığı: ölçümde (2026-09-27) sürenin ~%90'ı GDScript derlemesi (boyutla orantılı), ~%10'u sahneler, dokular/sesler
-## ihmal edilebilir. Ağırlık = dosya boyutu x türe göre çarpan (bayt başına); boyut okunamazsa türün varsayılanı.
 const LOAD_WEIGHT_PER_KB := {"gd": 1.0, "tscn": 0.25, "scn": 0.25, "tres": 0.02, "res": 0.02}
 const LOAD_WEIGHT_FALLBACK := {"gd": 20.0, "tscn": 10.0, "scn": 10.0}
 const LOAD_WEIGHT_DEFAULT := 0.05
-const STEP_CREEP_MAX := 0.85 ## uzun bir adım sürerken bar o adımın payının en fazla bu kadarına süzülür
-const STEP_CREEP_RATE := 0.5 ## /sn
+const STEP_CREEP_MAX := 0.85
+const STEP_CREEP_RATE := 0.5
 const WAIT_FOR_OTHERS_TIMEOUT := 30.0
-const WAIT_FOR_HOST_TIMEOUT := 120.0 ## host yüklemesini bitirmediyse istemci bu kadar bekler (bkz. NetworkManager.is_host_loading_done)
+const WAIT_FOR_HOST_TIMEOUT := 120.0
 
 @onready var progress_bar: ProgressBar = $ProgressBar
 @onready var status_label: Label = $StatusLabel
@@ -48,9 +24,6 @@ var _proceeded: bool = false
 var _disconnected: bool = false
 var _wait_elapsed: float = 0.0
 
-## ---------------------------------------------------------------- YÜKLEME İŞ PARÇACIĞI
-## _t_* alanlarını iş parçacığı yazar, ana iş parçacığı _mutex altında okur. _loaded_refs'e sadece iş parçacığı yazar; ana iş parçacığı
-## ona wait_to_finish'ten SONRA dokunur (önbellekte kalsınlar diye referans - sahne değişince main kendi referanslarını tutar).
 var _thread: Thread = null
 var _mutex := Mutex.new()
 var _abort: bool = false
@@ -59,60 +32,41 @@ var _t_scan_seen: int = 0
 var _t_scan_pending: int = 0
 var _t_weight_total: float = 0.0
 var _t_weight_done: float = 0.0
-var _t_cur_weight: float = 0.0 ## şu an yüklenen bağımlılığın ağırlığı (0 = yok)
+var _t_cur_weight: float = 0.0
 var _t_cur_msec: int = 0
 var _loaded_refs: Array = []
-## Efekt ısınma listesi (fx_warmup_list.gd) de bu iş parçacığında okunur ve _proceed'de FxWarmup'a devredilir (2026-11-07: oyunun ilk
-## saniyelerinde ana iş parçacığında 1,5 sn boyunca 40-60 ms'lik kareler yapıyordu).
 const WARM_LIST_PATH := "res://scripts/fx_warmup_list.gd"
 const FX_WARMUP_PATH := "res://scripts/fx_warmup.gd"
 var _warm_paths: Dictionary = {}
 var _warm_refs: Array = []
-## Çalışma anında load() ile okunan ama main.tscn bağımlılık ağacında görünmeyen kaynaklar (madde 440): ortak liste (boot_preload_list.gd) +
-## seçili karakterin kare sayfaları / ikonları / portresi. Ana iş parçacığında (start_loader) hesaplanır, iş parçacığı sadece okur.
 const BootPreloadList := preload("res://scripts/boot_preload_list.gd")
 const SpiritualSkillsScript: GDScript = preload("res://scripts/spiritual_skills.gd")
 const MapProfilesScript: GDScript = preload("res://scripts/map_profiles.gd")
 const BOOT_EXTENSIONS: Array[String] = ["png", "tres", "tscn", "res", "wav", "ogg", "mp3", "gdshader", "gd"]
 var _boot_extra: Array[String] = []
 var _boot_extra_set: Dictionary = {}
-## Testler kapatır (yükleyiciyi küçük bir sahneyle elle başlatırlar); oyunda hep main.tscn.
 var autostart_loader: bool = true
 var main_scene_path: String = MAIN_SCENE_PATH
 
-## ---------------------------------------------------------------- SADE GÖRÜNÜŞ (madde 411)
-## Geçmiş: yapay zekâ arka planı (2026-09-17) -> "Kaçış" kovalamacası (09-27) -> "Eve Dönüş" kulübesi (madde 233) -> "Mühürlü Kapı"
-## (madde 370, derin orman Kemik Mahzeni). Kullanıcı 2026-11-06: "hepsi berbat ... ama ai olmasın" -> 4 prototip (madde 408) -> "C" = SADE:
-## düz koyu zemin (HudTheme.DEEP), parti tek sıra yürür (yerel oyuncu önde/sağda, diğerleri lobi sırasıyla arkasında), altında YÜKLENİYOR +
-## ince çubuk + yüzde, en altta ipucu. Arka plan resmi, ışık, hale, yaratık, başlık YOK. Renkler hud_theme.gd rolleri, yazı m5x7 32/48 +
-## PixeloidSans 18 (yüzde) - docs/stil_rehberi.md.
-## Karakter: sanat pikseli = PARTY_PX ekran pikseli (Matthew gibi küçük karakterler characters.gd "scale" oranında, tam sayıya yuvarlı);
-## ayak hizası her klibin ilk karesindeki en alt dolu satır (_foot_offset). Varışta parti durur (idle_right), yazı "OYUN BAŞLIYOR":
-## ardından gelen sahne kurulumu donması duran bir karede geçer.
-## Yerleşim ekran ortasına göre (1920x1080 taban), ipucu satırı alt kenara bağlı.
-## 2026-11-13 (madde 660, kullanıcı: "potpourri başlığı ... oyun yükleme ekranında da gösterilsin"): yukarıdaki "başlık YOK" kuralı değişti -
-## partinin üstünde ortalı POTPOURRI logosu (ana menüyle aynı potpourri_logo.gd, harfler hafifçe dalgalanır).
 const PotpourriLogo := preload("res://scripts/potpourri_logo.gd")
-const LOGO_TOP := -360.0 ## logo kontrolünün üstü, ekran ortasına göre (harf dalgası payı dahil)
+const LOGO_TOP := -360.0
 const HudTheme := preload("res://scripts/hud_theme.gd")
 const ShopsFlag := preload("res://scripts/shops_flag.gd")
 const FONT_TEXT: Font = preload("res://assets/fonts/m5x7.ttf")
 const FONT_NUM: Font = preload("res://assets/fonts/PixeloidSans-Bold.ttf")
 const CHAR_BASE_SCALE := 2.2368375
 const PARTY_PX := 4.0
-const PARTY_STEP := 129.0 ## parti üyeleri arası (ekran px)
+const PARTY_STEP := 129.0
 const PARTY_FOOT_Y := -24.0
 const PARTY_MAX := 8
 const STATUS_RECT := Rect2(-600.0, 36.0, 1200.0, 56.0)
 const BAR_RECT := Rect2(-300.0, 102.0, 600.0, 24.0)
 const PCT_RECT := Rect2(-300.0, 141.0, 600.0, 30.0)
-const TIP_BOTTOM := 108.0 ## ipucu satırının üstü, alt kenardan
+const TIP_BOTTOM := 108.0
 const STATUS_FONT := 48
 const TIP_FONT := 32
 const PCT_FONT := 18
-## Varış: bar HANDOFF_VALUE'ya bu sürede akar, sonra parti durur.
 const ARRIVE_RUN_TIME := 0.35
-## Seyyar satıcı kapalıyken (shops_flag.gd merchant_enabled) satıcıdan söz eden ipucu çıkmaz.
 const SHOP_TIP := "Satıcının güvenli bölgesinde zaman durur - yaratıklar güçlenmez."
 const TIPS: Array[String] = [
 	"F tuşu ruhani yeteneğini kullanır.",
@@ -126,8 +80,8 @@ const TIPS: Array[String] = [
 ]
 
 var _overlay: CanvasLayer = null
-var _stage: Control = null ## parti (ekran ortasına bağlı)
-var _party: Array[AnimatedSprite2D] = [] ## meta "foot" = ayağın sahne y'si
+var _stage: Control = null
+var _party: Array[AnimatedSprite2D] = []
 var _pct_label: Label = null
 var _tip_label: Label = null
 
@@ -138,29 +92,24 @@ func _ready() -> void:
 	progress_bar.value = 0.0
 	NetworkManager.host_left_game.connect(_on_disconnected)
 	NetworkManager.server_disconnected.connect(_on_disconnected)
-	## Sahne (parti kareleri) ana iş parçacığında yüklendi; bundan sonra ana iş parçacığı yüklemeye dokunmaz.
 	if autostart_loader:
 		start_loader()
 
 
 func start_loader() -> void:
 	if main_scene_path == MAIN_SCENE_PATH:
-		MapProfilesScript.apply_forced_map() ## geçici zorunlu harita (map_profiles.gd FORCED_MAP): her başlatma yolu buradan geçer
+		MapProfilesScript.apply_forced_map()
 		_boot_extra = boot_extra_paths(GameManager.selected_char_id, str(GameManager.selected_spiritual))
-		## Seçili harita ana harita değilse sahnesi + verisi (madde 444): Main._enter_tree onu load() eder, burada iş parçacığında önbelleğe girer.
 		for mp: String in MapProfilesScript.preload_paths():
 			if not _boot_extra.has(mp):
 				_boot_extra.append(mp)
 		for bp: String in _boot_extra:
 			_boot_extra_set[bp] = true
 	_thread = Thread.new()
-	## Düşük öncelik (madde 440): yükleme iş parçacığı ana iş parçacığının (yürüyen parti + bar çizimi) CPU'sunu çekmesin - az çekirdekli ya da
-	## meşgul makinede yürüyüşün takılmasını önler; çekirdek boşsa yükleme süresi değişmez.
 	_thread.start(_load_worker, Thread.PRIORITY_LOW)
 
 
 func _exit_tree() -> void:
-	## Bağlantı kesilip menüye dönülürse: iş parçacığı sıradaki dosyadan önce durur; şu anki dosyanın bitmesi beklenir.
 	_mutex.lock()
 	_abort = true
 	_mutex.unlock()
@@ -170,7 +119,6 @@ func _exit_tree() -> void:
 
 
 func _build_scene() -> void:
-	## Tüm görsel en üst CanvasLayer'da (loading_overlay.gd) - geçişte köke taşınıp yeni sahnenin katmanlarının üstünde kalır, sonra solar.
 	_overlay = CanvasLayer.new()
 	_overlay.name = "LoadingOverlay"
 	_overlay.set_script(OverlayScript)
@@ -205,7 +153,6 @@ func _build_scene() -> void:
 	var lsz: Vector2 = logo.custom_minimum_size
 	_center_anchor(logo, Rect2(-roundf(lsz.x * 0.5), LOGO_TOP, lsz.x, lsz.y))
 
-	## Çubuk: kuyu (WIN_INSET + 3 px WIN_LINE) + dolgu; dolgunun 6 px saydam kenarı kuyuyu gösterir (3 px boşluk).
 	var trough := StyleBoxFlat.new()
 	trough.bg_color = HudTheme.WIN_INSET
 	trough.border_color = HudTheme.WIN_LINE
@@ -231,7 +178,6 @@ func _build_scene() -> void:
 	_style_label(_pct_label, FONT_NUM, PCT_FONT, HudTheme.PRICE)
 	holder.add_child(_pct_label)
 	_center_anchor(_pct_label, PCT_RECT)
-	## Devirde (loading_overlay.gd) çubuk %100'e çekilir; yüzde de onu izlesin (bu düğümün _process'i o sırada kapalı).
 	progress_bar.value_changed.connect(_on_bar_value)
 	_on_bar_value(progress_bar.value)
 
@@ -266,8 +212,6 @@ static func tip_pool() -> Array[String]:
 	return pool
 
 
-## Ön yüklenecek yollar: ortak liste + seçili karakterin tanımındaki res:// kaynakları (kare sayfası, yetenek/pasif ikonları, portre) +
-## seçili ruhani yeteneğin ikonu. Tekrarsız, sırayla.
 static func boot_extra_paths(char_id: int, spiritual: String) -> Array[String]:
 	var out: Array[String] = []
 	var seen: Dictionary = {}
@@ -290,7 +234,6 @@ static func boot_extra_paths(char_id: int, spiritual: String) -> Array[String]:
 	return out
 
 
-## Parti sırası: yerel oyuncu önce (en önde yürür), sonra lobideki diğerleri peer kimliği sırasıyla. Tek oyunculuda yalnız yerel.
 static func party_chars(local_char: int, lobby: Dictionary, me: int, mp: bool) -> Array[int]:
 	var out: Array[int] = [local_char]
 	if not mp:
@@ -311,11 +254,10 @@ func _build_party() -> void:
 	var chars: Array[int] = party_chars(GameManager.selected_char_id, NetworkManager.lobby_players, me, NetworkManager.is_multiplayer_active)
 	var n: int = chars.size()
 	for i in range(n):
-		## Ekran ortasına göre: yerel oyuncu en sağda (yürüyüş yönünde önde), arkadaşları solunda.
 		var x: float = roundf((float(n - 1) * 0.5 - float(i)) * PARTY_STEP / 3.0) * 3.0
 		var s: AnimatedSprite2D = _party_sprite(chars[i], Vector2(x, PARTY_FOOT_Y))
 		if s:
-			s.frame = (i * 3) % maxi(1, s.sprite_frames.get_frame_count(s.animation)) ## adımlar aynı anda atılmasın
+			s.frame = (i * 3) % maxi(1, s.sprite_frames.get_frame_count(s.animation))
 			_party.append(s)
 
 
@@ -341,7 +283,6 @@ func _party_sprite(char_id: int, foot: Vector2) -> AnimatedSprite2D:
 	return s
 
 
-## Klibi oynatır ve sprite'ı o klibin ayağı sahnedeki ayak noktasına oturacak yere koyar (yürüme/duruş kareleri farklı yükseklikte olabilir).
 func _play_on_foot(s: AnimatedSprite2D, anim: String) -> void:
 	s.play(anim)
 	var foot: Vector2 = s.get_meta("foot", Vector2.ZERO)
@@ -374,7 +315,6 @@ func _center_anchor(c: Control, r: Rect2) -> void:
 	c.offset_bottom = r.end.y
 
 
-## Sprite merkezinden en alt dolu piksel satırına uzaklık (sanat pikseli). region boşsa tüm doku.
 static func _foot_offset(tex: Texture2D, region: Rect2i = Rect2i()) -> float:
 	if tex == null:
 		return 0.0
@@ -395,7 +335,6 @@ func _process(delta: float) -> void:
 	if _proceeded or _disconnected:
 		return
 
-	## Yazının sonuna nokta eklenmez (2026-11-06): ortalı yazı her noktada kayıyordu; canlılığı yürüyen parti gösterir.
 	if not _local_load_done:
 		_elapsed += delta
 		var target: float = _load_progress() * LOAD_SHARE
@@ -410,7 +349,6 @@ func _process(delta: float) -> void:
 	if NetworkManager.is_multiplayer_active and not NetworkManager.all_players_loading_done():
 		_wait_elapsed += delta
 
-		## Host henüz yüklemesini bitirmediyse onsuz başlanmaz (uzun zaman aşımı): host'suz giren istemci oyunu bozuk görürdü.
 		var host_ready: bool = NetworkManager.is_host_loading_done()
 		var wait_limit: float = WAIT_FOR_OTHERS_TIMEOUT if host_ready else WAIT_FOR_HOST_TIMEOUT
 		status_label.text = "DİĞER OYUNCULAR BEKLENİYOR" if host_ready else "HOST BEKLENİYOR"
@@ -423,10 +361,6 @@ func _process(delta: float) -> void:
 	_proceed()
 
 
-## ---------------------------------------------------------------- yükleme iş parçacığı
-
-## İŞ PARÇACIĞI: main.tscn'in bağımlılık ağacını tarar, yapraklardan başlayarak her birini SIRAYLA yükler, en son main.tscn'i.
-## Ana iş parçacığının nesnelerine dokunmaz; paylaşılan sayılar _mutex altında.
 func _load_worker() -> void:
 	var root_path: String = main_scene_path
 	var stack: Array = [root_path]
@@ -501,9 +435,6 @@ func _load_worker() -> void:
 		_loaded_refs.append(main_res)
 
 
-## Tarama sırası (önce-derinlik, ziyaret sırası) -> yükleme sırası: yapraklar önce, kök sahne (main.tscn) hariç. Sahnenin KÖK betikleri (main.gd)
-## preload zinciriyle neredeyse tüm betikleri derler - önce gelirse ilk adım tüm sürenin yarısını alıyordu (ölçüldü). Sona alınınca
-## diğer betikler tek tek derlenir, bar daha eşit akar.
 static func load_plan(scan_order: Array, root_scripts: Array, root_path: String = MAIN_SCENE_PATH) -> Array:
 	var plan: Array = scan_order.duplicate()
 	plan.reverse()
@@ -532,7 +463,6 @@ func _join_loader() -> void:
 	_thread = null
 
 
-## 0..1: tarama ilk %5, yükleme kalan %95.
 func _load_progress() -> float:
 	if _loader_finished():
 		return 1.0
@@ -554,7 +484,6 @@ func _load_progress() -> float:
 	return 0.05 + 0.95 * clampf(done / total, 0.0, 1.0)
 
 
-## "uid://...::Tür::res://yol" ya da "res://yol::Tür" -> res:// yolu.
 static func _dep_path(d: String) -> String:
 	var parts: PackedStringArray = d.split("::")
 	var p: String = parts[parts.size() - 1] if parts.size() >= 3 else parts[0]
@@ -574,7 +503,6 @@ static func _estimate_weight(path: String) -> float:
 	return maxf(LOAD_WEIGHT_DEFAULT, float(LOAD_WEIGHT_PER_KB[ext]) * bytes / 1024.0)
 
 
-## Kaynak dosyanın boyutu; export'ta betik/sahne yeniden adlandırılmışsa (".remap") hedef dosyanınki. Bulunamazsa 0.
 static func _file_size(path: String) -> int:
 	var f: FileAccess = FileAccess.open(path, FileAccess.READ)
 	if f:
@@ -591,20 +519,14 @@ static func _file_size(path: String) -> int:
 	return t.get_length() if t else 0
 
 
-## ---------------------------------------------------------------- varış + sahne geçişi
-
 func _proceed() -> void:
 	_proceeded = true
-	var packed: PackedScene = load(main_scene_path) as PackedScene ## iş parçacığı yükledi - önbellekten
+	var packed: PackedScene = load(main_scene_path) as PackedScene
 	status_label.text = "OYUN BAŞLIYOR"
 	await _arrive()
 	if not is_inside_tree() or _disconnected:
 		return
 	set_process(false)
-	## Bu kare (karanlık sahne, bar %97) çizilsin; sonra görsel köke taşınıp sahne değişir - kurulum + ilk kare boyunca üstte kalır,
-	## ilk kare hazır olunca bar %100 olur ve katman solar (loading_overlay.gd).
-	## (frame_post_draw DEĞİL: başsız/--headless çalışmada hiç yayınlanmıyor - 2 süreçli testte host burada takıldı. Bir sonraki
-	## karenin başı = bu kare çizildi.)
 	await get_tree().process_frame
 	if not is_inside_tree() or _disconnected:
 		return
@@ -622,8 +544,6 @@ func _proceed() -> void:
 		get_tree().change_scene_to_file(main_scene_path)
 
 
-## Bar HANDOFF_VALUE'ya akar, sonra parti durur (idle_right, ayak yerinde). Ana iş parçacığı bu sırada serbest - animasyon akar;
-## ardından gelen sahne kurulumu donması duran partinin karesinde geçer.
 func _arrive() -> void:
 	var tw := create_tween()
 	tw.tween_property(progress_bar, "value", HANDOFF_VALUE, ARRIVE_RUN_TIME).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)

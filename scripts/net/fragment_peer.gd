@@ -1,29 +1,11 @@
 extends MultiplayerPeerExtension
 
-## Parçalayan çoklu oyuncu katmanı (kullanıcı isteği 2026-10-02: "hem androidden hem pcden crossplay sağlanması radmin
-## olmadan" - Epic Online Services P2P).
-##
-## NEDEN VAR: Epic'in P2P bağlantısı (EOSGMultiplayerPeer) TEK paketi en fazla ~1170 bayt taşıyabiliyor ve daha büyüğünü
-## "Packet size exceeds limits" hatasıyla HİÇ göndermiyor. ENet büyük paketleri kendisi bölüyordu; oyunun bazı RPC'leri
-## (yaratık durum senkronu, oyun-içi katılım yakalaması, dükkan stoğu...) bu sınırı rahatça aşıyor. Bu sınıf asıl peer'i
-## sarar: sınırı aşan her paketi parçalara böler, karşı tarafta birleştirir. Oyunun RPC kodu HİÇ değişmeden aynı kalır -
-## SceneMultiplayer bu sarmalayıcıyı sıradan bir MultiplayerPeer gibi görür. (Peer id'leri, host = 1, sunucu aktarımı
-## (relay) ve bağlantı sinyalleri olduğu gibi içteki peer'den geçer.)
-##
-## Paket biçimi (ilk bayt = tür):
-##   0 = bütün paket:  [0][veri]
-##   1 = parça:        [1][mesaj no u16][sıra u16][toplam u16][veri parçası]
-## Güvenilir (reliable) parçalar sırayla gelir; güvenilmez olanlardan biri kaybolursa o mesajın tamamı düşer (zaten
-## periyodik tekrar edilen veriler) ve yarım kalanlar PARTIAL_TIMEOUT_MS sonra temizlenir.
 
 const TYPE_WHOLE := 0
 const TYPE_FRAGMENT := 1
 const FRAG_HEADER := 7
-## Epic sınırı 1170 bayt; EOSG kendi 6 baytlık başlığını ekliyor. Pay bırakılarak 1100.
 const DEFAULT_LIMIT := 1100
 const PARTIAL_TIMEOUT_MS := 4000
-## HİLE/DoS KORUMASI (2026-11-12): kötü niyetli eş "toplam=65535" parçalarla bellek şişiremesin. Meşru en büyük mesaj (rejoin / katılım
-## yakalaması) yüzlerce parça; 2048 parça ~2,2 MB, 96 eşzamanlı yarım mesaj yeterince geniş.
 const MAX_FRAGMENTS := 2048
 const MAX_PARTIALS := 96
 
@@ -34,13 +16,10 @@ var _target_peer: int = 0
 var _transfer_mode: TransferMode = TRANSFER_MODE_RELIABLE
 var _transfer_channel: int = 0
 
-## Hazır (birleştirilmiş) gelen paketler: [gönderen, kanal, mod, veri]
 var _ready_queue: Array = []
-## Yarım mesajlar: anahtar (gönderen * 65536 + mesaj no) -> {count, got, parts, t}
 var _partials: Dictionary = {}
 
 
-## inner: asıl bağlantı (EOSGMultiplayerPeer; testte ENet). limit: tek pakete sığan en büyük boyut.
 func _init(inner: MultiplayerPeer, limit: int = DEFAULT_LIMIT) -> void:
 	_inner = inner
 	_limit = maxi(limit, FRAG_HEADER + 16)
@@ -63,7 +42,6 @@ func _inner_active() -> bool:
 	return _inner != null and _inner.get_connection_status() != CONNECTION_DISCONNECTED
 
 
-## ------------------------------------------------------------------ gönderme
 func _put_packet_script(buffer: PackedByteArray) -> Error:
 	if not _inner_active():
 		return ERR_UNCONFIGURED
@@ -92,13 +70,11 @@ func _put_packet_script(buffer: PackedByteArray) -> Error:
 	return OK
 
 
-## ------------------------------------------------------------------ alma
 func _poll() -> void:
 	if not _inner_active():
 		return
 	_inner.poll()
 	while _inner_active() and _inner.get_available_packet_count() > 0:
-		## SceneMultiplayer ile aynı sıra: gönderen/kanal/mod SIRADAKİ paket için, sonra paketi al.
 		var from: int = _inner.get_packet_peer()
 		var ch: int = _inner.get_packet_channel()
 		var mode: TransferMode = _inner.get_packet_mode()
@@ -125,7 +101,7 @@ func _add_fragment(from: int, ch: int, mode: TransferMode, data: PackedByteArray
 	var key: int = from * 65536 + msg_id
 	var entry: Dictionary = _partials.get(key, {})
 	if entry.is_empty() and _partials.size() >= MAX_PARTIALS:
-		return ## yarım mesaj tavanı: yeni mesaj başlatılmaz (eskiler zaman aşımıyla temizlenir)
+		return
 	if entry.is_empty() or int(entry["count"]) != count:
 		var parts: Array = []
 		parts.resize(count)
@@ -171,7 +147,6 @@ func _get_max_packet_size() -> int:
 	return 1 << 24
 
 
-## ------------------------------------------------------------------ ayarlar (içteki peer'e aynen geçer)
 func _set_target_peer(peer: int) -> void:
 	_target_peer = peer
 	if _inner_active():
@@ -179,8 +154,6 @@ func _set_target_peer(peer: int) -> void:
 
 
 func _set_transfer_mode(mode: TransferMode) -> void:
-	## Epic'te "güvenilmez ama sıralı" mod yok (EOSG her seferinde uyarı basıp güvenilire çeviriyor) - oyunun hiçbir
-	## RPC'si bunu kullanmıyor; gelirse güvenilmeze eşlenir.
 	_transfer_mode = TRANSFER_MODE_UNRELIABLE if mode == TRANSFER_MODE_UNRELIABLE_ORDERED else mode
 	_inner.transfer_mode = _transfer_mode
 

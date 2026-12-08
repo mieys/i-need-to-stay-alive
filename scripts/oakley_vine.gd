@@ -1,95 +1,68 @@
 extends Node2D
 const BalanceLogScript: GDScript = preload("res://scripts/balance_log.gd")
 
-## Yaratık aday sorgusu (yeni yolda C++ ızgarası, eski yolda tüm "enemies" grubu; süzgeçler çağıranda aynen kalır).
 const EnemyQueryScript := preload("res://scripts/enemy_world/enemy_query.gd")
 
-## Oakley'in Sarmaşıklar yeteneği (E, kullanıcı isteği: "Oakley yeni
-## yetenekleri" 2. Yetenek - SADECE Oakley, Melek'e dokunulmadı) - yaratıklar
-## arasında yavaşça dolaşan, isabet ettiği yaratığı sabitleyen bir sarmaşık.
-## player.gd _skill_oakley_vines() üç tanesini oluşturur.
-##
-## DÜZELTME (kullanıcı bildirimi: "sarmaşıklar yaratıklar arasında yavaşça
-## hareket etmeli ve her isabet ettiği yaratığı sabitlemeliydi ama sadece 3
-## yaratığa çarpıp yok oluyor") - eskiden her sarmaşık CAST ANINDA en yakın
-## TEK bir yaratığa kilitlenip ona doğru hızla gidiyor, ilk isabette
-## queue_free() ile YOK OLUYORDU (yani en fazla 3 isabet, sonra yetenek
-## bitiyordu). Artık bir sarmaşık isabet ettiğinde YOK OLMUYOR - hedefi
-## sabitleyip (aynı yaratığa hemen tekrar vurmasın diye _recent_hits
-## cooldown'una alıp) YENİ bir yakın yaratık arıyor, LIFETIME (6sn) dolana
-## kadar bunu tekrarlıyor. Sabit hedef yoksa (herkes cooldown'da/menzil
-## dışında) rastgele bir yöne doğru yavaşça "dolaşıyor" (_wander), donmuş
-## durmuyor.
-##
-## DÜZELTME (kullanıcı isteği: "senkronize et, ben nasıl görüyosam diğer
-## oyuncular da öyle görmeli") - eskiden bu efekt SADECE döken oyuncunun
-## kendi istemcisinde vardı (hasar/sabitleme enemy.gd'nin host-yetkili
-## senkronuyla zaten TÜM istemcilere doğru yansıyordu, ama sarmaşığın
-## GÖRSELİ hiç yayınlanmıyordu). Artık skeleton_pet.gd/golem_pet.gd'nin
-## "gerçek kopya kendi konumunu periyodik yayınlar, kozmetik kopya SADECE
-## bunu takip eder, kendi başına AI çalıştırmaz" deseniyle (bkz.
-## network_manager.gd broadcast_oakley_vine_spawn/despawn/state) BİREBİR
-## aynı şekilde diğer istemcilere de gösteriliyor. Kozmetik kopyanın gerçek
-## bir Enemy referansı olmadığı için (bkz. mark_as_network_visual) hedefin
-## KENDİSİ değil ANLIK KONUMU (target_pos) gönderiliyor - Line2D'yi buna göre
-## çiziyor. Spawn/despawn yayını player.gd _skill_oakley_vines()'ta yapılıyor
-## (bkz. oradaki not - necro pet'lerle AYNI "player.gd spawn/despawn yayınlar,
-## pet/vine kendi state'ini yayınlar" görev ayrımı).
-## Silah/yetenek hedef seçiminde görünürlük şartı (bkz. VisionFogScript.can_target).
 const VisionFogScript: GDScript = preload("res://scripts/vision_fog.gd")
 
-## Çıkış / gömülme tek seferlik sayfaları (tools/gen_oakley_fx.py - bkz. oakley_vine_visual.gd dosya başı notu).
 const EMERGE_FRAMES := preload("res://assets/fx/oakley/vine_emerge_frames.tres")
 const FX_TEXEL := 1.212
-## Kare 44x40, zemin y=31 (merkez 20).
 const EMERGE_OFFSET := Vector2(0.0, -11.0 * FX_TEXEL)
-## Sarmaşık yerin altında ilerlediği için kasterin GÖVDE merkezinden değil AYAK hizasından doğar (oyuncu kökü ~gövde
-## ortası, ayaklar ~+30). Gerçek (player.gd) ve kozmetik (remote_player.gd) kopya aynı sabiti kullanır.
 const CASTER_FEET_OFFSET := Vector2(0.0, 30.0)
-const NETWORK_STATE_THROTTLE := 0.2 ## saniyede ~5 kez - skeleton_pet.gd _broadcast_network_state ile AYNI aralık
+const NETWORK_STATE_THROTTLE := 0.2
 
-## player.gd _skill_oakley_vines() tarafından atanır - broadcast_oakley_vine_
-## state'in hangi kozmetik kopyaya karşılık geldiğini eşlemek için (bkz.
-## network_manager.gd _find_remote_player + remote_player.gd _vine_visuals).
+const LAUNCH_DIST := 44.0
+const LAUNCH_SPEED := 300.0
+const LAUNCH_MIN_TIME := 0.1
+const LAUNCH_MAX_TIME := 0.26
+const LAUNCH_Z := 45
+var _launch_from: Vector2 = Vector2.INF
+var _launch_to: Vector2 = Vector2.ZERO
+var _launch_t: float = 0.0
+var _launch_dur: float = 0.0
+
+
+static func launch_time(from: Vector2, to: Vector2) -> float:
+	return clampf(from.distance_to(to) / LAUNCH_SPEED, LAUNCH_MIN_TIME, LAUNCH_MAX_TIME)
+
+
+func set_launch(from: Vector2, to: Vector2) -> void:
+	_launch_from = from
+	_launch_to = to
+	_launch_t = 0.0
+	_launch_dur = launch_time(from, to)
+	position = from
+	_network_target_position = to
+
+
+func is_launching() -> bool:
+	return _launch_from != Vector2.INF
+
 var network_instance_id: String = ""
-## true ise bu KOZMETİK bir kopya (başka bir istemcide dolaşan gerçek
-## sarmaşığın izleyicisi) - bkz. mark_as_network_visual(). Kendi AI'ı
-## (hedef arama/hasar/sabitleme/dolaşma) TAMAMEN kapanır, SADECE
-## update_network_vine_state() ile gelen konuma yumuşakça kayar.
 var _is_network_visual: bool = false
 var _network_target_position: Vector2 = Vector2.ZERO
 var _network_target_point: Vector2 = Vector2.ZERO
 var _network_has_target: bool = false
 
-const SPEED := 110.0 ## yavaşça hareket etsin diye eski 340'tan düşürüldü
+const SPEED := 110.0
 const WANDER_SPEED := 55.0
 const LIFETIME := 6.0
 const HIT_RADIUS := 22.0
 const ROOT_DURATION := 4.0
 const BOSS_SLOW_PERCENT := 0.30
-const DAMAGE_RATIO := 0.40 ## saldırı gücünün %40'ı (madde 861: %60 -> %40)
-## Yeni hedef ararken bu mesafedeki yaratıklardan RASTGELE biri seçilir -
-## "en yakına" değil, böylece 3 sarmaşık aynı yaratığa üşüşmez, dağınık
-## davranır (kullanıcı isteği: "rastgele hareket etmesi").
+const DAMAGE_RATIO := 0.40
 const RETARGET_SEARCH_RADIUS := 280.0
-## Bir yaratığa isabet ettikten sonra AYNI yaratığın tekrar hedef olarak
-## seçilmemesi için kısa bir süre - yoksa sarmaşık tek bir yaratığın
-## üstünde salınıp tekrar tekrar aynısını vurabilirdi.
 const TARGET_HIT_COOLDOWN := 1.5
 
 var _damage_bonus: float = 0.0
-## Yetenek evrimleri (madde 348, player.gd _skill_oakley_vines): evrimsiz oyuncuda hepsi eski sabit.
-var _damage_ratio: float = DAMAGE_RATIO ## Dikenli Sarmaşık
-var _root_duration: float = ROOT_DURATION ## Sıkı Dolanma
-var _boss_slow: float = BOSS_SLOW_PERCENT ## Sıkı Dolanma
-var _vuln: float = 0.0 ## Kök Hapishanesi: sabitlenen / yavaşlatılan hedefin alacağı ek hasar oranı (0 = yok)
+var _damage_ratio: float = DAMAGE_RATIO
+var _root_duration: float = ROOT_DURATION
+var _boss_slow: float = BOSS_SLOW_PERCENT
+var _vuln: float = 0.0
 var _lifetime_remaining: float = LIFETIME
 var _target: Node2D = null
-## Pixel tarzı dikenli sarmaşık görseli (bkz. oakley_vine_visual.gd) - eskiden Line2D'ydi; `points` arayüzü aynı kaldı.
 var _visual: Node2D = null
-var _recent_hits: Dictionary = {} ## instance_id -> kalan cooldown süresi
-## Madde 861: bu kullanımda hasar almış hedefler (instance_id -> true). Aynı kullanımın TÜM sarmaşıkları aynı sözlüğü
-## paylaşır (player.gd _skill_oakley_vines): hedef başına tek hasar; sabitleme / yavaşlatma tekrar işleyebilir.
+var _recent_hits: Dictionary = {}
 var _damaged: Dictionary = {}
 var _wander_point: Vector2 = Vector2.ZERO
 var _has_wander_point: bool = false
@@ -105,26 +78,25 @@ func setup(caster_damage_bonus: float, evo: Dictionary = {}, shared_damaged: Dic
 
 
 func _ready() -> void:
-	z_index = 0 ## toprağın altında ilerler: zeminde, karakterlerin altında (negatif z harita altında kalır)
-	## Kardeş sarmaşıklar birbirinin hedefini görebilsin (bkz. _pick_new_target - aynı yaratığa üşüşmesinler).
+	z_index = 0
 	if not _is_network_visual:
 		add_to_group("oakley_vines")
 	_visual = Node2D.new()
 	_visual.set_script(preload("res://scripts/oakley_vine_visual.gd"))
 	add_child(_visual)
-	## Toprağın içinden çıkış: toprak çatlar, dikenli filiz fışkırıp geri çekilir (gerçek + kozmetik kopyada aynı).
-	## Çağıranlar (player.gd/remote_player.gd) konumu artık add_child'dan ÖNCE atıyor (eskiden sonra: toz patlaması dünya
-	## merkezinde çıkıyor, ilk hedef (0,0)'a göre seçiliyordu). Ertelemek yine de zararsız ve eski çağıranlara karşı güvenli.
-	_spawn_ground_fx.call_deferred(EMERGE_FRAMES, &"burst", EMERGE_OFFSET)
+	if _is_network_visual and _network_target_position == Vector2.ZERO:
+		_network_target_position = position
+	if is_launching():
+		if (_launch_to - _launch_from).y > -8.0:
+			z_index = LAUNCH_Z
+	else:
+		_spawn_ground_fx.call_deferred(EMERGE_FRAMES, &"burst", EMERGE_OFFSET)
 	_pick_new_target()
 
 
-## Süre dolunca (gerçek) ya da despawn yayını gelince (kozmetik kopya, bkz. remote_player.gd _despawn_vine_visual) düğüm
-## silinir; arkada bıraktığı gövde parçaları kendi tween'leriyle söner (oakley_vine_visual.gd). İki taraf AYNI fonksiyonu çağırır.
 func despawn() -> void:
 	if is_queued_for_deletion():
 		return
-	## 2026-10-18 (madde 266): baş da gövde parçaları gibi küçülerek gider (eskiden düğümle birlikte bir anda yok oluyordu).
 	if is_instance_valid(_visual) and _visual.has_method("shrink_head_away"):
 		_visual.shrink_head_away()
 	queue_free()
@@ -144,22 +116,32 @@ func _spawn_ground_fx(frames: SpriteFrames, anim: StringName, offset: Vector2) -
 	fx.play(anim)
 
 
-## bkz. dosya başı DÜZELTME notu - kozmetik kopyalar (_is_network_visual)
-## KENDİ yapay zekasını hiç çalıştırmaz, SADECE gelen ağ konumuna yumuşakça
-## kayar (skeleton_pet.gd _process'teki AYNI erken dal deseni).
 func mark_as_network_visual() -> void:
 	_is_network_visual = true
 
 
-## broadcast_oakley_vine_state RPC'sinin (bkz. network_manager.gd) çağırdığı
-## istemci tarafı karşılığı.
 func update_network_vine_state(pos: Vector2, target_pos: Vector2, has_target: bool) -> void:
 	_network_target_position = pos
 	_network_target_point = target_pos
 	_network_has_target = has_target
 
 
+func _process_launch(delta: float) -> bool:
+	if not is_launching():
+		return false
+	_launch_t += delta
+	var k: float = clampf(_launch_t / maxf(_launch_dur, 0.01), 0.0, 1.0)
+	global_position = _launch_from.lerp(_launch_to, k)
+	if k >= 1.0:
+		_launch_from = Vector2.INF
+		z_index = 0
+		_spawn_ground_fx(EMERGE_FRAMES, &"burst", EMERGE_OFFSET)
+	return true
+
+
 func _process(delta: float) -> void:
+	if _process_launch(delta):
+		return
 	if _is_network_visual:
 		global_position = global_position.lerp(_network_target_position, min(1.0, delta * 12.0))
 		_visual.points = PackedVector2Array([Vector2.ZERO, _network_target_point - global_position]) if _network_has_target else PackedVector2Array()
@@ -189,9 +171,6 @@ func _process(delta: float) -> void:
 			return
 		global_position += (to_target / dist) * SPEED * delta
 	else:
-		## Menzilde uygun (cooldown'da olmayan) yaratık yoksa donup kalmasın
-		## diye rastgele bir noktaya doğru yavaşça sürükleniyor - her adımda
-		## yeniden hedef arıyor, biri menzile girer girmez ona yöneliyor.
 		_visual.points = PackedVector2Array()
 		if not _has_wander_point or global_position.distance_to(_wander_point) < 12.0:
 			_wander_point = global_position + Vector2(randf_range(-1.0, 1.0), randf_range(-1.0, 1.0)).normalized() * randf_range(50.0, 120.0)
@@ -202,8 +181,6 @@ func _process(delta: float) -> void:
 	_broadcast_network_state()
 
 
-## Sadece GERÇEK sarmaşık (kozmetik olmayan) çalıştırır - bkz. dosya başı
-## DÜZELTME notu, skeleton_pet.gd _broadcast_network_state ile AYNI desen.
 func _broadcast_network_state() -> void:
 	if not NetworkManager.is_multiplayer_active or network_instance_id.is_empty():
 		return
@@ -213,16 +190,7 @@ func _broadcast_network_state() -> void:
 	NetworkManager.broadcast_oakley_vine_state.rpc(multiplayer.get_unique_id(), network_instance_id, global_position, target_point, is_instance_valid(_target))
 
 
-## DÜZELTME (kullanıcı isteği: "Oakleyin sarmaşıkları en yakın düşmana
-## öncelik vermeli") - eskiden menzildeki (cooldown'da olmayan) yaratıklardan
-## RASTGELE birine kilitleniyordu (bkz. RETARGET_SEARCH_RADIUS üstündeki
-## eski not - 3 sarmaşığın aynı yaratığa üşüşmemesi içindi). Artık en
-## yakın olan seçiliyor.
 func _pick_new_target() -> void:
-	## Kullanıcı isteği (2026-09-21): "Oakley'in sarmaşıkları 3 tane olmalı" - 3 sarmaşık zaten oluşuyordu ama üçü de EN YAKIN
-	## AYNI yaratığa kilitlenip aynı yerde üst üste biniyor, ekranda tek sarmaşık gibi görünüyordu. Artık her sarmaşık, kardeşlerinin
-	## henüz KİLİTLENMEDİĞİ en yakın yaratığı seçer (en yakın önceliği korunur); hepsi doluysa (yaratık sayısı 3'ten azsa) yine
-	## en yakına gider.
 	var claimed: Dictionary = {}
 	for other in get_tree().get_nodes_in_group("oakley_vines"):
 		if other == self or not is_instance_valid(other):
@@ -262,23 +230,13 @@ func _on_hit() -> void:
 		var is_boss: bool = bool(_target.get("is_boss"))
 		if is_boss:
 			if _target.has_method("apply_slow"):
-				## DÜZELTME: apply_slow(percent, duration, allow_boss=false) -
-				## 3. argüman verilmezse varsayılan false'a düşüp enemy.gd'nin
-				## "if is_dead or (is_boss and not allow_boss): return" kontrolü
-				## bossu SESSİZCE yavaşlatmıyordu, "bossları sabitleyemez ama
-				## %30 yavaşlatır" isteği hiç çalışmıyordu.
 				BalanceLogScript.on_cc("s:oakley_sarmasik", "slow", _target, _root_duration)
 				_target.call("apply_slow", _boss_slow, _root_duration, true)
 		else:
 			if _target.has_method("apply_root"):
 				BalanceLogScript.on_cc("s:oakley_sarmasik", "root", _target, _root_duration)
 				_target.call("apply_root", _root_duration)
-		## Kök Hapishanesi: sabitliyken / yavaşken tüm kaynaklardan ek hasar (enemy.gd "vuln", çok oyunculuda host'a gider).
 		if _vuln > 0.0 and _target.has_method("apply_element"):
 			_target.call("apply_element", "vuln", {"pct": _vuln, "dur": _root_duration})
 		_recent_hits[_target.get_instance_id()] = TARGET_HIT_COOLDOWN
-	## DÜZELTME (kök neden): eskiden burada queue_free() vardı - sarmaşık
-	## isabetten SONRA artık ölmüyor, hemen yeni bir hedef arıyor (bkz.
-	## _process'teki "not is_instance_valid(_target)" dalı bir sonraki karede
-	## bunu zaten yapar, burada sadece hedefi boşaltmak yeterli).
 	_target = null

@@ -120,9 +120,10 @@ func test_sheets_scenes_tables_and_map_boss_assignment() -> void:
 	for k: String in sheets.keys():
 		var tex: Texture2D = load("res://assets/enemies/gonca/%s.png" % k) as Texture2D
 		assert(tex != null and tex.get_height() == 512 and tex.get_width() == 128 * int(sheets[k]), "sayfa %s" % k)
-	for k: String in ["seed_loop", "seed_end"]:
-		var t2: Texture2D = load("res://assets/fx/gonca/%s.png" % k) as Texture2D
-		assert(t2 != null and t2.get_height() == 40 and t2.get_width() == 108, "tohum sayfası %s" % k)
+	var seed_script: GDScript = load("res://scripts/gonca_seed.gd")
+	assert(seed_script.LOOP_TEX.get_size() == Vector2(20 * int(seed_script.FRAMES), 20), "tohum sayfası: %s" % seed_script.LOOP_TEX.get_size())
+	assert(seed_script.END_TEX.get_size() == Vector2(28 * int(seed_script.END_FRAMES), 28), "kabuk sayfası: %s" % seed_script.END_TEX.get_size())
+	assert([0.0, 0.5, 0.99].map(func(g: float) -> int: return seed_script.ground_frame(g)) == [8, 9, 10], "yerde tohum -> çatlar -> filiz verir")
 	for id: String in ["gonca1", "filiz1"]:
 		assert(SpawnerScript.SCENES.has(id) and SpawnerScript.ID_FAMILY.has(id), "doğuş tablolarında: " + id)
 		assert(AbilitiesScript.family_has_ability(SpawnerScript.ID_FAMILY[id]), "yeteneği var: " + id)
@@ -150,8 +151,8 @@ func test_sheets_scenes_tables_and_map_boss_assignment() -> void:
 func test_boss_stats_are_the_k5_slot_and_it_never_moves() -> void:
 	var sp: Node = _spawner()
 	var b: Node = _boss(sp)
-	assert(b.max_health == 50000.0 and b.item_shield_max == 60000.0, "K5 yuvası: %.0f / %.0f" % [b.max_health, b.item_shield_max])
-	assert(is_equal_approx(b.shield_protection, 0.92) and is_equal_approx(b.contact_damage, 90.0), "soğurma %92, ısırık 90")
+	assert(is_equal_approx(b.max_health, 50000.0 * SpawnerScript.BOSS_SOLO_HEALTH_MULT) and is_equal_approx(b.item_shield_max, 60000.0 * SpawnerScript.BOSS_SOLO_HEALTH_MULT), "K5 yuvası x solo (madde 934): %.0f / %.0f" % [b.max_health, b.item_shield_max])
+	assert(is_equal_approx(b.shield_protection, 0.92) and is_equal_approx(b.contact_damage, 90.0 * SpawnerScript.BOSS_SOLO_DAMAGE_MULT), "soğurma %92, ısırık 90 x solo (madde 934)")
 	assert(b.speed == 0.0, "yerinden kıpırdamaz")
 	assert(b.special_textures.has("spit") and b.special_textures.has("grow") and b.special_textures.has("ring"), "özel klipler")
 	b.play_special_anim("spit", 0.9)

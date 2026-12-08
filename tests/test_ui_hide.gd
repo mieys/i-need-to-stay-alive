@@ -263,5 +263,5 @@ func test_world_ui_scripts_register_themselves() -> void:
 		assert(src.contains("UiHideScript.mark_world(self)"), "%s dünya içi arayüz olarak kayıtlı olmalı" % path)
 	var main_src: String = FileAccess.get_file_as_string("res://scripts/main.gd")
 	for needle: String in ["UiHideScript.mark_layer(merchant_arrow_layer)", "UiHideScript.mark_layer(world_event_banner_layer)",
-			"UiHideScript.mark_layer(boss_bar_layer)", "UiHideScript.mark_layer(layer) ## F3: bildirim"]:
+			"UiHideScript.mark_layer(boss_bar_layer)", "UiHideScript.mark_layer(layer)"]:
 		assert(main_src.contains(needle), "main.gd kalıcı arayüz katmanını kaydetmeli: %s" % needle)

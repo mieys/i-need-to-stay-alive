@@ -1,9 +1,5 @@
 extends "res://scripts/enchant_behavior.gd"
 
-## Magma Trail / Lightning Trail (Ateş / Yıldırım Asası) - bkz. EnchantDefs "trail". Ateş Asası: her atışın geçtiği hat
-## (asa -> hedef, mermiler düz uçar); Yıldırım Asası: ışının tuttuğu hat, saniyede bir. Hat, enchant_area "line" olarak zeminde
-## kalır (magma_tile / volt_tile karoları): üstündekilere saniyede hasar, (Köstekleyen Hat) yavaşlatma; Final'de süre dolunca
-## patlar (trail_pop_*) ve yakaladıklarını 3 sn yakar (Ateş, yanma elementi) ya da çarpar (Yıldırım, "dot" alanı).
 
 const BEAM_TRAIL_EVERY := 1.0
 const SHEET_WIDTH := 20.0

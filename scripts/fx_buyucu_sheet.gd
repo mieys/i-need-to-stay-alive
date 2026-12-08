@@ -1,7 +1,4 @@
 extends Node2D
-## Büyücü Kız tek sayfalık efekt sahneleri (madde 188, BuyucuFx): char = true ise karakterin çocuğu olarak karakter sprite'ına hizalı
-## (fx_buyucu_tornado_cast / fx_buyucu_surge_wave - _play_and_broadcast_skill_fx, uzak kopyada aynı sahne), değilse dünyada duran sayfa
-## (fx_buyucu_tornado_hit - "hitscan_impact" ile uzak kopyada aynı sahne). Sayfa bitince düğüm kendini siler.
 
 const BuyucuFxScript := preload("res://scripts/buyucu_fx.gd")
 

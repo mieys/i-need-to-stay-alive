@@ -1,19 +1,13 @@
 extends Node2D
 
-## Minotaur hücum UYARI ŞERİDİ (bkz. minotaur_charge.gd _show_lane): data.warn saniye boyunca yerde, boss'tan data.dir yönünde
-## data.length uzunluğunda, data.width genişliğinde kırmızı şerit; üstündeki oklar hücum yönünde akar, süre bitince hızlı yanıp söner.
-## Host'ta ve (spawn_synced_world_fx ile) her istemcide AYNI veriyle doğar; HASAR VERMEZ (isabet kararı boss'un hücum adımında,
-## minotaur_charge.gd _check_hits) - authoritative/source/damage alanları spawn_world_fx sözleşmesi için var.
-## PERFORMANS: TEK Sprite2D, doku bir kez kodla çizilen küçük bir karo (texture_repeat + region), akış sadece region kaydırması.
-## Piksel-art: 1 doku pikseli = TEXEL dünya birimi, en yakın komşu süzme.
 
 const TEXEL := 2.0
-const TILE_LEN := 14 ## doku pikseli (ok aralığı)
+const TILE_LEN := 14
 const SCROLL_TEXELS_PER_SEC := 34.0
 const FADE_OUT := 0.12
 const BASE_ALPHA := 0.9
 
-static var _tile_cache: Dictionary = {} ## yükseklik (doku px) -> ImageTexture
+static var _tile_cache: Dictionary = {}
 
 var data: Dictionary = {}
 var authoritative: bool = false
@@ -69,7 +63,6 @@ func _process(delta: float) -> void:
 	_sprite.modulate.a = alpha
 
 
-## TILE_LEN x h_texels karo: üst/alt kenar parlak, iç dolgu koyu kırmızı yarı saydam, ortada hücum yönüne bakan ok (">").
 static func _tile_texture(h_texels: int) -> ImageTexture:
 	if _tile_cache.has(h_texels):
 		return _tile_cache[h_texels]
@@ -89,7 +82,7 @@ static func _tile_texture(h_texels: int) -> ImageTexture:
 		var dy: float = absf(float(yy) - center)
 		if dy > float(arm):
 			continue
-		var x: int = 9 - int(round(dy * 0.55)) ## uç merkezde (sağda), kollar geriye
+		var x: int = 9 - int(round(dy * 0.55))
 		for off in range(2):
 			if x - off >= 0 and x - off < TILE_LEN:
 				img.set_pixel(x - off, yy, arrow)

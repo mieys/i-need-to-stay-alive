@@ -1,8 +1,5 @@
 extends "res://scripts/enchant_behavior.gd"
 
-## Wind Sword (Uzunkılıç) - bkz. EnchantDefs "wind_sword". Her savuruş temasında (weapon.gd _sword_contact -> on_revolution)
-## şansa bağlı olarak ileri giden bir rüzgar dalgası (enchant_area "blade" + wind_wave sayfası): değdiğine hasar, savurma,
-## (Hava Presi) yavaşlatma, (Final) orman duvarına çarptırılana ek hasar + sersemletme.
 
 const WAVE_SPEED := 420.0
 

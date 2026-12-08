@@ -1,10 +1,6 @@
 extends Node2D
 class_name SkillRingFx
 
-## Uzaktaki oyuncu kuklalarında (RemotePlayer) yetenek anında genişleyip
-## sönen bir halka çizer - fx_skill_burst.gd ile aynı nedenle (bkz. o
-## dosyadaki yorum) eskiden hiç var olmayan bir sahneydi ve host'un
-## çökmesine yol açıyordu.
 
 var _radius: float = 80.0
 var _color: Color = Color.WHITE

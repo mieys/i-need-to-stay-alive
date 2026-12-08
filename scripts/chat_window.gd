@@ -1,18 +1,5 @@
 extends Control
 
-## SOHBET PENCERESİ "C - Portreli Mesajlar" (madde 499, 2026-11-08; MASAÜSTÜ - telefonun harita üstü yazısı / hızlı sohbeti hud.gd'de, değişmedi).
-## Kullanıcı madde 495 prototiplerinden "C" + "ama okunur olmasını sağla" + "biri birine altın gönderince chatte gözüksün kimin kime altın gönderdiği".
-## Sol altta, kutu yok: mesaj başına grup paneli yüz yuvası (PortraitFace 16, 3x = 48, karakterin bulanık arka planı + Gömme Tepsi çerçevesi) + sola
-## kuyruklu koyu kutu, üstte ad (oyuncu renginde), altında mesaj (krem). OKUNURLUK: her görünen kutu tam opak (prototipteki yaşa göre solma YOK),
-## koyu kutuda krem m5x7 32. Okurken son 4 mesaj, LIFETIME sn sonra 1 sn'de söner; yazarken (hud.gd _open_chat_input -> set_typing) son 6 mesaj tam,
-## altlarında hud.gd'nin LineEdit'i (gömme kuyu + kabarık "Enter" levhası). Altın hediyesi: yüz yerine altın + pirinç halka, "Gönderen » Alan" +
-## "N altın gönderdi". DEBUG satırı: kırmızı "!". EMOJİ (kullanıcı: "chate emoji butonu ve biraz emoji ekle"): yazı kutusunun sağında emoji yuvası
-## (HUD yetenek yuvası gibi kuyu + Gömme Tepsi çerçevesi), tıklayınca üstünde 6x2 seçici tepsi; seçilen ":anahtar:" jetonu imlece yazılır,
-## mesajda/balonda resim olarak çizilir (chat_emoji.gd). Düğmeler odak ALMAZ (yazı kutusu odağı bırakınca sohbet kapanıyor).
-## Kutular ayrı Block düğümü: sönen kutu yüz dokusu ve çerçevesiyle birlikte modulate'le söner. hud.gd UI saydamlığı (register_ui_opacity) bu
-## düğümün modulate'ini kullanır. Malzeme/renkler: hud_theme.gd, hud_tray_frame.gd; prototip tools/proto_20261108/sohbet/sohbet_proto.gd.
-## Kullanım (hud.gd): add_message(ad, metin, char_id, renk) / add_gift(gönderen, renk, alan, renk, miktar) / add_system(ad, metin) / set_typing(b) /
-## attach_input(LineEdit) (yazı kutusu SLOT + 6 px sağdan kısaltılmış olmalı).
 
 const HudTheme := preload("res://scripts/hud_theme.gd")
 const HudTrayFrame := preload("res://scripts/hud_tray_frame.gd")
@@ -24,16 +11,16 @@ const Loc := preload("res://scripts/localization.gd")
 const F: Font = preload("res://assets/fonts/m5x7.ttf")
 const GOLD_TEX: Texture2D = preload("res://assets/ui/newui/icon_gold_coin.png")
 
-const P := 3.0 ## 1 sanat pikseli
+const P := 3.0
 const FS := 32
-const LP := 30.0 ## satır aralığı
-const CAP := 14.0 ## m5x7 32'de büyük harf yüksekliği (7 yazı pikseli x 2)
+const LP := 30.0
+const CAP := 14.0
 const W := 480.0
 const FACE := 48.0
-const BOX_X := FACE + 12.0 ## kutunun solu (aradaki 12 px'te kuyruk)
+const BOX_X := FACE + 12.0
 const TEXT_PAD := 15.0
 const MAX_TEXT := W - BOX_X - 2.0 * TEXT_PAD
-const NAME_Y := 12.0 ## kutunun üstünden ad satırının büyük harf üstüne
+const NAME_Y := 12.0
 const GAP := 9.0
 const INPUT_H := 45.0
 const INPUT_GAP := 12.0
@@ -41,10 +28,10 @@ const BLOCKS_MAX_H := 560.0
 const HEIGHT := BLOCKS_MAX_H + INPUT_GAP + INPUT_H
 const SHOW_IDLE := 4
 const SHOW_TYPING := 6
-const LIFETIME := 30.0 ## okurken mesaj bu kadar sn tam görünür
+const LIFETIME := 30.0
 const FADE := 1.0
 const MAX_ENTRIES := 50
-const SLOT := 45.0 ## emoji yuvası (yazı kutusuyla aynı boy)
+const SLOT := 45.0
 const PICK_COLS := 6
 const PICK_GAP := 6.0
 const PICK_PAD := 15.0
@@ -53,7 +40,7 @@ const TAIL := ["..oo", ".oSS", "oSSS", ".oSS", "..oo"]
 const ALERT := ["oo", "oo", "oo", "..", "oo"]
 const PROF := {1: [1], 2: [2, 1]}
 
-var entries: Array = [] ## {kind, name, color, char_id, lines, t} / gift: {from, from_col, to, to_col, amount}
+var entries: Array = []
 var typing: bool = false
 var _blocks: Array = []
 var _input: LineEdit = null
@@ -68,7 +55,6 @@ class Block extends Control:
 		win.call("_draw_block", self, e)
 
 
-## Emoji yuvası (HUD yetenek yuvası dili): koyu kuyu + emoji 3x + Gömme Tepsi çerçevesi; üstündeyken / açıkken çerçevenin ahşabı altın.
 class EmojiSlot extends Button:
 	var key: String = ""
 	var lit: bool = false
@@ -103,7 +89,6 @@ func add_message(sender_name: String, text: String, char_id: int, color: Color) 
 		"lines": wrap_lines(text)})
 
 
-## Sistem satırı (DEBUG uyarısı): yüz yerine kırmızı "!".
 func add_system(title: String, text: String) -> void:
 	_push({"kind": "sys", "name": title, "color": HudTheme.BAD, "char_id": -1, "lines": wrap_lines(text)})
 
@@ -123,7 +108,6 @@ func set_typing(on: bool) -> void:
 	_relayout()
 
 
-## hud.gd yazı kutusunu verir: sağında emoji yuvası + üstünde seçici kurulur.
 func attach_input(le: LineEdit) -> void:
 	_input = le
 	var eb := EmojiSlot.new()
@@ -138,7 +122,7 @@ func attach_input(le: LineEdit) -> void:
 	_emoji_btn = eb
 	_picker = Control.new()
 	_picker.name = "EmojiPicker"
-	_picker.z_index = 1 ## mesaj kutuları (sonradan eklenen Block'lar) seçicinin üstüne çıkmasın
+	_picker.z_index = 1
 	_picker.mouse_filter = Control.MOUSE_FILTER_STOP
 	var rows: int = ceili(float(ChatEmoji.LIST.size()) / PICK_COLS)
 	var pw: float = PICK_COLS * SLOT + (PICK_COLS - 1) * PICK_GAP + 2.0 * PICK_PAD
@@ -171,7 +155,6 @@ func is_picker_open() -> bool:
 	return _picker != null and _picker.visible
 
 
-## Seçilen emojinin jetonu imlece yazılır (önünde boşluk yoksa eklenir), seçici kapanır; odak yazı kutusunda kalır.
 func _pick_emoji(key: String) -> void:
 	if _input == null or not is_instance_valid(_input):
 		return
@@ -189,7 +172,6 @@ static func wrap_lines(text: String) -> PackedStringArray:
 	return ChatEmoji.wrap(text, F, FS, MAX_TEXT, P, ChatBubbleScript.MAX_LINES)
 
 
-## Emoji jetonları resim genişliğiyle ölçülür.
 static func text_w(s: String) -> float:
 	return ChatEmoji.measure(s, F, FS, P)
 
@@ -206,7 +188,6 @@ func _push(e: Dictionary) -> void:
 	_relayout()
 
 
-## İlk satır (ad / "Gönderen » Alan") genişliği.
 static func head_w(e: Dictionary) -> float:
 	if e["kind"] == "gift":
 		return text_w(str(e["from"]) + " » " + str(e["to"]))
@@ -228,7 +209,6 @@ func _age(e: Dictionary) -> float:
 	return float(Time.get_ticks_msec() - int(e["t"])) / 1000.0
 
 
-## Görünecek kutular (en yeni sonda): yazarken son 6, okurken süresi dolmamış son 4; yükseklik sınırına sığanlar.
 func visible_entries() -> Array:
 	var out: Array = []
 	var n_max: int = SHOW_TYPING if typing else SHOW_IDLE
@@ -274,7 +254,6 @@ func _process(_delta: float) -> void:
 		_relayout()
 
 
-## Okurken süresi dolan kutuyu söndürür; tamamen sönen varsa true (yeniden yerleşim).
 func _update_fade() -> bool:
 	var gone: bool = false
 	for b in _blocks:
@@ -286,8 +265,6 @@ func _update_fade() -> bool:
 		(b as Block).modulate.a = a
 	return gone
 
-
-# --- çizim -------------------------------------------------------------------------------------------------------------------------
 
 func rr(ci: CanvasItem, r: Rect2, c: Color, k: int) -> void:
 	var prof: Array = PROF[k]
@@ -307,7 +284,6 @@ func pix(ci: CanvasItem, rows: Array, pos: Vector2, pal: Dictionary) -> void:
 				ci.draw_rect(Rect2(pos + Vector2(x, y) * P, Vector2(P, P)), pal[row[x]])
 
 
-## pos = büyük harfin sol üstü; emoji jetonları resim olarak.
 func txt(ci: CanvasItem, pos: Vector2, s: String, col: Color) -> void:
 	ChatEmoji.draw_line(ci, F, FS, Vector2(roundf(pos.x), roundf(pos.y) + CAP), s, col, P, CAP)
 

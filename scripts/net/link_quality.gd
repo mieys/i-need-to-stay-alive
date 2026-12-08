@@ -1,17 +1,10 @@
 extends RefCounted
 
-## BAĞLANTI KALİTESİ ÖLÇER (madde 419; madde 349 "KÖR NOKTA": oyun bağlantı kalitesini hiç ölçmüyordu, Epic'te ping hep -1'di).
-## NetworkManager saniyede bir host<->istemci güvenilmez ping atar (_rpc_net_ping/_rpc_net_pong); karşı taraf aynı zaman damgasını geri
-## yollar, gidiş-dönüş (RTT) kendi saatimizle ölçülür - ENet de Epic de aynı yoldan geçer (taşıma katmanından bağımsız).
-## Peer başına: RTT (üstel ortalama), jitter (ardışık RTT farkının ortalaması), kayıp (son WINDOW pingten LOSS_GRACE_MS içinde dönmeyenler).
-## Sonuçlar user://net_log.txt'ye özetlenir (NetworkManager) ve telefon şeridindeki ping yazısı buradan okur.
-## (class_name YOK: başsız çalıştırmalarda yeni genel sınıflar görünmez - preload ile kullan.)
 
-const WINDOW := 30 ## kayıp penceresi (ping sayısı = ~30 sn)
-const LOSS_GRACE_MS := 2500 ## bu sürede dönmeyen ping kayıp sayılır
+const WINDOW := 30
+const LOSS_GRACE_MS := 2500
 const RTT_ALPHA := 0.2
 
-## peer -> {"rtt": float, "jitter": float, "last_rtt": float, "sent": {seq: ms}, "got": {seq: true}, "seq_log": Array[int], "samples": int}
 var _peers: Dictionary = {}
 var _seq: int = 0
 
@@ -30,7 +23,6 @@ func _rec(pid: int) -> Dictionary:
 	return _peers[pid]
 
 
-## Yeni ping için sıra numarası; gönderim anı kaydedilir.
 func next_ping(pid: int, now_ms: int) -> int:
 	_seq = (_seq + 1) & 0x7FFFFFFF
 	var r: Dictionary = _rec(pid)
@@ -44,14 +36,13 @@ func next_ping(pid: int, now_ms: int) -> int:
 	return _seq
 
 
-## Pong geldi: t_sent = bizim gönderdiğimiz zaman damgası (karşı taraf aynen geri yollar).
 func on_pong(pid: int, seq: int, t_sent: int, now_ms: int) -> void:
 	if not _peers.has(pid):
 		return
 	var r: Dictionary = _peers[pid]
 	var sent: Dictionary = r["sent"]
 	if not sent.has(seq) or (r["got"] as Dictionary).has(seq) or int(sent[seq]) != t_sent:
-		return ## bilinmeyen / tekrar / sahte
+		return
 	(r["got"] as Dictionary)[seq] = true
 	var rtt: float = float(maxi(0, now_ms - t_sent))
 	if float(r["rtt"]) < 0.0:
@@ -64,7 +55,6 @@ func on_pong(pid: int, seq: int, t_sent: int, now_ms: int) -> void:
 	r["samples"] = int(r["samples"]) + 1
 
 
-## -> {"rtt": ms (-1 = henüz yok), "jitter": ms, "loss": 0..1, "samples": int}
 func stats(pid: int, now_ms: int) -> Dictionary:
 	if not _peers.has(pid):
 		return {"rtt": -1.0, "jitter": 0.0, "loss": 0.0, "samples": 0}

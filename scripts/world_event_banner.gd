@@ -1,17 +1,7 @@
 extends Control
 
-## Görev sistemi (bkz. world_event_manager.gd) - ekranın sağında (HUD'un ENVANTER/altın butonlarının altında), aktif/uyarı
-## aşamasındaki her görev için bir satır. UIKit'in diğer HUD panelleriyle AYNI "plaque" dokusu.
-## Kullanıcı isteği (2026-09-24): "görev penceresi daha ufak olsun ayrıca görevlerin konumu görev penceresinin içinde
-## gösterilsin" - satır 360 -> 250 px; solda koyu bir kutuda göreve dönen yön oku (alanın içindeysen yeşil nokta, konumu
-## gizli görevde "?"), başlık satırının sağında mesafe, altta ilerleme çubuğu + kalan süre. Ekranın üst-ortasındaki
-## ayrı pusula (world_event_marker.gd) bu yüzden kaldırıldı - konum artık tek yerde.
 
 const ROW_WIDTH := 270.0
-## GÜNCELLEME (kullanıcı bildirimi 2026-09-24: "görev ilerlemesi barı oyunla uygun görünmüyor ... ayrıca toplama görevinde
-## toplama için bar yerine toplanması gereken miktar yazsın"): eski çubuk iki düz ColorRect'ti (8 px, çerçevesiz). Artık
-## ana HUD çubuklarının AYNI piksel dokuları (hud_bar_under/fill, 9-patch) altın tonla + %10 çentikler, kitin gömme
-## (inset_tight) çerçevesi içinde. Toplama görevinde (set_count_mode) çubuk yerine "toplanan/hedef" sayısı yazar.
 const BAR_HEIGHT := 12.0
 const BAR_TINT := Color("#e0aa3e")
 const BAR_TICK_COUNT := 10
@@ -19,20 +9,18 @@ const BarUnder := preload("res://assets/ui/kit/hud_bar_under.png")
 const BarFill := preload("res://assets/ui/kit/hud_bar_fill.png")
 const MobileUIScript := preload("res://scripts/mobile_ui.gd")
 const HudTrayKit := preload("res://scripts/hud_tray_kit.gd")
-const HudTheme := preload("res://scripts/hud_theme.gd") ## madde 207: görev satırları koyu HUD temasında
+const HudTheme := preload("res://scripts/hud_theme.gd")
 const ARROW_BOX := 40.0
-const FS_ROW := 24 ## m5x7 3x (keskin; 16 1080p'de okunmuyor)
-## Mesafe gösterimi: 10 dünya birimi = 1 m (oyuncu ~8 m/sn koşar).
+const FS_ROW := 24
 const UNITS_PER_METER := 10.0
 
-var _rows: Dictionary = {} ## id -> {panel, label, dist, time, bar_bg, bar_fill, arrow, title, remaining, target, radius, has_target}
+var _rows: Dictionary = {}
 var _vbox: VBoxContainer = null
 var _player: Node2D = null
 
 
-## Göreve dönen küçük yön oku (satırın solundaki koyu kutu). Salt çizim - veriyi banner her karede verir.
 class ArrowBox extends Control:
-	var dir: Vector2 = Vector2.ZERO ## sıfır: konum yok ("?") ; inside: alanın içindesin
+	var dir: Vector2 = Vector2.ZERO
 	var inside: bool = false
 	var hidden_location: bool = true
 	var color: Color = Color("#e0aa3e")
@@ -54,11 +42,9 @@ class ArrowBox extends Control:
 			return
 		if dir == Vector2.ZERO:
 			return
-		## 16 yöne yuvarlanmış, piksel ızgarasına oturan ok (koyu kontur + renkli iç).
 		var a: float = snappedf(dir.angle(), TAU / 16.0)
 		var d := Vector2.from_angle(a)
 		var perp := Vector2(-d.y, d.x)
-		## Dışbükey üçgen baş + kalın gövde (içbükey tek çokgen yanlış üçgenleniyordu). Önce koyu kontur, sonra renk.
 		var outline := Color("#1e120a")
 		var tail: Vector2 = (c - d * 11.0).round()
 		var neck: Vector2 = (c + d * 1.0).round()
@@ -71,13 +57,6 @@ class ArrowBox extends Control:
 		draw_colored_polygon(PackedVector2Array([tip, hl, hr]), color)
 
 
-## DÜZELTME (bkz. scripts/merchant_arrow.gd dosya başındaki AYNI düzeltme notu): bu Control'ün
-## ebeveyni main.gd'de elle kurulan bir CanvasLayer - anchor/preset'in dayandığı "size" bu
-## durumda viewport'un GERÇEK genişliğine hiç eşitlenmeyip küçük/varsayılan kalabiliyor (banner
-## ekranın ortası yerine sol üstte, sağlık barının üstüne biniyor gibi görünüyordu). Anchor'lara
-## GÜVENMEK yerine _process'te her karede get_viewport_rect() ile GERÇEK genişliği okuyup
-## kendi rect'ini elle kuruyoruz - merchant_arrow.gd'nin _draw()'da yaptığının AYNISI, sadece
-## bu bir Control ağacı olduğu için _draw yerine position/size üzerinden.
 func _ready() -> void:
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	top_level = true
@@ -89,17 +68,11 @@ func _ready() -> void:
 	set_process(true)
 
 
-## Kullanıcı isteği (2026-09-24): "Görev göstergeleri sağdaki butonların altında görünsün" - eskiden
-## ekranın üst-ortasındaydı. Artık HUD'un sağ sütunundaki (minimap -> ENVANTER -> altın göstergesi ->
-## varsa DEBUG) GÖRÜNÜR butonların en altındakinin hemen altına, sağ kenarlarıyla hizalı yerleşiyor.
-## main.gd hud_anchor_controls'u doldurur; bulunamazsa (ör. test) eski sabit sağ-üst konuma düşer.
 var hud_anchor_controls: Array = []
 const BELOW_BUTTONS_GAP := 10.0
 
 
 func _process(_delta: float) -> void:
-	## _vbox'ı ZORLA ekran genişliğine germiyoruz (satırlar FILL yüzünden yayılırdı) - KENDİ doğal
-	## (içerik kadar) genişliğinde bırakıp sağ kenara elle hizalıyoruz.
 	var vp: Vector2 = get_viewport_rect().size
 	var right_edge: float = vp.x - 20.0
 	var top_y: float = 96.0
@@ -117,8 +90,6 @@ func _process(_delta: float) -> void:
 	if found:
 		top_y += BELOW_BUTTONS_GAP
 	_vbox.position = Vector2(right_edge - _vbox.size.x, top_y)
-	## Telefon (kullanıcı bildirimi 2026-10-03: paneller üst üste - görev penceresi sağdaki yetenek düğmelerini örtüyordu):
-	## üst ortada, ekranın üst kenarına yakın (orası telefonda boş; yetenekler sağ altta, grup paneli solda).
 	if MobileUIScript.enabled:
 		var safe: Rect2 = MobileUIScript.safe_margins(get_viewport())
 		_vbox.position = Vector2(roundf((vp.x - _vbox.size.x) * 0.5), safe.position.y + 56.0)
@@ -128,7 +99,6 @@ func _process(_delta: float) -> void:
 		_apply_bar(_rows[id])
 
 
-## Konumu olan görevler için yön oku + mesafe (her karede - oyuncu hareket ettikçe).
 func set_target(id: int, pos: Vector2, radius: float) -> void:
 	if not _rows.has(id):
 		return
@@ -161,12 +131,6 @@ func _update_arrows() -> void:
 			dist_label.text = txt
 
 
-## Kullanıcı isteği (2026-09-24): "Görev aktifleştiğinde ne zaman biteceğine dair geri sayım olmalı" - her satırın
-## başlığının yanında kalan süre (dk:sn). Süre main.gd'den set_countdown ile gelir (uyarıda başlamaya, aktifken
-## bitişe kalan süre - host'un world_event_started'daki "duration"ı). Bu Control oyun duraklayınca (seviye atlama/
-## sandık ekranı) host'taki görev saatiyle birlikte durur, yani iki taraf aynı hızda sayar.
-## Görev satırlarının ekrandaki en alt kenarı (satır yoksa -1) - main.gd'nin sağ üst bildirimleri (toast) bunun
-## ALTINA yerleşir ki görev satırlarının üstüne binmesinler.
 func get_rows_bottom_y() -> float:
 	var bottom: float = -1.0
 	for id in _rows.keys():
@@ -207,13 +171,12 @@ func _refresh_label(id: int) -> void:
 	time_label.text = "%d:%02d" % [secs / 60, secs % 60]
 
 
-## is_warning: görev henüz başlamadı (uyarı aşaması) - başlık kiremit kırmızısı, ok soluk mavi; aktifken koyu kahve / altın.
 func upsert(id: int, title: String, is_warning: bool) -> void:
 	if not _rows.has(id):
 		_build_row(id)
 	var row: Dictionary = _rows[id]
 	row["title"] = title
-	row["remaining"] = -1.0 ## yeni aşama - main.gd hemen ardından set_countdown ile yeniden kurar
+	row["remaining"] = -1.0
 	(row["label"] as Label).add_theme_color_override("font_color", HudTheme.BAD if is_warning else HudTheme.TEXT)
 	(row["time"] as Label).add_theme_color_override("font_color", HudTheme.BAD if is_warning else HudTheme.DIM)
 	(row["arrow"] as ArrowBox).color = Color("#9cc8ff") if is_warning else Color("#e0aa3e")
@@ -233,7 +196,6 @@ func _small_label(align: HorizontalAlignment) -> Label:
 func _build_row(id: int) -> void:
 	var panel := PanelContainer.new()
 	panel.custom_minimum_size = Vector2(ROW_WIDTH, 0.0)
-	## madde 483: masaüstünde dışı oyuncu panelinin Gömme Tepsisi (iç düzen aynı; pay çerçeveye göre), telefonda eski levha
 	panel.add_theme_stylebox_override("panel", HudTrayKit.tray(22.0, 15.0) if not MobileUIScript.enabled else UIKit.panel_style("hud_plaque"))
 	panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	var margin := MarginContainer.new()
@@ -254,7 +216,6 @@ func _build_row(id: int) -> void:
 	v.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	v.add_theme_constant_override("separation", 0)
 	h.add_child(v)
-	## 1. satır: başlık (solda, taşarsa ...) + mesafe (sağda)
 	var top := HBoxContainer.new()
 	top.add_theme_constant_override("separation", 6)
 	v.add_child(top)
@@ -265,11 +226,9 @@ func _build_row(id: int) -> void:
 	label.add_theme_color_override("font_color", HudTheme.TEXT)
 	top.add_child(label)
 	var dist := _small_label(HORIZONTAL_ALIGNMENT_RIGHT)
-	## 2. satır: ilerleme çubuğu + kalan süre
 	var bottom := HBoxContainer.new()
 	bottom.add_theme_constant_override("separation", 6)
 	v.add_child(bottom)
-	## İlerleme: kitin gömme çerçevesi içinde HUD çubuk dokusu (bkz. BAR_HEIGHT üstündeki not).
 	var bar_bg := PanelContainer.new()
 	bar_bg.add_theme_stylebox_override("panel", UIKit.panel_style("hud_inset_tight"))
 	bar_bg.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -299,7 +258,6 @@ func _build_row(id: int) -> void:
 			var x: float = round(ticks.size.x * float(t) / float(BAR_TICK_COUNT) * 0.5) * 2.0
 			ticks.draw_rect(Rect2(x - 2.0, 0.0, 2.0, ticks.size.y), Color(0.12, 0.06, 0.02, 0.3)))
 	ticks.resized.connect(ticks.queue_redraw)
-	## Toplama görevi: çubuk yerine sayı (bkz. set_count_mode) - aynı yerde, kalın altın yazı.
 	var count_label := _small_label(HORIZONTAL_ALIGNMENT_LEFT)
 	count_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	count_label.add_theme_color_override("font_color", HudTheme.PRICE)
@@ -314,7 +272,6 @@ func _build_row(id: int) -> void:
 		"has_target": false}
 
 
-## Toplama görevi (main.gd kind == "collect"): çubuk yerine "toplanan/hedef" sayısı gösterilir.
 func set_count_mode(id: int, on: bool) -> void:
 	if not _rows.has(id):
 		return

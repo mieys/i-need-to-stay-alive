@@ -81,7 +81,7 @@ func test_heat_sources_and_profile() -> void:
 	var keep: String = GameManager.selected_map
 	for id: String in MapProfiles.PROFILES:
 		GameManager.selected_map = id
-		assert(MapProfiles.cold_climate() == (id == "kis"), "üşüme yalnız Ayaz Dağı'nda: " + id)
+		assert(MapProfiles.cold_climate() == (id in ["kis", "kis_ada"]), "üşüme yalnız Ayaz Dağı'nda + Ayaz Zirvesi'nde: " + id)
 	GameManager.selected_map = keep
 
 

@@ -1,14 +1,8 @@
 shader_type canvas_item;
 
-// Kendi shader'ı olmayan harita katmanları (orman, ev, köprü, maden, dış orman...) için SADECE harita renk ayarı
-// (bkz. harita_renk.gdshaderinc, scripts/map_color_grade.gd). Zemin ayrıntısı kapalıyken zemin katmanları da bunu alır. Derin orman bölge
-// ayarı madde 463'de kalktı (harita_renk_d / do_agac_guc artık düz geçiş).
-
 #include "res://shaders/harita_renk.gdshaderinc"
 
-varying vec2 hr_dunya; // derin orman bölge renk ayarı için dünya konumu (madde 359)
-// Dış çerçeve ormanı (Dış orman 1-4): yapraklar bölgenin ağaç paletine - Batı'da kızıl (madde 362), madde 365'ten beri kuzey/doğu/güney de
-// (map_color_grade.gd outer_forest_material); 0 = yok.
+varying vec2 hr_dunya;
 uniform float do_dis_orman = 0.0;
 
 void vertex() {

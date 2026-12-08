@@ -1,14 +1,8 @@
 extends Control
 
-## Arayüz (ekran uzayı) piksel kıvılcımları - kart seçim ödülü parıltısı için (bkz. level_up_screen.gd / chest_menu.gd
-## _celebrate_pick). Her parçacık kartın 3 px'lik sanat pikseli ızgarasına oturan karelerden çizilir (TEXEL): nokta ya da
-## 4 kollu yıldız (+), bulanık/yumuşak parçacık yok (bkz. hafıza: pixel-style FX, 48x48 piksel yoğunluğu).
-## Kendi başına yaşar: burst() sonrası parçacıklar bitince kendini gizler. Ağaç duraklatılmışken de çalışır (level atlama
-## ekranı process_mode ALWAYS, bu düğüm ondan miras alır).
 
 const TEXEL := 3.0
 
-## [pos, vel, age, life, delay, star, color]
 var _parts: Array = []
 
 
@@ -17,8 +11,6 @@ func _ready() -> void:
 	set_process(false)
 
 
-## rect: parıltının çıktığı alan (bu Control'ün yerel uzayında). colors: rastgele seçilen renkler.
-## count dışa saçılan kıvılcım, twinkles süre boyunca rect üstünde yanıp sönen yıldız sayısı.
 func burst(rect: Rect2, colors: Array, count: int = 26, twinkles: int = 12, duration: float = 1.0) -> void:
 	var center: Vector2 = rect.get_center()
 	for i in range(count):
@@ -87,7 +79,6 @@ func _draw() -> void:
 			col.a *= clampf((1.0 - k) / 0.35, 0.0, 1.0)
 		var c: Vector2 = _cell(p[0])
 		if bool(p[5]):
-			## yıldız: ömrün ortasında kollar 2 texel, başta/sonda 1
 			var arm: int = 2 if (k > 0.2 and k < 0.7) else 1
 			draw_rect(Rect2(c, s), Color(1, 1, 1, col.a))
 			for i in range(1, arm + 1):

@@ -30,8 +30,8 @@ class FakeBoss extends Node2D:
 	var item_shield_max: float = 0.0
 
 
-## madde 868: kardeşlerin bütün hasarları K10 yuvasında x0,75 (enemy_spawner.gd BOSS_SLOT_EXTRA_DAMAGE).
-const SLOT_DMG := 0.75
+## madde 868: kardeşlerin bütün hasarları K10 yuvasında x0,75 (enemy_spawner.gd BOSS_SLOT_EXTRA_DAMAGE); madde 934: kalabalıksız boss x1,35.
+const SLOT_DMG := 0.75 * SpawnerScript.BOSS_SOLO_DAMAGE_MULT
 
 
 ## _apply_fixed_boss_stats'ın yazdığı alanlar (madde 868 testi).
@@ -148,7 +148,7 @@ func test_each_sibling_has_its_share_of_the_pool() -> void:
 		total_hp += b.max_health
 		total_sh += b.item_shield_max
 		assert(is_equal_approx(b.shield_protection, 0.75), "soğurma %75 (madde 868)")
-	assert(is_equal_approx(total_hp, 315000.0) and is_equal_approx(total_sh, 405000.0), "toplam havuz 315.000 / 405.000: %.0f / %.0f" % [total_hp, total_sh])
+	assert(is_equal_approx(total_hp, 315000.0 * SpawnerScript.BOSS_SOLO_HEALTH_MULT) and is_equal_approx(total_sh, 405000.0 * SpawnerScript.BOSS_SOLO_HEALTH_MULT), "toplam havuz 315.000 / 405.000 x solo (madde 934): %.0f / %.0f" % [total_hp, total_sh])
 	var slot: Dictionary = SpawnerScript.BOSS_SLOT_STATS[10]
 	assert(total_hp > float(slot["health"]) and total_sh > float(slot["shield"]), "K10 yuva değerinin üstünde")
 	_cleanup()

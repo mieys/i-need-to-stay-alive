@@ -1,0 +1,339 @@
+extends Sprite2D
+
+
+const SCRIPT_PATH := "res://scripts/pembe_armor_fx.gd"
+const ZirhShader: Shader = preload("res://shaders/pembe_zirh.gdshader")
+const NODE_NAME := "PembeArmorFx"
+const FLASH_T := 0.15
+const SHINE_START := 0.6
+const SHINE_PERIOD := 1.6
+const SHINE_SWEEP := 0.7
+const SHARD_LIFE := 0.55
+const SHARD_GRAVITY := 160.0
+const NB4: Array[Vector2i] = [Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, 1), Vector2i(0, -1)]
+const CRACKS := {
+	1: [[Vector2(0.78, 0.05), Vector2(0.62, 0.3), Vector2(0.7, 0.45)]],
+	2: [[Vector2(0.35, 0.0), Vector2(0.52, 0.4), Vector2(0.38, 0.7), Vector2(0.55, 1.0)]],
+	3: [[Vector2(0.5, 0.0), Vector2(0.2, 0.5), Vector2(0.6, 0.95)]],
+	4: [[Vector2(0.5, 0.0), Vector2(0.8, 0.5), Vector2(0.4, 0.95)]],
+	5: [[Vector2(0.25, 0.0), Vector2(0.42, 0.5), Vector2(0.28, 1.0)], [Vector2(0.8, 0.15), Vector2(0.64, 0.7)]],
+}
+const STAGE_OF_PIECE := {1: 1, 2: 1, 3: 2, 4: 2, 5: 2}
+const SHARD_COLORS: Array[Color] = [Color8(178, 52, 128), Color8(232, 104, 182), Color8(250, 150, 210), Color8(255, 204, 234)]
+
+static var _sheet_cache: Dictionary = {}
+static var _lab_cache: Dictionary = {}
+
+var host: Node = null
+var _mat: ShaderMaterial = null
+var _shard_node: Node2D = null
+var _prev: float = 0.0
+var _form_t: float = 10.0
+var _flash: float = 0.0
+var _shards: Array = []
+var _lab_key: String = ""
+
+
+static func ensure(owner: Node) -> Node:
+	if owner == null:
+		return null
+	var a: AnimatedSprite2D = owner.get("anim") as AnimatedSprite2D
+	if a == null or not is_instance_valid(a):
+		return null
+	var n: Node = a.get_node_or_null(NODE_NAME)
+	if n == null:
+		n = Sprite2D.new()
+		n.set_script(load(SCRIPT_PATH))
+		n.name = NODE_NAME
+		n.set("host", owner)
+		a.add_child(n)
+	return n
+
+
+static func crack_level(armor: float, armor_max: float) -> int:
+	var r: float = armor / armor_max if armor_max > 0.0 else 0.0
+	return 0 if r > 0.5 else (1 if r > 0.25 else 2)
+
+
+func _ready() -> void:
+	if host == null:
+		host = get_parent().get_parent()
+	texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	_mat = ShaderMaterial.new()
+	_mat.shader = ZirhShader
+	material = _mat
+	region_enabled = true
+	visible = false
+	_shard_node = Node2D.new()
+	_shard_node.name = "Shards"
+	_shard_node.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	_shard_node.draw.connect(_draw_shards)
+	add_child(_shard_node)
+
+
+func _host_values() -> Vector2:
+	if host == null or not is_instance_valid(host) or not host.has_method("pembe_armor_values"):
+		return Vector2.ZERO
+	if host.get("is_dead") == true or host.get("is_downed") == true:
+		return Vector2.ZERO
+	return host.call("pembe_armor_values")
+
+
+func _process(delta: float) -> void:
+	var v: Vector2 = _host_values()
+	if v.x > 0.0 and _prev <= 0.0:
+		_form_t = 0.0
+	elif v.x > 0.0 and v.x < _prev - 0.01:
+		_flash = 1.0
+	elif v.x <= 0.0 and _prev > 0.0:
+		_spawn_shards()
+	_prev = v.x
+	_form_t += delta
+	_flash = maxf(0.0, _flash - delta / FLASH_T)
+	_update_shards(delta)
+	var a := get_parent() as AnimatedSprite2D
+	var on: bool = v.x > 0.0 and a != null and a.visible and a.sprite_frames != null and _sync_frame(a)
+	self_modulate.a = 1.0 if on else 0.0
+	visible = on or not _shards.is_empty()
+	if not on:
+		return
+	_mat.set_shader_parameter("form_t", _form_t)
+	_mat.set_shader_parameter("crack", crack_level(v.x, v.y))
+	_mat.set_shader_parameter("flash", _flash)
+	var ph: float = fmod(_form_t - SHINE_START, SHINE_PERIOD)
+	_mat.set_shader_parameter("shine", 18.0 + ph / SHINE_SWEEP * 64.0 if _form_t > SHINE_START and ph < SHINE_SWEEP else -100.0)
+
+
+func _sync_frame(a: AnimatedSprite2D) -> bool:
+	var tex: Texture2D = a.sprite_frames.get_frame_texture(a.animation, a.frame)
+	if tex == null:
+		return false
+	var sheet: Texture2D = tex
+	var reg := Rect2(Vector2.ZERO, tex.get_size())
+	if tex is AtlasTexture:
+		sheet = (tex as AtlasTexture).atlas
+		reg = (tex as AtlasTexture).region
+	if sheet == null:
+		return false
+	var anim_name: String = str(a.animation)
+	var dirn: String = anim_name.get_slice("_", anim_name.get_slice_count("_") - 1)
+	var key: String = "%d:%s:%s" % [sheet.get_instance_id(), reg, dirn]
+	if key != _lab_key:
+		var lab: Variant = _lab_cache.get(key, false)
+		if typeof(lab) == TYPE_BOOL:
+			lab = _analyze(sheet, Rect2i(reg), dirn)
+			_lab_cache[key] = lab
+		if lab == null:
+			return false
+		_lab_key = key
+		_mat.set_shader_parameter("lab_tex", lab)
+		_mat.set_shader_parameter("region_pos", reg.position)
+		_mat.set_shader_parameter("cell", reg.size)
+	elif _lab_cache.get(key) == null:
+		return false
+	texture = sheet
+	region_rect = reg
+	centered = a.centered
+	offset = a.offset
+	flip_h = a.flip_h
+	flip_v = a.flip_v
+	return true
+
+
+static func _sheet_image(sheet: Texture2D) -> Image:
+	var id: int = sheet.get_instance_id()
+	if _sheet_cache.has(id):
+		return _sheet_cache[id]
+	var img: Image = sheet.get_image()
+	if img != null:
+		if img.is_compressed():
+			img.decompress()
+		if img.get_format() != Image.FORMAT_RGBA8:
+			img.convert(Image.FORMAT_RGBA8)
+	_sheet_cache[id] = img
+	return img
+
+
+static func _analyze(sheet: Texture2D, reg: Rect2i, dirn: String) -> Variant:
+	var img: Image = _sheet_image(sheet)
+	if img == null:
+		return null
+	var out: Image = analyze_image(img, reg, dirn)
+	return ImageTexture.create_from_image(out) if out != null else null
+
+
+static func analyze_image(img: Image, reg: Rect2i, dirn: String) -> Image:
+	if img == null or reg.size.x <= 0 or reg.size.y <= 0:
+		return null
+	var W: int = reg.size.x
+	var H: int = reg.size.y
+	var n: int = W * H
+	var al := PackedByteArray()
+	al.resize(n)
+	var cols := PackedColorArray()
+	cols.resize(n)
+	var top: int = -1
+	for y in H:
+		for x in W:
+			var px := Vector2i(reg.position.x + x, reg.position.y + y)
+			var c: Color = img.get_pixelv(px) if px.x < img.get_width() and px.y < img.get_height() else Color(0, 0, 0, 0)
+			cols[y * W + x] = c
+			if c.a8 > 128:
+				al[y * W + x] = 1
+				if top < 0:
+					top = y
+	if top < 0:
+		return null
+	var sx: float = 0.0
+	var cnt: int = 0
+	for y in H:
+		var yt: int = y - top
+		if yt <= 13 or yt >= 24:
+			continue
+		for x in W:
+			if al[y * W + x] == 1:
+				sx += x
+				cnt += 1
+	var cx: float = (sx / cnt if cnt > 0 else W * 0.5) + 0.5
+	var side: bool = dirn == "left" or dirn == "right"
+	var s: float = 1.0 if dirn == "right" else -1.0
+	var L := PackedByteArray()
+	L.resize(n)
+	for y in H:
+		var yt: int = y - top
+		for x in W:
+			var i: int = y * W + x
+			if al[i] == 0:
+				continue
+			if yt <= 13:
+				L[i] = 1
+			elif yt >= 24:
+				L[i] = 5
+			else:
+				L[i] = 2
+				var dx: float = x + 0.5 - cx
+				if not side:
+					if dx < -4.0:
+						L[i] = 3
+					elif dx > 4.0:
+						L[i] = 4
+				elif yt >= 15 and dx * s >= -1.5 and dx * s < 2.5:
+					L[i] = 3
+	var lab := L.duplicate()
+	for d: Vector2i in NB4:
+		for y in H:
+			for x in W:
+				var i: int = y * W + x
+				if lab[i] != 0:
+					continue
+				var nx: int = x - d.x
+				var ny: int = y - d.y
+				if nx < 0 or ny < 0 or nx >= W or ny >= H:
+					continue
+				var v: int = L[ny * W + nx]
+				if v > 0:
+					lab[i] = v
+	var out := Image.create(W, H, false, Image.FORMAT_RGBA8)
+	var y0s: Array[int] = [0, H, H, H, H, H]
+	var y1s: Array[int] = [0, -1, -1, -1, -1, -1]
+	var x0s: Array[int] = [0, W, W, W, W, W]
+	var x1s: Array[int] = [0, -1, -1, -1, -1, -1]
+	for y in H:
+		for x in W:
+			var p: int = lab[y * W + x]
+			if p > 0:
+				y0s[p] = mini(y0s[p], y)
+				y1s[p] = maxi(y1s[p], y)
+				x0s[p] = mini(x0s[p], x)
+				x1s[p] = maxi(x1s[p], x)
+	var flags := PackedByteArray()
+	flags.resize(n)
+	for y in H:
+		for x in W:
+			var i: int = y * W + x
+			var p: int = lab[i]
+			if p == 0:
+				continue
+			var f: int = 0
+			for d: Vector2i in NB4:
+				var nx: int = x + d.x
+				var ny: int = y + d.y
+				if nx < 0 or ny < 0 or nx >= W or ny >= H:
+					continue
+				var q: int = lab[ny * W + nx]
+				if q > 0 and q < p:
+					f |= 1
+			var up: int = lab[i - W] if y > 0 else 0
+			var lf: int = lab[i - 1] if x > 0 else 0
+			if up != p or lf != p:
+				f |= 2
+			if al[i] == 1:
+				f |= 16
+				var c: Color = cols[i]
+				var eye: bool = c.g8 > c.r8 and c.g8 > c.b8
+				var skin: bool = c.r8 > 190 and c.g8 > 140 and c.b8 > 110
+				if p == 1 and eye:
+					f |= 8
+				if p == 1 and (skin or eye):
+					f |= 4
+			flags[i] = f
+	var crack := PackedByteArray()
+	crack.resize(n)
+	for p: int in CRACKS:
+		if y1s[p] < 0:
+			continue
+		var lvl: int = STAGE_OF_PIECE[p]
+		for poly: Array in CRACKS[p]:
+			for k in range(poly.size() - 1):
+				var a: Vector2 = Vector2(x0s[p] + poly[k].x * (x1s[p] - x0s[p]), y0s[p] + poly[k].y * (y1s[p] - y0s[p])).round()
+				var b: Vector2 = Vector2(x0s[p] + poly[k + 1].x * (x1s[p] - x0s[p]), y0s[p] + poly[k + 1].y * (y1s[p] - y0s[p])).round()
+				for q: Vector2i in PembeFx.line_px(a, b):
+					if q.x < 0 or q.y < 0 or q.x >= W or q.y >= H:
+						continue
+					var i: int = q.y * W + q.x
+					if lab[i] == p and (flags[i] & 8) == 0 and crack[i] == 0:
+						crack[i] = lvl
+	for y in H:
+		for x in W:
+			var i: int = y * W + x
+			var p: int = lab[i]
+			if p == 0:
+				continue
+			var rel: float = float(y1s[p] + 1 - y) / float(y1s[p] - y0s[p] + 1)
+			out.set_pixel(x, y, Color8(p * 40, crack[i] * 100, flags[i], int(round(clampf(rel, 0.0, 1.0) * 255.0))))
+	return out
+
+
+func _spawn_shards() -> void:
+	var a := get_parent() as AnimatedSprite2D
+	if a == null or not a.visible:
+		return
+	var base: Vector2 = a.offset
+	var rng := RandomNumberGenerator.new()
+	rng.randomize()
+	for k in 16:
+		var p := Vector2(rng.randf_range(-7.0, 7.0), rng.randf_range(-20.0, 4.0))
+		var v: Vector2 = Vector2(p.x, p.y + 8.0).normalized() * rng.randf_range(28.0, 60.0) + Vector2(0, -25.0)
+		_shards.append({"p": base + p, "v": v, "c": SHARD_COLORS[k % SHARD_COLORS.size()], "age": 0.0})
+	_shard_node.queue_redraw()
+
+
+func _update_shards(delta: float) -> void:
+	if _shards.is_empty():
+		return
+	for sh: Dictionary in _shards:
+		sh["age"] = float(sh["age"]) + delta
+		sh["v"] = (sh["v"] as Vector2) + Vector2(0, SHARD_GRAVITY * delta)
+		sh["p"] = (sh["p"] as Vector2) + (sh["v"] as Vector2) * delta
+	_shards = _shards.filter(func(sh: Dictionary) -> bool: return float(sh["age"]) < SHARD_LIFE)
+	_shard_node.queue_redraw()
+
+
+func _draw_shards() -> void:
+	for sh: Dictionary in _shards:
+		var c: Color = sh["c"]
+		c.a = clampf(1.0 - float(sh["age"]) / SHARD_LIFE, 0.0, 1.0)
+		var p: Vector2 = (sh["p"] as Vector2).floor()
+		_shard_node.draw_rect(Rect2(p, Vector2(1, 1)), c)
+		if float(sh["age"]) < SHARD_LIFE * 0.5:
+			_shard_node.draw_rect(Rect2(p + Vector2(1, 0), Vector2(1, 1)), c.lightened(0.3))

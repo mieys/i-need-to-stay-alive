@@ -34,10 +34,6 @@ MEDUSA = {
     "medusa_hurt.png": "medusa - hit.png",
     "medusa_death.png": "medusa - death.png",  ## taş kozaya döner
 }
-SEED = {
-    "seed_loop.png": "plant shot - loop.png",
-    "seed_end.png": "plant shot - ending.png",
-}
 
 
 def repack(src_path, dst_path, cell):
@@ -57,23 +53,15 @@ def main():
         sys.exit(1)
     flower_src, medusa_src = sys.argv[1], sys.argv[2]
     g_dir = os.path.join(flower_src, "light outline", "200% (128x128)")
-    s_dir = os.path.join(flower_src, "plant shot", "200% (36x40)")
     m_dir = os.path.join(medusa_src, "light outline", "200% (128x128)")
     out_g = os.path.join(ROOT, "enemies", "gonca")
     out_m = os.path.join(ROOT, "enemies", "medusa")
-    out_f = os.path.join(ROOT, "fx", "gonca")
-    for d in (out_g, out_m, out_f):
+    for d in (out_g, out_m):
         os.makedirs(d, exist_ok=True)
     for dst, src in GONCA.items():
         print(dst, repack(os.path.join(g_dir, src), os.path.join(out_g, dst), 128), "kare")
     for dst, src in MEDUSA.items():
         print(dst, repack(os.path.join(m_dir, src), os.path.join(out_m, dst), 128), "kare")
-    ## tohum: tek satır, 36x40 kare (uçuş döngüsü 3, patlama 3); sağa bakar
-    for dst, src in SEED.items():
-        im = Image.open(os.path.join(s_dir, src)).convert("RGBA")
-        assert im.size[1] == 40 and im.size[0] % 36 == 0, f"{src}: {im.size}"
-        im.save(os.path.join(out_f, dst))
-        print(dst, im.size[0] // 36, "kare")
 
 
 if __name__ == "__main__":

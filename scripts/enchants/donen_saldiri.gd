@@ -1,10 +1,5 @@
 extends "res://scripts/enchant_behavior.gd"
 
-## Dönen Saldırı (Pençe / Uzunkılıç) - bkz. EnchantDefs "donen_saldiri". spin_cd sn'de bir, sıradaki ana hedef yakın dövüş
-## isabeti (Pençe _melee_strike, Uzunkılıç _sword_contact aynı yoldan on_hit'e gelir) sahibin çevresinde 360° savurmaya
-## dönüşür (spin_slash sayfası). 2026-10-04 denge turu: eskiden "her 6. vuruş"tu - Uzunkılıç ~0,8 isabet/sn ile 16 sn'de 2
-## kez çıkıyordu, Pençe iki parçalı vuruşu yüzünden iki kat sayıyordu; zamana bağlamak iki silahı da eşitler. Final: değdiklerine 4 sn kanama + sahibin çevresindeki düşman mermilerini yok eden anlık hava dalgası (air_ring
-## sayfası; player.gd set_enchant_ward -> Talon çemberiyle aynı kanal, host'ta kuklaya da sorulur).
 
 const SHEET_RX := 74.0
 const WARD_TIME := 0.4

@@ -1,4 +1,3 @@
-// Kaçan Hazine altın slime tonu (madde 496, mission_treasure_runner.gd)
 shader_type canvas_item;
 void fragment() {
 	vec4 c = COLOR;

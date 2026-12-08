@@ -1,13 +1,5 @@
 shader_type canvas_item;
 
-// GÖKKUŞAĞI ASASI ışın gövdesi (madde 306; prototip tools/proto_20261019/gokkusagi_proto.py Style "C"): krem çekirdek (1 px) + açık renkli orta
-// bant + yarı saydam renkli dış bant; renk dilimleri (13 px) hedefe doğru 110 px/sn akar. Izgara = 1 dünya px, ışın ekseninde (dönük
-// karo gibi; Yıldırım ışını da dönük piksel karo). Quad: fx_rainbow_beam.gd Body - yerel x = ışın boyu (0 namlu), y = -quad_h/2..quad_h/2.
-// Başta 5 px incelme; temelde hedefte yuvarlak uç, finalde (spear) menzil sonunda sivri mızrak ucu.
-// FİNAL "Lux Huzmesi" (lux, madde 551; prototip tools/proto_20261110/gokkusagi_v2 Final "A2"): görüş elipsinin kenarına kadar kalın düz ışın -
-// krem çekirdek + açık bant + renk (ışın boyunca 40 px dilimlerden 5 adımlı geçişle akar) + yarı saydam dış hale, akan pırıltı çizgileri,
-// son 28 px sise karışarak söner (full_len), gönderilişte (launching) uç parlak; üstünde her vuruşta asadan uca koşan rengarenk HALKALAR (rings).
-
 uniform float beam_len = 100.0;
 uniform float quad_len = 104.0;
 uniform float quad_h = 12.0;
@@ -17,12 +9,12 @@ uniform float flicker = 0.0;
 uniform float bright = 0.0;
 uniform bool spear = false;
 uniform bool lux = false;
-uniform float full_len = 100.0; // lux: tam boy (görüş kenarı); gönderilişte beam_len bundan kısa
+uniform float full_len = 100.0;
 uniform bool launching = false;
-uniform float ring_fade = 1.0; // bırakışta halkalar ışınla söner
-uniform float ring_h = 17.0; // halka yarı yüksekliği (ışın yarı genişliği + 6)
-uniform float ring_alpha = 0.75; // ön yarının saydamlığı (arka yarı x0,3); kullanıcı 2026-11-10 "halkaları biraz daha saydam" (eski 1,0 / 0,5)
-uniform vec4 rings[9]; // x = halkanın ışın boyundaki yeri (px), yzw = renk
+uniform float ring_fade = 1.0;
+uniform float ring_h = 17.0;
+uniform float ring_alpha = 0.75;
+uniform vec4 rings[9];
 uniform int ring_n = 0;
 
 const vec3 CREAM = vec3(1.0, 0.980, 0.941);
@@ -59,7 +51,6 @@ vec4 lux_beam(float s, float d) {
 	col = mix(col, CREAM, clamp(flicker * 0.3 + bright * 0.15, 0.0, 0.45));
 	a = inside ? qa(a) : 0.0;
 	vec4 outc = vec4(col * a, a);
-	// halkalar: ön yarı (uca bakan) dolu, arka yarı soluk (ışının arkasından geçer)
 	for (int i = 0; i < 9; i++) {
 		if (i >= ring_n) {
 			break;
@@ -89,7 +80,6 @@ void fragment() {
 		COLOR = lux_beam(s, d);
 	} else {
 		float ad = abs(d);
-		// Geniş ışında incelme ve sivri uç da orantılı uzar (madde 331: yarı genişlik 3 -> 6).
 		float w = width * clamp((s + 0.5) / max(5.0, width * 1.2), 0.35, 1.0);
 		bool inside;
 		if (spear) {

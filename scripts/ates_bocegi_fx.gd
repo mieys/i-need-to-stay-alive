@@ -1,38 +1,25 @@
 extends CanvasLayer
 
-## ANA HARİTA GECE ATEŞ BÖCEKLERİ (madde 761, kullanıcı 2026-11-16: "ana haritanın gece vaktinde etrafta bazı yerlerde ana menüdeki sahnede
-## olduğu gibi ateş böceği parıltıları olsun, gece hiç ışık kaynağı olmuyor nerdeyse"). main.gd kurar (MapProfiles "ates_bocekleri" bayrağı).
-##  - GÖRÜNÜM ana menünün Fireflies'ı (menu_camp_scene.gd): açık öz + üç DÜZ alfa bandı sarı-yeşil hale (benek / titreşim yok), toplamalı
-##    karışım, yavaşça süzülür ve yavaşça yanıp söner. 1 hale hücresi = 1 dünya pikseli (harita karolarıyla aynı ızgara, kamera 2x'te 2 ekran px).
-##  - KATMAN: dünya -> gün/gece renk geçişi (AtmosphereOverlay) -> BU KATMAN -> görüş sisi -> HUD (main.gd sıralar, aynı layer=1, ağaç sırası).
-##    Böcekler karartmanın ÜSTÜNDE çizilir (menüdeki gibi kendi ışıkları, karanlıkta parlar); sis onları da örter. follow_viewport: katman
-##    kameraya bağlı, çizim dünya koordinatında.
-##  - ZEMİN IŞIĞI: yanan her böcek altına küçük, böcekle birlikte gezen soluk bir ışık düşürür - atmosphere_overlay.gd LIGHT_PROVIDER_GROUP'taki
-##    düğümlerin get_night_lights()'ını ışık haritasına ekler (böcek başına düğüm yok).
-##  - Alanlar scripts/ana_harita_bocek_meta.gd (tools/ates_bocegi/gen_ana_bocek.py üretir: nehir / gölet kıyısı + orman açıklığı).
-##  - Tamamen kozmetik + yerel: ağ yok (gün saati zaten eşitli), durum yok (konum = zamanın fonksiyonu), yalnız görüntüdeki alanlar,
-##    30 kare/sn yeniden çizim; gündüz katman gizli. Yağmurda azalır, sağanakta saklanırlar.
 
 const MetaScript := preload("res://scripts/ana_harita_bocek_meta.gd")
 const AtmosphereMathScript := preload("res://scripts/atmosphere_math.gd")
 
-const LIGHT_PROVIDER_GROUP := &"night_light_provider" ## atmosphere_overlay.gd ile AYNI
-const GLOW_N := 15 ## hale dokusu hücre sayısı (merkez 7) - menu_camp_scene.gd Fireflies ile aynı
+const LIGHT_PROVIDER_GROUP := &"night_light_provider"
+const GLOW_N := 15
 const GLOW_C := 7
 const BUGS_MIN := 6
 const BUGS_MAX := 8
-const DARK_MIN := 0.25 ## bu karanlığın altında (gündüz / ikindi) hiç görünmez
-const DARK_SPAN := 0.4 ## DARK_MIN + bu karanlıkta tam görünür
-const FADE_SPEED := 0.5 ## görünürlük değişimi / sn (alacakaranlıkta yavaşça çıkar)
+const DARK_MIN := 0.25
+const DARK_SPAN := 0.4
+const FADE_SPEED := 0.5
 const REDRAW_INTERVAL := 1.0 / 30.0
-const RAIN_MULT := 0.45 ## yağmurda daha az / soluk
-## Zemin ışığı (night_glow profili gibi: yarıçap dünya birimi, güç 0..1 -> overlay GLOW_* ölçekleri uygular)
+const RAIN_MULT := 0.45
 const LIGHT_COLOR := Color(0.84, 1.0, 0.4)
 const LIGHT_RADIUS := 46.0
 const LIGHT_ENERGY := 0.75
-const LIGHT_MIN_B := 0.2 ## bu parlaklığın altındaki böcek ışık vermez (ışık haritasına boşuna leke düşmesin)
+const LIGHT_MIN_B := 0.2
 
-var _zones: Array = [] ## [Rect2 dünya sınırı, Array böcekler]
+var _zones: Array = []
 var _drawer: Node2D = null
 var _glow: ImageTexture = null
 var _atmosphere: Node = null
@@ -42,13 +29,11 @@ var _redraw_acc: float = 0.0
 var _visible_zones: PackedInt32Array = PackedInt32Array()
 
 
-## harita: alan koordinatları bu düğümün yerel koordinatında (main.tscn'de Harita (-2, 21)'de).
 func setup(harita: Node) -> void:
 	var xf: Transform2D = (harita as Node2D).global_transform if harita is Node2D else Transform2D.IDENTITY
 	_zones = build_zones(MetaScript.FIREFLY_ZONES, xf)
 
 
-## Alan listesinden böcek verisi (sabit tohum: her açılışta aynı yerleşim). Test de çağırır.
 static func build_zones(src: Array, xf: Transform2D) -> Array:
 	var out: Array = []
 	var rng := RandomNumberGenerator.new()
@@ -87,7 +72,6 @@ func _ready() -> void:
 	add_child(_drawer)
 
 
-## Menüdeki hale ile birebir: üç düz alfa bandı (r 1,5 / 3,5 / 6) + açık öz.
 static func make_glow() -> ImageTexture:
 	var img := Image.create(GLOW_N, GLOW_N, false, Image.FORMAT_RGBA8)
 	var c := Vector2(GLOW_C, GLOW_C)
@@ -106,7 +90,6 @@ static func make_glow() -> ImageTexture:
 	return ImageTexture.create_from_image(img)
 
 
-## Böceğin t anındaki parlaklığı (0..1; menüdeki zarf: yavaş yanar, kısa tepe, yavaş söner) ve konumu (dünya pikseline oturtulmuş).
 static func bug_brightness(f: Dictionary, t: float) -> float:
 	var per: float = f["per"]
 	var s: float = fmod(t + float(f["off"]), per) / per
@@ -183,7 +166,6 @@ func _draw_bugs() -> void:
 			_drawer.draw_texture_rect(_glow, Rect2(bug_position(f, _t) - half, gs), false, Color(1, 1, 1, b * 0.9 * _alpha))
 
 
-## atmosphere_overlay.gd çağırır (yalnız gece ışık haritası güncellenirken): [dünya konumu, yarıçap (dünya), renk, güç 0..1].
 func get_night_lights() -> Array:
 	var out: Array = []
 	if not visible or _alpha <= 0.01:

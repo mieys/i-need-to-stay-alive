@@ -1,7 +1,5 @@
 extends RefCounted
 
-## Oyuncu panelindeki (hud.gd dock) küçük piksel ikonlar: can/kalkan çubuklarının solundaki kalp ve kalkan, boş efsanevi
-## yuvasındaki silik elmas. 11x10 sanat pikseli, tam sayı ölçekle çizilir (revive_hearts_hud.gd kalbiyle aynı biçim).
 
 const HEART: Array[String] = ["..XXX.XXX..", ".XXXXXXXXX.", "XXXXXXXXXXX", "XXXXXXXXXXX", "XXXXXXXXXXX", ".XXXXXXXXX.",
 	"..XXXXXXX..", "...XXXXX...", "....XXX....", ".....X....."]
@@ -17,7 +15,6 @@ static func _in(rows: Array[String], x: int, y: int) -> bool:
 	return y >= 0 and y < rows.size() and x >= 0 and x < rows[y].length() and rows[y][x] == "X"
 
 
-## Konturlu, üç tonlu (sol üst açık, sağ alt koyu) piksel biçim.
 static func draw_shape(ci: CanvasItem, rows: Array[String], pos: Vector2, px: float, base: Color) -> void:
 	var light: Color = base.lightened(0.4)
 	var shade: Color = base.darkened(0.35)
@@ -35,7 +32,6 @@ static func draw_shape(ci: CanvasItem, rows: Array[String], pos: Vector2, px: fl
 			ci.draw_rect(Rect2(pos + Vector2(x, y) * px, Vector2(px, px)), c)
 
 
-## Tek renk, kontursuz (boş yuva işareti).
 static func draw_flat(ci: CanvasItem, rows: Array[String], pos: Vector2, px: float, color: Color) -> void:
 	for y in rows.size():
 		for x in rows[y].length():
@@ -43,7 +39,6 @@ static func draw_flat(ci: CanvasItem, rows: Array[String], pos: Vector2, px: flo
 				ci.draw_rect(Rect2(pos + Vector2(x, y) * px, Vector2(px, px)), color)
 
 
-## 2 px koyu kontur, köşeleri 2 px kesik, içi dolu levha (çubuk zemini / sayaç levhası / eşya yuvası).
 static func draw_plate(ci: CanvasItem, r: Rect2, fill: Color) -> void:
 	ci.draw_rect(Rect2(r.position + Vector2(2, 0), r.size - Vector2(4, 0)), OUTLINE)
 	ci.draw_rect(Rect2(r.position + Vector2(0, 2), r.size - Vector2(0, 4)), OUTLINE)

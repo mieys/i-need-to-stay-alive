@@ -262,6 +262,7 @@ func test_shield_bond_holds_ally_bubble() -> void:
 	var ally := _remote(91, 7, Vector2(200.0, 110.0))
 	ally.set("item_shield_max", 100.0)
 	ally.set("item_shield_hp", 20.0)
+	ally.set("mana_shield_on", true)
 	ally.start_ally_aura_fx("shield", melek)
 	var bond: Node = ally._ally_aura_fx.get("shield")
 	assert(bond.is_bubble_mode() and bond.holds_bubble(), "kalkanlı dosta E bağı baloncuk kipinde")
@@ -316,6 +317,7 @@ func test_local_player_bubble_stays_open_while_bonded() -> void:
 	player.global_position = Vector2(200.0, 100.0)
 	player.set("item_shield_max", 100.0)
 	player.set("item_shield_hp", 100.0) ## dolu kalkan: yenilenme yok, baloncuğu yalnız bağ açar
+	player.set("mana_shield_on", true)
 	var melek := _remote(94, 10, Vector2(100.0, 100.0))
 	player._update_shield_bubble(1.0 / 60.0)
 	assert(not player._bubble_active, "bağsız dolu kalkanda baloncuk kapalı")
@@ -325,4 +327,157 @@ func test_local_player_bubble_stays_open_while_bonded() -> void:
 	player.stop_ally_aura_fx("shield")
 	player._update_shield_bubble(1.0 / 60.0)
 	assert(not player._bubble_active, "bağ bitince baloncuk kapanır")
+	_cleanup()
+
+
+## Madde 1030: Q / E'de bağ ELDEN çıkar, dosta değer, sonra kökü haleye çıkar; hale ancak o zaman bağ rengine boyanır.
+func _cast_player(pos: Vector2) -> Node2D:
+	_ensure_scene()
+	_prev_char_id = GameManager.selected_char_id
+	_prev_character = GameManager.selected_character
+	GameManager.selected_char_id = 10
+	GameManager.selected_character = 1
+	NetworkManager.is_multiplayer_active = false
+	var player: Node2D = PlayerScene.instantiate()
+	add_child(player)
+	_spawned.append(player)
+	player.global_position = pos
+	return player
+
+
+func _hurt_ally(peer: int, pos: Vector2, hp: float = 20.0) -> Node2D:
+	var ally := _remote(peer, 7, pos)
+	ally.set("health", hp)
+	ally.set("item_shield_max", 100.0)
+	ally.set("item_shield_hp", 10.0)
+	return ally
+
+
+func test_cast_clip_matches_the_timing() -> void:
+	assert(BondMath.CAST_SEND + BondMath.CAST_FLIGHT < BondMath.CAST_RISE, "bağ dosta değmeden haleye çıkmaz")
+	assert(BondMath.CAST_RISE < BondMath.CAST_LAND and BondMath.CAST_LAND < BondMath.CAST_TIME, "hareket ancak bağ haleye oturunca")
+	var sf: SpriteFrames = load("res://assets/characters/melek_frames.tres")
+	for d in ["down", "left", "right", "up"]:
+		var clip: String = BondMath.CAST_PREFIX + d
+		assert(sf.has_animation(clip) and not sf.get_animation_loop(clip) and sf.get_frame_count(clip) == 4, clip)
+		var ends: Array = []
+		var acc: float = 0.0
+		for i in range(4):
+			acc += sf.get_frame_duration(clip, i) / sf.get_animation_speed(clip)
+			ends.append(acc)
+		assert(absf(ends[0] - BondMath.CAST_SEND) < 0.001 and absf(ends[1] - BondMath.CAST_RISE) < 0.001, "%s: %s" % [clip, ends])
+		assert(absf(ends[2] - BondMath.CAST_LAND) < 0.001 and absf(ends[3] - BondMath.CAST_TIME) < 0.001, "%s: %s" % [clip, ends])
+
+
+func test_cast_plan_picks_the_hand_near_the_ally() -> void:
+	var one: Dictionary = BondMath.cast_plan(PackedVector2Array([Vector2(90.0, 10.0)]))
+	assert(one["face"] == "right" and BondMath.cast_face(one["codes"][0]) == "right" and BondMath.cast_side(one["codes"][0]) > 0.0)
+	var down_left: Dictionary = BondMath.cast_plan(PackedVector2Array([Vector2(-10.0, 90.0)]))
+	assert(down_left["face"] == "down" and BondMath.cast_side(down_left["codes"][0]) < 0.0, "dosta yakın el")
+	var two: Dictionary = BondMath.cast_plan(PackedVector2Array([Vector2(90.0, 5.0), Vector2(-90.0, 5.0)]))
+	assert(two["face"] == "down" and BondMath.cast_side(two["codes"][0]) > 0.0 and BondMath.cast_side(two["codes"][1]) < 0.0, "iki yandaki iki dosta iki el")
+	assert(not BondMath.is_cast_code(0) and not BondMath.is_cast_code(9) and BondMath.is_cast_code(8), "ağdan gelen kod sınırı")
+
+
+func test_q_and_e_stand_still_and_the_bond_moves_from_hand_to_halo() -> void:
+	for slot: String in ["heal", "shield"]:
+		var player: Node2D = _cast_player(Vector2(100.0, 100.0))
+		player.facing = "left"
+		player.velocity = Vector2(80.0, 0.0)
+		var ally: Node2D = _hurt_ally(101, Vector2(200.0, 100.0))
+		if slot == "heal":
+			player._skill_heal()
+		else:
+			player._skill_kalkan_yenileme()
+		assert(player.is_cast_rooted() and player.velocity == Vector2.ZERO and is_equal_approx(player._cast_root_left, BondMath.CAST_TIME), "%s: sabit durur" % slot)
+		assert(player.facing == "right" and str(player.anim.animation) == "bond_right", "dosta dönüp elini uzatır: %s" % player.anim.animation)
+		assert(player.is_melek_bonding() and player._skill_keys_blocked(), "bağ kurulurken diğer yetenekler kapalı")
+		player._last_hurt_anim_msec = -100000
+		player._play_hurt_animation()
+		player.on_food_picked_up()
+		player._update_animation(true)
+		assert(str(player.anim.animation) == "bond_right", "vurulma / yemek / yürüme pozu bozmaz")
+		var bond: Node = ally._ally_aura_fx.get(slot)
+		var halo: Node = player._ally_aura_fx.get(slot)
+		assert(halo.hand_count() == 1 and not halo.is_tinting() and halo.glyph_count() == 0, "ışık elde, hale henüz altın, artı pozu kapatmaz")
+		var rib: Node2D = _ribbon_of(bond)
+		var t: float = 0.0
+		var dt: float = 1.0 / 60.0
+		var connected_at: float = -1.0
+		while t < 0.4:
+			_step(bond, dt)
+			halo._process(dt)
+			t += dt
+		var hand: Vector2 = BondMath.cast_hand(player, BondMath.cast_code("right", true), 1)
+		assert((rib.compute()["p0"] as Vector2).is_equal_approx(hand), "bağ elden çıkar")
+		assert(halo.hand_world().is_equal_approx(hand), "eldeki ışık bağın kökünde")
+		assert(hand.x > player.global_position.x + 5.0, "el dost tarafında")
+		while t < BondMath.CAST_LAND + 0.03:
+			_step(bond, dt)
+			halo._process(dt)
+			t += dt
+			if connected_at < 0.0 and bond.is_connected_bond():
+				connected_at = t
+				assert(not bond.in_halo(), "önce dosta değer, sonra haleye oturur")
+		assert(absf(connected_at - BondMath.CAST_SEND - BondMath.CAST_FLIGHT) < 0.04, "dosta varış: %.2f" % connected_at)
+		var halo_px: Vector2 = BondMath.halo_point(player, ally.global_position)[0]
+		assert(bond.in_halo() and (rib.compute()["p0"] as Vector2).is_equal_approx(halo_px), "kök halenin pikselinde")
+		assert(halo.is_tinting() and halo.is_bright() and halo.glyph_count() == 1, "hale bağ rengini alır")
+		assert(BondMath.CAST_LAND < BondMath.CAST_TIME and player.is_melek_bonding(), "oturana kadar kilitli")
+		player._cast_root_left = 0.0
+		assert(not player.is_melek_bonding() and not player._skill_keys_blocked(), "sonra serbest")
+		player.global_position += Vector2(0.0, 60.0)
+		assert((rib.compute()["p0"] as Vector2).is_equal_approx(BondMath.halo_point(player, ally.global_position)[0]), "yürürken bağ haleden sürer")
+		player._end_skill_effects()
+		player._end_skill2_effects()
+		if is_instance_valid(bond):
+			bond.free()
+		_cleanup()
+
+
+func test_without_an_ally_she_is_not_rooted() -> void:
+	var player: Node2D = _cast_player(Vector2(100.0, 100.0))
+	for a in get_tree().get_nodes_in_group("player_ally"):
+		a.remove_from_group("player_ally")
+	player._skill_heal()
+	assert(not player.is_cast_rooted(), "bağ yoksa durmaz")
+	var halo: Node = player._ally_aura_fx.get("heal")
+	assert(halo.is_tinting() and halo.hand_count() == 0, "hale hemen boyanır")
+	player._end_skill_effects()
+	_cleanup()
+
+
+func test_broken_pose_sends_the_bond_to_the_halo_early() -> void:
+	var player: Node2D = _cast_player(Vector2(100.0, 100.0))
+	var ally: Node2D = _hurt_ally(102, Vector2(200.0, 100.0))
+	player._skill_heal()
+	var bond: Node = ally._ally_aura_fx.get("heal")
+	var halo: Node = player._ally_aura_fx.get("heal")
+	for i in range(12):
+		_step(bond)
+		halo._process(1.0 / 60.0)
+	player.anim.play("idle_right")
+	for i in range(10):
+		_step(bond)
+		halo._process(1.0 / 60.0)
+	assert(bond.in_halo() and halo.is_tinting(), "sersemleyince bağ havada kalmaz, haleye oturur")
+	player._end_skill_effects()
+	if is_instance_valid(bond):
+		bond.free()
+	_cleanup()
+
+
+func test_remote_bond_starts_from_the_hand() -> void:
+	_ensure_scene()
+	var melek := _remote(103, 10, Vector2(200.0, 100.0))
+	var ally := _remote(104, 7, Vector2(100.0, 100.0))
+	var code: int = BondMath.cast_code("left", false)
+	NetworkManager.broadcast_ally_aura_start(103, 104, "heal", code)
+	var bond: Node = ally._ally_aura_fx.get("heal")
+	for i in range(18):
+		_step(bond)
+	assert((_ribbon_of(bond).compute()["p0"] as Vector2).is_equal_approx(BondMath.cast_hand(melek, code, 1)), "dost ekranında da elden çıkar")
+	var other := _remote(105, 7, Vector2(100.0, 200.0))
+	NetworkManager.broadcast_ally_aura_start(103, 105, "heal", 99)
+	assert(other._ally_aura_fx.get("heal").in_halo(), "geçersiz kodda eski yol (haleden)")
 	_cleanup()

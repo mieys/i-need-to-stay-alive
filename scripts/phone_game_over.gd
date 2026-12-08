@@ -1,34 +1,24 @@
 extends Control
 
-## TELEFON ÖLÜM / OYUN BİTTİ (2026-10-19; kullanıcı seçimi prototip S = B "Yan Ray + Detay", tools/proto_20261018/mobil_proto.gd
-## B_oyun_bitti). Oyun bitince: solda dar ray (ÖZET / HASAR / ÖDÜL), ortada levha (ÖZET: başlık + stat karoları; HASAR: oyuncu
-## tablosu + silah / yetenek hasarın; ÖDÜL: Ruh Kıymığı + rekorlar + başarımlar), sağda HASAR SIRASI + TEKRAR OYNA / ANA MENÜ.
-## İzleyiciyken (takımda yaşayan var): üstte başlık + açıklama, altta büyük önceki / sonraki düğmeleri ve ANA MENÜ.
-## main.gd masaüstü penceresini (Window) gizli olarak kurmaya ve güncellemeye devam eder: veriler onun GameOverBoard'undan okunur,
-## düğmeler onun düğmelerine basar (yeniden başlatma oylaması, izleyici kamerası, çıkış temizliği aynı yol), başlık / izlenen
-## müttefik / düğme hâlleri her karede oradan aynalanır.
 
 const DK := preload("res://scripts/menu_dark_kit.gd")
-const KeyIconBox := preload("res://scripts/key_icon_box.gd") ## kazanılan harita anahtarı satırı (madde 605)
+const KeyIconBox := preload("res://scripts/key_icon_box.gd")
 const PK := preload("res://scripts/phone_menu_kit.gd")
 const TierDisplay := preload("res://scripts/tier_display.gd")
 const SkullIcon := preload("res://scripts/skull_icon.gd")
 const RunSummaryUI := preload("res://scripts/run_summary_ui.gd")
 
-## Yatay ölçüler simetrik: ray 272 (sekme 176 ortada, iki yanda 48), orta levha raydan ve sağ sütundan 24 açık, sağ sütun içeriği
-## levhanın iki iç kenarından 48 (ekran kenarından da 48 - rayın sekmeleriyle aynı).
 const RAIL_W := 272.0
 const TAB_W := 176.0
 const EDGE := 48.0
-const DET_W := 860.0 ## sağ sütun içerik genişliği
-const DET_PANEL := DET_W + 2.0 * EDGE ## görünür levha genişliği (ekranın sağ kenarına kadar)
+const DET_W := 860.0
+const DET_PANEL := DET_W + 2.0 * EDGE
 const MID_X := RAIL_W + 24.0
 const COIN_PATH := "res://assets/ui/newui/icon_gold_coin.png"
-const DMG_COL := Color("#e8885a") ## game_over_board.gd DMG / TANK ile aynı
+const DMG_COL := Color("#e8885a")
 const TANK_COL := Color("#8cc0e6")
 enum Tab { OZET, HASAR, ODUL }
 
-## main.gd'nin masaüstü ölüm penceresi (gizli): VBox/{Title, Subtitle, SpectateRow, StatsBox/Board, DeathButtonRow}.
 var pc_window: Control = null
 
 var _final: bool = false
@@ -47,7 +37,6 @@ var _spec_sub: Label = null
 var _spec_name: Label = null
 
 
-## Düz çubuk (koyu kuyu + dolgu).
 class Bar extends Control:
 	var frac: float = 0.0
 	var fill: Color = Color.WHITE
@@ -81,7 +70,6 @@ func _ready() -> void:
 	_apply_mode()
 
 
-## main.gd her _show_death_overlay'de çağırır (izleyici -> oyun bitti geçişi dahil).
 func set_final(on: bool) -> void:
 	_final = on
 	if is_node_ready():
@@ -91,7 +79,7 @@ func set_final(on: bool) -> void:
 func _apply_mode() -> void:
 	_spec_root.visible = not _final
 	_final_root.visible = _final
-	mouse_filter = Control.MOUSE_FILTER_STOP if _final else Control.MOUSE_FILTER_IGNORE ## izlerken dünya görünsün
+	mouse_filter = Control.MOUSE_FILTER_STOP if _final else Control.MOUSE_FILTER_IGNORE
 	_sig = ""
 	_refresh()
 
@@ -104,7 +92,6 @@ func _board() -> Control:
 	return _pc("VBox/StatsBox/Board") as Control
 
 
-## ------------------------------------------------------------------ izleyici
 func _build_spectate() -> void:
 	_spec_root = Control.new()
 	_spec_root.name = "Spectate"
@@ -124,7 +111,6 @@ func _build_spectate() -> void:
 	_spec_sub.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	top.add_child(_spec_sub)
 	_spec_root.add_child(top)
-	## Altta ortalı iki sıra: önceki / izlenen / sonraki, altında ANA MENÜ (aynı eksende - yana yığılmasın).
 	var row := DK.h(24)
 	row.name = "SpectateRow"
 	row.alignment = BoxContainer.ALIGNMENT_CENTER
@@ -162,7 +148,6 @@ func _press_pc(path: String) -> void:
 		b.pressed.emit()
 
 
-## ------------------------------------------------------------------ oyun bitti
 func _build_final() -> void:
 	_final_root = Control.new()
 	_final_root.name = "Final"
@@ -170,7 +155,6 @@ func _build_final() -> void:
 	_final_root.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(_final_root)
 	_final_root.add_child(PK.dim(0.74))
-	## Ray: ekranın sol kenarına yaslı koyu şerit + sekmeler.
 	var rail := Panel.new()
 	rail.name = "Rail"
 	rail.add_theme_stylebox_override("panel", PK.sb(Color(PK.C_PANEL, 0.97), DK.C_LINE, 3, 0))
@@ -196,7 +180,6 @@ func _build_final() -> void:
 		tabs.add_child(b)
 		_rail_btns.append(b)
 	_final_root.add_child(tabs)
-	## Orta levha.
 	var mid := PK.panel(0.9, 32.0)
 	mid.name = "Mid"
 	mid.add_theme_stylebox_override("panel", PK.sb(Color(PK.C_PANEL, 0.9), DK.C_LINE, 3, 18, 32.0))
@@ -210,7 +193,6 @@ func _build_final() -> void:
 	_mid_box.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	mid.add_child(_mid_box)
 	_final_root.add_child(mid)
-	## Sağ sütun: tam boy koyu levha + HASAR SIRASI + düğmeler.
 	var det := Panel.new()
 	det.name = "DetailBack"
 	det.add_theme_stylebox_override("panel", PK.sb(Color(DK.C_PANEL2, 0.98), DK.C_LINE_HI, 3, 0))
@@ -248,7 +230,6 @@ func _build_final() -> void:
 	_final_root.add_child(col)
 
 
-## Ray sekmesi: 176x156, simge + küçük yazı; seçili = koyu levha + altın kenar + sol altın şerit.
 func _rail_tab(caption: String, pat: Array) -> Button:
 	var b := Button.new()
 	b.focus_mode = Control.FOCUS_NONE
@@ -292,7 +273,6 @@ func _style_rail() -> void:
 		(b.find_child("Caption", true, false) as Label).add_theme_color_override("font_color", DK.C_ACCENT if on else DK.C_DIM)
 
 
-## ------------------------------------------------------------------ güncelleme
 func _process(delta: float) -> void:
 	if not is_visible_in_tree():
 		return
@@ -303,7 +283,6 @@ func _process(delta: float) -> void:
 		_refresh()
 
 
-## Masaüstü penceresindeki hâlleri her karede kopyalar (yeniden başlatma oylaması, izlenen müttefik, alt yazı).
 func _mirror() -> void:
 	var pr := _pc("VBox/DeathButtonRow/RestartButton") as Button
 	if pr and is_instance_valid(_restart):
@@ -359,10 +338,9 @@ static func fmt(n: int) -> String:
 	return ("-" if n < 0 else "") + s + out
 
 
-## ÖZET: büyük başlık + alt yazı (masaüstüyle aynı metin) + 2 sütun stat karosu.
 func _page_summary(summary: Dictionary, b: Control) -> Control:
 	var v := DK.v(0)
-	v.add_child(PK.lbl("TESLİM OLUNDU" if GameManager.run_surrendered else "OYUN BİTTİ", PK.FS_HERO, DK.C_BAD)) ## madde 540
+	v.add_child(PK.lbl("TESLİM OLUNDU" if GameManager.run_surrendered else "OYUN BİTTİ", PK.FS_HERO, DK.C_BAD))
 	var sub := _pc("VBox/Subtitle") as Label
 	var st := PK.lbl(sub.text if sub else "", PK.FS_BODY, DK.C_DIM)
 	st.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
@@ -370,7 +348,7 @@ func _page_summary(summary: Dictionary, b: Control) -> Control:
 	v.add_child(DK.sp(0, 28))
 	var kills: int = int(summary.get("kills", 0))
 	var team: Array = b.get("_team") if b else []
-	if team.size() > 1: ## çok oyunculuda takım toplamı (game_over_board.gd _tiles ile aynı kural)
+	if team.size() > 1:
 		kills = 0
 		for p: Dictionary in team:
 			kills += int(p["kills"])
@@ -384,7 +362,6 @@ func _page_summary(summary: Dictionary, b: Control) -> Control:
 		tiles.append([fmt(int(GameManager.gold)), "ALTIN", [], load(COIN_PATH)])
 	var shards: int = int(b.call("_shards")) if b and b.has_method("_shards") else 0
 	tiles.append(["+%d" % shards, "RUH KIYMIĞI", [], null])
-	## Değer yazısı karoya sığan en büyük boy (80 / 64 / 48): dar ekranda (orta levha daralınca) taşmasın.
 	var inner_w: float = maxf(200.0, _mid_box.get_parent().get("size").x - 64.0) if _mid_box.get_parent() else 1060.0
 	var tile_w: float = (inner_w - 24.0) * 0.5 - 48.0 - 80.0
 	var vfs: int = 48
@@ -405,7 +382,7 @@ func _page_summary(summary: Dictionary, b: Control) -> Control:
 		var tile := PK.stat_tile(str(t[0]), str(t[1]), t[2], PK.C_SOUL if soul else DK.C_TEXT, t[3], vfs, PK.FS_SMALL)
 		tile.custom_minimum_size = Vector2(0, 200)
 		tile.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		if soul: ## Ruh Kıymığı simgesi (her ekranda aynı mor kristal, DK.ShardIcon)
+		if soul:
 			var row: HBoxContainer = tile.get_child(0).get_child(0)
 			row.add_child(DK.ShardIcon.new(66.0))
 			row.move_child(row.get_child(row.get_child_count() - 1), 0)
@@ -414,7 +391,6 @@ func _page_summary(summary: Dictionary, b: Control) -> Control:
 	return v
 
 
-## HASAR: oyuncu tablosu (verilen / alınan / öldürme) + bu koşudaki silah ve yetenek hasarın.
 func _page_damage(team: Array, b: Control) -> Control:
 	var v := DK.v(0)
 	var head := DK.h(16)
@@ -472,7 +448,6 @@ func _page_damage(team: Array, b: Control) -> Control:
 	return v
 
 
-## ÖDÜL: kazanılan Ruh Kıymığı + bu koşuda kırılan rekorlar ve açılan başarımlar.
 func _page_rewards(b: Control) -> Control:
 	var v := DK.v(12)
 	var shards: int = int(b.call("_shards")) if b and b.has_method("_shards") else 0
@@ -490,7 +465,7 @@ func _page_rewards(b: Control) -> Control:
 		return v
 	for ln: Array in lines:
 		var h := DK.h(16)
-		var is_key: bool = str(ln[0]).begins_with("key:") ## harita anahtarı kazanımı (madde 605): kendi simgesi, altın yazı
+		var is_key: bool = str(ln[0]).begins_with("key:")
 		if is_key:
 			h.add_child(KeyIconBox.new(32.0, str(ln[0]).substr(4)))
 		else:
@@ -503,7 +478,6 @@ func _page_rewards(b: Control) -> Control:
 	return v
 
 
-## Sağ sütun: hasar sırası (sıra no, portre, ad, çubuk, değer). 4 kişiye kadar iri satır, fazlası sıkışır.
 func _fill_ranking(team: Array) -> void:
 	for c in _rank_box.get_children():
 		c.queue_free()

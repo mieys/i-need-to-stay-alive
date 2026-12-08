@@ -1,13 +1,5 @@
 extends Node2D
 
-## Menzilli yaratık mermisinin (enemy_projectile.gd) çarpma efekti - piksel tarzı (kullanıcı isteği 2026-09-23:
-## "mermileri pixel tarzda yeniden tasarlar mısın"). Eskiden genel amaçlı fx_ring.gd'nin pürüzsüz, anti-aliased
-## draw_arc halkasıydı. Artık mermi renginde genişleyip solan 8 piksellik halka + dışa savrulan 6 kıvılcım pikseli.
-##
-## PERF (iki pencereli gerçek testte ölçüldü - 200 Demon'da saniyede ~100 isabet, aynı anda ~30 efekt): ilk sürüm
-## PixelDraw.ring ile her karede ~100 piksellik tam halka çiziyordu; SADECE bu efektler kaldırılınca host 27 -> 17.5
-## ms'ye iniyordu. Artık halka 8 sabit yönlü piksel (yönler önceden hesaplı) ve aynı anda en fazla MAX_ALIVE efekt
-## çiziliyor - oyuncunun üstünde üst üste binen 30 efekt zaten tek bir parlama gibi görünüyordu, fazlası atlanıyor.
 
 const PixelDraw := preload("res://scripts/pixel_draw.gd")
 const LIFE := 0.28
@@ -16,7 +8,6 @@ const RING_DIRS: Array[Vector2] = [
 	Vector2(1, 0), Vector2(0.7071, 0.7071), Vector2(0, 1), Vector2(-0.7071, 0.7071),
 	Vector2(-1, 0), Vector2(-0.7071, -0.7071), Vector2(0, -1), Vector2(0.7071, -0.7071),
 ]
-## Kıvılcımlar halkayla çakışmasın diye ara açılarda (~22.5 derece kaydırılmış) ve farklı hızlarda.
 const SPARK_DIRS: Array[Vector2] = [
 	Vector2(0.924, 0.383), Vector2(-0.383, 0.924), Vector2(-0.924, -0.383),
 	Vector2(0.383, -0.924), Vector2(-0.924, 0.383), Vector2(0.924, -0.383),
@@ -58,7 +49,6 @@ func _draw() -> void:
 	var ease_out: float = 1.0 - (1.0 - p) * (1.0 - p)
 	var fade: float = 1.0 - p
 	var hot: Color = color.lightened(0.45)
-	## Çarpma anının ilk karelerinde parlak çekirdek.
 	if p < 0.35:
 		PixelDraw.px(self, Vector2.ZERO, 3, Color(hot.r, hot.g, hot.b, 0.9 * (1.0 - p / 0.35)))
 	var ring_r: float = 4.0 + 14.0 * ease_out

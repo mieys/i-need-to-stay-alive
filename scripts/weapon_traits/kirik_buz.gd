@@ -1,70 +1,43 @@
 extends "res://scripts/enchant_behavior.gd"
 
-## Kırık Buz (Buz Asası, kalıcı özellik) - bkz. EnchantDefs "kirik_buz". Dondurma ortak freeze_after/freeze_dur anahtarlarıyla
-## (enchant_behavior.gd _generic_hit -> freeze); burada dondurduğumuz düşmanlar kaydedilir ve DONMUŞKEN ölünce (kim öldürürse
-## öldürsün: GameManager.enemy_died her peer'de gelir, kayıtlı ölü düşman o konumda mı diye bakılır) parçalanır: shatter_radius
-## içindekilere saldırı gücü x shatter_ap hasar + shatter_slow yavaşlama. Final (shatter_freeze): parçaların vurduğu komşular donar.
 
-const SHARD_SLOW_FALLBACK := 1.0
-const ICE_COLOR := Color(0.55, 0.85, 1.0)
-const MATCH_DIST := 8.0
+const SHEET_SCALE := Vector2(1.0 / 1.212, 1.0 / 1.212)
+const SHEET_RADII := [52, 70, 88]
 
-var _frozen: Dictionary = {} ## düşman kimliği -> {"node", "until"}
+var blasts: int = 0
 
 
-func _on_setup() -> void:
-	if not GameManager.enemy_died.is_connected(_on_enemy_died):
-		GameManager.enemy_died.connect(_on_enemy_died)
+static func sheet_radius(radius: float) -> int:
+	for r in SHEET_RADII:
+		if radius <= float(r) + 0.5:
+			return r
+	return int(SHEET_RADII[SHEET_RADII.size() - 1])
 
 
-func _exit_tree() -> void:
-	if GameManager.enemy_died.is_connected(_on_enemy_died):
-		GameManager.enemy_died.disconnect(_on_enemy_died)
+static func sheet_name(radius: float, freezing: bool) -> String:
+	return "%s_%d" % ["buz_donma" if freezing else "buz_patlama", sheet_radius(radius)]
 
 
-func freeze(t: Node, dur: float) -> void:
-	super.freeze(t, dur)
-	if is_enemy(t) and t.get("is_boss") != true:
-		_frozen[t.get_instance_id()] = {"node": t, "until": Time.get_ticks_msec() + int(dur * 1000.0)}
-		if _frozen.size() > 120:
-			_prune()
+func _freezes_now() -> bool:
+	return f("blast_freeze_dur") > 0.0
 
 
-func _prune() -> void:
-	var now: int = Time.get_ticks_msec()
-	for id in _frozen.keys():
-		var rec: Dictionary = _frozen[id]
-		if now > int(rec["until"]) or not is_instance_valid(rec["node"]):
-			_frozen.erase(id)
-
-
-func _on_enemy_died(pos: Vector2) -> void:
-	if _frozen.is_empty() or not is_instance_valid(weapon) or not can_act():
+func hit_extra(t: Node, _dmg: float, is_primary: bool, proj: Node2D) -> void:
+	if not is_primary or proj == null or not is_enemy(t) or not can_act():
 		return
-	var now: int = Time.get_ticks_msec()
-	for id in _frozen.keys():
-		var rec: Dictionary = _frozen[id]
-		var nd = rec["node"]
-		if not is_instance_valid(nd):
-			_frozen.erase(id)
-			continue
-		if nd.get("is_dead") != true or now > int(rec["until"]) + 100:
-			continue
-		if (nd as Node2D).global_position.distance_to(pos) > MATCH_DIST:
-			continue
-		_frozen.erase(id)
-		_shatter(pos, nd)
-		return
+	_blast((t as Node2D).global_position)
 
 
-func _shatter(pos: Vector2, dead: Node) -> void:
-	var radius: float = f("shatter_radius", 90.0)
-	sprite("crystal_burst", pos, {"scale": Vector2.ONE * radius / 24.0, "z": 9})
-	fx("ring", pos, {"radius": radius, "color": ICE_COLOR, "duration": 0.4})
-	for e in enemies_near(pos, radius, dead):
-		hit(e, ap() * f("shatter_ap", 1.0))
+func _blast(at: Vector2) -> void:
+	blasts += 1
+	var radius: float = f("blast_radius", 52.0)
+	var freezing: bool = _freezes_now()
+	sprite(sheet_name(radius, freezing), at, {"scale": SHEET_SCALE})
+	var slow: float = f("blast_slow", 0.3)
+	var slow_dur: float = f("blast_slow_dur", 3.0)
+	for e in enemies_near(at, radius):
 		if not is_enemy(e):
 			continue
-		el(e, "slow", {"pct": f("shatter_slow", 0.4), "dur": f("shatter_slow_dur", SHARD_SLOW_FALLBACK)})
-		if flag("shatter_freeze"):
-			freeze(e, 1.5)
+		el(e, "slow", {"pct": slow, "dur": slow_dur, "chill": true})
+		if freezing:
+			freeze(e, f("blast_freeze_dur"), {"lockout": f("freeze_lockout"), "vuln": f("frozen_vuln")})

@@ -1,16 +1,7 @@
 extends Node2D
 class_name DungeonManager
-const Loc := preload("res://scripts/localization.gd") ## dil desteği: Loc.t / Loc.pct (madde 446)
+const Loc := preload("res://scripts/localization.gd")
 
-## ZİNDAN YÖNETİCİSİ (madde 373; madde 463'den beri YALNIZ zindan biçimli haritalarda). main.gd her peer'e "DungeonManager" adıyla ekler
-## (RPC yolu herkeste aynı: Main/DungeonManager). Madde 463 (2026-11-08, kullanıcı: "ana haritada zindanla ilgili bir şey istemiyorum, kapılar
-## dahil kaldır"): ana haritadaki üç zindan (kapıdan iniş/çıkış, gizli ön kurulum, zindan minimapi, pişmiş sahneler) SİLİNDİ; üç zindanın
-## tanımları (dungeon_defs.gd) ve sayfa klasörleri harita kipinin TEMALARI olarak duruyor.
-## - ETKİLEŞİMLER (host yetkili, durum herkese RPC): kapanan kapı (parmaklık / diken bariyeri: GATE_CLOSED_SEC kapalı, sonra açılır, bekleme),
-##   kaynak düğümü (toplayana 1-2 kaynak, NODE_RESPAWN_SEC sonra yeniden), sandık (bir kez: oyunun normal sandık düşüşü), tuzak (eşitlenen saatle
-##   zamanlanan dikenler: üstündeki oyuncu kendi istemcisinde hasar alır, yaratıklar host'ta). SUNAK: kişisel kaynak harcanır, kart statı verir
-##   (player.apply_upgrade, ağ gerekmez - level kartı gibi).
-## - Zindandaki yaratıklar guard_camps.gd'nin zindan kampları (gördüğünü kovalar, kaybedince arar, döner) + her zindanın AVCISI.
 
 const DungeonDefsScript := preload("res://scripts/dungeon/dungeon_defs.gd")
 const DungeonWorldScript := preload("res://scripts/dungeon/dungeon_world.gd")
@@ -20,36 +11,27 @@ const DungeonPropsScript := preload("res://scripts/dungeon/dungeon_props.gd")
 const DungeonFloorScript := preload("res://scripts/dungeon/dungeon_floor.gd")
 const DepthOccludersScript := preload("res://scripts/depth_occluders.gd")
 const MapProfilesScript := preload("res://scripts/map_profiles.gd")
-## HARİTA KİPİ (madde 444): zindan biçimli haritada (Kadim Derinlikler) bu yönetici haritanın KENDİ nesnelerini (kapı / kaynak / sandık /
-## sunak / tuzak / simyacı) + ışığını sürer. Kök = sahnedeki "Harita" (yükleme yok), oyuncu "zindanda" sayılmaz (in_dungeon boş: yaratık
-## doğuşu / gün-gece / minimap etkilenmez), etkileşim ve tuzaklar in_dungeon boşken haritaya bakar. Nesnenin `tema` özelliği hangi
-## zindanın kaynağı / sunak teklifleri / görsel tablosu (DungeonProps STYLE + o zindanın sayfa klasörü) olduğunu seçer.
 const MAP_THEME_DUNGEON := {"kemik": "kemik_mahzeni", "et": "et_kuyusu", "boynuz": "boynuzlu_kapi"}
-const MAP_THEME_PREFIX := {"kemik_mahzeni": "kemik_", "et_kuyusu": "et_", "boynuzlu_kapi": "boynuz_"} ## birleşik paketteki sayfa adı öneki
+const MAP_THEME_PREFIX := {"kemik_mahzeni": "kemik_", "et_kuyusu": "et_", "boynuzlu_kapi": "boynuz_"}
 const EnemyPathingScript := preload("res://scripts/enemy_pathing.gd")
 const EnemyQueryScript := preload("res://scripts/enemy_world/enemy_query.gd")
 const ChestDropScene := preload("res://scenes/chest_drop.tscn")
 
-const INTERACT_RADIUS := 30.0 ## zindan içi etkileşim (nesne dikdörtgenine uzaklık)
+const INTERACT_RADIUS := 30.0
 const GATE_CLOSED_SEC := 9.0
 const GATE_COOLDOWN_SEC := 14.0
 const NODE_RESPAWN_SEC := 210.0
-## TUZAKLAR (madde 492, kullanıcı: "daha tehlikeli, daha sık aktifleşmeli"): eskiden 3,6 sn'de bir, 0,6 sn tetikte, azami canın %14'ü.
-## Tür başına zamanlama: cycle = sn'de bir kez; rise = [kalkmaya başlar, tam yukarı, inmeye başlar, içeride]; player / creature = azami canın oranı
-## (yaratığa bossta / avcıda x0,25). Oyuncu ve yaratık tam kalkmaya yakınken (TRAP_HIT_LEVEL) vurulur, döngüde bir kez.
 const TRAP_TIMING := {
 	"diken": {"cycle": 2.0, "rise": [1.0, 1.18, 1.7, 1.9], "player": 0.25, "creature": 0.5},
 	"ejder": {"cycle": 2.6, "rise": [0.85, 1.1, 2.0, 2.3], "player": 0.3, "creature": 0.6},
-	## KAFATASI KABARTMASI (madde 627, Batık Nekropol): yüzdeki mavi gözlü kabartma, tek sütun aşağı ruh ateşi; ejderle aynı döngü
 	"kafatasi": {"cycle": 2.6, "rise": [0.85, 1.1, 2.0, 2.3], "player": 0.3, "creature": 0.6},
 	"giyotin": {"cycle": 2.2, "rise": [1.0, 1.2, 1.75, 2.0], "player": 0.3, "creature": 0.6},
 }
 const TRAP_HIT_LEVEL := 0.9
-## GAZ FIÇISI (madde 449, Lağım Ağı): E ile ateşlenir, fitilden sonra patlar (hasar host'ta yaratığa, her istemcide kendi oyuncusuna), sonra dolar
 const BARREL_FUSE_SEC := 1.4
 const BARREL_RESPAWN_SEC := 75.0
-const BARREL_RADIUS := 84.0 ## px
-const BARREL_CREATURE_DAMAGE := 0.6 ## yaratığa azami canın oranı (boss / avcı x0,2)
+const BARREL_RADIUS := 84.0
+const BARREL_CREATURE_DAMAGE := 0.6
 const BARREL_PLAYER_DAMAGE := 0.12
 const BarrelBlastScene := preload("res://scenes/fx_korsan_explosion.tscn")
 const EMISSIVE: Dictionary = {
@@ -58,7 +40,6 @@ const EMISSIVE: Dictionary = {
 	"boynuzlu_kapi": ["fire_animation.png", "fire_animation2.png", "Shinies_animation.png", "Wisps.png", "Totem_animation.png", "Walls_shinies.png", "scull.png"],
 }
 const KanShader: Shader = preload("res://shaders/zindan_kan.gdshader")
-## Sunak teklifleri (kaynak -> kart): sunak dikdörtgeninin sol yarısı A, sağ yarısı B. Her alımda bedel +2.
 const ALTAR_OFFERS: Dictionary = {
 	"kemik_mahzeni": [
 		{"name": "Ruh Akışı", "upgrade": "cooldown_reduction", "tier": 3, "cost": 5, "desc": "yetenek beklemesi"},
@@ -75,25 +56,24 @@ const ALTAR_OFFERS: Dictionary = {
 }
 
 var _player: Node2D = null
-var _roots: Dictionary = {} ## id -> Node2D (pişmiş sahne örneği)
-var _lights: Dictionary = {} ## id -> DungeonLight
-var _props: Dictionary = {} ## id -> DungeonProps
+var _roots: Dictionary = {}
+var _lights: Dictionary = {}
+var _props: Dictionary = {}
 var _prompt: Label = null
-var _altar_buys: Dictionary = {} ## "<id>:<teklif>" -> alım sayısı (kişisel)
-## host durumu (herkeste ayna)
-var gate_until: Dictionary = {} ## kapı anahtarı -> kapalı kalacağı game_time (yoksa açık)
-var gate_ready_at: Dictionary = {} ## kapı anahtarı -> yeniden kapatılabileceği game_time
-var node_until: Dictionary = {} ## kaynak anahtarı -> yeniden doğacağı game_time (yoksa hazır)
-var chest_opened: Dictionary = {} ## sandık anahtarı -> true
-var barrel_fuse: Dictionary = {} ## gaz fıçısı anahtarı -> patlayacağı game_time (fitil yanıyor)
-var barrel_until: Dictionary = {} ## gaz fıçısı anahtarı -> yeniden dolacağı game_time (patladı)
-var _trap_hit: Dictionary = {} ## tuzak anahtarı -> son vurduğu döngü (oyuncuya döngü başına bir kez)
+var _altar_buys: Dictionary = {}
+var gate_until: Dictionary = {}
+var gate_ready_at: Dictionary = {}
+var node_until: Dictionary = {}
+var chest_opened: Dictionary = {}
+var barrel_fuse: Dictionary = {}
+var barrel_until: Dictionary = {}
+var _trap_hit: Dictionary = {}
 var _trap_creature_cycle: Dictionary = {}
-var _flame_rows: Dictionary = {} ## ejder tuzağı anahtarı -> alev satırı (bir kez hesaplanır)
+var _flame_rows: Dictionary = {}
 var _sync_requested: bool = false
 var _res_label: Label = null
-var _map_id: String = "" ## harita kipi: haritanın profil kimliği (boşsa normal zindan yöneticisi)
-var _map_props: Dictionary = {} ## harita kipi: nesne anahtarı -> o temanın DungeonProps örneği
+var _map_id: String = ""
+var _map_props: Dictionary = {}
 
 
 func _ready() -> void:
@@ -121,7 +101,6 @@ func _process(delta: float) -> void:
 	_local_interactions()
 
 
-# ================================================================== yerel oyuncu: istem + etkileşim
 func _local_interactions() -> void:
 	var alive: bool = _player.get("is_dead") != true
 	var pressed: bool = Input.is_action_just_pressed("interact") and not bool(_player.get("is_chat_typing")) \
@@ -129,8 +108,7 @@ func _local_interactions() -> void:
 			Input.is_action_just_pressed("interact") and not bool(_player.get("is_chat_typing"))
 	var id: String = str(_player.get("in_dungeon"))
 	if id == "" and _map_id != "":
-		id = _map_id ## harita kipi: haritanın kendi nesneleri (dışarı / içeri yok)
-	## nesneye uzaklık AYAKTAN (hareketle aynı nokta, dungeon_world.gd AYAK KURALI)
+		id = _map_id
 	var feet: Vector2 = _player.global_position + Vector2(0.0, DungeonWorldScript.FEET_SHIFT)
 	if id == "" or not alive:
 		_prompt.visible = false
@@ -159,7 +137,7 @@ func _local_interactions() -> void:
 		"kapi":
 			var key: String = str(best.get("gate_key", ""))
 			if str((best.get("props", {}) as Dictionary).get("grup", "")) != "":
-				_show_prompt(Loc.t("%s kolla iner") % best["name"], false) ## madde 449: gruplu parmaklık yalnız kolla
+				_show_prompt(Loc.t("%s kolla iner") % best["name"], false)
 			elif gate_until.has(key):
 				_show_prompt(Loc.t("%s indi") % best["name"], false)
 			elif float(gate_ready_at.get(key, 0.0)) > GameManager.game_time:
@@ -217,7 +195,7 @@ func _local_interactions() -> void:
 
 
 func _altar_prompt(map_or_id: String, _e: Dictionary, o: Dictionary, local: Vector2, pressed: bool) -> void:
-	var id: String = _offer_id(map_or_id, o) ## harita kipinde sunağın teması hangi zindansa onun teklifleri / kaynağı
+	var id: String = _offer_id(map_or_id, o)
 	var offers: Array = ALTAR_OFFERS.get(id, [])
 	if offers.is_empty():
 		return
@@ -243,7 +221,6 @@ func altar_cost(id: String, idx: int) -> int:
 	return int((offers[idx] as Dictionary)["cost"]) + 2 * int(_altar_buys.get("%s:%d" % [id, idx], 0))
 
 
-## Sunaktan al (kişisel: kaynak düşer, kart statı / parçacık verilir). Testler doğrudan çağırır.
 func buy_altar(id: String, idx: int) -> bool:
 	var offers: Array = ALTAR_OFFERS.get(id, [])
 	if idx < 0 or idx >= offers.size():
@@ -288,7 +265,7 @@ func _show_prompt(text: String, actionable: bool = true) -> void:
 	_prompt.text = text
 	_prompt.visible = true
 	if actionable:
-		_prompt.add_to_group(&"interact_prompt") ## telefonda ETKİLEŞİM düğmesi (touch_controls.gd)
+		_prompt.add_to_group(&"interact_prompt")
 	elif _prompt.is_in_group(&"interact_prompt"):
 		_prompt.remove_from_group(&"interact_prompt")
 
@@ -313,7 +290,6 @@ func _create_prompt() -> void:
 	_prompt.offset_bottom = -222.0
 	_prompt.visible = false
 	layer.add_child(_prompt)
-	## zindandayken üst ortada: zindanın adı + bu zindanın kaynağından kaç tane taşındığı (sunakta harcanır)
 	_res_label = Label.new()
 	_res_label.name = "DungeonResource"
 	_res_label.add_theme_font_size_override("font_size", 22)
@@ -330,14 +306,12 @@ func _create_prompt() -> void:
 	layer.add_child(_res_label)
 
 
-# ================================================================== giriş / çıkış
 func _notice(kind: String, title: String, body: String) -> void:
 	var main: Node = get_tree().current_scene
 	if main != null and main.has_method("_show_notice"):
 		main.call("_show_notice", kind, title, body, 2.6)
 
 
-# ================================================================== etkileşim istekleri (host'a)
 func request_gate(key: String) -> void:
 	if NetworkManager.is_multiplayer_active and not NetworkManager.is_host:
 		_rpc_req_gate.rpc_id(1, key)
@@ -345,7 +319,6 @@ func request_gate(key: String) -> void:
 		host_close_gate(key)
 
 
-## KOL (madde 449, Taşkın Hisar): aynı "grup"taki tüm parmaklıkları birlikte indirir (her biri normal kapı gibi: süre, bekleme, RPC).
 func request_lever(key: String) -> void:
 	if NetworkManager.is_multiplayer_active and not NetworkManager.is_host:
 		_rpc_req_lever.rpc_id(1, key)
@@ -367,7 +340,6 @@ func host_pull_lever(key: String) -> bool:
 	return any
 
 
-## Kolun grubundaki parmaklıkların anahtarları (nesnelerin "grup" özelliği aynı).
 func _lever_gates(lever_key: String) -> Array:
 	var out: Array = []
 	var lo: Dictionary = _object_by_key("lever_key", lever_key)
@@ -381,7 +353,6 @@ func _lever_gates(lever_key: String) -> Array:
 	return out
 
 
-## Kapı durumu değişince aynı gruptaki kolların görseli (inik parmaklık varsa kol çekili) - her eşte, ek RPC yok.
 func _refresh_levers(gate_key: String) -> void:
 	var go: Dictionary = _object_by_key("gate_key", gate_key)
 	var grp: String = str((go.get("props", {}) as Dictionary).get("grup", ""))
@@ -422,7 +393,6 @@ func host_ignite_barrel(key: String) -> bool:
 	return true
 
 
-## host: patlamanın yaratık hasarı (oyuncu hasarını her eş kendi oyuncusuna _apply_barrel'da verir)
 func _host_barrel_blast(key: String) -> void:
 	var pos: Vector2 = _barrel_center(key)
 	for c: Variant in EnemyQueryScript.candidates(get_tree(), pos, BARREL_RADIUS):
@@ -449,7 +419,6 @@ func _rpc_barrel(key: String, state: int, seconds: float) -> void:
 	_apply_barrel(key, state, GameManager.game_time + seconds)
 
 
-## state: 0 hazır, 1 fitil yanıyor (until = patlama), 2 patladı (until = yeniden dolma). Görsel + patlama efekti + yerel oyuncu hasarı.
 func _apply_barrel(key: String, state: int, until: float, fx: bool = true) -> void:
 	match state:
 		0:
@@ -541,7 +510,6 @@ func _rpc_full_state(gates: Dictionary, nodes: Dictionary, chests: Array, barrel
 		_apply_barrel(k, 2, now + float(barrels[k]), false)
 
 
-# ================================================================== host mantığı
 func host_close_gate(key: String) -> bool:
 	if gate_until.has(key) or float(gate_ready_at.get(key, 0.0)) > GameManager.game_time:
 		return false
@@ -655,7 +623,6 @@ func _grant(res: String, amount: int) -> void:
 	_notice("info", "+%d %s" % [amount, info.get("name", res)], Loc.t("Toplam %d") % GameManager.get_dungeon_resource(res))
 
 
-## Durum uygulama (herkes): yol ızgarası + görsel.
 func _apply_gate(key: String, closed: bool, until: float) -> void:
 	if closed:
 		gate_until[key] = until
@@ -705,9 +672,6 @@ func _object_by_key(field: String, key: String) -> Dictionary:
 	return {}
 
 
-# ================================================================== harita kipi (madde 444)
-## Zindan biçimli harita seçiliyse kök = sahnedeki Harita; derinlik, kan shader'ı, ışık (tek ortam rengi + `isik` nesneleri + oyuncu feneri),
-## tema başına bir DungeonProps (o zindanın görsel tablosu ve sayfa klasörü, yalnız o temanın nesneleri).
 func _setup_map() -> void:
 	if str(MapProfilesScript.current().get("tur", "")) != MapProfilesScript.KIND_ZINDAN:
 		return
@@ -717,7 +681,6 @@ func _setup_map() -> void:
 		return
 	_map_id = str(e["id"])
 	_roots[_map_id] = root
-	## örnekten kurulan haritalar (madde 446) birden çok derinlikli "Eşya*" ve "Kan*" katmanı taşır (örneğin çakışan eşya katmanları)
 	var depth_layers: Array = ["Eşya", "Eşya alt"]
 	var kan_layers: Array = []
 	for c: Node in root.get_children():
@@ -727,18 +690,16 @@ func _setup_map() -> void:
 		elif c is TileMapLayer and (nm == "Kan" or nm.begins_with("Kan ")):
 			kan_layers.append(c)
 	var occ := DepthOccludersScript.new()
-	occ.join_vertical_repeats = true ## serbest sütunun tekrar eden gövde karosu tek nesne (madde 627)
-	occ.setup_interior(root, depth_layers, {}, true) ## yaratıklar da nesne arkasında örtülür (madde 492)
+	occ.join_vertical_repeats = true
+	occ.setup_interior(root, depth_layers, {}, true)
 	for kan: TileMapLayer in kan_layers:
 		var mat := ShaderMaterial.new()
 		mat.shader = KanShader
 		kan.material = mat
-	## zemin shader'ı (madde 449: döşeme taşı derzleri + duvar dibi gölgesi), profil bayrağıyla
 	if MapProfilesScript.feature("zemin_tasi"):
 		var floor_fx := DungeonFloorScript.new()
 		root.add_child(floor_fx)
 		floor_fx.setup(root, MapProfilesScript.data())
-	## su = ana haritanın su shader'ı (madde 714, kullanıcı: "tüm sular ana haritadaki su shaderını kullanmalı"): profilin "su_doku"su (Batık Nekropol)
 	if MapProfilesScript.feature("su_efekti"):
 		(load("res://scripts/water_fx.gd") as GDScript).call("attach", root)
 	var emissive: Array = []
@@ -775,7 +736,6 @@ func _setup_map() -> void:
 				light.add_keyed_light(str(o2.get("node_key", "")), r.position + Vector2(r.size.x * 0.5, r.size.y * 0.35), 84.0, col, 0.95)
 
 
-## Görsel örneği: harita kipinde nesne anahtarına göre (tema başına örnek), değilse zindanın kendi örneği.
 func _props_for(key: String) -> Node:
 	var p: Variant = _map_props.get(key)
 	if p != null:
@@ -783,7 +743,6 @@ func _props_for(key: String) -> Node:
 	return _props.get(key.get_slice(":", 0))
 
 
-## Sunak teklifi / kaynak türü / görsel tablosu için zindan kimliği: haritada nesnenin teması, zindanda kendisi.
 func _offer_id(id: String, o: Dictionary) -> String:
 	if id != _map_id or _map_id == "":
 		return id
@@ -794,12 +753,10 @@ func _resource_of(id: String, o: Dictionary) -> String:
 	return str(DungeonDefsScript.by_id(_offer_id(id, o)).get("resource", ""))
 
 
-# ================================================================== tuzaklar (eşitlenen game_time ile)
 static func trap_timing(tur: String) -> Dictionary:
 	return TRAP_TIMING.get(tur, TRAP_TIMING["diken"])
 
 
-## Tuzağın döngü içindeki konumu: anahtara göre sabit kayma (aynı türdekiler aynı anda vurmasın).
 static func trap_offset(key: String, tm: Dictionary) -> float:
 	return float(hash(key) % 1000) * 0.001 * float(tm["cycle"])
 
@@ -848,7 +805,6 @@ func _tick_traps() -> void:
 				continue
 			var wr := Rect2(rect.position + (o["rect"] as Rect2).position, (o["rect"] as Rect2).size)
 			if tur == "ejder" or tur == "kafatasi":
-				## alev uzun: hasar alanı görselle aynı (ilk duvar/nesneye kadar, DungeonWorld.flame_rows)
 				var rows: int = int(_flame_rows.get(key, -1))
 				if rows < 0:
 					rows = DungeonWorldScript.flame_rows(wr.position, int(wr.size.y / 16.0), maxi(1, int(wr.size.x / 16.0)))
@@ -869,11 +825,6 @@ func _tick_traps() -> void:
 						en.take_damage_host(float(en.get("max_health")) * float(tm["creature"]) * mult, false, 1.0, 0)
 
 
-# ================================================================== minimap (keşif dokusu)
-
-
-# ================================================================== avcı uyarısı + sakin silme (host -> istemci)
-## guard_camps.gd: avcı bir oyuncuyu GÖRDÜ -> o oyuncunun ekranında kırmızı uyarı.
 func hunter_alert(seen: Node2D, title: String) -> void:
 	if seen == null or not is_instance_valid(seen):
 		return
@@ -904,7 +855,6 @@ func _show_hunter_alert(title: String) -> void:
 		cs.call("add_limited", "dungeon_hunter", 0.35, 1.0)
 
 
-## Oyuncusuz kalan zindanın sakinleri (guard_camps.gd): host'ta silinir, istemcilerdeki kuklalar da (konum paketi silinme taşımaz).
 func despawn_enemy(e: Node) -> void:
 	if e == null or not is_instance_valid(e):
 		return
@@ -923,7 +873,6 @@ func _rpc_despawn(nid: int) -> void:
 		e.queue_free()
 
 
-## Test / hata ayıklama.
 func debug_state() -> Dictionary:
 	return {"loaded": _roots.keys(), "gates_closed": gate_until.keys(), "nodes_down": node_until.keys(),
 			"chests": chest_opened.keys(), "prompt": _prompt.text if _prompt.visible else ""}

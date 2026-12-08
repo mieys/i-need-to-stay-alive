@@ -1,14 +1,8 @@
 extends AnimatedSprite2D
 
-## Önceden pişirilmiş TEK SEFERLİK sprite efekti sahnesinin kök script'i: sprite_frames / ölçek (TEXEL) / z_index / animasyon
-## sahnede ayarlanır, burası sadece oynatır ve bitince siler. Sahne yolu ağ üzerinden yayınlanabildiği için (player.gd
-## "hitscan_impact" broadcast'i) dünya konumlu efektlerde kullanılır - ör. Necromancer çağırma efekti (fx_necro_summon.tscn).
 
 const SAFETY_LIFETIME := 4.0
 
-## Zemin efekti (yer çatlağı, toz halkası - ör. Shaman golem darbeleri): haritanın hemen arkasına taşınır, yani sonradan
-## eklenen tüm yaratık/oyuncuların ALTINDA çizilir (enemy_abilities.gd place_on_ground ile aynı kural - sahnede y-sort yok,
-## kardeşler ağaç sırasıyla çizilir). Uzak kopyalar da aynı sahneden kurulduğu için ("hitscan_impact") ikisinde de aynı katmanda.
 @export var on_ground: bool = false
 
 

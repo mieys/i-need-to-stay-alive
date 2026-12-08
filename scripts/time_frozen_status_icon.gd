@@ -1,18 +1,11 @@
 extends Sprite2D
 
-## ZAMAN DONDU GÖSTERGESİ (madde 327, 2026-10-20; kullanıcı: "oyuncular demirciye veya seyyar satıcıya girdiğinde yeteneklerinin ve yenilenmelerinin durduğunu
-## gösteren bir simge olsun can ve kalkan barlarının üstünde"). Güvenli alandaki (satıcı koruma bölgesi / demirci iç mekanı) oyuncunun can barının hemen üstünde
-## küçük bir kum saati: o oyuncunun can/kalkan yenilenmesi, yetenek/eşya beklemeleri, pasifleri ve evcil hayvanı DURMUŞ demektir (player.gd is_safe_zone_frozen).
-## Bar üstü göz simgesiyle (brush_status_icon.gd, madde 275) aynı dil/ölçek: 1 sanat pikseli = 1 dünya pikseli, siyah kontür + 1 px gölge, doku desenden kodda
-## kurulur (load() yok -> ilk basışta takılma/ısınma listesi gerekmez). Her peer güvenli alan durumunu zaten biliyor (is_in_merchant_zone anlık görüntüde,
-## demirci konumdan) -> ek RPC yok; oyuncu kendi simgesini de arkadaşlarınınkini de görür. Oyuncunun kendi buff/debuff satırındaki rozet: status_effect_badge.gd "time_frozen".
 
-const TEXEL := 1.0 ## 1 sanat pikseli = bu kadar dünya pikseli (ebeveyn ölçeğinden bağımsız)
-const GAP := 3.0   ## can barının üstüyle simgenin altı arası (çubuğun yerel birimi)
+const TEXEL := 1.0
+const GAP := 3.0
 const POP_TIME := 0.22
 const HIDE_TIME := 0.12
 
-## o kontür, f çerçeve (buz çeliği), g cam, h cam parıltısı, s kum
 const GLASS := [
 	"ooooooooooo",
 	"offfffffffo",
@@ -43,7 +36,6 @@ var _base_scale: float = 1.0
 var _tween: Tween = null
 
 
-## Dokunun görüntüsü (saf; testler çağırır): kum saati + 1 px yarı saydam gölge.
 static func build_image() -> Image:
 	var h: int = GLASS.size()
 	var w: int = (GLASS[0] as String).length()
@@ -69,7 +61,6 @@ static func shared_texture() -> Texture2D:
 	return _tex_cache
 
 
-## Simgenin dokusunun yüksekliği (gölge satırı dahil) - brush simgesinin üstüne dizilirken kaç piksel yukarı kayacağını overhead_bar.gd hesaplar.
 static func art_height() -> int:
 	return GLASS.size() + 1
 
@@ -80,12 +71,10 @@ func _ready() -> void:
 	z_index = 1
 	visible = false
 	texture = shared_texture()
-	## pivot alt-ortada (tam piksel): yaylanma alttan büyür, tek sayılı genişlik yarım piksele düşmez
 	centered = false
 	offset = Vector2(-floorf(float((GLASS[0] as String).length() + 1) * 0.5), -float(GLASS.size() + 1))
 
 
-## overhead_bar.gd çağırır: on = oyuncu güvenli alanda mı, bar_top = can barının üst kenarı (çubuğun yerel y'si), lift = üstündeki başka simgenin kapladığı yükseklik.
 func show_state(on: bool, bar_top: float, lift: float = 0.0) -> void:
 	_bar_top = bar_top
 	_lift = lift
@@ -116,7 +105,6 @@ func set_bar_top(bar_top: float, lift: float = 0.0) -> void:
 	_place()
 
 
-## Ölçek: 1 sanat pikseli = TEXEL dünya pikseli (karakter kökü 0,5 ölçekli; kuklanın ölçeği farklı olabilir). Konum: dokunun altı can barının GAP üstünde, ortada.
 func _place() -> void:
 	var ps: float = absf(get_parent().global_scale.y) if get_parent() is Node2D else 1.0
 	_base_scale = TEXEL / (ps if ps > 0.01 else 1.0)

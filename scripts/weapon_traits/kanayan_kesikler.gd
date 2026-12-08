@@ -1,9 +1,5 @@
 extends "res://scripts/enchant_behavior.gd"
 
-## Kanayan Kesikler (Bıçak, kalıcı özellik) - bkz. EnchantDefs "kanayan_kesikler". Her vuruş süreli bir kanama yığını bırakır
-## (enchant_behavior.gd dot_*: yığın başına saniyede saldırı gücü x kb_ap, kb_dur sn, en çok kb_cap yığın); art arda kb_combo.
-## vuruş (2 sn ara verince sıfırlanır) hedefteki yüklerin KALAN hasarını tek seferde patlatır. Final (kb_spread): kanayan düşman
-## ölünce yükleri 100 birim içindeki en yakın düşmana geçer.
 
 const COMBO_RESET := 2.0
 const SPREAD_RANGE := 100.0
@@ -13,7 +9,10 @@ var _last_hit_msec: int = -100000
 
 
 func hit_extra(t: Node, _dmg: float, is_primary: bool, proj: Node2D) -> void:
-	if not is_primary or proj != null or not is_enemy(t) or not can_act():
+	if proj != null or not is_enemy(t) or not can_act():
+		return
+	if not is_primary:
+		dot_add(t, ap() * f("kb_ap", 0.06), f("kb_dur", 4.0), n("kb_cap", 5))
 		return
 	var now: int = Time.get_ticks_msec()
 	if now - _last_hit_msec > int(COMBO_RESET * 1000.0):

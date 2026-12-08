@@ -1,28 +1,6 @@
 shader_type canvas_item;
 render_mode unshaded;
 
-// GÖK IŞIĞI (madde 764, 2026-11-16): prototip G2 "Canlı" (madde 763, tools/proto_20261116/gok_isik/gi_G_gok.gdshader) oyunda; madde 768
-// yavaş + saydam; madde 769 KÖŞEDEN YELPAZE.
-// Kullanıcı: "gökten gelen güneş ışığı ve ay ışığını yansımaların olduğu ... estetik cozy pixel sanatı" -> 3 tur -> G2 -> "ışık hep aynı
-// kalmasın" -> "çok hızlı değişiyor yavaş ve cozy değişmeli ... daha saydam" -> çizimle: "ışık süzmeleri yukardan dik gelmek yerine
-// köşeden koni şeklinde gelmeli ... ay/güneş ışığı o taraftan geliyormuş gibi hissettirsin".
-//  - YELPAZE (madde 769): huzmeler sağ üstün YUKARISINDA, ekran dışındaki tek kaynaktan (güneş gündüz, ay gece) açılır: en sağdaki
-//    neredeyse dik iner, en soldaki sola yatık gider (yelpaze ~1-63°). Kullanıcı ("orjinalinden fazla değişmesin sadece pozisyonları
-//    değişsin"): huzmenin kendisi madde 768'deki gibi - aynı piksel genişliği (uzaklıkla yalnız hafifçe açılır), aynı yumuşak kesit, aynı
-//    ekranın üstünden aşağı sönüş ve boy, aynı güç / dönem; değişen yalnız konum ve yön. Kaynak EKRANA göre durur (gökteki güneş gibi;
-//    yürürken yelpaze yerinde kalır); su pırıltısı ve toz zerreleri dünyaya bağlı.
-//  - KADEMESİZ ve DITHER'SIZ: kesit dar öz + geniş hale (çan eğrileri, açı cinsinden), renk kenarda kehribar / koyu mavi -> özde krem /
-//    gümüş, sönüş, nefes, nabız hepsi sürekli; her dünya pikseli tek değer (harita ızgarası).
-//  - SAYDAM / SÜZÜLEN (madde 768): güç gündüz 0,15, gece 0,11; kesit yarı öz yarı geniş hale.
-//  - YAVAŞ DEĞİŞKENLİK (madde 764/768): her huzme 70-130 sn'de (gece 90-160) yeni açı / genişlik / boy / güç seçip 45-100 sn'de çok yavaşça
-//    oraya kayar, bazen söner, başka zaman yeniden belirir; bütün ışık bulut geçiyormuş gibi 2,5-5 dk'lık dalgalarla kısılıp açılır.
-//    Nefes 18-32 sn / %15, açı salınması çok küçük, tepeden aşağı süzülen ışık nabzı ~53 sn'de bir, toz zerreleri 3-5,5 px/sn.
-//  - Su: huzmenin suya düştüğü yerde yatay pırıltı (1 -> 9 px, tepe anında dikey kol ✦), dışında çok seyrek.
-// Katman: scripts/sun_clouds.gd light_layer (main.gd: sisin HEMEN arkası, HUD'dan önce) - ışık ekler, sisin gizlediğini göstermez.
-// Güç (guc): sun_clouds.gd yazar - yağmur / sağanak / kum fırtınasında söner, ev içi / yeraltında ve "Güneş Işığı / Bulut Gölgesi"
-// grafik ayarı kapalıyken (Düşük/Orta) hiç çizilmez. Gün/gece karışımı karanlik'tan (AtmosphereMath.darkness): alacakaranlıkta ikisi geçişir.
-// Ekranı okur (ışık ekleme + suyun rengini tanıma). Tamamen yerel / kozmetik (ağ yok).
-
 uniform sampler2D ekran : hint_screen_texture, filter_nearest;
 uniform vec2 dunya_sol_ust = vec2(0.0);
 uniform vec2 dunya_boyut = vec2(960.0, 540.0);
@@ -30,12 +8,11 @@ uniform vec2 kamera = vec2(0.0);
 uniform float zaman = 0.0;
 uniform float karanlik = 0.0;
 uniform float guc = 1.0;
-// Su geometrisi: scripts/water_fx.gd dokusu (R = kıyıya uzaklık / 64 dünya px); yoksa pırıltı çizilmez.
 uniform sampler2D su_mesafe : hint_default_black, filter_linear, repeat_disable;
 uniform vec2 doku_origin = vec2(-576.0, -384.0);
 uniform vec2 doku_size = vec2(5248.0, 4864.0);
 
-const vec3 KREM = vec3(0.953, 0.902, 0.8); // stil rehberi en parlak renk (#f3e6cc)
+const vec3 KREM = vec3(0.953, 0.902, 0.8);
 const vec3 G_KENAR = vec3(1.0, 0.66, 0.34);
 const vec3 G_SICAK = vec3(1.07, 1.01, 0.93);
 const float G_GUC = 0.15;
@@ -47,13 +24,9 @@ const float HALE = 2.2;
 const vec3 PIR_GUN_KOL = vec3(1.0, 0.8, 0.46);
 const vec3 PIR_GECE_OZ = vec3(0.86, 0.88, 0.92);
 const vec3 PIR_GECE_KOL = vec3(0.6, 0.7, 0.95);
-// Yelpaze: kaynak ekran boyutuna göre (x genişlik, y yükseklik oranı). Kullanıcı: "hafif sol üste kaysın sağ alttan geliyor bu biraz" ->
-// (1,04; -0,07) -> (0,95; -0,4): sağ üstün YUKARISINDA, ekran dışında (huzmelerin birleştiği yer görünmez, ışık yukarı-sağdan gelir).
-// Açı aşağıdan sola doğru (0 = dik aşağı); açı hücresinde en çok bir huzme.
 const vec2 KAYNAK = vec2(0.95, -0.4);
 const float ACI0 = 0.02;
 const float ACI1 = 1.1;
-// Toz zerrelerinin süzülme yönü: yelpazenin ortası (aşağı-sol).
 const vec2 ZERRE_YON = vec2(-0.52, 0.85);
 
 float hash(vec2 p) {
@@ -70,21 +43,14 @@ float kiyi(vec2 px) {
 	return texture(su_mesafe, (px + 0.5 - doku_origin) / doku_size).r * 64.0 - 1.0;
 }
 
-// Ekrandaki renk su mu (su.gdshader mavi_mi; gece renk geçişi maviyi en az kararttığı için eşik biraz yüksek).
 bool mavi(vec3 c) {
 	return c.b > c.g + mix(0.03, 0.05, karanlik) && c.b > c.r + mix(0.1, 0.12, karanlik);
 }
 
-// Bir huzmenin d. dönemdeki rastgele değeri (k = hangi özellik).
 float donem_deger(float c, float d, float tohum, float k) {
 	return hash(vec2(c * 1.37 + d * 7.31, tohum + k));
 }
 
-// Yelpaze ışığı (madde 769). q: ekranın sol üstüne göre dünya px, sy: ekranda 0 üst .. 1 alt. Dönüş: x = güç 0..1, y = öz payı (renk
-// için), z = nabız katkısı. Kullanıcı: "orjinalinden fazla değişmesin sadece pozisyonları değişsin" -> huzmenin KENDİSİ madde 768'deki
-// gibi: piksel cinsinden yarı genişlik (hw; uzaklıkla yalnız %85 -> %125 hafif koni), aynı çan kesiti + hale, aynı EKRAN ÜSTÜNDEN aşağı
-// sönüş (erisim: ekran boyu oranı), aynı nefes / dönem / güç; yalnız ekseni artık kaynaktan geçen bir AÇI (hucre: açı hücresi, rad).
-// Hale açısı kaynağa yakında genişlediği için ±3 komşu hücreye bakılır (en yakın ekran pikseli kaynaktan ~0,4 ekran boyu uzakta).
 vec3 yelpaze(vec2 q, float sy, float hucre, float yog, vec2 hw, vec2 erisim, vec2 nefes, vec2 donem, float tohum) {
 	float H = dunya_boyut.y;
 	vec2 d = q - KAYNAK * dunya_boyut;
@@ -114,7 +80,6 @@ vec3 yelpaze(vec2 q, float sy, float hucre, float yog, vec2 hw, vec2 erisim, vec
 		float ac = ACI0 + (c + 0.3 + 0.4 * yer) * hucre + sal;
 		float gen = mix(donem_deger(c, d0, tohum, 16.0), donem_deger(c, d1, tohum, 16.0), s);
 		float w = mix(hw.x, hw.y, gen) * (1.0 + 0.12 * sin(r * 0.017 + c * 1.7)) * (0.85 + 0.25 * clamp(r / H, 0.0, 1.6));
-		// eksene dik uzaklık (px) / genişlik - huzme kaynaktan geçen düz bir şerit
 		float x = r * abs(sin(a - ac)) / w;
 		if (x >= HALE) {
 			continue;
@@ -128,7 +93,6 @@ vec3 yelpaze(vec2 q, float sy, float hucre, float yog, vec2 hw, vec2 erisim, vec
 		if (dus <= 0.0) {
 			continue;
 		}
-		// yelpazenin iki ucundaki huzmeler yumuşakça incelir
 		float uc = smoothstep(ACI0 - 0.02, ACI0 + 0.08, ac) * (1.0 - smoothstep(ACI1 - 0.08, ACI1 + 0.02, ac));
 		float per = mix(nefes.x, nefes.y, hash(vec2(c, tohum + 5.0)));
 		float b = 0.85 + 0.15 * sin(zaman * 6.2832 / per + 6.2832 * hash(vec2(c, tohum + 6.0)));
@@ -137,7 +101,6 @@ vec3 yelpaze(vec2 q, float sy, float hucre, float yog, vec2 hw, vec2 erisim, vec
 			res.x = I;
 			res.y = oz;
 		}
-		// tepeden aşağı süzülen yumuşak ışık nabzı (ekran boyu / sn 0,045, ~53 sn'de bir, her huzme kendi fazında)
 		float py = mod(zaman * 0.045 + hash(vec2(c, tohum + 10.0)) * 2.4, 2.4) - 0.2;
 		float nd = (sy - py) / 0.1;
 		res.z = max(res.z, 0.18 * exp(-nd * nd) * kesit * dus * guc_s * uc);
@@ -145,7 +108,6 @@ vec3 yelpaze(vec2 q, float sy, float hucre, float yog, vec2 hw, vec2 erisim, vec
 	return res;
 }
 
-// Yatay pırıltı + tepe anında dikey kol (✦). 0 yok, 1 kol, 2 öz. boy = en uzun yarı boy.
 float piril(vec2 px, float yog, float t, float tohum, float boy) {
 	vec2 hc = vec2(10.0, 5.0);
 	vec2 base = floor(px / hc);
@@ -179,8 +141,6 @@ float piril(vec2 px, float yog, float t, float tohum, float boy) {
 	return sonuc;
 }
 
-// Toz zerresi: 2x2 öz (+ %30'unda 1 px kollar), yelpaze yönünde yavaşça süzülür (ömür 6-9 sn, 3-5,5 px/sn), hafif salınır, yumuşakça
-// belirip söner. Dünyaya bağlı (paralaks 0,35). Dönüş: 0 yok, 1 kol, 2 öz; o_a = alfa (0..1).
 float zerreler(vec2 px, float yog, float t, float tohum, out float o_a) {
 	vec2 q = px - floor(kamera * 0.35);
 	vec2 yon = ZERRE_YON;
@@ -240,7 +200,6 @@ void fragment() {
 			vec3 h = gece
 				? yelpaze(q, sy, 0.17, 0.7, vec2(8.0, 16.0), vec2(0.5, 1.45), vec2(20.0, 32.0), vec2(90.0, 160.0), 23.0)
 				: yelpaze(q, sy, 0.15, 0.75, vec2(14.0, 36.0), vec2(0.55, 1.55), vec2(18.0, 28.0), vec2(70.0, 130.0), 11.0);
-			// genel gök: bulut önünden geçiyormuş gibi bütün ışık çok yavaş (2,5-5 dk'lık dalgalar) %68-100 arası kısılıp açılır
 			float gok = 0.84 + 0.16 * sin(zaman * 6.2832 / (gece ? 190.0 : 150.0) + (gece ? 2.1 : 0.0)) * cos(zaman * 6.2832 / 290.0);
 			float I = min(h.x + h.z, 1.0) * gok;
 			if (I > 0.0) {
@@ -251,7 +210,6 @@ void fragment() {
 				col = mix(col, yeni, k);
 			}
 			if (su) {
-				// huzme dışında da suda çok seyrek pırıltı (yoğunluk 0,02), huzmenin içinde sıklaşır
 				float yog = mix(0.02, 0.36, smoothstep(0.06, 0.55, I));
 				float p = piril(px, gece ? yog * 0.85 : yog, gece ? zaman * 0.8 : zaman, gece ? 4.0 : 0.0, I > 0.45 ? 5.0 : 4.0);
 				if (p > 1.5) {

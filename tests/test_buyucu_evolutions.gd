@@ -263,6 +263,7 @@ func test_e2_e3_ef_numbers() -> void:
 	assert(p._buyucu_arcane_bounce_count() == 7, "7 sekme")
 	p._skill_buyucu_switch_variation() ## Set 2: Hortum
 	p._buyucu_try_activate_variation()
+	p._process_buyucu_cast(1.0) ## madde 1039: hortumlar elden sırayla çıkar
 	assert(p._buyucu_active_tornadoes.size() == 5, "5 hortum: %d" % p._buyucu_active_tornadoes.size())
 	for t in p._buyucu_active_tornadoes:
 		if is_instance_valid(t):
@@ -278,6 +279,7 @@ func test_e1_e4_arcane_blast_push_and_tornado_touch() -> void:
 	var far: FakeEnemy = _make_enemy(Vector2(1300.0, 1000.0))
 	await get_tree().physics_frame
 	p._buyucu_try_activate_variation() ## Set 1: Arcane Lanet - madde 563: hasar göz hedefe VARINCA
+	p._process_buyucu_cast(1.0) ## madde 1039: önce odaklanır, sonra fırlatır
 	assert(target.hits.is_empty() and near.hits.is_empty(), "göz kalkarken vuruş yok: %s" % str(target.hits))
 	var flight: float = p._buyucu_arcane_flight_time(p.global_position, target.global_position)
 	assert(is_equal_approx(flight, 100.0 / FxArcaneSkullBounce.SPEED), "uçuş = mesafe / göz hızı: %.3f" % flight)
@@ -407,6 +409,15 @@ func test_rf_nova_freeze_and_meteor_crater() -> void:
 	assert(crater != null, "meteor krater bıraktı")
 	if crater != null:
 		_spawned.append(crater)
+		var spr: AnimatedSprite2D = crater.get("_sprite")
+		assert(String(spr.animation) == "in" and spr.sprite_frames.has_animation(&"loop") and spr.sprite_frames.has_animation(&"out"), "lav açılır / döner / soğur")
+		assert(is_equal_approx(spr.scale.x * 62.0, float(crater.get("p")["radius"])), "görsel = hasar yarıçapı")
+		var strikes_here: int = 0
+		for c in get_tree().current_scene.get_children():
+			if c is FxMeteorStrike and (c as Node2D).global_position.distance_to(crater.global_position) < 1.0:
+				strikes_here += 1
+				assert(c.get("leave_crater") == false, "finalde küçük krater lekesi yok")
+		assert(strikes_here == 1, "kraterin kendi meteoru: %d" % strikes_here)
 		var victim: FakeEnemy = _make_enemy(crater.global_position + Vector2(10.0, 0.0))
 		await get_tree().physics_frame
 		crater.call("_crater_tick") ## kraterin kendi tiki de o arada yakmış olabilir - her yanma aynı değerde olmalı
@@ -414,6 +425,9 @@ func test_rf_nova_freeze_and_meteor_crater() -> void:
 		for b in victim.burns:
 			burns_ok = burns_ok and is_equal_approx(float(b[0]), 30.0) and is_equal_approx(float(b[1]), 3.0)
 		assert(burns_ok, "krater yakar (3 sn, saniyede AP x0,3): %s" % str(victim.burns))
+		crater.set("_t", float(crater.get("p")["duration"]) - 0.5)
+		crater.call("_process", 0.0)
+		assert(String(spr.animation) == "out", "süre biterken soğur: " + String(spr.animation))
 	_cleanup()
 
 

@@ -123,12 +123,46 @@ def import_char(key_in, png, dry):
         print(f"  portre: {portrait}")
 
 
+def import_new_char(png, key, frames_name, portrait):
+    """YENI karakter (2026-12-05, madde 975 - adi henuz yok, anahtar "pembe"): TEK sayfadan TUM oyun sayfalari yazilir, SpriteFrames
+    import_character_sheets.write_frames ile SIFIRDAN uretilir (klip adlari/dongu/fps oradaki SHEETS ile ayni), portre + ride_* (oturma
+    son karesi, tools/add_ride_clips.py). Karaktere ozel ek klipler (E ucus fly_*, R formu rform_*/rin_*) tools/gen_pembe_klipler.py
+    ile SONRADAN eklenir - bu kip yeniden kosulursa o betik de kosulmali."""
+    import import_character_sheets as ICS
+    import add_ride_clips
+    print(f"== YENI {key}  ({os.path.basename(png)})")
+    frames = load_frames(png)
+    sheet_dir = os.path.join(CHAR_DIR, key, "sheets")
+    os.makedirs(sheet_dir, exist_ok=True)
+    counts = {}
+    for sheet, _names, _loop, _speed in ICS.SHEETS:
+        if sheet not in BLOCKS:
+            continue
+        Image.fromarray(build_sheet(frames, sheet)).save(os.path.join(sheet_dir, sheet + ".png"))
+        counts[sheet] = BLOCKS[sheet][1]
+        print(f"  {sheet:7s} {counts[sheet]} kare x 4 yon")
+    ICS.write_frames(key, frames_name, counts)
+    Image.fromarray(build_sheet(frames, "idle")[0:CELL, 0:CELL]).save(os.path.join(CHAR_DIR, portrait))
+    print(f"  portre: {portrait}")
+    add_ride_clips.patch(os.path.join(CHAR_DIR, frames_name))
+
+
 def main():
     ap = argparse.ArgumentParser()
-    ap.add_argument("--src", required=True)
+    ap.add_argument("--src", default="")
     ap.add_argument("--only", default="")
     ap.add_argument("--dry", action="store_true")
+    ## yeni karakter kipi: --yeni "<tek png>" --anahtar pembe (frames/portre adi anahtardan)
+    ap.add_argument("--yeni", default="")
+    ap.add_argument("--anahtar", default="")
     args = ap.parse_args()
+    if args.yeni:
+        if not args.anahtar:
+            raise SystemExit("--yeni icin --anahtar gerekli")
+        import_new_char(args.yeni, args.anahtar, f"{args.anahtar}_frames.tres", f"{args.anahtar}_portrait.png")
+        return
+    if not args.src:
+        raise SystemExit("--src gerekli")
     only = [s for s in args.only.split(",") if s]
     for entry in sorted(os.listdir(args.src)):
         p = os.path.join(args.src, entry)

@@ -1,7 +1,18 @@
-## OTOMATİK ÜRETİLDİ - elle düzenleme: tools/gen_melek_bond_fx.py (Melek sanatı değişirse yeniden çalıştır).
-## Melek sayfa adı (assets/characters/melek/sheets/<ad>.png) -> 48x48 bölge konumu -> halenin en sol ve en sağ ALTIN
-## pikselinin merkezi (kare pikseli, sol üst 0,0). Melek Q/E bağı (melek_bond_fx.gd) haleden buradan çıkar; halesiz kareler yok.
 const POINTS := {
+	"bond": {
+		Vector2i(0, 0): [Vector2(20.5, 5.5), Vector2(27.5, 5.5)],
+		Vector2i(0, 48): [Vector2(20.5, 6.5), Vector2(27.5, 6.5)],
+		Vector2i(0, 96): [Vector2(20.5, 6.5), Vector2(27.5, 6.5)],
+		Vector2i(0, 144): [Vector2(20.5, 4.5), Vector2(27.5, 4.5)],
+		Vector2i(48, 0): [Vector2(20.5, 4.5), Vector2(27.5, 4.5)],
+		Vector2i(48, 48): [Vector2(20.5, 4.5), Vector2(27.5, 4.5)],
+		Vector2i(48, 96): [Vector2(20.5, 4.5), Vector2(27.5, 4.5)],
+		Vector2i(48, 144): [Vector2(20.5, 4.5), Vector2(27.5, 4.5)],
+		Vector2i(96, 0): [Vector2(20.5, 4.5), Vector2(27.5, 4.5)],
+		Vector2i(96, 48): [Vector2(20.5, 4.5), Vector2(27.5, 4.5)],
+		Vector2i(96, 96): [Vector2(20.5, 4.5), Vector2(27.5, 4.5)],
+		Vector2i(96, 144): [Vector2(20.5, 4.5), Vector2(27.5, 4.5)],
+	},
 	"chop": {
 		Vector2i(0, 0): [Vector2(20.5, 4.5), Vector2(27.5, 4.5)],
 		Vector2i(0, 48): [Vector2(20.5, 4.5), Vector2(27.5, 4.5)],

@@ -1,23 +1,6 @@
 extends NpcActor
 class_name BabaanneNpc
 
-## BABAANNE (kullanıcı isteği 2026-10-19, madde 310): cozy evde (house_interior.gd iç mekanı) yaşayan sıcakkanlı büyükanne.
-##  - GÜNLÜK PROGRAM (atmosferin EŞİTLENEN gün saati + GameManager.game_time'dan gün numarası -> her istemcide aynı iş):
-##    sabah/öğle/akşam KAZANI KARIŞTIRIR (ara sıra çorbanın tadına bakar), RAFLARI/DOLAPLARI/MASAYI SİLER, okuma koltuğunda
-##    OTURUP KİTAP OKUR, ŞÖMİNE ÖNÜNDEKİ KOLTUKTA oturur (bazen okur), geceleri BAZEN (3 gecenin 2'si) sol yatak odasındaki
-##    çift kişilik yatakta UYUR (yatağın kendi yorgan pikselleri üstüne çizilir).
-##  - OYUNCU GİRİNCE: el sallar, selam verir; canı eksikse (ve o oyuncu için bekleme dolduysa) yanına gidip bir kâse çorba verir
-##    (FEED_HEAL_PERCENT, yalnız o oyuncunun KENDİ istemcisinde heal - can zaten istemci yetkili, bkz. food_drop.gd).
-##  - KONUŞMA: house_interior.gd yakındaki oyuncuya "Babaanneyle konuş" ipucunu gösterir, etkileşim tuşu talk() çağırır (bağlama göre
-##    sıcak cümleler + el sallama/gülme/düşünme/omuz silkme). Çıkış kapısına dönen oyuncuyu uğurlar. Uyurken uykulu cevap verir.
-##  - SAVAŞ (madde 313): dışarıda savaş olduğunu bilir (selam/sohbet/uğurlama replikleri savaşa göre); açılışta deprem olunca endişelenir,
-##    pencereye gidip "adaya canavarlar saldırıyor" der (house_intro.gd evresini okur); ev saldırı altındayken (house_siege.gd) işi
-##    bırakıp endişelenir (korku balonu, "duvarlara vuruyorlar"); kazanı DİBİNDE karıştırır, arada tezgahta sebze doğrar.
-##  - EV YIKILINCA dışarı çıkar (go_outside): savaşamaz, can 100 (HouseSiege'te, host yetkili), yaratıklar ona da saldırır
-##    (GameManager.babaanne_target); ölürse kalıcı (bir daha görünmez). Ev onarılınca (yaşıyorsa) eve döner (come_home).
-## Tamamen YEREL/kozmetik (NpcActor kuralı, ağ yok): davranış eşitlenen saatten ve oyuncu konumlarından türetilir.
-## Eşya noktaları SABİT DEĞİL: pişmiş iç mekanın karolarından bulunur (kazan, yatak, koltuklar, kitaplık, raflar, masa) - ev Tiled'da
-## (harita/cozy_ev.tmx) düzenlenirse büyükanne yeni yerlerini bulur. Ofsetler eşya BLOĞUNUN sol üst köşesine göre (oyun ölçeğinde ölçüldü).
 
 const FRAMES: SpriteFrames = preload("res://assets/npc/babaanne/babaanne_frames.tres")
 const AtmosphereMath := preload("res://scripts/atmosphere_math.gd")
@@ -25,121 +8,88 @@ const FearEmoteScript := preload("res://scripts/fear_emote.gd")
 const EnemyQueryScript := preload("res://scripts/enemy_world/enemy_query.gd")
 const AVCI_TEX: Texture2D = preload("res://harita/Ev içi/Avci_esyalari.png")
 const BED_TEX: Texture2D = preload("res://harita/Ev içi/House_interior.png")
-const BOWL_REGION := Rect2(19 * 16, 4 * 16, 16, 16) ## Avci_esyalari: dolu kâse
-## Çift kişilik yatağın (House_interior 6,0 3x4) kıvrım + yorgan + ayakucu satırları: uyurken büyükannenin ÜSTÜNE çizilir.
+const BOWL_REGION := Rect2(19 * 16, 4 * 16, 16, 16)
 const BLANKET_REGION := Rect2(6 * 16, 35, 48, 29)
 const BLANKET_OFFSET := Vector2(0.0, 35.0)
 
-## DENGE (BALANCE_REV): çorba = azami canın %30'u (yemek kademesi 3 ile 4 arası), oyuncu başına 4 dk'da bir.
 const FEED_HEAL_PERCENT := 0.30
 const FEED_COOLDOWN := 240.0
-## Canı bu oranın altındaysa çorba getirir (tam canlıya getirmez - oyun evde başlar, herkes tam canla doğar).
 const FEED_BELOW := 0.9
 
-const INSIDE_RADIUS := 3000.0 ## iç mekan haritadan 20000 birim uzakta (house_interior.gd INTERIOR_OFFSET)
-const TALK_RADIUS := 36.0 ## gövde merkezleri arası (dünya px)
+const INSIDE_RADIUS := 3000.0
+const TALK_RADIUS := 36.0
 const FEED_REACH := 22.0
-## ÇORBA ARAMASI (2026-10-19, kullanıcı: "hiç yemek vermiyor"): eskiden yalnız GİRİŞ anındaki selamdan sonra bakıyordu (o an uyuyor /
-## meşgul / canı dolu / bekleme dolmamışsa o ziyarette bir daha getirmiyordu) ve 9 sn'de vazgeçiyordu (yürüyüş 46 px/sn, mutfaktan kapıya
-## ~400 px yol + yürüyen hedef). Artık içerideyken FEED_SCAN sn'de bir canı eksik + beklemesi dolmuş oyuncuyu arar (en düşük canlıyı),
-## FEED_GIVE_UP'ta vazgeçerse o oyuncuyu FEED_RETRY sn sonra yeniden dener. Yürüyüş hızı aynı (yürüme klibi hızlanmıyor, ayak kayardı).
 const FEED_GIVE_UP := 16.0
 const FEED_SCAN := 2.0
 const FEED_RETRY := 15.0
 const DOOR_ARM_DISTANCE := 100.0
 const DOOR_NEAR_DISTANCE := 60.0
 const FAREWELL_COOLDOWN := 6.0
-## KONUŞMA SIKLIĞI (2026-10-19, kullanıcı: "çok fazla konuşuyor"): kendiliğinden söylenenler (iş mırıltısı, kuşatma endişesi, uyku,
-## veda, dışarıda sakin söz, soluklanma) arasında en az CHAT_GAP sn (_chat). Her zaman konuşur: oyuncunun konuşturması (talk), çorba,
-## açılış senaryosu (deprem/pencere), ölüm, dışarıda kovalanırken imdat; selam yalnız oyuncu GREET_COOLDOWN'dan beri selamlanmadıysa.
 const CHAT_GAP := 30.0
-const GREET_COOLDOWN := 120.0 ## aynı oyuncu bu sürede yine girer/çıkarsa selam / veda yok (çorba araması sürer)
-const HURT_GAP := 6.0 ## dışarıda vurulunca "ah!" en az bu aralıkla
+const GREET_COOLDOWN := 120.0
+const HURT_GAP := 6.0
 const GREET_TIME := 1.6
-## ORTAK SELAM / VEDA (madde 328, kullanıcı: "büyükanne her karakteri için 1 cümle kuruyor, cümleler ortak olmalıydı"): aynı anda içeri giren (ya da
-## selamdan GREET_GROUP_WINDOW sn içinde giren) herkes TEK cümleyle karşılanır; birden çok kişiye hitap eden cümle *_GROUP havuzundan. Veda da aynı:
-## kapıya yakın herkes için tek cümle, hepsi vedalaşılmış sayılır.
 const GREET_GROUP_WINDOW := 8.0
 const EMOTE_TIME := 1.8
-const SLOW_SPEED := 24.0 ## koltuğa/yatağa son birkaç piksellik kayış
+const SLOW_SPEED := 24.0
 
-## Gün saati (AtmosphereMath döngü birimi 0..600; 600 birim = 900 gerçek sn) -> iş. Gece: 390..540.
-## WORRY / WINDOW programda yok: açılış evresi ve ev kuşatması current_activity()'de öne geçer (madde 313).
 enum Act { COOK, WIPE, READ, FIRE_SIT, FIRE_READ, SLEEP, WORRY, WINDOW }
-## Açılış geri sayımında: ilk WINDOW_AT sn deprem endişesi, sonra pencereye gidip bakar, WINDOW_END'de normal işine döner.
 const WINDOW_AT := 3.0
-const WINDOW_END := 13.0 ## geri sayım 30 -> 15 sn oldu (2026-11-07), pencere sonu da 16 -> 13
-const WINDOW_SAY_1 := 2.0 ## pencereye varınca bu kadar bakıp "canavarlar" der
-const WINDOW_SAY_2 := 6.0 ## sonra dönüp oyunculara seslenir
-## Kuşatmada iş başında kalır (kullanıcı: "genelde meşgul olmalı ev işleriyle ama çoğu zaman konuşup düşünüyor"): saldırı altındayken
-## WORRY_EVERY_MIN..MAX sn'de bir WORRY_FOR sn endişelenip tek söz söyler, sonra işine döner. İlk endişe saldırıdan WORRY_FIRST sn sonra.
+const WINDOW_END := 13.0
+const WINDOW_SAY_1 := 2.0
+const WINDOW_SAY_2 := 6.0
 const WORRY_FIRST := 3.0
 const WORRY_EVERY_MIN := 18.0
 const WORRY_EVERY_MAX := 30.0
 const WORRY_FOR := 4.0
-const OUT_SCARED_RADIUS := 150.0 ## dışarıdayken bu yakında yaratık varsa imdat ister
-## KAÇIŞ (kullanıcı: "ev yıkılırsa büyükanne yaratıklardan yürüyerek kaçmaya çalışacak"): host'ta FLEE_RADIUS içindeki yaratıklardan
-## uzaklaşan, en yakın canlı oyuncuya doğru çekilen (koruma) FLEE_STEP'lik adımlar; duvar/su/bina olan adım döndürülerek denenir.
-## Yaratıklardan yavaş: kaçmaya ÇALIŞIR, yaratıklar yetişip vurabilir. Sakinleşince (CALM_RETURN sn) evinin önüne döner. Konum host'tan eşitlenir
-## (HouseSiege granny_net_pos) - her istemcide yaratıklar biraz farklı yerde olduğundan yerel kaçış her ekranda başka yere giderdi.
+const OUT_SCARED_RADIUS := 150.0
 const FLEE_RADIUS := 220.0
 const FLEE_STEP := 40.0
-const FLEE_SPEED := 40.0 ## yaşlı yürüyüşü: en yavaş yaratık (1. kademe slime, takipte ~40-45 px/sn) bile yavaşça yetişir (MP denetimiyle ölçüldü; 54 hep kaçıyordu)
+const FLEE_SPEED := 40.0
 const FLEE_REPLAN := 0.35
 const CALM_RETURN := 4.0
 const PLAYER_PULL := 0.55
 const PLAYER_PULL_RANGE := 700.0
 const NET_SNAP := 96.0
-## Nefes: FLEE_BURST sn kaçınca FLEE_REST sn soluklanır (durur, el sallar) - yaratıklar yakına gelince hızını tutturup arkasında kalıyordu
-## (MP denetimi: 38-41 px arkada, hiç vuruş yok); soluklanırken yetişip vurabilirler ("yaratıklar ona da saldırabilir").
 const FLEE_BURST := 3.5
 const FLEE_REST := 1.5
 const HOME_TIMEOUT := 12.0
 const DEATH_FADE_AFTER := 7.0
-const OUT_EMOTE_RAISE := -18.0 ## dışarıda can çubuğu varken korku balonu onun üstünde
+const OUT_EMOTE_RAISE := -18.0
 const DAY_SECONDS := 900.0
 
-## Eşya bloğu bulma: doku dosyası + bloğun içinde KESİN dolu bir karo (atlas) + o karonun bloktaki yeri.
 const ANCHORS: Dictionary = {
 	"kazan": {"tex": "Kazan_ocak.png", "atlas": Vector2i(0, 1), "rel": Vector2i(0, 1)},
 	"yatak": {"tex": "House_interior.png", "atlas": Vector2i(7, 1), "rel": Vector2i(1, 1)},
 	"kitaplik": {"tex": "Interior.png", "atlas": Vector2i(11, 7), "rel": Vector2i(0, 1)},
 	"tabak_rafi": {"tex": "Avci_esyalari.png", "atlas": Vector2i(16, 1), "rel": Vector2i(0, 1)},
 	"yemek_masasi": {"tex": "Interior.png", "atlas": Vector2i(10, 10), "rel": Vector2i(2, 1)},
-	"tezgah": {"tex": "House_interior.png", "atlas": Vector2i(3, 8), "rel": Vector2i(0, 1)}, ## tezgah (lahana/ekmek/bıçak, 3x2): solunda durup sağa dönük doğrar (madde 313)
+	"tezgah": {"tex": "House_interior.png", "atlas": Vector2i(3, 8), "rel": Vector2i(0, 1)},
 }
-## Koltuk (Interior 1,10 2x3, SOLA bakar): aynalı yerleşimde bloğun sol karosu atlas (2,10) + çevirme.
 const SOFA_TEX := "Interior.png"
 const SOFA_ATLAS := Vector2i(1, 11)
 const SOFA_ATLAS_FLIP := Vector2i(2, 11)
+const STOOLS: Array = [["Col_esya.png", Vector2i(0, 0)], ["Avci_esyalari.png", Vector2i(19, 12)]]
+const STOOL_FEET := Vector2(8.0, 14.0)
 
-## Blok sol üstüne göre ayak noktaları (dünya px; gerçek oyun ölçeğinde evin üstünde ölçüldü - tools/proto, madde 310).
-## Kazan / tezgah (madde 313, kullanıcı: "uzaktan yapmaya çalışıyor" + "water animasyonu ... arkası bize dönük, tezgahın ve kazanın
-## aşağısında durmalı, yanlarında değil"): ikisinin de ÖNÜNDE (aşağısında) yukarı dönük durur, water_up döngüsü (gerçek çizicide ölçüldü).
-const STIR_FEET := Vector2(16.0, 42.0) ## kazanın önü, yukarı dönük - taş ocağın ön yarısında, başı tencerenin önünde ("hala çok uzak": 50 -> 46 -> 42; 38 kazanın içine giriyordu)
-const CHOP_FEET := Vector2(22.0, 30.0) ## tezgahın (kesme tahtası) önü, yukarı dönük (34 -> 30)
-## Poz -> klip: kazan başında ve tezgahta water döngüsü (boya kareleri "doğal değil" - kullanıcı).
+const STIR_FEET := Vector2(16.0, 42.0)
+const CHOP_FEET := Vector2(22.0, 30.0)
 const POSE_CLIP: Dictionary = {"stir": "water", "chop": "water"}
-const SLEEP_FEET := Vector2(26.0, 60.0) ## baş sol yastıkta
-const BED_FOOT := Vector2(24.0, 70.0) ## yatağın ayak ucu (yatmadan önce varılan yer)
-const SEAT_LEFT := Vector2(13.0, 43.0) ## sola bakan koltuk
-const SEAT_RIGHT := Vector2(19.0, 43.0) ## sağa bakan (aynalı) koltuk
-## Silinecek eşyalar: [anahtar, sol taraf ayak, sağ taraf ayak] (sol tarafta durup SAĞA, sağda durup SOLA bakarak siler).
+const SLEEP_FEET := Vector2(26.0, 60.0)
+const BED_FOOT := Vector2(24.0, 70.0)
+const SEAT_LEFT := Vector2(13.0, 43.0)
+const SEAT_RIGHT := Vector2(19.0, 43.0)
 const WIPE_SIDES: Dictionary = {
 	"kitaplik": [Vector2(-3.0, 44.0), Vector2(35.0, 44.0)],
 	"tabak_rafi": [Vector2(-4.0, 50.0), Vector2(38.0, 50.0)],
 	"yemek_masasi": [Vector2(-4.0, 40.0), Vector2(78.0, 40.0)],
 }
 
-## REPLİKLER (madde 313, kullanıcı: "daha fazla konuşma varyasyonu ... türk kültürüne çok yakın duruyor, aman allahım yerine aman tanrım,
-## evrensel olmalı"): her bağlamda çok sayıda cümle, kültüre özgü ifade yok (hitap: tatlım / canım / çocuğum; yemek: sebze çorbası, ekmek,
-## turta). Barış havuzları açılışta ve testlerde; *_WAR havuzları canavarlar adaya saldırdıktan sonra (at_war()).
 const GREETINGS: Array[String] = [
 	"Hoş geldin tatlım!", "Ah, sonunda geldin canım!", "Gel bakayım, üşüdün mü?", "Ellerin buz gibi, gel ateşin başına!",
 	"Neredeydin? Merak ettim!", "Kapıyı ört de içerisi ısınsın.", "Çizmelerini sil, yeni temizledim!",
 	"Tam zamanında geldin, çorba kaynıyor.", "Yüzünü görmek içimi ısıttı.", "Gel otur, yorgun görünüyorsun.",
 ]
-## Birden çok kişiye tek cümle (çoğul hitap).
 const GREETINGS_GROUP: Array[String] = [
 	"Hoş geldiniz çocuklar!", "Ah, hepiniz geldiniz, ne güzel!", "Gelin bakalım, üşüdünüz mü?", "Ellerinizi ısıtın, ateşin başına gelin!",
 	"Neredeydiniz? Hepiniz için merak ettim!", "Kapıyı örtün de içerisi ısınsın.", "Çizmelerinizi silin, yeni temizledim!",
@@ -170,7 +120,6 @@ const TALK_NIGHT: Array[String] = [
 	"Gece dışarısı tehlikeli, şöminenin yanında otur.", "Yaratıklar gece azar, dikkat et canım.",
 	"Yıldızlar ne güzel bu gece, ama sen yine de içeride kal.",
 ]
-## Duygulu cümleler: [cümle, klip]
 const TALK_EMOTE: Array = [
 	["Hı hı hı! Sen de amma şakacısın!", "laugh"], ["Hmm... bir şey unuttum ama neydi?", "think"],
 	["Ben ne bileyim tatlım, ben yaşlı bir kadınım.", "shrug"], ["Seni görmek ne güzel!", "wave"],
@@ -197,7 +146,6 @@ const WIPE_MUTTER: Array[String] = ["Şu tozlar da hiç bitmez!", "Her yer pır�
 const READ_MUTTER: Array[String] = ["Ne güzel kitap bu...", "Hmm, bu kısmı okumuştum galiba.", "Ah, sonunda kavuştular!",
 	"Gözlüğümü silmem lazım..."]
 
-## SAVAŞ: canavarlar adaya saldırdıktan sonra (GameManager.invasion_pending false).
 const GREETINGS_WAR: Array[String] = [
 	"Şükürler olsun, sağsın!", "Geldin mi canım? Dışarısı savaş alanı...", "Çabuk içeri, kapıyı ört! Canavarlar çok yakın.",
 	"Yüzün gözün toz içinde! Kaç canavar devirdin?", "Seni bekliyordum, yüreğim ağzımdaydı!", "Yaralandın mı? Göster bakayım!",
@@ -244,7 +192,6 @@ const COOK_MUTTER_WAR: Array[String] = [
 	"Savaşanlara sıcak çorba lazım...", "Elim titriyor ama çorba yanmasın.", "Kepçeyi sıkı tut, korkma!",
 	"Kazan dolu olsun, kim gelirse doysun.", "Aç kalan kahraman olmaz...",
 ]
-## Ev saldırı altındayken + açılış depremi.
 const WORRY_LINES: Array[String] = [
 	"Duyuyor musun? Duvarlara vuruyorlar!", "Bu ev çok dayanmaz, çık savaş!", "Aman tavan! Tavan çöküyor!",
 	"Canavarlar kapıya dayandı!", "Burada saklanarak kurtulamayız tatlım!", "Duvarlar çatlıyor, aman Tanrım!",
@@ -282,14 +229,12 @@ var _tile: Vector2 = Vector2(16.0, 16.0)
 var _door_local: Vector2 = Vector2.ZERO
 var _home_cell: Vector2i = Vector2i.ZERO
 
-## Bulunan noktalar (iç mekan yereli)
 var stir_spot: Dictionary = {}
 var bed_origin: Vector2 = Vector2.INF
-var seats: Array[Dictionary] = [] ## {"feet", "face", "approach", "kind": "fire"/"read"}
-var wipe_spots: Array[Dictionary] = [] ## {"feet", "face"}
+var seats: Array[Dictionary] = []
+var wipe_spots: Array[Dictionary] = []
 
-## Etkinlik içi durum
-var _phase: String = "" ## "walk" / "slide" / "pose" / "stand"
+var _phase: String = ""
 var _target: Dictionary = {}
 var _timer: float = 0.0
 var _sub_timer: float = 0.0
@@ -298,32 +243,30 @@ var _mutter_cd: float = 8.0
 var _sleeping: bool = false
 var _blanket: Sprite2D = null
 
-## Sosyal
-var _inside_ids: Dictionary = {} ## örnek kimliği -> true
-var _fed_at: Dictionary = {} ## örnek kimliği -> GameManager.game_time (son çorba)
+var _inside_ids: Dictionary = {}
+var _fed_at: Dictionary = {}
 var _greet_queue: Array[Node2D] = []
 var _social_target: Node2D = null
 var _social_timer: float = 0.0
 var _door_armed: Dictionary = {}
 var _farewell_cd: float = 0.0
-var _greeted_at: Dictionary = {} ## örnek kimliği -> GameManager.game_time (son selam / veda)
-var _last_greet_at: float = -INF ## son ortak selamın zamanı (game_time), bkz. GREET_GROUP_WINDOW
-var _feed_retry_at: Dictionary = {} ## örnek kimliği -> çorbayı götüremeyince yeniden deneme zamanı (game_time)
+var _greeted_at: Dictionary = {}
+var _last_greet_at: float = -INF
+var _feed_retry_at: Dictionary = {}
 var _feed_scan_t: float = 0.0
 var _since_said: float = INF
-var said_count: int = 0 ## testler: söylenen söz sayısı
-var last_said: String = "" ## testler: son söylenen cümle
+var said_count: int = 0
+var last_said: String = ""
 var _talk_i: int = 0
-var _clock_override: float = -1.0 ## testler: gün saati (döngü birimi)
+var _clock_override: float = -1.0
 var _day_override: int = -1
 
-## Savaş / ev (madde 313)
-var house: Node = null ## HouseInterior (get_siege / get_intro / window_spot / exterior_* için)
+var house: Node = null
 var chop_spot: Dictionary = {}
-var window_feet: Vector2 = Vector2.INF ## pencerenin önü (iç mekan yereli), house_interior verir
+var window_feet: Vector2 = Vector2.INF
 var outside: bool = false
 var is_dead: bool = false
-var _out_home: Vector2 = Vector2.ZERO ## dışarıda durduğu yer (ebeveyn yereli)
+var _out_home: Vector2 = Vector2.ZERO
 var _going_home: bool = false
 var _out_check: float = 0.0
 var _scared: bool = false
@@ -332,7 +275,7 @@ var _death_t: float = -1.0
 var _hp_bar: Node2D = null
 var _window_said: int = 0
 var _calm_t: float = 0.0
-var _siege_worry_t: float = 0.0 ## kuşatmada süren endişe anının kalanı
+var _siege_worry_t: float = 0.0
 var _siege_next_worry: float = WORRY_FIRST
 var _burst_t: float = 0.0
 var _rest_t: float = 0.0
@@ -340,8 +283,6 @@ var _home_t: float = 0.0
 var _window_t: float = 0.0
 
 
-## house_interior.gd çağırır. interior: pişmiş iç mekan kökü (ebeveyn); walkable: zemin - çarpışma - çıkış kapısı hücreleri;
-## home_feet: oyuncunun doğduğu nokta (açık zeminin tohumu); door_local: çıkış kapısının ortası.
 func configure(interior: Node2D, walkable: Dictionary, tile: Vector2, home_feet: Vector2, door_local: Vector2) -> void:
 	setup(FRAMES)
 	name = "BabaanneNpc"
@@ -370,28 +311,24 @@ func configure(interior: Node2D, walkable: Dictionary, tile: Vector2, home_feet:
 	_switch_activity(current_activity(), true)
 
 
-# ------------------------------------------------------------------ program
-
-## Gün saati -> iş (statik: testler ve her istemci aynı sonucu verir).
 static func activity_at(t: float, day: int) -> int:
 	t = fposmod(t, 600.0)
 	if t >= 540.0 or t < 40.0:
-		return Act.COOK ## kahvaltı
+		return Act.COOK
 	if t < 100.0:
 		return Act.WIPE
 	if t < 170.0:
 		return Act.READ
 	if t < 230.0:
-		return Act.COOK ## öğle
+		return Act.COOK
 	if t < 290.0:
 		return Act.FIRE_SIT if day % 2 == 0 else Act.WIPE
 	if t < 330.0:
 		return Act.READ
 	if t < 390.0:
-		return Act.COOK ## akşam yemeği
+		return Act.COOK
 	if t < 450.0:
 		return Act.FIRE_READ if day % 2 == 1 else Act.FIRE_SIT
-	## gece yarısı: 3 gecenin 2'sinde uyur ("geceleri bazen uyuyacak"), birinde şöminenin başında okur
 	return Act.FIRE_READ if day % 3 == 2 else Act.SLEEP
 
 
@@ -410,13 +347,12 @@ func day_index() -> int:
 	return int(floor(GameManager.game_time / DAY_SECONDS))
 
 
-## Açılış evresi (deprem -> pencere) ve ev kuşatması programın önüne geçer (madde 313).
 func current_activity() -> int:
 	var intro: Node = _intro()
 	if intro != null and bool(intro.call("is_active")):
 		var e: float = float(intro.call("countdown_elapsed"))
 		if e < 0.0:
-			return Act.COOK ## huzur: mutfakta çorba
+			return Act.COOK
 		if e < WINDOW_AT:
 			return Act.WORRY
 		if e < WINDOW_END and window_feet.is_finite():
@@ -427,7 +363,6 @@ func current_activity() -> int:
 	return activity_at(clock(), day_index())
 
 
-## Kuşatma endişe anları (yerel saat): saldırı sürdükçe ara ara kısa endişe, gerisi iş.
 func _tick_siege_worry(delta: float) -> void:
 	var siege: HouseSiege = _siege()
 	if siege == null or not siege.under_attack:
@@ -451,7 +386,6 @@ func _siege() -> HouseSiege:
 	return house.call("get_siege") as HouseSiege if house != null and is_instance_valid(house) and house.has_method("get_siege") else null
 
 
-## Canavarlar adaya saldırdı mı (replikler buna göre).
 func at_war() -> bool:
 	return not GameManager.invasion_pending
 
@@ -468,7 +402,6 @@ func say(text: String) -> void:
 	last_said = text
 
 
-## Kendiliğinden söz (bkz. CHAT_GAP): son sözden bu yana gap geçmediyse susar. Söylediyse true.
 func _chat(text: String, gap: float = CHAT_GAP) -> bool:
 	if _since_said < gap:
 		return false
@@ -476,7 +409,6 @@ func _chat(text: String, gap: float = CHAT_GAP) -> bool:
 	return true
 
 
-## Selam / veda: oyuncu GREET_COOLDOWN içinde selamlandıysa false; değilse zamanı yazar.
 func _greet_due(p: Node2D) -> bool:
 	var id: int = p.get_instance_id()
 	var last: Variant = _greeted_at.get(id)
@@ -486,8 +418,6 @@ func _greet_due(p: Node2D) -> bool:
 	return true
 
 
-# ------------------------------------------------------------------ eşya noktaları
-
 func _find_spots() -> void:
 	stir_spot = {}
 	bed_origin = Vector2.INF
@@ -495,8 +425,9 @@ func _find_spots() -> void:
 	wipe_spots.clear()
 	if _interior == null:
 		return
-	var found: Dictionary = {} ## anahtar -> Array[Vector2] blok sol üstleri
-	var sofas: Array = [] ## [origin, flipped]
+	var found: Dictionary = {}
+	var sofas: Array = []
+	var stools: Array = []
 	for child: Node in _interior.get_children():
 		var layer := child as TileMapLayer
 		if layer == null or layer.tile_set == null:
@@ -518,12 +449,13 @@ func _find_spots() -> void:
 				sofas.append([layer.position + Vector2(c - Vector2i(0, 1)) * _tile, false])
 			elif tex_name == SOFA_TEX and atlas == SOFA_ATLAS_FLIP and alt != 0:
 				sofas.append([layer.position + Vector2(c - Vector2i(0, 1)) * _tile, true])
+			elif STOOLS.has([tex_name, atlas]):
+				stools.append([layer.position + Vector2(c) * _tile, alt != 0])
 	if found.has("kazan"):
 		var o: Vector2 = found["kazan"][0]
 		stir_spot = {"feet": o + STIR_FEET, "face": "up"}
 	chop_spot = {}
 	if found.has("tezgah"):
-		## kazana en yakın tezgah (mutfak tezgahı)
 		var best: Vector2 = found["tezgah"][0]
 		for o: Vector2 in found["tezgah"]:
 			if not stir_spot.is_empty() and o.distance_to(stir_spot["feet"]) < best.distance_to(stir_spot["feet"]):
@@ -531,16 +463,19 @@ func _find_spots() -> void:
 		chop_spot = {"feet": best + CHOP_FEET, "face": "up"}
 	if found.has("yatak"):
 		bed_origin = found["yatak"][0]
-	## Koltuklar: en aşağıdaki (y en büyük) okuma koltuğu, diğerleri şöminenin önü.
 	sofas.sort_custom(func(a: Array, b: Array) -> bool: return (a[0] as Vector2).y < (b[0] as Vector2).y)
 	for i in sofas.size():
 		var o: Vector2 = sofas[i][0]
 		var flipped: bool = sofas[i][1]
 		var feet: Vector2 = o + (SEAT_RIGHT if flipped else SEAT_LEFT)
 		var face: String = "right" if flipped else "left"
-		var side: Vector2 = o + (Vector2(30.0, 44.0) if flipped else Vector2(0.0, 44.0)) ## koltuğun bakış yönündeki açık hücre
+		var side: Vector2 = o + (Vector2(30.0, 44.0) if flipped else Vector2(0.0, 44.0))
 		seats.append({"feet": feet, "face": face, "approach": _center_of(_nearest_in(_main_cells, cell_of(side))),
 			"kind": "read" if i == sofas.size() - 1 and sofas.size() > 2 else "fire"})
+	for st: Array in stools:
+		var o: Vector2 = st[0]
+		seats.append({"feet": o + STOOL_FEET, "face": "left" if st[1] else "right",
+			"approach": _center_of(_nearest_in(_main_cells, cell_of(o + Vector2(8.0, 24.0)))), "kind": "fire"})
 	for key: String in WIPE_SIDES:
 		if not found.has(key):
 			continue
@@ -562,8 +497,6 @@ func seat_of_kind(kind: String, prefer_flipped: bool) -> Dictionary:
 			best = s
 	return best
 
-
-# ------------------------------------------------------------------ etkinlikler
 
 func _switch_activity(act: int, snap: bool) -> void:
 	_leave_pose()
@@ -596,6 +529,8 @@ func _target_for(act: int) -> Dictionary:
 				return {"feet": w["feet"], "face": w["face"], "pose": "wipe"}
 		Act.READ:
 			var s: Dictionary = seat_of_kind("read", false)
+			if s.is_empty():
+				s = seat_of_kind("fire", false)
 			if not s.is_empty():
 				return {"feet": s["feet"], "face": s["face"], "approach": s["approach"], "pose": "sitread"}
 		Act.FIRE_SIT, Act.FIRE_READ:
@@ -608,7 +543,6 @@ func _target_for(act: int) -> Dictionary:
 				return {"feet": bed_origin + SLEEP_FEET, "face": "down",
 					"approach": _center_of(_nearest_in(_main_cells, cell_of(bed_origin + BED_FOOT))), "pose": "sleep"}
 		Act.WORRY:
-			## olduğu yerde (oturuyor/yatıyorsa kalkıp en yakın açık zeminde) işi bırakır
 			var here: Vector2 = feet()
 			if not _main_cells.has(cell_of(here)):
 				here = _center_of(_nearest_in(_main_cells, cell_of(here)))
@@ -627,7 +561,7 @@ func _on_arrived() -> void:
 					_phase = "slide"
 					walk_path(PackedVector2Array([_target["feet"]]), SLOW_SPEED)
 					if _target["pose"] == "sleep":
-						sprite.modulate.a = 0.0 ## yorgana girerken ayakta görünmesin
+						sprite.modulate.a = 0.0
 					return
 				_start_pose()
 			elif _phase == "slide":
@@ -647,22 +581,21 @@ func _start_pose() -> void:
 	var face: String = _target["face"]
 	match pose:
 		"seated", "sitread":
-			lock_clip("sit", face) ## ayaktan oturmaya geçiş, sonra poz (_tick_pose)
+			lock_clip("sit", face)
 			_sub_timer = 0.65
 		"sleep":
 			_sleeping = true
 			lock_clip("sleep", "down")
 			_blanket.visible = true
-			## yatağın içinde yatıyor: derinlik ön kopyası (yatak = "ekstra") onu ve yorganı örtmesin (madde 313)
 			remove_from_group(NpcActor.GROUP)
 			_mutter_cd = randf_range(4.0, 8.0)
 		"worry":
 			lock_clip("think", face)
 			_sub_timer = randf_range(2.0, 3.0)
-			_mutter_cd = 0.0 ## hemen bir şey söyler
+			_mutter_cd = 0.0
 			_emote_cd = 0.0
 		"window":
-			lock_clip("", "up") ## pencereden dışarı bakar
+			lock_clip("", "up")
 			_window_t = 0.0
 			_window_said = 0
 		_:
@@ -682,7 +615,6 @@ func _leave_pose() -> void:
 	unlock_clip()
 
 
-## Aynı iş içinde kısa kayış (kazan <-> tezgah): yürüme klibiyle yavaşça, varınca poz.
 func _go_to(t: Dictionary) -> void:
 	_target = t
 	unlock_clip()
@@ -716,7 +648,6 @@ func _tick_pose(delta: float, inside: bool) -> void:
 				lock_clip(pose, face)
 				_sub_timer = randf_range(12.0, 20.0)
 			elif pose == "sitread" and _sub_timer <= 0.0:
-				## sayfa arası kısa mola: kitabı indirip bakar
 				lock_clip("seated" if current_clip().begins_with("sitread_") else "sitread", face)
 				_sub_timer = randf_range(3.0, 5.0) if current_clip().begins_with("seated_") else randf_range(12.0, 20.0)
 			if inside and _mutter_cd <= 0.0 and pose == "sitread":
@@ -725,11 +656,10 @@ func _tick_pose(delta: float, inside: bool) -> void:
 		"stir":
 			if _sub_timer <= 0.0:
 				if current_clip().begins_with("water_"):
-					## karıştırdıktan sonra: ya tadına bakar ya da tezgaha geçip sebze doğrar (madde 313)
 					if not chop_spot.is_empty() and randf() < 0.5:
 						_go_to({"feet": chop_spot["feet"], "face": "up", "pose": "chop"})
 						return
-					lock_clip("eat", face) ## çorbanın tadına bakar
+					lock_clip("eat", face)
 					_sub_timer = 2.2
 				else:
 					lock_clip(POSE_CLIP["stir"], face)
@@ -739,11 +669,10 @@ func _tick_pose(delta: float, inside: bool) -> void:
 				_mutter_cd = randf_range(60.0, 120.0)
 		"chop":
 			if _sub_timer <= 0.0 and activity == Act.COOK and not stir_spot.is_empty():
-				_go_to({"feet": stir_spot["feet"], "face": "up", "pose": "stir"}) ## doğradığını kazana atar
+				_go_to({"feet": stir_spot["feet"], "face": "up", "pose": "stir"})
 				return
 		"worry":
 			if _sub_timer <= 0.0:
-				## düşünür -> sağa sola bakınır -> omuz silker (kaygı döngüsü)
 				var c: String = current_clip()
 				if c.begins_with("think_"):
 					lock_clip("", ["left", "right", "up"][randi() % 3])
@@ -762,27 +691,27 @@ func _tick_pose(delta: float, inside: bool) -> void:
 				var intro: Node = _intro()
 				var quake: bool = intro != null and bool(intro.call("is_active"))
 				if quake and _window_said == 0:
-					say(QUAKE_LINES[randi() % QUAKE_LINES.size()]) ## açılış senaryosu: her zaman
+					say(QUAKE_LINES[randi() % QUAKE_LINES.size()])
 					_window_said = 1
 				else:
 					_chat(WORRY_LINES[randi() % WORRY_LINES.size()])
 				_mutter_cd = randf_range(5.0, 8.0)
 		"window":
-			_window_t += delta ## pencerede geçen süre
+			_window_t += delta
 			if _window_said == 0 and _window_t >= WINDOW_SAY_1:
 				_window_said = 1
 				say(WINDOW_SPOT_LINES[randi() % WINDOW_SPOT_LINES.size()])
 				FearEmoteScript.show_on(self, FearEmoteScript.KIND_ALERT, 2.2)
 			elif _window_said == 1 and _window_t >= WINDOW_SAY_2:
 				_window_said = 2
-				lock_clip("wave", "down") ## oyunculara döner: "çıkın savaşın"
+				lock_clip("wave", "down")
 				say(WINDOW_URGE_LINES[randi() % WINDOW_URGE_LINES.size()])
 			elif _window_said == 2 and _window_t >= WINDOW_SAY_2 + 1.6:
 				_window_said = 3
 				lock_clip("", "down")
 		"wipe":
 			if _sub_timer <= 0.0 and activity == Act.WIPE:
-				_switch_activity(Act.WIPE, false) ## sıradaki rafa geç
+				_switch_activity(Act.WIPE, false)
 				return
 			if inside and _mutter_cd <= 0.0:
 				_chat(WIPE_MUTTER[randi() % WIPE_MUTTER.size()])
@@ -792,8 +721,6 @@ func _tick_pose(delta: float, inside: bool) -> void:
 				_chat("Zzz...")
 				_mutter_cd = randf_range(30.0, 45.0)
 
-
-# ------------------------------------------------------------------ davranış
 
 func _behave(delta: float) -> void:
 	_since_said += delta
@@ -814,7 +741,6 @@ func _behave(delta: float) -> void:
 				_switch_activity(want, false)
 			_tick_pose(delta, not inside.is_empty())
 			if not _sleeping and not _greet_queue.is_empty():
-				## sıradaki herkes TEK ortak cümleyle karşılanır (madde 328)
 				var group: Array[Node2D] = []
 				for g: Node2D in _greet_queue:
 					if is_instance_valid(g) and _greet_due(g):
@@ -870,7 +796,7 @@ func _track_entries(inside: Array[Node2D]) -> void:
 			_inside_ids[id] = true
 			_door_armed[id] = false
 			if GameManager.game_time - _last_greet_at < GREET_GROUP_WINDOW:
-				_greeted_at[id] = GameManager.game_time ## az önceki ortak selam onu da kapsar: ayrı cümle yok
+				_greeted_at[id] = GameManager.game_time
 			elif not _greet_queue.has(p):
 				_greet_queue.append(p)
 	for id in _inside_ids.keys():
@@ -884,7 +810,6 @@ func _track_entries(inside: Array[Node2D]) -> void:
 	_greet_queue = keep
 
 
-## group: aynı cümleyle karşılanan herkes (ilki yüzüne dönülen); birden çoksa çoğul hitaplı havuzdan.
 func _start_greet(group: Array[Node2D]) -> void:
 	if group.is_empty() or not is_instance_valid(group[0]):
 		return
@@ -915,7 +840,6 @@ func _wants_food(p: Node2D) -> bool:
 	return feed_ready(p)
 
 
-## İçerideki, çorba isteyen (bkz. _wants_food) en düşük canlı oyuncu; yoksa null.
 func _hungry_player(inside: Array[Node2D]) -> Node2D:
 	var best: Node2D = null
 	var best_r: float = INF
@@ -955,7 +879,6 @@ func _give_food(p: Node2D) -> void:
 	_fly_bowl(p)
 
 
-## Kâse büyükannenin elinden oyuncuya uçar; varınca YALNIZ yerel oyuncunun kendi istemcisinde can verilir (uzaktakiler kendi ekranında).
 func _fly_bowl(p: Node2D) -> void:
 	var bowl := Sprite2D.new()
 	var at := AtlasTexture.new()
@@ -992,14 +915,12 @@ func _resume() -> void:
 	_switch_activity(current_activity(), false)
 
 
-## house_interior.gd: etkileşim ipucu gösterilsin mi.
 func can_talk(p: Node2D) -> bool:
 	if not is_instance_valid(p) or outside or is_dead or not _interior_visible() or mode == Mode.FEED_WALK:
 		return false
 	return (p.global_position - global_position).length() <= TALK_RADIUS
 
 
-## Etkileşim tuşu: bağlama göre bir cümle (+ ayaktaysa duygu klibi). Uyurken uykulu cevap.
 func talk(p: Node2D) -> String:
 	var line: String
 	var clip: String = ""
@@ -1051,7 +972,6 @@ func _check_farewell(inside: Array[Node2D]) -> void:
 		elif d < DOOR_NEAR_DISTANCE and _door_armed.get(id, false) and _farewell_cd <= 0.0:
 			_door_armed[id] = false
 			_farewell_cd = FAREWELL_COOLDOWN
-			## kapıya yakın herkes için TEK ortak veda (madde 328): hepsi vedalaşılmış sayılır
 			var leaving: Array[Node2D] = []
 			for q: Node2D in inside:
 				if q == p or (q.global_position - get_parent().to_global(_door_local)).length() < DOOR_ARM_DISTANCE:
@@ -1071,8 +991,6 @@ func _check_farewell(inside: Array[Node2D]) -> void:
 				face_point(_to_local_feet(p))
 			return
 
-
-# ------------------------------------------------------------------ yol bulma (BlacksmithNpc ile aynı yaklaşım)
 
 func _build_grid() -> void:
 	if _walkable.is_empty():
@@ -1141,7 +1059,6 @@ func is_open(p: Vector2) -> bool:
 	return _main_cells.has(cell_of(p))
 
 
-## Ayak noktasından hedefe; açık zemin dışındaki başlangıç/hedef (koltuk, yatak) en yakın açık hücreden düz adımla.
 func path_to(target: Vector2) -> PackedVector2Array:
 	if _grid == null:
 		return PackedVector2Array([target])
@@ -1159,8 +1076,6 @@ func path_to(target: Vector2) -> PackedVector2Array:
 		out.append(target)
 	return out
 
-
-# ------------------------------------------------------------------ yardımcılar
 
 func _interior_visible() -> bool:
 	var p: Node = get_parent()
@@ -1186,10 +1101,6 @@ func _to_local_feet(p: Node2D) -> Vector2:
 	return get_parent().to_local(p.global_position) + Vector2(0.0, FEET_OFFSET)
 
 
-# ------------------------------------------------------------------ dışarıda (ev yıkıldı, madde 313)
-
-## house_interior.gd: ev yıkıldı -> dünya düğümüne (oyuncularla aynı ebeveyn) taşınır, kapının yanında durur. Yaratıklar artık
-## onu da hedefler (GameManager.babaanne_target; host'ta vurulur -> HouseSiege.granny_damage).
 func go_outside(world_parent: Node2D, feet_world: Vector2) -> void:
 	if is_dead or outside:
 		return
@@ -1216,19 +1127,18 @@ func go_outside(world_parent: Node2D, feet_world: Vector2) -> void:
 	FearEmoteScript.show_on(self, FearEmoteScript.KIND_FACE, 3.0, 0.0, OUT_EMOTE_RAISE)
 
 
-## Ev onarıldı: kapıya yürür, içeri girer (iç mekanda kapının önünden işine döner).
 func come_home(entrance_world: Vector2) -> void:
 	if is_dead or not outside:
 		return
 	_going_home = true
 	_home_t = 0.0
-	GameManager.babaanne_target = null ## eve yönelen babaanneyi yaratıklar bırakır
+	GameManager.babaanne_target = null
 	if _hp_bar != null:
 		_hp_bar.visible = false
 	_chat(HOME_LINES[randi() % HOME_LINES.size()], HURT_GAP)
 	var pts := PackedVector2Array()
 	if feet().distance_to(_out_home) > 60.0:
-		pts.append(_out_home) ## kaçıp uzaklaştıysa önce evin önüne
+		pts.append(_out_home)
 	pts.append(get_parent().to_local(entrance_world))
 	walk_path(pts)
 
@@ -1257,12 +1167,12 @@ func _behave_outside(delta: float) -> void:
 		_follow_net(delta, siege)
 	if not is_walking():
 		if _scared and not current_clip().begins_with("wave_"):
-			lock_clip("wave", facing) ## köşeye sıkıştı / duruyor: imdat diye el sallar
+			lock_clip("wave", facing)
 		elif not _scared and current_clip().begins_with("wave_"):
 			lock_clip("", "down")
 	if _mutter_cd <= 0.0:
 		if _scared:
-			_chat(SCARED_LINES[randi() % SCARED_LINES.size()], HURT_GAP) ## kovalanırken imdat: kısa aralıkla
+			_chat(SCARED_LINES[randi() % SCARED_LINES.size()], HURT_GAP)
 		else:
 			_chat(OUTSIDE_LINES[randi() % OUTSIDE_LINES.size()])
 		_mutter_cd = randf_range(8.0, 12.0) if _scared else randf_range(30.0, 45.0)
@@ -1271,15 +1181,13 @@ func _behave_outside(delta: float) -> void:
 		_emote_cd = randf_range(5.0, 7.0)
 
 
-## Ayak noktası dünya koordinatında (dışarıdayken ebeveyn Main).
 func feet_world() -> Vector2:
 	return get_parent().to_global(feet()) if get_parent() is Node2D else feet()
 
 
-## Host: yaratıklardan uzaklaş + en yakın oyuncuya çekil; sakinleşince evin önüne dön.
 func _flee_think(delta: float) -> void:
 	if _rest_t > 0.0:
-		_rest_t -= delta ## soluklanıyor: yerinde durur (yaratıklar yetişebilir)
+		_rest_t -= delta
 		return
 	if is_walking() and _scared:
 		_burst_t += delta
@@ -1305,7 +1213,7 @@ func _flee_think(delta: float) -> void:
 			var dist: float = d.length()
 			if dist >= FLEE_RADIUS:
 				continue
-			away += (d / maxf(dist, 1.0)) * (1.2 - dist / FLEE_RADIUS) ## yakındaki daha çok iter
+			away += (d / maxf(dist, 1.0)) * (1.2 - dist / FLEE_RADIUS)
 			n += 1
 	_scared = n > 0
 	if not _scared:
@@ -1325,10 +1233,9 @@ func _flee_think(delta: float) -> void:
 	if target.is_finite():
 		walk_path(PackedVector2Array([get_parent().to_local(target)]), FLEE_SPEED)
 	else:
-		stop_walking() ## köşeye sıkıştı
+		stop_walking()
 
 
-## İstemci: host'un gönderdiği konuma yürür (uzaksa ışınlanır); korku/replikler yerel (kozmetik).
 func _follow_net(delta: float, siege: HouseSiege) -> void:
 	_out_check -= delta
 	if _out_check <= 0.0:
@@ -1346,7 +1253,6 @@ func _follow_net(delta: float, siege: HouseSiege) -> void:
 		walk_path(PackedVector2Array([target]), maxf(FLEE_SPEED, d * 3.0))
 
 
-## here'dan dir yönünde len kadar ötede duvar/su/bina olmayan nokta (yön ±30/60/90/135° döndürülerek); yoksa INF.
 static func free_step(here: Vector2, dir: Vector2, length: float) -> Vector2:
 	for deg in [0.0, 30.0, -30.0, 60.0, -60.0, 90.0, -90.0, 135.0, -135.0]:
 		var v: Vector2 = dir.rotated(deg_to_rad(deg)) * length
@@ -1386,7 +1292,6 @@ func _nearest_foe() -> Node2D:
 	return best
 
 
-## Yaratık vuruşu (enemy.gd _schedule_melee_hit / enemy_projectile.gd / yetenekler - yalnız host'ta gerçek). Can HouseSiege'te.
 func take_damage(amount: float, _source: Node = null) -> void:
 	if is_dead or not outside:
 		return
@@ -1395,7 +1300,6 @@ func take_damage(amount: float, _source: Node = null) -> void:
 		siege.granny_damage(amount)
 
 
-## Her peer: can değişti (HouseSiege.granny_hp_changed -> house_interior.gd). Düşüşte kırmızı parlama + "Ahh!", ölümde kalıcı ölüm.
 func on_hp_changed(hp: float, dead: bool) -> void:
 	_ensure_hp_bar()
 	var prev: float = float(_hp_bar.get_meta("hp", HouseSiege.GRANNY_MAX_HP))
@@ -1435,14 +1339,13 @@ func _tick_dead(delta: float) -> void:
 			set_process(false)
 
 
-## Dışarıdayken başının üstünde küçük can çubuğu (piksel kenarlı, yalnız can değişince yeniden çizilir).
 func _ensure_hp_bar() -> void:
 	if _hp_bar != null:
 		return
 	_hp_bar = Node2D.new()
 	_hp_bar.name = "BabaanneCan"
 	_hp_bar.set_script(HpBarScript)
-	_hp_bar.position = Vector2(0.0, -66.0) ## saç topuzunun üstünde
+	_hp_bar.position = Vector2(0.0, -66.0)
 	_hp_bar.z_index = 30
 	_hp_bar.z_as_relative = false
 	_hp_bar.visible = false

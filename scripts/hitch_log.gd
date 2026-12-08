@@ -1,39 +1,29 @@
 extends Node
 
-## TAKILMA (hitch) KAYDEDİCİ (2026-10-06): kullanıcı "bazen dükkana girince (ETKİLEŞİM) tüm oyun birkaç saniye donuyor, çok oyunculu odada"
-## dedi; ekransız/tek oyunculu ölçümlerde (150 yaratıkla bile) tekrar üretilemedi. Bu düğüm, bir kare THRESHOLD_MS'den uzun sürerse
-## NEDENİNİ ayırt etmeye yarayan bağlamı user://hitch_log.txt'ye yazar (Windows: %APPDATA%\Godot\app_userdata\<proje>\hitch_log.txt;
-## godot.log her açılışta döndüğü için ayrı dosya): sahne, çok oyunculu durum, yaratık sayısı, kare içinde script (process) ve fizik
-## süreleri, nesne/çizim sayıları ve son birkaç olay işareti (HitchLog.mark - ör. "shop_open", "shop_setup 94 ms").
-## Nasıl okunur: proc/phys büyükse (kare süresine yakın) takılma oyun kodunda; ikisi de küçükken kare uzunsa kare kodun DIŞINDA bekledi
-## (ekran kartı/sürücü, disk, ses, ağ). Başsız çalışmada (testler) hiç çalışmaz, kullanıcının kayıtlarını kirletmez.
 
 const THRESHOLD_MS := 300.0
-const MAX_ENTRIES := 60 ## oturum başına
+const MAX_ENTRIES := 60
 const MAX_FILE_BYTES := 300000
 const MAX_MARKS := 12
 const MARK_WINDOW_MS := 15000
 
-static var log_path: String = "user://hitch_log.txt" ## testler set_log_path ile değiştirir
-static var _marks: Array = [] ## [Time.get_ticks_msec(), metin]
+static var log_path: String = "user://hitch_log.txt"
+static var _marks: Array = []
 
 var _last_usec: int = 0
 var _entries: int = 0
 
 
-## (const preload referansı üzerinden statik değişkene atanamaz - bkz. testler.)
 static func set_log_path(path: String) -> void:
 	log_path = path
 
 
-## Olay işareti: takılma kaydına "ne zamandan beri" ile eklenir.
 static func mark(text: String) -> void:
 	_marks.append([Time.get_ticks_msec(), text])
 	while _marks.size() > MAX_MARKS:
 		_marks.pop_front()
 
 
-## SAF: bu kare uzunluğu kaydedilmeli mi?
 static func should_record(frame_ms: float, entries_so_far: int) -> bool:
 	return frame_ms >= THRESHOLD_MS and entries_so_far < MAX_ENTRIES
 
@@ -54,7 +44,6 @@ func _process(_delta: float) -> void:
 	_last_usec = now
 
 
-## Bağlam satırı (tek satır).
 func describe() -> String:
 	var tree: SceneTree = get_tree()
 	var parts: PackedStringArray = []
@@ -91,7 +80,7 @@ static func write_entry(frame_ms: float, context: String) -> void:
 		return
 	if f.get_length() > MAX_FILE_BYTES:
 		f.close()
-		f = FileAccess.open(log_path, FileAccess.WRITE) ## dosya şişmesin: baştan başla
+		f = FileAccess.open(log_path, FileAccess.WRITE)
 		if f == null:
 			return
 	else:

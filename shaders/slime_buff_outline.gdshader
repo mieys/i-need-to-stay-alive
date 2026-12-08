@@ -1,12 +1,5 @@
 shader_type canvas_item;
 
-// Minik Cadı büyüsü aktifken karakterin görünüşü (madde 523, scripts/slime_buff_fx.gd). Karakterin O ANKİ karesinin kopyası üzerinde:
-//  - silhouette = 0: SADECE dış hat - saydam texel'in 4 komşusundan biri doluysa pembe (1. halka), 2 texel uzaktaysa soluk pembe
-//    (2. halka, ışıma gibi; düz bant, dither yok). Gövde çizilmez (kopya önde dursa da örtmez). Yukarıdan aşağı kayan krem parıltı
-//    bandı 1. halkanın texel satırına oturur (piksel dili; assasin_passive_outline.gdshader ile aynı kural).
-//  - silhouette = 1: dolu silüet (büyü varış anındaki güç dalgası) - opak texel'ler düz pembe.
-// Renk/alfa düğümün modulate'iyle çarpılır (görünmezlik, çalı/Hayalet saydamlığı slime_buff_fx.gd'de kopyalanır).
-
 uniform vec4 edge_color : source_color = vec4(1.0, 0.44, 0.73, 1.0);
 uniform vec4 glow_color : source_color = vec4(1.0, 0.62, 0.84, 0.45);
 uniform vec4 shine_color : source_color = vec4(1.0, 0.96, 0.98, 1.0);

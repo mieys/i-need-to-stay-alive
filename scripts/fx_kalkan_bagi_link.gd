@@ -1,36 +1,23 @@
 extends Node2D
 
-## Ruhani Yetenek "Kalkan Bağı"nın görseli. HER İKİ oyuncunun da KENDİ üstünde duran bir kopyası vardır (kaster VE partner, bkz.
-## player.gd _ensure_kalkan_bagi_link_fx / remote_player.gd _refresh_kalkan_bagi_link_visual) - "kaster görür, diğerleri görmez"
-## hatasına düşmemek için. Kurdeleyi YALNIZ bir kopya çizer (karşılıklı bağda peer_id'si küçük olan, bkz. _partner_local_pos);
-## iki kopya da kendi göğsündeki ışığı çizer.
-## Görünüm = prototip "A Ruh Işığı" (madde 730, kullanıcı seçimi 2026-11-16, madde 734) - eski kayan 1 px hat + gezen rozet +
-## uç elmasları (assets/fx/kalkan_bagi/) silindi:
-##  - iki göğüs arasında hafif sarkan, yavaşça dalgalanan ışık kurdelesi (3 düz bant: dış/orta soluk mavi, 1 px açık çekirdek),
-##    karakterlerin ARKASINDA; bağ kurulunca 0,25 sn'de partnere uzanır
-##  - iki göğüste nefes alan küçük ışık
-##  - pulse_from(kaynak_peer): bağdan kalkan aktığında (yansıyan hasar/bedel/artış) kaynaktan hedefe 0,4 sn'de akan ışık boncuğu
-##    (kurdele boncuğun çevresinde kalınlaşır), varışta hedefin gövdesinde açılan halka + kısa kabuk parlaması.
-##    Çağıran: NetworkManager.kalkan_bagi_pulse_visual (yansımayı gönderen istemci yerelde, diğerleri RPC'yi alınca).
-## Kök ayakta, 1 yerel birim = 1 dünya birimi (bkz. spirit_fx_util.gd).
 
 const U := preload("res://scripts/spirit_fx_util.gd")
-const DOT_TEX := preload("res://assets/fx/ruhani/kb_dot.png") ## 3 kare: boncuk r 4,5 / uç r 3,5 / uç r 4,1
-const RING_TEX := preload("res://assets/fx/ruhani/ring_tall.png") ## 10 kare rx 5..14 (ry 1,25 rx)
+const DOT_TEX := preload("res://assets/fx/ruhani/kb_dot.png")
+const RING_TEX := preload("res://assets/fx/ruhani/ring_tall.png")
 const SHELL_TEX := preload("res://assets/fx/ruhani/shell_white.png")
 
-const BODY_Y := -16.0 ## ayaktan göğüs
+const BODY_Y := -16.0
 const SAG := 6.0
 const WAVE := 0.9
 const GROW := 0.25
 const BEAD_TRAVEL := 0.4
 const ARRIVE := 0.32
-const PULSE_GAP := 0.3 ## aynı yönde iki boncuk arası en az (sık yansımalar sel olmasın)
+const PULSE_GAP := 0.3
 
 var _owner_ref: Node2D = null
 var _t: float = 0.0
-var _shown_t: float = -1.0 ## kurdelenin göründüğü an (-1 = görünmüyor)
-var _beads: Array = [] ## [doğuş _t, sahipten mi (bool)]
+var _shown_t: float = -1.0
+var _beads: Array = []
 var _last_pulse: Dictionary = {true: -9.0, false: -9.0}
 var _front: Node2D = null
 
@@ -47,7 +34,7 @@ func _ready() -> void:
 
 func pulse_from(src_peer: int) -> void:
 	if _partner_local_pos().length() < 4.0:
-		return ## kurdeleyi bu kopya çizmiyor (ya da bağ görünmüyor)
+		return
 	var from_owner: bool = src_peer == _owner_peer_id()
 	if _t - float(_last_pulse[from_owner]) < PULSE_GAP:
 		return
@@ -170,8 +157,6 @@ func _find_partner(pid: int) -> Node2D:
 	return null
 
 
-## Kurdeleyi BU kopya mı çiziyor: evetse partnerin kökü (yerel = dünya birimi, ayaktan), hayırsa ZERO.
-## İki oyuncu da bağlıyken (mutual) yalnız peer_id'si küçük olan çizer - iki kat parlak kurdele olmasın.
 func _partner_local_pos() -> Vector2:
 	var pid: int = _partner_pid()
 	if pid <= 0:

@@ -1,20 +1,11 @@
 extends Node2D
 
-## Melek Q/E bağının İPİ (madde 212, "A Işık İpi"). melek_bond_fx.gd kurar; sahnenin çocuğudur (top_level, dünya koordinatı).
-## Her karede: Melek'in halesinin dosta bakan altın pikseli (halo_point) -> dostun bel halkasının yakın kenarı; taban eğrisi
-## boyunca geniş bir şerit ağı (RenderingServer üçgen dizisi, ~L/2 örnek) Melek'in SANAT PİKSELİ çözünürlüğündeki bir
-## SubViewport'a çizilir (shaders/melek_bond.gdshader ipin kendisini boyar; her parça = bir sanat pikseli -> kıymık yok), sonra
-## Sprite2D en yakın komşu ölçekle Melek'in piksel ızgarasına oturtur (ip halenin pikselinden kaymadan çıkar).
-## Neden SubViewport: şeridi doğrudan dünyaya çizip piksel ızgarasına shader'da (türevle) oturtmak, sanat pikseli ~2,7 ekran
-## pikseli olduğundan üçgen sınırlarında tek hücreyi iki tona bölüyordu (gerçek çizicide ince çizgiler görüldü).
-## process_priority yüksek: karakterler bu karede yer değiştirdikten SONRA kurulur (yoksa ip bir kare geride kalır).
-## Kuruluşta koşan baş parlaması glif sayfasının 9/10. karesi.
 
 const BondMath := preload("res://scripts/melek_bond_math.gd")
 const RIBBON_SHADER: Shader = preload("res://shaders/melek_bond.gdshader")
 const GLYPH_TEX: Texture2D = preload("res://assets/fx/melek_bond/glyphs.png")
 const GLYPH_N := 11
-const VP_STEP := 32 ## SubViewport boyutu bu katlara büyür (her karede yeniden boyutlanmasın)
+const VP_STEP := 32
 
 var bond: Node2D = null
 var _mat: ShaderMaterial = null
@@ -22,8 +13,7 @@ var _head: Sprite2D = null
 var _vp: SubViewport = null
 var _ci: RID = RID()
 var _spr: Sprite2D = null
-var _idx := PackedInt32Array() ## üçgen indeksleri (örnek sayısı değişmedikçe aynı)
-## Son kurulumun ip uzunluğu (sanat pikseli) - bağ varış hesabında kullanır.
+var _idx := PackedInt32Array()
 var last_total: float = 0.0
 
 
@@ -81,28 +71,24 @@ func _exit_tree() -> void:
 		_ci = RID()
 
 
-## İpin bu karedeki örnekleri + uç noktaları (kurulum ve testler ortak kullanır). Boş = çizilecek bir şey yok.
 func compute() -> Dictionary:
 	if bond == null or not is_instance_valid(bond):
 		return {}
-	## Madde 421 (MP ölçümü): Melek kuklası/oyuncusu silinince tipli Node2D değişkenine atama her karede "previously freed" hatası veriyordu
-	## (3 oyunculu partide eş başına 230-320). Önce tipsiz oku, geçerliyse ata.
 	var caster_v: Variant = bond.get("caster")
 	if caster_v == null or not is_instance_valid(caster_v):
 		return {}
 	var caster: Node2D = caster_v
 	var ring_c: Vector2 = bond.call("ring_world_center")
-	## Madde 565: E bağı dostun kalkan baloncuğuna bağlıysa ip baloncuğun yüzeyindeki değme noktasına iner.
 	var end_v: Variant = bond.call("rope_end_world") if bond.has_method("rope_end_world") else null
-	var hp: Array = BondMath.halo_point(caster, (end_v as Vector2) if end_v != null else ring_c)
-	var p0: Vector2 = hp[0]
+	var hp: Array = BondMath.halo_point(caster, bond.call("halo_side_point", (end_v as Vector2) if end_v != null else ring_c))
+	var p0: Vector2 = bond.call("root_world", hp[0])
 	var texel: float = maxf(float(hp[2]), 0.01)
-	var side: float = -1.0 if ring_c.x >= p0.x else 1.0 ## halkanın Melek'e bakan kenarı
+	var side: float = -1.0 if ring_c.x >= p0.x else 1.0
 	var p1: Vector2 = (end_v as Vector2) if end_v != null else ring_c + Vector2(side * (BondMath.RING_RX - 1.0), -1.0) * BondMath.TEXEL_W
 	var p1a: Vector2 = (p1 - p0) / texel
 	var total: float = BondMath.bezier_length(p1a)
 	var t: float = float(bond.call("time_alive"))
-	var head: float = BondMath.head_s(t, total)
+	var head: float = BondMath.head_s(float(bond.call("form_time")), total, float(bond.call("head_time")))
 	var smp: Dictionary = BondMath.ribbon_samples(p1a, t, bond.call("packets_at", total, head), head, float(bond.call("dissolve_amount")))
 	last_total = float(smp["total"])
 	return {"p0": p0, "p1": p1, "origin": hp[1], "texel": texel, "smp": smp, "head": head, "total": last_total}
@@ -112,8 +98,6 @@ func _process(_delta: float) -> void:
 	_rebuild()
 
 
-## Gece ışığı (bkz. night_glow.gd; katalogda BY_SCRIPT): ip boyunca (Melek'in halesi -> dostun bel halkası) kind rengiyle parlar.
-## _rebuild her karede _glow_seg'i günceller; ip yokken (boş) ışık da yok.
 func get_glow_segment() -> Array:
 	return _glow_seg
 
@@ -133,8 +117,8 @@ func _rebuild() -> void:
 		return
 	RenderingServer.canvas_item_clear(_ci)
 	var r: Dictionary = compute()
-	_glow_seg = [] if r.is_empty() else [r["p0"], r["p1"]]
-	if r.is_empty():
+	_glow_seg = []
+	if r.is_empty() or float(bond.call("form_time")) < 0.0:
 		_spr.visible = false
 		_head.visible = false
 		return
@@ -149,11 +133,9 @@ func _rebuild() -> void:
 	var origin: Vector2 = r["origin"]
 	var total: float = r["total"]
 	var head: float = r["head"]
-	## Melek'in piksel ızgarasında sanat pikseli koordinatı: kök = halenin pikseli (tam sayı + 0,5)
 	var p0g: Vector2 = ((r["p0"] as Vector2) - origin) / texel
 	_mat.set_shader_parameter("total", total)
 	var m: int = base.size()
-	## görüntü kutusu: taban noktaları + şerit yarı genişliği (normaller birim)
 	var lo := Vector2(INF, INF)
 	var hi := Vector2(-INF, -INF)
 	for i in range(m):
@@ -174,7 +156,6 @@ func _rebuild() -> void:
 	cols.resize(nv)
 	uvs.resize(nv)
 	var w: float = BondMath.STRIP_HALF
-	## uçlarda 2 sanat pikseli uzatma: son piksel şeridin kenarında kesilmesin (shader s<0 / s>total'ı atar)
 	for i in range(-1, m + 1):
 		var j: int = clampi(i, 0, m - 1)
 		var b: Vector2 = base[j]
@@ -215,7 +196,7 @@ func _rebuild() -> void:
 	_spr.visible = true
 	_spr.global_position = origin + Vector2(bmin) * texel
 	_spr.scale = Vector2.ONE * texel
-	## kuruluşta koşan baş parlaması (Melek'in piksel ızgarasına oturur)
+	_glow_seg = [r["p0"], r["p1"]]
 	_head.visible = head < total
 	if _head.visible:
 		var hi_i: int = 0
@@ -224,3 +205,4 @@ func _rebuild() -> void:
 		var hg: Vector2 = p0g + base[hi_i] + nrm[hi_i] * disp[hi_i]
 		_head.global_position = origin + (hg.floor() + Vector2(0.5, 0.5)) * texel
 		_head.scale = Vector2.ONE * texel
+		_glow_seg[1] = _head.global_position

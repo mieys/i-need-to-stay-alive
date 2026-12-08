@@ -1,0 +1,640 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<title>Ruh Ağacı Düzenleyici</title>
+<!--
+  Geliştirici aracı (2026-12-04, kullanıcı: "ustalık skill ağacını manuel düzenleyebileceğim html"): scripts/meta_upgrades.gd'yi açar,
+  NODES / FX / seviye sabitlerini (XP_FIRST, XP_STEP, POINTS_PER_LEVEL, MAX_LEVEL) okur, ağacı oyundaki ızgarada çizer; düğüm bedeli, stat,
+  kademe başı değer, ad/açıklama/ikon, özel etki sayıları ve etki satırları düzenlenir. Kaydet AYNI dosyaya yazar: yalnız DEĞİŞEN düğüm / FX
+  satırı yeniden üretilir, gerisi (yorumlar dahil) harfi harfine kalır. Yazmadan önce: üretilen metin geri okunup modelle karşılaştırılır,
+  diskteki dosya açıldığından beri değiştiyse yazmaz (paralel oturum / editör kaydı ezilmesin).
+  Bağlantılar (_index kalıbı + BRIDGE_LINKS) salt okunur: düğüm ekleme/silme yok (bağlantı kuralı kimlik kalıbına bağlı).
+-->
+<style>
+  :root { --bg:#1d1712; --panel:#2a211a; --card:#352a21; --line:#4a3b2e; --text:#efe3cf; --dim:#a8957c; --gold:#e8b85c; --ok:#8fc46b; --bad:#e0745a; --up:#8fc46b; --down:#e0745a; --note:#a8957c; }
+  * { box-sizing:border-box; }
+  body { margin:0; background:var(--bg); color:var(--text); font:14px/1.45 "Segoe UI", system-ui, sans-serif; }
+  header { display:flex; gap:12px; align-items:center; flex-wrap:wrap; padding:12px 18px; border-bottom:1px solid var(--line); background:var(--panel); position:sticky; top:0; z-index:5; }
+  h1 { font-size:18px; margin:0 8px 0 0; color:var(--gold); }
+  button { background:var(--card); color:var(--text); border:1px solid var(--line); border-radius:6px; padding:6px 12px; font:inherit; cursor:pointer; }
+  button:hover { border-color:var(--gold); }
+  button.main { background:#6b4a1f; border-color:var(--gold); font-weight:600; }
+  button.small { padding:2px 8px; font-size:12px; }
+  button:disabled { opacity:.4; cursor:default; }
+  #status { font-size:13px; }
+  .ok { color:var(--ok); } .warn { color:var(--bad); } .dim { color:var(--dim); }
+  .layout { display:grid; grid-template-columns:minmax(0,1.5fr) minmax(340px,1fr); gap:14px; padding:14px 18px; align-items:start; }
+  @media (max-width:1000px){ .layout { grid-template-columns:1fr; } }
+  #editor { position:sticky; top:64px; max-height:calc(100vh - 80px); overflow:auto; }
+  @media (max-width:1000px){ #editor { position:static; max-height:none; } }
+  .box { background:var(--panel); border:1px solid var(--line); border-radius:8px; padding:12px 14px; }
+  h2 { font-size:13px; margin:0 0 10px; color:var(--gold); letter-spacing:.05em; text-transform:uppercase; }
+  h3 { font-size:13px; margin:14px 0 6px; color:var(--gold); }
+  svg { width:100%; height:auto; display:block; user-select:none; }
+  svg .node { cursor:pointer; }
+  svg text { font-family:"Segoe UI", sans-serif; pointer-events:none; }
+  .stats { display:grid; grid-template-columns:1fr 1fr; gap:4px 14px; font-size:13px; margin-top:10px; }
+  .stats b { color:var(--gold); font-weight:600; }
+  .field { display:flex; gap:8px; align-items:center; margin:6px 0; flex-wrap:wrap; }
+  .field > label { color:var(--dim); min-width:92px; font-size:13px; }
+  input, select, textarea { background:var(--bg); color:var(--text); border:1px solid var(--line); border-radius:5px; padding:5px 7px; font:inherit; font-size:13px; }
+  input[type=number] { width:78px; }
+  input.wide, textarea { flex:1; min-width:160px; }
+  textarea { min-height:52px; resize:vertical; }
+  input.changed, select.changed, textarea.changed { border-color:var(--gold); }
+  .slot { display:grid; grid-template-columns:62px 90px 100px auto; gap:6px; align-items:center; margin:3px 0; }
+  .slot.head { font-size:12px; color:var(--dim); margin-bottom:0; }
+  .slot input { width:100%; text-align:center; }
+  .slot button { justify-self:start; }
+  .line { border:1px solid var(--line); border-radius:6px; padding:6px 8px; margin:6px 0; background:var(--card); }
+  .line .prev { font-size:13px; margin-top:4px; }
+  .arg { display:flex; gap:4px; align-items:center; margin:3px 0 0 0; }
+  .arg select { font-size:12px; padding:2px 4px; }
+  .prev.up { color:var(--up); } .prev.down { color:var(--down); } .prev.note { color:var(--note); }
+  .tag { display:inline-block; padding:0 6px; border-radius:4px; background:var(--card); border:1px solid var(--line); font-size:12px; color:var(--dim); }
+  .notes { font-size:12px; color:var(--dim); margin-top:8px; }
+  pre { background:var(--bg); border:1px solid var(--line); border-radius:6px; padding:8px; max-height:300px; overflow:auto; font-size:11px; color:var(--dim); white-space:pre-wrap; }
+  .hidden { display:none; }
+  .empty { color:var(--dim); padding:30px 10px; text-align:center; }
+</style>
+</head>
+<body>
+<header>
+  <h1>Ruh Ağacı Düzenleyici</h1>
+  <button class="main" id="btnOpen">meta_upgrades.gd aç</button>
+  <input type="file" id="fileInput" accept=".gd" class="hidden">
+  <button class="main" id="btnSave" disabled>Kaydet</button>
+  <button id="btnReset" disabled>Değişiklikleri at</button>
+  <span id="dirtyInfo" class="dim"></span>
+  <span id="status"></span>
+</header>
+
+<div id="intro" class="empty">
+  <p><b>meta_upgrades.gd aç</b> ile <code>scripts/meta_upgrades.gd</code> dosyasını seç (Chrome / Edge aynı dosyaya geri yazar; diğer tarayıcılar değişmiş dosyayı indirir).</p>
+  <p>Düğüme tıkla, sağda düzenle. Sarı kenarlı alanlar değişmiş demektir.</p>
+</div>
+
+<div class="layout hidden" id="layout">
+  <div>
+    <div class="box">
+      <h2>Ağaç</h2>
+      <svg id="tree" viewBox="0 0 900 520"></svg>
+      <div class="stats" id="treeStats"></div>
+    </div>
+    <div class="box" style="margin-top:14px">
+      <h2>Seviye eğrisi</h2>
+      <div id="constBox"></div>
+      <div class="stats" id="curveStats"></div>
+    </div>
+    <div class="box" style="margin-top:14px">
+      <h2>Kaydedilecek değişiklikler</h2>
+      <pre id="diff">Değişiklik yok.</pre>
+      <div class="notes">
+        Kaydettikten sonra: <b>scripts/balance_log.gd BALANCE_REV</b>'i bir artır (denge raporu eski/yeni dengeyi karıştırmasın).
+        Ağaç toplamı 276'dan değişirse <code>tests/test_meta_upgrades.gd</code> (tree_total == 276 ve 1,5 ağaç kuralı) da güncellenmeli.
+        Ad / açıklama / satır metni değişirse İngilizce çeviride o metin bulunmaz (Türkçe görünür).
+        Godot editörü açıksa dosyayı yeniden yükler; oyunda görmek için export al.
+      </div>
+    </div>
+  </div>
+  <div class="box" id="editor"><div class="empty">Bir düğüm seç.</div></div>
+</div>
+
+<script>
+"use strict";
+// ---------------------------------------------------------------- GDScript sabit sözcükleri <-> değer
+const IDENT = { K_ROOT:"root", K_STAT:"stat", K_NOTABLE:"notable", K_FORK:"fork", K_KEY:"key", PCT:"pct", FLAT:"flat", COUNT:"count", true:true, false:false, null:null };
+const KIND_C = { root:"K_ROOT", stat:"K_STAT", notable:"K_NOTABLE", fork:"K_FORK", key:"K_KEY" };
+const UNIT_C = { pct:"PCT", flat:"FLAT", count:"COUNT" };
+const KIND_LABEL = { root:"Kök", stat:"Geliştirilebilir stat", notable:"Özel etki", fork:"Çatal (çiftten biri)", key:"Ana taş (çiftten biri)" };
+const BRANCH_COL = { talih:"#e8b85c", can:"#e0745a", kalkan:"#6fa8dc", saldiri:"#e8904a", kopru:"#9fb88a", kok:"#b48ad8" };
+const CONST_NAMES = ["XP_FIRST","XP_STEP","POINTS_PER_LEVEL","MAX_LEVEL"];
+const CONST_LABEL = { XP_FIRST:"1. seviye UP", XP_STEP:"Seviye başı artış", POINTS_PER_LEVEL:"Seviye başı GP", MAX_LEVEL:"Azami seviye" };
+
+// GDScript sözlük/dizi değişmezi -> JS (yorum atılır, sabitler çözülür, sondaki virgüller silinir)
+function gdToJs(src){
+  let out="", i=0;
+  while (i<src.length){
+    const ch=src[i];
+    if (ch==='"'){ let j=i+1; while (j<src.length && src[j]!=='"'){ if (src[j]==="\\") j++; j++; } out+=src.slice(i,j+1); i=j+1; continue; }
+    if (ch==="#"){ while (i<src.length && src[i]!=="\n") i++; continue; }
+    if (/[0-9]/.test(ch) || (ch==="-" && /[0-9]/.test(src[i+1]))){ let j=i+1; while (j<src.length && /[0-9.eE]/.test(src[j])) j++; out+=src.slice(i,j); i=j; continue; }
+    if (/[A-Za-z_]/.test(ch)){
+      let j=i; while (j<src.length && /\w/.test(src[j])) j++;
+      const w=src.slice(i,j);
+      if (!(w in IDENT)) throw new Error("Tanınmayan sabit: "+w);
+      out+=JSON.stringify(IDENT[w]); i=j; continue;
+    }
+    out+=ch; i++;
+  }
+  return JSON.parse(out.replace(/,(\s*[\]}])/g,"$1"));
+}
+// Satırdaki köşeli/kıvrık parantez farkı (dizgi ve yorum dışı)
+function depthDelta(line){
+  let d=0, inS=false;
+  for (let i=0;i<line.length;i++){
+    const c=line[i];
+    if (inS){ if (c==="\\") i++; else if (c==='"') inS=false; continue; }
+    if (c==='"') inS=true; else if (c==="#") break; else if (c==="["||c==="{") d++; else if (c==="]"||c==="}") d--;
+  }
+  return d;
+}
+function trailingComment(line){
+  let inS=false;
+  for (let i=0;i<line.length;i++){
+    const c=line[i];
+    if (inS){ if (c==="\\") i++; else if (c==='"') inS=false; continue; }
+    if (c==='"') inS=true; else if (c==="#") return line.slice(i);
+  }
+  return "";
+}
+// Blok: başlık satırından sonraki ilk tek başına kapanış satırına kadar
+function findBlock(lines, header, closer){
+  const s=lines.findIndex(l=>l.startsWith(header));
+  if (s<0) throw new Error("Blok bulunamadı: "+header);
+  for (let e=s+1;e<lines.length;e++) if (lines[e]===closer) return [s,e];
+  throw new Error("Blok sonu bulunamadı: "+header);
+}
+// Blok gövdesi -> öğeler (öncesindeki yorum satırları korunur)
+function splitItems(body){
+  const items=[]; let before=[], cur=null, depth=0;
+  for (const line of body){
+    if (depth===0 && cur===null){
+      const t=line.trim();
+      if (t===""||t.startsWith("#")){ before.push(line); continue; }
+      cur=[];
+    }
+    cur.push(line); depth+=depthDelta(line);
+    if (depth===0){ items.push({before, raw:cur.join("\n")}); before=[]; cur=null; }
+  }
+  return {items, tail:before};
+}
+const stripComma = s => s.trim().replace(/,\s*(#.*)?$/,"");
+
+// ---------------------------------------------------------------- sayı biçimi (oyunla aynı)
+const fmtF = v => { const r=Math.round(v*1e6)/1e6; return Number.isInteger(r) ? r.toFixed(1) : String(r); };
+const trim2 = v => { let s=v.toFixed(2); while (s.includes(".") && (s.endsWith("0")||s.endsWith("."))) s=s.slice(0,-1); return s; };
+function valText(v, unit){ if (unit==="pct") return "%"+trim2(v*100); if (unit==="count") return String(Math.round(v)); return trim2(v); }
+const round6 = v => Math.round(v*1e6)/1e6;
+
+// ---------------------------------------------------------------- durum
+let S=null, fileHandle=null, fileName="meta_upgrades.gd", selected=null, serverMode=false;
+
+function parseFile(text){
+  const eol = text.includes("\r\n") ? "\r\n" : "\n";
+  const lines = text.split(/\r?\n/);
+  const st = { text, eol, lines };
+  // LIST (stat adları, birimleri) + BRANCHES: salt okunur
+  const lb=findBlock(lines,"const LIST: Array = [","]");
+  st.list = gdToJs("["+lines.slice(lb[0]+1,lb[1]).join("\n")+"]");
+  st.statById = Object.fromEntries(st.list.map(s=>[s.id,s]));
+  const bb=findBlock(lines,"const BRANCHES := {","}");
+  st.branches = gdToJs("{"+lines.slice(bb[0]+1,bb[1]).join("\n")+"}");
+  // FX
+  st.fxRange=findBlock(lines,"const FX := {","}");
+  const fx=splitItems(lines.slice(st.fxRange[0]+1,st.fxRange[1]));
+  st.fxTail=fx.tail;
+  st.fx=fx.items.map(it=>{
+    const obj=gdToJs("{"+stripComma(it.raw)+"}"), key=Object.keys(obj)[0];
+    return {...it, key, data:obj[key], comment:trailingComment(it.raw.split("\n").pop()), orig:JSON.stringify(obj[key])};
+  });
+  st.fxByKey=Object.fromEntries(st.fx.map(f=>[f.key,f]));
+  // NODES
+  st.nodeRange=findBlock(lines,"const NODES: Array = [","]");
+  const nd=splitItems(lines.slice(st.nodeRange[0]+1,st.nodeRange[1]));
+  st.nodeTail=nd.tail;
+  st.nodes=nd.items.map(it=>{ const data=gdToJs(stripComma(it.raw)); return {...it, data, orig:JSON.stringify(data)}; });
+  st.byId=Object.fromEntries(st.nodes.map(n=>[n.data.id,n]));
+  // bağlantılar: _index kalıbı + BRIDGE_LINKS
+  const bi=lines.findIndex(l=>l.startsWith("const BRIDGE_LINKS := "));
+  let bt="", d=0, k=bi;
+  do { const l=lines[k++]; bt+=l+"\n"; d+=depthDelta(l); } while (d>0 && k<lines.length);
+  const bridges=gdToJs(bt.slice(bt.indexOf("[")));
+  st.links=[];
+  for (const p of ["t","c","k","s"]){
+    st.links.push(["root",p+"1"]);
+    for (const s of ["2a","2b","2c"]) st.links.push([p+"1",p+s],[p+s,p+"3"]);
+    st.links.push([p+"3",p+"4a"],[p+"3",p+"4b"],[p+"4a",p+"5"],[p+"4b",p+"5"],[p+"5",p+"6a"],[p+"5",p+"6b"]);
+  }
+  st.links.push(...bridges);
+  // seviye sabitleri
+  st.consts={}; st.constLine={};
+  for (const c of CONST_NAMES){
+    const i=lines.findIndex(l=>new RegExp("^const "+c+" := \\d+").test(l));
+    if (i<0) throw new Error("Sabit bulunamadı: "+c);
+    st.constLine[c]=i; st.consts[c]=parseInt(lines[i].match(/:= (\d+)/)[1],10);
+  }
+  st.origConsts={...st.consts};
+  return st;
+}
+
+// ---------------------------------------------------------------- yeniden üretim
+function serVal(k,v){
+  if (k==="kind") return KIND_C[v] || JSON.stringify(v);
+  if (k==="costs") return "["+v.map(x=>String(Math.round(x))).join(", ")+"]";
+  if (k==="x"||k==="y"||k==="per") return fmtF(v);
+  if (k==="pers") return "["+v.map(fmtF).join(", ")+"]";
+  if (k==="lines") return "["+v.map(l=>`[${JSON.stringify(l[0])}, ${JSON.stringify(l[1])}, [${l[2].map(a=>`[${JSON.stringify(a[0])}, ${UNIT_C[a[1]]}]`).join(", ")}]]`).join(",\n\t\t\t")+"]";
+  return JSON.stringify(v);
+}
+function genNode(d){
+  const main=[], tail=[];
+  for (const [k,v] of Object.entries(d)) (k==="desc"||k==="lines" ? tail : main).push(`"${k}": ${serVal(k,v)}`);
+  return "\t{"+main.join(", ")+(tail.length ? ",\n\t\t"+tail.join(", ") : "")+"},";
+}
+function genFx(f){
+  const body=Object.entries(f.data).map(([k,v])=>`"${k}": ${fmtF(v)}`).join(", ");
+  return `\t"${f.key}": {${body}},`+(f.comment ? " "+f.comment : "");
+}
+const fxDirty = f => JSON.stringify(f.data)!==f.orig;
+const nodeDirty = n => JSON.stringify(n.data)!==n.orig;
+function buildText(){
+  const L=S.lines.slice();
+  const nodeBody=[]; for (const n of S.nodes){ nodeBody.push(...n.before, ...(nodeDirty(n) ? genNode(n.data) : n.raw).split("\n")); } nodeBody.push(...S.nodeTail);
+  const fxBody=[]; for (const f of S.fx){ fxBody.push(...f.before, ...(fxDirty(f) ? genFx(f) : f.raw).split("\n")); } fxBody.push(...S.fxTail);
+  for (const c of CONST_NAMES) L[S.constLine[c]] = L[S.constLine[c]].replace(/:= \d+/, ":= "+S.consts[c]);
+  // aşağıdan yukarı (NODES, FX'in altında)
+  L.splice(S.nodeRange[0]+1, S.nodeRange[1]-S.nodeRange[0]-1, ...nodeBody);
+  L.splice(S.fxRange[0]+1, S.fxRange[1]-S.fxRange[0]-1, ...fxBody);
+  return L.join(S.eol);
+}
+function dirtyList(){
+  const out=[];
+  for (const c of CONST_NAMES) if (S.consts[c]!==S.origConsts[c]) out.push(`${c}: ${S.origConsts[c]} -> ${S.consts[c]}`);
+  for (const f of S.fx) if (fxDirty(f)) out.push(`FX ${f.key}:\n  eski ${f.orig}\n  yeni ${JSON.stringify(f.data)}`);
+  for (const n of S.nodes) if (nodeDirty(n)) out.push(`Düğüm ${n.data.id} (${nodeName(n.data)}):\n${genNode(n.data)}`);
+  return out;
+}
+
+// ---------------------------------------------------------------- slotlar: costs + per / pers (meta_upgrades.gd stat_at)
+function slotVals(d){
+  if (d.stat===undefined) return d.costs.map(()=>0);
+  return d.costs.map((_,i)=> d.pers && i<d.pers.length ? d.pers[i] : d.per);
+}
+// Slotları yaz: değerler eşitse yalnız "per" (eski biçim), değilse "per" (ilk slot) + hemen arkasına "pers". Nesne yerinde değişir.
+function setSlots(d, costs, vals){
+  const entries=[];
+  for (const [k,v] of Object.entries(d)){
+    if (k==="pers") continue;
+    if (k==="costs") entries.push([k, costs.slice()]);
+    else if (k==="per" && d.stat!==undefined){
+      entries.push(["per", vals[0]]);
+      if (!vals.every(x=>x===vals[0])) entries.push(["pers", vals.slice()]);
+    } else entries.push([k,v]);
+  }
+  for (const k of Object.keys(d)) delete d[k];
+  for (const [k,v] of entries) d[k]=v;
+}
+
+// ---------------------------------------------------------------- hesaplar (meta_upgrades.gd ile aynı)
+const totalCost = d => (d.costs||[]).reduce((a,b)=>a+b,0);
+function treeTotal(){ let s=0; for (const n of S.nodes){ const ex=n.data.ex||""; if (ex!=="" && ex<n.data.id) continue; s+=totalCost(n.data); } return s; }
+const xpForLevel = l => S.consts.XP_FIRST*l + S.consts.XP_STEP*l*(l-1)/2;
+function nodeName(d){ if (d.name) return d.name; const s=S.statById[d.stat]; return s ? (s.short||s.name) : d.id; }
+function nodeUnit(d){ const s=S.statById[d.stat]; return s ? s.unit : "flat"; }
+// FX anahtarının birimi: etki satırlarında hangi birimle geçiyorsa (yoksa düz sayı)
+function fxUnit(fxKey, key){
+  for (const n of S.nodes) if (n.data.fx===fxKey) for (const l of (n.data.lines||[])) for (const a of l[2]) if (a[0]===key) return a[1];
+  return "flat";
+}
+function lineText(d, l){
+  const vals=S.fxByKey[d.fx] ? S.fxByKey[d.fx].data : {};
+  let i=0;
+  return l[1].replace(/%s/g, ()=>{ const a=l[2][i++]; if (!a) return "?"; const v=vals[a[0]]; return v===undefined ? "??" : valText(v, a[1]); });
+}
+
+// ---------------------------------------------------------------- çizim
+const PX = x => 10 + x*58, PY = y => 34 + y*72;
+function drawTree(){
+  const svg=document.getElementById("tree"); let h="";
+  for (const [a,b] of S.links){
+    const A=S.byId[a]?.data, B=S.byId[b]?.data; if (!A||!B) continue;
+    h+=`<line x1="${PX(A.x)}" y1="${PY(A.y)}" x2="${PX(B.x)}" y2="${PY(B.y)}" stroke="#4a3b2e" stroke-width="3"/>`;
+  }
+  for (const n of S.nodes){
+    const d=n.data, x=PX(d.x), y=PY(d.y), col=BRANCH_COL[d.branch]||"#888", sel=selected===d.id, dirty=nodeDirty(n)||(d.fx&&S.fxByKey[d.fx]&&fxDirty(S.fxByKey[d.fx]));
+    const stroke = sel ? "#fff" : (dirty ? "#e8b85c" : "#1d1712"), sw = sel||dirty ? 3 : 2;
+    let shape;
+    if (d.kind==="root") shape=`<circle cx="${x}" cy="${y}" r="22" fill="${col}" stroke="${stroke}" stroke-width="${sw}"/>`;
+    else if (d.kind==="stat") shape=`<circle cx="${x}" cy="${y}" r="15" fill="${col}" stroke="${stroke}" stroke-width="${sw}"/>`;
+    else if (d.kind==="notable") shape=`<circle cx="${x}" cy="${y}" r="18" fill="#2a211a" stroke="${col}" stroke-width="4"/><circle cx="${x}" cy="${y}" r="12" fill="${col}" stroke="${stroke}" stroke-width="${sel||dirty?2:0}"/>`;
+    else if (d.kind==="fork") shape=`<rect x="${x-15}" y="${y-15}" width="30" height="30" rx="4" fill="${col}" stroke="${stroke}" stroke-width="${sw}"/>`;
+    else shape=`<rect x="${x-15}" y="${y-15}" width="30" height="30" rx="3" transform="rotate(45 ${x} ${y})" fill="${col}" stroke="${stroke}" stroke-width="${sw}"/>`;
+    const ranks=(d.costs||[]).length, tc=totalCost(d);
+    const label=nodeName(d); const short=label.length>10 ? label.slice(0,9)+"…" : label;
+    h+=`<g class="node" data-id="${d.id}"><title>${esc(label)} (${d.id})</title>${shape}
+      <text x="${x}" y="${y+4}" text-anchor="middle" font-size="11" font-weight="700" fill="#1d1712">${d.kind==="root"?"":tc}</text>
+      <text x="${x}" y="${y+31}" text-anchor="middle" font-size="10" fill="#efe3cf">${esc(short)}</text>
+      ${ranks>1?`<text x="${x+17}" y="${y-12}" font-size="9" fill="#a8957c">x${ranks}</text>`:""}</g>`;
+  }
+  svg.innerHTML=h;
+  svg.querySelectorAll(".node").forEach(g=>g.onclick=()=>{ selected=g.dataset.id; drawTree(); drawEditor(); });
+}
+const esc = s => String(s).replace(/[&<>"]/g, c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+
+function drawStats(){
+  const tt=treeTotal(), cap=S.consts.MAX_LEVEL*S.consts.POINTS_PER_LEVEL;
+  document.getElementById("treeStats").innerHTML=
+    `<div>Ağacın tamamı (çiftlerden biri): <b>${tt} GP</b></div><div>Dosyadaki eski toplam: <span class="dim">${S.origTotal} GP</span></div>`+
+    `<div>Düğüm sayısı: <b>${S.nodes.length}</b></div><div>Toplam kademe: <b>${S.nodes.reduce((a,n)=>a+(n.data.costs||[]).length,0)}</b></div>`;
+  document.getElementById("curveStats").innerHTML=
+    `<div>Azami seviyede GP: <b>${cap}</b></div><div>= ağacın <b>${(cap/tt).toFixed(2)}</b> katı</div>`+
+    `<div>Azami seviye için UP: <b>${xpForLevel(S.consts.MAX_LEVEL).toLocaleString("tr-TR")}</b></div><div>Son seviye adımı: <b>${S.consts.XP_FIRST+S.consts.XP_STEP*(S.consts.MAX_LEVEL-1)} UP</b></div>`+
+    `<div class="dim" style="grid-column:1/3">Test kuralı: azami GP ağacın 1,5 katından az olmamalı, 2 katına ulaşmamalı.${cap>=Math.ceil(tt*1.5)&&cap<tt*2?' <span class="ok">Uyuyor.</span>':' <span class="warn">Uymuyor.</span>'}</div>`;
+  const dl=dirtyList();
+  document.getElementById("diff").textContent = dl.length ? dl.join("\n\n") : "Değişiklik yok.";
+  const di=document.getElementById("dirtyInfo");
+  di.textContent = dl.length ? `${dl.length} kaydedilmemiş değişiklik: dosyaya yazmak için Kaydet'e bas` : "";
+  di.className = dl.length ? "warn" : "dim";
+  document.getElementById("btnSave").disabled = !dl.length;
+  document.getElementById("btnReset").disabled = !dl.length;
+}
+function drawConsts(){
+  const box=document.getElementById("constBox"); box.innerHTML="";
+  for (const c of CONST_NAMES){
+    const row=document.createElement("div"); row.className="field";
+    row.innerHTML=`<label>${CONST_LABEL[c]}</label><input type="number" min="1" step="1" value="${S.consts[c]}"><span class="dim">${c}</span>`;
+    const inp=row.querySelector("input");
+    inp.classList.toggle("changed", S.consts[c]!==S.origConsts[c]);
+    inp.oninput=()=>{ const v=parseInt(inp.value,10); if (v>0){ S.consts[c]=v; inp.classList.toggle("changed", v!==S.origConsts[c]); refreshAll(false); } };
+    box.appendChild(row);
+  }
+}
+function refreshAll(editor){ drawTree(); drawStats(); if (editor) drawEditor(); else updatePickerLabels(); }
+// "Düğüm seç" listesindeki "(N slot) *" etiketleri her değişiklikte güncel kalsın
+function updatePickerLabels(){
+  const sel=document.getElementById("nodePick"); if (!sel) return;
+  for (const op of sel.options){ const n=S.byId[op.value]; if (!n) continue;
+    op.text=`${nodeName(n.data)} (${(n.data.costs||[]).length} slot)${nodeDirty(n)?" *":""}`; }
+}
+
+// ---------------------------------------------------------------- düğüm düzenleyici
+// Düzenlenecek düğümü SEÇER (ağaca tıklamakla aynı). Düğümün statını DEĞİŞTİRMEZ - o iş en alttaki kapalı bölümde.
+function nodePicker(box){
+  const wrap=document.createElement("div"); wrap.className="field"; wrap.style.marginBottom="12px";
+  wrap.innerHTML=`<label>Düğüm seç</label><select class="wide" id="nodePick"></select>`;
+  const sel=wrap.querySelector("select");
+  sel.add(new Option("- ağaçtan tıkla ya da buradan seç -",""));
+  const groups={};
+  for (const n of S.nodes){
+    if (n.data.kind==="root") continue;
+    const b=n.data.branch, gname=(S.branches[b]||{}).name||b;
+    if (!groups[b]){ groups[b]=document.createElement("optgroup"); groups[b].label=gname; sel.appendChild(groups[b]); }
+    const slots=(n.data.costs||[]).length, mark=(nodeDirty(n)?" *":"");
+    groups[b].appendChild(new Option(`${nodeName(n.data)} (${slots} slot)${mark}`, n.data.id));
+  }
+  sel.value=selected||"";
+  sel.onchange=()=>{ selected=sel.value||null; refreshAll(true); };
+  box.appendChild(wrap);
+}
+function drawEditor(){
+  const box=document.getElementById("editor");
+  box.innerHTML="";
+  if (S) nodePicker(box);
+  if (!selected || !S.byId[selected]){ box.insertAdjacentHTML("beforeend",'<div class="empty">Bir düğüm seç.</div>'); return; }
+  const n=S.byId[selected], d=n.data, o=JSON.parse(n.orig);
+  const add = html => { const t=document.createElement("div"); t.innerHTML=html; while (t.firstChild) box.appendChild(t.firstChild); return box.lastChild; };
+  const statTxt = d.stat!==undefined ? ` · stat: <b>${esc(S.statById[d.stat]?.name||d.stat)}</b>` : "";
+  add(`<h2>${esc(nodeName(d))} <span class="tag">${d.id}</span></h2>
+    <div class="dim" style="font-size:13px">${KIND_LABEL[d.kind]||d.kind} · ${esc((S.branches[d.branch]||{}).name||d.branch)}${statTxt}${d.ex?` · eşi: <b>${esc(nodeName(S.byId[d.ex].data))}</b> (${d.ex})`:""}</div>`);
+  const changed = (el, now, was) => el.classList.toggle("changed", JSON.stringify(now)!==JSON.stringify(was));
+  const after = () => refreshAll(false);
+
+  // ad
+  if (d.kind!=="stat" || d.name!==undefined || d.stat){
+    const r=add(`<div class="field"><label>Ad</label><input class="wide" type="text"></div>`), inp=r.querySelector("input");
+    inp.value=d.name||""; inp.placeholder = d.stat ? (S.statById[d.stat]?.name||"") + " (stat adı)" : "";
+    changed(inp, d.name, o.name);
+    inp.oninput=()=>{ const v=inp.value.trim(); if (v==="" && d.stat) delete d.name; else d.name=v; reorder(d,o); changed(inp,d.name,o.name); after(); };
+  }
+  // ikon
+  if (d.icon!==undefined){
+    const r=add(`<div class="field"><label>İkon</label><input class="wide" type="text" list="iconList"></div>`), inp=r.querySelector("input");
+    inp.value=d.icon; changed(inp,d.icon,o.icon);
+    inp.oninput=()=>{ d.icon=inp.value.trim(); changed(inp,d.icon,o.icon); after(); };
+    if (!document.getElementById("iconList")){
+      const icons=new Set([...S.list.map(s=>s.icon), ...S.nodes.map(x=>x.data.icon).filter(Boolean)]);
+      const dl=document.createElement("datalist"); dl.id="iconList"; for (const i of [...icons].sort()) dl.appendChild(new Option(i)); document.body.appendChild(dl);
+    }
+    add(`<div class="dim" style="font-size:12px;margin-left:100px">stat_icon.gd ICON_PATHS anahtarı</div>`);
+  }
+  // açıklama
+  if (d.desc!==undefined){
+    const r=add(`<div class="field"><label>Açıklama</label><textarea></textarea></div>`), ta=r.querySelector("textarea");
+    ta.value=d.desc; changed(ta,d.desc,o.desc);
+    ta.oninput=()=>{ d.desc=ta.value; changed(ta,d.desc,o.desc); after(); };
+  }
+  // SLOTLAR (kademeler): her slotun kendi GP bedeli + (stat düğümünde) kendi etki değeri; tek tek silinir / eklenir.
+  if (d.kind!=="root"){
+    const isStat = d.stat!==undefined, unit=isStat ? nodeUnit(d) : "flat", pct=unit==="pct";
+    const sname = isStat ? (S.statById[d.stat]?.name || d.stat) : "";
+    add(`<h3>Slotlar <span class="dim" style="font-weight:400">(her slot = bir kademe; oyuncu soldan sağa alır)</span></h3>`);
+    const wrap=add(`<div></div>`);
+    const ov = o.pers ? o.pers : (o.costs||[]).map(()=>o.per);
+    const draw=()=>{
+      wrap.innerHTML="";
+      const vals=slotVals(d);
+      const head=document.createElement("div"); head.className="slot head";
+      head.innerHTML=`<span></span><span>Bedel (GP)</span>${isStat?`<span>Değer ${pct?"(%)":unit==="count"?"(adet)":""}</span>`:""}<span></span>`;
+      wrap.appendChild(head);
+      d.costs.forEach((c,i)=>{
+        const row=document.createElement("div"); row.className="slot";
+        row.innerHTML=`<span class="dim">${i+1}. slot</span><input type="number" min="0" step="1" class="c">${isStat?`<input type="number" step="any" class="v">`:""}<button class="small" title="Bu slotu sil">sil</button>`;
+        const ci=row.querySelector(".c"); ci.value=c; ci.classList.toggle("changed", (o.costs||[])[i]!==c);
+        ci.oninput=()=>{ const v=parseInt(ci.value,10); if (isNaN(v)||v<0) return; d.costs[i]=v; ci.classList.toggle("changed",(o.costs||[])[i]!==v); sum(); after(); };
+        if (isStat){
+          const vi=row.querySelector(".v"); vi.value = pct ? round6(vals[i]*100) : vals[i]; vi.classList.toggle("changed", ov[i]!==vals[i]);
+          vi.oninput=()=>{ const x=parseFloat(vi.value); if (isNaN(x)) return; const vs=slotVals(d); vs[i]=round6(pct ? x/100 : x); setSlots(d, d.costs, vs); vi.classList.toggle("changed", ov[i]!==vs[i]); sum(); after(); };
+        }
+        const del=row.querySelector("button"); del.disabled=d.costs.length<=1;
+        del.onclick=()=>{ const vs=slotVals(d); const cs=d.costs.slice(); cs.splice(i,1); vs.splice(i,1); setSlots(d, cs, vs); draw(); after(); };
+        wrap.appendChild(row);
+      });
+      const bar=document.createElement("div"); bar.className="field";
+      const plus=document.createElement("button"); plus.className="small"; plus.textContent="+ slot ekle";
+      plus.onclick=()=>{ const vs=slotVals(d), cs=d.costs.slice(); cs.push(cs.length?cs[cs.length-1]:1); if (isStat) vs.push(vs.length?vs[vs.length-1]:d.per); setSlots(d, cs, vs); draw(); after(); };
+      const total=document.createElement("span"); total.className="prev up";
+      bar.append(plus, total); wrap.appendChild(bar);
+      const sum=()=>{
+        const vs=slotVals(d), full=vs.reduce((a,b)=>a+b,0);
+        let txt=`${d.costs.length} slot · toplam bedel ${totalCost(d)} GP`, bad="";
+        if (isStat){
+          txt+=` · hepsi alınınca ${sname} +${valText(full,unit)}`;
+          if (vs.some(v=>v<=0)) bad="0 ya da eksi değerli slot var"; else if (pct && full>1) bad="toplam %100'ü geçiyor, çok yüksek";
+        }
+        total.textContent = txt + (bad ? ` · UYARI: ${bad}` : "");
+        total.className = "prev " + (bad ? "down" : "up");
+      };
+      sum();
+    };
+    draw();
+    if (d.ex) add(`<div class="dim" style="font-size:12px">Çatal / ana taş çiftlerinin bedeli eşit tutuluyor (eşi: ${totalCost(S.byId[d.ex].data)} GP).</div>`);
+  }
+  // özel etki değerleri + satırlar
+  if (d.fx){
+    const f=S.fxByKey[d.fx];
+    add(`<h3>Özel etki değerleri <span class="tag">FX.${d.fx}</span></h3>`);
+    // Kademeli özel etki (madde 961, meta_upgrades.gd fx_mult): işaretliyse her slot aşağıdaki değerleri BİR KEZ DAHA verir.
+    const pr=add(`<label class="field" style="cursor:pointer"><input type="checkbox"> Her slot bu değerleri bir kez daha verir (değerler slot başınadır)</label>`);
+    const cb=pr.querySelector("input"); cb.checked=!!d.fx_per_rank; changed(cb.parentElement, !!d.fx_per_rank, !!o.fx_per_rank);
+    cb.onchange=()=>{ if (cb.checked) d.fx_per_rank=true; else delete d.fx_per_rank; drawEditor(); after(); };
+    if (d.fx_per_rank && f){
+      const k=d.costs.length;
+      const parts=Object.keys(f.data).map(key=>{ const u=fxUnit(d.fx,key); return `${key} ${valText(f.data[key],u)} x ${k} = ${valText(f.data[key]*k,u)}`; });
+      add(`<div class="prev up" style="font-size:13px">${k} slotun hepsi alınınca: ${esc(parts.join(" · "))}</div>`);
+    }
+    if (!f) add(`<div class="warn">FX tablosunda "${esc(d.fx)}" yok.</div>`);
+    else {
+      const fo=JSON.parse(f.orig);
+      if (!Object.keys(f.data).length) add(`<div class="dim" style="font-size:13px">Sayı değeri yok (etki kodda sabit).</div>`);
+      for (const k of Object.keys(f.data)){
+        const unit=fxUnit(d.fx,k), pct=unit==="pct";
+        const r=add(`<div class="field"><label>${esc(k)}</label><input type="number" step="any"><span class="dim">${pct?"%":unit==="count"?"adet":""}</span></div>`), inp=r.querySelector("input");
+        inp.value = pct ? round6(f.data[k]*100) : f.data[k]; changed(inp,f.data[k],fo[k]);
+        inp.oninput=()=>{ const v=parseFloat(inp.value); if (isNaN(v)) return; f.data[k]=round6(pct?v/100:v); changed(inp,f.data[k],fo[k]); drawLinePreviews(); after(); };
+      }
+      if (f.comment) add(`<div class="dim" style="font-size:12px">${esc(f.comment)}</div>`);
+    }
+  }
+  if (d.lines){
+    add(`<h3>Etki satırları <span class="dim" style="font-weight:400">(%s yerine sırayla değerler gelir)</span></h3>`);
+    const wrap=add(`<div></div>`);
+    const drawLines=()=>{
+      wrap.innerHTML="";
+      d.lines.forEach((l,i)=>{
+        const ol=(o.lines||[])[i];
+        const div=document.createElement("div"); div.className="line";
+        div.innerHTML=`<div class="field" style="margin:0"><select><option value="up">artı (yeşil)</option><option value="down">eksi (kırmızı)</option><option value="note">not (soluk)</option></select>
+          <button class="small" data-act="del">sil</button></div>
+          <div class="field" style="margin:4px 0 0"><input class="wide" type="text"></div><div class="args"></div>
+          <div class="field" style="margin:2px 0 0"><button class="small" data-act="arg">+ değer</button></div><div class="prev"></div>`;
+        const sel=div.querySelector("select"), inp=div.querySelector("input.wide");
+        sel.value=l[0]; inp.value=l[1];
+        if (ol){ changed(sel,l[0],ol[0]); changed(inp,l[1],ol[1]); } else { sel.classList.add("changed"); inp.classList.add("changed"); }
+        sel.onchange=()=>{ l[0]=sel.value; drawLines(); after(); };
+        inp.oninput=()=>{ l[1]=inp.value; if (ol) changed(inp,l[1],ol[1]); drawLinePreviews(); after(); };
+        div.querySelector('[data-act="del"]').onclick=()=>{ d.lines.splice(i,1); drawLines(); after(); };
+        div.querySelector('[data-act="arg"]').onclick=()=>{ const keys=Object.keys(S.fxByKey[d.fx]?.data||{}); l[2].push([keys[0]||"?", "flat"]); drawLines(); after(); };
+        const args=div.querySelector(".args");
+        l[2].forEach((a,j)=>{
+          const ar=document.createElement("div"); ar.className="arg";
+          ar.innerHTML=`<span class="dim" style="font-size:12px">${j+1}. %s =</span><select class="k"></select><select class="u"><option value="pct">yüzde</option><option value="flat">düz</option><option value="count">adet</option></select><button class="small">x</button>`;
+          const ks=ar.querySelector(".k"), us=ar.querySelector(".u");
+          for (const k of Object.keys(S.fxByKey[d.fx]?.data||{})) ks.add(new Option(k,k));
+          if (![...ks.options].some(op=>op.value===a[0])) ks.add(new Option(a[0],a[0]));
+          ks.value=a[0]; us.value=a[1];
+          ks.onchange=()=>{ a[0]=ks.value; drawLines(); after(); };
+          us.onchange=()=>{ a[1]=us.value; drawEditor(); after(); };
+          ar.querySelector("button").onclick=()=>{ l[2].splice(j,1); drawLines(); after(); };
+          args.appendChild(ar);
+        });
+        wrap.appendChild(div);
+      });
+      const addBtn=document.createElement("button"); addBtn.className="small"; addBtn.textContent="+ satır";
+      addBtn.onclick=()=>{ d.lines.push(["up","Yeni etki %s",[]]); drawLines(); after(); };
+      wrap.appendChild(addBtn);
+      drawLinePreviews();
+    };
+    drawLines();
+  }
+  // Düğümün statını BAŞKA bir stata çevirme: nadir iş, kazara olmasın diye kapalı bölümde (kullanıcı listeyi "stat seç" sanıp t1'i bozmuştu).
+  // Slot değerleri korunur: kutuda görünen sayı aynı kalır, yalnız birim çevrilir (yüzde x100 gösterilir). Başka düğümden değer kopyalanmaz.
+  if (d.stat!==undefined){
+    const det=add(`<details style="margin-top:16px"><summary class="dim" style="cursor:pointer;font-size:13px">Bu düğümün statını başka bir stata çevir (nadiren gerekir)</summary>
+      <div class="field"><label>Yeni stat</label><select></select></div>
+      <div class="dim" style="font-size:12px">Dikkat: bu, ağaçtaki BU düğümün verdiği statı değiştirir. Başka bir statı düzenlemek için yukarıdaki "Düğüm seç" listesini kullan.</div></details>`);
+    if (d.stat!==o.stat) det.open=true;
+    const sel=det.querySelector("select");
+    for (const s of S.list) sel.add(new Option(`${s.name} (${s.unit==="pct"?"%":s.unit==="count"?"adet":"düz"})`, s.id));
+    sel.value=d.stat; changed(sel,d.stat,o.stat);
+    sel.onchange=()=>{
+      const prevPct=nodeUnit(d)==="pct", vals=slotVals(d);
+      d.stat=sel.value;
+      const nowPct=nodeUnit(d)==="pct";
+      setSlots(d, d.costs, prevPct===nowPct ? vals : vals.map(v=>round6(prevPct ? v*100 : v/100)));
+      drawEditor(); after();
+    };
+  }
+  const rb=add(`<div class="field" style="margin-top:14px"><button class="small">Bu düğümü dosyadaki haline döndür</button></div>`).querySelector("button");
+  rb.disabled = !nodeDirty(n) && !(d.fx && S.fxByKey[d.fx] && fxDirty(S.fxByKey[d.fx]));
+  rb.onclick=()=>{ n.data=JSON.parse(n.orig); if (d.fx && S.fxByKey[d.fx]) S.fxByKey[d.fx].data=JSON.parse(S.fxByKey[d.fx].orig); refreshAll(true); };
+}
+function drawLinePreviews(){
+  const d=S.byId[selected]?.data; if (!d||!d.lines) return;
+  document.querySelectorAll("#editor .line").forEach((div,i)=>{
+    const l=d.lines[i]; if (!l) return;
+    const p=div.querySelector(".prev"); p.className="prev "+l[0];
+    const need=(l[1].match(/%s/g)||[]).length;
+    p.textContent = "Önizleme: " + lineText(d,l) + (need!==l[2].length ? `  [UYARI: ${need} tane %s, ${l[2].length} değer]` : "");
+  });
+}
+function drawEditorStatPreview(){ if (S.byId[selected]?.data.stat!==undefined) drawEditor(); }
+// "name" eklenince anahtar sırası dosyadakine benzesin (stat düğümünde costs'tan sonra)
+function reorder(d,o){ if (o.name===undefined && d.name!==undefined){ const nm=d.name; delete d.name; d.name=nm; } }
+
+// ---------------------------------------------------------------- dosya
+function setStatus(html){ document.getElementById("status").innerHTML=html; }
+function load(text, name){
+  try { S=parseFile(text); }
+  catch(e){ setStatus(`<span class="warn">Okunamadı: ${esc(e.message)}</span>`); return; }
+  // geri okuma denetimi: hiçbir şey değişmeden üretilen metin dosyayla aynı olmalı
+  if (buildText()!==text){ setStatus(`<span class="warn">Dosya beklenen biçimde değil (değişmeden yeniden üretilemedi); kaydetme kapalı.</span>`); S=null; return; }
+  S.origTotal=treeTotal(); fileName=name; selected=selected&&S.byId[selected]?selected:null;
+  document.getElementById("intro").classList.add("hidden");
+  document.getElementById("layout").classList.remove("hidden");
+  setStatus(`<span class="ok">Açıldı: ${esc(name)} (${S.nodes.length} düğüm, ${S.fx.length} özel etki)</span>`);
+  drawConsts(); refreshAll(true);
+}
+document.getElementById("btnOpen").onclick=async()=>{
+  if (window.showOpenFilePicker){
+    try {
+      [fileHandle]=await showOpenFilePicker({types:[{description:"GDScript", accept:{"text/plain":[".gd"]}}]});
+      const f=await fileHandle.getFile(); serverMode=false; load(await f.text(), f.name); return;
+    } catch(e){ if (e.name==="AbortError") return; fileHandle=null; }
+  }
+  document.getElementById("fileInput").click();
+};
+document.getElementById("fileInput").onchange=async e=>{ const f=e.target.files[0]; if (!f) return; fileHandle=null; serverMode=false; load(await f.text(), f.name); };
+document.getElementById("btnReset").onclick=()=>{ if (S && confirm("Kaydedilmemiş tüm değişiklikler atılsın mı?")) load(S.text, fileName); };
+document.getElementById("btnSave").onclick=async()=>{
+  try {
+    const out=buildText();
+    // geri okuma: üretilen metin yeniden ayrıştırılınca modelle birebir aynı olmalı
+    const chk=parseFile(out);
+    const same = chk.nodes.length===S.nodes.length && chk.nodes.every((n,i)=>JSON.stringify(n.data)===JSON.stringify(S.nodes[i].data))
+      && chk.fx.every((f,i)=>JSON.stringify(f.data)===JSON.stringify(S.fx[i].data)) && CONST_NAMES.every(c=>chk.consts[c]===S.consts[c]);
+    if (!same) throw new Error("Üretilen dosya geri okunurken farklı çıktı; yazılmadı.");
+    if (serverMode){ // tools/ruh_agaci_sunucu.py: diskteki dosya açılıştakiyle aynıysa yazar
+      const res=await fetch("/api/meta_upgrades",{method:"POST", headers:{"Content-Type":"application/json"}, body:JSON.stringify({orig:S.text, text:out})});
+      const js=await res.json().catch(()=>({error:"sunucu yanıtı okunamadı ("+res.status+")"}));
+      if (!res.ok) throw new Error(js.error||("Kaydedilemedi ("+res.status+")"));
+      setStatus(`<span class="ok">Kaydedildi: scripts/meta_upgrades.gd. BALANCE_REV'i artırmayı ve export almayı unutma.</span>`);
+    } else if (fileHandle){
+      const now=await (await fileHandle.getFile()).text();
+      if (now!==S.text) throw new Error("Dosya açıldıktan sonra başka bir yerde değişmiş (editör / başka oturum). Yazılmadı: önce dosyayı yeniden aç.");
+      const w=await fileHandle.createWritable(); await w.write(out); await w.close();
+      setStatus(`<span class="ok">Kaydedildi: ${esc(fileName)}. BALANCE_REV'i artırmayı ve export almayı unutma.</span>`);
+    } else {
+      const a=document.createElement("a"); a.href=URL.createObjectURL(new Blob([out],{type:"text/plain"})); a.download="meta_upgrades.gd"; a.click();
+      setStatus(`<span class="ok">meta_upgrades.gd indirildi; scripts/ içindekinin yerine koy.</span>`);
+    }
+    load(out, fileName);
+  } catch(e){ setStatus(`<span class="warn">${esc(e.message)}</span>`); }
+};
+window.addEventListener("beforeunload", e=>{ if (S && dirtyList().length){ e.preventDefault(); e.returnValue=""; } });
+// Yerel sunucudan açıldıysa (tools/ruh_agaci_sunucu.py) dosyayı kendisi yükler, Kaydet sunucuya yazar: seçim penceresi gerekmez.
+(async()=>{
+  if (!/^https?:$/.test(location.protocol)) return;
+  try {
+    const res=await fetch("/scripts/meta_upgrades.gd",{cache:"no-store"});
+    if (!res.ok) return;
+    const ping=await fetch("/api/meta_upgrades",{cache:"no-store"}); // tools/ruh_agaci_sunucu.py {"ok":true}; düz statik sunucu 404
+    serverMode = ping.ok && ((await ping.json().catch(()=>({}))).ok===true);
+    fileHandle=null; load(await res.text(), "scripts/meta_upgrades.gd");
+    if (!serverMode) setStatus(document.getElementById("status").innerHTML+` <span class="dim">(bu sunucu kaydedemez: Kaydet dosyayı indirir. Doğrudan kaydetmek için tools/ruh_agaci_sunucu.py ile aç.)</span>`);
+  } catch(e){}
+})();
+</script>
+</body>
+</html>

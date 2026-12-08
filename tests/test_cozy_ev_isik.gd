@@ -24,6 +24,14 @@ const PREVIEW_SOURCES_B: Dictionary = {
 	"fener": [], ## madde 803: şömine fenerleri kalktı
 	"lamba": [Vector2(294, 208), Vector2(470, 128), Vector2(598, 208)],
 }
+## C yerleşimi (2026-12-02, gen_cozy_ev.py --yerlesim c): küçük basamaklı ev, mutfak lambası yok, şömine ekseni x 360
+const PREVIEW_SOURCES_C: Dictionary = {
+	"somine": [Vector2(360, 96)],
+	"kazan_ocak": [Vector2(240, 116)],
+	"mum": [Vector2(28, 78), Vector2(108, 78), Vector2(268, 78), Vector2(236, 142), Vector2(220, 206), Vector2(492, 78)],
+	"fener": [],
+	"lamba": [Vector2(422, 128)],
+}
 const DAY_TIME := 60.0
 const NIGHT_TIME := 450.0
 
@@ -63,7 +71,8 @@ func test_light_sources_sit_where_the_preview_put_them() -> void:
 		if not found.has(key):
 			found[key] = []
 		found[key].append((s["light"] as PointLight2D).position)
-	var preview: Dictionary = PREVIEW_SOURCES_B if preload("res://scripts/house_interior.gd").EV_YERLESIMI_B else PREVIEW_SOURCES
+	var hi: GDScript = preload("res://scripts/house_interior.gd")
+	var preview: Dictionary = PREVIEW_SOURCES_C if hi.EV_YERLESIMI_C else (PREVIEW_SOURCES_B if hi.EV_YERLESIMI_B else PREVIEW_SOURCES)
 	for key: String in preview:
 		var want: Array = preview[key]
 		var got: Array = found.get(key, [])
@@ -80,7 +89,8 @@ func test_light_sources_sit_where_the_preview_put_them() -> void:
 			fp = s["light"]
 	assert(is_equal_approx(fp.scale.x * 256.0, 178.0) and is_equal_approx(fp.scale.y / fp.scale.x, 0.72), "şömine yarıçapı 178, basıklık 0,72")
 	assert(light.window_night_lights().size() == 5, "5 kuzey penceresinde ay halesi: %d" % light.window_night_lights().size())
-	assert(light.window_day_lights().size() == 5 * 2 + 4, "5 pencere x (yelpaze + parıltı) + 4 alt pencere: %d" % light.window_day_lights().size())
+	var n_bottom: int = 3 if preload("res://scripts/house_interior.gd").EV_YERLESIMI_C else 4 ## C (2026-12-02): 3 alt pencere
+	assert(light.window_day_lights().size() == 5 * 2 + n_bottom, "5 pencere x (yelpaze + parıltı) + %d alt pencere: %d" % [n_bottom, light.window_day_lights().size()])
 	_cleanup()
 
 

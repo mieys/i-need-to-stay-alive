@@ -1,29 +1,15 @@
 extends RefCounted
-## Tabanca / Tüfek / Pompalı / Makineli ŞARJÖR DOLDURMA zaman çizelgesi (2026-11-13, madde 645; kullanıcı: "şarjör doldururken mermi veya şarjör
-## çıkarılıp eklenmiyor", sesler masaüstündeki 3 dosyadan). Prototip tools/proto_20261113/sarjor/index.html (kullanıcı onayladı).
-## SAF fonksiyonlar - kaster (weapon.gd) ve uzak kukla (remote_player.gd) gun_reload_fx.gd üzerinden AYNISINI oynatır (CLAUDE.md
-## "iki yer" kuralı). Kural / süre gun_mag_math.gd'de (değişmedi); burada sadece görünüş + ses anları.
-##
-## u = doldurma başından beri TEMEL saniye (silahın şarjörsüz atış aralığıyla ölçülmüş temel doldurma; gerçek süre kısalınca
-## sürücü u'yu hızlı ilerletir). Parça koordinatları silahın KENDİ doku pikseli (namlu sağa; aynalanınca sürücü çevirir).
-## Dokular + sesler tools/gen_gun_reload_fx.py (assets/fx/gun/reload/, assets/audio/gun/reload/).
-##
-## Sesler: [ad, anahtar an u, parça içindeki anahtar ofset sn]. Parça, anahtar anı tam olaya (şarjör oturur, kol çakılır...)
-## denk gelecek kadar ÖNCE başlar. Doldurma kısalınca parça en çok MAX_RATE hızlanır (perde biraz yükselir), gerisi üst üste biner.
 
 const MAX_RATE := 1.25
 
-const BASE_LEN := {"tabanca": 1.89, "tufek": 2.34, "makineli": 2.35} ## pompalı fişek sayısına bağlı (length())
-const TILT := {"tabanca": 0.62, "tufek": 0.42, "pompali": 0.34, "makineli": 0.40} ## rad, namlunun yukarı kalkışı
+const BASE_LEN := {"tabanca": 1.89, "tufek": 2.34, "makineli": 2.35}
+const TILT := {"tabanca": 0.62, "tufek": 0.42, "pompali": 0.34, "makineli": 0.40}
 
-## Tabanca: eğik şarjör dokusunun (8x9) oturmuş sol-üst köşesi; dışarı s satır kayınca (-s/2, +s) (kabza 2 satırda 1 px sola eğik).
 const TAB_MAG_AT := Vector2(5.0, 13.0)
-const TAB_MAG_OUT := 11.0 ## bu kadar satır kayınca kabzadan tamamen çıkar ve düşer
-const TAB_MAG_IN := 13.0 ## yeni şarjör bu kadar aşağıda belirir
+const TAB_MAG_OUT := 11.0
+const TAB_MAG_IN := 13.0
 const TUF_MAG_AT := Vector2(30.0, 16.0)
 const POM_SHELL_X := 30.0
-## Makineli (madde 652): uzun düz şarjörün (5x20, makineli_mag.png) oturmuş sol-üst köşesi; MAK_OUT satır kayınca düşer, yenisi MAK_IN
-## satır aşağıda belirip yukarı kayar. Anlar: çıkar 0,30 / düşer 0,40 / oturur 1,20 / kurma kolu geri 1,60 - ileri 1,95.
 const MAK_MAG_AT := Vector2(36.0, 28.0)
 const MAK_OUT := 14.0
 const MAK_IN := 16.0
@@ -33,12 +19,10 @@ const POM_FORE_BACK := 5.0
 const SPARK_A := Color("fff7d6")
 const SPARK_B := Color("ffd36b")
 
-## Pompalı fişek anları: ilk fişek SHELL0, sonra SHELL_GAP arayla; pompa son fişekten sonra.
 const SHELL0 := 0.32
 const SHELL_GAP := 0.33
-const MAX_SHELLS := 7 ## pompalı şarjörü (gun_mag_math.gd) ile aynı
+const MAX_SHELLS := 7
 
-## Atıştan sonraki pompa (pompali, pump_shot_sound.gd ile aynı 0,2 sn): kundak geri-ileri, kovan geri vuruşta çıkar.
 const PUMP_SHOT := {"b0": 0.20, "b1": 0.27, "f0": 0.29, "f1": 0.36, "eject": 0.27}
 
 
@@ -60,7 +44,6 @@ static func length(key: String, shells: int = -1) -> float:
 	return float(BASE_LEN.get(key, 1.89))
 
 
-## [ses adı, anahtar an u, parça içi anahtar ofset] - u'ya göre sıralı. Ses adı = assets/audio/gun/reload/<ad>.wav
 static func sounds(key: String, shells: int = -1) -> Array:
 	match key:
 		"tabanca":
@@ -73,13 +56,12 @@ static func sounds(key: String, shells: int = -1) -> Array:
 				out.append(["pompali_shell", SHELL0 + float(i) * SHELL_GAP, 0.07])
 			out.append(["pompali_pump", _last_shell(shells) + 0.425, 0.285])
 			return out
-		"makineli": ## ofsetler = kaynak klipteki tepe anı (tools/gen_makineli_ses.py)
+		"makineli":
 			return [["makineli_out", MAK["out"], 0.119], ["makineli_in", MAK["seat"], 0.241], ["makineli_back", MAK["back"], 0.391],
 				["makineli_fwd", MAK["fwd"], 0.144]]
 	return []
 
 
-## Ses parçasının başlaması gereken u: anahtar an - ofset (gerçek sn) -> u biriminde (speed = temel sn / gerçek sn).
 static func sound_start_u(at: float, key_offset: float, speed: float) -> float:
 	var rate: float = clampf(speed, 1.0, MAX_RATE)
 	return at - key_offset / rate * maxf(speed, 0.0001)
@@ -122,7 +104,6 @@ static func _out_u(key: String) -> float:
 	return 0.22 if key == "tabanca" else (0.46 if key == "tufek" else -1.0)
 
 
-## Pompa kundağı geri kayması (doku px, negatif = geri): b0-b1 geri, f0-f1 ileri.
 static func fore_dx(u: float, b0: float, b1: float, f0: float, f1: float) -> float:
 	if u < b0 or u >= f1:
 		return 0.0
@@ -133,8 +114,6 @@ static func fore_dx(u: float, b0: float, b1: float, f0: float, f1: float) -> flo
 	return -roundf(POM_FORE_BACK * (1.0 - _smooth((u - f0) / (f1 - f0))))
 
 
-## Poz: tilt (rad, + = namlu yukarı), lift (dünya px yukarı), kick (dünya px namlu boyunca GERİ), sx/sy (ikon ekseninde ölçek).
-## u <= 0 ve u >= length'te nötr.
 static func pose(key: String, u: float, shells: int = -1) -> Dictionary:
 	var out := {"tilt": 0.0, "lift": 0.0, "kick": 0.0, "sx": 1.0, "sy": 1.0}
 	var L: float = length(key, shells)
@@ -186,9 +165,6 @@ static func pose(key: String, u: float, shells: int = -1) -> Dictionary:
 	return out
 
 
-## Parçalar: tex = gövde dokusu (&"" = asıl çizim, yoksa assets/fx/gun/reload/<ad>.png), back = silahın ARKASINDA çizilen
-## [ad, sol-üst doku px, alfa] (kabzadan/yuvadan çıkan şarjör ve fişek gövdenin içinde gizli kalır), front = önünde,
-## sparks = [doku px, renk, alfa] (şarjör oturunca 3 kıvılcım pikseli).
 static func parts(key: String, u: float, shells: int = -1) -> Dictionary:
 	var back: Array = []
 	var front: Array = []
@@ -262,7 +238,7 @@ static func parts(key: String, u: float, shells: int = -1) -> Dictionary:
 			if u >= o0 and u < float(MAK["drop"]):
 				var dy: float = 1.0
 				if u < float(MAK["out"]):
-					dy = (u - o0) / 0.08 ## kilit açılır: 1 satır
+					dy = (u - o0) / 0.08
 				else:
 					dy = 1.0 + (MAK_OUT - 1.0) * pow((u - float(MAK["out"])) / (float(MAK["drop"]) - float(MAK["out"])), 2.0)
 				back.append([&"makineli_mag", MAK_MAG_AT + Vector2(0.0, roundf(dy)), 1.0])
@@ -274,7 +250,6 @@ static func parts(key: String, u: float, shells: int = -1) -> Dictionary:
 	return {"tex": tex, "back": back, "front": front, "sparks": sparks}
 
 
-## Atış sonrası pompa (yalnız pompali): kundak parçası. u = atıştan beri gerçek sn.
 static func pump_shot_parts(u: float) -> Dictionary:
 	var fx: float = fore_dx(u, PUMP_SHOT["b0"], PUMP_SHOT["b1"], PUMP_SHOT["f0"], PUMP_SHOT["f1"])
 	if fx == 0.0:
@@ -294,14 +269,12 @@ static func _half(v: Vector2) -> Vector2:
 	return (v * 2.0).round() * 0.5
 
 
-## Boş şarjörün düştüğü an (u) - yoksa -1 (pompalı fişekleri tek tek sürülür, şarjörü yok).
 static func drop_u(key: String) -> float:
 	if key == "makineli":
 		return float(MAK["drop"])
 	return 0.32 if key == "tabanca" else (0.52 if key == "tufek" else -1.0)
 
 
-## Düşen şarjör: kopma anındaki merkezi (doku px), "üst" ekseni (doku uzayında, şarjörün ağzı) ve mags_drop.png satırı.
 static func drop_piece(key: String) -> Dictionary:
 	if key == "tabanca":
 		return {"center": TAB_MAG_AT + Vector2(-TAB_MAG_OUT * 0.5, TAB_MAG_OUT) + Vector2(4.0, 4.5), "up": Vector2(0.5, -1.0).normalized(), "row": 0}

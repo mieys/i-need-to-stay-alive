@@ -1,35 +1,20 @@
 extends Node
 class_name HouseIntro
 
-## OYUN AÇILIŞI (kullanıcı isteği 2026-10-19, madde 313): "oyuncular bu evin içinde spawnlanacak ... bazıları kanepede oturacak bazıları
-## kenarda duracak bazıları şöminenin yanında. oyun başlangıcının hikayesi herkes huzurluyken birden depreme benzer seslerin gelmesi ve
-## 30 saniyelik geri sayımın başlayıp yaratıkların adaya saldırdığının bildirimi gelmesi ile olacak. deprem esnasında oyuncular ve
-## büyükanne endişeli görünecek (üstlerinde korktuklarına dair emoji) ... büyükanne pencereden bakarak adaya canavarların saldırdığını
-## söyleyecek ve oyuncular dışarı çıkıp savaşa koyulacak."
-##  - Evreler: PEACE (huzur, PEACE_SECONDS) -> COUNTDOWN (deprem + bildirim + 30 sn geri sayım; ilk QUAKE_SECONDS'i sarsıntı) -> DONE.
-##  - GameManager.invasion_pending açılış boyunca true: yaratık doğmaz, oyun saati işlemez (enemy_spawner.gd / game_manager.gd).
-##  - Zaman HOST'ta: çok oyunculuda huzur saati herkesin Main'i hazır olunca (ya da READY_TIMEOUT) başlar; evre geçişleri güvenilir RPC
-##    (bu düğüm: Main/HouseInterior/HouseIntro). İstemci aldığı evreyi kendi saatiyle de sürdürür (paket kaçsa da geri sayım biter);
-##    sonradan katılana yakalama ile o anki evre + kalan süre gider.
-##  - Görünenler her peer'de YEREL (ağ trafiği yok): oyuncu oturuş/duruş yerleri (kendi oyuncusunu dizinine göre yerleştirir - oturuş
-##    klibi ride_<yön> ağdan klip adıyla gider), kamera sarsıntısı (deprem SESİ yok, madde 418) + tavandan toz (house_damage_fx.gd), korku balonları
-##    (fear_emote.gd), babaanne (babaanne_npc.gd evreyi okur: endişe -> pencereden bakar -> "canavarlar saldırıyor").
 
 signal phase_changed(phase: int)
 
 enum Phase { NONE, PEACE, COUNTDOWN, DONE }
 
-const PEACE_SECONDS := 4.5 ## 9 -> 4,5 (kullanıcı 2026-11-07: "saldırması çok uzun sürüyor, yarıya indir")
-const COUNTDOWN_SECONDS := 15.0 ## 30 -> 15 (aynı istek)
+const PEACE_SECONDS := 4.5
+const COUNTDOWN_SECONDS := 15.0
 const QUAKE_SECONDS := 5.5
-const READY_TIMEOUT := 20.0 ## çok oyunculu: yavaş yükleyen oyuncuyu bundan uzun beklemez
-## DEPREM SESİ YOK (kullanıcı 2026-11-06, madde 418: "deprem seslerini iptal et"): eski deprem.wav dışarıda da aynı çalıyordu; iç/dış ayrı ses
-## denendi, sonra ikisi de kaldırıldı. Deprem = yalnız kamera sarsıntısı + tavandan toz + korku balonları + bildirim.
+const READY_TIMEOUT := 20.0
 const FearEmoteScript := preload("res://scripts/fear_emote.gd")
 const CameraShakeScript := preload("res://scripts/camera_shake.gd")
 
 var phase: int = Phase.NONE
-var _t: float = 0.0 ## evrenin içinde geçen süre
+var _t: float = 0.0
 var _wait_ready: float = 0.0
 var _quake_fx_done: bool = false
 var _house: Node = null
@@ -54,7 +39,6 @@ func is_active() -> bool:
 	return phase == Phase.PEACE or phase == Phase.COUNTDOWN
 
 
-## Geri sayım evresinde geçen süre (değilse -1) - babaanne'nin endişe -> pencere -> konuşma sırası bunu okur.
 func countdown_elapsed() -> float:
 	return _t if phase == Phase.COUNTDOWN else -1.0
 
@@ -63,14 +47,12 @@ func countdown_left() -> float:
 	return maxf(0.0, COUNTDOWN_SECONDS - _t) if phase == Phase.COUNTDOWN else 0.0
 
 
-## house_interior.gd: yeni koşunun başında (geri katılım değilken) bir kez.
 func begin() -> void:
 	GameManager.invasion_pending = true
 	_set_phase(Phase.PEACE, 0.0)
 
 
 func _process(delta: float) -> void:
-	## Yükleme katmanı hâlâ ekrandayken (açılış ısınması onun arkasında biter, loading_overlay.gd) huzur / geri sayım saati işlemez.
 	if phase != Phase.DONE and get_tree().get_node_count_in_group(&"loading_overlay") > 0:
 		return
 	match phase:
@@ -78,7 +60,7 @@ func _process(delta: float) -> void:
 			if is_authority() and NetworkManager.is_multiplayer_active and not _all_ready():
 				_wait_ready += delta
 				if _wait_ready < READY_TIMEOUT:
-					return ## huzur saati herkes yüklenince başlar
+					return
 			_t += delta
 			if is_authority() and _t >= PEACE_SECONDS:
 				_host_advance(Phase.COUNTDOWN)
@@ -89,7 +71,7 @@ func _process(delta: float) -> void:
 				if is_authority():
 					_host_advance(Phase.DONE)
 				elif _t >= COUNTDOWN_SECONDS + 3.0:
-					_set_phase(Phase.DONE, 0.0) ## host paketi kaçtı/gecikti: yerelde de bitir
+					_set_phase(Phase.DONE, 0.0)
 
 
 func _all_ready() -> bool:
@@ -130,8 +112,6 @@ func _set_phase(p: int, elapsed: float) -> void:
 		phase_changed.emit(p)
 
 
-# ------------------------------------------------------------------ geri sayım + deprem
-
 func _start_countdown(elapsed: float) -> void:
 	_quake_fx_done = false
 	var main: Node = _main()
@@ -163,13 +143,11 @@ func _tick_quake(delta: float) -> void:
 	_shake_acc -= delta
 	if _shake_acc <= 0.0:
 		_shake_acc = 0.25
-		## sarsıntı dalgalı söner: başta güçlü, sonlara doğru hafif artçılar
 		var k: float = 1.0 - _t / QUAKE_SECONDS
 		if CameraShakeScript.trauma < 0.5 * k:
 			CameraShakeScript.add(0.18 * k + 0.04)
 
 
-## "bazılarının" üstünde korku balonu: oyuncu dizinine göre (her peer aynı seçer) - 3 oyuncudan 2'si; babaanne her zaman.
 func _show_fear_emotes() -> void:
 	if not is_inside_tree():
 		return
@@ -191,8 +169,6 @@ func _main() -> Node:
 		return _house.get_parent()
 	return null
 
-
-# ------------------------------------------------------------------ yakalama
 
 func _send_catchup(peer_id: int) -> void:
 	if not is_inside_tree() or not NetworkManager.is_host:

@@ -1,24 +1,16 @@
 shader_type canvas_item;
-// Önceden çarpılmış alfa: alev NORMAL kaplanır, etrafındaki parıltı EKLENİR (tek geçiş, ikinci düğüm yok).
 render_mode blend_premul_alpha;
 
-// Ateş Asası alevinin BÜKÜLMESİ (madde 640): alevin ağızdan x uzaklıktaki parçası theta(x) kadar dönük çizilir (uç geride kalıp kavis çizer).
-// Hesap scripts/weapon_traits/flame_bend.gd unbend() ile AYNI (hasar alanı da onu kullanır). Dörtlü ağız merkezli, alevin dönebileceği
-// her yeri kapsayan kare; her çıktı SANAT pikseli tek kaynak pikseli örnekler (piksel ızgarası bozulmaz). Kaynak = o anki animasyon
-// karesi (fx_enchant_sprite her karede region'ı yazar).
-
 uniform sampler2D sheet : filter_nearest;
-uniform vec4 region;      // karenin sayfadaki yeri (px)
+uniform vec4 region;
 uniform vec2 sheet_size;
-uniform vec2 nozzle;      // ağzın karedeki yeri (px)
-uniform vec2 quad_px;     // dörtlünün boyu (sanat px)
+uniform vec2 nozzle;
+uniform vec2 quad_px;
 uniform float flen = 177.0;
-uniform float flip_y = 1.0; // sola bakarken -1 (bulut yine yukarıda)
+uniform float flip_y = 1.0;
 uniform float bend[16];
-// PARILTI (2026-11-13, kullanıcı: "ateş asasının ateş efekti hafif parıltılı gözüksün, çok çiğ"): alevin kendi renginden SANAT pikseli
-// ızgarasında yumuşak hale (2 ve 4 px halkada 16 örnek), çekirdekte hafif ışıma, yavaş nefes. 0 = eski çiğ görünüm.
 uniform float glow = 0.55;
-uniform float glow_core = 0.22;   // opak alev piksellerine eklenen ışıma payı
+uniform float glow_core = 0.22;
 uniform float breath_speed = 5.0;
 
 vec4 src_px(vec2 s) {

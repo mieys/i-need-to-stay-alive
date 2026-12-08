@@ -1,26 +1,14 @@
 extends Node2D
 
-## Elit yaratık aurası - "B - Yükselen Kıvılcımlar" (kullanıcı seçimi 2026-10-02, 4 prototipten;
-## https://claude.ai/artifact/Wavi4u7gKgLhAUwiXEYM6D). Sayfa tools/gen_elite_aura.py ile üretilir
-## (assets/fx/elite/elite_aura.png: 16 kare x 2 satır - üst ARKA, alt ÖN katman).
-##
-## enemy.gd make_elite() ekler; host'taki gerçek yaratık ve istemcideki kopya AYNI yoldan geçtiği için herkes aynı aurayı
-## görür, ağdan veri gitmez. Bu düğüm ÖN katmandır (yaratığın sprite'ından SONRA eklenir -> önünde); ARKA katman ayrı bir
-## Sprite2D olarak yaratığın ilk çocuğu yapılır (sprite'ın altında). Düğüm ayak noktasında durur (gece ışığı da orada).
-## Gece ışığı: night_glow_catalog.gd BY_SCRIPT (mor, sisteyken çizilmez - gizli yaratığın yerini ele vermesin).
-## Yaratık ölünce ya da hayalet görünmezliğindeyken (is_ability_invisible) aura da gizlenir.
 
 const PixelDraw := preload("res://scripts/pixel_draw.gd")
 const SHEET := preload("res://assets/fx/elite/elite_aura.png")
 const FRAMES := 16
 const FPS := 10.0
-## Sayfadaki ayak merkezi ve referans ayak elipsinin yarı genişliği (texel) - gen_elite_aura.py CX/FY/REF_RX ile aynı.
 const FOOT := Vector2(40.0, 60.0)
 const REF_RX := 22.0
-## Aura elipsinin yarı genişliği = gövde genişliğinin bu kadarı (prototipte onaylanan oran).
 const BODY_FILL := 0.42
 
-## Gece ışığı yarıçapı (night_glow_catalog "rp").
 var glow_radius: float = 40.0
 
 var _back: Sprite2D = null
@@ -28,10 +16,8 @@ var _front: Sprite2D = null
 var _t: float = 0.0
 
 
-## foot: yaratık kökü koordinatında ayak (gölge) merkezi; body_width: görünen gövde genişliği (dünya birimi).
 func setup(host: Node2D, foot: Vector2, body_width: float) -> void:
 	position = foot
-	## Ölçek yarım adımlarla (1, 1.5, 2...) - piksel ızgarası düzensizleşmesin; küçük yaratıklarda en az 1.
 	var aura_scale: float = maxf(1.0, roundf(body_width * BODY_FILL / (REF_RX * PixelDraw.TEXEL) * 2.0) / 2.0)
 	var s: float = aura_scale * PixelDraw.TEXEL
 	glow_radius = REF_RX * s * 1.6
@@ -41,7 +27,7 @@ func setup(host: Node2D, foot: Vector2, body_width: float) -> void:
 	_back.name = "EliteAuraBack"
 	_back.position = foot
 	host.add_child(_back)
-	host.move_child(_back, 0) ## yaratığın sprite'ından ÖNCE çizilsin
+	host.move_child(_back, 0)
 	_t = randf() * float(FRAMES) / FPS
 	_apply_frame()
 

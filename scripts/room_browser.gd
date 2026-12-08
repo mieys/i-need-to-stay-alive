@@ -1,27 +1,18 @@
 extends Control
-const Loc := preload("res://scripts/localization.gd") ## dil desteği: Loc.t / Loc.pct (madde 446)
+const Loc := preload("res://scripts/localization.gd")
 
-## Çok oyunculu ODA LİSTESİ (kullanıcı isteği 2026-10-11: "insanlar oda kurup odalarına şifre koyup oyuncu sayısı v.b limitleri
-## koyup birbirlerinin odalarına girebilmeli"; onaylanan prototip: oda listesi + "Oda kur" penceresi + şifre sorusu).
-## Akış: burası -> karakter seçimi (lobby_menu.gd; 2026-10-16 oda lobisi room_lobby.gd aradan çıktı, sadece eski sürümlü host için duruyor). Ekran tamamen KODLA kurulur (.tscn sadece kök).
-## Liste: aynı ağdaki (LAN beacon v2) + internet (Epic) odaları TEK listede; satır = oda adı, host, oyuncu x/sınır, tür, şifre,
-## durum. Kilitli odaya tıklayınca satırın altında şifre sorulur; dolu oda tıklanmaz; "oyunda" oda tıklanır (sadece o oyundan
-## düşenler geri girebilir - host kalanları reddeder). Altta elle "IP ile katıl" yedeği. Şifre/sınır kontrolü HOST'ta yapılır
-## (bkz. network_manager.gd ODA AYARLARI bloğu), buradaki kilit sadece arayüz bilgisi.
-## MASAÜSTÜ (2026-10-16, kullanıcı: "oda kurma ekranını çok oyunculu moda uygun hale getir" + "arka plan ana menüdekiyle aynı olsun"):
-## karakter seçimiyle (lobby_select_desktop.gd "SEÇİM D") AYNI ızgara + koyu kit (menu_dark_kit.gd) + "Ocak Başı" arka planı
-## (menu_hearth_bg.gd): sol sütun mod kutusu (ANA MENÜ, durum) + adın + HEP AÇIK "ODA KUR" formu (eski açılır pencere), sağ oda listesi,
-## alt sağ IP ile katıl. TELEFON (2026-10-19, madde 279): prototip S "Seçenek 1" Gece Sıvası düzeni (_build_phone + _build_dialog açılır pencere), arka plan aynı sahne.
 
 const UiAnim := preload("res://scripts/ui_anim.gd")
 const LobbyUI := preload("res://scripts/menu_lobby_ui.gd")
 const MobileUIScript := preload("res://scripts/mobile_ui.gd")
 const DK := preload("res://scripts/menu_dark_kit.gd")
+const WoodFont := preload("res://scripts/wood_font.gd")
 const GameModeScript := preload("res://scripts/pvp/game_mode.gd")
 const HearthBg := preload("res://scripts/menu_hearth_bg.gd")
 const PK := preload("res://scripts/phone_menu_kit.gd")
-const MapProfilesScript := preload("res://scripts/map_profiles.gd") ## harita seçimi (madde 444)
-## Masaüstü ızgarası (lobby_select_desktop.gd LEFT / MID+RIGHT / START_Y ile aynı sütunlar).
+const MapProfilesScript := preload("res://scripts/map_profiles.gd")
+const RingSpinner := preload("res://scripts/ui_ring_spinner.gd")
+const HT := preload("res://scripts/hud_theme.gd")
 const D_LEFT := Rect2(32, 24, 440, 1024)
 const D_LIST := Rect2(488, 24, 1400, 908)
 const D_IP := Rect2(488, 948, 1400, 100)
@@ -45,33 +36,33 @@ var _create_btn: Button = null
 var _online_rooms: Array = []
 var _online_searched: bool = false
 var _online_timer: Timer = null
-## Şifre sorusu açık olan satır (oda anahtarı) + o satırın hata mesajı.
 var _pw_key: String = ""
 var _pw_error: String = ""
 var _pw_input: LineEdit = null
-## Şu an katılmaya çalışılan oda (ret gelirse şifre sorusu ona açılır).
 var _pending: Dictionary = {}
-## IP ile katılınca şifre istendiyse listede satırı olmadığı için geçici satır (şifre sorusu altında açılır).
 var _ip_room: Dictionary = {}
-## Çift tıklamayı önler. Epic adımları (await) saniyeler sürebilir - LAN'da bağlantı düşünce, internette en geç BUSY_MIN_MS sonra
-## yeniden açılır (tekrar basmak eski denemeyi zaten iptal eder, bkz. NetworkManager._online_attempt).
 var _busy: bool = false
 var _busy_since_msec: int = 0
 const BUSY_MIN_MS := 1500
+const JOIN_OVERLAY_TIMEOUT_MS := 25000
+const EPIC_WAIT_STATUS := "Epic'e bağlanılıyor..."
+var _join_overlay: Control = null
+var _join_overlay_label: Label = null
+var _join_overlay_status: Label = null
+var _join_online: bool = false
+var _join_was_active: bool = false
+var _join_since_msec: int = 0
 
-## "Oda kur" penceresi.
 var _dialog: Control = null
 var _room_name_input: LineEdit = null
 var _room_pw_input: LineEdit = null
 var _online_choice_btn: Button = null
 var _lan_choice_btn: Button = null
 var _use_online: bool = false
-## Oyun modu (PvPvE, madde 607): Ortak (co-op) / 2v2 Takım. Yalnız masaüstü formunda; telefon hep Ortak.
 var _mode_coop_btn: Button = null
 var _mode_pvp_btn: Button = null
 var _room_mode: String = "coop"
 var _dialog_error: Label = null
-## Masaüstü: oda sayısı (liste başlığı) + bağlantı seçiminin açıklaması.
 var _count_label: Label = null
 var _conn_hint: Label = null
 
@@ -114,20 +105,26 @@ func _exit_tree() -> void:
 
 
 func _process(_delta: float) -> void:
-	## Bağlanma denemesi bittiyse (başarısız / reddedildi / koptu) düğmeler yeniden açılsın.
 	if _busy and not NetworkManager.is_multiplayer_active and Time.get_ticks_msec() - _busy_since_msec > BUSY_MIN_MS:
 		_set_busy(false)
+	if _join_overlay != null and _join_overlay.visible:
+		var active: bool = NetworkManager.is_multiplayer_active
+		var waited: int = Time.get_ticks_msec() - _join_since_msec
+		if active:
+			_join_was_active = true
+		elif _join_was_active or (not _join_online and waited > BUSY_MIN_MS) or waited > JOIN_OVERLAY_TIMEOUT_MS:
+			_hide_join_overlay()
 
 
 func _unhandled_input(event: InputEvent) -> void:
 	if not event.is_action_pressed("ui_cancel"):
 		return
 	get_viewport().set_input_as_handled()
-	if _mobile and is_instance_valid(_dialog) and _dialog.visible: ## telefonda sistem geri tuşu önce açık pencereyi kapatır
+	if _mobile and is_instance_valid(_dialog) and _dialog.visible:
 		_dialog.visible = false
 	elif _mobile and is_instance_valid(_ph_ip_dialog) and _ph_ip_dialog.visible:
 		_ph_ip_dialog.visible = false
-	elif not _pw_key.is_empty(): ## açık şifre sorusu önce kapanır
+	elif not _pw_key.is_empty():
 		_pw_key = ""
 		_pw_error = ""
 		_rebuild_list()
@@ -135,7 +132,6 @@ func _unhandled_input(event: InputEvent) -> void:
 		_on_back_pressed()
 
 
-# ---------------------------------------------------------------------------------------------------- masaüstü yerleşimi (SEÇİM D)
 func _build_desktop() -> void:
 	var col := DK.v(16)
 	col.add_child(_d_mode_box())
@@ -168,7 +164,6 @@ func _d_input(text: String, placeholder: String, max_len: int) -> LineEdit:
 	return e
 
 
-## Seçimdeki oda kutusunun yerinde: başlık + ANA MENÜ + bilgi çipleri + durum metni.
 func _d_mode_box() -> PanelContainer:
 	var box := DK.box(DK.C_PANEL, DK.C_LINE, 14)
 	var v := DK.v(8)
@@ -192,7 +187,6 @@ func _d_mode_box() -> PanelContainer:
 	return box
 
 
-## Adın: seçimdeki kendi oyuncu kartının görünümü (renk şeridi + yüz), ad yerinde düzenlenir.
 func _d_name_card() -> PanelContainer:
 	var card := DK.box(DK.C_PANEL3, DK.C_ACCENT, 10)
 	var hb := DK.h(12)
@@ -215,7 +209,6 @@ func _d_name_card() -> PanelContainer:
 	return card
 
 
-## Eski "Oda kur" penceresinin alanları, hep açık.
 func _d_create_box() -> PanelContainer:
 	var box := DK.box(DK.C_PANEL, DK.C_LINE, 16)
 	var v := DK.v(10)
@@ -261,14 +254,14 @@ func _d_create_box() -> PanelContainer:
 	_dialog_error = DK.wrap("", DK.FS_LABEL, DK.C_BAD, D_LEFT.size.x - 32, 2)
 	v.add_child(_dialog_error)
 	_create_btn = DK.btn("ODAYI KUR", "primary", DK.FS_TITLE, 72, 0)
+	WoodFont.apply_button(_create_btn, "cream")
 	_create_btn.pressed.connect(_on_create_pressed)
-	_create_btn.add_to_group(&"gamepad_first_focus") ## kumanda: ilk odak ANA MENÜ değil asıl eylem (ilk A sahneden çıkarıyordu)
+	_create_btn.add_to_group(&"gamepad_first_focus")
 	v.add_child(_create_btn)
 	box.add_child(v)
 	return box
 
 
-## Sağ: oda listesi (seçimdeki orta + sağ sütunun yerinde).
 func _d_list_box() -> PanelContainer:
 	var box := DK.box(DK.C_PANEL, DK.C_LINE, 16)
 	var v := DK.v(10)
@@ -304,7 +297,6 @@ func _d_list_box() -> PanelContainer:
 	return box
 
 
-## Sütunlar: oda adı esner; host, oyuncu, tür, şifre, durum sabit.
 const D_COLS := [-1.0, 240.0, 120.0, 170.0, 150.0, 120.0]
 
 
@@ -319,10 +311,9 @@ func _d_col_size(c: Control, i: int) -> void:
 		(c as Label).text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 
 
-## Glif + yazı hücresi (sabit genişlikte).
 func _d_cell(i: int, tex: Texture2D, t: String, col: Color) -> HBoxContainer:
 	var hb := DK.h(8)
-	hb.add_child(DK.room_icon(tex)) ## oda ikonları Raven 16x16 (madde 757)
+	hb.add_child(DK.room_icon(tex))
 	var l := DK.lbl(t, DK.FS_LABEL, col)
 	l.clip_text = true
 	l.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
@@ -423,7 +414,6 @@ func _d_ip_box() -> PanelContainer:
 	return box
 
 
-## Seçim düğmesi (en fazla oyuncu / bağlantı): telefonda bej sage/tan, masaüstünde koyu kit karosu.
 func _style_choice(b: Button, on: bool) -> void:
 	if _mobile:
 		PK.set_kind(b, "selected" if on else ("disabled" if b.disabled else "secondary"))
@@ -431,12 +421,6 @@ func _style_choice(b: Button, on: bool) -> void:
 		DK.style_button(b, "tile_on" if on else ("tile_locked" if b.disabled else "tile"), 4, 6.0)
 
 
-# ---------------------------------------------------------------------------------------------------- telefon (2026-10-19)
-## TELEFON (kullanıcı seçimi prototip S "Seçenek 1", mobil_proto.gd S_oda; Gece Sıvası): üstte geri + ÇOK OYUNCU + durum satırı, sağ
-## üstte İNTERNET / LAN sekmeleri (listeyi süzer); solda HIZLI KATIL (şifresiz, dolu olmayan, oyunda olmayan ilk oda) / ODA KUR /
-## IP İLE KATIL + oyuncu adı kartı; sağda oda satırları (oda türü simgesi, ad + kilit, durum + kuran, dolu/boş oyuncu yuvaları, KATIL /
-## şifreli KATIL / DOLU / oyundaysa GERİ DÖN), şifreli odanın altında şifre satırı. Prototipteki kuranın portresi, oyuncu yüzleri ve
-## ping ağ verisinde YOK - yerine oda türü simgesi + yuvalar. Masaüstü yolu (SEÇİM D) aynı.
 const PH_LEFT_W := 560.0
 const PH_LIST_X := PK.SIDE + PH_LEFT_W + 40.0
 const PH_ROW_H := 178.0
@@ -463,7 +447,6 @@ func _build_phone() -> void:
 	_status_label.clip_text = true
 	_status_label.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 	_ph_root.add_child(_status_label)
-	## Sekmeler (sağ üst).
 	var tabs := DK.h(16)
 	tabs.name = "KindTabs"
 	tabs.set_anchors_preset(Control.PRESET_TOP_RIGHT)
@@ -479,7 +462,6 @@ func _build_phone() -> void:
 		tabs.add_child(b)
 		_ph_tabs.append(b)
 	_ph_root.add_child(tabs)
-	## Sol sütun.
 	var left := DK.v(24)
 	left.name = "Actions"
 	left.position = Vector2(PK.SIDE, 176.0)
@@ -501,7 +483,6 @@ func _build_phone() -> void:
 	left.add_child(ip_btn)
 	left.add_child(_ph_name_card())
 	_ph_root.add_child(left)
-	## Sağ: oda sayısı + YENİLE + liste.
 	_count_label = PK.lbl("", PK.FS_BODY, DK.C_DIM)
 	_count_label.position = Vector2(PH_LIST_X, 176.0)
 	_count_label.size = Vector2(500, 72)
@@ -571,7 +552,6 @@ func _ph_set_tab(online: bool, sound: bool = true) -> void:
 	_rebuild_list()
 
 
-## Sekmedeki odalar (İNTERNET = Epic odaları, LAN = keşfedilen + IP ile girilen).
 func _ph_visible_rooms() -> Array:
 	return _rooms().filter(func(r: Dictionary) -> bool: return (str(r["kind"]) == "online") == _ph_tab_online)
 
@@ -586,7 +566,6 @@ func _ph_quick_join() -> void:
 	_status_label.text = "Şu an girilebilecek açık oda yok - ODA KUR ile sen kur."
 
 
-## Oda satırı: tür simgesi | ad (+ kilit) / durum, kuran | oyuncu yuvaları | KATIL.
 func _ph_room_row(r: Dictionary) -> PanelContainer:
 	var full: bool = int(r["players"]) >= int(r["max_players"]) and not bool(r["in_game"])
 	var faded: bool = full or bool(r["in_game"])
@@ -656,7 +635,6 @@ func _ph_room_row(r: Dictionary) -> PanelContainer:
 	return row
 
 
-## Şifreli odanın altında: Şifre kutusu + KATIL / VAZGEÇ (+ hata).
 func _ph_password_row(r: Dictionary) -> PanelContainer:
 	var box := PK.inset(0.95, 20.0, DK.C_ACCENT)
 	var v := DK.v(8)
@@ -687,7 +665,6 @@ func _ph_password_row(r: Dictionary) -> PanelContainer:
 	return box
 
 
-## IP ile katıl penceresi (keşif güvenlik duvarına takılırsa; şifreli odaysa host reddeder, şifre satırı açılır).
 func _build_ip_dialog() -> void:
 	_ph_ip_dialog = Control.new()
 	_ph_ip_dialog.name = "IpDialog"
@@ -726,7 +703,6 @@ func _build_ip_dialog() -> void:
 	_ph_ip_dialog.add_child(panel)
 
 
-# ---------------------------------------------------------------------------------------------------- liste
 func _rooms() -> Array:
 	var out: Array = []
 	for g in NetworkManager.get_discovered_lan_games():
@@ -807,6 +783,7 @@ func _join(r: Dictionary, password: String) -> void:
 	_set_busy(true)
 	NetworkManager.join_password = password
 	_status_label.text = Loc.t("\"%s\" odasına bağlanılıyor...") % r["room_name"]
+	_show_join_overlay(Loc.t("\"%s\" odasına katılınıyor...") % r["room_name"], r["kind"] == "online")
 	if r["kind"] == "online":
 		NetworkManager.join_online(str(r["host_id"]), str(r["host_name"]), _player_name(), NetworkManager.local_char_id)
 	else:
@@ -822,13 +799,13 @@ func _on_ip_join_pressed() -> void:
 		_status_label.text = "IP adresini yaz (ör. 192.168.1.50:7777)."
 		return
 	var port: int = int(parts[1]) if parts.size() > 1 and parts[1].is_valid_int() else LAN_PORT
-	## Şifreli odaysa host "şifreli" diye reddeder ve şifre sorusu bu girdi için açılır.
 	_join({"key": "ip:%s:%d" % [ip, port], "kind": "lan", "ip": ip, "port": port, "room_name": "%s:%d" % [ip, port],
 		"host_name": ip, "players": 0, "max_players": NetworkManager.MAX_PLAYERS, "locked": false, "in_game": false}, "")
 
 
 func _on_join_rejected(code: int, message: String) -> void:
 	_status_label.text = message
+	_hide_join_overlay()
 	if (code == NetworkManager.REJECT_PASSWORD_NEEDED or code == NetworkManager.REJECT_PASSWORD_WRONG) and not _pending.is_empty():
 		if str(_pending["key"]).begins_with("ip:"):
 			_ip_room = _pending.duplicate()
@@ -840,17 +817,66 @@ func _on_join_rejected(code: int, message: String) -> void:
 
 func _on_join_failed() -> void:
 	_set_busy(false)
+	_hide_join_overlay()
 
 
 func _on_status(text: String) -> void:
 	if _status_label != null:
 		_status_label.text = text
+	if _join_overlay != null and _join_overlay.visible:
+		if not NetworkManager.is_multiplayer_active and text != EPIC_WAIT_STATUS:
+			_hide_join_overlay()
+		else:
+			_join_overlay_status.text = text
+
+
+func _show_join_overlay(text: String, online: bool) -> void:
+	if _join_overlay == null:
+		_join_overlay = Control.new()
+		_join_overlay.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+		_join_overlay.mouse_filter = Control.MOUSE_FILTER_STOP
+		var shade := ColorRect.new()
+		shade.color = Color(HT.DEEP, 0.6)
+		shade.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+		shade.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		_join_overlay.add_child(shade)
+		var center := CenterContainer.new()
+		center.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+		center.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		_join_overlay.add_child(center)
+		var box := DK.box(DK.C_PANEL, DK.C_LINE, 28)
+		box.custom_minimum_size.x = 560
+		center.add_child(box)
+		var v := DK.v(18)
+		box.add_child(v)
+		var spin := RingSpinner.new()
+		spin.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+		v.add_child(spin)
+		_join_overlay_label = DK.lbl("", DK.FS_BODY, DK.C_TEXT, HORIZONTAL_ALIGNMENT_CENTER)
+		_join_overlay_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		v.add_child(_join_overlay_label)
+		_join_overlay_status = DK.lbl("", DK.FS_LABEL, DK.C_DIM, HORIZONTAL_ALIGNMENT_CENTER)
+		_join_overlay_status.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		v.add_child(_join_overlay_status)
+		add_child(_join_overlay)
+	_join_overlay_label.text = text
+	_join_overlay_status.text = ""
+	_join_online = online
+	_join_was_active = false
+	_join_since_msec = Time.get_ticks_msec()
+	_join_overlay.visible = true
+	_join_overlay.move_to_front()
+
+
+func _hide_join_overlay() -> void:
+	if _join_overlay != null:
+		_join_overlay.visible = false
 
 
 func _set_busy(value: bool) -> void:
 	_busy = value
 	_busy_since_msec = Time.get_ticks_msec()
-	if _mobile: ## telefon düğmeleri: kapalıyken soluk
+	if _mobile:
 		for b: Button in [_ph_quick, _create_btn, _refresh_btn]:
 			if b:
 				b.disabled = value
@@ -895,7 +921,6 @@ func _commit_name() -> void:
 		return
 	var n: String = _name_input.text.strip_edges()
 	if not n.is_empty() and n != NetworkManager.local_player_name:
-		## Masaüstünde form hep açık: oda adı hâlâ "<eski ad> odası" ise yeni adla güncellenir (elle yazılmışsa dokunulmaz).
 		var was_default: bool = not _mobile and _room_name_input != null and _room_name_input.text == Loc.t("%s odası") % NetworkManager.local_player_name
 		NetworkManager.update_local_player_name(n)
 		if was_default:
@@ -919,8 +944,6 @@ func _on_back_pressed() -> void:
 	get_tree().change_scene_to_file("res://scenes/main_menu.tscn")
 
 
-# ---------------------------------------------------------------------------------------------------- "Oda kur" penceresi (telefon; masaüstünde form solda hep açık)
-## Telefon (2026-10-19, Gece Sıvası): oda adı, şifre, en fazla oyuncu (2-8), bağlantı (İnternet / LAN), VAZGEÇ / KUR.
 func _build_dialog() -> void:
 	_dialog = Control.new()
 	_dialog.name = "CreateDialog"
@@ -988,8 +1011,6 @@ func _build_dialog() -> void:
 	_set_connection(NetworkManager.is_online_available())
 
 
-## Oda satırı başlığı: ana harita dışındaki odalarda harita adı parantez içinde (madde 444). Madde 604: harita OYUNU BAŞLAT'tan sonra
-## dünya haritasında seçildiği için yalnız BAŞLAMIŞ odada (in_game) gösterilir; bekleyen odanın ilanı host'un eski seçimini taşıyabilir.
 static func _room_title(r: Dictionary) -> String:
 	var mid: String = str(r.get("map", MapProfilesScript.DEFAULT_ID))
 	if not bool(r.get("in_game", false)) or mid == MapProfilesScript.DEFAULT_ID or not MapProfilesScript.has_profile(mid):
@@ -1013,7 +1034,7 @@ func _set_connection(online: bool) -> void:
 		if not NetworkManager.is_online_available():
 			_conn_hint.text = "Epic ayarları eksik - şimdilik sadece aynı ağdakiler katılabilir."
 		elif _use_online:
-			_conn_hint.text = "" ## açıklamalar kaldırıldı (2026-11-07, kullanıcı); yalnız Epic eksik uyarısı kalır
+			_conn_hint.text = ""
 		else:
 			_conn_hint.text = ""
 
@@ -1038,9 +1059,8 @@ func _on_create_pressed() -> void:
 		return
 	_commit_name()
 	_dialog_error.text = ""
-	## Oyuncu sayısı seçimi kaldırıldı (2026-11-07, kullanıcı: "gerek yok"): her oda en fazla oyuncuya açık.
-	GameModeScript.set_room_mode(_room_mode) ## PvPvE (madde 607): istemciler pvp_net.gd ile host'tan alır
-	NetworkManager.configure_room(rname, _room_pw_input.text, NetworkManager.MAX_PLAYERS) ## harita OYUNU BAŞLAT'ta seçilir (madde 606)
+	GameModeScript.set_room_mode(_room_mode)
+	NetworkManager.configure_room(rname, _room_pw_input.text, NetworkManager.MAX_PLAYERS)
 	if _dialog:
 		_dialog.visible = false
 	_set_busy(true)

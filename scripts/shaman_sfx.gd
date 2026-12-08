@@ -1,8 +1,5 @@
 extends RefCounted
 
-## Shaman totem sesleri (assets/audio/shaman/*.wav, tools/gen_shaman_assets.py) için tek yardımcı. Konumlu (2D) tek atımlık oynatıcı
-## sahneye eklenir, bitince kendini siler. Totemin ve efektlerin kendisi HER istemcide (gerçek + kozmetik kopya) çalıştığı için bu
-## sesler de herkesin ekranında/kulağında aynıdır - ayrı ağ yayını gerekmez (bkz. proje kökündeki CLAUDE.md).
 
 const DIR := "res://assets/audio/shaman/"
 const PLANT := {
@@ -24,7 +21,7 @@ static func play_at(parent: Node, path: String, world_pos: Vector2, volume_db: f
 		return null
 	var stream: AudioStream = _cache.get(path)
 	if stream == null:
-		stream = load(path) as AudioStream
+		stream = load(path) as AudioStream if ResourceLoader.exists(path) else null
 		_cache[path] = stream
 	if stream == null:
 		return null

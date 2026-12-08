@@ -1,11 +1,23 @@
 extends Node2D
 
-## KOZMİK IŞIN (Uçan Şeytan FİNAL bossu, kullanıcı isteği 2026-10-09: "geniş açılı Kozmik ışın ateşler ve yavaşça 360 derece etrafında döner; temas edene her 0.5 saniyede 100 hasar"): dünya efekti.
-## Boss'un konumundan çıkan GENİŞ AÇILI bir dilim (yarım açı `half_angle`, uzunluk `length`). WARN sn önce başlangıç yönünde soluk dilim (uyarı), sonra `spin_time` sn'de tam bir tur (yön `sign`) döner.
-## Dilimin içindeki her oyuncuya her `tick` sn'de `damage` (take_special_damage "cosmic"; yetkili örnek). Boss'u takip eder (host: `source`, istemci: data["boss"] ağ kimliği) - boss ölünce söner.
-## data: angle, sign, half_angle, length, warn, spin_time, tick, boss (ağ kimliği).
 
 const AbilitiesScript := preload("res://scripts/enemy_abilities.gd")
+const BeamShader: Shader = preload("res://shaders/kozmik_isin.gdshader")
+
+const LIGHT_PROVIDER_GROUP := &"night_light_provider"
+const BINS := 360
+const MARCH := 12.0
+const SKIP_COVER := 64.0
+const REACH_MOVE := 10.0
+const RAYS := 40
+const LIGHT_STEP := 72.0
+const LIGHT_RADIUS := 44.0
+const COL_EDGE := Color(0.62, 0.32, 1.0)
+const COL_MID := Color(0.86, 0.62, 1.0)
+const COL_CORE := Color(1.0, 0.95, 1.0)
+const TEXEL := 1.2
+const ORB_EXTENT := 26.0
+const HAND_CELL: Array[Vector2] = [Vector2(46.0, 44.5), Vector2(35.6, 19.0), Vector2(21.5, 39.3), Vector2(57.5, 39.3)]
 
 var data: Dictionary = {}
 var authoritative: bool = false
@@ -19,14 +31,24 @@ var _length: float = 820.0
 var _warn: float = 1.2
 var _spin: float = 10.0
 var _tick: float = 0.5
+var _oy: float = -21.0
 var _t: float = 0.0
 var _boss: Node2D = null
 var _boss_id: int = 0
-var _cool: Dictionary = {} ## oyuncu kimliği -> bir sonraki hasara kalan süre
+var _cool: Dictionary = {}
+var _reach: Dictionary = {}
+var _reach_origin: Vector2 = Vector2.INF
+var _anchor: Vector2 = Vector2.INF
+var _face_locked: bool = false
+var _beam_poly: Polygon2D = null
+var _orb_poly: Polygon2D = null
+var _beam_mat: ShaderMaterial = null
+var _orb_mat: ShaderMaterial = null
 
 
 func _ready() -> void:
-	z_index = 7
+	z_index = 9
+	add_to_group(LIGHT_PROVIDER_GROUP)
 	_angle0 = float(data.get("angle", 0.0))
 	_sign = float(data.get("sign", 1.0))
 	_half = float(data.get("half_angle", 0.35))
@@ -34,12 +56,43 @@ func _ready() -> void:
 	_warn = float(data.get("warn", 1.2))
 	_spin = float(data.get("spin_time", 10.0))
 	_tick = float(data.get("tick", 0.5))
+	_oy = float(data.get("oy", -21.0))
 	_boss_id = int(data.get("boss", 0))
 	_boss = source
+	_beam_mat = ShaderMaterial.new()
+	_beam_mat.shader = BeamShader
+	_beam_poly = Polygon2D.new()
+	_beam_poly.material = _beam_mat
+	_beam_poly.show_behind_parent = true
+	add_child(_beam_poly)
+	_orb_mat = ShaderMaterial.new()
+	_orb_mat.shader = BeamShader
+	_orb_mat.set_shader_parameter("part", 1)
+	_orb_poly = Polygon2D.new()
+	_orb_poly.material = _orb_mat
+	var e: float = ORB_EXTENT
+	_orb_poly.polygon = PackedVector2Array([Vector2(-e, -e), Vector2(e, -e), Vector2(e, e), Vector2(-e, e)])
+	add_child(_orb_poly)
+	_follow_boss()
+	_update_visual()
 	queue_redraw()
 
 
-## Şu anki ışın yönü (rad).
+func _update_visual() -> void:
+	if _beam_poly == null:
+		return
+	var a: float = current_angle()
+	var warn_k: float = clampf(_t / _warn, 0.0, 1.0) if _t < _warn else -1.0
+	_beam_poly.polygon = _fan(a, 1.0, RAYS)
+	for m: ShaderMaterial in [_beam_mat, _orb_mat]:
+		m.set_shader_parameter("ang", a)
+		m.set_shader_parameter("half_w", _half)
+		m.set_shader_parameter("len", _length)
+		m.set_shader_parameter("t", _t)
+		m.set_shader_parameter("warn", warn_k)
+		m.set_shader_parameter("texel", TEXEL)
+
+
 func current_angle() -> float:
 	if _t < _warn:
 		return _angle0
@@ -53,9 +106,47 @@ func _follow_boss() -> bool:
 	if _boss != null and is_instance_valid(_boss):
 		if _boss.get("is_dead") == true:
 			return false
-		global_position = _boss.global_position + Vector2(0.0, -34.0)
+		var dir: Vector2 = Vector2.from_angle(current_angle())
+		_face_boss(dir)
+		_anchor = _boss.global_position
+		global_position = _anchor + _hand_offset(dir)
 		return true
-	return _boss_id <= 0 and source == null ## bağlı boss yoksa (test/serbest) olduğu yerde sürer
+	return _boss_id <= 0 and source == null
+
+
+static func facing_row(dir: Vector2) -> int:
+	if absf(dir.x) > absf(dir.y):
+		return 3 if dir.x > 0.0 else 2
+	return 0 if dir.y > 0.0 else 1
+
+
+func _hand_offset(dir: Vector2) -> Vector2:
+	var sp: Sprite2D = _boss.get("frame_sprite") as Sprite2D
+	if sp == null or not is_instance_valid(sp) or sp.texture == null:
+		return Vector2(0.0, _oy)
+	return sp.get_global_transform() * (sp.get_rect().position + HAND_CELL[facing_row(dir)]) - _boss.global_position
+
+
+func _face_boss(dir: Vector2) -> void:
+	var world: Object = _boss.get("_ew_world") as Object
+	var slot: int = int(_boss.get("_ew_slot")) if _boss.get("_ew_slot") != null else -1
+	if world != null and slot >= 0:
+		if not _face_locked and world.has_method("set_face_lock"):
+			world.call("set_face_lock", slot, true)
+			_face_locked = true
+		world.call("set_face", slot, dir)
+	elif _boss.has_method("_update_facing"):
+		_boss.call("_update_facing", dir)
+
+
+func _exit_tree() -> void:
+	if not _face_locked or _boss == null or not is_instance_valid(_boss):
+		return
+	var world: Object = _boss.get("_ew_world") as Object
+	var slot: int = int(_boss.get("_ew_slot")) if _boss.get("_ew_slot") != null else -1
+	if world != null and slot >= 0:
+		world.call("set_face_lock", slot, false)
+	_face_locked = false
 
 
 func _physics_process(delta: float) -> void:
@@ -70,45 +161,98 @@ func _physics_process(delta: float) -> void:
 			if _in_beam((p as Node2D).global_position) and float(_cool[id]) <= 0.0:
 				_cool[id] = _tick
 				AbilitiesScript.deal_special_damage(p, damage, source, "cosmic")
+	_update_visual()
 	queue_redraw()
 
 
+func _ground() -> Vector2:
+	if _anchor != Vector2.INF:
+		return Vector2(global_position.x, _anchor.y)
+	return global_position - Vector2(0.0, _oy)
+
+
+func reach_at(angle: float) -> float:
+	var g: Vector2 = _ground()
+	if _reach_origin == Vector2.INF or g.distance_to(_reach_origin) > REACH_MOVE:
+		_reach.clear()
+		_reach_origin = g
+	var b: int = posmod(int(round(angle / TAU * float(BINS))), BINS)
+	if _reach.has(b):
+		return float(_reach[b])
+	var r: float = _march(float(b) * TAU / float(BINS))
+	_reach[b] = r
+	return r
+
+
+func _march(angle: float) -> float:
+	var dir: Vector2 = Vector2.from_angle(angle)
+	var d: float = MARCH
+	var in_cover: bool = true
+	while d < _length:
+		if GameManager.is_position_blocked_by_forest(_reach_origin + dir * d):
+			if not in_cover or d > SKIP_COVER:
+				return d
+		else:
+			in_cover = false
+		d += MARCH
+	return _length
+
+
 func _in_beam(world_pos: Vector2) -> bool:
-	var off: Vector2 = world_pos - global_position
+	var off: Vector2 = world_pos - _ground()
 	var d: float = off.length()
 	if d > _length + AbilitiesScript.TARGET_BODY_RADIUS:
 		return false
 	if d < 1.0:
 		return true
-	## oyuncu gövde payı: dilim kenarına yarıçap kadar yaklaşan da sayılır
 	var slack: float = asin(clampf(AbilitiesScript.TARGET_BODY_RADIUS / maxf(d, AbilitiesScript.TARGET_BODY_RADIUS + 0.1), 0.0, 1.0))
-	return absf(angle_difference(off.angle(), current_angle())) <= _half + slack
+	if absf(angle_difference(off.angle(), current_angle())) > _half + slack:
+		return false
+	return d <= reach_at(off.angle()) + AbilitiesScript.TARGET_BODY_RADIUS * 0.5
+
+
+func get_night_lights() -> Array:
+	var out: Array = []
+	if not is_inside_tree():
+		return out
+	if _t < _warn:
+		out.append([global_position, 40.0, COL_MID, 0.3 + 0.5 * _t / _warn])
+		return out
+	out.append([global_position, 56.0, COL_MID, 1.0])
+	var a: float = current_angle()
+	for side: float in [-0.55, 0.0, 0.55]:
+		var ang: float = a + side * _half
+		var dir: Vector2 = Vector2.from_angle(ang)
+		var reach: float = reach_at(ang)
+		var d: float = LIGHT_STEP
+		while d < reach:
+			out.append([global_position + dir * d, LIGHT_RADIUS, COL_EDGE, 0.75])
+			d += LIGHT_STEP
+	return out
+
+
+func _fan(a: float, frac: float, steps: int) -> PackedVector2Array:
+	var pts := PackedVector2Array([Vector2.ZERO])
+	for i in range(steps + 1):
+		var ang: float = a - _half * frac + _half * frac * 2.0 * float(i) / float(steps)
+		pts.append(Vector2.from_angle(ang) * reach_at(ang))
+	return pts
 
 
 func _draw() -> void:
-	var a: float = current_angle()
-	var pts := PackedVector2Array([Vector2.ZERO])
-	var steps: int = 16
-	for i in range(steps + 1):
-		pts.append(Vector2.from_angle(a - _half + _half * 2.0 * float(i) / float(steps)) * _length)
 	if _t < _warn:
-		var k: float = _t / _warn
-		draw_colored_polygon(pts, Color(0.7, 0.4, 1.0, 0.08 + 0.10 * k))
-		var edge := PackedVector2Array([Vector2.from_angle(a - _half) * _length, Vector2.ZERO, Vector2.from_angle(a + _half) * _length])
-		draw_polyline(edge, Color(0.85, 0.6, 1.0, 0.5 + 0.3 * sin(_t * 16.0)), 2.0)
 		return
-	var pulse: float = 0.5 + 0.5 * sin(_t * 22.0)
-	draw_colored_polygon(pts, Color(0.55, 0.25, 1.0, 0.30))
-	var inner := PackedVector2Array([Vector2.ZERO])
-	for i in range(steps + 1):
-		inner.append(Vector2.from_angle(a - _half * 0.45 + _half * 0.9 * float(i) / float(steps)) * _length * 0.97)
-	draw_colored_polygon(inner, Color(0.85, 0.6, 1.0, 0.35 + 0.15 * pulse))
-	var core := PackedVector2Array([Vector2.ZERO])
-	for i in range(steps + 1):
-		core.append(Vector2.from_angle(a - _half * 0.14 + _half * 0.28 * float(i) / float(steps)) * _length * 0.95)
-	draw_colored_polygon(core, Color(1.0, 0.95, 1.0, 0.7))
-	## Yıldız tozu: dilimde ilerleyen parlak noktalar (kozmik görünüm)
-	for j in range(14):
-		var r: float = fposmod(float(j) * 61.0 + _t * 240.0, _length)
-		var ang: float = a + sin(float(j) * 2.7 + _t * 3.0) * _half * 0.8
-		draw_circle(Vector2.from_angle(ang) * r, 2.2, Color(1.0, 1.0, 1.0, 0.8))
+	var a: float = current_angle()
+	var flick: int = int(_t * 14.0)
+	for i in range(RAYS + 1):
+		var ang: float = a - _half + _half * 2.0 * float(i) / float(RAYS)
+		var reach: float = reach_at(ang)
+		if reach >= _length - 6.0 or (i + flick) % 2 == 1:
+			continue
+		var c: Vector2 = (Vector2.from_angle(ang) * reach / TEXEL).floor() * TEXEL
+		var arm: int = 2 + (i * 7 + flick) % 3
+		for k in range(1, arm + 1):
+			var col: Color = Color(COL_MID, 0.9) if k < arm else Color(COL_EDGE, 0.75)
+			for off: Vector2 in [Vector2(k, 0), Vector2(-k, 0), Vector2(0, k), Vector2(0, -k)]:
+				draw_rect(Rect2(c + off * TEXEL, Vector2(TEXEL, TEXEL)), col)
+		draw_rect(Rect2(c - Vector2(TEXEL, TEXEL) * 0.5, Vector2(TEXEL, TEXEL) * 2.0), COL_CORE)

@@ -1,26 +1,11 @@
 extends Node2D
 
-## "Kopyanı Öldür" görevindeki kopyaların menzilli saldırısı için basit, kendi kendine yeten bir
-## mermi (bkz. mission_player_copy.gd _fire_at notu). weapon.gd/projectile.gd'nin paylaşılan
-## mermisi KASITLI OLARAK kullanılmadı: projectile.gd'nin _on_body_entered'ı SADECE "enemies"
-## grubundaki gövdelere hasar verir (bkz. o dosyadaki satır) - kopyanın hedefi ise bir OYUNCU,
-## yani o mermiyi olduğu gibi kullansak mermi oyuncunun İÇİNDEN GEÇER, hiç hasar vermez.
-##
-## DÜZELTME (kullanıcı bildirimi 2026-09-24: "kopyanın silahları var ama saldıramıyor"): mermi eskiden hedefin ateş
-## anındaki NOKTASINA uçup sadece varışta oraya 28 px yakın oyuncuya vuruyordu - yürüyen oyuncu o arada uzaklaştığı
-## için neredeyse hiç isabet etmiyordu. Artık from -> to yönünde düz uçar ve YOLU BOYUNCA gövdesine değdiği ilk
-## (canlı, yerde olmayan) oyuncuya vurup yok olur; orman duvarına çarpınca da söner (yaratık mermileri gibi).
-## Kozmetik kopya (host olmayan istemcide) aynı kurala göre söner ama hasar VERMEZ.
-##
-## GÖRÜNÜM (kullanıcı bildirimi 2026-10-05: "kopya benim silahlarıma sahip ama onlarla ateş etmiyor, başka ateşler ediyor"):
-## eskiden her silah için AYNI mor ColorRect mermi atılıyordu. Artık `visual` verilirse (bkz. mission_player_copy.gd attack_info)
-## silahın KENDİ mermi sahnesi (ok, kurşun, ateş topu, buz oku...) görsel olarak kopyalanır: betik/çarpışma/ses sökülür, sadece
-## sprite + animasyon kalır; hasar mantığı AYNI (yolu boyunca değen ilk oyuncuya vurur), hız silahın merminin hızıdır.
-## `visual` boşsa (bilinmeyen silah) eski mor mermi.
 
+const PembeWall := preload("res://scripts/pembe_wall.gd")
 const SPEED := 340.0
-const HIT_RADIUS := 20.0 ## mermi + oyuncu gövdesi toleransı
-const COLOR := Color(0.75, 0.25, 0.85, 1.0) ## kopyanın mor tonuyla uyumlu
+const HIT_RADIUS := 20.0
+const WALL_PAD := 4.0
+const COLOR := Color(0.75, 0.25, 0.85, 1.0)
 const CORE_COLOR := Color(0.95, 0.8, 1.0, 1.0)
 
 var _damage: float = 1.0
@@ -28,18 +13,17 @@ var _source: Node2D = null
 var _traveled: float = 0.0
 var _total_dist: float = 0.0
 var _dir: Vector2 = Vector2.RIGHT
-var _cosmetic: bool = false ## host olmayan istemcideki salt görsel kopya - hasar VERMEZ
+var _cosmetic: bool = false
 var _speed: float = SPEED
-var _visual: Dictionary = {} ## {"proj": PackedScene, "speed", "scale", "rot", "impact"} - boşsa mor mermi
+var _visual: Dictionary = {}
 var _visual_clone: Node2D = null
-var _impacting: bool = false ## "impact" animasyonu oynuyor: uçuş durdu, bitince silinir
+var _impacting: bool = false
 
-## Silahın mermi sahnesinin kopyası, oyuncunun karakter ölçeğiyle çarpılır (weapon.gd _fire_at: proj.scale *= karakter ölçeği).
 const VISUAL_CHAR_SCALE := 0.5
 
 
 func setup(from_pos: Vector2, to_pos: Vector2, damage: float, source: Node2D, cosmetic: bool = false, visual: Dictionary = {}) -> void:
-	position = from_pos ## ağaca eklenmeden ÖNCE çağrılır (mission_player_copy.gd spawn_bolt) - ekledikten sonra global_position verir
+	position = from_pos
 	_damage = damage
 	_source = source
 	_cosmetic = cosmetic
@@ -72,8 +56,6 @@ func _ready() -> void:
 	get_tree().create_timer(3.0).timeout.connect(func(): if is_instance_valid(self): queue_free())
 
 
-## Silahın mermi sahnesinden SALT GÖRSEL kopya: betik (hasar/çarpışma mantığı), çarpışma şekilleri ve sesler sökülür; sprite ve
-## animasyonlar kalır. Sahne ağaca eklenmeden örneklenir (betiğin _ready'si hiç çalışmaz). Düğümü çağıran ekler.
 static func make_visual(scene: PackedScene, scale_mult: float, rot_offset: float) -> Node2D:
 	var v: Node = scene.instantiate()
 	if not (v is Node2D):
@@ -98,10 +80,15 @@ static func make_visual(scene: PackedScene, scale_mult: float, rot_offset: float
 func _physics_process(delta: float) -> void:
 	var step: float = _speed * delta
 	_traveled += step
+	var prev_pos: Vector2 = global_position
 	position += _dir * step
 	if _impacting:
 		return
-	## Seyyar satıcının koruma bölgesine giren mermi sessizce söner (enemy_projectile.gd ile aynı kural).
+	var pw: Node2D = PembeWall.absorbing_wall(get_tree(), prev_pos, global_position, WALL_PAD)
+	if pw != null:
+		PembeWall.absorb_shot(pw, self, _damage, not _cosmetic)
+		_play_impact(global_position)
+		return
 	if GameManager.is_position_in_merchant_zone(global_position):
 		queue_free()
 		return
@@ -120,16 +107,13 @@ func _touching_player() -> Node:
 		for p: Node in get_tree().get_nodes_in_group(group_name):
 			if not is_instance_valid(p) or p.get("is_dead") == true or p.get("is_downed") == true:
 				continue
-			if GameManager.is_position_in_merchant_zone((p as Node2D).global_position): ## koruma bölgesindeki oyuncuya isabet etmez
+			if GameManager.is_position_in_merchant_zone((p as Node2D).global_position):
 				continue
 			if (p as Node2D).global_position.distance_to(global_position) <= HIT_RADIUS:
 				return p
 	return null
 
 
-## İsabet: silahın kendi isabet efekti (impact_scene) + sesi + merminin kendi "impact" animasyonu (projectile.gd _spawn_impact /
-## _play_impact_sound / _finish_or_play_impact ile aynı kurallar). Hem host'taki gerçek hem istemcideki kozmetik mermi oynatır.
-## Veri yoksa (mor mermi / efektsiz silah) mermi anında silinir.
 func _play_impact(at: Vector2) -> void:
 	var imp: Dictionary = _visual.get("impact", {})
 	if imp.get("scene") is PackedScene:
@@ -172,7 +156,6 @@ func _play_impact(at: Vector2) -> void:
 	spr.play("impact")
 
 
-## Mermi görselinde "impact" animasyonu olan AnimatedSprite2D (kökün kendisi ya da çocuğu), yoksa null.
 func _impact_sprite() -> AnimatedSprite2D:
 	if _visual_clone == null or not is_instance_valid(_visual_clone):
 		return null

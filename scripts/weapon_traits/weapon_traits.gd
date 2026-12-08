@@ -1,15 +1,5 @@
 extends RefCounted
 
-## KALICI SİLAH ÖZELLİKLERİ - silahın bir parçası (kullanıcı 2026-10-11: "silah efsunlarını silahlara kalıcı olarak eklediğimiz için
-## artık bunlar silahın bir parçası, o yüzden silahın kodlarıyla aynı yerde olmalılar"). Eskiden tablo + tanımlar enchant_defs.gd'deki
-## kapalı efsun kartlarının arasında, davranışlar scripts/enchants/'taydı. Artık:
-##   - TRAITS: silah anahtarı -> o silahın doğuştan özelliği (tek tablo; weapon_catalog.gd trait_text + EnchantDefs.trait_of buradan okur)
-##   - DEFS: 18 özelliğin tanımı (desc, base, 4 geliştirme, final) - demirci "EFSUNLAR" sekmesi + envanter ipucu bu metinleri gösterir
-##   - davranışlar: scripts/weapon_traits/<id>.gd (temel sınıf enchant_behavior.gd; weapon.gd önce bu klasörden yükler)
-## Tanım biçimi EnchantDefs ile AYNI (resolve/upgrade_rows aynen çalışır: EnchantDefs.get_def önce buraya bakar). Sismik Dalga ve
-## Rüzgâr Kılıcı eski efsun kartlarında da var (o kopyalar kapalı kart sistemine ait, bu tanımlar özelliğe).
-## HEDEFLER: özellik kodu düşmanı enchant_behavior.gd'nin yardımcılarıyla bulur/vurur (enemies_near, hit, el()) - gerçek yaratıklar,
-## bosslar ve görev kopyaları (mission_player_copy.gd apply_element) aynı yoldan etkilenir.
 
 const TRAITS := {
 	"dagger": "kanayan_kesikler", "pence": "kanli_pence", "topuz": "sismik_dalga", "uzunkilic": "wind_sword",
@@ -19,7 +9,6 @@ const TRAITS := {
 	"mizrak": "cirit", "kalkan": "siper", "yinyang": "denge", "pompali": "dip_atis", "makineli": "kizisan_namlu",
 }
 
-## Davranış scriptlerinin klasörü (delici_mermi scriptsizdir: sadece ortak anahtarlar).
 const SCRIPT_DIR := "res://scripts/weapon_traits/%s.gd"
 
 
@@ -36,12 +25,8 @@ static func script_path(id: String) -> String:
 
 
 const DEFS := {
-	## Ateş Asası (2026-10-11): eski "Destiny of Ice and Fire" efsununun yerine SADECE ateşe ait, güncel sayılarla doğru metin
-	## (kullanıcı: "alev asasının yetenek açıklaması yanlış, eski efsun açıklaması görünüyor, geliştirmelerde dahil").
 	"ates_nefesi": {
 		"weapons": ["fire_staff"], "name": "Ateş Nefesi", "element": "yanma",
-		## Madde 639 (2026-11-13): alan = kullanıcının flamethrower efektinin şekli (ates_nefesi.gd + flamethrower_shape.gd), boy sabit 160.
-		## "Genişleyen Boğaz" -> "Kavurucu Uç", final'in büyüme kısmı (ayrı büyük alev sayfası) -> "Isınan Nefes" (kullanıcı isteği).
 		"desc": "Asa mermi atmaz; en yakın düşmana doğru sürekli bir alev püskürtür ve alevin içindeki herkesi yakar.",
 		"base": {"text": "160 birim uzunluğunda bir alev püskürtürsün: ağızda ince bir hat, ucunda kabaran bir ateş bulutu. Alevin değdiği herkes 0,36 saniyede bir saldırı gücünün %27'si kadar hasar alır (saniyede %76) ve 3 saniye yanar (saniyede saldırı gücünün %14'ü). Püskürtme saldırı hızınla hızlanır.",
 			"set": {"spray_range": 160.0, "spray_tick": 0.25, "spray_ap": 0.27, "spray_rate": 0.0,
@@ -103,15 +88,6 @@ const DEFS := {
 	"kanli_pence": {
 		"weapons": ["pence"], "name": "Kanlı Tırpan", "element": "kanama",
 		"desc": "Tırpan darbeleri kanama bırakır; her tırpan darbesinde can kazanırsın.",
-		## 2026-10-17 (kullanıcı: "pençe çok güçsüz ve az can basıyor" -> "kanama %20 sg olsun kanama birikmesin"): kanama %7 -> %20 (tek
-		## yük, birikmez), can emme %4 -> %6 ve artık İLK vuruşta da (eskiden sadece zaten kanayan hedefte: yeni hedefe ilk vuruş 0 can).
-		## 2026-10-19 (kullanıcı: "pençe aşırı güçlü olmuş hem çok can çalıyor hem de çok vuruyor" -> "kanama her hedefe uygulansın ama can emmesi %3'e düşsün
-		## diğerlerini de aynen yap"): can emme %6 -> %3 ve SADECE ana hedef (alan payı vuruşlarından can yok), final %3 -> %1 azami can (saniyede en fazla
-		## bir kez) + saldırı hızı %30 -> %20. Kanama (her hedefe %20 SG/sn) ve taban hasar aynı. Kayıt rev 63: Pençe toplam hasarın %43'ü.
-		## 2026-10-19 (kullanıcı: "pençe hala çok can çalıyor" -> "sınırları kaldırıp oranları düşür"): can emme %3 -> %1 (Kan Emici %5 -> %2), final %1 ->
-		## %0,5 azami can; saniyelik üst sınır YOK (ara sürümdeki kp_leech_cap ve "saniyede en fazla bir kez" kalktı). Kanama tikleri genel can çalma zarı atmaz.
-		## 2026-10-19 (kullanıcı: "pençe çok az vuruyor buffla"): doğrudan hasar sahne oranı 1,035 -> 1,35 (+%30, %145 -> %189) ve kanama %20 -> %30 SG/sn (can emme aynı). BALANCE_REV 80.
-		## Neden düşük oran: can emme hasarın yüzdesi ve saldırı gücü can sayısından çok hızlı büyür (kayıt rev 63: saldırı gücü 416 / can 655). BALANCE_REV 72 (madde 304).
 		"base": {"text": "Her tırpan darbesi 3 saniyelik kanama bırakır (ana hedefte saniyede saldırı gücünün %30'u, alandaki diğer yaratıklarda %20'si; birikmez, her vuruş süreyi yeniler). Ana hedefe her tırpan darbesinde verdiğin hasarın %1'i kadar can kazanırsın (alandaki diğer yaratıklardan ve kanama hasarından can gelmez).",
 			"set": {"kp_ap": 0.30, "kp_area": 0.6667, "kp_dur": 3.0, "kp_leech": 0.01, "bleeding_bonus": 0.0, "kp_kill_haste": 0.0, "kp_kill_heal": 0.0}},
 		"upgrades": [
@@ -151,17 +127,15 @@ const DEFS := {
 		"final": {"name": "Ölüm Sağanağı", "text": "Yığın sınırı 3 artar ve sınıra ulaşınca her atış iki mermi atar.",
 			"add": {"sp_cap": 3}, "set": {"sp_full_double": true}},
 	},
-	## Madde 592 (2026-11-11): Bulaşıcı Salgı yerine. Yaratıklar zehir işlemeden ölüyordu; değer artık ÖLÜMDE (damla sıçrar), yere bir şey kalmaz.
-	## Madde 749 (2026-11-16 buff, kullanıcı "sadece sayılar"): yük başına zehir %7 -> %10, atış 1,7 -> 1,3 sn (weapon_tuftuf.tscn fire_rate).
 	"sicrayan_zehir": {
 		"weapons": ["tuftuf"], "name": "Sıçrayan Zehir", "element": "zehir",
 		"desc": "Atışları zehirler; zehirlediğin bir düşman ölünce zehir cesedinden en yakın düşmana sıçrar.",
-		"base": {"text": "Her atış 6 saniyelik zehir yükü bırakır (yük başına saniyede saldırı gücünün %10'u, 5 yüke kadar). Zehirlediğin düşman zehirliyken ölürse (kim öldürürse öldürsün) cesedinden bir damla 110 birim içindeki en yakın düşmana sıçrar: saldırı gücünün %50'si kadar hasar verir ve onu da zehirler. Bir zincir en çok 3 kez sıçrar.",
-			"set": {"poison_stacks": 1, "poison_dps": 0.10, "poison_dur": 6.0, "poison_cap": 5.0, "leap_ap": 0.5, "leap_range": 110.0, "leap_hops": 3, "leap_count": 1}},
+		"base": {"text": "Her atış düşmanı 6 saniye zehirler (saniyede saldırı gücünün %50'si; yığılmaz, tekrar vurmak yalnızca süreyi tazeler). Zehirlediğin düşman zehirliyken ölürse (kim öldürürse öldürsün) cesedinden bir damla 160 birim içindeki en yakın düşmana sıçrar: saldırı gücünün %100'ü kadar hasar verir ve onu da zehirler. Bir zincir en çok 4 kez sıçrar.",
+			"set": {"poison_stacks": 1, "poison_dps": 0.50, "poison_dur": 6.0, "poison_cap": 1.0, "leap_ap": 1.0, "leap_range": 160.0, "leap_hops": 4, "leap_count": 1}},
 		"upgrades": [
-			{"name": "Keskin Damla", "text": "Sıçrama hasarı: saldırı gücünün %50'si → %70'i.", "add": {"leap_ap": 0.2}},
-			{"name": "Uzun Zincir", "text": "Bir zincir en çok 3 → 4 kez sıçrar.", "add": {"leap_hops": 1}},
-			{"name": "Uzak Sıçrayış", "text": "Sıçrama menzili 110 → 150 birim.", "add": {"leap_range": 40.0}},
+			{"name": "Keskin Damla", "text": "Sıçrama hasarı: saldırı gücünün %100'ü → %120'si.", "add": {"leap_ap": 0.2}},
+			{"name": "Uzun Zincir", "text": "Bir zincir en çok 4 → 5 kez sıçrar.", "add": {"leap_hops": 1}},
+			{"name": "Uzak Sıçrayış", "text": "Sıçrama menzili 160 → 200 birim.", "add": {"leap_range": 40.0}},
 			{"name": "Uzun Etki", "text": "Zehir 2 saniye daha uzun sürer (6 → 8 sn); zehirli düşmanın ölüp damla sıçratabileceği süre de uzar.", "add": {"poison_dur": 2.0}},
 		],
 		"final": {"name": "Kara Veba", "text": "Zehirli düşman ölünce iki damla iki ayrı düşmana sıçrar.", "set": {"leap_count": 2}},
@@ -180,8 +154,6 @@ const DEFS := {
 		"final": {"name": "Zırh Delen Salvo", "text": "Mermi 3 düşman daha deler ve düşmanların kalkan korumasını %30 yok sayar.",
 			"add": {"pierce": 3}, "set": {"shield_pen": 0.3}},
 	},
-	## Pompalı Tüfek (madde 448): saçmalar ortaya yoğun dar koni şeklinde saçılır, her biri saldırı gücünün %42'sini vurur -> hasar mesafeyle
-	## kendiliğinden değişir (yakında 6 x %42 = %252, orta mesafede 4, uzakta 2 saçma). Davranış scripts/weapon_traits/dip_atis.gd, koni scripts/pompali_math.gd.
 	"dip_atis": {
 		"weapons": ["pompali"], "name": "Dip Atış", "element": "fiziksel",
 		"desc": "Her atış koni şeklinde saçılan saçmalar atar; hedef ne kadar yakınsa o kadar çok saçma isabet eder.",
@@ -196,11 +168,6 @@ const DEFS := {
 		"final": {"name": "Kasırga Yükü", "text": "Saçma sayısı 4 artar ve Tam Yük her 3. atışta çıkar.",
 			"add": {"pellets": 4}, "set": {"full_every": 3}},
 	},
-	## Makineli (madde 652, kullanıcı tasarımı: "30 şarjör, ilk sıkışlarda yavaş başlıyor, giderek hızlanıyor, şarjör bitince yenileniyor ve
-	## sıfırlanıyor; geliştirmeler şarjör boyu + ekstra"). Hızlanma kuralı gun_mag_math.gd "ramp" (başlangıç x1,6 W, her aralık %8 kısalır,
-	## tavan x0,27 W), weapon.gd _mag_next_gap / ramp_at_top; davranış scripts/weapon_traits/kizisan_namlu.gd. Sayılar W = 0,3 sn (sahne
-	## fire_rate 0,21 / genel 0,7): ilk aralık 0,48 sn, tavan 0,081 sn (23. aralıktan sonra), 30 mermi ~5,6 sn, doldurma ~3,4 sn.
-	## Geliştirmeler doldurmayı uzatmaz (reload_time temel 30'luk şarjörden) - bilinçli güç artışı.
 	"kizisan_namlu": {
 		"weapons": ["makineli"], "name": "Kızışan Namlu", "element": "fiziksel",
 		"desc": "Şarjör yavaş başlar, her atışta biraz daha hızlanır; şarjör bitince doldurulur ve hız başa döner.",
@@ -217,8 +184,6 @@ const DEFS := {
 	},
 	"yankilanan_buyu": {
 		"weapons": ["arcane"], "name": "Yankılanan Büyü", "element": "kaos",
-		## Madde 749 (2026-11-16 buff, kullanıcı: "her 3 saldırıda herhangi bir hedefte kesin açılıyorsa"): şans kalktı, sayaç SİLAHA bağlı
-		## (echo_chance 0 + echo_pity 2 = her 3. isabet; echo_pity <= 0 = her isabet, bkz. yankilanan_buyu.gd _echo_now), patlama %70 -> %100.
 		"desc": "Asanın her 3. isabeti hedefin yerinde bir kaos yarığı açar; kısa süre sonra yarık patlar.",
 		"base": {"text": "Asanın her 3. isabeti (hangi düşmana olursa olsun) hedefin yerinde bir kaos yarığı açar. 0,8 saniye sonra yarık patlar: 45 birim içindekilere silah hasarının %100'ü kadar vurur.",
 			"set": {"echo_chance": 0.0, "echo_pity": 2, "echo_delay": 0.8, "echo_dmg": 1.0, "echo_radius": 45.0, "echo_repeat": 0, "echo_stun": 0.0}},
@@ -231,8 +196,6 @@ const DEFS := {
 		"final": {"name": "Çınlayan Boşluk", "text": "Yarık bir isabet daha erken açılır (Sık Yankı ile birlikte her isabette) ve patlamaya yakalananlar 0,5 saniye sersemler.",
 			"add": {"echo_pity": -1}, "set": {"echo_stun": 0.5}},
 	},
-	## Mızrak (madde 305; öneri kullanıcıya sunuldu, "güzel"): her N. saplamada fırlatılan cirit. Görünüş/zaman scripts/mizrak_thrust_math.gd,
-	## hasar scripts/weapon_traits/cirit.gd (karede ilerleyen uç). cirit_every n() ile okunur (geliştirme -1 ekler).
 	"cirit": {
 		"weapons": ["mizrak"], "name": "Cirit", "element": "fiziksel",
 		"desc": "Birkaç saplamada bir mızrağını düz bir hatta fırlatırsın; cirit yolundaki herkesi delip geçer.",
@@ -261,8 +224,6 @@ const DEFS := {
 		"final": {"name": "Ok Yağmuru Salvosu", "text": "Yan ok sayısı 2 daha artar ve her yelpazeden sonra 1,5 saniye boyunca saldırı hızın %30 artar.",
 			"add": {"fan_extra": 2}, "set": {"fan_haste": 0.3}},
 	},
-	## Balista (madde 553): Zincir Cıvata'nın yerine. Sayılar benim seçimim (kullanıcı yalnız "balista" görselini seçti): temel her 4. atışta
-	## %150 SG alan hasarı (Arbalet ~1,57 sn'de bir atar -> ~6 sn'de bir), tam geliştirmede her 3. atışta 2 x %200.
 	"balista": {
 		"weapons": ["crossbow"], "name": "Balista", "element": "fiziksel",
 		"desc": "Belirli atışlarda isabet ettiğin yere gökten dev bir balista oku düşer ve çevresindekilere hasar verir.",
@@ -277,9 +238,6 @@ const DEFS := {
 		"final": {"name": "Çifte Kuşatma", "text": "Balista iki ok indirir: ikinci ok 0,45 saniye sonra aynı yere düşer ve ilk ok kadar vurur.",
 			"set": {"bal_second": 1.0}},
 	},
-	## Çakram (madde 591, 2026-11-11): eski "Çifte Dönüş" (her N. atışta ikinci çakram) yerine çakrama özgü SEKME + final Çelik Değirmen
-	## (kullanıcı: "final halinde gittiği yerde testere gibi dönüp belli bir süre kaldığı ... kopyası ama kendi çalışma biçimi değişmicek").
-	## Mekanik boomerang_projectile.gd (_try_bounce), davranış seken_celik.gd, kopya görseli chakram_mill_fx.gd.
 	"seken_celik": {
 		"weapons": ["boomerang"], "name": "Seken Çelik", "element": "fiziksel",
 		"desc": "Çakram çarptığı düşmandan sana dönmek yerine yakındaki başka bir düşmana seker.",
@@ -295,22 +253,18 @@ const DEFS := {
 			"set": {"mill_dur": 2.5}},
 	},
 	"kirik_buz": {
-		## 2026-11-14 denge turu (kullanıcı: "hasarı artırmak yerine daha hızlı ve seri dondursun, supportive olsun"): asa 1,56 -> 1,0 sn atar (sahne oranı 0,9 -> 0,6,
-			## saniyelik hasar aynı), her isabet %30 yavaşlatır, dondurma 3,1 sn yerine 2,0 sn'de bir gelir.
-			"weapons": ["buz_asasi"], "name": "Kırık Buz", "element": "donma",
-		"desc": "Asa hızlı atar: her isabet yavaşlatır, sık sık dondurur; donmuşken ölen düşman parçalanır.",
-		## 2026-10-10 (kullanıcı: "buz asası hiç dondurmuyor ve efsunu çok işlevsiz"): sayaç asaya bağlı (freeze_count_global; eskiden düşman başınaydı ve asa hedefleri
-		## dağıttığı için neredeyse hiç dolmuyordu), taban her 3. -> her 2. isabet, parçalanma %100 -> %120 ve alan 90 -> 100.
-		"base": {"text": "Asanın her isabeti vurduğu düşmanı 1,5 saniye %30 yavaşlatır, her 2. isabeti 1,5 saniye dondurur. Donmuşken ölen düşman parçalanır: 100 birim içindekilere saldırı gücünün %120'si kadar vurur ve onları 1 saniye %40 yavaşlatır.",
-			"set": {"slow_pct": 0.3, "slow_dur": 1.5, "slow_chill": true, "freeze_after": 2, "freeze_count_global": true, "freeze_dur": 1.5, "shatter_ap": 1.2, "shatter_radius": 100.0, "shatter_slow": 0.4, "shatter_slow_dur": 1.0, "shatter_freeze": false}},
+		"weapons": ["buz_asasi"], "name": "Kırağı Patlaması", "element": "donma",
+		"desc": "Asanın her isabeti patlayıp alandaki herkesi yavaşlatır; geliştirdikçe her patlama alandakileri dondurur.",
+		"base": {"text": "Asanın her isabeti vurduğu yerde 52 birimlik bir kırağı patlaması açar: patlamanın içindeki herkes 3 saniye %30 yavaşlar.",
+			"set": {"blast_radius": 52.0, "blast_slow": 0.3, "blast_slow_dur": 3.0, "blast_freeze_dur": 0.0, "freeze_lockout": 3.0, "frozen_vuln": 0.0}},
 		"upgrades": [
-			{"name": "Çabuk Don", "text": "Asanın HER isabeti dondurur (her 2. yerine).", "add": {"freeze_after": -1}},
-			{"name": "Uzun Buz", "text": "Donma süresi 1,5 → 2 saniye.", "add": {"freeze_dur": 0.5}},
-			{"name": "Keskin Kırıklar", "text": "Parçalanma hasarı: saldırı gücünün %120'si → %160'ı.", "add": {"shatter_ap": 0.4}},
-			{"name": "Geniş Parçalanma", "text": "Parçalanma alanı 100 → 130 birim.", "add": {"shatter_radius": 30.0}},
+			{"name": "Geniş Soğuk", "text": "Patlama alanı 52 → 70 birim.", "add": {"blast_radius": 18.0}},
+			{"name": "Sert Ayaz", "text": "Yavaşlatma %30 → %45, süresi 3 → 5 saniye.", "add": {"blast_slow": 0.15, "blast_slow_dur": 2.0}},
+			{"name": "İlk Kırağı", "text": "Her patlama alandaki herkesi 1,2 saniye dondurur. Çözülen düşman 3 saniye boyunca yeniden donmaz.", "set": {"blast_freeze_dur": 1.2}},
+			{"name": "Derin Kırağı", "text": "Donma süresi 1,2 → 2 saniye ve donmuş düşmanlar herkesten ve her şeyden %20 fazla hasar alır.", "set": {"blast_freeze_dur": 2.0, "frozen_vuln": 0.2}},
 		],
-		"final": {"name": "Buzul Çöküşü", "text": "Parçalanma hasarı saldırı gücünün %200'üne çıkar ve parçaların vurduğu komşuları 1,5 saniye dondurur.",
-			"set": {"shatter_ap": 2.0, "shatter_freeze": true}},
+		"final": {"name": "Buzul Patlaması", "text": "Patlama alanı 70 → 88 birime çıkar ve donma süresi 3 saniyeye çıkar.",
+			"set": {"blast_radius": 88.0, "blast_freeze_dur": 3.0}},
 	},
 	"kivilcim_yagmuru": {
 		"weapons": ["fisek"], "name": "Kıvılcım Yağmuru", "element": "yanma",
@@ -326,8 +280,6 @@ const DEFS := {
 		"final": {"name": "Kıvılcım Fırtınası", "text": "Her seferinde 2 kıvılcım patlar ve kıvılcım hasarları %50 artar.",
 			"set": {"spark_count": 2, "spark_mult": 1.5}},
 	},
-	## Gökkuşağı Asası (2026-10-19, madde 306): kullanıcı onaylı öneri - ışın aynı düşmanda kesintisiz kalınca göz kamaşır, final delen ışın.
-	## Sayaç/kamaşma scripts/weapon_traits/goz_kamastiran.gd, delme weapon.gd _update_beam_reach ("beam_pierce").
 	"goz_kamastiran": {
 		"weapons": ["gokkusagi"], "name": "Göz Kamaştıran Işık", "element": "kutsal",
 		"desc": "Işını aynı düşmanda kesintisiz tutarsan gözü kamaşır: kısa süre saldıramaz, yetenek kullanamaz ve yalpalar.",
@@ -343,8 +295,6 @@ const DEFS := {
 		"final": {"name": "Gökkuşağı Mızrağı", "text": "Işın artık ilk düşmanda durmaz: görüş alanının sonuna kadar dümdüz ve kalın uzanır, yolundaki her düşmanı delip geçer ve hepsine tam hasar verir. Delinen her düşmanın kamaşma süresi aynı anda işler.",
 			"set": {"beam_pierce": true}},
 	},
-	## Kalkan (madde 338; 2026-11-14: kalkan doldurma KALDIRILDI, kullanıcı isteği - slotlar hasar/itme güçlendirmesi oldu; 2026-11-15 madde 705:
-	## Sert Darbe -> Sağlam Siper, siper duruşu tam blok yerine %30 hasar azaltma - sayı KalkanGuard.DAMAGE_REDUCTION ile aynı). Davranış scripts/weapon_traits/siper.gd, darbe scripts/kalkan_bash_math.gd.
 	"siper": {
 		"weapons": ["kalkan"], "name": "Siper", "element": "fiziksel",
 		"desc": "Kalkanını silah gibi kullanırsın: darbe önündeki herkese vurur ve geri iter; baktığı yönden gelen menzilli atışları karşılar. Özellikler darbeyi sarsıcı, siperi sağlam yapar.",
@@ -359,9 +309,6 @@ const DEFS := {
 		"final": {"name": "Yıkılmaz Duvar", "text": "Her 5. darbe çevrendeki 140 birim içindeki herkese vurur: saldırı gücünün %225'i kadar hasar, 1 saniye sersemletme ve iki kat itme (90 birim; bosslar itilmez).",
 			"set": {"siper_wall": 5}},
 	},
-	## Yin Yang Kitabı (madde 334): kitabın kendi kuralı (isabet başına %15 SG kalkan, MENZİLSİZ en boş oyuncuya - kullanıcı: "kalkan menzili olmasın,
-	## tek kişilikte de uyumlu olmalı") scripts/yinyang_book.gd; Denge = kalkan boşa gitmez (Yin) / zor durumdakine fazla gider (Yang).
-	## Davranış scripts/weapon_traits/denge.gd (Kara Mühür, Tai Chi Mührü). Kalkan sayıları SG'ye bağlı (azami kalkan yüzdesi değil).
 	"denge": {
 		"weapons": ["yinyang"], "name": "Denge", "element": "kutsal",
 		"desc": "Kitap her vuruşta ihtiyaca göre bir yana eğilir: korunacak kimse yoksa kalkan hasara döner, zor durumdakine daha çok kalkan gider.",

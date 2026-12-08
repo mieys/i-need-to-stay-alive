@@ -1,30 +1,29 @@
 extends Node2D
 
-## Melek'in R'si (Kutsal Korku, skill3 id 32) parıltısı: karakterin (ve can/kalkan bağı kurduğu dostun) etrafında güçlü, sarı,
-## pixel-art kutsal ışık. Katmanlar (hepsi pixel_draw.gd ızgarasında):
-##   ARKA : dönen/nabız atan 14 altın ışık ışını + dither ışıma (iki halka)
-##   ÖN   : ilk 0.12sn beyaz-altın parlama, korku yarıçapına genişleyen kesikli pixel şok halkası (MELEK_FEAR_RADIUS ile aynı),
-##          başın üstünde parlayan pixel halo, yükselen altın "+" parıltılar
-## FPS (madde 215): ışıma + ışınlar (ARKA) ve ilk parlama + halo + parıltılar (ÖN) SPRITE SAYFASINA pişirildi (assets/fx/baked/
-## melek_holy_back/front_*, `tools/fx_bake.ps1`; özgün çizim `tools/fx_bake_src/fx_melek_holy.gd` + `holy_back/front.gd`), kesikli şok halkaları
-## tek dörtgenlik shader (`shaders/melek_holy_ring.gdshader`; eskiden kare başı ~2000 draw_rect).
-## Karakterin (Player) ya da diğer istemcideki kuklanın (RemotePlayer) ÇOCUĞU olarak doğar: Melek'te _play_and_broadcast_skill_fx,
-## bağlı dostta _set_ally_aura(ally, "holy") ile (yerel + ağ). Tek seferliktir, kendini siler.
 
 const BakedFx := preload("res://scripts/baked_fx.gd")
 const BACK_FRAMES := preload("res://assets/fx/baked/melek_holy_back_frames.tres")
 const FRONT_FRAMES := preload("res://assets/fx/baked/melek_holy_front_frames.tres")
 const RING_SHADER := preload("res://shaders/melek_holy_ring.gdshader")
-const TEXEL := 1.212 ## PixelDraw.TEXEL - 1 sanat pikseli
+const NightGlowScript := preload("res://scripts/night_glow.gd")
+const TEXEL := 1.212
 
-## player.gd MELEK_FEAR_RADIUS bunu okur (tek kaynak): korkunun etki yarıçapı = şok halkasının yarıçapı.
 const RADIUS := 260.0
+const ALLY_RING_RADIUS := 130.0
 const LIFE := 1.5
 const BODY_CENTER := Vector2(0, -4)
 const RING_TIME := 0.65
+const RING_INNER := 0.86
+const RING_GLOW_PX := 9.0
+const RING_FADE_FROM := 0.45
+const RING_LIGHT_POINTS := 33
+const RING_LIGHT_PARTS := 2
+const RING_LIGHT_ARC := TAU / RING_LIGHT_PARTS * 47.0 / 48.0
 
 const GOLD := Color(1.0, 0.82, 0.22)
 const GOLD_LIGHT := Color(1.0, 0.95, 0.6)
+
+var ring_world_radius: float = RADIUS
 
 var _host: Node2D = null
 var _t: float = 0.0
@@ -47,6 +46,7 @@ func _ready() -> void:
 	_ring_mat.shader = RING_SHADER
 	_ring_mat.set_shader_parameter("center", BODY_CENTER)
 	_ring_mat.set_shader_parameter("texel", TEXEL)
+	_ring_mat.set_shader_parameter("glow_px", RING_GLOW_PX)
 	_ring_mat.set_shader_parameter("col1", GOLD)
 	_ring_mat.set_shader_parameter("col2", GOLD_LIGHT)
 	_ring = Node2D.new()
@@ -54,8 +54,15 @@ func _ready() -> void:
 	_ring.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 	_ring.draw.connect(_draw_ring)
 	_front.add_child(_ring)
+	for i in RING_LIGHT_PARTS:
+		var light := RingLight.new()
+		light.fx = self
+		light.from_angle = TAU * float(i) / float(RING_LIGHT_PARTS)
+		light.position = BODY_CENTER
+		light.ready.connect(func() -> void: NightGlowScript.attach(light, {"color": GOLD_LIGHT, "radius": 48.0, "energy": 0.7}))
+		_front.add_child(light)
 	if _host != null:
-		_host.add_child.call_deferred(_front) ## ön katman ebeveynin KARDEŞİ (bkz. fx_talon_form.gd aynı gerekçe)
+		_host.add_child.call_deferred(_front)
 
 
 func _exit_tree() -> void:
@@ -70,22 +77,44 @@ func _process(delta: float) -> void:
 		return
 	var rk: float = _t / RING_TIME
 	if rk < 1.0:
-		var e: float = 1.0 - (1.0 - rk) * (1.0 - rk)
-		var dash_off: int = 3 + int(rk * 16.0)
-		_ring_mat.set_shader_parameter("radius1", RADIUS * e)
-		_ring_mat.set_shader_parameter("radius2", RADIUS * e * 0.86)
-		_ring_mat.set_shader_parameter("phase1", _t * 24.0)
-		_ring_mat.set_shader_parameter("phase2", -_t * 30.0)
-		_ring_mat.set_shader_parameter("off1", dash_off)
-		_ring_mat.set_shader_parameter("off2", dash_off + 3)
+		_ring_mat.set_shader_parameter("radius1", ring_radius())
+		_ring_mat.set_shader_parameter("radius2", ring_radius() * RING_INNER)
+		_ring_mat.set_shader_parameter("fade", ring_alpha())
 		_ring.queue_redraw()
 	elif _ring.visible:
 		_ring.visible = false
 
 
-## Halka dörtgeni: o anki dış yarıçapı kapsayacak kadar (yarıçap büyüdükçe büyür).
 func _draw_ring() -> void:
-	var rk: float = _t / RING_TIME
-	var e: float = 1.0 - (1.0 - rk) * (1.0 - rk)
-	var r: float = RADIUS * e + 4.0 * TEXEL
+	var r: float = ring_radius() + (RING_GLOW_PX + 2.0) * TEXEL
 	_ring.draw_rect(Rect2(BODY_CENTER - Vector2(r, r), Vector2(r, r) * 2.0), Color.WHITE)
+
+
+func ring_radius() -> float:
+	var k: float = 1.0 - clampf(_t / RING_TIME, 0.0, 1.0)
+	return ring_world_radius / maxf(0.01, absf(global_scale.x)) * (1.0 - k * k)
+
+
+func ring_alpha() -> float:
+	return 1.0 - smoothstep(RING_FADE_FROM, 1.0, _t / RING_TIME)
+
+
+func get_night_glow_energy() -> float:
+	return clampf(minf(_t / 0.15, (LIFE - _t) / 0.4), 0.0, 1.0)
+
+
+class RingLight extends Node2D:
+	var fx: Node2D = null
+	var from_angle: float = 0.0
+
+	func get_glow_segment() -> Array:
+		if not is_instance_valid(fx):
+			return []
+		var r: float = fx.ring_radius()
+		var pts: Array = []
+		for i in RING_LIGHT_POINTS:
+			pts.append(to_global(Vector2.from_angle(from_angle + RING_LIGHT_ARC * float(i) / float(RING_LIGHT_POINTS - 1)) * r))
+		return pts
+
+	func get_night_glow_energy() -> float:
+		return fx.ring_alpha() if is_instance_valid(fx) else 0.0

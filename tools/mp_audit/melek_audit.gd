@@ -74,6 +74,7 @@ func _sample(player: Node2D, puppet: Node2D) -> void:
 			var c: Variant = (bond as Object).get("caster")
 			_note("bag.%s.kaster_melek" % kind, c != null and is_instance_valid(c) and c == melek)
 			_note("bag.%s.bagli" % kind, bool((bond as Object).call("is_connected_bond")))
+			_note("bag.%s.kok" % kind, "hale" if bool((bond as Object).call("in_halo")) else "el") ## madde 1030
 			var n: int = int((bond as Object).get("pulses_received"))
 			_note("bag.%s.tik" % kind, n)
 			_max_pulses[kind] = maxi(int(_max_pulses.get(kind, 0)), n)
@@ -85,7 +86,11 @@ func _sample(player: Node2D, puppet: Node2D) -> void:
 		_note("hale.%s" % kind, halo != null)
 		if halo != null:
 			_note("hale.%s.boyuyor" % kind, bool(halo.call("is_tinting")))
+			_note("hale.%s.el_isigi" % kind, int(halo.call("hand_count")))
 	_note("ip_dugumu", _ribbons())
+	var body: AnimatedSprite2D = melek.get_node_or_null("AnimatedSprite2D") as AnimatedSprite2D if melek != null else null
+	if body != null:
+		_note("melek.poz", String(body.animation) if String(body.animation).begins_with("bond_") else "-")
 	var sv: Node2D = target.get_node_or_null("ShieldVisual") as Node2D if target != null else null
 	_note("baloncuk.gorunur", sv != null and sv.visible)
 

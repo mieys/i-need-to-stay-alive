@@ -1,17 +1,5 @@
 extends Node2D
 
-## Minik Cadı (iyi slime) büyü efekti (kullanıcı 2026-11-09: "slime için sihirli pixel art efekt tasarla", madde 509; madde 523'te
-## "oyuncuya doğru giden sihir efekti pek dikkat çekici değil" -> baştan). ~1,4 sn, tek seferlik, kare başı çizim (her nokta sahibin sanat
-## pikseli ızgarasında, u):
-##  1. Kulaklarda çıkış parlaması (4 kollu yıldız).
-##  2. Kulaklardan sahibin göğsüne ÖRGÜLÜ ÜÇ KÜRE: ortada iri pembe küre (krem çekirdek, pembe iç, koyu pembe dış bant), iki yanında
-##     birbirini ortada kesen küçük küreler; arkalarında incelerek biten dolu iz (3 düz bant, dither yok) + iri kürenin bıraktığı, süzülüp
-##     sönen yıldız kıvılcımları.
-##  3. İri küre varınca göğüste patlama (krem disk + 8 ışın, içten dışa çekilir) + ayakta pembe büyü çemberi (karakterin ALTINDA, sahibin
-##     z -1 çocuğu) + gövdede yükselen oklar (pişmiş sayfalar, tools/gen_slime_pet.py) + slime_buff_fx.gd başlar (buff süresince karakterin
-##     pembe dış hattı / okları, iki ekranda).
-## Sahibin (karakter kökü) çocuğu: karakterle birlikte hareket eder; noktalar ebeveynin YEREL uzayında. Sahibin ekranında da kuklada da
-## slime_pet.gd _release kurar - ağ olayı zaten NetworkManager.broadcast_slime (ayrı RPC yok).
 
 const SlimeBuffFxScript: GDScript = preload("res://scripts/slime_buff_fx.gd")
 const PetCatalog := preload("res://scripts/pet_catalog.gd")
@@ -21,15 +9,14 @@ const RING_FRAMES := 12
 const RISE_FRAMES := 12
 const RING_FPS := 14.0
 const RISE_FPS := 12.0
-const RISE_FOOT := Vector2(20.0, 56.0) ## yükseliş sayfasında ayak noktası (gen_slime_pet.py RISE_FOOT)
-const BOLT_TIME := 0.42 ## kürenin kulaktan göğse uçuşu
-## Küreler: gecikme (sn), yan sapma yönü (örgü: ikisi ortada iri küreyi keser), baş yarıçapı (sanat pikseli).
+const RISE_FOOT := Vector2(20.0, 56.0)
+const BOLT_TIME := 0.42
 const BOLTS := [[0.0, 0.0, 2], [0.04, 1.0, 1], [0.08, -1.0, 1]]
-const SIDE_AMP := 7.0 ## örgünün yan genliği (sanat pikseli)
-const ARC_LIFT := 22.0 ## yayın tepesi (sanat pikseli)
-const TRAIL_SPAN := 0.34 ## iz uzunluğu (yolun oranı)
+const SIDE_AMP := 7.0
+const ARC_LIFT := 22.0
+const TRAIL_SPAN := 0.34
 const TRAIL_STEPS := 16
-const LAND := BOLT_TIME ## iri kürenin varışı: patlama + çember + oklar + buff görünüşü buradan sonra
+const LAND := BOLT_TIME
 const LAUNCH_TIME := 0.2
 const BURST_TIME := 0.36
 const SPARK_INTERVAL := 0.022
@@ -47,7 +34,7 @@ var _u: float = 1.2
 var _ring: Sprite2D = null
 var _rise: Sprite2D = null
 var _life: float = 0.0
-var _sparks: Array[Dictionary] = [] ## {p (yerel), v, age}
+var _sparks: Array[Dictionary] = []
 var _spark_timer: float = 0.0
 var _landed: bool = false
 
@@ -69,7 +56,6 @@ func _ready() -> void:
 	_rise.position = _feet
 	_rise.visible = false
 	add_child(_rise)
-	## Çember karakterin altında: sahibin z -1 çocuğu (bu düğüm z 60'ta; çocuğu olsaydı üstte kalırdı).
 	_ring = _sheet_sprite(RING_TEX, RING_FRAMES)
 	_ring.position = _feet
 	_ring.z_index = -1
@@ -109,8 +95,6 @@ func _process(delta: float) -> void:
 	queue_redraw()
 
 
-## İri küre göğse vardı: buff süresince karakterin görünüşü (slime_buff_fx.gd) - sahibin ekranında süre buffın kendisinden, kuklada
-## büyü süresinden (uçuş kadar eksik). İki ekranda da buradan: ek ağ olayı yok.
 func _start_buff_look() -> void:
 	var host: Node = get_parent()
 	if host == null or host.get("is_dead") == true or host.get("is_downed") == true:
@@ -123,7 +107,6 @@ func _start_buff_look() -> void:
 	start_on(host, dur)
 
 
-## Gövdedeki "SlimeBuffFx" düğümünü kurar ya da yeniler (testler de çağırır).
 static func start_on(body: Node, duration: float) -> Node2D:
 	if body == null or not is_instance_valid(body):
 		return null
@@ -145,7 +128,6 @@ func _step_sheet(s: Sprite2D, k: float, fps: float, frames: int) -> void:
 		s.frame = f
 
 
-## Küre i'nin t anındaki yolu: 0..1 (0 çıkış, 1 göğüs); dışında görünmez.
 static func bolt_progress(t: float, i: int) -> float:
 	return (t - float(BOLTS[i][0])) / BOLT_TIME
 
@@ -165,7 +147,6 @@ func _px(p: Vector2, col: Color) -> void:
 	draw_rect(Rect2((p / _u).floor() * _u, Vector2(_u, _u)), col)
 
 
-## Yuvarlatılmış dolu blok: yarıçap h sanat pikseli (h 0 = tek piksel; köşeler kırpık artı).
 func _blk(p: Vector2, h: int, col: Color) -> void:
 	var c: Vector2 = (p / _u).floor() * _u
 	if h <= 0:
@@ -177,7 +158,7 @@ func _blk(p: Vector2, h: int, col: Color) -> void:
 
 
 func _ease(q: float) -> float:
-	return q * q * 0.45 + q * 0.55 ## hafif hızlanarak varış
+	return q * q * 0.45 + q * 0.55
 
 
 func _step_sparks(delta: float) -> void:
@@ -202,7 +183,6 @@ func _step_sparks(delta: float) -> void:
 func _draw() -> void:
 	_draw_launch()
 	_draw_sparks()
-	## izler: önce tüm dış bantlar, sonra iç, sonra çekirdek (bantlar temiz üst üste biner)
 	for layer in range(3):
 		for i in range(BOLTS.size()):
 			_draw_bolt_trail(i, layer)
@@ -245,13 +225,13 @@ func _draw_bolt_trail(i: int, layer: int) -> void:
 	var e: float = _ease(q)
 	var col: Color = [C_DEEP, C_PINK, C_CREAM][layer]
 	for st in range(1, TRAIL_STEPS + 1):
-		var f: float = float(st) / float(TRAIL_STEPS) ## 0 baş, 1 kuyruk ucu
+		var f: float = float(st) / float(TRAIL_STEPS)
 		var tq: float = e - TRAIL_SPAN * f
 		if tq <= 0.0:
 			break
 		if layer == 2 and f > 0.4:
 			break
-		var h: int = int(round(float(r) * (1.0 - f))) + 1 - layer ## incelerek biter
+		var h: int = int(round(float(r) * (1.0 - f))) + 1 - layer
 		if h < 0:
 			continue
 		_blk(_path(tq, side), h, col)
@@ -267,13 +247,12 @@ func _draw_bolt_head(i: int) -> void:
 	_blk(p, r + 1, C_DEEP)
 	_blk(p, r, C_PINK)
 	_blk(p, r - 1, C_CREAM)
-	if i == 0 and int(_t * 20.0) % 2 == 0: ## iri kürede yanıp sönen dört kollu parıltı
+	if i == 0 and int(_t * 20.0) % 2 == 0:
 		for d: Vector2 in [Vector2.UP, Vector2.DOWN, Vector2.LEFT, Vector2.RIGHT]:
 			_px(p + d * float(r + 2) * _u, C_CREAM)
 			_px(p + d * float(r + 3) * _u, C_PINK_L)
 
 
-## Göğüste patlama: krem disk küçülür, 8 ışın önce uzar sonra içten dışa çekilir.
 func _draw_burst() -> void:
 	var k: float = (_t - LAND) / BURST_TIME
 	if k < 0.0 or k >= 1.0:

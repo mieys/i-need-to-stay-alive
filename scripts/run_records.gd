@@ -1,23 +1,8 @@
 extends RefCounted
 
-## KOŞU REKORLARI + BAŞARIMLAR - kalıcı kayıt (kullanıcı isteği 2026-10-05, öneri 3). user://records.cfg (ConfigFile,
-## ayar dosyalarıyla AYNI desen). Her oyuncu KENDİ makinesinde kendi kaydını tutar (çok oyunculuda host'un kaydı herkesinki
-## değildir; takım istatistik tablosu ayrı, bkz. main.gd _match_stats_by_peer).
-##
-## Üç giriş noktası, hepsi {"records": [yeni kırılan rekor anahtarları], "achievements": [yeni açılan başarım id'leri]} döner:
-##  - note_progress(özet): koşu İLERLERKEN (her kademe/kat bildiriminde) - en iyi değerleri hemen kaydeder; oyuncu menüye
-##    çıksa / pencereyi kapatsa bile en yüksek kademe/kat/süre kaybolmaz.
-##  - record_victory(özet): Final bosslarını yenince bir kez - zafer sayısı, zafer kazanılan karakter, en hızlı zafer.
-##  - record_run_end(özet): koşu bitince bir kez (ölüm ekranı ya da menüye çıkış) - koşu sayısı, toplam öldürme/süre.
-## özet = {"time" sn, "tier", "kills", "layer" (sonsuz kat, yoksa 0), "victory" bool, "solo" bool, "char_id"}.
-##
-## TEST/DEBUG GÜVENLİĞİ: yol `path_override` (testler) ya da LILSLAYERS_RECORDS_PATH ortam değişkeniyle (iki süreçli testler)
-## değiştirilir - yoksa test koşuları kullanıcının gerçek rekorlarını kirletirdi. Debug modunda (GameManager.debug_mode_unlocked,
-## istediğin yaratığı doğurma / saat hızı) main.gd HİÇ kayıt yazmaz.
 
 const AchievementsScript: GDScript = preload("res://scripts/achievements.gd")
 const ProgressResetScript: GDScript = preload("res://scripts/progress_reset.gd")
-## Hile koruması (2026-11-12): kayıt MÜHÜRLÜ (şifreli + HMAC, secure_cfg.gd); yol ortam değişkeni yalnız editörde (security_guard.gd).
 const SecureCfgScript: GDScript = preload("res://scripts/security/secure_cfg.gd")
 const GuardScript: GDScript = preload("res://scripts/security/security_guard.gd")
 
@@ -26,12 +11,10 @@ const ENV_PATH := "LILSLAYERS_RECORDS_PATH"
 static var path_override: String = ""
 
 
-## Testler için (GDScript: `const X := preload(...)` üzerinden statik değişkene atanamaz, bu yüzden ayarlayıcı). "" = varsayılana dön.
 static func set_path_override(p: String) -> void:
 	path_override = p
 
 
-## Rekor anahtarı -> ekranda görünen ad (koşu sonu "YENİ REKOR" satırı + Rekorlar ekranı).
 const RECORD_LABELS := {
 	"time": "En uzun süre",
 	"tier": "En yüksek kademe",
@@ -44,7 +27,7 @@ const RECORD_LABELS := {
 static func _path() -> String:
 	if path_override != "":
 		return path_override
-	var env: String = GuardScript.dev_env(ENV_PATH) ## exportta "" (kayıt yolu değiştirilemez)
+	var env: String = GuardScript.dev_env(ENV_PATH)
 	return env if env != "" else DEFAULT_PATH
 
 
@@ -53,15 +36,14 @@ static func _defaults() -> Dictionary:
 		"best_time": 0.0, "best_tier": 0, "best_kills": 0, "best_layer": 0, "best_victory_time": 0.0,
 		"victories": 0, "runs": 0, "total_kills": 0, "total_time": 0.0,
 		"victory_chars": [], "achievements": {},
-		"rec_run": {}, ## rekor anahtarı -> kırıldığı koşunun sıra no'su (runs + 1); Rekorlar ekranındaki YENİ işareti (last_run_records)
+		"rec_run": {},
 	}
 
 
-## Tüm kayıt (dosya yoksa/bozuksa sıfırlar). Rekorlar ekranı da bunu okur.
 static func load_all() -> Dictionary:
 	_reset_once_if_default()
 	var data: Dictionary = _defaults()
-	var real_file: bool = _path() == DEFAULT_PATH ## yalnız oyuncunun gerçek dosyası: .bak/.bozuk yan dosyaları + eski düz kaydı mühürlü yeniden yazma
+	var real_file: bool = _path() == DEFAULT_PATH
 	var res: Dictionary = SecureCfgScript.load_cfg(_path(), "records", real_file)
 	var status: int = int(res["status"])
 	if status != SecureCfgScript.Status.OK and status != SecureCfgScript.Status.LEGACY:
@@ -73,7 +55,7 @@ static func load_all() -> Dictionary:
 		data[key] = int(cfg.get_value("records", key, 0))
 	var chars: Array = []
 	var raw_chars: Variant = cfg.get_value("records", "victory_chars", [])
-	if raw_chars is Array: ## elle bozulmuş dosyada başka bir tip olabilir - çökmesin
+	if raw_chars is Array:
 		for c in raw_chars:
 			chars.append(int(c))
 	data["victory_chars"] = chars
@@ -88,13 +70,11 @@ static func load_all() -> Dictionary:
 		for id: String in cfg.get_section_keys("achievements"):
 			ach[id] = int(cfg.get_value("achievements", id, 0))
 	data["achievements"] = ach
-	## Eski düz kayıt ya da .bak'tan dönülen kayıt: mühürlü olarak hemen yeniden yaz (taşıma / onarım).
 	if real_file and (status == SecureCfgScript.Status.LEGACY or bool(res.get("restored", false))):
 		_save(data)
 	return data
 
 
-## Tek seferlik ilerleme sıfırlaması (progress_reset.gd): yalnız varsayılan yoldayken (testler / ortam değişkeni yolu etkilenmez).
 static func _reset_once_if_default() -> void:
 	if _path() == DEFAULT_PATH:
 		ProgressResetScript.ensure("records", DEFAULT_PATH)
@@ -103,7 +83,7 @@ static func _reset_once_if_default() -> void:
 static func _save(data: Dictionary) -> void:
 	_reset_once_if_default()
 	if GuardScript.tampered:
-		return ## hile belirtisi görülen oturum rekor/başarım yazmaz (security_guard.gd)
+		return
 	var cfg := ConfigFile.new()
 	for key: String in data.keys():
 		if key == "achievements":
@@ -128,14 +108,11 @@ static func _ctx(s: Dictionary, data: Dictionary) -> Dictionary:
 	}
 
 
-## Rekoru o an sürmekte olan koşuya yazar (sıra no = biten koşu sayısı + 1; record_run_end sonra runs'ı o sayıya çıkarır).
 static func _stamp(data: Dictionary, keys: Array) -> void:
 	for key: String in keys:
 		(data["rec_run"] as Dictionary)[key] = int(data["runs"]) + 1
 
 
-## SON koşuda (ya da yarıda kalmış, sonu kaydedilmemiş bir sonrakinde) kırılan rekor anahtarları: Rekorlar ekranının YENİ işareti.
-## İlk koşuda kırılanların hepsi "yeni" (rekor yoktu). Koşu sırası zaman damgası değil sayaç - aynı saniyedeki koşular da ayrılır.
 static func last_run_records(data: Dictionary) -> Array:
 	var out: Array = []
 	var runs: int = int(data.get("runs", 0))
@@ -146,7 +123,6 @@ static func last_run_records(data: Dictionary) -> Array:
 	return out
 
 
-## En iyi değerleri günceller, KIRILAN rekorların anahtarlarını döner (ilk koşuda hepsi "yeni" sayılır).
 static func _apply_bests(data: Dictionary, s: Dictionary) -> Array:
 	var fresh: Array = []
 	var t: float = float(s.get("time", 0.0))
@@ -214,7 +190,6 @@ static func record_run_end(s: Dictionary) -> Dictionary:
 	return {"records": fresh, "achievements": ach}
 
 
-## İki sonucu birleştirir (aynı koşuda birden fazla çağrının sonuçlarını ölüm ekranında tek listede göstermek için) - tekrarsız.
 static func merge_results(into: Dictionary, add: Dictionary) -> void:
 	for key: String in ["records", "achievements"]:
 		var list: Array = into.get(key, [])

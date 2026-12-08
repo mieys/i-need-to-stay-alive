@@ -1,42 +1,31 @@
-// TOPRAK DESENİ (ortak; madde 475, 2026-11-08): "toprak kir.gdshader"ın deseni burada - zemin toprağı VE kıyı karolarının kumu (Su ayrıntılar 2,
-// çimen yaprak.gdshader toprak_kiyi) aynı desende, dikişsiz. Kullanım: c = toprak_desen(tex.rgb, floor(world_pos));
-// renk = mix(tex.rgb, c, toprak_maske(tex.rgb) * toprak_efekt). Tekdüze adları eski shader'ınkiyle AYNI (sahnedeki kayıtlı değerler geçerli).
-
-// ---------------- RENKLER (toprak_taban = toprak karosunun rengi; diğerleri ona oranla uygulanır)
-uniform vec4 toprak_taban : source_color = vec4(0.588, 0.494, 0.365, 1.0);    // #967e5d
-uniform vec4 toprak_koyu : source_color = vec4(0.557, 0.463, 0.341, 1.0);     // sıkışık/koyu leke
-uniform vec4 toprak_acik : source_color = vec4(0.616, 0.522, 0.388, 1.0);     // açık leke
-uniform vec4 toprak_kuru : source_color = vec4(0.643, 0.553, 0.416, 1.0);     // kuru/tozlu leke (çatlaklar burada)
+uniform vec4 toprak_taban : source_color = vec4(0.588, 0.494, 0.365, 1.0);
+uniform vec4 toprak_koyu : source_color = vec4(0.557, 0.463, 0.341, 1.0);
+uniform vec4 toprak_acik : source_color = vec4(0.616, 0.522, 0.388, 1.0);
+uniform vec4 toprak_kuru : source_color = vec4(0.643, 0.553, 0.416, 1.0);
 uniform vec4 catlak_rengi : source_color = vec4(0.522, 0.427, 0.310, 1.0);
-uniform vec4 catlak_kenar : source_color = vec4(0.671, 0.584, 0.451, 1.0);    // çatlağın altındaki kalkık kenar
+uniform vec4 catlak_kenar : source_color = vec4(0.671, 0.584, 0.451, 1.0);
 uniform vec4 cakil_acik : source_color = vec4(0.718, 0.647, 0.557, 1.0);
 uniform vec4 cakil_orta : source_color = vec4(0.643, 0.573, 0.490, 1.0);
 uniform vec4 cakil_koyu : source_color = vec4(0.553, 0.478, 0.400, 1.0);
-uniform vec4 cakil_dip : source_color = vec4(0.478, 0.388, 0.294, 1.0);       // çakılın altındaki gölge
-uniform vec4 iri_isik : source_color = vec4(0.776, 0.718, 0.643, 1.0);        // iri çakılın sol-üst ışığı
+uniform vec4 cakil_dip : source_color = vec4(0.478, 0.388, 0.294, 1.0);
+uniform vec4 iri_isik : source_color = vec4(0.776, 0.718, 0.643, 1.0);
 
-// ---------------- LEKELER
-uniform float toprak_leke_olcegi : hint_range(0.003, 0.03) = 0.0080;  // küçük = daha büyük lekeler
+uniform float toprak_leke_olcegi : hint_range(0.003, 0.03) = 0.0080;
 uniform float toprak_kivrim : hint_range(0.0, 80.0) = 30.0;
-uniform float toprak_koyu_esik : hint_range(0.3, 0.9) = 0.60;         // büyük = daha az koyu leke
-uniform float toprak_acik_esik : hint_range(0.1, 0.7) = 0.44;         // küçük = daha az açık leke
-uniform float toprak_kuru_esik : hint_range(0.0, 0.6) = 0.36;         // küçük = daha az kuru leke
+uniform float toprak_koyu_esik : hint_range(0.3, 0.9) = 0.60;
+uniform float toprak_acik_esik : hint_range(0.1, 0.7) = 0.44;
+uniform float toprak_kuru_esik : hint_range(0.0, 0.6) = 0.36;
 
-// ---------------- ÇATLAKLAR
-uniform float catlak_esik : hint_range(0.0, 0.7) = 0.42;              // bu lekeden daha kuru yerlerde çatlak olur
-uniform float catlak_hucre : hint_range(6.0, 30.0) = 13.0;            // çatlak hücresi (texel) - büyük = seyrek ağ
-uniform float catlak_kesik : hint_range(0.0, 1.0) = 0.30;             // büyük = daha kesik/az çatlak
+uniform float catlak_esik : hint_range(0.0, 0.7) = 0.42;
+uniform float catlak_hucre : hint_range(6.0, 30.0) = 13.0;
+uniform float catlak_kesik : hint_range(0.0, 1.0) = 0.30;
 
-// ---------------- ÇAKILLAR
-// OYUNDA bu yoğunluk/renk kayması değerlerinin bir kısmını scripts/map_color_grade.gd CALM_PARAMS ezer (madde 184, sahnedeki değer değil).
-uniform float ince_cakil_seyrek : hint_range(0.0, 1.0) = 0.05;        // 5 px hücre: açık/kuru lekelerde
-uniform float ince_cakil_sik : hint_range(0.0, 1.0) = 0.32;           // 5 px hücre: koyu lekelerde
-uniform float iri_cakil_yogunlugu : hint_range(0.0, 1.0) = 0.12;      // 17 px hücre
+uniform float ince_cakil_seyrek : hint_range(0.0, 1.0) = 0.05;
+uniform float ince_cakil_sik : hint_range(0.0, 1.0) = 0.32;
+uniform float iri_cakil_yogunlugu : hint_range(0.0, 1.0) = 0.12;
 
-// ---------------- GENEL
-uniform float toprak_efekt : hint_range(0.0, 1.0) = 1.0;              // 0 = karonun düz rengi, 1 = tam efekt
+uniform float toprak_efekt : hint_range(0.0, 1.0) = 1.0;
 
-// Dave Hoskins hash12 / hash22 - tam sayı girdilerde periyot/desen üretmez.
 float td_hash12(vec2 p) {
 	vec3 p3 = fract(vec3(p.xyx) * 0.1031);
 	p3 += dot(p3, p3.yzx + 33.33);
@@ -69,7 +58,6 @@ float td_lekeler(vec2 px) {
 	return td_fbm((px + warp * toprak_kivrim) * toprak_leke_olcegi);
 }
 
-// Voronoi F2-F1 (texel cinsinden) - küçük değer = hücre sınırı (çatlak).
 float td_catlak_mesafe(vec2 p) {
 	vec2 g = floor(p / catlak_hucre);
 	float f1 = 1e9;
@@ -85,16 +73,10 @@ float td_catlak_mesafe(vec2 p) {
 	return f2 - f1;
 }
 
-// Sadece toprak renkli pikseller (karonun çimen/kontur/kaya/su pikselleri olduğu gibi kalır).
 float toprak_maske(vec3 rgb) {
 	return smoothstep(0.18, 0.38, rgb.r - rgb.g * 0.55);
 }
 
-// ---------------- STİL 1: KESEK TOPRAK (Dört Köşe adası, madde 828; kullanıcının örnek görselinden esinli prototip B2 "Sakin Kesek" +
-// örneğin toprak renkleri #826b51 / çatlak #715540). ~11 px yuvarlak kesekler (Voronoi, dünya pikselinde, hafif yassı), her kesek 3 tondan
-// biri, aralarında ince koyu çatlak (%35'i kesik), keseğin sol-üst kenarı bir ton açık. Prototip: tools/proto_20261129/ada_cimen/
-// toprak_ornekB2.gdshaderinc + toprak_renk_ortak.gdshaderinc (birebir). OYUNDA harita profilinin "toprak_stil"inden map_color_grade.gd
-// attach yazar; "toprak_" önekli -> kıyı kumu kopyası (_setup_coast_dirt) da alır.
 uniform int toprak_stil : hint_range(0, 1) = 0;
 const vec3 TK_TABAN = vec3(0.510, 0.420, 0.318);
 const vec3 TK_ACIK = vec3(0.553, 0.459, 0.349);
@@ -102,7 +84,6 @@ const vec3 TK_KOYU = vec3(0.475, 0.388, 0.290);
 const vec3 TK_CATLAK = vec3(0.443, 0.333, 0.251);
 const vec3 TK_KENAR = vec3(0.596, 0.502, 0.384);
 
-// x = en yakın mesafe, y = ikinci en yakın, zw = en yakın hücre
 vec4 td_voronoi(vec2 p, float H) {
 	vec2 g = floor(p / H);
 	float d1 = 1e9;
@@ -132,12 +113,10 @@ vec3 td_kesek(vec3 tex, vec2 px) {
 	return (h < 0.34 ? TK_KOYU : (h < 0.67 ? TK_TABAN : TK_ACIK)) * oran;
 }
 
-// px = floor(dünya konumu). Döner: desenli toprak rengi (maske uygulanmamış).
 vec3 toprak_desen(vec3 tex_rgb, vec2 px) {
 	if (toprak_stil == 1) { return td_kesek(tex_rgb, px); }
 	vec4 tex = vec4(tex_rgb, 1.0);
 
-	// LEKELER (keskin kenar)
 	float z = td_lekeler(px);
 	vec3 hedef = toprak_taban.rgb;
 	if (z > toprak_koyu_esik) { hedef = toprak_koyu.rgb; }
@@ -145,7 +124,6 @@ vec3 toprak_desen(vec3 tex_rgb, vec2 px) {
 	if (z < toprak_kuru_esik) { hedef = toprak_kuru.rgb; }
 	vec3 c = tex.rgb * (hedef / max(toprak_taban.rgb, vec3(0.001)));
 
-	// ÇATLAKLAR: sadece kuru lekelerde, 5x5 bloklar halinde kesik kesik.
 	if (z < catlak_esik) {
 		vec2 pc = px + 0.5;
 		float kes = td_hash12(floor(px / 5.0) + vec2(3.0, 9.0));
@@ -155,7 +133,6 @@ vec3 toprak_desen(vec3 tex_rgb, vec2 px) {
 		}
 	}
 
-	// İNCE ÇAKIL: 5x5 hücrede en fazla 1 (1x1 ya da 2x1, üç ton), altında 1 px gölge - koyu lekelerde sık.
 	const float H1 = 5.0;
 	vec2 ci = floor(px / H1);
 	float zc = td_lekeler(ci * H1 + 2.0);
@@ -169,7 +146,6 @@ vec3 toprak_desen(vec3 tex_rgb, vec2 px) {
 		else if (l.y == 1.0 && l.x >= 0.0 && l.x < w) { c = cakil_dip.rgb; }
 	}
 
-	// İRİ ÇAKIL: 17x17 hücrede en fazla 1 - 3x2 yuvarlatılmış, sol-üst ışık, altında gölge.
 	const float H2 = 17.0;
 	vec2 cj = floor(px / H2);
 	if (td_hash12(cj + vec2(1.3, 6.1)) < iri_cakil_yogunlugu) {

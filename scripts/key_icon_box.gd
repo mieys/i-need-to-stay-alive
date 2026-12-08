@@ -1,7 +1,5 @@
 extends Control
 
-## HARİTA ANAHTARI arayüz kutusu (madde 605): `KeyIconBox.new(px, harita_kimliği, soluk_mu)` - Ruh Kıymığı simgesiyle (menu_dark_kit.gd ShardIcon)
-## AYNI desen: kare kutu, en yakın TAM KAT (32 / 64 / 96 px), keskin. Çizim ve doku tek kaynaktan (key_icon.gd).
 
 const KeyIcon := preload("res://scripts/key_icon.gd")
 
@@ -17,7 +15,7 @@ func _init(px: float = 32.0, id: String = "", dimmed: bool = false) -> void:
 	texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 	key_id = id
 	dim = dimmed
-	KeyIcon.texture(id) ## ilk yükleme _draw'da olmasın (beyaz kare tuzağı, madde 156)
+	KeyIcon.texture(id)
 
 
 func _draw() -> void:

@@ -1,15 +1,5 @@
 extends Node2D
 
-## Sırayla oynayan iki VFX - Tabanca'nın "mermi patlama ARDINDAN mini
-## kıvılcım" isabet efekti için (bkz. "isabet halinde efektler" metni:
-## "tabanca: mermi patlama ardından mini kıvılcım").
-## ÖNEMLİ (güncelleme): eskiden ikinci (Second) efekt, BİRİNCİNİN (First)
-## TÜM animasyonu bitene kadar hiç başlamıyordu - kullanıcı bildirimi:
-## "kıvılcım ondan sadece 0.1 saniye sonra aktifleşsin" - yani artık First'in
-## bitmesini beklemiyor, First başladıktan SECOND_DELAY kadar sonra (First
-## hâlâ kendi animasyonunu oynatırken, üstüne binerek) Second de oynamaya
-## başlıyor. Node, HER İKİ animasyon da kendi başına bitince serbest
-## bırakılır (hangisi önce biterse bitsin, sadece bir bayrak işaretler).
 const SECOND_DELAY := 0.1
 
 @onready var first: AnimatedSprite2D = $First

@@ -1,9 +1,5 @@
 extends "res://scripts/enchant_behavior.gd"
 
-## Endless Void (Arcane Asası) - bkz. EnchantDefs "endless_void". Her isabet 1 boşluk yükü; eşikte son vurulan düşmanın
-## yerinde karadelik (enchant_area "black_hole" + void_hole sayfası): çeker, saniyede hasar; Final'de bitişte %150 patlama (2026-10-04 denge turu: eşik 20 -> 8 yük)
-## (void_collapse sayfası). Yük sayacı silah meta'sında (keep_*) - kart alınıp davranış yeniden kurulunca sıfırlanmasın.
-
 
 func hit_extra(t: Node, _dmg: float, is_primary: bool, _proj: Node2D) -> void:
 	if not is_primary or not is_enemy(t):

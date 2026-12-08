@@ -1,25 +1,17 @@
 extends Node2D
 class_name TotemLinkRibbon
 
-## Shaman E (Kalkan Totemi) KALKAN ŞERİDİ: taştan bir hedefe giden SÜREKLİ ışık tülü (madde 567; prototip madde 562 D2 + ızgara G1).
-## Tek dikdörtgen çizer, görünüş tamamen `shaders/totem_shield_link.gdshader`'da (dünya ızgarasına oturan piksel, dither yok).
-## Hedefin KENDİ kalkan baloncuğunun (ShieldVisual/BubbleSprite) taşa bakan yüzüne bağlanır; rengi baloncuğun o anki sanatından
-## (kalkan türü, ShieldEnchantDefs.EFFECT_OF) okunur. Baloncuk düğümü yoksa göğse iner.
-## Totem (totem_shield.gd) her karede `update_link` çağırır; hedef menzilden çıkınca `release` -> kısa sönme, sonra kendini siler.
-## Totemin çocuğu (top_level): totemle birlikte silinir, ruh hâlinde (limbo) totemle birlikte donar. Kozmetik, ağ yok: gerçek totem ve
-## ağ görsel kopyası aynı kodu yerelde çalıştırır.
 
 const LINK_SHADER := preload("res://shaders/totem_shield_link.gdshader")
-const BUBBLE_FRAME_PX := 24.0 ## baloncuk karesi (assets/fx/shield_bubble*/bubble_frames.tres)
-const BUBBLE_VISIBLE_R := 0.46 ## görünen baloncuk yarıçapı / kare genişliği (madde 562 ek: gerçek çizicide ölçüldü)
-const CHEST_LIFT := 14.0 ## baloncuk yoksa hedefin göğsü
+const BUBBLE_FRAME_PX := 24.0
+const BUBBLE_VISIBLE_R := 0.46
+const CHEST_LIFT := 14.0
 const FADE_TIME := 0.25
 const ARC_H := 10.0
-const PAD := 8.0 ## çizim kutusu payı (dünya): dalga + tül yarı genişliği + yay
+const PAD := 8.0
 const ICE_OUTER := Color8(74, 168, 255)
 const ICE_INNER := Color8(166, 216, 255)
 const ICE_HOT := Color8(255, 255, 255)
-## Baloncuk sanatı klasörü -> [dış (core), iç (crest), sıcak (krem)] (sayfalardan örneklendi, madde 567).
 const BUBBLE_PALETTES := {
 	"shield_bubble_enerji": [Color8(0x89, 0xff, 0x39), Color8(0xe2, 0xff, 0x39), Color8(0xf5, 0xff, 0xbf)],
 	"shield_bubble_kale": [Color8(0x40, 0xf7, 0xaf), Color8(0xb8, 0xff, 0xe4), Color8(0xe8, 0xff, 0xf6)],
@@ -51,7 +43,6 @@ func _ready() -> void:
 	_mat.set_shader_parameter("alpha_mult", 0.0)
 
 
-## Baloncuk merkezi + görünen yarıçap (yoksa göğüs + 0).
 static func bubble_geometry(target: Node2D) -> Array:
 	var bubble: AnimatedSprite2D = target.get_node_or_null("ShieldVisual/BubbleSprite") as AnimatedSprite2D
 	if bubble == null:
@@ -68,7 +59,6 @@ static func palette_for(target: Node2D) -> Array:
 	return BUBBLE_PALETTES["shield_bubble"]
 
 
-## Bağın bittiği nokta: baloncuğun taşa bakan yüzü (baloncuk yoksa göğüs).
 static func contact_point(p0: Vector2, target: Node2D) -> Vector2:
 	var geo: Array = bubble_geometry(target)
 	var c: Vector2 = geo[0]
@@ -106,7 +96,6 @@ func update_link(p0: Vector2, target: Node2D, delta: float) -> void:
 		queue_redraw()
 
 
-## Hedef menzilden çıktı / öldü: kısa sönme, sonra silinir.
 func release() -> void:
 	_releasing = true
 
@@ -125,10 +114,9 @@ func _process(delta: float) -> void:
 	else:
 		_alpha = minf(1.0, _alpha + delta / FADE_TIME)
 	_mat.set_shader_parameter("time_s", _t)
-	_mat.set_shader_parameter("alpha_mult", _alpha)
+	_mat.set_shader_parameter("alpha_mult", _alpha * 0.5)
 
 
-## Gece ışığı (night_glow_catalog.gd BY_SCRIPT): taştan baloncuğa bağ boyunca.
 func get_glow_segment() -> Array:
 	return [_p0, _p1]
 

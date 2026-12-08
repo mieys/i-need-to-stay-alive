@@ -192,16 +192,16 @@ func test_shot_leaves_along_the_barrel_while_the_icon_is_still_turning() -> void
 	foe.global_position = w.global_position + Vector2(100.0, 0.0)
 	var dirs: Array = _shot_dirs(w)
 	var dt: float = 1.0 / 60.0
-	w.call("_face_dir", Vector2.RIGHT, 1.0)
+	var to_foe: Vector2 = (preload("res://scripts/enemy_aim.gd").point(foe) - w.global_position).normalized()
+	w.call("_face_dir", to_foe, 1.0)
 	assert(bool(w.call("_update_aim", dt)), "test kurulumu: düşman menzilde")
 	w.call("_fire_at", foe)
-	var to_foe: Vector2 = (foe.global_position - w.global_position).normalized()
 	assert(dirs.size() == 1 and (dirs[0] as Vector2).is_equal_approx(to_foe), "nişan oturmuşken atış tam hedefe: %s" % [dirs])
 	## hedef 180 derece öteye geçer: ikon yavaş döner, bu arada ateş sürer ama mermi namlunun yönünden çıkar (boşa)
 	foe.global_position = w.global_position + Vector2(-100.0, 0.0)
 	for i in 3: ## 0,05 sn: ~15 derece
 		w.call("_update_aim", dt)
-	var to_foe2: Vector2 = (foe.global_position - w.global_position).normalized()
+	var to_foe2: Vector2 = (preload("res://scripts/enemy_aim.gd").point(foe) - w.global_position).normalized()
 	w.call("_fire_at", foe)
 	assert(dirs.size() == 2, "dönerken de ateş eder")
 	var shot: Vector2 = dirs[1]
@@ -220,7 +220,7 @@ func test_shot_leaves_along_the_barrel_while_the_icon_is_still_turning() -> void
 	w.set("_aim_angle_msec", -100000)
 	foe.global_position = w.global_position + Vector2(0.0, 90.0)
 	w.call("_fire_at", foe)
-	assert((dirs[3] as Vector2).is_equal_approx(Vector2.DOWN), "bayat nişan -> hedefe düz")
+	assert((dirs[3] as Vector2).is_equal_approx((preload("res://scripts/enemy_aim.gd").point(foe) - w.global_position).normalized()), "bayat nişan -> hedefe düz")
 	## Talon E dizilimi (mermi zaten ikonun yönüne) ve sürekli ışın: atış yönü ikonla bağlanmaz
 	assert(bool(w.call("_shot_follows_icon")), "normal menzilli silah ikonu izler")
 	w.set("fire_in_facing_direction", true)

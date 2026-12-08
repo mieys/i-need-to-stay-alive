@@ -1,26 +1,5 @@
 extends Node
 
-## SAKLANMA ÇALILIĞI kuralları. Alan: hide_brush.gd. main.gd her peer'e bir tane ekler.
-## 2026-10-09 ilk kural ("yaratıklar görürken girersek onlar da çalıya girip bizi görebilmeli") madde 283'de (2026-10-19) DEĞİŞTİ - kullanıcı: "oyuncular çalıya girdiğinde
-## silahları içine çekilip kapansın; karakterin etrafında yuvarlak bir sınır (LoL Twitch Q gibi), dışındaki yaratıklar onu görmeyecek, içine girenler görüp saldırabilir;
-## karakter çalıya girince onu kovalayan yaratıklar kovalamayı durdurup öndekilerin kafası karışacak, üstlerinde soru işareti çıkacak, etrafı arayacaklar (birkaçı çalıya da
-## girebilir); halkayı geçen onu görüp herkesin saldırmasını sağlar". Kullanıcı seçimleri: halka ~36 px, sadece ÖNDEKİ kovalayanlar arar, alarm = arayanlar + ~420 px
-## çevresi, hasar veren yetenek saklılığı bozar.
-##
-## KARAR SADECE HOST'TA (tek oyunculuda yerel), 0,1 sn'de bir; yerel oyuncu + uzak oyuncu kuklaları:
-##  - ÇALIYA GİRİŞ: oyuncu her zaman SAKLI girer. Onu KOVALAYAN (C++ hedefi bu oyuncu olan) yaratıklardan FRONT_RADIUS içindekiler "arayanlar" olur: C++'ta uyutulur
-##    (set_dormant: kimseyi hedeflemez) ve son görülen yerin çevresinde rastgele noktalara yürütülür (set_goal; en yakın BRUSH_SEARCHERS tanesi çalılığın İÇİNDE
-##    arar), başlarında "?" (enemy.gd set_brush_search_visual, istemcilere yayınlanır). SEARCH_TIME sonra bırakılır (normal yapay zekâ; saklı oyuncuyu yine hedefleyemez).
-##    Geridekiler hiçbir şey yapmaz: C++ stealth onları zaten hedefsiz bırakır (başka oyuncuya gider / dolaşır).
-##  - ALGI HALKASI: oyuncunun ayağından RING_RADIUS içine giren HER yaratık (arayan ya da değil) onu GÖRÜR -> ALARM: o yaratık + bu oyuncuyu arayan herkes + görenin
-##    ALARM_RADIUS çevresindeki yaratıklar "görenler" listesine yazılır (C++ set_stealth: sadece onlar hedefleyebilir), arama biter, görende "!". Oyuncu "görüldü" (2).
-##  - HASAR VEREN YETENEK (hide_brush.gd note_skill_hit -> request_reveal / istemciden NetworkManager.request_brush_reveal): görenler = SPOT_RADIUS içinde görüş hattı açık
-##    yaratıklar + arayanlar (aynı alarm).
-##  - Arayan yaratık hasar alırsa ya da saklı olmayan bir oyuncu RELEASE_NEAR_PLAYER yakınına gelirse aramayı bırakır (normal savaşa döner).
-##  - Çalıdan çıkınca / ölünce / içeri girince: arama biter, kayıt silinir; yeniden girişte yeniden hesaplanır. Bekçiler ("guards", guard_camps.gd kendi aramasını yapar) ve
-##    bosslar ARAMAZ (ama halkaya girerlerse görür).
-## Durum her peer'in kendi ekranında: saydamlık + can barı simgesi (madde 275) + silahların içe çekilmesi + halka (brush_ring_fx.gd, sadece sahibinde) (NetworkManager.sync_brush_state,
-## yalnız değişince + 2 sn'de bir yeniden). BİLİNÇLİ KAPSAM DIŞI: alan hasarı/mermi isabeti, Yeraltı Canavarı uzuv yönetmeni (oyuncu konumlarına bakar).
 
 const HideBrushScript := preload("res://scripts/hide_brush.gd")
 const EnemyQueryScript := preload("res://scripts/enemy_world/enemy_query.gd")
@@ -28,29 +7,24 @@ const EnemyWorldBridgeScript := preload("res://scripts/enemy_world/enemy_world_b
 
 const TICK := 0.1
 const RESYNC := 2.0
-## Yetenekle açığa çıkınca "gören" yaratık mesafesi (oyuncunun görüş elipsi 250 x 1,4 = 350; guard_camps.gd SIGHT ile aynı) VE görüş hattı açık olmalı.
 const SPOT_RADIUS := 340.0
 const RING_RADIUS := HideBrushScript.RING_RADIUS
-## "Öndeki kovalayanlar" (kullanıcı seçimi): girişte seni kovalayıp bu mesafedeki yaratıklar arar.
 const FRONT_RADIUS := 300.0
-## Alarm: halkada gören yaratığın bu çevresindeki yaratıklar da saldırır (guard_camps.gd ALERT_RADIUS ile aynı).
 const ALARM_RADIUS := 420.0
 const SEARCH_TIME_MIN := 6.0
 const SEARCH_TIME_MAX := 8.5
-const SEARCH_SPEED := 0.75 ## C++ goal_mult (temkinli arama)
-const BRUSH_SEARCHERS := 2 ## en yakın bu kadar arayan çalılığın İÇİNDE arar ("birkaç tanesi çalıya da girebilir")
-const SEARCH_NEAR := Vector2(40.0, 130.0) ## çalı dışı arama noktası: son görülen yerden uzaklık aralığı
+const SEARCH_SPEED := 0.75
+const BRUSH_SEARCHERS := 2
+const SEARCH_NEAR := Vector2(40.0, 130.0)
 const SEARCH_IN_BRUSH := Vector2(18.0, 80.0)
 const GOAL_EVERY := Vector2(1.3, 2.4)
 const ARRIVE_DIST := 10.0
 const RELEASE_NEAR_PLAYER := 160.0
-const MAX_ALERT_MARKS := 6 ## alarmda en çok bu kadar yaratığın başında "!"
+const MAX_ALERT_MARKS := 6
 
 var _acc: float = 0.0
 var _resync: float = 0.0
 var _clock: float = 0.0
-## anahtar (peer id; tekli oyunda 0) -> {"inside", "spotters": {düğüm kimliği: true}, "searchers": {düğüm kimliği: {"until", "goal_t", "goal", "in_brush", "hp"}},
-## "last": Vector2 (girişteki ayak noktası), "reveal": bool, "state": int, "node": Node2D}
 var _entries: Dictionary = {}
 var _stealth_active: bool = false
 
@@ -90,7 +64,6 @@ func _physics_process(delta: float) -> void:
 	tick(dt)
 
 
-## Hasar veren yetenek: bu oyuncunun saklılığı bir sonraki adımda bozulur (sadece host; istemci NetworkManager.request_brush_reveal ile gelir - anahtar = gönderen peer).
 func request_reveal(key: int) -> void:
 	if not _is_authority():
 		return
@@ -102,11 +75,10 @@ func request_reveal_local() -> void:
 	request_reveal(_local_key())
 
 
-## Bir kural adımı (testler doğrudan çağırır).
 func tick(dt: float = TICK) -> void:
 	_clock += dt
 	var tree: SceneTree = get_tree()
-	if not HideBrushScript.active(tree): ## çalılık katmanı yok VE zindan saklanma hücresi yok (madde 463: zindan haritalarında da çalışır)
+	if not HideBrushScript.active(tree):
 		if not _entries.is_empty() or _stealth_active:
 			_clear_all()
 		return
@@ -160,16 +132,13 @@ func tick(dt: float = TICK) -> void:
 	_push_stealth()
 
 
-## ---------- arama ----------
-
-## Girişte: bu oyuncuyu kovalayan (C++ hedefi) ve FRONT_RADIUS içindeki yaratıklar arar; en yakın BRUSH_SEARCHERS tanesi çalının içinde.
 func _start_search(tree: SceneTree, e: Dictionary, node: Node2D) -> void:
 	var world: Object = EnemyWorldBridgeScript.fog_world(tree)
 	var bridge: Node = EnemyWorldBridgeScript._instance
 	if world == null or bridge == null or not is_instance_valid(bridge):
 		return
 	var center: Vector2 = node.global_position
-	var found: Array = [] ## [mesafe, yaratık]
+	var found: Array = []
 	for c: Variant in EnemyQueryScript.candidates(tree, center, FRONT_RADIUS):
 		if not _searchable(c):
 			continue
@@ -225,7 +194,6 @@ func _step_search(tree: SceneTree, e: Dictionary, _dt: float, players: Array) ->
 				_new_goal(tree, world, c as Node2D, s, e["last"])
 
 
-## Saklı olmayan bir oyuncu yakındaysa arayan ona döner (yoksa arkadaşın dibinde "?" ile dolaşırdı).
 func _visible_player_near(c: Node2D, players: Array) -> bool:
 	for pair: Array in players:
 		var p: Node2D = pair[0]
@@ -239,7 +207,6 @@ func _visible_player_near(c: Node2D, players: Array) -> bool:
 	return false
 
 
-## Arama noktası: çalının içinde arayanlar son görülen yerin çevresindeki çalılık hücrelerine, diğerleri çalının dışına (duvar/çalı olmayan) yürür.
 func _new_goal(tree: SceneTree, world: Object, c: Node2D, s: Dictionary, last: Vector2) -> void:
 	s["goal_t"] = _clock + randf_range(GOAL_EVERY.x, GOAL_EVERY.y)
 	var want_in: bool = bool(s["in_brush"])
@@ -280,9 +247,6 @@ func _end_search(e: Dictionary) -> void:
 	searchers.clear()
 
 
-## ---------- görme / alarm ----------
-
-## `id` yaratığı halkaya girdi: o + arayanlar + ALARM_RADIUS çevresi görenler olur; görende "!".
 func _detect(tree: SceneTree, e: Dictionary, id: int) -> void:
 	var det: Object = instance_from_id(id)
 	if det == null or not is_instance_valid(det):
@@ -317,7 +281,6 @@ func _alarm(e: Dictionary, ids: Dictionary, detector: Object) -> void:
 		marks += 1
 
 
-## [[düğüm, anahtar], ...]: yerel oyuncu + (çok oyunculuda) uzak oyuncu kukları.
 func _players(tree: SceneTree) -> Array:
 	var out: Array = []
 	var local_p: Node = tree.get_first_node_in_group("player")
@@ -340,7 +303,6 @@ func _eligible(n: Node) -> bool:
 	return true
 
 
-## `center` çevresindeki canlı yaratıkların düğüm kimlikleri (anahtar listesi).
 func _spot(tree: SceneTree, center: Vector2, radius: float = SPOT_RADIUS, need_los: bool = true) -> Dictionary:
 	var out: Dictionary = {}
 	var r2: float = radius * radius
@@ -368,7 +330,6 @@ func _publish(key: int, state: int) -> void:
 		NetworkManager.sync_brush_state.rpc(key, state)
 
 
-## C++ hedefleme kaydı: saklı/görülmüş oyuncu -> görebilen yaratıklar. Çalıda kimse yoksa bir kez boşaltılır.
 func _push_stealth() -> void:
 	var world: Object = EnemyWorldBridgeScript.fog_world(get_tree())
 	if world == null or not world.has_method("set_stealth"):
@@ -386,7 +347,7 @@ func _push_stealth() -> void:
 		reveals.append(arr)
 	if ids.is_empty() and not _stealth_active:
 		return
-	world.call("set_stealth", ids, reveals)
+	EnemyWorldBridgeScript.set_brush_stealth(get_tree(), ids, reveals)
 	_stealth_active = not ids.is_empty()
 
 
@@ -399,7 +360,6 @@ func _clear_all() -> void:
 	_push_stealth()
 
 
-## Durumu karaktere yaz (host kendisi + herkesin ağdan aldığı); anahtar yerel oyuncununsa Player, değilse o peer'in kuklası.
 func _apply_state(key: int, state: int) -> void:
 	var tree: SceneTree = get_tree()
 	if tree == null:

@@ -1,28 +1,21 @@
 extends Node2D
 
-## Görev ağacının SİHİRLİ ATIŞI (2026-10-18, kullanıcı: "ağaç parıltılı mavi taşından sihirli bir atış yapsın, düşmanlara hasar verip uzaklaştırsın;
-## boss varsa bossa odaklansın, onu da itebilsin"). mission_tree.gd BLAST_INTERVAL'da bir kurar (hedef: menzildeki boss öncelikli, yoksa en yakın yaratık).
-## Önce kristalde CHARGE_TIME şarj (büyüyen parıltı), sonra hedefe güdümlü küre; çarpınca BLAST_RADIUS içindeki yaratıklara hasar + AĞAÇTAN DIŞA itiş
-## (apply_skill_push - C++ bosslarda x0,4 uygular, o yüzden boss'a BOSS_PUSH_DISTANCE büyük verilir: ~60 px).
-## Ağ: kristal mermisiyle (mission_tree_bolt.gd) aynı desen - HER istemcide yerel doğar, hasar ve itişi SADECE damage > 0 olan kopya (host / tek oyunculu)
-## uygular. İstemcide apply_skill_push host'a RPC atardı (çift itiş), bu yüzden istemci kopyası hiç çağırmaz; itilen konum host'un konum yayınıyla gelir.
 
 const EnemyQueryScript := preload("res://scripts/enemy_world/enemy_query.gd")
 const Fx := preload("res://scripts/mission_tree_fx_draw.gd")
 
-const CHARGE_TIME := 0.35 ## 2026-10-19: 0,45 -> 0,35 (daha seri atış); kristal bu sürede ağaçta da parlar (mission_tree_crystal_glow.gd charge)
+const CHARGE_TIME := 0.35
 const SPEED := 360.0
 const MAX_FLY := 2.0
 const HIT_RADIUS := 12.0
 const BLAST_RADIUS := 56.0
-const BOSS_HIT_SLACK := 24.0 ## boss gövdesi büyük: merkezine bu kadar fazla mesafe de isabet sayılır
+const BOSS_HIT_SLACK := 24.0
 const PUSH_DISTANCE := 90.0
-const BOSS_PUSH_DISTANCE := 150.0 ## C++ SKILL_PUSH_BOSS_MULT 0,4 -> ~60 px
+const BOSS_PUSH_DISTANCE := 150.0
 const BURST_TIME := 0.4
-const TRAIL_PX := 64.0 ## iz boyu (dünya px)
-const AIM_UP := Vector2(0.0, -10.0) ## gövde ortası (kristal mermisiyle aynı)
+const TRAIL_PX := 64.0
+const AIM_UP := Vector2(0.0, -10.0)
 
-## 2026-10-19 (kullanıcı: "atışlar çok ufak ve görünmüyor"; madde 317): küre yarıçapı 5 -> 10 dünya px, toplamsal hale 22 px, kalın iz + kıvılcım, büyük patlama.
 const SPARK_EVERY := 0.03
 const SPARK_LIFE := 0.35
 
@@ -36,7 +29,7 @@ var _t: float = 0.0
 var _dir: Vector2 = Vector2.RIGHT
 var _aim: Vector2 = Vector2.ZERO
 var _trail: PackedVector2Array = PackedVector2Array()
-var _sparks: Array = [] ## [dünya konumu, yaş]
+var _sparks: Array = []
 var _spark_acc: float = 0.0
 var _glow: Node2D = null
 
@@ -108,7 +101,6 @@ func _explode() -> void:
 	_redraw()
 
 
-## Alan hasarı + ağaçtan dışa itiş (sadece host / tek oyunculu kopya).
 func _apply_hits() -> void:
 	var center: Vector2 = global_position - AIM_UP
 	var hit: Array = EnemyQueryScript.candidates(get_tree(), center, BLAST_RADIUS + BOSS_HIT_SLACK + 1.0)
@@ -125,10 +117,8 @@ func _apply_hits() -> void:
 			e.call("take_damage", damage, false, 0.0, true)
 		if e.has_method("apply_skill_push"):
 			var away: Vector2 = pos - push_origin
-			e.call("apply_skill_push", away.normalized() if away.length() > 0.5 else _dir, BOSS_PUSH_DISTANCE if is_boss else PUSH_DISTANCE, true) ## görev atışı oyuncu yeteneği değil: bossu iter
+			e.call("apply_skill_push", away.normalized() if away.length() > 0.5 else _dir, BOSS_PUSH_DISTANCE if is_boss else PUSH_DISTANCE, true)
 
-
-## --- çizim: gövde normal karışımda (_draw), hale/iz/kıvılcım/patlama toplamsal çocukta (_draw_glow) ---
 
 func _draw() -> void:
 	match _phase:
@@ -153,7 +143,6 @@ func _draw_glow(ci: Node2D) -> void:
 		Phase.CHARGE:
 			var k: float = clampf(_t / CHARGE_TIME, 0.0, 1.0)
 			Fx.disc(ci, Vector2.ZERO, 4.0 + 14.0 * k, Color(Fx.MID.r, Fx.MID.g, Fx.MID.b, 0.12 + 0.12 * k))
-			## içe çekilen 6 zerre
 			for i in range(6):
 				var a: float = TAU * float(i) / 6.0 + k * 2.6
 				var p: Vector2 = (Vector2.from_angle(a) * (28.0 * (1.0 - k) + 6.0)).round()
@@ -162,7 +151,6 @@ func _draw_glow(ci: Node2D) -> void:
 			Fx.draw_trail(ci, _trail, 2.0, 14.0, Color(Fx.MID.r, Fx.MID.g, Fx.MID.b, 0.5), Color(Fx.CORE.r, Fx.CORE.g, Fx.CORE.b, 0.6))
 			Fx.disc(ci, Vector2.ZERO, 22.0, Color(Fx.MID.r, Fx.MID.g, Fx.MID.b, 0.10))
 			Fx.disc(ci, Vector2.ZERO, 15.0, Color(Fx.MID.r, Fx.MID.g, Fx.MID.b, 0.16))
-			## kürenin çevresinde dönen 3 kıvılcım
 			for i in range(3):
 				var p: Vector2 = (Vector2.from_angle(_t * 9.0 + TAU * float(i) / 3.0) * 14.0).round()
 				ci.draw_rect(Rect2(p - Vector2(1, 1), Vector2(2, 2)), Fx.CORE)

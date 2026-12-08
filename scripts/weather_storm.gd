@@ -1,64 +1,35 @@
 extends Node
 
-## Sağanak havasının yıldırım yöneticisi (kullanıcı isteği 2026-09-25: "yeni hava durumu: sağanak yağış ... rasgele
-## aralıklarla rasgele konumlara yıldırım düşmeli, yıldırım düştüğü yerdeki yaratıklara ciddi hasar vermeli ve düşmeden
-## önce düşeceği yerde hafif elektriklenme olmalı ki dikkatli olalım ... herşeyin optimize olması gerekiyor").
-## atmosphere.gd'nin çocuğu; atmosphere her karede set_storm() ile sağanak şiddetini verir, grade() için flash'ı okur.
-##
-## AĞ (atmosphere.gd ile aynı host-yetkili desen): yıldırımın ZAMANI ve KONUMU sadece host'ta (tek oyunculuda yerel)
-## seçilir, NetworkManager.broadcast_lightning_strike (call_local, reliable) ile herkese gider -> her istemci aynı noktada
-## aynı uyarı+yıldırımı kendi yerel olarak oynatır (fx_storm_strike.tscn). Hasar:
-##  - yaratıklar: SADECE host uygular (yaratık canı host-yetkili, take_damage_host) - istemcilerde çift hasar olmaz.
-##  - oyuncular: her istemci KENDİ oyuncusuna uygular (take_special_damage, tipi "lightning") - oyuncu canı zaten her
-##    istemcide yerel; uyarı herkeste aynı anda başladığı için kaçma şansı herkeste aynı.
-## Uzak gök gürültüsü + gökyüzü parlaması (yıldırımsız, kozmetik) her istemcide yerel rastgele - senkron gerekmez.
-##
-## Maliyet: yıldırım başına 1 kök düğüm + en fazla 4 sprite/ses çocuğu, birkaç saniyede bir; yaratık taraması SADECE
-## çarpma anında, host'ta, tek geçiş (enemies grubu). Kare başına iş: birkaç sayaç.
 
 const CameraShakeScript: GDScript = preload("res://scripts/camera_shake.gd")
 const StrikeScene := preload("res://scenes/fx_storm_strike.tscn")
 const DropAttraction := preload("res://scripts/drop_attraction.gd")
 const DISTANT_SOUNDS := ["res://assets/audio/storm/thunder_distant_1.wav", "res://assets/audio/storm/thunder_distant_2.wav"]
 
-## Etki alanı: STRIKE_RADIUS x (STRIKE_RADIUS * STRIKE_Y_RATIO) elipsi (dünya birimi) - uyarı halkasının çizdiği alanla
-## BİREBİR aynı (tools/gen_storm_fx.py STRIKE_RX/RY 56x34).
 const STRIKE_RADIUS := 56.0
 const STRIKE_Y_RATIO := 34.0 / 56.0
 const WARN_TIME := 1.3
-## Sağanak tam oturunca (şiddet >= STRIKE_MIN_STORM) yıldırım aralığı (sn).
 const STRIKE_MIN_INTERVAL := 3.5
 const STRIKE_MAX_INTERVAL := 8.0
 const STRIKE_MIN_STORM := 0.7
-## Konum: dışarıdaki canlı oyunculardan rastgele birinin etrafında bu uzaklık aralığında (ekranda görünür, bazen yakın).
 const STRIKE_MAX_OFFSET := 460.0
-## "Ciddi hasar" (Claude'un yorumu): sıradan yaratık maks. canının %40'ı, boss %6'sı; kalkanın yarısını deler.
 const ENEMY_DAMAGE_RATIO := 0.40
 const BOSS_DAMAGE_RATIO := 0.06
 const ENEMY_SHIELD_PEN := 0.5
-## "dikkatli olalım" -> oyuncuya da çarpar (Claude'un yorumu): maks. canın %12'si (uyarıdan kaçılabilir).
 const PLAYER_DAMAGE_RATIO := 0.12
-## Yıldırım ekranda/yakında ise ekran flaşı + ses; uzaktaysa (bu kadar birimden) sadece ses.
 const FLASH_RANGE := 1100.0
-## Madde 711 (2026-11-15, göz yorgunluğu): eskiden flaş 1,0 + 0,12 sn sonra ikinci 0,75 (çift parlama), sönüm 3,2/sn - fırtınada
-## 3,5-8 sn'de bir tüm ekran FLASH_AMBIENT'e (1,3) sıçrıyordu. Şimdi TEK, yumuşak parlama: tepe 0,35 (fırtına kararmasını kabaca
-## gündüze geri açar, gündüzden parlak olmaz), sönüm 1,4/sn (~0,25 sn). Uzak gök gürültüsü parlaması 0,2-0,35 -> 0,08-0,14.
 const FLASH_PEAK := 0.35
 const FLASH_DECAY := 1.4
-## Kozmetik uzak gök gürültüsü aralığı (sn).
 const DISTANT_MIN_INTERVAL := 6.0
 const DISTANT_MAX_INTERVAL := 14.0
 
 var storm: float = 0.0
 var indoors: bool = false
-## Ekran flaşı 0..1 (atmosphere_math.gd grade "flash").
 var flash: float = 0.0
 
 var _strike_timer: float = 4.0
 var _distant_timer: float = 5.0
-var _flash_queue: Array = [] ## [gecikme, güç] - yıldırımın ikinci titremesi
-## 2 çalar: yeni uzak gürültü kaydı 8-10 sn, aralık 6-14 sn - tek çalarda önceki bitmeden gelen parlama SESSİZ kalıyordu.
-## Gerçek fırtınada da gürültüler üst üste biner.
+var _flash_queue: Array = []
 var _distant_players: Array[AudioStreamPlayer] = []
 
 
@@ -67,7 +38,7 @@ func _ready() -> void:
 	for i in 2:
 		var dp := AudioStreamPlayer.new()
 		dp.process_mode = Node.PROCESS_MODE_ALWAYS
-		dp.bus = preload("res://scripts/audio_buses.gd").ambient_bus() ## kubbe içinde boğulur
+		dp.bus = preload("res://scripts/audio_buses.gd").ambient_bus()
 		add_child(dp)
 		_distant_players.append(dp)
 
@@ -106,7 +77,6 @@ func _announce_strike(pos: Vector2) -> void:
 		_on_strike_received(pos)
 
 
-## Debug menüsü: yerel oyuncunun yakınına hemen bir yıldırım (sadece yetkili).
 func debug_force_strike() -> bool:
 	if not is_authority():
 		return false
@@ -128,12 +98,11 @@ func _pick_strike_position() -> Variant:
 		if p.get("is_indoors") == true:
 			continue
 		if str(p.get("in_dungeon") if p.get("in_dungeon") != null else "") != "":
-			continue ## zindandaki oyuncuya şimşek düşmez (madde 373)
+			continue
 		anchors.append(p)
 	if anchors.is_empty():
 		return null
 	var a: Node2D = anchors[randi() % anchors.size()]
-	## sqrt: alana eşit dağılım (merkeze yığılmaz) - bazen dibine, çoğunlukla ekranın bir yerine.
 	return a.global_position + Vector2.from_angle(randf() * TAU) * STRIKE_MAX_OFFSET * sqrt(randf())
 
 
@@ -144,7 +113,6 @@ func _on_strike_received(pos: Vector2) -> void:
 	var fx: Node2D = StrikeScene.instantiate()
 	fx.set("warn_time", WARN_TIME)
 	fx.set("on_strike", _on_strike_landed)
-	## Ev içindeyken dışarıdaki yıldırımın sesi/flaşı yok (atmosphere.gd ev içi kuralı), görsel zaten görünmez.
 	fx.set("play_sounds", not indoors)
 	scene_root.add_child(fx)
 	fx.global_position = pos
@@ -155,7 +123,7 @@ func _on_strike_landed(pos: Vector2) -> void:
 	_apply_damage(pos)
 	if indoors:
 		return
-	CameraShakeScript.add_at(pos, 0.5, 1400.0) ## kamera sarsıntısı (uzaktaki yıldırım azalır, bkz. camera_shake.gd)
+	CameraShakeScript.add_at(pos, 0.5, 1400.0)
 	var cam := get_viewport().get_camera_2d()
 	if cam and cam.get_screen_center_position().distance_to(pos) <= FLASH_RANGE:
 		flash = maxf(flash, FLASH_PEAK)
@@ -195,19 +163,18 @@ func _update_flash(delta: float) -> void:
 
 
 func _distant_thunder() -> void:
-	## Yıldırımsız uzak gürültü + hafif gökyüzü parlaması (flaş gürültüden biraz önce - ışık sesten hızlı).
 	flash = maxf(flash, randf_range(0.08, 0.14))
 	var path: String = DISTANT_SOUNDS[randi() % DISTANT_SOUNDS.size()]
 	var player: AudioStreamPlayer = null
 	for dp in _distant_players:
-		if not dp.playing and not dp.has_meta(&"reserved"): ## reserved: gecikmeli play() bekliyor
+		if not dp.playing and not dp.has_meta(&"reserved"):
 			player = dp
 			break
 	if not ResourceLoader.exists(path) or player == null:
 		return
 	player.set_meta(&"reserved", true)
 	player.stream = load(path)
-	player.volume_db = -16.0 + 4.0 * (storm - 1.0) ## 2026-09-25: -5 dB ("hava sesleri biraz fazla")
+	player.volume_db = -16.0 + 4.0 * (storm - 1.0)
 	player.pitch_scale = randf_range(0.85, 1.05)
 	get_tree().create_timer(randf_range(0.3, 0.9), false).timeout.connect(func() -> void:
 		if is_instance_valid(player):

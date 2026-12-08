@@ -1,32 +1,20 @@
 extends Control
-const Loc := preload("res://scripts/localization.gd") ## dil desteği: Loc.t / Loc.pct (madde 446)
+const Loc := preload("res://scripts/localization.gd")
 
-## Oyuncu panelinin (hud.gd dock) sağına yapışık küçük panel: 6 efsanevi eşya yuvası (Items.LEGENDARY_SLOT_LIMIT, 2 sütun 2-2-2)
-## + panelin ÜSTÜNDE ayrı, büyük KALKAN TÜRÜ yuvası ve TAB kulağı (madde 875). Kullanıcı isteği (2026-10-14): "panelin tam sağında
-## kendisiyle yapışık daha küçük bir panel... içi boş slotlar olacak, efsanevi eşya alınca dolacak içleri onların ikonlarıyla" -
-## prototip 1'deki görünüş seçildi; kalkan yuvası önce 6. hücredeydi, madde 875'te panelin dışına (üstüne) çıktı.
-## Efsanevi yuva: kare, koyu kahve levha; boşken silik elmas, doluyken eşyanın 32 px ikonu 1:1 + envanterdeki efsanevi rengi.
-## Kalkan yuvası: sahip olunan kalkan türünün ikonu (ShieldEnchantDefs.owned_type; herkes "Mana" ile başlar = boş yuva).
-## Ana panel bu düğümün SOL 12 px'ini örter (hud.gd DOCK_LEGEND_OVERLAP) - yuva konumları buna göre.
 
 const PixelIcons := preload("res://scripts/hud_pixel_icons.gd")
 const PANEL_SIZE := Vector2(116, 140)
 const SLOT := 40.0
 const CELLS: Array[Vector2] = [Vector2(22, 8), Vector2(66, 8), Vector2(22, 50), Vector2(66, 50), Vector2(22, 92), Vector2(66, 92)]
-## ---- MADDE 875 (kullanıcı 2026-12-02: "mana kalkanı slotu için item slotlarının üstüne panelin dış kısmına yeni bir slot... daha belirgin
-## daha büyük ve tab kulağının da orda olduğu"): kalkan yuvası panelin ÜSTÜNDE, EKRAN PİKSELİNDE (dock 0,92 ölçeği geri alınır):
-## CROWN_PX = 32 px kalkan ikonu 2x (64, en yakın komşu - keskin) + Q/E/R ile aynı kalınlıkta Gömme Tepsi kenarı (t=2 -> 8 px).
-## Görünen panelin ortasında; alt dış hattı panelin üst dış hattına CROWN_SINK kadar biner (tek koyu çizgi). TAB kulağı yuvanın sağına
-## yapışık (sol ucu yuvanın altında), yuvanın dikey ortasında.
 const CROWN_PX := 80.0
 const CROWN_T := 2.0
 const CROWN_ICON_K := 2.0
 const CROWN_SINK := 2.0
-const VIS_LEFT := 18.0 ## panelin görünen sol kenarı (yerel): hud.gd DOCK_LEGEND_OVERLAP 12 + ana tepsinin sağ taşması UIKit.DOCK_TRAY_GROW 6
+const VIS_LEFT := 18.0
 const HudTheme := preload("res://scripts/hud_theme.gd")
 const HudTrayFrame := preload("res://scripts/hud_tray_frame.gd")
-var tray_frame: bool = false ## hud.gd _apply_tray_slots (masaüstü panel, madde 459)
-const SLOT_UNDER := HudTheme.DOCK_INSET ## madde 454
+var tray_frame: bool = false
+const SLOT_UNDER := HudTheme.DOCK_INSET
 const EMPTY_RING := HudTheme.RIM_LO
 const EMPTY_MARK := HudTheme.DOCK_MARK
 const EMPTY_TIP := "Efsanevi Eşya Yuvası (Boş)"
@@ -38,23 +26,14 @@ const SHIELD_EMPTY_TIP := "Mana Kalkanı Yuvası (Boş)"
 const ICON_PX := 32
 const REFRESH_INTERVAL := 0.25
 
-## ---- MADDE 852 (kullanıcı 2026-11-30, prototip tools/proto_20261130/mana_kalkan_gosterge/ "K4 Dolan Çerçeve"):
-## * Oyun başındaki "Mana" (eski Standart) aktifleşmez: yuvası BOŞ kalkan yuvası (ikon yok, silik kalkan işareti, sönük halka).
-## * Alınan türlerde (Savaş/Enerji/Kale) yuvanın KENDİ tepsi çerçevesi her zaman türün renk temasında (açık/kapalı fark etmez).
-##   Renk = oyunda görünen efektin rampası: mana_shield_fx.gd PALETTES[ShieldEnchantDefs.effect_key(tür)] (Enerji mor, Kale mavi, Savaş kırmızı).
-## * Açıkken: ikon nabız atar (toplamalı _fx katmanı) + TAB kapağının kenarında tür renginde DÖNEN ışık (madde 858; önce yuva çerçevesindeydi).
-##   Açılışta ikon parlar + TAB kenarı bir an tümden parlar.
-## * TAB KULAĞI: kalkan yuvasının sağına yapışık (madde 875; önce panelin sağındaydı), tuş kapağını saran 6 px ahşap kenar (madde 858),
-##   kapakta eylem "mana_shield" tuş adı.
-##   Kapalı / Mana: koyu kapak + sarı harf; açık: türün renginde kapak. (Madde 842'deki kalkan çubuğundaki "TAB" yazısı kalktı.)
 const ManaShieldFx := preload("res://scripts/mana_shield_fx.gd")
 const KEY_FONT: FontFile = preload("res://assets/fonts/m5x7.ttf")
-const KEY_FS := 32 ## ekran pikseli (m5x7 tam katı; kulak ekran pikselinde çizilir, dock 0,92 ölçeği bulanıklaştırmasın)
-const KEY_TEXT_OFF := Color(1, 1, 0.7, 1) ## Q/E/R/F tuş harfiyle aynı (hud.gd key_label)
+const KEY_FS := 32
+const KEY_TEXT_OFF := Color(1, 1, 0.7, 1)
 const FX_PERIOD := 2.1
 const FX_OPEN := 0.45
 const FX_FADE_OFF := 0.25
-static var _fx_cache: Dictionary = {} ## tür -> [silüet, hale] dokuları
+static var _fx_cache: Dictionary = {}
 var _fx: Control = null
 var _player: Node = null
 var _shield_on: bool = false
@@ -64,7 +43,7 @@ var _key_label: String = ""
 var _ramp: Array = []
 var _sil_tex: Texture2D = null
 var _halo_tex: Texture2D = null
-var _path: Array = [] ## [konum, dış normal] (ekran pikseli, çerçevenin orta halka çizgisi, saat yönü)
+var _path: Array = []
 var _path_box: Rect2 = Rect2()
 
 var _keys: Array[String] = []
@@ -77,21 +56,18 @@ var _shield_tex: Texture2D = null
 var _timer: float = 0.0
 var _panel_box: StyleBox = null
 var _ring: Color = Color.WHITE
-## Kalkan türü ikonları (32x32 piksel sanatı) - yüklenip saklanır, yuvada 2x en yakın komşu çizilir (madde 875).
 static var _shield_icon_cache: Dictionary = {}
 
 
 func _ready() -> void:
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
-	_panel_box = UIKit.panel_style("dock_side_legend") ## madde 454: Gömme Tepsi yan kutusu
+	_panel_box = UIKit.panel_style("dock_side_legend")
 	_ring = (TierSystem.COLORS[Items.KADEME_EFSANEVI - 1] as Color).lightened(0.25)
-	## İpucu için yuva başına görünmez alan (çizim bu düğümün _draw'ında).
 	for i in CELLS.size():
-		_areas.append(_make_area("Slot%d" % i, CELLS[i], EMPTY_TIP)) ## dil:yok (düğüm adı)
-	## Kalkan yuvası panelin dışında (üstünde, negatif y): alanın yeri _place_shield_area'da ekran pikselinden geri çevrilir.
+		_areas.append(_make_area("Slot%d" % i, CELLS[i], EMPTY_TIP))
 	_shield_area = _make_area("ShieldSlot", Vector2.ZERO, SHIELD_EMPTY_TIP)
-	set_notify_transform(true) ## ekran pikselinde çizilen yuva + kulak, dock kayınca yeniden çizilsin
+	set_notify_transform(true)
 	_fx = Control.new()
 	_fx.name = "ShieldFx"
 	_fx.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -122,7 +98,6 @@ func _notification(what: int) -> void:
 			_fx.queue_redraw()
 
 
-## İpucu alanı = büyük kalkan yuvasının ekran pikseli kutusu, yerel koordinata çevrilmiş.
 func _place_shield_area() -> void:
 	if _shield_area == null or not is_inside_tree():
 		return
@@ -145,7 +120,7 @@ func _process(delta: float) -> void:
 			_on_since = _now()
 		else:
 			_off_since = _now()
-		queue_redraw() ## TAB kapağının rengi
+		queue_redraw()
 	if _fx and (_shield_on or _now() - _off_since < FX_FADE_OFF + 0.05):
 		_fx.queue_redraw()
 
@@ -163,14 +138,12 @@ func _refresh() -> void:
 	var dirty: bool = false
 	if keys != _keys:
 		_keys = keys
-		## İkonlar _draw içinde İLK kez yüklenirse o karede beyaz kare çıkıyor (yeniden çizim de gelmiyor) - burada, çizimden önce yüklenir.
 		_icons.clear()
 		for k in keys:
 			_icons.append(Items.icon(k))
 		for i in _areas.size():
 			_areas[i].tooltip_text = ("%s\n%s" % [tr(Items.item_name(_keys[i])), Items.describe(_keys[i])]) if i < _keys.size() else EMPTY_TIP
 		dirty = true
-	## Kalkan: tür ya da geliştirme sayısı değişince ipucu (güncel değerler) + ikon yenilenir.
 	var shield_key: String = ShieldEnchantDefs.owned_type()
 	var shield_sig: String = shield_key + ":" + str(GameManager.shield_enchant_ups)
 	if shield_sig != _shield_sig:
@@ -193,7 +166,7 @@ func _refresh() -> void:
 
 
 func _shield_tip() -> String:
-	if _shield_key == ShieldEnchantDefs.STANDART: ## Mana: kalkan yok, yuva boş (madde 852)
+	if _shield_key == ShieldEnchantDefs.STANDART:
 		return SHIELD_EMPTY_TIP
 	var st: Dictionary = ShieldEnchantDefs.stats()
 	if st.is_empty():
@@ -211,7 +184,7 @@ func _shield_tip() -> String:
 
 
 static func _shield_icon(key: String) -> Texture2D:
-	if key == "" or key == ShieldEnchantDefs.STANDART or not ShieldEnchantDefs.ICONS.has(key): ## Mana: boş yuva (madde 852)
+	if key == "" or key == ShieldEnchantDefs.STANDART or not ShieldEnchantDefs.ICONS.has(key):
 		return null
 	if _shield_icon_cache.has(key):
 		return _shield_icon_cache[key]
@@ -222,7 +195,7 @@ static func _shield_icon(key: String) -> Texture2D:
 
 func _draw() -> void:
 	if _key_label != "":
-		_draw_ear_plate() ## TAB kulağı kalkan yuvasının ALTINDA (sol ucu örtülür)
+		_draw_ear_plate()
 	if _panel_box:
 		draw_style_box(_panel_box, Rect2(Vector2.ZERO, size))
 	if tray_frame:
@@ -234,7 +207,6 @@ func _draw() -> void:
 		_draw_ear_key()
 
 
-## Eski (tepsi öncesi) yuva görünüşü: hud.gd _apply_tray_slots tray_frame'i hemen açar, yalnız düğüm tek başına kurulursa görünür.
 func _draw_plain_cells() -> void:
 	for i in CELLS.size():
 		var p: Vector2 = CELLS[i]
@@ -251,8 +223,6 @@ func _draw_plain_cells() -> void:
 			PixelIcons.draw_flat(self, PixelIcons.DIAMOND, p + Vector2(15, 15), 2.0, EMPTY_MARK)
 
 
-## Masaüstü panel (madde 459): yuvalar Gömme Tepsi yuva çerçevesiyle (1 px katlar = 4 px kenar, eski plaka + halka ile aynı kalınlık).
-## Dolu yuvada orta halka eşyanın nadirlik rengi (_ring), boşta ahşap. Konumlar aynı.
 func _draw_tray_cells() -> void:
 	for i in CELLS.size():
 		var p: Vector2 = CELLS[i]
@@ -265,9 +235,6 @@ func _draw_tray_cells() -> void:
 		HudTrayFrame.draw(self, Rect2(p, Vector2(SLOT, SLOT)), 1.0, _ring if i < _keys.size() else Color(0, 0, 0, 0))
 
 
-## ---------------------------------------------------------------- madde 875: panelin üstündeki büyük kalkan yuvası (ekran pikseli)
-## {"slot": yuvanın dış kutusu, "icon": 64 px ikon kutusu}. Görünen panelin (VIS_LEFT .. sağ taşma) ortasında, alt kenarı panelin üst
-## dış hattına CROWN_SINK kadar biner.
 func _crown_px() -> Dictionary:
 	var xf: Transform2D = get_global_transform()
 	var g: float = UIKit.DOCK_TRAY_GROW
@@ -279,7 +246,6 @@ func _crown_px() -> Dictionary:
 	return {"slot": slot, "icon": icon}
 
 
-## Yuva: koyu lacivert iç + ikon 2x (boşken silik kalkan işareti) + Gömme Tepsi çerçevesi; alınan türde çerçeve tür renginde (madde 852).
 func _draw_crown() -> void:
 	var c: Dictionary = _crown_px()
 	var slot: Rect2 = c["slot"]
@@ -289,7 +255,7 @@ func _draw_crown() -> void:
 	draw_rect(slot.grow(-4.0 * CROWN_T), SHIELD_UNDER)
 	if filled:
 		draw_texture_rect(_shield_tex, ir, false)
-	else: ## 11x10 kalkan işareti x4, ikon kutusunun ortasında
+	else:
 		PixelIcons.draw_flat(self, PixelIcons.SHIELD, ir.position + ((ir.size - Vector2(44, 40)) * 0.5).floor(), 4.0, SHIELD_MARK)
 	if _ramp.size() == 5:
 		var r: Array = _ramp
@@ -300,22 +266,17 @@ func _draw_crown() -> void:
 	draw_set_transform_matrix(Transform2D.IDENTITY)
 
 
-## ---------------------------------------------------------------- madde 852: tür renk teması, TAB kulağı, açık kalkan enerjisi
-## Türün 5 tonlu rampası (koyu -> açık); Mana / tür yok: boş.
 static func theme_ramp(key: String) -> Array:
 	if key == "" or key == ShieldEnchantDefs.STANDART:
 		return []
 	return ManaShieldFx.PALETTES.get(ShieldEnchantDefs.effect_key(key), []) as Array
 
 
-func _key_size() -> Vector2: ## ekran pikseli
+func _key_size() -> Vector2:
 	var tw: float = KEY_FONT.get_string_size(_key_label, HORIZONTAL_ALIGNMENT_LEFT, -1, KEY_FS).x
 	return Vector2(ceilf(tw) + 18.0, 26.0)
 
 
-## Madde 858 (kullanıcı: "tab butonunun dış çerçevesi gereksiz büyük"): kulak = tuş kapağının çevresinde YALNIZ 6 px ahşap kenar
-## (3 px dış hat + 3 px ahşap). Madde 875: büyük kalkan yuvasının sağına yapışık, yuvanın dikey ortasında; sol ucu yuvanın altına girer.
-## EKRAN PİKSELİ: {"key": kapak, "plate": kulak}.
 func _ear_px() -> Dictionary:
 	var slot: Rect2 = _crown_px()["slot"]
 	var l: float = slot.end.x
@@ -348,17 +309,16 @@ func _draw_ear_key() -> void:
 	draw_set_transform_matrix(xf.affine_inverse())
 	draw_rect(Rect2(x, y, ks.x, ks.y), HudTheme.OUTLINE)
 	draw_rect(Rect2(x + 3, y + 3, ks.x - 6, ks.y - 6), rim)
-	draw_rect(Rect2(x + 3, y + ks.y - 6, ks.x - 6, 3), HudTheme.OUTLINE) ## alt gölge (basılabilir tuş)
+	draw_rect(Rect2(x + 3, y + ks.y - 6, ks.x - 6, 3), HudTheme.OUTLINE)
 	draw_rect(Rect2(x + 6, y + 6, ks.x - 12, ks.y - 12), fill)
 	if lit:
 		draw_rect(Rect2(x + 6, y + 6, ks.x - 12, 3), (_ramp[2] as Color).lerp(_ramp[3], 0.35))
-	var base := Vector2(x + 9, y + 19) ## m5x7 32: büyük harf 14 px, üstü y+5
+	var base := Vector2(x + 9, y + 19)
 	draw_string(KEY_FONT, base + Vector2(2, 2), _key_label, HORIZONTAL_ALIGNMENT_LEFT, -1, KEY_FS, HudTheme.OUTLINE)
 	draw_string(KEY_FONT, base, _key_label, HORIZONTAL_ALIGNMENT_LEFT, -1, KEY_FS, HudTheme.TEXT if lit else KEY_TEXT_OFF)
 	draw_set_transform_matrix(Transform2D.IDENTITY)
 
 
-## İkon silüeti (beyaz) + ikonun çevresinde 1..3 piksel basamaklı hale (rampa renkleri) - tür değişince bir kez.
 func _build_icon_fx() -> void:
 	_sil_tex = null
 	_halo_tex = null
@@ -404,8 +364,6 @@ func _build_icon_fx() -> void:
 	_fx_cache[_shield_key] = [_sil_tex, _halo_tex]
 
 
-## Madde 858 (kullanıcı: "korum aktifken kutunun etrafında dönen parıltı TAB çerçevesinde olsun"): dönen ışık TAB kapağının kendi
-## kenar bandında (dış hattın 1 px içi, saat yönü). Kalkan yuvasının çerçevesi artık sabit tür renginde, üstünde yalnız ikon nabzı.
 func _ensure_path() -> void:
 	var box: Rect2 = _ear_px()["key"]
 	if box == _path_box and not _path.is_empty():
@@ -442,7 +400,6 @@ func _glow(k: int, a: float) -> void:
 	_fx.draw_rect(Rect2(pos - n, Vector2.ONE), Color(mid, minf(1.0, a * 0.5)))
 
 
-## Dönen ışık: beyaz baş + incelen iz (çevrenin ~%35'i), COMET_PERIOD'da bir tur.
 const COMET_PERIOD := 1.8
 func _comet(t: float, amp: float) -> void:
 	var n_all: int = _path.size()
@@ -464,7 +421,7 @@ func _draw_fx() -> void:
 		return
 	var since: float = t - _on_since
 	var mid: Color = _ramp[3]
-	var ir: Rect2 = _crown_px()["icon"] ## ekran pikseli (madde 875)
+	var ir: Rect2 = _crown_px()["icon"]
 	var k_amp: float = clampf((since - FX_OPEN) / 0.4, 0.0, 1.0) if _shield_on else fade
 	var cyc: float = floorf(t / FX_PERIOD)
 	var ts: float = t - cyc * FX_PERIOD
@@ -481,7 +438,7 @@ func _draw_fx() -> void:
 		_fx.draw_texture_rect(_halo_tex, ir, false, Color(1, 1, 1, halo_a))
 	if _sil_tex and light > 0.0:
 		_fx.draw_texture_rect(_sil_tex, ir, false, Color(mid, minf(1.0, light * 0.35)))
-	if _shield_on and since < 0.4: ## açılış: TAB kenarı bir an tümden parlar
+	if _shield_on and since < 0.4:
 		for k in _path.size():
 			_glow(k, 1.0 - since / 0.4)
 	var c_amp: float = clampf(since / 0.3, 0.0, 1.0) if _shield_on else fade

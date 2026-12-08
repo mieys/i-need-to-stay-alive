@@ -1,36 +1,25 @@
 extends RefCounted
 
-## GÖREV KONUMLARI ZİNDAN HARİTASINDA (madde 496, 2026-11-08; kullanıcı: "oyunda zindanla uyumlu görevlerin de zindanlarda çalışmasını istiyorum
-## uygun pozisyonlarda"). Ana haritada görev noktası haritanın dikdörtgeninden rastgele seçilip engelsizliğe bakılıyor (world_event_manager.gd
-## _random_map_position) - zindan biçimli haritada bu yetmez: dikdörtgenin çoğu kaya (duvar hücresi), duvarların arkasında kapalı ceplerde de
-## boş hücreler var, nesneler (lahit, sandık, su) GameManager.is_position_blocked_by_terrain'e görünmez. Burada:
-##  - doğuş noktasından (map_profiles.gd spawn_position) YÜRÜYEREK ulaşılabilen zemin hücreleri bir kez taşma (flood fill) ile bulunur
-##    (duvar / nesne / su geçilmez; kapılar geçilir - oyuncu kapıyı yalnız geçici indirir, madde 449);
-##  - görev noktası bu kümeden, çevresi `clearance` yarıçapında TAMAMEN açık zemin olan bir hücre (koridor yerine salon/oda) seçilir;
-##    kapı hücresi açık zemin sayılmaz (görev nesnesi indirilen parmaklığın altına düşmesin).
-## Ana haritada `active()` false -> çağıran eski yolu kullanır (davranış birebir aynı).
-## Önbellek harita verisine bağlı (yeni koşuda aynı harita = aynı küme); testler `build_from` ile harita sahnesi olmadan kurar.
 
 const DungeonWorldScript := preload("res://scripts/dungeon/dungeon_world.gd")
 const DungeonDataScript := preload("res://scripts/dungeon/dungeon_data.gd")
 const MapProfilesScript := preload("res://scripts/map_profiles.gd")
 
 const CELL := 16.0
-const OPEN := 1 ## ulaşılabilir zemin
-const GATE := 2 ## ulaşılabilir kapı hücresi (geçilir ama üstüne görev konmaz)
+const OPEN := 1
+const GATE := 2
 const PICK_ATTEMPTS := 160
 const NEIGHBORS: Array[Vector2i] = [Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, 1), Vector2i(0, -1)]
 
 static var _key: String = ""
-static var _data_id: int = 0 ## kayıtlı harita verisinin örnek kimliği (her sorguda metin biçimlemeden karşılaştırılır)
+static var _data_id: int = 0
 static var _mask: PackedByteArray = PackedByteArray()
-static var _cells: PackedInt32Array = PackedInt32Array() ## OPEN hücrelerin dizinleri (rastgele seçim)
+static var _cells: PackedInt32Array = PackedInt32Array()
 static var _w: int = 0
 static var _h: int = 0
-static var _origin: Vector2 = Vector2.ZERO ## (0,0) hücresinin sol üst dünya konumu
+static var _origin: Vector2 = Vector2.ZERO
 
 
-## Zindan biçimli harita mı (görev konumları buradan seçilmeli).
 static func active() -> bool:
 	return DungeonWorldScript.map_mode()
 
@@ -44,7 +33,6 @@ static func reset() -> void:
 	_h = 0
 
 
-## Kaçan Hazine her karede onlarca kez sorar: yalnız tamsayı karşılaştırması (eskiden her çağrıda "%s:%d" anahtarı biçimleniyordu).
 static func _ensure() -> bool:
 	if not DungeonWorldScript.map_mode():
 		return false
@@ -64,7 +52,6 @@ static func _walkable(code: int) -> bool:
 	return code == DungeonDataScript.CELL_EMPTY or code == DungeonDataScript.CELL_HIDE or code == DungeonDataScript.CELL_GATE
 
 
-## Ulaşılabilir hücre kümesini kurar (testler doğrudan çağırır). start_world INF ise haritanın ortasına en yakın yürünür hücre.
 static func build_from(data: Resource, origin: Vector2, start_world: Vector2) -> void:
 	_w = int(data.size.x)
 	_h = int(data.size.y)
@@ -140,24 +127,21 @@ static func _mask_at(c: Vector2i) -> int:
 	return _mask[c.y * _w + c.x]
 
 
-## Bu dünya noktası doğuştan yürüyerek ulaşılabilir zemin mi (kapı dahil).
 static func is_reachable_world(world: Vector2) -> bool:
 	if not _ensure() and _cells.is_empty():
 		return false
 	return _mask_at(_cell_of(world)) != 0
 
 
-## world merkezli `clearance` yarıçaplı daire tamamen ulaşılabilir açık zemin mi (kapı hücresi yok).
 static func is_area_open(world: Vector2, clearance: float) -> bool:
 	if not _ensure() and _cells.is_empty():
 		return false
 	return _open_around(_cell_of(world), int(ceil(maxf(clearance, 0.0) / CELL)))
 
 
-## Dizin aritmetiğiyle (Vector2i / işlev çağrısı yok): r 7'de 150 hücre, pick'in 160 denemesinde bile birkaç ms.
 static func _open_around(c: Vector2i, r: int) -> bool:
 	if c.x - r < 0 or c.y - r < 0 or c.x + r >= _w or c.y + r >= _h:
-		return false ## harita kenarı zaten kaya
+		return false
 	var base: int = c.y * _w + c.x
 	if _mask[base] != OPEN:
 		return false
@@ -171,7 +155,6 @@ static func _open_around(c: Vector2i, r: int) -> bool:
 	return true
 
 
-## Rastgele uygun görev noktası (bulunamazsa Vector2.ZERO - çağıran ana haritadaki gibi "bu tur görev yok" der).
 static func pick(rng: RandomNumberGenerator, clearance: float) -> Vector2:
 	if not _ensure() and _cells.is_empty():
 		return Vector2.ZERO
@@ -183,9 +166,6 @@ static func pick(rng: RandomNumberGenerator, clearance: float) -> Vector2:
 	return Vector2.ZERO
 
 
-## Merkezin çevresine YÜRÜME mesafesiyle `count` nokta (Yuvaları Kapat / Ritüel kristalleri, madde 496): merkezden BFS (4 komşu, en çok
-## max_d x 1,3 adım), yürüme uzaklığı min_d..max_d x 1,3 olan ve çevresi `clearance` açık hücreler, birbirinden en az `spacing` (dünya).
-## Düz çizgi halkası dar tünelli haritada (Lağım Ağı) sığmıyordu (tek yuvaya düşüyordu); yürüme mesafesi tünel dönse de yakın + ulaşılabilir.
 static func spots_around(rng: RandomNumberGenerator, center_world: Vector2, count: int, min_d: float, max_d: float, clearance: float,
 		spacing: float, reject: Callable = Callable()) -> PackedVector2Array:
 	var out := PackedVector2Array()
@@ -198,7 +178,7 @@ static func spots_around(rng: RandomNumberGenerator, center_world: Vector2, coun
 	var max_steps: int = int(ceil(max_d * 1.3 / CELL))
 	var min_steps: int = int(min_d / CELL)
 	var r: int = int(ceil(maxf(clearance, 0.0) / CELL))
-	var dist := {} ## seyrek: yalnız ziyaret edilenler (küçük yarıçap)
+	var dist := {}
 	var si: int = s.y * _w + s.x
 	dist[si] = 0
 	var queue := PackedInt32Array([si])
@@ -219,7 +199,6 @@ static func spots_around(rng: RandomNumberGenerator, center_world: Vector2, coun
 				continue
 			dist[ni] = di + 1
 			queue.append(ni)
-	## karıştır, aralığa uyanları açgözlü seç
 	for k in range(cands.size() - 1, 0, -1):
 		var j: int = rng.randi() % (k + 1)
 		var tmp: int = cands[k]
@@ -245,8 +224,6 @@ static func reachable_count() -> int:
 	return _cells.size()
 
 
-## ROTA (Gezici Işık, madde 496): start'tan yürüyerek gidilen, duvardan en az bir hücre uzak ("geniş": 8 komşusu da ulaşılabilir, _ensure_wide) hücrelerde
-## BFS; yol uzunluğu min_len..max_len olan rastgele bir açık hücreye en kısa yol, görüş hattıyla sadeleştirilmiş kırık çizgi (dünya). Yoksa boş.
 static func route_from(rng: RandomNumberGenerator, start_world: Vector2, min_len: float, max_len: float) -> PackedVector2Array:
 	var out := PackedVector2Array()
 	if not _ensure() and _cells.is_empty():
@@ -273,7 +250,6 @@ static func route_from(rng: RandomNumberGenerator, start_world: Vector2, min_len
 	var head: int = 0
 	var cands := PackedInt32Array()
 	var offs := PackedInt32Array([1, -1, _w, -_w])
-	## Dizin aritmetiğiyle BFS (Vector2i / işlev çağrısı yok - 214x214 haritada ~10 kat hızlı); geniş maske kenar hücrelerinde 0, taşma olmaz.
 	while head < tail:
 		var i: int = queue[head]
 		head += 1
@@ -292,7 +268,6 @@ static func route_from(rng: RandomNumberGenerator, start_world: Vector2, min_len
 				cands.append(ni)
 	if cands.is_empty():
 		return out
-	## Önce sadeleşmiş uzunluğu aralıkta olan, çevresi açık bir hedef ara (4 komşulu BFS adımı köşegende uzar), olmazsa ilk adayın yolu.
 	var fallback := PackedVector2Array()
 	var tries: int = 0
 	while tries < 40:
@@ -321,7 +296,6 @@ static var _wide_mask: PackedByteArray = PackedByteArray()
 static var _wide_key: String = ""
 
 
-## "Geniş" hücre maskesi (kendisi + 8 komşusu ulaşılabilir) - harita başına bir kez.
 static func _ensure_wide() -> void:
 	var key: String = "%s:%d:%d" % [_key, _w, _cells.size()]
 	if key == _wide_key and _wide_mask.size() == _w * _h:
@@ -340,14 +314,12 @@ static func _ensure_wide() -> void:
 			_wide_mask[i] = 1
 
 
-## Hücre zinciri -> görüş hattıyla sadeleşmiş kırık çizgi (her parça geniş hücrelerden geçer).
 static func _simplify(cells: Array[Vector2i]) -> PackedVector2Array:
 	var out := PackedVector2Array()
 	if cells.is_empty():
 		return out
 	var i: int = 0
 	out.append(_center_of(cells[0].y * _w + cells[0].x))
-	## İleri doğru açgözlü + dörtnala: görülebilen son hücreyi 16'lık sıçramalarla, sonra yarılayarak bul (her parça az sayıda hat yoklaması).
 	while i < cells.size() - 1:
 		var j: int = i + 1
 		var step: int = 16

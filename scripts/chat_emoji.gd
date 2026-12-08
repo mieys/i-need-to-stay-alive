@@ -1,14 +1,8 @@
 extends RefCounted
 
-## SOHBET EMOJİLERİ (madde 499, 2026-11-08; kullanıcı: "chate emoji butonu ve biraz emoji ekle"). Mesaj metninde düz yazı jeton ":gul:" olarak
-## gider (ağ değişmez, RPC yok), her istemci ÇİZERKEN resme çevirir: masaüstü sohbet penceresi (chat_window.gd, 1 sanat px = 3 ekran px -> 27 px),
-## karakter balonu (chat_bubble.gd, 1 sanat px = 1 dünya px) ve telefonun harita üstü satırı (RichTextLabel [img]). Yazarken yaygın kısaltmalar
-## da emoji olur (":)" ":D" ":(" ";)" ":O" "<3"; yalnız boşlukla ayrıldığında). Sanat: tools/gen_chat_emoji.py -> assets/ui/emoji/<anahtar>.png
-## (9x9). Kullanım: const ChatEmoji := preload("res://scripts/chat_emoji.gd") (class_name YOK, hud_theme.gd ile aynı sebep).
 
-const SIZE := 9 ## sanat pikseli
+const SIZE := 9
 const DIR := "res://assets/ui/emoji/"
-## Sıra = seçici penceresi sırası (gen_chat_emoji.py EMOJI ile aynı).
 const LIST: Array[String] = ["gul", "kahkaha", "uzgun", "kizgin", "saskin", "kirp", "kalp", "begen", "kafa", "ates", "kilic", "yardim"]
 const SHORTCUTS := {":)": "gul", ":-)": "gul", ":D": "kahkaha", ":(": "uzgun", ":-(": "uzgun", ";)": "kirp", ":O": "saskin", ":o": "saskin",
 	"<3": "kalp"}
@@ -31,7 +25,6 @@ static func is_key(key: String) -> bool:
 	return LIST.has(key)
 
 
-## Boşlukla ayrılmış kısaltmaları jetona çevirir (":)" -> ":gul:"). Sözcük içi (ör. "saat:D") dokunulmaz.
 static func normalize(text: String) -> String:
 	var words: PackedStringArray = text.split(" ")
 	for i in words.size():
@@ -40,7 +33,6 @@ static func normalize(text: String) -> String:
 	return " ".join(words)
 
 
-## Satırı parçalara böler: [["t", "yazı"], ["e", "anahtar"], ...]. Bilinmeyen ":x:" düz yazı kalır.
 static func segments(line: String) -> Array:
 	var out: Array = []
 	var buf: String = ""
@@ -63,7 +55,6 @@ static func segments(line: String) -> Array:
 	return out
 
 
-## Emojinin yatay yeri (resim + 1 sanat px boşluk).
 static func emoji_adv(px: float) -> float:
 	return (SIZE + 1) * px
 
@@ -78,8 +69,6 @@ static func measure(s: String, font: Font, size: int, px: float) -> float:
 	return w
 
 
-## chat_bubble.wrap_text'in emoji bilen hâli: sözcük korur, emoji bölünmez, sığmayan uzun düz sözcük karakter karakter bölünür, max_lines'ı aşan
-## "..." ile kısalır. px = emojinin sanat pikseli (yer hesabı).
 static func wrap(text: String, font: Font, size: int, max_width: float, px: float, max_lines: int) -> PackedStringArray:
 	var lines: PackedStringArray = PackedStringArray()
 	for paragraph: String in normalize(text).split("\n"):
@@ -108,8 +97,6 @@ static func wrap(text: String, font: Font, size: int, max_width: float, px: floa
 	return lines
 
 
-## Satırı çizer; base = ilk karakterin taban çizgisi, cap = büyük harf yüksekliği (emoji onun ortasına oturur). shadow.a > 0 ise yazıya 1 yazı
-## pikseli gölge (shadow_off aşağı). Emoji gölgesiz (kendi dış hattı var).
 static func draw_line(ci: CanvasItem, font: Font, size: int, base: Vector2, s: String, col: Color, px: float, cap: float,
 		shadow: Color = Color(0, 0, 0, 0), shadow_off: float = 0.0) -> void:
 	var x: float = base.x
@@ -129,7 +116,6 @@ static func draw_line(ci: CanvasItem, font: Font, size: int, base: Vector2, s: S
 			x += font.get_string_size(str_s, HORIZONTAL_ALIGNMENT_LEFT, -1, size).x
 
 
-## Telefonun RichTextLabel satırı için: jetonları [img] yapar (metin önceden "[" kaçışlı olmalı).
 static func to_bbcode(text: String, img_px: int) -> String:
 	var out: String = ""
 	for seg: Array in segments(normalize(text)):

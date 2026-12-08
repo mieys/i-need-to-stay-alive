@@ -65,3 +65,50 @@ func test_group_tab_slides_panel_closed_and_open() -> void:
 	assert(not tab_open_flag, "kulp kapalı durumu gösterir")
 	assert(absf(closed_tab_right - col_right) <= 1.0, "kapalıyken kulp sağ sütunda: %s vs %s" % [closed_tab_right, col_right])
 	assert(reopened and is_equal_approx(reopen_off, -PartyPanelScript.RIGHT_MARGIN), "ikinci basış paneli geri açar")
+
+
+## 2026-12-03 (kullanıcı: "grup paneli gizleme butonu grup stat butonunun üstünde mini mapin solunda olsun"): minimap çerçevesi varken
+## kulp İstatistik düğmesinin hemen üstünde, sağ kenarları hizalı, ikisi de çerçevenin solunda; panel kapanınca yerinde kalır.
+func test_group_tab_sits_above_stats_left_of_minimap() -> void:
+	if not PartyPanelScript._tray_ui():
+		return
+	var ally := _fake_ally()
+	ally.add_to_group("remote_players")
+	add_child(ally)
+	var hud := Control.new()
+	hud.size = Vector2(1280, 720)
+	add_child(hud)
+	var mm := Control.new()
+	mm.name = "MinimapControl"
+	hud.add_child(mm)
+	var fr := Control.new()
+	fr.name = "TrayFrame"
+	fr.position = Vector2(1000, 10)
+	fr.size = Vector2(260, 200)
+	mm.add_child(fr)
+	var layer := Control.new()
+	hud.add_child(layer)
+	var panel: Control = PartyPanelScript.new()
+	layer.add_child(panel)
+	panel.call("_rebuild_rows")
+	panel.call("_update_rows")
+	panel.call("_update_slide", 0.0)
+	var tab: Control = panel.get_node_or_null("GroupTab") as Control
+	var st: Control = panel.get("_stats_button") as Control
+	var tr: Rect2 = Rect2(tab.global_position, tab.size) if tab else Rect2()
+	var sr: Rect2 = Rect2(st.global_position, st.size) if st else Rect2()
+	var frr: Rect2 = fr.get_global_rect()
+	if tab:
+		tab.pressed.emit()
+	panel.call("_update_slide", 1.0)
+	panel.call("_update_rows")
+	var tr_closed: Rect2 = Rect2(tab.global_position, tab.size) if tab else Rect2()
+	var vis_closed: bool = tab.is_visible_in_tree() if tab else false
+	var has_both: bool = tab != null and st != null
+	hud.free()
+	ally.free()
+	assert(has_both, "kulp + İstatistik düğmesi olmalı") ## free sonrası `tab != null` false döner (freed == null)
+	assert(absf(tr.end.y + PartyPanelScript.GROUP_TAB_GAP - sr.position.y) <= 1.0, "kulp İstatistik'in hemen üstünde: %s / %s" % [tr, sr])
+	assert(absf(tr.end.x - sr.end.x) <= 1.0, "sağ kenarlar hizalı")
+	assert(tr.end.x < frr.position.x and sr.end.x < frr.position.x, "ikisi de minimapin solunda")
+	assert(tr_closed.position.distance_to(tr.position) <= 1.0 and vis_closed, "kapalıyken kulp yerinde ve görünür")

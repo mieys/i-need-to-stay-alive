@@ -1,11 +1,5 @@
 extends Node2D
 
-## Shaman totemlerinin tek seferlik pixel efektleri - SIFIRDAN (eski hali sprite sheet'ti, eski fx_totem_burst.gd silindi).
-## Üç tür, sahneye gömülü `kind` ile (ağ kopyaları aynı sahneyi kurduğu için görünüm her istemcide aynı):
-##   plant    : totem dikilirken tabanından fışkırıp geri düşen toprak parçaları + genişleyen toz halkası
-##   collapse : süre dolunca çöken taş parçaları + yayılan toz bulutu
-##   rune     : yetenek renginde rün parlaması (setup_tint ile totem rengi): genişleyen halka + dönen 6 rün + kıvılcım
-## Hepsi 1 texel detay (bkz. hafıza "Pixel density 48x48"), kendini bitince siler.
 
 const PixelDraw := preload("res://scripts/pixel_draw.gd")
 
@@ -18,7 +12,7 @@ const DUST := Color(0.72, 0.64, 0.52)
 var tint: Color = Color(0.6, 0.8, 1.0)
 var _t: float = 0.0
 var _life: float = 0.7
-var _chunks: Array = [] ## [pos, vel, size, color_idx, spin]
+var _chunks: Array = []
 
 
 func setup_tint(c: Color) -> void:
@@ -50,7 +44,6 @@ func _process(delta: float) -> void:
 	for c in _chunks:
 		c[0] = (c[0] as Vector2) + (c[1] as Vector2) * delta
 		c[1] = (c[1] as Vector2) + Vector2(0, 260.0 if kind == "plant" else 150.0) * delta
-		## Zemine (y = 4) çarpınca durur / kayar
 		if (c[0] as Vector2).y > 4.0:
 			c[0] = Vector2((c[0] as Vector2).x, 4.0)
 			c[1] = Vector2((c[1] as Vector2).x * 0.4, 0.0)
@@ -63,7 +56,6 @@ func _draw() -> void:
 	match kind:
 		"plant", "collapse":
 			var pal: Array = SOIL if kind == "plant" else STONE
-			## Toz halkası (yere paralel elips)
 			var rx: float = 6.0 + (34.0 if kind == "plant" else 46.0) * k
 			var ry: float = rx * 0.4
 			var count: int = int(TAU * rx / (PixelDraw.TEXEL * 1.8))
@@ -75,7 +67,6 @@ func _draw() -> void:
 			for c in _chunks:
 				var col: Color = pal[int(c[3])]
 				PixelDraw.px(self, c[0], int(c[2]), Color(col.r, col.g, col.b, minf(1.0, fade * 2.2)))
-			## Collapse: yükselen toz bulutu (dither)
 			if kind == "collapse":
 				PixelDraw.disc_dither(self, Vector2(0, -14.0 - 12.0 * k), 12.0 + 22.0 * k, Color(DUST.r, DUST.g, DUST.b, 0.28 * fade), int(_t * 14.0), 1)
 		_:

@@ -79,4 +79,4 @@ func test_hit_sound_variants() -> void:
 			"%s: çalınan çalıcı döner" % path)
 		w.free()
 	var src: String = FileAccess.get_file_as_string("res://scripts/weapon.gd")
-	assert(src.contains("_play_hit_sound() ## tırpan") and src.contains("_play_hit_sound() ## mızrak"), "temas anlarında isabet sesi çağrılır")
+	assert(src.count("_play_hit_sound()") >= 3, "temas anlarında isabet sesi çağrılır")

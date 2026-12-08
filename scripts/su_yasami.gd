@@ -1,24 +1,15 @@
 extends Node2D
 
-## SU YAŞAMI (2026-11-30, kullanıcı: "balık assetleri ... ada haritasının suyuna ekler misin animasyonlu hallerini yaratarak, sadece sağ sol yüzme
-## animasyonları olsa yeterli, sadece bu değil suyun içini süslememiz gerekiyor başka şeylerle de"): profilin "su_yasami" özelliği açık haritada
-## "Su" düğümünün içine, "Su/Su altı" ile "Su/Su" ARASINA konur -> yarı saydam su (+ dalgacık shader'ı) bunların ÜSTÜNDEN çizilir, her şey
-## kendiliğinden su altında görünür (ayrı renk / saydamlık kodu yok). Dokular + bölgeler tools/gen_su_yasami.py'den (scripts/su_yasami_atlas.gd).
-##  - Taban süsleri (kaya, mercan, çakıl, deniz çimi; arşivdeki "Deniz Tabani Tileseti") bu düğümün _draw'ında BİR KEZ çizilir.
-##  - Animasyonlu yosun / kabarcık (6 kare x 150 ms) "Yosun" çocuğunda, yalnız kare değişince yeniden çizilir.
-##  - Balıklar "Baliklar" çocuğunda: sağa/sola yüzer, durup dinlenir, döner; kıyıya / karaya gelince geri döner, oyuncu yaklaşınca kaçar.
-## Yerleşim SABİT tohumla -> çok oyunculuda her istemcide aynı taban; balıklar yalnız süs (ağ yok, her istemci kendi yüzdürür).
 
 const AtlasScript := preload("res://scripts/su_yasami_atlas.gd")
 const MapProfilesScript := preload("res://scripts/map_profiles.gd")
 const NODE_NAME := "SuYasami"
 const KARE_SURE := 0.15
 const TOHUM := 811300
-## Hücre başına süs olasılığı, kıyıya uzaklığa (hücre) göre: sığlık kalabalık, açık su seyrek.
-const SUS_SIK_KIYI := 0.085   ## d <= 2
-const SUS_SIK_ORTA := 0.045   ## d <= 5
+const SUS_SIK_KIYI := 0.085
+const SUS_SIK_ORTA := 0.045
 const SUS_SIK_ACIK := 0.018
-const BALIK_HUCRE_BASINA := 70  ## kaç uygun su hücresine bir balık (110'da ekranda 2-3 balık kalıyordu)
+const BALIK_HUCRE_BASINA := 70
 const BALIK_EN_AZ := 10
 const BALIK_EN_COK := 64
 const KACMA_MESAFE := 44.0
@@ -28,9 +19,9 @@ var _tex_taban: Texture2D
 var _tex_balik: Texture2D
 var _hucre := Vector2(16, 16)
 var _su: TileMapLayer
-var _balik_ok := {}     ## Vector2i -> kıyıya uzaklık (hücre); balığın yüzebildiği hücreler
-var _durgun: Array = [] ## [Rect2 hedef, Rect2 kaynak]
-var _anim: Array = []   ## [Rect2 hedef, Rect2 kaynak (kare 0), faz]
+var _balik_ok := {}
+var _durgun: Array = []
+var _anim: Array = []
 var _baliklar: Array = []
 var _tik := 0
 var _tik_t := 0.0
@@ -65,7 +56,6 @@ func _kur(harita: Node, water: TileMapLayer) -> void:
 	var su := {}
 	for c: Vector2i in water.get_used_cells():
 		su[c] = true
-	## Kara / kıyı karosu olan hücre balığa kapalı; batık yamaç + nilüfer hücresine süs konmaz (balık altından geçer).
 	var kapali := {}
 	for yol: String in ["Yer/Zemin Çimen", "Su/Su ayrıntılar 2"]:
 		_isaretle(harita.get_node_or_null(yol) as TileMapLayer, kapali)
@@ -96,7 +86,6 @@ func _isaretle(layer: TileMapLayer, hedef: Dictionary) -> void:
 		hedef[c] = true
 
 
-## Açık hücrelerde kıyıya (açık olmayan komşuya) 8 yönlü BFS uzaklığı: kıyı komşusu = 1.
 func _uzaklik(acik: Dictionary) -> Dictionary:
 	var d := {}
 	var kuyruk: Array[Vector2i] = []
@@ -149,7 +138,7 @@ func _sec(bolge_kabul: Array) -> int:
 func _suslari_yerlestir(sus_kapali: Dictionary) -> void:
 	var dolu := {}
 	var hucreler: Array = _balik_ok.keys()
-	hucreler.sort() ## sözlük sırası her istemcide aynı olmalı (sabit tohum + sabit sıra = aynı taban)
+	hucreler.sort()
 	for c: Vector2i in hucreler:
 		if sus_kapali.has(c) or dolu.has(c):
 			continue
@@ -160,10 +149,8 @@ func _suslari_yerlestir(sus_kapali: Dictionary) -> void:
 		var kabul: Array = [0, 1] if d <= 2 else ([1, 2] if d > 4 else [0, 1, 2])
 		var p: Array = AtlasScript.PARCALAR[_sec(kabul)]
 		var boyut := Vector2(float(p[2]), float(p[3]))
-		## Tabanı hücre içinde rastgele bir noktaya oturur (bitkiler aşağıdan büyür).
 		var dip := _hucre_merkez(c) + Vector2(_rng.randf_range(-5.0, 5.0), _rng.randf_range(-2.0, 6.0))
 		var hedef := Rect2((dip - Vector2(boyut.x * 0.5, boyut.y)).round(), boyut)
-		## Kapladığı hücrelerin hepsi süse uygun ve boş olmalı (kıyıya / nilüfere / başka süse binmez).
 		var a := _hucreye(hedef.position)
 		var b := _hucreye(hedef.end - Vector2.ONE)
 		var uygun := true
@@ -206,7 +193,6 @@ func _baliklari_yerlestir() -> void:
 			"faz": _rng.randf_range(0.0, TAU),
 			"tur": _rng.randi() % AtlasScript.BALIK_TUR,
 			"kac": 0.0,
-			## derinlik hissi: bazıları biraz soluk (daha derinde)
 			"a": _rng.randf_range(0.7, 1.0),
 		})
 
@@ -281,7 +267,7 @@ func _balik_guncelle(f: Dictionary, delta: float) -> void:
 		if float(f["t"]) <= 0.0:
 			var r := randf()
 			if r < 0.25:
-				f["hedef_v"] = 0.0 ## dinlen
+				f["hedef_v"] = 0.0
 				f["t"] = randf_range(1.2, 3.0)
 			else:
 				if r < 0.45:
@@ -293,7 +279,6 @@ func _balik_guncelle(f: Dictionary, delta: float) -> void:
 	f["v"] = v
 	var yon: float = f["yon"]
 	var p: Vector2 = f["p"]
-	## Önü (burnun 8 px ilerisi) su değilse geri dön.
 	if not _suda_mi(p + Vector2(yon * 8.0, 0.0)):
 		yon = -yon
 		f["yon"] = yon
@@ -305,5 +290,4 @@ func _balik_guncelle(f: Dictionary, delta: float) -> void:
 		f["p"] = yeni
 	elif _suda_mi(Vector2(yeni.x, p.y)):
 		f["p"] = Vector2(yeni.x, p.y)
-	## Kuyruk hızla çırpar: dururken yavaş, kaçarken hızlı.
 	f["kare"] = float(f["kare"]) + delta * (2.5 + v * 0.45)

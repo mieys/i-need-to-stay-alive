@@ -1,10 +1,5 @@
 extends Node
 
-## PvP HEDEFLERİ YÖNETİCİSİ (PvPvE Aşama 2, madde 615). Yalnız PvP modunda Main'e eklenir (main.gd, TeamBases'in yanında). Görevleri:
-## - Rakip takımdaki her RemotePlayer kuklası için bir vekil (pvp_target.gd) kurar, kukla gidince / takım değişince siler (0,25 sn'de bir denetim).
-##   Takım arkadaşı için vekil YOK: dost ateşi yok (plan K6), müttefik süzgeci hiçbir şey bilmeden çalışır.
-## - Hazırlık süresi (K2): maç başlangıcını PvpRules.match_start_msec'e yazar, başta "HAZIRLIK" / bitince "PVP BAŞLADI" bildirimi.
-## Co-op'ta kurulmaz, hiçbir şey değişmez.
 
 const PvpTargetScript := preload("res://scripts/pvp/pvp_target.gd")
 const TeamsScript := preload("res://scripts/pvp/teams.gd")
@@ -14,7 +9,7 @@ const PvpScoreStripScript := preload("res://scripts/pvp/pvp_score_strip.gd")
 
 const CHECK_EVERY := 0.25
 
-var _proxies: Dictionary = {} ## peer -> vekil
+var _proxies: Dictionary = {}
 var _check_t: float = 0.0
 var _announced_prep: bool = false
 var _announced_start: bool = false
@@ -22,7 +17,7 @@ var _announced_start: bool = false
 
 func _ready() -> void:
 	PvpRulesScript.begin_match()
-	var strip: CanvasLayer = PvpScoreStripScript.new() ## üst orta skor şeridi (madde 617)
+	var strip: CanvasLayer = PvpScoreStripScript.new()
 	strip.name = "PvpScoreStrip"
 	add_child(strip)
 	var net: Node = PvpNetScript.instance()
@@ -31,7 +26,6 @@ func _ready() -> void:
 		net.boss_buff.connect(_on_boss_buff)
 
 
-## Öldürme bildirimi (sağ sütun levhası): öldüren ben / öldürülen ben / üçüncü kişiler. killer 0 = oyuncu öldürmedi (yaratık / çevre): yalnız arkadaşın ölümü.
 func _on_kill_feed(killer: int, victim: int, gold: int) -> void:
 	var main: Node = get_parent()
 	if main == null or not main.has_method("_show_notice"):
@@ -52,7 +46,6 @@ func _on_kill_feed(killer: int, victim: int, gold: int) -> void:
 		main.call("_show_notice", "info", "%s  >  %s" % [killer_name, victim_name], "", 2.6)
 
 
-## K5 bossunu bir takım aldı (üç dakikalık güç).
 func _on_boss_buff(_team: int, own: bool) -> void:
 	var main: Node = get_parent()
 	if main == null or not main.has_method("_show_notice"):

@@ -1,18 +1,12 @@
 shader_type canvas_item;
 
-// OAKLEY ÇİÇEĞİ "YAPRAK HALKASI" ÇİZİCİSİ (madde 285/316; FPS 2026-10-19): eski sürüm her karede GDScript _draw'da ~150 piksel dikdörtgeni +
-// Bresenham iz üretiyordu - açmış çiçek başına kare başı ~0,54 ms CPU (12 çiçekte kare 5,3 -> 12,3 ms). Artık yaprak KONUMLARI GDScript'te
-// (scripts/oakley_flower_fx.gd leaf_pos - tek kaynak, testli), bu shader yalnız dünya pikseli ızgarasında boyar. Çiçek başına TEK materyal, üç dörtgen
-// (zemin / arka / ön) aynı materyali paylaşır; hangi katman olduğu dörtgenin 1x1 dokusunun kırmızısında (0 zemin, 0,5 arka, 1 ön).
-// Koordinatlar çiçeğin yereli (kök = çiçek merkezi), piksel (x, y) = [x, x+1) - eski draw_rect ile aynı ızgara.
-
-uniform sampler2D leaf_tex : filter_nearest; // 7x7 yaprak (oakley_flower_fx.gd LEAF_ROWS)
-uniform vec4 leaf_a[6];   // yaprak: x, havadaki y, açı, alfa
-uniform vec4 leaf_b[6];   // yerdeki y (gölge), iz elipsinin merkez y, -, -
-uniform vec4 p0;          // yörünge yarıçapı, havuz yarıçapı (0,5 adımlı), doğuş alfası, -
-uniform vec4 p1;          // yaprak sayısı, yeni yaprakların ilk sırası, parıltı alfası, -
-uniform vec2 origin;      // dörtgenin sol-üstü (çiçek yereli)
-uniform vec2 size;        // dörtgen boyu (dünya px)
+uniform sampler2D leaf_tex : filter_nearest;
+uniform vec4 leaf_a[6];
+uniform vec4 leaf_b[6];
+uniform vec4 p0;
+uniform vec4 p1;
+uniform vec2 origin;
+uniform vec2 size;
 
 const float FOOT_Y = 20.0;
 const vec3 TRAIL = vec3(226.0, 250.0, 170.0) / 255.0;
@@ -34,7 +28,6 @@ vec4 over(vec4 dst, vec3 c, float a) {
 	return vec4((c * a + dst.rgb * dst.a * (1.0 - a)) / oa, oa);
 }
 
-// piksel merkezi (q + 0,5) elipsin içinde mi (merkez piksel sınırında - eski havuz dokusuyla aynı simetri)
 bool in_ell(vec2 q, float rx, float ry) {
 	vec2 d = (q + 0.5) / vec2(max(rx, 0.6), max(ry, 0.6));
 	return dot(d, d) <= 1.0;
@@ -49,7 +42,6 @@ vec4 ground(vec2 px) {
 		if (in_ell(q, rr * 0.5, rr * 0.25)) {
 			col = over(col, POOL_IN, 0.2);
 		}
-		// kesintisiz 1 px kenar: dolu elips - 4-komşu aşındırma (2:1'de üst/alt kopmaz)
 		bool edge = !in_ell(q + vec2(1.0, 0.0), rr, rr * 0.5) || !in_ell(q - vec2(1.0, 0.0), rr, rr * 0.5)
 				|| !in_ell(q + vec2(0.0, 1.0), rr, rr * 0.5) || !in_ell(q - vec2(0.0, 1.0), rr, rr * 0.5);
 		if (edge) {
@@ -86,7 +78,6 @@ vec4 orbit(vec2 px, bool want_front) {
 		if (fr != want_front || a.w <= 0.0) {
 			continue;
 		}
-		// iz: yörünge elipsinin yaprağın ARKASINDA kalan 0,9 rad'lık parçası, 1 px (örtük eğriye uzaklık <= 0,5), ilk 0,36 rad güçlü
 		vec2 rel = px + 0.5 - vec2(0.0, leaf_b[i].y);
 		vec2 e = vec2(rel.x / r, rel.y / (0.45 * r));
 		float f = dot(e, e) - 1.0;
@@ -98,7 +89,6 @@ vec4 orbit(vec2 px, bool want_front) {
 				col = over(col, TRAIL, rel_ang <= 0.36 ? band(0.8 * a.w) : band(0.45 * a.w));
 			}
 		}
-		// yaprak: 7x7, gidiş yönüne sivri uç (arkadaki yarıda yatay ayna, yan çeyreklerde dikey ayna)
 		vec2 tl = floor(vec2(a.x - 3.5, a.y - 3.5) + 0.5);
 		vec2 lp = px - tl;
 		if (lp.x >= 0.0 && lp.y >= 0.0 && lp.x < 7.0 && lp.y < 7.0) {
@@ -109,7 +99,6 @@ vec4 orbit(vec2 px, bool want_front) {
 				col = over(col, t.rgb, band(a.w));
 			}
 		}
-		// yeni yaprağın üstünde 4 uçlu parıltı (5x5)
 		if (i >= first_new && p1.z > 0.0) {
 			vec2 d = px - (floor(a.xy + 0.5) + vec2(0.0, -6.0));
 			float m = max(abs(d.x), abs(d.y));

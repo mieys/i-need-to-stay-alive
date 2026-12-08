@@ -60,7 +60,8 @@ ASPECT = 1.75             ## çizimin en-boy oranı
 TILESETS = [(1, 'Ground_grass.tsx'), (438, 'exterior.tsx'), (1407, 'Water_coasts.tsx'), (2877, 'water.tsx'), (4055, 'spots_lianas.tsx'),
             (7655, 'Objects.tsx'), (8711, 'Water_lilis.tsx'), (9012, 'Ana Ev.tsx'), (9604, 'Flowers.tsx'), (9748, 'sade ağaç ve taş.tsx'), (32958, 'sadece_agac.tsx'),
             (40000, 'Yalı iskele.tsx'), (40400, 'Yalı kazık.tsx'), (40500, 'Yalı sandal.tsx'),  ## rıhtım + sandal (madde 867; ana haritada yok)
-            (40800, 'Yalı konut.tsx')]  ## rıhtım süsleri (fıçı / çuval / halat; ana haritada 12666'da)
+            (40800, 'Yalı konut.tsx'),  ## rıhtım süsleri (fıçı / çuval / halat; ana haritada 12666'da)
+            (42000, 'Hamam ev/Exterrior_objects.tsx')]  ## ADANIN EVİ (2026-12-05, HAMAM_BLOCKS; ana haritada yok)
 STAMP_SETS = ('Objects.tsx', 'sade ağaç ve taş.tsx', 'sadece_agac.tsx')
 
 LAYERS = [('Yer', 'Zemin Toprak'), ('Yer', 'Zemin Çimen'),
@@ -100,6 +101,21 @@ THK = 4  ## plato duvarı kalınlığı (tepe)
 HOUSE_SRC = (115, 75, 126, 83)  ## Harita.tmx hücreleri (x0, y0, x1, y1 dahil)
 HOUSE_LAYERS = ['Ev ayrıntı', 'Ev', 'ev kapı', 'Ev Çatı 1']
 HOUSE_MARGIN = 4      ## evin çevresinde boş çimen (kıyıya / duvara / süse)
+## HAMAM EVİ (2026-12-05, kullanıcı: "bu paketle hem dış ev hem iç ev yap... bu ev adadaki ev olacak"; tools/hamam_ev/gen_hamam_ev.py):
+## bu adada ana haritanın kütük evi yerine craftpix Fantasy Bathhouse paketinin kiremit çatılı kütük evi (harita/Hamam ev/Exterrior_objects.png,
+## 12 sütun). Çöl yarımadası + Sisli Bataklık load_house() ile ESKİ evi almaya devam eder. Bloklar: (katman, sayfa sütun c0..c1, satır r0..r1,
+## evdeki sütun, satır). "Ev" = gövde + odunluk + kuyu (çarpışma tabanı, house_interior.gd evi bu katmanın en büyük kümesinden bulur),
+## "ev kapı" = kapı hücreleri (sayfa 3..5, 5..7; gövdeden çıkarılır), "Ev Çatı 1" = çatı saçakları + baca (çarpışmasız).
+HAMAM_FIRSTGID = 42000
+HAMAM_COLS = 12
+HAMAM_BLOCKS = [('Ev', 9, 11, 0, 4, 0, 3),          ## odunluk (sundurma, altında odun + kömür)
+                ('Ev', 1, 7, 1, 7, 3, 1),           ## ev gövdesi: çatının ortası + duvar + pencereler
+                ('Ev Çatı 1', 0, 0, 1, 6, 2, 1),    ## sol saçak
+                ('Ev Çatı 1', 8, 8, 1, 6, 10, 1),   ## sağ saçak
+                ('Ev Çatı 1', 6, 6, 0, 0, 8, 0),    ## baca
+                ('Ev', 9, 11, 16, 18, 11, 5)]       ## kuyu
+HAMAM_DOOR = (4, 5, 5, 7)  ## sayfa hücreleri (c0, c1, r0, r1): "Ev"den "ev kapı"ya (kapı x 60..84: sütun 3'te yalnız 4 px, "Ev"de kalır;
+                           ## giriş = kapı sütunlarının soldaki ortası = sütun 4, kapının ekseni)
 ## Oyun alanı = ada kutusu + SEA_MARGIN hücre deniz: yaratıklar denizde doğup sudan yürüyerek gelir (oyuncu suya giremez - terrain_collision
 ## "denizden_gelir"), kutunun dışı görünmez engel.
 SEA_MARGIN = 10
@@ -420,10 +436,30 @@ def load_house():
     return out
 
 
+def load_house_hamam():
+    """HAMAM_BLOCKS'tan load_house() biçiminde katman -> {(dx, dy): gid}; boş karolar atlanır, kapı hücreleri "ev kapı"ya."""
+    img = Image.open(os.path.join(HDIR, 'Hamam ev', 'Exterrior_objects.png')).convert('RGBA')
+    out = {n: {} for n in HOUSE_LAYERS}
+    dc0, dc1, dr0, dr1 = HAMAM_DOOR
+    for layer, c0, c1, r0, r1, dx, dy in HAMAM_BLOCKS:
+        for r in range(r0, r1 + 1):
+            for c in range(c0, c1 + 1):
+                if img.crop((c * T, r * T, c * T + T, r * T + T)).getbbox() is None:
+                    continue
+                name = 'ev kapı' if (layer == 'Ev' and dc0 <= c <= dc1 and dr0 <= r <= dr1) else layer
+                out[name][(dx + c - c0, dy + r - r0)] = HAMAM_FIRSTGID + r * HAMAM_COLS + c
+    assert out['Ev'] and out['ev kapı'], 'hamam evi boş'
+    return out
+
+
 def place_house(m, main):
     """Ev adanın ağırlık merkezine en yakın, çevresinde HOUSE_MARGIN hücre kıyı olmayan kara kalan yere; doğuş kapının 2 hücre güneyi."""
     global HOUSE_BOX, SPAWN
-    house = load_house()
+    ## Yer arama + doluluk (m.occ) + HOUSE_BOX ESKİ evin kutusuyla (HOUSE_SRC 12x9): adanın geri kalanının rastgele yerleşimi (ağaç, çalı,
+    ## çiçek, süs) 2026-12-05 öncesiyle birebir aynı kalır. Hamam evi kapısı eski kapının sütununa, tabanı eski evin tabanına hizalanır
+    ## (1'er sütun taşar - HOUSE_MARGIN içinde).
+    old = load_house()
+    house = load_house_hamam()
     hw, hh = HOUSE_SRC[2] - HOUSE_SRC[0] + 1, HOUSE_SRC[3] - HOUSE_SRC[1] + 1
     inner = cheb_dist(main, 2) >= 2  ## kıyı karosu değil, kıyıya bitişik değil
     my, mx = np.nonzero(main)
@@ -439,15 +475,57 @@ def place_house(m, main):
                 best = (d, hx, hy)
     assert best is not None, 'ev sığmadı'
     _, hx, hy = best
-    for name, cells in house.items():
-        for (dx, dy), gid in cells.items():
-            m.g[name][hy + dy, hx + dx] = gid
     HOUSE_BOX = (hx, hy, hx + hw - 1, hy + hh - 1)
     m.occ[hy - 2:hy + hh + 2, hx - 2:hx + hw + 2] = True
-    door = sorted(house['ev kapı'])
+    door = sorted(old['ev kapı'])
     door_dx = int(round(sum(c[0] for c in door) / len(door)))
     SPAWN = (hx + door_dx, hy + hh + 1)
+    ## ÖNCE ESKİ ev çizilir (süs serpiştirme ev karolarını engel sayar: rastgele sıra aynı kalsın); hamam evi en sonda swap_house() ile.
+    ## Hamam evinin kapı sütunlarının soldaki ortası (house_interior.gd girişi) eski kapı ortasına, en alt satırı eski evin en altına.
+    for name, cells in old.items():
+        for (dx, dy), gid in cells.items():
+            m.g[name][hy + dy, hx + dx] = gid
+    global HAMAM_AT
+    ndoor = sorted({x for x, _ in house['ev kapı']})
+    ncells = [xy for c in house.values() for xy in c]
+    HAMAM_AT = (hx + door_dx - ndoor[(len(ndoor) - 1) // 2], hy + hh - 1 - max(y for _, y in ncells))
     return HOUSE_BOX
+
+
+HAMAM_AT = None
+## evin yeni kutusuna taşan süs (çiçek / çalı / taş) silinir - nesne çok karoluysa komşu karoları da (aynı katmanda bitişik)
+SWAP_CLEAR_LAYERS = ('Orman parçaları 3', 'Çiçekler 1', 'Çalılar', 'Animasyonsuz çalılar', 'Ağaç 0', 'Ev ayrıntı')
+
+
+def swap_house(m):
+    """Eski evin karolarını siler, hamam evini HAMAM_AT'a çizer; yeni ev hücrelerine değen süs nesneleri TÜMÜYLE silinir."""
+    house = load_house_hamam()
+    ox, oy = HAMAM_AT
+    for name in HOUSE_LAYERS:
+        m.g[name][:] = 0
+    cover = set()
+    for name, cells in house.items():
+        for (dx, dy), gid in cells.items():
+            cover.add((ox + dx, oy + dy))
+    removed = 0
+    for name in SWAP_CLEAR_LAYERS:
+        g = m.g[name]
+        hit = [(x, y) for x, y in cover if g[y, x]]
+        stack = list(hit)
+        seen = set()
+        while stack:
+            x, y = stack.pop()
+            if (x, y) in seen or not (0 <= x < W and 0 <= y < H) or not g[y, x]:
+                continue
+            seen.add((x, y))
+            stack += [(x + 1, y), (x - 1, y), (x, y + 1), (x, y - 1)]
+        for x, y in seen:
+            g[y, x] = 0
+        removed += len(seen)
+    for name, cells in house.items():
+        for (dx, dy), gid in cells.items():
+            m.g[name][oy + dy, ox + dx] = gid
+    return removed
 
 
 ## ---------------------------------------------------------------- plato duvarları (4 adet, rastgele yer + biçim)
@@ -1327,6 +1405,7 @@ def main():
     sus = place_sus(m) if '--sus-yok' not in sys.argv else {}
     print('süs serpiştirme (madde 821): %s' % sus)
     print('rıhtım + sandal (madde 867): %s' % place_dock(m))  ## en sonda: önceki adımların rastgele sırası (ve haritanın geri kalanı) aynen kalır
+    print('hamam evi (2026-12-05): eski evin yerine, silinen süs karosu %d' % swap_house(m))
     walk = int((mainland & ~m.coast).sum())
     print('harita %dx%d, oyun alanı (ada kutusu) %d,%d %dx%d, yürünür kara %d hücre (ana haritanın %%%.1f), adacık %d, güney kıyısı %d, '
           'batık yamaç %d, nilüfer %d, süs %s, doğuş %s, ev %s' % (W, H, PX0, PY0, PW, PH, walk, 100.0 * walk / (256 * 256), n_islets, n_south,

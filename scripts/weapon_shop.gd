@@ -1,21 +1,6 @@
 extends Node2D
-const Loc := preload("res://scripts/localization.gd") ## dil desteği: Loc.t / Loc.pct (madde 446)
+const Loc := preload("res://scripts/localization.gd")
 
-## SİLAH SATICISI (demirci) DÜKKANI - kullanıcı isteği (2026-10-07): "harita tmx'ine eklediğim yeni blacksmith yapısının
-## kapısından içeri girince açılacak yeni bir dükkan. bu dükkanda örse yaklaşınca etkileşime girip artık silahları buradan satın
-## alacağız. bundan sonra silahlar ve kalkanlar burada satılacak". house_interior.gd ile AYNI desen (ona bakılarak yazıldı):
-##   - DIŞ GİRİŞ: haritadaki "ev/blacksmith kapı" katmanının (Tiled'da 2x2 kapı) alt kenarı; yakınında etkileşim tuşu
-##     (varsayılan Space) iç mekana ışınlar (kısa kararma geçişiyle).
-##   - İÇ MEKAN: res://scenes/silah_saticisi_baked.tscn ("harita/silah satıcısı.tmx"nin tools/bake_silah_saticisi.gd ile pişirilmiş
-##     hali) haritadan çok uzağa (INTERIOR_OFFSET, ev içinden 4000 birim yanda) konur; oyuncu is_indoors olur (yaratıklar
-##     saldırmaz/doğmaz, silahlar gizlenir - ev içiyle aynı bayrak, bkz. player.gd is_indoors). Çarpışma ÇALIŞMA ANINDA katmanlardan
-##     üretilir (house_interior.gd _add_interior_collisions mantığı): çarpışmasız katmanlar NO_COLLISION_LAYERS'ta, kapı hücreleri
-##     her zaman açık. Tiled'da katman eklenip yeniden bake edilince kod değişikliği gerekmez.
-##   - ÇIKIŞ: iç haritadaki "blacksmith kapı iç" katmanının (güney duvardaki 2 hücre) üstüne basınca dışarı (kullanıcı ekledi).
-##   - ÖRS: "Eleman pozisyon" katmanındaki tek karo örsün etkileşim noktasıdır (kullanıcı: "örse yaklaşınca etkileşime girip");
-##     yakınında etkileşim tuşu weapon_shop_screen.gd'yi açar. O katman işaretleyicidir, görünmez yapılır.
-## Haritadaki bina ÇARPIŞMASIZ (oyuncu/yaratık engeli sadece orman katmanında, bkz. player.gd _block_movement_into_terrain) - bina
-## duvarları için kural değiştirilmedi.
 
 const InteriorScene: PackedScene = preload("res://scenes/silah_saticisi_baked.tscn")
 const ShopScreenScript := preload("res://scripts/weapon_shop_screen.gd")
@@ -23,18 +8,11 @@ const HouseScript := preload("res://scripts/house_interior.gd")
 const DepthOccludersScript := preload("res://scripts/depth_occluders.gd")
 const BlacksmithNpcScript := preload("res://scripts/blacksmith_npc.gd")
 
-## Ev içi (20000,0) ile çakışmasın diye 4000 birim yanda; harita 0..4096 (camera_map_limits.gd: haritadan 2048'den uzaktaki kamera
-## limitsiz sayılır).
 const INTERIOR_OFFSET := Vector2(24000.0, 0.0)
-const INTERIOR_COLLISION_LAYER := 8 ## bkz. house_interior.gd INTERIOR_COLLISION_LAYER (oyuncunun maskesine sadece içerideyken eklenir)
+const INTERIOR_COLLISION_LAYER := 8
 const BACKDROP_SIZE := 3000.0
-## Oda dışının görünümü. Kullanıcı 2026-10-07 üç hali görüp SEÇTİ: "dükkanın dışının siyah olmasını istiyorum tıpkı evinki gibi" = &"clean"
-## (ev içiyle aynı: dış her yer düz siyah, gri kenar yok). Diğer iki hal karşılaştırma için kodda duruyor:
-##   &"black" : dış boşluk siyah, duvar paketinin arduvaz dolgusu odanın çevresinde gri bir kenar bırakır
-##   &"match" : dış boşluk da AYNI arduvaz renginde (gri kenar ile boşluk birleşir)
-##   &"clean" : gri kenar yok - arduvaz dolgu rengi duvar katmanlarında siyaha çevrilir (renk anahtarı gölgelendirici)
 const OUTSIDE_STYLE := &"clean"
-const WALL_SLATE := Color8(39, 38, 46) ## Walls_interior.png dolgu karosu (tile 33) ve duvar karolarının baskın rengi
+const WALL_SLATE := Color8(39, 38, 46)
 const SLATE_KEY_SHADER := """shader_type canvas_item;
 uniform vec3 key_color = vec3(0.15294, 0.14902, 0.18039);
 uniform float tolerance = 0.012;
@@ -48,32 +26,22 @@ void fragment() {
 }
 """
 
-## Dış kapı katmanı (main.tscn'de Harita sahnesi kardeş) ve yedek konum (kapı alt kenarı, harita kaymasıyla dünya koordinatı).
 const EXTERIOR_DOOR_LAYER_PATH := "../Harita/ev/blacksmith kapı"
 const FALLBACK_EXTERIOR_DOOR_POS := Vector2(1294.0, 2389.0)
 const EXTERIOR_TRIGGER_RADIUS := 56.0
-const EXTERIOR_RETURN_OFFSET := Vector2(0.0, 40.0) ## çıkınca kapının önüne (güneye) çıkılır
+const EXTERIOR_RETURN_OFFSET := Vector2(0.0, 40.0)
 
-## İç mekan katman adları (küçük harfle karşılaştırılır; Tiled'daki adlar, bkz. tools/bake_silah_saticisi.gd).
 const EXIT_DOOR_LAYER := "blacksmith kapı iç"
 const ANVIL_MARKER_LAYER := "eleman pozisyon"
-## Duvar katmanları TAM kaplanır; diğer (eşya) katmanlarında yalnızca her sütunun EN ALT karosu ("ayak izi") çarpışır: paketin
-## eşya katmanları nesnelerin tüm yüksekliğini (üst yarıları dahil) taşıyor, hepsini kaplamak oda içini kapatıyor ve kapı cebini
-## örsten ayırıyordu (ölçüm: kapıdan sadece 11 hücre erişilebiliyordu; ayak izi kuralıyla ~70). Oyuncu katmanların üstünde çizilir.
 const FULL_COLLISION_LAYERS: Array[String] = ["walls", "walls_top"]
 const NO_COLLISION_LAYERS: Array[String] = ["floor", "floor_light", "torches_back", "torches_pillar_n_front", EXIT_DOOR_LAYER, ANVIL_MARKER_LAYER]
-## Oyuncunun üstünde çizilen "ön" katmanlar (oyuncu z_index = 1, bkz. main.tscn Player; ön katmanlar 2).
 const FRONT_LAYERS: Array[String] = ["torches_pillar_n_front", "walls_top"]
 const FRONT_Z := 2
-## Yedek (katman bulunamazsa): iç mekanın yerel koordinatında doğma noktası ve çıkış alanı.
 const FALLBACK_SPAWN_POS := Vector2(-80.0, 8.0)
 const FALLBACK_EXIT_POS := Vector2(-80.0, 40.0)
-## Kapı önü boşluğu: kapı hücrelerinin yanlarında LOBBY_SIDE, kuzeyinde LOBBY_DEPTH hücre içindeki EŞYA çarpışmaları kaldırılır
-## (duvarlar kalır). Paketin eşyaları kapı cebini tek hücrelik (16 px) geçitlerle odadan ayırıyordu; oyuncunun gövdesi 16 px olduğu
-## için fiziksel olarak sığmıyordu (testle ölçüldü: doğma noktasından odaya çıkılamıyor).
 const LOBBY_SIDE := 2
 const LOBBY_DEPTH := 3
-const SPAWN_ABOVE_DOOR := 48.0 ## sol kapı hücresinin ortasından bu kadar yukarıda (iç mekan yerelinde) doğulur (3 hücre: boş bant)
+const SPAWN_ABOVE_DOOR := 48.0
 const ANVIL_INTERACT_RADIUS := 84.0
 const FADE_DURATION := 0.22
 
@@ -94,8 +62,8 @@ var _near_entrance: bool = false
 var _transitioning: bool = false
 var _inside: bool = false
 var _door_cells: Array[Vector2i] = []
-var _collision_cells: Dictionary = {} ## çarpışma hücreleri (Vector2i -> true), _add_collisions - demirci NPC'sinin yol bulması için
-var _smith: Node2D = null ## demirci NPC'si (blacksmith_npc.gd), iç mekanın çocuğu
+var _collision_cells: Dictionary = {}
+var _smith: Node2D = null
 var _backdrop: ColorRect = null
 var _outside_style: StringName = OUTSIDE_STYLE
 
@@ -108,8 +76,6 @@ func _ready() -> void:
 	_create_exit_trigger()
 	_create_prompt_ui()
 
-
-# ------------------------------------------------------------------ dış kapı
 
 func _locate_exterior_door() -> void:
 	_exterior_door_pos = FALLBACK_EXTERIOR_DOOR_POS
@@ -127,7 +93,7 @@ func _locate_exterior_door() -> void:
 			var tile: Vector2 = Vector2(layer.tile_set.tile_size) if layer.tile_set != null else Vector2(16.0, 16.0)
 			var left: Vector2 = layer.to_global(layer.map_to_local(Vector2i(min_x, max_y)))
 			var right: Vector2 = layer.to_global(layer.map_to_local(Vector2i(max_x, max_y)))
-			_exterior_door_pos = Vector2((left.x + right.x) * 0.5, left.y + tile.y * 0.5) ## kapının alt kenarının ortası
+			_exterior_door_pos = Vector2((left.x + right.x) * 0.5, left.y + tile.y * 0.5)
 	_exterior_return_pos = _exterior_door_pos + EXTERIOR_RETURN_OFFSET
 
 
@@ -135,7 +101,7 @@ func _create_entrance_trigger() -> void:
 	_entrance_area = Area2D.new()
 	_entrance_area.name = "WeaponShopEntranceTrigger"
 	_entrance_area.collision_layer = 0
-	_entrance_area.collision_mask = 2 ## bkz. main.tscn Player collision_layer = 2
+	_entrance_area.collision_mask = 2
 	_entrance_area.position = _exterior_door_pos + Vector2(0.0, 8.0)
 	var shape := CollisionShape2D.new()
 	var circle := CircleShape2D.new()
@@ -157,14 +123,11 @@ func _on_entrance_body_exited(body: Node) -> void:
 		_near_entrance = false
 
 
-# ------------------------------------------------------------------ iç mekan
-
 func _spawn_interior() -> void:
 	_interior = InteriorScene.instantiate()
 	_interior.position = INTERIOR_OFFSET
 	_interior.visible = false
 	add_child(_interior)
-	## Derinlik (y-sıralama, bkz. depth_occluders.gd): oyuncu bir masanın/ocağın/rafın ARKASINA geçince onun altında kalır.
 	DepthOccludersScript.new().setup_interior(_interior, DepthOccludersScript.SMITHY_INTERIOR_LAYERS)
 
 	var door_layer: TileMapLayer = _find_layer(EXIT_DOOR_LAYER)
@@ -172,7 +135,7 @@ func _spawn_interior() -> void:
 		_door_cells = door_layer.get_used_cells()
 	var marker: TileMapLayer = _find_layer(ANVIL_MARKER_LAYER)
 	if marker != null:
-		marker.visible = false ## işaretleyici katman: örsün üstüne çizilmesin
+		marker.visible = false
 		var mc: Array[Vector2i] = marker.get_used_cells()
 		if not mc.is_empty():
 			_anvil_local = marker.position + marker.map_to_local(mc[0])
@@ -191,8 +154,6 @@ func _spawn_interior() -> void:
 	set_outside_style(_outside_style)
 
 
-## Demirci NPC'si (kullanıcı isteği 2026-10-13): iç mekanın çocuğu (iç mekan gizliyken o da gizli). Yürünebilir hücreler = zemin - çarpışma - kapı
-## hücreleri (NPC kapıdan çıkıp gitmesin). Örs/kapı konumları yukarıdaki katman işaretçilerinden - Tiled'da değişirse kendiliğinden uyar.
 func _spawn_smith(floor_layer: TileMapLayer) -> void:
 	if floor_layer == null or not _anvil_local.is_finite():
 		return
@@ -213,7 +174,6 @@ func _spawn_smith(floor_layer: TileMapLayer) -> void:
 	_smith.call("configure", walkable, tile, _anvil_local, door_local)
 
 
-## Demirci NPC'si (testler/hata ayıklama).
 func get_smith() -> Node2D:
 	return _smith
 
@@ -227,8 +187,6 @@ func _find_layer(layer_name_lower: String) -> TileMapLayer:
 	return null
 
 
-## Doğma noktası: SOL kapı hücresinin ortasının yukarısı (iç mekan yerelinde). İki hücrenin ortası bir hücre sınırına denk gelip
-## yandaki duvar karosuna değiyordu (oyuncu yarıçapı 8 px) - hücrenin kendi ortası komşusuyla pay bırakır.
 func _compute_spawn(door_layer: TileMapLayer) -> Vector2:
 	if door_layer == null or _door_cells.is_empty():
 		return FALLBACK_SPAWN_POS
@@ -240,7 +198,6 @@ func _compute_spawn(door_layer: TileMapLayer) -> Vector2:
 	return left + Vector2(0.0, -SPAWN_ABOVE_DOOR)
 
 
-## Zemin dikdörtgeninin dışına görünmez sınır (katman hücreleri duvarı her kenarda kapsamıyor - ör. sol kenar).
 func _add_bounds(floor_layer: TileMapLayer) -> void:
 	var used: Rect2i = floor_layer.get_used_rect()
 	if used.size == Vector2i.ZERO:
@@ -271,9 +228,6 @@ func _add_bounds(floor_layer: TileMapLayer) -> void:
 		body.add_child(shape)
 
 
-## Çarpışması olan katmanların hücrelerini (bkz. FULL_COLLISION_LAYERS: duvarlar tam, eşyalar ayak izi) tek ızgarada birleştirip
-## dikdörtgenlere böler (house_interior.gd ile aynı yöntem); kapı hücreleri her zaman açık bırakılır (duvar katmanı aynı hücreyi
-## doldurmuş olsa bile çıkış erişilebilir olsun).
 func _add_collisions() -> void:
 	var wall_cells: Dictionary = {}
 	var object_cells: Dictionary = {}
@@ -292,7 +246,6 @@ func _add_collisions() -> void:
 			used_set[cell] = true
 		var full: bool = FULL_COLLISION_LAYERS.has(String(layer.name).to_lower())
 		for cell: Vector2i in used:
-			## Eşya katmanı: sütunun en alt karosu (altında aynı katmandan karo yok) = nesnenin ayağı.
 			if full:
 				wall_cells[cell] = true
 			elif not used_set.has(Vector2i(cell.x, cell.y + 1)):
@@ -328,10 +281,6 @@ func _add_collisions() -> void:
 		body.add_child(shape)
 
 
-## Duvar katmanlarındaki "dolgu" karosu (paketin koyu arduvaz kütlesi: en sık tekrar eden karo), ZEMİN DİKDÖRTGENİNİN DIŞINDA görsel
-## olarak silinir - oda dışı ev içindeki gibi düz siyah olsun (aksi halde odanın çevresinde açık renkli bir dikdörtgen görünüyordu).
-## Zemin dikdörtgeninin İÇİNDEKİ dolgu kalır: odanın girintili köşelerindeki zemin karolarını örtüyor (silinince zemin sızıyordu).
-## Çarpışma bundan ÖNCE hücrelerden üretildiği için duvar kütlesi katı kalır (bkz. _add_collisions, çağrı sırası).
 func _hide_wall_filler() -> void:
 	var floor_layer: TileMapLayer = _find_layer("floor")
 	if floor_layer == null:
@@ -351,7 +300,7 @@ func _hide_wall_filler() -> void:
 			if int(counts[k]) > best:
 				best = int(counts[k])
 				filler = k
-		if filler == "" or best < 20: ## gerçek bir dolgu karosu değil (küçük/özel harita) - dokunma
+		if filler == "" or best < 20:
 			continue
 		for cell: Vector2i in layer.get_used_cells():
 			var key2: String = "%d|%s|%d" % [layer.get_cell_source_id(cell), str(layer.get_cell_atlas_coords(cell)), layer.get_cell_alternative_tile(cell)]
@@ -359,7 +308,6 @@ func _hide_wall_filler() -> void:
 				layer.erase_cell(cell)
 
 
-## Odanın dışı düz siyah (house_interior.gd _add_black_backdrop); katmanların ARKASINDA çizilir.
 func _add_backdrop() -> void:
 	var rect := ColorRect.new()
 	rect.name = "IndoorBackdrop"
@@ -372,7 +320,6 @@ func _add_backdrop() -> void:
 	_backdrop = rect
 
 
-## Oda dışının görünümünü ayarlar (bkz. OUTSIDE_STYLE) - çalışma anında değiştirilebilir (karşılaştırma görüntüleri için).
 func set_outside_style(style: StringName) -> void:
 	_outside_style = style
 	if _backdrop != null:
@@ -389,7 +336,6 @@ func set_outside_style(style: StringName) -> void:
 			layer.material = mat
 
 
-## Çıkış: "blacksmith kapı iç" katmanının her hücresi için bir alan (oyuncunun gövdesi karoya değince tetiklenir).
 func _create_exit_trigger() -> void:
 	_exit_area = Area2D.new()
 	_exit_area.name = "WeaponShopExitTrigger"
@@ -424,9 +370,7 @@ func _on_exit_body_entered(body: Node) -> void:
 	_exit()
 
 
-# ------------------------------------------------------------------ arayüz ipucu
-
-const UiHideScript := preload("res://scripts/ui_hide.gd") ## F3 arayüzü gizle (madde 612): etkileşim ipucu katmanı kayıtlı
+const UiHideScript := preload("res://scripts/ui_hide.gd")
 
 
 func _create_prompt_ui() -> void:
@@ -444,7 +388,6 @@ func _create_prompt_ui() -> void:
 	_prompt_label.set_anchors_preset(Control.PRESET_CENTER_BOTTOM)
 	_prompt_label.offset_left = -240.0
 	_prompt_label.offset_right = 240.0
-	## house_interior.gd ile aynı: alttaki oyuncu paneli (hud.gd dock) ~-211'e kadar çıkıyor - ipucu onun üstünde.
 	_prompt_label.offset_top = -262.0
 	_prompt_label.offset_bottom = -222.0
 	_prompt_label.visible = false
@@ -453,7 +396,7 @@ func _create_prompt_ui() -> void:
 
 func _show_prompt(text: String) -> void:
 	_prompt_label.text = text
-	_prompt_label.add_to_group(&"interact_prompt") ## telefonda ETKİLEŞİM düğmesi bu uyarı görünürken çıkar (touch_controls.gd)
+	_prompt_label.add_to_group(&"interact_prompt")
 	_prompt_label.visible = true
 
 
@@ -462,8 +405,6 @@ func _hide_prompt() -> void:
 		_prompt_label.visible = false
 
 
-# ------------------------------------------------------------------ her kare
-
 func _process(delta: float) -> void:
 	if not is_instance_valid(_player):
 		_player = get_tree().get_first_node_in_group("player")
@@ -471,7 +412,6 @@ func _process(delta: float) -> void:
 			return
 	if _transitioning:
 		return
-	## Oyuncu ölürse/yere düşerse ekran kapanır (ölüm ekranı üstüne binmesin).
 	if is_instance_valid(_shop_screen) and (_player.get("is_dead") == true or _player.get("is_downed") == true):
 		_shop_screen.call("_on_close_pressed")
 	var interact: bool = Input.is_action_just_pressed("interact") and not bool(_player.get("is_chat_typing"))
@@ -486,7 +426,6 @@ func _process(delta: float) -> void:
 		else:
 			_hide_prompt()
 		return
-	## Dışarıda: kapının yanında giriş ipucu. Ev içindeyken (HouseInterior) buraya hiç gelinmez - o oyuncu is_indoors.
 	if _near_entrance and not bool(_player.get("is_indoors")) and _player.get("is_dead") != true and _player.get("is_downed") != true:
 		_show_prompt(Loc.t("Demirciye girmek için %s tuşuna bas") % key_label)
 		if interact:
@@ -501,12 +440,10 @@ func _near_anvil() -> bool:
 	return _player.global_position.distance_to(INTERIOR_OFFSET + _anvil_local) <= ANVIL_INTERACT_RADIUS
 
 
-## true: bu dünya konumu demirci iç mekanının içinde (traveling_merchant.gd uzak oyuncunun HARİTADAKİ konumunu bulurken kullanır).
 func is_interior_position(pos: Vector2) -> bool:
 	return pos.distance_to(INTERIOR_OFFSET) < 3000.0
 
 
-## Bu iç mekandaki bir oyuncunun HARİTADAKİ karşılığı (dükkanın kapısının önü).
 func get_exterior_anchor_pos() -> Vector2:
 	return _exterior_return_pos
 
@@ -514,8 +451,6 @@ func get_exterior_anchor_pos() -> Vector2:
 func is_inside() -> bool:
 	return _inside
 
-
-# ------------------------------------------------------------------ giriş / çıkış
 
 func _open_shop() -> void:
 	if is_instance_valid(_shop_screen):
@@ -545,10 +480,9 @@ func _exit() -> void:
 	_transitioning = false
 
 
-## Gerçek ışınlama/durum değişimi (fade yok - testler ve geçiş ortasında çağrılır). house_interior.gd _do_enter_house ile aynı bayraklar.
 func _do_enter() -> void:
 	_player.global_position = INTERIOR_OFFSET + _interior_spawn_local
-	_player.reset_physics_interpolation() ## ışınlama: kamera eski yerden kaymasın (bkz. physics_interp.gd)
+	_player.reset_physics_interpolation()
 	_player.is_indoors = true
 	_player.collision_mask = int(_player.collision_mask) | INTERIOR_COLLISION_LAYER
 	_interior.visible = true
@@ -576,7 +510,6 @@ func _set_combat_visuals_hidden(hidden: bool) -> void:
 		_player.set_combat_active(not hidden)
 
 
-## Rüzgar katmanı + ortam müziği (ev içiyle aynı): mantık HouseInterior'da, burada tekrar yazılmaz.
 func _set_outdoor_atmosphere_enabled(enabled: bool) -> void:
 	var house: Node = get_node_or_null("../HouseInterior")
 	if house != null and house.has_method("_set_outdoor_atmosphere_enabled"):

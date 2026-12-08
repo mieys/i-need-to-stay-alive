@@ -6,15 +6,6 @@ extends Control
 		item_key = val
 		if item_key != "":
 			var path: String = "res://assets/generated/item_" + item_key + "_frame_0.png"
-			## DÜZELTME (export günlüğü kirliliği): her eşyanın hazır
-			## çizilmiş bir PNG'si YOK - bir kısmı aşağıdaki _draw_*()
-			## fonksiyonlarıyla prosedürel olarak çiziliyor (ör. "vampir_disi",
-			## "yetenek_kitabi" ikonlarının dosyası hiç üretilmemiş). Dosya
-			## yokken doğrudan load() çağırmak hem editör hem EXPORT günlüğüne
-			## "No loader found for resource: res://assets/generated/item_..."
-			## hatası basıyordu (oyunu bozmuyor ama gerçek hataları gizliyor).
-			## Artık yalnızca dosya VARSA yükleniyor, yoksa prosedürel çizim
-			## devrede kalıyor.
 			texture = load(path) as Texture2D if ResourceLoader.exists(path) else null
 			queue_redraw()
 
@@ -37,15 +28,10 @@ func _draw() -> void:
 			_draw_gold_collector(c, s)
 
 
-## Altın Toplama Cihazı - Maden'in altın rengiyle karışmasın diye ayrı bir
-## siluet: bir mıknatıs (altını "çeken" bir alet hissi) + üstünde küçük bir
-## altın parçası. _draw_coin ile aynı sarı tonlarını paylaşır ki "bu da
-## altınla ilgili" bağlantısı görsel olarak net kalsın.
 func _draw_gold_collector(c: Vector2, s: float) -> void:
 	var magnet_col := Color(0.55, 0.15, 0.12)
 	var magnet_col_dark := Color(0.35, 0.09, 0.07)
 	var tip_col := Color(0.75, 0.75, 0.78)
-	## U şeklinde mıknatıs gövdesi (iki bacak + üst kavis).
 	draw_colored_polygon(PackedVector2Array([
 		c + Vector2(-s * 0.55, s * 0.85), c + Vector2(-s * 0.55, -s * 0.1),
 		c + Vector2(-s * 0.3, -s * 0.45), c + Vector2(0, -s * 0.55),
@@ -56,10 +42,8 @@ func _draw_gold_collector(c: Vector2, s: float) -> void:
 	]), magnet_col)
 	draw_line(c + Vector2(-s * 0.55, s * 0.4), c + Vector2(-s * 0.3, s * 0.4), magnet_col_dark, 2.0)
 	draw_line(c + Vector2(s * 0.3, s * 0.4), c + Vector2(s * 0.55, s * 0.4), magnet_col_dark, 2.0)
-	## Bacak uçları (metal parlaklık).
 	draw_rect(Rect2(c.x - s * 0.55, c.y + s * 0.65, s * 0.25, s * 0.2), tip_col, true)
 	draw_rect(Rect2(c.x + s * 0.3, c.y + s * 0.65, s * 0.25, s * 0.2), tip_col, true)
-	## Çekilen küçük altın parçası - mıknatısın hemen üstünde.
 	draw_circle(c + Vector2(0, -s * 0.82), s * 0.28, Color(0.5, 0.36, 0.06))
 	draw_circle(c + Vector2(0, -s * 0.82), s * 0.22, Color(1.0, 0.82, 0.2))
 	draw_circle(c + Vector2(-s * 0.06, -s * 0.88), s * 0.08, Color(1, 0.97, 0.75, 0.85))
@@ -79,8 +63,6 @@ func _draw_spray(c: Vector2, s: float) -> void:
 	draw_rect(Rect2(c.x - s * 0.14, c.y - s * 0.58, s * 0.28, s * 0.38), Color(0.65, 0.7, 0.72), true)
 	draw_rect(Rect2(c.x - s * 0.06, c.y - s * 0.74, s * 0.12, s * 0.2), Color(0.5, 0.55, 0.58), true)
 	draw_circle(c + Vector2(0, s * 0.12), s * 0.12, Color(0.7, 0.95, 0.85, 0.9))
-	# Arrows kept within the icon's own bounds (s*1.0 max) so they don't spill
-	# into neighboring rows/UI.
 	var arrow_col := Color(0.55, 0.95, 0.8)
 	for ang in [PI * 1.15, PI * 1.55, PI * 1.85]:
 		var dir := Vector2(cos(ang), sin(ang))
@@ -90,11 +72,7 @@ func _draw_spray(c: Vector2, s: float) -> void:
 		draw_colored_polygon(PackedVector2Array([tip, base + side, base - side]), arrow_col)
 
 
-## Kullanıcı isteği (2026-09-21): "kalkanlar için kalkan türleri ve çalışma biçimleriyle uyumlu kalkan ikonları" - eski tek vektörel mavi
-## kalkan yerine 4 türün (Standart/Enerji/Kale/Savaş) kendi 48x48 piksel ikonu (assets/ui/shields/type_*.png, tools/gen_shield_icons.py).
-## Tür açıkça verilmediyse (shop_panel.tscn'deki satırlarda verilmiyor) ata düğümlerin adından çıkarılır (StandartShieldRow, EnerjiShieldRow...).
 @export var shield_type: String = ""
-## preload ŞART: _draw() içinde ilk kez load() edilen doku o karede hazır olmuyor ve beyaz kare çiziliyordu (bir daha da çizilmez).
 const SHIELD_TEXTURES := {
 	"shield_standart": preload("res://assets/ui/shields/type_standart.png"),
 	"shield_enerji": preload("res://assets/ui/shields/type_enerji.png"),
@@ -124,8 +102,6 @@ func _guess_shield_type() -> String:
 func _draw_shield(c: Vector2, s: float) -> void:
 	var key: String = shield_type if shield_type != "" else _guess_shield_type()
 	var tex: Texture2D = SHIELD_TEXTURES.get(key, SHIELD_TEXTURES["shield_standart"])
-	## Kare, ortalı; boyut dokunun KENDİ boyunun tam sayı katına yuvarlanır (32 -> x1/x2/x3; 2026-11-09 kuşak ikonları 32x32,
-	## eskiden 48 sabitti) ki pikseller net kalsın (küçük ikonlarda >= 1x).
 	var base: float = float(maxi(1, tex.get_width()))
 	var side: float = s * 2.0
 	var scale_i: float = maxf(1.0, floorf(side / base))
@@ -133,11 +109,6 @@ func _draw_shield(c: Vector2, s: float) -> void:
 	draw_texture_rect(tex, Rect2((c - Vector2(draw_side, draw_side) * 0.5).round(), Vector2(draw_side, draw_side)), false)
 
 
-## Eşyalar (bkz. scripts/items.gd) için paylaşılan tek vektör ikonu - kalkan
-## MODLARIYLA (bkz. yukarıdaki "shield" case'i, ModsPage) BİREBİR AYNI desen:
-## tek bir taban şekil, her eşya kendi satırında farklı bir "modulate" tonuyla
-## tekrar kullanılıyor (bkz. shop_panel.tscn ItemsPage). Basit bir mühür/muska
-## şekli - köşeli bir madalyon içinde küçük bir taş.
 func _draw_trinket(c: Vector2, s: float) -> void:
 	if texture:
 		var tex_size = texture.get_size()
@@ -148,7 +119,6 @@ func _draw_trinket(c: Vector2, s: float) -> void:
 		return
 	var outline_col := Color(0.4, 0.32, 0.18)
 	var body_col := Color(0.85, 0.7, 0.4)
-	## Dış madalyon (elmas/mühür şekli).
 	draw_colored_polygon(PackedVector2Array([
 		c + Vector2(0, -s * 0.95), c + Vector2(s * 0.8, 0),
 		c + Vector2(0, s * 0.95), c + Vector2(-s * 0.8, 0)
@@ -157,6 +127,5 @@ func _draw_trinket(c: Vector2, s: float) -> void:
 		c + Vector2(0, -s * 0.75), c + Vector2(s * 0.62, 0),
 		c + Vector2(0, s * 0.75), c + Vector2(-s * 0.62, 0)
 	]), body_col)
-	## İçteki taş.
 	draw_circle(c, s * 0.32, Color(0.55, 0.85, 0.95, 0.95))
 	draw_circle(c + Vector2(-s * 0.1, -s * 0.1), s * 0.12, Color(1, 1, 1, 0.8))

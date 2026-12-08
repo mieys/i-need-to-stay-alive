@@ -1,19 +1,11 @@
 extends RefCounted
 
-## Papağan ağaç gagalama ödülü (kullanıcı isteği 2026-10-17): "papağan yerdeki altınları toplamak yerine ağaçların üstüne gidip 3-4 saniye
-## gagalayarak ağaçtan yere eşya düşürsün (yiyecek, kalkan, mıknatıs, silah parçacığı; değersizden değerliye), değerliler nadiren,
-## yiyecek ve kalkan orbları çoğunlukla düşük seviyeden". Zar + sahneleme TEK yerde; sadece host / tek oyunculu çağırır
-## (istemci papağanı NetworkManager.request_parrot_tree_drop ile host'tan ister). Drop sözleşmesi enemy.gd _drop_food ile aynı (id + broadcast_drop).
 
-## Tür ağırlıkları (değersiz -> değerli).
 const KIND_WEIGHTS := {"food": 64.0, "shield_orb": 27.0, "magnet": 6.0, "weapon_shard": 3.0}
-## Yemek kademesi (1-5) ağırlıkları: ağırlıkla düşük kademe.
 const FOOD_TIER_WEIGHTS := [48.0, 27.0, 14.0, 7.0, 4.0]
-## Büyük (kademe 2) kalkan orbu şansı - yaratık düşmesinde %30 (shield_orb_drop.gd LARGE_CHANCE), burada daha seyrek.
 const LARGE_ORB_CHANCE := 0.15
 
 
-## roll_a: tür zarı, roll_b: kademe zarı (0..1; testler sabitleyebilsin). Dönüş: {"kind": String, "tier": int}.
 static func roll(roll_a: float = -1.0, roll_b: float = -1.0) -> Dictionary:
 	if roll_a < 0.0:
 		roll_a = randf()
@@ -45,7 +37,6 @@ static func _pick_index(weights: Array, r: float) -> int:
 	return weights.size() - 1
 
 
-## Host / tek oyunculu: yerde world_pos'ta ödülü yaratır (çok oyunculuda istemcilere görsel kopyasını da yayınlar).
 static func spawn(tree: SceneTree, world_pos: Vector2, loot: Dictionary) -> void:
 	var root: Node = tree.current_scene if tree != null else null
 	if root == null:

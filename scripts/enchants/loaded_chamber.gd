@@ -1,9 +1,5 @@
 extends "res://scripts/enchant_behavior.gd"
 
-## Loaded Chamber (Arbalet / Tüfek) - bkz. EnchantDefs "loaded_chamber". Her N. gerçek atış güçlendirilmiş mermi: hasar
-## charged_mult x (1 + charged_bonus), boyut charged_scale (mermi görünümü "scale" - kasterde ve uzak kopyada aynı), Kinetik
-## Boyut ile ilk düşmanı deler, Sarsıcı Darbe (charged_stun) ilk hedefi sersemletir. Final: çarptığı an şok dalgası
-## (charged_shock sayfası) - ilk hedef 1 sn sersem, 100 birim içine charged_shock x saldırı gücü.
 
 const SHOCK_RADIUS := 100.0
 const SHEET_RX := 82.0
@@ -49,7 +45,7 @@ func fire_extra(_target: Node2D, _is_extra: bool) -> void:
 func hit_extra(t: Node, _dmg: float, _is_primary: bool, proj: Node2D) -> void:
 	if proj == null or not is_instance_valid(proj) or not proj.has_meta("charged_shot"):
 		return
-	proj.remove_meta("charged_shot") ## sersemletme/dalga mermi başına bir kez (delip geçse bile)
+	proj.remove_meta("charged_shot")
 	var stun: float = maxf(f("charged_stun"), 1.0 if f("charged_shock") > 0.0 else 0.0)
 	if stun > 0.0 and is_enemy(t):
 		el(t, "stun", {"dur": stun})

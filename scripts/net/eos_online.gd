@@ -1,24 +1,11 @@
 extends Node
 
-## EosOnline (autoload): Epic Online Services üzerinden İNTERNET odası (kullanıcı isteği 2026-10-02: "hem androidden hem
-## pcden crossplay sağlanması radmin olmadan").
-##
-## Ne yapar: Epic'e oyuncu hesabı GEREKTİRMEYEN anonim (cihaz kimliği) girişi, Epic "lobi" servisinde oda ilanı açma/arama.
-## Asıl oyun trafiği Epic P2P'den (NAT delme, gerekirse Epic relay) geçer - port açmak / Radmin GEREKMEZ. Bağlantının
-## kendisi network_manager.gd host_online/join_online'da; bu dosya sadece Epic tarafını (platform, giriş, ilan) yönetir.
-## Oda ilanı yalnızca bir "vitrin": katılımcılar Epic lobisine üye olmaz, host'un Epic kullanıcı kimliğiyle doğrudan
-## P2P bağlanır (EOSGMultiplayerPeer.create_client). Oyuncu sayısı ilana host tarafından yazılır.
-##
-## Kimlik bilgileri: res://eos_credentials.cfg (git'e GİRMEZ - repo herkese açık; örnek: eos_credentials.example.cfg).
-## Dosya yoksa/eksikse internet seçeneği kapalı kalır, LAN eskisi gibi çalışır.
 
 signal lobbies_updated(lobbies: Array)
 
 const CREDENTIALS_PATH := "res://eos_credentials.cfg"
 const REQUIRED_KEYS := ["product_id", "sandbox_id", "deployment_id", "client_id", "client_secret"]
-## P2P soket adı (host ve katılımcı aynı adı kullanmalı) ve oda ilanlarının "kovası" (sadece bu oyunun odaları aranır).
-const SOCKET_ID := "INSAGAME" ## sadece harf/rakam (EOSG alt çizgiyi reddediyor)
-## v2 (2026-10-11, lobi sistemi: oda adı + şifre doğrulaması) - eski sürümün odalarıyla karışmasın.
+const SOCKET_ID := "INSAGAME"
 const BUCKET_ID := "insa:v2"
 const ATTR_HOST_NAME := "HOSTNAME"
 const ATTR_PLAYERS := "PLAYERS"
@@ -26,7 +13,7 @@ const ATTR_MAX := "MAXPLAYERS"
 const ATTR_IN_GAME := "INGAME"
 const ATTR_ROOM_NAME := "ROOMNAME"
 const ATTR_LOCKED := "LOCKED"
-const ATTR_MAP := "MAP" ## harita seçimi (madde 444): odanın harita kimliği
+const ATTR_MAP := "MAP"
 
 var _platform_ready: bool = false
 var _setup_running: bool = false
@@ -43,22 +30,15 @@ var _searching: bool = false
 func _ready() -> void:
 	HLog.log_level = HLog.LogLevel.WARN
 	_keep_eos_ticking()
-	_keep_eos_ticking.call_deferred() ## EOSGRuntime bu autoload'dan SONRA eklenmişse (autoload sırası) ertelenmiş çağrı yakalar
+	_keep_eos_ticking.call_deferred()
 
 
-## KÖK NEDEN (host devri incelemesi, 2026-10-10: "host ayrılınca host değişimi düzgün çalışmıyor"): Epic eklentisinin EOSGRuntime autoload'ı her karede IEOS.tick() çağırır - bağlantı istekleri, P2P
-## bildirimleri ve lobi geri çağrılarının TAMAMI bu tikte işlenir - ama varsayılan process_mode'u PAUSABLE: SceneTree duraklayınca (seviye atlama / sandık / kart ekranları, duraklatma menüsü
-## ve HOST DEVRİ - bkz. network_manager.gd _try_begin_host_migration) Epic de tamamen duruyordu. Devirde ağaç duraklı olduğu için yeni host'a bağlanmaya çalışan oyuncunun Epic bağlantısı HİÇ
-## kurulamıyordu (ölçüm: duraklı ağaçta 100 sn / 20 deneme, bağlantı yok; process_mode ALWAYS ile 0,8 sn): pencere dolunca oyuncu kendini host ilan edip AYRI bir oyun açıyor (bölünmüş oyun) ya da
-## ana menüye düşüyordu. Önceki denetimler devir sırasında açık kalan bir seviye atlama ekranı kapanıp ağacı açtığı için tesadüfen geçiyordu. LAN (ENet) etkilenmez: SceneTree ENet'i duraklıyken de yoklar.
-## Not: NetworkManager de aynı sebeple PROCESS_MODE_ALWAYS (bkz. network_manager.gd _ready).
 func _keep_eos_ticking() -> void:
 	var runtime: Node = get_node_or_null("/root/EOSGRuntime")
 	if runtime != null and runtime.process_mode != Node.PROCESS_MODE_ALWAYS:
 		runtime.process_mode = Node.PROCESS_MODE_ALWAYS
 
 
-## Kimlik dosyası var ve zorunlu alanlar dolu mu? (Değilse lobi ekranı internet seçeneğini kapalı gösterir.)
 func is_configured() -> bool:
 	return _load_credentials() != null
 
@@ -86,8 +66,6 @@ func local_user_id() -> String:
 	return HAuth.product_user_id
 
 
-## Platformu kurar ve anonim giriş yapar (ikisi de oturum başına BİR kez). Başarıda "" döner, yoksa oyuncuya
-## gösterilecek hata metni.
 func ensure_ready_async(display_name: String) -> String:
 	var creds := _load_credentials()
 	if creds == null:
@@ -97,15 +75,12 @@ func ensure_ready_async(display_name: String) -> String:
 		await _setup_finished
 	if not _platform_ready:
 		_setup_running = true
-		## Epic arayüz katmanı (overlay) oyunun Vulkan çizimine karışmasın - kullanılmıyor.
 		HPlatform.flags = EOS.Platform.PlatformFlags.DisableOverlay | EOS.Platform.PlatformFlags.DisableSocialOverlay
 		_platform_ready = await HPlatform.setup_eos_async(creds)
 		_setup_running = false
 		_setup_finished.emit()
 		if not _platform_ready:
 			return "Epic başlatılamadı (kimlik bilgilerini kontrol et)."
-		## Oyunun büyük RPC patlamaları Epic'in varsayılan gönderme kuyruğuna sığmayabilir - sınırsız kuyruk
-		## (0 = EOS_P2P_MAX_QUEUE_SIZE_UNLIMITED; eklentide sabiti yok).
 		HP2P.set_packet_queue_size(0, 0)
 	if HAuth.product_user_id.is_empty():
 		var shown: String = display_name.strip_edges().left(32)
@@ -117,7 +92,6 @@ func ensure_ready_async(display_name: String) -> String:
 	return ""
 
 
-## ------------------------------------------------------------------ oda ilanı (host)
 func host_lobby_async(host_name: String, max_players: int, room_name: String = "", locked: bool = false, map_id: String = "ana") -> bool:
 	await close_lobby_async()
 	var opts := EOS.Lobby.CreateLobbyOptions.new()
@@ -148,7 +122,6 @@ func is_hosting_lobby() -> bool:
 	return _lobby != null
 
 
-## Host'ta oyuncu sayısı / oyun başladı bilgisini ilana yazar. Sık çağrılabilir: güncellemeler sıraya alınıp tek tek gider.
 func set_lobby_state(players: int, in_game: bool) -> void:
 	if _lobby == null:
 		return
@@ -174,7 +147,6 @@ func close_lobby_async() -> void:
 		return
 	var lobby: HLobby = _lobby
 	_lobby = null
-	## Süren bir ilan güncellemesi (set_lobby_state) bitmeden yok etmek Epic'te "UnexpectedError" veriyordu.
 	while _lobby_updating:
 		await get_tree().process_frame
 	if lobby.is_owner():
@@ -183,8 +155,6 @@ func close_lobby_async() -> void:
 		await lobby.leave_async()
 
 
-## ------------------------------------------------------------------ oda arama (katılımcı)
-## Sonuç: [{lobby_id, host_id, host_name, players, max_players, in_game}] - kendi ilanımız hariç. lobbies_updated da yayınlanır.
 func search_lobbies_async(display_name: String) -> Array:
 	if _searching:
 		return []
@@ -220,14 +190,11 @@ func _attr(lobby: HLobby, key: String, fallback: Variant) -> Variant:
 
 
 func _exit_tree() -> void:
-	## Oyun kapanırken ilanı kaldırmayı dene (bekleyemeyiz; Epic, sahibi düşen ilanı kendisi de bir süre sonra siler).
 	if _lobby != null and _lobby.is_owner():
 		var opts := EOS.Lobby.DestroyLobbyOptions.new()
 		opts.lobby_id = _lobby.lobby_id
 		EOS.Lobby.LobbyInterface.destroy_lobby(opts)
 	_lobby = null
-	## Epic platformunu kapat: kapatılmazsa SDK'nın arka plan iş parçacıkları süreci açık tutuyordu (gerçek Epic testinde
-	## oyun quit() sonrası kapanmadı, 2026-10-02). EOSG eklentisi bunu kendisi yapmıyor.
 	if _platform_ready:
 		_platform_ready = false
 		EOS.Platform.PlatformInterface.release()

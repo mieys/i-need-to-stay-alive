@@ -1,11 +1,5 @@
 shader_type canvas_item;
 
-// Talon Ayna Formu (R) silah boyaması (kullanıcı 2026-10-12: "silahlar da kırmızı beyaz görünecek kendisi gibi", prototip A):
-// piksel parlaklığı -> koyu kızıl / kırmızı / açık kırmızı / beyaz rampası (tools/proto_20261012/gen_talon_form_zincir.py form_weapon ile
-// AYNI duraklar). Parlak yerler (kılıç ağzı, namlu parlaması) beyaza döner, gerisi kırmızı kalır.
-// scripts/fx_talon_form.gd form sürerken silah ikonlarına takar (yetkili silahlar + uzak kukladaki ikonlar; kopyalar dahil).
-// Düğümün modulate'i (Kan Aynası kopya tonu, saydamlık...) korunur: vertex COLOR = modulate * self_modulate.
-
 uniform float amount : hint_range(0.0, 1.0) = 1.0;
 
 varying vec4 modulate;

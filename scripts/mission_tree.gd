@@ -1,25 +1,13 @@
 extends Node2D
 class_name MissionTree
 
-## Yaratık aday sorgusu (yeni yolda C++ ızgarası, eski yolda tüm "enemies" grubu; süzgeçler çağıranda aynen kalır).
 const EnemyQueryScript := preload("res://scripts/enemy_world/enemy_query.gd")
 const BoltScript := preload("res://scripts/mission_tree_bolt.gd")
 const BlastScript := preload("res://scripts/mission_tree_blast.gd")
 const CrystalGlowScript := preload("res://scripts/mission_tree_crystal_glow.gd")
 
-## "Ağacı Koru" görevi (bkz. world_event_manager.gd).
-##
-## 2026-10-10 YENİ SANAT (kullanıcının "görev agaç" klasörü; tools/import_mission_tree.py -> assets/fx/mission_tree/): görev başlayınca 3 karelik BÜYÜME
-## (kaynak sayfa ters sıralı - araç küçükten büyüğe çevirir ve gövde diplerini hizalar) sonra 6 karelik AKTİF hâl döngüde. Ağacın ortasındaki MAVİ KRİSTAL
-## yaklaşan yaratıklara kristal mermisi atar (mission_tree_bolt.gd; HER istemcide yerel çizilir, hasarı SADECE host işler - eski düz projectile'ı istemciler
-## göremiyordu). Can/kalkan/hasar görev başında o anki yaratıklardan ölçülür (bkz. _calibrate - "ne çok güçlü ne çok zayıf"). Derinlik: yerel oyuncu
-## ağacın kökünün arkasındaysa (ayağı yukarıda) ağaç onun ÜSTÜNE çizilir. Çarpışma: "move_blockers" grubu, gövde çemberi (player.gd _block_movement_into_blockers).
-##
-## AĞ MİMARİSİ: bu Node HER istemcide (host dahil) world_event_started ile aynı konumda yerel olarak kuruluyor (bkz. main.gd _on_world_event_started) - SADECE
-## HOST'ta gerçek simülasyon (can/kalkan/hasar) çalışır, istemcide salt görsel kopya. Can/kalkan görüntüsü world_event_progress (value=health+shield,
-## target=max_health+max_shield) ile senkron (world_event_manager.gd _tick_mission). Kristal atışları istemcide AYNI hedefleme kuralıyla kozmetik (hasarsız).
 
-const NUM_PHASES := 5 ## eski 5 fazlı büyüme (görev süresi world_event_manager.gd TREE_DURATION; görsel artık ilk saniyelerde büyür)
+const NUM_PHASES := 5
 const PHASE_DURATION := 10.0
 const ACTIVE_SHEET := preload("res://assets/fx/mission_tree/tree_active.png")
 const GROW_SHEET := preload("res://assets/fx/mission_tree/tree_grow_aligned.png")
@@ -27,41 +15,31 @@ const FRAME := 160
 const ACTIVE_FRAMES := 6
 const GROW_FRAMES := 3
 const ACTIVE_FPS := 7.0
-const GROW_FPS := 2.5 ## 3 kare ~1,2 sn
-const SHEET_BASE := Vector2(87.0, 153.0) ## gövde dibi (kare içinde) - tools/import_mission_tree.py çıktısı
-const TREE_SCALE := 0.7 ## 160 px'lik sanat -> ~105 dünya px boy (oyuncu ~40)
-const CRYSTAL_LOCAL := Vector2(-7.0, -115.0) ## kristalin ortası, gövde dibine göre (sanat px; ölçekten önce)
-const CRYSTAL_GLOW_LOCAL := Vector2(-4.5, -111.0) ## taşın gerçek ortası (sayfada x 72-94, y 13-71) - parlama halesi buraya (sanat px)
-const TRUNK_RADIUS := 15.0 ## çarpışma çemberi (dünya px, gövde dibinin biraz üstü)
+const GROW_FPS := 2.5
+const SHEET_BASE := Vector2(87.0, 153.0)
+const TREE_SCALE := 0.7
+const CRYSTAL_LOCAL := Vector2(-7.0, -115.0)
+const CRYSTAL_GLOW_LOCAL := Vector2(-4.5, -111.0)
+const TRUNK_RADIUS := 15.0
 const TRUNK_CENTER_UP := 6.0
-const DEPTH_HALF_WIDTH := 48.0 ## derinlik: oyuncu bu yatay aralıkta + kökün arkasındaysa ağaç üstte çizilir
+const DEPTH_HALF_WIDTH := 48.0
 const DEPTH_HEIGHT := 110.0
 
 const ATTACK_RANGE := 300.0
-const ATTACK_INTERVAL := 0.45 ## 2026-10-19: 0,8 -> 0,45 (kullanıcı: "daha hızlı atış yapmalı"; vuruş başı hasar aynı)
-## Kademeye göre uyum (2026-10-10, kullanıcı: "canı/kalkanı/hasarı mevcut kademeye uyumlu olmalı, ne çok güçlü ne çok zayıf, biz yetişene kadar başının çaresine
-## bakabilsin"): görev başında host yaşayan SIRADAN yaratıkların ortalama azami canını ve temas hasarını ölçer.
-##  - can = ort. hasar x HP_PER_ENEMY_HIT, kalkan = ort. hasar x SHIELD_PER_ENEMY_HIT (ölçek x oyuncu çarpanı): ~6 yaratık aynı anda vururken ~10-12 sn dayanır.
-##  - kristal vuruşu = ort. yaratık canı x BOLT_HP_RATIO (sıradan bir yaratığı ~3 atışta, 0,45 sn aralıkla ~1,35 sn'de öldürür).
-## Ölçülecek yaratık yoksa (başta) FALLBACK_* (eski sabitler).
-## 2026-10-17'deki ~%25 can/kalkan düşüşü (52/16, 2250/600) 2026-10-18'de GERİ ALINDI (kullanıcı: "dayanıklı olsun"); görev süresi 170 sn kaldı.
+const ATTACK_INTERVAL := 0.45
 const HP_PER_ENEMY_HIT := 70.0
 const SHIELD_PER_ENEMY_HIT := 22.0
 const BOLT_HP_RATIO := 0.34
 const FALLBACK_MAX_HEALTH := 3000.0
 const FALLBACK_MAX_SHIELD := 800.0
 const FALLBACK_BOLT_DAMAGE := 35.0
-## SİHİRLİ ATIŞ (2026-10-18, mission_tree_blast.gd): kristal mermilerine EK, BLAST_INTERVAL'da bir şarjlı büyük küre - çarptığı yerde alan hasarı (ort. yaratık
-## canı x BLAST_HP_RATIO) + ağaçtan dışa itiş. Hedef: BOSS_FOCUS_RANGE içinde yaşayan boss varsa en yakın boss ("bosslara focus"), yoksa BLAST_RANGE içindeki
-## en yakın yaratık. Hedef yoksa BLAST_RETRY sonra yeniden bakar (yaklaşan ilk yaratığa hemen atar).
-const BLAST_INTERVAL := 1.8 ## 2026-10-19: 3 -> 1,8 (aynı istek)
+const BLAST_INTERVAL := 1.8
 const BLAST_FIRST_DELAY := 1.0
 const BLAST_RETRY := 0.3
 const BLAST_RANGE := 380.0
 const BOSS_FOCUS_RANGE := 520.0
 const BLAST_HP_RATIO := 0.6
 const FALLBACK_BLAST_DAMAGE := 60.0
-## Kullanıcı isteği (2026-09-24): hasar almadığında 7 sn sonra kalkan yavaşça (max'ın %5'i/sn) yenilenir.
 const SHIELD_REGEN_DELAY := 7.0
 const SHIELD_REGEN_RATE_RATIO := 0.05
 
@@ -73,7 +51,7 @@ var bolt_damage: float = FALLBACK_BOLT_DAMAGE
 var blast_damage: float = FALLBACK_BLAST_DAMAGE
 var phase: int = 0
 var is_dead: bool = false
-var block_radius: float = TRUNK_RADIUS ## "move_blockers" sözleşmesi (player.gd)
+var block_radius: float = TRUNK_RADIUS
 
 var _phase_timer: float = PHASE_DURATION
 var _attack_timer: float = 0.4
@@ -82,7 +60,7 @@ var _no_damage_timer: float = 0.0
 var _is_host_simulated: bool = true
 var _anim: AnimatedSprite2D = null
 var _overhead_bar: Node2D = null
-var _glow: Node2D = null ## kristal parlaması (mission_tree_crystal_glow.gd)
+var _glow: Node2D = null
 
 
 func setup(player_count: int, simulated: bool) -> void:
@@ -104,7 +82,6 @@ func setup(player_count: int, simulated: bool) -> void:
 		_overhead_bar.call("set_shield", shield, max_shield)
 
 
-## Yaşayan sıradan yaratıkların (boss/uzuv/minyon/bekçi değil) ortalama azami canı ve temas hasarı - görev başında BİR kez. {} = ölçülecek yaratık yok.
 func _calibrate() -> Dictionary:
 	if not is_inside_tree():
 		return {}
@@ -135,7 +112,6 @@ func _ready() -> void:
 	_anim.sprite_frames = _build_frames()
 	_anim.centered = true
 	_anim.scale = Vector2.ONE * TREE_SCALE
-	## Gövde dibi (SHEET_BASE) bu düğümün konumuna (zemin noktası) denk gelsin.
 	_anim.position = (Vector2(FRAME, FRAME) * 0.5 - SHEET_BASE) * TREE_SCALE
 	add_child(_anim)
 	_glow = CrystalGlowScript.new()
@@ -171,12 +147,10 @@ static func _build_frames() -> SpriteFrames:
 	return sf
 
 
-## Kristalin dünya konumu (mermiler buradan çıkar).
 func crystal_position() -> Vector2:
 	return global_position + CRYSTAL_LOCAL * TREE_SCALE
 
 
-## Çarpışma çemberinin merkezi ("move_blockers" sözleşmesi).
 func block_center() -> Vector2:
 	return global_position - Vector2(0.0, TRUNK_CENTER_UP)
 
@@ -189,7 +163,6 @@ func _physics_process(delta: float) -> void:
 	if _phase_timer <= 0.0 and phase < NUM_PHASES - 1:
 		phase += 1
 		_phase_timer = PHASE_DURATION
-	## Kristal atışı: büyüme bitince (aktif hâl) - host hasarlı, istemci kozmetik (aynı hedef kuralı).
 	if _anim and _anim.animation == &"active":
 		_attack_timer -= delta
 		if _attack_timer <= 0.0:
@@ -208,7 +181,6 @@ func _physics_process(delta: float) -> void:
 				_overhead_bar.call("set_shield", shield, max_shield)
 
 
-## Derinlik: yerel oyuncu ağacın arkasındaysa (ayağı kökün yukarısında ve ağacın genişliğinde) ağaç z 2'de (oyuncu z 1) onun üstüne çizilir; önündeyse z 0.
 func _update_depth() -> void:
 	if _anim == null:
 		return
@@ -246,12 +218,10 @@ func _try_fire_at_nearest_enemy() -> void:
 		_glow.call("pulse", 0.6, 0.3)
 
 
-## Kristal mermisi / sihirli atış hedefi olabilir mi (ölü, hayalet/görünmez = "untargetable" metası değil).
 static func _targetable(e: Node) -> bool:
 	return is_instance_valid(e) and e is Node2D and e.get("is_dead") != true and e.get("untargetable") != true and not e.has_meta(&"untargetable")
 
 
-## Sihirli atış hedefi: menzilde yaşayan boss varsa en yakın boss, yoksa BLAST_RANGE içindeki en yakın yaratık. Aynı kural her istemcide (kozmetik kopya).
 func pick_blast_target() -> Node2D:
 	var best: Node2D = null
 	var best_d: float = BOSS_FOCUS_RANGE
@@ -288,7 +258,6 @@ func _try_fire_blast() -> bool:
 	return true
 
 
-## Oyuncu take_damage(amount, source) imzasıyla AYNI (yaratıklar ağaca bir oyuncuya saldırdıkları gibi saldırır - GameManager.defend_tree_ref).
 func take_damage(amount: float, _source: Node2D = null) -> void:
 	if is_dead or not _is_host_simulated:
 		return
@@ -306,7 +275,6 @@ func take_damage(amount: float, _source: Node2D = null) -> void:
 		is_dead = true
 
 
-## Sadece görsel senkron (istemci): host'un gerçek can/kalkanı world_event_progress'ten.
 func apply_synced_health(total: float, max_total: float) -> void:
 	if max_total <= 0.0:
 		return

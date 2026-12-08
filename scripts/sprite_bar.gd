@@ -1,17 +1,9 @@
 extends Control
 
-## Draws a bar using a frame texture (border + icon + empty track) and a
-## fill texture that gets revealed left-to-right according to value/max_value.
-## Source art dimensions and the track window are configurable per-instance
-## (defaults match the original 73x19 placeholder art) so different bars can
-## use differently-sized sprite sheets.
 
 @export var frame_texture: Texture2D
 @export var fill_texture: Texture2D
 
-## Optional: when set, the fill is tinted along this gradient based on
-## display_ratio (0.0 = empty end of the gradient, 1.0 = full end). Leave
-## unset to draw the fill texture with its own baked-in color (e.g. shield).
 @export var color_gradient: Gradient
 
 @export var src_w: float = 73.0
@@ -21,11 +13,6 @@ extends Control
 @export var track_w: float = 50.0
 @export var track_h: float = 6.0
 
-## Karakter panosunun İKİ YANINDAKİ kanat çubukları (can barı solda, kalkan
-## barı sağda) merkeze (karaktere) yakın ucundan hep dolu kalıp, DIŞ uca
-## doğru boşalsın diye - can barı bu bayrağı true yapar, dolgu track'in SAĞ
-## kenarına yaslanıp sola doğru büzülür/büyür (normal davranış - shield barı
-## gibi - hep SOL kenara yaslanıp sağa büyür/büzülür).
 @export var fill_align_right: bool = false
 
 var value: float = 100.0
@@ -51,10 +38,6 @@ func _process(delta: float) -> void:
 func _draw() -> void:
 	var s: float = size.x / src_w
 
-	## frame_texture boş bırakılabilir - bu, aynı karakter panosu üzerinde
-	## İKİNCİ bir sprite_bar'ı (ör. kalkan barını, can barının hemen üstüne
-	## aynı boyutta bindirilmiş) SADECE kendi dolgusunu çizip alttaki panoyu
-	## (zaten başka bir node çizdiği için) tekrar çizmeden kullanmayı sağlar.
 	if frame_texture:
 		draw_texture_rect(frame_texture, Rect2(Vector2.ZERO, size), false)
 

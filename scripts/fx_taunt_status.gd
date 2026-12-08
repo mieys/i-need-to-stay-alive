@@ -1,15 +1,9 @@
 extends AnimatedSprite2D
 class_name TauntStatusFx
 
-## Kışkırtılmış yaratığın başının üstünde nabız atan öfke damarı (💢) - Şovalye Adam Q (Kışkırtma), kullanıcı isteği
-## 2026-09-25: "yaratıkların üstünde de kışkırtma durum efekti yapman gerek". tools/gen_sovalye_fx.py "taunt_status"
-## (16x16, 6 kare döngü, açık kırmızı). fx_fear_status.gd ile AYNI yaşam döngüsü: enemy.gd _spawn_taunt_status_fx/
-## _remove_taunt_status_fx; host (ya da tek oyunculu) karar verir, broadcast_enemy_vfx "taunt_start"/"taunt_stop" ile
-## diğer istemcilere yayınlanır.
 
-const TEXEL := 1.212 ## 1 sanat pikseli = bu kadar dünya birimi (ebeveyn ölçeğinden bağımsız tutulur)
-const HEAD_RATIO := 0.45 ## bkz. fx_fear_status.gd AYNI not
-## Kullanıcı 2026-11-14: "çok dikkat çekiyorlar" -> işaret dikkat çekmeyecek kadar küçük (eski boyutun %55'i).
+const TEXEL := 1.212
+const HEAD_RATIO := 0.45
 const SIZE_MUL := 0.55
 
 var _timer: float = 0.0

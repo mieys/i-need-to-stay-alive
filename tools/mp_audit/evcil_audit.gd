@@ -44,7 +44,36 @@ func _edge(key: String, on: bool) -> void:
 	_prev[key] = on
 
 
+const AYI_STATES := ["yuru", "saldiri", "otur", "uyku", "kalk", "korku", "kacis", "sakli", "yok", "cali", "zipla"]
+
+
+func _sample_ayi(b: Variant, onek: String) -> void:
+	if not is_instance_valid(b):
+		return
+	for i in range(AYI_STATES.size()):
+		_edge("%s.%s" % [onek, AYI_STATES[i]], int(b.get("state")) == i)
+	_edge(onek + ".cali_gorunur", is_instance_valid(b.get("_bush")))
+	if _role != "host":
+		return
+	var n: int = 0
+	for e in get_nodes_in_group("enemies"):
+		if e.get("is_dead") != true and float(e.get("_taunt_timer")) > 0.0 and e.get("_taunt_target") == b:
+			n += 1
+	_edge("host.yaratik_ayiya_dondu", n > 0)
+	_max_taunt = maxi(_max_taunt, n)
+
+
+var _max_taunt: int = 0
+
+
 func _sample(player: Node2D) -> void:
+	if _pet == "ayi":
+		if _role == "client":
+			_sample_ayi(player.get("ayi_pet"), "own")
+		else:
+			for rp in get_nodes_in_group("remote_players"):
+				_sample_ayi(rp.get("ayi_pet"), "pup")
+		return
 	if _role == "client":
 		_edge("own.slime_buyu", bool(player.call("slime_buff_active")))
 		_edge("own.boy>1", float(player.call("get_pet_size_mult")) > 1.01)
@@ -103,11 +132,12 @@ func _run() -> void:
 		FileAccess.open(_dir.path_join("ready.flag"), FileAccess.WRITE).close()
 	else:
 		await _until(func(): return FileAccess.file_exists(_dir.path_join("ready.flag")), 30.0)
+	_log("peer %d" % _nm.multiplayer.get_unique_id())
 	_log("evcil %s, karakter %s" % [str(_gm.get("selected_pet")), str(_gm.get("selected_char_id"))])
 	var spawner: Node = current_scene.get_node_or_null("EnemySpawner")
 	_t0 = Time.get_ticks_msec()
 	var did: Dictionary = {}
-	var total: float = 16.0
+	var total: float = 16.0 if _pet != "ayi" else 24.0
 	while true:
 		paused = false
 		var el: float = float(Time.get_ticks_msec() - _t0) / 1000.0
@@ -115,6 +145,34 @@ func _run() -> void:
 			break
 		if spawner:
 			spawner.set("_spawn_timer", 1.0e9)
+		if _pet == "ayi":
+			if _role == "host" and el > 1.0 and not did.has("dogur"):
+				did["dogur"] = true
+				for rp in get_nodes_in_group("remote_players"):
+					_log("doğan: %d" % int(spawner.call("debug_spawn_creature", "goblin1", 3, 10, rp.global_position)))
+				for e in get_nodes_in_group("enemies"):
+					e.set("max_health", 9000.0)
+					e.set("health", 9000.0)
+			if _role == "client" and is_instance_valid(player.get("ayi_pet")):
+				player.set("health", player.get("max_health"))
+				var bear: Node = player.get("ayi_pet")
+				if el > 9.0 and not did.has("tetik"):
+					did["tetik"] = true
+					bear.set("health", float(bear.get("max_health")) * 0.21)
+					_events.append([_now(), "TETİK ayı canı az"])
+				if int(bear.get("state")) == 8 and float(bear.get("_cooldown")) > 2.0:
+					bear.set("_cooldown", 2.0)
+			if el > 8.6 and not did.has("dokum"):
+				did["dokum"] = true
+				var bb: Variant = player.get("ayi_pet")
+				if _role == "host":
+					for rp in get_nodes_in_group("remote_players"):
+						bb = rp.get("ayi_pet")
+				for e in get_nodes_in_group("enemies"):
+					_log("yaratik net=%d d=%.0f tahrik=%.1f hedef=%s can=%.0f" % [int(e.get_meta("network_enemy_id", 0)), e.global_position.distance_to(bb.global_position), float(e.get("_taunt_timer")), str(e.get("_taunt_target")), float(e.get("health"))])
+			_sample(player)
+			await process_frame
+			continue
 		if _role == "client" and el > 3.0 and not did.has("tetik"):
 			did["tetik"] = true
 			if _pet == "slime":
@@ -130,6 +188,8 @@ func _run() -> void:
 	out.close()
 	for e in _events:
 		_log("olay %6.2f %s" % [float(e[0]), str(e[1])])
+	if _pet == "ayi" and _role == "host":
+		_log("ayıya dönen en çok yaratık: %d" % _max_taunt)
 	_log("bitti: %d olay" % _events.size())
 	await _wait(2.0)
 	quit()

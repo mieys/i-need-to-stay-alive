@@ -1,25 +1,9 @@
 extends Control
-const Loc := preload("res://scripts/localization.gd") ## dil desteği: Loc.t / Loc.pct (madde 446)
+const Loc := preload("res://scripts/localization.gd")
 
-## OYUN İÇİ BİLDİRİM LEVHALARI - "A Ahşap Levha" (kullanıcı seçimi 2026-10-18, madde 264; prototip
-## tools/proto_20261018/bildirim_proto.gd, madde 260). Eski bej kit levhaları (UIKit "window_tight") yerine HUD'un Kısık Ahşap
-## levhası (party_panel._plaque_style, grup paneliyle aynı doku) + piksel çizim:
-##  - toast(): sağ sütundaki küçük bildirim - solda tür renkli simge kuyusu, başlık (tür rengi) + sarılan gövde, altta tükenen
-##    fitil (hold sürede biter; hold <= 0 = fitil yok). countdown >= 0: başlık satırının sağında geri sayan "N sn".
-##  - banner(): üst ortadaki duyuru (kademe / sonsuz mod / debug uyarısı) - levha + kumaş kurdele + gövde; tier > 0 ise gerçek
-##    kuru kafa satırı (tier_display.gd) çocuk olarak.
-##  - complete(): "Görev Tamamlandı" penceresinin gövdesi (mission_complete_window.gd) - altın kurdele, tikli görev adı, ödül
-##    kuyuları; altın kuyusunun merkezi coin_center() (paralar oradan altın paneline uçar).
-## Yerleşim/yığma/solma çağıranda (main.gd _present_notice); bu düğüm yalnız kendi boyunu (size = custom_minimum_size) bilir,
-## çizer ve girişte sağdan kayar. Tıklamayı yutmaz. Yazı m5x7 24 (telefonda 32) - 8'in katları keskin.
-## Madde 404 (2026-11-06, kullanıcı: "çok dikkat çekiyor ve ekranı kaplıyor" -> "Küçük levha"): compact = true iken ÜÇ türün de
-## görünüşü TEK SATIRLIK KÜÇÜK LEVHA (_layout_compact / _draw_compact): aynı HUD levhası, solda kuyusuz küçük simge (yazı pikseliyle
-## aynı hücre), başlık tür renginde (sığmazsa "..." ile kısalır), sağda varsa sayaç / kuru kafa satırı / ödüller; gövde metni,
-## simge kuyusu, kurdele, fitil ve sağdan kayma YOK (kısa saydamlık girişi). Eski büyük görünüş: compact = false (tek satır).
 static var compact: bool = true
 
 
-## Testler eski / yeni görünüşü aynı koşuda dener (const preload üzerinden doğrudan atama ayrıştırma hatası verir).
 static func set_compact(on: bool) -> void:
 	compact = on
 
@@ -32,7 +16,6 @@ const MERCHANT_SHEET := preload("res://assets/npc/seyyar_satici/sheets/idle.png"
 const COIN_TEX := preload("res://assets/ui/newui/icon_gold_coin.png")
 const SHARD_TEX := preload("res://assets/pickups/weapon_shard/shard_icon.png")
 
-## Tür renkleri: görev uyarısı/başlangıcı minimap işaretleriyle aynı aile (uyarı açık mavi "?", aktif kırmızı-turuncu "!").
 const KIND_COLOR := {
 	"ok": Color("#f0c070"),
 	"warn": Color("#a8d0f0"),
@@ -43,7 +26,7 @@ const KIND_COLOR := {
 	"left": Color("#b8ac96"),
 	"info": Color("#ecd9b0"),
 	"tier": Color("#e0604c"),
-	"key": HT.PRICE, ## harita anahtarı kazanıldı (madde 605): simge = anahtarın kendi çizimi (icon_tex), yazı altın
+	"key": HT.PRICE,
 }
 const RIB_GOLD := {"fill": Color("#d9a54a"), "hi": Color("#f2cd7c"), "dk": Color("#8a5a20"), "text": Color("#2a1a0c"), "shadow": false}
 const RIB_RED := {"fill": Color("#a8403a"), "hi": Color("#cf6a58"), "dk": Color("#5e1c16"), "text": Color("#f6e6cc"), "shadow": true}
@@ -53,30 +36,22 @@ const TOAST_W_PHONE := 640.0
 const PAD := 12.0
 const WELL := 54.0
 const RIBBON_H := 54.0
-const PLAQUE_TOP := 30.0 ## kurdele levhanın üst kenarına biner
+const PLAQUE_TOP := 30.0
 const SLIDE_PX := 40.0
 const SLIDE_TIME := 0.22
-## küçük levha (compact)
 const C_PAD_X := 12.0
 const C_PAD_Y := 8.0
 const C_GAP := 9.0
 const C_MAX_W := 520.0
 const C_MAX_W_PHONE := 760.0
 const C_FADE_IN := 0.15
-## Madde 483 (kullanıcı: "bildirimlerin eskisine benzemesini istiyorum iç tasarım olarak dış tasarımı B iyi"): MASAÜSTÜNDE küçük levhanın DIŞI
-## oyuncu panelinin Gömme Tepsisi (HudTrayKit.tray, çerçeve 12 px) - içerik payı çerçeveye göre büyür; İÇİ (simge, tür renkli başlık, 24 punto,
-## sayaç, ödüller) eskisi gibi. Telefon (fs > 24) eski levha + eski paylar.
 const C_TRAY_PAD_X := 18.0
 const C_TRAY_PAD_Y := 15.0
-## Kullanıcı: "bildirimler eşit en-boylara sahip olsun bazıları kısa bazıları uzun falan olmasın" -> masaüstünde HER küçük levha aynı boyda:
-## 360 x 66 (oyundaki başlıkların çoğu simge + sayaç + paylarla 300-345 px); sığmayan başlık "…" ile kısalır. Ödüllü "TAMAMLANDI" satırı
-## ödülleri kesmemek için gerekirse genişler (C_MAX_W'ye kadar).
 const C_TRAY_W := 360.0
 const HudTrayKit := preload("res://scripts/hud_tray_kit.gd")
 var _pad_x: float = C_PAD_X
 var _pad_y: float = C_PAD_Y
 
-## Piksel simgeler (3 px hücre; büyük pencerede 6 px).
 const CHECK := [
 	"  OOOOO  ",
 	" OGGGGGO ",
@@ -153,10 +128,8 @@ const DOOR := [
 	"OOOOOOO  ",
 ]
 
-var variant: String = "toast" ## toast / banner / complete
+var variant: String = "toast"
 var kind: String = "info"
-## Yazı _draw içinde draw_string ile çizilir (kendiliğinden çevrilmez): atanırken çevrilir (madde 446). Çağıranın biçimlediği metin
-## ("KADEME III BAŞLADI") burada bulunamaz -> çağıran tr("KADEME %s BAŞLADI") ile biçimlemeli.
 var title: String = "":
 	set(v):
 		title = Loc.pct(tr(v))
@@ -166,28 +139,26 @@ var body: String = "":
 var hold: float = 2.4
 var countdown: float = -1.0
 var portrait: Texture2D = null
-var icon_tex: Texture2D = null ## "key" türünde: anahtar dokusu (32x32, 1x) - atanınca çizilir (düzen kind'a bakar, doku sonradan gelebilir)
+var icon_tex: Texture2D = null
 var fs: int = 24
 var tier: int = 0
 var gold: int = 0
 var shards: int = 0
 
 var _lines: PackedStringArray = PackedStringArray()
-var _title_lines: PackedStringArray = PackedStringArray() ## toast: uzun başlık da sarılır (kesilmez)
+var _title_lines: PackedStringArray = PackedStringArray()
 var _t: float = 0.0
 var _cd_t0: float = 0.0
 var _plaque: StyleBox = null
 var _coin_center: Vector2 = Vector2(-1, -1)
 var _merchant_tex: AtlasTexture = null
 var _slide_done: bool = false
-## küçük levha: gösterilen (kısalmış) başlık, simge genişliği, yazının x'i, ödüller [{tex, sz, text, col, gold, x}]
 var _c_title: String = ""
 var _c_icon_w: float = 0.0
 var _c_text_x: float = 0.0
 var _c_rewards: Array = []
 
 
-## Sağ sütun bildirimi. kind: KIND_COLOR anahtarı. phone = telefon yerleşimi (geniş + 32 px yazı).
 static func toast(kind_: String, title_: String, body_: String = "", hold_: float = 2.4, phone: bool = false) -> Control:
 	var n: Control = (load("res://scripts/game_notice.gd") as GDScript).new()
 	n.set("variant", "toast")
@@ -200,7 +171,6 @@ static func toast(kind_: String, title_: String, body_: String = "", hold_: floa
 	return n
 
 
-## Üst orta duyuru: kurdele yazısı + gövde (sarılır) + tier > 0 ise kuru kafa satırı. kind "tier"/"fail" kırmızı, diğerleri altın.
 static func banner(kind_: String, ribbon_text: String, body_: String = "", hold_: float = 4.0, tier_: int = 0) -> Control:
 	var n: Control = (load("res://scripts/game_notice.gd") as GDScript).new()
 	n.set("variant", "banner")
@@ -213,7 +183,6 @@ static func banner(kind_: String, ribbon_text: String, body_: String = "", hold_
 	return n
 
 
-## "Görev Tamamlandı" gövdesi. gold 0 ise altın kuyusu çıkmaz (oyuncu görev bölgesinde değildi).
 static func complete(mission_label: String, gold_: int, shards_: int, hold_: float) -> Control:
 	var n: Control = (load("res://scripts/game_notice.gd") as GDScript).new()
 	n.set("variant", "complete")
@@ -227,17 +196,15 @@ static func complete(mission_label: String, gold_: int, shards_: int, hold_: flo
 	return n
 
 
-## Görev uyarısının canlı geri sayımı (ağdan gelen yeni değerle yeniden kurulabilir).
 func set_countdown(seconds: float) -> void:
 	var first: bool = countdown < 0.0
 	countdown = seconds
 	_cd_t0 = _t
 	if first and (variant == "toast" or compact):
-		_layout() ## başlığın ilk satırında sayaca yer aç
+		_layout()
 	queue_redraw()
 
 
-## complete: altın kuyusunun YEREL merkezi (yoksa -1,-1).
 func coin_center() -> Vector2:
 	return _coin_center
 
@@ -262,7 +229,6 @@ func _layout() -> void:
 		_layout_compact()
 		return
 	_plaque = PartyPanelScript._plaque_style(14.0, 8.0)
-	## "complete" kendi penceresinin (mission_complete_window.gd) zıplama/solmasıyla gelir - burada ayrıca solmaz.
 	_slide_done = variant == "complete"
 	match variant:
 		"toast":
@@ -303,7 +269,6 @@ func _layout() -> void:
 	pivot_offset = size * 0.5
 
 
-# ------------------------------------------------------------ çizim
 func _draw() -> void:
 	if compact:
 		_draw_compact()
@@ -311,7 +276,7 @@ func _draw() -> void:
 	var slide: float = 0.0
 	if variant == "toast" and not _slide_done:
 		var k: float = clampf(_t / SLIDE_TIME, 0.0, 1.0)
-		slide = roundf(pow(1.0 - k, 3.0) * SLIDE_PX / 3.0) * 3.0 ## sağdan kayarak gelir (3 px adım)
+		slide = roundf(pow(1.0 - k, 3.0) * SLIDE_PX / 3.0) * 3.0
 	draw_set_transform(Vector2(slide, 0.0))
 	match variant:
 		"toast":
@@ -401,7 +366,6 @@ func _draw_complete() -> void:
 	_draw_fuse(16.0, size.y - 14.0, w - 32.0, KIND_COLOR["ok"])
 
 
-## complete: ödül kuyuları [doku, boyut, sayı, renk, etiket, altın mı, kuyu sol üstü], ortalı tek satır.
 func _rewards() -> Array:
 	var parts: Array = []
 	if gold > 0:
@@ -423,8 +387,6 @@ func _rewards() -> Array:
 	return parts
 
 
-# ------------------------------------------------------------ küçük levha (madde 404)
-## Yazı pikseli: m5x7 24 = 3 px, 32 (telefon) = 4 px. Simgeler aynı hücreyle çizilir (piksel yoğunluğu tek).
 func _cell() -> float:
 	return roundf(fs / 8.0)
 
@@ -435,11 +397,11 @@ func _layout_compact() -> void:
 	_pad_y = C_TRAY_PAD_Y if tray_ui else C_PAD_Y
 	_plaque = HudTrayKit.tray(_pad_x, _pad_y) if tray_ui else PartyPanelScript._plaque_style(C_PAD_X, C_PAD_Y)
 	_slide_done = false
-	for ch in get_children(): ## set_countdown yeniden yerleştirir: eski kafa satırı kalmasın
+	for ch in get_children():
 		remove_child(ch)
 		ch.free()
 	var u: float = _cell()
-	var h: float = 12.0 * u + 2.0 * _pad_y ## en uzun simge (bayrak / kum saati / kapı) 12 hücre
+	var h: float = 12.0 * u + 2.0 * _pad_y
 	var max_w: float = C_MAX_W_PHONE if fs > 24 else C_MAX_W
 	var src: String = title
 	if variant == "complete" and body != "":
@@ -452,7 +414,6 @@ func _layout_compact() -> void:
 		skulls.call("set_tier", tier, int(u))
 	_c_icon_w = 0.0 if skulls != null else _compact_icon_w(u)
 	_c_text_x = _pad_x + (_c_icon_w + C_GAP if _c_icon_w > 0.0 else 0.0)
-	## sağ ek: sayaç / kafa satırı / ödüller
 	var tail: float = 0.0
 	if countdown >= 0.0:
 		tail = 2.0 * C_GAP + _tw(tr("%d sn") % 99, fs)
@@ -512,11 +473,11 @@ func _draw_compact() -> void:
 func _compact_icon_w(u: float) -> float:
 	match kind:
 		"ach":
-			return 32.0 ## madalyon 32 px sanat, 1x
+			return 32.0
 		"merchant":
-			return 48.0 ## satıcı yüzü 2x
+			return 48.0
 		"key":
-			return 32.0 ## anahtar 32 px sanat, 1x
+			return 32.0
 	var spec: Array = _grid_spec(kind)
 	var gw: int = 0
 	for row: String in spec[0]:
@@ -534,14 +495,13 @@ func _compact_icon(c: Vector2) -> void:
 			if _merchant_tex == null:
 				_merchant_tex = AtlasTexture.new()
 				_merchant_tex.atlas = MERCHANT_SHEET
-			_merchant_tex.region = Rect2(12, 6, 24, 18) ## baş + omuz (levha yüksekliğine sığar)
+			_merchant_tex.region = Rect2(12, 6, 24, 18)
 			draw_texture_rect(_merchant_tex, Rect2(roundf(c.x - 24.0), roundf(c.y - 18.0), 48.0, 36.0), false)
 		_:
 			var spec: Array = _grid_spec(kind)
 			_grid(spec[0], c, _cell(), spec[1])
 
 
-## Uzun başlık tek satıra sığmazsa sondan kısalır ("...").
 func _fit(s: String, size_: int, width: float) -> String:
 	if _tw(s, size_) <= width:
 		return s
@@ -551,8 +511,6 @@ func _fit(s: String, size_: int, width: float) -> String:
 	return t.strip_edges() + "..."
 
 
-# ------------------------------------------------------------ simgeler
-## Piksel simge türleri: [satırlar, renkler]. "tier" (kademe / sonsuz kat) kırmızı bayrak, bilinmeyen tür "i".
 func _grid_spec(k: String) -> Array:
 	match k:
 		"ok":
@@ -578,7 +536,6 @@ func _icon(k: String, c: Vector2, big: bool) -> void:
 			_grid(spec[0], c, s, spec[1])
 		"merchant":
 			if _merchant_tex == null:
-				## idle karesinin baş-gövde kısmı (figür 48 px karenin ortasında ~14x33) - 2x
 				_merchant_tex = AtlasTexture.new()
 				_merchant_tex.atlas = MERCHANT_SHEET
 				_merchant_tex.region = Rect2(12, 6, 24, 24)
@@ -615,12 +572,10 @@ func _tex_c(t: Texture2D, c: Vector2, sz: float, mod: Color = Color.WHITE) -> vo
 	draw_texture_rect(t, Rect2(roundf(c.x - sz * 0.5), roundf(c.y - sz * 0.5), sz, sz), false, mod)
 
 
-# ------------------------------------------------------------ piksel yardımcıları
 func _r(x: float, y: float, w: float, h: float, c: Color) -> void:
 	draw_rect(Rect2(roundf(x), roundf(y), roundf(w), roundf(h)), c)
 
 
-## Köşeleri bir birim kesik çerçeve (piksel yuvarlak köşe).
 func _frame(rc: Rect2, fill: Color, border: Color, bw: float = 3.0) -> void:
 	var x := rc.position.x
 	var y := rc.position.y
@@ -634,7 +589,6 @@ func _frame(rc: Rect2, fill: Color, border: Color, bw: float = 3.0) -> void:
 	_r(x + w - bw, y + bw, bw, h - 2.0 * bw, border)
 
 
-## Kırlangıç kuyruklu kurdele ucu (3 px satırlarla). notch = çentik derinliği.
 func _pennant(rc: Rect2, fill: Color, edge: Color, notch: float, notch_left: bool) -> void:
 	var n := int(rc.size.y / 3.0)
 	for pass_ in 2:
@@ -651,7 +605,6 @@ func _pennant(rc: Rect2, fill: Color, edge: Color, notch: float, notch_left: boo
 				_r(rc.position.x + g, y, rc.size.x - ins - g, 3.0, c)
 
 
-## Kumaş kurdele: arkada çentikli iki kuyruk, önde düz şerit.
 func _ribbon(cx: float, y: float, w: float, h: float, pal: Dictionary) -> void:
 	var x: float = roundf(cx - w * 0.5)
 	var th: float = h - 12.0
@@ -666,13 +619,12 @@ func _tw(s: String, size_: int) -> float:
 	return FONT.get_string_size(s, HORIZONTAL_ALIGNMENT_LEFT, -1, size_).x
 
 
-## pos = yazı kutusunun sol üstü; en fazla 3 px aşağı-sağ gölge.
 func _txt(s: String, pos: Vector2, size_: int, c: Color, shadow: bool = true) -> void:
 	var u: float = minf(size_ / 8.0, 3.0)
 	var base := Vector2(roundf(pos.x), roundf(pos.y + FONT.get_ascent(size_)))
 	if shadow:
-		draw_string(FONT, base + Vector2(u, u), s, HORIZONTAL_ALIGNMENT_LEFT, -1, size_, Color(HT.OUTLINE, 0.9)) ## dil:yok (metin atanırken çevrildi)
-	draw_string(FONT, base, s, HORIZONTAL_ALIGNMENT_LEFT, -1, size_, c) ## dil:yok
+		draw_string(FONT, base + Vector2(u, u), s, HORIZONTAL_ALIGNMENT_LEFT, -1, size_, Color(HT.OUTLINE, 0.9))
+	draw_string(FONT, base, s, HORIZONTAL_ALIGNMENT_LEFT, -1, size_, c)
 
 
 func _txt_c(s: String, cx: float, y: float, size_: int, c: Color, shadow: bool = true) -> void:

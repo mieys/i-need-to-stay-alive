@@ -1001,5 +1001,19 @@ func test_market_screen_buy_save_ban_and_close() -> void:
 	screen2.call("_on_timer_tick", 0.0)
 	assert(closed2.size() == 1, "süre dolunca pazar kapanır")
 	screen2.free()
+	var screen3: CanvasLayer = _open_market(p)
+	var closed3: Array = []
+	screen3.closed.connect(func() -> void: closed3.append(1))
+	var space := InputEventKey.new()
+	space.keycode = KEY_SPACE
+	screen3.call("_input", space)
+	assert(closed3.is_empty(), "basışı bu ekranda görülmeyen BOŞLUK bırakışı kapatmaz")
+	space.pressed = true
+	screen3.call("_input", space)
+	assert(closed3.is_empty(), "BOŞLUK basılıyken kapanmaz")
+	space.pressed = false
+	screen3.call("_input", space)
+	assert(closed3.size() == 1, "BOŞLUK bırakılınca DEVAM ET")
+	screen3.free()
 	p.free()
 	_restore_state()

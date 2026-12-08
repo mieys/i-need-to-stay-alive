@@ -1,21 +1,6 @@
 extends Node2D
 class_name OakleyTree
 
-## Oakley R "Hayat Ağacı" (skill3 id 39, madde 266; görünüş = madde 265 prototipi C "Bereket Ağacı", ağaç + aura %30 büyük,
-## kullanıcı: "ağacın sarmaşık efekti C olsun. ağaç ve aurası %30 büyüsün... ağaç olarak da C olsun").
-## Akış (dikimden itibaren, sn): tohum (0,15) -> küçük ağaç topraktan çıkar (0,45-0,73) -> orta (0,82) -> büyük (1,1) + açılış darbesi
-## (alandaki yaratıklar itilir) -> DURATION'a kadar: gölgesindeki (2:1 elips ZONE_RX x ZONE_RY) oyunculara HEAL_INTERVAL'de bir
-## ağaçtan elma uçar, düştüğü an can + mana kalkanı; ROOT_INTERVAL'de bir kökler toprak altından en yakın ROOT_TARGETS yaratığa
-## gider, dibinden fışkırıp ROOT_DURATION sabitler (boss yavaşlar) -> DURATION: ağaç küçülerek toprağa çekilir, 3 çiçek bırakır.
-##
-## Çok oyunculu (CLAUDE.md "MP iki-yer hatası"): kaster (player.gd _skill_oakley_tree) GERÇEK kopyayı kurar - hedef seçimi, hasar,
-## sabitleme, iyileştirme, itme, çiçek SADECE orada. Diğer istemciler "oakley_tree" yayınıyla KOZMETİK kopyayı (caster = null) kurar;
-## kök dalgaları "oakley_tree_root" ile gelir (sadece yer altı izi - yaratığın dibindeki kök sarılması enemy.gd root_start
-## style ROOT_STYLE ile herkeste kurulur), elmalar her kopyada yerel kuralla (o an alandaki oyuncular) uçar.
-## Sanat: tools/gen_hayat_agaci_fx.py -> assets/fx/oakley/hayat_agaci/ (ağaçlar haritanın kendi tileseti, efektler 1 dünya px).
-## Gölge alanı (madde 704, kullanıcı seçimi prototip B "Yaprak Halkası"): shaders/oakley_agac_aura.gdshader çizer - kenarda düz alfa bantlı
-## yumuşak halka + dönen yapraklar (zemin/ön dörtgen) + açılış halkası; eski alan/ışık/halka dokuları x2,07 büyütülüyordu (kaldırıldı).
-## Elma YOK (kullanıcı: "ağaç elma fırlatmasın"): can tiki doğrudan dostun üstünde artı + pırıltı; ağacın tacında sihirli pırıltılar.
 
 const BalanceLogScript: GDScript = preload("res://scripts/balance_log.gd")
 const EnemyQueryScript := preload("res://scripts/enemy_world/enemy_query.gd")
@@ -38,60 +23,48 @@ const TEX_SPARK: Array[Texture2D] = [
 	preload("res://assets/fx/oakley/hayat_agaci/parilti_2.png"),
 	preload("res://assets/fx/oakley/hayat_agaci/parilti_3.png"),
 ]
-## Kırpılmış dokuda gövde dibi + boy (gen_hayat_agaci_fx.py çıktısı) - küçük, orta, büyük.
 const TREE_BASE: Array[Vector2] = [Vector2(15.5, 34.0), Vector2(26.5, 61.0), Vector2(30.5, 68.0)]
 const TREE_HEIGHT: Array[float] = [35.0, 62.0, 69.0]
-## Haritanın ağaç pikseli 1 dünya birimi; kullanıcı isteği "%30 büyüsün" -> 1,3 (alan da aynı oranla, bkz. ZONE_RX).
 const TREE_SCALE := 1.3
 
-## ---- zaman (sn, dikimden itibaren) ----
 const T_SEED := 0.15
 const T_SMALL := 0.45
 const RISE := 0.28
 const T_MED := 0.82
 const T_LARGE := 1.1
-## Ağacın ayakta kaldığı süre; player.gd SKILL3_TIMING[39]["duration"] bunu okur, characters.gd metni "12sn".
 const DURATION := 20.0
 const END_MED := 0.15
 const END_SMALL := 0.32
 const END_SINK := 0.3
 const LIFE := DURATION + END_SMALL + END_SINK + 0.1
-const FLOWER_DELAY := 0.4 ## DURATION'dan sonra çiçeklerin düştüğü an (küçük ağaç toprağa girerken)
+const FLOWER_DELAY := 0.4
 
-## ---- alan + etkiler (ÖNERİ değerleri, madde 266; denge değişirse characters.gd DEFS[2] skill3_desc + BALANCE_REV) ----
-## Gölge alanı = bir oyuncunun görüş genişliği (vision_fog.gd VISION_RADIUS 250 x VISION_WIDTH_SCALE 1,4 = 350), 2:1 elips.
-## Görseli shader dünya pikselinde çizer (büyütme yok) - madde 704.
 const ZONE_RX := 350.0
 const ZONE_RY := 175.0
 const HEAL_INTERVAL := 1.0
 const HEAL_FIRST := T_LARGE + 0.6
-const HEAL_AP_RATIO := 0.15 ## tik başına saldırı gücünün %15'i can
-const HEAL_MAX_HP_PERCENT := 0.01 ## + azami canın %1'i
-const SHIELD_AP_RATIO := 0.08 ## + saldırı gücünün %8'i mana kalkanı
+const HEAL_AP_RATIO := 0.15
+const HEAL_MAX_HP_PERCENT := 0.01
+const SHIELD_AP_RATIO := 0.08
 const ROOT_FIRST := 1.0
 const ROOT_INTERVAL := 1.0
 const ROOT_TARGETS := 4
-const ROOT_RANGE := 390.0 ## alanın (350) biraz ötesi
+const ROOT_RANGE := 390.0
 const ROOT_DURATION := 6.0
 const ROOT_SPEED := 330.0
 const ROOT_DAMAGE_RATIO := 0.40
-const BOSS_SLOW_PERCENT := 0.30 ## Sarmaşıklar (E) ile aynı: bosslar sabitlenmez, yavaşlar
-const ROOT_STYLE := 1 ## enemy.gd apply_root stil: 0 = E sarmaşığı (entangle), 1 = bu ağacın kökleri (fx_oakley_tree_root.gd)
+const BOSS_SLOW_PERCENT := 0.30
+const ROOT_STYLE := 1
 const OPEN_PUSH_DISTANCE := 42.0
-const OPEN_PUSH_RADIUS := 490.0 ## 2:1 ölçüde (alanın 1,4 katı)
-## Oyuncu kökü gövde ortası; ayak hizası (alan içi sayılırken) - mission_tree.gd _update_depth ile aynı ofset.
+const OPEN_PUSH_RADIUS := 490.0
 const PLAYER_FEET_OFFSET := 12.75
 const FLOWER_OFFSETS: Array[Vector2] = [Vector2(-57.0, 18.0), Vector2(60.0, 10.0), Vector2(5.0, 44.0)]
-## Bereketli Meyve evrimi (madde 348): 6 çiçek - ilk 3 yukarıdakiler, sonraki 3 ağacın etrafında biraz daha açıkta.
 const FLOWER_OFFSETS_EXTRA: Array[Vector2] = [Vector2(-92.0, 40.0), Vector2(94.0, 34.0), Vector2(-40.0, 62.0)]
 
-## ---- gölge alanı çizimi (shaders/oakley_agac_aura.gdshader) ----
 const RING_FRAMES := 6
 const RING_FPS := 14.0
-const RING_SCALE := 1.3 ## açılış halkası alanın 1,3 katına açılır (shader ring())
-## Yapraklar yer noktalarının en çok 21 px üstüne çıkar (salınım 10 + yaprak 6 + pırıltı 5) - dörtgenler bu payla kurulur.
+const RING_SCALE := 1.3
 const LEAF_TOP_PAD := 24.0
-## Yaprak atlası 8 x 18: 3 çeşit (koyu yeşil / açık yeşil / altın), 8x6 hücre, alta hizalı - shader texelFetch(x, satır + çeşit*6).
 const LEAF_ROWS: Array[String] = [
 	"...aaa..", "..accca.", ".acbbba.", "acbbba..", "abbba...", ".aaa....",
 	"........", "..dddd..", ".dffffd.", "dfeeeefd", ".deeeed.", "..dddd..",
@@ -102,30 +75,28 @@ const LEAF_PAL: Dictionary = {
 	"d": Color8(46, 96, 44), "e": Color8(150, 198, 84), "f": Color8(222, 240, 170),
 	"g": Color8(96, 70, 20), "h": Color8(222, 180, 64), "i": Color8(252, 230, 140),
 }
-## Tacın sihirli pırıltıları (kullanıcı: "biraz parıltılı sihirli görünsün"): gövde dibine göre taç elipsi (büyük ağaç, x1,3 dahil).
 const CANOPY_CENTER := Vector2(0.0, -60.0)
 const CANOPY_RADII := Vector2(30.0, 24.0)
 const TWINKLE_EVERY := 0.16
 const MOTE_EVERY := 0.35
 const BOSS_GROUP := &"bosses"
 
-var caster: Node = null ## null = kozmetik kopya
-## ---- Yetenek evrimleri (madde 348) - spawn(params) add_child'dan ÖNCE atar; boşsa eski değerler ----
-var _duration: float = DURATION ## Kadim Gövde: 16 sn (kozmetik kopya da aynı süreyi görsün diye yayınla gelir)
-var _zone_mult: float = 1.0 ## Kadim Gövde: gölge alanı x1,25 (görsel + in_zone + açılış darbesi)
-var _fruit_mult: float = 1.0 ## Bereketli Meyve: meyvenin can + kalkan miktarı x1,4
-var _flower_count: int = 3 ## Bereketli Meyve: 6
-var _revive_enabled: bool = false ## Kadim Diriliş: gölgede yere düşen dostu kaldırır
-var _revive_used: bool = false ## ... ağaç başına bir kez
+var caster: Node = null
+var _duration: float = DURATION
+var _zone_mult: float = 1.0
+var _fruit_mult: float = 1.0
+var _flower_count: int = 3
+var _revive_enabled: bool = false
+var _revive_used: bool = false
 var _t: float = 0.0
 var _tree: Sprite2D = null
 var _seed: Sprite2D = null
 var _seed_mound: Sprite2D = null
 var _seed_spark: Sprite2D = null
-var _c: Vector2 = Vector2.ZERO ## alan çiziminin merkezi = konum tam sayıya yuvarlanmış (piksel ızgarası)
-var _zone: Sprite2D = null ## zemin dörtgeni: bantlı halka + gölgeler + arka yapraklar
+var _c: Vector2 = Vector2.ZERO
+var _zone: Sprite2D = null
 var _zone_mat: ShaderMaterial = null
-var _front: Sprite2D = null ## ön yarı yaprakları (z 2)
+var _front: Sprite2D = null
 var _front_mat: ShaderMaterial = null
 var _ring: Sprite2D = null
 var _ring_mat: ShaderMaterial = null
@@ -138,11 +109,9 @@ var _opened: bool = false
 var _flowers_done: bool = false
 var _next_heal: float = HEAL_FIRST
 var _next_wave: float = ROOT_FIRST
-var _recent_roots: Dictionary = {} ## instance_id -> sabitlemenin biteceği _t (aynı yaratığa üst üste kök yollanmasın)
+var _recent_roots: Dictionary = {}
 
 
-## Kaster: spawn(sahne, nokta, kendisi); diğer istemciler: spawn(sahne, nokta) (network_manager.gd "oakley_tree").
-## params: "dur", "zone" (kaster + kozmetik kopya), "fruit", "flowers", "revive" (sadece kaster) - player.gd _skill_oakley_tree.
 static func spawn(parent: Node, at: Vector2, p_caster: Node = null, params: Dictionary = {}) -> OakleyTree:
 	var t := OakleyTree.new()
 	t.caster = p_caster
@@ -151,7 +120,6 @@ static func spawn(parent: Node, at: Vector2, p_caster: Node = null, params: Dict
 	t._fruit_mult = float(params.get("fruit", 1.0))
 	t._flower_count = int(params.get("flowers", 3))
 	t._revive_enabled = bool(params.get("revive", false)) and p_caster != null
-	## Konum add_child'dan ÖNCE: _ready alanı/ışıkları/tohumu o anki konuma kurar (sonra atanınca hepsi dünya merkezinde kalıyordu).
 	t.position = (parent as Node2D).to_local(at) if parent is Node2D else at
 	parent.add_child(t)
 	t.global_position = at
@@ -192,7 +160,6 @@ func _ready() -> void:
 	_update_visuals()
 
 
-## Zemin katmanında (haritanın hemen üstü, yaratık/oyuncuların altı) duran düğüm - EnemyAbilities.place_on_ground.
 func _ground_sprite(root: Node, tex: Texture2D, hframes: int) -> Sprite2D:
 	var s := _make_sprite(tex, hframes)
 	root.add_child(s)
@@ -201,7 +168,6 @@ func _ground_sprite(root: Node, tex: Texture2D, hframes: int) -> Sprite2D:
 	return s
 
 
-## Alan dörtgeni (madde 704): 1x1 katman dokusu dörtgen boyuna ölçeklenir, shader dünya pikselini floor(UV * size) + origin'den bulur.
 func _aura_quad(root: Node, mat: ShaderMaterial, layer: int, r: Rect2, on_ground: bool) -> Sprite2D:
 	var s := Sprite2D.new()
 	s.texture = _layer_texture(layer)
@@ -242,7 +208,6 @@ static func leaf_texture() -> Texture2D:
 	return _leaf_tex
 
 
-## Katman kimliği dörtgenin 1x1 dokusunun kırmızısında (0 zemin, 0,5 ön, 1 halka) - oakley_flower_fx.gd ile aynı desen.
 static func _layer_texture(layer: int) -> Texture2D:
 	if _layer_tex.is_empty():
 		for l in 3:
@@ -294,11 +259,10 @@ func _process(delta: float) -> void:
 	if not _flowers_done and _t >= _duration + FLOWER_DELAY:
 		_flowers_done = true
 		_drop_flowers()
-	if _t >= _duration + END_SMALL + END_SINK + 0.1: ## = LIFE (varsayılan süre için)
+	if _t >= _duration + END_SMALL + END_SINK + 0.1:
 		queue_free()
 
 
-## (boy 0/1/2 ya da -1, gömülme 0..1, gölgeli doku mu) - testler de kullanır.
 static func tree_state(t: float, dur: float = DURATION) -> Array:
 	if t < T_SMALL:
 		return [-1, 0.0, false]
@@ -334,7 +298,6 @@ static func band(a: float, n: int) -> float:
 	return clampf(roundf(a * float(n)) / float(n), 0.0, 1.0)
 
 
-## 2:1 alan içinde mi (ayak noktası).
 func in_zone(feet: Vector2) -> bool:
 	var d: Vector2 = feet - global_position
 	var rx: float = ZONE_RX * _zone_mult
@@ -355,7 +318,7 @@ func _update_visuals() -> void:
 			_tree.texture = tex
 		var base: Vector2 = TREE_BASE[size]
 		var sink_px: int = int(roundf(float(st[1]) * (TREE_HEIGHT[size] + 2.0)))
-		if sink_px > 0: ## topraktan çıkar / toprağa çekilir: zemin çizgisinin altı görünmez (ölçek değişmez, piksel bozulmaz)
+		if sink_px > 0:
 			_tree.region_enabled = true
 			_tree.region_rect = Rect2(0.0, 0.0, float(tex.get_width()), maxf(0.0, base.y + 1.0 - float(sink_px)))
 			_tree.offset = Vector2(-base.x, -base.y + float(sink_px))
@@ -367,7 +330,6 @@ func _update_visuals() -> void:
 				_spark_burst(size == 2 and _t < _duration)
 			_last_size = size
 		_tree.z_index = 2 if _player_behind(size) else 0
-	## tohum: toprak tümseği + parlayan tane, küçük ağaç çıkana kadar
 	var seed_on: bool = _t >= T_SEED and _t < T_SMALL + RISE
 	_seed_mound.visible = seed_on
 	_seed.visible = seed_on and _t < T_SMALL + 0.1
@@ -377,7 +339,6 @@ func _update_visuals() -> void:
 		_seed.global_position = global_position + Vector2(0.0, -2.0 - 2.0 * q)
 		_seed_spark.texture = TEX_SPARK[clampi(int(q * 3.0), 0, 2)]
 		_seed_spark.global_position = global_position + Vector2(0.0, -6.0 - 3.0 * q)
-	## gölge alanı: yaprak halkası (shader) - görünmezken hiç çizilmez
 	var za: float = band(zone_alpha(_t, _duration), 5)
 	_zone.visible = za > 0.0
 	_front.visible = za > 0.0
@@ -385,7 +346,6 @@ func _update_visuals() -> void:
 		for m: ShaderMaterial in [_zone_mat, _front_mat]:
 			m.set_shader_parameter("t", _t - T_LARGE)
 			m.set_shader_parameter("za", za)
-	## açılış halkası
 	if _ring != null and is_instance_valid(_ring):
 		var f: int = int((_t - T_LARGE) * RING_FPS)
 		if f >= RING_FRAMES:
@@ -395,7 +355,6 @@ func _update_visuals() -> void:
 			_ring_mat.set_shader_parameter("ring_f", float(maxi(0, f)))
 
 
-## mission_tree.gd _update_depth ile aynı kural: bir oyuncunun ayağı kökün yukarısında ve ağacın genişliğindeyse ağaç onun üstünde.
 func _player_behind(size: int) -> bool:
 	var h: float = TREE_HEIGHT[size] * TREE_SCALE
 	var half_w: float = TREE_BASE[size].x * TREE_SCALE
@@ -431,7 +390,6 @@ func _on_open() -> void:
 	_ring.visible = true
 	if is_cosmetic():
 		return
-	## Açılış darbesi: alandaki (2:1 ölçüde OPEN_PUSH_RADIUS) yaratıklar ağaçtan dışarı itilir (host'a apply_knockback_distance yolu).
 	var push_radius: float = OPEN_PUSH_RADIUS * _zone_mult
 	for e in EnemyQueryScript.candidates(get_tree(), global_position, push_radius + 1.0):
 		if not _targetable(e):
@@ -448,7 +406,6 @@ static func _targetable(e: Variant) -> bool:
 		and not (e as Node).has_meta(&"untargetable") and VisionFogScript.can_target(e)
 
 
-## Bu kopyada o an alandaki oyuncular (yerel oyuncu + kuklalar); ölü/yerde olanlar hariç.
 func _players_in_zone() -> Array[Node2D]:
 	var out: Array[Node2D] = []
 	for group_name in ["player", "remote_allies"]:
@@ -462,8 +419,6 @@ func _players_in_zone() -> Array[Node2D]:
 	return out
 
 
-## Can tiki: alandaki her dost (elma YOK, kullanıcı isteği 2026-11-15) - can/kalkan sadece gerçek kopyada, artı + pırıltı her kopyada
-## (o an alandaki oyunculara, yerel kuralla).
 func _heal_tick() -> void:
 	for target in _players_in_zone():
 		if not is_cosmetic():
@@ -484,7 +439,6 @@ func _heal_sparkle(target: Node2D) -> void:
 		sp.global_position = at + off
 
 
-## Büyük ağacın tacında sihirli pırıltılar (4 uçlu yıldız büyüyüp küçülür) + taçtan yükselen altın zerreler. Sadece görsel, her kopyada.
 func _magic_sparkles() -> void:
 	if _last_size != 2:
 		return
@@ -504,7 +458,6 @@ func _magic_sparkles() -> void:
 		mo.global_position = (crown + Vector2(randf_range(-1.0, 1.0) * CANOPY_RADII.x, randf_range(-0.3, 0.6) * CANOPY_RADII.y)).round()
 
 
-## Can + mana kalkanı (sadece gerçek kopya). Kendisi -> doğrudan; dost -> _apply_heal_to_ally (RPC ile kendi istemcisine, asist sayılır).
 func _heal_target(target: Node2D) -> void:
 	if not is_instance_valid(caster) or not is_instance_valid(target):
 		return
@@ -528,7 +481,6 @@ func _heal_target(target: Node2D) -> void:
 			caster.call("_apply_shield_heal_to_ally", target, shield, &"s:oakley_agac")
 
 
-## Kök dalgası (sadece gerçek kopya): menzildeki en yakın ROOT_TARGETS yaratık (yakın zamanda kök yollananlar hariç).
 func _root_wave() -> void:
 	for id in _recent_roots.keys():
 		if float(_recent_roots[id]) <= _t:
@@ -562,7 +514,6 @@ func _add_trail(trail: Node2D) -> void:
 	EnemyAbilitiesScript.place_on_ground(get_tree(), trail)
 
 
-## Diğer istemciler (network_manager.gd "oakley_tree_root"): aynı yer altı izleri, hedefsiz (yayın anındaki konumlara).
 static func spawn_root_visuals(parent: Node, from: Vector2, to: PackedVector2Array) -> void:
 	for i in range(to.size()):
 		var trail := RootTrail.new()
@@ -590,11 +541,9 @@ func _on_root_arrive(e: Node2D) -> void:
 		e.call("apply_root", ROOT_DURATION, ROOT_STYLE)
 
 
-## Kadim Diriliş (madde 348, sadece gerçek kopya): gölge alanında yerde yatan (is_downed) ilk dost kaldırılır, ağaç başına bir kez.
-## Oakley'nin kendisi kaldırılmaz (kendini diriltme yok). Yayın player.gd oakley_tree_revive_ally.
 func _try_revive() -> void:
 	if preload("res://scripts/pvp/game_mode.gd").is_pvp():
-		return ## 2v2 PvP: cesette diriltme yok (madde 617, plan 2.1)
+		return
 	if not is_instance_valid(caster) or not caster.has_method("oakley_tree_revive_ally"):
 		return
 	for p: Node in get_tree().get_nodes_in_group("remote_allies"):
@@ -622,8 +571,6 @@ func _drop_flowers() -> void:
 		caster.call("_spawn_oakley_flower_at", p, global_position + Vector2(0.0, -30.0))
 
 
-## ---------------------------------------------------------------- parçacıklar
-## Büyüme pırıltısı: 4 uçlu yıldız, büyüyüp küçülür (3 -> 2 -> 1), yerçekimiyle savrulur.
 class Spark extends Sprite2D:
 	var vel: Vector2 = Vector2.ZERO
 	var life: float = 0.6
@@ -646,8 +593,6 @@ class Spark extends Sprite2D:
 		modulate.a = 1.0 if q < 0.5 else OakleyTree.band(1.0 - (q - 0.5) / 0.5, 3)
 
 
-## Taç pırıltısı (mote = false): yerinde 1 -> 3 -> 1 büyüyüp sönen 4 uçlu yıldız. Zerre (mote = true): küçük artı, yavaşça yükselip
-## bantlı söner. İkisi de tam glif (tek sönük piksel yok - kullanıcı "parazit" kuralı).
 class Twinkle extends Sprite2D:
 	var mote: bool = false
 	var _age: float = 0.0
@@ -672,7 +617,6 @@ class Twinkle extends Sprite2D:
 			texture = OakleyTree.TEX_SPARK[[0, 1, 2, 1, 0][mini(4, int(q * 5.0))]]
 
 
-## Yükselip bantlı solan küçük işaret (can artısı).
 class Rising extends Sprite2D:
 	var _age: float = 0.0
 
@@ -690,8 +634,6 @@ class Rising extends Sprite2D:
 		modulate.a = 1.0 if q < 0.5 else OakleyTree.band(1.0 - (q - 0.5) / 0.5, 3)
 
 
-## Toprak altında giden kök: başta kabaran tümsek + arkasında solan 1 px çatlak izi (yer katmanı). Hedef varsa (gerçek kopya)
-## ona güdümlenir, varınca on_arrive; yoksa (kozmetik) yayındaki noktaya gider. Yol E sarmaşığı gibi hafifçe yana salınır.
 class RootTrail extends Node2D:
 	const TRAIL_LIFE := 0.9
 	const WIGGLE_AMP := 6.0

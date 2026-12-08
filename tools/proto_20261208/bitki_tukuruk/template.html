@@ -1,0 +1,233 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Bitki Zehir Tükürüğü</title>
+<meta name="claude:search" content="Oyun içi yaratık saldırısı prototipi: bataklıktaki çömlek gövdeli bir bitki canavarı durup ağzını oyuncuya açar, yerde dolan bir koniyle uyarır ve kısa bir zehir bulutu püskürtür. Piksel sanatlı, hareketli bir sahne; renk, uyarı, oyuncu davranışı ve kalabalık düğmelerle değişir, oyuncu ok tuşlarıyla da yönetilebilir. Bir aksiyon RPG düşman saldırısı taslağı.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Pixelify+Sans:wght@400;600&display=swap" rel="stylesheet">
+<style>
+/* VOICE: oyun içi tasarım taslağı, sıcak ve sade
+   IDEA: oyunun kendi ahşap HUD panosu
+   PICTURE: gerçek sprite'larla, gerçek bataklık zemininde oynayan sahne
+   COLOUR and TYPE: oyunun ahşap paleti (#5a4734, #f3e6cc), zehir yeşili vurgu; Pixelify Sans
+   LAYOUT: sahne üstte büyük, altında düğmeler ve kısa kural kartları */
+:root{color-scheme:light dark;--bg:light-dark(#2b2117,#1c150e);--wood:#5a4734;--wood2:#47382a;--ink:#f3e6cc;--dim:#c9b898;--acc:#9bd92e}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.5 "Pixelify Sans",system-ui,sans-serif;overflow-x:clip}
+.band{padding:clamp(16px,3vw,36px) max(4vw,14px);max-width:1240px;margin:0 auto}
+h1{font-size:clamp(28px,4vw,42px);line-height:1.05;margin:0 0 6px;font-weight:600;text-wrap:balance}
+.sub{color:var(--dim);margin:0 0 16px}
+.stage{position:relative;border:6px solid var(--wood);border-radius:6px;background:#3b4a26;box-shadow:0 0 0 3px #24160a}
+canvas{display:block;width:100%;height:auto;image-rendering:pixelated}
+.tag{position:absolute;left:10px;top:8px;background:#24160acc;padding:2px 10px;border-radius:4px;font-size:16px}
+.tag b{color:var(--acc);font-weight:600}
+.ctl{display:flex;flex-wrap:wrap;gap:10px 22px;margin:14px 0 4px;align-items:center}
+.grp{display:flex;gap:6px;align-items:center;flex-wrap:wrap}
+.grp span{color:var(--dim);font-size:15px;margin-right:2px}
+button{font:inherit;font-size:16px;min-height:44px;min-width:44px;padding:0 14px;border-radius:5px;border:2px solid #24160a;background:var(--wood2);color:var(--ink);cursor:pointer}
+button[aria-pressed=true]{background:var(--acc);color:#1a240c}
+button:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+.hint{color:var(--dim);font-size:15px;margin:6px 0 0}
+.rules{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));gap:14px;margin-top:16px}
+.card{background:var(--wood);border:3px solid #24160a;border-radius:6px;padding:12px 16px}
+.card h2{font-size:20px;margin:0 0 6px;color:var(--acc);font-weight:600}
+.card ul,.card ol{margin:0;padding-left:20px}.card li{margin:2px 0}
+.note{color:var(--dim);font-size:14px;margin-top:12px}
+</style>
+</head>
+<body>
+<div class="band">
+<h1>Bataklık bitkisi: Zehir Tükürüğü</h1>
+<p class="sub">Durur, ağzını sana açar, yerde koniyle uyarır ve kısa bir zehir bulutu püskürtür. Yana bir adım atarsan kaçarsın.</p>
+<div class="stage"><canvas id="cv" width="800" height="450"></canvas><div class="tag" id="tag"></div></div>
+<div class="ctl">
+ <div class="grp"><span>Saldırı</span><button data-k="mode" data-v="cur" aria-pressed="false">Şimdiki hali</button><button data-k="mode" data-v="spit" aria-pressed="true">Zehir Tükürüğü</button></div>
+ <div class="grp"><span>Renk</span><button data-k="pal" data-v="a" aria-pressed="true">A Zehir yeşili</button><button data-k="pal" data-v="b" aria-pressed="false">B Kendi mavisi</button><button data-k="pal" data-v="c" aria-pressed="false">C Polen sarısı</button></div>
+ <div class="grp"><span>Yerde uyarı</span><button data-k="mark" data-v="1" aria-pressed="true">Var</button><button data-k="mark" data-v="0" aria-pressed="false">Yok</button></div>
+ <div class="grp"><span>Oyuncu</span><button data-k="beh" data-v="sira" aria-pressed="true">Sırayla</button><button data-k="beh" data-v="kacar" aria-pressed="false">Hep kaçar</button><button data-k="beh" data-v="durur" aria-pressed="false">Hep durur</button></div>
+ <div class="grp"><span>Bitki</span><button data-k="crowd" data-v="0" aria-pressed="true">Tek</button><button data-k="crowd" data-v="1" aria-pressed="false">Kalabalık</button></div>
+</div>
+<p class="hint">Ok tuşları ya da WASD ile oyuncuyu kendin yönet; "Oyuncu" düğmeleri otomatiğe döndürür. "Sırayla"da bir saldırıda durur, birinde kaçar.</p>
+<div class="rules">
+ <div class="card"><h2>Nasıl savaşır</h2><ol>
+  <li>Yaklaşır, yaklaşık 60 birim kala durur ve kök salar.</li>
+  <li>0,6 sn hazırlık: ağzını sana açar, gövdesi renklenir, sonda yanıp söner; yerde koni dolar.</li>
+  <li>Yön hazırlığın başında kilitlenir.</li>
+  <li>Püskürtür: kısa bir bulut, yerde iz kalmaz.</li>
+  <li>İsabet: 27 hasar + 4 sn zehir (oyunun mevcut zehri).</li>
+  <li>2,5 sn toparlanır: kıpırdamaz, saldırmaz.</li></ol></div>
+ <div class="card"><h2>Karşı hamle</h2><ul>
+  <li>Hazırlık başlayınca yana bir adım yeter.</li>
+  <li>Yanına ya da arkasına geçene bir şey yapamaz.</li>
+  <li>Toparlanırken savunmasız: vurma zamanı.</li>
+  <li>"Şimdiki hali" ile karşılaştır: orada vuruş fark edilmiyor.</li></ul></div>
+ <div class="card"><h2>Seçilecekler</h2><ul>
+  <li>Bulut rengi: A, B ya da C.</li>
+  <li>Yerdeki koni kalsın mı, yalnız gövde uyarısı mı?</li>
+  <li>Sayılar örnek: 0,6 sn hazırlık, 96 birim menzil, 52° koni, 2,5 sn toparlanma.</li></ul></div>
+</div>
+<p class="note">Bitki (Bitki Yaratığı 2), Oakley ve zehir kabarcıkları oyunun kendi sprite'ları; zemin Sisli Bataklık'tan gerçek oyun görüntüsü. Hepsi oyun ölçeğinde (1 dünya birimi = 2 ekran pikseli). Koni ve bulut bu sayfada çizildi, efekt pikseli oyundaki gibi 1,21 birim.</p>
+</div>
+<script>
+(()=>{'use strict';
+const A=__ASSETS__;
+const cv=document.getElementById('cv'),cx=cv.getContext('2d');
+const S=2,WW=400,WH=225,KP=1.40625*0.8075,KO=2.2368375*0.8075*0.5,T=1.212,FS=S*T;
+const GW=Math.ceil(WW/T)+1,GH=Math.ceil(WH/T)+1;
+function layer(){const c=document.createElement('canvas');c.width=GW;c.height=GH;const x=c.getContext('2d');return{c,x,d:x.createImageData(GW,GH)}}
+const GL=layer(),AL=layer();
+const tmp=document.createElement('canvas');tmp.width=64;tmp.height=64;const tcx=tmp.getContext('2d');
+const PAL={a:[[46,117,58],[78,177,52],[155,217,46],[233,249,147]],b:[[57,84,128],[86,139,181],[104,173,214],[196,236,250]],c:[[194,114,54],[220,147,52],[238,181,63],[251,231,161]]};
+const POIS=[155,217,46];
+const MOUTH=[[32,33],[31,27],[27,29],[36,29]];
+const OROW=[0,3,1,2];
+const C={stop:62,range:96,ha:26*Math.PI/180,wind:0.6,fire:0.36,rec:2.5,pspd:40.5,ospd:82,hit:27,tick:5,ticks:4};
+const st={mode:'spit',pal:'a',mark:1,beh:'sira',crowd:0,manual:false,alt:0};
+const keys={},img={};
+let plants=[],clouds=[],drops=[],floats=[];
+const pl={x:200,y:135,face:0,moving:false,fr:0,tx:200,ty:135,idle:1,hurt:0,left:0,ptick:0,pt:0};
+const tag=document.getElementById('tag');
+const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
+const rowOf=(dx,dy)=>Math.abs(dx)>=Math.abs(dy)?(dx<0?2:3):(dy<0?1:0);
+
+function reset(){
+ plants=[];clouds=[];drops=[];floats=[];st.alt=0;
+ Object.assign(pl,{x:200,y:135,tx:200,ty:135,idle:1,hurt:0,left:0});
+ const n=st.crowd?5:1;
+ for(let i=0;i<n;i++){const a=n===1?-0.35:i/n*Math.PI*2+0.4;
+  plants.push({x:clamp(pl.x+Math.cos(a)*165,18,WW-18),y:clamp(pl.y+Math.sin(a)*95,28,WH-6),s:'walk',t:0,row:2,fr:Math.random()*6,ax:-1,ay:0,dodge:false,side:1,hitDone:false,cd:i*0.8,moving:true})}
+}
+function inCone(p,x,y,m){const Ax=p.x+p.ax*6,Ay=p.y+p.ay*6,dx=x-Ax,dy=y-Ay,d=Math.hypot(dx,dy);if(d<1)return true;if(d>C.range+m)return false;
+ return Math.acos(clamp((dx*p.ax+dy*p.ay)/d,-1,1))<=C.ha+Math.atan(m/d)}
+function threat(){for(const p of plants)if(p.s==='wind'&&p.dodge&&p.t>=0.12&&inCone(p,pl.x,pl.y,14))return p;return null}
+function mouth(p){const m=MOUTH[p.row];return{x:p.x+(m[0]-32)*KP+p.ax*4*KP,y:p.y+(m[1]-47)*KP+p.ay*2*KP}}
+function num(x,y,txt,k){floats.push({x:x+(Math.random()*8-4),y,txt,k,t:0})}
+
+function enter(p,s){p.s=s;p.t=0;
+ if(s==='wind'){const dx=pl.x-p.x,dy=pl.y-p.y,d=Math.hypot(dx,dy)||1;p.ax=dx/d;p.ay=dy/d;p.row=rowOf(dx,dy);
+  p.dodge=st.beh==='kacar'||(st.beh==='sira'&&(st.alt++%2===1));
+  p.side=Math.sign(-p.ay*(200-pl.x)+p.ax*(130-pl.y))||1}
+ if(s==='fire'){p.hitDone=false;spawnCloud(p)}}
+function resolve(p){
+ if(inCone(p,pl.x,pl.y,7)){pl.hurt=0.3;pl.left=C.ticks;pl.ptick=1;pl.pt=0;num(pl.x,pl.y-38,String(C.hit),'w')}
+ else if(Math.hypot(pl.x-p.x,pl.y-p.y)<C.range+50)num(pl.x,pl.y-38,'kaçtı','k')}
+function spawnCloud(p){const m=mouth(p),N=13,puffs=[];
+ for(let i=0;i<N;i++){const f=i/(N-1),a=(Math.random()*2-1)*C.ha*0.78,ca=Math.cos(a),sa=Math.sin(a),dx=p.ax*ca-p.ay*sa,dy=p.ax*sa+p.ay*ca,d=12+f*(C.range-18)+Math.random()*6;
+  puffs.push({ex:p.x+p.ax*6+dx*d,ey:p.y+p.ay*6+dy*d-6,r:5+f*7+Math.random()*2,dl:f*0.09})}
+ clouds.push({mx:m.x,my:m.y,puffs,t:0,pal:st.pal});
+ for(let i=0;i<8;i++){const a=(Math.random()*2-1)*C.ha,sp=150+Math.random()*90,ca=Math.cos(a),sa=Math.sin(a);
+  drops.push({x:m.x,y:m.y,vx:(p.ax*ca-p.ay*sa)*sp,vy:(p.ax*sa+p.ay*ca)*sp,t:0,pal:st.pal})}}
+function updCur(p,dt,gx,gy,d){
+ if(p.s==='catk'){if(!p.hitDone&&p.t>=0.4){p.hitDone=true;if(d<32){pl.hurt=0.3;num(pl.x,pl.y-38,String(C.hit),'w')}}if(p.t>=0.7){p.s='walk';p.t=0;p.cd=0.3}return}
+ if(p.s!=='walk'){p.s='walk';p.t=0}
+ p.row=rowOf(gx,gy);
+ if(d>24){p.x+=gx/d*C.pspd*dt;p.y+=gy/d*C.pspd*dt;p.moving=true;p.fr+=dt*8.6}
+ else{p.moving=false;p.fr+=dt*6;if(p.cd<=0){p.s='catk';p.t=0;p.hitDone=false}}}
+
+function update(dt){
+ let vx=0,vy=0,th=null;
+ if(st.manual){vx=(keys.r?1:0)-(keys.l?1:0);vy=(keys.d?1:0)-(keys.u?1:0);const L=Math.hypot(vx,vy);if(L){vx*=C.ospd/L;vy*=C.ospd/L}}
+ else if(st.mode==='spit'&&(th=threat())){vx=-th.ay*th.side*C.ospd;vy=th.ax*th.side*C.ospd}
+ else{pl.idle-=dt;if(pl.idle<=0){const dx=pl.tx-pl.x,dy=pl.ty-pl.y,L=Math.hypot(dx,dy);
+  if(L<3){pl.idle=1.8+Math.random()*1.6;pl.tx=120+Math.random()*160;pl.ty=80+Math.random()*90}else{vx=dx/L*45;vy=dy/L*45}}}
+ const ox=pl.x,oy=pl.y;
+ pl.x=clamp(pl.x+vx*dt,16,WW-16);pl.y=clamp(pl.y+vy*dt,38,WH-8);
+ if(th&&Math.hypot(pl.x-ox,pl.y-oy)<C.ospd*dt*0.5)th.side*=-1;
+ pl.moving=!!(vx||vy);if(pl.moving)pl.face=rowOf(vx,vy);pl.fr+=dt*(pl.moving?10:5);
+ pl.hurt=Math.max(0,pl.hurt-dt);
+ if(pl.left>0){pl.pt+=dt;pl.ptick-=dt;if(pl.ptick<=0){pl.ptick+=1;pl.left--;num(pl.x,pl.y-38,String(C.tick),'p')}}
+ for(const p of plants){p.t+=dt;p.cd=Math.max(0,p.cd-dt);
+  const gx=pl.x-p.x,gy=pl.y-p.y,d=Math.hypot(gx,gy)||1;
+  if(st.mode==='cur'){updCur(p,dt,gx,gy,d);continue}
+  if(p.s==='walk'){
+   if(d>C.stop){p.x+=gx/d*C.pspd*dt;p.y+=gy/d*C.pspd*dt;p.moving=true;p.fr+=dt*8.6}
+   else{p.moving=false;p.fr+=dt*6;if(p.cd<=0)enter(p,'wind')}
+   if(p.s==='walk')p.row=rowOf(gx,gy)}
+  else if(p.s==='wind'){if(p.t>=C.wind)enter(p,'fire')}
+  else if(p.s==='fire'){if(!p.hitDone&&p.t>=0.1){p.hitDone=true;resolve(p)}if(p.t>=C.fire)enter(p,'rec')}
+  else if(p.s==='rec'){p.fr+=dt*4;if(p.t>=C.rec){p.s='walk';p.t=0}}}
+ for(let i=0;i<plants.length;i++)for(let j=i+1;j<plants.length;j++){const a=plants[i],b=plants[j],dx=b.x-a.x,dy=b.y-a.y,d=Math.hypot(dx,dy);
+  if(d<26&&d>0.01){const k=(26-d)/2/d;if(a.s==='walk'){a.x-=dx*k;a.y-=dy*k}if(b.s==='walk'){b.x+=dx*k;b.y+=dy*k}}}
+ for(const c of clouds)c.t+=dt;clouds=clouds.filter(c=>c.t<1);
+ for(const q of drops){q.t+=dt;q.x+=q.vx*dt;q.y+=q.vy*dt;const f=Math.pow(0.02,dt);q.vx*=f;q.vy*=f}drops=drops.filter(q=>q.t<0.32);
+ for(const f of floats)f.t+=dt;floats=floats.filter(f=>f.t<0.9);
+ setTag()}
+
+function px(L,x,y,c,a){if(x<0||y<0||x>=GW||y>=GH||a<=0)return;const D=L.d.data,i=(y*GW+x)*4,ea=D[i+3]/255,na=a+ea*(1-a);
+ for(let k=0;k<3;k++)D[i+k]=(c[k]*a+D[i+k]*ea*(1-a))/na;D[i+3]=na*255}
+function drawTele(p){const P=PAL[st.pal],Ax=(p.x+p.ax*6)/T,Ay=(p.y+p.ay*6)/T,R=C.range/T,prog=clamp(p.t/C.wind,0,1),a0=Math.atan2(p.ay,p.ax),f=R*prog;
+ const ins=(x,y)=>{const dx=x-Ax,dy=y-Ay,d=Math.hypot(dx,dy);if(d>R)return false;if(d<0.5)return true;let da=Math.atan2(dy,dx)-a0;da=Math.atan2(Math.sin(da),Math.cos(da));return Math.abs(da)<=C.ha};
+ const blink=C.wind-p.t<0.2?(Math.floor(p.t*18)%2?1:0.35):0.55+0.15*Math.sin(p.t*14);
+ for(let y=Math.floor(Ay-R-1);y<=Math.ceil(Ay+R+1);y++)for(let x=Math.floor(Ax-R-1);x<=Math.ceil(Ax+R+1);x++){const X=x+.5,Y=y+.5;if(!ins(X,Y))continue;
+  const edge=!ins(X+1,Y)||!ins(X-1,Y)||!ins(X,Y+1)||!ins(X,Y-1),d=Math.hypot(X-Ax,Y-Ay);
+  if(edge)px(GL,x,y,P[3],0.55*blink+0.2);else if(Math.abs(d-f)<0.9)px(GL,x,y,P[3],0.6);else if(d<f)px(GL,x,y,P[2],0.2)}}
+function drawCloud(c){const P=PAL[c.pal],cs=[];
+ for(const q of c.puffs){if(c.t<q.dl)continue;let s=clamp((c.t-q.dl)/0.24,0,1);s=1-(1-s)**3;
+  const rr=q.r*(0.3+0.7*s)*clamp(1-(c.t-0.42-q.dl)/0.4,0,1);if(rr<0.7)continue;cs.push([(c.mx+(q.ex-c.mx)*s)/T,(c.my+(q.ey-c.my)*s)/T,rr])}
+ if(!cs.length)return;
+ let x0=1e9,x1=-1e9,y0=1e9,y1=-1e9;for(const k of cs){x0=Math.min(x0,k[0]-k[2]);x1=Math.max(x1,k[0]+k[2]);y0=Math.min(y0,k[1]-k[2]);y1=Math.max(y1,k[1]+k[2])}
+ const ins=(x,y)=>{for(const k of cs){const dx=x-k[0],dy=y-k[1];if(dx*dx+dy*dy<=k[2]*k[2])return true}return false};
+ for(let y=Math.floor(y0);y<=Math.ceil(y1);y++)for(let x=Math.floor(x0);x<=Math.ceil(x1);x++){const X=x+.5,Y=y+.5;if(!ins(X,Y))continue;
+  px(AL,x,y,P[!ins(X,Y-1)?3:!ins(X,Y-2.5)?2:!ins(X,Y+2.5)?0:1],0.74)}}
+function drawGlow(p){if(p.row===1)return;const m=mouth(p),P=PAL[st.pal],prog=clamp(p.t/C.wind,0,1),r=1+2.6*prog+0.5*Math.sin(p.t*30),X=m.x/T,Y=m.y/T;
+ for(let y=Math.floor(Y-r-1);y<=Math.ceil(Y+r+1);y++)for(let x=Math.floor(X-r-1);x<=Math.ceil(X+r+1);x++){const d=Math.hypot(x+.5-X,y+.5-Y);
+  if(d<=r)px(AL,x,y,d<r*0.5?P[3]:P[2],d<r*0.5?0.95:0.75)}}
+function blit(im,cell,col,row,wx,wy,k,tc,ta){const dx=Math.round(wx*S),dy=Math.round(wy*S),ds=Math.round(cell*k*S);
+ if(!tc){cx.drawImage(im,col*cell,row*cell,cell,cell,dx,dy,ds,ds);return}
+ tcx.globalCompositeOperation='source-over';tcx.clearRect(0,0,64,64);tcx.drawImage(im,col*cell,row*cell,cell,cell,0,0,cell,cell);
+ tcx.globalCompositeOperation='source-atop';tcx.fillStyle='rgba('+tc[0]+','+tc[1]+','+tc[2]+','+ta+')';tcx.fillRect(0,0,cell,cell);
+ cx.drawImage(tmp,0,0,cell,cell,dx,dy,ds,ds)}
+function drawPlant(p){let im=img.walk,col=Math.floor(p.fr)%6,tint=0;
+ if(p.s==='catk'){im=img.atk;col=Math.min(6,Math.floor(p.t*10))}
+ else if(p.s==='wind'){im=img.atk;col=Math.min(3,Math.floor(p.t/0.15));tint=C.wind-p.t<0.18?(Math.floor(p.t*18)%2?0.55:0.15):0.1+0.3*clamp(p.t/C.wind,0,1)}
+ else if(p.s==='fire'){im=img.atk;col=4+Math.min(2,Math.floor(p.t/0.12))}
+ else if(p.s==='rec'||!p.moving){im=img.idle;col=Math.floor(p.fr)%4}
+ blit(im,64,col,p.row,p.x-32*KP,p.y-47*KP,KP,tint?PAL[st.pal][2]:null,tint)}
+function drawPl(){cx.fillStyle='rgba(0,0,0,.28)';cx.beginPath();cx.ellipse(pl.x*S,(pl.y-1)*S,9*S,3*S,0,0,7);cx.fill();
+ let im=img.oidle,col=Math.floor(pl.fr)%4;
+ if(pl.hurt>0){im=img.ohurt;col=Math.floor(pl.hurt*10)%2}else if(pl.moving){im=img.owalk;col=Math.floor(pl.fr)%6}
+ blit(im,48,col,OROW[pl.face],pl.x-24*KO,pl.y-41*KO,KO,pl.left>0?POIS:null,0.12+0.08*Math.sin(pl.pt*8))}
+function drawFloat(f){const a=clamp(1-(f.t-0.5)/0.4,0,1),X=Math.round(f.x*S),Y=Math.round(f.y*S-f.t*26);
+ cx.font=f.k==='k'?'32px PixTxt':'18px PixNum';cx.textAlign='center';cx.globalAlpha=a;cx.fillStyle='#1a1410';
+ for(const o of [[-2,0],[2,0],[0,-2],[0,2],[-2,-2],[2,2],[-2,2],[2,-2]])cx.fillText(f.txt,X+o[0],Y+o[1]);
+ cx.fillStyle=f.k==='p'?'#9bd92e':f.k==='k'?'#f3e6cc':'#ffffff';cx.fillText(f.txt,X,Y);cx.globalAlpha=1}
+function draw(){cx.imageSmoothingEnabled=false;
+ cx.drawImage(img.bg,0,0,WW*S,WH*S);
+ GL.d.data.fill(0);AL.d.data.fill(0);
+ if(st.mode==='spit'&&st.mark)for(const p of plants)if(p.s==='wind')drawTele(p);
+ GL.x.putImageData(GL.d,0,0);cx.drawImage(GL.c,0,0,GW*FS,GH*FS);
+ const list=plants.map(p=>({y:p.y,f:()=>drawPlant(p)}));list.push({y:pl.y,f:drawPl});list.sort((a,b)=>a.y-b.y);for(const o of list)o.f();
+ for(const p of plants)if(p.s==='wind')drawGlow(p);
+ for(const c of clouds)drawCloud(c);
+ for(const q of drops){const P=PAL[q.pal],x=Math.floor(q.x/T),y=Math.floor(q.y/T),a=1-q.t/0.32;px(AL,x,y,P[3],a);px(AL,x+1,y,P[2],a);px(AL,x,y+1,P[2],a)}
+ AL.x.putImageData(AL.d,0,0);cx.drawImage(AL.c,0,0,GW*FS,GH*FS);
+ if(pl.left>0){const f=Math.floor(pl.pt*12)%24;cx.drawImage(img.pois,(f%5)*48,Math.floor(f/5)*48,48,48,Math.round((pl.x-24)*S),Math.round((pl.y-40)*S),96,96)}
+ for(const f of floats)drawFloat(f)}
+let lastTag='';
+function setTag(){const p=plants[0];if(!p)return;let s;
+ if(st.mode==='cur')s=p.s==='catk'?'<b>Şimdiki hali</b>: kafa atıyor, vuruş fark edilmiyor':'<b>Şimdiki hali</b>: yürüyüp yanına geliyor';
+ else s=({walk:p.moving?'Yaklaşıyor':'Kök saldı',wind:'<b>Hazırlanıyor</b>: ağzı sana dönük, yana kaç!',fire:'<b>Püskürttü</b>',rec:'Toparlanıyor: 2,5 sn savunmasız'})[p.s]||'';
+ if(st.crowd)s+=' · 5 bitki';if(st.manual)s+=' · sen oynuyorsun';if(s!==lastTag){tag.innerHTML=s;lastTag=s}}
+
+document.querySelectorAll('[data-k]').forEach(b=>b.addEventListener('click',()=>{const k=b.dataset.k,v=b.dataset.v;st[k]=(k==='mark'||k==='crowd')?+v:v;
+ document.querySelectorAll('[data-k="'+k+'"]').forEach(o=>o.setAttribute('aria-pressed',o===b?'true':'false'));
+ paused=false;if(k==='beh')st.manual=false;if(k==='mode'||k==='crowd')reset()}));
+const KM={ArrowLeft:'l',ArrowRight:'r',ArrowUp:'u',ArrowDown:'d',a:'l',d:'r',w:'u',s:'d',A:'l',D:'r',W:'u',S:'d'};
+addEventListener('keydown',e=>{const k=KM[e.key];if(!k)return;keys[k]=true;st.manual=true;paused=false;e.preventDefault()});
+addEventListener('keyup',e=>{const k=KM[e.key];if(k)keys[k]=false});
+let last=0;
+let paused=false;
+function loop(){const now=performance.now(),dt=clamp((now-last)/1000,0,0.05);last=now;try{if(!paused)update(dt);draw()}catch(e){console.error(e)}requestAnimationFrame(loop)}
+function start(){reset();last=performance.now();requestAnimationFrame(loop)}
+window.adimla=(sn,kosul)=>{paused=true;for(let i=0;i<sn*60;i++){update(1/60);if(kosul&&kosul(plants[0]))break}draw();return plants[0]&&plants[0].s};
+window.devam=()=>{paused=false};
+const names=['atk','walk','idle','owalk','oidle','ohurt','pois','bg'];
+Promise.all([...names.map(n=>new Promise(r=>{const i=new Image();i.onload=r;i.onerror=r;i.src=A[n];img[n]=i})),
+ ...[['PixNum',A.fnum],['PixTxt',A.ftxt]].map(([n,u])=>new FontFace(n,'url('+u+')').load().then(f=>document.fonts.add(f)).catch(()=>{}))]).then(start);
+})();
+</script>
+</body>
+</html>

@@ -74,7 +74,7 @@ func test_only_swamp_profile_has_hazards() -> void:
 	var keep: String = GameManager.selected_map
 	for id: String in MapProfiles.PROFILES:
 		GameManager.selected_map = id
-		assert(MapProfiles.swamp_hazards() == (id == "bataklik"), "bataklık tehlikeleri yalnız Kara Bataklık'ta: " + id)
+		assert(MapProfiles.swamp_hazards() == (id in ["bataklik", "bataklik_ada"]), "bataklık tehlikeleri yalnız bataklık haritalarında: " + id)
 	GameManager.selected_map = keep
 
 

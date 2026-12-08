@@ -1,9 +1,5 @@
 extends Node2D
 
-## Assasin Çocuk ULTİ (Gölge Hücumu) tek seferlik sayfa efekti: hedefteki kesik (ult_cut) ya da cast/dönüş gölge patlaması
-## (ult_blink). Kurulum ve ağ kopyası scripts/assasin_ult_fx.gd'de - burası sadece oynatıcı. Sayfalar +x'e (hamle yönüne)
-## bakar: çağıran rotation'ı hamle açısı yapar, `flip` kesiği aynalar (iki ekranda AYNI değer gider).
-## Gece ışığı: night_glow_catalog.gd BY_SCRIPT (bu betiğin yolu).
 
 const TEXEL := 1.212
 const SAFETY_LIFETIME := 1.0

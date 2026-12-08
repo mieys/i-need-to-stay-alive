@@ -1,9 +1,5 @@
 extends Node2D
 
-## ZEHİRLİ GONCA "DİKEN HALKASI" (madde 682; dünya efekti "gonca_ring", gonca_boss.gd _begin_ring). Bossun çevresinde `radius`lık halka:
-## data.warn sn UYARI (soluk dolu disk + dolan iç halka + kenar), sonra PATLAMA: yetkili örnek halkanın içindeki her oyuncuya BİR kez `damage`
-## ("gonca_ring": hasar + zehir, player.gd), genişleyen pembe halka + diken uçları. İstemci kopyası yalnız çizer.
-## Görünüş oyunun FX dili: dolu kütleler, koyu arka kenar, saydamlık 4 basamaklı bantlarda (dither yok).
 
 const AbilitiesScript := preload("res://scripts/enemy_abilities.gd")
 const C_OUT := Color(0.22, 0.09, 0.20)
@@ -38,7 +34,7 @@ static func band(a: float) -> float:
 func _physics_process(delta: float) -> void:
 	_t += delta
 	if source != null and is_instance_valid(source):
-		global_position = source.global_position ## halka bossa bağlı (göç sırasında atılmaz ama yine de)
+		global_position = source.global_position
 	if not _done and _t >= _warn:
 		_done = true
 		if authoritative:
@@ -62,7 +58,6 @@ func _ellipse(r: float, squash: float = 0.62) -> PackedVector2Array:
 func _draw() -> void:
 	if _t < _warn:
 		var k: float = _t / _warn
-		## Yeşil zeminde gri okunmasın diye (oyun içi yakalama) gövde orta pembe, kenar koyu + açık pembe çift çizgi.
 		draw_colored_polygon(_ellipse(_r), Color(C_MID, 0.12 + 0.10 * band(k)))
 		var fill: PackedVector2Array = _ellipse(_r * band(k))
 		if fill.size() >= 3 and _r * k > 4.0:
@@ -81,7 +76,6 @@ func _draw() -> void:
 	draw_polyline(ring, Color(C_OUT, 0.6 * a), 9.0)
 	draw_polyline(ring, Color(C_MID, 0.9 * a), 6.0)
 	draw_polyline(ring, Color(C_LIGHT, 0.9 * a), 2.0)
-	## diken uçları: halkadan dışa sivri üçgenler
 	for i in SPIKES:
 		var ang: float = TAU * float(i) / float(SPIKES)
 		var dir := Vector2(cos(ang), sin(ang) * 0.62)

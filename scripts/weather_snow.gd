@@ -1,13 +1,8 @@
 extends Node2D
 
-## KAR YAĞIŞI (Ayaz Dağı, 2026-11-12; kullanıcı: "güzel kış-dağ temalı cozy bir harita ... shaderlara da özen göster"). atmosphere.gd'nin "Rain"
-## düğümü kar haritasında (map_profiles "kar_yagisi") bu betikle kurulur: weather_rain.gd ile AYNI arayüz (set_intensity(şiddet, eğim
-## işareti, fırtına)), yağmurun yerine. Çizim tamamen shaders/weather_snow.gdshader'da: görünüm alanını kaplayan tek dikdörtgen, taneler dünya
-## pikselinde (durum / CPU döngüsü yok). Yağmurlu hava = kar yağışı; açık / rüzgârlı havada yalnız dışarıdayken çok seyrek serpinti
-## (SERPINTI) - kışın havada hep birkaç tane süzülsün. Rüzgârlı havada eğim biraz artar.
 
 const SnowShader := preload("res://shaders/weather_snow.gdshader")
-const SERPINTI := 0.09 ## açık havada (dışarıda) şiddet tabanı
+const SERPINTI := 0.09
 const RUZGAR := 0.22
 const FIRTINA_RUZGAR := 0.6
 const VIEW_MARGIN := 48.0
@@ -21,7 +16,7 @@ var _size := Vector2.ZERO
 
 
 func _ready() -> void:
-	z_index = 100 ## yağmur gibi: dünyadaki her şeyin üstünde - HUD ayrı CanvasLayer, etkilenmez
+	z_index = 100
 	texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 	_mat = ShaderMaterial.new()
 	_mat.shader = SnowShader
@@ -34,7 +29,6 @@ func set_intensity(value: float, p_slant_sign: float, p_storm: float = 0.0) -> v
 	storm = clampf(p_storm, 0.0, 1.0)
 
 
-## atmosphere.gd her karede verir: iç mekânda (ev / bina) serpinti de yok.
 func set_outdoor(k: float) -> void:
 	outdoor = clampf(k, 0.0, 1.0)
 

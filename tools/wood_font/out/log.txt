@@ -1,0 +1,17 @@
+Godot Engine v4.7.2.stable.official.ed1daf0bf - https://godotengine.org
+Vulkan 1.4.351 - Forward+ - Using Device #0: NVIDIA - NVIDIA GeForce RTX 5060
+
+WF kaydedildi ana_menu.png
+WF kaydedildi ruh_magaza.png
+WF kaydedildi oda.png
+WF kaydedildi kahraman.png
+ERROR: Parameter "s_connectInterface" is null.
+   at: godot::IEOS::connect_interface_create_device_id (src\connect_interface.cpp:191)
+   GDScript backtrace (most recent call first):
+       [0] create_device_id (res://addons/epic-online-services-godot/eos.gd:341)
+       [1] login_anonymous_async (res://addons/epic-online-services-godot/heos/hauth.gd:324)
+       [2] release (res://addons/epic-online-services-godot/eos.gd:862)
+       [3] _exit_tree (res://scripts/net/eos_online.gd:200)
+WARNING: A Thread object is being destroyed without its completion having been realized.
+Please call wait_to_finish() on it to ensure correct cleanup.
+   at: ~Thread (core/os/thread.cpp:116)

@@ -1,21 +1,16 @@
 extends Node
 
-## YERALTI CANAVARI sesleri (Kademe 5 bossu, bkz. underground_boss.gd / worm_limb.gd): yeraltı gümbürtüsü, hırıltı, uzuv çıkışı / parçalanması / tükürüğü / savurma uyarısı.
-## "korkutucu sesler yeraltından gelecek" - rumble_*/growl_* tools/gen_underground_sounds.py ile (numpy) sentezlendi; "ambient" projedeki Horror paketinin
-## "Gore And Larvae Loop" kaydı (larva/kemirme dokusu, düşük sesle). HEPSİ HER istemcide yerel çalar (olay zaten broadcast_enemy_vfx ile herkese geliyor, ayrı ses RPC'si yok).
-## Konumlu sesler (uzvun yanında) AudioStreamPlayer2D, konumsuzlar (gümbürtü/hırıltı/ambiyans - yer altından, her yerden) AudioStreamPlayer. Başsız çalışmada sessiz.
-## Kullanım: UndergroundSound.play(get_tree(), &"emerge", global_position)   ya da   play(get_tree(), &"rumble_1")
 
 const DIR := "res://assets/audio/underground/"
 const PACK_DIR := "res://Sound FX Starter Pack Vol. 1/Horror/"
 
-## anahtar -> [dosya, ses (dB), aynı anahtarın tekrar çalabilmesi için en az bekleme (sn), konumlu mu]
 const SOUNDS := {
 	&"rumble_1": [DIR + "rumble_1.wav", -7.0, 1.5, false],
 	&"rumble_2": [DIR + "rumble_2.wav", -7.0, 1.5, false],
 	&"rumble_3": [DIR + "rumble_3.wav", -7.0, 1.5, false],
 	&"growl_1": [DIR + "growl_1.wav", -9.0, 2.0, false],
 	&"growl_2": [DIR + "growl_2.wav", -9.0, 2.0, false],
+	&"growl_3": [DIR + "growl_3.wav", -8.0, 3.0, false],
 	&"ambient": [PACK_DIR + "Gore And Larvae Loop.wav", -17.0, 8.0, false],
 	&"emerge": [DIR + "emerge.wav", -9.0, 0.12, true],
 	&"burst": [DIR + "burst.wav", -8.0, 0.1, true],
@@ -27,7 +22,7 @@ const MAX_DISTANCE := 1100.0
 
 static var _instance: Node = null
 static var _streams: Dictionary = {}
-static var _last_play: Dictionary = {} ## anahtar -> Time.get_ticks_msec()
+static var _last_play: Dictionary = {}
 
 var _voices_2d: Array[AudioStreamPlayer2D] = []
 var _voices: Array[AudioStreamPlayer] = []

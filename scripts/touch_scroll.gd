@@ -1,37 +1,20 @@
 extends Node
 
-## Dokunmatik kaydırma - kullanıcı bildirimi (2026-10-04): "kaydırma gerektiren şeyler düzgün kaydırılamıyor sadece boş
-## kenarlara tıklamak gerekiyor kaydırmak için".
-##
-## Kök neden: Godot'un ScrollContainer'ı parmakla sürüklemeyi ancak dokunuş KENDİSİNE ulaşırsa yapar; kartlar/düğmeler
-## (mouse_filter STOP, bazıları accept_event) dokunuşu yutuyordu -> liste sadece aradaki boşluklardan kayıyordu.
-## Bu TEK düğüm (GameManager'ın çocuğu, duraklatmada da çalışır) dokunuşu GUI'den ÖNCE (_input) izler:
-##  - Parmak inince altındaki en üstteki kaydırılabilir ScrollContainer not edilir (kartın/düğmenin üstü olsa bile).
-##  - DEADZONE'dan fazla sürüklenirse liste parmakla kayar; o dokunuşun düğmeye "basma"sı iptal edilir (düğmeye çok uzak
-##    bir noktada sahte "bırakma" gönderilir -> Godot bırakmayı basılan düğmeye iletir, düğme dışarıda bırakıldığı için
-##    tetiklenmez) ve sürükleme olayları GUI'ye gitmez (ScrollContainer'ın kendi sürüklemesiyle çift kaymasın).
-##  - Parmak kalkınca son hızla bir süre savrulmaya devam eder (FLING_DECAY).
-## Sadece dokunmatik olaylarda çalışır - fare/klavye/kumanda hiç etkilenmez. Kısa dokunuş (sürüklemesiz) eskisi gibi tıklar.
-## Telefon HUD'unda joystick'i ya da bir yetenek düğmesini tutan parmak liste KAYDIRMAZ (touch_controls.gd owns_touch):
-## sohbet/grup listesi joystick bölgesinde durduğu için, eskiden onları kaydırırken karakter de yürüyordu (2026-10-05).
 
-const DEADZONE := 18.0 ## px (ekran) - bundan kısa hareket dokunuş sayılır
-const FLING_DECAY := 6.0 ## 1/sn - büyük = savrulma çabuk durur
-const FLING_MIN := 30.0 ## px/sn - altında savrulma yok
-## Bırakma hızı = SON VEL_WINDOW_USEC içindeki toplam yer değiştirme / geçen süre (2026-10-05). Eskiden her sürükleme olayında
-## "olay arası duvar saati" ile anlık hız hesaplanıp 0.5 ile süzülüyordu: aynı karede gelen olaylarda (dt ~ 0) hız onlarca kat şişiyor,
-## parmak kalkarkenki küçük TERS titreme savrulmayı ters çevirip listeyi BAŞA fırlatıyordu ("aşağı kaydırınca başa dönüyor").
-const VEL_WINDOW_USEC := 120000 ## bırakma hızı için bakılan pencere
-const VEL_MIN_SPAN_USEC := 24000 ## pencerede bundan kısa süre varsa güvenilir hız yok -> savrulma yok
-const VEL_MAX := 6000.0 ## px/sn (ScrollContainer birimi) - üst sınır
-const FLING_STALE_USEC := 100000 ## son sürüklemeden bu kadar sonra bırakıldıysa (parmak durdu) savrulma yok
+const DEADZONE := 18.0
+const FLING_DECAY := 6.0
+const FLING_MIN := 30.0
+const VEL_WINDOW_USEC := 120000
+const VEL_MIN_SPAN_USEC := 24000
+const VEL_MAX := 6000.0
+const FLING_STALE_USEC := 100000
 
 var _sc: ScrollContainer = null
 var _start_pos: Vector2 = Vector2.ZERO
 var _start_scroll: Vector2 = Vector2.ZERO
 var _dragging: bool = false
-var _samples: Array = [] ## [zaman (usec), ekran konumu] - son sürükleme örnekleri (bırakma hızı için)
-var _vel: Vector2 = Vector2.ZERO ## px/sn, ScrollContainer yerel birimi
+var _samples: Array = []
+var _vel: Vector2 = Vector2.ZERO
 var _fling: ScrollContainer = null
 
 
@@ -67,8 +50,6 @@ func _input(event: InputEvent) -> void:
 		var d := event as InputEventScreenDrag
 		if d.index != 0 or _sc == null or not is_instance_valid(_sc):
 			return
-		## Parmak joystick'i/yetenek düğmesini tutuyorsa (touch_controls.gd ağaçta bizden ÖNCE işler ama sıraya
-		## güvenmeyelim) liste kaymaz: oyun girdisi önceliklidir.
 		if not _dragging and _controls_own(d.index):
 			_sc = null
 			return
@@ -82,7 +63,6 @@ func _input(event: InputEvent) -> void:
 			_apply(_sc, _start_scroll - delta)
 			get_viewport().set_input_as_handled()
 	elif _dragging and event is InputEventMouseMotion:
-		## Dokunuştan türetilen fare hareketi - GUI'ye gitmesin (ScrollContainer'ın kendi sürüklemesiyle çift kayardı).
 		get_viewport().set_input_as_handled()
 
 
@@ -106,8 +86,6 @@ func _add_sample(pos: Vector2) -> void:
 		_samples.pop_front()
 
 
-## Parmak kalkarken savrulma hızı (ScrollContainer yerel birimi, px/sn): son VEL_WINDOW_USEC'teki net yer değiştirme / süre.
-## Küçük bir kalkış titremesi pencerenin toplamında kaybolur; parmak durup bırakıldıysa ya da pencere çok kısaysa savrulma yok.
 func _release_velocity() -> Vector2:
 	if _samples.size() < 2 or not is_instance_valid(_sc):
 		return Vector2.ZERO
@@ -126,7 +104,6 @@ func _release_velocity() -> Vector2:
 	return v.limit_length(VEL_MAX)
 
 
-## Bu parmağı telefon HUD'unun joystick'i / düğmesi tutuyor mu (bkz. touch_controls.gd owns_touch)?
 func _controls_own(index: int) -> bool:
 	var tc: Node = get_tree().get_first_node_in_group(&"touch_controls")
 	return tc != null and tc.has_method(&"owns_touch") and bool(tc.call(&"owns_touch", index))
@@ -139,7 +116,6 @@ func _apply(sc: ScrollContainer, target: Vector2) -> void:
 		sc.scroll_horizontal = int(roundf(target.x))
 
 
-## Basılmış düğmenin basmasını iptal et: Godot fare bırakmasını basılan kontrole iletir; çok uzakta bırakıldığı için tetiklenmez.
 func _cancel_press() -> void:
 	var up := InputEventMouseButton.new()
 	up.button_index = MOUSE_BUTTON_LEFT
@@ -149,7 +125,6 @@ func _cancel_press() -> void:
 	get_viewport().push_input(up)
 
 
-## Ekran noktasının altındaki, içeriği taşan (kaydırılabilir) en üstteki ScrollContainer.
 func _scroll_at(pos: Vector2) -> ScrollContainer:
 	var best: ScrollContainer = null
 	var best_layer: int = -1000000
@@ -165,7 +140,6 @@ func _scroll_at(pos: Vector2) -> ScrollContainer:
 		if not Rect2(Vector2.ZERO, sc.size).has_point(local):
 			continue
 		var layer: int = _layer_of(sc)
-		## Aynı katmanda iç içe kaydırma kutularında içteki (ağaçta sonra gelen) kazanır.
 		if layer >= best_layer:
 			best_layer = layer
 			best = sc

@@ -1,7 +1,7 @@
 extends Control
-const Loc := preload("res://scripts/localization.gd") ## dil desteği: Loc.t / Loc.pct (madde 446)
+const Loc := preload("res://scripts/localization.gd")
 
-const HT := preload("res://scripts/hud_theme.gd") ## tek arayüz paleti (stil rehberi, madde 403)
+const HT := preload("res://scripts/hud_theme.gd")
 const WeaponScript := preload("res://scripts/weapon.gd")
 
 @onready var speed_value: Label = $Frame/Margin/VBox/GridScroll/Grid/SpeedValue
@@ -10,12 +10,6 @@ const WeaponScript := preload("res://scripts/weapon.gd")
 @onready var shield_protection_value: Label = $Frame/Margin/VBox/GridScroll/Grid/ShieldProtectionValue
 @onready var crit_value: Label = $Frame/Margin/VBox/GridScroll/Grid/CritValue
 
-## DÜZELTME (kullanıcı isteği: "zırh kaldırıldı, zırh delme yerini kalkan
-## delme alacak") - eskiden ArmorValue (düz zırh) ve ArmorPenPercentValue
-## (zırh delme) ayrı ayrı vardı; zırh tamamen kaldırıldı, zırh delmenin
-## gösterdiği .tscn node'u (ArmorPenPercentValue) artık shield_pen_percent
-## (kalkan delme) verisini gösteriyor - node adı .tscn'de değişmedi, sadece
-## etiket metni "Kalkan Delme" oldu (bkz. scenes/stats_panel.tscn).
 @onready var shield_pen_percent_value: Label = $Frame/Margin/VBox/GridScroll/Grid/ArmorPenPercentValue
 @onready var exp_gain_value: Label = $Frame/Margin/VBox/GridScroll/Grid/ExpGainValue
 @onready var luck_value: Label = $Frame/Margin/VBox/GridScroll/Grid/LuckValue
@@ -23,19 +17,10 @@ const WeaponScript := preload("res://scripts/weapon.gd")
 @onready var dodge_value: Label = $Frame/Margin/VBox/GridScroll/Grid/DodgeValue
 @onready var knockback_value: Label = $Frame/Margin/VBox/GridScroll/Grid/KnockbackValue
 @onready var shield_amount_value: Label = $Frame/Margin/VBox/GridScroll/Grid/ShieldAmountValue
-## 2026-10-02: sahnede olmayan iki satır kodla eklenir (bkz. _add_runtime_rows) - yeni eşya sistemi statı "İyileştirme ve
-## Kalkan Gücü" ve 5 saniyedeki toplamı yazılan (her saniye beşte biri işleyen, madde 476) Can Yenilenmesi.
 var heal_power_value: Label = null
 var regen_value: Label = null
-## 2026-10-11 (kullanıcı: "envanterdeki stat penceresinde bazı eksik statlar var, örneğin can çalma gözükmüyor"): kodla eklenen diğer satırlar.
-var _extra_values: Dictionary = {} ## satır id -> değer Label'ı
+var _extra_values: Dictionary = {}
 
-## Her satırın başındaki küçük ikon (bkz. stat_icon.gd - level atlama
-## kartlarıyla AYNI script/AYNI PNG'ler, res://assets/ui/level_up_icons/,
-## bkz. kullanıcı isteği "hem kartlarda hem istatistiklerde kullanır mısın").
-## Renk parametresi burada önemsiz - stat_icon.gd artık gerçek bir doku
-## bulduğunda onu boyamadan olduğu gibi çiziyor, renk sadece dokusu eksik
-## kalan (olmayan) bir id için soluk bir yedek halka çizerken kullanılıyor.
 const ICON_ROW_COLOR := Color(0.85, 0.78, 0.65, 1.0)
 
 @onready var _icon_nodes: Dictionary = {
@@ -53,22 +38,11 @@ const ICON_ROW_COLOR := Color(0.85, 0.78, 0.65, 1.0)
 	"shield_amount": $Frame/Margin/VBox/GridScroll/Grid/ShieldAmountIcon,
 }
 
-## Satır listesi, dükkandaki ürün kartlarıyla AYNI koyu çikolata zemine
-## (bkz. stats_panel.tscn -> SBF_content_dark, Color(0.24, 0.2, 0.15))
-## oturuyor; dükkanda da bu koyu zeminlerin üstündeki yazılar krem.
-## Renkler burada tek merkezden veriliyor - 13 satırın .tscn içinde tek
-## tek renklendirilmesi hem tekrar hem de bakımı zor olurdu.
-## 2026-09-24: satırlar artık bej çukur alanda (oyun içi kit, menülerle aynı dil) - koyu kahve ad + koyu altın değer.
-const LABEL_COLOR := UIKit.C_TEXT   ## satır adı
-const VALUE_COLOR := UIKit.C_GOLD   ## değer - koyu altın, kolay seçilsin
+const LABEL_COLOR := UIKit.C_TEXT
+const VALUE_COLOR := UIKit.C_GOLD
 
 var player: Node = null
 
-## Açılış animasyonu (bkz. _play_open_animation) - inventory_panel.gd'deki
-## AYNI mantık/AYNI süre, kullanıcı isteği: "istatistik penceresi de
-## animasyonla açılsın, ease ease olmalı ve yorucu olmamalı." hud.gd bu
-## paneli sadece "visible = true" yaparak açıyor, davranışı değiştirmeden
-## NOTIFICATION_VISIBILITY_CHANGED dinleniyor.
 const OPEN_ANIM_DURATION := 0.2
 const OPEN_ANIM_START_SCALE := 0.9
 var _open_tween: Tween = null
@@ -84,8 +58,6 @@ func _ready() -> void:
 	_apply_kit_style()
 	_apply_text_colors()
 	_setup_stat_tooltips()
-	## Kullanıcı isteği (2026-09-26): geri tepme artık bir stat değil (kartlardan/eşyalardan kaldırıldı, ileride efsun
-	## özelliği olacak) - istatistik ızgarasındaki satırı gizlenir (düğümler sahnede duruyor).
 	for n in ["KnockbackIcon", "KnockbackLabel", "KnockbackValue"]:
 		var row_node: Control = get_node_or_null("Frame/Margin/VBox/GridScroll/Grid/" + n) as Control
 		if row_node:
@@ -94,8 +66,6 @@ func _ready() -> void:
 	_refresh()
 
 
-## Kullanıcı isteği (2026-09-22): "stat arayüzü dahil, envanteri seyyar satıcı gibi pixel tarzda yap" - pencere/başlık/satır zemini UIKit
-## ile, yazılar m5x7 için 16'nın katı boyutlarda (38/50 -> 32/48), Grid'in eski offset_transform ölçeği kaldırıldı.
 func _apply_kit_style() -> void:
 	theme = UIKit.theme()
 	var frame: PanelContainer = $Frame as PanelContainer
@@ -115,7 +85,7 @@ func _apply_kit_style() -> void:
 	var grid: GridContainer = $Frame/Margin/VBox/GridScroll/Grid as GridContainer
 	grid.offset_transform_enabled = false
 	grid.add_theme_constant_override("h_separation", 14)
-	grid.add_theme_constant_override("v_separation", 5) ## 2026-10-02: 12 -> 5, iki yeni satır kaydırmasız sığsın
+	grid.add_theme_constant_override("v_separation", 5)
 	var kids: Array[Node] = grid.get_children()
 	for i in range(0, kids.size(), 3):
 		if i + 2 >= kids.size():
@@ -132,9 +102,6 @@ func _apply_kit_style() -> void:
 					lbl.custom_minimum_size = Vector2(120, 0)
 
 
-## Grid'deki her satırın adını/değerini krem zemine göre okunur renklere
-## boyar. Grid sırası her zaman [Icon, Label, Value] üçlüsü halinde -
-## bkz. stats_panel.tscn, bu yüzden 3'er adımla ilerleniyor.
 func _apply_text_colors() -> void:
 	var grid: GridContainer = $Frame/Margin/VBox/GridScroll/Grid
 	var kids: Array[Node] = grid.get_children()
@@ -153,14 +120,12 @@ func _apply_text_colors() -> void:
 			val_lbl.add_theme_stylebox_override("normal", sb)
 
 
-## İpucundaki {HEAL} = GameManager.LIFESTEAL_HEAL (tek kaynak; eskiden metin "2 can" diyordu, gerçek değer 1'di - madde 369). Üç tüketici de bunu kullanır.
 static func row_tip(row: Array) -> String:
 	var heal: float = GameManager.LIFESTEAL_HEAL
 	var heal_text: String = str(int(heal)) if is_equal_approx(heal, round(heal)) else ("%.1f" % heal).replace(".", ",")
-	return Loc.t(str(row[2])).replace("{HEAL}", heal_text) ## önce çevrilir, sonra sayı yerleşir (madde 446)
+	return Loc.t(str(row[2])).replace("{HEAL}", heal_text)
 
 
-## Sahnede olmayan, kodla eklenen satırlar: [id (ikon = stat_icon.gd), ad, ipucu].
 const EXTRA_ROWS := [
 	["max_health", "Can", "Can: şimdiki / en fazla can."],
 	["shield_max", "Mana Kalkanı", "Mana Kalkanı: şimdiki / en fazla mana kalkanı (eşyalardan)."],
@@ -173,7 +138,6 @@ const EXTRA_ROWS := [
 ]
 
 
-## [ikon, ad, değer] üçlüsü - sahnedeki satırlarla aynı düzen; stil/renk _apply_kit_style ve _apply_text_colors'tan gelir.
 func _add_runtime_rows() -> void:
 	var grid: GridContainer = $Frame/Margin/VBox/GridScroll/Grid as GridContainer
 	for row in EXTRA_ROWS:
@@ -207,8 +171,6 @@ func _notification(what: int) -> void:
 		_play_open_animation()
 
 
-## Kısa, tek seferlik bir ease-out büyüme+belirme - zıplama/elastik yok,
-## göz yormasın diye hızlı (bkz. OPEN_ANIM_DURATION).
 func _play_open_animation() -> void:
 	if _open_tween and _open_tween.is_valid():
 		_open_tween.kill()
@@ -226,13 +188,10 @@ func _refresh() -> void:
 	if not player or not is_instance_valid(player):
 		return
 
-	## Hareket hızı = KALICI hız: taban x (1 + eşya + "Hız" kartları). Eskiden ham `player.speed` (taban x 0.9) yazılıyordu - kart/eşya
-	## alsan da sayı hiç değişmiyordu (2026-10-12). Geçici etkiler (yetenek/ruhani/evrim buff'ları) bilerek katılmaz, sayı titremesin.
 	speed_value.text = str(int(round(player.get_base_move_speed()))) if player.has_method("get_base_move_speed") else str(int(player.speed))
 	var w = player.get_primary_weapon()
 	if w:
 		damage_value.text = str(int(round(player.get_displayed_attack_power())))
-		## bkz. player.gd get_attack_speed_bonus_percent - ilk silahın atış/sn'si DEĞİL, oyuncunun toplam saldırı hızı bonusu.
 		fire_rate_value.text = "+%%%d" % int(round(player.get_attack_speed_bonus_percent()))
 		crit_value.text = "%%%d (x%.2f)" % [int(w.crit_chance * 100), w.crit_damage]
 	else:
@@ -242,7 +201,7 @@ func _refresh() -> void:
 	shield_protection_value.text = "%%%d" % int(round(player.shield_protection * 100))
 
 	shield_pen_percent_value.text = "%%%d" % int(round(effective_shield_pen(player.shield_pen_percent) * 100))
-	exp_gain_value.text = "%%%d" % int(round(GameManager.effective_exp_gain(player.exp_gain_percent) * 100)) ## etkin değer (üst sınır +%100, madde 269)
+	exp_gain_value.text = "%%%d" % int(round(GameManager.effective_exp_gain(player.exp_gain_percent) * 100))
 	luck_value.text = format_luck(player.luck)
 	range_value.text = "+%%%d" % int(round(player.weapon_range_bonus * 100.0))
 	dodge_value.text = "%%%d" % int(round(player.dodge_chance * 100))
@@ -269,8 +228,6 @@ func _refresh_extra_rows() -> void:
 		(_extra_values[id] as Label).text = str(t.get(id, "-"))
 
 
-## Kesir -> "%X" (küçük değerlerde bir ondalık: %2,5).
-## Kalkan delmenin ETKİN değeri: bir isabette toplam delme weapon.gd SHIELD_PEN_CAP'te (%40) kırpılır; ham stat daha yüksek görünüp yanıltmasın (2026-10-20: ham %96 gösteriliyordu).
 static func effective_shield_pen(raw: float) -> float:
 	return WeaponScript.cap_shield_pen(raw)
 
@@ -280,8 +237,6 @@ static func format_percent(v: float) -> String:
 	return ("%%%d" % int(round(pct))) if is_equal_approx(pct, round(pct)) else ("%%%.1f" % pct)
 
 
-## Telefon (kullanıcı bildirimi 2026-10-03: "envanter paneli çok kötü mobile uyumlu değil"): hud.gd bu paneli küçültüp
-## sığdırmak yerine bunu çağırır - pencere ekranın sol yarısında, satırlar 40 px yazı + 48 px ikon (masaüstü 32/40).
 func apply_mobile_layout(rect: Rect2) -> void:
 	set_anchors_preset(Control.PRESET_TOP_LEFT)
 	scale = Vector2.ONE
@@ -293,7 +248,7 @@ func apply_mobile_layout(rect: Rect2) -> void:
 		margin.add_theme_constant_override("margin_" + side, 24)
 	var hint: Control = get_node_or_null("Frame/Margin/VBox/CloseHint") as Control
 	if hint:
-		hint.visible = false ## "ENVANTER'e tekrar bas" - telefonda kapatma rayın geri düğmesi
+		hint.visible = false
 	_ph_build_cards()
 	var sb := StyleBoxFlat.new()
 	sb.bg_color = HT.WIN_PANEL
@@ -313,10 +268,6 @@ func apply_mobile_layout(rect: Rect2) -> void:
 	($Frame/Margin/VBox/GridScroll as Control).add_theme_stylebox_override("panel", well)
 
 
-## Telefon (kullanıcı 2026-10-19: "özellikler kısmında ... sayılar arasında çok gereksiz boşluk var kullanışlı değil"): geniş ekranda
-## [simge | ad ........ değer] satırları ad ile değeri ekranın iki ucuna ayırıyordu. Her özellik kendi karosunda: simge + büyük değer,
-## hemen altında adı; 3 sütun, kaydırmadan sığar. Sahnedeki üçlüler (simge, ad, değer) karolara taşınır - değer etiketlerine tutulan
-## başvurular aynı kalır; Grid tek sütunlu kabuğa döner (üçlü gezen eski kod boş geçer). Bir kez kurulur.
 const PH_COLS := 3
 var _ph_cards: GridContainer = null
 
@@ -340,7 +291,7 @@ func _ph_build_cards() -> void:
 			continue
 		var card := PanelContainer.new()
 		card.name = "Card_" + str(name_lbl.name)
-		card.visible = name_lbl.visible ## gizli satır (geri tepme) gizli karo
+		card.visible = name_lbl.visible
 		card.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		card.tooltip_text = name_lbl.tooltip_text
 		card.mouse_filter = Control.MOUSE_FILTER_PASS
@@ -390,17 +341,12 @@ func _ph_build_cards() -> void:
 	grid.add_child(_ph_cards)
 
 
-## KULLANICI BİLDİRİMİ (2026-09-21): "şans buga girmiş veya çok bozuk %1500lere kadar ulaşılabiliyor, çok şans alınmamasına
-## rağmen". KÖK NEDEN: Şans bir PUAN sayacı (kart +1.5 puan, Şanslı Zar +2 puan; oyuncu.luck = toplam puan) ama panel onu yüzdeymiş
-## gibi x100 yazıyordu - 15 puan "%1500" görünüyordu, oysa gerçek etkisi puan başına %0.2 düşme şansı (bkz. enemy.gd
-## _player_luck_drop_bonus). Etki değerlerine dokunulmadı; gösterge kartlardaki/eşyalardaki birimle (puan) aynı olacak şekilde düzeltildi.
 static func format_luck(points: float) -> String:
 	if is_equal_approx(points, round(points)):
 		return "%d" % int(round(points))
 	return "%.1f" % points
 
 
-## Satır ipuçları - hud_stat_panel.gd (mini stat paneli) de buradan okur (tek kaynak).
 const STAT_TIPS: Dictionary = {
 	"speed": "Hız: Karakterin hareket hızını arttırır.",
 	"damage": "Saldırı Gücü: Tüm silahların verdiği hasarı arttırır.",
@@ -419,12 +365,12 @@ const STAT_TIPS: Dictionary = {
 
 func _setup_stat_tooltips() -> void:
 	var descriptions: Dictionary = STAT_TIPS
-	
+
 	var grid: GridContainer = $Frame/Margin/VBox/GridScroll/Grid as GridContainer
 	if not grid:
 		return
 	var kids: Array[Node] = grid.get_children()
-	
+
 	for child in kids:
 		if child is Control:
 			var c: Control = child as Control
@@ -454,7 +400,7 @@ func _setup_stat_tooltips() -> void:
 				stat_key = "knockback"
 			elif "shieldamount" in name_lower or "amount" in name_lower:
 				stat_key = "shield_amount"
-				
+
 			if stat_key != "" and descriptions.has(stat_key):
 				c.tooltip_text = descriptions[stat_key] as String
 				c.mouse_filter = Control.MOUSE_FILTER_PASS

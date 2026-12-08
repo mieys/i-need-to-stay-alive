@@ -1,16 +1,5 @@
 extends Node2D
 
-## "Bayrağı Ele Geçir" (capture_point) ve "Alanı Güvenceye Al" (secure_area) görevlerinin DÜNYADAKİ görseli.
-## Kullanıcı bildirimi (2026-09-24): "bayrak kapmacada bayrak yok" / "alanı güvenceye al görevinde alan yok" - bu iki
-## tür için sahnede HİÇBİR şey çizilmiyordu (sadece minimap işareti vardı), oyuncu alanın sınırını göremiyordu.
-## SALT GÖRSEL - gerçek "alanın içinde mi" hesabı world_event_manager.gd'de (host) yapılır; bu Node HER istemcide
-## (host dahil) main.gd _on_world_event_started'da kurulur, ilerlemeyi world_event_progress'ten alır (set_progress).
-##
-## PERF (kullanıcı isteği aynı gün: "pixeldraw sistemine ait görsel efektler oyunu çok kastırıyor, spritesheete
-## dönüştürüp kullanmalıyız"): her karede PixelDraw ile yüzlerce draw_rect YERİNE halka/bayrak/kılıç görselleri
-## setup'ta BİR KEZ bir Image'e piksel piksel çizilip ImageTexture olarak Sprite2D'lerde gösteriliyor (1 sanat pikseli =
-## PixelDraw.TEXEL dünya birimi, NEAREST filtre - pixel görünüm aynı). Karede yapılan tek iş bayrağın yüksekliği/rengi
-## ve 3 karelik dalga animasyonunun kare seçimi.
 
 const PixelDraw := preload("res://scripts/pixel_draw.gd")
 
@@ -20,11 +9,11 @@ const POLE_COLOR := Color(0.36, 0.24, 0.13)
 const POLE_DARK := Color(0.2, 0.13, 0.07)
 const FLAG_NEUTRAL := Color(0.92, 0.9, 0.84)
 const FLAG_CAPTURED := Color(1.0, 0.78, 0.2)
-const POLE_H := 34 ## sanat pikseli
+const POLE_H := 34
 const FLAG_W := 12
 const FLAG_H := 8
 const FLAG_WAVE_FPS := 6.0
-const FLAG_SCALE := 2.0 ## bayrak+direk karakter boyunda okunsun diye 2 kat (1x'te uzaktan fark edilmiyordu)
+const FLAG_SCALE := 2.0
 
 const SWORDS_ART: Array = [
 	"s.........s",
@@ -62,10 +51,9 @@ func setup(p_kind: String, p_radius: float) -> void:
 
 
 func _ready() -> void:
-	z_index = 0 ## negatif z harita katmanlarının altında kalır (bkz. fx_korsan_zone.gd notu)
+	z_index = 0
 
 
-## Gece ışığı rengi (bkz. night_glow_catalog.gd): halkanın rengiyle aynı - bayrak mavi, "alanı güvenceye al" kızıl.
 func get_night_glow_color() -> Color:
 	var c: Color = RING_CAPTURE if kind == "capture_point" else RING_SECURE
 	return Color(c.r, c.g, c.b, 1.0)
@@ -95,7 +83,6 @@ static func _sprite_for(tex: Texture2D, pos: Vector2) -> Sprite2D:
 	return s
 
 
-## Tek sanat pikseli (Image pikseli) yaz - sınır dışını sessizce atla.
 static func _put(img: Image, x: int, y: int, col: Color) -> void:
 	if x >= 0 and y >= 0 and x < img.get_width() and y < img.get_height():
 		img.set_pixel(x, y, col)
@@ -133,16 +120,15 @@ func _build() -> void:
 		add_child(sw)
 
 
-## Kesikli dış halka + soluk iç halka + 8 yönde çentik, tek bir doku olarak.
 func _bake_ring(r_world: float, col: Color) -> ImageTexture:
-	var r: float = r_world / PixelDraw.TEXEL ## sanat pikseli cinsinden
+	var r: float = r_world / PixelDraw.TEXEL
 	var size: int = int(ceil(r * 2.0 + 14.0))
 	var c: float = float(size) * 0.5
 	var img := Image.create(size, size, false, Image.FORMAT_RGBA8)
 	var inner := Color(col, 0.35)
 	var outer_count: int = maxi(16, int(TAU * r / 2.0))
 	for i in range(outer_count):
-		if i % 11 >= 6: ## 6 açık, 5 boş kesik
+		if i % 11 >= 6:
 			continue
 		var a: float = TAU * float(i) / float(outer_count)
 		var px: int = int(round(c + cos(a) * r))
@@ -168,7 +154,6 @@ func _bake_ring(r_world: float, col: Color) -> ImageTexture:
 	return ImageTexture.create_from_image(img)
 
 
-## Toprak tümseği + 2 piksellik direk + tepe topuzu. Doku merkezi direğin ortası.
 func _bake_pole() -> ImageTexture:
 	var w: int = 11
 	var h: int = POLE_H + 4
@@ -189,7 +174,6 @@ func _bake_pole() -> ImageTexture:
 	return ImageTexture.create_from_image(img)
 
 
-## Beyaz bayrak kumaşı (renk modulate ile verilir), dalga fazı frame'e göre. Sol üst köşe = direğe tutunan nokta.
 func _bake_flag_frame(frame: int) -> ImageTexture:
 	var img := Image.create(FLAG_W, FLAG_H + 2, false, Image.FORMAT_RGBA8)
 	for x in range(FLAG_W):
@@ -201,7 +185,6 @@ func _bake_flag_frame(frame: int) -> ImageTexture:
 	return ImageTexture.create_from_image(img)
 
 
-## İlerlemeyle bayrak direğin dibinden tepesine yükselir, beyazdan altına döner.
 func _update_flag() -> void:
 	if _flag == null:
 		return

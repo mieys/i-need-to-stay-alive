@@ -1,13 +1,7 @@
 extends Node2D
 
-## Yaratık yeteneklerinin (bkz. enemy_abilities.gd) TEK SEFERLİK / süreli sprite efektlerinin ortak oynatıcısı -
-## hayalet kayboluşu/belirişi, vampir ışınlanma sisi, ateş topu isabeti, lazer ağzı/ucu parlaması. Tamamı
-## tools/gen_enemy_ability_fx.py'nin pişirdiği spritesheet'lerden TEK bir AnimatedSprite2D ile oynatılır (her karede
-## _draw() YOK - kullanıcı isteği: "sprite sheete dönüştür ki performans kaybı yaşamayalım").
-## Kullanım: FxEnemyAbility.spawn(parent, world_pos, FRAMES, "anim") - döngüsüz animasyonlar bitince kendini siler,
-## döngülü olanlar `lifetime` saniye sonra.
 
-const TEXEL := 1.212 ## PixelDraw.TEXEL - 1 sanat pikseli = bu kadar dünya birimi (Korsan efektleriyle aynı dil)
+const TEXEL := 1.212
 const SAFETY_LIFETIME := 4.0
 
 var frames: SpriteFrames = null

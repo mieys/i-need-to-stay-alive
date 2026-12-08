@@ -1,30 +1,12 @@
 extends Sprite2D
 
-## Ölü/yere düşmüş karakterin altında yavaşça büyüyen kan + üstünde "hırpalanmış" görünüm (kullanıcı isteği 2026-10-02:
-## "bir karakter ölünce altında yavaşça kan birikmesini istiyorum ölüp de kanamış gibi yavaşça çoğalan bir kan. ayrıca
-## karakter ölü vaziyetteyken biraz hırpalanmış görüneceği türden bir shader olsun üstünde" - 4 prototipten P2 seçildi:
-## "Sıçramalı birikinti + Kan lekeleri").
-##
-## - Kan: beden yere değince (IMPACT_DELAY) çevreye 7 küçük damla sıçrar, sonra dişli kenarlı havuz ~12 sn'de büyüyüp
-##   yakındaki damlaları yutar; 25 sn içinde pıhtılaşmış gibi koyulaşır. Havuz DÜNYADA durur (haritanın hemen arkası,
-##   enemy_abilities.place_on_ground - yaratıklar ve oyuncular üstünde yürür) ve her karede bedenin yatış karesinin
-##   opak sınır kutusuna oturur; dokusu karakterin 48x48 piksel ızgarasıyla aynı ölçekte.
-## - Hırpalanma: beden sprite'ına (Suriyeli Hadime hayaletken: yerdeki ceset) piksel ölçekli kan lekeleri + %30 solma.
-## - Diriltilirken (kullanıcı isteği 2026-10-02: "kan efektinin yavaşça geriye sarmasını ve diriltilme süresine göre ters
-##   bir şekilde anime edilmesini istiyorum iyileşiyormuş gibi") kan ve lekeler diriltme oranıyla TERSİNE oynar: oran 1'e
-##   varınca havuz bedenin altına çekilmiş, lekeler silinmiş olur. Diriltme yarıda kalırsa ("eski haline dönsün yavaşça")
-##   kan REGROW_RATE hızıyla yeniden yayılır. Diriltme tamamlanınca shader kalkar, kalan kan FADE_OUT_TIME'da söner.
-##   Kalıcı ölümde ceset kanıyla yerde kalır.
-##
-## Çok oyunculu: ölüm/yere düşme durumu zaten senkron; player.gd ve remote_player.gd AYNI sync() çağrısını yapar, her
-## istemci kendi kopyasını üretir (ek RPC yok). Kan gece parlamaz (night_glow_catalog'da yok - sahnesiz düğüm).
 
-const POOL_SIZE := Vector2i(100, 48) ## doku pikseli = karakter sanat pikseli
-const IMPACT_DELAY := 0.45 ## ölüm klibi 3 kare / 5 fps - beden bu civarda yere değer
+const POOL_SIZE := Vector2i(100, 48)
+const IMPACT_DELAY := 0.45
 const BATTER_FADE_IN := 1.5
 const FADE_OUT_TIME := 2.5
 const POOL_RADIUS_Y := 9.0
-const REGROW_RATE := 0.25 ## diriltme kesilince geri sarılmış kanın yeniden yayılma hızı (oran/sn - tamamı ~4 sn)
+const REGROW_RATE := 0.25
 const META := &"death_blood"
 
 const POOL_SHADER := """
@@ -124,7 +106,7 @@ void fragment() {
 static var _pool_shader: Shader = null
 static var _batter_shader: Shader = null
 static var _pool_tex: Texture2D = null
-static var _bbox_cache: Dictionary = {} ## "frames yolu|klip" -> Rect2i (son karenin opak kutusu)
+static var _bbox_cache: Dictionary = {}
 
 var _host: Node2D = null
 var _elapsed: float = 0.0
@@ -134,16 +116,13 @@ var _pool_mat: ShaderMaterial
 var _batter_mat: ShaderMaterial
 var _body: CanvasItem = null
 var _placed_key: String = ""
-var _center: Vector2 = Vector2.ZERO ## sprite yerel pikseli (ofset hariç)
-var _revive_shown: float = 0.0 ## ekranda uygulanan diriltme oranı (yumuşatılmış)
+var _center: Vector2 = Vector2.ZERO
+var _revive_shown: float = 0.0
 
 
-## Her iki taraf da (player.gd _update_death_status_fx, remote_player.gd _update_death_status_fx) ölüm durumu her
-## değiştiğinde/güncellendiğinde çağırır. dead: yere düşmüş VEYA kalıcı ölü.
 static func sync(host: Node2D, dead: bool) -> void:
 	if host == null or not is_instance_valid(host) or not host.is_inside_tree():
 		return
-	## Tipsiz: silinmiş bir düğüm tipli değişkene atanırken hata verirdi.
 	var cur = host.get_meta(META) if host.has_meta(META) else null
 	if cur != null and not is_instance_valid(cur):
 		cur = null
@@ -196,15 +175,13 @@ func fade_out() -> void:
 	if _fading:
 		return
 	_fading = true
-	_set_body(null) ## shader dirilince hemen kalkar
+	_set_body(null)
 
 
 func _exit_tree() -> void:
 	_set_body(null)
 
 
-## Hırpalanma materyalini gösterilen bedene taşır (Hadime hayalete dönünce: oyuncu sprite'ından yerdeki cesede).
-## Başka bir sistemin materyalinin (Hadime form/hayalet) üstüne yazmaz, sadece kendi koyduğunu geri alır.
 func _set_body(b: CanvasItem) -> void:
 	if is_instance_valid(_body) and _body.material == _batter_mat:
 		_body.material = null
@@ -235,7 +212,7 @@ func _process(delta: float) -> void:
 		if body != _body:
 			_set_body(body)
 		elif is_instance_valid(_body) and _body.material == null:
-			_body.material = _batter_mat ## bir şey sıfırladıysa geri koy (başka materyal varsa dokunma)
+			_body.material = _batter_mat
 	if body == null or body.sprite_frames == null:
 		visible = false
 		return
@@ -245,7 +222,6 @@ func _process(delta: float) -> void:
 	var t: float = bleed * (1.0 - _revive_shown)
 	_pool_mat.set_shader_parameter("t", t)
 	if not _fading:
-		## Lekeler diriltme ilerledikçe doğrusal silinir (yalnız kanın zamanına bağlansaydı son ana kadar dururdu).
 		_batter_mat.set_shader_parameter("amount", clampf(bleed / BATTER_FADE_IN, 0.0, 1.0) * (1.0 - _revive_shown))
 	else:
 		_fade_t += delta
@@ -257,9 +233,6 @@ func _process(delta: float) -> void:
 	visible = true
 
 
-## Diriltme oranı: yerel oyuncuda get_revive_progress_ratio, kuklada downed iken health/max_health (main.gd bu alanlarda
-## diriltme oranını yollar - bkz. remote_player.gd _update_revive_rewind_fx). Ağdan seyrek geldiği için yumuşatılır;
-## azalırken (diriltme kesildi) REGROW_RATE ile yavaşça.
 func _update_revive(delta: float) -> void:
 	var target: float = 0.0
 	if _host.has_method("get_revive_progress_ratio"):
@@ -273,8 +246,6 @@ func _update_revive(delta: float) -> void:
 		_revive_shown = move_toward(_revive_shown, target, REGROW_RATE * delta)
 
 
-## Havuz merkezi = gösterilen klibin SON karesindeki (yatış pozu) opak kutunun yatay ortası, alt kenarın 3 piksel üstü.
-## Doku pikselleri sprite'ın pikselleriyle aynı ölçek/ızgarada (sprite ofseti dahil).
 func _place(body: AnimatedSprite2D) -> void:
 	var clip: StringName = body.animation
 	var key: String = body.sprite_frames.resource_path + "|" + String(clip)

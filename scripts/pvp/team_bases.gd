@@ -1,16 +1,5 @@
 extends Node
 
-## TAKIM ÜSLERİ (PvPvE, madde 607; plan docs/pvp/PLAN.md 2.2). Yalnız PvP modunda Main'e eklenir (main.gd). Görevleri:
-## - YERLEŞİM (host / tek oyunculu MOD=pvp): haritanın birbirinden uzak iki rastgele noktası (base_placement.gd: ulaşılabilir, kampın sığdığı
-##   boşluk, maden / bekçi kampından uzak) -> pvp_net.gd herkese yollar. Her makine kampı (team_camp.gd) + sınır perdesini kurar.
-## - BAŞLANGIÇ: yerel oyuncu kendi takımının kampına taşınır.
-## - İYİLEŞME (yerel oyuncu, kendi üssünde): girer girmez, şartsız, YAVAŞ: saniyede azami canın + azami mana kalkanının HEAL_FRACTION'ı.
-## - YARATIK (host): üssün geri dönüş halkasına (RADIUS + REPEL_RING) giren yaratık hedefini bırakıp üsten uzağa hızla döner
-##   (enemy.gd apply_base_repel = görselsiz korku kaçışı). Üsteki oyuncu yaratıkların hedefi değildir (shelters: enemy.gd /
-##   enemy_world_bridge.gd), içindeki oyuncunun çevresinde yaratık doğmaz ve doğuş noktası üsse yakın düşmez (enemy_spawner.gd).
-## - RAKİP OYUNCU: kendi makinesinde sınırı geçemez ("move_blockers" çemberi YALNIZ rakip takımın makinesinde gruba girer).
-## Henüz YOK (sonraki aşamalar, docs/pvp/ILERLEME.md): PvP hasarı, üste PvP yasağı, ölünce üste doğuş, takım XP / görüş, minimap işareti,
-## atılma / ışınlanma yeteneklerinin sınırda kesilmesi, yaratık için C++ sert sınırı.
 
 const GameModeScript := preload("res://scripts/pvp/game_mode.gd")
 const TeamsScript := preload("res://scripts/pvp/teams.gd")
@@ -24,26 +13,19 @@ const BaseZonesScript := preload("res://scripts/pvp/base_zones.gd")
 const GuardCampsScript := preload("res://scripts/guard_camps.gd")
 const MapProfilesScript := preload("res://scripts/map_profiles.gd")
 
-## Koruma alanı yarıçapı BaseZones.radius'tan okunur (tam kampta RADIUS = 160, dar yerde küçülür; _build ayarlar).
 const REPEL_RING := 80.0
 const REPEL_TIME := 1.2
 const REPEL_EVERY := 0.2
-const HEAL_FRACTION := 0.02 ## saniyede azami can / mana kalkanının %2'si (boştan tama ~50 sn)
-## Doğuş noktası payı enemy_spawner.gd BASE_SPAWN_MARGIN'de (tek yer).
+const HEAL_FRACTION := 0.02
 const PLACE_STEP := 32.0
 const AVOID_GUARD_CAMP := 520.0
 const AVOID_MINE := 260.0
-## Yerel oyuncunun başlangıç yeri: kamp ateşinin kütük karesinin hemen güneyi (küçük kamp merkezden +23'e iner; çadırlar ateşin iki yanında,
-## çarpışma çemberleri kuzeyde); takımın kaçıncı oyuncusu olduğuna göre sola / sağa.
 const START_OFFSETS: Array[Vector2] = [Vector2(-36, 66), Vector2(36, 66), Vector2(-96, 66), Vector2(96, 66)]
-## Sınır perdesi renkleri (dünya efekti; Shaman E perdesiyle aynı shader): kendi üssün mavi, rakibinki kızıl.
 const ALLY_COLORS: Array[Color] = [Color(0.290, 0.659, 1.0), Color(0.651, 0.847, 1.0)]
 const ENEMY_COLORS: Array[Color] = [Color(0.86, 0.27, 0.22), Color(1.0, 0.62, 0.50)]
 
 var _built: bool = false
 var _repel_t: float = 0.0
-## Geri dönüşe rağmen üssün İÇİNDE kalan (duvara takılan / içeri savrulan) yaratık: örnek kimliği -> içeride geçen süre. STUCK_SECONDS'u geçen
-## halkanın dışındaki ilk boş noktaya ışınlanır (C++ sert sınırı yokken yedek; host).
 var _inside_t: Dictionary = {}
 const STUCK_SECONDS := 1.6
 var _camps: Array[Node] = []
@@ -56,7 +38,6 @@ func _ready() -> void:
 	if net != null:
 		net.bases_received.connect(_on_bases_received)
 	if _decides():
-		## Harita çarpışması (terrain_collision) ve diğer Main çocukları kurulsun diye iki kare sonra.
 		await get_tree().process_frame
 		await get_tree().process_frame
 		if is_inside_tree():
@@ -94,23 +75,17 @@ func _choose_and_publish() -> void:
 		push_warning("PvP üs yeri bulunamadı, başlangıç noktasının iki yanı kullanılıyor")
 		picked = [origin + Vector2(-600, 0), origin + Vector2(600, 0)]
 		clear = BasePlacementScript.CLEAR_STEPS[-1]
-	## Tam kampın sığdığı boşlukta kırpma yok (0); dar yerde kamp o yarıçapa küçülür.
 	var camp_r: float = 0.0 if clear >= BasePlacementScript.CLEAR_STEPS[0] else clear
 	print("PvP üsleri: %s kamp yarıçapı %s (%d ms)" % [str(picked), "tam" if camp_r <= 0.0 else str(camp_r), Time.get_ticks_msec() - t0])
 	var net: Node = PvpNetScript.instance()
 	if net != null:
-		net.publish_bases(picked, camp_r) ## bases_received -> _build
+		net.publish_bases(picked, camp_r)
 	else:
 		PvpNetScript.bases = picked
 		PvpNetScript.camp_radius = camp_r
 		_build(picked)
 
 
-## Kampın konmayacağı yerler: kenar bekçi kampları (yaratıklar geri döner ama kamp sürüsünün ortası olmaz), madenler (güvenli altın olmasın).
-## Kampın üstüne gelmemesi gereken harita süsleri: ağaç / çalı / saklanma çalılığı / bina / maden / düşman üssü / büyük nesne katmanlarının
-## ÇİZİLEN dikdörtgeni (taç dahil). terrain çarpışması yalnız gövdeyi sayıyordu: 2026-11-12 çekiminde haritanın küçük bir ağacı kamp ateşinin
-## arkasından çıkıyordu. Anahtar = yerleşim ızgarası hücresi (PLACE_STEP).
-## Küçük süs çalıları (Çalılar*) SAYILMAZ: haritanın her yerinde; sayılınca hiçbir yerde kampa yer kalmıyor, kamp kırpılıyordu (duman 2026-11-12).
 const DECOR_LAYER_PREFIXES: Array[String] = ["Ağaç", "Saklanma", "Düşman", "Özel maden", "Maden", "Ev", "ev", "Köprü", "Blacksmith", "blacksmith",
 		"Kayalar", "Eşya", "Orman parçaları"]
 
@@ -155,8 +130,6 @@ func _grid_key(rect: Rect2, p: Vector2) -> Vector2i:
 	return Vector2i(int(floor((p.x - rect.position.x) / PLACE_STEP)), int(floor((p.y - rect.position.y) / PLACE_STEP)))
 
 
-## Bekçi kampları SABİT tanımdan (guard_camps.gd CAMPS): GuardCamps kamplarını ilk tikinde kurar (_init_camps), üs seçimi ondan önce koşuyordu ->
-## liste boştu, üs güneydoğudaki düşman üssü kamplarının ortasına düşebiliyordu (2026-11-12 çekimi). Yarıçap = kaçınma + kampın kendi yarıçapı.
 func _avoid_list() -> Array:
 	var out: Array = []
 	var forest: TileMapLayer = GameManager.get_forest_layer()
@@ -178,7 +151,7 @@ func _build(centers: Array) -> void:
 	if _built or centers.size() < TeamsScript.TEAM_COUNT:
 		return
 	_built = true
-	BaseZonesScript.set_camp_radius(PvpNetScript.camp_radius) ## dar yerde (küçük kamp) koruma alanı da küçülür
+	BaseZonesScript.set_camp_radius(PvpNetScript.camp_radius)
 	var zones: Array = []
 	var my_team: int = TeamsScript.local_team()
 	var main: Node = get_parent()
@@ -193,7 +166,7 @@ func _build(centers: Array) -> void:
 		var border := BaseBorder.new()
 		border.name = "TeamBaseBorder%d" % t
 		border.setup(c, BaseZonesScript.radius, ALLY_COLORS if t == my_team else ENEMY_COLORS)
-		GroundSlotScript.add_on_floor(border, self) ## ekler: haritanın içi, zeminin hemen arkası (parent'sız düğüm ister)
+		GroundSlotScript.add_on_floor(border, self)
 		_borders.append(border)
 		var barrier := BaseBarrier.new()
 		barrier.name = "TeamBaseBarrier%d" % t
@@ -206,7 +179,6 @@ func _build(centers: Array) -> void:
 	_mark_minimap.call_deferred(my_team)
 
 
-## Minimapte iki üs: kendi üssüm mavi, rakibinki kızıl, "K" (kamp) işareti (görev işareti arayüzü, kimlik 9100 + takım). Madde 617.
 func _mark_minimap(my_team: int) -> void:
 	var main: Node = get_parent()
 	var hud: Node = main.get("hud") as Node if main != null else null
@@ -229,7 +201,6 @@ func _move_local_player_home(team: int) -> void:
 		player.reset_physics_interpolation()
 
 
-## Takımın üssündeki bu oyuncunun başlangıç / doğuş noktası (takım arkadaşları yan yana, duvara düşerse üssün merkezine yakın). Üs yoksa INF.
 func home_spot(team: int) -> Vector2:
 	var c: Vector2 = BaseZonesScript.center_of(team)
 	if c == Vector2.INF:
@@ -241,11 +212,10 @@ func home_spot(team: int) -> Vector2:
 	if GameManager.is_position_blocked_by_walls(spot):
 		spot = c + Vector2(0, 66)
 	if GameManager.is_position_blocked_by_walls(spot):
-		spot = c ## dar zindan: kamp ateşinin yanı (ateş engel değil)
+		spot = c
 	return spot
 
 
-## Ölen yerel oyuncunun doğacağı nokta (player.gd _pvp_teleport_home).
 func respawn_spot() -> Vector2:
 	return home_spot(TeamsScript.local_team())
 
@@ -303,7 +273,6 @@ func _repel_creatures() -> void:
 			_inside_t.erase(id)
 
 
-## Üs merkezinden yaratığın yönünde (yoksa çevresinde) halkanın hemen dışındaki ilk engelsiz nokta.
 func _outside_spot(c: Vector2, from: Vector2) -> Vector2:
 	var base_dir: Vector2 = (from - c).normalized() if from.distance_squared_to(c) > 1.0 else Vector2.RIGHT
 	var r: float = BaseZonesScript.radius + REPEL_RING + 24.0
@@ -325,8 +294,6 @@ func _exit_tree() -> void:
 	PvpNetScript.clear_match()
 
 
-## Üs sınırı perdesi: Shaman E aura perdesinin shader'ı (madde 586), takım renginde, kalıcı. Haritanın içinde zemin katmanlarının hemen arkası
-## (GroundSlot.add_on_floor): ağaç / ev / karakterlerin altı.
 class BaseBorder extends Node2D:
 	const MARGIN := 24.0
 	var _mat: ShaderMaterial
@@ -365,8 +332,6 @@ class BaseBorder extends Node2D:
 		draw_rect(Rect2(a, b - a), Color.WHITE)
 
 
-## Rakip takımın üssüne girişi engelleyen çember: "move_blockers" sözleşmesi (player.gd _block_movement_into_blockers). Gruba YALNIZ
-## yerel oyuncu bu üssün rakibiyken girer (sözleşmeyi yalnız yerel oyuncu okur) - kendi üssün engel değildir.
 class BaseBarrier extends Node2D:
 	var block_radius: float = 280.0
 	var blocks_local: bool = false

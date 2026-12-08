@@ -1,42 +1,30 @@
 extends Control
 
-## ÜST ORTA BOSS BARI (kullanıcı isteği 2026-10-05: "boss aktifken diğer oyunlardaki gibi ekranın üst ortasında, kendine özel can ve
-## kalkan barı tasarımı"; prototip T1 "Ahşap Plaket" seçildi; 2026-10-10'dan beri 3. tur R2 "Kafatası Madalyonu"). Sahnede canlı en az bir boss ("boss" grubu) varken gösterilir.
-##
-## Her peer KENDİ ekranı için kendi seçimini yapar (ağdan bir şey gönderilmez): host'ta gerçek yaratıkları, istemcide kuklaları okur
-## (can, kalkan ve ölüm zaten senkron; maks can/kalkan istemcide aynı formülle hesaplanıyor, bkz. enemy_spawner _rpc_client_spawn_creature).
-## TEK bar (kullanıcı isteği 2026-10-05: "birden fazla boss barı gözükmemeli"): kamera merkezine en yakın boss gösterilir, iki boss
-## yarışırken bar sürekli el değiştirmesin diye histerezisli (bkz. order_bosses). Final'de 13 boss birden çıksa da tek bar vardır.
-## Çizim boss_bar_art.gd'de (boss üstü kafatası plakasıyla ortak). Kendi opaklığı UISound'un "Arayüz Opaklığı" ayarına bağlı (main.gd).
 
 const ArtScript: GDScript = preload("res://scripts/boss_bar_art.gd")
 const MobileUI := preload("res://scripts/mobile_ui.gd")
 
-const TOP_Y := 50.0 ## FPS göstergesinin (y 8-44) ve sonsuz mod yazısının altı
+const TOP_Y := 50.0
 const PHONE_TOP_Y := 10.0
 const REFRESH_SECONDS := 1.0 / 15.0
 const FADE_SECONDS := 0.25
-## Ana boss el değiştirsin diye gereken üstünlük: yeni en yakın, eski ana bossun mesafesinin bu oranından (+ pay) yakın olmalı.
 const FOCUS_RATIO := 1.25
 const FOCUS_SLACK := 120.0
-## SON HASAR İZİ (R2, 2026-10-10): can düşünce kırmızının arkasında açık renkli şerit kalır, TRAIL_HOLD sn bekler (her yeni vuruş
-## beklemeyi yeniler) sonra saniyede TRAIL_SPEED bar oranıyla cana iner. Sadece görsel, ağdan bir şey gitmez.
 const TRAIL_HOLD := 0.45
 const TRAIL_SPEED := 0.55
 
-var scale_px: float = 3.0 ## 1 sanat pikseli = kaç ekran pikseli (telefonda 2)
-## Üst kenar (ekran y) sağlayıcısı: main.gd verir (telefonda görev satırlarının altı). Boşsa sabit TOP_Y.
+var scale_px: float = 3.0
 var top_y_getter: Callable = Callable()
 
-var _entry: Dictionary = {} ## gösterilen bossun {"name": String, "hp": float, "sh": float}; boş = gösterme
+var _entry: Dictionary = {}
 var _signature: String = ""
 var _main_id: int = 0
 var _timer: float = 0.0
 var _shown: bool = false
 var _tween: Tween = null
-var _trail: float = 0.0 ## son hasar izinin ulaştığı can oranı (>= gösterilen can)
+var _trail: float = 0.0
 var _trail_hold: float = 0.0
-var _trail_id: int = 0 ## izin ait olduğu boss (ana boss değişince iz sıfırlanır)
+var _trail_id: int = 0
 
 
 func _ready() -> void:
@@ -47,7 +35,6 @@ func _ready() -> void:
 	get_viewport().size_changed.connect(_layout)
 
 
-## Ekrandaki barın alt kenarı (ekran y); gösterilmiyorsa 0. main.gd bildirimleri (toast) bunun altına yerleştirir.
 func get_bottom_y() -> float:
 	return position.y + size.y if (_shown and visible) else 0.0
 
@@ -67,8 +54,6 @@ func _process(delta: float) -> void:
 	refresh()
 
 
-## Seçim kuralı (SAF - testler çağırır). items: [{"id": int, "dist": float}]; döner: id'ler, ana boss ilk, kalanlar yakından uzağa.
-## current_id canlı ve "yeterince yakın" kalıyorsa ana boss o kalır.
 static func order_bosses(items: Array, current_id: int) -> Array:
 	var sorted: Array = items.duplicate()
 	sorted.sort_custom(func(a: Dictionary, b: Dictionary) -> bool:
@@ -95,7 +80,6 @@ func _view_center() -> Vector2:
 	return cam.get_screen_center_position() if cam else Vector2.ZERO
 
 
-## İz kuralı (SAF - testler çağırır): bekleme bitene kadar iz yerinde kalır, sonra TRAIL_SPEED ile cana iner. Döner: (iz, kalan bekleme).
 static func trail_step(trail: float, hp: float, hold: float, delta: float) -> Vector2:
 	if trail <= hp:
 		return Vector2(hp, 0.0)
@@ -104,7 +88,6 @@ static func trail_step(trail: float, hp: float, hold: float, delta: float) -> Ve
 	return Vector2(maxf(hp, trail - TRAIL_SPEED * delta), 0.0)
 
 
-## Yeni okunan can oranına göre izi günceller: başka boss / can arttı -> iz = can; can düştü -> beklemeyi yeniler (iz yerinde kalır).
 func _update_trail(id: int, hp: float) -> void:
 	if id != _trail_id or _entry.is_empty() or hp >= _trail:
 		_trail_id = id
@@ -119,7 +102,6 @@ static func _ratio(value: float, maximum: float) -> float:
 	return clampf(value / maximum, 0.0, 1.0) if maximum > 0.0 else 0.0
 
 
-## Canlı bossları okur, gösterilecek listeyi kurar, değiştiyse yeniden çizer. (Testler doğrudan çağırabilir.)
 func refresh() -> void:
 	var center: Vector2 = _view_center()
 	var items: Array = []
@@ -145,15 +127,12 @@ func refresh() -> void:
 		"name": ArtScript.display_name(str(boss.get_meta("creature_id", ""))),
 		"hp": _ratio(float(boss.get("health")), float(boss.get("max_health"))),
 		"sh": _ratio(float(boss.get("item_shield_hp")), float(boss.get("item_shield_max"))),
-		## Çubukların içindeki sayılar (2026-10-09): "şimdiki / en çok". İmza bunları içerir - oran 0,001'den az değişse de sayı değişince yeniden çizilir.
 		"hp_text": ArtScript.bar_text(float(boss.get("health")), float(boss.get("max_health"))),
 		"sh_text": ArtScript.bar_text(float(boss.get("item_shield_hp")), float(boss.get("item_shield_max"))),
 	}
 	_show_entry(_main_id, e)
 
 
-## ÜÇ KARDEŞ (SAF - testler çağırır): sahnedeki kardeş bosslarından TEK bar girdisi. Parça sırası ArtScript.TRIO_IDS; ölen / silinen kardeşin parçası
-## boş (0) ama azami değeri toplam yazıda kalır (max_memory: kimlik -> [can maks, kalkan maks], çağıranın sözlüğü - kardeş ölünce düğüm gider).
 static func trio_entry(nodes: Array, max_memory: Dictionary) -> Dictionary:
 	var by_cid: Dictionary = {}
 	for b in nodes:
@@ -190,7 +169,7 @@ static func trio_entry(nodes: Array, max_memory: Dictionary) -> Dictionary:
 	}
 
 
-var _trio_max: Dictionary = {} ## Üç Kardeş: kardeş kimliği -> [can maks, kalkan maks] (ölen kardeşin parçası için)
+var _trio_max: Dictionary = {}
 
 
 func _show_entry(main_id: int, e: Dictionary) -> void:

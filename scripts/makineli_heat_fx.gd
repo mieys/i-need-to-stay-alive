@@ -1,27 +1,20 @@
 extends Node2D
 
-## MAKİNELİ NAMLU KIZARMASI (madde 652, 2026-11-13). Şarjör içinde hızlandıkça namlunun soğutma kanatçıkları uçtan geriye doğru
-## turuncuya, en yüksek hızda sarımsı beyaza döner; doldurmada ve ateş kesilince soğur. Silah dokusunun KENDİ pikselleri boyanır
-## (1 doku px = 1 kare; yeni şekil yok - piksel ızgarası silahla aynı).
-## İki yer kuralı (CLAUDE.md): kaster (weapon.gd _fire_at -> GunReloadFx.on_shot) ve uzak kukla (remote_player.gd "weapon_fire" ->
-## GunReloadFx.on_shot) AYNI shot() çağrısını yapar; doldurma başı (GunReloadFx.begin, iki tarafta da) cool() çağırır. Isı, bu şarjörde
-## görülen atış sayısından GunMagMath.ramp_heat ile hesaplanır -> ek RPC yok (kuklada özellik geliştirmeleri bilinmez: kozmetik yaklaşık).
 
 const GunMagMath := preload("res://scripts/gun_mag_math.gd")
 const KEY := "makineli"
 const NODE_NAME := "MakineliHeat"
-## assets/weapons/makineli/icon.png (64x64) namlunun siyah olmayan pikselleri: kanatçıklar x41-52, gövde x54-59, ağız x61.
 const HOT_PX := [Vector2i(61, 19), Vector2i(41, 20), Vector2i(42, 20), Vector2i(44, 20), Vector2i(46, 20), Vector2i(48, 20), Vector2i(50, 20),
 	Vector2i(52, 20), Vector2i(54, 20), Vector2i(55, 20), Vector2i(56, 20), Vector2i(57, 20), Vector2i(58, 20), Vector2i(59, 20), Vector2i(61, 20),
 	Vector2i(41, 21), Vector2i(42, 21), Vector2i(44, 21), Vector2i(46, 21), Vector2i(48, 21), Vector2i(50, 21), Vector2i(52, 21), Vector2i(58, 21),
 	Vector2i(59, 21), Vector2i(61, 21)]
 const MUZZLE_X := 61
-const SPREAD_PX := 20.0 ## tam ısıda kızarma ağızdan bu kadar piksel geriye yayılır
-const HOT_A := Color(1.0, 0.42, 0.12) ## ılık: koyu turuncu
-const HOT_B := Color(1.0, 0.9, 0.55) ## en yüksek hız: sarımsı beyaz
+const SPREAD_PX := 20.0
+const HOT_A := Color(1.0, 0.42, 0.12)
+const HOT_B := Color(1.0, 0.9, 0.55)
 const MAX_ALPHA := 0.85
-const IDLE_COOL_AFTER := 0.3 ## son atıştan bu kadar sn sonra soğumaya başlar
-const COOL_RATE := 1.4 ## ısı/sn
+const IDLE_COOL_AFTER := 0.3
+const COOL_RATE := 1.4
 const RELOAD_COOL_RATE := 3.0
 
 var icon: Sprite2D = null
@@ -43,14 +36,12 @@ static func _find(p_icon: Node2D, create: bool) -> Node:
 	return n
 
 
-## Her atışta (kaster + kukla).
 static func shot(p_icon: Node2D) -> void:
 	var n: Node = _find(p_icon, true)
 	if n != null:
 		n.call("_on_shot")
 
 
-## Doldurma başladı: sayaç sıfır, namlu hızla soğur.
 static func cool(p_icon: Node2D) -> void:
 	var n: Node = _find(p_icon, false)
 	if n != null:
@@ -67,7 +58,6 @@ func _on_shot() -> void:
 	shots += 1
 	_since_shot = 0.0
 	_cooling_fast = false
-	## shots. atışın öncesindeki aralık = (shots - 2). aralık; ilk atış soğuk
 	var h: float = GunMagMath.ramp_heat(KEY, shots - 2) if shots >= 2 else 0.0
 	heat = maxf(heat, h)
 	set_process(true)
@@ -86,7 +76,6 @@ func _process(delta: float) -> void:
 func _draw() -> void:
 	if heat <= 0.01 or icon == null or not is_instance_valid(icon) or icon.texture == null:
 		return
-	## Yalnız silahın kendi çizimi görünürken (doldurmanın şarjörsüz gövdesi de aynı namlu pikselleri) - başka doku varsa çizme.
 	var tex_size: Vector2 = icon.texture.get_size()
 	if tex_size != Vector2(64.0, 64.0):
 		return

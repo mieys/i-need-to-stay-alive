@@ -120,6 +120,28 @@ func test_entrance_follows_a_moved_house_and_ignores_stray_cells() -> void:
 	_cleanup()
 
 
+## 2026-12-06 (kullanıcı: "kapıya doğru yürümememize rağmen içeri giriyoruz"): giriş dairesinde herhangi bir yerde yukarı basmak
+## eve sokmamalı - yalnız kapının önünde, ağırlıkla kuzeye yürürken.
+func test_walking_in_only_straight_into_the_door() -> void:
+	var house: Node2D = _make_real_world()
+	var e: Vector2 = house.get("_exterior_entrance_pos")
+	var cx: float = house.door_center_x()
+	assert(absf(cx - e.x) <= 24.0, "Kapı ortası girişin yakınında olmalı: %s / %s" % [str(cx), str(e.x)])
+	var front: Vector2 = Vector2(cx, e.y + 28.0) ## kapının ortasında duvara dayanmış ayak
+	assert(house._walking_into_door(front, Vector2.UP), "Kapının önünde kuzeye yürüyen girmeli")
+	assert(house._walking_into_door(front, Vector2(0.3, -0.95).normalized()), "Hafif açıyla kuzeye yürüyen girmeli")
+	assert(not house._walking_into_door(front, Vector2(1.0, -1.0).normalized()), "Kapının önünde ÇAPRAZ yürüyen girmemeli")
+	assert(not house._walking_into_door(front, Vector2.RIGHT), "Kapının önünden yana geçen girmemeli")
+	assert(not house._walking_into_door(front, Vector2.ZERO), "Duran girmemeli")
+	assert(not house._walking_into_door(front + Vector2(-32.0, 0.0), Vector2.UP), "Kapının yanındaki duvar önünde kuzeye basan girmemeli")
+	assert(not house._walking_into_door(front + Vector2(40.0, 0.0), Vector2.UP), "Giriş dairesinin kenarında kuzeye basan girmemeli")
+	assert(not house._walking_into_door(e + Vector2(0.0, 52.0), Vector2.UP), "Kapıdan ~3 karo uzakta henüz girmemeli")
+	var safe: Vector2 = house.get("_exterior_safe_return_pos") + Vector2(0.0, HouseInteriorScript.PLAYER_FEET_OFFSET)
+	if absf(safe.x - cx) > 16.0:
+		assert(not house._walking_into_door(safe, Vector2.UP), "Çıkış noktasında kuzeye basan hemen geri girmemeli")
+	_cleanup()
+
+
 func test_without_a_map_the_fallback_positions_are_used() -> void:
 	var house: Node2D = HouseInteriorScript.new()
 	add_child(house)

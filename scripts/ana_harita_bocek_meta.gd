@@ -1,7 +1,5 @@
 extends RefCounted
 
-## ANA HARİTA gece ateş böceği alanları - tools/ates_bocegi/gen_ana_bocek.py --write ÜRETİR (elle düzenleme; üreteç ezer).
-## [merkez (HARİTA KÖKÜNÜN yerel koordinatı), yarıçap] - nehir / gölet kıyıları ve orman kenarındaki açıklıklar (madde 761).
 
 const FIREFLY_ZONES := [
 	[Vector2(3501.8, 105.8), 57.5],

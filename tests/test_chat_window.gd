@@ -82,6 +82,26 @@ func test_emoji_picker_inserts_token_at_caret() -> void:
 	le.queue_free()
 
 
+func test_debug_panel_hides_chat_unless_typing() -> void:
+	var hud: Node = (load("res://scripts/hud.gd") as GDScript).new()
+	hud.call("_create_chat_ui")
+	hud.call("_setup_debug_mode")
+	var panel: Control = (hud.get("_chat_layer") as CanvasLayer).get_node("ChatPanel")
+	var menu: Control = hud.get("_debug_menu")
+	var input: LineEdit = hud.get("_chat_input")
+	menu.visible = true
+	hud.call("_refresh_chat_cover")
+	assert(not panel.visible, "debug acikken sohbet gizli")
+	input.visible = true
+	hud.call("_refresh_chat_cover")
+	assert(panel.visible, "yazarken sohbet gorunur")
+	input.visible = false
+	menu.visible = false
+	hud.call("_refresh_chat_cover")
+	assert(panel.visible, "debug kapaninca sohbet geri gelir")
+	hud.free()
+
+
 func test_bubble_with_emoji_sizes_box() -> void:
 	var b: Node2D = ChatBubble.new()
 	add_child(b)

@@ -1,26 +1,18 @@
 extends "res://scripts/enchant_behavior.gd"
 
-## Sıçrayan Zehir (Zehir Asası, kalıcı özellik; madde 592, 2026-11-11) - bkz. weapon_traits.gd "sicrayan_zehir". Eski "Bulaşıcı Salgı"nın
-## yerine (görünmeyen ölüm bulaşması Oakley'nin Salgın Zehir'iyle aynı koddu; yaratıklar zehir işlemeden ölüyordu).
-## Zehrin kendisi ortak poison_* anahtarlarıyla (_generic_hit -> apply_poison_to). Burada: bu asanın zehirlediği düşmanlar kaydedilir
-## ({düğüm, zehrin bittiği an, kalan sıçrama}); ZEHİRLİYKEN ölünce (kim öldürürse öldürsün: GameManager.enemy_died her makinede gelir,
-## Kırık Buz deseni) cesetten leap_count damla leap_range içindeki en yakın düşmana (önce bu asanın zehirlemediği) sıçrar, LEAP_TIME sonra
-## varır: önce zehir (kalan sıçrama 1 azalır = zincir), sonra saldırı gücü x leap_ap hasar (damla öldürürse zincir sürsün diye bu sıra).
-## Yalnız sahibin makinesinde çalışır (hasar hit() / zehir el() -> host), görsel EnchantFx "poison_leap" ile herkese (poison_drip_fx.gd leap).
-## Yere kalıcı bir şey bırakmaz; aynı anda en çok MAX_IN_FLIGHT damla uçar (kalabalık ölümde ekran dolmasın).
 
 const LimboScript := preload("res://scripts/limbo.gd")
 const LEAP_TIME := 0.28
 const MAX_IN_FLIGHT := 6
 const MATCH_DIST := 8.0
-const GRACE_MS := 150 ## zehrin bittiği andan sonra ölüm hâlâ "zehirliyken" sayılır (son tik ile ölüm aynı karede)
+const GRACE_MS := 150
 const MAX_TRACKED := 200
 
-var _poisoned: Dictionary = {} ## düşman kimliği -> {"node", "until", "hops"}
-var _reserved: Dictionary = {} ## uçan damlanın hedefi (kimlik -> true): iki damla aynı düşmana gitmesin
+var _poisoned: Dictionary = {}
+var _reserved: Dictionary = {}
 var _in_flight: int = 0
-var _next_hops: int = -1 ## >= 0: sıradaki apply_poison_to bir damladan (kalan sıçrama bu)
-var leaps: int = 0 ## gönderilen damla sayısı (test / ölçüm)
+var _next_hops: int = -1
+var leaps: int = 0
 
 
 func _on_setup() -> void:
@@ -44,7 +36,7 @@ func _track(t: Node, hops: int) -> void:
 	var id: int = t.get_instance_id()
 	var prev: Dictionary = _poisoned.get(id, {})
 	if not prev.is_empty():
-		hops = maxi(hops, int(prev["hops"])) ## asanın kendi atışı damlanın kısalmış zincirini tazeler, tersi olmaz
+		hops = maxi(hops, int(prev["hops"]))
 	_poisoned[id] = {"node": t, "until": Time.get_ticks_msec() + int(f("poison_dur", 6.0) * 1000.0), "hops": hops}
 	if _poisoned.size() > MAX_TRACKED:
 		_prune()
@@ -75,7 +67,7 @@ func _on_enemy_died(pos: Vector2) -> void:
 		if nd.get("is_dead") != true:
 			continue
 		if now > int(rec["until"]) + GRACE_MS:
-			_poisoned.erase(id) ## zehri bitmişken öldü
+			_poisoned.erase(id)
 			continue
 		if (nd as Node2D).global_position.distance_to(pos) > MATCH_DIST:
 			continue
@@ -96,7 +88,6 @@ func _leap_from(pos: Vector2, dead: Node, hops: int) -> void:
 		_send(pos, t, hops - 1)
 
 
-## Cesetten leap_range içinde: önce bu asanın zehirlemediği en yakın düşman, yoksa en yakın; uçan bir damlanın hedefi hiç seçilmez.
 func leap_target(pos: Vector2, dead: Node) -> Node2D:
 	var now: int = Time.get_ticks_msec()
 	var best: Node2D = null
@@ -123,7 +114,6 @@ func _send(from: Vector2, t: Node2D, hops_left: int) -> void:
 	_in_flight += 1
 	leaps += 1
 	fx("poison_leap", from, {"to": t.global_position, "time": LEAP_TIME})
-	## Düğüm değil kimlik bağlanır (uçuşta ölüp silinen hedef "previously freed" hatası vermesin); ağaç duraklayınca bekler.
 	get_tree().create_timer(LEAP_TIME, false).timeout.connect(_arrive.bind(id, hops_left))
 
 

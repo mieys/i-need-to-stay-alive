@@ -72,7 +72,27 @@ def cicek_rengi(c):
     return 70 <= r <= 100 and 120 <= g <= 135 and 66 <= b <= 90  # bitkinin zemindeki gölgesi
 
 
+# ADA RENGİ (2026-12-03): ada çimi (koyu teal + "v" izleri) cicek_rengi'nin "turkuaz yaprak" / "koyu sap" kurallarına da uyuyor ve CIM_RENK ana
+# haritanın çim tonları -> renk kuralı çimi de silerdi. Çiçek pikselleri ana harita renkli eski çekimden bir kez çıkarılmış maskeden okunur
+# (out/kadrajB_cicek_maske.png, kadraj aynı) ve maske DIŞINDAKİ komşuların en sık rengiyle doldurulur. Maske yoksa eski renk kuralı.
+CICEK_MASKE = os.path.join(HERE, "out", "kadrajB_cicek_maske.png")
+
+
+def cicek_maskesi_yaz(ana_ham):
+    """Ana harita renkli ham çekimden (KAMP_ANA=1 kadrajB.png) çiçek maskesini yazar."""
+    px = ana_ham.load()
+    m = Image.new("L", (W, H), 0)
+    x0, y0, x1, y1 = CICEK_BOLGE
+    for y in range(y0, y1):
+        for x in range(x0, x1):
+            if cicek_rengi(px[x, y][:3]):
+                m.putpixel((x, y), 255)
+    m.save(CICEK_MASKE)
+
+
 def cicek_sil(img):
+    if os.path.exists(CICEK_MASKE):
+        return _cicek_sil_maske(img, Image.open(CICEK_MASKE).convert("L").load())
     px = img.load()
     x0, y0, x1, y1 = CICEK_BOLGE
     hedef = [(x, y) for y in range(y0, y1) for x in range(x0, x1) if cicek_rengi(px[x, y][:3])]
@@ -89,6 +109,25 @@ def cicek_sil(img):
                 px[x, y] = (103, 154, 82, 255)
             break
         hedef = kalan
+    return img
+
+
+def _cicek_sil_maske(img, mk):
+    px = img.load()
+    x0, y0, x1, y1 = CICEK_BOLGE
+    hedef = {(x, y) for y in range(y0, y1) for x in range(x0, x1) if mk[x, y]}
+    while hedef:
+        dolan = {}
+        for x, y in hedef:
+            komsu = [px[x + dx, y + dy][:3] for dy in (-1, 0, 1) for dx in (-1, 0, 1)
+                     if (dx or dy) and (x + dx, y + dy) not in hedef]
+            if komsu:
+                dolan[(x, y)] = max(set(komsu), key=komsu.count) + (255,)
+        if not dolan:
+            break
+        for p, c in dolan.items():
+            px[p] = c
+        hedef -= set(dolan)
     return img
 
 
@@ -132,10 +171,24 @@ AKINTI_HIZA = 12
 AKINTI_KIYI_PAY = 4  # nehir bölgesi = su maskesi + bu kadar px (kıyı köpüğü / saçak); dışı (salınan fideler, çalı) şeride girmez
 
 
+# ADA RENGİ (2026-12-03): çekim artık ada profilinin su rengiyle (hr_su_ayar, koyu camgöbeği) -> water_mask'ın "mavi" kuralı suyu tanımaz.
+# Kadraj değişmediği için su geometrisi aynı: maske ana harita renkli eski çekimden üretilmiş hazır maskeden okunur (out/kadrajB_su_maske.png =
+# ada öncesi assets/ui/ana_menu/nehir_kamp_su.png). Kadraj değişirse: KAMP_ANA=1 ile çekip bu dosyayı sil, maske yine renkten çıkar.
+SU_MASKE = os.path.join(HERE, "out", "kadrajB_su_maske.png")
+
+
+def su_maskesi(tam):
+    if os.path.exists(SU_MASKE):
+        m = Image.open(SU_MASKE).convert("L")
+        assert m.size == (W, H), m.size
+        return m
+    return water_mask(tam)
+
+
 def _nehir_bolgesi(base):
     """Su maskesinin AKINTI_KIYI_PAY px genişletilmişi: yalnız burası şeride girer. Çayırdaki fideler / çalılar kendi rüzgâr
     shader'larıyla sürekli salınır (döngüsü yok) - onları almak döngüyü bozuyordu, tabanda durağan kalırlar."""
-    m = water_mask(base).load()
+    m = su_maskesi(base).load()
     bolge = [[False] * W for _ in range(H)]
     for y in range(H):
         for x in range(W):
@@ -200,6 +253,45 @@ def akinti_serit(base):
 BITKI_PAY = 2
 
 
+# AĞAÇ DİBİ LEKESİ (2026-12-03, kullanıcı menüde ağaç diplerini göstererek: "ağaç diplerindeki renk farkını düzelt"): pembe ağaç karosunun
+# kendi dibindeki düz çim elipsi ağaçla birlikte bitki katmanına giriyordu; ağaç shader'ı ada çimi desenini (cim_stil) almadığı için zeminin
+# "v" izli koyu teal çiminin üstünde açık, düz bir leke gibi duruyordu. Ağaç öbeklerinde (yeşil olmayan >= AGAC_EN_AZ px) bu lekenin renkleri
+# (ada rengiyle çekimdeki hâli) bitki sayılmaz -> altından taban zemini (ağaçsız çekim) görünür; kökler ağaçla kalır. Eğrelti / çiçek dokunulmaz.
+AGAC_DIBI_RENK = {(41, 130, 86), (27, 111, 88), (29, 89, 58)}
+AGAC_EN_AZ = 200
+
+
+def agac_dibi(a, mask):
+    """Silinecek ağaç dibi pikselleri (H, W) bool."""
+    yesil = (a[:, :, 1] > a[:, :, 0] + 15) & mask
+    renk = np.zeros((H, W), bool)
+    for c in AGAC_DIBI_RENK:
+        renk |= np.all(a[:, :, :3] == c, axis=2)
+    renk &= mask
+    sil = np.zeros((H, W), bool)
+    gorulen = np.zeros((H, W), bool)
+    for y0, x0 in zip(*np.nonzero(mask)):
+        if gorulen[y0, x0]:
+            continue
+        gorulen[y0, x0] = True
+        yigin, noktalar = [(y0, x0)], []
+        while yigin:
+            y, x = yigin.pop()
+            noktalar.append((y, x))
+            for dy in (-1, 0, 1):
+                for dx in (-1, 0, 1):
+                    yy, xx = y + dy, x + dx
+                    if 0 <= yy < H and 0 <= xx < W and mask[yy, xx] and not gorulen[yy, xx]:
+                        gorulen[yy, xx] = True
+                        yigin.append((yy, xx))
+        if sum(1 for y, x in noktalar if not yesil[y, x]) >= AGAC_EN_AZ:
+            for y, x in noktalar:
+                if renk[y, x]:
+                    sil[y, x] = True
+    print("agac dibi: %d piksel silindi" % int(sil.sum()))
+    return sil
+
+
 def bitki_katmani(dolu_ham, zemin_ham, dolu, zemin, serit):
     """(bitki RGBA, veri RGBA). Ham fark VE eşyalı/çiçeksiz hâllerin farkı: eşyanın örttüğü ya da cicek_sil'in sildiği piksel bitki sayılmaz.
     Akıntı şeridinin herhangi bir karesinde değişen piksel (kıyı köpüğü, akıntı çizgisi: iki çekim arasında karo animasyonu ilerler) de sayılmaz."""
@@ -214,6 +306,7 @@ def bitki_katmani(dolu_ham, zemin_ham, dolu, zemin, serit):
         for sx in range(0, s_alfa.shape[1], W):
             hareketli |= s_alfa[sy:sy + H, sx:sx + W] > 0
     mask &= ~hareketli
+    mask &= ~agac_dibi(a, mask)
     bitki = np.zeros((H, W, 4), np.uint8)
     bitki[mask] = a[mask].astype(np.uint8)
     veri = np.zeros((H, W, 4), np.uint8)
@@ -267,7 +360,7 @@ def main():
     print("akinti: %d kare, kare %.1f ms (menu_camp_scene.gd AKINTI_FRAMES / AKINTI_FPS)" % (adim, adim_ms))
     tam = base.copy()  # su maskesi kıyı sanatı DAHİL görüntüden (yoksa kıyı çimeni gece ışığında su gibi boyanırdı)
     tam.alpha_composite(serit.crop((0, 0, W, H)))
-    mask = water_mask(tam)
+    mask = su_maskesi(tam)
     bitki = veri = None
     p_dolu = os.path.join(HERE, "out", "kadrajB_bitkili.png")
     p_zemin = os.path.join(HERE, "out", "kadrajB_zemin.png")

@@ -1,18 +1,13 @@
 extends "res://scripts/enchant_behavior.gd"
 
-## Beam of Zeus (Yıldırım Asası) - bkz. EnchantDefs "beam_of_zeus". Bekleme süresi dolunca (kullanıcı: kendiliğinden) en
-## kalabalık yöne sahibini izleyen kalın, delip geçen bir ışın (enchant_area "zeus" + zeus_tile karoları). Asanın normal ince
-## ışını aynen devam eder. Final: bekleme 7 sn (2026-10-04 denge turu: taban 60 -> 15 sn), ışının değdikleri bitişte patlayıp zincirleme şimşek (zeus_burst).
-## Bekleme sayacı silah meta'sında (kart alınınca sıfırlanmasın).
 
 const DIR_SAMPLES := 16
-const SHEET_WIDTH := 18.0 ## zeus_tile karosundaki çekirdek kalınlığı (dünya)
+const SHEET_WIDTH := 18.0
 
 
 func _on_setup() -> void:
 	if float(keep_get("zeus_cd_left", -1.0)) < 0.0:
-		keep_set("zeus_cd_left", 3.0) ## efsun ilk alındığında ilk ışın kısa süre sonra
-	## Beklemeyi kısaltan kart sonradan alınırsa kalan süre yeni tavanı aşmasın.
+		keep_set("zeus_cd_left", 3.0)
 	keep_set("zeus_cd_left", minf(float(keep_get("zeus_cd_left", 0.0)), _cooldown()))
 
 
@@ -35,7 +30,7 @@ func process_extra(delta: float) -> void:
 	var width: float = f("zeus_width", 18.0)
 	var dir: Vector2 = _best_dir(pl.global_position, beam_len, width)
 	if dir == Vector2.ZERO:
-		keep_set("zeus_cd_left", 0.0) ## menzilde düşman yok - hazır bekler
+		keep_set("zeus_cd_left", 0.0)
 		return
 	keep_set("zeus_cd_left", _cooldown())
 	area("zeus", pl.global_position, {"follow": true, "dir": dir, "tile_len": beam_len, "width": width, "tick": f("zeus_tick", 0.25),
@@ -44,7 +39,6 @@ func process_extra(delta: float) -> void:
 		"sheet_scale": Vector2(1.0, width / SHEET_WIDTH)})
 
 
-## En çok düşmanı kesen yön (16 yön örneklenir). Hiç düşman yoksa ZERO.
 func _best_dir(origin: Vector2, beam_len: float, width: float) -> Vector2:
 	var near: Array = []
 	for e in enemies_near(origin, beam_len):

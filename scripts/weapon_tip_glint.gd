@@ -1,8 +1,5 @@
 extends Node2D
 
-## En üst kademe (demirci 5) silahın ucunda "şing" parıltısı (madde 247): çıkış animasyonunun sonunda ve karakter durunca.
-## 4 kollu piksel yıldız + kısa çaprazlar (madde 245 prototipindeki gibi), 1 dünya px kalınlık (zoom 2'de 2 ekran px), sin zarfı.
-## İkonun ucunu (WeaponTip.tip_global) her karede izler; süre bitince kendini siler.
 
 const WeaponTipScript := preload("res://scripts/weapon_tip.gd")
 const LIFE := 0.26
@@ -43,7 +40,6 @@ func _draw() -> void:
 		return
 	var r: float = roundf(1.5 + 4.0 * k)
 	var c := Color(COL.r, COL.g, COL.b, k)
-	## kollar 1 px kalın, merkez 1 px kare (yarım px ızgara: düğüm 0,5'e yuvarlı)
 	draw_rect(Rect2(-r, -0.5, r * 2.0, 1.0), c)
 	draw_rect(Rect2(-0.5, -r, 1.0, r * 2.0), c)
 	var d: float = roundf(r * 0.35)

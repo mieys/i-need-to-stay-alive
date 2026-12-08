@@ -1,35 +1,15 @@
 extends Node2D
 
-## Şimşek Asası'nın kesintisiz ışını (namludan hedefe).
-##
-## YENİDEN TASARIM (kullanıcı isteği 2026-09-25: "yıldırım asasının yıldırım efektini v.s yeniden tasarlamanı istiyorum
-## pixel tarzda sonrasında spritesheete dönüştür ki performans düşmesin"): eskiden her karede antialias'lı çizgi
-## zikzakları + script'te tek tek hesaplanan kıvılcım parçacıkları çiziliyordu. Artık:
-##  - ışın gövdesi: lightning_strip.gd (piksel şimşek karoları, FLICKER_INTERVAL'da bir yeniden karıştırılır),
-##  - hedefte: "impact" sprite döngüsü (cızırdayan kıvılcım çekirdeği),
-##  - namluda: "orb" sprite döngüsü (asanın ucunda titreyen elektrik topu).
-## Hepsi tools/gen_lightning_staff_fx.py sayfaları, 1 sanat pikseli = 1 dünya birimi.
-##
-## top_level: hem yerelde (current_scene çocuğu) hem uzak oyuncuda (RemotePlayer çocuğu - ölçekli kök) AYNI dünya
-## koordinatında, aynı boyda çizilir (eskiden uzak kopyanın boyu ebeveyn ölçeğine bağlıydı).
 
+const CreatureDepthScript := preload("res://scripts/creature_depth.gd")
 const LightningStrip := preload("res://scripts/lightning_strip.gd")
 const ImpactFrames := preload("res://assets/fx/lightning_staff/impact_frames.tres")
 const OrbFrames := preload("res://assets/fx/lightning_staff/orb_frames.tres")
 const FLICKER_INTERVAL := 0.05
 const AudioBusesScript := preload("res://scripts/audio_buses.gd")
-## Işın uğultusu seviyesi (±1,5 dB titrer). 2026-10-19 (kullanıcı: "sesi düşük olan silahların sesini tatmin edici olacak şekilde arttır"):
-## -7,5 -> -4,5 (ölçüm: etkin kısa süreli RMS -29,6 -> -26,6 dB; sürekli döngü olduğu için tek atışlı silahlardan ~5 dB alçakta).
-## Aynı gün madde 294 (vuruş sesleri geldi): -4,5 -> -7,5 - vuruşlar uğultunun üstünde net duyulsun diye, her tikte DUCK_SEC boyunca DUCK_DB çöker.
 const BEAM_SFX_DB := -7.5
-var _remote_db: float = 0.0 ## uzak oyuncunun ışını: AudioBuses.remote_weapon_db() (setup_network)
+var _remote_db: float = 0.0
 
-## VURUŞ SESLERİ (2026-10-19, madde 294; kullanıcı: "hasar verdiğimizi hissettirsin" + "ilk yıldırım için de efekt istemiştim"): eskiden tikte
-## yalnız oyuncunun ortak fire.mp3'ü çalıyordu (oyunda uğultunun ~13 dB altında = duyulmuyordu). Artık hedefte her tikte kısa vuruş (4 dosya,
-## art arda aynısı yok, perde ±%6), kritik tikte ağır vuruş, ışın hedefe çakınca İLK ÇAKIŞ (sahip başına en fazla STRIKE_MIN_GAP_MS'de bir -
-## kalabalıkta en yakın hedef sık değişir). Ses: tools/proto_20261019/yildirim_ses_proto.py "A - Çatırtı + Küt Darbe" (--oyuna dosyaları yazar
-## ve buradaki dB'leri basar). Sesler ışın düğümünün çocuğu DEĞİL (öldüren tikten hemen sonra ışın silinir, ses kesilirdi): tek seferlik çalıcı.
-## Kaster: weapon.gd (_process_continuous_beam / _deal_beam_tick, ağa "beam_hit"); uzak: remote_player.gd _start_beam_vfx / _beam_hit_sfx.
 const HIT_STREAMS := [
 	preload("res://assets/audio/lightning/vurus_1.wav"),
 	preload("res://assets/audio/lightning/vurus_2.wav"),
@@ -38,19 +18,15 @@ const HIT_STREAMS := [
 ]
 const CRIT_STREAM: AudioStream = preload("res://assets/audio/lightning/kritik.wav")
 const STRIKE_STREAM: AudioStream = preload("res://assets/audio/lightning/ilk_cakis.wav")
-## 2026-10-20 (madde 344, kullanıcı: "yıldırım asasının sıçrama zap zap sesini kıs"): her tikte (~0,5 sn) çalan vuruş oyundaki EN SIK ve en yüksek
-## tekrarlı silah sesiydi (-23,5; diğer atışlar -23..-28) -> tik +3 -> -2 (oyunda -28,5), kritik +1,7 -> -2,3 (-25). İlk çakış (tek olay) aynı.
-const HIT_DB := -2.0 ## vuruş dosyaları anlık K -26,5 -> oyunda -28,5 (uğultu -27,8, her tikte çöker); kritik -25, ilk çakış -21
+const HIT_DB := -2.0
 const CRIT_DB := -2.3
 const STRIKE_DB := 0.3
 const STRIKE_MIN_GAP_MS := 500
-## Taban tik aralığı (beam_tick_interval 0,37 / saldırı hızı çarpanı 0,7). Daha sık tikte vuruş kazancı sqrt(aralık / bu): saniye başına ses
-## enerjisi sabit kalır, yüksek saldırı hızında makineli tüfek gibi gürlemez.
 const HIT_REF_INTERVAL := 0.5
 const DUCK_DB := -4.0
 const DUCK_SEC := 0.12
 static var _last_hit_idx: int = -1
-static var _last_strike_ms: Dictionary = {} ## sahip anahtarı (silah / uzak oyuncu instance id) -> son ilk çakış (ms)
+static var _last_strike_ms: Dictionary = {}
 var _hum_db: float = BEAM_SFX_DB
 var _duck_left: float = 0.0
 
@@ -59,11 +35,8 @@ var _duck_left: float = 0.0
 var _origin: Node2D = null
 var _target: Node2D = null
 
-## Ağ (remote) modu: uzak oyuncularda gerçek bir Enemy node referansı yok, broadcast_player_vfx ile sadece hedefin ve
-## namlunun konumu gelir (bkz. remote_player.gd _start_beam_vfx/_update_beam_vfx, network_manager.gd "beam_start"/
-## "beam_update").
 const BeamNetSmooth := preload("res://scripts/beam_net_smooth.gd")
-var _net_smooth = BeamNetSmooth.new() ## uzak ışın: ağ konumlarını yumuşatır (Talon E'de ışın dönerken sıçramasın)
+var _net_smooth = BeamNetSmooth.new()
 var _use_network_target: bool = false
 var _network_target_pos: Vector2 = Vector2.ZERO
 var _network_origin_pos: Vector2 = Vector2.ZERO
@@ -73,15 +46,15 @@ var _tiles := PackedInt32Array()
 var _flicker_timer: float = 0.0
 var _impact: AnimatedSprite2D = null
 var _orb: AnimatedSprite2D = null
-## Hedef yaratıktan dökülen hafif kıvılcımlar (madde 299; staff_tip_fx.gd "elec_hit"). Sahne kökünde: ışın bitince kalanlar söner.
 const StaffTipFxScript := preload("res://scripts/staff_tip_fx.gd")
 var _hit_fx: Node2D = null
 
 
 func _ready() -> void:
 	top_level = true
+	z_as_relative = false
+	z_index = CreatureDepthScript.ABOVE_CREATURES_Z
 	texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
-	## Eski sahnedeki kullanılmayan sprite düğümleri (varsa) gizli kalsın.
 	for old_name in ["Bolt", "Spark"]:
 		var old: CanvasItem = get_node_or_null(old_name) as CanvasItem
 		if old:
@@ -111,8 +84,6 @@ func setup(origin: Node2D, target: Node2D) -> void:
 	_use_network_target = false
 
 
-## Uzak oyuncularda çağrılır. Orijin olarak silahın gerçek namlu konumu, hedef olarak da ağdan gelen hedef konumu
-## kullanılır; eksik eski paketlerde RemotePlayer konumu güvenli geri dönüş olarak korunur.
 func setup_network(target_pos: Vector2, extra_data: Dictionary) -> void:
 	_origin = null
 	_target = null
@@ -127,8 +98,6 @@ func setup_network(target_pos: Vector2, extra_data: Dictionary) -> void:
 	_net_smooth.push(_network_origin_pos, _network_target_pos)
 
 
-## Uzak oyuncu: ışın ağdaki namlu konumundan değil, kuklanın kendi asa ucundan (ikonun çocuğu işaret düğümü) çıkar - bkz.
-## fx_rainbow_beam.gd set_net_origin (ağ konumu geriden gelir, kukla ikonu onunla örtüşmezdi). Uç (hedef) ağdan.
 var _net_origin_node: Node2D = null
 
 
@@ -136,12 +105,10 @@ func set_net_origin(node: Node2D) -> void:
 	_net_origin_node = node
 
 
-## Işının (yumuşatılmış) bitiş noktası - kukla asasını ışının yönüne çevirmek için.
 func beam_to() -> Vector2:
 	return _net_smooth.to_pos()
 
 
-## Uzak oyuncularda hedef ve silah namlusu pozisyonunu tazeler.
 func update_target(target_pos: Vector2, origin_pos: Vector2 = Vector2.ZERO) -> void:
 	_network_target_pos = target_pos
 	if origin_pos != Vector2.ZERO:
@@ -163,7 +130,6 @@ func _process(delta: float) -> void:
 		to = _net_smooth.to_pos()
 	elif _target and is_instance_valid(_target):
 		to = _target.global_position
-	## Kök hedefte (isabet ucu) durur; ışın yerel olarak namludan köke çizilir.
 	global_position = to
 	if _hit_fx != null and is_instance_valid(_hit_fx):
 		_hit_fx.emit_hit(to, delta)
@@ -173,11 +139,9 @@ func _process(delta: float) -> void:
 	if _flicker_timer <= 0.0 or _tiles.size() < LightningStrip.tile_count(from, to):
 		_flicker_timer = FLICKER_INTERVAL
 		_tiles = LightningStrip.reroll(LightningStrip.tile_count(from, to))
-	## Dinamik elektrik cızırtısı (sesin kendisi aynı) - hafif perde/ses dalgalanması.
 	if sfx and sfx.playing:
 		sfx.pitch_scale = lerp(sfx.pitch_scale, randf_range(0.94, 1.08), 0.4)
 		_hum_db = lerp(_hum_db, BEAM_SFX_DB + _remote_db + randf_range(-1.5, 1.5), 0.4)
-		## Tikte çökme (yan zincir hissi): kalan sürenin karesiyle geri gelir.
 		var duck_db: float = 0.0
 		if _duck_left > 0.0:
 			_duck_left = maxf(0.0, _duck_left - delta)
@@ -186,8 +150,6 @@ func _process(delta: float) -> void:
 	queue_redraw()
 
 
-## Vuruş tiki (kaster: weapon.gd _deal_beam_tick): sesi seçer + çalar + uğultuyu çökertir; ağa gidecek alanları döner ("beam_hit": aynı ses
-## dosyası (i), perde (p), sıklık kısması (r), kritik).
 func play_tick_sfx(pos: Vector2, crit: bool, interval: float) -> Dictionary:
 	var idx: int = randi() % HIT_STREAMS.size()
 	if idx == _last_hit_idx:
@@ -199,7 +161,6 @@ func play_tick_sfx(pos: Vector2, crit: bool, interval: float) -> Dictionary:
 	return data
 
 
-## İlk çakış (kaster: weapon.gd yeni hedef; uzak: remote_player.gd _start_beam_vfx, setup_network'ten SONRA).
 func play_strike_sfx(pos: Vector2, owner_key: int) -> void:
 	var now: int = Time.get_ticks_msec()
 	if now - int(_last_strike_ms.get(owner_key, -100000)) < STRIKE_MIN_GAP_MS:
@@ -212,12 +173,10 @@ func duck() -> void:
 	_duck_left = DUCK_SEC
 
 
-## Tik aralığına göre vuruş kısması (dB, <= 0).
 static func rate_db(interval: float) -> float:
 	return 10.0 * log(clampf(interval / HIT_REF_INTERVAL, 0.05, 1.0)) / log(10.0)
 
 
-## Vuruş sesini konumda çalar (kaster ve uzak AYNI kural). extra_db: uzak oyuncu kısması; remote: başkasının silahı gibi daha erken söner.
 static func play_hit_at(tree: SceneTree, pos: Vector2, data: Dictionary, extra_db: float, remote: bool) -> void:
 	var crit: bool = bool(data.get("crit", false))
 	var stream: AudioStream = CRIT_STREAM if crit else HIT_STREAMS[clampi(int(data.get("i", 0)), 0, HIT_STREAMS.size() - 1)]
@@ -233,7 +192,6 @@ static func _one_shot(tree: SceneTree, pos: Vector2, stream: AudioStream, db: fl
 	asp.stream = stream
 	asp.volume_db = db
 	asp.pitch_scale = pitch
-	## Başkasının silahı: network_manager.gd "weapon_sound" ile aynı mesafe kuralı; kendi ışını uğultuyla aynı (1500, doğrusal).
 	asp.max_distance = 900.0 if remote else 1500.0
 	asp.attenuation = 1.6 if remote else 1.0
 	parent.add_child(asp)
@@ -246,7 +204,6 @@ func _draw() -> void:
 	LightningStrip.draw(self, _from_local, Vector2.ZERO, _tiles)
 
 
-## Gece ışığı (bkz. night_glow.gd / night_glow_catalog.gd): ışık tek noktada değil, namludan hedefe ışın boyunca.
 func get_glow_segment() -> Array:
 	return [to_global(_from_local), global_position]
 

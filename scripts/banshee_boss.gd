@@ -1,32 +1,21 @@
 extends RefCounted
 
-## BANSHEE (Kademe 15 bossu, kullanıcı isteği 2026-10-09, masaüstü "boss ve yetenekleri.txt") - SADECE host / tek oyunculuda çalışır (enemy_abilities.gd "banshee" ailesi).
-## Belge: "zifiri gece olduğunda doğar, var olduğu sürece asla gündüz olmaz (atmosphere.gd gece kilidi, doğuş kapısı enemy_spawner.gd _check_boss_tiers). Gece oyunculara doğru hızlı uçarak içlerinden
-## geçip hasar vermeye çalışır; oyuncu sağa sola atlayarak kaçabilir: ivmeli şekilde oyuncuya uçar, yavaşlayıp döner, tekrar eder. Belli aralıklarla durup oyuncuya doğru çığlık atar: bunu yaparken
-## oyuncudan uzakta ve yavaş uçar; ses dalgasının yönü önceden UYARILIR, düz ve kalın şeritler halinde gider, duvarların arkasından geçemez ama Banshee duvarların üstünden uçar.
-## Can 300.000 Kalkan 480.000" (belgede soğurma ve hasar YOK: benim seçimim soğurma %90, atılış hasarı = contact_damage 120, çığlık 130 - FIXED_BOSS_STATS "banshee1").
-## Hareketi BU betik sürer: yaratık C++'ta "uykuda" (set_dormant: hedef/temas yok, oyuncuların içinden geçer, duvara takılmaz), konumu her karede elle ilerletilir (C++ benimser).
-## Durumlar: APPEAR -> APPROACH -> WINDUP (durur, nişan alır) -> DASH (ivmelenir, içinden geçer) -> SLOW (yavaşlar) -> PAUSE -> [her SCREAM_EVERY atılıştan sonra: RETREAT (yavaş geri çekil) -> SCREAM
-## (uyarı şeritleri + ses dalgası) -> PAUSE] -> APPROACH.
 
 const AbilitiesScript := preload("res://scripts/enemy_abilities.gd")
 const EnemyWorldBridgeScript := preload("res://scripts/enemy_world/enemy_world_bridge.gd")
+const PembeWallScript := preload("res://scripts/pembe_wall.gd")
 
 enum S { APPEAR, APPROACH, WINDUP, DASH, SLOW, PAUSE, RETREAT, SCREAM }
 
-## KULLANICI İSTEĞİ (2026-10-10): "banshee çok güçsüzdü, boyutunu %30 küçültüp daha agresif daha hızlı olmalı, hasarını 2 kat arttır": boyut x0,7 (FIXED_BOSS_STATS scale 3.0 -> 2.1; çığlık çıkış
-## ofseti BODY_SCALE_REL ile), hasar x2 (atılış 120 -> 240, çığlık 130 -> 260), yaklaşma/atılış/yavaşlama çok daha hızlı, bekleme ve nişan süreleri kısa (atılış döngüsü ~3 sn -> ~1,4 sn),
-## çığlık her 2 atılışta bir (eskiden 3), 5 şeritli (eskiden 3), daha kalın ve daha kısa uyarılı; yavaş geri çekilme de hızlandı. Eski değerler: APPROACH 190, ENGAGE 250, WINDUP 0,55, DASH 580/780,
-## SLOW 820, PAUSE 0,3, OVERSHOOT 260, SCREAM_EVERY 3, RETREAT 120/3,5 sn, LANE_WARN 1,0, LANE_WIDTH 44, 3 şerit, 3 oyuncu.
-const SCREAM_DAMAGE := 364.0 ## 2026-10-19: +%40 (260 -> 364). ## 2026-10-11: x0,8 kesintisi iptal edildi (208 -> 260). ## 2026-10-11: x0,8 (kullanıcı: "tüm yaratıkların hasarını %20 azalt"), 260 -> 208
-const BODY_SCALE_REL := 0.49      ## ilk boydan (3,0) x0,7 x0,7 (2026-10-10 ve 2026-10-19 %30 küçültmeleri)
+const SCREAM_DAMAGE := 364.0
+const BODY_SCALE_REL := 0.49
 const APPEAR_TIME := 1.0
 const APPROACH_SPEED := 340.0
 const ENGAGE_DIST := 380.0
 const WINDUP_TIME := 0.28
 const DASH_MAX_SPEED := 860.0
 const DASH_ACCEL := 1500.0
-const DASH_OVERSHOOT := 140.0 ## oyuncunun ne kadar ötesine uçar (eskiden 260: yavaşlama dahil ~520 px ötede kalıp geri dönmek uzun sürüyordu)
+const DASH_OVERSHOOT := 140.0
 const DASH_MIN_LEN := 380.0
 const DASH_MAX_LEN := 820.0
 const DASH_HIT_RADIUS := 28.0
@@ -42,10 +31,10 @@ const LANE_WARN := 0.8
 const LANE_FIRE := 0.45
 const LANE_WIDTH := 54.0
 const LANE_LENGTH := 820.0
-const LANE_FAN := 0.32            ## yan şeritlerin açısı (rad, ~18 derece); 5 şeritte 0, +-LANE_FAN, +-2 LANE_FAN
+const LANE_FAN := 0.32
 const LANE_COUNT := 5
 const LANE_MAX_PLAYERS := 4
-const SCREAM_AFTER := 1.3         ## çığlık fazı toplam süresi (uyarı + dalga + kısa nefes)
+const SCREAM_AFTER := 1.3
 
 var e: Node2D = null
 var _state: int = S.APPEAR
@@ -62,17 +51,15 @@ var _appear_played: bool = false
 
 func setup(owner_enemy: Node2D) -> void:
 	e = owner_enemy
-	e.add_to_group("night_lock_boss") ## atmosphere.gd: kilit, bu gruptaki canlı boss sürdükçe tutar
-	e.set("no_body_block", true)       ## oyuncular içinden geçebilir (player.gd _block_movement_into_enemies)
+	e.add_to_group("night_lock_boss")
+	e.set("no_body_block", true)
 	_lock_night(true)
 
 
-## Dövüş bitti / boss öldü (enemy.gd die()): gece kilidi açılır.
 func on_owner_died() -> void:
 	_lock_night(false)
 
 
-## Yakın dövüş (C++ temas) bastırılır: atılış hasarı bu betikte, boss zaten uykuda.
 func blocks_melee() -> bool:
 	return true
 
@@ -117,7 +104,6 @@ func process(delta: float, _player: Node2D, _dist: float) -> void:
 			_process_scream(delta, target)
 
 
-## C++ tarafı: uykuya al + her karede hareket kilidi. Slot henüz yoksa (ilk kare) bekler.
 func _prepare() -> bool:
 	if e.get("is_dead") == true:
 		return false
@@ -167,7 +153,6 @@ func _face(dir: Vector2) -> void:
 		world.set_face(slot, dir.normalized())
 
 
-## Hızı konuma işler (harita dikdörtgeni içinde kalır: duvarlar engel DEĞİL, Banshee uçar). true = hareket edildi.
 func _apply_motion(delta: float) -> void:
 	if _v.length() < 0.5:
 		return
@@ -214,6 +199,7 @@ func _process_dash(delta: float) -> void:
 	_apply_motion(delta)
 	_dash_left -= before.distance_to(e.global_position)
 	if speed >= DASH_HIT_MIN_SPEED:
+		PembeWallScript.smash_path(e.get_tree(), before, e.global_position, DASH_HIT_RADIUS)
 		_check_hits()
 	if _dash_left <= 0.0 or before.distance_to(e.global_position) < 0.01 and speed > 100.0:
 		_go(S.SLOW)
@@ -235,7 +221,7 @@ func _check_hits() -> void:
 			continue
 		if e.global_position.distance_to((p as Node2D).global_position) <= DASH_HIT_RADIUS + AbilitiesScript.TARGET_BODY_RADIUS:
 			_hit[id] = true
-			AbilitiesScript.deal_special_damage(p, float(e.get("contact_damage")), e, "banshee")
+			AbilitiesScript.deal_special_damage(p, float(e.get("contact_damage")), e, "banshee", true)
 
 
 func _process_retreat(delta: float, target: Node2D) -> void:
@@ -261,7 +247,6 @@ func _process_scream(delta: float, target: Node2D) -> void:
 		_go(S.PAUSE)
 
 
-## Her hedef oyuncuya (en çok LANE_MAX_PLAYERS) LANE_COUNT düz şerit: tam üstüne + iki yana LANE_FAN'ın katlarıyla. Uzunluk duvara kadar kısaltılır.
 func _spawn_lanes() -> void:
 	var origin: Vector2 = e.global_position + Vector2(0.0, -20.0 * BODY_SCALE_REL)
 	var count: int = 0
@@ -278,10 +263,9 @@ func _spawn_lanes() -> void:
 		count += 1
 		var base: Vector2 = (pn.global_position - origin).normalized()
 		for lane in range(LANE_COUNT):
-			var a: float = (float(lane) - float(LANE_COUNT - 1) * 0.5) * LANE_FAN ## 5 şeritte -2,-1,0,1,2 x LANE_FAN
+			var a: float = (float(lane) - float(LANE_COUNT - 1) * 0.5) * LANE_FAN
 			var dir: Vector2 = base.rotated(a)
-			var length: float = AbilitiesScript.clip_ray_to_domes(e.get_tree(), origin, dir, AbilitiesScript.clip_ray_to_walls(origin, dir, LANE_LENGTH)) ## duvarda VE Şovalye baloncuğunda biter
-			## burst: ağız halka patlaması çığlık başına TEK kez (ilk hedefin orta şeridi; banshee_wave.gd).
+			var length: float = AbilitiesScript.clip_ray_to_domes(e.get_tree(), origin, dir, AbilitiesScript.clip_ray_to_walls(origin, dir, LANE_LENGTH))
 			var data: Dictionary = {"dir": dir, "length": length, "width": LANE_WIDTH, "warn": LANE_WARN, "fire": LANE_FIRE,
 					"burst": count == 1 and lane * 2 == LANE_COUNT - 1}
 			AbilitiesScript.spawn_world_fx(e.get_tree(), "banshee_wave", origin, data, true, e, SCREAM_DAMAGE)

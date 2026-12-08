@@ -16,12 +16,24 @@ const TMX_PATH := "res://harita/cozy_ev.tmx"
 const TMX_PATH_B := "res://harita/cozy_ev_b.tmx"
 const OUT_PATH := "res://scenes/ev_ici_baked.tscn"
 const OUT_PATH_B := "res://scenes/ev_ici_baked_b.tscn"
+## 2026-12-02: C YERLEŞİMİ (küçük, basamaklı; "-- c") harita/cozy_ev_c.tmx -> scenes/ev_ici_baked_c.tscn.
+const TMX_PATH_C := "res://harita/cozy_ev_c.tmx"
+const OUT_PATH_C := "res://scenes/ev_ici_baked_c.tscn"
+## 2026-12-05 (madde 971): D = Dört Köşe adasının hamam-paketi evi ("-- d"): harita/hamam_ev_ici.tmx -> scenes/ev_ici_baked_d.tscn.
+const TMX_PATH_D := "res://harita/hamam_ev_ici.tmx"
+const OUT_PATH_D := "res://scenes/ev_ici_baked_d.tscn"
+## 2026-12-05: E = Çöl Yarımadasının cam ustası paketi evi ("-- e"): harita/col_ev_ici.tmx (tools/col_ev/gen_col_ev.py) -> scenes/ev_ici_baked_e.tscn.
+const TMX_PATH_E := "res://harita/col_ev_ici.tmx"
+const OUT_PATH_E := "res://scenes/ev_ici_baked_e.tscn"
+## 2026-12-06: F = Ayaz Zirvesi'nin avcı kulübesi ("-- f"): harita/avci_ev_ici.tmx (tools/avci_ev/gen_avci_ev.py) -> scenes/ev_ici_baked_f.tscn.
+const TMX_PATH_F := "res://harita/avci_ev_ici.tmx"
+const OUT_PATH_F := "res://scenes/ev_ici_baked_f.tscn"
 
 
 func _init() -> void:
-	var b: bool = OS.get_cmdline_user_args().has("b")
-	var tmx: String = TMX_PATH_B if b else TMX_PATH
-	var out: String = OUT_PATH_B if b else OUT_PATH
+	var args: PackedStringArray = OS.get_cmdline_user_args()
+	var tmx: String = TMX_PATH_F if args.has("f") else TMX_PATH_E if args.has("e") else TMX_PATH_D if args.has("d") else TMX_PATH_C if args.has("c") else (TMX_PATH_B if args.has("b") else TMX_PATH)
+	var out: String = OUT_PATH_F if args.has("f") else OUT_PATH_E if args.has("e") else OUT_PATH_D if args.has("d") else OUT_PATH_C if args.has("c") else (OUT_PATH_B if args.has("b") else OUT_PATH)
 	var creator_script: GDScript = preload("res://addons/YATI/TilemapCreator.gd")
 	var creator: RefCounted = creator_script.new()
 	var map_node: Node = creator.create(tmx) as Node

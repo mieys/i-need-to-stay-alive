@@ -1,13 +1,8 @@
 extends Node2D
 
-## Minotaur hücum tozu: (1) boss'un çocuğu olarak hücum pozundayken (enemy.gd _pose_override == POSE_CHARGE) ayaklarının
-## arkasında toz bırakan iz; (2) `burst()` - isabet / duvara çarpma anında tek seferlik toz patlaması + kamera sarsıntısı.
-## Hepsi KOZMETİK ve her peer'de yerelde üretilir (host'ta minotaur_charge.gd, istemcide broadcast_enemy_vfx "minotaur_pose" /
-## "minotaur_impact" -> enemy.gd on_ability_vfx aynı işlevleri çağırır): ağdan konum/parçacık gitmez.
-## Parçacık = CPUParticles2D (dokusuz küçük kareler, piksel-art görünüm), iz dünya koordinatında kalır (local_coords kapalı).
 
 const CameraShakeScript: GDScript = preload("res://scripts/camera_shake.gd")
-const CHARGE_POSE := 2 ## minotaur_math.gd POSE_CHARGE (burada sayı: enemy.gd ile aynı sabit, ayrı preload döngüsü olmasın)
+const CHARGE_POSE := 2
 
 const DUST_LIGHT := Color(0.82, 0.72, 0.56, 0.9)
 const DUST_DARK := Color(0.5, 0.42, 0.32, 0.0)
@@ -16,7 +11,6 @@ var _trail: CPUParticles2D = null
 var _owner_enemy: Node = null
 
 
-## Yaratığa iz düğümünü bir kez ekler (zaten varsa onu döner).
 static func attach(enemy: Node2D) -> Node2D:
 	var existing: Node = enemy.get_node_or_null("MinotaurDust")
 	if existing != null:
@@ -60,7 +54,6 @@ static func _ramp() -> Gradient:
 	return g
 
 
-## Tek seferlik toz patlaması (isabet noktası / duvar). power 0..1: parçacık sayısı ve kamera sarsıntısı. dir: patlamanın ana yönü.
 static func burst(tree: SceneTree, pos: Vector2, dir: Vector2, power: float) -> void:
 	CameraShakeScript.add_at(pos, clampf(power, 0.0, 1.0))
 	if tree == null or tree.current_scene == null or DisplayServer.get_name() == "headless":

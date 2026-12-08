@@ -1,9 +1,5 @@
 extends Node2D
 
-## YİN YANG KİTABI ak küresi (yang, madde 334) - SALT görsel. Kara küre (yinyang_projectile.gd) hem kasterde hem uzak kopyada bunu kurar
-## (iki-yer kuralı: aynı script, aynı zamanlama; kalkanın kendisi kasterde isabet anında verilir - YinYangBook.resolve_hit).
-## 0 yükselme: kara küreyle birlikte kitaptan sarmal çizerek çıkar (YinYangBook.rise_offsets) -> 1 uçuş: tepede ayrılıp kalkanı alana
-## (kendine: kısa sıçrayıp iner; dosta: sahibinden UZAK tarafa eğik yay; Yin: düşmana) -> 2 belde bir tur -> 3 parıltıya söner.
 
 const YinYang := preload("res://scripts/yinyang_book.gd")
 const ORBIT_TIME := 0.32
@@ -14,9 +10,9 @@ const SPARKLES := 6
 
 var start: Vector2 = Vector2.ZERO
 var drift: Vector2 = Vector2.RIGHT
-var rcp: Node2D = null ## kalkanı alan (oyuncu / kukla); null + enemy = Yin
+var rcp: Node2D = null
 var enemy: Node2D = null
-var owner_node: Node2D = null ## kitabın sahibi (yay yönü)
+var owner_node: Node2D = null
 var crit: bool = false
 
 var _t: float = 0.0
@@ -28,7 +24,7 @@ var _dur: float = 0.3
 var _last_dest: Vector2 = Vector2.ZERO
 var _spr: Sprite2D = null
 var _trail: Sprite2D = null
-var _stars: Array = [] ## [Sprite2D, yön]
+var _stars: Array = []
 
 
 func _ready() -> void:
@@ -50,7 +46,7 @@ func _dest() -> Vector2:
 	if is_instance_valid(rcp):
 		_last_dest = rcp.global_position + YinYang.WAIST
 	elif is_instance_valid(enemy) and enemy.get("is_dead") != true:
-		_last_dest = enemy.global_position
+		_last_dest = preload("res://scripts/enemy_aim.gd").point(enemy)
 	return _last_dest
 
 
@@ -60,9 +56,9 @@ func _begin_flight() -> void:
 	var dest: Vector2 = _dest()
 	var d: Vector2 = dest - _from
 	if is_instance_valid(rcp) and rcp == owner_node:
-		_ctrl = _from + Vector2(-6.0, -12.0) ## kendine: kısa sıçrayıp iner
+		_ctrl = _from + Vector2(-6.0, -12.0)
 	elif not is_instance_valid(rcp):
-		_ctrl = _from + d * 0.4 + Vector2(0.0, -8.0) ## Yin: kara kürenin ardından düşmana
+		_ctrl = _from + d * 0.4 + Vector2(0.0, -8.0)
 	else:
 		var mid: Vector2 = (_from + dest) * 0.5
 		var nv: Vector2 = Vector2(-d.y, d.x).normalized()
@@ -71,7 +67,7 @@ func _begin_flight() -> void:
 		var cb: Vector2 = mid - nv * bow
 		if is_instance_valid(owner_node):
 			var own: Vector2 = owner_node.global_position
-			_ctrl = ca if ca.distance_to(own) > cb.distance_to(own) else cb ## sahibinin üstünden geçip "kendine dönüyor" gibi okunmasın
+			_ctrl = ca if ca.distance_to(own) > cb.distance_to(own) else cb
 		else:
 			_ctrl = ca if ca.y < cb.y else cb
 	_dur = clampf(d.length() / YinYang.LIGHT_SPEED, YinYang.LIGHT_MIN, YinYang.LIGHT_MAX)
@@ -83,7 +79,7 @@ func _process(delta: float) -> void:
 		0:
 			var o: Array = YinYang.rise_offsets(_t, drift)
 			global_position = start + (o[1] as Vector2)
-			z_index = YinYang.Z_FRONT + (0 if float(o[2]) > 0.0 else 1) ## kara önündeyse altta
+			z_index = YinYang.Z_FRONT + (0 if float(o[2]) > 0.0 else 1)
 			if _t >= YinYang.RISE:
 				_begin_flight()
 		1:
@@ -105,7 +101,7 @@ func _process(delta: float) -> void:
 			var th: float = -PI * 0.5 + TAU * (k * k * (3.0 - 2.0 * k))
 			var c: Vector2 = _dest()
 			global_position = c + Vector2(cos(th) * ORBIT_RX, 2.0 + sin(th) * ORBIT_RY)
-			z_index = YinYang.Z_FRONT if sin(th) > 0.0 else -1 ## arka yarıda karakterin arkasından geçer
+			z_index = YinYang.Z_FRONT if sin(th) > 0.0 else -1
 			if k >= 1.0:
 				_start_sparkle(c + Vector2(0.0, 2.0), SPARKLES)
 		3:
@@ -121,7 +117,6 @@ func _process(delta: float) -> void:
 				queue_free()
 
 
-## Ak küre söner, yerinde krem yıldızlar dışa açılır (kalkan geldi / Yin'de düşmanda).
 func _start_sparkle(at: Vector2, n: int) -> void:
 	_phase = 3
 	_t0 = _t

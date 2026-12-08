@@ -99,7 +99,9 @@ func test_key_cost_table_is_consistent() -> void:
 			seen[str(kc["map"])] = int(seen.get(str(kc["map"]), 0)) + 1
 	for id: String in MetaProgressScript.KEY_MAPS:
 		assert(int(seen.get(id, 0)) == 1, "her anahtarı 1 karakter ister (evciller 2026-12-02'den beri yumurtadan): %s = %d" % [id, int(seen.get(id, 0))])
-		assert(MapProfiles.is_selectable(id), "anahtar türü seçilebilir bir harita olmalı: " + id)
+		## madde 937 (2026-12-03): anahtar haritaları şimdilik PASİF (seçim ekranında yalnız ada + çöl yarımadası) - bu karakterlerin anahtarı
+		## kazanılamaz (FORCED_MAP adası döneminde de böyleydi); anahtarların yeni haritalara taşınması kullanıcı kararı bekliyor.
+		assert(MapProfiles.has_profile(id), "anahtar türü tanımlı bir harita olmalı: " + id)
 
 
 func test_matthew_assasin_elara_korsan_melek_pets_and_weapons_need_no_key() -> void:

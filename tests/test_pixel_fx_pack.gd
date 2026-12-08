@@ -175,6 +175,52 @@ func test_melek_ascend_lifts_sprite_and_restores() -> void:
 	_cleanup()
 
 
+func test_melek_ult_faces_down_and_lights_ring() -> void:
+	for start: String in ["left", "right", "up"]:
+		var player: Node = _make_player(10, 32)
+		player.item_shield_max = 10000.0
+		player.item_shield_hp = 10000.0
+		player.facing = start
+		player._activate_skill3()
+		assert(player._melek_ascending(), "ulti başladı")
+		assert(player.facing == "down", "ulti boyunca aşağı bakar (%s)" % start)
+		assert(String(player.anim.animation).ends_with("_down"), "oynayan klip de aşağı (ağa bu ad gider)")
+		await get_tree().process_frame
+		await get_tree().process_frame
+		var ring_lights: int = 0
+		for g: Node in get_tree().get_nodes_in_group(&"night_glow"):
+			if player.is_ancestor_of(g) and g.call("is_segment_light") and (g.call("current_segment") as Array).size() > 2:
+				ring_lights += 1
+		assert(ring_lights == 2, "genişleyen halka gece ışığı verir (iki yarım yay)")
+		_cleanup()
+		await get_tree().process_frame
+
+
+func test_melek_ring_reaches_real_fear_radius() -> void:
+	for s: float in [0.5, 1.0]:
+		var host := Node2D.new()
+		host.scale = Vector2(s, s)
+		add_child(host)
+		_spawned.append(host)
+		var fx: Node2D = (load("res://scenes/fx_melek_holy.tscn") as PackedScene).instantiate()
+		host.add_child(fx)
+		fx._t = fx.RING_TIME
+		assert(is_equal_approx(fx.ring_radius() * s, fx.RADIUS), "halka dünya ölçüsünde korku menziline açılır (ölçek %s)" % s)
+	_cleanup()
+
+
+func test_melek_ult_sheets_have_no_checker() -> void:
+	for n: String in ["holy_back", "holy_front", "ascend_wings"]:
+		var img := Image.load_from_file(ProjectSettings.globalize_path("res://assets/fx/baked/melek_%s_sheet.png" % n))
+		var holes: int = 0
+		for y in range(1, img.get_height() - 1):
+			for x in range(1, img.get_width() - 1):
+				var a: float = img.get_pixel(x, y).a
+				if a < 0.02 and img.get_pixel(x - 1, y).a > 0.2 and img.get_pixel(x + 1, y).a > 0.2 and img.get_pixel(x, y - 1).a > 0.2 and img.get_pixel(x, y + 1).a > 0.2:
+					holes += 1
+		assert(holes < 20, "melek_%s dama deseni yok (delik: %d)" % [n, holes])
+
+
 # ------------------------------------------------------------------ Matthew
 
 func test_matthew_fox_shield_pops_and_frees() -> void:
@@ -400,7 +446,7 @@ func test_korsan_bombardment_damage_lands_when_the_shells_do() -> void:
 	_cleanup()
 
 
-func test_korsan_q_detonates_every_bomb_in_a_chain() -> void:
+func test_korsan_blast_chains_every_bomb_in_its_area() -> void:
 	var player: Node = _make_player(9, 18)
 	var bombs: Array = []
 	for i in range(3):
@@ -412,9 +458,9 @@ func test_korsan_q_detonates_every_bomb_in_a_chain() -> void:
 		player._korsan_bombs.append(b)
 		bombs.append(b)
 	var victim: FakeEnemy = _make_enemy(player.global_position + Vector2(120, 0))
-	player._skill_korsan_detonate_all()
+	player._korsan_chain_bombs(player.global_position, 200.0)
 	var delays: Array = player.korsan_chain_delays([60.0, 120.0, 180.0])
-	await _wait(float(delays[2]) + 0.2)
+	await _wait(KorsanMath.CHAIN_MIN_GAP + float(delays[2]) + 0.2)
 	assert(player._korsan_bombs.is_empty(), "liste boşaldı")
 	for b in bombs:
 		assert(not is_instance_valid(b) or b.is_queued_for_deletion(), "her bomba patladı")

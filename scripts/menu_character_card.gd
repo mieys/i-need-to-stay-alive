@@ -1,13 +1,5 @@
 extends Control
 
-## Karakter seçim kartı (tek oyunculu character_select.gd + çok oyunculu lobby_menu.gd ORTAK - bkz. menu_character_roster.gd).
-## Tek parça sabit boyutlu piksel doku (tools/gen_menu_kit.py card(): ahşap çerçeve + portre penceresi + çimen tümseği +
-## parşömen isim plakası), üç durum: normal / hover / selected (altın çerçeve + dış parıltı). Karakter, oyundaki
-## SpriteFrames'inden 3x çizilir (menu_character_preview.gd) - HER ZAMAN durağan (idle'ın ilk karesi). Kullanıcı isteği
-## (2026-09-24): "karakter seçim ekranlarında karakterlerin animasyonsuz görünmesini istiyorum sadece tıkladığım kişinin
-## sağda karakter göstergesinden animasyonlu idle oynasın" - animasyon yalnızca vitrinde (menu_character_showcase.gd).
-## Kartın HER yeri tıklanır (kullanıcı bildirimi 2026-09-24: "karakterin kendisine tıklamam gerekiyor karta tıklama
-## seçmemi sağlamıyor"); klavye/gamepad ile odaklanıp ui_accept ile de seçilir.
 
 signal pressed(char_id: int)
 
@@ -24,13 +16,9 @@ var _hover: bool = false
 var _preview: Control = null
 
 
-## k: ölçek (1 = masaüstü 180x216, 3x sanat px). Telefon karakter seçimi 4/3 verir (240x288 = 4x sanat px - doku ve karakter
-## pikselleri keskin; isim 40 px). Bkz. character_select.gd _build_mobile.
 var _k: float = 1.0
 
 
-## face = true (çok oyunculu karakter seçimi, 2026-10-11 lobi prototipi A): kartta tam boy sprite yerine portrenin YÜZÜ
-## (menu_lobby_ui.gd face_texture, 24x24 sanat px -> 5x), çimen tümseğinin üstünde. Tam boy görünüş sağdaki vitrinde.
 const FACE_SCALE := 5.0
 
 
@@ -62,8 +50,6 @@ func setup(id: int, def: Dictionary, k: float = 1.0, face: bool = false) -> void
 		MenuKit.place(_preview, Vector2.ZERO, card_size)
 		_preview.setup(def, roundi(3.0 * k), MenuKit.CARD_GROUND_Y * k)
 
-	## ÖNCE ağaca ekle, SONRA boyutlandır: ağaç dışındayken projenin genel teması (theme.tres, varsayılan yazı 88 px)
-	## geçerli olduğu için minimum boyut ona göre hesaplanıp size yukarı kırpılıyordu (isimler plakadan taşıyordu).
 	var plate := Rect2(MenuKit.CARD_PLATE_RECT.position * k, MenuKit.CARD_PLATE_RECT.size * k)
 	var name_fs: int = 40 if k > 1.0 else MenuKit.FS_BODY
 	var name_label := MenuKit.make_label(str(def.get("name", "")), name_fs, MenuKit.C_TEXT, HORIZONTAL_ALIGNMENT_CENTER)
@@ -80,7 +66,6 @@ func setup(id: int, def: Dictionary, k: float = 1.0, face: bool = false) -> void
 	focus_exited.connect(_set_hover.bind(false))
 
 
-## Ruh Mağazası kilidi (bkz. meta_progress.gd): kart karartılır + kilit çizilir, ipucu bedeli söyler. Kart yine tıklanır (karakter incelenebilir).
 func set_locked(value: bool) -> void:
 	var old: Node = get_node_or_null("LockBadge")
 	if old:
@@ -100,12 +85,11 @@ func set_selected(value: bool) -> void:
 func _set_hover(value: bool) -> void:
 	_hover = value
 	if value:
-		UiAnim.pop(self) ## madde 200
+		UiAnim.pop(self)
 	_refresh()
 
 
 func _refresh() -> void:
-	## Kart portresi hiç oynamaz (bkz. dosya başı) - hover/seçim sadece çerçeve dokusunu değiştirir.
 	queue_redraw()
 
 
@@ -114,9 +98,6 @@ func _draw() -> void:
 	draw_texture_rect(MenuKit.tex("card_%s.png" % state), Rect2(Vector2.ZERO, MenuKit.CARD_SIZE * _k), false)
 
 
-## Parmak/fare KALKINCA (kartın üstünde) seçilir, basınca değil - kullanıcı bildirimi (2026-10-04): telefonda kart
-## listesini kaydırmaya çalışınca dokunduğu kart seçiliyordu. Sürükleme başlarsa touch_scroll.gd basmayı iptal eder
-## (bırakma kartın dışında gelir -> seçilmez).
 var _press_armed: bool = false
 
 

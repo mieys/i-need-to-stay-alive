@@ -1,12 +1,7 @@
 extends "res://scripts/item_trigger_fx_base.gd"
 
-## KEMİK KOLYE (kemik_kolye) tetiklenince - "Diş Halkası" (madde 742, prototip A): yetenek kullanılınca 6 kemik diş sırayla belirip
-## belde döner (önündekiler karakterin önünde, arkasındakiler arkasında); güçlü saldırı başına bir diş dışa fırlayıp iki parçaya
-## kırılır. Diş sayısı = player.gd _item_kemik_charges (yerelde her kare okunur); uzak kuklada RemotePlayer'da bu alan yok ->
-## kaster her harcamada "kemik_charges" yayını gönderir (network_manager.gd), set_charges ile güncellenir.
-## Yeni tetik eskisini siler (aynı sahipte tek halka). Diş kalmayınca söner; güvenlik için en çok MAX_LIFE.
 
-const FULL := 6 ## = player.gd ITEM_KEMIK_CHARGES
+const FULL := 6
 const MAX_LIFE := 60.0
 const RING_C := Vector2(0, 3)
 const RING_RX := 15.0
@@ -14,7 +9,7 @@ const RING_RY := 5.5
 
 var _remote_n: int = FULL
 var _prev_n: int = 0
-var _flying: Array = [] ## {p (sahibe göre), d, t0, back}
+var _flying: Array = []
 var _zero_t: float = -1.0
 
 
@@ -27,7 +22,6 @@ func _setup() -> void:
 				c.queue_free()
 
 
-## Uzak kukla (network_manager.gd "kemik_charges").
 func set_charges(n: int) -> void:
 	_remote_n = clampi(n, 0, FULL)
 
@@ -62,7 +56,6 @@ func _step(_delta: float) -> void:
 			_life = minf(_life, _t + 0.55)
 
 
-## Kemik diş (uç aşağı ya da rot yönünde), kök açık / uç koyu.
 func _fang(at: Vector2, s: float, rot: float, tone: int = 3) -> void:
 	if s < 0.35:
 		_put(_cellv(at), tone)
@@ -85,7 +78,6 @@ func _render(L: int, ci: CanvasItem) -> void:
 		var s: float = _eout(_k(_t, float(i) * 0.05, float(i) * 0.05 + 0.12))
 		_fang(_pos(i), s, 0.0, 3 if L == TOP else 2)
 	_flush(ci, BONE)
-	## harcanan dişler: dışa fırlar, iki parçaya kırılır
 	for f in _flying:
 		var age: float = _t - float(f["t0"])
 		if age < 0.0 or age > 0.5:

@@ -1,20 +1,6 @@
 extends Node2D
 class_name HouseDamageFx
 
-## EV HASAR GÖRSELLERİ + SESLERİ (madde 313): "canı azalınca evin tavanından parçalar dökülecek ve duvarlar çatlayacak" + "yaratıklar
-## saldırıyormuş gibi boğuk eve saldırma sesleri ... duvarlara vuruyorlarmış gibi".
-## Pişmiş iç mekanın ÇOCUĞU (oyuncu dışarıdayken iç mekanla birlikte gizli). Ağ trafiği yok: HouseSiege'in eşitlenen durumunu (can oranı,
-## saldırı altında, yıkıldı) okur; vuruş anları her peer'de yerel rastgele (kozmetik).
-##  - ÇATLAKLAR: "Duvar yüzü" katmanının 2x2 karoluk bloklarına (önü en az yarı boş olanlar, boşu çok olan önce) kararlı tohumla dağılır;
-##    çizim sırası duvar yüzünün HEMEN ARDINDA (ayrı kök düğüm) -> önündeki eşya/süs/pencere çatlağı doğal olarak örter. Can oranı
-##    CRACK_AT eşiklerinin altına indikçe sırayla belirir ve iki adım büyür (catlak.png 6 şekil x 3 aşama). Ev onarılınca geri çekilir.
-##  - VURUŞ: saldırı altındayken (yerel oyuncu içerideyse) her THUMP_MIN..MAX sn'de bir duvardan boğuk vuruş (konumlu ses -> yön duyulur)
-##    + hafif sarsıntı; can düştükçe sıklaşır, şansla tavandan parça + toz akışı (açık zemin hücresine düşer, sekip yerde kalır, söner).
-##  - KAPI VURUŞU (kullanıcı: "hasar alırken kapıdan parçalar çıkmalı eve doğru"): vuruşların DOOR_HIT_CHANCE'ı çıkış kapısına - ses
-##    kapıdan, "Kapı" katmanı 1 px titrer, kapıdan odaya doğru tahta kıymıkları kavisle fırlar (havada yükseklik + yerde sekme).
-##  - GÜÇLÜ SARSINTI (kullanıcı: "içerde arada ev sallanmalı"): saldırı altındayken HEAVY_MIN..MAX sn'de bir (can düştükçe sık) ev
-##    sallanır: güçlü kamera sarsıntısı + iki vuruş + her yerden toz/parça + kapı kıymıkları.
-##  - quake(): açılış depremi (toz akışları + birkaç parça), collapse_burst(): yıkılış anı.
 
 const CRACK_TEX: Texture2D = preload("res://assets/fx/ev_kusatma/catlak.png")
 const DEBRIS_TEX: Texture2D = preload("res://assets/fx/ev_kusatma/dokuntu.png")
@@ -28,27 +14,26 @@ const COLLAPSE_SOUND: AudioStream = preload("res://assets/audio/ev/ev_yikilis.wa
 const CameraShakeScript := preload("res://scripts/camera_shake.gd")
 
 const WALL_LAYER := "Duvar yüzü"
-## Bu katmanlardaki karolar duvar yüzünün önünde (eşya, süs, pencere, kapı): çatlak bloğunun en az yarısı bunlardan boş olmalı.
 const COVER_LAYERS: Array[String] = ["Duvar süsü", "Duvar süsü 2", "ekstra", "ekstra 2", "ekstra 3", "ekstra 4", "Eşya üst",
 	"Eşya üst 2", "Eşya alt", "Oda kapıları", "Kapı", "Duvarlar"]
 const CRACK_CELL := 32
 const CRACK_SHAPES := 6
 const CRACK_AT: Array[float] = [0.88, 0.76, 0.64, 0.52, 0.40, 0.28, 0.18, 0.1]
-const CRACK_STEP := 0.12 ## eşikten bu kadar aşağıda bir aşama daha büyür
+const CRACK_STEP := 0.12
 const CRACK_MIN_GAP := 56.0
 const THUMP_MIN := 1.4
 const THUMP_MAX := 3.2
 const THUMP_DB := -5.0
 const DEBRIS_CELL := 8
 const DEBRIS_KINDS := 8
-const DEBRIS_FALL := 56.0 ## parçanın düştüğü yükseklik (dünya px, tavandan yere hissi)
+const DEBRIS_FALL := 56.0
 const GRAVITY := 520.0
 const DEBRIS_LIFE := 9.0
 const MAX_DEBRIS := 48
 const DUST_FRAMES := 5
 const DOOR_LAYER := "Kapı"
 const DOOR_HIT_CHANCE := 0.45
-const WOOD_KINDS: Array[int] = [0, 1, 6] ## dokuntu.png tahta parçaları
+const WOOD_KINDS: Array[int] = [0, 1, 6]
 const SPLINTER_GRAVITY := 320.0
 const DOOR_RATTLE := 0.18
 const HEAVY_MIN := 7.0
@@ -63,15 +48,15 @@ var _cracks: Array[Sprite2D] = []
 var _crack_root: Node2D = null
 var _crack_check: float = 0.0
 var _thump_t: float = 2.0
-var _debris: Array[Dictionary] = [] ## {"s": Sprite2D, "vy", "y0" (yer), "t", "bounced"}
-var _anims: Array[Dictionary] = [] ## {"s": Sprite2D, "frames", "fps", "t", "loop_until"}
+var _debris: Array[Dictionary] = []
+var _anims: Array[Dictionary] = []
 var _rng := RandomNumberGenerator.new()
-var hp_bar: Control = null ## house_hp_bar.gd (HUD): vuruşta kırmızı parlar
+var hp_bar: Control = null
 var _door_layer: TileMapLayer = null
 var _door_base: Vector2 = Vector2.ZERO
-var _door_pt: Vector2 = Vector2.INF ## çıkış kapısının ortası (iç mekan yereli)
+var _door_pt: Vector2 = Vector2.INF
 var _door_rattle: float = 0.0
-var _splinters: Array[Dictionary] = [] ## {"s", "g" yer, "v" yer hızı, "z", "vz", "b" sekti, "t"}
+var _splinters: Array[Dictionary] = []
 var _heavy_t: float = 9.0
 
 
@@ -96,14 +81,11 @@ func setup(house: Node, siege: HouseSiege, walkable: Dictionary, tile: Vector2) 
 		_door_pt = sum / float(_door_layer.get_used_cells().size())
 
 
-# ------------------------------------------------------------------ çatlaklar
-
 func _layer(name_: String) -> TileMapLayer:
 	var p: Node = get_parent()
 	return p.get_node_or_null(NodePath(name_)) as TileMapLayer if p != null else null
 
 
-## Duvar yüzünün üstü boş 2x2 bloklarından kararlı seçim (aynı ev -> her peer'de aynı yerler).
 func crack_slots() -> Array[Vector2]:
 	var out: Array[Vector2] = []
 	var wall: TileMapLayer = _layer(WALL_LAYER)
@@ -140,7 +122,6 @@ func crack_slots() -> Array[Vector2]:
 		var tmp: Vector2i = cands[i]
 		cands[i] = cands[j]
 		cands[j] = tmp
-	## önü daha boş bloklar önce (karıştırılmış sıra kararlı kalır)
 	cands.sort_custom(func(a: Vector2i, b: Vector2i) -> bool: return int(free_of[a]) > int(free_of[b]))
 	for c: Vector2i in cands:
 		var p: Vector2 = wall.position + Vector2(c) * _tile
@@ -167,7 +148,7 @@ func _build_cracks() -> void:
 		var wall: TileMapLayer = _layer(WALL_LAYER)
 		if p != null and wall != null:
 			p.add_child(_crack_root)
-			p.move_child(_crack_root, wall.get_index() + 1) ## duvar yüzünün hemen ardından: önündeki her şey üstüne çizilir
+			p.move_child(_crack_root, wall.get_index() + 1)
 		else:
 			add_child(_crack_root)
 	var slots: Array[Vector2] = crack_slots()
@@ -184,12 +165,11 @@ func _build_cracks() -> void:
 		_cracks.append(s)
 
 
-## Can oranına göre i. çatlağın aşaması (-1 = yok).
 static func crack_stage(i: int, r: float) -> int:
 	if i < 0 or i >= CRACK_AT.size() or r >= CRACK_AT[i]:
 		return -1
 	if r <= 0.0:
-		return 2 ## yıkık ev: hepsi tam boy
+		return 2
 	return mini(2, int((CRACK_AT[i] - r) / CRACK_STEP))
 
 
@@ -212,8 +192,6 @@ func _update_cracks() -> void:
 		if st >= 0:
 			s.region_rect = Rect2(st * CRACK_CELL, int(s.get_meta("shape")) * CRACK_CELL, CRACK_CELL, CRACK_CELL)
 
-
-# ------------------------------------------------------------------ kare
 
 func _process(delta: float) -> void:
 	_crack_check -= delta
@@ -249,7 +227,6 @@ func _local_inside() -> bool:
 	return HouseSiege.in_house(p)
 
 
-## Bir duvar vuruşu: boğuk ses (duvar noktasından, yön duyulur) + hafif sarsıntı + can düştükçe tavandan döküntü.
 func thump(r: float) -> void:
 	var wall_pt: Vector2 = _random_wall_point()
 	var sfx := AudioStreamPlayer2D.new()
@@ -268,7 +245,6 @@ func thump(r: float) -> void:
 		debris_burst(_random_floor_point(), _rng.randi_range(2, 3 + int(4.0 * (1.0 - r))), true)
 
 
-## Çıkış kapısına vuruş: ses kapıdan, kapı titrer, kıymıklar kapıdan odaya doğru fırlar.
 func door_hit(r: float) -> void:
 	if not _door_pt.is_finite():
 		thump(r)
@@ -289,7 +265,6 @@ func door_hit(r: float) -> void:
 	door_splinters(_rng.randi_range(3, 4 + int(4.0 * (1.0 - r))))
 
 
-## Kapıdan odaya doğru (yukarı, yelpaze) fırlayan tahta kıymıkları: havada yükselip düşer, bir kez seker, yerde kalır, söner.
 func door_splinters(count: int, delay: float = 0.0) -> void:
 	if not _door_pt.is_finite():
 		return
@@ -308,7 +283,7 @@ func door_splinters(count: int, delay: float = 0.0) -> void:
 		s.visible = false
 		add_child(s)
 		var g: Vector2 = _door_pt + Vector2(_rng.randf_range(-14.0, 14.0), -6.0)
-		var v := Vector2(_rng.randf_range(-55.0, 55.0), -_rng.randf_range(55.0, 125.0)) ## odaya doğru (yukarı) yelpaze
+		var v := Vector2(_rng.randf_range(-55.0, 55.0), -_rng.randf_range(55.0, 125.0))
 		_splinters.append({"s": s, "g": g, "v": v, "z": _rng.randf_range(6.0, 14.0), "vz": _rng.randf_range(35.0, 80.0),
 			"b": false, "t": -delay - _rng.randf_range(0.0, 0.08), "rest": false})
 
@@ -339,7 +314,7 @@ func _step_splinters(delta: float) -> void:
 					d["t"] = 0.0
 					s.z_index = 0
 			if not _walk_ok((d["g"] as Vector2)):
-				d["v"] = Vector2.ZERO ## eşyaya/duvara çarptı: olduğu yere düşer
+				d["v"] = Vector2.ZERO
 			s.position = ((d["g"] as Vector2) - Vector2(0.0, float(d["z"]))).round()
 		elif t > DEBRIS_LIFE:
 			s.modulate.a = maxf(0.0, 1.0 - (t - DEBRIS_LIFE))
@@ -360,7 +335,6 @@ func _walk_ok(p: Vector2) -> bool:
 	return _walk_set.has(Vector2i(floori(p.x / _tile.x), floori(p.y / _tile.y)))
 
 
-## Arada ev sallanır: güçlü sarsıntı, iki vuruş, her yerden toz ve parça, kapı kıymıkları.
 func heavy_hit(r: float) -> void:
 	thump(r)
 	if _door_pt.is_finite():
@@ -388,7 +362,6 @@ func _random_floor_point() -> Vector2:
 	return (Vector2(c) + Vector2(_rng.randf_range(0.2, 0.8), _rng.randf_range(0.3, 0.9))) * _tile
 
 
-## Açılış depremi: tavandan birkaç toz akışı + az parça.
 func quake(duration: float) -> void:
 	for i in 6:
 		_spawn_stream(_random_floor_point(), duration * _rng.randf_range(0.5, 0.9), _rng.randf_range(0.0, duration * 0.4))
@@ -396,7 +369,6 @@ func quake(duration: float) -> void:
 		debris_burst(_random_floor_point(), 2, false, _rng.randf_range(0.4, duration * 0.8))
 
 
-## Yıkılış anı: odanın her yerine döküntü + ses + güçlü sarsıntı.
 func collapse_burst() -> void:
 	if _local_inside():
 		var sfx := AudioStreamPlayer.new()
@@ -410,7 +382,6 @@ func collapse_burst() -> void:
 		debris_burst(_random_floor_point(), _rng.randi_range(3, 5), true, _rng.randf_range(0.0, 0.9))
 
 
-## Bir noktaya (iç mekan yereli, yer) tavandan düşen parça kümesi; stream = ince toz akışı da.
 func debris_burst(ground: Vector2, count: int, stream: bool, delay: float = 0.0) -> void:
 	if stream:
 		_spawn_stream(ground, 1.2, delay)
@@ -426,7 +397,7 @@ func debris_burst(ground: Vector2, count: int, stream: bool, delay: float = 0.0)
 		s.flip_h = _rng.randf() < 0.5
 		var g: Vector2 = (ground + Vector2(_rng.randf_range(-7.0, 7.0), _rng.randf_range(-3.0, 3.0))).round()
 		s.position = g - Vector2(0.0, DEBRIS_FALL + _rng.randf_range(0.0, 18.0))
-		s.z_index = 3 ## düşerken karakterlerin ve eşyaların önünde
+		s.z_index = 3
 		s.visible = delay <= 0.0
 		add_child(s)
 		_debris.append({"s": s, "vy": 0.0, "y0": g.y, "t": -delay - _rng.randf_range(0.0, 0.25), "bounced": false})
@@ -453,7 +424,7 @@ func _step_debris(delta: float) -> void:
 					d["vy"] = -float(d["vy"]) * 0.28
 					_spawn_dust(s.position)
 				else:
-					s.z_index = 0 ## yerde: karakterler üstünden geçer
+					s.z_index = 0
 					d["t"] = 0.0
 		elif t > DEBRIS_LIFE:
 			s.modulate.a = maxf(0.0, 1.0 - (t - DEBRIS_LIFE))

@@ -1,13 +1,5 @@
 extends Node2D
 
-## Ruhani Yetenek "Taktiksel" (F): ışınlandıktan sonraki 3 sn'lik +%30 hareket hızı. Görünüm = prototip "A Ruh Işığı" (madde 730,
-## kullanıcı seçimi 2026-11-16, madde 734) - eski arkada akan ince çizgiler + ayak pikselleri silindi:
-## hareket ederken her 0,1 sn'de karakterin O ANKİ karesinin turkuaz silüeti dünyada bırakılır ve 0,3 sn'de 3 düz bantla söner
-## (aynı anda en çok 3-4 hayalet). Durunca hayalet bırakılmaz.
-## Hayaletler bu düğümün çocuğu ama her karede dünya konumlarına geri çivilenir (top_level DEĞİL): show_behind_parent sayesinde
-## karakterin ARKASINDA ve onunla aynı derinlik sırasında kalırlar.
-## Hareket yönü: yerel oyuncuda `velocity`, uzak kuklada `_network_velocity` (varsa).
-## Player/RemotePlayer'ın ÇOCUĞU, sabit ömürlü (DURATION = spiritual_skills.gd TAKTIK_SPEED_TIME).
 
 const U := preload("res://scripts/spirit_fx_util.gd")
 const SpiritualSkillsScript: GDScript = preload("res://scripts/spiritual_skills.gd")
@@ -20,7 +12,7 @@ var _t: float = 0.0
 var _duration: float = SpiritualSkillsScript.TAKTIK_SPEED_TIME
 var _host: Node2D = null
 var _acc: float = 0.0
-var _ghosts: Array = [] ## [Sprite2D, dünya konumu, yaş]
+var _ghosts: Array = []
 
 
 func _ready() -> void:
@@ -49,7 +41,7 @@ func _process(delta: float) -> void:
 			_acc = 0.0
 			_drop()
 	else:
-		_acc = EVERY ## yeniden hareket edince ilk hayalet hemen düşsün
+		_acc = EVERY
 	for gh in _ghosts:
 		gh[2] = float(gh[2]) + delta
 		var g: Sprite2D = gh[0]

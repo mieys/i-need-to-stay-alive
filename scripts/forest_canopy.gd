@@ -1,23 +1,16 @@
 extends Node
 
-## ORMAN ÜST KATMANI (2026-10-14, kullanıcı: "haritada orman parçaları 2 layerının üstümüzde görünmesi gerekiyor, fakat duvarların içinden geçilebilen bir
-## yetenek aktifken altımızda olabilir"): "Orman parçaları/Orman parçaları 2" katmanı karakterlerin ÜSTÜNDE çizilir (z 2; oyuncular/kuklalar z 1).
-## Duvar geçen karakter (Vampir Gece Uçuşu yarasa formu, Cadı Yüksek Uçuş süpürgesi ve onun yolcuları) katmanın ÜSTÜNE çıkar (z 4) - karakter başına, o
-## karaktere ait z_index değişir; katman her bakış açısında aynıdır, yani uzak oyuncunun uçuşu da doğru görünür (ağ gerekmez, durum zaten senkron:
-## yarasa klibi + `cadi` durumu). Kopya derinlik katmanları z 3 (depth_occluders.gd FRONT_Z): uçan karakter ağaç kopyalarının da üstünde kalır.
-## Tuzak: Tiled'da katman adı değişirse CANOPY_LAYERS güncellenmeli; bulunamayan katman sessizce atlanır (test_forest_canopy bulunduğunu sınar).
 
 const CadiMathScript := preload("res://scripts/cadi_math.gd")
 
 const CANOPY_LAYERS: Array = ["Orman parçaları/Orman parçaları 2"]
-const CANOPY_Z := 2 ## katman: karakterlerin (z 1) üstünde
-const FLYER_Z := 4 ## duvar geçen karakter: katmanın ve derinlik kopyalarının (z 3) üstünde
+const CANOPY_Z := 2
+const FLYER_Z := 4
 const META_BASE_Z := "_canopy_base_z"
 
 var layers: Array[TileMapLayer] = []
 
 
-## main.gd çağırır. Harita/katman yoksa sessizce hiçbir şey yapmaz.
 func setup(harita: Node) -> void:
 	if harita == null:
 		return
@@ -36,7 +29,6 @@ func _process(_delta: float) -> void:
 	apply(get_tree())
 
 
-## Yerel oyuncu + uzak kuklalar: duvar geçiyorsa FLYER_Z, değilse eski z'ye dön. Testler doğrudan çağırır.
 static func apply(tree: SceneTree) -> void:
 	for group_name: String in ["player", "remote_players"]:
 		for n: Node in tree.get_nodes_in_group(group_name):
@@ -44,7 +36,6 @@ static func apply(tree: SceneTree) -> void:
 				_set_flying(n as Node2D, flies_over_walls(tree, n))
 
 
-## Karakter duvar/orman üstünden uçuyor mu: kendi yeteneği ya da duvar geçen bir süpürgenin yolcusu.
 static func flies_over_walls(tree: SceneTree, n: Node) -> bool:
 	if n.has_method("passes_walls") and bool(n.call("passes_walls")):
 		return true

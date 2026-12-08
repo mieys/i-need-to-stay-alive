@@ -1,6 +1,6 @@
 extends Node2D
 
-var color: Color = Color(1.0, 0.9, 0.2, 0.8) # Yellow spark color
+var color: Color = Color(1.0, 0.9, 0.2, 0.8)
 var length: float = 12.0
 var width: float = 2.0
 var direction: Vector2 = Vector2.LEFT

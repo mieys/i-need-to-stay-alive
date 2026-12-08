@@ -1,8 +1,5 @@
 extends RefCounted
 
-## Satır kaydıran ipucu (tooltip) kutusu. Godot'un yerleşik ipucu uzun metni KAYDIRMAZ - tek satırda ekran dışına taşar
-## (kullanıcı 2026-11-17: "yazılar sağa doğru sonsuzca gidiyor"). Denetimler `_make_custom_tooltip` içinde WrapTip.make çağırır
-## (tip_hbox.gd / tip_button.gd / tip_center.gd). İlk satır başlık (vurgu rengi), kalanı gövde.
 
 const DK := preload("res://scripts/menu_dark_kit.gd")
 const MAX_W := 720.0

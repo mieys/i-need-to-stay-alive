@@ -81,9 +81,6 @@ if (-not $Replace -and (Test-Path $dst)) {
 $sb = New-Object System.Text.StringBuilder
 [void]$sb.AppendLine("extends RefCounted")
 [void]$sb.AppendLine("")
-[void]$sb.AppendLine("## OTOMATİK ÜRETİLDİ - elle düzenleme. Yenilemek için: powershell -ExecutionPolicy Bypass -File tools/gen_fx_warmup_list.ps1")
-[void]$sb.AppendLine("## Karakter yeteneklerinin ve silahların İLK kullanımında diskten okunan kaynaklar (ses örnekleri, doku sayfaları, SpriteFrames, FX sahneleri/betikleri).")
-[void]$sb.AppendLine("## scripts/fx_warmup.gd bunları oyun açılırken kare başına kısa bir bütçeyle yükleyip TUTAR; ilk kullanımda ~10-40 ms'lik takılma olmaz.")
 [void]$sb.AppendLine("")
 [void]$sb.AppendLine("const PATHS: Array[String] = [")
 foreach ($r in $sorted) { if ($notes.ContainsKey($r)) { [void]$sb.AppendLine("`t`"$r`", $($notes[$r])") } else { [void]$sb.AppendLine("`t`"$r`",") } }

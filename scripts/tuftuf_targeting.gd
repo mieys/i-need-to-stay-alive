@@ -1,32 +1,8 @@
 extends RefCounted
 
-## Tüftüf'ün hedef seçimi - kullanıcı isteği: "tüftüf canı yüksek olan yaratıklara
-## veya hiç zehirlenmemiş yaratıklara öncelik versin, öncelik sırası: (canı yüksek >
-## hiç zehirlenmemiş > tüm yaratıklar)".
-##
-## weapon.gd (gerçek silah, _get_highest_health_enemy) VE remote_player.gd (diğer
-## oyuncuların ekranındaki kozmetik ikon, _get_highest_health_enemy_from) SADECE bu
-## fonksiyonu çağırır - seçim kuralı iki dosyada ayrı ayrı yazılmasın diye (bkz.
-## proje CLAUDE.md: aynı bilgiyi iki yerde tutmak "diğerinde eski kalıyor" hatasına
-## yol açıyor).
-##
-## Sıra (ilk BOŞ OLMAYAN sınıf seçilir, sınıfın içinden canı en yüksek olan alınır,
-## eşitlikte en yakın):
-##  1) CANI YÜKSEK: canı, menzildeki yaratıkların ortalama canının HIGH_HEALTH_MEAN_
-##     RATIO katı ya da daha fazlası olanlar (elit/boss/zırhlı gibi dikkat çeken
-##     "yüksek canlılar" - zehir yükleri en çok bunlarda değer buluyor, küçükler zaten
-##     ölüyor).
-##  2) HİÇ ZEHİRLENMEMİŞ: yüksek canlı yoksa (kalabalık benzer canlı yaratıklardan
-##     oluşuyorsa) zehirli OLMAYANlar - zehir kalabalığa yayılsın.
-##  3) TÜM YARATIKLAR: hepsi zaten zehirliyse menzildeki herkes.
-## "Zehirli mi" bilgisi enemy.gd is_poisoned()'den okunur (istemcideki kukla
-## yaratıklarda da zehir efektinin varlığıyla doğru çalışır).
 const HIGH_HEALTH_MEAN_RATIO := 1.5
 
 
-## enemies: aday yaratıklar (genelde "enemies" grubu). origin/max_range: silahın
-## konumu ve menzili (max_range <= 0 = sınırsız). can_target: verilirse (örn. sis/
-## görüş kontrolü) false dönen yaratıklar hiç aday olmaz.
 static func pick(enemies: Array, origin: Vector2, max_range: float, can_target: Callable = Callable()) -> Node2D:
 	var candidates: Array = []
 	var health_sum: float = 0.0

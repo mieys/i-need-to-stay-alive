@@ -1,0 +1,155 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Oakley Arı Kovanı</title>
+<meta name="claude:search" content="Oyun içi yetenek prototipi: bir karakter elinde arı kovanı tutarak durduğunda arılar baktığı yöne akıp yaklaşan yaratıkları geri iter, yürürken hiçbir şey olmaz. Piksel sanatlı, hareketli bir sahne; duruş, yön ve akış biçimi düğmelerle değiştirilir. Bir aksiyon RPG yetenek taslağı.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Pixelify+Sans:wght@400;600&display=swap" rel="stylesheet">
+<style>
+/* VOICE: oyun içi tasarım taslağı, sıcak ve sade
+   IDEA: oyunun kendi ahşap HUD panosu
+   PICTURE: gerçek sprite'larla oynayan sahne, sayfanın kalbi
+   COLOUR and TYPE: oyunun ahşap paleti (#5a4734, #f3e6cc), bal sarısı vurgu; Pixelify Sans
+   LAYOUT: sahne üstte büyük, altında düğmeler ve kısa kural listesi */
+:root{color-scheme:light dark;--bg:light-dark(#2b2117,#1c150e);--wood:#5a4734;--wood2:#47382a;--ink:#f3e6cc;--dim:#c9b898;--honey:#f2b632}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.5 "Pixelify Sans",system-ui,sans-serif;overflow-x:clip}
+.band{padding:clamp(16px,3vw,36px) max(4vw,14px);max-width:1240px;margin:0 auto}
+h1{font-size:clamp(28px,4vw,42px);line-height:1.05;margin:0 0 6px;font-weight:600;text-wrap:balance}
+.sub{color:var(--dim);margin:0 0 16px}
+.stage{position:relative;border:6px solid var(--wood);border-radius:6px;background:#2f4a2a;box-shadow:0 0 0 3px #24160a}
+canvas{display:block;width:100%;height:auto;image-rendering:pixelated}
+.tag{position:absolute;left:10px;top:8px;background:#24160acc;padding:2px 10px;border-radius:4px;font-size:16px}
+.tag b{color:var(--honey);font-weight:600}
+.ctl{display:flex;flex-wrap:wrap;gap:10px 22px;margin:14px 0 4px;align-items:center}
+.grp{display:flex;gap:6px;align-items:center;flex-wrap:wrap}
+.grp span{color:var(--dim);font-size:15px;margin-right:2px}
+button{font:inherit;font-size:16px;min-height:44px;min-width:44px;padding:0 14px;border-radius:5px;border:2px solid #24160a;background:var(--wood2);color:var(--ink);cursor:pointer}
+button[aria-pressed=true]{background:var(--honey);color:#24160a}
+button:focus-visible{outline:3px solid var(--honey);outline-offset:2px}
+.rules{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));gap:14px;margin-top:16px}
+.card{background:var(--wood);border:3px solid #24160a;border-radius:6px;padding:12px 16px}
+.card h2{font-size:20px;margin:0 0 6px;color:var(--honey);font-weight:600}
+.card ul{margin:0;padding-left:18px}.card li{margin:2px 0}
+.note{color:var(--dim);font-size:14px;margin-top:12px}
+</style>
+</head>
+<body>
+<div class="band">
+<h1>Oakley Q: Arı Kovanı</h1>
+<p class="sub">Durunca kovandan baktığı yöne arı akar ve yaratıkları iter. Yürürken hiçbir şey olmaz.</p>
+<div class="stage"><canvas id="cv" width="384" height="216"></canvas><div class="tag" id="tag"></div></div>
+<div class="ctl">
+ <div class="grp"><span>Durum</span><button id="bAuto" aria-pressed="true">Otomatik</button><button id="bStand" aria-pressed="false">Dur</button><button id="bWalk" aria-pressed="false">Yürü</button></div>
+ <div class="grp"><span>Yön</span><button data-f="1" aria-label="sola">←</button><button data-f="3" aria-label="yukarı">↑</button><button data-f="0" aria-label="aşağı">↓</button><button data-f="2" aria-label="sağa">→</button></div>
+ <div class="grp"><span>Arı akışı</span><button data-m="0" aria-pressed="true">A Sürekli akış</button><button data-m="1" aria-pressed="false">B Dalga + el itişi</button></div>
+</div>
+<div class="rules">
+ <div class="card"><h2>Durunca</h2><ul>
+  <li>Kovanı TEK eliyle baktığı yöne uzatıp tutar.</li>
+  <li>Arılar önündeki koniye (yaklaşık 70°) akar.</li>
+  <li>Konideki yaratıklar şimdikinden çok daha güçlü itilir.</li>
+  <li>Konunun dışındaki yaratıklara bir şey olmaz.</li></ul></div>
+ <div class="card"><h2>Yürürken</h2><ul>
+  <li>Kovan kapanır, arılar kovanın etrafında bekler.</li>
+  <li>İtme yok, hasar yok.</li>
+  <li>Durduğu an yeniden başlar (kısa bir açılış patlamasıyla).</li></ul></div>
+ <div class="card"><h2>A mı B mi?</h2><ul>
+  <li><b>A</b>: arılar ip gibi sürekli akar, itiş akıcı ve sabit.</li>
+  <li><b>B</b>: Oakley kovanı tutan eliyle ileri sallar, arılar topluca dalga olarak çıkar, yaratıklar kesik kesik geri savrulur.</li></ul></div>
+</div>
+<p class="note">Oakley, arılar ve goblin oyunun kendi sprite'ları. Tutuş pozu Oakley'nin kendi yemek klibinin ilk karesi (tek kol önde); yemeğin yerine kovan konur. Kovan geçici bir taslak çizimdir. Sayılar örnek.</p>
+</div>
+<script>
+{
+const A=__ASSETS__;
+const cv=document.getElementById('cv'),cx=cv.getContext('2d');cx.imageSmoothingEnabled=false;
+const W=384,H=216;const img={};let loaded=0;const names=Object.keys(A);
+for(const n of names){const i=new Image();i.onload=()=>{if(++loaded===names.length)start()};i.src=A[n];img[n]=i}
+const HIVE=["....OOO....","..OOLLLOO..",".OLLMMMLLO.",".OMMMMMMMO.","OLLLLLLLLLO","OMMMMMMMMMO","ODDDDDDDDDO","OLLLLLLLLLO","OMMMEEEMMMO","ODDDEEEDDDO",".OOOOOOOOO."];
+const HC={O:"#3b2414",L:"#f0c96a",M:"#d69a3c",D:"#a5682a",E:"#1e1006"};
+const HAND=[[24,22],[18,23],[29,23],[24,20]];
+const DIRV=[[0,1],[-1,0],[1,0],[0,-1]];
+const st={auto:true,stand:true,face:2,mode:0,t:0,phase:0,px:192,py:128,openT:0,waveT:0,gest:0};
+const tag=document.getElementById('tag');
+const bees=[],enemies=[],puffs=[];
+const CONE=35*Math.PI/180,RANGE=120;
+function spawnEnemy(){const a=Math.random()*Math.PI*2;enemies.push({x:st.px+Math.cos(a)*200,y:st.py+Math.sin(a)*120,vx:0,vy:0,fr:Math.random()*6,hit:0})}
+function start(){for(let i=0;i<9;i++)spawnEnemy();for(let i=0;i<14;i++)bees.push(newBee(i));last=performance.now();requestAnimationFrame(loop)}
+function newBee(i){return{s:0,a:i/14*Math.PI*2,x:0,y:0,vx:0,vy:0,life:0,fr:Math.random()*4,dly:0}}
+function hivePos(){const h=HAND[st.face];return[st.px-24+h[0],st.py-44+h[1]]}
+function inCone(x,y){const d=DIRV[st.face];const dx=x-st.px,dy=y-st.py+8;const L=Math.hypot(dx,dy);if(L<4||L>RANGE)return false;const c=(dx*d[0]+dy*d[1])/L;return c>Math.cos(CONE)}
+function setStand(v){if(v&&!st.stand){st.openT=0.35;for(const b of bees)if(b.s===0){b.s=1;b.life=0;b.dly=Math.random()*0.3}}st.stand=v}
+let last=0;
+function loop(now){const dt=Math.min(0.05,(now-last)/1000);last=now;update(dt);draw();requestAnimationFrame(loop)}
+function update(dt){
+ st.t+=dt;
+ if(st.auto){st.phase+=dt;const cyc=st.phase%9;setStand(cyc>=3);if(cyc<3){/* walk */}}
+ if(!st.stand){const sp=34;const dir=Math.sin(st.t*0.7)>0?1:-1;st.face=dir>0?2:1;st.px+=dir*sp*dt;st.px=Math.max(160,Math.min(224,st.px))}
+ const [hx,hy]=hivePos();const d=DIRV[st.face];
+ st.openT=Math.max(0,st.openT-dt);
+ if(st.stand&&st.mode===1){st.waveT-=dt;if(st.waveT<=0){st.waveT=0.8;st.gest=0.3;let k=0;for(const b of bees){if(b.s!==2&&k<10){launch(b,hx,hy,d,(k/9-0.5)*2*CONE*0.9,120);b.dly=0;k++}}}}
+ st.gest=Math.max(0,st.gest-dt);
+ for(const b of bees){
+  b.fr+=dt*14;
+  if(b.dly>0){b.dly-=dt;continue}
+  if(b.s===0||(!st.stand)){ if(b.s!==0&&!st.stand){b.s=3}
+   if(b.s===3){const tx=hx+Math.cos(b.a)*7,ty=hy+Math.sin(b.a)*4-4;b.x+=(tx-b.x)*Math.min(1,dt*6);b.y+=(ty-b.y)*Math.min(1,dt*6);if(Math.hypot(tx-b.x,ty-b.y)<2)b.s=0;continue}
+   b.a+=dt*(1.6+(b.a%1));b.x=hx+Math.cos(b.a)*13;b.y=hy-11+Math.sin(b.a*1.3)*4;
+   if(st.stand&&st.mode===0&&Math.random()<dt*7){launch(b,hx,hy,d,(Math.random()*2-1)*CONE*0.85,95+Math.random()*30)}
+   continue}
+  if(b.s===1){b.s=0;continue}
+  if(b.s===2){b.life+=dt;b.x+=b.vx*dt;b.y+=b.vy*dt+Math.sin(b.life*18+b.a)*0.5;
+   for(const e of enemies){if(Math.abs(e.x-b.x)<9&&Math.abs(e.y-10-b.y)<10&&inCone(e.x,e.y)){push(e,st.mode===1?95:42,b);}}
+   if(Math.hypot(b.x-hx,b.y-hy)>RANGE){b.s=4;b.life=0}}
+  else if(b.s===4){b.life+=dt;const tx=hx,ty=hy-6;const vx=tx-b.x,vy=ty-b.y,L=Math.hypot(vx,vy)||1;b.x+=vx/L*150*dt;b.y+=vy/L*150*dt-Math.sin(b.life*6)*0.4;if(L<5)b.s=0}
+ }
+ for(const e of enemies){
+  const dx=st.px-e.x,dy=st.py-e.y,L=Math.hypot(dx,dy)||1;
+  e.x+=(dx/L*20+e.vx)*dt;e.y+=(dy/L*20+e.vy)*dt;const f=Math.pow(0.04,dt);e.vx*=f;e.vy*=f;e.fr+=dt*8;e.hit=Math.max(0,e.hit-dt);
+  if(L<12||e.x<-60||e.x>W+60||e.y<-60||e.y>H+60){Object.assign(e,{x:st.px+(Math.random()<.5?-1:1)*230,y:20+Math.random()*(H-30),vx:0,vy:0})}
+ }
+ for(const p of puffs)p.t+=dt;while(puffs.length&&puffs[0].t>0.3)puffs.shift();
+ tag.innerHTML=st.stand?'<b>Duruyor</b>: arılar itiyor':'Yürüyor: kovan kapalı, itme yok';
+}
+function launch(b,hx,hy,d,ang,sp){const c=Math.cos(ang),s=Math.sin(ang);const vx=d[0]*c-d[1]*s,vy=d[0]*s+d[1]*c;b.s=2;b.life=0;b.x=hx+d[0]*4;b.y=hy-3+d[1]*4;b.vx=vx*sp;b.vy=vy*sp}
+function push(e,str,b){const dx=e.x-st.px,dy=e.y-st.py,L=Math.hypot(dx,dy)||1;
+ if(st.mode===1){if(e.hit>0.2)return;e.vx+=dx/L*str*2.4;e.vy+=dy/L*str*2.4;e.hit=0.35}else{e.vx+=dx/L*str*0.22;e.vy+=dy/L*str*0.22;e.hit=0.12}
+ if(Math.random()<0.4)puffs.push({x:b.x,y:b.y,t:0})}
+function drawHive(x,y){for(let r=0;r<HIVE.length;r++)for(let c=0;c<11;c++){const k=HIVE[r][c];if(k==='.')continue;cx.fillStyle=HC[k];cx.fillRect(Math.round(x)-5+c,Math.round(y)-6+r,1,1)}}
+function drawBee(b){const f=Math.floor(b.fr)%4;const flip=b.s===2?b.vx<0:(b.s===4?b.x>st.px:Math.cos(b.a)<0);cx.save();cx.translate(Math.round(b.x),Math.round(b.y));if(flip)cx.scale(-1,1);cx.drawImage(img.bee,f*11,0,11,9,-5,-5,11,9);cx.restore()}
+function draw(){
+ const g=img.ground;for(let y=0;y<H;y+=g.height)for(let x=0;x<W;x+=g.width)cx.drawImage(g,x,y);
+ if(st.stand){const d=DIRV[st.face];const a0=Math.atan2(d[1],d[0]);cx.save();cx.globalAlpha=0.10+0.05*Math.sin(st.t*4);cx.fillStyle='#ffd34d';cx.beginPath();cx.moveTo(st.px,st.py-8);cx.arc(st.px,st.py-8,RANGE,a0-CONE,a0+CONE);cx.closePath();cx.fill();cx.restore()}
+ const list=[];for(const e of enemies)list.push({y:e.y,f:()=>{const row=dirRow(st.px-e.x,st.py-e.y);const fr=Math.floor(e.fr)%6;cx.drawImage(img.gob,fr*64,row*64,64,64,Math.round(e.x)-32,Math.round(e.y)-40,64,64);}});
+ list.push({y:st.py,f:drawOak});
+ list.sort((a,b)=>a.y-b.y);for(const o of list)o.f();
+ for(const b of bees)if(b.dly<=0&&(b.s!==0||true))drawBee(b);
+ for(const p of puffs){cx.fillStyle='rgba(255,240,190,'+(1-p.t/0.3)+')';const r=1+p.t*12;for(let i=0;i<4;i++){const a=i*Math.PI/2+0.6;cx.fillRect(Math.round(p.x+Math.cos(a)*r),Math.round(p.y+Math.sin(a)*r),1,1)}}
+}
+function dirRow(dx,dy){if(Math.abs(dx)>=Math.abs(dy))return dx<0?2:3;return dy<0?1:0}
+function drawOak(){
+ const row=st.face,x=Math.round(st.px)-24,y=Math.round(st.py)-44;
+ cx.fillStyle='rgba(0,0,0,.25)';cx.beginPath();cx.ellipse(st.px,st.py-2,9,3,0,0,7);cx.fill();
+ const [hx,hy]=hivePos();
+ if(!st.stand){const f=Math.floor(st.t*9)%6;cx.drawImage(img.walk,f*48,row*48,48,48,x,y,48,48);return}
+ const gest=st.mode===1&&st.gest>0;
+ if(row===3)drawHive(hx,hy-2);
+ const bob=Math.sin(st.t*5)>0.6?1:0;
+ cx.drawImage(img.eat,0,row*48,48,48,x,y+bob,48,48);
+ if(row!==3){const d=DIRV[row];const push=gest?2:0;drawHive(hx+d[0]*push,hy+bob+d[1]*push)}
+}
+function press(sel,el){document.querySelectorAll(sel).forEach(b=>b.setAttribute('aria-pressed',b===el?'true':'false'))}
+document.getElementById('bAuto').onclick=e=>{st.auto=true;st.phase=3;press('#bAuto,#bStand,#bWalk',e.currentTarget)};
+document.getElementById('bStand').onclick=e=>{st.auto=false;setStand(true);press('#bAuto,#bStand,#bWalk',e.currentTarget)};
+document.getElementById('bWalk').onclick=e=>{st.auto=false;setStand(false);press('#bAuto,#bStand,#bWalk',e.currentTarget)};
+document.querySelectorAll('[data-f]').forEach(b=>b.onclick=()=>{st.face=+b.dataset.f;if(!st.stand){st.auto=false;setStand(true);press('#bAuto,#bStand,#bWalk',document.getElementById('bStand'))}});
+document.querySelectorAll('[data-m]').forEach(b=>b.onclick=()=>{st.mode=+b.dataset.m;st.waveT=0;press('[data-m]',b)});
+addEventListener('keydown',e=>{const m={ArrowLeft:1,ArrowUp:3,ArrowDown:0,ArrowRight:2}[e.key];if(m!==undefined&&document.activeElement.tagName!=='INPUT'){const b=document.querySelector('[data-f="'+m+'"]');if(b){b.click();e.preventDefault()}}});
+}
+</script>
+</body>
+</html>

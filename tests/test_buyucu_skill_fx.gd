@@ -5,6 +5,7 @@ extends Node
 
 const PlayerScene: PackedScene = preload("res://scenes/player.tscn")
 const BuyucuFxScript := preload("res://scripts/buyucu_fx.gd")
+const CharAnim := preload("res://scripts/char_anim.gd")
 const FxPixelGlowScript := preload("res://scripts/fx_pixel_glow.gd")
 const BounceScene: PackedScene = preload("res://scenes/fx_arcane_skull_bounce.tscn")
 const TornadoScene: PackedScene = preload("res://scenes/fx_buyucu_tornado.tscn")
@@ -255,29 +256,73 @@ func test_surge_projectile_look() -> void:
 			c.free()
 
 
-## Meteor kanalı (2026-10-17): ayak altında çember (süreye göre fps) + korlar; süre bitince çember parçalanır, düğüm silinir.
-## "Yükseliş" görünümü (buyucu_levitate.gd) ESKİ - burada sadece çember/korlar.
-func test_meteor_channel_ring() -> void:
-	var p: Node = _make_player()
-	p._skill_buyucu_meteor()
-	var fx: Node = null
+func _meteor_channel_fx(p: Node) -> Node:
 	for c in p.get_children():
-		if str(c.scene_file_path).ends_with("fx_buyucu_meteor_channel.tscn"):
-			fx = c
+		if str(c.scene_file_path).ends_with("fx_buyucu_meteor_channel.tscn") and not c.is_queued_for_deletion():
+			return c
+	return null
+
+
+func _skill_ring_count() -> int:
+	var n: int = 0
+	for c in get_tree().current_scene.get_children():
+		if c is SkillRingFx and not c.is_queued_for_deletion():
+			n += 1
+	return n
+
+
+func test_meteor_channel_hands_only() -> void:
+	var p: Node = _make_player()
+	var rings: int = _skill_ring_count()
+	p._skill_buyucu_meteor()
+	assert(_skill_ring_count() == rings, "büyü başında yayılan halka çıkmaz")
+	var fx: Node = _meteor_channel_fx(p)
 	assert(fx != null, "kanal efekti karakterin çocuğu")
+	var hands: Node = fx.get_node("Hands")
+	assert(fx.get_child_count() == 1 and hands != null, "ayak altında çember yok, yalnız eller")
 	var names: Array = []
 	for s in _sheets_under(fx):
 		names.append((s as Sprite2D).texture.resource_path.get_file())
-		if (s as Sprite2D).texture == BuyucuFxScript.tex("r_ring"):
-			assert(is_equal_approx(float(s.get("fps")), 45.0 / p.BUYUCU_METEOR_CHANNEL_TIME), "çember kanal süresinde dolar")
-	assert(names.has("r_ring.png") and names.has("r_embers.png"), "çember + korlar: %s" % str(names))
+	assert(names.has("r_hand_flame.png") and names.has("r_hand_draw.png"), "eldeki büyü: %s" % str(names))
 	assert(p.modulate == Color.WHITE, "eski turuncu kanal rengi yok")
-	p._buyucu_meteor_channel_active = false ## meteor düşürmesin
-	p.is_dead = true ## ölünce çember hemen parçalanır (süre dolunca da aynı çıkış sayfası)
-	for i in 8:
+	p._buyucu_meteor_channel_active = false
+	fx.set("duration", 0.3)
+	for i in 6:
 		await get_tree().create_timer(0.1).timeout
-	assert(not is_instance_valid(fx), "çember parçalanıp silinir")
+	assert(not is_instance_valid(fx), "süre bitince efekt silinir")
+	p._skill_buyucu_meteor()
+	fx = _meteor_channel_fx(p)
+	assert(fx != null, "ikinci kanal efekti")
+	p._buyucu_meteor_channel_active = false
+	p.is_dead = true
+	for i in 4:
+		await get_tree().create_timer(0.1).timeout
+	assert(not is_instance_valid(fx), "ölünce efekt silinir")
 	p.is_dead = false
+	_cleanup()
+
+
+func test_meteor_hands_up_pose() -> void:
+	var p: Node = _make_player()
+	var sf: SpriteFrames = load("res://assets/characters/buyucu_frames.tres")
+	for d in CharAnim.DIRECTIONS:
+		assert(sf.has_animation(CharAnim.METEOR_PREFIX + d) and sf.get_frame_count(CharAnim.METEOR_PREFIX + d) == CharAnim.METEOR_HAND_Y.size(), "duran klip: " + d)
+		assert(sf.has_animation(CharAnim.METEOR_WALK_PREFIX + d) and sf.get_frame_count(CharAnim.METEOR_WALK_PREFIX + d) == CharAnim.METEOR_WALK_HAND_Y.size(), "yürüyen klip: " + d)
+	p.anim.sprite_frames = sf
+	p.facing = "right"
+	p._skill_buyucu_meteor()
+	p._buyucu_meteor_spawn_timer = 999.0
+	p.anim.play("idle_right")
+	p._update_animation(false)
+	assert(String(p.anim.animation) == "meteor_right", "dururken eller havada: " + String(p.anim.animation))
+	p._update_animation(true)
+	assert(String(p.anim.animation) == "meteorwalk_right", "yürürken eller havada: " + String(p.anim.animation))
+	p._play_hurt_animation()
+	assert(String(p.anim.animation) == "meteorwalk_right", "hasar klibi pozu bozmaz")
+	assert(CharAnim.meteor_hands("meteor_down", 0).size() == 2 and CharAnim.meteor_hands("idle_down", 0).is_empty(), "el noktaları yalnız pozda")
+	p._buyucu_meteor_channel_active = false
+	p._update_animation(false)
+	assert(String(p.anim.animation) == "idle_right", "kanal bitince eller iner: " + String(p.anim.animation))
 	_cleanup()
 
 

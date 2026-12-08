@@ -1,15 +1,6 @@
 extends Control
-const Loc := preload("res://scripts/localization.gd") ## dil desteği: Loc.t / Loc.pct (madde 446)
+const Loc := preload("res://scripts/localization.gd")
 
-## OYUN BİTTİ ekranının gövdesi - tasarım "A - Ahşap Pano" (madde 224, 2026-10-17; kullanıcı 4 prototipten A'yı seçti, renkleri
-## sonra "seyyar satıcıya benzesin" -> shop_dark_kit.gd PAL_SLATE; prototip tools/proto_20261017/oyun_bitti_proto.gd).
-## main.gd _show_death_overlay(true) penceresinde başlık/alt yazı ile düğmelerin ARASINDA durur: ayraç + stat kutuları (SÜRE / KADEME kafa ızgarası / [SONSUZ KAT] /
-## SEVİYE / ÖLDÜRME) + portreli takım tablosu (hasar/tank çubukları, en çok hasar verene taç) + kazanımlar kuyusu
-## (Ruh Kıymığı / yeni rekor / başarım). Hepsi tek _draw'da, piksel ızgaraya oturan dikdörtgenlerle; yazı m5x7.
-## Veri: set_summary(özet, sonuçlar) + set_team(stats_by_peer, char_by_peer, my_peer) - ikisi de tekrar tekrar çağrılabilir
-## (takımın istatistikleri RPC ile art arda gelir, bkz. main.gd _refresh_match_stats_ui). Zafer penceresi (victory_overlay.gd)
-## hâlâ bej kitte ve run_summary_ui.gd'yi kullanır.
-## Medallion (iç sınıf): pencerenin üst kenarına binen kuru kafa madalyonu.
 
 const DarkKit := preload("res://scripts/shop_dark_kit.gd")
 const SkullIcon := preload("res://scripts/skull_icon.gd")
@@ -18,45 +9,66 @@ const RunSummaryUI := preload("res://scripts/run_summary_ui.gd")
 const RunRecords := preload("res://scripts/run_records.gd")
 const Achievements := preload("res://scripts/achievements.gd")
 const MetaProgress := preload("res://scripts/meta_progress.gd")
-const KeyIcon := preload("res://scripts/key_icon.gd") ## harita anahtarı kazanımı satırı (madde 605)
+const KeyIcon := preload("res://scripts/key_icon.gd")
 const DK := preload("res://scripts/menu_dark_kit.gd")
 const DamageStats := preload("res://scripts/damage_stats.gd")
 const WeaponCatalogScript := preload("res://scripts/weapon_catalog.gd")
+const MatchReport := preload("res://scripts/match_report.gd")
+const MetaUpgrades := preload("res://scripts/meta_upgrades.gd")
+const ItemsScript := preload("res://scripts/items.gd")
+const PetCatalogScript := preload("res://scripts/pet_catalog.gd")
+const UiAnim := preload("res://scripts/ui_anim.gd")
 const FONT := preload("res://assets/fonts/m5x7.ttf")
+const NUM_FONT := preload("res://assets/fonts/PixeloidSans-Bold.ttf")
 const ICON_DMG := preload("res://assets/ui/stat_icons/damage.png")
 const ICON_SHIELD := preload("res://assets/ui/stat_icons/shield_amount.png")
+const STAT_ICON_DIR := "res://assets/ui/stat_icons/"
+const LEVEL_UP_STREAM: AudioStream = preload("res://assets/audio/level_atlama.wav")
+const LEVEL_UP_DB := -12.2
 
-const W := 1120.0 ## gövde genişliği (pencere 1200 = W + 2 x 40 pay)
-const TILE_H := 112.0
-const ROW_GAP := 6.0
+const W := 1600.0
+const H := 620.0
 const MAX_OWN_WEAPONS := 5
-const OWN_HEAD_H := 44.0
-const OWN_GAP := 16.0 ## silah / yetenek kutuları arası
-const COMPACT_FROM := 5 ## bu kadar ve fazla oyuncuda satırlar alçalır (8 oyuncu ekrana sığsın)
 
-## Renkler: 2026-10-17'de kayrak (PAL_SLATE) idi; STİL REHBERİ (madde 403, 2026-11-06, kullanıcı "renkleri kısık ahşap tarzı
-## olsun") ile tek palet hud_theme.gd pencere rolleri. Sınıf adı/alanları eski çağıranlar için aynı. Pencere/düğmeler main.gd'de aynı kitle.
+const PAGE_SUMMARY := 0
+const PAGE_SCORE := 1
+const PAGE_DAMAGE := 2
+const PAGE_GEAR := 3
+const PAGE_STATS := PAGE_SCORE
+const PAGE_COUNT := 4
+
+const GAP := 16.0
+const HEAD := 56.0
+const TILE_H := 104.0
+const CHIP_H := 52.0
+const MASTERY_DELAY := 0.55
+const MASTERY_DUR_MIN := 1.3
+const MASTERY_DUR_PER_LEVEL := 0.45
+const MASTERY_DUR_MAX := 4.0
+const SHARD_DUR := 0.9
+const FLOAT_LIFE := 1.1
+
 class HT:
 	const _HT := preload("res://scripts/hud_theme.gd")
-	const OUTLINE := _HT.DEEP ## piksel simge/çubuk dış hattı (kayrağın en koyusu)
-	const PANEL := _HT.WIN_PANEL ## PAL_SLATE panel
-	const STRIPE := _HT.WIN_PANEL2 ## panel2: satır şeridi
-	const RIM_LO := _HT.WIN_PANEL3 ## panel3
-	const INSET := _HT.WIN_INSET ## inset: kuyu/çubuk içi
-	const RIM := _HT.WIN_LINE ## line
-	const RIM_HI := _HT.WIN_LINE_HI ## line_hi
+	const OUTLINE := _HT.DEEP
+	const PANEL := _HT.WIN_PANEL
+	const STRIPE := _HT.WIN_PANEL2
+	const RIM_LO := _HT.WIN_PANEL3
+	const INSET := _HT.WIN_INSET
+	const RIM := _HT.WIN_LINE
+	const RIM_HI := _HT.WIN_LINE_HI
 	const TEXT := _HT.TEXT
 	const DIM := _HT.DIM
-	const ACCENT := _HT.ACCENT ## altın
+	const ACCENT := _HT.ACCENT
 	const PRICE := _HT.PRICE
 	const GOOD := _HT.GOOD
 	const BAD := _HT.BAD
-	const SOUL := _HT.SOUL ## Ruh Kıymığı sayısı
+	const SOUL := _HT.SOUL
 
-const DMG := Color("#e8885a") ## verilen hasar
-const TANK := Color("#8cc0e6") ## tanklanan hasar (kalkan mavisi)
-const SOUL_L := HT.SOUL ## Ruh Kıymığı sayısı (mor yıldızın açık orkide tonu)
-const DEAD_MOD := Color(0.58, 0.56, 0.54) ## portreler solgun (herkes öldü)
+const DMG := Color("#e8885a")
+const TANK := Color("#8cc0e6")
+const SOUL_L := HT.SOUL
+const DEAD_MOD := Color(0.58, 0.56, 0.54)
 
 const HOURGLASS := [
 	"OOOOOOOOOOOOO",
@@ -120,59 +132,198 @@ const DIAMOND := [
 	"...O...",
 ]
 
+
 var _summary: Dictionary = {}
 var _results: Dictionary = {}
-## [{name, cname, tex (Texture2D | null), dealt, taken, kills, me}] - en çok hasar veren üstte
 var _team: Array = []
 var _tex_cache: Dictionary = {}
-## Yerel oyuncunun silah / yetenek hasarı (kullanıcı isteği 2026-10-17; veri: DamageStats = balans telemetrisi sayaçları).
-## Silah satırı {key, name, dmg, hits, crit, share}; yetenek satırı {slot, label, name, dmg, heal, shield, crit_pct, share}.
+var _my_peer: int = 0
+var _sel_peer: int = 0
+var _chips: HBoxContainer = null
+var _kit = null
 var _own_weapons: Array = []
 var _own_skills: Array = []
+var _shard_total: int = 0
+
+var page: int = PAGE_SUMMARY
+
+var _m_base: float = -1.0
+var _m_from: float = 0.0
+var _m_to: float = 0.0
+var _m_cur: float = 0.0
+var _m_t: float = 0.0
+var _m_dur: float = MASTERY_DUR_MIN
+var _m_level_shown: int = 0
+var _shard_from: float = 0.0
+var _shard_to: float = 0.0
+var _shard_cur: float = 0.0
+var _anim_done: bool = true
+var _flash: float = 0.0
+var _floaters: Array = []
+var _levelups_played: int = 0
+var _free_final: int = 0
+var _sfx: AudioStreamPlayer = null
+var _tree_view: GDScript = null
 
 
 func _ready() -> void:
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
-	_update_min_size()
+	process_mode = Node.PROCESS_MODE_ALWAYS
+	custom_minimum_size = Vector2(W, H)
+	set_process(not _anim_done)
+	_rebuild_chips()
 
 
-## summary: main.gd _run_summary sözlüğü {time, tier, kills, layer, level, ...}; results: _run_results {records, achievements, shards}.
 func set_summary(summary: Dictionary, results: Dictionary) -> void:
 	_summary = summary.duplicate()
 	_results = results.duplicate(true)
+	_shard_total = MetaProgress.shards()
 	_refresh_own()
-	_update_min_size()
+	_sync_progress()
+	_ensure_local_report()
 	queue_redraw()
 
 
-## stats_by_peer: {peer: {name, dealt, taken, kills}} (main.gd _match_stats_by_peer); char_by_peer: {peer: karakter id}.
-func set_team(stats_by_peer: Dictionary, char_by_peer: Dictionary, my_peer: int) -> void:
+func set_page(p: int) -> void:
+	page = clampi(p, 0, PAGE_COUNT - 1)
+	_update_chips()
+	queue_redraw()
+
+
+func _sync_progress() -> void:
+	var gained: int = maxi(0, int(_results.get("mastery", 0)))
+	var after: float = float(MetaProgress.mastery_xp())
+	var shards: float = float(_shards())
+	if _m_base < 0.0:
+		_m_base = maxf(0.0, after - gained)
+		_m_cur = _m_base
+		_m_level_shown = MetaUpgrades.level_for_xp(int(_m_base))
+		_shard_cur = 0.0
+		_m_t = -MASTERY_DELAY
+	elif is_equal_approx(after, _m_to) and is_equal_approx(shards, _shard_to):
+		return
+	else:
+		_m_t = 0.0
+	_m_from = _m_cur
+	_shard_from = _shard_cur
+	_m_to = maxf(after, _m_cur)
+	_shard_to = shards
+	_free_final = MetaUpgrades.points_free()
+	var lv_gain: int = MetaUpgrades.level_for_xp(int(_m_to)) - MetaUpgrades.level_for_xp(int(_m_from))
+	_m_dur = clampf(MASTERY_DUR_MIN + MASTERY_DUR_PER_LEVEL * lv_gain, MASTERY_DUR_MIN, MASTERY_DUR_MAX)
+	_anim_done = false
+	if not UiAnim.is_enabled():
+		_finish_anim()
+	set_process(true)
+
+
+func _process(delta: float) -> void:
+	if _anim_done and _flash <= 0.0 and _floaters.is_empty():
+		set_process(false)
+		return
+	_flash = maxf(0.0, _flash - delta * 2.0)
+	for f: Dictionary in _floaters:
+		f["t"] = float(f["t"]) + delta
+	_floaters = _floaters.filter(func(f: Dictionary) -> bool: return float(f["t"]) < FLOAT_LIFE)
+	if not _anim_done and page == PAGE_SUMMARY and is_visible_in_tree():
+		_m_t += delta
+		var k: float = clampf(_m_t / _m_dur, 0.0, 1.0)
+		_m_cur = lerpf(_m_from, _m_to, k * k * (3.0 - 2.0 * k))
+		var ks: float = clampf(_m_t / SHARD_DUR, 0.0, 1.0)
+		_shard_cur = lerpf(_shard_from, _shard_to, 1.0 - pow(1.0 - ks, 3.0))
+		_check_level_up()
+		if k >= 1.0 and ks >= 1.0:
+			_finish_anim()
+	queue_redraw()
+
+
+func _finish_anim() -> void:
+	_m_cur = _m_to
+	_shard_cur = _shard_to
+	_check_level_up()
+	_anim_done = true
+
+
+func _check_level_up() -> void:
+	var lv: int = MetaUpgrades.level_for_xp(int(_m_cur))
+	if lv <= _m_level_shown:
+		return
+	var n: int = lv - _m_level_shown
+	_m_level_shown = lv
+	_flash = 1.0
+	_floaters.append({"t": 0.0, "text": Loc.t("+%d puan") % (n * MetaUpgrades.POINTS_PER_LEVEL)})
+	_play_level_sfx()
+
+
+func _play_level_sfx() -> void:
+	if not is_inside_tree() or DisplayServer.get_name() == "headless":
+		return
+	if _sfx == null:
+		_sfx = AudioStreamPlayer.new()
+		_sfx.name = "MasterySfx"
+		_sfx.process_mode = Node.PROCESS_MODE_ALWAYS
+		_sfx.stream = LEVEL_UP_STREAM
+		_sfx.volume_db = LEVEL_UP_DB
+		add_child(_sfx)
+	_sfx.pitch_scale = minf(1.0 + 0.05 * _levelups_played, 1.3)
+	_levelups_played += 1
+	_sfx.play()
+
+
+func _lv_base() -> int:
+	return MetaUpgrades.level_for_xp(int(maxf(_m_base, 0.0)))
+
+
+func _lv_final() -> int:
+	return MetaUpgrades.level_for_xp(int(_m_to))
+
+
+func set_team(stats_by_peer: Dictionary, char_by_peer: Dictionary, my_peer: int, details: Dictionary = {}) -> void:
+	_my_peer = my_peer
+	var keep: Dictionary = {}
+	for p: Dictionary in _team:
+		if not (p["rep"] as Dictionary).is_empty():
+			keep[int(p["peer"])] = p["rep"]
 	_team.clear()
 	for peer in stats_by_peer.keys():
 		var e: Dictionary = stats_by_peer[peer]
-		var cid: int = int(char_by_peer.get(peer, -1))
+		var rep: Dictionary = details.get(peer, keep.get(int(peer), {}))
+		var cid: int = int(char_by_peer.get(peer, int(rep.get("char", -1))))
 		var d: Dictionary = Characters.get_def(cid) if cid >= 0 else {}
-		_team.append({"name": str(e.get("name", "?")), "cname": str(d.get("name", "")), "tex": _portrait(str(d.get("portrait", ""))),
-				"dealt": float(e.get("dealt", 0.0)), "taken": float(e.get("taken", 0.0)), "kills": int(e.get("kills", 0)),
-				"me": int(peer) == my_peer})
+		_team.append({"peer": int(peer), "name": str(e.get("name", "?")), "cname": str(d.get("name", "")), "cid": cid,
+				"tex": _portrait(str(d.get("portrait", ""))), "dealt": float(e.get("dealt", 0.0)), "taken": float(e.get("taken", 0.0)),
+				"kills": int(e.get("kills", 0)), "me": int(peer) == my_peer, "rep": rep})
 	_team.sort_custom(func(a, b): return float(a["dealt"]) > float(b["dealt"]))
-	_update_min_size()
+	if _entry(_sel_peer).is_empty():
+		_sel_peer = my_peer
+	_ensure_local_report()
+	_rebuild_chips()
 	queue_redraw()
 
 
-## Silah ve yetenek satırlarını sayaçlardan yeniden kurar (en çok 5 silah; satılan silahlar da görünür).
+func _ensure_local_report() -> void:
+	for p: Dictionary in _team:
+		if p["me"] and (p["rep"] as Dictionary).is_empty():
+			var pl: Node = get_tree().get_first_node_in_group("player") if is_inside_tree() else null
+			p["rep"] = MatchReport.build_local(pl)
+	_prepare_icons()
+
+
 func _refresh_own() -> void:
 	_own_weapons = DamageStats.weapon_rows().slice(0, MAX_OWN_WEAPONS)
 	for w: Dictionary in _own_weapons:
-		w["tex"] = WeaponCatalogScript.icon(str(w["key"])) ## _draw içinde İLK yükleme beyaz çıkar (madde 156) - burada yüklenir
+		w["tex"] = WeaponCatalogScript.icon(str(w["key"]))
 	_own_skills = DamageStats.skill_rows(GameManager.selected_char_id)
-	for sk: Dictionary in _own_skills: ## yetenek simgeleri de burada yüklenir (aynı beyaz-ikon tuzağı)
-		var ip: String = str(sk.get("icon", ""))
-		sk["tex"] = load(ip) as Texture2D if ip != "" and ResourceLoader.exists(ip) else null
+	for sk: Dictionary in _own_skills:
+		sk["tex"] = _tex(str(sk.get("icon", "")))
 
 
 func _portrait(path: String) -> Texture2D:
+	return _tex(path)
+
+
+func _tex(path: String) -> Texture2D:
 	if path == "":
 		return null
 	if not _tex_cache.has(path):
@@ -180,20 +331,117 @@ func _portrait(path: String) -> Texture2D:
 	return _tex_cache[path]
 
 
-# ------------------------------------------------------------ yerleşim
-func _compact() -> bool:
-	return _team.size() >= COMPACT_FROM
+func _icon(kind: String, key: String) -> Texture2D:
+	var ck: String = kind + ":" + key
+	if not _tex_cache.has(ck):
+		var t: Texture2D = null
+		match kind:
+			"w":
+				t = WeaponCatalogScript.icon(key)
+			"i":
+				t = ItemsScript.icon(key)
+			"p":
+				t = PetCatalogScript.icon(key)
+		_tex_cache[ck] = t
+	return _tex_cache[ck]
 
 
-func _row_h() -> float:
-	return 58.0 if _compact() else 70.0
+func _prepare_icons() -> void:
+	for p: Dictionary in _team:
+		var rep: Dictionary = p["rep"]
+		for r: Array in rep.get("weapons", []):
+			_icon("w", str(r[0]))
+		for r: Array in rep.get("gear_w", []):
+			_icon("w", str(r[0]))
+		for r: Array in rep.get("items", []):
+			_icon("i", str(r[0]))
+		if str(rep.get("pet", "")) != "":
+			_icon("p", str(rep["pet"]))
+		for r: Array in rep.get("skills", []):
+			_tex(str(MatchReport.slot_display(rep, str(r[0]))[1]))
+		_tex(str(MatchReport.slot_display(rep, "f")[1]))
+	for d: Array in MatchReport.STAT_DEFS:
+		_tex(STAT_ICON_DIR + str(d[2]) + ".png")
+	_tex(DarkKit.COIN_PATH)
 
 
-func _reward_lines() -> Array:
-	## [simge, yazı, renk]
+func _entry(peer: int) -> Dictionary:
+	for p: Dictionary in _team:
+		if int(p["peer"]) == peer:
+			return p
+	return {}
+
+
+func _sel() -> Dictionary:
+	var e: Dictionary = _entry(_sel_peer)
+	if e.is_empty():
+		e = _entry(_my_peer)
+	if e.is_empty() and not _team.is_empty():
+		e = _team[0]
+	return e
+
+
+func _sel_rep() -> Dictionary:
+	var e := _sel()
+	return e.get("rep", {}) if not e.is_empty() else {}
+
+
+func _chips_on() -> bool:
+	return _team.size() > 1 and (page == PAGE_DAMAGE or page == PAGE_GEAR)
+
+
+func _content_top() -> float:
+	return CHIP_H + 12.0 if _chips_on() else 0.0
+
+
+func _rebuild_chips() -> void:
+	if not is_inside_tree():
+		return
+	if _chips == null:
+		_chips = HBoxContainer.new()
+		_chips.name = "PlayerChips"
+		_chips.add_theme_constant_override("separation", 10)
+		_chips.position = Vector2.ZERO
+		add_child(_chips)
+		_kit = DarkKit.new(DarkKit.PAL_SLATE)
+	for c in _chips.get_children():
+		c.queue_free()
+	for p: Dictionary in _team:
+		var b := Button.new()
+		b.name = "Chip%d" % int(p["peer"])
+		b.text = str(p["name"]) + ("  ·  " + str(p["cname"]) if str(p["cname"]) != "" else "")
+		b.custom_minimum_size = Vector2(0, CHIP_H)
+		b.set_meta(&"peer", int(p["peer"]))
+		b.pressed.connect(_on_chip.bind(int(p["peer"])))
+		_chips.add_child(b)
+	var us: Node = get_node_or_null(^"/root/UISound")
+	if us and us.has_method("connect_all_buttons"):
+		us.call("connect_all_buttons", _chips)
+	_update_chips()
+
+
+func _on_chip(peer: int) -> void:
+	_sel_peer = peer
+	_update_chips()
+	queue_redraw()
+
+
+func _update_chips() -> void:
+	if _chips == null:
+		return
+	_chips.visible = _chips_on()
+	var cur: int = int(_sel().get("peer", -1))
+	for b in _chips.get_children():
+		if b is Button and not b.is_queued_for_deletion():
+			_kit.btn_style(b, "tab_on" if int(b.get_meta(&"peer", -2)) == cur else "ghost")
+			(b as Button).add_theme_font_size_override("font_size", 32)
+			(b as Button).add_theme_constant_override("h_separation", 0)
+
+
+func _reward_lines(with_mastery: bool = true) -> Array:
 	var out: Array = []
-	var mxp: int = int(_results.get("mastery", 0)) ## Ruh Ağacı Ustalık Puanı (madde 888) + bu koşuda atlanan seviye
-	if mxp > 0:
+	var mxp: int = int(_results.get("mastery", 0))
+	if mxp > 0 and with_mastery:
 		out.append(["star", RunSummaryUI.mastery_text(mxp), HT.GOOD])
 	for key in _results.get("records", []):
 		var label: String = str(RunRecords.RECORD_LABELS.get(key, key))
@@ -203,11 +451,10 @@ func _reward_lines() -> Array:
 		var d: Dictionary = Achievements.def_of(str(id))
 		var desc: String = str(d.get("desc", "")).trim_suffix(".")
 		out.append(["check", Loc.t("Başarım · %s") % d.get("name", id) + (" (%s)" % desc if desc != "" else ""), HT.GOOD])
-	## Bu koşuda kazanılan harita anahtarları (madde 605): simge = anahtarın kendi çizimi, glif "key:<harita>"
 	for map_id: String in KeyIcon.IDS:
 		var n: int = int(GameManager.run_keys.get(map_id, 0))
 		if n > 0:
-			KeyIcon.texture(map_id) ## _draw'da ilk yükleme beyaz çıkar (madde 156)
+			KeyIcon.texture(map_id)
 			out.append(["key:" + map_id, "+%d %s" % [n, KeyIcon.display_name(map_id)], HT.PRICE])
 	return out
 
@@ -216,60 +463,10 @@ func _shards() -> int:
 	return int(_results.get("shards", 0))
 
 
-func _rewards_h() -> float:
-	var lines: int = _reward_lines().size()
-	if lines == 0 and _shards() <= 0:
-		return 0.0
-	return maxf(124.0 if _shards() > 0 else 0.0, 32.0 + lines * 32.0)
-
-
-## Gövde: ayraç (0-24) + kutular (32-144) + tablo başlığı (168) + satırlar (204-) + kazanımlar.
-func _table_top() -> float:
-	return 168.0
-
-
-func _rows_end() -> float:
-	var n: int = maxi(_team.size(), 1)
-	return _table_top() + 36.0 + n * (_row_h() + ROW_GAP)
-
-
-## Silah / yetenek hasarı bölümü (tablonun altı, kazanımların üstü). Hiçbiri yoksa 0.
-func _own_row_h() -> float:
-	return 42.0 if _compact() else 50.0
-
-
-func _own_h() -> float:
-	if _own_weapons.is_empty() and _own_skills.is_empty():
-		return 0.0
-	return OWN_HEAD_H + maxi(_own_weapons.size(), _own_skills.size()) * _own_row_h() + 12.0
-
-
-func _own_top() -> float:
-	return _rows_end() + 8.0
-
-
-func _rewards_top() -> float:
-	var oh := _own_h()
-	return _rows_end() + 8.0 + (oh + 8.0 if oh > 0.0 else 0.0)
-
-
-func _update_min_size() -> void:
-	var h := _rows_end()
-	var oh := _own_h()
-	if oh > 0.0:
-		h += 8.0 + oh
-	var rh := _rewards_h()
-	if rh > 0.0:
-		h += 8.0 + rh
-	custom_minimum_size = Vector2(W, h + 4.0)
-
-
-# ------------------------------------------------------------ piksel yardımcıları
 func _r(x: float, y: float, w: float, h: float, c: Color) -> void:
 	draw_rect(Rect2(roundf(x), roundf(y), roundf(w), roundf(h)), c)
 
 
-## Köşeleri bir birim kesik çerçeve (piksel yuvarlak köşe).
 func _frame(rc: Rect2, fill: Color, border: Color, bw: float = 3.0) -> void:
 	var x := rc.position.x
 	var y := rc.position.y
@@ -286,7 +483,6 @@ func _frame(rc: Rect2, fill: Color, border: Color, bw: float = 3.0) -> void:
 static var _well_sb: StyleBox = null
 
 
-## Satıcının iç kutusu: kuyu dolgusu + çizgi kenar, 45° pahlı piksel köşe (shop_dark_kit.gd sb).
 func _well(rc: Rect2) -> void:
 	if _well_sb == null:
 		_well_sb = DarkKit.new(DarkKit.PAL_SLATE).sb(HT.INSET, HT.RIM, 3, 6)
@@ -302,8 +498,6 @@ func _sprite(rows: Array, pos: Vector2, s: float, cols: Dictionary) -> void:
 				_r(pos.x + i * s, pos.y + j * s, s, s, cols[ch])
 
 
-## fill: 2 dolu, 1 yarım (sol yarı), 0 boş - kademe göstergesinin kafa dili (tier_display.gd). pos = 9s x 9s yuvanın sol-üstü
-## (eski 9x9 kafanın yuvası); kullanıcının kafatası çizimi (skull_icon.gd) yuvaya en uygun TAM KATLI boyda ortalanır.
 static func draw_skull(ci: CanvasItem, pos: Vector2, s: float, fill: int = 2, red: bool = false) -> void:
 	SkullIcon.draw_fit(ci, pos + Vector2(4.5, 4.5) * s, 9.0 * s, fill, red)
 
@@ -312,7 +506,6 @@ func _skull(pos: Vector2, s: float, fill: int = 2, red: bool = false) -> void:
 	draw_skull(self, pos, s, fill, red)
 
 
-## 3x2 kafa ızgarası (KADEME kutusunun simgesi).
 func _tier_grid(c: Vector2, s: float) -> void:
 	var tier: int = int(_summary.get("tier", 1))
 	var fills: Array = Array(TierDisplay.skull_fills(tier))
@@ -327,7 +520,7 @@ func _tier_grid(c: Vector2, s: float) -> void:
 
 func _glyph_size(key: String, s: float) -> Vector2:
 	if key.begins_with("key:"):
-		return Vector2(KeyIcon.ART, KeyIcon.ART) ## 32 px sanat, 1x (satır yüksekliği 32)
+		return Vector2(KeyIcon.ART, KeyIcon.ART)
 	match key:
 		"hg":
 			return Vector2(13, 18) * s
@@ -336,13 +529,12 @@ func _glyph_size(key: String, s: float) -> Vector2:
 		"crown":
 			return Vector2(11, 8) * s
 		"soul":
-			return Vector2.ONE * DK.ShardIcon.side_for(11.0 * s) ## kare yıldız, 23 px'in tam katı (eski kristal 7x11 x s)
+			return Vector2.ONE * DK.ShardIcon.side_for(11.0 * s)
 		"dmg", "shield":
 			return Vector2(24, 24) * s
 	return Vector2.ZERO
 
 
-## Simgeyi c merkezine çizer.
 func _glyph(key: String, c: Vector2, s: float) -> void:
 	var sz := _glyph_size(key, s)
 	var p := Vector2(roundf(c.x - sz.x * 0.5), roundf(c.y - sz.y * 0.5))
@@ -362,7 +554,7 @@ func _glyph(key: String, c: Vector2, s: float) -> void:
 		"crown":
 			_sprite(CROWN, p, s, {"O": HT.OUTLINE, "Y": HT.PRICE, "H": Color("#c48a3a"), "R": Color("#d9574a")})
 		"soul":
-			DK.ShardIcon.paint(self, p, sz.y) ## her ekrandaki Ruh Kıymığı kristali (tek kaynak)
+			DK.ShardIcon.paint(self, p, sz.y)
 		"dmg":
 			draw_texture_rect(ICON_DMG, Rect2(p, sz), false)
 		"shield":
@@ -370,19 +562,17 @@ func _glyph(key: String, c: Vector2, s: float) -> void:
 
 
 func _tw(s: String, size: int) -> float:
-	return FONT.get_string_size(atr(s), HORIZONTAL_ALIGNMENT_LEFT, -1, size).x ## _txt ile aynı (çevrilmiş) genişlik
+	return FONT.get_string_size(atr(s), HORIZONTAL_ALIGNMENT_LEFT, -1, size).x
 
 
-## pos = yazı kutusunun sol üstü; en fazla 3 px aşağı-sağ gölge.
 func _txt(s: String, pos: Vector2, size: int, c: Color, align: int = HORIZONTAL_ALIGNMENT_LEFT, width: float = -1.0) -> void:
-	s = atr(s) ## draw_string kendiliğinden çevrilmez (madde 446); sayılar/adlar katalogda yok, aynı kalır
+	s = atr(s)
 	var u: float = minf(size / 8.0, 3.0)
 	var base := Vector2(roundf(pos.x), roundf(pos.y + FONT.get_ascent(size)))
-	draw_string(FONT, base + Vector2(u, u), s, align, width, size, Color(HT.OUTLINE, 0.9)) ## dil:yok
-	draw_string(FONT, base, s, align, width, size, c) ## dil:yok
+	draw_string(FONT, base + Vector2(u, u), s, align, width, size, Color(HT.OUTLINE, 0.9))
+	draw_string(FONT, base, s, align, width, size, c)
 
 
-## Yazının görünür orta çizgisi (simgeleri hizalamak için).
 func _mid_y(y: float, size: int) -> float:
 	return y + FONT.get_ascent(size) - size * 0.42
 
@@ -410,21 +600,86 @@ static func fmt(n: int) -> String:
 	return ("-" if n < 0 else "") + s + out
 
 
-# ------------------------------------------------------------ çizim
+func _num(s: String, pos: Vector2, size: int, c: Color, align: int = HORIZONTAL_ALIGNMENT_LEFT, width: float = -1.0) -> void:
+	var u: float = 2.0 if size <= 18 else 3.0
+	var base := Vector2(roundf(pos.x), roundf(pos.y + NUM_FONT.get_ascent(size)))
+	draw_string(NUM_FONT, base + Vector2(u, u), s, align, width, size, Color(HT.OUTLINE, 0.9))
+	draw_string(NUM_FONT, base, s, align, width, size, c)
+
+
+func _ntw(s: String, size: int) -> float:
+	return NUM_FONT.get_string_size(s, HORIZONTAL_ALIGNMENT_LEFT, -1, size).x
+
+
+func _fit(s: String, size: int, maxw: float) -> String:
+	s = atr(s)
+	if _tw(s, size) <= maxw:
+		return s
+	while s.length() > 1 and _tw(s + "..", size) > maxw:
+		s = s.substr(0, s.length() - 1)
+	return s.strip_edges() + ".."
+
+
+func _panel(rc: Rect2, title: String, note: String = "") -> void:
+	_well(rc)
+	_txt(title, Vector2(rc.position.x + 20, rc.position.y + 12), 32, HT.DIM)
+	if note != "":
+		_txt(note, Vector2(rc.end.x - 420, rc.position.y + 12), 32, HT.DIM, HORIZONTAL_ALIGNMENT_RIGHT, 400)
+
+
+func _icon_box(rc: Rect2, tex: Texture2D, border: Color = HT.RIM, fill: Color = HT.STRIPE) -> void:
+	_frame(rc, fill, border, 3.0)
+	if tex == null:
+		return
+	var ts := tex.get_size()
+	var room: float = rc.size.x - 12.0
+	var sc: float = maxf(1.0, floorf(room / maxf(ts.x, ts.y)))
+	if maxf(ts.x, ts.y) * sc > room:
+		sc = room / maxf(ts.x, ts.y)
+	var ds := ts * sc
+	draw_texture_rect(tex, Rect2((rc.get_center() - ds * 0.5).round(), ds), false)
+
+
+func _tier_col(t: int) -> Color:
+	return DarkKit.ENCH_COL[clampi(t, 0, DarkKit.ENCH_COL.size() - 1)] if t >= 2 else HT.RIM
+
+
+func _rep_num(rep: Dictionary, key: String) -> String:
+	return fmt(int(round(float(rep[key])))) if rep.has(key) else "-"
+
+
+func _minutes() -> float:
+	return maxf(float(_summary.get("time", 0.0)) / 60.0, 1.0 / 60.0)
+
+
 func _draw() -> void:
-	_divider(40, W - 40, 8)
-	_draw_tiles(32.0)
-	_draw_table(_table_top())
-	if _own_h() > 0.0:
-		_draw_own(_own_top())
-	var rh := _rewards_h()
-	if rh > 0.0:
-		_draw_rewards(Rect2(0, _rewards_top(), W, rh))
+	match page:
+		PAGE_SCORE:
+			_draw_score()
+		PAGE_DAMAGE:
+			_draw_damage()
+		PAGE_GEAR:
+			_draw_gear()
+		_:
+			_draw_summary()
+
+
+func _draw_summary() -> void:
+	_draw_tiles(Rect2(0, 0, W, TILE_H))
+	_draw_mastery(Rect2(0, TILE_H + GAP, W, 200))
+	var by: float = TILE_H + GAP + 200 + GAP
+	var bh: float = H - by
+	_draw_shard_well(Rect2(0, by, 360, bh))
+	_draw_highlights(Rect2(360 + GAP, by, 760, bh))
+	_draw_rewards(Rect2(360 + 760 + 2 * GAP, by, W - 360 - 760 - 2 * GAP, bh))
 
 
 func _tiles() -> Array:
 	var kills: int = int(_summary.get("kills", 0))
-	if _team.size() > 1: ## çok oyunculuda takımın toplamı (tabloda kişi başı var)
+	var dealt: float = 0.0
+	for p in _team:
+		dealt += float(p["dealt"])
+	if _team.size() > 1:
 		kills = 0
 		for p in _team:
 			kills += int(p["kills"])
@@ -434,198 +689,635 @@ func _tiles() -> Array:
 		out.append(["star", "SONSUZ KAT", str(int(_summary["layer"]))])
 	out.append(["star", "SEVİYE", str(int(_summary.get("level", 1)))])
 	out.append(["skull", "ÖLDÜRME", fmt(kills)])
+	out.append(["dmg", "TAKIM HASARI" if _team.size() > 1 else "VERİLEN HASAR", DamageStats.fmt(dealt)])
 	return out
 
 
-func _draw_tiles(y: float) -> void:
+func _draw_tiles(area: Rect2) -> void:
 	var tl := _tiles()
-	var gap := 16.0
-	var tw_ := floorf((W - (tl.size() - 1) * gap) / tl.size())
-	var x0 := roundf((W - (tl.size() * tw_ + (tl.size() - 1) * gap)) * 0.5)
+	var tw_ := floorf((area.size.x - (tl.size() - 1) * GAP) / tl.size())
 	for i in tl.size():
 		var t: Array = tl[i]
-		var rc := Rect2(x0 + i * (tw_ + gap), y, tw_, TILE_H)
+		var rc := Rect2(area.position.x + i * (tw_ + GAP), area.position.y, tw_, area.size.y)
 		_well(rc)
-		var ic := Vector2(rc.position.x + 46, rc.get_center().y)
+		var ic := Vector2(rc.position.x + 52, rc.get_center().y)
 		match t[0]:
 			"hg":
-				_glyph("hg", ic, 2.0)
+				_glyph("hg", ic, 3.0)
 			"tier":
 				_tier_grid(ic, 2.0)
+			"dmg":
+				_glyph("dmg", ic, 2.0)
 			_:
-				_glyph(t[0], ic, 4.0)
-		_txt(t[1], Vector2(rc.position.x + 88, rc.position.y + 16), 24, HT.DIM)
-		_txt(t[2], Vector2(rc.position.x + 88, rc.position.y + 46), 48, HT.ACCENT if t[0] == "tier" else HT.TEXT)
+				_glyph(t[0], ic, 5.0)
+		_txt(t[1], Vector2(rc.position.x + 100, rc.position.y + 10), 32, HT.DIM)
+		_txt(t[2], Vector2(rc.position.x + 100, rc.position.y + 44), 48, HT.ACCENT if t[0] == "tier" else HT.TEXT)
 
 
-## Ölü oyuncu yuvası: 48 px portre 1:1, solgun + sağ altta kuru kafa rozeti. pad 8 (64 px yuva) ya da sıkışıkta 4 (56).
-func _portrait_slot(pos: Vector2, p: Dictionary, pad: float) -> void:
-	var rc := Rect2(pos, Vector2(48.0 + 2.0 * pad, 48.0 + 2.0 * pad))
-	_frame(rc, HT.INSET, HT.ACCENT if p["me"] else HT.OUTLINE, 3.0)
-	var tex: Texture2D = p["tex"]
-	if tex:
-		draw_texture_rect(tex, Rect2(pos + Vector2(pad, pad), Vector2(48, 48)), false, DEAD_MOD)
-	else:
-		_skull(pos + Vector2(pad + 6, pad + 6), 4.0)
-	var bsz := 22.0
-	var bp := rc.end - Vector2(16, 16)
-	_r(bp.x, bp.y, bsz, bsz, HT.OUTLINE)
-	_skull(bp + Vector2(2, 2), 2.0)
-
-
-func _stat_cell(pos: Vector2, icon: String, v: float, vmax: float, col: Color, w: float, bar_y: float) -> void:
-	_glyph(icon, pos + Vector2(12, 20), 1.0)
-	_txt(fmt(int(round(v))), pos + Vector2(32, 4), 32, HT.TEXT)
-	_bar(Rect2(pos.x, pos.y + bar_y, w, 12), v / maxf(vmax, 1.0), col)
-
-
-func _draw_table(y: float) -> void:
-	var x0 := 0.0
-	var right := W - 24.0
-	var c_dmg := 430.0
-	var c_tank := 740.0
-	_txt("OYUNCU", Vector2(x0 + 16, y), 24, HT.DIM)
-	_txt("VERDİĞİ HASAR", Vector2(c_dmg, y), 24, HT.DIM)
-	_txt("TANKLADIĞI", Vector2(c_tank, y), 24, HT.DIM)
-	_txt("ÖLDÜRME", Vector2(right - 200, y), 24, HT.DIM, HORIZONTAL_ALIGNMENT_RIGHT, 200)
-	var md := 0.0
-	var mt := 0.0
-	for p in _team:
-		md = maxf(md, float(p["dealt"]))
-		mt = maxf(mt, float(p["taken"]))
-	var rh := _row_h()
-	var pad := 4.0 if _compact() else 8.0
-	var bar_y := 40.0 if _compact() else 44.0
-	var ry := y + 36.0
-	if _team.is_empty():
-		_txt("Takım istatistikleri bekleniyor...", Vector2(x0, ry + 20), 24, HT.DIM, HORIZONTAL_ALIGNMENT_CENTER, W)
-		return
-	for k in _team.size():
-		var p: Dictionary = _team[k]
-		if p["me"]:
-			_r(x0, ry, W, rh, HT.STRIPE)
-			_r(x0, ry, 6, rh, HT.ACCENT)
-		elif k % 2 == 1:
-			_r(x0, ry, W, rh, Color(HT.STRIPE, 0.45))
-		var slot := 48.0 + 2.0 * pad
-		_portrait_slot(Vector2(x0 + 16, ry + roundf((rh - slot) * 0.5)), p, pad)
-		var nx := x0 + 34.0 + slot
-		_txt(p["name"], Vector2(nx, ry + (2 if _compact() else 4)), 32, HT.ACCENT if p["me"] else HT.TEXT)
-		if k == 0 and _team.size() > 1:
-			_glyph("crown", Vector2(nx + _tw(p["name"], 32) + 30, ry + 20), 3.0) ## en çok hasar
-		_txt(p["cname"], Vector2(nx, ry + (32 if _compact() else 38)), 24, HT.DIM)
-		_stat_cell(Vector2(c_dmg, ry + 2), "dmg", p["dealt"], md, DMG, 250.0, bar_y)
-		_stat_cell(Vector2(c_tank, ry + 2), "shield", p["taken"], mt, TANK, 210.0, bar_y)
-		var ks := fmt(int(p["kills"]))
-		var ky := ry + roundf((rh - 32.0) * 0.5) - 2.0
-		_txt(ks, Vector2(right - 160, ky), 32, HT.TEXT, HORIZONTAL_ALIGNMENT_RIGHT, 160)
-		_glyph("skull", Vector2(right - _tw(ks, 32) - 26, _mid_y(ky, 32)), 3.0)
-		ry += rh + ROW_GAP
-
-
-## İki kuyu: SİLAH HASARIN (simge + ad + hasar + pay) | YETENEK HASARIN (tuş + yetenek adı + hasar; can/kalkan varsa çubuğun yanında).
-func _draw_own(y: float) -> void:
-	var cw := floorf((W - OWN_GAP) * 0.5)
-	var h := _own_h()
-	_draw_own_col(Rect2(0, y, cw, h), "SİLAH HASARIN", _own_weapons, true)
-	_draw_own_col(Rect2(cw + OWN_GAP, y, cw, h), "YETENEK HASARIN", _own_skills, false)
-
-
-func _draw_own_col(rc: Rect2, title: String, rows: Array, weapons: bool) -> void:
+func _draw_mastery(rc: Rect2) -> void:
 	_well(rc)
-	_txt(title, Vector2(rc.position.x + 20, rc.position.y + 10), 24, HT.DIM)
-	if rows.is_empty():
-		_txt("Bu oyunda hasar yok", Vector2(rc.position.x + 20, rc.position.y + OWN_HEAD_H + 6), 24, HT.DIM)
-		return
-	var rh := _own_row_h()
-	var top_dmg := 1.0
-	for r in rows:
-		top_dmg = maxf(top_dmg, float(r["dmg"]))
 	var x := rc.position.x
-	var ry := rc.position.y + OWN_HEAD_H
-	for r: Dictionary in rows:
-		var icon_sz := rh - 8.0
-		var ix := x + 18.0
-		if weapons:
-			var tex: Texture2D = r.get("tex")
-			if tex:
-				draw_texture_rect(tex, Rect2(ix, ry + 2.0, icon_sz, icon_sz), false)
-			_txt(str(r["name"]), Vector2(ix + icon_sz + 10, ry + 1), 24, HT.TEXT)
+	var y := rc.position.y
+	if _flash > 0.0:
+		_frame(rc.grow(-3.0), Color(HT.ACCENT, 0.06 * _flash), Color(HT.ACCENT, _flash), 3.0)
+	if _tree_view == null:
+		_tree_view = load("res://scripts/ruh_tree_view.gd") as GDScript
+	if _tree_view:
+		_tree_view.call("draw_node_shape", self, "root", Rect2(x + 28, y + 36, 128, 128), 0.25 + 0.75 * _flash, false, false)
+	var cap: int = MetaUpgrades.level_cap()
+	var lv: int = MetaUpgrades.level_for_xp(int(_m_cur))
+	var tx := x + 192.0
+	var right_w := 320.0
+	var bar_r := rc.end.x - right_w - 36.0
+	_txt("USTALIK SEVİYESİ", Vector2(tx, y + 14), 32, HT.DIM)
+	var ls := Loc.t("Seviye %d") % lv
+	_txt(ls, Vector2(tx, y + 48), 48, HT.ACCENT.lerp(Color.WHITE, _flash * 0.8))
+	var gained: int = int(round(_m_cur - maxf(_m_base, 0.0)))
+	_txt(Loc.t("+%s Ustalık Puanı") % fmt(gained), Vector2(tx + _tw(ls, 48) + 32, y + 60), 32, HT.GOOD if gained > 0 else HT.DIM)
+	if lv > _lv_base():
+		var up_s := Loc.t("SEVİYE ATLADIN!") if lv - _lv_base() == 1 else Loc.t("+%d SEVİYE!") % (lv - _lv_base())
+		_txt(up_s, Vector2(bar_r - 500, y + 48), 48, HT.PRICE.lerp(Color.WHITE, _flash * 0.6), HORIZONTAL_ALIGNMENT_RIGHT, 500)
+	var bar := Rect2(tx, y + 110, bar_r - tx, 36)
+	var at_cap: bool = lv >= cap
+	var lo: int = MetaUpgrades.xp_for_level(lv)
+	var need: int = MetaUpgrades.xp_for_level(lv + 1) - lo
+	var frac: float = 1.0 if at_cap else (_m_cur - lo) / maxf(float(need), 1.0)
+	_bar(bar, frac, HT.ACCENT)
+	if lv == _lv_base() and not at_cap:
+		var inner := bar.grow(-3.0)
+		var bf: float = clampf((_m_base - lo) / maxf(float(need), 1.0), 0.0, 1.0)
+		_r(inner.position.x, inner.position.y, roundf(inner.size.x * bf), inner.size.y, HT.ACCENT.darkened(0.45))
+	if _flash > 0.0:
+		var inner2 := bar.grow(-3.0)
+		_r(inner2.position.x, inner2.position.y, inner2.size.x, inner2.size.y, Color(HT.ACCENT.lightened(0.45), 0.9 * _flash))
+	if at_cap:
+		_txt("AZAMİ SEVİYE", Vector2(tx, y + 154), 32, HT.PRICE)
+	else:
+		_txt(Loc.t("%s / %s Ustalık Puanı") % [fmt(int(_m_cur) - lo), fmt(need)], Vector2(tx, y + 154), 32, HT.DIM)
+		_txt(Loc.t("Sonraki seviye: +%d Gelişim Puanı") % MetaUpgrades.POINTS_PER_LEVEL, Vector2(bar.end.x - 640, y + 154), 32, HT.DIM,
+				HORIZONTAL_ALIGNMENT_RIGHT, 640)
+	var sx := rc.end.x - right_w
+	_r(sx - 3, y + 18, 3, rc.size.y - 36, Color(HT.OUTLINE, 0.8))
+	_r(sx, y + 18, 3, rc.size.y - 36, Color(HT.RIM_HI, 0.25))
+	var free: int = maxi(0, _free_final - (_lv_final() - lv) * MetaUpgrades.POINTS_PER_LEVEL)
+	_txt("GELİŞİM PUANI", Vector2(sx + 20, y + 14), 32, HT.DIM, HORIZONTAL_ALIGNMENT_CENTER, right_w - 40)
+	var fs := str(free)
+	_txt(fs, Vector2(sx + 20, y + 62), 48, HT.GOOD if free > 0 else HT.TEXT, HORIZONTAL_ALIGNMENT_CENTER, right_w - 40)
+	_txt("Ruh Ağacı'nda harca" if free > 0 else "Ruh Ağacı", Vector2(sx + 20, y + 132), 32, HT.DIM, HORIZONTAL_ALIGNMENT_CENTER, right_w - 40)
+	var num_r: float = sx + 20 + (right_w - 40 + _tw(fs, 48)) * 0.5
+	for f: Dictionary in _floaters:
+		var ft: float = float(f["t"]) / FLOAT_LIFE
+		_txt(str(f["text"]), Vector2(num_r + 12, roundf(y + 74 - 40.0 * ft)), 32, Color(HT.GOOD, 1.0 - ft * ft))
+
+
+func _draw_shard_well(rc: Rect2) -> void:
+	_panel(rc, "RUH KIYMIĞI")
+	var cy := rc.position.y + HEAD + (rc.size.y - HEAD) * 0.5 - 8.0
+	_glyph("soul", Vector2(rc.position.x + 76, cy), 6.0)
+	_txt("+%d" % int(round(_shard_cur)), Vector2(rc.position.x + 148, cy - 50), 48, SOUL_L)
+	_txt(Loc.t("Toplam: %s") % fmt(_shard_total), Vector2(rc.position.x + 148, cy + 6), 32, HT.DIM)
+
+
+func _metric(p: Dictionary, kind: String) -> float:
+	var rep: Dictionary = p.get("rep", {})
+	match kind:
+		"support":
+			return float(rep.get("heal", 0.0)) + float(rep.get("shield", 0.0)) + float(rep.get("prevented", 0.0))
+		"gold":
+			return float(rep.get("gold", 0.0))
+	return float(p.get(kind, 0.0))
+
+
+func _best_by(kind: String) -> Dictionary:
+	var b: Dictionary = _team[0]
+	for p: Dictionary in _team:
+		if _metric(p, kind) > _metric(b, kind):
+			b = p
+	return b
+
+
+func _highlights() -> Array:
+	var out: Array = []
+	if _team.size() > 1:
+		var pd: Dictionary = _best_by("dealt")
+		out.append(["EN ÇOK HASAR", pd["tex"], "", pd["name"], DamageStats.fmt(_metric(pd, "dealt")), DMG])
+		var pk: Dictionary = _best_by("kills")
+		out.append(["EN ÇOK ÖLDÜRME", pk["tex"], "", pk["name"], fmt(int(_metric(pk, "kills"))), HT.TEXT])
+		var pt: Dictionary = _best_by("taken")
+		out.append(["EN ÇOK TANK", pt["tex"], "", pt["name"], DamageStats.fmt(_metric(pt, "taken")), TANK])
+		var ps: Dictionary = _best_by("support")
+		if _metric(ps, "support") > 0.0:
+			out.append(["EN ÇOK DESTEK", ps["tex"], "", ps["name"], DamageStats.fmt(_metric(ps, "support")), HT.GOOD])
 		else:
-			var chip := Rect2(ix, ry + 2.0, icon_sz, icon_sz)
-			_frame(chip, HT.STRIPE, HT.ACCENT, 3.0)
-			var stex: Texture2D = r.get("tex")
-			if stex:
-				draw_texture_rect(stex, chip.grow(-3.0), false)
+			var pg: Dictionary = _best_by("gold")
+			out.append(["EN ÇOK ALTIN", pg["tex"], "", pg["name"], fmt(int(_metric(pg, "gold"))), HT.PRICE])
+		return out
+	var rep: Dictionary = _sel_rep()
+	var ws: Array = rep.get("weapons", [])
+	if not ws.is_empty():
+		out.append(["EN GÜÇLÜ SİLAHIN", _icon("w", str(ws[0][0])), "", DamageStats.weapon_name(str(ws[0][0])),
+				Loc.t("%s hasar") % DamageStats.fmt(float(ws[0][1])), DMG])
+	var bs: Array = []
+	var bsv: float = 0.0
+	for r: Array in rep.get("skills", []):
+		var v: float = float(r[1]) + float(r[2]) + float(r[3])
+		if str(r[0]) != "diger" and v > bsv:
+			bsv = v
+			bs = r
+	if not bs.is_empty():
+		var sd: Array = MatchReport.slot_display(rep, str(bs[0]))
+		var val: String = Loc.t("%s hasar") % DamageStats.fmt(float(bs[1])) if float(bs[1]) >= float(bs[2]) + float(bs[3]) \
+				else Loc.t("%s can/kalkan") % DamageStats.fmt(float(bs[2]) + float(bs[3]))
+		out.append(["EN GÜÇLÜ YETENEĞİN", _tex(str(sd[1])), "", str(sd[0]), val, DMG if float(bs[1]) >= float(bs[2]) + float(bs[3]) else HT.GOOD])
+	var tb: Array = rep.get("taken_by", [])
+	if not tb.is_empty():
+		out.append(["EN ÇOK VURAN", null, "skull", _family_name(str(tb[0][0])), Loc.t("%s hasar") % DamageStats.fmt(float(tb[0][1])), TANK])
+	if int(rep.get("hits", 0)) > 0:
+		out.append(["KRİTİK ORANI", null, "dmg", Loc.t("%s isabet") % fmt(int(rep["hits"])),
+				"%%%d" % int(round(100.0 * float(rep.get("crits", 0)) / float(rep["hits"]))), HT.PRICE])
+	return out
+
+
+func _draw_highlights(rc: Rect2) -> void:
+	_panel(rc, "ÖNE ÇIKANLAR" if _team.size() > 1 else "BU OYUNDA")
+	var hl := _highlights()
+	if hl.is_empty():
+		_txt("Henüz veri yok", Vector2(rc.position.x, rc.get_center().y), 32, HT.DIM, HORIZONTAL_ALIGNMENT_CENTER, rc.size.x)
+		return
+	var cw := floorf((rc.size.x - 40.0 - 12.0) * 0.5)
+	var ch := floorf((rc.size.y - HEAD - 16.0 - 12.0) * 0.5)
+	for i in mini(hl.size(), 4):
+		var h: Array = hl[i]
+		@warning_ignore("integer_division")
+		var c := Rect2(rc.position.x + 20 + (i % 2) * (cw + 12), rc.position.y + HEAD + (i / 2) * (ch + 12), cw, ch)
+		_frame(c, HT.STRIPE, HT.RIM, 3.0)
+		var ib := Rect2(c.position.x + 12, c.position.y + roundf((ch - 72) * 0.5), 72, 72)
+		if h[1] != null:
+			_icon_box(ib, h[1], HT.ACCENT, HT.INSET)
+		else:
+			_frame(ib, HT.INSET, HT.ACCENT, 3.0)
+			if h[2] == "dmg":
+				_glyph("dmg", ib.get_center(), 2.0)
 			else:
-				_txt(str(r["label"]), Vector2(ix, ry + 2.0 + roundf((icon_sz - 24.0) * 0.5)), 24, HT.ACCENT, HORIZONTAL_ALIGNMENT_CENTER, icon_sz)
-			## tuş harfi adın önünde (simge varken rozet yerine yazı)
-			var key_w := 0.0
-			if stex:
-				var kt := str(r["label"])
-				_txt(kt, Vector2(ix + icon_sz + 14, ry + 1), 24, HT.ACCENT)
-				key_w = _tw(kt, 24) + 10.0
-			_txt(str(r["name"]).replace(" (Set 1/2)", ""), Vector2(ix + icon_sz + 14 + key_w, ry + 1), 24, HT.TEXT)
-		var tx := ix + icon_sz + (10.0 if weapons else 14.0)
-		var right := rc.end.x - 18.0
-		var dmg := float(r["dmg"])
-		if dmg > 0.0:
-			var vs := DamageStats.fmt(dmg)
-			_txt(vs, Vector2(right - 200.0, ry - 2), 32, DMG, HORIZONTAL_ALIGNMENT_RIGHT, 200)
-			var pct := "%%%d" % int(round(float(r["share"]) * 100.0))
-			var nm_w := _tw(str(r["name"]).replace(" (Set 1/2)", ""), 24)
-			if not weapons:
-				nm_w += _tw(str(r["label"]), 24) + 10.0 if r.get("tex") != null else 0.0
-			var px := tx + nm_w + 12.0
-			if weapons and int(r.get("tier", 0)) > 0: ## silah seviyesi: romen rakamı, kontür renginde (yeşil/mavi/mor/mor/kırmızı)
-				var t := int(r["tier"])
-				var tcol: Color = DarkKit.ENCH_COL[t] if t >= 2 else HT.DIM
-				var rs: String = DarkKit.ROMAN[t - 1]
-				_txt(rs, Vector2(px, ry + 1), 24, tcol)
-				px += _tw(rs, 24) + 12.0
-			_txt(pct, Vector2(px, ry + 1), 24, HT.DIM)
-		var heal := float(r.get("heal", 0.0))
-		var shield := float(r.get("shield", 0.0))
-		var has_gain := heal > 0.0 or shield > 0.0
-		var by := ry + rh - 18.0
-		var bw := right - tx - (230.0 if has_gain else 0.0)
-		if dmg > 0.0:
-			_bar(Rect2(tx, by, maxf(bw, 40.0), 12), dmg / top_dmg, DMG)
-		if has_gain:
-			var gx := tx + (bw + 12.0 if dmg > 0.0 else 0.0)
-			if heal > 0.0:
-				var hs := Loc.t("+%s can") % DamageStats.fmt(heal)
-				_txt(hs, Vector2(gx, by - 8.0), 24, HT.GOOD)
-				gx += _tw(hs, 24) + 14.0
-			if shield > 0.0:
-				_txt(Loc.t("+%s kalkan") % DamageStats.fmt(shield), Vector2(gx, by - 8.0), 24, TANK)
-		ry += rh
+				_glyph(str(h[2]), ib.get_center(), 5.0)
+		var tx := ib.end.x + 16
+		var tw_ := c.end.x - tx - 12
+		_txt(_fit(str(h[0]), 32, tw_), Vector2(tx, c.position.y + 4), 32, HT.DIM)
+		_txt(_fit(str(h[3]), 32, tw_), Vector2(tx, c.position.y + 34), 32, HT.TEXT)
+		_txt(_fit(str(h[4]), 32, tw_), Vector2(tx, c.position.y + 64), 32, h[5])
 
 
 func _draw_rewards(rw: Rect2) -> void:
-	_well(rw)
-	var lx := rw.position.x + 40
-	if _shards() > 0:
-		_glyph("soul", Vector2(rw.position.x + 52, rw.position.y + 62), 5.0)
-		_txt("+%d" % _shards(), Vector2(rw.position.x + 94, rw.position.y + 22), 48, SOUL_L)
-		_txt(MetaProgress.CURRENCY_NAME, Vector2(rw.position.x + 94, rw.position.y + 76), 24, HT.DIM)
-		_r(rw.position.x + 300, rw.position.y + 18, 3, rw.size.y - 36, Color(HT.OUTLINE, 0.8))
-		_r(rw.position.x + 303, rw.position.y + 18, 3, rw.size.y - 36, Color(HT.RIM_HI, 0.25))
-		lx = rw.position.x + 332
-	var lines := _reward_lines()
-	var ly := rw.position.y + 16.0
-	if lines.size() < 3 and _shards() > 0: ## az satır kuyunun ortasına
-		ly = rw.position.y + roundf((rw.size.y - lines.size() * 32.0) * 0.5)
+	_panel(rw, "KAZANIMLAR")
+	var lines := _reward_lines(false)
+	if lines.is_empty():
+		_txt("Yeni rekor ya da başarım yok", Vector2(rw.position.x, rw.position.y + HEAD + 20), 32, HT.DIM,
+				HORIZONTAL_ALIGNMENT_CENTER, rw.size.x)
+		return
+	var lx := rw.position.x + 20
+	var ly := rw.position.y + HEAD + 4
 	for ln: Array in lines:
-		_glyph(ln[0], Vector2(lx + 12, _mid_y(ly, 24)), 3.0)
-		_txt(ln[1], Vector2(lx + 40, ly), 24, ln[2])
-		ly += 32.0
+		if ly + 36 > rw.end.y - 8:
+			break
+		_glyph(ln[0], Vector2(lx + 14, _mid_y(ly, 32)), 3.0)
+		_txt(_fit(str(ln[1]), 32, rw.size.x - 80), Vector2(lx + 44, ly), 32, ln[2])
+		ly += 40.0
 
 
-## Pencerenin üst kenarına binen kuru kafa madalyonu (yüksekliği 0; çizim kutusunun YUKARISINA taşar).
+const SCORE_COLS := [
+	["name", "OYUNCU", 16.0, 284.0], ["kills", "ÖLDÜRME", 308.0, 112.0], ["dealt", "VERDİĞİ HASAR", 428.0, 204.0],
+	["dpm", "HASAR/DK", 648.0, 128.0], ["taken", "ALDIĞI HASAR", 784.0, 188.0], ["heal", "İYİLEŞTİRME", 988.0, 144.0],
+	["shield", "KALKAN", 1140.0, 120.0], ["crit", "KRİTİK", 1268.0, 100.0], ["downs", "DÜŞME", 1376.0, 92.0], ["gold", "ALTIN", 1476.0, 120.0],
+]
+
+
+func _score_val(p: Dictionary, key: String) -> String:
+	var rep: Dictionary = p.get("rep", {})
+	match key:
+		"kills":
+			return fmt(int(p["kills"]))
+		"dealt":
+			return DamageStats.fmt(float(p["dealt"]))
+		"dpm":
+			return DamageStats.fmt(float(p["dealt"]) / _minutes())
+		"taken":
+			return DamageStats.fmt(float(p["taken"]))
+		"heal", "shield", "gold", "downs":
+			return _rep_num(rep, key) if not rep.is_empty() else "-"
+		"crit":
+			if rep.is_empty() or int(rep.get("hits", 0)) <= 0:
+				return "-"
+			return "%%%d" % int(round(100.0 * float(rep.get("crits", 0)) / float(rep["hits"])))
+	return ""
+
+
+func _draw_score() -> void:
+	var n: int = maxi(_team.size(), 1)
+	var mp: bool = _team.size() > 1
+	var detail_h: float = (332.0 if n == 1 else 236.0) if n <= 3 else 0.0
+	var total_h: float = 60.0 if mp else 0.0
+	var rh: float = clampf(floorf((H - 48.0 - total_h - detail_h - (GAP if detail_h > 0.0 else 0.0)) / n) - 6.0, 60.0, 84.0)
+	for c: Array in SCORE_COLS:
+		_txt(c[1], Vector2(c[2], 4), 32, HT.DIM)
+	_r(0, 42, W, 3, Color(HT.OUTLINE, 0.8))
+	var ry := 52.0
+	if _team.is_empty():
+		_txt("Takım istatistikleri bekleniyor...", Vector2(0, ry + 20), 32, HT.DIM, HORIZONTAL_ALIGNMENT_CENTER, W)
+		return
+	var md := 1.0
+	var mt := 1.0
+	for p in _team:
+		md = maxf(md, float(p["dealt"]))
+		mt = maxf(mt, float(p["taken"]))
+	for k in _team.size():
+		var p: Dictionary = _team[k]
+		if p["me"]:
+			_r(0, ry, W, rh, HT.STRIPE)
+			_r(0, ry, 6, rh, HT.ACCENT)
+		elif k % 2 == 1:
+			_r(0, ry, W, rh, Color(HT.STRIPE, 0.45))
+		var slot: float = rh - 12.0
+		var pb := Rect2(16, ry + 6, slot, slot)
+		_icon_box(pb, p["tex"], HT.ACCENT if p["me"] else HT.OUTLINE, HT.INSET)
+		var nx := pb.end.x + 14
+		_txt(_fit(str(p["name"]), 32, 300 - nx - 8), Vector2(nx, ry + roundf(rh * 0.5) - 34), 32, HT.ACCENT if p["me"] else HT.TEXT)
+		_txt(_fit(str(p["cname"]), 32, 300 - nx - 8), Vector2(nx, ry + roundf(rh * 0.5) - 2), 32, HT.DIM)
+		if k == 0 and mp:
+			_glyph("crown", Vector2(pb.end.x - 4, ry + 8), 2.0)
+		for c: Array in SCORE_COLS.slice(1):
+			var key: String = c[0]
+			var s := _score_val(p, key)
+			var col: Color = HT.TEXT
+			match key:
+				"dealt", "dpm":
+					col = DMG
+				"taken", "shield":
+					col = TANK
+				"heal":
+					col = HT.GOOD
+				"gold":
+					col = HT.PRICE
+			if s == "-":
+				col = HT.DIM
+			var vy := ry + roundf(rh * 0.5) - (20.0 if key in ["dealt", "taken"] else 12.0)
+			_num(s, Vector2(float(c[2]), vy), 18, col)
+			if key == "dealt":
+				_bar(Rect2(float(c[2]), vy + 28, float(c[3]) - 20, 12), float(p["dealt"]) / md, DMG)
+			elif key == "taken":
+				_bar(Rect2(float(c[2]), vy + 28, float(c[3]) - 20, 12), float(p["taken"]) / mt, TANK)
+		ry += rh + 6.0
+	if mp:
+		_r(0, ry, W, 3, Color(HT.OUTLINE, 0.8))
+		_txt("TAKIM", Vector2(30, ry + 14), 32, HT.ACCENT)
+		var tot: Dictionary = {"kills": 0.0, "dealt": 0.0, "taken": 0.0, "heal": 0.0, "shield": 0.0, "downs": 0.0, "gold": 0.0}
+		for p: Dictionary in _team:
+			for key in ["kills", "dealt", "taken"]:
+				tot[key] += float(p[key])
+			for key in ["heal", "shield", "downs", "gold"]:
+				tot[key] += float((p["rep"] as Dictionary).get(key, 0.0))
+		for c: Array in SCORE_COLS.slice(1):
+			var key2: String = c[0]
+			var s2 := "-"
+			if key2 == "dpm":
+				s2 = DamageStats.fmt(float(tot["dealt"]) / _minutes())
+			elif tot.has(key2):
+				s2 = DamageStats.fmt(float(tot[key2]))
+			_num(s2, Vector2(float(c[2]), ry + 18), 18, HT.ACCENT if s2 != "-" else HT.DIM)
+		ry += total_h
+	if detail_h > 0.0:
+		_draw_detail_cards(Rect2(0, H - detail_h, W, detail_h), _sel())
+
+
+func _draw_detail_cards(rc: Rect2, p: Dictionary) -> void:
+	var rep: Dictionary = p.get("rep", {})
+	_panel(rc, Loc.t("AYRINTI · %s") % str(p.get("name", "")))
+	var hits: int = int(rep.get("hits", 0))
+	var pt: Array = rep.get("pet_t", [0.0, 0.0, 0.0, 0.0, 0])
+	var cards: Array = [
+		["İSABET", fmt(hits), HT.TEXT],
+		["KRİTİK İSABET", fmt(int(rep.get("crits", 0))), HT.PRICE],
+		["ÖLDÜRME / DK", "%.1f" % (float(p.get("kills", 0)) / _minutes()), HT.TEXT],
+		["KONTROL UYGULANAN", fmt(int(rep.get("cc", 0))), TANK],
+		["ENGELLENEN HASAR", DamageStats.fmt(float(rep.get("prevented", 0.0))), TANK],
+		["EVCİL HASARI", DamageStats.fmt(float(pt[0])), DMG],
+		["ÖLDÜRME ALTINI", fmt(int(rep.get("gold", 0))), HT.PRICE],
+		["ARKADAŞA DESTEK", fmt(int(rep.get("support", 0))), HT.GOOD],
+	]
+	var item_n := 0
+	for r: Array in rep.get("items", []):
+		item_n += int(r[1])
+	cards.append_array([
+		["ORT. İSABET HASARI", DamageStats.fmt(float(rep.get("dealt", 0.0)) / float(maxi(hits, 1))), DMG],
+		["KRİTİK ORANI", Loc.pct("%%%d" % roundi(100.0 * float(rep.get("crits", 0)) / float(maxi(hits, 1)))), HT.PRICE],
+		["EVCİLİN ENGELLEDİĞİ", DamageStats.fmt(float(pt[3])), TANK],
+		["ALINAN EŞYA", fmt(item_n), HT.TEXT],
+	])
+	var rows: int = 3 if rc.size.y >= 320.0 else 2
+	var cw := floorf((rc.size.x - 40.0 - 3 * 12.0) / 4.0)
+	var ch := floorf((rc.size.y - HEAD - 16.0 - 12.0 * (rows - 1)) / rows)
+	for i in rows * 4:
+		var cd: Array = cards[i]
+		@warning_ignore("integer_division")
+		var c := Rect2(rc.position.x + 20 + (i % 4) * (cw + 12), rc.position.y + HEAD + (i / 4) * (ch + 12), cw, ch)
+		_frame(c, HT.STRIPE, HT.RIM, 3.0)
+		_txt(cd[0], Vector2(c.position.x + 16, c.position.y + 4), 32, HT.DIM)
+		_num(str(cd[1]) if not rep.is_empty() else "-", Vector2(c.position.x + 16, c.position.y + 38), 27, cd[2] if not rep.is_empty() else HT.DIM)
+
+
+func _draw_damage() -> void:
+	var ct := _content_top()
+	var rep: Dictionary = _sel_rep()
+	var hh: float = H - ct
+	_draw_weapon_damage(Rect2(0, ct, 560, hh), rep)
+	_draw_skill_damage(Rect2(560 + GAP, ct, 560, hh), rep)
+	_draw_taken(Rect2(1120 + 2 * GAP, ct, W - 1120 - 2 * GAP, hh), rep)
+
+
+func _no_report(rc: Rect2) -> void:
+	_txt("Bu oyuncunun raporu gelmedi", Vector2(rc.position.x, rc.position.y + HEAD + 24), 32, HT.DIM, HORIZONTAL_ALIGNMENT_CENTER, rc.size.x)
+
+
+func _draw_weapon_damage(rc: Rect2, rep: Dictionary) -> void:
+	var rows: Array = rep.get("weapons", [])
+	var total: float = maxf(float(rep.get("dealt", 0.0)), 1.0)
+	_panel(rc, "SİLAH HASARI")
+	if rep.is_empty():
+		_no_report(rc)
+		return
+	if rows.is_empty():
+		_txt("Silahla hasar yok", Vector2(rc.position.x + 20, rc.position.y + HEAD + 8), 32, HT.DIM)
+		return
+	var top: float = maxf(float(rows[0][1]), 1.0)
+	var rh := 74.0
+	var ry := rc.position.y + HEAD
+	var right := rc.end.x - 20.0
+	for r: Array in rows:
+		if ry + rh > rc.end.y - 6:
+			break
+		var tier: int = int(r[4])
+		_icon_box(Rect2(rc.position.x + 16, ry + 5, 64, 64), _icon("w", str(r[0])), _tier_col(tier), HT.STRIPE)
+		var tx := rc.position.x + 96
+		var nm: String = DamageStats.weapon_name(str(r[0]))
+		var vs := DamageStats.fmt(float(r[1]))
+		var name_w: float = right - tx - _ntw(vs, 18) - 24
+		var nm_fit := _fit(nm, 32, name_w - 60)
+		_txt(nm_fit, Vector2(tx, ry + 2), 32, HT.TEXT)
+		if tier > 0:
+			_txt(DarkKit.ROMAN[clampi(tier, 1, 5) - 1], Vector2(tx + _tw(nm_fit, 32) + 10, ry + 2), 32, _tier_col(tier) if tier >= 2 else HT.DIM)
+		_num(vs, Vector2(right - 200, ry + 8), 18, DMG, HORIZONTAL_ALIGNMENT_RIGHT, 200)
+		var info := Loc.t("%%%d · %s isabet · %%%d krit") % [int(round(100.0 * float(r[1]) / total)), fmt(int(r[2])),
+				int(round(100.0 * float(r[3]) / maxf(float(r[2]), 1.0)))]
+		_bar(Rect2(tx, ry + 44, 150, 14), float(r[1]) / top, DMG)
+		_txt(_fit(info, 32, right - tx - 164), Vector2(tx + 164, ry + 34), 32, HT.DIM)
+		ry += rh
+
+
+func _draw_skill_damage(rc: Rect2, rep: Dictionary) -> void:
+	_panel(rc, "YETENEKLER")
+	if rep.is_empty():
+		_no_report(rc)
+		return
+	var rows: Array = rep.get("skills", [])
+	if rows.is_empty():
+		_txt("Yeteneklerin bir etkisi olmadı", Vector2(rc.position.x + 20, rc.position.y + HEAD + 8), 32, HT.DIM)
+		return
+	var total: float = maxf(float(rep.get("dealt", 0.0)), 1.0)
+	var top := 1.0
+	for r: Array in rows:
+		top = maxf(top, float(r[1]))
+	var rh := 84.0
+	var ry := rc.position.y + HEAD
+	var right := rc.end.x - 20.0
+	var keys := {"q": "Q", "e": "E", "r": "R", "p": "P", "f": "F", "diger": "+"}
+	for r: Array in rows:
+		if ry + rh > rc.end.y - 6:
+			break
+		var slot: String = str(r[0])
+		var sd: Array = MatchReport.slot_display(rep, slot)
+		var ib := Rect2(rc.position.x + 16, ry + 6, 64, 64)
+		var stex: Texture2D = _tex(str(sd[1]))
+		_icon_box(ib, stex, HT.ACCENT, HT.STRIPE)
+		if stex == null:
+			_txt(keys[slot], Vector2(ib.position.x, ib.position.y + 12), 32, HT.ACCENT, HORIZONTAL_ALIGNMENT_CENTER, ib.size.x)
+		var tx := rc.position.x + 96
+		var dmg: float = float(r[1])
+		var vs := DamageStats.fmt(dmg) if dmg > 0.0 else ""
+		var kt: String = keys[slot]
+		_txt(kt, Vector2(tx, ry + 2), 32, HT.ACCENT)
+		var nx := tx + _tw(kt, 32) + 12
+		_txt(_fit(str(sd[0]).replace(" (Set 1/2)", ""), 32, right - nx - _ntw(vs, 18) - 24), Vector2(nx, ry + 2), 32, HT.TEXT)
+		if vs != "":
+			_num(vs, Vector2(right - 200, ry + 8), 18, DMG, HORIZONTAL_ALIGNMENT_RIGHT, 200)
+		var bits: Array = []
+		if dmg > 0.0:
+			bits.append(["%%%d" % int(round(100.0 * dmg / total)), HT.DIM])
+		if float(r[2]) > 0.0:
+			bits.append([Loc.t("+%s can") % DamageStats.fmt(float(r[2])), HT.GOOD])
+		if float(r[3]) > 0.0:
+			bits.append([Loc.t("+%s kalkan") % DamageStats.fmt(float(r[3])), TANK])
+		for u: Array in r[5]:
+			bits.append(["%s %s" % [atr(str(DamageStats.UTIL_LABELS.get(str(u[0]), str(u[0])))), DamageStats.fmt(float(u[1]))], HT.DIM])
+		var bx := tx
+		if dmg > 0.0:
+			_bar(Rect2(tx, ry + 50, 120, 14), dmg / top, DMG)
+			bx += 134
+		for b: Array in bits:
+			var s: String = _fit(str(b[0]), 32, right - bx)
+			if s == ".." or bx >= right - 40:
+				break
+			_txt(s, Vector2(bx, ry + 40), 32, b[1])
+			bx += _tw(s, 32) + 18
+		ry += rh
+
+
+func _family_name(fam: String) -> String:
+	if fam == "?" or fam == "":
+		return Loc.t("Bilinmeyen")
+	var elite: bool = fam.begins_with("elit_")
+	var nm: String = (load("res://scripts/boss_bar_art.gd") as GDScript).call("display_name", fam.trim_prefix("elit_"))
+	return (Loc.t("ELİT %s") % nm) if elite else nm
+
+
+func _draw_taken(rc: Rect2, rep: Dictionary) -> void:
+	_panel(rc, "ALDIĞI HASAR")
+	if rep.is_empty():
+		_no_report(rc)
+		return
+	var rows: Array = rep.get("taken_by", [])
+	var foot := 3 * 40.0 + 28.0
+	var ry := rc.position.y + HEAD
+	var right := rc.end.x - 20.0
+	if rows.is_empty():
+		_txt("Hasar almadı", Vector2(rc.position.x + 20, ry + 8), 32, HT.DIM)
+	else:
+		var top: float = maxf(float(rows[0][1]), 1.0)
+		var rh := 62.0
+		for r: Array in rows:
+			if ry + rh > rc.end.y - foot:
+				break
+			var vs := DamageStats.fmt(float(r[1]))
+			_txt(_fit(_family_name(str(r[0])), 32, right - rc.position.x - 40 - _ntw(vs, 18)), Vector2(rc.position.x + 20, ry), 32, HT.TEXT)
+			_num(vs, Vector2(right - 160, ry + 6), 18, TANK, HORIZONTAL_ALIGNMENT_RIGHT, 160)
+			_bar(Rect2(rc.position.x + 20, ry + 36, right - rc.position.x - 20, 12), float(r[1]) / top, TANK)
+			ry += rh
+	var fy := rc.end.y - foot
+	_r(rc.position.x + 20, fy, rc.size.x - 40, 3, Color(HT.OUTLINE, 0.8))
+	var foot_rows: Array = [["Toplam alınan", DamageStats.fmt(float(rep.get("taken", 0.0))), TANK],
+			["Engellenen", DamageStats.fmt(float(rep.get("prevented", 0.0))), TANK], ["Yere düşme", fmt(int(rep.get("downs", 0))), HT.BAD]]
+	for i in foot_rows.size():
+		var fr: Array = foot_rows[i]
+		_txt(fr[0], Vector2(rc.position.x + 20, fy + 12 + i * 40), 32, HT.DIM)
+		_num(fr[1], Vector2(right - 200, fy + 18 + i * 40), 18, fr[2], HORIZONTAL_ALIGNMENT_RIGHT, 200)
+
+
+func _draw_gear() -> void:
+	var ct := _content_top()
+	var rep: Dictionary = _sel_rep()
+	var hh: float = H - ct
+	_draw_gear_weapons(Rect2(0, ct, 500, hh), rep)
+	_draw_gear_items(Rect2(500 + GAP, ct, 540, hh), rep)
+	_draw_gear_stats(Rect2(1040 + 2 * GAP, ct, W - 1040 - 2 * GAP, hh), rep)
+
+
+func _draw_gear_weapons(rc: Rect2, rep: Dictionary) -> void:
+	var gw: Array = rep.get("gear_w", [])
+	_panel(rc, "SİLAHLAR", "%d" % gw.size() if not rep.is_empty() else "")
+	if rep.is_empty():
+		_no_report(rc)
+		return
+	var pet_h := 176.0
+	var ry := rc.position.y + HEAD
+	var rh := 64.0
+	var room: float = rc.end.y - pet_h - 12 - ry
+	var fits: int = int(room / rh)
+	for i in gw.size():
+		var r: Array = gw[i]
+		if i >= fits:
+			_txt(Loc.t("+%d silah daha") % (gw.size() - i), Vector2(rc.position.x + 20, ry), 32, HT.DIM)
+			break
+		var t: int = int(r[1])
+		_icon_box(Rect2(rc.position.x + 16, ry + 2, 58, 58), _icon("w", str(r[0])), _tier_col(t), HT.STRIPE)
+		var nm := _fit(DamageStats.weapon_name(str(r[0])), 32, rc.size.x - 180)
+		_txt(nm, Vector2(rc.position.x + 90, ry + 14), 32, HT.TEXT)
+		if t > 0:
+			_txt(DarkKit.ROMAN[clampi(t, 1, 5) - 1], Vector2(rc.end.x - 80, ry + 14), 32, _tier_col(t) if t >= 2 else HT.DIM,
+					HORIZONTAL_ALIGNMENT_RIGHT, 60)
+		ry += rh
+	if gw.is_empty():
+		_txt("Silah yok", Vector2(rc.position.x + 20, ry + 4), 32, HT.DIM)
+	var py := rc.end.y - pet_h
+	_r(rc.position.x + 20, py, rc.size.x - 40, 3, Color(HT.OUTLINE, 0.8))
+	var tx := rc.position.x + 100
+	var tw: float = rc.end.x - 20 - tx
+	var pk: String = str(rep.get("pet", ""))
+	var pt: Array = rep.get("pet_t", [0.0, 0.0, 0.0, 0.0, 0])
+	var y1 := py + 14
+	_icon_box(Rect2(rc.position.x + 20, y1, 68, 68), _icon("p", pk) if pk != "" else null, HT.ACCENT, HT.INSET)
+	var tag_w: float = _tw(Loc.t("EVCİL"), 32)
+	_txt("EVCİL", Vector2(rc.end.x - 20 - tag_w, y1), 32, HT.DIM)
+	_txt(_fit(PetCatalogScript.display_name(pk) if pk != "" else Loc.t("Evcil yok"), 32, tw - tag_w - 12), Vector2(tx, y1), 32,
+			HT.ACCENT if pk != "" else HT.DIM)
+	var pl: Array = []
+	if float(pt[0]) > 0.0:
+		pl.append([Loc.t("%s hasar") % DamageStats.fmt(float(pt[0])), DMG])
+	if float(pt[3]) > 0.0:
+		pl.append([Loc.t("%s engelledi") % DamageStats.fmt(float(pt[3])), TANK])
+	if float(pt[1]) + float(pt[2]) > 0.0:
+		pl.append([Loc.t("%s can/kalkan") % DamageStats.fmt(float(pt[1]) + float(pt[2])), HT.GOOD])
+	if int(pt[4]) > 0:
+		pl.append([Loc.t("%d eşya buldu") % int(pt[4]), HT.PRICE])
+	var bx := tx
+	for b: Array in pl:
+		var bs: String = str(b[0])
+		if bx + _tw(bs, 32) > rc.end.x - 20:
+			break
+		_txt(bs, Vector2(bx, y1 + 34), 32, b[1])
+		bx += _tw(bs, 32) + 18
+	var y2 := py + 96
+	var sd: Array = MatchReport.slot_display(rep, "f")
+	var has_sp: bool = str(rep.get("spirit", "")) != ""
+	_icon_box(Rect2(rc.position.x + 20, y2, 68, 68), _tex(str(sd[1])) if has_sp else null, HT.ACCENT, HT.INSET)
+	var tag2_w: float = _tw(Loc.t("RUHANİ"), 32)
+	_txt("RUHANİ", Vector2(rc.end.x - 20 - tag2_w, y2), 32, HT.DIM)
+	_txt(_fit(str(sd[0]), 32, tw - tag2_w - 12), Vector2(tx, y2), 32, HT.TEXT if has_sp else HT.DIM)
+	for r: Array in rep.get("skills", []):
+		if str(r[0]) == "f":
+			var bits: String = ""
+			if float(r[1]) > 0.0:
+				bits = Loc.t("%s hasar") % DamageStats.fmt(float(r[1]))
+			elif float(r[2]) + float(r[3]) > 0.0:
+				bits = Loc.t("%s can/kalkan") % DamageStats.fmt(float(r[2]) + float(r[3]))
+			elif not (r[5] as Array).is_empty():
+				bits = "%s %s" % [atr(str(DamageStats.UTIL_LABELS.get(str(r[5][0][0]), ""))), DamageStats.fmt(float(r[5][0][1]))]
+			_txt(_fit(bits, 32, tw), Vector2(tx, y2 + 34), 32, HT.DIM)
+
+
+func _draw_gear_items(rc: Rect2, rep: Dictionary) -> void:
+	var il: Array = rep.get("items", [])
+	var count := 0
+	for r: Array in il:
+		count += int(r[1])
+	_panel(rc, "EŞYALAR", "%d" % count if not rep.is_empty() else "")
+	if rep.is_empty():
+		_no_report(rc)
+		return
+	if il.is_empty():
+		_txt("Bu oyunda eşya yok", Vector2(rc.position.x + 20, rc.position.y + HEAD + 8), 32, HT.DIM)
+		return
+	var rh := 58.0
+	var per_col: int = int((rc.end.y - 8 - rc.position.y - HEAD) / rh)
+	var two: bool = il.size() > per_col
+	var colw := floorf((rc.size.x - 40.0 - 12.0) * 0.5) if two else rc.size.x - 40.0
+	var cap: int = per_col * (2 if two else 1)
+	for i in il.size():
+		@warning_ignore("integer_division")
+		var cx := rc.position.x + 20 + (i / per_col) * (colw + 12)
+		var cy := rc.position.y + HEAD + (i % per_col) * rh
+		if i >= cap - 1 and il.size() > cap:
+			_txt(Loc.t("+%d eşya daha") % (il.size() - i), Vector2(cx, cy + 12), 32, HT.DIM)
+			break
+		var r: Array = il[i]
+		_icon_box(Rect2(cx, cy + 2, 54, 54), _icon("i", str(r[0])), HT.RIM, HT.STRIPE)
+		var nsuf: String = (" x%d" % int(r[1])) if int(r[1]) > 1 else ""
+		var nm := _fit(ItemsScript.item_name(str(r[0])), 32, colw - 66 - _tw(nsuf, 32))
+		_txt(nm, Vector2(cx + 66, cy + 12), 32, HT.TEXT)
+		if nsuf != "":
+			_txt(nsuf, Vector2(cx + 66 + _tw(nm, 32), cy + 12), 32, HT.ACCENT)
+
+
+func _draw_gear_stats(rc: Rect2, rep: Dictionary) -> void:
+	_panel(rc, "SON STATLAR")
+	var st: Array = rep.get("stats", [])
+	if rep.is_empty():
+		_no_report(rc)
+		return
+	if st.is_empty():
+		_txt("Stat bilgisi yok", Vector2(rc.position.x, rc.position.y + HEAD + 24), 32, HT.DIM, HORIZONTAL_ALIGNMENT_CENTER, rc.size.x)
+		return
+	var vals: Dictionary = {}
+	for r: Array in st:
+		vals[str(r[0])] = str(r[1])
+	var colw := floorf((rc.size.x - 40.0 - 12.0) * 0.5)
+	var n: int = MatchReport.STAT_DEFS.size()
+	@warning_ignore("integer_division")
+	var rows: int = (n + 1) / 2
+	var rh := floorf(minf(62.0, (rc.end.y - 8 - rc.position.y - HEAD) / rows))
+	for i in n:
+		var d: Array = MatchReport.STAT_DEFS[i]
+		@warning_ignore("integer_division")
+		var cx := rc.position.x + 20 + (i % 2) * (colw + 12)
+		@warning_ignore("integer_division")
+		var cy := rc.position.y + HEAD + (i / 2) * rh
+		var ic: Texture2D = _tex(STAT_ICON_DIR + str(d[2]) + ".png")
+		if ic:
+			draw_texture_rect(ic, Rect2(cx, cy + 6, 32, 32), false)
+		_txt(_fit(str(d[1]), 32, colw - 44), Vector2(cx + 42, cy - 2), 32, HT.DIM)
+		_num(str(vals.get(str(d[0]), "-")), Vector2(cx + 42, cy + 28), 18, HT.TEXT)
+
+
 class Medallion extends Control:
 	const RAD := 56.0
-	var lift := 52.0 ## madalyon merkezi bu kadar yukarıda
+	var lift := 52.0
 
 	func _ready() -> void:
 		mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -647,7 +1339,7 @@ class Medallion extends Control:
 		_disk(c, RAD - 10, 4, HT.RIM)
 		_disk(c, RAD - 12, 4, HT.OUTLINE)
 		_disk(c, RAD - 16, 4, HT.INSET)
-		var board: GDScript = load("res://scripts/game_over_board.gd") ## dış betiğin statik çizicisi (kendini preload edemez)
+		var board: GDScript = load("res://scripts/game_over_board.gd")
 		board.draw_skull(self, c - Vector2(27, 27), 6.0)
 
 
@@ -659,7 +1351,6 @@ void fragment() {
 """
 
 
-## Oyun bitti karartması: kenarlara doğru koyulaşan kahve vinyet (izleyici modunun düz karartmasının yerine).
 static func vignette_material() -> ShaderMaterial:
 	var sh := Shader.new()
 	sh.code = VIGNETTE

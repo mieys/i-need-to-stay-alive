@@ -1,9 +1,5 @@
 extends Node2D
 
-## Matthew E "Elektrik Topu"nun gövdesi (madde 98): form sürerken karakter sprite'ı gizlenir, yerine bu döngü oynar.
-## Kasterde player.gd _skill_matthew_ball, diğer ekranlarda remote_player.gd (main.gd extra["mt"][0]) AYNI sahneyi kurar.
-## big: final geliştirme "top %50 büyük" - ayrı sayfa (ball_big.png), germe yok. Vızıltı sesi (mevcut elektrik döngüsü) düğümün
-## içinde - iki tarafta da duyulur, form bitince düğümle birlikte susar.
 
 const ML := preload("res://scripts/matthew_lightning.gd")
 const HUM_PATH := "res://assets/audio/lightning/electric_loop.mp3"

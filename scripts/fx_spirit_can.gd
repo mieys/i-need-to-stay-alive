@@ -1,20 +1,11 @@
 extends Node2D
 
-## Ruhani Yetenek "Can" (F): takım arkadaşlarının HEPSİNİN üzerinde çıkar (player.gd apply_spirit_can_buff + network_manager.gd
-## _rpc_spirit_team_buff, uzak kuklalara aynı sahne). Görünüm = prototip "A Ruh Işığı" (madde 730, kullanıcı seçimi 2026-11-16,
-## madde 734) - eski altın kubbe + dönen kesikli halkalar + "+" serpintisi silindi.
-##  - 0-0,75 sn: gökten inen ışık sütunu (3 düz bant: dış yeşil-altın, altın, krem çekirdek; üstü 3 basamakta söner),
-##    karakterin ARKASINDA; önünde yalnız soluk bir parıltı (gövde ışıkta yıkanır)
-##  - 0,18 sn'de yere iner: altın ışık havuzu + iki genişleyen yer halkası
-##  - 3 sn (dokunulmazlık): gövdeyi saran altın kabuk (kenara doğru koyulaşan bantlar, üst kenar krem), nefes alır
-##  - yükselen birkaç 4 uçlu pırıltı (krem çekirdek, yeşil/altın kol)
-## Kök ayak noktasında, 1 yerel birim = 1 dünya birimi (bkz. spirit_fx_util.gd). Ömür sabit (CAN_INVULN_TIME + sönüş).
 
 const U := preload("res://scripts/spirit_fx_util.gd")
 const SpiritualSkillsScript: GDScript = preload("res://scripts/spiritual_skills.gd")
-const SHELL_TEX := preload("res://assets/fx/ruhani/can_shell.png") ## 6 kare: açılış 0,25/0,5/0,75/1 + nefes -/+
-const GLOW_TEX := preload("res://assets/fx/ruhani/can_glow.png") ## en parlak bant 0,6 alfa pişti
-const RING_TEX := preload("res://assets/fx/ruhani/ring_ground.png") ## 23 kare rx 4..26
+const SHELL_TEX := preload("res://assets/fx/ruhani/can_shell.png")
+const GLOW_TEX := preload("res://assets/fx/ruhani/can_glow.png")
+const RING_TEX := preload("res://assets/fx/ruhani/ring_ground.png")
 
 const SHAFT_TOP := -110.0
 const SHELL_Y := -16.0
@@ -29,7 +20,7 @@ var _front: Node2D = null
 
 func _ready() -> void:
 	U.setup_root(self)
-	show_behind_parent = true ## ışık sütunu + yer ışığı karakterin arkasında
+	show_behind_parent = true
 	_seed = randi() % 10000
 	_shell = Sprite2D.new()
 	_shell.texture = SHELL_TEX
@@ -62,7 +53,6 @@ func _process(delta: float) -> void:
 
 
 func _shaft_geom() -> Vector2:
-	## (alt kenar y, genişlik çarpanı); sütun yoksa genişlik 0
 	var tt: float = _t
 	if tt >= 0.75:
 		return Vector2(-1.0, 0.0)

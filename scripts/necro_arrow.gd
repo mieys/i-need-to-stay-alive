@@ -1,13 +1,11 @@
 extends Node2D
 
-## Kemik Okçusu oku (2026-11-16). Düz uçar; ormana değince durur (mermi kuralı: is_position_blocked_by_forest, madde 27).
-## Kasterde (owner_player dolu) yoluna çıkan ilk düşmana vurur, Hayalet Okçu'da (pierce > 0) delip arkasındakine de vurur.
-## Kozmetik kopya (owner null) yalnız uçar - hasar kasterin istemcisinden gelir (bkz. necro_fx.gd).
 
 const NecroFx := preload("res://scripts/necro_fx.gd")
 const NecroUnits := preload("res://scripts/necro_units.gd")
 const EnemyQueryScript := preload("res://scripts/enemy_world/enemy_query.gd")
 const BalanceLogScript: GDScript = preload("res://scripts/balance_log.gd")
+const PembeWall := preload("res://scripts/pembe_wall.gd")
 
 const SPEED := 520.0
 const HIT_RADIUS := 16.0
@@ -21,6 +19,7 @@ var _pierce_left: int = 0
 var _hit: Dictionary = {}
 var _start: Vector2 = Vector2.ZERO
 var _ghost: bool = false
+var _amp: float = 1.0
 
 
 func setup(from: Vector2, to: Vector2, ghost: bool, owner_player: Node, damage: float, pierce: int, max_dist: float) -> void:
@@ -47,7 +46,10 @@ func _ready() -> void:
 
 func _physics_process(delta: float) -> void:
 	var step: float = SPEED * delta
+	var prev_pos: Vector2 = global_position
 	global_position += _dir * step
+	if _amp <= 1.0 and _owner != null:
+		_amp = PembeWall.skill_amp(get_tree(), prev_pos, global_position)
 	_travelled += step
 	if _travelled >= _max_dist or GameManager.is_position_blocked_by_forest(global_position):
 		queue_free()
@@ -69,6 +71,7 @@ func _physics_process(delta: float) -> void:
 			if _owner.has_method("_roll_ability_crit"):
 				crit = _owner._roll_ability_crit()
 				dmg = _owner._apply_ability_crit(dmg, crit)
+			dmg *= _amp
 			BalanceLogScript.tag(&"s:necro_okcu")
 			e.take_damage(dmg, crit)
 		_pierce_left -= 1

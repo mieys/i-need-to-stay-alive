@@ -1,17 +1,13 @@
 extends Control
 
-## TELEFON grup paneli KATLIYKEN (kullanıcı onayı 2026-10-18, madde 253/273; prototip tools/proto_20261018/mobil_proto.gd
-## _ml_team kapalı hâli): minimapin altında müttefik sütunu - kare portre (PC grup satırıyla aynı: 3 px koyu çerçeve + kuyu +
-## portrenin baş bölgesi 2x) ve altında PC'nin karakter üstü can/kalkan çubuğu (overhead_bar.gd draw_pixel_bar, 2x).
-## Yerde/ölü: soluk portre + kırmızı çerçeve, çubuk boş. Dokunulmaz - paneli açmak hud.gd'nin katlama sekmesiyle.
 
 const OverheadBarScript := preload("res://scripts/overhead_bar.gd")
 const HudTheme := preload("res://scripts/hud_theme.gd")
-const FACE := 54.0 ## iç 48 = 24 px baş bölgesi x2
-const STEP := 80.0 ## portre + çubuklar + aralık
+const FACE := 54.0
+const STEP := 80.0
 const BAR_K := 2.0
-const BAR_W := 27.0 ## x2 = portre genişliği
-const HP_COL := Color(0.30, 0.82, 0.24) ## overhead_bar.gd ile aynı
+const BAR_W := 27.0
+const HP_COL := Color(0.30, 0.82, 0.24)
 const HP_BG := Color(0.12, 0.04, 0.04)
 const SH_COL := Color(0.35, 0.72, 1.0)
 const SH_BG := Color(0.04, 0.08, 0.14)

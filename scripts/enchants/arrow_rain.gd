@@ -1,13 +1,9 @@
 extends "res://scripts/enchant_behavior.gd"
 
-## Arrow Rain (Arbalet / Yay) - bkz. EnchantDefs "arrow_rain". Her isabet şansa bağlı olarak hedefin üstüne ok yağmuru
-## (enchant_area "rain" + arrow_rain sayfası): alandakilere tik hasarı; Final'de şans %35, alandakilerin kalkan koruması
-## -%30 (enemy.gd "shield_break") ve yağmur bitince balista oku (ballista sayfası). rain_pity isabet üst üste tutmazsa
-## sonraki kesin (roll_pity).
 
-const MIN_GAP := 0.4 ## aynı anda üst üste yağmur yığılmasın (çoklu ok isabetleri)
-const SHEET_RX := 58.0 ## sayfadaki zemin halkasının yarıçapı (sanat px) - 70 birimde ölçek ~1 (oklar texel yoğunluğunda)
-const SHEET_GROUND_Y := 20.0 ## sayfada zemin merkezi tuval merkezinin bu kadar altında (sanat px)
+const MIN_GAP := 0.4
+const SHEET_RX := 58.0
+const SHEET_GROUND_Y := 20.0
 
 var _last_msec: int = -100000
 

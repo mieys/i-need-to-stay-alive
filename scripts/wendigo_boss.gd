@@ -1,17 +1,10 @@
 extends RefCounted
 
-## WENDİGO (Kademe 12 bossu, kullanıcı isteği 2026-10-09, masaüstü "boss ve yetenekleri.txt") - SADECE host / tek oyunculuda çalışır (enemy_abilities.gd "wendigo" ailesi).
-## Belge: "yerden oyuncunun gideceği yönlere doğru sürekli sarmaşıklar çıkarır; belli aralıklarla yere vurarak oyuncunun üstüne gökten kayalar indirir; oyuncuya yürüyüp yaklaşınca
-## normal saldırı. Sarmaşık 100, taş 130, normal saldırı 120 hasar. Can 200.000 Kalkan 280.000 Kalkan soğurması %85" (statlar FIXED_BOSS_STATS["wendigo1"], normal saldırı = C++ temas).
-##   - SARMAŞIK ÇEVRİMİ (sürekli): VINE_CD sn'de bir, "vine" animasyonu (yerde durur) + 3 patlama x 3 sarmaşık; sarmaşıklar oyuncunun HAREKET yönünün ÖNÜNE yelpaze/duvar gibi çıkar
-##     (oyuncu duruyorsa çevresine halka); uyarı + çıkış sürelerinde kaçılabilir (wendigo_vine.gd).
-##   - KAYA YAĞMURU: ROCK_CD sn'de bir, "slam" animasyonu, vuruş karesinde her oyuncunun üstüne + çevresine ROCKS_PER_PLAYER kaya düşer (wendigo_rock.gd, uyarı halkası 1 sn).
-## Hareket: C++ kovalama; animasyonlar boyunca ability_move_lock. Sayılar tek yerde (sabitler).
 
 const AbilitiesScript := preload("res://scripts/enemy_abilities.gd")
 
-const VINE_DAMAGE := 100.0 ## x0,8 kesintisi iptal edildi (80 -> 100). ## 2026-10-11: x0,8 (kullanıcı: "tüm yaratıkların hasarını %20 azalt"), 100 -> 80
-const ROCK_DAMAGE := 130.0 ## x0,8 kesintisi iptal edildi (104 -> 130). ## 2026-10-11: x0,8 (kullanıcı: "tüm yaratıkların hasarını %20 azalt"), 130 -> 104
+const VINE_DAMAGE := 100.0
+const ROCK_DAMAGE := 130.0
 const VINE_CD_MIN := 2.4
 const VINE_CD_MAX := 3.0
 const VINE_RANGE := 760.0
@@ -19,7 +12,7 @@ const VINE_ANIM := 1.3
 const VINE_LOCK := 1.0
 const VINE_BURSTS := [0.35, 0.65, 0.95]
 const VINE_PER_BURST := 3
-const VINE_SPREAD := 52.0          ## yan yana sarmaşıklar arası (px)
+const VINE_SPREAD := 52.0
 const VINE_WARN := 0.7
 const VINE_GROW := 0.8
 const VINE_RADIUS := 26.0
@@ -44,8 +37,8 @@ var _vine_cd: float = 1.5
 var _rock_cd: float = ROCK_FIRST
 var _busy: float = 0.0
 var _queue: Array = []
-var _last_pos: Dictionary = {}   ## hedef kimliği -> son konum (hareket yönü tahmini)
-var _vel: Dictionary = {}        ## hedef kimliği -> süzülmüş hız (px/sn)
+var _last_pos: Dictionary = {}
+var _vel: Dictionary = {}
 
 
 func setup(owner_enemy: Node2D) -> void:
@@ -67,7 +60,6 @@ func process(delta: float, _player: Node2D, _dist: float) -> void:
 		_begin_vines()
 
 
-## Hedef oyuncuların hızını süzer (sarmaşıklar gidilecek yöne çıksın).
 func _track(delta: float) -> void:
 	if delta <= 0.0:
 		return
@@ -130,14 +122,12 @@ func _alive_in_group(group: String) -> int:
 
 
 func _spawn_fx(kind: String, pos: Vector2, data: Dictionary, dmg: float) -> Node2D:
-	## Sabit hasarlar (VINE_DAMAGE/ROCK_DAMAGE) eski kademe (12) için yazılı: kademe yuvasına göre çarpan (enemy_spawner.gd BOSS_HOME_TIER, madde 597).
 	dmg *= float(e.get_meta("boss_damage_mult", 1.0))
 	var node: Node2D = AbilitiesScript.spawn_world_fx(e.get_tree(), kind, pos, data, true, e, dmg)
 	AbilitiesScript._broadcast_world_fx(kind, pos, data)
 	return node
 
 
-# ---------------------------------------------------------------------------------------------------- sarmaşıklar
 func _begin_vines() -> void:
 	_vine_cd = randf_range(VINE_CD_MIN, VINE_CD_MAX)
 	_busy = VINE_LOCK
@@ -155,7 +145,6 @@ func _vine_burst(k: int) -> void:
 		var speed: float = vel.length()
 		var centers: Array = []
 		if speed > 25.0:
-			## Gidilen yönün önünde: her patlama biraz daha ileride, yan yana VINE_PER_BURST sarmaşık
 			var dir: Vector2 = vel / speed
 			var side: Vector2 = dir.orthogonal()
 			var lead: float = clampf(speed * (0.75 + 0.35 * float(k)) + 40.0, 60.0, 280.0)
@@ -163,7 +152,6 @@ func _vine_burst(k: int) -> void:
 			for j in range(VINE_PER_BURST):
 				centers.append(mid + side * (float(j) - float(VINE_PER_BURST - 1) * 0.5) * VINE_SPREAD)
 		else:
-			## Duran oyuncu: çevresinde halka
 			var base: float = randf() * TAU
 			for j in range(VINE_PER_BURST):
 				centers.append(pn.global_position + Vector2.from_angle(base + float(j) * TAU / float(VINE_PER_BURST)) * randf_range(60.0, 120.0))
@@ -174,7 +162,6 @@ func _vine_burst(k: int) -> void:
 			_spawn_fx("wendigo_vine", pos, {"warn": VINE_WARN, "grow": VINE_GROW, "radius": VINE_RADIUS, "scale": 2.6}, VINE_DAMAGE)
 
 
-# ---------------------------------------------------------------------------------------------------- kaya yağmuru
 func _begin_slam() -> void:
 	_rock_cd = randf_range(ROCK_CD_MIN, ROCK_CD_MAX)
 	_busy = SLAM_LOCK

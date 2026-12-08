@@ -113,6 +113,33 @@ def _half(fr):
     return out
 
 
+# 2026-12-03 (kullanıcı: "meşaleyi ai olmayan buz haritasındaki meşalelerle değiştir" + "meşalenin dibindeki buzları silmeyi unutma"):
+# yarım boyut küçültme (dikili_mesale) sanatı bulanıklaştırıyordu -> Ayaz Dağı meşalesi BİREBİR (10x56, 6 kare, piksel değişmeden), yalnız
+# dibindeki kar/buz pikselleri (MESALE_KAR) silinir. Menüde karakter pikseli ölçeğinde (x CHAR_K, kamp ateşi/eşyalar gibi).
+MESALE_KAR = {(150, 170, 186)}
+
+
+def tam_mesale():
+    """(gövde, 6 kare alev şeridi) - tam boy 10x56, dibindeki kar silinmiş."""
+    im = Image.open(MESALE_PATH).convert("RGBA")
+    kareler = [im.crop((4 * 16 + 3, f * 80 + 8, 4 * 16 + 3 + 10, f * 80 + 8 + 56)) for f in range(6)]
+    w, h = kareler[0].size
+    govde = Image.new("RGBA", (w, h), (0, 0, 0, 0))
+    alev = Image.new("RGBA", (w * 6, h), (0, 0, 0, 0))
+    for f, kf in enumerate(kareler):
+        kp = kf.load()
+        for y in range(h):
+            for x in range(w):
+                c = kp[x, y]
+                if c[3] == 0 or c[:3] in MESALE_KAR:
+                    continue
+                if c[:3] in MESALE_FLAME:
+                    alev.putpixel((f * w + x, y), c)
+                elif f == 0:
+                    govde.putpixel((x, y), c)
+    return govde, alev
+
+
 def dikili_mesale():
     """(gövde, 6 kare alev şeridi) - yarım boy, 5x28."""
     im = Image.open(MESALE_PATH).convert("RGBA")
@@ -238,7 +265,7 @@ def main():
     ates_alev.save(os.path.join(out, "gece_kamp_atesi_alev.png"))
     for ad, im in gece_esyalar().items():
         im.save(os.path.join(out, "kamp_esya_%s.png" % ad))
-    govde, alev = dikili_mesale()
+    govde, alev = tam_mesale()
     govde.save(os.path.join(out, "mesale_govde.png"))
     alev.save(os.path.join(out, "mesale_alev.png"))
     prev = Image.new("RGBA", (288, 48), (110, 140, 80, 255))

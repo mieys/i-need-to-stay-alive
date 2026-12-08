@@ -1,22 +1,14 @@
 extends RefCounted
 
-## Ateş Asası alevinin BÜKÜLMESİ (madde 640, 2026-11-13; kullanıcı: "asa sağa sola döndüğünde ateş efektinin gerçek hayattaki gibi uçtan başa
-## yavaşça dönmesi ... asayı döndürdüğün an düz bir çizgi halinde olmamalı").
-## Fizik: alevin ağızdan x uzaklıktaki parçası x / SPEED saniye ÖNCE ağızdan çıktı ve o anki bakış yönünde ilerliyor. Yani parça,
-## şimdiki yöne göre theta(x) = yön(şimdi - x/SPEED) - yön(şimdi) kadar dönük durur: ağız hemen döner, uç geride kalıp kavis çizer.
-## Tek kaynak: görsel (fx_enchant_sprite + shaders/flame_bend.gdshader, her ekranda kendi asasının bakışından) ve hasar alanı
-## (ates_nefesi.gd flame_contains, kasterde) AYNI hesabı kullanır. Ağ alanı yok: her istemci kendi gördüğü asa yönünü kaydeder.
-## Birimler: sanat pikseli (alev yerel ekseni, ağız 0), radyan.
 
-const N := 16 ## alev boyunca örnek sayısı (shader'daki dizi boyu da 16)
-const SPEED := 460.0 ## sanat px/sn - alevin ağızdan akış hızı (GIF'in "start" karelerinde ~23 px/kare x 16,7 fps ölçüldü)
-const MAX_BEND := 1.22 ## ~70 derece: çok hızlı dönüşte uç bundan fazla geride kalmaz
+const N := 16
+const SPEED := 460.0
+const MAX_BEND := 1.22
 
 var _t: PackedFloat64Array = PackedFloat64Array()
-var _a: PackedFloat64Array = PackedFloat64Array() ## açısı SÜREKLİ (2pi atlamasız) tutulur
+var _a: PackedFloat64Array = PackedFloat64Array()
 
 
-## Yeni bakış kaydı (saniye, dünya radyanı). Aynı anda gelen kayıt sonuncuyu günceller.
 func push(t: float, ang: float) -> void:
 	if _a.is_empty():
 		_t.append(t)
@@ -29,7 +21,6 @@ func push(t: float, ang: float) -> void:
 		return
 	_t.append(t)
 	_a.append(cont)
-	## Alevin boyunca gereken geçmişten eskisini at (en uzun gecikme ~0,4 sn).
 	var keep_from: float = t - 0.6
 	var cut: int = 0
 	while cut < _t.size() - 2 and _t[cut + 1] < keep_from:
@@ -39,7 +30,6 @@ func push(t: float, ang: float) -> void:
 		_a = _a.slice(cut)
 
 
-## Geçmişi sil, tek yöne sabitle (yeni püskürtme: alev düz başlar).
 func reset(t: float, ang: float) -> void:
 	_t = PackedFloat64Array([t])
 	_a = PackedFloat64Array([ang])
@@ -58,7 +48,6 @@ func _angle_at(t: float) -> float:
 	return _a[0]
 
 
-## Alev boyunca N örnekte büküm açısı (şimdiki yöne göre, radyan). length = alevin boyu (sanat px).
 func angles(t: float, length: float) -> PackedFloat32Array:
 	var out := PackedFloat32Array()
 	out.resize(N)
@@ -80,8 +69,6 @@ static func theta_at(bend: PackedFloat32Array, x: float, length: float) -> float
 	return lerpf(bend[i], bend[j], f - float(i))
 
 
-## Bükülmüş alevdeki nokta (ağıza göre, şimdiki yön ekseninde) -> düz alevdeki karşılığı (x boyunca, y yana).
-## İleri eşleme: P = R(theta(x)) * (x, y); burada tersi birkaç adımda bulunur (shader'daki flame_bend.gdshader ile AYNI).
 static func unbend(p: Vector2, bend: PackedFloat32Array, length: float) -> Vector2:
 	if bend.size() < N:
 		return p

@@ -83,9 +83,9 @@ func test_bleed_stacks_are_additive_up_to_cap() -> void:
 	enemy.queue_free()
 
 
-func test_bleed_fx_scale_multiplier_is_half() -> void:
-	## enemy.gd'nin gerçek sınıf sabitini (production kodu, .gd dosyasının
-	## kendisinden) doğrudan okuyarak doğrular - kanama efekti artık taban
-	## boyutunun YARISI (%50 küçültme) ile spawn ediliyor.
-	assert(EnemyScript.BLEED_FX_SCALE_MULT == 0.5,
-		"Kanama efekti kucultme carpani 0.5 olmali, bulunan: %s" % EnemyScript.BLEED_FX_SCALE_MULT)
+func test_bleed_fx_is_the_wound_on_the_body() -> void:
+	var enemy: Node = _make_enemy(Vector2(300, 300))
+	enemy._spawn_bleed_fx()
+	var fx: Node2D = EnemyScript.BleedWoundFx.of(enemy)
+	assert(fx != null and fx.get_parent() == enemy.get_node("Sprite2D"), "kanama yarası yaratığın gövdesine takılmalı")
+	enemy.free()

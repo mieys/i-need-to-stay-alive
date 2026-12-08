@@ -55,8 +55,11 @@ func test_alternative_profile_flags_and_files() -> void:
 	assert(paths.size() == 2)
 	for p: String in paths:
 		assert(ResourceLoader.exists(p))
-	assert(not MapProfiles.is_selectable(ALT) and MapProfiles.is_selectable("ana")) ## madde 445: karışık harita seçimden kalktı
-	assert(MapProfiles.selectable_ids() == ["ana", "bataklik", "col", "kis", "dort_kose", "batik_nekropol"]) ## Dört Köşe (küçük arena, 2026-11-29); madde 449: Batık Nekropol, Kemik Katakombu'nun yerine; madde 524: Kara Bataklık; Altın Kumlar (çöl); madde 629: Ayaz Dağı (kış); madde 626: Lağım Ağı geçici kapalı
+	assert(not MapProfiles.is_selectable(ALT)) ## madde 445: karışık harita seçimden kalktı
+	## madde 937 (kullanıcı 2026-12-03): seçilebilir yalnız ada + çöl yarımadası; ana / Bataklık / Altın Kumlar / Ayaz Dağı / Batık Nekropol PASİF.
+	## 2026-12-04: 3. ada haritası Sisli Bataklık (bataklik_ada) eklendi; 2026-12-05: 4. Ayaz Zirvesi (kis_ada).
+	assert(MapProfiles.selectable_ids() == ["dort_kose", "col_ada", "bataklik_ada", "kis_ada"])
+	assert(MapProfiles.fallback_id() == "dort_kose", "ana harita pasif -> varsayılan seçim ada")
 	_set_map("ana")
 
 
@@ -211,7 +214,7 @@ func test_desert_profile_flags_spawn_layers_and_weather() -> void:
 	assert(MapProfiles.map_weather(2) == 2 and MapProfiles.map_weather(3) == 3) ## ana harita: yağmur / sağanak aynen
 	_set_map("col")
 	assert(MapProfiles.current_id() == "col")
-	assert(MapProfiles.is_selectable("col"))
+	assert(not MapProfiles.is_selectable("col")) ## madde 937: pasif
 	## su_efekti: vaha suyu ana haritanın su shader'ını + pişmiş kıyı/akış dokularını kullanır (su.gdshader sabit renk, profil "su_doku"; madde 714)
 	for f: String in ["orman_gorselleri", "hava", "gorevler", "calilik", "col_fx", "su_efekti"]:
 		assert(MapProfiles.feature(f))
@@ -270,7 +273,7 @@ func test_winter_profile_flags_spawn_heat_and_layers() -> void:
 	assert(not MapProfiles.snowfall()) ## ana haritada yağmur yağar
 	_set_map("kis")
 	assert(MapProfiles.current_id() == "kis")
-	assert(MapProfiles.is_selectable("kis"))
+	assert(not MapProfiles.is_selectable("kis")) ## madde 937: pasif
 	for f: String in ["orman_gorselleri", "hava", "gorevler", "calilik", "kis_fx", "su_efekti"]:
 		assert(MapProfiles.feature(f))
 	for f: String in ["ev_acilisi", "seyyar_satici", "madenler", "kenar_bekcileri", "zindan_etkilesim", "harita_ayiklama",

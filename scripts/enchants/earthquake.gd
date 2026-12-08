@@ -1,8 +1,5 @@
 extends "res://scripts/enchant_behavior.gd"
 
-## Earthquake (Topuz) - bkz. EnchantDefs "earthquake". Her N. ana hedef isabetinde vuruş yönünde bir sarsıntı hattı:
-## hattaki düşmanlara hasar + sersemletme; görsel quake_tile karoları (diğer oyuncular da görür). Final: hat 3 sn yarık kalır
-## (enchant_area "line" + rift_tile: %30 yavaşlatma, saniyede %15) ve ucunda kaya sütunu (pillar sayfası, 80 birim %150).
 
 const PILLAR_RADIUS := 80.0
 

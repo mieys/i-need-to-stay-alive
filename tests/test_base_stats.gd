@@ -34,8 +34,7 @@ func test_player_starts_with_character_base_stats() -> void:
 		var want_speed: float = scene_speed * float(b["speed"]) / Characters.BASE_MOVE_SPEED * EntityScale.SPEED
 		assert(absf(p.speed - want_speed) < 0.01, "Hız yanlış (id %s): %s vs %s" % [str(id), p.speed, want_speed])
 		## fire_rate_mult = ham taban 1,0: karakter başına Saldırı Hızı bonusu yok (2026-11-14; Elara/Matthew pasifleri ayrı çarpan).
-		var want_mult: float = 1.0 - Characters.signature_value(int(id), "atk_speed") ## Elara'nın özel statı (madde 677)
-		assert(absf(p.fire_rate_mult - want_mult) < 0.001, "Saldırı Hızı yanlış (id %s): %s vs %s" % [str(id), p.fire_rate_mult, want_mult])
+		assert(absf(p.fire_rate_mult - 1.0) < 0.001, "Saldırı Hızı yanlış (id %s): %s" % [str(id), p.fire_rate_mult])
 		p.queue_free()
 	GameManager.selected_char_id = saved_id
 

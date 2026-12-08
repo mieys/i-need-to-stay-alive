@@ -1,19 +1,5 @@
 extends Node2D
 
-## EVCİL HAYVAN "MİNİK CADI" (iyi slime; kullanıcı isteği 2026-11-09, madde 509): "%5 saldırı gücü kazandırır ve ultini kullandığında pembe
-## kulakları parıldayarak sana büyü yapar; canın, hasarın, boyutun, menzilin 8 saniye boyunca %15 artar (karakterin menzili ince bir çizgi
-## olarak görünür). 120 saniye bekleme."
-##  - +%8 saldırı gücü: player.gd pet_ap_percent (_refresh_item_ap_percent havuzu) - kurulumda player.gd _setup_pet yazar.
-##  - Ulti kancası: player.gd _pet_on_ult_used (R'nin dört yolu: standart _activate_skill3, Büyücü R çeşitlemesi, Vampir yarasa açılışı,
-##    Cadı iksir atışı) -> on_owner_ult(). Bekleme dolmamışsa / güvenli alandaysa / sahip yerde-ölüyse hiçbir şey olmaz.
-##  - Büyü: cast_<yön> klibi (kulaklar parlar, kare 4'te büyü çıkar = CAST_RELEASE) -> fx_slime_spell.gd (kulaklardan sahibe pembe taneler,
-##    ayakta büyü çemberi, yükselen oklar) + sahibin ekranında player.gd apply_slime_buff (statlar + menzil çizgisi slime_range_ring.gd).
-##  - Zemin hayvanı (Kirpi deseni, pet_follow.gd doğal takip): yürürken hop_<yön> (kullanıcının zıplama kareleri), dururken idle_<yön>.
-##    Büyü sırasında durur. Sayfa: tools/gen_slime_pet.py (kullanıcının pikselleri + tek ton gölge; zemin satırı 25 -> sprite ofseti -9).
-##
-## Çok oyunculu (Peri deseni): seçim ağdan gitmez. Sahibin ekranı büyüde + NET_HEARTBEAT'te bir NetworkManager.broadcast_slime yollar;
-## diğer ekranlardaki kukla ilk olayda kurulur (remote_player.gd slime_event) ve büyüyü SADECE görsel oynatır. Boy artışı ağdan durum
-## anlık görüntüsüyle gider (main.gd extra "psz" -> remote_player.gd _apply_pet_size); menzil çizgisi yalnız sahibin ekranında.
 
 const CharAnim := preload("res://scripts/char_anim.gd")
 const PetCatalog := preload("res://scripts/pet_catalog.gd")
@@ -22,11 +8,10 @@ const PetDepthProxyScript := preload("res://scripts/pet_depth_proxy.gd")
 const FxSpellScript: GDScript = preload("res://scripts/fx_slime_spell.gd")
 const FRAMES: SpriteFrames = preload("res://assets/pets/slime/slime_frames.tres")
 
-const CAST_RELEASE := 0.4 ## büyü klibinin 4. karesi (10 fps) - gen_slime_pet.py CAST_SPELL_FRAME
+const CAST_RELEASE := 0.4
 const NET_HEARTBEAT := 8.0
-const SPRITE_OFFSET_Y := -9.0 ## hücre 32x32, zemin satırı 25: düğüm orijini ayak hizasında
-const EAR_ART_Y := 15.0 ## kulakların ortası zeminden bu kadar sanat pikseli yukarıda (tanelerin çıkış noktası)
-## Takip (kirpi_pet.gd ile aynı model).
+const SPRITE_OFFSET_Y := -9.0
+const EAR_ART_Y := 15.0
 const OWNER_MOVING_SPEED := 25.0
 const HEADING_SMOOTH := 5.0
 const ACCEL := 1100.0
@@ -55,11 +40,11 @@ var _stuck_t: float = 0.0
 var _stuck_sample: float = 0.0
 var _stuck_ref: Vector2 = Vector2.ZERO
 var _is_behind: bool = false
-var _proxy: Node2D = null ## görselin derinlik vekili (pet_depth_proxy.gd)
+var _proxy: Node2D = null
 var _casting: bool = false
-var _release_t: float = -1.0 ## >= 0: büyünün çıkmasına kalan süre
+var _release_t: float = -1.0
 var _cooldown: float = 0.0
-var _net_idle: float = NET_HEARTBEAT - 1.0 ## ilk "buradayım" kurulumdan 1 sn sonra
+var _net_idle: float = NET_HEARTBEAT - 1.0
 
 
 func setup(body: Node2D, anim_src: AnimatedSprite2D, puppet: bool) -> void:
@@ -75,7 +60,6 @@ func setup(body: Node2D, anim_src: AnimatedSprite2D, puppet: bool) -> void:
 	_sprite.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 	_sprite.centered = true
 	_sprite.offset = Vector2(0.0, SPRITE_OFFSET_Y)
-	## Görsel Main altındaki derinlik vekilinde: yaratıklarla aynı y-sıralaması (pet_depth_proxy.gd); Main yoksa eskisi gibi kendi çocuğu.
 	_proxy = PetDepthProxyScript.host(PetDepthProxyScript, self, body, _sprite)
 	if _proxy == null:
 		add_child(_sprite)
@@ -108,8 +92,6 @@ func _process(delta: float) -> void:
 		if _net_idle >= NET_HEARTBEAT:
 			_broadcast(false)
 
-
-## ---------------------------------------------------------------- takip (kirpi_pet.gd ile aynı)
 
 func _update_owner_velocity(delta: float) -> void:
 	var o: Vector2 = owner_body.global_position
@@ -182,8 +164,6 @@ func _check_stuck(delta: float, wants_move: bool) -> void:
 			_warp_to_heel()
 
 
-## ---------------------------------------------------------------- görsel
-
 func _update_animation() -> void:
 	_moving = _velocity.length() > MOVING_SPEED_MIN
 	if _moving:
@@ -199,13 +179,11 @@ static func _dir_of(v: Vector2) -> String:
 	return "down" if v.y > 0.0 else "up"
 
 
-## Büyü yaparken sahibine döner (arkası dönükken büyü yapmasın).
 func _dir_toward_owner() -> String:
 	var to: Vector2 = owner_body.global_position - global_position
 	return _dir if to.length() < 2.0 else _dir_of(to)
 
 
-## Klip = (cast_ | hop_ | idle_) + yön; aynı türde yön değişirken kare korunur.
 func _apply_clip() -> void:
 	var kind: String = "cast_" if _casting else ("hop_" if _moving else "idle_")
 	var want := StringName(kind + _dir)
@@ -233,9 +211,8 @@ func _on_animation_finished() -> void:
 		_apply_clip()
 
 
-## Hayvan sahibinin arkasındaysa çocuk sırasının başında (sahibin sprite'ının altında), önündeyse sonunda çizilir (kirpi_pet.gd).
 func _update_draw_order() -> void:
-	if _proxy != null: ## vekil varken sıra Main'deki y-sıralamasının (pet_depth_proxy.gd)
+	if _proxy != null:
 		return
 	var dy: float = global_position.y - owner_body.global_position.y
 	var want_behind: bool = _is_behind
@@ -249,7 +226,6 @@ func _update_draw_order() -> void:
 			owner_body.move_child(self, 0 if want_behind else owner_body.get_child_count() - 1)
 
 
-## Büyü başlar (iki ekranda aynı): kulak parlama klibi; CAST_RELEASE sonra _release efekti (sahibinde ayrıca buff) çıkarır.
 func _start_cast() -> void:
 	_casting = true
 	_release_t = CAST_RELEASE
@@ -261,9 +237,9 @@ func _start_cast() -> void:
 func _release() -> void:
 	if not is_instance_valid(owner_body) or not is_instance_valid(char_anim):
 		return
-	var u: float = absf(char_anim.scale.x) ## sahibin sanat pikseli, kendi yerel uzayında (büyü efekti karakter pikseliyle aynı boyda)
+	var u: float = absf(char_anim.scale.x)
 	var size_mult: float = float(owner_body.get("_pet_size_mult")) if owner_body.get("_pet_size_mult") != null else 1.0
-	u /= maxf(0.01, size_mult) ## buff tazelenirken büyümüş boydan değil taban boydan
+	u /= maxf(0.01, size_mult)
 	var fx: Node2D = FxSpellScript.new()
 	fx.name = "SlimeSpellFx"
 	fx.setup(owner_body.to_local(ear_global()), _owner_art_local(40.0, u), _owner_art_local(22.0, u), u)
@@ -272,26 +248,20 @@ func _release() -> void:
 		owner_body.apply_slime_buff()
 
 
-## Kulakların ortasının dünya konumu (tanelerin çıkış noktası).
 func ear_global() -> Vector2:
 	return global_position + Vector2(0.0, -EAR_ART_Y) * global_scale.y
 
 
-## Sahibin sprite'ının 48x48 sanat hücresinde art_y satırının sahibin yerel uzayındaki yeri (peri_pet.gd _owner_art_local ile aynı kural).
 func _owner_art_local(art_y: float, u: float) -> Vector2:
 	return char_anim.position + (Vector2(0.0, art_y - 24.0) + char_anim.offset) * u
 
 
-## ---------------------------------------------------------------- sahibinin ekranı
-
-## Her karede (testler doğrudan çağırır): bekleme sayacı - güvenli alanda donar (madde 327).
 func process_cooldown(delta: float) -> void:
 	if owner_frozen():
 		return
 	_cooldown = maxf(0.0, _cooldown - delta)
 
 
-## player.gd _pet_on_ult_used: sahip ultisini kullandı. Döner: büyü başladı mı.
 func on_owner_ult() -> bool:
 	if is_puppet or _cooldown > 0.0 or _casting or owner_frozen() or not owner_can_receive():
 		return false
@@ -309,7 +279,6 @@ func owner_can_receive() -> bool:
 	return is_instance_valid(owner_body) and owner_body.get("is_dead") != true and owner_body.get("is_downed") != true
 
 
-## HUD evcil yuvası (hud_pet_slot.gd): kalan bekleme oranı 0..1 (0 = hazır) ve saniyesi.
 func cooldown_fraction() -> float:
 	return clampf(_cooldown / PetCatalog.SLIME_COOLDOWN, 0.0, 1.0)
 
@@ -325,9 +294,6 @@ func _broadcast(cast: bool) -> void:
 	NetworkManager.broadcast_slime.rpc(multiplayer.get_unique_id(), cast)
 
 
-## ---------------------------------------------------------------- kukla (diğer oyuncuların ekranı)
-
-## remote_player.gd -> slime_event: sahibi büyü yaptı; buff vermez, sadece görsel.
 func play_cast_visual() -> void:
 	if not _casting:
 		_start_cast()

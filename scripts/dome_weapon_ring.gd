@@ -1,51 +1,17 @@
 extends Node
 
-## Şovalye R kubbesi (Koruma Baloncuğu) içindeki herkesin silahları kubbenin TEPESİNDEKİ dairede toplanır. İlk istek (2026-10-14):
-## "oyuncular şovalye adamın kalkan bariyerinin içine girince silahlar bariyerin üstünde dışında toplanacak. herkesin silahı orada
-## sırayla dizilip ateş edecek. silahlar artık dışardan ateşleneceği için sesleri de dışardaki sesler gibi boğuk gelecek" -> önce
-## kubbenin zemin elipsinin dış kenarına dizilmişti; 2026-10-17: "silahların kenarlara değil kubbenin üstünde daire şeklinde
-## toplanmalarını istiyorum eşit olacak biçimde" -> TAÇ: kubbe tepesinin üstünde, silah sayısına göre büyüyen EKRAN dairesi.
-## 2026-10-19 (kullanıcı: "müttefiklerin silahları eskisi gibi kalkanın kenarlarında görünsün üstünde görünmek yerine"): görünür konum yine
-## KENAR halkası (rim_point = aim_point); arka yarıdaki silah kabuğun arkasında çizilir (rim_in_front). Aşağıdaki "taç" notları tarihçe.
-##
-## NASIL: her fizik karesinde (her istemcide AYRI, ağdan veri gitmez - kubbe durumu `paladin_zone_active` zaten herkese gidiyor)
-## kubbeler (yerel Şovalye + uzak kuklalar) bulunur, içindeki oyuncular (yerel + kuklalar) kubbeye atanır; kubbedeki TÜM silahlar
-## oyuncu no'suna (peer id), sonra silah sırasına göre dizilip taç dairesine eşit aralıkla (tepeden, saat yönünde) yerleştirilir.
-## Yerel silahlara weapon.gd set_rim_target, kuklalara remote_player.gd set_dome_rim_targets konum verir (ikisi de yumuşak geçer).
-## Taç kubbe tepesinin üstünde = zemin elipsinin çok dışında: dome_sound_muffle.gd'nin boğuk-ses halkasında kalır; halka silahlarının
-## kendi sesleri ayrıca audio_buses.gd route_rim_sound ile boğuk + yankılı yoldan çalar.
-## HEDEF ARAMA taçtan değil `aim_point`ten (eski kenar halkası, silah başına bir nokta): taç kubbenin ~1,3 yarıçap yukarısında,
-## oradan ölçülen 168'lik menzil kubbenin güneyine yetişmezdi - menzil/hedef kuralı eskisiyle AYNI kaldı (denge değişmesin),
-## mermi/savuruş taçtaki silahtan çıkar.
-##
-## 2026-11-08: SİSTEM KAPALI (`PaladinDome.WEAPONS_ON_RIM` false, kullanıcı: "silahlar kalkandan bağımsız, şovalye adamınki dahil") - `_ready`
-## fizik işlemeyi durdurur, hiçbir silah halkaya girmez (kubbe girdabı dahil). Aşağıdaki her şey geri açmak için duruyor.
-##
-## Uzak kuklaların kubbe üyeliği kukla konumlarından (ağ interpolasyonu) çıkar, ekrandan ekrana birkaç px oynayabilir:
-## kenarda titremesin diye girme/çıkma eşikleri farklı (ENTER_MARGIN/LEAVE_MARGIN). Hasarı atış yapanın KENDİ silah konumu
-## belirler (kendi ekranında); diğer ekranlarda sadece görünüm.
 
-## HEDEF ARAMA halkası (aim_point): kubbe elipsinin RIM_GAP dışında, RIM_LIFT yukarıda (madde 154/160'taki eski görünür halka).
 const RIM_GAP := 12.0
 const RIM_LIFT := 6.0
-## TAÇ (görünür konum, 2026-10-17): kürenin silueti merkezin `radius` kadar yukarısına çıkar (madde 160 TUZAK) = kubbe tepesi.
-## Dairenin en alt noktası tepenin CROWN_GAP üstünde; yarıçap komşu iki silah arası yay CROWN_SPACING olacak kadar (ikonlar ~24 px),
-## en az CROWN_MIN_RADIUS. Tek silah dairenin ortasında durur.
 const CROWN_GAP := 2.0
 const CROWN_SPACING := 28.0
 const CROWN_MIN_RADIUS := 26.0
 const PaladinDome := preload("res://scripts/paladin_dome.gd")
-const ENTER_MARGIN := 6.0 ## kubbeye girmiş sayılmak için yarıçaptan bu kadar içeride olmalı
-const LEAVE_MARGIN := 14.0 ## çıkmış sayılmak için yarıçaptan bu kadar dışarıda olmalı
+const ENTER_MARGIN := 6.0
+const LEAVE_MARGIN := 14.0
 
-## üye node'un instance id'si -> atandığı kubbenin sahibinin instance id'si (kenarda gidip gelmesin diye eşik)
 var _assigned: Dictionary = {}
-## KUBBE GİRDABI (2026-10-15, talon_formation_math.gd DOME_SPIN_*): kubbenin üyelerinden bir Talon Silah Salvosu'ndaysa (E) halkadaki
-## HERKESİN silahı halkayla döner, dışa bakar ve baktığı yöne ateş eder (yarı avantaj + -%40 hasar). Her istemci açıyı KENDİSİ ilerletir
-## (Talon'un uzak dizilimi gibi, ağdan açı gitmez - faz istemciler arasında biraz kayabilir, hasarı herkesin KENDİ silahı verir).
-## kubbe sahibinin instance id'si -> dönüş açısı
 var _spin_angle: Dictionary = {}
-## Bu karede halka konumu almış üyeler (kubbeden çıkınca/engellenince temizlenir)
 var _rimmed: Array = []
 
 
@@ -58,37 +24,28 @@ static func _slot_angle(index: int, count: int, angle_offset: float) -> float:
 	return -PI * 0.5 + TAU * float(index) / float(maxi(count, 1)) + angle_offset
 
 
-## Taç dairesinin yarıçapı (`count` silah, eşit aralık).
 static func crown_radius(count: int) -> float:
 	return maxf(CROWN_MIN_RADIUS, float(count) * CROWN_SPACING / TAU)
 
 
-## Taç dairesinin merkezi (dünya): kubbe tepesinin (center.y - radius) üstünde, alt noktası CROWN_GAP yukarıda.
 static func crown_center(center: Vector2, radius: float, count: int) -> Vector2:
 	return center + Vector2(0.0, -(radius + CROWN_GAP + crown_radius(count)))
 
 
-## Silahın GÖRÜNÜR konumu. 2026-10-19 (kullanıcı: "şovalye adamın R sine giren müttefiklerin silahları eskisi gibi kalkanın kenarlarında görünsün
-## üstünde görünmek yerine"): taçtan (crown_*, madde 218) eski KENAR halkasına dönüldü = aim_point (zemin elipsi + RIM_GAP, RIM_LIFT yukarıda;
-## tepeden saat yönünde eşit açılı). Arka yarıdaki silah kubbenin arkasında çizilir (rim_in_front). crown_* yardımcıları geri dönmek için duruyor.
-## radius = kubbe yarıçapı (paladin_zone_radius). angle_offset: kubbe girdabında halkanın dönüş açısı.
 static func rim_point(center: Vector2, radius: float, index: int, count: int, angle_offset: float = 0.0) -> Vector2:
 	return aim_point(center, radius, index, count, angle_offset)
 
 
-## Halka noktası kubbenin ÖN yarısında mı (merkezin güneyi): önde = ön kabuğun üstünde (z 21), arkada = kabuğun altında (z 19).
 static func rim_in_front(center: Vector2, pos: Vector2) -> bool:
 	return pos.y >= center.y - RIM_LIFT
 
 
-## Silahın HEDEF ARAMA merkezi (bkz. dosya başı): eski kenar halkasındaki `index`. nokta - elipsin yarıçapları + RIM_GAP, RIM_LIFT yukarıda.
 static func aim_point(center: Vector2, radius: float, index: int, count: int, angle_offset: float = 0.0) -> Vector2:
 	var a: float = _slot_angle(index, count, angle_offset)
 	var r: Vector2 = PaladinDome.radii(radius) + Vector2(RIM_GAP, RIM_GAP)
 	return center + Vector2(cos(a) * r.x, sin(a) * r.y - RIM_LIFT)
 
 
-## Halka noktasının elipsten DIŞA bakan açısı (girdapta silah bu yöne bakıp ateş eder): elips normali (ry cos a, rx sin a).
 static func rim_outward_angle(radius: float, index: int, count: int, angle_offset: float = 0.0) -> float:
 	var a: float = _slot_angle(index, count, angle_offset)
 	var r: Vector2 = PaladinDome.radii(radius) + Vector2(RIM_GAP, RIM_GAP)
@@ -141,7 +98,6 @@ func _physics_process(delta: float) -> void:
 					aims.append(aim_point(dome["center"], dome["radius"], idx, total, offset))
 					angles.append(rim_outward_angle(dome["radius"], idx, total, offset) if not spin.is_empty() else null)
 					idx += 1
-				## -%40 hasar cezası sadece girdabı döndüren Talon'un KENDİ silahlarına; halkadaki diğer oyuncularınkine işlemez.
 				var member_spin: Dictionary = spin
 				if not spin.is_empty() and m["node"] != spinner:
 					member_spin = spin.duplicate()
@@ -151,13 +107,11 @@ func _physics_process(delta: float) -> void:
 	for oid in _spin_angle.keys():
 		if not spinning_ids.has(oid):
 			_spin_angle.erase(oid)
-	## Yerel Talon'a: halkayı o mu döndürüyor (player.gd talon_dome_spin - kendi çemberini kurmaz, avantajlar yarı).
 	var local := tree.get_first_node_in_group("player")
 	if local != null and is_instance_valid(local) and "talon_dome_spin" in local:
 		var spinning_here: bool = local_spinner == local
 		if bool(local.get("talon_dome_spin")) != spinning_here and bool(local.call("is_talon_salvo")):
 			local.set("talon_dome_spin", spinning_here)
-	## Bu karede halkada olmayan eski üyeler eski yerlerine döner.
 	for n in _rimmed:
 		if is_instance_valid(n) and not new_rimmed.has(n):
 			_apply({"node": n, "remote": not n.is_in_group("player"), "weapons": []}, null)
@@ -178,8 +132,6 @@ func _find_domes(tree: SceneTree) -> Array:
 	return out
 
 
-## Halkaya silah yollayabilecek oyuncular: canlı, silahı olan, başka bir sistemin (Talon formasyonu, Vampir çekilmesi) silah
-## konumunu yönetmediği oyuncular. "weapons" = silah node'ları (yerel) / ikon node'ları (kukla), sırayla.
 func _find_members(tree: SceneTree) -> Array:
 	var out: Array = []
 	var local := tree.get_first_node_in_group("player") as Node2D
@@ -199,13 +151,12 @@ func _find_members(tree: SceneTree) -> Array:
 			continue
 		var icons: Array = []
 		for ic in rp.get("_weapon_icons"):
-			icons.append(ic) ## geçersiz olsa da yerini korur: konumlar ikon sırasıyla eşleşir (remote_player.gd _update_dome_rim)
+			icons.append(ic)
 		if not icons.is_empty():
 			out.append({"node": rp, "pid": int(rp.get("peer_id")), "remote": true, "weapons": icons})
 	return out
 
 
-## Her üyeyi kubbelerden birine atar (öncelik: önceki kubbesi hâlâ çıkış eşiği içindeyse o; yoksa girme eşiği içindeki en yakını).
 func _assign_members(domes: Array, members: Array) -> void:
 	var seen: Dictionary = {}
 	for m: Dictionary in members:
@@ -237,8 +188,6 @@ func _assign_members(domes: Array, members: Array) -> void:
 			_assigned.erase(k)
 
 
-## angles/spin: kubbe girdabında ikon başına dışa bakış açısı + {"fire_mult", "penalty"} (boşsa girdap yok). aims: ikon başına hedef arama merkezi.
-## fronts: ikon başına halka noktası kubbenin ön yarısında mı (rim_in_front - çizim katmanı).
 func _apply(member: Dictionary, positions: Variant, angles: Array = [], spin: Dictionary = {}, aims: Array = [], fronts: Array = []) -> void:
 	var node: Node = member["node"]
 	if not is_instance_valid(node):
@@ -249,7 +198,6 @@ func _apply(member: Dictionary, positions: Variant, angles: Array = [], spin: Di
 		return
 	var ws: Array = member["weapons"]
 	if positions == null:
-		## Temizlik: hâlâ geçerli TÜM yerel silahlar (kubbeden çıkarken listede olmayanlar da dahil).
 		for w in node.get("owned_weapon_nodes"):
 			if is_instance_valid(w) and w.has_method("set_rim_target"):
 				w.set_rim_target(null)

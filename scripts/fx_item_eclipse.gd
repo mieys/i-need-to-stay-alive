@@ -1,25 +1,18 @@
 extends "res://scripts/item_trigger_fx_base.gd"
 
-## GÜNDÜZ VE GECE (zaman_kiran) tetiklenince - "Tutulma" (madde 742, prototip A): güneş + ay göğüsten dolanıp can çubuğunun
-## üstünde tutulma olur (1 sn ölümsüzlük boyunca taç ışınlarıyla durur), 0,45 sn'de yerde gece dalgası görüş alanına yayılır.
-## Dalganın değdiği DONMUŞ yaratığın buz kütlesi gizlenir, yerine başında hilal + ayağında gece halkası (donma bitene kadar, en çok
-## 5 sn). Donmanın kendisi player.gd _item_freeze_vision_enemies (host yetkili); burası salt görsel - her istemci kendi kopyasında
-## yaratığın is_frozen'ına bakar (istemcide donma host'tan biraz geç gelir, işaret o an çıkar).
 
 const WAVE_T0 := 0.45
 const WAVE_DUR := 1.0
 const WAVE_R := 340.0
 const ECLIPSE_END := 1.55
-const MARK_TIME := 5.0 ## = player.gd ITEM_ZAMAN_FREEZE
+const MARK_TIME := 5.0
 const VisionFogScript: GDScript = preload("res://scripts/vision_fog.gd")
 
-var _mobs: Array = [] ## {n, arrive}
+var _mobs: Array = []
 
 
 func _setup() -> void:
 	_life = MARK_TIME + 0.15
-	## tek seferlik tarama (her karede "enemies" taraması yok); player.gd _item_freeze_vision_enemies ile AYNI görüş elipsi -
-	## elips dışında başka kaynakla donmuş yaratığın buzuna dokunulmaz.
 	var vr: float = VisionFogScript.current_radius(get_tree())
 	if vr <= 0.0:
 		vr = 520.0
@@ -34,9 +27,6 @@ func _setup() -> void:
 		_mobs.append({"n": e, "arrive": WAVE_T0 + k * WAVE_DUR})
 
 
-## ÇÖKME DÜZELTMESİ (2026-12-02): donmuş yaratık öldüğünde (queue_free) _mobs'taki düğüm serbest kalır. RELEASE'de serbest kalmış nesneye
-## `as Node2D` cast'i / tipli yerele atama doğrudan motora gider ve ÇÖKER (editörde yalnız hata). Dört oyuncunun dump'ı aynı yerde
-## (`_marks` -> `m["n"] as Node2D`) düştü. Kural: kayıtlı nesne ÖNCE tipsiz (Variant) alınır, `is_instance_valid` geçince cast edilir.
 func _step(_delta: float) -> void:
 	for m in _mobs:
 		var n: Variant = m["n"]
@@ -44,11 +34,10 @@ func _step(_delta: float) -> void:
 			continue
 		var fx: Variant = n.get("_freeze_status_fx")
 		if fx is CanvasItem and is_instance_valid(fx):
-			(fx as CanvasItem).visible = not (n.get("is_frozen") == true) ## buz kütlesi yerine zaman durması işareti
+			(fx as CanvasItem).visible = not (n.get("is_frozen") == true)
 
 
 func _exit_tree() -> void:
-	## başka bir kaynak (buz silahı...) aynı yaratığı hâlâ donduruyorsa buzu geri göster
 	for m in _mobs:
 		var n: Variant = m["n"]
 		if is_instance_valid(n):
@@ -107,7 +96,6 @@ func _eclipse_pos() -> Vector2:
 	return _o + OVER + Vector2(0, -2)
 
 
-## Güneş [0] ve ay [1]: göğüsten tutulma noktasına daralan sarmal.
 func _orbit(tt: float) -> Array:
 	var k: float = _eout(tt / 0.44)
 	var c: Vector2 = (_o + CHEST).lerp(_eclipse_pos(), k)
@@ -116,7 +104,6 @@ func _orbit(tt: float) -> Array:
 	return [c + Vector2(cos(ang), sin(ang) * 0.45) * rad, c + Vector2(cos(ang + PI), sin(ang + PI) * 0.45) * rad]
 
 
-## Hilal: disk - kaydırılmış disk.
 func _moon(center: Vector2, r: float, tone: int) -> void:
 	_disc(center, r, tone, false)
 	var cut: Vector2 = center / PX + Vector2(r * 0.55, -r * 0.35)
@@ -127,7 +114,7 @@ func _moon(center: Vector2, r: float, tone: int) -> void:
 
 func _marks(L: int, ci: CanvasItem) -> void:
 	for m in _mobs:
-		var nv: Variant = m["n"] ## serbest kalmış olabilir: cast ETMEDEN önce denetle (üstteki çökme notu)
+		var nv: Variant = m["n"]
 		if not is_instance_valid(nv) or nv.get("is_frozen") != true:
 			continue
 		var n: Node2D = nv as Node2D

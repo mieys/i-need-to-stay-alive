@@ -1,9 +1,5 @@
 extends "res://scripts/enchant_behavior.gd"
 
-## Matryoshka Fireworks (Fişek) - bkz. EnchantDefs "matryoshka". Fişek patlayınca etrafa küçük fişekler (enchant_area
-## "mini_fw": yay çizerek uçar, patlar - mini_fw / mini_pop sayfaları); hasarları fişeğin isabet hasarının oranı. Final:
-## her küçük fişek bir kez daha 2 mikro fişeğe bölünür (alan kendisi doğurur ve yayınlar).
-
 
 func on_explode(proj: Node2D, pos: Vector2) -> void:
 	if not can_act():

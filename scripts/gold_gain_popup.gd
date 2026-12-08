@@ -1,34 +1,25 @@
 extends Label
 
-## ALTIN KAZANCI YAZISI (kullanıcı isteği 2026-11-06: "karakter altın toplayınca üstünde +altın görünmesin... artı altın miktarı, altın miktarını
-## gösteren mini çerçevenin yanında görünsün"): HUD altın çerçevesinin (GoldIndicator) YANINDA kısa süre "+N" çıkar, sonra söner.
-##
-## Kaynağa bakmaz: sayaçta gördüğün değer (GoldRewardFx.display_gold) ARTTIĞINDA yazar - yerden toplama, yaratık altını, maden, sandık/görev
-## ödülü (paralar panele varırken sayaçla birlikte), arkadaş hediyesi hep aynı yerde görünür. Harcama (düşüş) yazı çıkarmaz.
-## Peş peşe kazançlar MERGE_WINDOW içinde TEK yazıda toplanır ("+3" sonra "+2" -> "+5"), yeni kazanç gelince süre baştan başlar.
-## PROCESS_MODE_ALWAYS: sandık ekranı gibi duraklatılmış anlarda da sayaçla birlikte çalışır.
-## Çerçeve ekranın solundaysa yazı sağında, sağındaysa solunda durur (telefonda altın sağ üst şeritte). Çerçeve gizliyse yazı da gizli.
 
 const GoldRewardFx := preload("res://scripts/gold_reward_fx.gd")
 
-const MERGE_WINDOW := 0.8 ## önceki kazançtan bu kadar sn içinde gelen kazanç aynı yazıya eklenir
-const HOLD := 1.1 ## tam görünür kalma süresi (son kazançtan itibaren)
-const FADE := 0.45 ## sönme süresi
-const GAP := 8.0 ## çerçeve ile yazı arası (px)
-const TEXT_COLOR := Color(1.0, 0.85, 0.25) ## eski dünya "+N" yazısıyla aynı altın sarısı
+const MERGE_WINDOW := 0.8
+const HOLD := 1.1
+const FADE := 0.45
+const GAP := 8.0
+const TEXT_COLOR := Color(1.0, 0.85, 0.25)
 const OUTLINE_COLOR := Color(0, 0, 0, 1)
 const OUTLINE_SIZE := 3
 
-## Yanında duracağı çerçeve (HUD GoldIndicator). Atanmazsa yazı çıkmaz.
 var anchor: Control = null
 
 var _prev: int = -1
-var _prev_silent: int = -1 ## GameManager.passive_gold_total'ın son görülen değeri (sessiz pasif gelir yazı çıkarmaz, 2026-11-14)
-var _silent_debt: int = 0 ## sayaçta henüz görülmemiş sessiz altın (bkz. note_value)
+var _prev_silent: int = -1
+var _silent_debt: int = 0
 var _silent_age: float = 0.0
-const SILENT_DEBT_TTL := 0.5 ## borç bu kadar sn içinde sayaçta görünmezse silinir (gerçek bir kazancı yutmasın)
+const SILENT_DEBT_TTL := 0.5
 var _sum: int = 0
-var _age: float = 99.0 ## son kazançtan beri geçen süre
+var _age: float = 99.0
 
 
 func _init() -> void:
@@ -43,8 +34,6 @@ func _init() -> void:
 	visible = false
 
 
-## Kazancı kaydet (düşüş yoksayılır). Test edilebilsin diye _process'ten ayrı.
-## silent: o ana kadar SESSİZ kazanılan toplam (GameManager.passive_gold_total) - artışı kazançtan düşülür, pasif gelir "+1" yazmaz.
 func note_value(value: int, silent: int = 0) -> void:
 	if _prev < 0 or _prev_silent < 0:
 		_prev = value
@@ -57,8 +46,6 @@ func note_value(value: int, silent: int = 0) -> void:
 		_silent_age = 0.0
 	var d: int = value - _prev
 	_prev = value
-	## Sayaç (GoldRewardFx) bu düğümden önce ya da sonra işlenebilir: sessiz artış aynı karede ya da birkaç kare sonra görünür -
-	## borç olarak tutulup ilk ARTIŞTAN düşülür (harcama borca dokunmaz).
 	if d > 0 and _silent_debt > 0:
 		var eat: int = mini(d, _silent_debt)
 		d -= eat
@@ -71,7 +58,6 @@ func note_value(value: int, silent: int = 0) -> void:
 	reset_size()
 
 
-## 0..1 görünürlük (HOLD boyunca 1, sonra yumuşak söner).
 static func alpha_at(age: float) -> float:
 	if age < HOLD:
 		return 1.0
@@ -93,7 +79,7 @@ func _process(delta: float) -> void:
 			reset_size()
 	if not show_now:
 		return
-	self_modulate.a = a ## modulate'e dokunulmaz: arayüz opaklık ayarı o kanalı kullanır
+	self_modulate.a = a
 	_place_beside_anchor()
 
 

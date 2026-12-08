@@ -1,13 +1,10 @@
 extends "res://scripts/item_trigger_fx_base.gd"
 
-## ÖLÜM EŞİĞİ (olum_esigi) tetiklenince - "Boynuz Kemeri" (madde 742, prototip B): yerde mor eşik halkası kapanır, iki yandan hayalet
-## boynuzlar büyüyüp can çubuğunun üstünde birleşir, arası mavi kalkan ışığıyla dolar (kalkan yenilendi), sonra dolgu karaktere
-## çekilirken boynuzlar parça parça kırılıp düşer. Tamamen zamana bağlı (uzak kopya aynısını oynar).
 
-const TINES: Array = [[0.4, 7.0, -4.0], [0.66, 6.0, -6.0], [0.86, 3.5, -4.0]] ## [boynuz üstündeki yer u, dışa x, yukarı y]
+const TINES: Array = [[0.4, 7.0, -4.0], [0.66, 6.0, -6.0], [0.86, 3.5, -4.0]]
 
 var _rng := RandomNumberGenerator.new()
-var _chips: Array = [] ## kırılan parçalar (karaktere göre): {a, b, v, r}
+var _chips: Array = []
 
 
 func _setup() -> void:
@@ -33,7 +30,6 @@ func _render(L: int, ci: CanvasItem) -> void:
 		_ring(ci, _o + FEET, r - 2.0, PLUM[2], a * 0.7, 0.38, 1)
 		return
 	var grow: float = _eout(_k(t, 0.08, 0.38))
-	## kalkan ışığı dolgusu (iki boynuz arası); ortası daha saydam
 	var kf: float = _k(t, 0.38, 0.9)
 	if t >= 0.38 and kf < 1.0:
 		var pts := PackedVector2Array()
@@ -48,7 +44,6 @@ func _render(L: int, ci: CanvasItem) -> void:
 		_flush_glow(ci, BLUE, fa, 0.6, 0.4)
 		if t < 0.56:
 			_spark(ci, _beam(1.0, 1.0), lerpf(8.0, 2.0, _k(t, 0.38, 0.56)), BLUE[5], BLUE[3], 1.0)
-	## boynuzlar: büyür, 0,52'de kırılır
 	if t < 0.52:
 		for side in [-1.0, 1.0]:
 			var n: int = 14

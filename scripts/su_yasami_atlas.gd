@@ -1,13 +1,10 @@
 extends RefCounted
 
-## ÜRETİLDİ: tools/gen_su_yasami.py (elle düzenleme - üreteci değiştirip yeniden koş). Kullanan: scripts/su_yasami.gd.
 
 const BALIK_TEX := "res://assets/decor/su_yasami/baliklar.png"
-## Balık sayfası: satır = tür, sütun 0-3 sola yüzme, 4-7 sağa yüzme (kuyruk sallanması).
 const BALIK_HUCRE := Vector2i(19, 15)
 const BALIK_TUR := 6
 const TABAN_TEX := "res://assets/decor/su_yasami/deniz_tabani.png"
-## [x, y, w, h, kare_sayısı, bölge (0 kıyı sığlığı / 1 her yer / 2 açık su), ağırlık]; kareler yan yana (x + i * w), 150 ms.
 const PARCALAR := [
 	[0, 0, 56, 55, 1, 2, 0.50],
 	[57, 0, 42, 44, 1, 2, 1.00],

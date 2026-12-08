@@ -58,7 +58,8 @@ func _run() -> void:
 	var hiz: float = maxf(1.0, float(OS.get_environment("CAP_HIZ")))
 	Engine.time_scale = hiz
 	var sure: float = maxf(10.0, float(OS.get_environment("CAP_SURE")))
-	var play: Rect2i = preload("res://scripts/map_profiles.gd").get_profile("dort_kose")["oyun_alani"]
+	var harita_id: String = OS.get_environment("HARITA") if OS.get_environment("HARITA") != "" else "dort_kose" ## col_ada_tur.ps1 da koşar
+	var play: Rect2i = preload("res://scripts/map_profiles.gd").get_profile(harita_id)["oyun_alani"]
 	var su: TileMapLayer = main.get_node("Harita/Su/Su") as TileMapLayer
 	var orman: TileMapLayer = main.get_node("Harita/Orman parçaları/Orman parçaları") as TileMapLayer
 	var spawner: Node = main.get_node("EnemySpawner")

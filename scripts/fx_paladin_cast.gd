@@ -1,9 +1,6 @@
 extends Node2D
 class_name PaladinCastFx
 
-## Şovalye ulti kast (altın haç + mavi kalkan). Madde 215: kare kare `_draw` + parçacık benzetimi SPRITE SAYFASINA pişirildi (assets/fx/baked/paladin_cast_*,
-## `tools/fx_bake.ps1`; özgün kod `tools/fx_bake_src/fx_paladin_cast.gd` - görünümü değiştirirsen oradan yeniden pişir).
-## Tek AnimatedSprite2D oynar, kare başı GDScript/çizim yok. Çok oyunculu: sahne aynı, ek RPC yok.
 
 const BakedFx := preload("res://scripts/baked_fx.gd")
 const FRAMES := preload("res://assets/fx/baked/paladin_cast_frames.tres")

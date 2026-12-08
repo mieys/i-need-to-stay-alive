@@ -1,17 +1,5 @@
 extends Node2D
 
-## Minik Cadı büyüsü AKTİFKEN karakterin görünüşü (kullanıcı 2026-11-09: "yetenek aktifken karakterde hiçbir şey değişmiyor gibi
-## görünüyor, bufflandığı ve güçlendiği belli olmalı", madde 523). Gövdeye (yerel Player ya da uzak kukla) eklenen TEK düğüm "SlimeBuffFx";
-## fx_slime_spell.gd büyü küresi göğse varınca start_on() ile kurar / yeniler - iki ekranda da aynı yerden (ek RPC yok):
-##  - Varış: karakterin dolu pembe silüeti büyüyerek söner (güç dalgası) + bir demet yükselen ok.
-##  - Süre boyunca: karakterin O ANKİ karesinin kopyası + shaders/slime_buff_outline.gdshader -> pembe dış hat + soluk ikinci halka,
-##    kayan krem parıltı bandı, hafif nabız; gövdenin yanlarından yükselen pembe oklar + yıldızlar (statlar arttı); ayakta PULSE_INTERVAL'de
-##    bir genişleyen pembe elips (karakterin ALTINDA, z -1 çocuk).
-##  - Son END_BLINK sn dış hat yanıp söner, ok çıkmaz (bitiş okunur); bitince FADE_TIME'da söner.
-## Süre: sahibin ekranında player.gd slime_buff_active() / _slime_buff_timer (buff bitince, yere düşünce düğüm söner); kuklada kendi sayacı.
-## Saydamlık: karakterin self_modulate alfası (çalı / Hayalet örtüsü) her karede kopyalanır - çalıda saklanan oyuncunun yeri dış hattan
-## okunmasın. Görünmezlik kök modulate'te: çocuk olduğu için kendiliğinden miras.
-## Pikseller karakterin sanat pikseli ızgarasında (u = |anim.scale.x|, buffın +%15 boyu dahil).
 
 const OUTLINE_SHADER: Shader = preload("res://shaders/slime_buff_outline.gdshader")
 const NODE_NAME := "SlimeBuffFx"
@@ -19,25 +7,23 @@ const END_BLINK := 1.0
 const BLINK_HZ := 8.0
 const FADE_TIME := 0.2
 const SURGE_TIME := 0.45
-const SURGE_GROW := 0.4 ## silüet bu kadar büyüyerek söner
+const SURGE_GROW := 0.4
 const SURGE_ALPHA := 0.85
-const BURST_MOTES := 6 ## varışta aynı anda çıkan ok/yıldız
+const BURST_MOTES := 6
 const MOTE_INTERVAL := 0.17
 const MOTE_LIFE := 0.85
-const MOTE_RISE := 18.0 ## sanat pikseli
+const MOTE_RISE := 18.0
 const PULSE_INTERVAL := 1.3
 const PULSE_TIME := 0.6
 const PULSE_R0 := 7.0
 const PULSE_R1 := 18.0
 const FEET_ART_Y := 40.0
 const FRAME_HALF := 24.0
-## Kare merkezinden gövde merkezine (karakter pikseli; assasin_passive_fx.gd ile aynı): ayak satırı 40, baş ~2.
 const BODY_CENTER := Vector2(0.0, -3.0)
 const C_CREAM := Color(1.0, 0.957, 0.98)
 const C_PINK := Color(1.0, 0.44, 0.73)
 const C_PINK_L := Color(1.0, 0.67, 0.85)
 const C_DEEP := Color(0.8, 0.2, 0.56)
-## Yükselen ok (5x5): c krem, p pembe, d koyu pembe kenar.
 const ARROW := ["..c..", ".pcp.", "ppcpp", ".dpd.", ".dpd."]
 const STAR := ["..p..", ".pcp.", "..p.."]
 
@@ -54,15 +40,14 @@ var _outline: Sprite2D = null
 var _surge: Sprite2D = null
 var _ground: Ground = null
 var _time_left: float = 0.0
-var _t: float = 0.0 ## kurulduğundan beri
-var _surge_t: float = -1.0 ## >= 0: güç dalgası oynuyor
+var _t: float = 0.0
+var _surge_t: float = -1.0
 var _mote_timer: float = 0.0
-var _motes: Array[Dictionary] = [] ## {x, y0 (gövde merkezine göre sanat pikseli), age, kind (0 ok, 1 yıldız)}
+var _motes: Array[Dictionary] = []
 var _ending: bool = false
 var _fade: float = 1.0
 
 
-## Gövdenin buff süresi kadar kurar / yeniler (varış anı: güç dalgası + ok demeti).
 func refresh(duration: float) -> void:
 	_time_left = duration
 	_ending = false
@@ -83,12 +68,11 @@ func is_ending() -> bool:
 	return _ending
 
 
-## Buff bitti (player.gd _end_slime_buff) ya da sahip düştü: kısa sönme, sonra silinir.
 func finish() -> void:
 	if _ending:
 		return
 	_ending = true
-	name = NODE_NAME + "End" ## aynı karede yeni büyü gelirse yeni düğüm asıl adı alabilsin
+	name = NODE_NAME + "End"
 
 
 func outline_texture() -> Texture2D:
@@ -118,7 +102,7 @@ func _ensure_parts() -> void:
 	if _ground == null:
 		_ground = Ground.new()
 		_ground.fx = self
-		_ground.z_index = -1 ## karakterin altında (bu düğüm z 0, göreli)
+		_ground.z_index = -1
 		_ground.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 		add_child(_ground)
 	_sync_copies()
@@ -151,7 +135,6 @@ func _feet() -> Vector2:
 	return _sprite.position + (_sprite.offset + Vector2(0.0, FEET_ART_Y - FRAME_HALF)) * _sprite.scale
 
 
-## Karakterin sanat pikseli ızgarasının başlangıcı (yerel): noktalar buna göre yuvarlanır, karakterin pikselleriyle aynı hizada.
 func _grid_origin() -> Vector2:
 	if _sprite == null:
 		return Vector2.ZERO
@@ -164,7 +147,7 @@ func _process(delta: float) -> void:
 	var body: Node = get_parent()
 	if body == null or body.get("is_dead") == true or body.get("is_downed") == true:
 		finish()
-	elif body.has_method("slime_buff_active"): ## sahibin ekranı: süre buffın kendisinden
+	elif body.has_method("slime_buff_active"):
 		if not body.slime_buff_active():
 			finish()
 		else:
@@ -181,7 +164,6 @@ func _process(delta: float) -> void:
 	if _sprite == null or not is_instance_valid(_sprite):
 		_ensure_parts()
 	_sync_copies()
-	## görünürlük: karakterin kendi alfası (çalı / Hayalet örtüsü) x sönme
 	var body_a: float = _sprite.self_modulate.a if _sprite != null else 1.0
 	visible = _sprite != null and _sprite.visible and body_a > 0.01
 	self_modulate.a = 1.0
@@ -218,7 +200,6 @@ func _sync_copies() -> void:
 		_outline.offset = s.offset
 
 
-## Güç dalgası: silüet gövde merkezinin çevresinde büyüyerek söner (kopya ölçeği büyür, gövde merkezi sabit kalır).
 func _step_surge(delta: float) -> void:
 	if _surge == null:
 		return
@@ -234,7 +215,7 @@ func _step_surge(delta: float) -> void:
 	var grow: float = 1.0 + SURGE_GROW * (1.0 - (1.0 - k) * (1.0 - k))
 	_surge.visible = true
 	_surge.position = _body_center()
-	_surge.offset = -BODY_CENTER ## gövde merkezi kopyanın orijininde: büyürken yerinde kalır
+	_surge.offset = -BODY_CENTER
 	_surge.scale = _sprite.scale * grow
 	_surge.modulate = Color(1.0, 1.0, 1.0, SURGE_ALPHA * (1.0 - k))
 
@@ -257,7 +238,6 @@ func _step_motes(delta: float) -> void:
 		_spawn_mote(side * randf_range(7.0, 13.0), randf_range(0.0, 14.0), randf() < 0.35)
 
 
-## Sanat pikseli (yerel p) karakterin ızgarasına yuvarlanmış dolu kare.
 func _px(canvas: CanvasItem, p: Vector2, col: Color, u: float, g0: Vector2) -> void:
 	canvas.draw_rect(Rect2(g0 + ((p - g0) / u).floor() * u, Vector2(u, u)), col)
 
@@ -289,7 +269,6 @@ func _draw() -> void:
 				_px(self, base + (Vector2(col, row) - half) * u, colr, u, g0)
 
 
-## Ayakta genişleyen pembe elips (Ground çocuğu çağırır - karakterin altında).
 func draw_ground(canvas: CanvasItem) -> void:
 	if _sprite == null:
 		return

@@ -78,8 +78,14 @@ func _run() -> void:
 	_t0 = Time.get_ticks_msec()
 	var did: Dictionary = {}
 	while true:
-		paused = false
 		var el: float = float(Time.get_ticks_msec() - _t0) / 1000.0
+		## Teslim geçerken dünya DURMUŞ olabilir (herkes kart/sandık ekranında = ruh hâli duraklaması, main.gd _apply_limbo_pause):
+		## 9.3 sn'den sonra ağaç durdurulur ve bir daha zorla açılmaz - oyun bitti düğmeleri yine de çalışmalı (kullanıcı 2026-12-06).
+		if el > 9.3 and not did.has("dur"):
+			did["dur"] = true
+			paused = true
+		if not did.has("dur"):
+			paused = false
 		if el >= 13.0:
 			break
 		if spawner:
@@ -135,6 +141,53 @@ func _run() -> void:
 	_checks["3_teslim"] = bool(_gm.get("run_surrendered"))
 	_checks["3_baslik"] = title.text if title else "(yok)"
 	_checks["3_panel_gorunur"] = _panel_box() != null and _panel_box().visible
+	## Oyun bitti düğmeleri gerçekten tıklanabilir mi (kullanıcı 2026-12-06: "teslimden sonra hiçbir şeye basılmıyor"):
+	## ağaç durmuş mu + düğmenin ortasına fare götürülünce altta hangi Control yakalıyor.
+	for _i in 30:
+		await process_frame
+	_checks["4_agac_durdu"] = paused
+	var menu_btn: Button = current_scene.find_child("BackToMenuButton", true, false) as Button
+	_checks["4_menu_dugme_var"] = menu_btn != null
+	if menu_btn:
+		_checks["4_menu_can_process"] = menu_btn.can_process()
+		var got: Array = [false]
+		menu_btn.button_down.connect(func() -> void: got[0] = true) ## pressed değil: sahne değişmesin
+		var p: Vector2 = menu_btn.get_global_transform_with_canvas() * (menu_btn.size * 0.5)
+		var mm := InputEventMouseMotion.new()
+		mm.position = p
+		mm.global_position = p
+		root.push_input(mm, true)
+		await process_frame
+		var mb := InputEventMouseButton.new()
+		mb.button_index = MOUSE_BUTTON_LEFT
+		mb.pressed = true
+		mb.position = p
+		mb.global_position = p
+		root.push_input(mb, true)
+		await process_frame
+		var hov: Control = root.gui_get_hovered_control()
+		_checks["4_fare_altinda"] = str(hov.get_path()) if hov else "(yok)"
+		_checks["4_menu_tiklanir"] = bool(got[0])
+		_checks["4_tik_nokta"] = str(p)
+		## Kontrol: en üst katmanda yepyeni bir düğme aynı noktada tıklanıyor mu (gizli modda GUI girdisi çalışıyor mu)
+		var cl := CanvasLayer.new()
+		cl.layer = 127
+		cl.process_mode = Node.PROCESS_MODE_ALWAYS
+		var tb := Button.new()
+		tb.position = p - Vector2(20, 20)
+		tb.size = Vector2(40, 40)
+		cl.add_child(tb)
+		current_scene.add_child(cl)
+		var got2: Array = [false]
+		tb.button_down.connect(func() -> void: got2[0] = true)
+		await process_frame
+		root.push_input(mm, true)
+		await process_frame
+		var mb2 := mb.duplicate() as InputEventMouseButton
+		root.push_input(mb2, true)
+		await process_frame
+		_checks["4_kontrol_dugme_tiklanir"] = bool(got2[0])
+		cl.queue_free()
 	var out := FileAccess.open(_dir.path_join(_role + ".json"), FileAccess.WRITE)
 	out.store_string(JSON.stringify({"role": _role, "events": _events, "checks": _checks}))
 	out.close()

@@ -1,22 +1,8 @@
 extends RefCounted
 
-## ZEHİRLİ GONCA (madde 682, 2026-11-14) - Kara Bataklık Kademe 5 bossu. SADECE host / tek oyunculuda çalışır (enemy_abilities.gd her fizik karesinde
-## process()'i çağırır, "gonca" ailesi). Kullanıcı: "çiçek canavarının etrafa saçtığı tohumlar yeni yeni çiçek canavarlarına dönüşsün ve giderek
-## çoğalsın, her çoğalttıklarını öldürdüğümüzde canı ve kalkanı azalsın. bitkiler yaklaşınca saldırıp ısırsın ve zehirlesin. oldukça zor bir boss
-## olmalı". Sanatta yürüme yok: yerinden KIPIRDAMAZ (sahnede hız 0).
-##   - TOHUM SAÇMA ("spit" = başını soğana çekip tükürür): SEED_COUNT tohum havada kavis çizip etrafa düşer (yarısı oyuncuların yakınına), yerde
-##     SEED_SPROUT sn sonra FİLİZ'e dönüşür (gonca_filiz.gd: kıpırdamaz, yaklaşanı ısırıp zehirler, kendisi de tohum saçar -> giderek çoğalır).
-##     Düştüğü yerde oyuncu varsa SEED_DAMAGE + zehir ve tohum filizlenmez; yerdeki tohumun üstüne basan oyuncu onu EZER (gonca_seed.gd).
-##   - KAN BAĞI: her Filiz öldürüldüğünde boss azami canının VE azami kalkanının DRAIN_FRACTION'ı kadar kaybeder (gonca_filiz.gd on_owner_died ->
-##     drain_boss). Soğurma %92 (FIXED_BOSS_STATS): doğrudan vuruş zayıf, asıl yol yavruları kesmek. Yaşayan her Filiz bossa REGEN_PER_FILIZ can verir.
-##   - DİKEN HALKASI (saldırı klibi, pembe halka): yakına gelen oyunculara RING_DAMAGE alan hasarı + zehir (uyarı halkası, gonca_ring.gd).
-##   - KÖK GÖÇÜ: yakınında oyuncu varken bir Filiz'in yerine göçer (o Filiz bossun içine çekilir, ödülsüz) - kovalamaca.
-##   - FAZ 2 (can + kalkan yarının altında): daha çok tohum, tüm beklemeler x0,65, Filiz tavanı + FILIZ_CAP_P2_BONUS.
-## Isırık (normal saldırı) = C++ temas saldırısı (FIXED_BOSS_STATS "damage"), zehir handle_melee_hit'te ("gonca_bite", player.gd).
-## ÇOK OYUNCULU: karar/hasar/doğuş host'ta. İstemciler: animasyon ("boss_event" anim), göç (boss_event "blink"), tohum / halka / öz akışı (dünya efekti
-## yayını), Filizler (normal yaratık doğuş RPC'si), can/kalkan (yaratık senkronu).
 
 const AbilitiesScript := preload("res://scripts/enemy_abilities.gd")
+const IslandSafety := preload("res://scripts/island_safety.gd")
 
 const SEED_FIRST := 2.5
 const SEED_CD_MIN := 4.0
@@ -24,18 +10,18 @@ const SEED_CD_MAX := 5.2
 const SEED_COUNT := 4
 const SEED_COUNT_P2 := 6
 const SEED_PER_EXTRA_PLAYER := 1
-const SEED_WINDUP := 0.45 ## spit klibinin baş-içeri karesi (8 kare / 9 fps)
+const SEED_WINDUP := 0.45
 const SEED_GAP := 0.07
 const SEED_BUSY := 0.95
 const SEED_RANGE_MIN := 110.0
 const SEED_RANGE_MAX := 360.0
-const SEED_AT_PLAYER_CHANCE := 0.6 ## tohumların bu kadarı bir oyuncunun yakınına düşer
-const SEED_LEAD_MAX := 110.0 ## yürüyen oyuncuya nişan: gideceği yere (hız x uçuş süresi) atılır, en fazla bu kadar önde
+const SEED_AT_PLAYER_CHANCE := 0.6
+const SEED_LEAD_MAX := 110.0
 const SEED_NEAR_PLAYER_SPREAD := 70.0
 const SEED_FLIGHT := 0.85
-const SEED_SPROUT := 1.6 ## yere düştükten sonra filizlenme süresi (bu sürede ezilebilir)
+const SEED_SPROUT := 1.6
 const SEED_DAMAGE := 60.0
-const SEED_ARC := 70.0 ## kavis tepesi (px)
+const SEED_ARC := 70.0
 const MOUTH := Vector2(0.0, -46.0)
 
 const FILIZ_ID := "filiz1"
@@ -43,11 +29,11 @@ const FILIZ_MAX_ALIVE := 14
 const FILIZ_PER_EXTRA_PLAYER := 4
 const FILIZ_CAP_P2_BONUS := 6
 
-const DRAIN_FRACTION := 0.03 ## Filiz başına azami can VE azami kalkanın %3'ü
-const REGEN_PER_FILIZ := 0.0005 ## yaşayan Filiz başına saniyede azami canın %0,05'i (can; kalkan değil)
+const DRAIN_FRACTION := 0.03
+const REGEN_PER_FILIZ := 0.0005
 const COUNT_INTERVAL := 0.5
 
-const RING_RANGE := 150.0 ## bu mesafede oyuncu varsa
+const RING_RANGE := 150.0
 const RING_RADIUS := 140.0
 const RING_DAMAGE := 110.0
 const RING_FIRST := 3.0
@@ -55,12 +41,12 @@ const RING_CD := 4.5
 const RING_WINDUP := 0.5
 const RING_BUSY := 0.8
 
-const MIGRATE_FIRST := 28.0 ## 2026-11-14 kullanıcı: "çok hızlı kaçıyor" - eskiden 14 sn'de bir, ekran dışına bile ışınlanıyordu
+const MIGRATE_FIRST := 28.0
 const MIGRATE_CD_MIN := 24.0
 const MIGRATE_CD_MAX := 30.0
 const MIGRATE_NEAR := 220.0
-const MIGRATE_MAX_DIST := 300.0 ## yalnız bossa bu kadar yakındaki Filiz'e göçer (uzağa kaçış yok)
-const MIGRATE_MIN_DIST := 110.0 ## bundan yakın Filiz'e göçmek anlamsız
+const MIGRATE_MAX_DIST := 300.0
+const MIGRATE_MIN_DIST := 110.0
 const MIGRATE_SINK := 0.6
 const MIGRATE_RISE := 0.45
 
@@ -75,6 +61,7 @@ var _busy: float = 0.0
 var _queue: Array = []
 var _count_t: float = 0.0
 var _alive_filiz: int = 0
+var _root: Vector2 = Vector2.INF
 
 
 func setup(owner_enemy: Node2D) -> void:
@@ -83,6 +70,7 @@ func setup(owner_enemy: Node2D) -> void:
 
 func process(delta: float, player: Node2D, dist: float) -> void:
 	_run_queue(delta)
+	_root = keep_rooted(e, _root)
 	_count_t -= delta
 	if _count_t <= 0.0:
 		_count_t = COUNT_INTERVAL
@@ -106,7 +94,6 @@ func process(delta: float, player: Node2D, dist: float) -> void:
 		_begin_seeds()
 
 
-# ---------------------------------------------------------------------------------------------------- yardımcılar
 func _phase2() -> bool:
 	var total: float = float(e.get("max_health")) + float(e.get("item_shield_max"))
 	if total <= 0.0:
@@ -145,7 +132,7 @@ func _anim(anim_name: String, duration: float) -> void:
 
 func _lock(seconds: float) -> void:
 	e.set("ability_move_lock", maxf(float(e.get("ability_move_lock")), seconds))
-	e.set("_ranged_timer", maxf(float(e.get("_ranged_timer")), seconds)) ## ısırık animasyonun üstüne binmesin
+	e.set("_ranged_timer", maxf(float(e.get("_ranged_timer")), seconds))
 
 
 func _nearest_player_dist() -> float:
@@ -159,13 +146,11 @@ func _player_count() -> int:
 	return maxi(1, NetworkManager.game_player_count() if NetworkManager.is_multiplayer_active else 1)
 
 
-## Filiz tavanı (oyuncu sayısı + faz 2).
 func filiz_cap() -> int:
 	var cap: int = FILIZ_MAX_ALIVE + maxi(0, _player_count() - 1) * FILIZ_PER_EXTRA_PLAYER
 	return cap + (FILIZ_CAP_P2_BONUS if _phase2() else 0)
 
 
-## `boss`un yaşayan Filiz sayısı.
 static func filiz_count(boss: Node) -> int:
 	if boss == null or not is_instance_valid(boss) or not boss.is_inside_tree():
 		return 0
@@ -187,8 +172,6 @@ func _regen(delta: float) -> void:
 	e.emit_signal("health_changed", e.get("health"), mh)
 
 
-## KAN BAĞI: Filiz öldü (host, gonca_filiz.gd on_owner_died) -> bossun canından ve kalkanından azami değerlerinin `frac`ı düşer. Can 0'a inerse boss ölür.
-## Can/kalkan istemcilere normal yaratık senkronuyla gider.
 static func drain_boss(boss: Node, frac: float) -> void:
 	if boss == null or not is_instance_valid(boss) or boss.get("is_dead") == true or frac <= 0.0:
 		return
@@ -204,7 +187,6 @@ static func drain_boss(boss: Node, frac: float) -> void:
 		boss.call("die")
 
 
-## Bir tohum fırlat (boss ya da Filiz; host). `boss` her zaman Zehirli Gonca'nın kendisi (filizler ona bağlanır).
 static func throw_seed(boss: Node2D, from: Vector2, to: Vector2) -> void:
 	if boss == null or not is_instance_valid(boss) or not boss.is_inside_tree():
 		return
@@ -222,17 +204,25 @@ static func next_seed_id() -> int:
 	return _seed_seq
 
 
-## Duvar / orman içine düşmesin: engelliyse kaynağa doğru yaklaştırır.
 static func free_landing(from: Vector2, to: Vector2) -> Vector2:
 	var p: Vector2 = to
 	for i in 6:
-		if not GameManager.is_position_blocked_by_walls(p):
+		if not GameManager.is_position_blocked_by_walls(p) and IslandSafety.can_land(p):
 			return p
 		p = p.lerp(from, 0.3)
 	return from
 
 
-# ---------------------------------------------------------------------------------------------------- tohum saçma
+static func keep_rooted(plant: Node2D, last: Vector2) -> Vector2:
+	var pos: Vector2 = plant.global_position
+	if IslandSafety.can_land(pos):
+		return pos
+	var back: Vector2 = last if last.is_finite() else IslandSafety.nearest_landing(pos)
+	if back.is_finite():
+		plant.call("teleport_to", back)
+	return back
+
+
 func _begin_seeds() -> void:
 	_busy = SEED_BUSY
 	_seed_cd = randf_range(SEED_CD_MIN, SEED_CD_MAX) * haste()
@@ -250,7 +240,6 @@ func _begin_seeds() -> void:
 		_after(SEED_WINDUP + k * SEED_GAP, _throw.bind(to))
 
 
-## Oyuncunun kurulum + uçuş süresince gideceği yer (hız x süre, SEED_LEAD_MAX ile kırpılı): tohum eski konuma düşüp boşa gitmesin.
 func _lead(p: Node2D) -> Vector2:
 	var v: Variant = p.get("velocity")
 	if not (v is Vector2):
@@ -259,23 +248,20 @@ func _lead(p: Node2D) -> Vector2:
 
 
 func _throw(to: Vector2) -> void:
-	throw_seed(e, e.global_position + MOUTH, free_landing(e.global_position, to)) ## MOUTH dünya biriminde (boss boyu dahil)
+	throw_seed(e, e.global_position + MOUTH, free_landing(e.global_position, to))
 
 
-# ---------------------------------------------------------------------------------------------------- diken halkası
 func _begin_ring() -> void:
 	_busy = RING_BUSY
 	_ring_cd = RING_CD * haste()
 	_lock(RING_BUSY)
-	_anim("ring", 0.8) ## saldırı klibi (kollar kıvrılır, pembe halka)
+	_anim("ring", 0.8)
 	var data: Dictionary = {"radius": RING_RADIUS, "warn": RING_WINDUP}
 	var mult: float = float(e.get_meta("boss_damage_mult", 1.0))
 	AbilitiesScript.spawn_world_fx(e.get_tree(), "gonca_ring", e.global_position, data, true, e, RING_DAMAGE * mult)
 	AbilitiesScript._broadcast_world_fx("gonca_ring", e.global_position, data)
 
 
-# ---------------------------------------------------------------------------------------------------- kök göçü
-## Bossa MIGRATE_MIN..MAX_DIST yakınındaki, oyunculara en uzak Filiz'in yerine göçer; o Filiz ödülsüz kaybolur (bossun içine çekilir - kan bağı kesintisi YOK).
 func _begin_migrate() -> bool:
 	var best: Node2D = null
 	var best_d: float = -1.0
@@ -295,10 +281,10 @@ func _begin_migrate() -> bool:
 	if best == null:
 		return false
 	_migrate_cd = randf_range(MIGRATE_CD_MIN, MIGRATE_CD_MAX) * haste()
-	_seed_cd = minf(_seed_cd, 0.8) ## yerleşir yerleşmez tohum yağdırır
+	_seed_cd = minf(_seed_cd, 0.8)
 	_busy = MIGRATE_SINK + MIGRATE_RISE
 	_lock(_busy)
-	_anim("spit", MIGRATE_SINK) ## baş soğana çekilir: toprağa gömülüyor
+	_anim("spit", MIGRATE_SINK)
 	_after(MIGRATE_SINK, _migrate_to.bind(weakref(best)))
 	return true
 
@@ -309,7 +295,7 @@ func _migrate_to(target_ref: WeakRef) -> void:
 		_busy = 0.0
 		return
 	var to: Vector2 = f.global_position
-	f.set_meta("gonca_absorbed", true) ## kan bağı kesintisi yapmaz (gonca_filiz.gd)
+	f.set_meta("gonca_absorbed", true)
 	f.call("emit_ability_vfx", "boss_event", {"k": "dismiss"})
 	e.call("emit_ability_vfx", "boss_event", {"k": "blink", "to": to})
 	_anim("grow", MIGRATE_RISE)

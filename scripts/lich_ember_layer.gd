@@ -1,12 +1,8 @@
 extends Node2D
 
-## Lich "Ruh Alevi"nin arkasında yükselip sönen kor pikselleri (madde 280). TÜM lich mermileri için TEK düğüm + tek _draw (mermi başına
-## parçacık düğümü yok); enemy_projectile.gd mevcut sahneye bir kez ekler ve `add` ile besler. Sisin içindeki (gizli) mermi kor üretmez -
-## katman vision_fog.gd'nin gizlediği gruplarda değil, kor gizli yaratığın yerini ele vermesin. Boşken _process kapalı.
 
 const PixelDraw := preload("res://scripts/pixel_draw.gd")
 const MAX_EMBERS := 192
-## Yaşa göre: açık nane -> parlak turkuaz -> koyu turkuaz (prototip TEAL[6] / [5] / [3]).
 const COLORS: Array[Color] = [Color("a6ffe4"), Color("3cf0cb"), Color("23959a")]
 
 var _pos := PackedVector2Array()
@@ -16,7 +12,7 @@ var _life := PackedFloat32Array()
 
 
 func _ready() -> void:
-	top_level = true ## kor konumları dünya koordinatı
+	top_level = true
 	texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 	set_process(false)
 

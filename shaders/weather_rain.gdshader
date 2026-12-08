@@ -1,15 +1,9 @@
 shader_type canvas_item;
 render_mode world_vertex_coords;
 
-// Yağmur (scripts/weather_rain.gd) - GPU'da animasyon: damla yüksekliği, sıçrama ve halka konumları kareden kareye CPU'da değil burada `clock` ile hesaplanır.
-// Üç MultiMesh bu shader'ı `kind` ile paylaşır (0 damla çizgisi + baş noktası, 1 iki sıçrama noktası, 2 sekiz halka noktası).
-// Örnek (instance) dönüşümünün ORİJİNİ = damlanın düşeceği yer noktası (dünya, MODEL_MATRIX[3]); `INSTANCE_CUSTOM` = kind'a göre parametreler.
-// Mesh köşe UV.x = ilkel etiketi (köşe rengi sRGB<->doğrusal dönüşümüne girebilir, UV girmez). Çizim eski _draw ile aynı: çizgi 1 birim kalınlığında dörtgen, noktalar 1x1 birim, dünya pikseline (floor) oturur.
-// world_vertex_coords: VERTEX dünya uzayında gelir ve dünya uzayında çıkar (bkz. particle_trail.gdshader).
-
 uniform int kind = 0;
 uniform float clock = 0.0;
-uniform float slant = 0.2; // eğim x rüzgar yönü (yatay bileşen; yön = normalize(slant, 1))
+uniform float slant = 0.2;
 uniform vec4 drop_color = vec4(0.74, 0.84, 1.0, 0.5);
 uniform vec4 head_color = vec4(0.86, 0.93, 1.0, 0.7);
 uniform vec4 splash_color = vec4(0.82, 0.9, 1.0, 0.75);
@@ -26,27 +20,24 @@ float hash11(float n) {
 }
 
 void vertex() {
-	vec2 at = MODEL_MATRIX[3].xy; // örnek orijini = yer noktası (dünya)
-	vec2 local = VERTEX - at; // mesh köşesi (birim dörtgen)
+	vec2 at = MODEL_MATRIX[3].xy;
+	vec2 local = VERTEX - at;
 	vec2 world = at;
 	vec4 col = vec4(0.0);
 	if (kind == 0) {
-		// custom: x = hız, y = çizgi boyu, z = t0'daki yükseklik, w = t0
 		float h = max(INSTANCE_CUSTOM.z - INSTANCE_CUSTOM.x * (clock - INSTANCE_CUSTOM.w), 0.0);
 		vec2 tip = floor(at + vec2(-slant * h, -h));
 		if (UV.x < 0.5) {
-			// çizgi dörtgeni: local.x 0 = kuyruk, 1 = uç; local.y -1/+1 = kalınlık yönü
 			vec2 dir = normalize(vec2(slant, 1.0));
 			vec2 tipc = tip + vec2(0.5);
 			vec2 p = mix(tipc - dir * INSTANCE_CUSTOM.y, tipc, local.x);
 			world = p + vec2(-dir.y, dir.x) * 0.5 * local.y;
 			col = drop_color;
 		} else {
-			world = tip + local; // baş noktası 1x1
+			world = tip + local;
 			col = head_color;
 		}
 	} else if (kind == 1) {
-		// custom: x = doğuş zamanı, y = tohum
 		float age = clock - INSTANCE_CUSTOM.x;
 		if (age >= 0.0 && age < SPLASH_LIFE) {
 			float side = UV.x < 0.5 ? -1.0 : 1.0;
@@ -57,7 +48,6 @@ void vertex() {
 			col = vec4(splash_color.rgb, splash_color.a * (1.0 - age / SPLASH_LIFE));
 		}
 	} else {
-		// custom: x = doğuş zamanı
 		float age = clock - INSTANCE_CUSTOM.x;
 		if (age >= 0.0 && age < RIPPLE_LIFE) {
 			float k = age / RIPPLE_LIFE;

@@ -1,19 +1,6 @@
 extends CanvasLayer
-const Loc := preload("res://scripts/localization.gd") ## dil desteği: Loc.t / Loc.pct (madde 446)
+const Loc := preload("res://scripts/localization.gd")
 
-## DEMİRCİ ekranı - "ÖRS VİTRİNİ" (RPG gelişim ekranı). Kullanıcı 2026-10-16'da 4 prototipten A'yı seçti
-## (tools/proto_20261016/dukkan_proto.gd, madde 195, 197). Üç sekme de aynı iskelet:
-##   solda SİLAHLARIN (kontürlü ikon + özellik adı + renkli ustalık çubuğu) + MANA KALKANIN,
-##   ortada seçilenin VİTRİNİ (ışık havuzunda büyük ikon, ad, açıklama; GELİŞTİR'de "USTALIK YOLU" izi),
-##   sağda sekmenin seçenekleri (SİLAH AL: 15 silah ızgarası / GELİŞTİR: 4 geliştirme + final satırları, seçili satır açık /
-##   MANA KALKANI: 3 tür + alınan türün geliştirmeleri) + GEREKENLER (parçacık: gereken - sende) + büyük eylem düğmesi.
-## Görünüş: shop_dark_kit.gd (koyu ahşap + kehribar). Kurallar/fiyatlar weapon_shop_logic.gd'de (TEK kaynak); bu dosya gösterir ve çağırır.
-## Örs etkileşimi / iç mekan: weapon_shop.gd.
-## Satın alma: satırı/kartı seç + eylem düğmesi, ya da çift tık; kumandada D-pad seçer, A satın alır.
-## BİLİNÇLİ OLARAK get_tree().paused YOK (kişisel alışveriş, iç mekan güvenli); başka modal oyunu durdurunca gizlenir.
-## YERLEŞİM: gövde yüksekliği sabit (BODY_H) - seçim/sekme pencere boyunu değiştirmez; açıklama kaydırma kutusunun en az genişliği çubuk
-## payıyla sabit (DESC_SCROLLBAR_RESERVE, merchant_shop_screen.gd ile aynı donma düzeltmesi). TELEFON: katman PHONE_K büyür, pencere
-## güvenli alanı doldurur, sol/orta sütunlar kendi kaydırma kutularında, sağ sütun _phone_scroll'da.
 
 signal closed
 
@@ -27,11 +14,11 @@ const ReadingUiWatcher := preload("res://scripts/reading_ui_watcher.gd")
 const DarkKit := preload("res://scripts/shop_dark_kit.gd")
 const WeaponScript := preload("res://scripts/weapon.gd")
 const DamageStats := preload("res://scripts/damage_stats.gd")
-const DMG_COL := Color("#e8885a") ## verilen hasar yazısı (oyun sonu tablosuyla aynı)
+const DMG_COL := Color("#e8885a")
 
 const WINDOW_SCALE := 1.0
 const PHONE_K := 1.5
-const PHONE_EDGE := 24.0 ## telefonda pencerenin ekran kenarlarına uzaklığı (tuval px)
+const PHONE_EDGE := 24.0
 const DESC_SCROLLBAR_RESERVE := 28.0
 const LEFT_W := 340.0
 const CENTER_W := 480.0
@@ -40,15 +27,14 @@ const BODY_H := 720.0
 const SHOW_H := 320.0
 
 enum Tab { WEAPONS, SHIELDS, ENCHANTS }
-const TAB_ORDER := [Tab.WEAPONS, Tab.ENCHANTS, Tab.SHIELDS] ## sekme düğmelerinin sırası: SİLAH AL | GELİŞTİR | MANA KALKANI
+const TAB_ORDER := [Tab.WEAPONS, Tab.ENCHANTS, Tab.SHIELDS]
 const TAB_NAMES := {Tab.WEAPONS: "SİLAH AL", Tab.ENCHANTS: "GELİŞTİR", Tab.SHIELDS: "MANA KALKANI"}
 
 var _k = DarkKit.new(DarkKit.PAL_WOOD)
 var _player: Node = null
 var _tab: int = Tab.WEAPONS
-var _selected: Dictionary = {} ## {"type": "weapon"|"shield"|"upgrade"|"wupgrade", "key", "index", "slot", "final"}
-var _trait_slot: int = 0 ## GELİŞTİR sekmesinde seçili silah kopyası (owned_weapons dizini)
-## Sağ sütundaki seçenekler: {entry, panel, price (Label), shard_cost (Label), sub (Label)}.
+var _selected: Dictionary = {}
+var _trait_slot: int = 0
 var _rows: Array = []
 var _fit_callables: Array[Callable] = []
 var _last_reserved: float = -1.0
@@ -56,13 +42,13 @@ var _phone: bool = false
 var _stats_timer: float = 0.0
 var _last_sig: int = 0
 var _left_sig: int = 0
-var _dmg_labels: Dictionary = {} ## silah anahtarı -> "Hasar" satırı etiketi (kart yeniden kurulmadan canlı güncellenir)
+var _dmg_labels: Dictionary = {}
 
 var _shard_label: Label = null
 var _tab_buttons: Dictionary = {}
 var _status_label: Label = null
 var _list_title: Label = null
-var _list_sub: Label = null ## GELİŞTİR: "2/4 · sıra serbest"
+var _list_sub: Label = null
 var _list_box: VBoxContainer = null
 var _left_box: VBoxContainer = null
 var _phone_scroll: ScrollContainer = null
@@ -75,8 +61,8 @@ var _details_kind: Label
 var _details_desc: Label
 var _track_box: VBoxContainer = null
 var _details_shard_row: PanelContainer
-var _details_shard: Label ## gereken parçacık
-var _details_shard_have: Label ## "/ sendeki"
+var _details_shard: Label
+var _details_shard_have: Label
 var _details_shard_ok: DarkKit.Glyph
 var _tier_row: HBoxContainer = null
 var _details_block: Label
@@ -85,7 +71,6 @@ var _action_lbl: Label
 var _action_glyph: DarkKit.Glyph
 
 
-## Seyyar satıcıdaki gibi: ekran açıkken karakter okuma (read) pozuna geçer - bkz. ReadingUiWatcher.
 func _enter_tree() -> void:
 	add_to_group(ReadingUiWatcher.GROUP)
 
@@ -96,13 +81,11 @@ func setup(player: Node) -> void:
 	layer = 80
 	_build_ui()
 	UiAnim.window_in(self)
-	## Oyunu duraklatmayan ekran: ESC aynı basışla duraklatma menüsünü açmasın, yetenek tuşları sızmasın (madde 31).
 	GameManager.register_blocking_panel(self)
 	process_mode = Node.PROCESS_MODE_ALWAYS
 
 
 func _process(delta: float) -> void:
-	## Başka bir modal (level atlama/sandık) oyunu duraklatınca ekran gizlenir, bitince geri gelir.
 	var paused_by_other: bool = get_tree().paused
 	if visible == paused_by_other:
 		visible = not paused_by_other
@@ -117,18 +100,13 @@ func _process(delta: float) -> void:
 		_refresh_weapon_damage()
 		if not _phone:
 			_refit_if_party_changed()
-		## Altın / parçacık / silahlar başka yoldan da değişebilir (sandık payı, görev ödülü) - sadece durum değiştiyse yenile.
 		if _state_sig() != _last_sig:
 			_refresh_all()
 
 
-# ------------------------------------------------------------------ iskelet
-
 func _phone_rect() -> Rect2:
 	var view: Vector2 = get_viewport().get_visible_rect().size
 	var safe: Rect2 = MobileUIScript.safe_margins(get_viewport())
-	## Ekran kenarlarından PHONE_EDGE içeride (kullanıcı 2026-10-19: köşelere yapışık durmasın - çerçeve + yuvarlak köşe ekran kenarında
-	## kesiliyordu).
 	return Rect2((safe.position + Vector2.ONE * PHONE_EDGE) / PHONE_K,
 			(view - safe.position - safe.size - Vector2.ONE * PHONE_EDGE * 2.0) / PHONE_K)
 
@@ -142,7 +120,7 @@ func _build_ui() -> void:
 
 	_phone = MobileUIScript.enabled
 	if _phone:
-		_k = DarkKit.new(DarkKit.PAL_NIGHT) ## telefon: Gece Sıvası (madde 276)
+		_k = DarkKit.new(DarkKit.PAL_NIGHT)
 	var window := PanelContainer.new()
 	var wst = _k.sb(_k.c("panel"), _k.c("line_hi"), 3, 8)
 	wst.content_margin_left = 24
@@ -173,7 +151,6 @@ func _build_ui() -> void:
 
 	var col: VBoxContainer = _k.v(14)
 	if _phone:
-		## Telefon (madde 276; prototip B "Yan Ray + Detay"): sekmeler solda rayda (SİLAHIM / YENİ / KALKAN), sağında içerik.
 		var shell: HBoxContainer = _k.h(16)
 		window.add_child(shell)
 		shell.add_child(_build_phone_rail())
@@ -208,7 +185,6 @@ func _build_ui() -> void:
 	_show_tab(Tab.WEAPONS)
 
 
-## Masaüstünde sütun olduğu gibi (sabit genişlik); telefonda kendi kaydırma kutusunda (pencere boyu içerikten türemesin).
 func _side_scroll(content: Control, w: float) -> Control:
 	content.custom_minimum_size.x = w
 	if not _phone:
@@ -222,8 +198,6 @@ func _side_scroll(content: Control, w: float) -> Control:
 	return sc
 
 
-## Container çocuğun ölçeğini her yerleşimde sıfırladığı için ölçek ve konum yerleşim BİTTİKTEN sonra (sort_children) verilir;
-## pencere grup panelinin soluna sığıp güvenli alanda ortalanır (modal_safe_area.gd), sığmazsa küçülür.
 func _apply_window_scale(window: Control) -> void:
 	var fit_scale := func() -> void:
 		if not is_instance_valid(window):
@@ -257,7 +231,6 @@ func _refit_if_party_changed() -> void:
 			c.call()
 
 
-## Başlık: [çekiç DEMİRCİ] SİLAH AL | GELİŞTİR | MANA KALKANI ........ parçacık | X
 func _build_header() -> HBoxContainer:
 	var row: HBoxContainer = _k.h(14)
 	var plq: PanelContainer = _k.box(_k.c("inset"), _k.c("line_hi"), 10.0)
@@ -266,7 +239,7 @@ func _build_header() -> HBoxContainer:
 	ph.add_child(_k.lbl("DEMİRCİ", 40 if _phone else 48, _k.c("accent")))
 	plq.add_child(ph)
 	row.add_child(plq)
-	if _phone: ## sekmeler ve kapat yan rayda
+	if _phone:
 		row.add_child(_k.sp(0, 0, true))
 		_header_chips(row)
 		return row
@@ -294,7 +267,6 @@ func _header_chips(row: HBoxContainer) -> void:
 	row.add_child(c1)
 
 
-## Telefon yan rayı (madde 276): geri (kapat) + SİLAHIM (geliştir) / YENİ (silah al) / KALKAN (mana kalkanı).
 func _build_phone_rail() -> VBoxContainer:
 	var rail: VBoxContainer = _k.v(12)
 	rail.custom_minimum_size.x = 92
@@ -309,8 +281,6 @@ func _build_phone_rail() -> VBoxContainer:
 		_tab_buttons[int(spec[0])] = t
 	return rail
 
-
-# ------------------------------------------------------------------ sol: silahların + mana kalkanın
 
 func _build_left() -> VBoxContainer:
 	_left_box = _k.v(10)
@@ -358,7 +328,6 @@ func _slot_tier(slot: int) -> int:
 	return mini(4, 1 + (ench.get("ups", []) as Array).size())
 
 
-## "IV" / "V" / final sonrası güçlendirmeyle "V +3".
 func _tier_text(slot: int) -> String:
 	var plus: int = Logic.wplus_count(slot)
 	return DarkKit.ROMAN[_slot_tier(slot) - 1] + (" +%d" % plus if plus > 0 else "")
@@ -368,7 +337,6 @@ func _tier_color(t: int) -> Color:
 	return DarkKit.ENCH_COL[t] if t >= 2 else _k.c("dim")
 
 
-## Renkli ustalık çubuğu (yeşil-mavi-mor-mor-kırmızı = efsun kontür sırası).
 func _pips(slot: int, w: float, ht: float = 10.0) -> DarkKit.TierPips:
 	var ench: Dictionary = Logic.slot_enchant(slot)
 	var n: int = (ench.get("ups", []) as Array).size() + (1 if bool(ench.get("final", false)) else 0)
@@ -376,7 +344,6 @@ func _pips(slot: int, w: float, ht: float = 10.0) -> DarkKit.TierPips:
 	return DarkKit.TierPips.new(cols, n, _k.c("inset"), w, ht)
 
 
-## Silah kartı: kontürlü ikon + ad (+ kademe) + özellik adı + ustalık çubuğu. GELİŞTİR sekmesinde tıklanınca o kopya seçilir.
 func _weapon_card(slot: int) -> PanelContainer:
 	var key: String = str((GameManager.owned_weapons[slot] as Dictionary).get("key", ""))
 	var sel: bool = _tab == Tab.ENCHANTS and slot == _trait_slot
@@ -402,7 +369,6 @@ func _weapon_card(slot: int) -> PanelContainer:
 	var ptxt: String = "TAMAM" if fin else ("FİNAL HAZIR" if rows_n > 0 and taken >= rows_n else "%d/%d" % [taken, rows_n])
 	ph.add_child(_k.lbl(ptxt, 24, _k.c("accent") if (fin or taken >= rows_n) and rows_n > 0 else _k.c("dim")))
 	v.add_child(ph)
-	## Bu oyunda bu silahın verdiği toplam hasar (kullanıcı isteği 2026-10-17); etiket _process'te canlı güncellenir.
 	var dl: Label = _k.lbl(_weapon_dmg_text(key), 24, DMG_COL)
 	_dmg_labels[key] = dl
 	v.add_child(dl)
@@ -414,7 +380,6 @@ func _weapon_card(slot: int) -> PanelContainer:
 	return p
 
 
-## "Hasar 12.345 · %38" - henüz vurmadıysa "Hasar -".
 func _weapon_dmg_text(key: String) -> String:
 	var d: Dictionary = DamageStats.weapon_damage(key)
 	if float(d["dmg"]) <= 0.0:
@@ -437,7 +402,6 @@ func _on_trait_slot_input(event: InputEvent, slot: int) -> void:
 		_show_tab(Tab.ENCHANTS)
 
 
-## Sahip olunan mana kalkanı: ikon + ad + taban/geliştirilmiş değerler.
 func _shield_card() -> PanelContainer:
 	var p: PanelContainer = _k.box(_k.c("panel2"), _k.c("line"), 12.0)
 	var stats: Dictionary = ShieldEnchantDefs.stats()
@@ -465,8 +429,6 @@ func _shield_card() -> PanelContainer:
 	v.add_child(g)
 	return p
 
-
-# ------------------------------------------------------------------ orta: vitrin
 
 func _build_center() -> VBoxContainer:
 	var cv: VBoxContainer = _k.v(10)
@@ -510,7 +472,6 @@ func _build_center() -> VBoxContainer:
 	return cv
 
 
-## Vitrin: seçilen satırın nesnesi (katalog silahı / sahip olunan silah kopyası / kalkan türü).
 func _refresh_center() -> void:
 	if _show_icon == null:
 		return
@@ -570,7 +531,6 @@ func _refresh_center() -> void:
 			_details_desc.text = Loc.t("%s\n\n%s\nBir tür seçildi mi değiştirilemez; diğer türler kilitlenir.") % [str(d.get("desc", "")), _shield_stat_lines(sk)]
 
 
-## "Kalkan: 160\nHasar soğurma: %60\nYenilenme: 4/sn\nBekleme: yok" (o türün tabanı).
 func _shield_stat_lines(key: String) -> String:
 	var d: Dictionary = ShieldEnchantDefs.TYPES.get(key, {})
 	if d.is_empty():
@@ -580,12 +540,10 @@ func _shield_stat_lines(key: String) -> String:
 		int(round(float(d["power"]))), int(round(float(d["absorption"]) * 100.0)), Logic.type_regen_text(d), delay_text]
 
 
-## USTALIK YOLU: temel elmas -> I..IV -> taç (final); alınan bölümler yeşil, seçili rozet vurgulu.
 func _build_track(slot: int) -> void:
 	_track_box.add_child(_k.lbl("USTALIK YOLU", 24, _k.c("dim")))
 	var track: HBoxContainer = _k.h(0)
 	track.alignment = BoxContainer.ALIGNMENT_CENTER
-	## Ölçüler orta sütuna sığar (masaüstü 480: 48+4x48+60+48 + 6x20 = 468; telefon 360: 40+4x40+48+40 + 6x8 = 336).
 	var bs: float = 40.0 if _phone else 48.0
 	var fs: float = 48.0 if _phone else 60.0
 	var bw: float = 8.0 if _phone else 20.0
@@ -599,7 +557,6 @@ func _build_track(slot: int) -> void:
 		track.add_child(_track_bar(Logic.wupgrade_taken(slot, idx), bw))
 		track.add_child(_up_badge(slot, idx, fs if Logic.wupgrade_is_final(slot, idx) else bs, idx == sel_idx))
 	if not rows.is_empty():
-		## Final sonrası sınırsız güçlendirme: tacın ardında "+N" rozeti (final alınmadan soluk).
 		track.add_child(_track_bar(Logic.wplus_count(slot) > 0, bw))
 		track.add_child(_plus_badge(slot, bs, str(_selected.get("type", "")) == "wplus"))
 	_track_box.add_child(track)
@@ -614,7 +571,6 @@ func _track_bar(done: bool, w: float) -> ColorRect:
 	return bar
 
 
-## Güçlendirme rozeti: "+N" (alınan sayı; hiç yoksa "+"). Final alınmadan soluk.
 func _plus_badge(slot: int, s: float, sel: bool) -> PanelContainer:
 	var open: bool = EnchantDefs.is_complete(Logic.slot_enchant(slot))
 	var plus: int = Logic.wplus_count(slot)
@@ -638,7 +594,6 @@ func _plus_badge(slot: int, s: float, sel: bool) -> PanelContainer:
 	return p
 
 
-## Geliştirme durumu: taken / avail / locked (final, 4 geliştirme bitmeden).
 func _row_state(slot: int, idx: int) -> String:
 	if Logic.wupgrade_taken(slot, idx):
 		return "taken"
@@ -647,7 +602,6 @@ func _row_state(slot: int, idx: int) -> String:
 	return "avail"
 
 
-## Roma rakamlı rozet (final = taç / kilit, alınan = onay).
 func _up_badge(slot: int, idx: int, s: float, sel: bool) -> PanelContainer:
 	var st: String = _row_state(slot, idx)
 	var final_up: bool = Logic.wupgrade_is_final(slot, idx)
@@ -684,8 +638,6 @@ func _up_badge(slot: int, idx: int, s: float, sel: bool) -> PanelContainer:
 	return p
 
 
-# ------------------------------------------------------------------ sağ: seçenekler + GEREKENLER + eylem düğmesi
-
 func _build_right() -> VBoxContainer:
 	var rv: VBoxContainer = _k.v(8)
 	var head: HBoxContainer = _k.h(12)
@@ -702,7 +654,6 @@ func _build_right() -> VBoxContainer:
 	rv.add_child(_k.sp(0, 0, false, true))
 	rv.add_child(_k.lbl("GEREKENLER", 24, _k.c("dim")))
 	var mats: HBoxContainer = _k.h(10)
-	## Parçacık satırı: [ikon] gereken / sende [onay|çarpı]
 	_details_shard_row = _k.box(_k.c("inset"), _k.c("line"), 10.0)
 	_details_shard_row.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	var sh: HBoxContainer = _k.h(10)
@@ -757,12 +708,10 @@ func _show_tab(tab: int) -> void:
 			_list_title.text = "GELİŞTİRMELER"
 			_build_trait_rows()
 	UISound.connect_all_buttons(self)
-	## Kumanda: sekme açılınca ilk odak ilk seçenekte (gamepad_ui.gd FIRST_FOCUS_GROUP).
 	for r in _rows:
 		(r["panel"] as Node).remove_from_group(&"gamepad_first_focus")
 	if not _rows.is_empty():
 		(_rows[0]["panel"] as Node).add_to_group(&"gamepad_first_focus")
-	## Varsayılan seçim: sıradaki mantıklı adım (alınmamış ilk seçenek), yoksa ilki.
 	_selected = {}
 	for r in _rows:
 		if _row_open(r["entry"]):
@@ -773,7 +722,6 @@ func _show_tab(tab: int) -> void:
 	_refresh_all()
 
 
-## Seçenek henüz alınmamış mı (sahip olunan silah / alınan geliştirme / seçilmiş tür = kapalı).
 func _row_open(entry: Dictionary) -> bool:
 	match str(entry.get("type", "")):
 		"weapon":
@@ -781,7 +729,7 @@ func _row_open(entry: Dictionary) -> bool:
 		"wupgrade":
 			return not Logic.wupgrade_taken(int(entry.get("slot", 0)), int(entry.get("index", 0)))
 		"wplus":
-			return true ## sınırsız
+			return true
 		"shield":
 			return GameManager.shield_enchant == ""
 		"upgrade":
@@ -790,7 +738,6 @@ func _row_open(entry: Dictionary) -> bool:
 	return true
 
 
-## SİLAH AL: 15 silah 5 sütunlu ızgarada (ikon + fiyat); ad/açıklama vitrinde.
 func _build_weapon_rows() -> void:
 	var grid := GridContainer.new()
 	grid.columns = 4 if _phone else 5
@@ -818,7 +765,6 @@ func _build_weapon_rows() -> void:
 	_list_box.add_child(grid)
 
 
-## MANA KALKANI: 3 tür (tek seferlik, kalıcı) + alınan türün geliştirmeleri.
 func _build_shield_rows() -> void:
 	for key in Logic.shield_keys():
 		_list_box.add_child(_build_line_row({"type": "shield", "key": str(key)}))
@@ -831,7 +777,6 @@ func _build_shield_rows() -> void:
 		_list_box.add_child(_build_line_row({"type": "upgrade", "key": GameManager.shield_enchant, "index": i}))
 
 
-## GELİŞTİR: seçili silah kopyasının 4 geliştirmesi + final (sıra serbest; final 4'ü bitince açılır).
 func _build_trait_rows() -> void:
 	var count: int = GameManager.owned_weapons.size()
 	_status_label.text = ""
@@ -845,14 +790,9 @@ func _build_trait_rows() -> void:
 		var entry := {"type": "wupgrade", "key": wkey, "slot": _trait_slot, "index": int(r["index"]), "final": bool(r["final"])}
 		_list_box.add_child(_build_line_row(entry))
 	if not up_rows.is_empty():
-		## Final sonrası sınırsız güçlendirme (yalnız stat), final alınınca açılır.
 		_list_box.add_child(_build_line_row({"type": "wplus", "key": wkey, "slot": _trait_slot}))
 
 
-## Odaklanabilir, tıklanabilir seçenek kutusu (kumanda: odak = seçim, A = satın al; fare: tık = seçim, çift tık = satın al).
-## TEK seçim göstergesi = kutunun altın kenarı (_refresh_row). Kullanıcı (2026-10-19): "demircide bir iteme tıklayınca 3 tane
-## tıklama çerçevesi görünüyor onlar 1 tane olmalı" - kumanda odak halkası (tık da odak verir) + kutu kenarı + ikon yuvasının
-## kendi seçim halkası üst üste biniyordu. Odak = seçim olduğundan ayrı odak halkası eklenmez (seyyar satıcıdaki gibi, madde 211).
 func _option_panel(entry: Dictionary) -> PanelContainer:
 	var panel := PanelContainer.new()
 	panel.add_theme_stylebox_override("panel", _k.sb(_k.c("panel2"), _k.c("line"), 3, 6, 8.0))
@@ -865,7 +805,6 @@ func _option_panel(entry: Dictionary) -> PanelContainer:
 	return panel
 
 
-## Satır: [rozet / ikon] ad (+ seçiliyse açıklama) ........ parçacık bedeli | ALINDI / SENDE / KİLİTLİ
 func _build_line_row(entry: Dictionary) -> PanelContainer:
 	var panel: PanelContainer = _option_panel(entry)
 	var row: HBoxContainer = _k.h(12)
@@ -912,15 +851,12 @@ func _entry_name(entry: Dictionary) -> String:
 	return key
 
 
-# ------------------------------------------------------------------ durum / fiyat / satın alma
-
-## "" = alınabilir.
 func _entry_block(entry: Dictionary) -> String:
 	var key: String = str(entry.get("key", ""))
 	match str(entry.get("type", "")):
 		"weapon":
 			if not is_instance_valid(_player):
-				return "" ## ekran kapanırken oyuncu silinmiş olabilir - silinmiş nesne tipli parametreye geçemez
+				return ""
 			return Logic.weapon_block_reason(_player, key)
 		"shield":
 			return Logic.shield_block_reason(key)
@@ -958,18 +894,17 @@ func _on_buy_pressed(entry: Dictionary) -> void:
 		"wupgrade":
 			ok = Logic.buy_wupgrade(_player, int(entry.get("slot", 0)), int(entry.get("index", 0)))
 		"wplus":
-			ok = Logic.buy_wplus(_player, int(entry.get("slot", 0))) ## seçim aynı satırda kalır (sınırsız)
+			ok = Logic.buy_wplus(_player, int(entry.get("slot", 0)))
 	if not ok:
 		return
 	if str(entry.get("type", "")) == "shield":
-		_show_tab(Tab.SHIELDS) ## tür alınınca geliştirme satırları belirir, diğer türler kilitlenir
+		_show_tab(Tab.SHIELDS)
 		for r in _rows:
 			if str(r["entry"].get("type", "")) == "upgrade":
-				_select(r["entry"]) ## seçimi ilk geliştirmeye al: sıradaki adım
+				_select(r["entry"])
 				break
 		return
 	if str(entry.get("type", "")) == "wupgrade":
-		## Bir geliştirme alınınca seçim sıradaki açık geliştirmeye geçer (final 4'ü bitince açılır).
 		for r in _rows:
 			if _row_open(r["entry"]) and r["entry"] != entry:
 				_selected = r["entry"]
@@ -978,7 +913,6 @@ func _on_buy_pressed(entry: Dictionary) -> void:
 	_flash_bought(entry)
 
 
-## Satın alınan seçeneğin kısa parlaması (her panelin kendi tween'i; art arda alımda parlak kalmasın).
 func _flash_bought(entry: Dictionary) -> void:
 	for r in _rows:
 		if r["entry"] == entry and is_instance_valid(r["panel"]):
@@ -1008,14 +942,12 @@ func _select(entry: Dictionary) -> void:
 	_refresh_all()
 
 
-## Seçenekler, sol sütun, vitrin, gerekenler, parçacık.
 func _refresh_all() -> void:
 	if _shard_label:
 		_shard_label.text = "%d" % GameManager.weapon_shards
 	for r in _rows:
 		_refresh_row(r)
 	_refresh_status()
-	## Sol sütun yalnız silahlar / kalkan / sekme / seçili kopya değişince yeniden kurulur (her seçimde değil).
 	var left_sig: int = hash([str(GameManager.owned_weapons), GameManager.shield_enchant, str(GameManager.shield_enchant_ups), _tab, _trait_slot])
 	if left_sig != _left_sig:
 		_left_sig = left_sig
@@ -1025,7 +957,6 @@ func _refresh_all() -> void:
 	_last_sig = _state_sig()
 
 
-## Ekranın gösterdiği her şeyin ucuz özeti (değişmediyse _refresh_all atlanır).
 func _state_sig() -> int:
 	return hash([GameManager.weapon_shards, str(GameManager.owned_weapons), GameManager.shield_enchant,
 			str(GameManager.shield_enchant_ups), str(_selected), _tab, _trait_slot])
@@ -1045,7 +976,7 @@ func _refresh_row(r: Dictionary) -> void:
 	if GameManager.weapon_shards < cost:
 		price_color = _k.c("bad")
 	elif _entry_block(entry) != "":
-		price_color = _k.c("dim") ## yuva dolu / final kilitli: bedel soluk
+		price_color = _k.c("dim")
 	var sub: Label = r["sub"]
 	match kind:
 		"weapon":
@@ -1053,8 +984,6 @@ func _refresh_row(r: Dictionary) -> void:
 				price_text = "SENDE"
 				price_color = _k.c("good")
 				closed_row = true
-			## Yuva yalnız sahiplik değişince yeniden kurulur. Seçim yuvada GÖSTERİLMEZ (halka / altın kenar yok) - tek gösterge kartın
-			## altın kenarı (bkz. _option_panel).
 			var vis: String = str(closed_row)
 			if str(r.get("vis", "")) != vis:
 				r["vis"] = vis
@@ -1096,7 +1025,6 @@ func _refresh_row(r: Dictionary) -> void:
 			var w_slot: int = int(entry.get("slot", 0))
 			var w_idx: int = int(entry.get("index", 0))
 			var w_rows: Array = Logic.slot_upgrade_rows(w_slot)
-			## Açıklama yalnız seçili satırda (diğerleri tek satır ad - liste kısa kalsın).
 			sub.text = str((w_rows[w_idx] as Dictionary)["text"]) if sel and w_idx >= 0 and w_idx < w_rows.size() else ""
 			sub.visible = sub.text != ""
 			if Logic.wupgrade_taken(w_slot, w_idx):
@@ -1105,11 +1033,11 @@ func _refresh_row(r: Dictionary) -> void:
 				closed_row = true
 			var n: Label = r["name"]
 			n.add_theme_color_override("font_color", _k.c("dim") if _row_state(w_slot, w_idx) == "locked" else _k.c("text"))
-			_set_lead(r, "w%s" % _row_state(w_slot, w_idx), func() -> Control: return _up_badge(w_slot, w_idx, 44.0, false)) ## seçim = satır kenarı
+			_set_lead(r, "w%s" % _row_state(w_slot, w_idx), func() -> Control: return _up_badge(w_slot, w_idx, 44.0, false))
 		"wplus":
 			var p_slot: int = int(entry.get("slot", 0))
 			var p_open: bool = EnchantDefs.is_complete(Logic.slot_enchant(p_slot))
-			(r["name"] as Label).text = _entry_name(entry) ## sayı her alımda artar (satır yeniden kurulmaz)
+			(r["name"] as Label).text = _entry_name(entry)
 			(r["name"] as Label).add_theme_color_override("font_color", _k.c("text") if p_open else _k.c("dim"))
 			sub.text = Loc.t("Yalnız stat: +%%%d hasar, +%%%d saldırı hızı · sınırsız") % [roundi(WeaponScript.TIER_DAMAGE_PER_STEP * 100.0),
 					roundi(WeaponScript.TIER_FIRE_RATE_PER_STEP * 100.0)] if p_open else "5. kademeden (final) sonra açılır · sınırsız"
@@ -1124,7 +1052,6 @@ func _refresh_row(r: Dictionary) -> void:
 	(r["panel"] as PanelContainer).add_theme_stylebox_override("panel", _k.sb(fill, bd, 3, 6, 8.0))
 
 
-## Satır başı simgesi; aynı görünüşse (sig) eskisi kalır - seçimlerde gereksiz düğüm kurulmasın.
 func _set_lead(r: Dictionary, sig: String, make: Callable) -> void:
 	if str(r.get("lead_sig", "")) == sig:
 		return
@@ -1154,7 +1081,6 @@ func _refresh_status() -> void:
 		_status_label.text = Loc.t("Şu an: %s") % ShieldEnchantDefs.type_name(GameManager.shield_enchant)
 
 
-## GEREKENLER (gereken / sende), kademe değişimi, sebep ve eylem düğmesi.
 func _refresh_details() -> void:
 	if _details_shard == null:
 		return
@@ -1179,7 +1105,6 @@ func _refresh_details() -> void:
 	_details_shard_ok.set_color(_k.c("good") if s_ok else _k.c("bad"))
 	var block: String = _entry_block(_selected)
 	_details_block.text = block
-	## Silah geliştirmesi: kademe (kontür rengi) değişimi.
 	var kind: String = str(_selected.get("type", ""))
 	if kind == "wupgrade" and not closed_row:
 		var slot: int = int(_selected.get("slot", 0))
@@ -1199,12 +1124,10 @@ func _refresh_details() -> void:
 		var s_t0: int = _slot_tier(s_slot)
 		var s_t1: int = 5 if bool(_selected.get("final", false)) else mini(4, s_t0 + 1)
 		if s_t1 != s_t0:
-			## Kademe başına stat (weapon.gd TIER_*): geliştirme silahı güçlendirir.
 			var d_dmg: int = roundi((WeaponScript.tier_damage_mult(s_t1) / WeaponScript.tier_damage_mult(s_t0) - 1.0) * 100.0)
 			var d_spd: int = roundi((WeaponScript.tier_fire_rate_mult(s_t0) / WeaponScript.tier_fire_rate_mult(s_t1) - 1.0) * 100.0)
 			_tier_row.add_child(_k.lbl(Loc.t("+%%%d hasar, +%%%d saldırı hızı") % [d_dmg, d_spd], 24, _k.c("good")))
 	if kind == "wplus" and EnchantDefs.is_complete(Logic.slot_enchant(int(_selected.get("slot", 0)))):
-		## Güçlendirme: stat kademesi 5 + alınan -> bir fazlası (weapon.gd set_enchant ile aynı hesap).
 		var p_t0: int = 5 + Logic.wplus_count(int(_selected.get("slot", 0)))
 		var p_dmg: int = roundi((WeaponScript.tier_damage_mult(p_t0 + 1) / WeaponScript.tier_damage_mult(p_t0) - 1.0) * 100.0)
 		var p_spd: int = roundi((WeaponScript.tier_fire_rate_mult(p_t0) / WeaponScript.tier_fire_rate_mult(p_t0 + 1) - 1.0) * 100.0)

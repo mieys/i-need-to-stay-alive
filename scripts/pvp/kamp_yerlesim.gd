@@ -1,8 +1,5 @@
 extends RefCounted
 
-## ÜRETİLDİ: tools/kamp/gen_kamp.py (elle düzenleme; yeniden üret). Takım üssü kampının parçaları (madde 607, team_camp.gd).
-## x / y = parçanın sol üst köşesi, kamp merkezine (kamp ateşi) göre dünya birimi (1 sanat px = 1 birim); ayak = üst kenardan
-## derinlik ayak hizası; kare = animasyon karesi (yatay şerit); engel_r = çadır çarpışma çemberi (move_blockers).
 
 const DIR := "res://assets/map/kamp/"
 const KARE_MS := 150

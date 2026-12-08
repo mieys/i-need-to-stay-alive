@@ -91,14 +91,14 @@ func test_scenes_load_and_sheets_match() -> void:
 		e.free()
 
 
-func test_registered_but_not_spawning_yet() -> void:
+func test_registered_and_kept_out_of_the_general_table() -> void:
 	for id: String in IDS:
 		assert(Spawner.SCENES.has(id), "%s SCENES'te (debug menüsü) olmalı" % id)
 		assert(Spawner.ID_FAMILY.get(id, "") == EnemyScript.family_of_id(id), "%s ID_FAMILY" % id)
 		assert(Spawner.FAMILY_MULT.has(EnemyScript.family_of_id(id)), "%s FAMILY_MULT" % id)
 		for tier in Spawner.TIER_ROSTER.keys():
-			assert(not (Spawner.TIER_ROSTER[tier] as Array).has(id), "%s ANA haritanın doğuş listesinde OLMAMALI (madde 597: haritaya özel havuzlarda Aşama 2'de doğacak)" % id)
-		assert(not Spawner.ELITE_BY_TIER.values().has(id), "%s ana haritanın elit tablosunda olmamalı (madde 597: diğer haritalarda Aşama 2'de doğacak)" % id)
+			assert(not (Spawner.TIER_ROSTER[tier] as Array).has(id), "%s ANA haritanın doğuş listesinde OLMAMALI (yalnız adaların kendi havuzunda)" % id)
+		assert(not Spawner.ELITE_BY_TIER.values().has(id), "%s ana haritanın elit tablosunda olmamalı (yalnız adaların kendi havuzunda)" % id)
 
 
 func test_ability_per_tier() -> void:

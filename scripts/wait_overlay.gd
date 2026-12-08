@@ -1,13 +1,5 @@
 extends CanvasLayer
 
-## OYUNCULAR BEKLENİYOR ekranı - "B Ateş Işığı Şeridi" (kullanıcı seçimi 2026-10-18, madde 264; prototip
-## tools/proto_20261018/bildirim_proto.gd bekleme_B, madde 260). Çok oyunculuda üç bekleme aynı ekranı kullanır (main.gd):
-##  "level_up" (kart/silah/kalkan seçimi), "chest" (sandık ödülü), "shop" (mini dükkan). Eskiden %55 karartma + 720x220 bej pencere
-##  + "Seçim yapılıyor: X / Lütfen bekleyin" + "25s" idi.
-## Kutu yok (ESC/Ayarlar "Ateş Işığı" dili): kenarları kararan vinyet + ekranı yatay kesen yumuşak koyu şerit, altın başlık + elmaslı
-## süs çizgileri, herkesin 2x portresi (kutusuz) + isim + durum (hazır = yeşil tik, bekleniyor = sırayla yanan "..." balonu), büyük
-## geri sayım + ortadan kısalan çizgi. Veri her karede NetworkManager'dan okunur (ek RPC yok): kim meşgul (level_up_busy_peers /
-## chest_busy_peers / mini_shop_pending_peers), isim + karakter (lobby_players), sayaç. Tıklamayı yutar (eski karartma da öyleydi).
 
 const HT := preload("res://scripts/hud_theme.gd")
 const FONT := preload("res://assets/fonts/m5x7.ttf")
@@ -18,7 +10,6 @@ const MODES := {
 	"chest": {"title": "SANDIK ÖDÜLÜ BEKLENİYOR", "busy": "sandık açıyor", "total": 25.0},
 	"shop": {"title": "ALIŞVERİŞ BEKLENİYOR", "busy": "dükkanda", "total": 30.0},
 }
-## fire_menu_kit.gd (Ateş Işığı) renkleri
 const C_GOLD := HT.ACCENT
 const C_GOLD_DIM := HT.ACCENT_SOFT
 const C_CREAM := HT.TEXT
@@ -46,7 +37,6 @@ const CHECK := [
 	" OGGGGGO ",
 	"  OOOOO  ",
 ]
-## "..." balonu; D = nokta (sırayla yanar)
 const BUBBLE := [
 	" OOOOOOOOO ",
 	"OWWWWWWWWWO",
@@ -58,17 +48,16 @@ const BUBBLE := [
 ]
 
 static var _band_tex: ImageTexture = null
-static var _portraits: Dictionary = {} ## yol -> Texture2D
+static var _portraits: Dictionary = {}
 
 var mode: String = "level_up"
 var _board: Control = null
 var _vignette: ColorRect = null
 var _t: float = 0.0
-var _rows: Array = [] ## [{name, tex, ready, me}]
+var _rows: Array = []
 var _remaining: float = -1.0
 
 
-## Bekleme ekranını açar (parent'a eklenmiş CanvasLayer döner). mode: "level_up" / "chest" / "shop".
 static func open(parent: Node, mode_: String) -> CanvasLayer:
 	var w: CanvasLayer = (load("res://scripts/wait_overlay.gd") as GDScript).new()
 	w.set("mode", mode_)
@@ -108,7 +97,6 @@ func _process(delta: float) -> void:
 	_board.queue_redraw()
 
 
-## Kim meşgul + sayaç (NetworkManager'dan, her karede - birkaç sözlük okuması).
 func _poll() -> void:
 	var me: int = multiplayer.get_unique_id() if multiplayer and multiplayer.has_multiplayer_peer() else 1
 	var lobby: Dictionary = NetworkManager.lobby_players
@@ -158,19 +146,17 @@ static func _portrait(char_id: int) -> Texture2D:
 	return _portraits[path]
 
 
-# ------------------------------------------------------------ çizim
 func _draw_board() -> void:
 	var def: Dictionary = MODES.get(mode, MODES["level_up"])
 	var vp: Vector2 = _board.size
 	var cx: float = roundf(vp.x * 0.5)
 	var cy: float = BAND_CY
 	_board.draw_texture_rect(_band(), Rect2(roundf(cx - BAND_W * 0.5), roundf(cy - BAND_H * 0.5), BAND_W, BAND_H), false)
-	var title: String = tr(String(def["title"])) ## _board.draw_string kendiliğinden çevrilmez (madde 446); oyuncu adları çevrilmez
+	var title: String = tr(String(def["title"]))
 	var tl: float = _tw(title, 48)
 	_txt(title, Vector2(roundf(cx - tl * 0.5), cy - 150.0), 48, C_GOLD)
 	_orn(cx - tl * 0.5 - 28.0, cx - tl * 0.5 - 250.0, cy - 125.0, C_GOLD_DIM)
 	_orn(cx + tl * 0.5 + 28.0, cx + tl * 0.5 + 250.0, cy - 125.0, C_GOLD_DIM)
-	## portreler 2x (96 px), kutusuz; altında isim + durum
 	var n: int = _rows.size()
 	var step: float = minf(190.0, 1300.0 / maxf(1.0, n))
 	var x0: float = cx - step * (n - 1) * 0.5
@@ -206,7 +192,6 @@ func _draw_board() -> void:
 		_diamond(Vector2(cx + lw * 0.5 + 6.0, cy + 133.5), 3.0, C_GOLD_DIM)
 
 
-## Yumuşak koyu şerit dokusu (3 px piksellik, bir kez üretilir): dikeyde ortası koyu kenarlara söner, yatayda iki uçtan söner.
 static func _band() -> ImageTexture:
 	if _band_tex != null:
 		return _band_tex
@@ -243,7 +228,6 @@ func _diamond(c: Vector2, cell: float, col: Color) -> void:
 	_r(c.x - cell * 0.5, c.y + cell * 0.5, cell, cell, col)
 
 
-## Süs çizgisi: başlığa yakın uçta elmas, dışa doğru solan çizgi.
 func _orn(x_from: float, x_to: float, y: float, col: Color) -> void:
 	var dir: float = signf(x_to - x_from)
 	_diamond(Vector2(x_from, y + 1.5), 3.0, col)
@@ -263,8 +247,8 @@ func _tw(s: String, size: int) -> float:
 func _txt(s: String, pos: Vector2, size: int, c: Color) -> void:
 	var u: float = minf(size / 8.0, 3.0)
 	var base := Vector2(roundf(pos.x), roundf(pos.y + FONT.get_ascent(size)))
-	_board.draw_string(FONT, base + Vector2(u, u), s, HORIZONTAL_ALIGNMENT_LEFT, -1, size, Color(HT.OUTLINE, 0.9)) ## dil:yok (çağıran çevirir)
-	_board.draw_string(FONT, base, s, HORIZONTAL_ALIGNMENT_LEFT, -1, size, c) ## dil:yok
+	_board.draw_string(FONT, base + Vector2(u, u), s, HORIZONTAL_ALIGNMENT_LEFT, -1, size, Color(HT.OUTLINE, 0.9))
+	_board.draw_string(FONT, base, s, HORIZONTAL_ALIGNMENT_LEFT, -1, size, c)
 
 
 func _txt_c(s: String, cx: float, y: float, size: int, c: Color) -> void:

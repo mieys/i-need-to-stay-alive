@@ -1,9 +1,5 @@
 extends RefCounted
 
-## Sohbet kutuları için "en alta yapış" (2026-11-16). Yeni satır (fit_content + autowrap RichTextLabel) boyunu
-## birkaç karede bulur; tek `process_frame` beklemesinden sonra max_value henüz büyümemiş olur ve kutu
-## yukarıda kalırdı. Kaydırma çubuğunun `changed` sinyali her büyümede yeniden en alta iner; kullanıcı
-## yukarı kaydırınca yapışma bırakılır, `to_end()` (yeni mesaj) onu geri açar.
 
 const META := &"_scroll_follow_stick"
 

@@ -1,15 +1,8 @@
 extends Node
 
-## Telefon: açılır ekranları (mobile_ui.gd FIT_LAYER_SCRIPTS) içerikleri ekrana sığacak kadar büyütüp ortalar - kullanıcı
-## isteği 2026-10-01: "arayüzleri büyüt ve doğru konumda olduklarından emin ol". mobile_ui.gd apply() kök pencereye
-## ekler; sahneye eklenen her eşleşen CanvasLayer'a bir MenuFitter takar. Masaüstünde hiç yaratılmaz.
 const MobileUIScript := preload("res://scripts/mobile_ui.gd")
 
 
-## Kökü Control olan menüler -> büyütülecek çocuk adları (boşsa sadece ortalanır). Bkz. RootFitter.
-## character_select.gd ve lobby_menu.gd 2026-10-03'ten beri telefonda kendi tam ekran yerleşimini kurar (_build_mobile) -
-## listede YOK.
-## main_menu.gd 2026-10-19'dan beri telefonda kendi yerleşimini kurar (prototip S A_ana_menu, phone_menu_kit.gd fit) - listeden çıktı.
 const FIT_ROOT_SCRIPTS: Dictionary = {}
 
 
@@ -30,14 +23,10 @@ func on_node_added(n: Node) -> void:
 	n.add_child.call_deferred(f)
 
 
-## Ekran (CanvasLayer) görünür olduğunda içeriğini ölçer, katmanın dönüşümüyle büyütüp ortalar. Açılış animasyonları
-## (uçan kartlar) kutuyu sonradan büyütebilir: ilk FIT_WINDOW saniyede ve görünür alt-düğüm sayısı değiştikçe (ör.
-## duraklat -> ayarlar) yeniden ölçülür; aynı açılışta ölçek sadece KÜÇÜLEBİLİR (zıplayıp büyümesin).
-## Girdi: Godot GUI olayları katman dönüşümünü hesaba katar - düğmeler büyümüş halleriyle tıklanır.
 class MenuFitter extends Node:
 	const FIT_WINDOW := 0.6
 	const RESIZE_POLL := 0.25
-	const RESIZE_TOL := 6.0 ## px - hover/animasyon titreşimi yeniden ölçümü tetiklemesin
+	const RESIZE_TOL := 6.0
 	var _fit_size: Vector2 = Vector2.ZERO
 	var _resize_poll: float = 0.0
 	var _scale: float = 0.0
@@ -61,14 +50,12 @@ class MenuFitter extends Node:
 			_age = 0.0
 		var sig: int = _visible_children(layer)
 		if _age > FIT_WINDOW and sig == _child_sig:
-			## Alt-düğüm sayısı aynı ama içerik BOYU sonradan değiştiyse (zafer penceresinde diğer oyuncuların takım tablosu satırları
-			## ağdan geç gelir) baştan ölç: kilitli kalan ölçek büyüyen pencereyi ekran dışına taşırırdı.
 			if not _resized_since_fit(layer, delta):
 				return
 			_scale = 0.0
 			_age = 0.0
 		if sig != _child_sig and _age > FIT_WINDOW:
-			_scale = 0.0 ## yeni bir alt panel açıldı/kapandı: baştan ölç
+			_scale = 0.0
 			_age = 0.0
 		_child_sig = sig
 		_age += delta
@@ -83,7 +70,6 @@ class MenuFitter extends Node:
 		_fit_size = r.size
 		layer.transform = MobileUIScript.fit_transform(r, s, vp)
 
-	## Son ölçümden beri içerik boyu RESIZE_TOL'dan fazla değişti mi? Yalnız RESIZE_POLL aralığıyla bakılır.
 	func _resized_since_fit(layer: CanvasLayer, delta: float) -> bool:
 		_resize_poll += delta
 		if _resize_poll < RESIZE_POLL:
@@ -103,14 +89,10 @@ class MenuFitter extends Node:
 		return n
 
 
-## Kökü Control olan, 1920x1080 tasarım koordinatıyla mutlak yerleştirilmiş menüler (MenuKit.place). Geniş telefonda
-## (20:9 -> 2400x1080 tuval) içerik sola yaslı kalıyordu (kullanıcı: "simetrik değil"): kök tasarım boyutunda ortalanır,
-## tam-ekran çocuklar (arka plan, karartmalar) ekranın tamamına yayılır. "grow" listesindeki çocuklar (ana menü tabelası
-## + düğme paneli) ayrıca ekrana sığacak kadar büyütülür - ipler tabelayla birlikte (adı "Rope" ile başlar).
 class RootFitter extends Node:
 	const DESIGN := Vector2(1920, 1080)
 	var grow: Array = []
-	var _orig: Dictionary = {} ## düğüm -> [global_position, scale] (büyütmeden önceki hali)
+	var _orig: Dictionary = {}
 	var _done_grow: bool = false
 
 	func _ready() -> void:
@@ -149,7 +131,7 @@ class RootFitter extends Node:
 			elif String(ctl.name).begins_with("Rope"):
 				ropes.append(ctl)
 		if main.is_empty() or main.any(func(m: Control) -> bool: return m.size.y < 1.0):
-			return ## kapsayıcılar henüz boyutlanmadı - sonraki kare
+			return
 		var r: Rect2 = main[0].get_global_rect()
 		for m in main:
 			r = r.merge(m.get_global_rect())

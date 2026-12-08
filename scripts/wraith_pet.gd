@@ -1,15 +1,7 @@
 extends CharacterBody2D
 
-## Yaratık aday sorgusu (yeni yolda C++ ızgarası, eski yolda tüm "enemies" grubu; süzgeçler çağıranda aynen kalır).
 const EnemyQueryScript := preload("res://scripts/enemy_world/enemy_query.gd")
 
-## Necromancer'ın ULTİ'si (Hortlak Çağır, skill id 20, bkz. player.gd
-## _skill_necro_summon_wraith/characters.gd DEFS[11]) ile çağrılan hortlak.
-## skeleton_pet.gd ile aynı temel desende (gerçek can, kendi hasar/tarama
-## mantığı, bkz. orasının dosya başı notu) ama YAKIN DÖVÜŞ değil MENZİLLİ
-## saldırıyor ve düşmanlardan UZAK durmaya çalışıyor (bkz. beni oku.txt:
-## "yaratıklardan uzaklaşmaya çalışarak savaşır içlerine girip hasar
-## almamaya özen gösterir").
 
 signal died
 
@@ -27,8 +19,8 @@ const SPRITE_FPS := 8.6
 const HitSparkScene := preload("res://scenes/fx_hit_mini_spark.tscn")
 
 const SEEK_RADIUS := 500.0
-const FIRE_RANGE := 260.0 ## bu menzildeyken ateş eder
-const KEEP_DISTANCE := 170.0 ## bundan yakına girmemeye çalışır (bkz. _process_movement)
+const FIRE_RANGE := 260.0
+const KEEP_DISTANCE := 170.0
 const ATTACK_INTERVAL := 1.2
 const FOLLOW_DISTANCE := 100.0
 const CATCH_UP_DISTANCE := 360.0
@@ -40,13 +32,8 @@ const INCOMING_FALLBACK_DAMAGE := 6.0
 var max_health: float = 50.0
 var health: float = 50.0
 var speed: float = 130.0
-var attack_power: float = 5.0 ## menzilli vuruş başına hasar (kendi saldırı gücünün %100'ü, bkz. beni oku.txt)
+var attack_power: float = 5.0
 
-## DÜZELTME (kullanıcı bildirimi: "necromancerin yaratıklarının collision
-## shapei yok birbirlerinin içine giriyorlar girmemeleri gerek diğer
-## yaratıklarla çarpışmalılar diğer herkes gibi") - bkz. skeleton_pet.gd'deki
-## AYNI notun karşılığı (bu dosya şu an hiçbir yerden çağrılmıyor, bkz. dosya
-## başı notu, ama tutarlılık için AYNI düzeltme uygulandı).
 var _body_radius: float = 18.7
 
 var owner_player: Node2D = null
@@ -62,18 +49,8 @@ var _incoming_dmg_timer: float = 0.0
 var _animation_state: String = "walk"
 var _animation_frame: int = 0
 var _animation_elapsed: float = 0.0
-## Histerezis (hysteris) tamponu: hortlağın geri kaçarken sürekli git-gel yapıp
-## titreşmesini/glitchlenmesini önlemek için - kalkan mesafesinden (170) yakınsa
-## geri kaçma moduna girer, hedeften 210px uzaklaşana kadar da bu moddan
-## çıkmaz, böylece hareket akıcı olur.
 var _backing_away: bool = false
 
-## Multiplayer: bkz. skeleton_pet.gd'deki AYNI notun karşılığı - kozmetik
-## kopya, hedef ararken sahibe değil "enemies" grubuna baktığından
-## owner_player set edilmese bile GERÇEK pet'ten bağımsız kendi başına
-## hareket etmeye devam ediyordu (kullanıcı bildirimi: "necromancerin
-## yaratıklarını ufacık ve çok hızlı hareket ederken görüyorlar").
-## _is_network_visual true olunca bu bağımsız yapay zeka tamamen kapanır.
 var network_instance_id: String = ""
 var _is_network_visual: bool = false
 var _network_target_position: Vector2 = Vector2.ZERO
@@ -83,8 +60,6 @@ var _network_state_received: bool = false
 
 
 func _ready() -> void:
-	## Kullanıcı isteği (bkz. EntityScale): tüm varlıklar gibi evcil hayvanlar da
-	## %5 küçülür - görsel ve gövde çemberi orantılı.
 	EntityScale.shrink(sprite, get_node_or_null("CollisionShape2D"))
 	collision_layer = 0
 	collision_mask = 0
@@ -93,12 +68,9 @@ func _ready() -> void:
 		sprite.texture = WALK_TEXTURE
 		sprite.hframes = HFRAMES
 		sprite.vframes = VFRAMES
-		sprite.modulate = Color(0.55, 0.95, 0.55, 0.88) ## Yeşil ton (Necromancer müttefiği)
+		sprite.modulate = Color(0.55, 0.95, 0.55, 0.88)
 
 
-## bkz. skeleton_pet.gd'deki aynı imza/gerekçe - stat_percent (Hortlak için
-## %100) hız/saldırı gücü/zırh statlarına, hp_percent (Hortlak için de %100)
-## sadece cana uygulanır.
 func setup_from_player(player: Node, stat_percent: float, hp_percent: float, life: float) -> void:
 	owner_player = player
 	lifespan = life
@@ -128,7 +100,6 @@ func _physics_process(delta: float) -> void:
 	_broadcast_network_state()
 
 
-
 func _process(delta: float) -> void:
 	_advance_animation(delta)
 
@@ -137,10 +108,6 @@ func mark_as_network_visual() -> void:
 	_is_network_visual = true
 
 
-## DÜZELTME: remote_player.gd _update_pet_visual_state() bu fonksiyonu
-## sprite_row dahil 3 argümanla çağırıyor (bkz. skeleton_pet.gd/player_pet.gd
-## AYNI düzeltme) - eski 2 parametreli imza "too many arguments" hatasıyla
-## sessizce başarısız oluyordu.
 func update_network_pet_state(pos: Vector2, is_attacking: bool, _sprite_row: int = -1) -> void:
 	_network_target_position = pos
 	_network_state_received = true
@@ -160,9 +127,6 @@ func _process_network_visual(delta: float) -> void:
 	global_position = global_position.lerp(_network_target_position, min(1.0, delta * 12.0))
 
 
-## DÜZELTME (kullanıcı bildirimi: necromancer oynayınca "rasgele oyundan
-## atılma" - bkz. skeleton_pet.gd'deki aynı düzeltmenin üstündeki ayrıntılı
-## not): yayın aralığı flood/kick riskini azaltmak için arttırıldı.
 func _broadcast_network_state() -> void:
 	if not NetworkManager.is_multiplayer_active or network_instance_id.is_empty():
 		return
@@ -188,18 +152,12 @@ func _update_focus_target() -> void:
 	_focus_target = nearest
 
 
-## Kilit fark: hedefe koşup durmak yerine - hedef KEEP_DISTANCE'tan yakınsa
-## ondan UZAKLAŞIR, FIRE_RANGE'in dışındaysa (ama KEEP_DISTANCE'tan da
-## uzaksa) yaklaşır, ikisi arasındaysa (iyi menzil) yerinde durup ateş eder.
 func _process_movement(_delta: float) -> void:
-	## DÜZELTME: bkz. skeleton_pet.gd'deki AYNI notun karşılığı - ayrışma
-	## itişi artık TÜM dallarda (ateş ederken beklemek dahil) uygulanıyor.
 	var separation: Vector2 = _compute_pet_separation()
 	if _focus_target and is_instance_valid(_focus_target):
 		var to_target: Vector2 = _focus_target.global_position - global_position
 		var dist: float = to_target.length()
 
-		# Histerezis eşikleri
 		if dist < KEEP_DISTANCE:
 			_backing_away = true
 		elif dist > KEEP_DISTANCE + 40.0:
@@ -236,7 +194,6 @@ func _process_movement(_delta: float) -> void:
 		move_and_slide()
 
 
-## bkz. skeleton_pet.gd'deki BİREBİR AYNI fonksiyonlar/gerekçe.
 const PET_SEPARATION_GAP := 2.0
 const PET_SEPARATION_CHECK_RADIUS := 100.0
 const PET_SEPARATION_FORCE := 130.0
@@ -325,7 +282,6 @@ func _play_attack_animation() -> void:
 
 
 func _process_attack(delta: float) -> void:
-	## 2026-10-12: sahibi ölü/yerde yatıyorsa saldırmaz.
 	if is_instance_valid(owner_player) and owner_player.get("is_dead") == true:
 		return
 	if _animation_state == "attack":
@@ -339,19 +295,18 @@ func _process_attack(delta: float) -> void:
 		return
 	_attack_timer = ATTACK_INTERVAL
 	_play_attack_animation()
-	
-	# Saldırdığına dair yeşil menzilli mermi fırlatır (visual + collision damage)
+
 	var proj_scene: PackedScene = load("res://scenes/projectile.tscn")
 	if proj_scene:
 		var proj := proj_scene.instantiate() as Area2D
 		get_tree().current_scene.add_child(proj)
 		proj.global_position = global_position
-		proj.collision_mask = 4 # Düşmanlara çarpar (enemies layer=3 / mask=4)
+		proj.collision_mask = 4
 		proj.set("damage", attack_power)
 		proj.set("speed", 400.0)
 		var dir := (_focus_target.global_position - global_position).normalized()
 		proj.set("direction", dir)
-		proj.modulate = Color(0.3, 1.0, 0.4) # Yeşil büyü mermisi tonu
+		proj.modulate = Color(0.3, 1.0, 0.4)
 
 
 func _process_incoming_damage(delta: float) -> void:
@@ -361,7 +316,7 @@ func _process_incoming_damage(delta: float) -> void:
 	var total: float = 0.0
 	for e in EnemyQueryScript.candidates(get_tree(), global_position, INCOMING_CONTACT_RANGE + 1.0):
 		if not is_instance_valid(e) or e.get("is_dead") == true or e.get("is_frozen") == true:
-			continue ## donmuş/sersemlemiş yaratık temas hasarı vermez
+			continue
 		if global_position.distance_to(e.global_position) <= INCOMING_CONTACT_RANGE:
 			total += float(e.get("contact_damage")) if "contact_damage" in e else INCOMING_FALLBACK_DAMAGE
 	if total > 0.0:

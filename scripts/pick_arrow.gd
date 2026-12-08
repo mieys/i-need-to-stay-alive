@@ -1,13 +1,7 @@
 extends Control
 
-## SEÇİM OKU (madde 759, 2026-11-16; kullanıcı 4 prototipten "D ile B'yi birleştir": altın çerçeve + işaretçi ok). Seçili kartın Gömme Tepsi
-## çerçevesinin (PortraitFace.FramedPortrait) çocuğu, tam boy; aşağı bakan 9x6 sanat px ok: ucu çerçevenin üst kenarının 2 sanat px içinde,
-## gövdesi çerçevenin üstünde. YEREL koordinatta çizilir -> düğmenin nefes / basma ölçeğiyle birlikte hareket eder. Açıkken her yarım
-## periyotta 1 sanat px AŞAĞI iner (piksel adımı, yumuşak değil); yukarı zıplasa ilk satırda başlık çubuğuna değerdi.
-## Kullanım: const PickArrow := preload("res://scripts/pick_arrow.gd"); var a := PickArrow.new(); a.t = 3.0; holder.add_child(a); a.set_on(true)
 
 const HudTheme := preload("res://scripts/hud_theme.gd")
-## o dış hat, H açık altın üst sıra, A altın
 const ROWS: Array[String] = ["ooooooooo", "oHHHHHHHo", ".oAAAAAo.", "..oAAAo..", "...oAo...", "....o...."]
 const BOB_PERIOD := 1.1
 

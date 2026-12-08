@@ -1,20 +1,15 @@
 extends RefCounted
 
-## Uzak oyuncudaki ışının (Yıldırım / Gökkuşağı) ağdan gelen uç konumlarını yumuşatır. Kaster ışın konumunu ~20 Hz yollar
-## (weapon.gd should_throttle 0.05); sabit hedefe kilitli ışında fark edilmez, ama Talon E'de ışın saniyede ~2/3 tur dönerken her
-## güncelleme 12-14 derece = ~80 px sıçrama olurdu. Son iki örnek arasında doğrusal ara değer: görüntü en çok bir güncelleme aralığı
-## (~50 ms) geriden gelir; 14 derecelik kirişte kısalma %0,7 (görünmez).
 
 var _from_a: Vector2 = Vector2.ZERO
 var _to_a: Vector2 = Vector2.ZERO
 var _from_b: Vector2 = Vector2.ZERO
 var _to_b: Vector2 = Vector2.ZERO
 var _t: float = 0.0
-var _interval: float = 0.05 ## son iki örneğin gerçek aralığından (üstel ortalama) öğrenilir
+var _interval: float = 0.05
 var _count: int = 0
 
 
-## Yeni ağ örneği. Aralık 0,02-0,15 sn'ye kırpılır (paket kaybında / ilk örnekte uç değerler görüntüyü bozmasın).
 func push(from_pos: Vector2, to_pos: Vector2) -> void:
 	if _count == 0:
 		_from_a = from_pos

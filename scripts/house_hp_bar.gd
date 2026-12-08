@@ -1,16 +1,10 @@
 extends Control
-const Loc := preload("res://scripts/localization.gd") ## dil desteği: Loc.t / Loc.pct (madde 446)
+const Loc := preload("res://scripts/localization.gd")
 
-## EVİN CANI çubuğu (madde 313, kullanıcı: "evin canı gözükmeli hasar alırken"). İki kip, ikisi de boss_bar_art.gd'nin piksel parçalarıyla
-## (ahşap plaket + parşömen ad tabelası + kırmızı bantlı dolgu, m5x7 yazı):
-##  - HUD (house_interior.gd CanvasLayer): yerel oyuncu evdeyken ve ev hasarlıyken / saldırı altındayken ekranın üst ortasında; boss barı
-##    görünüyorsa onun altında. Saldırı altındayken çerçeve vuruş anlarında kısa kırmızı parlar (pulse()).
-##  - Dünya (world = true, dışarıdaki evin kapısının üstünde): ev hasarlı/yıkıkken; yıkıkken tabela "EV YIKIK", çubuk onarımı gösterir.
-## Ağ yok: HouseSiege'in eşitlenen durumunu okur.
 
 const ArtScript: GDScript = preload("res://scripts/boss_bar_art.gd")
 
-const W := 132 ## sanat pikseli
+const W := 132
 const TAB_H := 13
 const PLATE_Y := 11
 const PLATE_H := 17
@@ -24,9 +18,9 @@ const FADE := 0.25
 
 var siege: HouseSiege = null
 var house: Node = null
-var world: bool = false ## true: dünyada evin üstünde (Node2D ebeveyn), s = 1 yerel birim
+var world: bool = false
 var scale_px: float = HUD_SCALE
-var bar_w: int = W ## dünya kipinde daha dar
+var bar_w: int = W
 
 var _ratio: float = 1.0
 var _title: String = "EVİN CANI"
@@ -46,7 +40,6 @@ func _ready() -> void:
 	visible = false
 
 
-## Vuruş anı (house_damage_fx.gd): çerçeve kısa kırmızı parlar.
 func pulse() -> void:
 	_pulse = 0.18
 
@@ -109,10 +102,9 @@ func _draw() -> void:
 	var s: float = scale_px
 	var o := Vector2.ZERO
 	var A := ArtScript
-	## ad tabelası (parşömen, iki altın çivi)
 	var W: int = bar_w
 	var tw: float = A.text_width(_title, s)
-	var sw: int = int(tw) + 20
+	var sw: int = mini(int(tw) + 20, W)
 	var sx: int = (W - sw) / 2
 	A.rrect(self, o, s, sx, 0, sw, TAB_H, A.OUT)
 	A.r(self, o, s, sx + 1, 1, sw - 2, TAB_H - 2, A.PARCH)
@@ -121,7 +113,6 @@ func _draw() -> void:
 	for nx in [sx + 3, sx + sw - 4]:
 		A.nail(self, o, s, nx, 5)
 	A.text(self, o, s, sx + 10, 3, _title, A.INK)
-	## ahşap plaket (vuruş anında kırmızı kenar)
 	var edge: Color = A.RED_L if _pulse > 0.0 else A.OUT
 	A.rrect(self, o, s, 0, PLATE_Y, W, PLATE_H, edge)
 	A.r(self, o, s, 1, PLATE_Y + 1, W - 2, PLATE_H - 2, A.W_FACE)
@@ -129,7 +120,6 @@ func _draw() -> void:
 	A.r(self, o, s, 1, PLATE_Y + PLATE_H - 2, W - 2, 1, A.W_DK)
 	A.nail(self, o, s, 2, PLATE_Y + 7)
 	A.nail(self, o, s, W - 3, PLATE_Y + 7)
-	## çubuk
 	var bw: int = W - BAR_X * 2
 	A.r(self, o, s, BAR_X - 1, BAR_Y - 1, bw + 2, BAR_H + 2, A.OUT2)
 	A.hp_bar_trail(self, o, s, BAR_X, BAR_Y, bw, BAR_H, _ratio, -1.0)

@@ -1,23 +1,12 @@
 extends "res://scripts/enchant_behavior.gd"
 
-## Seken Çelik (Çakram, kalıcı özellik; madde 591, 2026-11-11) - bkz. weapon_traits.gd "seken_celik". Eski "Çifte Dönüş"ün (her N. atışta
-## ikinci çakram) yerine; kullanıcı: "chakram şu an boomerangın özelliğini kullanıyor" -> çakrama özgü özellik + final.
-##  - SEKME: çarptığı düşmandan sana dönmek yerine rico_range içindeki en yakın, bu atışta vurulmamış düşmana seker (rico_count kez),
-##    sekerek vurulan isabet ilk isabetin rico_dmg katı. Mekanik boomerang_projectile.gd'de (_try_bounce); burada mermiye ayarlar yazılır
-##    (projectile_extra kasterde, look_extra "props" ile uzak kopyada da) ve her sekme diğer oyunculara "chakram_leg" olarak gider.
-##  - Çentik: sekerek vurulan düşman rico_slow kadar 1 sn yavaşlar (hit_extra; proj.bounces_done > 0 = sekme bacağının isabeti).
-##  - FİNAL Çelik Değirmen: çakram dönmeye başladığı yerde (son sekme / bacak sonu) kendinin çelik kopyasını bırakır - mill_dur sn yerinde
-##    döner, mill_radius içine mill_tick'te bir SG x mill_ap (alan hasarı). Aynı anda en fazla 1 kopya; atış hiçbir şeye vurmadıysa kopya yok.
-##    Hasar yalnız kasterde (bu dosya), görsel scripts/chakram_mill_fx.gd (EnchantFx "chakram_mill", güvenilir kanal).
-## Tüm hasar/yavaşlatma yetkisi silahın sahibinde (diğer silah vuruşları gibi).
 
 const ChakramMillScript := preload("res://scripts/chakram_mill_fx.gd")
 const LimboScript := preload("res://scripts/limbo.gd")
 const SLOW_DUR := 1.0
 
-var bounces: int = 0 ## gerçekleşen sekme sayısı (test/gözlem)
-var mills: int = 0 ## bırakılan kopya sayısı (test/gözlem)
-## Etkin kopya(lar): {pos, t, tick}. Silahın meta'sında (keep) - geliştirme alınınca davranış yeniden kurulsa da süren kopya vurmaya devam eder.
+var bounces: int = 0
+var mills: int = 0
 var _mills: Array = []
 
 
@@ -35,7 +24,6 @@ func projectile_extra(proj: Node2D, _target: Node2D, _is_extra: bool) -> void:
 	proj.set("net_pid", randi_range(1, 2147483646))
 
 
-## Uzak kopya da sekme hakkını bilsin (çarpınca kendi dönmesin, kasterin "chakram_leg" mesajını beklesin) + kimliği.
 func look_extra(proj: Node2D, d: Dictionary) -> Dictionary:
 	if proj == null or not ("bounce_left" in proj) or int(proj.get("bounce_left")) <= 0:
 		return d

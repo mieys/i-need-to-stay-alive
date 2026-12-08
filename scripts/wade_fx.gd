@@ -1,21 +1,5 @@
 extends Node
 
-## SUYA GİREN AYAKLAR (madde 525, Kara Bataklık; kullanıcı: "bataklık sularından geçilebilmeli ancak geçerken karakterlerin (uçanlar hariç)
-## ayakları suya girmiş gibi görünmeli, hafif derinlik hissi olmalı"). main.gd kurar (MapProfiles.water_walkable()). Tamamen görsel + yerel:
-## her ekran kendi gördüğü karakterleri çizer, ağ olayı YOK (konumlar zaten eşitli, su maskesi haritanın sabit verisi).
-##
-## Kim: yerel oyuncu + uzak oyuncu kuklaları ("player" / "remote_players"), yerde yürüyen evciller (Kirpi, Minik Cadı; sahibin çocuğu),
-## çağrılan dostlar ("player_allies"; süzülen Hayalet Hizmetkâr hariç) ve görüntüdeki yaratıklar (EnemyQuery). UÇANLAR HARİÇ: yarasa formu,
-## süpürge (süren + yolcu), Melek havalanması, Büyücü Yükselişi, Hadime Q süzülmesi, Shaman golem sıçrayışı, Matthew Elektrik Topu, ruh hâli;
-## yaratıklarda hayalet / yarasa / uçan şeytan / banshee / röntgen (süzülen göz) / yeraltı kurtları (FLYING_FAMILIES).
-##
-## Nasıl: karakterin ayak noktası (main._creature_foot_y: sprite'ın görünen alt satırı, boy buff'ları dahil) su maskesinde suysa
-## (assets/map/bataklik_su_derinlik.png, 2 dünya px / teksel, değer = kıyıya uzaklık) karakterin sprite'ının HEMEN ARDINA bir örtü düğümü
-## (aynı z, sprite'ın kardeşi -> önündeki/arkasındaki karakterlerle çizim sırası doğru) eklenir; örtü scenes/bataklik_su_ayak.gdshader ile
-## ayağın çevresine suyun kendi rengini boyar (şerit + su çizgisi + halkalar, kıyıda kara piksele taşmaz). Derinlik kıyıda 1-2 px, kıyıdan
-## uzaklaştıkça artar (oyuncu en çok DEPTH_PLAYER, yaratık boyuna oranla). Hareket ederken halka sık, dururken seyrek.
-## Maliyet: yalnız görüntüdeki ve suda olan karakterlere örtü çizilir (örtü başına tek dörtgen); yaratıklar her WADE_ENEMY_EVERY karede bir
-## yoklanır, örtüsü olanlar her kare.
 
 const EnemyQueryScript := preload("res://scripts/enemy_world/enemy_query.gd")
 const MapProfilesScript := preload("res://scripts/map_profiles.gd")
@@ -26,33 +10,29 @@ const FLYING_FAMILIES := {"hayalet": true, "yarasa": true, "ucansetan": true, "b
 	"sandworm": true}
 const PET_NODES: Array[String] = ["Kirpi", "Slime"]
 const MELEK_ASCEND_SCENE := "res://scenes/fx_melek_ascend.tscn"
-const DEPTH_PLAYER := 5.0      ## oyuncunun en derin su çizgisi (ayaktan px; karakter ~29 px boyunda -> baldır)
+const DEPTH_PLAYER := 5.0
 const DEPTH_MIN := 1.0
 const DEPTH_CREATURE_RATIO := 0.15
 const DEPTH_CREATURE_MAX := 8.0
-const CREATURE_SHADOW_PAD := 2.0 ## yaratık karelerinin altında gömülü gölge var: ayak satırı gölgenin altı -> su çizgisi biraz yukarı
+const CREATURE_SHADOW_PAD := 2.0
 const HALF_PLAYER := 7.0
 const RING_GROW := 9.0
-const RING_LIFE := 0.8         ## halkanın büyüyüp sönme süresi (sn)
+const RING_LIFE := 0.8
 const RING_EVERY_MOVING := 0.38
 const RING_EVERY_IDLE := 1.7
-const MOVE_EPS := 6.0          ## px/sn üstü = hareket
+const MOVE_EPS := 6.0
 const WADE_ENEMY_EVERY := 2
 const VIEW_PAD := 64.0
 const OVERLAY_NAME := "SuAyakOrtusu"
-## SUYUN ALTINDA YARATIK (Dört Köşe adası, madde 813; kullanıcı: "yaratıklar sudan gelirken suyun altında gözüksün"): MapProfiles.creatures_from_sea
-## haritasında yaratığın görseli (sprite self_modulate) kıyıdan uzaklaştıkça SEA_TINT'e (mavimsi + yarı saydam: altından deniz görünür) döner,
-## kıyıya yaklaşınca sudan çıkar gibi açılır; örtünün şeridi / su çizgisi çizilmez (deniz rengi sabit değil, dikdörtgen kalırdı), yüzeyde yalnız
-## halkalar. Görsel + yerel (her peer kendi gördüğünü boyar, ağ olayı yok). Oyuncular denize giremez.
 const SEA_TINT := Color(0.52, 0.76, 0.92, 0.5)
-const SEA_TINT_FULL_W := 0.55   ## su maskesi değeri (kıyıya uzaklık 0..1, 1 = 40 px) bunun üstünde tam batık
+const SEA_TINT_FULL_W := 0.55
 const SEA_RING_WATER := Color(0.22, 0.4, 0.52)
 const SEA_RING_SHINE := Color(0.78, 0.9, 0.97)
 
 var _mask_img: Image = null
 var _mask_tex: Texture2D = null
 var _mask_size := Vector2.ONE
-var _overlays: Dictionary = {} ## sahip örnek kimliği -> Overlay
+var _overlays: Dictionary = {}
 var _frame: int = 0
 var _main: Node = null
 var _sea: bool = MapProfilesScript.creatures_from_sea()
@@ -64,16 +44,15 @@ class Overlay extends Node2D:
 	var half: float = 7.0
 	var depth: float = 3.0
 	var feet := Vector2.ZERO
-	var rings := [Vector2(1.0, 0.0), Vector2(1.0, 0.0)] ## (faz, güç)
+	var rings := [Vector2(1.0, 0.0), Vector2(1.0, 0.0)]
 	var ring_timer: float = 0.0
 	var last_pos := Vector2.INF
 	var seen_frame: int = -1
-	var shadow: CanvasItem = null ## sahibin ayak gölgesi ("Shadow", ground_shadow.gd): suyun içinde koyu delik gibi duruyordu -> suda gizli
-	var vis: CanvasItem = null ## sahibin görseli (denizde batık boyama, SEA_TINT)
+	var shadow: CanvasItem = null
+	var vis: CanvasItem = null
 	var tint_base: Color = Color.WHITE
 	var tinted: bool = false
 
-	## Denizde batık boyama: k 0 = kendi rengi, 1 = SEA_TINT (self_modulate; çıkınca eski değer geri)
 	func set_sea_tint(k: float) -> void:
 		if vis == null or not is_instance_valid(vis):
 			return
@@ -82,7 +61,6 @@ class Overlay extends Node2D:
 			tinted = true
 		vis.self_modulate = tint_base * Color.WHITE.lerp(SEA_TINT, k)
 
-	## Suda / değil: örtü görünürlüğü + ayak gölgesi (self_modulate: gölgenin başka kodlarca kullanılan visible / modulate'ine dokunmaz).
 	func set_wading(on: bool) -> void:
 		if visible != on:
 			visible = on
@@ -94,7 +72,6 @@ class Overlay extends Node2D:
 				vis.self_modulate = tint_base
 
 	func _draw() -> void:
-		## Dünya koordinatında tek dörtgen (sahibin ölçek / çevirmesinden bağımsız); shader dünya pikseline göre çizer.
 		draw_set_transform_matrix(get_global_transform().affine_inverse())
 		var rx: float = half + 1.0 + RING_GROW + 1.0
 		var ry: float = maxf(2.0, rx * 0.42) + 1.0
@@ -120,7 +97,6 @@ func _ready() -> void:
 	_mask_size = Vector2(_mask_img.get_size())
 
 
-## Dünya konumundaki su değeri 0..1 (0 = kara / maske dışı).
 func water_at(world: Vector2) -> float:
 	if _mask_img == null:
 		return 0.0
@@ -132,7 +108,6 @@ func water_at(world: Vector2) -> float:
 	return 0.0 if v <= 0.002 else (v * 255.0 - 1.0) / 254.0 + 0.001
 
 
-## Karakterin ayak noktası (dünya, tam piksel): görsel örtüyle ve yavaşlatmayla AYNI nokta.
 func _feet_of(n: Node2D) -> Vector2:
 	var pos: Vector2 = n.global_position
 	var fy: float = pos.y
@@ -141,19 +116,17 @@ func _feet_of(n: Node2D) -> Vector2:
 	return Vector2(pos.x, fy).floor()
 
 
-## Ayakları suyun içinde mi (uçanlar / ölüler / ruh hâlindekiler hariç) - görsel örtü ve hareket yavaşlatması ortak kural.
 func is_wading(n: Node2D) -> bool:
 	if _mask_img == null or not n.is_inside_tree() or is_airborne(n):
 		return false
 	return water_at(_feet_of(n)) > 0.0
 
 
-## Havada mı (suya girmez): oyuncu / kukla durumları ve uçan yaratık aileleri.
 static func is_airborne(n: Node) -> bool:
 	if n.has_method("is_buyucu_airborne") and bool(n.call("is_buyucu_airborne")):
 		return true
 	for prop: String in ["_vampir_bat_form_active", "_vampir_bat_form", "_cadi_broom_active", "_cadi_broom", "_hadime_q_active", "_hadime_q",
-			"_shaman_golem_jumping", "_matthew_ball_active", "in_limbo", "is_dead"]:
+			"_shaman_golem_jumping", "_korsan_airborne", "_matthew_ball_active", "in_limbo", "is_dead"]:
 		if n.get(prop) == true:
 			return true
 	var mb: Variant = n.get("_matthew_ball")
@@ -192,7 +165,6 @@ func _process(delta: float) -> void:
 			chars.append(a)
 	for n in chars:
 		_update(n as Node2D, view, delta, false)
-	## Yerel oyuncu suda yürüyorsa toplam hareket hızı %25 düşer (madde 596, player.gd WADE_MOVE_MULT); görsel koşullarından (görüntü / görünürlük) bağımsız.
 	for p in tree.get_nodes_in_group("player"):
 		if p is Node2D and "wade_slow_active" in p:
 			p.set("wade_slow_active", is_wading(p as Node2D))
@@ -206,9 +178,8 @@ func _process(delta: float) -> void:
 			if not full and not _overlays.has(e2.get_instance_id()):
 				continue
 			_update(e2, view, delta, true)
-	## bu karede görülmeyen (görüntü dışı / ölmüş) örtüler gizlenir, sahibi silinenler unutulur
 	for id in _overlays.keys():
-		var ov_v: Variant = _overlays[id] ## serbest kalmış örtü tipli değişkene atanırsa hata verir (sahibi ölen yaratık) - önce denetim
+		var ov_v: Variant = _overlays[id]
 		if not is_instance_valid(ov_v) or not is_instance_valid((ov_v as Overlay).owner_node):
 			_overlays.erase(id)
 			continue
@@ -254,15 +225,12 @@ func _update(n: Node2D, view: Rect2, delta: float, creature: bool) -> void:
 		var body: Vector2 = _creature_body(n)
 		half = clampf(body.x * 0.62, 3.0, 26.0)
 		depth_max = clampf(body.y * DEPTH_CREATURE_RATIO, 2.0, DEPTH_CREATURE_MAX) + (CREATURE_SHADOW_PAD if creature else 0.0)
-	## kıyıda sığ: derinlik kıyıya uzaklıkla artar (yumuşak), tam sayıya yuvarlanır (piksel ızgarası)
 	var depth: float = roundf(lerpf(DEPTH_MIN, depth_max, smoothstep(0.0, 1.0, w)))
-	## Kara Bataklık batma (bataklik_tehlike.gd): oyuncu / kukla gömüldükçe su çizgisi tam piksel derinleşir (yerel: player.gd, kukla: extra["wsk"]).
 	var sink: Variant = n.get("wade_sink_px")
 	if sink is int and int(sink) > 0:
 		depth += float(sink)
 	var moving: bool = ov.last_pos != Vector2.INF and ov.last_pos.distance_to(pos) / maxf(delta, 0.0001) > MOVE_EPS
 	ov.last_pos = pos
-	## halkalar: hareket ederken sık ve güçlü, dururken seyrek ve soluk
 	for i in range(2):
 		var r: Vector2 = ov.rings[i]
 		if r.x < 1.0:
@@ -287,8 +255,6 @@ func _update(n: Node2D, view: Rect2, delta: float, creature: bool) -> void:
 	ov.queue_redraw()
 
 
-## Örtü: sahibin görselinin (AnimatedSprite2D / Sprite2D) HEMEN ardına, onun z'siyle -> sprite'ın üstünde, sahibin diğer süslerinin
-## (kalkan baloncuğu, can çubuğu) altında; başka karakterlerle sıralama sahibin z'sini izler.
 func _make_overlay(n: Node2D) -> Overlay:
 	var vis: Node2D = null
 	for cn: String in ["AnimatedSprite2D", "Sprite2D", "Anim", "Sprite"]:
@@ -311,14 +277,13 @@ func _make_overlay(n: Node2D) -> Overlay:
 	m.set_shader_parameter("maske_boyut", _mask_size)
 	m.set_shader_parameter("maske_teksel", MASK_TEXEL)
 	m.set_shader_parameter("halka_maks", RING_GROW)
-	## madde 714: su ana haritanın shader'ı, sabit renkli - örtü aynı rengi çizer (profil "su_doku")
 	var su_cfg: Dictionary = MapProfilesScript.current().get("su_doku", {})
 	if su_cfg.has("renk"):
 		m.set_shader_parameter("su_rengi", su_cfg["renk"])
 	if su_cfg.has("sirt"):
 		m.set_shader_parameter("parilti_rengi", su_cfg["sirt"])
-	WaterFxScript.apply_murk(m, su_cfg) ## bulanık su: örtü suyla aynı dip + pis su rengini çizer (yoksa ayakta dikdörtgen)
-	if _sea: ## denizde yalnız yüzey halkaları (bkz. SEA_TINT notu)
+	WaterFxScript.apply_murk(m, su_cfg)
+	if _sea:
 		m.set_shader_parameter("su_rengi", SEA_RING_WATER)
 		m.set_shader_parameter("parilti_rengi", SEA_RING_SHINE)
 		m.set_shader_parameter("ortu_ust", 0.0)
@@ -346,7 +311,7 @@ func _creature_body(n: Node2D) -> Vector2:
 	var depth: Node = harita.get_node_or_null("DepthOccluders") if harita != null else null
 	if depth != null and depth.has_method("creature_body"):
 		body = depth.call("creature_body", n)
-		body = Vector2(body.x / 1.15, body.y / 1.15) ## creature_body'nin BODY_MARGIN payı geri alınır
+		body = Vector2(body.x / 1.15, body.y / 1.15)
 	n.set_meta("_wade_body", body)
 	return body
 

@@ -1,23 +1,13 @@
 extends Node
 
-## Sallanan ağaçlar (scenes/sallanan ağaç.gdshader) için yardımcı - kullanıcı isteği (2026-09-26): Harita > "Shader Eklenecek" >
-## "Ağaç 0/1/2" katmanlarındaki ağaçlar hafifçe sallansın. Ağaçlar karo katmanında KALIR (Tiled'dan eklenen her şey çalışır).
-##
-## AĞAÇ AYIRMA: bir ağaç atlasta dikdörtgen bir karo bloğu. Haritada sağdaki hücre atlasta sağdaki karoysa (çevrilmiş karoda
-## soldaki), alttaki hücre atlasta alttaki karoysa ikisi aynı ağaçtır (aynı kaynak + aynı çevirme). Sadece "dolu komşu" ile
-## birleştirmek harita kenarlarında üst üste dizilmiş ağaçları TEK dev ağaç yapıyordu (kök en alttaki ağaçta, tepedekiler
-## çok sallanırdı) - atlas komşuluğu onları ayırıyor (Harita.tmx'te ölçüldü: Ağaç 0/1/2 = 27/21/6 ağaç).
-## Kök = ağacın en alt satırındaki son opak piksel satırı, boy = kökten ağacın en üst opak satırına. 2 karodan kısa parçalar
-## (harita kenarında kesilmiş ağaç dipleri) sallanmaz; az yeşilli (yapraksız, kuru) ağaçlar yarım genlikle sallanır.
-## Rüzgar/fırtına: atmosphere.gd get_sway_multiplier (otlarla aynı çarpan). Tamamen yerel/kozmetik, ağ gerekmez.
 
 const SHADER_PATH := "res://scenes/sallanan ağaç.gdshader"
 const LAYER_PARENT := "Shader Eklenecek"
 const LAYER_PREFIX := "Ağaç"
 const MIN_SWAY_ROWS := 2
-const DRY_TREE_GREEN_RATIO := 0.4 ## yeşil piksel oranı bunun altındaysa kuru ağaç
+const DRY_TREE_GREEN_RATIO := 0.4
 const DRY_TREE_AMPLITUDE := 0.5
-const WAVE_SCALE := 0.004 ## ortak esinti dalgası: kökün dünya x'i x bu = faz (radyan)
+const WAVE_SCALE := 0.004
 
 var _materials: Array[ShaderMaterial] = []
 var _base_strength: float = 1.4
@@ -27,7 +17,6 @@ var _image_cache: Dictionary = {}
 var _tile_stat_cache: Dictionary = {}
 
 
-## main.gd çağırır. Katmanlar yoksa (test sahnesi, başka harita) sessizce hiçbir şey yapmaz.
 func setup(harita: Node) -> void:
 	var parent: Node = harita.get_node_or_null(LAYER_PARENT)
 	if parent == null:
@@ -39,8 +28,6 @@ func setup(harita: Node) -> void:
 		var layer := child as TileMapLayer
 		if layer == null or layer.tile_set == null or not String(layer.name).begins_with(LAYER_PREFIX):
 			continue
-		## Her katman KENDİ materyal kopyasını alır (kendi hücre verisi). Sahnede başka bir shader varsa (açık editörün eski
-		## hâli yeniden kaydetmesi gibi) çalışma anında doğrusu takılır - bkz. grass_sway.gd aynı not.
 		var mat := ShaderMaterial.new()
 		mat.shader = shader
 		var cur := layer.material as ShaderMaterial
@@ -67,7 +54,6 @@ func _write_cell_data(mat: ShaderMaterial, layer: TileMapLayer) -> void:
 		return
 	var ts: TileSet = layer.tile_set
 	var cells: Array[Vector2i] = layer.get_used_cells()
-	## Hücre -> [kaynak, atlas koordinatı, çevrik mi]
 	var info: Dictionary = {}
 	var padding_src: TileSetAtlasSource = null
 	for cell in cells:
@@ -83,7 +69,6 @@ func _write_cell_data(mat: ShaderMaterial, layer: TileMapLayer) -> void:
 		if src.has_tile(coords) and src.has_alternative_tile(coords, alt):
 			flip = src.get_tile_data(coords, alt).flip_h
 		info[cell] = [sid, coords, flip]
-	## Union-find: atlas komşuluğu olan hücreler aynı ağaç.
 	var parent: Dictionary = {}
 	for cell in info:
 		parent[cell] = cell
@@ -120,7 +105,6 @@ func _write_cell_data(mat: ShaderMaterial, layer: TileMapLayer) -> void:
 			max_y = maxi(max_y, cell.y)
 			min_x = mini(min_x, cell.x)
 			max_x = maxi(max_x, cell.x)
-		## Kök (en alt satırın son opak satırı) ve tepe (en üst satırın ilk opak satırı), texel - ağacın üst hücresinin üstüne göre.
 		var root_px: int = (max_y - min_y) * 16 + 16
 		var top_px: int = 0
 		var last_row: int = -1
@@ -132,7 +116,6 @@ func _write_cell_data(mat: ShaderMaterial, layer: TileMapLayer) -> void:
 			var src := ts.get_source(a[0]) as TileSetAtlasSource
 			if src.texture == null or not src.has_tile(a[1]):
 				continue
-			## Aynı atlas karosunun piksel taraması bir kez yapılır (aynı ağaç türü haritada yüzlerce kez geçer; yükleme donmasının büyük kısmıydı, madde 440).
 			var st: Array = _tile_stats(src, a[0], a[1])
 			if st.is_empty():
 				continue
@@ -167,7 +150,6 @@ func _write_cell_data(mat: ShaderMaterial, layer: TileMapLayer) -> void:
 		mat.set_shader_parameter("karo_dolgu", 1.0 if padding_src.use_texture_padding else 0.0)
 
 
-## Karonun [opak piksel sayısı, yeşil piksel sayısı, en alt opak satır (-1 yok), en üst opak satır (16 yok)]; doku okunamıyorsa boş dizi.
 func _tile_stats(src: TileSetAtlasSource, sid: int, coords: Vector2i) -> Array:
 	var key := Vector3i(sid, coords.x, coords.y)
 	if _tile_stat_cache.has(key):
