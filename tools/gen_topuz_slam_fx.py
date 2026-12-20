@@ -29,6 +29,31 @@ SMEAR_FPS = 60.0
 SMEAR_T0 = 0.21  # inişin başı (topuz_slam_math.gd SMEAR_AT)
 
 
+ALPHA_STEPS = 5.0
+
+
+class FlatLay(T.Lay):
+    """Prototipin tuvali sönmeyi Bayer ile (piksel atarak) yapıyordu; kullanıcı noktalı "parazit" görüntüyü istemiyor
+    (2026-12-19): aynı çizim, kademeli düz saydamlıkla."""
+
+    def put(self, x, y, col, a=1.0):
+        a = round(max(0.0, min(1.0, a)) * ALPHA_STEPS) / ALPHA_STEPS
+        if a > 0.0 and 0 <= x < T.FXW and 0 <= y < T.FXH:
+            self.a[y, x, 0:3] = col
+            self.a[y, x, 3] = max(self.a[y, x, 3], 255.0 * a)
+
+    def paint(self, y0, x0, mask, cols, alpha):
+        h, w = mask.shape
+        al = np.broadcast_to(np.round(np.clip(np.asarray(alpha, np.float32), 0.0, 1.0) * ALPHA_STEPS) / ALPHA_STEPS, mask.shape)
+        m = mask & (al > 0.0)
+        if not m.any():
+            return
+        sub = self.a[y0:y0 + h, x0:x0 + w]
+        c = np.asarray(cols, np.float32)
+        sub[m, 0:3] = c[m] if c.ndim == 3 else c
+        sub[m, 3] = np.maximum(sub[m, 3], 255.0 * al[m])
+
+
 def to_im(lay):
     return Image.fromarray(np.clip(lay.a, 0, 255).astype(np.uint8), "RGBA")
 
@@ -37,7 +62,7 @@ def ground_top_frames():
     ground, top = [], []
     q = 0
     while True:
-        Ls = {"g": T.Lay(), "b": T.Lay(), "f": T.Lay()}
+        Ls = {"g": FlatLay(), "b": FlatLay(), "f": FlatLay()}
         T.A_fx(Ls, T.A_HIT + q / float(T.FXFPS))
         g, f = to_im(Ls["g"]), to_im(Ls["f"])
         if g.getbbox() is None and f.getbbox() is None and q > 3:
@@ -52,7 +77,7 @@ def smear_frames(tr):
     out = []
     q = 1  # t = SMEAR_T0 karesi boş (iz henüz yok)
     while True:
-        L = T.Lay()
+        L = FlatLay()
         T.A_live(L, tr, SMEAR_T0 + q / SMEAR_FPS)
         im = to_im(L)
         if im.getbbox() is None:

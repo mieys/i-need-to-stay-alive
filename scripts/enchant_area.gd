@@ -57,7 +57,7 @@ static func spawn(tree: SceneTree, area_kind: String, pos: Vector2, params: Dict
 	a.global_position = pos
 	if params.has("id"):
 		_by_id[str(params["id"])] = a
-	if is_authoritative and NetworkManager.is_multiplayer_active and not bool(params.get("no_net", false)):
+	if is_authoritative and NetworkManager.net_active(tree.current_scene) and not bool(params.get("no_net", false)):
 		var net: Dictionary = params.duplicate()
 		net["area"] = area_kind
 		NetworkManager.broadcast_enchant_area.rpc("area", pos, net)
@@ -166,6 +166,13 @@ func _ready() -> void:
 				_icon.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 				_icon.scale = Vector2.ONE * float(p.get("icon_scale", p.get("scale", 1.0)))
 				add_child(_icon)
+	if kind in ["blade", "orbit_blade"] and str(p.get("icon", "")) != "" and ResourceLoader.exists(str(p["icon"])):
+		_icon = Sprite2D.new()
+		_icon.texture = load(str(p["icon"]))
+		_icon.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+		_icon.scale = Vector2.ONE * float(p.get("icon_scale", 1.0))
+		_icon.rotation = float(p.get("icon_rot", 0.0))
+		add_child(_icon)
 	if kind == "line" and float(p.get("instant", 0.0)) > 0.0 and authoritative:
 		_line_damage_all(float(p["instant"]))
 	_from = global_position
@@ -320,7 +327,7 @@ func _hit(e: Node, amount: float) -> void:
 func _elem(e: Node, element_kind: String, params: Dictionary) -> void:
 	if not is_instance_valid(e) or not e.has_method("apply_element"):
 		return
-	if NetworkManager.is_multiplayer_active and NetworkManager.is_host and int(p.get("peer", 0)) > 0:
+	if NetworkManager.net_active(self) and NetworkManager.is_host and int(p.get("peer", 0)) > 0:
 		e.apply_element_host(element_kind, params, int(p["peer"]))
 	else:
 		e.apply_element(element_kind, params)
@@ -371,7 +378,7 @@ func _on_expire() -> void:
 
 func _poison_cloud_tick() -> void:
 	for e in _enemies_in(float(p.get("radius", 80.0))):
-		_elem(e, "poison", {"dps": float(p.get("dps", 1.0)), "cap": 200.0, "dur": 6.0, "stacks": 1, "quiet": true})
+		_elem(e, "poison", {"dps": float(p.get("dps", 1.0)), "cap": float(Enemy.POISON_CHAIN_CAP), "dur": 6.0, "stacks": 1, "quiet": true})
 
 
 func _steam_fog_tick() -> void:
@@ -561,7 +568,7 @@ func _line_tick() -> void:
 		_line_effect(e)
 		_status_effects(e, float(p.get("tick", 0.5)))
 	if bool(p.get("collect_xp", false)):
-		var my_id: int = multiplayer.get_unique_id() if NetworkManager.is_multiplayer_active and multiplayer.has_multiplayer_peer() else -1
+		var my_id: int = multiplayer.get_unique_id() if NetworkManager.net_active(self) and multiplayer.has_multiplayer_peer() else -1
 		var a: Vector2 = _origin
 		var b: Vector2 = _origin + _line_to()
 		for orb in get_tree().get_nodes_in_group("xp_orbs"):
@@ -587,10 +594,20 @@ func _line_effect(e: Node) -> void:
 				_elem(e, "mark", {"stacks": 1, "cap": 20})
 
 
+func _combo_hit(e: Node) -> void:
+	if has_meta("combo_hit"):
+		var cb: Variant = get_meta("combo_hit")
+		if cb is Callable and (cb as Callable).is_valid():
+			(cb as Callable).call(e)
+
+
 func _process_blade(delta: float) -> void:
 	var dir: Vector2 = Vector2(p.get("dir", Vector2.RIGHT)).normalized()
-	global_position += dir * float(p.get("speed", 900.0)) * delta
-	if not authoritative:
+	var step: float = float(p.get("speed", 900.0)) * delta
+	if bool(p.get("stop", false)):
+		step = minf(step, maxf(0.0, float(p.get("range", 220.0)) - _from.distance_to(global_position)))
+	global_position += dir * step
+	if not authoritative or float(p.get("width", 26.0)) <= 0.0:
 		return
 	var w: float = float(p.get("width", 26.0))
 	for e in _enemies_in(w):
@@ -599,6 +616,11 @@ func _process_blade(delta: float) -> void:
 			continue
 		_hit_once[id] = true
 		_hit(e, float(p.get("damage", 10.0)))
+		_combo_hit(e)
+		if has_meta("combo_beh"):
+			var cb: Variant = get_meta("combo_beh")
+			if is_instance_valid(cb):
+				(cb as Node).call("combo_emit", "wave_hit", {"t": e, "pos": e.global_position})
 		if int(p.get("mark", 0)) > 0:
 			_elem(e, "mark", {"stacks": int(p["mark"]), "cap": 20})
 		var push: float = float(p.get("push", 0.0))
@@ -652,6 +674,8 @@ func _process_orbit_thing(delta: float) -> void:
 	var spd: float = float(p.get("orbit_speed", 3.2))
 	_angle += spd * delta
 	global_position = _origin + Vector2(cos(_angle), sin(_angle)) * float(p.get("orbit_radius", 70.0))
+	if _icon != null and kind == "orbit_blade":
+		_icon.rotation += float(p.get("icon_spin", 0.0)) * delta
 	if not authoritative:
 		return
 	for e in _enemies_in(float(p.get("touch", 26.0))):
@@ -662,6 +686,7 @@ func _process_orbit_thing(delta: float) -> void:
 		var dmg: float = float(p.get("damage", 0.0))
 		if dmg > 0.0:
 			_hit(e, dmg)
+			_combo_hit(e)
 		if float(p.get("knock", 0.0)) > 0.0 and not e.is_boss:
 			var aw: Vector2 = e.global_position - _origin
 			_elem(e, "knock", {"dir": aw.normalized() if aw.length() > 1.0 else Vector2.RIGHT, "dist": float(p["knock"]), "quiet": true})
@@ -714,7 +739,7 @@ func _process_black_hole(delta: float) -> void:
 		if dmg_now:
 			_hit(e, float(p.get("dps", 5.0)) * 0.5)
 	if bool(p.get("pull_xp", false)) and dmg_now:
-		var my_id: int = multiplayer.get_unique_id() if NetworkManager.is_multiplayer_active and multiplayer.has_multiplayer_peer() else -1
+		var my_id: int = multiplayer.get_unique_id() if NetworkManager.net_active(self) and multiplayer.has_multiplayer_peer() else -1
 		for orb in get_tree().get_nodes_in_group("xp_orbs"):
 			if is_instance_valid(orb) and orb.global_position.distance_to(global_position) <= r and orb.has_method("attract_to_player"):
 				orb.attract_to_player(my_id)
@@ -763,7 +788,7 @@ func _electric_cloud_tick() -> void:
 
 
 func _draw() -> void:
-	if p.has("sheet") or kind in ["rain", "zeus", "shuriken", "mini_fw", "heal_orb", "cosmic", "dot", "poison_cloud"]:
+	if p.has("sheet") or (_icon != null and kind != "hammer") or kind in ["rain", "zeus", "shuriken", "mini_fw", "heal_orb", "cosmic", "dot", "poison_cloud"]:
 		return
 	var dur: float = _duration()
 	var fade: float = clampf(minf(_t / 0.25, (dur - _t) / 0.4), 0.0, 1.0)

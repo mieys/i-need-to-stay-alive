@@ -2,13 +2,18 @@ extends RefCounted
 const Loc := preload("res://scripts/localization.gd")
 
 
-const KEYS := ["dagger", "fire_staff", "lightning_staff", "tabanca", "tuftuf", "tufek", "arcane", "yay", "crossbow", "boomerang", "buz_asasi", "fisek", "pence", "topuz", "uzunkilic", "gokkusagi", "mizrak", "kalkan", "yinyang", "pompali", "makineli"]
+const KEYS := [
+	"dagger", "uzunkilic", "pence", "topuz", "mizrak", "kalkan",
+	"tabanca", "yay", "tufek", "crossbow", "pompali", "makineli",
+	"boomerang", "fisek",
+	"fire_staff", "lightning_staff", "arcane", "tuftuf", "buz_asasi", "gokkusagi", "yinyang",
+]
 const DEFAULT_KEY := "dagger"
 const NAMES := {
 	"dagger": "Bıçak", "fire_staff": "Ateş Asası", "lightning_staff": "Yıldırım Asası", "tabanca": "Tabanca",
 	"tuftuf": "Zehir Asası", "tufek": "Tüfek", "arcane": "Arcane Asası", "yay": "Yay",
 	"crossbow": "Arbalet", "boomerang": "Çakram", "buz_asasi": "Buz Asası", "fisek": "Dinamit",
-	"pence": "Tırpan", "topuz": "Balyoz", "uzunkilic": "Uzunkılıç", "gokkusagi": "Gökkuşağı Asası", "mizrak": "Mızrak", "kalkan": "Kalkan", "yinyang": "Yin Yang Kitabı", "pompali": "Pompalı Tüfek", "makineli": "Hafif Makineli Tüfek",
+	"pence": "Tırpan", "topuz": "Balyoz", "uzunkilic": "Uzunkılıç", "gokkusagi": "Gökkuşağı Asası", "mizrak": "Mızrak", "kalkan": "Kalkan", "yinyang": "Sihirli Küre", "pompali": "Pompalı Tüfek", "makineli": "Hafif Makineli Tüfek",
 }
 const ICONS := {
 	"dagger": "res://assets/weapons/yeni/bicak.png",
@@ -29,7 +34,7 @@ const ICONS := {
 	"gokkusagi": "res://assets/weapons/yeni/gokkusagi.png",
 	"mizrak": "res://assets/weapons/zanaat/mizrak_L1.png",
 	"kalkan": "res://assets/weapons/zanaat/kalkan_L1.png",
-	"yinyang": "res://assets/weapons/zanaat/yinyang_L1.png",
+	"yinyang": "res://assets/weapons/yeni/yinyang_kure.png",
 	"pompali": "res://assets/weapons/pompali/icon.png",
 	"makineli": "res://assets/weapons/makineli/icon.png",
 }
@@ -40,58 +45,37 @@ const MENU_ICONS := {
 }
 const MELEE_KEYS := ["dagger", "pence", "topuz", "uzunkilic", "mizrak", "kalkan"]
 const DESCRIPTIONS := {
-	"dagger": "HASAR: %154 saldırı gücü · Yakın dövüş, hedefin çevresine hafif alan hasarı",
-	"fire_staff": "HASAR: saniyede %76 saldırı gücü (alevin değdiği herkese) · Menzil 160 · Sürekli alev püskürtür, 3 sn yakar (saniyede %14)",
-	"lightning_staff": "HASAR: saniyede ~%87 saldırı gücü (yaklaşık 0,5 sn'de bir %46) · Menzil 151 · Kesintisiz ışın",
-	"tabanca": "HASAR: %115 saldırı gücü · Ateş hızı 1.3sn · Menzil 189 · 6 mermilik şarjör (saldırı hızı doldurmayı da hızlandırır)",
-	"tuftuf": "HASAR: %60 saldırı gücü + zehir (saniyede %50, yığılmaz) · Ateş hızı 1.3sn · Menzil 180",
-	"tufek": "HASAR: %160 saldırı gücü · Ateş hızı 1.9sn · Menzil 302 · 5 mermilik şarjör (saldırı hızı doldurmayı da hızlandırır)",
-	"arcane": "HASAR: %125 saldırı gücü · Ateş hızı 1.4sn · Menzil 151",
-	"yay": "HASAR: %85 saldırı gücü · Ateş hızı 1.1sn · Menzil 239 · Ateşten önce ok çeker",
-	"crossbow": "HASAR: %99 saldırı gücü · Ateş hızı 1.3sn · Menzil 220",
-	"boomerang": "HASAR: %135 saldırı gücü · Ateş hızı 0.5sn · Menzil 150 · Çarptığı ilk düşmandan geri döner; saldırı hızı arttıkça daha hızlı gidip döner",
-	"buz_asasi": "HASAR: %60 saldırı gücü · Ateş hızı 1.0sn · Menzil 151 · Her isabet patlayıp alandakileri %30 yavaşlatır, geliştirdikçe hemen dondurur",
-	"fisek": "HASAR: %208 saldırı gücü (sadece alan hasarı) · Ateş hızı 3.8sn · Menzil 227",
-	"pence": "HASAR: %154 saldırı gücü · Yakın dövüş (menzil 110) · Çift tırpan darbesi, çevresine alan hasarı (80, alandakilere %35)",
-	"topuz": "HASAR: %132 saldırı gücü · Yakın dövüş (menzil 120) · Geniş alan hasarı (alandaki diğerlerine %35)",
-	"uzunkilic": "HASAR: %120 saldırı gücü · Yakın dövüş (menzil 115) · Geniş savuruş (çevredekilere %70)",
-	"mizrak": "HASAR: %120 saldırı gücü · Yakın dövüş (menzil 150) · Düz hatta delip geçer: hedefin arkasındakiler de tam hasar alır",
-	"kalkan": "HASAR: %150 saldırı gücü · Yakın dövüş (menzil 110) · Geniş darbe: önündeki herkes tam hasar alır ve 45 birim geri itilir (bosslar itilmez)",
-	"yinyang": "HASAR: %125 saldırı gücü · Ateş hızı 1.7sn · Menzil 153 · Tek hedef; her isabette kalkanı en boş oyuncuya (sen dahil, kitabın menzili içinde) saldırı gücünün %15'i kadar mana kalkanı · Saldıracak düşman yokken de aynı aralıkla kalkan taşır",
-	"pompali": "HASAR: 6 saçma x %42 saldırı gücü (yakında hepsi isabet eder: %252) · Ateş hızı 1.9sn · Menzil 297 · Ortaya yoğun dar koni, uzakta daha az saçma isabet eder · 7 fişeklik pompa (saldırı hızı doldurmayı da hızlandırır)",
-	"makineli": "HASAR: %40 saldırı gücü · Ateş hızı şarjör içinde hızlanır (saniyede ~2 → ~12 mermi) · Menzil 180 · 30 mermilik şarjör, ~3,4 sn doldurma (saldırı hızı doldurmayı da hızlandırır)",
-	"gokkusagi": "HASAR: saniyede %140 saldırı gücü (0,5 sn'de bir %70) · Menzil 167 · Kesintisiz ışın, ilk düşmanda durur · Işık saçılması: vurduğu düşmanın yakınındaki en çok 3 düşmana yarım hasar",
+	"dagger": "HASAR: %154 güç · Yakın dövüş, hedefin çevresine hafif alan hasarı",
+	"fire_staff": "HASAR: saniyede %76 güç (alevin değdiği herkese) · Menzil 160 · Sürekli alev püskürtür, 3 sn yakar (saniyede %14)",
+	"lightning_staff": "HASAR: saniyede ~%87 güç (yaklaşık 0,5 sn'de bir %46) · Menzil 151 · Kesintisiz ışın",
+	"tabanca": "HASAR: %115 güç · Ateş hızı 1.3sn · Menzil 189 · 6 mermilik şarjör (silah hızı doldurmayı da hızlandırır)",
+	"tuftuf": "HASAR: %60 güç + zehir (saniyede %50, yığılmaz) · Ateş hızı 1.3sn · Menzil 180",
+	"tufek": "HASAR: %160 güç · Ateş hızı 1.9sn · Menzil 302 · 5 mermilik şarjör (silah hızı doldurmayı da hızlandırır)",
+	"arcane": "HASAR: %125 güç · Ateş hızı 1.4sn · Menzil 151",
+	"yay": "HASAR: %85 güç · Ateş hızı 1.1sn · Menzil 239 · Ateşten önce ok çeker",
+	"crossbow": "HASAR: %99 güç · Ateş hızı 1.3sn · Menzil 220",
+	"boomerang": "HASAR: %135 güç · Ateş hızı 0.5sn · Menzil 150 · Çarptığı ilk düşmandan geri döner; silah hızı arttıkça daha hızlı gidip döner",
+	"buz_asasi": "HASAR: %60 güç · Ateş hızı 1.0sn · Menzil 151 · Her isabet patlayıp alandakileri %30 yavaşlatır ve 1 sn dondurur",
+	"fisek": "HASAR: %208 güç (sadece alan hasarı) · Ateş hızı 3.8sn · Menzil 227",
+	"pence": "HASAR: %154 güç · Yakın dövüş (menzil 110) · Çift tırpan darbesi, çevresine alan hasarı (80, alandakilere %35)",
+	"topuz": "HASAR: %132 güç · Yakın dövüş (menzil 120) · Geniş alan hasarı (alandaki diğerlerine %35)",
+	"uzunkilic": "HASAR: %120 güç · Yakın dövüş (menzil 115) · Geniş savuruş (çevredekilere %70)",
+	"mizrak": "HASAR: %120 güç · Yakın dövüş (menzil 150) · Düz hatta delip geçer: hedefin arkasındakiler de tam hasar alır",
+	"kalkan": "HASAR: %150 güç · Yakın dövüş (menzil 110) · Geniş darbe: önündeki herkes tam hasar alır ve 45 birim geri itilir (bosslar itilmez)",
+	"yinyang": "HASAR: %100 güç · Ateş hızı 1.7sn · Menzil 153 · Tek hedef; her isabette kalkanı en boş oyuncuya (sen dahil, kürenin menzili içinde) gücünün %8'i kadar mana kalkanı · Saldıracak düşman yokken de aynı aralıkla kalkan taşır",
+	"pompali": "HASAR: 6 saçma x %42 güç (yakında hepsi isabet eder: %252) · Ateş hızı 1.9sn · Menzil 297 · Ortaya yoğun dar koni, uzakta daha az saçma isabet eder · 7 fişeklik pompa (silah hızı doldurmayı da hızlandırır)",
+	"makineli": "HASAR: %40 güç · Ateş hızı şarjör içinde hızlanır (saniyede ~2 → ~12 mermi) · Menzil 180 · 30 mermilik şarjör, ~3,4 sn doldurma (silah hızı doldurmayı da hızlandırır)",
+	"gokkusagi": "HASAR: saniyede %140 güç (0,5 sn'de bir %70) · Menzil 167 · Kesintisiz ışın, ilk düşmanda durur · Işık saçılması: vurduğu düşmanın yakınındaki en çok 3 düşmana yarım hasar",
 }
 
 
-const STAT_BARS := {
-	"dagger": [6, 7, 2, 2],
-	"fire_staff": [5, 9, 4, 3],
-	"lightning_staff": [6, 8, 3, 3],
-	"tabanca": [5, 6, 3, 1],
-	"tuftuf": [7, 5, 3, 3],
-	"tufek": [8, 3, 5, 1],
-	"arcane": [6, 5, 3, 2],
-	"yay": [4, 6, 5, 2],
-	"crossbow": [5, 6, 4, 2],
-	"boomerang": [3, 9, 3, 2],
-	"buz_asasi": [3, 7, 6, 9],
-	"fisek": [9, 2, 4, 3],
-	"pence": [8, 5, 5, 1],
-	"topuz": [6, 4, 5, 3],
-	"uzunkilic": [6, 5, 5, 2],
-	"mizrak": [6, 5, 4, 1],
-	"kalkan": [4, 4, 10, 3],
-	"yinyang": [4, 4, 6, 10],
-	"pompali": [9, 5, 3, 1],
-	"makineli": [3, 10, 2, 1],
-	"gokkusagi": [7, 7, 4, 6],
-}
+## Karakter stat çubuklarının dilim sayısı (weapon_stat_bars.gd). Silah stat çubukları 2026-12-16'da kaldırıldı.
 const STAT_BAR_MAX := 10
 
 
-static func stat_bars(key: String) -> Array:
-	return (STAT_BARS.get(key, [5, 5, 5, 5]) as Array).duplicate()
+static func base_ap_pct(key: String) -> int:
+	var m: RegExMatch = RegEx.create_from_string("%(\\d+) güç").search(str(DESCRIPTIONS.get(key, "")))
+	return int(m.get_string(1)) if m else 0
 
 
 static func trait_text(key: String) -> String:

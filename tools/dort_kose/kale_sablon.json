@@ -1,0 +1,1935 @@
+{
+"katmanlar": [
+"Kale zemin",
+"Kale sur",
+"Kale",
+"Kale kule",
+"Kale pencere"
+],
+"hucreler": {
+"Kale zemin": [
+[
+0,
+8,
+"Kale nesne.tsx",
+110
+],
+[
+0,
+9,
+"Kale nesne.tsx",
+150
+],
+[
+0,
+10,
+"Kale nesne.tsx",
+190
+],
+[
+1,
+6,
+"Kale nesne.tsx",
+31
+],
+[
+1,
+7,
+"Kale nesne.tsx",
+71
+],
+[
+1,
+8,
+"Kale nesne.tsx",
+111
+],
+[
+1,
+9,
+"Kale nesne.tsx",
+151
+],
+[
+1,
+10,
+"Kale nesne.tsx",
+391
+],
+[
+1,
+11,
+"Kale nesne.tsx",
+431
+],
+[
+2,
+6,
+"Kale nesne.tsx",
+32
+],
+[
+2,
+7,
+"Kale nesne.tsx",
+72
+],
+[
+2,
+8,
+"Kale nesne.tsx",
+112
+],
+[
+2,
+9,
+"Kale nesne.tsx",
+112
+],
+[
+2,
+10,
+"Kale nesne.tsx",
+192
+],
+[
+2,
+11,
+"Kale nesne.tsx",
+191
+],
+[
+3,
+6,
+"Kale nesne.tsx",
+33
+],
+[
+3,
+7,
+"Kale nesne.tsx",
+113
+],
+[
+3,
+8,
+"Kale nesne.tsx",
+113
+],
+[
+3,
+9,
+"Kale nesne.tsx",
+112
+],
+[
+3,
+10,
+"Kale nesne.tsx",
+112
+],
+[
+3,
+11,
+"Kale nesne.tsx",
+192
+],
+[
+4,
+6,
+"Kale nesne.tsx",
+33
+],
+[
+4,
+7,
+"Kale nesne.tsx",
+113
+],
+[
+4,
+8,
+"Kale nesne.tsx",
+113
+],
+[
+4,
+9,
+"Kale nesne.tsx",
+113
+],
+[
+4,
+10,
+"Kale nesne.tsx",
+112
+],
+[
+4,
+11,
+"Kale nesne.tsx",
+193
+],
+[
+5,
+6,
+"Kale nesne.tsx",
+33
+],
+[
+5,
+7,
+"Kale nesne.tsx",
+113
+],
+[
+5,
+8,
+"Kale nesne.tsx",
+113
+],
+[
+5,
+9,
+"Kale nesne.tsx",
+113
+],
+[
+5,
+10,
+"Kale nesne.tsx",
+113
+],
+[
+5,
+11,
+"Kale nesne.tsx",
+193
+],
+[
+6,
+6,
+"Kale nesne.tsx",
+33
+],
+[
+6,
+7,
+"Kale nesne.tsx",
+113
+],
+[
+6,
+8,
+"Kale nesne.tsx",
+113
+],
+[
+6,
+9,
+"Kale nesne.tsx",
+113
+],
+[
+6,
+10,
+"Kale nesne.tsx",
+113
+],
+[
+6,
+11,
+"Kale nesne.tsx",
+193
+],
+[
+7,
+6,
+"Kale nesne.tsx",
+33
+],
+[
+7,
+7,
+"Kale nesne.tsx",
+113
+],
+[
+7,
+8,
+"Kale nesne.tsx",
+113
+],
+[
+7,
+9,
+"Kale nesne.tsx",
+113
+],
+[
+7,
+10,
+"Kale nesne.tsx",
+113
+],
+[
+7,
+11,
+"Kale nesne.tsx",
+193
+],
+[
+8,
+6,
+"Kale nesne.tsx",
+33
+],
+[
+8,
+7,
+"Kale nesne.tsx",
+113
+],
+[
+8,
+8,
+"Kale nesne.tsx",
+113
+],
+[
+8,
+9,
+"Kale nesne.tsx",
+113
+],
+[
+8,
+10,
+"Kale nesne.tsx",
+113
+],
+[
+8,
+11,
+"Kale nesne.tsx",
+193
+],
+[
+9,
+6,
+"Kale nesne.tsx",
+33
+],
+[
+9,
+7,
+"Kale nesne.tsx",
+113
+],
+[
+9,
+8,
+"Kale nesne.tsx",
+113
+],
+[
+9,
+9,
+"Kale nesne.tsx",
+113
+],
+[
+9,
+10,
+"Kale nesne.tsx",
+113
+],
+[
+9,
+11,
+"Kale nesne.tsx",
+193
+],
+[
+10,
+6,
+"Kale nesne.tsx",
+33
+],
+[
+10,
+7,
+"Kale nesne.tsx",
+73
+],
+[
+10,
+8,
+"Kale nesne.tsx",
+113
+],
+[
+10,
+9,
+"Kale nesne.tsx",
+112
+],
+[
+10,
+10,
+"Kale nesne.tsx",
+112
+],
+[
+10,
+11,
+"Kale nesne.tsx",
+194
+],
+[
+11,
+6,
+"Kale nesne.tsx",
+34
+],
+[
+11,
+7,
+"Kale nesne.tsx",
+74
+],
+[
+11,
+8,
+"Kale nesne.tsx",
+112
+],
+[
+11,
+9,
+"Kale nesne.tsx",
+112
+],
+[
+11,
+10,
+"Kale nesne.tsx",
+194
+],
+[
+11,
+11,
+"Kale nesne.tsx",
+195
+],
+[
+12,
+6,
+"Kale nesne.tsx",
+35
+],
+[
+12,
+7,
+"Kale nesne.tsx",
+75
+],
+[
+12,
+8,
+"Kale nesne.tsx",
+115
+],
+[
+12,
+9,
+"Kale nesne.tsx",
+155
+],
+[
+12,
+10,
+"Kale nesne.tsx",
+195
+],
+[
+12,
+11,
+"Kale nesne.tsx",
+435
+]
+],
+"Kale sur": [
+[
+0,
+8,
+"Kale sur.tsx",
+377
+],
+[
+1,
+3,
+"Kale sur.tsx",
+1
+],
+[
+1,
+4,
+"Kale sur.tsx",
+22
+],
+[
+1,
+5,
+"Kale sur.tsx",
+438
+],
+[
+1,
+6,
+"Kale sur.tsx",
+64
+],
+[
+1,
+7,
+"Kale sur.tsx",
+85
+],
+[
+2,
+3,
+"Kale sur.tsx",
+1
+],
+[
+2,
+4,
+"Kale sur.tsx",
+396
+],
+[
+2,
+5,
+"Kale sur.tsx",
+43
+],
+[
+2,
+6,
+"Kale sur.tsx",
+64
+],
+[
+2,
+7,
+"Kale sur.tsx",
+85
+],
+[
+3,
+3,
+"Kale sur.tsx",
+1
+],
+[
+3,
+4,
+"Kale sur.tsx",
+413
+],
+[
+3,
+5,
+"Kale sur.tsx",
+43
+],
+[
+3,
+6,
+"Kale sur.tsx",
+64
+],
+[
+3,
+7,
+"Kale sur.tsx",
+85
+],
+[
+4,
+3,
+"Kale sur.tsx",
+1
+],
+[
+4,
+4,
+"Kale sur.tsx",
+413
+],
+[
+4,
+5,
+"Kale sur.tsx",
+43
+],
+[
+4,
+6,
+"Kale sur.tsx",
+64
+],
+[
+4,
+7,
+"Kale sur.tsx",
+85
+],
+[
+5,
+3,
+"Kale sur.tsx",
+1
+],
+[
+5,
+4,
+"Kale sur.tsx",
+413
+],
+[
+5,
+5,
+"Kale sur.tsx",
+43
+],
+[
+5,
+6,
+"Kale sur.tsx",
+64
+],
+[
+5,
+7,
+"Kale sur.tsx",
+85
+],
+[
+6,
+3,
+"Kale sur.tsx",
+1
+],
+[
+6,
+4,
+"Kale sur.tsx",
+413
+],
+[
+6,
+5,
+"Kale sur.tsx",
+43
+],
+[
+6,
+6,
+"Kale sur.tsx",
+64
+],
+[
+6,
+7,
+"Kale sur.tsx",
+85
+],
+[
+7,
+3,
+"Kale sur.tsx",
+1
+],
+[
+7,
+4,
+"Kale sur.tsx",
+413
+],
+[
+7,
+5,
+"Kale sur.tsx",
+43
+],
+[
+7,
+6,
+"Kale sur.tsx",
+64
+],
+[
+7,
+7,
+"Kale sur.tsx",
+85
+],
+[
+8,
+3,
+"Kale sur.tsx",
+1
+],
+[
+8,
+4,
+"Kale sur.tsx",
+413
+],
+[
+8,
+5,
+"Kale sur.tsx",
+43
+],
+[
+8,
+6,
+"Kale sur.tsx",
+64
+],
+[
+8,
+7,
+"Kale sur.tsx",
+85
+],
+[
+9,
+3,
+"Kale sur.tsx",
+1
+],
+[
+9,
+4,
+"Kale sur.tsx",
+413
+],
+[
+9,
+5,
+"Kale sur.tsx",
+43
+],
+[
+9,
+6,
+"Kale sur.tsx",
+64
+],
+[
+9,
+7,
+"Kale sur.tsx",
+85
+],
+[
+10,
+3,
+"Kale sur.tsx",
+1
+],
+[
+10,
+4,
+"Kale sur.tsx",
+413
+],
+[
+10,
+5,
+"Kale sur.tsx",
+43
+],
+[
+10,
+6,
+"Kale sur.tsx",
+64
+],
+[
+10,
+7,
+"Kale sur.tsx",
+85
+],
+[
+11,
+3,
+"Kale sur.tsx",
+1
+],
+[
+11,
+4,
+"Kale sur.tsx",
+392
+],
+[
+11,
+5,
+"Kale sur.tsx",
+43
+],
+[
+11,
+6,
+"Kale sur.tsx",
+64
+],
+[
+11,
+7,
+"Kale sur.tsx",
+85
+],
+[
+12,
+3,
+"Kale sur.tsx",
+1
+],
+[
+12,
+4,
+"Kale sur.tsx",
+22
+],
+[
+12,
+5,
+"Kale sur.tsx",
+439
+],
+[
+12,
+6,
+"Kale sur.tsx",
+64
+],
+[
+12,
+7,
+"Kale sur.tsx",
+85
+],
+[
+13,
+3,
+"Kale sur.tsx",
+1
+],
+[
+13,
+4,
+"Kale sur.tsx",
+22
+],
+[
+13,
+5,
+"Kale sur.tsx",
+440
+],
+[
+13,
+6,
+"Kale sur.tsx",
+64
+],
+[
+13,
+7,
+"Kale sur.tsx",
+168
+]
+],
+"Kale": [
+[
+2,
+2,
+"Kale nesne.tsx",
+10
+],
+[
+2,
+3,
+"Kale nesne.tsx",
+50
+],
+[
+2,
+4,
+"Kale nesne.tsx",
+90
+],
+[
+2,
+5,
+"Kale nesne.tsx",
+130
+],
+[
+2,
+6,
+"Kale nesne.tsx",
+170
+],
+[
+2,
+7,
+"Kale nesne.tsx",
+210
+],
+[
+2,
+8,
+"Kale nesne.tsx",
+250
+],
+[
+2,
+9,
+"Kale nesne.tsx",
+290
+],
+[
+2,
+10,
+"Kale nesne.tsx",
+330
+],
+[
+2,
+11,
+"Kale nesne.tsx",
+370
+],
+[
+3,
+2,
+"Kale nesne.tsx",
+11
+],
+[
+3,
+3,
+"Kale nesne.tsx",
+51
+],
+[
+3,
+4,
+"Kale nesne.tsx",
+91
+],
+[
+3,
+5,
+"Kale nesne.tsx",
+131
+],
+[
+3,
+6,
+"Kale nesne.tsx",
+171
+],
+[
+3,
+7,
+"Kale nesne.tsx",
+211
+],
+[
+3,
+8,
+"Kale nesne.tsx",
+251
+],
+[
+3,
+9,
+"Kale nesne.tsx",
+291
+],
+[
+3,
+10,
+"Kale nesne.tsx",
+331
+],
+[
+3,
+11,
+"Kale nesne.tsx",
+371
+],
+[
+4,
+2,
+"Kale nesne.tsx",
+12
+],
+[
+4,
+3,
+"Kale nesne.tsx",
+52
+],
+[
+4,
+4,
+"Kale nesne.tsx",
+92
+],
+[
+4,
+5,
+"Kale nesne.tsx",
+132
+],
+[
+4,
+6,
+"Kale nesne.tsx",
+172
+],
+[
+4,
+7,
+"Kale nesne.tsx",
+212
+],
+[
+4,
+8,
+"Kale nesne.tsx",
+252
+],
+[
+4,
+9,
+"Kale nesne.tsx",
+292
+],
+[
+4,
+10,
+"Kale nesne.tsx",
+332
+],
+[
+4,
+11,
+"Kale nesne.tsx",
+372
+],
+[
+5,
+2,
+"Kale nesne.tsx",
+13
+],
+[
+5,
+3,
+"Kale nesne.tsx",
+53
+],
+[
+5,
+4,
+"Kale nesne.tsx",
+93
+],
+[
+5,
+5,
+"Kale nesne.tsx",
+133
+],
+[
+5,
+6,
+"Kale nesne.tsx",
+173
+],
+[
+5,
+7,
+"Kale nesne.tsx",
+213
+],
+[
+5,
+8,
+"Kale nesne.tsx",
+253
+],
+[
+5,
+9,
+"Kale nesne.tsx",
+293
+],
+[
+5,
+10,
+"Kale nesne.tsx",
+333
+],
+[
+5,
+11,
+"Kale nesne.tsx",
+373
+],
+[
+6,
+2,
+"Kale nesne.tsx",
+14
+],
+[
+6,
+3,
+"Kale nesne.tsx",
+54
+],
+[
+6,
+4,
+"Kale nesne.tsx",
+94
+],
+[
+6,
+5,
+"Kale nesne.tsx",
+134
+],
+[
+6,
+6,
+"Kale nesne.tsx",
+174
+],
+[
+6,
+7,
+"Kale nesne.tsx",
+214
+],
+[
+6,
+8,
+"Kale nesne.tsx",
+254
+],
+[
+6,
+9,
+"Kale kapı.tsx",
+3
+],
+[
+6,
+10,
+"Kale kapı.tsx",
+13
+],
+[
+6,
+11,
+"Kale nesne.tsx",
+374
+],
+[
+7,
+2,
+"Kale nesne.tsx",
+15
+],
+[
+7,
+3,
+"Kale nesne.tsx",
+55
+],
+[
+7,
+4,
+"Kale nesne.tsx",
+95
+],
+[
+7,
+5,
+"Kale nesne.tsx",
+135
+],
+[
+7,
+6,
+"Kale nesne.tsx",
+175
+],
+[
+7,
+7,
+"Kale nesne.tsx",
+215
+],
+[
+7,
+8,
+"Kale nesne.tsx",
+255
+],
+[
+7,
+9,
+"Kale kapı.tsx",
+4
+],
+[
+7,
+10,
+"Kale kapı.tsx",
+14
+],
+[
+7,
+11,
+"Kale nesne.tsx",
+375
+],
+[
+8,
+2,
+"Kale nesne.tsx",
+16
+],
+[
+8,
+3,
+"Kale nesne.tsx",
+56
+],
+[
+8,
+4,
+"Kale nesne.tsx",
+96
+],
+[
+8,
+5,
+"Kale nesne.tsx",
+136
+],
+[
+8,
+6,
+"Kale nesne.tsx",
+176
+],
+[
+8,
+7,
+"Kale nesne.tsx",
+216
+],
+[
+8,
+8,
+"Kale nesne.tsx",
+256
+],
+[
+8,
+9,
+"Kale nesne.tsx",
+296
+],
+[
+8,
+10,
+"Kale nesne.tsx",
+336
+],
+[
+8,
+11,
+"Kale nesne.tsx",
+376
+],
+[
+9,
+2,
+"Kale nesne.tsx",
+17
+],
+[
+9,
+3,
+"Kale nesne.tsx",
+57
+],
+[
+9,
+4,
+"Kale nesne.tsx",
+97
+],
+[
+9,
+5,
+"Kale nesne.tsx",
+137
+],
+[
+9,
+6,
+"Kale nesne.tsx",
+177
+],
+[
+9,
+7,
+"Kale nesne.tsx",
+217
+],
+[
+9,
+8,
+"Kale nesne.tsx",
+257
+],
+[
+9,
+9,
+"Kale nesne.tsx",
+297
+],
+[
+9,
+10,
+"Kale nesne.tsx",
+337
+],
+[
+9,
+11,
+"Kale nesne.tsx",
+377
+],
+[
+10,
+2,
+"Kale nesne.tsx",
+18
+],
+[
+10,
+3,
+"Kale nesne.tsx",
+58
+],
+[
+10,
+4,
+"Kale nesne.tsx",
+98
+],
+[
+10,
+5,
+"Kale nesne.tsx",
+138
+],
+[
+10,
+6,
+"Kale nesne.tsx",
+178
+],
+[
+10,
+7,
+"Kale nesne.tsx",
+218
+],
+[
+10,
+8,
+"Kale nesne.tsx",
+258
+],
+[
+10,
+9,
+"Kale nesne.tsx",
+298
+],
+[
+10,
+10,
+"Kale nesne.tsx",
+338
+],
+[
+10,
+11,
+"Kale nesne.tsx",
+378
+],
+[
+11,
+2,
+"Kale nesne.tsx",
+19
+],
+[
+11,
+3,
+"Kale nesne.tsx",
+59
+],
+[
+11,
+4,
+"Kale nesne.tsx",
+99
+],
+[
+11,
+5,
+"Kale nesne.tsx",
+139
+],
+[
+11,
+6,
+"Kale nesne.tsx",
+179
+],
+[
+11,
+7,
+"Kale nesne.tsx",
+219
+],
+[
+11,
+8,
+"Kale nesne.tsx",
+259
+],
+[
+11,
+9,
+"Kale nesne.tsx",
+299
+],
+[
+11,
+10,
+"Kale nesne.tsx",
+339
+],
+[
+11,
+11,
+"Kale nesne.tsx",
+379
+]
+],
+"Kale kule": [
+[
+-1,
+3,
+"Kale sur.tsx",
+0
+],
+[
+-1,
+4,
+"Kale sur.tsx",
+21
+],
+[
+-1,
+5,
+"Kale sur.tsx",
+42
+],
+[
+-1,
+6,
+"Kale sur.tsx",
+63
+],
+[
+-1,
+7,
+"Kale sur.tsx",
+84
+],
+[
+0,
+3,
+"Kale sur.tsx",
+1
+],
+[
+0,
+4,
+"Kale sur.tsx",
+22
+],
+[
+0,
+5,
+"Kale sur.tsx",
+43
+],
+[
+0,
+6,
+"Kale sur.tsx",
+64
+],
+[
+0,
+7,
+"Kale sur.tsx",
+85
+],
+[
+1,
+3,
+"Kale sur.tsx",
+2
+],
+[
+1,
+4,
+"Kale sur.tsx",
+23
+],
+[
+1,
+5,
+"Kale sur.tsx",
+44
+],
+[
+1,
+6,
+"Kale sur.tsx",
+65
+],
+[
+1,
+7,
+"Kale sur.tsx",
+86
+],
+[
+4,
+1,
+"Kale sur.tsx",
+189
+],
+[
+4,
+2,
+"Kale sur.tsx",
+210
+],
+[
+4,
+3,
+"Kale sur.tsx",
+231
+],
+[
+4,
+4,
+"Kale sur.tsx",
+252
+],
+[
+4,
+5,
+"Kale sur.tsx",
+273
+],
+[
+5,
+0,
+"Kale sur.tsx",
+183
+],
+[
+5,
+1,
+"Kale sur.tsx",
+204
+],
+[
+5,
+2,
+"Kale sur.tsx",
+225
+],
+[
+5,
+3,
+"Kale sur.tsx",
+246
+],
+[
+5,
+4,
+"Kale sur.tsx",
+267
+],
+[
+5,
+5,
+"Kale sur.tsx",
+288
+],
+[
+5,
+6,
+"Kale sur.tsx",
+309
+],
+[
+6,
+0,
+"Kale sur.tsx",
+1
+],
+[
+6,
+1,
+"Kale sur.tsx",
+393
+],
+[
+6,
+2,
+"Kale sur.tsx",
+434
+],
+[
+6,
+3,
+"Kale sur.tsx",
+211
+],
+[
+6,
+4,
+"Kale sur.tsx",
+232
+],
+[
+6,
+5,
+"Kale sur.tsx",
+253
+],
+[
+6,
+6,
+"Kale sur.tsx",
+274
+],
+[
+7,
+0,
+"Kale sur.tsx",
+1
+],
+[
+7,
+1,
+"Kale sur.tsx",
+22
+],
+[
+7,
+2,
+"Kale sur.tsx",
+436
+],
+[
+7,
+3,
+"Kale sur.tsx",
+211
+],
+[
+7,
+4,
+"Kale sur.tsx",
+232
+],
+[
+7,
+5,
+"Kale sur.tsx",
+253
+],
+[
+7,
+6,
+"Kale sur.tsx",
+274
+],
+[
+8,
+0,
+"Kale sur.tsx",
+184
+],
+[
+8,
+1,
+"Kale sur.tsx",
+205
+],
+[
+8,
+2,
+"Kale sur.tsx",
+226
+],
+[
+8,
+3,
+"Kale sur.tsx",
+247
+],
+[
+8,
+4,
+"Kale sur.tsx",
+268
+],
+[
+8,
+5,
+"Kale sur.tsx",
+289
+],
+[
+8,
+6,
+"Kale sur.tsx",
+310
+],
+[
+9,
+1,
+"Kale sur.tsx",
+191
+],
+[
+9,
+2,
+"Kale sur.tsx",
+212
+],
+[
+9,
+3,
+"Kale sur.tsx",
+233
+],
+[
+9,
+4,
+"Kale sur.tsx",
+254
+],
+[
+9,
+5,
+"Kale sur.tsx",
+275
+],
+[
+13,
+3,
+"Kale sur.tsx",
+0
+],
+[
+13,
+4,
+"Kale sur.tsx",
+21
+],
+[
+13,
+5,
+"Kale sur.tsx",
+42
+],
+[
+13,
+6,
+"Kale sur.tsx",
+63
+],
+[
+13,
+7,
+"Kale sur.tsx",
+84
+],
+[
+14,
+3,
+"Kale sur.tsx",
+1
+],
+[
+14,
+4,
+"Kale sur.tsx",
+22
+],
+[
+14,
+5,
+"Kale sur.tsx",
+43
+],
+[
+14,
+6,
+"Kale sur.tsx",
+64
+],
+[
+14,
+7,
+"Kale sur.tsx",
+85
+],
+[
+15,
+3,
+"Kale sur.tsx",
+2
+],
+[
+15,
+4,
+"Kale sur.tsx",
+23
+],
+[
+15,
+5,
+"Kale sur.tsx",
+44
+],
+[
+15,
+6,
+"Kale sur.tsx",
+65
+],
+[
+15,
+7,
+"Kale sur.tsx",
+86
+]
+],
+"Kale pencere": [
+[
+5,
+4,
+"Kale nesne.tsx",
+515
+],
+[
+5,
+5,
+"Kale nesne.tsx",
+555
+],
+[
+5,
+6,
+"Kale nesne.tsx",
+595
+],
+[
+6,
+4,
+"Kale nesne.tsx",
+511
+],
+[
+6,
+5,
+"Kale nesne.tsx",
+551
+],
+[
+7,
+4,
+"Kale nesne.tsx",
+512
+],
+[
+7,
+5,
+"Kale nesne.tsx",
+552
+],
+[
+8,
+3,
+"Kale sur.tsx",
+188
+],
+[
+8,
+4,
+"Kale nesne.tsx",
+514
+],
+[
+8,
+5,
+"Kale nesne.tsx",
+554
+]
+]
+}
+}

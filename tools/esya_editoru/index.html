@@ -1,0 +1,324 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Efsanevi Eşya Düzenleyici</title>
+<style>
+	:root { --bg:#17120f; --panel:#231b16; --line:#4a382b; --text:#f0e4d2; --dim:#a8957f; --accent:#e8a94a; --changed:#7fc46a; --bad:#e0705a; }
+	* { box-sizing: border-box; }
+	body { margin:0; height:100vh; display:flex; background:var(--bg); color:var(--text); font:15px/1.45 system-ui, sans-serif; }
+	img { image-rendering: pixelated; }
+	aside { width:250px; flex:none; display:flex; flex-direction:column; border-right:2px solid var(--line); }
+	#ara { margin:10px; }
+	#liste { overflow-y:auto; flex:1; }
+	.satir { display:flex; gap:10px; align-items:center; padding:6px 10px; cursor:pointer; border-left:3px solid transparent; }
+	.satir:hover { background:var(--panel); }
+	.satir.secili { background:var(--panel); border-left-color:var(--accent); }
+	.satir img { width:36px; height:36px; }
+	.satir .ad { flex:1; }
+	.nokta { width:9px; height:9px; border-radius:50%; background:var(--changed); visibility:hidden; }
+	.satir.degisik .nokta { visibility:visible; }
+	.satir.kayitsiz .nokta { visibility:visible; background:var(--accent); }
+	main { flex:1; display:flex; flex-direction:column; min-width:0; }
+	#govde { flex:1; overflow-y:auto; overflow-x:hidden; padding:18px 18px; }
+	#govde > * { max-width:720px; }
+	header { display:flex; gap:16px; align-items:center; margin-bottom:14px; }
+	header img { width:72px; height:72px; }
+	h1 { margin:0; font-size:22px; }
+	h2 { margin:0 0 10px; font-size:14px; text-transform:uppercase; letter-spacing:.06em; color:var(--accent); }
+	section { background:var(--panel); border:1px solid var(--line); border-radius:8px; padding:14px 16px; margin-bottom:14px; }
+	.alan { display:grid; grid-template-columns:minmax(0,1fr) 90px 48px 100px; gap:8px; align-items:center; margin-bottom:6px; }
+	.alan.degisik label { color:var(--changed); }
+	.birim, .varsayilan, .kucuk { color:var(--dim); font-size:13px; }
+	.varsayilan { display:block; line-height:1.2; }
+	input, select, button { font:inherit; color:var(--text); background:var(--bg); border:1px solid var(--line); border-radius:6px; padding:5px 9px; }
+	input[type=number] { width:100%; text-align:right; }
+	button { cursor:pointer; }
+	button:hover { border-color:var(--accent); }
+	button:disabled { opacity:.4; cursor:default; border-color:var(--line); }
+	.tuslar { display:flex; gap:4px; min-width:100px; justify-content:flex-end; }
+	.tuslar button { width:30px; padding:2px 0; }
+	.pasif { background:var(--bg); border-radius:6px; padding:10px 12px; margin-bottom:10px; }
+	.pasif .baslik { display:flex; flex-wrap:wrap; gap:8px; align-items:center; margin-bottom:8px; }
+	.pasif .baslik img { width:28px; height:28px; }
+	.pasif .baslik b { flex:1; }
+	.pasif .baslik button { width:30px; padding:2px 0; }
+	.pasif .baslik select { max-width:150px; }
+	.pasif .metin { margin-bottom:8px; }
+	.pasif input, .pasif .alan input { background:var(--panel); }
+	#ekle { width:100%; }
+	#tarifim { width:100%; min-height:90px; resize:vertical; font:inherit; color:var(--text); background:var(--bg); border:1px solid var(--line); border-radius:6px; padding:8px 10px; }
+	.satir.silinmis .ad { text-decoration:line-through; color:var(--dim); }
+	.satir.silinmis img { opacity:.35; }
+	header > div { flex:1; }
+	#sil.tehlike { color:var(--bad); border-color:var(--bad); }
+	.uyari { color:var(--bad); }
+	.satir.tarifli .ad::after { content:" ✎"; color:var(--accent); }
+	#onizleme { white-space:pre-line; background:var(--bg); border-radius:6px; padding:10px 12px; }
+	.tarif { display:flex; flex-wrap:wrap; gap:8px; }
+	.tarif span { display:flex; gap:6px; align-items:center; background:var(--bg); border-radius:6px; padding:4px 8px; }
+	.tarif img { width:28px; height:28px; }
+	footer { display:flex; flex-wrap:wrap; gap:10px; align-items:center; padding:12px 22px; border-top:2px solid var(--line); }
+	#durum { flex:1; color:var(--dim); }
+	#durum.hata { color:var(--bad); }
+	#kaydet { background:var(--accent); color:#231b16; border-color:var(--accent); font-weight:600; }
+</style>
+</head>
+<body>
+<aside>
+	<input id="ara" type="search" placeholder="Eşya ara">
+	<div id="liste"></div>
+</aside>
+<main>
+	<div id="govde"></div>
+	<footer>
+		<div id="durum"></div>
+		<button id="sifirla">Bu eşyayı varsayılana döndür</button>
+		<button id="kaydet" disabled>Kaydet (Ctrl+S)</button>
+	</footer>
+</main>
+<script>
+"use strict";
+let veri, secili;
+const taslak = {}, kayitli = {}, tarif = {}, tarifKayitli = {};
+const $ = s => document.querySelector(s);
+const kopya = o => JSON.parse(JSON.stringify(o));
+const sirali = o => JSON.stringify([Object.entries(o.stats).filter(([k]) => !gizli(k)),
+	Object.entries(o.stats).filter(([k]) => gizli(k)).sort(), Object.entries(o.vals).sort(), o.passives, o.removed]);
+const yuvarla = v => Math.round(v * 1e6) / 1e6;
+const yaz = v => Number.isInteger(yuvarla(v)) ? String(yuvarla(v)) : v.toFixed(1);
+const gizli = s => s in veri.hidden;
+const yuzde = s => gizli(s) ? veri.hidden[s][1] : veri.labels[s][1];
+const statAdi = s => gizli(s) ? veri.hidden[s][0] : veri.labels[s][0];
+
+function el(tag, attrs = {}, ...cocuk) {
+	const e = document.createElement(tag);
+	for (const [k, v] of Object.entries(attrs)) {
+		if (k.startsWith("on")) e[k] = v;
+		else if (v !== false && v != null) e.setAttribute(k, v === true ? "" : v);
+	}
+	e.append(...cocuk.filter(c => c != null));
+	return e;
+}
+
+const ikon = key => el("img", {src: `/ikon/${key}.png`, alt: ""});
+const degisik = it => sirali(taslak[it.key]) !== sirali(it.base);
+const degerKayitsiz = it => sirali(taslak[it.key]) !== sirali(kayitli[it.key]);
+const tarifKayitsiz = it => tarif[it.key] !== tarifKayitli[it.key];
+const kayitsiz = it => degerKayitsiz(it) || tarifKayitsiz(it);
+
+const esya = key => veri.items.find(i => i.key === key);
+const kaynak = id => taslak[id] || veri.library[id];
+const gizliler = id => Object.keys(kaynak(id).stats).filter(gizli);
+
+function pasifMetni(id) {
+	const d = kaynak(id), map = {};
+	for (const s in veri.hidden) map[s] = "0";
+	for (const [s, v] of Object.entries(d.stats)) map[s] = yaz(v * (yuzde(s) ? 100 : 1));
+	map.pickup_mult = yaz(1 + (d.stats.item_pickup_range_percent || 0));
+	for (const [n, v] of Object.entries(d.vals)) map[n] = yaz(v);
+	return veri.library[id].text.replace(/\{(\w+)\}/g, (m, n) => n in map ? map[n] : m);
+}
+
+function kartMetni(key) {
+	const d = taslak[key];
+	const satirlar = Object.entries(d.stats).filter(([s]) => !gizli(s))
+		.map(([s, v]) => yuzde(s) ? `+%${yaz(v * 100)} ${statAdi(s)}` : `+${yaz(v)} ${statAdi(s)}`);
+	const pasifler = d.passives.map(pasifMetni).filter(m => !m.includes("{")).join("\n");
+	return satirlar.join("\n") + (pasifler ? `\n\nPasif: ${pasifler}` : "");
+}
+
+function alan(etiket, birim, deger, taban, carpan, degisti, tuslar) {
+	const farkli = taban === undefined || yuvarla(deger) !== yuvarla(taban);
+	const satir = el("div", {class: "alan" + (farkli ? " degisik" : "")});
+	const not = el("span", {class: "varsayilan"}, taban === undefined ? "sonradan eklendi" : farkli ? `varsayılan ${yaz(taban * carpan)}` : "");
+	const giris = el("input", {type: "number", step: "any", value: yuvarla(deger * carpan), oninput: () => {
+		const n = parseFloat(giris.value);
+		if (Number.isNaN(n)) return;
+		degisti(yuvarla(n / carpan));
+		const yeni = taban === undefined || yuvarla(n / carpan) !== yuvarla(taban);
+		satir.classList.toggle("degisik", yeni);
+		not.textContent = taban === undefined ? "sonradan eklendi" : yeni ? `varsayılan ${yaz(taban * carpan)}` : "";
+		tazele();
+	}});
+	satir.append(el("div", {}, el("label", {}, etiket), not), giris, el("span", {class: "birim"}, birim), el("span", {class: "tuslar"}, ...(tuslar || [])));
+	return satir;
+}
+
+const dugme = (yazi, ipucu, tikla, kapali) => el("button", {title: ipucu, "aria-label": ipucu, onclick: tikla, disabled: !!kapali}, yazi);
+
+function degistir(dizi, i, yon) {
+	[dizi[i], dizi[i + yon]] = [dizi[i + yon], dizi[i]];
+}
+
+function statTasi(d, s, yon) {
+	const gorunen = Object.keys(d.stats).filter(k => !gizli(k));
+	degistir(gorunen, gorunen.indexOf(s), yon);
+	d.stats = Object.fromEntries([...gorunen, ...Object.keys(d.stats).filter(gizli)].map(k => [k, d.stats[k]]));
+	ciz();
+}
+
+function statBolumu(it) {
+	const d = taslak[it.key];
+	const bolum = el("section", {}, el("h2", {}, "Statlar (oyunda bu sırayla yazılır)"));
+	const gorunen = Object.keys(d.stats).filter(s => !gizli(s));
+	gorunen.forEach((s, i) => bolum.append(alan(statAdi(s), yuzde(s) ? "%" : "", d.stats[s], it.base.stats[s], yuzde(s) ? 100 : 1,
+		v => taslak[it.key].stats[s] = v, [
+			dugme("↑", `${statAdi(s)} yukarı`, () => statTasi(d, s, -1), i === 0),
+			dugme("↓", `${statAdi(s)} aşağı`, () => statTasi(d, s, 1), i === gorunen.length - 1),
+			dugme("✕", `${statAdi(s)} statını kaldır`, () => { delete d.stats[s]; ciz(); }),
+		])));
+	for (const s of Object.keys(it.base.stats).filter(s => !gizli(s) && !(s in d.stats))) {
+		bolum.append(el("div", {class: "kucuk"}, `Kaldırıldı: ${statAdi(s)} `,
+			el("button", {onclick: () => { d.stats[s] = it.base.stats[s]; ciz(); }}, "geri ekle")));
+	}
+	const sec = el("select", {onchange: () => { d.stats[sec.value] = 0; ciz(); }}, el("option", {value: ""}, "+ stat ekle"),
+		...Object.keys(veri.labels).filter(s => !(s in d.stats)).map(s => el("option", {value: s}, statAdi(s))));
+	bolum.append(sec);
+	return bolum;
+}
+
+function pasifKarti(it, id, i) {
+	const d = taslak[it.key], bilgi = veri.library[id], kendi = taslak[id];
+	const tasi = el("select", {title: "Pasifi başka eşyaya taşı", onchange: () => {
+		const hedef = taslak[tasi.value];
+		d.passives.splice(i, 1);
+		if (!hedef.passives.includes(id)) hedef.passives.push(id);
+		ciz();
+	}}, el("option", {value: ""}, "taşı…"), ...veri.items.filter(x => x.key !== it.key).map(x => el("option", {value: x.key}, x.name)));
+	const kart = el("div", {class: "pasif"}, el("div", {class: "baslik"}, ikon(id),
+		el("b", {}, id === it.key ? "Kendi pasifi" : `${bilgi.name} pasifi`),
+		dugme("↑", "Pasifi yukarı al", () => { degistir(d.passives, i, -1); ciz(); }, i === 0),
+		dugme("↓", "Pasifi aşağı al", () => { degistir(d.passives, i, 1); ciz(); }, i === d.passives.length - 1),
+		bilgi.statOnly ? null : tasi,
+		dugme("✕", "Pasifi bu eşyadan çıkar", () => { d.passives.splice(i, 1); ciz(); })),
+		el("div", {class: "metin", "data-pasif": id}, pasifMetni(id)));
+	let sayac = 0;
+	if (kendi) {
+		for (const [n, [etiket, birim]] of Object.entries(veri.params[id] || {})) {
+			kart.append(alan(etiket, birim, kendi.vals[n], esya(id).base.vals[n], 1, v => taslak[id].vals[n] = v));
+			sayac++;
+		}
+		for (const s of Object.keys(esya(id).base.stats).filter(gizli)) {
+			if (!(s in kendi.stats)) kendi.stats[s] = 0;
+			kart.append(alan(statAdi(s), yuzde(s) ? "%" : "", kendi.stats[s], esya(id).base.stats[s], yuzde(s) ? 100 : 1, v => taslak[id].stats[s] = v));
+			sayac++;
+		}
+	}
+	const statli = [...bilgi.text.matchAll(/\{(\w+)\}/g)].map(m => m[1]).filter(n => n in veri.labels);
+	const not = metin => kart.append(el("div", {class: "kucuk"}, metin));
+	if (pasifMetni(id).includes("{")) not("Tekrar ettiği stat kaldırıldığı için bu yazı oyunda görünmüyor.");
+	if (!kendi) not("Epik eşyanın pasifi: sayıları buradan değiştirilemez.");
+	else if (statli.length) not(`Bu yazı ${bilgi.name} eşyasının "${statli.map(statAdi).join(", ")}" statını tekrar eder.`);
+	else if (!sayac) not("Bu pasifin ayarlanacak bir sayısı yok.");
+	else if (id !== it.key) not(`Bu sayılar pasife ait: ${bilgi.name} için de aynısı geçerli.`);
+	if (id !== it.key && bilgi.text.includes("3 silahın hepsi")) not("Parantezdeki silah koşulu kaynak eşyaya ait; bu eşyada koşul yok.");
+	const digerleri = veri.items.filter(x => x.key !== it.key && taslak[x.key].passives.includes(id)).map(x => x.name);
+	if (bilgi.kademe === 2) digerleri.unshift(bilgi.name);
+	if (digerleri.length) not(`Aynı pasif şunda da var: ${digerleri.join(", ")}. ${gizliler(id).length ? "İkisi birden alınırsa stat ayrı ayrı eklenir." : "İkisi birden alınsa da etki birikmez."}`);
+	return kart;
+}
+
+function pasifBolumu(it) {
+	const d = taslak[it.key];
+	const bolum = el("section", {}, el("h2", {}, "Pasifler"));
+	if (!d.passives.length) bolum.append(el("p", {class: "kucuk"}, "Bu eşyada pasif yok."));
+	d.passives.forEach((id, i) => bolum.append(pasifKarti(it, id, i)));
+	const uygun = kademe => Object.entries(veri.library)
+		.filter(([id, p]) => p.kademe === kademe && !d.passives.includes(id) && (!p.statOnly || id === it.key))
+		.map(([id, p]) => el("option", {value: id}, `${p.name}: ${pasifMetni(id).slice(0, 80)}`));
+	const sec = el("select", {id: "ekle", onchange: () => { d.passives.push(sec.value); ciz(); }}, el("option", {value: ""}, "+ pasif ekle"),
+		el("optgroup", {label: "Efsanevi pasifleri"}, ...uygun(3)), el("optgroup", {label: "Epik pasifleri"}, ...uygun(2)));
+	bolum.append(sec);
+	return bolum;
+}
+
+function tarifBolumu(it) {
+	const kutu = el("textarea", {id: "tarifim", placeholder: "Bu eşyanın pasifi ne yapsın? Ne zaman çalışsın, ne yapsın, sayılar... Sonra Kaydet'e bas.",
+		oninput: () => { tarif[it.key] = kutu.value; tazele(); }});
+	kutu.value = tarif[it.key];
+	return el("section", {}, el("h2", {}, "Yeni pasif tarifim"), kutu,
+		el("div", {class: "kucuk"}, "Yazdığın oyuna kendiliğinden girmez; kaydedip sohbete \"yazdım\" de, Claude buradan okuyup kodlar."));
+}
+
+function ciz() {
+	const it = esya(secili), govde = $("#govde"), kayma = govde.scrollTop;
+	govde.replaceChildren(el("header", {}, ikon(it.key), el("div", {},
+		el("h1", {}, it.name), el("div", {class: "kucuk"}, `Efsanevi · ${it.cost} altın`),
+		taslak[it.key].removed ? el("div", {class: "uyari"}, "Silindi: oyunda hiçbir yerde çıkmaz (Kaydet'e basınca geçerli).") : null),
+		el("button", {id: "sil", class: taslak[it.key].removed ? "" : "tehlike",
+			onclick: () => { taslak[it.key].removed = !taslak[it.key].removed; ciz(); }}, taslak[it.key].removed ? "Eşyayı geri getir" : "Eşyayı sil")),
+		el("section", {}, el("h2", {}, "Oyunda görünüş"), el("div", {id: "onizleme"}, kartMetni(it.key))),
+		tarifBolumu(it), statBolumu(it), pasifBolumu(it),
+		el("section", {}, el("h2", {}, "Tarif (değiştirilemez)"),
+			el("div", {class: "tarif"}, ...it.recipe.map(r => el("span", {}, ikon(r.key), r.name)))));
+	govde.scrollTop = kayma;
+	tazele();
+}
+
+function listele() {
+	const ara = $("#ara").value.toLocaleLowerCase("tr");
+	$("#liste").replaceChildren(...veri.items.filter(i => i.name.toLocaleLowerCase("tr").includes(ara)).map(it =>
+		el("div", {class: "satir" + (it.key === secili ? " secili" : "") + (degisik(it) ? " degisik" : "") + (kayitsiz(it) ? " kayitsiz" : "") + (tarif[it.key].trim() ? " tarifli" : "") + (taslak[it.key].removed ? " silinmis" : ""),
+			onclick: () => { secili = it.key; ciz(); $("#govde").scrollTop = 0; }},
+			ikon(it.key), el("span", {class: "ad"}, it.name), el("span", {class: "nokta"}))));
+}
+
+function durum(metin, hata) {
+	$("#durum").textContent = metin;
+	$("#durum").classList.toggle("hata", !!hata);
+}
+
+function tazele() {
+	const it = esya(secili);
+	$("#onizleme").textContent = kartMetni(it.key);
+	for (const m of document.querySelectorAll("[data-pasif]")) m.textContent = pasifMetni(m.dataset.pasif);
+	const bekleyen = veri.items.filter(kayitsiz).length;
+	$("#kaydet").disabled = !bekleyen;
+	$("#sifirla").disabled = !degisik(it);
+	durum(bekleyen ? `${bekleyen} eşyada kaydedilmemiş değişiklik var.` : "Kaydedildi. Değerler oyun yeniden başlayınca geçerli olur.");
+	listele();
+}
+
+async function kaydet() {
+	const degisenler = veri.items.filter(kayitsiz);
+	if (!degisenler.length) return;
+	const changes = Object.fromEntries(degisenler.filter(degerKayitsiz).map(i => [i.key, kopya(taslak[i.key])]));
+	const notes = Object.fromEntries(degisenler.filter(tarifKayitsiz).map(i => [i.key, tarif[i.key]]));
+	try {
+		const cevap = await fetch("/api/kaydet", {method: "POST", headers: {"Content-Type": "application/json"}, body: JSON.stringify({changes, notes})});
+		const sonuc = await cevap.json();
+		if (!cevap.ok) throw new Error(sonuc.error);
+		for (const [key, deger] of Object.entries(changes)) kayitli[key] = deger;
+		Object.assign(tarifKayitli, notes);
+		tazele();
+	} catch (e) {
+		durum("Kaydedilemedi: " + e.message, true);
+	}
+}
+
+$("#kaydet").onclick = kaydet;
+$("#sifirla").onclick = () => {
+	const it = veri.items.find(i => i.key === secili);
+	taslak[it.key] = kopya(it.base);
+	ciz();
+};
+$("#ara").oninput = listele;
+addEventListener("keydown", e => { if ((e.ctrlKey || e.metaKey) && e.key === "s") { e.preventDefault(); kaydet(); } });
+addEventListener("beforeunload", e => { if (veri && veri.items.some(kayitsiz)) e.preventDefault(); });
+
+fetch("/api/veri").then(r => r.json()).then(v => {
+	if (v.error) return durum(v.error, true);
+	veri = v;
+	for (const it of v.items) {
+		taslak[it.key] = kopya(it.now);
+		kayitli[it.key] = kopya(it.now);
+		tarif[it.key] = tarifKayitli[it.key] = v.notes[it.key] || "";
+	}
+	secili = v.items[0].key;
+	ciz();
+});
+</script>
+</body>
+</html>

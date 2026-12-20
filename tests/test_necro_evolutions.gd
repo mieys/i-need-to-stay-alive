@@ -1,7 +1,7 @@
 extends Node
 
 ## Morgana (Necromancer) kiti 2026-11-16 (kullanıcı onayı): Q = Kemik Savaşçısı, E = Kemik Okçusu, R = Ölüler Ordusu.
-## Statlar Morgana'nın saldırı gücünden (NecroArmyMath), görünüm alınan evrim sayısından (rütbe), evrimler skill_evolutions.gd DEFS[11].
+## Statlar Morgana'nın gücünden (NecroArmyMath), görünüm alınan evrim sayısından (rütbe), evrimler skill_evolutions.gd DEFS[11].
 ## Birlik kareleri: test_necro_units.gd.
 
 const PlayerScene: PackedScene = preload("res://scenes/player.tscn")
@@ -145,7 +145,7 @@ func test_squad_slots_do_not_overlap() -> void:
 				pts.append(s)
 
 
-func test_missing_units_come_back_for_souls_while_the_squad_lives() -> void:
+func test_missing_units_do_not_come_back_on_their_own() -> void:
 	var p: Node = _make_player()
 	p.level = 20
 	p.necro_souls = 30
@@ -153,25 +153,10 @@ func test_missing_units_come_back_for_souls_while_the_squad_lives() -> void:
 	_reveal_all(p)
 	assert(p.necro_unit_count("warrior") == 3 and p.necro_souls == 0)
 	p._necro_active_pets[0]._die()
-	p.necro_souls = 10
-	for i in 20:
-		p._process_necro_refill(0.25)
-	assert(p.necro_unit_count("warrior") == 2 and p.necro_souls == 10, "okçu yokken ilk okçunun bedeli (6) saklanır")
-	p.necro_souls = 16
-	p._process_necro_refill(0.25)
-	assert(p.necro_unit_count("warrior") == 3 and p.necro_souls == 6, "eksilen savaşçı geri geldi (%d, %d)" % [p.necro_unit_count("warrior"), p.necro_souls])
 	p.necro_souls = 200
 	for i in 40:
-		p._process_necro_refill(0.25)
-	assert(p.necro_unit_count("warrior") == 3 and p.necro_souls == 200, "sınırı aşmaz")
-	p._necro_active_pets[0]._die()
-	p._process_necro_refill(0.25)
-	assert(p.necro_unit_count("warrior") == 2, "hemen değil, 3 sn sonra")
-	for u in p._necro_active_pets.duplicate():
-		u._die()
-	for i in 40:
-		p._process_necro_refill(0.25)
-	assert(p.necro_unit_count("warrior") == 0 and p.necro_souls == 200, "hepsi ölünce yeniden çağırmak oyuncunun işi")
+		p._process_necro(0.25)
+	assert(p.necro_unit_count("warrior") == 2 and p.necro_souls == 200, "ruh olsa da kendiliğinden çağırmaz (%d, %d)" % [p.necro_unit_count("warrior"), p.necro_souls])
 	_cleanup()
 
 
@@ -212,7 +197,7 @@ func test_charge_order_pose_then_sweeps_the_line_once() -> void:
 		assert(p._necro_active_pets[i]._order.is_empty() and p._necro_active_pets[i].sprite.self_modulate == Color.WHITE, "emir bitti")
 		p._necro_active_pets[i]._aura._process(0.5)
 		assert(not p._necro_active_pets[i]._aura.visible and p._necro_active_pets[i].sprite.position.y == 0.0, "alev söner, yere basarlar")
-	assert(near.hits.size() == 1 and is_equal_approx(float(near.hits[0]), 20.0 * 2.0), "iki savaşçı geçse de bir kez, saldırı gücünün %%200'ü: %s" % str(near.hits))
+	assert(near.hits.size() == 1 and is_equal_approx(float(near.hits[0]), 20.0 * 1.6), "iki savaşçı geçse de bir kez, gücünün %%160'ı: %s" % str(near.hits))
 	assert(behind.hits.is_empty())
 	_cleanup()
 
@@ -235,7 +220,7 @@ func test_barrage_order_shoots_three_piercing_arrows_each() -> void:
 	var arrows: Array = _arrows()
 	assert(arrows.size() - before == 6, "2 okçu x 3 ok (%d)" % (arrows.size() - before))
 	for a in arrows:
-		assert(a._dir.x > 0.95 and a._pierce_left == 2 and is_equal_approx(a._damage, 10.0), "öne, 2 düşman deler, normal ok hasarı")
+		assert(a._dir.x > 0.95 and a._pierce_left == 2 and is_equal_approx(a._damage, 8.0), "öne, 2 düşman deler, normal ok hasarı")
 		a.queue_free()
 	_cleanup()
 
@@ -290,7 +275,7 @@ func test_command_clip_length_and_texts_match_the_constants() -> void:
 		assert(is_equal_approx(total, cmd.TIME), "%s süresi = duruş süresi (%f)" % [n, total])
 		assert(sf.get_frame_count(n) == cmd.FRAME_COL.size() and sf.get_frame_count("throw_" + d) == 4)
 	var def: Dictionary = Characters.DEFS[11]
-	assert(str(def["order_skill_desc"]).contains("%200") and str(def["order_skill_desc"]).contains("200 birim") and str(def["order_skill_desc"]).contains("10sn"))
+	assert(str(def["order_skill_desc"]).contains("%160") and str(def["order_skill_desc"]).contains("200 birim") and str(def["order_skill_desc"]).contains("10sn"))
 	assert(str(def["order_skill2_desc"]).contains("3 ok") and str(def["order_skill2_desc"]).contains("2 düşman"))
 	assert(str(def["skill_desc"]).contains("10 Ruh") and str(def["skill2_desc"]).contains("6 Ruh"))
 
@@ -301,7 +286,7 @@ func test_living_units_follow_growing_attack_power() -> void:
 	w.health = w.max_health * 0.5
 	p.damage_bonus = 40.0
 	w._poll_rank(1.0)
-	assert(is_equal_approx(w.attack_power, 26.0) and is_equal_approx(w.max_health, 500.0) and is_equal_approx(w.health, 250.0), "yaşayan iskelet Morgana ile güçlenir")
+	assert(is_equal_approx(w.attack_power, 20.8) and is_equal_approx(w.max_health, 400.0) and is_equal_approx(w.health, 200.0), "yaşayan iskelet Morgana ile güçlenir")
 	_cleanup()
 
 
@@ -326,9 +311,9 @@ func test_stats_come_from_attack_power_and_attack_speed() -> void:
 	var p: Node = _make_player()
 	var w: Node = p._spawn_necro_unit("warrior", Vector2(1000, 1000))
 	var a: Node = p._spawn_necro_unit("archer", Vector2(1000, 1000))
-	assert(is_equal_approx(w.max_health, 100.0 + 20.0 * 10.0) and is_equal_approx(w.max_shield, 60.0), "savaşçı can/kalkan (AP 20)")
-	assert(is_equal_approx(w.attack_power, 13.0), "savaşçı vuruşu AP'nin %65'i")
-	assert(is_equal_approx(a.max_health, 50.0 + 20.0 * 5.0) and is_equal_approx(a.max_shield, 40.0) and is_equal_approx(a.attack_power, 10.0))
+	assert(is_equal_approx(w.max_health, 80.0 + 20.0 * 8.0) and is_equal_approx(w.max_shield, 48.0), "savaşçı can/kalkan (AP 20)")
+	assert(is_equal_approx(w.attack_power, 10.4), "savaşçı vuruşu AP'nin %52'si")
+	assert(is_equal_approx(a.max_health, 40.0 + 20.0 * 4.0) and is_equal_approx(a.max_shield, 32.0) and is_equal_approx(a.attack_power, 8.0))
 	var as_pct: float = p.get_attack_speed_bonus_percent()
 	assert(is_equal_approx(w.attack_interval, 0.75 / (1.0 + minf(as_pct * 0.5, 200.0) / 100.0)), "saldırı hızının yarısı")
 	assert(is_equal_approx(NecroMath.attack_interval("warrior", 1000.0), 0.75 / 3.0), "bonus üst sınırı +%200")
@@ -339,12 +324,12 @@ func test_hit_cap_and_shield_absorb() -> void:
 	var p: Node = _make_player()
 	var w: Node = _ready_unit(p._spawn_necro_unit("warrior", Vector2(1000, 1000)))
 	var hp: float = w.health
-	var cap: float = w.max_health * 0.09
+	var cap: float = w.max_health * 0.11
 	w.take_damage(100000.0)
-	assert(is_equal_approx(w.health, hp) and is_equal_approx(w.shield, 60.0 - cap), "tek vuruş %%9 tavanı, önce kalkan")
+	assert(is_equal_approx(w.health, hp) and is_equal_approx(w.shield, 48.0 - cap), "tek vuruş %%11 tavanı, önce kalkan")
 	w.take_damage(100000.0)
 	w.take_damage(100000.0)
-	assert(is_equal_approx(w.shield, 0.0) and is_equal_approx(w.health, hp - (cap * 3.0 - 60.0)), "kalkan bitince cana (%f)" % w.health)
+	assert(is_equal_approx(w.shield, 0.0) and is_equal_approx(w.health, hp - (cap * 3.0 - 48.0)), "kalkan bitince cana (%f)" % w.health)
 	_cleanup()
 
 
@@ -353,12 +338,12 @@ func test_hit_cap_and_shield_absorb() -> void:
 func test_rank_follows_evolution_count() -> void:
 	var p: Node = _make_player()
 	## 2026-11-16: final görünümü değiştirmez (Kemik Şövalyesi / Kemik Büyücüsü yalnız R ordusunda).
-	var seq_q: Array = [["necro_q1", "armored"], ["necro_q2", "armored"], ["necro_q3", "captain"], ["necro_q4", "captain"], ["necro_qf", "captain"]]
+	var seq_q: Array = [["necro_q1", "common"], ["necro_q2", "common"], ["necro_q3", "common"], ["necro_q4", "common"], ["necro_qf", "armored"]]
 	assert(p.necro_unit_key("warrior") == "common")
 	for step in seq_q:
 		p.apply_skill_evolution(step[0], true)
 		assert(p.necro_unit_key("warrior") == step[1], "%s -> %s (%s)" % [step[0], step[1], p.necro_unit_key("warrior")])
-	var seq_e: Array = [["necro_e3", "archer"], ["necro_e1", "ghost_archer"], ["necro_e4", "ghost_archer"], ["necro_ef", "ghost_archer"]]
+	var seq_e: Array = [["necro_e3", "archer"], ["necro_e1", "archer"], ["necro_e4", "archer"], ["necro_ef", "archer"]]
 	assert(p.necro_unit_key("archer") == "archer")
 	for step in seq_e:
 		p.apply_skill_evolution(step[0], true)
@@ -372,14 +357,14 @@ func test_living_units_reskin_and_get_evolution_stats() -> void:
 	var base_hp: float = w.max_health
 	p.apply_skill_evolution("necro_q3", true)
 	w._poll_rank(1.0)
-	assert(w.unit_key == "armored", "1 evrim: Zırhlı")
+	assert(w.unit_key == "common" and w.rank_key == "armored", "1 evrim: engelleme gelir, görünüm Er")
 	assert(is_equal_approx(w.max_health, base_hp * 1.3), "Sert Kemikler +%30 yaşayana da")
 	var a: Node = p._spawn_necro_unit("archer", Vector2(1000, 1000))
 	assert(a.pierce == 0)
 	p.apply_skill_evolution("necro_e1", true)
 	p.apply_skill_evolution("necro_e4", true)
 	a._poll_rank(1.0)
-	assert(a.unit_key == "ghost_archer" and a.pierce == 1, "Hayalet Okçu deler")
+	assert(a.unit_key == "archer" and a.pierce == 1, "2. E evriminde ok deler, görünüm aynı")
 	assert(is_equal_approx(a.attack_range, 280.0 * 1.25) and is_equal_approx(a.dmg_mult, 1.15), "Kartal Gözü")
 	_cleanup()
 
@@ -392,9 +377,28 @@ func test_q3_extra_health_also_counts_against_hard_hits() -> void:
 	_ready_unit(w)
 	w.shield = 0.0
 	var hp: float = w.health
-	assert(is_equal_approx(hp, 390.0), "evrimli can (%f)" % hp)
+	assert(is_equal_approx(hp, 312.0), "evrimli can (%f)" % hp)
 	w.take_damage(100000.0)
-	assert(is_equal_approx(hp - w.health, 27.0), "tek vuruş tavanı evrimsiz candan (%f)" % (hp - w.health))
+	assert(is_equal_approx(hp - w.health, 26.4), "tek vuruş tavanı evrimsiz candan (%f)" % (hp - w.health))
+	_cleanup()
+
+
+func test_third_q_evolution_grants_captain_power_without_the_look() -> void:
+	var p: Node = _make_player()
+	var w: Node = _ready_unit(p._spawn_necro_unit("warrior", Vector2(1000, 1000)))
+	p.apply_skill_evolution("necro_q1", true)
+	p.apply_skill_evolution("necro_q2", true)
+	w._poll_rank(1.0)
+	assert(w.rank_key == "armored", "2 evrimde Yüzbaşı gücü yok")
+	p.apply_skill_evolution("necro_q3", true)
+	w._poll_rank(1.0)
+	assert(w.rank_key == "captain" and w.unit_key == "common", "3. evrim: güç gelir, görünüm Er kalır")
+	var front_a: FakeEnemy = _fake_enemy(Vector2(1040, 1000))
+	var front_b: FakeEnemy = _fake_enemy(Vector2(1035, 1018))
+	w._strike_target = front_a
+	w._strike_anim = "attack"
+	w._do_strike()
+	assert(front_a.hits.size() == 1 and front_b.hits.size() == 1, "yaydaki ikisine de vurur")
 	_cleanup()
 
 
@@ -416,7 +420,7 @@ func test_captain_cleaves_the_arc_and_knight_super_stuns_around() -> void:
 	w._strike_anim = "attack3"
 	w._do_strike()
 	assert(behind.hits.size() == 1 and behind.stuns.size() == 1, "Super çevresindeki herkese + sersemletme")
-	assert(is_equal_approx(float(behind.hits[0]), 20.0 * 0.8), "Super AP'nin %80'i")
+	assert(is_equal_approx(float(behind.hits[0]), 20.0 * 0.64), "Super AP'nin %64'ü")
 	_cleanup()
 
 
@@ -438,7 +442,7 @@ func test_warrior_and_archer_really_hit_over_frames() -> void:
 	p._spawn_necro_unit("archer", Vector2(1000, 1000))
 	await _frames(150)
 	assert(far.hits.size() >= 1, "okçunun oku vuruyor (%d)" % far.hits.size())
-	assert(is_equal_approx(float(far.hits[0]), 20.0 * 0.5), "ok AP'nin %50'si")
+	assert(is_equal_approx(float(far.hits[0]), 20.0 * 0.4), "ok AP'nin %40'ı")
 	_cleanup()
 
 
@@ -465,7 +469,7 @@ func test_army_size_composition_and_commander_refund() -> void:
 	assert(p._necro_army.size() == 11, "8 asker + 2 büyücü + komutan (%d)" % p._necro_army.size())
 	var mages: Array = p._necro_army.filter(func(u): return u.kind == "army_mage")
 	assert(mages.size() == 2 and mages.all(func(u): return u.unit_key == "mage" and u.is_ranged()), "R2 büyücüleri menzilli")
-	assert(is_equal_approx(mages[0].attack_range, 260.0) and is_equal_approx(mages[0].attack_power, 20.0 * 0.35))
+	assert(is_equal_approx(mages[0].attack_range, 260.0) and is_equal_approx(mages[0].attack_power, 20.0 * 0.28))
 	assert(p.necro_commander_alive() and p._necro_commander.unit_key == "knight" and is_equal_approx(p._necro_army_timer, 25.0))
 	p._process_necro_army(26.0)
 	assert(p.necro_souls == 8, "hayatta kalan her asker 1 ruh, büyücüler sayılmaz (%d)" % p.necro_souls)
@@ -485,13 +489,13 @@ func test_army_mage_fire_hits_area_and_gets_commander_aura() -> void:
 	m._strike_target = t
 	m._do_strike()
 	assert(t.hits.size() == 1 and side.hits.size() == 1 and far.hits.is_empty(), "sütun hedef + çevresi")
-	assert(is_equal_approx(float(t.hits[0]), 20.0 * 0.35), "AP'nin %%35'i (%f)" % float(t.hits[0]))
+	assert(is_equal_approx(float(t.hits[0]), 20.0 * 0.28), "AP'nin %%28'i (%f)" % float(t.hits[0]))
 	p.apply_skill_evolution("necro_rf", true)
 	p._skill_necro_army()
 	m = _ready_unit(p._necro_army.filter(func(u): return u.kind == "army_mage")[0])
 	m._strike_target = t
 	m._do_strike()
-	assert(is_equal_approx(float(t.hits[1]), 20.0 * 0.35 * 1.25), "komutan aurası büyücüye de")
+	assert(is_equal_approx(float(t.hits[1]), 20.0 * 0.28 * 1.25), "komutan aurası büyücüye de")
 	_cleanup()
 
 
@@ -536,10 +540,10 @@ func test_q_final_riposte_blocks_more_and_strikes_back() -> void:
 	for id in ["necro_q1", "necro_q2", "necro_q3", "necro_q4", "necro_qf"]:
 		p.apply_skill_evolution(id, true)
 	w._poll_rank(1.0)
-	assert(w.riposte and w.unit_key == "captain", "final: Karşı Darbe, görünüm Yüzbaşı")
+	assert(w.riposte and w.unit_key == "armored" and w.rank_key == "captain", "final: Karşı Darbe, görünüm Zırhlı, güç Yüzbaşı")
 	var e: FakeEnemy = _fake_enemy(Vector2(1030, 1000))
 	w._riposte(e)
-	assert(e.hits.size() == 1 and is_equal_approx(float(e.hits[0]), 20.0 * 1.0), "karşılık AP'nin %100'ü")
+	assert(e.hits.size() == 1 and is_equal_approx(float(e.hits[0]), 20.0 * 0.8), "karşılık AP'nin %80'i")
 	w._riposte(e)
 	assert(e.hits.size() == 1, "savaşçı başına 1 sn'de bir")
 	w._riposte_cd = 0.0
@@ -566,7 +570,7 @@ func test_e_final_triple_shot_every_third_arrow() -> void:
 	for id in ["necro_e1", "necro_e2", "necro_e3", "necro_e4", "necro_ef"]:
 		p.apply_skill_evolution(id, true)
 	var a: Node = _ready_unit(p._spawn_necro_unit("archer", Vector2(1000, 1000)))
-	assert(a.volley and a.unit_key == "ghost_archer", "final: Üçlü Atış, görünüm Hayalet Okçu")
+	assert(a.volley and a.unit_key == "archer" and a.pierce == 1, "final: Üçlü Atış, görünüm Okçu")
 	var t: FakeEnemy = _fake_enemy(Vector2(1200, 1000))
 	a._strike_target = t
 	var counts: Array = []

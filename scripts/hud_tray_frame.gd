@@ -58,7 +58,19 @@ static func draw_local(ci: CanvasItem, r: Rect2, t: float, accent: Color = Color
 	_draw_px(ci, o, aw, ah, t, accent, pal)
 
 
+static func _draw_thin(ci: CanvasItem, o: Vector2, w: float, h: float, accent: Color, pal: Array) -> void:
+	var c: Color = _col("A", accent, pal)
+	var k: float = float(HudTheme.THIN_FRAME_W)
+	ci.draw_rect(Rect2(o.x + k, o.y, w - 2.0 * k, k), c)
+	ci.draw_rect(Rect2(o.x + k, o.y + h - k, w - 2.0 * k, k), c)
+	ci.draw_rect(Rect2(o.x, o.y + k, k, h - 2.0 * k), c)
+	ci.draw_rect(Rect2(o.x + w - k, o.y + k, k, h - 2.0 * k), c)
+
+
 static func _draw_px(ci: CanvasItem, o: Vector2, aw: int, ah: int, t: float, accent: Color, pal: Array = []) -> void:
+	if HudTheme.THIN_FRAMES:
+		_draw_thin(ci, o, aw * t, ah * t, accent, pal)
+		return
 	_tile(ci, TL, o, t, accent, pal)
 	_tile(ci, TR, o + Vector2((aw - 6) * t, 0.0), t, accent, pal)
 	_tile(ci, BL, o + Vector2(0.0, (ah - 6) * t), t, accent, pal)

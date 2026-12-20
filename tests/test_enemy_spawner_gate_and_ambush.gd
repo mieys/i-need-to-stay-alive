@@ -295,9 +295,9 @@ func test_boss_health_and_shield_are_exactly_twenty_percent_lower() -> void:
 	var expected_old_health: float = raw * OLD_BOSS_HEALTH_MULT * SpawnerScript.GLOBAL_DEFENSE_BUFF * OLD_HEALTH_SHIELD_MULT
 	## 2026-10-06 (Kademe 3 denge turu): Kademe 3 bossu ayrıca BOSS_PACING can çarpanıyla (x0.6) ölçeklenir.
 	var pace: float = SpawnerScript.boss_health_pacing(3) * SpawnerScript.late_durability_mult(3) ## 2026-10-06: BOSS_PACING + Kademe 3+ x0.9
-	assert(absf(float(boss.max_health) - expected_old_health * 0.8 * 0.85 * 0.85 * SpawnerScript.BOSS_CUT_2026_09_25B * SpawnerScript.DURABILITY_CUT_2026_09_26 * pace) < 0.01,
+	assert(absf(float(boss.max_health) - expected_old_health * 0.8 * 0.85 * 0.85 * SpawnerScript.BOSS_CUT_2026_09_25B * SpawnerScript.DURABILITY_CUT_2026_09_26 * pace * SpawnerScript.BOSS_DEFENSE_CUT_2026_12_13) < 0.01,
 		"Boss canı eski değerin x0.8 x0.85 (x0.85 2026-09-25) x pacing'i olmalı: %s (eski %s)" % [boss.max_health, expected_old_health])
-	assert(absf(float(boss.item_shield_max) - expected_old_health * 1.3 * 0.8 * 0.9 * 0.85 * SpawnerScript.BOSS_CUT_2026_09_25B * SpawnerScript.DURABILITY_CUT_2026_09_26 * pace) < 0.01,
+	assert(absf(float(boss.item_shield_max) - expected_old_health * 1.3 * 0.8 * 0.9 * 0.85 * SpawnerScript.BOSS_CUT_2026_09_25B * SpawnerScript.DURABILITY_CUT_2026_09_26 * pace * SpawnerScript.BOSS_DEFENSE_CUT_2026_12_13) < 0.01,
 		"Boss kalkanı eski (x0.8'lik) kalkanın TAM %%90'ı olmalı: %s" % boss.item_shield_max)
 	assert(absf(float(boss.item_shield_max) / float(boss.max_health) - 1.3 * 0.9 / 0.85) < 0.001, "Boss kalkan/can oranı 1.3x0.9/0.85 olmalı")
 	_cleanup()
@@ -414,7 +414,7 @@ func test_moving_player_gets_ambush_packs_behind_the_wall() -> void:
 	_player(Vector2(400.0, 300.0), Vector2(220.0, 0.0))
 	GameManager.game_time = 10.0
 	var waves: int = 3
-	var base: int = roundi(sp.WAVE_INTERVAL / sp._current_interval())
+	var base: int = roundi(sp.WAVE_INTERVAL / sp._current_interval() * SpawnerScript.EARLY_TIER_SPAWN_MULT)
 	for _i in range(waves):
 		_wave(sp)
 	var enemies: Array[Node] = _real_enemies()
@@ -434,7 +434,7 @@ func test_standing_player_gets_no_ambush_packs() -> void:
 	_wall_ahead()
 	_player(Vector2(400.0, 300.0), Vector2.ZERO)
 	GameManager.game_time = 10.0
-	var base: int = roundi(sp.WAVE_INTERVAL / sp._current_interval())
+	var base: int = roundi(sp.WAVE_INTERVAL / sp._current_interval() * SpawnerScript.EARLY_TIER_SPAWN_MULT)
 	_wave(sp)
 	assert(_real_enemies().size() == base, "Duran oyuncuya dalga TAM taban kadar olmalı (bulunan: %d, taban: %d)" % [_real_enemies().size(), base])
 	_cleanup()

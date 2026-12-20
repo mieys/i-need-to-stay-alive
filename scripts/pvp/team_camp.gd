@@ -2,6 +2,7 @@ extends Node
 
 
 const LayoutScript := preload("res://scripts/pvp/kamp_yerlesim.gd")
+const FireAmbient := preload("res://scripts/fire_ambient.gd")
 const DepthOccludersScript := preload("res://scripts/depth_occluders.gd")
 
 const DEPTH_SORT_GROUP := "ysort_props"
@@ -59,6 +60,8 @@ func build(main: Node, at: Vector2, team_index: int, max_r: float = 0.0) -> void
 		node.set_meta("_foot_visual", node)
 		node.set_meta("_foot_local", float(e["ayak"]))
 		main.add_child(node)
+		if str(e["tur"]) == "ates":
+			FireAmbient.mark(node, "kamp_atesi")
 		_pieces.append({"node": node, "x": node.position.x + w * 0.5, "base": node.position.y + float(e["ayak"]),
 				"top": node.position.y, "half": w * 0.5})
 		if e.has("engel_r"):

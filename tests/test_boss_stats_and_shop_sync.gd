@@ -77,7 +77,7 @@ func test_mini_shop_decision_is_host_authoritative() -> void:
 
 	var main_src: String = FileAccess.get_file_as_string("res://scripts/main.gd")
 	assert(main_src.length() > 0, "main.gd okunamadı")
-	assert(main_src.find("if NetworkManager.is_multiplayer_active and not NetworkManager.is_host:") != -1,
+	assert(main_src.find("if NetworkManager.net_active(self) and not NetworkManager.is_host:") != -1,
 		"Client, host'tan ayrı ele alınmıyor (kendi başına karar veriyor olabilir)")
 	assert(main_src.find("NetworkManager.broadcast_mini_shop_decision(open_shop)") != -1,
 		"Host kararı yayınlamıyor - diğer oyuncularda dükkan açılmaz")

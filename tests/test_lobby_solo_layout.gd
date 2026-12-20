@@ -38,6 +38,14 @@ func test_solo_stack_and_world_map_on_start() -> void:
 	var records: Control = stack.get_child(1)
 	assert(players.get_global_rect().end.y <= records.get_global_rect().position.y + 0.5, "oyuncu kartı kayıt kutusuna binmiyor")
 	assert(records.get_global_rect().end.y <= LobbyDesktopScript.LEFT.end.y + 0.5, "kayıt kutusu ekranın altını geçmiyor")
+	var cs: ScrollContainer = desk.get("_char_scroll")
+	var grid: GridContainer = cs.get_child(0).get_child(0)
+	var row_h: float = (grid.get_child(0) as Control).size.y
+	assert(cs.size.y >= 3.0 * row_h + 2.0 * LobbyDesktopScript.CARD_GAP.y, "karakter ızgarası 3 satır gösteriyor")
+	var mid_box: Control = cs
+	while mid_box.get_parent() != desk and mid_box.get_parent() != null:
+		mid_box = mid_box.get_parent()
+	assert(mid_box.get_global_rect().end.y <= LobbyDesktopScript.MID.end.y + 0.5, "orta panel ekranın altını geçmiyor")
 	## OYUNU BAŞLAT -> dünya haritası (son seçilen haritada açılır), GERİ kapatır, harita değişmez
 	scene.call("_on_start_pressed")
 	await get_tree().process_frame

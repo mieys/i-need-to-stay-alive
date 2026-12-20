@@ -53,7 +53,7 @@ func _push_key(code: Key) -> void:
 
 func test_categories_build_all_current_settings() -> void:
 	var s := await _open()
-	assert(_row_ids(s) == ["language", "volume", "music", "fullscreen", "resolution", "fps", "ui_opacity", "shake", "ui_anim", "auto_pick", "player_names", "dmg_numbers", "ally_fx"], "GENEL: %s" % str(_row_ids(s)))
+	assert(_row_ids(s) == ["language", "volume", "music", "fullscreen", "resolution", "fps", "ui_opacity", "shake", "ui_anim", "auto_pick", "key_hints", "player_names", "dmg_numbers", "ally_fx"], "GENEL: %s" % str(_row_ids(s)))
 	_push_key(KEY_E)
 	assert(int(s.get("_cat")) == 1, "E -> GRAFİK")
 	## "sun" satırı yalnız güneş huzmesi ya da bulut gölgesi açıkken (madde 484: ikisi de kapalı -> satır yok).

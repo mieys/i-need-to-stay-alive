@@ -20,6 +20,7 @@ if ($Visible -and -not $AllowWindow) {
 }
 . "$PSScriptRoot\hidden_launch.ps1"
 $godot = "C:\Users\perva\Desktop\Ar$([char]0x015F)iv\Godot_v4.7.2-stable_win64.exe"
+if (-not (Test-Path $godot)) { $godot = Join-Path $env:USERPROFILE ".ziva\engines\godot\4.7.2\Godot.exe" }
 $proj = (Resolve-Path "$PSScriptRoot\..\..").Path
 $tmp = Join-Path $env:TEMP "fps_micro"
 New-Item -ItemType Directory -Force $tmp | Out-Null

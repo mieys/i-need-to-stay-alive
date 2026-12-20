@@ -11,6 +11,7 @@ const OVERFLOW_RADIUS := 260.0
 const XP_MERGE_MAX := 8
 const GOLD_MERGE_MAX := 12
 const OVERFLOW_MERGE_MAX := 40
+const XP_HARD_CAP := 500
 static var xp_cap: int = 300
 static var gold_cap: int = 200
 
@@ -121,7 +122,7 @@ static func credit_xp(tree: SceneTree, pos: Vector2, value: float) -> bool:
 	if p == null:
 		return false
 	var v: float = value * (load("res://scripts/xp_orb.gd") as GDScript).call("xp_gain_mult_for", p)
-	if NetworkManager.is_multiplayer_active:
+	if NetworkManager.net_active_scene():
 		NetworkManager.host_collect_xp(v, int(p.get("peer_id")) if "peer_id" in p else 0)
 	else:
 		GameManager.add_team_xp(v)
@@ -136,7 +137,7 @@ static func credit_gold(tree: SceneTree, pos: Vector2, amount: int) -> bool:
 		return false
 	if not p.is_in_group("player") and not p.has_method("collect_gold"):
 		return false
-	if NetworkManager.is_multiplayer_active:
+	if NetworkManager.net_active_scene():
 		amount = NetworkManager.host_split_creature_gold(amount, pos, p)
 	if p.is_in_group("player"):
 		GameManager.gold += amount

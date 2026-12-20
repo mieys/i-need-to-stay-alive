@@ -1,0 +1,117 @@
+﻿cikis 0
+  WARNING: Camera2D overridden to physics process mode due to use of physics interpolation.
+  GOSTERI hazir_ms=2360
+  GOSTERI char:1 en_uzun_ms=27.9 kukla_en_dusuk_can={ &"@CharacterBody2D@542": 0.2308262, &"@CharacterBody2D@545": 0.2579334, &"@CharacterBody2D@548": 0.461546 } durumlar=["ready/ready/ready@0.0", "active/ready/ready@0.8", "cooldown/ready/ready@3.8", "cooldown/active/ready@4.6", "cooldown/cooldown/ready@4.9", "cooldown/cooldown/active@8.4"] pos=(303.374, 218.5415) -> -
+  SCRIPT ERROR: Invalid call to function 'apply_bee_poison (via call)' in base 'CharacterBody2D (showcase_dummy.gd)'. Expected 1 argument(s).
+  SCRIPT ERROR: Invalid call to function 'apply_bee_poison (via call)' in base 'CharacterBody2D (showcase_dummy.gd)'. Expected 1 argument(s).
+  SCRIPT ERROR: Invalid call to function 'apply_bee_poison (via call)' in base 'CharacterBody2D (showcase_dummy.gd)'. Expected 1 argument(s).
+  SCRIPT ERROR: Invalid call to function 'apply_bee_poison (via call)' in base 'CharacterBody2D (showcase_dummy.gd)'. Expected 1 argument(s).
+  SCRIPT ERROR: Invalid call to function 'apply_bee_poison (via call)' in base 'CharacterBody2D (showcase_dummy.gd)'. Expected 1 argument(s).
+  SCRIPT ERROR: Invalid call to function 'apply_bee_poison (via call)' in base 'CharacterBody2D (showcase_dummy.gd)'. Expected 1 argument(s).
+  SCRIPT ERROR: Invalid call to function 'apply_bee_poison (via call)' in base 'CharacterBody2D (showcase_dummy.gd)'. Expected 1 argument(s).
+  SCRIPT ERROR: Invalid call to function 'apply_bee_poison (via call)' in base 'CharacterBody2D (showcase_dummy.gd)'. Expected 1 argument(s).
+  SCRIPT ERROR: Invalid call to function 'apply_bee_poison (via call)' in base 'CharacterBody2D (showcase_dummy.gd)'. Expected 1 argument(s).
+  SCRIPT ERROR: Invalid call to function 'apply_bee_poison (via call)' in base 'CharacterBody2D (showcase_dummy.gd)'. Expected 1 argument(s).
+  SCRIPT ERROR: Invalid call to function 'apply_bee_poison (via call)' in base 'CharacterBody2D (showcase_dummy.gd)'. Expected 1 argument(s).
+  SCRIPT ERROR: Invalid call to function 'apply_bee_poison (via call)' in base 'CharacterBody2D (showcase_dummy.gd)'. Expected 1 argument(s).
+  SCRIPT ERROR: Invalid call to function 'apply_bee_poison (via call)' in base 'CharacterBody2D (showcase_dummy.gd)'. Expected 1 argument(s).
+  SCRIPT ERROR: Invalid call to function 'apply_bee_poison (via call)' in base 'CharacterBody2D (showcase_dummy.gd)'. Expected 1 argument(s).
+  SCRIPT ERROR: Invalid call to function 'apply_bee_poison (via call)' in base 'CharacterBody2D (showcase_dummy.gd)'. Expected 1 argument(s).
+  SCRIPT ERROR: Invalid call to function 'apply_bee_poison (via call)' in base 'CharacterBody2D (showcase_dummy.gd)'. Expected 1 argument(s).
+  SCRIPT ERROR: Invalid call to function 'apply_bee_poison (via call)' in base 'CharacterBody2D (showcase_dummy.gd)'. Expected 1 argument(s).
+  SCRIPT ERROR: Invalid call to function 'apply_bee_poison (via call)' in base 'CharacterBody2D (showcase_dummy.gd)'. Expected 1 argument(s).
+  SCRIPT ERROR: Invalid call to function 'apply_bee_poison (via call)' in base 'CharacterBody2D (showcase_dummy.gd)'. Expected 1 argument(s).
+  SCRIPT ERROR: Invalid call to function 'apply_bee_poison (via call)' in base 'CharacterBody2D (showcase_dummy.gd)'. Expected 1 argument(s).
+  SCRIPT ERROR: Invalid call to function 'apply_bee_poison (via call)' in base 'CharacterBody2D (showcase_dummy.gd)'. Expected 1 argument(s).
+  SCRIPT ERROR: Invalid call to function 'apply_bee_poison (via call)' in base 'CharacterBody2D (showcase_dummy.gd)'. Expected 1 argument(s).
+  SCRIPT ERROR: Invalid call to function 'apply_bee_poison (via call)' in base 'CharacterBody2D (showcase_dummy.gd)'. Expected 1 argument(s).
+  SCRIPT ERROR: Invalid call to function 'apply_bee_poison (via call)' in base 'CharacterBody2D (showcase_dummy.gd)'. Expected 1 argument(s).
+  SCRIPT ERROR: Invalid call to function 'apply_bee_poison (via call)' in base 'CharacterBody2D (showcase_dummy.gd)'. Expected 1 argument(s).
+  SCRIPT ERROR: Invalid call to function 'apply_bee_poison (via call)' in base 'CharacterBody2D (showcase_dummy.gd)'. Expected 1 argument(s).
+  SCRIPT ERROR: Invalid call to function 'apply_bee_poison (via call)' in base 'CharacterBody2D (showcase_dummy.gd)'. Expected 1 argument(s).
+  SCRIPT ERROR: Invalid call to function 'apply_bee_poison (via call)' in base 'CharacterBody2D (showcase_dummy.gd)'. Expected 1 argument(s).
+  SCRIPT ERROR: Invalid call to function 'apply_bee_poison (via call)' in base 'CharacterBody2D (showcase_dummy.gd)'. Expected 1 argument(s).
+  SCRIPT ERROR: Invalid call to function 'apply_bee_poison (via call)' in base 'CharacterBody2D (showcase_dummy.gd)'. Expected 1 argument(s).
+  GOSTERI char:2 en_uzun_ms=10.7 kukla_en_dusuk_can={ &"@CharacterBody2D@604": 0.7482204, &"@CharacterBody2D@607": 0.859, &"@CharacterBody2D@610": 0.859 } durumlar=["ready/ready/ready@0.0", "active/ready/ready@0.8", "active/active/ready@6.1", "cooldown/active/ready@10.8"] pos=(296.1899, 218.0) -> -
+  GOSTERI char:3 en_uzun_ms=27.2 kukla_en_dusuk_can={ &"@CharacterBody2D@798": 0.59402795, &"@CharacterBody2D@801": 0.79760625, &"@CharacterBody2D@804": 0.79760625 } durumlar=["ready/ready/ready@0.0", "active/ready/ready@0.8", "cooldown/ready/ready@1.2", "cooldown/active/ready@3.0", "cooldown/cooldown/ready@6.0", "cooldown/cooldown/active@6.8"] pos=(296.6161, 218.0) -> -
+  GOSTERI char:4 en_uzun_ms=13.0 kukla_en_dusuk_can={ &"@CharacterBody2D@878": 0.0207239, &"@CharacterBody2D@881": 0.00208, &"@CharacterBody2D@884": 0.00208 } durumlar=["ready/ready/ready@0.0", "active/ready/ready@0.8", "cooldown/ready/ready@1.1", "ready/ready/ready@2.1", "active/ready/ready@8.5", "cooldown/ready/ready@8.7", "ready/ready/ready@9.7"] pos=(296.1218, 218.0) -> -
+  GOSTERI char:5 en_uzun_ms=11.1 kukla_en_dusuk_can={ &"@CharacterBody2D@1095": 0.0904829, &"@CharacterBody2D@1098": 0.00625, &"@CharacterBody2D@1101": 0.0572625 } durumlar=["ready/ready/ready@0.0", "active/ready/ready@0.8", "active/ready/active@9.7"] pos=(380.0, 252.0) -> -
+  GOSTERI char:7 en_uzun_ms=10.2 kukla_en_dusuk_can={ &"@CharacterBody2D@1206": 0.7562204, &"@CharacterBody2D@1209": 0.867, &"@CharacterBody2D@1212": 0.867 } durumlar=["ready/ready/ready@0.0", "active/ready/ready@0.8", "active/active/ready@6.1", "cooldown/active/ready@6.8"] pos=(297.0241, 218.0) -> -
+  GOSTERI char:8 en_uzun_ms=13.2 kukla_en_dusuk_can={ &"@CharacterBody2D@1242": 0.045666325, &"@CharacterBody2D@1245": 0.3375355, &"@CharacterBody2D@1248": 0.3375355 } durumlar=["ready/ready/ready@0.0", "active/ready/ready@0.8", "active/active/ready@6.1", "cooldown/active/ready@6.8", "cooldown/cooldown/ready@9.1", "cooldown/cooldown/active@9.9"] pos=(296.1899, 218.0) -> -
+  GOSTERI char:9 en_uzun_ms=11.6 kukla_en_dusuk_can={ &"@CharacterBody2D@1293": 0.291563, &"@CharacterBody2D@1296": 0.35635, &"@CharacterBody2D@1299": 0.4218 } durumlar=["ready/ready/ready@0.0", "ready/ready/active@7.9"] pos=(296.7925, 218.1681) -> -
+  GOSTERI char:10 en_uzun_ms=18.1 kukla_en_dusuk_can={ &"@CharacterBody2D@1353": 0.109099, &"@CharacterBody2D@1356": 0.51634375, &"@CharacterBody2D@1359": 0.51634375 } durumlar=["ready/ready/ready@0.0", "active/ready/ready@0.8", "active/active/ready@6.1", "cooldown/active/ready@6.8"] pos=(296.1899, 218.0) -> -
+  GOSTERI uzun_kare char:11 t=5.2 ms=50.6
+  GOSTERI char:11 en_uzun_ms=50.6 kukla_en_dusuk_can={ &"@CharacterBody2D@1402": 0.00611785, &"@CharacterBody2D@1405": 0.068225, &"@CharacterBody2D@1408": 0.434225 } durumlar=["ready/ready/ready@0.0", "ready/ready/cooldown@5.2"] pos=(296.0599, 218.0) -> -
+  GOSTERI char:12 en_uzun_ms=18.1 kukla_en_dusuk_can={ &"@CharacterBody2D@1496": 0.043031225, &"@CharacterBody2D@1499": 0.2080375, &"@CharacterBody2D@1502": 0.2754125 } durumlar=["ready/ready/ready@0.0", "ready/cooldown/ready@2.9", "ready/cooldown/active@5.1"] pos=(291.9813, 218.0) -> -
+  GOSTERI char:13 en_uzun_ms=38.0 kukla_en_dusuk_can={ &"@CharacterBody2D@1596": 0.1259875, &"@CharacterBody2D@1599": 0.65575, &"@CharacterBody2D@1602": 0.7195 } durumlar=["ready/ready/ready@0.0", "active/ready/ready@0.8", "cooldown/ready/ready@1.2", "cooldown/active/ready@3.0", "ready/active/ready@7.2", "ready/cooldown/ready@7.5", "ready/cooldown/active@8.3"] pos=(296.3849, 218.0) -> -
+  GOSTERI uzun_kare char:14 t=6.9 ms=130.4
+  GOSTERI char:14 en_uzun_ms=130.4 kukla_en_dusuk_can={ &"@CharacterBody2D@1649": 0.016389475, &"@CharacterBody2D@1652": 0.05095, &"@CharacterBody2D@1655": 0.02245 } durumlar=["ready/ready/ready@0.0", "active/ready/ready@0.8", "cooldown/ready/ready@5.3", "cooldown/active/ready@6.1"] pos=(297.2896, 218.0) -> -
+  GOSTERI char:15 en_uzun_ms=28.7 kukla_en_dusuk_can={ &"@CharacterBody2D@1920": 0.31440025, &"@CharacterBody2D@1923": 0.6259375, &"@CharacterBody2D@1926": 0.6259375 } durumlar=["ready/ready/ready@0.0", "active/ready/ready@0.8", "cooldown/ready/ready@5.3", "cooldown/active/ready@6.1"] pos=(296.3849, 218.0) -> -
+  GOSTERI char:16 en_uzun_ms=27.8 kukla_en_dusuk_can={ &"@CharacterBody2D@1966": 0.012611325, &"@CharacterBody2D@1969": 0.1447125, &"@CharacterBody2D@1972": 0.01718125 } durumlar=["ready/ready/ready@0.0", "active/ready/ready@0.8", "cooldown/ready/ready@6.8", "cooldown/ready/active@8.2"] pos=(297.3437, 218.0) -> -
+  GOSTERI char:17 en_uzun_ms=11.4 kukla_en_dusuk_can={ &"@CharacterBody2D@2027": 0.59826145, &"@CharacterBody2D@2030": 0.850375, &"@CharacterBody2D@2033": 0.850375 } durumlar=["ready/ready/ready@0.0", "active/ready/ready@0.8", "cooldown/ready/ready@5.3", "cooldown/active/ready@6.1", "cooldown/cooldown/ready@10.6"] pos=(297.0999, 218.0) -> -
+  MPDENETIM res://scripts/enchant_behavior.gd:114:my_peer x1103
+  MPDENETIM res://scripts/enchant_behavior.gd:951:_bleed_show x366
+  MPDENETIM res://scripts/enchant_fx.gd:23:play x60
+  MPDENETIM res://scripts/fx_buyucu_tornado.gd:222:_spawn_hit_fx x64
+  MPDENETIM res://scripts/fx_buyucu_tornado.gd:227:_broadcast_network_state x2711
+  MPDENETIM res://scripts/fx_oakley_bee_guard.gd:189:_authority_area x30
+  MPDENETIM res://scripts/game_manager.gd:725:_process_revive_regen x21143
+  MPDENETIM res://scripts/hitch_log.gd:53:describe x1
+  MPDENETIM res://scripts/limbo.gd:13:local_peer x3
+  MPDENETIM res://scripts/mission_target.gd:136:_sync_state x31785
+  MPDENETIM res://scripts/necro_unit.gd:1022:_broadcast_network_state x2051
+  MPDENETIM res://scripts/network_manager.gd:414:_process x21143
+  MPDENETIM res://scripts/network_manager.gd:4755:update_world_map_vote_timer x21143
+  MPDENETIM res://scripts/network_manager.gd:5056:_process_host_heartbeat x21143
+  MPDENETIM res://scripts/network_manager.gd:5199:_process_link_quality x21143
+  MPDENETIM res://scripts/oakley_vine.gd:185:_broadcast_network_state x1702
+  MPDENETIM res://scripts/player.gd:10015:_spawn_burst x2
+  MPDENETIM res://scripts/player.gd:10031:_spawn_ring x4
+  MPDENETIM res://scripts/player.gd:10298:_vampir_broadcast_fx x13
+  MPDENETIM res://scripts/player.gd:11366:_hadime_launch_curse x15
+  MPDENETIM res://scripts/player.gd:11425:_skill_hadime_black_hole x1
+  MPDENETIM res://scripts/player.gd:11451:_hadime_open_pit x1
+  MPDENETIM res://scripts/player.gd:11455:_hadime_open_pit x1
+  MPDENETIM res://scripts/player.gd:11463:_hadime_open_pit x1
+  MPDENETIM res://scripts/player.gd:11942:_cadi_drop_smoke x4
+  MPDENETIM res://scripts/player.gd:12042:_cadi_poof x1
+  MPDENETIM res://scripts/player.gd:12124:_cadi_try_mount x10595
+  MPDENETIM res://scripts/player.gd:13079:_evo_world_fx x4
+  MPDENETIM res://scripts/player.gd:13165:_korsan_on_bomb_exploded x1
+  MPDENETIM res://scripts/player.gd:13875:_shaman_golem_world_fx x7
+  MPDENETIM res://scripts/player.gd:14887:_skill_pembe_wall x1
+  MPDENETIM res://scripts/player.gd:14893:_skill_pembe_wall x1
+  MPDENETIM res://scripts/player.gd:14896:_skill_pembe_wall x1
+  MPDENETIM res://scripts/player.gd:1766:_block_movement_into_players x10595
+  MPDENETIM res://scripts/player.gd:2220:_passive_melek x3
+  MPDENETIM res://scripts/player.gd:2234:_passive_melek x3
+  MPDENETIM res://scripts/player.gd:2816:_korsan_try_place_bomb x1
+  MPDENETIM res://scripts/player.gd:2839:_korsan_send_bomb x3
+  MPDENETIM res://scripts/player.gd:2865:_korsan_send_explosion x2
+  MPDENETIM res://scripts/player.gd:3044:_korsan_spawn_seat x1
+  MPDENETIM res://scripts/player.gd:3187:_spawn_korsan_bombardment_strike_fx x9
+  MPDENETIM res://scripts/player.gd:3208:_korsan_pixel_burst x4
+  MPDENETIM res://scripts/player.gd:3470:_necro_launch_bolts x1
+  MPDENETIM res://scripts/player.gd:3678:_broadcast_necro_pet_spawn x8
+  MPDENETIM res://scripts/player.gd:625:_ready x17
+  MPDENETIM res://scripts/player.gd:6629:stop_self_aura_fx x18
+  MPDENETIM res://scripts/player.gd:7118:_play_networked_sound x60
+  MPDENETIM res://scripts/player.gd:7298:_spawn_arcane_bounce_fx x1
+  MPDENETIM res://scripts/player.gd:7467:_buyucu_release_tornado x3
+  MPDENETIM res://scripts/player.gd:7473:<anonymous lambda> x6
+  MPDENETIM res://scripts/player.gd:7534:_spawn_buyucu_meteor_strike x8
+  MPDENETIM res://scripts/player.gd:8013:_skill_invisibility x1
+  MPDENETIM res://scripts/player.gd:8354:_spawn_assasin_dash_hit_fx x3
+  MPDENETIM res://scripts/player.gd:8367:_spawn_assasin_ult_cut_fx x6
+  MPDENETIM res://scripts/player.gd:8394:_spawn_assasin_dash_step_fx x6
+  MPDENETIM res://scripts/player.gd:8402:_spawn_assasin_dash_blink_fx x1
+  MPDENETIM res://scripts/player.gd:8579:_skill_oakley_vines x3
+  MPDENETIM res://scripts/player.gd:8585:<anonymous lambda> x6
+  MPDENETIM res://scripts/player.gd:9974:_play_and_broadcast_skill_fx x18
+  MPDENETIM res://scripts/player.gd:9993:_stop_and_broadcast_skill_fx x1
+  MPDENETIM res://scripts/weapon.gd:2593:_fire_at x10
+  MPDENETIM res://scripts/weapon.gd:2961:_start_dagger_stab x110
+  MPDENETIM res://scripts/weapon.gd:3490:_spawn_melee_hit_fx x3
+  MPDENETIM res://scripts/weapon.gd:3598:_broadcast_attack_chain x113
+  GOSTERI gm_once char=17 skill=57
+  GOSTERI gm_sonra char=7 skill=7 terrain_arandi=false rect_arandi=false sahnede_kalan_node2d=0

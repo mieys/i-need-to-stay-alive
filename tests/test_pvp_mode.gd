@@ -238,3 +238,24 @@ func test_camp_builds_blocks_tents_and_covers_a_character_behind_a_tent() -> voi
 		await get_tree().process_frame
 	assert(tent_node.z_index == TeamCampScript.DEPTH_Z, "öndeki oyuncunun altında kalır")
 	holder.free()
+
+
+## Madde 1332: lobide oda modu PvP iken karakter seçimi önizlemesi (NetworkManager.offline_root altı) PvP sayılmaz.
+func test_showcase_preview_is_never_pvp() -> void:
+	NetworkManager.is_multiplayer_active = true
+	GameModeScript.set_room_mode(GameModeScript.PVP)
+	var lobby_node := Node.new()
+	var preview := Node.new()
+	var child := Node.new()
+	preview.add_child(child)
+	var old_root: Node = NetworkManager.offline_root
+	NetworkManager.offline_root = preview
+	var in_preview: bool = GameModeScript.is_pvp_for(child)
+	var on_root: bool = GameModeScript.is_pvp_for(preview)
+	var outside: bool = GameModeScript.is_pvp_for(lobby_node)
+	NetworkManager.offline_root = old_root
+	lobby_node.free()
+	preview.free()
+	_restore()
+	assert(not in_preview and not on_root, "önizleme alt ağacı PvP olmamalı")
+	assert(outside, "önizleme dışı (gerçek oyun / lobi) PvP kalır")

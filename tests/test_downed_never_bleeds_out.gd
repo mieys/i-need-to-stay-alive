@@ -63,19 +63,32 @@ func test_downed_player_waits_forever_while_a_teammate_is_alive() -> void:
 	_cleanup()
 
 
+## 2026-12-13 kullanıcı: "herkes ölünce boşu boşuna 10 saniye bekleniyor oyun zaten biticeğine rağmen".
+## Takımın hepsi yerde/ölüyse kimse diriltemez -> 1 sn'lik kısa pay (uzak durum titremesine karşı) ve kalıcı ölüm.
 func test_downed_player_is_finalized_when_no_living_teammate_remains() -> void:
 	var player: Node = _make_downed_player()
 	_make_teammate(false, true) ## diğer oyuncu da yerde -> diriltebilecek kimse yok
 	NetworkManager.is_multiplayer_active = true
+	player._process_downed(0.5)
+	assert(player.is_downed and _died_count == 0, "Kısa pay dolmadan kalıcı ölüm olmamalı")
+	assert(absf(player.get_downed_remaining_seconds() - (player.DOWNED_TEAM_WIPE_GRACE - 0.5)) < 0.01,
+		"Pay süresince kalan saniye gösterilmeli, bulunan: %s" % player.get_downed_remaining_seconds())
+	player._process_downed(0.6)
+	assert(not player.is_downed and player.is_dead and _died_count == 1,
+		"Herkes yerdeyse 10 sn beklemeden (1 sn içinde) kalıcı ölüm olmalı, died sayısı: %d" % _died_count)
+	_cleanup()
+
+
+func test_unknown_teammates_keep_the_full_grace() -> void:
+	var player: Node = _make_downed_player()
+	NetworkManager.is_multiplayer_active = true ## arkadaşlar henüz yüklenmedi: hiç uzak oyuncu yok
 	for i in range(5):
 		player._process_downed(1.0)
-	assert(player.is_downed and _died_count == 0, "Pay süresi dolmadan kalıcı ölüm olmamalı")
-	assert(absf(player.get_downed_remaining_seconds() - (player.DOWNED_NO_RESCUER_GRACE - 5.0)) < 0.01,
-		"Pay süresince kalan saniye gösterilmeli, bulunan: %s" % player.get_downed_remaining_seconds())
+	assert(player.is_downed and _died_count == 0, "Takım bilinmiyorsa uzun pay sürer")
 	for i in range(6):
-		player._process_downed(1.0)
-	assert(not player.is_downed and player.is_dead and _died_count == 1,
-		"Herkes yerdeyse pay süresi sonunda kalıcı ölüm (oyun sonu) olmalı, died sayısı: %d" % _died_count)
+		if player.is_downed:
+			player._process_downed(1.0)
+	assert(not player.is_downed and _died_count == 1, "Uzun pay sonunda kalıcı ölüm, died sayısı: %d" % _died_count)
 	_cleanup()
 
 
@@ -83,15 +96,13 @@ func test_grace_resets_when_a_living_teammate_shows_up() -> void:
 	var player: Node = _make_downed_player()
 	var mate: FakeTeammate = _make_teammate(false, true)
 	NetworkManager.is_multiplayer_active = true
-	for i in range(8):
-		player._process_downed(1.0)
+	player._process_downed(0.6)
 	mate.is_downed = false ## müttefik diriltildi/döndü
-	player._process_downed(1.0)
+	player._process_downed(0.2)
 	assert(is_equal_approx(player.get_downed_remaining_seconds(), 0.0), "Müttefik dönünce geri sayım kaybolmalı")
 	mate.is_downed = true
-	for i in range(8):
-		player._process_downed(1.0)
-	assert(player.is_downed and _died_count == 0, "Pay süresi baştan sayılmalı (8sn < 10sn), kalıcı ölüm olmamalı")
+	player._process_downed(0.6)
+	assert(player.is_downed and _died_count == 0, "Pay süresi baştan sayılmalı (0,6 sn < 1 sn), kalıcı ölüm olmamalı")
 	_cleanup()
 
 
@@ -100,7 +111,8 @@ func test_permanently_dead_teammate_does_not_count_as_a_rescuer() -> void:
 	_make_teammate(true, false) ## izleyici modunda (kalıcı ölü)
 	NetworkManager.is_multiplayer_active = true
 	for i in range(12):
-		player._process_downed(1.0)
+		if player.is_downed: ## oyunda _process_downed yalnız yerdeyken çağrılır
+			player._process_downed(1.0)
 	assert(not player.is_downed and _died_count == 1, "Sadece kalıcı ölü müttefik kaldıysa oyuncu da kalıcı ölmeli")
 	_cleanup()
 

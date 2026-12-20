@@ -3,8 +3,8 @@ const Loc := preload("res://scripts/localization.gd")
 
 const VampirMathScript := preload("res://scripts/vampir_math.gd")
 const EventSfx := preload("res://scripts/event_sfx.gd")
-const ParrotTreeLoot := preload("res://scripts/parrot_tree_loot.gd")
 const MapProfilesScript := preload("res://scripts/map_profiles.gd")
+const HitchLogScript := preload("res://scripts/hitch_log.gd")
 const TeamsScript := preload("res://scripts/pvp/teams.gd")
 const GameModeScript := preload("res://scripts/pvp/game_mode.gd")
 const AudioBuses := preload("res://scripts/audio_buses.gd")
@@ -32,6 +32,20 @@ signal became_host
 signal peer_needs_game_catchup(peer_id: int)
 
 var is_multiplayer_active: bool = false
+var offline_root: Node = null
+
+
+func net_active(n: Node) -> bool:
+	if not is_multiplayer_active:
+		return false
+	if offline_root == null or n == null or not n.is_inside_tree() or not is_instance_valid(offline_root):
+		return true
+	return n != offline_root and not offline_root.is_ancestor_of(n)
+
+
+func net_active_scene() -> bool:
+	var t: SceneTree = get_tree()
+	return net_active(t.current_scene if t != null else null)
 var room_code: String = ""
 var is_host: bool = false
 var local_player_name: String = "Oyuncu"
@@ -110,7 +124,7 @@ var _peer: MultiplayerPeer = null
 const MAX_PLAYERS := 8
 
 const ROOM_MIN_PLAYERS := 2
-const LOBBY_PROTOCOL := "lobi-49"
+const LOBBY_PROTOCOL := "lobi-67"
 const AUTH_TIMEOUT_MS := 10000
 
 const CH_COMBAT := 1
@@ -238,6 +252,7 @@ static func reject_message(code: int) -> String:
 
 
 func _reject_peer(peer_id: int, code: int) -> void:
+	_net_log("odaya alınmadı: peer %d, kod %d (%s)" % [peer_id, code, reject_message(code)])
 	_rpc_auth_rejected.rpc_id(peer_id, code, reject_message(code))
 	_disconnect_peer_later(peer_id)
 
@@ -391,6 +406,12 @@ func _process(delta: float) -> void:
 
 	if is_multiplayer_active and is_host:
 		_process_batched_syncs(delta)
+		_dot_credit_timer += delta
+		if _dot_credit_timer >= DOT_CREDIT_INTERVAL:
+			_dot_credit_timer = 0.0
+			flush_dot_credit()
+	elif not _dot_credit.is_empty():
+		_dot_credit.clear()
 	_process_team_gold(delta)
 	_process_online_session()
 	_process_room_auth()
@@ -468,11 +489,18 @@ func join_lan(ip: String = "127.0.0.1", port: int = 7777, player_name: String = 
 
 
 const FragmentPeerScript := preload("res://scripts/net/fragment_peer.gd")
-const ONLINE_CONNECT_TIMEOUT_MS := 20000
+## Epic P2P el sıkışması bazen yarıda kalıyor (bağlantı kuruluyor ama oyun tarafı hiç CONNECTED olmuyor); yeni bir
+## istemciyle tekrar denemek hemen giriyor. Her eleman bir denemenin süresi.
+const ONLINE_CONNECT_TRY_MS: Array[int] = [8000, 8000, 12000]
+const ONLINE_RETRY_PAUSE_MS := 1000
 
 var is_online_session: bool = false
 var _online_attempt: int = 0
 var _online_connect_deadline_msec: int = 0
+var _online_join_host_id: String = ""
+var _online_join_host_name: String = ""
+var _online_join_try: int = 0
+var _online_retry_at_msec: int = 0
 
 
 func is_online_available() -> bool:
@@ -480,12 +508,14 @@ func is_online_available() -> bool:
 
 
 func host_online(player_name: String = "Oyuncu", char_id: int = 1) -> void:
+	HitchLogScript.mark("host_online_basladi")
 	disconnect_from_room(false)
 	_online_attempt += 1
 	var attempt: int = _online_attempt
 	_set_local_identity(player_name, char_id)
 	connection_status_changed.emit("Epic'e bağlanılıyor...")
 	var err: String = await EosOnline.ensure_ready_async(local_player_name)
+	HitchLogScript.mark("eos_hazir")
 	if attempt != _online_attempt:
 		return
 	if not err.is_empty():
@@ -508,6 +538,7 @@ func host_online(player_name: String = "Oyuncu", char_id: int = 1) -> void:
 		connection_status_changed.emit("Epic oda ilanı oluşturulamadı.")
 		return
 
+	HitchLogScript.mark("eos_ilan_tamam")
 	is_multiplayer_active = true
 	is_online_session = true
 	is_host = true
@@ -526,6 +557,7 @@ func host_online(player_name: String = "Oyuncu", char_id: int = 1) -> void:
 	}
 	stop_lan_discovery_listen()
 	_begin_hosted_room()
+	HitchLogScript.mark("oda_kuruldu_room_entered")
 	connection_status_changed.emit("İnternet odası kuruldu! Arkadaşların listede görüp katılabilir.")
 	lobby_updated.emit()
 	room_entered.emit()
@@ -543,21 +575,42 @@ func join_online(host_id: String, host_name: String, player_name: String = "Oyun
 	if not err.is_empty():
 		connection_status_changed.emit(err)
 		return
-	var eos_peer := EOSGMultiplayerPeer.new()
-	if eos_peer.create_client(EosOnline.SOCKET_ID, host_id) != OK:
+	_online_join_host_id = host_id
+	_online_join_host_name = host_name
+	_online_join_try = 0
+	_rejected_message = ""
+	if not _open_online_client():
 		connection_status_changed.emit("Odaya bağlanılamadı (Epic P2P).")
 		return
+	stop_lan_discovery_listen()
+	connection_status_changed.emit(Loc.t("%s odasına bağlanılıyor...") % host_name)
+
+
+func _open_online_client() -> bool:
+	var eos_peer := EOSGMultiplayerPeer.new()
+	if eos_peer.create_client(EosOnline.SOCKET_ID, _online_join_host_id) != OK:
+		return false
 	is_multiplayer_active = true
 	is_online_session = true
 	is_host = false
 	_host_peer = 1
-	room_code = Loc.t("İnternet (Epic) - %s") % host_name
-	_rejected_message = ""
+	room_code = Loc.t("İnternet (Epic) - %s") % _online_join_host_name
 	_peer = _wrap_eos_peer(eos_peer)
 	multiplayer.multiplayer_peer = _peer
-	_online_connect_deadline_msec = Time.get_ticks_msec() + ONLINE_CONNECT_TIMEOUT_MS
-	stop_lan_discovery_listen()
-	connection_status_changed.emit(Loc.t("%s odasına bağlanılıyor...") % host_name)
+	_online_connect_deadline_msec = Time.get_ticks_msec() + ONLINE_CONNECT_TRY_MS[_online_join_try]
+	return true
+
+
+## Cevapsız denemeyi kapatır; oturum (is_multiplayer_active) açık kalır ki "katılınıyor" katmanı kapanmasın.
+func _schedule_online_retry() -> void:
+	_net_log("katılma denemesi %d/%d cevapsız, yeniden deneniyor" % [_online_join_try + 1, ONLINE_CONNECT_TRY_MS.size()])
+	var old_peer: MultiplayerPeer = _peer
+	_peer = null
+	multiplayer.multiplayer_peer = OfflineMultiplayerPeer.new()
+	old_peer.close()
+	_online_retry_at_msec = Time.get_ticks_msec() + ONLINE_RETRY_PAUSE_MS
+	connection_status_changed.emit(Loc.t("%s odasına bağlanılıyor...") % _online_join_host_name
+		+ " (%d/%d)" % [_online_join_try + 2, ONLINE_CONNECT_TRY_MS.size()])
 
 
 func _set_local_identity(player_name: String, char_id: int) -> void:
@@ -569,13 +622,28 @@ func _set_local_identity(player_name: String, char_id: int) -> void:
 
 
 func _process_online_session() -> void:
-	if not is_online_session or _peer == null or not _migration.is_empty():
+	if not is_online_session or not _migration.is_empty():
+		return
+	if _online_retry_at_msec > 0:
+		if Time.get_ticks_msec() < _online_retry_at_msec:
+			return
+		_online_retry_at_msec = 0
+		_online_join_try += 1
+		if not _open_online_client():
+			_clear_peer_state()
+			connection_status_changed.emit("Odaya bağlanılamadı (Epic P2P).")
+		return
+	if _peer == null:
 		return
 	if not is_host and _online_connect_deadline_msec > 0:
 		if _peer.get_connection_status() == MultiplayerPeer.CONNECTION_CONNECTED:
 			_online_connect_deadline_msec = 0
 		elif Time.get_ticks_msec() > _online_connect_deadline_msec:
 			_online_connect_deadline_msec = 0
+			if _online_join_try + 1 < ONLINE_CONNECT_TRY_MS.size():
+				_schedule_online_retry()
+				return
+			_net_log("katılma zaman aşımı: %d deneme de cevapsız" % ONLINE_CONNECT_TRY_MS.size())
 			_clear_peer_state()
 			connection_status_changed.emit("Odaya bağlanılamadı (zaman aşımı). Oda kapanmış olabilir, listeyi yenile.")
 
@@ -725,6 +793,7 @@ func _clear_peer_state() -> void:
 	is_multiplayer_active = false
 	_online_attempt += 1
 	_online_connect_deadline_msec = 0
+	_online_retry_at_msec = 0
 	if is_online_session:
 		EosOnline.close_lobby_async()
 	is_online_session = false
@@ -1045,7 +1114,7 @@ func _reset_for_restart_lobby() -> void:
 func _return_to_lobby_for_restart() -> void:
 	_reset_for_restart_lobby()
 	lobby_updated.emit()
-	get_tree().change_scene_to_file("res://scenes/lobby_menu.tscn")
+	GameManager.change_scene_file("res://scenes/lobby_menu.tscn")
 
 
 func update_restart_vote_timer(delta: float) -> void:
@@ -1888,6 +1957,8 @@ func update_chest_countdown(delta: float) -> void:
 
 @rpc("any_peer", "call_remote", "unreliable")
 func broadcast_weapon_attack(source_pos: Vector2, target_pos: Vector2, shop_key: String, _weapon_type: String) -> void:
+	if not _has_world_scene():
+		return
 	var local_player: Node = get_tree().get_first_node_in_group("player")
 	if not local_player:
 		return
@@ -1911,6 +1982,8 @@ func broadcast_weapon_attack(source_pos: Vector2, target_pos: Vector2, shop_key:
 
 @rpc("any_peer", "call_remote", "unreliable")
 func broadcast_projectile(scene_path: String, spawn_pos: Vector2, direction: Vector2, proj_speed: float, proj_scale: Vector2, target_pos: Vector2, player_id: int = 0, look: Dictionary = {}) -> void:
+	if not _has_world_scene():
+		return
 	if not _vfx_scene_ok(scene_path):
 		return
 	var proj_scene: PackedScene = load(scene_path) as PackedScene
@@ -1955,6 +2028,8 @@ func _gen_drop_id() -> int:
 
 @rpc("any_peer", "call_remote", "reliable")
 func broadcast_drop(drop_type: String, pos: Vector2, amount: int, network_id: int, real_xp_value: float = -1.0) -> void:
+	if not _has_world_scene():
+		return
 	if not _from_host():
 		return
 	_spawn_visual_drop(drop_type, pos, amount, network_id, real_xp_value)
@@ -2011,6 +2086,14 @@ func _spawn_visual_drop(drop_type: String, pos: Vector2, amount: int, network_id
 				_visual_drops.erase(network_id)
 			(d as Node).queue_free()
 	)
+
+
+func host_force_game_over() -> void:
+	if not is_host or GameManager.is_game_over:
+		return
+	GameManager.is_game_over = true
+	game_over_synced.emit()
+	sync_game_over.rpc()
 
 
 @rpc("any_peer", "call_remote", "reliable")
@@ -2178,16 +2261,91 @@ func broadcast_creature_tier_reached(tier: int) -> void:
 	creature_tier_reached.emit(tier)
 
 
+signal castle_wave_changed(wave: int, quiet: bool)
+signal team_boon_granted(id: String, tier: int, times: int, source: String)
+
+@rpc("any_peer", "call_local", "reliable")
+func broadcast_castle_wave(wave: int, ends_at: float, quiet: bool) -> void:
+	if not _from_host():
+		return
+	GameManager.castle_wave = maxi(wave, 1)
+	GameManager.castle_wave_ends_at = ends_at
+	castle_wave_changed.emit(GameManager.castle_wave, quiet)
+
+
+@rpc("any_peer", "call_local", "reliable")
+func broadcast_team_boon(id: String, tier: int, times: int, source: String = "") -> void:
+	if not _from_host():
+		return
+	team_boon_granted.emit(id, tier, times, source)
+
+
+@rpc("any_peer", "call_remote", "reliable")
+func _rpc_rune_state(data: PackedFloat32Array) -> void:
+	if not _from_host() or not is_inside_tree():
+		return
+	var m: Node = get_tree().get_first_node_in_group(&"rune_pads_mgr")
+	if m != null:
+		m.call("apply_state", data)
+
+
+@rpc("any_peer", "call_remote", "reliable")
+func _rpc_kamp_state(data: PackedFloat32Array) -> void:
+	if not _from_host() or not is_inside_tree():
+		return
+	var m: Node = get_tree().get_first_node_in_group(&"kale_kampi_mgr")
+	if m != null:
+		m.call("apply_state", data)
+
+
+@rpc("any_peer", "call_remote", "unreliable_ordered")
+func _rpc_ordu_state(data: PackedFloat32Array) -> void:
+	if not _from_host() or not is_inside_tree():
+		return
+	var m: Node = get_tree().get_first_node_in_group(&"kale_ordu_mgr")
+	if m != null:
+		m.call("apply_state", data)
+
+
+@rpc("any_peer", "call_remote", "reliable")
+func _rpc_kamp_request(act: int) -> void:
+	if not is_host or _from_unadmitted_peer():
+		return
+	var m: Node = get_tree().get_first_node_in_group(&"kale_kampi_mgr")
+	if m != null:
+		m.call("host_request", act)
+
+
+@rpc("any_peer", "call_remote", "reliable")
+func _rpc_lane_war_state(data: Dictionary) -> void:
+	if not _has_world_scene() or not _from_host():
+		return
+	var m: Node = get_tree().get_first_node_in_group(&"koridor_savasi")
+	if m != null:
+		m.call("apply_state", data)
+
+
+@rpc("any_peer", "call_remote", "unreliable")
+func _rpc_lane_war_anim(index: int, anim: String, duration: float, row: int) -> void:
+	if not _has_world_scene() or not _from_host():
+		return
+	var m: Node = get_tree().get_first_node_in_group(&"koridor_savasi")
+	if m != null:
+		m.call("play_anim", index, anim, duration, clampi(row, 0, 3))
+
+
+@rpc("any_peer", "call_remote", "reliable")
+func _rpc_lane_war_notice(kind: String, who: int, value: int) -> void:
+	if not _has_world_scene() or not _from_host():
+		return
+	var m: Node = get_tree().get_first_node_in_group(&"koridor_savasi")
+	if m != null:
+		m.call("show_notice", kind, who, value)
+
+
 signal victory_reached(elapsed: float)
 signal endless_started
 signal endless_layer_reached(layer: int)
-
-@rpc("any_peer", "call_local", "reliable")
-func broadcast_boss_keys(map_id: String, count: int) -> void:
-	if not _from_host() or count < 1 or count > 5:
-		return
-	GameManager.grant_boss_keys(map_id, count)
-
 
 @rpc("any_peer", "call_local", "reliable")
 func broadcast_victory(elapsed: float) -> void:
@@ -2247,16 +2405,9 @@ func broadcast_lightning_strike(pos: Vector2) -> void:
 	lightning_strike_received.emit(pos)
 
 
-signal world_event_announced(mission_id: int, kind: String, pos: Vector2, radius: float, warn_seconds: float, label: String)
 signal world_event_started(mission_id: int, kind: String, pos: Vector2, radius: float, duration: float, extra: Dictionary)
 signal world_event_progress(mission_id: int, value: float, target: float)
 signal world_event_completed(mission_id: int, kind: String, success: bool)
-
-@rpc("any_peer", "call_local", "reliable")
-func broadcast_world_event_announced(mission_id: int, kind: String, pos: Vector2, radius: float, warn_seconds: float, label: String) -> void:
-	if not _from_host():
-		return
-	world_event_announced.emit(mission_id, kind, pos, radius, warn_seconds, label)
 
 @rpc("any_peer", "call_local", "reliable")
 func broadcast_world_event_started(mission_id: int, kind: String, pos: Vector2, radius: float, duration: float, extra: Dictionary) -> void:
@@ -2325,13 +2476,13 @@ func request_world_event_copy_knockback(mission_id: int, copy_index: int, dir: V
 		return
 	world_event_copy_knockback_requested.emit(mission_id, copy_index, dir, distance)
 
-signal world_event_copy_swing(mission_id: int, copy_index: int, dir: Vector2)
+signal world_event_copy_swing(mission_id: int, copy_index: int, slot: int, dir: Vector2, target_pos: Vector2, crit: bool)
 
 @rpc("any_peer", "call_remote", "unreliable")
-func broadcast_world_event_copy_swing(mission_id: int, copy_index: int, dir: Vector2) -> void:
+func broadcast_world_event_copy_swing(mission_id: int, copy_index: int, slot: int, dir: Vector2, target_pos: Vector2, crit: bool) -> void:
 	if not _from_host():
 		return
-	world_event_copy_swing.emit(mission_id, copy_index, dir)
+	world_event_copy_swing.emit(mission_id, copy_index, clampi(slot, 0, 31), dir, target_pos, crit)
 
 @rpc("any_peer", "call_remote", "unreliable")
 func broadcast_world_event_copy_bolt(from_pos: Vector2, to_pos: Vector2, weapon_key: String = "") -> void:
@@ -2420,6 +2571,8 @@ func _process_batched_syncs(delta: float) -> void:
 
 @rpc("any_peer", "call_remote", "reliable")
 func broadcast_wave_fx(from_pos: Vector2, target_node_path: String, wave_type: String, caster_peer_id: int = 0, target_peer_id: int = 0) -> void:
+	if not _has_world_scene():
+		return
 	var my_id: int = multiplayer.get_unique_id() if multiplayer.has_multiplayer_peer() else 0
 	var caster: Node2D = _find_remote_player(caster_peer_id) if caster_peer_id > 0 else null
 	var target: Node2D = null
@@ -2554,6 +2707,8 @@ func request_enemy_element(network_id: int, kind: String, params: Dictionary) ->
 
 @rpc("any_peer", "call_remote", "reliable")
 func enchant_event(event: String, data: Dictionary) -> void:
+	if not _from_host():
+		return
 	var local_player: Node = get_tree().get_first_node_in_group("player")
 	if local_player and local_player.has_method("on_enchant_event"):
 		local_player.on_enchant_event(event, data)
@@ -2561,7 +2716,7 @@ func enchant_event(event: String, data: Dictionary) -> void:
 
 @rpc("any_peer", "call_remote", "unreliable")
 func broadcast_enchant_fx(kind: String, pos: Vector2, data: Dictionary) -> void:
-	if get_tree().current_scene == null:
+	if not _has_world_scene():
 		return
 	EnchantFxScript.spawn(get_tree(), kind, pos, data)
 
@@ -2586,7 +2741,7 @@ func apply_bleed_wounds(ids: PackedInt32Array, info: PackedByteArray, source: in
 
 @rpc("any_peer", "call_remote", "reliable")
 func broadcast_enchant_area(kind: String, pos: Vector2, data: Dictionary) -> void:
-	if get_tree().current_scene == null:
+	if not _has_world_scene():
 		return
 	EnchantFxScript.spawn(get_tree(), kind, pos, data)
 
@@ -2604,6 +2759,8 @@ func request_enemy_effect(network_id: int, effect_type: String, param1: float, p
 	param3 = _sane_f(param3, -MAX_REQUEST_PARAM, MAX_REQUEST_PARAM)
 	if CONTROL_EFFECTS.has(effect_type):
 		param1 = clampf(param1, 0.0, MAX_REQUEST_CONTROL_SEC)
+	var prev_applier: int = Enemy.dot_applier
+	Enemy.dot_applier = multiplayer.get_remote_sender_id()
 	match effect_type:
 		"poison":
 			if target_enemy.has_method("apply_poison"):
@@ -2638,6 +2795,9 @@ func request_enemy_effect(network_id: int, effect_type: String, param1: float, p
 		"freeze":
 			if target_enemy.has_method("apply_freeze_full"):
 				target_enemy.apply_freeze_full(param1, param2 > 0.5)
+		"shield_drain":
+			if target_enemy.has_method("drain_item_shield"):
+				target_enemy.drain_item_shield(clampf(param1, 0.0, 0.5))
 		"pembe_prison":
 			if target_enemy.has_method("apply_pembe_prison"):
 				target_enemy.apply_pembe_prison(param1, maxf(param2, 0.0))
@@ -2664,6 +2824,59 @@ func request_enemy_effect(network_id: int, effect_type: String, param1: float, p
 				var bear: Node2D = bear_rp.ensure_ayi_pet() if bear_rp != null else null
 				if bear != null and bear.get("taunt_closed") != true and bear.can_pull(target_enemy, bear):
 					target_enemy.apply_taunt(param1, bear)
+	Enemy.dot_applier = prev_applier
+
+
+@rpc("any_peer", "call_remote", "unreliable", CH_ENEMY_FX)
+func broadcast_enemy_vfx_fast(network_id: int, vfx_type: String, extra_data: Dictionary = {}) -> void:
+	broadcast_enemy_vfx(network_id, vfx_type, extra_data)
+
+
+const DOT_CREDIT_INTERVAL := 1.0
+var _dot_credit: Dictionary = {}
+var _dot_credit_timer: float = 0.0
+
+
+func queue_dot_credit(peer_id: int, source: String, amount: float) -> void:
+	var by_source: Dictionary = _dot_credit.get(peer_id, {})
+	var row: Array = by_source.get(source, [0.0, 0])
+	row[0] = float(row[0]) + amount
+	row[1] = int(row[1]) + 1
+	by_source[source] = row
+	_dot_credit[peer_id] = by_source
+
+
+func flush_dot_credit() -> void:
+	if _dot_credit.is_empty():
+		return
+	if is_multiplayer_active and is_host and multiplayer.has_multiplayer_peer():
+		var connected: PackedInt32Array = multiplayer.get_peers()
+		for peer_id in _dot_credit:
+			if connected.has(int(peer_id)):
+				receive_dot_credit.rpc_id(int(peer_id), _dot_credit[peer_id])
+	_dot_credit.clear()
+
+
+@rpc("any_peer", "call_remote", "reliable", CH_COMBAT)
+func receive_dot_credit(by_source: Dictionary) -> void:
+	if not _from_host():
+		return
+	apply_dot_credit(by_source)
+
+
+func apply_dot_credit(by_source: Dictionary) -> void:
+	var local_player: Node = get_tree().get_first_node_in_group("player")
+	if local_player == null or not ("match_damage_dealt" in local_player):
+		return
+	for source in by_source:
+		var row: Variant = by_source[source]
+		if not (row is Array) or (row as Array).size() < 2:
+			continue
+		var amount: float = float(row[0])
+		if not is_finite(amount) or amount <= 0.0:
+			continue
+		local_player.match_damage_dealt += amount
+		BalanceLogScript.on_hit(str(source), amount, false, maxi(1, int(row[1])))
 
 
 @rpc("any_peer", "call_remote", "reliable", CH_ENEMY_FX)
@@ -2764,7 +2977,7 @@ func broadcast_enemy_vfx(network_id: int, vfx_type: String, extra_data: Dictiona
 		"rage_start":
 			if target_enemy.has_method("_enter_rage_mode"):
 				target_enemy._enter_rage_mode()
-		"ghost_vanish", "ghost_reveal", "vampire_blink":
+		"ghost_vanish", "ghost_reveal", "vampire_blink", "surge":
 			if target_enemy.has_method("on_ability_vfx"):
 				target_enemy.on_ability_vfx(vfx_type, extra_data)
 		"minotaur_pose", "minotaur_impact":
@@ -2829,12 +3042,12 @@ func broadcast_pet_state(player_id: int, instance_id: String, pos: Vector2, is_a
 
 
 @rpc("any_peer", "call_remote", "reliable")
-func broadcast_oakley_vine_spawn(player_id: int, instance_id: String, from_pos: Vector2 = Vector2.INF, land_pos: Vector2 = Vector2.INF) -> void:
+func broadcast_oakley_vine_spawn(player_id: int, instance_id: String, from_pos: Vector2, toward: Vector2, delay: float) -> void:
 	var rp: RemotePlayer = _find_remote_player(player_id)
 	if not rp:
 		return
 	if rp.has_method("_spawn_vine_visual"):
-		rp._spawn_vine_visual(instance_id, from_pos, land_pos)
+		rp._spawn_vine_visual(instance_id, from_pos, toward, delay)
 
 
 @rpc("any_peer", "call_remote", "reliable")
@@ -2847,12 +3060,12 @@ func broadcast_oakley_vine_despawn(player_id: int, instance_id: String) -> void:
 
 
 @rpc("any_peer", "call_remote", "unreliable")
-func broadcast_oakley_vine_state(player_id: int, instance_id: String, pos: Vector2, target_pos: Vector2, has_target: bool) -> void:
+func broadcast_oakley_vine_state(player_id: int, instance_id: String, pos: Vector2) -> void:
 	var rp: RemotePlayer = _find_remote_player(player_id)
 	if not rp:
 		return
 	if rp.has_method("_update_vine_visual_state"):
-		rp._update_vine_visual_state(instance_id, pos, target_pos, has_target)
+		rp._update_vine_visual_state(instance_id, pos)
 
 
 const NecroFxScript := preload("res://scripts/necro_fx.gd")
@@ -2862,13 +3075,14 @@ const RELIABLE_PLAYER_VFX := {
 	"skill_scene": true, "skill_ring": true, "skill_burst": true, "teleport_snap": true, "speed_line": true,
 	"beam_start": true, "beam_stop": true, "weapon_icon_visibility": true,
 	"rbeam_start": true, "rbeam_stop": true,
-	"oakley_flower_spawn": true, "oakley_flower_bond": true, "spirit_blink": true,
+	"oakley_flower_spawn": true, "oakley_flower_bond": true, "spirit_blink": true, "house_door": true,
 	"weapon_reload": true,
 	"weapon_ascend": true,
 	"cadi_fx": true,
 	"cadi_throw": true,
 	"necro_order": true,
 	"korsan_bomb": true,
+	"shaman_kaya": true,
 	"assasin_blink": true,
 	"assasin_passive": true,
 	"oakley_tree": true,
@@ -2900,7 +3114,14 @@ func broadcast_player_vfx(player_id: int, vfx_type: String, pos: Vector2, extra_
 	var rp: RemotePlayer = _find_remote_player(player_id)
 	if not rp:
 		return
+	if extra_data.has("mc") and (vfx_type.begins_with("beam_") or vfx_type.begins_with("rbeam_")):
+		rp._mirror_beam_vfx(vfx_type, pos, extra_data)
+		return
 	match vfx_type:
+		"house_door":
+			var house: Node = get_tree().current_scene.get_node_or_null("HouseInterior") if get_tree().current_scene != null else null
+			if house != null and house.has_method("play_remote_door"):
+				house.call("play_remote_door", int(extra_data.get("m", 1)))
 		"gib":
 			var gd: Variant = extra_data.get("d", Vector2.ZERO)
 			rp.apply_gib(StringName(str(extra_data.get("a", ""))), int(extra_data.get("f", 0)), int(extra_data.get("s", 0)),
@@ -2979,8 +3200,13 @@ func broadcast_player_vfx(player_id: int, vfx_type: String, pos: Vector2, extra_
 				impact_fx.rotation = float(extra_data["rotation"])
 			if extra_data.has("fx_scale"):
 				impact_fx.scale = Vector2.ONE * float(extra_data["fx_scale"])
+			if extra_data.has("hit_mult"):
+				impact_fx.scale *= float(extra_data["hit_mult"])
+				preload("res://scripts/weapon_hit_fx.gd").apply(impact_fx)
 			if bool(extra_data.get("no_crater", false)):
 				impact_fx.set("leave_crater", false)
+			if bool(extra_data.get("meteor_sfx", false)):
+				impact_fx.set("play_sfx", true)
 			get_tree().current_scene.add_child(impact_fx)
 			impact_fx.global_position = pos
 			if extra_data.has("modulate"):
@@ -3061,6 +3287,8 @@ func broadcast_player_vfx(player_id: int, vfx_type: String, pos: Vector2, extra_
 			if scale_mult != 1.0:
 				hit_fx.scale *= scale_mult
 			AllyFxDensity.soften(hit_fx, rp)
+			if bool(extra_data.get("hit_mult", false)):
+				preload("res://scripts/weapon_hit_fx.gd").apply(hit_fx)
 			var hit_sound_path: String = str(extra_data.get("sound_path", ""))
 			if not hit_sound_path.is_empty() and ResourceLoader.exists(hit_sound_path):
 				var hit_sound_res: AudioStream = load(hit_sound_path) as AudioStream
@@ -3218,6 +3446,8 @@ func broadcast_player_vfx(player_id: int, vfx_type: String, pos: Vector2, extra_
 			for c in rp.get_children():
 				if c is OakleyBeeGuard and not c.is_queued_for_deletion():
 					(c as OakleyBeeGuard).remote_charge(PackedInt32Array(extra_data.get("b", PackedInt32Array())), bee_target, pos)
+		"shaman_kaya":
+			rp.shaman_boulder_event(str(extra_data.get("op", "")), int(extra_data.get("id", 0)), pos, extra_data)
 		"korsan_bomb":
 			rp.korsan_bomb_event(str(extra_data.get("op", "")), int(extra_data.get("id", 0)), pos, int(extra_data.get("f", 0)))
 		"cadi_throw":
@@ -3255,7 +3485,15 @@ func broadcast_player_vfx(player_id: int, vfx_type: String, pos: Vector2, extra_
 				HadimeMathScript.spawn_ritual(rp, str(extra_data.get("f", "down")), pos, clampf(float(extra_data.get("r", 1.0)), 0.5, 3.0))
 
 
+func _has_world_scene() -> bool:
+	var scene: Node = get_tree().current_scene
+	return scene != null and not scene is Control
+
+
 func _find_remote_player(player_id: int) -> RemotePlayer:
+	if player_id < 0:
+		var sm: Node = WeaponStandsScript.get_mgr(get_tree(), false)
+		return (sm.call("puppet_for", -player_id) if sm != null else null) as RemotePlayer
 	var main_node: Node = get_tree().current_scene
 	if main_node and main_node.has_method("_get_or_spawn_remote_player"):
 		return main_node._get_or_spawn_remote_player(player_id)
@@ -3274,6 +3512,8 @@ var _hadime_holes: Dictionary = {}
 
 @rpc("any_peer", "call_remote", "reliable")
 func broadcast_hadime_black_hole(player_id: int, pos: Vector2, opts: Dictionary = {}) -> void:
+	if not _has_world_scene():
+		return
 	var hole: Node2D = HadimeMathScript.spawn_black_hole(get_tree().current_scene, pos, false, is_host, Callable(), {
 		"radius_mult": float(opts.get("r", 1.0)),
 		"moving": bool(opts.get("mv", false)),
@@ -3296,6 +3536,8 @@ func broadcast_hadime_hole_pos(player_id: int, pos: Vector2) -> void:
 
 @rpc("any_peer", "call_remote", "reliable")
 func broadcast_pembe_wall(player_id: int, wall_id: int, dir: Vector2, feet: Vector2, hp_max: float, explode: bool, amp: bool, reach: float) -> void:
+	if not _has_world_scene():
+		return
 	spawn_pembe_wall(get_tree().current_scene, player_id, wall_id, dir, feet, hp_max, false, is_host, Callable(), explode, Callable(), amp, reach)
 
 
@@ -3419,6 +3661,8 @@ func forward_player_fling_to_peer(dir: Vector2, distance: float) -> void:
 
 @rpc("any_peer", "call_remote", "reliable", CH_ENEMY_FX)
 func broadcast_enemy_ability_fx(kind: String, pos: Vector2, data: Dictionary) -> void:
+	if not _has_world_scene():
+		return
 	if not _from_host():
 		return
 	var abilities_script: GDScript = load("res://scripts/enemy_abilities.gd")
@@ -3749,6 +3993,20 @@ func _process_team_gold(delta: float) -> void:
 			grant_team_gold.rpc_id(int(pid), int(row[0]), row[1])
 
 
+func host_split_equal_gold(total: int, from_pos: Vector2) -> int:
+	var online: bool = net_active(self) and multiplayer.has_multiplayer_peer()
+	if online and not is_host:
+		return 0
+	var peers: PackedInt32Array = multiplayer.get_peers() if online else PackedInt32Array()
+	var share: int = (load("res://scripts/kale_kampi.gd") as GDScript).call("share_of", total, peers.size() + 1)
+	if share <= 0:
+		return 0
+	_receive_team_gold(share, from_pos)
+	for pid: int in peers:
+		grant_team_gold.rpc_id(pid, share, from_pos)
+	return share
+
+
 @rpc("any_peer", "call_remote", "reliable")
 func grant_team_gold(amount: int, from_pos: Vector2) -> void:
 	if not _from_host() or amount <= 0:
@@ -3789,62 +4047,6 @@ func _rpc_gold_share_fx(from_pos: Vector2, shares: Dictionary) -> void:
 		index += 1
 
 
-func host_take_gold_for_parrot(real_drop: Node, picker: Node) -> int:
-	if not is_instance_valid(real_drop) or real_drop.get_meta("claimed", false) or real_drop.is_queued_for_deletion():
-		return -1
-	real_drop.set_meta("claimed", true)
-	var amount: int = int(real_drop.get("amount"))
-	if bool(real_drop.get("is_boss_gold")) and host_share_boss_gold(amount, (real_drop as Node2D).global_position, picker):
-		amount = 0
-	var drop_id: int = int(real_drop.get_meta("drop_network_id", 0))
-	if drop_id > 0:
-		queue_remove_drop(drop_id)
-	real_drop.queue_free()
-	return amount
-
-
-@rpc("any_peer", "call_remote", "reliable")
-func request_parrot_gold(drop_network_id: int) -> void:
-	if not is_host or _from_unadmitted_peer():
-		return
-	var sender_id: int = multiplayer.get_remote_sender_id()
-	var amount: int = -1
-	for g: Node in get_tree().get_nodes_in_group("gold_drops"):
-		if is_instance_valid(g) and not g.get_meta("network_spawned", false) and int(g.get_meta("drop_network_id", -1)) == drop_network_id:
-			amount = host_take_gold_for_parrot(g, _find_player_by_peer_id(sender_id))
-			break
-	parrot_gold_result.rpc_id(sender_id, drop_network_id, amount)
-
-
-@rpc("any_peer", "call_remote", "reliable")
-func parrot_gold_result(drop_network_id: int, amount: int) -> void:
-	if not _from_host():
-		return
-	var local_player: Node = get_tree().get_first_node_in_group("player")
-	if local_player and local_player.has_method("korsan_parrot_gold_result"):
-		local_player.korsan_parrot_gold_result(drop_network_id, amount)
-
-
-@rpc("any_peer", "call_remote", "reliable")
-func request_parrot_tree_drop(world_pos: Vector2) -> void:
-	if not is_host or _from_unadmitted_peer():
-		return
-	var sender_id: int = multiplayer.get_remote_sender_id()
-	if should_throttle("parrot_tree_%d" % sender_id, 2.0):
-		return
-	var sender: Node = _find_player_by_peer_id(sender_id)
-	if sender == null or (sender as Node2D).global_position.distance_to(world_pos) > 900.0:
-		return
-	ParrotTreeLoot.spawn(get_tree(), world_pos, ParrotTreeLoot.roll())
-
-
-@rpc("any_peer", "call_remote", "reliable")
-func broadcast_korsan_parrot(player_id: int, state: int, target: Vector2, carry: int, speed: float) -> void:
-	var rp: RemotePlayer = _find_remote_player(player_id)
-	if rp and rp.has_method("korsan_parrot_event"):
-		rp.korsan_parrot_event(state, target, carry, speed)
-
-
 @rpc("any_peer", "call_remote", "unreliable")
 func broadcast_kelebek_ruhu(player_id: int, target: Vector2, shot: bool) -> void:
 	var rp: RemotePlayer = _find_remote_player(player_id)
@@ -3860,10 +4062,10 @@ func broadcast_peri(player_id: int, cast: bool) -> void:
 
 
 @rpc("any_peer", "call_remote", "reliable")
-func broadcast_kirpi(player_id: int, open: bool) -> void:
+func broadcast_pet_perch(player_id: int, kind: String, perch: bool) -> void:
 	var rp: RemotePlayer = _find_remote_player(player_id)
-	if rp and rp.has_method("kirpi_event"):
-		rp.kirpi_event(open)
+	if rp and rp.has_method("pet_perch_event"):
+		rp.pet_perch_event(kind, perch)
 
 
 @rpc("any_peer", "call_remote", "reliable")
@@ -3881,6 +4083,15 @@ func broadcast_simple_pet(player_id: int, kind: String) -> void:
 
 
 @rpc("any_peer", "call_remote", "reliable")
+func broadcast_simple_pet_act(player_id: int, kind: String, code: int, pos: Vector2, val: float) -> void:
+	if not pos.is_finite() or not is_finite(val):
+		return
+	var rp: RemotePlayer = _find_remote_player(player_id)
+	if rp and rp.has_method("simple_pet_act"):
+		rp.simple_pet_act(kind, code, pos, val)
+
+
+@rpc("any_peer", "call_remote", "reliable")
 func broadcast_ayi(player_id: int, state: int, pos: Vector2, code: int, hp: float, hedef: Vector2, from: Vector2, extra: int, param: float, t: float) -> void:
 	var rp: RemotePlayer = _find_remote_player(player_id)
 	var bear: Node2D = rp.ensure_ayi_pet() if rp else null
@@ -3893,6 +4104,21 @@ func broadcast_ayi_pos(player_id: int, pos: Vector2, code: int, hp: float) -> vo
 	var rp: RemotePlayer = _find_remote_player(player_id)
 	if rp and is_instance_valid(rp.ayi_pet):
 		rp.ayi_pet.apply_remote_pos(pos, code, hp)
+
+
+@rpc("any_peer", "call_remote", "reliable")
+func broadcast_dovuscu(player_id: int, state: int, pos: Vector2, to: Vector2, code: int, dur: float, speed: float) -> void:
+	var rp: RemotePlayer = _find_remote_player(player_id)
+	var cat: Node2D = rp.ensure_dovuscu_pet() if rp else null
+	if cat:
+		cat.apply_remote_event(state, pos, to, code, dur, speed)
+
+
+@rpc("any_peer", "call_remote", "unreliable")
+func broadcast_dovuscu_pos(player_id: int, pos: Vector2, code: int) -> void:
+	var rp: RemotePlayer = _find_remote_player(player_id)
+	if rp and is_instance_valid(rp.dovuscu_pet):
+		rp.dovuscu_pet.apply_remote_pos(pos, code)
 
 
 @rpc("any_peer", "call_remote", "reliable")
@@ -3934,6 +4160,20 @@ func grant_light_guard_buff(duration: float) -> void:
 	var local_player: Node = get_tree().get_first_node_in_group("player")
 	if local_player and local_player.has_method("apply_light_guard_buff"):
 		local_player.apply_light_guard_buff(duration)
+
+
+@rpc("any_peer", "call_remote", "reliable")
+func report_revive_item_rate(rate: float) -> void:
+	if not is_host or _from_unadmitted_peer():
+		return
+	GameManager._revive_item_rate[multiplayer.get_remote_sender_id()] = _sane_f(rate, 1.0, 2.0)
+
+
+@rpc("any_peer", "call_remote", "reliable")
+func grant_breeze_buff(duration: float) -> void:
+	var local_player: Node = get_tree().get_first_node_in_group("player")
+	if local_player and local_player.has_method("apply_breeze_buff"):
+		local_player.apply_breeze_buff(_sane_f(duration, 0.0, 30.0))
 
 
 @rpc("any_peer", "call_remote", "reliable")
@@ -4072,7 +4312,7 @@ func sync_evo_buff(target_peer_id: int, key: String, value: float, duration: flo
 
 @rpc("any_peer", "call_remote", "reliable")
 func broadcast_evo_area(kind: String, pos: Vector2, params: Dictionary) -> void:
-	if get_tree().current_scene == null:
+	if not _has_world_scene():
 		return
 	EvoAreaScript.spawn(get_tree(), kind, pos, params, false)
 
@@ -4216,6 +4456,22 @@ func request_brush_reveal() -> void:
 
 signal mine_state_received(broken: Array)
 signal mine_hit_requested(site: int)
+signal tree_state_received(broken: Array)
+signal tree_chop_requested(idx: int)
+
+@rpc("authority", "call_remote", "reliable")
+func sync_tree_state(broken: Array) -> void:
+	if not _has_world_scene() or not _from_host():
+		return
+	tree_state_received.emit(broken)
+
+
+@rpc("any_peer", "call_remote", "reliable")
+func request_tree_chop(idx: int) -> void:
+	if not is_host or _from_unadmitted_peer():
+		return
+	tree_chop_requested.emit(idx)
+
 
 @rpc("authority", "call_remote", "reliable")
 func sync_mine_state(broken: Array) -> void:
@@ -4266,6 +4522,42 @@ func try_use_revive() -> bool:
 
 	push_warning("[NetworkManager] Revive isteğine host'tan yanıt gelmedi, yerel yedek kullanıldı.")
 	return _consume_revive_authoritative(multiplayer.get_unique_id())
+
+
+func try_buy_revive() -> bool:
+	if not is_multiplayer_active or is_host:
+		return _grant_bought_revive(multiplayer.get_unique_id() if multiplayer.has_multiplayer_peer() else 0)
+	_revive_request_seq += 1
+	var request_id: int = _revive_request_seq
+	request_buy_revive.rpc_id(_host_peer_id(), request_id)
+	var waited: float = 0.0
+	while not _pending_revive_responses.has(request_id) and waited < 3.0:
+		await get_tree().process_frame
+		waited += get_process_delta_time()
+	var granted: bool = bool(_pending_revive_responses.get(request_id, false))
+	_pending_revive_responses.erase(request_id)
+	return granted
+
+
+@rpc("any_peer", "reliable")
+func request_buy_revive(request_id: int) -> void:
+	if not is_host or _from_unadmitted_peer():
+		return
+	var sender_id: int = multiplayer.get_remote_sender_id()
+	_respond_use_revive.rpc_id(sender_id, request_id, _grant_bought_revive(sender_id))
+
+
+func _grant_bought_revive(peer_id: int) -> bool:
+	if not is_multiplayer_active:
+		if GameManager.revives_remaining >= GameManager.max_revives:
+			return false
+		GameManager.revives_remaining += 1
+		return true
+	var hearts: int = GameManager.get_peer_revives(peer_id)
+	if hearts >= GameManager._revive_cap_for(peer_id, hearts):
+		return false
+	sync_revive_consumed.rpc(peer_id, hearts + 1)
+	return true
 
 
 func _consume_revive_authoritative(peer_id: int) -> bool:
@@ -4384,7 +4676,8 @@ func start_multiplayer_game() -> void:
 		return
 	world_map_open = false
 	_world_map_reset_votes()
-	_rpc_start_game.rpc(GameManager.selected_map)
+	GameManager.difficulty = mini(GameManager.difficulty, int((load("res://scripts/meta_progress.gd") as GDScript).call("highest_open_difficulty", GameManager.selected_map)))
+	_rpc_start_game.rpc(GameManager.selected_map, GameManager.difficulty)
 
 
 signal world_map_changed(open: bool, map_id: String)
@@ -4622,7 +4915,7 @@ func _resolve_random_characters() -> void:
 
 
 @rpc("any_peer", "call_local", "reliable")
-func _rpc_start_game(map_id: String = "ana") -> void:
+func _rpc_start_game(map_id: String = "dort_kose", difficulty: int = 2) -> void:
 	var sender_id: int = multiplayer.get_remote_sender_id()
 	if sender_id != 0 and sender_id != _host_peer_id():
 		return
@@ -4633,6 +4926,7 @@ func _rpc_start_game(map_id: String = "ana") -> void:
 	_resolve_random_characters()
 	GameManager.reset()
 	GameManager.selected_map = map_id if MapProfilesScript.has_profile(map_id) else MapProfilesScript.DEFAULT_ID
+	GameManager.difficulty = difficulty
 	var my_id: int = multiplayer.get_unique_id() if multiplayer.has_multiplayer_peer() else 0
 	if lobby_players.has(my_id):
 		GameManager.set_run_character(lobby_players[my_id]["char_id"])
@@ -4663,7 +4957,7 @@ func _rpc_start_game(map_id: String = "ana") -> void:
 		_publish_migration_roster()
 	_sync_online_lobby_state()
 	game_started.emit()
-	get_tree().change_scene_to_file("res://scenes/loading_screen.tscn")
+	GameManager.change_scene_file("res://scenes/loading_screen.tscn")
 
 
 var _is_game_in_progress: bool = false
@@ -4672,7 +4966,7 @@ var _catchup_requested: bool = false
 
 
 @rpc("any_peer", "reliable")
-func _rpc_join_in_progress_game(map_id: String = "ana") -> void:
+func _rpc_join_in_progress_game(map_id: String = "dort_kose", difficulty: int = 2) -> void:
 	if not _from_host():
 		return
 	if not _migration.is_empty():
@@ -4683,6 +4977,7 @@ func _rpc_join_in_progress_game(map_id: String = "ana") -> void:
 	_last_host_msg_msec = Time.get_ticks_msec()
 	GameManager.reset()
 	GameManager.selected_map = map_id if MapProfilesScript.has_profile(map_id) else MapProfilesScript.DEFAULT_ID
+	GameManager.difficulty = difficulty
 	if local_char_id < 0:
 		update_local_character(RandomCharacterScript.resolve(local_char_id))
 	var my_id: int = multiplayer.get_unique_id() if multiplayer.has_multiplayer_peer() else 0
@@ -4694,7 +4989,7 @@ func _rpc_join_in_progress_game(map_id: String = "ana") -> void:
 	_is_rejoining_midgame = true
 	_catchup_requested = false
 	game_started.emit()
-	get_tree().change_scene_to_file("res://scenes/loading_screen.tscn")
+	GameManager.change_scene_file("res://scenes/loading_screen.tscn")
 
 
 const HostMigrationScript := preload("res://scripts/net/host_migration.gd")
@@ -4918,7 +5213,9 @@ func _can_migrate() -> bool:
 	if not is_multiplayer_active or is_host or not _is_game_in_progress or _migration_roster.is_empty():
 		return false
 	var scene: Node = get_tree().current_scene
-	return scene != null and scene.name == "Main" and not GameManager.is_game_over
+	if scene == null or scene.name != "Main" or GameManager.is_game_over:
+		return false
+	return not (scene.has_method("has_victory_screen") and bool(scene.call("has_victory_screen")))
 
 
 func _try_begin_host_migration() -> bool:
@@ -4975,7 +5272,7 @@ func _capture_migration_resume() -> void:
 	if _life_by_uid.has(local_player_uid):
 		_pending_rejoin["life"] = _life_by_uid[local_player_uid]
 	_migration_resume_gm = {"game_time": GameManager.game_time, "victory": GameManager.victory_reached, "endless": GameManager.endless_active,
-		"layer": GameManager.endless_layer, "max_tier": GameManager.run_max_tier,
+		"layer": GameManager.endless_layer, "max_tier": GameManager.run_max_tier, "castle_wave": GameManager.castle_wave, "castle_ends": GameManager.castle_wave_ends_at,
 		"banked": GameManager.run_shards_banked, "victory_given": GameManager.run_victory_shards_given,
 		"earned": GameManager.run_shards_earned, "marks": GameManager.run_shard_marks.duplicate()}
 
@@ -4987,6 +5284,8 @@ func _apply_migration_resume_gm() -> void:
 	GameManager.victory_reached = bool(_migration_resume_gm.get("victory", false))
 	GameManager.endless_active = bool(_migration_resume_gm.get("endless", false))
 	GameManager.endless_layer = int(_migration_resume_gm.get("layer", 0))
+	GameManager.castle_wave = maxi(int(_migration_resume_gm.get("castle_wave", 1)), 1)
+	GameManager.castle_wave_ends_at = float(_migration_resume_gm.get("castle_ends", -1.0))
 	GameManager.run_max_tier = maxi(GameManager.run_max_tier, int(_migration_resume_gm.get("max_tier", 1)))
 	GameManager.run_shards_banked = maxi(GameManager.run_shards_banked, int(_migration_resume_gm.get("banked", 0)))
 	GameManager.run_victory_shards_given = GameManager.run_victory_shards_given or bool(_migration_resume_gm.get("victory_given", false))
@@ -5002,6 +5301,9 @@ const LINK_PING_INTERVAL := 1.0
 const LINK_LOG_INTERVAL := 30.0
 var _link = LinkQualityScript.new()
 var _link_ping_timer: float = 0.0
+var _link_last_msec: int = 0
+const DEAD_LINK_DROP_MSEC := 15000
+const RECONNECT_NOTICE_MSEC := 4000
 var _link_log_timer: float = 0.0
 
 
@@ -5038,9 +5340,15 @@ func _process_link_quality(delta: float) -> void:
 			or multiplayer.multiplayer_peer.get_connection_status() != MultiplayerPeer.CONNECTION_CONNECTED or not _migration.is_empty():
 		return
 	_link_ping_timer += delta
+	var frame_now: int = Time.get_ticks_msec()
+	if _link_last_msec > 0 and frame_now - _link_last_msec > 3000:
+		_link.forgive(frame_now)
+	_link_last_msec = frame_now
 	if _link_ping_timer >= LINK_PING_INTERVAL:
 		_link_ping_timer = 0.0
 		var now: int = Time.get_ticks_msec()
+		if is_host and _is_game_in_progress:
+			_drop_dead_links(now)
 		var targets: Array = []
 		if is_host:
 			for pid in multiplayer.get_peers():
@@ -5056,6 +5364,35 @@ func _process_link_quality(delta: float) -> void:
 	if _link_log_timer >= LINK_LOG_INTERVAL:
 		_link_log_timer = 0.0
 		_log_link_summary()
+
+
+func _drop_dead_links(now: int) -> void:
+	for pid in multiplayer.get_peers():
+		var p: int = int(pid)
+		if p == 1 or not _game_peers.has(p):
+			continue
+		var quiet: int = _link.silent_ms(p, now)
+		if quiet >= DEAD_LINK_DROP_MSEC:
+			_net_log("ÖLÜ BAĞLANTI: peer %d'den %d ms cevap yok -> bağlantı kapatılıyor (istemci kendini yeniden bağlar)" % [p, quiet])
+			_link.forget(p)
+			multiplayer.multiplayer_peer.disconnect_peer(p)
+
+
+func link_silence_ms() -> int:
+	if not is_multiplayer_active or is_host or not multiplayer.has_multiplayer_peer():
+		return 0
+	var now: int = Time.get_ticks_msec()
+	var beat: int = now - _last_host_msg_msec if _last_host_msg_msec > 0 else 0
+	var pong: int = _link.silent_ms(_host_peer_id(), now)
+	return mini(beat, pong) if pong > 0 and beat > 0 else maxi(beat, pong)
+
+
+func is_reconnecting() -> bool:
+	if not is_multiplayer_active or not _is_game_in_progress:
+		return false
+	if not _migration.is_empty():
+		return true
+	return link_silence_ms() >= RECONNECT_NOTICE_MSEC
 
 
 func _log_link_summary() -> void:
@@ -5265,7 +5602,7 @@ func _migration_host_start() -> void:
 	_last_host_msg_msec = Time.get_ticks_msec()
 	host_migration_state.emit("Yeni host sensin! Oyun yeniden kuruluyor...", true)
 	lobby_updated.emit()
-	get_tree().change_scene_to_file("res://scenes/loading_screen.tscn")
+	GameManager.change_scene_file("res://scenes/loading_screen.tscn")
 
 
 func _abort_migration(reason: String) -> void:
@@ -5563,7 +5900,7 @@ func request_join_in_progress_game() -> void:
 			rejoin_xp = pvp_xp
 	_host_apply_life(sender_id, uid)
 	_rpc_receive_rejoin_snapshot.rpc_id(sender_id, _rejoin_snapshots.get(uid, {}), rejoin_xp[0], rejoin_xp[1], rejoin_xp[2], _life_by_uid.get(uid, {}))
-	_rpc_join_in_progress_game.rpc_id(sender_id, GameManager.selected_map)
+	_rpc_join_in_progress_game.rpc_id(sender_id, GameManager.selected_map, GameManager.difficulty)
 	for pid in _game_peers:
 		if int(pid) != sender_id and GameManager.peer_revives.has(int(pid)):
 			sync_revive_consumed.rpc_id(sender_id, int(pid), int(GameManager.peer_revives[int(pid)]))
@@ -5661,6 +5998,8 @@ func collect_drop_catchup() -> Array:
 
 @rpc("any_peer", "call_remote", "reliable")
 func _rpc_drop_catchup(entries: Array) -> void:
+	if not _has_world_scene():
+		return
 	if not _from_host():
 		return
 	for e in entries:
@@ -5669,7 +6008,18 @@ func _rpc_drop_catchup(entries: Array) -> void:
 
 
 @rpc("any_peer", "call_remote", "unreliable")
+func broadcast_tower_shot(idx: int, dir: Vector2) -> void:
+	if not _has_world_scene() or not _from_host():
+		return
+	var t: Node = (load("res://scripts/base_tower.gd") as GDScript).call("find", get_tree(), idx)
+	if t != null:
+		t.call("play_shot", dir)
+
+
+@rpc("any_peer", "call_remote", "unreliable")
 func broadcast_enemy_projectile(spawn_pos: Vector2, direction: Vector2, is_homing: bool, proj_tint: Color, enemy_net_id: int, style: int = 0) -> void:
+	if not _has_world_scene():
+		return
 	if not _from_host():
 		return
 	var proj_scene: PackedScene = load("res://scenes/enemy_projectile.tscn") as PackedScene
@@ -5747,7 +6097,7 @@ func request_drop_pickup(drop_network_id: int, drop_type: String) -> void:
 				var eater_is_host: bool = sender_id == local_id or sender_id == 0
 				var eater: Node = get_tree().get_first_node_in_group("player") if eater_is_host else _find_remote_player(sender_id)
 				var eater_max: float = float(eater.max_health) if (eater != null and "max_health" in eater) else 100.0
-				var heal_amount: float = real_drop.get_heal_amount(eater_max) if real_drop.has_method("get_heal_amount") else 0.16 * eater_max
+				var heal_amount: float = (real_drop.get_heal_amount(eater_max) if real_drop.has_method("get_heal_amount") else 0.16 * eater_max) * PetCatalogScript.consumable_mult(eater)
 				if eater_is_host:
 					if eater and eater.has_method("heal"):
 						eater.heal(heal_amount)
@@ -5762,7 +6112,7 @@ func request_drop_pickup(drop_network_id: int, drop_type: String) -> void:
 				else:
 					var orb_puppet: Node = _find_remote_player(sender_id)
 					var orb_max: float = float(orb_puppet.item_shield_max) if (orb_puppet != null and "item_shield_max" in orb_puppet) else 0.0
-					var orb_amount: float = real_drop.get_shield_amount(orb_max) if real_drop.has_method("get_shield_amount") else 0.0
+					var orb_amount: float = (real_drop.get_shield_amount(orb_max) if real_drop.has_method("get_shield_amount") else 0.0) * PetCatalogScript.consumable_mult(orb_puppet)
 					if orb_amount > 0.0:
 						sync_ally_shield_heal.rpc(sender_id, orb_amount)
 				real_drop.queue_free()
@@ -5986,3 +6336,60 @@ func _play_remote_weapon_sound(rp: Node, snd_path: String, pitch: float, volume_
 		AudioBuses.route_rim_sound(asp, true)
 	asp.finished.connect(asp.queue_free)
 	asp.play()
+
+
+const WeaponStandsScript := preload("res://scripts/weapon_stands.gd")
+
+
+@rpc("any_peer", "call_remote", "reliable")
+func _rpc_stand_request_weapon(id: int, key: String, tier: int) -> void:
+	if not is_host or _from_unadmitted_peer():
+		return
+	var m: Node = WeaponStandsScript.get_mgr(get_tree(), false)
+	if m != null:
+		m.host_set_weapon(multiplayer.get_remote_sender_id(), id, key, tier)
+
+
+@rpc("any_peer", "call_remote", "reliable")
+func _rpc_stand_request_clear(id: int) -> void:
+	if not is_host or _from_unadmitted_peer():
+		return
+	var m: Node = WeaponStandsScript.get_mgr(get_tree(), false)
+	if m != null:
+		m.host_clear(multiplayer.get_remote_sender_id(), id)
+
+
+@rpc("any_peer", "call_remote", "reliable")
+func _rpc_stand_weapon(id: int, w_owner: int, key: String, tier: int) -> void:
+	if not _from_host():
+		return
+	var m: Node = WeaponStandsScript.get_mgr(get_tree(), false)
+	if m != null:
+		m.apply_weapon(id, w_owner, key, tier)
+
+
+@rpc("any_peer", "call_remote", "reliable")
+func _rpc_stand_reject(reason: String, id: int) -> void:
+	if not _from_host():
+		return
+	var m: Node = WeaponStandsScript.get_mgr(get_tree(), false)
+	if m != null:
+		m.apply_reject(reason, id)
+
+
+@rpc("any_peer", "call_remote", "reliable")
+func _rpc_stand_request_snapshot() -> void:
+	if not is_host or _from_unadmitted_peer():
+		return
+	var m: Node = WeaponStandsScript.get_mgr(get_tree(), false)
+	if m != null:
+		_rpc_stand_snapshot.rpc_id(multiplayer.get_remote_sender_id(), m.snapshot())
+
+
+@rpc("any_peer", "call_remote", "reliable")
+func _rpc_stand_snapshot(list: Array) -> void:
+	if not _from_host():
+		return
+	var m: Node = WeaponStandsScript.get_mgr(get_tree(), false)
+	if m != null:
+		m.apply_snapshot(list)

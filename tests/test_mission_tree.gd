@@ -1,15 +1,13 @@
 extends Node
 
-## Ağaç görevi yeni hâli (2026-10-10): bkz. scripts/mission_tree.gd, mission_tree_bolt.gd, mission_van.gd, player.gd _block_movement_into_blockers.
+## Ağaç görevi yeni hâli (2026-10-10): bkz. scripts/mission_tree.gd, mission_tree_bolt.gd, player.gd _block_movement_into_blockers.
 ## Büyüme -> aktif döngü, kademeye göre can/kalkan/vuruş (yaşayan yaratıklardan), kristal mermisi gerçek yaratığa hasar verir (istemci kopyası vermez),
-## derinlik (oyuncu arkadayken ağaç üstte), "move_blockers" çarpışması, konvoy hızının oyuncu sayısıyla artması.
+## derinlik (oyuncu arkadayken ağaç üstte), "move_blockers" çarpışması.
 
 const EnemyScene: PackedScene = preload("res://scenes/creatures/enemy_agac1.tscn")
 const TreeScript: GDScript = preload("res://scripts/mission_tree.gd")
 const BoltScript: GDScript = preload("res://scripts/mission_tree_bolt.gd")
 const BlastScript: GDScript = preload("res://scripts/mission_tree_blast.gd")
-const VanScript: GDScript = preload("res://scripts/mission_van.gd")
-const WEM: GDScript = preload("res://scripts/world_event_manager.gd")
 const PlayerScene: PackedScene = preload("res://scenes/player.tscn")
 
 var _spawned: Array[Node] = []
@@ -152,30 +150,6 @@ func test_player_cannot_walk_into_the_trunk() -> void:
 	pl.velocity = Vector2(-200, 0)
 	pl.call("_block_movement_into_blockers")
 	assert(pl.velocity.x < -199.0, "uzaklaşmak serbest")
-	_cleanup()
-
-
-func test_escort_speeds_up_noticeably_with_more_pushers() -> void:
-	var one: float = 1.0
-	var two: float = minf(WEM.ESCORT_MAX_SPEED_MULT, 1.0 + 1.0 * WEM.ESCORT_SPEED_PER_EXTRA_PLAYER)
-	var four: float = minf(WEM.ESCORT_MAX_SPEED_MULT, 1.0 + 3.0 * WEM.ESCORT_SPEED_PER_EXTRA_PLAYER)
-	assert(two >= one * 1.3 and four >= 2.0, "2 oyuncu >= x1,3, 4 oyuncu >= x2: %.2f / %.2f" % [two, four])
-	var v: Node2D = _track(VanScript.new()) as Node2D
-	add_child(v)
-	assert(v.is_in_group("move_blockers") and v.has_method("block_center"), "konvoy arabası da engel")
-	## 2026-11-13 (madde 650): at + satıcı arabası - at ayrı engel, sağa giden rotada sayfa aynalanır, at arabanın önünde (gidiş yönünde).
-	var blockers: Array = get_tree().get_nodes_in_group("move_blockers").filter(func(n: Node) -> bool: return n == v or v.is_ancestor_of(n))
-	assert(blockers.size() == 2, "araba + at engeli: %d" % blockers.size())
-	var horse: Node2D = blockers[0] if blockers[0] != v else blockers[1]
-	v.call("setup", PackedVector2Array([Vector2(0, 0), Vector2(400, 0), Vector2(400, 300)]), 130.0)
-	var anim: AnimatedSprite2D = v.get("_anim")
-	assert(anim.flip_h and horse.call("block_center").x > (v.call("block_center") as Vector2).x, "sağa: aynalı, at sağda")
-	v.call("setup", PackedVector2Array([Vector2(0, 0), Vector2(0, 300), Vector2(-400, 300)]), 130.0)
-	assert(not anim.flip_h and horse.call("block_center").x < (v.call("block_center") as Vector2).x, "dikey başlangıç + sola: sola bakar")
-	v.call("set_progress", 50.0, 700.0, true)
-	await get_tree().process_frame
-	await get_tree().process_frame
-	assert(anim.animation == &"walk" and anim.is_playing(), "itilirken at yürür: %s" % anim.animation)
 	_cleanup()
 
 

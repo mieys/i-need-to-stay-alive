@@ -17,8 +17,8 @@ const RAGE_SPEED_STEP := 0.15
 const RAGE_CD_STEP := 0.30
 const RAGE_SHIELD_REFILL := 0.35
 
-const DASH_DAMAGE := 190.0
-const DASH_CD := Vector2(5.0, 6.5)
+const DASH_DAMAGE := 230.0
+const DASH_CD := Vector2(4.0, 5.5)
 const DASH_RANGE := Vector2(90.0, 560.0)
 const DASH_WARN := 0.45
 const DASH_WARN_CHAIN := 0.28
@@ -27,35 +27,35 @@ const DASH_SPEED := 1150.0
 const DASH_WIDTH := 64.0
 const DASH_CHAIN := 2
 const DASH_PAUSE := 0.22
-const SPIN_DAMAGE := 230.0
+const SPIN_DAMAGE := 260.0
 const SPIN_CD := Vector2(4.0, 5.5)
-const SPIN_TRIGGER := 150.0
+const SPIN_TRIGGER := 170.0
 const SPIN_RADIUS := 130.0
 const SPIN_WARN := 0.55
 const SPIN_FLING := 150.0
-const WAVE_DAMAGE := 150.0
-const WAVE_CD := Vector2(7.0, 9.0)
+const WAVE_DAMAGE := 180.0
+const WAVE_CD := Vector2(5.5, 7.0)
 const WAVE_MIN := 300.0
 const WAVE_RANGE := 700.0
 const WAVE_COUNT := 5
 const WAVE_STEP := 70.0
 const WAVE_RADIUS := 40.0
 
-const ARROW_DAMAGE := 85.0
-const ARROW_SPEED := 560.0
+const ARROW_DAMAGE := 100.0
+const ARROW_SPEED := 650.0
 const VOLLEY_CD := Vector2(1.3, 1.7)
 const VOLLEY_RANGE := 620.0
-const VOLLEY_ARROWS := 3
+const VOLLEY_ARROWS := 4
 const VOLLEY_SPREAD_DEG := 9.0
-const FAN_CD := Vector2(7.0, 9.0)
+const FAN_CD := Vector2(5.5, 7.0)
 const FAN_ARROWS := 11
 const FAN_ARC_DEG := 80.0
-const RAIN_DAMAGE := 140.0
-const RAIN_CD := Vector2(10.0, 12.0)
+const RAIN_DAMAGE := 170.0
+const RAIN_CD := Vector2(8.0, 10.0)
 const RAIN_RANGE := 800.0
 const RAIN_PER_PLAYER := 5
 const RAIN_RADIUS := 48.0
-const RAIN_WARN := 1.0
+const RAIN_WARN := 0.85
 const LEAP_CD := Vector2(4.5, 6.0)
 const LEAP_TRIGGER := 160.0
 const LEAP_LEN := 250.0
@@ -70,15 +70,15 @@ const FIRE_COUNT := 3
 const FIRE_GAP := 0.18
 const ICE_DAMAGE := 85.0
 const ICE_SPEED := 300.0
-const ICE_CD := Vector2(8.0, 10.0)
+const ICE_CD := Vector2(11.0, 13.0)
 const ICE_RANGE := 420.0
-const ICE_PER_RING := 14
-const BOLT_DAMAGE := 150.0
-const BOLT_CD := Vector2(7.0, 9.0)
+const ICE_PER_RING := 10
+const BOLT_DAMAGE := 120.0
+const BOLT_CD := Vector2(10.0, 12.0)
 const BOLT_RANGE := 750.0
-const BOLT_STRIKES := 3
+const BOLT_STRIKES := 2
 const BOLT_RADIUS := 44.0
-const BOLT_WARN := 0.7
+const BOLT_WARN := 0.8
 const BOLT_GAP := 0.38
 const SPIKE_DAMAGE := 130.0
 const SPIKE_CD := Vector2(9.0, 11.0)
@@ -97,6 +97,8 @@ const METEOR_WARN := 1.6
 const BLINK_CD := Vector2(6.0, 8.0)
 const BLINK_TRIGGER := 130.0
 const BLINK_DIST := 280.0
+const CONTROL_GAP := 3.5
+const CONTROL_SKILLS := ["ice", "bolt", "spike"]
 
 var e: Node2D = null
 var role: String = ""
@@ -477,13 +479,20 @@ func _begin_fireballs(target: Node2D) -> void:
 			_shot("fireball", dir, FIRE_SPEED, FIRE_DAMAGE, "fireball", {"splash": FIRE_SPLASH * _rage_mult() * _dmg_mult_meta()}))
 
 
+func _control_gap(used: String) -> void:
+	for k: String in CONTROL_SKILLS:
+		if k != used:
+			_cd[k] = maxf(float(_cd.get(k, 0.0)), CONTROL_GAP)
+
+
 func _begin_ice_rings() -> void:
 	_set_cd("ice", ICE_CD)
+	_control_gap("ice")
 	_busy = 0.9
 	_lock(0.9)
 	_anim("cast", 0.8)
 	var base: float = randf() * TAU
-	for ring in range(2):
+	for ring in range(1 + mini(_rage, 1)):
 		_after(0.3 + 0.35 * float(ring), func() -> void:
 			for i in range(ICE_PER_RING):
 				var a: float = base + (float(i) + 0.5 * float(ring)) * TAU / float(ICE_PER_RING)
@@ -492,11 +501,12 @@ func _begin_ice_rings() -> void:
 
 func _begin_bolts() -> void:
 	_set_cd("bolt", BOLT_CD)
+	_control_gap("bolt")
 	_busy = 0.6
 	_lock(0.6)
 	_anim("cast", 0.6)
 	for p: Node2D in _targets_in(BOLT_RANGE + 200.0):
-		for i in range(BOLT_STRIKES + _rage):
+		for i in range(BOLT_STRIKES + mini(_rage, 1)):
 			_after(BOLT_GAP * float(i), func() -> void:
 				if not is_instance_valid(p) or p.get("is_dead") == true:
 					return
@@ -508,6 +518,7 @@ func _begin_bolts() -> void:
 
 func _begin_spikes(target: Node2D) -> void:
 	_set_cd("spike", SPIKE_CD)
+	_control_gap("spike")
 	_busy = 0.6
 	_lock(0.6)
 	_anim("cast", 0.55)
@@ -557,7 +568,6 @@ func _begin_blink(target: Node2D) -> void:
 	_event({"k": "warp", "to": to})
 	_spawn("kardes_zone", to, {"style": "spark", "warn": 0.0, "radius": 0.0}, 0.0)
 	_busy = 0.35
-	_cd["ice"] = minf(float(_cd.get("ice", 0.0)), 0.3)
 
 
 func _track(delta: float) -> void:
@@ -600,7 +610,7 @@ func _nearest_target(radius: float) -> Node2D:
 
 
 func _origin() -> Vector2:
-	return e.global_position + Vector2(0.0, -18.0)
+	return e.global_position + Vector2(0.0, -14.0)
 
 
 func _run_queue(delta: float) -> void:

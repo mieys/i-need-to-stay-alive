@@ -27,6 +27,7 @@ const RANGED_RECOIL := {
 	"pompali": {"kick": 2.6, "rot": 0.26},
 	"makineli": {"kick": 1.1, "rot": 0.12},
 	"tuftuf": {"kick": 1.5, "rot": 0.12},
+	"yinyang": {"lunge": 0.5}, ## Sihirli Küre (madde 1136): geri tepme yok, atış yönüne yumuşak yaklaşıp döner (orb_lunge)
 }
 const RECOIL_OUT := 0.045
 const RECOIL_BACK := 0.22
@@ -48,6 +49,8 @@ static func has_ranged_recoil(weapon_key: String) -> bool:
 static func ranged_recoil(tween_owner: Node, icon: Node2D, weapon_key: String, dir: Vector2, base_pos: Vector2, base_scale: Vector2,
 		recoil_dist: float) -> Tween:
 	var st: Dictionary = RANGED_RECOIL.get(weapon_key, {})
+	if st.has("lunge"):
+		return orb_lunge(tween_owner, icon, dir, base_pos, base_scale, recoil_dist * float(st["lunge"]))
 	var d: Vector2 = dir.normalized() if dir.length() > 0.001 else Vector2.RIGHT
 	var kick: Vector2 = -d * recoil_dist * float(st.get("kick", 1.0))
 	var tw: Tween = tween_owner.create_tween()
@@ -65,6 +68,24 @@ static func ranged_recoil(tween_owner: Node, icon: Node2D, weapon_key: String, d
 	if rot != 0.0:
 		var up_sign: float = -1.0 if d.x >= 0.0 else 1.0
 		WeaponCritAnim.rotation_kick(tween_owner, icon, rot * up_sign, RECOIL_BACK, true)
+	return tw
+
+
+## Sihirli Küre atışı (madde 1136; kullanıcı: "atılan yöne doğru hafifçe yaklaşıp geri dönsün, smooth"): ileri git + yavaşça
+## yerine dön, iki yarı da sinüs yumuşatmalı; ezilme/dönme yok. Yerel (weapon.gd _do_recoil) ve uzak (remote_player
+## _animate_weapon_fire_full) aynı fonksiyonu çağırır; kritikte WeaponCritAnim "lunge" biraz daha ileri + hafif şişme.
+const ORB_LUNGE_OUT := 0.13
+const ORB_LUNGE_BACK := 0.27
+
+
+static func orb_lunge(tween_owner: Node, icon: Node2D, dir: Vector2, base_pos: Vector2, base_scale: Vector2, dist: float,
+		swell: float = 1.0) -> Tween:
+	var d: Vector2 = dir.normalized() if dir.length() > 0.001 else Vector2.RIGHT
+	var tw: Tween = tween_owner.create_tween()
+	tw.tween_property(icon, "position", base_pos + d * dist, ORB_LUNGE_OUT).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+	tw.parallel().tween_property(icon, "scale", base_scale * swell, ORB_LUNGE_OUT).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+	tw.tween_property(icon, "position", base_pos, ORB_LUNGE_BACK).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+	tw.parallel().tween_property(icon, "scale", base_scale, ORB_LUNGE_BACK).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
 	return tw
 
 

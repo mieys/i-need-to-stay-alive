@@ -147,3 +147,31 @@ func test_network_visual_keeps_moving_between_packets() -> void:
 	unit._process_network_visual(1.0 / 60.0)
 	assert(unit.global_position.distance_to(Vector2(600, 0)) < 1.0, "uzak konuma anında geçmeli: %s" % unit.global_position)
 	unit.queue_free()
+
+
+class FakeBoss extends Node2D:
+	var is_boss: bool = true
+	var is_dead: bool = false
+	var contact_damage: float = 40.0
+	var _body_radius: float = 50.0
+
+
+func test_boss_hit_scales_with_boss_damage_and_sweeps_wider() -> void:
+	var unit: Node2D = (load("res://scenes/necro_archer.tscn") as PackedScene).instantiate()
+	add_child(unit)
+	unit.max_health = 100.0
+	unit.health = 100.0
+	unit.shield = 0.0
+	var boss := FakeBoss.new()
+	add_child(boss)
+	boss.add_to_group("enemies")
+	## Temas menzilinin (40) dışında ama boss'un süpürme menzilinde.
+	boss.global_position = unit.global_position + Vector2(70.0, 0.0)
+	unit._process_incoming_damage(0.016)
+	assert(is_equal_approx(unit.health, 40.0), "boss hasarı 1,5 katıyla, sınırsız işlemeli (100 - 60): %s" % unit.health)
+	boss.is_boss = false
+	unit._incoming_dmg_timer = 0.0
+	unit._process_incoming_damage(0.016)
+	assert(is_equal_approx(unit.health, 40.0), "sıradan yaratık 70 px'ten vuramaz: %s" % unit.health)
+	boss.queue_free()
+	unit.queue_free()

@@ -1,9 +1,12 @@
 extends RefCounted
 
 
-const ACTION_PREFIXES: Array[String] = ["attack", "spellcast", "shrug_", "hurt_", "eat_", "ghostrise_", "golem_slam", "golem_jump_", "pickup_", "place_", "throw_", "push_", "leap", "drain_", "ritual_", "bond_", "lanet_", "hortum_", "donnova_", "command_"]
+const ACTION_PREFIXES: Array[String] = ["attack", "spellcast", "shrug_", "hurt_", "eat_", "ghostrise_", "golem_slam", "golem_jump_", "pickup_", "place_", "throw_", "push_", "leap", "drain_", "ritual_", "bond_", "lanet_", "hortum_", "donnova_", "command_", "roar_", "power_", "slam_"]
 
 const CAST_PREFIXES: Array[String] = ["shrug_", "spellcast_"]
+
+const CHOP_PREFIX := "chop_"
+const CHOP_SPEED := 0.7
 
 const DIRECTIONS: Array[String] = ["down", "left", "right", "up"]
 
@@ -47,6 +50,25 @@ static func facing_of(v: Vector2) -> String:
 	if absf(v.x) >= absf(v.y):
 		return "right" if v.x >= 0.0 else "left"
 	return "down" if v.y >= 0.0 else "up"
+
+
+const FACING_HYSTERESIS := 1.3
+
+
+static func steer_facing(cur: String, v: Vector2) -> String:
+	if v.length() < 0.1:
+		return cur
+	var ax: float = absf(v.x)
+	var ay: float = absf(v.y)
+	var h: String = "right" if v.x > 0.0 else "left"
+	var vert: String = "up" if v.y < 0.0 else "down"
+	if ax > ay * FACING_HYSTERESIS:
+		return h
+	if ay > ax * FACING_HYSTERESIS:
+		return vert
+	if (cur == h and ax > 0.01) or (cur == vert and ay > 0.01):
+		return cur
+	return h if ax >= ay else vert
 
 const DASH_POSE_PREFIX := "dash_"
 const DASH_POSE_RUN_FRAME := 2

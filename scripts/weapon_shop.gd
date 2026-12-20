@@ -7,6 +7,8 @@ const ShopScreenScript := preload("res://scripts/weapon_shop_screen.gd")
 const HouseScript := preload("res://scripts/house_interior.gd")
 const DepthOccludersScript := preload("res://scripts/depth_occluders.gd")
 const BlacksmithNpcScript := preload("res://scripts/blacksmith_npc.gd")
+const FireAmbient := preload("res://scripts/fire_ambient.gd")
+const FORGE_FIRE_POS := Vector2(24.0, -82.0)
 
 const INTERIOR_OFFSET := Vector2(24000.0, 0.0)
 const INTERIOR_COLLISION_LAYER := 8
@@ -151,7 +153,16 @@ func _spawn_interior() -> void:
 	_spawn_smith(floor_layer)
 	_hide_wall_filler()
 	_add_backdrop()
+	_add_forge_sound_source()
 	set_outside_style(_outside_style)
+
+
+func _add_forge_sound_source() -> void:
+	var forge := Marker2D.new()
+	forge.name = "OcakSesi"
+	forge.position = FORGE_FIRE_POS
+	_interior.add_child(forge)
+	FireAmbient.mark(forge, "demirci_ocagi")
 
 
 func _spawn_smith(floor_layer: TileMapLayer) -> void:
@@ -391,6 +402,7 @@ func _create_prompt_ui() -> void:
 	_prompt_label.offset_top = -262.0
 	_prompt_label.offset_bottom = -222.0
 	_prompt_label.visible = false
+	preload("res://scripts/menu_dark_kit.gd").style_interact_prompt(_prompt_label)
 	layer.add_child(_prompt_label)
 
 

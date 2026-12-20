@@ -2,14 +2,15 @@ extends CanvasLayer
 
 
 const HudTheme := preload("res://scripts/hud_theme.gd")
+const GRADE_SHADER: Shader = preload("res://shaders/low_hp_grade.gdshader")
 const FILTER_SHADER: Shader = preload("res://shaders/low_hp_screen_mul.gdshader")
 const SHADER: Shader = preload("res://shaders/low_hp_screen.gdshader")
 
-const EDGE_START := 0.25
+const EDGE_START := 0.30
 const EDGE_FULL := 0.05
 const WASH_START := 0.12
 const WASH_FULL := 0.04
-const HEART_START := 0.25
+const HEART_START := 0.30
 const HEART_FULL := 0.05
 const BPM_MIN := 60.0
 const BPM_MAX := 130.0
@@ -17,8 +18,6 @@ const BPM_RISE := 70.0
 const BPM_FALL := 25.0
 const VOLUME_MIN_DB := -20.0
 const VOLUME_MAX_DB := -12.0
-const CALM_AFTER := 3.0
-const HIT_STEP := 0.05
 const HEART_FADE_IN := 0.15
 const HEART_FADE_OUT := 1.5
 const VISUAL_RISE := 3.0
@@ -51,15 +50,15 @@ const BEATS_PANIC: Array[AudioStream] = [
 var player: Node = null
 var edge: float = 0.0
 var wash: float = 0.0
+var death: float = 0.0
 var bpm: float = BPM_MIN
 var heart_gain: float = 0.0
 var beats_played: int = 0
 
 var _phase: float = 1.0
-var _ref_ratio: float = 1.0
-var _since_hit: float = 0.0
 var _beat_age: float = 10.0
 var _variant: int = 0
+var _copy: BackBufferCopy = null
 var _rects: Array[ColorRect] = []
 var _mats: Array[ShaderMaterial] = []
 var _players: Array[AudioStreamPlayer] = []
@@ -98,9 +97,15 @@ static func beats_for_bpm(rate: float) -> Array[AudioStream]:
 func _ready() -> void:
 	layer = 1
 	process_mode = Node.PROCESS_MODE_PAUSABLE
+	_copy = BackBufferCopy.new()
+	_copy.name = "LowHpCopy"
+	_copy.copy_mode = BackBufferCopy.COPY_MODE_VIEWPORT
+	_copy.visible = false
+	add_child(_copy)
+	_add_rect("LowHpGrade", GRADE_SHADER)
 	_add_rect("LowHpFilter", FILTER_SHADER)
 	_add_rect("LowHpTint", SHADER)
-	_mats[1].set_shader_parameter("edge_color", HudTheme.BLOOD_EDGE)
+	_mats[2].set_shader_parameter("edge_color", HudTheme.BLOOD_EDGE)
 	for i in 2:
 		var p := AudioStreamPlayer.new()
 		p.name = "Heart%d" % i
@@ -128,15 +133,22 @@ func _process(delta: float) -> void:
 
 func tick(delta: float) -> void:
 	var alive: bool = _is_alive()
-	var ratio: float = _ratio() if alive else 1.0
+	var dead: bool = _is_waiting_respawn()
+	var ratio: float = _ratio() if alive else (0.0 if dead else 1.0)
 	_tick_heart(delta, ratio, alive)
-	_tick_visual(delta, ratio)
+	_tick_visual(delta, ratio, dead)
 
 
 func _is_alive() -> bool:
 	if player == null or not is_instance_valid(player) or GameManager.is_game_over:
 		return false
 	return not bool(player.get("is_dead")) and not bool(player.get("is_downed"))
+
+
+func _is_waiting_respawn() -> bool:
+	if player == null or not is_instance_valid(player) or GameManager.is_game_over or _victory_shown():
+		return false
+	return bool(player.get("is_dead")) or bool(player.get("is_downed"))
 
 
 func _ratio() -> float:
@@ -148,16 +160,10 @@ func _ratio() -> float:
 
 func _tick_heart(delta: float, ratio: float, alive: bool) -> void:
 	_beat_age += delta
-	_since_hit += delta
-	if ratio <= _ref_ratio - HIT_STEP:
-		_ref_ratio = ratio
-		_since_hit = 0.0
-	elif ratio > _ref_ratio:
-		_ref_ratio = ratio
 	if not alive:
 		_stop_heart()
 		return
-	var on: bool = ratio < HEART_START and _since_hit < CALM_AFTER and not bool(player.call("is_safe_zone_frozen")) and not _victory_shown()
+	var on: bool = ratio < HEART_START and not bool(player.call("is_safe_zone_frozen")) and not _victory_shown()
 	heart_gain = move_toward(heart_gain, 1.0 if on else 0.0, delta / (HEART_FADE_IN if on else HEART_FADE_OUT))
 	if heart_gain <= 0.02:
 		bpm = BPM_MIN
@@ -203,22 +209,34 @@ func beat_pulse() -> float:
 	return smoothstep(0.0, BEAT_PEAK, _beat_age) * (1.0 - smoothstep(BEAT_PEAK, end, _beat_age)) * heart_gain
 
 
-func _tick_visual(delta: float, ratio: float) -> void:
+func _tick_visual(delta: float, ratio: float, dead: bool) -> void:
+	death = _approach(death, 1.0 if dead else 0.0, delta)
 	edge = _approach(edge, edge_for_ratio(ratio), delta)
 	wash = _approach(wash, wash_for_ratio(ratio), delta)
-	var on: bool = edge > 0.001 or wash > 0.001
+	var on: bool = edge > 0.001 or wash > 0.001 or death > 0.001
+	_copy.visible = on
 	for rect: ColorRect in _rects:
 		rect.visible = on
 	if not on:
 		return
-	var pulse: float = beat_pulse()
+	var pulse: float = maxf(beat_pulse(), death)
 	var size: Vector2 = _rects[0].size
 	var aspect: float = size.x / maxf(size.y, 1.0)
+	var focus: Vector2 = Vector2(0.5, 0.5) if dead else _focus_uv(size)
 	for mat: ShaderMaterial in _mats:
 		mat.set_shader_parameter("edge", edge)
 		mat.set_shader_parameter("wash", wash)
+		mat.set_shader_parameter("death", death)
 		mat.set_shader_parameter("beat", pulse)
 		mat.set_shader_parameter("aspect", aspect)
+		mat.set_shader_parameter("focus", focus)
+
+
+func _focus_uv(size: Vector2) -> Vector2:
+	var body := player as CanvasItem
+	if body == null or not is_instance_valid(body) or size.x <= 0.0 or size.y <= 0.0:
+		return Vector2(0.5, 0.5)
+	return body.get_global_transform_with_canvas().origin / size
 
 
 static func _approach(value: float, target: float, delta: float) -> float:

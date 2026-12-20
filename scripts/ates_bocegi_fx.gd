@@ -9,6 +9,7 @@ const GLOW_N := 15
 const GLOW_C := 7
 const BUGS_MIN := 6
 const BUGS_MAX := 8
+const BUGS_DENSITY := 0.6
 const DARK_MIN := 0.25
 const DARK_SPAN := 0.4
 const FADE_SPEED := 0.5
@@ -29,9 +30,10 @@ var _redraw_acc: float = 0.0
 var _visible_zones: PackedInt32Array = PackedInt32Array()
 
 
-func setup(harita: Node) -> void:
+## zones: [[merkez, yarıçap], ...] harita kökünün yerel koordinatında; boşsa eski ana haritanınkiler (ada: profil "ates_bocegi_alanlari", madde 1122)
+func setup(harita: Node, zones: Array = []) -> void:
 	var xf: Transform2D = (harita as Node2D).global_transform if harita is Node2D else Transform2D.IDENTITY
-	_zones = build_zones(MetaScript.FIREFLY_ZONES, xf)
+	_zones = build_zones(zones if not zones.is_empty() else MetaScript.FIREFLY_ZONES, xf)
 
 
 static func build_zones(src: Array, xf: Transform2D) -> Array:
@@ -42,7 +44,9 @@ static func build_zones(src: Array, xf: Transform2D) -> Array:
 		var c: Vector2 = xf * Vector2(z[0])
 		var r: float = float(z[1])
 		var bugs: Array = []
-		for i in range(rng.randi_range(BUGS_MIN, BUGS_MAX)):
+		var want: float = float(rng.randi_range(BUGS_MIN, BUGS_MAX)) * BUGS_DENSITY
+		var n: int = maxi(1, int(want) + (1 if rng.randf() < want - floorf(want) else 0))
+		for i in range(n):
 			var a: float = rng.randf_range(0.0, TAU)
 			var d: float = sqrt(rng.randf()) * r * 0.75
 			bugs.append({

@@ -5,7 +5,7 @@ extends Node
 ##    her yaratık baloncuğun SAHİBİNE (Şovalye) odaklansın ve kalkana saldırsın.
 ## 2) Şovalye E (Kalkan Yenileme) çevredeki yaratıkların agrosunu 5sn kendine çekmeli.
 ## 3) Şovalye baloncuğu hasar azaltımı %92 (PALADIN_ULTI_SHIELD_COST_MULT 0.08).
-## 4) Tüm kalkanların soğurması +5 puan; seviye başına +20 can / +2 saldırı gücü.
+## 4) Tüm kalkanların soğurması +5 puan; seviye başına +20 can / +2 güç.
 ## 5) Can çalma kademeleri %1/1.5/2/2.5; Pençe can emme = verilen hasarın yüzdesi.
 ## 6) Talon Silah Salvosu: namlular (aynalanan tabanca/tüfek dahil) DIŞA baksın.
 
@@ -223,7 +223,7 @@ func test_level_up_grants_character_health_and_damage() -> void:
 	var dmg0: float = player.damage_bonus
 	player.on_team_leveled_up(2)
 	assert(absf((player.max_health - hp0) - float(gains["hp"])) < 0.001 or GameManager.selected_char_id == 13, "Seviye başına tablodaki can, bulunan: %s" % (player.max_health - hp0))
-	assert(absf((player.damage_bonus - dmg0) - float(gains["ap"])) < 0.001, "Seviye başına tablodaki saldırı gücü, bulunan: %s" % (player.damage_bonus - dmg0))
+	assert(absf((player.damage_bonus - dmg0) - float(gains["ap"])) < 0.001, "Seviye başına tablodaki güç, bulunan: %s" % (player.damage_bonus - dmg0))
 	_cleanup()
 
 

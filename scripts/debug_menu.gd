@@ -265,7 +265,7 @@ func _announce(text: String) -> void:
 
 
 func _is_client() -> bool:
-	return NetworkManager.is_multiplayer_active and not NetworkManager.is_host
+	return NetworkManager.net_active(self) and not NetworkManager.is_host
 
 
 func _show_page(idx: int) -> void:
@@ -289,8 +289,8 @@ func _refresh() -> void:
 	_refresh_run_tier(client)
 	for s: float in _speed_buttons:
 		_paint(_speed_buttons[s], is_equal_approx(s, Engine.time_scale))
-		(_speed_buttons[s] as Button).disabled = NetworkManager.is_multiplayer_active
-		(_speed_buttons[s] as Button).modulate.a = 0.45 if NetworkManager.is_multiplayer_active else 1.0
+		(_speed_buttons[s] as Button).disabled = NetworkManager.net_active(self)
+		(_speed_buttons[s] as Button).modulate.a = 0.45 if NetworkManager.net_active(self) else 1.0
 	_enemy_label.text = "sahada %d" % get_tree().get_nodes_in_group("enemies").size()
 	var owned: Array = GameManager.owned_weapons.map(func(e: Dictionary) -> String: return str(e.get("key", "")))
 	for k: String in _weapon_buttons:
@@ -433,7 +433,7 @@ func _jump_to_tier(t: int) -> void:
 
 
 func _set_speed(s: float) -> void:
-	if NetworkManager.is_multiplayer_active:
+	if NetworkManager.net_active(self):
 		_set_status("Oyun hızı yalnız tek oyunculuda değişir.", false)
 		return
 	Engine.time_scale = s

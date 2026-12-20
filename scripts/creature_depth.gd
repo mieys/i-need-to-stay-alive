@@ -38,6 +38,8 @@ var _calls: int = 0
 
 var _p_nodes: Array = []
 var _p_foot := PackedFloat64Array()
+var _p_key := PackedFloat64Array()
+var _ew: Object = null
 var _p_x := PackedFloat64Array()
 var _p_hw := PackedFloat64Array()
 var _p_h := PackedFloat64Array()
@@ -158,7 +160,8 @@ func _restore_corpse(nd: Node2D) -> void:
 
 func _update_depth() -> void:
 	var tree := get_tree()
-	var ew: Object = EnemyWorldBridgeScript.fog_world(tree) if _cpp_on else null
+	_ew = EnemyWorldBridgeScript.fog_world(tree)
+	var ew: Object = _ew if _cpp_on else null
 	if ew != null:
 		if PaladinDome.active_domes(tree).is_empty():
 			_update_cpp(tree, ew)
@@ -293,7 +296,7 @@ func _update_legacy(tree: SceneTree) -> void:
 			if adx <= SCAN_RADIUS and ady <= SCAN_RADIUS and not want.has(n):
 				if should_cover(_p_foot[pi], _p_h[pi], gp.x - c.x, c.y, _was_front.has(n)):
 					want[n] = true
-	_close_core(want, _p_nodes, _p_foot, _p_x, _p_hw, _p_h)
+	_close_core(want, _p_nodes, _p_key, _p_x, _p_hw, _p_h)
 	var dome_want: Dictionary = {}
 	var front_chars: Dictionary = {}
 	var domes: Array[Vector3] = PaladinDome.active_domes(tree)
@@ -320,7 +323,7 @@ func _update_legacy(tree: SceneTree) -> void:
 				var n: Node2D = _p_nodes[pi]
 				if not dome_want.has(n) and should_cover(_p_foot[pi], _p_h[pi], _p_x[pi] - c.x, c.y, _was_dome.has(n)):
 					dome_want[n] = true
-		_close_core(dome_want, _p_nodes, _p_foot, _p_x, _p_hw, _p_h)
+		_close_core(dome_want, _p_nodes, _p_key, _p_x, _p_hw, _p_h)
 	_apply_creature_z(want, dome_want)
 	_apply_char_z(front_chars)
 	_pool_clear()
@@ -330,6 +333,7 @@ func _pool_clear() -> void:
 	_p_nodes.clear()
 	_p_idx.clear()
 	_p_foot.clear()
+	_p_key.clear()
 	_p_x.clear()
 	_p_hw.clear()
 	_p_h.clear()
@@ -347,6 +351,8 @@ func _pool_index(n: Node2D, gp: Vector2) -> int:
 		_p_foot.append(gp.y)
 	else:
 		_p_foot.append(info.vis.global_position.y + info.foot_local * absf(info.vis.global_scale.y))
+	var slot: Variant = n.get("_ew_slot")
+	_p_key.append(float(_ew.call("sticky_foot", int(slot), _p_foot[idx])) if _ew != null and slot != null and int(slot) >= 0 else _p_foot[idx])
 	_p_hw.append(info.half_w)
 	_p_h.append(info.height)
 	_p_x.append(gp.x)

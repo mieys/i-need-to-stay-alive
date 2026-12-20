@@ -19,6 +19,12 @@ const LichEmberLayerScript: GDScript = preload("res://scripts/lich_ember_layer.g
 const EMBER_EVERY := 13.0
 const EMBER_EVERY_SMALL := 30.0
 const WALL_IGNORE_TIME := 0.08
+const STYLE_CANNON := 3
+const CANNON_SPEED := 300.0
+const CANNON_TEX: Texture2D = preload("res://assets/kule/gulle.png")
+const CANNON_BLAST := 40.0
+const CANNON_BLAST_TINT := Color(1.0, 0.6, 0.2)
+const CANNON_BLAST_SCENE_PATH := "res://scenes/fx_korsan_explosion.tscn"
 static var _forest_layer: TileMapLayer = null
 static var _forest_inv: Transform2D = Transform2D.IDENTITY
 
@@ -51,7 +57,17 @@ func _ready() -> void:
 	PhysicsInterp.opt_in(self)
 	add_to_group("enemy_projectiles")
 	add_to_group(KalkanGuard.GROUP)
-	if style != LichFlame.STYLE_ORB:
+	if style == STYLE_CANNON:
+		speed = CANNON_SPEED
+		if visual:
+			remove_child(visual)
+			visual.free()
+			visual = null
+		var ball := Sprite2D.new()
+		ball.texture = CANNON_TEX
+		ball.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+		add_child(ball)
+	elif style != LichFlame.STYLE_ORB:
 		if visual:
 			remove_child(visual)
 			visual.free()
@@ -142,7 +158,7 @@ func _physics_process(delta: float) -> void:
 		_flame.advance(delta)
 		_tick_embers(delta)
 	_refresh_cache(get_tree())
-	if _life >= WALL_IGNORE_TIME and _forest_layer != null and is_instance_valid(_forest_layer) 			and _forest_layer.get_cell_source_id(_forest_layer.local_to_map(_forest_inv * global_position)) != -1:
+	if style != STYLE_CANNON and _life >= WALL_IGNORE_TIME and _forest_layer != null and is_instance_valid(_forest_layer) 			and _forest_layer.get_cell_source_id(_forest_layer.local_to_map(_forest_inv * global_position)) != -1:
 		_spawn_impact()
 		queue_free()
 		return
@@ -170,6 +186,9 @@ func _physics_process(delta: float) -> void:
 			KalkanGuard.guard_shot(g, self)
 
 	if GameManager.merchant_zone_active and global_position.distance_to(GameManager.merchant_zone_pos) <= GameManager.MERCHANT_ZONE_RADIUS:
+		queue_free()
+		return
+	if HouseSiege.absorb_shot(global_position, damage, not get_meta("network_spawned", false)):
 		queue_free()
 		return
 
@@ -237,7 +256,14 @@ func _spawn_impact() -> void:
 	if get_tree().current_scene == null:
 		return
 	var fx: Node2D
-	if style != LichFlame.STYLE_ORB:
+	if style == STYLE_CANNON:
+		var blast: Node2D = (load(CANNON_BLAST_SCENE_PATH) as PackedScene).instantiate()
+		get_tree().current_scene.add_child(blast)
+		blast.global_position = global_position
+		if blast.has_method("setup"):
+			blast.call("setup", CANNON_BLAST, CANNON_BLAST_TINT)
+		return
+	elif style != LichFlame.STYLE_ORB:
 		fx = LichImpactScript.new()
 		fx.set("small", style == LichFlame.STYLE_SMALL)
 		fx.set("color", tint)

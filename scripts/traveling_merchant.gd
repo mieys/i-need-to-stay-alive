@@ -72,7 +72,7 @@ func _process(delta: float) -> void:
 	_process_interaction()
 	if GameManager.is_game_over:
 		return
-	if NetworkManager.is_multiplayer_active and not NetworkManager.is_host:
+	if NetworkManager.net_active(self) and not NetworkManager.is_host:
 		return
 	if _active:
 		_visit_timer -= delta
@@ -90,14 +90,14 @@ func _process(delta: float) -> void:
 
 
 func _broadcast_spawned(pos: Vector2, stock: Array) -> void:
-	if NetworkManager.is_multiplayer_active:
+	if NetworkManager.net_active(self):
 		NetworkManager.broadcast_merchant_spawned.rpc(pos, stock)
 	else:
 		NetworkManager.merchant_spawned.emit(pos, stock)
 
 
 func _broadcast_departed() -> void:
-	if NetworkManager.is_multiplayer_active:
+	if NetworkManager.net_active(self):
 		NetworkManager.broadcast_merchant_departed.rpc()
 	else:
 		NetworkManager.merchant_departed.emit()
@@ -385,6 +385,7 @@ func _create_interaction(pos: Vector2) -> void:
 	_prompt_label.offset_top = -262.0
 	_prompt_label.offset_bottom = -222.0
 	_prompt_label.visible = false
+	preload("res://scripts/menu_dark_kit.gd").style_interact_prompt(_prompt_label)
 	_prompt_layer.add_child(_prompt_label)
 	add_child(_prompt_layer)
 

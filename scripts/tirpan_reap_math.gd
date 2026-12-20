@@ -3,8 +3,6 @@ extends RefCounted
 
 const TrailFxScene: PackedScene = preload("res://scenes/fx_tirpan_trail.tscn")
 const TopFxScene: PackedScene = preload("res://scenes/fx_tirpan_top.tscn")
-const GroundFxScene: PackedScene = preload("res://scenes/fx_tirpan_ground.tscn")
-const GroundSlotScript := preload("res://scripts/ground_slot.gd")
 const MeleeChainMath := preload("res://scripts/melee_chain_math.gd")
 
 const REF_OWNER_SCALE := 0.5
@@ -131,7 +129,7 @@ static func play(host: Node, icon: Node2D, plan: Dictionary, forward: float, res
 		tw.tween_method(step, 0.0, 1.0, float(st[0]) / sp)
 		t_acc += float(st[0])
 		if is_equal_approx(t_acc, FX_AT):
-			for scene: PackedScene in [GroundFxScene, TrailFxScene, TopFxScene]:
+			for scene: PackedScene in [TrailFxScene, TopFxScene]:
 				tw.tween_callback(spawn_fx.bind(scene, fx_parent, plan, sp))
 		prev_g = g1
 		prev_a = a1
@@ -154,8 +152,6 @@ static func spawn_fx(scene: PackedScene, parent: Node, plan: Dictionary, speed: 
 	fx.global_scale = Vector2.ONE * FX_WORLD_PX * float(plan["k"])
 	fx.flip_v = float(plan["side"]) < 0.0
 	fx.speed_scale = maxf(0.01, speed)
-	if scene == GroundFxScene:
-		GroundSlotScript.place(fx)
 	return fx
 
 

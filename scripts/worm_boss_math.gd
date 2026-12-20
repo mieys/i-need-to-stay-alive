@@ -37,7 +37,7 @@ const KIND_LASHER := 0
 const KIND_SPITTER := 1
 const FATE_BURST := 0
 const FATE_RETREAT := 1
-const LIMB_THRESHOLD := 2000.0
+const LIMB_THRESHOLD := 5000.0
 const RETREAT_FRACTION := 0.55
 const FATE_RETREAT_CHANCE := 0.35
 const LIFETIME_MIN := 5.0
@@ -83,6 +83,8 @@ const GROWL_MIN := 9.0
 const GROWL_MAX := 15.0
 const AMBIENT_MIN := 16.0
 const AMBIENT_MAX := 26.0
+const IDLE_SFX_MIN := 1.5
+const IDLE_SFX_MAX := 4.5
 
 const POSE_NONE := 0
 const POSE_EMERGE := 11

@@ -47,7 +47,6 @@ const PATHS: Array[String] = [
 	"res://assets/ui/game/btn_sage_hover.png",
 	"res://assets/ui/game/btn_sage_pressed.png",
 	"res://assets/ui/game/btn_sage_disabled.png",
-	"res://assets/ui/kit/panel_ability_bar.png",
 	"res://assets/ui/kit/hud_dock_tray.png",
 	"res://assets/ui/kit/hud_dock_tray_side.png",
 	"res://assets/ui/kit/hud_avatar_tray.png",

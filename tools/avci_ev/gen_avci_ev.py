@@ -208,6 +208,25 @@ def make_window_sheet():
     pw.save(os.path.join(EVA, "Pencere.png"))
     tsx(os.path.join(EVA, "Pencere.tsx"), "Pencere avci", "Pencere.png", 2 * T, T, 2)
     G._cam_maske = mask
+    make_post_cap_sheet(src)
+
+
+# DİREK BAŞLARI (kullanıcı 2026-12-09: dış koyu çerçeve fazlalık, kenar alttaki gibi doğrudan siyaha): paketin direk kapağı karoları (19,3) sol /
+# (18,3) sağ, koyu boşluk zeminiyle birlikte çizili -> zemin rengi (karonun sol üst pikseli) saydam yapılır, yalnız yuvarlak kütük başı kalır.
+POST_CAPS = ((19, 3), (18, 3))
+
+
+def make_post_cap_sheet(src):
+    sheet = Image.new("RGBA", (len(POST_CAPS) * T, T))
+    for i, (c, r) in enumerate(POST_CAPS):
+        tile = src.crop((c * T, r * T, (c + 1) * T, (r + 1) * T))
+        a = np.asarray(tile).copy()
+        bg = a[0, 0, :3].copy()
+        a[(a[:, :, :3] == bg).all(axis=2)] = 0
+        assert 0 < (a[:, :, 3] > 0).sum() < T * T // 2, "direk başı bulunamadı"
+        sheet.alpha_composite(Image.fromarray(a), (i * T, 0))
+    sheet.save(os.path.join(EVA, "Direk_basi.png"))
+    tsx(os.path.join(EVA, "Direk_basi.tsx"), "Direk basi avci", "Direk_basi.png", len(POST_CAPS) * T, T, len(POST_CAPS))
 
 
 FIRST = 2237   # gen_cozy_ev TS'nin son ilk-gid'i (KM 2233 + 4); D / E ile aynı başlangıç, ayrı TMX
@@ -216,6 +235,7 @@ FIRST = 2237   # gen_cozy_ev TS'nin son ilk-gid'i (KM 2233 + 4); D / E ile aynı
 def extend_ts():
     G.TS["AW"] = (FIRST, "Ev içi/avci/Avci_duvar.tsx", AW_COLS)
     G.TS["AP"] = (FIRST + AW_COLS * 5, "Ev içi/avci/Pencere.tsx", 2)
+    G.TS["AD"] = (FIRST + AW_COLS * 5 + 2, "Ev içi/avci/Direk_basi.tsx", len(POST_CAPS))
     G.WIN_KEY = "AP"
     # avcı eşyaları (Avci_esyalari.png = paketin Interior_objects.png'si, oyunda zaten "AV"; 21 sütun). Karo dikdörtgenleri sayfadaki opak
     # piksel kümelerinden ölçüldü (paket eşyaları karo ızgarasına oturmuyor; komşu eşyadan parça girmesin)
@@ -309,15 +329,10 @@ def build_f():
     for y in range(FACE[0], F_BOTTOM + 1):
         for x in range(LW, RW + 1):
             m.set("zemin", x, y, floor(x, y))
-    # dış çerçeve: koyu boşluk (yan sütunlar + üst satır), direk başlarında kapak
-    for x in range(0, W):
-        m.set("Dış çerçeve", x, TOP, aw(1, 1))
-    for y in range(TOP + 1, H):
-        m.set("Dış çerçeve", 0, y, aw(1, 1))
-        m.set("Dış çerçeve", W - 1, y, aw(1, 1))
+    # dış koyu çerçeve YOK (2026-12-09); yalnız direk başlarının saydam zeminli kapakları (Direk_basi.png: 0 sol, 1 sağ)
     for x in (LW, VX):
-        m.set("Dış çerçeve", x, TOP, aw(19, 3))
-    m.set("Dış çerçeve", RW, TOP, aw(18, 3))
+        m.set("Dış çerçeve", x, TOP, G.TS["AD"][0])
+    m.set("Dış çerçeve", RW, TOP, G.TS["AD"][0] + 1)
     # ARKA DUVAR (iki üst odanın) + pencereler
     for x in range(LW + 1, RW):
         if x == VX:

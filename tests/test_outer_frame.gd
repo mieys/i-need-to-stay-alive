@@ -16,6 +16,12 @@ var _main: Node2D = null
 var _harita: Node2D = null
 
 
+
+## Zemin eski ana harita (harita_baked.tscn): oyunda yok ama genel çarpışma / yol kuralları onun üstünde sınanıyor.
+func _ready() -> void:
+	GameManager.selected_map = "ana"
+
+
 func _load_map() -> void:
 	_main = Node2D.new()
 	_main.name = "TestMain"

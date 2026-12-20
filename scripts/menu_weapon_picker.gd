@@ -1,6 +1,8 @@
 extends PanelContainer
 
 
+const MapProfilesShowcase := preload("res://scripts/map_profiles.gd")
+
 signal picked(key: String)
 
 const WeaponCatalog := preload("res://scripts/weapon_catalog.gd")
@@ -111,7 +113,7 @@ func _open_grid() -> void:
 	_popup.layer = 60
 	_popup.add_to_group(&"gamepad_modal")
 	_popup.process_mode = Node.PROCESS_MODE_ALWAYS
-	var host: Node = get_tree().current_scene if get_tree().current_scene else get_tree().root
+	var host: Node = get_tree().current_scene if get_tree().current_scene and not MapProfilesShowcase.showcase_on else get_tree().root
 	host.add_child(_popup)
 	var root := Control.new()
 	root.theme = MenuKit.theme()

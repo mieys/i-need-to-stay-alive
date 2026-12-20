@@ -5,10 +5,14 @@ const EnemyQueryScript := preload("res://scripts/enemy_world/enemy_query.gd")
 const MapProfilesScript := preload("res://scripts/map_profiles.gd")
 const SHADER := preload("res://scenes/bataklik_su_ayak.gdshader")
 const WaterFxScript := preload("res://scripts/water_fx.gd")
+const BataklikTehlike := preload("res://scripts/bataklik_tehlike.gd")
+const MUD_LAYER_PATH := "Harita/Yer/Zemin Toprak"
+const MUD_DEPTH_SPAN := 0.5
+const SWEEP_EVERY := 0.25
 const MASK_TEXEL := 2.0
 const FLYING_FAMILIES := {"hayalet": true, "yarasa": true, "ucansetan": true, "banshee": true, "rontgen": true, "underground": true,
 	"sandworm": true}
-const PET_NODES: Array[String] = ["Kirpi", "Slime"]
+const PET_NODES: Array[String] = ["Slime"]
 const MELEK_ASCEND_SCENE := "res://scenes/fx_melek_ascend.tscn"
 const DEPTH_PLAYER := 5.0
 const DEPTH_MIN := 1.0
@@ -36,6 +40,16 @@ var _overlays: Dictionary = {}
 var _frame: int = 0
 var _main: Node = null
 var _sea: bool = MapProfilesScript.creatures_from_sea()
+var _swamp: bool = MapProfilesScript.swamp_hazards()
+var _mud_tex: Texture2D = null
+var _mud: PackedByteArray = PackedByteArray()
+var _mud_edge: float = BataklikTehlike.WET_EDGE_DRY
+var _mud_mat: ShaderMaterial = null
+var _mud_sent := Vector2(-1.0, -1.0)
+var _atmosphere: Node = null
+var _sweep: Array = []
+var _sweep_i: int = 0
+var _sweep_left: float = 0.0
 
 
 class Overlay extends Node2D:
@@ -95,6 +109,79 @@ func _ready() -> void:
 	if _mask_img.is_compressed():
 		_mask_img.decompress()
 	_mask_size = Vector2(_mask_img.get_size())
+	_load_mud_mask()
+
+
+func _load_mud_mask() -> void:
+	var path: String = str(MapProfilesScript.current().get("camur_islanma", ""))
+	if path == "" or not ResourceLoader.exists(path):
+		return
+	_mud_tex = load(path) as Texture2D
+	var img: Image = _mud_tex.get_image() if _mud_tex != null else null
+	if img == null:
+		return
+	if img.is_compressed():
+		img.decompress()
+	if Vector2(img.get_size()) != _mask_size:
+		push_warning("WadeFx: çamur maskesi su maskesiyle aynı boyda değil (%s)" % path)
+		return
+	img.convert(Image.FORMAT_L8)
+	_mud = img.get_data()
+
+
+func set_mud_wet(wet: float, rain: float) -> void:
+	if _mud.is_empty():
+		return
+	_mud_edge = BataklikTehlike.wet_edge(wet)
+	var now := Vector2(snappedf(wet, 0.004), snappedf(rain, 0.02))
+	if now == _mud_sent:
+		return
+	if _mud_mat == null:
+		var scene: Node = get_tree().current_scene
+		var layer: CanvasItem = scene.get_node_or_null(MUD_LAYER_PATH) as CanvasItem if scene != null else null
+		if layer == null or not (layer.material is ShaderMaterial):
+			return
+		_mud_mat = layer.material
+		_mud_mat.set_shader_parameter("islak_maske", _mud_tex)
+		var su_cfg: Dictionary = MapProfilesScript.current().get("su_doku", {})
+		if su_cfg.has("renk"):
+			_mud_mat.set_shader_parameter("su_rengi", su_cfg["renk"])
+		var murk: Dictionary = su_cfg.get("bulanik", {})
+		if murk.has("bulanik_alfa"):
+			_mud_mat.set_shader_parameter("bulanik_alfa", murk["bulanik_alfa"])
+	_mud_sent = now
+	_mud_mat.set_shader_parameter("islak", now.x)
+	_mud_mat.set_shader_parameter("islak_yagmur", now.y)
+
+
+func _mud_water(tx: int, ty: int) -> float:
+	if _mud.is_empty() or _mud_edge >= 1.0:
+		return 0.0
+	var e: float = _mud[ty * int(_mask_size.x) + tx] / 255.0
+	return clampf((e - _mud_edge) / MUD_DEPTH_SPAN, 0.01, 1.0) if e >= _mud_edge else 0.0
+
+
+func _process_creature_slow(delta: float) -> void:
+	if NetworkManager.net_active(self) and not NetworkManager.is_host:
+		return
+	if _sweep_i >= _sweep.size():
+		_sweep_left -= delta
+		if _sweep_left > 0.0:
+			return
+		_sweep_left = SWEEP_EVERY
+		_sweep = EnemyQueryScript.candidates(get_tree(), Vector2.ZERO, INF).duplicate()
+		_sweep_i = 0
+	var n: int = mini(_sweep.size(), _sweep_i + maxi(8, ceili(_sweep.size() / 12.0)))
+	while _sweep_i < n:
+		var v: Variant = _sweep[_sweep_i]
+		_sweep_i += 1
+		if not is_instance_valid(v) or not (v as Node).has_method("set_wade_slow") or (v as Node).get("is_dead") == true:
+			continue
+		var e := v as Node2D
+		var wet: bool = water_at(_feet_of(e)) > 0.0
+		if wet and FLYING_FAMILIES.has(str(e.call("creature_family"))):
+			wet = false
+		e.call("set_wade_slow", wet)
 
 
 func water_at(world: Vector2) -> float:
@@ -105,7 +192,9 @@ func water_at(world: Vector2) -> float:
 	if tx < 0 or ty < 0 or tx >= int(_mask_size.x) or ty >= int(_mask_size.y):
 		return 0.0
 	var v: float = _mask_img.get_pixel(tx, ty).r
-	return 0.0 if v <= 0.002 else (v * 255.0 - 1.0) / 254.0 + 0.001
+	if v <= 0.002:
+		return _mud_water(tx, ty)
+	return (v * 255.0 - 1.0) / 254.0 + 0.001
 
 
 func _feet_of(n: Node2D) -> Vector2:
@@ -149,6 +238,12 @@ func _process(delta: float) -> void:
 		_main = get_tree().current_scene
 		if _main == null:
 			return
+	if _swamp:
+		if _atmosphere == null or not is_instance_valid(_atmosphere):
+			_atmosphere = get_tree().get_first_node_in_group("atmosphere")
+		if _atmosphere != null:
+			set_mud_wet(float(_atmosphere.get("mud_wet")), float(_atmosphere.get("rain_intensity")))
+		_process_creature_slow(delta)
 	var view: Rect2 = _view_rect().grow(VIEW_PAD)
 	var tree := get_tree()
 	var chars: Array = []
@@ -248,6 +343,8 @@ func _update(n: Node2D, view: Rect2, delta: float, creature: bool) -> void:
 	m.set_shader_parameter("ayak", feet)
 	m.set_shader_parameter("yari_genislik", ov.half)
 	m.set_shader_parameter("derinlik", depth)
+	if not _mud.is_empty():
+		m.set_shader_parameter("camur_esik", _mud_edge)
 	m.set_shader_parameter("halkalar", Vector4(ov.rings[0].x, ov.rings[0].y, ov.rings[1].x, ov.rings[1].y))
 	ov.set_wading(true)
 	if creature and _sea:
@@ -277,6 +374,8 @@ func _make_overlay(n: Node2D) -> Overlay:
 	m.set_shader_parameter("maske_boyut", _mask_size)
 	m.set_shader_parameter("maske_teksel", MASK_TEXEL)
 	m.set_shader_parameter("halka_maks", RING_GROW)
+	if not _mud.is_empty():
+		m.set_shader_parameter("camur_maske", _mud_tex)
 	var su_cfg: Dictionary = MapProfilesScript.current().get("su_doku", {})
 	if su_cfg.has("renk"):
 		m.set_shader_parameter("su_rengi", su_cfg["renk"])

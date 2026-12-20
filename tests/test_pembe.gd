@@ -148,7 +148,7 @@ func test_wall_sweeps_once_and_blocks() -> void:
 	await _phys(2)
 	player._pembe_try_wall()
 	var wall: Node = _walls()[0]
-	assert(is_equal_approx(float(wall.hp_max), 100.0 * PM.WALL_HP_RATIO), "duvar canı %%200 SG: %s" % wall.hp_max)
+	assert(is_equal_approx(float(wall.hp_max), 100.0 * PM.WALL_HP_RATIO), "duvar canı %%400 SG: %s" % wall.hp_max)
 	assert(bool(wall.authoritative) and bool(wall.block_authority), "tekli oyunda tek kopya iki rolü taşır")
 	await _phys(40)
 	assert(is_equal_approx(_lost(e), 100.0 * PM.WALL_DAMAGE_RATIO), "süpürme bir kez %%150 SG: %s" % _lost(e))
@@ -171,6 +171,7 @@ func test_wall_hold_charges_reach_and_mana() -> void:
 	assert(player.get_pembe_net_state()[3] == 1 and player.pembe_fx_state()[3] == true, "el parıltısı durumu öbür oyunculara gider")
 	player._process_pembe_charge(PM.WALL_CHARGE_TIME * 0.5)
 	var half: float = player._pembe_wall_reach
+	assert(player._hold_bar != null and player._hold_bar.visible and is_equal_approx(player._hold_bar._ratio, 0.5), "basılı tutma çubuğu yarı dolu")
 	assert(is_equal_approx(half, lerpf(PM.WALL_D1, PM.WALL_REACH_MAX, 0.5)), "yarı süre yarı menzil: %s" % half)
 	assert(is_equal_approx(float(player.pembe_wall_aim()[1]), half), "gösterge aynı menzili okur")
 	player._pembe_steer(Vector2.UP, 0.1)
@@ -178,6 +179,9 @@ func test_wall_hold_charges_reach_and_mana() -> void:
 	Input.action_release("skill2")
 	player._process_pembe_charge(0.016)
 	assert(not player._pembe_charging and _walls().size() == 1 and player.pembe_q_charges == 2, "bırakınca tek duvar, bir yük")
+	assert(player._hold_bar.visible and not player._hold_bar._holding, "bırakınca çubuk kısa süre solarak kalır")
+	player._hold_bar._process(player._hold_bar.LINGER + player._hold_bar.FADE_OUT + 0.05)
+	assert(not player._hold_bar.visible, "çubuk söner")
 	assert(is_equal_approx(player.item_shield_hp, 1000.0 - 60.0 * PM.wall_cost_mult(half)), "mana menzile göre: %s" % player.item_shield_hp)
 	var wall: Node2D = _walls()[0]
 	assert(is_equal_approx(float(wall.reach), half) and wall.global_position.is_equal_approx(player.to_global(PM.FEET_LOCAL) + Vector2.UP * half * PM.WORLD_TEXEL), "duvar gösterilen yere gider")
@@ -191,6 +195,7 @@ func test_wall_hold_charges_reach_and_mana() -> void:
 	player.is_stunned = true
 	player._process_pembe_charge(0.016)
 	assert(not player._pembe_charging and _walls().size() == 1 and player.pembe_q_charges == 2 and is_equal_approx(player.item_shield_hp, 90.0), "iptal bedelsiz")
+	assert(not player._hold_bar.visible, "iptalde çubuk hemen kapanır")
 	player.is_stunned = false
 	player.item_shield_hp = 10.0
 	player._pembe_begin_charge()
@@ -401,7 +406,7 @@ func test_r_invulnerable_steers_and_ticks_true_damage() -> void:
 	await _phys(2)
 	player._pembe_beam_tick()
 	var per: float = 100.0 * PM.R_DAMAGE_RATIO
-	assert(is_equal_approx(_lost(on_line), per) and is_equal_approx(_lost(near_line), per), "hat boyunca her hedef %%120 SG: %s %s" % [_lost(on_line), _lost(near_line)])
+	assert(is_equal_approx(_lost(on_line), per) and is_equal_approx(_lost(near_line), per), "hat boyunca her hedef %%220 SG: %s %s" % [_lost(on_line), _lost(near_line)])
 	assert(_lost(off_line) == 0.0 and _lost(behind) == 0.0, "hat dışı / arkası vurulmaz")
 	## tam süre: ilk tik 0,6 sn, sonra 0,5 sn'de bir, inişe kadar -> 15 tik
 	on_line.health = HP
@@ -451,7 +456,7 @@ func test_r_evolutions_push_focus_true_damage() -> void:
 
 
 func test_q_evolutions_thick_sharp_explode() -> void:
-	assert(is_equal_approx(PM.wall_hp(100.0, true), 300.0) and is_equal_approx(PM.wall_hp(100.0), 200.0), "Kalın Cam: %200 -> %300")
+	assert(is_equal_approx(PM.wall_hp(100.0, true), 600.0) and is_equal_approx(PM.wall_hp(100.0), 400.0), "Kalın Cam: %400 -> %600")
 	var player: Node = _make_player()
 	var e1: Node2D = _enemy(player.global_position + Vector2(200.0, 0.0))
 	await _phys(2)

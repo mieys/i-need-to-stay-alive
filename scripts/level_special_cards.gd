@@ -11,10 +11,10 @@ const MAX_INTERVAL_MULT := 3.0
 const CAT_TRADE := "Takas"
 
 const STATS := {
-	"damage": {"label": "Saldırı Gücü", "step": 1.0, "pct": false},
+	"damage": {"label": "Güç", "step": 1.0, "pct": false},
 	"max_health": {"label": "Azami Can", "step": 1.0, "pct": false},
 	"speed": {"label": "Hareket Hızı", "step": 0.005, "pct": true},
-	"fire_rate": {"label": "Saldırı Hızı", "step": 0.005, "pct": true},
+	"fire_rate": {"label": "Silah Hızı", "step": 0.005, "pct": true},
 	"lifesteal": {"label": "Can Çalma", "step": 0.005, "pct": true},
 	"shield": {"label": "Mana Kalkanı", "step": 0.005, "pct": true},
 	"crit_chance": {"label": "Kritik Oran", "step": 0.005, "pct": true},
@@ -30,7 +30,7 @@ const DEFS := {
 	"trade_boots": {"title": "Rüzgâr Ayakları", "kind": "trade", "icon": "speed", "gain": ["speed", 0.07], "cost": ["max_health", 11.0]},
 	"trade_trigger": {"title": "Çılgın Tetik", "kind": "trade", "icon": "fire_rate", "gain": ["fire_rate", 0.07], "cost": ["shield", 0.06]},
 	"trade_blood": {"title": "Kan Anlaşması", "kind": "trade", "icon": "lifesteal", "gain": ["lifesteal", 0.03], "table_k": 1.5, "cost": ["speed", 0.04]},
-	"trade_aegis": {"title": "Dev Kalkan", "kind": "trade", "icon": "shield_amount", "gain": ["shield", 0.09], "cost": ["speed", 0.06]},
+	"trade_aegis": {"title": "Dev Kalkan", "kind": "trade", "icon": "shield_amount", "gain": ["shield", 0.06], "cost": ["speed", 0.06]},
 	"trade_adrenaline": {"title": "Adrenalin", "kind": "trade", "icon": "fire_rate", "gain": ["fire_rate", 0.07], "cost": ["max_health", 15.0]},
 	"trade_sight": {"title": "Sabit Nişan", "kind": "trade", "icon": "crit_chance", "gain": ["crit_chance", 0.06], "cost": ["speed", 0.04]},
 	"trade_executioner": {"title": "Cellat", "kind": "trade", "icon": "crit_damage", "gain": ["crit_damage", 0.10], "cost": ["shield", 0.06]},

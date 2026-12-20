@@ -152,7 +152,7 @@ func test_the_tier_5_boss_spawns_with_the_slot_stats_and_does_not_end_the_run() 
 	sp._check_boss_tiers()
 	var bosses: Array = _boss_nodes()
 	assert(bosses.size() == 1 and str(bosses[0].get_meta("creature_id", "")) == "minotaur1", "Kademe 5'te Minotaur")
-	var m: float = SpawnerScript.BOSS_SOLO_HEALTH_MULT ## madde 934: kalabalıksız kademe bossu
+	var m: float = SpawnerScript.BOSS_SOLO_HEALTH_MULT * SpawnerScript.BOSS_DEFENSE_CUT_2026_12_13 ## madde 934: kalabalıksız kademe bossu
 	assert(is_equal_approx(float(bosses[0].max_health), 50000.0 * m) and is_equal_approx(float(bosses[0].item_shield_max), 60000.0 * m), "yuva statları x solo (tek oyuncu)")
 	assert(is_equal_approx(float(bosses[0].get_meta("boss_damage_mult", 0.0)), 14.0 / 9.6 * SpawnerScript.BOSS_SOLO_DAMAGE_MULT), "hasar çarpanı metası x solo (özel saldırı betikleri okur)")
 	assert(not sp._final_spawned and sp._final_bosses.is_empty(), "K5 bossu SON boss değil")
@@ -162,6 +162,8 @@ func test_the_tier_5_boss_spawns_with_the_slot_stats_and_does_not_end_the_run() 
 
 
 func test_killing_the_tier_10_boss_is_the_victory_and_the_clock_waits_for_it() -> void:
+	var keep_map: String = GameManager.selected_map
+	GameManager.selected_map = "ana"
 	var sp: Node = _spawner()
 	GameManager.game_time = 980.0 ## K10 tetik zamanı (9 x 100 + %75) = 975
 	sp._boss_tiers_spawned[5] = true ## zaman atlandığı için K5 bossu da tetik zamanını geçmiş sayılır: onu doğurma
@@ -174,7 +176,7 @@ func test_killing_the_tier_10_boss_is_the_victory_and_the_clock_waits_for_it() -
 	assert(ids == ["kardes_buyu1", "kardes_kilic1", "kardes_ok1"], "Kademe 10'da Üç Kardeş: %s" % str(ids))
 	assert(sp._final_spawned and sp._final_bosses.size() == 3, "son boss kaydı = üç kardeş (zafer üçünün ölümüne bakar)")
 	for b: Node in bosses:
-		assert(is_equal_approx(float(b.max_health), 105000.0 * SpawnerScript.BOSS_SOLO_HEALTH_MULT) and is_equal_approx(float(b.item_shield_max), 135000.0 * SpawnerScript.BOSS_SOLO_HEALTH_MULT), "kardeş başına can/kalkan (madde 868) x solo (madde 934)")
+		assert(is_equal_approx(float(b.max_health), 105000.0 * SpawnerScript.BOSS_SOLO_HEALTH_MULT * SpawnerScript.BOSS_DEFENSE_CUT_2026_12_13) and is_equal_approx(float(b.item_shield_max), 135000.0 * SpawnerScript.BOSS_SOLO_HEALTH_MULT * SpawnerScript.BOSS_DEFENSE_CUT_2026_12_13), "kardeş başına can/kalkan (madde 868) x solo (madde 934)")
 		assert(not b.boss_rage_on, "Üç Kardeş genel boss öfkesini almaz (kendi öfkesi var)")
 	## Biri ya da ikisi ölünce zafer yok, üçü ölünce var (aşağıda)
 	bosses[0].is_dead = true
@@ -198,6 +200,7 @@ func test_killing_the_tier_10_boss_is_the_victory_and_the_clock_waits_for_it() -
 	assert(sp.get_run_phase() == 1 and sp.get_endless_layer() == 0, "sonsuza yalnız host kararıyla girilir")
 	assert(sp.begin_endless() and sp.get_run_phase() == 2 and sp.get_endless_layer() == 1, "Sonsuza Devam Et -> sonsuz mod Kat 1")
 	_cleanup()
+	GameManager.selected_map = keep_map
 
 
 func test_the_last_boss_is_remembered_after_a_host_migration_only_when_alive() -> void:
@@ -215,6 +218,8 @@ func test_the_last_boss_is_remembered_after_a_host_migration_only_when_alive() -
 
 
 func test_the_endless_boss_wave_is_built_from_the_maps_own_two_bosses() -> void:
+	var keep_map: String = GameManager.selected_map
+	GameManager.selected_map = "ana"
 	var sp: Node = _spawner()
 	assert(sp._endless_wave_pool() == ["minotaur1", "kardes_kilic1", "kardes_ok1", "kardes_buyu1"], "ana haritanın bossları: %s" % str(sp._endless_wave_pool()))
 	sp._run_phase = 2 ## ENDLESS
@@ -228,6 +233,7 @@ func test_the_endless_boss_wave_is_built_from_the_maps_own_two_bosses() -> void:
 	ids.sort()
 	assert(ids == ["kardes_buyu1", "kardes_kilic1", "kardes_ok1", "minotaur1"], "dalga haritanın bossları (Üç Kardeş bütün), fazlası yok: %s" % str(ids))
 	_cleanup()
+	GameManager.selected_map = keep_map
 
 
 # ------------------------------------------------------------------ elit

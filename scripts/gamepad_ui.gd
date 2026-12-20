@@ -33,6 +33,7 @@ func _ready() -> void:
 	var sb := StyleBoxFlat.new()
 	sb.draw_center = false
 	sb.set_border_width_all(4)
+	preload("res://scripts/thin_frames.gd").flat(sb)
 	sb.border_color = RING_COLOR
 	sb.set_corner_radius_all(6)
 	_ring.add_theme_stylebox_override("panel", sb)

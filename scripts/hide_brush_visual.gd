@@ -31,6 +31,8 @@ var _bend_tex: ImageTexture
 var _state: Dictionary = {}
 var _prev_feet: Dictionary = {}
 var _clock: float = 0.0
+## depth_occluders bu betiği preload ettiği için döngüsel preload yerine çalışma anında yüklenir (görünen ayak: feet_of).
+var _depth_script: GDScript = load("res://scripts/depth_occluders.gd")
 
 
 static func analyze(l: TileMapLayer) -> Dictionary:
@@ -206,7 +208,7 @@ func _process(delta: float) -> void:
 			if not (n is Node2D) or not is_instance_valid(n) or n.get("is_dead") == true or not (n as Node2D).is_visible_in_tree():
 				continue
 			count += 1
-			var feet: Vector2 = (n as Node2D).global_position + Vector2(0.0, HideBrushScript.FEET_OFFSET)
+			var feet: Vector2 = _depth_script.call("feet_of", n)
 			var id: int = n.get_instance_id()
 			seen[id] = true
 			var vel: Vector2 = (feet - Vector2(_prev_feet.get(id, feet))) / maxf(delta, 0.001)

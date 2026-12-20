@@ -42,7 +42,7 @@ func hit_extra(t: Node, _dmg: float, _is_primary: bool, proj: Node2D) -> void:
 
 func on_boomerang_bounce(proj: Node2D, _from_body: Node, to_body: Node) -> void:
 	bounces += 1
-	if NetworkManager.is_multiplayer_active and is_instance_valid(proj) and to_body is Node2D:
+	if NetworkManager.net_active(self) and is_instance_valid(proj) and to_body is Node2D:
 		NetworkManager.broadcast_enchant_area.rpc("chakram_leg", proj.global_position,
 			{"pid": int(proj.get("net_pid")), "to": (to_body as Node2D).global_position})
 
@@ -57,7 +57,7 @@ func on_boomerang_apex(proj: Node2D) -> void:
 	_mills.append({"pos": at, "t": 0.0, "tick": 0.0})
 	var data: Dictionary = {"dur": f("mill_dur"), "peer": LimboScript.local_peer()}
 	ChakramMillScript.spawn(get_tree(), at, data)
-	if NetworkManager.is_multiplayer_active:
+	if NetworkManager.net_active(self):
 		var net: Dictionary = data.duplicate()
 		net["peer"] = my_peer()
 		NetworkManager.broadcast_enchant_area.rpc("chakram_mill", at, net)

@@ -9,7 +9,7 @@ const ASCENT := 24
 const GAP := 1
 const SPACE_ADV := 7
 const SIZE := 60
-const CHARS := "ABCDEFGHIJKLMNOPQRSTUVWXYZ1234567890abcdefghijklmnopqrstuvwxyz:ıÇŞçşĞğÖÜöüİ-.,!?'()/"
+const CHARS := "ABCDEFGHIJKLMNOPQRSTUVWXYZ1234567890abcdefghijklmnopqrstuvwxyz:ıÇŞçşĞğÖÜöüİ-.,!?'()/·"
 const DIR := "res://assets/fonts/wood/"
 
 static var _cache := {}
@@ -68,12 +68,22 @@ static func apply_label(l: Label, variant: String = "cream", fs: int = SIZE) -> 
 	l.add_theme_constant_override("outline_size", 0)
 
 
-static func apply_button(b: Button, variant: String = "cream", fs: int = SIZE) -> void:
+static func fit_size(text: String, max_w: float) -> int:
+	var w: float = font().get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, SIZE).x
+	return SIZE if w <= max_w else CH
+
+
+static func tint_button(b: Button, variant: String = "cream", fs: int = SIZE) -> void:
 	b.add_theme_font_override("font", font(variant))
 	b.add_theme_font_size_override("font_size", fs)
 	for fc: String in ["font_color", "font_hover_color", "font_pressed_color", "font_focus_color", "font_hover_pressed_color"]:
 		b.add_theme_color_override(fc, Color.WHITE)
 	b.add_theme_color_override("font_disabled_color", Color(1, 1, 1, 0.5))
 	b.add_theme_constant_override("outline_size", 0)
+	b.add_theme_stylebox_override("focus", StyleBoxEmpty.new())
+
+
+static func apply_button(b: Button, variant: String = "cream", fs: int = SIZE) -> void:
+	tint_button(b, variant, fs)
 	b.button_down.connect(func() -> void: b.add_theme_font_override("font", font(variant + "_pressed")))
 	b.button_up.connect(func() -> void: b.add_theme_font_override("font", font(variant)))

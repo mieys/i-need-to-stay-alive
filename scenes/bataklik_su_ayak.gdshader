@@ -12,6 +12,8 @@ float bs_hash12(vec2 p) {
 }
 
 uniform sampler2D maske : filter_nearest, repeat_disable;
+uniform sampler2D camur_maske : filter_linear, repeat_disable, hint_default_black;
+uniform float camur_esik = 2.0;
 uniform vec2 maske_boyut = vec2(1.0, 1.0);
 uniform float maske_teksel = 2.0;
 uniform vec2 ayak = vec2(0.0);
@@ -45,7 +47,7 @@ void fragment() {
 	vec4 modu = COLOR;
 	vec2 px = floor(world_pos);
 	float m = texture(maske, (px + 0.5) / (maske_teksel * maske_boyut)).r;
-	if (m <= 0.0) {
+	if (m <= 0.0 && (camur_esik > 1.04 || texture(camur_maske, (px + 0.5) / (maske_teksel * maske_boyut)).r < camur_esik)) {
 		discard;
 	}
 	vec3 su = bulanik ? su_bulanik(su_rengi.rgb, px, TIME) : su_rengi.rgb;

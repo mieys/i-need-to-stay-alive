@@ -18,7 +18,10 @@ const PALETTES := {
 	"spear": [Color8(46, 30, 22), Color8(126, 84, 48), Color8(168, 118, 70), Color8(150, 158, 170), Color8(226, 232, 240)],
 	"spit": [Color8(20, 46, 24), Color8(70, 150, 52), Color8(126, 206, 76), Color8(196, 246, 140), Color8(196, 246, 140)],
 	"crystal": [Color8(42, 20, 66), Color8(122, 70, 196), Color8(176, 120, 236), Color8(232, 200, 255), Color8(255, 246, 255)],
+	"spore": [Color8(34, 40, 18), Color8(84, 112, 34), Color8(134, 172, 52), Color8(198, 230, 108), Color8(246, 255, 196)],
 }
+const TRAIL_EVERY := 0.035
+const TRAIL_LIFE := 0.38
 const SHAPES := {
 	"spear": [
 		"..............33..",
@@ -40,6 +43,15 @@ const SHAPES := {
 		".11223332.",
 		"...1222...",
 	],
+	"spore": [
+		"..2332..",
+		".234432.",
+		"23444322",
+		"23443221",
+		"22332211",
+		".222111.",
+		"..1111..",
+	],
 }
 
 static var _tex: Dictionary = {}
@@ -58,6 +70,8 @@ var _life: float = 0.0
 var _poof: float = -1.0
 var _walled: bool = false
 var _sprite: Sprite2D = null
+var _trail: Array = []
+var _trail_acc: float = 0.0
 
 
 static func build_image(style: String) -> Image:
@@ -106,17 +120,36 @@ func _ready() -> void:
 	_sprite.scale = Vector2.ONE * TEXEL * _art_scale()
 	add_child(_sprite)
 	rotation = _dir.angle()
+	if _style == "spore":
+		_sprite.rotation = -rotation
+
+
+func _tick_trail(delta: float, emit: bool) -> void:
+	if _style != "spore":
+		return
+	for i in range(_trail.size() - 1, -1, -1):
+		_trail[i]["t"] = float(_trail[i]["t"]) + delta
+		if float(_trail[i]["t"]) >= TRAIL_LIFE:
+			_trail.remove_at(i)
+	if emit:
+		_trail_acc += delta
+		while _trail_acc >= TRAIL_EVERY:
+			_trail_acc -= TRAIL_EVERY
+			_trail.append({"p": global_position + Vector2(randf_range(-2.5, 2.5), randf_range(-2.5, 2.5)), "t": 0.0})
+	queue_redraw()
 
 
 func _physics_process(delta: float) -> void:
 	if _poof >= 0.0:
 		_poof += delta
-		if _poof >= POOF_TIME:
+		_tick_trail(delta, false)
+		if _poof >= POOF_TIME and _trail.is_empty():
 			queue_free()
 		else:
 			queue_redraw()
 		return
 	_life += delta
+	_tick_trail(delta, true)
 	if _life >= LIFETIME or not ProjectileRangeScript.within(self):
 		_land()
 		return
@@ -130,8 +163,8 @@ func _physics_process(delta: float) -> void:
 		_walled = true
 		_break()
 		return
-	if _style == "spit" and _sprite:
-		var k: float = 1.0 + 0.12 * sin(_life * 22.0)
+	if (_style == "spit" or _style == "spore") and _sprite:
+		var k: float = 1.0 + 0.12 * sin(_life * (22.0 if _style == "spit" else 15.0))
 		_sprite.scale = Vector2(TEXEL * k, TEXEL / k) * _art_scale()
 	if _max_dist > 0.0 and _travelled >= _max_dist:
 		_land()
@@ -140,6 +173,9 @@ func _physics_process(delta: float) -> void:
 		_break()
 		return
 	if GameManager.merchant_zone_active and global_position.distance_to(GameManager.merchant_zone_pos) <= GameManager.MERCHANT_ZONE_RADIUS:
+		_break()
+		return
+	if HouseSiege.absorb_shot(global_position, damage, authoritative):
 		_break()
 		return
 	for p in AbilitiesScript.shot_targets(get_tree()):
@@ -194,9 +230,18 @@ func _break() -> void:
 
 
 func _draw() -> void:
+	if _style == "spore":
+		var pal_s: Array = PALETTES["spore"]
+		for q: Dictionary in _trail:
+			var u: float = float(q["t"]) / TRAIL_LIFE
+			var lp: Vector2 = to_local(Vector2(q["p"]) + Vector2(0.0, -6.0 * u))
+			var c: Color = pal_s[3] if u < 0.35 else pal_s[2]
+			draw_rect(Rect2(lp - Vector2(TEXEL, TEXEL) * 0.5, Vector2(TEXEL, TEXEL)), Color(c, 0.85 * (1.0 - u)))
 	if _poof < 0.0:
 		return
 	var t: float = clampf(_poof / POOF_TIME, 0.0, 1.0)
+	if t >= 1.0:
+		return
 	var pal: Array = PALETTES.get(_style, PALETTES["spear"])
 	var col := Color(pal[3], 1.0 - t)
 	var px: float = TEXEL * 2.0

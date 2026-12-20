@@ -102,7 +102,7 @@ func test_sheets_scene_and_tables() -> void:
 func test_boss_has_the_documented_stats_and_is_three_times_bigger() -> void:
 	var sp: Node = _spawner()
 	var b: Node = _boss(sp, Vector2(500, 500))
-	assert(b.max_health == 200000.0 and b.item_shield_max == 280000.0, "can/kalkan: %.0f / %.0f" % [b.max_health, b.item_shield_max])
+	assert(b.max_health == 200000.0 * SpawnerScript.BOSS_DEFENSE_CUT_2026_12_13 and b.item_shield_max == 280000.0 * SpawnerScript.BOSS_DEFENSE_CUT_2026_12_13, "can/kalkan: %.0f / %.0f" % [b.max_health, b.item_shield_max])
 	assert(is_equal_approx(b.shield_protection, 0.85) and is_equal_approx(b.contact_damage, 120.0 * SpawnerScript.CREATURE_DAMAGE_CUT), "soğurma %85 ve normal saldırı 120 x0,8 (2026-10-11)")
 	assert(absf(b.frame_sprite.scale.x - 1.6 * EntityScale.SIZE * EntityScale.BOSS_EXTRA * 3.0) < 0.001, "3x boyut: %.4f" % b.frame_sprite.scale.x)
 	b.play_special_anim("slam", 0.95)

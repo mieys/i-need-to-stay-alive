@@ -10,6 +10,12 @@ const HideBrushScript := preload("res://scripts/hide_brush.gd")
 var _spawned: Array = []
 
 
+
+## Zemin eski ana harita (harita_baked.tscn): oyunda yok ama genel çarpışma / yol kuralları onun üstünde sınanıyor.
+func _ready() -> void:
+	GameManager.selected_map = "ana"
+
+
 func _track(n: Node) -> Node:
 	_spawned.append(n)
 	return n

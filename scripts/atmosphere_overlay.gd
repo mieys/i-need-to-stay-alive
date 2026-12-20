@@ -32,6 +32,7 @@ var _drawer: LightMapDrawer = null
 var _light_gain: float = 0.0
 var _player_light_k: float = 1.0
 var _active: bool = false
+var _has_tone: bool = false
 
 
 class LightMapDrawer extends Node2D:
@@ -87,6 +88,15 @@ func _ready() -> void:
 	_rect.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 
 
+func set_tone(colors: Array) -> void:
+	_has_tone = colors.size() == 2 and OS.get_environment("HAVA_TONU") != "0"
+	if not _has_tone:
+		return
+	var u: Dictionary = AtmosphereMathRef.tone_uniforms(colors[0], colors[1])
+	for k: String in u:
+		_material.set_shader_parameter(k, u[k])
+
+
 static func _make_light_texture() -> ImageTexture:
 	var img := Image.create(LIGHT_TEX_SIZE, LIGHT_TEX_SIZE, false, Image.FORMAT_RGBA8)
 	var half: float = LIGHT_TEX_SIZE * 0.5
@@ -113,7 +123,10 @@ func apply(grade: Dictionary, suppressed: bool) -> void:
 	if _material == null:
 		return
 	var identity: bool = AtmosphereMathRef.is_identity(grade)
-	_active = not suppressed and not identity
+	var tone: float = float(grade.get("tone", 0.0)) if _has_tone else 0.0
+	if tone < 0.004:
+		tone = 0.0
+	_active = not suppressed and (not identity or tone > 0.0)
 	_rect.visible = _active
 	_copy.visible = _active
 	if not _active:
@@ -124,6 +137,7 @@ func apply(grade: Dictionary, suppressed: bool) -> void:
 	_player_light_k = float(grade.get("player_light_k", 1.0))
 	var a: Color = grade["ambient"]
 	var l: Color = grade["lift"]
+	_material.set_shader_parameter("tone_k", tone)
 	_material.set_shader_parameter("ambient", Vector3(a.r, a.g, a.b))
 	_material.set_shader_parameter("saturation", float(grade["saturation"]))
 	_material.set_shader_parameter("lift", Vector3(l.r, l.g, l.b))

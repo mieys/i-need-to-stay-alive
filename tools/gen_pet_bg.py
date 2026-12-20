@@ -98,6 +98,96 @@ def hayalet():  # beyaz hayalet -> gece mavisi + yerde sis bandi + uzakta sicak 
     return im
 
 
+def uzayli():  # parlak yesil uzayli -> karsit gul-leylak uzay alacakaranligi + halkali gezegen + kraterli zemin
+    im = G.bands(["#6a4a72", "#7a5680", "#8c6490", "#5a3e60"], [3, 3, 3, 2])
+    G.disc(im, 20, 7, 3.6, "#e8b89a")
+    G.px(im, [(19, 6), (21, 8), (18, 8)], "#d29e86")
+    for k in range(-6, 7):
+        G.px(im, [(20 + k, 7 + k // 3)], "#f4dcc0")
+    for (x, y) in [(5, 4), (11, 9), (25, 15)]:
+        G.px(im, [(x, y)], "#f6e8f0")
+    G.rect(im, 0, 23, N, 5, "#4a3250")
+    for (x, w) in [(4, 3), (15, 4), (23, 2)]:
+        G.rect(im, x, 25, w, 1, "#3a2640")
+    return im
+
+
+def araknea():  # sari govde + siyah bacaklar -> acik serin magara mavisi + sol ust kosede soluk orumcek agi
+    im = G.bands(["#a4b8c8", "#94aabc", "#8298ae", "#6e849c"], [3, 3, 3, 2])
+    web = "#d8e2ea"
+    for k in range(0, 11):
+        G.px(im, [(k, 0), (0, k), (k, k)], web)
+    for k in range(0, 7):
+        G.px(im, [(k, k // 2 + 0), (k // 2, k)], web)
+    for r in (4, 7, 10):
+        for k in range(0, r + 1):
+            G.px(im, [(k, r - k)], web)
+    G.rect(im, 0, 24, N, 4, "#5e7288")
+    return im
+
+
+def cin():  # kahve ten, beyaz sac, mavi kuyruk -> sicak col alacakaranligi + kum tepesi siluetleri + hilal
+    im = G.bands(["#e6b088", "#d89a7c", "#c4846e", "#a86c62"], [3, 3, 3, 2])
+    G.disc(im, 7, 6, 3.2, "#f6e6c4")
+    G.disc(im, 8, 5, 2.8, "#e6b088")
+    h = [5, 5, 6, 6, 7, 7, 7, 7, 6, 6, 5, 5, 5, 6, 6, 7, 8, 8, 9, 9, 9, 9, 8, 8, 7, 7, 6, 6]
+    G.silhouette(im, h, "#8a5650")
+    G.silhouette(im, [max(0, v - 3) for v in h[::-1]], "#744444")
+    return im
+
+
+def paskalya():  # bej-kahve tavsan -> acik nane bahar gogu + cimen + boyali yumurtalar
+    im = G.bands(["#d4ecd8", "#c0e2c6", "#aad4b0", "#7eb478"], [3, 3, 3, 2])
+    for (x, c, s) in [(4, "#e89ab8", "#fff2f6"), (11, "#8ab8e6", "#f2f8ff"), (21, "#f0d070", "#fff8e0")]:
+        G.rect(im, x, 21, 3, 4, c)
+        G.rect(im, x + 1, 20, 1, 1, c)
+        G.px(im, [(x, 22), (x + 1, 22), (x + 2, 22)], s)
+    for x in range(0, N, 3):
+        G.px(im, [(x, 23), (x + 1, 22)], "#5e9a58")
+    return im
+
+
+def balon():  # turuncu-sari balon -> berrak gok mavisi + iki kucuk piksel bulut
+    im = G.bands(["#8ec6e8", "#9ccfec", "#acd8f0", "#bee2f4"], [3, 3, 3, 2])
+    for (x, y, w) in [(2, 6, 7), (18, 16, 8)]:
+        G.rect(im, x, y, w, 2, "#f2f8fc")
+        G.rect(im, x + 2, y - 1, w - 4, 1, "#f2f8fc")
+        G.rect(im, x + 1, y + 2, w - 2, 1, "#d8ecf6")
+    return im
+
+
+def damla():  # parlak mavi damla -> karsit sicak kehribar yagmur sonrasi + alttan yaprak sapciklari
+    im = G.bands(["#f0d29c", "#e6bc82", "#d6a46c", "#c08c5c"], [3, 3, 3, 2])
+    for (x, h) in [(2, 6), (6, 4), (21, 7), (25, 5)]:
+        G.rect(im, x, N - h, 1, h, "#6e8a3e")
+        G.px(im, [(x + 1, N - h), (x + 2, N - h + 1), (x - 1, N - h + 2)], "#86a24a")
+    G.rect(im, 0, 26, N, 2, "#8a7040")
+    return im
+
+
+def ayi():  # kahverengi ayi -> serin arduvaz-camgobegi aksam + koyu cam ormani siluetleri + soluk yildizlar
+    im = G.bands(["#7c9ea4", "#6c8e96", "#5c7e88", "#4c6e78"], [3, 3, 3, 2])
+    for (x, y) in [(6, 3), (14, 6), (23, 2)]:
+        G.px(im, [(x, y)], "#e2ecea")
+    for (cx, base, top) in [(3, 28, 12), (10, 28, 15), (19, 28, 11), (25, 28, 14)]:
+        for y in range(top, base):
+            w = (y - top) // 3 + 1
+            G.rect(im, cx - w, y, 2 * w + 1, 1, "#2c4a42")
+    G.rect(im, 0, 26, N, 2, "#233c36")
+    return im
+
+
+def dovuscu():  # beyaz kedi + kirmizi bant -> karsit koyu bambu korusu yesili + acik bambu saplari ve yapraklari
+    im = G.bands(["#4e7250", "#466846", "#3e5e3e", "#344e34"], [3, 3, 3, 2])
+    for (x, h0) in [(3, 0), (9, 2), (20, 0), (25, 1)]:
+        G.rect(im, x, h0, 2, N - h0, "#7ea064")
+        for y in range(h0 + 5, N, 7):
+            G.rect(im, x, y, 2, 1, "#5e8048")
+    for (x, y, d) in [(5, 6, 1), (11, 13, 1), (19, 9, -1), (24, 17, -1)]:
+        G.px(im, [(x, y), (x + d, y + 1), (x + 2 * d, y + 1), (x + 3 * d, y + 2)], "#8eb06a")
+    return im
+
+
 PETS = [
     ("kopek", kopek, "Akşam camgöbeği + tepe + ay"),
     ("papagan", papagan, "Tropik yeşil + palmiye yaprakları"),
@@ -106,6 +196,14 @@ PETS = [
     ("kirpi", kirpi, "Gri-mavi gök + yosun + dökülmüş yapraklar"),
     ("slime", slime, "Mor büyü gecesi + altın yıldızlar + iksir"),
     ("hayalet", hayalet, "Gece mavisi + sis + ışıklı perili pencere"),
+    ("uzayli", uzayli, "Gül-leylak uzay + halkalı gezegen + krater"),
+    ("araknea", araknea, "Açık mağara mavisi + köşede örümcek ağı"),
+    ("cin", cin, "Sıcak çöl alacakaranlığı + kum tepeleri + hilal"),
+    ("paskalya", paskalya, "Nane bahar + çimen + boyalı yumurtalar"),
+    ("balon", balon, "Berrak gök mavisi + iki küçük bulut"),
+    ("damla", damla, "Kehribar yağmur sonrası + yaprak sapları"),
+    ("ayi", ayi, "Arduvaz akşamı + çam ormanı + yıldızlar"),
+    ("dovuscu", dovuscu, "Koyu bambu korusu"),
 ]
 
 

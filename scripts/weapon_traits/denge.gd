@@ -27,6 +27,7 @@ func look_extra(proj: Node2D, d: Dictionary) -> Dictionary:
 
 
 func on_yinyang_hit(body: Node) -> void:
+	combo_touch(body, ap() * f("yin_ap", 0.4))
 	if f("km_pct") > 0.0:
 		el(body, "weaken", {"pct": f("km_pct"), "dur": f("km_dur", 2.0)})
 	_hits += 1

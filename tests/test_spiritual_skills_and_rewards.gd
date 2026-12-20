@@ -171,13 +171,8 @@ func test_adc_gives_attack_speed_shield_pen_and_lifesteal_then_removes_them() ->
 	if "fire_rate_mult" in weapon:
 		assert(float(weapon.get("fire_rate_mult")) < base_fire_rate, "saldırı hızı artmalı (çarpan düşmeli)")
 	player.health = 10.0
-	var got_heal: bool = false
-	for i in range(400):
-		player.on_damage_dealt(10.0, false)
-		if player.health > 10.0:
-			got_heal = true
-			break
-	assert(got_heal, "%%1 can emme ile 400 isabette en az bir kez can gelmeli")
+	player.on_damage_dealt(100.0, false)
+	assert(absf(player.health - 12.0) < 0.05, "%2 can emme: 100 hasarın %2'si = 2 can")
 	player._process_spirit(10.1)
 	assert(is_zero_approx(player.spirit_ap_percent) and is_zero_approx(player.spirit_lifesteal) and is_zero_approx(player.spirit_attack_speed), "10sn sonra sökülmeli")
 	assert(player.spirit_state == "cooldown" and absf(player.spirit_timer - 75.0) < 0.3, "75sn bekleme")
@@ -197,7 +192,7 @@ func test_savas_sevki_threshold_grows_by_five_per_conversion() -> void:
 		player._savas_sevki_on_kill(false)
 	assert(is_equal_approx(player.damage_bonus, ap0) and player._savas_sevki_stacks == 49, "49 öldürme: henüz dönüşmez")
 	player._savas_sevki_on_kill(false)
-	assert(is_equal_approx(player.damage_bonus, ap0 + 1.0) and player._savas_sevki_stacks == 0 and player._savas_sevki_conversions == 1, "50 yük -> +1 saldırı gücü")
+	assert(is_equal_approx(player.damage_bonus, ap0 + 1.0) and player._savas_sevki_stacks == 0 and player._savas_sevki_conversions == 1, "50 yük -> +1 güç")
 	for i in range(54):
 		player._savas_sevki_on_kill(false)
 	assert(is_equal_approx(player.damage_bonus, ap0 + 1.0) and player._savas_sevki_stacks == 54, "sonraki eşik 55: 54 yük dönüşmez")
@@ -552,11 +547,11 @@ func test_oakley_vine_uses_pixel_visual_and_bee_ring_spawns_bees() -> void:
 	vine.mark_as_network_visual()
 	add_child(vine)
 	_spawned.append(vine)
-	## 2026-09-25 yeniden tasarım: yerde sürünen sarmaşık - 16 yön için ayrı çizilmiş baş/gövde sayfaları (Line2D yok).
-	assert(vine._visual != null and vine._visual._head is AnimatedSprite2D, "sprite sayfalı pixel sarmaşık başı")
-	vine.update_network_vine_state(vine.global_position, vine.global_position + Vector2(90, 0), true)
-	vine._process(0.1)
-	assert(vine._visual.points.size() == 2, "hedef verilince uzantı noktaları set edilmeli")
+	assert(vine._visual != null and vine._visual.TEXEL < 1.0, "sarmaşık Oakley'nin piksel boyunda çizilir")
+	vine.update_network_vine_state(vine.global_position + Vector2(90, 0))
+	for i in 10:
+		vine._process(0.05)
+	assert(vine.global_position.x > 20.0 and vine._visual.size() > 10, "kukla gelen konuma doğru uzar")
 	## Arı Sürüsü 2026-09-25 ikinci tasarım: Oakley'nin çocuğu olan koruyucu sürü (fx_oakley_bee_guard.gd) - kuklada da
 	## (yerel oyuncu olmayan ebeveyn) aynı sahne kurulur ama hedef/hasar mantığı çalışmaz.
 	var host := Node2D.new()

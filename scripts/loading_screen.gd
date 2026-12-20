@@ -523,6 +523,7 @@ func _proceed() -> void:
 	_proceeded = true
 	var packed: PackedScene = load(main_scene_path) as PackedScene
 	status_label.text = "OYUN BAŞLIYOR"
+	get_tree().call_group("menu_music", "release_map_music")
 	await _arrive()
 	if not is_inside_tree() or _disconnected:
 		return

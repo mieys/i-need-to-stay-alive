@@ -7,8 +7,9 @@ const EnemyQueryScript := preload("res://scripts/enemy_world/enemy_query.gd")
 const TEXEL := 1.212
 const BEE_FRAMES := preload("res://assets/fx/oakley/bee_tiny_frames.tres")
 const BURST_FRAMES := preload("res://assets/fx/oakley/bee_swarm_burst_frames.tres")
-const BUZZ_PATH := "res://assets/audio/oakley/oakley_bees.wav"
+const BUZZ_PATH := "res://assets/audio/oakley/oakley_q.mp3"
 const BUZZ_GAP := 0.8
+const BUZZ_DB := -8.0
 const VisionFogScript: GDScript = preload("res://scripts/vision_fog.gd")
 
 const DURATION := 10.0
@@ -100,7 +101,7 @@ func _ready() -> void:
 	if stream != null:
 		_sfx = AudioStreamPlayer2D.new()
 		_sfx.stream = stream
-		_sfx.volume_db = -11.0
+		_sfx.volume_db = BUZZ_DB
 		_sfx.max_distance = 900.0
 		add_child(_sfx)
 		_sfx.finished.connect(func() -> void:
@@ -124,8 +125,6 @@ func _process(delta: float) -> void:
 	var host_down: bool = _host == null or not is_instance_valid(_host) or _host.get("is_dead") == true
 	if _leave_t < 0.0 and (_t >= duration or host_down):
 		_leave_t = 0.0
-		if _sfx != null:
-			_sfx.stop()
 	if _leave_t >= 0.0:
 		_process_leave(delta)
 		return
@@ -186,7 +185,7 @@ func _authority_area(delta: float) -> void:
 		_recent[id] = sting_interval
 		var picked: PackedInt32Array = _pick_bees(free, to_local(epos + HIT_LIFT))
 		_start_charge(e, picked, epos)
-		if NetworkManager.is_multiplayer_active:
+		if NetworkManager.net_active(self):
 			NetworkManager.send_player_vfx(multiplayer.get_unique_id(), "oakley_bee_charge", epos,
 					{"b": picked, "e": int((e as Node).get_meta("network_enemy_id", 0))})
 
@@ -343,6 +342,8 @@ func _process_leave(delta: float) -> void:
 			dir = dir.normalized() if dir.length() > 0.5 else Vector2.RIGHT.rotated(float(b["phase"]))
 			node.position += (dir * 90.0 + Vector2(0.0, -40.0)) * delta
 	modulate.a = 1.0 - k
+	if is_instance_valid(_sfx):
+		_sfx.volume_db = BUZZ_DB - 40.0 * k
 	if k >= 1.0:
 		if _authority and flower_dust and not _stung.is_empty() and _leave_t < LEAVE_TIME + 4.5:
 			return

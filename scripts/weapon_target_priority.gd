@@ -19,7 +19,7 @@ static func nearest_priority_target(tree: SceneTree, origin: Vector2, max_range:
 			var e := n as Node2D
 			if e == null or not is_instance_valid(e) or e.get("is_dead") == true or not e.is_in_group("enemies"):
 				continue
-			if e.is_in_group("pvp_targets"):
+			if e.is_in_group("pvp_targets") or e.is_in_group(&"forest_crates") or e.is_in_group(&"base_towers"):
 				continue
 			if can_target.is_valid() and not bool(can_target.call(e)):
 				continue

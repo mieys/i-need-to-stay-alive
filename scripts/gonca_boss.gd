@@ -41,6 +41,28 @@ const RING_CD := 4.5
 const RING_WINDUP := 0.5
 const RING_BUSY := 0.8
 
+const SPRAY_FIRST := 5.0
+const SPRAY_CD_MIN := 6.5
+const SPRAY_CD_MAX := 8.0
+const SPRAY_RANGE := 320.0
+const SPRAY_HALF_DEG := 16.0
+const SPRAY_WARN := 1.0
+const SPRAY_REC := 0.6
+const SPRAY_DAMAGE := 100.0
+const SPRAY_PUFFS := 20
+const SPRAY_PUFF_SCALE := 2.0
+const SPRAY_HIT_T := 0.2
+const SPRAY_CLIP := 0.9
+const SPRAY_POP := 0.7875
+const SPRAY_RETRY := 0.4
+
+const BITE_RANGE := 90.0
+const BITE_RADIUS := 80.0
+const BITE_FIRST := 0.5
+const BITE_CD := 1.3
+const BITE_CLIP := 0.7
+const BITE_HIT := 0.4
+
 const MIGRATE_FIRST := 28.0
 const MIGRATE_CD_MIN := 24.0
 const MIGRATE_CD_MAX := 30.0
@@ -57,6 +79,8 @@ var e: Node2D = null
 var _seed_cd: float = SEED_FIRST
 var _ring_cd: float = RING_FIRST
 var _migrate_cd: float = MIGRATE_FIRST
+var _spray_cd: float = SPRAY_FIRST
+var _bite_cd: float = BITE_FIRST
 var _busy: float = 0.0
 var _queue: Array = []
 var _count_t: float = 0.0
@@ -82,16 +106,29 @@ func process(delta: float, player: Node2D, dist: float) -> void:
 	_seed_cd -= delta
 	_ring_cd -= delta
 	_migrate_cd -= delta
+	_spray_cd -= delta
+	_bite_cd -= delta
 	var near: float = _nearest_player_dist()
 	if _ring_cd <= 0.0 and near <= RING_RANGE:
 		_begin_ring()
+		return
+	if _bite_cd <= 0.0 and near <= BITE_RANGE:
+		_begin_bite()
 		return
 	if _migrate_cd <= 0.0 and near <= MIGRATE_NEAR and _alive_filiz > 0:
 		if _begin_migrate():
 			return
 		_migrate_cd = 1.0
+	if _spray_cd <= 0.0:
+		if _begin_spray(player):
+			return
+		_spray_cd = SPRAY_RETRY
 	if _seed_cd <= 0.0 and _valid_target(player):
 		_begin_seeds()
+
+
+func blocks_melee() -> bool:
+	return true
 
 
 func _phase2() -> bool:
@@ -143,7 +180,7 @@ func _nearest_player_dist() -> float:
 
 
 func _player_count() -> int:
-	return maxi(1, NetworkManager.game_player_count() if NetworkManager.is_multiplayer_active else 1)
+	return maxi(1, NetworkManager.game_player_count() if NetworkManager.net_active_scene() else 1)
 
 
 func filiz_cap() -> int:
@@ -249,6 +286,53 @@ func _lead(p: Node2D) -> Vector2:
 
 func _throw(to: Vector2) -> void:
 	throw_seed(e, e.global_position + MOUTH, free_landing(e.global_position, to))
+
+
+func _spray_target(player: Node2D) -> Node2D:
+	var cands: Array = []
+	if _valid_target(player):
+		cands.append(player)
+	for p in AbilitiesScript.damageable_players(e.get_tree()):
+		if p != player:
+			cands.append(p)
+	for p: Node2D in cands:
+		var d: float = e.global_position.distance_to(p.global_position)
+		if d <= BITE_RANGE or d > SPRAY_RANGE:
+			continue
+		if e.has_method("_has_line_of_sight") and not bool(e.call("_has_line_of_sight", p)):
+			continue
+		return p
+	return null
+
+
+func _begin_spray(player: Node2D) -> bool:
+	var tgt: Node2D = _spray_target(player)
+	if tgt == null:
+		return false
+	var dir: Vector2 = tgt.global_position - e.global_position
+	dir = dir.normalized() if dir.length() > 0.01 else Vector2.DOWN
+	_spray_cd = randf_range(SPRAY_CD_MIN, SPRAY_CD_MAX) * haste()
+	_busy = SPRAY_WARN + SPRAY_REC
+	_lock(_busy)
+	if e.has_method("_update_facing"):
+		e.call("_update_facing", dir)
+	_after(maxf(SPRAY_WARN - SPRAY_POP, 0.0), _anim.bind("spit", SPRAY_CLIP))
+	var data: Dictionary = {"dir": dir, "warn": SPRAY_WARN, "range": SPRAY_RANGE, "half": deg_to_rad(SPRAY_HALF_DEG), "mouth": MOUTH, "feet": 0.0,
+			"src": int(e.get_meta("network_enemy_id", 0)), "puffs": SPRAY_PUFFS, "puff_scale": SPRAY_PUFF_SCALE, "hit_t": SPRAY_HIT_T, "kind": "gonca_spray", "glow": false}
+	var mult: float = float(e.get_meta("boss_damage_mult", 1.0))
+	AbilitiesScript.spawn_world_fx(e.get_tree(), "bitki_spit", e.global_position, data, true, e, SPRAY_DAMAGE * mult)
+	AbilitiesScript._broadcast_world_fx("bitki_spit", e.global_position, data)
+	return true
+
+
+func _begin_bite() -> void:
+	_busy = BITE_CLIP
+	_bite_cd = BITE_CD * haste()
+	_lock(BITE_CLIP)
+	_anim("ring", BITE_CLIP)
+	var data: Dictionary = {"radius": BITE_RADIUS, "warn": BITE_HIT, "kind": "gonca_bite"}
+	AbilitiesScript.spawn_world_fx(e.get_tree(), "gonca_ring", e.global_position, data, true, e, float(e.get("contact_damage")))
+	AbilitiesScript._broadcast_world_fx("gonca_ring", e.global_position, data)
 
 
 func _begin_ring() -> void:

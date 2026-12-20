@@ -204,7 +204,7 @@ func _process(delta: float) -> void:
 	if _door_rattle > 0.0 and _door_layer != null:
 		_door_rattle -= delta
 		_door_layer.position = _door_base + (Vector2(float(_rng.randi_range(-1, 1)), 0.0) if _door_rattle > 0.0 else Vector2.ZERO)
-	if _siege == null or not _siege.under_attack or not _local_inside():
+	if _siege == null or not (_siege.under_attack or _siege.raided) or not _local_inside():
 		_thump_t = minf(_thump_t, 1.2)
 		_heavy_t = maxf(_heavy_t, HEAVY_MIN * 0.6)
 		return

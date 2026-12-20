@@ -61,7 +61,7 @@ func test_chest_pool_skips_items_with_capped_stats() -> void:
 
 # ------------------------------------------------------------------ veri
 func test_defs_are_consistent() -> void:
-	assert(Items.KEYS.size() == 62, "11 parça + 22 epik + 29 efsanevi = 62 (2026-11-09: +Kraliçe Andrea'nın Kitabı; 2026-10-10: +1 epik, +7 efsanevi tarifsiz; 2026-10-18: Ruhların Maskesi efsanevi; 2026-11-08: +7 epik +4 efsanevi), bulunan %d" % Items.KEYS.size())
+	assert(Items.KEYS.size() == 68, "11 parça + 22 epik + 35 efsanevi = 68 (2026-12-14: +6 efsanevi Kor Küresi..Yuva Feneri; 2026-11-09: +Kraliçe Andrea'nın Kitabı; 2026-10-10: +1 epik, +7 efsanevi tarifsiz; 2026-10-18: Ruhların Maskesi efsanevi; 2026-11-08: +7 epik +4 efsanevi), bulunan %d" % Items.KEYS.size())
 	assert(Items.KEYS.size() == Items.DEFS.size(), "KEYS ile DEFS aynı eşyalar")
 	var counts: Array = [0, 0, 0]
 	var player: Node = _make_player()
@@ -83,7 +83,7 @@ func test_defs_are_consistent() -> void:
 		assert(ResourceLoader.exists(Items.icon_path(k)), "%s: ikon yok" % k)
 		for stat in Items.get_def(k).get("stats", {}):
 			assert(stat in player, "%s: player.gd'de '%s' statı yok" % [k, stat])
-	assert(counts == [11, 22, 29], "kademe sayıları: %s (2026-10-18: Ruhların Maskesi epikten efsaneviye geçti; 2026-11-08: +7 epik +4 efsanevi)" % str(counts))
+	assert(counts == [11, 22, 35], "kademe sayıları: %s (2026-12-14: +6 efsanevi; 2026-10-18: Ruhların Maskesi epikten efsaneviye geçti; 2026-11-08: +7 epik +4 efsanevi)" % str(counts))
 	_cleanup()
 
 
@@ -101,18 +101,18 @@ func test_owned_components_discount_and_are_consumed() -> void:
 	assert(player.acquire_item("kemik_kolye", plan, int(plan["cost"])), "epik alınabilmeli")
 	assert(GameManager.owned_items.size() == 1 and str(GameManager.owned_items[0]["key"]) == "kemik_kolye", "parça yerine epik kalmalı")
 	assert(is_equal_approx(player.max_health - hp0, 80.0), "epiğin canı (80) - parçanın statı geri alınmalı, fark: %s" % (player.max_health - hp0))
-	assert(is_equal_approx(player.damage_bonus - ap0, 5.0), "Kemik Kolye +5 saldırı gücü")
+	assert(is_equal_approx(player.damage_bonus - ap0, 5.0), "Kemik Kolye +5 güç")
 	_cleanup()
 
 
 func test_recursive_components_for_legendary() -> void:
 	_reset()
 	var player: Node = _make_player()
-	## Anka = Yenilenme Özütü x2 + Yaşam Kristali; Yenilenme Özütü = Yaşam x2 + Tılsım. 2 yaşam kristali alt parçadan düşmeli.
+	## Anka = Yenilenme Özütü x2 + Yaşam Kristali; Yenilenme Özütü = Yaşam x3 (2026-12-14). 2 yaşam kristali alt parçadan düşmeli.
 	player.acquire_item("yasam_kristali", {}, 0)
 	player.acquire_item("yasam_kristali", {}, 0)
 	var plan: Dictionary = Items.plan_purchase("anka_kusunun_kalbi", GameManager.owned_items)
-	assert(int(plan["cost"]) == 1850 - 540, "1850 - 2x270 = 1310, bulunan %d" % int(plan["cost"]))
+	assert(int(plan["cost"]) == 1890 - 540, "1890 - 2x270 = 1350, bulunan %d" % int(plan["cost"]))
 	assert((plan["consume"] as Array).size() == 2, "iki kristal de tüketilmeli")
 	_cleanup()
 
@@ -242,7 +242,7 @@ func test_zaman_kiran_survives_and_cools_down() -> void:
 	player._last_damage_taken_at_msec = -999999
 	player.take_damage(500.0)
 	assert(not player.is_dead and player.health >= 1.0, "Zaman Kıran ölümcül isabetten sağ çıkarmalı, can: %s" % player.health)
-	assert(player._item_invuln_timer > 0.0 and player._item_zaman_cd > 100.0, "1 sn ölümsüzlük + 120 sn bekleme")
+	assert(is_equal_approx(player._item_invuln_timer, Items.val("zaman_kiran", "invuln")) and is_equal_approx(player._item_zaman_cd, Items.val("zaman_kiran", "cooldown")), "ölümsüzlük + bekleme eşya değerlerinden")
 	var hp: float = player.health
 	player._last_damage_taken_at_msec = -999999
 	player.take_damage(5.0)
@@ -298,15 +298,18 @@ func test_flow_speed_stacks_and_son_sans_ap() -> void:
 	var base_speed: float = player.get_effective_move_speed()
 	for i in 5:
 		player._item_on_xp_orb()
-	## 2026-10-18: orb başına %1 (ITEM_FLOW_PER_ORB). 5 orb = %5 hız (eşyanın kendi +%5 hareket hızı base_speed'e dahil, çarpana toplamsal biner: 1,10 / 1,05).
+	## 2026-10-18: orb başına %1 (vals.speed). 5 orb = %5 hız (eşyanın kendi +%5 hareket hızı base_speed'e dahil, çarpana toplamsal biner: 1,10 / 1,05).
 	var flow_ratio: float = player.get_effective_move_speed() / base_speed
-	assert(flow_ratio > 1.04 and flow_ratio < 1.055, "5 orb ~%%5 hız: oran %f" % flow_ratio)
-	assert(is_equal_approx(player.ITEM_FLOW_PER_ORB, 0.01), "orb başına %1")
+	var own_speed: float = float((Items.get_def("ruhlarin_akisi")["stats"] as Dictionary).get("item_speed_percent", 0.0))
+	var expected_ratio: float = 1.0 + 5.0 * Items.frac("ruhlarin_akisi", "speed") / (1.0 + own_speed)
+	assert(absf(flow_ratio - expected_ratio) < 0.008, "5 orb hızı: oran %f, beklenen %f" % [flow_ratio, expected_ratio])
 	player._item_flow_orbs.clear()
 	var ap0: float = player.damage_bonus
 	var luck0: float = player.luck
 	player.acquire_item("son_sans", {}, 0)
-	assert(is_equal_approx(player.damage_bonus - ap0, 25.0 + floorf(luck0 + 10.0)), "Son Şans: 25 + (şans) saldırı gücü, fark %s" % (player.damage_bonus - ap0))
+	var son: Dictionary = Items.get_def("son_sans")["stats"]
+	var expected_ap: float = float(son.get("damage_bonus", 0.0)) + floorf(luck0 + float(son.get("luck", 0.0))) * Items.val("son_sans", "power")
+	assert(is_equal_approx(player.damage_bonus - ap0, expected_ap), "Son Şans: eşya gücü + şans, fark %s, beklenen %s" % [player.damage_bonus - ap0, expected_ap])
 	_cleanup()
 
 
@@ -327,30 +330,30 @@ func test_chest_gold_share_formula() -> void:
 	assert(ChestDropScript.chest_gold_share(100, 1) == 100, "tek oyuncu tamamı")
 	assert(ChestDropScript.chest_gold_share(100, 2) == 90, "2 oyuncu %%90")
 	assert(ChestDropScript.chest_gold_share(100, 4) == 70, "4 oyuncu %%70")
-	assert(ChestDropScript.CHEST_GOLD_MIN == 90 and ChestDropScript.CHEST_GOLD_MAX == 150, "90-150 altın")
+	assert(ChestDropScript.CHEST_GOLD_MIN == 117 and ChestDropScript.CHEST_GOLD_MAX == 195, "117-195 altın")
 
 
 ## 2026-10-18 (kullanıcı): Ruhların Maskesi (orb başına hız) epikten EFSANEVİYE geçti: orb başına %0,5 hız, +%20 EXP, +%5 hareket hızı.
 func test_soul_mask_is_legendary_and_dependents_keep_their_price() -> void:
 	_reset()
 	assert(Items.kademe("ruhlarin_akisi") == Items.KADEME_EFSANEVI, "Ruhların Maskesi efsanevi olmalı")
-	var st: Dictionary = Items.get_def("ruhlarin_akisi")["stats"]
-	assert(is_equal_approx(float(st["exp_gain_percent"]), 0.20) and is_equal_approx(float(st["item_speed_percent"]), 0.05), "temel statlar: +%20 EXP, +%5 hız: %s" % str(st))
-	assert(Items.cost("ruhlarin_akisi") == 1790, "fiyat = bileşen toplamı (1790): %d" % Items.cost("ruhlarin_akisi"))
+	var st: Dictionary = Items.DEFS["ruhlarin_akisi"]["stats"]
+	assert(is_equal_approx(float(st["exp_gain_percent"]), 0.20) and is_equal_approx(float(st["item_speed_percent"]), 0.05), "varsayılan statlar: EXP + hız: %s" % str(st))
+	assert(Items.cost("ruhlarin_akisi") == 1780, "fiyat = bileşen toplamı (1780, 2026-12-14 ortak stat tarifi): %d" % Items.cost("ruhlarin_akisi"))
 	var passive_text: String = str(Items.get_def("ruhlarin_akisi")["passive"])
-	assert(passive_text.contains("%1 hareket hızı") and passive_text.contains("yenilemez"), "pasif metni orb başına %1 ve 'yenilemez' demeli: %s" % passive_text)
+	assert(passive_text.contains("%" + Items._num(Items.val("ruhlarin_akisi", "speed")) + " hareket hızı") and passive_text.contains("yenilemez"), "pasif metni orb bonusunu ve 'yenilemez' demeli: %s" % passive_text)
 	## Eskiden maskeyi bileşen kullanan 3 efsanevinin tarifi açık parçalara çevrildi ve fiyatları aynı (2020 / 2130 / 2250).
-	for pair in [["ninjanin_el_kitabi", 2020], ["son_sans", 2130], ["bilgenin_pusulasi", 2250]]:
+	for pair in [["ninjanin_el_kitabi", 1980], ["son_sans", 1980], ["bilgenin_pusulasi", 2260]]:
 		var key: String = pair[0]
 		assert(not (Items.recipe(key) as Array).has("ruhlarin_akisi"), "%s: efsanevi bileşen (maske) kalmamalı" % key)
 		assert(Items.cost(key) == int(pair[1]), "%s fiyatı değişmemeli: %d" % [key, Items.cost(key)])
 	assert(not (Items.builds_into("ruhlarin_akisi") as Array).has("son_sans"), "maske artık Son Şans'ın bileşeni değil")
-	## Tarif indirimi: sahip olunan Rüzgar Eldiveni + Tecrübe Kitabı fiyattan düşer.
+	## Tarif indirimi: sahip olunan Kaçkının Çizmeleri + Tecrübe Kitabı fiyattan düşer.
 	var player: Node = _make_player()
-	player.acquire_item("ruzgar_eldiveni", {}, 0)
+	player.acquire_item("kackinin_cizmeleri", {}, 0)
 	player.acquire_item("tecrube_kitabi", {}, 0)
 	var plan: Dictionary = Items.plan_purchase("ruhlarin_akisi", GameManager.owned_items)
-	assert(int(plan["cost"]) == 1790 - 650 - 290 and (plan["consume"] as Array).size() == 2, "eldiven + kitap tüketilip düşülmeli: %d" % int(plan["cost"]))
+	assert(int(plan["cost"]) == 1780 - 650 - 290 and (plan["consume"] as Array).size() == 2, "çizme + kitap tüketilip düşülmeli: %d" % int(plan["cost"]))
 	_cleanup()
 
 
@@ -359,22 +362,24 @@ func test_soul_mask_orb_speed_decays_per_orb_and_never_refreshes() -> void:
 	_reset()
 	var player: Node = _make_player()
 	player.acquire_item("ruhlarin_akisi", {}, 0)
+	var orb: float = Items.frac("ruhlarin_akisi", "speed")
+	var half: float = Items.val("ruhlarin_akisi", "time") * 0.5
 	assert(is_equal_approx(player._item_flow_bonus(), 0.0), "orb yokken bonus 0")
-	player._item_on_xp_orb() ## A: %1, 4 sn
-	assert(is_equal_approx(player._item_flow_bonus(), 0.01), "ilk orb 0,01 bonus: %f" % player._item_flow_bonus())
-	player._item_flow_tick(2.0) ## A'nın 2 sn'si kaldı -> %0,5
-	assert(is_equal_approx(player._item_flow_bonus(), 0.005), "2 sn sonra yarısı: %f" % player._item_flow_bonus())
-	player._item_on_xp_orb() ## B: A YENİLENMEZ; A %0,5 + B %1
-	assert(is_equal_approx(player._item_flow_bonus(), 0.015), "ikinci orb ilkini yenilememeli (0,5 + 1,0): %f" % player._item_flow_bonus())
-	player._item_flow_tick(2.0) ## A söndü (süresi doldu), B'nin 2 sn'si kaldı
-	assert(is_equal_approx(player._item_flow_bonus(), 0.005), "A kendi süresinde bitmeli, B yarıda: %f" % player._item_flow_bonus())
-	player._item_flow_tick(2.0)
+	player._item_on_xp_orb() ## A: tam süre
+	assert(is_equal_approx(player._item_flow_bonus(), orb), "ilk orb tam bonus: %f" % player._item_flow_bonus())
+	player._item_flow_tick(half) ## A yarıda
+	assert(is_equal_approx(player._item_flow_bonus(), orb * 0.5), "yarı sürede yarısı: %f" % player._item_flow_bonus())
+	player._item_on_xp_orb() ## B: A yenilenmez
+	assert(is_equal_approx(player._item_flow_bonus(), orb * 1.5), "ikinci orb ilkini yenilememeli: %f" % player._item_flow_bonus())
+	player._item_flow_tick(half) ## A söndü, B yarıda
+	assert(is_equal_approx(player._item_flow_bonus(), orb * 0.5), "A kendi süresinde bitmeli, B yarıda: %f" % player._item_flow_bonus())
+	player._item_flow_tick(half)
 	assert(is_equal_approx(player._item_flow_bonus(), 0.0) and player._item_flow_orbs.is_empty(), "hepsi bitince bonus 0 ve liste boş")
 	## Aynı karede gelen orblar (birleşen küre toplaması) tek satırda birleşir ve toplam doğru kalır.
 	for i in 32:
 		player._item_on_xp_orb()
 	assert(player._item_flow_orbs.size() == 1, "aynı karedeki 32 orb tek satır: %d" % player._item_flow_orbs.size())
-	assert(is_equal_approx(player._item_flow_bonus(), 0.32), "32 orb = 0,32 bonus: %f" % player._item_flow_bonus())
+	assert(is_equal_approx(player._item_flow_bonus(), orb * 32.0), "32 orb toplamı: %f" % player._item_flow_bonus())
 	## Eşya yokken orb bonus vermez.
 	_cleanup()
 	_reset()

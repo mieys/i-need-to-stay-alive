@@ -4,7 +4,7 @@ extends RefCounted
 const CHAR_ID := 13
 const PULL_TIME := 0.35
 const BODY_CENTER := Vector2(0, -6)
-const BAT_COUNT := 3
+const BAT_COUNT := 6
 const BAT_HOME_RADIUS := 30.0
 const TEXEL := 1.212
 

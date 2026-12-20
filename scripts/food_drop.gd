@@ -3,6 +3,7 @@ extends Area2D
 const FloatingText := preload("res://scenes/floating_text.tscn")
 const DropAttractionScript := preload("res://scripts/drop_attraction.gd")
 const DropShadowScript := preload("res://scripts/drop_shadow.gd")
+const PetCatalog := preload("res://scripts/pet_catalog.gd")
 
 const FOOD_TIER_TEXTURES: Dictionary = {
 	1: "res://assets/food/apple.png",
@@ -66,7 +67,7 @@ func _place_on_ground() -> void:
 func _on_expire() -> void:
 	if not is_instance_valid(self) or get_meta("network_spawned", false):
 		return
-	if NetworkManager.is_multiplayer_active:
+	if NetworkManager.net_active(self):
 		if not NetworkManager.is_host:
 			return
 		var drop_id: int = int(get_meta("drop_network_id", 0))
@@ -116,7 +117,7 @@ func _on_body_entered(body: Node) -> void:
 		_zone_blocked_body = body
 		return
 
-	if NetworkManager.is_multiplayer_active and get_meta("network_spawned", false):
+	if NetworkManager.net_active(self) and get_meta("network_spawned", false):
 		if not body.is_in_group("player"):
 			return
 		if body.has_method("on_food_picked_up"):
@@ -134,7 +135,7 @@ func _on_body_entered(body: Node) -> void:
 		if body.has_method("on_food_picked_up"):
 			body.on_food_picked_up()
 		if body.has_method("take_damage"):
-			var healed: float = min(get_heal_amount(body.max_health), body.max_health - body.health)
+			var healed: float = min(get_heal_amount(body.max_health) * PetCatalog.consumable_mult(body), body.max_health - body.health)
 			if healed > 0:
 				body.health += healed
 				body.health_changed.emit(body.health, body.max_health)
@@ -144,18 +145,18 @@ func _on_body_entered(body: Node) -> void:
 				ft.follow_offset = Vector2(0, -30)
 				ft.global_position = body.global_position + Vector2(0, -30)
 				ft.setup("%d" % int(healed), Color(0.4, 0.9, 0.45), true)
-				if NetworkManager.is_multiplayer_active:
+				if NetworkManager.net_active(self):
 					var target_peer: int = body.get("peer_id") if "peer_id" in body else 0
 					if target_peer > 0:
 						NetworkManager.sync_food_heal.rpc(healed, target_peer)
 	elif body.is_in_group("remote_players"):
 		if body.has_method("heal"):
-			body.heal(get_heal_amount(float(body.max_health) if "max_health" in body else 100.0))
+			body.heal(get_heal_amount(float(body.max_health) if "max_health" in body else 100.0) * PetCatalog.consumable_mult(body))
 	else:
 		return
 
 	set_meta("claimed", true)
-	if NetworkManager.is_multiplayer_active:
+	if NetworkManager.net_active(self):
 		var drop_id: int = int(get_meta("drop_network_id", 0))
 		if drop_id > 0:
 			NetworkManager.queue_remove_drop(drop_id)

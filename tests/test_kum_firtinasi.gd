@@ -13,17 +13,21 @@ const Badge := preload("res://scripts/status_effect_badge.gd")
 class FakePlayer extends Node:
 	var k: float = -1.0
 
-	func set_kum_firtinasi(v: float) -> void:
+	func set_kum_firtinasi(v: float, _angle: float = 0.0) -> void:
 		k = v
 
 
 func test_move_mult_and_badge() -> void:
-	assert(Sand.move_mult(0.0) == 1.0)
-	assert(is_equal_approx(Sand.move_mult(0.5), 0.90), "yarım şiddet %10")
-	assert(is_equal_approx(Sand.move_mult(1.0), 0.80), "tam fırtına %20")
-	assert(is_equal_approx(Sand.move_mult(3.0), 0.80), "sınır")
+	assert(Sand.move_mult(0.0, -1.0) == 1.0 and Sand.move_mult(0.0, 1.0) == 1.0)
+	assert(is_equal_approx(Sand.move_mult(0.5, -1.0), 0.90), "rüzgâra karşı yarım şiddet %10")
+	assert(is_equal_approx(Sand.move_mult(1.0, -1.0), 0.80), "rüzgâra karşı tam fırtına %20")
+	assert(is_equal_approx(Sand.move_mult(3.0, -1.0), 0.80), "sınır")
+	assert(is_equal_approx(Sand.move_mult(1.0, 1.0), 1.15), "rüzgârla birlikte %15 hızlı")
+	assert(Sand.move_mult(1.0, 0.0) == 1.0, "rüzgâra dik yürürken etki yok")
+	assert(Sand.wind_dot(Vector2.ZERO, Vector2.RIGHT) == 0.0, "dururken etki yok")
+	assert(is_equal_approx(Sand.wind_dot(Vector2(-200, 0), Vector2.RIGHT), -1.0))
 	## %1 adımlı: fırtına gelirken çarpan her karede değişmez (move_speed paketi her karede gitmesin)
-	assert(Sand.move_mult(0.501) == Sand.move_mult(0.5))
+	assert(Sand.move_mult(0.501, -1.0) == Sand.move_mult(0.5, -1.0))
 	assert(Sand.status_entry(0.0).is_empty() and Sand.status_entry(Sand.BADGE_FROM * 0.5).is_empty())
 	var e: Dictionary = Sand.status_entry(0.6)
 	assert(str(e.get("kind")) == "sandstorm" and not bool(e.get("is_buff")) and float(e.get("remaining")) < 0.0)
@@ -58,7 +62,7 @@ func test_atmosphere_drives_sand_layer_and_local_slow() -> void:
 	if OS.get_environment("HARITA") != "":
 		return
 	var prev: String = str(GameManager.selected_map)
-	GameManager.selected_map = "col"
+	GameManager.selected_map = "col_ada"
 	var fake := FakePlayer.new()
 	fake.add_to_group("player")
 	add_child(fake)
@@ -100,8 +104,15 @@ func test_player_speed_and_status() -> void:
 	player.set_process(false)
 	player.set_physics_process(false)
 	var full: float = player.get_effective_move_speed()
-	player.set_kum_firtinasi(1.0)
-	assert(is_equal_approx(player.get_effective_move_speed(), full * 0.80), "tam fırtınada toplam hız x0,80")
+	player.set_kum_firtinasi(1.0, 0.0)
+	assert(is_equal_approx(player.get_effective_move_speed(), full), "dururken fırtına hızı değiştirmez")
+	player.velocity = Vector2(-100.0, 0.0)
+	assert(is_equal_approx(player.get_effective_move_speed(), full * 0.80), "rüzgâra karşı tam fırtınada hız x0,80")
+	player.velocity = Vector2(100.0, 0.0)
+	assert(is_equal_approx(player.get_effective_move_speed(), full * 1.15), "rüzgârla birlikte hız x1,15")
+	player.velocity = Vector2(0.0, 100.0)
+	assert(is_equal_approx(player.get_effective_move_speed(), full), "rüzgâra dik yürürken etki yok")
+	player.velocity = Vector2(-100.0, 0.0)
 	var kinds: Array = []
 	for s: Dictionary in player.get_status_effects():
 		kinds.append(s["kind"])
@@ -109,3 +120,28 @@ func test_player_speed_and_status() -> void:
 	player.set_kum_firtinasi(0.0)
 	assert(is_equal_approx(player.get_effective_move_speed(), full), "fırtına dinince hız geri gelir")
 	player.queue_free()
+
+
+func test_storm_schedule() -> void:
+	if OS.get_environment("HARITA") != "":
+		return
+	var snow := preload("res://scripts/kar_firtinasi.gd")
+	var prev: String = str(GameManager.selected_map)
+	GameManager.selected_map = "col_ada"
+	assert(MapProfiles.map_weather(AtmosphereMath.Weather.STORM) != AtmosphereMath.Weather.STORM, "rastgele hava fırtına vermez, yalnız takvim")
+	var atm: Node2D = AtmosphereScript.new()
+	add_child(atm)
+	atm.set_process(false)
+	assert(atm._storm_wait >= snow.GAP_MIN and atm._storm_wait <= snow.GAP_MAX)
+	atm.weather = AtmosphereMath.Weather.CLEAR
+	atm._weather_remaining = 1000.0
+	atm._storm_wait = 0.4
+	atm._process(0.5)
+	assert(atm.weather == AtmosphereMath.Weather.STORM, "bekleme bitince kum fırtınası başlar")
+	assert(atm._weather_remaining >= snow.DUR_MIN - 0.6 and atm._weather_remaining <= snow.DUR_MAX)
+	atm._weather_remaining = 0.1
+	atm._process(0.5)
+	assert(atm.weather != AtmosphereMath.Weather.STORM and atm.weather != AtmosphereMath.Weather.RAINY, "fırtına biter, çölde yağmur yok")
+	assert(atm._storm_wait >= snow.GAP_MIN - 0.6 and atm._storm_wait <= snow.GAP_MAX)
+	atm.free()
+	GameManager.selected_map = prev

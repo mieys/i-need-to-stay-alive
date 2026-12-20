@@ -171,7 +171,8 @@ func test_locked_items_listing_is_sorted_by_cost() -> void:
 	## silah sayısı katalogla büyür (Gökkuşağı/Mızrak 2026-10-19) - kilitli silah adedi COSTS tablosundan
 	## evcil sayısı da katalogla büyür (Minik Cadı + Hayalet 2026-11-09, madde 509)
 	assert(items.size() == 7 + (MetaProgressScript.COSTS[MetaProgressScript.WEAPON] as Dictionary).size() \
-		+ (MetaProgressScript.COSTS[MetaProgressScript.PET] as Dictionary).size() + (MetaProgressScript.COSTS[MetaProgressScript.SPIRIT] as Dictionary).size(), "kilitli toplam: %d" % items.size())
+		+ (MetaProgressScript.COSTS[MetaProgressScript.PET] as Dictionary).size() \
+		+ (MetaProgressScript.COSTS[MetaProgressScript.SPIRIT] as Dictionary).size(), "kilitli toplam: %d" % items.size())
 	var last_by_kind: Dictionary = {}
 	for it: Dictionary in items:
 		var k: String = str(it["kind"])
@@ -192,7 +193,7 @@ func test_soul_shop_builds_and_buys_with_confirmation() -> void:
 	## Sürpriz Yumurta (evcil açmanın tek yolu, 150)
 	var egg: String = MetaProgressScript.PET_EGG
 	var pool_n: int = MetaProgressScript.egg_pool().size()
-	assert(pool_n == PetCatalog.KEYS.size() - 1, "köpek dışındaki her evcil yumurtada: %d" % pool_n)
+	assert(pool_n == PetCatalog.playable_keys().size() - 1, "köpek dışındaki her oynanabilir evcil yumurtada: %d" % pool_n)
 	shop.call("_on_buy_pressed", "pet", egg)
 	assert(MetaProgressScript.shards() == 150 and MetaProgressScript.egg_pool().size() == pool_n, "ilk basış yumurtayı açmaz")
 	shop.call("_on_buy_pressed", "pet", egg)
@@ -206,14 +207,14 @@ func test_soul_shop_builds_and_buys_with_confirmation() -> void:
 
 func test_pet_egg_hatches_each_locked_pet_once() -> void:
 	_begin()
-	assert(not MetaProgressScript.buy("pet", "papagan") and not MetaProgressScript.can_buy("pet", "papagan"), "evcil doğrudan alınmaz")
+	assert(not MetaProgressScript.buy("pet", "kelebek") and not MetaProgressScript.can_buy("pet", "kelebek"), "evcil doğrudan alınmaz")
 	assert(MetaProgressScript.buy_egg() == "" and not MetaProgressScript.can_buy_egg(), "kıymıksız yumurta açılmaz")
 	var n: int = (MetaProgressScript.COSTS[MetaProgressScript.PET] as Dictionary).size()
 	_give_shards(MetaProgressScript.PET_EGG_COST * (n + 1))
 	var seen: Dictionary = {}
 	for i in n:
 		var got: String = MetaProgressScript.buy_egg()
-		assert(got != "" and not seen.has(got) and PetCatalog.is_valid(got), "%d. yumurta yeni bir evcil: %s" % [i + 1, got])
+		assert(got != "" and not seen.has(got) and PetCatalog.is_playable(got), "%d. yumurta yeni bir evcil: %s" % [i + 1, got])
 		assert(not MetaProgressScript.is_starter("pet", got), "başlangıç evcili çıkmaz")
 		seen[got] = true
 	assert(MetaProgressScript.egg_pool().is_empty() and not MetaProgressScript.can_buy_egg(), "hepsi çıktı")

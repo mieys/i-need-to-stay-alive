@@ -20,7 +20,6 @@ func on_event(event: String, _data: Dictionary) -> void:
 		_stacks = 0
 	_stacks = mini(n("sp_cap", 5), _stacks + 1)
 	_until_msec = Time.get_ticks_msec() + int(f("sp_dur", 3.0) * 1000.0)
-	fx("text", (owner_player() as Node2D).global_position, {"text": "x%d" % _stacks, "color": Color(1.0, 0.8, 0.35)})
 
 
 func current_stacks() -> int:

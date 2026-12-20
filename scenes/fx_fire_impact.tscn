@@ -6,6 +6,7 @@
 
 [node name="FxFireImpact" type="AnimatedSprite2D"]
 scale = Vector2(1.6, 1.6)
+z_index = 60
 sprite_frames = ExtResource("2")
 script = ExtResource("1")
 

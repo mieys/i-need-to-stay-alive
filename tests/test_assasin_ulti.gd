@@ -116,7 +116,7 @@ func test_pressing_r_attacks_nearby_enemies_and_cleans_up_the_right_slot() -> vo
 	assert(out_of_sight.hits == 0, "Kendi görüş alanı dışındaki yaratığa (eski 600 yarıçap içinde olsa da) vurulmamalı")
 	assert(absi(e1.hits - e3.hits) <= 1, "Vurulmamış yaratık önceliği: vuruşlar yaratıklar arasında dengeli dağılmalı")
 	assert(e1.damage_taken / float(e1.hits) >= p.damage_bonus * p.ASSASIN_DASH_DAMAGE_RATIO - 0.001,
-		"Vuruş başı hasar en az saldırı gücü x ASSASIN_DASH_DAMAGE_RATIO (%450) olmalı (kritikle fazlası)")
+		"Vuruş başı hasar en az güç x ASSASIN_DASH_DAMAGE_RATIO (%450) olmalı (kritikle fazlası)")
 	assert(far.hits == 0, "Yarıçap dışındaki yaratığa vurulmamalı")
 	assert(p.skill3_state == "cooldown", "Zincir bitince R bekleme süresine geçmeli, durum: %s" % p.skill3_state)
 	assert(p.skill3_timer > 10.0 and p.skill3_timer <= 18.0 + 0.001, "R bekleme sayacı 18 sn olmalı: %.2f" % p.skill3_timer)

@@ -258,7 +258,7 @@ func test_tier_duration_curves_player_cap_and_stat_boost_stay_in_sync() -> void:
 	## Yaratık tavanı: 1 oyuncu 105, her ek oyuncu +30 (2026-11-07: +50 -> +30; 2026-10-19 +50, 2026-10-17 +21).
 	assert(int(sp.max_concurrent_enemies) == 120 and int(SpawnerScript.ENEMY_CAP_PER_EXTRA_PLAYER) == 35, "tavan 120, ek oyuncu başına +35 (2026-12-03)")
 	assert(int(sp.player_enemy_cap(1)) == 120 and int(sp.player_enemy_cap(2)) == 155 and int(sp.player_enemy_cap(4)) == 225 and int(sp.player_enemy_cap(5)) == 260, "1/2/4/5 oyuncu: 120/155/225/260 (2026-12-03: ek oyuncu +35)")
-	assert(is_equal_approx(SpawnerScript.CREATURE_STAT_BOOST, 1.5), "sıradan yaratık can/kalkan/hasar x1,5")
+	assert(is_equal_approx(SpawnerScript.CREATURE_STAT_BOOST, 1.7), "sıradan yaratık can/kalkan/hasar x1,7")
 	_cleanup()
 
 

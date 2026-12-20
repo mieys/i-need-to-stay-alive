@@ -10,8 +10,8 @@ const COUNT := "count"
 
 const LIST: Array = [
 	{"id": "pickup", "name": "Toplama Mesafesi", "desc": "Altın, XP ve eşyaları daha uzaktan toplarsın.", "icon": "pickup_range", "unit": PCT},
-	{"id": "attack", "name": "Saldırı Gücü", "desc": "Tüm saldırı ve yetenek hasarın artar.", "icon": "damage", "unit": FLAT},
-	{"id": "atk_speed", "name": "Saldırı Hızı", "desc": "Silahların daha sık vurur.", "icon": "fire_rate", "unit": PCT},
+	{"id": "attack", "name": "Güç", "desc": "Tüm saldırı ve yetenek hasarın artar.", "icon": "damage", "unit": FLAT},
+	{"id": "atk_speed", "name": "Silah Hızı", "desc": "Silahların daha sık vurur.", "icon": "fire_rate", "unit": PCT},
 	{"id": "regen", "name": "Can Yenilenmesi", "desc": "5 saniyede yenilenen can artar.", "icon": "health_regen", "unit": FLAT},
 	{"id": "health", "name": "Can", "desc": "Azami canın artar.", "icon": "max_health", "unit": FLAT},
 	{"id": "lifesteal", "name": "Can Çalma", "desc": "Her isabette bu ihtimalle 1 can yenilersin (alan hasarında etkisi %33).", "icon": "lifesteal", "unit": PCT},
@@ -86,7 +86,7 @@ const FX := {
 }
 
 const NODES: Array = [
-	{"id": "root", "kind": K_ROOT, "branch": "kok", "x": 8.0, "y": 0.0, "icon": "soul", "name": "Ruh Çekirdeği", "costs": [],
+	{"id": "root", "kind": K_ROOT, "branch": "kok", "x": 8.0, "y": -0.6, "icon": "soul", "name": "Ruh Çekirdeği", "costs": [],
 		"desc": "Ağacın kökü, her zaman açık. Buradan dört dala uzanırsın; dalların arasındaki köprüler karma yapılara izin verir."},
 	{"id": "t1", "kind": K_STAT, "branch": "talih", "x": 2.0, "y": 1.0, "stat": "pickup", "per": 0.16, "costs": [1, 1, 1, 1, 1]},
 	{"id": "t2a", "kind": K_STAT, "branch": "talih", "x": 1.0, "y": 2.0, "stat": "luck", "per": 2.0, "costs": [1, 1, 2, 2, 2]},
@@ -151,45 +151,120 @@ const NODES: Array = [
 	{"id": "s2b", "kind": K_STAT, "branch": "saldiri", "x": 14.0, "y": 2.0, "stat": "crit_chance", "per": 0.015, "costs": [1, 1, 2, 2, 2]},
 	{"id": "s2c", "kind": K_STAT, "branch": "saldiri", "x": 15.0, "y": 2.0, "stat": "crit_damage", "per": 0.04, "costs": [1, 1, 2, 2, 2]},
 	{"id": "s3", "kind": K_NOTABLE, "branch": "saldiri", "x": 14.0, "y": 3.0, "icon": "damage", "name": "Kan Birikimi", "fx": "kan_birikimi", "costs": [5],
-		"desc": "Öldürdükçe güçlenirsin.", "lines": [["up", "Her %s öldürmede kalıcı +%s saldırı gücü (en fazla +%s)", [["kills", COUNT], ["ap", FLAT], ["max", FLAT]]]]},
+		"desc": "Öldürdükçe güçlenirsin.", "lines": [["up", "Her %s öldürmede kalıcı +%s güç (en fazla +%s)", [["kills", COUNT], ["ap", FLAT], ["max", FLAT]]]]},
 	{"id": "s4a", "kind": K_FORK, "branch": "saldiri", "x": 13.0, "y": 4.0, "icon": "knockback", "name": "Ağır El", "fx": "agir_el", "ex": "s4b", "costs": [6],
 		"desc": "Az ama sert vur.", "lines": [["up", "Verdiğin hasar +%s", [["dmg", PCT]]],
-			["down", "Toplam Saldırı hızı -%s", [["atk_speed", PCT]]]]},
+			["down", "Toplam Silah hızı -%s", [["atk_speed", PCT]]]]},
 	{"id": "s4b", "kind": K_FORK, "branch": "saldiri", "x": 15.0, "y": 4.0, "icon": "fire_rate", "name": "Seri El", "fx": "seri_el", "ex": "s4a", "costs": [6],
-		"desc": "Çok ve hızlı vur.", "lines": [["up", "Toplam Saldırı hızı +%s", [["atk_speed", PCT]]],
+		"desc": "Çok ve hızlı vur.", "lines": [["up", "Toplam Silah hızı +%s", [["atk_speed", PCT]]],
 			["down", "Verdiğin hasar -%s", [["dmg", PCT]]]]},
 	{"id": "s5", "kind": K_STAT, "branch": "saldiri", "x": 14.0, "y": 5.0, "stat": "shield_pen", "per": 0.02, "costs": [1, 1, 2, 2, 2]},
 	{"id": "s6a", "kind": K_KEY, "branch": "saldiri", "x": 13.0, "y": 6.0, "icon": "damage", "name": "Cam Top", "fx": "cam_top", "ex": "s6b", "costs": [10],
 		"desc": "Çok vurursun, çabuk düşersin.", "lines": [["up", "Verdiğin hasar +%s", [["dmg", PCT]]],
 			["down", "Azami can -%s", [["hp", PCT]]]]},
 	{"id": "s6b", "kind": K_KEY, "branch": "saldiri", "x": 15.0, "y": 6.0, "icon": "evo_reroll", "name": "Kızgınlık", "fx": "kizginlik", "ex": "s6a", "costs": [10],
-		"desc": "Öldürdükçe hızlanırsın.", "lines": [["up", "Her öldürme %s sn boyunca saldırı hızı +%s, %s kez birikir", [["time", FLAT], ["atk_speed", PCT], ["stacks", COUNT]]]]},
+		"desc": "Öldürdükçe hızlanırsın.", "lines": [["up", "Her öldürme %s sn boyunca silah hızı +%s, %s kez birikir", [["time", FLAT], ["atk_speed", PCT], ["stacks", COUNT]]]]},
 ]
 
 const BRIDGE_LINKS := [["t2c", "b1s"], ["b1s", "c2a"], ["b1s", "b1n"], ["c2c", "b2s"], ["b2s", "k2a"], ["b2s", "b2n"],
 	["k2c", "b3s"], ["b3s", "s2a"], ["b3s", "b3n"]]
 
+const CHAR_TREES := {}
+
+static var view_char: int = 0
+static var _eval_char: int = -1
+static var _layouts: Dictionary = {}
 static var _by_id: Dictionary = {}
 static var _links: Array = []
 static var _adj: Dictionary = {}
+static var _nodes: Array = []
+static var _built_key: int = -1
+
+
+static func set_view_char(char_id: int) -> void:
+	view_char = char_id
+
+
+static func current_char() -> int:
+	if _eval_char >= 0:
+		return _eval_char
+	if view_char > 0:
+		return view_char
+	var loop := Engine.get_main_loop() as SceneTree
+	if loop != null and loop.root != null:
+		var gm: Node = loop.root.get_node_or_null("GameManager")
+		if gm != null and int(gm.get("selected_char_id")) > 0:
+			return int(gm.get("selected_char_id"))
+	return 1
+
+
+static func layout_key(char_id: int) -> int:
+	return char_id if CHAR_TREES.has(char_id) else 0
 
 
 static func _index() -> void:
-	if not _by_id.is_empty():
+	var key: int = layout_key(current_char())
+	if key == _built_key and not _by_id.is_empty():
 		return
+	if not _layouts.has(key):
+		_layouts[key] = _build_layout(CHAR_TREES.get(key, {}))
+	var lay: Dictionary = _layouts[key]
+	_by_id = lay["by_id"]
+	_links = lay["links"]
+	_adj = lay["adj"]
+	_nodes = lay["nodes"]
+	_built_key = key
+
+
+static func _build_layout(over: Dictionary) -> Dictionary:
+	var by_id: Dictionary = {}
+	var adj: Dictionary = {}
+	var nodes: Array = []
+	var links: Array = []
 	for n: Dictionary in NODES:
-		_by_id[n["id"]] = n
-		_adj[n["id"]] = []
+		var m: Dictionary = n
+		if over.has(n["id"]):
+			m = n.duplicate(true)
+			m.merge(over[n["id"]] as Dictionary, true)
+		nodes.append(m)
+		by_id[m["id"]] = m
+		adj[m["id"]] = []
 	for p: String in ["t", "c", "k", "s"]:
-		_links.append(["root", p + "1"])
+		links.append(["root", p + "1"])
 		for s: String in ["2a", "2b", "2c"]:
-			_links.append([p + "1", p + s])
-			_links.append([p + s, p + "3"])
-		_links.append_array([[p + "3", p + "4a"], [p + "3", p + "4b"], [p + "4a", p + "5"], [p + "4b", p + "5"], [p + "5", p + "6a"], [p + "5", p + "6b"]])
-	_links.append_array(BRIDGE_LINKS)
-	for l: Array in _links:
-		(_adj[l[0]] as Array).append(l[1])
-		(_adj[l[1]] as Array).append(l[0])
+			links.append([p + "1", p + s])
+			links.append([p + s, p + "3"])
+		links.append_array([[p + "3", p + "4a"], [p + "3", p + "4b"], [p + "4a", p + "5"], [p + "4b", p + "5"], [p + "5", p + "6a"], [p + "5", p + "6b"]])
+	links.append_array(BRIDGE_LINKS)
+	for l: Array in links:
+		(adj[l[0]] as Array).append(l[1])
+		(adj[l[1]] as Array).append(l[0])
+	return {"by_id": by_id, "adj": adj, "nodes": nodes, "links": links}
+
+
+static func nodes() -> Array:
+	_index()
+	return _nodes
+
+
+static func owned_chars() -> Array:
+	var out: Array = []
+	for id in Characters.display_ids():
+		if int(id) > 0 and MetaProgress.is_unlocked(MetaProgress.CHAR, int(id)):
+			out.append(int(id))
+	return out
+
+
+static func default_view_char() -> int:
+	var owned_list: Array = owned_chars()
+	var loop := Engine.get_main_loop() as SceneTree
+	if loop != null and loop.root != null:
+		for path: String in ["NetworkManager:local_char_id", "GameManager:selected_char_id"]:
+			var parts: PackedStringArray = path.split(":")
+			var n: Node = loop.root.get_node_or_null(parts[0])
+			if n != null and owned_list.has(int(n.get(parts[1]))):
+				return int(n.get(parts[1]))
+	return int(owned_list[0]) if not owned_list.is_empty() else 1
 
 
 static func ids() -> Array:
@@ -208,7 +283,7 @@ static func def(id: String) -> Dictionary:
 
 static func node_ids() -> Array:
 	var out: Array = []
-	for n: Dictionary in NODES:
+	for n: Dictionary in nodes():
 		out.append(n["id"])
 	return out
 
@@ -216,6 +291,12 @@ static func node_ids() -> Array:
 static func node(id: String) -> Dictionary:
 	_index()
 	var n: Dictionary = _by_id.get(id, {})
+	if id == "root" and not n.is_empty():
+		var r: Dictionary = n.duplicate()
+		r["char"] = current_char()
+		r["name"] = str(Characters.get_def(current_char()).get("name", r["name"]))
+		r["desc"] = "Bu ağaç yalnız bu karakterin: aldıkların yalnız onunla oynarken işler, puanların her karakterde ayrı harcanır. Tıkla: karakter değiştir."
+		return r
 	if n.is_empty() or not n.has("stat"):
 		return n
 	var d: Dictionary = def(str(n["stat"]))
@@ -246,7 +327,15 @@ static func active() -> bool:
 
 
 static func _ranks() -> Dictionary:
-	return MetaProgress.load_all()["tree"]
+	return MetaProgress.tree_of(MetaProgress.load_all(), current_char())
+
+
+static func _my_tree(data: Dictionary) -> Dictionary:
+	var trees: Dictionary = data["trees"]
+	var cid: int = current_char()
+	if not trees.has(cid):
+		trees[cid] = {}
+	return trees[cid]
 
 
 static func _raw(id: String) -> Dictionary:
@@ -297,7 +386,7 @@ static func bonus(stat: String) -> float:
 	if not active():
 		return 0.0
 	var sum: float = 0.0
-	for n: Dictionary in NODES:
+	for n: Dictionary in nodes():
 		if str(n.get("stat", "")) == stat:
 			sum += stat_at(str(n["id"]), rank(str(n["id"])))
 	return sum
@@ -305,7 +394,7 @@ static func bonus(stat: String) -> float:
 
 static func max_bonus(stat: String) -> float:
 	var sum: float = 0.0
-	for n: Dictionary in NODES:
+	for n: Dictionary in nodes():
 		if str(n.get("stat", "")) == stat:
 			sum += stat_at(str(n["id"]), (n["costs"] as Array).size())
 	return sum
@@ -314,7 +403,7 @@ static func max_bonus(stat: String) -> float:
 static func has_fx(fx: String) -> bool:
 	if not active():
 		return false
-	for n: Dictionary in NODES:
+	for n: Dictionary in nodes():
 		if str(n.get("fx", "")) == fx:
 			return owned(str(n["id"]))
 	return false
@@ -327,7 +416,7 @@ static func fx_value(fx: String, key: String) -> float:
 static func fx_mult(fx: String) -> float:
 	if not active():
 		return 0.0
-	for n: Dictionary in NODES:
+	for n: Dictionary in nodes():
 		if str(n.get("fx", "")) == fx:
 			var r: int = rank(str(n["id"]))
 			if r <= 0:
@@ -359,7 +448,7 @@ static func total_cost(id: String) -> int:
 
 static func tree_total() -> int:
 	var sum: int = 0
-	for n: Dictionary in NODES:
+	for n: Dictionary in nodes():
 		var ex: String = str(n.get("ex", ""))
 		if ex != "" and ex < str(n["id"]):
 			continue
@@ -513,11 +602,16 @@ static func _valid(ranks: Dictionary) -> bool:
 	return true
 
 
-static func tree_fits(ranks: Dictionary, xp: int) -> bool:
+static func tree_fits(ranks: Dictionary, xp: int, char_id: int = -1) -> bool:
+	var prev: int = _eval_char
+	if char_id >= 0:
+		_eval_char = char_id
 	var spent: int = 0
 	for k: String in ranks.keys():
 		spent += _spent_on(ranks, k)
-	return spent <= level_for_xp(xp) * POINTS_PER_LEVEL + extra_points and _valid(ranks)
+	var ok: bool = spent <= level_for_xp(xp) * POINTS_PER_LEVEL + extra_points and _valid(ranks)
+	_eval_char = prev
+	return ok
 
 
 static func can_buy(id: String) -> bool:
@@ -528,7 +622,7 @@ static func buy(id: String) -> bool:
 	if not can_buy(id):
 		return false
 	var data: Dictionary = MetaProgress.load_all()
-	(data["tree"] as Dictionary)[id] = rank(id) + 1
+	_my_tree(data)[id] = rank(id) + 1
 	MetaProgress.commit(data)
 	return true
 
@@ -545,7 +639,7 @@ static func refund(id: String) -> bool:
 	if not can_refund(id):
 		return false
 	var data: Dictionary = MetaProgress.load_all()
-	var tree: Dictionary = data["tree"]
+	var tree: Dictionary = _my_tree(data)
 	var r: int = rank(id) - 1
 	if r <= 0:
 		tree.erase(id)
@@ -572,7 +666,7 @@ static func reset_all() -> int:
 		return -1
 	var back: int = points_spent()
 	var data: Dictionary = MetaProgress.load_all()
-	data["tree"] = {}
+	(data["trees"] as Dictionary)[current_char()] = {}
 	MetaProgress.commit(data)
 	return back
 

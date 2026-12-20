@@ -1,7 +1,7 @@
 extends RefCounted
 
 
-const FIREBALL_DAMAGE := 30.0
+const FIREBALL_DAMAGE := 75.0
 const BODY_SCALE_REL := 0.7
 const SALVO_COOLDOWN_MIN := 1.8
 const SALVO_COOLDOWN_MAX := 2.8
@@ -57,6 +57,7 @@ const DASH_WINDUP := 0.55
 const DASH_TIME := 1.0
 const DASH_MULT := 4.5
 const DASH_MULT_P2 := 5.5
+const SUMMON_VOICE_COOLDOWN := 14.0
 
 const AbilitiesScript := preload("res://scripts/enemy_abilities.gd")
 
@@ -67,6 +68,7 @@ var _pumpkin_cd: float = PUMPKIN_FIRST
 var _bat_cd: float = BAT_FIRST
 var _dash_cd: float = DASH_FIRST
 var _busy: float = 0.0
+var _voice_cd: float = 0.0
 var _queue: Array = []
 
 
@@ -77,6 +79,7 @@ func setup(owner_enemy: Node2D) -> void:
 
 func process(delta: float, player: Node2D, dist: float) -> void:
 	_run_queue(delta)
+	_voice_cd -= delta
 	if _busy > 0.0:
 		_busy -= delta
 		return
@@ -142,6 +145,12 @@ func _anim(anim_name: String, duration: float) -> void:
 	e.call("emit_ability_vfx", "boss_event", {"k": "anim", "n": anim_name, "d": duration})
 
 
+func _sfx(event: String, data: Dictionary = {}) -> void:
+	data["k"] = "sfx"
+	data["s"] = event
+	e.call("emit_ability_vfx", "boss_event", data)
+
+
 func _lock(seconds: float) -> void:
 	e.set("ability_move_lock", maxf(float(e.get("ability_move_lock")), seconds))
 	e.set("_ranged_timer", maxf(float(e.get("_ranged_timer")), seconds))
@@ -153,6 +162,7 @@ func _begin_salvo(player: Node2D) -> void:
 	_lock(SALVO_BUSY)
 	_anim("cast", 0.8)
 	var shots: int = SALVO_SHOTS_P2 if _phase2() else SALVO_SHOTS
+	_sfx("salvo", {"n": shots})
 	for k in range(shots):
 		_after(SALVO_WINDUP + k * SALVO_GAP, _fire_one.bind(player, k, shots))
 
@@ -186,6 +196,7 @@ func _begin_ring() -> void:
 	_ring_cd = randf_range(RING_CD_MIN, RING_CD_MAX) * _haste()
 	_lock(RING_BUSY)
 	_anim("cast", 0.8)
+	_sfx("ring_p2" if _phase2() else "ring")
 	_after(RING_WINDUP, _fire_ring)
 
 
@@ -208,6 +219,7 @@ func _begin_dash() -> void:
 	_dash_cd = randf_range(DASH_CD_MIN, DASH_CD_MAX) * _haste()
 	_lock(DASH_WINDUP)
 	_anim("cast", DASH_WINDUP)
+	_sfx("dash")
 	_after(DASH_WINDUP, _dash_go)
 	_after(DASH_WINDUP + DASH_TIME, _dash_end)
 
@@ -231,6 +243,10 @@ func _begin_summon(kind: String) -> void:
 	else:
 		_bat_cd = randf_range(BAT_CD_MIN, BAT_CD_MAX) * _haste()
 		_anim("summon", 1.1)
+	var voice: bool = _voice_cd <= 0.0
+	if voice:
+		_voice_cd = SUMMON_VOICE_COOLDOWN
+	_sfx("summon", {"v": voice})
 	_after(SUMMON_WINDUP, _spawn_wave.bind(kind))
 
 
@@ -262,7 +278,7 @@ func _spawner() -> Node:
 
 
 func _player_count() -> int:
-	return maxi(1, NetworkManager.game_player_count() if NetworkManager.is_multiplayer_active else 1)
+	return maxi(1, NetworkManager.game_player_count() if NetworkManager.net_active_scene() else 1)
 
 
 func _alive_count(kind: String) -> int:

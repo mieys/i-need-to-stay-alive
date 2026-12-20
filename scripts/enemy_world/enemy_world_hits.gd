@@ -16,12 +16,14 @@ static func world(tree: SceneTree) -> Object:
 	return b.world
 
 
-func poll(w: Object, pos: Vector2, radius: float) -> Array:
+func poll(w: Object, pos: Vector2, radius: float, accept: Callable = Callable()) -> Array:
 	var from: Vector2 = _last if _has_last else pos
 	var hits: Array = w.call("query_segment", from, pos, radius)
 	var now: Dictionary = {}
 	var entered: Array = []
 	for e in hits:
+		if accept.is_valid() and not bool(accept.call(e, from, pos)):
+			continue
 		var id: int = (e as Object).get_instance_id()
 		now[id] = true
 		if not _inside.has(id):

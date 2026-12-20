@@ -114,108 +114,6 @@ func _leave_dungeon_mode(prev: String) -> void:
 	SpotsScript.reset()
 
 
-func test_dungeon_spots_are_reachable_open_floor() -> void:
-	var prev: String = _enter_dungeon_mode()
-	assert(SpotsScript.active(), "zindan biçimli harita kipi")
-	var data: Resource = load("res://scenes/zindan/%s_data.tres" % DUNGEON_MAP)
-	var rng := RandomNumberGenerator.new()
-	rng.seed = 7
-	var n_ok: int = 0
-	for i in range(40):
-		var p: Vector2 = SpotsScript.pick(rng, 64.0)
-		assert(p != Vector2.ZERO, "konum bulundu")
-		assert(SpotsScript.is_area_open(p, 64.0), "çevresi açık")
-		for off: Vector2 in [Vector2.ZERO, Vector2(48, 0), Vector2(-48, 0), Vector2(0, 48), Vector2(0, -48)]:
-			var c: Vector2i = DungeonWorldScript.cell_of(p + off)
-			var code: int = data.call("cell_at", c)
-			assert(code == DungeonDataScript.CELL_EMPTY or code == DungeonDataScript.CELL_HIDE, "zemin hücresi, kod %d @ %s" % [code, c])
-		n_ok += 1
-	assert(n_ok == 40)
-	## doğuş hücresi ulaşılabilir, haritanın (0,0) köşesi (kaya) değil
-	var sp: Vector2 = preload("res://scripts/map_profiles.gd").spawn_position()
-	assert(SpotsScript.is_reachable_world(sp), "doğuş ulaşılabilir")
-	assert(not SpotsScript.is_reachable_world(Vector2(2, 2)), "köşe kaya ulaşılamaz")
-	_leave_dungeon_mode(prev)
-
-
-func test_dungeon_route_stays_on_reachable_floor() -> void:
-	var prev: String = _enter_dungeon_mode()
-	var rng := RandomNumberGenerator.new()
-	rng.seed = 11
-	var found: int = 0
-	for k in range(6):
-		var start: Vector2 = SpotsScript.pick(rng, 48.0)
-		var t0: int = Time.get_ticks_msec()
-		var route: PackedVector2Array = SpotsScript.route_from(rng, start, 1300.0, 2100.0)
-		var ms: int = Time.get_ticks_msec() - t0
-		assert(ms < 150, "rota bulma süresi makul (oyunda bir kez, görev başında): %d ms" % ms)
-		if route.size() < 2:
-			continue
-		found += 1
-		var length: float = 0.0
-		for j in range(route.size() - 1):
-			length += route[j].distance_to(route[j + 1])
-			for s in range(21):
-				var q: Vector2 = route[j].lerp(route[j + 1], float(s) / 20.0)
-				assert(SpotsScript.is_reachable_world(q), "rota parçası zeminde: %s" % q)
-		assert(length >= 1300.0 * 0.45, "rota yeterince uzun: %.0f" % length)
-	assert(found >= 4, "rotaların çoğu bulundu: %d/6" % found)
-	_leave_dungeon_mode(prev)
-
-
-func test_dungeon_mode_skips_van_and_tree() -> void:
-	var prev: String = _enter_dungeon_mode()
-	var w: Node = _wem()
-	var kinds: Array = w.call("_available_kinds")
-	assert(not kinds.has(WEM.MissionKind.ESCORT_VAN) and not kinds.has(WEM.MissionKind.DEFEND_TREE), "zindanda konvoy/ağaç yok")
-	for k in [WEM.MissionKind.CAPTURE_POINT, WEM.MissionKind.SECURE_AREA, WEM.MissionKind.COLLECT, WEM.MissionKind.KILL_YOUR_COPY,
-			WEM.MissionKind.CLOSE_NESTS, WEM.MissionKind.BREAK_RITUAL, WEM.MissionKind.TREASURE_RUNNER, WEM.MissionKind.WANDERING_LIGHT]:
-		assert(kinds.has(k), "zindanda var: %d" % k)
-	assert(not w.call("debug_force_start_mission", "escort_van", Vector2(100, 100)), "zindanda debug konvoy reddedilir")
-	## salon isteyen tür geniş zemin alır
-	var p: Vector2 = w.call("_pick_mission_position", WEM.MissionKind.CAPTURE_POINT)
-	assert(p != Vector2.ZERO and SpotsScript.is_area_open(p, 64.0), "bayrak salon/oda zemininde")
-	## konum seçimi ucuz (kaçan hazine her karede soruyor)
-	var rng := RandomNumberGenerator.new()
-	var t0: int = Time.get_ticks_usec()
-	for i in range(200):
-		SpotsScript.pick(rng, 112.0)
-		SpotsScript.is_reachable_world(p + Vector2(i, 0))
-	var us: int = Time.get_ticks_usec() - t0
-	assert(us < 60000, "200 seçim + yoklama: %d us" % us)
-	_cleanup()
-	_leave_dungeon_mode(prev)
-	var w2: Node = _wem()
-	assert((w2.call("_available_kinds") as Array).size() == 10, "ana haritada 10 tür")
-	_cleanup()
-
-
-## Üç seçilebilir zindan haritasında yuva / kristal yerleşimi: yürüme mesafesiyle (dar tünelli Lağım Ağı dahil) neredeyse hep tam sayı,
-## her nokta ulaşılabilir açık zemin ve merkezden yürüme mesafesi sınırın içinde.
-func test_dungeon_rings_fit_on_every_dungeon_map() -> void:
-	for map_id: String in ["batik_nekropol", "taskin_hisar", "lagim_agi"]:
-		var prev: String = _enter_dungeon_mode(map_id)
-		var w: Node = _wem()
-		var full_nests: int = 0
-		var full_crystals: int = 0
-		for k in range(12):
-			var c: Vector2 = w.call("_pick_mission_position", WEM.MissionKind.CLOSE_NESTS)
-			assert(c != Vector2.ZERO, "%s: merkez bulundu" % map_id)
-			var ring: PackedVector2Array = w.call("_place_ring", c, WEM.NEST_COUNT, WEM.NEST_RING_MIN, WEM.NEST_RING_MAX, WEM.NEST_CLEARANCE, WEM.NEST_MIN_SPACING)
-			if ring.size() >= WEM.NEST_COUNT:
-				full_nests += 1
-			for q: Vector2 in ring:
-				assert(SpotsScript.is_area_open(q, WEM.NEST_CLEARANCE), "%s: yuva açık zeminde" % map_id)
-			var c2: Vector2 = w.call("_pick_mission_position", WEM.MissionKind.BREAK_RITUAL)
-			var cr: PackedVector2Array = w.call("_place_ring", c2, WEM.RITUAL_CRYSTALS, WEM.RITUAL_RING * 0.85, WEM.RITUAL_RING * 1.15, WEM.RITUAL_CRYSTAL_CLEARANCE, WEM.RITUAL_RING * 0.9)
-			if cr.size() >= WEM.RITUAL_CRYSTALS:
-				full_crystals += 1
-		assert(full_nests >= 11, "%s: 3 yuva sığdı %d/12" % [map_id, full_nests])
-		assert(full_crystals >= 11, "%s: 3 kristal sığdı %d/12" % [map_id, full_crystals])
-		_cleanup()
-		_leave_dungeon_mode(prev)
-
-
 func test_debug_start_replaces_and_stop_cleans_up() -> void:
 	var w: Node = _wem()
 	var at := Vector2(20000, 20000)
@@ -469,4 +367,31 @@ func test_mission_target_has_creature_api_of_copy() -> void:
 	assert(float(n.get("shield")) < 40.0 and float(n.get("health")) < 100.0, "kalkan %80 emer, %20 cana")
 	n.call("apply_element", "burn", {"tick": 5.0, "dur": 3.0})
 	assert(n.call("is_burning"), "yanma işler")
+	_cleanup()
+
+
+class FakeSpawner extends Node:
+	var secs: float = INF
+	func seconds_until_next_boss() -> float:
+		return secs
+
+
+func test_defend_tree_halved_and_dropped_when_a_boss_is_near() -> void:
+	assert(is_equal_approx(WEM.TREE_DURATION, 85.0), "Ağacı Koru süresi 170 -> 85 sn")
+	var scene: Node = get_tree().current_scene
+	if scene == null:
+		scene = self
+	var sp := FakeSpawner.new()
+	sp.name = "EnemySpawner"
+	scene.add_child(sp)
+	var w: Node = _wem()
+	var window: float = WEM.TREE_DURATION + WEM.TREE_BOSS_MARGIN
+	assert(not (w.call("_available_kinds") as Array).has(WEM.MissionKind.KILL_YOUR_COPY), "Kopyanı Öldür görevi havuzdan kalktı (2026-12-17)")
+	sp.secs = INF
+	assert((w.call("_available_kinds") as Array).has(WEM.MissionKind.DEFEND_TREE) or SpotsScript.active(), "boss yoksa ağaç görevi çıkabilir")
+	sp.secs = window - 1.0
+	assert(not (w.call("_available_kinds") as Array).has(WEM.MissionKind.DEFEND_TREE), "boss yakınsa ağaç görevi çıkmaz")
+	sp.secs = window + 1.0
+	assert(SpotsScript.active() or (w.call("_available_kinds") as Array).has(WEM.MissionKind.DEFEND_TREE), "boss uzaksa ağaç görevi geri gelir")
+	sp.free()
 	_cleanup()

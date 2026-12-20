@@ -24,23 +24,38 @@ KAMP = os.path.join(ROOT, "tools", "kamp", "kaynak")
 # 2026-11-16 UZAKLAŞTIRMA (kullanıcı: "sahneyi azcık uzaklaştır"): kadraj 320x180 -> 384x216 dünya px (oyunda x5, önce x6), sol üst
 # (34, 26) px geride - bu dosyadaki ve menu_camp_scene.gd'deki bütün kadraj konumları bu kadar kaydırıldı (kamp ekranda aynı yerde kalır).
 # (Aynı gün x4 / 480x270 "kadrajC" denendi, kullanıcı "öncekine dön" dedi -> yine 384x216 "kadrajB".)
-W, H = 384, 216
+# 2026-12-17 OYUNLA BİREBİR (kullanıcı: "ana menüdeki sahne gerçek oyundaki boyutu yansıtmıyor"): kadraj 960x540 dünya px "kadrajD" =
+# oyun kamerasının gördüğü alan (zoom 2, 1920x1080), menüde x2. Eski kadraj konumları +KAYMA (ateş ekranda aynı yerde kalır).
+# Kamp yerleşimi ateşin çevresinde x1,5 açıldı (karakter 0,6 -> 0,9 dünya px/piksel büyüdü); Talon / meşale kıyıda aynı.
+KADRAJ = "kadrajD"
+# 2026-12-17 (2) "sahneyi biraz yakınlaştır": menü x2,5 -> kadrajD'nin KIRP kutusu (768x432) yazılır; konumlar yine 960x540 kadrajda.
+KIRP = (102, 83, 870, 515)
+W, H = 960, 540
 
 # (kaynak, kutu) - kutu sayfa pikselinde; kırpılıp alfa sınırına daraltılır.
 SRC = {
     "kutuk_yatay": (os.path.join(KAMP, "Tents_n_objects.png"), (202, 613, 247, 626)),
     "tabure": (os.path.join(EV, "Interior_objects.png"), (182, 24, 191, 37)),  # küçük yuvarlak ahşap tabure (ev içi seti)
     "yastik": (os.path.join(KAMP, "Tents_n_objects.png"), (206, 656, 229, 681)),
+    # 2026-12-17 büyükanne taburede, önünde yemek malzemeleri (avcı kulübesi seti: yuvarlak tabure, kase, ekmek sepeti, çuval)
+    "bab_tabure": (os.path.join(EV, "Avci_esyalari.png"), (308, 194, 317, 207)),
+    "kase": (os.path.join(EV, "Avci_esyalari.png"), (306, 68, 318, 78)),
+    "sepet": (os.path.join(EV, "Avci_esyalari.png"), (321, 66, 334, 79)),
+    "cuval": (os.path.join(EV, "Avci_esyalari.png"), (274, 67, 286, 79)),
 }
 
 # Düz yer örtüleri (önce, sırasız) + eşyalar (ayak y'ye göre sıralı). (parça, ayak ortası x, ayak y) - dünya px (kadraj içi).
 # Ateş çukuru ayağı menu_camp_scene.gd FIRE_FOOT = (170, 141); karakterler PARTY.
 FLATS = [
-    ("yastik", 173, 164),             # batı: Büyücü Kız'ın yastıkları
+    ("yastik", 464, 412),             # batı: Büyücü Kız'ın yastıkları
 ]
 PROPS = [
-    ("kutuk_yatay", 204, 134),        # kuzey: Şovalye + Matthew'in oturduğu kütük
-    ("tabure", 242, 164),             # doğu: Elara'nın oturduğu küçük tabure (2026-11-16 ağaç kütüğü yerine - kullanıcı: "kütüğe değil küçük bir tabureye otursun")
+    ("kutuk_yatay", 510, 367),        # kuzey: Şovalye + Matthew'in oturduğu kütük
+    ("tabure", 567, 412),
+    ("cuval", 447, 445),               # büyükannenin arkası
+    ("bab_tabure", 460, 447),          # büyükannenin taburesi (menu_camp_scene.gd BABAANNE ayağı (462, 446) - (102, 83))
+    ("kase", 474, 448),                # önünde: kase + ekmek sepeti
+    ("sepet", 485, 450),             # doğu: Elara'nın oturduğu küçük tabure (2026-11-16 ağaç kütüğü yerine - kullanıcı: "kütüğe değil küçük bir tabureye otursun")
 ]
 
 
@@ -55,7 +70,7 @@ def cut(name):
 # solundaki turkuaz yapraklı turuncu çiçek öbeği + taburenin üstünde Elara'nın saç hizasındaki turuncu çiçek (saçının arkasından kırmızı benek
 # gibi görünüyordu). Bölgedeki çiçek renkleri (taç yaprak, koyu sap, turkuaz yaprak, gölgesi) çevredeki çim rengiyle doldurulur; arkadaki
 # açık yeşil uzun fide durur.
-CICEK_BOLGE = (228, 142, 250, 166)
+CICEK_BOLGE = (536, 386, 575, 414)
 CIM_RENK = {(103, 154, 82), (110, 159, 85)}
 
 
@@ -75,7 +90,8 @@ def cicek_rengi(c):
 # ADA RENGİ (2026-12-03): ada çimi (koyu teal + "v" izleri) cicek_rengi'nin "turkuaz yaprak" / "koyu sap" kurallarına da uyuyor ve CIM_RENK ana
 # haritanın çim tonları -> renk kuralı çimi de silerdi. Çiçek pikselleri ana harita renkli eski çekimden bir kez çıkarılmış maskeden okunur
 # (out/kadrajB_cicek_maske.png, kadraj aynı) ve maske DIŞINDAKİ komşuların en sık rengiyle doldurulur. Maske yoksa eski renk kuralı.
-CICEK_MASKE = os.path.join(HERE, "out", "kadrajB_cicek_maske.png")
+CICEK_MASKE = os.path.join(HERE, "out", KADRAJ + "_cicek_maske.png")
+ANA_HAM = os.path.join(HERE, "out", KADRAJ + "_ana.png")
 
 
 def cicek_maskesi_yaz(ana_ham):
@@ -91,6 +107,8 @@ def cicek_maskesi_yaz(ana_ham):
 
 
 def cicek_sil(img):
+    if not os.path.exists(CICEK_MASKE) and os.path.exists(ANA_HAM):
+        cicek_maskesi_yaz(Image.open(ANA_HAM).convert("RGBA"))
     if os.path.exists(CICEK_MASKE):
         return _cicek_sil_maske(img, Image.open(CICEK_MASKE).convert("L").load())
     px = img.load()
@@ -174,10 +192,12 @@ AKINTI_KIYI_PAY = 4  # nehir bölgesi = su maskesi + bu kadar px (kıyı köpü�
 # ADA RENGİ (2026-12-03): çekim artık ada profilinin su rengiyle (hr_su_ayar, koyu camgöbeği) -> water_mask'ın "mavi" kuralı suyu tanımaz.
 # Kadraj değişmediği için su geometrisi aynı: maske ana harita renkli eski çekimden üretilmiş hazır maskeden okunur (out/kadrajB_su_maske.png =
 # ada öncesi assets/ui/ana_menu/nehir_kamp_su.png). Kadraj değişirse: KAMP_ANA=1 ile çekip bu dosyayı sil, maske yine renkten çıkar.
-SU_MASKE = os.path.join(HERE, "out", "kadrajB_su_maske.png")
+SU_MASKE = os.path.join(HERE, "out", KADRAJ + "_su_maske.png")
 
 
 def su_maskesi(tam):
+    if not os.path.exists(SU_MASKE) and os.path.exists(ANA_HAM):
+        water_mask(Image.open(ANA_HAM).convert("RGBA")).save(SU_MASKE)
     if os.path.exists(SU_MASKE):
         m = Image.open(SU_MASKE).convert("L")
         assert m.size == (W, H), m.size
@@ -188,42 +208,34 @@ def su_maskesi(tam):
 def _nehir_bolgesi(base):
     """Su maskesinin AKINTI_KIYI_PAY px genişletilmişi: yalnız burası şeride girer. Çayırdaki fideler / çalılar kendi rüzgâr
     shader'larıyla sürekli salınır (döngüsü yok) - onları almak döngüyü bozuyordu, tabanda durağan kalırlar."""
-    m = su_maskesi(base).load()
-    bolge = [[False] * W for _ in range(H)]
-    for y in range(H):
-        for x in range(W):
-            if m[x, y]:
-                for dy in range(-AKINTI_KIYI_PAY, AKINTI_KIYI_PAY + 1):
-                    for dx in range(-AKINTI_KIYI_PAY, AKINTI_KIYI_PAY + 1):
-                        if 0 <= x + dx < W and 0 <= y + dy < H:
-                            bolge[y + dy][x + dx] = True
+    m = np.asarray(su_maskesi(base)) > 0
+    p = AKINTI_KIYI_PAY
+    pad = np.pad(m, p)
+    bolge = np.zeros_like(m)
+    for dy in range(-p, p + 1):
+        for dx in range(-p, p + 1):
+            bolge |= pad[p + dy:p + dy + H, p + dx:p + dx + W]
     return bolge
 
 
 def akinti_serit(base):
     """Ham örnekler (haritanın TAMAMI, çimen/ağaç sallanması kapalı) -> nehir bölgesinde döngü; şeride yalnız döngü boyunca DEĞİŞEN
-    pikseller girer (gerisi saydam) - önü kapalı yerler (ağaç tepesi vb.) haritadaki gibi örtülü kalır."""
-    s = Image.open(os.path.join(HERE, "out", "kadrajB_akinti.png")).convert("RGBA")
-    n = (s.width // W) * (s.height // H)
-    kare = [s.crop(((i % AKINTI_SUTUN) * W, (i // AKINTI_SUTUN) * H, (i % AKINTI_SUTUN) * W + W, (i // AKINTI_SUTUN) * H + H))
-            for i in range(n)]
-    kare = [k for k in kare if k.getbbox() is not None]  # ızgaranın boş artığı
+    pikseller girer (gerisi saydam) - önü kapalı yerler (ağaç tepesi vb.) haritadaki gibi örtülü kalır.
+    2026-12-17: kare = değişen piksellerin kutusu (960x540 kadrajda tam kare 72 x 2 MB olurdu) -> (şerit, döngü, ms, kutu, değişen maskesi)."""
+    s = Image.open(os.path.join(HERE, "out", KADRAJ + "_akinti.png")).convert("RGBA")
     bolge = _nehir_bolgesi(base)
-    disari = Image.new("L", (W, H), 0)
-    dp = disari.load()
-    for y in range(H):
-        for x in range(W):
-            if not bolge[y][x]:
-                dp[x, y] = 255
-    temiz = []
-    for k in kare:  # nehir bölgesi dışı saydam
-        k = k.copy()
-        k.paste((0, 0, 0, 0), (0, 0), disari)
-        temiz.append(k)
-    kare = temiz
-    # Döngü = ham örneklerde (50 ms ızgara) i ile i+P karelerinin nehir bölgesinde en az farklı olduğu P. Durumları tek tek eşleştirmek
-    # (karolar 120 ms adımla döner, 50 ms örnekleme adım sınırlarında titrer) döngüyü bozuyordu; ham örnekler olduğu gibi 50 ms'de oynatılır.
-    arr = [np.asarray(k).astype(np.int16) for k in kare]
+    ys, xs = np.nonzero(bolge)
+    bx0, by0, bx1, by1 = int(xs.min()), int(ys.min()), int(xs.max()) + 1, int(ys.max()) + 1
+    n = (s.width // W) * (s.height // H)
+    sa = np.asarray(s)
+    arr = []
+    for i in range(n):
+        x0, y0 = (i % AKINTI_SUTUN) * W, (i // AKINTI_SUTUN) * H
+        k = sa[y0 + by0:y0 + by1, x0 + bx0:x0 + bx1].astype(np.int16)
+        if not k[:, :, 3].any():
+            continue
+        k = np.where(bolge[by0:by1, bx0:bx1, None], k, 0)
+        arr.append(k)
     en_iyi = None
     for p in range(AKINTI_EN_AZ, len(arr) - 12, AKINTI_HIZA):
         fark = np.mean([int((np.abs(arr[i] - arr[i + p]).sum(axis=2) > 0).sum()) for i in range(len(arr) - p)])
@@ -232,22 +244,32 @@ def akinti_serit(base):
     donem = en_iyi[0]
     print("akinti: donem %d ornek (%.0f ms), ort. fark %.1f px" % (donem, donem * AKINTI_ORNEK_MS, en_iyi[1]))
     dongu = arr[:donem]
-    degisen = np.zeros((H, W), bool)
+    degisen_k = np.zeros(dongu[0].shape[:2], bool)
     for a in dongu[1:]:
-        degisen |= np.abs(a - dongu[0]).sum(axis=2) > 0
-    satir = (donem + AKINTI_SUTUN - 1) // AKINTI_SUTUN
-    izgara = np.zeros((H * satir, W * AKINTI_SUTUN, 4), np.uint8)
+        degisen_k |= np.abs(a - dongu[0]).sum(axis=2) > 0
+    degisen = np.zeros((H, W), bool)
+    degisen[by0:by1, bx0:bx1] = degisen_k
+    # SIKIŞIK ŞERİT: değişen piksel sayısı N (satır sırasıyla) x döngü kareleri; dizin dokusu (W x H) her değişen pikselin sütununu
+    # R + G*256 olarak tutar (A = 255). shaders/kamp_akinti.gdshader oynatır.
+    ys, xs = np.nonzero(degisen)
+    n_px = len(ys)
+    assert n_px < 16384, n_px
+    serit = np.zeros((donem, n_px, 4), np.uint8)
     for i, a in enumerate(dongu):
-        kare_px = np.where(degisen[..., None], a, 0).astype(np.uint8)
-        izgara[(i // AKINTI_SUTUN) * H:(i // AKINTI_SUTUN + 1) * H, (i % AKINTI_SUTUN) * W:(i % AKINTI_SUTUN + 1) * W] = kare_px
-    print("akinti: degisen piksel %d" % int(degisen.sum()))
-    return Image.fromarray(izgara, "RGBA"), donem, float(AKINTI_ORNEK_MS)
+        serit[i] = a[ys - by0, xs - bx0].astype(np.uint8)
+    dizin = np.zeros((H, W, 4), np.uint8)
+    idx = np.arange(n_px)
+    dizin[ys, xs, 0] = idx & 255
+    dizin[ys, xs, 1] = idx >> 8
+    dizin[ys, xs, 3] = 255
+    print("akinti: degisen piksel %d (serit %dx%d)" % (n_px, n_px, donem))
+    return Image.fromarray(serit, "RGBA"), donem, float(AKINTI_ORNEK_MS), Image.fromarray(dizin, "RGBA"), degisen
 
 
 # SALLANAN BİTKİLER (2026-11-16, kullanıcı: "ağaçlar ve çalılar sallanmıyor, sallanmalıydı ama yavaşça"): taban durağan yakalama olduğu için
 # bitkiler donuktu. kamp_capture.gd KAMP_ZEMIN=1 aynı kadrajı iki kez çeker: <ad>_bitkili (her şey) + <ad>_zemin (oyunda sallanan ağaç / çalı /
 # çiçek hücreleri silinmiş). Fark = bitki pikselleri -> taban artık BİTKİSİZ zemin, bitkiler ayrı katman (nehir_kamp_bitki.png) + piksel başına
-# veri (nehir_kamp_bitki_veri.png, RGBA8: R = bitkinin kök satırı (en alt opak satır + 1), G = boyu, B = faz, A = 255 geçerli). Bitki = 8-komşu
+# veri (nehir_kamp_bitki_veri.png, RGBA8: R = pikselden bitkinin kök satırına uzaklık (en alt opak satır + 1 - y), G = boyu, B = faz, A = 255 geçerli). Bitki = 8-komşu
 # bağlı piksel öbeği; veri yatayda BITKI_PAY px boşluğa da yayılır (bitki sallanınca kenarının dışına düşen ekran pikseli de kendi bitkisini bulsun).
 # Sallanma shaders/kamp_bitki.gdshader (oyunun sallanan ağaç.gdshader eğrisi: kök sabit, tepe en çok).
 BITKI_PAY = 2
@@ -292,7 +314,7 @@ def agac_dibi(a, mask):
     return sil
 
 
-def bitki_katmani(dolu_ham, zemin_ham, dolu, zemin, serit):
+def bitki_katmani(dolu_ham, zemin_ham, dolu, zemin, hareketli):
     """(bitki RGBA, veri RGBA). Ham fark VE eşyalı/çiçeksiz hâllerin farkı: eşyanın örttüğü ya da cicek_sil'in sildiği piksel bitki sayılmaz.
     Akıntı şeridinin herhangi bir karesinde değişen piksel (kıyı köpüğü, akıntı çizgisi: iki çekim arasında karo animasyonu ilerler) de sayılmaz."""
     a_ham = np.asarray(dolu_ham).astype(int)
@@ -300,11 +322,6 @@ def bitki_katmani(dolu_ham, zemin_ham, dolu, zemin, serit):
     a = np.asarray(dolu).astype(int)
     b = np.asarray(zemin).astype(int)
     mask = (np.abs(a_ham - b_ham).sum(2) > 0) & (np.abs(a - b).sum(2) > 0) & (np.abs(a - a_ham).sum(2) == 0)
-    s_alfa = np.asarray(serit)[:, :, 3]
-    hareketli = np.zeros((H, W), bool)
-    for sy in range(0, s_alfa.shape[0], H):
-        for sx in range(0, s_alfa.shape[1], W):
-            hareketli |= s_alfa[sy:sy + H, sx:sx + W] > 0
     mask &= ~hareketli
     mask &= ~agac_dibi(a, mask)
     bitki = np.zeros((H, W, 4), np.uint8)
@@ -333,7 +350,7 @@ def bitki_katmani(dolu_ham, zemin_ham, dolu, zemin, serit):
         boy = min(255, kok - min(ys))
         faz = (int(sum(xs) / len(xs)) * 37 + kok * 11) % 256
         for y, x in noktalar:
-            veri[y, x] = (kok, boy, faz, 255)
+            veri[y, x] = (kok - y, boy, faz, 255)  # 2026-12-17: köke UZAKLIK (540 satırlık kadrajda mutlak satır 8 bite sığmaz)
     # yatay yayılma: boş pikseller en yakın bitki pikselinin verisini alır (önce 1 px uzaktakiler, sonra 2)
     dolu_veri = veri[:, :, 3] > 0
     for d in range(1, BITKI_PAY + 1):
@@ -353,24 +370,28 @@ def bitki_katmani(dolu_ham, zemin_ham, dolu, zemin, serit):
 
 
 def main():
-    base = Image.open(os.path.join(HERE, "out", "kadrajB.png")).convert("RGBA")
+    base = Image.open(os.path.join(HERE, "out", KADRAJ + ".png")).convert("RGBA")
     assert base.size == (W, H), base.size
     img = compose(base)
-    serit, adim, adim_ms = akinti_serit(base)
+    serit, adim, adim_ms, dizin, hareketli = akinti_serit(base)
     print("akinti: %d kare, kare %.1f ms (menu_camp_scene.gd AKINTI_FRAMES / AKINTI_FPS)" % (adim, adim_ms))
-    tam = base.copy()  # su maskesi kıyı sanatı DAHİL görüntüden (yoksa kıyı çimeni gece ışığında su gibi boyanırdı)
-    tam.alpha_composite(serit.crop((0, 0, W, H)))
-    mask = su_maskesi(tam)
+    mask = su_maskesi(base)
     bitki = veri = None
-    p_dolu = os.path.join(HERE, "out", "kadrajB_bitkili.png")
-    p_zemin = os.path.join(HERE, "out", "kadrajB_zemin.png")
+    p_dolu = os.path.join(HERE, "out", KADRAJ + "_bitkili.png")
+    p_zemin = os.path.join(HERE, "out", KADRAJ + "_zemin.png")
     if os.path.exists(p_dolu) and os.path.exists(p_zemin):
         dolu_ham = Image.open(p_dolu).convert("RGBA")
         zemin_ham = Image.open(p_zemin).convert("RGBA")
         dolu = compose(dolu_ham)
         zemin = compose(zemin_ham)
-        bitki, veri = bitki_katmani(dolu_ham, zemin_ham, dolu, zemin, serit)
+        bitki, veri = bitki_katmani(dolu_ham, zemin_ham, dolu, zemin, hareketli)
         img = zemin  # taban bitkisiz; bitkiler menu_camp_scene.gd "Bitkiler" katmanında sallanır
+    img = img.crop(KIRP)
+    mask = mask.crop(KIRP)
+    dizin = dizin.crop(KIRP)
+    if bitki is not None:
+        bitki = bitki.crop(KIRP)
+        veri = veri.crop(KIRP)
     if "--oyun" in sys.argv:
         out = os.path.join(ROOT, "assets", "ui", "ana_menu")
         img.save(os.path.join(out, "nehir_kamp.png"))
@@ -379,10 +400,11 @@ def main():
             veri.save(os.path.join(out, "nehir_kamp_bitki_veri.png"))
         mask.save(os.path.join(out, "nehir_kamp_su.png"))
         serit.save(os.path.join(out, "nehir_kamp_akinti.png"))
+        dizin.save(os.path.join(out, "nehir_kamp_akinti_dizin.png"))
         print("yazildi:", out)
-    prev = img.resize((W * 3, H * 3), Image.NEAREST)
+    prev = img.resize((img.width * 2, img.height * 2), Image.NEAREST)
     prev.save(os.path.join(HERE, "out", "nehir_kamp_onizleme.png"))
-    mask.resize((W * 2, H * 2), Image.NEAREST).save(os.path.join(HERE, "out", "nehir_kamp_su_onizleme.png"))
+    mask.resize((mask.width * 2, mask.height * 2), Image.NEAREST).save(os.path.join(HERE, "out", "nehir_kamp_su_onizleme.png"))
 
 
 if __name__ == "__main__":

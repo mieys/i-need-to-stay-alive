@@ -58,6 +58,7 @@ func test_screen_selects_and_confirms() -> void:
 	add_child(s)
 	await get_tree().process_frame
 	assert(s.call("get_pick") == "dort_kose")
+	assert(s.size == s.get_viewport_rect().size, "ekran tüm görüntüyü kaplamalı, yoksa fare alttaki karakter seçimine geçer: " + str(s.size))
 	assert(s.find_child("Back", true, false) != null and s.find_child("Go", true, false) != null)
 	var nm: Label = s.find_child("MapName", true, false)
 	assert(nm.text.begins_with("1."), nm.text)
@@ -217,14 +218,14 @@ func test_world_map_rpc_updates_state_and_signal() -> void:
 	var got: Array = []
 	var cb := func(open: bool, id: String) -> void: got.append([open, id])
 	NetworkManager.world_map_changed.connect(cb)
-	NetworkManager.call("_rpc_world_map", true, "col", PackedStringArray(["dort_kose", "col_ada"]))
-	assert(NetworkManager.world_map_open and NetworkManager.world_map_pick == "col")
+	NetworkManager.call("_rpc_world_map", true, "col_ada", PackedStringArray(["dort_kose", "col_ada"]))
+	assert(NetworkManager.world_map_open and NetworkManager.world_map_pick == "col_ada")
 	assert(NetworkManager.world_map_open_ids == ["dort_kose", "col_ada"])
 	NetworkManager.call("_rpc_world_map", true, "yok_boyle", PackedStringArray(["dort_kose"]))
 	assert(NetworkManager.world_map_pick == MapProfiles.DEFAULT_ID, "bilinmeyen harita ana haritaya düşer")
 	NetworkManager.call("_rpc_world_map", false, "", PackedStringArray())
 	assert(not NetworkManager.world_map_open)
-	assert(got.size() == 3 and got[0] == [true, "col"] and got[2][0] == false)
+	assert(got.size() == 3 and got[0] == [true, "col_ada"] and got[2][0] == false)
 	NetworkManager.world_map_changed.disconnect(cb)
 	NetworkManager.world_map_open_ids = []
 	## host olmayan tekli oyunda yayın hiçbir şey göndermez

@@ -13,6 +13,7 @@ const MobileUIScript := preload("res://scripts/mobile_ui.gd")
 const ReadingUiWatcher := preload("res://scripts/reading_ui_watcher.gd")
 const DarkKit := preload("res://scripts/shop_dark_kit.gd")
 const WeaponScript := preload("res://scripts/weapon.gd")
+const LevelMarket := preload("res://scripts/level_market.gd")
 const DamageStats := preload("res://scripts/damage_stats.gd")
 const DMG_COL := Color("#e8885a")
 
@@ -319,6 +320,10 @@ func _refresh_left() -> void:
 	UISound.connect_all_buttons(_left_box)
 
 
+func _slot_key(slot: int) -> String:
+	return str((GameManager.owned_weapons[slot] as Dictionary).get("key", "")) if slot >= 0 and slot < GameManager.owned_weapons.size() else ""
+
+
 func _slot_tier(slot: int) -> int:
 	var ench: Dictionary = Logic.slot_enchant(slot)
 	if ench.is_empty():
@@ -516,7 +521,7 @@ func _refresh_center() -> void:
 			_details_trait.text = str(def2.get("name", ""))
 			if str(_selected.get("type", "")) == "wplus":
 				_details_kind.text = "GÜÇLENDİRME (SINIRSIZ)"
-				_details_desc.text = Loc.t("Özel geliştirmeler 5. kademede biter. Bundan sonra her güçlendirme silaha yalnız stat verir (+%%%d hasar, +%%%d saldırı hızı). Sınır yok; fiyat her alımda artar.") % [
+				_details_desc.text = Loc.t("Özel geliştirmeler 5. kademede biter. Bundan sonra her güçlendirme silaha yalnız stat verir (+%%%d hasar, +%%%d silah hızı). Sınır yok; fiyat her alımda artar.") % [
 						roundi(WeaponScript.TIER_DAMAGE_PER_STEP * 100.0), roundi(WeaponScript.TIER_FIRE_RATE_PER_STEP * 100.0)]
 			else:
 				_details_kind.text = "TEMEL ÖZELLİK"
@@ -1039,7 +1044,7 @@ func _refresh_row(r: Dictionary) -> void:
 			var p_open: bool = EnchantDefs.is_complete(Logic.slot_enchant(p_slot))
 			(r["name"] as Label).text = _entry_name(entry)
 			(r["name"] as Label).add_theme_color_override("font_color", _k.c("text") if p_open else _k.c("dim"))
-			sub.text = Loc.t("Yalnız stat: +%%%d hasar, +%%%d saldırı hızı · sınırsız") % [roundi(WeaponScript.TIER_DAMAGE_PER_STEP * 100.0),
+			sub.text = Loc.t("Yalnız stat: +%%%d hasar, +%%%d silah hızı · sınırsız") % [roundi(WeaponScript.TIER_DAMAGE_PER_STEP * 100.0),
 					roundi(WeaponScript.TIER_FIRE_RATE_PER_STEP * 100.0)] if p_open else "5. kademeden (final) sonra açılır · sınırsız"
 			_set_lead(r, "p%s%d" % [p_open, Logic.wplus_count(p_slot)], func() -> Control: return _plus_badge(p_slot, 44.0, false))
 	if kind != "wupgrade":
@@ -1124,14 +1129,10 @@ func _refresh_details() -> void:
 		var s_t0: int = _slot_tier(s_slot)
 		var s_t1: int = 5 if bool(_selected.get("final", false)) else mini(4, s_t0 + 1)
 		if s_t1 != s_t0:
-			var d_dmg: int = roundi((WeaponScript.tier_damage_mult(s_t1) / WeaponScript.tier_damage_mult(s_t0) - 1.0) * 100.0)
-			var d_spd: int = roundi((WeaponScript.tier_fire_rate_mult(s_t0) / WeaponScript.tier_fire_rate_mult(s_t1) - 1.0) * 100.0)
-			_tier_row.add_child(_k.lbl(Loc.t("+%%%d hasar, +%%%d saldırı hızı") % [d_dmg, d_spd], 24, _k.c("good")))
+			_tier_row.add_child(_k.lbl(", ".join(LevelMarket.tier_gain_lines(_slot_key(s_slot), s_t0, s_t1)), 24, _k.c("good")))
 	if kind == "wplus" and EnchantDefs.is_complete(Logic.slot_enchant(int(_selected.get("slot", 0)))):
 		var p_t0: int = 5 + Logic.wplus_count(int(_selected.get("slot", 0)))
-		var p_dmg: int = roundi((WeaponScript.tier_damage_mult(p_t0 + 1) / WeaponScript.tier_damage_mult(p_t0) - 1.0) * 100.0)
-		var p_spd: int = roundi((WeaponScript.tier_fire_rate_mult(p_t0) / WeaponScript.tier_fire_rate_mult(p_t0 + 1) - 1.0) * 100.0)
-		_tier_row.add_child(_k.lbl(Loc.t("+%%%d hasar, +%%%d saldırı hızı") % [p_dmg, p_spd], 24, _k.c("good")))
+		_tier_row.add_child(_k.lbl(", ".join(LevelMarket.tier_gain_lines(_slot_key(int(_selected.get("slot", 0))), p_t0, p_t0 + 1)), 24, _k.c("good")))
 	var label: String = "SATIN AL"
 	match kind:
 		"wupgrade", "upgrade", "wplus":

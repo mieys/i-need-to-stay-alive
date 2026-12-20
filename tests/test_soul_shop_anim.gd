@@ -96,13 +96,14 @@ func test_page_in_selection_purchase_restore() -> void:
 
 	## Sayfa değişimi: satırlar sırayla belirir.
 	shop.call("_on_tab_pressed", "pet")
-	var a: String = "pet:papagan"
-	var b: String = "pet:kelebek"
+	var a: String = "pet:kopek"
+	var b: String = "pet:" + MetaProgressScript.PET_EGG
+	assert(_row(shop, "pet:hayalet") == null and _row(shop, "pet:slime") == null, "sahip olunmayan evciller listede görünmemeli")
 	assert(_row(shop, a) != null and _row(shop, b) != null, "evcil satırları kuruldu")
 	assert(_row(shop, b).modulate.a < 0.5, "sayfa girişinde satırlar saydamdan başlamalı")
 	await _wait(SETTLE)
 	_assert_settled(shop, "evcil sayfası")
-	if not _row_on(shop, a): ## ilk seçili papağan değilse önce onu seç
+	if not _row_on(shop, a): ## ilk seçili o değilse önce onu seç
 		shop.call("_select", _find(shop, a))
 		await _wait(SETTLE)
 
@@ -145,7 +146,7 @@ func test_disabled_setting_is_instant() -> void:
 	_assert_settled(shop, "kapalı açılış")
 	shop.call("_on_tab_pressed", "pet")
 	_assert_settled(shop, "kapalı sayfa")
-	for id: String in ["pet:kelebek", "pet:papagan"]:
+	for id: String in ["pet:" + MetaProgressScript.PET_EGG, "pet:kopek"]:
 		shop.call("_select", _find(shop, id))
 		var fig := _figure(shop)
 		assert(is_zero_approx(fig.offset_left + fig.offset_right), "kapalıyken figür anında yerinde")

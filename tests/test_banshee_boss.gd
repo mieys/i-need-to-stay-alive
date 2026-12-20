@@ -99,7 +99,7 @@ func test_sheets_scene_tables_stats_and_size() -> void:
 	assert(BossBarArtScript.display_name("banshee1") == "BANSHEE", "boss barı adı")
 	var sp: Node = _spawner()
 	var b: Node = _boss(sp, Vector2(500, 500))
-	assert(b.max_health == 300000.0 and b.item_shield_max == 480000.0, "can/kalkan: %.0f / %.0f" % [b.max_health, b.item_shield_max])
+	assert(b.max_health == 300000.0 * SpawnerScript.BOSS_DEFENSE_CUT_2026_12_13 and b.item_shield_max == 480000.0 * SpawnerScript.BOSS_DEFENSE_CUT_2026_12_13, "can/kalkan: %.0f / %.0f" % [b.max_health, b.item_shield_max])
 	assert(absf(b.frame_sprite.scale.x - 1.6 * EntityScale.SIZE * EntityScale.BOSS_EXTRA * 1.47) < 0.001, "1,47x boyut (3x -> 2,1x 2026-10-10 -> 1,47x 2026-10-19, ikisi de %30 küçültme)")
 	assert(b.special_textures.has("dash") and b.special_textures.has("scream") and b.special_textures.has("appear"), "özel dokular")
 	_cleanup()

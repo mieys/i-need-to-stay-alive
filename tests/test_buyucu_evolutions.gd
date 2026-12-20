@@ -302,6 +302,8 @@ func test_e1_e4_arcane_blast_push_and_tornado_touch() -> void:
 	assert(t_enemy.elements.size() == 1 and str(t_enemy.elements[0][0]) == "vuln" and is_equal_approx(float(t_enemy.elements[0][1]["pct"]), 0.2),
 		"hortum teması +%%20 alınan hasar: %s" % str(t_enemy.elements))
 	assert(t_enemy.stuns == [1.0], "hortum teması 1 sn sersemletir")
+	p.buyucu_tornado_touch(t_enemy)
+	assert(t_enemy.stuns == [1.0], "aynı dökümde ikinci temas yeniden sersemletmez")
 	await get_tree().create_timer(1.2).timeout ## kalan sekmeler bitsin (madde 563: her sekme uçuş + 0,10 sn)
 	_cleanup()
 
@@ -443,7 +445,7 @@ func test_real_enemy_frost_slow_tint_and_boss_immunity() -> void:
 	await get_tree().physics_frame
 	en.apply_frost_slow(0.8, 6.0)
 	assert(is_equal_approx(en._slow_percent, 0.8) and is_equal_approx(en._slow_timer, 6.0), "%%80 yavaş (eşya tavanı %%75'i aşar): %.2f" % en._slow_percent)
-	assert(en._frost_chill_active(), "buz kristalleri kuruldu")
+	assert(en._frost_chill_active() and bool(en._frost_chill_fx.get("tint_only")), "yalnız mavimsi ton (buz asası gibi), kristal yok")
 	assert(en._status_tint_color() == en.FROST_SLOW_TINT_COLOR, "mavimsi ton")
 	en.apply_slow(0.9, 2.0) ## Kitelama Seti yolu hâlâ %75 tavanlı - frost yüksek değeri korunur
 	assert(is_equal_approx(en._slow_percent, 0.8), "daha düşük tavanlı yavaşlatma ezmez")
@@ -505,7 +507,12 @@ func test_passive_shows_wave_but_weapon_icon_stays_still() -> void:
 	var max_move: float = 0.0
 	var max_flash: float = 0.0
 	var wave_seen: bool = false
-	p._buyucu_on_skill_used("skill2", 0) ## hedef yok
+	p._buyucu_on_skill_used("skill2", 0)
+	for i in 3:
+		await get_tree().process_frame
+		for c in p.get_children():
+			assert(not str(c.scene_file_path).contains("surge_wave"), "E'de mor dalga halkası çıkmaz (2026-12-09)")
+	p._buyucu_on_skill_used("skill3", 1)
 	for i in 12:
 		await get_tree().process_frame
 		max_move = maxf(max_move, w.icon_sprite.global_position.distance_to(start))

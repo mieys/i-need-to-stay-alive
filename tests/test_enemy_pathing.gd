@@ -19,6 +19,12 @@ const REACH := 70.0
 var _spawned: Array[Node] = []
 
 
+
+## Zemin eski ana harita (harita_baked.tscn): oyunda yok ama genel çarpışma / yol kuralları onun üstünde sınanıyor.
+func _ready() -> void:
+	GameManager.selected_map = "ana"
+
+
 func _track(node: Node) -> Node:
 	_spawned.append(node)
 	return node

@@ -182,7 +182,7 @@ func test_dog_attacks_creatures_near_the_owner_facing_them_and_biting() -> void:
 
 
 ## NERF (2026-10-10, kullanıcı: "matthew inanılmaz güçlü, makul seviyelere"): köpek Matthew'in statlarının %100'üyle (eskiden %200) ısırır ve bir ısırık yarım dairedeki en yakın
-## FOX_MAX_TARGETS yaratığa vurur (eskiden hepsine). Isırık hasarı = sahibin saldırı gücü, kritik/hız oranı da 1.
+## FOX_MAX_TARGETS yaratığa vurur (eskiden hepsine). Isırık hasarı = sahibin güç, kritik/hız oranı da 1.
 func test_dog_bite_uses_the_owner_stats_at_100_percent_and_hits_only_the_nearest_few() -> void:
 	var prev_scene: Node = get_tree().current_scene
 	get_tree().current_scene = self
@@ -213,12 +213,12 @@ func test_dog_bite_uses_the_owner_stats_at_100_percent_and_hits_only_the_nearest
 		var lost: float = hp0 - float(front[i].health)
 		if lost > 0.0:
 			hit_count += 1
-			## Hasar = sahibin saldırı gücü x 1: ana hedef (odak yoksa en yakın) tam 40, alandaki diğerleri %50 = 20 (2026-10-10 FOX_SPLASH_RATIO)
+			## Hasar = sahibin güç x 1: ana hedef (odak yoksa en yakın) tam 40, alandaki diğerleri %50 = 20 (2026-10-10 FOX_SPLASH_RATIO)
 			var want: float = 40.0 if i == 0 else 40.0 * float(PetScript.FOX_SPLASH_RATIO)
 			assert(absf(lost - want) < 0.5, "yaratık %d hasarı %.0f olmalı: %.2f" % [i, want, lost])
 	assert(hit_count == 3, "tek ısırıkta tam 3 yaratık hasar alır: %d" % hit_count)
 	assert(is_equal_approx(float(behind.health), 600000.0), "arkadaki yaratık hasar almaz")
-	assert(is_equal_approx(float(pet.call("_owner_attack_power")), 40.0), "saldırı gücü okunur")
+	assert(is_equal_approx(float(pet.call("_owner_attack_power")), 40.0), "güç okunur")
 	## Kritik şansı / kritik çarpanı / saldırı hızı da sahibinkine EŞİT (eskiden x2): şans 5 + 10 = %15, çarpan 1,5 + 0,3 = 1,8, hız +%40 -> 1,4.
 	var co := FakeCritOwner.new()
 	add_child(co)

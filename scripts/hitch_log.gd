@@ -9,6 +9,14 @@ const MARK_WINDOW_MS := 15000
 
 static var log_path: String = "user://hitch_log.txt"
 static var _marks: Array = []
+static var _last_mark: String = ""
+static var _last_mark_msec: int = 0
+const FREEZE_STEPS_MS: Array[int] = [3000, 15000, 60000]
+const FREEZE_LOG := "user://freeze_log.txt"
+var _beat_msec: int = 0
+var _beat_scene: String = "-"
+var _wd_thread: Thread = null
+var _wd_stop: bool = false
 
 var _last_usec: int = 0
 var _entries: int = 0
@@ -19,6 +27,8 @@ static func set_log_path(path: String) -> void:
 
 
 static func mark(text: String) -> void:
+	_last_mark = text
+	_last_mark_msec = Time.get_ticks_msec()
 	_marks.append([Time.get_ticks_msec(), text])
 	while _marks.size() > MAX_MARKS:
 		_marks.pop_front()
@@ -32,9 +42,44 @@ func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	if DisplayServer.get_name() == "headless":
 		set_process(false)
+		return
+	_beat_msec = Time.get_ticks_msec()
+	_wd_thread = Thread.new()
+	_wd_thread.start(_watchdog, Thread.PRIORITY_LOW)
+
+
+func _exit_tree() -> void:
+	_wd_stop = true
+	if _wd_thread != null and _wd_thread.is_started():
+		_wd_thread.wait_to_finish()
+
+
+func _watchdog() -> void:
+	var step: int = 0
+	var seen_beat: int = -1
+	while not _wd_stop:
+		OS.delay_msec(500)
+		var beat: int = _beat_msec
+		if beat != seen_beat:
+			seen_beat = beat
+			step = 0
+			continue
+		var stuck: int = Time.get_ticks_msec() - beat
+		if step < FREEZE_STEPS_MS.size() and stuck >= FREEZE_STEPS_MS[step]:
+			step += 1
+			var f: FileAccess = FileAccess.open(FREEZE_LOG, FileAccess.READ_WRITE)
+			if f == null:
+				f = FileAccess.open(FREEZE_LOG, FileAccess.WRITE)
+			if f != null:
+				f.seek_end()
+				f.store_string("[%s] ANA IPLIK %d ms TAKILI | sahne=%s | son isaret=%s (%d ms once)\n" % [Time.get_datetime_string_from_system(false, true), stuck, _beat_scene, _last_mark, Time.get_ticks_msec() - _last_mark_msec])
+				f.close()
 
 
 func _process(_delta: float) -> void:
+	_beat_msec = Time.get_ticks_msec()
+	var cs: Node = get_tree().current_scene
+	_beat_scene = str(cs.name) if cs else "-"
 	var now: int = Time.get_ticks_usec()
 	if _last_usec != 0:
 		var ms: float = float(now - _last_usec) / 1000.0

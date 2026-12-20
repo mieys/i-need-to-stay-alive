@@ -9,6 +9,7 @@ signal leave_pressed
 
 const HT := preload("res://scripts/hud_theme.gd")
 const DK := preload("res://scripts/menu_dark_kit.gd")
+const WoodFont := preload("res://scripts/wood_font.gd")
 const TipHBox := preload("res://scripts/tip_hbox.gd")
 const TipButton := preload("res://scripts/tip_button.gd")
 const TipCenter := preload("res://scripts/tip_center.gd")
@@ -20,11 +21,15 @@ const LU := preload("res://scripts/menu_lobby_ui.gd")
 const PortraitFace := preload("res://scripts/portrait_face.gd")
 const RandomCharacter := preload("res://scripts/random_character.gd")
 const PetBadge := preload("res://scripts/pet_badge.gd")
+const Lore := preload("res://scripts/character_lore.gd")
 const CARD_SLOT_PX := 64.0
+const WEAPON_BG := "res://assets/ui/weapon_bg/vitrin%s_%d.png"
 const CornerBrackets := preload("res://scripts/corner_brackets.gd")
 const SI := preload("res://scripts/stat_icon.gd")
 const WeaponStatBars := preload("res://scripts/weapon_stat_bars.gd")
 const PreviewScript := preload("res://scripts/menu_character_preview.gd")
+const ShowcasePreloadScript := preload("res://scripts/showcase_preload.gd")
+const ShowcaseScript := preload("res://scripts/character_showcase.gd")
 const RR := preload("res://scripts/run_records.gd")
 const RunSummaryUI := preload("res://scripts/run_summary_ui.gd")
 const MobileUIScript := preload("res://scripts/mobile_ui.gd")
@@ -42,7 +47,10 @@ const LEFT_GAP := 12
 const CHAT_H := 332.0
 const CARD := Vector2(134, 150)
 const TILE := Vector2(108, 122)
-const CARD_GAP := Vector2(42, 16)
+const CARD_GAP := Vector2(36, 16) ## x 42 -> 36 (2026-12-16): ızgara 24 px daraldı, sağda kaydırma çubuğuna boşluk kaldı
+const GRID_ROWS := 3
+const GRID_PAD := 4
+const CHAR_BAR_SHIFT := 8
 const CARD_NAME_GAP := -6
 const CARD_NAME_H := 32.0
 const NAME_OVER := 12.0
@@ -79,19 +87,29 @@ var _chat_input: LineEdit = null
 var _open_count: Label = null
 var _char_name: Label = null
 var _char_title: Label = null
+var _title_pad: MarginContainer = null
+var _lore_col: VBoxContainer = null
+var _lore_scroll: ScrollContainer = null
+var _lore_text: Label = null
 var _stats: GridContainer = null
 var _skills: VBoxContainer = null
 var _preview: Control = null
 var _load_name: Label = null
 var _load_icons: HBoxContainer = null
 var _hero_side: VBoxContainer = null
+var _head_spacer: Control = null
+var _story_row: Control = null
+var _showcase_box: Control = null
+var _showcase: Control = null
+var _hero_btns: Dictionary = {}
+var _hero_mode: String = HERO_PREVIEW
 var _char_bars: GridContainer = null
 var _tab_btns: Dictionary = {}
 var _tab_grid: GridContainer = null
+var _char_scroll: ScrollContainer = null
 var _detail_name: Label = null
 var _detail_cat: Label = null
 var _detail_desc: Label = null
-var _detail_bars: GridContainer = null
 var _start_btn: Button = null
 const MapProfilesScript := preload("res://scripts/map_profiles.gd")
 var _start_info: Label = null
@@ -105,14 +123,20 @@ var _tile: Vector2 = TILE
 var _fs_lab: int = DK.FS_LABEL
 var _fs_small: int = DK.FS_SMALL
 const PREVIEW_MARGIN := 10.0
+const HERO_ROW_H := 280.0
+const HERO_STORY := "story"
+const HERO_PREVIEW := "preview"
+const HERO_TAB_H := 36.0
+const HERO_TAB_PAD := 8
 
 
 func build() -> void:
+	preload("res://scripts/hitch_log.gd").mark("lobi_build_basladi")
 	set_anchors_preset(Control.PRESET_FULL_RECT)
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	theme = DK.theme()
 	_validate_loadout()
-	_warm_previews()
+	# GEÇİCİ TEŞHİS: ısıtma kapalı (donma araştırması)
 	if not solo:
 		var pvp_net: Node = PvpNetScript.instance()
 		if pvp_net != null and not pvp_net.is_connected("teams_changed", _on_teams_changed):
@@ -132,6 +156,7 @@ func build() -> void:
 		return
 	_build_lock()
 	NetworkManager.chat_message_received.connect(_on_chat_message)
+	preload("res://scripts/hitch_log.gd").mark("lobi_build_bitti")
 
 
 func _warm_previews() -> void:
@@ -153,9 +178,14 @@ func _warm_previews() -> void:
 	while th.is_alive():
 		await loop.process_frame
 	th.wait_to_finish()
+	while ShowcasePreloadScript.is_running():
+		await loop.process_frame
+		if not is_instance_valid(self):
+			return
 	for d: Dictionary in defs:
 		if not is_instance_valid(self):
 			return
+		preload("res://scripts/hitch_log.gd").mark("on_isitma %s" % str(d.get("name", "")))
 		PreviewScript.warm(d)
 		await loop.process_frame
 
@@ -195,7 +225,7 @@ func _validate_loadout() -> void:
 		GameManager.selected_start_weapon = w
 		changed = true
 	var p: String = PC.selected()
-	if not PC.is_valid(p) or not MP.is_unlocked(MP.PET, p):
+	if not PC.is_playable(p) or not MP.is_unlocked(MP.PET, p):
 		p = PC.DEFAULT_KEY
 	if p != str(GameManager.selected_pet):
 		changed = true
@@ -281,6 +311,7 @@ func _build_left_solo() -> void:
 	var head := DK.h(10)
 	_room_name = DK.lbl("TEK OYUNCULU", DK.FS_TITLE, DK.C_ACCENT)
 	_room_name.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	WoodFont.apply_label(_room_name, "gold", WoodFont.fit_size(tr("TEK OYUNCULU"), 300.0))
 	head.add_child(_room_name)
 	_leave_btn = DK.btn("ANA MENÜ", "ghost", DK.FS_LABEL, 44, 0)
 	_leave_btn.size_flags_vertical = Control.SIZE_SHRINK_CENTER
@@ -662,7 +693,11 @@ func _build_mid() -> void:
 		grid.add_child(_char_card(int(id)))
 		open_n += 1
 	_open_count.text = ""
-	mv.add_child(grid)
+	var sw := MarginContainer.new()
+	sw.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	sw.add_theme_constant_override("margin_right", -CHAR_BAR_SHIFT)
+	sw.add_child(_char_grid_scroll(grid))
+	mv.add_child(sw)
 	mv.add_child(DK.hline())
 	var nh := DK.h(0)
 	if not _phone:
@@ -684,6 +719,30 @@ func _build_mid() -> void:
 	mv.add_child(_skills)
 	mid.add_child(mv)
 	_put(mid, MID)
+
+
+func _char_grid_scroll(grid: GridContainer) -> ScrollContainer:
+	var pad := MarginContainer.new()
+	for side: String in ["top", "bottom"]:
+		pad.add_theme_constant_override("margin_" + side, GRID_PAD)
+	pad.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	pad.add_child(grid)
+	_char_scroll = ScrollContainer.new()
+	_char_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	_char_scroll.follow_focus = true
+	_char_scroll.add_child(pad)
+	var row_h: float = (grid.get_child(0) as Control).custom_minimum_size.y if grid.get_child_count() > 0 else 0.0
+	_char_scroll.custom_minimum_size.y = GRID_ROWS * row_h + (GRID_ROWS - 1) * CARD_GAP.y + 2 * GRID_PAD
+	return _char_scroll
+
+
+func _scroll_to_card(id: int) -> void:
+	if _char_scroll == null or not _cards.has(id) or not is_inside_tree():
+		return
+	await get_tree().process_frame
+	var b: Button = _cards[id]["btn"]
+	if is_instance_valid(_char_scroll) and is_instance_valid(b) and _char_scroll.is_ancestor_of(b):
+		_char_scroll.ensure_control_visible(b)
 
 
 func _char_card(id: int) -> Button:
@@ -837,12 +896,15 @@ func show_character(id: int, locked: bool) -> void:
 		_style_card(prev)
 	if _cards.has(id):
 		_style_card(id)
+		_scroll_to_card(id)
 	var rnd: bool = RandomCharacter.is_random(id)
 	var def: Dictionary = {} if rnd else Characters.get_def(id)
 	_char_name.text = RandomCharacter.NAME if rnd else str(def.get("name", ""))
 	if _char_title:
 		_char_title.text = str(def.get("title_name", ""))
 		_char_title.visible = _char_title.text != ""
+		_align_title()
+	_show_lore(id)
 	_fill_stats(id)
 	if _char_bars != null:
 		_char_bars.visible = not rnd
@@ -854,6 +916,10 @@ func show_character(id: int, locked: bool) -> void:
 			_preview.call("show_still", RandomCharacter.ICON)
 		else:
 			_preview.call("setup", def, 1, 0.0)
+	if _showcase:
+		_showcase.call("show_demo", id, "char", "", _set_view)  ## karaktere basınca yetenekleri sırayla (madde 1304)
+		if id != prev:
+			_set_hero_mode(HERO_PREVIEW)
 	_refresh_loadout_header()
 	_refresh_start()
 	if solo:
@@ -1043,20 +1109,30 @@ func _fill_skills(id: int) -> void:
 		if sets > 1 and key != "passive":
 			_skills.add_child(_set_skill_row(d, key, badge, lvl, sets))
 			continue
-		_skills.add_child(_skill_row(_tex(str(d.get(key + "_icon", ""))), badge, nm, desc, lvl, short_line(Characters.short_desc(d, key))))
+		var row_extra: Dictionary = {} if key == "passive" else {"on_click": _on_skill_pressed.bind(key)}
+		_skills.add_child(_skill_row(_tex(str(d.get(key + "_icon", ""))), badge, nm, desc, lvl, short_line(Characters.short_desc(d, key)), row_extra))
 
 
 func _set_skill_row(d: Dictionary, key: String, badge: String, lvl: int, sets: int) -> HBoxContainer:
 	var long_all: String = Characters.long_desc(d, key)
 	if key == "skill":
 		return _skill_row(_tex(str(d.get("skill_icon", ""))), badge, str(d.get("skill_name", "")), long_all, lvl, short_line(Characters.short_desc(d, key)), {
-			"cd": cooldown_note(long_all), "chip": Loc.t("Set %d/%d - Tıkla") % [_set_view + 1, sets], "on_click": _toggle_set_view})
+			"cd": cooldown_note(long_all), "chip": Loc.t("Set %d/%d - Tıkla") % [_set_view + 1, sets], "on_click": func() -> void:
+				_toggle_set_view()
+				_on_skill_pressed("skill")})
 	var long_part: String = Characters.set_part(long_all, _set_view)
 	var short_part: String = Characters.set_part(Characters.short_desc(d, key), _set_view)
 	var long_txt: String = long_part if long_part != "" else long_all
 	var short_txt: String = short_part if short_part != "" else Characters.short_desc(d, key)
 	return _skill_row(_tex(Characters.set_slot_icon(d, key, _set_view)), badge, Characters.set_slot_name(d, key, _set_view), long_txt, lvl,
-		short_line(short_txt), {"cd": cooldown_note(long_txt)})
+		short_line(short_txt), {"cd": cooldown_note(long_txt), "on_click": _on_skill_pressed.bind(key)})
+
+
+func _on_skill_pressed(slot: String) -> void:
+	if _showcase == null or RandomCharacter.is_random(_sel_char):
+		return
+	_set_hero_mode(HERO_PREVIEW)
+	_showcase.call("show_demo", _sel_char, "skill", slot, _set_view)
 
 
 func _toggle_set_view() -> void:
@@ -1142,27 +1218,49 @@ func _build_right() -> void:
 	var xv := DK.v(6)
 	var hv := DK.h(16)
 	var sc := DK.box(DK.C_INSET, DK.C_LINE, 0)
-	sc.custom_minimum_size = Vector2(184, 184)
+	sc.custom_minimum_size = Vector2(184, HERO_ROW_H)
 	_preview = PreviewScript.new()
 	_preview.custom_minimum_size = Vector2(184, 184)
 	_preview.set("fit_margin", PREVIEW_MARGIN)
-	sc.add_child(_preview)
+	var pc := CenterContainer.new()
+	pc.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	pc.add_child(_preview)
+	sc.add_child(pc)
 	_preview.set("playing", true)
 	hv.add_child(sc)
 	_hero_side = DK.v(0)
 	_hero_side.alignment = BoxContainer.ALIGNMENT_BEGIN
 	_hero_side.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	var head := DK.h(14)
 	_char_name = DK.lbl("", DK.FS_TITLE, DK.C_ACCENT)
-	_char_name.clip_text = true
-	_char_name.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
-	_hero_side.add_child(_char_name)
+	_char_name.vertical_alignment = VERTICAL_ALIGNMENT_TOP
+	head.add_child(_char_name)
+	var tpad := MarginContainer.new()
+	tpad.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	tpad.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_title_pad = tpad
 	_char_title = DK.lbl("", DK.FS_LABEL, DK.C_DIM)
-	_hero_side.add_child(_char_title)
+	_char_title.vertical_alignment = VERTICAL_ALIGNMENT_TOP
+	_char_title.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
+	_char_title.clip_text = true
+	_char_title.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	tpad.add_child(_char_title)
+	head.add_child(tpad)
+	_head_spacer = Control.new()
+	_head_spacer.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	head.add_child(_head_spacer)
+	_hero_side.add_child(head)
+	_hero_side.add_child(_lore_panel())
 	hv.add_child(_hero_side)
-	xv.add_child(hv)
+	xv.add_child(_hero_stack(hv))
 	var tabs := DK.h(8)
+	var tab_font := FontVariation.new()
+	tab_font.base_font = DK.font()
+	tab_font.spacing_top = -7
+	tab_font.spacing_bottom = -7
 	for t: Array in [["weapon", "SİLAH"], ["pet", "EVCİL"], ["spirit", "RUHANİ"]]:
-		var tb := DK.btn(t[1], "ghost", DK.FS_BODY, 44, 0)
+		var tb := DK.btn(t[1], "ghost", DK.FS_TITLE, 44, 0)
+		tb.add_theme_font_override("font", tab_font)
 		tb.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		var key: String = t[0]
 		tb.pressed.connect(func() -> void: _set_tab(key))
@@ -1196,9 +1294,6 @@ func _build_right() -> void:
 	_detail_cat = DK.lbl("", DK.FS_LABEL, DK.C_DIM)
 	wh.add_child(_detail_cat)
 	wdv.add_child(wh)
-	_detail_bars = WeaponStatBars.new()
-	_detail_bars.setup(3, 48.0, DK.FS_LABEL)
-	wdv.add_child(_detail_bars)
 	_detail_desc = DK.wrap("", DK.FS_LABEL, DK.C_DIM, RIGHT.size.x - 24 - 20, 3)
 	_detail_desc.custom_minimum_size.y = 3 * 26
 	wdv.add_child(_detail_desc)
@@ -1207,6 +1302,103 @@ func _build_right() -> void:
 	right.add_child(xv)
 	_put(right, RIGHT)
 	_set_tab("weapon")
+
+
+func _hero_stack(story: Control) -> Control:
+	var stack := MarginContainer.new()
+	stack.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_story_row = story
+	stack.add_child(story)
+	_showcase_box = DK.box(DK.C_INSET, DK.C_LINE, 0)
+	_showcase_box.custom_minimum_size = Vector2(0, HERO_ROW_H)
+	_showcase = ShowcaseScript.new()
+	_showcase.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_showcase.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	_showcase_box.add_child(_showcase)
+	stack.add_child(_showcase_box)
+	var over := MarginContainer.new()
+	over.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	over.add_theme_constant_override("margin_top", HERO_TAB_PAD)
+	over.add_theme_constant_override("margin_right", HERO_TAB_PAD)
+	var row := DK.h(6)
+	row.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	row.alignment = BoxContainer.ALIGNMENT_END
+	row.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
+	for t: Array in [[HERO_STORY, "HİKAYE"], [HERO_PREVIEW, "ÖNİZLEME"]]:
+		var b := DK.btn(t[1], "ghost", DK.FS_LABEL, HERO_TAB_H, 0)
+		var mode: String = t[0]
+		b.pressed.connect(func() -> void: _set_hero_mode(mode))
+		_hero_btns[mode] = b
+		row.add_child(b)
+	over.add_child(row)
+	stack.add_child(over)
+	var fit_spacer := func() -> void:
+		_head_spacer.custom_minimum_size = Vector2(row.get_combined_minimum_size().x + HERO_TAB_PAD, 0)
+	row.minimum_size_changed.connect(fit_spacer)
+	row.ready.connect(fit_spacer, CONNECT_DEFERRED | CONNECT_ONE_SHOT)
+	_set_hero_mode(_hero_mode)
+	return stack
+
+
+func _set_hero_mode(mode: String) -> void:
+	_hero_mode = mode
+	var preview: bool = mode == HERO_PREVIEW
+	if _story_row != null:
+		_story_row.visible = not preview
+	if _showcase_box != null:
+		_showcase_box.visible = preview
+	for k: String in _hero_btns:
+		var on: bool = k == mode
+		var b: Button = _hero_btns[k]
+		DK.style_button(b, "primary" if on else "ghost")
+		for st: String in ["font_color", "font_hover_color", "font_focus_color", "font_pressed_color"]:
+			b.add_theme_color_override(st, DK.C_ACCENT if on else DK.C_DIM)
+
+
+func _lore_panel() -> Control:
+	_lore_col = DK.v(0)
+	_lore_col.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	_lore_col.add_child(DK.sp(0, 6))
+	var box := DK.box(DK.C_INSET, DK.C_LINE, 10)
+	box.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	_lore_scroll = ScrollContainer.new()
+	_lore_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	var pad := MarginContainer.new()
+	pad.add_theme_constant_override("margin_left", 4)
+	pad.add_theme_constant_override("margin_right", 8)
+	pad.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	pad.mouse_filter = Control.MOUSE_FILTER_PASS
+	_lore_text = DK.wrap("", DK.FS_LABEL, DK.C_TEXT, 0.0)
+	_lore_text.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_lore_text.add_theme_constant_override("line_spacing", 2)
+	pad.add_child(_lore_text)
+	_lore_scroll.add_child(pad)
+	box.add_child(_lore_scroll)
+	_lore_col.add_child(box)
+	return _lore_col
+
+
+func _align_title() -> void:
+	if _title_pad == null:
+		return
+	var off: float = _label_baseline(_char_name.text, DK.FS_TITLE) - _label_baseline(_char_title.text, DK.FS_LABEL)
+	_title_pad.add_theme_constant_override("margin_top", maxi(0, int(off)))
+
+
+static func _label_baseline(t: String, fs: int) -> float:
+	var tl := TextLine.new()
+	tl.add_string(t if t != "" else " ", DK.font(), fs)
+	var asc: float = tl.get_line_ascent()
+	return (DK.font().get_height(fs) - asc - tl.get_line_descent()) * 0.5 + asc
+
+
+func _show_lore(id: int) -> void:
+	if _lore_text == null:
+		return
+	var t: String = "" if RandomCharacter.is_random(id) else Lore.text(id)
+	_lore_text.text = t
+	_lore_col.visible = t != ""
+	_lore_scroll.scroll_vertical = 0
 
 
 func _current(kind: String) -> String:
@@ -1231,7 +1423,7 @@ func _options(kind: String) -> Array:
 		"weapon":
 			return WC.KEYS
 		"pet":
-			return PC.KEYS
+			return PC.playable_keys()
 	return SS.ORDER
 
 
@@ -1271,26 +1463,22 @@ func _kind_slot(kind: String, key: String, px: float, tip: String) -> Control:
 	return cc
 
 
-func _weapon_well(key: String, side: float) -> ColorRect:
+func _weapon_well(key: String, side: float, lit: bool = true) -> ColorRect:
 	var well := ColorRect.new()
 	well.color = HT.ITEM_WELL
 	well.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	var gt: Texture2D = DK.PixelBox.grain_tex
-	if gt != null and DK.PixelBox.grain_card_alpha > 0.0:
-		var h: int = absi(hash(key))
-		var nx: int = maxi(1, int((gt.get_width() - side) / 3.0))
-		var ny: int = maxi(1, int((gt.get_height() - side) / 3.0))
-		var at := AtlasTexture.new()
-		at.atlas = gt
-		at.region = Rect2(float((h % nx) * 3), float(((h / 7) % ny) * 3), side, side)
+	var variant: String = "" if lit else "_duz"
+	var bg_path: String = WEAPON_BG % [variant, roundi(side / 3.0)]
+	if not ResourceLoader.exists(bg_path):
+		bg_path = WEAPON_BG % [variant, 29]
+	if ResourceLoader.exists(bg_path):
 		var gr := TextureRect.new()
-		gr.texture = at
+		gr.texture = load(bg_path) as Texture2D
 		gr.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 		gr.stretch_mode = TextureRect.STRETCH_SCALE
 		gr.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 		gr.set_anchors_preset(Control.PRESET_FULL_RECT)
 		gr.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		gr.modulate = Color(1, 1, 1, DK.PixelBox.grain_card_alpha)
 		well.add_child(gr)
 	var ic := _weapon_icon(_trimmed(_opt_icon("weapon", key)), side - 4.0)
 	ic.set_anchors_preset(Control.PRESET_FULL_RECT)
@@ -1313,14 +1501,24 @@ static func _weapon_icon(tex: Texture2D, box: float) -> CenterContainer:
 		k = maxf(0.5, floorf(target / md * 2.0) / 2.0)
 	while k * md > box and k > 0.5:
 		k -= 0.5
-	var tr := TextureRect.new()
-	tr.texture = tex
-	tr.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-	tr.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-	tr.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
-	tr.custom_minimum_size = (ts * k).floor()
-	tr.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	cc.add_child(tr)
+	var sz: Vector2 = (ts * k).floor()
+	var off: float = maxf(1.0, floorf(k))
+	var holder := Control.new()
+	holder.custom_minimum_size = sz
+	holder.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	for shadow: bool in [true, false]:
+		var tr := TextureRect.new()
+		tr.texture = tex
+		tr.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		tr.stretch_mode = TextureRect.STRETCH_SCALE
+		tr.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+		tr.size = sz
+		tr.position = Vector2(off, off) if shadow else Vector2.ZERO
+		if shadow:
+			tr.modulate = Color(0, 0, 0, 0.35)
+		tr.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		holder.add_child(tr)
+	cc.add_child(holder)
 	return cc
 
 
@@ -1462,7 +1660,7 @@ func _single_tile(b: Button, key: String, on: bool) -> void:
 	if _tab == "pet" and PetBadge.has_background(key):
 		face = PetBadge.framed_icon(key, TILE_FRAME, 2.0)
 	elif _tab == "weapon":
-		face = PortraitFace.wrap_framed(_weapon_well(key, inner), Vector2(inner, inner), 2.0)
+		face = PortraitFace.wrap_framed(_weapon_well(key, inner, on), Vector2(inner, inner), 2.0)
 	else:
 		var sp := DK.icon(_opt_icon(_tab, key), inner)
 		sp.custom_minimum_size = Vector2(inner, inner)
@@ -1494,6 +1692,9 @@ func _single_tile(b: Button, key: String, on: bool) -> void:
 
 func _on_option_pressed(key: String) -> void:
 	_detail_key = key
+	if _showcase:
+		_set_hero_mode(HERO_PREVIEW)
+		_showcase.call("show_demo", _sel_char, _tab, key)  ## silah / evcil / ruhani gösterisi (madde 1304)
 	if MP.is_unlocked(_meta_kind(_tab), key):
 		match _tab:
 			"weapon":
@@ -1515,10 +1716,6 @@ func _fill_detail() -> void:
 	var key: String = _detail_key
 	var lk: bool = not MP.is_unlocked(_meta_kind(_tab), key)
 	_detail_name.text = _opt_name(_tab, key)
-	if _detail_bars != null:
-		_detail_bars.visible = _tab == "weapon"
-		if _tab == "weapon":
-			_detail_bars.call("show_weapon", key)
 	match _tab:
 		"weapon":
 			_detail_cat.text = WC.category_label(key)
@@ -1550,6 +1747,7 @@ func _build_start() -> void:
 			start_pressed.emit()
 		else:
 			ready_pressed.emit())
+	WoodFont.apply_button(_start_btn, "cream")
 	v.add_child(_start_btn)
 	_start_info = DK.lbl("", DK.FS_LABEL, DK.C_DIM, HORIZONTAL_ALIGNMENT_CENTER)
 	_start_info.clip_text = true
@@ -1579,6 +1777,12 @@ func _local_ready() -> bool:
 func _refresh_start() -> void:
 	if _start_btn == null:
 		return
+	_apply_start_state()
+	if not _phone:
+		WoodFont.tint_button(_start_btn, "cream", WoodFont.fit_size(tr(_start_btn.text), RIGHT.size.x - 48.0))
+
+
+func _apply_start_state() -> void:
 	if solo:
 		_start_btn.text = "KİLİTLİ KARAKTER" if _viewing_locked else "OYUNU BAŞLAT"
 		_start_btn.disabled = _viewing_locked
@@ -1774,9 +1978,6 @@ func _ph_opts_page() -> Control:
 	_detail_cat = PK.lbl("", PK.FS_SMALL, DK.C_DIM)
 	wh.add_child(_detail_cat)
 	wdv.add_child(wh)
-	_detail_bars = WeaponStatBars.new()
-	_detail_bars.setup(3, 48.0, PK.FS_SMALL)
-	wdv.add_child(_detail_bars)
 	_detail_desc = PK.lbl("", PK.FS_SMALL, DK.C_DIM)
 	_detail_desc.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_detail_desc.size_flags_horizontal = Control.SIZE_EXPAND_FILL

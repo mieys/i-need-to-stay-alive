@@ -38,7 +38,7 @@ func _ready() -> void:
 	add_child(view)
 	view.setup_market(player_ref, level, offers)
 	view.continue_pressed.connect(close)
-	if NetworkManager.is_multiplayer_active:
+	if NetworkManager.net_active(self):
 		NetworkManager.multiplayer_level_up_timer_tick.connect(_on_timer_tick)
 		if NetworkManager.level_up_timer_active:
 			view.set_countdown(NetworkManager.level_up_countdown)

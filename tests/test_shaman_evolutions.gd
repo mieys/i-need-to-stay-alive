@@ -131,24 +131,6 @@ func test_defs_shape_and_pool_rules() -> void:
 	assert(ids.has("shaman_qf") and not ids.has("shaman_ef") and not ids.has("shaman_rf"), "final yalnız o yuvanın tüm geliştirmeleri alınınca: %s" % str(ids))
 
 
-# ------------------------------------------------------------------ Q
-func test_q1_third_charge_and_q3_cooldown() -> void:
-	var p: Node = _make_player()
-	assert(p.get_shaman_q_max_charges() == 2 and p.shaman_q_charges == 2, "temel 2 yük")
-	var base_cd: float = float(p._skill_timing_for(27)["cooldown"])
-	p.apply_skill_evolution("shaman_q1", true)
-	assert(p.get_shaman_q_max_charges() == 3, "Üçüncü Totem: 3 yük tavanı")
-	assert(int(p.get_shaman_q_charge_state()["max"]) == 3, "HUD de 3 gösterir")
-	assert(p._shaman_q_recharge_timer > 0.0, "3. yük hemen dolmaya başlar")
-	for i in range(int(base_cd / 0.5) + 4):
-		p._process_shaman_q_charges(0.5)
-	assert(p.shaman_q_charges == 3, "3. yük dolar: %d" % p.shaman_q_charges)
-	p.apply_skill_evolution("shaman_q3", true)
-	assert(is_equal_approx(float(p._skill_timing_for(27)["cooldown"]), base_cd * 0.8), "Çabuk Totem: bekleme -%%20: %s" % str(p._skill_timing_for(27)["cooldown"]))
-	assert(is_equal_approx(p._shaman_q_recharge_time(), base_cd * 0.8 * (1.0 - p.cooldown_reduction_percent)), "yük dolumu da kısalır")
-	_cleanup()
-
-
 func test_q2_totem_shot_burns_target() -> void:
 	var p: Node = _make_player()
 	var t: Node2D = _make_totem(AttackTotemScene, p)
@@ -296,13 +278,15 @@ func test_r1_damage_reduction_60_percent() -> void:
 	p.max_health = 10000.0
 	p.health = 10000.0
 	var normal: float = _hit(p, 100.0)
-	p._skill_shaman_golem()
+	_become_golem(p)
 	var golem: float = _hit(p, 100.0)
 	assert(is_equal_approx(golem, normal * 0.6), "temel %%40 azaltma: %s / %s" % [str(golem), str(normal)])
 	p.apply_skill_evolution("shaman_r1", true)
 	var evo: float = _hit(p, 100.0)
 	assert(is_equal_approx(evo, normal * 0.4), "Taş Deri: %%60 azaltma: %s / %s" % [str(evo), str(normal)])
 	p._end_shaman_golem()
+	while p._golem_unform_left > 0.0:
+		p._process_shaman_golem(0.02)
 	assert(is_equal_approx(_hit(p, 100.0), normal), "form bitince azaltma kalkar")
 	_cleanup()
 
@@ -314,7 +298,7 @@ func test_r2_heals_missing_health_per_kill_only_in_form() -> void:
 	p.apply_skill_evolution("shaman_r2", true)
 	p.on_enemy_killed_remote(false, Vector2.ZERO)
 	assert(is_equal_approx(p.health, 50.0), "formda değilken iyileşmez")
-	p._skill_shaman_golem()
+	_become_golem(p)
 	p.on_enemy_killed_remote(false, Vector2.ZERO)
 	assert(p.health >= 50.5 and p.health < 51.5, "eksik canın %%1'i (50 -> ~50.5): %s" % str(p.health))
 	var after_one: float = p.health
@@ -330,10 +314,10 @@ func test_rf_bigger_stronger_wider_golem_and_restores() -> void:
 	var ap0: float = p.damage_bonus
 	## Taban golem alanının hemen dışı, +%30 alanın içi.
 	var e: FakeEnemy = _make_enemy(Vector2(1000.0 + GolemMath.AUTO_RADIUS * 1.15, 1000.0))
-	p._skill_shaman_golem()
+	_become_golem(p)
 	## Golem paketi taban ölçeği (FORM_SPRITE_SCALE, madde 722) x Dev Golem +%30.
 	assert(p.char_base_anim_scale.is_equal_approx(scale0 * GolemMath.FORM_SPRITE_SCALE * 1.3), "boyut +%%30: %s" % str(p.char_base_anim_scale))
-	assert(is_equal_approx(p.damage_bonus, ap0 * 1.15), "saldırı gücü +%%15: %s" % str(p.damage_bonus))
+	assert(is_equal_approx(p.damage_bonus, ap0 * 1.15), "güç +%%15: %s" % str(p.damage_bonus))
 	assert(is_equal_approx(p._golem_area_mult(), 1.3), "alan çarpanı 1.3")
 	p._shaman_golem_auto_hit()
 	assert(e.hits.size() == 1 and is_equal_approx(float(e.hits[0]), ap0 * 1.15 * GolemMath.AUTO_DAMAGE_RATIO), "genişlemiş alan + artmış güç: %s" % str(e.hits))
@@ -343,7 +327,7 @@ func test_rf_bigger_stronger_wider_golem_and_restores() -> void:
 	## Evrimsiz oyuncu yalnız golem paketinin taban ölçeğine çıkar (+%30 yok), bitişte geri döner.
 	var q: Node = _make_player()
 	var s1: Vector2 = q.char_base_anim_scale
-	q._skill_shaman_golem()
+	_become_golem(q)
 	assert(q.char_base_anim_scale.is_equal_approx(s1 * GolemMath.FORM_SPRITE_SCALE), "evrimsiz boyut = taban golem ölçeği")
 	q._end_shaman_golem()
 	assert(q.char_base_anim_scale.is_equal_approx(s1), "evrimsiz form bitince boyut geri")
@@ -369,3 +353,10 @@ func test_rf_remote_puppet_scales_in_golem_form() -> void:
 	rp.update_position_and_anim_from_net(Vector2(500, 500), GolemMath.IDLE + "down")
 	assert(rp.anim.scale.is_equal_approx(base * GolemMath.FORM_SPRITE_SCALE), "evrimsiz kukla yalnız taban golem ölçeğinde")
 	_cleanup()
+
+
+## R'ye basar ve kayaların kapladığı dönüşümü (FORM_TIME) bitirir: golem formu ondan sonra başlar (madde 1341).
+func _become_golem(p: Node) -> void:
+	p._skill_shaman_golem()
+	while p._golem_forming_left > 0.0:
+		p._process_shaman_golem(0.02)

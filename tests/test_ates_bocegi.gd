@@ -1,10 +1,11 @@
 extends Node
 
 ## Ana haritanın gece ateş böcekleri (madde 761): alanlar ana haritanın oyun alanında, hale menüdeki gibi DÜZ alfa bantları (benek yok),
-## böcekler alanının sınırında kalır, yanıp söner, yalnız ana haritada (+ test haritası) açık, zemin ışığı overlay'in sağlayıcı grubunda.
+## böcekler alanının sınırında kalır, yanıp söner, ana harita + ada (Dört Köşe, test haritası tabanı) açık (madde 1122), zemin ışığı overlay'in sağlayıcı grubunda.
 
 const FxScript := preload("res://scripts/ates_bocegi_fx.gd")
 const MetaScript := preload("res://scripts/ana_harita_bocek_meta.gd")
+const MetaIsland := preload("res://scripts/dort_kose_bocek_meta.gd")
 const MapProfiles := preload("res://scripts/map_profiles.gd")
 const AtmosphereOverlay := preload("res://scripts/atmosphere_overlay.gd")
 
@@ -19,13 +20,32 @@ func test_zones_inside_main_play_area() -> void:
 		assert(r >= 40.0 and r <= 120.0)
 
 
-func test_feature_only_main_and_test_map() -> void:
-	assert(MapProfiles.profile_feature("ana", "ates_bocekleri"))
-	assert(MapProfiles.profile_feature(MapProfiles.TEST_ID, "ates_bocekleri"))
+func test_feature_only_main_and_island() -> void:
+	## madde 1122: ada (Dört Köşe) + onu taban alan test haritası da; çöl / bataklık / kışta yok (bataklığın kendi böcekleri)
+	var on := ["ana", "dort_kose", "test", MapProfiles.KALE_ID]
 	for id: String in MapProfiles.ids():
-		if id == "ana" or id == MapProfiles.TEST_ID:
-			continue
-		assert(not MapProfiles.profile_feature(id, "ates_bocekleri"), "başka haritada açık: " + id)
+		assert(MapProfiles.profile_feature(id, "ates_bocekleri") == on.has(id), "ateş böceği bayrağı yanlış: " + id)
+	## ada kendi alanlarını verir, test haritası tabandan alır
+	var ada: Array = MapProfiles.get_profile("dort_kose").get("ates_bocegi_alanlari", [])
+	assert(ada.size() >= 8)
+	assert(MapProfiles.get_profile("test").get("ates_bocegi_alanlari", []) == ada)
+
+
+func test_island_zones_inside_island_play_area() -> void:
+	var cells: Rect2i = MapProfiles.get_profile("dort_kose")["oyun_alani"]
+	var area := Rect2(Vector2(cells.position) * 16.0, Vector2(cells.size) * 16.0)
+	for z: Array in MetaIsland.FIREFLY_ZONES:
+		assert(area.has_point(Vector2(z[0])), "ada alanı oyun alanı dışında: %s" % z[0])
+		assert(float(z[1]) >= 40.0 and float(z[1]) <= 120.0)
+	## setup ada alanlarını kullanır (boşsa ana harita)
+	var fx: CanvasLayer = FxScript.new()
+	var harita := Node.new()
+	fx.call("setup", harita, MetaIsland.FIREFLY_ZONES)
+	assert((fx.get("_zones") as Array).size() == MetaIsland.FIREFLY_ZONES.size())
+	fx.call("setup", harita)
+	assert((fx.get("_zones") as Array).size() == MetaScript.FIREFLY_ZONES.size())
+	fx.free()
+	harita.free()
 
 
 func test_glow_is_flat_bands_no_dither() -> void:
@@ -56,7 +76,7 @@ func test_bugs_stay_in_zone_bound_and_blink() -> void:
 	for zone: Array in zones:
 		var bound: Rect2 = zone[0]
 		var bugs: Array = zone[1]
-		assert(bugs.size() >= FxScript.BUGS_MIN and bugs.size() <= FxScript.BUGS_MAX)
+		assert(bugs.size() >= 1 and bugs.size() <= ceili(FxScript.BUGS_MAX * FxScript.BUGS_DENSITY))
 		for f: Dictionary in bugs:
 			var lit := 0
 			for i in range(60):

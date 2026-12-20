@@ -92,7 +92,9 @@ def load_icons():
     """Her önizlemeyi 8x6 ızgaraya böler: anahtar PAKET-<satır harfi><sütun>, ör. NEC-F2."""
     icons = {}
     for f in os.listdir(SRC):
-        code = next(v for k, v in CODES.items() if f.startswith(k))
+        code = next((v for k, v in CODES.items() if f.startswith(k)), None)
+        if code is None:
+            continue
         im = Image.open(os.path.join(SRC, f)).convert("RGB")
         a = np.asarray(im).astype(int)
         edge = np.concatenate([a[:4].reshape(-1, 3), a[-4:].reshape(-1, 3), a[:, :4].reshape(-1, 3), a[:, -4:].reshape(-1, 3)])

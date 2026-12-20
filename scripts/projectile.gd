@@ -1,6 +1,7 @@
 extends Area2D
 
 const PhysicsInterp := preload("res://scripts/physics_interp.gd")
+const WeaponHitFx := preload("res://scripts/weapon_hit_fx.gd")
 const BalanceLogScript: GDScript = preload("res://scripts/balance_log.gd")
 const ProjectileRangeScript := preload("res://scripts/projectile_range.gd")
 const EnemyAim := preload("res://scripts/enemy_aim.gd")
@@ -223,12 +224,25 @@ func _ew_poll_hits() -> void:
 		return
 	if _ew_hits == null:
 		_ew_hits = EnemyWorldHits.new()
-	for e in _ew_hits.poll(w, global_position, EnemyWorldHits.shape_radius(self)):
+	for e in _ew_hits.poll(w, global_position, EnemyWorldHits.shape_radius(self) + SHOT_QUERY_EXTRA, _shot_hits):
 		if _impacted:
 			break
 		if is_instance_valid(e):
+			_shot_checked = true
 			_on_body_entered(e)
+			_shot_checked = false
 	_ew_hits.mark(global_position)
+
+
+const SHOT_QUERY_EXTRA := 28.0
+var _shot_checked: bool = false
+
+
+func _shot_hits(e: Object, a: Vector2, b: Vector2) -> bool:
+	if not (e is Node2D) or not e.has_method("get_shot_radius"):
+		return true
+	var reach: float = float(e.call("get_shot_radius")) + EnemyWorldHits.shape_radius(self)
+	return EnemyAim.segment_distance(e as Node2D, a, b) <= reach
 
 
 const NET_HOMING_TURN := 9.0
@@ -254,6 +268,8 @@ func _net_homing(delta: float) -> void:
 
 func _on_body_entered(body: Node) -> void:
 	if _impacted:
+		return
+	if not _shot_checked and body.is_in_group("enemies") and EnemyWorldHits.world(get_tree()) != null and not _shot_hits(body, global_position - direction * speed * get_physics_process_delta_time(), global_position):
 		return
 	if get_meta("network_spawned", false):
 		if body is Node2D and is_instance_valid(body):
@@ -362,8 +378,9 @@ func _spawn_impact() -> void:
 	get_tree().current_scene.add_child(fx)
 	if budget_group != &"":
 		(fx as Node).add_to_group(budget_group)
-	if impact_scale != 1.0 and fx is Node2D:
-		(fx as Node2D).scale *= impact_scale
+	if fx is Node2D:
+		(fx as Node2D).scale *= impact_scale * WeaponHitFx.SCALE
+	WeaponHitFx.apply(fx)
 	fx.global_position = impact_point() if _impact_on_body else global_position + impact_offset
 	if impact_face_direction and fx is Node2D and direction.length() > 0.001:
 		fx.rotation = direction.angle()

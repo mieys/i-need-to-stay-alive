@@ -89,7 +89,7 @@ func _pop_shade(rec: Dictionary) -> void:
 	if node == null or not is_instance_valid(node):
 		return
 	var area_id: int = int(node.get("area_id"))
-	if NetworkManager.is_multiplayer_active and area_id != 0:
+	if NetworkManager.net_active(self) and area_id != 0:
 		NetworkManager.broadcast_evo_area_end.rpc(area_id, (node as Node2D).global_position)
 	node.call("_pop")
 
@@ -135,7 +135,7 @@ func _swap() -> void:
 	_shades.append({"node": node, "pos": old_pos, "born": int(rec["born"])})
 	pl.global_position = target_pos
 	pl.reset_physics_interpolation()
-	if NetworkManager.is_multiplayer_active:
+	if NetworkManager.net_active(self):
 		NetworkManager.send_player_vfx(multiplayer.get_unique_id(), "teleport_snap", target_pos, {})
 	_invuln_until_msec = Time.get_ticks_msec() + int(SWAP_INVULN * 1000.0)
 

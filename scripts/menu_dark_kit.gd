@@ -130,6 +130,35 @@ static func sb(fill: Color, border: Color = Color(0, 0, 0, 0), bw: int = 3, r: i
 	return s
 
 
+static func style_interact_prompt(l: Label, bottom: float = -270.0) -> void:
+	l.add_theme_font_override("font", font())
+	l.add_theme_font_size_override("font_size", FS_BODY)
+	l.add_theme_color_override("font_color", C_TEXT)
+	l.add_theme_color_override("font_shadow_color", Color(HT.DEEP, 0.8))
+	l.add_theme_constant_override("shadow_offset_x", 0)
+	l.add_theme_constant_override("shadow_offset_y", 3)
+	l.add_theme_constant_override("outline_size", 0)
+	var box := sb(Color(HT.WIN_PANEL, 0.92), C_ACCENT, 3, 6)
+	box.content_margin_left = 15.0
+	box.content_margin_right = 15.0
+	box.content_margin_top = 4.0
+	box.content_margin_bottom = 7.0
+	l.add_theme_stylebox_override("normal", box)
+	l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	l.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	l.autowrap_mode = TextServer.AUTOWRAP_OFF
+	l.set_anchors_preset(Control.PRESET_CENTER_BOTTOM)
+	var fit := func() -> void:
+		var m: Vector2 = l.get_combined_minimum_size()
+		var w: float = ceilf(m.x * 0.5)
+		l.offset_left = -w
+		l.offset_right = w
+		l.offset_bottom = bottom
+		l.offset_top = bottom - m.y
+	l.minimum_size_changed.connect(fit)
+	fit.call()
+
+
 static func theme() -> Theme:
 	var th := Theme.new()
 	th.default_font = font()

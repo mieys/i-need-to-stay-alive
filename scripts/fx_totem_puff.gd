@@ -50,6 +50,18 @@ func _process(delta: float) -> void:
 	queue_redraw()
 
 
+func _solid_ellipse(center: Vector2, rx: float, ry: float, col: Color) -> void:
+	var count: int = maxi(12, int(TAU * maxf(rx, ry) / PixelDraw.TEXEL * 1.5))
+	var seen: Dictionary = {}
+	for i in range(count):
+		var a: float = TAU * float(i) / float(count)
+		var p: Vector2 = PixelDraw.snap(center + Vector2(cos(a) * rx, sin(a) * ry))
+		if seen.has(p):
+			continue
+		seen[p] = true
+		PixelDraw.px(self, p, 1, col)
+
+
 func _draw() -> void:
 	var k: float = _t / _life
 	var fade: float = 1.0 - k
@@ -58,12 +70,7 @@ func _draw() -> void:
 			var pal: Array = SOIL if kind == "plant" else STONE
 			var rx: float = 6.0 + (34.0 if kind == "plant" else 46.0) * k
 			var ry: float = rx * 0.4
-			var count: int = int(TAU * rx / (PixelDraw.TEXEL * 1.8))
-			for i in range(count):
-				var a: float = TAU * float(i) / float(maxi(count, 1))
-				if (i + int(_t * 20.0)) % 3 == 0:
-					continue
-				PixelDraw.px(self, Vector2(cos(a) * rx, 3.0 + sin(a) * ry), 1, Color(DUST.r, DUST.g, DUST.b, 0.6 * fade))
+			_solid_ellipse(Vector2(0.0, 3.0), rx, ry, Color(DUST.r, DUST.g, DUST.b, 0.6 * fade))
 			for c in _chunks:
 				var col: Color = pal[int(c[3])]
 				PixelDraw.px(self, c[0], int(c[2]), Color(col.r, col.g, col.b, minf(1.0, fade * 2.2)))
@@ -74,7 +81,7 @@ func _draw() -> void:
 			var c_light := c_main.lerp(Color(1, 1, 1, 1), 0.6)
 			var r: float = 6.0 + 46.0 * k
 			PixelDraw.ring(self, Vector2.ZERO, r, Color(c_main.r, c_main.g, c_main.b, 0.95 * fade), 1)
-			PixelDraw.ring(self, Vector2.ZERO, r * 0.62, Color(c_light.r, c_light.g, c_light.b, 0.6 * fade), 1, 3, 3, _t * 22.0)
+			_solid_ellipse(Vector2.ZERO, r * 0.62, r * 0.62, Color(c_light.r, c_light.g, c_light.b, 0.4 * fade))
 			if _t < 0.1:
 				PixelDraw.disc_dither(self, Vector2.ZERO, 18.0, Color(c_light.r, c_light.g, c_light.b, 0.8), int(_t * 60.0), 1)
 			for i in range(6):

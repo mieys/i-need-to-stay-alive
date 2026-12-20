@@ -33,8 +33,8 @@ const WORST: Array[String] = ["%600", "%250", "9999", "999.9", "x9.99"]
 const REFRESH_INTERVAL := 0.25
 
 const STATS: Array = [
-	["damage", "Saldırı Gücü", "@damage"],
-	["fire_rate", "Saldırı Hızı", "@fire_rate"],
+	["damage", "Güç", "@damage"],
+	["fire_rate", "Silah Hızı", "@fire_rate"],
 	["crit_chance", "Kritik Şansı", "Kritik Şansı: vuruşlarının kritik olma ihtimali (ilk silahın)."],
 	["crit_damage", "Kritik Hasarı", "Kritik Hasarı: kritik vuruşun normal hasara oranı (%150 = 1,5 kat, ilk silahın)."],
 	["cooldown_reduction", "Bekleme Azaltma", "@cooldown_reduction"],

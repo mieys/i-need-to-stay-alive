@@ -1,7 +1,7 @@
 extends Node2D
 
 
-const VanScript := preload("res://scripts/mission_van.gd")
+const RouteScript := preload("res://scripts/mission_route.gd")
 const SoftGlowScript := preload("res://scripts/soft_glow_blend.gd")
 const SHEET: Texture2D = preload("res://assets/fx/gorev/fener.png")
 const GLOW: Texture2D = preload("res://assets/fx/gorev/fener_isik.png")
@@ -45,10 +45,10 @@ var _moving_glow: float = 0.0
 func setup(mid: int, route: PackedVector2Array, p_light_radius: float, p_dark_outer: float) -> void:
 	mission_id = mid
 	_route = route
-	_route_len = maxf(1.0, VanScript.path_length(route))
+	_route_len = maxf(1.0, RouteScript.path_length(route))
 	light_radius = p_light_radius
 	dark_outer = p_dark_outer
-	global_position = VanScript.point_on_path(_route, 0.0)
+	global_position = RouteScript.point_on_path(_route, 0.0)
 	if _ring_mat:
 		_apply_ring_params()
 
@@ -107,7 +107,7 @@ func set_progress(value: float, _target: float) -> void:
 
 
 func current_position() -> Vector2:
-	return VanScript.point_on_path(_route, _progress)
+	return RouteScript.point_on_path(_route, _progress)
 
 
 func _process(delta: float) -> void:
@@ -161,7 +161,7 @@ func _draw_path() -> void:
 		return
 	var d: float = ceilf(_target_progress / PATH_DOT_STEP) * PATH_DOT_STEP
 	while d < _route_len:
-		var p: Vector2 = VanScript.point_on_path(_route, d).round()
+		var p: Vector2 = RouteScript.point_on_path(_route, d).round()
 		_path_layer.draw_rect(Rect2(p - Vector2(1, 1), Vector2(2, 2)), PATH_COLOR)
 		d += PATH_DOT_STEP
 	var e: Vector2 = _route[_route.size() - 1].round()

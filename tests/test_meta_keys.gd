@@ -35,7 +35,6 @@ func _end() -> void:
 ## Koşu durumu (GameManager.reset() çok şeye dokunur; yalnız anahtar alanları).
 func _reset_run() -> void:
 	GameManager.run_keys.clear()
-	GameManager._key_tiers_given.clear()
 	GameManager.run_debug_used = false
 	GameManager.debug_mode_unlocked = false
 	GameManager.run_debug_used = false
@@ -98,16 +97,15 @@ func test_key_cost_table_is_consistent() -> void:
 			assert(MetaProgressScript.KEY_MAPS.has(str(kc["map"])) and int(kc["count"]) >= 1, "geçerli anahtar türü + adet: %s:%s" % [kind, str(key)])
 			seen[str(kc["map"])] = int(seen.get(str(kc["map"]), 0)) + 1
 	for id: String in MetaProgressScript.KEY_MAPS:
-		assert(int(seen.get(id, 0)) == 1, "her anahtarı 1 karakter ister (evciller 2026-12-02'den beri yumurtadan): %s = %d" % [id, int(seen.get(id, 0))])
-		## madde 937 (2026-12-03): anahtar haritaları şimdilik PASİF (seçim ekranında yalnız ada + çöl yarımadası) - bu karakterlerin anahtarı
-		## kazanılamaz (FORCED_MAP adası döneminde de böyleydi); anahtarların yeni haritalara taşınması kullanıcı kararı bekliyor.
-		assert(MapProfiles.has_profile(id), "anahtar türü tanımlı bir harita olmalı: " + id)
+		assert(int(seen.get(id, 0)) >= 1, "her anahtarın açtığı bir karakter var: %s" % id)
+		assert(MetaProgressScript.MAP_KEYS.values().has(id), "anahtarı veren harita yok: " + id)
+		assert(KeyIcon.map_name(id) != id, "ekranda kimlik değil ad görünür: " + id)
 
 
 func test_matthew_assasin_elara_korsan_melek_pets_and_weapons_need_no_key() -> void:
 	for id in [3, 5, 8, 9, 10]:
 		assert(MetaProgressScript.key_cost("char", id).is_empty(), "karakter %d yalnız kıymıkla" % id)
-	for pk: String in ["papagan", "peri", "kirpi", "slime", "hayalet", "kelebek"]:
+	for pk: String in ["peri", "slime", "hayalet", "kelebek"]:
 		assert(MetaProgressScript.key_cost("pet", pk).is_empty(), "evcil anahtar istemez (yumurta): " + pk)
 	assert(MetaProgressScript.key_cost("weapon", "buz_asasi").is_empty() and MetaProgressScript.key_cost("spirit", "taktik").is_empty())
 	assert(MetaProgressScript.key_cost("char", 1).is_empty(), "başlangıç öğesi anahtar istemez")
@@ -148,9 +146,9 @@ func test_already_unlocked_items_stay_open_without_keys() -> void:
 	_begin()
 	var d: Dictionary = MetaProgressScript.load_all()
 	((d["unlocked"] as Dictionary)["char"] as Array).append(12)
-	((d["unlocked"] as Dictionary)["pet"] as Array).append("kirpi")
+	((d["unlocked"] as Dictionary)["pet"] as Array).append("slime")
 	MetaProgressScript.commit(d)
-	assert(MetaProgressScript.is_unlocked("char", 12) and MetaProgressScript.is_unlocked("pet", "kirpi"), "eskiden açılmış olan açık kalır")
+	assert(MetaProgressScript.is_unlocked("char", 12) and MetaProgressScript.is_unlocked("pet", "slime"), "eskiden açılmış olan açık kalır")
 	assert(MetaProgressScript.keys("ana") == 0 and MetaProgressScript.keys("col") == 0)
 	_end()
 
@@ -197,47 +195,34 @@ func test_every_key_has_a_32px_texture_and_name() -> void:
 
 
 ## --------------------------------------------------------------- koşu ödülü
-func test_boss_keys_k5_gives_1_and_k10_gives_2_once_per_tier() -> void:
+func test_every_playable_map_gives_its_own_key_on_victory() -> void:
 	_begin()
-	GameManager.award_boss_keys(4)
-	GameManager.award_boss_keys(11) ## sonsuz mod boss dalgası kademeleri (> LAST_TIER) vermez
-	assert(MetaProgressScript.keys("ana") == 0 and GameManager.run_keys.is_empty(), "K5 / K10 dışı boss anahtar vermez")
-	GameManager.award_boss_keys(5)
-	assert(MetaProgressScript.keys("ana") == 1 and int(GameManager.run_keys.get("ana", 0)) == 1, "K5 bossu = 1")
-	GameManager.award_boss_keys(5)
-	assert(MetaProgressScript.keys("ana") == 1, "aynı kademede ikinci kez verilmez")
-	GameManager.award_boss_keys(10)
-	assert(MetaProgressScript.keys("ana") == 3 and int(GameManager.run_keys.get("ana", 0)) == 3, "K10 bossu = 2 daha")
-	_end()
-
-
-func test_boss_keys_go_to_the_current_maps_key() -> void:
-	_begin()
-	GameManager.selected_map = "col"
-	GameManager.award_boss_keys(5)
-	assert(MetaProgressScript.keys("col") == 1 and MetaProgressScript.keys("ana") == 0, "anahtar türü = oynanan harita")
+	for map_id: String in MapProfiles.UNLOCK_ORDER:
+		assert(MetaProgressScript.MAP_KEYS.has(map_id), "haritanın anahtarı yok: " + map_id)
+		var key: String = str(MetaProgressScript.MAP_KEYS[map_id])
+		var before: int = MetaProgressScript.keys(key)
+		GameManager.award_victory_keys(map_id)
+		assert(MetaProgressScript.keys(key) == before + GameManager.KEYS_PER_VICTORY, "%s -> %s" % [map_id, key])
+		assert(KeyIcon.map_name(key) == str(MapProfiles.get_profile(map_id)["ad"]), "anahtar ekranında doğru harita adı")
 	_end()
 
 
 func test_debug_run_gives_no_keys_even_if_debug_is_closed_again() -> void:
 	_begin()
 	GameManager.debug_mode_unlocked = true
-	GameManager.award_boss_keys(5)
+	GameManager.award_victory_keys("dort_kose")
 	assert(MetaProgressScript.keys("ana") == 0, "debug açıkken anahtar yok")
-	GameManager.debug_mode_unlocked = false ## kapatılsa da koşu işaretli
-	GameManager.award_boss_keys(10)
-	assert(MetaProgressScript.keys("ana") == 0 and GameManager.run_debug_used, "koşuda bir kez açıldıysa anahtar yok")
+	GameManager.debug_mode_unlocked = false
+	GameManager.run_debug_used = true
+	GameManager.award_victory_keys("dort_kose")
+	assert(MetaProgressScript.keys("ana") == 0, "koşuda bir kez açıldıysa anahtar yok")
 	_end()
 
 
-func test_receiver_refuses_when_its_own_debug_is_on_or_input_is_bad() -> void:
+func test_unknown_map_gives_no_key() -> void:
 	_begin()
-	GameManager.grant_boss_keys("yok", 2)
-	GameManager.grant_boss_keys("ana", 0)
-	assert(MetaProgressScript.keys("ana") == 0, "bilinmeyen tür / 0 adet yok sayılır")
-	GameManager.run_debug_used = true ## başka biri debug açtı (NetworkManager.broadcast_debug_action)
-	GameManager.grant_boss_keys("ana", 2)
-	assert(MetaProgressScript.keys("ana") == 0, "debug işaretli koşu alıcıda da vermez")
+	GameManager.award_victory_keys("yok")
+	assert(GameManager.run_keys.is_empty())
 	_end()
 
 
@@ -246,38 +231,23 @@ func test_keys_granted_signal_fires_for_the_notice() -> void:
 	var got: Array = []
 	var cb := func(map_id: String, n: int) -> void: got.append([map_id, n])
 	GameManager.keys_granted.connect(cb)
-	GameManager.award_boss_keys(5)
+	GameManager.award_victory_keys("col_ada")
 	GameManager.keys_granted.disconnect(cb)
-	assert(got == [["ana", 1]], "bildirim sinyali: " + str(got))
+	assert(got == [["col", 3]], "bildirim sinyali: " + str(got))
 	_end()
 
 
-func test_a_boss_dying_at_tier_5_awards_the_key() -> void:
+func test_a_boss_death_alone_gives_no_key() -> void:
 	_begin()
+	GameManager.selected_map = "dort_kose"
 	var b: Node = BossScene.instantiate()
 	add_child(b)
 	await get_tree().process_frame
 	b.apply_boss_stats(1000.0, 10.0, 1.0, 5)
-	assert(b.is_boss and b._current_tier == 5)
 	b.die()
-	assert(MetaProgressScript.keys("ana") == 1, "boss ölümü (enemy.gd die) K5 anahtarını verdi")
-	b.die() ## çift die() güvenli
-	assert(MetaProgressScript.keys("ana") == 1)
+	assert(MetaProgressScript.keys("ana") == 0, "anahtar yalnız harita bitince")
 	if is_instance_valid(b):
 		b.queue_free()
-	_end()
-
-
-func test_a_sub_boss_enemy_death_gives_no_key() -> void:
-	_begin()
-	var e: Node = BossScene.instantiate() ## boss sahnesi ama apply_boss_stats çağrılmadı = sıradan yaratık sayılır
-	add_child(e)
-	await get_tree().process_frame
-	assert(not e.is_boss)
-	e.die()
-	assert(MetaProgressScript.keys("ana") == 0, "boss olmayan ölüm anahtar vermez")
-	if is_instance_valid(e):
-		e.queue_free()
 	_end()
 
 
@@ -292,19 +262,19 @@ func test_soul_shop_has_a_keys_section_and_shows_key_prices() -> void:
 	assert("keys" in SoulShopScript.SECTIONS, "ANAHTARLAR bölümü sol listede")
 	var items: Array = shop.call("_items")
 	var witch: Dictionary = {}
-	var peri: Dictionary = {}
+	var pet: Dictionary = {}
 	var plain: Dictionary = {}
 	for it: Dictionary in items:
 		if it["kind"] == "char" and int(it["key"]) == 15:
 			witch = it
-		if it["kind"] == "pet" and str(it["key"]) == "peri":
-			peri = it
+		if it["kind"] == "pet" and str(it["key"]) == "hayalet":
+			pet = it
 		if it["kind"] == "char" and int(it["key"]) == 3:
 			plain = it
 	assert(str(witch["key_map"]) == "bataklik" and int(witch["key_count"]) == 3 and int(witch["key_have"]) == 1, "Cadı satırı anahtar alanları")
 	assert(not witch["can"] and not witch["open"], "1000 kıymık var ama anahtar eksik: alınamaz grubunda")
 	assert(str(plain["key_map"]) == "" and plain["can"], "anahtarsız karakter yalnız kıymıkla alınabilir")
-	assert(not peri["can"], "Peri doğrudan alınamaz (yumurtadan çıkar)")
+	assert(not pet["can"], "Hayalet doğrudan alınamaz (yumurtadan çıkar)")
 	## fiyat satırında anahtar simgesi + x3 var, anahtarsızda yok
 	var price: Control = shop.call("_price", witch)
 	assert(price.find_children("*", "Control", true, false).any(func(c: Node) -> bool: return c is KeyIconBox), "fiyatta anahtar simgesi")
@@ -319,7 +289,7 @@ func test_soul_shop_has_a_keys_section_and_shows_key_prices() -> void:
 	for b: Node in shop.find_children("*", "Button", true, false):
 		if b.has_meta("sid") and str(b.get_meta("sid")).begins_with("row:key:"):
 			rows += 1
-	assert(rows == 5, "5 anahtar satırı: %d" % rows)
+	assert(rows == 4, "4 anahtar satırı: %d" % rows)
 	shop.call("_select_key", "bataklik")
 	await get_tree().process_frame
 	assert(shop.call("_key_selected") == "bataklik" and shop.call("_keys_total") == 1)
@@ -348,15 +318,7 @@ func test_soul_shop_buys_a_keyed_item_only_with_keys() -> void:
 
 func test_game_over_and_victory_lines_show_the_run_keys() -> void:
 	_begin()
-	GameManager.award_boss_keys(5)
-	GameManager.award_boss_keys(10)
-	var box: Control = preload("res://scripts/run_summary_ui.gd").extras_box({}, {})
-	assert(box != null, "yalnız anahtar kazanıldıysa da kazanım kutusu çıkar")
-	var texts: Array = []
-	for l: Node in box.get_children():
-		texts.append((l as Label).text)
-	assert(texts.size() == 1 and texts[0] == "+3 Orman Anahtarı", "zafer penceresi satırı: " + str(texts))
-	box.free()
+	GameManager.award_victory_keys("dort_kose")
 	var board: Control = preload("res://scripts/game_over_board.gd").new()
 	add_child(board)
 	var lines: Array = board.call("_reward_lines")

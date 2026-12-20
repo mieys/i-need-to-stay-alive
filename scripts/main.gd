@@ -8,6 +8,7 @@ const KisSogukScript := preload("res://scripts/kis_soguk.gd")
 const MissionCompleteWindowScript := preload("res://scripts/mission_complete_window.gd")
 const GameNoticeScript := preload("res://scripts/game_notice.gd")
 const WaitOverlayScript := preload("res://scripts/wait_overlay.gd")
+const ReconnectOverlayScript := preload("res://scripts/reconnect_overlay.gd")
 const UiHideScript := preload("res://scripts/ui_hide.gd")
 const EVO_CHOICE_PREFIX := SkillEvolutionsScript.CHOICE_PREFIX
 const PauseMenuScene = preload("res://scenes/pause_menu.tscn")
@@ -25,7 +26,6 @@ var _world_event_banner: Control = null
 var _world_event_kind_by_id: Dictionary = {}
 var _world_event_label_by_id: Dictionary = {}
 var _world_event_visuals: Dictionary = {}
-const MissionVanScript := preload("res://scripts/mission_van.gd")
 const MissionTreeScript := preload("res://scripts/mission_tree.gd")
 const MissionCollectItemScript := preload("res://scripts/mission_collect_item.gd")
 const MissionPlayerCopyScript := preload("res://scripts/mission_player_copy.gd")
@@ -44,7 +44,6 @@ const MISSION_DESCRIPTIONS := {
 	"capture_point": "Bayrağın çevresindeki dairede durarak bayrağı direğin tepesine kadar kaldır.",
 	"secure_area": "İşaretli alanın içinde süre bitmeden yeterince yaratık öldür.",
 	"collect": "Haritanın dört bir yanına saçılmış kristallerden yeterince topla (minimapte işaretli).",
-	"escort_van": "Konvoyun çevresindeki dairede kalarak onu hedefe kadar it. Uzaklaşırsan geri kayar.",
 	"defend_tree": "Ağacı yaratıklardan koru - büyümesini tamamlayana kadar yok olmasın.",
 	"kill_your_copy": "Haritada bir yerde beliren mor tonlu kopyanı bul ve öldür.",
 	"close_nests": "Yaratık yuvalarını yık. Yakınındayken yuvalardan yaratık çıkar.",
@@ -108,6 +107,8 @@ const SYNC_INTERVAL := 0.05
 var _remote_players: Dictionary = {}
 
 var _death_overlay_layer: CanvasLayer = null
+var _end_screen_orphaned: bool = false
+var _leaving_to_menu: bool = false
 var _game_over_sfx_played: bool = false
 var _death_overlay_label: Label = null
 var _match_stats_by_peer: Dictionary = {}
@@ -118,12 +119,15 @@ const BalanceLogScript: GDScript = preload("res://scripts/balance_log.gd")
 const RunSummaryUIScript: GDScript = preload("res://scripts/run_summary_ui.gd")
 const VictoryOverlayScript: GDScript = preload("res://scripts/victory_overlay.gd")
 const AchievementsScript: GDScript = preload("res://scripts/achievements.gd")
+const ContractsScript: GDScript = preload("res://scripts/contracts.gd")
 const MetaProgressScript: GDScript = preload("res://scripts/meta_progress.gd")
 const KeyIconScript := preload("res://scripts/key_icon.gd")
 const EndlessMathScript: GDScript = preload("res://scripts/endless_math.gd")
 const BossBarTopScript: GDScript = preload("res://scripts/boss_bar_top.gd")
 const CameraShakeScript: GDScript = preload("res://scripts/camera_shake.gd")
 const TierDisplayScript: GDScript = preload("res://scripts/tier_display.gd")
+const CastleWavesScript := preload("res://scripts/castle_waves.gd")
+const BossBarArtScript := preload("res://scripts/boss_bar_art.gd")
 const GameOverBoardScript := preload("res://scripts/game_over_board.gd")
 const MatchReportScript := preload("res://scripts/match_report.gd")
 const PhoneGameOverScript := preload("res://scripts/phone_game_over.gd")
@@ -132,6 +136,7 @@ const DEATH_WINDOW_TOP := 72.0
 var _boss_bar_top: Control = null
 var _victory_overlay: CanvasLayer = null
 var _endless_label: Label = null
+var _castle_wave_timer: Timer = null
 var _run_results: Dictionary = {"records": [], "achievements": []}
 var _run_end_recorded: bool = false
 
@@ -157,6 +162,7 @@ var net_state_msgs: int = 0
 var net_state_bytes: int = 0
 var net_state_full_msgs: int = 0
 var _remote_state_cache: Dictionary = {}
+var showcase: bool = false
 
 
 func _enter_tree() -> void:
@@ -170,20 +176,22 @@ func _ready() -> void:
 	FxWarmupScript.run(self)
 	LimboScript.reset()
 	GameManager.early_damage_softening = true
-	GameManager.fast_early_tiers = true
+	GameManager.fast_early_tiers = false
 	child_entered_tree.connect(LimboScript.on_child_added)
 	player.health_changed.connect(hud.update_health)
 	GameManager.team_xp_changed.connect(hud.update_xp)
 	GameManager.team_xp_changed.connect(_on_team_xp_changed_for_level_up_delay)
-	GameManager.team_leveled_up.connect(_on_team_leveled_up)
+	if not showcase: GameManager.team_leveled_up.connect(_on_team_leveled_up)
 	player.stats_changed.connect(_update_stats_display)
 	player.died.connect(_on_player_died)
 	if player.has_signal("rose_from_permadeath"):
 		player.rose_from_permadeath.connect(_on_player_rose_from_permadeath)
-	NetworkManager.server_disconnected.connect(_on_multiplayer_server_disconnected)
-	NetworkManager.level_up_busy_state_changed.connect(_on_level_up_busy_state_changed)
-	NetworkManager.merchant_spawned.connect(_on_merchant_spawned)
-	NetworkManager.merchant_departed.connect(_on_merchant_departed)
+	if not showcase: NetworkManager.server_disconnected.connect(_on_multiplayer_server_disconnected)
+	if not showcase and NetworkManager.is_multiplayer_active:
+		ReconnectOverlayScript.open(self)
+	if not showcase: NetworkManager.level_up_busy_state_changed.connect(_on_level_up_busy_state_changed)
+	if not showcase: NetworkManager.merchant_spawned.connect(_on_merchant_spawned)
+	if not showcase: NetworkManager.merchant_departed.connect(_on_merchant_departed)
 	_merchant_arrow = Control.new()
 	_merchant_arrow.name = "MerchantArrow"
 	_merchant_arrow.set_script(MerchantArrowScript)
@@ -193,34 +201,40 @@ func _ready() -> void:
 	UiHideScript.mark_layer(merchant_arrow_layer)
 	add_child(merchant_arrow_layer)
 	merchant_arrow_layer.add_child(_merchant_arrow)
-	NetworkManager.creature_tier_reached.connect(_on_creature_tier_reached)
-	NetworkManager.victory_reached.connect(_on_victory_reached)
-	GameManager.run_about_to_reset.connect(_record_run_end_once)
+	if not showcase: NetworkManager.creature_tier_reached.connect(_on_creature_tier_reached)
+	if not showcase: NetworkManager.castle_wave_changed.connect(_on_castle_wave_changed)
+	if not showcase: NetworkManager.team_boon_granted.connect(_on_team_boon_granted)
+	if not showcase: NetworkManager.victory_reached.connect(_on_victory_reached)
+	if not showcase: GameManager.run_about_to_reset.connect(_record_run_end_once)
 	var meta_timer := Timer.new()
 	meta_timer.name = "MetaBankTimer"
 	meta_timer.wait_time = 60.0
 	meta_timer.autostart = true
 	meta_timer.timeout.connect(_on_meta_bank_tick)
-	add_child(meta_timer)
-	NetworkManager.announce_meta_revive_bonus()
-	if not GameManager.run_record_suppressed:
-		MatchReportScript.clear()
-		BalanceLogScript.reset()
-	GameManager.run_record_suppressed = false
-	var record_skip: String = _record_skip_reason()
-	_record_log("koşu başladı: kayıt %s" % ("AÇIK" if record_skip == "" else "KAPALI - " + record_skip))
-	NetworkManager.endless_started.connect(_on_endless_started)
-	NetworkManager.endless_layer_reached.connect(_on_endless_layer_reached)
-	if not NetworkManager.is_multiplayer_active:
+	if showcase:
+		meta_timer.free()
+	else:
+		add_child(meta_timer)
+	if not showcase:
+		NetworkManager.announce_meta_revive_bonus()
+	if not showcase:
+		if not GameManager.run_record_suppressed:
+			MatchReportScript.clear()
+			BalanceLogScript.reset()
+		GameManager.run_record_suppressed = false
+		var record_skip: String = _record_skip_reason()
+		_record_log("koşu başladı: kayıt %s" % ("AÇIK" if record_skip == "" else "KAPALI - " + record_skip))
+	if not showcase: NetworkManager.endless_started.connect(_on_endless_started)
+	if not showcase: NetworkManager.endless_layer_reached.connect(_on_endless_layer_reached)
+	if not NetworkManager.net_active(self):
 		GameManager.run_clock_origin = GameManager.game_time
-	NetworkManager.world_event_announced.connect(_on_world_event_announced)
-	NetworkManager.world_event_started.connect(_on_world_event_started)
-	NetworkManager.world_event_progress.connect(_on_world_event_progress)
-	NetworkManager.world_event_completed.connect(_on_world_event_completed)
-	NetworkManager.world_event_cancelled.connect(_clear_world_event)
-	NetworkManager.world_event_item_collected.connect(_on_world_event_item_collected)
-	NetworkManager.world_event_catchup.connect(_on_world_event_catchup)
-	NetworkManager.host_migration_state.connect(_on_host_migration_state)
+	if not showcase: NetworkManager.world_event_started.connect(_on_world_event_started)
+	if not showcase: NetworkManager.world_event_progress.connect(_on_world_event_progress)
+	if not showcase: NetworkManager.world_event_completed.connect(_on_world_event_completed)
+	if not showcase: NetworkManager.world_event_cancelled.connect(_clear_world_event)
+	if not showcase: NetworkManager.world_event_item_collected.connect(_on_world_event_item_collected)
+	if not showcase: NetworkManager.world_event_catchup.connect(_on_world_event_catchup)
+	if not showcase: NetworkManager.host_migration_state.connect(_on_host_migration_state)
 	_world_event_banner = Control.new()
 	_world_event_banner.name = "WorldEventBanner"
 	_world_event_banner.set_script(WorldEventBannerScript)
@@ -264,26 +278,27 @@ func _ready() -> void:
 			banner_anchors.append(anchor_node)
 	_world_event_banner.set("hud_anchor_controls", banner_anchors)
 	_notice_anchor_controls = banner_anchors
-	NetworkManager.chest_busy_state_changed.connect(_on_chest_busy_state_changed)
-	NetworkManager.mini_shop_decision_received.connect(_on_mini_shop_decision_received)
-	NetworkManager.restart_request_received.connect(_on_restart_request_received)
-	NetworkManager.restart_vote_result.connect(_on_restart_vote_result)
-	NetworkManager.host_left_game.connect(_on_host_left_game)
-	NetworkManager.player_left_game.connect(_on_player_left_game)
-	NetworkManager.game_over_synced.connect(_on_game_over_synced)
-	NetworkManager.reset_surrender_vote()
-	NetworkManager.surrender_passed.connect(_on_surrender_passed)
-	NetworkManager.surrender_vote_started.connect(_on_surrender_vote_started)
-	NetworkManager.surrender_vote_ended.connect(_on_surrender_vote_ended)
-	if NetworkManager.is_multiplayer_active:
+	if not showcase: NetworkManager.chest_busy_state_changed.connect(_on_chest_busy_state_changed)
+	if not showcase: NetworkManager.mini_shop_decision_received.connect(_on_mini_shop_decision_received)
+	if not showcase: NetworkManager.restart_request_received.connect(_on_restart_request_received)
+	if not showcase: NetworkManager.restart_vote_result.connect(_on_restart_vote_result)
+	if not showcase: NetworkManager.host_left_game.connect(_on_host_left_game)
+	if not showcase: NetworkManager.player_left_game.connect(_on_player_left_game)
+	if not showcase: NetworkManager.game_over_synced.connect(_on_game_over_synced)
+	if not showcase:
+		NetworkManager.reset_surrender_vote()
+	if not showcase: NetworkManager.surrender_passed.connect(_on_surrender_passed)
+	if not showcase: NetworkManager.surrender_vote_started.connect(_on_surrender_vote_started)
+	if not showcase: NetworkManager.surrender_vote_ended.connect(_on_surrender_vote_ended)
+	if NetworkManager.net_active(self):
 		add_child(SurrenderVotePanelScript.new())
-	NetworkManager.local_player_granted_revive_invulnerability.connect(_on_revive_invulnerability_granted)
-	NetworkManager.match_stats_received.connect(_on_match_stats_received)
-	NetworkManager.match_detail_received.connect(_on_match_detail_received)
-	NetworkManager.chat_message_received.connect(_on_chat_message_received)
-	NetworkManager.debug_action_announced.connect(_on_debug_action_announced)
-	NetworkManager.gold_gift_announced.connect(_on_gold_gift_announced)
-	GameManager.keys_granted.connect(_on_keys_granted)
+	if not showcase: NetworkManager.local_player_granted_revive_invulnerability.connect(_on_revive_invulnerability_granted)
+	if not showcase: NetworkManager.match_stats_received.connect(_on_match_stats_received)
+	if not showcase: NetworkManager.match_detail_received.connect(_on_match_detail_received)
+	if not showcase: NetworkManager.chat_message_received.connect(_on_chat_message_received)
+	if not showcase: NetworkManager.debug_action_announced.connect(_on_debug_action_announced)
+	if not showcase: NetworkManager.gold_gift_announced.connect(_on_gold_gift_announced)
+	if not showcase: GameManager.keys_granted.connect(_on_keys_granted)
 	_update_stats_display()
 	hud.update_level(GameManager.team_level)
 	hud.update_xp(GameManager.team_xp, GameManager.team_xp_needed)
@@ -292,10 +307,10 @@ func _ready() -> void:
 		player.global_position = map_spawn
 		player.reset_physics_interpolation()
 
-	if NetworkManager.is_multiplayer_active:
+	if NetworkManager.net_active(self):
 		_setup_multiplayer_players()
 
-	if GameModeScript.is_pvp():
+	if GameModeScript.is_pvp_for(self):
 		var team_bases: Node = TeamBasesScript.new()
 		team_bases.name = "TeamBases"
 		add_child(team_bases)
@@ -307,7 +322,7 @@ func _ready() -> void:
 	camera_limits.name = "CameraMapLimits"
 	add_child(camera_limits)
 
-	if NetworkManager.is_multiplayer_active:
+	if NetworkManager.net_active(self):
 		var downed_spectate: CanvasLayer = DownedSpectateScript.new()
 		downed_spectate.name = "DownedSpectate"
 		add_child(downed_spectate)
@@ -361,8 +376,7 @@ func _ready() -> void:
 		depth_occ.setup(harita_node)
 		ForestCanopyScript.new().setup(harita_node)
 		MapShadowsScript.attach(harita_node, MapProfilesScript.map_shadow_texture())
-		MapColorGradeScript.attach(harita_node, true, MapProfilesScript.feature("harita_ayiklama"), MapProfilesScript.grass_style(),
-			MapProfilesScript.dirt_style(), MapProfilesScript.green_harmony(), MapProfilesScript.water_tint())
+		preload("res://scripts/map_visuals.gd").color_grade(harita_node, MapProfilesScript.current(), MapProfilesScript.feature("harita_ayiklama"))
 		preload("res://scripts/ev_dis_renk.gd").apply(harita_node, MapProfilesScript.current().get("ev_renk", {}))
 		if MapProfilesScript.feature("su_efekti"):
 			WaterFxScript.attach(harita_node)
@@ -377,16 +391,23 @@ func _ready() -> void:
 		if MapProfilesScript.feature("ates_bocekleri"):
 			var fireflies: CanvasLayer = preload("res://scripts/ates_bocegi_fx.gd").new()
 			fireflies.name = "AtesBocekleri"
-			fireflies.call("setup", harita_node)
+			fireflies.call("setup", harita_node, MapProfilesScript.current().get("ates_bocegi_alanlari", []))
 			add_child(fireflies)
 			move_child(fireflies, vision_fog.get_index())
+		if MapProfilesScript.feature("kelebekler"):
+			var butterflies: Node2D = preload("res://scripts/kelebek_fx.gd").new()
+			butterflies.name = "Kelebekler"
+			butterflies.call("setup", MapProfilesScript.current().get("kelebek_noktalari", []))
+			harita_node.add_child(butterflies)
 		if MapProfilesScript.feature("col_fx"):
 			var desert_fx: Node2D = preload("res://scripts/col_fx.gd").new()
 			desert_fx.name = "ColFx"
 			harita_node.add_child(desert_fx)
+		_attach_canlilik(harita_node, vision_fog)
 		var sinir_karartma: Sprite2D = preload("res://scripts/sinir_karartma.gd").create(MapProfilesScript.current())
 		if sinir_karartma != null:
 			harita_node.add_child(sinir_karartma)
+		preload("res://scripts/kale_sus.gd").attach(self, harita_node, MapProfilesScript.current())
 		if MapProfilesScript.current().has("gok_arka"):
 			var gok: Node2D = preload("res://scripts/gok_arka.gd").new()
 			gok.name = "GokArka"
@@ -418,7 +439,8 @@ func _ready() -> void:
 		var mine_world: Node = MineWorldScript.new()
 		mine_world.name = "MineWorld"
 		add_child(mine_world)
-	if MapProfilesScript.feature("kenar_bekcileri") or MapProfilesScript.feature("zindan_etkilesim"):
+	if MapProfilesScript.feature("kenar_bekcileri") or MapProfilesScript.feature("zindan_etkilesim") \
+			or not (MapProfilesScript.current().get("orman_kamplari", []) as Array).is_empty():
 		var guard_camps: Node = GuardCampsScript.new()
 		guard_camps.name = "GuardCamps"
 		add_child(guard_camps)
@@ -427,33 +449,73 @@ func _ready() -> void:
 		dungeons.name = "DungeonManager"
 		add_child(dungeons)
 	_install_draw_order_guard()
-	WorldRenderScaleScript.attach(self)
+	if not showcase:
+		WorldRenderScaleScript.attach(self)
 
 	var ambient: Node = preload("res://scripts/wind_breeze_ambient.gd").new()
 	ambient.name = "WindBreezeAmbient"
 	add_child(ambient)
 	if not MapProfilesScript.feature("hava"):
 		ambient.stream_paused = true
-	var boss_music: Node = preload("res://scripts/boss_music.gd").new()
-	boss_music.name = "BossMusic"
-	add_child(boss_music)
-	var map_music: Node = preload("res://scripts/map_music.gd").new()
-	map_music.name = "MapMusic"
-	add_child(map_music)
+	if not showcase:
+		var boss_music: Node = preload("res://scripts/boss_music.gd").new()
+		boss_music.name = "BossMusic"
+		add_child(boss_music)
+		var map_music: Node = preload("res://scripts/map_music.gd").new()
+		map_music.name = "MapMusic"
+		add_child(map_music)
+		var low_hp_music: Node = preload("res://scripts/low_hp_music.gd").new()
+		low_hp_music.name = "LowHpMusic"
+		low_hp_music.set("player", player)
+		add_child(low_hp_music)
 	var dome_ring: Node = preload("res://scripts/dome_weapon_ring.gd").new()
 	dome_ring.name = "DomeWeaponRing"
 	add_child(dome_ring)
 	var stream_ambient: Node = preload("res://scripts/stream_ambient.gd").new()
 	stream_ambient.name = "StreamAmbient"
 	add_child(stream_ambient)
+	var fire_ambient: Node = preload("res://scripts/fire_ambient.gd").new()
+	fire_ambient.name = "FireAmbient"
+	add_child(fire_ambient)
 	if is_instance_valid(player) and bool(player.get("is_indoors")):
 		ambient.stream_paused = true
 
+	if showcase:
+		return
 	if GameManager.owned_weapons.is_empty():
 		_start_initial_loadout_selection.call_deferred()
 	if NetworkManager.has_pending_rejoin():
 		_restore_rejoined_player.call_deferred()
 	NetworkManager.notify_main_ready_for_catchup.call_deferred()
+
+
+const CANLILIK_SCRIPTS := {
+	"kis": "res://scripts/canlilik/kis_canlilik.gd",
+	"bataklik": "res://scripts/canlilik/bataklik_canlilik.gd",
+	"col": "res://scripts/canlilik/col_canlilik.gd",
+}
+
+
+func _attach_canlilik(harita_node: Node2D, vision_fog: CanvasLayer) -> void:
+	var kind: String = str(MapProfilesScript.current().get("canlilik", ""))
+	if not CANLILIK_SCRIPTS.has(kind):
+		return
+	var canli: Node2D = load(CANLILIK_SCRIPTS[kind]).new()
+	canli.name = "Canlilik"
+	canli.call("setup", harita_node)
+	harita_node.add_child(canli)
+	var glows: Array = canli.call("glow_items", MapProfilesScript.current().get("meta", null))
+	if not glows.is_empty():
+		var parilti: CanvasLayer = preload("res://scripts/canlilik/gece_parilti.gd").new()
+		parilti.name = "GeceParilti"
+		parilti.call("setup", glows)
+		add_child(parilti)
+		move_child(parilti, vision_fog.get_index())
+	if kind == "kis":
+		var aurora: CanvasLayer = preload("res://scripts/canlilik/kuzey_isigi.gd").new()
+		aurora.name = "KuzeyIsigi"
+		add_child(aurora)
+		move_child(aurora, vision_fog.get_index() + 1)
 
 
 func _restore_rejoined_player() -> void:
@@ -477,7 +539,7 @@ var _rejoin_report_timer: float = 4.0
 
 
 func _process_rejoin_report(delta: float) -> void:
-	if not NetworkManager.is_multiplayer_active or NetworkManager.is_host or not is_instance_valid(player):
+	if not NetworkManager.net_active(self) or NetworkManager.is_host or not is_instance_valid(player):
 		return
 	_rejoin_report_timer -= delta
 	if _rejoin_report_timer <= 0.0:
@@ -510,13 +572,16 @@ func _apply_cloud_shadows_recursive(node: Node) -> int:
 
 func _process(delta: float) -> void:
 	_process_limbo_pause(delta)
-	if Input.is_action_just_pressed("pause_game") \
+	_process_shop_charge(delta)
+	if not showcase and Input.is_action_just_pressed("shop") and is_instance_valid(player) and not bool(player.get("is_chat_typing")):
+		request_shop_stop()
+	if not showcase and Input.is_action_just_pressed("pause_game") \
 			and not GameManager.is_any_blocking_panel_open() and not GameManager.was_ui_cancel_consumed():
 		_toggle_pause()
 
 	_process_rejoin_report(delta)
 	_update_mission_followers(delta)
-	if NetworkManager.is_multiplayer_active and is_instance_valid(player):
+	if NetworkManager.net_active(self) and is_instance_valid(player):
 		_process_multiplayer_sync(delta)
 		_sweep_ghost_remote_players(delta)
 	if not _remote_players.is_empty():
@@ -531,7 +596,7 @@ var _ghost_sweep_timer: float = 0.0
 
 func _sweep_ghost_remote_players(delta: float) -> void:
 	_ghost_sweep_timer += delta
-	if _ghost_sweep_timer < 1.0 or _remote_players.is_empty():
+	if showcase or _ghost_sweep_timer < 1.0 or _remote_players.is_empty():
 		return
 	_ghost_sweep_timer = 0.0
 	if NetworkManager.is_host_migrating() or not multiplayer.has_multiplayer_peer():
@@ -568,7 +633,7 @@ func _spawn_remote_player(pid: int, char_id: int, p_name: String) -> void:
 
 
 func _announce_squads_to(pid: int) -> void:
-	if NetworkManager.is_multiplayer_active and is_instance_valid(player) and multiplayer.has_multiplayer_peer() and multiplayer.get_peers().has(pid):
+	if NetworkManager.net_active(self) and is_instance_valid(player) and multiplayer.has_multiplayer_peer() and multiplayer.get_peers().has(pid):
 		player.necro_announce_squads(pid)
 
 
@@ -799,7 +864,7 @@ func _process_multiplayer_sync(delta: float) -> void:
 			"byc_fly": player.is_buyucu_airborne() if player.has_method("is_buyucu_airborne") else false,
 			"is_shielded": player.is_shielded if "is_shielded" in player else false,
 			"elara_evasion": player._elara_evasion_timer > 0.0 if "_elara_evasion_timer" in player else false,
-			"ninja": player.has_item("ninjanin_el_kitabi") if player.has_method("has_item") else false,
+			"ninja": player.has_passive("ninjanin_el_kitabi") if player.has_method("has_passive") else false,
 			"asa_gh": (player.assasin_mastery_active() or player.assasin_vanish_active()) if player.has_method("assasin_mastery_active") else false,
 			"has_savas_sevki": player.has_savas_sevki() if player.has_method("has_savas_sevki") else false,
 			"luck": player.luck if "luck" in player else 0.0,
@@ -812,6 +877,7 @@ func _process_multiplayer_sync(delta: float) -> void:
 			"talon_formation": ("salvo" if ("_talon_weapon_salvo_active" in player and player._talon_weapon_salvo_active) else ("mirror" if ("_talon_mirror_form_active" in player and player._talon_mirror_form_active) else "")),
 			"oakley_bond": player.oakley_bond_active if "oakley_bond_active" in player else false,
 			"is_downed": player.is_downed if "is_downed" in player else false,
+			"castle_respawn": player._castle_timer_active() if player.has_method("_castle_timer_active") else false,
 			"downed_remaining": player.get_downed_remaining_seconds() if player.has_method("get_downed_remaining_seconds") else 0.0,
 			"is_indoors": player.is_indoors if "is_indoors" in player else false,
 			"is_in_merchant_zone": player.is_in_merchant_zone if "is_in_merchant_zone" in player else false,
@@ -851,6 +917,8 @@ func _process_multiplayer_sync(delta: float) -> void:
 			extra["cadi"] = player.get_cadi_net_state()
 		if GameManager.selected_char_id == 16 and player.has_method("get_pembe_net_state"):
 			extra["pembe"] = player.get_pembe_net_state()
+		if GameManager.selected_char_id == 17 and player.has_method("get_demirci_net_state"):
+			extra["dmc"] = player.get_demirci_net_state()
 		if "cadi_ride_host_peer" in player and int(player.cadi_ride_host_peer) != 0:
 			extra["cride"] = int(player.cadi_ride_host_peer)
 		if "kis_cold" in player and player.kis_cold > 0.0:
@@ -1007,7 +1075,7 @@ func _toggle_pause() -> void:
 	if local_player and local_player.has_method("clear_input_state"):
 		local_player.call("clear_input_state")
 
-	var use_real_pause: bool = not NetworkManager.is_multiplayer_active
+	var use_real_pause: bool = not NetworkManager.net_active(self)
 
 	if pause_menu_instance and is_instance_valid(pause_menu_instance):
 		pause_menu_instance.queue_free()
@@ -1073,6 +1141,8 @@ func _grant_starting_shield() -> void:
 	GameManager.shield_standart_level = 1
 	if player.has_method("refresh_shield_stats"):
 		player.refresh_shield_stats()
+		player.item_shield_hp = player.item_shield_max
+		player.item_shield_changed.emit(player.item_shield_hp, player.item_shield_max)
 	if player.has_method("set_mana_shield") and not player.mana_shield_on:
 		player.set_mana_shield(true)
 
@@ -1114,40 +1184,54 @@ func _on_team_leveled_up(new_level: int) -> void:
 	if _debug_auto_cards:
 		_debug_take_card(new_level)
 		return
+	_grant_evo_point_for_level(new_level)
 	_level_up_screen_levels.append(new_level)
-	if _active_level_up_screen != null and is_instance_valid(_active_level_up_screen):
-		_pending_level_ups += 1
-		return
-	if _mini_shop_pause_active:
-		_pending_level_ups += 1
-		return
-	if _local_chest_menu_open:
-		_pending_level_ups += 1
-		return
-	if _level_up_screen_launch_pending:
+	if _level_flow_busy() or _level_up_screen_launch_pending:
 		_pending_level_ups += 1
 		return
 	_level_up_screen_launch_pending = true
 	_open_level_up_screen_after_xp_settles()
 
 
+func _level_screen_open() -> bool:
+	return _active_level_up_screen != null and is_instance_valid(_active_level_up_screen)
+
+
+func _level_flow_busy() -> bool:
+	return _level_screen_open() or (_active_market_screen != null and is_instance_valid(_active_market_screen)) \
+			or _shop_stop_active or _mini_shop_pause_active or _local_chest_menu_open
+
+
+static func evo_on_skill_bar() -> bool:
+	return not MobileUI.enabled
+
+
+func _grant_evo_point_for_level(new_level: int) -> void:
+	if not evo_on_skill_bar() or not is_instance_valid(player) or not player.has_method("add_evo_point"):
+		return
+	if not SkillEvolutionsScript.has_evolutions(GameManager.selected_char_id) or not SkillEvolutionsScript.is_evolution_level(new_level):
+		return
+	player.add_evo_point(1)
+	if AutoPickScript.enabled():
+		var slots: Array = SkillEvolutionsScript.SLOTS.filter(func(s: String) -> bool: return player.can_upgrade_evolution(s))
+		if not slots.is_empty():
+			player.upgrade_evolution(str(slots[randi() % slots.size()]))
+
+
 func _open_level_up_screen_after_xp_settles() -> void:
 	while is_inside_tree():
 		var elapsed: float = (Time.get_ticks_msec() / 1000.0) - _last_xp_gain_time
-		var settle_delay: float = XP_PICKUP_SETTLE_DELAY_MULTIPLAYER if NetworkManager.is_multiplayer_active else XP_PICKUP_SETTLE_DELAY
+		var settle_delay: float = XP_PICKUP_SETTLE_DELAY_MULTIPLAYER if NetworkManager.net_active(self) else XP_PICKUP_SETTLE_DELAY
 		var remaining: float = settle_delay - elapsed
 		if remaining <= 0.0:
 			break
 		await get_tree().create_timer(remaining).timeout
-	while is_inside_tree() and GameModeScript.is_pvp() and PvpRulesScript.in_combat():
+	while is_inside_tree() and GameModeScript.is_pvp_for(self) and PvpRulesScript.in_combat():
 		await get_tree().create_timer(0.5).timeout
 	_level_up_screen_launch_pending = false
 	if not is_inside_tree():
 		return
-	if _active_level_up_screen != null and is_instance_valid(_active_level_up_screen):
-		_pending_level_ups += 1
-		return
-	if _mini_shop_pause_active or _local_chest_menu_open:
+	if _level_flow_busy():
 		_pending_level_ups += 1
 		return
 	_show_level_up_screen(GameManager.team_level)
@@ -1170,7 +1254,7 @@ func _show_mini_shop_screen() -> void:
 	if not hud.shop_panel.closed.is_connected(_on_mini_shop_screen_closed):
 		hud.shop_panel.closed.connect(_on_mini_shop_screen_closed, CONNECT_ONE_SHOT)
 	_refresh_mini_shop_revive_prompt()
-	if NetworkManager.is_multiplayer_active:
+	if NetworkManager.net_active(self):
 		NetworkManager.start_team_mini_shop_waiting()
 		if not NetworkManager.multiplayer_mini_shop_timer_tick.is_connected(_on_mini_shop_countdown_tick):
 			NetworkManager.multiplayer_mini_shop_timer_tick.connect(_on_mini_shop_countdown_tick)
@@ -1254,7 +1338,7 @@ func _on_mini_shop_screen_closed() -> void:
 		return
 	_mini_shop_closed_locally = true
 	_hide_mini_shop_countdown_notice()
-	if NetworkManager.is_multiplayer_active:
+	if NetworkManager.net_active(self):
 		_show_mini_shop_wait_overlay()
 		if not NetworkManager.multiplayer_mini_shop_all_closed.is_connected(_finish_mini_shop_close):
 			NetworkManager.multiplayer_mini_shop_all_closed.connect(_finish_mini_shop_close, CONNECT_ONE_SHOT)
@@ -1327,44 +1411,129 @@ func _hide_mini_shop_countdown_notice() -> void:
 	_mini_shop_countdown_notice_label = null
 
 
-func _show_level_up_screen(new_level: int) -> void:
-	if is_instance_valid(player) and player.has_method("clear_input_state"):
+const SHOP_CHARGE_SECONDS := 180.0
+var _shop_charge_left: float = SHOP_CHARGE_SECONDS
+var _shop_stop_active: bool = false
+var _shop_market_after_chests: bool = false
+var _shop_hidden_panel: Node = null
+var _active_market_screen: Node = null
+
+
+func shop_enabled() -> bool:
+	return not MobileUI.enabled
+
+
+func shop_ready() -> bool:
+	return _shop_charge_left <= 0.0
+
+
+func shop_charge_left() -> float:
+	return maxf(0.0, _shop_charge_left)
+
+
+func is_shop_stop_active() -> bool:
+	return _shop_stop_active
+
+
+func _process_shop_charge(delta: float) -> void:
+	if not shop_enabled() or _shop_stop_active or _local_limbo or GameManager.is_game_over or _shop_charge_left <= 0.0:
+		return
+	_shop_charge_left = maxf(0.0, _shop_charge_left - delta)
+
+
+func can_open_shop() -> bool:
+	if not shop_enabled() or not shop_ready() or GameManager.is_game_over or get_tree().paused:
+		return false
+	if not is_instance_valid(player) or bool(player.get("is_dead")) or bool(player.get("is_downed")):
+		return false
+	if _shop_stop_active or _local_limbo or _mini_shop_pause_active or _local_chest_menu_open:
+		return false
+	if _active_market_screen != null and is_instance_valid(_active_market_screen):
+		return false
+	if _level_screen_open() and bool(_active_level_up_screen.call("is_blocking")):
+		return false
+	return not GameManager.is_any_blocking_panel_open()
+
+
+func request_shop_stop() -> bool:
+	if not can_open_shop():
+		return false
+	_shop_charge_left = SHOP_CHARGE_SECONDS
+	_shop_stop_active = true
+	_shop_market_after_chests = true
+	if _level_screen_open():
+		_shop_hidden_panel = _active_level_up_screen
+		(_shop_hidden_panel as CanvasLayer).visible = false
+	if player.has_method("clear_input_state"):
 		player.call("clear_input_state")
-	hud.update_level(new_level)
 	_enter_local_limbo()
+	_chest_queue_batch_start_msec = Time.get_ticks_msec()
+	_try_open_next_pending_chest()
+	return true
+
+
+func _end_shop_stop() -> void:
+	_shop_market_after_chests = false
+	if not _shop_stop_active:
+		return
+	_shop_stop_active = false
+	if _shop_hidden_panel != null and is_instance_valid(_shop_hidden_panel):
+		(_shop_hidden_panel as CanvasLayer).visible = true
+		if _shop_hidden_panel.has_method("replay_slide"):
+			_shop_hidden_panel.call("replay_slide")
+	_shop_hidden_panel = null
+
+
+func _show_level_up_screen(new_level: int) -> void:
+	hud.update_level(new_level)
 	_hide_level_up_wait_overlay()
 	_mini_shop_pending_after_level_up = GameManager.is_mini_shop_cooldown_ready()
 	var screen = LevelUpScreenScene.instantiate()
 	screen.name = "LevelUpScreen"
 	var screen_level: int = _level_up_screen_levels.pop_front() if not _level_up_screen_levels.is_empty() else new_level
 	screen.set("screen_level", screen_level)
+	screen.set("side_panel", not MobileUI.enabled)
 	add_child(screen)
 	screen.upgrade_chosen.connect(_on_upgrade_chosen)
 	_active_level_up_screen = screen
+	if bool(screen.call("is_blocking")):
+		if is_instance_valid(player) and player.has_method("clear_input_state"):
+			player.call("clear_input_state")
+		_enter_local_limbo()
+	elif _local_limbo:
+		_exit_local_limbo()
+
+
+const FxUpgradeGainScene := preload("res://scenes/fx_upgrade_gain.tscn")
 
 
 func _on_upgrade_chosen(id: String, tier: int) -> void:
+	var was_blocking: bool = true
+	if _active_level_up_screen != null and is_instance_valid(_active_level_up_screen):
+		if _active_level_up_screen.has_method("is_blocking"):
+			was_blocking = bool(_active_level_up_screen.call("is_blocking"))
 	if is_instance_valid(player):
 		if id.begins_with(EVO_CHOICE_PREFIX):
 			if player.has_method("apply_skill_evolution"):
 				player.apply_skill_evolution(id.substr(EVO_CHOICE_PREFIX.length()))
 		else:
 			player.apply_upgrade(id, tier)
+			player._play_local_fx(FxUpgradeGainScene, {"tier": tier})
 	if _active_level_up_screen != null and is_instance_valid(_active_level_up_screen):
 		_active_level_up_screen.queue_free()
 	_active_level_up_screen = null
-	_advance_level_up_queue()
+	_advance_level_up_queue(was_blocking)
 
 
-func _advance_level_up_queue() -> void:
+func _advance_level_up_queue(was_blocking: bool = true) -> void:
 	if _pending_level_ups > 0:
 		_pending_level_ups -= 1
 		call_deferred("_show_level_up_screen", GameManager.team_level)
-	else:
-		_chest_queue_batch_start_msec = Time.get_ticks_msec()
-		if _try_open_level_market():
-			return
-		_finish_level_up_phase(_try_open_next_pending_chest)
+		return
+	if not was_blocking and not _local_limbo:
+		return
+	_chest_queue_batch_start_msec = Time.get_ticks_msec()
+	_finish_level_up_phase(_try_open_next_pending_chest)
 
 
 const LevelMarketScreenScript := preload("res://scripts/level_market_screen.gd")
@@ -1375,11 +1544,9 @@ const LimboScript := preload("res://scripts/limbo.gd")
 func _try_open_level_market() -> bool:
 	if MobileUI.enabled or not is_instance_valid(player):
 		return false
-	if NetworkManager.is_multiplayer_active and NetworkManager.level_up_timer_active and NetworkManager.level_up_countdown <= 0.0:
+	if NetworkManager.net_active(self) and NetworkManager.level_up_timer_active and NetworkManager.level_up_countdown <= 0.0:
 		return false
 	var offers: Dictionary = LevelMarketRules.open_offers(player)
-	if LevelMarketRules.SECTIONS.all(func(s: String) -> bool: return (offers.get(s, []) as Array).is_empty()):
-		return false
 	_enter_local_limbo()
 	_hide_level_up_wait_overlay()
 	var screen: CanvasLayer = LevelMarketScreenScript.new()
@@ -1387,10 +1554,10 @@ func _try_open_level_market() -> bool:
 	screen.player_ref = player
 	screen.level = GameManager.team_level
 	screen.offers = offers
-	_active_level_up_screen = screen
+	_active_market_screen = screen
 	add_child(screen)
 	screen.closed.connect(_on_level_market_closed.bind(screen), CONNECT_ONE_SHOT)
-	if NetworkManager.is_multiplayer_active:
+	if NetworkManager.net_active(self):
 		NetworkManager.extend_level_up_countdown(LevelMarketRules.MARKET_SECONDS)
 	return true
 
@@ -1398,11 +1565,8 @@ func _try_open_level_market() -> bool:
 func _on_level_market_closed(screen: Node) -> void:
 	if is_instance_valid(screen):
 		screen.queue_free()
-	if _active_level_up_screen == screen:
-		_active_level_up_screen = null
-	if _pending_level_ups > 0:
-		_advance_level_up_queue()
-		return
+	if _active_market_screen == screen:
+		_active_market_screen = null
 	_chest_queue_batch_start_msec = Time.get_ticks_msec()
 	_finish_level_up_phase(_try_open_next_pending_chest)
 
@@ -1447,13 +1611,13 @@ var _debug_auto_cards: bool = false
 
 
 func debug_add_levels(count: int, auto_cards: bool) -> int:
-	if GameManager.is_game_over or (NetworkManager.is_multiplayer_active and not NetworkManager.is_host):
+	if GameManager.is_game_over or (NetworkManager.net_active(self) and not NetworkManager.is_host):
 		return 0
 	var before: int = GameManager.team_level
 	_debug_auto_cards = auto_cards
 	for i in range(count):
 		var need: float = maxf(1.0, GameManager.team_xp_needed - GameManager.team_xp)
-		if NetworkManager.is_multiplayer_active:
+		if NetworkManager.net_active(self):
 			NetworkManager.host_collect_xp(need, multiplayer.get_unique_id())
 		else:
 			GameManager.add_team_xp(need)
@@ -1553,7 +1717,7 @@ func _finish_level_up_phase(next_step: Callable) -> void:
 
 
 func _on_level_up_busy_state_changed() -> void:
-	if not NetworkManager.is_multiplayer_active:
+	if not NetworkManager.net_active(self):
 		return
 	_refresh_limbo()
 
@@ -1570,7 +1734,7 @@ func is_local_limbo() -> bool:
 func _enter_local_limbo() -> void:
 	if not _local_limbo:
 		_local_limbo = true
-		if NetworkManager.is_multiplayer_active:
+		if NetworkManager.net_active(self):
 			NetworkManager.set_level_up_busy(true)
 	_sync_death_window_with_limbo()
 	_refresh_limbo()
@@ -1579,7 +1743,7 @@ func _enter_local_limbo() -> void:
 func _exit_local_limbo() -> void:
 	if _local_limbo:
 		_local_limbo = false
-		if NetworkManager.is_multiplayer_active:
+		if NetworkManager.net_active(self):
 			NetworkManager.set_level_up_busy(false)
 	_sync_death_window_with_limbo()
 	_refresh_limbo()
@@ -1601,7 +1765,7 @@ func _limbo_peer_set() -> Dictionary:
 	var me: int = LimboScript.local_peer()
 	if _local_limbo:
 		out[me] = true
-	if NetworkManager.is_multiplayer_active:
+	if NetworkManager.net_active(self):
 		for pid in NetworkManager.level_up_busy_peers.keys():
 			if int(pid) != me:
 				out[int(pid)] = true
@@ -1622,7 +1786,7 @@ func _refresh_limbo() -> void:
 func _limbo_world_should_pause(peers: Dictionary) -> bool:
 	if peers.is_empty():
 		return false
-	if not NetworkManager.is_multiplayer_active:
+	if not NetworkManager.net_active(self):
 		return _local_limbo
 	var any_active: bool = false
 	if is_instance_valid(player) and player.get("is_dead") != true and player.get("is_downed") != true:
@@ -1663,7 +1827,7 @@ func _resume_gameplay_after_level_flow() -> void:
 	if not (_mini_shop_pending_after_level_up and is_instance_valid(player)):
 		_mini_shop_pending_after_level_up = false
 		return
-	if NetworkManager.is_multiplayer_active and not NetworkManager.is_host:
+	if NetworkManager.net_active(self) and not NetworkManager.is_host:
 		if _mini_shop_decision_received:
 			_apply_mini_shop_decision(_mini_shop_decision_open)
 		else:
@@ -1672,7 +1836,7 @@ func _resume_gameplay_after_level_flow() -> void:
 		return
 	var open_shop: bool = GameManager.is_mini_shop_cooldown_ready()
 	_mini_shop_pending_after_level_up = false
-	if NetworkManager.is_multiplayer_active:
+	if NetworkManager.net_active(self):
 		NetworkManager.broadcast_mini_shop_decision(open_shop)
 	_apply_mini_shop_decision(open_shop)
 
@@ -1700,21 +1864,31 @@ func _on_mini_shop_decision_timeout() -> void:
 	_apply_mini_shop_decision(GameManager.is_mini_shop_cooldown_ready())
 
 
+func _finish_chest_phase() -> void:
+	if _shop_market_after_chests:
+		_shop_market_after_chests = false
+		if _try_open_level_market():
+			return
+	_end_shop_stop()
+	if _pending_level_ups > 0 and is_instance_valid(player) and not _level_screen_open():
+		_pending_level_ups -= 1
+		_show_level_up_screen(GameManager.team_level)
+		if _local_limbo:
+			return
+	_resume_gameplay_after_level_flow()
+
+
 func _try_open_next_pending_chest() -> void:
 	if _chest_queue_batch_start_msec >= 0 and Time.get_ticks_msec() - _chest_queue_batch_start_msec > CHEST_QUEUE_TOTAL_TIMEOUT_MSEC:
 		push_warning("[Main] Sandık kuyruğu %.0f sn'yi aştı, kalanlar sırada bırakılıp oyun devam ettiriliyor." % (CHEST_QUEUE_TOTAL_TIMEOUT_MSEC / 1000.0))
 		_chest_queue_batch_start_msec = -1
 		_local_chest_menu_open = false
-		_resume_gameplay_after_level_flow()
+		_finish_chest_phase()
 		return
 	if not GameManager.has_pending_chests() or not is_instance_valid(player):
 		_chest_queue_batch_start_msec = -1
 		_local_chest_menu_open = false
-		if _pending_level_ups > 0 and is_instance_valid(player):
-			_pending_level_ups -= 1
-			_show_level_up_screen(GameManager.team_level)
-			return
-		_resume_gameplay_after_level_flow()
+		_finish_chest_phase()
 		return
 	_enter_local_limbo()
 	_local_chest_menu_open = true
@@ -1847,6 +2021,8 @@ func _on_multiplayer_server_disconnected() -> void:
 	if not is_inside_tree():
 		return
 	push_warning("[Main] Sunucu/Host bağlantısı kesildi.")
+	if _keep_end_screen("Sunucu bağlantısı koptu"):
+		return
 	_show_notice("fail", "Sunucu bağlantısı koptu", "Ana menüye dönülüyor...")
 	_return_to_menu_after_disconnect()
 
@@ -1863,6 +2039,8 @@ func _on_host_migration_state(text: String, done: bool) -> void:
 
 func _on_host_left_game() -> void:
 	if not is_inside_tree():
+		return
+	if _keep_end_screen("Host oyundan ayrıldı"):
 		return
 	_show_notice("left", "Host oyundan ayrıldı", "Ana menüye dönülüyor...")
 	_return_to_menu_after_disconnect()
@@ -1891,6 +2069,42 @@ func _despawn_remote_player(peer_id: int) -> void:
 		if rp.has_method("_despawn_pet_visual"):
 			rp._despawn_pet_visual()
 		rp.queue_free()
+
+
+func has_victory_screen() -> bool:
+	return _victory_overlay != null and is_instance_valid(_victory_overlay)
+
+
+func _has_end_screen() -> bool:
+	if has_victory_screen():
+		return true
+	return GameManager.is_game_over and _death_overlay_layer != null and is_instance_valid(_death_overlay_layer)
+
+
+func mark_leaving_to_menu() -> void:
+	_leaving_to_menu = true
+
+
+func _keep_end_screen(title: String) -> bool:
+	if _leaving_to_menu:
+		return true
+	if _end_screen_orphaned:
+		return true
+	if not _has_end_screen():
+		return false
+	if is_final_scene_playing():
+		_final_scene.call("skip")
+	_end_screen_orphaned = true
+	_hide_restart_confirm_dialog()
+	if pause_menu_instance and is_instance_valid(pause_menu_instance):
+		pause_menu_instance.queue_free()
+		pause_menu_instance = null
+	if has_victory_screen():
+		_victory_overlay.call("show_host_gone")
+	get_tree().paused = true
+	var notice: Control = _show_notice("left", title, "Ana Menüye Dön ile çıkabilirsin.", 5.0)
+	notice.get_parent().process_mode = Node.PROCESS_MODE_ALWAYS
+	return true
 
 
 func _return_to_menu_after_disconnect() -> void:
@@ -2052,6 +2266,11 @@ func _on_merchant_spawned(pos: Vector2, _stock: Array) -> void:
 		_merchant_arrow.set_target_active(pos, true)
 
 
+func show_siege_notice(title: String, body: String) -> void:
+	CameraShakeScript.add(0.18)
+	_show_banner_notice("fail", title, body, 3.2)
+
+
 func _on_creature_tier_reached(tier: int) -> void:
 	if tier >= TierDisplayScript.FINAL_TIER:
 		CameraShakeScript.add(0.5)
@@ -2060,14 +2279,95 @@ func _on_creature_tier_reached(tier: int) -> void:
 	_note_run_progress()
 
 
+func castle_wave_text(wave: int) -> String:
+	if not CastleWavesScript.is_boss_wave(wave):
+		return tr(str(CastleWavesScript.info(wave)["ad"]))
+	var ids: Array = CastleWavesScript.boss_ids(wave)
+	return tr(BossBarArtScript.TRIO_NAME if ids.size() > 1 else BossBarArtScript.display_name(str(ids[0])))
+
+
+func castle_wave_banner(wave: int) -> String:
+	var text: String = castle_wave_text(wave)
+	return "BOSS: " + text if CastleWavesScript.is_boss_wave(wave) else text
+
+
+func _on_castle_wave_changed(wave: int, quiet: bool) -> void:
+	GameManager.run_max_tier = maxi(GameManager.run_max_tier, mini(wave, TierDisplayScript.FINAL_TIER))
+	_update_castle_wave_label()
+	if quiet:
+		return
+	var boss: bool = CastleWavesScript.is_boss_wave(wave)
+	if boss:
+		CameraShakeScript.add(0.4)
+	if GameNoticeScript.compact:
+		_show_banner_notice("tier", castle_wave_banner(wave))
+	else:
+		var head: String = Loc.t("KADEME %d - BOSS" if boss else "KADEME %d") % wave
+		_show_banner_notice("tier", head, castle_wave_text(wave), 4.0, mini(wave, TierDisplayScript.FINAL_TIER))
+	if wave > TierDisplayScript.FINAL_TIER:
+		BalanceLogScript.note_layer(wave - TierDisplayScript.FINAL_TIER, player)
+	_note_run_progress()
+
+
+func _update_castle_wave_label() -> void:
+	var label: Label = _top_center_label()
+	var wave: int = GameManager.castle_wave
+	var text: String = Loc.t("KADEME %d - BOSS" if CastleWavesScript.is_boss_wave(wave) else "KADEME %d") % wave
+	if GameManager.castle_wave_ends_at > 0.0:
+		var left: int = ceili(maxf(0.0, GameManager.castle_wave_ends_at - GameManager.game_time))
+		text += "   %d:%02d" % [left / 60, left % 60]
+	label.text = text
+	label.visible = not GameManager.is_game_over
+	if _castle_wave_timer == null:
+		_castle_wave_timer = Timer.new()
+		_castle_wave_timer.name = "CastleWaveTimer"
+		_castle_wave_timer.wait_time = 0.25
+		_castle_wave_timer.autostart = true
+		_castle_wave_timer.timeout.connect(_update_castle_wave_label)
+		add_child(_castle_wave_timer)
+
+
+func _on_team_boon_granted(id: String, tier: int, times: int, source: String = "") -> void:
+	if not CastleWavesScript.BOONS.has(id):
+		return
+	if is_instance_valid(player):
+		var down: bool = player.get("is_dead") == true or player.get("is_downed") == true
+		var hp: float = float(player.get("health"))
+		for _i in range(times):
+			player.apply_upgrade(id, tier)
+		player.note_team_boon(id, times, tier)
+		if down:
+			player.set("health", hp)
+		player._play_and_broadcast_skill_fx(FxUpgradeGainScene, {"tier": tier})
+	var gain: String = "%s %s" % [tr(str(CastleWavesScript.BOONS[id]["ad"])), CastleWavesScript.boon_amount_text(id, tier, times)]
+	var head: String = Loc.t("TAKIM GÜÇLENDİ")
+	if GameNoticeScript.compact:
+		head += ": " + gain
+	var line: String = Loc.t("Uçan Şeytan düştü: %s (koşu boyunca)")
+	match source:
+		"rune":
+			line = Loc.t("Rün dolduruldu: %s (koşu boyunca)")
+		"rune_great":
+			line = Loc.t("Büyük rün dolduruldu: %s (koşu boyunca)")
+	_show_banner_notice("ok", head, line % gain, 6.0)
+	EventSfx.play(get_tree(), &"mission_success")
+
+
 func _run_summary(victory: bool) -> Dictionary:
+	var castle: bool = MapProfilesScript.castle_mode()
+	var layer_now: int = GameManager.endless_layer if GameManager.endless_active else 0
+	if castle:
+		layer_now = maxi(GameManager.castle_wave - TierDisplayScript.FINAL_TIER, 0)
 	return {
+		"wave": GameManager.castle_wave if castle else 0,
 		"time": GameManager.run_elapsed(),
 		"tier": GameManager.run_max_tier,
 		"kills": GameManager.run_kills,
-		"layer": GameManager.endless_layer if GameManager.endless_active else 0,
+		"boss_kills": GameManager.run_boss_kills,
+		"map": MapProfilesScript.current_id(),
+		"layer": layer_now,
 		"victory": victory or GameManager.victory_reached,
-		"solo": not NetworkManager.is_multiplayer_active,
+		"solo": not NetworkManager.net_active(self),
 		"char_id": GameManager.selected_char_id,
 		"level": GameManager.team_level,
 	}
@@ -2095,6 +2395,8 @@ func _record_run(kind: String) -> Dictionary:
 			result = RunRecordsScript.note_progress(s)
 			BalanceLogScript.note_tier(GameManager.run_max_tier)
 	RunRecordsScript.merge_results(_run_results, result)
+	if kind != "progress" and kind != "tick":
+		_note_contracts(s, kind == "victory")
 	_bank_meta(s, kind, result)
 	_record_log("%s yazıldı: süre=%.0f kademe=%d öldürme=%d solo=%s takım=%d" % [kind, float(s.get("time", 0.0)), int(s.get("tier", 0)),
 			int(s.get("kills", 0)), str(s.get("solo", true)), BalanceLogScript.multiplayer_peer_count()])
@@ -2130,6 +2432,24 @@ func _record_log_once(msg: String) -> void:
 	_record_log(msg)
 
 
+func _note_contracts(summary: Dictionary, victory_now: bool) -> void:
+	var res: Dictionary = ContractsScript.note_run(summary, GameManager.run_contract_applied, victory_now)
+	GameManager.run_contract_applied = res["applied"]
+	var done: Array = res["done"]
+	if done.is_empty():
+		return
+	var gained: int = MetaProgressScript.grant_contracts(int(res["shards"]))
+	_emit_shard_gain(gained, "contract", 0)
+	_run_results["shards"] = int(_run_results.get("shards", 0)) + gained
+	var list: Array = _run_results.get("contracts", [])
+	for id in done:
+		list.append(id)
+		var d: Dictionary = ContractsScript.def_of(str(id))
+		_show_notice("ach", Loc.t("Kontrat: %s") % ContractsScript.title_of(d), ContractsScript.desc_of(d), 4.0)
+		EventSfx.play(get_tree(), &"mission_success")
+	_run_results["contracts"] = list
+
+
 func _bank_meta(summary: Dictionary, kind: String, result: Dictionary) -> void:
 	var gained: int = 0
 	var xp_before: int = MetaProgressScript.mastery_xp()
@@ -2149,6 +2469,8 @@ func _bank_meta_shards(summary: Dictionary, kind: String, result: Dictionary, ga
 	if kind == "victory" and not GameManager.run_victory_shards_given:
 		GameManager.run_victory_shards_given = true
 		MetaProgressScript.mark_map_cleared(MapProfilesScript.current_id())
+		MetaProgressScript.mark_difficulty_cleared(MapProfilesScript.current_id(), GameManager.difficulty)
+		GameManager.award_victory_keys(MapProfilesScript.current_id())
 		var v: int = MetaProgressScript.grant_victory()
 		gained += v
 		_emit_shard_gain(v, "victory", 0)
@@ -2190,7 +2512,7 @@ func _write_balance_record(summary: Dictionary) -> void:
 	if rec.is_empty():
 		_record_log("balans kaydı yazılmadı: %s" % BalanceLogScript.disabled_reason())
 	var sent: bool = false
-	if not rec.is_empty() and NetworkManager.is_multiplayer_active and not NetworkManager.is_host and multiplayer.has_multiplayer_peer():
+	if not rec.is_empty() and NetworkManager.net_active(self) and not NetworkManager.is_host and multiplayer.has_multiplayer_peer():
 		var host_id: int = NetworkManager._host_peer_id()
 		if host_id > 0 and multiplayer.get_peers().has(host_id):
 			NetworkManager.submit_balance_record.rpc_id(host_id, JSON.stringify(rec))
@@ -2226,6 +2548,8 @@ func _exit_tree() -> void:
 
 
 func _record_run_end_once() -> void:
+	if showcase:
+		return
 	if GameManager.run_record_suppressed:
 		_record_log_once("end ATLANDI: host devri (run_record_suppressed)")
 		return
@@ -2250,15 +2574,15 @@ func _on_victory_reached(_elapsed: float) -> void:
 	EventSfx.play(get_tree(), &"mission_success")
 	CameraShakeScript.add(0.9)
 	_record_run("victory")
-	var is_host_or_solo: bool = not NetworkManager.is_multiplayer_active or NetworkManager.is_host
+	var is_host_or_solo: bool = not NetworkManager.net_active(self) or NetworkManager.is_host
 	_victory_overlay = CanvasLayer.new()
 	_victory_overlay.set_script(VictoryOverlayScript)
-	_victory_overlay.call("setup", _run_summary(true), is_host_or_solo, not NetworkManager.is_multiplayer_active)
+	_victory_overlay.call("setup", _run_summary(true), is_host_or_solo, not NetworkManager.net_active(self))
 	_victory_overlay.connect("continue_pressed", _on_victory_continue_pressed)
 	_victory_overlay.connect("menu_pressed", _on_death_overlay_menu_pressed)
 	add_child(_victory_overlay)
 	_victory_overlay.call("set_results", _run_results)
-	if NetworkManager.is_multiplayer_active:
+	if NetworkManager.net_active(self):
 		_broadcast_local_match_stats()
 	else:
 		_record_local_match_stats()
@@ -2276,6 +2600,9 @@ func _on_endless_started() -> void:
 	if _victory_overlay and is_instance_valid(_victory_overlay):
 		_victory_overlay.queue_free()
 		_victory_overlay = null
+	if MapProfilesScript.castle_mode():
+		_show_banner_notice("ok", "KALE YIKILDI", "Kademeler güçlenerek sürüyor.", 5.0)
+		return
 	var started_text: String = "Her kat yaratıklar güçlenir"
 	started_text += ", 3 katta bir boss dalgası gelir." if GameManager.endless_has_boss_waves() else "."
 	_show_banner_notice("ok", "SONSUZ MOD BAŞLADI", started_text, 5.0)
@@ -2296,11 +2623,7 @@ func _on_endless_layer_reached(layer: int) -> void:
 	_note_run_progress()
 
 
-func _update_endless_label() -> void:
-	if not GameManager.endless_active:
-		if _endless_label and is_instance_valid(_endless_label):
-			_endless_label.visible = false
-		return
+func _top_center_label() -> Label:
 	if _endless_label == null or not is_instance_valid(_endless_label):
 		var layer := CanvasLayer.new()
 		layer.name = "EndlessLabelLayer"
@@ -2315,6 +2638,15 @@ func _update_endless_label() -> void:
 		_endless_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		UIKit.style_label(_endless_label, 32 if MobileUI.enabled else 28, UIKit.C_CREAM, 6)
 		layer.add_child(_endless_label)
+	return _endless_label
+
+
+func _update_endless_label() -> void:
+	if not GameManager.endless_active:
+		if _endless_label and is_instance_valid(_endless_label):
+			_endless_label.visible = false
+		return
+	_top_center_label()
 	var text: String = Loc.t("SONSUZ MOD - KAT %d") % GameManager.endless_layer
 	if GameManager.endless_has_boss_waves() and EndlessMathScript.is_boss_wave_layer(GameManager.endless_layer):
 		text += " - BOSS DALGASI"
@@ -2332,28 +2664,6 @@ func _on_merchant_departed() -> void:
 		_merchant_arrow.set_target_active(Vector2.ZERO, false)
 
 
-func _on_world_event_announced(mission_id: int, kind: String, pos: Vector2, _radius: float, warn_seconds: float, label: String) -> void:
-	_world_event_kind_by_id[mission_id] = kind
-	_world_event_label_by_id[mission_id] = label
-	if warn_seconds > 0.0:
-		EventSfx.play(get_tree(), &"mission_warn")
-	var loc_note: String = " Konumu haritada işaretlendi."
-	if kind == "kill_your_copy":
-		loc_note = ""
-	elif kind == "collect":
-		loc_note = " Kristaller başlayınca haritaya saçılacak."
-	_show_notice("warn", label, "Görev yakında başlıyor." + loc_note, MISSION_TOAST_SECONDS, warn_seconds if warn_seconds > 0.0 else -1.0)
-	if not NO_SINGLE_LOCATION_KINDS.has(kind):
-		var minimap: Node = hud.get_node_or_null("MinimapControl")
-		if minimap and minimap.has_method("set_mission_marker"):
-			minimap.set_mission_marker(mission_id, pos, Color(0.7, 0.85, 1.0), "?")
-	if _world_event_banner and is_instance_valid(_world_event_banner):
-		_world_event_banner.upsert(mission_id, label, true)
-		_world_event_banner.set_countdown(mission_id, warn_seconds)
-		if not NO_SINGLE_LOCATION_KINDS.has(kind):
-			_world_event_banner.set_target(mission_id, pos, _radius)
-
-
 func _on_world_event_catchup(mission_id: int, kind: String, label: String, pos: Vector2, radius: float, remaining: float, extra: Dictionary,
 		progress: float, target: float, collected: Array) -> void:
 	if _world_event_visuals.has(mission_id):
@@ -2367,7 +2677,9 @@ func _on_world_event_catchup(mission_id: int, kind: String, label: String, pos: 
 
 
 func _on_world_event_started(mission_id: int, kind: String, pos: Vector2, _radius: float, duration: float, extra: Dictionary, quiet: bool = false) -> void:
-	var label: String = String(_world_event_label_by_id.get(mission_id, kind))
+	var label: String = String(_world_event_label_by_id.get(mission_id, WorldEventManager.label_for(kind)))
+	_world_event_kind_by_id[mission_id] = kind
+	_world_event_label_by_id[mission_id] = label
 	if not quiet:
 		EventSfx.play(get_tree(), &"mission_start")
 		_show_notice("start", Loc.t("%s BAŞLADI") % label, String(MISSION_DESCRIPTIONS.get(kind, "")), MISSION_TOAST_SECONDS)
@@ -2376,7 +2688,7 @@ func _on_world_event_started(mission_id: int, kind: String, pos: Vector2, _radiu
 		if minimap and minimap.has_method("set_mission_marker"):
 			minimap.set_mission_marker(mission_id, pos, Color(1.0, 0.4, 0.3), "!")
 	if _world_event_banner and is_instance_valid(_world_event_banner):
-		_world_event_banner.upsert(mission_id, label, false)
+		_world_event_banner.upsert(mission_id, label)
 		_world_event_banner.set_countdown(mission_id, duration)
 		if kind == "collect":
 			_world_event_banner.set_count_mode(mission_id, true)
@@ -2405,14 +2717,8 @@ func _on_world_event_started(mission_id: int, kind: String, pos: Vector2, _radiu
 			var mm: Node = hud.get_node_or_null("MinimapControl")
 			if mm and mm.has_method("set_collect_dots"):
 				mm.call("set_collect_dots", mission_id, positions)
-		"escort_van":
-			var van: Node2D = MissionVanScript.new()
-			get_tree().current_scene.add_child(van)
-			var route: PackedVector2Array = extra.get("route", PackedVector2Array([extra.get("start", pos), extra.get("end", pos)]))
-			van.setup(route, extra.get("push_radius", 130.0))
-			visuals["van"] = van
 		"defend_tree":
-			if NetworkManager.is_multiplayer_active and not NetworkManager.is_host:
+			if NetworkManager.net_active(self) and not NetworkManager.is_host:
 				var tree: Node2D = MissionTreeScript.new()
 				get_tree().current_scene.add_child(tree)
 				tree.global_position = pos
@@ -2424,7 +2730,7 @@ func _on_world_event_started(mission_id: int, kind: String, pos: Vector2, _radiu
 			else:
 				visuals["tree"] = GameManager.defend_tree_ref
 		"kill_your_copy":
-			if NetworkManager.is_multiplayer_active and not NetworkManager.is_host:
+			if NetworkManager.net_active(self) and not NetworkManager.is_host:
 				var copies: Array = []
 				var copy_meta: Array = extra.get("copies", [])
 				for i in range(copy_meta.size()):
@@ -2463,7 +2769,7 @@ func _on_world_event_started(mission_id: int, kind: String, pos: Vector2, _radiu
 
 func _mission_targets_for(mission_id: int, kind: String, extra: Dictionary) -> Array:
 	var out: Array = []
-	if not (NetworkManager.is_multiplayer_active and not NetworkManager.is_host):
+	if not (NetworkManager.net_active(self) and not NetworkManager.is_host):
 		for n: Node in get_tree().get_nodes_in_group("mission_targets"):
 			if is_instance_valid(n) and int(n.get("mission_id")) == mission_id:
 				out.append(n)
@@ -2511,16 +2817,9 @@ func _on_world_event_progress(mission_id: int, value: float, target: float) -> v
 			var zone: Node = visuals.get("zone")
 			if zone and is_instance_valid(zone):
 				zone.call("set_progress", value, target)
-		"escort_van":
-			var van: Node = visuals.get("van")
-			if van and is_instance_valid(van):
-				var prev: float = float(visuals.get("_last_progress", value))
-				van.call("set_progress", value, target, value >= prev)
-				visuals["_last_progress"] = value
-				_world_event_visuals[mission_id] = visuals
 		"defend_tree":
 			var tree: Node = visuals.get("tree")
-			if tree and is_instance_valid(tree) and NetworkManager.is_multiplayer_active and not NetworkManager.is_host:
+			if tree and is_instance_valid(tree) and NetworkManager.net_active(self) and not NetworkManager.is_host:
 				tree.call("apply_synced_health", value, target)
 		"wandering_light":
 			var light: Node = visuals.get("light")
@@ -2567,20 +2866,17 @@ func _clear_world_event(mission_id: int, success: bool = false) -> void:
 	for item in visuals.get("items", []):
 		if is_instance_valid(item) and not item.is_queued_for_deletion():
 			(item as Node).queue_free()
-	var van: Node = visuals.get("van")
-	if van and is_instance_valid(van):
-		van.queue_free()
 	var zone: Node = visuals.get("zone")
 	if zone and is_instance_valid(zone):
 		zone.queue_free()
 	var tree: Node = visuals.get("tree")
-	if tree and is_instance_valid(tree) and NetworkManager.is_multiplayer_active and not NetworkManager.is_host:
+	if tree and is_instance_valid(tree) and NetworkManager.net_active(self) and not NetworkManager.is_host:
 		tree.queue_free()
 	for copy in visuals.get("copies", []):
-		if is_instance_valid(copy) and NetworkManager.is_multiplayer_active and not NetworkManager.is_host:
+		if is_instance_valid(copy) and NetworkManager.net_active(self) and not NetworkManager.is_host:
 			copy.queue_free()
 	for t in visuals.get("targets", []):
-		if is_instance_valid(t) and t.get("is_dead") != true and NetworkManager.is_multiplayer_active and not NetworkManager.is_host:
+		if is_instance_valid(t) and t.get("is_dead") != true and NetworkManager.net_active(self) and not NetworkManager.is_host:
 			t.call("vanish")
 	var altar: Node = visuals.get("altar")
 	if altar and is_instance_valid(altar):
@@ -2592,9 +2888,54 @@ func _clear_world_event(mission_id: int, success: bool = false) -> void:
 
 
 func _on_player_died() -> void:
-	if NetworkManager.is_multiplayer_active:
+	if NetworkManager.net_active(self):
 		_show_death_overlay(false)
 		NetworkManager.report_self_permanently_dead()
+		return
+	GameManager.is_game_over = true
+	_record_local_match_stats()
+	if _start_final_scene():
+		return
+	_show_death_overlay(true)
+
+
+var _final_scene: Node = null
+
+
+func is_final_scene_playing() -> bool:
+	return is_instance_valid(_final_scene) and not bool(_final_scene.call("is_done"))
+
+
+func _start_final_scene() -> bool:
+	if is_final_scene_playing():
+		return true
+	if is_instance_valid(_final_scene) or GameModeScript.is_pvp_for(self) or GameManager.run_surrendered or GameManager.babaanne_dead:
+		return false
+	var house: Node = get_node_or_null("HouseInterior")
+	if house == null or not house.has_method("start_raid_cinematic"):
+		return false
+	var cin: Node = house.call("start_raid_cinematic")
+	if cin == null:
+		return false
+	_final_scene = cin
+	_end_spectate_mode()
+	if _death_overlay_layer and is_instance_valid(_death_overlay_layer):
+		_death_overlay_layer.visible = false
+	cin.connect("finished", _on_final_scene_done, CONNECT_ONE_SHOT)
+	return true
+
+
+func _on_final_scene_done() -> void:
+	if _death_overlay_layer and is_instance_valid(_death_overlay_layer):
+		_death_overlay_layer.visible = true
+	_show_death_overlay(true)
+
+
+func end_run_granny_dead() -> void:
+	if GameManager.is_game_over:
+		return
+	if NetworkManager.net_active(self):
+		NetworkManager.host_force_game_over()
 		return
 	GameManager.is_game_over = true
 	_record_local_match_stats()
@@ -2605,7 +2946,7 @@ func _record_local_match_stats() -> void:
 	if not is_instance_valid(player):
 		return
 	var my_id: int = multiplayer.get_unique_id() if multiplayer.has_multiplayer_peer() else 0
-	var my_name: String = NetworkManager.local_player_name if NetworkManager.is_multiplayer_active else "Sen"
+	var my_name: String = NetworkManager.local_player_name if NetworkManager.net_active(self) else "Sen"
 	_match_stats_by_peer[my_id] = {"name": my_name, "dealt": player.match_damage_dealt, "taken": player.match_damage_taken, "kills": GameManager.run_kills}
 	_match_detail_by_peer[my_id] = MatchReportScript.build_local(player)
 	_refresh_match_stats_ui()
@@ -2634,8 +2975,8 @@ func _on_chat_message_received(peer_id: int, player_name: String, text: String) 
 	if hud and hud.has_method("append_chat_message"):
 		var st: Array = chat_sender_style(peer_id)
 		hud.append_chat_message(player_name, text, int(st[0]), st[1])
-	var my_id: int = multiplayer.get_unique_id() if NetworkManager.is_multiplayer_active else 0
-	if not NetworkManager.is_multiplayer_active or peer_id == my_id:
+	var my_id: int = multiplayer.get_unique_id() if NetworkManager.net_active(self) else 0
+	if not NetworkManager.net_active(self) or peer_id == my_id:
 		if is_instance_valid(player) and player.has_method("show_chat_bubble"):
 			player.show_chat_bubble(text)
 	else:
@@ -2650,7 +2991,7 @@ const ChatHudTheme := preload("res://scripts/hud_theme.gd")
 
 
 func chat_sender_style(peer_id: int) -> Array:
-	var mp: bool = NetworkManager.is_multiplayer_active
+	var mp: bool = NetworkManager.net_active(self)
 	var my_id: int = multiplayer.get_unique_id() if mp else 0
 	if not mp or peer_id == my_id or peer_id == 0:
 		var ids0: Array = NetworkManager.lobby_players.keys()
@@ -2685,7 +3026,7 @@ func _chat_peer_name(peer_id: int) -> String:
 	var rp: RemotePlayer = _get_remote_player(peer_id)
 	if rp and is_instance_valid(rp):
 		return rp.player_name
-	if NetworkManager.is_multiplayer_active and peer_id == multiplayer.get_unique_id():
+	if NetworkManager.net_active(self) and peer_id == multiplayer.get_unique_id():
 		return NetworkManager.local_player_name
 	return "?"
 
@@ -2699,14 +3040,14 @@ func _on_debug_action_announced(player_name: String, text: String) -> void:
 
 
 func _refresh_match_stats_ui() -> void:
+	var my_id: int = multiplayer.get_unique_id() if multiplayer.has_multiplayer_peer() else 0
 	if _victory_overlay and is_instance_valid(_victory_overlay):
-		_victory_overlay.call("refresh_stats", _match_stats_by_peer)
+		_victory_overlay.call("refresh_stats", _match_stats_by_peer, _match_stats_char_ids(my_id), my_id, _match_detail_by_peer)
 	if not _death_overlay_layer or not is_instance_valid(_death_overlay_layer):
 		return
 	var board: Control = _death_overlay_layer.get_node_or_null("Window/VBox/StatsBox/Board")
 	if not board:
 		return
-	var my_id: int = multiplayer.get_unique_id() if multiplayer.has_multiplayer_peer() else 0
 	board.call("set_team", _match_stats_by_peer, _match_stats_char_ids(my_id), my_id, _match_detail_by_peer)
 
 
@@ -2752,18 +3093,22 @@ func _refresh_death_summary() -> void:
 
 
 func _on_death_overlay_menu_pressed() -> void:
+	if _leaving_to_menu:
+		return
+	_leaving_to_menu = true
 	await NetworkManager.flush_balance_before_leave()
 	get_tree().paused = false
-	if NetworkManager.is_multiplayer_active:
+	if NetworkManager.net_active(self):
 		if NetworkManager.is_host:
 			NetworkManager.close_room()
 		else:
 			NetworkManager.disconnect_from_room(false)
+	get_tree().paused = false
 	get_tree().change_scene_to_file("res://scenes/main_menu.tscn")
 
 
 func _on_death_overlay_restart_pressed() -> void:
-	if NetworkManager.is_multiplayer_active:
+	if NetworkManager.net_active(self):
 		if not NetworkManager.is_host or NetworkManager.restart_vote_pending:
 			return
 		NetworkManager.request_restart_vote()
@@ -2778,11 +3123,13 @@ func _on_death_overlay_restart_pressed() -> void:
 
 
 func _on_game_over_synced() -> void:
-	if GameModeScript.is_pvp() and is_instance_valid(player):
+	if GameModeScript.is_pvp_for(self) and is_instance_valid(player):
 		if player.has_method("clear_input_state"):
 			player.call("clear_input_state")
 		player.set_menu_input_locked(true)
 	_broadcast_local_match_stats()
+	if _start_final_scene():
+		return
 	_show_death_overlay(true)
 
 
@@ -2790,13 +3137,13 @@ func _on_surrender_passed() -> void:
 	if pause_menu_instance and is_instance_valid(pause_menu_instance):
 		pause_menu_instance.queue_free()
 		pause_menu_instance = null
-	if not NetworkManager.is_multiplayer_active:
+	if not NetworkManager.net_active(self):
 		get_tree().paused = false
 	if is_instance_valid(player):
 		if player.has_method("clear_input_state"):
 			player.call("clear_input_state")
 		player.set_menu_input_locked(true)
-	if NetworkManager.is_multiplayer_active:
+	if NetworkManager.net_active(self):
 		_broadcast_local_match_stats()
 	else:
 		_record_local_match_stats()
@@ -2820,6 +3167,11 @@ func _on_surrender_vote_ended(passed: bool, yes_count: int, total: int) -> void:
 func _show_death_overlay(is_final: bool) -> void:
 	if GameManager.is_game_over:
 		is_final = true
+	if is_final and _active_level_up_screen != null and is_instance_valid(_active_level_up_screen) \
+			and _active_level_up_screen.has_method("is_blocking") and not bool(_active_level_up_screen.call("is_blocking")):
+		_active_level_up_screen.queue_free()
+		_active_level_up_screen = null
+		_pending_level_ups = 0
 	if is_final and not _game_over_sfx_played:
 		_game_over_sfx_played = true
 		EventSfx.play(get_tree(), &"game_over")
@@ -2964,7 +3316,7 @@ func _show_death_overlay(is_final: bool) -> void:
 		_death_overlay_restart_btn.text = "Yeniden Başla"
 		_death_overlay_restart_btn.custom_minimum_size = Vector2(380, 64)
 		_death_overlay_restart_btn.pressed.connect(_on_death_overlay_restart_pressed)
-		if NetworkManager.is_multiplayer_active and not NetworkManager.is_host:
+		if NetworkManager.net_active(self) and not NetworkManager.is_host:
 			_death_overlay_restart_btn.visible = false
 		death_btn_row.add_child(_death_overlay_restart_btn)
 
@@ -3003,16 +3355,20 @@ func _show_death_overlay(is_final: bool) -> void:
 		_refresh_match_stats_ui()
 		if title_lbl:
 			title_lbl.text = "TESLİM OLUNDU" if GameManager.run_surrendered else "OYUN BİTTİ"
-			if GameModeScript.is_pvp() and PvpNetScript.winner_team != -1:
+			if GameModeScript.is_pvp_for(self) and PvpNetScript.winner_team != -1:
 				title_lbl.text = _pvp_result_title()
 		if sub_lbl:
-			sub_lbl.text = "Tüm takım elendi." if NetworkManager.is_multiplayer_active else "Öldün."
-			if GameModeScript.is_pvp() and PvpNetScript.winner_team != -1:
+			sub_lbl.text = "Tüm takım elendi." if NetworkManager.net_active(self) else "Öldün."
+			if GameManager.babaanne_dead:
+				sub_lbl.text = "Babaanne öldü, bebek kaçırıldı." if GameManager.bebek_kacirildi else "Babaanne öldü."
+			if GameModeScript.is_pvp_for(self) and PvpNetScript.winner_team != -1:
 				sub_lbl.text = _pvp_result_subtitle()
 			if GameManager.run_surrendered:
-				sub_lbl.text = "Takım oybirliğiyle teslim oldu." if NetworkManager.is_multiplayer_active else "Teslim oldun."
-			if GameManager.endless_active:
-				sub_lbl.text += Loc.t(" Sonsuz Kat %d'e kadar dayandınız.") % GameManager.endless_layer if NetworkManager.is_multiplayer_active \
+				sub_lbl.text = "Takım oybirliğiyle teslim oldu." if NetworkManager.net_active(self) else "Teslim oldun."
+			if MapProfilesScript.castle_mode():
+				sub_lbl.text += (Loc.t(" %d. kademeye kadar dayandınız.") if NetworkManager.net_active(self) else Loc.t(" %d. kademeye kadar dayandın.")) % GameManager.castle_wave
+			elif GameManager.endless_active:
+				sub_lbl.text += Loc.t(" Sonsuz Kat %d'e kadar dayandınız.") % GameManager.endless_layer if NetworkManager.net_active(self) \
 						else Loc.t(" Sonsuz Kat %d'e kadar dayandın.") % GameManager.endless_layer
 		if spectate_row_node:
 			spectate_row_node.visible = false

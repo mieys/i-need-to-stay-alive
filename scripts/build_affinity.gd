@@ -185,14 +185,14 @@ static func offer_fit(prof: Dictionary, e: Dictionary) -> float:
 	match str(e.get("type", "")):
 		"weapon":
 			return weapon_fit(prof, str(e.get("key", "")))
-		"wupgrade", "wplus":
+		"wupgrade", "wplus", "wgroup":
 			var ws: Dictionary = prof.get("weapon_share", {})
 			var n: int = maxi(1, ws.size())
 			if n <= 1:
 				return 0.0
 			var share: float = float(ws.get(str(e.get("wkey", "")), 0.0))
 			return clampf(share * float(n) - 1.0, 0.0, 1.0)
-		"shield", "upgrade":
+		"shield", "upgrade", "stier":
 			return stat_fit(prof, ["shield_amount", "shield_regen"])
 		"item":
 			var key: String = str(e.get("key", ""))

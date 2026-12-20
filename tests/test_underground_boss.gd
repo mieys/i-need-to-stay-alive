@@ -11,6 +11,7 @@ const EnemyScript: GDScript = preload("res://scripts/enemy.gd")
 const MathScript: GDScript = preload("res://scripts/worm_boss_math.gd")
 const AbilitiesScript: GDScript = preload("res://scripts/enemy_abilities.gd")
 const SoundScript: GDScript = preload("res://scripts/underground_sound.gd")
+const FxWarmupList: GDScript = preload("res://scripts/fx_warmup_list.gd")
 const CracksScript: GDScript = preload("res://scripts/underground_cracks.gd")
 const CameraShakeScript: GDScript = preload("res://scripts/camera_shake.gd")
 const EnemyWorldBridgeScript: GDScript = preload("res://scripts/enemy_world/enemy_world_bridge.gd")
@@ -204,7 +205,7 @@ func test_total_limb_damage_to_empty_the_pool_matches_health_plus_shield() -> vo
 		boss.absorb_limb_damage(1000.0)
 		total += 1000.0
 	assert(boss.is_dead, "havuz bitti")
-	var want: float = 80000.0 * SpawnerScript.BOSS_SOLO_HEALTH_MULT ## madde 934: kalabalıksız kademe bossu can/kalkan x1,2
+	var want: float = 80000.0 * SpawnerScript.BOSS_SOLO_HEALTH_MULT * SpawnerScript.BOSS_DEFENSE_CUT_2026_12_13 ## madde 934: kalabalıksız kademe bossu can/kalkan x1,2
 	assert(absf(total - want) < 2000.0, "toplam hasar ~can + kalkan = (K5 yuva istisnası 36.000 + 44.000) x solo: %.0f / %.0f" % [total, want])
 	_cleanup()
 
@@ -241,10 +242,20 @@ func test_sheets_scenes_ids_and_names_follow_the_project_conventions() -> void:
 func test_every_underground_sound_file_exists() -> void:
 	for key: StringName in SoundScript.SOUNDS.keys():
 		var path: String = String(SoundScript.SOUNDS[key][0])
-		if not ResourceLoader.exists(path):
-			continue
+		assert(ResourceLoader.exists(path), "ses dosyası var: %s" % key)
 		var s: AudioStream = load(path) as AudioStream
 		assert(s != null and s.get_length() > 0.2, "ses yüklenir ve dolu: %s" % key)
+		if path.begins_with(SoundScript.DIR):
+			assert(FxWarmupList.PATHS.has(path), "ısınma listesinde: %s" % path)
+	for g: int in SoundScript.GROWLS:
+		assert(SoundScript.SOUNDS.has(StringName("growl_%d" % g)), "hırıltı çeşidi tanımlı: %d" % g)
+	for r: int in range(1, 4):
+		assert(SoundScript.SOUNDS.has(StringName("rumble_%d" % r)), "deprem çeşidi tanımlı: %d" % r)
+	var limb_src: String = (load("res://scripts/worm_limb.gd") as GDScript).source_code
+	assert(limb_src.contains("MinotaurMathScript.ATTACK_SFX"), "kamçı vuruşu Minotaur vuruş sesini çalar")
+	assert(ResourceLoader.exists("res://assets/audio/boss/minotaur_attack.wav"), "Minotaur vuruş sesi var")
+	var hide_len: float = (load(String(SoundScript.SOUNDS[&"hide"][0])) as AudioStream).get_length()
+	assert(hide_len <= MathScript.HIDE_TIME + 0.2, "deliğe girme sesi uzuv silinmeden biter: %.2f" % hide_len)
 	SoundScript.play(get_tree(), &"rumble_1") ## başsızda sessiz no-op: hata vermemeli
 
 
@@ -254,8 +265,8 @@ func test_boss_has_the_requested_pool_is_invisible_untargetable_and_immune_to_di
 	var r: Array = _rig()
 	var boss: Node = r[1]
 	assert(boss.is_boss and boss.is_in_group("boss"), "boss grubunda")
-	var hp: float = 36000.0 * SpawnerScript.BOSS_SOLO_HEALTH_MULT ## madde 934: K5 yuva istisnası x kalabalıksız boss çarpanı
-	var sh: float = 44000.0 * SpawnerScript.BOSS_SOLO_HEALTH_MULT
+	var hp: float = 36000.0 * SpawnerScript.BOSS_SOLO_HEALTH_MULT * SpawnerScript.BOSS_DEFENSE_CUT_2026_12_13 ## madde 934: K5 yuva istisnası x kalabalıksız boss çarpanı
+	var sh: float = 44000.0 * SpawnerScript.BOSS_SOLO_HEALTH_MULT * SpawnerScript.BOSS_DEFENSE_CUT_2026_12_13
 	assert(is_equal_approx(boss.max_health, hp) and is_equal_approx(boss.health, hp), "can 36.000 x solo (K5 yuva istisnası): %.0f" % boss.max_health)
 	assert(is_equal_approx(boss.item_shield_max, sh) and is_equal_approx(boss.item_shield_hp, sh), "kalkan 44.000 x solo (K5 yuva istisnası): %.0f" % boss.item_shield_max)
 	assert(is_equal_approx(boss.shield_protection, 0.9), "standart boss soğurması %%90: %.2f" % boss.shield_protection)
@@ -402,7 +413,7 @@ func test_spitter_fires_a_dodgeable_acid_volley_for_110_and_misses_when_the_play
 			d2._physics_process(DT)
 			guard += 1
 	assert(p.hits.is_empty(), "kaçınılan damlalar hasar vermez")
-	assert(limb != null and limb.max_health == 2000.0 and limb.health == 2000.0, "eşik çarpansız: %.0f" % limb.max_health)
+	assert(limb != null and limb.max_health == 5000.0 and limb.health == 5000.0, "eşik çarpansız: %.0f" % limb.max_health)
 	assert(limb.item_shield_max == 0.0 and not limb.is_boss and not limb.is_elite, "kalkan/boss/elit yok")
 	assert(limb.has_method("begin_limb") and limb.get("hard_block_radius") == 18.0, "uzuv betiği")
 	_cleanup()

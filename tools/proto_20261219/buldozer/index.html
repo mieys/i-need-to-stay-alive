@@ -1,0 +1,23 @@
+<!doctype html><html lang="tr"><head><meta charset="utf-8"><title>Bram E - Buldozer prototipi</title>
+<style>
+@font-face{font-family:m5;src:url(sprites/m5x7.ttf)}
+*{box-sizing:border-box}
+body{margin:0;background:#17110d;color:#e9dcc3;font:15px/1.4 system-ui,sans-serif}
+main{max-width:1460px;margin:0 auto;padding:12px;display:grid;gap:10px}
+canvas{width:100%;display:block;image-rendering:pixelated;background:#23605a;border:3px solid #4a3323}
+.satir{display:flex;flex-wrap:wrap;gap:8px 18px;align-items:center}
+button{background:#3a281c;color:#f2e3c4;border:2px solid #6d4c33;padding:7px 14px;font:inherit;cursor:pointer}
+button.secili{border-color:#e8b860;background:#53381f}
+button:focus-visible,input:focus-visible{outline:2px solid #e8b860}
+.ayar{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:8px 22px}
+label{display:grid;grid-template-columns:1fr auto;gap:0 8px}
+label input{grid-column:1/3;width:100%;accent-color:#e0953c}
+b{color:#ffd58a;font-weight:600}
+</style></head><body><main>
+<canvas id="c" width="1460" height="822"></canvas>
+<div class="satir"><span><b>WASD / oklar</b> yön</span><span><b>E</b> buldozer, tekrar <b>E</b> erken çak</span>
+<button data-p="kivrak">Kıvrak</button><button data-p="araba">Araba</button><button data-p="kamyon">Kamyon</button>
+<button id="sifir">Baştan başla</button><button id="kopya">Ayarları kopyala</button></div>
+<div class="ayar" id="ayar"></div>
+</main>
+<script src="engel.js"></script><script src="proto.js?3"></script></body></html>

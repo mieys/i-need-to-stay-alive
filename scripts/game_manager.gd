@@ -7,6 +7,8 @@ const MetaUpgradesScript: GDScript = preload("res://scripts/meta_upgrades.gd")
 const BalanceLogScript: GDScript = preload("res://scripts/balance_log.gd")
 const MetaProgressScript: GDScript = preload("res://scripts/meta_progress.gd")
 const MapProfilesScript := preload("res://scripts/map_profiles.gd")
+const DifficultyScript := preload("res://scripts/difficulty.gd")
+const SkullIconScript := preload("res://scripts/skull_icon.gd")
 const SecurityGuardScript: GDScript = preload("res://scripts/security/security_guard.gd")
 const ProtectedIntScript: GDScript = preload("res://scripts/security/protected_int.gd")
 
@@ -31,8 +33,12 @@ func endless_has_boss_waves() -> bool:
 	return bosses_enabled or endless_boss_waves
 var endless_active: bool = false
 var endless_layer: int = 0
+var castle_wave: int = 1
+var castle_wave_ends_at: float = -1.0
 var run_max_tier: int = 1
 var run_kills: int = 0
+var run_boss_kills: int = 0
+var run_contract_applied: Dictionary = {}
 var run_clock_origin: float = 0.0
 var run_record_suppressed: bool = false
 var run_shards_banked: int = 0
@@ -41,26 +47,17 @@ signal run_shards_gained(amount: int, reason: String)
 var run_shards_earned: int = 0
 var run_shard_marks: Dictionary = {"tier": 0, "layer": 0, "min": 0}
 
-const KEYS_PER_BOSS := {5: 1, 10: 2}
+const KEYS_PER_VICTORY := 3
 var run_keys: Dictionary = {}
 var run_debug_used: bool = false
-var _key_tiers_given: Dictionary = {}
 signal keys_granted(map_id: String, count: int)
 
 
-func award_boss_keys(boss_tier: int) -> void:
-	var n: int = int(KEYS_PER_BOSS.get(boss_tier, 0))
-	if n <= 0 or _key_tiers_given.has(boss_tier) or debug_mode_unlocked or run_debug_used:
-		return
-	_key_tiers_given[boss_tier] = true
-	var map_id: String = MapProfilesScript.current_id()
-	if NetworkManager.is_multiplayer_active:
-		NetworkManager.broadcast_boss_keys.rpc(map_id, n)
-	else:
-		grant_boss_keys(map_id, n)
+func award_victory_keys(map_id: String) -> void:
+	grant_victory_keys(str(MetaProgressScript.MAP_KEYS.get(map_id, "")), KEYS_PER_VICTORY)
 
 
-func grant_boss_keys(map_id: String, n: int) -> void:
+func grant_victory_keys(map_id: String, n: int) -> void:
 	if n <= 0 or not MetaProgressScript.KEY_MAPS.has(map_id) or debug_mode_unlocked or run_debug_used:
 		return
 	MetaProgressScript.grant_keys(map_id, n)
@@ -146,7 +143,11 @@ var selected_character: int = 36
 
 var selected_spiritual: String = ""
 var selected_start_weapon: String = ""
-var selected_map: String = "ana"
+var selected_map: String = "dort_kose"
+var difficulty: int = DifficultyScript.DEFAULT:
+	set(v):
+		difficulty = DifficultyScript.clamp_id(v)
+		SkullIconScript.hell = DifficultyScript.is_hell(difficulty)
 var selected_pet: String = ""
 
 var _gold_p = ProtectedIntScript.new("gold")
@@ -204,6 +205,7 @@ func start_mini_shop_cooldown() -> void:
 	_mini_shop_cooldown_remaining = MINI_SHOP_COOLDOWN
 
 var owned_weapons: Array = []
+var combo_levels: Dictionary = {}
 
 func owns_weapon(key: String) -> bool:
 	for w in owned_weapons:
@@ -281,6 +283,7 @@ const REBINDABLE_ACTIONS := [
 	{"action": "mana_shield", "label": "Mana Kalkanı"},
 	{"action": "interact", "label": "Etkileşim / Eve Gir"},
 	{"action": "inventory", "label": "Envanter"},
+	{"action": "shop", "label": "Dükkan"},
 	{"action": "hide_ui", "label": "Arayüzü Gizle"},
 ]
 
@@ -293,6 +296,7 @@ enum JoypadKind { BUTTON, AXIS }
 
 func _ready() -> void:
 	SecurityGuardScript.scan_install()
+	preload("res://scripts/thin_frames.gd").install(get_tree())
 	PhysicsInterp.setup_root(get_tree())
 	MobileUI.apply(get_tree())
 	_load_keybind_overrides()
@@ -423,6 +427,7 @@ func _setup_input_actions() -> void:
 	_bind("hide_ui", KEY_F3)
 	_bind("chat", KEY_ENTER)
 	_bind("inventory", KEY_I)
+	_bind("shop", KEY_B)
 	_bind_joypad("inventory", [{"kind": JoypadKind.BUTTON, "button": JOY_BUTTON_BACK}])
 	_bind_joypad("ui_accept", [{"kind": JoypadKind.BUTTON, "button": JOY_BUTTON_A}])
 	_bind_joypad("ui_cancel", [
@@ -591,7 +596,7 @@ func all_living_players_in_merchant_zone() -> bool:
 	return found_any
 
 
-const PASSIVE_GOLD_INTERVAL := 5.0
+const PASSIVE_GOLD_INTERVAL := 3.85
 const PASSIVE_GOLD_AMOUNT := 1
 var passive_gold_total: int = 0
 var _passive_gold_left: float = PASSIVE_GOLD_INTERVAL
@@ -638,6 +643,30 @@ func get_peer_revives(peer_id: int) -> int:
 
 signal revives_updated(remaining: int)
 
+var heart_buy_pending: bool = false
+
+
+func local_revives() -> int:
+	if NetworkManager.is_multiplayer_active and multiplayer.has_multiplayer_peer():
+		return get_peer_revives(multiplayer.get_unique_id())
+	return revives_remaining
+
+
+func local_revive_cap() -> int:
+	return maxi(max_revives, local_revives())
+
+
+func buy_revive_heart(cost: int) -> void:
+	if heart_buy_pending or gold < cost or local_revives() >= local_revive_cap():
+		return
+	heart_buy_pending = true
+	spend_shop_gold(cost)
+	var granted: bool = await NetworkManager.try_buy_revive()
+	heart_buy_pending = false
+	if not granted:
+		gold += cost
+	revives_updated.emit(local_revives())
+
 const SHIELD_REGEN_SPEED_MULT := 1.3
 const REVIVE_REGEN_INTERVAL := 300.0
 const REVIVE_REGEN_INTERVAL_ONE_HEART := 390.0
@@ -652,6 +681,15 @@ var _revive_regen_assist: Dictionary = {}
 var _revive_regen_rate: Dictionary = {}
 var _revive_regen_rate_sent: Dictionary = {}
 var _revive_assist_timer: float = 0.0
+var _revive_item_rate: Dictionary = {}
+
+
+func set_local_revive_item_rate(rate: float) -> void:
+	var local_id: int = multiplayer.get_unique_id() if NetworkManager.is_multiplayer_active and multiplayer.has_multiplayer_peer() else 0
+	if not NetworkManager.is_multiplayer_active or NetworkManager.is_host:
+		_revive_item_rate[local_id] = rate
+		return
+	NetworkManager.report_revive_item_rate.rpc_id(NetworkManager._host_peer_id(), rate)
 
 
 static func revive_regen_rate(assist_count: int) -> float:
@@ -724,7 +762,7 @@ func _process_revive_regen(delta: float) -> void:
 			_revive_regen_left.erase(0)
 			return
 		var interval_sp: float = revive_regen_interval(hearts_sp)
-		var left_sp: float = minf(float(_revive_regen_left.get(0, interval_sp)), interval_sp) - delta
+		var left_sp: float = minf(float(_revive_regen_left.get(0, interval_sp)), interval_sp) - delta * float(_revive_item_rate.get(0, 1.0))
 		if left_sp <= 0.0:
 			revives_remaining = hearts_sp + 1
 			if revives_remaining >= max_revives:
@@ -764,7 +802,7 @@ func _process_revive_regen(delta: float) -> void:
 		_revive_regen_hearts[peer_id] = hearts
 		if recount_assist or started:
 			_revive_regen_assist[peer_id] = revive_assist_count(int(peer_id))
-		var rate: float = revive_regen_rate(int(_revive_regen_assist.get(peer_id, 0)))
+		var rate: float = revive_regen_rate(int(_revive_regen_assist.get(peer_id, 0))) * float(_revive_item_rate.get(peer_id, 1.0))
 		_revive_regen_rate[peer_id] = rate
 		var left: float = minf(float(_revive_regen_left.get(peer_id, interval)), interval) - delta * rate
 		if left <= 0.0:
@@ -852,6 +890,7 @@ var defend_tree_ref: Node2D = null
 var invasion_pending: bool = false
 var babaanne_target: Node2D = null
 var babaanne_dead: bool = false
+var bebek_kacirildi: bool = false
 
 func add_team_xp(amount: float) -> void:
 	if amount <= 0.0 or is_game_over:
@@ -964,7 +1003,7 @@ func _compute_map_rects() -> void:
 		var r: Rect2 = _cells_world_rect(layer, used, half)
 		total = r if not found else total.merge(r)
 		found = true
-		var used_play: Rect2i = used.intersection(MapFrameScript.play_cells())
+		var used_play: Rect2i = used.intersection(MapFrameScript.play_cells_of(harita))
 		if used_play.size != Vector2i.ZERO:
 			var rp: Rect2 = _cells_world_rect(layer, used_play, half)
 			total_play = rp if not found_play else total_play.merge(rp)
@@ -1107,6 +1146,7 @@ func capture_run_state() -> Dictionary:
 		"dungeon_resources": dungeon_resources.duplicate(),
 		"shield_enchant": shield_enchant, "shield_enchant_ups": shield_enchant_ups.duplicate(true),
 		"owned_weapons": owned_weapons.duplicate(true), "owned_items": owned_items.duplicate(true),
+		"combo_levels": combo_levels.duplicate(),
 		"enchant_banish_left": enchant_banish_left, "enchant_banished": enchant_banished.duplicate(true),
 		"enchant_reaction_power": enchant_reaction_power, "enchant_damage_percent": enchant_damage_percent,
 		"run_kills": run_kills,
@@ -1126,6 +1166,7 @@ func restore_run_state(state: Dictionary) -> void:
 	shield_enchant_ups = (state.get("shield_enchant_ups", []) as Array).duplicate(true)
 	owned_weapons = (state.get("owned_weapons", []) as Array).duplicate(true)
 	owned_items = (state.get("owned_items", []) as Array).duplicate(true)
+	combo_levels = (state.get("combo_levels", {}) as Dictionary).duplicate()
 	enchant_banish_left = int(state.get("enchant_banish_left", enchant_banish_left))
 	enchant_banished = (state.get("enchant_banished", []) as Array).duplicate(true)
 	enchant_reaction_power = float(state.get("enchant_reaction_power", enchant_reaction_power))
@@ -1137,8 +1178,22 @@ func restore_run_state(state: Dictionary) -> void:
 signal run_about_to_reset
 
 
-func set_run_character(char_id: int) -> void:
+var run_character_serial: int = 0
+
+
+signal run_character_committing
+
+
+func preview_character(char_id: int) -> void:
 	selected_char_id = char_id
+	selected_character = int(Characters.get_def(char_id).get("skill", 1))
+
+
+func set_run_character(char_id: int) -> void:
+	run_character_committing.emit()
+	run_character_serial += 1
+	selected_char_id = char_id
+	MetaUpgradesScript.set_view_char(0)
 	selected_character = int(Characters.get_def(char_id).get("skill", 1))
 	_apply_character_start_rights()
 	revives_updated.emit(revives_remaining)
@@ -1152,6 +1207,26 @@ func _apply_character_start_rights() -> void:
 	reroll_cost_mult = MetaUpgradesScript.fx_value("kumarbaz", "cost") if MetaUpgradesScript.has_fx("kumarbaz") else 1.0
 	free_evo_rerolls_left = MetaUpgradesScript.BASE_FREE_EVO_REROLLS + int(MetaUpgradesScript.bonus("evo_reroll"))
 	revives_remaining = max_revives
+
+
+signal scene_leaving
+
+
+func change_scene_file(path: String) -> Error:
+	scene_leaving.emit()
+	return get_tree().change_scene_to_file(path)
+
+
+func invalidate_map_caches() -> void:
+	_terrain_su_layer = null
+	_terrain_ice_layer = null
+	_terrain_ice_edge_layer = null
+	_terrain_ev_layer = null
+	_terrain_forest_layer = null
+	_terrain_tree_layers.clear()
+	_terrain_layers_searched = false
+	_map_world_rect = Rect2()
+	_map_world_rect_searched = false
 
 
 func reset() -> void:
@@ -1174,19 +1249,23 @@ func reset() -> void:
 	invasion_pending = false
 	babaanne_target = null
 	babaanne_dead = false
+	bebek_kacirildi = false
 	is_game_over = false
 	run_surrendered = false
 	victory_reached = false
 	endless_active = false
 	endless_layer = 0
+	castle_wave = 1
+	castle_wave_ends_at = -1.0
 	run_max_tier = 1
 	run_kills = 0
+	run_boss_kills = 0
+	run_contract_applied = {}
 	run_shards_banked = 0
 	run_victory_shards_given = false
 	run_shards_earned = 0
 	run_shard_marks = {"tier": 0, "layer": 0, "min": 0}
 	run_keys.clear()
-	_key_tiers_given.clear()
 	leave_test_map()
 	run_debug_used = debug_mode_unlocked or content_unlock_mode
 	run_clock_origin = 0.0
@@ -1200,11 +1279,13 @@ func reset() -> void:
 	_apply_character_start_rights()
 	peer_revives.clear()
 	_revive_regen_left.clear()
+	heart_buy_pending = false
 	_revive_regen_assist.clear()
 	_revive_regen_rate.clear()
 	_revive_regen_rate_sent.clear()
 	_revive_regen_hearts.clear()
 	_revive_peak.clear()
+	_revive_item_rate.clear()
 	_revive_assist_timer = 0.0
 	_revive_regen_sync_timer = 0.0
 	revives_updated.emit(revives_remaining)
@@ -1216,6 +1297,7 @@ func reset() -> void:
 	shield_enchant = ""
 	shield_enchant_ups = []
 	owned_weapons = []
+	combo_levels = {}
 	owned_items = []
 	market_saved = []
 	market_banned = []

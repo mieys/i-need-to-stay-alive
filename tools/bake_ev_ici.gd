@@ -28,12 +28,14 @@ const OUT_PATH_E := "res://scenes/ev_ici_baked_e.tscn"
 ## 2026-12-06: F = Ayaz Zirvesi'nin avcı kulübesi ("-- f"): harita/avci_ev_ici.tmx (tools/avci_ev/gen_avci_ev.py) -> scenes/ev_ici_baked_f.tscn.
 const TMX_PATH_F := "res://harita/avci_ev_ici.tmx"
 const OUT_PATH_F := "res://scenes/ev_ici_baked_f.tscn"
+const TMX_PATH_G := "res://harita/kale_ev_ici.tmx"
+const OUT_PATH_G := "res://scenes/ev_ici_baked_g.tscn"
 
 
 func _init() -> void:
 	var args: PackedStringArray = OS.get_cmdline_user_args()
-	var tmx: String = TMX_PATH_F if args.has("f") else TMX_PATH_E if args.has("e") else TMX_PATH_D if args.has("d") else TMX_PATH_C if args.has("c") else (TMX_PATH_B if args.has("b") else TMX_PATH)
-	var out: String = OUT_PATH_F if args.has("f") else OUT_PATH_E if args.has("e") else OUT_PATH_D if args.has("d") else OUT_PATH_C if args.has("c") else (OUT_PATH_B if args.has("b") else OUT_PATH)
+	var tmx: String = TMX_PATH_G if args.has("g") else TMX_PATH_F if args.has("f") else TMX_PATH_E if args.has("e") else TMX_PATH_D if args.has("d") else TMX_PATH_C if args.has("c") else (TMX_PATH_B if args.has("b") else TMX_PATH)
+	var out: String = OUT_PATH_G if args.has("g") else OUT_PATH_F if args.has("f") else OUT_PATH_E if args.has("e") else OUT_PATH_D if args.has("d") else OUT_PATH_C if args.has("c") else (OUT_PATH_B if args.has("b") else OUT_PATH)
 	var creator_script: GDScript = preload("res://addons/YATI/TilemapCreator.gd")
 	var creator: RefCounted = creator_script.new()
 	var map_node: Node = creator.create(tmx) as Node

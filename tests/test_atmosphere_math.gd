@@ -239,3 +239,46 @@ func test_day_and_night_last_equally_long_in_real_time() -> void:
 	assert(absf(float(real["day"]) - float(real["night"])) < 1.0, "gündüz %.1f sn, gece %.1f sn" % [real["day"], real["night"]])
 	assert(absf(float(real["dusk"]) - float(real["dawn"])) < 1.0, "gün batımı/doğumu eşit")
 	assert(absf(t - 600.0) < 1.0, "900 sn = tam döngü: %.1f" % t)
+
+
+func test_day_tone_full_at_noon_and_gone_at_night() -> void:
+	assert(is_equal_approx(AtmosphereMath.tone_strength(150.0, 0.0, 0.0), 1.0))
+	assert(AtmosphereMath.tone_strength(450.0, 0.0, 0.0) < 0.001)
+	assert(AtmosphereMath.tone_strength(150.0, 1.0, 0.0) < 0.5)
+	assert(AtmosphereMath.tone_strength(150.0, 0.0, 1.0) < 0.6)
+	var prev: float = AtmosphereMath.tone_strength(0.0, 0.0, 0.0)
+	var t: float = 0.0
+	while t < 1200.0:
+		var k: float = AtmosphereMath.tone_strength(t, 0.0, 0.0)
+		assert(absf(k - prev) < 0.03)
+		prev = k
+		t += 0.5
+
+
+func test_day_tone_colors_stay_gentle_on_every_map() -> void:
+	var profiles: GDScript = load("res://scripts/map_profiles.gd")
+	for id: String in profiles.UNLOCK_ORDER:
+		var colors: Array = profiles.get_profile(id).get("gunduz_tonu", [])
+		assert(colors.size() == 2, id)
+		var u: Dictionary = AtmosphereMath.tone_uniforms(colors[0], colors[1])
+		for key: String in ["tone_low", "tone_high"]:
+			var v: Vector3 = u[key]
+			assert(minf(v.x, minf(v.y, v.z)) >= 0.79 and maxf(v.x, maxf(v.y, v.z)) <= 1.17, id + " " + key)
+
+
+func test_overlay_draws_by_day_only_with_tone() -> void:
+	var o: CanvasLayer = load("res://scripts/atmosphere_overlay.gd").new()
+	add_child(o)
+	var g: Dictionary = AtmosphereMath.grade(150.0, 0.0, 0.0)
+	g["tone"] = 1.0
+	o.call("apply", g, false)
+	assert(not o.call("is_active"))
+	o.call("set_tone", [Color(0.3, 0.14, 0.3), Color(1.0, 0.84, 0.56)])
+	o.call("apply", g, false)
+	assert(o.call("is_active"))
+	o.call("apply", g, true)
+	assert(not o.call("is_active"))
+	g["tone"] = 0.0
+	o.call("apply", g, false)
+	assert(not o.call("is_active"))
+	o.queue_free()

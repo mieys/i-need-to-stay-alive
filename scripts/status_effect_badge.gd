@@ -1,5 +1,6 @@
 extends Control
 const Loc := preload("res://scripts/localization.gd")
+const CastleWaves := preload("res://scripts/castle_waves.gd")
 
 
 const WIDTH := 30.0
@@ -14,8 +15,10 @@ static func _icon_for(kind: String) -> Texture2D:
 	var tex: Texture2D = load(ICON_DIR + kind + ".png") as Texture2D
 	_icon_cache[kind] = tex
 	return tex
+const ITEM_KINDS := {"gunes": "gunesin_iradesi", "light_guard": "isigin_muhafizi", "breeze": "esintinin_lutfu"}
 const INFO := {
-	"talon_stack": ["Güç (Talon Pasifi)", "Yetenek kullandıkça yığılan güç: her yük +%5 saldırı gücü, +%4 hasar azaltma verir (en fazla 5 yük). Yeni bir kullanım olmazsa yükler zamanla azalır."],
+	"team_boon": ["Takım Güçlendirmesi", "{gain} (koşu boyunca kalıcı)"],
+	"talon_stack": ["Güç (Talon Pasifi)", "Yetenek kullandıkça yığılan güç: her yük +%5 güç, +%4 hasar azaltma verir (en fazla 5 yük). Yeni bir kullanım olmazsa yükler zamanla azalır."],
 	"speed": ["Hız Artışı", "Geçici hareket hızı bonusu."],
 	"invuln": ["Yenilmezlik", "Ruhani Yetenek \"Kalkan\" aktif - bu süre boyunca hiç hasar almazsın."],
 	"bat": ["Yarasa Formu", "Damian'ın yarasa formu aktif: daha hızlısın ama sürekli can harcarsın."],
@@ -25,7 +28,7 @@ const INFO := {
 	"poison": ["Zehir", "Zehirli bir bitki ya da yılan ısırdı - 4 saniye boyunca zehir hasarı alırsın."],
 	"petrify": ["Taşlaşma", "Medusa'nın bakışına doğru yürüdün - taş kesildin, 2 saniye hiçbir şey yapamazsın. Taşken yılanları sana iki kat vurur."],
 	"stone_slow": ["Taş Ağırlığı", "Medusa'nın bakışı bacaklarını taşa çevirdi - 2 saniye %30 yavaşsın."],
-	"savas_sevki": ["Savaş Şevki", "Öldürdükçe yığılan savaş şevki - 50'de kalıcı +1 saldırı gücüne dönüşür; her dönüşümde gereken şevk 5 artar."],
+	"savas_sevki": ["Savaş Şevki", "Öldürdükçe yığılan savaş şevki - 50'de kalıcı +1 gücüne dönüşür; her dönüşümde gereken şevk 5 artar."],
 	"golem": ["Elemental Golem", "Golem formundasın: aldığın hasar %40 azalır ve yeteneklerin mana kalkanı harcamaz."],
 	"time_frozen": ["Zaman Durdu", "Güvenli alandasın (demirci veya seyyar satıcının koruması): can ve mana kalkanı yenilenmez; yetenek, ruhani yetenek ve eşya bekleme süreleri ilerlemez; pasif yetenekler, evcil hayvanın ve totemler çalışmaz. Alandan çıkınca her şey kaldığı yerden devam eder."],
 	"slime_buyu": ["Minik Cadı Büyüsü", "Evcil hayvanının büyüsü: canın, hasarın, boyun ve menzilin %15 arttı. Menzilin ince pembe çizgiyle görünür."],
@@ -34,7 +37,8 @@ const INFO := {
 	"kalkan_bagi": ["Kalkan Bağı", "Arkadaşınla mana kalkanınız birbirine bağlı - hasar/bedel/artış %50-%50 paylaşılıyor, ikinizin de mana kalkanı daha hızlı yenileniyor."],
 	"cold": ["Üşüme", "Ateşten uzaktasın: yavaş yavaş üşüyüp %10'a kadar yavaşlarsın. Alttaki sayı donmaya kalan süre - bir meşale, mangal, kamp ateşi ya da sıcak kaynağın yanında birkaç saniyede ısınırsın."],
 	"freeze": ["Donma", "Çok uzun süre soğukta kaldın ve donmaya başladın: %30'a kadar yavaşlarsın. Hemen bir ateşin ya da sıcak kaynağın yanına git."],
-	"sandstorm": ["Kum Fırtınası", "Çölde kum fırtınası esiyor: açık havada %20'ye kadar yavaşlarsın. Fırtına dinince hızın geri gelir."],
+	"sandstorm": ["Kum Fırtınası", "Çölde kum fırtınası esiyor: rüzgâra karşı yürürken %20'ye kadar yavaşlar, rüzgârla birlikte yürürken %15'e kadar hızlanırsın. Görüşün daralır; arkadaşlarını yalnız kendi görüşünde görürsün (haritada da). Fırtına dinince her şey geri gelir."],
+	"blizzard": ["Kar Fırtınası", "Ayaz Zirvesi'nde kar fırtınası esiyor: açık havada 2,5 kat hızlı üşürsün. Bir ateşin yanında ya da içeride ısınabilirsin."],
 	"sink": ["Çamura Gömüldün", "Bataklık suyunda 1,5 saniye kıpırdamadan durdun, ayakların çamura gömüldü. Yürümeye kalkınca 0,6 saniye yerinden kıpırdayamazsın. Suda hareket etmeye devam et."],
 	"stun": ["Sersemleme", "Sersemledin: yürüyemez, yetenek kullanamaz ve ateş edemezsin. Alttaki sayı kalan süre."],
 	"slow": ["Yavaşlama", "Bir buz saldırısı ya da rakibin yeteneği seni yavaşlattı. Alttaki sayı kalan süre."],
@@ -42,9 +46,10 @@ const INFO := {
 	"brush_hidden": ["Saklı", "Saklanma çalılığındasın ve kimse seni görmüyor: yaratıklar seni hedef alamaz, silahların ateş etmez. Etrafındaki halkaya giren yaratık seni görür; hasar veren bir yetenek kullanırsan açığa çıkarsın."],
 	"brush_spotted": ["Görüldün", "Çalıdasın ama bir yaratık seni gördü: o ve çevresindekiler sana saldırabilir. Çalıdan çıkıp yeniden girersen yine saklanırsın."],
 	"item_regen": ["Yenilenme Özütü", "Hasar aldın: 6 saniye boyunca can yenilenmen artar."],
-	"gunes": ["Güneşin İradesi", "Canın düştü: 6 saniyede canının %25'i yenilenir."],
+	"gunes": ["Güneşin İradesi", "Canın düştü: {time} saniyede canının %{heal} kadarı yenilenir."],
 	"item_invuln": ["Dokunulmazlık", "Gündüz ve Gece ya da Tanrının Eli seni ölümden kurtardı: kısa bir süre hasar almazsın."],
-	"light_guard": ["Işığın Muhafızı", "Bir arkadaşının Işığın Muhafızı Parşomeni seni iyileştirdi ya da sana kalkan verdi: 6 saniye boyunca %15 saldırı hızı ve +5 saldırı gücü."],
+	"light_guard": ["Işığın Muhafızı", "Bir arkadaşının Işığın Muhafızı Parşomeni seni iyileştirdi ya da sana kalkan verdi: {time} saniye boyunca %{attack_speed} silah hızı ve +{power} güç."],
+	"breeze": ["Esintinin Lütfu", "Bir arkadaşının Esintinin Lütfu seni iyileştirdi ya da sana kalkan verdi: {time} saniye boyunca %{dodge} sıvışma ve %{speed} hareket hızı."],
 	"urkek": ["Ürkek Yürek", "Canın %25'in altına düştü: 6 saniye boyunca daha hızlısın, artış giderek azalır."],
 	"kemik": ["Kemik Kolye", "Yetenek kullandın: sonraki saldırıların ek hasar verir. Sayı kalan güçlü saldırı."],
 }
@@ -151,7 +156,14 @@ func _refresh_tooltip_text() -> void:
 		return
 	var kv: Array = INFO.get(str(_def.get("kind", "")), ["?", ""])
 	(_tooltip.get_node("Box/Title") as Label).text = str(kv[0]) + (" (DEBUFF)" if not bool(_def.get("is_buff", true)) else "")
-	(_tooltip.get_node("Box/Desc") as Label).text = str(kv[1])
+	var desc: String = str(kv[1])
+	var item_key: String = str(ITEM_KINDS.get(str(_def.get("kind", "")), ""))
+	if item_key != "":
+		desc = Loc.pct(Loc.t(desc).format(Items.format_map(Items.get_def(item_key))))
+	if str(_def.get("kind", "")) == "team_boon":
+		var boon: String = str(_def.get("boon", ""))
+		desc = Loc.pct(Loc.t(desc).format({"gain": "%s %s" % [Loc.t(str(CastleWaves.BOONS[boon]["ad"])), CastleWaves.boon_text(boon, float(_def.get("gain", 0.0)))]}))
+	(_tooltip.get_node("Box/Desc") as Label).text = desc
 	var extra: Label = _tooltip.get_node("Box/Extra")
 	var stacks: int = int(_def.get("stacks", 0))
 	var remaining: float = float(_def.get("remaining", -1.0))

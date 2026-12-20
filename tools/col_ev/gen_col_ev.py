@@ -486,14 +486,7 @@ def build_e():
     for y in range(FACE[0], E_BOTTOM + 1):
         for x in range(1, R + 1):
             m.set("zemin", x, y, cw("tas" if x <= VX and y >= E_PART[-1] else wood(x, y)))
-    # dış çerçeve
-    m.set("Dış çerçeve", 0, TOP, cw("o_tl"))
-    m.set("Dış çerçeve", W - 1, TOP, cw("o_tr"))
-    for x in range(1, W - 1):
-        m.set("Dış çerçeve", x, TOP, cw("o_t"))
-    for y in range(TOP + 1, H):
-        m.set("Dış çerçeve", 0, y, cw("o_l"))
-        m.set("Dış çerçeve", W - 1, y, cw("o_r"))
+    # dış çerçeve YOK (kullanıcı 2026-12-09: üst / sol / sağdaki koyu şerit fazlalık, kenar alttaki gibi krem çizgi -> siyah olmalı)
     # arka duvarlar: yatak odası (penceresiz, serin) + ana oda (üçlü pencere)
     seq_y = wall_seq(("B", 3), ("B", 4), VX - 1)
     seq_m = wall_seq(("B", 3), ("B", 4), R - VX, win_at={x - VX - 1 for x in E_WIN})

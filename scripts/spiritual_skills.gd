@@ -107,8 +107,8 @@ const DEFS := {
 		"duration": ADC_DURATION,
 		"icon": "res://assets/skills/spirit_adc_icon.png",
 		"sound": "res://assets/audio/spiritual/spirit_adc.wav",
-		"desc": "10 saniyeliğine %30 saldırı hızı ve %15 saldırı gücü kazanırsın, ayrıca %2 can emme kazanırsın. (75sn bekleme)",
-		"short_desc": "10sn boyunca %30 saldırı hızı, %15 saldırı gücü ve %2 can emme kazanırsın.",
+		"desc": "10 saniyeliğine %30 silah hızı ve %15 güç kazanırsın, ayrıca %2 can emme kazanırsın. (75sn bekleme)",
+		"short_desc": "10sn boyunca %30 silah hızı, %15 güç ve %2 can emme kazanırsın.",
 	},
 	TANK: {
 		"name": "Tank",
@@ -134,8 +134,8 @@ const DEFS := {
 		"active": false,
 		"cooldown": 0.0,
 		"icon": "res://assets/skills/spirit_savas_sevki_icon.png",
-		"desc": "PASİF: Her düşman öldürmede 1 savaş şevki kazanırsın (bosslar 25 verir). 50 savaş şevkine ulaşınca maç boyunca kalıcı +1 saldırı gücü kazanırsın; her dönüşümde gereken şevk 5 artar (50, 55, 60...). Ayrıca canı %6'dan az olan düşmanları (bosslarda %3) anında katledersin.",
-		"short_desc": "PASİF: Öldürmeler şevk biriktirir, 50 şevkte kalıcı +1 saldırı gücü. Canı %6'nın altındaki düşmanları anında öldürürsün.",
+		"desc": "PASİF: Her düşman öldürmede 1 savaş şevki kazanırsın (bosslar 25 verir). 50 savaş şevkine ulaşınca maç boyunca kalıcı +1 güç kazanırsın; her dönüşümde gereken şevk 5 artar (50, 55, 60...). Ayrıca canı %6'dan az olan düşmanları (bosslarda %3) anında katledersin.",
+		"short_desc": "PASİF: Öldürmeler şevk biriktirir, 50 şevkte kalıcı +1 güç. Canı %6'nın altındaki düşmanları anında öldürürsün.",
 	},
 	KALKAN_BAGI: {
 		"name": "Kalkan Bağı",

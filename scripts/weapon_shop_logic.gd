@@ -4,6 +4,8 @@ const Loc := preload("res://scripts/localization.gd")
 
 const WeaponCatalogScript := preload("res://scripts/weapon_catalog.gd")
 const MetaProgressScript := preload("res://scripts/meta_progress.gd")
+const WeaponCombos := preload("res://scripts/weapon_combos.gd")
+const WeaponTraits := preload("res://scripts/weapon_traits/weapon_traits.gd")
 
 const DEFAULT_MAX_WEAPONS := 3
 const SHARD_COST_WEAPON := 10
@@ -12,6 +14,56 @@ const SHARD_COST_SHIELD := 2
 const SHARD_COST_WUPGRADE := 5
 const SHARD_COST_WFINAL := 10
 const SHARD_COST_WPLUS := 3
+const SHARD_COST_COMBO := 8
+const COMBO_LEVEL_COSTS := {2: 8, 3: 12}
+const HEART_GOLD := 500
+const SHARD_GOLD := 1000
+
+
+static func heart_gold_cost() -> int:
+	return GameManager.apply_shop_discount(HEART_GOLD)
+
+
+static func shard_gold_cost() -> int:
+	return GameManager.apply_shop_discount(SHARD_GOLD)
+
+
+static func _gold_shortfall_reason(cost: int) -> String:
+	return Loc.t("%d altın eksik") % (cost - GameManager.gold) if GameManager.gold < cost else ""
+
+
+static func heart_block_reason() -> String:
+	if GameManager.heart_buy_pending:
+		return "Satın alınıyor..."
+	if GameManager.local_revives() >= GameManager.local_revive_cap():
+		return "Kalplerin dolu"
+	return _gold_shortfall_reason(heart_gold_cost())
+
+
+static func shard_gold_block_reason() -> String:
+	return _gold_shortfall_reason(shard_gold_cost())
+
+
+static func buy_shard_with_gold() -> bool:
+	if shard_gold_block_reason() != "":
+		return false
+	GameManager.spend_shop_gold(shard_gold_cost())
+	GameManager.add_weapon_shards(1)
+	return true
+
+
+static func sell_weapon(player: Node, index: int) -> Array:
+	if index < 0 or index >= GameManager.owned_weapons.size() or GameManager.owned_weapons.size() <= 1:
+		return []
+	var entry: Dictionary = GameManager.owned_weapons[index]
+	var gold: int = EnchantDefs.sell_refund_gold(entry)
+	var shards: int = EnchantDefs.sell_refund_shards(entry)
+	if player != null and is_instance_valid(player) and player.has_method("remove_owned_weapon"):
+		player.remove_owned_weapon(index)
+	GameManager.owned_weapons.remove_at(index)
+	GameManager.gold += gold
+	GameManager.add_weapon_shards(shards)
+	return [gold, shards]
 
 
 static func weapon_keys() -> Array:
@@ -112,45 +164,49 @@ static func slot_upgrade_rows(slot: int) -> Array:
 
 static func wupgrade_taken(slot: int, index: int) -> bool:
 	var ench: Dictionary = slot_enchant(slot)
-	var rows: Array = slot_upgrade_rows(slot)
-	if index < 0 or index >= rows.size():
+	if ench.is_empty():
 		return false
-	if bool((rows[index] as Dictionary)["final"]):
-		return EnchantDefs.is_complete(ench)
-	return (EnchantDefs.upgrades_taken(ench) as Array).has(index)
+	return (EnchantDefs.upgrades_taken(ench) as Array).size() + (1 if EnchantDefs.is_complete(ench) else 0) > index
 
 
 static func wupgrade_taken_count(slot: int) -> int:
 	return (EnchantDefs.upgrades_taken(slot_enchant(slot)) as Array).size()
 
 
-static func wupgrade_is_final(slot: int, index: int) -> bool:
-	var rows: Array = slot_upgrade_rows(slot)
-	return index >= 0 and index < rows.size() and bool((rows[index] as Dictionary)["final"])
+static func wupgrade_next_index(slot: int) -> int:
+	var ench: Dictionary = slot_enchant(slot)
+	return (EnchantDefs.upgrades_taken(ench) as Array).size() + (1 if EnchantDefs.is_complete(ench) else 0)
 
 
-static func wupgrade_shard_cost(slot: int, index: int) -> int:
+static func wupgrade_is_final(slot: int, index: int = -1) -> bool:
+	var ench: Dictionary = slot_enchant(slot)
+	if ench.is_empty():
+		return false
+	return (index if index >= 0 else wupgrade_next_index(slot)) >= EnchantDefs.STEP_CARDS
+
+
+static func wupgrade_shard_cost(slot: int, index: int = -1) -> int:
 	return SHARD_COST_WFINAL if wupgrade_is_final(slot, index) else SHARD_COST_WUPGRADE
 
 
-static func wupgrade_block_reason(slot: int, index: int) -> String:
-	var rows: Array = slot_upgrade_rows(slot)
-	if rows.is_empty() or index < 0 or index >= rows.size():
+static func wupgrade_block_reason(slot: int, index: int = -1) -> String:
+	var ench: Dictionary = slot_enchant(slot)
+	if ench.is_empty():
 		return "Bu silahın geliştirmesi yok"
-	if wupgrade_taken(slot, index):
+	if EnchantDefs.is_complete(ench):
 		return "Bu geliştirme alındı"
-	if wupgrade_is_final(slot, index):
-		var need: int = rows.size() - 1
-		if wupgrade_taken_count(slot) < need:
-			return Loc.t("Önce %d geliştirmenin hepsini al (%d/%d)") % [need, wupgrade_taken_count(slot), need]
+	if index >= 0 and wupgrade_taken(slot, index):
+		return "Bu geliştirme alındı"
+	if index > wupgrade_next_index(slot):
+		return "Önce önceki kademeyi al"
 	return shard_shortfall_reason(wupgrade_shard_cost(slot, index))
 
 
-static func can_buy_wupgrade(slot: int, index: int) -> bool:
+static func can_buy_wupgrade(slot: int, index: int = -1) -> bool:
 	return wupgrade_block_reason(slot, index) == ""
 
 
-static func buy_wupgrade(player: Node, slot: int, index: int) -> bool:
+static func buy_wupgrade(player: Node, slot: int, index: int = -1, pick: Dictionary = {}) -> bool:
 	if not can_buy_wupgrade(slot, index):
 		return false
 	var final_up: bool = wupgrade_is_final(slot, index)
@@ -158,7 +214,7 @@ static func buy_wupgrade(player: Node, slot: int, index: int) -> bool:
 	GameManager.add_weapon_shards(-shards)
 	if slot >= 0 and slot < GameManager.owned_weapons.size():
 		EnchantDefs.record_shards_spent(GameManager.owned_weapons[slot], shards)
-	var card: Dictionary = {"type": "final", "slot": slot} if final_up else {"type": "step", "slot": slot, "up": index}
+	var card: Dictionary = {"type": "final", "slot": slot} if final_up else {"type": "step", "slot": slot}
 	if player != null and is_instance_valid(player) and player.has_method("apply_enchant_choice"):
 		player.apply_enchant_choice(card)
 	else:
@@ -167,8 +223,37 @@ static func buy_wupgrade(player: Node, slot: int, index: int) -> bool:
 			ench["final"] = true
 		else:
 			var ups: Array = ench.get("ups", [])
-			ups.append(index)
+			ups.append(ups.size())
 			ench["ups"] = ups
+	grant_stat_pick(player, slot, pick)
+	return true
+
+
+static func wgroup_cost(slot: int) -> int:
+	return EnchantDefs.group_cost(slot_enchant(slot))
+
+
+static func wgroup_block_reason(slot: int, g: int) -> String:
+	var ench: Dictionary = slot_enchant(slot)
+	if ench.is_empty() or not WeaponTraits.is_trait(str(ench.get("id", ""))):
+		return "Bu silahın geliştirmesi yok"
+	if g < 0 or g >= EnchantDefs.groups_of(ench).size():
+		return "Bilinmeyen geliştirme"
+	if EnchantDefs.groups_taken(ench).has(g):
+		return "Alındı"
+	return shard_shortfall_reason(wgroup_cost(slot))
+
+
+static func buy_wgroup(player: Node, slot: int, g: int) -> bool:
+	if wgroup_block_reason(slot, g) != "":
+		return false
+	var shards: int = wgroup_cost(slot)
+	GameManager.add_weapon_shards(-shards)
+	EnchantDefs.record_shards_spent(GameManager.owned_weapons[slot], shards)
+	if player != null and is_instance_valid(player) and player.has_method("apply_enchant_choice"):
+		player.apply_enchant_choice({"type": "wgroup", "slot": slot, "g": g})
+	else:
+		EnchantDefs.add_group(slot_enchant(slot), g)
 	return true
 
 
@@ -181,7 +266,7 @@ static func wplus_block_reason(slot: int) -> String:
 	if ench.is_empty():
 		return "Bu silahın geliştirmesi yok"
 	if not EnchantDefs.is_complete(ench):
-		return "Önce 5. kademeyi (final) tamamla"
+		return "Önce 5. kademeyi tamamla"
 	return shard_shortfall_reason(SHARD_COST_WPLUS)
 
 
@@ -189,7 +274,7 @@ static func can_buy_wplus(slot: int) -> bool:
 	return wplus_block_reason(slot) == ""
 
 
-static func buy_wplus(player: Node, slot: int) -> bool:
+static func buy_wplus(player: Node, slot: int, pick: Dictionary = {}) -> bool:
 	if not can_buy_wplus(slot):
 		return false
 	GameManager.add_weapon_shards(-SHARD_COST_WPLUS)
@@ -199,6 +284,64 @@ static func buy_wplus(player: Node, slot: int) -> bool:
 	else:
 		var ench: Dictionary = slot_enchant(slot)
 		ench["plus"] = EnchantDefs.plus_count(ench) + 1
+	grant_stat_pick(player, slot, pick)
+	return true
+
+
+static func grant_stat_pick(player: Node, slot: int, pick: Dictionary = {}) -> void:
+	var ench: Dictionary = slot_enchant(slot)
+	if ench.is_empty() or not EnchantDefs.pool_open(ench):
+		return
+	var id: String = str(ench.get("id", ""))
+	var k: String = str(pick.get("k", ""))
+	if k == "" or EnchantDefs.stat_left(ench, k) < EnchantDefs.pick_units(id, pick):
+		var options: Array = EnchantDefs.roll_stat_options(ench)
+		if options.is_empty():
+			return
+		pick = options[0]
+	apply_stat_pick(player, slot, pick)
+
+
+static func apply_stat_pick(player: Node, slot: int, pick: Dictionary) -> void:
+	var choice: Dictionary = {"type": "wstat", "slot": slot, "k": str(pick.get("k", "")), "r": bool(pick.get("r", false))}
+	if player != null and is_instance_valid(player) and player.has_method("apply_enchant_choice"):
+		player.apply_enchant_choice(choice)
+		return
+	var ench: Dictionary = slot_enchant(slot)
+	if ench.is_empty():
+		return
+	var picks: Array = ench.get("picks", [])
+	picks.append({"k": choice["k"], "r": choice["r"]})
+	ench["picks"] = picks
+
+
+static func active_combos() -> Array:
+	return WeaponCombos.active(WeaponCombos.own_keys(GameManager.owned_weapons))
+
+
+static func combo_level(n: int) -> int:
+	return clampi(int(GameManager.combo_levels.get(str(n), 1)), 1, WeaponCombos.MAX_LEVEL)
+
+
+static func combo_block_reason(n: int) -> String:
+	if not active_combos().has(n):
+		return "Bu kombo etkin değil"
+	if combo_level(n) >= WeaponCombos.MAX_LEVEL:
+		return "Kombo en üst seviyede"
+	return shard_shortfall_reason(combo_cost(n))
+
+
+static func combo_cost(n: int) -> int:
+	return int(COMBO_LEVEL_COSTS.get(mini(combo_level(n) + 1, WeaponCombos.MAX_LEVEL), SHARD_COST_COMBO))
+
+
+static func buy_combo(player: Node, n: int) -> bool:
+	if combo_block_reason(n) != "":
+		return false
+	GameManager.add_weapon_shards(-combo_cost(n))
+	GameManager.combo_levels[str(n)] = combo_level(n) + 1
+	if player != null and is_instance_valid(player) and player.has_method("refresh_weapon_combos"):
+		player.refresh_weapon_combos()
 	return true
 
 
@@ -265,6 +408,88 @@ static func buy_upgrade(player: Node, index: int) -> bool:
 	GameManager.add_weapon_shards(-SHARD_COST_UPGRADE)
 	_apply_card(player, {"type": "shield_up", "slot": -1, "index": index})
 	return true
+
+
+const SHIELD_TIERS := 4
+
+
+static func shield_tier_lines() -> Array:
+	var out: Array = []
+	var lines: Array = upgrade_lines()
+	for i in lines.size():
+		if int((lines[i] as Dictionary).get("limit", 0)) > 0:
+			out.append(i)
+	return out
+
+
+static func shield_tier_target(index: int, tier: int) -> int:
+	var limit: int = upgrade_limit(index)
+	return mini(limit, ceili(float(limit * tier) / float(SHIELD_TIERS)))
+
+
+static func shield_tier() -> int:
+	var lines: Array = shield_tier_lines()
+	if lines.is_empty():
+		return 0
+	var t: int = 0
+	for k in range(1, SHIELD_TIERS + 1):
+		var ok: bool = true
+		for i: int in lines:
+			if upgrade_count(i) < shield_tier_target(i, k):
+				ok = false
+		if not ok:
+			break
+		t = k
+	return t
+
+
+static func shield_tier_steps(tier: int) -> Dictionary:
+	var out: Dictionary = {}
+	for i: int in shield_tier_lines():
+		var n: int = maxi(0, shield_tier_target(i, tier) - upgrade_count(i))
+		if n > 0:
+			out[i] = n
+	return out
+
+
+static func shield_tier_cost() -> int:
+	var n: int = 0
+	for v: int in shield_tier_steps(shield_tier() + 1).values():
+		n += v
+	return n * SHARD_COST_UPGRADE
+
+
+static func shield_tier_block_reason() -> String:
+	if GameManager.shield_enchant == "":
+		return "Önce bir mana kalkanı türü al"
+	if shield_tier_lines().is_empty():
+		return "Bu kalkanın kademesi yok"
+	if shield_tier() >= SHIELD_TIERS:
+		return Loc.t("Sınıra ulaşıldı (%d/%d)") % [SHIELD_TIERS, SHIELD_TIERS]
+	return shard_shortfall_reason(shield_tier_cost())
+
+
+static func buy_shield_tier(player: Node) -> bool:
+	if shield_tier_block_reason() != "":
+		return false
+	var steps: Dictionary = shield_tier_steps(shield_tier() + 1)
+	GameManager.add_weapon_shards(-shield_tier_cost())
+	for i: int in steps:
+		for _n in int(steps[i]):
+			_apply_card(player, {"type": "shield_up", "slot": -1, "index": i})
+	return true
+
+
+static func shield_tier_gain(tier: int) -> Dictionary:
+	var out: Dictionary = {}
+	var lines: Array = upgrade_lines()
+	for i: int in shield_tier_lines():
+		var n: int = maxi(0, shield_tier_target(i, tier) - maxi(upgrade_count(i), shield_tier_target(i, tier - 1)))
+		for k: String in lines[i]:
+			if k == "limit":
+				continue
+			out[k] = float(out.get(k, 0.0)) + float(lines[i][k]) * float(n)
+	return out
 
 
 static func upgrade_effect_text(index: int) -> String:

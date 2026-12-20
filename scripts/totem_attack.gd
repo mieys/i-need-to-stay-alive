@@ -32,6 +32,8 @@ func _process(delta: float) -> void:
 	if _visual_shot_timer > 0.0:
 		return
 	_visual_shot_timer += _current_tick_interval()
+	if HouseSiege.muted(caster, self):
+		return
 	var vis_target: Node2D = _find_nearest_enemy()
 	if vis_target:
 		TotemFireBolt.spawn(get_tree().current_scene, global_position + BOLT_ORIGIN_OFFSET + _stone_hover(), vis_target, totem_color, _blast_radius())
@@ -49,6 +51,8 @@ func _blast_radius() -> float:
 
 
 func _tick() -> void:
+	if HouseSiege.muted(caster, self):
+		return
 	if not ("damage_bonus" in caster):
 		return
 	var target: Node2D = _find_nearest_enemy()

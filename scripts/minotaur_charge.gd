@@ -257,12 +257,14 @@ func _set_pose(pose: int) -> void:
 	var data: Dictionary = {"pose": pose, "cap": cap}
 	if pose == MathScript.POSE_CROUCH:
 		data["w"] = _windup_time()
+	elif pose == MathScript.POSE_CHARGE:
+		data["m"] = mode
 	_emit_vfx("minotaur_pose", data)
 
 
 func _emit_vfx(kind: String, data: Dictionary) -> void:
 	e.call("on_ability_vfx", kind, data)
-	if NetworkManager.is_multiplayer_active and NetworkManager.is_host:
+	if NetworkManager.net_active_scene() and NetworkManager.is_host:
 		var net_id: int = int(e.get_meta("network_enemy_id", 0))
 		if net_id > 0:
 			NetworkManager.broadcast_enemy_vfx.rpc(net_id, kind, data)

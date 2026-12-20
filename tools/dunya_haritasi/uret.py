@@ -41,7 +41,7 @@ PREVIEW_SIZE = (1050, 494) ## world_map_screen.gd PREVIEW_SIZE ile aynı
 THUMB_SIZE = 96
 ## Kıtada yeri OLMAYAN seçilebilir haritalar (yalnız önizleme + küçük resim; seçim ekranı kıtaya bakmaz): (kimlik, oyun alanı görüntü içinde).
 ## Dört Köşe (2026-11-29, küçük arena): kıta altı bölgeyle dolu, yer açmak diğer bölgeleri kaydırırdı.
-KITA_DISI = [('dort_kose', (22, 10, 107, 69)), ('col_ada', (32, 20, 92, 92)), ('bataklik_ada', (32, 20, 90, 90)), ('kis_ada', (32, 20, 110, 75))]  ## col_ada: Çöl Yarımadası (madde 936/937), bataklik_ada: Sisli Bataklık, kis_ada: Ayaz Zirvesi; scripts/<id>_meta.gd PLAY_CELLS
+KITA_DISI = [('dort_kose', (22, 10, 107, 69)), ('col_ada', (32, 20, 92, 92)), ('bataklik_ada', (32, 20, 90, 90)), ('kis_ada', (32, 20, 114, 77))]  ## col_ada: Çöl Yarımadası (madde 936/937), bataklik_ada: Sisli Bataklık, kis_ada: Ayaz Zirvesi; scripts/<id>_meta.gd PLAY_CELLS
 PREVIEW_FOCUS = {} ## kimlik -> (x, y) oyun alanında hücre; yoksa oyun alanının ortası
 
 

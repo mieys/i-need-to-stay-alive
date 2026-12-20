@@ -29,7 +29,7 @@ func _place_on_ground() -> void:
 func _on_expire() -> void:
 	if not is_instance_valid(self) or get_meta("network_spawned", false):
 		return
-	if NetworkManager.is_multiplayer_active:
+	if NetworkManager.net_active(self):
 		if not NetworkManager.is_host:
 			return
 		var drop_id: int = int(get_meta("drop_network_id", 0))
@@ -49,7 +49,7 @@ func _on_body_entered(body: Node) -> void:
 	if not (body.is_in_group("player") or body.is_in_group("remote_players")):
 		return
 
-	if NetworkManager.is_multiplayer_active and get_meta("network_spawned", false):
+	if NetworkManager.net_active(self) and get_meta("network_spawned", false):
 		var drop_id: int = int(get_meta("drop_network_id", 0))
 		if drop_id > 0:
 			NetworkManager.request_drop_pickup.rpc_id(NetworkManager._host_peer_id(), drop_id, "magnet")
@@ -61,7 +61,7 @@ func _on_body_entered(body: Node) -> void:
 		return
 	set_meta("claimed", true)
 	var target_peer_id: int = -1
-	if NetworkManager.is_multiplayer_active:
+	if NetworkManager.net_active(self):
 		if body.is_in_group("player"):
 			target_peer_id = multiplayer.get_unique_id() if multiplayer.has_multiplayer_peer() else 0
 		elif "peer_id" in body:
@@ -73,7 +73,7 @@ func _on_body_entered(body: Node) -> void:
 	get_tree().current_scene.add_child(ft)
 	ft.global_position = body.global_position + Vector2(14, -34)
 	ft.setup("MIKNATIS!", Color(0.85, 0.35, 0.95))
-	if NetworkManager.is_multiplayer_active:
+	if NetworkManager.net_active(self):
 		NetworkManager.sync_magnet_pickup.rpc(target_peer_id)
 		var drop_id: int = int(get_meta("drop_network_id", 0))
 		if drop_id > 0:

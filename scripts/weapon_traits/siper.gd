@@ -29,7 +29,7 @@ func guard_reduction() -> float:
 
 
 func bash_damage_mult(wall: bool) -> float:
-	var m: float = WALL_DAMAGE_MULT if wall else 1.0
+	var m: float = (WALL_DAMAGE_MULT if wall else 1.0) * (1.0 + f("siper_ap"))
 	if f("siper_heavy") > 0.0 and _shield_ratio() > HEAVY_AT:
 		m *= 1.0 + f("siper_heavy")
 	return m

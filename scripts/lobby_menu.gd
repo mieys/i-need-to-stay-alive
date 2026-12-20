@@ -372,7 +372,7 @@ func _on_close_room_pressed() -> void:
 	else:
 		NetworkManager.disconnect_from_room(false)
 	NetworkManager.last_status_message = ""
-	get_tree().change_scene_to_file("res://scenes/room_browser.tscn")
+	GameManager.change_scene_file("res://scenes/room_browser.tscn")
 
 
 func _on_back_pressed() -> void:
@@ -381,7 +381,7 @@ func _on_back_pressed() -> void:
 
 func _on_phase_changed(phase: String) -> void:
 	if phase == NetworkManager.PHASE_ROOM and is_inside_tree():
-		get_tree().change_scene_to_file.call_deferred("res://scenes/room_lobby.tscn")
+		GameManager.change_scene_file.call_deferred("res://scenes/room_lobby.tscn")
 
 
 func _on_status_changed(status_text: String) -> void:

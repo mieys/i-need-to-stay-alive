@@ -7,6 +7,7 @@ const DK := preload("res://scripts/menu_dark_kit.gd")
 const UiAnim := preload("res://scripts/ui_anim.gd")
 const SettingsScreenScript := preload("res://scripts/settings_screen.gd")
 const TierDisplayScript := preload("res://scripts/tier_display.gd")
+const MapProfilesScript := preload("res://scripts/map_profiles.gd")
 const LobbyUI := preload("res://scripts/menu_lobby_ui.gd")
 const MobileUIScript := preload("res://scripts/mobile_ui.gd")
 const PK := preload("res://scripts/phone_menu_kit.gd")
@@ -104,7 +105,7 @@ func _ready() -> void:
 	add_to_group(&"gamepad_modal")
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	layer = 91
-	var mp: bool = NetworkManager.is_multiplayer_active
+	var mp: bool = NetworkManager.net_active(self)
 	_root = Control.new()
 	_root.name = "Root"
 	_root.set_anchors_preset(Control.PRESET_FULL_RECT)
@@ -287,7 +288,8 @@ func _ph_run_panel() -> PanelContainer:
 	v.add_child(PK.lbl("KOŞU", PK.FS_BODY, DK.C_DIM))
 	var t: int = int(GameManager.run_elapsed())
 	var rows: Array = [["Süre", "%d:%02d" % [t / 60, t % 60]],
-			["Kademe", TierDisplayScript.to_roman(maxi(GameManager.run_max_tier, 1))],
+			["Kademe", str(GameManager.castle_wave)] if MapProfilesScript.castle_mode() else ["Kademe", TierDisplayScript.to_roman(maxi(GameManager.run_max_tier, 1))],
+			["Zorluk", preload("res://scripts/difficulty.gd").title(GameManager.difficulty)],
 			["Seviye", str(GameManager.team_level)], ["Öldürme", _thousands(GameManager.run_kills)],
 			["Altın", _thousands(int(GameManager.gold))]]
 	for r: Array in rows:
@@ -338,13 +340,13 @@ func _set_item_texts(b: Button, title: String, sub: String) -> void:
 
 
 func _restart_sub() -> String:
-	return "Herkesin onayıyla baştan" if NetworkManager.is_multiplayer_active else "Aynı karakterle baştan"
+	return "Herkesin onayıyla baştan" if NetworkManager.net_active(self) else "Aynı karakterle baştan"
 
 
 func _surrender_texts() -> Array:
 	if _surrender_confirm:
 		return ["EMİN MİSİN?", "Tekrar bas: koşu burada biter", true]
-	if not NetworkManager.is_multiplayer_active:
+	if not NetworkManager.net_active(self):
 		return ["TESLİM OL", "Koşu burada biter", true]
 	if NetworkManager.surrender_vote_active:
 		if NetworkManager.my_surrender_vote() < 0:
@@ -375,14 +377,14 @@ func _refresh_surrender_item() -> void:
 func _on_surrender() -> void:
 	if GameManager.is_game_over or _surrender_btn.disabled:
 		return
-	var solo: bool = not NetworkManager.is_multiplayer_active or NetworkManager.lobby_players.size() <= 1
+	var solo: bool = not NetworkManager.net_active(self) or NetworkManager.lobby_players.size() <= 1
 	if solo and not _surrender_confirm:
 		_surrender_confirm = true
 		_refresh_surrender_item()
 		return
 	_surrender_confirm = false
 	NetworkManager.request_surrender_vote()
-	if is_instance_valid(self) and not is_queued_for_deletion() and NetworkManager.is_multiplayer_active and not GameManager.is_game_over:
+	if is_instance_valid(self) and not is_queued_for_deletion() and NetworkManager.net_active(self) and not GameManager.is_game_over:
 		_on_resume()
 
 
@@ -390,7 +392,7 @@ func _run_line() -> HBoxContainer:
 	var h := DK.h(14)
 	h.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	var t: int = int(GameManager.run_elapsed())
-	var parts: Array[String] = ["KADEME " + TierDisplayScript.to_roman(maxi(GameManager.run_max_tier, 1)),
+	var parts: Array[String] = [Loc.t("KADEME %d") % GameManager.castle_wave if MapProfilesScript.castle_mode() else "KADEME " + TierDisplayScript.to_roman(maxi(GameManager.run_max_tier, 1)),
 			"%d:%02d" % [t / 60, t % 60], Loc.t("SEVİYE %d") % GameManager.team_level]
 	for i in parts.size():
 		if i > 0:
@@ -401,7 +403,7 @@ func _run_line() -> HBoxContainer:
 
 func _unlock_local_input() -> void:
 	get_tree().paused = false
-	if NetworkManager.is_multiplayer_active:
+	if NetworkManager.net_active(self):
 		var local_player: Node = get_tree().get_first_node_in_group("player")
 		if local_player and local_player.has_method("set_menu_input_locked"):
 			local_player.call("set_menu_input_locked", false)
@@ -419,7 +421,7 @@ func _process(delta: float) -> void:
 		_refresh_surrender_item()
 	if not get_tree().paused:
 		return
-	if NetworkManager.is_multiplayer_active and NetworkManager.restart_vote_pending:
+	if NetworkManager.net_active(self) and NetworkManager.restart_vote_pending:
 		return
 	if is_instance_valid(_settings) or GameManager.was_ui_cancel_consumed():
 		return
@@ -452,7 +454,7 @@ func _input(event: InputEvent) -> void:
 
 
 func _on_restart() -> void:
-	if NetworkManager.is_multiplayer_active:
+	if NetworkManager.net_active(self):
 		if not NetworkManager.is_host or NetworkManager.restart_vote_pending:
 			return
 		NetworkManager.request_restart_vote()
@@ -468,13 +470,17 @@ func _on_restart() -> void:
 
 
 func _on_menu() -> void:
+	var scene: Node = get_tree().current_scene
+	if scene != null and scene.has_method("mark_leaving_to_menu"):
+		scene.call("mark_leaving_to_menu")
 	_unlock_local_input()
 	await NetworkManager.flush_balance_before_leave()
-	if NetworkManager.is_multiplayer_active:
+	if NetworkManager.net_active(self):
 		if NetworkManager.is_host:
 			NetworkManager.close_room()
 		else:
 			NetworkManager.disconnect_from_room(false)
+	get_tree().paused = false
 	get_tree().change_scene_to_file("res://scenes/main_menu.tscn")
 
 

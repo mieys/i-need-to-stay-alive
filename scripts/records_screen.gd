@@ -11,6 +11,8 @@ const UiAnim := preload("res://scripts/ui_anim.gd")
 const LobbyUI := preload("res://scripts/menu_lobby_ui.gd")
 const RunRecordsScript: GDScript = preload("res://scripts/run_records.gd")
 const AchievementsScript: GDScript = preload("res://scripts/achievements.gd")
+const ContractsScript: GDScript = preload("res://scripts/contracts.gd")
+const MapProfilesScript: GDScript = preload("res://scripts/map_profiles.gd")
 const TierDisplayScript: GDScript = preload("res://scripts/tier_display.gd")
 const SkullIcon := preload("res://scripts/skull_icon.gd")
 const MobileUIScript := preload("res://scripts/mobile_ui.gd")
@@ -24,7 +26,7 @@ const ROW_H := 64.0
 const ROW_H_SUB := 72.0
 const MAX_VICTORY_FACES := 6
 
-enum Cat { REKOR, BASARIM }
+enum Cat { REKOR, BASARIM, KONTRAT }
 
 const G_BACK := ["...#...", "..#....", "#######", "..#....", "...#..."]
 const G_FOLDER := ["###......", "#########", "#.......#", "#.......#", "#.......#", "#########"]
@@ -129,7 +131,7 @@ class Medal extends Control:
 			var g: Color = DARK_RIM.lightened(0.14)
 			cols = {"#": g, "h": g, "k": DARK_FILL.darkened(0.35)}
 		if rows == P_SKULL or rows == P_HORNS:
-			SkullIcon.draw_fit(self, c, 2.0 * (rad - 9.0), 2, rows == P_HORNS, Color(0.33, 0.31, 0.36) if locked else Color.WHITE)
+			SkullIcon.draw_fit(self, c, 2.0 * (rad - 9.0), 2, rows == P_HORNS, Color(0.33, 0.31, 0.36) if locked else Color.WHITE, true)
 		else:
 			var px: float = pat_px if pat_px > 0.0 else CELL
 			var gw: float = str(rows[0]).length() * px
@@ -174,6 +176,7 @@ var band_alpha: float = 0.74
 
 var _data: Dictionary = {}
 var _cat: int = Cat.REKOR
+var _contracts: Dictionary = {}
 var _cat_btns: Array[Button] = []
 var _scroll: ScrollContainer = null
 var _col: VBoxContainer = null
@@ -213,6 +216,7 @@ func _ready() -> void:
 	var specs: Array = [
 		["EN İYİLER", "Tek koşu rekorları ve toplamlar", FM.tex_icon(load("res://assets/items/kralin_kadehi.png"))],
 		["BAŞARIMLAR", Loc.t("%d / %d açıldı") % [unlocked, AchievementsScript.DEFS.size()], FM.tex_icon(load("res://assets/items/lutuf_madalyonu.png"))],
+		["KONTRATLAR", _contract_sub(), FM.tex_icon(load("res://assets/items/kralin_kadehi.png"))],
 	]
 	for i in specs.size():
 		var sp: Array = specs[i]
@@ -391,6 +395,8 @@ func _set_category(c: int, with_sound: bool) -> void:
 			_build_records()
 		Cat.BASARIM:
 			_build_achievements()
+		Cat.KONTRAT:
+			_build_contracts()
 	_update_focus()
 	_scroll.scroll_vertical = 0
 	_update_fade.call_deferred()
@@ -488,7 +494,7 @@ func _progress(d: Dictionary, bar_w: float) -> HBoxContainer:
 
 func _rec_icon(pat: Array, gl: Dictionary) -> Control:
 	if pat == P_SKULL:
-		var ic: Control = DK.icon(SkullIcon.tex(), 30.0)
+		var ic: Control = DK.icon(SkullIcon.tex(false, false, true), 30.0)
 		ic.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 		return ic
 	return Pic.new(pat, gl, 3)
@@ -578,6 +584,70 @@ func _build_achievements() -> void:
 			right.add_child(DK.glyph(G_CHECK, FM.C_GOLD, 3))
 			right.add_child(DK.lbl(_date(int(unlocked[d["id"]])), DK.FS_LABEL, FM.C_SUB))
 			_add_row(str(d["id"]), _medal(d), str(d["name"]), str(d["desc"]), right)
+
+
+func _contract_data() -> Dictionary:
+	if _contracts.is_empty():
+		_contracts = ContractsScript.load_all()
+	return _contracts
+
+
+func _open_contracts() -> Array:
+	var open_maps: Array = MapProfilesScript.open_ids()
+	var out: Array = []
+	for d: Dictionary in ContractsScript.DEFS:
+		if ContractsScript.is_visible(d, open_maps):
+			out.append(d)
+	return out
+
+
+func _contract_sub() -> String:
+	var cd: Dictionary = _contract_data()
+	var shown: Array = _open_contracts()
+	var done: int = 0
+	for d: Dictionary in shown:
+		if ContractsScript.is_done(cd, str(d["id"])):
+			done += 1
+	return Loc.t("%d / %d tamamlandı") % [done, shown.size()]
+
+
+func _contract_right(cd: Dictionary, d: Dictionary) -> HBoxContainer:
+	var h := DK.h(12)
+	if ContractsScript.is_done(cd, str(d["id"])):
+		h.add_child(DK.glyph(G_CHECK, FM.C_GOLD, 3))
+		h.add_child(DK.lbl(_date(int(cd["done"][str(d["id"])])), DK.FS_LABEL, FM.C_SUB))
+		return h
+	h.add_child(Bar.new(ContractsScript.frac(cd, d), 200))
+	var cl := DK.lbl(ContractsScript.count_text(cd, d), DK.FS_LABEL, FM.C_TAG, HORIZONTAL_ALIGNMENT_RIGHT)
+	cl.custom_minimum_size.x = 130
+	h.add_child(cl)
+	h.add_child(DK.lbl("+%d" % int(d["shards"]), DK.FS_LABEL, FM.C_GOLD, HORIZONTAL_ALIGNMENT_RIGHT))
+	return h
+
+
+func _build_contracts() -> void:
+	_contracts = ContractsScript.load_all()
+	var cd: Dictionary = _contracts
+	var gl := {"#": FM.C_TAG, "h": FM.C_TAG}
+	var active: Array = []
+	var done: Array = []
+	for d: Dictionary in _open_contracts():
+		if ContractsScript.is_done(cd, str(d["id"])):
+			done.append(d)
+		else:
+			active.append(d)
+	if active.is_empty() and done.is_empty():
+		_section("KONTRATLAR")
+		_add_row("none", Pic.new(P_FLAG, gl, 3), "Henüz kontrat yok", "Haritalar açıldıkça kontratlar da açılır", null)
+		return
+	if not active.is_empty():
+		_section("AKTİF", "%d" % active.size())
+		for d: Dictionary in active:
+			_add_row(str(d["id"]), Pic.new(P_FLAG, gl, 3), ContractsScript.title_of(d), ContractsScript.desc_of(d), _contract_right(cd, d))
+	if not done.is_empty():
+		_section("TAMAMLANAN", "%d" % done.size())
+		for d: Dictionary in done:
+			_add_row(str(d["id"]), Pic.new(P_FLAG, gl, 3), ContractsScript.title_of(d), ContractsScript.desc_of(d), _contract_right(cd, d))
 
 
 func _update_focus() -> void:

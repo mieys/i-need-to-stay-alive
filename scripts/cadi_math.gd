@@ -96,6 +96,9 @@ const R_RANGE := 260.0
 const R_FALLBACK_DISTANCE := 110.0
 const R_FLIGHT_TIME := 0.45
 const R_ARC_HEIGHT := 40.0
+const LEAD_NET_LAG := 0.1
+const LEAD_MIN_SPEED := 15.0
+const LEAD_ZONE_AHEAD := 0.5
 const POTION_MAD := 0
 const POTION_ICE := 1
 const POTION_BOOM := 2
@@ -106,11 +109,11 @@ const POTION_COUNT := 6
 const POTION_NAMES := ["Delilik İksiri", "Don İksiri", "Patlama İksiri", "Şifa İksiri", "Korku İksiri", "Kalkan İksiri"]
 const POTION_DESCS := [
 	"Değen yaratıklar 4 saniye delirir ve en yakınındaki yaratığa saldırır (boss ve elitler etkilenmez).",
-	"Değen yaratıkları 2 saniye dondurur ve saldırı gücünün %100'ü kadar hasar verir.",
-	"Patlayarak yok olur ve çevresine saldırı gücünün %200'ü kadar hasar verir.",
-	"Üstünde duran müttefikler her saniye saldırı gücünün %20'si kadar can yeniler.",
-	"Değen yaratıkları 2 saniye korkutur ve saldırı gücünün %100'ü kadar hasar verir.",
-	"Üstünde duran müttefikler her saniye saldırı gücünün %25'i kadar mana kalkanı yeniler.",
+	"Değen yaratıkları 2 saniye dondurur ve gücünün %100'ü kadar hasar verir.",
+	"Patlayarak yok olur ve çevresine gücünün %200'ü kadar hasar verir.",
+	"Üstünde duran müttefikler her saniye gücünün %20'si kadar can yeniler.",
+	"Değen yaratıkları 2 saniye korkutur ve gücünün %100'ü kadar hasar verir.",
+	"Üstünde duran müttefikler her saniye gücünün %25'i kadar mana kalkanı yeniler.",
 ]
 const ZONE_DURATION := 6.0
 const ZONE_RX := 58.0 * WORLD_TEXEL
@@ -421,6 +424,15 @@ static func spawn_poof(root: Node, world_pos: Vector2) -> void:
 
 static func zone_radius(size_mult: float) -> Vector2:
 	return Vector2(ZONE_RX, ZONE_RY) * size_mult
+
+
+static func lead_support_target(pos: Vector2, vel: Vector2, flight_time: float, size_mult: float) -> Vector2:
+	if vel.length() < LEAD_MIN_SPEED:
+		return pos
+	var dir: Vector2 = vel.normalized()
+	var r: Vector2 = zone_radius(size_mult)
+	var reach: float = 1.0 / Vector2(dir.x / r.x, dir.y / r.y).length()
+	return pos + vel * flight_time + dir * reach * LEAD_ZONE_AHEAD
 
 
 static func spawn_bottle(root: Node, potion: int, from: Vector2, to: Vector2, on_land: Callable, zone_opts: Dictionary = {}) -> Node2D:

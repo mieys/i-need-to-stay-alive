@@ -1,0 +1,832 @@
+﻿cikis 0
+  WARNING: Camera2D overridden to physics process mode due to use of physics interpolation.
+  GOSTERI hazir_ms=2311
+  GOSTERI weapon:1:dagger en_uzun_ms=9.2 kukla_en_dusuk_can={ &"@CharacterBody2D@542": 0.7254408, &"@CharacterBody2D@545": 0.8576, &"@CharacterBody2D@548": 0.8576 } durumlar=["ready/ready/ready@0.0"] pos=(288.273, 218.0) -> -
+  GOSTERI weapon:1:fire_staff en_uzun_ms=9.3 kukla_en_dusuk_can={ &"@CharacterBody2D@570": 0.7992, &"@CharacterBody2D@573": 1.0, &"@CharacterBody2D@576": 0.7992 } durumlar=["ready/ready/ready@0.0"] pos=(288.273, 218.0) -> -
+  GOSTERI weapon:1:lightning_staff en_uzun_ms=8.9 kukla_en_dusuk_can={ &"@CharacterBody2D@608": 0.78748, &"@CharacterBody2D@611": 0.89374, &"@CharacterBody2D@614": 0.89374 } durumlar=["ready/ready/ready@0.0"] pos=(288.273, 218.0) -> -
+  GOSTERI weapon:1:tabanca en_uzun_ms=9.4 kukla_en_dusuk_can={ &"@CharacterBody2D@679": 0.77, &"@CharacterBody2D@682": 1.0, &"@CharacterBody2D@685": 1.0 } durumlar=["ready/ready/ready@0.0"] pos=(288.273, 218.0) -> -
+  GOSTERI weapon:1:tuftuf en_uzun_ms=11.2 kukla_en_dusuk_can={ &"@CharacterBody2D@732": 0.704, &"@CharacterBody2D@735": 1.0, &"@CharacterBody2D@738": 1.0 } durumlar=["ready/ready/ready@0.0"] pos=(288.273, 218.0) -> -
+  GOSTERI weapon:1:tufek en_uzun_ms=9.2 kukla_en_dusuk_can={ &"@CharacterBody2D@782": 0.744, &"@CharacterBody2D@785": 1.0, &"@CharacterBody2D@788": 1.0 } durumlar=["ready/ready/ready@0.0"] pos=(288.273, 218.0) -> -
+  GOSTERI weapon:1:arcane en_uzun_ms=11.5 kukla_en_dusuk_can={ &"@CharacterBody2D@828": 0.725, &"@CharacterBody2D@831": 0.95, &"@CharacterBody2D@834": 0.95 } durumlar=["ready/ready/ready@0.0"] pos=(288.273, 218.0) -> -
+  GOSTERI weapon:1:yay en_uzun_ms=23.5 kukla_en_dusuk_can={ &"@CharacterBody2D@856": 0.796, &"@CharacterBody2D@859": 1.0, &"@CharacterBody2D@862": 1.0 } durumlar=["ready/ready/ready@0.0"] pos=(288.273, 218.0) -> -
+  GOSTERI weapon:1:crossbow en_uzun_ms=9.4 kukla_en_dusuk_can={ &"@CharacterBody2D@887": 0.7816, &"@CharacterBody2D@890": 0.94, &"@CharacterBody2D@893": 0.94 } durumlar=["ready/ready/ready@0.0"] pos=(288.273, 218.0) -> -
+  GOSTERI weapon:1:boomerang en_uzun_ms=9.4 kukla_en_dusuk_can={ &"@CharacterBody2D@913": 0.757, &"@CharacterBody2D@916": 0.9028, &"@CharacterBody2D@919": 1.0 } durumlar=["ready/ready/ready@0.0"] pos=(288.273, 218.0) -> -
+  GOSTERI weapon:1:buz_asasi en_uzun_ms=11.7 kukla_en_dusuk_can={ &"@CharacterBody2D@955": 0.868, &"@CharacterBody2D@958": 1.0, &"@CharacterBody2D@961": 1.0 } durumlar=["ready/ready/ready@0.0"] pos=(288.273, 218.0) -> -
+  GOSTERI weapon:1:fisek en_uzun_ms=9.3 kukla_en_dusuk_can={ &"@CharacterBody2D@992": 0.91684, &"@CharacterBody2D@995": 0.89684, &"@CharacterBody2D@998": 0.89684 } durumlar=["ready/ready/ready@0.0"] pos=(288.273, 218.0) -> -
+  GOSTERI weapon:1:pence en_uzun_ms=9.2 kukla_en_dusuk_can={ &"@CharacterBody2D@1025": 0.6996, &"@CharacterBody2D@1028": 0.8777582, &"@CharacterBody2D@1031": 0.8777582 } durumlar=["ready/ready/ready@0.0"] pos=(288.273, 218.0) -> -
+  GOSTERI weapon:1:topuz en_uzun_ms=8.9 kukla_en_dusuk_can={ &"@CharacterBody2D@1051": 0.74832, &"@CharacterBody2D@1054": 0.885912, &"@CharacterBody2D@1057": 0.885912 } durumlar=["ready/ready/ready@0.0"] pos=(288.273, 218.0) -> -
+  GOSTERI weapon:1:uzunkilic en_uzun_ms=9.4 kukla_en_dusuk_can={ &"@CharacterBody2D@1072": 0.748, &"@CharacterBody2D@1075": 0.8656, &"@CharacterBody2D@1078": 0.8356 } durumlar=["ready/ready/ready@0.0"] pos=(288.273, 218.0) -> -
+  GOSTERI weapon:1:gokkusagi en_uzun_ms=9.1 kukla_en_dusuk_can={ &"@CharacterBody2D@1098": 0.664, &"@CharacterBody2D@1101": 0.832, &"@CharacterBody2D@1104": 0.832 } durumlar=["ready/ready/ready@0.0"] pos=(288.273, 218.0) -> -
+  GOSTERI weapon:1:mizrak en_uzun_ms=9.2 kukla_en_dusuk_can={ &"@CharacterBody2D@1148": 0.856, &"@CharacterBody2D@1151": 1.0, &"@CharacterBody2D@1154": 1.0 } durumlar=["ready/ready/ready@0.0"] pos=(288.273, 218.0) -> -
+  GOSTERI weapon:1:kalkan en_uzun_ms=9.0 kukla_en_dusuk_can={ &"@CharacterBody2D@1173": 0.76, &"@CharacterBody2D@1176": 1.0, &"@CharacterBody2D@1179": 1.0 } durumlar=["ready/ready/ready@0.0"] pos=(288.273, 218.0) -> -
+  SCRIPT ERROR: Invalid assignment of property or key 'visible' with value of type 'bool' on a base object of type 'previously freed'.
+  SCRIPT ERROR: Invalid assignment of property or key 'visible' with value of type 'bool' on a base object of type 'previously freed'.
+  SCRIPT ERROR: Invalid assignment of property or key 'visible' with value of type 'bool' on a base object of type 'previously freed'.
+  SCRIPT ERROR: Invalid assignment of property or key 'visible' with value of type 'bool' on a base object of type 'previously freed'.
+  SCRIPT ERROR: Invalid assignment of property or key 'visible' with value of type 'bool' on a base object of type 'previously freed'.
+  SCRIPT ERROR: Invalid assignment of property or key 'visible' with value of type 'bool' on a base object of type 'previously freed'.
+  SCRIPT ERROR: Invalid assignment of property or key 'visible' with value of type 'bool' on a base object of type 'previously freed'.
+  SCRIPT ERROR: Invalid assignment of property or key 'visible' with value of type 'bool' on a base object of type 'previously freed'.
+  SCRIPT ERROR: Invalid assignment of property or key 'visible' with value of type 'bool' on a base object of type 'previously freed'.
+  SCRIPT ERROR: Invalid assignment of property or key 'visible' with value of type 'bool' on a base object of type 'previously freed'.
+  SCRIPT ERROR: Invalid assignment of property or key 'visible' with value of type 'bool' on a base object of type 'previously freed'.
+  SCRIPT ERROR: Invalid assignment of property or key 'visible' with value of type 'bool' on a base object of type 'previously freed'.
+  SCRIPT ERROR: Invalid assignment of property or key 'visible' with value of type 'bool' on a base object of type 'previously freed'.
+  SCRIPT ERROR: Invalid assignment of property or key 'visible' with value of type 'bool' on a base object of type 'previously freed'.
+  SCRIPT ERROR: Invalid assignment of property or key 'visible' with value of type 'bool' on a base object of type 'previously freed'.
+  SCRIPT ERROR: Invalid assignment of property or key 'visible' with value of type 'bool' on a base object of type 'previously freed'.
+  SCRIPT ERROR: Invalid assignment of property or key 'visible' with value of type 'bool' on a base object of type 'previously freed'.
+  SCRIPT ERROR: Invalid assignment of property or key 'visible' with value of type 'bool' on a base object of type 'previously freed'.
+  SCRIPT ERROR: Invalid assignment of property or key 'visible' with value of type 'bool' on a base object of type 'previously freed'.
+  SCRIPT ERROR: Invalid assignment of property or key 'visible' with value of type 'bool' on a base object of type 'previously freed'.
+  SCRIPT ERROR: Invalid assignment of property or key 'visible' with value of type 'bool' on a base object of type 'previously freed'.
+  SCRIPT ERROR: Invalid assignment of property or key 'visible' with value of type 'bool' on a base object of type 'previously freed'.
+  SCRIPT ERROR: Invalid assignment of property or key 'visible' with value of type 'bool' on a base object of type 'previously freed'.
+  SCRIPT ERROR: Invalid assignment of property or key 'visible' with value of type 'bool' on a base object of type 'previously freed'.
+  SCRIPT ERROR: Invalid assignment of property or key 'visible' with value of type 'bool' on a base object of type 'previously freed'.
+  SCRIPT ERROR: Invalid assignment of property or key 'visible' with value of type 'bool' on a base object of type 'previously freed'.
+  SCRIPT ERROR: Invalid assignment of property or key 'visible' with value of type 'bool' on a base object of type 'previously freed'.
+  SCRIPT ERROR: Invalid assignment of property or key 'visible' with value of type 'bool' on a base object of type 'previously freed'.
+  SCRIPT ERROR: Invalid assignment of property or key 'visible' with value of type 'bool' on a base object of type 'previously freed'.
+  SCRIPT ERROR: Invalid assignment of property or key 'visible' with value of type 'bool' on a base object of type 'previously freed'.
+  SCRIPT ERROR: Invalid assignment of property or key 'visible' with value of type 'bool' on a base object of type 'previously freed'.
+  SCRIPT ERROR: Invalid assignment of property or key 'visible' with value of type 'bool' on a base object of type 'previously freed'.
+  SCRIPT ERROR: Invalid assignment of property or key 'visible' with value of type 'bool' on a base object of type 'previously freed'.
+  SCRIPT ERROR: Invalid assignment of property or key 'visible' with value of type 'bool' on a base object of type 'previously freed'.
+  SCRIPT ERROR: Invalid assignment of property or key 'visible' with value of type 'bool' on a base object of type 'previously freed'.
+  SCRIPT ERROR: Invalid assignment of property or key 'visible' with value of type 'bool' on a base object of type 'previously freed'.
+  SCRIPT ERROR: Invalid assignment of property or key 'visible' with value of type 'bool' on a base object of type 'previously freed'.
+  SCRIPT ERROR: Invalid assignment of property or key 'visible' with value of type 'bool' on a base object of type 'previously freed'.
+  SCRIPT ERROR: Invalid assignment of property or key 'visible' with value of type 'bool' on a base object of type 'previously freed'.
+  SCRIPT ERROR: Invalid assignment of property or key 'visible' with value of type 'bool' on a base object of type 'previously freed'.
+  SCRIPT ERROR: Invalid assignment of property or key 'visible' with value of type 'bool' on a base object of type 'previously freed'.
+  SCRIPT ERROR: Invalid assignment of property or key 'visible' with value of type 'bool' on a base object of type 'previously freed'.
+  SCRIPT ERROR: Invalid assignment of property or key 'visible' with value of type 'bool' on a base object of type 'previously freed'.
+  SCRIPT ERROR: Invalid assignment of property or key 'visible' with value of type 'bool' on a base object of type 'previously freed'.
+  SCRIPT ERROR: Invalid assignment of property or key 'visible' with value of type 'bool' on a base object of type 'previously freed'.
+  SCRIPT ERROR: Invalid assignment of property or key 'visible' with value of type 'bool' on a base object of type 'previously freed'.
+  SCRIPT ERROR: Invalid assignment of property or key 'visible' with value of type 'bool' on a base object of type 'previously freed'.
+  SCRIPT ERROR: Invalid assignment of property or key 'visible' with value of type 'bool' on a base object of type 'previously freed'.
+  SCRIPT ERROR: Invalid assignment of property or key 'visible' with value of type 'bool' on a base object of type 'previously freed'.
+  SCRIPT ERROR: Invalid assignment of property or key 'visible' with value of type 'bool' on a base object of type 'previously freed'.
+  SCRIPT ERROR: Invalid assignment of property or key 'visible' with value of type 'bool' on a base object of type 'previously freed'.
+  SCRIPT ERROR: Invalid assignment of property or key 'visible' with value of type 'bool' on a base object of type 'previously freed'.
+  SCRIPT ERROR: Invalid assignment of property or key 'visible' with value of type 'bool' on a base object of type 'previously freed'.
+  SCRIPT ERROR: Invalid assignment of property or key 'visible' with value of type 'bool' on a base object of type 'previously freed'.
+  SCRIPT ERROR: Invalid assignment of property or key 'visible' with value of type 'bool' on a base object of type 'previously freed'.
+  SCRIPT ERROR: Invalid assignment of property or key 'visible' with value of type 'bool' on a base object of type 'previously freed'.
+  SCRIPT ERROR: Invalid assignment of property or key 'visible' with value of type 'bool' on a base object of type 'previously freed'.
+  SCRIPT ERROR: Invalid assignment of property or key 'visible' with value of type 'bool' on a base object of type 'previously freed'.
+  SCRIPT ERROR: Invalid assignment of property or key 'visible' with value of type 'bool' on a base object of type 'previously freed'.
+  SCRIPT ERROR: Invalid assignment of property or key 'visible' with value of type 'bool' on a base object of type 'previously freed'.
+  SCRIPT ERROR: Invalid assignment of property or key 'visible' with value of type 'bool' on a base object of type 'previously freed'.
+  SCRIPT ERROR: Invalid assignment of property or key 'visible' with value of type 'bool' on a base object of type 'previously freed'.
+  SCRIPT ERROR: Invalid assignment of property or key 'visible' with value of type 'bool' on a base object of type 'previously freed'.
+  SCRIPT ERROR: Invalid assignment of property or key 'visible' with value of type 'bool' on a base object of type 'previously freed'.
+  SCRIPT ERROR: Invalid assignment of property or key 'visible' with value of type 'bool' on a base object of type 'previously freed'.
+  SCRIPT ERROR: Invalid assignment of property or key 'visible' with value of type 'bool' on a base object of type 'previously freed'.
+  SCRIPT ERROR: Invalid assignment of property or key 'visible' with value of type 'bool' on a base object of type 'previously freed'.
+  SCRIPT ERROR: Invalid assignment of property or key 'visible' with value of type 'bool' on a base object of type 'previously freed'.
+  SCRIPT ERROR: Invalid assignment of property or key 'visible' with value of type 'bool' on a base object of type 'previously freed'.
+  SCRIPT ERROR: Invalid assignment of property or key 'visible' with value of type 'bool' on a base object of type 'previously freed'.
+  SCRIPT ERROR: Invalid assignment of property or key 'visible' with value of type 'bool' on a base object of type 'previously freed'.
+  SCRIPT ERROR: Invalid assignment of property or key 'visible' with value of type 'bool' on a base object of type 'previously freed'.
+  SCRIPT ERROR: Invalid assignment of property or key 'visible' with value of type 'bool' on a base object of type 'previously freed'.
+  SCRIPT ERROR: Invalid assignment of property or key 'visible' with value of type 'bool' on a base object of type 'previously freed'.
+  SCRIPT ERROR: Invalid assignment of property or key 'visible' with value of type 'bool' on a base object of type 'previously freed'.
+  SCRIPT ERROR: Invalid assignment of property or key 'visible' with value of type 'bool' on a base object of type 'previously freed'.
+  SCRIPT ERROR: Invalid assignment of property or key 'visible' with value of type 'bool' on a base object of type 'previously freed'.
+  SCRIPT ERROR: Invalid assignment of property or key 'visible' with value of type 'bool' on a base object of type 'previously freed'.
+  SCRIPT ERROR: Invalid assignment of property or key 'visible' with value of type 'bool' on a base object of type 'previously freed'.
+  SCRIPT ERROR: Invalid assignment of property or key 'visible' with value of type 'bool' on a base object of type 'previously freed'.
+  SCRIPT ERROR: Invalid assignment of property or key 'visible' with value of type 'bool' on a base object of type 'previously freed'.
+  SCRIPT ERROR: Invalid assignment of property or key 'visible' with value of type 'bool' on a base object of type 'previously freed'.
+  SCRIPT ERROR: Invalid assignment of property or key 'visible' with value of type 'bool' on a base object of type 'previously freed'.
+  SCRIPT ERROR: Invalid assignment of property or key 'visible' with value of type 'bool' on a base object of type 'previously freed'.
+  SCRIPT ERROR: Invalid assignment of property or key 'visible' with value of type 'bool' on a base object of type 'previously freed'.
+  SCRIPT ERROR: Invalid assignment of property or key 'visible' with value of type 'bool' on a base object of type 'previously freed'.
+  SCRIPT ERROR: Invalid assignment of property or key 'visible' with value of type 'bool' on a base object of type 'previously freed'.
+  SCRIPT ERROR: Invalid assignment of property or key 'visible' with value of type 'bool' on a base object of type 'previously freed'.
+  SCRIPT ERROR: Invalid assignment of property or key 'visible' with value of type 'bool' on a base object of type 'previously freed'.
+  SCRIPT ERROR: Invalid assignment of property or key 'visible' with value of type 'bool' on a base object of type 'previously freed'.
+  SCRIPT ERROR: Invalid assignment of property or key 'visible' with value of type 'bool' on a base object of type 'previously freed'.
+  SCRIPT ERROR: Invalid assignment of property or key 'visible' with value of type 'bool' on a base object of type 'previously freed'.
+  SCRIPT ERROR: Invalid assignment of property or key 'visible' with value of type 'bool' on a base object of type 'previously freed'.
+  SCRIPT ERROR: Invalid assignment of property or key 'visible' with value of type 'bool' on a base object of type 'previously freed'.
+  SCRIPT ERROR: Invalid assignment of property or key 'visible' with value of type 'bool' on a base object of type 'previously freed'.
+  SCRIPT ERROR: Invalid assignment of property or key 'visible' with value of type 'bool' on a base object of type 'previously freed'.
+  SCRIPT ERROR: Invalid assignment of property or key 'visible' with value of type 'bool' on a base object of type 'previously freed'.
+  SCRIPT ERROR: Invalid assignment of property or key 'visible' with value of type 'bool' on a base object of type 'previously freed'.
+  SCRIPT ERROR: Invalid assignment of property or key 'visible' with value of type 'bool' on a base object of type 'previously freed'.
+  SCRIPT ERROR: Invalid assignment of property or key 'visible' with value of type 'bool' on a base object of type 'previously freed'.
+  SCRIPT ERROR: Invalid assignment of property or key 'visible' with value of type 'bool' on a base object of type 'previously freed'.
+  SCRIPT ERROR: Invalid assignment of property or key 'visible' with value of type 'bool' on a base object of type 'previously freed'.
+  SCRIPT ERROR: Invalid assignment of property or key 'visible' with value of type 'bool' on a base object of type 'previously freed'.
+  SCRIPT ERROR: Invalid assignment of property or key 'visible' with value of type 'bool' on a base object of type 'previously freed'.
+  SCRIPT ERROR: Invalid assignment of property or key 'visible' with value of type 'bool' on a base object of type 'previously freed'.
+  SCRIPT ERROR: Invalid assignment of property or key 'visible' with value of type 'bool' on a base object of type 'previously freed'.
+  SCRIPT ERROR: Invalid assignment of property or key 'visible' with value of type 'bool' on a base object of type 'previously freed'.
+  SCRIPT ERROR: Invalid assignment of property or key 'visible' with value of type 'bool' on a base object of type 'previously freed'.
+  SCRIPT ERROR: Invalid assignment of property or key 'visible' with value of type 'bool' on a base object of type 'previously freed'.
+  SCRIPT ERROR: Invalid assignment of property or key 'visible' with value of type 'bool' on a base object of type 'previously freed'.
+  SCRIPT ERROR: Invalid assignment of property or key 'visible' with value of type 'bool' on a base object of type 'previously freed'.
+  SCRIPT ERROR: Invalid assignment of property or key 'visible' with value of type 'bool' on a base object of type 'previously freed'.
+  SCRIPT ERROR: Invalid assignment of property or key 'visible' with value of type 'bool' on a base object of type 'previously freed'.
+  SCRIPT ERROR: Invalid assignment of property or key 'visible' with value of type 'bool' on a base object of type 'previously freed'.
+  SCRIPT ERROR: Invalid assignment of property or key 'visible' with value of type 'bool' on a base object of type 'previously freed'.
+  SCRIPT ERROR: Invalid assignment of property or key 'visible' with value of type 'bool' on a base object of type 'previously freed'.
+  SCRIPT ERROR: Invalid assignment of property or key 'visible' with value of type 'bool' on a base object of type 'previously freed'.
+  SCRIPT ERROR: Invalid assignment of property or key 'visible' with value of type 'bool' on a base object of type 'previously freed'.
+  SCRIPT ERROR: Invalid assignment of property or key 'visible' with value of type 'bool' on a base object of type 'previously freed'.
+  SCRIPT ERROR: Invalid assignment of property or key 'visible' with value of type 'bool' on a base object of type 'previously freed'.
+  SCRIPT ERROR: Invalid assignment of property or key 'visible' with value of type 'bool' on a base object of type 'previously freed'.
+  SCRIPT ERROR: Invalid assignment of property or key 'visible' with value of type 'bool' on a base object of type 'previously freed'.
+  SCRIPT ERROR: Invalid assignment of property or key 'visible' with value of type 'bool' on a base object of type 'previously freed'.
+  SCRIPT ERROR: Invalid assignment of property or key 'visible' with value of type 'bool' on a base object of type 'previously freed'.
+  SCRIPT ERROR: Invalid assignment of property or key 'visible' with value of type 'bool' on a base object of type 'previously freed'.
+  SCRIPT ERROR: Invalid assignment of property or key 'visible' with value of type 'bool' on a base object of type 'previously freed'.
+  SCRIPT ERROR: Invalid assignment of property or key 'visible' with value of type 'bool' on a base object of type 'previously freed'.
+  SCRIPT ERROR: Invalid assignment of property or key 'visible' with value of type 'bool' on a base object of type 'previously freed'.
+  SCRIPT ERROR: Invalid assignment of property or key 'visible' with value of type 'bool' on a base object of type 'previously freed'.
+  SCRIPT ERROR: Invalid assignment of property or key 'visible' with value of type 'bool' on a base object of type 'previously freed'.
+  SCRIPT ERROR: Invalid assignment of property or key 'visible' with value of type 'bool' on a base object of type 'previously freed'.
+  SCRIPT ERROR: Invalid assignment of property or key 'visible' with value of type 'bool' on a base object of type 'previously freed'.
+  SCRIPT ERROR: Invalid assignment of property or key 'visible' with value of type 'bool' on a base object of type 'previously freed'.
+  SCRIPT ERROR: Invalid assignment of property or key 'visible' with value of type 'bool' on a base object of type 'previously freed'.
+  SCRIPT ERROR: Invalid assignment of property or key 'visible' with value of type 'bool' on a base object of type 'previously freed'.
+  SCRIPT ERROR: Invalid assignment of property or key 'visible' with value of type 'bool' on a base object of type 'previously freed'.
+  SCRIPT ERROR: Invalid assignment of property or key 'visible' with value of type 'bool' on a base object of type 'previously freed'.
+  SCRIPT ERROR: Invalid assignment of property or key 'visible' with value of type 'bool' on a base object of type 'previously freed'.
+  SCRIPT ERROR: Invalid assignment of property or key 'visible' with value of type 'bool' on a base object of type 'previously freed'.
+  SCRIPT ERROR: Invalid assignment of property or key 'visible' with value of type 'bool' on a base object of type 'previously freed'.
+  SCRIPT ERROR: Invalid assignment of property or key 'visible' with value of type 'bool' on a base object of type 'previously freed'.
+  SCRIPT ERROR: Invalid assignment of property or key 'visible' with value of type 'bool' on a base object of type 'previously freed'.
+  SCRIPT ERROR: Invalid assignment of property or key 'visible' with value of type 'bool' on a base object of type 'previously freed'.
+  SCRIPT ERROR: Invalid assignment of property or key 'visible' with value of type 'bool' on a base object of type 'previously freed'.
+  SCRIPT ERROR: Invalid assignment of property or key 'visible' with value of type 'bool' on a base object of type 'previously freed'.
+  SCRIPT ERROR: Invalid assignment of property or key 'visible' with value of type 'bool' on a base object of type 'previously freed'.
+  SCRIPT ERROR: Invalid assignment of property or key 'visible' with value of type 'bool' on a base object of type 'previously freed'.
+  SCRIPT ERROR: Invalid assignment of property or key 'visible' with value of type 'bool' on a base object of type 'previously freed'.
+  SCRIPT ERROR: Invalid assignment of property or key 'visible' with value of type 'bool' on a base object of type 'previously freed'.
+  SCRIPT ERROR: Invalid assignment of property or key 'visible' with value of type 'bool' on a base object of type 'previously freed'.
+  SCRIPT ERROR: Invalid assignment of property or key 'visible' with value of type 'bool' on a base object of type 'previously freed'.
+  SCRIPT ERROR: Invalid assignment of property or key 'visible' with value of type 'bool' on a base object of type 'previously freed'.
+  SCRIPT ERROR: Invalid assignment of property or key 'visible' with value of type 'bool' on a base object of type 'previously freed'.
+  SCRIPT ERROR: Invalid assignment of property or key 'visible' with value of type 'bool' on a base object of type 'previously freed'.
+  SCRIPT ERROR: Invalid assignment of property or key 'visible' with value of type 'bool' on a base object of type 'previously freed'.
+  SCRIPT ERROR: Invalid assignment of property or key 'visible' with value of type 'bool' on a base object of type 'previously freed'.
+  SCRIPT ERROR: Invalid assignment of property or key 'visible' with value of type 'bool' on a base object of type 'previously freed'.
+  SCRIPT ERROR: Invalid assignment of property or key 'visible' with value of type 'bool' on a base object of type 'previously freed'.
+  SCRIPT ERROR: Invalid assignment of property or key 'visible' with value of type 'bool' on a base object of type 'previously freed'.
+  SCRIPT ERROR: Invalid assignment of property or key 'visible' with value of type 'bool' on a base object of type 'previously freed'.
+  SCRIPT ERROR: Invalid assignment of property or key 'visible' with value of type 'bool' on a base object of type 'previously freed'.
+  SCRIPT ERROR: Invalid assignment of property or key 'visible' with value of type 'bool' on a base object of type 'previously freed'.
+  SCRIPT ERROR: Invalid assignment of property or key 'visible' with value of type 'bool' on a base object of type 'previously freed'.
+  SCRIPT ERROR: Invalid assignment of property or key 'visible' with value of type 'bool' on a base object of type 'previously freed'.
+  SCRIPT ERROR: Invalid assignment of property or key 'visible' with value of type 'bool' on a base object of type 'previously freed'.
+  SCRIPT ERROR: Invalid assignment of property or key 'visible' with value of type 'bool' on a base object of type 'previously freed'.
+  SCRIPT ERROR: Invalid assignment of property or key 'visible' with value of type 'bool' on a base object of type 'previously freed'.
+  SCRIPT ERROR: Invalid assignment of property or key 'visible' with value of type 'bool' on a base object of type 'previously freed'.
+  SCRIPT ERROR: Invalid assignment of property or key 'visible' with value of type 'bool' on a base object of type 'previously freed'.
+  SCRIPT ERROR: Invalid assignment of property or key 'visible' with value of type 'bool' on a base object of type 'previously freed'.
+  SCRIPT ERROR: Invalid assignment of property or key 'visible' with value of type 'bool' on a base object of type 'previously freed'.
+  SCRIPT ERROR: Invalid assignment of property or key 'visible' with value of type 'bool' on a base object of type 'previously freed'.
+  SCRIPT ERROR: Invalid assignment of property or key 'visible' with value of type 'bool' on a base object of type 'previously freed'.
+  SCRIPT ERROR: Invalid assignment of property or key 'visible' with value of type 'bool' on a base object of type 'previously freed'.
+  SCRIPT ERROR: Invalid assignment of property or key 'visible' with value of type 'bool' on a base object of type 'previously freed'.
+  SCRIPT ERROR: Invalid assignment of property or key 'visible' with value of type 'bool' on a base object of type 'previously freed'.
+  SCRIPT ERROR: Invalid assignment of property or key 'visible' with value of type 'bool' on a base object of type 'previously freed'.
+  SCRIPT ERROR: Invalid assignment of property or key 'visible' with value of type 'bool' on a base object of type 'previously freed'.
+  SCRIPT ERROR: Invalid assignment of property or key 'visible' with value of type 'bool' on a base object of type 'previously freed'.
+  SCRIPT ERROR: Invalid assignment of property or key 'visible' with value of type 'bool' on a base object of type 'previously freed'.
+  SCRIPT ERROR: Invalid assignment of property or key 'visible' with value of type 'bool' on a base object of type 'previously freed'.
+  SCRIPT ERROR: Invalid assignment of property or key 'visible' with value of type 'bool' on a base object of type 'previously freed'.
+  SCRIPT ERROR: Invalid assignment of property or key 'visible' with value of type 'bool' on a base object of type 'previously freed'.
+  SCRIPT ERROR: Invalid assignment of property or key 'visible' with value of type 'bool' on a base object of type 'previously freed'.
+  SCRIPT ERROR: Invalid assignment of property or key 'visible' with value of type 'bool' on a base object of type 'previously freed'.
+  SCRIPT ERROR: Invalid assignment of property or key 'visible' with value of type 'bool' on a base object of type 'previously freed'.
+  SCRIPT ERROR: Invalid assignment of property or key 'visible' with value of type 'bool' on a base object of type 'previously freed'.
+  SCRIPT ERROR: Invalid assignment of property or key 'visible' with value of type 'bool' on a base object of type 'previously freed'.
+  SCRIPT ERROR: Invalid assignment of property or key 'visible' with value of type 'bool' on a base object of type 'previously freed'.
+  SCRIPT ERROR: Invalid assignment of property or key 'visible' with value of type 'bool' on a base object of type 'previously freed'.
+  SCRIPT ERROR: Invalid assignment of property or key 'visible' with value of type 'bool' on a base object of type 'previously freed'.
+  SCRIPT ERROR: Invalid assignment of property or key 'visible' with value of type 'bool' on a base object of type 'previously freed'.
+  SCRIPT ERROR: Invalid assignment of property or key 'visible' with value of type 'bool' on a base object of type 'previously freed'.
+  SCRIPT ERROR: Invalid assignment of property or key 'visible' with value of type 'bool' on a base object of type 'previously freed'.
+  SCRIPT ERROR: Invalid assignment of property or key 'visible' with value of type 'bool' on a base object of type 'previously freed'.
+  SCRIPT ERROR: Invalid assignment of property or key 'visible' with value of type 'bool' on a base object of type 'previously freed'.
+  SCRIPT ERROR: Invalid assignment of property or key 'visible' with value of type 'bool' on a base object of type 'previously freed'.
+  SCRIPT ERROR: Invalid assignment of property or key 'visible' with value of type 'bool' on a base object of type 'previously freed'.
+  SCRIPT ERROR: Invalid assignment of property or key 'visible' with value of type 'bool' on a base object of type 'previously freed'.
+  SCRIPT ERROR: Invalid assignment of property or key 'visible' with value of type 'bool' on a base object of type 'previously freed'.
+  SCRIPT ERROR: Invalid assignment of property or key 'visible' with value of type 'bool' on a base object of type 'previously freed'.
+  SCRIPT ERROR: Invalid assignment of property or key 'visible' with value of type 'bool' on a base object of type 'previously freed'.
+  SCRIPT ERROR: Invalid assignment of property or key 'visible' with value of type 'bool' on a base object of type 'previously freed'.
+  SCRIPT ERROR: Invalid assignment of property or key 'visible' with value of type 'bool' on a base object of type 'previously freed'.
+  SCRIPT ERROR: Invalid assignment of property or key 'visible' with value of type 'bool' on a base object of type 'previously freed'.
+  SCRIPT ERROR: Invalid assignment of property or key 'visible' with value of type 'bool' on a base object of type 'previously freed'.
+  SCRIPT ERROR: Invalid assignment of property or key 'visible' with value of type 'bool' on a base object of type 'previously freed'.
+  SCRIPT ERROR: Invalid assignment of property or key 'visible' with value of type 'bool' on a base object of type 'previously freed'.
+  SCRIPT ERROR: Invalid assignment of property or key 'visible' with value of type 'bool' on a base object of type 'previously freed'.
+  SCRIPT ERROR: Invalid assignment of property or key 'visible' with value of type 'bool' on a base object of type 'previously freed'.
+  SCRIPT ERROR: Invalid assignment of property or key 'visible' with value of type 'bool' on a base object of type 'previously freed'.
+  SCRIPT ERROR: Invalid assignment of property or key 'visible' with value of type 'bool' on a base object of type 'previously freed'.
+  SCRIPT ERROR: Invalid assignment of property or key 'visible' with value of type 'bool' on a base object of type 'previously freed'.
+  SCRIPT ERROR: Invalid assignment of property or key 'visible' with value of type 'bool' on a base object of type 'previously freed'.
+  SCRIPT ERROR: Invalid assignment of property or key 'visible' with value of type 'bool' on a base object of type 'previously freed'.
+  SCRIPT ERROR: Invalid assignment of property or key 'visible' with value of type 'bool' on a base object of type 'previously freed'.
+  SCRIPT ERROR: Invalid assignment of property or key 'visible' with value of type 'bool' on a base object of type 'previously freed'.
+  SCRIPT ERROR: Invalid assignment of property or key 'visible' with value of type 'bool' on a base object of type 'previously freed'.
+  SCRIPT ERROR: Invalid assignment of property or key 'visible' with value of type 'bool' on a base object of type 'previously freed'.
+  SCRIPT ERROR: Invalid assignment of property or key 'visible' with value of type 'bool' on a base object of type 'previously freed'.
+  SCRIPT ERROR: Invalid assignment of property or key 'visible' with value of type 'bool' on a base object of type 'previously freed'.
+  SCRIPT ERROR: Invalid assignment of property or key 'visible' with value of type 'bool' on a base object of type 'previously freed'.
+  SCRIPT ERROR: Invalid assignment of property or key 'visible' with value of type 'bool' on a base object of type 'previously freed'.
+  SCRIPT ERROR: Invalid assignment of property or key 'visible' with value of type 'bool' on a base object of type 'previously freed'.
+  SCRIPT ERROR: Invalid assignment of property or key 'visible' with value of type 'bool' on a base object of type 'previously freed'.
+  SCRIPT ERROR: Invalid assignment of property or key 'visible' with value of type 'bool' on a base object of type 'previously freed'.
+  SCRIPT ERROR: Invalid assignment of property or key 'visible' with value of type 'bool' on a base object of type 'previously freed'.
+  SCRIPT ERROR: Invalid assignment of property or key 'visible' with value of type 'bool' on a base object of type 'previously freed'.
+  SCRIPT ERROR: Invalid assignment of property or key 'visible' with value of type 'bool' on a base object of type 'previously freed'.
+  SCRIPT ERROR: Invalid assignment of property or key 'visible' with value of type 'bool' on a base object of type 'previously freed'.
+  SCRIPT ERROR: Invalid assignment of property or key 'visible' with value of type 'bool' on a base object of type 'previously freed'.
+  SCRIPT ERROR: Invalid assignment of property or key 'visible' with value of type 'bool' on a base object of type 'previously freed'.
+  SCRIPT ERROR: Invalid assignment of property or key 'visible' with value of type 'bool' on a base object of type 'previously freed'.
+  SCRIPT ERROR: Invalid assignment of property or key 'visible' with value of type 'bool' on a base object of type 'previously freed'.
+  SCRIPT ERROR: Invalid assignment of property or key 'visible' with value of type 'bool' on a base object of type 'previously freed'.
+  SCRIPT ERROR: Invalid assignment of property or key 'visible' with value of type 'bool' on a base object of type 'previously freed'.
+  SCRIPT ERROR: Invalid assignment of property or key 'visible' with value of type 'bool' on a base object of type 'previously freed'.
+  SCRIPT ERROR: Invalid assignment of property or key 'visible' with value of type 'bool' on a base object of type 'previously freed'.
+  SCRIPT ERROR: Invalid assignment of property or key 'visible' with value of type 'bool' on a base object of type 'previously freed'.
+  SCRIPT ERROR: Invalid assignment of property or key 'visible' with value of type 'bool' on a base object of type 'previously freed'.
+  SCRIPT ERROR: Invalid assignment of property or key 'visible' with value of type 'bool' on a base object of type 'previously freed'.
+  SCRIPT ERROR: Invalid assignment of property or key 'visible' with value of type 'bool' on a base object of type 'previously freed'.
+  SCRIPT ERROR: Invalid assignment of property or key 'visible' with value of type 'bool' on a base object of type 'previously freed'.
+  SCRIPT ERROR: Invalid assignment of property or key 'visible' with value of type 'bool' on a base object of type 'previously freed'.
+  SCRIPT ERROR: Invalid assignment of property or key 'visible' with value of type 'bool' on a base object of type 'previously freed'.
+  SCRIPT ERROR: Invalid assignment of property or key 'visible' with value of type 'bool' on a base object of type 'previously freed'.
+  SCRIPT ERROR: Invalid assignment of property or key 'visible' with value of type 'bool' on a base object of type 'previously freed'.
+  SCRIPT ERROR: Invalid assignment of property or key 'visible' with value of type 'bool' on a base object of type 'previously freed'.
+  SCRIPT ERROR: Invalid assignment of property or key 'visible' with value of type 'bool' on a base object of type 'previously freed'.
+  SCRIPT ERROR: Invalid assignment of property or key 'visible' with value of type 'bool' on a base object of type 'previously freed'.
+  SCRIPT ERROR: Invalid assignment of property or key 'visible' with value of type 'bool' on a base object of type 'previously freed'.
+  SCRIPT ERROR: Invalid assignment of property or key 'visible' with value of type 'bool' on a base object of type 'previously freed'.
+  SCRIPT ERROR: Invalid assignment of property or key 'visible' with value of type 'bool' on a base object of type 'previously freed'.
+  SCRIPT ERROR: Invalid assignment of property or key 'visible' with value of type 'bool' on a base object of type 'previously freed'.
+  SCRIPT ERROR: Invalid assignment of property or key 'visible' with value of type 'bool' on a base object of type 'previously freed'.
+  SCRIPT ERROR: Invalid assignment of property or key 'visible' with value of type 'bool' on a base object of type 'previously freed'.
+  SCRIPT ERROR: Invalid assignment of property or key 'visible' with value of type 'bool' on a base object of type 'previously freed'.
+  SCRIPT ERROR: Invalid assignment of property or key 'visible' with value of type 'bool' on a base object of type 'previously freed'.
+  SCRIPT ERROR: Invalid assignment of property or key 'visible' with value of type 'bool' on a base object of type 'previously freed'.
+  SCRIPT ERROR: Invalid assignment of property or key 'visible' with value of type 'bool' on a base object of type 'previously freed'.
+  SCRIPT ERROR: Invalid assignment of property or key 'visible' with value of type 'bool' on a base object of type 'previously freed'.
+  SCRIPT ERROR: Invalid assignment of property or key 'visible' with value of type 'bool' on a base object of type 'previously freed'.
+  SCRIPT ERROR: Invalid assignment of property or key 'visible' with value of type 'bool' on a base object of type 'previously freed'.
+  SCRIPT ERROR: Invalid assignment of property or key 'visible' with value of type 'bool' on a base object of type 'previously freed'.
+  SCRIPT ERROR: Invalid assignment of property or key 'visible' with value of type 'bool' on a base object of type 'previously freed'.
+  SCRIPT ERROR: Invalid assignment of property or key 'visible' with value of type 'bool' on a base object of type 'previously freed'.
+  SCRIPT ERROR: Invalid assignment of property or key 'visible' with value of type 'bool' on a base object of type 'previously freed'.
+  SCRIPT ERROR: Invalid assignment of property or key 'visible' with value of type 'bool' on a base object of type 'previously freed'.
+  SCRIPT ERROR: Invalid assignment of property or key 'visible' with value of type 'bool' on a base object of type 'previously freed'.
+  SCRIPT ERROR: Invalid assignment of property or key 'visible' with value of type 'bool' on a base object of type 'previously freed'.
+  SCRIPT ERROR: Invalid assignment of property or key 'visible' with value of type 'bool' on a base object of type 'previously freed'.
+  SCRIPT ERROR: Invalid assignment of property or key 'visible' with value of type 'bool' on a base object of type 'previously freed'.
+  SCRIPT ERROR: Invalid assignment of property or key 'visible' with value of type 'bool' on a base object of type 'previously freed'.
+  SCRIPT ERROR: Invalid assignment of property or key 'visible' with value of type 'bool' on a base object of type 'previously freed'.
+  SCRIPT ERROR: Invalid assignment of property or key 'visible' with value of type 'bool' on a base object of type 'previously freed'.
+  SCRIPT ERROR: Invalid assignment of property or key 'visible' with value of type 'bool' on a base object of type 'previously freed'.
+  SCRIPT ERROR: Invalid assignment of property or key 'visible' with value of type 'bool' on a base object of type 'previously freed'.
+  SCRIPT ERROR: Invalid assignment of property or key 'visible' with value of type 'bool' on a base object of type 'previously freed'.
+  SCRIPT ERROR: Invalid assignment of property or key 'visible' with value of type 'bool' on a base object of type 'previously freed'.
+  SCRIPT ERROR: Invalid assignment of property or key 'visible' with value of type 'bool' on a base object of type 'previously freed'.
+  SCRIPT ERROR: Invalid assignment of property or key 'visible' with value of type 'bool' on a base object of type 'previously freed'.
+  SCRIPT ERROR: Invalid assignment of property or key 'visible' with value of type 'bool' on a base object of type 'previously freed'.
+  SCRIPT ERROR: Invalid assignment of property or key 'visible' with value of type 'bool' on a base object of type 'previously freed'.
+  SCRIPT ERROR: Invalid assignment of property or key 'visible' with value of type 'bool' on a base object of type 'previously freed'.
+  SCRIPT ERROR: Invalid assignment of property or key 'visible' with value of type 'bool' on a base object of type 'previously freed'.
+  SCRIPT ERROR: Invalid assignment of property or key 'visible' with value of type 'bool' on a base object of type 'previously freed'.
+  SCRIPT ERROR: Invalid assignment of property or key 'visible' with value of type 'bool' on a base object of type 'previously freed'.
+  SCRIPT ERROR: Invalid assignment of property or key 'visible' with value of type 'bool' on a base object of type 'previously freed'.
+  SCRIPT ERROR: Invalid assignment of property or key 'visible' with value of type 'bool' on a base object of type 'previously freed'.
+  SCRIPT ERROR: Invalid assignment of property or key 'visible' with value of type 'bool' on a base object of type 'previously freed'.
+  SCRIPT ERROR: Invalid assignment of property or key 'visible' with value of type 'bool' on a base object of type 'previously freed'.
+  SCRIPT ERROR: Invalid assignment of property or key 'visible' with value of type 'bool' on a base object of type 'previously freed'.
+  SCRIPT ERROR: Invalid assignment of property or key 'visible' with value of type 'bool' on a base object of type 'previously freed'.
+  SCRIPT ERROR: Invalid assignment of property or key 'visible' with value of type 'bool' on a base object of type 'previously freed'.
+  SCRIPT ERROR: Invalid assignment of property or key 'visible' with value of type 'bool' on a base object of type 'previously freed'.
+  SCRIPT ERROR: Invalid assignment of property or key 'visible' with value of type 'bool' on a base object of type 'previously freed'.
+  SCRIPT ERROR: Invalid assignment of property or key 'visible' with value of type 'bool' on a base object of type 'previously freed'.
+  SCRIPT ERROR: Invalid assignment of property or key 'visible' with value of type 'bool' on a base object of type 'previously freed'.
+  SCRIPT ERROR: Invalid assignment of property or key 'visible' with value of type 'bool' on a base object of type 'previously freed'.
+  SCRIPT ERROR: Invalid assignment of property or key 'visible' with value of type 'bool' on a base object of type 'previously freed'.
+  SCRIPT ERROR: Invalid assignment of property or key 'visible' with value of type 'bool' on a base object of type 'previously freed'.
+  SCRIPT ERROR: Invalid assignment of property or key 'visible' with value of type 'bool' on a base object of type 'previously freed'.
+  SCRIPT ERROR: Invalid assignment of property or key 'visible' with value of type 'bool' on a base object of type 'previously freed'.
+  SCRIPT ERROR: Invalid assignment of property or key 'visible' with value of type 'bool' on a base object of type 'previously freed'.
+  SCRIPT ERROR: Invalid assignment of property or key 'visible' with value of type 'bool' on a base object of type 'previously freed'.
+  SCRIPT ERROR: Invalid assignment of property or key 'visible' with value of type 'bool' on a base object of type 'previously freed'.
+  SCRIPT ERROR: Invalid assignment of property or key 'visible' with value of type 'bool' on a base object of type 'previously freed'.
+  SCRIPT ERROR: Invalid assignment of property or key 'visible' with value of type 'bool' on a base object of type 'previously freed'.
+  SCRIPT ERROR: Invalid assignment of property or key 'visible' with value of type 'bool' on a base object of type 'previously freed'.
+  SCRIPT ERROR: Invalid assignment of property or key 'visible' with value of type 'bool' on a base object of type 'previously freed'.
+  SCRIPT ERROR: Invalid assignment of property or key 'visible' with value of type 'bool' on a base object of type 'previously freed'.
+  SCRIPT ERROR: Invalid assignment of property or key 'visible' with value of type 'bool' on a base object of type 'previously freed'.
+  SCRIPT ERROR: Invalid assignment of property or key 'visible' with value of type 'bool' on a base object of type 'previously freed'.
+  SCRIPT ERROR: Invalid assignment of property or key 'visible' with value of type 'bool' on a base object of type 'previously freed'.
+  SCRIPT ERROR: Invalid assignment of property or key 'visible' with value of type 'bool' on a base object of type 'previously freed'.
+  SCRIPT ERROR: Invalid assignment of property or key 'visible' with value of type 'bool' on a base object of type 'previously freed'.
+  SCRIPT ERROR: Invalid assignment of property or key 'visible' with value of type 'bool' on a base object of type 'previously freed'.
+  SCRIPT ERROR: Invalid assignment of property or key 'visible' with value of type 'bool' on a base object of type 'previously freed'.
+  SCRIPT ERROR: Invalid assignment of property or key 'visible' with value of type 'bool' on a base object of type 'previously freed'.
+  SCRIPT ERROR: Invalid assignment of property or key 'visible' with value of type 'bool' on a base object of type 'previously freed'.
+  SCRIPT ERROR: Invalid assignment of property or key 'visible' with value of type 'bool' on a base object of type 'previously freed'.
+  SCRIPT ERROR: Invalid assignment of property or key 'visible' with value of type 'bool' on a base object of type 'previously freed'.
+  SCRIPT ERROR: Invalid assignment of property or key 'visible' with value of type 'bool' on a base object of type 'previously freed'.
+  SCRIPT ERROR: Invalid assignment of property or key 'visible' with value of type 'bool' on a base object of type 'previously freed'.
+  SCRIPT ERROR: Invalid assignment of property or key 'visible' with value of type 'bool' on a base object of type 'previously freed'.
+  SCRIPT ERROR: Invalid assignment of property or key 'visible' with value of type 'bool' on a base object of type 'previously freed'.
+  SCRIPT ERROR: Invalid assignment of property or key 'visible' with value of type 'bool' on a base object of type 'previously freed'.
+  SCRIPT ERROR: Invalid assignment of property or key 'visible' with value of type 'bool' on a base object of type 'previously freed'.
+  SCRIPT ERROR: Invalid assignment of property or key 'visible' with value of type 'bool' on a base object of type 'previously freed'.
+  SCRIPT ERROR: Invalid assignment of property or key 'visible' with value of type 'bool' on a base object of type 'previously freed'.
+  SCRIPT ERROR: Invalid assignment of property or key 'visible' with value of type 'bool' on a base object of type 'previously freed'.
+  SCRIPT ERROR: Invalid assignment of property or key 'visible' with value of type 'bool' on a base object of type 'previously freed'.
+  SCRIPT ERROR: Invalid assignment of property or key 'visible' with value of type 'bool' on a base object of type 'previously freed'.
+  SCRIPT ERROR: Invalid assignment of property or key 'visible' with value of type 'bool' on a base object of type 'previously freed'.
+  SCRIPT ERROR: Invalid assignment of property or key 'visible' with value of type 'bool' on a base object of type 'previously freed'.
+  SCRIPT ERROR: Invalid assignment of property or key 'visible' with value of type 'bool' on a base object of type 'previously freed'.
+  SCRIPT ERROR: Invalid assignment of property or key 'visible' with value of type 'bool' on a base object of type 'previously freed'.
+  SCRIPT ERROR: Invalid assignment of property or key 'visible' with value of type 'bool' on a base object of type 'previously freed'.
+  SCRIPT ERROR: Invalid assignment of property or key 'visible' with value of type 'bool' on a base object of type 'previously freed'.
+  SCRIPT ERROR: Invalid assignment of property or key 'visible' with value of type 'bool' on a base object of type 'previously freed'.
+  SCRIPT ERROR: Invalid assignment of property or key 'visible' with value of type 'bool' on a base object of type 'previously freed'.
+  SCRIPT ERROR: Invalid assignment of property or key 'visible' with value of type 'bool' on a base object of type 'previously freed'.
+  SCRIPT ERROR: Invalid assignment of property or key 'visible' with value of type 'bool' on a base object of type 'previously freed'.
+  SCRIPT ERROR: Invalid assignment of property or key 'visible' with value of type 'bool' on a base object of type 'previously freed'.
+  SCRIPT ERROR: Invalid assignment of property or key 'visible' with value of type 'bool' on a base object of type 'previously freed'.
+  SCRIPT ERROR: Invalid assignment of property or key 'visible' with value of type 'bool' on a base object of type 'previously freed'.
+  SCRIPT ERROR: Invalid assignment of property or key 'visible' with value of type 'bool' on a base object of type 'previously freed'.
+  SCRIPT ERROR: Invalid assignment of property or key 'visible' with value of type 'bool' on a base object of type 'previously freed'.
+  SCRIPT ERROR: Invalid assignment of property or key 'visible' with value of type 'bool' on a base object of type 'previously freed'.
+  SCRIPT ERROR: Invalid assignment of property or key 'visible' with value of type 'bool' on a base object of type 'previously freed'.
+  SCRIPT ERROR: Invalid assignment of property or key 'visible' with value of type 'bool' on a base object of type 'previously freed'.
+  SCRIPT ERROR: Invalid assignment of property or key 'visible' with value of type 'bool' on a base object of type 'previously freed'.
+  SCRIPT ERROR: Invalid assignment of property or key 'visible' with value of type 'bool' on a base object of type 'previously freed'.
+  SCRIPT ERROR: Invalid assignment of property or key 'visible' with value of type 'bool' on a base object of type 'previously freed'.
+  SCRIPT ERROR: Invalid assignment of property or key 'visible' with value of type 'bool' on a base object of type 'previously freed'.
+  SCRIPT ERROR: Invalid assignment of property or key 'visible' with value of type 'bool' on a base object of type 'previously freed'.
+  SCRIPT ERROR: Invalid assignment of property or key 'visible' with value of type 'bool' on a base object of type 'previously freed'.
+  SCRIPT ERROR: Invalid assignment of property or key 'visible' with value of type 'bool' on a base object of type 'previously freed'.
+  SCRIPT ERROR: Invalid assignment of property or key 'visible' with value of type 'bool' on a base object of type 'previously freed'.
+  SCRIPT ERROR: Invalid assignment of property or key 'visible' with value of type 'bool' on a base object of type 'previously freed'.
+  SCRIPT ERROR: Invalid assignment of property or key 'visible' with value of type 'bool' on a base object of type 'previously freed'.
+  SCRIPT ERROR: Invalid assignment of property or key 'visible' with value of type 'bool' on a base object of type 'previously freed'.
+  SCRIPT ERROR: Invalid assignment of property or key 'visible' with value of type 'bool' on a base object of type 'previously freed'.
+  SCRIPT ERROR: Invalid assignment of property or key 'visible' with value of type 'bool' on a base object of type 'previously freed'.
+  SCRIPT ERROR: Invalid assignment of property or key 'visible' with value of type 'bool' on a base object of type 'previously freed'.
+  SCRIPT ERROR: Invalid assignment of property or key 'visible' with value of type 'bool' on a base object of type 'previously freed'.
+  SCRIPT ERROR: Invalid assignment of property or key 'visible' with value of type 'bool' on a base object of type 'previously freed'.
+  SCRIPT ERROR: Invalid assignment of property or key 'visible' with value of type 'bool' on a base object of type 'previously freed'.
+  SCRIPT ERROR: Invalid assignment of property or key 'visible' with value of type 'bool' on a base object of type 'previously freed'.
+  SCRIPT ERROR: Invalid assignment of property or key 'visible' with value of type 'bool' on a base object of type 'previously freed'.
+  SCRIPT ERROR: Invalid assignment of property or key 'visible' with value of type 'bool' on a base object of type 'previously freed'.
+  SCRIPT ERROR: Invalid assignment of property or key 'visible' with value of type 'bool' on a base object of type 'previously freed'.
+  SCRIPT ERROR: Invalid assignment of property or key 'visible' with value of type 'bool' on a base object of type 'previously freed'.
+  SCRIPT ERROR: Invalid assignment of property or key 'visible' with value of type 'bool' on a base object of type 'previously freed'.
+  SCRIPT ERROR: Invalid assignment of property or key 'visible' with value of type 'bool' on a base object of type 'previously freed'.
+  SCRIPT ERROR: Invalid assignment of property or key 'visible' with value of type 'bool' on a base object of type 'previously freed'.
+  SCRIPT ERROR: Invalid assignment of property or key 'visible' with value of type 'bool' on a base object of type 'previously freed'.
+  SCRIPT ERROR: Invalid assignment of property or key 'visible' with value of type 'bool' on a base object of type 'previously freed'.
+  SCRIPT ERROR: Invalid assignment of property or key 'visible' with value of type 'bool' on a base object of type 'previously freed'.
+  SCRIPT ERROR: Invalid assignment of property or key 'visible' with value of type 'bool' on a base object of type 'previously freed'.
+  SCRIPT ERROR: Invalid assignment of property or key 'visible' with value of type 'bool' on a base object of type 'previously freed'.
+  SCRIPT ERROR: Invalid assignment of property or key 'visible' with value of type 'bool' on a base object of type 'previously freed'.
+  SCRIPT ERROR: Invalid assignment of property or key 'visible' with value of type 'bool' on a base object of type 'previously freed'.
+  SCRIPT ERROR: Invalid assignment of property or key 'visible' with value of type 'bool' on a base object of type 'previously freed'.
+  SCRIPT ERROR: Invalid assignment of property or key 'visible' with value of type 'bool' on a base object of type 'previously freed'.
+  SCRIPT ERROR: Invalid assignment of property or key 'visible' with value of type 'bool' on a base object of type 'previously freed'.
+  SCRIPT ERROR: Invalid assignment of property or key 'visible' with value of type 'bool' on a base object of type 'previously freed'.
+  SCRIPT ERROR: Invalid assignment of property or key 'visible' with value of type 'bool' on a base object of type 'previously freed'.
+  SCRIPT ERROR: Invalid assignment of property or key 'visible' with value of type 'bool' on a base object of type 'previously freed'.
+  SCRIPT ERROR: Invalid assignment of property or key 'visible' with value of type 'bool' on a base object of type 'previously freed'.
+  SCRIPT ERROR: Invalid assignment of property or key 'visible' with value of type 'bool' on a base object of type 'previously freed'.
+  SCRIPT ERROR: Invalid assignment of property or key 'visible' with value of type 'bool' on a base object of type 'previously freed'.
+  SCRIPT ERROR: Invalid assignment of property or key 'visible' with value of type 'bool' on a base object of type 'previously freed'.
+  SCRIPT ERROR: Invalid assignment of property or key 'visible' with value of type 'bool' on a base object of type 'previously freed'.
+  SCRIPT ERROR: Invalid assignment of property or key 'visible' with value of type 'bool' on a base object of type 'previously freed'.
+  SCRIPT ERROR: Invalid assignment of property or key 'visible' with value of type 'bool' on a base object of type 'previously freed'.
+  SCRIPT ERROR: Invalid assignment of property or key 'visible' with value of type 'bool' on a base object of type 'previously freed'.
+  SCRIPT ERROR: Invalid assignment of property or key 'visible' with value of type 'bool' on a base object of type 'previously freed'.
+  SCRIPT ERROR: Invalid assignment of property or key 'visible' with value of type 'bool' on a base object of type 'previously freed'.
+  SCRIPT ERROR: Invalid assignment of property or key 'visible' with value of type 'bool' on a base object of type 'previously freed'.
+  SCRIPT ERROR: Invalid assignment of property or key 'visible' with value of type 'bool' on a base object of type 'previously freed'.
+  SCRIPT ERROR: Invalid assignment of property or key 'visible' with value of type 'bool' on a base object of type 'previously freed'.
+  SCRIPT ERROR: Invalid assignment of property or key 'visible' with value of type 'bool' on a base object of type 'previously freed'.
+  SCRIPT ERROR: Invalid assignment of property or key 'visible' with value of type 'bool' on a base object of type 'previously freed'.
+  SCRIPT ERROR: Invalid assignment of property or key 'visible' with value of type 'bool' on a base object of type 'previously freed'.
+  SCRIPT ERROR: Invalid assignment of property or key 'visible' with value of type 'bool' on a base object of type 'previously freed'.
+  SCRIPT ERROR: Invalid assignment of property or key 'visible' with value of type 'bool' on a base object of type 'previously freed'.
+  SCRIPT ERROR: Invalid assignment of property or key 'visible' with value of type 'bool' on a base object of type 'previously freed'.
+  SCRIPT ERROR: Invalid assignment of property or key 'visible' with value of type 'bool' on a base object of type 'previously freed'.
+  SCRIPT ERROR: Invalid assignment of property or key 'visible' with value of type 'bool' on a base object of type 'previously freed'.
+  SCRIPT ERROR: Invalid assignment of property or key 'visible' with value of type 'bool' on a base object of type 'previously freed'.
+  SCRIPT ERROR: Invalid assignment of property or key 'visible' with value of type 'bool' on a base object of type 'previously freed'.
+  SCRIPT ERROR: Invalid assignment of property or key 'visible' with value of type 'bool' on a base object of type 'previously freed'.
+  SCRIPT ERROR: Invalid assignment of property or key 'visible' with value of type 'bool' on a base object of type 'previously freed'.
+  SCRIPT ERROR: Invalid assignment of property or key 'visible' with value of type 'bool' on a base object of type 'previously freed'.
+  SCRIPT ERROR: Invalid assignment of property or key 'visible' with value of type 'bool' on a base object of type 'previously freed'.
+  SCRIPT ERROR: Invalid assignment of property or key 'visible' with value of type 'bool' on a base object of type 'previously freed'.
+  SCRIPT ERROR: Invalid assignment of property or key 'visible' with value of type 'bool' on a base object of type 'previously freed'.
+  SCRIPT ERROR: Invalid assignment of property or key 'visible' with value of type 'bool' on a base object of type 'previously freed'.
+  SCRIPT ERROR: Invalid assignment of property or key 'visible' with value of type 'bool' on a base object of type 'previously freed'.
+  SCRIPT ERROR: Invalid assignment of property or key 'visible' with value of type 'bool' on a base object of type 'previously freed'.
+  SCRIPT ERROR: Invalid assignment of property or key 'visible' with value of type 'bool' on a base object of type 'previously freed'.
+  SCRIPT ERROR: Invalid assignment of property or key 'visible' with value of type 'bool' on a base object of type 'previously freed'.
+  SCRIPT ERROR: Invalid assignment of property or key 'visible' with value of type 'bool' on a base object of type 'previously freed'.
+  SCRIPT ERROR: Invalid assignment of property or key 'visible' with value of type 'bool' on a base object of type 'previously freed'.
+  SCRIPT ERROR: Invalid assignment of property or key 'visible' with value of type 'bool' on a base object of type 'previously freed'.
+  SCRIPT ERROR: Invalid assignment of property or key 'visible' with value of type 'bool' on a base object of type 'previously freed'.
+  SCRIPT ERROR: Invalid assignment of property or key 'visible' with value of type 'bool' on a base object of type 'previously freed'.
+  SCRIPT ERROR: Invalid assignment of property or key 'visible' with value of type 'bool' on a base object of type 'previously freed'.
+  SCRIPT ERROR: Invalid assignment of property or key 'visible' with value of type 'bool' on a base object of type 'previously freed'.
+  SCRIPT ERROR: Invalid assignment of property or key 'visible' with value of type 'bool' on a base object of type 'previously freed'.
+  SCRIPT ERROR: Invalid assignment of property or key 'visible' with value of type 'bool' on a base object of type 'previously freed'.
+  SCRIPT ERROR: Invalid assignment of property or key 'visible' with value of type 'bool' on a base object of type 'previously freed'.
+  SCRIPT ERROR: Invalid assignment of property or key 'visible' with value of type 'bool' on a base object of type 'previously freed'.
+  SCRIPT ERROR: Invalid assignment of property or key 'visible' with value of type 'bool' on a base object of type 'previously freed'.
+  SCRIPT ERROR: Invalid assignment of property or key 'visible' with value of type 'bool' on a base object of type 'previously freed'.
+  SCRIPT ERROR: Invalid assignment of property or key 'visible' with value of type 'bool' on a base object of type 'previously freed'.
+  SCRIPT ERROR: Invalid assignment of property or key 'visible' with value of type 'bool' on a base object of type 'previously freed'.
+  SCRIPT ERROR: Invalid assignment of property or key 'visible' with value of type 'bool' on a base object of type 'previously freed'.
+  SCRIPT ERROR: Invalid assignment of property or key 'visible' with value of type 'bool' on a base object of type 'previously freed'.
+  SCRIPT ERROR: Invalid assignment of property or key 'visible' with value of type 'bool' on a base object of type 'previously freed'.
+  SCRIPT ERROR: Invalid assignment of property or key 'visible' with value of type 'bool' on a base object of type 'previously freed'.
+  SCRIPT ERROR: Invalid assignment of property or key 'visible' with value of type 'bool' on a base object of type 'previously freed'.
+  SCRIPT ERROR: Invalid assignment of property or key 'visible' with value of type 'bool' on a base object of type 'previously freed'.
+  SCRIPT ERROR: Invalid assignment of property or key 'visible' with value of type 'bool' on a base object of type 'previously freed'.
+  SCRIPT ERROR: Invalid assignment of property or key 'visible' with value of type 'bool' on a base object of type 'previously freed'.
+  SCRIPT ERROR: Invalid assignment of property or key 'visible' with value of type 'bool' on a base object of type 'previously freed'.
+  SCRIPT ERROR: Invalid assignment of property or key 'visible' with value of type 'bool' on a base object of type 'previously freed'.
+  SCRIPT ERROR: Invalid assignment of property or key 'visible' with value of type 'bool' on a base object of type 'previously freed'.
+  SCRIPT ERROR: Invalid assignment of property or key 'visible' with value of type 'bool' on a base object of type 'previously freed'.
+  SCRIPT ERROR: Invalid assignment of property or key 'visible' with value of type 'bool' on a base object of type 'previously freed'.
+  SCRIPT ERROR: Invalid assignment of property or key 'visible' with value of type 'bool' on a base object of type 'previously freed'.
+  SCRIPT ERROR: Invalid assignment of property or key 'visible' with value of type 'bool' on a base object of type 'previously freed'.
+  SCRIPT ERROR: Invalid assignment of property or key 'visible' with value of type 'bool' on a base object of type 'previously freed'.
+  SCRIPT ERROR: Invalid assignment of property or key 'visible' with value of type 'bool' on a base object of type 'previously freed'.
+  SCRIPT ERROR: Invalid assignment of property or key 'visible' with value of type 'bool' on a base object of type 'previously freed'.
+  SCRIPT ERROR: Invalid assignment of property or key 'visible' with value of type 'bool' on a base object of type 'previously freed'.
+  SCRIPT ERROR: Invalid assignment of property or key 'visible' with value of type 'bool' on a base object of type 'previously freed'.
+  SCRIPT ERROR: Invalid assignment of property or key 'visible' with value of type 'bool' on a base object of type 'previously freed'.
+  SCRIPT ERROR: Invalid assignment of property or key 'visible' with value of type 'bool' on a base object of type 'previously freed'.
+  SCRIPT ERROR: Invalid assignment of property or key 'visible' with value of type 'bool' on a base object of type 'previously freed'.
+  SCRIPT ERROR: Invalid assignment of property or key 'visible' with value of type 'bool' on a base object of type 'previously freed'.
+  SCRIPT ERROR: Invalid assignment of property or key 'visible' with value of type 'bool' on a base object of type 'previously freed'.
+  SCRIPT ERROR: Invalid assignment of property or key 'visible' with value of type 'bool' on a base object of type 'previously freed'.
+  SCRIPT ERROR: Invalid assignment of property or key 'visible' with value of type 'bool' on a base object of type 'previously freed'.
+  SCRIPT ERROR: Invalid assignment of property or key 'visible' with value of type 'bool' on a base object of type 'previously freed'.
+  SCRIPT ERROR: Invalid assignment of property or key 'visible' with value of type 'bool' on a base object of type 'previously freed'.
+  SCRIPT ERROR: Invalid assignment of property or key 'visible' with value of type 'bool' on a base object of type 'previously freed'.
+  SCRIPT ERROR: Invalid assignment of property or key 'visible' with value of type 'bool' on a base object of type 'previously freed'.
+  SCRIPT ERROR: Invalid assignment of property or key 'visible' with value of type 'bool' on a base object of type 'previously freed'.
+  SCRIPT ERROR: Invalid assignment of property or key 'visible' with value of type 'bool' on a base object of type 'previously freed'.
+  SCRIPT ERROR: Invalid assignment of property or key 'visible' with value of type 'bool' on a base object of type 'previously freed'.
+  SCRIPT ERROR: Invalid assignment of property or key 'visible' with value of type 'bool' on a base object of type 'previously freed'.
+  SCRIPT ERROR: Invalid assignment of property or key 'visible' with value of type 'bool' on a base object of type 'previously freed'.
+  SCRIPT ERROR: Invalid assignment of property or key 'visible' with value of type 'bool' on a base object of type 'previously freed'.
+  SCRIPT ERROR: Invalid assignment of property or key 'visible' with value of type 'bool' on a base object of type 'previously freed'.
+  SCRIPT ERROR: Invalid assignment of property or key 'visible' with value of type 'bool' on a base object of type 'previously freed'.
+  SCRIPT ERROR: Invalid assignment of property or key 'visible' with value of type 'bool' on a base object of type 'previously freed'.
+  SCRIPT ERROR: Invalid assignment of property or key 'visible' with value of type 'bool' on a base object of type 'previously freed'.
+  SCRIPT ERROR: Invalid assignment of property or key 'visible' with value of type 'bool' on a base object of type 'previously freed'.
+  SCRIPT ERROR: Invalid assignment of property or key 'visible' with value of type 'bool' on a base object of type 'previously freed'.
+  SCRIPT ERROR: Invalid assignment of property or key 'visible' with value of type 'bool' on a base object of type 'previously freed'.
+  SCRIPT ERROR: Invalid assignment of property or key 'visible' with value of type 'bool' on a base object of type 'previously freed'.
+  SCRIPT ERROR: Invalid assignment of property or key 'visible' with value of type 'bool' on a base object of type 'previously freed'.
+  SCRIPT ERROR: Invalid assignment of property or key 'visible' with value of type 'bool' on a base object of type 'previously freed'.
+  SCRIPT ERROR: Invalid assignment of property or key 'visible' with value of type 'bool' on a base object of type 'previously freed'.
+  SCRIPT ERROR: Invalid assignment of property or key 'visible' with value of type 'bool' on a base object of type 'previously freed'.
+  SCRIPT ERROR: Invalid assignment of property or key 'visible' with value of type 'bool' on a base object of type 'previously freed'.
+  SCRIPT ERROR: Invalid assignment of property or key 'visible' with value of type 'bool' on a base object of type 'previously freed'.
+  SCRIPT ERROR: Invalid assignment of property or key 'visible' with value of type 'bool' on a base object of type 'previously freed'.
+  SCRIPT ERROR: Invalid assignment of property or key 'visible' with value of type 'bool' on a base object of type 'previously freed'.
+  SCRIPT ERROR: Invalid assignment of property or key 'visible' with value of type 'bool' on a base object of type 'previously freed'.
+  SCRIPT ERROR: Invalid assignment of property or key 'visible' with value of type 'bool' on a base object of type 'previously freed'.
+  SCRIPT ERROR: Invalid assignment of property or key 'visible' with value of type 'bool' on a base object of type 'previously freed'.
+  SCRIPT ERROR: Invalid assignment of property or key 'visible' with value of type 'bool' on a base object of type 'previously freed'.
+  SCRIPT ERROR: Invalid assignment of property or key 'visible' with value of type 'bool' on a base object of type 'previously freed'.
+  SCRIPT ERROR: Invalid assignment of property or key 'visible' with value of type 'bool' on a base object of type 'previously freed'.
+  SCRIPT ERROR: Invalid assignment of property or key 'visible' with value of type 'bool' on a base object of type 'previously freed'.
+  SCRIPT ERROR: Invalid assignment of property or key 'visible' with value of type 'bool' on a base object of type 'previously freed'.
+  SCRIPT ERROR: Invalid assignment of property or key 'visible' with value of type 'bool' on a base object of type 'previously freed'.
+  SCRIPT ERROR: Invalid assignment of property or key 'visible' with value of type 'bool' on a base object of type 'previously freed'.
+  SCRIPT ERROR: Invalid assignment of property or key 'visible' with value of type 'bool' on a base object of type 'previously freed'.
+  SCRIPT ERROR: Invalid assignment of property or key 'visible' with value of type 'bool' on a base object of type 'previously freed'.
+  SCRIPT ERROR: Invalid assignment of property or key 'visible' with value of type 'bool' on a base object of type 'previously freed'.
+  SCRIPT ERROR: Invalid assignment of property or key 'visible' with value of type 'bool' on a base object of type 'previously freed'.
+  SCRIPT ERROR: Invalid assignment of property or key 'visible' with value of type 'bool' on a base object of type 'previously freed'.
+  SCRIPT ERROR: Invalid assignment of property or key 'visible' with value of type 'bool' on a base object of type 'previously freed'.
+  SCRIPT ERROR: Invalid assignment of property or key 'visible' with value of type 'bool' on a base object of type 'previously freed'.
+  SCRIPT ERROR: Invalid assignment of property or key 'visible' with value of type 'bool' on a base object of type 'previously freed'.
+  SCRIPT ERROR: Invalid assignment of property or key 'visible' with value of type 'bool' on a base object of type 'previously freed'.
+  SCRIPT ERROR: Invalid assignment of property or key 'visible' with value of type 'bool' on a base object of type 'previously freed'.
+  SCRIPT ERROR: Invalid assignment of property or key 'visible' with value of type 'bool' on a base object of type 'previously freed'.
+  SCRIPT ERROR: Invalid assignment of property or key 'visible' with value of type 'bool' on a base object of type 'previously freed'.
+  SCRIPT ERROR: Invalid assignment of property or key 'visible' with value of type 'bool' on a base object of type 'previously freed'.
+  SCRIPT ERROR: Invalid assignment of property or key 'visible' with value of type 'bool' on a base object of type 'previously freed'.
+  SCRIPT ERROR: Invalid assignment of property or key 'visible' with value of type 'bool' on a base object of type 'previously freed'.
+  SCRIPT ERROR: Invalid assignment of property or key 'visible' with value of type 'bool' on a base object of type 'previously freed'.
+  SCRIPT ERROR: Invalid assignment of property or key 'visible' with value of type 'bool' on a base object of type 'previously freed'.
+  SCRIPT ERROR: Invalid assignment of property or key 'visible' with value of type 'bool' on a base object of type 'previously freed'.
+  SCRIPT ERROR: Invalid assignment of property or key 'visible' with value of type 'bool' on a base object of type 'previously freed'.
+  SCRIPT ERROR: Invalid assignment of property or key 'visible' with value of type 'bool' on a base object of type 'previously freed'.
+  SCRIPT ERROR: Invalid assignment of property or key 'visible' with value of type 'bool' on a base object of type 'previously freed'.
+  SCRIPT ERROR: Invalid assignment of property or key 'visible' with value of type 'bool' on a base object of type 'previously freed'.
+  SCRIPT ERROR: Invalid assignment of property or key 'visible' with value of type 'bool' on a base object of type 'previously freed'.
+  SCRIPT ERROR: Invalid assignment of property or key 'visible' with value of type 'bool' on a base object of type 'previously freed'.
+  SCRIPT ERROR: Invalid assignment of property or key 'visible' with value of type 'bool' on a base object of type 'previously freed'.
+  SCRIPT ERROR: Invalid assignment of property or key 'visible' with value of type 'bool' on a base object of type 'previously freed'.
+  SCRIPT ERROR: Invalid assignment of property or key 'visible' with value of type 'bool' on a base object of type 'previously freed'.
+  SCRIPT ERROR: Invalid assignment of property or key 'visible' with value of type 'bool' on a base object of type 'previously freed'.
+  SCRIPT ERROR: Invalid assignment of property or key 'visible' with value of type 'bool' on a base object of type 'previously freed'.
+  SCRIPT ERROR: Invalid assignment of property or key 'visible' with value of type 'bool' on a base object of type 'previously freed'.
+  SCRIPT ERROR: Invalid assignment of property or key 'visible' with value of type 'bool' on a base object of type 'previously freed'.
+  SCRIPT ERROR: Invalid assignment of property or key 'visible' with value of type 'bool' on a base object of type 'previously freed'.
+  SCRIPT ERROR: Invalid assignment of property or key 'visible' with value of type 'bool' on a base object of type 'previously freed'.
+  SCRIPT ERROR: Invalid assignment of property or key 'visible' with value of type 'bool' on a base object of type 'previously freed'.
+  SCRIPT ERROR: Invalid assignment of property or key 'visible' with value of type 'bool' on a base object of type 'previously freed'.
+  SCRIPT ERROR: Invalid assignment of property or key 'visible' with value of type 'bool' on a base object of type 'previously freed'.
+  SCRIPT ERROR: Invalid assignment of property or key 'visible' with value of type 'bool' on a base object of type 'previously freed'.
+  SCRIPT ERROR: Invalid assignment of property or key 'visible' with value of type 'bool' on a base object of type 'previously freed'.
+  SCRIPT ERROR: Invalid assignment of property or key 'visible' with value of type 'bool' on a base object of type 'previously freed'.
+  SCRIPT ERROR: Invalid assignment of property or key 'visible' with value of type 'bool' on a base object of type 'previously freed'.
+  SCRIPT ERROR: Invalid assignment of property or key 'visible' with value of type 'bool' on a base object of type 'previously freed'.
+  SCRIPT ERROR: Invalid assignment of property or key 'visible' with value of type 'bool' on a base object of type 'previously freed'.
+  SCRIPT ERROR: Invalid assignment of property or key 'visible' with value of type 'bool' on a base object of type 'previously freed'.
+  SCRIPT ERROR: Invalid assignment of property or key 'visible' with value of type 'bool' on a base object of type 'previously freed'.
+  SCRIPT ERROR: Invalid assignment of property or key 'visible' with value of type 'bool' on a base object of type 'previously freed'.
+  SCRIPT ERROR: Invalid assignment of property or key 'visible' with value of type 'bool' on a base object of type 'previously freed'.
+  SCRIPT ERROR: Invalid assignment of property or key 'visible' with value of type 'bool' on a base object of type 'previously freed'.
+  SCRIPT ERROR: Invalid assignment of property or key 'visible' with value of type 'bool' on a base object of type 'previously freed'.
+  SCRIPT ERROR: Invalid assignment of property or key 'visible' with value of type 'bool' on a base object of type 'previously freed'.
+  SCRIPT ERROR: Invalid assignment of property or key 'visible' with value of type 'bool' on a base object of type 'previously freed'.
+  SCRIPT ERROR: Invalid assignment of property or key 'visible' with value of type 'bool' on a base object of type 'previously freed'.
+  SCRIPT ERROR: Invalid assignment of property or key 'visible' with value of type 'bool' on a base object of type 'previously freed'.
+  SCRIPT ERROR: Invalid assignment of property or key 'visible' with value of type 'bool' on a base object of type 'previously freed'.
+  SCRIPT ERROR: Invalid assignment of property or key 'visible' with value of type 'bool' on a base object of type 'previously freed'.
+  SCRIPT ERROR: Invalid assignment of property or key 'visible' with value of type 'bool' on a base object of type 'previously freed'.
+  SCRIPT ERROR: Invalid assignment of property or key 'visible' with value of type 'bool' on a base object of type 'previously freed'.
+  SCRIPT ERROR: Invalid assignment of property or key 'visible' with value of type 'bool' on a base object of type 'previously freed'.
+  SCRIPT ERROR: Invalid assignment of property or key 'visible' with value of type 'bool' on a base object of type 'previously freed'.
+  SCRIPT ERROR: Invalid assignment of property or key 'visible' with value of type 'bool' on a base object of type 'previously freed'.
+  SCRIPT ERROR: Invalid assignment of property or key 'visible' with value of type 'bool' on a base object of type 'previously freed'.
+  SCRIPT ERROR: Invalid assignment of property or key 'visible' with value of type 'bool' on a base object of type 'previously freed'.
+  SCRIPT ERROR: Invalid assignment of property or key 'visible' with value of type 'bool' on a base object of type 'previously freed'.
+  SCRIPT ERROR: Invalid assignment of property or key 'visible' with value of type 'bool' on a base object of type 'previously freed'.
+  SCRIPT ERROR: Invalid assignment of property or key 'visible' with value of type 'bool' on a base object of type 'previously freed'.
+  SCRIPT ERROR: Invalid assignment of property or key 'visible' with value of type 'bool' on a base object of type 'previously freed'.
+  SCRIPT ERROR: Invalid assignment of property or key 'visible' with value of type 'bool' on a base object of type 'previously freed'.
+  SCRIPT ERROR: Invalid assignment of property or key 'visible' with value of type 'bool' on a base object of type 'previously freed'.
+  SCRIPT ERROR: Invalid assignment of property or key 'visible' with value of type 'bool' on a base object of type 'previously freed'.
+  SCRIPT ERROR: Invalid assignment of property or key 'visible' with value of type 'bool' on a base object of type 'previously freed'.
+  SCRIPT ERROR: Invalid assignment of property or key 'visible' with value of type 'bool' on a base object of type 'previously freed'.
+  SCRIPT ERROR: Invalid assignment of property or key 'visible' with value of type 'bool' on a base object of type 'previously freed'.
+  SCRIPT ERROR: Invalid assignment of property or key 'visible' with value of type 'bool' on a base object of type 'previously freed'.
+  SCRIPT ERROR: Invalid assignment of property or key 'visible' with value of type 'bool' on a base object of type 'previously freed'.
+  SCRIPT ERROR: Invalid assignment of property or key 'visible' with value of type 'bool' on a base object of type 'previously freed'.
+  SCRIPT ERROR: Invalid assignment of property or key 'visible' with value of type 'bool' on a base object of type 'previously freed'.
+  SCRIPT ERROR: Invalid assignment of property or key 'visible' with value of type 'bool' on a base object of type 'previously freed'.
+  SCRIPT ERROR: Invalid assignment of property or key 'visible' with value of type 'bool' on a base object of type 'previously freed'.
+  SCRIPT ERROR: Invalid assignment of property or key 'visible' with value of type 'bool' on a base object of type 'previously freed'.
+  SCRIPT ERROR: Invalid assignment of property or key 'visible' with value of type 'bool' on a base object of type 'previously freed'.
+  SCRIPT ERROR: Invalid assignment of property or key 'visible' with value of type 'bool' on a base object of type 'previously freed'.
+  SCRIPT ERROR: Invalid assignment of property or key 'visible' with value of type 'bool' on a base object of type 'previously freed'.
+  SCRIPT ERROR: Invalid assignment of property or key 'visible' with value of type 'bool' on a base object of type 'previously freed'.
+  SCRIPT ERROR: Invalid assignment of property or key 'visible' with value of type 'bool' on a base object of type 'previously freed'.
+  SCRIPT ERROR: Invalid assignment of property or key 'visible' with value of type 'bool' on a base object of type 'previously freed'.
+  SCRIPT ERROR: Invalid assignment of property or key 'visible' with value of type 'bool' on a base object of type 'previously freed'.
+  SCRIPT ERROR: Invalid assignment of property or key 'visible' with value of type 'bool' on a base object of type 'previously freed'.
+  SCRIPT ERROR: Invalid assignment of property or key 'visible' with value of type 'bool' on a base object of type 'previously freed'.
+  SCRIPT ERROR: Invalid assignment of property or key 'visible' with value of type 'bool' on a base object of type 'previously freed'.
+  SCRIPT ERROR: Invalid assignment of property or key 'visible' with value of type 'bool' on a base object of type 'previously freed'.
+  SCRIPT ERROR: Invalid assignment of property or key 'visible' with value of type 'bool' on a base object of type 'previously freed'.
+  SCRIPT ERROR: Invalid assignment of property or key 'visible' with value of type 'bool' on a base object of type 'previously freed'.
+  SCRIPT ERROR: Invalid assignment of property or key 'visible' with value of type 'bool' on a base object of type 'previously freed'.
+  SCRIPT ERROR: Invalid assignment of property or key 'visible' with value of type 'bool' on a base object of type 'previously freed'.
+  SCRIPT ERROR: Invalid assignment of property or key 'visible' with value of type 'bool' on a base object of type 'previously freed'.
+  SCRIPT ERROR: Invalid assignment of property or key 'visible' with value of type 'bool' on a base object of type 'previously freed'.
+  SCRIPT ERROR: Invalid assignment of property or key 'visible' with value of type 'bool' on a base object of type 'previously freed'.
+  SCRIPT ERROR: Invalid assignment of property or key 'visible' with value of type 'bool' on a base object of type 'previously freed'.
+  SCRIPT ERROR: Invalid assignment of property or key 'visible' with value of type 'bool' on a base object of type 'previously freed'.
+  SCRIPT ERROR: Invalid assignment of property or key 'visible' with value of type 'bool' on a base object of type 'previously freed'.
+  SCRIPT ERROR: Invalid assignment of property or key 'visible' with value of type 'bool' on a base object of type 'previously freed'.
+  SCRIPT ERROR: Invalid assignment of property or key 'visible' with value of type 'bool' on a base object of type 'previously freed'.
+  SCRIPT ERROR: Invalid assignment of property or key 'visible' with value of type 'bool' on a base object of type 'previously freed'.
+  SCRIPT ERROR: Invalid assignment of property or key 'visible' with value of type 'bool' on a base object of type 'previously freed'.
+  SCRIPT ERROR: Invalid assignment of property or key 'visible' with value of type 'bool' on a base object of type 'previously freed'.
+  SCRIPT ERROR: Invalid assignment of property or key 'visible' with value of type 'bool' on a base object of type 'previously freed'.
+  SCRIPT ERROR: Invalid assignment of property or key 'visible' with value of type 'bool' on a base object of type 'previously freed'.
+  SCRIPT ERROR: Invalid assignment of property or key 'visible' with value of type 'bool' on a base object of type 'previously freed'.
+  SCRIPT ERROR: Invalid assignment of property or key 'visible' with value of type 'bool' on a base object of type 'previously freed'.
+  SCRIPT ERROR: Invalid assignment of property or key 'visible' with value of type 'bool' on a base object of type 'previously freed'.
+  SCRIPT ERROR: Invalid assignment of property or key 'visible' with value of type 'bool' on a base object of type 'previously freed'.
+  SCRIPT ERROR: Invalid assignment of property or key 'visible' with value of type 'bool' on a base object of type 'previously freed'.
+  SCRIPT ERROR: Invalid assignment of property or key 'visible' with value of type 'bool' on a base object of type 'previously freed'.
+  SCRIPT ERROR: Invalid assignment of property or key 'visible' with value of type 'bool' on a base object of type 'previously freed'.
+  SCRIPT ERROR: Invalid assignment of property or key 'visible' with value of type 'bool' on a base object of type 'previously freed'.
+  SCRIPT ERROR: Invalid assignment of property or key 'visible' with value of type 'bool' on a base object of type 'previously freed'.
+  SCRIPT ERROR: Invalid assignment of property or key 'visible' with value of type 'bool' on a base object of type 'previously freed'.
+  SCRIPT ERROR: Invalid assignment of property or key 'visible' with value of type 'bool' on a base object of type 'previously freed'.
+  SCRIPT ERROR: Invalid assignment of property or key 'visible' with value of type 'bool' on a base object of type 'previously freed'.
+  SCRIPT ERROR: Invalid assignment of property or key 'visible' with value of type 'bool' on a base object of type 'previously freed'.
+  SCRIPT ERROR: Invalid assignment of property or key 'visible' with value of type 'bool' on a base object of type 'previously freed'.
+  SCRIPT ERROR: Invalid assignment of property or key 'visible' with value of type 'bool' on a base object of type 'previously freed'.
+  SCRIPT ERROR: Invalid assignment of property or key 'visible' with value of type 'bool' on a base object of type 'previously freed'.
+  SCRIPT ERROR: Invalid assignment of property or key 'visible' with value of type 'bool' on a base object of type 'previously freed'.
+  SCRIPT ERROR: Invalid assignment of property or key 'visible' with value of type 'bool' on a base object of type 'previously freed'.
+  SCRIPT ERROR: Invalid assignment of property or key 'visible' with value of type 'bool' on a base object of type 'previously freed'.
+  SCRIPT ERROR: Invalid assignment of property or key 'visible' with value of type 'bool' on a base object of type 'previously freed'.
+  SCRIPT ERROR: Invalid assignment of property or key 'visible' with value of type 'bool' on a base object of type 'previously freed'.
+  SCRIPT ERROR: Invalid assignment of property or key 'visible' with value of type 'bool' on a base object of type 'previously freed'.
+  SCRIPT ERROR: Invalid assignment of property or key 'visible' with value of type 'bool' on a base object of type 'previously freed'.
+  SCRIPT ERROR: Invalid assignment of property or key 'visible' with value of type 'bool' on a base object of type 'previously freed'.
+  SCRIPT ERROR: Invalid assignment of property or key 'visible' with value of type 'bool' on a base object of type 'previously freed'.
+  SCRIPT ERROR: Invalid assignment of property or key 'visible' with value of type 'bool' on a base object of type 'previously freed'.
+  SCRIPT ERROR: Invalid assignment of property or key 'visible' with value of type 'bool' on a base object of type 'previously freed'.
+  SCRIPT ERROR: Invalid assignment of property or key 'visible' with value of type 'bool' on a base object of type 'previously freed'.
+  SCRIPT ERROR: Invalid assignment of property or key 'visible' with value of type 'bool' on a base object of type 'previously freed'.
+  SCRIPT ERROR: Invalid assignment of property or key 'visible' with value of type 'bool' on a base object of type 'previously freed'.
+  SCRIPT ERROR: Invalid assignment of property or key 'visible' with value of type 'bool' on a base object of type 'previously freed'.
+  SCRIPT ERROR: Invalid assignment of property or key 'visible' with value of type 'bool' on a base object of type 'previously freed'.
+  SCRIPT ERROR: Invalid assignment of property or key 'visible' with value of type 'bool' on a base object of type 'previously freed'.
+  SCRIPT ERROR: Invalid assignment of property or key 'visible' with value of type 'bool' on a base object of type 'previously freed'.
+  SCRIPT ERROR: Invalid assignment of property or key 'visible' with value of type 'bool' on a base object of type 'previously freed'.
+  SCRIPT ERROR: Invalid assignment of property or key 'visible' with value of type 'bool' on a base object of type 'previously freed'.
+  SCRIPT ERROR: Invalid assignment of property or key 'visible' with value of type 'bool' on a base object of type 'previously freed'.
+  SCRIPT ERROR: Invalid assignment of property or key 'visible' with value of type 'bool' on a base object of type 'previously freed'.
+  SCRIPT ERROR: Invalid assignment of property or key 'visible' with value of type 'bool' on a base object of type 'previously freed'.
+  SCRIPT ERROR: Invalid assignment of property or key 'visible' with value of type 'bool' on a base object of type 'previously freed'.
+  SCRIPT ERROR: Invalid assignment of property or key 'visible' with value of type 'bool' on a base object of type 'previously freed'.
+  SCRIPT ERROR: Invalid assignment of property or key 'visible' with value of type 'bool' on a base object of type 'previously freed'.
+  SCRIPT ERROR: Invalid assignment of property or key 'visible' with value of type 'bool' on a base object of type 'previously freed'.
+  SCRIPT ERROR: Invalid assignment of property or key 'visible' with value of type 'bool' on a base object of type 'previously freed'.
+  SCRIPT ERROR: Invalid assignment of property or key 'visible' with value of type 'bool' on a base object of type 'previously freed'.
+  SCRIPT ERROR: Invalid assignment of property or key 'visible' with value of type 'bool' on a base object of type 'previously freed'.
+  SCRIPT ERROR: Invalid assignment of property or key 'visible' with value of type 'bool' on a base object of type 'previously freed'.
+  SCRIPT ERROR: Invalid assignment of property or key 'visible' with value of type 'bool' on a base object of type 'previously freed'.
+  SCRIPT ERROR: Invalid assignment of property or key 'visible' with value of type 'bool' on a base object of type 'previously freed'.
+  SCRIPT ERROR: Invalid assignment of property or key 'visible' with value of type 'bool' on a base object of type 'previously freed'.
+  SCRIPT ERROR: Invalid assignment of property or key 'visible' with value of type 'bool' on a base object of type 'previously freed'.
+  SCRIPT ERROR: Invalid assignment of property or key 'visible' with value of type 'bool' on a base object of type 'previously freed'.
+  SCRIPT ERROR: Invalid assignment of property or key 'visible' with value of type 'bool' on a base object of type 'previously freed'.
+  SCRIPT ERROR: Invalid assignment of property or key 'visible' with value of type 'bool' on a base object of type 'previously freed'.
+  SCRIPT ERROR: Invalid assignment of property or key 'visible' with value of type 'bool' on a base object of type 'previously freed'.
+  SCRIPT ERROR: Invalid assignment of property or key 'visible' with value of type 'bool' on a base object of type 'previously freed'.
+  SCRIPT ERROR: Invalid assignment of property or key 'visible' with value of type 'bool' on a base object of type 'previously freed'.
+  SCRIPT ERROR: Invalid assignment of property or key 'visible' with value of type 'bool' on a base object of type 'previously freed'.
+  SCRIPT ERROR: Invalid assignment of property or key 'visible' with value of type 'bool' on a base object of type 'previously freed'.
+  SCRIPT ERROR: Invalid assignment of property or key 'visible' with value of type 'bool' on a base object of type 'previously freed'.
+  SCRIPT ERROR: Invalid assignment of property or key 'visible' with value of type 'bool' on a base object of type 'previously freed'.
+  SCRIPT ERROR: Invalid assignment of property or key 'visible' with value of type 'bool' on a base object of type 'previously freed'.
+  SCRIPT ERROR: Invalid assignment of property or key 'visible' with value of type 'bool' on a base object of type 'previously freed'.
+  SCRIPT ERROR: Invalid assignment of property or key 'visible' with value of type 'bool' on a base object of type 'previously freed'.
+  SCRIPT ERROR: Invalid assignment of property or key 'visible' with value of type 'bool' on a base object of type 'previously freed'.
+  SCRIPT ERROR: Invalid assignment of property or key 'visible' with value of type 'bool' on a base object of type 'previously freed'.
+  SCRIPT ERROR: Invalid assignment of property or key 'visible' with value of type 'bool' on a base object of type 'previously freed'.
+  SCRIPT ERROR: Invalid assignment of property or key 'visible' with value of type 'bool' on a base object of type 'previously freed'.
+  SCRIPT ERROR: Invalid assignment of property or key 'visible' with value of type 'bool' on a base object of type 'previously freed'.
+  SCRIPT ERROR: Invalid assignment of property or key 'visible' with value of type 'bool' on a base object of type 'previously freed'.
+  SCRIPT ERROR: Invalid assignment of property or key 'visible' with value of type 'bool' on a base object of type 'previously freed'.
+  SCRIPT ERROR: Invalid assignment of property or key 'visible' with value of type 'bool' on a base object of type 'previously freed'.
+  SCRIPT ERROR: Invalid assignment of property or key 'visible' with value of type 'bool' on a base object of type 'previously freed'.
+  SCRIPT ERROR: Invalid assignment of property or key 'visible' with value of type 'bool' on a base object of type 'previously freed'.
+  SCRIPT ERROR: Invalid assignment of property or key 'visible' with value of type 'bool' on a base object of type 'previously freed'.
+  SCRIPT ERROR: Invalid assignment of property or key 'visible' with value of type 'bool' on a base object of type 'previously freed'.
+  SCRIPT ERROR: Invalid assignment of property or key 'visible' with value of type 'bool' on a base object of type 'previously freed'.
+  SCRIPT ERROR: Invalid assignment of property or key 'visible' with value of type 'bool' on a base object of type 'previously freed'.
+  SCRIPT ERROR: Invalid assignment of property or key 'visible' with value of type 'bool' on a base object of type 'previously freed'.
+  SCRIPT ERROR: Invalid assignment of property or key 'visible' with value of type 'bool' on a base object of type 'previously freed'.
+  SCRIPT ERROR: Invalid assignment of property or key 'visible' with value of type 'bool' on a base object of type 'previously freed'.
+  SCRIPT ERROR: Invalid assignment of property or key 'visible' with value of type 'bool' on a base object of type 'previously freed'.
+  SCRIPT ERROR: Invalid assignment of property or key 'visible' with value of type 'bool' on a base object of type 'previously freed'.
+  SCRIPT ERROR: Invalid assignment of property or key 'visible' with value of type 'bool' on a base object of type 'previously freed'.
+  SCRIPT ERROR: Invalid assignment of property or key 'visible' with value of type 'bool' on a base object of type 'previously freed'.
+  SCRIPT ERROR: Invalid assignment of property or key 'visible' with value of type 'bool' on a base object of type 'previously freed'.
+  SCRIPT ERROR: Invalid assignment of property or key 'visible' with value of type 'bool' on a base object of type 'previously freed'.
+  SCRIPT ERROR: Invalid assignment of property or key 'visible' with value of type 'bool' on a base object of type 'previously freed'.
+  SCRIPT ERROR: Invalid assignment of property or key 'visible' with value of type 'bool' on a base object of type 'previously freed'.
+  SCRIPT ERROR: Invalid assignment of property or key 'visible' with value of type 'bool' on a base object of type 'previously freed'.
+  SCRIPT ERROR: Invalid assignment of property or key 'visible' with value of type 'bool' on a base object of type 'previously freed'.
+  SCRIPT ERROR: Invalid assignment of property or key 'visible' with value of type 'bool' on a base object of type 'previously freed'.
+  SCRIPT ERROR: Invalid assignment of property or key 'visible' with value of type 'bool' on a base object of type 'previously freed'.
+  SCRIPT ERROR: Invalid assignment of property or key 'visible' with value of type 'bool' on a base object of type 'previously freed'.
+  SCRIPT ERROR: Invalid assignment of property or key 'visible' with value of type 'bool' on a base object of type 'previously freed'.
+  SCRIPT ERROR: Invalid assignment of property or key 'visible' with value of type 'bool' on a base object of type 'previously freed'.
+  SCRIPT ERROR: Invalid assignment of property or key 'visible' with value of type 'bool' on a base object of type 'previously freed'.
+  SCRIPT ERROR: Invalid assignment of property or key 'visible' with value of type 'bool' on a base object of type 'previously freed'.
+  SCRIPT ERROR: Invalid assignment of property or key 'visible' with value of type 'bool' on a base object of type 'previously freed'.
+  SCRIPT ERROR: Invalid assignment of property or key 'visible' with value of type 'bool' on a base object of type 'previously freed'.
+  SCRIPT ERROR: Invalid assignment of property or key 'visible' with value of type 'bool' on a base object of type 'previously freed'.
+  SCRIPT ERROR: Invalid assignment of property or key 'visible' with value of type 'bool' on a base object of type 'previously freed'.
+  SCRIPT ERROR: Invalid assignment of property or key 'visible' with value of type 'bool' on a base object of type 'previously freed'.
+  SCRIPT ERROR: Invalid assignment of property or key 'visible' with value of type 'bool' on a base object of type 'previously freed'.
+  SCRIPT ERROR: Invalid assignment of property or key 'visible' with value of type 'bool' on a base object of type 'previously freed'.
+  SCRIPT ERROR: Invalid assignment of property or key 'visible' with value of type 'bool' on a base object of type 'previously freed'.
+  SCRIPT ERROR: Invalid assignment of property or key 'visible' with value of type 'bool' on a base object of type 'previously freed'.
+  SCRIPT ERROR: Invalid assignment of property or key 'visible' with value of type 'bool' on a base object of type 'previously freed'.
+  SCRIPT ERROR: Invalid assignment of property or key 'visible' with value of type 'bool' on a base object of type 'previously freed'.
+  SCRIPT ERROR: Invalid assignment of property or key 'visible' with value of type 'bool' on a base object of type 'previously freed'.
+  SCRIPT ERROR: Invalid assignment of property or key 'visible' with value of type 'bool' on a base object of type 'previously freed'.
+  SCRIPT ERROR: Invalid assignment of property or key 'visible' with value of type 'bool' on a base object of type 'previously freed'.
+  SCRIPT ERROR: Invalid assignment of property or key 'visible' with value of type 'bool' on a base object of type 'previously freed'.
+  SCRIPT ERROR: Invalid assignment of property or key 'visible' with value of type 'bool' on a base object of type 'previously freed'.
+  SCRIPT ERROR: Invalid assignment of property or key 'visible' with value of type 'bool' on a base object of type 'previously freed'.
+  GOSTERI weapon:1:yinyang en_uzun_ms=9.3 kukla_en_dusuk_can={ &"@CharacterBody2D@1194": 0.924, &"@CharacterBody2D@1197": 1.0, &"@CharacterBody2D@1200": 1.0 } durumlar=["ready/ready/ready@0.0"] pos=(288.273, 218.0) -> -
+  GOSTERI weapon:1:pompali en_uzun_ms=9.6 kukla_en_dusuk_can={ &"@CharacterBody2D@1237": 0.6304, &"@CharacterBody2D@1240": 1.0, &"@CharacterBody2D@1243": 0.9832 } durumlar=["ready/ready/ready@0.0"] pos=(288.273, 218.0) -> -
+  GOSTERI weapon:1:makineli en_uzun_ms=9.5 kukla_en_dusuk_can={ &"@CharacterBody2D@1325": 0.656, &"@CharacterBody2D@1328": 1.0, &"@CharacterBody2D@1331": 1.0 } durumlar=["ready/ready/ready@0.0"] pos=(288.273, 218.0) -> -
+  GOSTERI pet:1:kopek en_uzun_ms=9.8 kukla_en_dusuk_can={ &"@CharacterBody2D@1453": 0.50593573333333, &"@CharacterBody2D@1456": 0.8576, &"@CharacterBody2D@1459": 0.8576 } durumlar=["ready/ready/ready@0.0"] pos=(288.273, 218.0) -> -
+  GOSTERI pet:1:kelebek en_uzun_ms=8.9 kukla_en_dusuk_can={ &"@CharacterBody2D@1484": 0.45371137442133, &"@CharacterBody2D@1487": 0.8386, &"@CharacterBody2D@1490": 0.8386 } durumlar=["ready/ready/ready@0.0"] pos=(288.273, 218.0) -> -
+  GOSTERI pet:1:peri en_uzun_ms=9.1 kukla_en_dusuk_can={ &"@CharacterBody2D@1518": 0.74595493333333, &"@CharacterBody2D@1521": 0.8576, &"@CharacterBody2D@1524": 0.8576 } durumlar=["ready/ready/ready@0.0"] pos=(288.273, 218.0) -> -
+  GOSTERI pet:1:slime en_uzun_ms=9.4 kukla_en_dusuk_can={ &"@CharacterBody2D@1548": 0.74593333333333, &"@CharacterBody2D@1551": 0.8576, &"@CharacterBody2D@1554": 0.8576 } durumlar=["ready/ready/ready@0.0"] pos=(288.273, 218.0) -> -
+  GOSTERI pet:1:hayalet en_uzun_ms=9.2 kukla_en_dusuk_can={ &"@CharacterBody2D@1578": 0.74593093333333, &"@CharacterBody2D@1581": 0.8576, &"@CharacterBody2D@1584": 0.8576 } durumlar=["ready/ready/ready@0.0"] pos=(288.273, 218.0) -> -
+  GOSTERI pet:1:uzayli en_uzun_ms=8.9 kukla_en_dusuk_can={ &"@CharacterBody2D@1608": 0.74593573333333, &"@CharacterBody2D@1611": 0.8576, &"@CharacterBody2D@1614": 0.8576 } durumlar=["ready/ready/ready@0.0"] pos=(288.273, 218.0) -> -
+  ERROR: Playback can only happen when a node is inside the scene tree
+  GOSTERI pet:1:araknea en_uzun_ms=9.5 kukla_en_dusuk_can={ &"@CharacterBody2D@1638": 0.36638093333333, &"@CharacterBody2D@1641": 0.8422, &"@CharacterBody2D@1644": 0.8422 } durumlar=["ready/ready/ready@0.0"] pos=(288.273, 218.0) -> -
+  ERROR: Playback can only happen when a node is inside the scene tree
+  GOSTERI pet:1:cin en_uzun_ms=9.3 kukla_en_dusuk_can={ &"@CharacterBody2D@1668": 0.74593333333333, &"@CharacterBody2D@1671": 0.8576, &"@CharacterBody2D@1674": 0.8576 } durumlar=["ready/ready/ready@0.0"] pos=(288.273, 218.0) -> -
+  GOSTERI pet:1:paskalya en_uzun_ms=9.1 kukla_en_dusuk_can={ &"@CharacterBody2D@1698": 0.71513333333333, &"@CharacterBody2D@1701": 0.8422, &"@CharacterBody2D@1704": 0.8422 } durumlar=["ready/ready/ready@0.0"] pos=(288.273, 218.0) -> -
+  GOSTERI pet:1:balon en_uzun_ms=8.9 kukla_en_dusuk_can={ &"@CharacterBody2D@1728": 0.74593573333333, &"@CharacterBody2D@1731": 0.8576, &"@CharacterBody2D@1734": 0.8576 } durumlar=["ready/ready/ready@0.0"] pos=(288.273, 218.0) -> -
+  GOSTERI pet:1:damla en_uzun_ms=9.4 kukla_en_dusuk_can={ &"@CharacterBody2D@1758": 0.74593573333333, &"@CharacterBody2D@1761": 0.8576, &"@CharacterBody2D@1764": 0.8576 } durumlar=["ready/ready/ready@0.0"] pos=(288.273, 218.0) -> -
+  GOSTERI pet:1:ayi en_uzun_ms=9.0 kukla_en_dusuk_can={ &"@CharacterBody2D@1794": 0.67513093333333, &"@CharacterBody2D@1797": 0.8422, &"@CharacterBody2D@1800": 0.8422 } durumlar=["ready/ready/ready@0.0"] pos=(288.273, 218.0) -> -
+  GOSTERI pet:1:dovuscu en_uzun_ms=9.0 kukla_en_dusuk_can={ &"@CharacterBody2D@1829": 0.61483573333333, &"@CharacterBody2D@1832": 0.8576, &"@CharacterBody2D@1835": 0.8576 } durumlar=["ready/ready/ready@0.0"] pos=(288.273, 218.0) -> -
+  GOSTERI spirit:1:para en_uzun_ms=9.1 kukla_en_dusuk_can={ &"@CharacterBody2D@1898": 0.74593093333333, &"@CharacterBody2D@1901": 0.8576, &"@CharacterBody2D@1904": 0.8576 } durumlar=["ready/ready/ready@0.0"] pos=(288.273, 218.0) -> -
+  GOSTERI spirit:1:can en_uzun_ms=11.4 kukla_en_dusuk_can={ &"@CharacterBody2D@1926": 0.74593573333333, &"@CharacterBody2D@1929": 0.8576, &"@CharacterBody2D@1932": 0.8576 } durumlar=["ready/ready/ready@0.0"] pos=(288.273, 218.0) -> -
+  GOSTERI spirit:1:adc en_uzun_ms=9.3 kukla_en_dusuk_can={ &"@CharacterBody2D@1958": 0.65898758666667, &"@CharacterBody2D@1961": 0.79392, &"@CharacterBody2D@1964": 0.79392 } durumlar=["ready/ready/ready@0.0"] pos=(288.273, 218.0) -> -
+  GOSTERI spirit:1:tank en_uzun_ms=9.3 kukla_en_dusuk_can={ &"@CharacterBody2D@1988": 0.74593093333333, &"@CharacterBody2D@1991": 0.8576, &"@CharacterBody2D@1994": 0.8576 } durumlar=["ready/ready/ready@0.0"] pos=(288.273, 218.0) -> -
+  GOSTERI spirit:1:taktik en_uzun_ms=22.6 kukla_en_dusuk_can={ &"@CharacterBody2D@2017": 0.85093333333333, &"@CharacterBody2D@2020": 0.8612, &"@CharacterBody2D@2023": 0.892 } durumlar=["ready/ready/ready@0.0"] pos=(314.0306, 219.4311) -> -
+  GOSTERI spirit:1:savas_sevki en_uzun_ms=8.9 kukla_en_dusuk_can={ &"@CharacterBody2D@2094": 0.74593333333333, &"@CharacterBody2D@2097": 0.8576, &"@CharacterBody2D@2100": 0.8576 } durumlar=["ready/ready/ready@0.0"] pos=(288.273, 218.0) -> -
+  GOSTERI spirit:1:kalkan_bagi en_uzun_ms=10.1 kukla_en_dusuk_can={ &"@CharacterBody2D@2122": 0.74593093333333, &"@CharacterBody2D@2125": 0.8576, &"@CharacterBody2D@2128": 0.8576 } durumlar=["ready/ready/ready@0.0"] pos=(288.273, 218.0) -> -
+  GOSTERI spirit:1:toplayici en_uzun_ms=9.2 kukla_en_dusuk_can={ &"@CharacterBody2D@2150": 0.71513573333333, &"@CharacterBody2D@2153": 0.8422, &"@CharacterBody2D@2156": 0.8422 } durumlar=["ready/ready/ready@0.0"] pos=(288.273, 218.0) -> -
+  MPDENETIM res://scripts/ayi_pet.gd:815:_net_tick x722
+  MPDENETIM res://scripts/ayi_pet.gd:835:_send_event x9
+  MPDENETIM res://scripts/dovuscu_kedi_pet.gd:759:_send_event x19
+  MPDENETIM res://scripts/dovuscu_kedi_pet.gd:765:_net_tick x722
+  MPDENETIM res://scripts/enchant_area.gd:330:_elem x3
+  MPDENETIM res://scripts/enchant_area.gd:60:spawn x2
+  MPDENETIM res://scripts/enchant_behavior.gd:114:my_peer x893
+  MPDENETIM res://scripts/enchant_behavior.gd:951:_bleed_show x297
+  MPDENETIM res://scripts/enchant_fx.gd:23:play x79
+  MPDENETIM res://scripts/fx_enchant_sprite.gd:181:spawn x18
+  MPDENETIM res://scripts/fx_enchant_sprite.gd:226:weapon_icon_info x18
+  MPDENETIM res://scripts/game_manager.gd:725:_process_revive_regen x30352
+  MPDENETIM res://scripts/hayalet_pet.gd:334:_broadcast x1
+  MPDENETIM res://scripts/hitch_log.gd:53:describe x1
+  MPDENETIM res://scripts/kelebek_ruhu.gd:196:_broadcast x5
+  MPDENETIM res://scripts/mission_target.gd:136:_sync_state x45828
+  MPDENETIM res://scripts/network_manager.gd:4049:report_support x2
+  MPDENETIM res://scripts/network_manager.gd:414:_process x30352
+  MPDENETIM res://scripts/network_manager.gd:4755:update_world_map_vote_timer x30352
+  MPDENETIM res://scripts/network_manager.gd:5056:_process_host_heartbeat x30352
+  MPDENETIM res://scripts/network_manager.gd:5199:_process_link_quality x30352
+  MPDENETIM res://scripts/peri_pet.gd:232:_broadcast x1
+  MPDENETIM res://scripts/player.gd:10015:_spawn_burst x1
+  MPDENETIM res://scripts/player.gd:10031:_spawn_ring x2
+  MPDENETIM res://scripts/player.gd:10696:_spirit_cast_can x2
+  MPDENETIM res://scripts/player.gd:10921:_spirit_blink_fx x2
+  MPDENETIM res://scripts/player.gd:12124:_cadi_try_mount x15276
+  MPDENETIM res://scripts/player.gd:1766:_block_movement_into_players x15276
+  MPDENETIM res://scripts/player.gd:2447:_spawn_matthew_pet x1
+  MPDENETIM res://scripts/player.gd:625:_ready x43
+  MPDENETIM res://scripts/player.gd:9974:_play_and_broadcast_skill_fx x4
+  MPDENETIM res://scripts/player_pet.gd:275:_broadcast_network_state x360
+  MPDENETIM res://scripts/player_pet.gd:704:_spawn_slash_fx x6
+  MPDENETIM res://scripts/player_pet.gd:722:_broadcast_bite x6
+  MPDENETIM res://scripts/pvp/game_mode.gd:46:_multiplayer_active x365
+  MPDENETIM res://scripts/simple_pet.gd:286:send_act x3
+  MPDENETIM res://scripts/simple_pet.gd:299:_broadcast x5
+  MPDENETIM res://scripts/slime_pet.gd:292:_broadcast x1
+  MPDENETIM res://scripts/weapon.gd:2171:_process_continuous_beam x2
+  MPDENETIM res://scripts/weapon.gd:2180:_process_continuous_beam x1446
+  MPDENETIM res://scripts/weapon.gd:2197:_process_continuous_beam x12
+  MPDENETIM res://scripts/weapon.gd:2362:_end_beam x4
+  MPDENETIM res://scripts/weapon.gd:2447:_deal_beam_tick x1
+  MPDENETIM res://scripts/weapon.gd:2466:_deal_beam_tick x11
+  MPDENETIM res://scripts/weapon.gd:2527:_spawn_chain_lightning_fx x22
+  MPDENETIM res://scripts/weapon.gd:2626:_fire_at x73
+  MPDENETIM res://scripts/weapon.gd:2820:_fire_at x73
+  MPDENETIM res://scripts/weapon.gd:2918:_start_sword_swing x4
+  MPDENETIM res://scripts/weapon.gd:2961:_start_dagger_stab x88
+  MPDENETIM res://scripts/weapon.gd:2998:_start_topuz_slam x4
+  MPDENETIM res://scripts/weapon.gd:3038:_start_tirpan_reap x4
+  MPDENETIM res://scripts/weapon.gd:3095:_start_mizrak_thrust x4
+  MPDENETIM res://scripts/weapon.gd:3300:_start_kalkan_bash x4
+  MPDENETIM res://scripts/weapon.gd:3490:_spawn_melee_hit_fx x12
+  MPDENETIM res://scripts/weapon.gd:3587:_broadcast_attack_sound x83
+  MPDENETIM res://scripts/weapon.gd:3598:_broadcast_attack_chain x100
+  MPDENETIM res://scripts/weapon.gd:3630:_spawn_muzzle_flash x36
+  MPDENETIM res://scripts/weapon.gd:3640:_broadcast_weapon_icon_visibility x11
+  MPDENETIM res://scripts/weapon.gd:3685:_do_recoil x67
+  MPDENETIM res://scripts/weapon.gd:480:fire_pellets x20
+  MPDENETIM res://scripts/weapon_traits/seken_celik.gd:45:on_boomerang_bounce x4
+  GOSTERI gm_once char=1 skill=36
+  GOSTERI gm_sonra char=7 skill=7 terrain_arandi=false rect_arandi=false sahnede_kalan_node2d=0

@@ -4,9 +4,10 @@ extends Node
 ## olsun" + "bir dağın tepesindeymişiz gibi düşün" + "bir dağın üstünde bir kenarındaki düzlükte duruyormuşuz gibi olmalı"; uçurum önizlemesi 3
 ## onaylandı: "Olur, haritayı yaz"). Gerçek bake üzerinde:
 ##  - profil + dosyalar; düzlük adanın ~%130'u, hepsi oyun alanında, ulaşılamayan açık cep yok; ortada ana haritanın evi;
-##  - güney kenarı 8 karo + sarkıtlı uçurum yüzü, altı boş (gök); uçurum yüzü + dağ "Orman parçaları/Sis ormanı": oyuncuya kapalı, yaratığa açık;
-##  - yaratık doğuşu yüzde / dağda, yolu düzlüğe varır; yürünür hücre sislenmez, uçurumun dibi sisli;
-##  - kis_fx.gd ışık / ısı noktalarını profilin metasından okur (PLAN TUZAK 1); gök arkası (döşeli, yavaş akan gök + dalgalanan etek bulutları; kameraya bağlı değil) kurulur.
+##  - 2026-12-16 DÜZ HARİTA (kullanıcı: "dağı falan iptal et orayı dümdüz biyer yap bataklıktaki gibi çitlerle engel yap"): dağ / uçurum / gök yok,
+##    açıklık kapalı çit halkasıyla çevrili, çit + dışındaki sisli çam ormanı "Orman parçaları/Sis ormanı": oyuncuya kapalı, yaratığa açık;
+##  - yaratık doğuşu sisli ormanda, yolu açıklığa varır; yürünür hücre sislenmez, orman sisli;
+##  - kis_fx.gd ışık / ısı noktalarını profilin metasından okur (PLAN TUZAK 1).
 
 const MapProfiles: GDScript = preload("res://scripts/map_profiles.gd")
 const Meta: GDScript = preload("res://scripts/kis_ada_meta.gd")
@@ -77,15 +78,10 @@ func test_profile_files_and_flags() -> void:
 	var p: Dictionary = MapProfiles.get_profile(ID)
 	for key: String in ["sahne", "minimap", "sinir_karartma"]:
 		assert(ResourceLoader.exists(str(p[key])), "dosya yok: %s" % key)
-	var gok: Dictionary = p.get("gok_arka", {})
-	assert(ResourceLoader.exists(str(gok.get("doku", ""))) and ResourceLoader.exists(str(gok.get("bulut", ""))), "gök + bulut dokusu")
-	## kullanıcı: kameradan kayan gök "uçan ada" gibi duruyordu -> paralaks yok; sonra "hafif de olsa" hareket -> yavaş akış + küçük dalga
-	assert(not gok.has("kayma"), "gök kameraya bağlı kaymaz")
-	var hiz: Vector2 = gok.get("suzulme", Vector2.ZERO)
-	assert(hiz.length() > 0.0 and hiz.length() <= 4.0, "gök çok yavaş akar: %s" % hiz)
-	assert(float(gok.get("salinim", 0.0)) > 0.0 and float(gok.get("salinim", 0.0)) <= 4.0, "etek bulutları hafif dalgalanır")
+	## kullanıcı 2026-12-16: "dağı falan iptal et orayı dümdüz biyer yap bataklıktaki gibi çitlerle engel yap" -> gök arkası / bulut yok
+	assert(not p.has("gok_arka"), "düz harita: uçurum altı gök arkası yok")
 	assert(p.get("meta", null) == Meta, "kis_fx metası profilde")
-	assert(bool(p.get("ormandan_gelir", false)) and not bool(p.get("denizden_gelir", false)), "yaratıklar uçurumdan / dağdan, denizden değil")
+	assert(bool(p.get("ormandan_gelir", false)) and not bool(p.get("denizden_gelir", false)), "yaratıklar sisli ormandan, denizden değil")
 	assert(p.get("orman_dogus_geri", Vector2i.ZERO) == Meta.SIS_DOGUS_GERI)
 	assert(p["oyun_alani"] == Meta.PLAY_CELLS and p["dogus"] == Meta.SPAWN)
 	assert(bool(p.get("soguk", false)) and bool(p.get("kar_yagisi", false)), "Ayaz Dağı iklimi: üşüme + kar")
@@ -113,7 +109,7 @@ func test_summit_walkable_cliffs_and_mist() -> void:
 	var kar0: TileMapLayer = _layer("Yer/Kar 0")
 	for c: Vector2i in seen.keys():
 		assert(play.has_point(c), "oyun alanı dışına sızıldı: %s" % c)
-		assert(sis.get_cell_source_id(c) == -1, "uçurum / dağ hücresi yürünür: %s" % c)
+		assert(sis.get_cell_source_id(c) == -1, "çit / orman hücresi yürünür: %s" % c)
 		assert(kar0.get_cell_source_id(c) != -1, "yürünür hücre karlı değil: %s" % c)
 	var stray: int = 0
 	for y in range(play.position.y, play.end.y):
@@ -122,36 +118,39 @@ func test_summit_walkable_cliffs_and_mist() -> void:
 			if forest.get_cell_source_id(c) == -1 and not TC.call("is_cell_blocked", c) and not seen.has(c):
 				stray += 1
 	assert(stray == 0, "ulaşılamayan açık cep (doğuş / görev düşer): %d" % stray)
-	## güney uçurumu: doğuşun sütununda düzlüğün son satırının altında 8 karo yüz + sarkıt, sonra BOŞ (gök görünür), hücre herkese engel
+	## düz: dağ / uçurum yüzü yok, tek kar seviyesi; açıklık kapalı çit halkasıyla çevrili, çit + çit dışı orman yalnız oyuncuya kapalı
+	for path: String in ["Yer/Uçurum 0", "Yer/Uçurum 1", "Yer/Kar 1", "Yer/Kar ayak 1"]:
+		var l := _harita.get_node_or_null(path) as TileMapLayer
+		assert(l == null or l.get_used_cells().is_empty(), "düz haritada dağ / uçurum karosu: %s" % path)
+	var cit: TileMapLayer = _layer("Çit/Çit")
+	assert(cit.get_used_cells().size() > 200, "çit halkası: %d" % cit.get_used_cells().size())
+	for c: Vector2i in cit.get_used_cells():
+		assert(sis.get_cell_source_id(c) != -1 and not seen.has(c), "çit yalnız oyuncuya engel, yürünmez: %s" % c)
+		assert(kar0.get_cell_source_id(c) != -1, "çitin altı kar: %s" % c)
+	for c: Vector2i in seen.keys():
+		for d: Vector2i in SIDES:
+			var n: Vector2i = c + d
+			assert(seen.has(n) or cit.get_cell_source_id(n) != -1 or TC.call("is_cell_blocked", n), "açıklık çitsiz yerden dışarı açılıyor: %s" % n)
+	var ormanda: int = 0
+	for path: String in ["Shader Eklenecek/Ağaç 0", "Shader Eklenecek/Ağaç 1"]:
+		ormanda += _layer(path).get_used_cells().size()
+	assert(ormanda > 2000, "çit dışı sık çam ormanı: %d" % ormanda)
+	for path: String in ["Yer/Kar 0"]:
+		var mat := _layer(path).material as ShaderMaterial
+		assert(mat != null and mat.shader.resource_path == "res://scenes/kis_zemin.gdshader", "kar shader'ı: %s" % path)
+	## sis: yürünür hücre sislenmez, çitin 8 hücre dışı sisli
+	var img: Image = (load(str(MapProfiles.get_profile(ID)["sinir_karartma"])) as Texture2D).get_image()
+	var px: int = Karartma.PX
+	for c: Vector2i in seen.keys():
+		assert(img.get_pixel(c.x * px + px / 2, c.y * px + px / 2).a == 0.0, "yürünür hücre sisli: %s" % c)
 	var sx: int = (TC.call("cell_of", Meta.SPAWN) as Vector2i).x
 	var lip: int = -1
 	for c: Vector2i in seen.keys():
 		if c.x == sx:
 			lip = maxi(lip, c.y)
-	var face: TileMapLayer = _layer("Yer/Uçurum 0")
-	for r in range(1, 9):
-		var c := Vector2i(sx, lip + r)
-		assert(face.get_cell_source_id(c) != -1, "güney uçurum yüzü eksik: %s" % c)
-		assert(sis.get_cell_source_id(c) != -1, "uçurum yüzü yalnız oyuncuya kapalı: %s" % c)
-	var below := Vector2i(sx, lip + 14)
-	for path: String in ["Yer/Uçurum 0", "Yer/Kar 0"]:
-		assert(_layer(path).get_cell_source_id(below) == -1, "uçurumun altında karo var (gök görünmeli): %s" % path)
-	assert(forest.get_cell_source_id(below) != -1, "uçurumun altı herkese engel")
-	## kar katmanları Ayaz Dağı'nın kar shader'ında, yüz katmanı malzemesiz (oyunda renk ayarı takılır)
-	for path: String in ["Yer/Kar 0", "Yer/Kar 1", "Yer/Kar ayak 1"]:
-		var mat := _layer(path).material as ShaderMaterial
-		assert(mat != null and mat.shader.resource_path == "res://scenes/kis_zemin.gdshader", "kar shader'ı: %s" % path)
-	assert(_layer("Yer/Uçurum 1").get_used_cells().size() > 100, "kuzeyde dağ duvarı yüzleri")
-	## kullanıcı: "katman katman artışı sevmedim direk tek bir dikey artış olsun" -> dağ tek seviye, basamak katmanı yok
-	assert(_harita.get_node_or_null("Yer/Kar 2") == null and _harita.get_node_or_null("Yer/Uçurum 2") == null, "dağ tek dik duvar")
-	## sis: yürünür hücre sislenmez, uçurum dibi sisli
-	var img: Image = (load(str(MapProfiles.get_profile(ID)["sinir_karartma"])) as Texture2D).get_image()
-	var px: int = Karartma.PX
-	for c: Vector2i in seen.keys():
-		assert(img.get_pixel(c.x * px + px / 2, c.y * px + px / 2).a == 0.0, "yürünür hücre sisli: %s" % c)
-	var mist: float = img.get_pixel(sx * px + px / 2, (lip + 12) * px + px / 2).a
-	print("KIS_ADA ucurum_dibi_sis=%.2f" % mist)
-	assert(mist > 0.4, "uçurum dibi sisli: %.2f" % mist)
+	var mist: float = img.get_pixel(sx * px + px / 2, (lip + 8) * px + px / 2).a
+	print("KIS_ADA orman_sisi=%.2f" % mist)
+	assert(mist > 0.4, "çit dışı orman sisli: %.2f" % mist)
 	_teardown()
 
 
@@ -207,34 +206,9 @@ func test_winter_fx_reads_profile_meta_and_fires_on_summit() -> void:
 	_teardown()
 
 
-func test_sky_backdrop() -> void:
+func test_no_sky_backdrop() -> void:
 	var n: Node2D = Gok.new()
 	add_child(n)
 	n.call("setup", MapProfiles.get_profile(ID))
-	var gok := n.get_node_or_null("Gok") as Sprite2D
-	assert(gok != null and gok.z_index < -1 and not gok.z_as_relative, "gök haritanın en alt katmanının altında")
-	assert(gok.texture_repeat == CanvasItem.TEXTURE_REPEAT_ENABLED, "gök dokusu döşenir")
-	## kullanıcı: kayan / süzülen bulutlar "uçan ada" gibi duruyordu -> gök ve bulutlar dünyaya sabit, kare başına iş yok
-	assert(not n.is_processing(), "hareket shader'da, kare başına betik işi yok")
-	var gm := gok.material as ShaderMaterial
-	assert(gm != null, "gök akış shader'ı")
-	var v: Vector2 = gm.get_shader_parameter("suzulme")
-	var donus: float = float(ProjectSettings.get_setting("rendering/limits/time/time_rollover_secs", 3600.0))
-	assert(is_equal_approx(fposmod(absf(v.x) * donus, 512.0), 0.0) or is_equal_approx(fposmod(absf(v.x) * donus, 512.0), 512.0),
-		"akış TIME rollover'ında dikişsiz: %s" % v)
-	var alan: Rect2i = Meta.PLAY_CELLS
-	var kapsam := Rect2(gok.position, gok.region_rect.size)
-	assert(kapsam.grow(-1000.0).encloses(Rect2(Vector2(alan.position) * 16.0, Vector2(alan.size) * 16.0)), "gök haritayı bol taşar")
-	var clouds: int = 0
-	for c: Node in n.get_children():
-		if c is Sprite2D and (c as Sprite2D).region_enabled and c != gok:
-			clouds += 1
-			assert((c as Sprite2D).z_index > Karartma.Z and (c as Sprite2D).material != null, "etek bulutu sisin önünde, dalgalanır")
-	assert(clouds == (Meta.ETEK_BULUT as Array).size() and clouds > 20, "etek bulutları: %d" % clouds)
+	assert(n.get_child_count() == 0, "düz haritada gök arkası kurulmaz")
 	n.free()
-	var empty: Node2D = Gok.new()
-	add_child(empty)
-	empty.call("setup", MapProfiles.get_profile("bataklik_ada"))
-	assert(empty.get_child_count() == 0, "gök arkası olmayan haritada boş")
-	empty.free()
-	assert((load("res://scripts/main.gd") as GDScript).source_code.contains("gok_arka.gd"), "main.gd gök arkasını kurar")

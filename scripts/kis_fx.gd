@@ -5,6 +5,7 @@ const MetaScript := preload("res://scripts/kis_meta.gd")
 const MapProfilesScript := preload("res://scripts/map_profiles.gd")
 const FireLightScript := preload("res://scripts/kis_ates_isik.gd")
 const ColdLightScript := preload("res://scripts/kis_kristal_isik.gd")
+const FireAmbient := preload("res://scripts/fire_ambient.gd")
 const SMOKE_FRAMES := [
 	preload("res://assets/generated/fx_burn_smoke_a_frames.tres"),
 	preload("res://assets/generated/fx_burn_smoke_b_frames.tres"),
@@ -41,6 +42,7 @@ func _ready() -> void:
 		n.set("glow_radius", prof["r"])
 		n.position = l[1]
 		add_child(n)
+		FireAmbient.mark(n, kind)
 	for h: Array in meta.get("HEAT_SOURCES", []):
 		var hn := Node2D.new()
 		hn.name = "Isi_" + str(h[0])

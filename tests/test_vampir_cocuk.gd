@@ -1,10 +1,10 @@
 extends Node
 
 ## Kullanıcı isteği (2026-09-21): yeni karakter "Vampir Çocuk" (roster id 13) - yetenekleri kalkan yerine can harcar
-## (E maks. canın %4'ü, R bedelsiz; Q standart kalkan tarifesini öder - 2026-10-08), pasif %1 can emme + her 1 saldırı gücü için 1 can.
+## (E maks. canın %4'ü, R bedelsiz; Q standart kalkan tarifesini öder - 2026-10-08), pasif %1 can emme + her 1 güç için 1 can.
 ##   Q: yakındaki 4 düşmana %220 hasar (6sn); Kan Kalkanı evrimi hasarın %6'sı kadar kalkan yeniler
 ##   E: 5sn yarasa formu: %60 hız, %80 hasar azaltma, temas hasarı %140, silahlar gövdeye çekilir (22sn)
-##   R: 20 sn süreli (90 sn bekleme, elle kapatılamaz); 3 küçük yarasa, %100 hasar, dönünce saldırı gücünün %4'ü kadar can (2026-10-10: %5 -> %4), hız saldırı hızıyla artar
+##   R: 20 sn süreli (90 sn bekleme, elle kapatılamaz); 6 küçük yarasa, %100 hasar, dönünce gücünün %4'ü kadar can (2026-10-10: %5 -> %4), hız saldırı hızıyla artar
 ## Bu test oyun mantığını (player.gd), paylaşılan formülleri (vampir_math.gd) ve diğer istemcideki kozmetik kopyayı
 ## (remote_player.gd) doğrular - kaster görür ama diğerleri görmez hata sınıfı için (bkz. CLAUDE.md).
 
@@ -84,7 +84,7 @@ func _cleanup() -> void:
 	_spawned.clear()
 
 
-## Tam sağlık + bilinen saldırı gücü ile başlatır (pasif maks. can senkronu ilk karede çalışsın).
+## Tam sağlık + bilinen güç ile başlatır (pasif maks. can senkronu ilk karede çalışsın).
 func _ready_player(player: Node) -> void:
 	player._process_vampir(0.016)
 	player.health = player.max_health
@@ -145,7 +145,7 @@ func test_timing_tables() -> void:
 	assert(P.VAMPIR_R_DAMAGE_RATIO == 1.0 and P.VAMPIR_R_HEAL_RATIO == 0.04)
 	## 2026-09-28 yetenek evrimleri: taban yarasa formu %30 hız / hasar azaltma yok; "Gece Uçuşu" %60, "Gölge Kanatlar" %70 azaltma.
 	assert(P.VAMPIR_BAT_SPEED_MULT == 1.3 and P.EVO_VAMPIR_BAT_FAST_SPEED_MULT == 1.6 and P.EVO_VAMPIR_BAT_DAMAGE_TAKEN_MULT == 0.3)
-	assert(VampirMath.BAT_COUNT == 3 and P.EVO_VAMPIR_R_EXTRA_BATS == 2, "R: 3 yarasa (+2 evrimle)")
+	assert(VampirMath.BAT_COUNT == 6 and P.EVO_VAMPIR_R_EXTRA_BATS == 4, "R: 6 yarasa (+4 evrimle)")
 
 
 func test_shared_pull_math() -> void:
@@ -167,8 +167,8 @@ func test_passive_max_health_follows_attack_power_and_lifesteal_is_two_percent()
 	var before: float = player.max_health
 	var ap: float = player.damage_bonus
 	player._process_vampir(0.016)
-	assert(is_equal_approx(player.max_health, before + floorf(ap)), "her 1 saldırı gücü = 1 maks. can: %s -> %s (AP %s)" % [before, player.max_health, ap])
-	## Saldırı gücü artınca fark eklenir (yeniden yazılmaz), düşünce çıkarılır.
+	assert(is_equal_approx(player.max_health, before + floorf(ap)), "her 1 güç = 1 maks. can: %s -> %s (AP %s)" % [before, player.max_health, ap])
+	## Güç artınca fark eklenir (yeniden yazılmaz), düşünce çıkarılır.
 	var mid: float = player.max_health
 	player.damage_bonus += 7.0
 	player._process_vampir(0.016)
@@ -430,7 +430,7 @@ func test_r_costs_nothing_and_bats_attack_and_heal() -> void:
 		player._process_vampir(0.0167)
 		player._vampir_swarm._physics_process(0.0167)
 	assert(enemy.hits.size() >= 3, "yarasalar defalarca vurmalı, vuruş sayısı: %d" % enemy.hits.size())
-	assert(is_equal_approx(enemy.hits[0], player.damage_bonus * 1.0), "yarasa vuruşu %%100 saldırı gücü: %s" % str(enemy.hits[0]))
+	assert(is_equal_approx(enemy.hits[0], player.damage_bonus * 1.0), "yarasa vuruşu %%100 güç: %s" % str(enemy.hits[0]))
 	assert(is_equal_approx(player.health, player.max_health), "aktifken can eksilmez: %s" % player.health)
 	_cleanup()
 
@@ -441,7 +441,7 @@ func test_r_bat_return_heals_four_percent_of_attack_power_and_speed_scales_with_
 	player.health = player.max_health - 40.0
 	var h0: float = player.health
 	player.vampir_bat_returned(Vector2.ZERO)
-	## 2026-10-10 (kullanıcı: "ulti can yenileme saldırı gücü oranını %5 den %4 e düşür"): 0,05 -> 0,04.
+	## 2026-10-10 (kullanıcı: "ulti can yenileme güç oranını %5 den %4 e düşür"): 0,05 -> 0,04.
 	assert(is_equal_approx(float(player.VAMPIR_R_HEAL_RATIO), 0.04), "oran sabiti 0,04")
 	assert(is_equal_approx(player.health, h0 + player.damage_bonus * 0.04), "dönüş: AP'nin %%4'ü kadar can")
 	player.fire_rate_mult = 1.0

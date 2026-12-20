@@ -436,7 +436,7 @@ func test_korsan_bombardment_damage_lands_when_the_shells_do() -> void:
 	assert(enemy.hits.is_empty(), "mermiler düşerken hasar henüz gelmez")
 	assert(get_tree().current_scene.get_child_count() > 0)
 	await _wait(KorsanMath.STRIKE_FALL_TIME + 0.15)
-	assert(enemy.hits.size() == 1 and is_equal_approx(enemy.hits[0], player.damage_bonus * player.KORSAN_BOMBARDMENT_DAMAGE_RATIO), "mermi inince %%150 saldırı gücü: %s" % str(enemy.hits))
+	assert(enemy.hits.size() == 1 and is_equal_approx(enemy.hits[0], player.damage_bonus * player.KORSAN_BOMBARDMENT_DAMAGE_RATIO), "mermi inince %%150 güç: %s" % str(enemy.hits))
 	var strikes: int = 0
 	for c in get_tree().current_scene.get_children():
 		var sc: Variant = c.get_script()

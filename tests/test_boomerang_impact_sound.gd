@@ -16,7 +16,7 @@ extends Node
 
 const BoomerangScene: PackedScene = preload("res://scenes/boomerang_projectile.tscn")
 const EnemyScene: PackedScene = preload("res://scenes/creatures/enemy_rat1.tscn")
-const IMPACT_SOUND_PATH := "res://assets/audio/boomerang isabet.mp3"
+const IMPACT_SOUND_PATH := "res://assets/audio/chakram/chakram_isabet.mp3"
 ## Eski/yeni spin sesi seviyesi (boomerang_projectile.tscn "Sound" node)
 const SPIN_VOLUME_BEFORE_DB := -14.0
 
@@ -121,12 +121,33 @@ func test_spin_sound_increased_by_50_percent() -> void:
 	var proj: Node = BoomerangScene.instantiate()
 	var sound: AudioStreamPlayer2D = proj.get_node_or_null("Sound")
 	assert(sound != null, "Spin ses çalıcısı (Sound) bulunamadı")
-	assert(sound.stream != null and sound.stream.resource_path.ends_with("boomerang_spin.mp3"),
+	assert(sound.stream != null and sound.stream.resource_path.ends_with("chakram_spin_loop.wav"),
 		"Sound node'u spin sesini değil başka bir sesi çalıyor")
-	## %50 artış = genlik x1.5 = +20*log10(1.5) = +3.52 dB (-10.48); 2026-10-19 "sesi düşük silahlar" turunda -6.5 (ölçüm: etkin -32,3 -> -28,3 dB)
-	var expected: float = -6.5
+	## %50 artış = genlik x1.5 = +20*log10(1.5) = +3.52 dB (-10.48); 2026-10-19 turunda -6.5; 2026-12-17 yeni chakram döngü sesiyle -7.5 (ölçüm: ortalama -29,2 dB)
+	var expected: float = -7.5
 	assert(absf(sound.volume_db - expected) < 0.02,
 		"Spin sesi %%50 artmamış: %s dB (beklenen ~%s)" % [sound.volume_db, expected])
 	assert(sound.volume_db > SPIN_VOLUME_BEFORE_DB,
 		"Spin sesi eskisinden daha kısık görünüyor")
 	proj.free()
+
+
+func test_spin_loop_matches_rotation_period() -> void:
+	var proj: Node = BoomerangScene.instantiate()
+	var sound: AudioStreamPlayer2D = proj.get_node("Sound")
+	var wav := sound.stream as AudioStreamWAV
+	assert(wav != null and wav.loop_mode == AudioStreamWAV.LOOP_FORWARD,
+		"Spin sesi döngülü (loop) değil")
+	var loop_sec: float = float(wav.get_length())
+	assert(absf(loop_sec - proj.SPIN_LOOP_SEC) < 0.01,
+		"SPIN_LOOP_SEC dosya uzunluğuyla uyuşmuyor: %s / %s" % [loop_sec, proj.SPIN_LOOP_SEC])
+	add_child(proj)
+	for deg in [480.0, 480.0 * 1.6, 300.0]:
+		proj.spin_speed_deg = deg
+		proj._sync_spin_sound()
+		var rot_period: float = 360.0 / deg
+		var played_period: float = loop_sec / sound.pitch_scale
+		assert(absf(played_period - rot_period) < 0.01,
+			"Ses döngüsü dönüşle uyuşmuyor (spin %s): döngü %s sn, tur %s sn" % [deg, played_period, rot_period])
+	proj.queue_free()
+

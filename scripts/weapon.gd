@@ -1,6 +1,7 @@
 extends Node2D
 
 const BuyucuFxScript := preload("res://scripts/buyucu_fx.gd")
+const WeaponHitFx := preload("res://scripts/weapon_hit_fx.gd")
 const AudioBuses := preload("res://scripts/audio_buses.gd")
 
 const PhysicsInterp := preload("res://scripts/physics_interp.gd")
@@ -131,6 +132,7 @@ func _effective_fire_wait() -> float:
 			wait = 1.0 / (1.0 / maxf(0.01, wait) + TRUE_DAMAGE_ATTACK_SPEED_BONUS / _base_fire_rate)
 	if is_instance_valid(enchant_behavior):
 		wait /= 1.0 + enchant_behavior.attack_speed_bonus()
+		wait /= 1.0 + enchant_behavior.combo_speed()
 		if _is_uzunkilic:
 			wait *= enchant_behavior.orbit_cd_mult()
 	var owner_p: Node = get_parent()
@@ -295,13 +297,14 @@ func set_yay_multishot_bonus(bonus: int) -> void:
 
 var enchant_behavior: Node = null
 const WeaponTraitsScript := preload("res://scripts/weapon_traits/weapon_traits.gd")
+const WeaponCombosScript := preload("res://scripts/weapon_combos.gd")
 var enchant_stats: Dictionary = {}
 var _enchant_extra_shot: bool = false
 var _shot_damage_mult: float = 1.0
 var _shot_angle_offset: float = 0.0
 
 
-func set_enchant(ench: Dictionary) -> void:
+func set_enchant(ench: Dictionary, combos: Array = []) -> void:
 	if is_instance_valid(enchant_behavior):
 		remove_child(enchant_behavior)
 		enchant_behavior.queue_free()
@@ -312,6 +315,7 @@ func set_enchant(ench: Dictionary) -> void:
 	_enchant_orig_props.clear()
 	if not ench.is_empty():
 		enchant_stats = EnchantDefs.resolve(ench, str(get_meta("shop_key", "")))
+		WeaponCombosScript.apply_stats(enchant_stats, str(get_meta("shop_key", "")), combos)
 		var ench_id: String = str(ench.get("id", ""))
 		var path: String = WeaponTraitsScript.script_path(ench_id) if WeaponTraitsScript.is_trait(ench_id) else "res://scripts/enchants/%s.gd" % ench_id
 		if not ResourceLoader.exists(path):
@@ -320,27 +324,45 @@ func set_enchant(ench: Dictionary) -> void:
 			var b := Node.new()
 			b.set_script(load(path))
 			b.name = "EnchantBehavior"
+			b.set("combos", combos.duplicate(true))
 			add_child(b)
 			b.setup(self, enchant_stats)
 			enchant_behavior = b
+	set_meta("combo_sig", WeaponCombosScript.signature(combos) if is_instance_valid(enchant_behavior) else "")
 	yay_multishot_bonus = 0 if (is_instance_valid(enchant_behavior) and enchant_behavior.overrides_multishot()) else _pure_yay_multishot
 	_recompute_attack_range()
 	_mag_refresh_capacity()
 	enchant_glow_tier = EnchantGlowScript.tier_for(ench)
-	var stat_tier: int = enchant_glow_tier + EnchantDefs.plus_count(ench)
-	set_tier_damage_mult(tier_damage_mult(stat_tier))
+	var stat_tier: int = EnchantDefs.stat_tier(ench, enchant_glow_tier)
+	set_tier_damage_mult(tier_damage_mult_for(WeaponTierArt.key_from_scene(scene_file_path), stat_tier))
 	set_shop_fire_rate_mult(tier_fire_rate_mult(stat_tier))
 	if icon_sprite:
 		EnchantGlowScript.attach(icon_sprite, enchant_glow_tier)
 
 
-const TIER_DAMAGE_PER_STEP := 0.10
+const TIER_DAMAGE_PER_STEP := 0.12
 const TIER_FIRE_RATE_PER_STEP := 0.05
 const TIER_LINEAR_STEPS := 4
 
 
 static func tier_damage_mult(tier: int) -> float:
 	return 1.0 + TIER_DAMAGE_PER_STEP * float(maxi(0, tier - 1))
+
+
+static func tier_ap_step(key: String) -> int:
+	var base: int = WeaponCatalogScript.base_ap_pct(key)
+	return maxi(1, roundi(float(base) * TIER_DAMAGE_PER_STEP)) if base > 0 else 0
+
+
+static func tier_ap_pct(key: String, tier: int) -> int:
+	return WeaponCatalogScript.base_ap_pct(key) + tier_ap_step(key) * maxi(0, tier - 1)
+
+
+static func tier_damage_mult_for(key: String, tier: int) -> float:
+	var base: int = WeaponCatalogScript.base_ap_pct(key)
+	if base <= 0:
+		return tier_damage_mult(tier)
+	return float(tier_ap_pct(key, tier)) / float(base)
 
 
 static func tier_fire_rate_mult(tier: int) -> float:
@@ -350,6 +372,7 @@ static func tier_fire_rate_mult(tier: int) -> float:
 
 
 const EnchantGlowScript := preload("res://scripts/enchant_weapon_glow.gd")
+const WeaponCatalogScript := preload("res://scripts/weapon_catalog.gd")
 var enchant_glow_tier: int = 0
 const WeaponTierArt := preload("res://scripts/weapon_tier_art.gd")
 const WeaponTipScript := preload("res://scripts/weapon_tip.gd")
@@ -454,7 +477,7 @@ func fire_pellets(target: Node2D, angles: Array, dmg_mult: float = 1.0) -> void:
 			proj.source_weapon = self
 		if "slow_percent" in proj:
 			proj.slow_percent = _player_stat("item_enemy_slow_percent")
-		if NetworkManager.is_multiplayer_active:
+		if NetworkManager.net_active(self):
 			NetworkManager.broadcast_projectile.rpc(projectile_scene.resource_path, global_position, dir,
 				float(proj.get("speed")) if "speed" in proj else 0.0, proj.scale, Vector2.ZERO, multiplayer.get_unique_id(), {})
 
@@ -488,14 +511,14 @@ func _spawn_enchant_projectile_now(from_pos: Vector2, dir: Vector2, dmg: float, 
 		proj.set_meta(m, metas[m])
 	if not look.is_empty():
 		EnchantFx.apply_projectile_look(proj, look)
-	if NetworkManager.is_multiplayer_active:
+	if NetworkManager.net_active(self):
 		NetworkManager.broadcast_projectile.rpc(projectile_scene.resource_path, from_pos, proj.direction,
 			float(proj.get("speed")) if "speed" in proj else 0.0, proj.scale, Vector2.ZERO, multiplayer.get_unique_id(), _net_look(look))
 	return proj
 
 
 func broadcast_projectile_redirect(proj: Node2D, dir: Vector2, look: Dictionary) -> void:
-	if not NetworkManager.is_multiplayer_active or projectile_scene == null or not is_instance_valid(proj):
+	if not NetworkManager.net_active(self) or projectile_scene == null or not is_instance_valid(proj):
 		return
 	var lk: Dictionary = look.duplicate()
 	lk["pierce"] = int(lk.get("pierce", 0)) + 1
@@ -528,7 +551,7 @@ var _surge_shot: bool = false
 func arcane_surge(dmg_mult: float) -> void:
 	_surge_pending_mult = maxf(_surge_pending_mult, dmg_mult)
 	var owner_node: Node = get_parent()
-	if owner_node == null or owner_node.get("is_dead") == true or owner_node.get("is_downed") == true 			or owner_node.get("is_in_merchant_zone") == true or not can_process():
+	if owner_node == null or owner_node.get("is_dead") == true or owner_node.get("is_downed") == true 			or _holstered(owner_node) or not can_process():
 		return
 	var target: Node2D = _get_target_enemy() if continuous_beam else 			(_make_facing_direction_target() if ((fire_in_facing_direction or _rim_spin) and icon_sprite) else _get_target_enemy())
 	if continuous_beam:
@@ -555,6 +578,7 @@ func _take_surge_mult() -> float:
 func on_enchant_event(event: String, data: Dictionary) -> void:
 	if is_instance_valid(enchant_behavior):
 		enchant_behavior.on_event(event, data)
+		enchant_behavior.combo_event(event, data)
 
 
 func _enchant_aoe_mult() -> float:
@@ -595,6 +619,7 @@ var _tier_damage_mult: float = 1.0
 @onready var fire_timer: Timer = $FireTimer
 @onready var icon_sprite = get_node_or_null("Icon")
 var shadow_sprite: Sprite2D
+var stand_mode: bool = false
 var _icon_base_scale: Vector2 = Vector2.ONE
 var _punch_tween: Tween = null
 var _icon_pixel_size: Vector2 = Vector2(64.0, 64.0)
@@ -734,6 +759,8 @@ func _ready() -> void:
 		const SHADOW_TRANSPARENCY := 0.6
 		shadow_sprite.modulate = Color(1, 1, 1, 1.0 - SHADOW_TRANSPARENCY)
 		_attach_shadow_under_owner.call_deferred()
+		if not stand_mode:
+			_spirit_hand = SpiritHandScript.attach(self, icon_sprite, _tier_art_key, parent as Node2D, _wf_vis)
 		_icon_pixel_size = _measure_icon_pixel_size()
 
 		if melee_icon_rest_rotation_deg != 0.0:
@@ -807,8 +834,16 @@ func damage_stat_mult() -> float:
 	return WEAPON_DAMAGE_MULT
 
 
+var _mount_power: float = 1.0
+
+
+func set_mount_power(value: float) -> void:
+	_mount_power = value
+	_recompute_damage()
+
+
 func _recompute_damage() -> void:
-	damage = (_base_damage + _card_damage_bonus + _shop_damage_bonus) * _tier_damage_mult * damage_stat_mult()
+	damage = (_base_damage + _card_damage_bonus + _shop_damage_bonus) * _tier_damage_mult * damage_stat_mult() * _mount_power
 
 
 func set_shop_fire_rate_mult(mult: float) -> void:
@@ -852,25 +887,35 @@ const BOOMERANG_BASE_SPEED_MULT := 0.65
 func enchant_on_boomerang_apex(proj: Node2D) -> void:
 	if is_instance_valid(enchant_behavior):
 		enchant_behavior.on_boomerang_apex(proj)
+		if is_instance_valid(proj):
+			enchant_behavior.combo_emit("apex", {"pos": proj.global_position, "proj": proj})
 
 
 func enchant_on_boomerang_caught(proj: Node2D) -> void:
 	if is_instance_valid(enchant_behavior):
 		enchant_behavior.on_boomerang_caught(proj)
+		enchant_behavior.combo_emit("return", {"pos": (get_parent() as Node2D).global_position if get_parent() is Node2D else global_position})
 
 
 func enchant_on_boomerang_bounce(proj: Node2D, from_body: Node, to_body: Node) -> void:
 	if is_instance_valid(enchant_behavior):
 		enchant_behavior.on_boomerang_bounce(proj, from_body, to_body)
+		if is_instance_valid(to_body) and to_body is Node2D:
+			enchant_behavior.combo_emit("rico", {"t": to_body, "pos": (to_body as Node2D).global_position, "proj": proj,
+				"dmg": float(proj.get("damage")) * float(proj.get("bounce_dmg_mult")) if is_instance_valid(proj) and "bounce_dmg_mult" in proj else damage})
 
 
 func enchant_on_explode(proj: Node2D, pos: Vector2) -> void:
 	if is_instance_valid(enchant_behavior):
 		enchant_behavior.on_explode(proj, pos)
+		var r: float = float(proj.get("splash_radius")) if is_instance_valid(proj) and "splash_radius" in proj else 60.0
+		enchant_behavior.combo_emit("explode", {"pos": pos, "r": r, "victims": Enemy.get_enemies_near(get_tree(), pos, r)})
 
 
 func enchant_on_owner_damaged(amount: float, source: Node) -> float:
-	return enchant_behavior.on_owner_damaged(amount, source) if is_instance_valid(enchant_behavior) else amount
+	if not is_instance_valid(enchant_behavior):
+		return amount
+	return enchant_behavior.combo_hurt(enchant_behavior.on_owner_damaged(amount, source), source)
 
 
 func enchant_block_chance() -> float:
@@ -906,6 +951,14 @@ func set_weapon_tier(tier: int) -> void:
 	if not tier_icon_textures.is_empty() and icon_sprite:
 		var idx: int = clamp(_current_tier - 1, 0, tier_icon_textures.size() - 1)
 		icon_sprite.texture = tier_icon_textures[idx]
+
+
+func _vfx_peer() -> int:
+	if stand_mode and get_parent() != null:
+		var v: Variant = get_parent().get("net_vfx_id")
+		if v is int and int(v) < 0:
+			return int(v)
+	return multiplayer.get_unique_id()
 
 
 func _player_stat(stat_name: String) -> float:
@@ -1071,6 +1124,8 @@ var _wf_leap: float = 0.0
 var _wf_has_target: bool = false
 var _wf_back: Sprite2D = null
 var _ascend_request: int = 0
+const SpiritHandScript := preload("res://scripts/spirit_hand.gd")
+var _spirit_hand: Node2D = null
 
 
 func play_ascend() -> void:
@@ -1082,10 +1137,10 @@ func _release_ascend() -> void:
 		return
 	WeaponFollowMath.queue_ascend(_wf_vis, _ascend_request)
 	var owner_player: Node = get_parent()
-	if NetworkManager.is_multiplayer_active and owner_player != null and owner_player.has_method("_get_weapon_index"):
+	if NetworkManager.net_active(self) and owner_player != null and owner_player.has_method("_get_weapon_index"):
 		var slot_idx: int = owner_player._get_weapon_index(self)
 		if slot_idx >= 0:
-			NetworkManager.send_player_vfx(multiplayer.get_unique_id(), "weapon_ascend", global_position, {"slot_index": slot_idx, "t": _ascend_request})
+			NetworkManager.send_player_vfx(_vfx_peer(), "weapon_ascend", global_position, {"slot_index": slot_idx, "t": _ascend_request})
 	_ascend_request = 0
 
 
@@ -1098,6 +1153,8 @@ func _wf_update(owner_node: Node2D, bob: float, delta: float) -> void:
 		_wf_owner_vel = (op - _wf_owner_prev) / delta
 	_wf_owner_prev = op
 	var kind: int = WeaponFollowMath.slot_kind(_target_local_offset)
+	if _spirit_hand != null:
+		_spirit_hand.set("kind", kind)
 	var r: Array = WeaponFollowMath.spring_step(_wf_w, _wf_v, WeaponFollowMath.move_target(_wf_owner_vel),
 			WeaponFollowMath.spring_w(kind), WeaponFollowMath.SPRING_ZETA, delta)
 	_wf_w = r[0]
@@ -1105,7 +1162,8 @@ func _wf_update(owner_node: Node2D, bob: float, delta: float) -> void:
 	var b: float = bob * WeaponFollowMath.bob_scale(_wf_w)
 	_last_bob = b
 	var home: Vector2 = _target_local_offset + WeaponFollowMath.charge_offset(kind, _wf_w) + Vector2(0.0, b)
-	var force: bool = not icon_faces_target and not _owner_gone
+	var warded: bool = HouseSiege.sheltered(owner_node)
+	var force: bool = (not icon_faces_target or stand_mode) and not _owner_gone and not warded
 	var sc: Dictionary = WeaponFollowMath.scan(owner_node)
 	if _is_kalkan and not _owner_gone:
 		var th: Array = KalkanGuard.threat(owner_node)
@@ -1117,10 +1175,10 @@ func _wf_update(owner_node: Node2D, bob: float, delta: float) -> void:
 	if _is_kalkan:
 		home = _kalkan_cover_home(home, owner_node, delta)
 	_release_ascend()
-	if _owner_gone:
+	if _owner_gone or warded:
 		WeaponFollowMath.cancel_ascend(_wf_vis)
-	var want: bool = (bool(sc["seen"]) or _wf_has_target or _kalkan_threat != Vector2.ZERO or WeaponFollowMath.is_ascending(_wf_vis)) and not _owner_gone and not HideBrushScript.is_hidden(owner_node)
-	WeaponFollowMath.step_visibility(_wf_vis, want, force, now, kind, _owner_gone)
+	var want: bool = (bool(sc["seen"]) or _wf_has_target or _kalkan_threat != Vector2.ZERO or WeaponFollowMath.is_ascending(_wf_vis)) and not _owner_gone and not warded and not HideBrushScript.is_hidden(owner_node)
+	WeaponFollowMath.step_visibility(_wf_vis, want, force, now, kind, _owner_gone or warded)
 	if _is_kalkan:
 		_kalkan_publish_guard(owner_node)
 	var mount: Dictionary = {}
@@ -1262,8 +1320,15 @@ func _physics_process(delta: float) -> void:
 	_update_icon_shadow()
 
 
+static func _holstered(o: Node) -> bool:
+	return o.get("is_in_merchant_zone") == true or HouseSiege.sheltered(o)
+
+
 func _update_icon_shadow() -> void:
 	if not (shadow_sprite and is_instance_valid(shadow_sprite)):
+		return
+	if stand_mode or not WeaponFollowMath.WEAPON_SHADOWS:
+		shadow_sprite.visible = false
 		return
 	if not icon_sprite:
 		shadow_sprite.visible = false
@@ -1332,7 +1397,7 @@ func _process(delta: float) -> void:
 		_cancel_reload()
 		_burst_left = 0
 		return
-	if owner_node and owner_node.get("is_in_merchant_zone") == true:
+	if owner_node and _holstered(owner_node):
 		if continuous_beam:
 			_end_beam()
 		return
@@ -1475,7 +1540,7 @@ func _on_fire_timer_timeout() -> void:
 		return
 	if owner_node and owner_node.get("is_stunned") == true:
 		return
-	if owner_node and owner_node.get("is_in_merchant_zone") == true:
+	if owner_node and _holstered(owner_node):
 		return
 	if _owner_hidden_in_brush(owner_node):
 		return
@@ -1501,16 +1566,15 @@ func _on_fire_timer_timeout() -> void:
 		YinYangBookScript.idle_shot(self)
 
 
-const ITEM_ILIDARIC_EVERY := 8
 var _item_attack_count: int = 0
 
 
 func _item_on_attack(target: Node2D) -> void:
 	var p: Node = get_parent()
-	if p == null or not p.has_method("has_item"):
+	if p == null or not p.has_method("has_passive"):
 		return
 	_item_attack_count += 1
-	if p.has_item("ilidaricin_kilici") and _item_attack_count % ITEM_ILIDARIC_EVERY == 0 and is_instance_valid(target):
+	if p.has_passive("ilidaricin_kilici") and _item_attack_count % maxi(1, int(Items.val("ilidaricin_kilici", "every"))) == 0 and is_instance_valid(target):
 		_fire_at_delayed(target, ITEM_DOUBLE_FIRE_VISUAL_DELAY)
 	p.item_on_weapon_attack()
 
@@ -1530,29 +1594,26 @@ func _item_first_hit(target: Node) -> bool:
 		_pembe_tint(fx)
 		get_tree().current_scene.add_child(fx)
 		fx.global_position = (target as Node2D).global_position
-		if NetworkManager.is_multiplayer_active:
-			NetworkManager.send_player_vfx(multiplayer.get_unique_id(), "muzzle_flash", fx.global_position,
+		if NetworkManager.net_active(self):
+			NetworkManager.send_player_vfx(_vfx_peer(), "muzzle_flash", fx.global_position,
 				{"scene_path": "res://scenes/fx_item_azrail_mark.tscn"})
 	return true
 
 
-const ITEM_CANAVAR_PERCENT := 0.02
-const ITEM_CANAVAR_BOSS_CAP := 40.0
-const ITEM_AZRAIL_AP_RATIO := 0.2
 
 
 func _item_hit_bonus(target: Node, first_hit: bool) -> float:
 	var p: Node = get_parent()
-	if p == null or not p.has_method("has_item"):
+	if p == null or not p.has_method("has_passive"):
 		return 0.0
 	var bonus: float = 0.0
-	if p.has_item("canavarlastirma_ozutu") and is_instance_valid(target) and "health" in target:
-		var extra: float = maxf(0.0, float(target.get("health"))) * ITEM_CANAVAR_PERCENT
-		if target.get("is_boss") == true or target.get("is_elite") == true:
-			extra = minf(extra, ITEM_CANAVAR_BOSS_CAP)
+	if p.has_passive("canavarlastirma_ozutu") and is_instance_valid(target) and "health" in target:
+		var extra: float = maxf(0.0, float(target.get("health"))) * Items.frac("canavarlastirma_ozutu", "percent")
+		if Items.is_big_target(target):
+			extra = minf(extra, Items.val("canavarlastirma_ozutu", "cap"))
 		bonus += extra
 	if first_hit:
-		bonus += maxf(0.0, _player_stat("damage_bonus")) * ITEM_AZRAIL_AP_RATIO
+		bonus += maxf(0.0, _player_stat("damage_bonus")) * Items.frac("azrailin_gozu", "ap")
 	if p.has_method("item_kemik_take_bonus"):
 		bonus += p.item_kemik_take_bonus()
 	return bonus
@@ -1604,6 +1665,10 @@ func _mag_refresh_capacity() -> void:
 var _ramp_shots: int = 0
 
 
+func _reload_cut_mult() -> float:
+	return clampf(1.0 - enchant_behavior.f("reload_cut"), 0.3, 1.0) if is_instance_valid(enchant_behavior) else 1.0
+
+
 func _ramp_on() -> bool:
 	return max_ammo > 0 and GunMagMath.has_ramp(_mag_key)
 
@@ -1617,7 +1682,8 @@ func _ramp_floor_mult() -> float:
 
 
 func _ramp_next_k() -> int:
-	return maxi(0, _ramp_shots - 1) + _ramp_hot()
+	var sp: float = 1.0 + (maxf(0.0, enchant_behavior.f("ramp_speed")) if is_instance_valid(enchant_behavior) else 0.0)
+	return int(round(float(maxi(0, _ramp_shots - 1)) * sp)) + _ramp_hot()
 
 
 func _mag_next_gap(avg_wait: float) -> float:
@@ -1659,7 +1725,7 @@ func _mag_spend() -> void:
 
 func _mag_process(delta: float, avg_wait: float) -> void:
 	if is_reloading:
-		var dur: float = maxf(0.05, GunMagMath.reload_time(_mag_key, avg_wait) * _reload_scale)
+		var dur: float = maxf(0.05, GunMagMath.reload_time(_mag_key, avg_wait) * _reload_scale * _reload_cut_mult())
 		_reload_progress += delta / dur
 		if is_instance_valid(_reload_fx):
 			_reload_fx.set_progress(_reload_progress)
@@ -1681,7 +1747,7 @@ func _start_reload() -> void:
 	_reload_progress = 0.0
 	_mag_idle_t = 0.0
 	_reload_scale = clampf(float(max_ammo - current_ammo) / float(max_ammo), 0.2, 1.0)
-	var dur: float = maxf(0.05, GunMagMath.reload_time(_mag_key, maxf(0.05, _effective_fire_wait())) * _reload_scale)
+	var dur: float = maxf(0.05, GunMagMath.reload_time(_mag_key, maxf(0.05, _effective_fire_wait())) * _reload_scale * _reload_cut_mult())
 	var shells: int = max_ammo - current_ammo
 	_reload_fx = null
 	if icon_sprite and icon_faces_target and not _rim_spin and not _rim_active:
@@ -1689,10 +1755,14 @@ func _start_reload() -> void:
 			"base_pos": Vector2.ZERO, "base_scale": _icon_base_scale, "forward_deg": sprite_forward_angle_deg,
 			"external": true, "kill_tweens": _kill_punch_tween, "shells": shells})
 	_broadcast_reload(dur, shells)
+	if is_instance_valid(enchant_behavior):
+		enchant_behavior.combo_emit("reload", {"on": true})
 
 
 func _finish_reload(overshoot: float = 0.0) -> void:
 	is_reloading = false
+	if is_instance_valid(enchant_behavior):
+		enchant_behavior.combo_emit("reload", {"on": false})
 	current_ammo = max_ammo
 	_ramp_shots = 0
 	_reload_progress = 0.0
@@ -1741,7 +1811,7 @@ func _kill_punch_tween() -> void:
 
 
 func _broadcast_reload(dur: float, shells: int = -1) -> void:
-	if not NetworkManager.is_multiplayer_active:
+	if not NetworkManager.net_active(self):
 		return
 	var owner_player: Node = get_parent()
 	if not owner_player or not owner_player.has_method("_get_weapon_index"):
@@ -1749,7 +1819,7 @@ func _broadcast_reload(dur: float, shells: int = -1) -> void:
 	var slot_idx: int = owner_player._get_weapon_index(self)
 	if slot_idx < 0:
 		return
-	NetworkManager.send_player_vfx(multiplayer.get_unique_id(), "weapon_reload", global_position, {
+	NetworkManager.send_player_vfx(_vfx_peer(), "weapon_reload", global_position, {
 		"slot_index": slot_idx, "d": dur, "n": shells})
 
 
@@ -2112,17 +2182,19 @@ func _process_continuous_beam(delta: float) -> void:
 			if _beam_fx.has_method("play_strike_sfx"):
 				_beam_fx.play_strike_sfx(_beam_end, get_instance_id())
 			_update_beam_reach(target, origin_node, facing)
-			if NetworkManager.is_multiplayer_active:
+			if NetworkManager.net_active(self):
 				var start_data: Dictionary = _beam_net_data(origin_node)
 				if beam_net_kind == "beam":
 					start_data["beam_type"] = "lightning"
 				else:
 					start_data["ln"] = launch
-				NetworkManager.send_player_vfx(multiplayer.get_unique_id(), beam_net_kind + "_start", _beam_net_end(target), start_data)
+				NetworkManager.send_player_vfx(_vfx_peer(), beam_net_kind + "_start", _beam_net_end(target), _beam_mirror_tag(start_data))
 	var origin_now: Node2D = muzzle if muzzle else (icon_sprite if icon_sprite else self)
 	_update_beam_reach(target, origin_now, facing)
-	if NetworkManager.is_multiplayer_active and not NetworkManager.should_throttle("%s_%d" % [beam_net_kind, multiplayer.get_unique_id()], 0.05):
-		NetworkManager.send_player_vfx(multiplayer.get_unique_id(), beam_net_kind + "_update", _beam_net_end(target), _beam_net_data(origin_now))
+	if NetworkManager.net_active(self) and not NetworkManager.should_throttle("%s_%d_%d" % [beam_net_kind, _vfx_peer(),
+			get_instance_id() if has_meta("mirror_src") else 0], 0.05):
+		NetworkManager.send_player_vfx(_vfx_peer(), beam_net_kind + "_update", _beam_net_end(target),
+				_beam_mirror_tag(_beam_net_data(origin_now)))
 	_beam_tick_timer -= delta
 	if _beam_tick_timer <= 0.0:
 		_beam_tick_timer += effective_tick_interval
@@ -2136,8 +2208,8 @@ func _process_continuous_beam(delta: float) -> void:
 				_deal_beam_tick(e, true)
 		if not hit_positions.is_empty() and _beam_fx and is_instance_valid(_beam_fx) and _beam_fx.has_method("play_tick"):
 			_beam_fx.play_tick(hit_positions)
-			if NetworkManager.is_multiplayer_active:
-				NetworkManager.send_player_vfx(multiplayer.get_unique_id(), beam_net_kind + "_hit", hit_positions[0], {"ps": hit_positions})
+			if NetworkManager.net_active(self):
+				NetworkManager.send_player_vfx(_vfx_peer(), beam_net_kind + "_hit", hit_positions[0], _beam_mirror_tag({"ps": hit_positions}))
 
 
 func _update_beam_reach(target: Node2D, origin_node: Node2D, facing: bool = false) -> void:
@@ -2277,6 +2349,15 @@ func _beam_net_data(origin_node: Node2D) -> Dictionary:
 	return d
 
 
+func _beam_mirror_tag(d: Dictionary) -> Dictionary:
+	if has_meta("mirror_src"):
+		d["mc"] = get_instance_id()
+		var p: Node = get_parent()
+		if p != null and p.has_method("get_weapon_net_slot"):
+			d["ws"] = p.get_weapon_net_slot(self)
+	return d
+
+
 func _end_beam(soft: bool = false) -> void:
 	if _beam_fx and is_instance_valid(_beam_fx):
 		_beam_last_end_msec = Time.get_ticks_msec()
@@ -2292,8 +2373,8 @@ func _end_beam(soft: bool = false) -> void:
 		_beam_tip.queue_free()
 	_beam_tip = null
 	_stop_beam_tremor()
-	if NetworkManager.is_multiplayer_active:
-		NetworkManager.send_player_vfx(multiplayer.get_unique_id(), beam_net_kind + "_stop", Vector2.ZERO, {})
+	if NetworkManager.net_active(self):
+		NetworkManager.send_player_vfx(_vfx_peer(), beam_net_kind + "_stop", Vector2.ZERO, _beam_mirror_tag({}))
 
 
 var _beam_tremor_on: bool = false
@@ -2377,7 +2458,7 @@ func _deal_beam_tick(target: Node2D, is_pierce: bool = false) -> void:
 		if icon_sprite and not is_pierce:
 			WeaponCritAnim.play_ranged(self, icon_sprite, _crit_key(), (target.global_position - global_position), Vector2.ZERO,
 				_icon_base_scale, recoil_distance)
-			if NetworkManager.is_multiplayer_active:
+			if NetworkManager.net_active(self):
 				_broadcast_weapon_fire_anim(target.global_position - global_position, Vector2.ZERO, 0.0, {"crit": true})
 	var shield_pen: float = weapon_shield_pen_bonus
 	if _player_flag("elara_double_fire_active"):
@@ -2396,8 +2477,8 @@ func _deal_beam_tick(target: Node2D, is_pierce: bool = false) -> void:
 	target.take_damage(final_damage, is_crit, shield_pen)
 	if not is_pierce and _beam_fx and is_instance_valid(_beam_fx) and _beam_fx.has_method("play_tick_sfx"):
 		var snd: Dictionary = _beam_fx.play_tick_sfx(hit_pos, is_crit, _beam_interval)
-		if NetworkManager.is_multiplayer_active:
-			NetworkManager.send_player_vfx(multiplayer.get_unique_id(), "beam_hit", hit_pos, snd)
+		if NetworkManager.net_active(self):
+			NetworkManager.send_player_vfx(_vfx_peer(), "beam_hit", hit_pos, _beam_mirror_tag(snd))
 	if ench and is_instance_valid(target):
 		ench.on_beam_tick(target, final_damage)
 	var _shaman_burn_applied: bool = false
@@ -2457,8 +2538,8 @@ func _spawn_chain_lightning_fx(from_node: Node2D, to_node: Node2D) -> void:
 	get_tree().current_scene.add_child(fx)
 	if fx.has_method("setup"):
 		fx.setup(from_node, to_node)
-	if NetworkManager.is_multiplayer_active and not NetworkManager.should_throttle("chain_%d" % multiplayer.get_unique_id(), 0.05):
-		NetworkManager.send_player_vfx(multiplayer.get_unique_id(), "chain_lightning", EnemyAim.point(to_node), {
+	if NetworkManager.net_active(self) and not NetworkManager.should_throttle("chain_%d" % _vfx_peer(), 0.05):
+		NetworkManager.send_player_vfx(_vfx_peer(), "chain_lightning", EnemyAim.point(to_node), {
 			"from_pos": EnemyAim.point(from_node),
 		})
 
@@ -2523,7 +2604,7 @@ func _fire_at(target: Node2D) -> void:
 	var salvo_strike: bool = _salvo_melee_strike_active()
 	if salvo_strike:
 		var strike_dur: float = _salvo_strike_start()
-		if NetworkManager.is_multiplayer_active:
+		if NetworkManager.net_active(self):
 			fire_extra["ss_dur"] = snappedf(strike_dur, 0.005)
 			_broadcast_weapon_fire_anim(direction, aim_pos, 0.0, fire_extra)
 	elif melee and _is_uzunkilic:
@@ -2542,21 +2623,21 @@ func _fire_at(target: Node2D) -> void:
 		var fx_speed: float = _melee_effect_speed_scale()
 		var slash_fx_node: Node2D = _spawn_slash_fx(direction, melee_at_position, fx_speed)
 		var hit_fx_node: Node2D = _spawn_melee_hit_fx(direction, aim_pos, fx_speed)
-		if NetworkManager.is_multiplayer_active:
+		if NetworkManager.net_active(self):
 			var s_key: String = String(get_meta("shop_key", "dagger"))
 			NetworkManager.broadcast_weapon_attack.rpc(global_position, aim_pos, s_key, "melee")
 		melee_effect_hold = max(
 			_fx_playback_duration(slash_fx_node, fx_speed),
 			_fx_playback_duration(hit_fx_node, fx_speed))
 		_do_melee_swing(direction, melee_at_position, melee_effect_hold, is_crit)
-		if NetworkManager.is_multiplayer_active:
+		if NetworkManager.net_active(self):
 			_broadcast_weapon_fire_anim(direction, melee_at_position, melee_effect_hold, fire_extra)
 	else:
 		_do_recoil(direction, is_crit)
 		_spawn_muzzle_flash(direction)
 		if max_ammo > 0:
 			GunReloadFx.on_shot(icon_sprite, _mag_key, direction, get_parent() as Node2D)
-		if NetworkManager.is_multiplayer_active:
+		if NetworkManager.net_active(self):
 			_broadcast_weapon_fire_anim(direction, Vector2.ZERO, 0.0, fire_extra)
 
 	var shield_pen: float = weapon_shield_pen_bonus
@@ -2634,9 +2715,13 @@ func _fire_at(target: Node2D) -> void:
 				fx.setup(origin_node, target)
 			else:
 				fx.global_position = aim_pos
-			if NetworkManager.is_multiplayer_active and not NetworkManager.should_throttle("hitscan_%d" % multiplayer.get_unique_id(), 0.08):
-				NetworkManager.send_player_vfx(multiplayer.get_unique_id(), "hitscan_impact", aim_pos, {
-					"scene_path": impact_scene.resource_path
+				if fx is Node2D:
+					(fx as Node2D).scale *= WeaponHitFx.SCALE
+				WeaponHitFx.apply(fx)
+			if NetworkManager.net_active(self) and not NetworkManager.should_throttle("hitscan_%d" % _vfx_peer(), 0.08):
+				NetworkManager.send_player_vfx(_vfx_peer(), "hitscan_impact", aim_pos, {
+					"scene_path": impact_scene.resource_path,
+					WeaponHitFx.NET_KEY: 1.0 if fx.has_method("setup") else WeaponHitFx.SCALE
 				})
 		fired.emit(direction)
 		_play_attack_sound()
@@ -2652,7 +2737,7 @@ func _fire_at(target: Node2D) -> void:
 		spawn_pos = _barrel_tip_global()
 		var to_t: Vector2 = aim_pos - spawn_pos
 		if to_t.length() > 12.0:
-			direction = to_t.normalized()
+			direction = to_t.normalized().rotated(_shot_angle_offset)
 	proj.global_position = spawn_pos
 	proj.direction = direction
 	if "face_direction" in proj and proj.face_direction:
@@ -2746,7 +2831,7 @@ func _fire_at(target: Node2D) -> void:
 	if is_crit and "spin_speed_deg" in proj:
 		proj.spin_speed_deg *= CRIT_SPIN_MULT
 		look["spin_mult"] = CRIT_SPIN_MULT
-	if NetworkManager.is_multiplayer_active:
+	if NetworkManager.net_active(self):
 		var scene_path: String = projectile_scene.resource_path
 		var proj_speed: float = proj.get("speed") if "speed" in proj else 0.0
 		var proj_scale: Vector2 = proj.scale
@@ -2789,12 +2874,14 @@ func _melee_strike(target: Node2D, center: Vector2, real_hit: bool, final_damage
 		if ench:
 			ench.on_hit(target, final_damage, true, null)
 	var aoe_victims: Array = Enemy.get_enemies_near(get_tree(), center, melee_aoe_radius * aoe_radius_multiplier * _enchant_aoe_mult()) if real_hit else []
+	var aoe_share: float = melee_aoe_damage_percent + (ench.f("aoe_share") if ench else 0.0)
+	var swing: Array = [target] if target != null and target.has_method("take_damage") else []
 	for e in aoe_victims:
 		if e == target:
 			continue
 		if e.has_method("take_damage"):
 			BalanceLogScript.tag_weapon(self)
-			e.take_damage(final_damage * melee_aoe_damage_percent, false, shield_pen, true)
+			e.take_damage(final_damage * aoe_share, false, shield_pen, true)
 			_apply_knockback(e)
 			_apply_item_slow_on_hit(e)
 			if bleed_max_stacks > 0 and e.has_method("apply_bleed"):
@@ -2802,7 +2889,12 @@ func _melee_strike(target: Node2D, center: Vector2, real_hit: bool, final_damage
 			if not _shaman_burn_applied and e.has_method("try_shaman_weapon_burn"):
 				_shaman_burn_applied = e.try_shaman_weapon_burn()
 			if ench:
-				ench.on_hit(e, final_damage * melee_aoe_damage_percent, false, null)
+				ench.on_hit(e, final_damage * aoe_share, false, null)
+			swing.append(e)
+	if ench and real_hit:
+		ench.combo_emit("swing", {"t": target, "victims": swing, "pos": target.global_position if target != null else center,
+			"dir": (center - global_position).normalized() if center.distance_to(global_position) > 1.0 else Vector2.RIGHT,
+			"dmg": final_damage, "seg": seg_gap})
 
 
 var _sword_side: float = 1.0
@@ -2837,7 +2929,7 @@ func _start_sword_swing(direction: Vector2, target_pos: Vector2, is_crit: bool =
 		var plan: Dictionary = SwordSwingMath.make_plan(direction, target_pos, _sword_side, size, owner_scale)
 		_melee_swing_tween = SwordSwingMath.play(self, icon_sprite, plan, deg_to_rad(sprite_forward_angle_deg), Vector2.ZERO,
 			deg_to_rad(melee_icon_rest_rotation_deg), speed, get_tree().current_scene, hold)
-	if NetworkManager.is_multiplayer_active:
+	if NetworkManager.net_active(self):
 		var sword_extra: Dictionary = {"sword_side": _sword_side, "sword_size": size, "sword_speed": speed, "chain_hold": hold}
 		if is_crit:
 			sword_extra["crit"] = true
@@ -2848,7 +2940,7 @@ func _sword_contact(target_v: Variant, center: Vector2, real_hit: bool, final_da
 	if not is_inside_tree():
 		return
 	var owner_node: Node = get_parent()
-	if owner_node and (owner_node.get("is_dead") == true or owner_node.get("is_downed") == true or owner_node.get("is_in_merchant_zone") == true):
+	if owner_node and (owner_node.get("is_dead") == true or owner_node.get("is_downed") == true or _holstered(owner_node)):
 		return
 	var target: Node2D = null
 	if is_instance_valid(target_v) and target_v is Node2D and (target_v as Node2D).get("is_dead") != true:
@@ -2880,7 +2972,7 @@ func _start_dagger_stab(direction: Vector2, target_pos: Vector2, is_crit: bool =
 	var hold: float = _melee_chain_hold(speed)
 	_melee_swing_tween = DaggerStabMath.play(self, icon_sprite, plan, deg_to_rad(sprite_forward_angle_deg), Vector2.ZERO,
 		deg_to_rad(melee_icon_rest_rotation_deg), _icon_base_scale, speed, is_crit, get_tree().current_scene, hold)
-	if NetworkManager.is_multiplayer_active:
+	if NetworkManager.net_active(self):
 		var d_extra: Dictionary = {"dagger_size": size, "dagger_speed": speed, "chain_hold": hold}
 		if is_crit:
 			d_extra["crit"] = true
@@ -2891,7 +2983,7 @@ func _dagger_contact(target_v: Variant, center: Vector2, real_hit: bool, final_d
 	if not is_inside_tree():
 		return
 	var owner_node: Node = get_parent()
-	if owner_node and (owner_node.get("is_dead") == true or owner_node.get("is_downed") == true or owner_node.get("is_in_merchant_zone") == true):
+	if owner_node and (owner_node.get("is_dead") == true or owner_node.get("is_downed") == true or _holstered(owner_node)):
 		return
 	var target: Node2D = null
 	if is_instance_valid(target_v) and target_v is Node2D and (target_v as Node2D).get("is_dead") != true:
@@ -2917,7 +3009,7 @@ func _start_topuz_slam(direction: Vector2, target_pos: Vector2, is_crit: bool = 
 	var hold: float = _melee_chain_hold(speed)
 	_melee_swing_tween = TopuzSlamMath.play(self, icon_sprite, plan, deg_to_rad(sprite_forward_angle_deg), Vector2.ZERO,
 		deg_to_rad(melee_icon_rest_rotation_deg), _icon_base_scale, speed, is_crit, get_tree().current_scene, hold)
-	if NetworkManager.is_multiplayer_active:
+	if NetworkManager.net_active(self):
 		var t_extra: Dictionary = {"topuz_size": size, "topuz_speed": speed, "chain_hold": hold}
 		if is_crit:
 			t_extra["crit"] = true
@@ -2928,7 +3020,7 @@ func _topuz_contact(target_v: Variant, center: Vector2, real_hit: bool, final_da
 	if not is_inside_tree():
 		return
 	var owner_node: Node = get_parent()
-	if owner_node and (owner_node.get("is_dead") == true or owner_node.get("is_downed") == true or owner_node.get("is_in_merchant_zone") == true):
+	if owner_node and (owner_node.get("is_dead") == true or owner_node.get("is_downed") == true or _holstered(owner_node)):
 		return
 	var target: Node2D = null
 	if is_instance_valid(target_v) and target_v is Node2D and (target_v as Node2D).get("is_dead") != true:
@@ -2957,7 +3049,7 @@ func _start_tirpan_reap(direction: Vector2, target_pos: Vector2, is_crit: bool =
 	_melee_swing_tween = TirpanReapMath.play(self, icon_sprite, plan, deg_to_rad(sprite_forward_angle_deg), Vector2.ZERO,
 		deg_to_rad(melee_icon_rest_rotation_deg), _icon_base_scale, speed, is_crit, get_tree().current_scene, hold)
 	_icon_flipped = float(plan["side"]) < 0.0
-	if NetworkManager.is_multiplayer_active:
+	if NetworkManager.net_active(self):
 		var p_extra: Dictionary = {"pence_size": size, "pence_speed": speed, "chain_hold": hold}
 		if is_crit:
 			p_extra["crit"] = true
@@ -2968,7 +3060,7 @@ func _pence_contact(target_v: Variant, center: Vector2, real_hit: bool, final_da
 	if not is_inside_tree():
 		return
 	var owner_node: Node = get_parent()
-	if owner_node and (owner_node.get("is_dead") == true or owner_node.get("is_downed") == true or owner_node.get("is_in_merchant_zone") == true):
+	if owner_node and (owner_node.get("is_dead") == true or owner_node.get("is_downed") == true or _holstered(owner_node)):
 		return
 	var target: Node2D = null
 	if is_instance_valid(target_v) and target_v is Node2D and (target_v as Node2D).get("is_dead") != true:
@@ -3014,7 +3106,7 @@ func _start_mizrak_thrust(direction: Vector2, target_pos: Vector2, is_crit: bool
 	var hold: float = _melee_chain_hold(speed)
 	_melee_swing_tween = MizrakThrustMath.play(self, icon_sprite, EnemyAim.lifted_plan(plan, _aim_lift), deg_to_rad(sprite_forward_angle_deg), Vector2.ZERO,
 		deg_to_rad(melee_icon_rest_rotation_deg), _icon_base_scale, speed, is_crit, get_tree().current_scene, on_release, hold)
-	if NetworkManager.is_multiplayer_active:
+	if NetworkManager.net_active(self):
 		var m_extra: Dictionary = {"mizrak_size": size, "mizrak_speed": speed, "chain_hold": hold, "aim_lift": _aim_lift}
 		if bool(plan["throw"]):
 			m_extra["mizrak_travel"] = float(plan["travel"])
@@ -3038,7 +3130,7 @@ func _mizrak_contact(target_v: Variant, center: Vector2, real_hit: bool, final_d
 	if not is_inside_tree() or not real_hit:
 		return
 	var owner_node: Node = get_parent()
-	if owner_node and (owner_node.get("is_dead") == true or owner_node.get("is_downed") == true or owner_node.get("is_in_merchant_zone") == true):
+	if owner_node and (owner_node.get("is_dead") == true or owner_node.get("is_downed") == true or _holstered(owner_node)):
 		return
 	var target: Node2D = null
 	if is_instance_valid(target_v) and target_v is Node2D and (target_v as Node2D).get("is_dead") != true:
@@ -3063,13 +3155,17 @@ func _mizrak_contact(target_v: Variant, center: Vector2, real_hit: bool, final_d
 			get_tree().create_timer(delay, false).timeout.connect(_mizrak_hit_one.bind(v, final_damage, is_crit, shield_pen, false, direction))
 	if not is_throw and show_fx:
 		MizrakThrustMath.schedule_hit_stars(self, plan, victims, 0.0, get_tree().current_scene, speed)
+	if not is_throw and is_instance_valid(enchant_behavior):
+		enchant_behavior.combo_emit("thrust", {"t": target, "victims": victims, "dir": direction, "dmg": final_damage,
+			"pos": target.global_position if target != null else center,
+			"end": MizrakThrustMath.point(plan, Vector2(MizrakThrustMath.LINE_X1, 0.0))})
 
 
 func _mizrak_hit_one(e_v: Variant, amount: float, is_crit: bool, shield_pen: float, is_primary: bool, direction: Vector2) -> void:
 	if not is_instance_valid(e_v) or not (e_v is Node2D) or not (e_v as Node).has_method("take_damage") or (e_v as Node).get("is_dead") == true:
 		return
 	var owner_node: Node = get_parent()
-	if owner_node and owner_node.get("is_in_merchant_zone") == true:
+	if owner_node and _holstered(owner_node):
 		return
 	var e: Node2D = e_v as Node2D
 	var ench: Node = enchant_behavior if is_instance_valid(enchant_behavior) else null
@@ -3215,7 +3311,7 @@ func _start_kalkan_bash(direction: Vector2, target_pos: Vector2, is_crit: bool =
 	_kalkan_release_msec = Time.get_ticks_msec() + int(KalkanBashMath.settle_delay(speed) * 1000.0)
 	_melee_swing_tween = KalkanBashMath.play(self, icon_sprite, EnemyAim.lifted_plan(plan, _aim_lift), _kalkan_tier(), Vector2.ZERO, _icon_base_scale, speed, is_crit,
 		get_tree().current_scene, hold)
-	if NetworkManager.is_multiplayer_active:
+	if NetworkManager.net_active(self):
 		var k_extra: Dictionary = {"kalkan_size": size, "kalkan_speed": speed, "kalkan_tier": _kalkan_tier(), "chain_hold": hold, "aim_lift": _aim_lift}
 		if wall:
 			k_extra["kalkan_wall"] = true
@@ -3229,7 +3325,7 @@ func _kalkan_contact(target_v: Variant, center: Vector2, real_hit: bool, final_d
 	if not is_inside_tree() or not real_hit:
 		return
 	var owner_node: Node = get_parent()
-	if owner_node and (owner_node.get("is_dead") == true or owner_node.get("is_downed") == true or owner_node.get("is_in_merchant_zone") == true):
+	if owner_node and (owner_node.get("is_dead") == true or owner_node.get("is_downed") == true or _holstered(owner_node)):
 		return
 	var target: Node2D = null
 	if is_instance_valid(target_v) and target_v is Node2D and (target_v as Node2D).get("is_dead") != true:
@@ -3248,6 +3344,9 @@ func _kalkan_contact(target_v: Variant, center: Vector2, real_hit: bool, final_d
 		_kalkan_hit_one(v, amount, is_crit, shield_pen, v == target, direction, plan)
 	if ench and ench.has_method("on_bash"):
 		ench.on_bash(victims, bool(plan.get("wall", false)))
+	if ench:
+		ench.combo_emit("bash", {"t": target, "victims": victims, "dir": direction, "pos": target.global_position if target != null else center,
+			"dmg": amount})
 	if show_fx:
 		KalkanBashMath.spawn_rings(get_tree().current_scene, victims, plan)
 	_play_attack_sound()
@@ -3294,7 +3393,7 @@ func _deal_melee_damage(target: Node, total_damage: float, is_crit: bool, shield
 
 func _apply_delayed_segment(target, amount: float, is_crit: bool, shield_pen: float) -> void:
 	var owner_node := get_parent()
-	if owner_node and owner_node.get("is_in_merchant_zone") == true:
+	if owner_node and _holstered(owner_node):
 		return
 	if is_instance_valid(target) and target.has_method("take_damage"):
 		BalanceLogScript.tag_weapon(self)
@@ -3398,15 +3497,16 @@ func _spawn_melee_hit_fx(direction: Vector2, target_pos: Vector2, speed_scale: f
 	fx.rotation = direction.angle() + (hit_impact_rotation_offset if own else 0.0)
 	if own and hit_impact_scale_mult != 1.0:
 		fx.scale *= hit_impact_scale_mult
-	if aoe_radius_multiplier != 1.0:
-		fx.scale *= aoe_radius_multiplier
+	fx.scale *= aoe_radius_multiplier * WeaponHitFx.SCALE
+	WeaponHitFx.apply(fx)
 	if "speed_scale" in fx:
 		fx.speed_scale = speed_scale
-	if NetworkManager.is_multiplayer_active:
-		NetworkManager.send_player_vfx(multiplayer.get_unique_id(), "melee_hit", target_pos, {
+	if NetworkManager.net_active(self):
+		NetworkManager.send_player_vfx(_vfx_peer(), "melee_hit", target_pos, {
 			"scene_path": fx_scene.resource_path,
 			"rotation": fx.rotation,
-			"scale_mult": aoe_radius_multiplier
+			"scale_mult": aoe_radius_multiplier * WeaponHitFx.SCALE,
+			WeaponHitFx.NET_KEY: true
 		})
 	return fx
 
@@ -3498,9 +3598,9 @@ func _play_hit_sound() -> void:
 
 
 func _broadcast_attack_sound(s: AudioStreamPlayer2D, on_rim: bool) -> void:
-	if not NetworkManager.is_multiplayer_active or s.stream == null or s.stream.resource_path == "":
+	if not NetworkManager.net_active(self) or s.stream == null or s.stream.resource_path == "":
 		return
-	NetworkManager.send_player_vfx(multiplayer.get_unique_id(), "weapon_sound", global_position, {
+	NetworkManager.send_player_vfx(_vfx_peer(), "weapon_sound", global_position, {
 		"sound_path": s.stream.resource_path,
 		"pitch": s.pitch_scale,
 		"rim": on_rim,
@@ -3509,7 +3609,7 @@ func _broadcast_attack_sound(s: AudioStreamPlayer2D, on_rim: bool) -> void:
 
 
 func _broadcast_attack_chain(steps: Array, on_rim: bool) -> void:
-	if not NetworkManager.is_multiplayer_active:
+	if not NetworkManager.net_active(self):
 		return
 	var chain: Array = []
 	for st: Variant in steps:
@@ -3517,7 +3617,7 @@ func _broadcast_attack_chain(steps: Array, on_rim: bool) -> void:
 			chain.append(st)
 	if chain.is_empty():
 		return
-	NetworkManager.send_player_vfx(multiplayer.get_unique_id(), "weapon_sound", global_position, {"chain": chain, "rim": on_rim})
+	NetworkManager.send_player_vfx(_vfx_peer(), "weapon_sound", global_position, {"chain": chain, "rim": on_rim})
 
 
 func _apply_knockback(target: Node2D) -> void:
@@ -3541,8 +3641,8 @@ func _spawn_muzzle_flash(direction: Vector2) -> void:
 	get_tree().current_scene.add_child(fx)
 	fx.global_position = _barrel_tip_global() if fire_from_barrel_tip else global_position + direction * muzzle_flash_offset
 	fx.rotation = direction.angle() + muzzle_flash_rotation_offset
-	if NetworkManager.is_multiplayer_active:
-		var player_id: int = multiplayer.get_unique_id()
+	if NetworkManager.net_active(self):
+		var player_id: int = _vfx_peer()
 		if not NetworkManager.should_throttle("muzzle_%d" % player_id, 0.05):
 			NetworkManager.send_player_vfx(player_id, "muzzle_flash", fx.global_position, {
 				"scene_path": muzzle_flash_scene.resource_path,
@@ -3551,7 +3651,9 @@ func _spawn_muzzle_flash(direction: Vector2) -> void:
 
 
 func _broadcast_weapon_icon_visibility(is_visible: bool) -> void:
-	if not NetworkManager.is_multiplayer_active:
+	if icon_sprite != null:
+		icon_sprite.set_meta(SpiritHandScript.META_THROWN, not is_visible)
+	if not NetworkManager.net_active(self):
 		return
 	var owner_player: Node = get_parent()
 	if not owner_player or not owner_player.has_method("_get_weapon_index"):
@@ -3559,7 +3661,7 @@ func _broadcast_weapon_icon_visibility(is_visible: bool) -> void:
 	var slot_idx: int = owner_player._get_weapon_index(self)
 	if slot_idx < 0:
 		return
-	NetworkManager.send_player_vfx(multiplayer.get_unique_id(), "weapon_icon_visibility", global_position, {
+	NetworkManager.send_player_vfx(_vfx_peer(), "weapon_icon_visibility", global_position, {
 		"slot_index": slot_idx,
 		"visible": is_visible,
 	})
@@ -3596,12 +3698,12 @@ func _do_recoil(direction: Vector2, is_crit: bool = false) -> void:
 		tw.tween_property(icon_sprite, "position", kick, 0.04)
 		tw.tween_property(icon_sprite, "position", Vector2.ZERO, 0.16).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
 		_punch_tween = WeaponJuice.fire_punch(self, icon_sprite, _icon_base_scale)
-	if NetworkManager.is_multiplayer_active:
+	if NetworkManager.net_active(self):
 		var owner_player: Node = get_parent()
 		if owner_player and owner_player.has_method("_get_weapon_index"):
 			var slot_idx: int = owner_player._get_weapon_index(self)
-			if slot_idx >= 0 and not NetworkManager.should_throttle("recoil_%d_%d" % [multiplayer.get_unique_id(), slot_idx], 0.05):
-				NetworkManager.send_player_vfx(multiplayer.get_unique_id(), "weapon_recoil", global_position, {
+			if slot_idx >= 0 and not NetworkManager.should_throttle("recoil_%d_%d" % [_vfx_peer(), slot_idx], 0.05):
+				NetworkManager.send_player_vfx(_vfx_peer(), "weapon_recoil", global_position, {
 					"slot_index": slot_idx,
 				})
 
@@ -3614,7 +3716,7 @@ func _broadcast_weapon_fire_anim(fire_direction: Vector2, melee_target_pos: Vect
 	if slot_idx < 0:
 		return
 	if not extra.get("crit", false) \
-			and NetworkManager.should_throttle("wfire_%d_%d" % [multiplayer.get_unique_id(), slot_idx], 0.05):
+			and NetworkManager.should_throttle("wfire_%d_%d" % [_vfx_peer(), slot_idx], 0.05):
 		return
 	var payload: Dictionary = {
 		"slot_index": slot_idx,
@@ -3625,7 +3727,7 @@ func _broadcast_weapon_fire_anim(fire_direction: Vector2, melee_target_pos: Vect
 		"hold_duration": hold_dur,
 	}
 	payload.merge(extra)
-	NetworkManager.send_player_vfx(multiplayer.get_unique_id(), "weapon_fire", global_position, payload)
+	NetworkManager.send_player_vfx(_vfx_peer(), "weapon_fire", global_position, payload)
 
 
 var _melee_swing_tween: Tween = null

@@ -60,3 +60,24 @@ func test_hero_chest_select_sell_and_no_separate_stats_panel() -> void:
 	GameManager.owned_weapons = saved_weapons
 	GameManager.gold = saved_gold
 	hud.queue_free()
+
+
+func test_weapon_detail_lists_active_combo_with_level() -> void:
+	var hud: Node = _make_hud()
+	var inv: Control = hud.inventory_panel_instance as Control
+	var saved_weapons: Array = GameManager.owned_weapons.duplicate(true)
+	var saved_levels: Dictionary = GameManager.combo_levels.duplicate()
+	GameManager.owned_weapons = [EnchantDefs.new_weapon_entry("buz_asasi", 1, 0), EnchantDefs.new_weapon_entry("arcane", 1, 0)]
+	GameManager.combo_levels = {"7": 2}
+	hud._on_envanter_toggle()
+	await get_tree().process_frame
+	inv._ch_select("weapon", 0)
+	var found: bool = false
+	for l in inv.find_children("*", "Label", true, false):
+		if (l as Label).text.contains("Rezonans (Sv2)"):
+			found = true
+	assert(found, "silah ayrıntısında etkin kombo ve seviyesi yazar")
+	hud._on_envanter_toggle()
+	GameManager.owned_weapons = saved_weapons
+	GameManager.combo_levels = saved_levels
+	hud.queue_free()

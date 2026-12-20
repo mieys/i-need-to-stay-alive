@@ -33,7 +33,25 @@ const GREET_GROUP_WINDOW := 8.0
 const EMOTE_TIME := 1.8
 const SLOW_SPEED := 24.0
 
-enum Act { COOK, WIPE, READ, FIRE_SIT, FIRE_READ, SLEEP, WORRY, WINDOW }
+enum Act { COOK, WIPE, READ, FIRE_SIT, FIRE_READ, SLEEP, WORRY, WINDOW, BABY }
+const BABY_GAP := 16.0
+const BABY_REFOLLOW := 20.0
+const BABY_CHECK := 1.2
+const PICK_REACH := 24.0
+const WATCH_MIN := 10.0
+const WATCH_MAX := 18.0
+const HOLD_MIN := 18.0
+const HOLD_MAX := 30.0
+const STROLL_CELLS := 4
+const STROLL_SPEED := 32.0
+const CARRY_MAP: Dictionary = {"idle": "idle", "walk": "walk", "rock": "rock", "cry": "cry", "laugh": "rock"}
+const KUCAK_CLIPS: Array = [
+	["carry_idle", preload("res://assets/npc/babaanne/sheets/kucak_idle.png"), 4, 4.0],
+	["carry_walk", preload("res://assets/npc/babaanne/sheets/kucak_walk.png"), 6, 8.0],
+	["carry_rock", preload("res://assets/npc/babaanne/sheets/kucak_rock.png"), 4, 3.0],
+	["carry_cry", preload("res://assets/npc/babaanne/sheets/kucak_cry.png"), 4, 5.0],
+]
+const CLIP_DIRS: Array[String] = ["down", "left", "right", "up"]
 const WINDOW_AT := 3.0
 const WINDOW_END := 13.0
 const WINDOW_SAY_1 := 2.0
@@ -215,6 +233,9 @@ const SCARED_LINES: Array[String] = ["İmdat! Çocuklar, yetişin!", "Uzak dur b
 const HURT_LINES: Array[String] = ["Ahh!", "Aman!", "Of belim!", "Ay!", "Acıyor!"]
 const BREATH_LINES: Array[String] = ["Of... nefesim kesildi!", "Bu yaşta koşulur mu...", "Dizlerim... az dur!", "Biraz... soluklanayım..."]
 const DEATH_LINES: Array[String] = ["Ah... çocuklarım...", "Ateşi... yanık tutun..."]
+const PICK_LINES: Array[String] = ["Gel bakalım kuzum, kucağıma!", "Hoppala, kim kucağa gelmiş!"]
+const BABY_LINES: Array[String] = ["Kim gelmiş benim tatlı torunuma!", "Ce-eee!", "Aferin sana, ne güzel yürüyorsun!",
+	"Dur bakalım yaramaz, nereye?", "Uyu yavrum uyu, yüreğim kuzu..."]
 const HOME_LINES: Array[String] = ["Evime dönüyorum, çorbayı ısıtayım!", "Ah evim, güzel evim!", "Duvarlar sağlam mı? Bir bakayım."]
 
 enum Mode { ACTIVITY, GREET, FEED_WALK, FEED_GIVE, EMOTE, FAREWELL }
@@ -262,10 +283,16 @@ var _clock_override: float = -1.0
 var _day_override: int = -1
 
 var house: Node = null
+var baby: BebekNpc = null
+var _baby_chk: float = 0.0
+var _holding: bool = false
+var _baby_t: float = 0.0
+var _baby_dur: float = 0.0
 var chop_spot: Dictionary = {}
 var window_feet: Vector2 = Vector2.INF
 var outside: bool = false
 var is_dead: bool = false
+var last_stand: bool = false
 var _out_home: Vector2 = Vector2.ZERO
 var _going_home: bool = false
 var _out_check: float = 0.0
@@ -273,6 +300,13 @@ var _scared: bool = false
 var _emote_cd: float = 0.0
 var _death_t: float = -1.0
 var _hp_bar: Node2D = null
+const HEALABLE_GROUP := &"healable_npc"
+var is_downed: bool = false
+var max_health: float = HouseSiege.GRANNY_MAX_HP
+var health: float:
+	get:
+		var siege: HouseSiege = _siege()
+		return siege.granny_hp if siege != null else HouseSiege.GRANNY_MAX_HP
 var _window_said: int = 0
 var _calm_t: float = 0.0
 var _siege_worry_t: float = 0.0
@@ -283,8 +317,27 @@ var _home_t: float = 0.0
 var _window_t: float = 0.0
 
 
+static func ensure_carry_clips(sf: SpriteFrames) -> void:
+	for spec: Array in KUCAK_CLIPS:
+		var tex: Texture2D = spec[1]
+		for r in CLIP_DIRS.size():
+			var anim := StringName(String(spec[0]) + "_" + CLIP_DIRS[r])
+			if sf.has_animation(anim):
+				continue
+			sf.add_animation(anim)
+			sf.set_animation_speed(anim, float(spec[3]))
+			sf.set_animation_loop(anim, true)
+			for c in int(spec[2]):
+				var at := AtlasTexture.new()
+				at.atlas = tex
+				at.region = Rect2(c * 48, r * 48, 48, 48)
+				sf.add_frame(anim, at)
+
+
 func configure(interior: Node2D, walkable: Dictionary, tile: Vector2, home_feet: Vector2, door_local: Vector2) -> void:
+	ensure_carry_clips(FRAMES)
 	setup(FRAMES)
+	add_ground_shadow(Vector2(15.25, 6.25))
 	name = "BabaanneNpc"
 	_interior = interior
 	_walkable = walkable
@@ -311,7 +364,26 @@ func configure(interior: Node2D, walkable: Dictionary, tile: Vector2, home_feet:
 	_switch_activity(current_activity(), true)
 
 
-static func activity_at(t: float, day: int) -> int:
+static func activity_at(t: float, day: int, with_baby: bool = true) -> int:
+	if not with_baby:
+		return activity_alone_at(t, day)
+	t = fposmod(t, 600.0)
+	if t >= 570.0 or t < 30.0:
+		return Act.COOK
+	if t < 170.0:
+		return Act.BABY
+	if t < 200.0:
+		return Act.COOK
+	if t < 340.0:
+		return Act.BABY
+	if t < 370.0:
+		return Act.COOK
+	if t < 460.0:
+		return Act.BABY
+	return Act.FIRE_READ if day % 3 == 2 else Act.SLEEP
+
+
+static func activity_alone_at(t: float, day: int) -> int:
 	t = fposmod(t, 600.0)
 	if t >= 540.0 or t < 40.0:
 		return Act.COOK
@@ -360,7 +432,46 @@ func current_activity() -> int:
 	var siege: HouseSiege = _siege()
 	if siege != null and siege.under_attack and _siege_worry_t > 0.0:
 		return Act.WORRY
-	return activity_at(clock(), day_index())
+	return activity_at(clock(), day_index(), has_baby())
+
+
+func has_baby() -> bool:
+	return is_instance_valid(baby) and not baby.outside and not baby.fallen
+
+
+func is_tending_baby() -> bool:
+	return activity == Act.BABY and _phase == "pose" and mode == Mode.ACTIVITY
+
+
+func is_holding_baby() -> bool:
+	return _holding
+
+
+func hold_baby() -> void:
+	if _holding or not is_instance_valid(baby) or baby.fallen:
+		return
+	_holding = true
+	carry_prefix = "carry_"
+	carry_map = CARRY_MAP
+	baby.set_held(true)
+	_play(_locked_clip if _locked_clip != "" else ("walk" if is_walking() else "idle"))
+
+
+func release_baby() -> void:
+	if not _holding:
+		return
+	_holding = false
+	carry_prefix = ""
+	if is_instance_valid(baby) and not baby.fallen:
+		baby.set_held(false, _drop_spot())
+	if sprite != null:
+		_play(_locked_clip if _locked_clip != "" else ("walk" if is_walking() else "idle"))
+
+
+func _drop_spot() -> Vector2:
+	var step: Vector2 = {"down": Vector2(0.0, 10.0), "up": Vector2(0.0, -10.0), "left": Vector2(-12.0, 0.0), "right": Vector2(12.0, 0.0)}.get(facing, Vector2.ZERO)
+	var p: Vector2 = feet() + step
+	return p if outside or is_open(p) else feet()
 
 
 func _tick_siege_worry(delta: float) -> void:
@@ -550,7 +661,20 @@ func _target_for(act: int) -> Dictionary:
 		Act.WINDOW:
 			if window_feet.is_finite():
 				return {"feet": window_feet, "face": "up", "pose": "window"}
+		Act.BABY:
+			if has_baby():
+				return _baby_target()
 	return {}
+
+
+func _baby_target() -> Dictionary:
+	var bf: Vector2 = baby.feet()
+	var first: float = 1.0 if feet().x >= bf.x else -1.0
+	for side: float in [first, -first]:
+		var f: Vector2 = bf + Vector2(side * BABY_GAP, -2.0)
+		if is_open(f):
+			return {"feet": f, "face": "left" if side > 0.0 else "right", "pose": "baby", "baby_at": bf}
+	return {"feet": _center_of(_nearest_in(_main_cells, cell_of(bf))), "face": "down", "pose": "baby", "baby_at": bf}
 
 
 func _on_arrived() -> void:
@@ -598,12 +722,19 @@ func _start_pose() -> void:
 			lock_clip("", "up")
 			_window_t = 0.0
 			_window_said = 0
+		"baby":
+			lock_clip("laugh", face)
+			_sub_timer = randf_range(2.5, 4.5)
+			_baby_chk = BABY_CHECK
+			_baby_t = 0.0
+			_baby_dur = randf_range(WATCH_MIN, WATCH_MAX)
 		_:
 			lock_clip(POSE_CLIP.get(pose, pose), face)
 			_sub_timer = randf_range(5.0, 8.0)
 
 
 func _leave_pose() -> void:
+	release_baby()
 	if _sleeping:
 		_sleeping = false
 		_blanket.visible = false
@@ -720,12 +851,83 @@ func _tick_pose(delta: float, inside: bool) -> void:
 			if inside and _mutter_cd <= 0.0:
 				_chat("Zzz...")
 				_mutter_cd = randf_range(30.0, 45.0)
+		"baby":
+			_tick_baby_pose(delta, inside)
+
+
+func _tick_baby_pose(delta: float, inside: bool) -> void:
+	if not has_baby():
+		return
+	_baby_t += delta
+	if _holding:
+		_tick_holding(inside)
+		return
+	if _baby_t >= _baby_dur and not baby.is_walking() and feet().distance_to(baby.feet()) <= PICK_REACH:
+		face_point(baby.feet())
+		hold_baby()
+		_baby_t = 0.0
+		_baby_dur = randf_range(HOLD_MIN, HOLD_MAX)
+		lock_clip("rock", facing)
+		_sub_timer = randf_range(5.0, 8.0)
+		if inside:
+			_chat(PICK_LINES[randi() % PICK_LINES.size()])
+		return
+	_baby_chk -= delta
+	if _baby_chk <= 0.0:
+		_baby_chk = BABY_CHECK
+		if baby.feet().distance_to(_target.get("baby_at", baby.feet())) > BABY_REFOLLOW:
+			_switch_activity(Act.BABY, false)
+			return
+	face_point(baby.feet())
+	if _sub_timer <= 0.0:
+		lock_clip(["laugh", "wave", ""][randi() % 3], facing)
+		_sub_timer = randf_range(2.5, 5.0)
+	if inside and _mutter_cd <= 0.0:
+		_chat(BABY_LINES[randi() % BABY_LINES.size()])
+		_mutter_cd = randf_range(25.0, 45.0)
+
+
+func _tick_holding(inside: bool) -> void:
+	if is_walking():
+		return
+	if _baby_t >= _baby_dur:
+		release_baby()
+		_baby_t = 0.0
+		_baby_dur = randf_range(WATCH_MIN, WATCH_MAX)
+		_target["baby_at"] = baby.feet()
+		_baby_chk = BABY_CHECK
+		lock_clip("laugh", facing)
+		_sub_timer = randf_range(2.5, 4.0)
+		return
+	if _sub_timer <= 0.0:
+		_sub_timer = randf_range(5.0, 9.0)
+		if randf() < 0.35 and _stroll():
+			return
+		lock_clip("" if _locked_clip == "rock" else "rock", facing)
+	if inside and _mutter_cd <= 0.0:
+		_chat(BABY_LINES[randi() % BABY_LINES.size()])
+		_mutter_cd = randf_range(25.0, 45.0)
+
+
+func _stroll() -> bool:
+	var here: Vector2i = cell_of(feet())
+	var near: Array[Vector2i] = []
+	for c: Vector2i in _main_cells:
+		var d: Vector2i = c - here
+		if absi(d.x) <= STROLL_CELLS and absi(d.y) <= STROLL_CELLS and d != Vector2i.ZERO:
+			near.append(c)
+	if near.is_empty():
+		return false
+	walk_path(path_to(_center_of(near[randi() % near.size()])), STROLL_SPEED)
+	return is_walking()
 
 
 func _behave(delta: float) -> void:
 	_since_said += delta
 	if is_dead:
 		_tick_dead(delta)
+		return
+	if last_stand:
 		return
 	if outside:
 		_behave_outside(delta)
@@ -1060,10 +1262,13 @@ func is_open(p: Vector2) -> bool:
 
 
 func path_to(target: Vector2) -> PackedVector2Array:
+	return path_between(feet(), target)
+
+
+func path_between(here: Vector2, target: Vector2) -> PackedVector2Array:
 	if _grid == null:
 		return PackedVector2Array([target])
 	var out := PackedVector2Array()
-	var here: Vector2 = feet()
 	var start: Vector2i = cell_of(here)
 	if not _main_cells.has(start):
 		start = _nearest_in(_main_cells, start)
@@ -1122,6 +1327,10 @@ func go_outside(world_parent: Node2D, feet_world: Vector2) -> void:
 	set_feet(_out_home)
 	lock_clip("", "down")
 	GameManager.babaanne_target = self
+	add_to_group(HEALABLE_GROUP)
+	if is_instance_valid(baby):
+		baby.go_outside(world_parent, feet_world)
+		hold_baby()
 	_ensure_hp_bar()
 	_hp_bar.visible = true
 	FearEmoteScript.show_on(self, FearEmoteScript.KIND_FACE, 3.0, 0.0, OUT_EMOTE_RAISE)
@@ -1133,6 +1342,7 @@ func come_home(entrance_world: Vector2) -> void:
 	_going_home = true
 	_home_t = 0.0
 	GameManager.babaanne_target = null
+	remove_from_group(HEALABLE_GROUP)
 	if _hp_bar != null:
 		_hp_bar.visible = false
 	_chat(HOME_LINES[randi() % HOME_LINES.size()], HURT_GAP)
@@ -1149,6 +1359,9 @@ func _enter_home() -> void:
 	get_parent().remove_child(self)
 	_interior.add_child(self)
 	set_feet(_center_of(_nearest_in(_main_cells, cell_of(_door_local + Vector2(0.0, -20.0)))))
+	if is_instance_valid(baby):
+		var bf: Vector2 = feet() + Vector2(BebekNpc.FOLLOW_GAP, 0.0)
+		baby.enter_home(_interior, bf if is_open(bf) else feet())
 	_resume()
 
 
@@ -1166,9 +1379,10 @@ func _behave_outside(delta: float) -> void:
 	else:
 		_follow_net(delta, siege)
 	if not is_walking():
-		if _scared and not current_clip().begins_with("wave_"):
-			lock_clip("wave", facing)
-		elif not _scared and current_clip().begins_with("wave_"):
+		var scared_clip: String = "cry" if _holding else "wave"
+		if _scared and _locked_clip != scared_clip:
+			lock_clip(scared_clip, facing)
+		elif not _scared and _locked_clip == scared_clip:
 			lock_clip("", "down")
 	if _mutter_cd <= 0.0:
 		if _scared:
@@ -1300,19 +1514,66 @@ func take_damage(amount: float, _source: Node = null) -> void:
 		siege.granny_damage(amount)
 
 
+func heal(amount: float, _boost: bool = true, _src: StringName = &"", _quiet: bool = false) -> void:
+	if is_dead or not outside:
+		return
+	var siege: HouseSiege = _siege()
+	if siege != null:
+		siege.granny_heal(amount)
+
+
 func on_hp_changed(hp: float, dead: bool) -> void:
 	_ensure_hp_bar()
 	var prev: float = float(_hp_bar.get_meta("hp", HouseSiege.GRANNY_MAX_HP))
 	_hp_bar.set_meta("hp", hp)
-	_hp_bar.queue_redraw()
+	_hp_bar.call("set_health", hp, HouseSiege.GRANNY_MAX_HP)
 	if hp < prev and sprite != null:
-		sprite.modulate = Color(1.0, 0.45, 0.4)
-		var tw: Tween = sprite.create_tween()
-		tw.tween_property(sprite, "modulate", Color.WHITE, 0.18)
+		flash_hurt()
 		if randf() < 0.35 and not dead:
 			_chat(HURT_LINES[randi() % HURT_LINES.size()], HURT_GAP)
 	if dead:
 		die()
+
+
+func flash_hurt() -> void:
+	if sprite == null:
+		return
+	sprite.modulate = Color(1.0, 0.45, 0.4)
+	var tw: Tween = sprite.create_tween()
+	tw.tween_property(sprite, "modulate", Color.WHITE, 0.18)
+
+
+func door_local() -> Vector2:
+	return _door_local
+
+
+func last_stand_spot(from_door: float) -> Vector2:
+	var want: Vector2 = _door_local + Vector2(0.0, -from_door)
+	if _main_cells.is_empty():
+		return want
+	return _center_of(_nearest_in(_main_cells, cell_of(want)))
+
+
+func begin_last_stand(spot: Vector2 = Vector2.INF) -> void:
+	if is_dead:
+		return
+	_leave_pose()
+	stop_walking()
+	mode = Mode.ACTIVITY
+	_social_target = null
+	_greet_queue.clear()
+	_going_home = false
+	last_stand = true
+	if spot.is_finite():
+		set_feet(spot)
+	if is_instance_valid(baby) and not baby.fallen and baby.get_parent() == get_parent():
+		if baby.in_bed:
+			baby._leave_bed()
+		baby.stop_walking()
+		baby.set_feet(feet())
+		hold_baby()
+	lock_clip("cry" if _holding else "wave", "down")
+	FearEmoteScript.show_on(self, FearEmoteScript.KIND_ALERT, 2.4, 0.0, OUT_EMOTE_RAISE)
 
 
 func die() -> void:
@@ -1320,11 +1581,16 @@ func die() -> void:
 		return
 	is_dead = true
 	GameManager.babaanne_target = null
+	remove_from_group(HEALABLE_GROUP)
 	stop_walking()
 	if _hp_bar != null:
 		_hp_bar.visible = false
 	say(DEATH_LINES[randi() % DEATH_LINES.size()])
+	_holding = false
+	carry_prefix = ""
 	lock_clip("death", "down" if facing == "up" else facing)
+	if is_instance_valid(baby):
+		baby.fall()
 	_death_t = 0.0
 
 
@@ -1345,12 +1611,13 @@ func _ensure_hp_bar() -> void:
 	_hp_bar = Node2D.new()
 	_hp_bar.name = "BabaanneCan"
 	_hp_bar.set_script(HpBarScript)
-	_hp_bar.position = Vector2(0.0, -66.0)
+	_hp_bar.call("set_offset", HpBarScript.CHARACTER_Y_OFFSET)
 	_hp_bar.z_index = 30
 	_hp_bar.z_as_relative = false
 	_hp_bar.visible = false
-	_hp_bar.set_meta("hp", HouseSiege.GRANNY_MAX_HP)
+	_hp_bar.set_meta("hp", health)
 	add_child(_hp_bar)
+	_hp_bar.call("set_health", health, HouseSiege.GRANNY_MAX_HP)
 
 
 const HpBarScript := preload("res://scripts/babaanne_hp_bar.gd")

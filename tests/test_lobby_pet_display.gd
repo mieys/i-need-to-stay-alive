@@ -28,11 +28,11 @@ func test_other_players_pet_shows_on_select_card() -> void:
 	var desk: Node = scene.get("_desk")
 	assert(desk != null, "seçim ekranı yok")
 	var had: bool = NetworkManager.lobby_players.has(OTHER_PID)
-	NetworkManager.lobby_players[OTHER_PID] = {"name": "Arkadaş", "char_id": 1, "weapon": "", "spirit": "", "pet": "kirpi"}
+	NetworkManager.lobby_players[OTHER_PID] = {"name": "Arkadaş", "char_id": 1, "weapon": "", "spirit": "", "pet": "slime"}
 	desk.set("solo", false)
 	var card: Node = desk.call("_player_card", OTHER_PID, 1)
 	var tips: Array = _tips(card, [])
-	assert(tips == ["Evcil: " + PetCatalog.display_name("kirpi")], "başkasının kartında evcil simgesi yok: %s" % [tips])
+	assert(tips == ["Evcil: " + PetCatalog.display_name("slime")], "başkasının kartında evcil simgesi yok: %s" % [tips])
 	card.free()
 	## Eski exe "pet" göndermez: kart boş kalır, çökme yok.
 	NetworkManager.lobby_players[OTHER_PID].erase("pet")
@@ -67,7 +67,7 @@ static func _has_well(n: Node, col: Color) -> bool:
 ## Seçim ekranı ikinci kez açılmaz (arka plan yüklemesi dosya sonunda yarım kalıp sahte "Parse Error" veriyordu): ilk testin masası kullanılır.
 func _check_card_loadout_slots(desk: Node) -> void:
 	var sid: String = str(SS.ORDER[0])
-	NetworkManager.lobby_players[OTHER_PID] = {"name": "Arkadaş", "char_id": 1, "weapon": "yay", "spirit": sid, "pet": "kirpi"}
+	NetworkManager.lobby_players[OTHER_PID] = {"name": "Arkadaş", "char_id": 1, "weapon": "yay", "spirit": sid, "pet": "slime"}
 	var card: Node = desk.call("_player_card", OTHER_PID, 1)
 	assert(_count_framed(card) == 4, "portre + silah + evcil + ruhani çerçeveli olmalı: %d" % _count_framed(card))
 	assert(_has_well(card, HT.ITEM_WELL), "silah yuvası ITEM_WELL (damarlı ahşap) kuyusunda değil")
@@ -83,8 +83,8 @@ func test_lobby_row_shows_pet() -> void:
 
 func test_local_loadout_includes_pet() -> void:
 	var old: String = str(GameManager.selected_pet)
-	GameManager.selected_pet = "papagan"
-	assert(NetworkManager.call("_local_pet") == "papagan", "yerel evcil anahtarı yanlış")
+	GameManager.selected_pet = "kelebek"
+	assert(NetworkManager.call("_local_pet") == "kelebek", "yerel evcil anahtarı yanlış")
 	GameManager.selected_pet = "bozuk_anahtar"
 	assert(NetworkManager.call("_local_pet") == PetCatalog.DEFAULT_KEY, "bozuk evcil varsayılana düşmeli")
 	GameManager.selected_pet = old

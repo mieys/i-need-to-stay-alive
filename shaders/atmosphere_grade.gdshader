@@ -26,6 +26,13 @@ uniform vec2 map_origin = vec2(0.0);
 uniform float map_zoom = 1.0;
 uniform vec2 map_uv_scale = vec2(0.000520833, 0.000925926);
 
+uniform float tone_k = 0.0;
+uniform vec3 tone_shadow = vec3(1.0);
+uniform vec3 tone_light = vec3(1.0);
+uniform vec3 tone_low = vec3(1.0);
+uniform vec3 tone_high = vec3(1.0);
+uniform vec3 tone_sun = vec3(0.0);
+
 const float BAYER4[16] = {
 	0.0 / 16.0, 8.0 / 16.0, 2.0 / 16.0, 10.0 / 16.0,
 	12.0 / 16.0, 4.0 / 16.0, 14.0 / 16.0, 6.0 / 16.0,
@@ -66,8 +73,23 @@ vec3 pixel_light(vec2 uv) {
 	return raw * (q / m);
 }
 
+vec3 day_tone(vec3 src, vec2 uv) {
+	vec3 c = src;
+	float y = dot(c, vec3(0.299, 0.587, 0.114));
+	c *= 1.0 + (tone_shadow - 1.0) * (1.0 - smoothstep(0.08, 0.34, y));
+	c *= 1.0 + (tone_light - 1.0) * smoothstep(0.25, 0.75, y);
+	c = clamp(c, vec3(0.0), vec3(1.0));
+	c = mix(c, c * c * (3.0 - 2.0 * c), 0.3);
+	float t = smoothstep(0.1, 0.95, (uv.x * 0.6 + (1.0 - uv.y) * 0.8) / 1.4);
+	c = c * mix(tone_low, tone_high, t) + tone_sun * (t * t * t);
+	return mix(c, min(c, src), smoothstep(0.7, 1.0, max(src.r, max(src.g, src.b))));
+}
+
 void fragment() {
 	vec3 scene = texture(screen_texture, SCREEN_UV).rgb;
+	if (tone_k > 0.0) {
+		scene = mix(scene, day_tone(scene, UV), tone_k);
+	}
 	vec3 light = pixel_light(UV);
 	float lit = clamp(max(light.r, max(light.g, light.b)), 0.0, 1.0);
 

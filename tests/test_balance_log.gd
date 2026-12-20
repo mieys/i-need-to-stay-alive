@@ -102,9 +102,9 @@ func test_taken_tracks_family_and_killer() -> void:
 ## Yetenek etiketleri (2026-10-12: "diğer olarak gözükmesin, pasifler dahil"): etiket eklenen her betik derlenebilmeli ve
 ## her yetenek çağrısı "s:" öneklisi olmalı (yeni bir take_damage çağrısı eklenirse bu liste/etiket unutulmasın).
 const TAGGED_SCRIPTS: Array = [
-	"res://scripts/player.gd", "res://scripts/evo_area.gd", "res://scripts/golem_pet.gd", "res://scripts/player_pet.gd",
-	"res://scripts/skeleton_pet.gd", "res://scripts/necro_unit.gd", "res://scripts/necro_arrow.gd", "res://scripts/korsan_bomb.gd", "res://scripts/fx_buyucu_tornado.gd",
-	"res://scripts/fx_papagan_feather_storm.gd", "res://scripts/totem_attack.gd", "res://scripts/totem_base.gd", "res://scripts/oakley_vine.gd",
+	"res://scripts/player.gd", "res://scripts/evo_area.gd", "res://scripts/player_pet.gd",
+	"res://scripts/necro_unit.gd", "res://scripts/necro_arrow.gd", "res://scripts/korsan_bomb.gd", "res://scripts/fx_buyucu_tornado.gd",
+	"res://scripts/totem_attack.gd", "res://scripts/shaman_boulder.gd", "res://scripts/totem_base.gd", "res://scripts/oakley_vine.gd",
 	"res://scripts/enchant_area.gd", "res://scripts/enchant_behavior.gd", "res://scripts/enchants/hunters_eye.gd",
 	"res://scripts/oakley_tree.gd",
 ]
@@ -346,7 +346,7 @@ func test_note_layer_records_once_per_layer_and_ignores_non_endless() -> void:
 	assert(layers.keys() == ["2"], "yalnız kat 2 kaydı beklenir: %s" % str(layers.keys()))
 	var row: Array = layers["2"]
 	assert(row.size() == 9, "satır 9 alan: %d" % row.size())
-	assert(is_equal_approx(float(row[5]), 321.0), "ilk anlık görüntüdeki saldırı gücü korunmalı: %s" % str(row[5]))
+	assert(is_equal_approx(float(row[5]), 321.0), "ilk anlık görüntüdeki güç korunmalı: %s" % str(row[5]))
 	assert(is_equal_approx(float(row[6]), 9280.0) and is_equal_approx(float(row[7]), 600.0), "can ve saldırı hızı: %s" % str(row))
 	p.free()
 	_end()

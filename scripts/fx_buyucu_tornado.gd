@@ -8,6 +8,7 @@ const BuyucuFxScript := preload("res://scripts/buyucu_fx.gd")
 const CastScript := preload("res://scripts/buyucu_cast.gd")
 const GroundSlotScript := preload("res://scripts/ground_slot.gd")
 const HitFxScene := preload("res://scenes/fx_buyucu_tornado_hit.tscn")
+const HortumSfxScript := preload("res://scripts/hortum_sfx.gd")
 const SHEET_FPS := 15.0
 const SHEET_OFFSET := Vector2(0.0, -28.0)
 signal ending
@@ -33,6 +34,7 @@ var _is_network_visual: bool = false
 var _network_target_position: Vector2 = Vector2.ZERO
 var _network_state_received: bool = false
 var _sheet: Node = null
+var _sfx: AudioStreamPlayer2D = null
 var _ending: bool = false
 var _launch_t: float = -1.0
 var _launch_from: Vector2 = Vector2.ZERO
@@ -42,6 +44,8 @@ var _launch_h: float = 0.0
 
 func mark_as_network_visual() -> void:
 	_is_network_visual = true
+	if _sfx != null:
+		_sfx.remote = true
 
 
 func _ready() -> void:
@@ -52,6 +56,9 @@ func _ready() -> void:
 	_sheet.scale = Vector2.ONE * BuyucuFxScript.PX
 	add_child(_sheet)
 	_sheet.setup([["hortum_in", false], ["hortum_loop", true]], SHEET_FPS, 0, float(randi() % 6) / SHEET_FPS)
+	_sfx = HortumSfxScript.new()
+	_sfx.remote = _is_network_visual
+	add_child(_sfx)
 
 
 func setup(p_owner: Node2D, p_origin: Vector2, p_radius: float, p_damage: float,
@@ -195,6 +202,8 @@ func begin_out() -> void:
 		return
 	_ending = true
 	ending.emit()
+	if _sfx != null:
+		_sfx.fade_out()
 	if is_instance_valid(_sheet):
 		if is_launching():
 			_end_launch()
@@ -210,12 +219,12 @@ func _spawn_hit_fx(pos: Vector2) -> void:
 	var fx: Node2D = HitFxScene.instantiate() as Node2D
 	get_tree().current_scene.add_child(fx)
 	fx.global_position = pos
-	if NetworkManager.is_multiplayer_active and not NetworkManager.should_throttle("tornado_hit_%s" % network_instance_id, 0.1):
+	if NetworkManager.net_active(self) and not NetworkManager.should_throttle("tornado_hit_%s" % network_instance_id, 0.1):
 		NetworkManager.send_player_vfx(multiplayer.get_unique_id(), "hitscan_impact", pos, {"scene_path": HitFxScene.resource_path})
 
 
 func _broadcast_network_state() -> void:
-	if not NetworkManager.is_multiplayer_active or network_instance_id.is_empty():
+	if not NetworkManager.net_active(self) or network_instance_id.is_empty():
 		return
 	if NetworkManager.should_throttle("petpos_%s" % network_instance_id, 0.2):
 		return

@@ -7,6 +7,7 @@ const Loc := preload("res://scripts/localization.gd")
 const StatIconRef := preload("res://scripts/stat_icon.gd")
 const HudTooltip := preload("res://scripts/hud_tooltip.gd")
 const PixelBox := preload("res://scripts/pixel_box.gd")
+const PortraitFace := preload("res://scripts/portrait_face.gd")
 const TIP_W := 480.0
 const SOUL_TEX := "res://assets/ui/ruh_kiymigi/ruh_kiymigi.png"
 const FONT_PATH := "res://assets/fonts/m5x7.ttf"
@@ -14,14 +15,19 @@ const FONT_PATH := "res://assets/fonts/m5x7.ttf"
 signal node_selected(id: String)
 signal node_activated(id: String)
 signal node_refund_requested(id: String)
+signal char_changed(char_id: int)
 
 const UX := 80.0
 const UY := 85.0
 const PADX := 48.0
 const BASE_W := PADX * 2.0 + 14.0 * UX
-const BASE_H := 652.0
+const BASE_H := 744.0
+const ROW0 := 602.0
+const FACE_N := 18
+const PICK_CELL := 72.0
+const PICK_COLS := 8
 const RIM := 3.0
-const SIZES := {"stat": Vector2(60, 60), "notable": Vector2(68, 68), "fork": Vector2(72, 80), "key": Vector2(96, 96), "root": Vector2(84, 84)}
+const SIZES := {"stat": Vector2(60, 60), "notable": Vector2(68, 68), "fork": Vector2(72, 80), "key": Vector2(96, 96), "root": Vector2(96, 96)}
 
 var selected: String = ""
 var refund_hint: bool = true
@@ -33,6 +39,8 @@ var _time: float = 0.0
 var _any_pulse: bool = false
 var _tip: Control = null
 var _tip_owner: Button = null
+var _picker: Control = null
+var _pick_name: Label = null
 static var _tex_cache: Dictionary = {}
 
 
@@ -152,7 +160,44 @@ static func _offset(pts: PackedVector2Array, by: Vector2) -> PackedVector2Array:
 	return out
 
 
-static func draw_node_shape(ci: CanvasItem, id: String, box: Rect2, glow: float = 0.0, ring: bool = false, hover: bool = false) -> void:
+static func draw_face(ci: CanvasItem, char_id: int, box: Rect2, frame: Color) -> void:
+	var px: float = maxf(1.0, floorf(minf(box.size.x, box.size.y) / float(FACE_N)))
+	var side: float = px * float(FACE_N)
+	var r := Rect2((box.position + (box.size - Vector2(side, side)) * 0.5).round(), Vector2(side, side))
+	ci.draw_rect(r.grow(px), frame)
+	var bg: Texture2D = PortraitFace.background(char_id, FACE_N)
+	if bg != null:
+		ci.draw_texture_rect(bg, r, false)
+	else:
+		ci.draw_rect(r, HT.INSET)
+	var face: Texture2D = PortraitFace.face(char_id, FACE_N)
+	if face != null:
+		ci.draw_texture_rect(face, r, false)
+
+
+# Kok dugumundeki portre: kare yuzu cercevenin ic sekliyle (yuvarlak koseli) kirpar, koselere tasmaz.
+static func _draw_rounded_face(ci: CanvasItem, char_id: int, box: Rect2, outline: Color) -> void:
+	var m: float = minf(box.size.x, box.size.y)
+	var px: float = maxf(1.0, floorf((m - RIM * 2.0 - 6.0) / float(FACE_N)))
+	var side: float = px * float(FACE_N)
+	var r := Rect2((box.position + (box.size - Vector2(side, side)) * 0.5).round(), Vector2(side, side))
+	var o: float = r.position.x - box.position.x
+	ci.draw_colored_polygon(_offset(stairs(shape_points("stat", box.size.x, box.size.y, o - RIM)), box.position), outline)
+	var pts: PackedVector2Array = _offset(stairs(shape_points("stat", box.size.x, box.size.y, o)), box.position)
+	var uvs := PackedVector2Array()
+	for p in pts:
+		uvs.append((p - r.position) / r.size)
+	var bg: Texture2D = PortraitFace.background(char_id, FACE_N)
+	if bg != null:
+		ci.draw_colored_polygon(pts, Color.WHITE, uvs, bg)
+	else:
+		ci.draw_colored_polygon(pts, HT.INSET)
+	var face: Texture2D = PortraitFace.face(char_id, FACE_N)
+	if face != null:
+		ci.draw_colored_polygon(pts, Color.WHITE, uvs, face)
+
+
+static func draw_node_shape(ci: CanvasItem, id: String, box: Rect2, glow: float = 0.0, ring: bool = false, hover: bool = false, face_char: int = 0) -> void:
 	var n: Dictionary = MU.node(id)
 	var kind: String = str(n.get("kind", "stat"))
 	var w: float = box.size.x
@@ -161,15 +206,20 @@ static func draw_node_shape(ci: CanvasItem, id: String, box: Rect2, glow: float 
 	var rim: Color = cols[1]
 	if hover:
 		rim = rim.lightened(0.2)
+	# Karakter portresi kare: sekizgen yerine yetenek ikonlarindaki hafif yuvarlak koseli cerceve.
+	var shape: String = "stat" if kind == "root" and face_char > 0 else kind
 	if glow > 0.0:
 		var g: Color = rim
 		g.a = glow
-		ci.draw_colored_polygon(_offset(stairs(shape_points(kind, w + 12.0, h + 12.0, 0.0)), box.position - Vector2(6, 6)), g)
+		ci.draw_colored_polygon(_offset(stairs(shape_points(shape, w + 12.0, h + 12.0, 0.0)), box.position - Vector2(6, 6)), g)
 	if ring:
-		ci.draw_colored_polygon(_offset(stairs(shape_points(kind, w + 8.0, h + 8.0, 0.0)), box.position - Vector2(4, 4)), HT.ACCENT)
-	ci.draw_colored_polygon(_offset(stairs(shape_points(kind, w, h, 0.0)), box.position), cols[0])
-	ci.draw_colored_polygon(_offset(stairs(shape_points(kind, w, h, RIM)), box.position), rim)
-	ci.draw_colored_polygon(_offset(stairs(shape_points(kind, w, h, RIM * 2.0)), box.position), cols[2])
+		ci.draw_colored_polygon(_offset(stairs(shape_points(shape, w + 8.0, h + 8.0, 0.0)), box.position - Vector2(4, 4)), HT.ACCENT)
+	ci.draw_colored_polygon(_offset(stairs(shape_points(shape, w, h, 0.0)), box.position), cols[0])
+	ci.draw_colored_polygon(_offset(stairs(shape_points(shape, w, h, RIM)), box.position), rim)
+	ci.draw_colored_polygon(_offset(stairs(shape_points(shape, w, h, RIM * 2.0)), box.position), cols[2])
+	if kind == "root" and face_char > 0:
+		_draw_rounded_face(ci, face_char, box, cols[0])
+		return
 	var tex: Texture2D = icon_texture(str(n.get("icon", "")))
 	if tex != null:
 		var base: float = 64.0 if kind == "root" else 48.0
@@ -202,7 +252,7 @@ func _draw_button(b: Button) -> void:
 		glow = 0.22
 	elif st == "can":
 		glow = 0.10 + 0.10 * sin(_time * 2.6)
-	draw_node_shape(b, nid, Rect2(Vector2.ZERO, b.size), glow, selected == nid, bool(b.get("hovered_now")))
+	draw_node_shape(b, nid, Rect2(Vector2.ZERO, b.size), glow, selected == nid, bool(b.get("hovered_now")), MU.current_char() if nid == "root" else 0)
 	var mx: int = MU.max_rank(nid)
 	if mx > 1:
 		var r: int = MU.rank(nid)
@@ -226,7 +276,18 @@ func _init() -> void:
 
 func _ready() -> void:
 	_font = load(FONT_PATH) as Font if ResourceLoader.exists(FONT_PATH) else get_theme_default_font()
-	for n: Dictionary in MU.NODES:
+	_build_buttons()
+	resized.connect(_layout)
+	_layout()
+
+
+func _build_buttons() -> void:
+	for b: Button in _buttons.values():
+		remove_child(b)
+		b.queue_free()
+	_buttons.clear()
+	_any_pulse = false
+	for n: Dictionary in MU.nodes():
 		var id: String = str(n["id"])
 		var b := NodeButton.new()
 		b.nid = id
@@ -253,8 +314,6 @@ func _ready() -> void:
 		_buttons[id] = b
 		if MU.state(id) == "can" and MU.rank(id) == 0:
 			_any_pulse = true
-	resized.connect(_layout)
-	_layout()
 	set_process(_any_pulse)
 
 
@@ -274,7 +333,7 @@ func _process(delta: float) -> void:
 
 
 func _pos(x: float, y: float) -> Vector2:
-	return _origin + Vector2(PADX + (x - 1.0) * UX, BASE_H - 50.0 - y * UY) * _scale
+	return _origin + Vector2(PADX + (x - 1.0) * UX, ROW0 - y * UY) * _scale
 
 
 func _layout() -> void:
@@ -289,6 +348,7 @@ func _layout() -> void:
 		var b: Button = _buttons[id]
 		b.size = sz
 		b.position = (_pos(float(n["x"]), float(n["y"])) - sz * 0.5).round()
+	_place_picker()
 	queue_redraw()
 
 
@@ -302,6 +362,9 @@ func select(id: String) -> void:
 
 
 func _on_pressed(id: String) -> void:
+	if id == "root":
+		toggle_picker()
+		return
 	if selected == id:
 		node_activated.emit(id)
 	else:
@@ -368,7 +431,7 @@ func _show_tip(b: Button) -> void:
 	if MU.state(nid) == "gate":
 		col.add_child(HudTooltip.make_divider())
 		col.add_child(_tip_line("down", Loc.t("Açmak için bu dalın alt sıralarına %d puan harca (şu an %d).") % [MU.gate_req(nid), MU.gate_spent(nid)]))
-	if refund_hint and MU.rank(nid) > 0:
+	if refund_hint and nid != "root" and MU.rank(nid) > 0:
 		var hint: String = Loc.t("Sağ tık: geri al") if MU.can_refund(nid) else Loc.t("Geri almak için önce ona bağlı düğümleri geri al")
 		col.add_child(HudTooltip.make_divider())
 		col.add_child(_tip_line("note", hint))
@@ -445,6 +508,149 @@ func _free_tip() -> void:
 func _notification(what: int) -> void:
 	if what == NOTIFICATION_VISIBILITY_CHANGED and not is_visible_in_tree():
 		_free_tip()
+		close_picker()
+
+
+func picker() -> Control:
+	return _picker if _picker != null and is_instance_valid(_picker) else null
+
+
+func toggle_picker() -> void:
+	if picker() != null:
+		close_picker()
+	else:
+		open_picker()
+
+
+func close_picker() -> void:
+	if picker() != null:
+		_picker.queue_free()
+	_picker = null
+	_pick_name = null
+
+
+func open_picker() -> void:
+	close_picker()
+	_free_tip()
+	var chars: Array = MU.owned_chars()
+	var cur: int = MU.current_char()
+	var panel := PanelContainer.new()
+	panel.name = "CharPicker"
+	panel.mouse_filter = Control.MOUSE_FILTER_STOP
+	var sb := PixelBox.new()
+	sb.bg_color = HT.WIN_PANEL
+	sb.border_color = HT.RIM
+	sb.set_border_width_all(3)
+	sb.set_corner_radius_all(6)
+	sb.set_content_margin_all(12)
+	panel.add_theme_stylebox_override("panel", sb)
+	panel.z_index = 50
+	var col := VBoxContainer.new()
+	col.add_theme_constant_override("separation", 8)
+	col.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	panel.add_child(col)
+	var grid := GridContainer.new()
+	grid.columns = clampi(chars.size(), 1, PICK_COLS)
+	grid.add_theme_constant_override("h_separation", 6)
+	grid.add_theme_constant_override("v_separation", 6)
+	col.add_child(grid)
+	_pick_name = HudTooltip.make_label(str(Characters.get_def(cur).get("name", "")), UIKit.FS_BODY, HT.SOUL)
+	_pick_name.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	col.add_child(_pick_name)
+	var focus_b: Button = null
+	for cid: int in chars:
+		var b := PickButton.new()
+		b.cid = cid
+		b.current = cid == cur
+		b.custom_minimum_size = Vector2(PICK_CELL, PICK_CELL)
+		b.flat = true
+		b.focus_mode = Control.FOCUS_ALL
+		b.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+		for sname: String in ["normal", "hover", "pressed", "focus", "disabled", "hover_pressed"]:
+			b.add_theme_stylebox_override(sname, StyleBoxEmpty.new())
+		b.set_meta("sid", "pick:%d" % cid)
+		var nm: String = str(Characters.get_def(cid).get("name", ""))
+		b.mouse_entered.connect(_pick_hover.bind(nm))
+		b.focus_entered.connect(_pick_hover.bind(nm))
+		b.pressed.connect(pick_char.bind(cid))
+		grid.add_child(b)
+		if b.current:
+			focus_b = b
+	add_child(panel)
+	_picker = panel
+	_place_picker()
+	if focus_b != null:
+		focus_b.grab_focus.call_deferred()
+
+
+func _pick_hover(nm: String) -> void:
+	if _pick_name != null and is_instance_valid(_pick_name):
+		_pick_name.text = nm
+
+
+func _place_picker() -> void:
+	var p: Control = picker()
+	var rb: Button = _buttons.get("root")
+	if p == null or rb == null:
+		return
+	p.reset_size()
+	var sz: Vector2 = p.get_combined_minimum_size()
+	var x: float = rb.position.x + rb.size.x * 0.5 - sz.x * 0.5
+	x = clampf(x, 0.0, maxf(0.0, size.x - sz.x))
+	var y: float = rb.position.y - sz.y - 12.0
+	p.position = Vector2(x, y).round()
+
+
+func pick_char(char_id: int) -> void:
+	close_picker()
+	if char_id == MU.current_char():
+		return
+	MU.set_view_char(char_id)
+	_free_tip()
+	selected = "root"
+	_build_buttons()
+	_layout()
+	var rb: Button = _buttons.get("root")
+	if rb != null and rb.is_visible_in_tree():
+		rb.grab_focus()
+	char_changed.emit(char_id)
+
+
+func _input(event: InputEvent) -> void:
+	if picker() == null:
+		return
+	var mb := event as InputEventMouseButton
+	if mb != null and mb.pressed:
+		var gp: Vector2 = mb.position
+		var rb: Button = _buttons.get("root")
+		if not _picker.get_global_rect().has_point(gp) and not (rb != null and rb.get_global_rect().has_point(gp)):
+			close_picker()
+	elif event.is_action_pressed("ui_cancel"):
+		close_picker()
+		get_viewport().set_input_as_handled()
+		var rb2: Button = _buttons.get("root")
+		if rb2 != null:
+			rb2.grab_focus()
+
+
+class PickButton extends Button:
+	var cid: int = 0
+	var current: bool = false
+
+	func _draw() -> void:
+		var hov: bool = is_hovered() or has_focus()
+		var rim: Color = HT.ACCENT if current else (HT.RIM_HI if hov else HT.MARK)
+		draw_rect(Rect2(Vector2.ZERO, size), HT.OUTLINE)
+		draw_rect(Rect2(Vector2(3, 3), size - Vector2(6, 6)), rim)
+		var RT = load("res://scripts/ruh_tree_view.gd")
+		var inner := Rect2(Vector2(9, 9), size - Vector2(18, 18))
+		RT.draw_face(self, cid, inner, HT.OUTLINE)
+		if not hov and not current:
+			draw_rect(inner, Color(0, 0, 0, 0.3))
+
+	func _notification(what: int) -> void:
+		if what in [NOTIFICATION_MOUSE_ENTER, NOTIFICATION_MOUSE_EXIT, NOTIFICATION_FOCUS_ENTER, NOTIFICATION_FOCUS_EXIT]:
+			queue_redraw()
 
 
 func tip_panel() -> Control:
@@ -470,6 +676,9 @@ func _draw() -> void:
 			var ofs: int = 24 if s >= 0.75 else 16
 			_text(or_t, _pos(cx2, 4.0), ofs, Color(HT.DIM, 0.55), false)
 			_text(or_t, _pos(cx2, 6.0) + Vector2(0, 30.0 * s), ofs, Color(HT.DIM, 0.55), false)
+		var rn: Dictionary = MU.node("root")
+		var rc: Vector2 = _pos(float(rn["x"]), float(rn["y"]))
+		_text(str(rn.get("name", "")), rc + Vector2(0, (float(SIZES["root"].y) * 0.5 + 22.0) * s), fs, HT.SOUL, true)
 
 
 func _draw_soft_lane(tl: Vector2, br: Vector2, c: Color, fade: float) -> void:
@@ -520,17 +729,11 @@ func _draw_link(a: String, b: String, s: float) -> void:
 			col = branch_color(str(nb["branch"]))
 		else:
 			col = branch_color(str(na["branch"]))
-	var pts := PackedVector2Array()
-	if a == "root":
-		var c1: Vector2 = p1 + Vector2(0, -70.0 * s)
-		var c2: Vector2 = p2 + Vector2(0, 60.0 * s)
-		for i in 21:
-			var t: float = float(i) / 20.0
-			var u: float = 1.0 - t
-			pts.append(p1 * u * u * u + c1 * 3.0 * u * u * t + c2 * 3.0 * u * t * t + p2 * t * t * t)
-	else:
-		pts = PackedVector2Array([p1, p2])
 	var w: float = maxf(2.0, round(4.0 * s))
+	if a == "root":
+		_draw_root_link(p1, p2, b, mode, col, w, s)
+		return
+	var pts := PackedVector2Array([p1, p2])
 	if mode == "on":
 		draw_polyline(pts, Color(col, 0.16), w * 3.0)
 		draw_polyline(pts, col, w + 1.0)
@@ -539,3 +742,36 @@ func _draw_link(a: String, b: String, s: float) -> void:
 			draw_dashed_line(pts[i], pts[i + 1], col, w, 6.0 * maxf(s, 0.5))
 	else:
 		draw_polyline(pts, col, w)
+
+
+static func root_link_points(root_c: Vector2, node_c: Vector2, node_half: float, below: float, s: float) -> PackedVector2Array:
+	var t: float = clampf((node_c.x - root_c.x) / (6.0 * UX * s), -1.0, 1.0)
+	var ang: float = t * PI * 0.25
+	var nrm := Vector2(sin(ang), -cos(ang))
+	var p0: Vector2 = node_c + Vector2(0, node_half + below)
+	var p3: Vector2 = root_c + nrm * (SIZES["root"].y * 0.5 - 4.0) * s
+	var dy: float = maxf(24.0 * s, p3.y - p0.y)
+	var c1: Vector2 = p0 + Vector2(0, dy * 0.9)
+	var c2: Vector2 = p3 + nrm * dy * 0.9
+	var n: int = 48
+	var pts := PackedVector2Array()
+	for i in n + 1:
+		var k: float = float(i) / float(n)
+		var u: float = 1.0 - k
+		pts.append(p0 * u * u * u + c1 * 3.0 * u * u * k + c2 * 3.0 * u * k * k + p3 * k * k * k)
+	return pts
+
+
+func _draw_root_link(root_c: Vector2, node_c: Vector2, b: String, mode: String, col: Color, w: float, s: float) -> void:
+	var kind: String = str(MU.node(b).get("kind", "stat"))
+	var half: float = (SIZES.get(kind, Vector2(60, 60)) as Vector2).y * 0.5 * s
+	var below: float = (16.0 if MU.max_rank(b) > 1 else 2.0) * s
+	var pts: PackedVector2Array = root_link_points(root_c, node_c, half, below, s)
+	match mode:
+		"on":
+			draw_polyline(pts, Color(col, 0.14), w * 3.0, true)
+			draw_polyline(pts, col, w + 1.0, true)
+		"near":
+			draw_polyline(pts, Color(col, 0.75), w, true)
+		_:
+			draw_polyline(pts, col, w, true)

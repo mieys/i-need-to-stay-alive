@@ -346,7 +346,7 @@ if ($lRuns.Count -eq 0) { P "(Kat kırılımı kayıtlı koşu yok: sonsuz moda 
 		$rows = @(Props $r.layers | Sort-Object { [int]$_.Name })
 		P ("### {0} ({1}) - {2} dk, koşu sonu seviye {3}" -f $r.char_name, $r.player, (F1 ([double]$r.time / 60.0)), $r.level)
 		P ""
-		P "| Kat | Başlangıç (dk) | Hasar/sn | Alınan/sn | Öldürme/sn | Seviye | Saldırı gücü | Azami can | Saldırı hızı % | Eşya |"
+		P "| Kat | Başlangıç (dk) | Hasar/sn | Alınan/sn | Öldürme/sn | Seviye | Saldırı gücü | Azami can | Silah hızı % | Eşya |"
 		P "|---|---|---|---|---|---|---|---|---|---|"
 		for ($i = 0; $i -lt $rows.Count; $i++) {
 			$v = $rows[$i].Value
@@ -367,7 +367,7 @@ P ""
 if ($sRuns.Count -eq 0) { P "(Bitiş statı kayıtlı koşu yok.)" } else {
 	P "Kart + eşya + seviye dahil son değerler. Kritik şansı/hasarı yalnız kart payı. XP bonusu: ham → etkin (üst sınır +%100)."
 	P ""
-	P "| Karakter | Süre (dk) | Seviye | Saldırı gücü | Saldırı hızı % (aşan) | Kritik şansı / hasarı | Azami can | Yenilenme | Kalkan | Sıyrılma | XP bonusu ham→etkin | Şans | Eşya |"
+	P "| Karakter | Süre (dk) | Seviye | Saldırı gücü | Silah hızı % (aşan) | Kritik şansı / hasarı | Azami can | Yenilenme | Kalkan | Sıyrılma | XP bonusu ham→etkin | Şans | Eşya |"
 	P "|---|---|---|---|---|---|---|---|---|---|---|---|---|"
 	foreach ($r in ($sRuns | Sort-Object { [double]$_.time } -Descending)) {
 		$s = $r.stats

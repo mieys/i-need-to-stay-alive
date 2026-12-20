@@ -2,6 +2,7 @@ extends Area2D
 
 const DropAttractionScript := preload("res://scripts/drop_attraction.gd")
 const DropShadowScript := preload("res://scripts/drop_shadow.gd")
+const PetCatalog := preload("res://scripts/pet_catalog.gd")
 const SoftGlowScript := preload("res://scripts/soft_glow_blend.gd")
 
 const TIER_SHIELD_PERCENT: Dictionary = {
@@ -76,7 +77,7 @@ func _place_on_ground() -> void:
 func _on_expire() -> void:
 	if not is_instance_valid(self) or get_meta("network_spawned", false):
 		return
-	if NetworkManager.is_multiplayer_active:
+	if NetworkManager.net_active(self):
 		if not NetworkManager.is_host:
 			return
 		var drop_id: int = int(get_meta("drop_network_id", 0))
@@ -143,7 +144,7 @@ func _on_body_entered(body: Node) -> void:
 		_zone_blocked_body = body
 		return
 
-	if NetworkManager.is_multiplayer_active and get_meta("network_spawned", false):
+	if NetworkManager.net_active(self) and get_meta("network_spawned", false):
 		if not body.is_in_group("player"):
 			return
 		var visual_id: int = int(get_meta("drop_network_id", 0))
@@ -158,17 +159,17 @@ func _on_body_entered(body: Node) -> void:
 	if body.is_in_group("player"):
 		apply_to_local_player(body)
 	elif body.is_in_group("remote_players"):
-		var amount: float = get_shield_amount(float(body.item_shield_max) if "item_shield_max" in body else 0.0)
+		var amount: float = get_shield_amount(float(body.item_shield_max) if "item_shield_max" in body else 0.0) * PetCatalog.consumable_mult(body)
 		if body.has_method("heal_shield"):
 			body.heal_shield(amount)
 		var target_peer: int = int(body.peer_id) if "peer_id" in body else 0
-		if amount > 0.0 and target_peer > 0 and NetworkManager.is_multiplayer_active:
+		if amount > 0.0 and target_peer > 0 and NetworkManager.net_active(self):
 			NetworkManager.sync_ally_shield_heal.rpc(target_peer, amount)
 	else:
 		return
 
 	set_meta("claimed", true)
-	if NetworkManager.is_multiplayer_active:
+	if NetworkManager.net_active(self):
 		var drop_id: int = int(get_meta("drop_network_id", 0))
 		if drop_id > 0:
 			NetworkManager.queue_remove_drop(drop_id)
@@ -178,7 +179,7 @@ func _on_body_entered(body: Node) -> void:
 func apply_to_local_player(p: Node) -> void:
 	if p == null or not p.has_method("heal_shield") or not ("item_shield_max" in p):
 		return
-	var amount: float = get_shield_amount(float(p.item_shield_max))
+	var amount: float = get_shield_amount(float(p.item_shield_max)) * PetCatalog.consumable_mult(p)
 	if amount <= 0.0:
 		return
 	if p.has_method("show_received_shield_number"):

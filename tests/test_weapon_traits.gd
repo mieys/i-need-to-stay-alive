@@ -57,41 +57,85 @@ func test_trait_table_is_exactly_the_users_picks() -> void:
 		seen[traits[key]] = true
 
 
-func test_new_definitions_have_four_upgrades_and_a_final() -> void:
-	for id in NEW_IDS:
+func test_new_definitions_have_stat_pools() -> void:
+	for wkey: String in EXPECTED:
+		var id: String = EXPECTED[wkey]
 		var d: Dictionary = EnchantDefs.get_def(id)
 		assert(not d.is_empty(), "%s: tanım yok" % id)
-		assert((d["upgrades"] as Array).size() == 4, "%s: 4 geliştirme olmalı" % id)
-		assert(str(d["base"]["text"]) != "" and str(d["final"]["text"]) != "" and str(d["desc"]) != "", "%s: metin boş" % id)
-		for u in d["upgrades"]:
-			assert(str(u["name"]) != "" and str(u["text"]) != "" and (u.has("add") or u.has("set")), "%s: geliştirme eksik" % id)
+		assert(not d.has("upgrades") and not d.has("final"), "%s: eski geliştirme ağacı kalktı" % id)
+		assert(str(d["base"]["text"]) != "" and str(d["desc"]) != "", "%s: metin boş" % id)
+		var pool: Array = WeaponTraitsScript.stat_pool(id)
+		assert(pool.size() >= 4 and pool.size() <= 5, "%s: 4-5 stat: %d" % [id, pool.size()])
+		var keys: Dictionary = {}
+		for sd: Dictionary in pool:
+			assert(str(sd["name"]) != "" and str(sd["text"]) != "" and not (sd["add"] as Dictionary).is_empty() and int(sd["cap"]) >= 1, "%s: stat eksik %s" % [id, sd])
+			assert(not keys.has(sd["key"]), "%s: tekrar eden stat %s" % [id, sd["key"]])
+			keys[sd["key"]] = true
 		var rows: Array = EnchantDefs.upgrade_rows(id)
-		assert(rows.size() == 5 and bool(rows[4]["final"]) and not bool(rows[0]["final"]), "%s: 4 normal + final satırı" % id)
-		## Tam dolu çözüm: sıradan bağımsız ve final'in kendi anahtarları var.
-		var full: Dictionary = EnchantDefs.resolve({"id": id, "ups": [0, 1, 2, 3], "final": true}, str(d["weapons"][0]))
-		var rev: Dictionary = EnchantDefs.resolve({"id": id, "ups": [3, 2, 1, 0], "final": true}, str(d["weapons"][0]))
-		assert(full == rev, "%s: geliştirme sırası sonucu değiştirmemeli" % id)
-		assert(bool(full["is_final"]) and int(full["up_count"]) == 4, "%s: çözüm durumu" % id)
-		assert(ResourceLoader.exists(WeaponTraitsScript.script_path(id)) or id == "delici_mermi", "%s: davranış scripti yerinde olmalı (delici_mermi tamamen ortak anahtarlarla)" % id)
+		assert(rows.size() == 5 and bool(rows[4]["final"]) and not bool(rows[0]["final"]), "%s: 4 kart + son kademe satırı" % id)
+		var base: Dictionary = EnchantDefs.resolve({"id": id, "ups": [], "final": false}, wkey)
+		for sd: Dictionary in pool:
+			var one: Dictionary = EnchantDefs.resolve({"id": id, "ups": [0], "final": false, "picks": [{"k": sd["key"], "r": false}]}, wkey)
+			for k in sd["add"]:
+				var b: float = float(base.get(k, WeaponTraitsScript.STAT_DEFAULTS.get(k, 0.0)))
+				assert(is_equal_approx(float(one[k]), b + float(sd["add"][k])), "%s/%s: %s %s -> %s" % [id, sd["key"], k, b, one[k]])
+		var p1: Array = [{"k": pool[0]["key"], "r": false}, {"k": pool[1]["key"], "r": true}]
+		var p2: Array = [p1[1], p1[0]]
+		assert(EnchantDefs.resolve({"id": id, "picks": p1}, wkey) == EnchantDefs.resolve({"id": id, "picks": p2}, wkey), "%s: seçim sırası sonucu değiştirmez" % id)
+		assert(ResourceLoader.exists(WeaponTraitsScript.script_path(id)) or id == "delici_mermi", "%s: davranış scripti yerinde olmalı" % id)
+
+
+func test_stat_card_roll_respects_caps_and_rare_rules() -> void:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 7
+	var ench: Dictionary = {"id": "balista", "ups": [], "final": false, "picks": []}
+	for i in range(400):
+		var opts: Array = EnchantDefs.roll_stat_options(ench, 3, rng)
+		assert(opts.size() == 3, "havuz açıkken 3 seçenek")
+		var seen: Dictionary = {}
+		for o: Dictionary in opts:
+			assert(not seen.has(o["k"]), "aynı stat iki kez çıkmaz")
+			seen[o["k"]] = true
+			if str(o["k"]) == "bal_every":
+				assert(bool(o["r"]), "yalnız-nadir stat nadir gelir")
+	ench["picks"] = [{"k": "bal_ap", "r": true}, {"k": "bal_ap", "r": true}, {"k": "bal_radius", "r": true}, {"k": "bal_radius", "r": false},
+		{"k": "range", "r": false}, {"k": "range", "r": true}]
+	assert(EnchantDefs.stat_left(ench, "bal_ap") == 0 and EnchantDefs.stat_left(ench, "bal_radius") == 0 and EnchantDefs.stat_left(ench, "range") == 0, "tavanlar dolu")
+	for i in range(100):
+		var only: Array = EnchantDefs.roll_stat_options(ench, 3, rng)
+		assert(only.size() == 1 and str(only[0]["k"]) == "bal_every" and bool(only[0]["r"]), "yalnız kalan stat her seferinde gelir: %s" % str(only))
+	(ench["picks"] as Array).append({"k": "bal_every", "r": true})
+	assert(not EnchantDefs.pool_open(ench) and EnchantDefs.roll_stat_options(ench, 3, rng).is_empty(), "havuz bitince seçenek yok")
+	var near: Dictionary = {"id": "balista", "picks": [{"k": "bal_radius", "r": true}]}
+	for i in range(300):
+		for o: Dictionary in EnchantDefs.roll_stat_options(near, 3, rng):
+			if str(o["k"]) == "bal_radius":
+				assert(not bool(o["r"]), "1 birim yer kalınca nadir (2 birim) çıkmaz")
+	var line: Dictionary = EnchantDefs.stat_line("balista", {"k": "bal_ap", "r": true})
+	assert(bool(line["rare"]) and bool(line["double"]) and str(line["name"]) == "Demir Uç", "kart satırı: %s" % str(line))
+	var every: Dictionary = EnchantDefs.stat_line("balista", {"k": "bal_every", "r": true})
+	assert(bool(every["rare"]) and not bool(every["double"]), "yalnız-nadir stat iki kat sayılmaz")
+	var st: Dictionary = EnchantDefs.resolve({"id": "balista", "picks": [{"k": "bal_every", "r": true}]}, "crossbow")
+	assert(int(st["bal_every"]) == 3, "Sık Kuşatma her 4 -> 3")
 
 
 func test_balista_numbers() -> void:
-	## madde 553: temel her 4. atış / %150 SG / 70 birim; 4 geliştirme -> her 3. atış, %200, 91 birim, 0,5 sn sersemlik; final ikinci ok.
 	var base: Dictionary = EnchantDefs.resolve({"id": "balista", "ups": [], "final": false}, "crossbow")
 	assert(int(base["bal_every"]) == 4 and is_equal_approx(float(base["bal_ap"]), 1.5) and is_equal_approx(float(base["bal_radius"]), 70.0), "temel sayılar: %s" % str(base))
 	assert(is_zero_approx(float(base["bal_stun"])) and is_zero_approx(float(base["bal_second"])), "temelde sersemlik/ikinci ok yok")
-	var ups: Dictionary = EnchantDefs.resolve({"id": "balista", "ups": [0, 1, 2, 3], "final": false}, "crossbow")
-	assert(int(ups["bal_every"]) == 3 and is_equal_approx(float(ups["bal_ap"]), 2.0) and is_equal_approx(float(ups["bal_radius"]), 91.0)
-			and is_equal_approx(float(ups["bal_stun"]), 0.5) and is_zero_approx(float(ups["bal_second"])), "4 geliştirme: %s" % str(ups))
-	var full: Dictionary = EnchantDefs.resolve({"id": "balista", "ups": [0, 1, 2, 3], "final": true}, "crossbow")
-	assert(is_equal_approx(float(full["bal_second"]), 1.0), "final ikinci ok ekler")
+	var picks: Array = [{"k": "bal_ap", "r": false}, {"k": "bal_ap", "r": true}, {"k": "bal_radius", "r": false}, {"k": "range", "r": true}, {"k": "bal_every", "r": true}]
+	var st: Dictionary = EnchantDefs.resolve({"id": "balista", "ups": [0, 1, 2, 3], "final": true, "picks": picks}, "crossbow")
+	assert(is_equal_approx(float(st["bal_ap"]), 2.1) and is_equal_approx(float(st["bal_radius"]), 77.0) and is_equal_approx(float(st["range_mult"]), 1.16)
+			and int(st["bal_every"]) == 3, "kartlar: %s" % str(st))
+	assert(is_zero_approx(float(st["bal_stun"])) and is_zero_approx(float(st["bal_second"])), "eski final etkileri kartla gelmez")
 	assert(not ResourceLoader.exists("res://scripts/weapon_traits/zincir_civata.gd"), "Zincir Cıvata kaldırıldı")
 
 
 func test_new_weapon_entry_and_ensure_trait() -> void:
 	for key in EXPECTED:
 		var e: Dictionary = EnchantDefs.new_weapon_entry(str(key), 1, 30)
-		assert(str((e["enchant"] as Dictionary)["id"]) == EXPECTED[key] and (e["enchant"]["ups"] as Array).is_empty() and not bool(e["enchant"]["final"]),
+		assert(str((e["enchant"] as Dictionary)["id"]) == EXPECTED[key] and (e["enchant"]["ups"] as Array).is_empty() and not bool(e["enchant"]["final"])
+				and (e["enchant"]["picks"] as Array).is_empty(),
 				"%s: doğuştan kayıt" % key)
 		assert(int(e["spent"]) == 30 and int(e["level"]) == 1 and str(e["key"]) == key, "girdi alanları")
 	var bare: Dictionary = {"key": "tabanca", "level": 1, "spent": 0}
@@ -121,23 +165,23 @@ func test_blacksmith_upgrade_rules_prices_and_final_gate() -> void:
 	GameManager.owned_weapons = [EnchantDefs.new_weapon_entry("dagger", 1, 0)]
 	GameManager.weapon_shards = 100
 	assert(Logic.slot_trait_id(0) == "kanayan_kesikler", "satırlar silahın özelliğinden")
-	var rows: Array = Logic.slot_upgrade_rows(0)
-	assert(rows.size() == 5, "4 geliştirme + final")
-	assert(Logic.wupgrade_shard_cost(0, 0) == 5 and Logic.wupgrade_shard_cost(0, 4) == 10, "geliştirme 5, final 10 parçacık")
+	assert(Logic.slot_upgrade_rows(0).size() == 5, "4 kart + son kademe")
+	assert(Logic.wupgrade_shard_cost(0, 0) == 5 and Logic.wupgrade_shard_cost(0, 4) == 10 and Logic.wupgrade_shard_cost(0) == 5, "kart 5, son kademe 10 parçacık")
 	GameManager.gold = 0
-	assert(Logic.wupgrade_block_reason(0, 4).begins_with("Önce"), "final 4 geliştirme bitmeden satılmaz: %s" % Logic.wupgrade_block_reason(0, 4))
-	## Satın alma: yalnız parçacık düşer, kayda işlenir.
-	assert(Logic.buy_wupgrade(null, 0, 2), "geliştirme alınır")
+	assert(Logic.wupgrade_block_reason(0, 4).begins_with("Önce") and Logic.wupgrade_block_reason(0, 2).begins_with("Önce"), "kademeler sırayla alınır")
+	assert(Logic.buy_wupgrade(null, 0, 0), "kart alınır")
 	assert(GameManager.gold == 0 and GameManager.weapon_shards == 95, "yalnız 5 parçacık düştü: %d / %d" % [GameManager.gold, GameManager.weapon_shards])
-	assert(Logic.wupgrade_taken(0, 2) and not Logic.wupgrade_taken(0, 0), "yalnız alınan geliştirme işaretli")
-	assert(Logic.wupgrade_block_reason(0, 2) != "" and not Logic.buy_wupgrade(null, 0, 2), "aynı geliştirme ikinci kez alınamaz")
-	for i in [0, 1, 3]:
-		assert(Logic.buy_wupgrade(null, 0, i), "geliştirme %d alınır" % i)
-	assert(Logic.wupgrade_block_reason(0, 4) == "", "4 geliştirme tamam -> final açılır")
-	assert(Logic.buy_wupgrade(null, 0, 4) and EnchantDefs.is_complete(Logic.slot_enchant(0)), "final alınır")
+	var ench: Dictionary = Logic.slot_enchant(0)
+	assert((ench["ups"] as Array).size() == 1 and (ench["picks"] as Array).size() == 1, "kart kademe + 1 stat seçimi işler: %s" % str(ench))
+	assert(Logic.wupgrade_taken(0, 0) and not Logic.wupgrade_taken(0, 1), "yalnız alınan kademe işaretli")
+	assert(not Logic.buy_wupgrade(null, 0, 0), "aynı kademe ikinci kez alınamaz")
+	for i in [1, 2, 3]:
+		assert(Logic.buy_wupgrade(null, 0, i), "kart %d alınır" % i)
+	assert(Logic.wupgrade_is_final(0) and Logic.wupgrade_block_reason(0, 4) == "", "4 kart tamam -> son kademe açılır")
+	assert(Logic.buy_wupgrade(null, 0) and EnchantDefs.is_complete(Logic.slot_enchant(0)), "son kademe alınır")
 	assert(GameManager.gold == 0 and GameManager.weapon_shards == 100 - 5 * 4 - 10, "toplam maliyet: %d / %d" % [GameManager.gold, GameManager.weapon_shards])
-	assert(not Logic.buy_wupgrade(null, 0, 4), "final bir kez")
-	## Final sonrası güçlendirme (madde 297): sınırsız, 3 parçacık, parçacık defterine yazılır.
+	assert(not Logic.buy_wupgrade(null, 0, 4) and not Logic.buy_wupgrade(null, 0), "son kademe bir kez")
+	assert(EnchantDefs.card_count(Logic.slot_enchant(0)) == 5 and (Logic.slot_enchant(0)["picks"] as Array).size() == 5, "5 kart = 5 stat")
 	var s0: int = GameManager.weapon_shards
 	var spent0: int = int(GameManager.owned_weapons[0].get("shards_spent", 0))
 	for i in range(6):
@@ -145,11 +189,13 @@ func test_blacksmith_upgrade_rules_prices_and_final_gate() -> void:
 	assert(Logic.wplus_count(0) == 6 and EnchantDefs.plus_count(Logic.slot_enchant(0)) == 6, "6 güçlendirme kayıtta")
 	assert(GameManager.gold == 0 and GameManager.weapon_shards == s0 - 18, "güçlendirme maliyeti: %d / %d" % [GameManager.gold, GameManager.weapon_shards])
 	assert(int(GameManager.owned_weapons[0]["shards_spent"]) == spent0 + 18, "parçacık defteri (satış iadesi)")
+	var picks: Array = Logic.slot_enchant(0)["picks"]
+	assert(picks.size() == 11 or not EnchantDefs.pool_open(Logic.slot_enchant(0)), "her kart bir stat seçtirir: %d" % picks.size())
+	var units: Dictionary = EnchantDefs.stat_units(Logic.slot_enchant(0))
+	for sd: Dictionary in WeaponTraitsScript.stat_pool("kanayan_kesikler"):
+		assert(int(units.get(sd["key"], 0)) <= int(sd["cap"]), "tavan aşılmaz: %s" % sd["key"])
 	GameManager.owned_weapons.append(EnchantDefs.new_weapon_entry("tabanca", 1, 0))
-	assert(Logic.wplus_block_reason(1).begins_with("Önce") and not Logic.buy_wplus(null, 1), "final alınmadan güçlendirme yok")
-	## Çözülen istatistikler gerçekten yükseldi (dört geliştirme + final).
-	var st: Dictionary = EnchantDefs.resolve(Logic.slot_enchant(0), "dagger")
-	assert(is_equal_approx(float(st["kb_ap"]), 0.08) and int(st["kb_cap"]) == 8 and int(st["kb_combo"]) == 2 and bool(st["kb_spread"]), "geliştirmeler + final uygulandı: %s" % str(st))
+	assert(Logic.wplus_block_reason(1).begins_with("Önce") and not Logic.buy_wplus(null, 1), "son kademe alınmadan güçlendirme yok")
 	_end_shop()
 
 
@@ -162,8 +208,8 @@ func test_blacksmith_upgrades_need_only_shards_and_are_per_copy() -> void:
 	GameManager.weapon_shards = 4
 	assert(Logic.wupgrade_block_reason(0, 0).begins_with("Silah parçacığı yetersiz") and not Logic.buy_wupgrade(null, 0, 0), "4 parçacık yetmez")
 	GameManager.weapon_shards = 5
-	assert(Logic.buy_wupgrade(null, 0, 1) and GameManager.weapon_shards == 0, "5 parçacıkla alınır, parçacık biter")
-	assert(Logic.wupgrade_taken(0, 1) and not Logic.wupgrade_taken(1, 1), "geliştirme o kopyaya özel (ikinci Tabanca etkilenmez)")
+	assert(Logic.buy_wupgrade(null, 0, 0) and GameManager.weapon_shards == 0, "5 parçacıkla alınır, parçacık biter")
+	assert(Logic.wupgrade_taken(0, 0) and not Logic.wupgrade_taken(1, 0), "geliştirme o kopyaya özel (ikinci Tabanca etkilenmez)")
 	assert(Logic.wupgrade_block_reason(7, 0) != "", "olmayan yuva reddedilir")
 	_end_shop()
 
@@ -367,14 +413,15 @@ func _run_trait(key: String) -> Dictionary:
 # ------------------------------------------------------------------ Kırağı Patlaması (madde 914, birim)
 
 ## Buz Asası özelliğini kurar (asa 1 adet, oyuncu uzakta: kendi atışı yaratıklara değmesin).
-func _make_buz(ups: Array = [], final_card: bool = false) -> Dictionary:
+const FROST_FREEZE := {"blast_radius": 88.0, "blast_slow": 0.45, "blast_slow_dur": 5.0, "blast_freeze_dur": 3.0, "frozen_vuln": 0.2}
+
+
+func _make_buz(extra: Dictionary = {}) -> Dictionary:
 	NetworkManager.is_multiplayer_active = false
 	GameManager.selected_char_id = 1
 	GameManager.selected_character = int(Characters.DEFS[1]["skill"])
 	_saved_weapons = GameManager.owned_weapons.duplicate(true)
 	var entry: Dictionary = EnchantDefs.new_weapon_entry("buz_asasi", 1, 0)
-	if not ups.is_empty() or final_card:
-		entry["enchant"] = {"id": "kirik_buz", "ups": ups, "final": final_card}
 	GameManager.owned_weapons = [entry]
 	var p: Node2D = PlayerScene.instantiate()
 	add_child(p)
@@ -386,6 +433,10 @@ func _make_buz(ups: Array = [], final_card: bool = false) -> Dictionary:
 	assert(p.buy_weapon_copy("buz_asasi", 1))
 	var beh: Node = p.owned_weapon_nodes[0].get("enchant_behavior")
 	assert(beh != null, "Buz Asası doğuştan Kırağı Patlaması özelliğiyle gelir")
+	if not extra.is_empty():
+		var st: Dictionary = (beh.get("stats") as Dictionary).duplicate()
+		st.merge(extra, true)
+		beh.call("setup", p.owned_weapon_nodes[0], st)
 	return {"player": p, "beh": beh}
 
 
@@ -396,8 +447,8 @@ func _end_buz(nodes: Array) -> void:
 	GameManager.owned_weapons = _saved_weapons
 
 
-## Taban: patlama alandaki HERKESİ yavaşlatır (hedefin yanındakiler dahil), uzaktakini ve donmayı etkilemez.
-func test_kirik_buz_blast_slows_everyone_in_radius_but_never_freezes_at_base() -> void:
+## Taban: patlama alandaki HERKESİ yavaşlatır ve 1 sn dondurur (hedefin yanındakiler dahil), uzaktakini etkilemez; üst üste patlama süreyi yenilemez.
+func test_kirik_buz_blast_slows_and_freezes_everyone_in_radius_at_base() -> void:
 	var prev_scene: Node = get_tree().current_scene
 	get_tree().current_scene = self
 	var k: Dictionary = _make_buz()
@@ -406,11 +457,13 @@ func test_kirik_buz_blast_slows_everyone_in_radius_but_never_freezes_at_base() -
 	var near: Node2D = _make_enemy(Vector2(3100.0, 3000.0), ENEMY_HP)
 	var far: Node2D = _make_enemy(Vector2(3400.0, 3000.0), ENEMY_HP)
 	await get_tree().physics_frame
-	for i in range(8): ## taban dondurmaz: kaç patlama olursa olsun
+	for i in range(8): ## kilit: kaç patlama olursa olsun süre yenilenmez
 		beh.call("_blast", hit_e.global_position)
 	assert(is_equal_approx(float(hit_e.get("_slow_percent")), 0.3) and is_equal_approx(float(near.get("_slow_percent")), 0.3), "alandaki herkes %30 yavaşlar")
 	assert(is_equal_approx(float(far.get("_slow_percent")), 0.0), "alanın dışındaki etkilenmez")
-	assert(not bool(hit_e.get("is_frozen")) and not bool(near.get("is_frozen")), "taban dondurmaz")
+	assert(bool(hit_e.get("is_frozen")) and bool(near.get("is_frozen")), "taban alandakileri dondurur")
+	assert(is_equal_approx(float(hit_e.get("_freeze_timer")), 1.0), "taban donması 1 sn, üst üste patlama yenilemez")
+	assert(not bool(far.get("is_frozen")), "alanın dışındaki donmaz")
 	assert(is_equal_approx(float(hit_e.health), ENEMY_HP), "patlamanın kendisi hasar vermez")
 	assert(int(beh.get("blasts")) == 8)
 	_end_buz([k["player"], hit_e, near, far])
@@ -422,9 +475,9 @@ func test_kirik_buz_blast_slows_everyone_in_radius_but_never_freezes_at_base() -
 func test_kirik_buz_final_freezes_everyone_in_area_on_every_blast() -> void:
 	var prev_scene: Node = get_tree().current_scene
 	get_tree().current_scene = self
-	var k: Dictionary = _make_buz([0, 1, 2, 3], true)
+	var k: Dictionary = _make_buz(FROST_FREEZE)
 	var beh: Node = k["beh"]
-	assert(is_equal_approx(float(beh.call("f", "blast_radius")), 88.0) and is_equal_approx(float(beh.call("f", "blast_freeze_dur")), 3.0), "final: 88 birim, 3 sn donma")
+	assert(is_equal_approx(float(beh.call("f", "blast_radius")), 88.0) and is_equal_approx(float(beh.call("f", "blast_freeze_dur")), 3.0), "donma kodu: 88 birim, 3 sn donma")
 	var a: Node2D = _make_enemy(Vector2(3060.0, 3000.0), ENEMY_HP)
 	var b: Node2D = _make_enemy(Vector2(3130.0, 3000.0), ENEMY_HP) ## 70 birim: yalnız final alanı (88) yakalar
 	var far: Node2D = _make_enemy(Vector2(3400.0, 3000.0), ENEMY_HP)
@@ -442,7 +495,7 @@ func test_kirik_buz_final_freezes_everyone_in_area_on_every_blast() -> void:
 func test_kirik_buz_cannot_refreeze_same_enemy_back_to_back() -> void:
 	var prev_scene: Node = get_tree().current_scene
 	get_tree().current_scene = self
-	var k: Dictionary = _make_buz([0, 1, 2, 3], true)
+	var k: Dictionary = _make_buz(FROST_FREEZE)
 	var beh: Node = k["beh"]
 	var a: Node2D = _make_enemy(Vector2(3060.0, 3000.0), ENEMY_HP)
 	await get_tree().physics_frame
@@ -473,17 +526,14 @@ func test_kirik_buz_cannot_refreeze_same_enemy_back_to_back() -> void:
 func test_kirik_buz_numbers_and_sheets() -> void:
 	var base: Dictionary = EnchantDefs.resolve({"id": "kirik_buz", "ups": [], "final": false}, "buz_asasi")
 	assert(is_equal_approx(float(base["blast_radius"]), 52.0) and is_equal_approx(float(base["blast_slow"]), 0.3) and is_equal_approx(float(base["blast_slow_dur"]), 3.0), "temel: 52 birim, %30, 3 sn")
-	assert(float(base["blast_freeze_dur"]) == 0.0 and not base.has("blast_freeze_every"), "temel dondurmaz, sayaç anahtarı yok")
+	assert(is_equal_approx(float(base["blast_freeze_dur"]), 1.0) and not base.has("blast_freeze_every"), "temel 1 sn dondurur, sayaç anahtarı yok")
+	assert(is_equal_approx(float(base["frozen_vuln"]), 0.0), "temel donma zayıflığı vermez")
 	for old in ["slow_pct", "freeze_after", "shatter_ap"]:
 		assert(not base.has(old), "eski tek hedef / parçalanma anahtarı kalktı: %s" % old)
-	var wide: Dictionary = EnchantDefs.resolve({"id": "kirik_buz", "ups": [0, 1], "final": false}, "buz_asasi")
-	assert(is_equal_approx(float(wide["blast_radius"]), 70.0) and is_equal_approx(float(wide["blast_slow"]), 0.45) and is_equal_approx(float(wide["blast_slow_dur"]), 5.0), "Geniş Soğuk + Sert Ayaz")
-	var first: Dictionary = EnchantDefs.resolve({"id": "kirik_buz", "ups": [2], "final": false}, "buz_asasi")
-	assert(is_equal_approx(float(first["blast_freeze_dur"]), 1.2), "İlk Kırağı: her patlama 1,2 sn dondurur")
-	var deep: Dictionary = EnchantDefs.resolve({"id": "kirik_buz", "ups": [2, 3], "final": false}, "buz_asasi")
-	assert(is_equal_approx(float(deep["blast_freeze_dur"]), 2.0) and is_equal_approx(float(deep["frozen_vuln"]), 0.2), "Derin Kırağı: 2 sn + donmuş herkesten %20 fazla hasar alır")
-	var full: Dictionary = EnchantDefs.resolve({"id": "kirik_buz", "ups": [0, 1, 2, 3], "final": true}, "buz_asasi")
-	assert(is_equal_approx(float(full["blast_radius"]), 88.0) and is_equal_approx(float(full["blast_freeze_dur"]), 3.0), "Buzul Patlaması: 88, 3 sn")
+	var picked: Dictionary = EnchantDefs.resolve({"id": "kirik_buz", "ups": [0, 1, 2], "final": false,
+		"picks": [{"k": "blast_radius", "r": true}, {"k": "blast_slow", "r": false}, {"k": "blast_freeze_dur", "r": false}, {"k": "frozen_vuln", "r": false}]}, "buz_asasi")
+	assert(is_equal_approx(float(picked["blast_radius"]), 64.0) and is_equal_approx(float(picked["blast_slow"]), 0.35) and is_equal_approx(float(picked["blast_freeze_dur"]), 1.4), "kartlar: %s" % str(picked))
+	assert(is_equal_approx(float(picked["frozen_vuln"]), 0.07), "Kırılgan Buz: donmuş düşman %7 fazla hasar alır")
 	var KB: GDScript = load("res://scripts/weapon_traits/kirik_buz.gd")
 	assert(KB.sheet_name(52.0, false) == "buz_patlama_52" and KB.sheet_name(70.0, true) == "buz_donma_70" and KB.sheet_name(88.0, false) == "buz_patlama_88", "sayfa adı yarıçapa göre")
 	assert(KB.sheet_name(60.0, false) == "buz_patlama_70", "ara yarıçap bir üst sayfaya yuvarlanır")
@@ -499,9 +549,10 @@ func test_sicrayan_zehir_numbers() -> void:
 	assert(is_equal_approx(float(base["leap_ap"]), 1.0) and is_equal_approx(float(base["leap_range"]), 160.0), "temel: %100 SG / 160 birim")
 	assert(int(base["leap_hops"]) == 4 and int(base["leap_count"]) == 1, "temel: zincir 4, ölümde 1 damla")
 	assert(is_equal_approx(float(base["poison_dur"]), 6.0) and not base.has("plague_radius"), "zehir 6 sn (2026-11-14: 4 -> 6), eski bulaşma anahtarı yok")
-	var full: Dictionary = EnchantDefs.resolve({"id": "sicrayan_zehir", "ups": [0, 1, 2, 3], "final": true}, "tuftuf")
-	assert(is_equal_approx(float(full["leap_ap"]), 1.2) and int(full["leap_hops"]) == 5 and is_equal_approx(float(full["leap_range"]), 200.0), "geliştirmeler")
-	assert(is_equal_approx(float(full["poison_dur"]), 8.0) and int(full["leap_count"]) == 2, "Uzun Etki 8 sn + Kara Veba 2 damla")
+	var full: Dictionary = EnchantDefs.resolve({"id": "sicrayan_zehir", "picks": [{"k": "leap_ap", "r": true}, {"k": "leap_hops", "r": false},
+		{"k": "leap_range", "r": false}, {"k": "poison_dur", "r": false}]}, "tuftuf")
+	assert(is_equal_approx(float(full["leap_ap"]), 1.3) and int(full["leap_hops"]) == 5 and is_equal_approx(float(full["leap_range"]), 180.0), "kartlar: %s" % str(full))
+	assert(is_equal_approx(float(full["poison_dur"]), 7.0) and int(full["leap_count"]) == 1, "Uzun Etki +1 sn, eski final (2 damla) yok")
 	assert(not ResourceLoader.exists("res://scripts/weapon_traits/bulasici_salgi.gd"), "Bulaşıcı Salgı kaldırıldı")
 
 
@@ -575,7 +626,7 @@ func test_sicrayan_zehir_leaps_from_poisoned_corpse_and_chains() -> void:
 
 
 ## 2026-10-17 (kullanıcı: "pençe çok güçsüz ve az can basıyor" -> "kanama %20 sg olsun kanama birikmesin"): Kanlı Pençe yeni hedefe İLK vuruşta da
-## can basar (%6; eskiden can kontrolü kanamadan önceydi -> 0), alan payında %33; kanama saldırı gücünün %20'si/sn, tek yük (birikmez).
+## can basar (%6; eskiden can kontrolü kanamadan önceydi -> 0), alan payında %33; kanama gücünün %20'si/sn, tek yük (birikmez).
 func test_kanli_pence_heals_on_first_hit_and_bleed_does_not_stack() -> void:
 	var prev_scene: Node = get_tree().current_scene
 	get_tree().current_scene = self
@@ -605,7 +656,7 @@ func test_kanli_pence_heals_on_first_hit_and_bleed_does_not_stack() -> void:
 	beh.call("on_hit", e, 100.0, true, null)
 	assert(int(beh.call("dot_stacks", e)) == 1, "kanama birikmez (tek yük)")
 	var rec: Dictionary = (beh.get("_dots") as Dictionary)[e.get_instance_id()]
-	assert(is_equal_approx(float(rec["dps"]), float(beh.call("ap")) * 0.30), "kanama saldırı gücünün %%30'u/sn: %.2f" % float(rec["dps"]))
+	assert(is_equal_approx(float(rec["dps"]), float(beh.call("ap")) * 0.30), "kanama gücünün %%30'u/sn: %.2f" % float(rec["dps"]))
 	var h0: float = float(p.health)
 	beh.call("on_hit", other, 100.0, false, null)
 	assert(absf(float(p.health) - h0) < 0.01, "alan payı vuruşunda Kanlı Pençe can emmesi yok (2026-10-19)")
@@ -761,7 +812,7 @@ func test_screen_enchants_tab_lists_rows_and_buys_per_copy() -> void:
 	_end_shop()
 
 
-## 2026-10-10 Ateş Asası buff (kullanıcı: "ateş asası aşırı güçsüz"): asanın TEK hasar kaynağı Destiny püskürtmesi - saniyede %108 saldırı gücü, menzil 140, yanma %14/sn.
+## 2026-10-10 Ateş Asası buff (kullanıcı: "ateş asası aşırı güçsüz"): asanın TEK hasar kaynağı Destiny püskürtmesi - saniyede %108 güç, menzil 140, yanma %14/sn.
 func test_fire_staff_spray_buff_numbers_and_catalog_text_agree() -> void:
 	var base: Dictionary = (EnchantDefs.get_def("ates_nefesi") as Dictionary)["base"]["set"]
 	var per_sec: float = float(base["spray_ap"]) / float(base["spray_tick"])

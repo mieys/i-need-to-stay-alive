@@ -2,14 +2,13 @@ extends Node2D
 class_name WorldEventManager
 
 
-enum MissionKind { CAPTURE_POINT, SECURE_AREA, COLLECT, ESCORT_VAN, DEFEND_TREE, KILL_YOUR_COPY,
+enum MissionKind { CAPTURE_POINT, SECURE_AREA, COLLECT, DEFEND_TREE, KILL_YOUR_COPY,
 	CLOSE_NESTS, BREAK_RITUAL, TREASURE_RUNNER, WANDERING_LIGHT }
 
 const MISSION_LABELS := {
 	MissionKind.CAPTURE_POINT: "Bayrağı Ele Geçir",
 	MissionKind.SECURE_AREA: "Alanı Güvenceye Al",
 	MissionKind.COLLECT: "Topla",
-	MissionKind.ESCORT_VAN: "Konvoyu Koru",
 	MissionKind.DEFEND_TREE: "Ağacı Koru",
 	MissionKind.KILL_YOUR_COPY: "Kopyanı Öldür",
 	MissionKind.CLOSE_NESTS: "Yuvaları Kapat",
@@ -21,7 +20,6 @@ const MISSION_KIND_NAMES := {
 	MissionKind.CAPTURE_POINT: "capture_point",
 	MissionKind.SECURE_AREA: "secure_area",
 	MissionKind.COLLECT: "collect",
-	MissionKind.ESCORT_VAN: "escort_van",
 	MissionKind.DEFEND_TREE: "defend_tree",
 	MissionKind.KILL_YOUR_COPY: "kill_your_copy",
 	MissionKind.CLOSE_NESTS: "close_nests",
@@ -29,15 +27,16 @@ const MISSION_KIND_NAMES := {
 	MissionKind.TREASURE_RUNNER: "treasure_runner",
 	MissionKind.WANDERING_LIGHT: "wandering_light",
 }
-const OPEN_MAP_ONLY_KINDS := [MissionKind.ESCORT_VAN, MissionKind.DEFEND_TREE]
+const OPEN_MAP_ONLY_KINDS := [MissionKind.DEFEND_TREE]
 const HIDDEN_LOCATION_KINDS := [MissionKind.KILL_YOUR_COPY, MissionKind.COLLECT]
 
 const SLOT_COUNT := 2
-const WARN_SECONDS := 60.0
-const COOLDOWN_MIN := 240.0
-const COOLDOWN_MAX := 360.0
-const INITIAL_DELAY_MIN := 15.0
-const INITIAL_DELAY_MAX := 30.0
+const COOLDOWN_MIN := 300.0
+const COOLDOWN_MAX := 420.0
+const INITIAL_DELAY_MIN := 75.0
+const INITIAL_DELAY_MAX := 90.0
+const SECOND_SLOT_DELAY_MIN := 240.0
+const SECOND_SLOT_DELAY_MAX := 360.0
 const SECOND_CONCURRENT_MISSION_CHANCE := 0.2
 
 
@@ -46,7 +45,6 @@ const SPAWN_CLEARANCE := {
 	MissionKind.CAPTURE_POINT: 64.0,
 	MissionKind.SECURE_AREA: 64.0,
 	MissionKind.COLLECT: 48.0,
-	MissionKind.ESCORT_VAN: 48.0,
 	MissionKind.DEFEND_TREE: 96.0,
 	MissionKind.KILL_YOUR_COPY: 32.0,
 	MissionKind.CLOSE_NESTS: 64.0,
@@ -62,12 +60,12 @@ const CAPTURE_RADIUS := 240.0
 const CAPTURE_FILL_TIME_SOLO := 45.0
 const CAPTURE_FILL_TIME_MIN := 12.0
 const CAPTURE_TIMEOUT := 90.0
-const CAPTURE_REWARD_GOLD := 180
+const CAPTURE_REWARD_GOLD := 234
 
 const SECURE_RADIUS := 300.0
 const SECURE_KILL_TARGET := 210
 const SECURE_DURATION := 180.0
-const SECURE_REWARD_GOLD := 300
+const SECURE_REWARD_GOLD := 390
 const SECURE_WAVE_INTERVAL := 1.0
 const SECURE_WAVE_COUNT := 3
 const PROGRESS_SYNC_INTERVAL := 0.1
@@ -77,29 +75,23 @@ const COLLECT_PER_EXTRA_PLAYER := 10
 const COLLECT_SPREAD_RADIUS := 500.0
 const COLLECT_DURATION := 150.0
 const COLLECT_ITEM_RATIO := 2.0
-const COLLECT_REWARD_GOLD := 225
+const COLLECT_REWARD_GOLD := 293
 const CollectItemScript := preload("res://scripts/mission_collect_item.gd")
 const GoldRewardFx := preload("res://scripts/gold_reward_fx.gd")
 
-const ESCORT_PUSH_RADIUS := 130.0
-const ESCORT_BASE_SPEED := 9.6
-const ESCORT_RETREAT_RATIO := 0.2
-const ESCORT_SPEED_PER_EXTRA_PLAYER := 0.35
-const ESCORT_MAX_SPEED_MULT := 2.05
-const ESCORT_MIN_DISTANCE := 1600.0
-const ESCORT_MAX_DISTANCE := 2600.0
-const ESCORT_MAX_DETOUR := 1.6
+const ROUTE_CLEARANCE := 48.0
+const ROUTE_MAX_DETOUR := 1.6
 const EnemyPathingScript: GDScript = preload("res://scripts/enemy_pathing.gd")
-const ESCORT_TIMEOUT_BUFFER := 1.5
-const ESCORT_REWARD_GOLD := 270
-const VanScript := preload("res://scripts/mission_van.gd")
+const RouteScript := preload("res://scripts/mission_route.gd")
+const MapProfilesScript := preload("res://scripts/map_profiles.gd")
 
-const TREE_DURATION := 170.0
-const TREE_REWARD_GOLD := 330
+const TREE_DURATION := 85.0
+const TREE_BOSS_MARGIN := 30.0
+const TREE_REWARD_GOLD := 429
 const TreeScript := preload("res://scripts/mission_tree.gd")
 
 const COPY_BASE_DAMAGE := 10.0
-const COPY_REWARD_GOLD := 375
+const COPY_REWARD_GOLD := 488
 const CopyScript := preload("res://scripts/mission_player_copy.gd")
 const COPY_LIFETIME: float = CopyScript.LIFETIME
 
@@ -124,7 +116,7 @@ const NEST_WAVE_INTERVAL := 3.5
 const NEST_WAVE_COUNT := 2
 const NEST_WAVE_RING := 34.0
 const NEST_DURATION := 150.0
-const NEST_REWARD_GOLD := 300
+const NEST_REWARD_GOLD := 390
 
 const RITUAL_CRYSTALS := 3
 const RITUAL_RING := 96.0
@@ -138,13 +130,13 @@ const RITUAL_WAVE_INTERVAL := 5.0
 const RITUAL_WAVE_COUNT := 2
 const RITUAL_WAVE_RING := 70.0
 const RITUAL_FAIL_WAVE := 8
-const RITUAL_REWARD_GOLD := 330
+const RITUAL_REWARD_GOLD := 429
 
 const RUNNER_HP_RATIO := 14.0
 const RUNNER_SHIELD_RATIO := 0.0
 const RUNNER_FALLBACK_HP := 500.0
 const RUNNER_LIFETIME := 50.0
-const RUNNER_REWARD_GOLD := 225
+const RUNNER_REWARD_GOLD := 293
 
 const LIGHT_RADIUS := 150.0
 const LIGHT_DARK_OUTER := 620.0
@@ -156,7 +148,7 @@ const LIGHT_TIMEOUT_EXTRA := 30.0
 const LIGHT_WAVE_INTERVAL := 4.0
 const LIGHT_WAVE_COUNT := 2
 const LIGHT_WAVE_RING := 400.0
-const LIGHT_REWARD_GOLD := 300
+const LIGHT_REWARD_GOLD := 390
 
 var _next_mission_id: int = 1
 var _slots: Array = [null, null]
@@ -168,7 +160,7 @@ func _ready() -> void:
 	for i in range(SLOT_COUNT):
 		var first: float = _rng.randf_range(INITIAL_DELAY_MIN, INITIAL_DELAY_MAX)
 		if i > 0:
-			first += _rng.randf_range(COOLDOWN_MIN, COOLDOWN_MAX)
+			first += _rng.randf_range(SECOND_SLOT_DELAY_MIN, SECOND_SLOT_DELAY_MAX)
 		_slots[i] = {"state": "cooldown", "timer": first}
 	GameManager.enemy_died.connect(_on_enemy_died)
 	NetworkManager.world_event_item_collected.connect(_on_item_collected)
@@ -176,32 +168,31 @@ func _ready() -> void:
 
 
 func _on_peer_needs_game_catchup(peer_id: int) -> void:
-	if not NetworkManager.is_multiplayer_active or not NetworkManager.is_host:
+	if not NetworkManager.net_active(self) or not NetworkManager.is_host:
 		return
 	for i in range(SLOT_COUNT):
 		var slot: Dictionary = _slots[i]
-		var state: String = str(slot.get("state", ""))
-		if state != "warning" and state != "active":
+		if str(slot.get("state", "")) != "active":
 			continue
 		var kind: int = int(slot["kind"])
-		var hidden: bool = HIDDEN_LOCATION_KINDS.has(kind)
-		var pos: Vector2 = Vector2.ZERO if hidden else (slot.get("pos", Vector2.ZERO) as Vector2)
-		var radius: float = 0.0 if hidden else float(slot.get("radius", 0.0))
-		if state == "warning":
-			NetworkManager.broadcast_world_event_announced.rpc_id(peer_id, int(slot["id"]), MISSION_KIND_NAMES[kind], pos, radius,
-					maxf(1.0, float(slot.get("timer", 1.0))), MISSION_LABELS[kind])
-		else:
-			_refresh_targets_extra(slot)
-			var collected: Array = (slot.get("collected_set", {}) as Dictionary).keys()
-			NetworkManager.broadcast_world_event_catchup.rpc_id(peer_id, int(slot["id"]), MISSION_KIND_NAMES[kind], MISSION_LABELS[kind],
-					(slot.get("pos", Vector2.ZERO) as Vector2), float(slot.get("radius", 0.0)), maxf(0.0, float(slot.get("timer", 0.0))),
-					(slot.get("extra", {}) as Dictionary), float(slot.get("progress", 0.0)), float(slot.get("target", 1.0)), collected)
+		_refresh_targets_extra(slot)
+		var collected: Array = (slot.get("collected_set", {}) as Dictionary).keys()
+		NetworkManager.broadcast_world_event_catchup.rpc_id(peer_id, int(slot["id"]), MISSION_KIND_NAMES[kind], MISSION_LABELS[kind],
+				(slot.get("pos", Vector2.ZERO) as Vector2), float(slot.get("radius", 0.0)), maxf(0.0, float(slot.get("timer", 0.0))),
+				(slot.get("extra", {}) as Dictionary), float(slot.get("progress", 0.0)), float(slot.get("target", 1.0)), collected)
+
+
+static func label_for(kind_name: String) -> String:
+	for k in MISSION_KIND_NAMES.keys():
+		if MISSION_KIND_NAMES[k] == kind_name:
+			return MISSION_LABELS[k]
+	return kind_name
 
 
 func _process(delta: float) -> void:
 	if GameManager.is_game_over:
 		return
-	if NetworkManager.is_multiplayer_active and not NetworkManager.is_host:
+	if NetworkManager.net_active(self) and not NetworkManager.is_host:
 		return
 	for i in range(SLOT_COUNT):
 		_process_slot(i, delta)
@@ -213,22 +204,28 @@ func _process_slot(slot_i: int, delta: float) -> void:
 		"cooldown":
 			slot["timer"] -= delta
 			if slot["timer"] <= 0.0:
-				_begin_warning(slot_i)
-		"warning":
-			slot["timer"] -= delta
-			if slot["timer"] <= 0.0:
-				_activate_mission(slot_i)
+				_start_random_mission(slot_i)
 		"active":
 			_tick_mission(slot_i, delta)
 
 
 func _available_kinds() -> Array:
 	var out: Array = [MissionKind.CAPTURE_POINT, MissionKind.SECURE_AREA, MissionKind.COLLECT,
-		MissionKind.ESCORT_VAN, MissionKind.DEFEND_TREE, MissionKind.KILL_YOUR_COPY,
+		MissionKind.DEFEND_TREE,
 		MissionKind.CLOSE_NESTS, MissionKind.BREAK_RITUAL, MissionKind.TREASURE_RUNNER, MissionKind.WANDERING_LIGHT]
 	if MissionSpotsScript.active():
 		out = out.filter(func(k) -> bool: return not OPEN_MAP_ONLY_KINDS.has(k))
+	if _boss_arrives_soon(TREE_DURATION + TREE_BOSS_MARGIN):
+		out.erase(MissionKind.DEFEND_TREE)
 	return out
+
+
+func _boss_arrives_soon(within_sec: float) -> bool:
+	var scene: Node = get_tree().current_scene if is_inside_tree() else null
+	var spawner: Node = scene.get_node_or_null("EnemySpawner") if scene != null else null
+	if spawner == null or not spawner.has_method("seconds_until_next_boss"):
+		return false
+	return float(spawner.call("seconds_until_next_boss")) <= within_sec
 
 
 func _radius_for(kind: int) -> float:
@@ -237,8 +234,6 @@ func _radius_for(kind: int) -> float:
 			return SECURE_RADIUS
 		MissionKind.COLLECT:
 			return COLLECT_SPREAD_RADIUS
-		MissionKind.ESCORT_VAN:
-			return ESCORT_PUSH_RADIUS
 		MissionKind.DEFEND_TREE:
 			return 260.0
 		MissionKind.KILL_YOUR_COPY:
@@ -255,7 +250,7 @@ func _radius_for(kind: int) -> float:
 
 
 func debug_force_start_mission(kind_name: String, pos_override: Vector2 = Vector2.ZERO) -> bool:
-	if NetworkManager.is_multiplayer_active and not NetworkManager.is_host:
+	if NetworkManager.net_active(self) and not NetworkManager.is_host:
 		return false
 	var kind: Variant = null
 	for k in MISSION_KIND_NAMES.keys():
@@ -279,13 +274,9 @@ func debug_force_start_mission(kind_name: String, pos_override: Vector2 = Vector
 	var id: int = _next_mission_id
 	_next_mission_id += 1
 	_slots[slot_i] = {
-		"id": id, "kind": kind, "state": "warning", "timer": 0.0,
-		"pos": pos, "radius": radius, "progress": 0.0, "target": 1.0,
+		"id": id, "kind": kind, "pos": pos, "radius": radius, "progress": 0.0, "target": 1.0,
 	}
-	if not HIDDEN_LOCATION_KINDS.has(kind):
-		NetworkManager.broadcast_world_event_announced.rpc(id, kind_name, pos, radius, 0.0, MISSION_LABELS[kind])
-	else:
-		NetworkManager.broadcast_world_event_announced.rpc(id, kind_name, Vector2.ZERO, 0.0, 0.0, MISSION_LABELS[kind])
+	_activate_mission(slot_i)
 	return true
 
 
@@ -294,7 +285,7 @@ func debug_is_mission_running(kind_name: String) -> bool:
 
 
 func debug_stop_missions(kind_name: String = "") -> int:
-	if NetworkManager.is_multiplayer_active and not NetworkManager.is_host:
+	if NetworkManager.net_active(self) and not NetworkManager.is_host:
 		return 0
 	var running: Array = _running_slots(kind_name)
 	for i: int in running:
@@ -309,15 +300,15 @@ func _running_slots(kind_name: String) -> Array:
 	var out: Array = []
 	for i in range(SLOT_COUNT):
 		var slot: Dictionary = _slots[i]
-		if slot.get("state") in ["warning", "active"] and (kind_name == "" or MISSION_KIND_NAMES[slot["kind"]] == kind_name):
+		if slot.get("state") == "active" and (kind_name == "" or MISSION_KIND_NAMES[slot["kind"]] == kind_name):
 			out.append(i)
 	return out
 
 
-func _begin_warning(slot_i: int) -> void:
+func _start_random_mission(slot_i: int) -> void:
 	var busy_kinds: Array = []
 	for i in range(SLOT_COUNT):
-		if i != slot_i and _slots[i].get("state") in ["warning", "active"]:
+		if i != slot_i and _slots[i].get("state") == "active":
 			busy_kinds.append(_slots[i].get("kind"))
 	if not busy_kinds.is_empty() and _rng.randf() >= SECOND_CONCURRENT_MISSION_CHANCE:
 		_slots[slot_i] = {"state": "cooldown", "timer": _rng.randf_range(COOLDOWN_MIN, COOLDOWN_MAX)}
@@ -335,13 +326,9 @@ func _begin_warning(slot_i: int) -> void:
 	var id: int = _next_mission_id
 	_next_mission_id += 1
 	_slots[slot_i] = {
-		"id": id, "kind": kind, "state": "warning", "timer": WARN_SECONDS,
-		"pos": pos, "radius": radius, "progress": 0.0, "target": 1.0,
+		"id": id, "kind": kind, "pos": pos, "radius": radius, "progress": 0.0, "target": 1.0,
 	}
-	if not HIDDEN_LOCATION_KINDS.has(kind):
-		NetworkManager.broadcast_world_event_announced.rpc(id, MISSION_KIND_NAMES[kind], pos, radius, WARN_SECONDS, MISSION_LABELS[kind])
-	else:
-		NetworkManager.broadcast_world_event_announced.rpc(id, MISSION_KIND_NAMES[kind], Vector2.ZERO, 0.0, WARN_SECONDS, MISSION_LABELS[kind])
+	_activate_mission(slot_i)
 
 
 func _activate_mission(slot_i: int) -> void:
@@ -366,22 +353,6 @@ func _activate_mission(slot_i: int) -> void:
 			slot["collected_set"] = {}
 			extra["items"] = items
 			extra["collect_target"] = int(slot["target"])
-		MissionKind.ESCORT_VAN:
-			var start_pos: Vector2 = slot["pos"]
-			var route: PackedVector2Array = _escort_route(start_pos)
-			var end_pos: Vector2 = route[route.size() - 1]
-			var dist: float = VanScript.path_length(route)
-			slot["start_pos"] = start_pos
-			slot["end_pos"] = end_pos
-			slot["route"] = route
-			slot["distance"] = dist
-			slot["timer"] = (dist / ESCORT_BASE_SPEED) * ESCORT_TIMEOUT_BUFFER
-			slot["target"] = dist
-			slot["progress"] = 0.0
-			extra["start"] = start_pos
-			extra["end"] = end_pos
-			extra["route"] = route
-			extra["push_radius"] = ESCORT_PUSH_RADIUS
 		MissionKind.DEFEND_TREE:
 			slot["timer"] = TREE_DURATION
 			slot["target"] = 1.0
@@ -434,8 +405,8 @@ func _activate_mission(slot_i: int) -> void:
 			slot["target"] = 1.0
 			extra["targets"] = slot["targets_meta"]
 		MissionKind.WANDERING_LIGHT:
-			var lroute: PackedVector2Array = _escort_route(slot["pos"], LIGHT_MIN_DISTANCE, LIGHT_MAX_DISTANCE)
-			var ldist: float = VanScript.path_length(lroute)
+			var lroute: PackedVector2Array = _mission_route(slot["pos"], LIGHT_MIN_DISTANCE, LIGHT_MAX_DISTANCE)
+			var ldist: float = RouteScript.path_length(lroute)
 			slot["route"] = lroute
 			slot["distance"] = ldist
 			slot["end_pos"] = lroute[lroute.size() - 1]
@@ -480,19 +451,6 @@ func _tick_mission(slot_i: int, delta: float) -> void:
 				success = true
 		MissionKind.COLLECT:
 			if slot["progress"] >= float(slot["items_total"]):
-				done = true
-				success = true
-		MissionKind.ESCORT_VAN:
-			var pushers: int = _players_in_radius(_escort_current_pos(slot), ESCORT_PUSH_RADIUS)
-			var speed: float = ESCORT_BASE_SPEED
-			var pushed: bool = pushers > 0
-			if pushed:
-				speed *= min(ESCORT_MAX_SPEED_MULT, 1.0 + float(pushers - 1) * ESCORT_SPEED_PER_EXTRA_PLAYER)
-				slot["progress"] = min(slot["distance"], slot["progress"] + speed * delta)
-			else:
-				slot["progress"] = max(0.0, slot["progress"] - speed * ESCORT_RETREAT_RATIO * delta)
-			_sync_progress(slot, slot["progress"], slot["distance"])
-			if slot["progress"] >= slot["distance"]:
 				done = true
 				success = true
 		MissionKind.DEFEND_TREE:
@@ -548,7 +506,7 @@ func _tick_mission(slot_i: int, delta: float) -> void:
 				var r: Node = runners[0]
 				_sync_progress(slot, 1.0 - float(r.get("health")) / maxf(float(r.get("max_health")), 1.0), 1.0)
 		MissionKind.WANDERING_LIGHT:
-			var lpos: Vector2 = VanScript.point_on_path(slot["route"], float(slot["progress"]))
+			var lpos: Vector2 = RouteScript.point_on_path(slot["route"], float(slot["progress"]))
 			if _players_in_radius(lpos, LIGHT_RADIUS) > 0:
 				slot["progress"] = minf(float(slot["distance"]), float(slot["progress"]) + LIGHT_SPEED * delta)
 				slot["wave_acc"] = float(slot.get("wave_acc", 0.0)) + delta
@@ -586,10 +544,6 @@ func _end_mission(slot_i: int, success: bool) -> void:
 			MissionKind.COLLECT:
 				reward = COLLECT_REWARD_GOLD
 				reward_radius = 999999.0
-			MissionKind.ESCORT_VAN:
-				reward = ESCORT_REWARD_GOLD
-				reward_pos = slot.get("end_pos", reward_pos)
-				reward_radius = ESCORT_PUSH_RADIUS * 2.0
 			MissionKind.DEFEND_TREE:
 				reward = TREE_REWARD_GOLD
 			MissionKind.KILL_YOUR_COPY:
@@ -638,7 +592,7 @@ func _clear_mission_nodes(slot: Dictionary) -> void:
 
 
 func _on_enemy_died(death_pos: Vector2) -> void:
-	if NetworkManager.is_multiplayer_active and not NetworkManager.is_host:
+	if NetworkManager.net_active(self) and not NetworkManager.is_host:
 		return
 	for i in range(SLOT_COUNT):
 		var slot: Dictionary = _slots[i]
@@ -652,7 +606,7 @@ func _on_enemy_died(death_pos: Vector2) -> void:
 
 
 func _on_item_collected(mission_id: int, item_index: int) -> void:
-	if NetworkManager.is_multiplayer_active and not NetworkManager.is_host:
+	if NetworkManager.net_active(self) and not NetworkManager.is_host:
 		return
 	for i in range(SLOT_COUNT):
 		var slot: Dictionary = _slots[i]
@@ -700,7 +654,7 @@ const MISSION_SHARD_REWARD := 5
 
 
 func _grant_shards_to_all_players() -> void:
-	if NetworkManager.is_multiplayer_active:
+	if NetworkManager.net_active(self):
 		if NetworkManager.is_host:
 			NetworkManager.host_award_weapon_shards(MISSION_SHARD_REWARD)
 		return
@@ -712,7 +666,7 @@ func _grant_chest_to_all_players() -> void:
 	var local_id: int = multiplayer.get_unique_id() if multiplayer.has_multiplayer_peer() else 1
 	for p: Dictionary in NetworkManager.get_reward_participants():
 		var peer_id: int = int(p["peer_id"])
-		if not NetworkManager.is_multiplayer_active or peer_id == local_id:
+		if not NetworkManager.net_active(self) or peer_id == local_id:
 			GameManager.add_pending_elite_chest()
 			var node: Node = p["node"]
 			var ft_scene: PackedScene = load("res://scenes/floating_text.tscn") as PackedScene
@@ -763,6 +717,8 @@ func _random_map_position(clearance: float = 48.0) -> Vector2:
 func _is_area_clear(pos: Vector2, clearance: float) -> bool:
 	if MissionSpotsScript.active():
 		return MissionSpotsScript.is_area_open(pos, clearance)
+	if MapProfilesScript.mission_forbidden(pos, clearance):
+		return false
 	if GameManager.is_position_blocked_by_terrain(pos):
 		return false
 	var steps: int = int(ceil(clearance / CLEARANCE_SAMPLE_STEP))
@@ -844,20 +800,19 @@ func _scatter_positions(center: Vector2, radius: float, count: int) -> PackedVec
 	return out
 
 
-const ESCORT_ROUTE_ATTEMPTS := 20
-const ESCORT_ROUTE_WIDE_CLEARANCE := 12.0
+const ROUTE_ATTEMPTS := 20
+const ROUTE_WIDE_CLEARANCE := 12.0
 
-func _escort_route(start_pos: Vector2, min_dist: float = ESCORT_MIN_DISTANCE, max_dist: float = ESCORT_MAX_DISTANCE) -> PackedVector2Array:
+func _mission_route(start_pos: Vector2, min_dist: float, max_dist: float) -> PackedVector2Array:
 	if MissionSpotsScript.active():
 		for k: float in [1.0, 0.7, 0.45, 0.15]:
 			var droute: PackedVector2Array = MissionSpotsScript.route_from(_rng, start_pos, min_dist * k, max_dist)
 			if droute.size() >= 2:
 				return droute
-	var clearance: float = float(SPAWN_CLEARANCE[MissionKind.ESCORT_VAN])
 	for min_len: float in [min_dist, min_dist * 0.7, min_dist * 0.45]:
 		var narrow_route := PackedVector2Array()
-		for _attempt in range(ESCORT_ROUTE_ATTEMPTS):
-			var end_pos: Vector2 = _random_map_position(clearance)
+		for _attempt in range(ROUTE_ATTEMPTS):
+			var end_pos: Vector2 = _random_map_position(ROUTE_CLEARANCE)
 			if end_pos == Vector2.ZERO:
 				continue
 			var straight: float = start_pos.distance_to(end_pos)
@@ -871,18 +826,18 @@ func _escort_route(start_pos: Vector2, min_dist: float = ESCORT_MIN_DISTANCE, ma
 				route.append_array(waypoints)
 			else:
 				route.append(end_pos)
-			var length: float = VanScript.path_length(route)
+			var length: float = RouteScript.path_length(route)
 			if length < min_len or length > max_dist * 1.2:
 				continue
-			if length > start_pos.distance_to(route[route.size() - 1]) * ESCORT_MAX_DETOUR:
+			if length > start_pos.distance_to(route[route.size() - 1]) * ROUTE_MAX_DETOUR:
 				continue
-			if _route_clear(route, ESCORT_ROUTE_WIDE_CLEARANCE):
+			if _route_clear(route, ROUTE_WIDE_CLEARANCE):
 				return route
 			if narrow_route.is_empty() and _route_clear(route, 0.0):
 				narrow_route = route
 		if not narrow_route.is_empty():
 			return narrow_route
-	return PackedVector2Array([start_pos, _escort_end_position(start_pos)])
+	return PackedVector2Array([start_pos, _route_end_position(start_pos)])
 
 
 func _route_clear(route: PackedVector2Array, clearance: float) -> bool:
@@ -892,7 +847,7 @@ func _route_clear(route: PackedVector2Array, clearance: float) -> bool:
 	return true
 
 
-func _escort_end_position(start_pos: Vector2) -> Vector2:
+func _route_end_position(start_pos: Vector2) -> Vector2:
 	var rect: Rect2 = GameManager.get_map_world_rect()
 	for min_dist: float in [500.0, 300.0, 150.0]:
 		for _attempt in range(16):
@@ -901,14 +856,10 @@ func _escort_end_position(start_pos: Vector2) -> Vector2:
 			var pos: Vector2 = start_pos + Vector2(cos(ang), sin(ang)) * dist
 			if rect.size != Vector2.ZERO and not rect.grow(-150.0).has_point(pos):
 				continue
-			if not _is_path_clear(start_pos, pos, float(SPAWN_CLEARANCE[MissionKind.ESCORT_VAN])):
+			if not _is_path_clear(start_pos, pos, ROUTE_CLEARANCE):
 				continue
 			return pos
 	return start_pos + Vector2(500.0, 0.0)
-
-
-func _escort_current_pos(slot: Dictionary) -> Vector2:
-	return VanScript.point_on_path(slot["route"], float(slot["progress"]))
 
 
 func _copy_weapon_keys_of(p: Node) -> Array:

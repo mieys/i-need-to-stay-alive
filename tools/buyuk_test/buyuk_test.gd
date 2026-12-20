@@ -107,15 +107,26 @@ func _boot(char_id: int, start_weapon: String) -> bool:
 	_gm.set("selected_start_weapon", start_weapon)
 	_gm.set("debug_immortal", true)
 	_gm.set("debug_mode_unlocked", true) ## kayıt (Ruh Kıymığı/rekor) yazılmasın
-	change_scene_to_file("res://scenes/main.tscn")
+	var how_boot: String = OS.get_environment("BT_HOW")
+	if how_boot.contains("host"):
+		if not nm.call("host_lan", 7822, "Host", char_id):
+			return false
+		var th: int = Time.get_ticks_msec()
+		var want_n: int = _env_int("BT_PLAYERS", 1)
+		while (nm.get("lobby_players").size() < want_n or not nm.call("all_players_ready")) and Time.get_ticks_msec() - th < 60000:
+			await process_frame
+		nm.call("start_multiplayer_game")
+	else:
+		change_scene_to_file("res://scenes/main.tscn")
 	var t0: int = Time.get_ticks_msec()
 	while (current_scene == null or current_scene.name != "Main") and Time.get_ticks_msec() - t0 < 40000:
 		await process_frame
 	if current_scene == null or current_scene.name != "Main":
 		return false
 	_main = current_scene
-	_main.set("_run_end_recorded", true)
-	_gm.set("run_record_suppressed", true)
+	if not how_boot.contains("kayit"):
+		_main.set("_run_end_recorded", true)
+		_gm.set("run_record_suppressed", true)
 	DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_WINDOWED)
 	DisplayServer.window_set_size(Vector2i(1920, 1080))
 	DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_DISABLED)
@@ -286,10 +297,127 @@ func _run() -> void:
 			await _esc()
 		"uzun":
 			await _uzun()
+		"dukkan":
+			await _dukkan()
+		"menu_donus":
+			await _menu_donus()
+		"mp_client":
+			await _mp_client()
 		_:
 			print("BT BADMODE %s" % _mode)
 	print("BT DONE mode=%s" % _mode)
 	quit(0)
+
+
+func _mp_client() -> void:
+	var nm: Node = root.get_node("NetworkManager")
+	nm.call("disconnect_from_room")
+	await _wait(2.5)
+	if not nm.call("join_lan", "127.0.0.1", 7822, "Oyuncu-c", 4):
+		print("BT CL join_lan HATA")
+		return
+	var t0: int = Time.get_ticks_msec()
+	while nm.get("lobby_players").size() < 2 and Time.get_ticks_msec() - t0 < 40000:
+		await process_frame
+	nm.call("set_local_ready", true)
+	for i in 80:
+		await _wait(1.0)
+		if bool(nm.get("surrender_vote_active")) and int(nm.call("my_surrender_vote")) < 0:
+			nm.call("submit_surrender_vote", true)
+			print("BT CL oy verildi")
+		print("BT CL t=%d scene=%s paused=%s mp=%s" % [i, str(current_scene.name if current_scene else "yok"), str(paused), str(nm.get("is_multiplayer_active"))])
+
+
+func _click_at(pos: Vector2) -> void:
+	var mv := InputEventMouseMotion.new()
+	mv.position = pos
+	mv.global_position = pos
+	Input.parse_input_event(mv)
+	Input.flush_buffered_events()
+	await process_frame
+	for down in [true, false]:
+		var ev := InputEventMouseButton.new()
+		ev.button_index = MOUSE_BUTTON_LEFT
+		ev.pressed = down
+		ev.position = pos
+		ev.global_position = pos
+		ev.button_mask = MOUSE_BUTTON_MASK_LEFT if down else 0
+		Input.parse_input_event(ev)
+		Input.flush_buffered_events()
+		await process_frame
+		await process_frame
+
+
+func _menu_donus() -> void:
+	if not await _boot(_char, LOADOUT[0]):
+		print("BT BOOTFAIL")
+		return
+	var how: String = OS.get_environment("BT_HOW")
+	_keep_pause = true
+	await _wait(2.0)
+	_gm.set("debug_immortal", false)
+	if how.contains("kayit"):
+		_gm.set("debug_mode_unlocked", false)
+		_gm.set("run_record_suppressed", false)
+		_main.set("_run_end_recorded", false)
+	if how.contains("victory"):
+		_main.call("_on_victory_reached", 100.0)
+	elif how.contains("teslim"):
+		_main.call("_toggle_pause")
+		await _wait(1.0)
+		print("BT MD teslim_oncesi paused=%s menu=%s" % [str(paused), str(_main.get("pause_menu_instance"))])
+		root.get_node("NetworkManager").call("request_surrender_vote")
+		await _wait(1.5)
+		print("BT MD teslim_sonrasi paused=%s is_game_over=%s surrendered=%s menu=%s" % [str(paused), str(_gm.get("is_game_over")), str(_gm.get("run_surrendered")), str(_main.get("pause_menu_instance"))])
+	elif how.contains("olum"):
+		_gm.set("revives_remaining", 0)
+		_player.call("die")
+		await _wait(8.0)
+		print("BT MD olum is_game_over=%s overlay=%s mp=%s" % [str(_gm.get("is_game_over")), str(_main.get("_death_overlay_layer")), str(root.get_node("NetworkManager").get("is_multiplayer_active"))])
+		if not bool(_gm.get("is_game_over")):
+			_gm.set("is_game_over", true)
+			_main.call("_show_death_overlay", true)
+	else:
+		_gm.set("is_game_over", true)
+		_main.call("_show_death_overlay", true)
+	await _wait(1.0)
+	print("BT MD oyun_sonu paused=%s ts=%s" % [str(paused), str(Engine.time_scale)])
+	var layer: Node = _main.get("_death_overlay_layer")
+	if how.contains("victory"):
+		layer = _main.get("_victory_overlay")
+	var menu_btn: Button = null
+	if layer != null:
+		menu_btn = layer.find_child("BackToMenuButton", true, false) as Button
+	print("BT MD menu_btn=%s" % str(menu_btn))
+	if menu_btn == null:
+		return
+	var c: Vector2 = menu_btn.get_global_rect().get_center()
+	await _click_at(c)
+	var t0: int = Time.get_ticks_msec()
+	while (current_scene == null or current_scene.scene_file_path != "res://scenes/main_menu.tscn") and Time.get_ticks_msec() - t0 < 15000:
+		await process_frame
+	await _wait(2.5)
+	var mm: Node = current_scene
+	var nmx: Node = root.get_node("NetworkManager")
+	for wi in 4:
+		print("BT MD izle t=%d paused=%s migration=%s mp_aktif=%s" % [wi, str(paused), str(nmx.get("_migration")), str(nmx.get("is_multiplayer_active"))])
+		await _wait(1.5)
+	print("BT MD menuye_dondu scene=%s paused=%s ts=%s" % [str(mm.scene_file_path if mm else "yok"), str(paused), str(Engine.time_scale)])
+	if mm == null:
+		return
+	var start: Button = mm.get("_start_btn")
+	print("BT MD start_btn=%s mouse_filter=%s focus_mode=%s disabled=%s rect=%s" % [str(start), str(start.mouse_filter), str(start.focus_mode), str(start.disabled), str(start.get_global_rect())])
+	print("BT MD mouse_mode=%s focus_owner=%s" % [str(Input.mouse_mode), str(root.gui_get_focus_owner())])
+	for ch in root.get_children():
+		print("BT MD root_child %s %s layer=%s" % [ch.name, ch.get_class(), str(ch.get("layer")) if ch is CanvasLayer else "-"])
+	var hov: Control = root.gui_get_hovered_control() if root.has_method("gui_get_hovered_control") else null
+	await _click_at(start.get_global_rect().get_center())
+	await _wait(1.0)
+	hov = root.gui_get_hovered_control() if root.has_method("gui_get_hovered_control") else null
+	print("BT MD hover=%s" % str(hov))
+	await _shot("md_menu", Vector2i(0, 0), 0.5)
+	await _wait(2.0)
+	print("BT MD sonra scene=%s" % str(current_scene.scene_file_path if current_scene else "yok"))
 
 
 # ───────────────────────────── uzun: çökme avı (2026-12-02) ─────────────────────────────
@@ -976,3 +1104,38 @@ func _dil() -> void:
 	_keep_pause = false
 	paused = false
 	print("BT DIL ok")
+
+
+## madde 1106: dükkan hakkı konsolu (sol üst, sandık simgeleri, süre) + skill barı evrim okları/ipucu + yan level paneli + dükkan molası.
+func _dukkan() -> void:
+	if not await _boot(_env_int("BT_CHAR", 16), LOADOUT[0]):
+		print("BT BOOTFAIL")
+		return
+	var hud: Node = _main.get("hud")
+	_gm.set("team_level", 15)
+	_gm.set("pending_chest_tiers", [1, 1, 2])
+	_gm.set("pending_elite_chests", 1)
+	_main.set("_shop_charge_left", 0.0)
+	_player.set("evo_points", 2)
+	await _wait(1.0)
+	await _shot("dukkan_1_hazir", Vector2i(0, 0))
+	var evo: Node = hud.get("evo_upgrade")
+	evo.call("_open_tip", "skill3")
+	await _wait(0.4)
+	await _shot("dukkan_2_evo_ipucu", Vector2i(0, 0))
+	evo.call("_close_tip")
+	_main.set("_shop_charge_left", 133.0)
+	var sc: Node = hud.get("shop_console")
+	await _wait(0.2)
+	sc.call("_open_tip")
+	await _wait(0.4)
+	await _shot("dukkan_3_doluyor", Vector2i(0, 0))
+	sc.call("_close_tip")
+	_main.call("_show_level_up_screen", 15)
+	await _wait(1.2)
+	await _shot("dukkan_4_yan_panel", Vector2i(0, 0))
+	_main.set("_shop_charge_left", 0.0)
+	print("BT SHOP request=%s" % _main.call("request_shop_stop"))
+	await _wait(1.5)
+	await _shot("dukkan_5_sandik", Vector2i(0, 0))
+	print("BT DUKKAN ok")

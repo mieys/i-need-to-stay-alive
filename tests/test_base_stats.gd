@@ -1,6 +1,6 @@
 extends Node
 
-## Karakter başına başlangıç statları (Characters.BASE_STATS, madde 123): her karakter listedeki Can/Hız/Saldırı Gücü/Saldırı Hızı ile başlamalı,
+## Karakter başına başlangıç statları (Characters.BASE_STATS, madde 123): her karakter listedeki Can/Hız/Güç/Saldırı Hızı ile başlamalı,
 ## seçim ekranı aynı sayıları göstermeli, her karakterin bir kaydı olmalı.
 
 const PlayerScene: PackedScene = preload("res://scenes/player.tscn")
@@ -30,7 +30,7 @@ func test_player_starts_with_character_base_stats() -> void:
 		p.set_physics_process(false)
 		assert(is_equal_approx(p.max_health, float(b["hp"])), "Can yanlış (id %s): %s" % [str(id), p.max_health])
 		assert(is_equal_approx(p.health, float(b["hp"])), "Başlangıç canı dolu değil (id %s)" % str(id))
-		assert(is_equal_approx(p.damage_bonus, float(b["ap"])), "Saldırı Gücü yanlış (id %s): %s" % [str(id), p.damage_bonus])
+		assert(is_equal_approx(p.damage_bonus, float(b["ap"])), "Güç yanlış (id %s): %s" % [str(id), p.damage_bonus])
 		var want_speed: float = scene_speed * float(b["speed"]) / Characters.BASE_MOVE_SPEED * EntityScale.SPEED
 		assert(absf(p.speed - want_speed) < 0.01, "Hız yanlış (id %s): %s vs %s" % [str(id), p.speed, want_speed])
 		## fire_rate_mult = ham taban 1,0: karakter başına Saldırı Hızı bonusu yok (2026-11-14; Elara/Matthew pasifleri ayrı çarpan).

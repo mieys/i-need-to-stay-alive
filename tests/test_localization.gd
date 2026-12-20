@@ -39,7 +39,6 @@ const DONE_FILES := ["scripts/main_menu.gd", "scripts/settings_screen.gd", "scri
 	"scripts/house_hp_bar.gd",
 	"scripts/house_intro.gd",
 	"scripts/hud_tooltip.gd",
-	"scripts/kirpi_pet.gd",
 	"scripts/last_loadout.gd",
 	"scripts/lobby_menu.gd",
 	"scripts/lobby_select_desktop.gd",
@@ -61,7 +60,6 @@ const DONE_FILES := ["scripts/main_menu.gd", "scripts/settings_screen.gd", "scri
 	"scripts/pause_menu.gd",
 	"scripts/peri_pet.gd",
 	"scripts/pet_catalog.gd",
-	"scripts/production_button.gd",
 	"scripts/room_lobby.gd",
 	"scripts/run_records.gd",
 	"scripts/run_summary_ui.gd",
@@ -295,7 +293,7 @@ func test_definition_tables_localized_at_source() -> void:
 		any_trait = WeaponCatalog.trait_text(k)
 		if any_trait != "":
 			break
-	assert(not any_trait.contains("saldırı gücü"), "silah özelliği İngilizce: %s" % any_trait)
+	assert(not any_trait.contains("güç"), "silah özelliği İngilizce: %s" % any_trait)
 	L.apply("tr")
 	assert(str(Characters.get_def(9).get("name")) == "Flint", "tr'ye dönünce Türkçe")
 	_end()

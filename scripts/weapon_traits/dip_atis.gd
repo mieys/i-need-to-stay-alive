@@ -25,11 +25,19 @@ func fire_extra(target: Node2D, is_extra: bool) -> void:
 	if is_extra or not is_instance_valid(target) or not can_act():
 		return
 	var plan: Dictionary = volley_plan()
+	var tight: float = combo_add("tight_cone", target)
+	if tight > 0.0:
+		plan["cone"] = float(plan["cone"]) * maxf(0.1, 1.0 - tight)
 	volleys += 1
+	combo_emit("volley", {"t": target, "pos": target.global_position})
 	last_count = int(plan["count"])
 	var angles: Array = PompaliMath.extra_angles(int(plan["count"]), float(plan["cone"]), PompaliMath.JITTER_DEG)
 	if not angles.is_empty():
 		weapon.fire_pellets(target, angles)
+
+
+func damage_extra(dmg: float, _t: Node2D) -> float:
+	return dmg * (1.0 + f("pellet_bonus"))
 
 
 func hit_extra(t: Node, _dmg: float, _is_primary: bool, _proj: Node2D) -> void:

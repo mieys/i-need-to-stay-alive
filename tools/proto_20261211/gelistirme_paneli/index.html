@@ -1,0 +1,156 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Geliştirme paneli prototipleri</title>
+<meta name="claude:search" content="Dört farklı silah geliştirme paneli tasarım prototipi, piksel sanat oyun arayüzü tarzında. Her prototipte bir silahın dört geliştirmesi listelenir; parçacık harcayarak aynı geliştirmeye üst üste basılabilir, reroll yoktur. Kahverengi ahşap tonlu karanlık oyun menüsü görünümü.">
+<style>
+@font-face{font-family:m5;src:url(m5x7.ttf)}
+@font-face{font-family:px;src:url(PixeloidSans-Bold.ttf)}
+:root{color-scheme:dark;--bg:#120c08;--win:#2b1d13;--rim:#5a3e28;--inset:#1a110a;--plate:#3d2a1b;--text:#f3e6cc;--dim:#c4b090;--acc:#f0c070;--blue:#9cc4ff;--good:#a9cf9b;--bad:#e07a62;--range:#f0a870;--spd:#8ccaf0;--dmg:#ff9a80}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--text);font:32px/1 m5,monospace;-webkit-font-smoothing:none;padding:24px 16px 60px}
+h1{font:400 48px/1 m5;color:var(--acc);margin:0 0 8px}
+.lead{font-size:32px;color:var(--dim);margin:0 0 6px;line-height:1.05}
+.lead b{color:var(--text);font-weight:400}
+.wrap{max-width:1180px;margin:0 auto}
+.scroll{overflow-x:auto;padding-bottom:6px}
+.proto{margin-top:40px}
+.ph{display:flex;gap:16px;align-items:baseline;flex-wrap:wrap;margin-bottom:10px}
+.ph h2{font:400 48px/1 m5;margin:0;color:var(--text)}
+.ph h2 span{color:var(--acc)}
+.ph p{margin:0;color:var(--dim);font-size:32px}
+.win{min-width:740px;max-width:1100px;background:var(--win);border:3px solid var(--rim);border-radius:6px;padding:22px 26px 26px;box-shadow:0 0 0 3px #0b0705}
+.head{display:flex;align-items:center;gap:16px;margin-bottom:14px}
+.head .wn{color:var(--acc);font-size:48px;flex:1}
+.bal{display:flex;align-items:center;gap:8px;font:18px/1 px;color:var(--range)}
+.bal img,.buy img,.chip img{width:32px;height:32px;image-rendering:pixelated}
+.reset{font:32px/1 m5;color:var(--dim);background:none;border:3px solid var(--rim);border-radius:6px;padding:4px 12px 8px;cursor:pointer}
+.reset:hover{color:var(--text)}
+.base{display:flex;flex-wrap:wrap;gap:12px 60px;background:var(--inset);border-radius:10px;padding:18px 24px;margin-bottom:16px}
+.base span{color:var(--text)}
+.base i{font-style:normal;color:var(--dmg)}
+.base i.as{color:#f0c070}
+.n{font:18px/1 px;vertical-align:1px}
+.v{color:var(--acc)}
+.pips{display:inline-flex;gap:6px;vertical-align:middle}
+.pips u{width:16px;height:16px;border:3px solid #6b5640;background:var(--inset);border-radius:2px}
+.pips u.on{background:var(--acc);border-color:var(--acc)}
+.pips u.nx{border-color:var(--blue)}
+button{font-family:m5;color:var(--text)}
+.buy{display:inline-flex;align-items:center;gap:8px;background:#4b3320;border:3px solid var(--acc);border-radius:6px;padding:6px 16px 6px 10px;font-size:32px;cursor:pointer;white-space:nowrap}
+.buy .n{color:var(--range)}
+.buy:hover{background:#5c3f27}
+.buy:focus-visible,.chip:focus-visible,.cl:focus-visible{outline:3px solid var(--blue);outline-offset:2px}
+.buy[disabled]{border-color:#6b5640;background:#2a1c12;cursor:default;color:var(--dim)}
+.buy[disabled] .n{color:var(--bad)}
+.done{color:var(--good);font-size:32px;white-space:nowrap}
+.flash{animation:fl .35s}
+@keyframes fl{from{background:#6a4a2a}}
+@media (prefers-reduced-motion:reduce){.flash{animation:none}}
+/* A */
+.a-row{display:grid;grid-template-columns:1fr auto;gap:24px;align-items:center;background:var(--inset);border:3px solid rgba(156,196,255,.45);border-radius:6px;padding:14px 18px 16px;margin-top:10px}
+.a-row.max{border-color:#4a3a2c;opacity:.75}
+.a-top{display:flex;gap:16px;align-items:center;margin-bottom:8px}
+.a-top .nm{color:var(--acc);font-size:48px;line-height:.8}
+.a-desc{color:var(--text);line-height:1.05}
+.a-now{color:var(--dim);margin-top:6px}
+.a-now b{font-weight:400;color:var(--text)}.a-now b.g{color:var(--good)}
+/* B */
+.b-grid{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+.b-card{display:flex;flex-direction:column;background:var(--inset);border:3px solid rgba(156,196,255,.45);border-radius:6px}
+.b-card.max{border-color:#4a3a2c}
+.b-hd{display:flex;align-items:center;justify-content:space-between;gap:12px;background:var(--plate);padding:10px 16px 12px;border-radius:3px 3px 0 0}
+.b-hd .nm{color:var(--acc)}
+.b-bd{padding:14px 16px;flex:1;line-height:1.05}
+.b-cmp{display:flex;gap:12px;align-items:center;margin-top:12px;color:var(--dim)}
+.b-cmp b{font-weight:400;color:var(--text)}.b-cmp b.g{color:var(--good)}
+.b-ft{display:flex;justify-content:space-between;align-items:center;padding:10px 16px 14px;border-top:3px solid #2e2016}
+/* C */
+.c-body{display:grid;grid-template-columns:300px 1fr;gap:16px}
+.c-list{display:flex;flex-direction:column;gap:8px}
+.cl{display:flex;justify-content:space-between;align-items:center;gap:10px;text-align:left;background:var(--inset);border:3px solid rgba(156,196,255,.35);border-radius:6px;padding:10px 14px 12px;font-size:32px;cursor:pointer}
+.cl.sel{border-color:var(--acc);background:var(--plate)}
+.cl.max .t{color:var(--dim)}
+.c-det{background:var(--inset);border:3px solid var(--rim);border-radius:6px;padding:20px 24px;display:flex;flex-direction:column;gap:14px}
+.c-det .nm{color:var(--acc);font-size:48px;line-height:.8}
+.c-det .ds{line-height:1.05}
+.lad{display:flex;flex-direction:column;gap:6px}
+.lad div{display:grid;grid-template-columns:32px 150px 1fr;align-items:center;padding:4px 10px 8px;border-radius:4px;color:#7d6a52}
+.lad div.tk{color:var(--text)}
+.lad div.tk .mk{color:var(--good)}
+.lad div.nx{background:#2c2015;color:var(--blue)}
+.c-act{display:flex;align-items:center;gap:18px;margin-top:auto}
+.c-act .buy{flex:none;font-size:48px;padding:8px 22px 10px 14px}.c-act .buy .n{font-size:27px}.c-act{flex-wrap:wrap}.c-act .hint{line-height:1;flex-basis:100%}
+.c-act .hint{color:var(--dim)}
+/* D */
+.d-row{background:var(--inset);border:3px solid rgba(156,196,255,.4);border-radius:6px;padding:14px 18px 16px;margin-top:10px}
+.d-row.max{border-color:#4a3a2c}
+.d-tx{line-height:1.05;margin-bottom:12px}
+.d-tx .nm{color:var(--acc);margin-right:14px}
+.d-steps{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+.chip{display:flex;align-items:center;justify-content:space-between;gap:8px;border:3px solid #4a3a2c;background:#1f150d;border-radius:6px;padding:6px 12px 8px;font-size:32px;color:#7d6a52}
+.chip.tk{background:#4b3320;border-color:var(--acc);color:var(--text)}
+.chip.tk .mk{color:var(--good)}
+.chip.nx{border-color:var(--blue);color:var(--text);cursor:pointer}
+.chip.nx:hover{background:#2c2015}
+.chip.nx.poor{border-color:#6b5640;cursor:default}
+.chip .cost{display:flex;align-items:center;gap:4px}
+.chip .cost .n{color:var(--range)}
+.chip.poor .cost .n{color:var(--bad)}
+.note{color:var(--dim);margin-top:12px;font-size:32px}
+</style>
+</head>
+<body>
+<div class="wrap">
+<h1>Geliştirme paneli · 4 prototip</h1>
+<p class="lead"><b>Yeni kural:</b> reroll yok, silahın <b>4 geliştirmesinin hepsi</b> hep görünür; parçacık yettikçe aynı geliştirmeye <b>üst üste</b> basılır (her basış 5 parçacık, her biri 3 kademe).</p>
+<p class="lead">Örnek: Göz Kamaştıran, 17 parçacık. Hepsi tıklanabilir; "Sıfırla" başa döndürür.</p>
+
+<section class="proto" id="pa"><div class="ph"><h2><span>A</span> Geniş Satır</h2><p>Tek sütun, her satır iki-üç satırlık yer; satır sağında Geliştir düğmesi.</p></div><div class="scroll"><div class="win" data-p="A"></div></div></section>
+<section class="proto" id="pb"><div class="ph"><h2><span>B</span> Kart Izgarası</h2><p>2×2 kart; başlık şeridi, rahat açıklama, altta kademe + düğme.</p></div><div class="scroll"><div class="win" data-p="B"></div></div></section>
+<section class="proto" id="pc"><div class="ph"><h2><span>C</span> Liste + Ayrıntı</h2><p>Solda kısa liste, sağda seçilenin büyük açıklaması ve kademe merdiveni.</p></div><div class="scroll"><div class="win" data-p="C"></div></div></section>
+<section class="proto" id="pd"><div class="ph"><h2><span>D</span> Kademe Basamakları</h2><p>Açıklama üstte, altında 3 kademe kutusu; sıradaki kutuya basınca alınır.</p></div><div class="scroll"><div class="win" data-p="D"></div></div></section>
+</div>
+<script>
+{
+const COST=5,CAP=3,SH='<img src="shard_icon.png" alt="">';
+const f=x=>String(+x.toFixed(2)).replace('.',',');
+const N=s=>`<span class="n">${s}</span>`;
+const S=[
+ {k:'need',nm:'Hızlı Kamaşma',ds:n=>`Kamaşma için gereken süre <span class="v">${f(.3*n)} sn</span> kısalır.`,val:n=>`-${f(.3*n)} sn`},
+ {k:'dur',nm:'Uzun Kamaşma',ds:n=>`Kamaşma <span class="v">${f(.25*n)} sn</span>, bosslardaki zayıflatma <span class="v">${f(.5*n)} sn</span> daha uzun sürer.`,val:n=>`+${f(.25*n)} sn · boss +${f(.5*n)} sn`},
+ {k:'boss',nm:'Derin Zayıflatma',ds:n=>`Boss ve elitlerin hasar düşüşü <span class="v">%${3*n}</span> artar.`,val:n=>`+%${3*n}`},
+ {k:'range',nm:'Uzun Işın',ds:n=>`Işın menzili <span class="v">%${8*n}</span> artar.`,val:n=>`+%${8*n}`},
+];
+const fresh=()=>({sh:17,lv:{need:0,dur:1,boss:2,range:0},sel:'boss',fl:''});
+const st={A:fresh(),B:fresh(),C:fresh(),D:fresh()};
+const pips=n=>`<span class="pips">${[0,1,2].map(i=>`<u class="${i<n?'on':i==n?'nx':''}"></u>`).join('')}</span>`;
+const buyBtn=(p,s,lv,big)=>lv>=CAP?`<span class="done">✓ Tamamlandı</span>`:`<button class="buy" data-b="${s.k}" ${st[p].sh<COST?'disabled':''}>${SH}${N(COST)}<span>Geliştir</span></button>`;
+const now=(lv,s)=>lv?s.val(lv):'—';
+const head=p=>`<div class="head"><span class="wn">Göz Kamaştıran</span><span class="bal">${SH}${st[p].sh}</span><button class="reset" data-r>Sıfırla</button></div>
+<div class="base"><span>${N('+10%')} <i>hasar</i></span><span>${N('+5%')} <i class="as">saldırı hızı</i></span></div>`;
+const R={
+A:p=>S.map(s=>{const lv=st[p].lv[s.k];return `<div class="a-row ${lv>=CAP?'max':''} ${st[p].fl==s.k?'flash':''}"><div><div class="a-top"><span class="nm">${s.nm}</span>${pips(lv)}</div><div class="a-desc">${s.ds(1)}</div><div class="a-now">Şu an <b>${now(lv,s)}</b>${lv<CAP?` → <b class="g">${s.val(lv+1)}</b>`:''}</div></div>${buyBtn(p,s,lv)}</div>`}).join(''),
+B:p=>`<div class="b-grid">${S.map(s=>{const lv=st[p].lv[s.k];return `<div class="b-card ${lv>=CAP?'max':''} ${st[p].fl==s.k?'flash':''}"><div class="b-hd"><span class="nm">${s.nm}</span><span class="n" style="color:var(--dim)">${lv}/${CAP}</span></div><div class="b-bd">${s.ds(1)}<div class="b-cmp">Toplam <b>${now(lv,s)}</b>${lv<CAP?` → <b class="g">${s.val(lv+1)}</b>`:''}</div></div><div class="b-ft">${pips(lv)}${buyBtn(p,s,lv)}</div></div>`}).join('')}</div>`,
+C:p=>{const c=st[p],s=S.find(x=>x.k==c.sel),lv=c.lv[s.k];
+ return `<div class="c-body"><div class="c-list">${S.map(x=>`<button class="cl ${x.k==c.sel?'sel':''} ${c.lv[x.k]>=CAP?'max':''}" data-s="${x.k}"><span class="t">${x.nm}</span>${pips(c.lv[x.k])}</button>`).join('')}</div>
+ <div class="c-det ${c.fl==s.k?'flash':''}"><span class="nm">${s.nm}</span><div class="ds">${s.ds(1)}</div>
+ <div class="lad">${[1,2,3].map(i=>`<div class="${i<=lv?'tk':i==lv+1?'nx':''}"><span class="mk">${i<=lv?'✓':i==lv+1?'▸':'·'}</span><span>${i}. kademe</span><span>${s.val(i)}</span></div>`).join('')}</div>
+ <div class="c-act">${buyBtn(p,s,lv)}${lv<CAP?'<span class="hint">tekrar basınca bir kademe daha</span>':''}</div></div></div>`},
+D:p=>S.map(s=>{const c=st[p],lv=c.lv[s.k];return `<div class="d-row ${lv>=CAP?'max':''} ${c.fl==s.k?'flash':''}"><div class="d-tx"><span class="nm">${s.nm}</span>${s.ds(1)}</div><div class="d-steps">${[1,2,3].map(i=>i<=lv?`<div class="chip tk"><span>${s.val(i)}</span><span class="mk">✓</span></div>`:i==lv+1?`<button class="chip nx ${c.sh<COST?'poor':''}" data-b="${s.k}" ${c.sh<COST?'disabled':''}><span>${s.val(i)}</span><span class="cost">${SH}${N(COST)}</span></button>`:`<div class="chip"><span>${s.val(i)}</span><span>${i}</span></div>`).join('')}</div></div>`}).join('')
+};
+const draw=p=>{const w=document.querySelector(`.win[data-p="${p}"]`);w.innerHTML=head(p)+R[p](p);st[p].fl=''};
+document.addEventListener('click',e=>{
+ const w=e.target.closest('.win');if(!w)return;const p=w.dataset.p,c=st[p];
+ const b=e.target.closest('[data-b]'),sl=e.target.closest('[data-s]');
+ if(e.target.closest('[data-r]')){st[p]=fresh();draw(p);return}
+ if(sl){c.sel=sl.dataset.s;draw(p);return}
+ if(b&&!b.disabled){const k=b.dataset.b;if(c.lv[k]<CAP&&c.sh>=COST){c.lv[k]++;c.sh-=COST;c.fl=k;draw(p);const nb=w.querySelector(`[data-b="${k}"]`)||w.querySelector(`[data-s="${k}"]`);nb&&nb.focus()}}
+});
+'ABCD'.split('').forEach(draw);
+}
+</script>
+</body>
+</html>

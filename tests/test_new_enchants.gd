@@ -27,7 +27,7 @@ var _prev_items: Array = []
 
 func _full(id: String) -> Dictionary:
 	var ups: Array = []
-	for i in range((EnchantDefs.get_def(id)["upgrades"] as Array).size()):
+	for i in range((EnchantDefs.DEFS[id]["upgrades"] as Array).size()):
 		ups.append(i)
 	return {"id": id, "ups": ups, "final": true}
 
@@ -42,7 +42,7 @@ func test_enchants_are_removed_from_the_game_but_data_is_kept() -> void:
 	assert(EnchantDefs.DEFS.size() == 21, "bilgiler silinmemeli: %d efsun tanımı" % EnchantDefs.DEFS.size())
 	for id in EnchantDefs.DEFS:
 		assert(ResourceLoader.exists("res://scripts/enchants/%s.gd" % id) or id == "delici_mermi", "%s: davranış scripti yerinde olmalı" % id)
-		assert(not (EnchantDefs.get_def(id)["upgrades"] as Array).is_empty(), "%s: tanım okunabilmeli" % id)
+		assert(not (EnchantDefs.DEFS[id]["upgrades"] as Array).is_empty(), "%s: tanım okunabilmeli" % id)
 	for w in EnchantDefs.WEAPON_NAMES:
 		assert(EnchantDefs.enchants_for(w).is_empty(), "kapalıyken %s için efsun sunulmamalı" % w)
 	_prev_weapons = GameManager.owned_weapons.duplicate(true)
@@ -82,7 +82,7 @@ func test_defs_shape() -> void:
 
 func test_upgrade_order_does_not_matter() -> void:
 	for id in EnchantDefs.DEFS:
-		var n: int = (EnchantDefs.get_def(id)["upgrades"] as Array).size()
+		var n: int = (EnchantDefs.DEFS[id]["upgrades"] as Array).size()
 		var fwd: Array = range(n)
 		var rev: Array = range(n)
 		rev.reverse()

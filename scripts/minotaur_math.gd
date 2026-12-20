@@ -60,9 +60,18 @@ const POSE_CROUCH := 1
 const POSE_CHARGE := 2
 const POSE_RISE := 3
 
-const CHARGE_SFX := "res://assets/audio/boss/minotaur_charge.wav"
-const CHARGE_SFX_DB := -6.0
-const CHARGE_SFX_PEAK := 0.9
+const WINDUP_SFX := "res://assets/audio/boss/minotaur_windup.wav"
+const WINDUP_SFX_DB := -4.0
+const HORN_SFX := "res://assets/audio/boss/minotaur_horn.wav"
+const HORN_SFX_DB := -5.0
+const HORN_SFX_PEAK := 0.34
+const ATTACK_SFX := "res://assets/audio/boss/minotaur_attack.wav"
+const ATTACK_SFX_DB := -7.0
+const ATTACK_SFX_PEAK := 0.16
+const STEP_SFX := "res://assets/audio/boss/minotaur_step_%d.wav"
+const STEP_SFX_COUNT := 12
+const STEP_SFX_DB := -11.0
+const STEP_FRAMES := [2, 6]
 
 
 static func pick_mode(dist: float, roll: float) -> int:

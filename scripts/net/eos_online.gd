@@ -92,7 +92,7 @@ func ensure_ready_async(display_name: String) -> String:
 	return ""
 
 
-func host_lobby_async(host_name: String, max_players: int, room_name: String = "", locked: bool = false, map_id: String = "ana") -> bool:
+func host_lobby_async(host_name: String, max_players: int, room_name: String = "", locked: bool = false, map_id: String = "dort_kose") -> bool:
 	await close_lobby_async()
 	var opts := EOS.Lobby.CreateLobbyOptions.new()
 	opts.bucket_id = BUCKET_ID
@@ -176,7 +176,7 @@ func search_lobbies_async(display_name: String) -> Array:
 					"max_players": int(_attr(lobby, ATTR_MAX, lobby.max_members)),
 					"in_game": bool(_attr(lobby, ATTR_IN_GAME, false)),
 					"room_name": str(_attr(lobby, ATTR_ROOM_NAME, _attr(lobby, ATTR_HOST_NAME, "Oda"))),
-					"map": str(_attr(lobby, ATTR_MAP, "ana")),
+					"map": str(_attr(lobby, ATTR_MAP, "dort_kose")),
 					"locked": bool(_attr(lobby, ATTR_LOCKED, false)),
 				})
 	_searching = false

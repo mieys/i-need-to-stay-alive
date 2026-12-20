@@ -125,6 +125,8 @@ func test_player_sinks_roots_and_resets() -> void:
 
 
 func test_ambush_spots_fx_and_spawn() -> void:
+	var prev_map: String = GameManager.selected_map
+	GameManager.selected_map = "ana" ## aşağıdaki koordinatlar eski ana haritanın alanında
 	var sp: Node = SpawnerScript.new()
 	add_child(sp)
 	var wade := FakeWade.new()
@@ -163,3 +165,4 @@ func test_ambush_spots_fx_and_spawn() -> void:
 		e.free()
 	wade.free()
 	sp.free()
+	GameManager.selected_map = prev_map

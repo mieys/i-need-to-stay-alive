@@ -105,7 +105,7 @@ func _ready() -> void:
 		for r in _rays:
 			r.fade = 1.0
 	UISound.connect_all_buttons(self)
-	if NetworkManager.is_multiplayer_active:
+	if NetworkManager.net_active(self):
 		if use_chest_timer:
 			NetworkManager.chest_countdown_tick.connect(_on_timer_tick)
 		else:

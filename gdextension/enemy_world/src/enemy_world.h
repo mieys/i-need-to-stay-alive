@@ -37,6 +37,7 @@ public:
 		F_FEAR_WANDER = 1u << 11,
 		F_UNTARGETABLE = 1u << 12,
 		F_PUPPET = 1u << 13,
+		F_ANCHORED = 1u << 14,
 	};
 
 	enum TargetKind : int32_t {
@@ -137,6 +138,9 @@ private:
 	std::vector<int32_t> dp_pool_of;
 	std::vector<int32_t> dp_pending;
 	std::vector<int32_t> draw_given, draw_tree;
+	std::vector<double> draw_y;
+	static constexpr double DRAW_SLACK = 6.0;
+	static constexpr double DRAW_Y_NONE = -1e30;
 	int32_t draw_calls = 0;
 	struct DrawEnt {
 		float y;
@@ -170,6 +174,7 @@ private:
 	float probe_x = 0.0f, probe_y = 0.0f, probe_r = -1.0f;
 	bool merchant_active = false;
 	float merchant_x = 0.0f, merchant_y = 0.0f, merchant_r = 0.0f;
+	std::vector<float> bz_x, bz_y, bz_r;
 
 	struct Flow {
 		std::vector<int32_t> dist, stamp;
@@ -249,6 +254,7 @@ private:
 	void write_views();
 	void step_puppet(int32_t i, float delta);
 	void push_out_of_zones(int32_t i, int32_t skip_ghost_target);
+	void push_out_of_blocks(int32_t i);
 	void step_loco_anim(int32_t i, float delta);
 	void write_hold_frame(int32_t i);
 	void sync_external_moves();
@@ -272,6 +278,8 @@ public:
 			const PackedByteArray &p_ghost, const PackedFloat32Array &p_body, const PackedFloat32Array &p_zone,
 			const PackedInt64Array &p_ids);
 	void set_merchant_zone(bool p_active, const Vector2 &p_pos, float p_radius);
+	void set_block_zones(const PackedVector2Array &p_pos, const PackedFloat32Array &p_radius);
+	int32_t block_zone_count() const { return (int32_t)bz_r.size(); }
 	void set_region_rects(const PackedFloat32Array &p_rects);
 	int32_t get_region_of(const Vector2 &p_pos) const { return region_of(p_pos.x, p_pos.y); }
 	void set_body_block_scale(float p_scale) { body_block_scale = p_scale; }
@@ -346,6 +354,7 @@ public:
 	void set_foot(int32_t p_slot, Object *p_visual, float p_local);
 	void draw_order(Object *p_parent, const Array &p_extras, const PackedFloat32Array &p_extras_foot);
 	Array get_last_draw_order() const;
+	double sticky_foot(int32_t p_slot, double p_foot);
 	Array depth_scan(const PackedFloat64Array &p_chars, const Array &p_ex_nodes, const PackedFloat64Array &p_ex_data,
 			const PackedByteArray &p_ex_want, const PackedFloat64Array &p_params, bool p_second_pass);
 	Array depth_pending() const;

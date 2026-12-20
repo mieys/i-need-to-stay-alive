@@ -245,7 +245,7 @@ func _caster_in_safe_zone() -> bool:
 func _process_area_damage(delta: float) -> void:
 	if _is_network_visual or not is_instance_valid(caster):
 		return
-	if _caster_in_safe_zone():
+	if _caster_in_safe_zone() or HouseSiege.muted(caster, self):
 		return
 	_area_damage_timer -= delta
 	if _area_damage_timer > 0.0:

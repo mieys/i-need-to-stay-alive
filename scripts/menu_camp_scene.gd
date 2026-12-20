@@ -2,21 +2,25 @@ extends RefCounted
 
 
 const SCREEN := Vector2(1920, 1080)
-const MAP_K := 5.0
-const CHAR_K := 3.0
+const MAP_K := 2.5
+const CHAR_WORLD := 0.5
+const CHAR_K := 2.2368375 * EntityScale.SIZE * CHAR_WORLD * MAP_K
+const AYI_SIZE := 1.25
 const BG_PATH := "res://assets/ui/ana_menu/nehir_kamp.png"
 const WATER_PATH := "res://assets/ui/ana_menu/nehir_kamp_su.png"
 const SHADER_PATH := "res://shaders/kamp_gunbatimi.gdshader"
 const WaterFx := preload("res://scripts/water_fx.gd")
+const FireAmbient := preload("res://scripts/fire_ambient.gd")
 const MapProfiles := preload("res://scripts/map_profiles.gd")
 const ADA_PROFIL := "dort_kose"
 const WATER_SHADER_PATH := "res://shaders/kamp_su.gdshader"
-const WORLD_ORIGIN := Vector2(2062, 1692)
+const WORLD_ORIGIN := Vector2(1858, 1525)
 const HARITA_OFFSET := Vector2(-2, 21)
 const AKINTI_PATH := "res://assets/ui/ana_menu/nehir_kamp_akinti.png"
+const AKINTI_DIZIN_PATH := "res://assets/ui/ana_menu/nehir_kamp_akinti_dizin.png"
+const AKINTI_SHADER_PATH := "res://shaders/kamp_akinti.gdshader"
 const AKINTI_FRAMES := 72
 const AKINTI_FPS := 20.0 * IDLE_SLOW
-const AKINTI_COLS := 12
 const BITKI_PATH := "res://assets/ui/ana_menu/nehir_kamp_bitki.png"
 const BITKI_VERI_PATH := "res://assets/ui/ana_menu/nehir_kamp_bitki_veri.png"
 const BITKI_SHADER_PATH := "res://shaders/kamp_bitki.gdshader"
@@ -26,36 +30,34 @@ const FIRE_FLAME_PATH := "res://assets/ui/ana_menu/gece_kamp_atesi_alev.png"
 const FIRE_FRAME := Vector2(48, 80)
 const FIRE_FRAMES := 6
 const FIRE_FPS := 1000.0 / 120.0
-const FIRE_FOOT := Vector2(204, 167)
+const FIRE_FOOT := Vector2(408, 334)
 const FIRE_BASE_AT := Vector2(22.5, 70.0)
 const FIRE_BASE_SHADER_PATH := "res://shaders/kamp_ates_taban.gdshader"
 const FIRE_SHADOW_CENTER := Vector2(21.5, 57.0)
 const FIRE_SHADOW_BANDS := [[Vector2(23.0, 14.0), 0.16], [Vector2(21.0, 12.5), 0.22]]
 const PROPS := [
-	["res://assets/ui/ana_menu/kamp_esya_kilic.png", Vector2(178, 133)],
-	["res://assets/ui/ana_menu/kamp_esya_canta.png", Vector2(233, 135)],
-	["res://assets/ui/ana_menu/kamp_esya_kese.png", Vector2(163, 187)],
+	["res://assets/ui/ana_menu/kamp_esya_kilic.png", Vector2(383, 283)],
+	["res://assets/ui/ana_menu/kamp_esya_canta.png", Vector2(436, 285)],
 ]
-const LIGHT_POS := Vector2(204, 149)
+const LIGHT_POS := Vector2(408, 316)
 const SKY := {
 	"dusk_color": Color(0.40, 0.48, 0.70), "gold_color": Color(0.58, 0.66, 0.88), "desat": 0.25, "dim": 0.66, "vignette": 0.38,
 	"vignette_center": Vector2(0.56, 0.62), "warm_glow": Color(0.04, 0.06, 0.10), "haze_color": Color(0.02, 0.03, 0.06),
 	"fire_color": Color(1.0, 0.38, 0.15), "fire_core": Color(1.0, 0.55, 0.28), "fire_strength": 0.8, "fire_lum": 0.4,
-	"fire_radius": 467.0, "fire_falloff": 1.25, "fire_halo": 0.05,
-	"fire_wide_radius": 1000.0, "fire_wide_strength": 0.22, "fire_bloom": 0.09, "fire_bloom_radius": 117.0, "water_fire": 0.5,
+	"fire_radius": 351.0, "fire_falloff": 1.25, "fire_halo": 0.05,
+	"fire_wide_radius": 752.0, "fire_wide_strength": 0.22, "fire_bloom": 0.09, "fire_bloom_radius": 88.0, "water_fire": 0.5,
 	"water_tint": Color(0.58, 0.68, 0.95), "sky_far": Color(0.18, 0.24, 0.40), "sky_near": Color(0.42, 0.52, 0.78),
 	"sky_amount": 1.0,
 }
 const FIREFLY_COUNT := 12
 const IDLE_SLOW := 0.35
 const PARTY := [
-	[7, "sit_down", Vector2(191, 131)],
-	[3, "sit_down", Vector2(220.4, 131)],
-	[4, "sit_right", Vector2(173, 162)],
-	[8, "sit_left", Vector2(240, 160)],
-	[14, "res://assets/ui/ana_menu/hadime_uzanik.png", Vector2(178, 184)],
-	[2, "read_left", Vector2(244, 192)],
-	[1, "res://assets/ui/ana_menu/talon_olta.png", Vector2(211, 76)],
+	[7, "sit_down", Vector2(395, 285)],
+	[3, "sit_down", Vector2(424.4, 285)],
+	[4, "sit_right", Vector2(362, 327)],
+	[8, "sit_left", Vector2(463, 328)],
+	[2, "read_left", Vector2(468, 371)],
+	[1, "res://assets/ui/ana_menu/talon_olta.png", Vector2(415, 243)],
 ]
 const ROD_TEX_PATH := "res://assets/ui/ana_menu/talon_olta_kamis.png"
 const TALON_FIST := Vector2(17, 28)
@@ -63,12 +65,18 @@ const ROD_GRIP := Vector2(24, 25)
 const ROD_TIP := Vector2(8, 1)
 const MESALE_BODY_PATH := "res://assets/ui/ana_menu/mesale_govde.png"
 const MESALE_FLAME_PATH := "res://assets/ui/ana_menu/mesale_alev.png"
-const MESALE_FOOT := Vector2(223, 79)
+const MESALE_FOOT := Vector2(427, 246)
 const MESALE_FRAME := Vector2(10, 56)
 const MESALE_FLAME_AT := 26.0
-const MESALE_LIGHT := {"lamp_radius": 233.0, "lamp_strength": 0.95, "lamp_bloom": 0.10}
-const FISHING := {"giris": Vector2(186.0, 66.0)}
-const DOG := ["kopek", "sleep_down", Vector2(215, 138)]
+const MESALE_LIGHT := {"lamp_radius": 175.0, "lamp_strength": 0.95, "lamp_bloom": 0.10}
+const FISHING := {"giris": Vector2(390.0, 233.0)}
+const DOG := ["ayi", "uyku_left", Vector2(480, 301)]
+const BABAANNE := ["res://assets/ui/ana_menu/babaanne_oturur_sag.png", Vector2(360, 363), 2.0]
+
+
+static func char_k(id: int) -> float:
+	var sc: Vector2 = Characters.get_def(id).get("scale", Vector2(2.2368375, 2.2368375))
+	return sc.x * EntityScale.SIZE * CHAR_WORLD * MAP_K
 
 
 static func build(stage: Control) -> void:
@@ -96,10 +104,24 @@ static func build(stage: Control) -> void:
 	stage.add_child(bg)
 	bg.position = Vector2.ZERO
 	bg.size = SCREEN
-	var akinti := SheetAnim.new(load(AKINTI_PATH), SCREEN / MAP_K, AKINTI_FRAMES, AKINTI_FPS, MAP_K, AKINTI_COLS)
+	var ates_sesi: AudioStreamPlayer = FireAmbient.new()
+	ates_sesi.name = "CampFireSound"
+	ates_sesi.set("menu", true)
+	stage.add_child(ates_sesi)
+	var akinti := ColorRect.new()
 	akinti.name = "NehirAkinti"
+	akinti.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var amat := ShaderMaterial.new()
+	amat.shader = load(AKINTI_SHADER_PATH)
+	amat.set_shader_parameter("dizin", load(AKINTI_DIZIN_PATH))
+	amat.set_shader_parameter("serit", load(AKINTI_PATH))
+	amat.set_shader_parameter("dunya_size", SCREEN / MAP_K)
+	amat.set_shader_parameter("kare_sayisi", float(AKINTI_FRAMES))
+	amat.set_shader_parameter("fps", AKINTI_FPS)
+	akinti.material = amat
 	stage.add_child(akinti)
 	akinti.position = Vector2.ZERO
+	akinti.size = SCREEN
 	var bitki := TextureRect.new()
 	bitki.name = "Bitkiler"
 	bitki.texture = load(BITKI_PATH)
@@ -136,20 +158,25 @@ static func build(stage: Control) -> void:
 		items.append([(pr[1] as Vector2).y, prop])
 	var pet_spec: Array = load("res://scripts/pet_catalog.gd").FRAMES.get(DOG[0], [])
 	if not pet_spec.is_empty():
-		var dog := CampSprite.new(load(str(pet_spec[0])) as SpriteFrames, str(DOG[1]), CHAR_K)
+		var dog := CampSprite.new(load(str(pet_spec[0])) as SpriteFrames, str(DOG[1]), AYI_SIZE * MAP_K)
 		dog.place_at(DOG[2] * MAP_K)
 		items.append([(DOG[2] as Vector2).y, dog])
+	var bab := CampSprite.new(null, str(BABAANNE[0]), CHAR_K)
+	bab.strip_fps = float(BABAANNE[2])
+	bab.place_at((BABAANNE[1] as Vector2) * MAP_K)
+	items.append([(BABAANNE[1] as Vector2).y, bab])
 	for i in range(PARTY.size()):
 		var p: Array = PARTY[i]
 		var sf := load(str(Characters.get_def(int(p[0])).get("frames", ""))) as SpriteFrames
 		if sf == null:
 			continue
-		var s := CampSprite.new(sf, str(p[1]), CHAR_K, 4.0 / (4.0 * IDLE_SLOW), i * 0.83)
+		var ck: float = char_k(int(p[0]))
+		var s := CampSprite.new(sf, str(p[1]), ck, 4.0 / (4.0 * IDLE_SLOW), i * 0.83)
 		s.place_at((p[2] as Vector2) * MAP_K)
 		items.append([(p[2] as Vector2).y, s])
 		if int(p[0]) == 1:
-			var rod := FishingRod.new(load(ROD_TEX_PATH) as Texture2D, s.position + (TALON_FIST - ROD_GRIP) * CHAR_K, ROD_TIP,
-					FISHING["giris"] * MAP_K, CHAR_K)
+			var rod := FishingRod.new(load(ROD_TEX_PATH) as Texture2D, s.position + (TALON_FIST - ROD_GRIP) * ck, ROD_TIP,
+					FISHING["giris"] * MAP_K, ck)
 			items.append([(p[2] as Vector2).y - 0.1, rod])
 	items.sort_custom(func(a: Array, b: Array) -> bool: return float(a[0]) < float(b[0]))
 	for it: Array in items:
@@ -182,7 +209,7 @@ static func build(stage: Control) -> void:
 	mflame.position = mesale.position
 	stage.add_child(mflame)
 	if FIREFLY_COUNT > 0:
-		var ff := Fireflies.new(FIREFLY_COUNT, MAP_K)
+		var ff := Fireflies.new(FIREFLY_COUNT, MAP_K, CHAR_K)
 		ff.name = "Fireflies"
 		stage.add_child(ff)
 		ff.position = Vector2.ZERO
@@ -245,6 +272,12 @@ class CampSprite extends Control:
 		mouse_filter = Control.MOUSE_FILTER_IGNORE
 		texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 		if sf == null:
+			if clip.begins_with("res://"):
+				tex = load(clip) as Texture2D
+				if tex != null:
+					var im: Image = tex.get_image()
+					strip_n = maxi(1, im.get_width() / maxi(1, im.get_height()))
+					_measure(im.get_region(Rect2i(0, 0, im.get_height(), im.get_height())))
 			return
 		var dir: String = "down"
 		for d: String in ["down", "left", "right", "up"]:
@@ -320,7 +353,7 @@ class CampSprite extends Control:
 		var n: int = maxi(1, frames.get_frame_count(anim))
 		var spd: float = maxf(1.0, frames.get_animation_speed(anim))
 		if rest <= 0.0:
-			if String(anim).begins_with("sleep_"):
+			if String(anim).begins_with("sleep_") or String(anim).begins_with("uyku_"):
 				spd *= IDLE_SLOW
 			return [anim, int(_t * spd) % n]
 		var play: float = n / spd
@@ -333,7 +366,7 @@ class CampSprite extends Control:
 		return [idle_anim, _idle_frames[j]]
 
 	func _draw() -> void:
-		if frames == null:
+		if frames == null and tex == null:
 			return
 		var sw: float = maxf(12.0, _used.size.x * 0.7)
 		var cx: float = _used.position.x + _used.size.x * 0.5
@@ -422,13 +455,14 @@ class FishingRod extends Control:
 		draw_texture_rect(tex, Rect2(origin, tex.get_size() * px), false)
 
 class Fireflies extends Control:
-	const CELL := 3.0
 	const GLOW_N := 15
+	var cell: float = 3.0
 	var _flies: Array[Dictionary] = []
 	var _glow: ImageTexture = null
 	var _t: float = 0.0
 
-	func _init(count: int, map_k: float) -> void:
+	func _init(count: int, map_k: float, cell_px: float) -> void:
+		cell = cell_px
 		mouse_filter = Control.MOUSE_FILTER_IGNORE
 		texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 		var m := CanvasItemMaterial.new()
@@ -440,8 +474,8 @@ class Fireflies extends Control:
 		var tries: int = 0
 		while _flies.size() < count and tries < 500:
 			tries += 1
-			var w := Vector2(rng.randf_range(150.0, 382.0), rng.randf_range(8.0, 212.0))
-			if ((w - Vector2(206.0, 154.0)) / Vector2(50.0, 37.0)).length() < 1.0:
+			var w := Vector2(rng.randf_range(354.0, 586.0), rng.randf_range(175.0, 379.0))
+			if ((w - Vector2(410.0, 321.0)) / Vector2(75.0, 55.0)).length() < 1.0:
 				continue
 			_flies.append({
 				"pos": w * map_k, "ax": rng.randf_range(4.0, 11.0) * map_k, "ay": rng.randf_range(3.0, 8.0) * map_k,
@@ -471,7 +505,7 @@ class Fireflies extends Control:
 		queue_redraw()
 
 	func _draw() -> void:
-		var gs := Vector2(GLOW_N, GLOW_N) * CELL
+		var gs := Vector2(GLOW_N, GLOW_N) * cell
 		for f: Dictionary in _flies:
 			var per: float = f["per"]
 			var s: float = fmod(_t + float(f["off"]), per) / per
@@ -480,8 +514,8 @@ class Fireflies extends Control:
 				continue
 			var ph: float = f["ph"]
 			var p: Vector2 = f["pos"] + Vector2(sin(_t * float(f["sx"]) * TAU + ph) * float(f["ax"]), sin(_t * float(f["sy"]) * TAU + ph * 1.7) * float(f["ay"]))
-			p = (p / CELL).floor() * CELL
-			draw_texture_rect(_glow, Rect2(p - Vector2(7, 7) * CELL, gs), false, Color(1, 1, 1, b * 0.9))
+			p = (p / cell).floor() * cell
+			draw_texture_rect(_glow, Rect2(p - Vector2(7, 7) * cell, gs), false, Color(1, 1, 1, b * 0.9))
 
 
 class FireContactShadow extends Control:

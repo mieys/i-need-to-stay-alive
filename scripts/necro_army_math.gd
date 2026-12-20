@@ -2,11 +2,11 @@ extends RefCounted
 
 
 const STATS := {
-	"warrior": {"hp_base": 100.0, "hp_ap": 10.0, "shield_ap": 3.0, "dmg_ap": 0.65, "interval": 0.75, "speed": 0.90, "hit_cap": 0.09},
-	"archer": {"hp_base": 50.0, "hp_ap": 5.0, "shield_ap": 2.0, "dmg_ap": 0.50, "interval": 1.2, "speed": 0.95, "hit_cap": 0.15},
-	"soldier": {"hp_base": 80.0, "hp_ap": 8.0, "shield_ap": 0.0, "dmg_ap": 0.50, "interval": 0.9, "speed": 1.0, "hit_cap": 0.10},
-	"commander": {"hp_base": 80.0, "hp_ap": 10.0, "shield_ap": 4.0, "dmg_ap": 0.60, "interval": 0.9, "speed": 1.0, "hit_cap": 0.15},
-	"army_mage": {"hp_base": 30.0, "hp_ap": 3.0, "shield_ap": 0.0, "dmg_ap": 0.35, "interval": 1.4, "speed": 0.95, "hit_cap": 0.25},
+	"warrior": {"hp_base": 80.0, "hp_ap": 8.0, "shield_ap": 2.4, "dmg_ap": 0.52, "interval": 0.75, "speed": 0.90, "hit_cap": 0.11},
+	"archer": {"hp_base": 40.0, "hp_ap": 4.0, "shield_ap": 1.6, "dmg_ap": 0.40, "interval": 1.2, "speed": 0.95, "hit_cap": 0.18},
+	"soldier": {"hp_base": 64.0, "hp_ap": 6.4, "shield_ap": 0.0, "dmg_ap": 0.40, "interval": 0.9, "speed": 1.0, "hit_cap": 0.12},
+	"commander": {"hp_base": 64.0, "hp_ap": 8.0, "shield_ap": 3.2, "dmg_ap": 0.48, "interval": 0.9, "speed": 1.0, "hit_cap": 0.18},
+	"army_mage": {"hp_base": 24.0, "hp_ap": 2.4, "shield_ap": 0.0, "dmg_ap": 0.28, "interval": 1.4, "speed": 0.95, "hit_cap": 0.30},
 }
 
 const AS_SHARE := 0.5
@@ -17,8 +17,7 @@ const SHIELD_REGEN_RATE := 0.10
 
 const ORDER_COOLDOWN := 10.0
 const SQUAD_SUMMON_COOLDOWN := 2.0
-const REFILL_INTERVAL := 3.0
-const CHARGE_AP := 2.00
+const CHARGE_AP := 1.60
 const CHARGE_DIST := 200.0
 const CHARGE_SPEED := 540.0
 const CHARGE_RADIUS := 30.0
@@ -26,6 +25,11 @@ const BARRAGE_SHOTS := 3
 const BARRAGE_GAP := 0.13
 const BARRAGE_PIERCE := 2
 const BARRAGE_FAN_DEG := 7.0
+
+## Boss vuruşu hit_cap'e takılmaz: boss'un hasarı bu çarpanla uygulanır (kalkan önce emer, blok geçerli).
+const BOSS_HIT_MULT := 1.5
+## Boss, gövde yarıçapı + bu pay içindeki TÜM iskeletleri süpürür.
+const BOSS_SWING_REACH := 30.0
 
 const WARRIOR_SOUL_COST := 10
 const WARRIOR_MAX := 3
@@ -38,7 +42,7 @@ const EVO_WARRIOR_COST := 7
 const EVO_WARRIOR_HP_MULT := 1.30
 const EVO_CHARGE_HEAL := 0.25
 const EVO_RIPOSTE_BLOCK_CHANCE := 0.40
-const EVO_RIPOSTE_AP := 1.00
+const EVO_RIPOSTE_AP := 0.80
 const EVO_RIPOSTE_COOLDOWN := 1.0
 
 const ARCHER_SOUL_COST := 6
@@ -46,8 +50,9 @@ const ARCHER_MAX := 3
 const ARCHER_RANGE := 280.0
 const ARCHER_APPROACH_RATIO := 0.85
 const ARROW_SPEED := 520.0
-const GHOST_ARCHER_MIN_EVOS := 2
-const GHOST_ARCHER_PIERCE := 1
+const ARCHER_PIERCE_MIN_EVOS := 2
+const ARCHER_EVO_PIERCE := 1
+const CAPTAIN_RANK_MIN_EVOS := 3
 const EVO_ARCHER_MAX := 5
 const EVO_ARCHER_COST := 4
 const EVO_ARCHER_AS_PERCENT := 30.0
@@ -71,7 +76,7 @@ const ARMY_MAGE_REBORN_COOLDOWN := 8.0
 const ARMY_MAGE_REBORN_RADIUS := 320.0
 const KNIGHT_COMBO := 3
 const KNIGHT_SUPER_RADIUS := 60.0
-const KNIGHT_SUPER_AP := 0.80
+const KNIGHT_SUPER_AP := 0.64
 const KNIGHT_SUPER_STUN := 1.0
 const EVO_COMMANDER_DMG_MULT := 1.25
 const EVO_COMMANDER_SOUL_PER_SURVIVOR := 1
@@ -106,18 +111,20 @@ static func capped_hit(kind: String, hp_max: float, amount: float) -> float:
 	return minf(amount, hp_max * float(STATS[kind]["hit_cap"]))
 
 
-static func warrior_unit(evo_count: int, has_final: bool) -> String:
-	if has_final or evo_count >= 3:
+static func warrior_unit(has_final: bool) -> String:
+	return "armored" if has_final else "common"
+
+
+static func warrior_rank(evo_count: int, has_final: bool) -> String:
+	if has_final or evo_count >= CAPTAIN_RANK_MIN_EVOS:
 		return "captain"
 	if evo_count >= 1:
 		return "armored"
 	return "common"
 
 
-static func archer_unit(evo_count: int, has_final: bool) -> String:
-	if has_final or evo_count >= GHOST_ARCHER_MIN_EVOS:
-		return "ghost_archer"
-	return "archer"
+static func archer_pierce(evo_count: int, has_final: bool) -> int:
+	return ARCHER_EVO_PIERCE if has_final or evo_count >= ARCHER_PIERCE_MIN_EVOS else 0
 
 
 static func warrior_block_chance(unit: String) -> float:
@@ -167,10 +174,6 @@ static func squad_slot(i: int, count: int, dir: Vector2) -> Vector2:
 	var in_row: int = mini(count - row * SQUAD_ROW, SQUAD_ROW)
 	var a: float = (float(i % SQUAD_ROW) - float(in_row - 1) * 0.5) * deg_to_rad(SQUAD_STEP_DEG)
 	return dir.rotated(a) * (SQUAD_ROW_RADIUS + SQUAD_ROW_GAP * float(row))
-
-
-static func refill_slot(seed_value: int, dir: Vector2) -> Vector2:
-	return (-dir).rotated(deg_to_rad(float(seed_value % 5 - 2) * 34.0)) * 48.0
 
 
 static func barrage_dir(dir: Vector2, shot: int) -> Vector2:

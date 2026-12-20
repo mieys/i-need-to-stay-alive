@@ -5,6 +5,7 @@ extends Node
 ## kaydırılmış), hareket engeli GameManager.is_position_blocked_by_walls, yol bulma/yaratık ızgarası enemy_pathing.gd, C++ EnemyWorld (fog_blocked: görüş SADECE
 ## orman duvarıyla kesilir). Gerçek harita + gerçek Player/yaratık.
 
+const VisionOccludersScript := preload("res://scripts/vision_occluders.gd")
 const PlayerScene: PackedScene = preload("res://scenes/player.tscn")
 const EnemyScene: PackedScene = preload("res://scenes/creatures/enemy_agac1.tscn")
 const HaritaScene: PackedScene = preload("res://scenes/harita_baked.tscn")
@@ -18,6 +19,12 @@ const DT := 0.05
 
 var _harita: Node = null
 var _forest: TileMapLayer = null
+
+
+
+## Zemin eski ana harita (harita_baked.tscn): oyunda yok ama genel çarpışma / yol kuralları onun üstünde sınanıyor.
+func _ready() -> void:
+	GameManager.selected_map = "ana"
 
 
 func _load_map() -> void:
@@ -267,7 +274,7 @@ func test_creature_does_not_walk_into_water() -> void:
 
 
 ## GÖRÜŞ: su/bina/ağaç görüşü KESMEZ (kıyıdan suyun öte yanındaki yaratık görünür), orman duvarı keser (duvarın arkasındaki gizli).
-func test_water_does_not_cut_the_fog_but_forest_walls_still_do() -> void:
+func test_water_and_forest_walls_vs_fog() -> void:
 	_load_map()
 	var cells: Dictionary = TerrainCollisionScript.ensure(_forest)
 	## Yatay bir su şeridi: [sol ucu serbest][>= 4 su hücresi][sağ ucu serbest], hiç orman yok.
@@ -311,7 +318,10 @@ func test_water_does_not_cut_the_fog_but_forest_walls_still_do() -> void:
 	_step_bridge(1)
 	world.call("fog_reset")
 	world.call("fog_update", PackedVector2Array([wall["src"]]), 400.0, 1.4, 0.2, 0.05, 1, 2)
-	assert(not enemy.visible, "orman duvarının arkasındaki yaratık gizlenmeli")
+	if VisionOccludersScript.WALLS_BLOCK_VISION:
+		assert(not enemy.visible, "orman duvarının arkasındaki yaratık gizlenmeli")
+	else:
+		assert(enemy.visible, "madde 1291: orman duvarı da görüşü kesmez, arkasındaki yaratık görünür")
 	enemy.free()
 	_unload_map()
 

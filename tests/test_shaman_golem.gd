@@ -244,7 +244,7 @@ func _step(player: Node, seconds: float) -> void:
 
 func test_form_start_and_end_swap_clips_and_weapons() -> void:
 	var p: Node = _make_player()
-	p._skill_shaman_golem()
+	_become_golem(p)
 	assert(p._shaman_golem_active, "form açık")
 	assert(str(p.anim.animation).begins_with(GolemMath.IDLE), "golem bekleme klibi: %s" % str(p.anim.animation))
 	assert(p._vampir_weapons_absorbed(), "silahlar gövdeye çekilir")
@@ -253,8 +253,10 @@ func test_form_start_and_end_swap_clips_and_weapons() -> void:
 	p._play_action_anim("hurt_right")
 	assert(str(p.anim.animation) == GolemMath.WALK + "right", "formda insan hasar klibi oynamaz")
 	p._end_shaman_golem()
-	assert(not p._shaman_golem_active and not p._vampir_weapons_absorbed())
-	assert(not GolemMath.is_golem_anim(str(p.anim.animation)), "form bitince insan klibi: %s" % str(p.anim.animation))
+	assert(not p._shaman_golem_active and p._vampir_weapons_absorbed(), "kabuk dökülene kadar silahlar içeride")
+	_step(p, GolemMath.UNFORM_TIME + 0.04)
+	assert(not p._vampir_weapons_absorbed())
+	assert(str(p.anim.animation) == "idle_right", "form bitince insan klibi: %s" % str(p.anim.animation))
 	_cleanup()
 
 
@@ -262,7 +264,7 @@ func test_auto_slam_hits_only_nearby_enemies_for_120_percent() -> void:
 	var p: Node = _make_player()
 	var near: FakeEnemy = _make_enemy(Vector2(1040.0, 1000.0))
 	var far: FakeEnemy = _make_enemy(Vector2(1000.0 + GolemMath.AUTO_RADIUS + 60.0, 1000.0))
-	p._skill_shaman_golem()
+	_become_golem(p)
 	_step(p, 0.9)
 	assert(near.hits.size() >= 1, "yakındaki yaratık darbe yedi")
 	assert(near.hits.size() >= 1 and is_equal_approx(float(near.hits[0]), 100.0 * GolemMath.AUTO_DAMAGE_RATIO), "darbe AP x1.2: " + str(near.hits))
@@ -275,7 +277,7 @@ func test_auto_slam_hits_only_nearby_enemies_for_120_percent() -> void:
 func test_no_enemy_no_slam() -> void:
 	var p: Node = _make_player()
 	var far: FakeEnemy = _make_enemy(Vector2(1400.0, 1000.0))
-	p._skill_shaman_golem()
+	_become_golem(p)
 	_step(p, 1.5)
 	assert(far.hits.is_empty() and p._golem_pending_kind == "", "yakında yaratık yoksa darbe inmez")
 	_cleanup()
@@ -284,7 +286,7 @@ func test_no_enemy_no_slam() -> void:
 func test_q_quake_stuns_and_deals_250_percent_with_3s_cooldown() -> void:
 	var p: Node = _make_player()
 	var e: FakeEnemy = _make_enemy(Vector2(1000.0 + GolemMath.Q_RADIUS - 10.0, 1000.0))
-	p._skill_shaman_golem()
+	_become_golem(p)
 	p._shaman_golem_try_q()
 	assert(p._golem_q_cd > 2.9, "Q bekleme süresine girdi")
 	var ov: Dictionary = p.get_hud_skill_override("skill")
@@ -302,7 +304,7 @@ func test_q_quake_stuns_and_deals_250_percent_with_3s_cooldown() -> void:
 
 func test_e_jump_lands_forward_pulls_and_deals_150_percent() -> void:
 	var p: Node = _make_player()
-	p._skill_shaman_golem()
+	_become_golem(p)
 	var start: Vector2 = p.global_position
 	var end: Vector2 = p._golem_safe_jump_end(start, Vector2.RIGHT)
 	assert(end.distance_to(start + Vector2.RIGHT * GolemMath.E_DISTANCE) < 0.5, "haritasız ortamda tam mesafe: " + str(end))
@@ -330,7 +332,7 @@ func test_e_jump_lands_forward_pulls_and_deals_150_percent() -> void:
 
 func test_downed_ends_form_and_starts_r_cooldown() -> void:
 	var p: Node = _make_player()
-	p._skill_shaman_golem()
+	_become_golem(p)
 	p.skill3_state = "active"
 	p._skill3_cooldown = GolemMath.COOLDOWN
 	p._shaman_golem_on_go_down()
@@ -383,7 +385,7 @@ func test_form_takes_40_percent_less_damage() -> void:
 	p.health = 10000.0
 	var normal: float = _hit(p, 100.0)
 	assert(normal > 0.0, "formsuz hasar işlendi: %s" % str(normal))
-	p._skill_shaman_golem()
+	_become_golem(p)
 	var golem: float = _hit(p, 100.0)
 	assert(is_equal_approx(golem, normal * GolemMath.DAMAGE_TAKEN_MULT), "formda %%40 az hasar: %s vs %s" % [str(golem), str(normal)])
 	assert(is_equal_approx(GolemMath.DAMAGE_TAKEN_MULT, 0.6))
@@ -394,6 +396,7 @@ func test_form_takes_40_percent_less_damage() -> void:
 			has_badge = true
 	assert(has_badge, "buff satırında golem rozeti")
 	p._end_shaman_golem()
+	_step(p, GolemMath.UNFORM_TIME + 0.04)
 	assert(is_equal_approx(_hit(p, 100.0), normal), "form bitince azaltma kalkar")
 	_cleanup()
 
@@ -402,11 +405,209 @@ func test_form_skills_cost_no_shield() -> void:
 	var p: Node = _make_player()
 	p.item_shield_max = 1000.0
 	p.item_shield_hp = 1000.0
-	p._skill_shaman_golem()
+	_become_golem(p)
 	p._shaman_golem_try_q()
 	_step(p, 0.4)
 	p._shaman_golem_try_e()
 	p._shaman_golem_stop_jump()
 	assert(p._golem_q_cd > 0.0 and p._golem_e_cd > 0.0, "ikisi de kullanıldı")
 	assert(is_equal_approx(p.item_shield_hp, 1000.0), "formdaki Q/E kalkan harcamaz: %s" % str(p.item_shield_hp))
+	_cleanup()
+
+
+## R'ye basar ve kayaların kapladığı dönüşümü (FORM_TIME) bitirir: golem formu ondan sonra başlar (madde 1341).
+func _become_golem(p: Node) -> void:
+	p._skill_shaman_golem()
+	while p._golem_forming_left > 0.0:
+		p._process_shaman_golem(0.02)
+
+
+const FormData := preload("res://scripts/shaman_donusum_data.gd")
+
+
+func test_form_clip_and_layers_share_the_same_timing() -> void:
+	var frames: SpriteFrames = load(FRAMES_PATH)
+	for d: String in GolemMath.DIRS:
+		var clip: String = GolemMath.FORM + d
+		assert(frames.has_animation(clip) and not frames.get_animation_loop(clip), clip)
+		assert(frames.get_frame_count(clip) == GolemMath.FORM_FRAMES, "%s kare sayısı" % clip)
+		assert(is_equal_approx(frames.get_animation_speed(clip), GolemMath.FORM_FPS), "%s hızı" % clip)
+	assert(FormData.FORM_FRAMES == GolemMath.FORM_FRAMES and is_equal_approx(FormData.FPS, GolemMath.FORM_FPS))
+	assert(FormData.RECTS.size() == 3 * 4 * FormData.FRAMES * FormData.STRIDE, "3 katman x 4 yön x kare")
+	for d: String in GolemMath.DIRS:
+		assert(frames.get_frame_count(GolemMath.UNFORM + d) == GolemMath.UNFORM_FRAMES and not frames.get_animation_loop(GolemMath.UNFORM + d))
+	assert(FormData.UNFORM_FRAMES == GolemMath.UNFORM_FRAMES and FormData.EXIT_RECTS.size() == 3 * 4 * FormData.EXIT_FRAMES * FormData.STRIDE)
+	var atlas: Texture2D = load("res://assets/fx/shaman_golem/donusum_atlas.png")
+	assert(atlas != null)
+	for i in range(0, FormData.RECTS.size(), FormData.STRIDE):
+		assert(FormData.RECTS[i] + FormData.RECTS[i + 2] <= atlas.get_width() and FormData.RECTS[i + 1] + FormData.RECTS[i + 3] <= atlas.get_height())
+	assert(not GolemMath.is_golem_anim(GolemMath.FORM + "down"), "dönüşürken gövde insan ölçeğinde")
+
+
+func test_transform_roots_blocks_skills_then_starts_golem() -> void:
+	var p: Node = _make_player()
+	var near: FakeEnemy = _make_enemy(Vector2(1040.0, 1000.0))
+	var base: Vector2 = p.anim.scale
+	p.skill3_state = "active"
+	p.skill3_timer = GolemMath.DURATION
+	p._skill_shaman_golem()
+	assert(is_equal_approx(p.skill3_timer, GolemMath.DURATION + GolemMath.FORM_TIME), "golem yine tam 20 sn sürer")
+	assert(str(p.anim.animation) == GolemMath.FORM + "right", str(p.anim.animation))
+	var fx: Node2D = p.get_node_or_null("ShamanDonusum")
+	assert(fx != null, "kaya efekti oyuncunun üstünde")
+	assert(fx.get_index() > p.anim.get_index(), "ön taşlar gövdenin önünde")
+	p._update_animation(true)
+	p._play_action_anim("hurt_right")
+	assert(str(p.anim.animation) == GolemMath.FORM + "right", "dönüşüm bölünmez")
+	p._shaman_golem_try_q()
+	p._shaman_golem_try_e()
+	assert(p._golem_q_cd == 0.0 and p._golem_e_cd == 0.0, "dönüşürken form yetenekleri harcanmaz")
+	_step(p, GolemMath.FORM_TIME - 0.1)
+	assert(near.hits.is_empty() and p.anim.scale.is_equal_approx(base), "dönüşüm bitmeden darbe / büyüme yok")
+	_step(p, 0.14)
+	assert(p._golem_forming_left <= 0.0 and str(p.anim.animation) == GolemMath.IDLE + "right", str(p.anim.animation))
+	assert(p.anim.scale.x > base.x * 1.3, "golem ölçeği")
+	fx._process(0.016)
+	assert(fx.is_released() and fx.get_parent() == p.get_parent(), "dökülen taşlar dünyada kalır")
+	_spawned.append(fx)
+	_step(p, 0.5)
+	assert(not near.hits.is_empty(), "ilk darbe dönüşümden sonra")
+	_cleanup()
+
+
+func _count_fx(parent: Node) -> int:
+	var n: int = 0
+	for c: Node in parent.get_children():
+		if c.get_script() == FormFx and c.get("_exit") and not c.is_queued_for_deletion():
+			n += 1
+	return n
+
+
+const FormFx := preload("res://scripts/fx_shaman_donusum.gd")
+
+
+## Form bitince aynı taşlar: golem çöker, kabuk dökülür, Shaman çıkar; o sırada yürüyemez, yetenek atamaz (madde 1352).
+func test_golem_turns_back_with_the_same_rocks() -> void:
+	var p: Node = _make_player()
+	var base: Vector2 = p.anim.scale
+	_become_golem(p)
+	p._end_shaman_golem()
+	assert(str(p.anim.animation) == GolemMath.UNFORM + "right" and p.anim.scale.is_equal_approx(base), str(p.anim.animation))
+	var fx: Node2D = null
+	for c: Node in p.get_children():
+		if c.get_script() == FormFx and c.get("_exit"):
+			fx = c
+	assert(fx != null and not fx.is_released(), "taşlar oyuncunun üstünde başlar")
+	assert(p._skill_keys_blocked() and p.is_golem_transforming(), "geri dönerken yetenek kapalı")
+	p._update_animation(true)
+	p._play_action_anim("hurt_right")
+	assert(str(p.anim.animation) == GolemMath.UNFORM + "right", "geri dönüş bölünmez")
+	_step(p, GolemMath.UNFORM_TIME + 0.04)
+	assert(not p.is_golem_transforming() and not p._skill_keys_blocked() and str(p.anim.animation) == "idle_right")
+	for i in range(26):
+		fx._process(0.0334)
+	assert(fx.is_released() and fx.get_parent() == p.get_parent(), "dökülen taşlar dünyada kalır")
+	for i in range(30):
+		fx._process(0.0334)
+	assert(fx.is_queued_for_deletion(), "taşlar gömülünce silinir")
+	_cleanup()
+
+
+func test_untouchable_while_changing_both_ways() -> void:
+	var p: Node = _make_player()
+	p.item_shield_max = 0.0
+	p.item_shield_hp = 0.0
+	p.max_health = 10000.0
+	p.health = 10000.0
+	p._skill_shaman_golem()
+	assert(_hit(p, 500.0) == 0.0, "goleme dönüşürken hasar almaz")
+	p.apply_stun(1.0)
+	p.apply_knockback_force(Vector2.RIGHT, 200.0)
+	assert(not p.is_stunned and p._knockback_velocity == Vector2.ZERO, "sersemlemez, savrulmaz")
+	_step(p, GolemMath.FORM_TIME + 0.04)
+	assert(_hit(p, 100.0) > 0.0, "golemken hasar alır")
+	p._end_shaman_golem()
+	assert(_hit(p, 500.0) == 0.0, "geri dönerken hasar almaz")
+	p.apply_stun(1.0)
+	assert(not p.is_stunned)
+	_step(p, GolemMath.UNFORM_TIME + 0.04)
+	assert(_hit(p, 100.0) > 0.0, "insan olunca yine hasar alır")
+	_cleanup()
+
+
+func test_downed_golem_bursts_into_rocks() -> void:
+	var p: Node = _make_player()
+	_become_golem(p)
+	var world: Node = p.get_parent()
+	var before: int = _count_fx(world)
+	p.is_downed = true
+	p._end_shaman_golem()
+	assert(not p.is_golem_transforming(), "yere düşen Shaman kilitli kalmaz")
+	assert(_count_fx(world) == before + 1, "kabuk anında dağılır")
+	for c: Node in world.get_children():
+		if c.get_script() == FormFx:
+			_spawned.append(c)
+	_cleanup()
+
+
+func test_remote_puppet_turns_back_with_rocks() -> void:
+	if get_tree().current_scene == null:
+		get_tree().current_scene = self
+	var rp: Node = RemotePlayerScene.instantiate()
+	add_child(rp)
+	_spawned.append(rp)
+	rp.setup(96, GolemMath.CHAR_ID, "Shaman")
+	var base: Vector2 = rp.anim.scale
+	rp.update_position_and_anim_from_net(Vector2(500, 500), GolemMath.IDLE + "left")
+	rp.update_position_and_anim_from_net(Vector2(500, 500), GolemMath.UNFORM + "left")
+	assert(_count_fx(rp) == 1 and rp.anim.scale.is_equal_approx(base) and rp.is_in_form(), "kuklada aynı geri dönüş")
+	rp.update_position_and_anim_from_net(Vector2(500, 500), "idle_left")
+	assert(_count_fx(rp) == 1 and _count_fx(self) == 0 and not rp.is_in_form(), "insan klibi ikinci efekt açmaz")
+	rp.update_position_and_anim_from_net(Vector2(500, 500), GolemMath.IDLE + "left")
+	rp.update_position_and_anim_from_net(Vector2(500, 500), "idle_left")
+	assert(_count_fx(self) == 1, "golem doğrudan düşerse kabuk dağılır")
+	for c: Node in get_children():
+		if c.get_script() == FormFx:
+			_spawned.append(c)
+	_cleanup()
+
+
+func test_downed_while_transforming_cancels_the_rocks() -> void:
+	var p: Node = _make_player()
+	var base: Vector2 = p.anim.scale
+	p._skill_shaman_golem()
+	var fx: Node2D = p.get_node("ShamanDonusum")
+	_step(p, 0.4)
+	p._end_shaman_golem()
+	assert(p._golem_forming_left == 0.0 and str(p.anim.animation) == "idle_right", str(p.anim.animation))
+	assert(p.anim.scale.is_equal_approx(base))
+	fx._process(0.016)
+	assert(fx.is_queued_for_deletion(), "yarım kalan kayalar silinir")
+	_cleanup()
+
+
+func test_remote_puppet_plays_the_transform_from_the_clip_name() -> void:
+	if get_tree().current_scene == null:
+		get_tree().current_scene = self
+	var rp: Node = RemotePlayerScene.instantiate()
+	add_child(rp)
+	_spawned.append(rp)
+	rp.setup(97, GolemMath.CHAR_ID, "Shaman")
+	var base: Vector2 = rp.anim.scale
+	rp.update_position_and_anim_from_net(Vector2(500, 500), GolemMath.FORM + "up")
+	var fx: Node2D = rp.get_node_or_null("ShamanDonusum")
+	assert(fx != null and rp.anim.scale.is_equal_approx(base), "kuklada aynı kaya efekti, insan ölçeği")
+	rp.update_position_and_anim_from_net(Vector2(500, 500), GolemMath.FORM + "up")
+	var count: int = 0
+	for c: Node in rp.get_children():
+		if c.get_script() == fx.get_script():
+			count += 1
+	assert(count == 1, "aynı klip ikinci efekti açmaz")
+	for i in range(120):
+		fx._process(0.016)
+	assert(not fx.is_released() and fx.get_frame_index() == GolemMath.FORM_FRAMES - 1, "golem klibi gelene kadar son kare bekler")
+	rp.update_position_and_anim_from_net(Vector2(500, 500), GolemMath.IDLE + "up")
+	fx._process(0.016)
+	assert(fx.is_released() and rp._shaman_golem_form)
+	_spawned.append(fx)
 	_cleanup()

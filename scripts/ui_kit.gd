@@ -5,6 +5,10 @@ extends RefCounted
 const KIT := "res://assets/ui/kit/"
 const DOCK_TRAY_GROW := 6.0
 const HudTrayKit := preload("res://scripts/hud_tray_kit.gd")
+const HudTheme := preload("res://scripts/hud_theme.gd")
+const ThinFrames := preload("res://scripts/thin_frames.gd")
+const THIN_KINDS: Array[String] = ["window", "window_tight", "window_small", "inset", "inset_tight", "card", "card_selected", "card_sold",
+	"plaque", "hud_inset_tight", "status_badge"]
 const PLAQUE_INSET := [6.0, 6.0, 3.0, 3.0]
 const GAME := MenuKit.GAME_DIR
 
@@ -121,7 +125,8 @@ static func panel_style(kind: String = "window") -> StyleBox:
 		"plaque":
 			sb = MenuKit._tex_style("plaque.png", [6, 5, 6, 5], [22, 6, 22, 6], false, GAME)
 		"hud_plaque":
-			sb = HudTrayKit.grain(MenuKit._tex_style("hud_plaque_clean.png", [6, 5, 6, 5], [22, 6, 22, 6], false, GAME), PLAQUE_INSET)
+			var hp: StyleBoxTexture = MenuKit._tex_style("hud_plaque_clean.png", [6, 5, 6, 5], [22, 6, 22, 6], false, GAME)
+			sb = ThinFrames.tray(hp) if HudTheme.THIN_FRAMES else HudTrayKit.grain(hp, PLAQUE_INSET)
 		"hud_inset_tight":
 			sb = MenuKit._tex_style("hud_inset.png", [4, 4, 4, 4], [6, 4, 6, 4], true, GAME)
 		"banner":
@@ -144,7 +149,7 @@ static func panel_style(kind: String = "window") -> StyleBox:
 				ds.expand_margin_right = DOCK_TRAY_GROW
 			else:
 				ds.expand_margin_left = DOCK_TRAY_GROW
-			sb = HudTrayKit.grain(ds, HudTrayKit.TRAY_INSET)
+			sb = ThinFrames.tray(ds) if HudTheme.THIN_FRAMES else HudTrayKit.grain(ds, HudTrayKit.TRAY_INSET)
 		"ability_bar":
 			var a := StyleBoxTexture.new()
 			a.texture = tex("hud_dock_tray.png")
@@ -160,7 +165,7 @@ static func panel_style(kind: String = "window") -> StyleBox:
 			a.content_margin_right = 10.0
 			a.content_margin_top = 6.0
 			a.content_margin_bottom = 6.0
-			sb = HudTrayKit.grain(a, HudTrayKit.TRAY_INSET)
+			sb = ThinFrames.tray(a) if HudTheme.THIN_FRAMES else HudTrayKit.grain(a, HudTrayKit.TRAY_INSET)
 		"hud_flat":
 			sb = _flat(HUD_FLAT_BG, HUD_FLAT_BORDER, 8.0, 6.0)
 		"hud_flat_btn":
@@ -171,6 +176,8 @@ static func panel_style(kind: String = "window") -> StyleBox:
 			sb = _flat(Color(0.18, 0.11, 0.06, 0.95), HUD_FLAT_BORDER, 8.0, 2.0)
 		_:
 			sb = StyleBoxEmpty.new()
+	if HudTheme.THIN_FRAMES and sb is StyleBoxTexture and kind in THIN_KINDS:
+		sb = ThinFrames.from_texture(sb)
 	_style_cache[key] = sb
 	return sb
 

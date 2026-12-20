@@ -151,7 +151,7 @@ func test_every_evolution_fits_on_screen() -> void:
 	_close(pair)
 
 
-## Seçim: hale/ölçek yok, seçilen kart altın kenarda, diğerleri söner, "evo:<id>" yayılır.
+## Seçim: bekleme yok, "evo:<id>" aynı karede (ertelenmiş çağrıyla) yayılır, hale eklenmez.
 func test_pick_keeps_pixel_card_and_emits_choice() -> void:
 	var pair: Array = await _open(OWNED)
 	var screen: Node = pair[0]
@@ -161,14 +161,11 @@ func test_pick_keeps_pixel_card_and_emits_choice() -> void:
 	var cards: Array = screen.cards
 	(cards[1] as Button).pressed.emit()
 	assert((cards[1] as Button).get_theme_stylebox("normal").get("border_color") != HT.ACCENT, "seçilen kartta altın kenar yok (madde 461)")
-	await get_tree().create_timer(0.8).timeout
-	assert(got.size() == 1 and str(got[0][0]) == "evo:matthew_e3", "seçim evo:<id> olarak yayılır: %s" % str(got))
+	await get_tree().process_frame
+	assert(got.size() == 1 and str(got[0][0]) == "evo:matthew_e3", "seçim beklemeden evo:<id> olarak yayılır: %s" % str(got))
 	for i in cards.size():
 		var c: Control = cards[i]
-		var want_scale: Vector2 = Vector2.ONE * 1.05 if i == 1 else Vector2.ONE
-		assert(c.scale.is_equal_approx(want_scale), "seçilen kart büyük kalır, diğerleri ölçeklenmez: %d %s" % [i, c.scale])
 		assert(c.find_child("PickGlow", true, false) == null and c.find_child("HoverGlow", true, false) == null, "hale yok")
-	assert((cards[0] as Control).modulate.a < 0.6, "seçilmeyen kart söner")
 	_close(pair)
 
 

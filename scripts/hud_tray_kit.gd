@@ -3,6 +3,7 @@ extends RefCounted
 
 const HudTheme := preload("res://scripts/hud_theme.gd")
 const GrainBox := preload("res://scripts/grain_box.gd")
+const ThinFrames := preload("res://scripts/thin_frames.gd")
 const TRAY_TEX: Texture2D = preload("res://assets/ui/kit/hud_dock_tray_side.png")
 const WELL_TEX: Texture2D = preload("res://assets/ui/kit/hud_console_well.png")
 const PLATE_TEX: Texture2D = preload("res://assets/ui/kit/hud_console_plate.png")
@@ -35,6 +36,8 @@ static func _tex_sb(tex: Texture2D, margins: Array, pads: Array) -> StyleBoxText
 
 
 static func tray(pad_x: float, pad_y: float) -> StyleBox:
+	if HudTheme.THIN_FRAMES:
+		return ThinFrames.tray(_tex_sb(TRAY_TEX, [18, 18, 18, 18], [pad_x, pad_y, pad_x, pad_y]))
 	return grain(_tex_sb(TRAY_TEX, [18, 18, 18, 18], [pad_x, pad_y, pad_x, pad_y]), TRAY_INSET)
 
 
@@ -71,7 +74,7 @@ static func style_tray_button(b: Button, pad_x: float = 18.0, pad_y: float = 6.0
 	for st: Array in states:
 		var sb: StyleBoxTexture = _tex_sb(TRAY_TEX, [18, 18, 18, 18], [pad_x, pad_y, pad_x, pad_y])
 		sb.modulate_color = st[1]
-		b.add_theme_stylebox_override(st[0], grain(sb, TRAY_INSET))
+		b.add_theme_stylebox_override(st[0], ThinFrames.tray(sb) if HudTheme.THIN_FRAMES else grain(sb, TRAY_INSET))
 	b.add_theme_stylebox_override("focus", StyleBoxEmpty.new())
 	for c: String in ["font_color", "font_hover_color", "font_focus_color"]:
 		b.add_theme_color_override(c, HudTheme.TEXT)

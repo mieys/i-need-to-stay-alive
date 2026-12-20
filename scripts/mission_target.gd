@@ -20,6 +20,7 @@ var mission_id: int = 0
 var target_index: int = 0
 var is_dead: bool = false
 var is_boss: bool = false
+var percent_hit_capped: bool = true
 var health: float = 100.0
 var max_health: float = 100.0
 var shield: float = 0.0
@@ -133,7 +134,7 @@ func _physics_process(delta: float) -> void:
 
 
 func _sync_state(delta: float) -> void:
-	if not NetworkManager.is_multiplayer_active:
+	if not NetworkManager.net_active(self):
 		return
 	_state_acc += delta
 	_heartbeat_acc += delta
@@ -149,11 +150,11 @@ func _sync_state(delta: float) -> void:
 
 func take_damage(amount: float, is_crit: bool = false, _shield_pen_percent: float = 0.0, is_area: bool = false) -> void:
 	var bl_src: String = BalanceLogScript.take_src()
-	if is_dead or amount <= 0.0:
+	if is_dead or amount <= 0.0 or not is_inside_tree():
 		return
 	_credit_local_dealer(amount, is_crit, is_area, bl_src)
 	if not _is_host_simulated:
-		if NetworkManager.is_multiplayer_active:
+		if NetworkManager.net_active(self):
 			NetworkManager.request_world_event_target_damage.rpc_id(NetworkManager._host_peer_id(), mission_id, target_index, amount)
 		return
 	_apply_hit(amount)
@@ -188,7 +189,7 @@ func _die() -> void:
 	if is_dead:
 		return
 	is_dead = true
-	if _is_host_simulated and NetworkManager.is_multiplayer_active:
+	if _is_host_simulated and NetworkManager.net_active(self):
 		NetworkManager.broadcast_world_event_target_dead.rpc(mission_id, target_index, false)
 	died.emit(self)
 	_on_death_fx()
@@ -198,7 +199,7 @@ func _die() -> void:
 func vanish() -> void:
 	if is_dead:
 		return
-	if _is_host_simulated and NetworkManager.is_multiplayer_active:
+	if _is_host_simulated and NetworkManager.net_active(self):
 		NetworkManager.broadcast_world_event_target_dead.rpc(mission_id, target_index, true)
 	is_dead = true
 	_on_vanish_fx()
@@ -398,7 +399,7 @@ func apply_poison(dps_per_stack: float, _max_stacks: float, duration: float) -> 
 	apply_element("poison", {"dps": dps_per_stack, "dur": duration, "stacks": 1})
 
 
-func apply_bee_poison(tick_damage_per_stack: float) -> void:
+func apply_bee_poison(tick_damage_per_stack: float, _plague: bool = false) -> void:  ## enemy.gd ile aynı imza (Oakley arı muhafızı 2 argümanla çağırır, madde 1305)
 	apply_element("poison", {"dps": tick_damage_per_stack, "dur": 5.0, "stacks": 1})
 
 
@@ -482,6 +483,8 @@ func get_mark_damage_mult() -> float:
 
 
 func try_shaman_weapon_burn() -> bool:
+	if not is_inside_tree():
+		return false
 	var dealer: Node = get_tree().get_first_node_in_group("player")
 	if not (dealer and "damage_bonus" in dealer and dealer is Node2D):
 		return false

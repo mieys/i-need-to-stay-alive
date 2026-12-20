@@ -27,7 +27,7 @@ static func load_valid() -> Dictionary:
 	if not WC.is_valid(w) or not MP.is_unlocked(MP.WEAPON, w):
 		w = WC.DEFAULT_KEY
 	var p: String = str(c.get_value("last", "pet", "")) if ok else GameManager.selected_pet
-	if not PC.is_valid(p) or not MP.is_unlocked(MP.PET, p):
+	if not PC.is_playable(p) or not MP.is_unlocked(MP.PET, p):
 		p = PC.DEFAULT_KEY
 	var s: String = str(c.get_value("last", "spirit", "")) if ok else GameManager.selected_spiritual
 	if not SS.is_valid(s) or not MP.is_unlocked(MP.SPIRIT, s):

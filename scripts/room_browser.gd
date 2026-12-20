@@ -31,6 +31,7 @@ var _name_input: LineEdit = null
 var _list: VBoxContainer = null
 var _ip_input: LineEdit = null
 var _refresh_btn: Button = null
+const HitchLogScript := preload("res://scripts/hitch_log.gd")
 var _create_btn: Button = null
 
 var _online_rooms: Array = []
@@ -46,6 +47,9 @@ var _busy_since_msec: int = 0
 const BUSY_MIN_MS := 1500
 const JOIN_OVERLAY_TIMEOUT_MS := 25000
 const EPIC_WAIT_STATUS := "Epic'e bağlanılıyor..."
+const RUNNER_PX := 4.0
+const RUNNER_BASE_SCALE := 2.2368375
+const HOST_LISTING_STATUS := "İnternet odası ilan ediliyor..."
 var _join_overlay: Control = null
 var _join_overlay_label: Label = null
 var _join_overlay_status: Label = null
@@ -170,6 +174,7 @@ func _d_mode_box() -> PanelContainer:
 	var head := DK.h(10)
 	var title := DK.lbl("ÇOK OYUNCULU", DK.FS_TITLE, DK.C_ACCENT)
 	title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	WoodFont.apply_label(title, "gold", WoodFont.fit_size(tr("ÇOK OYUNCULU"), 300.0))
 	head.add_child(title)
 	var back := DK.btn("ANA MENÜ", "ghost", DK.FS_LABEL, 44, 0)
 	back.size_flags_vertical = Control.SIZE_SHRINK_CENTER
@@ -824,7 +829,7 @@ func _on_status(text: String) -> void:
 	if _status_label != null:
 		_status_label.text = text
 	if _join_overlay != null and _join_overlay.visible:
-		if not NetworkManager.is_multiplayer_active and text != EPIC_WAIT_STATUS:
+		if not NetworkManager.is_multiplayer_active and text != EPIC_WAIT_STATUS and text != HOST_LISTING_STATUS:
 			_hide_join_overlay()
 		else:
 			_join_overlay_status.text = text
@@ -849,9 +854,7 @@ func _show_join_overlay(text: String, online: bool) -> void:
 		center.add_child(box)
 		var v := DK.v(18)
 		box.add_child(v)
-		var spin := RingSpinner.new()
-		spin.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
-		v.add_child(spin)
+		v.add_child(_make_runner())
 		_join_overlay_label = DK.lbl("", DK.FS_BODY, DK.C_TEXT, HORIZONTAL_ALIGNMENT_CENTER)
 		_join_overlay_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		v.add_child(_join_overlay_label)
@@ -866,6 +869,37 @@ func _show_join_overlay(text: String, online: bool) -> void:
 	_join_since_msec = Time.get_ticks_msec()
 	_join_overlay.visible = true
 	_join_overlay.move_to_front()
+
+
+func _make_runner() -> Control:
+	var holder := Control.new()
+	holder.custom_minimum_size = Vector2(0, 150)
+	holder.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var def: Dictionary = Characters.get_def(NetworkManager.local_char_id)
+	var path: String = str(def.get("frames", ""))
+	if path == "" or not ResourceLoader.exists(path):
+		return _fallback_spinner()
+	var frames: SpriteFrames = load(path) as SpriteFrames
+	if frames == null:
+		return _fallback_spinner()
+	var anim: String = "walk_right" if frames.has_animation("walk_right") else ("run_right" if frames.has_animation("run_right") else "")
+	if anim == "":
+		return _fallback_spinner()
+	var s := AnimatedSprite2D.new()
+	s.sprite_frames = frames
+	s.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	var ratio: float = (def.get("scale", Vector2.ONE * RUNNER_BASE_SCALE) as Vector2).x / RUNNER_BASE_SCALE
+	s.scale = Vector2.ONE * maxf(1.0, roundf(RUNNER_PX * ratio))
+	holder.add_child(s)
+	holder.resized.connect(func() -> void: s.position = (holder.size * 0.5).round())
+	s.play(anim)
+	return holder
+
+
+func _fallback_spinner() -> Control:
+	var spin := RingSpinner.new()
+	spin.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	return spin
 
 
 func _hide_join_overlay() -> void:
@@ -932,6 +966,7 @@ func _on_room_entered() -> void:
 
 
 func _go_to_room() -> void:
+	HitchLogScript.mark("oda_sahnesine_geciliyor")
 	if not is_inside_tree():
 		return
 	var scene: String = "res://scenes/lobby_menu.tscn" if NetworkManager.lobby_phase == NetworkManager.PHASE_SELECT else "res://scenes/room_lobby.tscn"
@@ -1053,6 +1088,7 @@ func _open_dialog() -> void:
 
 
 func _on_create_pressed() -> void:
+	HitchLogScript.mark("oda_kur_basildi")
 	var rname: String = _room_name_input.text.strip_edges()
 	if rname.is_empty():
 		_dialog_error.text = "Oda adı gir."
@@ -1064,9 +1100,11 @@ func _on_create_pressed() -> void:
 	if _dialog:
 		_dialog.visible = false
 	_set_busy(true)
+	_show_join_overlay(Loc.t("İnternet odası kuruluyor..."), _use_online)
 	if _use_online:
 		_status_label.text = "İnternet odası kuruluyor..."
 		NetworkManager.host_online(_player_name(), NetworkManager.local_char_id)
 	else:
 		if not NetworkManager.host_lan(LAN_PORT, _player_name(), NetworkManager.local_char_id):
 			_set_busy(false)
+			_hide_join_overlay()

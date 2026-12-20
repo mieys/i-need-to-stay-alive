@@ -64,9 +64,38 @@ func _sample_ayi(b: Variant, onek: String) -> void:
 
 
 var _max_taunt: int = 0
+const KEDI_STATES := ["bekle", "sicra", "vurus", "toparlan"]
+var _kedi_count: Dictionary = {}
+
+
+func _sample_kedi(c: Variant, onek: String) -> void:
+	if not is_instance_valid(c):
+		return
+	for i in range(KEDI_STATES.size()):
+		var key: String = "%s.%s" % [onek, KEDI_STATES[i]]
+		var on: bool = int(c.get("state")) == i
+		if on and not bool(_prev.get(key, false)):
+			_kedi_count[key] = int(_kedi_count.get(key, 0)) + 1
+		_prev[key] = on
+		if not _first.has(key) and on:
+			_first[key] = _now()
+	_edge(onek + ".atlama", bool(c.call("is_pouncing")))
+	_edge(onek + ".kombo", int(c.get("state")) == 2 and str(c.get("_mv")) == "combo")
+	var mi: int = int(c.get("_mi")) if int(c.get("state")) == 2 else -1
+	var pm: int = int(_prev.get(onek + ".mi", -1))
+	if mi >= 0 and (pm < 0 or mi < pm):
+		_kedi_count[onek + ".hamle"] = int(_kedi_count.get(onek + ".hamle", 0)) + 1
+	_prev[onek + ".mi"] = mi
 
 
 func _sample(player: Node2D) -> void:
+	if _pet == "dovuscu":
+		if _role == "client":
+			_sample_kedi(player.get("dovuscu_pet"), "own")
+		else:
+			for rp in get_nodes_in_group("remote_players"):
+				_sample_kedi(rp.get("dovuscu_pet"), "pup")
+		return
 	if _pet == "ayi":
 		if _role == "client":
 			_sample_ayi(player.get("ayi_pet"), "own")
@@ -138,6 +167,8 @@ func _run() -> void:
 	_t0 = Time.get_ticks_msec()
 	var did: Dictionary = {}
 	var total: float = 16.0 if _pet != "ayi" else 24.0
+	if _pet == "dovuscu":
+		total = 20.0
 	while true:
 		paused = false
 		var el: float = float(Time.get_ticks_msec() - _t0) / 1000.0
@@ -145,6 +176,53 @@ func _run() -> void:
 			break
 		if spawner:
 			spawner.set("_spawn_timer", 1.0e9)
+		if _pet == "dovuscu":
+			if int(el * 2.0) != int(did.get("ilerleme", -1)):
+				did["ilerleme"] = int(el * 2.0)
+				var pf := FileAccess.open(_dir.path_join(_role + "_ilerleme.txt"), FileAccess.READ_WRITE if FileAccess.file_exists(_dir.path_join(_role + "_ilerleme.txt")) else FileAccess.WRITE)
+				if pf:
+					pf.seek_end()
+					var kc: Variant = player.get("dovuscu_pet")
+					if _role == "host":
+						for rp in get_nodes_in_group("remote_players"):
+							kc = rp.get("dovuscu_pet")
+					pf.store_line("%.1f kedi=%s durum=%s" % [el, str(is_instance_valid(kc)), str(kc.get("state")) if is_instance_valid(kc) else "-"])
+					pf.close()
+			if _role == "host" and el > 1.0 and not did.has("dogur"):
+				did["dogur"] = true
+				for rp in get_nodes_in_group("remote_players"):
+					_log("doğan: %d" % int(spawner.call("debug_spawn_creature", "goblin1", 3, 10, rp.global_position)))
+				for e in get_nodes_in_group("enemies"):
+					e.set("max_health", 9000.0)
+					e.set("health", 9000.0)
+			if _role == "client":
+				player.set("health", player.get("max_health"))
+				var cat: Node = player.get("dovuscu_pet")
+				for tt: float in [6.0, 9.0, 12.0]:
+					if el > tt and not did.has(tt) and is_instance_valid(cat):
+						did[tt] = true
+						var best: Node2D = null
+						for e in get_nodes_in_group("enemies"):
+							var dd: float = e.global_position.distance_to(cat.global_position)
+							if e.get("is_dead") != true and e != cat.call("target") and dd < 150.0 and (best == null or dd > best.global_position.distance_to(cat.global_position)):
+								best = e
+						cat.call("arm", "q")
+						var ok: Variant = player.call("on_skill_hit_enemy", best, "s:talon_spin") if best != null else null
+						_events.append([_now(), "TETİK yetenek isabeti (%s) atlama=%d" % [str(best != null), int(cat.get("pounces"))]])
+			if el > 19.0 and not did.has("son"):
+				did["son"] = true
+				for e in get_nodes_in_group("enemies"):
+					_log("yaratik net=%d can=%.0f" % [int(e.get_meta("network_enemy_id", 0)), float(e.get("health"))])
+				var c2: Variant = player.get("dovuscu_pet")
+				if _role == "host":
+					for rp in get_nodes_in_group("remote_players"):
+						c2 = rp.get("dovuscu_pet")
+				_log("kedi düğümü: %s, sayımlar %s" % [str(is_instance_valid(c2)), str(_kedi_count)])
+				if is_instance_valid(c2):
+					_log("kedi atlama=%d zincir=%d" % [int(c2.get("pounces")), int(c2.get("chains"))])
+			_sample(player)
+			await process_frame
+			continue
 		if _pet == "ayi":
 			if _role == "host" and el > 1.0 and not did.has("dogur"):
 				did["dogur"] = true

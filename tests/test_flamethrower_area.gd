@@ -153,13 +153,12 @@ func test_sheet_has_start_loop_end() -> void:
 
 
 func test_trait_upgrades_replaced() -> void:
-	var d: Dictionary = preload("res://scripts/weapon_traits/weapon_traits.gd").DEFS["ates_nefesi"] ## ham Türkçe (get_def dile göre çevirir)
-	var names: Array = []
-	for u in d["upgrades"]:
-		names.append(str(u["name"]))
-	assert(not names.has("Genişleyen Boğaz") and names.has("Kavurucu Uç"), "geliştirmeler: %s" % str(names))
-	var fin: Dictionary = d["final"]["set"]
-	assert(not fin.has("spray_size") and bool(fin.get("heat", false)), "final büyümez, ısınır: %s" % str(fin))
+	var WT: GDScript = preload("res://scripts/weapon_traits/weapon_traits.gd")
+	var d: Dictionary = WT.DEFS["ates_nefesi"]
+	var names: Array = WT.stat_pool("ates_nefesi").map(func(s: Dictionary) -> String: return str(s["name"]))
+	assert(not names.has("Genişleyen Boğaz") and names.has("Kor Ateşi"), "kart statları: %s" % str(names))
+	for sd: Dictionary in WT.stat_pool("ates_nefesi"):
+		assert(not (sd["add"] as Dictionary).has("spray_size"), "alev boyu büyümez (piksel sanatı sabit)")
 	assert(not (d["base"]["set"] as Dictionary).has("spray_angle"), "taban açı anahtarı kalktı")
 
 
@@ -211,3 +210,17 @@ func test_real_spray_hits_only_flame() -> void:
 	target.queue_free()
 	side.queue_free()
 	GameManager.owned_weapons = prev_weapons
+
+
+func test_flame_sound_loop_and_turn_whoosh() -> void:
+	assert(Trait.FLAME_SFX == "res://assets/audio/fire_staff_spray_loop.wav")
+	var loop := load(Trait.FLAME_SFX) as AudioStreamWAV
+	assert(loop != null and loop.loop_mode != AudioStreamWAV.LOOP_DISABLED and loop.loop_begin == 0, "alev sesi baştan döngülü olmalı")
+	assert(Trait.FLAME_TURN_SFX.size() == 2)
+	for p in Trait.FLAME_TURN_SFX:
+		var w := load(p) as AudioStreamWAV
+		assert(w != null and w.loop_mode == AudioStreamWAV.LOOP_DISABLED, "%s tek seferlik olmalı" % p)
+	assert(not SpriteFx.turn_whoosh_due(1.0, true, 0.0), "yavaş kayma efekt çalmaz")
+	assert(SpriteFx.turn_whoosh_due(-6.0, true, 0.0), "hızlı dönüş (iki yön) efekt çalar")
+	assert(not SpriteFx.turn_whoosh_due(6.0, false, 0.0), "aynı dönüş içinde tekrar çalmaz")
+	assert(not SpriteFx.turn_whoosh_due(6.0, true, 0.2), "bekleme süresi dolmadan çalmaz")

@@ -29,21 +29,26 @@ static func queue(node: Node) -> void:
 const RETRY_FRAMES := 4
 
 
-static func _apply_deferred(node: Node, tries: int = 0) -> void:
-	if not is_instance_valid(node) or not node.is_inside_tree() or node.is_queued_for_deletion():
+static func _apply_deferred(target: Variant, tries: int = 0) -> void:
+	for attempt in range(tries, RETRY_FRAMES + 1):
+		if not is_instance_valid(target):
+			return
+		var node := target as Node
+		if not node.is_inside_tree() or node.is_queued_for_deletion():
+			return
+		var ci := node as CanvasItem
+		if _has_material(ci):
+			return
+		var key := key_of(node)
+		var cell := _cell_px(node)
+		if (key.ends_with(":doku") or cell == Vector2.ZERO) and attempt < RETRY_FRAMES:
+			await node.get_tree().process_frame
+			continue
+		if key == "" or not Secim.ONAY.has(key) or cell == Vector2.ZERO:
+			return
+		ci.material = FxPixelGlow.material(cell, false, strength_for(key))
+		applied[key] = int(applied.get(key, 0)) + 1
 		return
-	var ci := node as CanvasItem
-	if _has_material(ci):
-		return
-	var key := key_of(node)
-	var cell := _cell_px(node)
-	if (key.ends_with(":doku") or cell == Vector2.ZERO) and tries < RETRY_FRAMES:
-		node.get_tree().process_frame.connect(_apply_deferred.bind(node, tries + 1), CONNECT_ONE_SHOT)
-		return
-	if key == "" or not Secim.ONAY.has(key) or cell == Vector2.ZERO:
-		return
-	ci.material = FxPixelGlow.material(cell, false, strength_for(key))
-	applied[key] = int(applied.get(key, 0)) + 1
 
 
 static var applied := {}

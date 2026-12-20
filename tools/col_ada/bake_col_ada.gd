@@ -22,7 +22,7 @@ const PROFILE_ID := "col_ada"
 const GROUND_SHADER := "res://scenes/col_zemin.gdshader"
 const FENCE_SHADER := "res://shaders/col_cit.gdshader"
 const KUM_STIL := 1                                  ## shaders/col_desen.gdshaderinc: 1 = çapraz dalga (madde 945)
-const KUM_TABAN := Color8(227, 158, 91)              ## tools/col_ada/gen_col_ada.py KUM_ACIK (turuncu düz kum)
+const KUM_TABAN := Color8(209, 151, 95)              ## tools/col_ada/gen_col_ada.py KUM_ACIK (turuncu düz kum)
 const CIM_TABAN := Color8(175, 160, 70)              ## çöl setinin düz çimeni #afa046 (madde 948: adanın çimen shader'ının taban rengi)
 ## madde 949: adanın çimen rengi çöle uyarlanır (YIQ ton derece, doygunluk, parlaklık; ada tabanı #237b4b -> saman yeşili #9c9442, prototip C)
 const CIM_RENK := Vector3(100.3253, 0.7866, 1.5463)

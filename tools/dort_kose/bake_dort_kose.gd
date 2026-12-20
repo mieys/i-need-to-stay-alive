@@ -7,13 +7,22 @@ extends SceneTree
 ## katmanda (saydam karo: çizimde görünmez, hücre sorgusunda dolu), katman görünür kalır.
 ## Kullanım: Godot --headless --path . -s tools/dort_kose/bake_dort_kose.gd
 
-const TMX_PATH := "res://harita/dort_kose.tmx"
-const OUT_PATH := "res://scenes/dort_kose_baked.tscn"
+var TMX_PATH := "res://harita/dort_kose.tmx"
+var OUT_PATH := "res://scenes/dort_kose_baked.tscn"
 const MAIN_BAKED := "res://scenes/harita_baked.tscn"
 const CARRY_PROPS: PackedStringArray = ["y_sort_enabled", "z_index", "z_as_relative", "texture_filter", "light_mask", "modulate", "self_modulate"]
 
 
 func _init() -> void:
+	if OS.get_cmdline_user_args().has("iki_ada"):
+		TMX_PATH = "res://harita/iki_ada.tmx"
+		OUT_PATH = "res://scenes/iki_ada_baked.tscn"
+	elif OS.get_cmdline_user_args().has("kale_vadisi"):  ## Kale Kuşatması haritası (tools/kale_vadisi/gen_kale_vadisi.py)
+		TMX_PATH = "res://harita/kale_vadisi.tmx"
+		OUT_PATH = "res://scenes/kale_vadisi_baked.tscn"
+	elif OS.get_cmdline_user_args().has("antrenman"):  ## karakter seçimi önizlemesinin antrenman alanı (tools/antrenman/gen_antrenman.py)
+		TMX_PATH = "res://harita/antrenman.tmx"
+		OUT_PATH = "res://scenes/antrenman_baked.tscn"
 	var creator: RefCounted = (preload("res://addons/YATI/TilemapCreator.gd") as GDScript).new()
 	var root: Node = creator.create(TMX_PATH) as Node
 	if root == null:

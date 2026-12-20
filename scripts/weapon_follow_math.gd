@@ -5,6 +5,12 @@ extends RefCounted
 const VisionFogScript := preload("res://scripts/vision_fog.gd")
 const EnemyQueryScript := preload("res://scripts/enemy_world/enemy_query.gd")
 
+const SLOT_TOP_Y := -104.0
+const SLOTS: Array[Vector2] = [
+	Vector2(0.0, SLOT_TOP_Y), Vector2(60.0, -34.0), Vector2(-60.0, -34.0),
+	Vector2(88.0, 12.0), Vector2(-88.0, 12.0),
+]
+const WEAPON_SHADOWS := false
 const PUSH_TOP := 18.0
 const PUSH_SIDE := 10.0
 const LOW_TOP := 12.0

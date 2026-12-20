@@ -4,6 +4,7 @@ extends Node
 ## herkese tam hasar (hedef + arkasındakiler), özellik "Cirit" her N. saplamada fırlatma. Ortak plan scripts/mizrak_thrust_math.gd
 ## (weapon.gd + remote_player.gd aynı dosyayı kullanır), cirit hasarı scripts/weapon_traits/cirit.gd.
 
+const Legacy := preload("res://tests/legacy_trait_ups.gd")
 const M := preload("res://scripts/mizrak_thrust_math.gd")
 const EnemyScene: PackedScene = preload("res://scenes/creatures/enemy_agac1.tscn")
 const PlayerScene: PackedScene = preload("res://scenes/player.tscn")
@@ -27,7 +28,7 @@ func test_only_the_spear_is_a_spear() -> void:
 		if pair[1]:
 			assert(w.get("melee") == true, "mızrak configure_melee görmeden yakın dövüş (kukla kopyası için)")
 			assert(is_equal_approx(float(w.get("attack_range")), 150.0), "menzil 150: %s" % w.get("attack_range"))
-			assert(is_equal_approx(float(w.get("card_damage_bonus_ratio")), 1.2), "%120 saldırı gücü")
+			assert(is_equal_approx(float(w.get("card_damage_bonus_ratio")), 1.2), "%120 güç")
 			assert(is_equal_approx(float(w.call("damage_stat_mult")), 1.0), "yakın dövüş ek çarpanı (x1,4) mızrakta yok: gerçek oran %120")
 			assert(float(w.get("sprite_forward_angle_deg")) == -45.0, "Zanaatkâr çapraz sanat")
 			assert((w.get("icon_sprite") as Sprite2D).texture.resource_path.ends_with("mizrak_L1.png"), "1. seviye sanatı")
@@ -285,7 +286,7 @@ func test_cirit_trait_hits_the_path_and_final_skewers() -> void:
 	beh.set("attacks", 4)
 	assert(beh.call("wants_throw"), "4. saplama cirit")
 	## tam dolu (4 geliştirme + final) çözüm
-	var full: Dictionary = EnchantDefs.resolve({"id": "cirit", "ups": [0, 1, 2, 3], "final": true}, "mizrak")
+	var full: Dictionary = Legacy.resolve({"id": "cirit", "ups": [0, 1, 2, 3], "final": true}, "mizrak")
 	assert(int(full["cirit_every"]) == 3 and is_equal_approx(float(full["cirit_range"]), 360.0) and is_equal_approx(float(full["cirit_speed"]), 1.25))
 	assert(is_equal_approx(float(full["cirit_ap"]), 1.2) and is_equal_approx(float(full["cirit_vuln"]), 0.15) and int(full["cirit_skewer"]) == 3)
 	for k in full:

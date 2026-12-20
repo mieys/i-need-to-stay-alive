@@ -43,7 +43,7 @@ static func _refresh(tree: SceneTree) -> void:
 	_ghost.clear()
 	_local_index = -1
 	var local_player: Node2D = tree.get_first_node_in_group("player") as Node2D
-	var mp: bool = NetworkManager.is_multiplayer_active
+	var mp: bool = NetworkManager.net_active_scene()
 	var mp_api: MultiplayerAPI = tree.root.multiplayer
 	_local_peer_id = mp_api.get_unique_id() if (mp and mp_api.has_multiplayer_peer()) else 0
 	if local_player and is_instance_valid(local_player):
@@ -69,7 +69,7 @@ static func _push(n: Node2D, peer_id: int) -> void:
 
 static func _target_index(pos: Vector2, is_magnetized: bool, magnet_target_peer_id: int) -> int:
 	var local_ok: bool = _local_index >= 0 and not _ghost[_local_index]
-	if not NetworkManager.is_multiplayer_active:
+	if not NetworkManager.net_active_scene():
 		return _local_index if local_ok else -1
 	if is_magnetized and magnet_target_peer_id >= 0:
 		if magnet_target_peer_id == _local_peer_id:

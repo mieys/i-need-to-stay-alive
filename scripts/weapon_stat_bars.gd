@@ -6,13 +6,7 @@ const DK := preload("res://scripts/menu_dark_kit.gd")
 const SI := preload("res://scripts/stat_icon.gd")
 const WC := preload("res://scripts/weapon_catalog.gd")
 
-const ROWS := [
-	["damage", "Saldırı", HT.BAD],
-	["fire_rate", "Saldırı Hızı", HT.PRICE],
-	["shield_protection", "Savunma", HT.SHIELD_BAR],
-	["heal_power", "Destek", HT.GOOD],
-]
-
+## Yalnız karakter stat çubukları (seçim ekranı orta panel); silah çubukları 2026-12-16'da kaldırıldı.
 const CHAR_ROWS := [
 	["crit_damage", "Hasar", HT.BAD],
 	["shield_amount", "Savunma", HT.SHIELD_BAR],
@@ -20,12 +14,12 @@ const CHAR_ROWS := [
 	["health_regen", "Destek", HT.GOOD],
 ]
 
-var _rows: Array = ROWS
+var _rows: Array = CHAR_ROWS
 var _pips: Array = []
 var _cells: Array = []
 
 
-func setup(px: int = 3, icon_px: float = 48.0, fs: int = DK.FS_LABEL, rows: Array = ROWS, pip_w: int = 6, col_sep: int = -1) -> void:
+func setup(px: int = 3, icon_px: float = 48.0, fs: int = DK.FS_LABEL, rows: Array = CHAR_ROWS, pip_w: int = 6, col_sep: int = -1) -> void:
 	_rows = rows
 	columns = 2
 	add_theme_constant_override("h_separation", 6 * px if col_sep < 0 else col_sep)
@@ -47,10 +41,6 @@ func setup(px: int = 3, icon_px: float = 48.0, fs: int = DK.FS_LABEL, rows: Arra
 		add_child(hb)
 		_pips.append(p)
 		_cells.append(hb)
-
-
-func show_weapon(key: String) -> void:
-	show_values(WC.stat_bars(key))
 
 
 func show_values(vals: Array) -> void:

@@ -85,7 +85,7 @@ static func _measure_frames(fr: SpriteFrames, anim: StringName) -> Array:
 	var t: Texture2D = fr.get_frame_texture(anim, 0)
 	if t == null:
 		return []
-	var img: Image = t.get_image()
+	var img: Image = _cpu_image(t)
 	if img == null:
 		return []
 	var used: Rect2i = img.get_used_rect()
@@ -95,6 +95,18 @@ static func _measure_frames(fr: SpriteFrames, anim: StringName) -> Array:
 	if fr.resource_path != "":
 		_measure_cache[key] = m
 	return m
+
+
+static func _cpu_image(t: Texture2D) -> Image:
+	var at := t as AtlasTexture
+	if at != null and at.atlas != null and at.atlas.resource_path.begins_with("res://"):
+		var whole: Image = Image.load_from_file(at.atlas.resource_path)
+		if whole != null:
+			var r: Rect2i = Rect2i(at.region)
+			if at.region.size.x <= 0.0 or at.region.size.y <= 0.0:
+				r = Rect2i(Vector2i.ZERO, whole.get_size())
+			return whole.get_region(r)
+	return t.get_image()
 
 
 static func warm(def: Dictionary) -> void:

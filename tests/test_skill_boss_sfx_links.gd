@@ -5,10 +5,16 @@ const PembeMath := preload("res://scripts/pembe_math.gd")
 const MinotaurMath := preload("res://scripts/minotaur_math.gd")
 const UndergroundSound := preload("res://scripts/underground_sound.gd")
 const WarmListScript := preload("res://scripts/fx_warmup_list.gd")
+const CreatureDeathSound := preload("res://scripts/creature_death_sound.gd")
+const EventSfx := preload("res://scripts/event_sfx.gd")
+const BossSfx := preload("res://scripts/boss_sfx.gd")
+const PumpkinBoss := preload("res://scripts/pumpkin_boss.gd")
+const MinotaurSteps := preload("res://scripts/minotaur_steps.gd")
+const CreatureAmbientSound := preload("res://scripts/creature_ambient_sound.gd")
 
 
 func _all_paths() -> Array[String]:
-	var out: Array[String] = [PembeSfx.E_SHOT, PembeSfx.WALL_FORM, PembeSfx.R_BEAM, PembeSfx.R_CRACKLE, MinotaurMath.CHARGE_SFX, String(UndergroundSound.SOUNDS[&"growl_3"][0])]
+	var out: Array[String] = [PembeSfx.E_SHOT, PembeSfx.WALL_FORM, PembeSfx.R_BEAM, PembeSfx.R_CRACKLE, MinotaurMath.WINDUP_SFX, String(UndergroundSound.SOUNDS[&"growl_3"][0])]
 	out.append_array(PembeSfx.Q_HITS)
 	out.append_array(PembeSfx.Q_BREAKS)
 	return out
@@ -24,6 +30,20 @@ func test_every_new_sound_loads_and_is_warmed() -> void:
 func test_r_beam_sound_matches_beam_duration() -> void:
 	var s: AudioStream = load(PembeSfx.R_BEAM)
 	assert(absf(s.get_length() - PembeMath.R_DURATION) < 0.05, "R sesi ışın süresine eşit olmalı: %.2f" % s.get_length())
+
+
+func test_r_beam_burst_lands_on_fire_time() -> void:
+	var d: PackedByteArray = FileAccess.get_file_as_bytes(PembeSfx.R_BEAM)
+	assert(d.size() > 44, "wav okunamadı")
+	var rate: int = d.decode_u32(24)
+	var first: int = -1
+	for i in range(int(0.3 * rate), (d.size() - 44) / 4):
+		if absi(d.decode_s16(44 + i * 4)) > 4000:
+			first = i
+			break
+	assert(first >= 0, "ışın patlaması bulunamadı")
+	var t: float = float(first) / float(rate)
+	assert(absf(t - 0.45) < 0.04, "patlama ışının çıktığı ana (R_FIRE_T) denk olmalı: %.3f" % t)
 
 
 func test_r_crackle_loops_for_whole_beam() -> void:
@@ -42,10 +62,26 @@ func test_wall_form_sound_keeps_full_tail() -> void:
 	assert(s.get_length() > 2.0, "uğultulu kuyruk kırpılmış: %.2f" % s.get_length())
 
 
-func test_minotaur_charge_peak_fits_windup() -> void:
-	var s: AudioStream = load(MinotaurMath.CHARGE_SFX)
-	assert(MinotaurMath.CHARGE_SFX_PEAK <= MinotaurMath.WINDUP_TIME)
-	assert(s.get_length() > MinotaurMath.CHARGE_SFX_PEAK + 1.0)
+func test_minotaur_horn_peak_fits_windup() -> void:
+	var s: AudioStream = load(MinotaurMath.HORN_SFX)
+	assert(MinotaurMath.HORN_SFX_PEAK <= MinotaurMath.WINDUP_TIME, "boynuz sesinin tepesi koşunun başına denk gelemiyor")
+	assert(s.get_length() > MinotaurMath.HORN_SFX_PEAK + 1.0)
+	assert(MinotaurMath.ATTACK_SFX_PEAK < (load(MinotaurMath.ATTACK_SFX) as AudioStream).get_length())
+
+
+func test_minotaur_attack_birth_and_death_sounds_are_linked() -> void:
+	var paths: Array[String] = [MinotaurMath.HORN_SFX, MinotaurMath.WINDUP_SFX, MinotaurMath.ATTACK_SFX, "res://assets/audio/events/minotaur_birth.wav", "res://assets/audio/creature_death/minotaur_1.wav"]
+	for i in range(MinotaurMath.STEP_SFX_COUNT):
+		paths.append(MinotaurMath.STEP_SFX % (i + 1))
+	for p: String in paths:
+		assert(load(p) is AudioStream, "eksik ses: %s" % p)
+		assert(WarmListScript.PATHS.has(p), "ısınma listesinde yok: %s" % p)
+	assert(EventSfx.SOUNDS.has(&"minotaur_birth"))
+	assert(EventSfx._stream_for(&"minotaur_birth") != null)
+	assert(not CreatureDeathSound.ALIASES.has("minotaur"), "minotaur artık ork sesiyle ölmez")
+	assert(CreatureDeathSound._streams_for("minotaur").size() == 1)
+	assert(CreatureDeathSound.pitch_for("minotaur", true) == 1.0, "kendi kaydı kalınlaştırılmaz")
+	assert(CreatureDeathSound.pitch_for("ork", true) < 0.81)
 
 
 func test_wall_break_variants_are_split() -> void:
@@ -100,3 +136,53 @@ func test_wall_shards_rest_on_ground_until_break_sound_ends() -> void:
 		a._process(0.1)
 		assert(a.is_queued_for_deletion(), "ses bitince parçalar gider")
 		b.queue_free()
+
+
+func test_minotaur_steps_on_foot_contact_frames() -> void:
+	assert(MinotaurSteps.step_column(1, 2) and MinotaurSteps.step_column(5, 6), "ayak yere 2. ve 6. karede basar")
+	assert(not MinotaurSteps.step_column(2, 2), "aynı karede ikinci adım yok")
+	assert(not MinotaurSteps.step_column(0, 1) and not MinotaurSteps.step_column(3, 4))
+
+
+func test_pumpkin_sounds_load_and_are_warmed() -> void:
+	var files: Array = BossSfx.FIRE + BossSfx.DASH + [BossSfx.BOOK, BossSfx.SWEEP, BossSfx.VOICE]
+	for f: String in files:
+		var p: String = BossSfx.DIR + f
+		assert(load(p) is AudioStream, "eksik ses: %s" % p)
+		assert(WarmListScript.PATHS.has(p), "ısınma listesinde yok: %s" % p)
+	for p: String in ["res://assets/audio/events/balkabagi_birth.wav", "res://assets/audio/creature_death/balkabagi_1.wav", "res://assets/audio/creature_ambient/balkabagi_1.wav"]:
+		assert(load(p) is AudioStream, "eksik ses: %s" % p)
+		assert(WarmListScript.PATHS.has(p), "ısınma listesinde yok: %s" % p)
+	assert(EventSfx._stream_for(&"balkabagi_birth") != null)
+	assert(not CreatureDeathSound.ALIASES.has("balkabagi"), "balkabağı artık zombi sesiyle ölmez / homurdanmaz")
+	assert(CreatureDeathSound._streams_for("balkabagi").size() == 1)
+	assert(CreatureAmbientSound.key_for("balkabagi") == "balkabagi")
+	assert(CreatureDeathSound.pitch_for("balkabagi", true) == 1.0)
+
+
+func test_pumpkin_salvo_fire_peaks_land_on_shots() -> void:
+	for shots: int in [PumpkinBoss.SALVO_SHOTS, PumpkinBoss.SALVO_SHOTS_P2]:
+		var idx: Array[int] = BossSfx.salvo_shot_indices(shots)
+		assert(idx.size() == BossSfx.FIRE.size() and idx[0] == 0 and idx[-1] == shots - 1, "4 ateş sesi salvonun başından sonuna yayılır")
+		for first: int in range(BossSfx.FIRE.size()):
+			var ls: Array = BossSfx.layers("salvo", shots, false, first)
+			var used: Dictionary = {}
+			for i in range(ls.size()):
+				var f: int = BossSfx.FIRE.find(ls[i][0])
+				used[f] = true
+				var peak: float = float(ls[i][1]) + float(BossSfx.FIRE_PEAK[f])
+				var shot_t: float = PumpkinBoss.SALVO_WINDUP + float(idx[i]) * PumpkinBoss.SALVO_GAP
+				assert(absf(peak - shot_t) < 0.001, "ateş sesinin tepesi topun çıktığı ana denk gelmeli")
+			assert(used.size() == BossSfx.FIRE.size(), "her salvoda dört ses birlikte")
+
+
+func test_pumpkin_dash_and_summon_layers_are_synced() -> void:
+	var dash: Array = BossSfx.layers("dash")
+	assert(dash.size() == 2)
+	for i in range(dash.size()):
+		assert(absf(float(dash[i][1]) + float(BossSfx.DASH_PEAK[i]) - PumpkinBoss.DASH_WINDUP) < 0.001, "iki savrulma sesi atılış anında üst üste")
+	var summon: Array = BossSfx.layers("summon", 0, true)
+	assert(summon.size() == 3, "kitap + süpürge + ses")
+	assert(absf(float(summon[1][1]) + BossSfx.SWEEP_PEAK - PumpkinBoss.SUMMON_WINDUP) < 0.001, "süpürme minyonlar çıkarken")
+	assert(BossSfx.layers("summon", 0, false).size() == 2, "ses bekleme süresindeyken yalnız kitap + süpürge")
+	assert(BossSfx.layers("ring_p2").size() == BossSfx.layers("ring").size() * 2, "faz 2 ikinci halkanın da sesi var")

@@ -1,7 +1,7 @@
 """Oakley R "Hayat Ağacı" (madde 266) sanatı -> assets/fx/oakley/hayat_agaci/. Kullanıcı seçimi (madde 265 prototipleri): ağaç C
 (Bereket Ağacı = haritanın meyve ağacı), kök efekti C (toprak altında tümsek + dipten fışkıran kalın kökler), ağaç ve aurası %30 büyük.
-  * agac_{kucuk,orta,buyuk}.png  = ../Harita içerikleri/sadece ağaç/Assets_separately/Trees_texture_shadow/Fruit_tree{3,2,1}.png
-    (haritadaki "sadece agac golgeli" ile aynı sanat, bbox'a kırpılır; ölçek 1,3 oyunda Sprite2D.scale ile) + agac_kucuk_golgesiz.png
+  * agac_{kucuk,orta,buyuk}.png  = ../Harita içerikleri/sadece ağaç/Assets_separately/Trees_shadow/Fruit_tree{3,2,1}.png
+    (kökünde yeşil çalı olmayan düz gölgeli sürüm, kullanıcı 2026-12-17, bbox'a kırpılır; ölçek 1,3 oyunda Sprite2D.scale ile) + agac_kucuk_golgesiz.png
     (topraktan çıkış/çekilme anında gölge zemin çizgisinin altında kalsın diye gölgesiz sürüm). Gövde dibi noktaları aşağıda yazdırılır
     -> scripts/oakley_tree.gd TREE_BASE.
   * (alan.png / isik_*.png / halka.png / meyve.png SİLİNDİ, madde 704: gölge alanı, açılış halkası ve yapraklar artık
@@ -131,7 +131,7 @@ def trees():
     info = {}
     for i, key in ((3, 'kucuk'), (2, 'orta'), (1, 'buyuk')):
         plain = Image.open(os.path.join(TREE_DIR, 'Trees', f'Fruit_tree{i}.png')).convert('RGBA')
-        shad = Image.open(os.path.join(TREE_DIR, 'Trees_texture_shadow', f'Fruit_tree{i}.png')).convert('RGBA')
+        shad = Image.open(os.path.join(TREE_DIR, 'Trees_shadow', f'Fruit_tree{i}.png')).convert('RGBA')
         a = np.array(plain)[:, :, 3] > 0
         ys = np.where(a.any(axis=1))[0]
         by = int(ys.max())

@@ -194,6 +194,55 @@ func set_auto_pick_cards(enabled: bool) -> void:
 	_save_display_settings()
 
 
+# TUŞ İPUÇLARI (madde 1121, kullanıcı 2026-12-10): seviye panelindeki 1-2-3 / Space kulakları ve yetenek çubuğundaki Q-E-R-F
+# etiketleri yeni oyuncuda AÇIK; ayarlardan kapatılır. Hepsi TEK ayar: ya hepsi görünür ya hiçbiri ("tek tek değil").
+# Öğrenme: KEY_HINT_IDS'in HER BİRİ en az KEY_HINT_LEARN_USES kez kullanılınca ayar KOMPLE kendiliğinden kapanır.
+# Oyuncu ayarı kendisi açarsa (key_hints_manual) bir daha kendiliğinden kapanmaz, sayılmaz. key_hints_save: testler
+# kullanıcının ayar dosyasına yazmasın diye kapatır.
+signal key_hints_changed
+const KEY_HINT_LEARN_USES := 10
+const KEY_HINT_IDS: Array[String] = ["pick1", "pick2", "pick3", "reroll", "skill", "skill2", "skill3", "skill4"]
+var key_hints_enabled: bool = true
+var key_hints_manual: bool = false
+var key_hint_uses: Dictionary = {}
+var key_hints_save: bool = true
+
+
+## Ayarlar ekranından (oyuncunun kendi seçimi): açarsa kalıcı (kendiliğinden kapanmaz), kapatırsa kapalı.
+func set_key_hints_enabled(on: bool) -> void:
+	key_hints_enabled = on
+	key_hints_manual = on
+	key_hint_uses.clear()
+	if key_hints_save:
+		_save_display_settings()
+	key_hints_changed.emit()
+
+
+func key_hint_visible(_id: String = "") -> bool:
+	return key_hints_enabled
+
+
+func key_hints_learned() -> bool:
+	for id: String in KEY_HINT_IDS:
+		if int(key_hint_uses.get(id, 0)) < KEY_HINT_LEARN_USES:
+			return false
+	return true
+
+
+func note_key_hint_use(id: String) -> void:
+	if not key_hints_enabled or key_hints_manual or not KEY_HINT_IDS.has(id):
+		return
+	var n: int = int(key_hint_uses.get(id, 0))
+	if n >= KEY_HINT_LEARN_USES:
+		return
+	key_hint_uses[id] = n + 1
+	if n + 1 >= KEY_HINT_LEARN_USES and key_hints_learned():
+		key_hints_enabled = false
+		key_hints_changed.emit()
+	if key_hints_save:
+		_save_display_settings()
+
+
 const DAMAGE_NUMBER_MODES: Array = ["Hepsi", "Yalnız Kritik", "Kapalı"]
 var damage_numbers_mode: int = 0
 
@@ -345,6 +394,9 @@ func _save_display_settings() -> void:
 	config.set_value("display", "touch_button_scale_percent", touch_button_scale_percent)
 	config.set_value("display", "touch_vibration", touch_vibration)
 	config.set_value("display", "auto_pick_cards", auto_pick_cards)
+	config.set_value("display", "key_hints_enabled", key_hints_enabled)
+	config.set_value("display", "key_hint_uses", key_hint_uses)
+	config.set_value("display", "key_hints_manual", key_hints_manual)
 	config.set_value("display", "damage_numbers_mode", damage_numbers_mode)
 	config.set_value("display", "ally_fx_mode", ally_fx_mode)
 	config.set_value("display", "language", language)
@@ -370,6 +422,10 @@ func _load_display_settings() -> void:
 		touch_button_scale_percent = clampf(float(config.get_value("display", "touch_button_scale_percent", 100.0)), TOUCH_BUTTON_SCALE_MIN, TOUCH_BUTTON_SCALE_MAX)
 		touch_vibration = bool(config.get_value("display", "touch_vibration", true))
 		auto_pick_cards = bool(config.get_value("display", "auto_pick_cards", false))
+		key_hints_enabled = bool(config.get_value("display", "key_hints_enabled", true))
+		key_hints_manual = bool(config.get_value("display", "key_hints_manual", false))
+		var uses: Variant = config.get_value("display", "key_hint_uses", {})
+		key_hint_uses = (uses as Dictionary).duplicate() if uses is Dictionary else {}
 		damage_numbers_mode = clampi(int(config.get_value("display", "damage_numbers_mode", 0)), 0, DAMAGE_NUMBER_MODES.size() - 1)
 		ally_fx_mode = clampi(int(config.get_value("display", "ally_fx_mode", 1)), 0, ALLY_FX_MODES.size() - 1)
 		language = str(config.get_value("display", "language", LocalizationScript.os_default()))

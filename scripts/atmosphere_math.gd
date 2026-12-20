@@ -209,6 +209,35 @@ static func grade(t: float, rain: float, wind: float, storm: float = 0.0, flash:
 	}
 
 
+const TONE_RAIN_LOSS := 0.6
+const TONE_SAND_LOSS := 0.5
+const TONE_SHADOW_AMOUNT := 0.42
+const TONE_LIGHT_AMOUNT := 0.6
+const TONE_LOW_BASE := 0.8
+const TONE_LOW_TINT := 0.1
+const TONE_HIGH_BASE := 0.94
+const TONE_HIGH_TINT := 0.22
+const TONE_SUN_ADD := 0.05
+
+
+static func tone_strength(t: float, rain: float, sand: float) -> float:
+	return (1.0 - darkness(t)) * (1.0 - TONE_RAIN_LOSS * clampf(rain, 0.0, 1.0)) * (1.0 - TONE_SAND_LOSS * clampf(sand, 0.0, 1.0))
+
+
+static func tone_uniforms(shadow: Color, light: Color) -> Dictionary:
+	var s := Vector3(shadow.r, shadow.g, shadow.b)
+	var l := Vector3(light.r, light.g, light.b)
+	var s_max: float = maxf(s.x, maxf(s.y, s.z))
+	var l_max: float = maxf(l.x, maxf(l.y, l.z))
+	return {
+		"tone_shadow": Vector3.ONE + (s / luminance(shadow) - Vector3.ONE) * TONE_SHADOW_AMOUNT,
+		"tone_light": Vector3.ONE + (l / luminance(light) - Vector3.ONE) * TONE_LIGHT_AMOUNT,
+		"tone_low": Vector3.ONE * TONE_LOW_BASE + s / s_max * TONE_LOW_TINT,
+		"tone_high": Vector3.ONE * TONE_HIGH_BASE + l / l_max * TONE_HIGH_TINT,
+		"tone_sun": l * TONE_SUN_ADD,
+	}
+
+
 static func is_identity(g: Dictionary) -> bool:
 	var a: Color = g["ambient"]
 	var l: Color = g["lift"]

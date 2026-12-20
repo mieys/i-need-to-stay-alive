@@ -223,7 +223,7 @@ func take_damage(amount: float, source: Node2D = null) -> void:
 		return
 	var dealt: float = amount * Enemy.damage_mult_of(source)
 	if _is_network_visual:
-		if NetworkManager.is_multiplayer_active and NetworkManager.is_host and owner_peer > 0:
+		if NetworkManager.net_active(self) and NetworkManager.is_host and owner_peer > 0:
 			NetworkManager.forward_decoy_damage.rpc_id(owner_peer, dealt)
 		return
 	health -= maxf(1.0, dealt * DAMAGE_TAKEN_MULT)
@@ -266,7 +266,7 @@ func _vanish() -> void:
 
 
 func _broadcast_state(delta: float) -> void:
-	if not NetworkManager.is_multiplayer_active or network_instance_id.is_empty():
+	if not NetworkManager.net_active(self) or network_instance_id.is_empty():
 		return
 	_net_timer -= delta
 	if _net_timer > 0.0:

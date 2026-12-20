@@ -7,7 +7,7 @@ const POP_SCALE := 0.85
 func on_explode(_proj: Node2D, pos: Vector2) -> void:
 	if not can_act():
 		return
-	var gap: float = maxf(0.1, f("spark_gap", 0.4))
+	var gap: float = maxf(0.1, f("spark_gap", 0.4) / (1.0 + combo_add("spark_rate")))
 	var count: int = maxi(1, int(f("spark_dur", 3.0) / gap))
 	for i in range(count):
 		get_tree().create_timer(gap * float(i + 1), false).timeout.connect(_spark.bind(pos))

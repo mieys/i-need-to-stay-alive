@@ -466,8 +466,8 @@ tooltip_text = "Ekstra silah, yakın dövüş.
 Herkesin başlangıç silahıyla
 aynı - kısa menzilli vuruş,
 hedefin çevresine hafif alan
-hasarı. Hasar 10 + %85 saldırı
-gücü. Vurduğu düşmanda kanama
+hasarı. Hasar 10 + %85 
+güç. Vurduğu düşmanda kanama
 yükü bırakır, her yük saniyede
 hasar verir. 10 seviyeye kadar
 yükseltilebilir: her seviye
@@ -622,7 +622,7 @@ clip_contents = true
 layout_mode = 2
 tooltip_text = "Ekstra silah, menzilli
 tabanca. Hasar 17 + %90
-saldırı gücü, ateş hızı 0.85
+güç, ateş hızı 0.85
 saniyede bir, menzil 300,
 sınırsız mermi. Aynı hedefe
 her isabette bir yük biriker
@@ -685,9 +685,9 @@ hiç zehirlenmemiş, sonra tüm
 düşmanları hedefler. Her isabet
 1 zehir yükü ekler (en fazla 100);
 her yük 20sn boyunca saniyede
-saldırı gücünün %5'i kadar hasar
+gücünün %5'i kadar hasar
 verir. Hasar tier başına 5 +
-saldırı gücünün %50'si, ateş hızı
+gücünün %50'si, ateş hızı
 1.4 saniyede bir, menzil 340.
 10 seviyeye kadar yükseltilebilir:
 her seviye +5 hasar ve %8 daha
@@ -847,10 +847,10 @@ custom_minimum_size = Vector2(114, 185)
 clip_contents = true
 layout_mode = 2
 tooltip_text = "Ekstra silah, menzilli. Hızlı
-saldırı hızına sahip, ateşten
+silah hızına sahip, ateşten
 önce ok çeker. Hasar 10 +
-tier başına +10, %90 saldırı
-gücü. Ateş hızı tier başına
+tier başına +10, %90 
+güç. Ateş hızı tier başına
 %10 artar, 3/5/7/10. seviyelerde
 kümülatif +%15 dönüm noktası
 bonusu eklenir."
@@ -1532,7 +1532,7 @@ clip_contents = true
 layout_mode = 2
 tooltip_text = "Eşya - silah değil, sadece
 pasif stat/özellik sağlar.
-%5 saldırı hızı. Pasif:
+%5 silah hızı. Pasif:
 saldırılar isabet halinde fazladan
 5 hasar verir. Geliştirilemez,
 fazladan kopya alınabilir, envanterden
@@ -1632,7 +1632,7 @@ clip_contents = true
 layout_mode = 2
 tooltip_text = "Eşya - silah değil, sadece
 pasif stat/özellik sağlar.
-+4 saldırı gücü. Pasif:
++4 güç. Pasif:
 verdiğin hasar %2 artar.
 Geliştirilemez, fazladan kopya alınabilir,
 envanterden satılabilir."
@@ -1879,7 +1879,7 @@ clip_contents = true
 layout_mode = 2
 tooltip_text = "Eşya - silah değil, sadece
 pasif stat/özellik sağlar.
-+2 saldırı gücü. Pasif: %5
++2 güç. Pasif: %5
 kalkan delme kazanırsın. Geliştirilemez,
 fazladan kopya alınabilir, envanterden
 satılabilir."
@@ -1981,7 +1981,7 @@ clip_contents = true
 layout_mode = 2
 tooltip_text = "Eşya - silah değil, sadece
 pasif stat/özellik sağlar.
-%5 saldırı hızı. Pasif:
+%5 silah hızı. Pasif:
 silahların %1 ihtimalle 2
 defa ateşlenir (her silahın
 olasılığı birbirinden bağımsız hesaplanır).

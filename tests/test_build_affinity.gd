@@ -2,7 +2,7 @@ extends Node
 
 ## Madde 637: oynayış profili öneri ağırlığı (scripts/build_affinity.gd). Kullanıcı: "bir oyuncu bir stata çok abanıyorsa o stata odaklı
 ## şeylerin çıkma ihtimali biraz daha fazla olmalı, aynı şey silah türleri için de geçerli". Kilitler: boş profil = düz rastgele, abanılan
-## stat öne çıkar ama tavan x1,6 (garanti yok), neredeyse her eşyadaki Saldırı Gücü profili "saldırıcı"ya kaydırmaz, silah ailesi + en
+## stat öne çıkar ama tavan x1,6 (garanti yok), neredeyse her eşyadaki Güç profili "saldırıcı"ya kaydırmaz, silah ailesi + en
 ## çok hasar veren silahın geliştirmesi öne çıkar, pazarda yine de çeşitlilik var.
 
 const Affinity := preload("res://scripts/build_affinity.gd")
@@ -86,7 +86,7 @@ func test_heavy_stat_raises_its_weight_capped() -> void:
 	_restore_state()
 
 
-## Neredeyse her eşyada Saldırı Gücü var: yalnız düz saldırı eşyaları almak "abanma" sayılmamalı (beklenen paya bölünür).
+## Neredeyse her eşyada Güç var: yalnız düz saldırı eşyaları almak "abanma" sayılmamalı (beklenen paya bölünür).
 func test_common_damage_items_do_not_skew_profile() -> void:
 	_save_state()
 	var p := FakePlayer.new()
@@ -98,7 +98,7 @@ func test_common_damage_items_do_not_skew_profile() -> void:
 		if n >= 6:
 			break
 	var prof: Dictionary = Affinity.profile(p)
-	assert(float((prof["stat"] as Dictionary).get("damage", 0.0)) < 0.5, "karışık saldırılı eşyalar Saldırı Gücüne abanma değil: %s" % prof["stat"])
+	assert(float((prof["stat"] as Dictionary).get("damage", 0.0)) < 0.5, "karışık saldırılı eşyalar Gücüne abanma değil: %s" % prof["stat"])
 	p.free()
 	_restore_state()
 

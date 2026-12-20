@@ -2,15 +2,12 @@ extends Node
 
 
 const MobileUIScript := preload("res://scripts/mobile_ui.gd")
-const PixelBox := preload("res://scripts/pixel_box.gd")
 
 const META_SKIP := &"ui_anim_skip"
 const META_HOOKED := &"_ua_hooked"
 const META_TW := &"_ua_tw"
-const META_SHINE_TW := &"_ua_shine_tw"
 const META_PIVOT := &"_ua_pivot"
 const META_T := &"_ua_t"
-const META_SHINE := &"_ua_shine"
 const META_ALPHA := &"_ua_alpha"
 const META_SLIDE_TW := &"_ua_slide_tw"
 const META_FADE_TW := &"_ua_fade_tw"
@@ -25,9 +22,6 @@ const HOVER_UP := 0.08
 const HOVER_DOWN := 0.16
 const HOVER_DEBOUNCE_MS := 150
 const HOVER_BORN_FRAMES := 3
-const SHINE_TIME := 0.42
-const SHINE_ALPHA := 0.16
-const SHINE_COLOR := Color(1.0, 0.95, 0.82)
 const WINDOW_FROM := 1.035
 const WINDOW_TIME := 0.24
 const FADE_TIME := 0.16
@@ -83,7 +77,7 @@ static func reveal(ci: CanvasItem, from_alpha: float = 0.35, dur: float = 0.16, 
 
 static func pop(c: Control) -> void:
 	if _inst and is_instance_valid(c):
-		_inst._hover_pop(c, false)
+		_inst._hover_pop(c)
 
 
 static func slide_x(c: Control, x: float) -> void:
@@ -126,8 +120,6 @@ func _hook(b: BaseButton) -> void:
 	b.mouse_entered.connect(_on_hover.bind(b))
 	b.focus_entered.connect(_on_hover.bind(b))
 	b.button_down.connect(_on_press.bind(b))
-	if b is Button:
-		b.draw.connect(_draw_shine.bind(b))
 
 
 func _can_anim(c: Control) -> bool:
@@ -152,10 +144,10 @@ func _on_hover(b: BaseButton) -> void:
 		return
 	if Engine.get_process_frames() - int(b.get_meta(META_BORN, -100000)) < HOVER_BORN_FRAMES:
 		return
-	_hover_pop(b, true)
+	_hover_pop(b)
 
 
-func _hover_pop(c: Control, with_shine: bool) -> void:
+func _hover_pop(c: Control) -> void:
 	if not _can_anim(c):
 		return
 	var now: int = Time.get_ticks_msec()
@@ -168,8 +160,6 @@ func _hover_pop(c: Control, with_shine: bool) -> void:
 		tw.tween_property(c, "scale", Vector2.ONE * (1.0 + a), HOVER_UP).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
 		tw.tween_property(c, "scale", Vector2.ONE, HOVER_DOWN).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
 		tw.tween_callback(_end_scale.bind(c))
-	if with_shine and c is Button:
-		_start_shine(c as Button)
 
 
 func _on_press(b: BaseButton) -> void:
@@ -208,82 +198,6 @@ func _end_scale(c: Control) -> void:
 		c.pivot_offset = c.get_meta(META_PIVOT)
 		c.remove_meta(META_PIVOT)
 	c.remove_meta(META_TW)
-
-
-func _shine_rect(b: Button) -> Rect2:
-	if b.flat:
-		return Rect2()
-	var r := Rect2(Vector2.ZERO, b.size)
-	var sb: StyleBox = b.get_theme_stylebox(&"normal")
-	if sb is StyleBoxFlat:
-		var f := sb as StyleBoxFlat
-		if not f.draw_center or f.bg_color.a < 0.3:
-			return Rect2()
-		var side: float = maxf(float(f.border_width_left), float(f.corner_radius_top_left) * 0.6)
-		var side_r: float = maxf(float(f.border_width_right), float(f.corner_radius_top_right) * 0.6)
-		return r.grow_individual(-side - 1.0, -f.border_width_top - 1.0, -side_r - 1.0, -f.border_width_bottom - 1.0)
-	if sb is PixelBox:
-		var pb := sb as PixelBox
-		if not pb.draw_center or pb.bg_color.a < 0.3:
-			return Rect2()
-		var pl: float = maxf(float(pb.border_width_left) + 3.0, float(pb.corner_radius_top_left) * 0.6)
-		var pr: float = maxf(float(pb.border_width_right) + 3.0, float(pb.corner_radius_top_right) * 0.6)
-		return r.grow_individual(-pl - 1.0, -pb.border_width_top - 4.0, -pr - 1.0, -pb.border_width_bottom - 4.0)
-	if sb is StyleBoxTexture:
-		var t := sb as StyleBoxTexture
-		return r.grow_individual(-t.texture_margin_left, -t.texture_margin_top, -t.texture_margin_right, -t.texture_margin_bottom)
-	return Rect2()
-
-
-func _start_shine(b: Button) -> void:
-	var r: Rect2 = _shine_rect(b)
-	if r.size.x < 8.0 or r.size.y < 6.0:
-		return
-	var old: Tween = _meta_tween(b, META_SHINE_TW)
-	if old and old.is_valid():
-		old.kill()
-	var tw: Tween = _new_tween(b)
-	b.set_meta(META_SHINE_TW, tw)
-	tw.tween_method(_set_shine.bind(b), 0.0, 1.0, SHINE_TIME).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
-	tw.tween_callback(_clear_shine.bind(b))
-
-
-func _set_shine(t: float, b: Button) -> void:
-	if is_instance_valid(b):
-		b.set_meta(META_SHINE, t)
-		b.queue_redraw()
-
-
-func _clear_shine(b: Button) -> void:
-	if is_instance_valid(b):
-		b.remove_meta(META_SHINE)
-		b.remove_meta(META_SHINE_TW)
-		b.queue_redraw()
-
-
-func _draw_shine(b: Button) -> void:
-	if not b.has_meta(META_SHINE):
-		return
-	var r: Rect2 = _shine_rect(b)
-	if not r.has_area():
-		return
-	var t: float = float(b.get_meta(META_SHINE))
-	var w: float = roundf(clampf(r.size.y * 0.55, 6.0, 26.0))
-	var slant: float = roundf(r.size.y * 0.6)
-	var x: float = roundf(lerpf(r.position.x - w * 1.6 - slant - 4.0, r.end.x, t))
-	var a: float = SHINE_ALPHA * sin(PI * t)
-	var clip := PackedVector2Array([r.position, Vector2(r.end.x, r.position.y), r.end, Vector2(r.position.x, r.end.y)])
-	_band(b, clip, r, x, w, slant, Color(SHINE_COLOR, a))
-	_band(b, clip, r, x + w + 4.0, maxf(2.0, roundf(w * 0.3)), slant, Color(SHINE_COLOR, a * 0.7))
-
-
-func _band(b: Button, clip: PackedVector2Array, r: Rect2, x: float, w: float, slant: float, col: Color) -> void:
-	var poly := PackedVector2Array([
-		Vector2(x + slant, r.position.y), Vector2(x + slant + w, r.position.y),
-		Vector2(x + w, r.end.y), Vector2(x, r.end.y)])
-	for p: PackedVector2Array in Geometry2D.intersect_polygons(poly, clip):
-		if p.size() >= 3:
-			b.draw_colored_polygon(p, col)
 
 
 func _window_in(root: Node) -> void:

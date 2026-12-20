@@ -609,6 +609,8 @@ func _wall_three_cells_above(cell: Vector2i) -> Array[Vector2i]:
 
 
 func test_wall_hides_enemy_behind_it_but_not_in_front_or_on_it() -> void:
+	if not VisionFogScript.WALLS_BLOCK_VISION:
+		return  # madde 1291: duvar görüşü kesmiyor
 	var fog: CanvasLayer = _make_fog()
 	var src: Dictionary = _source_cell_center()
 	var center: Vector2 = src["pos"]
@@ -623,6 +625,8 @@ func test_wall_hides_enemy_behind_it_but_not_in_front_or_on_it() -> void:
 
 
 func test_enemy_behind_wall_fades_out_and_reappears_when_wall_is_gone() -> void:
+	if not VisionFogScript.WALLS_BLOCK_VISION:
+		return  # madde 1291: duvar görüşü kesmiyor
 	var fog: CanvasLayer = _make_fog()
 	var src: Dictionary = _source_cell_center()
 	var center: Vector2 = src["pos"]
@@ -647,6 +651,8 @@ func test_enemy_behind_wall_fades_out_and_reappears_when_wall_is_gone() -> void:
 
 
 func test_team_vision_sees_past_the_wall() -> void:
+	if not VisionFogScript.WALLS_BLOCK_VISION:
+		return  # madde 1291: duvar görüşü kesmiyor
 	var fog: CanvasLayer = _make_fog()
 	var src: Dictionary = _source_cell_center()
 	var center: Vector2 = src["pos"]
@@ -665,6 +671,8 @@ func test_team_vision_sees_past_the_wall() -> void:
 
 ## Korsan Patlat (2026-10-12): sadece KENDİ görüşü - elips dışı, duvar arkası ve (takım görüşünün aksine) müttefikin açtığı nokta sayılmaz.
 func test_own_vision_ignores_team_vision_and_respects_ellipse_and_walls() -> void:
+	if not VisionFogScript.WALLS_BLOCK_VISION:
+		return  # madde 1291: duvar görüşü kesmiyor
 	var fog: CanvasLayer = _make_fog()
 	var src: Dictionary = _source_cell_center()
 	var center: Vector2 = src["pos"]
@@ -699,6 +707,8 @@ func test_wall_beyond_vision_range_changes_nothing() -> void:
 
 
 func test_mask_receives_occluder_uniforms_that_map_uv_to_cells() -> void:
+	if not VisionFogScript.WALLS_BLOCK_VISION:
+		return  # madde 1291: duvar görüşü kesmiyor
 	## GPU'nun kullandığı UV -> karo dönüşümü, CPU'nun dünya -> karo dönüşümüyle AYNI olmalı;
 	## aksi hâlde gölge, duvarın yanlış yerinden başlar (ışın CPU'da doğru, ekranda kaymış görünür).
 	var fog: CanvasLayer = _make_fog()
@@ -732,6 +742,8 @@ func test_mask_receives_occluder_uniforms_that_map_uv_to_cells() -> void:
 
 
 func test_wall_shadow_edges_are_softened_only_when_walls_exist() -> void:
+	if not VisionFogScript.WALLS_BLOCK_VISION:
+		return  # madde 1291: duvar görüşü kesmiyor
 	## Kullanıcı bildirimi: duvar kaynaklı görüş kısıtı "keskin ve anormal" durmasın -
 	## sis çizilirken maske MASK_BLUR_WORLD yarıçapıyla yumuşatılır (zoom/ekrana göre UV'ye çevrilir).
 	## Duvar yokken yumuşatma KAPALI: sis eskisiyle birebir aynı kalır.
@@ -763,3 +775,22 @@ func test_mask_occluders_disabled_without_walls() -> void:
 	assert(fog._mask_material.get_shader_parameter("occluder_enabled") == false, "Duvar yokken occluder_enabled kapalı olmalı")
 	assert(fog._mask_material.get_shader_parameter("occluders") == null, "Duvar yokken texture verilmemeli")
 	_cleanup()
+
+
+## Kullanıcı kararı 2026-12-16 (madde 1291): görüş duvarlardan etkilenmez - duvarın arkası da elips içindeyse görünür.
+func test_walls_do_not_block_vision() -> void:
+	assert(not VisionFogScript.WALLS_BLOCK_VISION)
+	var fog: CanvasLayer = _make_fog()
+	var src: Dictionary = _source_cell_center()
+	var center: Vector2 = src["pos"]
+	_add_actor("player", center)
+	var behind: Node2D = _add_enemy(center + Vector2(0.0, -80.0))
+	_give_fog_a_wall(fog, _wall_three_cells_above(src["cell"]))
+	_settle(fog, [behind])
+	assert(fog._occluders == null, "duvar ızgarası sise verilmez")
+	assert(fog._mask_material.get_shader_parameter("occluder_enabled") == false, "maskede duvar gölgesi yok")
+	assert(fog._target_visibility(center + Vector2(0.0, -80.0)) > 0.99, "duvarın arkası görünür")
+	assert(behind.visible, "duvarın arkasındaki yaratık görünür")
+	assert(VisionFogScript.own_vision_contains(get_tree(), center, center + Vector2(0.0, -80.0)), "kendi görüşüm de duvardan geçer")
+	_cleanup()
+

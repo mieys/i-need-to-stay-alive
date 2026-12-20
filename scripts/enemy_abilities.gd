@@ -70,7 +70,7 @@ const BONE_DAMAGE_MULT := 0.6
 const BONE_LOCK := 0.3
 const ZOMBIE_LUNGE := {"cd_min": 8.0, "cd_max": 11.0, "range_min": 70.0, "range_max": 260.0, "windup": 0.5, "force": 400.0, "thrust": 0.16, "alert": true}
 const SLIME_HOP := {"cd_min": 3.5, "cd_max": 6.0, "range_min": 40.0, "range_max": 220.0, "windup": 0.28, "force": 400.0, "thrust": 0.06, "alert": false}
-const NO_ABILITY_IDS := ["slime1", "iskelet1", "goblin1", "gnoll1", "kertenkele1"]
+const NO_ABILITY_IDS := ["slime1", "iskelet1", "goblin1", "gnoll1", "kertenkele1", "rat1", "mantar2"]
 
 const GOBLIN_LUNGE := {"cd_min": 6.0, "cd_max": 9.0, "range_min": 60.0, "range_max": 200.0, "windup": 0.4, "force": 400.0, "thrust": 0.12, "alert": true}
 const GNOLL_POUNCE := {"cd_min": 7.0, "cd_max": 10.0, "range_min": 80.0, "range_max": 300.0, "windup": 0.45, "force": 400.0, "thrust": 0.22, "alert": true}
@@ -102,6 +102,28 @@ const BITKI_DEFAULT_SCALE := 1.40625 * 0.8075
 const BITKI_DEFAULT_OFFSET := Vector2(0.0, -7.2)
 
 
+const ORK_CHARGE_GLOBAL_GAP_MS := 4000
+const ORK_CHARGE_RETRY_MIN := 1.5
+const ORK_CHARGE_RETRY_MAX := 3.5
+static var _ork_charge_last_ms: int = -100000
+const ORK_CHARGE := {"cd_min": 20.0, "cd_max": 28.0, "range_min": 70.0, "range_max": 210.0, "windup": 0.6, "force": 400.0, "over": 36.0,
+	"t_min": 0.16, "t_max": 0.42, "mult": 1.3, "width": 26.0}
+const CHARGE_CRUISE := 390.0
+const CHARGE_COAST := 57.0
+const WAR_CRY := {"cd_min": 13.0, "cd_max": 17.0, "first_min": 2.0, "first_max": 5.0, "range": 320.0, "radius": 240.0, "windup": 0.55,
+	"dur": 4.0, "mult": 1.35, "cap": 40, "ring_speed": 520.0}
+const GOLEM_SLAM := {"cd_min": 7.0, "cd_max": 10.0, "trigger": 92.0, "warn": 0.85, "radius": 78.0, "mult": 1.25, "slow": 0.35, "slow_t": 1.4}
+const BOULDER := {"cd_min": 8.0, "cd_max": 11.0, "range": 360.0, "min": 110.0, "windup": 0.45, "flight": 0.95, "radius": 44.0, "mult": 1.3, "lock": 0.75}
+const SPORE_SHOT := {"cd_min": 6.0, "cd_max": 9.0, "range": 300.0, "min": 60.0, "speed": 150.0, "mult": 0.6, "lock": 0.4}
+const SPORE_BURST := {"warn": 0.5, "radius": 46.0, "mult": 0.5, "cap": 6}
+const SPROUT := {"cd_min": 14.0, "cd_max": 18.0, "first_min": 2.0, "first_max": 4.0, "range": 380.0, "count": 3, "max_alive": 6, "warn": 0.9,
+	"ring_min": 30.0, "ring_max": 46.0, "id": "mantar2", "reward": 0.3}
+const PACK_SPRINT := {"cd_min": 8.0, "cd_max": 12.0, "range": 320.0, "near": 110.0, "min_pack": 3, "windup": 0.32, "dur": 1.3, "mult": 1.7, "cap": 10}
+const BURST_ON_DEATH_IDS := ["mantar2"]
+const GROUND_FX_KINDS := ["acid", "charge_lane", "creature_nova", "kardes_zone", "bitki_spit", "creature_charge", "creature_slam",
+	"creature_boulder", "creature_spores", "creature_sprout", "creature_warcry", "siege_mark", "siege_lane"]
+const SPORE_BURST_GROUP := &"spore_bursts"
+
 const TARGET_BODY_RADIUS := 12.0
 const ENTRY_DELAY_MIN := 0.3
 const ENTRY_DELAY_MAX := 3.5
@@ -121,6 +143,13 @@ var _lvl: int = 1
 var _orbs_left: int = 0
 var _orb_fx: WeakRef = null
 var _orb_dir: Vector2 = Vector2.RIGHT
+var _cd2: float = INF
+var _pending2: float = -1.0
+var _charge_time: float = 0.0
+var _boulder_at: Vector2 = Vector2.ZERO
+var _sprout_spots: PackedVector2Array = PackedVector2Array()
+var _minions: Array = []
+var _pack: Array = []
 
 
 func setup(owner_enemy: Node2D, fam: String) -> void:
@@ -181,15 +210,32 @@ func setup(owner_enemy: Node2D, fam: String) -> void:
 			_cd = 0.0 if _lvl == 1 else randf_range(2.0, 6.0)
 		"bitki":
 			_cd = randf_range(float(BITKI["first_min"]), float(BITKI["first_max"]))
+		"ork":
+			_cd = randf_range(2.5, 7.0)
+			if _lvl >= 3:
+				_cd2 = randf_range(float(WAR_CRY["first_min"]), float(WAR_CRY["first_max"]))
+		"golem":
+			_cd = randf_range(2.0, 6.0)
+			if _lvl >= 3:
+				_cd2 = randf_range(3.0, 7.0)
+		"mantar":
+			_cd = randf_range(float(SPROUT["first_min"]), float(SPROUT["first_max"])) if _lvl == 1 else randf_range(2.0, 6.0)
+		"rat":
+			_cd = randf_range(2.0, 6.0)
 
 
 static func id_is_without_ability(creature_id: String) -> bool:
 	return NO_ABILITY_IDS.has(creature_id)
 
 
+static func bursts_on_death(creature_id: String) -> bool:
+	return BURST_ON_DEATH_IDS.has(creature_id)
+
+
 static func family_has_ability(fam: String) -> bool:
 	return fam in ["hayalet", "vampire", "rontgen", "iblis", "agac", "iskelet", "zombie", "slime", "minotaur", "balkabagi", "kabak", "yarasa", "wendigo", "banshee", "ucansetan",
-			"goblin", "gnoll", "kertenkele", "pelte", "gonca", "filiz", "medusa", "kardes_kilic", "kardes_ok", "kardes_buyu", "bitki"]
+			"goblin", "gnoll", "kertenkele", "pelte", "gonca", "filiz", "medusa", "kardes_kilic", "kardes_ok", "kardes_buyu", "bitki",
+			"ork", "golem", "mantar", "rat"]
 
 
 func melee_blocked() -> bool:
@@ -205,6 +251,10 @@ func melee_blocked() -> bool:
 func on_boss_event(data: Dictionary) -> void:
 	if _boss_kit != null and _boss_kit.has_method("on_boss_event"):
 		_boss_kit.on_boss_event(data)
+
+
+func lair_calm() -> bool:
+	return _boss_kit != null and _boss_kit.has_method("lair_calm") and bool(_boss_kit.lair_calm())
 
 
 func on_owner_died() -> void:
@@ -269,6 +319,21 @@ func process(delta: float, player: Node2D, dist: float) -> void:
 					_process_crystal(delta, player, dist)
 		"bitki":
 			_process_bitki(delta, player, dist)
+		"ork":
+			if _lvl >= 3 and _process_war_cry(delta, player, dist):
+				return
+			_process_charge(delta, player, dist)
+		"golem":
+			if _lvl >= 3 and _process_boulder(delta, player, dist):
+				return
+			_process_slam(delta, player, dist)
+		"mantar":
+			if _lvl == 1:
+				_process_sprout(delta, player, dist)
+			else:
+				_process_shot(delta, player, dist, SPORE_SHOT, "spore")
+		"rat":
+			_process_sprint(delta, player, dist)
 
 
 func process_fast(delta: float) -> bool:
@@ -298,11 +363,18 @@ func process_fast(delta: float) -> bool:
 			if _cd - delta > 0.0:
 				_cd -= delta
 				return true
-		"zombie", "slime", "goblin", "gnoll", "kertenkele", "pelte", "iblis", "bitki":
+		"zombie", "slime", "goblin", "gnoll", "kertenkele", "pelte", "iblis", "bitki", "mantar", "rat":
 			if _pending >= 0.0 or _thrust_left > 0.0:
 				return false
 			if _cd - delta > 0.0:
 				_cd -= delta
+				return true
+		"ork", "golem":
+			if _pending >= 0.0 or _pending2 >= 0.0 or _thrust_left > 0.0:
+				return false
+			if minf(_cd, _cd2) - delta > 0.0:
+				_cd -= delta
+				_cd2 -= delta
 				return true
 	return false
 
@@ -317,8 +389,10 @@ func quiet_remaining() -> float:
 			return _vision_check if _pending < 0.0 else _pending
 		"rontgen", "agac", "iskelet":
 			return _cd
-		"zombie", "slime", "goblin", "gnoll", "kertenkele", "pelte", "iblis", "bitki":
+		"zombie", "slime", "goblin", "gnoll", "kertenkele", "pelte", "iblis", "bitki", "mantar", "rat":
 			return -1.0 if (_pending >= 0.0 or _thrust_left > 0.0) else _cd
+		"ork", "golem":
+			return -1.0 if (_pending >= 0.0 or _pending2 >= 0.0 or _thrust_left > 0.0) else minf(_cd, _cd2)
 	return -1.0
 
 
@@ -336,8 +410,11 @@ func fast_forward(dt: float) -> void:
 				_vision_check -= dt
 			else:
 				_pending -= dt
-		"rontgen", "iblis", "agac", "iskelet", "zombie", "slime", "goblin", "gnoll", "kertenkele", "pelte", "bitki":
+		"rontgen", "iblis", "agac", "iskelet", "zombie", "slime", "goblin", "gnoll", "kertenkele", "pelte", "bitki", "mantar", "rat":
 			_cd -= dt
+		"ork", "golem":
+			_cd -= dt
+			_cd2 -= dt
 
 
 func _valid_target(player: Node2D) -> bool:
@@ -813,6 +890,326 @@ func _process_crystal(delta: float, player: Node2D, dist: float) -> void:
 	_entry_delay = -1.0
 
 
+func _incapacitated() -> bool:
+	return e == null or not is_instance_valid(e) or e.get("is_dead") == true \
+			or (e.has_method("is_incapacitated_now") and bool(e.call("is_incapacitated_now")))
+
+
+static func charge_time_for(dist: float) -> float:
+	var travel: float = dist + float(ORK_CHARGE["over"]) - CHARGE_COAST
+	return clampf(travel / CHARGE_CRUISE, float(ORK_CHARGE["t_min"]), float(ORK_CHARGE["t_max"]))
+
+
+static func charge_length(time: float) -> float:
+	return CHARGE_CRUISE * time + CHARGE_COAST
+
+
+func _process_charge(delta: float, player: Node2D, dist: float) -> void:
+	if _thrust_left > 0.0:
+		_thrust_left -= delta
+		e.call("apply_knockback_force", _lunge_dir, float(ORK_CHARGE["force"]))
+		return
+	if _pending >= 0.0:
+		_pending -= delta
+		if _pending <= 0.0:
+			_pending = -1.0
+			_charge_fire()
+		return
+	_cd -= delta
+	if _cd > 0.0:
+		return
+	if not _valid_target(player) or dist > float(ORK_CHARGE["range_max"]) or dist < float(ORK_CHARGE["range_min"]):
+		_entry_delay = -1.0
+		_cd = 0.3
+		return
+	if not _entry_gate(delta):
+		return
+	if not bool(e.call("_has_line_of_sight", player)):
+		_cd = 0.5
+		return
+	var now_ms: int = Time.get_ticks_msec()
+	if now_ms - _ork_charge_last_ms < ORK_CHARGE_GLOBAL_GAP_MS:
+		_cd = randf_range(ORK_CHARGE_RETRY_MIN, ORK_CHARGE_RETRY_MAX)
+		_entry_delay = -1.0
+		return
+	_ork_charge_last_ms = now_ms
+	var to_p: Vector2 = player.global_position - e.global_position
+	_lunge_dir = to_p.normalized() if to_p.length() > 0.1 else Vector2.RIGHT
+	_charge_time = charge_time_for(to_p.length())
+	var windup: float = float(ORK_CHARGE["windup"])
+	_pending = windup
+	e.set("ability_move_lock", windup - 0.02)
+	e.call("_update_facing", _lunge_dir)
+	var data: Dictionary = {"dir": _lunge_dir, "warn": windup, "len": charge_length(_charge_time), "run": _charge_time + 0.3,
+		"width": float(ORK_CHARGE["width"]), "lvl": _lvl, "src": _net_id()}
+	spawn_world_fx(e.get_tree(), "creature_charge", e.global_position, data, true, e, float(e.get("contact_damage")) * float(ORK_CHARGE["mult"]))
+	_broadcast_world_fx("creature_charge", e.global_position, data)
+	_cd = randf_range(float(ORK_CHARGE["cd_min"]), float(ORK_CHARGE["cd_max"]))
+	_entry_delay = -1.0
+
+
+func _charge_fire() -> void:
+	if _incapacitated():
+		return
+	e.set("ability_move_lock", 0.0)
+	e.call("apply_knockback_force", _lunge_dir, float(ORK_CHARGE["force"]))
+	_thrust_left = _charge_time
+	e.call("_play_ability_attack_anim")
+
+
+func _process_war_cry(delta: float, player: Node2D, dist: float) -> bool:
+	if _pending2 >= 0.0:
+		_pending2 -= delta
+		if _pending2 <= 0.0:
+			_pending2 = -1.0
+			_war_cry_fire()
+		return true
+	_cd2 -= delta
+	if _cd2 > 0.0 or _pending >= 0.0 or _thrust_left > 0.0:
+		return false
+	if not _valid_target(player) or dist > float(WAR_CRY["range"]):
+		_cd2 = 0.4
+		return false
+	var windup: float = float(WAR_CRY["windup"])
+	_pending2 = windup
+	e.set("ability_move_lock", windup + 0.35)
+	e.call("_play_ability_attack_anim")
+	var data: Dictionary = {"warn": windup, "radius": float(WAR_CRY["radius"]), "speed": float(WAR_CRY["ring_speed"]), "src": _net_id()}
+	spawn_world_fx(e.get_tree(), "creature_warcry", e.global_position, data, true, e, 0.0)
+	_broadcast_world_fx("creature_warcry", e.global_position, data)
+	_cd2 = randf_range(float(WAR_CRY["cd_min"]), float(WAR_CRY["cd_max"]))
+	return true
+
+
+func _war_cry_fire() -> void:
+	if _incapacitated():
+		return
+	var pos: Vector2 = e.global_position
+	var radius: float = float(WAR_CRY["radius"])
+	var ring_speed: float = float(WAR_CRY["ring_speed"])
+	var dur: float = float(WAR_CRY["dur"])
+	var mult: float = float(WAR_CRY["mult"])
+	if e.has_method("start_surge"):
+		e.call("start_surge", "cry", dur, mult)
+	var query: GDScript = load("res://scripts/enemy_world/enemy_query.gd")
+	var picked: Array = []
+	for other in query.candidates(e.get_tree(), pos, radius):
+		var o := other as Node2D
+		if o == null or o == e or not is_instance_valid(o) or o.get("is_dead") == true or o.get("is_boss") == true:
+			continue
+		if not o.has_method("start_surge"):
+			continue
+		var d: float = o.global_position.distance_to(pos)
+		if d > radius:
+			continue
+		picked.append([d, o])
+	picked.sort_custom(func(a: Array, b: Array) -> bool: return float(a[0]) < float(b[0]))
+	var tree: SceneTree = e.get_tree()
+	for i in range(mini(picked.size(), int(WAR_CRY["cap"]))):
+		var o: Node2D = picked[i][1]
+		var delay: float = float(picked[i][0]) / ring_speed
+		if delay <= 0.02:
+			o.call("start_surge", "cry", dur, mult)
+			continue
+		var ref: WeakRef = weakref(o)
+		tree.create_timer(delay, false).timeout.connect(func() -> void:
+			var n: Node = ref.get_ref()
+			if n != null and is_instance_valid(n) and n.get("is_dead") != true:
+				n.call("start_surge", "cry", dur, mult))
+
+
+func _process_slam(delta: float, player: Node2D, dist: float) -> void:
+	if _pending >= 0.0:
+		var before: float = _pending
+		_pending -= delta
+		var lead: float = clampf(float(e.get("_melee_hit_delay")) if e.get("_melee_hit_delay") != null else 0.3, 0.05, float(GOLEM_SLAM["warn"]) - 0.05)
+		if before > lead and _pending <= lead and not _incapacitated():
+			e.call("_play_ability_attack_anim")
+		if _pending <= 0.0:
+			_pending = -1.0
+		return
+	_cd -= delta
+	if _cd > 0.0:
+		return
+	if not _valid_target(player) or dist > float(GOLEM_SLAM["trigger"]):
+		_entry_delay = -1.0
+		_cd = 0.25
+		return
+	var warn: float = float(GOLEM_SLAM["warn"])
+	_pending = warn
+	e.set("ability_move_lock", warn + 0.35)
+	var to_p: Vector2 = player.global_position - e.global_position
+	if to_p.length() > 0.1:
+		e.call("_update_facing", to_p.normalized())
+	var data: Dictionary = {"warn": warn, "radius": float(GOLEM_SLAM["radius"]), "lvl": _lvl, "src": _net_id()}
+	spawn_world_fx(e.get_tree(), "creature_slam", e.global_position, data, true, e, float(e.get("contact_damage")) * float(GOLEM_SLAM["mult"]))
+	_broadcast_world_fx("creature_slam", e.global_position, data)
+	_cd = randf_range(float(GOLEM_SLAM["cd_min"]), float(GOLEM_SLAM["cd_max"]))
+
+
+func _process_boulder(delta: float, player: Node2D, dist: float) -> bool:
+	if _pending2 >= 0.0:
+		_pending2 -= delta
+		if _pending2 <= 0.0:
+			_pending2 = -1.0
+			_boulder_fire()
+		return true
+	_cd2 -= delta
+	if _cd2 > 0.0 or _pending >= 0.0:
+		return false
+	if not _valid_target(player) or dist > float(BOULDER["range"]) or dist < float(BOULDER["min"]):
+		_cd2 = 0.4
+		return false
+	if not bool(e.call("_has_line_of_sight", player)):
+		_cd2 = 0.5
+		return false
+	_boulder_at = player.global_position
+	var to_p: Vector2 = _boulder_at - e.global_position
+	if to_p.length() > 0.1:
+		e.call("_update_facing", to_p.normalized())
+	_pending2 = float(BOULDER["windup"])
+	e.set("ability_move_lock", float(BOULDER["lock"]))
+	e.call("_play_ability_attack_anim")
+	_cd2 = randf_range(float(BOULDER["cd_min"]), float(BOULDER["cd_max"]))
+	return true
+
+
+func _boulder_fire() -> void:
+	if _incapacitated():
+		return
+	var hand: Vector2 = e.global_position + Vector2(0.0, -34.0)
+	var data: Dictionary = {"from": hand - _boulder_at, "warn": float(BOULDER["flight"]), "radius": float(BOULDER["radius"]), "lvl": _lvl}
+	spawn_world_fx(e.get_tree(), "creature_boulder", _boulder_at, data, true, e, float(e.get("contact_damage")) * float(BOULDER["mult"]))
+	_broadcast_world_fx("creature_boulder", _boulder_at, data)
+
+
+func _process_sprout(delta: float, player: Node2D, dist: float) -> void:
+	if _pending >= 0.0:
+		_pending -= delta
+		if _pending <= 0.0:
+			_pending = -1.0
+			_sprout_fire()
+		return
+	_cd -= delta
+	if _cd > 0.0:
+		return
+	if not _valid_target(player) or dist > float(SPROUT["range"]):
+		_cd = 0.5
+		return
+	_minions = _minions.filter(func(r: WeakRef) -> bool:
+		var n: Node = r.get_ref()
+		return n != null and is_instance_valid(n) and n.get("is_dead") != true)
+	var room: int = int(SPROUT["max_alive"]) - _minions.size()
+	if room <= 0:
+		_cd = 2.0
+		return
+	var n: int = mini(int(SPROUT["count"]), room)
+	_sprout_spots = PackedVector2Array()
+	var base: float = randf() * TAU
+	for i in range(n):
+		var ang: float = base + float(i) / float(n) * TAU + randf_range(-0.25, 0.25)
+		var p: Vector2 = e.global_position + Vector2.from_angle(ang) * Vector2(1.0, 0.8) * randf_range(float(SPROUT["ring_min"]), float(SPROUT["ring_max"]))
+		if GameManager.is_position_blocked_by_walls(p) or GameManager.is_position_blocked_by_terrain(p):
+			continue
+		_sprout_spots.append(p)
+	if _sprout_spots.is_empty():
+		_cd = 1.0
+		return
+	var warn: float = float(SPROUT["warn"])
+	_pending = warn
+	e.set("ability_move_lock", warn + 0.3)
+	e.call("_play_ability_attack_anim")
+	for p: Vector2 in _sprout_spots:
+		var data: Dictionary = {"warn": warn, "from": e.global_position - p}
+		spawn_world_fx(e.get_tree(), "creature_sprout", p, data, true, e, 0.0)
+		_broadcast_world_fx("creature_sprout", p, data)
+	_cd = randf_range(float(SPROUT["cd_min"]), float(SPROUT["cd_max"]))
+
+
+func _sprout_fire() -> void:
+	if _incapacitated():
+		return
+	var scene: Node = e.get_tree().current_scene
+	var spawner: Node = scene.get_node_or_null("EnemySpawner") if scene != null else null
+	if spawner == null or not spawner.has_method("spawn_minion"):
+		return
+	for p: Vector2 in _sprout_spots:
+		var m: Node = spawner.call("spawn_minion", str(SPROUT["id"]), p, e, float(SPROUT["reward"]))
+		if m != null:
+			_minions.append(weakref(m))
+	_sprout_spots = PackedVector2Array()
+
+
+func _process_sprint(delta: float, player: Node2D, dist: float) -> void:
+	if _pending >= 0.0:
+		_pending -= delta
+		if _pending <= 0.0:
+			_pending = -1.0
+			_sprint_fire()
+		return
+	_cd -= delta
+	if _cd > 0.0:
+		return
+	if not _valid_target(player) or dist > float(PACK_SPRINT["range"]):
+		_cd = 0.4
+		return
+	if e.has_method("surge_active") and bool(e.call("surge_active")):
+		_cd = 0.5
+		return
+	var query: GDScript = load("res://scripts/enemy_world/enemy_query.gd")
+	var near: float = float(PACK_SPRINT["near"])
+	_pack = [weakref(e)]
+	for other in query.candidates(e.get_tree(), e.global_position, near):
+		var o := other as Node2D
+		if o == null or o == e or not is_instance_valid(o) or o.get("is_dead") == true:
+			continue
+		if not o.has_method("creature_family") or str(o.call("creature_family")) != "rat" or o.global_position.distance_to(e.global_position) > near:
+			continue
+		if o.has_method("surge_active") and bool(o.call("surge_active")):
+			continue
+		_pack.append(weakref(o))
+		if _pack.size() >= int(PACK_SPRINT["cap"]):
+			break
+	if _pack.size() < int(PACK_SPRINT["min_pack"]):
+		_pack = []
+		_cd = randf_range(1.0, 2.0)
+		return
+	var windup: float = float(PACK_SPRINT["windup"])
+	_pending = windup
+	for r: WeakRef in _pack:
+		var o: Node = r.get_ref()
+		if o == null:
+			continue
+		if o.has_method("_ew_wake"):
+			o.call("_ew_wake")
+		o.set("ability_move_lock", maxf(float(o.get("ability_move_lock")), windup))
+		var oa = o.get("_abilities")
+		if oa != null and oa != self:
+			oa._cd = maxf(oa._cd, randf_range(float(PACK_SPRINT["cd_min"]), float(PACK_SPRINT["cd_max"])))
+	_cd = randf_range(float(PACK_SPRINT["cd_min"]), float(PACK_SPRINT["cd_max"]))
+
+
+func _sprint_fire() -> void:
+	var dur: float = float(PACK_SPRINT["dur"])
+	var mult: float = float(PACK_SPRINT["mult"])
+	for r: WeakRef in _pack:
+		var o: Node = r.get_ref()
+		if o == null or not is_instance_valid(o) or o.get("is_dead") == true:
+			continue
+		if o.has_method("is_incapacitated_now") and bool(o.call("is_incapacitated_now")):
+			continue
+		o.call("start_surge", "sprint", dur, mult)
+	_pack = []
+
+
+static func spawn_spore_burst(tree: SceneTree, pos: Vector2, contact: float, source: Node2D) -> void:
+	if tree == null or tree.get_nodes_in_group(SPORE_BURST_GROUP).size() >= int(SPORE_BURST["cap"]):
+		return
+	var data: Dictionary = {"warn": float(SPORE_BURST["warn"]), "radius": float(SPORE_BURST["radius"])}
+	spawn_world_fx(tree, "creature_spores", pos, data, true, source, contact * float(SPORE_BURST["mult"]))
+	_broadcast_world_fx("creature_spores", pos, data)
+
+
 func _process_bitki(delta: float, player: Node2D, dist: float) -> void:
 	if _pending >= 0.0:
 		var before: float = _pending
@@ -889,7 +1286,7 @@ func _entry_gate(delta: float) -> bool:
 
 
 func _broadcast_enemy_vfx(kind: String, data: Dictionary) -> void:
-	if not (NetworkManager.is_multiplayer_active and NetworkManager.is_host):
+	if not (NetworkManager.net_active(e) and NetworkManager.is_host):
 		return
 	var net_id: int = int(e.get_meta("network_enemy_id", 0))
 	if net_id > 0:
@@ -902,7 +1299,7 @@ func _net_id() -> int:
 
 static func caster_disabled(source, data: Dictionary) -> bool:
 	var c: Variant = source if is_instance_valid(source) else null
-	if c == null and NetworkManager.is_multiplayer_active and not NetworkManager.is_host:
+	if c == null and NetworkManager.net_active((Engine.get_main_loop() as SceneTree).current_scene) and not NetworkManager.is_host:
 		var id: int = int(data.get("src", 0))
 		if id > 0:
 			c = NetworkManager.find_enemy_by_net_id(id)
@@ -912,7 +1309,7 @@ static func caster_disabled(source, data: Dictionary) -> bool:
 static func _broadcast_world_fx(kind: String, pos: Vector2, data: Dictionary) -> void:
 	if DOME_BLOCKED_FX_KINDS.has(kind) and dome_owner_at(Engine.get_main_loop() as SceneTree, pos) != null:
 		return
-	if NetworkManager.is_multiplayer_active and NetworkManager.is_host:
+	if NetworkManager.net_active((Engine.get_main_loop() as SceneTree).current_scene) and NetworkManager.is_host:
 		NetworkManager.broadcast_enemy_ability_fx.rpc(kind, pos, data)
 
 
@@ -981,6 +1378,22 @@ static func spawn_world_fx(tree: SceneTree, kind: String, pos: Vector2, data: Di
 			script_path = "res://scripts/kardes_zone.gd"
 		"bitki_spit":
 			script_path = "res://scripts/bitki_spit.gd"
+		"creature_charge":
+			script_path = "res://scripts/creature_charge.gd"
+		"creature_warcry":
+			script_path = "res://scripts/creature_warcry.gd"
+		"creature_slam":
+			script_path = "res://scripts/creature_slam.gd"
+		"creature_boulder":
+			script_path = "res://scripts/creature_boulder.gd"
+		"creature_spores":
+			script_path = "res://scripts/creature_spores.gd"
+		"creature_sprout":
+			script_path = "res://scripts/creature_sprout.gd"
+		"siege_mark":
+			script_path = "res://scripts/siege_mark.gd"
+		"siege_lane":
+			script_path = "res://scripts/siege_lane.gd"
 		_:
 			return null
 	var node := Node2D.new()
@@ -992,7 +1405,7 @@ static func spawn_world_fx(tree: SceneTree, kind: String, pos: Vector2, data: Di
 	node.position = pos
 	tree.current_scene.add_child(node)
 	node.global_position = pos
-	if kind == "acid" or kind == "charge_lane" or kind == "creature_nova" or kind == "kardes_zone" or kind == "bitki_spit":
+	if GROUND_FX_KINDS.has(kind):
 		place_on_ground(tree, node)
 	return node
 
@@ -1022,6 +1435,12 @@ static func shot_targets(tree: SceneTree) -> Array:
 
 static func deal_special_damage(target: Node, amount: float, source, kind: String, melee: bool = false) -> void:
 	if target == null or not is_instance_valid(target) or amount <= 0.0:
+		return
+	if target is Node2D and HouseSiege.guards(target as Node2D, source):
+		if source is Node2D and is_instance_valid(source):
+			HouseSiege.absorb_hit((source as Node2D).global_position, amount)
+		else:
+			HouseSiege.absorb_shot((target as Node2D).global_position + Vector2(0.0, HouseSiege.PLAYER_FEET), amount)
 		return
 	if target is Node2D and target.is_inside_tree():
 		var dome: Node2D = dome_owner_at(target.get_tree(), (target as Node2D).global_position)
@@ -1056,12 +1475,15 @@ static func clip_ray_to_domes(tree: SceneTree, origin: Vector2, dir: Vector2, ma
 		var pn := p as Node2D
 		if pn != null and pn.get("paladin_zone_active") == true:
 			domes.append([pn.global_position, float(pn.get("paladin_zone_radius"))])
-	if domes.is_empty():
+	var ward: bool = HouseSiege.live != null and is_instance_valid(HouseSiege.live) and HouseSiege.live.ward_up() and not HouseSiege.ward_catches(origin)
+	if domes.is_empty() and not ward:
 		return max_len
 	var step: float = 8.0
 	var d: float = step
 	while d < max_len:
 		var pt: Vector2 = origin + dir * d
+		if ward and HouseSiege.ward_catches(pt):
+			return maxf(d - step * 0.5, step)
 		for dome: Array in domes:
 			if PaladinDome.contains(dome[0], float(dome[1]), pt):
 				return maxf(d - step * 0.5, step)

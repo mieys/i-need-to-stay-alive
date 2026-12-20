@@ -38,7 +38,7 @@ func _cleanup() -> void:
 			n.free()
 	_made.clear()
 	for c: Node in get_children():
-		if is_instance_valid(c) and c.get_script() != null and str(c.get_script().resource_path).get_file().begins_with("gonca_"):
+		if is_instance_valid(c) and c.get_script() != null and str(c.get_script().resource_path).get_file().begins_with("gonca_") or str(c.get_script().resource_path).get_file() == "bitki_spit.gd":
 			c.free()
 	GameManager.game_time = 0.0
 	NetworkManager.is_multiplayer_active = false
@@ -133,11 +133,9 @@ func test_sheets_scenes_tables_and_map_boss_assignment() -> void:
 		assert(not SpawnerScript.TIER_ROSTER[tier].has("filiz1"), "Filiz sıradan doğuşta çıkmaz")
 	assert(BossBarArtScript.display_name("gonca1") == "ZEHİRLİ GONCA" and BossBarArtScript.display_name("filiz1") == "FİLİZ", "boss barı adları")
 	## Harita boss dağıtımı (kullanıcı 2026-11-14)
-	assert(SpawnerScript.boss_tiers_for_map("bataklik") == {5: ["gonca1"], 10: ["banshee1"]}, "Bataklık: K5 Gonca, K10 Banshee")
-	assert(SpawnerScript.boss_tiers_for_map("col") == {5: ["underground1"], 10: ["medusa1"]}, "Çöl: K5 Yeraltı, K10 (son) Medusa")
-	assert(SpawnerScript.boss_tiers_for_map("batik_nekropol") == {5: ["balkabagi1"], 10: ["ucansetan1"]}, "Nekropol: yeri değişen Balkabağı + Uçan Şeytan")
-	assert(SpawnerScript.boss_tiers_for_map("kis") == {5: ["minotaur1"], 10: ["wendigo1"]}, "Ayaz Dağı: yeri değişen Wendigo (K10)")
-	assert(SpawnerScript.boss_tiers_for_map("ana") == SpawnerScript.NEW_BOSS_TIERS and SpawnerScript.boss_tiers_for_map("yok_boyle_harita") == SpawnerScript.NEW_BOSS_TIERS, "tablosu olmayan harita = ana")
+	assert(SpawnerScript.boss_tiers_for_map("bataklik_ada") == {5: ["gonca1"], 10: ["banshee1"]}, "Bataklık: K5 Gonca, K10 Banshee")
+	assert(SpawnerScript.boss_tiers_for_map("col_ada") == {5: ["underground1"], 10: ["medusa1"]}, "Çöl: K5 Yeraltı, K10 (son) Medusa")
+	assert(SpawnerScript.boss_tiers_for_map("ana") == SpawnerScript.NEW_BOSS_TIERS and SpawnerScript.boss_tiers_for_map("yok_boyle_harita") == SpawnerScript.boss_tiers_for_map(MapProfilesScript.DEFAULT_ID), "bilinmeyen kimlik = varsayılan ada")
 	for map_id: String in MapProfilesScript.selectable_ids():
 		for tier in SpawnerScript.boss_tiers_for_map(map_id).keys():
 			for id in SpawnerScript.boss_tiers_for_map(map_id)[tier]:
@@ -151,7 +149,7 @@ func test_sheets_scenes_tables_and_map_boss_assignment() -> void:
 func test_boss_stats_are_the_k5_slot_and_it_never_moves() -> void:
 	var sp: Node = _spawner()
 	var b: Node = _boss(sp)
-	assert(is_equal_approx(b.max_health, 50000.0 * SpawnerScript.BOSS_SOLO_HEALTH_MULT) and is_equal_approx(b.item_shield_max, 60000.0 * SpawnerScript.BOSS_SOLO_HEALTH_MULT), "K5 yuvası x solo (madde 934): %.0f / %.0f" % [b.max_health, b.item_shield_max])
+	assert(is_equal_approx(b.max_health, 50000.0 * SpawnerScript.BOSS_SOLO_HEALTH_MULT * SpawnerScript.BOSS_DEFENSE_CUT_2026_12_13) and is_equal_approx(b.item_shield_max, 60000.0 * SpawnerScript.BOSS_SOLO_HEALTH_MULT * SpawnerScript.BOSS_DEFENSE_CUT_2026_12_13), "K5 yuvası x solo (madde 934): %.0f / %.0f" % [b.max_health, b.item_shield_max])
 	assert(is_equal_approx(b.shield_protection, 0.92) and is_equal_approx(b.contact_damage, 90.0 * SpawnerScript.BOSS_SOLO_DAMAGE_MULT), "soğurma %92, ısırık 90 x solo (madde 934)")
 	assert(b.speed == 0.0, "yerinden kıpırdamaz")
 	assert(b.special_textures.has("spit") and b.special_textures.has("grow") and b.special_textures.has("ring"), "özel klipler")
@@ -328,3 +326,117 @@ func test_player_poison_ticks_for_four_seconds() -> void:
 	assert(absf(lost - 40.0) < 7.0, "4 sn x 10 = ~40 zehir hasarı: %.1f" % lost)
 	assert(real._enemy_poison_timer <= 0.0, "zehir 4 sn sonra biter")
 	_cleanup()
+
+
+func _quiet_kit(boss: Node) -> RefCounted:
+	var kit: RefCounted = boss._abilities._boss_kit
+	kit._seed_cd = 999.0
+	kit._ring_cd = 999.0
+	kit._migrate_cd = 999.0
+	kit._spray_cd = 999.0
+	kit._bite_cd = 999.0
+	return kit
+
+
+func test_poison_spray_warns_then_hits_far_inside_its_cone() -> void:
+	var sp: Node = _spawner()
+	var boss: Node = _boss(sp, Vector2(500, 500))
+	var target: FakePlayer = _player(Vector2(760, 520))
+	var aside: FakePlayer = _player(Vector2(500, 760))
+	aside.remove_from_group("player")
+	aside.add_to_group("remote_players")
+	var kit: RefCounted = _quiet_kit(boss)
+	kit._spray_cd = 0.0
+	kit.process(0.05, target, 260.0)
+	var fx: Array = _fx("bitki_spit")
+	assert(fx.size() == 1, "uzun tükürük uyarısı: %d" % fx.size())
+	var d: Dictionary = fx[0].get("data")
+	assert(str(d["kind"]) == "gonca_spray" and is_equal_approx(float(d["range"]), BossKitScript.SPRAY_RANGE) and float(d["warn"]) >= 0.9, "boss ölçeği: %s" % d)
+	assert(Vector2(d["dir"]).dot((Vector2(760, 520) - Vector2(500, 500)).normalized()) > 0.99, "hedefe kilitli")
+	assert(kit._busy >= BossKitScript.SPRAY_WARN and boss.ability_move_lock >= BossKitScript.SPRAY_WARN, "uyarı boyunca durur")
+	for i in range(15):
+		kit.process(0.02, target, 260.0)
+	assert(boss._special_tex == boss.special_textures["spit"], "püskürtme anına tükürme klibi")
+	fx[0]._process(0.5)
+	assert(target.hits.is_empty(), "uyarıda hasar yok")
+	fx[0]._process(0.55)
+	fx[0]._process(0.25)
+	assert(target.hits.size() == 1 and target.hits[0][1] == "gonca_spray" and float(target.hits[0][0]) > 0.0, "konideki uzak oyuncu: %s" % str(target.hits))
+	assert(aside.hits.is_empty(), "koni dışı etkilenmez")
+	_cleanup()
+
+
+func test_spray_needs_range_and_close_players_get_the_bite_instead() -> void:
+	var sp: Node = _spawner()
+	var boss: Node = _boss(sp, Vector2(500, 500))
+	var far: FakePlayer = _player(Vector2(500 + BossKitScript.SPRAY_RANGE + 60.0, 500))
+	var kit: RefCounted = _quiet_kit(boss)
+	kit._spray_cd = 0.0
+	kit.process(0.05, far, 400.0)
+	assert(_fx("bitki_spit").is_empty() and is_equal_approx(kit._spray_cd, BossKitScript.SPRAY_RETRY), "menzil dışında püskürtmez, kısa süre sonra yeniden bakar")
+	far.global_position = Vector2(560, 500)
+	kit._spray_cd = 0.0
+	kit._bite_cd = 0.0
+	kit.process(0.05, far, 60.0)
+	assert(_fx("bitki_spit").is_empty() and kit._busy > 0.0 and boss._special_tex == boss.special_textures["ring"], "dipteki oyuncuya tükürmez, ısırır")
+	_cleanup()
+
+
+func test_close_player_gets_bitten_automatically() -> void:
+	var sp: Node = _spawner()
+	var boss: Node = _boss(sp, Vector2(500, 500))
+	var near: FakePlayer = _player(Vector2(575, 500))
+	var out: FakePlayer = _player(Vector2(500 + BossKitScript.BITE_RADIUS + 40.0, 520))
+	out.remove_from_group("player")
+	out.add_to_group("remote_players")
+	assert(boss._abilities.melee_blocked(), "dokunma ısırığı kapalı: tek yakın saldırı kitin")
+	var kit: RefCounted = _quiet_kit(boss)
+	kit._bite_cd = 0.0
+	kit.process(0.05, near, 75.0)
+	assert(kit._busy > 0.0 and boss._special_tex == boss.special_textures["ring"], "saldırı klibi")
+	var rings: Array = _fx("gonca_ring")
+	assert(rings.size() == 1 and is_equal_approx(float(rings[0].get("data")["radius"]), BossKitScript.BITE_RADIUS), "küçük diken halkası uyarısı")
+	_step(rings[0], BossKitScript.BITE_HIT * 0.5)
+	assert(near.hits.is_empty(), "isabet klibin vuruş karesinde")
+	_step(rings[0], 1.0)
+	assert(near.hits.size() == 1 and near.hits[0][1] == "gonca_bite" and is_equal_approx(float(near.hits[0][0]), boss.contact_damage), "ısırık + zehir: %s" % str(near.hits))
+	assert(out.hits.is_empty(), "uzaktaki ısırılmaz")
+	for i in range(int(BossKitScript.BITE_CD / 0.02) + 40):
+		kit.process(0.02, near, 75.0)
+	for r: Node in _fx("gonca_ring"):
+		_step(r, 1.0)
+	assert(near.hits.size() >= 2, "yakında kaldıkça yeniden ısırır: %d" % near.hits.size())
+	_cleanup()
+
+
+func test_rooted_plants_are_anchored_and_ignore_pushes() -> void:
+	var sp: Node = _spawner()
+	var boss: Node = _boss(sp, Vector2(2000, 2000))
+	var f: Node = sp.spawn_summon("filiz1", Vector2(520, 500), boss)
+	assert(f.anchored and boss.anchored, "Filiz ve Gonca sabit")
+	var plain: Node = sp._spawn_creature("bitki2", Vector2(900, 900), 778002)
+	assert(not plain.anchored, "sıradan yaratık sabit değil")
+	_cleanup()
+	var w: Object = ClassDB.instantiate("EnemyWorld")
+	var gw: int = 64
+	var b := PackedByteArray()
+	b.resize(gw * gw)
+	w.call("set_grid", b, Vector2i.ZERO, Vector2i(gw, gw), 16.0, Vector2.ZERO)
+	w.call("set_seed", 7)
+	w.call("set_targets", PackedVector2Array([Vector2(505, 500)]), PackedInt32Array([0]), PackedByteArray([1]), PackedByteArray([0]),
+		PackedFloat32Array([12.0]), PackedFloat32Array([0.0]), PackedInt64Array([1]))
+	var anchored_flag: int = int(ClassDB.class_get_integer_constant("EnemyWorld", "F_ANCHORED"))
+	assert(anchored_flag == 1 << 14, "C++ bayrağı: %d" % anchored_flag)
+	var a: int = int(w.call("add_enemy", null, null, Vector2(500, 500), {"radius": 14.0, "speed": 0.0, "contact_interval": 1.0}))
+	var n: int = int(w.call("add_enemy", null, null, Vector2(500, 540), {"radius": 14.0, "speed": 0.0, "contact_interval": 1.0}))
+	w.call("add_enemy", null, null, Vector2(502, 545), {"radius": 14.0, "speed": 0.0, "contact_interval": 1.0})
+	w.call("set_flags", a, anchored_flag)
+	w.call("set_flags", n, 0)
+	w.call("apply_knockback_force", a, Vector2.LEFT, 400.0)
+	w.call("apply_knockback_force", n, Vector2.LEFT, 400.0)
+	w.call("apply_skill_push", a, Vector2.UP, 80.0)
+	for i in 60:
+		w.call("step", 1.0 / 60.0)
+	assert((w.call("get_position", a) as Vector2).distance_to(Vector2(500, 500)) < 0.01, "sabit: itme / geri tepme / oyuncu teması kıpırdatmaz: %s" % w.call("get_position", a))
+	assert((w.call("get_position", n) as Vector2).distance_to(Vector2(500, 540)) > 20.0, "sabit olmayan itilir: %s" % w.call("get_position", n))
+	w.free()

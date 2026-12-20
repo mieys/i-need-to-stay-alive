@@ -235,7 +235,7 @@ func _mobile_select_skill(i: int) -> void:
 
 
 func _on_back_pressed() -> void:
-	get_tree().change_scene_to_file("res://scenes/main_menu.tscn")
+	GameManager.change_scene_file("res://scenes/main_menu.tscn")
 
 
 func _on_start_pressed() -> void:
@@ -274,4 +274,4 @@ func _on_world_map_chosen(map_id: String) -> void:
 	if selected_char == RandomCharacter.ID:
 		_commit_character(RandomCharacter.pick())
 	GameManager.selected_map = map_id
-	get_tree().change_scene_to_file("res://scenes/loading_screen.tscn")
+	GameManager.change_scene_file("res://scenes/loading_screen.tscn")

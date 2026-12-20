@@ -1,7 +1,7 @@
 shader_type canvas_item;
 
 uniform sampler2D veri : filter_nearest;
-uniform vec2 dunya_size = vec2(384.0, 216.0);
+uniform vec2 dunya_size = vec2(960.0, 540.0);
 uniform float strength = 1.4;
 uniform float kisa_genlik = 0.35;
 uniform float boy_genlik = 0.022;
@@ -15,7 +15,7 @@ void fragment() {
 	vec4 v = texelFetch(veri, c, 0) * 255.0;
 	COLOR = vec4(0.0);
 	if (v.a > 127.0) {
-		float h = clamp((v.r - (float(c.y) + 0.5)) / max(v.g, 1.0), 0.0, 1.0);
+		float h = clamp((v.r - 0.5) / max(v.g, 1.0), 0.0, 1.0);
 		float k = pow(h, egri_ussu);
 		float faz = v.b / 255.0;
 		float genlik = min(strength, kisa_genlik + v.g * boy_genlik);

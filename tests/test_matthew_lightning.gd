@@ -251,7 +251,7 @@ func test_passive_gives_move_and_attack_speed() -> void:
 	assert(is_equal_approx(float(player._matthew_momentum), 0.15), "pasif tavanı %15")
 	assert(is_equal_approx(player.get_effective_move_speed(), move0 * 1.15), "tavan: hareket hızı +%15")
 	assert(is_equal_approx(player.get_attack_interval_mult(), iv0 / 1.075), "tavan: saldırı hızı +%7,5")
-	assert(is_equal_approx(player.get_attack_speed_overflow_percent(), over0), "pasif saldırı hızı taşma->saldırı gücü dönüşümüne girmez")
+	assert(is_equal_approx(player.get_attack_speed_overflow_percent(), over0), "pasif saldırı hızı taşma->güç dönüşümüne girmez")
 	assert(int(player.matthew_net_state()[1]) == 1, "tam hız ağa 'güçlenmiş' gider")
 	## Durunca 5 sn'de söner.
 	player.velocity = Vector2.ZERO
@@ -490,6 +490,41 @@ func test_q_dashes_strikes_each_target_and_returns() -> void:
 	player.take_damage(50.0)
 	assert(float(player.match_damage_taken) > dmg0, "atılış bitince yeniden hasar alır")
 	_cleanup()
+
+
+func test_q_plays_trail_sound_on_every_leg_and_hit_sound_on_every_strike() -> void:
+	var player: Node = _make_player()
+	var origin: Vector2 = player.global_position
+	_enemy(origin + Vector2(90.0, 0.0))
+	_enemy(origin + Vector2(0.0, 140.0))
+	var heard: Array = []
+	var catch := func(n: Node) -> void:
+		if n is AudioStreamPlayer2D:
+			_note_stream.call_deferred(n, heard)
+	get_tree().node_added.connect(catch)
+	player._skill_matthew_lightning_strike()
+	await get_tree().create_timer(1.2).timeout
+	get_tree().node_added.disconnect(catch)
+	var trail: int = 0
+	var hit: int = 0
+	var swing: int = 0
+	for path: String in heard:
+		if (player.MATTHEW_Q_TRAIL_SOUNDS as Array).has(path):
+			trail += 1
+		elif path == player.MATTHEW_Q_HIT_SOUND:
+			hit += 1
+		elif path == player.MATTHEW_Q_SWING_SOUND:
+			swing += 1
+	assert(trail == 3, "iki hedefe gidis + donus = 3 citirti: %d" % trail)
+	assert(hit == 2, "her vurusta bir vurus sesi: %d" % hit)
+	assert(swing == 2, "her hedefe gidiste bir savurma sesi, donuste yok: %d" % swing)
+	assert(player.MATTHEW_Q_SWING_SOUND != player.MATTHEW_Q_HIT_SOUND, "savurma ve yumruk ayri parca")
+	_cleanup()
+
+
+func _note_stream(n: Variant, into: Array) -> void:
+	if is_instance_valid(n) and (n as AudioStreamPlayer2D).stream != null:
+		into.append((n as AudioStreamPlayer2D).stream.resource_path)
 
 
 func test_q_path_feeds_ult_charge_once() -> void:
@@ -750,6 +785,56 @@ func test_ult_charges_while_moving_and_bursts_on_r_or_timeout() -> void:
 	_cleanup()
 
 
+## 2026-12-09 (kullanıcı): ulti patlaması yaratıkları 1 sn sersemletir; Matthew da 1 sn sersem durur (yürüyemez, yetenek basamaz).
+func test_ult_burst_stuns_creatures_and_dazes_matthew() -> void:
+	var player: Node = _make_player()
+	await _phys(2)
+	var near: Node2D = _enemy(player.global_position + Vector2(100.0, 0.0))
+	player._skill_shield_dome()
+	player._pop_matthew_dome(true, true)
+	assert(bool(player.is_matthew_dazed()) and bool(player._skill_keys_blocked()), "Matthew sersem: yetenek basamaz")
+	var stars: int = 0
+	for c in player.get_children():
+		if c.scene_file_path == "res://scenes/fx_stun_stars.tscn":
+			stars += 1
+	assert(stars == 1, "başında sersemlik yıldızları")
+	await get_tree().create_timer(ML.BURST_STUN_DELAY + 0.1).timeout
+	assert(bool(near.get("is_stunned")), "patlama yaratığı sersemletir (itmeden sonra)")
+	assert(near.global_position.x > player.global_position.x + 100.5, "sersemletme itmeyi bozmaz: %s" % (near.global_position.x - player.global_position.x))
+	assert(player.velocity.length() < 0.01, "sersemken yürümez")
+	player.set_physics_process(false)
+	for _i in range(70):
+		player._process_matthew_lightning(1.0 / 60.0)
+	assert(not bool(player.is_matthew_dazed()), "1 sn sonra çözülür")
+	player._skill_shield_dome()
+	player._pop_matthew_dome(false, true)
+	assert(not bool(player.is_matthew_dazed()), "patlamadan biten ulti (ölüm vb.) sersemletmez")
+	_cleanup()
+
+
+func test_ball_turns_hot_while_ult_is_on() -> void:
+	var player: Node = _make_player()
+	player.set_physics_process(false)
+	player.item_shield_max = 1000.0
+	player.item_shield_hp = 1000.0
+	player._skill_shield_dome()
+	player._activate_skill2()
+	var ball: Node = player._matthew_ball_fx
+	assert(is_instance_valid(ball) and bool(ball.get("hot")), "ulti açıkken top sıcak (turuncu, kıvılcımlı)")
+	for _i in range(30):
+		ball._process(1.0 / 60.0)
+	var sparks: int = 0
+	for n in get_tree().current_scene.get_children():
+		if n.get_script() == preload("res://scripts/fx_matthew_ground_spark.gd"):
+			sparks += 1
+			n.free()
+	assert(sparks >= 3, "sıcak top etrafına şimşek saçar: %d" % sparks)
+	player._pop_matthew_dome(false, true)
+	player._process_matthew_lightning(1.0 / 60.0)
+	assert(not bool(ball.get("hot")), "ulti bitince top normale döner")
+	_cleanup()
+
+
 ## Tuş akışı: yetenekler standart skill/skill2/skill3 makinelerinden geçer (bedel, süre, bekleme, bitiş temizliği).
 func test_skills_run_through_the_standard_state_machines() -> void:
 	var player: Node = _make_player()
@@ -835,7 +920,7 @@ func test_attack_speed_follows_total_move_speed_from_any_source() -> void:
 	player._matthew_refresh_move_percent()
 	assert(int(player._matthew_move_percent) == 60, "toplam %%60: %d" % player._matthew_move_percent)
 	assert(is_equal_approx(player.get_attack_interval_mult(), iv0 / 1.30), "%%60 hareket hızı -> %%30 saldırı hızı: %s" % (iv0 / player.get_attack_interval_mult()))
-	assert(is_equal_approx(player.get_attack_speed_overflow_percent(), over0), "pasifin saldırı hızı taşma->saldırı gücü dönüşümüne girmez")
+	assert(is_equal_approx(player.get_attack_speed_overflow_percent(), over0), "pasifin saldırı hızı taşma->güç dönüşümüne girmez")
 	## Çok büyük hız: saldırı hızı genel sınırda (%600) durur.
 	player.speed_card_percent = 20.0
 	player._matthew_refresh_move_percent()

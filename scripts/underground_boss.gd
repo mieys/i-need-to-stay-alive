@@ -12,7 +12,7 @@ var _track: Dictionary = {}
 var _spawn_timer: float = MathScript.FIRST_SPAWN_DELAY
 var _line_timer: float = MathScript.FIRST_LINE_DELAY
 var _line_queue: Array = []
-var _rumble_timer: float = 2.5
+var _rumble_timer: float = 5.0
 var _growl_timer: float = 7.0
 var _ambient_timer: float = 11.0
 var _follow_timer: float = 0.0
@@ -30,6 +30,7 @@ func _attach_cracks() -> void:
 	if is_dead or not is_inside_tree():
 		return
 	CracksScript.ensure(self)
+	SoundScript.play(get_tree(), &"birth")
 
 
 func _ew_try_register() -> void:
@@ -52,7 +53,7 @@ func take_damage_host(_amount: float, _is_crit: bool, _shield_pen_percent: float
 	return
 
 
-func _take_dot_damage(_amount: float, _shield_pen: float = 0.0, _bl_src: String = "dot", _tick_interval: float = 0.0) -> void:
+func _take_dot_damage(_amount: float, _shield_pen: float = 0.0, _bl_src: String = "dot", _tick_interval: float = 0.0, _owner_peer: int = 0) -> void:
 	return
 
 
@@ -82,12 +83,12 @@ func die() -> void:
 		_limbs.clear()
 	if is_inside_tree():
 		SoundScript.play(get_tree(), &"rumble_1")
-		SoundScript.play(get_tree(), &"growl_2")
+		SoundScript.play(get_tree(), &"death")
 	super.die()
 
 
 func _is_authority() -> bool:
-	return not NetworkManager.is_multiplayer_active or NetworkManager.is_host
+	return not NetworkManager.net_active(self) or NetworkManager.is_host
 
 
 func _physics_process(delta: float) -> void:
@@ -222,7 +223,7 @@ func _spawn_limb(pos: Vector2, limb_kind: int, limb_fate: int, lifetime: float) 
 	var limb: Node = sp.call("_spawn_creature", LIMB_ID, pos, net_id)
 	if limb == null:
 		return null
-	if NetworkManager.is_multiplayer_active and NetworkManager.is_host:
+	if NetworkManager.net_active(self) and NetworkManager.is_host:
 		sp.call("_announce_spawn", limb, LIMB_ID, pos, LIMB_TIER, false, net_id, false, false)
 	limb.begin_limb(self, limb_kind, limb_fate, lifetime)
 	_limbs.append(limb)
@@ -237,7 +238,7 @@ func _sound_tick(delta: float) -> void:
 	_growl_timer -= delta
 	if _growl_timer <= 0.0:
 		_growl_timer = randf_range(MathScript.GROWL_MIN, MathScript.GROWL_MAX)
-		emit_ability_vfx("worm_growl", {"v": randi_range(1, 3)})
+		emit_ability_vfx("worm_growl", {"v": SoundScript.GROWLS.pick_random()})
 	_ambient_timer -= delta
 	if _ambient_timer <= 0.0:
 		_ambient_timer = randf_range(MathScript.AMBIENT_MIN, MathScript.AMBIENT_MAX)
@@ -253,7 +254,7 @@ func on_ability_vfx(vfx_kind: String, data: Dictionary) -> void:
 				CracksScript.pulse(get_tree())
 		"worm_growl":
 			if is_inside_tree():
-				SoundScript.play(get_tree(), StringName("growl_%d" % clampi(int(data.get("v", 1)), 1, 3)))
+				SoundScript.play(get_tree(), StringName("growl_%d" % (int(data.get("v", 1)) if SoundScript.GROWLS.has(int(data.get("v", 1))) else SoundScript.GROWLS[0])))
 		"worm_ambient":
 			if is_inside_tree():
 				SoundScript.play(get_tree(), &"ambient")

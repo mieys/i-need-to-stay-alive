@@ -76,7 +76,7 @@ Kuzey derin orman biyomu bu yüzden kaldırılıyor (ayrı oturum).
 5. Prototipte "şu an" karesi, aynı oyundaki komşu ekranla yan yana bakılarak seçilir. Tek başına güzel olması yetmez.
 
 ## 7. Kalan istisnalar (iş listesi)
-- Zafer penceresi (`victory_overlay.gd`) ve buff ipucu hâlâ bej kitte (`ui_kit.gd` / `menu_kit.gd`).
+- Buff ipucu hâlâ bej kitte (`ui_kit.gd` / `menu_kit.gd`). Zafer penceresi madde 1257'de koyu ahşaba taşındı.
 - Silahlar: hepsi 0,575 ızgarasında (kullanıcının kendi çizimleri + madde 412'de oturtulan eski ikonlar). Sandık paket sanatına döndü (madde 409, 0,8). Mermi (0,575) ve silahlar karakter ızgarasından (0,903) ince. Ölçüm ve karşılaştırma: madde 406, `tools/proto_20261106/stil_rehberi/piksel_izgara.py`. Otomatik dönüşüm kullanılamıyor. Yapılacaksa mermi ve sandık üreticilerle elle çizilir, silahları kullanıcı çizer. Karar bekliyor.
 - Mini stat panelinin düz glif simgeleri (madde 262) `LINEAR` süzgeçli. Kullanıcının seçimi olduğu için şimdilik duruyor.
 - Ana menü arka planı (Ocak Başı) mavi-mor sıva duvarlı bir çizim. Bu sahne sanatı, panel rengi değil, o yüzden duruyor.

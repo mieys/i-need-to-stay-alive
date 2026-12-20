@@ -20,18 +20,6 @@ func test_catalog_has_every_weapon_with_icon_name_and_text() -> void:
 	assert(WeaponCatalog.is_valid(WeaponCatalog.DEFAULT_KEY))
 
 
-func test_every_weapon_has_unique_stat_bars() -> void:
-	var seen: Dictionary = {}
-	for key: String in WeaponCatalog.KEYS:
-		assert(WeaponCatalog.STAT_BARS.has(key), "%s stat çubuğu değerleri yok" % key)
-		var v: Array = WeaponCatalog.stat_bars(key)
-		assert(v.size() == 4, "%s: 4 değer bekleniyordu" % key)
-		for n in v:
-			assert(int(n) >= 1 and int(n) <= WeaponCatalog.STAT_BAR_MAX, "%s: değer 1..%d dışında" % [key, WeaponCatalog.STAT_BAR_MAX])
-		assert(not seen.has(str(v)), "%s ile %s aynı stat çubuklarına sahip" % [key, seen.get(str(v), "")])
-		seen[str(v)] = key
-
-
 func test_every_character_has_stat_bars() -> void:
 	for cid in Characters.DEFS:
 		assert(Characters.STAT_BARS.has(cid), "%s karakter stat çubuğu değerleri yok" % cid)
@@ -64,7 +52,7 @@ func test_picker_writes_selection_and_grid_lists_all() -> void:
 	assert(is_instance_valid(popup), "silah ızgarası açılmadı")
 	var buttons: Array = popup.find_children("*", "Button", true, false).filter(func(b: Button) -> bool: return b.text == "")
 	assert(buttons.size() == WeaponCatalog.KEYS.size(), "ızgarada %d silah düğmesi bekleniyordu: %d" % [WeaponCatalog.KEYS.size(), buttons.size()])
-	(buttons[1] as Button).pressed.emit() ## 2. sıradaki = Ateş Asası
+	(buttons[1] as Button).pressed.emit() ## 2. sıradaki
 	assert(GameManager.selected_start_weapon == WeaponCatalog.KEYS[1], "ızgaradan seçim yazılmadı")
 	assert(not is_instance_valid(picker.get("_popup")) or (picker.get("_popup") as Node).is_queued_for_deletion(), "seçince ızgara kapanmadı")
 	picker.queue_free()
@@ -90,16 +78,13 @@ func test_character_select_has_weapon_picker() -> void:
 			break
 	desk.call("_on_option_pressed", other)
 	assert(GameManager.selected_start_weapon == other, "SİLAH sekmesinde seçilen silah başlangıç silahı olmalı")
-	## 2026-11-13: seçilen silahın stat çubukları ayrıntı kutusunda; silah değişince değerler de değişir.
-	var bars: Control = desk.get("_detail_bars")
-	assert(bars != null and bars.visible, "SİLAH sekmesinde stat çubukları görünmüyor")
-	assert(bars.call("values") == WeaponCatalog.stat_bars(other), "çubuklar seçilen silahın değerlerini göstermiyor")
+	## 2026-12-16: silah stat ikon/çubukları kaldırıldı; ayrıntı kutusunda yalnız ad + tür + silahın özellik açıklaması.
+	assert(desk.get("_detail_bars") == null, "silah stat çubukları kaldırılmış olmalı")
+	var desc: Label = desk.get("_detail_desc")
+	assert(desc.text.contains(WeaponCatalog.trait_text(other)), "ayrıntı kutusu seçilen silahın açıklamasını göstermiyor: %s" % desc.text)
 	var third: String = WeaponCatalog.KEYS[0] if other != WeaponCatalog.KEYS[0] else WeaponCatalog.KEYS[1]
 	desk.call("_on_option_pressed", third)
-	assert(bars.call("values") == WeaponCatalog.stat_bars(third), "silah değişince çubuklar güncellenmedi")
-	desk.call("_set_tab", "pet")
-	assert(not bars.visible, "EVCİL sekmesinde silah çubukları görünmemeli")
-	desk.call("_set_tab", "weapon")
+	assert(desc.text.contains(WeaponCatalog.trait_text(third)), "silah değişince açıklama güncellenmedi: %s" % desc.text)
 	## 2026-11-16 (madde 748): seçili karakterin Hasar/Savunma/Çeviklik/Destek çubukları orta panelde, yeteneklerin üstünde.
 	var cbars: Control = desk.get("_char_bars")
 	assert(cbars != null, "orta panelde karakter stat çubukları yok")

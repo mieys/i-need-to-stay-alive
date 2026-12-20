@@ -29,12 +29,14 @@ const SLOT := {
 	"s:korsan_sicrayis": "q", "s:korsan_patlat": "q", "s:korsan_bomba": "e", "s:korsan_bombardiman": "r", "s:korsan_pasif": "p",
 	"s:melek_can": "q", "s:melek_kalkan": "e", "s:melek_korku": "r", "s:melek_pasif": "p",
 	"s:necro_savasci": "q", "s:necro_okcu": "e", "s:necro_ordu": "r", "s:necro_ruh": "p",
-	"s:shaman_totem": "q", "s:shaman_totem_alan": "q", "s:shaman_kalkan_totemi": "e", "s:shaman_kalkan_alan": "e", "s:shaman_golem_alan": "r",
+	"s:shaman_totem": "q", "s:shaman_kaya": "q", "s:shaman_totem_alan": "q", "s:shaman_kalkan_totemi": "e", "s:shaman_kalkan_alan": "e", "s:shaman_golem_alan": "r",
 	"s:vampir_kan_emme": "q", "s:vampir_yarasa_temas": "e", "s:vampir_yarasa_r": "r", "s:vampir_r_patlama": "r", "s:vampir_pasif": "p",
 	"s:hadime_lanet": "q", "s:hadime_lanet_patlama": "q", "s:hadime_kuyu": "e", "s:hadime_kabus": "r",
 	"s:cadi_duman": "q", "s:cadi_supurge_temas": "e", "s:cadi_supurge": "e", "s:cadi_patlama": "r", "s:cadi_don": "r", "s:cadi_korku": "r",
 	"s:cadi_iksir": "r", "s:cadi_kalkan": "r",
 	"s:pembe_cam": "e", "s:pembe_diken": "q", "s:pembe_isin": "r", "s:pembe_zirh": "p", "s:pembe_cam_patlama": "e", "s:pembe_silah": "q", "s:pembe_kalp": "q", "s:pembe_kale": "q",
+	"s:demirci_ors": "q", "s:demirci_sert_deri": "q", "s:demirci_sarsici": "q", "s:demirci_buldozer": "e", "s:demirci_yikim": "e", "s:demirci_tav": "r", "s:demirci_sertlesmis": "r",
+	"s:demirci_kizil_tav": "r", "s:demirci_pasif": "p",
 	"s:ruhani_tank": "f", "s:ruhani_can": "f", "s:ruhani_kalkan_bagi": "f",
 	"s:ruhani_para": "f", "s:ruhani_adc": "f", "s:ruhani_taktik": "f", "s:ruhani_savas_sevki": "f", "s:ruhani_toplayici": "f",
 	"dot:shaman_pasif": "p", "s:hadime_pasif": "p",
@@ -45,7 +47,7 @@ const NAMES := {
 	"dot:ari_zehri": "Arı zehri", "s:oakley_sarmasik": "Sarmaşık",
 	"s:matthew_tilki_hucumu": "Tilki hücumu", "s:matthew_simsek_hucumu": "Şimşek", "s:matthew_elektrik_topu": "Elektrik topu",
 	"s:matthew_kubbe": "Plazma patlaması", "s:matthew_kopek": "Köpek", "s:matthew_yildirim_izi": "Yıldırım izi",
-	"s:kelebek_ruhu": "Kelebek lazeri", "s:evcil_kirpi": "Kirpi dikenleri", "s:evcil_peri": "Peri", "s:evcil_hayalet": "Hayalet örtüsü", "s:evcil_ayi": "Ayı",
+	"s:kelebek_ruhu": "Savaş Kuşu lazeri", "s:evcil_peri": "Metanet Kuşu", "s:evcil_hayalet": "Hayalet örtüsü", "s:evcil_ayi": "Ayı", "s:evcil_dovuscu": "Dövüşçü Kedi",
 	"s:buyucu_sekme": "Sekme", "s:buyucu_arcane_patlama": "Arcane patlama", "s:buyucu_kasirga": "Hortum", "s:buyucu_buz_nova": "Don Nova",
 	"s:buyucu_meteor": "Meteor", "s:buyucu_degisim": "Set değişimi",
 	"s:assasin_dash2": "Şahin hamlesi", "s:assasin_gorunmez": "Gölge adımı", "s:assasin_dash": "Gölge hücumu", "s:assasin_pasif": "Gölge ikizi",
@@ -55,12 +57,14 @@ const NAMES := {
 	"s:korsan_sicrayis": "Barut sıçrayışı", "s:korsan_bomba": "Bomba", "s:korsan_bombardiman": "Bombardıman",
 	"s:melek_can": "Can basma", "s:melek_kalkan": "Kalkan yenileme", "s:melek_korku": "Kutsal korku", "s:melek_pasif": "Pasif",
 	"s:necro_savasci": "Savaşçılar", "s:necro_okcu": "Okçular", "s:necro_ordu": "Ölüler ordusu",
-	"s:shaman_totem": "Totem atışı", "s:shaman_totem_alan": "Totem alanı", "s:shaman_kalkan_totemi": "Kalkan totemi", "s:shaman_kalkan_alan": "Totem alanı", "s:shaman_golem_alan": "Golem alanı",
+	"s:shaman_totem": "Totem atışı", "s:shaman_kaya": "Yuvarlanan taş", "s:shaman_totem_alan": "Totem alanı", "s:shaman_kalkan_totemi": "Kalkan totemi", "s:shaman_kalkan_alan": "Totem alanı", "s:shaman_golem_alan": "Golem alanı",
 	"s:vampir_kan_emme": "Kan emme", "s:vampir_yarasa_temas": "Yarasa teması", "s:vampir_yarasa_r": "Yarasalar", "s:vampir_r_patlama": "Patlama", "s:vampir_pasif": "Can emme",
 	"s:hadime_lanet": "Lanet", "s:hadime_lanet_patlama": "Lanet patlaması", "s:hadime_kuyu": "Lanet çukuru", "s:hadime_kabus": "Karabasan",
 	"s:cadi_duman": "Zehirli duman", "s:cadi_supurge_temas": "Süpürge teması", "s:cadi_supurge": "Süpürge", "s:cadi_patlama": "İksir patlaması",
 	"s:cadi_don": "Don iksiri", "s:cadi_korku": "Korku iksiri", "s:cadi_iksir": "İksir", "s:cadi_kalkan": "Kalkan iksiri",
 	"s:pembe_cam": "Pembe cam duvar", "s:pembe_diken": "Diken salvosu", "s:pembe_isin": "Kristal ışın", "s:pembe_zirh": "Pembe zırh", "s:pembe_cam_patlama": "Cam patlaması", "s:pembe_silah": "Cam silahlar", "s:pembe_kalp": "Kristal kalp", "s:pembe_kale": "Uçan kale",
+	"s:demirci_ors": "Örs patlaması", "s:demirci_sert_deri": "Kalın deri", "s:demirci_sarsici": "Sarsıcı patlama", "s:demirci_buldozer": "Buldozer", "s:demirci_yikim": "Yıkım topu",
+	"s:demirci_tav": "Tavlanmış çelik", "s:demirci_sertlesmis": "Sertleşmiş çelik", "s:demirci_kizil_tav": "Kızıl tav", "s:demirci_pasif": "Sağlam bünye",
 	"s:ruhani_tank": "Tank", "s:ruhani_can": "Can", "s:ruhani_kalkan_bagi": "Kalkan bağı",
 	"s:ruhani_para": "Para", "s:ruhani_adc": "Güçlenme", "s:ruhani_taktik": "Taktiksel", "s:ruhani_savas_sevki": "Savaş şevki", "s:ruhani_toplayici": "Toplayıcı",
 	"dot:shaman_pasif": "Totem aurası yanması", "s:hadime_pasif": "Ruh göçü", "s:evcil_slime": "Minik Cadı büyüsü",
@@ -88,10 +92,11 @@ static func source_name(src: String) -> String:
 		return "Evrim"
 	if src.begins_with("dot:"):
 		return {"dot:yanma": "Yanma", "dot:zehir": "Zehir", "dot:kanama": "Kanama"}.get(src, "Süregelen hasar")
-	if src.begins_with("s:evcil") or src == "s:kelebek_ruhu" or src == "s:korsan_papagan_firtinasi":
+	if src.begins_with("s:evcil") or src == "s:kelebek_ruhu":
 		return "Evcil hayvan"
-	if src == "s:esya_diken":
-		return "Eşya"
+	if src.begins_with("s:esya_"):
+		var ik: String = src.trim_prefix("s:esya_")
+		return Items.item_name(ik) if Items.DEFS.has(ik) else "Eşya"
 	if src == "diger":
 		return "Etiketsiz"
 	return src.trim_prefix("s:").replace("_", " ").capitalize()
@@ -218,9 +223,10 @@ const UTIL_LABELS := {
 	"summon": "Çağrılan", "reborn": "Diriltilen iskelet", "passenger": "Süpürgeye binen arkadaş", "flower": "Alınan çiçek",
 	"riposte": "Karşı darbe", "volley": "Üçlü atış", "order": "Verilen emir", "charge_hit": "Hücumla vurulan yaratık",
 	"uses": "Kullanım", "discount": "Dükkan indirimiyle tasarruf (altın)", "profit": "Toplam kâr (altın)",
-	"ap": "Kazanılan kalıcı saldırı gücü", "execute": "İnfaz edilen düşman",
+	"ap": "Kazanılan kalıcı güç", "execute": "İnfaz edilen düşman",
 	"orbs": "Çekilen XP kristali", "xp_pulled": "Çekilen XP",
-	"taunt": "Üstüne çekilen yaratık", "hide": "Çalıya saklanma",
+	"taunt": "Üstüne çekilen yaratık", "hide": "Çalıya saklanma", "pounce": "Yetenek hedefine atlama",
+	"eaten": "Yenen yaratık", "chest": "Getirilen sandık", "found": "Toplanan eşya", "given": "Sepetten verilen eşya",
 }
 const UTIL_DAMAGE := ["during_w", "during"]
 const UTIL_GOLD := ["gold", "discount", "profit"]
@@ -342,14 +348,14 @@ static func live_lines(slot: String, ink: Dictionary) -> PackedStringArray:
 		out.append(lbl.call("ruh", str(int(p.call("get_necro_souls")))))
 	match int(Characters.get_def(GameManager.selected_char_id).get("skill", -1)):
 		11:
-			out.append(lbl.call("saldırı hızı", "+%%%d" % int(round(100.0 * minf(float(p.get("level")) * 0.01, 0.3)))))
+			out.append(lbl.call("silah hızı", "+%%%d" % int(round(100.0 * minf(float(p.get("level")) * 0.01, 0.3)))))
 		43:
 			var mv: int = int(p.get("_matthew_move_percent"))
-			out.append(lbl.call(Loc.t("hareket hızı (+%%%s saldırı hızı)") % str(snappedf(mv * 0.5, 0.5)), "+%%%d" % mv))
+			out.append(lbl.call(Loc.t("hareket hızı (+%%%s silah hızı)") % str(snappedf(mv * 0.5, 0.5)), "+%%%d" % mv))
 		36:
 			out.append(lbl.call("güç yükü", str(int(p.get("_talon_passive_stacks")))))
 		18:
-			out.append(lbl.call("saldırı gücü (altından)", "+%d" % int(p.get("_korsan_gold_ap_applied"))))
+			out.append(lbl.call("güç (altından)", "+%d" % int(p.get("_korsan_gold_ap_applied"))))
 		51:
 			out.append(lbl.call("şans", "+%d" % int(round(float(p.get("_cadi_passive_luck"))))))
 	return out
@@ -377,13 +383,17 @@ static func spirit_live_lines(ink: Dictionary) -> PackedStringArray:
 
 const PET_SOURCES := {
 	"kopek": ["s:matthew_kopek"],
-	"papagan": [],
 	"kelebek": ["s:kelebek_ruhu"],
 	"peri": ["s:evcil_peri"],
-	"kirpi": ["s:evcil_kirpi"],
 	"slime": ["s:evcil_slime"],
 	"hayalet": ["s:evcil_hayalet"],
 	"ayi": ["s:evcil_ayi"],
+	"dovuscu": ["s:evcil_dovuscu"],
+	"araknea": ["s:evcil_araknea"],
+	"cin": ["s:evcil_cin"],
+	"paskalya": ["s:evcil_paskalya"],
+	"damla": ["s:evcil_damla"],
+	"balon": ["s:evcil_balon"],
 }
 
 
@@ -394,7 +404,7 @@ static func pet_totals(key: String, dealt: Dictionary = {}, gain: Dictionary = {
 		gain = BalanceLogScript.gain_snapshot()
 	if prevented.is_empty():
 		prevented = BalanceLogScript.prevented_snapshot()
-	var out: Dictionary = {"dmg": 0.0, "hits": 0, "crit": 0, "heal": 0.0, "shield": 0.0, "prevented": 0.0, "drops": 0, "util": {}}
+	var out: Dictionary = {"dmg": 0.0, "hits": 0, "crit": 0, "heal": 0.0, "shield": 0.0, "prevented": 0.0, "util": {}}
 	var util_all: Dictionary = BalanceLogScript.util_snapshot()
 	for src in PET_SOURCES.get(key, []):
 		var urow: Dictionary = util_all.get(src, {})
@@ -408,8 +418,6 @@ static func pet_totals(key: String, dealt: Dictionary = {}, gain: Dictionary = {
 		out["heal"] += float(g[0])
 		out["shield"] += float(g[1])
 		out["prevented"] += float(prevented.get(src, 0.0))
-	if key == "papagan":
-		out["drops"] = BalanceLogScript.pet_drops()
 	return out
 
 
@@ -418,7 +426,6 @@ static func pet_tooltip_bbcode(key: String, ink: Dictionary) -> String:
 	var c_dmg: String = str(ink.get("damage", "#a82a1e"))
 	var c_hp: String = str(ink.get("health", "#2f7a1f"))
 	var c_sh: String = str(ink.get("shield", "#2a58a8"))
-	var c_gold: String = str(ink.get("value", "#9a6a10"))
 	var c_dim: String = str(ink.get("cooldown", "#5e3f24"))
 	var lines: PackedStringArray = []
 	if float(t["dmg"]) > 0.0:
@@ -432,8 +439,6 @@ static func pet_tooltip_bbcode(key: String, ink: Dictionary) -> String:
 		lines.append(Loc.t("• İyileştirme: [color=%s][b]%s[/b][/color]") % [c_hp, fmt(float(t["heal"]))])
 	if float(t["shield"]) > 0.0:
 		lines.append(Loc.t("• Kalkan: [color=%s][b]%s[/b][/color]") % [c_sh, fmt(float(t["shield"]))])
-	if int(t["drops"]) > 0:
-		lines.append(Loc.t("• Ağaçtan düşürülen eşya: [color=%s][b]%d[/b][/color]") % [c_gold, int(t["drops"])])
 	lines.append_array(util_lines(t.get("util", {}), ink))
 	var live: PackedStringArray = pet_live_lines(key, ink)
 	if lines.is_empty():
@@ -454,9 +459,7 @@ static func pet_live_lines(key: String, ink: Dictionary) -> PackedStringArray:
 	var p: Node = tree.get_first_node_in_group("player") if tree != null else null
 	match key:
 		"kelebek":
-			out.append(Loc.t(fmt_line) % [c_val, Loc.pct("+%%%d" % int(round(PetCatalogScript.KELEBEK_ATTACK_SPEED * 100.0))), Loc.t("saldırı hızı")])
-		"papagan":
-			out.append(Loc.t(fmt_line) % [c_val, "+%d" % int(PetCatalogScript.LUCK_BONUS), Loc.t("şans")])
+			out.append(Loc.t(fmt_line) % [c_val, Loc.pct("+%%%d" % int(round(PetCatalogScript.KELEBEK_ATTACK_SPEED * 100.0))), Loc.t("silah hızı")])
 		"slime":
 			out.append(Loc.t(fmt_line) % [c_val, Loc.pct("-%%%d" % int(round(PetCatalogScript.SLIME_ULT_CDR * 100.0))), Loc.t("ulti bekleme süresi")])
 			if p != null and p.has_method("slime_buff_active") and p.call("slime_buff_active") == true:
@@ -468,4 +471,12 @@ static func pet_live_lines(key: String, ink: Dictionary) -> PackedStringArray:
 	if PetCatalogScript.is_simple(key):
 		for line: Array in PetCatalogScript.stat_lines(key):
 			out.append(Loc.t(fmt_line) % [c_val, str(line[0]), Loc.t(str(line[1]))])
+	var sp: Node = p.get_node_or_null("BasitEvcil") if p != null else null
+	var act: Object = sp.get("act") if sp != null and str(sp.get("kind")) == key else null
+	if act != null:
+		match key:
+			"cin":
+				out.append(Loc.t("• Sonraki sandık: [color=%s][b]%s[/b][/color]") % [c_val, Loc.t("%d sn") % int(ceilf(maxf(0.0, float(act.get("timer")))))])
+			"paskalya":
+				out.append(Loc.t("• Sepette: [color=%s][b]%d[/b][/color]") % [c_val, (act.get("basket") as Array).size()])
 	return out

@@ -8,6 +8,7 @@ const TierDisplay := preload("res://scripts/tier_display.gd")
 const RunSummaryUI := preload("res://scripts/run_summary_ui.gd")
 const RunRecords := preload("res://scripts/run_records.gd")
 const Achievements := preload("res://scripts/achievements.gd")
+const ContractsScript := preload("res://scripts/contracts.gd")
 const MetaProgress := preload("res://scripts/meta_progress.gd")
 const KeyIcon := preload("res://scripts/key_icon.gd")
 const DK := preload("res://scripts/menu_dark_kit.gd")
@@ -451,6 +452,9 @@ func _reward_lines(with_mastery: bool = true) -> Array:
 		var d: Dictionary = Achievements.def_of(str(id))
 		var desc: String = str(d.get("desc", "")).trim_suffix(".")
 		out.append(["check", Loc.t("Başarım · %s") % d.get("name", id) + (" (%s)" % desc if desc != "" else ""), HT.GOOD])
+	for id in _results.get("contracts", []):
+		var cd: Dictionary = ContractsScript.def_of(str(id))
+		out.append(["check", Loc.t("Kontrat · %s") % ContractsScript.title_of(cd) + " (+%d)" % int(cd.get("shards", 0)), HT.GOOD])
 	for map_id: String in KeyIcon.IDS:
 		var n: int = int(GameManager.run_keys.get(map_id, 0))
 		if n > 0:
@@ -500,6 +504,15 @@ func _sprite(rows: Array, pos: Vector2, s: float, cols: Dictionary) -> void:
 
 static func draw_skull(ci: CanvasItem, pos: Vector2, s: float, fill: int = 2, red: bool = false) -> void:
 	SkullIcon.draw_fit(ci, pos + Vector2(4.5, 4.5) * s, 9.0 * s, fill, red)
+
+
+static func draw_crown(ci: CanvasItem, pos: Vector2, s: float) -> void:
+	var cols := {"O": HT.OUTLINE, "Y": HT.PRICE, "H": Color("#c48a3a"), "R": Color("#d9574a")}
+	for j in CROWN.size():
+		var row: String = CROWN[j]
+		for i in row.length():
+			if cols.has(row[i]):
+				ci.draw_rect(Rect2(pos.x + i * s, pos.y + j * s, s, s), cols[row[i]])
 
 
 func _skull(pos: Vector2, s: float, fill: int = 2, red: bool = false) -> void:
@@ -552,7 +565,7 @@ func _glyph(key: String, c: Vector2, s: float) -> void:
 		"check":
 			_sprite(CHECK, p, s, {"O": HT.OUTLINE, "G": Color("#5f9a3c"), "W": Color("#f3f0d8")})
 		"crown":
-			_sprite(CROWN, p, s, {"O": HT.OUTLINE, "Y": HT.PRICE, "H": Color("#c48a3a"), "R": Color("#d9574a")})
+			draw_crown(self, p, s)
 		"soul":
 			DK.ShardIcon.paint(self, p, sz.y)
 		"dmg":
@@ -684,8 +697,9 @@ func _tiles() -> Array:
 		for p in _team:
 			kills += int(p["kills"])
 	var out: Array = [["hg", "SÜRE", RunSummaryUI.format_time(float(_summary.get("time", 0.0)))],
-			["tier", "KADEME", TierDisplay.to_roman(int(_summary.get("tier", 1)))]]
-	if int(_summary.get("layer", 0)) > 0:
+			["tier", "KADEME", str(int(_summary["wave"]))] if int(_summary.get("wave", 0)) > 0 \
+			else ["tier", "KADEME", TierDisplay.to_roman(int(_summary.get("tier", 1)))]]
+	if int(_summary.get("layer", 0)) > 0 and int(_summary.get("wave", 0)) <= 0:
 		out.append(["star", "SONSUZ KAT", str(int(_summary["layer"]))])
 	out.append(["star", "SEVİYE", str(int(_summary.get("level", 1)))])
 	out.append(["skull", "ÖLDÜRME", fmt(kills)])
@@ -992,7 +1006,7 @@ func _draw_detail_cards(rc: Rect2, p: Dictionary) -> void:
 	var rep: Dictionary = p.get("rep", {})
 	_panel(rc, Loc.t("AYRINTI · %s") % str(p.get("name", "")))
 	var hits: int = int(rep.get("hits", 0))
-	var pt: Array = rep.get("pet_t", [0.0, 0.0, 0.0, 0.0, 0])
+	var pt: Array = rep.get("pet_t", [0.0, 0.0, 0.0, 0.0])
 	var cards: Array = [
 		["İSABET", fmt(hits), HT.TEXT],
 		["KRİTİK İSABET", fmt(int(rep.get("crits", 0))), HT.PRICE],
@@ -1210,7 +1224,7 @@ func _draw_gear_weapons(rc: Rect2, rep: Dictionary) -> void:
 	var tx := rc.position.x + 100
 	var tw: float = rc.end.x - 20 - tx
 	var pk: String = str(rep.get("pet", ""))
-	var pt: Array = rep.get("pet_t", [0.0, 0.0, 0.0, 0.0, 0])
+	var pt: Array = rep.get("pet_t", [0.0, 0.0, 0.0, 0.0])
 	var y1 := py + 14
 	_icon_box(Rect2(rc.position.x + 20, y1, 68, 68), _icon("p", pk) if pk != "" else null, HT.ACCENT, HT.INSET)
 	var tag_w: float = _tw(Loc.t("EVCİL"), 32)
@@ -1224,8 +1238,6 @@ func _draw_gear_weapons(rc: Rect2, rep: Dictionary) -> void:
 		pl.append([Loc.t("%s engelledi") % DamageStats.fmt(float(pt[3])), TANK])
 	if float(pt[1]) + float(pt[2]) > 0.0:
 		pl.append([Loc.t("%s can/kalkan") % DamageStats.fmt(float(pt[1]) + float(pt[2])), HT.GOOD])
-	if int(pt[4]) > 0:
-		pl.append([Loc.t("%d eşya buldu") % int(pt[4]), HT.PRICE])
 	var bx := tx
 	for b: Array in pl:
 		var bs: String = str(b[0])
@@ -1318,6 +1330,7 @@ func _draw_gear_stats(rc: Rect2, rep: Dictionary) -> void:
 class Medallion extends Control:
 	const RAD := 56.0
 	var lift := 52.0
+	var glyph := "skull"
 
 	func _ready() -> void:
 		mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -1340,7 +1353,10 @@ class Medallion extends Control:
 		_disk(c, RAD - 12, 4, HT.OUTLINE)
 		_disk(c, RAD - 16, 4, HT.INSET)
 		var board: GDScript = load("res://scripts/game_over_board.gd")
-		board.draw_skull(self, c - Vector2(27, 27), 6.0)
+		if glyph == "crown":
+			board.draw_crown(self, c - Vector2(33, 27), 6.0)
+		else:
+			board.draw_skull(self, c - Vector2(27, 27), 6.0)
 
 
 const VIGNETTE := """shader_type canvas_item;

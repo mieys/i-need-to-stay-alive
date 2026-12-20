@@ -310,6 +310,8 @@ func _run() -> void:
 			await _firstuse()
 		"ab_weapons":
 			await _ab_weapons()
+		"ab_combos":
+			await _ab_combos()
 		"micro_splash":
 			await _micro_splash()
 		"prof_fog":
@@ -1850,6 +1852,82 @@ func _ab_weapons() -> void:
 			p += r[2]
 		sums[state] = [l / cycles, fm / cycles, p / cycles]
 	print("PG AB RESULT weapons: on logic=%.2f mean=%.2f p95=%.2f | off logic=%.2f mean=%.2f p95=%.2f | delta logic=%+.2f mean=%+.2f" % [sums["on"][0], sums["on"][1], sums["on"][2], sums["off"][0], sums["off"][1], sums["off"][2], sums["on"][0] - sums["off"][0], sums["on"][1] - sums["off"][1]])
+
+
+func _set_combos(on: bool) -> void:
+	var nodes: Array = _player.get("owned_weapon_nodes") as Array
+	var owned: Array = _gm.get("owned_weapons") as Array
+	for i in range(mini(nodes.size(), owned.size())):
+		var w: Node = nodes[i]
+		if not is_instance_valid(w):
+			continue
+		if on:
+			w.set_meta("combo_sig", "?")
+		else:
+			w.call("set_enchant", (owned[i] as Dictionary).get("enchant", {}), [])
+	if on:
+		_player.call("refresh_weapon_combos")
+
+
+func _ab_combos() -> void:
+	if not await _boot(_char, _loadout[0]):
+		print("PG BOOTFAIL")
+		return
+	await _prepare(true)
+	_enemy_target = _n
+	_walk = true
+	await _wait(float(_env_int("PG_SETTLE", 25)))
+	var live: int = 0
+	for w in (_player.get("owned_weapon_nodes") as Array):
+		var b: Node = w.get("enchant_behavior") if is_instance_valid(w) else null
+		if b != null and not (b.get("combos") as Array).is_empty():
+			live += 1
+	var synced: Array = []
+	for w in (_player.get("owned_weapon_nodes") as Array):
+		if is_instance_valid(w):
+			synced.append(EnchantDefs.new_weapon_entry(str(w.get_meta("shop_key", "")), 1, 0))
+	_gm.set("owned_weapons", synced)
+	var owned_keys: Array = []
+	for en in (_gm.get("owned_weapons") as Array):
+		owned_keys.append(str((en as Dictionary).get("key", "")))
+	var node_keys: Array = []
+	for w in (_player.get("owned_weapon_nodes") as Array):
+		node_keys.append(str(w.get_meta("shop_key", "")) if is_instance_valid(w) else "-")
+	print("PG COMBOS loadout=%s live=%d owned=%s nodes=%s" % [",".join(_loadout), live, ",".join(owned_keys), ",".join(node_keys)])
+	_set_combos(true)
+	await _wait(0.2)
+	live = 0
+	for w in (_player.get("owned_weapon_nodes") as Array):
+		var b2: Node = w.get("enchant_behavior") if is_instance_valid(w) else null
+		if b2 != null and not (b2.get("combos") as Array).is_empty():
+			live += 1
+	print("PG COMBOS after refresh live=%d" % live)
+	var cycles: int = _env_int("PG_CYCLES", 6)
+	var acc := {"on": [], "off": []}
+	for c in range(cycles):
+		for state in ["on", "off"]:
+			_set_combos(state == "on")
+			await _wait(1.0)
+			var m: Dictionary = await _measure(3.0)
+			acc[state].append([float(m["logic"]), float(m["mean"]), float(m["p95"])])
+		print("PG ABC cycle %d: on logic=%.2f mean=%.2f p95=%.2f | off logic=%.2f mean=%.2f p95=%.2f" % [c, acc["on"][c][0], acc["on"][c][1], acc["on"][c][2], acc["off"][c][0], acc["off"][c][1], acc["off"][c][2]])
+	var sums := {}
+	for state in ["on", "off"]:
+		var l: float = 0.0
+		var fm: float = 0.0
+		var p: float = 0.0
+		for r in acc[state]:
+			l += r[0]
+			fm += r[1]
+			p += r[2]
+		sums[state] = [l / cycles, fm / cycles, p / cycles]
+	var util: Dictionary = (load("res://scripts/balance_log.gd") as GDScript).call("util_snapshot")
+	var trig: Array = []
+	for k in util:
+		if str(k).begins_with("c:"):
+			trig.append("%s=%d/%d" % [k, int((util[k] as Dictionary).get("tetik", 0.0)), int((util[k] as Dictionary).get("hasar", 0.0))])
+	print("PG ABC triggers(tetik/hasar) %s over %.0f s on" % [" ".join(trig), cycles * 4.0])
+	print("PG ABC RESULT combos: on logic=%.2f mean=%.2f p95=%.2f | off logic=%.2f mean=%.2f p95=%.2f | delta logic=%+.2f mean=%+.2f p95=%+.2f" % [sums["on"][0], sums["on"][1], sums["on"][2], sums["off"][0], sums["off"][1], sums["off"][2], sums["on"][0] - sums["off"][0], sums["on"][1] - sums["off"][1], sums["on"][2] - sums["off"][2]])
 
 
 ## Yağmur açık/kapalı ardışık A/B (boş harita, sadece hava): yağmur düğümünün process_mode + visible'ını açıp kapatır.

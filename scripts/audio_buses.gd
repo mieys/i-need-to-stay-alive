@@ -4,6 +4,11 @@ extends RefCounted
 const AMBIENT_BUS := &"Ambient"
 const MUFFLE_BUS := &"BarrierMuffle"
 const MUSIC_BUS := &"Music"
+const FIRE_BUS := &"Fire"
+const HEARTH_BUS := &"Hearth"
+const HEARTH_REVERB := [0.35, 0.7, 22.0, 0.15, 0.8, 0.1, 1.0, 0.1]
+const HEARTH_DRY_FAR := 0.6
+const HEARTH_WET_FAR := 0.4
 const MUFFLE_CUTOFF_HZ := 1200.0
 const MUFFLE_VOLUME_DB := -1.0
 const RIM_WEAPON_BUS := &"BarrierRimWeapon"
@@ -78,6 +83,50 @@ static func route_rim_sound(p: AudioStreamPlayer2D, on: bool) -> void:
 static func ambient_bus() -> StringName:
 	_ensure(AMBIENT_BUS)
 	return AMBIENT_BUS
+
+
+static func fire_bus() -> StringName:
+	if AudioServer.get_bus_index(FIRE_BUS) == -1:
+		_ensure(AMBIENT_BUS)
+		AudioServer.add_bus()
+		var idx: int = AudioServer.bus_count - 1
+		AudioServer.set_bus_name(idx, FIRE_BUS)
+		AudioServer.set_bus_send(idx, AMBIENT_BUS)
+		AudioServer.add_bus_effect(idx, AudioEffectLowPassFilter.new())
+		AudioServer.add_bus_effect(idx, AudioEffectPanner.new())
+	return FIRE_BUS
+
+
+static func set_fire_space(cutoff_hz: float, pan: float) -> void:
+	var idx: int = AudioServer.get_bus_index(FIRE_BUS)
+	if idx == -1:
+		return
+	(AudioServer.get_bus_effect(idx, 0) as AudioEffectLowPassFilter).cutoff_hz = cutoff_hz
+	(AudioServer.get_bus_effect(idx, 1) as AudioEffectPanner).pan = pan
+
+
+static func hearth_bus() -> StringName:
+	if AudioServer.get_bus_index(HEARTH_BUS) == -1:
+		_ensure(AMBIENT_BUS)
+		AudioServer.add_bus()
+		var idx: int = AudioServer.bus_count - 1
+		AudioServer.set_bus_name(idx, HEARTH_BUS)
+		AudioServer.set_bus_send(idx, AMBIENT_BUS)
+		AudioServer.add_bus_effect(idx, AudioEffectLowPassFilter.new())
+		AudioServer.add_bus_effect(idx, AudioEffectPanner.new())
+		AudioServer.add_bus_effect(idx, make_reverb(HEARTH_REVERB))
+	return HEARTH_BUS
+
+
+static func set_hearth_space(cutoff_hz: float, pan: float, far: float) -> void:
+	var idx: int = AudioServer.get_bus_index(HEARTH_BUS)
+	if idx == -1:
+		return
+	(AudioServer.get_bus_effect(idx, 0) as AudioEffectLowPassFilter).cutoff_hz = cutoff_hz
+	(AudioServer.get_bus_effect(idx, 1) as AudioEffectPanner).pan = pan
+	var reverb := AudioServer.get_bus_effect(idx, 2) as AudioEffectReverb
+	reverb.dry = lerpf(HEARTH_REVERB[6], HEARTH_DRY_FAR, far)
+	reverb.wet = lerpf(HEARTH_REVERB[7], HEARTH_WET_FAR, far)
 
 
 static func music_bus() -> StringName:

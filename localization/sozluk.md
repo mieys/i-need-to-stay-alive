@@ -21,13 +21,14 @@ Oyunun terimleri her yerde AYNI karşılıkla çevrilir. Yeni terim çıkınca �
 | Lanet Çukuru (Hadime E) / çukur | Cursed Pit / pit | eski "Kara Delik / Black Hole" (madde 556); evrimler Genişleyen Çukur / Gezgin Çukur / Yer Yarılması (Widening Pit / Wandering Pit / Earth Rupture) |
 | Takas kartı | Trade-off card | |
 | Elit | Elite | |
-| Saldırı Gücü (SG) | Attack Power (AP) | |
-| Saldırı Hızı | Attack Speed | |
+| Güç (eski "Saldırı Gücü / SG", madde 1234) | Power | kısaltma yok; de Kraft, es/pt Poder, fr Puissance, it Potenza, pl Siła, ru Сила, zh 力量 |
+| Silah Hızı (eski "Saldırı Hızı", madde 1241) | Weapon Speed | de Waffentempo, es Velocidad de arma, fr Vitesse d'arme, it Velocità d'arma, pt Velocidade de arma, pl Szybkość broni, ru Скорость оружия, zh 武器速度 |
 | Can Çalma | Lifesteal | |
 | Sıvışma | Evasion | |
 | Şans | Luck | |
 | Diriltme hakkı / kalp | Revive / heart | |
 | Rekor | Record | |
+| Sihirli Küre (eski Yin Yang Kitabı) | Magic Orb | madde 1136; de Magische Kugel, es/pt Orbe mágico, fr Orbe magique, it Sfera magica, pl Magiczna kula, ru Волшебная сфера, zh 魔法宝珠 |
 | Başarım | Achievement | |
 | Koşu | Run | |
 | Sonsuz Mod | Endless Mode | |
@@ -35,6 +36,7 @@ Oyunun terimleri her yerde AYNI karşılıkla çevrilir. Yeni terim çıkınca �
 | Ağacı Koru | Protect the Tree | görev |
 | Saklanma çalılığı | Hiding brush | |
 | Ev kuşatması | House siege | |
+| Kuşatma olayı: Çember / Duvar / Akın | Siege: Ring / Wall / Stampede | dalga içi olay (madde 1128); "Akın" = sürü yolu |
 | Babaanne | Grandma | |
 | Zindan | Dungeon | |
 | Şarjör / doldurma | Magazine / reload | madde 652 Makineli: de Magazin / Nachladen, es cargador / recarga, fr chargeur / rechargement, it caricatore / ricarica, pl magazynek / przeładowanie, pt pente / recarga, ru магазин / перезарядка, zh 弹匣 / 换弹 |
@@ -52,7 +54,7 @@ Oyunun terimleri her yerde AYNI karşılıkla çevrilir. Yeni terim çıkınca �
   bekleme süresini başlıkta canlı gösterir (`skill_icon.gd _strip_cooldown_note`).
 - Kart cümlesi kalıbı `{stat} {amount} artar` -> `{stat} increases by {amount}`: `{stat}` ve `{amount}` AYNEN kalmalı (renklendirilir).
   Stat ifadeleri "senin ..." hâli: "canın" -> "your health".
-- Yetenek ipucu renklendirdiği kelimeleri çevirisiyle arar: hasar=damage, can=health, kalkan=shield, zırh=armor, saldırı hızı=attack speed,
+- Yetenek ipucu renklendirdiği kelimeleri çevirisiyle arar: hasar=damage, can=health, kalkan=shield, zırh=armor, silah hızı=weapon speed,
   bekleme=cooldown, ULTİ=ULTIMATE, TEMEL=BASIC, PASİF=PASSIVE. Açıklama çevirilerinde bu kelimeler aynen geçmeli ki renklensin.
 - `sn` -> `s` ("%d sn" -> "%ds").
 
@@ -61,7 +63,7 @@ Oyunun terimleri her yerde AYNI karşılıkla çevrilir. Yeni terim çıkınca �
 - Bekleme notu "(20 s Abklingzeit)", ondalık VİRGÜL ("1,5 Sekunden"); `_strip_cooldown_note` bu kalıbı da siler.
 - Terimler: Kademe = Stufe, Ruh Kıymığı = Seelensplitter, Ruh Mağazası = Seelenladen, Mana Kalkanı = Manaschild, Seyyar Satıcı = Wanderhändler,
   Demirci = Schmied, Silah Parçacığı = Waffensplitter, XP = EP, Efsun = Verzauberung, Can Çalma = Lebensraub, Sıvışma = Ausweichen,
-  Saldırı Gücü = Angriffskraft, Saldırı Hızı = Angriffstempo, Hız = Tempo, Babaanne = Oma.
+  Güç = Kraft, Silah Hızı = Waffentempo, Hız = Tempo, Babaanne = Oma.
 - İpucu renk kelimeleri: hasar=Schaden, can=Leben, kalkan=Schild, zırh=Rüstung, bekleme=Abklingzeit.
 
 ## Yedi yeni dil (es / fr / it / pt / pl / ru / zh, 2026-11-09)
@@ -74,14 +76,14 @@ Oyunun terimleri her yerde AYNI karşılıkla çevrilir. Yeni terim çıkınca �
   "(10 s di ricarica)", "(10 s de recarga)", "(10 s odnowienia)", "(10 с перезарядки)", "(10秒冷却)". Yeni dil = buraya + regex'e ekle.
 - Kart cümlesi `{stat} {amount} artar`: es "{stat} sube {amount}", fr "{stat} augmente de {amount}", it "{stat} aumenta di {amount}",
   pt "{stat} aumenta {amount}", pl "{stat} rośnie o {amount}", ru "{stat} увеличивается на {amount}", zh "{stat}提高 {amount}".
-- Terim tablosu (Kademe / Ruh Kıymığı / Mana Kalkanı / Seyyar Satıcı / Saldırı Gücü):
-  es Fase / Fragmento de alma / Escudo de maná / Mercader ambulante / Poder de ataque;
-  fr Palier / Éclat d'âme / Bouclier de mana / Marchand ambulant / Puissance d'attaque;
-  it Fase / Frammento d'Anima / Scudo di mana / Mercante Ambulante / Potenza d'attacco;
-  pt Fase / Fragmento de Alma / Escudo de mana / Mercador ambulante / Poder de ataque;
-  pl Etap / Odłamek Duszy / Tarcza many / Wędrowny Kupiec / Siła ataku;
-  ru Этап / Осколок души / Щит маны / Странствующий торговец / Сила атаки;
-  zh 阶段 / 灵魂碎片 / 法力护盾 / 流浪商人 / 攻击力.
+- Terim tablosu (Kademe / Ruh Kıymığı / Mana Kalkanı / Seyyar Satıcı / Güç):
+  es Fase / Fragmento de alma / Escudo de maná / Mercader ambulante / Poder;
+  fr Palier / Éclat d'âme / Bouclier de mana / Marchand ambulant / Puissance;
+  it Fase / Frammento d'Anima / Scudo di mana / Mercante Ambulante / Potenza;
+  pt Fase / Fragmento de Alma / Escudo de mana / Mercador ambulante / Poder;
+  pl Etap / Odłamek Duszy / Tarcza many / Wędrowny Kupiec / Siła;
+  ru Этап / Осколок души / Щит маны / Странствующий торговец / Сила;
+  zh 阶段 / 灵魂碎片 / 法力护盾 / 流浪商人 / 力量.
 - Büyücü Kız ile Cadı ayrı kalsın: fr Magicienne / Sorcière, es Hechicera / Bruja, ru Чародейка / Ведьма, zh 女术士 / 女巫.
 - Karakter özel adları (Talon, Oakley, Matthew, Elara, Necromancer, Shaman, Hadime) her dilde Latin harfli aynen kalır (İngilizcedeki gibi).
 - Fransızcada yüzde boşluklu ("50 %"); biçim dizgesi (`%d` içeren) metinde düz yüzde MUTLAKA `%%` ("%d %%"). Ondalık: Çince nokta,

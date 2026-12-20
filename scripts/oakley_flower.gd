@@ -172,7 +172,7 @@ func _current_shield_amount(body: Node) -> float:
 
 func _is_own_flower() -> bool:
 	var me: int = multiplayer.get_unique_id() if multiplayer.has_multiplayer_peer() else 0
-	return flower_id.begins_with("%d_" % me) or (not NetworkManager.is_multiplayer_active and flower_id.begins_with("0_"))
+	return flower_id.begins_with("%d_" % me) or (not NetworkManager.net_active(self) and flower_id.begins_with("0_"))
 
 
 func _pick_up(body: Node) -> void:
@@ -198,7 +198,7 @@ func _pick_up(body: Node) -> void:
 		body.call("apply_temp_speed_boost", PICKUP_SPEED_BONUS, PICKUP_SPEED_DURATION)
 	if body.has_method("_spawn_floating_text"):
 		body.call("_spawn_floating_text", "+%d" % int(round(heal_amount)), Color(0.5, 1.0, 0.5))
-	if NetworkManager.is_multiplayer_active:
+	if NetworkManager.net_active(self):
 		NetworkManager.broadcast_flower_picked.rpc(flower_id)
 	queue_free()
 

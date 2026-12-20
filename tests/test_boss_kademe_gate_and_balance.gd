@@ -161,8 +161,8 @@ func test_boss_health_and_shield_targets() -> void:
 	assert(is_equal_approx(cut, 0.85), "Boss kesintisi x0.85 olmalı")
 	## 2026-10-06 (Kademe 3 denge turu): ilk bossların can/kalkanı BOSS_PACING ile ayrıca ölçeklenir (Kademe 3: x0.6) - kalkan candan türediği için ikisi de.
 	var pace: float = SpawnerScript.boss_health_pacing(3) * SpawnerScript.late_durability_mult(3) ## 2026-10-06: BOSS_PACING + Kademe 3+ x0.9
-	assert(absf(float(boss.max_health) - prev_health * 0.85 * cut * cut_0926 * pace) < 0.01, "Boss canı öncekinin TAM %%85'i x pacing olmalı: %s (önceki %s)" % [boss.max_health, prev_health])
-	assert(absf(float(boss.item_shield_max) - prev_shield * 0.90 * cut * cut_0926 * pace) < 0.01, "Boss kalkanı öncekinin TAM %%90'ı x pacing olmalı: %s (önceki %s)" % [boss.item_shield_max, prev_shield])
+	assert(absf(float(boss.max_health) - prev_health * 0.85 * cut * cut_0926 * pace * SpawnerScript.BOSS_DEFENSE_CUT_2026_12_13) < 0.01, "Boss canı öncekinin TAM %%85'i x pacing olmalı: %s (önceki %s)" % [boss.max_health, prev_health])
+	assert(absf(float(boss.item_shield_max) - prev_shield * 0.90 * cut * cut_0926 * pace * SpawnerScript.BOSS_DEFENSE_CUT_2026_12_13) < 0.01, "Boss kalkanı öncekinin TAM %%90'ı x pacing olmalı: %s (önceki %s)" % [boss.item_shield_max, prev_shield])
 	_cleanup()
 
 
@@ -190,7 +190,7 @@ func test_boss_damage_up_ten_and_all_creature_damage_down_ten() -> void:
 	rat.contact_damage = 10.0
 	sp._apply_global_buff(rat)
 	## 2026-10-10: sıradan yaratıkların hasarı/canı/kalkanı +%50 (CREATURE_STAT_BOOST); bosslar (yukarıdaki) bu çarpanı almaz.
-	assert(is_equal_approx(SpawnerScript.CREATURE_STAT_BOOST, 1.5), "yaratık güç çarpanı 1,5")
+	assert(is_equal_approx(SpawnerScript.CREATURE_STAT_BOOST, 1.7), "yaratık güç çarpanı 1,7")
 	assert(absf(float(rat.contact_damage) - 10.0 * SpawnerScript.GLOBAL_DAMAGE_BUFF * SpawnerScript.CREATURE_STAT_BOOST * SpawnerScript.CREATURE_DAMAGE_CUT) < 0.001, "Normal yaratık hasarı x GLOBAL_DAMAGE_BUFF x CREATURE_STAT_BOOST olmalı")
 	assert(absf(float(rat.contact_damage) - 10.0 * PREV_GLOBAL_DAMAGE_BUFF * 0.9 * 1.2 * 1.5) < 0.001, "Normal yaratık hasarı öncekinin %%90'ı x1.2 x1.5 olmalı: %s" % rat.contact_damage)
 	_cleanup()

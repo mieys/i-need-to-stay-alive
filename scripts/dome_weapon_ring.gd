@@ -142,7 +142,7 @@ func _find_members(tree: SceneTree) -> Array:
 				ws.append(w)
 		if not ws.is_empty():
 			var my_pid: int = 1
-			if NetworkManager.is_multiplayer_active:
+			if NetworkManager.net_active(self):
 				my_pid = tree.get_multiplayer().get_unique_id()
 			out.append({"node": local, "pid": my_pid, "remote": false, "weapons": ws})
 	for n in tree.get_nodes_in_group("remote_players"):

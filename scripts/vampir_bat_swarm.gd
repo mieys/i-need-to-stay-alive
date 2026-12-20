@@ -13,7 +13,7 @@ const HOME_ARRIVE_DISTANCE := 16.0
 const RELAUNCH_DELAY := 0.35
 const HOME_FOLLOW_RATE := 14.0
 const NET_FOLLOW_RATE := 22.0
-const DRAW_TEXEL := 1.08
+const DRAW_TEXEL := 0.54
 const FRAME_SEQUENCE := [0, 1, 2, 1]
 
 var authoritative: bool = false

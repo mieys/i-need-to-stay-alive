@@ -9,14 +9,16 @@ const SOUNDS := {
 	&"rumble_2": [DIR + "rumble_2.wav", -7.0, 1.5, false],
 	&"rumble_3": [DIR + "rumble_3.wav", -7.0, 1.5, false],
 	&"growl_1": [DIR + "growl_1.wav", -9.0, 2.0, false],
-	&"growl_2": [DIR + "growl_2.wav", -9.0, 2.0, false],
 	&"growl_3": [DIR + "growl_3.wav", -8.0, 3.0, false],
 	&"ambient": [PACK_DIR + "Gore And Larvae Loop.wav", -17.0, 8.0, false],
+	&"birth": [DIR + "birth.wav", -6.0, 5.0, false],
+	&"death": [DIR + "death.wav", -5.0, 1.0, false],
 	&"emerge": [DIR + "emerge.wav", -9.0, 0.12, true],
-	&"burst": [DIR + "burst.wav", -8.0, 0.1, true],
+	&"hide": [DIR + "hide.wav", -10.0, 0.12, true],
 	&"spit": [DIR + "spit.wav", -10.0, 0.15, true],
-	&"hiss": [DIR + "hiss.wav", -11.0, 0.2, true],
+	&"idle": [DIR + "idle.wav", -13.0, 2.5, true],
 }
+const GROWLS: Array[int] = [1, 3]
 const MAX_VOICES := 8
 const MAX_DISTANCE := 1100.0
 

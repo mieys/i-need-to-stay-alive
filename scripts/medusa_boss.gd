@@ -3,6 +3,7 @@ extends RefCounted
 
 const AbilitiesScript := preload("res://scripts/enemy_abilities.gd")
 const PembeWallScript := preload("res://scripts/pembe_wall.gd")
+const BossSfxScript := preload("res://scripts/boss_sfx.gd")
 
 const GAZE_FIRST := 3.0
 const GAZE_CD_MIN := 6.0
@@ -52,14 +53,26 @@ var _busy: float = 0.0
 var _queue: Array = []
 var _gaze_count: int = 0
 var _dash_left: float = 0.0
+var _p2_sounded: bool = false
 
 
 func setup(owner_enemy: Node2D) -> void:
 	e = owner_enemy
+	if e.is_inside_tree():
+		BossSfxScript.play_event(e, "medusa_birth")
+	else:
+		e.tree_entered.connect(BossSfxScript.play_event.bind(e, "medusa_birth"), CONNECT_ONE_SHOT)
+
+
+func _sfx(event: String) -> void:
+	e.call("emit_ability_vfx", "boss_event", {"k": "sfx", "s": event})
 
 
 func process(delta: float, player: Node2D, dist: float) -> void:
 	_run_queue(delta)
+	if not _p2_sounded and _phase2():
+		_p2_sounded = true
+		_sfx("medusa_phase2")
 	if _dash_left > 0.0:
 		_dash_left -= delta
 		if _dash_left <= 0.0 or (_valid_target(player) and dist <= DASH_ARRIVE):
@@ -170,6 +183,7 @@ func _fire_gaze(target: Variant, ring: bool) -> void:
 			var t: float = 0.0 if n <= 1 else float(k) / float(n - 1) - 0.5
 			angles.append(aim + fan * t)
 	var data: Dictionary = {"angles": angles, "length": GAZE_LENGTH, "width": GAZE_WIDTH, "warn": GAZE_WARN, "fire": GAZE_FIRE}
+	_sfx("medusa_gaze")
 	AbilitiesScript.spawn_world_fx(e.get_tree(), "medusa_gaze", origin, data, true, e, _dmg(GAZE_DAMAGE))
 	AbilitiesScript._broadcast_world_fx("medusa_gaze", origin, data)
 	_after(maxf(GAZE_WARN - GAZE_ANIM_LEAD, 0.0), _anim.bind("gaze", 0.8))
@@ -180,6 +194,7 @@ func _begin_snake(player: Node2D) -> void:
 	_busy = SNAKE_BUSY
 	_lock(SNAKE_BUSY)
 	_anim("snake", 0.7)
+	_sfx("medusa_bite")
 	var dir: Vector2 = (player.global_position - e.global_position).normalized()
 	_after(SNAKE_HIT_AT, _snake_hit.bind(dir))
 
@@ -200,6 +215,7 @@ func _begin_dash() -> void:
 	_dash_cd = randf_range(DASH_CD_MIN, DASH_CD_MAX) * _haste()
 	_busy = DASH_WINDUP
 	_lock(DASH_WINDUP)
+	_sfx("medusa_dash")
 	_after(DASH_WINDUP, _dash_go)
 
 

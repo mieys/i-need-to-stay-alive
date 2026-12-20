@@ -25,7 +25,20 @@ const LAYOUT_F := {
 	"spawn": Vector2(272.0, 276.0),
 	"exit": Vector2(272.0, 312.0),
 }
-const LAYOUTS := {"d": LAYOUT_D, "e": LAYOUT_E, "f": LAYOUT_F}
+const LAYOUT_G := {
+	"scene": "res://scenes/ev_ici_baked_g.tscn",
+	"room_max": Vector2(528.0, 288.0),
+	"spawn": Vector2(392.0, 244.0),
+	"exit": Vector2(392.0, 280.0),
+	"blocks": [Rect2(436.0, 110.0, 14.0, 17.0), Rect2(512.0, 98.0, 14.0, 29.0)],
+	"desk": Rect2(424.0, 96.0, 104.0, 90.0),
+}
+const LAYOUTS := {"d": LAYOUT_D, "e": LAYOUT_E, "f": LAYOUT_F, "g": LAYOUT_G}
+const KomutaPaneliScript := preload("res://scripts/komuta_paneli.gd")
+const INTRO_SPOTS_G: Array = [
+	["seat", 0], [Vector2(392.0, 216.0), "up"], ["seat", 1], [Vector2(360.0, 248.0), "left"],
+	[Vector2(481.0, 180.0), "up"], [Vector2(140.0, 150.0), "left"], [Vector2(200.0, 150.0), "left"], [Vector2(232.0, 250.0), "left"],
+]
 const INTRO_SPOTS_F: Array = [
 	["seat", 0], [Vector2(168.0, 240.0), "up"], ["seat", 1], [Vector2(232.0, 232.0), "up"],
 	[Vector2(88.0, 152.0), "up"], [Vector2(296.0, 152.0), "left"], [Vector2(72.0, 232.0), "up"], [Vector2(312.0, 248.0), "left"],
@@ -60,6 +73,10 @@ func _apply_layout() -> void:
 func interior_spawn_pos() -> Vector2:
 	return _lay_spawn
 
+
+func home_respawn_pos() -> Vector2:
+	return _exterior_safe_return_pos
+
 const INTERIOR_OFFSET := Vector2(20000.0, 0.0)
 
 const ROOM_MIN := Vector2(16.0, 48.0)
@@ -84,6 +101,7 @@ const ROOM_DOOR_FRAMES := 4
 const WINDOW_TEX_NAME := "Pencere.png"
 const WINDOW_DAY_BELOW := 0.5
 const BabaanneNpcScript := preload("res://scripts/babaanne_npc.gd")
+const BebekNpcScript := preload("res://scripts/bebek_npc.gd")
 const BacaDumaniScript := preload("res://scripts/baca_dumani.gd")
 const CozyEvLightScript := preload("res://scripts/cozy_ev_light.gd")
 const AtmosphereMath := preload("res://scripts/atmosphere_math.gd")
@@ -95,7 +113,9 @@ const EXTERIOR_ENTRANCE_RADIUS := 55.0
 const FALLBACK_EXTERIOR_SAFE_RETURN_POS := Vector2(1926.0, 1389.0)
 
 const HOUSE_LAYER_PATH := "../Harita/ev/Ev"
+const VISUAL_RECT_GROW := 32.0
 const HOUSE_DOOR_LAYER_PATH := "../Harita/ev/ev kapı"
+const TerrainCollisionScript := preload("res://scripts/terrain_collision.gd")
 const BLOCKING_LAYER_PATHS: Array[String] = [
 	"../Harita/ev/Ev",
 	"../Harita/Su/Su",
@@ -106,7 +126,9 @@ var _exterior_entrance_pos: Vector2 = FALLBACK_EXTERIOR_ENTRANCE_POS
 var _exterior_safe_return_pos: Vector2 = FALLBACK_EXTERIOR_SAFE_RETURN_POS
 var _door_x_min: float = FALLBACK_EXTERIOR_ENTRANCE_POS.x - 8.0
 var _door_x_max: float = FALLBACK_EXTERIOR_ENTRANCE_POS.x + 8.0
+var _door_bottom_y: float = FALLBACK_EXTERIOR_ENTRANCE_POS.y + 8.0
 var exterior_house_rect: Rect2 = Rect2()
+var exterior_visual_rect: Rect2 = Rect2()
 
 var _player: CharacterBody2D = null
 var _interior_instance: Node2D = null
@@ -170,6 +192,7 @@ func _ready() -> void:
 	_create_entrance_trigger()
 	_create_exit_trigger()
 	_create_prompt_ui()
+	_door_anim.call_deferred()
 
 	if is_instance_valid(_player):
 		_do_enter_house()
@@ -184,6 +207,7 @@ func _locate_exterior_house() -> void:
 	_exterior_safe_return_pos = FALLBACK_EXTERIOR_SAFE_RETURN_POS
 	_door_x_min = FALLBACK_EXTERIOR_ENTRANCE_POS.x - 8.0
 	_door_x_max = FALLBACK_EXTERIOR_ENTRANCE_POS.x + 8.0
+	_door_bottom_y = FALLBACK_EXTERIOR_ENTRANCE_POS.y + 8.0
 	var house_layer: TileMapLayer = get_node_or_null(HOUSE_LAYER_PATH) as TileMapLayer
 	if house_layer == null:
 		return
@@ -193,11 +217,13 @@ func _locate_exterior_house() -> void:
 	var door_cell := Vector2i(rect.position.x + rect.size.x / 2, rect.end.y - 1)
 	var door_layer: TileMapLayer = get_node_or_null(HOUSE_DOOR_LAYER_PATH) as TileMapLayer
 	var door_cols: Array = [door_cell.x]
+	var door_cells: Array[Vector2i] = []
 	if door_layer != null:
 		var cols: Dictionary = {}
 		for c: Vector2i in door_layer.get_used_cells():
 			if rect.has_point(c):
 				cols[c.x] = true
+				door_cells.append(c)
 		if not cols.is_empty() and not cols.has(door_cell.x):
 			var xs: Array = cols.keys()
 			xs.sort()
@@ -209,10 +235,15 @@ func _locate_exterior_house() -> void:
 	var tile_half_x: float = float(house_layer.tile_set.tile_size.x) * 0.5
 	_door_x_min = house_layer.to_global(house_layer.map_to_local(Vector2i(int(door_cols[0]), door_cell.y)) - Vector2(tile_half_x, 0.0)).x
 	_door_x_max = house_layer.to_global(house_layer.map_to_local(Vector2i(int(door_cols[-1]), door_cell.y)) + Vector2(tile_half_x, 0.0)).x
+	_door_bottom_y = house_layer.to_global(house_layer.map_to_local(door_cell) + Vector2(0.0, float(house_layer.tile_set.tile_size.y) * 0.5)).y
+	var thr: Dictionary = TerrainCollisionScript.door_threshold(door_layer, door_cells)
+	if not thr.is_empty():
+		_door_bottom_y = float(thr["bottom"])
 	var half: Vector2 = Vector2(house_layer.tile_set.tile_size) * 0.5
 	var tl: Vector2 = house_layer.to_global(house_layer.map_to_local(rect.position) - half)
 	var br: Vector2 = house_layer.to_global(house_layer.map_to_local(rect.end - Vector2i.ONE) + half)
 	exterior_house_rect = Rect2(tl, br - tl)
+	exterior_visual_rect = visual_house_rect(house_layer, exterior_house_rect)
 	_exterior_safe_return_pos = _exterior_entrance_pos + Vector2(-16.0, 32.0)
 	var blockers: Array[TileMapLayer] = []
 	for path: String in BLOCKING_LAYER_PATHS:
@@ -232,6 +263,25 @@ func _cell_is_free(layers: Array[TileMapLayer], world: Vector2) -> bool:
 		if layer.get_cell_source_id(layer.local_to_map(layer.to_local(world))) != -1:
 			return false
 	return true
+
+
+static func visual_house_rect(house_layer: TileMapLayer, core: Rect2) -> Rect2:
+	var out: Rect2 = core
+	var parent: Node = house_layer.get_parent()
+	if parent == null or core.size == Vector2.ZERO:
+		return out
+	var near: Rect2 = core.grow(VISUAL_RECT_GROW)
+	for n: Node in parent.get_children():
+		var layer: TileMapLayer = n as TileMapLayer
+		if layer == null or not layer.visible or layer.tile_set == null:
+			continue
+		var half: Vector2 = Vector2(layer.tile_set.tile_size) * 0.5
+		for c: Vector2i in layer.get_used_cells():
+			var mid: Vector2 = layer.to_global(layer.map_to_local(c))
+			var cell := Rect2(mid - half, half * 2.0)
+			if near.intersects(cell):
+				out = out.merge(cell)
+	return out
 
 
 static func _largest_cluster_rect(layer: TileMapLayer) -> Rect2i:
@@ -385,6 +435,8 @@ func collision_rects() -> Array[Rect2]:
 			for r: Rect2 in _footprints(layer, group, layer_name == "Duvarlar"):
 				if r.size.x > 0.0 and r.size.y > 0.0:
 					out.append(r)
+	for block: Rect2 in LAYOUTS.get(layout_id, {}).get("blocks", []):
+		out.append(block)
 	_collision_rects_cache = out
 	return out
 
@@ -763,6 +815,7 @@ func _create_prompt_ui() -> void:
 	_prompt_label.offset_top = -262.0
 	_prompt_label.offset_bottom = -222.0
 	_prompt_label.visible = false
+	preload("res://scripts/menu_dark_kit.gd").style_interact_prompt(_prompt_label)
 	layer.add_child(_prompt_label)
 
 
@@ -796,6 +849,7 @@ func _process(_delta: float) -> void:
 		if not is_instance_valid(_player):
 			return
 	if _transitioning:
+		_set_focus(false)
 		return
 	_sync_spectate_view()
 
@@ -803,6 +857,7 @@ func _process(_delta: float) -> void:
 	if indoors and (_wind_layer == null or _ambient_player == null):
 		_set_outdoor_atmosphere_enabled(false)
 	var f_just_pressed: bool = Input.is_action_just_pressed("interact") and not bool(_player.get("is_chat_typing"))
+	var focus: bool = false
 
 	_process_room_doors(_delta)
 	_process_windows(_delta)
@@ -818,14 +873,46 @@ func _process(_delta: float) -> void:
 			and _walking_into_door(_player.global_position + Vector2(0.0, PLAYER_FEET_OFFSET), Input.get_vector("move_left", "move_right", "move_up", "move_down"))
 		if walking_in:
 			_enter_house()
+		elif _can_give_shield() and _in_ward(_player.global_position) and not _other_interact_prompt():
+			focus = _shield_prompt_and_give(_delta)
 	elif indoors and _player.get("is_dead") != true and is_instance_valid(_babaanne) and _babaanne.can_talk(_player):
 		_prompt_label.text = Loc.t("Babaanneyle konuşmak için %s") % GameManager.get_action_hint_label("interact")
 		_prompt_label.add_to_group(&"interact_prompt")
 		_prompt_label.visible = true
 		if f_just_pressed:
 			_babaanne.talk(_player)
+	elif indoors and near_command_desk():
+		_prompt_label.text = Loc.t("Komuta tezgâhı için %s") % GameManager.get_action_hint_label("interact")
+		_prompt_label.add_to_group(&"interact_prompt")
+		_prompt_label.visible = true
+		if f_just_pressed:
+			open_command_panel()
+	elif _can_give_shield() and (indoors or (_in_ward(_player.global_position) and not _other_interact_prompt())):
+		focus = _shield_prompt_and_give(_delta)
 	else:
 		_prompt_label.visible = false
+	_set_focus(focus)
+
+
+func near_command_desk() -> bool:
+	if not LAYOUTS.has(layout_id) or not LAYOUTS[layout_id].has("desk") or not is_instance_valid(_player):
+		return false
+	if _player.get("is_dead") == true or _player.get("is_downed") == true or GameManager.is_game_over \
+			or GameManager.is_any_blocking_panel_open():
+		return false
+	var feet: Vector2 = _player.global_position + Vector2(0.0, PLAYER_FEET_OFFSET) - INTERIOR_OFFSET
+	return (LAYOUTS[layout_id]["desk"] as Rect2).has_point(feet)
+
+
+func open_command_panel() -> Node:
+	var open: Node = get_tree().get_first_node_in_group(KomutaPaneliScript.GROUP)
+	if open != null:
+		return open
+	var panel: CanvasLayer = KomutaPaneliScript.new()
+	panel.name = "KomutaPaneli"
+	add_child(panel)
+	panel.call("setup", _player)
+	return panel
 
 
 const VIEW_RADIUS := 3000.0
@@ -862,37 +949,145 @@ func _apply_view(inside: bool) -> void:
 	_set_outdoor_atmosphere_enabled(not inside)
 
 
+func set_cinematic_view(inside: bool) -> void:
+	if _interior_instance == null:
+		return
+	_spectate_view = true
+	_spectate_view_in = inside
+	_apply_view(inside)
+
+
+func exterior_door_pos() -> Vector2:
+	return _exterior_entrance_pos
+
+
+func interior_node() -> Node2D:
+	return _interior_instance
+
+
+func interior_view_rect() -> Rect2:
+	var out := Rect2()
+	if _interior_instance == null:
+		return out
+	for c: Node in _interior_instance.get_children():
+		var l := c as TileMapLayer
+		if l == null or l.tile_set == null or l.name == INTERIOR_DOOR_LAYER:
+			continue
+		var used: Rect2i = l.get_used_rect()
+		if used.size == Vector2i.ZERO:
+			continue
+		var ts := Vector2(l.tile_set.tile_size)
+		var r := Rect2(l.to_global(l.map_to_local(used.position) - ts * 0.5), Vector2(used.size) * ts)
+		out = r if out.size == Vector2.ZERO else out.merge(r)
+	return out
+
+
+func start_raid_cinematic() -> Node:
+	if not HouseRaidCinematic.can_play(self):
+		return null
+	return HouseRaidCinematic.play(get_parent() if get_parent() != null else self, self)
+
+
 func _enter_house() -> void:
 	_near_entrance = false
 	_transitioning = true
+	var door: HouseDoorAnim = _door_anim()
+	if door != null:
+		var locked: bool = _lock_player_for_door()
+		door.open(DOOR_ENTER_STAY, true)
+		_send_door_fx(DOOR_FX_ENTER)
+		await get_tree().create_timer(door.open_duration() + DOOR_ENTER_WAIT).timeout
+		if locked:
+			_unlock_player_for_door()
+		if not is_instance_valid(_player) or _player.get("is_dead") == true or _player.get("is_downed") == true \
+				or (_siege != null and _siege.collapsed):
+			_transitioning = false
+			return
 	await _fade_transition(_do_enter_house)
 	_transitioning = false
 
 
+const DOOR_ENTER_WAIT := 0.15
+const DOOR_ENTER_STAY := 0.7
+const DOOR_EXIT_STAY := 0.35
+const DOOR_FX_ENTER := 1
+const DOOR_FX_EXIT := 2
+const HouseDoorAnimScript := preload("res://scripts/house_door_anim.gd")
+var _door: HouseDoorAnim = null
+var _door_checked: bool = false
+
+
+func _door_anim() -> HouseDoorAnim:
+	if _door_checked:
+		return _door if is_instance_valid(_door) else null
+	_door_checked = true
+	var host: Node = get_parent()
+	var layer := get_node_or_null(HOUSE_DOOR_LAYER_PATH) as TileMapLayer
+	if host != null and layer != null:
+		_door = HouseDoorAnimScript.create(layer, host)
+	return _door
+
+
+func _lock_player_for_door() -> bool:
+	if not is_instance_valid(_player) or not _player.has_method("set_menu_input_locked") or _player.get("_menu_input_locked") == true:
+		return false
+	_player.call("set_menu_input_locked", true)
+	return true
+
+
+func _unlock_player_for_door() -> void:
+	if is_instance_valid(_player) and _player.has_method("set_menu_input_locked"):
+		_player.call("set_menu_input_locked", false)
+
+
+func _send_door_fx(mode: int) -> void:
+	var nm: Node = get_tree().root.get_node_or_null("NetworkManager")
+	if nm == null or nm.call("net_active", self) != true:
+		return
+	nm.send_player_vfx(multiplayer.get_unique_id(), "house_door", _exterior_entrance_pos, {"m": mode})
+
+
+func play_remote_door(mode: int) -> void:
+	var door: HouseDoorAnim = _door_anim()
+	if door == null:
+		return
+	if mode == DOOR_FX_EXIT:
+		door.open_now(DOOR_EXIT_STAY)
+	else:
+		door.open(DOOR_ENTER_STAY)
+
+
 var _auto_enter_block_until_msec: int = 0
 const AUTO_ENTER_COOLDOWN_MSEC := 1200
-const DOOR_ENTER_FRAME_W := 8.0
-const DOOR_ENTER_MIN_HALF_W := 10.0
-const DOOR_ENTER_MAX_DY := 44.0
+const DOOR_ENTER_ABOVE := 16.0
+const DOOR_ENTER_BELOW := 10.0
 
 
 func door_center_x() -> float:
 	return (_door_x_min + _door_x_max) * 0.5
 
 
+## 2026-12-16 (kullanıcı: "resmen evin içine girdim ama hâlâ girmiyor, kapıya dokununca girmeli"): kapı oyuğu
+## (`TerrainCollision._carve_house_door`, 16 px hücre) kapı sanatından geniş; eskiden giriş yalnız kapı ortası ±10 px
+## (çerçeve düşülmüş) + ağırlıkla kuzeydi -> kapıya ±11..16 px kayık ya da çapraz yürüyen kapının İÇİNDE durup giremiyordu.
+## Şimdi kapı sanatının tüm genişliği (+ küçük pay) ve kuzey bileşeni olan her yön (çapraz dahil) girer.
+const DOOR_ENTER_SIDE_MARGIN := 6.0
+const DOOR_ENTER_MIN_NORTH := 0.3
+
+
 func _walking_into_door(feet: Vector2, input: Vector2) -> bool:
-	if input.y > -0.5 or absf(input.x) >= -input.y:
+	if input.y > -DOOR_ENTER_MIN_NORTH:
 		return false
-	var half_w: float = maxf(DOOR_ENTER_MIN_HALF_W, (_door_x_max - _door_x_min) * 0.5 - DOOR_ENTER_FRAME_W)
+	var half_w: float = maxf(TerrainCollisionScript.DOOR_MIN_HALF_W, (_door_x_max - _door_x_min) * 0.5) + DOOR_ENTER_SIDE_MARGIN
 	if absf(feet.x - door_center_x()) > half_w:
 		return false
-	var dy: float = feet.y - _exterior_entrance_pos.y
-	return dy >= -8.0 and dy <= DOOR_ENTER_MAX_DY
+	var dy: float = feet.y - _door_bottom_y
+	return dy >= -DOOR_ENTER_ABOVE and dy <= DOOR_ENTER_BELOW
 
 
 func _exit_house() -> void:
 	_transitioning = true
-	await _fade_transition(_do_exit_house)
+	await _fade_transition(_do_exit_house_through_door)
 	_auto_enter_block_until_msec = Time.get_ticks_msec() + AUTO_ENTER_COOLDOWN_MSEC
 	_transitioning = false
 
@@ -908,6 +1103,14 @@ func _do_enter_house() -> void:
 	_near_entrance = false
 	_set_combat_visuals_hidden(true)
 	_set_outdoor_atmosphere_enabled(false)
+
+
+func _do_exit_house_through_door() -> void:
+	_do_exit_house()
+	var door: HouseDoorAnim = _door_anim()
+	if door != null:
+		door.open_now(DOOR_EXIT_STAY + FADE_DURATION, true)
+		_send_door_fx(DOOR_FX_EXIT)
 
 
 func _do_exit_house() -> void:
@@ -957,6 +1160,7 @@ func _set_combat_visuals_hidden(hidden: bool) -> void:
 
 
 var _babaanne: BabaanneNpc = null
+var _bebek: BebekNpc = null
 var _room_doors: Array[Dictionary] = []
 var _windows: Array[Dictionary] = []
 var _window_frame: int = -1
@@ -965,6 +1169,10 @@ var _window_check: float = 0.0
 
 func get_babaanne() -> BabaanneNpc:
 	return _babaanne
+
+
+func get_bebek() -> BebekNpc:
+	return _bebek
 
 
 var _light: CozyEvLight = null
@@ -1001,6 +1209,11 @@ func _spawn_babaanne() -> void:
 	if GameManager.babaanne_dead:
 		_babaanne.queue_free()
 		_babaanne = null
+		return
+	_bebek = BebekNpcScript.new()
+	_interior_instance.add_child(_bebek)
+	_bebek.configure(_babaanne)
+	_babaanne.baby = _bebek
 
 
 func _setup_room_doors() -> void:
@@ -1032,6 +1245,8 @@ func _process_room_doors(delta: float) -> void:
 		feet_pts.append(p.global_position)
 	if is_instance_valid(_babaanne):
 		feet_pts.append(_babaanne.global_position)
+	if is_instance_valid(_bebek) and _bebek.visible:
+		feet_pts.append(_bebek.global_position)
 	for d: Dictionary in _room_doors:
 		var layer: TileMapLayer = d["layer"]
 		var origin: Vector2i = d["origin"]
@@ -1116,10 +1331,15 @@ const COLLAPSE_EJECT_DELAY := 1.1
 const GRANNY_OUT_OFFSET := Vector2(30.0, -4.0)
 
 const HouseHpBarScript := preload("res://scripts/house_hp_bar.gd")
-const HOUSE_BAR_WORLD_W := 96
+const HOUSE_BAR_WORLD_W := 64
 const HOUSE_BAR_WORLD_OFFSET := Vector2(0.0, -84.0)
 
 var _siege: HouseSiege = null
+var _raid_notice_at: float = 0.0
+var _exterior_wear: HouseExteriorWear = null
+var _ward: HouseWard = null
+var _focus_fx: HouseFocusFx = null
+const RAID_NOTICE_GAP := 25.0
 var _intro: HouseIntro = null
 var _damage_fx: HouseDamageFx = null
 var _hp_bar: Control = null
@@ -1139,9 +1359,19 @@ func get_damage_fx() -> HouseDamageFx:
 	return _damage_fx
 
 
+func get_exterior_wear() -> HouseExteriorWear:
+	return _exterior_wear
+
+
+func get_ward() -> HouseWard:
+	return _ward
+
+
 func _setup_siege() -> void:
 	_siege = HouseSiegeScript.new()
 	_siege.house_rect = exterior_house_rect
+	_siege.door_pos = _exterior_entrance_pos
+	_siege.ward_rect = exterior_visual_rect
 	add_child(_siege)
 	_siege.collapsed_changed.connect(_on_siege_collapsed)
 	_siege.granny_hp_changed.connect(_on_granny_hp_changed)
@@ -1152,6 +1382,22 @@ func _setup_siege() -> void:
 	_damage_fx = HouseDamageFxScript.new()
 	_interior_instance.add_child(_damage_fx)
 	_damage_fx.setup(self, _siege, walkable_cells(), Vector2(16.0, 16.0))
+	var house_layer: TileMapLayer = get_node_or_null(HOUSE_LAYER_PATH) as TileMapLayer
+	if house_layer != null and exterior_house_rect.size != Vector2.ZERO:
+		_exterior_wear = HouseExteriorWear.new()
+		_exterior_wear.name = "HouseExteriorWear"
+		house_layer.add_child(_exterior_wear)
+		_exterior_wear.setup(_siege, exterior_house_rect, _exterior_entrance_pos, get_node_or_null(HOUSE_DOOR_LAYER_PATH) as TileMapLayer)
+		var ev_node: Node = house_layer.get_parent()
+		if ev_node != null:
+			_ward = HouseWard.new()
+			_ward.name = "HouseWard"
+			add_child(_ward)
+			_ward.setup(_siege, ev_node, ev_node)
+	_focus_fx = HouseFocusFx.new()
+	_focus_fx.name = "HouseFocusFx"
+	add_child(_focus_fx)
+	_focus_fx.setup(_siege, _ward)
 	var hp_layer := CanvasLayer.new()
 	hp_layer.name = "HouseHpLayer"
 	hp_layer.layer = 38
@@ -1172,7 +1418,7 @@ func _setup_siege() -> void:
 	_hp_bar_world.z_index = 60
 	_hp_bar_world.z_as_relative = false
 	add_child(_hp_bar_world)
-	_hp_bar_world.position = (_exterior_entrance_pos + HOUSE_BAR_WORLD_OFFSET - Vector2(HOUSE_BAR_WORLD_W * 0.5, 0.0)).round()
+	_hp_bar_world.position = (_exterior_entrance_pos + HOUSE_BAR_WORLD_OFFSET - Vector2(_hp_bar_world.size.x * 0.5, 0.0)).round()
 	_damage_fx.hp_bar = _hp_bar
 
 
@@ -1206,7 +1452,7 @@ func window_spot(walk: Dictionary = {}) -> Vector2:
 
 
 func intro_spot(index: int) -> Dictionary:
-	var spots: Array = INTRO_SPOTS_D if layout_id == "d" else INTRO_SPOTS_E if layout_id == "e" else INTRO_SPOTS_F if layout_id == "f" else (INTRO_SPOTS_C if EV_YERLESIMI_C else INTRO_SPOTS)
+	var spots: Array = INTRO_SPOTS_G if layout_id == "g" else INTRO_SPOTS_D if layout_id == "d" else INTRO_SPOTS_E if layout_id == "e" else INTRO_SPOTS_F if layout_id == "f" else (INTRO_SPOTS_C if EV_YERLESIMI_C else INTRO_SPOTS)
 	var spec: Array = spots[posmod(index, spots.size())]
 	if spec[0] is String and is_instance_valid(_babaanne):
 		var seats: Array[Dictionary] = []
@@ -1237,7 +1483,7 @@ func intro_spot(index: int) -> Dictionary:
 
 
 func intro_player_index() -> int:
-	if not NetworkManager.is_multiplayer_active:
+	if not NetworkManager.net_active(self):
 		return 0
 	var ids: Array = []
 	for pid in NetworkManager.lobby_players.keys():
@@ -1275,8 +1521,15 @@ func _process_seat_release() -> void:
 
 
 func _on_siege_attack_started() -> void:
-	if is_instance_valid(_player) and bool(_player.get("is_indoors")) and _player.get("is_dead") != true:
+	if not is_instance_valid(_player) or _player.get("is_dead") == true:
+		return
+	if bool(_player.get("is_indoors")):
 		_notice("warn", "EVE SALDIRIYORLAR!", "Duvarlar çok dayanmaz - dışarı çık ve savaş!", 4.0)
+		return
+	var now: float = Time.get_ticks_msec() / 1000.0
+	if _siege != null and _siege.raided and now >= _raid_notice_at:
+		_raid_notice_at = now + RAID_NOTICE_GAP
+		_notice("warn", "EVE SALDIRIYORLAR!", "Yaratıklar duvarları dövüyor - eve dön!", 4.0)
 
 
 func _on_siege_collapsed(c: bool) -> void:
@@ -1298,6 +1551,61 @@ func _on_siege_collapsed(c: bool) -> void:
 		_notice("ok", "EV ONARILDI", "Kapı yeniden açıldı.", 3.0)
 		if is_instance_valid(_babaanne) and _babaanne.outside and not _babaanne.is_dead:
 			_babaanne.come_home(_exterior_entrance_pos)
+
+
+func _in_ward(pos: Vector2) -> bool:
+	return _siege != null and _siege.house_rect.size != Vector2.ZERO and _siege.ward_edge_dist(pos + Vector2(0.0, PLAYER_FEET_OFFSET)) < 0.0
+
+
+func _other_interact_prompt() -> bool:
+	for n: Node in get_tree().get_nodes_in_group(&"interact_prompt"):
+		if n != _prompt_label and n is CanvasItem and (n as CanvasItem).is_visible_in_tree():
+			return true
+	return false
+
+
+func _shield_prompt_and_give(delta: float) -> bool:
+	_prompt_label.text = Loc.t("Kalkanını eve aktarmak için %s basılı tut") % GameManager.get_action_hint_label("interact")
+	_prompt_label.add_to_group(&"interact_prompt")
+	_prompt_label.visible = true
+	if not _focus_held():
+		return false
+	give_player_shield(delta)
+	return true
+
+
+func _focus_held() -> bool:
+	if not Input.is_action_pressed("interact") or bool(_player.get("is_chat_typing")):
+		return false
+	return Input.get_vector("move_left", "move_right", "move_up", "move_down").length() <= 0.1
+
+
+func _set_focus(on: bool) -> void:
+	if is_instance_valid(_player) and "house_focus" in _player and _player.get("house_focus") != on:
+		_player.set("house_focus", on)
+
+
+func get_focus_fx() -> HouseFocusFx:
+	return _focus_fx
+
+
+func _can_give_shield() -> bool:
+	if _siege == null or _siege.collapsed or _player.get("is_dead") == true or _player.get("is_downed") == true:
+		return false
+	if not _player.has_method("give_shield_to_house"):
+		return false
+	return _siege.shield_room() >= 0.5 and float(_player.get("item_shield_hp")) >= 0.5
+
+
+func give_player_shield(delta: float) -> float:
+	if not _can_give_shield():
+		return 0.0
+	var shield_max: float = float(_player.get("item_shield_max")) if "item_shield_max" in _player else 0.0
+	var want: float = minf(HouseSiege.shield_transfer_rate(shield_max) * delta, _siege.shield_room())
+	var got: float = float(_player.call("give_shield_to_house", want))
+	var boost: float = float(_player.call("heal_power_mult")) if _player.has_method("heal_power_mult") else 1.0
+	_siege.give_shield(got * boost)
+	return got
 
 
 func _eject_local_player() -> void:
@@ -1324,8 +1632,16 @@ func _on_granny_hp_changed(hp: float, dead: bool) -> void:
 		return
 	var was_dead: bool = _babaanne.is_dead
 	_babaanne.on_hp_changed(hp, dead)
-	if dead and not was_dead:
-		_banner("fail", "BABAANNE ÖLDÜ", "Bir daha dönmeyecek...", 5.0)
+	if dead and not was_dead and not GameManager.is_game_over:
+		var focus: Node2D = _bebek if is_instance_valid(_bebek) and _bebek.fallen else _babaanne
+		var cin: GrannyDeathCinematic = GrannyDeathCinematic.play(get_parent() if get_parent() != null else self, focus)
+		cin.finished.connect(_on_granny_cinematic_done)
+
+
+func _on_granny_cinematic_done() -> void:
+	var main: Node = get_parent()
+	if main != null and main.has_method("end_run_granny_dead"):
+		main.call("end_run_granny_dead")
 
 
 func _notice(kind: String, title: String, body: String, hold: float) -> void:

@@ -6,6 +6,7 @@ const EnchantFx := preload("res://scripts/enchant_fx.gd")
 const EnchantArea := preload("res://scripts/enchant_area.gd")
 const BleedWoundFx := preload("res://scripts/bleed_wound_fx.gd")
 const VisionFogScript := preload("res://scripts/vision_fog.gd")
+const ComboRuntime := preload("res://scripts/weapon_combo_runtime.gd")
 const BOUNCE_RANGE := 220.0
 const HOMING_TURN := 9.0
 
@@ -24,6 +25,8 @@ var _haste_until_msec: int = 0
 var _still_time: float = 0.0
 var _heal_budget: float = 0.0
 var _segment_mult: float = 1.0
+var combos: Array = []
+var combo_mem: Dictionary = {}
 
 
 func setup(w: Node2D, s: Dictionary) -> void:
@@ -108,14 +111,14 @@ func owner_player() -> Node:
 
 
 func my_peer() -> int:
-	return multiplayer.get_unique_id() if (NetworkManager.is_multiplayer_active and multiplayer.has_multiplayer_peer()) else 0
+	return multiplayer.get_unique_id() if (NetworkManager.net_active(self) and multiplayer.has_multiplayer_peer()) else 0
 
 
 func can_act() -> bool:
 	var p: Node = owner_player()
 	if p == null:
 		return false
-	return p.get("is_dead") != true and p.get("is_downed") != true and p.get("is_in_merchant_zone") != true
+	return p.get("is_dead") != true and p.get("is_downed") != true and p.get("is_in_merchant_zone") != true and not HouseSiege.sheltered(p)
 
 
 func ap() -> float:
@@ -463,7 +466,10 @@ func modify_damage(dmg: float, t: Node2D) -> float:
 		var pl: Node = owner_player()
 		if pl and float(pl.get("item_shield_max")) > 0.0 and float(pl.get("item_shield_hp")) >= float(pl.get("item_shield_max")) - 0.5:
 			m *= 1.0 + f("full_shield_bonus")
-	return damage_extra(dmg * m, t)
+	var out: float = damage_extra(dmg * m, t)
+	if not combos.is_empty():
+		out = ComboRuntime.modify(self, out, t)
+	return out
 
 
 func damage_extra(dmg: float, _t: Node2D) -> float:
@@ -505,6 +511,8 @@ func configure_projectile(proj: Node2D, target: Node2D, is_extra: bool) -> void:
 		_homing.append([proj, target])
 		proj.set_meta("home_net_id", int(target.get_meta("network_enemy_id", 0)))
 	projectile_extra(proj, target, is_extra)
+	if not combos.is_empty():
+		ComboRuntime.configure_projectile(self, proj, is_extra)
 
 
 func projectile_extra(_proj: Node2D, _target: Node2D, _is_extra: bool) -> void:
@@ -522,7 +530,10 @@ func projectile_look(proj: Node2D) -> Dictionary:
 		d["apex_pause"] = f("apex_pause")
 	if proj != null and int(proj.get_meta("home_net_id", 0)) > 0:
 		d["home_id"] = int(proj.get_meta("home_net_id"))
-	return look_extra(proj, d)
+	var out: Dictionary = look_extra(proj, d)
+	if not combos.is_empty():
+		out = ComboRuntime.look(self, proj, out)
+	return out
 
 
 func look_extra(_proj: Node2D, d: Dictionary) -> Dictionary:
@@ -532,9 +543,54 @@ func look_extra(_proj: Node2D, d: Dictionary) -> Dictionary:
 func on_hit(t: Node, dmg: float, is_primary: bool, proj: Node2D) -> void:
 	if is_enemy(t) and (is_primary or not flag("primary_only")):
 		_generic_hit(t, dmg, is_primary, proj)
+	if not combos.is_empty():
+		ComboRuntime.on_hit(self, t, dmg, is_primary, proj)
 	if proj != null and is_instance_valid(proj):
 		_projectile_follow_up(t, proj)
 	hit_extra(t, dmg, is_primary, proj)
+
+
+func combo_touch(t: Node, dmg: float) -> void:
+	if not combos.is_empty():
+		ComboRuntime.on_hit(self, t, dmg, true, null)
+
+
+func combo_event(event: String, data: Dictionary) -> void:
+	if not combos.is_empty():
+		ComboRuntime.on_event(self, event, data)
+
+
+func combo_speed() -> float:
+	if combos.is_empty():
+		return maxf(0.0, f("combo_speed"))
+	return ComboRuntime.speed(self)
+
+
+func combo_emit(event: String, ctx: Dictionary) -> void:
+	if not combos.is_empty():
+		ComboRuntime.emit(self, event, ctx)
+
+
+func combo_hurt(amount: float, source: Node) -> float:
+	if combos.is_empty():
+		return amount
+	return ComboRuntime.owner_damaged(self, amount, source)
+
+
+func combo_dmg(kind: String, t: Node, amount: float) -> float:
+	if combos.is_empty():
+		return amount
+	return ComboRuntime.trait_dmg(self, kind, t, amount)
+
+
+func combo_add(key: String, t: Node = null) -> float:
+	if combos.is_empty():
+		return 0.0
+	return ComboRuntime.trait_add(self, key, t)
+
+
+func combo_flag(key: String) -> bool:
+	return ComboRuntime.flag(self, key)
 
 
 func _generic_hit(t: Node, dmg: float, is_primary: bool, proj: Node2D) -> void:
@@ -648,6 +704,8 @@ func after_fire(target: Node2D, is_extra: bool) -> void:
 					ang = deg_to_rad(9.0 * float((k + 2) / 2) * (1.0 if k % 2 == 0 else -1.0))
 				weapon.fire_enchant_shot(target, f("volley_delay", 0.09) * float(k + 1), f("volley_dmg", 1.0), ang)
 	fire_extra(target, is_extra)
+	if not combos.is_empty():
+		ComboRuntime.after_fire(self, target, is_extra)
 
 
 func fire_extra(_target: Node2D, _is_extra: bool) -> void:
@@ -674,7 +732,10 @@ func range_mult() -> float:
 
 
 func aoe_mult() -> float:
-	return f("aoe_mult", 1.0) * aoe_extra()
+	var m: float = f("aoe_mult", 1.0) * aoe_extra()
+	if not combos.is_empty():
+		m *= 1.0 + ComboRuntime.peek_next(self, "aoe")
+	return m
 
 
 func aoe_extra() -> float:
@@ -794,6 +855,8 @@ func _process(delta: float) -> void:
 	_tick_dots()
 	_flush_bleed_net()
 	process_extra(delta)
+	if not combos.is_empty():
+		ComboRuntime.process(self, delta)
 
 
 func process_extra(_delta: float) -> void:
@@ -885,7 +948,7 @@ func bleed_look(stacks: int) -> int:
 
 func _bleed_show(t: Node, look: int, secs: float, tick: float, manual: bool = true) -> void:
 	BleedWoundFx.show_on(t, look, secs, my_peer(), tick, false, manual)
-	if not NetworkManager.is_multiplayer_active:
+	if not NetworkManager.net_active(self):
 		return
 	var net_id: int = int(t.get_meta("network_enemy_id", 0))
 	if net_id <= 0:
@@ -920,7 +983,7 @@ func _flush_bleed_net() -> void:
 			break
 	for net_id: int in ids:
 		_bleed_dirty.erase(net_id)
-	if NetworkManager.is_multiplayer_active:
+	if NetworkManager.net_active(self):
 		NetworkManager.broadcast_bleed_wounds.rpc(ids, info)
 
 

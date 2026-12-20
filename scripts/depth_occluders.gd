@@ -33,12 +33,18 @@ const OBJECT_LAYERS: Array = [
 	"Shader Eklenecek/Kayalar 1", "Shader Eklenecek/Kayalar 2", "Shader Eklenecek/Kayalar 3",
 ]
 
+const CASTLE_LAYERS: Array = [
+	"Kale/Kale duvar", "Kale/Kale duvar üst", "Kale/Kale sur", "Kale/Kale", "Kale/Kale kule", "Kale/Kale pencere",
+	"Köprü/Köprü uç",
+]
+
 const BRIDGE_LAYERS: Array = ["Köprü/Köprü alt", "Köprü/Köprü üst"]
 const BridgeDeckScript := preload("res://scripts/bridge_deck.gd")
 const BRIDGE_ROOT_SLACK := 8.0
 const DECK_PROBE := 3.0
 const DECK_TOP_INSET := 12.0
 const DECK_BOTTOM_INSET := 1.0
+const MIN_DECK_AREA := 4.0 * CELL * CELL
 
 const SMITHY_INTERIOR_LAYERS: Array = [
 	"Boxes_grindstone_barrel_rack", "Forge_pillars_boxes", "Bellows_tannery_rack_table", "Tables_shields_w_weapon", "Örs",
@@ -51,6 +57,7 @@ var _last_brush_orter: Array[float] = []
 var brush_visual: Node = null
 var _bridge_materials: Array[ShaderMaterial] = []
 var bridge_rects: Array[Rect2] = []
+var bridge_ends_on_land: bool = false
 var _deck: Dictionary = {}
 var _last_bridge_chars: Array[Vector4] = []
 var _tree_pairs: Array = []
@@ -88,6 +95,7 @@ func setup(harita: Node) -> void:
 	_setup_trees(harita)
 	for group: Array in BUILDING_GROUPS:
 		_setup_building_group(harita, group)
+	_setup_castle(harita, (load("res://scripts/map_profiles.gd") as GDScript).call("current").get("kale_tabanlari", []))
 	for path: String in OBJECT_LAYERS:
 		var layer := harita.get_node_or_null(path) as TileMapLayer
 		if layer != null and layer.tile_set != null and not layer.get_used_cells().is_empty():
@@ -220,6 +228,26 @@ func _setup_building_group(harita: Node, paths: Array) -> void:
 		_add_object_front(layer, per_layer.get(layer, {}), "building")
 
 
+func _setup_castle(harita: Node, table: Array) -> void:
+	if table.is_empty():
+		return
+	for path: String in CASTLE_LAYERS:
+		var layer := harita.get_node_or_null(path) as TileMapLayer
+		if layer != null and layer.tile_set != null and not layer.get_used_cells().is_empty():
+			_add_object_front(layer, castle_bases(layer, table), "building")
+
+
+func castle_bases(layer: TileMapLayer, table: Array) -> Dictionary:
+	var out: Dictionary = {}
+	var origin_y: float = _cell_origin(layer).y
+	for cell: Vector2i in layer.get_used_cells():
+		for entry: Array in table:
+			if (entry[0] as Rect2i).has_point(cell):
+				out[cell] = origin_y + float(entry[1])
+				break
+	return out
+
+
 func sort_buildings_with_creatures(harita: Node) -> Array[Node2D]:
 	var made: Array[Node2D] = []
 	var main: Node = harita.get_parent() if harita != null else null
@@ -339,6 +367,7 @@ func _setup_bridges(harita: Node) -> void:
 			var px := Vector2(ofset.x + float(cell.x) * CELL, ofset.y + float(cell.y) * CELL)
 			world_cells[Vector2i(roundi(px.x / CELL), roundi(px.y / CELL))] = px
 	bridge_rects = BridgeDeckScript.component_rects(world_cells, CELL)
+	bridge_ends_on_land = bool((load("res://scripts/map_profiles.gd") as GDScript).call("current").get("kopru_uclari_kara", false))
 
 
 func building_bases(layers: Array) -> Dictionary:
@@ -458,7 +487,7 @@ func _add_object_front(layer: TileMapLayer, cell_bases: Dictionary, mode: String
 func set_object_tiles(layer: TileMapLayer, tiles: Array, present: bool, saved_bases: Dictionary) -> void:
 	var changed: bool = false
 	for f: Dictionary in fronts:
-		if f["layer"] != layer or f["mode"] != "object":
+		if f["layer"] != layer or not (f["mode"] == "object" or f["mode"] == "tree"):
 			continue
 		var front: TileMapLayer = f["front"]
 		var bases: Dictionary = f["bases"]
@@ -742,10 +771,30 @@ func _union(parent: Dictionary, a: Vector2i, b: Vector2i) -> void:
 		parent[rb] = ra
 
 
+## Karakterin GÖRÜNEN ayağına göre derinlik ayak payı. Sprite düğüm kökünden büyür (evcil boyut bonusu, Talon dev/form, Hadime R,
+## Şaman golem, vampir yarasa...): büyüyünce ayak aşağı iner, sabit FEET_OFFSET ile karakter önünde durduğu çalının / nesnenin
+## arkasına düşüyordu (çöl/bataklık Y-sırası hatası, 2026-12-10). Taban ölçek karakter yüklenirken BASE_SCALE_META'ya yazılır.
+const BASE_SCALE_META := &"depth_base_anim_scale_y"
+
+
+static func feet_offset(n: Node2D) -> float:
+	if n == null or not n.has_meta(BASE_SCALE_META):
+		return FEET_OFFSET
+	var a := n.get_node_or_null("AnimatedSprite2D") as Node2D
+	var base: float = float(n.get_meta(BASE_SCALE_META))
+	if a == null or base <= 0.0:
+		return FEET_OFFSET
+	return FEET_OFFSET * clampf(absf(a.scale.y) / base, 0.5, 3.0)
+
+
+static func feet_of(n: Node2D) -> Vector2:
+	return n.global_position + Vector2(0.0, feet_offset(n))
+
+
 static func collect_characters(tree: SceneTree) -> Array[Vector4]:
 	var chars: Array[Vector4] = []
 	for n: Node2D in character_nodes(tree):
-		var feet: Vector2 = n.global_position + Vector2(0.0, FEET_OFFSET)
+		var feet: Vector2 = feet_of(n)
 		var hb: Vector2 = character_extent(n)
 		chars.append(Vector4(feet.x, feet.y, hb.x, hb.y))
 	return chars
@@ -774,7 +823,7 @@ static func character_extent(n: Node2D) -> Vector2:
 		return Vector2(BODY_HALF_WIDTH, BODY_HEIGHT)
 	var sc: Vector2 = a.global_scale.abs()
 	var top_y: float = a.global_position.y + (a.offset.y + r.position.y) * sc.y
-	var feet_y: float = n.global_position.y + FEET_OFFSET
+	var feet_y: float = n.global_position.y + feet_offset(n)
 	var half_w: float = maxf(BODY_HALF_WIDTH, r.size.x * 0.5 * sc.x * 0.8)
 	return Vector2(minf(half_w, BODY_HALF_WIDTH * 1.6), clampf(feet_y - top_y + 2.0, BODY_HEIGHT, BODY_HEIGHT * 2.2))
 
@@ -789,7 +838,7 @@ static func attachment_extent(n: Node2D) -> Vector3:
 	var sc: Vector2 = a.global_scale.abs()
 	var half: Vector2 = tex.get_size() * 0.5 * sc
 	var center: Vector2 = a.global_position + a.offset * sc + (Vector2.ZERO if a.centered else half)
-	var feet_y: float = n.global_position.y + FEET_OFFSET
+	var feet_y: float = n.global_position.y + feet_offset(n)
 	return Vector3(absf(center.x - n.global_position.x) + half.x, feet_y - (center.y - half.y), maxf(0.0, center.y + half.y - feet_y))
 
 
@@ -813,6 +862,8 @@ func _update_bridges() -> void:
 		live[id] = true
 		var feet: Vector2 = n.global_position + Vector2(0.0, FEET_OFFSET)
 		var st: Dictionary = BridgeDeckScript.step_state(_deck.get(id, {}), feet, bridge_rects)
+		if bridge_ends_on_land and not bool(st["deck"]) and _inside_deck(int(st["idx"]), feet):
+			st["deck"] = true
 		_deck[id] = st
 		if not bool(st["deck"]) and _near_bridge(feet):
 			var hb: Vector2 = character_extent(n)
@@ -831,9 +882,18 @@ func _update_bridges() -> void:
 		m.set_shader_parameter("karakterler", ground)
 
 
+func _inside_deck(idx: int, feet: Vector2) -> bool:
+	if idx < 0 or idx >= bridge_rects.size():
+		return false
+	var r: Rect2 = bridge_rects[idx]
+	if r.get_area() < MIN_DECK_AREA:
+		return false
+	return BridgeDeckScript.within_span(r, feet) and not deck_exit_blocked(r, feet)
+
+
 func _near_bridge(feet: Vector2) -> bool:
 	for r: Rect2 in bridge_rects:
-		if r.grow(BODY_HEIGHT + 32.0).has_point(feet):
+		if r.grow(BODY_HEIGHT + 32.0).has_point(feet) and (not bridge_ends_on_land or BridgeDeckScript.within_span(r, feet)):
 			return true
 	return false
 
@@ -846,7 +906,15 @@ func deck_blocks(n: Node2D, to_feet: Vector2) -> bool:
 	if idx < 0 or idx >= bridge_rects.size():
 		return false
 	var from_feet: Vector2 = n.global_position + Vector2(0.0, FEET_OFFSET)
-	return deck_exit_blocked(bridge_rects[idx], to_feet, from_feet)
+	if not deck_exit_blocked(bridge_rects[idx], to_feet, from_feet):
+		return false
+	for i in range(bridge_rects.size()):
+		if i == idx:
+			continue
+		var zone: Rect2 = BridgeDeckScript.joined_zone(bridge_rects[idx], bridge_rects[i])
+		if zone.has_area() and (zone.has_point(to_feet) or bridge_rects[i].has_point(to_feet)):
+			return false
+	return true
 
 
 static func deck_exit_blocked(rect: Rect2, to_feet: Vector2, from_feet: Vector2 = Vector2(INF, INF)) -> bool:
@@ -885,7 +953,7 @@ func _process(_delta: float) -> void:
 	var front: Array[Vector4] = []
 	var below := PackedFloat32Array()
 	for n: Node2D in character_nodes(get_tree()):
-		var feet: Vector2 = n.global_position + Vector2(0.0, FEET_OFFSET)
+		var feet: Vector2 = feet_of(n)
 		var hb: Vector2 = character_extent(n)
 		chars.append(Vector4(feet.x, feet.y, hb.x, hb.y))
 		var ex: Vector3 = attachment_extent(n)

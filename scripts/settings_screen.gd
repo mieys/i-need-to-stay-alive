@@ -614,6 +614,9 @@ func _build_genel() -> void:
 	_section("OYUN")
 	_toggle_row("auto_pick", "Otomatik Kart Seçimi", func() -> bool: return UISound.auto_pick_cards,
 			func(on: bool) -> void: UISound.set_auto_pick_cards(on))
+	# madde 1121: seviye paneli 1-2-3 / Space ve yetenek çubuğu Q-E-R-F tuş ipuçları (açınca öğrenme sayaçları sıfırlanır)
+	_toggle_row("key_hints", "Tuş İpuçları", func() -> bool: return UISound.key_hints_enabled,
+			func(on: bool) -> void: UISound.set_key_hints_enabled(on))
 	_toggle_row("player_names", "Oyuncu İsimleri", func() -> bool: return UISound.show_player_names,
 			func(on: bool) -> void: UISound.set_show_player_names(on))
 	_choice_row("dmg_numbers", "Hasar Sayıları", UISound.DAMAGE_NUMBER_MODES, func() -> int: return UISound.damage_numbers_mode,

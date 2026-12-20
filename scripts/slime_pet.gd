@@ -289,7 +289,7 @@ func cooldown_left() -> float:
 
 func _broadcast(cast: bool) -> void:
 	_net_idle = 0.0
-	if is_puppet or not NetworkManager.is_multiplayer_active:
+	if is_puppet or not NetworkManager.net_active(self):
 		return
 	NetworkManager.broadcast_slime.rpc(multiplayer.get_unique_id(), cast)
 

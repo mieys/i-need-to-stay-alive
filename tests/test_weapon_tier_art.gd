@@ -15,11 +15,12 @@ const FireworkScene: PackedScene = preload("res://scenes/firework_projectile.tsc
 ## beri TIRPAN, anahtar aynı, madde 505; Bıçak 2026-11-09 kullanıcının eğri hançer çizimi, madde 522)
 const DESKTOP_ART := {"uzunkilic": "uzunkilic", "arcane": "arcane", "fire_staff": "fire_staff", "buz_asasi": "buz_asasi",
 	"gokkusagi": "gokkusagi", "tuftuf": "zehir_asasi", "crossbow": "arbalet", "yay": "yay", "pence": "tirpan", "dagger": "bicak",
-	"topuz": "topuz", "lightning_staff": "yildirim_asasi", "tabanca": "tabanca", "tufek": "tufek", "boomerang": "chakram", "fisek": "dinamit"}
+	"topuz": "topuz", "lightning_staff": "yildirim_asasi", "tabanca": "tabanca", "tufek": "tufek", "boomerang": "chakram", "fisek": "dinamit",
+	"yinyang": "yinyang_kure"} ## madde 1136: Yin Yang Kitabı -> mavi küre
 ## Yay'ın ipi sol-üst köşegende, ok sağ-alta uçar (+45); diğer çizimler sol-alt -> sağ-üst (-45).
 ## Tırpan (madde 589 32x32 çizim): sap -62; çakram dört kat simetrik daire, eski bumerang açısı -90.
-const DESKTOP_FORWARD := {"yay": 45.0, "tabanca": 0.0, "tufek": 0.0, "pence": -62.0, "boomerang": -90.0}
-const NEW_WEAPONS := ["mizrak", "kalkan", "yinyang"]
+const DESKTOP_FORWARD := {"yay": 45.0, "tabanca": 0.0, "tufek": 0.0, "pence": -62.0, "boomerang": -90.0, "yinyang": 0.0}
+const NEW_WEAPONS := ["mizrak", "kalkan"]
 ## Kendi klasöründe çizimi olan yeni silahlar (madde 448 Pompalı Tüfek).
 const OWN_ART := {"pompali": "res://assets/weapons/pompali/icon.png", "makineli": "res://assets/weapons/makineli/icon.png"} ## + madde 652
 ## Zanaatkâr öncesi ikonlarına dönenler: sahne dokusu (asalarda weapon.gd'nin v3 ikonu).
@@ -285,7 +286,7 @@ func test_boomerang_is_chakram() -> void:
 ## Demirci kademesi stat verir (weapon.gd TIER_*): kademe 5'te hasar x1,40, atış aralığı x0,80; efsunsuz/1. kademe değişmez.
 func test_tier_gives_damage_and_fire_rate() -> void:
 	var w: Node2D = _local_weapon("res://scenes/weapon_uzunkilic.tscn")
-	w.call("set_damage_bonus", 100.0) ## taban hasar 0; hasar saldırı gücünden gelir
+	w.call("set_damage_bonus", 100.0) ## taban hasar 0; hasar gücünden gelir
 	var base_dmg: float = float(w.get("damage"))
 	var base_rate: float = float(w.get("fire_rate"))
 	assert(base_dmg > 0.0 and base_rate > 0.0, "taban değerleri")

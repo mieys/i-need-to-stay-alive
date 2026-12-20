@@ -1,7 +1,7 @@
 extends Node
 
 ## TEST HARİTASI (madde 731, kullanıcı 2026-11-16): yalnız debug derlemesinde seçilen, hiçbir yaratığın kendiliğinden doğmadığı, debug menüsünden
-## istenen yaratığın / bossun (Üç Kardeş = üçü birlikte) doğduğu harita. Profil + bayraklar, doğuş noktası (gerçek ana harita zemininde açık),
+## istenen yaratığın / bossun (Üç Kardeş = üçü birlikte) doğduğu harita. Profil + bayraklar, doğuş noktası (gerçek ada zemininde açık),
 ## doğurucu kapısı, debug doğuşu (boss kademesi, üçlü, temizleme, minyon), kayıt kapıları, debug aç/kapa, dünya haritası düğmesi, debug menüsü.
 
 const MapProfiles: GDScript = preload("res://scripts/map_profiles.gd")
@@ -9,7 +9,6 @@ const SpawnerScript: GDScript = preload("res://scripts/enemy_spawner.gd")
 const Screen: GDScript = preload("res://scripts/world_map_screen.gd")
 const DebugMenuScript: GDScript = preload("res://scripts/debug_menu.gd")
 const BalanceLogScript: GDScript = preload("res://scripts/balance_log.gd")
-const HaritaScene: PackedScene = preload("res://scenes/harita_baked.tscn")
 const TRIO := ["kardes_kilic1", "kardes_ok1", "kardes_buyu1"]
 
 var _made: Array[Node] = [] ## (çalıştırıcı her dosyayı ayrı süreçte koşar; _begin/_end kancası yok - her test kendi durumunu geri koyar)
@@ -74,54 +73,56 @@ func _living(group: String) -> Array:
 	return out
 
 
-func test_profile_is_hidden_main_ground_with_spawning_systems_off() -> void:
+func test_profile_is_hidden_island_with_spawning_systems_off() -> void:
 	if _env_map_set():
 		return
 	assert(MapProfiles.has_profile(MapProfiles.TEST_ID))
 	assert(not MapProfiles.is_selectable(MapProfiles.TEST_ID), "seçilebilir değil: oylama / harita listesi görmez")
 	assert(not MapProfiles.selectable_ids().has(MapProfiles.TEST_ID))
 	assert(not Screen.map_ids().has(MapProfiles.TEST_ID), "dünya haritasında satırı yok (yalnız düğme)")
-	assert(MapProfiles.is_test_map_id(MapProfiles.TEST_ID) and not MapProfiles.is_test_map_id("ana") and not MapProfiles.is_test_map_id("yok"))
-	assert(MapProfiles.preview_id(MapProfiles.TEST_ID) == "ana" and MapProfiles.preview_id("col") == "col")
+	assert(MapProfiles.is_test_map_id(MapProfiles.TEST_ID) and not MapProfiles.is_test_map_id("dort_kose") and not MapProfiles.is_test_map_id("yok"))
+	assert(MapProfiles.preview_id(MapProfiles.TEST_ID) == "dort_kose" and MapProfiles.preview_id("col_ada") == "col_ada")
+	var island: Dictionary = MapProfiles.get_profile("dort_kose")
 	GameManager.selected_map = MapProfiles.TEST_ID
-	assert(MapProfiles.current_id() == MapProfiles.TEST_ID and MapProfiles.is_test_map() and not MapProfiles.is_main_map())
-	## yaratık doğuran / ana haritaya özgü kapalı sistemler
+	assert(MapProfiles.current_id() == MapProfiles.TEST_ID and MapProfiles.is_test_map())
+	## yaratık doğuran sistemler kapalı
 	for f: String in ["ev_acilisi", "seyyar_satici", "gorevler", "kenar_bekcileri", "zindan_etkilesim", "bataklik_fx", "col_fx", "kis_fx"]:
 		assert(not MapProfiles.feature(f), "test haritasında kapalı: " + f)
-	## zemin + görünüm ana haritanınki ("taban"): tanımlı ve tanımsız bayraklar ana haritadaki gibi
-	for f: String in ["orman_gorselleri", "hava", "madenler", "calilik", "su_efekti", "zemin_gecisi", "harita_ayiklama", "tanimsiz_bayrak"]:
-		assert(MapProfiles.feature(f), "test haritasında ana haritadaki gibi açık: " + f)
+	## zemin + görünüm adanınki ("taban")
+	for f: String in ["orman_gorselleri", "hava", "calilik", "su_efekti", "su_yasami"]:
+		assert(MapProfiles.feature(f), "test haritasında adadaki gibi açık: " + f)
+	assert(not MapProfiles.feature("tanimsiz_bayrak"))
 	assert(not MapProfiles.swamp_hazards() and not MapProfiles.cold_climate() and not MapProfiles.sandstorm() and not MapProfiles.water_walkable())
-	assert(MapProfiles.spawn_position() == MapProfiles.TEST_SPAWN)
-	assert(MapProfiles.preload_paths().is_empty(), "ayrı sahne yok: main.tscn'in haritası")
+	assert(MapProfiles.spawn_position() == island["dogus"])
+	assert(MapProfiles.preload_paths() == [str(island["sahne"])], "ada sahnesi")
 	assert(SpawnerScript.boss_tiers_for_map(MapProfiles.TEST_ID).is_empty(), "kademe bossu yok")
-	assert(not SpawnerScript.boss_tiers_for_map("ana").is_empty(), "ana haritanın bossları duruyor")
-	## Main'deki harita aynı kalır; görev / ev / satıcı düğümleri çıkarılır
+	assert(not SpawnerScript.boss_tiers_for_map("dort_kose").is_empty(), "adanın bossları duruyor")
+	## Main'e ada kurulur; görev / ev / satıcı düğümleri çıkarılır
 	var main := Node2D.new()
 	for nm: String in ["Harita", "HouseInterior", "TravelingMerchant", "WorldEventManager", "EnemySpawner"]:
 		var n := Node2D.new()
 		n.name = nm
 		main.add_child(n)
-	var harita: Node = main.get_node("Harita")
-	assert(not MapProfiles.install(main), "harita değişmez")
-	assert(main.get_node("Harita") == harita)
+	assert(MapProfiles.install(main))
+	assert(main.get_node("Harita").scene_file_path == str(island["sahne"]))
 	for nm: String in ["HouseInterior", "TravelingMerchant", "WorldEventManager"]:
 		assert(main.get_node_or_null(nm) == null, "kaldırıldı: " + nm)
 	assert(main.get_node_or_null("EnemySpawner") != null)
 	main.free()
-	GameManager.selected_map = "ana"
-	assert(MapProfiles.feature("ev_acilisi") and MapProfiles.feature("gorevler"), "ana harita etkilenmez")
+	GameManager.selected_map = "dort_kose"
+	assert(MapProfiles.feature("ev_acilisi") and MapProfiles.feature("gorevler"), "ada etkilenmez")
 
 
-## Doğuş noktası GERÇEK ana harita zemininde açık (boss için yer var) + debug doğuş noktası engele düşmez.
-func test_spawn_point_is_open_on_the_real_main_map() -> void:
+## Doğuş noktası GERÇEK ada zemininde açık (boss için yer var) + debug doğuş noktası engele düşmez.
+func test_spawn_point_is_open_on_the_real_island() -> void:
 	_cleanup()
 	get_tree().current_scene = self
-	var h: Node = HaritaScene.instantiate()
+	GameManager.selected_map = MapProfiles.TEST_ID
+	var h: Node = (load(str(MapProfiles.current()["sahne"])) as PackedScene).instantiate()
 	h.name = "Harita"
 	_add(h)
 	GameManager.reset() ## arazi katmanı önbelleği bu haritadan kurulsun
-	var c: Vector2 = MapProfiles.TEST_SPAWN
+	var c: Vector2 = MapProfiles.spawn_position()
 	assert(not GameManager.is_position_blocked_by_walls(c) and not GameManager.is_position_blocked_by_terrain(c), "doğuş açık")
 	var total := 0
 	var bad := 0
@@ -136,7 +137,7 @@ func test_spawn_point_is_open_on_the_real_main_map() -> void:
 					bad += 1
 			x += 32.0
 		y += 32.0
-	assert(float(bad) / float(total) < 0.1, "400 px çevre büyük ölçüde açık: %d / %d engelli" % [bad, total])
+	assert(float(bad) / float(total) < 0.35, "400 px çevre büyük ölçüde açık: %d / %d engelli" % [bad, total])
 	var sp: Node = SpawnerScript.new() ## ağaca eklenmeden: yalnız nokta seçimi
 	for i in range(40):
 		var boss: bool = i % 2 == 0
@@ -177,9 +178,10 @@ func test_spawner_never_spawns_on_its_own() -> void:
 
 func test_debug_spawns_the_whole_trio_once_with_real_k10_stats() -> void:
 	var sp: Node = _spawner(MapProfiles.TEST_ID)
-	_player(Vector2(500, 500))
+	var c: Vector2 = MapProfiles.spawn_position() ## adanın içi: kenarda yön seçimi kısıtlanır
+	_player(c)
 	## hangi kardeş istenirse istensin üçü birlikte; adet yok sayılır
-	assert(sp.debug_spawn_creature("kardes_ok1", 10, 25, Vector2(500, 500)) == 3, sp.debug_last_error)
+	assert(sp.debug_spawn_creature("kardes_ok1", 10, 25, c) == 3, sp.debug_last_error)
 	var bosses: Array = _living("boss")
 	assert(bosses.size() == 3, "tam üç kardeş: %d" % bosses.size())
 	var ids: Array = bosses.map(func(b: Node) -> String: return str(b.get_meta("creature_id", "")))
@@ -188,28 +190,28 @@ func test_debug_spawns_the_whole_trio_once_with_real_k10_stats() -> void:
 	want.sort()
 	assert(ids == want, "Kılıç + Ok + Büyü: %s" % str(ids))
 	for b: Node in bosses:
-		assert(b.get("is_boss") == true and is_equal_approx(float(b.max_health), 105000.0 * SpawnerScript.BOSS_SOLO_HEALTH_MULT) and is_equal_approx(float(b.item_shield_max), 135000.0 * SpawnerScript.BOSS_SOLO_HEALTH_MULT), "K10 kardeş statı (madde 868) x solo (madde 934)")
+		assert(b.get("is_boss") == true and is_equal_approx(float(b.max_health), 105000.0 * SpawnerScript.BOSS_SOLO_HEALTH_MULT * SpawnerScript.BOSS_DEFENSE_CUT_2026_12_13) and is_equal_approx(float(b.item_shield_max), 135000.0 * SpawnerScript.BOSS_SOLO_HEALTH_MULT * SpawnerScript.BOSS_DEFENSE_CUT_2026_12_13), "K10 kardeş statı (madde 868) x solo (madde 934)")
 		b.call("_init_abilities") ## oyunda ilk karede kurulur (enemy.gd); burada kare beklemeden
 		assert(b.is_in_group("kardes_boss"), "kardeş kiti kuruldu (öfke / imza devri)")
-		assert((b as Node2D).global_position.distance_to(Vector2(500, 500)) >= 159.0, "oyuncunun dibinde değil")
+		assert((b as Node2D).global_position.distance_to(c) >= 159.0, "oyuncunun dibinde değil")
 	## üç ayrı yönden
-	var a0: float = ((bosses[0] as Node2D).global_position - Vector2(500, 500)).angle()
+	var a0: float = ((bosses[0] as Node2D).global_position - c).angle()
 	for k in range(1, 3):
-		var ak: float = ((bosses[k] as Node2D).global_position - Vector2(500, 500)).angle()
+		var ak: float = ((bosses[k] as Node2D).global_position - c).angle()
 		assert(absf(angle_difference(a0, ak)) > 0.8, "kardeşler ayrı yönlerden")
 	## sahada kardeş varken ikinci üçlü doğmaz
-	assert(sp.debug_spawn_creature("kardes_kilic1", 10, 1, Vector2(500, 500)) == 0 and str(sp.debug_last_error) != "")
+	assert(sp.debug_spawn_creature("kardes_kilic1", 10, 1, c) == 0 and str(sp.debug_last_error) != "")
 	assert(_living("boss").size() == 3)
 	## sahayı temizle: hepsi ödülsüz gider, sonra yeni üçlü doğar
 	assert(sp.debug_clear_creatures() == 3)
 	assert(_living("enemies").is_empty(), "temizlik herkesi kaldırdı")
-	assert(sp.debug_spawn_creature("kardes_buyu1", 10, 1, Vector2(500, 500)) == 3)
+	assert(sp.debug_spawn_creature("kardes_buyu1", 10, 1, c) == 3)
 	_cleanup()
 
 
 func test_debug_boss_tier_is_the_in_game_tier_and_bosses_are_real() -> void:
 	var want := {"minotaur1": 5, "kardes_kilic1": 10, "kardes_ok1": 10, "kardes_buyu1": 10, "gonca1": 5, "banshee1": 10, "underground1": 5,
-			"medusa1": 10, "balkabagi1": 5, "ucansetan1": 10, "wendigo1": 10}
+			"medusa1": 10, "balkabagi1": 10, "ucansetan1": 5, "wendigo1": 5}
 	for id: String in want:
 		assert(SpawnerScript.debug_boss_ids().has(id), "boss listesinde: " + id)
 		assert(SpawnerScript.debug_boss_tier(id) == int(want[id]), "%s oyundaki kademe %d (bulunan %d)" % [id, want[id], SpawnerScript.debug_boss_tier(id)])
@@ -218,7 +220,7 @@ func test_debug_boss_tier_is_the_in_game_tier_and_bosses_are_real() -> void:
 	_player(Vector2(500, 500))
 	assert(sp.debug_spawn_creature("minotaur1", 5, 1, Vector2(500, 500)) == 1)
 	var b: Node = _living("boss")[0]
-	assert(b.get("is_boss") == true and is_equal_approx(float(b.max_health), 50000.0 * SpawnerScript.BOSS_SOLO_HEALTH_MULT) and is_equal_approx(float(b.item_shield_max), 60000.0 * SpawnerScript.BOSS_SOLO_HEALTH_MULT), "K5 yuva statı x solo (madde 934): %s / %s" % [b.max_health, b.item_shield_max])
+	assert(b.get("is_boss") == true and is_equal_approx(float(b.max_health), 50000.0 * SpawnerScript.BOSS_SOLO_HEALTH_MULT * SpawnerScript.BOSS_DEFENSE_CUT_2026_12_13) and is_equal_approx(float(b.item_shield_max), 60000.0 * SpawnerScript.BOSS_SOLO_HEALTH_MULT * SpawnerScript.BOSS_DEFENSE_CUT_2026_12_13), "K5 yuva statı x solo (madde 934): %s / %s" % [b.max_health, b.item_shield_max])
 	assert(str(b.get_meta("boss_id", "")) == "minotaur1", "boss müziği kimliği")
 	_cleanup()
 

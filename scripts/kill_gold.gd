@@ -18,7 +18,7 @@ const MIN_SOUND_GAP_MSEC := 55
 
 static var _last_sound_msec: int = -100000
 
-const INCOME_MULT := 1.15
+const INCOME_MULT := 1.5
 const MIN_COIN := 15
 static var _pool: int = 0
 

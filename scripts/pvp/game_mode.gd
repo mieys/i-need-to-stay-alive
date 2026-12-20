@@ -27,6 +27,16 @@ static func is_pvp() -> bool:
 	return current() == PVP
 
 
+static func is_pvp_for(n: Node) -> bool:
+	if not is_pvp():
+		return false
+	var nm: Node = (Engine.get_main_loop() as SceneTree).root.get_node_or_null("NetworkManager") if Engine.get_main_loop() is SceneTree else null
+	var r: Variant = nm.get("offline_root") if nm != null else null
+	if r is Node and is_instance_valid(r) and n != null and (n == r or (r as Node).is_ancestor_of(n)):
+		return false
+	return true
+
+
 static func feature_override(name: String) -> Variant:
 	var o: Dictionary = FEATURE_OVERRIDES.get(current(), {})
 	if o.has(name):

@@ -4,6 +4,7 @@ extends Node
 ## katı - birikmez, hedef yoksa döner), uzak kopyanın kasterin mesajıyla sekmesi (kendi seçmez), final Çelik Değirmen (dönüş noktasında
 ## tek kopya, yarıçap içindekilere tik, atış hiçbir şeye vurmadıysa kopya yok).
 
+const Legacy := preload("res://tests/legacy_trait_ups.gd")
 const BoomerangScene: PackedScene = preload("res://scenes/boomerang_projectile.tscn")
 const BoomerangScript: GDScript = preload("res://scripts/boomerang_projectile.gd")
 const SekenScript: GDScript = preload("res://scripts/weapon_traits/seken_celik.gd")
@@ -83,10 +84,10 @@ func test_definition_numbers_and_old_trait_removed() -> void:
 	var base: Dictionary = EnchantDefs.resolve({"id": "seken_celik", "ups": [], "final": false}, "boomerang")
 	assert(int(base["rico_count"]) == 1 and is_equal_approx(float(base["rico_dmg"]), 0.4) and is_equal_approx(float(base["rico_range"]), 100.0), "temel: 1 sekme %40 100 birim")
 	assert(is_equal_approx(float(base["rico_slow"]), 0.0) and is_equal_approx(float(base["mill_dur"]), 0.0), "temelde yavaşlatma ve kopya yok")
-	var ups: Dictionary = EnchantDefs.resolve({"id": "seken_celik", "ups": [0, 1, 2, 3], "final": false}, "boomerang")
+	var ups: Dictionary = Legacy.resolve({"id": "seken_celik", "ups": [0, 1, 2, 3], "final": false}, "boomerang")
 	assert(int(ups["rico_count"]) == 2 and is_equal_approx(float(ups["rico_dmg"]), 0.55) and is_equal_approx(float(ups["rico_range"]), 140.0), "geliştirmeler: 2 sekme %55 140 birim")
 	assert(is_equal_approx(float(ups["rico_slow"]), 0.2) and is_equal_approx(float(ups["mill_dur"]), 0.0), "Çentik %20, kopya yalnız finalde")
-	var full: Dictionary = EnchantDefs.resolve({"id": "seken_celik", "ups": [0, 1, 2, 3], "final": true}, "boomerang")
+	var full: Dictionary = Legacy.resolve({"id": "seken_celik", "ups": [0, 1, 2, 3], "final": true}, "boomerang")
 	assert(is_equal_approx(float(full["mill_dur"]), 2.5) and is_equal_approx(float(full["mill_radius"]), 32.0), "final: 2,5 sn, 32 birim")
 	assert(is_equal_approx(float(full["mill_tick"]), 0.3) and is_equal_approx(float(full["mill_ap"]), 0.15), "final: 0,3 sn'de %15 SG")
 
@@ -179,7 +180,7 @@ func test_final_mill_one_at_a_time_damages_inside_radius() -> void:
 	owner_node.add_child(w)
 	var beh: Node = SekenScript.new()
 	w.add_child(beh)
-	beh.call("setup", w, EnchantDefs.resolve({"id": "seken_celik", "ups": [0, 1, 2, 3], "final": true}, "boomerang"))
+	beh.call("setup", w, Legacy.resolve({"id": "seken_celik", "ups": [0, 1, 2, 3], "final": true}, "boomerang"))
 	var at := Vector2(5000, 1000)
 	var near: FakeEnemy = _enemy(at + Vector2(20, 0))
 	var out: FakeEnemy = _enemy(at + Vector2(50, 0))
@@ -215,7 +216,7 @@ func test_notch_slows_only_bounce_hits() -> void:
 	owner_node.add_child(w)
 	var beh: Node = SekenScript.new()
 	w.add_child(beh)
-	beh.call("setup", w, EnchantDefs.resolve({"id": "seken_celik", "ups": [3], "final": false}, "boomerang"))
+	beh.call("setup", w, Legacy.resolve({"id": "seken_celik", "ups": [3], "final": false}, "boomerang"))
 	var first: FakeEnemy = _enemy(Vector2(6000, 1000))
 	var second: FakeEnemy = _enemy(Vector2(6060, 1000))
 	var p: Area2D = _proj(Vector2(6000, 1000))

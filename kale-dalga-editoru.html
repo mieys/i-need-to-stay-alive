@@ -1,0 +1,580 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Kale Kuşatması – Dalga Editörü</title>
+<style>
+  :root{
+    --bg:#16130f; --panel:#221d16; --panel2:#2b251c; --line:#3d3426; --txt:#eadfc8; --mut:#a39878;
+    --acc:#e0a33a; --acc2:#c2571f; --ok:#6fae5a; --bad:#d9534f;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;background:radial-gradient(1200px 600px at 50% -200px,#2a2217,var(--bg));color:var(--txt);
+    font:14px/1.4 "Segoe UI",system-ui,sans-serif;min-height:100vh}
+  .wrap{max-width:1120px;margin:0 auto;padding:20px 16px 80px}
+  h1{margin:0 0 4px;font-size:26px;letter-spacing:.5px;color:var(--acc)}
+  .sub{color:var(--mut);margin-bottom:16px}
+  .bar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:12px 0}
+  button,select,input{font:inherit;color:var(--txt)}
+  button{background:var(--panel2);border:1px solid var(--line);border-radius:6px;padding:6px 12px;cursor:pointer}
+  button:hover{border-color:var(--acc)}
+  button.pri{background:var(--acc);color:#1d1507;border-color:var(--acc);font-weight:600}
+  button.pri:hover{filter:brightness(1.1)}
+  button.danger:hover{border-color:var(--bad);color:var(--bad)}
+  button.ico{padding:4px 8px;min-width:30px}
+  button.on{border-color:var(--acc);color:var(--acc)}
+  input,select{background:#14110d;border:1px solid var(--line);border-radius:5px;padding:5px 7px}
+  input:focus,select:focus{outline:1px solid var(--acc);border-color:var(--acc)}
+  input.num{width:78px}
+  .card{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:12px 14px;margin-bottom:14px}
+  .card h2{margin:0 0 8px;font-size:15px;color:var(--acc);text-transform:uppercase;letter-spacing:1px}
+  .muted{color:var(--mut);font-size:12px}
+  .chips{display:flex;flex-wrap:wrap;gap:6px}
+  .chip{display:inline-flex;gap:6px;align-items:center;background:var(--panel2);border:1px solid var(--line);
+    border-left-width:4px;border-radius:6px;padding:2px 8px 2px 4px;font-size:13px}
+  /* sprite */
+  .spr{position:relative;overflow:hidden;flex:none;border-radius:6px;background:#0f0c09;border:1px solid var(--line)}
+  .spr i{position:absolute;image-rendering:pixelated;display:block}
+  /* overview */
+  .ov{position:relative;background:#120f0b;border:1px solid var(--line);border-radius:6px;overflow:hidden;cursor:pointer}
+  .ov .seg{position:absolute;top:0;bottom:0;border-right:1px dashed #5a4b33}
+  .ov .seg span{position:absolute;left:4px;top:2px;font-size:10px;color:var(--mut);white-space:nowrap;pointer-events:none}
+  .ov .seg.rest{background:repeating-linear-gradient(45deg,transparent 0 6px,#ffffff08 6px 12px)}
+  .ov .tick{position:absolute;width:2px;border-radius:1px;opacity:.9}
+  .ov .ph{position:absolute;top:0;bottom:0;width:2px;background:#fff;box-shadow:0 0 6px #fff;pointer-events:none}
+  .pv{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin:10px 0}
+  .pvlog{font-family:Consolas,monospace;font-size:12px;color:var(--mut);min-height:18px;margin-top:6px}
+  /* waves */
+  .wave{background:var(--panel);border:1px solid var(--line);border-left:5px solid var(--acc);border-radius:10px;margin-bottom:14px}
+  .wave.collapsed .wbody{display:none}
+  .whead{display:flex;flex-wrap:wrap;gap:8px 12px;align-items:center;padding:10px 12px;background:var(--panel2);border-radius:10px 10px 0 0}
+  .wave.collapsed .whead{border-radius:10px}
+  .badge{background:var(--acc);color:#1d1507;font-weight:700;border-radius:50%;width:28px;height:28px;display:grid;place-items:center}
+  .whead input.name{width:200px;font-weight:600}
+  .field{display:flex;align-items:center;gap:5px;color:var(--mut);font-size:12px}
+  .wbody{padding:10px 12px 12px}
+  .grow{flex:1}
+  .grp{display:grid;grid-template-columns:minmax(230px,1.5fr) repeat(3,minmax(120px,1fr)) auto;gap:10px 12px;align-items:start;margin:10px 0 0;padding:10px 12px;background:#1b1712;border:1px solid var(--line);border-radius:8px}
+  .grp input.num,.lbl2 input.num{width:100%}
+  .lbl2{display:flex;flex-direction:column;gap:3px;font-size:13px;color:var(--txt)}
+  .lbl2 b{font-weight:600}
+  .lbl2 small{color:var(--mut);font-size:11px;line-height:1.3}
+  .grp .acts{display:flex;flex-direction:column;gap:4px}
+  .grp .sum{grid-column:1/-1;color:#cdbf9a;font-size:13px;border-top:1px dashed var(--line);padding-top:6px}
+  .wopts{display:flex;flex-wrap:wrap;gap:10px 24px;margin-bottom:6px}
+  .wopts .lbl2{width:260px}
+  .help{line-height:1.7}
+  .help ol{margin:6px 0 0;padding-left:20px}
+  .help b{color:var(--acc)}
+  .help .ex{margin-top:8px;padding:8px 10px;background:#1b1712;border-left:3px solid var(--acc);border-radius:4px;color:#cdbf9a}
+  details>summary{cursor:pointer}
+  .pick{display:flex;gap:8px;align-items:center;text-align:left;width:100%;padding:3px 8px 3px 3px}
+  .pick b{font-weight:600}
+  .pick small{display:block;color:var(--mut);font-size:11px;line-height:1.2}
+  .tl{position:relative;margin-top:10px;background:#120f0b;border:1px solid var(--line);border-radius:6px;padding:4px 0 0}
+  .tl .lane{position:relative;height:24px}
+  .tl .bar2{position:absolute;top:4px;height:16px;border-radius:4px;opacity:.55;border:1px solid #0006}
+  .tl .dot{position:absolute;top:7px;width:6px;height:10px;border-radius:2px;transform:translateX(-3px);border:1px solid #0008}
+  .tl .lbl{position:absolute;top:2px;pointer-events:none}
+  .tl .grid{position:absolute;top:0;bottom:18px;width:1px;background:#ffffff12}
+  .tl .endline{position:absolute;top:0;bottom:18px;width:0;border-left:2px dashed var(--acc2)}
+  .tl .axis{position:relative;height:18px;border-top:1px solid var(--line)}
+  .tl .axis span{position:absolute;top:2px;font-size:10px;color:var(--mut);transform:translateX(-50%)}
+  .warn{color:var(--bad);font-size:12px}
+  .toast{position:fixed;bottom:16px;right:16px;background:var(--ok);color:#0c1a08;padding:8px 14px;border-radius:6px;
+    opacity:0;transition:opacity .25s;pointer-events:none;font-weight:600;z-index:50}
+  .toast.on{opacity:1}
+  /* picker */
+  .mback{position:fixed;inset:0;background:#000a;z-index:40;display:grid;place-items:center;padding:16px}
+  .modal{background:var(--panel);border:1px solid var(--acc);border-radius:12px;width:min(960px,100%);max-height:90vh;display:flex;flex-direction:column}
+  .mhead{padding:12px 14px;border-bottom:1px solid var(--line);display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+  .mgrid{padding:12px 14px;overflow:auto;display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:8px}
+  .mcard{display:flex;gap:8px;align-items:center;text-align:left;padding:6px;border-radius:8px}
+  .mcard.sel{border-color:var(--acc);background:#3a2f1c}
+  .mcard small{display:block;color:var(--mut);font-size:11px;line-height:1.25}
+  .tag{display:inline-block;font-size:10px;border-radius:3px;padding:0 4px;margin-right:3px;background:#3d3426;color:var(--txt)}
+  .tag.elit{background:#7a5a1a}.tag.boss{background:#8a2b27}.tag.diger{background:#2e4a5a}
+  @media (max-width:720px){
+    .grp{grid-template-columns:1fr 1fr}
+    .pick,.grp>.lbl2:first-child{grid-column:1/-1}
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>🏰 Kale Kuşatması – Dalga Editörü</h1>
+  <div class="sub">Oyunundaki gerçek yaratıklarla (76 tür) dalga kur: hangi yaratığın <b>ne zaman</b>, kaç tane ve hangi aralıkla geleceğini tek tek ayarla. Değişiklikler tarayıcıda otomatik kaydedilir.</div>
+
+  <div class="bar">
+    <button class="pri" id="addWaveTop">＋ Dalga ekle</button>
+    <button id="btnExport" title="Dalgaları .json dosyası olarak bilgisayarına indirir">⬇ Dosya olarak indir</button>
+    <button id="btnCopy" title="Aynı veriyi kopyalar, bir yere yapıştırabilirsin">📋 Kopyala</button>
+    <button id="btnImport" title="Daha önce indirdiğin dosyayı geri yükler">⬆ Dosyadan yükle</button>
+    <button class="danger" id="btnReset" title="Her kademe için bir örnek dalga yükler (mevcut dalgaların silinir)">↺ Örnek dalgaları yükle</button>
+    <button class="danger" id="btnClear" title="Bütün dalgaları siler, boş başlarsın">🗑 Hepsini sil</button>
+    <input type="file" id="fileIn" accept=".json,application/json" hidden>
+    <label class="field" style="margin-left:auto" title="Oyun başlayınca ilk dalga kaç saniye sonra başlasın">Oyun başlayınca ilk dalgaya kadar bekleme (sn)
+      <input class="num" type="number" id="startDelay" min="0" step="0.5"></label>
+  </div>
+
+  <details class="card help" open>
+    <summary><b style="text-transform:uppercase;letter-spacing:1px">Nasıl kullanılır?</b></summary>
+    <ol>
+      <li><b>Dalga</b> = oyunun bir bölümü. Dalgalar yukarıdan aşağıya <b>sırayla, art arda</b> oynar. “＋ Dalga ekle” ile yenisini aç.</li>
+      <li>Dalganın içinde “＋ Bu dalgaya yaratık ekle”ye bas, <b>listeden yaratığı seç</b> (oyundaki gerçek yaratıklar, resimleriyle).</li>
+      <li>Her yaratık satırında üç şeyi ayarlarsın: <b>kaç tane</b> geleceği, dalga başladıktan <b>kaç saniye sonra</b> başlayacağı ve <b>kaç saniye arayla</b> geleceği. Satırın altında ne olacağı düz cümleyle yazar.</li>
+      <li>Her dalganın altındaki çubuk, o dalgada neyin ne zaman geldiğini gösterir. En alttaki “Önizle” ile hepsini baştan sona izleyebilirsin.</li>
+    </ol>
+    <div class="ex">Örnek: <b>10 Goblin</b>, <b>5 sn sonra başlasın</b>, <b>2 sn arayla</b> gelsin → Goblinler dalganın 5., 7., 9. … 23. saniyesinde birer birer çıkar. “0 sn arayla” yazarsan hepsi aynı anda gelir.</div>
+    <div class="muted" style="margin-top:6px">Yaptıklarını tarayıcı kendiliğinden saklar. Oyuna aktarmak ya da yedeklemek için “Dosya olarak indir”i kullan.</div>
+  </details>
+
+  <div class="card">
+    <h2>Genel bakış (tüm dalgalar art arda)</h2>
+    <div class="muted" id="totals" style="margin-bottom:6px"></div>
+    <div class="ov" id="ovBox"></div>
+    <div class="pv">
+      <button class="pri" id="pvPlay">▶ Önizle</button>
+      <button id="pvReset">⏮</button>
+      <label class="field">Hız
+        <select id="pvSpeed"><option value="1">1×</option><option value="2">2×</option><option value="4" selected>4×</option><option value="10">10×</option></select>
+      </label>
+      <span id="pvTime" style="font-family:Consolas,monospace">0:00</span>
+      <span class="muted" id="pvWave"></span>
+    </div>
+    <div class="chips" id="pvChips"></div>
+    <div class="pvlog" id="pvLog"></div>
+    <div class="muted" style="margin-top:6px">Yukarıdaki çizelgede her satır bir yaratık türü, her renkli çizgi bir çıkış anıdır; taralı alanlar dalgalar arası beklemedir. Çizelgeye tıklayarak önizlemede o ana atlayabilirsin. Sayılar: şu ana kadar çıkan / toplam.</div>
+  </div>
+
+  <div id="waves"></div>
+  <button class="pri" id="addWaveBottom" title="Listenin sonuna yeni bir dalga ekler">＋ Dalga ekle</button>
+
+  <details class="card" style="margin-top:18px">
+    <summary><b style="color:var(--acc);text-transform:uppercase;letter-spacing:1px;font-size:15px">Teknik bilgi: oyundaki mevcut sistem</b></summary>
+    <div class="muted" style="line-height:1.6;margin-top:6px">
+      Şu an oyun dalgaları otomatik üretir (<code>enemy_spawner.gd</code>): 10 kademe, ilk 4 kademe 110 sn, sonrası 150 sn; her 30 sn'de bir toplu dalga, boyutu formülle ve saha tavanıyla belirlenir.
+      Kale Kuşatması'nda havuz tüm haritaların yaratıklarının birleşimi (47 tür), kademe 5 ve 10'da boss, çift kademelerde elit gelir.
+      Bu editördeki dalgalar henüz oyuna bağlı değil; çıkan JSON'daki <code>creature</code> alanları sahne kimlikleriyle (<code>enemy_&lt;id&gt;.tscn</code>) birebir aynıdır.
+      Can/hız/hasar değerleri sahnelerdeki TABAN değerlerdir; oyunda aile çarpanı ve kademe zorluğu eklenir.
+    </div>
+  </details>
+</div>
+<div class="toast" id="toast"></div>
+
+<script>
+const DATA = {"base":{"1":["slime1","slime1","iskelet1"],"2":["slime1","iskelet1"],"3":["slime1","zombie1","iskelet1","iskelet2"],"4":["slime1","zombie1","zombie2","iskelet2"],"5":["lich1","zombie2","zombie3","iskelet1","iskelet2"],"6":["ork1","slime1","zombie3","iskelet2"],"7":["lich1","lich2","ork1","ork2","iskelet2"],"8":["lich2","ork2","ork3","slime2","iskelet3"],"9":["agac1","bitki1","golem1","mantar1"],"10":["agac2","bitki2","bitki3","golem2","golem3","mantar2","mantar3"]},"roster":{"1":["slime1","iskelet1","goblin1","gnoll1","kertenkele1","bitki2","slime4","slime2"],"2":["slime1","iskelet1","goblin1","rat1","gnoll1","kertenkele1","bitki2","rat2","slime4","slime2"],"3":["slime1","zombie1","iskelet1","iskelet2","goblin1","goblin2","rat1","gnoll1","kertenkele1","bitki2","rat2","slime4","slime2","ork2"],"4":["slime1","zombie1","zombie2","iskelet2","goblin1","goblin2","mantar2","rat1","pelte1","iskelet1","gnoll1","gnoll2","kertenkele1","kertenkele2","bitki2","rat2","slime4","slime2","ork2","rat3"],"5":["lich1","zombie2","zombie3","iskelet1","iskelet2","goblin1","goblin2","mantar2","ork1","pelte1","gnoll1","gnoll2","kertenkele1","kertenkele2","zombie1","mantar3","rat2","slime2","ork2","lich2","rat3"],"6":["ork1","slime1","zombie3","iskelet2","goblin2","mantar2","bitki1","pelte1","gnoll2","lich1","golem1","kertenkele2","bitki2","zombie1","mantar3","ork2","zombie2","lich2","hayalet1","rat3"],"7":["lich1","lich2","ork1","ork2","iskelet2","goblin2","goblin3","bitki1","pelte1","gnoll2","golem1","slime3","demon1","kertenkele2","bitki2","mantar3","agac1","hayalet1","golem2"],"8":["lich2","ork2","ork3","slime2","iskelet3","goblin3","mantar2","ork1","bitki1","agac2","gnoll2","golem1","slime3","pelte2","iblis1","demon1","kertenkele2","mantar3","agac1","hayalet2","hayalet1","golem2","vampire2"],"9":["agac1","bitki1","golem1","mantar1","mantar2","ork1","agac2","gnoll2","pelte2","iblis1","demon2","slime7","kertenkele2","bitki2","zombie1","hayalet2","zombie2","hayalet1","golem2","vampire2"],"10":["agac2","bitki2","bitki3","golem2","golem3","mantar2","mantar3","goblin3","ork1","bitki1","gnoll2","golem1","pelte2","iblis2","demon2","slime7","kertenkele2","agac1","hayalet2","rontgen1","ork2","lich2","hayalet1","vampire2"]},"elites":{"2":["slime5","iskelet3","zombie3","slime6"],"4":["mantar1","gnoll3","rontgen2","pelte3"],"6":["bitki3","lich3","vampire1","hayalet3"],"8":["ork3","iblis3","rontgen3","vampire3"],"10":["agac3","demon3","kertenkele3","golem3"]},"bosses":{"5":["minotaur1","underground1","ucansetan1","wendigo1"],"10":["balkabagi1","medusa1","banshee1","kardes_kilic1","kardes_ok1","kardes_buyu1"]},"back":["goblin3","lich1","rontgen1","lich2"],"creatures":{"agac1":{"id":"agac1","family":"agac","name":"AĞAÇ","hp":180.0,"speed":61.6,"dmg":35.0,"tex":"visuals/Yaratıklar/Tüm Yaratıklar/Ağaç Canavarı 1/PNG/Ent1/With_shadow/Ent1_Walk_with_shadow.png","W":768,"H":512,"cw":128,"ch":128},"agac2":{"id":"agac2","family":"agac","name":"AĞAÇ","hp":196.2,"speed":62.8,"dmg":38.1,"tex":"visuals/Yaratıklar/Tüm Yaratıklar/Ağaç Canavarı 2/PNG/Ent2/With_shadow/Ent2_Walk_with_shadow.png","W":768,"H":512,"cw":128,"ch":128},"agac3":{"id":"agac3","family":"agac","name":"AĞAÇ","hp":212.4,"speed":64.0,"dmg":41.2,"tex":"visuals/Yaratıklar/Tüm Yaratıklar/Ağaç Canavarı 3/PNG/Ent3/With_shadow/Ent3_Walk_with_shadow.png","W":768,"H":512,"cw":128,"ch":128},"balkabagi1":{"id":"balkabagi1","family":"balkabagi","name":"BALKABAĞI KAFA","hp":100.0,"speed":100.0,"dmg":20.0,"tex":"assets/enemies/pumpkin/balkabagi_walk.png","W":800,"H":800,"cw":200,"ch":200},"banshee1":{"id":"banshee1","family":"banshee","name":"BANSHEE","hp":100.0,"speed":90.0,"dmg":120.0,"tex":"assets/enemies/banshee/banshee_walk.png","W":320,"H":320,"cw":80,"ch":80},"bitki1":{"id":"bitki1","family":"bitki","name":"BİTKİ","hp":120.0,"speed":84.0,"dmg":25.0,"tex":"visuals/Yaratıklar/Tüm Yaratıklar/Bitki Yaratığı 1/PNG/Plant1/With_shadow/Plant1_Walk_with_shadow.png","W":384,"H":256,"cw":64,"ch":64},"bitki2":{"id":"bitki2","family":"bitki","name":"BİTKİ","hp":130.8,"speed":85.2,"dmg":27.2,"tex":"visuals/Yaratıklar/Tüm Yaratıklar/Bitki Yaratığı 2/PNG/Plant2/With_shadow/Plant2_Walk_with_shadow.png","W":384,"H":256,"cw":64,"ch":64},"bitki3":{"id":"bitki3","family":"bitki","name":"BİTKİ","hp":141.6,"speed":86.4,"dmg":29.4,"tex":"visuals/Yaratıklar/Tüm Yaratıklar/Bitki Yaratığı 3/PNG/Plant3/With_shadow/Plant3_Walk_with_shadow.png","W":384,"H":256,"cw":64,"ch":64},"demon1":{"id":"demon1","family":"demon","name":"DEMON","hp":203.2,"speed":87.6,"dmg":41.1,"tex":"visuals/Yaratıklar/Tüm Yaratıklar/Demon/PNG/Demon1/With_shadow/Demon1_Walk_with_shadow.png","W":768,"H":512,"cw":128,"ch":128},"demon2":{"id":"demon2","family":"demon","name":"DEMON","hp":232.0,"speed":90.0,"dmg":46.8,"tex":"visuals/Yaratıklar/Tüm Yaratıklar/Demon 2/PNG/With_shadow/Demon2_Walk_with_shadow.png","W":768,"H":512,"cw":128,"ch":128},"demon3":{"id":"demon3","family":"demon","name":"DEMON","hp":246.4,"speed":91.2,"dmg":49.7,"tex":"visuals/Yaratıklar/Tüm Yaratıklar/Demon 3/PNG/Demon3/With_shadow/Demon3_Walk_with_shadow.png","W":768,"H":512,"cw":128,"ch":128},"filiz1":{"id":"filiz1","family":"filiz","name":"FİLİZ","hp":40.0,"speed":0,"dmg":14.0,"tex":"assets/enemies/gonca/gonca_walk.png","W":512,"H":512,"cw":128,"ch":128},"gnoll1":{"id":"gnoll1","family":"gnoll","name":"GNOLL","hp":85.0,"speed":92.0,"dmg":22.0,"tex":"visuals/Yaratıklar/Tüm Yaratıklar/Gnoll 1/PNG/Gnoll1/With_shadow/Gnoll1_Walk_with_shadow.png","W":384,"H":256,"cw":64,"ch":64},"gnoll2":{"id":"gnoll2","family":"gnoll","name":"GNOLL","hp":98.0,"speed":94.0,"dmg":25.0,"tex":"visuals/Yaratıklar/Tüm Yaratıklar/Gnoll 2/PNG/Gnoll2/With_shadow/Gnoll2_Walk_with_shadow.png","W":384,"H":256,"cw":64,"ch":64},"gnoll3":{"id":"gnoll3","family":"gnoll","name":"GNOLL","hp":112.0,"speed":96.0,"dmg":28.0,"tex":"visuals/Yaratıklar/Tüm Yaratıklar/Gnoll 3/PNG/Gnoll3/With_shadow/Gnoll3_Walk_with_shadow.png","W":384,"H":256,"cw":64,"ch":64},"goblin1":{"id":"goblin1","family":"goblin","name":"GOBLİN","hp":55.0,"speed":98.0,"dmg":15.0,"tex":"visuals/Yaratıklar/Tüm Yaratıklar/Goblin 1/PNG/Goblin1/With_shadow/Walk0_with_shadow.png","W":384,"H":256,"cw":64,"ch":64},"goblin2":{"id":"goblin2","family":"goblin","name":"GOBLİN","hp":66.0,"speed":100.0,"dmg":18.0,"tex":"visuals/Yaratıklar/Tüm Yaratıklar/Goblin 2/PNG/Goblin2/With_shadow/Walk_with_shadow.png","W":384,"H":256,"cw":64,"ch":64},"goblin3":{"id":"goblin3","family":"goblin","name":"GOBLİN","hp":78.0,"speed":101.0,"dmg":21.0,"tex":"visuals/Yaratıklar/Tüm Yaratıklar/Goblin 3/PNG/Goblin3/With_shadow/Walk_with_shadow.png","W":384,"H":256,"cw":64,"ch":64},"golem1":{"id":"golem1","family":"golem","name":"GOLEM","hp":230.0,"speed":52.0,"dmg":40.0,"tex":"visuals/Yaratıklar/Tüm Yaratıklar/Golem 1/PNG/Golem1/With_shadow/Golem1_Walk_with_shadow.png","W":1024,"H":512,"cw":128,"ch":128},"golem2":{"id":"golem2","family":"golem","name":"GOLEM","hp":271.4,"speed":54.4,"dmg":47.0,"tex":"visuals/Yaratıklar/Tüm Yaratıklar/Golem 2/PNG/Golem2/With_shadow/Golem2_Walk_with_shadow.png","W":1024,"H":512,"cw":128,"ch":128},"golem3":{"id":"golem3","family":"golem","name":"GOLEM","hp":271.4,"speed":54.4,"dmg":47.0,"tex":"visuals/Yaratıklar/Tüm Yaratıklar/Golem 3/PNG/Golem3/With_shadow/Golem3_Walk_with_shadow.png","W":1024,"H":512,"cw":128,"ch":128},"gonca1":{"id":"gonca1","family":"gonca","name":"ZEHİRLİ GONCA","hp":100.0,"speed":0,"dmg":90.0,"tex":"assets/enemies/gonca/gonca_walk.png","W":512,"H":512,"cw":128,"ch":128},"hayalet1":{"id":"hayalet1","family":"hayalet","name":"HAYALET","hp":108.0,"speed":119.6,"dmg":34.8,"tex":"visuals/Yaratıklar/Tüm Yaratıklar/Hayalet 1/PNG/Ghost1/With_shadow/Ghost1_Walk_with_shadow.png","W":384,"H":256,"cw":64,"ch":64},"hayalet2":{"id":"hayalet2","family":"hayalet","name":"HAYALET","hp":115.6,"speed":120.8,"dmg":37.2,"tex":"visuals/Yaratıklar/Tüm Yaratıklar/Hayalet 2/PNG/Ghost2/With_shadow/Ghost2_Walk_with_shadow.png","W":384,"H":256,"cw":64,"ch":64},"hayalet3":{"id":"hayalet3","family":"hayalet","name":"HAYALET","hp":123.2,"speed":122.0,"dmg":39.6,"tex":"visuals/Yaratıklar/Tüm Yaratıklar/Hayalet 3/PNG/Ghost3/With_shadow/Ghost3_Walk_with_shadow.png","W":384,"H":256,"cw":64,"ch":64},"iblis1":{"id":"iblis1","family":"iblis","name":"İBLİS","hp":101.6,"speed":107.6,"dmg":31.6,"tex":"visuals/Yaratıklar/Tüm Yaratıklar/İblis 1/PNG/Imp1/With_shadow/Imp1_Walk_with_shadow.png","W":384,"H":256,"cw":64,"ch":64},"iblis2":{"id":"iblis2","family":"iblis","name":"İBLİS","hp":108.8,"speed":108.8,"dmg":33.8,"tex":"visuals/Yaratıklar/Tüm Yaratıklar/İblis 2/PNG/Imp2/With_shadow/Imp2_Walk_with_shadow.png","W":384,"H":256,"cw":64,"ch":64},"iblis3":{"id":"iblis3","family":"iblis","name":"İBLİS","hp":116.0,"speed":110.0,"dmg":36.0,"tex":"visuals/Yaratıklar/Tüm Yaratıklar/İblis 3/PNG/Imp3/With_shadow/Imp3_Walk_with_shadow.png","W":384,"H":256,"cw":64,"ch":64},"iskelet1":{"id":"iskelet1","family":"iskelet","name":"İSKELET","hp":22.4,"speed":82.4,"dmg":7.4,"tex":"visuals/Yaratıklar/Tüm Yaratıklar/İskelet 1/PNG/Skeleton1/With_shadow/Skeleton1_Walk_with_shadow.png","W":384,"H":256,"cw":64,"ch":64},"iskelet2":{"id":"iskelet2","family":"iskelet","name":"İSKELET","hp":29.6,"speed":83.6,"dmg":9.6,"tex":"visuals/Yaratıklar/Tüm Yaratıklar/İskelet 2/PNG/Skeleton2/With_shadow/Skeleton2_Walk_with_shadow.png","W":384,"H":256,"cw":64,"ch":64},"iskelet3":{"id":"iskelet3","family":"iskelet","name":"İSKELET","hp":82.0,"speed":89.6,"dmg":20.6,"tex":"visuals/Yaratıklar/Tüm Yaratıklar/İskelet 3/PNG/Skeleton3/With_shadow/Skeleton3_Walk_with_shadow.png","W":384,"H":256,"cw":64,"ch":64},"kabak1":{"id":"kabak1","family":"kabak","name":"KABAK","hp":38.5,"speed":60.0,"dmg":0,"tex":"assets/enemies/pumpkin/kabak_walk.png","W":384,"H":256,"cw":64,"ch":64},"kardes_buyu1":{"id":"kardes_buyu1","family":"kardes_buyu","name":"BÜYÜ KARDEŞ","hp":100.0,"speed":100.0,"dmg":130.0,"tex":"assets/enemies/kardesler/buyu_walk.png","W":384,"H":256,"cw":64,"ch":64},"kardes_kilic1":{"id":"kardes_kilic1","family":"kardes_kilic","name":"KILIÇ KARDEŞ","hp":100.0,"speed":170.0,"dmg":160.0,"tex":"assets/enemies/kardesler/kilic_walk.png","W":512,"H":256,"cw":64,"ch":64},"kardes_ok1":{"id":"kardes_ok1","family":"kardes_ok","name":"OK KARDEŞ","hp":100.0,"speed":125.0,"dmg":120.0,"tex":"assets/enemies/kardesler/ok_walk.png","W":512,"H":256,"cw":64,"ch":64},"kertenkele1":{"id":"kertenkele1","family":"kertenkele","name":"KERTENKELE ADAM","hp":100.0,"speed":84.0,"dmg":25.0,"tex":"visuals/Yaratıklar/Tüm Yaratıklar/Kertenkele Adam 1/PNG/Lizardman1/With_shadow/Lizardman1_Walk_with_shadow.png","W":384,"H":256,"cw":64,"ch":64},"kertenkele2":{"id":"kertenkele2","family":"kertenkele","name":"KERTENKELE ADAM","hp":115.0,"speed":86.0,"dmg":28.0,"tex":"visuals/Yaratıklar/Tüm Yaratıklar/Kertenkele Adam 2/PNG/Lizardman2/With_shadow/Lizardman2_Walk_with_shadow.png","W":384,"H":256,"cw":64,"ch":64},"kertenkele3":{"id":"kertenkele3","family":"kertenkele","name":"KERTENKELE ADAM","hp":130.0,"speed":88.0,"dmg":31.0,"tex":"visuals/Yaratıklar/Tüm Yaratıklar/Kertenkele Adam 3/PNG/Lizardman3/With_shadow/Lizardman3_Walk_with_shadow.png","W":384,"H":256,"cw":64,"ch":64},"lich1":{"id":"lich1","family":"lich","name":"LICH","hp":60.5,"speed":70.0,"dmg":15.4,"tex":"visuals/Yaratıklar/Tüm Yaratıklar/Lich 1/PNG/Lich1/With_shadow/Lich1_Walk_with_shadow.png","W":384,"H":256,"cw":64,"ch":64},"lich2":{"id":"lich2","family":"lich","name":"LICH","hp":80.3,"speed":72.4,"dmg":20.2,"tex":"visuals/Yaratıklar/Tüm Yaratıklar/Lich 2/PNG/Lich2/With_shadow/Lich2_Walk_with_shadow.png","W":384,"H":256,"cw":64,"ch":64},"lich3":{"id":"lich3","family":"lich","name":"LICH","hp":70.4,"speed":71.2,"dmg":17.8,"tex":"visuals/Yaratıklar/Tüm Yaratıklar/Lich 3/PNG/Lich3/With_shadow/Lich3_Walk_with_shadow.png","W":384,"H":256,"cw":64,"ch":64},"mantar1":{"id":"mantar1","family":"mantar","name":"MANTAR","hp":130.0,"speed":80.0,"dmg":27.5,"tex":"visuals/Yaratıklar/Tüm Yaratıklar/Mantar Canavarı 1/PNG/Mushroom1/With_shadow/Mushroom1_Walk_with_shadow.png","W":384,"H":256,"cw":64,"ch":64},"mantar2":{"id":"mantar2","family":"mantar","name":"MANTAR","hp":141.7,"speed":81.2,"dmg":29.9,"tex":"visuals/Yaratıklar/Tüm Yaratıklar/Mantar Canavarı 2/PNG/Mushroom2/With_shadow/Mushroom2_Walk_with_shadow.png","W":384,"H":256,"cw":64,"ch":64},"mantar3":{"id":"mantar3","family":"mantar","name":"MANTAR","hp":153.4,"speed":82.4,"dmg":32.3,"tex":"visuals/Yaratıklar/Tüm Yaratıklar/Mantar Canavarı 3/PNG/Mushroom1/With_shadow/Mushroom1_Walk_with_shadow.png","W":384,"H":256,"cw":64,"ch":64},"medusa1":{"id":"medusa1","family":"medusa","name":"MEDUSA","hp":100.0,"speed":85.0,"dmg":180.0,"tex":"assets/enemies/medusa/medusa_walk.png","W":512,"H":512,"cw":128,"ch":128},"minotaur1":{"id":"minotaur1","family":"minotaur","name":"MİNOTAUR","hp":100.0,"speed":130.0,"dmg":100.0,"tex":"assets/enemies/minotaur/minotaur_walk.png","W":640,"H":320,"cw":80,"ch":80},"ork1":{"id":"ork1","family":"ork","name":"ORK","hp":80.0,"speed":91.2,"dmg":21.1,"tex":"visuals/Yaratıklar/Tüm Yaratıklar/Ork 1/PNG/Orc1/With_shadow/orc1_walk_with_shadow.png","W":384,"H":256,"cw":64,"ch":64},"ork2":{"id":"ork2","family":"ork","name":"ORK","hp":91.2,"speed":92.4,"dmg":23.9,"tex":"visuals/Yaratıklar/Tüm Yaratıklar/Ork 2/PNG/Orc2/With_shadow/orc2_walk_with_shadow.png","W":384,"H":256,"cw":64,"ch":64},"ork3":{"id":"ork3","family":"ork","name":"ORK","hp":102.5,"speed":93.6,"dmg":26.8,"tex":"visuals/Yaratıklar/Tüm Yaratıklar/Ork 3/PNG/Orc3/With_shadow/orc3_walk_with_shadow.png","W":384,"H":256,"cw":64,"ch":64},"pelte1":{"id":"pelte1","family":"pelte","name":"PELTE","hp":45.0,"speed":90.0,"dmg":14.0,"tex":"visuals/Yaratıklar/Tüm Yaratıklar/Pelte 1/PNG/Slime1/With_shadow/Slime1_Walk_with_shadow.png","W":512,"H":256,"cw":64,"ch":64},"pelte2":{"id":"pelte2","family":"pelte","name":"PELTE","hp":70.0,"speed":86.0,"dmg":18.0,"tex":"visuals/Yaratıklar/Tüm Yaratıklar/Pelte 2/PNG/Slime2/With_shadow/Slime2_Walk_with_shadow.png","W":512,"H":256,"cw":64,"ch":64},"pelte3":{"id":"pelte3","family":"pelte","name":"PELTE","hp":90.0,"speed":82.0,"dmg":21.0,"tex":"visuals/Yaratıklar/Tüm Yaratıklar/Pelte 3/PNG/Slime3/With_shadow/Slime3_Walk_with_shadow.png","W":512,"H":256,"cw":64,"ch":64},"rat1":{"id":"rat1","family":"rat","name":"FARE","hp":6.1,"speed":109.1,"dmg":3.1,"tex":"visuals/Yaratıklar/Tüm Yaratıklar/Rat1/With_shadow/Rat1_Walk_with_shadow.png","W":768,"H":512,"cw":128,"ch":128},"rat2":{"id":"rat2","family":"rat","name":"FARE","hp":11.8,"speed":111.2,"dmg":5.8,"tex":"visuals/Yaratıklar/Tüm Yaratıklar/Rat2/With_shadow/Rat2_Walk_with_shadow.png","W":768,"H":512,"cw":128,"ch":128},"rat3":{"id":"rat3","family":"rat","name":"FARE","hp":18.4,"speed":112.3,"dmg":7.1,"tex":"visuals/Yaratıklar/Tüm Yaratıklar/Rat3/With_shadow/Rat3_Walk_with_shadow.png","W":768,"H":512,"cw":128,"ch":128},"rontgen1":{"id":"rontgen1","family":"rontgen","name":"RÖNTGEN","hp":146.0,"speed":83.6,"dmg":37.9,"tex":"visuals/Yaratıklar/Tüm Yaratıklar/Röntgen 1/PNG/Beholder1/With_shadow/Beholder1_Walk_with_shadow.png","W":512,"H":256,"cw":64,"ch":64},"rontgen2":{"id":"rontgen2","family":"rontgen","name":"RÖNTGEN","hp":166.8,"speed":86.0,"dmg":43.2,"tex":"visuals/Yaratıklar/Tüm Yaratıklar/Röntgen 2/PNG/Beholder2/With_shadow/Beholder2_Walk_with_shadow.png","W":512,"H":256,"cw":64,"ch":64},"rontgen3":{"id":"rontgen3","family":"rontgen","name":"RÖNTGEN","hp":166.8,"speed":86.0,"dmg":43.2,"tex":"visuals/Yaratıklar/Tüm Yaratıklar/Röntgen 3/PNG/Beholder3/With_shadow/Beholder3_Walk_with_shadow.png","W":512,"H":256,"cw":64,"ch":64},"sandworm1":{"id":"sandworm1","family":"sandworm","name":"SOLUCAN","hp":2000.0,"speed":0,"dmg":130.0,"tex":"assets/enemies/sandworm/sandworm_idle.png","W":320,"H":320,"cw":80,"ch":80},"slime1":{"id":"slime1","family":"slime","name":"SLIME","hp":10.6,"speed":77.2,"dmg":3.6,"tex":"visuals/Yaratıklar/Tüm Yaratıklar/Slime 1/PNG/Slime1/With_shadow/Slime1_Walk_with_shadow.png","W":512,"H":256,"cw":64,"ch":64},"slime2":{"id":"slime2","family":"slime","name":"SLIME","hp":57.4,"speed":85.6,"dmg":14.4,"tex":"visuals/Yaratıklar/Tüm Yaratıklar/Slime 2/PNG/Slime2/With_shadow/Slime2_Walk_with_shadow.png","W":512,"H":256,"cw":64,"ch":64},"slime3":{"id":"slime3","family":"slime","name":"SLIME","hp":63.7,"speed":86.8,"dmg":16.0,"tex":"visuals/Yaratıklar/Tüm Yaratıklar/Slime 3/PNG/Slime3/With_shadow/Slime3_Walk_with_shadow.png","W":512,"H":256,"cw":64,"ch":64},"slime4":{"id":"slime4","family":"slime","name":"SLIME","hp":63.7,"speed":86.8,"dmg":16.0,"tex":"visuals/Yaratıklar/Tüm Yaratıklar/Slime 4/PNG/Slime1/With_shadow/Slime1_Walk_with_shadow.png","W":512,"H":256,"cw":64,"ch":64},"slime5":{"id":"slime5","family":"slime","name":"SLIME","hp":63.7,"speed":86.8,"dmg":16.0,"tex":"visuals/Yaratıklar/Tüm Yaratıklar/Slime 5/PNG/Slime2/With_shadow/Slime2_Walk_with_shadow.png","W":512,"H":256,"cw":64,"ch":64},"slime6":{"id":"slime6","family":"slime","name":"SLIME","hp":63.7,"speed":86.8,"dmg":16.0,"tex":"visuals/Yaratıklar/Tüm Yaratıklar/Slime 6/PNG/Slime1/With_shadow/Slime1_Walk_with_shadow.png","W":512,"H":256,"cw":64,"ch":64},"slime7":{"id":"slime7","family":"slime","name":"SLIME","hp":101.5,"speed":94.0,"dmg":25.2,"tex":"visuals/Yaratıklar/Tüm Yaratıklar/Slime 7/PNG/Slime3/With_shadow/Slime3_Walk_with_shadow.png","W":512,"H":256,"cw":64,"ch":64},"ucansetan1":{"id":"ucansetan1","family":"ucansetan","name":"UÇAN ŞEYTAN","hp":100.0,"speed":90.0,"dmg":150.0,"tex":"assets/enemies/demon/demon_fly.png","W":320,"H":320,"cw":80,"ch":80},"underground1":{"id":"underground1","family":"underground","name":"YERALTI CANAVARI","hp":100.0,"speed":0,"dmg":0,"tex":"assets/enemies/sandworm/empty.png","W":8,"H":32,"cw":8,"ch":8},"vampire1":{"id":"vampire1","family":"vampire","name":"VAMPİR","hp":146.0,"speed":111.6,"dmg":39.5,"tex":"visuals/Yaratıklar/Tüm Yaratıklar/Vampire 1/PNG/Vampires1/With_shadow/Vampires1_Walk_with_shadow.png","W":384,"H":256,"cw":64,"ch":64},"vampire2":{"id":"vampire2","family":"vampire","name":"VAMPİR","hp":156.4,"speed":112.8,"dmg":42.3,"tex":"visuals/Yaratıklar/Tüm Yaratıklar/Vampire 2/PNG/Vampires2/With_shadow/Vampires2_Walk_with_shadow.png","W":384,"H":256,"cw":64,"ch":64},"vampire3":{"id":"vampire3","family":"vampire","name":"VAMPİR","hp":166.8,"speed":114.0,"dmg":45.0,"tex":"visuals/Yaratıklar/Tüm Yaratıklar/Vampire 3/PNG/Vampires3/With_shadow/Vampires3_Walk_with_shadow.png","W":384,"H":256,"cw":64,"ch":64},"wendigo1":{"id":"wendigo1","family":"wendigo","name":"WENDİGO","hp":100.0,"speed":80.0,"dmg":120.0,"tex":"assets/enemies/wendigo/wendigo_walk.png","W":400,"H":400,"cw":100,"ch":100},"yarasa1":{"id":"yarasa1","family":"yarasa","name":"YARASA","hp":38.5,"speed":60.0,"dmg":5.0,"tex":"assets/enemies/pumpkin/yarasa_walk.png","W":256,"H":256,"cw":64,"ch":64},"zombie1":{"id":"zombie1","family":"zombie","name":"ZOMBİ","hp":38.5,"speed":59.6,"dmg":10.6,"tex":"visuals/Yaratıklar/Tüm Yaratıklar/Zombie 1/PNG/Zombie1/With_shadow/Zombie1_Walk_with_shadow.png","W":384,"H":256,"cw":64,"ch":64},"zombie2":{"id":"zombie2","family":"zombie","name":"ZOMBİ","hp":59.8,"speed":60.8,"dmg":13.0,"tex":"visuals/Yaratıklar/Tüm Yaratıklar/Zombie 2/PNG/Zombie2/With_shadow/Zombie2_Walk_with_shadow.png","W":384,"H":256,"cw":64,"ch":64},"zombie3":{"id":"zombie3","family":"zombie","name":"ZOMBİ","hp":71.5,"speed":62.0,"dmg":15.4,"tex":"visuals/Yaratıklar/Tüm Yaratıklar/Zombie 3/PNG/Zombie1/With_shadow/Zombie1_Walk_with_shadow.png","W":384,"H":256,"cw":64,"ch":64}}};
+(() => {
+'use strict';
+const KEY = 'kale-kusatma-dalga-editoru-v2';
+const $ = s => document.querySelector(s);
+let seq = 1;
+const nid = () => 'i' + (seq++) + Math.random().toString(36).slice(2, 6);
+
+/* ---------- yaratık kataloğu (oyundan) ---------- */
+const CAT = DATA.creatures;
+const tr = s => s.toLocaleLowerCase('tr');
+const cap = s => s.split(' ').map(w => w.charAt(0).toLocaleUpperCase('tr') + w.slice(1)).join(' ');
+const FIX_NAME = {slime:'Slime', lich:'Lich'};
+const inRoster = new Set(), tiersOf = {}, eliteSet = new Set(), bossSet = new Set();
+const addTier = (id, t, tag) => { (tiersOf[id] = tiersOf[id] || []); const k = tag + t; if (!tiersOf[id].includes(k)) tiersOf[id].push(k); };
+Object.entries(DATA.roster).forEach(([t, ids]) => ids.forEach(id => { inRoster.add(id); addTier(id, +t, 'K'); }));
+Object.entries(DATA.elites).forEach(([t, ids]) => ids.forEach(id => { eliteSet.add(id); addTier(id, +t, 'E'); }));
+Object.entries(DATA.bosses).forEach(([t, ids]) => ids.forEach(id => { bossSet.add(id); addTier(id, +t, 'B'); }));
+const kindOf = id => bossSet.has(id) ? 'boss' : inRoster.has(id) ? 'normal' : eliteSet.has(id) ? 'elit' : 'diger';
+const KIND_ORDER = {normal:0, elit:1, boss:2, diger:3};
+const firstTier = id => { const t = Object.entries(DATA.roster).find(([, ids]) => ids.includes(id)); return t ? +t[0] : 99; };
+const IDS = Object.keys(CAT).sort((a, b) =>
+  KIND_ORDER[kindOf(a)] - KIND_ORDER[kindOf(b)] || firstTier(a) - firstTier(b) || a.localeCompare(b));
+IDS.forEach((id, i) => {
+  const c = CAT[id], m = id.match(/(\d+)$/);
+  c.label = (FIX_NAME[c.family] || cap(tr(c.name))) + (m && IDS.filter(x => CAT[x].family === c.family).length > 1 ? ' ' + m[1] : '');
+  let hsh = 0; for (const ch of c.family) hsh = (hsh * 31 + ch.charCodeAt(0)) >>> 0;
+  c.color = `hsl(${hsh % 360} 62% ${kindOf(id) === 'boss' ? 58 : 52}%)`;
+});
+const cr = id => CAT[id] || {id, label:id + ' (?)', color:'#888', hp:0, speed:0, dmg:0, tex:null};
+const KIND_LABEL = {normal:'Normal', elit:'Elit', boss:'Boss', diger:'Diğer'};
+
+function h(tag, props, ...kids){
+  const e = document.createElement(tag);
+  for (const [k, v] of Object.entries(props || {})) {
+    if (k === 'class') e.className = v;
+    else if (k === 'style') e.style.cssText = v;
+    else if (k.startsWith('on')) e.addEventListener(k.slice(2), v);
+    else if (k in e) e[k] = v;
+    else e.setAttribute(k, v);
+  }
+  kids.flat().forEach(c => { if (c != null && c !== false) e.append(c.nodeType ? c : document.createTextNode(c)); });
+  return e;
+}
+/* yaratığın gerçek sprite'ı (yürüme sayfasının ilk karesi, öne bakan) */
+function icon(id, size = 40){
+  const c = cr(id);
+  const box = h('span', {class:'spr', style:`width:${size}px;height:${size}px`});
+  if (!c.tex) { box.style.display = 'grid'; box.style.placeItems = 'center'; box.textContent = '?'; return box; }
+  const zoom = c.cw <= 80 ? 1.7 : c.cw <= 130 ? 1.25 : 1;
+  const s = size / Math.max(c.cw, c.ch) * zoom;
+  const i = document.createElement('i');
+  i.style.cssText = `width:${c.cw * s}px;height:${c.ch * s}px;left:${(size - c.cw * s) / 2}px;top:${(size - c.ch * s) / 2 + size * 0.06}px;` +
+    `background:url("${encodeURI(c.tex)}") 0 0/${c.W * s}px ${c.H * s}px no-repeat`;
+  box.append(i);
+  return box;
+}
+const field = (title, hint, input) => h('label', {class:'lbl2'}, h('b', {}, title), input, h('small', {}, hint));
+const statLine = c => `Can ${Math.round(c.hp)} · Hız ${Math.round(c.speed)} · Hasar ${Math.round(c.dmg)}`;
+
+/* ---------- veri ---------- */
+function sampleData(){
+  const dur = t => t <= 4 ? 110 : 150;
+  const waves = [];
+  for (let t = 1; t <= 10; t++) {
+    const ids = [...new Set(DATA.base[t])].slice(0, 4), d = dur(t);
+    const per = Math.max(2, Math.round((12 + 4 * t) / ids.length));
+    const groups = ids.map((id, i) => ({id:nid(), c:id, count:per, start:+(i * d * 0.12).toFixed(1), interval:+((d * 0.7) / per).toFixed(1)}));
+    if (DATA.elites[t]) groups.push({id:nid(), c:DATA.elites[t][0], count:1, start:+(d * 0.6).toFixed(1), interval:0});
+    if (DATA.bosses[t]) groups.push({id:nid(), c:DATA.bosses[t][0], count:1, start:+(d * 0.5).toFixed(1), interval:0});
+    waves.push({id:nid(), name:'Kademe ' + t, duration:d, rest:0, groups});
+  }
+  return {startDelay:0, waves};
+}
+function load(){
+  try { const s = JSON.parse(localStorage.getItem(KEY)); if (s && Array.isArray(s.waves)) return s; } catch(e){}
+  return null;
+}
+let S = load() || sampleData();
+let saveTimer;
+function save(){
+  clearTimeout(saveTimer);
+  saveTimer = setTimeout(() => { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch(e){} }, 150);
+}
+
+/* ---------- hesaplar ---------- */
+const groupEnd = g => g.start + Math.max(0, g.count - 1) * g.interval;
+const activeEnd = w => w.groups.reduce((a, g) => g.count > 0 ? Math.max(a, groupEnd(g)) : a, 0);
+const waveDur = w => w.duration > 0 ? w.duration : activeEnd(w);
+function layout(){
+  let t = S.startDelay || 0;
+  return S.waves.map(w => { const d = waveDur(w), L = {t0:t, dur:d, rest:w.rest}; t += d + w.rest; return L; });
+}
+function totalTime(L){ const l = L[L.length-1]; return l ? l.t0 + l.dur : 0; }
+function events(L){
+  const ev = [];
+  S.waves.forEach((w, wi) => w.groups.forEach(g => {
+    for (let i = 0; i < g.count; i++) ev.push({t:L[wi].t0 + g.start + i*g.interval, m:g.c, w:wi});
+  }));
+  return ev.sort((a, b) => a.t - b.t);
+}
+const sn = s => (Math.round(s*10)/10).toString().replace('.', ',') + ' sn';
+const clock = s => { s = Math.max(0, Math.round(s)); return Math.floor(s/60) + ':' + String(s%60).padStart(2,'0'); };
+
+function numInput(obj, key, {min = 0, step = 0.5, int = false} = {}){
+  const i = h('input', {type:'number', class:'num', min, step, value:obj[key]});
+  i.addEventListener('input', () => {
+    let v = int ? parseInt(i.value, 10) : parseFloat(i.value);
+    if (isNaN(v)) v = min;
+    obj[key] = Math.max(min, v);
+    commit();
+  });
+  i.addEventListener('blur', () => { i.value = obj[key]; });
+  return i;
+}
+function toast(msg){
+  const t = $('#toast'); t.textContent = msg; t.classList.add('on');
+  clearTimeout(toast.t); toast.t = setTimeout(() => t.classList.remove('on'), 1800);
+}
+const move = (arr, i, d) => { const j = i + d; if (j < 0 || j >= arr.length) return false; [arr[i], arr[j]] = [arr[j], arr[i]]; return true; };
+
+/* ---------- yaratık seçici ---------- */
+function openPicker(cur, pick){
+  const st = {q:'', cat:'all', tier:0};
+  const grid = h('div', {class:'mgrid'});
+  const close = () => { back.remove(); document.removeEventListener('keydown', onKey); };
+  const onKey = e => { if (e.key === 'Escape') close(); };
+  document.addEventListener('keydown', onKey);
+  const catBtns = {};
+  const cats = [['all', 'Hepsi'], ['normal', 'Normal'], ['elit', 'Elit'], ['boss', 'Boss'], ['diger', 'Diğer']];
+  const search = h('input', {placeholder:'Ara… (ad ya da kimlik)', style:'width:210px', oninput:e => { st.q = tr(e.target.value.trim()); draw(); }});
+  const tierSel = h('select', {onchange:e => { st.tier = +e.target.value; draw(); }},
+    h('option', {value:0}, 'Tüm kademeler'),
+    ...Array.from({length:10}, (_, i) => h('option', {value:i + 1}, 'Kademe ' + (i + 1) + ' havuzu')));
+  const head = h('div', {class:'mhead'}, h('b', {style:'color:var(--acc)'}, 'Yaratık seç'), search,
+    ...cats.map(([k, l]) => catBtns[k] = h('button', {onclick:() => { st.cat = k; draw(); }}, l)), tierSel,
+    h('span', {class:'grow'}), h('button', {onclick:close}, '✕ Kapat'));
+  const back = h('div', {class:'mback', onclick:e => { if (e.target === back) close(); }}, h('div', {class:'modal'}, head, grid));
+  function match(id){
+    const c = CAT[id];
+    if (st.q && !tr(c.label).includes(st.q) && !id.includes(st.q)) return false;
+    if (st.cat !== 'all') {
+      if (st.cat === 'elit' ? !eliteSet.has(id) : kindOf(id) !== st.cat) return false;
+    }
+    if (st.tier) {
+      const t = String(st.tier);
+      if (!((DATA.roster[t] || []).includes(id) || (DATA.elites[t] || []).includes(id) || (DATA.bosses[t] || []).includes(id))) return false;
+    }
+    return true;
+  }
+  function draw(){
+    Object.entries(catBtns).forEach(([k, b]) => b.classList.toggle('on', k === st.cat));
+    grid.replaceChildren();
+    const list = IDS.filter(match);
+    if (!list.length) grid.append(h('div', {class:'muted'}, 'Eşleşen yaratık yok.'));
+    list.forEach(id => {
+      const c = CAT[id], k = kindOf(id);
+      grid.append(h('button', {class:'mcard' + (id === cur ? ' sel' : ''), onclick:() => { pick(id); close(); }},
+        icon(id, 48),
+        h('span', {}, h('b', {}, c.label), ' ', h('span', {class:'tag ' + k}, KIND_LABEL[k]), eliteSet.has(id) && k !== 'elit' ? h('span', {class:'tag elit'}, 'Elit') : null,
+          h('small', {}, statLine(c)),
+          h('small', {}, (tiersOf[id] || []).join(' ') || 'havuzda yok'))));
+    });
+  }
+  draw();
+  document.body.append(back);
+  search.focus();
+}
+
+/* ---------- dalga kartları ---------- */
+const refs = new Map();
+function renderWaves(){
+  refs.clear();
+  const box = $('#waves'); box.replaceChildren();
+  S.waves.forEach((w, wi) => {
+    const r = {groups:new Map()}; refs.set(w.id, r);
+    r.start = h('span', {class:'muted'});
+    r.dur = h('span', {class:'muted'});
+    r.warn = h('span', {class:'warn'});
+    r.tl = h('div', {class:'tl'});
+    const body = h('div', {class:'wbody'});
+    const card = h('div', {class:'wave' + (w.collapsed ? ' collapsed' : '')});
+
+    const head = h('div', {class:'whead'},
+      h('span', {class:'badge', title:'Dalga sırası'}, wi + 1),
+      h('input', {class:'name', value:w.name, placeholder:'Dalga adı', title:'Dalganın adı (sadece senin için)', oninput:e => { w.name = e.target.value; commit(); }}),
+      r.start, r.dur,
+      h('span', {class:'grow'}),
+      h('button', {title:'Bu dalgayı listede bir yukarı taşı', onclick:() => { if (move(S.waves, wi, -1)) { commit(); renderWaves(); } }}, '↑ Yukarı'),
+      h('button', {title:'Bu dalgayı listede bir aşağı taşı', onclick:() => { if (move(S.waves, wi, 1)) { commit(); renderWaves(); } }}, '↓ Aşağı'),
+      h('button', {title:'Bu dalganın aynısını hemen altına ekler', onclick:() => {
+        const c = JSON.parse(JSON.stringify(w)); c.id = nid(); c.name += ' (kopya)'; c.groups.forEach(g => g.id = nid());
+        S.waves.splice(wi + 1, 0, c); commit(); renderWaves();
+      }}, 'Kopyala'),
+      h('button', {class:'danger', title:'Bu dalgayı siler', onclick:() => {
+        if (!confirm('"' + w.name + '" silinsin mi?')) return;
+        S.waves.splice(wi, 1); commit(); renderWaves();
+      }}, 'Sil'),
+      h('button', {title:'Dalgayı daralt / aç', onclick:e => { w.collapsed = !w.collapsed; card.classList.toggle('collapsed', w.collapsed); e.currentTarget.textContent = w.collapsed ? '▸ Aç' : '▾ Daralt'; save(); }}, w.collapsed ? '▸ Aç' : '▾ Daralt')
+    );
+
+    body.append(h('div', {class:'wopts'},
+      field('Dalga ne kadar sürsün? (sn)', '0 bırakırsan son yaratık geldiği anda biter', numInput(w, 'duration')),
+      field('Sonraki dalgaya kadar bekleme (sn)', 'Bu dalga bitince, bir sonrakinin başlamasına kadar ara', numInput(w, 'rest'))));
+    w.groups.forEach((g, gi) => {
+      const sum = h('div', {class:'sum'});
+      r.groups.set(g.id, sum);
+      const c = cr(g.c);
+      const pickBtn = h('button', {class:'pick', title:'Tıkla: başka bir yaratık seç', onclick:() => openPicker(g.c, id => { g.c = id; commit(); renderWaves(); })},
+        icon(g.c, 36), h('span', {}, h('b', {}, c.label), h('small', {}, statLine(c))));
+      body.append(h('div', {class:'grp'},
+        h('div', {class:'lbl2'}, h('b', {}, 'Hangi yaratık?'), pickBtn, h('small', {}, 'Tıklayıp listeden değiştirebilirsin')),
+        field('Kaç tane?', 'Bu satırda toplam kaç yaratık gelecek', numInput(g, 'count', {min:1, step:1, int:true})),
+        field('Kaç sn sonra başlasın?', 'Dalga başladıktan kaç saniye sonra İLKİ gelsin', numInput(g, 'start', {step:0.5})),
+        field('Kaç sn arayla gelsin?', 'İki yaratık arasındaki süre (0 = hepsi aynı anda)', numInput(g, 'interval', {step:0.1})),
+        h('div', {class:'acts'},
+          h('button', {title:'Bu satırın aynısını altına ekler', onclick:() => {
+            const cp = {...g, id:nid(), start:Math.ceil(groupEnd(g)) + 2}; w.groups.splice(gi + 1, 0, cp); commit(); renderWaves();
+          }}, 'Kopyala'),
+          h('button', {class:'danger', title:'Bu yaratık satırını siler', onclick:() => { w.groups.splice(gi, 1); commit(); renderWaves(); }}, 'Sil')),
+        sum
+      ));
+    });
+    body.append(
+      h('div', {class:'bar', style:'margin:10px 0 0'},
+        h('button', {class:'pri', onclick:() => openPicker(null, id => {
+          w.groups.push({id:nid(), c:id, count:5, start:w.groups.length ? Math.ceil(activeEnd(w)) + 2 : 0, interval:1.5});
+          commit(); renderWaves();
+        })}, '＋ Bu dalgaya yaratık ekle'), r.warn),
+      h('div', {class:'muted', style:'margin-top:8px'}, 'Bu dalgada ne zaman ne geliyor: renkli çubuk = yaratığın geldiği aralık, küçük işaretler = tek tek çıkışlar, turuncu kesik çizgi = dalganın bittiği an.'),
+      r.tl);
+    card.append(head, body);
+    box.append(card);
+  });
+  if (!S.waves.length) box.append(h('div', {class:'card muted'}, 'Henüz dalga yok. “Dalga ekle” ile başla.'));
+  updateDerived();
+}
+
+/* ---------- türetilmiş görünümler ---------- */
+let L = [], EV = [], TOTAL = 0;
+function niceStep(max){
+  for (const s of [1,2,5,10,15,30,60,120,300,600]) if (max / s <= 12) return s;
+  return 900;
+}
+function buildTimeline(w, d){
+  const act = activeEnd(w), max = Math.max(d, act, 1);
+  const box = h('div', {class:'tl'});
+  const pct = t => (t / max * 100);
+  const step = niceStep(max);
+  const lanes = h('div', {style:'position:relative'});
+  for (let t = 0; t <= max + 1e-6; t += step) lanes.append(h('div', {class:'grid', style:'left:' + pct(t) + '%'}));
+  lanes.append(h('div', {class:'endline', style:'left:' + pct(d) + '%', title:'Dalga sonu'}));
+  w.groups.forEach(g => {
+    const m = cr(g.c), lane = h('div', {class:'lane'});
+    const e = groupEnd(g);
+    lane.append(h('div', {class:'bar2', style:`left:${pct(g.start)}%;width:${Math.max(pct(e - g.start), 0.6)}%;background:${m.color}`}));
+    if (g.count <= 80) for (let i = 0; i < g.count; i++) {
+      const t = g.start + i * g.interval;
+      lane.append(h('div', {class:'dot', title:`${m.label} – ${sn(t)}`, style:`left:${pct(t)}%;background:${m.color}`}));
+    }
+    const lb = h('span', {class:'lbl', style:`left:calc(${pct(g.start)}% + 3px)`}, icon(g.c, 20));
+    lane.append(lb);
+    lanes.append(lane);
+  });
+  if (!w.groups.length) lanes.append(h('div', {class:'lane muted', style:'padding:3px 8px'}, 'Bu dalgada yaratık yok'));
+  const axis = h('div', {class:'axis'});
+  for (let t = 0; t <= max + 1e-6; t += step) axis.append(h('span', {style:'left:' + pct(t) + '%'}, t + 'sn'));
+  box.append(lanes, axis);
+  return box;
+}
+function groupSummary(g){
+  let t = `${g.count} × ${cr(g.c).label}: dalga başladıktan ${sn(g.start)} sonra ${g.count > 1 ? 'ilki gelir' : 'gelir'}`;
+  if (g.count > 1) t += g.interval > 0 ? `, sonra ${sn(g.interval)} arayla devam eder; sonuncusu dalganın ${sn(groupEnd(g))} anında çıkar.` : '; hepsi aynı anda gelir.';
+  else t += '.';
+  return t;
+}
+function updateDerived(){
+  L = layout(); EV = events(L); TOTAL = totalTime(L);
+  S.waves.forEach((w, wi) => {
+    const r = refs.get(w.id); if (!r) return;
+    r.start.textContent = 'Başlama zamanı ' + clock(L[wi].t0);
+    r.dur.textContent = '· Süre ' + sn(L[wi].dur) + (w.duration > 0 ? ' (sen belirledin)' : ' (otomatik)');
+    const act = activeEnd(w);
+    r.warn.textContent = w.duration > 0 && w.duration < act ? '⚠ Dalga süresi (' + sn(w.duration) + '), son yaratığın geleceği andan (' + sn(act) + ') kısa: son yaratıklar sonraki dalga başladıktan sonra gelir (dalgalar iç içe girer). İstemiyorsan süreyi uzat ya da 0 yap.' : '';
+    w.groups.forEach(g => { const el = r.groups.get(g.id); if (el) el.textContent = '➜ ' + groupSummary(g); });
+    const nt = buildTimeline(w, L[wi].dur); r.tl.replaceWith(nt); r.tl = nt;
+  });
+  renderTotals(); renderOverview(); renderPreview();
+}
+let usedIds = [];
+function renderTotals(){
+  const count = {}; EV.forEach(e => count[e.m] = (count[e.m] || 0) + 1);
+  usedIds = IDS.filter(id => count[id]).concat(Object.keys(count).filter(id => !CAT[id]));
+  $('#totals').textContent = `${S.waves.length} dalga · ${EV.length} yaratık · ${usedIds.length} tür · toplam süre ${clock(TOTAL)} (${sn(TOTAL)})`;
+  const chips = $('#pvChips'); chips.replaceChildren();
+  usedIds.forEach(id => {
+    const m = cr(id);
+    const c = h('span', {class:'chip', style:'border-left-color:' + m.color}, icon(id, 26), m.label + ' ');
+    c.append(h('b', {'data-m':id}, '0'), ' / ' + count[id]);
+    chips.append(c);
+  });
+}
+let phEl = null;
+function renderOverview(){
+  const box = $('#ovBox'); box.replaceChildren();
+  const rowH = 12, n = Math.max(1, usedIds.length || 1);
+  box.style.height = (n * rowH + 22) + 'px';
+  const total = Math.max(TOTAL, 1);
+  const pct = t => t / total * 100;
+  S.waves.forEach((w, wi) => {
+    box.append(h('div', {class:'seg', style:`left:${pct(L[wi].t0)}%;width:${pct(L[wi].dur)}%`}, h('span', {}, (wi + 1) + '. ' + w.name)));
+    if (L[wi].rest > 0) box.append(h('div', {class:'seg rest', style:`left:${pct(L[wi].t0 + L[wi].dur)}%;width:${pct(L[wi].rest)}%`}));
+  });
+  const row = {}; usedIds.forEach((id, i) => row[id] = i);
+  EV.forEach(e => {
+    box.append(h('div', {class:'tick', style:`left:${pct(e.t)}%;top:${18 + (row[e.m] || 0) * rowH}px;height:${rowH - 3}px;background:${cr(e.m).color}`}));
+  });
+  phEl = h('div', {class:'ph'}); box.append(phEl);
+}
+
+/* ---------- önizleme ---------- */
+const P = {on:false, t:0, last:0, raf:0};
+function renderPreview(){
+  if (phEl) phEl.style.left = (TOTAL > 0 ? P.t / TOTAL * 100 : 0) + '%';
+  $('#pvTime').textContent = clock(P.t) + ' / ' + clock(TOTAL);
+  const counts = {}; let lastEv = [];
+  for (const e of EV) { if (e.t > P.t + 1e-9) break; counts[e.m] = (counts[e.m] || 0) + 1; lastEv.push(e); }
+  document.querySelectorAll('#pvChips b').forEach(b => b.textContent = counts[b.dataset.m] || 0);
+  let cur = -1; L.forEach((l, i) => { if (P.t >= l.t0 && P.t <= l.t0 + l.dur + l.rest) cur = i; });
+  $('#pvWave').textContent = P.t < (S.startDelay || 0) && S.waves.length ? 'Hazırlık…' : cur >= 0 ? `${cur + 1}. dalga – ${S.waves[cur].name}` : (P.t >= TOTAL && TOTAL > 0 ? 'Bitti' : '');
+  $('#pvLog').textContent = lastEv.slice(-4).map(e => `${clock(e.t)} ${cr(e.m).label}`).join('   ·   ');
+}
+function frame(ts){
+  if (!P.on) return;
+  P.t += (ts - P.last) / 1000 * (+$('#pvSpeed').value); P.last = ts;
+  if (P.t >= TOTAL) { P.t = TOTAL; stopPlay(); }
+  renderPreview();
+  if (P.on) P.raf = requestAnimationFrame(frame);
+}
+function startPlay(){
+  if (P.t >= TOTAL) P.t = 0;
+  P.on = true; P.last = performance.now(); $('#pvPlay').textContent = '⏸ Duraklat'; P.raf = requestAnimationFrame(frame);
+}
+function stopPlay(){ P.on = false; cancelAnimationFrame(P.raf); $('#pvPlay').textContent = '▶ Önizle'; }
+$('#pvPlay').onclick = () => P.on ? stopPlay() : startPlay();
+$('#pvReset').onclick = () => { stopPlay(); P.t = 0; renderPreview(); };
+$('#ovBox').addEventListener('click', e => {
+  const r = $('#ovBox').getBoundingClientRect();
+  P.t = Math.min(1, Math.max(0, (e.clientX - r.left) / r.width)) * TOTAL; renderPreview();
+});
+
+/* ---------- genel ---------- */
+function commit(){ save(); updateDerived(); }
+function addWave(){
+  const n = S.waves.length + 1;
+  S.waves.push({id:nid(), name:'Dalga ' + n, duration:0, rest:10, groups:[{id:nid(), c:IDS[0], count:5, start:0, interval:1.5}]});
+  commit(); renderWaves();
+  setTimeout(() => window.scrollTo({top:document.body.scrollHeight, behavior:'smooth'}), 30);
+}
+$('#addWaveTop').onclick = addWave;
+$('#addWaveBottom').onclick = addWave;
+const startDelay = $('#startDelay');
+startDelay.value = S.startDelay || 0;
+startDelay.oninput = () => { S.startDelay = Math.max(0, parseFloat(startDelay.value) || 0); commit(); };
+
+function exportData(){
+  const l = layout();
+  return {
+    format:'kale-kusatmasi-dalgalar', version:2, startDelay:S.startDelay, totalTime:+totalTime(l).toFixed(2),
+    waves:S.waves.map((w, i) => ({name:w.name, startTime:+l[i].t0.toFixed(2), duration:+l[i].dur.toFixed(2), manualDuration:w.duration, restAfter:w.rest,
+      groups:w.groups.map(g => ({creature:g.c, name:cr(g.c).label, count:g.count, start:g.start, interval:g.interval}))})),
+    spawns:events(l).map(e => ({time:+e.t.toFixed(2), wave:e.w + 1, creature:e.m}))
+  };
+}
+$('#btnExport').onclick = () => {
+  const a = h('a', {href:URL.createObjectURL(new Blob([JSON.stringify(exportData(), null, 2)], {type:'application/json'})), download:'kale-kusatma-dalgalar.json'});
+  document.body.append(a); a.click(); a.remove(); toast('JSON indirildi');
+};
+$('#btnCopy').onclick = async () => {
+  try { await navigator.clipboard.writeText(JSON.stringify(exportData(), null, 2)); toast('Panoya kopyalandı'); }
+  catch(e){ toast('Kopyalanamadı – “JSON indir”i dene'); }
+};
+$('#btnImport').onclick = () => $('#fileIn').click();
+$('#fileIn').onchange = e => {
+  const f = e.target.files[0]; if (!f) return;
+  const rd = new FileReader();
+  rd.onload = () => {
+    try {
+      const d = JSON.parse(rd.result);
+      if (!Array.isArray(d.waves)) throw 0;
+      let skipped = 0;
+      S = {startDelay:+d.startDelay || 0, waves:d.waves.map(w => ({
+        id:nid(), name:w.name || 'Dalga', duration:+w.manualDuration || 0, rest:+w.restAfter || 0,
+        groups:(w.groups || []).filter(g => { const ok = CAT[g.creature]; if (!ok) skipped++; return ok; })
+          .map(g => ({id:nid(), c:g.creature, count:Math.max(1, +g.count || 1), start:+g.start || 0, interval:+g.interval || 0}))}))};
+      save(); startDelay.value = S.startDelay; renderWaves(); toast(skipped ? 'Yüklendi · ' + skipped + ' tanınmayan yaratık atlandı' : 'Yüklendi');
+    } catch(err){ toast('Geçersiz JSON dosyası (bu editörün çıktısı olmalı)'); }
+  };
+  rd.readAsText(f); e.target.value = '';
+};
+$('#btnReset').onclick = () => {
+  if (!confirm('Tüm dalgalar silinip oyunun kademe havuzlarından örnek bir şablon (10 kademe) yüklensin mi?')) return;
+  S = sampleData(); save(); startDelay.value = S.startDelay; renderWaves();
+};
+$('#btnClear').onclick = () => {
+  if (!confirm('Tüm dalgalar silinsin mi?')) return;
+  S = {startDelay:0, waves:[]}; save(); startDelay.value = 0; renderWaves();
+};
+
+renderWaves();
+})();
+</script>
+</body>
+</html>

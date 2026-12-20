@@ -190,6 +190,8 @@ func test_the_last_boss_is_retried_when_nothing_could_spawn() -> void:
 
 
 func test_last_boss_spawn_registers_it_and_victory_follows_its_death() -> void:
+	var keep_map: String = GameManager.selected_map
+	GameManager.selected_map = "ana"
 	var sp: Node = _spawner()
 	_player()
 	GameManager.game_time = FINAL_TIME
@@ -206,6 +208,7 @@ func test_last_boss_spawn_registers_it_and_victory_follows_its_death() -> void:
 	sp._check_victory()
 	assert(sp.get_run_phase() == SpawnerScript.RunPhase.VICTORY, "son boss ölünce zafer")
 	_cleanup()
+	GameManager.selected_map = keep_map
 
 
 func test_victory_dissolves_living_creatures_without_rewards_or_kills() -> void:

@@ -12,7 +12,7 @@ const VampirMath: GDScript = preload("res://scripts/vampir_math.gd")
 
 ## Kullanıcının evrimlerini yazdığı karakterler (roster id) - 2026-09-30: Assasin Çocuk (5) eklendi.
 const PARTIAL_EVO := {16: {"skill": 5, "skill2": 5, "skill3": 4}} ## Pembe (madde 985-989): tüm yuvalar yazıldı ama R kullanıcı kararıyla 3 + final (öbür ultiler 2 + final) - EVO_CHARS şekil testine uymaz
-const EVO_CHARS := [14, 13, 10, 1, 8, 9, 7, 3, 5, 12, 4, 11, 15, 2] ## 12 = Shaman, 4 = Büyücü Kız (2026-10-04), 11 = Necromancer (2026-10-11), 2 = Oakley (2026-10-21)
+const EVO_CHARS := [14, 13, 10, 1, 8, 9, 7, 3, 5, 12, 4, 11, 15, 2, 17] ## 12 = Shaman, 4 = Büyücü Kız (2026-10-04), 11 = Necromancer (2026-10-11), 2 = Oakley (2026-10-21)
 
 var _spawned: Array[Node] = []
 var _prev_char_id: int = 1
@@ -201,7 +201,7 @@ func test_talon_e_penalty_cooldown_and_passive_per_stack() -> void:
 	var talon := _make_player(1)
 	assert(is_equal_approx(TalonMath.SALVO_DAMAGE_PENALTY, 0.25), "E sırasında silah hasarı -%25")
 	assert(is_equal_approx(float(talon._skill_timing_for(36)["cooldown"]), 20.0), "Talon Q (Silah Salvosu) temel bekleme 20 sn")
-	assert(is_equal_approx(float(talon.TALON_PASSIVE_ATK_PER_STACK), 0.05), "pasif yük başına +%5 saldırı gücü")
+	assert(is_equal_approx(float(talon.TALON_PASSIVE_ATK_PER_STACK), 0.05), "pasif yük başına +%5 güç")
 	assert(is_equal_approx(talon.TALON_PASSIVE_ATK_PER_STACK * talon.TALON_PASSIVE_MAX_STACKS, 0.25), "pasif en fazla +%25")
 	_cleanup()
 
@@ -243,13 +243,13 @@ func test_korsan_vampir_counts() -> void:
 	assert(is_equal_approx(korsan._korsan_bombardment_radius(), radius0 * 1.5), "Geniş Bombardıman +%50")
 	_cleanup()
 	var vampir := _make_player(13)
-	assert(VampirMath.BAT_COUNT == 3 and vampir._vampir_bat_count() == 3, "R temel 3 yarasa")
+	assert(VampirMath.BAT_COUNT == 6 and vampir._vampir_bat_count() == 6, "R temel 6 yarasa")
 	vampir.apply_skill_evolution("vampir_r1", true)
-	assert(vampir._vampir_bat_count() == 5, "Büyüyen Sürü +2 yarasa")
+	assert(vampir._vampir_bat_count() == 10, "Büyüyen Sürü +4 yarasa")
 	_cleanup()
 
 
-## 2026-10-11 Melek R rework: 2 sn havalanma (hareket kilidi), 120 sn, anında %100 saldırı gücü can + kalkan; evrimler
+## 2026-10-11 Melek R rework: 2 sn havalanma (hareket kilidi), 120 sn, anında %100 güç can + kalkan; evrimler
 ## Bedelsiz Işık (kalkan bedeli yok + bekleme -%15), Kutsal Lütuf (+%15 İyileştirme ve Kalkan Gücü), Yeniden Doğuş (Q/E sıfır).
 func test_melek_r_rework() -> void:
 	var melek := _make_player(10)
@@ -262,8 +262,8 @@ func test_melek_r_rework() -> void:
 	melek.item_shield_max = 10000.0
 	melek.item_shield_hp = 1000.0
 	melek._skill_melek_fear()
-	assert(melek.health >= 1099.0, "kendine saldırı gücünün %%100'ü can (can: %s)" % str(melek.health))
-	assert(melek.item_shield_hp >= 1099.0, "kendine saldırı gücünün %%100'ü kalkan (kalkan: %s)" % str(melek.item_shield_hp))
+	assert(melek.health >= 1099.0, "kendine gücünün %%100'ü can (can: %s)" % str(melek.health))
+	assert(melek.item_shield_hp >= 1099.0, "kendine gücünün %%100'ü kalkan (kalkan: %s)" % str(melek.item_shield_hp))
 	assert(melek.get_skill3_id() == 32)
 	melek.skill3_state = "active"
 	assert(melek._melek_ascending(), "R aktifken havalanma kilidi")

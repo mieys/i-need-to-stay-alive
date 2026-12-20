@@ -34,6 +34,9 @@ const GLOW := {
 	"shade_slash": [Color(0.7, 0.45, 1.0), 0.6, 1.4], "spin_slash": [Color(0.95, 0.95, 1.0), 0.35, 0.9],
 	"vortex": [Color(0.9, 0.95, 1.0), 0.4, 1.0],
 	"rainbow_dazzle": [Color(1.0, 0.95, 0.85), 0.8, 0.8],
+	"kb_ates": [Color(1.0, 0.6, 0.25), 0.85, 1.2], "kb_ates_s": [Color(1.0, 0.6, 0.25), 0.8, 1.3],
+	"kb_mor": [Color(0.75, 0.5, 1.0), 0.85, 1.2], "kb_mor_s": [Color(0.75, 0.5, 1.0), 0.8, 1.3],
+	"kb_volt": [Color(1.0, 0.95, 0.6), 0.9, 1.2], "kb_isik": [Color(1.0, 0.92, 0.65), 0.85, 1.3],
 	"void_rift_open": [Color(0.94, 0.44, 1.0), 0.55, 0.6], "void_rift_pop_45": [Color(0.94, 0.44, 1.0), 0.85, 0.9],
 	"void_rift_pop_60": [Color(0.94, 0.44, 1.0), 0.85, 0.9],
 	"buz_patlama_52": [Color(0.55, 0.88, 1.0), 0.5, 0.9], "buz_donma_52": [Color(0.6, 0.92, 1.0), 0.65, 0.9],
@@ -41,10 +44,22 @@ const GLOW := {
 	"buz_patlama_88": [Color(0.55, 0.88, 1.0), 0.5, 0.9], "buz_donma_88": [Color(0.6, 0.92, 1.0), 0.65, 0.9],
 }
 
+const GROUND_SHEETS := {"zehir_sivi": 0.5}
+
 var sheet: String = ""
 var loop_sfx: String = ""
 var sfx_db: float = LOOP_SFX_DB
 var _sfx: AudioStreamPlayer2D = null
+var turn_sfx: Array = []
+var turn_sfx_db: float = 0.0
+var _turn_rate: float = 0.0
+var _turn_cd: float = 0.0
+var _turn_armed: bool = true
+var _turn_last_rot: float = 0.0
+const TURN_RATE_FIRE := 3.0
+const TURN_RATE_REARM := 1.2
+const TURN_RATE_FULL := 9.0
+const TURN_COOLDOWN := 0.45
 var loop_time: float = 0.0
 var sprite_scale: Vector2 = Vector2.ONE
 var sprite_offset: Vector2 = Vector2.ZERO
@@ -132,6 +147,8 @@ static func spawn(tree: SceneTree, pos: Vector2, data: Dictionary) -> Node2D:
 	n.sheet = str(data.get("sheet", ""))
 	n.loop_sfx = str(data.get("loop_sfx", ""))
 	n.sfx_db = float(data.get("sfx_db", LOOP_SFX_DB))
+	n.turn_sfx = Array(data.get("turn_sfx", []))
+	n.turn_sfx_db = float(data.get("turn_sfx_db", 0.0))
 	n.loop_time = float(data.get("loop_time", 0.0))
 	var sc: Variant = data.get("scale", 1.0)
 	n.sprite_scale = sc if sc is Vector2 else Vector2.ONE * float(sc)
@@ -156,6 +173,9 @@ static func spawn(tree: SceneTree, pos: Vector2, data: Dictionary) -> Node2D:
 		n._glow_size = float(g[2])
 		n._glow_cone_px = float(g[3]) if g.size() > 3 else 0.0
 	n.z_index = mini(int(data.get("z", EnchantLayer.Z)), EnchantLayer.Z)
+	if GROUND_SHEETS.has(n.sheet):
+		n.ground = true
+		n.z_index = 0
 	if data.has("follow_slot"):
 		n.z_index = int(data.get("z", 2))
 		var info: Array = weapon_icon_info(tree, int(data.get("follow_peer", 0)), int(data["follow_slot"]))
@@ -166,7 +186,7 @@ static func spawn(tree: SceneTree, pos: Vector2, data: Dictionary) -> Node2D:
 			n.follow_aim = bool(data.get("follow_aim", false))
 			n.aim_rot_offset = float(data.get("rot_offset", 0.0))
 			var fpeer: int = int(data.get("follow_peer", 0))
-			if fpeer > 0 and NetworkManager.is_multiplayer_active and tree.root.multiplayer.has_multiplayer_peer() \
+			if fpeer > 0 and NetworkManager.net_active(tree.current_scene) and tree.root.multiplayer.has_multiplayer_peer() \
 					and fpeer != tree.root.multiplayer.get_unique_id():
 				n.ally_alpha = AllyFxDensity.mult_for(n, NetworkManager._find_remote_player(fpeer))
 			if bool(data.get("under", false)):
@@ -211,7 +231,7 @@ static func _play_oneshot_sfx(tree: SceneTree, pos: Vector2, path: String, db: f
 static func weapon_icon_info(tree: SceneTree, peer: int, slot: int) -> Array:
 	var holder: Node = null
 	var mp: MultiplayerAPI = tree.root.multiplayer
-	var mine: bool = peer <= 0 or not NetworkManager.is_multiplayer_active or (mp.has_multiplayer_peer() and peer == mp.get_unique_id())
+	var mine: bool = peer <= 0 or not NetworkManager.net_active(tree.current_scene) or (mp.has_multiplayer_peer() and peer == mp.get_unique_id())
 	if mine:
 		holder = tree.get_first_node_in_group("player")
 	elif NetworkManager.has_method("_find_remote_player"):
@@ -259,6 +279,49 @@ func _start_loop_sfx() -> void:
 		_sfx.play()
 	else:
 		_sfx.play(randf() * maxf(0.0, stream.get_length() - 0.1))
+	_turn_last_rot = global_rotation if is_inside_tree() else rotation
+
+
+static func turn_whoosh_due(rate: float, armed: bool, cooldown: float) -> bool:
+	return armed and cooldown <= 0.0 and absf(rate) >= TURN_RATE_FIRE
+
+
+func _update_turn(delta: float) -> void:
+	if delta <= 0.0 or turn_sfx.is_empty():
+		return
+	var rot: float = global_rotation
+	var raw: float = angle_difference(_turn_last_rot, rot) / delta
+	_turn_last_rot = rot
+	_turn_rate = lerpf(_turn_rate, raw, minf(1.0, delta * 20.0))
+	_turn_cd = maxf(0.0, _turn_cd - delta)
+	if absf(_turn_rate) < TURN_RATE_REARM:
+		_turn_armed = true
+	if turn_whoosh_due(_turn_rate, _turn_armed, _turn_cd):
+		_turn_armed = false
+		_turn_cd = TURN_COOLDOWN
+		_play_turn_whoosh(clampf((absf(_turn_rate) - TURN_RATE_FIRE) / (TURN_RATE_FULL - TURN_RATE_FIRE), 0.0, 1.0))
+
+
+func _play_turn_whoosh(strength: float) -> void:
+	var path: String = str(turn_sfx[randi() % turn_sfx.size()])
+	if not ResourceLoader.exists(path):
+		return
+	var host: Node = get_parent() if get_parent() != null else self
+	var p := AudioStreamPlayer2D.new()
+	p.name = "TurnSfx"
+	p.stream = load(path)
+	p.volume_db = turn_sfx_db + linear_to_db(0.55 + 0.45 * strength)
+	p.pitch_scale = randf_range(0.94, 1.06)
+	p.max_distance = 1500.0
+	host.add_child(p)
+	p.global_position = global_position
+	p.finished.connect(p.queue_free)
+	p.play()
+
+
+func _set_sfx_level(a: float, delta: float) -> void:
+	_update_turn(delta)
+	_sfx.volume_db = sfx_db + linear_to_db(maxf(a, 0.001))
 
 
 func _exit_tree() -> void:
@@ -315,6 +378,7 @@ func _ready() -> void:
 	_spr.sprite_frames = frames(sheet)
 	_spr.scale = sprite_scale * TEXEL
 	_spr.offset = sprite_offset
+	_spr.modulate.a = float(GROUND_SHEETS.get(sheet, 1.0))
 	add_child(_spr)
 	if _spr.sprite_frames == null:
 		queue_free()
@@ -511,7 +575,7 @@ func _process(delta: float) -> void:
 			modulate.a = clampf(minf(_t / 0.12, (loop_time - _t) / FADE), 0.0, 1.0) * ally_alpha
 		if _sfx != null:
 			var a: float = clampf(minf(_t / LOOP_SFX_FADE_IN, (loop_time - _t) / FADE), 0.0, 1.0)
-			_sfx.volume_db = sfx_db + linear_to_db(maxf(a, 0.001))
+			_set_sfx_level(a, delta)
 		if _t >= loop_time and not _begin_end():
 			queue_free()
 	elif _t >= SAFETY:

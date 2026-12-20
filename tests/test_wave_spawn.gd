@@ -83,7 +83,7 @@ func test_a_tier_brings_as_many_creatures_as_the_old_continuous_flow() -> void:
 	var expected: float = 0.0
 	for i in range(int(TIER_SECONDS / STEP)):
 		GameManager.game_time = i * STEP
-		expected += STEP / sp._current_interval()
+		expected += STEP / sp._current_interval() * SpawnerScript.EARLY_TIER_SPAWN_MULT
 	GameManager.game_time = 0.0
 	_run(sp, TIER_SECONDS - STEP)
 	var got: int = _alive().size()
@@ -128,7 +128,7 @@ func test_the_next_wave_replaces_the_leftover_instead_of_piling_it_up() -> void:
 	_run(sp, 29.0)
 	var first_pending: int = sp._wave_pending
 	_run(sp, 3.0) ## ikinci dalga: saha hâlâ dolu
-	var wave: int = roundi(sp.WAVE_INTERVAL / sp._current_interval())
+	var wave: int = roundi(sp.WAVE_INTERVAL / sp._current_interval() * SpawnerScript.EARLY_TIER_SPAWN_MULT)
 	assert(first_pending > 0 and sp._wave_pending <= wave, "bekleyen birikmemeli (en çok bir dalga %d): %d -> %d" % [wave, first_pending, sp._wave_pending])
 	_cleanup()
 

@@ -6,12 +6,11 @@ const MAP_PROFILES := "res://scripts/map_profiles.gd"
 
 const DIR := "res://assets/ui/anahtar/"
 const ART := 32
-const IDS := ["ana", "bataklik", "col", "kis", "batik_nekropol"]
+const IDS := ["ana", "bataklik", "col", "kis"]
 const NAMES := {
 	"ana": "Orman Anahtarı",
 	"bataklik": "Bataklık Anahtarı",
 	"col": "Çöl Anahtarı",
-	"batik_nekropol": "Nekropol Anahtarı",
 	"kis": "Ayaz Anahtarı",
 	"lagim_agi": "Lağım Anahtarı",
 }
@@ -36,9 +35,12 @@ static func display_name(id: String) -> String:
 	return Loc.t(str(NAMES.get(id, id)))
 
 
+const KEY_MAP_IDS := {"ana": "dort_kose", "col": "col_ada", "bataklik": "bataklik_ada", "kis": "kis_ada"}
+
+
 static func map_name(id: String) -> String:
 	var profiles: Dictionary = (load(MAP_PROFILES) as GDScript).get_script_constant_map().get("PROFILES", {})
-	return Loc.t(str((profiles.get(id, {}) as Dictionary).get("ad", id)))
+	return Loc.t(str((profiles.get(KEY_MAP_IDS.get(id, id), {}) as Dictionary).get("ad", id)))
 
 
 static func side_for(px: float) -> float:

@@ -14,6 +14,8 @@ const MIN_TICK := 0.06
 const FLAME_SFX := "res://assets/audio/fire_staff_spray_loop.wav"
 const PUSH_EVERY := 0.5
 const FLAME_SFX_DB := -1.0
+const FLAME_TURN_SFX := ["res://assets/audio/fire_staff_turn_1.wav", "res://assets/audio/fire_staff_turn_2.wav"]
+const FLAME_TURN_DB := -5.0
 
 const WeaponTip := preload("res://scripts/weapon_tip.gd")
 
@@ -149,6 +151,8 @@ func process_extra(delta: float) -> void:
 	if not _ice():
 		d["loop_sfx"] = FLAME_SFX
 		d["sfx_db"] = FLAME_SFX_DB
+		d["turn_sfx"] = FLAME_TURN_SFX
+		d["turn_sfx_db"] = FLAME_TURN_DB
 	if slot >= 0:
 		d["follow_slot"] = slot
 		d["follow_peer"] = my_peer()
@@ -178,6 +182,7 @@ func process_extra(delta: float) -> void:
 			continue
 		var tip_mult: float = 1.0 + (f("tip_bonus") if float(sw[1]) >= TIP_FROM else 0.0)
 		hit(e, base_dmg * tip_mult)
+		combo_touch(e, base_dmg * tip_mult)
 		var id: int = e.get_instance_id()
 		seen[id] = true
 		if _ice():

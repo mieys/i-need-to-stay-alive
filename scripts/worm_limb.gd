@@ -30,6 +30,7 @@ var _face_lock_api: int = -1
 var _face_dir: Vector2 = Vector2.DOWN
 var _face_row: int = -1
 var _face_cd: float = 0.0
+var _idle_snd_t: float = randf_range(MathScript.IDLE_SFX_MIN, MathScript.IDLE_SFX_MAX)
 
 
 func begin_limb(owner_boss: Node, limb_kind: int, limb_fate: int, lifetime: float) -> void:
@@ -70,7 +71,7 @@ func _size_extra() -> float:
 
 
 func _is_authority() -> bool:
-	return not NetworkManager.is_multiplayer_active or NetworkManager.is_host
+	return not NetworkManager.net_active(self) or NetworkManager.is_host
 
 
 func _ew_still_active() -> bool:
@@ -243,7 +244,6 @@ func die() -> void:
 	if is_dead:
 		return
 	if is_inside_tree():
-		SoundScript.play(get_tree(), &"burst", global_position)
 		MinotaurDustScript.burst(get_tree(), global_position + Vector2(0.0, -20.0), Vector2.UP, 0.35)
 	_broadcast_death_state()
 	if is_instance_valid(boss) and boss.has_method("on_limb_gone"):
@@ -309,13 +309,13 @@ func _apply_worm_pose(pose: int) -> void:
 			CracksScript.add_burst(get_tree(), global_position)
 		MathScript.POSE_LASH:
 			_warn_t = MathScript.LASH_STRIKE_AT
-			SoundScript.play(get_tree(), &"hiss", global_position)
+			BossSfxScript.play(self, MinotaurMathScript.ATTACK_SFX, MinotaurMathScript.ATTACK_SFX_DB, maxf(0.0, MathScript.LASH_STRIKE_AT - MinotaurMathScript.ATTACK_SFX_PEAK))
 		MathScript.POSE_SPIT:
 			SoundScript.play(get_tree(), &"spit", global_position)
 		MathScript.POSE_HIDE:
 			_retreating_visual = true
 			set_meta(&"untargetable", true)
-			SoundScript.play(get_tree(), &"emerge", global_position)
+			SoundScript.play(get_tree(), &"hide", global_position)
 			get_tree().create_timer(MathScript.HIDE_TIME + 0.2).timeout.connect(_free_after_hide)
 
 
@@ -325,6 +325,11 @@ func _free_after_hide() -> void:
 
 
 func _process(delta: float) -> void:
+	if _pose_override == MathScript.POSE_NONE and not _retreating_visual and not is_dead:
+		_idle_snd_t -= delta
+		if _idle_snd_t <= 0.0:
+			_idle_snd_t = randf_range(MathScript.IDLE_SFX_MIN, MathScript.IDLE_SFX_MAX)
+			SoundScript.play(get_tree(), &"idle", global_position)
 	if _warn_t > 0.0:
 		_warn_t = maxf(0.0, _warn_t - delta)
 		if frame_sprite != null:

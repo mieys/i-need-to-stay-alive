@@ -42,7 +42,7 @@ func test_defs_reflect_new_kit() -> void:
 
 
 ## Kullanıcı isteği: "oakleyin ultisinin ikonunu 1-2 gün önce yüklediğimiz ve sonra kaldırdığımız
-## pasif ikonu olarak göster" + "saldırı gücü oranlarını 2 kat arttır" - ikon dosyası gerçekten
+## pasif ikonu olarak göster" + "güç oranlarını 2 kat arttır" - ikon dosyası gerçekten
 ## yüklenebilmeli, pasif ikonu (Çiçek) değişmemeli, açıklama metni sabitlerle tutarlı olmalı.
 func test_ultimate_uses_the_old_passive_icon_and_text_matches_the_doubled_ratios() -> void:
 	var def: Dictionary = Characters.get_def(2)
@@ -81,7 +81,7 @@ func test_flower_passive_is_automatic_timer() -> void:
 
 
 ## Arı Sürüsü Q'da; 2026-09-25'te sabit alandan takip eden koruyucu sürüye dönüştü (fx_oakley_bee_guard.gd) - süre/bekleme
-## ve zehir yükü kuralı (yük başına saldırı gücünün %20'si, 4 sn) aynı kaldı.
+## ve zehir yükü kuralı (yük başına gücünün %20'si, 4 sn) aynı kaldı.
 func test_bee_swarm_function_unchanged_on_q() -> void:
 	var player: Node = _make_oakley_player()
 	assert(player.has_method("_skill_oakley_bee_swarm"), "_skill_oakley_bee_swarm hâlâ olmalı (artık Q)")
@@ -169,10 +169,10 @@ func test_tree_description_matches_constants() -> void:
 	var desc: String = str(Characters.get_def(2).get("skill3_desc", ""))
 	for part in [
 		"%dsn ayakta" % int(OakleyTree.DURATION),
-		"saldırı gücünün %%%d'i + azami canın %%%d'i kadar can" % [int(round(OakleyTree.HEAL_AP_RATIO * 100.0)), int(round(OakleyTree.HEAL_MAX_HP_PERCENT * 100.0))],
-		"saldırı gücünün %%%d'i kadar mana kalkanı" % int(round(OakleyTree.SHIELD_AP_RATIO * 100.0)),
+		"gücünün %%%d'i + azami canın %%%d'i kadar can" % [int(round(OakleyTree.HEAL_AP_RATIO * 100.0)), int(round(OakleyTree.HEAL_MAX_HP_PERCENT * 100.0))],
+		"gücünün %%%d'i kadar mana kalkanı" % int(round(OakleyTree.SHIELD_AP_RATIO * 100.0)),
 		"Her %dsn'de kökleri en yakın %d yaratığa" % [int(OakleyTree.ROOT_INTERVAL), OakleyTree.ROOT_TARGETS],
-		"saldırı gücünün %%%d'ı kadar hasar verip %dsn yere sabitler" % [int(round(OakleyTree.ROOT_DAMAGE_RATIO * 100.0)), int(OakleyTree.ROOT_DURATION)],
+		"gücünün %%%d'ı kadar hasar verip %dsn yere sabitler" % [int(round(OakleyTree.ROOT_DAMAGE_RATIO * 100.0)), int(OakleyTree.ROOT_DURATION)],
 		"%%%d yavaşlar" % int(round(OakleyTree.BOSS_SLOW_PERCENT * 100.0)),
 		"%d çiçek" % OakleyTree.FLOWER_OFFSETS.size(),
 		"(60sn bekleme)",
@@ -206,7 +206,7 @@ func test_full_cast_plants_tree_that_heals_roots_pushes_and_drops_flowers() -> v
 	var hp_before: float = player.health
 	tree._heal_target(player)
 	assert(player.health >= hp_before + 50.0 * OakleyTree.HEAL_AP_RATIO + 200.0 * OakleyTree.HEAL_MAX_HP_PERCENT - 0.01,
-		"tik: saldırı gücü x %%15 + azami can x %%1 can (bulunan +%s)" % (player.health - hp_before))
+		"tik: güç x %%15 + azami can x %%1 can (bulunan +%s)" % (player.health - hp_before))
 	## madde 704: elma uçmaz - tik anında iyileştirir, dostun üstünde artı; büyük ağacın tacında pırıltı + zerre
 	var hp_mid: float = player.health
 	tree._heal_tick()
@@ -229,7 +229,7 @@ func test_full_cast_plants_tree_that_heals_roots_pushes_and_drops_flowers() -> v
 	(trails[0] as Node)._process(1.0) ## 60 px / 330 px/sn: bir adımda varır
 	assert(near.roots.size() == 1 and int(near.roots[0][1]) == OakleyTree.ROOT_STYLE, "ağaç kökü stiliyle sabitlenmeli")
 	assert(is_equal_approx(float(near.roots[0][0]), OakleyTree.ROOT_DURATION), "4 sn")
-	assert(is_equal_approx(near.damage, 50.0 * OakleyTree.ROOT_DAMAGE_RATIO), "kök hasarı saldırı gücü x %40")
+	assert(is_equal_approx(near.damage, 50.0 * OakleyTree.ROOT_DAMAGE_RATIO), "kök hasarı güç x %40")
 	tree._root_wave()
 	assert(get_children().filter(func(c: Node) -> bool: return c is OakleyTree.RootTrail).size() == 1,
 		"sabitlenen yaratığa süre bitmeden yeni kök gitmez")
@@ -272,16 +272,32 @@ func test_vine_entangle_release_retracts_instead_of_fading() -> void:
 	host.add_child(fx)
 	fx.setup(4.0, 10.0)
 	fx.release()
-	assert(fx._back.animation == &"grow" and fx._back.get_playing_speed() < 0.0, "bırakınca 'grow' TERSİNE oynamalı")
+	fx._grown = 1.0
+	fx._process(0.1)
+	assert(fx._grown < 1.0 and is_equal_approx(fx._back.self_modulate.a, 1.0), "bırakınca büyümenin tersine toprağa çekilir")
+	assert(fx._back.frame < fx.FRAMES - 1, "kare geri sayar")
 	host.queue_free()
 
 
-func test_vine_segments_shrink_instead_of_fading() -> void:
-	var src: String = FileAccess.get_file_as_string("res://scripts/oakley_vine_visual.gd")
-	assert(not src.contains("\"modulate:a\""), "gövde parçası saydamlaşarak gitmemeli")
-	var s := Sprite2D.new()
-	add_child(s)
-	s.scale = Vector2.ONE * 1.212
-	preload("res://scripts/oakley_vine_visual.gd").shrink_away(s, 0.0)
-	assert(s.get_tree() != null, "küçülme tween'i kendi düğümünde koşar")
-	s.queue_free()
+func test_vine_retracts_from_the_tail_instead_of_fading() -> void:
+	var v: Node2D = preload("res://scripts/oakley_vine_visual.gd").new()
+	add_child(v)
+	v.advance(Vector2.ZERO)
+	for i in 160:
+		v.advance(Vector2(float(i) * 4.0, sin(float(i) * 0.4) * 12.0))
+	assert(v.size() <= v.MAX_LEN and v._cut, "boyu sınırlı, arkası çekilir: %d" % v.size())
+	assert(v._shadow_pts.size() == v._done * 4 and v._body_pts.size() == v._done * 8, "pişmiş gövde dizileri piksellerle aynı boyda")
+	assert(not v.is_processing(), "büyürken kendi kendine çekilmez (Godot ready'de _process'i açar)")
+	var n: int = v.size()
+	v.retract()
+	v._process(0.1)
+	assert(v.size() < n and is_equal_approx(v.modulate.a, 1.0), "bırakınca kuyruktan kısalır, solmaz")
+	v._process(2.0)
+	assert(v.is_queued_for_deletion(), "tümü çekilince silinir")
+
+
+func test_root_feet_table_covers_every_creature() -> void:
+	var table: Dictionary = preload("res://scripts/enemy_root_feet_table.gd").FEET
+	for f in DirAccess.get_files_at("res://scenes/creatures"):
+		if f.begins_with("enemy_") and f.ends_with(".tscn") and FileAccess.get_file_as_string("res://scenes/creatures/" + f).contains("walk_texture"):
+			assert(table.has(f.get_basename().trim_prefix("enemy_")), "ayak satırı yok: %s (tools/gen_oakley_sarmasik_fx.py)" % f)

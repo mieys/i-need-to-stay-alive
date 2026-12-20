@@ -1,6 +1,6 @@
-[gd_resource type="SpriteFrames" load_steps=5 format=3]
+[gd_resource type="SpriteFrames" format=3 uid="uid://duu6426koc2i1"]
 
-[ext_resource type="Texture2D" path="res://assets/fx/makineli/muzzle_sheet.png" id="1"]
+[ext_resource type="Texture2D" uid="uid://cegcavr7nfj3y" path="res://assets/fx/makineli/muzzle_sheet.png" id="1"]
 
 [sub_resource type="AtlasTexture" id="AT_0"]
 atlas = ExtResource("1")
@@ -26,7 +26,7 @@ animations = [{
 "duration": 1.0,
 "texture": SubResource("AT_2")
 }],
-"loop": false,
+"loop": 0,
 "name": &"play",
 "speed": 30.0
 }]

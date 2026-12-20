@@ -408,13 +408,11 @@ func test_vine_damages_each_target_once_per_cast() -> void:
 	var one_hit: float = float(p.damage_bonus) * VineScript.DAMAGE_RATIO
 	assert(is_equal_approx(e.damage, one_hit), "tek kullanımda tek hasar: %f" % e.damage)
 	assert(e.roots.size() == 3, "sabitleme her isabette sürer")
-	for v in vines:
-		v.free()
-	p._skill_oakley_vines()
-	var again: Node = get_tree().get_nodes_in_group("oakley_vines")[0]
+	p._oakley_vine_damaged.clear()
+	var again: Node = vines[0]
 	again._target = e
 	again._on_hit()
-	assert(is_equal_approx(e.damage, one_hit * 2.0), "yeni kullanım yeniden hasar verir")
+	assert(is_equal_approx(e.damage, one_hit * 2.0), "6 sn'lik yeni döngü yeniden hasar verir")
 	_cleanup()
 
 

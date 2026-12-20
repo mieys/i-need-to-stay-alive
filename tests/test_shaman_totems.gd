@@ -107,42 +107,12 @@ func test_attack_totem_has_no_area_damage() -> void:
 	_cleanup()
 
 
-func test_attack_totem_has_two_charges_that_recharge_one_by_one() -> void:
-	var p: Node = _make_player()
-	assert(p.shaman_q_charges == 2, "2 yükle başlar")
-	var st: Dictionary = p.get_shaman_q_charge_state()
-	assert(int(st["charges"]) == 2 and int(st["max"]) == 2 and float(st["fraction"]) == 1.0, "HUD durumu: " + str(st))
-	p._shaman_try_attack_totem()
-	p._shaman_try_attack_totem()
-	assert(_totem_count("attack") == 2, "iki totem aynı anda sahada: %d" % _totem_count("attack"))
-	assert(p.shaman_q_charges == 0 and p.skill_state == "ready", "yükler bitti, standart makine hazırda kalır")
-	p._shaman_try_attack_totem()
-	assert(_totem_count("attack") == 2, "yük yokken totem dikilmez")
-	st = p.get_shaman_q_charge_state()
-	assert(float(st["remaining"]) > 19.0 and float(st["fraction"]) < 0.05, "sıradaki yük dolmaya başladı: " + str(st))
-	for i in range(int(21.0 / 0.5)):
-		p._process_shaman_q_charges(0.5)
-	assert(p.shaman_q_charges == 1, "20 sn sonra 1 yük (sırayla): %d" % p.shaman_q_charges)
-	for i in range(int(21.0 / 0.5)):
-		p._process_shaman_q_charges(0.5)
-	assert(p.shaman_q_charges == 2, "bir 20 sn daha -> 2")
-	st = p.get_shaman_q_charge_state()
-	assert(float(st["remaining"]) == 0.0 and float(st["fraction"]) == 1.0, "dolu: " + str(st))
-	_cleanup()
-
-
 func test_charge_not_spent_when_shield_cost_fails() -> void:
 	var p: Node = _make_player()
 	p.item_shield_max = 1000.0
 	p.item_shield_hp = 0.0
-	p._shaman_try_attack_totem()
-	assert(p.shaman_q_charges == 2 and _totem_count("attack") == 0, "kalkan yetmezse yük harcanmaz")
+	p._shaman_try_boulder()
+	assert(p.skill_state == "ready" and _totem_count("boulder") == 0, "kalkan yetmezse kaya çıkmaz, bekleme başlamaz")
 	_cleanup()
 
 
-func test_cooldown_reduction_shortens_recharge() -> void:
-	var p: Node = _make_player()
-	p.cooldown_reduction_percent = 0.2
-	p._shaman_try_attack_totem()
-	assert(absf(float(p.get_shaman_q_charge_state()["remaining"]) - 20.0 * 0.8) < 0.01, "bekleme süresi azaltma yük süresine uygulanır")
-	_cleanup()

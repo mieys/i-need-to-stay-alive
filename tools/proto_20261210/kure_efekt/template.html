@@ -1,0 +1,297 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Mavi Küre · efekt prototipleri</title>
+<style>
+:root{color-scheme:dark;--bg:#1f1710;--wood:#5a4734;--wood2:#3d3024;--ink:#f3e6cc;--dim:#c9b898;--acc:#7fd6ff}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 system-ui,sans-serif}
+.band{padding:24px max(3vw,14px);max-width:1300px;margin:0 auto}
+h1{font-size:28px;line-height:1.1;margin:0 0 6px}
+.sub{color:var(--dim);margin:0 0 14px;max-width:80ch}
+.kure{display:flex;gap:20px;align-items:center;flex-wrap:wrap;margin:8px 0 18px}
+.kure figure{margin:0;text-align:center;color:var(--dim);font-size:14px}
+.kure canvas{display:block;width:128px;height:128px;image-rendering:pixelated;background:#2b3a26;border:3px solid var(--wood);border-radius:6px;margin-bottom:4px}
+.ok{font-size:28px;color:var(--dim)}
+.ctl{display:flex;flex-wrap:wrap;gap:8px 10px;margin:0 0 14px;align-items:center}
+button{font:inherit;min-height:40px;padding:0 14px;border-radius:5px;border:2px solid #120c06;background:var(--wood2);color:var(--ink);cursor:pointer}
+button[aria-pressed=true]{background:var(--acc);color:#0c2230}
+button:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+.grid{display:grid;grid-template-columns:repeat(2,max-content);gap:16px;justify-content:start}
+.grid.tek{grid-template-columns:max-content}
+@media(max-width:1260px){.grid{grid-template-columns:max-content}}
+.card{background:var(--wood2);border:3px solid #120c06;border-radius:6px;overflow:hidden;max-width:100%}
+.card canvas{display:block;max-width:100%;height:auto;image-rendering:pixelated}
+.card .t{padding:10px 12px 12px;color:var(--dim);font-size:14px;max-width:620px}
+.grid.tek .card .t{max-width:1200px}
+.card b{display:block;font-size:17px;color:var(--ink);margin-bottom:2px}
+.card ul{margin:6px 0 0;padding-left:18px}
+</style>
+</head>
+<body>
+<div class="band">
+<h1>Mavi Küre · efekt prototipleri</h1>
+<p class="sub">Yin Yang Kitabı'nın yerine geçen küre. Çalışma aynı: her atışta en yakın düşmana hasar, aynı anda kalkanı en boş olana (sen ya da menzildeki dost) kalkan. Herkesin kalkanı doluysa ikinci parça da düşmana ek hasar olur. Ayaklarının altındaki mavi çizgi kalkan.</p>
+<div class="kure">
+ <figure><canvas id="kmor" width="32" height="32"></canvas>Eski (mor)</figure>
+ <span class="ok" aria-hidden="true">→</span>
+ <figure><canvas id="kmavi" width="32" height="32"></canvas>Yeni (mavi)</figure>
+</div>
+<div class="ctl">
+ <button data-b="2" aria-pressed="true">Oyundaki boy</button><button data-b="4" aria-pressed="false">Yakın (2 kat)</button>
+ <button id="yavas" aria-pressed="false">Yavaş çekim</button>
+ <button id="bosalt">Kalkanları boşalt</button><button id="doldur">Kalkanları doldur</button>
+</div>
+<div class="grid" id="grid"></div>
+</div>
+<script>
+(()=>{'use strict';
+const A=__ASSETS__;
+const T=0.903,WS=0.575*1.15,KO=0.903,GSC=1.1715,WW=300,WH=150,OROW=[0,3,1,2],RANGE=170,FIRE=1.2,SPD=230;
+const C={w:'#ffffff',c0:'#e8fbff',c1:'#aeeaff',c2:'#5cc8ff',c3:'#2a8fe0',c4:'#1a5bb8',c5:'#123a80',lf:'#8dc56a',lf2:'#377726',lf3:'#1f5414'};
+const clamp=(v,a,b)=>Math.max(a,Math.min(b,v)),rnd=(a,b)=>a+Math.random()*(b-a),lerp=(a,b,t)=>a+(b-a)*t;
+const hex=h=>[1,3,5].map(i=>parseInt(h.slice(i,i+2),16));
+const sstep=u=>u*u*(3-2*u),eout=u=>1-Math.pow(1-u,3),eback=u=>{const c=1.9;return 1+(c+1)*Math.pow(u-1,3)+c*Math.pow(u-1,2)};
+const img={};let S=2,hiz=1,baseOrb=null;
+const G=v=>Math.floor(v/T);
+let g=null;
+function px(gx,gy,col,a=1){if(a<=0.02)return;const x0=Math.round(gx*T*S),y0=Math.round(gy*T*S);g.globalAlpha=Math.min(1,a);g.fillStyle=col;g.fillRect(x0,y0,Math.round((gx+1)*T*S)-x0,Math.round((gy+1)*T*S)-y0);g.globalAlpha=1}
+function ell(cx,cy,rx,ry,col,a){const seen=new Set(),n=Math.max(16,Math.ceil((rx+ry)*3/T));
+ for(let i=0;i<n;i++){const th=i/n*Math.PI*2,x=G(cx+Math.cos(th)*rx),y=G(cy+Math.sin(th)*ry),k=x+','+y;if(seen.has(k))continue;seen.add(k);
+  px(x,y,typeof col==='function'?col(th):col,typeof a==='function'?a(th):a)}}
+function fillEll(cx,cy,rx,ry,col,a){const x0=G(cx-rx),x1=G(cx+rx),y0=G(cy-ry),y1=G(cy+ry);
+ for(let y=y0;y<=y1;y++)for(let x=x0;x<=x1;x++){const dx=((x+0.5)*T-cx)/rx,dy=((y+0.5)*T-cy)/ry;if(dx*dx+dy*dy<=1)px(x,y,col,a)}}
+function glow(cx,cy,r,col,a){if(a<=0.01||r<=0)return;const R=Math.ceil(r/T)+1,gx=G(cx),gy=G(cy);g.globalCompositeOperation='lighter';
+ for(let y=-R;y<=R;y++)for(let x=-R;x<=R;x++){const d=Math.hypot((gx+x+0.5)*T-cx,(gy+y+0.5)*T-cy);if(d>r)continue;const v=1-d/r,b=v>0.66?1:v>0.33?0.6:0.28;px(gx+x,gy+y,col,a*b)}
+ g.globalCompositeOperation='source-over'}
+function line(x0,y0,x1,y1,col,a){let dx=Math.abs(x1-x0),dy=-Math.abs(y1-y0),sx=x0<x1?1:-1,sy=y0<y1?1:-1,e=dx+dy,n=0;
+ for(;;){px(x0,y0,typeof col==='function'?col(n):col,a);if(x0===x1&&y0===y1||n++>80)break;const e2=2*e;if(e2>=dy){e+=dy;x0+=sx}if(e2<=dx){e+=dx;y0+=sy}}}
+function blendPx(d,i,to,k){if(k<=0)return;k=Math.min(1,k);for(let c=0;c<3;c++)d[i+c]=d[i+c]*(1-k)+to[c]*k}
+const H={w:hex(C.w),c0:hex(C.c0),c1:hex(C.c1),c2:hex(C.c2)};
+
+// ---------- parçacık
+class Part{constructor(o){Object.assign(this,{x:0,y:0,vx:0,vy:0,gr:0,age:0,life:0.5,dr:0,floor:null,type:'dot',cols:[C.c0],a0:1,ph:rnd(0,6.283),rot:rnd(0,6.283),vr:0,sw:0,big:0},o)}
+ update(dt){this.age+=dt;const f=Math.exp(-dt*this.dr);this.vx*=f;this.vy*=f;this.vy+=this.gr*dt;this.x+=this.vx*dt+(this.sw?Math.sin(this.age*4+this.ph)*this.sw*dt:0);this.y+=this.vy*dt;this.rot+=this.vr*dt;
+  if(this.floor!==null&&this.y>this.floor&&this.vy>0){this.y=this.floor;this.vx=0;this.vy=0;this.gr=0;if(!this.landed){this.landed=1;this.life=Math.min(this.life,this.age+0.22)}}
+  return this.age<this.life}
+ draw(){const u=this.age/this.life,col=this.cols[Math.min(this.cols.length-1,Math.floor(u*this.cols.length))],a=this.a0*(u<0.65?1:1-(u-0.65)/0.35),x=G(this.x),y=G(this.y);
+  switch(this.type){
+  case 'dot':px(x,y,col,a);break;
+  case 'drop':px(x,y,col,a);if(this.landed){px(x-1,y,C.c2,a*0.6);px(x+1,y,C.c2,a*0.6)}else if(this.vy<-20)px(x,y+1,C.c2,a*0.5);else if(this.vy>20)px(x,y-1,C.c1,a*0.5);break;
+  case 'star':{const k=Math.sin(Math.PI*Math.min(1,u)),n=Math.round(k*(this.big?3:2));px(x,y,C.w,a);for(let i=1;i<=n;i++){const c=i===1?C.c0:i===2?C.c1:C.c2;px(x+i,y,c,a);px(x-i,y,c,a);px(x,y+i,c,a);px(x,y-i,c,a)}break}
+  case 'frag':{const c=Math.round(Math.cos(this.rot)),s=Math.round(Math.sin(this.rot));px(x,y,col,a);px(x+c,y+s,C.c3,a);if(this.big)px(x-s,y+c,C.c1,a);break}
+  case 'petal':{const c=Math.round(Math.cos(this.rot)),s=Math.round(Math.sin(this.rot));px(x,y,col,a);px(x+c,y+s,C.c2,a);if(this.big)px(x-c,y-s,C.c0,a*0.9);break}
+  case 'leaf':{const c=Math.round(Math.cos(this.rot)),s=Math.round(Math.sin(this.rot));px(x,y,C.lf,a);px(x+c,y+s,C.lf2,a);break}}}}
+
+// ---------- karakter
+class Ply{constructor(k,x,y,sh){this.k=k;this.x=x;this.y=y;this.sh=sh;this.fr=rnd(0,4);this.gain=0;this.lost=0;this.hurt=0}
+ update(dt){this.fr+=dt*5;this.gain=Math.max(0,this.gain-dt);this.lost=Math.max(0,this.lost-dt);this.hurt=Math.max(0,this.hurt-dt)}
+ give(n){this.sh=Math.min(1,this.sh+n);this.gain=0.35}
+ damage(n){this.sh=Math.max(0,this.sh-n);this.lost=0.3;this.hurt=0.15}
+ draw(){const im=img[this.k],c=Math.floor(this.fr)%4,r=OROW[3],ox=this.hurt>0?-1:0;
+  g.drawImage(im,c*48,r*48,48,48,Math.round((this.x-24*KO+ox)*S),Math.round((this.y-41*KO)*S),Math.round(48*KO*S),Math.round(48*KO*S))}
+ bar(){const x0=G(this.x-8),x1=G(this.x+8),y=G(this.y+3),n=x1-x0,f=Math.round(this.sh*n);
+  for(let x=x0-1;x<=x1;x++){px(x,y-2,'#0d1420',0.75);px(x,y-1,'#0d1420',0.75);px(x,y,'#0d1420',0.75);px(x,y+1,'#0d1420',0.75)}
+  const top=this.gain>0?C.w:this.lost>0?'#ffb0a0':C.c0,mid=this.gain>0?C.c0:this.lost>0?'#e0604a':C.c2;
+  for(let i=0;i<f;i++){px(x0+i,y-1,top,1);px(x0+i,y,mid,1)}}}
+
+// ---------- goblin
+class Gob{constructor(lane){this.lane=lane;this.reset(true)}
+ reset(first){this.x=first?235+this.lane*26:WW+16+rnd(0,40);this.y=[82,104,130][this.lane];this.hp=3;this.dead=0;this.hit=0;this.kb=0;this.fr=rnd(0,6);
+  this.atk=rnd(0.6,2.4);this.stop=(this.lane===2?100:126+this.lane*7)+rnd(-3,3);this.lunge=0}
+ alive(){return this.dead===0&&this.x<WW-6}
+ cy(){return this.y-12}
+ update(dt,sc){if(this.dead>0){this.dead+=dt;if(this.dead>1.7)this.reset(false);return}
+  this.hit=Math.max(0,this.hit-dt);this.kb*=Math.exp(-dt*10);this.lunge=Math.max(0,this.lunge-dt);
+  if(this.x>this.stop){this.x-=15*dt;this.fr+=dt*8.6}
+  else{this.fr+=dt*3;this.atk-=dt;if(this.atk<=0){this.atk=rnd(2.6,3.6);this.lunge=0.28;(this.lane===2?sc.ally:sc.own).damage(0.22)}}}
+ damage(n){if(this.dead)return;this.hp-=n;this.hit=0.14;this.kb=3;if(this.hp<=0.01)this.dead=0.0001}
+ draw(){const a=this.dead>0?Math.max(0,1-this.dead/0.45):1;if(a<=0)return;const c=Math.floor(this.fr)%6,lx=this.lunge>0?-Math.sin(this.lunge/0.28*Math.PI)*4:0;
+  const x=this.x+this.kb+lx,y=this.y+(this.dead>0?this.dead*5:0),dx=Math.round((x-32*GSC)*S),dy=Math.round((y-14-32*GSC)*S),w=Math.round(64*GSC*S);
+  g.globalAlpha=a;g.drawImage(img.gob,c*64,2*64,64,64,dx,dy,w,w);
+  if(this.hit>0){g.globalAlpha=a*0.5*this.hit/0.14;g.drawImage(img.gobW,c*64,2*64,64,64,dx,dy,w,w)}g.globalAlpha=1;
+  if(!this.dead&&this.hp<3){const x0=G(x-6),y0=G(y-30),n=G(x+6)-x0;for(let i=0;i<=n;i++)px(x0+i,y0,i<n*this.hp/3?'#e0503c':'#2a1010',0.9)}}}
+
+// ---------- mermi (hasar / kalkan taşıyıcı)
+class Proj{constructor(sc,kind,from,tg,alt){this.sc=sc;this.kind=kind;this.tg=tg;this.alt=alt;this.t=0;this.x=from.x;this.y=from.y;this.fx=from.x;this.fy=from.y;this.dx=1;this.dy=0;this.hist=[];this.done=false;this.acc=0;
+  this.dest=this.goal();if(kind==='sh'){const d=[this.dest[0]-from.x,this.dest[1]-from.y],L=Math.hypot(d[0],d[1]);
+   if(tg===sc.own)this.ctrl=[from.x-7,from.y-13];else{const mx=(from.x+this.dest[0])/2,my=(from.y+this.dest[1])/2,nx=-d[1]/L,ny=d[0]/L,b=Math.max(12,L*0.25),
+    ca=[mx+nx*b,my+ny*b],cb=[mx-nx*b,my-ny*b],o=sc.own;this.ctrl=Math.hypot(ca[0]-o.x,ca[1]-o.y)>Math.hypot(cb[0]-o.x,cb[1]-o.y)?ca:cb}
+   this.dur=clamp(L/SPD,0.26,0.9)}}
+ goal(){const t=this.tg;if(this.kind==='sh')return[t.x,t.y-11];if(t.dead===0)this.lastG=[t.x,t.cy()];return this.lastG||[t.x,t.cy()]}
+ update(dt){const px0=this.x,py0=this.y;this.t+=dt;
+  if(this.kind==='sh'){const u=clamp(this.t/this.dur,0,1),e=sstep(u),D=this.goal(),a=[lerp(this.fx,this.ctrl[0],e),lerp(this.fy,this.ctrl[1],e)],b=[lerp(this.ctrl[0],D[0],e),lerp(this.ctrl[1],D[1],e)];
+   this.x=lerp(a[0],b[0],e);this.y=lerp(a[1],b[1],e);if(u>=1)this.arrive()}
+  else if(this.t<0.12){this.y-=34*dt;this.x+=8*dt}
+  else{const D=this.goal(),dx=D[0]-this.x,dy=D[1]-this.y,L=Math.hypot(dx,dy),st=SPD*dt;if(L<=st+1){this.x=D[0];this.y=D[1];this.arrive()}else{this.x+=dx/L*st;this.y+=dy/L*st}}
+  const mx=this.x-px0,my=this.y-py0,ml=Math.hypot(mx,my);if(ml>0.01){this.dx=mx/ml;this.dy=my/ml}
+  this.hist.unshift([this.x,this.y]);if(this.hist.length>14)this.hist.pop();
+  if(!this.done&&this.t>=0&&this.sc.st.trail)this.sc.st.trail(this.sc,this,dt)}
+ arrive(){if(this.done)return;this.done=true;const sc=this.sc;
+  if(this.kind==='sh'){const r=this.tg;r.give(r.sh<0.3?0.45:0.3);sc.st.shield(sc,r)}
+  else{const t=this.tg;if(t.dead===0)t.damage(this.alt?0.6:1);sc.st.hit(sc,this.x,this.y,this.alt)}}}
+
+// ---------- efekt nesnesi (karaktere bağlı ya da yerde)
+class Fx{constructor(o){Object.assign(this,{t:0,dur:1,layer:'air'},o)}update(dt){this.t+=dt;if(this.tick)this.tick(dt,this.t/this.dur);return this.t<this.dur}}
+
+// ---------- 4 stil
+function orbFlash(d,M,k,to){if(k<=0)return;for(const m of M)blendPx(d,m[0],to,k*(0.45+0.55*m[3]))}
+const STYLES={
+ a:{name:'A · Çiy Damlası',desc:'Küre suyla dolu bir böğürtlen gibi: üstünden ıslak bir parlama kayar, yaprakların altından ara ara damla düşer.',
+  li:['Hasar: ucu sivri mavi damla, arkasında düşen damlacıklar; vurunca sıçrayan su ve yerde halka.','Kalkan: küçük damla uçar, dostun çevresinde titreyen bir su baloncuğu açılır, sonra patlayıp damlalara dağılır.','Parıltı: atıştan hemen önce küre beyazımsı parlar.'],
+  orb(sc,d,M){const ph=(sc.t%2.6)/2.6*58-14;for(const m of M){const f=m[1]-m[2]*0.8,q=Math.abs(f-ph);if(q<1.6)blendPx(d,m[0],H.c0,0.8);else if(q<3)blendPx(d,m[0],H.c1,0.35)}
+   orbFlash(d,M,sc.flash*0.55,H.c0)},
+  idle(sc,dt){sc.acc+=dt;if(sc.acc>1.9){sc.acc=0;const o=sc.orbPos();sc.parts.push(new Part({type:'drop',x:o.x+rnd(-4,4),y:o.y+7,vy:4,gr:170,floor:sc.own.y-2,life:1.2,cols:[C.c1,C.c1,C.c2]}))}},
+  fire(sc){},
+  drawProj(sc,p){const sm=p.kind==='sh'||p.alt,r=sm?1.4:2.3,L=sm?4:6.5,dx=-p.dx,dy=-p.dy,nx=-dy,ny=dx;glow(p.x,p.y,sm?5:7,C.c2,0.3);
+   for(let i=1.2;i<=L;i+=0.5){const w=(1-(i-1.2)/(L-1.2))*r*0.85;for(let o=-w;o<=w+0.01;o+=0.8)px(G(p.x+(dx*i+nx*o)*T),G(p.y+(dy*i+ny*o)*T),i<L*0.45?C.c2:i<L*0.75?C.c3:C.c4,i<L*0.75?1:0.75)}
+   const gx=G(p.x),gy=G(p.y),R=Math.ceil(r);
+   for(let oy=-R;oy<=R;oy++)for(let ox=-R;ox<=R;ox++){const d=Math.hypot(ox,oy)/r;if(d>1.05)continue;const l=-(ox+oy)/(r*1.41);
+    px(gx+ox,gy+oy,d>0.75?(l>0.1?C.c1:l>-0.4?C.c2:C.c3):l>0.25?C.c0:C.c1)}
+   px(gx-Math.round(r*0.45),gy-Math.round(r*0.45),C.w)},
+  trail(sc,p,dt){p.acc+=dt;if(p.acc>0.035){p.acc=0;sc.parts.push(new Part({type:'dot',x:p.x+rnd(-1,1),y:p.y,vx:rnd(-8,8),vy:rnd(-14,0),gr:150,life:0.38,cols:[C.c1,C.c2,C.c3]}))}},
+  hit(sc,x,y,alt){const n=alt?6:10,fl=y+12;for(let i=0;i<n;i++)sc.parts.push(new Part({type:'drop',x,y,vx:rnd(-55,55),vy:rnd(-105,-35),gr:300,floor:fl+rnd(-2,2),life:0.9,cols:[C.c0,C.c1,C.c2]}));
+   sc.fx.push(new Fx({dur:0.5,layer:'ground',draw(u){const r=2+12*eout(u);ell(x,fl,r,r*0.4,C.c1,0.85*(1-u))}}));
+   sc.fx.push(new Fx({dur:0.14,draw(u){glow(x,y,8,C.c1,0.7*(1-u))}}))},
+  shield(sc,r){const pop=0.78;let popped=false;
+   sc.fx.push(new Fx({dur:0.45,layer:'ground',draw(u){const q=3+11*eout(u);ell(r.x,r.y,q,q*0.38,C.c1,0.7*(1-u))}}));
+   sc.fx.push(new Fx({dur:1.05,tick(dt,u){if(u>=pop&&!popped){popped=true;for(let i=0;i<12;i++){const a=i/12*6.283;
+      sc.parts.push(new Part({type:'drop',x:r.x+Math.cos(a)*11,y:r.y-11+Math.sin(a)*13,vx:Math.cos(a)*30,vy:Math.sin(a)*20-25,gr:220,floor:r.y+rnd(-1,2),life:0.8,cols:[C.c0,C.c1,C.c2]}))}}},
+    draw(u){if(u>=pop)return;const k=u<0.2?eback(u/0.2):1,w=u<0.2?0:Math.sin(u*40)*0.8*(1-u),rx=11*k+w,ry=13*k-w,cx=r.x,cy=r.y-11,fa=u>pop-0.12?(pop-u)/0.12:1;
+     fillEll(cx,cy,rx,ry,C.c1,0.1*fa);
+     ell(cx,cy,rx,ry,th=>{const s=Math.sin(th),c=Math.cos(th);return s<-0.3&&c<0.2?C.c0:s>0.5?C.c3:C.c1},th=>(Math.sin(th)>0.5?0.55:0.85)*fa);
+     px(G(cx-rx*0.45),G(cy-ry*0.55),C.w,fa);px(G(cx-rx*0.45)+1,G(cy-ry*0.55),C.c0,0.7*fa);px(G(cx-rx*0.45),G(cy-ry*0.55)+1,C.c0,0.7*fa)}}))}},
+
+ b:{name:'B · Yıldız Tozu',desc:'Kürenin çevresinde küçük yıldızlar kıpırdar; eski kitabın yıldız parıltısının mavi ve daha bol hâli.',
+  li:['Hasar: dönen dört kollu yıldız, arkasında ışıldayan toz; vurunca artı ve çarpı biçiminde yıldız patlaması.','Kalkan: üç küçük yıldız kavisle uçar, dostun ayaklarında döner, gövdesi boyunca sarmal çizip parlayarak söner.','Parıltı: atıştan önce ışık zerreleri küreye toplanır.'],
+  orb(sc,d,M){orbFlash(d,M,sc.flash*0.5,H.c0);for(const s of sc.tw)blendPx(d,s[0],H.w,Math.sin(Math.PI*s[1]/0.3))},
+  idle(sc,dt){sc.acc+=dt;const o=sc.orbPos();
+   if(sc.acc>0.32){sc.acc=0;const a=rnd(0,6.283),r=rnd(7,12);sc.parts.push(new Part({type:'star',x:o.x+Math.cos(a)*r,y:o.y-2+Math.sin(a)*r*0.8,vy:-3,life:rnd(0.4,0.6),big:Math.random()<0.25?1:0}))}
+   sc.tw=sc.tw.filter(s=>(s[1]+=dt)<0.3);if(Math.random()<dt*2.5){const b=baseOrb.mask.filter(m=>m[3]>0.6);sc.tw.push([b[Math.floor(Math.random()*b.length)][0],0])}
+   if(sc.chg>0&&sc.chg<0.5&&!sc.gathered){sc.gathered=true;for(let i=0;i<6;i++){const a=i/6*6.283+rnd(-0.3,0.3),r=15;
+    sc.parts.push(new Part({type:'dot',x:o.x+Math.cos(a)*r,y:o.y-2+Math.sin(a)*r,vx:-Math.cos(a)*r/0.24,vy:-Math.sin(a)*r/0.24,life:0.24,cols:[C.c1,C.c0,C.w]}))}}
+   if(sc.chg===0)sc.gathered=false},
+  drawProj(sc,p){const sm=p.kind==='sh'||p.alt,hs=sm?p.hist:[[p.x,p.y]];
+   if(p.kind==='sh'){for(const j of[6,3]){const h=p.hist[Math.min(j,p.hist.length-1)];px(G(h[0]),G(h[1]),C.c0,0.9);px(G(h[0])+1,G(h[1]),C.c2,0.5);px(G(h[0])-1,G(h[1]),C.c2,0.5)}}
+   const x=G(p.x),y=G(p.y),fr=Math.floor(p.t*16)%2,n=sm?2:3;glow(p.x,p.y,sm?6:9,C.c2,0.45);px(x,y,C.w);px(x+1,y,C.c0);px(x-1,y,C.c0);px(x,y+1,C.c0);px(x,y-1,C.c0);
+   if(fr===0)for(let i=2;i<=n+1;i++){const c=i<n+1?C.c1:C.c2;px(x+i,y,c);px(x-i,y,c);px(x,y+i,c);px(x,y-i,c)}
+   else for(let i=1;i<=n;i++){const c=i===1?C.c1:C.c2;px(x+i,y+i,c);px(x-i,y-i,c);px(x+i,y-i,c);px(x-i,y+i,c)}},
+  trail(sc,p,dt){p.acc+=dt;if(p.acc>0.022){p.acc=0;sc.parts.push(new Part({type:'dot',x:p.x+rnd(-1.5,1.5),y:p.y+rnd(-1.5,1.5),vx:rnd(-6,6),vy:rnd(-6,6),life:0.36,cols:[C.w,C.c0,C.c1,C.c2]}));
+    if(Math.random()<0.25)sc.parts.push(new Part({type:'star',x:p.x,y:p.y,life:0.3}))}},
+  hit(sc,x,y,alt){const L=alt?4:6;sc.fx.push(new Fx({dur:0.3,draw(u){const k=Math.sin(Math.PI*u),n=Math.round(L*k),m=Math.round(L*0.6*k),gx=G(x),gy=G(y);glow(x,y,10,C.c2,0.6*(1-u));px(gx,gy,C.w);
+    for(let i=1;i<=n;i++){const c=i<=1?C.w:i<n?C.c0:C.c2;px(gx+i,gy,c);px(gx-i,gy,c);px(gx,gy+i,c);px(gx,gy-i,c)}
+    for(let i=1;i<=m;i++){const c=i<m?C.c1:C.c3;px(gx+i,gy+i,c);px(gx-i,gy-i,c);px(gx+i,gy-i,c);px(gx-i,gy+i,c)}}}));
+   for(let i=0;i<(alt?4:7);i++){const a=rnd(0,6.283),v=rnd(50,95);sc.parts.push(new Part({type:'star',x,y,vx:Math.cos(a)*v,vy:Math.sin(a)*v,dr:5,life:rnd(0.35,0.55)}))}},
+  shield(sc,r){const N=6;let burst=false;
+   sc.fx.push(new Fx({dur:0.95,tick(dt,u){if(u>=0.78&&!burst){burst=true;for(let i=0;i<N;i++){const a=sc.t*0+i/N*6.283+u*14;sc.parts.push(new Part({type:'star',x:r.x+Math.cos(a)*9,y:r.y-24+Math.sin(a)*3,vy:-8,life:0.45,big:i%2}))}}},
+    draw(u){glow(r.x,r.y-11,14,C.c2,0.28*(1-u));if(u>=0.78)return;
+     for(let i=0;i<N;i++){const a=i/N*6.283+u*14,ru=u<0.3?lerp(15,10,eout(u/0.3)):lerp(10,8,(u-0.3)/0.48),hy=u<0.3?0:-24*sstep((u-0.3)/0.48),
+      x=r.x+Math.cos(a)*ru,y=r.y+hy+Math.sin(a)*ru*0.38,front=Math.sin(a)>0,gx=G(x),gy=G(y);
+      px(gx,gy,front?C.w:C.c1,front?1:0.6);if(front){px(gx+1,gy,C.c2,0.7);px(gx-1,gy,C.c2,0.7);px(gx,gy-1,C.c2,0.7);px(gx,gy+1,C.c2,0.7)}}}}))}},
+
+ c:{name:'C · Buz Kristali',desc:'Küre kesme bir taş gibi sert ışık yakalar: yüzeyinden ince beyaz bir parıltı hızla geçer, tepesinde arada elmas yıldız çakar.',
+  li:['Hasar: keskin buz parçası, kısa düz iz; vurunca kırılıp parçalara dağılır.','Kalkan: üç minik kristal birlikte uçar, dostun çevresinde altıgen buz kabuğu kurulur, ışıldar, sonra kırılıp dökülür.','Parıltı: atıştan önce kürenin üst kenarı beyaz yanar.'],
+  orb(sc,d,M){const ph=(sc.t%1.9)/1.9*70-20;for(const m of M){const q=Math.abs(m[1]-m[2]-ph);if(q<0.8)blendPx(d,m[0],H.w,0.95);else if(q<1.6)blendPx(d,m[0],H.c0,0.4)}
+   orbFlash(d,M,sc.flash*0.3,H.c1);if(sc.flash>0)for(const m of M)if(m[4])blendPx(d,m[0],H.w,sc.flash)},
+  idle(sc,dt){sc.acc+=dt;if(sc.acc>2.1){sc.acc=0;const o=sc.orbPos();sc.fx.push(new Fx({dur:0.42,draw(u){const k=Math.sin(Math.PI*u),gx=G(o.x-3.5),gy=G(o.y-7),n=Math.round(k*3);
+    px(gx,gy,C.w);for(let i=1;i<=n;i++){px(gx,gy-i,i<n?C.c0:C.c2);px(gx,gy+i,i<n?C.c0:C.c2)}for(let i=1;i<=Math.round(k*1.6);i++){px(gx+i,gy,C.c1);px(gx-i,gy,C.c1)}}}))}},
+  shard(x,y,dx,dy,len,a){const nx=-dy,ny=dx;for(let s=-len;s<=len;s+=0.5){const hw=Math.round(Math.max(0,(len>2?2.2:1.1)*(1-Math.abs(s+0.5)/len)));
+    for(let o=-hw;o<=hw;o++){const c=o===0?(s>=0?C.w:C.c0):Math.abs(o)===1?(o>0?C.c1:C.c2):(o>0?C.c3:C.c4);px(G(x+(dx*s+nx*o)*T),G(y+(dy*s+ny*o)*T),c,a)}}},
+  drawProj(sc,p){const st=STYLES.c;if(p.kind==='sh'){const nx=-p.dy,ny=p.dx;for(let i=0;i<3;i++){const a=p.t*12+i*2.094,o=Math.sin(a)*3.2,h=p.hist[Math.min(i*2,p.hist.length-1)];
+     st.shard(h[0]+nx*o,h[1]+ny*o,p.dx,p.dy,1,Math.cos(a)>-0.3?1:0.55)}return}
+   const len=p.alt?3:4.5;glow(p.x,p.y,6,C.c1,0.3);for(let i=1;i<=3;i++)px(G(p.x-p.dx*(len+i)*T),G(p.y-p.dy*(len+i)*T),C.c1,0.6-(i-1)*0.18);st.shard(p.x,p.y,p.dx,p.dy,len,1)},
+  trail(sc,p,dt){p.acc+=dt;if(p.acc>0.07){p.acc=0;sc.parts.push(new Part({type:'dot',x:p.x+rnd(-2,2),y:p.y+rnd(-2,2),vy:6,life:0.3,cols:[C.c0,C.c1]}))}},
+  hit(sc,x,y,alt){sc.fx.push(new Fx({dur:0.1,draw(u){const gx=G(x),gy=G(y);glow(x,y,7,C.c1,0.8);for(let i=-2;i<=2;i++){px(gx+i,gy+i,C.w);px(gx+i,gy-i,C.w)}}}));
+   for(let i=0;i<(alt?4:7);i++){const a=i/(alt?4:7)*6.283+rnd(-0.3,0.3),v=rnd(60,110);sc.parts.push(new Part({type:'frag',x,y,vx:Math.cos(a)*v,vy:Math.sin(a)*v-20,dr:3,gr:160,floor:y+12+rnd(-2,2),vr:rnd(-14,14),life:0.7,big:i%2,cols:[C.w,C.c0,C.c1]}))}},
+  shield(sc,r){let broke=false;const V=[];for(let i=0;i<6;i++){const a=i/6*6.283-Math.PI/2;V.push([Math.cos(a)*11,Math.sin(a)*14])}
+   sc.fx.push(new Fx({dur:1.15,tick(dt,u){if(u>=0.8&&!broke){broke=true;for(const v of V)for(let j=0;j<2;j++)sc.parts.push(new Part({type:'frag',x:r.x+v[0],y:r.y-11+v[1],vx:rnd(-20,20),vy:rnd(-30,0),gr:200,floor:r.y+rnd(-1,2),vr:rnd(-10,10),life:0.6,big:j,cols:[C.c0,C.c1,C.c2]}))}},
+    draw(u){if(u>=0.8)return;const cx=r.x,cy=r.y-11,k=u<0.25?eout(u/0.25):1,R=lerp(1.6,1,k),fl=u>=0.25&&u<0.36,fa=u>0.68?(0.8-u)/0.12:1;
+     if(fl||u<0.42)fillEll(cx,cy,10,13,C.c0,fl?0.22:0.08);
+     const P=V.map(v=>[G(cx+v[0]*R),G(cy+v[1]*R)]);
+     if(u<0.25){for(let i=0;i<6;i++){const a=P[i],b=P[(i+1)%6],mx=Math.round((a[0]+b[0])/2),my=Math.round((a[1]+b[1])/2);
+       px(mx,my,C.w);px(mx+1,my,C.c1);px(mx-1,my,C.c1);px(mx,my-1,C.c2);px(mx,my+1,C.c2)}return}
+     const run=Math.floor(((u-0.25)/0.55)*24)%24;let n=0;
+     for(let i=0;i<6;i++){const a=P[i],b=P[(i+1)%6],back=i>=1&&i<=1;line(a[0],a[1],b[0],b[1],j=>{const q=(n+j)%24;return fl?C.w:Math.abs(q-run)<2?C.w:i>=4||i===0?C.c0:C.c1},(fl?1:0.8)*fa);n+=4}
+     for(const p of P)px(p[0],p[1],C.w,fa)}}))}},
+
+ d:{name:'D · Mavi Nilüfer',desc:'Kürenin yapraklarına uyan doğa teması: küre yavaşça nefes alır gibi parlar, arkasında yumuşak mavi ışık, ara ara bir taç yaprağı süzülür.',
+  li:['Hasar: dönen hilal biçimli mavi taç yaprağı, çevresinde yeşil bir yaprak; vurunca yapraklar çiçek gibi açılıp saçılır.','Kalkan: yaprak süzülerek gider, dostun ayaklarının altında mavi bir nilüfer açar, ışık zerreleri yükselir, çiçek kapanıp söner.','Parıltı: atıştan önce arka ışık büyür.'],
+  orb(sc,d,M){orbFlash(d,M,(0.1+0.08*Math.sin(sc.t*2.4))+sc.flash*0.35,H.c1)},
+  back(sc){const o=sc.orbPos();glow(o.x,o.y-1,10+sc.flash*5,C.c3,0.32+0.06*Math.sin(sc.t*2.4)+sc.flash*0.3)},
+  idle(sc,dt){sc.acc+=dt;if(sc.acc>1.3){sc.acc=0;const o=sc.orbPos();sc.parts.push(new Part({type:'petal',x:o.x+rnd(-5,5),y:o.y+4,vy:9,sw:14,vr:rnd(-3,3),life:1.6,big:1,cols:[C.c1,C.c1,C.c2]}))}},
+  blade(x,y,a,sm){const r=(sm?2.2:3.4)*T,K=sm?6:10;for(let i=0;i<=K;i++){const th=a+i*Math.PI/K,e=i===0||i===K;px(G(x+Math.cos(th)*r),G(y+Math.sin(th)*r),e?C.c3:Math.abs(i-K/2)<=1?C.c0:C.c1);
+    if(!e&&i%2===0)px(G(x+Math.cos(th)*r*0.6),G(y+Math.sin(th)*r*0.6),Math.abs(i-K/2)<=1?C.w:C.c2)}},
+  drawProj(sc,p){const st=STYLES.d,sm=p.kind==='sh'||p.alt,a=p.t*(sm?9:18);glow(p.x,p.y,sm?5:6,C.c2,0.35);st.blade(p.x,p.y,a,sm);
+   const la=-p.t*11,lx=p.x+Math.cos(la)*3.4,ly=p.y+Math.sin(la)*2.6;px(G(lx),G(ly),C.lf);px(G(lx)+1,G(ly),C.lf2)},
+  trail(sc,p,dt){p.acc+=dt;if(p.acc>0.035){p.acc=0;sc.parts.push(new Part({type:'dot',x:p.x+rnd(-1,1),y:p.y+rnd(-1,1),vy:5,life:0.32,cols:[C.c1,C.c2,C.c3]}))}},
+  hit(sc,x,y,alt){const n=alt?4:6;for(let i=0;i<n;i++){const a=i/n*6.283+rnd(-0.2,0.2),v=rnd(55,80);sc.parts.push(new Part({type:'petal',x,y,vx:Math.cos(a)*v,vy:Math.sin(a)*v,dr:5,rot:a,vr:rnd(-4,4),life:0.55,big:1,cols:[C.c0,C.c1,C.c2]}))}
+   for(let i=0;i<(alt?1:3);i++)sc.parts.push(new Part({type:'leaf',x,y,vx:rnd(-40,40),vy:rnd(-60,-20),gr:180,floor:y+12,vr:rnd(-8,8),life:0.7}));
+   sc.fx.push(new Fx({dur:0.16,draw(u){glow(x,y,8,C.c1,0.6*(1-u))}}))},
+  shield(sc,r){let t0=0;sc.fx.push(new Fx({dur:1.3,layer:'ground',tick(dt,u){t0+=dt;if(u>0.12&&u<0.75&&t0>0.05){t0=0;
+     sc.parts.push(new Part({type:'dot',x:r.x+rnd(-8,8),y:r.y+rnd(-2,1),vy:rnd(-38,-26),life:rnd(0.45,0.7),cols:[C.w,C.c0,C.c1,C.c2]}))}},
+    draw(u){const op=u<0.3?eback(u/0.3):u>0.78?1-sstep((u-0.78)/0.22):1,fa=u>0.85?(1-u)/0.15:1,cx=r.x,cy=r.y+1;if(op<=0.01)return;
+     const N=7,lay=[];for(let i=0;i<N;i++){const a=i/N*6.283+0.2;lay.push([Math.sin(a),a])}lay.sort((p,q)=>p[0]-q[0]);
+     fillEll(cx,cy,3.5*op,1.6*op,C.c3,0.6*fa);
+     for(const[,a]of lay){const r1=3+9.5*op,ca=Math.cos(a),sa=Math.sin(a),nx=-sa,ny=ca;
+      for(let s=0;s<=1.001;s+=0.12){const rr=lerp(2,r1,s),w=Math.sin(Math.PI*Math.min(1,s*1.08))*2.4*op,col=s>0.78?C.c0:s>0.4?C.c1:C.c2;
+       for(let o=-w;o<=w;o+=T*0.9){px(G(cx+(ca*rr+nx*o)),G(cy+(sa*rr+ny*o)*0.42),Math.abs(o)>w-1.1&&s<0.85?C.c3:col,0.9*fa)}}}
+     glow(cx,cy-10,13,C.c2,0.3*op*(1-u))}}))}}
+};
+
+// ---------- sahne
+class Scene{constructor(key,cv){this.key=key;this.st=STYLES[key];this.cv=cv;this.t=0;this.own=new Ply('oidle',96,98,0.7);this.ally=new Ply('eidle',70,128,0.3);this.pl=[this.own,this.ally];
+  this.gobs=[0,1,2].map(i=>new Gob(i));this.parts=[];this.fx=[];this.proj=[];this.cd=0.5;this.flash=0;this.post=0;this.chg=0;this.acc=0;this.tw=[];
+  this.oc=document.createElement('canvas');this.oc.width=this.oc.height=32;this.ox=this.oc.getContext('2d')}
+ orbPos(){return{x:this.own.x-15,y:this.own.y-31+Math.sin(this.t*2.2)*1.5}}
+ muzzle(){const o=this.orbPos();return{x:o.x,y:o.y-2}}
+ target(){let b=null,bd=RANGE;for(const e of this.gobs){if(!e.alive())continue;const d=Math.hypot(e.x-this.own.x,e.y-this.own.y);if(d<bd){bd=d;b=e}}return b}
+ rcp(){let b=null,br=0.999;for(const p of this.pl){if(p!==this.own&&Math.hypot(p.x-this.own.x,p.y-this.own.y)>RANGE)continue;if(p.sh<br-0.0001){br=p.sh;b=p}}return b}
+ update(dt){this.t+=dt;for(const p of this.pl)p.update(dt);for(const e of this.gobs)e.update(dt,this);
+  this.cd-=dt;const tg=this.target(),r=this.rcp(),can=!!(tg||r);
+  this.chg=can&&this.cd<0.3?1-Math.max(0,this.cd)/0.3:0;
+  if(this.cd<=0){if(can){const m=this.muzzle();if(tg){this.proj.push(new Proj(this,'dmg',m,tg,false));if(r)this.proj.push(new Proj(this,'sh',m,r));else{const p=new Proj(this,'dmg',{x:m.x-2,y:m.y+1},tg,true);p.t=-0.08;this.proj.push(p)}}
+    else this.proj.push(new Proj(this,'sh',m,r));this.post=1;this.cd=FIRE}else this.cd=0.15}
+  this.post=Math.max(0,this.post-dt*5);this.flash=Math.max(this.chg*0.85,this.post);
+  for(const p of this.proj)p.update(dt);this.proj=this.proj.filter(p=>!p.done);
+  this.parts=this.parts.filter(p=>p.update(dt));this.fx=this.fx.filter(f=>f.update(dt));if(this.st.idle)this.st.idle(this,dt)}
+ drawOrb(){const st=this.st,d=new ImageData(new Uint8ClampedArray(baseOrb.d.data),32,32);st.orb(this,d.data,baseOrb.mask);this.ox.putImageData(d,0,0);
+  const o=this.orbPos();if(st.back)st.back(this);g.imageSmoothingEnabled=false;
+  g.drawImage(this.oc,Math.round((o.x-16*WS)*S),Math.round((o.y-16*WS)*S),Math.round(32*WS*S),Math.round(32*WS*S))}
+ draw(){g=this.cv.getContext('2d');g.imageSmoothingEnabled=false;g.drawImage(img.bg,0,0,WW*S,WH*S);
+  for(const f of this.fx)if(f.layer==='ground'&&f.draw)f.draw(clamp(f.t/f.dur,0,1));
+  for(const p of this.pl)p.bar();
+  const ents=[...this.pl,...this.gobs].sort((a,b)=>a.y-b.y);for(const e of ents)e.draw();
+  this.drawOrb();
+  for(const f of this.fx)if(f.layer!=='ground'&&f.draw)f.draw(clamp(f.t/f.dur,0,1));
+  for(const p of this.parts)p.draw();
+  for(const p of this.proj)if(p.t>=0)this.st.drawProj(this,p)}
+ resize(){this.cv.width=WW*S;this.cv.height=WH*S;this.cv.style.width=WW*S+'px'}}
+
+// ---------- sayfa
+let scenes=[];
+function build(){const grid=document.getElementById('grid');
+ for(const k of['a','b','c','d']){const st=STYLES[k],card=document.createElement('section'),cv=document.createElement('canvas'),t=document.createElement('div'),b=document.createElement('b'),p=document.createElement('p'),ul=document.createElement('ul');
+  card.className='card';t.className='t';b.textContent=st.name;p.textContent=st.desc;p.style.margin='0';for(const s of st.li){const li=document.createElement('li');li.textContent=s;ul.append(li)}
+  t.append(b,p,ul);card.append(cv,t);grid.append(card);const sc=new Scene(k,cv);sc.resize();scenes.push(sc)}
+ window.sahneler=scenes}
+function kure(id,k){const c=document.getElementById(id).getContext('2d');c.drawImage(img[k],0,0)}
+document.querySelectorAll('[data-b]').forEach(b=>b.onclick=()=>{S=+b.dataset.b;document.getElementById('grid').classList.toggle('tek',S>2);for(const s of scenes)s.resize();
+ document.querySelectorAll('[data-b]').forEach(q=>q.setAttribute('aria-pressed',q===b))});
+document.getElementById('yavas').onclick=e=>{hiz=hiz===1?0.3:1;e.currentTarget.setAttribute('aria-pressed',hiz!==1)};
+document.getElementById('bosalt').onclick=()=>{for(const s of scenes)for(const p of s.pl)p.damage(1)};
+document.getElementById('doldur').onclick=()=>{for(const s of scenes)for(const p of s.pl)p.give(1)};
+let paused=false,last=0;
+window.adimla=sn=>{paused=true;for(let i=0;i<sn*60;i++)for(const s of scenes)s.update(1/60);for(const s of scenes)s.draw();return scenes.map(s=>s.key+':'+s.parts.length+'/'+s.fx.length+'/'+s.own.sh.toFixed(2)+'/'+s.ally.sh.toFixed(2))};
+window.devam=()=>{paused=false};
+function loop(n){if(!paused){const dt=Math.max(0.001,Math.min(0.04,(n-last)/1000))*hiz;for(const s of scenes){s.update(dt);s.draw()}}last=n;requestAnimationFrame(loop)}
+const keys=['oidle','eidle','gob','bg','orb','mor'];
+Promise.all(keys.map(k=>new Promise(r=>{const i=new Image();i.onload=()=>{img[k]=i;r()};i.src=A[k]}))).then(()=>{
+ const wc=document.createElement('canvas');wc.width=img.gob.width;wc.height=img.gob.height;const wx=wc.getContext('2d');wx.drawImage(img.gob,0,0);wx.globalCompositeOperation='source-in';wx.fillStyle='#fff';wx.fillRect(0,0,wc.width,wc.height);img.gobW=wc;
+ const oc=document.createElement('canvas');oc.width=oc.height=32;const ox=oc.getContext('2d',{willReadFrequently:true});ox.drawImage(img.orb,0,0);baseOrb={d:ox.getImageData(0,0,32,32),mask:A.mask};
+ kure('kmor','mor');kure('kmavi','orb');build();requestAnimationFrame(loop)});
+})();
+</script>
+</body>
+</html>

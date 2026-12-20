@@ -1,0 +1,2569 @@
+{
+"wnames": {
+"dagger": "Bıçak",
+"fire_staff": "Ateş Asası",
+"lightning_staff": "Yıldırım Asası",
+"tabanca": "Tabanca",
+"tuftuf": "Zehir Asası",
+"tufek": "Tüfek",
+"arcane": "Arcane Asası",
+"yay": "Yay",
+"crossbow": "Arbalet",
+"boomerang": "Çakram",
+"buz_asasi": "Buz Asası",
+"fisek": "Dinamit",
+"pence": "Tırpan",
+"topuz": "Balyoz",
+"uzunkilic": "Uzunkılıç",
+"gokkusagi": "Gökkuşağı Asası",
+"mizrak": "Mızrak",
+"kalkan": "Kalkan",
+"yinyang": "Sihirli Küre",
+"pompali": "Pompalı Tüfek",
+"makineli": "Hafif Makineli Tüfek"
+},
+"trait_of": {
+"dagger": "kanayan_kesikler",
+"pence": "kanli_pence",
+"topuz": "sismik_dalga",
+"uzunkilic": "wind_sword",
+"fire_staff": "ates_nefesi",
+"lightning_staff": "zincir_yildirim",
+"tabanca": "seri_parmak",
+"tuftuf": "sicrayan_zehir",
+"tufek": "delici_mermi",
+"arcane": "yankilanan_buyu",
+"yay": "uclu_ok",
+"crossbow": "balista",
+"boomerang": "seken_celik",
+"buz_asasi": "kirik_buz",
+"fisek": "kivilcim_yagmuru",
+"gokkusagi": "goz_kamastiran",
+"mizrak": "cirit",
+"kalkan": "siper",
+"yinyang": "denge",
+"pompali": "dip_atis",
+"makineli": "kizisan_namlu"
+},
+"traits": {
+"ates_nefesi": {
+"name": "Ateş Nefesi",
+"desc": "Asa mermi atmaz; en yakın düşmana doğru sürekli bir alev püskürtür ve alevin içindeki herkesi yakar.",
+"base": "160 birim uzunluğunda bir alev püskürtürsün: ağızda ince bir hat, ucunda kabaran bir ateş bulutu. Alevin değdiği herkes 0,36 saniyede bir saldırı gücünün %27'si kadar hasar alır (saniyede %76) ve 3 saniye yanar (saniyede saldırı gücünün %14'ü). Püskürtme saldırı hızınla hızlanır.",
+"pool": [
+{
+"key": "spray_rate",
+"name": "Yoğun Alev",
+"text": "Püskürtme %8 daha sık hasar verir.",
+"cap": 3,
+"rare": false
+},
+{
+"key": "spray_ap",
+"name": "Kızgın Alev",
+"text": "Alev hasarı saldırı gücünün %3'ü kadar artar.",
+"cap": 3,
+"rare": false
+},
+{
+"key": "elem_dur",
+"name": "Kalıcı Yanık",
+"text": "Yanma 0,5 saniye daha uzun sürer.",
+"cap": 4,
+"rare": false
+},
+{
+"key": "elem_ap",
+"name": "Kor Ateşi",
+"text": "Yanma hasarı saniyede saldırı gücünün %2'si kadar artar.",
+"cap": 3,
+"rare": false
+}
+]
+},
+"wind_sword": {
+"name": "Wind Sword",
+"desc": "Kılıç savuruşları şansa bağlı olarak düşmanları savuran ileri doğru bir rüzgar dalgası yaratır.",
+"base": "Her savuruş %50 ihtimalle ileri doğru 180 birim giden bir rüzgar dalgası yaratır: değdiği düşmanlara saldırı gücünün %75'i kadar hasar verir ve onları 60 birim savurur.",
+"pool": [
+{
+"key": "wave_chance",
+"name": "Yükselen Akım",
+"text": "Rüzgâr dalgası ihtimali %6 artar.",
+"cap": 3,
+"rare": false
+},
+{
+"key": "wave_ap",
+"name": "Hırçın Rüzgâr",
+"text": "Dalga hasarı saldırı gücünün %8'i kadar artar.",
+"cap": 3,
+"rare": false
+},
+{
+"key": "wave_size",
+"name": "Genişleyen Tayfun",
+"text": "Dalganın boyu ve menzili %12 büyür.",
+"cap": 3,
+"rare": false
+},
+{
+"key": "wave_push",
+"name": "Sert Rüzgâr",
+"text": "Dalganın itmesi 10 birim artar.",
+"cap": 3,
+"rare": false
+}
+]
+},
+"sismik_dalga": {
+"name": "Sismik Dalga",
+"desc": "Balyoz yere vurduğunda şansa bağlı olarak vuruş noktasından yayılan, düşmanları sarsan bir şok dalgası çıkar.",
+"base": "Her vuruş %40 ihtimalle vuruş noktasından yayılan bir dalga çıkarır (4 vuruş üst üste çıkmazsa sonraki kesin çıkar): 110 birim içindeki en yakın 4 düşmana saldırı gücünün %50'si kadar hasar verir (kalabalıkta fazlası %35'ini alır) ve hepsini 20 birim sarsar (balyozun menzilinden atmaz).",
+"pool": [
+{
+"key": "seis_chance",
+"name": "Halka Yankısı",
+"text": "Dalga ihtimali %4 artar.",
+"cap": 3,
+"rare": false
+},
+{
+"key": "seis_radius",
+"name": "Genişleyen Halka",
+"text": "Dalganın yarıçapı 10 birim büyür.",
+"cap": 3,
+"rare": false
+},
+{
+"key": "seis_ap",
+"name": "Tok Darbe",
+"text": "Dalga hasarı saldırı gücünün %8'i kadar artar.",
+"cap": 3,
+"rare": false
+},
+{
+"key": "seis_targets",
+"name": "Kalabalık Sarsıntı",
+"text": "Dalga tam hasarla 1 düşmana daha vurur.",
+"cap": 3,
+"rare": false
+}
+]
+},
+"kanayan_kesikler": {
+"name": "Kanayan Kesikler",
+"desc": "Her vuruş üst üste binen bir kanama bırakır; kombonun son vuruşu kanamaları anında patlatır.",
+"base": "Her vuruş 4 saniyelik bir kanama yığını bırakır (yığın başına saniyede saldırı gücünün %6'sı). Yığınlar 5'e kadar üst üste biner. Kombonun 3. vuruşu hedefteki kanamaları anında patlatır: kalan hasarın tamamı tek seferde verilir.",
+"pool": [
+{
+"key": "kb_ap",
+"name": "Derin Kesik",
+"text": "Kanama hasarı yığın başına saniyede saldırı gücünün %1'i kadar artar.",
+"cap": 4,
+"rare": false
+},
+{
+"key": "kb_dur",
+"name": "Uzun Kanama",
+"text": "Kanama 1 saniye daha uzun sürer.",
+"cap": 3,
+"rare": false
+},
+{
+"key": "kb_cap",
+"name": "Kalın Damar",
+"text": "Kanama yığın sınırı 1 artar.",
+"cap": 3,
+"rare": false
+},
+{
+"key": "kb_burst",
+"name": "Kan Patlaması",
+"text": "Kombonun 3. vuruşundaki patlamanın hasarı %20 artar.",
+"cap": 4,
+"rare": false
+},
+{
+"key": "range",
+"name": "Uzun Kol",
+"text": "Saldırı menzili %8 artar.",
+"cap": 3,
+"rare": false
+}
+]
+},
+"kanli_pence": {
+"name": "Kanlı Tırpan",
+"desc": "Tırpan darbeleri kanama bırakır; her tırpan darbesinde can kazanırsın.",
+"base": "Her tırpan darbesi 3 saniyelik kanama bırakır (ana hedefte saniyede saldırı gücünün %30'u, alandaki diğer yaratıklarda %20'si; birikmez, her vuruş süreyi yeniler). Ana hedefe her tırpan darbesinde verdiğin hasarın %1'i kadar can kazanırsın (alandaki diğer yaratıklardan ve kanama hasarından can gelmez).",
+"pool": [
+{
+"key": "kp_ap",
+"name": "Derin Biçiş",
+"text": "Kanama hasarı saniyede saldırı gücünün %3'ü kadar artar.",
+"cap": 3,
+"rare": false
+},
+{
+"key": "kp_dur",
+"name": "Uzun Kanama",
+"text": "Kanama 0,75 saniye daha uzun sürer.",
+"cap": 3,
+"rare": false
+},
+{
+"key": "kp_leech",
+"name": "Kan Emici",
+"text": "Can emme %0,5 artar.",
+"cap": 2,
+"rare": false
+},
+{
+"key": "area",
+"name": "Geniş Biçim",
+"text": "Savuruş alanı %6 büyür.",
+"cap": 3,
+"rare": false
+}
+]
+},
+"zincir_yildirim": {
+"name": "Zincir Yıldırım",
+"desc": "Işın hedefinden en yakın düşmanlara zincirleme atlar.",
+"base": "Işın hedefinden en yakın 2 düşmana atlar (165 birim içinde, hasarın %50'si).",
+"pool": [
+{
+"key": "chain_add",
+"name": "Üçüncü Halka",
+"text": "Şimşek 1 düşmana daha atlar.",
+"cap": 3,
+"rare": false
+},
+{
+"key": "chain_pct",
+"name": "Güçlü Atlayış",
+"text": "Atlayan şimşeğin hasarı ışının %10'u kadar artar.",
+"cap": 4,
+"rare": false
+},
+{
+"key": "chain_range",
+"name": "Geniş Zincir",
+"text": "Atlama menzili 20 birim uzar.",
+"cap": 3,
+"rare": false
+},
+{
+"key": "range",
+"name": "Uzun Işın",
+"text": "Işın menzili %8 artar.",
+"cap": 3,
+"rare": false
+}
+]
+},
+"seri_parmak": {
+"name": "Seri Parmak",
+"desc": "Her öldürme saldırı hızını geçici olarak artırır; atışlar sıklaşır.",
+"base": "Öldürdüğün her düşman 3 saniye boyunca saldırı hızını %12 artırır. Etki 5 kata kadar üst üste biner ve her öldürme süreyi yeniler.",
+"pool": [
+{
+"key": "sp_per",
+"name": "Hızlı Parmak",
+"text": "Yığın başına saldırı hızı %2 artar.",
+"cap": 3,
+"rare": false
+},
+{
+"key": "sp_dur",
+"name": "Uzun Seri",
+"text": "Yığınlar 0,75 saniye daha uzun sürer.",
+"cap": 3,
+"rare": false
+},
+{
+"key": "sp_cap",
+"name": "Çifte Seri",
+"text": "Yığın sınırı 1 artar.",
+"cap": 3,
+"rare": false
+},
+{
+"key": "range",
+"name": "Uzun Namlu",
+"text": "Menzil %8 artar.",
+"cap": 3,
+"rare": false
+}
+]
+},
+"sicrayan_zehir": {
+"name": "Sıçrayan Zehir",
+"desc": "Atışları zehirler; zehirlediğin bir düşman ölünce zehir cesedinden en yakın düşmana sıçrar.",
+"base": "Her atış düşmanı 6 saniye zehirler (saniyede saldırı gücünün %50'si; yığılmaz, tekrar vurmak yalnızca süreyi tazeler). Zehirlediğin düşman zehirliyken ölürse (kim öldürürse öldürsün) cesedinden bir damla 160 birim içindeki en yakın düşmana sıçrar: saldırı gücünün %100'ü kadar hasar verir ve onu da zehirler. Bir zincir en çok 4 kez sıçrar.",
+"pool": [
+{
+"key": "poison_dps",
+"name": "Ağır Zehir",
+"text": "Zehir hasarı saniyede saldırı gücünün %5'i kadar artar.",
+"cap": 3,
+"rare": false
+},
+{
+"key": "poison_dur",
+"name": "Uzun Etki",
+"text": "Zehir 1 saniye daha uzun sürer.",
+"cap": 3,
+"rare": false
+},
+{
+"key": "leap_ap",
+"name": "Keskin Damla",
+"text": "Sıçrayan damlanın hasarı saldırı gücünün %15'i kadar artar.",
+"cap": 4,
+"rare": false
+},
+{
+"key": "leap_hops",
+"name": "Uzun Zincir",
+"text": "Bir zincir 1 kez daha sıçrar.",
+"cap": 2,
+"rare": false
+},
+{
+"key": "leap_range",
+"name": "Uzak Sıçrayış",
+"text": "Sıçrama menzili 20 birim uzar.",
+"cap": 3,
+"rare": false
+}
+]
+},
+"delici_mermi": {
+"name": "Delici Mermi",
+"desc": "Mermi bir düşmanda durmaz, arkasındakileri de delip geçer ve her delişte güçlenir.",
+"base": "Mermi arkasındaki 2 düşmanı da deler (toplam 3 düşmana vurur); delinen düşmanlar hasarın %70'ini alır.",
+"pool": [
+{
+"key": "pierce",
+"name": "Sivri Uç",
+"text": "Mermi 1 düşman daha deler.",
+"cap": 3,
+"rare": false
+},
+{
+"key": "pierce_ramp",
+"name": "Kinetik Enerji",
+"text": "Delinen her düşmanla mermi hasarı %5 daha artar.",
+"cap": 3,
+"rare": false
+},
+{
+"key": "pierce_pct",
+"name": "Sert Çekirdek",
+"text": "Delinen düşmanlara giden hasar %8 artar.",
+"cap": 3,
+"rare": false
+},
+{
+"key": "proj_speed",
+"name": "Hızlı Mermi",
+"text": "Mermi %10 daha hızlı uçar.",
+"cap": 3,
+"rare": false
+}
+]
+},
+"dip_atis": {
+"name": "Dip Atış",
+"desc": "Her atış koni şeklinde saçılan saçmalar atar; hedef ne kadar yakınsa o kadar çok saçma isabet eder.",
+"base": "Her atış 6 saçma atar (14°'lik, ortaya yoğun koni); her saçma saldırı gücünün %42'sini vurur. Yakındaki hedefe hepsi isabet eder (toplam %252), orta mesafede 4, uzakta 2 saçma.",
+"pool": [
+{
+"key": "pellets",
+"name": "Çift Dolum",
+"text": "Her atışa 1 saçma eklenir.",
+"cap": 3,
+"rare": false
+},
+{
+"key": "pellet_ap",
+"name": "Ağır Saçma",
+"text": "Saçma başına hasar saldırı gücünün %3'ü kadar artar.",
+"cap": 3,
+"rare": false
+},
+{
+"key": "cone_mult",
+"name": "Sıkı Demet",
+"text": "Koni %10 daralır; uzaktaki hedefe daha çok saçma isabet eder.",
+"cap": 3,
+"rare": false
+},
+{
+"key": "range",
+"name": "Uzun Namlu",
+"text": "Menzil %6 artar.",
+"cap": 3,
+"rare": false
+}
+]
+},
+"kizisan_namlu": {
+"name": "Kızışan Namlu",
+"desc": "Şarjör yavaş başlar, her atışta biraz daha hızlanır; şarjör bitince doldurulur ve hız başa döner.",
+"base": "30 mermilik şarjör. İlk atışlar saniyede ~2 mermi; her atış bir öncekinden %8 daha çabuk çıkar ve şarjörün son mermilerinde saniyede ~12 mermiye ulaşır. Şarjör bitince doldurulur (~3,4 sn) ve hız başa döner. Saldırı hızı hepsini hızlandırır.",
+"pool": [
+{
+"key": "mag_add",
+"name": "Uzatılmış Şarjör",
+"text": "Şarjör 4 mermi büyür.",
+"cap": 4,
+"rare": false
+},
+{
+"key": "reload_cut",
+"name": "Hızlı Doldurma",
+"text": "Doldurma süresi %8 kısalır.",
+"cap": 3,
+"rare": false
+},
+{
+"key": "ramp_speed",
+"name": "Çabuk Isınma",
+"text": "Namlu daha çabuk ısınır: her atış %8 yerine %9 daha çabuk çıkar.",
+"cap": 3,
+"rare": false
+},
+{
+"key": "hot_start",
+"name": "Ilık Namlu",
+"text": "Şarjörün ilk atışları daha hızlı başlar (saniyede ~2 yerine ~2,5 mermi).",
+"cap": 3,
+"rare": false
+}
+]
+},
+"yankilanan_buyu": {
+"name": "Yankılanan Büyü",
+"desc": "Asanın her 3. isabeti hedefin yerinde bir kaos yarığı açar; kısa süre sonra yarık patlar.",
+"base": "Asanın her 3. isabeti (hangi düşmana olursa olsun) hedefin yerinde bir kaos yarığı açar. 0,8 saniye sonra yarık patlar: 45 birim içindekilere silah hasarının %100'ü kadar vurur.",
+"pool": [
+{
+"key": "echo_dmg",
+"name": "Güçlü Yankı",
+"text": "Yarık patlamasının hasarı silah hasarının %10'u kadar artar.",
+"cap": 4,
+"rare": false
+},
+{
+"key": "echo_radius",
+"name": "Geniş Yankı",
+"text": "Patlama alanı 6 birim büyür.",
+"cap": 3,
+"rare": false
+},
+{
+"key": "echo_delay",
+"name": "Hızlı Yarık",
+"text": "Yarık 0,1 saniye daha erken patlar.",
+"cap": 3,
+"rare": false
+},
+{
+"key": "echo_pity",
+"name": "Sık Yankı",
+"text": "Yarık her 3. yerine her 2. isabette açılır.",
+"cap": 1,
+"rare": true
+}
+]
+},
+"cirit": {
+"name": "Cirit",
+"desc": "Birkaç saplamada bir mızrağını düz bir hatta fırlatırsın; cirit yolundaki herkesi delip geçer.",
+"base": "Her 4. saplamada mızrağı hedefe doğru fırlatırsın: cirit senden 280 birim uzağa kadar düz bir hatta uçar ve yolundaki tüm düşmanlara saldırı gücünün %90'ı kadar hasar verir (saplamanın kendi hasarı da hedefe ve arkasındakilere işler). Mızrak 0,4 saniye sonra elinde yeniden belirir.",
+"pool": [
+{
+"key": "cirit_ap",
+"name": "Ağır Uç",
+"text": "Cirit hasarı saldırı gücünün %10'u kadar artar.",
+"cap": 4,
+"rare": false
+},
+{
+"key": "cirit_range",
+"name": "Uzun Atış",
+"text": "Cirit 30 birim daha uzağa ve %10 daha hızlı uçar.",
+"cap": 3,
+"rare": false
+},
+{
+"key": "range",
+"name": "Uzun Sap",
+"text": "Saplama menzili %6 artar.",
+"cap": 3,
+"rare": false
+},
+{
+"key": "cirit_every",
+"name": "Hafif Cirit",
+"text": "Cirit her 4. yerine her 3. saplamada atılır.",
+"cap": 1,
+"rare": true
+}
+]
+},
+"uclu_ok": {
+"name": "Üçlü Ok",
+"desc": "Belirli aralıklarla ana okun yanında yelpaze halinde ek oklar çıkar.",
+"base": "Her 3. atışta ana okun yanında 2 ok daha yelpaze halinde çıkar (yan oklar hasarın %60'ı).",
+"pool": [
+{
+"key": "fan_dmg",
+"name": "Keskin Yan Oklar",
+"text": "Yan okların hasarı ana okun %8'i kadar artar.",
+"cap": 3,
+"rare": false
+},
+{
+"key": "fan_extra",
+"name": "Geniş Yelpaze",
+"text": "Yelpazeye 1 yan ok eklenir.",
+"cap": 2,
+"rare": false
+},
+{
+"key": "range",
+"name": "Uzun Atış",
+"text": "Menzil %8 artar.",
+"cap": 3,
+"rare": false
+},
+{
+"key": "fan_every",
+"name": "Seri Çekiş",
+"text": "Yelpaze her 3. yerine her 2. atışta çıkar.",
+"cap": 1,
+"rare": true
+}
+]
+},
+"balista": {
+"name": "Balista",
+"desc": "Belirli atışlarda isabet ettiğin yere gökten dev bir balista oku düşer ve çevresindekilere hasar verir.",
+"base": "Her 4. atışın isabet ettiği yere dev bir balista oku düşer: 70 birim içindekilere saldırı gücünün %150'si kadar hasar verir.",
+"pool": [
+{
+"key": "bal_ap",
+"name": "Demir Uç",
+"text": "Balista okunun hasarı saldırı gücünün %20'si kadar artar.",
+"cap": 4,
+"rare": false
+},
+{
+"key": "bal_radius",
+"name": "Geniş Krater",
+"text": "Balista okunun alanı 7 birim büyür.",
+"cap": 3,
+"rare": false
+},
+{
+"key": "range",
+"name": "Uzun Kundak",
+"text": "Menzil %8 artar.",
+"cap": 3,
+"rare": false
+},
+{
+"key": "bal_every",
+"name": "Sık Kuşatma",
+"text": "Balista oku her 4. yerine her 3. atışta düşer.",
+"cap": 1,
+"rare": true
+}
+]
+},
+"seken_celik": {
+"name": "Seken Çelik",
+"desc": "Çakram çarptığı düşmandan sana dönmek yerine yakındaki başka bir düşmana seker.",
+"base": "Çakram çarptığı düşmandan sana dönmek yerine 100 birim içindeki en yakın başka düşmana bir kez seker (sekmede hasarın %40'ı), sonra döner.",
+"pool": [
+{
+"key": "rico_count",
+"name": "Çift Sekme",
+"text": "Çakram 1 kez daha seker.",
+"cap": 2,
+"rare": false
+},
+{
+"key": "rico_dmg",
+"name": "Keskin Kenar",
+"text": "Sekme hasarı %8 artar.",
+"cap": 3,
+"rare": false
+},
+{
+"key": "rico_range",
+"name": "Uzun Kol",
+"text": "Sekme menzili 15 birim uzar.",
+"cap": 3,
+"rare": false
+},
+{
+"key": "range",
+"name": "Geniş Yay",
+"text": "Menzil %8 artar.",
+"cap": 3,
+"rare": false
+}
+]
+},
+"kirik_buz": {
+"name": "Kırağı Patlaması",
+"desc": "Asanın her isabeti patlayıp alandaki herkesi yavaşlatır.",
+"base": "Asanın her isabeti vurduğu yerde 52 birimlik bir kırağı patlaması açar: patlamanın içindeki herkes 3 saniye %30 yavaşlar.",
+"pool": [
+{
+"key": "blast_radius",
+"name": "Geniş Soğuk",
+"text": "Kırağı patlamasının alanı 6 birim büyür.",
+"cap": 3,
+"rare": false
+},
+{
+"key": "blast_slow",
+"name": "Sert Ayaz",
+"text": "Yavaşlatma %5 artar.",
+"cap": 3,
+"rare": false
+},
+{
+"key": "blast_slow_dur",
+"name": "Uzun Ayaz",
+"text": "Yavaşlatma 0,75 saniye daha uzun sürer.",
+"cap": 3,
+"rare": false
+},
+{
+"key": "range",
+"name": "Uzun Asa",
+"text": "Menzil %8 artar.",
+"cap": 3,
+"rare": false
+}
+]
+},
+"kivilcim_yagmuru": {
+"name": "Kıvılcım Yağmuru",
+"desc": "Dinamit patladığı yerde bir süre rastgele kıvılcım patlamaları bırakır.",
+"base": "Dinamit patlayınca patlama yerinde 3 saniye boyunca rastgele kıvılcım patlamaları olur: 45 birimlik alanda 0,4 saniyede bir, her biri 22 birim içine saldırı gücünün %25'i kadar vurur.",
+"pool": [
+{
+"key": "spark_ap",
+"name": "Güçlü Kıvılcım",
+"text": "Kıvılcım hasarı saldırı gücünün %4'ü kadar artar.",
+"cap": 3,
+"rare": false
+},
+{
+"key": "spark_gap",
+"name": "Sık Kıvılcım",
+"text": "Kıvılcımlar 0,03 saniye daha sık patlar.",
+"cap": 3,
+"rare": false
+},
+{
+"key": "spark_dur",
+"name": "Uzun Yağmur",
+"text": "Kıvılcım yağmuru 0,5 saniye daha uzun sürer.",
+"cap": 3,
+"rare": false
+},
+{
+"key": "spark_area",
+"name": "Geniş Alan",
+"text": "Kıvılcımların yağdığı alan 7 birim büyür.",
+"cap": 3,
+"rare": false
+},
+{
+"key": "area",
+"name": "Büyük Fitil",
+"text": "Dinamit patlamasının alanı %6 büyür.",
+"cap": 3,
+"rare": false
+}
+]
+},
+"goz_kamastiran": {
+"name": "Göz Kamaştıran Işık",
+"desc": "Işını aynı düşmanda kesintisiz tutarsan gözü kamaşır: kısa süre saldıramaz, yetenek kullanamaz ve yalpalar.",
+"base": "Işını aynı düşmanda 3 saniye kesintisiz tutunca gözü 1,5 saniye kamaşır: saldıramaz, yetenek kullanamaz, yerinde yalpalar. Bosslar ve elitler kamaşmaz; onun yerine 3 saniye boyunca %20 az hasar verir. Işın başka hedefe geçerse ya da kesilirse süre sıfırlanır; ışın tuttukça kalınlaşıp parlar.",
+"pool": [
+{
+"key": "dz_need",
+"name": "Hızlı Kamaşma",
+"text": "Kamaşma için gereken süre 0,3 saniye kısalır.",
+"cap": 3,
+"rare": false
+},
+{
+"key": "dz_dur",
+"name": "Uzun Kamaşma",
+"text": "Kamaşma 0,25 saniye, bosslardaki zayıflatma 0,5 saniye daha uzun sürer.",
+"cap": 3,
+"rare": false
+},
+{
+"key": "dz_boss_pct",
+"name": "Derin Zayıflatma",
+"text": "Boss ve elitlerin hasar düşüşü %3 artar.",
+"cap": 3,
+"rare": false
+},
+{
+"key": "range",
+"name": "Uzun Işın",
+"text": "Işın menzili %8 artar.",
+"cap": 3,
+"rare": false
+}
+]
+},
+"siper": {
+"name": "Siper",
+"desc": "Kalkanını silah gibi kullanırsın: darbe önündeki herkese vurur ve geri iter; baktığı yönden gelen menzilli atışları karşılar.",
+"base": "Kalkan darbesi önündeki herkese saldırı gücünün %150'si kadar hasar verir ve geri iter. Kalkanın baktığı yönden gelen menzilli atışların hasarı %30 azalır.",
+"pool": [
+{
+"key": "siper_ap",
+"name": "Ağır Darbe",
+"text": "Darbe hasarı saldırı gücünün %10'u kadar artar.",
+"cap": 4,
+"rare": false
+},
+{
+"key": "siper_guard",
+"name": "Sağlam Siper",
+"text": "Önden gelen menzilli hasar %5 daha az işler.",
+"cap": 3,
+"rare": false
+},
+{
+"key": "siper_push",
+"name": "Sert İtiş",
+"text": "Geri itme %15 artar.",
+"cap": 3,
+"rare": false
+},
+{
+"key": "area",
+"name": "Geniş Kalkan",
+"text": "Darbe alanı %6 büyür.",
+"cap": 3,
+"rare": false
+}
+]
+},
+"denge": {
+"name": "Denge",
+"desc": "Küre her vuruşta ihtiyaca göre bir yana eğilir: korunacak kimse yoksa kalkan hasara döner, zor durumdakine daha çok kalkan gider.",
+"base": "Yin: kalkan alabilecek herkesin mana kalkanı doluysa vuruşun kalkanı boşa gitmez, hasara döner - hedef ayrıca saldırı gücünün %40'ı kadar hasar alır. Yang: mana kalkanı %30'un altındaki birine giden kalkan 1,5 katına çıkar (saldırı gücünün %22,5'i).",
+"pool": [
+{
+"key": "ys_shield",
+"name": "Kalın Sayfa",
+"text": "Vuruş başına kalkan saldırı gücünün %1'i kadar artar.",
+"cap": 3,
+"rare": false
+},
+{
+"key": "yin_ap",
+"name": "Ağır Yin",
+"text": "Hasara dönen kalkan saldırı gücünün %5'i kadar artar.",
+"cap": 3,
+"rare": false
+},
+{
+"key": "yang",
+"name": "Sıcak Yang",
+"text": "Yang eşiği %3, kalkan çarpanı 0,15 artar.",
+"cap": 3,
+"rare": false
+},
+{
+"key": "range",
+"name": "Uzun Erim",
+"text": "Menzil %8 artar.",
+"cap": 3,
+"rare": false
+}
+]
+}
+},
+"combos": [
+{
+"n": 1,
+"a": "buz_asasi",
+"b": "dagger",
+"name": "Soğuk Çelik",
+"type": "etkilesim",
+"desc": "Buz ve Bıçak aynı düşmana değerse buz kırılır: 3 kıymık saçılır (%50 SG, yavaşlatır), düşman 3 sn ikisinden %30 fazla hasar alır."
+},
+{
+"n": 2,
+"a": "buz_asasi",
+"b": "fire_staff",
+"name": "Erime",
+"type": "etkilesim",
+"desc": "Buz ve ateş aynı düşmanda buluşursa buhar patlaması: düşmana %120 SG, çevredeki 4 düşmana %60 SG."
+},
+{
+"n": 3,
+"a": "buz_asasi",
+"b": "lightning_staff",
+"name": "Buz İletkeni",
+"type": "etkilesim",
+"desc": "Buz ve yıldırım aynı düşmana değerse akım buzdan geçer: zincir 5 düşmana sıçrar (%50 SG) ve hepsini 0,6 sn dondurur."
+},
+{
+"n": 4,
+"a": "buz_asasi",
+"b": "tabanca",
+"name": "Soğuk Namlu",
+"type": "kalici",
+"desc": "Tabanca mermileri %25 yavaşlatır; her 6. mermi buz patlaması yapar: çevresi 0,8 sn donar (%40 SG)."
+},
+{
+"n": 5,
+"a": "buz_asasi",
+"b": "tuftuf",
+"name": "Donmuş Zehir",
+"type": "etkilesim",
+"desc": "Zehirli düşmana buz değerse zehir donup kırılır: çevresi 0,5 sn donar (%30 SG), zehir 5 düşmana tam süreyle bulaşır."
+},
+{
+"n": 6,
+"a": "buz_asasi",
+"b": "tufek",
+"name": "Buz Merceği",
+"type": "kalici",
+"desc": "Tüfek mermisi arkasında buz hattı bırakır: hattaki 4 düşmana %40 SG ve 2 sn %35 yavaşlatma."
+},
+{
+"n": 7,
+"a": "buz_asasi",
+"b": "arcane",
+"name": "Rezonans",
+"type": "kalici",
+"desc": "Buzla vurduğun düşmana çarpan Arcane mermisi 2 kopyaya bölünüp yakındaki düşmanlara seker (%60)."
+},
+{
+"n": 8,
+"a": "buz_asasi",
+"b": "yay",
+"name": "Kristal Ok",
+"type": "kalici",
+"desc": "Oklar buzdan: isabette 3 kıymık saçar (%35 SG) ve vurduklarını %30 yavaşlatır."
+},
+{
+"n": 9,
+"a": "buz_asasi",
+"b": "crossbow",
+"name": "Buz Cıvatası",
+"type": "kalici",
+"desc": "Cıvatalar buz patlatır (52 birim, %35 yavaşlatma); balista oku düştüğü alanı 1,2 sn dondurur (%50 SG)."
+},
+{
+"n": 10,
+"a": "buz_asasi",
+"b": "boomerang",
+"name": "Buzlu Sekme",
+"type": "kalici",
+"desc": "Çakram 1 düşmana daha seker ve sektiği her düşmanı 0,5 sn dondurur."
+},
+{
+"n": 11,
+"a": "buz_asasi",
+"b": "fisek",
+"name": "Termal Şok",
+"type": "kalici",
+"desc": "Dinamit patlaması buzla vurduğun düşmanları kırar: her birine ek %100 SG ve 0,4 sn donma."
+},
+{
+"n": 12,
+"a": "buz_asasi",
+"b": "pence",
+"name": "Kırağı Tırpanı",
+"type": "kalici",
+"desc": "Tırpan vurduklarını %30 yavaşlatır; savuruşların %20'si buz patlaması bırakır (88 birim, 0,7 sn donma, %40 SG)."
+},
+{
+"n": 13,
+"a": "buz_asasi",
+"b": "topuz",
+"name": "Sarsıntı",
+"type": "etkilesim",
+"desc": "Buz ve Balyoz aynı düşmana değerse zemin buz tutup kırılır: 100 birimdeki herkes 1 sn donar, %60 SG."
+},
+{
+"n": 14,
+"a": "buz_asasi",
+"b": "uzunkilic",
+"name": "Buz Kesiği",
+"type": "etkilesim",
+"desc": "Buz ve Uzunkılıç aynı düşmana değerse çevresinde (120 birim) canı %15'in altındaki düşmanlar paramparça olur (boss ve elit hariç)."
+},
+{
+"n": 15,
+"a": "buz_asasi",
+"b": "gokkusagi",
+"name": "Prizma",
+"type": "kalici",
+"desc": "Gökkuşağı ışını yakındaki 2 düşmana dallanır (%60 hasar), dallar %30 yavaşlatır."
+},
+{
+"n": 16,
+"a": "buz_asasi",
+"b": "mizrak",
+"name": "Buz Ucu",
+"type": "kalici",
+"desc": "Mızrak hattının sonunda buz patlar: 70 birimdeki düşmanlar 0,6 sn donar, %50 SG (2 sn'de bir)."
+},
+{
+"n": 17,
+"a": "buz_asasi",
+"b": "kalkan",
+"name": "Buz Pisti",
+"type": "etkilesim",
+"desc": "Buz ve Kalkan aynı düşmana değerse düşman buzda kayar: 80 birim savrulur, çarptığı herkese %60 SG ve 0,5 sn donma."
+},
+{
+"n": 18,
+"a": "buz_asasi",
+"b": "yinyang",
+"name": "Serin Kalp",
+"type": "kalici",
+"desc": "Küre kalkan verdiğinde etrafında buz halkası patlar: 70 birim, %30 SG, 2 sn %40 yavaşlatma."
+},
+{
+"n": 19,
+"a": "buz_asasi",
+"b": "pompali",
+"name": "Kırağı Saçması",
+"type": "kalici",
+"desc": "Saçmalar %25 yavaşlatır; her saçma %12 ihtimalle düşmanı 0,6 sn dondurur."
+},
+{
+"n": 20,
+"a": "buz_asasi",
+"b": "makineli",
+"name": "Soğutucu",
+"type": "kalici",
+"desc": "Makineli mermileri %15 yavaşlatır; doldurmaya başlayınca etrafında buz patlar: 88 birimdeki düşmanlar 1 sn donar (%40 SG)."
+},
+{
+"n": 21,
+"a": "dagger",
+"b": "fire_staff",
+"name": "Dağlama",
+"type": "etkilesim",
+"desc": "Yanan düşmana Bıçak saplanırsa yanma tek seferde patlar (kalan hasarın %150'si), yarısı yakındaki 3 düşmana sıçrar."
+},
+{
+"n": 22,
+"a": "dagger",
+"b": "lightning_staff",
+"name": "Statik Yük",
+"type": "etkilesim",
+"desc": "Bıçak ve yıldırım aynı düşmana değerse düşman 3 sn yüklenir: ölürse yıldırımla patlar (70 birim, %60 SG), patlamada ölenler de patlar."
+},
+{
+"n": 23,
+"a": "dagger",
+"b": "tabanca",
+"name": "Silahşor Dansı",
+"type": "kalici",
+"desc": "Bıçak'ın 3. vuruş patlamasında Tabanca 4 mermiyi farklı düşmanlara sıkar (%60)."
+},
+{
+"n": 24,
+"a": "dagger",
+"b": "tuftuf",
+"name": "Zehirli Kenar",
+"type": "kalici",
+"desc": "Bıçak zehirler; zehirli düşmana her vuruşta zehir yakındaki 2 düşmana sıçrar (düşman başına 1 sn)."
+},
+{
+"n": 25,
+"a": "dagger",
+"b": "tufek",
+"name": "Zayıf Nokta",
+"type": "etkilesim",
+"desc": "Tüfek ve Bıçak aynı düşmana değerse zayıf noktası açılır: 3 sn ikisinden %35 fazla hasar alır."
+},
+{
+"n": 26,
+"a": "dagger",
+"b": "arcane",
+"name": "Rün Kesiği",
+"type": "kalici",
+"desc": "Bıçak vuruşlarının %20'si rün açar: 0,8 sn sonra patlar (52 birim, %60 SG)."
+},
+{
+"n": 27,
+"a": "dagger",
+"b": "yay",
+"name": "Avcı İkilisi",
+"type": "etkilesim",
+"desc": "Bıçakla öldürdüğün düşmandan en yakın 3 düşmana ok fırlar (%60)."
+},
+{
+"n": 28,
+"a": "dagger",
+"b": "crossbow",
+"name": "Cıvata Patlatma",
+"type": "etkilesim",
+"desc": "Cıvata saplı düşmana Bıçak vurursa cıvata patlar: 80 birim, %90 SG."
+},
+{
+"n": 29,
+"a": "dagger",
+"b": "boomerang",
+"name": "Geri Dönen Bıçak",
+"type": "kalici",
+"desc": "Çakram her döndüğünde etrafında bıçak kasırgası: 80 birimde %40 SG. Bıçak'ın 3. vuruş patlaması Çakram'ın sonraki atışını %50 güçlendirir."
+},
+{
+"n": 30,
+"a": "dagger",
+"b": "fisek",
+"name": "Kıvılcım Kesiği",
+"type": "kalici",
+"desc": "Bıçak vuruşlarının %25'i küçük patlama yapar (45 birim, %50 SG); dinamit patlayınca Bıçak 2 sn %30 hızlanır."
+},
+{
+"n": 31,
+"a": "dagger",
+"b": "pence",
+"name": "Çift Kesik",
+"type": "kalici",
+"desc": "Tırpan vurduklarını kanatır; kanayan düşmana Bıçak %30 fazla vurur ve %25 ihtimalle ek kesik açar (%30 SG)."
+},
+{
+"n": 32,
+"a": "dagger",
+"b": "topuz",
+"name": "Kırık Zırh",
+"type": "etkilesim",
+"desc": "Bıçak ve Balyoz aynı düşmana değerse zırhı kırılır: 4 sn her kaynaktan %25 fazla hasar alır."
+},
+{
+"n": 33,
+"a": "dagger",
+"b": "uzunkilic",
+"name": "Kılıç Ustası",
+"type": "kalici",
+"desc": "Uzunkılıç savurunca Bıçak 1,5 sn %40 hızlanır; Bıçak'ın 3. vuruş patlamasından sonra Uzunkılıç kesin rüzgâr dalgası çıkarır."
+},
+{
+"n": 34,
+"a": "dagger",
+"b": "gokkusagi",
+"name": "Göz Kamaştırma",
+"type": "etkilesim",
+"desc": "Bıçak ve Gökkuşağı aynı düşmana değerse ışık patlar: o ve yakınındaki 3 düşman 1,5 sn kamaşır (saldıramaz)."
+},
+{
+"n": 35,
+"a": "dagger",
+"b": "mizrak",
+"name": "Uzun ve Kısa",
+"type": "kalici",
+"desc": "Mızrak hattındakiler kanar; ciritin vurduğu her düşmanda ek kesik açılır (%60 SG)."
+},
+{
+"n": 36,
+"a": "dagger",
+"b": "kalkan",
+"name": "Kalkan Arkası",
+"type": "kalici",
+"desc": "Kalkan darbesi vurduklarını kanatır; darbeden sonra Bıçak'ın sonraki vuruşu iki kat hasar verir."
+},
+{
+"n": 37,
+"a": "dagger",
+"b": "yinyang",
+"name": "Denge Kesiği",
+"type": "kalici",
+"desc": "Bıçak'ın 3. vuruş patlaması en boş oyuncuya %8 SG kalkan verir (saniyede en çok 1)."
+},
+{
+"n": 38,
+"a": "dagger",
+"b": "pompali",
+"name": "Dipçik",
+"type": "etkilesim",
+"desc": "Pompalı ve Bıçak aynı düşmana değerse düşman 70 birim savrulur, çarptıklarına %50 SG."
+},
+{
+"n": 39,
+"a": "dagger",
+"b": "makineli",
+"name": "Kurşun Yağmuru",
+"type": "kalici",
+"desc": "Makineli 100 birim içinde %25 fazla vurur; Bıçak'ın 3. vuruş patlamasında Makineli 5 mermilik seri atar."
+},
+{
+"n": 40,
+"a": "fire_staff",
+"b": "lightning_staff",
+"name": "Aşırı Yük",
+"type": "etkilesim",
+"desc": "Ateş ve yıldırım aynı düşmana değerse aşırı yük: 70 birimde patlama (%45 SG); patlamada ölenler de patlar."
+},
+{
+"n": 41,
+"a": "fire_staff",
+"b": "tabanca",
+"name": "Akkor Mermi",
+"type": "kalici",
+"desc": "Tabanca mermileri tutuşturur; yanan düşmanı vuran mermi patlar (45 birim, %35 SG)."
+},
+{
+"n": 42,
+"a": "fire_staff",
+"b": "tuftuf",
+"name": "Zehir Tutuşması",
+"type": "etkilesim",
+"desc": "Zehirli düşmana ateş değerse zehir alev alır: kalan zehir hasarının %150'si tek seferde çıkar, yarısı 4 düşmana sıçrar, çevresi tutuşur."
+},
+{
+"n": 43,
+"a": "fire_staff",
+"b": "tufek",
+"name": "Fosfor",
+"type": "kalici",
+"desc": "Tüfek mermisi geçtiği hattı tutuşturur: vurduğu düşman ve arkasındaki 6 düşman yanar (%30 SG)."
+},
+{
+"n": 44,
+"a": "fire_staff",
+"b": "arcane",
+"name": "Alev Rünü",
+"type": "aralikli",
+"desc": "Her 3 sn'de Arcane'in bir mermisi ateş topu olur: 90 birim, %100 SG, tutuşturur."
+},
+{
+"n": 45,
+"a": "fire_staff",
+"b": "yay",
+"name": "Alevli Ok",
+"type": "kalici",
+"desc": "Oklar tutuşturur; yanarken okla vurulan düşman ölürse patlar (55 birim, %40 SG)."
+},
+{
+"n": 46,
+"a": "fire_staff",
+"b": "crossbow",
+"name": "Kundak Cıvatası",
+"type": "etkilesim",
+"desc": "Yanan düşmana cıvata değerse yanma 2 sn uzar ve %40 güçlenir; balista yanan düşmanlara düşerse alev sütunu çıkar (100 birim, %100 SG, tutuşturur)."
+},
+{
+"n": 47,
+"a": "fire_staff",
+"b": "boomerang",
+"name": "Ateş Çemberi",
+"type": "kalici",
+"desc": "Çakram değdiği herkesi tutuşturur; dönüş noktasında alev halkası patlar (80 birim, %40 SG, 2 sn'de bir)."
+},
+{
+"n": 48,
+"a": "fire_staff",
+"b": "fisek",
+"name": "Kısa Fitil",
+"type": "kalici",
+"desc": "Dinamit patladıktan sonra çevresinde 4 alev patlaması daha olur (her biri %40 SG, tutuşturur)."
+},
+{
+"n": 49,
+"a": "fire_staff",
+"b": "pence",
+"name": "Kor Tırpan",
+"type": "kalici",
+"desc": "Tırpan vurduklarını tutuşturur; her 3. savuruş 140 birim ileri alev dalgası gönderir (%50 SG)."
+},
+{
+"n": 50,
+"a": "fire_staff",
+"b": "topuz",
+"name": "Kor Saçma",
+"type": "etkilesim",
+"desc": "Yanan düşmana Balyoz inerse 6 kor parçası saçılır (her biri %40 SG, tutuşturur); sismik dalga sarstıklarını tutuşturur."
+},
+{
+"n": 51,
+"a": "fire_staff",
+"b": "uzunkilic",
+"name": "Ateş Kesiği",
+"type": "kalici",
+"desc": "Her savuruş 120 birim ileri alev dalgası gönderir (%40 SG)."
+},
+{
+"n": 52,
+"a": "fire_staff",
+"b": "gokkusagi",
+"name": "Gün Batımı",
+"type": "kalici",
+"desc": "Işının tuttuğu düşman yanar; kamaştığı an alev alıp patlar (70 birim, %60 SG). Ateş Asası kamaşmış düşmana %40 fazla vurur."
+},
+{
+"n": 53,
+"a": "fire_staff",
+"b": "mizrak",
+"name": "Alevli Mızrak",
+"type": "kalici",
+"desc": "Mızrak hattındakiler yanar; ciritin vurduğu her düşman alev alıp patlar (50 birim, %40 SG)."
+},
+{
+"n": 54,
+"a": "fire_staff",
+"b": "kalkan",
+"name": "Sıcak Kalkan",
+"type": "kalici",
+"desc": "Sana bir düşman değince etrafında alev patlar (70 birim, %50 SG, tutuşturur; 1,5 sn'de bir); Kalkan darbesi vurduklarını tutuşturur."
+},
+{
+"n": 55,
+"a": "fire_staff",
+"b": "yinyang",
+"name": "Kor Kalbi",
+"type": "kalici",
+"desc": "Küre'nin vurduğu yanan düşman patlar (55 birim, %50 SG); yanan düşman ölünce en boş oyuncuya %4 SG kalkan."
+},
+{
+"n": 56,
+"a": "fire_staff",
+"b": "pompali",
+"name": "Ejder Nefesi",
+"type": "kalici",
+"desc": "Saçmalar tutuşturur; yakına (110 birim) ateşlenen Pompalı önüne alev püskürtür (%50 SG, 1 sn'de bir)."
+},
+{
+"n": 57,
+"a": "fire_staff",
+"b": "makineli",
+"name": "Isınmış Namlu",
+"type": "kalici",
+"desc": "Makineli en yüksek hızdayken mermiler tutuşturur; yanan düşmanı vuran her 10. mermi patlar (50 birim, %50 SG)."
+},
+{
+"n": 58,
+"a": "lightning_staff",
+"b": "tabanca",
+"name": "Şok Mermisi",
+"type": "kalici",
+"desc": "Tabanca mermileri 2 düşmana şimşek atlatır (%40); %15 ihtimalle 0,5 sn sersemletir."
+},
+{
+"n": 59,
+"a": "lightning_staff",
+"b": "tuftuf",
+"name": "Asit Pil",
+"type": "etkilesim",
+"desc": "Zehirli düşmana yıldırım değerse asit patlar: 90 birimde %60 SG ve 0,4 sn sersemletme, zehir 3 sn %50 güçlenir. Zincir zehirliden atlarken %30 fazla vurur."
+},
+{
+"n": 60,
+"a": "lightning_staff",
+"b": "tufek",
+"name": "Ray Tüfeği",
+"type": "aralikli",
+"desc": "Her 6 sn'de Tüfek'in bir mermisi ray olur: menzil sonuna kadar hattaki herkesi %60 hasarla deler."
+},
+{
+"n": 61,
+"a": "lightning_staff",
+"b": "arcane",
+"name": "Fırtına Rünü",
+"type": "kalici",
+"desc": "Arcane mermileri isabette 3 düşmana zincirlenir (%35 SG)."
+},
+{
+"n": 62,
+"a": "lightning_staff",
+"b": "yay",
+"name": "Yıldırım Oku",
+"type": "kalici",
+"desc": "Okların %30'u yakındaki 3 düşmana yıldırım düşürür (%50 SG)."
+},
+{
+"n": 63,
+"a": "lightning_staff",
+"b": "crossbow",
+"name": "Mıknatıs Cıvata",
+"type": "etkilesim",
+"desc": "Cıvata saplı düşmana yıldırım değerse mıknatıslanır: 140 birimdeki düşmanları 50 birim çeker, sonra şimşek düşer (70 birim, %50 SG)."
+},
+{
+"n": 64,
+"a": "lightning_staff",
+"b": "boomerang",
+"name": "Elektrik Halkası",
+"type": "kalici",
+"desc": "Çakram değdiği her düşmandan şimşek atlatır (%30 SG); dönüş noktasına yıldırım düşer (90 birim, %50 SG, 3 sn'de bir)."
+},
+{
+"n": 65,
+"a": "lightning_staff",
+"b": "fisek",
+"name": "Elektrik Fırtınası",
+"type": "kalici",
+"desc": "Dinamit patlayınca çevredeki 4 düşmana yıldırım düşer (%60 SG, 0,5 sn sersemletme)."
+},
+{
+"n": 66,
+"a": "lightning_staff",
+"b": "pence",
+"name": "Statik Tırpan",
+"type": "kalici",
+"desc": "Tırpan'ın vurduğu her düşmandan şimşek 1 düşmana sıçrar (%40); yıldırım zinciri kanayan düşmana %30 fazla vurur."
+},
+{
+"n": 67,
+"a": "lightning_staff",
+"b": "topuz",
+"name": "Gök Gürültüsü",
+"type": "etkilesim",
+"desc": "Yıldırım ve Balyoz aynı düşmana değerse gök gürler: 100 birimde %50 SG ve 0,5 sn sersemletme."
+},
+{
+"n": 68,
+"a": "lightning_staff",
+"b": "uzunkilic",
+"name": "İletken Çelik",
+"type": "kalici",
+"desc": "Rüzgâr dalgasının değdiği her düşmana yıldırım düşer (%40 SG); savuruşla vurulanlar %30 ihtimalle şimşek atlatır."
+},
+{
+"n": 69,
+"a": "lightning_staff",
+"b": "gokkusagi",
+"name": "Plazma Düğümü",
+"type": "etkilesim",
+"desc": "İki ışın aynı düşmanda kesişirse plazma düğümü: 90 birimde %30 SG; patlamada ölenler zincirleme patlar."
+},
+{
+"n": 70,
+"a": "lightning_staff",
+"b": "mizrak",
+"name": "Şimşek Mızrağı",
+"type": "kalici",
+"desc": "Mızrak hattında vurulan her düşmana yıldırım düşer (%30 SG)."
+},
+{
+"n": 71,
+"a": "lightning_staff",
+"b": "kalkan",
+"name": "Şok Darbesi",
+"type": "kalici",
+"desc": "Kalkan darbesi vurduğu her düşmandan 2 düşmana şimşek atlatır (%40 SG)."
+},
+{
+"n": 72,
+"a": "lightning_staff",
+"b": "yinyang",
+"name": "Kutup Yükü",
+"type": "kalici",
+"desc": "Yıldırım ışını hasarının %6'sı en boş oyuncuya kalkan olur (saniyede bir toplanır)."
+},
+{
+"n": 73,
+"a": "lightning_staff",
+"b": "pompali",
+"name": "Şok Saçması",
+"type": "kalici",
+"desc": "Her saçma %20 ihtimalle 2 düşmana şimşek atlatır (%30)."
+},
+{
+"n": 74,
+"a": "lightning_staff",
+"b": "makineli",
+"name": "Dinamo",
+"type": "kalici",
+"desc": "Her 8 Makineli mermisinde bir yakındaki 2 düşmana yıldırım düşer (%50 SG)."
+},
+{
+"n": 75,
+"a": "tabanca",
+"b": "tuftuf",
+"name": "Zehir Kovanı",
+"type": "kalici",
+"desc": "Tabanca mermileri zehirler; doldurmaya başlayınca etrafında zehir halkası patlar (90 birim, %20 SG, zehirler)."
+},
+{
+"n": 76,
+"a": "tabanca",
+"b": "tufek",
+"name": "Mermi Kemeri",
+"type": "kalici",
+"desc": "Tabanca doldurmaya başlayınca Tüfek 3 mermilik seri atar (%70); Tüfek doldurmaya başlayınca Tabanca 4 mermi sıkar (%60)."
+},
+{
+"n": 77,
+"a": "tabanca",
+"b": "arcane",
+"name": "Rün Mermisi",
+"type": "etkilesim",
+"desc": "Tabanca'yla öldürdüğün düşmandan 2 Arcane mermisi fırlar (%70)."
+},
+{
+"n": 78,
+"a": "tabanca",
+"b": "yay",
+"name": "Kovboy ve Avcı",
+"type": "kalici",
+"desc": "Tabanca doldururken Yay %40 hızlı çeker; Yay yelpazesi açılınca Tabanca'ya 2 mermi dolar."
+},
+{
+"n": 79,
+"a": "tabanca",
+"b": "crossbow",
+"name": "Çift Tetik",
+"type": "aralikli",
+"desc": "Her 4 sn'de Arbalet bir atışta 4 cıvatayı farklı düşmanlara yağdırır (%70)."
+},
+{
+"n": 80,
+"a": "tabanca",
+"b": "boomerang",
+"name": "Sekmeli Kurşun",
+"type": "kalici",
+"desc": "Tabanca mermileri isabetten sonra 1 düşmana seker (%60); Çakram döndüğünde Tabanca'ya 3 mermi dolar."
+},
+{
+"n": 81,
+"a": "tabanca",
+"b": "fisek",
+"name": "Barut Kokusu",
+"type": "aralikli",
+"desc": "Dinamit patlayınca Tabanca şarjörü dolar ve sonraki 6 mermi patlayıcı olur (40 birim, %35 SG; 3 sn'de bir)."
+},
+{
+"n": 82,
+"a": "tabanca",
+"b": "pence",
+"name": "Yakın Atış",
+"type": "kalici",
+"desc": "Tabanca 100 birim içinde %40 fazla vurur; kanayan düşmanı vuran mermi ek kesik açar (%30 SG)."
+},
+{
+"n": 83,
+"a": "tabanca",
+"b": "topuz",
+"name": "Ezik Zırh",
+"type": "etkilesim",
+"desc": "Tabanca ve Balyoz aynı düşmana değerse düşman 4 sn %30 fazla hasar alır; o ve yakınındaki 3 düşman 40 birim savrulur."
+},
+{
+"n": 84,
+"a": "tabanca",
+"b": "uzunkilic",
+"name": "Kılıç ve Kurşun",
+"type": "kalici",
+"desc": "Tabanca mermileri 1 düşman deler; rüzgâr dalgası çıkınca Tabanca 3 mermiyi farklı düşmanlara sıkar (%60)."
+},
+{
+"n": 85,
+"a": "tabanca",
+"b": "gokkusagi",
+"name": "Renkli Kurşun",
+"type": "kalici",
+"desc": "Tabanca mermisi isabette 3 düşmana gökkuşağı ışığı saçar (%35)."
+},
+{
+"n": 86,
+"a": "tabanca",
+"b": "mizrak",
+"name": "Süngü Hücumu",
+"type": "kalici",
+"desc": "Cirit atınca Tabanca 4 mermiyi farklı düşmanlara sıkar (%60)."
+},
+{
+"n": 87,
+"a": "tabanca",
+"b": "kalkan",
+"name": "Siper",
+"type": "kalici",
+"desc": "Tabanca doldurmaya başlayınca etrafındaki düşmanlar 50 birim savrulur (%30 SG); doldururken %35 az hasar alırsın."
+},
+{
+"n": 88,
+"a": "tabanca",
+"b": "yinyang",
+"name": "Şanslı Kurşun",
+"type": "kalici",
+"desc": "Küre kalkan verince Tabanca'nın sonraki 3 mermisi patlar (55 birim, %50 SG)."
+},
+{
+"n": 89,
+"a": "tabanca",
+"b": "pompali",
+"name": "Dolu Fişeklik",
+"type": "kalici",
+"desc": "Pompalı doldurmaya başlayınca Tabanca şarjörü dolar; Tabanca doldururken Pompalı %25 hızlı ateş eder."
+},
+{
+"n": 90,
+"a": "tabanca",
+"b": "makineli",
+"name": "Kurşun Seli",
+"type": "kalici",
+"desc": "İkisi birlikte ateş ederken Tabanca ve Makineli %20 hızlanır; Makineli doldurmaya başlayınca Tabanca 6 mermilik seri atar."
+},
+{
+"n": 91,
+"a": "tuftuf",
+"b": "tufek",
+"name": "Zehir İğnesi",
+"type": "kalici",
+"desc": "Tüfek mermisi vurduğu düşmanı ve arkasındaki 5 düşmanı zehirler; zehirli düşmana %30 fazla vurur."
+},
+{
+"n": 92,
+"a": "tuftuf",
+"b": "arcane",
+"name": "Simya",
+"type": "kalici",
+"desc": "Arcane mermisi zehirli düşmana çarpınca zehirli 2 mermiye bölünür (%50, zehir bulaştırır)."
+},
+{
+"n": 93,
+"a": "tuftuf",
+"b": "yay",
+"name": "Avcı Zehri",
+"type": "etkilesim",
+"desc": "Zehirli düşmana ok değerse zehir köpürür: 90 birimdeki herkes zehirlenir, 2 sn %40 yavaşlar (%30 SG)."
+},
+{
+"n": 94,
+"a": "tuftuf",
+"b": "crossbow",
+"name": "Zehir Çivisi",
+"type": "etkilesim",
+"desc": "Zehir ve cıvata aynı düşmana değerse düşman 1 sn çivilenir; çiviliyken zehir üç kat işler."
+},
+{
+"n": 95,
+"a": "tuftuf",
+"b": "boomerang",
+"name": "Zehir Dönüşü",
+"type": "kalici",
+"desc": "Çakram değdiği herkesi zehirler; döndüğünde etrafında zehir halkası patlar (90 birim, %20 SG, 2 sn'de bir)."
+},
+{
+"n": 96,
+"a": "tuftuf",
+"b": "fisek",
+"name": "Zehir Bombası",
+"type": "etkilesim",
+"desc": "Dinamit patlamasındaki zehirli düşmanların zehri tek seferde patlar (kalan hasarın %150'si), yarısı yakındakilere sıçrar."
+},
+{
+"n": 97,
+"a": "tuftuf",
+"b": "pence",
+"name": "Zehirli Tırpan",
+"type": "kalici",
+"desc": "Tırpan vurduklarını zehirler; Tırpan'ın öldürdüğü zehirli düşmanın zehri 3 düşmana geçer."
+},
+{
+"n": 98,
+"a": "tuftuf",
+"b": "topuz",
+"name": "Zehir Sızıntısı",
+"type": "etkilesim",
+"desc": "Balyozla vurduğun zehirli düşman 3 sn içinde ölürse zehir patlaması yapar (80 birim, %50 SG, zehirler); patlamada ölenler de patlar."
+},
+{
+"n": 99,
+"a": "tuftuf",
+"b": "uzunkilic",
+"name": "Zayıflatma",
+"type": "etkilesim",
+"desc": "Rüzgâr dalgası değdiklerini zehirler; savuruş vurduğu zehirli düşmanların zehrinin %60'ını tek seferde patlatır."
+},
+{
+"n": 100,
+"a": "tuftuf",
+"b": "gokkusagi",
+"name": "Renk Zehri",
+"type": "kalici",
+"desc": "Işının tuttuğu düşman zehirlenir; zehri her saniye yakındaki 2 düşmana sıçrar."
+},
+{
+"n": 101,
+"a": "tuftuf",
+"b": "mizrak",
+"name": "Zehirli Uç",
+"type": "kalici",
+"desc": "Mızrak hattındakiler zehirlenir; cirit zehirli düşmanın kalan zehrini tek seferde patlatır."
+},
+{
+"n": 102,
+"a": "tuftuf",
+"b": "kalkan",
+"name": "Zehirli Diken",
+"type": "kalici",
+"desc": "Kalkan darbesi vurduklarını zehirler; sana değen zehirli düşman %50 SG diken hasarı alır."
+},
+{
+"n": 103,
+"a": "tuftuf",
+"b": "yinyang",
+"name": "Zehir ve Şifa",
+"type": "kalici",
+"desc": "Zehirli düşman ölünce sen ve canı en az müttefik %2 can kazanırsınız (saniyede en çok 2)."
+},
+{
+"n": 104,
+"a": "tuftuf",
+"b": "pompali",
+"name": "Zehir Saçması",
+"type": "kalici",
+"desc": "Saçmalar zehirler; zehirli düşmana değen saçma %20 ihtimalle zehir patlatır (40 birim, %25 SG)."
+},
+{
+"n": 105,
+"a": "tuftuf",
+"b": "makineli",
+"name": "Kronik",
+"type": "etkilesim",
+"desc": "Makineli zehirli düşmana %25 fazla vurur ve zehri 0,5 sn uzatır (en çok 4 sn); her 12. mermi zehrin yarısını tek seferde patlatır."
+},
+{
+"n": 106,
+"a": "tufek",
+"b": "arcane",
+"name": "Güdümlü Atış",
+"type": "kalici",
+"desc": "Tüfek mermisi isabetten sonra 3 düşmana daha büyülü sıçrar (%50)."
+},
+{
+"n": 107,
+"a": "tufek",
+"b": "yay",
+"name": "Uzak Göz",
+"type": "kalici",
+"desc": "Okla vurduğun düşman 3 sn işaretlenir: Tüfek ona %50 fazla vurur ve mermi oradan 1 düşmana daha seker."
+},
+{
+"n": 108,
+"a": "tufek",
+"b": "crossbow",
+"name": "Delici Cıvata",
+"type": "kalici",
+"desc": "Cıvatalar 2 düşman deler (%80), Tüfek mermileri 1 düşman deler; balista oku düşünce Tüfek 2 mermi atar (%80)."
+},
+{
+"n": 109,
+"a": "tufek",
+"b": "boomerang",
+"name": "Geri Sayım",
+"type": "aralikli",
+"desc": "Çakram döndüğünde Tüfek 2 mermiyi farklı düşmanlara atar (%100; 2 sn'de bir)."
+},
+{
+"n": 110,
+"a": "tufek",
+"b": "fisek",
+"name": "Topçu",
+"type": "aralikli",
+"desc": "Her 4 sn'de Tüfek'in bir mermisi isabette büyük patlama yapar (90 birim, %100 SG)."
+},
+{
+"n": 111,
+"a": "tufek",
+"b": "pence",
+"name": "Av ve Avcı",
+"type": "etkilesim",
+"desc": "Tırpan ve Tüfek'in vurduğu düşman 3 sn içinde ölürse kanlı patlar (80 birim, %60 SG, kanatır) ve Tüfek şarjörü dolar."
+},
+{
+"n": 112,
+"a": "tufek",
+"b": "topuz",
+"name": "Ağır Darbe",
+"type": "etkilesim",
+"desc": "Tüfek ve Balyoz aynı düşmana değerse düşman 100 birim fırlar, çarptığı herkese %70 SG."
+},
+{
+"n": 113,
+"a": "tufek",
+"b": "uzunkilic",
+"name": "Düello",
+"type": "kalici",
+"desc": "Savuruş 3+ düşmana değerse Tüfek'in sonraki mermisi %50 güçlü; Tüfek mermisi 3. düşmanı delerse sonraki savuruş %50 güçlü ve kesin rüzgâr dalgası çıkarır."
+},
+{
+"n": 114,
+"a": "tufek",
+"b": "gokkusagi",
+"name": "Prizmatik Mercek",
+"type": "aralikli",
+"desc": "Her 3 sn'de Tüfek mermisi isabette 5 ışına bölünür (her biri %40 SG)."
+},
+{
+"n": 115,
+"a": "tufek",
+"b": "mizrak",
+"name": "Uzun Hat",
+"type": "kalici",
+"desc": "Cirit atınca Tüfek de 2 mermi atar (%100); Tüfek mermileri 1 düşman deler."
+},
+{
+"n": 116,
+"a": "tufek",
+"b": "kalkan",
+"name": "Siper Atışı",
+"type": "kalici",
+"desc": "Yürümezken Tüfek %30 fazla vurur; Kalkan darbesinden sonra Tüfek'in sonraki mermisi %60 güçlü."
+},
+{
+"n": 117,
+"a": "tufek",
+"b": "yinyang",
+"name": "Sakin Nefes",
+"type": "kalici",
+"desc": "Tüfek doldururken Küre %80 hızlı ateş eder; doldurma başında %6 SG kalkan alırsın."
+},
+{
+"n": 118,
+"a": "tufek",
+"b": "pompali",
+"name": "Av Tüfeği",
+"type": "kalici",
+"desc": "Pompalı'nın vurduğu düşmanı Tüfek vurursa içindeki saçmalar arkaya saçılır: 6 düşmana %30 SG."
+},
+{
+"n": 119,
+"a": "tufek",
+"b": "makineli",
+"name": "Bastırma Ateşi",
+"type": "kalici",
+"desc": "Makineli düşmanları bastırır (%20 yavaşlatma); bastırılan düşmana Tüfek mermisi patlayarak vurur (50 birim, %40 SG)."
+},
+{
+"n": 120,
+"a": "arcane",
+"b": "yay",
+"name": "Büyülü Yay",
+"type": "kalici",
+"desc": "Yay yelpazesi her açılışta 2 Arcane mermisi de fırlatır (%60)."
+},
+{
+"n": 121,
+"a": "arcane",
+"b": "crossbow",
+"name": "Rün Cıvatası",
+"type": "etkilesim",
+"desc": "Arcane ve cıvata aynı düşmana değerse rün yerleşir: 1 sn sonra patlar (80 birim, %90 SG)."
+},
+{
+"n": 122,
+"a": "arcane",
+"b": "boomerang",
+"name": "Büyülü Dönüş",
+"type": "aralikli",
+"desc": "Çakram döndüğünde 3 Arcane mermisi farklı düşmanlara fırlar (%60; 2 sn'de bir)."
+},
+{
+"n": 123,
+"a": "arcane",
+"b": "fisek",
+"name": "Takımyıldızı",
+"type": "aralikli",
+"desc": "Her 2. dinamit atışında ikinci bir hedefe ek dinamit atılır (%80)."
+},
+{
+"n": 124,
+"a": "arcane",
+"b": "pence",
+"name": "Ruh Tırpanı",
+"type": "kalici",
+"desc": "Tırpan'ın öldürdüğü her düşmandan bir ruh mermisi en yakın düşmana uçar (%60)."
+},
+{
+"n": 125,
+"a": "arcane",
+"b": "topuz",
+"name": "Çekim Rünü",
+"type": "etkilesim",
+"desc": "Arcane ve Balyoz aynı düşmana değerse kara delik açılır: 150 birimdeki düşmanlar 60 birim çekilir, sonra çöküş patlar (70 birim, %70 SG)."
+},
+{
+"n": 126,
+"a": "arcane",
+"b": "uzunkilic",
+"name": "Uçan Kılıç",
+"type": "aralikli",
+"desc": "Her 2 sn'de savuruştan 3 hayalet kılıç en yakın düşmanlara uçar (her biri %60 SG)."
+},
+{
+"n": 127,
+"a": "arcane",
+"b": "gokkusagi",
+"name": "Spektrum",
+"type": "kalici",
+"desc": "Gökkuşağı ışını ilk düşmanda durmaz, arkasındaki 3 düşmanı da deler (%60)."
+},
+{
+"n": 128,
+"a": "arcane",
+"b": "mizrak",
+"name": "Hayalet Mızrak",
+"type": "kalici",
+"desc": "Mızrak hattının sonunda hayalet mızrak bir kez daha vurur (60 birim, %80)."
+},
+{
+"n": 129,
+"a": "arcane",
+"b": "kalkan",
+"name": "Büyü Kalkanı",
+"type": "aralikli",
+"desc": "Her 6 sn'de %20 SG kalkan alırsın ve etrafında büyü patlar (80 birim, %50 SG)."
+},
+{
+"n": 130,
+"a": "arcane",
+"b": "yinyang",
+"name": "Büyülü Sayfalar",
+"type": "kalici",
+"desc": "Küre'nin atışı 2 düşmana daha seker (%50)."
+},
+{
+"n": 131,
+"a": "arcane",
+"b": "pompali",
+"name": "Büyülü Saçma",
+"type": "kalici",
+"desc": "Saçmaların %30'u 1 düşmana daha büyülü seker (%60)."
+},
+{
+"n": 132,
+"a": "arcane",
+"b": "makineli",
+"name": "Büyü Mermisi",
+"type": "kalici",
+"desc": "Her 5 Makineli mermisinde bir 2 güdümlü Arcane mermisi fırlar (%50)."
+},
+{
+"n": 133,
+"a": "yay",
+"b": "crossbow",
+"name": "Okçu Birliği",
+"type": "kalici",
+"desc": "Balista oku düştüğü yere 8 ok daha yağar (her biri %30 SG)."
+},
+{
+"n": 134,
+"a": "yay",
+"b": "boomerang",
+"name": "Avcının Dönüşü",
+"type": "aralikli",
+"desc": "Çakram döndüğünde Yay çekmeden 3 ok fırlatır (%80; 1,5 sn'de bir)."
+},
+{
+"n": 135,
+"a": "yay",
+"b": "fisek",
+"name": "Işık Oku",
+"type": "kalici",
+"desc": "Okların %25'i patlar (50 birim, %50 SG)."
+},
+{
+"n": 136,
+"a": "yay",
+"b": "pence",
+"name": "Av Tuzağı",
+"type": "etkilesim",
+"desc": "Ok ve Tırpan aynı düşmana değerse düşman 1,2 sn yere çivilenir ve kanar."
+},
+{
+"n": 137,
+"a": "yay",
+"b": "topuz",
+"name": "Kemik Ok",
+"type": "etkilesim",
+"desc": "Ok ve Balyoz aynı düşmana değerse kemikleri çatlar: 3 sn oklardan ve Balyoz'dan %35 fazla hasar alır."
+},
+{
+"n": 138,
+"a": "yay",
+"b": "uzunkilic",
+"name": "Şövalye ve Okçu",
+"type": "kalici",
+"desc": "Savuruşun vurduğu her düşman sonraki oka %10 hasar ekler (en çok %60); her ok isabeti sonraki savuruşa %10 ekler (en çok %60)."
+},
+{
+"n": 139,
+"a": "yay",
+"b": "gokkusagi",
+"name": "Gökkuşağı Oku",
+"type": "kalici",
+"desc": "Oklar kamaşmış düşmana %40 fazla vurur; yelpaze oklarının vurduğu düşmanların kamaşma sayacı 1 sn ilerler."
+},
+{
+"n": 140,
+"a": "yay",
+"b": "mizrak",
+"name": "Cirit",
+"type": "kalici",
+"desc": "Oklar 2 düşman deler (%80); cirit atınca Yay 3 ok fırlatır (%60)."
+},
+{
+"n": 141,
+"a": "yay",
+"b": "kalkan",
+"name": "Kalkan Duvarı",
+"type": "kalici",
+"desc": "Kalkan darbesinden sonra Yay hemen 2 ok fırlatır (%60) ve 2 sn %60 hızlı çeker."
+},
+{
+"n": 142,
+"a": "yay",
+"b": "yinyang",
+"name": "Denge Oku",
+"type": "kalici",
+"desc": "Küre kalkan verince Yay 4 oku farklı düşmanlara fırlatır (%60)."
+},
+{
+"n": 143,
+"a": "yay",
+"b": "pompali",
+"name": "Saçma Ok",
+"type": "aralikli",
+"desc": "Her 3 sn'de Yay'ın oku saçma gibi 5'e bölünür (her biri %60)."
+},
+{
+"n": 144,
+"a": "yay",
+"b": "makineli",
+"name": "Ok Yağmuru",
+"type": "aralikli",
+"desc": "Her 3 sn'de bir Makineli mermisi isabet ettiği yere 8 ok yağdırır (her biri %30 SG)."
+},
+{
+"n": 145,
+"a": "crossbow",
+"b": "boomerang",
+"name": "Ağır Dönüş",
+"type": "kalici",
+"desc": "Çakram her sekişte balistayı bir atış yaklaştırır; balistanın vurduğu düşmana Çakram %30 fazla vurur ve onu patlatır (45 birim, %40 SG)."
+},
+{
+"n": 146,
+"a": "crossbow",
+"b": "fisek",
+"name": "Kundaklı Cıvata",
+"type": "kalici",
+"desc": "Cıvatalar isabette 4 kıvılcım saçar (her biri %30 SG, tutuşturur)."
+},
+{
+"n": 147,
+"a": "crossbow",
+"b": "pence",
+"name": "Yarık",
+"type": "kalici",
+"desc": "Balista oku düştüğü yerdeki herkesi yarar: ek %60 SG ve kanama. Balista kanayan düşmana %30 fazla vurur."
+},
+{
+"n": 148,
+"a": "crossbow",
+"b": "topuz",
+"name": "Çekiç ve Çivi",
+"type": "etkilesim",
+"desc": "Cıvata ve Balyoz aynı düşmana değerse çivi çakılır: düşman 1 sn yere çakılır (%80 SG), çevresi çatlar (60 birim, %30 SG)."
+},
+{
+"n": 149,
+"a": "crossbow",
+"b": "uzunkilic",
+"name": "Şövalye Arbaleti",
+"type": "kalici",
+"desc": "Balista oku düşünce şok dalgası yayılır (100 birim, %50 SG, 60 birim savurur); sonraki savuruş kesin rüzgâr dalgası çıkarır."
+},
+{
+"n": 150,
+"a": "crossbow",
+"b": "gokkusagi",
+"name": "Işık Çivisi",
+"type": "kalici",
+"desc": "Cıvata isabette 3 düşmana gökkuşağı ışığı saçar (%30 SG)."
+},
+{
+"n": 151,
+"a": "crossbow",
+"b": "mizrak",
+"name": "Zıpkın",
+"type": "etkilesim",
+"desc": "Cıvata ve Mızrak aynı düşmana değerse zıpkınlanır: 80 birim sürüklenir, çarptığı herkese %50 SG."
+},
+{
+"n": 152,
+"a": "crossbow",
+"b": "kalkan",
+"name": "Kale",
+"type": "kalici",
+"desc": "Balista oku düşünce en boş oyuncuya %10 SG kalkan; cıvatalar düşmanı 25 birim iter."
+},
+{
+"n": 153,
+"a": "crossbow",
+"b": "yinyang",
+"name": "Denge Cıvatası",
+"type": "kalici",
+"desc": "Küre kalkan verince Arbalet 2 cıvata atar (%70); her cıvata isabeti en boş oyuncuya %3 SG kalkan verir (saniyede en çok 2)."
+},
+{
+"n": 154,
+"a": "crossbow",
+"b": "pompali",
+"name": "Çifte Yük",
+"type": "kalici",
+"desc": "Yakına Pompalı ateşi balistayı bir atış yaklaştırır; balistanın vurduğu düşmana saçmalar %30 fazla vurur ve %25 ihtimalle patlar (40 birim, %30 SG)."
+},
+{
+"n": 155,
+"a": "crossbow",
+"b": "makineli",
+"name": "Ağır Destek",
+"type": "kalici",
+"desc": "Makineli doldurmaya başlayınca Arbalet 3 cıvata savurur (%60) ve doldurma boyunca %40 hızlı atar; balista düşünce Makineli 2 sn %30 hızlanır."
+},
+{
+"n": 156,
+"a": "boomerang",
+"b": "fisek",
+"name": "Dönen Fitil",
+"type": "aralikli",
+"desc": "Her 3 sn'de Çakram dönüş noktasında patlar: 90 birim, %90 SG, tutuşturur."
+},
+{
+"n": 157,
+"a": "boomerang",
+"b": "pence",
+"name": "Döner Bıçak",
+"type": "kalici",
+"desc": "Çakram sektiği düşmanı kanatır, döndüğünde Tırpan'ın sonraki savuruşu %40 geniş olur; Tırpan kanayan düşmanda %30 ihtimalle ek kesik açar (%30 SG)."
+},
+{
+"n": 158,
+"a": "boomerang",
+"b": "topuz",
+"name": "Sarsan Dönüş",
+"type": "kalici",
+"desc": "Çakram dönüş noktasında yeri sarsar: 80 birim, %40 SG, 0,5 sn sersemletme (2 sn'de bir); sismik dalga Çakram'ın sonraki atışını %50 güçlendirir."
+},
+{
+"n": 159,
+"a": "boomerang",
+"b": "uzunkilic",
+"name": "Kılıç Fırlatma",
+"type": "aralikli",
+"desc": "Her 3 sn'de bir savuruş vurduğu herkese hayalet kılıçla ikinci kez vurur (%80); Çakram dönünce sonraki savuruş kesin rüzgâr dalgası çıkarır."
+},
+{
+"n": 160,
+"a": "boomerang",
+"b": "gokkusagi",
+"name": "Işık Çemberi",
+"type": "aralikli",
+"desc": "Her 3 sn'de Çakram dönüş noktasından 5 düşmana gökkuşağı ışını saçar (%50)."
+},
+{
+"n": 161,
+"a": "boomerang",
+"b": "mizrak",
+"name": "Dönen Mızrak",
+"type": "kalici",
+"desc": "Çakram değdiği düşmanın arkasındaki 2 düşmanı da deler (%80); cirit atınca Çakram'ın sonraki atışı %50 güçlü."
+},
+{
+"n": 162,
+"a": "boomerang",
+"b": "kalkan",
+"name": "Kalkan Fırlatma",
+"type": "kalici",
+"desc": "Çakram düşmanları 45 birim iter; %20 ihtimalle 0,5 sn sersemletir."
+},
+{
+"n": 163,
+"a": "boomerang",
+"b": "yinyang",
+"name": "Dönen Denge",
+"type": "kalici",
+"desc": "Çakram her döndüğünde en boş oyuncuya %5 SG kalkan; Küre kalkan verince Çakram'ın sonraki atışı %60 güçlü."
+},
+{
+"n": 164,
+"a": "boomerang",
+"b": "pompali",
+"name": "Saçma Dönüş",
+"type": "aralikli",
+"desc": "Çakram döndüğünde Pompalı kendiliğinden ateş eder (%80; 2 sn'de bir)."
+},
+{
+"n": 165,
+"a": "boomerang",
+"b": "makineli",
+"name": "Hızlı Dönüş",
+"type": "kalici",
+"desc": "Çakram döndüğünde Makineli 6 mermilik seri atar (%50)."
+},
+{
+"n": 166,
+"a": "fisek",
+"b": "pence",
+"name": "Patlayan Kesik",
+"type": "kalici",
+"desc": "Tırpan savuruşlarının %35'i patlar (60 birim, %50 SG)."
+},
+{
+"n": 167,
+"a": "fisek",
+"b": "topuz",
+"name": "Sarsıntı Dalgası",
+"type": "etkilesim",
+"desc": "Dinamit ve Balyoz aynı düşmana değerse yer yarılır: 80 birimde %70 SG, 100 birimdeki düşmanlar 60 birim savrulur."
+},
+{
+"n": 168,
+"a": "fisek",
+"b": "uzunkilic",
+"name": "Ateşleme",
+"type": "kalici",
+"desc": "Rüzgâr dalgasının değdiği düşmanlar patlar (40 birim, %35 SG); dinamit patlayınca sonraki savuruş kesin rüzgâr dalgası çıkarır."
+},
+{
+"n": 169,
+"a": "fisek",
+"b": "gokkusagi",
+"name": "Renk Yağmuru",
+"type": "kalici",
+"desc": "Dinamit patlamasındakiler 1 sn kamaşır; dinamit kamaşmış düşmana %30 fazla vurur."
+},
+{
+"n": 170,
+"a": "fisek",
+"b": "mizrak",
+"name": "Roket Mızrak",
+"type": "aralikli",
+"desc": "Her 2 sn'de Mızrak hattının sonunda roket patlar (80 birim, %80 SG)."
+},
+{
+"n": 171,
+"a": "fisek",
+"b": "kalkan",
+"name": "Geri Tepme",
+"type": "aralikli",
+"desc": "Her 3 sn'de Kalkan darbesi önünde patlama yaratır: 80 birim, %70 SG, 60 birim savurur."
+},
+{
+"n": 172,
+"a": "fisek",
+"b": "yinyang",
+"name": "Kutlama",
+"type": "kalici",
+"desc": "Dinamit patlamasında vurulan her düşman %2 SG kalkan verir (en çok %12); Küre kalkan verince sonraki dinamit %50 güçlü."
+},
+{
+"n": 173,
+"a": "fisek",
+"b": "pompali",
+"name": "Patlayan Saçma",
+"type": "kalici",
+"desc": "Saçmaların %15'i patlar (40 birim, %30 SG)."
+},
+{
+"n": 174,
+"a": "fisek",
+"b": "makineli",
+"name": "Cephane Sandığı",
+"type": "kalici",
+"desc": "Makineli doldurmaya başlayınca bir dinamit fırlatılır (%100); her dinamit atışı Makineli'ye 5 mermi doldurur."
+},
+{
+"n": 175,
+"a": "pence",
+"b": "topuz",
+"name": "Vahşi Kombo",
+"type": "kalici",
+"desc": "Sismik dalga sarstıklarını kanatır, kanayan varsa 3 düşmanda kesik açar (%40 SG); kanayan düşmana vuran Balyoz'un sismik dalga ihtimali %30 artar."
+},
+{
+"n": 176,
+"a": "pence",
+"b": "uzunkilic",
+"name": "Çapraz Kesik",
+"type": "etkilesim",
+"desc": "Tırpan ve Uzunkılıç aynı düşmana değerse çapraz kesik: o ve yakınındaki 5 düşman %60 SG alır ve kanar."
+},
+{
+"n": 177,
+"a": "pence",
+"b": "gokkusagi",
+"name": "Hilal",
+"type": "aralikli",
+"desc": "Her 2 sn'de Tırpan savuruşu 160 birim ileri ışık hilali fırlatır (%60 SG)."
+},
+{
+"n": 178,
+"a": "pence",
+"b": "mizrak",
+"name": "Uzun Sap",
+"type": "kalici",
+"desc": "Mızrak hattının sonunda tırpan döner: 70 birimdeki 4 düşmana %50 SG (1 sn'de bir)."
+},
+{
+"n": 179,
+"a": "pence",
+"b": "kalkan",
+"name": "Diken Kalkan",
+"type": "kalici",
+"desc": "Sana değen düşman ve yakınındaki 3 düşman dikenlere takılır: %40 SG ve kanama (0,5 sn'de bir); Kalkan darbesi vurduklarını kanatır."
+},
+{
+"n": 180,
+"a": "pence",
+"b": "yinyang",
+"name": "Ruh Hasadı",
+"type": "kalici",
+"desc": "Tırpan'ın öldürdüğü her düşman %1 can verir ve en yakın düşmana bir Küre atışı fırlatır (%60; saniyede en çok 3)."
+},
+{
+"n": 181,
+"a": "pence",
+"b": "pompali",
+"name": "Yakın Mesafe",
+"type": "kalici",
+"desc": "Pompalı 100 birim içinde %35 fazla vurur, saçmalar %30 ihtimalle kanatır; Tırpan 3+ düşmana değerse Pompalı kendiliğinden ateş eder (%80)."
+},
+{
+"n": 182,
+"a": "pence",
+"b": "makineli",
+"name": "Kesik ve Kurşun",
+"type": "etkilesim",
+"desc": "Tırpan ve Makineli aynı düşmana değerse düşman kanar ve 3 sn ikisinden %30 fazla hasar alır."
+},
+{
+"n": 183,
+"a": "topuz",
+"b": "uzunkilic",
+"name": "Ezici Savuruş",
+"type": "kalici",
+"desc": "Uzunkılıç düşmanları 25 birim iter; sismik dalgadan sonra savuruş kesin rüzgâr dalgası çıkarır, dalga da Balyoz'un sonraki vuruşunu %40 güçlendirir."
+},
+{
+"n": 184,
+"a": "topuz",
+"b": "gokkusagi",
+"name": "Kırık Işık",
+"type": "kalici",
+"desc": "Kamaşmış düşmana vuran Balyoz her zaman sismik dalga çıkarır, dalga ona %50 fazla vurur; dalgaların %35'i sarstıklarını 0,6 sn kamaştırır."
+},
+{
+"n": 185,
+"a": "topuz",
+"b": "mizrak",
+"name": "Kazık",
+"type": "etkilesim",
+"desc": "Balyoz ve Mızrak aynı düşmana değerse kazığa oturur: 1 sn çakılır (%60 SG), kazık arkasındaki 4 düşmanı deler (%40 SG)."
+},
+{
+"n": 186,
+"a": "topuz",
+"b": "kalkan",
+"name": "Örs",
+"type": "etkilesim",
+"desc": "Kalkan'ın çarptığı düşmana Balyoz inerse yer çöker (70 birim, %40 SG, 0,6 sn sersemletme); birinin vurduğu düşmana diğeri %25 fazla vurur."
+},
+{
+"n": 187,
+"a": "topuz",
+"b": "yinyang",
+"name": "Kutsal Çekiç",
+"type": "aralikli",
+"desc": "Her 6 sn'de %3 can kazanırsın ve etrafına kutsal çekiç iner: 90 birim, %50 SG, 0,4 sn sersemletme."
+},
+{
+"n": 188,
+"a": "topuz",
+"b": "pompali",
+"name": "Kırıcı Saçma",
+"type": "kalici",
+"desc": "Saçmalar düşmanı 15 birim iter; sismik dalga 1 düşmana daha yayılır ve sonraki Pompalı atışı %40 güçlü olur."
+},
+{
+"n": 189,
+"a": "topuz",
+"b": "makineli",
+"name": "Sarsılmış Hedefler",
+"type": "etkilesim",
+"desc": "Balyozla vurduğun düşmana Makineli %25 fazla vurur, her 6. mermi patlar (45 birim, %35 SG); Makineli'nin vurduğuna sismik dalga %25 fazla vurur."
+},
+{
+"n": 190,
+"a": "uzunkilic",
+"b": "gokkusagi",
+"name": "Işık Kılıcı",
+"type": "kalici",
+"desc": "Rüzgâr dalgası daha uzun ve geniş, değdiği düşmanın kamaşma sayacını 1 sn ilerletir; Uzunkılıç kamaşmış düşmana %40 fazla vurur."
+},
+{
+"n": 191,
+"a": "uzunkilic",
+"b": "mizrak",
+"name": "Şövalye Hücumu",
+"type": "kalici",
+"desc": "Cirit atınca sonraki savuruş kesin rüzgâr dalgası çıkarır; dalganın değdiği düşmana cirit %40 fazla vurur ve ek kesik açar (%50 SG)."
+},
+{
+"n": 192,
+"a": "uzunkilic",
+"b": "kalkan",
+"name": "Klasik İkili",
+"type": "kalici",
+"desc": "Kalkan darbesinden sonra savuruş kesin rüzgâr dalgası çıkarır; dalga 30 birim fazla iter ve her dalga %4 SG kalkan verir."
+},
+{
+"n": 193,
+"a": "uzunkilic",
+"b": "yinyang",
+"name": "Paladin",
+"type": "kalici",
+"desc": "Savuruşun vurduğu her düşman %1 SG kalkan verir (en çok %8); Küre kalkan verince 2 hayalet kılıç düşmanlara uçar (%60 SG)."
+},
+{
+"n": 194,
+"a": "uzunkilic",
+"b": "pompali",
+"name": "Süvari",
+"type": "kalici",
+"desc": "Rüzgâr dalgası çıkınca Pompalı da ateş eder (%100); Pompalı 2 saçma fazla atar."
+},
+{
+"n": 195,
+"a": "uzunkilic",
+"b": "makineli",
+"name": "Koruma Ateşi",
+"type": "kalici",
+"desc": "Makineli ateş ederken Uzunkılıç %25 hızlı savurur; rüzgâr dalgası Makineli şarjörünü doldurur (2 sn'de bir)."
+},
+{
+"n": 196,
+"a": "gokkusagi",
+"b": "mizrak",
+"name": "Işık Mızrağı",
+"type": "aralikli",
+"desc": "Her 4 sn'de Mızrak hattı ışık mızrağına döner: hattaki herkes %40 SG alır ve 1,2 sn kamaşır."
+},
+{
+"n": 197,
+"a": "gokkusagi",
+"b": "kalkan",
+"name": "Ayna Kalkan",
+"type": "kalici",
+"desc": "Uzaktan gelen hasarın %30'u saldırana yansır; Kalkan darbesi vurduklarını 1 sn kamaştırır; Gökkuşağı daha çabuk kamaştırır."
+},
+{
+"n": 198,
+"a": "gokkusagi",
+"b": "yinyang",
+"name": "Aydınlanma",
+"type": "kalici",
+"desc": "Küre'nin kalkanı ikinci bir oyuncuya da %50 etkiyle gider (tek başınaysan +%25); kalkan verirken etrafındaki düşmanlar 1 sn kamaşır."
+},
+{
+"n": 199,
+"a": "gokkusagi",
+"b": "pompali",
+"name": "Renk Saçması",
+"type": "kalici",
+"desc": "Kamaşmış düşmana Pompalı dar koniyle ve %30 fazla vurur, saçmaların %20'si ışık sektirir (%40); yakına ateş kamaşma sayacını 1 sn ilerletir."
+},
+{
+"n": 200,
+"a": "gokkusagi",
+"b": "makineli",
+"name": "Lazer Gösterisi",
+"type": "kalici",
+"desc": "Makineli mermileri ışığa döner ve 2 düşman deler (%70); kamaşmış düşmana %30 fazla vurur."
+},
+{
+"n": 201,
+"a": "mizrak",
+"b": "kalkan",
+"name": "Falanks",
+"type": "kalici",
+"desc": "Kalkan darbesi ciriti bir atış yaklaştırır; ciritin vurduğu düşmana Kalkan %30 fazla vurur ve onu 0,8 sn sersemletir."
+},
+{
+"n": 202,
+"a": "mizrak",
+"b": "yinyang",
+"name": "Kutsal Mızrak",
+"type": "kalici",
+"desc": "Mızrak hattında vurulan her düşman %1,5 SG kalkan verir (en çok %8); Küre kalkan verince sonraki mızrak darbesi %60 güçlü."
+},
+{
+"n": 203,
+"a": "mizrak",
+"b": "pompali",
+"name": "Süngülü Pompalı",
+"type": "kalici",
+"desc": "Mızrak darbesinden sonra Pompalı'nın sonraki atışı %60 güçlü; yakına Pompalı ateşi sonraki mızrak darbesini %40 güçlendirir; saçma konisi daralır."
+},
+{
+"n": 204,
+"a": "mizrak",
+"b": "makineli",
+"name": "Hat Taraması",
+"type": "kalici",
+"desc": "Cirit atınca Makineli 2 sn %50 hızlanır; Makineli doldurmaya başlayınca cirit bir atış yaklaşır."
+},
+{
+"n": 205,
+"a": "kalkan",
+"b": "yinyang",
+"name": "Koruyucu",
+"type": "aralikli",
+"desc": "Her 12 sn'de 1,5 sn hasar almazsın ve etrafındaki düşmanlar 70 birim savrulur (%40 SG)."
+},
+{
+"n": 206,
+"a": "kalkan",
+"b": "pompali",
+"name": "Kalkan ve Namlu",
+"type": "etkilesim",
+"desc": "Kalkan'ın çarptığı düşmana saçmalar %25 fazla vurur ve onu 40 birim uçurur; Pompalı'nın vurduğuna Kalkan %25 fazla vurur."
+},
+{
+"n": 207,
+"a": "kalkan",
+"b": "makineli",
+"name": "Mobil Siper",
+"type": "kalici",
+"desc": "Makineli şarjörü 6 mermi büyür; doldurma başında düşmanlar 50 birim savrulur (%20 SG), doldururken %40 az hasar alırsın."
+},
+{
+"n": 208,
+"a": "yinyang",
+"b": "pompali",
+"name": "Denge Saçması",
+"type": "kalici",
+"desc": "Saçma hasarının %5'i en boş oyuncuya kalkan olur (saniyede bir toplanır); Küre kalkan verince Pompalı kendiliğinden ateş eder (%80)."
+},
+{
+"n": 209,
+"a": "yinyang",
+"b": "makineli",
+"name": "Sakin Tetik",
+"type": "kalici",
+"desc": "Makineli doldururken Küre %80 hızlı ateş eder; Küre kalkan verince Makineli'ye 10 mermi dolar."
+},
+{
+"n": 210,
+"a": "pompali",
+"b": "makineli",
+"name": "Cephanelik",
+"type": "kalici",
+"desc": "Biri doldururken diğeri %40 hızlı ateş eder; Pompalı doldurmaya başlayınca Makineli 6 mermilik seri atar, Makineli doldurmaya başlayınca Pompalı bir atış yapar."
+}
+],
+"shields": {
+"shield_standart": {
+"name": "Mana",
+"desc": "",
+"power": 150.0,
+"absorption": 0.65,
+"regen": 10.0,
+"delay": 8.0,
+"upgrades": []
+},
+"shield_savas": {
+"name": "Savaş Mana Kalkanı",
+"desc": "Savaştayken bile yenilenir, hasar alınca beklemez (son 3 sn içinde hasar aldıysan yarı hızda).",
+"power": 170.0,
+"absorption": 0.6,
+"regen": 5.0,
+"delay": 0.0,
+"upgrades": [
+{
+"limit": 0,
+"power": 60.0,
+"regen": 2.0
+},
+{
+"limit": 8,
+"power": 60.0,
+"absorption": 0.03
+}
+]
+},
+"shield_enerji": {
+"name": "Enerji Mana Kalkanı",
+"desc": "Hasar alınca kısa bir süre bekler, sonra çok hızlı dolar.",
+"power": 110.0,
+"absorption": 0.55,
+"regen": 9.0,
+"delay": 6.0,
+"upgrades": [
+{
+"limit": 0,
+"power": 50.0,
+"regen": 4.0
+},
+{
+"limit": 5,
+"power": 50.0,
+"absorption": 0.03
+},
+{
+"limit": 8,
+"power": 50.0,
+"delay": -0.5
+}
+]
+},
+"shield_kale": {
+"name": "Kale Mana Kalkanı",
+"desc": "En çok mana kalkanı ve en yüksek soğurma, ama yavaş dolar.",
+"power": 200.0,
+"absorption": 0.75,
+"regen": 7.0,
+"delay": 8.0,
+"upgrades": [
+{
+"limit": 0,
+"power": 100.0,
+"regen": 3.5
+},
+{
+"limit": 5,
+"power": 100.0,
+"absorption": 0.04
+},
+{
+"limit": 8,
+"power": 100.0,
+"delay": -0.5
+}
+]
+}
+}
+}

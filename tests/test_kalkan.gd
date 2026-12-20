@@ -4,6 +4,7 @@ extends Node
 ## baktığı yöne dönük görünüş (8 yön), geniş darbe önündeki herkese tam hasar + 45 px itme, özellik "Siper" hasar/itme/yavaşlatma güçlendirir (kalkan doldurmaz).
 ## Ortak plan scripts/kalkan_bash_math.gd (weapon.gd + remote_player.gd aynı dosyayı kullanır), özellik scripts/weapon_traits/siper.gd.
 
+const Legacy := preload("res://tests/legacy_trait_ups.gd")
 const K := preload("res://scripts/kalkan_bash_math.gd")
 const EnemyScene: PackedScene = preload("res://scenes/creatures/enemy_agac1.tscn")
 const PlayerScene: PackedScene = preload("res://scenes/player.tscn")
@@ -40,7 +41,7 @@ func test_only_the_shield_is_a_shield() -> void:
 		if pair[1]:
 			assert(w.get("melee") == true, "kalkan configure_melee görmeden yakın dövüş (kukla kopyası için)")
 			assert(is_equal_approx(float(w.get("attack_range")), 110.0), "menzil 110: %s" % w.get("attack_range"))
-			assert(is_equal_approx(float(w.get("card_damage_bonus_ratio")), 1.5), "%150 saldırı gücü (2026-10-20: %80 -> %100 kullanıcı onayı, denge turu %100 -> %125 BALANCE_REV 94, 2026-11-14 %125 -> %150 BALANCE_REV 162)")
+			assert(is_equal_approx(float(w.get("card_damage_bonus_ratio")), 1.5), "%150 güç (2026-10-20: %80 -> %100 kullanıcı onayı, denge turu %100 -> %125 BALANCE_REV 94, 2026-11-14 %125 -> %150 BALANCE_REV 162)")
 			assert(is_equal_approx(float(w.call("damage_stat_mult")), 1.0), "yakın dövüş ek çarpanı yok: gerçek oran %125")
 			assert(float(w.get("sprite_forward_angle_deg")) == 0.0, "önden dik sanat")
 			assert((w.get("icon_sprite") as Sprite2D).texture.resource_path.ends_with("kalkan_L1.png"), "1. seviye sanatı")
@@ -270,7 +271,7 @@ func test_siper_trait() -> void:
 	assert(is_equal_approx(float(beh.call("bash_damage_mult", false)), 1.0), "özellik alınmadan çarpan yok")
 	assert(is_equal_approx(float(beh.call("bash_push_mult")), 1.0))
 	## tam dolu çözüm
-	var full: Dictionary = EnchantDefs.resolve({"id": "siper", "ups": [0, 1, 2, 3], "final": true}, "kalkan")
+	var full: Dictionary = Legacy.resolve({"id": "siper", "ups": [0, 1, 2, 3], "final": true}, "kalkan")
 	assert(is_equal_approx(float(full["siper_guard"]), 0.2) and is_equal_approx(float(full["siper_push"]), 0.5))
 	assert(is_equal_approx(float(full["siper_heavy"]), 0.3))
 	assert(is_equal_approx(float(full["siper_slow"]), 0.25) and int(full["siper_wall"]) == 5)

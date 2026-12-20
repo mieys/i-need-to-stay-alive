@@ -84,7 +84,7 @@ func test_q_click_swaps_set_rows() -> void:
 	assert(_labels(rows[1]).has("4sn bekleme") and _labels(rows[2]).has("35sn bekleme"), "Set 1 bekleme süreleri: %s %s" % [_labels(rows[1]), _labels(rows[2])])
 	assert(_labels(rows[0]).has("Set 1/2 - Tıkla"), "Q satırında set etiketi: %s" % [_labels(rows[0])])
 	assert(rows[0].mouse_default_cursor_shape == Control.CURSOR_POINTING_HAND, "Q satırı tıklanır görünmeli (el imleci)")
-	assert(rows[1].mouse_default_cursor_shape != Control.CURSOR_POINTING_HAND, "E satırı tıklanmaz")
+	assert(rows[1].mouse_default_cursor_shape == Control.CURSOR_POINTING_HAND, "E satırı da tıklanır: önizlemede o yeteneği oynatır (madde 1305)")
 	var ico1: Texture2D = _icon_tex(rows[1])
 	## Q'ya tıkla -> Set 2
 	_click(rows[0])
@@ -110,8 +110,11 @@ func test_q_click_swaps_set_rows() -> void:
 	await get_tree().process_frame
 	desk.call("show_character", 1, false)
 	await get_tree().process_frame
-	for row: Node in skills.get_children():
-		assert(row.mouse_default_cursor_shape != Control.CURSOR_POINTING_HAND, "setsiz karakterde tıklanır satır yok")
+	var talon_rows: Array = skills.get_children()
+	for i in range(talon_rows.size()):
+		var clickable: bool = (talon_rows[i] as Control).mouse_default_cursor_shape == Control.CURSOR_POINTING_HAND
+		assert(clickable == (i < 3), "setsiz karakterde Q/E/R satırı önizleme için tıklanır, pasif tıklanmaz (satır %d)" % i)
+		assert(not _labels(talon_rows[i]).has("Set 1/2 - Tıkla"), "setsiz karakterde set etiketi yok")
 	desk.call("show_character", LYRA, false)
 	await get_tree().process_frame
 	await get_tree().process_frame

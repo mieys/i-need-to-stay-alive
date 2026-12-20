@@ -16,14 +16,14 @@ var _active: bool = false
 var _tree: SceneTree = null
 
 
-static func set_dome(tree: SceneTree, key: int, center: Vector2, radius: float, elliptic: bool) -> void:
+static func set_dome(tree: SceneTree, key: int, center: Vector2, radius: float, elliptic: bool, shape: Callable = Callable()) -> void:
 	if tree == null:
 		return
 	if _instance == null or not is_instance_valid(_instance):
 		_instance = (load("res://scripts/dome_sound_router.gd") as GDScript).new()
 		_instance.name = "DomeSoundRouter"
 		tree.root.add_child.call_deferred(_instance)
-	_instance._domes[key] = [center, radius, elliptic]
+	_instance._domes[key] = [center, radius, elliptic, shape]
 	if not _instance._active:
 		_instance._activate(tree)
 
@@ -44,7 +44,14 @@ static func is_outside(pos: Vector2) -> bool:
 
 func _outside(pos: Vector2) -> bool:
 	for d: Array in _domes.values():
-		var inside: bool = PaladinDome.contains(d[0], d[1], pos) if d[2] else pos.distance_to(d[0]) <= float(d[1])
+		var shape: Callable = d[3]
+		var inside: bool
+		if shape.is_valid():
+			inside = shape.call(pos)
+		elif d[2]:
+			inside = PaladinDome.contains(d[0], d[1], pos)
+		else:
+			inside = pos.distance_to(d[0]) <= float(d[1])
 		if inside:
 			return false
 	return true
@@ -106,7 +113,7 @@ func _route_later(p: Variant) -> void:
 
 
 func _route(p: AudioStreamPlayer2D) -> void:
-	if not p.is_inside_tree():
+	if not p.is_inside_tree() or p.has_meta(&"dome_unmuffled"):
 		return
 	var b: StringName = p.bus
 	if b != &"Master" and b != AudioBuses.MUFFLE_BUS:

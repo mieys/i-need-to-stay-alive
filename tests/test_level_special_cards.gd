@@ -255,7 +255,7 @@ func test_trade_gain_stays_between_a_little_and_twice_the_plain_card() -> void:
 		"speed": func(t: int) -> float: return 0.04 * (1.0 + (t - 1) * 0.3),
 		"fire_rate": func(t: int) -> float: return 0.06 * (1.0 + (t - 1) * 0.3),
 		"lifesteal": func(t: int) -> float: return TierSystem.lifesteal_percent_for_tier(t),
-		"shield": func(t: int) -> float: return 0.05 * (1.0 + (t - 1) * 0.3), ## düz kartın metni +%5 (uygulanan ~%6,5)
+		"shield": func(t: int) -> float: return 0.045 * (1.0 + (t - 1) * 0.3),
 		"crit_chance": func(t: int) -> float: return 0.035 * (1.0 + (t - 1) * 0.3), ## düz kartın metni +%2,5 (uygulanan %3,5)
 		"crit_damage": func(t: int) -> float: return 0.06 * (1.0 + (t - 1) * 0.3),
 		"dodge": func(t: int) -> float: return 0.035 * (1.0 + (t - 1) * 0.3),
@@ -314,8 +314,8 @@ func test_plain_card_applies_only_its_gain() -> void:
 	assert(player.fire_rate_mult < f0, "saldırı hızı kazancı (aralık kısalır): %s" % player.fire_rate_mult)
 	var f1: float = player.fire_rate_mult
 	player.apply_upgrade("damage", 1) ## +6 SG, bedel yok
-	assert(is_equal_approx(player.fire_rate_mult, f1), "Saldırı Gücü kartı saldırı hızından düşmemeli: %s" % player.fire_rate_mult)
-	assert(is_equal_approx(player.max_health, hp1), "Saldırı Gücü kartı can ödememeli")
+	assert(is_equal_approx(player.fire_rate_mult, f1), "Güç kartı saldırı hızından düşmemeli: %s" % player.fire_rate_mult)
+	assert(is_equal_approx(player.max_health, hp1), "Güç kartı can ödememeli")
 	player.queue_free()
 
 

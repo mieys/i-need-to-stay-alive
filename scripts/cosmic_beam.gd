@@ -17,7 +17,9 @@ const COL_MID := Color(0.86, 0.62, 1.0)
 const COL_CORE := Color(1.0, 0.95, 1.0)
 const TEXEL := 1.2
 const ORB_EXTENT := 26.0
-const HAND_CELL: Array[Vector2] = [Vector2(46.0, 44.5), Vector2(35.6, 19.0), Vector2(21.5, 39.3), Vector2(57.5, 39.3)]
+const BROW_CELL: Array[Vector2] = [Vector2(39.5, 31.0), Vector2(39.5, 30.0), Vector2(33.0, 32.0), Vector2(46.0, 32.0)]
+const FLY_BOB: Array[int] = [0, 1, 2, -2]
+const CAST_BOB: Array[int] = [0, 1, 2, 2, -3, -2]
 
 var data: Dictionary = {}
 var authoritative: bool = false
@@ -104,39 +106,43 @@ func _follow_boss() -> bool:
 		if _boss_id > 0:
 			_boss = NetworkManager.find_enemy_by_net_id(_boss_id)
 	if _boss != null and is_instance_valid(_boss):
-		if _boss.get("is_dead") == true:
+		if _boss.get("is_dead") == true or (_boss.is_in_group(&"forest_boss") and not _boss.is_in_group("boss")):
 			return false
-		var dir: Vector2 = Vector2.from_angle(current_angle())
-		_face_boss(dir)
+		_lock_face()
 		_anchor = _boss.global_position
-		global_position = _anchor + _hand_offset(dir)
+		global_position = _anchor + _brow_offset()
 		return true
 	return _boss_id <= 0 and source == null
 
 
-static func facing_row(dir: Vector2) -> int:
-	if absf(dir.x) > absf(dir.y):
-		return 3 if dir.x > 0.0 else 2
-	return 0 if dir.y > 0.0 else 1
-
-
-func _hand_offset(dir: Vector2) -> Vector2:
-	var sp: Sprite2D = _boss.get("frame_sprite") as Sprite2D
-	if sp == null or not is_instance_valid(sp) or sp.texture == null:
-		return Vector2(0.0, _oy)
-	return sp.get_global_transform() * (sp.get_rect().position + HAND_CELL[facing_row(dir)]) - _boss.global_position
-
-
-func _face_boss(dir: Vector2) -> void:
+func _boss_row() -> int:
 	var world: Object = _boss.get("_ew_world") as Object
 	var slot: int = int(_boss.get("_ew_slot")) if _boss.get("_ew_slot") != null else -1
 	if world != null and slot >= 0:
-		if not _face_locked and world.has_method("set_face_lock"):
-			world.call("set_face_lock", slot, true)
-			_face_locked = true
-		world.call("set_face", slot, dir)
-	elif _boss.has_method("_update_facing"):
-		_boss.call("_update_facing", dir)
+		return int(world.call("get_facing_row", slot))
+	return int(_boss.get("_sprite_row")) if _boss.get("_sprite_row") != null else 0
+
+
+func _brow_offset() -> Vector2:
+	var sp: Sprite2D = _boss.get("frame_sprite") as Sprite2D
+	if sp == null or not is_instance_valid(sp) or sp.texture == null:
+		return Vector2(0.0, _oy)
+	var row: int = clampi(_boss_row(), 0, BROW_CELL.size() - 1)
+	var col: int = sp.frame % maxi(sp.hframes, 1)
+	var specials: Variant = _boss.get("special_textures")
+	var bob_table: Array[int] = CAST_BOB if specials is Dictionary and (specials as Dictionary).get("cast") == sp.texture else FLY_BOB
+	var bob: float = float(bob_table[col]) if col < bob_table.size() else 0.0
+	return sp.get_global_transform() * (sp.get_rect().position + BROW_CELL[row] + Vector2(0.0, bob)) - _boss.global_position
+
+
+func _lock_face() -> void:
+	if _face_locked:
+		return
+	var world: Object = _boss.get("_ew_world") as Object
+	var slot: int = int(_boss.get("_ew_slot")) if _boss.get("_ew_slot") != null else -1
+	if world != null and slot >= 0 and world.has_method("set_face_lock"):
+		world.call("set_face_lock", slot, true)
+		_face_locked = true
 
 
 func _exit_tree() -> void:

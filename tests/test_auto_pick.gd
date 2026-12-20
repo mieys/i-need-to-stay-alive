@@ -20,8 +20,8 @@ func _fake_player(hp: float, max_hp: float, capped: Array) -> Node:
 
 func test_higher_tier_and_better_stat_wins() -> void:
 	var p: Node = _fake_player(100.0, 100.0, [])
-	assert(AutoPick.best_upgrade_index(["speed", "damage", "luck"], [1, 1, 1], [true, true, true], p) == 1, "aynı kademede saldırı gücü")
-	assert(AutoPick.best_upgrade_index(["speed", "damage", "luck"], [3, 1, 1], [true, true, true], p) == 0, "Epik Hız > Sıradan Saldırı Gücü")
+	assert(AutoPick.best_upgrade_index(["speed", "damage", "luck"], [1, 1, 1], [true, true, true], p) == 1, "aynı kademede güç")
+	assert(AutoPick.best_upgrade_index(["speed", "damage", "luck"], [3, 1, 1], [true, true, true], p) == 0, "Epik Hız > Sıradan Güç")
 	assert(AutoPick.best_upgrade_index(["speed", "damage", "luck"], [1, 1, 1], [true, false, true], p) == 0, "basılamayan kart atlanır")
 	assert(AutoPick.best_upgrade_index([], [], [], p) == -1, "kart yoksa -1")
 	p.free()

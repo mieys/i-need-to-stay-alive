@@ -57,6 +57,20 @@ const SEARCH_SPEED := 1.0
 const RETURN_SPEED := 0.9
 const CLEAR_RADIUS := 800.0
 const SPAWN_PER_TICK := 3
+const NEUTRAL_COUNT := 3
+const NEUTRAL_HOME_RADIUS := 30.0
+const NEUTRAL_AREA := 150.0
+const NEUTRAL_LEASH := 420.0
+const NEUTRAL_MEMORY := 3.0
+const NEUTRAL_SEARCH := 0.6
+const NEUTRAL_ALERT := 220.0
+const NEUTRAL_REFILL := 120.0
+const NEUTRAL_CLEAR_RADIUS := 280.0
+const NEUTRAL_PATROL := 26.0
+const NEUTRAL_IDLE_SPEED := 0.25
+const NEUTRAL_HIT_PULL := 700.0
+const NEUTRAL_GOLD_BASE := 10
+const NEUTRAL_GOLD_PER_TIER := 4
 
 enum S { IDLE, CHASE, SEARCH, RETURN }
 
@@ -72,7 +86,7 @@ func _ready() -> void:
 
 
 func _physics_process(delta: float) -> void:
-	if NetworkManager.is_multiplayer_active and not NetworkManager.is_host:
+	if NetworkManager.net_active(self) and not NetworkManager.is_host:
 		return
 	_acc += delta
 	if _acc < TICK:
@@ -107,13 +121,50 @@ func tick(dt: float) -> void:
 func _init_camps() -> bool:
 	var layer: TileMapLayer = GameManager.get_forest_layer()
 	var spawner: Node = _spawner()
-	if layer == null or spawner == null:
+	var edge: bool = MapProfilesScript.feature("kenar_bekcileri")
+	if spawner == null or (layer == null and edge):
 		return false
-	for def: Dictionary in (CAMPS if MapProfilesScript.feature("kenar_bekcileri") else []):
+	for def: Dictionary in (CAMPS if edge else []):
 		var center: Vector2 = layer.to_global(layer.map_to_local(def["cell"]))
 		_camps.append({"def": def, "center": center, "guards": [], "empty_since": -1.0, "queue": int(def["count"])})
+	var spots: Array = MapProfilesScript.current().get("orman_kamplari", [])
+	for i in spots.size():
+		var ndef: Dictionary = neutral_camp_def(i, spots[i])
+		_camps.append({"def": ndef, "center": spots[i], "guards": [], "empty_since": -1.0, "queue": int(ndef["count"])})
 	_inited = true
 	return true
+
+
+static func neutral_camp_def(i: int, pos: Vector2) -> Dictionary:
+	return {"name": "ORMAN-%d" % (i + 1), "pos": pos, "count": NEUTRAL_COUNT, "radius": NEUTRAL_HOME_RADIUS, "refill": NEUTRAL_REFILL,
+			"neutral": true, "area": NEUTRAL_AREA, "leash": NEUTRAL_LEASH, "memory": NEUTRAL_MEMORY, "search": NEUTRAL_SEARCH,
+			"alert": NEUTRAL_ALERT, "clear_radius": NEUTRAL_CLEAR_RADIUS, "ahead": [0.5, 0.2]}
+
+
+static func neutral_gold(tier: int) -> int:
+	return NEUTRAL_GOLD_BASE + NEUTRAL_GOLD_PER_TIER * maxi(tier, 1)
+
+
+func _in_area(center: Vector2, players: Array, area: float) -> Node2D:
+	var best: Node2D = null
+	var best_d: float = area
+	for p: Node2D in players:
+		var d: float = p.global_position.distance_to(center)
+		if d <= best_d:
+			best_d = d
+			best = p
+	return best
+
+
+func _nearest_player(pos: Vector2, players: Array, max_d: float) -> Node2D:
+	var best: Node2D = null
+	var best_d: float = max_d
+	for p: Node2D in players:
+		var d: float = p.global_position.distance_to(pos)
+		if d < best_d:
+			best_d = d
+			best = p
+	return best
 
 
 func _spawner() -> Node:
@@ -131,7 +182,7 @@ func _players() -> Array:
 	var lp: Node = tree.get_first_node_in_group("player")
 	if lp != null:
 		cands.append(lp)
-	if NetworkManager.is_multiplayer_active:
+	if NetworkManager.net_active(self):
 		cands.append_array(tree.get_nodes_in_group("remote_players"))
 	for p: Node in cands:
 		if not is_instance_valid(p) or not (p is Node2D):
@@ -181,7 +232,7 @@ func _refill(players: Array) -> void:
 			elif _clock - float(camp["empty_since"]) >= float(def["refill"]):
 				var near: bool = false
 				for p: Node2D in players:
-					if p.global_position.distance_to(camp["center"]) < CLEAR_RADIUS:
+					if p.global_position.distance_to(camp["center"]) < float(def.get("clear_radius", CLEAR_RADIUS)):
 						near = true
 						break
 				if not near:
@@ -197,6 +248,9 @@ func _refill(players: Array) -> void:
 				continue
 			var e: Node = spawner.spawn_guard(pos, _roll_ahead(def))
 			if e != null:
+				if bool(def.get("neutral", false)):
+					e.add_to_group("neutral_camp")
+					e.set_meta("camp_gold", neutral_gold(int(spawner.call("_current_tier")) if spawner.has_method("_current_tier") else 1))
 				camp["guards"].append(e)
 				register_guard(e, camp)
 
@@ -250,7 +304,15 @@ func _think(e: Node2D, g: Dictionary, dt: float, world: Object, players: Array) 
 	var pos: Vector2 = e.global_position
 	var cdef: Dictionary = (g["camp"] as Dictionary)["def"]
 	var hunter: bool = bool(cdef.get("hunter", false))
-	var seen: Node2D = _seen_player(pos, players, world, float(cdef.get("sight", SIGHT)), str(cdef.get("dungeon", "")))
+	var seen: Node2D = null
+	if bool(cdef.get("neutral", false)):
+		seen = _in_area((g["camp"] as Dictionary)["center"], players, float(cdef.get("area", NEUTRAL_AREA)))
+		var hp: float = float(e.get("health")) if e.get("health") != null else 0.0
+		if seen == null and hp < float(g.get("hp", hp)) - 0.01:
+			seen = _nearest_player(pos, players, NEUTRAL_HIT_PULL)
+		g["hp"] = hp
+	else:
+		seen = _seen_player(pos, players, world, float(cdef.get("sight", SIGHT)), str(cdef.get("dungeon", "")))
 	var state: int = int(g["state"])
 	if seen != null:
 		g["last_seen"] = seen.global_position
@@ -265,6 +327,8 @@ func _think(e: Node2D, g: Dictionary, dt: float, world: Object, players: Array) 
 		S.IDLE:
 			if cdef.has("route"):
 				_route_patrol(e, g, slot, world, cdef["route"])
+			elif bool(cdef.get("neutral", false)):
+				_patrol(e, g, slot, world, dt, (g["camp"] as Dictionary)["center"], NEUTRAL_IDLE_SPEED, NEUTRAL_PATROL)
 			elif cdef.has("rect"):
 				var rr2: Rect2 = cdef["rect"]
 				_patrol(e, g, slot, world, dt, rr2.get_center(), IDLE_SPEED, maxf(24.0, minf(rr2.size.x, rr2.size.y) * 0.45))

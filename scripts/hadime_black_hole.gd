@@ -190,7 +190,7 @@ func _process_move(delta: float) -> void:
 				var np: Vector2 = global_position + to_goal.normalized() * step
 				if not GameManager.is_position_blocked_by_walls(np):
 					global_position = np
-		if NetworkManager.is_multiplayer_active:
+		if NetworkManager.net_active(self):
 			_net_send_timer -= delta
 			if _net_send_timer <= 0.0:
 				_net_send_timer = NET_SEND_INTERVAL

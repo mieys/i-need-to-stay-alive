@@ -67,7 +67,7 @@ static func owned_type() -> String:
 
 
 static func can_toggle() -> bool:
-	return owned_type() != ""
+	return GameManager.shield_enchant != ""
 
 
 static func effect_key(key: String) -> String:

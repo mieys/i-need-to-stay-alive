@@ -24,6 +24,10 @@ func _cleanup() -> void:
 		GameManager.selected_map = _prev_map
 
 
+## bilerek boşta: Zehirli Gonca (Bataklık K5'ten kalktı, madde 1333); yeni yuvası bulununca buradan çıkar
+const IDLE_BOSSES := ["gonca1"]
+
+
 func _spawner(map_id: String) -> Node:
 	_cleanup()
 	_prev_map = GameManager.selected_map
@@ -89,26 +93,28 @@ func test_no_creature_sits_unused() -> void:
 	for id: String in SpawnerScript.SCENES.keys():
 		if SpawnerScript.SUMMON_STATS.has(id) or SpawnerScript.LIMB_IDS.has(id):
 			continue
+		if IDLE_BOSSES.has(id):
+			continue
 		assert(used.has(id), "hiçbir adada doğmuyor: " + id)
 
 
-func test_boss_slot_picks_one_option_and_new_host_keeps_the_living_one() -> void:
-	for entry: Array in [["dort_kose", 5, "minotaur1", "balkabagi1"], ["col_ada", 10, "medusa1", "ucansetan1"]]:
+func test_the_first_island_has_a_fixed_boss_order() -> void:
+	assert(SpawnerScript.boss_options_for_map("dort_kose") == {5: [["minotaur1"]], 10: [["balkabagi1"]]}, "ada: Minotaur, sonra Balkabağı")
+	_cleanup()
+
+
+func test_boss_slots_are_fixed_and_new_host_keeps_the_living_one() -> void:
+	for entry: Array in [["col_ada", 10, "medusa1"], ["bataklik_ada", 5, "ucansetan1"]]:
 		var map_id: String = entry[0]
 		var tier: int = entry[1]
-		assert(SpawnerScript.boss_options_for_map(map_id)[tier] == [[entry[2]], [entry[3]]], "%s K%d seçenekleri" % [map_id, tier])
-		var seen: Dictionary = {}
-		for i in range(60):
-			seen[_spawner(map_id)._active_boss_tiers()[tier][0]] = true
-		assert(seen.size() == 2, "%s iki boss da çıkabilmeli: %s" % [map_id, str(seen.keys())])
-		for id: String in [entry[2], entry[3]]:
-			var sp: Node = _spawner(map_id)
-			var boss: Node = sp._spawn_creature(id, Vector2(300, 300), 90001)
-			boss.add_to_group("boss")
-			sp._active_boss_tiers()[tier] = [entry[3] if id == entry[2] else entry[2]]
-			sp._adopt_living_bosses()
-			assert(sp._active_boss_tiers()[tier] == [id], "yeni host sahadaki bossu sahiplenir: " + id)
-			assert(sp._endless_wave_pool().has(entry[2]) and sp._endless_wave_pool().has(entry[3]), "sonsuz modda ikisi de")
+		var id: String = entry[2]
+		assert(SpawnerScript.boss_options_for_map(map_id)[tier] == [[id]], "%s K%d tek boss" % [map_id, tier])
+		var sp: Node = _spawner(map_id)
+		assert(sp._active_boss_tiers()[tier] == [id], "%s K%d sabit boss" % [map_id, tier])
+		var boss: Node = sp._spawn_creature(id, Vector2(300, 300), 90001)
+		boss.add_to_group("boss")
+		sp._adopt_living_bosses()
+		assert(sp._active_boss_tiers()[tier] == [id], "yeni host sahadaki bossu sahiplenir: " + id)
 	_cleanup()
 
 
@@ -142,7 +148,10 @@ func test_waves_spawn_only_the_map_creatures() -> void:
 		for tier: int in [1, 4, 8]:
 			var sp: Node = _spawner(map_id)
 			GameManager.game_time = (float(tier) - 0.5) * float(sp.tier_duration)
-			var allowed: Array = SpawnerScript.roster_for_map(map_id)[tier]
+			var allowed: Array = SpawnerScript.roster_for_map(map_id)[tier].duplicate()
+			var back: Dictionary = MapProfiles.get_profile(map_id).get("arka_saf", {})
+			if tier >= int(back.get("tier_from", 99)):
+				allowed.append_array(back.get("ids", []))
 			for i in range(30):
 				sp._spawn_wave_member({"tier": tier, "center": Vector2(400, 400), "anchor": Vector2.ZERO, "index": 0, "size": 1})
 			var spawned: Array = get_tree().get_nodes_in_group("enemies")

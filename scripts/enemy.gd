@@ -72,6 +72,17 @@ const ITEM_SHIELD_REGEN_RATE := 0.02
 var _poison_stack_time: PackedFloat32Array = PackedFloat32Array()
 var _poison_stack_dps: PackedFloat32Array = PackedFloat32Array()
 var _poison_damage_accum: float = 0.0
+var _poison_stack_owner: PackedInt32Array = PackedInt32Array()
+var _poison_expired_weights: Dictionary = {}
+var _burn_owner: int = 0
+var _bleed_owner_weights: Dictionary = {}
+var _bee_owner: int = 0
+var _dot_number_owner: int = 0
+static var dot_applier: int = 0
+const POISON_HARD_CAP := 100
+const POISON_CHAIN_CAP := 50
+const POISON_STEP := 0.099
+var _poison_pending_dt: float = 0.0
 var _poison_tick_timer: float = 0.0
 const POISON_TICK_INTERVAL := 1.0
 
@@ -79,6 +90,7 @@ const PoisonStatusFxScene := preload("res://scenes/fx_poison_status.tscn")
 var _poison_status_fx: Node2D = null
 
 const BurnStatusFxScene := preload("res://scenes/fx_burn_status.tscn")
+const BurnSfx := preload("res://scripts/burn_sfx.gd")
 var _burn_status_fx: Node2D = null
 var burn_tick_damage: float = 0.0
 var burn_time_left: float = 0.0
@@ -134,6 +146,7 @@ const StunStatusFxScene := preload("res://scenes/fx_stun_stars.tscn")
 var _stun_status_fx: Node2D = null
 
 var is_boss: bool = false
+var anchored: bool = false
 
 var _current_tier: int = 1
 
@@ -142,13 +155,16 @@ const RAGE_HP_THRESHOLD := 0.30
 const RAGE_TINT_COLOR := Color(1.3, 0.65, 0.6, 1.0)
 const RAGE_SPEED_CUT_2026_09_25 := 0.9 / 1.1
 const RAGE_SPEED_MULT := 2.0 * RAGE_SPEED_CUT_2026_09_25
-const ORK_RAGE_NERF_2026_10_06 := 0.85
+const ORK_RAGE_NERF_2026_10_06 := 0.45
 const ORK_RAGE_HP_THRESHOLD := 0.50
 const ORK_RAGE_SPEED_MULT := (1.0 + (2.0 - 1.0) * 1.5 * ORK_RAGE_NERF_2026_10_06) * RAGE_SPEED_CUT_2026_09_25
 
 const EnemyAbilitiesScript := preload("res://scripts/enemy_abilities.gd")
 const BalanceLogScript: GDScript = preload("res://scripts/balance_log.gd")
+const LimboScript := preload("res://scripts/limbo.gd")
 const CreatureDeathSound := preload("res://scripts/creature_death_sound.gd")
+const FxHitBloodScript := preload("res://scripts/fx_hit_blood.gd")
+const CreatureAmbientSound := preload("res://scripts/creature_ambient_sound.gd")
 const GHOST_INVISIBLE_ALPHA := 0.25
 const UNTARGETABLE_META := &"untargetable"
 var _abilities = null
@@ -227,6 +243,9 @@ func on_ability_vfx(kind: String, data: Dictionary) -> void:
 			if scene_root:
 				EnemyAbilitiesScript.FxScript.spawn(scene_root, from, EnemyAbilitiesScript.VAMPIRE_FRAMES, &"blink", 2)
 				EnemyAbilitiesScript.FxScript.spawn(scene_root, to, EnemyAbilitiesScript.VAMPIRE_FRAMES, &"blink", 2)
+		"surge":
+			_ew_wake()
+			_show_surge(str(data.get("k", "sprint")), float(data.get("t", 1.0)))
 		"minotaur_pose":
 			_apply_minotaur_pose(int(data.get("pose", 0)), float(data.get("cap", 0.0)))
 			if data.has("w"):
@@ -238,9 +257,11 @@ func on_ability_vfx(kind: String, data: Dictionary) -> void:
 		"boss_event":
 			var bk: String = str(data.get("k", ""))
 			if bk == "anim":
-				play_special_anim(str(data.get("n", "")), float(data.get("d", 0.0)), int(data.get("h0", -1)), int(data.get("h1", -1)))
+				play_special_anim(str(data.get("n", "")), float(data.get("d", 0.0)))
 			elif bk == "dismiss":
 				dismiss_without_reward()
+			elif bk == "sfx":
+				BossSfxScript.play_event(self, str(data.get("s", "")), int(data.get("n", 0)), bool(data.get("v", false)))
 			elif bk == "netcap":
 				_net_speed_cap_override = float(data.get("cap", 0.0))
 			elif bk == "warp":
@@ -270,13 +291,16 @@ func on_ability_vfx(kind: String, data: Dictionary) -> void:
 				if _overhead_bar and is_instance_valid(_overhead_bar):
 					_overhead_bar.visible = false
 				dismiss_without_reward()
-			elif _abilities != null and _abilities.has_method("on_boss_event"):
-				_abilities.on_boss_event(data)
+			else:
+				if _abilities == null and is_in_group(&"forest_boss"):
+					_init_abilities()
+				if _abilities != null and _abilities.has_method("on_boss_event"):
+					_abilities.on_boss_event(data)
 
 
 func emit_ability_vfx(kind: String, data: Dictionary) -> void:
 	on_ability_vfx(kind, data)
-	if NetworkManager.is_multiplayer_active and NetworkManager.is_host:
+	if NetworkManager.net_active(self) and NetworkManager.is_host:
 		var net_id: int = int(get_meta("network_enemy_id", 0))
 		if net_id > 0:
 			NetworkManager.broadcast_enemy_vfx.rpc(net_id, kind, data)
@@ -297,29 +321,21 @@ func send_catchup_to_peer(peer_id: int) -> void:
 
 var _pose_override_prev: int = 0
 const MinotaurMathScript: GDScript = preload("res://scripts/minotaur_math.gd")
-static var _minotaur_charge_stream: AudioStream = null
+const BossSfxScript: GDScript = preload("res://scripts/boss_sfx.gd")
+const MinotaurStepsScript: GDScript = preload("res://scripts/minotaur_steps.gd")
+var _is_minotaur: bool = false
 
 
 func _play_minotaur_charge_sfx(windup: float) -> void:
-	if is_dead or not is_inside_tree() or DisplayServer.get_name() == "headless":
+	if is_dead:
 		return
-	var delay: float = maxf(0.0, windup - float(MinotaurMathScript.CHARGE_SFX_PEAK))
-	if delay > 0.01:
-		await get_tree().create_timer(delay, false).timeout
-		if not is_instance_valid(self) or is_dead or not is_inside_tree():
-			return
-	if _minotaur_charge_stream == null:
-		_minotaur_charge_stream = load(MinotaurMathScript.CHARGE_SFX) as AudioStream
-	if _minotaur_charge_stream == null:
-		return
-	var sfx := AudioStreamPlayer2D.new()
-	sfx.stream = _minotaur_charge_stream
-	sfx.volume_db = MinotaurMathScript.CHARGE_SFX_DB
-	sfx.max_distance = 1300.0
-	sfx.pitch_scale = randf_range(0.96, 1.04)
-	add_child(sfx)
-	sfx.finished.connect(sfx.queue_free)
-	sfx.play()
+	BossSfxScript.play(self, MinotaurMathScript.WINDUP_SFX, MinotaurMathScript.WINDUP_SFX_DB)
+	BossSfxScript.play(self, MinotaurMathScript.HORN_SFX, MinotaurMathScript.HORN_SFX_DB, maxf(0.0, windup - MinotaurMathScript.HORN_SFX_PEAK))
+
+
+func _play_attack_sfx() -> void:
+	if _is_minotaur and not is_dead:
+		BossSfxScript.play(self, MinotaurMathScript.ATTACK_SFX, MinotaurMathScript.ATTACK_SFX_DB, maxf(0.0, _melee_hit_delay - MinotaurMathScript.ATTACK_SFX_PEAK))
 
 func _apply_minotaur_pose(pose: int, cap: float) -> void:
 	if is_dead:
@@ -371,8 +387,8 @@ static var _local_savas_frame: int = -1
 static var _local_savas_cached: bool = false
 
 func _attacker_has_savas_sevki() -> bool:
-	var local_id: int = multiplayer.get_unique_id() if (NetworkManager.is_multiplayer_active and multiplayer.has_multiplayer_peer()) else 0
-	if last_attacker_peer_id <= 0 or last_attacker_peer_id == local_id or not NetworkManager.is_multiplayer_active:
+	var local_id: int = multiplayer.get_unique_id() if (NetworkManager.net_active(self) and multiplayer.has_multiplayer_peer()) else 0
+	if last_attacker_peer_id <= 0 or last_attacker_peer_id == local_id or not NetworkManager.net_active(self):
 		var f: int = Engine.get_physics_frames()
 		if f != _local_savas_frame:
 			_local_savas_frame = f
@@ -460,7 +476,7 @@ func apply_taunt(duration: float, taunter: Node2D = null) -> void:
 	_ew_wake()
 	if is_dead:
 		return
-	if NetworkManager.is_multiplayer_active and not NetworkManager.is_host:
+	if NetworkManager.net_active(self) and not NetworkManager.is_host:
 		var net_id: int = int(get_meta("network_enemy_id", 0))
 		if net_id > 0:
 			var taunter_peer: int = multiplayer.get_unique_id() if multiplayer.has_multiplayer_peer() else 0
@@ -486,7 +502,7 @@ func _set_taunt_visual(on: bool, duration: float = 0.0) -> void:
 		_spawn_taunt_status_fx(duration)
 	else:
 		_remove_taunt_status_fx()
-	if NetworkManager.is_multiplayer_active and NetworkManager.is_host:
+	if NetworkManager.net_active(self) and NetworkManager.is_host:
 		var net_id: int = int(get_meta("network_enemy_id", 0))
 		if net_id > 0:
 			if on:
@@ -521,7 +537,7 @@ func set_brush_search_visual(on: bool) -> void:
 		_spawn_brush_search_fx()
 	else:
 		_remove_brush_search_fx()
-	if NetworkManager.is_multiplayer_active and NetworkManager.is_host:
+	if NetworkManager.net_active(self) and NetworkManager.is_host:
 		var net_id: int = int(get_meta("network_enemy_id", 0))
 		if net_id > 0:
 			NetworkManager.broadcast_enemy_vfx.rpc(net_id, "brush_search_start" if on else "brush_search_stop")
@@ -529,7 +545,7 @@ func set_brush_search_visual(on: bool) -> void:
 
 func show_brush_alert() -> void:
 	_spawn_brush_alert_fx()
-	if NetworkManager.is_multiplayer_active and NetworkManager.is_host:
+	if NetworkManager.net_active(self) and NetworkManager.is_host:
 		var net_id: int = int(get_meta("network_enemy_id", 0))
 		if net_id > 0:
 			NetworkManager.broadcast_enemy_vfx.rpc(net_id, "brush_alert")
@@ -582,7 +598,11 @@ func _plain_attack_clip() -> bool:
 const HIT_MELEE := 0
 const HIT_DIRECT := 1
 const HIT_BARRIER := 2
+const HIT_WARD := 3
+const HIT_STRUCTURE := 4
+var _structure_damage: float = 0.0
 var _pending_hit_target = null
+var _ward_next_ms: int = 0
 var _pending_hit_kind: int = HIT_MELEE
 
 
@@ -599,7 +619,11 @@ func _melee_whiff() -> void:
 
 func _queue_hit(delay: float, target: Node, kind: int) -> void:
 	if delay <= 0.0 or _ew_bridge == null or not is_instance_valid(_ew_bridge):
-		if kind == HIT_MELEE:
+		if kind == HIT_WARD:
+			_apply_ward_hit()
+		elif kind == HIT_STRUCTURE:
+			_apply_structure_hit(target)
+		elif kind == HIT_MELEE:
 			_schedule_melee_hit(0.0, target)
 		else:
 			_apply_direct_hit(target, kind == HIT_BARRIER)
@@ -616,10 +640,72 @@ func _ew_resolve_hit() -> void:
 	_melee_hit_pending = false
 	var t = _pending_hit_target
 	_pending_hit_target = null
-	if _pending_hit_kind == HIT_MELEE:
+	if _pending_hit_kind == HIT_WARD:
+		_apply_ward_hit()
+	elif _pending_hit_kind == HIT_STRUCTURE:
+		_apply_structure_hit(t)
+	elif _pending_hit_kind == HIT_MELEE:
 		_apply_melee_hit(t)
 	else:
 		_apply_direct_hit(t, _pending_hit_kind == HIT_BARRIER)
+
+
+func is_attacking_now() -> bool:
+	return _state == State.ATTACK
+
+
+func attack_hit_delay() -> float:
+	return _melee_hit_delay
+
+
+func _ward_ready() -> bool:
+	var now: int = Time.get_ticks_msec()
+	if now < _ward_next_ms:
+		return false
+	_ward_next_ms = now + int(HouseSiege.creature_gap(self) * 1000.0)
+	return true
+
+
+func strike_ward(center: Vector2) -> bool:
+	if is_dead or is_feared or is_frozen or _melee_hit_pending or _state == State.ATTACK:
+		return false
+	if _abilities != null and _abilities.melee_blocked():
+		return false
+	if not _ward_ready():
+		return false
+	_update_facing(center - global_position)
+	var dur: float = _anim_length_for(State.ATTACK)
+	_enter_state(State.ATTACK, dur if dur > 0.0 else 0.35)
+	_broadcast_attack_state()
+	_queue_hit(_melee_hit_delay, null, HIT_WARD)
+	return true
+
+
+func strike_structure(target: Node2D, damage: float) -> bool:
+	if is_dead or is_feared or is_frozen or is_stunned or _melee_hit_pending or _state == State.ATTACK:
+		return false
+	_update_facing(target.global_position - global_position)
+	var dur: float = _anim_length_for(State.ATTACK)
+	_enter_state(State.ATTACK, dur if dur > 0.0 else 0.35)
+	_broadcast_attack_state()
+	_structure_damage = damage
+	_queue_hit(_melee_hit_delay, target, HIT_STRUCTURE)
+	return true
+
+
+func _apply_structure_hit(target) -> void:
+	if is_dead or is_feared or is_frozen or not is_instance_valid(target):
+		return
+	target.take_siege_damage(_structure_damage)
+
+
+func _apply_ward_hit() -> void:
+	if is_dead or is_feared or is_frozen:
+		return
+	var s: HouseSiege = HouseSiege.live
+	if s == null or not is_instance_valid(s) or not s.ward_reach(global_position):
+		return
+	HouseSiege.absorb_hit(global_position, contact_damage)
 
 
 func _schedule_melee_hit(delay: float, target_player) -> void:
@@ -642,6 +728,10 @@ func _apply_melee_hit(target_player) -> void:
 		or BaseZonesScript.shelters(target_player.global_position)
 	if target_is_invisible:
 		return
+	if HouseSiege.guards(target_player, self):
+		if _ward_ready():
+			_apply_ward_hit()
+		return
 	var d: float = global_position.distance_to(target_player.global_position)
 	var true_contact_separation_now: float = (_body_radius + PLAYER_BODY_RADIUS) * GameManager.BODY_BLOCK_SCALE
 	if d > true_contact_separation_now + MELEE_HIT_TOLERANCE:
@@ -661,6 +751,9 @@ func _apply_direct_hit(target, barrier: bool) -> void:
 	if barrier:
 		if target.has_method("take_paladin_barrier_damage"):
 			target.take_paladin_barrier_damage(PaladinDomeScript.boss_melee_amount(contact_damage, self), self)
+	elif target is Node2D and HouseSiege.guards(target, self):
+		if _ward_ready():
+			_apply_ward_hit()
 	elif target.has_method("take_damage"):
 		target.take_damage(contact_damage, self)
 
@@ -730,7 +823,6 @@ const ELITE_DAMAGE_MULT := 1.5
 const ELITE_SCALE_MULT := 1.5
 const ELITE_SPEED_MULT := 0.85
 const ELITE_WALK_ANIM_MULT := 0.8
-const EliteAuraScript := preload("res://scripts/elite_aura.gd")
 const EliteBarScript := preload("res://scripts/elite_bar.gd")
 const ELITE_BAR_GAP := 8.0
 
@@ -759,11 +851,6 @@ func make_elite() -> void:
 	_scale_body(ELITE_SCALE_MULT)
 	health_changed.emit(health, max_health)
 	var vis: Rect2 = _visual_bounds()
-	var aura: Node2D = EliteAuraScript.new()
-	aura.name = "EliteAura"
-	add_child(aura)
-	var texel: float = absf(frame_sprite.scale.y) if frame_sprite else 1.0
-	aura.setup(self, Vector2(vis.get_center().x, vis.end.y - 3.0 * texel), vis.size.x)
 	var bar: Node2D = EliteBarScript.new()
 	bar.name = "EliteBar"
 	add_child(bar)
@@ -775,6 +862,7 @@ static var _visual_bounds_cache: Dictionary = {}
 
 const EnemyAimScript := preload("res://scripts/enemy_aim.gd")
 const EnemyAimTable := preload("res://scripts/enemy_aim_table.gd")
+const EnemyShotTable := preload("res://scripts/enemy_shot_table.gd")
 var _aim_lift_cache: float = -1.0
 
 
@@ -858,6 +946,23 @@ func enable_item_shield(protection: float, shield_ratio: float) -> void:
 	item_shield_changed.emit(item_shield_hp, item_shield_max)
 
 
+func drain_item_shield(ratio: float) -> float:
+	if is_dead or item_shield_hp <= 0.0 or ratio <= 0.0:
+		return 0.0
+	var amount: float = item_shield_hp * clampf(ratio, 0.0, 1.0)
+	if NetworkManager.net_active(self) and not NetworkManager.is_host:
+		var net_id: int = int(get_meta("network_enemy_id", 0))
+		if net_id > 0:
+			NetworkManager.request_enemy_effect.rpc_id(NetworkManager._host_peer_id(), net_id, "shield_drain", ratio, 0.0, 0.0)
+		return amount
+	_ew_wake()
+	item_shield_hp = maxf(0.0, item_shield_hp - amount)
+	item_shield_regen_delay = ITEM_SHIELD_REGEN_DELAY
+	item_shield_changed.emit(item_shield_hp, item_shield_max)
+	_show_overhead_bar()
+	return amount
+
+
 func _process_item_shield(delta: float) -> void:
 	if item_shield_max <= 0.0:
 		return
@@ -873,7 +978,7 @@ func apply_poison(dps_per_stack: float, max_stacks: float, duration: float) -> v
 	_ew_wake()
 	if is_dead:
 		return
-	if NetworkManager.is_multiplayer_active and not NetworkManager.is_host:
+	if NetworkManager.net_active(self) and not NetworkManager.is_host:
 		var net_id: int = int(get_meta("network_enemy_id", 0))
 		if net_id > 0:
 			NetworkManager.request_enemy_effect.rpc_id(NetworkManager._host_peer_id(), net_id, "poison", dps_per_stack, max_stacks, duration)
@@ -883,9 +988,34 @@ func apply_poison(dps_per_stack: float, max_stacks: float, duration: float) -> v
 	_legacy_element_touched("zehir", had_elements)
 
 
+func _dot_owner_now() -> int:
+	if not NetworkManager.net_active(self) or not multiplayer.has_multiplayer_peer():
+		return 0
+	return dot_applier if dot_applier > 0 else multiplayer.get_unique_id()
+
+
+static func _top_owner(weights: Dictionary) -> int:
+	var best: int = 0
+	var best_weight: float = -1.0
+	for who in weights:
+		if float(weights[who]) > best_weight:
+			best_weight = float(weights[who])
+			best = int(who)
+	return best
+
+
+func _poison_owner_weights() -> Dictionary:
+	var weights: Dictionary = _poison_expired_weights.duplicate()
+	for i in range(_poison_stack_dps.size()):
+		var who: int = _poison_stack_owner[i]
+		weights[who] = float(weights.get(who, 0.0)) + _poison_stack_dps[i]
+	return weights
+
+
 func _apply_poison_stack(dps_per_stack: float, max_stacks: float, duration: float) -> void:
 	_ew_wake()
-	var stack_cap: int = maxi(1, int(round(max_stacks)))
+	var stack_cap: int = clampi(int(round(max_stacks)), 1, POISON_HARD_CAP)
+	var who: int = _dot_owner_now()
 	if _poison_stack_time.size() >= stack_cap:
 		var oldest: int = 0
 		for i in range(1, _poison_stack_time.size()):
@@ -893,17 +1023,21 @@ func _apply_poison_stack(dps_per_stack: float, max_stacks: float, duration: floa
 				oldest = i
 		_poison_stack_time[oldest] = duration
 		_poison_stack_dps[oldest] = dps_per_stack
+		_poison_stack_owner[oldest] = who
 	else:
 		if _poison_stack_time.is_empty():
 			_poison_tick_timer = POISON_TICK_INTERVAL
+			_poison_pending_dt = 0.0
+			_poison_expired_weights.clear()
 		_poison_stack_time.append(duration)
 		_poison_stack_dps.append(dps_per_stack)
+		_poison_stack_owner.append(who)
 	if not _poison_status_fx or not is_instance_valid(_poison_status_fx):
 		_poison_status_fx = PoisonStatusFxScene.instantiate()
 		_poison_status_fx.position = Vector2(0, get_overhead_bar_offset() * 0.5)
 		add_child(_poison_status_fx)
 		_apply_poison_fx_budget()
-		if NetworkManager.is_multiplayer_active and NetworkManager.is_host:
+		if NetworkManager.net_active(self) and NetworkManager.is_host:
 			var net_id: int = int(get_meta("network_enemy_id", 0))
 			if net_id > 0:
 				NetworkManager.broadcast_enemy_vfx.rpc(net_id, "poison_start")
@@ -942,9 +1076,21 @@ func _spawn_burn_status_fx() -> void:
 		_burn_status_fx = BurnStatusFxScene.instantiate()
 		_burn_status_fx.position = Vector2.ZERO
 		add_child(_burn_status_fx)
+		var sizzle := Timer.new()
+		sizzle.wait_time = BURN_TICK_INTERVAL
+		sizzle.autostart = true
+		sizzle.timeout.connect(_play_burn_sizzle)
+		_burn_status_fx.add_child(sizzle)
+		_play_burn_sizzle()
+
+
+func _play_burn_sizzle() -> void:
+	if not is_dead and is_inside_tree() and _burn_status_fx != null and is_instance_valid(_burn_status_fx):
+		BurnSfx.ensure_loop(_burn_status_fx)
 
 func _remove_burn_status_fx() -> void:
 	if _burn_status_fx and is_instance_valid(_burn_status_fx):
+		BurnSfx.release_loop(_burn_status_fx)
 		_burn_status_fx.queue_free()
 		_burn_status_fx = null
 
@@ -1005,7 +1151,7 @@ func apply_burn(tick_damage: float, duration: float, bl_tag: String = "") -> voi
 	_ew_wake()
 	if is_dead or tick_damage <= 0.0:
 		return
-	if NetworkManager.is_multiplayer_active and not NetworkManager.is_host:
+	if NetworkManager.net_active(self) and not NetworkManager.is_host:
 		var net_id: int = int(get_meta("network_enemy_id", 0))
 		if net_id > 0:
 			NetworkManager.request_enemy_effect.rpc_id(NetworkManager._host_peer_id(), net_id, "burn", tick_damage, 0.0, duration)
@@ -1013,6 +1159,7 @@ func apply_burn(tick_damage: float, duration: float, bl_tag: String = "") -> voi
 	var had_elements: Dictionary = {} if _in_element_apply else _element_snapshot()
 	if tick_damage >= burn_tick_damage:
 		_burn_bl_tag = bl_tag
+		_burn_owner = _dot_owner_now()
 	burn_tick_damage = max(burn_tick_damage, tick_damage)
 	burn_time_left = max(burn_time_left, duration)
 	if _burn_tick_timer <= 0.0:
@@ -1021,7 +1168,8 @@ func apply_burn(tick_damage: float, duration: float, bl_tag: String = "") -> voi
 		_burn_status_fx = BurnStatusFxScene.instantiate()
 		_burn_status_fx.position = Vector2.ZERO
 		add_child(_burn_status_fx)
-		if NetworkManager.is_multiplayer_active and NetworkManager.is_host:
+		_play_burn_sizzle()
+		if NetworkManager.net_active(self) and NetworkManager.is_host:
 			var net_id: int = int(get_meta("network_enemy_id", 0))
 			if net_id > 0:
 				NetworkManager.broadcast_enemy_vfx.rpc(net_id, "burn_start")
@@ -1035,15 +1183,20 @@ func _process_burn(delta: float) -> void:
 	_burn_tick_timer -= delta
 	if _burn_tick_timer <= 0.0:
 		_burn_tick_timer += BURN_TICK_INTERVAL
-		_take_dot_damage(burn_tick_damage * float(maxi(1, _burn_stacks)), 0.0, _burn_bl_tag if _burn_bl_tag != "" else "dot:yanma", BURN_TICK_INTERVAL)
+		_play_burn_sizzle()
+		_take_dot_damage(burn_tick_damage * float(maxi(1, _burn_stacks)), 0.0, _burn_bl_tag if _burn_bl_tag != "" else "dot:yanma", BURN_TICK_INTERVAL, _burn_owner)
 	if burn_time_left <= 0.0:
 		burn_tick_damage = 0.0
 		_burn_stacks = 0
+		_burn_boost_n = 0
+		_burn_boost_base = 0.0
 		_burn_bl_tag = ""
+		_burn_owner = 0
 		if _burn_status_fx and is_instance_valid(_burn_status_fx):
+			BurnSfx.release_loop(_burn_status_fx)
 			_burn_status_fx.queue_free()
 			_burn_status_fx = null
-			if NetworkManager.is_multiplayer_active and NetworkManager.is_host:
+			if NetworkManager.net_active(self) and NetworkManager.is_host:
 				var net_id: int = int(get_meta("network_enemy_id", 0))
 				if net_id > 0:
 					NetworkManager.broadcast_enemy_vfx.rpc(net_id, "burn_stop")
@@ -1060,30 +1213,42 @@ func is_poisoned() -> bool:
 func _process_poison(delta: float) -> void:
 	if _poison_stack_time.is_empty():
 		return
+	_poison_pending_dt += delta
+	if _poison_pending_dt < POISON_STEP and _poison_tick_timer > _poison_pending_dt:
+		return
+	delta = _poison_pending_dt
+	_poison_pending_dt = 0.0
 	for i in range(_poison_stack_time.size() - 1, -1, -1):
 		var active_dt: float = minf(delta, _poison_stack_time[i])
 		_poison_damage_accum += _poison_stack_dps[i] * active_dt
 		_poison_stack_time[i] -= delta
 		if _poison_stack_time[i] <= 0.0:
+			var gone: int = _poison_stack_owner[i]
+			_poison_expired_weights[gone] = float(_poison_expired_weights.get(gone, 0.0)) + _poison_stack_dps[i]
 			_poison_stack_time.remove_at(i)
 			_poison_stack_dps.remove_at(i)
+			_poison_stack_owner.remove_at(i)
 	_poison_tick_timer -= delta
 	var all_expired: bool = _poison_stack_time.is_empty()
+	var weights: Dictionary = {}
+	if _poison_tick_timer <= 0.0 or all_expired:
+		weights = _poison_owner_weights()
+		_poison_expired_weights.clear()
 	if _poison_tick_timer <= 0.0:
 		_poison_tick_timer += POISON_TICK_INTERVAL
 		var whole_damage: float = floorf(_poison_damage_accum)
 		if whole_damage >= 1.0:
 			_poison_damage_accum -= whole_damage
-			_take_dot_damage(whole_damage, 1.0 if _poison_true else 0.0, "dot:zehir", POISON_TICK_INTERVAL)
+			_take_dot_split(whole_damage, 1.0 if _poison_true else 0.0, "dot:zehir", POISON_TICK_INTERVAL, weights)
 	if all_expired:
 		var rest_damage: float = roundf(_poison_damage_accum)
 		_poison_damage_accum = 0.0
 		if rest_damage >= 1.0:
-			_take_dot_damage(rest_damage, 1.0 if _poison_true else 0.0, "dot:zehir")
+			_take_dot_split(rest_damage, 1.0 if _poison_true else 0.0, "dot:zehir", 0.0, weights)
 		if _poison_status_fx and is_instance_valid(_poison_status_fx):
 			_poison_status_fx.queue_free()
 			_poison_status_fx = null
-			if NetworkManager.is_multiplayer_active and NetworkManager.is_host:
+			if NetworkManager.net_active(self) and NetworkManager.is_host:
 				var net_id: int = int(get_meta("network_enemy_id", 0))
 				if net_id > 0:
 					NetworkManager.broadcast_enemy_vfx.rpc(net_id, "poison_stop")
@@ -1093,7 +1258,7 @@ func apply_mark_stack(max_stacks: int) -> void:
 	_ew_wake()
 	if is_dead:
 		return
-	if NetworkManager.is_multiplayer_active and not NetworkManager.is_host:
+	if NetworkManager.net_active(self) and not NetworkManager.is_host:
 		var net_id: int = int(get_meta("network_enemy_id", 0))
 		if net_id > 0:
 			NetworkManager.request_enemy_effect.rpc_id(NetworkManager._host_peer_id(), net_id, "mark", float(max_stacks), 0.0, 0.0)
@@ -1146,6 +1311,9 @@ var _sleep_vuln: float = 0.0
 var _sleep_wake_slow: float = 0.0
 var crack_stacks: int = 0
 var _burn_stacks: int = 0
+var _burn_boost_n: int = 0
+var _burn_boost_base: float = 0.0
+var _burn_boost_msec: int = 0
 var _burn_bl_tag: String = ""
 var _infected: bool = false
 var _conductive: bool = false
@@ -1180,12 +1348,12 @@ func apply_element(kind: String, p: Dictionary) -> void:
 	_ew_wake()
 	if is_dead or is_ability_invisible:
 		return
-	if NetworkManager.is_multiplayer_active and not NetworkManager.is_host:
+	if NetworkManager.net_active(self) and not NetworkManager.is_host:
 		var net_id: int = int(get_meta("network_enemy_id", 0))
 		if net_id > 0:
 			NetworkManager.request_enemy_element.rpc_id(NetworkManager._host_peer_id(), net_id, kind, p)
 		return
-	var peer: int = multiplayer.get_unique_id() if (NetworkManager.is_multiplayer_active and multiplayer.has_multiplayer_peer()) else 0
+	var peer: int = multiplayer.get_unique_id() if (NetworkManager.net_active(self) and multiplayer.has_multiplayer_peer()) else 0
 	apply_element_host(kind, p, peer)
 
 
@@ -1199,6 +1367,9 @@ func apply_element_host(kind: String, p: Dictionary, attacker_peer: int) -> void
 		_reaction_peer = attacker_peer
 	var had: Dictionary = _element_snapshot()
 	var element: String = ""
+	var prev_applier: int = dot_applier
+	if attacker_peer > 0:
+		dot_applier = attacker_peer
 	_in_element_apply = true
 	match kind:
 		"poison":
@@ -1216,7 +1387,7 @@ func apply_element_host(kind: String, p: Dictionary, attacker_peer: int) -> void
 				_plague["cap"] = cap
 				_plague["dur"] = dur
 			if int(p.get("death_burst", 0)) > 0:
-				_death_poison_burst = {"stacks": int(p["death_burst"]), "dps": dps, "cap": cap, "dur": dur}
+				_death_poison_burst = {"stacks": int(p["death_burst"]), "dps": dps, "cap": cap, "dur": dur, "peer": attacker_peer}
 			if bool(p.get("true_dmg", false)):
 				_poison_true = true
 			_store_flag(p, "death_cloud", attacker_peer, {"dps": dps})
@@ -1287,6 +1458,11 @@ func apply_element_host(kind: String, p: Dictionary, attacker_peer: int) -> void
 		"evo_kill":
 			_enchant_flags["evo_kill"] = {"peer": attacker_peer, "event": str(p.get("event", "")),
 				"until": Time.get_ticks_msec() + int(float(p.get("dur", 0.6)) * 1000.0)}
+		"combo_mark":
+			var cm: Dictionary = _enchant_flags.get("combo_marks", {})
+			cm["%d:%d" % [attacker_peer, int(p.get("n", 0))]] = {"peer": attacker_peer, "n": int(p.get("n", 0)),
+				"until": Time.get_ticks_msec() + int(float(p.get("dur", 3.0)) * 1000.0)}
+			_enchant_flags["combo_marks"] = cm
 		"chain_bomb":
 			_enchant_flags["chain_bomb"] = {"peer": attacker_peer, "ap": float(p.get("ap", 10.0)),
 				"until": Time.get_ticks_msec() + int(float(p.get("dur", 0.6)) * 1000.0), "gold": float(p.get("gold", 0.03))}
@@ -1303,6 +1479,31 @@ func apply_element_host(kind: String, p: Dictionary, attacker_peer: int) -> void
 			_apply_sleep_host(p)
 		"crack":
 			crack_stacks += maxi(1, int(p.get("stacks", 1)))
+		"combo_pop":
+			_combo_pop(p, attacker_peer)
+		"combo_amp":
+			_combo_amp(p)
+		"combo_extend":
+			_combo_extend(float(p.get("sec", 0.2)), float(p.get("cap", 2.0)))
+		"combo_spread":
+			_combo_spread(p, attacker_peer)
+		"combo_thaw":
+			_end_freeze_now()
+			_slow_timer = 0.0
+			_slow_percent = 0.0
+			_linger_slow = 0.0
+			_remove_frost_chill_fx()
+		"combo_burn_boost":
+			_combo_burn_boost(p)
+		"combo_execute":
+			_combo_execute(float(p.get("pct", 0.08)), attacker_peer)
+		"combo_chain":
+			var old_cc: Dictionary = _enchant_flags.get("combo_chain", {})
+			if old_cc.is_empty() or Time.get_ticks_msec() > int(old_cc["until"]) or float(old_cc["ap"]) <= float(p.get("ap", 10.0)):
+				_enchant_flags["combo_chain"] = {"peer": attacker_peer, "ap": float(p.get("ap", 10.0)), "r": float(p.get("r", 70.0)),
+					"depth": int(p.get("depth", 1)), "decay": float(p.get("decay", 0.7)), "fx": str(p.get("fx", "fire")),
+					"elem": p.get("elem", {}), "n": int(p.get("n", 0)),
+					"until": Time.get_ticks_msec() + int(float(p.get("dur", 1.5)) * 1000.0)}
 		"stun":
 			apply_stun(float(p.get("dur", 0.5)))
 		"slow":
@@ -1314,6 +1515,7 @@ func apply_element_host(kind: String, p: Dictionary, attacker_peer: int) -> void
 	_in_element_apply = false
 	if element != "" and not bool(p.get("quiet", false)):
 		ElementReactions.resolve(self, element, had)
+	dot_applier = prev_applier
 
 
 func _store_flag(p: Dictionary, key: String, peer: int, extra: Dictionary) -> void:
@@ -1440,6 +1642,204 @@ func _extend_poison(seconds: float) -> void:
 		_poison_stack_time[i] += seconds
 
 
+var _combo_ext_total: float = 0.0
+
+
+func combo_dot_left(what: String) -> float:
+	if what == "burn":
+		if burn_time_left <= 0.0:
+			return 0.0
+		return burn_tick_damage * float(maxi(1, _burn_stacks)) * ceilf(burn_time_left / BURN_TICK_INTERVAL - 0.001)
+	var s: float = _poison_damage_accum
+	for i in range(_poison_stack_time.size()):
+		s += _poison_stack_dps[i] * maxf(0.0, _poison_stack_time[i])
+	return s
+
+
+func _combo_dot_clear(what: String) -> void:
+	if what == "burn":
+		if burn_time_left > 0.0:
+			burn_time_left = 0.0001
+			_burn_tick_timer = BURN_TICK_INTERVAL
+		return
+	for i in range(_poison_stack_time.size()):
+		_poison_stack_time[i] = 0.0001
+	_poison_damage_accum = 0.0
+	_poison_tick_timer = POISON_TICK_INTERVAL
+
+
+func _combo_pop(p: Dictionary, peer: int) -> void:
+	var what: String = str(p.get("what", "burn"))
+	var amount: float = combo_dot_left(what) * float(p.get("pct", 1.0))
+	if amount < 1.0:
+		return
+	_combo_dot_clear(what)
+	var pos: Vector2 = global_position
+	var splash: int = int(p.get("splash", 0))
+	if splash > 0:
+		var exclude: Array = [self]
+		for i in range(splash):
+			var best: Node2D = null
+			var best_d: float = INF
+			for e in Enemy.get_enemies_near(get_tree(), pos, float(p.get("r", 80.0))):
+				if not is_instance_valid(e) or e.get("is_dead") == true or exclude.has(e):
+					continue
+				var d: float = e.global_position.distance_squared_to(pos)
+				if d < best_d:
+					best_d = d
+					best = e
+			if best == null:
+				break
+			exclude.append(best)
+			EnchantFxScript.play(get_tree(), "poison_leap" if what == "poison" else "chain", pos,
+				{"to": best.global_position, "time": 0.22, "color": Color(1.0, 0.6, 0.2)})
+			best.take_damage_host(amount * float(p.get("splash_pct", 0.5)), false, 0.0, peer)
+	take_damage_host(amount, false, 0.0, peer)
+
+
+func _combo_burn_boost(p: Dictionary) -> void:
+	if burn_time_left <= 0.0 or is_dead:
+		return
+	_ew_wake()
+	var now: int = Time.get_ticks_msec()
+	if now - _burn_boost_msec < int(float(p.get("gap", 0.5)) * 1000.0) or _burn_boost_n >= int(p.get("cap", 4)):
+		return
+	_burn_boost_msec = now
+	if _burn_boost_n == 0:
+		_burn_boost_base = burn_tick_damage
+	_burn_boost_n += 1
+	burn_tick_damage = maxf(burn_tick_damage, _burn_boost_base * (1.0 + float(p.get("pct", 0.25)) * float(_burn_boost_n)))
+	burn_time_left += float(p.get("ext", 0.5))
+
+
+func _combo_amp(p: Dictionary) -> void:
+	var pct: float = float(p.get("pct", 0.2))
+	if str(p.get("what", "poison")) == "burn":
+		if burn_time_left <= 0.0:
+			return
+		burn_time_left += float(p.get("ext", 0.0))
+		burn_tick_damage *= 1.0 + pct
+		return
+	if _poison_stack_time.is_empty():
+		return
+	var dur: float = float(p.get("dur", -1.0))
+	var left: float = 0.0
+	for t in _poison_stack_time:
+		left = maxf(left, t)
+	dur = left if dur <= 0.0 else minf(dur, left)
+	if dur <= 0.0:
+		return
+	var added_dps: float = _poison_dps_total() * pct
+	if _poison_stack_time.size() >= POISON_CHAIN_CAP:
+		var longest: int = 0
+		for i in range(1, _poison_stack_time.size()):
+			if _poison_stack_time[i] > _poison_stack_time[longest]:
+				longest = i
+		_poison_stack_dps[longest] += added_dps * dur / maxf(dur, _poison_stack_time[longest])
+		return
+	_poison_stack_time.append(dur)
+	_poison_stack_dps.append(added_dps)
+	_poison_stack_owner.append(_dot_owner_now())
+
+
+func _combo_extend(sec: float, cap: float) -> void:
+	if _poison_stack_time.is_empty():
+		_combo_ext_total = 0.0
+		return
+	var add: float = minf(sec, cap - _combo_ext_total)
+	if add <= 0.0:
+		return
+	_combo_ext_total += add
+	_extend_poison(add)
+
+
+func _combo_spread(p: Dictionary, peer: int) -> void:
+	if _poison_stack_time.is_empty():
+		return
+	var left: float = 0.0
+	for t in _poison_stack_time:
+		left = maxf(left, t)
+	var dur: float = left * float(p.get("dur_pct", 0.5))
+	var dps: float = _poison_dps_average()
+	if dur <= 0.2 or dps <= 0.0:
+		return
+	var n: int = 0
+	for e in Enemy.get_enemies_near(get_tree(), global_position, float(p.get("r", 60.0))):
+		if n >= int(p.get("count", 3)):
+			break
+		if not is_instance_valid(e) or e == self or e.get("is_dead") == true:
+			continue
+		n += 1
+		EnchantFxScript.play(get_tree(), "poison_leap", global_position, {"to": e.global_position, "time": 0.22})
+		e.apply_element_host("poison", {"dps": dps, "cap": 1.0, "dur": dur, "stacks": 1, "quiet": true}, peer)
+
+
+const COMBO_CHAIN_PER_SEC := 18
+const ComboBoomScript := preload("res://scripts/combo_boom.gd")
+const COMBO_CHAIN_SHEETS := {"fire": "kb_ates", "venom": "zehir_sivi", "arc": "kb_mor", "blood": "kb_kan", "volt": "kb_volt"}
+static var _cc_window: int = 0
+static var _cc_used: int = 0
+
+
+static func combo_chain_ok() -> bool:
+	var now: int = Time.get_ticks_msec()
+	if now - _cc_window >= 1000:
+		_cc_window = now
+		_cc_used = 0
+	if _cc_used >= COMBO_CHAIN_PER_SEC:
+		return false
+	_cc_used += 1
+	return true
+
+
+static func combo_chain_fx(tree: SceneTree, pos: Vector2, fx: String, r: float) -> void:
+	if fx == "ice":
+		var sheet: String = "buz_patlama_52" if r <= 52.5 else ("buz_patlama_70" if r <= 70.5 else "buz_patlama_88")
+		EnchantFxScript.play(tree, "sprite", pos, {"sheet": sheet, "scale": Vector2.ONE / 1.212})
+		return
+	var sheet2: String = str(COMBO_CHAIN_SHEETS.get(fx, "kb_ates"))
+	EnchantFxScript.play(tree, "sprite", pos, ComboBoomScript.data(ComboBoomScript.sheet_for(sheet2, r), r) if ComboBoomScript.handles(sheet2) else {"sheet": sheet2, "z": 9})
+
+
+static func combo_chain_burst(tree: SceneTree, pos: Vector2, cc: Dictionary) -> void:
+	if tree == null or tree.current_scene == null:
+		return
+	var r: float = float(cc.get("r", 70.0))
+	var fx: String = str(cc.get("fx", "fire"))
+	combo_chain_fx(tree, pos, fx, r)
+	var peer: int = int(cc.get("peer", 0))
+	var depth: int = int(cc.get("depth", 1)) - 1
+	var decay: float = float(cc.get("decay", 0.7))
+	var dmg: float = float(cc.get("ap", 10.0))
+	var elem: Dictionary = cc.get("elem", {})
+	var n: int = int(cc.get("n", 0))
+	var hit_count: int = 0
+	for v in Enemy.get_enemies_near(tree, pos, r):
+		if not is_instance_valid(v) or v.is_dead:
+			continue
+		if depth > 0:
+			v.apply_element_host("combo_chain", {"ap": dmg * decay, "r": r, "depth": depth, "decay": decay, "fx": fx, "elem": elem,
+				"n": n, "dur": 0.8}, peer)
+		if not elem.is_empty():
+			v.apply_element_host(str(elem.get("kind", "")), elem.get("p", {}), peer)
+		if peer > 0:
+			v.last_attacker_peer_id = peer
+		v.take_damage_host(dmg, false, 0.0, peer)
+		hit_count += 1
+	var local_id: int = tree.root.multiplayer.get_unique_id() if (NetworkManager.net_active(tree.current_scene) and tree.root.multiplayer.has_multiplayer_peer()) else 0
+	if n > 0 and (not NetworkManager.net_active(tree.current_scene) or peer <= 0 or peer == local_id):
+		BalanceLogScript.on_util("c:%d" % n, "tetik", 1.0)
+		if hit_count > 0:
+			BalanceLogScript.on_util("c:%d" % n, "hasar", dmg * float(hit_count))
+
+
+func _combo_execute(pct: float, peer: int) -> void:
+	if is_boss or is_elite or max_health <= 0.0 or health > max_health * pct:
+		return
+	EnchantFxScript.play(get_tree(), "sprite", global_position, {"sheet": "crystal_burst", "scale": Vector2(0.8, 0.8)})
+	take_damage_host(health + 1.0, false, 1.0, peer)
+
+
 func _apply_burn_stack(tick: float, duration: float, max_stacks: int) -> void:
 	_ew_wake()
 	var was_burning: bool = burn_time_left > 0.0
@@ -1484,7 +1884,7 @@ func _apply_shock_host(p: Dictionary, peer: int) -> void:
 		_shock_peer = peer
 	if not is_shocked():
 		_spawn_shock_status_fx()
-		if NetworkManager.is_multiplayer_active and NetworkManager.is_host:
+		if NetworkManager.net_active(self) and NetworkManager.is_host:
 			var net_id: int = int(get_meta("network_enemy_id", 0))
 			if net_id > 0:
 				NetworkManager.broadcast_enemy_vfx.rpc(net_id, "shock_start")
@@ -1524,7 +1924,7 @@ func _clear_shock() -> void:
 	_blood_current = false
 	if is_shocked():
 		_remove_shock_status_fx()
-		if NetworkManager.is_multiplayer_active and NetworkManager.is_host:
+		if NetworkManager.net_active(self) and NetworkManager.is_host:
 			var net_id: int = int(get_meta("network_enemy_id", 0))
 			if net_id > 0:
 				NetworkManager.broadcast_enemy_vfx.rpc(net_id, "shock_stop")
@@ -1542,11 +1942,17 @@ func _shock_on_direct_hit(amount: float) -> void:
 		var dmg: float = amount * _shock_jump
 		if _blood_current and bleed_stacks > 0:
 			dmg *= 1.0 + 0.05 * float(bleed_stacks)
+			var prev_bleed: int = dot_applier
+			dot_applier = _top_owner(_bleed_owner_weights)
 			t.apply_bleed(bleed_tick_damage_per_stack, 1, maxi(t.bleed_stacks + 1, 5))
+			dot_applier = prev_bleed
 		if _conductive and not _poison_stack_time.is_empty():
 			var avg: float = _poison_dps_average()
-			for i in range(mini(_poison_stack_time.size() / 2, 50)):
-				t.apply_poison(avg, 200.0, 10.0)
+			var prev_poison: int = dot_applier
+			dot_applier = _top_owner(_poison_owner_weights())
+			for i in range(mini(_poison_stack_time.size() / 2, POISON_CHAIN_CAP / 2)):
+				t.apply_poison(avg, POISON_CHAIN_CAP, 10.0)
+			dot_applier = prev_poison
 		if last_attacker_peer_id > 0:
 			t.last_attacker_peer_id = last_attacker_peer_id
 		t._take_dot_damage(dmg)
@@ -1662,7 +2068,10 @@ func _process_enchant_status(delta: float) -> void:
 			_plague_cough_timer = 2.0
 			var near_c: Array = ElementReactions._nearest(get_tree(), self, global_position, float(_plague.get("radius", 80.0)), 1)
 			if not near_c.is_empty():
+				var prev_cough: int = dot_applier
+				dot_applier = int(_plague.get("peer", 0))
 				near_c[0]._receive_plague(1, float(_plague.get("dps", 1.0)), float(_plague.get("cap", 10.0)), float(_plague.get("dur", 10.0)), _plague)
+				dot_applier = prev_cough
 
 
 func _has_enchant_status() -> bool:
@@ -1696,8 +2105,8 @@ func _kobra_strike(peer: int) -> void:
 
 
 func _notify_enchant_owner(peer: int, event: String, data: Dictionary) -> void:
-	var local_id: int = multiplayer.get_unique_id() if (NetworkManager.is_multiplayer_active and multiplayer.has_multiplayer_peer()) else 0
-	if not NetworkManager.is_multiplayer_active or peer <= 0 or peer == local_id:
+	var local_id: int = multiplayer.get_unique_id() if (NetworkManager.net_active(self) and multiplayer.has_multiplayer_peer()) else 0
+	if not NetworkManager.net_active(self) or peer <= 0 or peer == local_id:
 		var p: Node = get_tree().get_first_node_in_group("player")
 		if p and p.has_method("on_enchant_event"):
 			p.on_enchant_event(event, data)
@@ -1725,7 +2134,10 @@ func _on_death_enchant_flags(tree: SceneTree, pos: Vector2, poison_stacks: int) 
 	if f.has("bleed_transfer") and bleed_stacks > 0:
 		var bt: Dictionary = f["bleed_transfer"]
 		for v in ElementReactions._nearest(tree, self, pos, 160.0, 1):
+			var prev_transfer: int = dot_applier
+			dot_applier = _top_owner(_bleed_owner_weights)
 			v.apply_bleed(bleed_tick_damage_per_stack, bleed_stacks, maxi(int(bt.get("cap", 10)), bleed_stacks))
+			dot_applier = prev_transfer
 	if f.has("bleed_death_blast") and bleed_stacks > 0:
 		var bd: Dictionary = f["bleed_death_blast"]
 		deferred.append([60.0, float(bd["ap"]) * 0.4 * float(bd["power"]), int(bd["peer"]), "burst_blood", Color(0.9, 0.2, 0.25)])
@@ -1755,6 +2167,18 @@ func _on_death_enchant_flags(tree: SceneTree, pos: Vector2, poison_stacks: int) 
 		EnchantFxScript.play(tree, "text", pos, {"text": "+1", "color": Color("#ffd24a")})
 	if f.has("evo_kill") and Time.get_ticks_msec() <= int(f["evo_kill"]["until"]) and str(f["evo_kill"]["event"]) != "":
 		_notify_enchant_owner(int(f["evo_kill"]["peer"]), str(f["evo_kill"]["event"]), {})
+	if f.has("combo_marks"):
+		var by_peer: Dictionary = {}
+		for cm in (f["combo_marks"] as Dictionary).values():
+			if Time.get_ticks_msec() <= int(cm["until"]):
+				var ns: Array = by_peer.get(int(cm["peer"]), [])
+				ns.append(int(cm["n"]))
+				by_peer[int(cm["peer"])] = ns
+		for peer in by_peer:
+			_notify_enchant_owner(int(peer), "combo_death", {"pos": pos, "ns": by_peer[peer]})
+	if f.has("combo_chain") and Time.get_ticks_msec() <= int(f["combo_chain"]["until"]) and Enemy.combo_chain_ok():
+		var cc: Dictionary = f["combo_chain"]
+		tree.create_timer(0.08).timeout.connect(func() -> void: Enemy.combo_chain_burst(tree, pos, cc))
 	if f.has("chain_bomb") and Time.get_ticks_msec() <= int(f["chain_bomb"]["until"]):
 		var cb: Dictionary = f["chain_bomb"]
 		deferred.append([60.0, float(cb["ap"]) * 0.6, int(cb["peer"]), "chain_bomb", Color(1.0, 0.7, 0.3)])
@@ -1788,7 +2212,11 @@ func _on_death_elements() -> void:
 		return
 	var pos: Vector2 = global_position
 	var stacks: int = _poison_stack_time.size()
+	var prev_applier: int = dot_applier
+	var poison_owner: int = _top_owner(_poison_owner_weights())
+	var bleed_owner: int = _top_owner(_bleed_owner_weights)
 	if not _plague.is_empty() and stacks > 0:
+		dot_applier = int(_plague.get("peer", poison_owner))
 		var n: int = int(round(float(stacks) * float(_plague.get("ratio", 0.5))))
 		if n > 0:
 			var dur: float = float(_plague.get("dur", 10.0))
@@ -1806,6 +2234,7 @@ func _on_death_elements() -> void:
 		if bool(_plague.get("final", false)):
 			_notify_enchant_owner(int(_plague.get("peer", 0)), "plague_death", {})
 	if not _death_poison_burst.is_empty() and stacks > 0:
+		dot_applier = int(_death_poison_burst.get("peer", poison_owner))
 		for v in ElementReactions._nearest(tree, self, pos, 100.0, 8):
 			v._receive_plague(int(_death_poison_burst["stacks"]), float(_death_poison_burst["dps"]), float(_death_poison_burst["cap"]), float(_death_poison_burst["dur"]), {})
 		EnchantFxScript.play(tree, "burst", pos, {"palette": "void", "count": 12, "speed": 110.0, "life": 0.4})
@@ -1813,9 +2242,12 @@ func _on_death_elements() -> void:
 		var avg: float = _poison_dps_average()
 		for v in ElementReactions._nearest(tree, self, pos, 150.0, 2):
 			if stacks > 1:
-				v._receive_plague(stacks / 2, avg, 200.0, 10.0, {})
+				dot_applier = poison_owner
+				v._receive_plague(stacks / 2, avg, POISON_CHAIN_CAP, 10.0, {})
 			if bleed_stacks > 1:
+				dot_applier = bleed_owner
 				v.apply_bleed(bleed_tick_damage_per_stack, bleed_stacks / 2, maxi(v.bleed_stacks + bleed_stacks / 2, 5))
+	dot_applier = prev_applier
 	_on_death_enchant_flags(tree, pos, stacks)
 	if _shock_death_bolt and shock_time_left > 0.0:
 		var ap: float = _shock_ap
@@ -1833,12 +2265,16 @@ func apply_bleed(tick_damage_per_stack: float, stacks_to_add: int, max_stacks: i
 	_ew_wake()
 	if is_dead:
 		return
-	if NetworkManager.is_multiplayer_active and not NetworkManager.is_host:
+	if NetworkManager.net_active(self) and not NetworkManager.is_host:
 		var net_id: int = int(get_meta("network_enemy_id", 0))
 		if net_id > 0:
 			NetworkManager.request_enemy_effect.rpc_id(NetworkManager._host_peer_id(), net_id, "bleed", tick_damage_per_stack, float(stacks_to_add), float(max_stacks))
 		return
 	var had_elements: Dictionary = {} if _in_element_apply else _element_snapshot()
+	if bleed_stacks <= 0:
+		_bleed_owner_weights.clear()
+	var who: int = _dot_owner_now()
+	_bleed_owner_weights[who] = float(_bleed_owner_weights.get(who, 0.0)) + float(maxi(1, stacks_to_add))
 	bleed_tick_damage_per_stack = tick_damage_per_stack
 	bleed_stacks = min(bleed_stacks + max(1, stacks_to_add), max_stacks)
 	_legacy_element_touched("kanama", had_elements)
@@ -1851,9 +2287,9 @@ func _process_bleed(delta: float) -> void:
 	if _bleed_tick_timer <= 0.0:
 		_bleed_tick_timer += _bleed_interval
 		var bleed_mult: float = 2.0 if Time.get_ticks_msec() < _bleed_double_until_msec else 1.0
-		_take_dot_damage(bleed_tick_damage_per_stack * bleed_stacks * bleed_mult, 0.0, "dot:kanama", _bleed_interval)
+		_take_dot_split(bleed_tick_damage_per_stack * bleed_stacks * bleed_mult, 0.0, "dot:kanama", _bleed_interval, _bleed_owner_weights)
 		_spawn_bleed_fx()
-		if NetworkManager.is_multiplayer_active and NetworkManager.is_host:
+		if NetworkManager.net_active(self) and NetworkManager.is_host:
 			var net_id: int = int(get_meta("network_enemy_id", 0))
 			if net_id > 0:
 				NetworkManager.broadcast_enemy_vfx.rpc(net_id, "bleed")
@@ -1872,7 +2308,7 @@ func apply_chill(_stacks_to_add: int) -> void:
 	_ew_wake()
 	if is_dead:
 		return
-	if NetworkManager.is_multiplayer_active and not NetworkManager.is_host:
+	if NetworkManager.net_active(self) and not NetworkManager.is_host:
 		var net_id: int = int(get_meta("network_enemy_id", 0))
 		if net_id > 0:
 			NetworkManager.request_enemy_effect.rpc_id(NetworkManager._host_peer_id(), net_id, "chill", 1.0, 0.0, 0.0)
@@ -1908,7 +2344,7 @@ func apply_slow(percent: float, duration: float, allow_boss: bool = false) -> vo
 	_ew_wake()
 	if is_dead or (is_boss and not allow_boss):
 		return
-	if NetworkManager.is_multiplayer_active and not NetworkManager.is_host:
+	if NetworkManager.net_active(self) and not NetworkManager.is_host:
 		var net_id: int = int(get_meta("network_enemy_id", 0))
 		if net_id > 0:
 			NetworkManager.request_enemy_effect.rpc_id(NetworkManager._host_peer_id(), net_id, "slow", percent, duration, 1.0 if allow_boss else 0.0)
@@ -1916,7 +2352,7 @@ func apply_slow(percent: float, duration: float, allow_boss: bool = false) -> vo
 	_slow_percent = max(_slow_percent, min(percent, 0.80))
 	_slow_timer = duration
 	_spawn_slow_status_fx(duration)
-	if NetworkManager.is_multiplayer_active and NetworkManager.is_host and _slow_fx_broadcast_cooldown <= 0.0:
+	if NetworkManager.net_active(self) and NetworkManager.is_host and _slow_fx_broadcast_cooldown <= 0.0:
 		var net_id: int = int(get_meta("network_enemy_id", 0))
 		if net_id > 0:
 			_slow_fx_broadcast_cooldown = SLOW_FX_BROADCAST_INTERVAL
@@ -1944,7 +2380,7 @@ func apply_root(duration: float, style: int = 0) -> void:
 	_ew_wake()
 	if is_dead or is_boss:
 		return
-	if NetworkManager.is_multiplayer_active and not NetworkManager.is_host:
+	if NetworkManager.net_active(self) and not NetworkManager.is_host:
 		var net_id: int = int(get_meta("network_enemy_id", 0))
 		if net_id > 0:
 			NetworkManager.request_enemy_effect.rpc_id(NetworkManager._host_peer_id(), net_id, "root", duration, float(style), 0.0)
@@ -1973,7 +2409,7 @@ func apply_madness(duration: float) -> void:
 	_ew_wake()
 	if is_dead or is_boss or is_elite or duration <= 0.0:
 		return
-	if NetworkManager.is_multiplayer_active and not NetworkManager.is_host:
+	if NetworkManager.net_active(self) and not NetworkManager.is_host:
 		var net_id: int = int(get_meta("network_enemy_id", 0))
 		if net_id > 0:
 			NetworkManager.request_enemy_effect.rpc_id(NetworkManager._host_peer_id(), net_id, "madness", duration, 0.0, 0.0)
@@ -2045,7 +2481,7 @@ func _set_mad_visual(on: bool, duration: float = 0.0) -> void:
 		_spawn_mad_status_fx(duration)
 	else:
 		_remove_mad_status_fx()
-	if NetworkManager.is_multiplayer_active and NetworkManager.is_host:
+	if NetworkManager.net_active(self) and NetworkManager.is_host:
 		var net_id: int = int(get_meta("network_enemy_id", 0))
 		if net_id > 0:
 			if on:
@@ -2087,7 +2523,7 @@ func _set_root_visual(on: bool, duration: float = 0.0, style: int = 0) -> void:
 		_spawn_entangle_fx(duration, style)
 	else:
 		_remove_entangle_fx()
-	if NetworkManager.is_multiplayer_active and NetworkManager.is_host:
+	if NetworkManager.net_active(self) and NetworkManager.is_host:
 		var net_id: int = int(get_meta("network_enemy_id", 0))
 		if net_id > 0:
 			if on:
@@ -2127,12 +2563,13 @@ func apply_bee_poison(tick_damage_per_stack: float, plague: bool = false) -> voi
 	_ew_wake()
 	if is_dead:
 		return
-	if NetworkManager.is_multiplayer_active and not NetworkManager.is_host:
+	if NetworkManager.net_active(self) and not NetworkManager.is_host:
 		var net_id: int = int(get_meta("network_enemy_id", 0))
 		if net_id > 0:
 			NetworkManager.request_enemy_effect.rpc_id(NetworkManager._host_peer_id(), net_id, "bee_poison", tick_damage_per_stack, 1.0 if plague else 0.0, 0.0)
 		return
 	_bee_poison_per_tick_damage = tick_damage_per_stack
+	_bee_owner = _dot_owner_now()
 	if plague:
 		_bee_plague = true
 	if _bee_poison_stacks.size() < BEE_POISON_MAX_STACKS:
@@ -2161,13 +2598,15 @@ func _spread_bee_plague() -> void:
 			cand.append([d, e])
 	cand.sort_custom(func(a: Array, b: Array) -> bool: return float(a[0]) < float(b[0]))
 	for i in range(mini(BEE_PLAGUE_MAX_TARGETS, cand.size())):
-		(cand[i][1] as Node).call("receive_bee_plague", stacks, _bee_poison_per_tick_damage)
+		(cand[i][1] as Node).call("receive_bee_plague", stacks, _bee_poison_per_tick_damage, _bee_owner)
 
 
-func receive_bee_plague(stacks: Array, tick_damage_per_stack: float) -> void:
+func receive_bee_plague(stacks: Array, tick_damage_per_stack: float, owner_peer: int = 0) -> void:
 	_ew_wake()
 	if is_dead:
 		return
+	if owner_peer > 0:
+		_bee_owner = owner_peer
 	_bee_plague = true
 	_bee_poison_per_tick_damage = maxf(_bee_poison_per_tick_damage, tick_damage_per_stack)
 	for life in stacks:
@@ -2189,13 +2628,13 @@ func _process_bee_poison(delta: float) -> void:
 	_bee_poison_tick_timer -= delta
 	if _bee_poison_tick_timer <= 0.0:
 		_bee_poison_tick_timer += BEE_POISON_TICK_INTERVAL
-		_take_dot_damage(_bee_poison_stacks.size() * _bee_poison_per_tick_damage, 0.0, "dot:ari_zehri", BEE_POISON_TICK_INTERVAL)
+		_take_dot_damage(_bee_poison_stacks.size() * _bee_poison_per_tick_damage, 0.0, "dot:ari_zehri", BEE_POISON_TICK_INTERVAL, _bee_owner)
 
 
 const CHILL_TINT_COLOR := Color(0.62, 0.8, 1.05, 1.0)
 
 func _status_tint_color() -> Color:
-	if is_raging or boss_enraged:
+	if is_raging or boss_enraged or (_surge_left > 0.0 and _surge_kind == "cry"):
 		return RAGE_TINT_COLOR
 	if chill_stacks > 0:
 		return CHILL_TINT_COLOR
@@ -2218,11 +2657,11 @@ func _apply_frost_slow_host(percent: float, duration: float) -> void:
 		return
 	_slow_percent = maxf(_slow_percent, minf(percent, FROST_SLOW_MAX))
 	_slow_timer = maxf(_slow_timer, duration)
-	_spawn_frost_chill_fx(duration)
-	if NetworkManager.is_multiplayer_active and NetworkManager.is_host:
+	_spawn_frost_chill_fx(duration, true)
+	if NetworkManager.net_active(self) and NetworkManager.is_host:
 		var net_id: int = int(get_meta("network_enemy_id", 0))
 		if net_id > 0:
-			NetworkManager.broadcast_enemy_vfx.rpc(net_id, "frost_slow_start", {"duration": duration})
+			NetworkManager.broadcast_enemy_vfx.rpc(net_id, "frost_slow_start", {"duration": duration, "tint_only": true})
 
 
 func _frost_chill_active() -> bool:
@@ -2252,7 +2691,7 @@ func _apply_chill_tint_host(duration: float) -> void:
 	if is_dead or duration <= 0.0:
 		return
 	_spawn_frost_chill_fx(duration, true)
-	if NetworkManager.is_multiplayer_active and NetworkManager.is_host:
+	if NetworkManager.net_active(self) and NetworkManager.is_host:
 		var net_id: int = int(get_meta("network_enemy_id", 0))
 		if net_id > 0:
 			NetworkManager.broadcast_enemy_vfx.rpc(net_id, "frost_slow_start", {"duration": duration, "tint_only": true})
@@ -2274,7 +2713,7 @@ func _enter_rage_mode() -> void:
 	_ew_wake()
 	is_raging = true
 	_refresh_chill_tint()
-	if NetworkManager.is_multiplayer_active and NetworkManager.is_host:
+	if NetworkManager.net_active(self) and NetworkManager.is_host:
 		var net_id: int = int(get_meta("network_enemy_id", 0))
 		if net_id > 0:
 			NetworkManager.broadcast_enemy_vfx.rpc(net_id, "rage_start")
@@ -2301,11 +2740,85 @@ func set_gate_rush(mult: float) -> void:
 		_ew_push_state()
 
 
+const SurgeFxScript := preload("res://scripts/creature_surge_fx.gd")
+var _surge_left: float = 0.0
+var _surge_mult: float = 1.0
+var _surge_kind: String = ""
+var _surge_fx: Node2D = null
+
+
+func start_surge(kind: String, duration: float, mult: float) -> void:
+	if is_dead or duration <= 0.0:
+		return
+	_ew_wake()
+	_surge_mult = maxf(mult, _surge_mult if _surge_left > 0.0 else 1.0)
+	_surge_left = maxf(_surge_left, duration)
+	_surge_kind = kind
+	_show_surge(kind, duration)
+	if NetworkManager.net_active(self) and NetworkManager.is_host:
+		var net_id: int = int(get_meta("network_enemy_id", 0))
+		if net_id > 0:
+			NetworkManager.broadcast_enemy_vfx.rpc(net_id, "surge", {"k": kind, "t": duration})
+	if _ew_slot >= 0 and _ew_world != null:
+		_ew_push_state()
+
+
+func _show_surge(kind: String, duration: float) -> void:
+	_surge_kind = kind
+	_surge_left = maxf(_surge_left, duration)
+	if _surge_fx == null or not is_instance_valid(_surge_fx):
+		_surge_fx = SurgeFxScript.new()
+		add_child(_surge_fx)
+	_surge_fx.call("restart", kind, duration)
+	_refresh_chill_tint()
+
+
+func _process_surge(delta: float) -> void:
+	_surge_left -= delta
+	if _surge_left > 0.0:
+		return
+	_surge_left = 0.0
+	_surge_mult = 1.0
+	_surge_kind = ""
+	_refresh_chill_tint()
+
+
+func _surge_speed_mult() -> float:
+	return _surge_mult if _surge_left > 0.0 else 1.0
+
+
+func surge_active() -> bool:
+	return _surge_left > 0.0
+
+
 func teleport_to(pos: Vector2) -> void:
 	if _ew_slot >= 0 and _ew_world != null:
 		_ew_world.set_position(_ew_slot, pos)
 		_ew_world.set_knockback(_ew_slot, Vector2.ZERO)
 	global_position = pos
+
+
+var _carry_until_msec: int = 0
+
+
+func carry_to(pos: Vector2, hold: float) -> void:
+	_ew_wake()
+	if NetworkManager.net_active(self) and not NetworkManager.is_host:
+		_carry_until_msec = Time.get_ticks_msec() + int(hold * 1000.0)
+		_network_target_position = pos
+		_network_velocity = Vector2.ZERO
+		if _ew_slot >= 0 and _ew_world != null:
+			_ew_world.set_position(_ew_slot, pos)
+			_ew_world.set_net_target(_ew_slot, pos, Vector2.ZERO)
+		global_position = pos
+		return
+	teleport_to(pos)
+	if not is_frozen:
+		is_frozen = true
+		is_stunned = true
+		velocity = Vector2.ZERO
+		_ew_push_frozen_now()
+	_freeze_timer = maxf(_freeze_timer, hold)
 
 
 func _refresh_chill_tint() -> void:
@@ -2322,7 +2835,7 @@ func apply_stun(duration: float) -> void:
 	_ew_wake()
 	if is_dead or is_boss:
 		return
-	if NetworkManager.is_multiplayer_active and not NetworkManager.is_host:
+	if NetworkManager.net_active(self) and not NetworkManager.is_host:
 		var net_id: int = int(get_meta("network_enemy_id", 0))
 		if net_id > 0:
 			NetworkManager.request_enemy_effect.rpc_id(NetworkManager._host_peer_id(), net_id, "stun", duration, 0.0, 0.0)
@@ -2337,7 +2850,7 @@ func apply_stun(duration: float) -> void:
 	if _freeze_status_fx and is_instance_valid(_freeze_status_fx):
 		_freeze_status_fx.queue_free()
 		_freeze_status_fx = null
-		if NetworkManager.is_multiplayer_active and NetworkManager.is_host:
+		if NetworkManager.net_active(self) and NetworkManager.is_host:
 			var net_id: int = int(get_meta("network_enemy_id", 0))
 			if net_id > 0:
 				NetworkManager.broadcast_enemy_vfx.rpc(net_id, "freeze_stop")
@@ -2347,7 +2860,7 @@ func apply_stun(duration: float) -> void:
 		add_child(_stun_status_fx)
 		if _stun_status_fx.has_method("setup"):
 			_stun_status_fx.setup(duration)
-		if NetworkManager.is_multiplayer_active and NetworkManager.is_host:
+		if NetworkManager.net_active(self) and NetworkManager.is_host:
 			var net_id: int = int(get_meta("network_enemy_id", 0))
 			if net_id > 0:
 				NetworkManager.broadcast_enemy_vfx.rpc(net_id, "stun_start", {"duration": duration})
@@ -2364,7 +2877,7 @@ func apply_pembe_prison(duration: float, hp: float) -> void:
 	_ew_wake()
 	if is_dead or duration <= 0.0 or hp <= 0.0:
 		return
-	if NetworkManager.is_multiplayer_active and not NetworkManager.is_host:
+	if NetworkManager.net_active(self) and not NetworkManager.is_host:
 		var net_id: int = int(get_meta("network_enemy_id", 0))
 		if net_id > 0:
 			NetworkManager.request_enemy_effect.rpc_id(NetworkManager._host_peer_id(), net_id, "pembe_prison", duration, hp, 0.0)
@@ -2373,7 +2886,7 @@ func apply_pembe_prison(duration: float, hp: float) -> void:
 	_pembe_prison_hp = hp
 	_start_freeze_inner(duration, false)
 	show_pembe_prison(duration)
-	if NetworkManager.is_multiplayer_active and NetworkManager.is_host:
+	if NetworkManager.net_active(self) and NetworkManager.is_host:
 		var net_id: int = int(get_meta("network_enemy_id", 0))
 		if net_id > 0:
 			NetworkManager.broadcast_enemy_vfx.rpc(net_id, "pembe_prison", {"duration": duration})
@@ -2392,7 +2905,7 @@ func _process_pembe_prison(delta: float) -> void:
 		return
 	_pembe_prison_t = 0.0
 	hide_pembe_prison()
-	if NetworkManager.is_multiplayer_active and NetworkManager.is_host:
+	if NetworkManager.net_active(self) and NetworkManager.is_host:
 		var net_id: int = int(get_meta("network_enemy_id", 0))
 		if net_id > 0:
 			NetworkManager.broadcast_enemy_vfx.rpc(net_id, "pembe_prison_stop")
@@ -2416,7 +2929,7 @@ func apply_freeze_full(duration: float, allow_boss: bool = false) -> void:
 	_ew_wake()
 	if is_dead or (is_boss and not allow_boss):
 		return
-	if NetworkManager.is_multiplayer_active and not NetworkManager.is_host:
+	if NetworkManager.net_active(self) and not NetworkManager.is_host:
 		var net_id: int = int(get_meta("network_enemy_id", 0))
 		if net_id > 0:
 			NetworkManager.request_enemy_effect.rpc_id(NetworkManager._host_peer_id(), net_id, "freeze", duration, 1.0 if allow_boss else 0.0, 0.0)
@@ -2442,7 +2955,7 @@ func _start_freeze_inner(duration: float, show_fx: bool = true) -> void:
 	if _stun_status_fx and is_instance_valid(_stun_status_fx):
 		_stun_status_fx.queue_free()
 		_stun_status_fx = null
-		if NetworkManager.is_multiplayer_active and NetworkManager.is_host:
+		if NetworkManager.net_active(self) and NetworkManager.is_host:
 			var net_id: int = int(get_meta("network_enemy_id", 0))
 			if net_id > 0:
 				NetworkManager.broadcast_enemy_vfx.rpc(net_id, "stun_stop")
@@ -2454,7 +2967,7 @@ func _start_freeze_inner(duration: float, show_fx: bool = true) -> void:
 		add_child(_freeze_status_fx)
 	if _freeze_status_fx.has_method("setup"):
 		_freeze_status_fx.setup(duration, _body_radius)
-	if NetworkManager.is_multiplayer_active and NetworkManager.is_host:
+	if NetworkManager.net_active(self) and NetworkManager.is_host:
 		var net_id: int = int(get_meta("network_enemy_id", 0))
 		if net_id > 0:
 			NetworkManager.broadcast_enemy_vfx.rpc(net_id, "freeze_start", {"duration": duration})
@@ -2487,7 +3000,7 @@ func _find_closest_target_player() -> Node2D:
 				min_d = d
 				closest = local_p as Node2D
 
-	if NetworkManager.is_multiplayer_active:
+	if NetworkManager.net_active(self):
 		for rp: Node in get_tree().get_nodes_in_group("remote_players"):
 			if not is_instance_valid(rp):
 				continue
@@ -2507,7 +3020,7 @@ func _find_closest_target_player() -> Node2D:
 		if not is_instance_valid(ally) or ally.get("taunt_only") == true:
 			continue
 		var is_d2: bool = ally.get("is_dead") if "is_dead" in ally else false
-		if not is_d2:
+		if not is_d2 and not LimboScript.ally_sheltered(ally):
 			var d2: float = global_position.distance_to(ally.global_position)
 			if d2 <= ALLY_AGGRO_RADIUS:
 				d2 *= ALLY_AGGRO_BIAS
@@ -2545,7 +3058,7 @@ func _process_freeze(delta: float) -> void:
 		if _stun_status_fx and is_instance_valid(_stun_status_fx):
 			_stun_status_fx.queue_free()
 		_stun_status_fx = null
-		if NetworkManager.is_multiplayer_active and NetworkManager.is_host:
+		if NetworkManager.net_active(self) and NetworkManager.is_host:
 			var net_id: int = int(get_meta("network_enemy_id", 0))
 			if net_id > 0:
 				NetworkManager.broadcast_enemy_vfx.rpc(net_id, "freeze_stop")
@@ -2556,7 +3069,7 @@ func apply_fear(source_pos: Vector2, duration: float = FEAR_DURATION) -> void:
 	_ew_wake()
 	if is_dead or is_boss:
 		return
-	if NetworkManager.is_multiplayer_active and not NetworkManager.is_host:
+	if NetworkManager.net_active(self) and not NetworkManager.is_host:
 		var net_id: int = int(get_meta("network_enemy_id", 0))
 		if net_id > 0:
 			NetworkManager.request_enemy_effect.rpc_id(NetworkManager._host_peer_id(), net_id, "fear", duration, source_pos.x, source_pos.y)
@@ -2576,7 +3089,7 @@ func apply_fear_wander(duration: float, affect_boss: bool = false) -> void:
 	_ew_wake()
 	if is_dead or (is_boss and not affect_boss):
 		return
-	if NetworkManager.is_multiplayer_active and not NetworkManager.is_host:
+	if NetworkManager.net_active(self) and not NetworkManager.is_host:
 		var net_id: int = int(get_meta("network_enemy_id", 0))
 		if net_id > 0:
 			NetworkManager.request_enemy_effect.rpc_id(NetworkManager._host_peer_id(), net_id, "fear_wander", duration, 1.0 if affect_boss else 0.0, 0.0)
@@ -2608,6 +3121,16 @@ const SEA_SPEED_MULT := 0.75
 const TerrainCollisionScript := preload("res://scripts/terrain_collision.gd")
 var _sea_slow_on: bool = preload("res://scripts/map_profiles.gd").creatures_from_sea()
 var _sea_wading: bool = false
+var _wade_slow: bool = false
+
+
+func set_wade_slow(on: bool) -> void:
+	if on == _wade_slow:
+		return
+	_wade_slow = on
+	if _ew_slot >= 0 and not _ew_puppet:
+		_ew_push_speed_mult()
+
 
 func apply_base_repel(center: Vector2, duration: float) -> void:
 	if is_dead:
@@ -2640,7 +3163,7 @@ func begin_boss_retreat(center: Vector2) -> void:
 		away = Vector2.RIGHT.rotated(randf() * TAU)
 	apply_fear(global_position - away.normalized() * 100000.0, RETREAT_FEAR_SEC)
 	set_gate_rush(RETREAT_SPEED_MULT)
-	if NetworkManager.is_multiplayer_active and NetworkManager.is_host:
+	if NetworkManager.net_active(self) and NetworkManager.is_host:
 		var net_id: int = int(get_meta("network_enemy_id", 0))
 		if net_id > 0:
 			NetworkManager.broadcast_enemy_vfx.rpc(net_id, "boss_retreat")
@@ -2710,7 +3233,7 @@ func _set_fear_visual(on: bool, duration: float = 0.0, announce: bool = true) ->
 		_spawn_fear_status_fx(duration)
 	else:
 		_remove_fear_status_fx()
-	if (announce or not on) and NetworkManager.is_multiplayer_active and NetworkManager.is_host:
+	if (announce or not on) and NetworkManager.net_active(self) and NetworkManager.is_host:
 		var net_id: int = int(get_meta("network_enemy_id", 0))
 		if net_id > 0:
 			if on:
@@ -2768,10 +3291,10 @@ var _last_net_force_msec: int = -100000
 
 func apply_knockback_force(dir: Vector2, force: float) -> void:
 	_ew_wake()
-	if force <= 0.0:
+	if force <= 0.0 or anchored:
 		return
 	var d: Vector2 = dir.normalized() if dir.length() > 0.001 else Vector2.RIGHT
-	if NetworkManager.is_multiplayer_active and not NetworkManager.is_host:
+	if NetworkManager.net_active(self) and not NetworkManager.is_host:
 		var net_id: int = int(get_meta("network_enemy_id", 0))
 		if net_id <= 0:
 			return
@@ -2797,11 +3320,11 @@ func apply_knockback_force(dir: Vector2, force: float) -> void:
 const SKILL_PUSH_BOSS_MULT := 0.4
 func apply_skill_push(dir: Vector2, distance: float, ult: bool = false) -> void:
 	_ew_wake()
-	if distance <= 0.0 or is_dead:
+	if distance <= 0.0 or is_dead or anchored:
 		return
 	if is_boss and not ult:
 		return
-	if NetworkManager.is_multiplayer_active and not NetworkManager.is_host:
+	if NetworkManager.net_active(self) and not NetworkManager.is_host:
 		var net_id: int = int(get_meta("network_enemy_id", 0))
 		if net_id > 0:
 			NetworkManager.request_enemy_skill_push.rpc_id(NetworkManager._host_peer_id(), net_id, dir, distance)
@@ -2825,9 +3348,9 @@ var _last_knockback_msec: int = -100000
 
 func apply_knockback_distance(dir: Vector2, distance: float) -> void:
 	_ew_wake()
-	if distance <= 0.0:
+	if distance <= 0.0 or anchored:
 		return
-	if NetworkManager.is_multiplayer_active and not NetworkManager.is_host:
+	if NetworkManager.net_active(self) and not NetworkManager.is_host:
 		var net_id: int = int(get_meta("network_enemy_id", 0))
 		if net_id > 0:
 			NetworkManager.request_enemy_knockback.rpc_id(NetworkManager._host_peer_id(), net_id, dir, distance)
@@ -3016,6 +3539,7 @@ func _size_extra() -> float:
 func _ready() -> void:
 	PhysicsInterp.opt_in(self)
 	add_to_group("enemies")
+	CreatureAmbientSound.ensure(get_tree())
 	_is_lich = LichFlame.is_lich(self)
 	speed *= GLOBAL_SPEED_SCALE * EntityScale.SPEED
 	if not is_ranged:
@@ -3034,6 +3558,9 @@ func _ready() -> void:
 	if frame_sprite and idle_texture == null:
 		idle_texture = _derive_idle_texture(walk_texture)
 	_setup_attack_timing()
+	_is_minotaur = scene_file_path.ends_with("enemy_minotaur1.tscn")
+	if _is_minotaur:
+		add_child(MinotaurStepsScript.new())
 
 	if anim_sprite and anim_sprite.sprite_frames and anim_sprite.sprite_frames.has_animation("walk"):
 		anim_sprite.play("walk")
@@ -3099,6 +3626,7 @@ const EW_F_FEAR_FLEE := 1 << 10
 const EW_F_FEAR_WANDER := 1 << 11
 const EW_F_UNTARGETABLE := 1 << 12
 const EW_F_PUPPET := 1 << 13
+const EW_F_ANCHORED := 1 << 14
 const EW_E_MELEE := 0
 const EW_E_BARRIER_HIT := 1
 const EW_E_GHOST_REVEAL := 2
@@ -3154,7 +3682,7 @@ func _ew_try_register() -> void:
 		return
 	if not EnemyWorldConfigScript.enabled():
 		return
-	_ew_puppet = NetworkManager.is_multiplayer_active and not NetworkManager.is_host
+	_ew_puppet = NetworkManager.net_active(self) and not NetworkManager.is_host
 	if _ew_puppet and not EnemyWorldConfigScript.puppets_enabled():
 		return
 	if is_dead or not is_inside_tree():
@@ -3195,6 +3723,13 @@ func _ew_try_register() -> void:
 func _ew_unregister() -> void:
 	if _ew_slot < 0:
 		return
+	if not is_instance_valid(_ew_world):
+		_ew_slot = -1
+		_ew_world = null
+		_ew_dormant = false
+		_ew_hold = false
+		_ew_awake = false
+		return
 	_sprite_row = _ew_world.get_facing_row(_ew_slot)
 	_flip_h = _ew_world.get_face_left(_ew_slot)
 	_interp_prev_pos = global_position
@@ -3228,7 +3763,7 @@ func _ew_wake() -> void:
 
 func _ew_still_active() -> bool:
 	if _ew_puppet:
-		return _flash_time_left > 0.0 or mark_stacks > 0 or _state_duration > 0.0 or (_state != State.WALK and _state != State.IDLE)
+		return _flash_time_left > 0.0 or mark_stacks > 0 or _surge_left > 0.0 or _state_duration > 0.0 or (_state != State.WALK and _state != State.IDLE)
 	if _ew_hard_active():
 		return true
 	return not _ew_dormant and (_abilities != null or (_ew_hold and _state_duration > 0.0) or (item_shield_max > 0.0 and (item_shield_regen_delay > 0.0 or item_shield_hp < item_shield_max)))
@@ -3242,7 +3777,7 @@ func _ew_hard_active() -> bool:
 			or shock_time_left > 0.0 or _sleep_time > 0.0 or not _plague.is_empty() or not _enchant_flags.is_empty() \
 			or chill_stacks > 0 or _boss_chill_stacks > 0 \
 			or _slow_timer > 0.0 or _slow_fx_time_left > 0.0 or _slow_fx_broadcast_cooldown > 0.0 \
-			or _root_timer > 0.0 or not _bee_poison_stacks.is_empty() or is_mad or _sea_wading
+			or _root_timer > 0.0 or not _bee_poison_stacks.is_empty() or is_mad or _sea_wading or _surge_left > 0.0
 
 
 func _ew_try_dormant(delta: float) -> bool:
@@ -3399,7 +3934,7 @@ func _ew_tick(delta: float) -> void:
 			or shock_time_left > 0.0 or _sleep_time > 0.0 or chill_stacks > 0 or _boss_chill_stacks > 0 or _slow_timer > 0.0 \
 			or _slow_fx_time_left > 0.0 or _slow_fx_broadcast_cooldown > 0.0 or _root_timer > 0.0 or is_mad \
 			or (_state != State.WALK and _state != State.IDLE) or not _poison_stack_time.is_empty() or not _plague.is_empty() \
-			or not _enchant_flags.is_empty() or not _bee_poison_stacks.is_empty() or _sea_wading):
+			or not _enchant_flags.is_empty() or not _bee_poison_stacks.is_empty() or _sea_wading or _surge_left > 0.0):
 		if _abilities.process_fast(delta):
 			if _ew_try_dormant(delta):
 				_ew_awake = false
@@ -3456,6 +3991,8 @@ func _ew_tick(delta: float) -> void:
 		_process_madness(delta)
 	if not _bee_poison_stacks.is_empty():
 		_process_bee_poison(delta)
+	if _surge_left > 0.0:
+		_process_surge(delta)
 	if is_dead or _ew_slot < 0:
 		return
 	if _state_duration > 0.0:
@@ -3477,6 +4014,8 @@ func _ew_tick_puppet(delta: float) -> void:
 		_tick_hit_flash(delta)
 	if mark_stacks > 0:
 		_process_mark(delta)
+	if _surge_left > 0.0:
+		_process_surge(delta)
 	if is_dead or _ew_slot < 0:
 		return
 	_update_state_timer(delta)
@@ -3485,6 +4024,21 @@ func _ew_tick_puppet(delta: float) -> void:
 		_advance_frame_sprite(delta)
 	_ew_push_state()
 	_ew_awake = _ew_still_active()
+
+func _ew_push_speed_mult() -> void:
+	var sm: float = maxf(0.0, 1.0 - chill_stacks * 0.20) * maxf(0.0, 1.0 - _slow_percent)
+	if _base_repel:
+		sm *= BASE_REPEL_SPEED_MULT
+	if _sea_slow_on and not _ew_puppet:
+		_sea_wading = TerrainCollisionScript.in_water(global_position)
+		if _sea_wading:
+			sm *= SEA_SPEED_MULT
+	if _wade_slow and not _ew_puppet:
+		sm *= SEA_SPEED_MULT
+	if sm != _ew_sent_speed_mult:
+		_ew_sent_speed_mult = sm
+		_ew_world.set_speed_mult(_ew_slot, sm)
+
 
 func _ew_push_state() -> void:
 	var f: int = 0
@@ -3508,23 +4062,16 @@ func _ew_push_state() -> void:
 		f |= EW_F_UNTARGETABLE
 	if _ew_puppet:
 		f |= EW_F_PUPPET
+	if anchored:
+		f |= EW_F_ANCHORED
 	if f != _ew_sent_flags:
 		_ew_sent_flags = f
 		_ew_world.set_flags(_ew_slot, f)
 	if speed != _ew_sent_speed:
 		_ew_sent_speed = speed
 		_ew_world.set_speed(_ew_slot, speed)
-	var sm: float = maxf(0.0, 1.0 - chill_stacks * 0.20) * maxf(0.0, 1.0 - _slow_percent)
-	if _base_repel:
-		sm *= BASE_REPEL_SPEED_MULT
-	if _sea_slow_on and not _ew_puppet:
-		_sea_wading = TerrainCollisionScript.in_water(global_position)
-		if _sea_wading:
-			sm *= SEA_SPEED_MULT
-	if sm != _ew_sent_speed_mult:
-		_ew_sent_speed_mult = sm
-		_ew_world.set_speed_mult(_ew_slot, sm)
-	var rm: float = (_rage_speed_mult() if is_raging else 1.0) * gate_rush_mult
+	_ew_push_speed_mult()
+	var rm: float = (_rage_speed_mult() if is_raging else 1.0) * gate_rush_mult * _surge_speed_mult()
 	if rm != _ew_sent_rage_mult:
 		_ew_sent_rage_mult = rm
 		_ew_world.set_rage_mult(_ew_slot, rm)
@@ -3553,6 +4100,43 @@ func _ew_push_state() -> void:
 		_ew_world.set_hit_radius(_ew_slot, hr)
 
 
+static var _shot_half_px_cache: Dictionary = {}
+
+
+func get_shot_radius() -> float:
+	if frame_sprite == null:
+		return _body_radius
+	var tex: Texture2D = walk_texture if walk_texture else frame_sprite.texture
+	if tex == null:
+		return _body_radius
+	var key: String = "%s|%d" % [tex.resource_path if tex.resource_path != "" else str(tex.get_rid()), cell_size]
+	if not _shot_half_px_cache.has(key):
+		_shot_half_px_cache[key] = EnemyShotTable.HALF_PX[key] if EnemyShotTable.HALF_PX.has(key) else shot_half_px(tex, cell_size)
+	var half_px: float = float(_shot_half_px_cache[key])
+	if half_px <= 0.0:
+		return _body_radius
+	return half_px * absf(frame_sprite.global_scale.x)
+
+
+static func shot_half_px(tex: Texture2D, cell: int) -> float:
+	var img: Image = tex.get_image()
+	if img == null or cell <= 0:
+		return 0.0
+	if img.is_compressed():
+		img.decompress()
+	var size_i: Vector2i = img.get_size()
+	var widths: Array[int] = []
+	for r in range(maxi(1, size_i.y / cell)):
+		for c in range(maxi(1, size_i.x / cell)):
+			var used: Rect2i = img.get_region(Rect2i(c * cell, r * cell, cell, cell).intersection(Rect2i(Vector2i.ZERO, size_i))).get_used_rect()
+			if used.size.x > 0:
+				widths.append(used.size.x)
+	if widths.is_empty():
+		return 0.0
+	widths.sort()
+	return widths[widths.size() / 2] * 0.5
+
+
 func _ew_hit_radius() -> float:
 	if _ew_hit_collision == null or not (_ew_hit_collision.shape is CircleShape2D):
 		return 0.0
@@ -3564,7 +4148,7 @@ func _physics_process(delta: float) -> void:
 	_interp_prev_frame = Engine.get_physics_frames()
 	if _flash_time_left > 0.0:
 		_tick_hit_flash(delta)
-	if NetworkManager.is_multiplayer_active and not NetworkManager.is_host:
+	if NetworkManager.net_active(self) and not NetworkManager.is_host:
 		if _network_state_received and not is_dead:
 			_network_time_since_update += delta
 			var extrap_time: float = min(_network_time_since_update, 0.7)
@@ -3636,7 +4220,7 @@ func _fire_ranged_attack(dir: Vector2, target: Node = null) -> void:
 	proj.tint = tint
 	get_tree().current_scene.call_deferred("add_child", proj)
 
-	if NetworkManager.is_multiplayer_active and NetworkManager.is_host:
+	if NetworkManager.net_active(self) and NetworkManager.is_host:
 		var net_id: int = int(get_meta("network_enemy_id", 0))
 		NetworkManager.broadcast_enemy_projectile.rpc(origin, dir, false, tint, net_id, style)
 
@@ -3657,7 +4241,7 @@ func _fire_homing_attack(target: Node2D = null) -> void:
 	proj.tint = (LichFlame.TINT if _is_lich else projectile_tint).lightened(0.35)
 	get_tree().current_scene.call_deferred("add_child", proj)
 
-	if NetworkManager.is_multiplayer_active and NetworkManager.is_host:
+	if NetworkManager.net_active(self) and NetworkManager.is_host:
 		var net_id: int = int(get_meta("network_enemy_id", 0))
 		NetworkManager.broadcast_enemy_projectile.rpc(origin, proj.direction, false, proj.tint, net_id, proj.style)
 
@@ -3761,7 +4345,8 @@ func _enter_state(new_state: int, duration: float = 0.0) -> void:
 
 
 func _broadcast_attack_state() -> void:
-	if NetworkManager.is_multiplayer_active and NetworkManager.is_host:
+	_play_attack_sfx()
+	if NetworkManager.net_active(self) and NetworkManager.is_host:
 		var net_id: int = int(get_meta("network_enemy_id", 0))
 		if net_id > 0:
 			NetworkManager.broadcast_enemy_vfx.rpc(net_id, "attack_state", {})
@@ -3770,17 +4355,16 @@ func _broadcast_attack_state() -> void:
 func _enter_state_networked() -> void:
 	var dur: float = _anim_length_for(State.ATTACK)
 	_enter_state(State.ATTACK, dur if dur > 0.0 else 0.4)
+	_play_attack_sfx()
 
 
 var _special_tex: Texture2D = null
-var _special_hold: Vector2i = Vector2i(-1, -1)
 var _special_setting: bool = false
 
 
-func play_special_anim(anim_name: String, duration: float = 0.0, hold_from: int = -1, hold_to: int = -1) -> void:
+func play_special_anim(anim_name: String, duration: float = 0.0) -> void:
 	if is_dead or frame_sprite == null:
 		return
-	_special_hold = Vector2i(hold_from, maxi(hold_to, hold_from))
 	var tex: Texture2D = special_textures.get(anim_name) as Texture2D
 	if tex == null:
 		return
@@ -3800,14 +4384,14 @@ func play_special_anim(anim_name: String, duration: float = 0.0, hold_from: int 
 func _broadcast_hit_flash() -> void:
 	if is_boss:
 		return
-	if NetworkManager.is_multiplayer_active and NetworkManager.is_host:
+	if NetworkManager.net_active(self) and NetworkManager.is_host:
 		var net_id: int = int(get_meta("network_enemy_id", 0))
-		if net_id > 0 and not NetworkManager.should_throttle("hitflash_%d" % net_id, 0.1):
-			NetworkManager.broadcast_enemy_vfx.rpc(net_id, "hit_flash", {})
+		if net_id > 0 and not NetworkManager.should_throttle("hitflash_%d" % net_id, HIT_FLASH_MIN_INTERVAL):
+			NetworkManager.broadcast_enemy_vfx_fast.rpc(net_id, "hit_flash", {})
 
 
 func _broadcast_death_state() -> void:
-	if NetworkManager.is_multiplayer_active and NetworkManager.is_host:
+	if NetworkManager.net_active(self) and NetworkManager.is_host:
 		var net_id: int = int(get_meta("network_enemy_id", 0))
 		if net_id > 0:
 			NetworkManager.broadcast_enemy_vfx.rpc(net_id, "death_state", {})
@@ -3882,8 +4466,6 @@ func _advance_frame_sprite(delta: float) -> void:
 				col = int(_frame_time * 1.4) % mini(3, cols)
 			_:
 				col = mini(3 + int(_frame_time * 0.7), cols - 1)
-	elif _special_tex != null and _special_hold.x >= 0 and int(_frame_time) > _special_hold.x:
-		col = mini(_special_hold.x + (int(_frame_time) - _special_hold.x) % (_special_hold.y - _special_hold.x + 1), cols - 1)
 	else:
 		col = min(int(_frame_time), cols - 1)
 	frame_sprite.frame = _sprite_row * cols + col
@@ -3903,6 +4485,11 @@ func _on_hit_area_body_exited(body: Node) -> void:
 func update_network_state(net_position: Vector2, net_dead: bool = false, net_health: float = -1.0, net_shield: float = -1.0, net_raging: bool = false, net_chill: int = -1, net_attacker_id: int = 0) -> void:
 	if net_attacker_id > 0:
 		last_attacker_peer_id = net_attacker_id
+	if _carry_until_msec > 0:
+		if Time.get_ticks_msec() < _carry_until_msec:
+			net_position = global_position
+		else:
+			_carry_until_msec = 0
 	if _ew_slot >= 0:
 		_network_time_since_update = _ew_world.get_net_time(_ew_slot)
 	if _network_state_received and _network_time_since_update > 0.02:
@@ -3947,9 +4534,11 @@ func take_damage(amount: float, is_crit: bool = false, shield_pen_percent: float
 		return
 
 	var _dealer: Node = get_tree().get_first_node_in_group("player")
-	if amount > 0.0 and _bl_src.begins_with("s:") and _dealer and _dealer.has_method("has_item") and _dealer.has_item("kralice_andrea_kitabi") \
+	if HouseSiege.sheltered(_dealer):
+		return
+	if amount > 0.0 and _bl_src.begins_with("s:") and _dealer and _dealer.has_method("has_passive") and _dealer.has_passive("kralice_andrea_kitabi") \
 			and (DamageStatsScript.slot_of(_bl_src) in ["q", "e", "r", "f"]):
-		amount *= 1.3
+		amount *= 1.0 + Items.frac("kralice_andrea_kitabi", "dmg")
 	if amount > 0.0 and _bl_src.begins_with("w:") and _dealer and _dealer.has_method("pembe_weapon_true_ratio"):
 		var pembe_true: float = amount * float(_dealer.pembe_weapon_true_ratio())
 		if pembe_true > 0.0:
@@ -3965,10 +4554,12 @@ func take_damage(amount: float, is_crit: bool = false, shield_pen_percent: float
 		_dealer.match_damage_dealt += amount
 		BalanceLogScript.on_hit(_bl_src, amount, is_crit)
 		HideBrushScript.note_skill_hit(get_tree(), _bl_src)
+		if _bl_src != "" and not _bl_src.begins_with("w:") and _dealer.has_method("on_skill_hit_enemy"):
+			_dealer.on_skill_hit_enemy(self, _bl_src)
 	if amount > 0.0 and _dealer and _dealer.has_method("on_dealer_hit"):
 		_dealer.on_dealer_hit(amount, is_area)
 
-	if NetworkManager.is_multiplayer_active and not NetworkManager.is_host:
+	if NetworkManager.net_active(self) and not NetworkManager.is_host:
 		var net_id: int = int(get_meta("network_enemy_id", 0))
 		if net_id > 0:
 			var host_id: int = NetworkManager._host_peer_id()
@@ -3976,19 +4567,39 @@ func take_damage(amount: float, is_crit: bool = false, shield_pen_percent: float
 				DamageNumbersScript.separate_hits)
 		return
 
-	if NetworkManager.is_multiplayer_active:
+	if NetworkManager.net_active(self):
 		last_attacker_peer_id = multiplayer.get_unique_id()
 	amount = _pre_direct_hit(amount)
 	_apply_damage(amount, is_crit, shield_pen_percent)
 	_post_direct_hit(amount)
 
 
-func _take_dot_damage(amount: float, shield_pen: float = 0.0, bl_src: String = "dot", tick_interval: float = 0.0) -> void:
+func _take_dot_split(amount: float, shield_pen: float, bl_src: String, tick_interval: float, weights: Dictionary) -> void:
+	var total: float = 0.0
+	for who in weights:
+		total += float(weights[who])
+	if weights.size() <= 1 or total <= 0.0:
+		_take_dot_damage(amount, shield_pen, bl_src, tick_interval, _top_owner(weights))
+		return
+	var owners: Array = weights.keys()
+	owners.sort_custom(func(a: int, b: int) -> bool: return float(weights[a]) < float(weights[b]))
+	var left: float = amount
+	for i in range(owners.size()):
+		var part: float = left if i == owners.size() - 1 else floorf(amount * float(weights[owners[i]]) / total)
+		left -= part
+		if part > 0.0:
+			_take_dot_damage(part, shield_pen, bl_src, tick_interval, int(owners[i]))
+
+
+func _take_dot_damage(amount: float, shield_pen: float = 0.0, bl_src: String = "dot", tick_interval: float = 0.0, owner_peer: int = 0) -> void:
 	_ew_wake()
 	if is_dead or is_ability_invisible or amount <= 0.0:
 		return
-	var local_owner: bool = not NetworkManager.is_multiplayer_active or last_attacker_peer_id <= 0 \
-			or (multiplayer.has_multiplayer_peer() and last_attacker_peer_id == multiplayer.get_unique_id())
+	var credit: int = owner_peer if owner_peer > 0 else last_attacker_peer_id
+	var local_owner: bool = not NetworkManager.net_active(self) or credit <= 0 \
+			or (multiplayer.has_multiplayer_peer() and credit == multiplayer.get_unique_id())
+	if not local_owner and NetworkManager.is_host:
+		NetworkManager.queue_dot_credit(credit, bl_src, amount)
 	if local_owner:
 		var dealer: Node = get_tree().get_first_node_in_group("player")
 		if dealer and "match_damage_dealt" in dealer:
@@ -3998,9 +4609,11 @@ func _take_dot_damage(amount: float, shield_pen: float = 0.0, bl_src: String = "
 			dealer.on_dealer_hit(amount, false)
 	_dot_number_interval = tick_interval
 	_dot_number_src = bl_src if bl_src.begins_with("dot:") else ""
+	_dot_number_owner = credit
 	_apply_damage(amount, false, shield_pen)
 	_dot_number_interval = 0.0
 	_dot_number_src = ""
+	_dot_number_owner = 0
 
 
 func take_damage_host(amount: float, is_crit: bool, shield_pen_percent: float, attacker_id: int = 0) -> void:
@@ -4033,18 +4646,20 @@ func _show_hit_number(shown_amount: float, is_crit: bool) -> void:
 			var dn = DamageNumbersScript.get_instance(get_tree())
 			if dn != null:
 				for i in range(1, parts.size()):
-					dn.call_later(_dot_number_interval * float(i) / float(parts.size()), Callable(self, "_show_hit_number_now").bind(float(parts[i]), is_crit, dot_src))
+					dn.call_later(_dot_number_interval * float(i) / float(parts.size()), Callable(self, "_show_hit_number_now").bind(float(parts[i]), is_crit, dot_src, _dot_number_owner))
 				shown_amount = float(parts[0])
-	_show_hit_number_now(shown_amount, is_crit, dot_src)
+	_show_hit_number_now(shown_amount, is_crit, dot_src, _dot_number_owner)
 
 
-func _show_hit_number_now(shown_amount: float, is_crit: bool, dot_src: String = "") -> void:
-	var dmg_owner: int = last_attacker_peer_id if NetworkManager.is_multiplayer_active else 0
-	var my_peer: int = multiplayer.get_unique_id() if (NetworkManager.is_multiplayer_active and multiplayer.has_multiplayer_peer()) else 0
+func _show_hit_number_now(shown_amount: float, is_crit: bool, dot_src: String = "", number_owner: int = 0) -> void:
+	var dmg_owner: int = 0
+	if NetworkManager.net_active(self):
+		dmg_owner = number_owner if number_owner > 0 else last_attacker_peer_id
+	var my_peer: int = multiplayer.get_unique_id() if (NetworkManager.net_active(self) and multiplayer.has_multiplayer_peer()) else 0
 	var sep: bool = DamageNumbersScript.separate_hits
 	if dmg_owner <= 0 or dmg_owner == my_peer:
 		_spawn_floating_text(shown_amount, is_crit, dot_src)
-	if NetworkManager.is_multiplayer_active and NetworkManager.is_host and dmg_owner != my_peer:
+	if NetworkManager.net_active(self) and NetworkManager.is_host and dmg_owner != my_peer:
 		var net_id: int = int(get_meta("network_enemy_id", 0))
 		if net_id > 0 and (sep or not NetworkManager.should_throttle("dmgnum_%d_%d" % [net_id, dmg_owner], 0.1)):
 			var dmg_payload: Dictionary = {"amount": shown_amount, "is_crit": is_crit}
@@ -4054,9 +4669,9 @@ func _show_hit_number_now(shown_amount: float, is_crit: bool, dot_src: String = 
 				dmg_payload["dot"] = dot_src
 			if dmg_owner > 0:
 				if multiplayer.get_peers().has(dmg_owner):
-					NetworkManager.broadcast_enemy_vfx.rpc_id(dmg_owner, net_id, "damage_number", dmg_payload)
+					NetworkManager.broadcast_enemy_vfx_fast.rpc_id(dmg_owner, net_id, "damage_number", dmg_payload)
 			else:
-				NetworkManager.broadcast_enemy_vfx.rpc(net_id, "damage_number", dmg_payload)
+				NetworkManager.broadcast_enemy_vfx_fast.rpc(net_id, "damage_number", dmg_payload)
 
 
 func _apply_damage(amount: float, is_crit: bool, shield_pen_percent: float) -> void:
@@ -4093,7 +4708,7 @@ func _apply_damage(amount: float, is_crit: bool, shield_pen_percent: float) -> v
 	if health > 0.0 and max_health > 0.0 and _attacker_has_savas_sevki():
 		var execute_percent: float = SpiritualSkillsScript.SAVAS_SEVKI_EXECUTE_PERCENT_BOSS if is_boss else SpiritualSkillsScript.SAVAS_SEVKI_EXECUTE_PERCENT
 		if (health / max_health) < execute_percent:
-			if last_attacker_peer_id <= 0 or not NetworkManager.is_multiplayer_active or last_attacker_peer_id == multiplayer.get_unique_id():
+			if last_attacker_peer_id <= 0 or not NetworkManager.net_active(self) or last_attacker_peer_id == multiplayer.get_unique_id():
 				BalanceLogScript.on_util("s:ruhani_savas_sevki", "execute")
 			health = 0.0
 	if health <= 0:
@@ -4103,12 +4718,12 @@ func _apply_damage(amount: float, is_crit: bool, shield_pen_percent: float) -> v
 
 
 const HitFlashShader: Shader = preload("res://shaders/hit_flash.gdshader")
-const HIT_FLASH_DURATION := 0.12
-const HIT_FLASH_PEAK := 0.55
+const HIT_FLASH_DURATION := 0.08
+const HIT_FLASH_PEAK := 1.0
 var _hit_flash_material: ShaderMaterial = null
 
 
-const HIT_FLASH_MIN_INTERVAL := 0.4
+const HIT_FLASH_MIN_INTERVAL := 0.06
 var _last_flash_msec: int = -100000
 
 
@@ -4140,11 +4755,21 @@ var _flash_time_left: float = 0.0
 func _tick_hit_flash(delta: float) -> void:
 	_flash_time_left = maxf(0.0, _flash_time_left - delta)
 	if _hit_flash_material:
-		_hit_flash_material.set_shader_parameter("flash_amount", HIT_FLASH_PEAK * _flash_time_left / HIT_FLASH_DURATION)
+		_hit_flash_material.set_shader_parameter("flash_amount", hit_flash_amount(_flash_time_left))
+
+
+static func hit_flash_amount(time_left: float) -> float:
+	return HIT_FLASH_PEAK * clampf(time_left / (HIT_FLASH_DURATION * 0.25), 0.0, 1.0)
 
 
 func die() -> void:
 	if is_dead or is_retreating:
+		return
+	if has_meta(&"gosteri"):
+		if is_inside_tree():
+			CreatureDeathSound.play(get_tree(), creature_family(), global_position, is_boss, str(get_meta("creature_id", "")))
+			FxHitBloodScript.spawn_death(self, EnemyAimScript.point(self))
+		dismiss_without_reward()
 		return
 	is_dead = true
 	if _pembe_prison_fx != null:
@@ -4152,8 +4777,7 @@ func die() -> void:
 		hide_pembe_prison()
 	if is_boss:
 		BalanceLogScript.note_boss_death(str(get_meta("creature_id", "")))
-		if not NetworkManager.is_multiplayer_active or NetworkManager.is_host:
-			GameManager.award_boss_keys(_current_tier)
+		if not NetworkManager.net_active(self) or NetworkManager.is_host:
 			if _current_tier == 5 and last_attacker_peer_id > 0:
 				var pvp_net: Node = NetworkManager.get_node_or_null("PvpNet")
 				if pvp_net != null:
@@ -4161,7 +4785,7 @@ func die() -> void:
 	if _abilities != null:
 		_abilities.on_owner_died()
 	_ew_unregister()
-	if _bee_plague and not _bee_poison_stacks.is_empty() and (not NetworkManager.is_multiplayer_active or NetworkManager.is_host):
+	if _bee_plague and not _bee_poison_stacks.is_empty() and (not NetworkManager.net_active(self) or NetworkManager.is_host):
 		_spread_bee_plague()
 	velocity = Vector2.ZERO
 	if is_ability_invisible:
@@ -4173,9 +4797,13 @@ func die() -> void:
 	_remove_entangle_fx()
 	_remove_frost_chill_fx()
 	if is_inside_tree():
-		CreatureDeathSound.play(get_tree(), creature_family(), global_position, is_boss)
-	if creature_family() == "zombie" and (not NetworkManager.is_multiplayer_active or NetworkManager.is_host) and is_inside_tree():
+		CreatureDeathSound.play(get_tree(), creature_family(), global_position, is_boss, str(get_meta("creature_id", "")))
+		FxHitBloodScript.spawn_death(self, EnemyAimScript.point(self))
+	if creature_family() == "zombie" and (not NetworkManager.net_active(self) or NetworkManager.is_host) and is_inside_tree():
 		EnemyAbilitiesScript.spawn_zombie_acid(get_tree(), global_position, contact_damage, self)
+	if EnemyAbilitiesScript.bursts_on_death(str(get_meta("creature_id", ""))) and not is_retreating \
+			and (not NetworkManager.net_active(self) or NetworkManager.is_host) and is_inside_tree():
+		EnemyAbilitiesScript.spawn_spore_burst(get_tree(), global_position, contact_damage, self)
 	GameManager.enemy_died.emit(global_position)
 	if is_boss:
 		CameraShakeScript.add_at(global_position, 0.6, 1600.0)
@@ -4188,16 +4816,16 @@ func die() -> void:
 		body_collision.set_deferred("disabled", true)
 
 	var is_boss_kill: bool = is_boss
-	if NetworkManager.is_multiplayer_active and not NetworkManager.is_host:
+	if NetworkManager.net_active(self) and not NetworkManager.is_host:
 		pass
-	elif NetworkManager.is_multiplayer_active and last_attacker_peer_id > 0 and last_attacker_peer_id != multiplayer.get_unique_id():
+	elif NetworkManager.net_active(self) and last_attacker_peer_id > 0 and last_attacker_peer_id != multiplayer.get_unique_id():
 		NetworkManager.notify_kill_passive.rpc_id(last_attacker_peer_id, is_boss_kill, global_position)
 	else:
 		var killer_player := get_tree().get_first_node_in_group("player")
 		if killer_player and killer_player.has_method("on_enemy_killed"):
 			killer_player.on_enemy_killed(self)
 
-	if not NetworkManager.is_multiplayer_active or NetworkManager.is_host:
+	if not NetworkManager.net_active(self) or NetworkManager.is_host:
 		_on_death_elements()
 
 	if not GameManager.debug_no_drops:
@@ -4328,11 +4956,11 @@ static func drain_drop_spawn_queue() -> void:
 
 
 func _drop_xp() -> void:
-	if NetworkManager.is_multiplayer_active and not NetworkManager.is_host:
+	if NetworkManager.net_active(self) and not NetworkManager.is_host:
 		return
 	var count: int = max(orb_count, 1)
 	var per_orb: float = xp_value / float(count)
-	if NetworkManager.is_multiplayer_active and _current_tier >= MP_XP_SPLIT_MIN_TIER:
+	if NetworkManager.net_active(self) and _current_tier >= MP_XP_SPLIT_MIN_TIER:
 		per_orb /= float(maxi(1, NetworkManager.game_player_count()))
 	var scene_root: Node = get_tree().current_scene
 	var kill_team: int = preload("res://scripts/toplayici.gd").kill_team_of(last_attacker_peer_id)
@@ -4343,17 +4971,19 @@ func _drop_xp() -> void:
 		_queue_drop_spawn(func() -> void:
 			if not is_instance_valid(scene_root):
 				return
-			if DropMerge.absorb_xp(drop_pos, orb_tier, tiered_value, kill_team):
-				return
-			if DropMerge.xp_over_cap() and DropMerge.credit_xp(scene_root.get_tree(), drop_pos, tiered_value):
-				return
+			var guaranteed: bool = i == 0 and DropMerge.count(DropMerge.KIND_XP) < DropMerge.XP_HARD_CAP
+			if not guaranteed:
+				if DropMerge.absorb_xp(drop_pos, orb_tier, tiered_value, kill_team):
+					return
+				if DropMerge.xp_over_cap() and DropMerge.credit_xp(scene_root.get_tree(), drop_pos, tiered_value):
+					return
 			var orb = XpOrb.instantiate()
 			orb.xp_value = tiered_value
 			orb.xp_tier = orb_tier
 			orb.global_position = drop_pos
 			if kill_team >= 0:
 				orb.set_meta(&"kill_team", kill_team)
-			if NetworkManager.is_multiplayer_active:
+			if NetworkManager.net_active(self):
 				var drop_id: int = NetworkManager._gen_drop_id()
 				orb.set_meta("drop_network_id", drop_id)
 				NetworkManager.broadcast_drop.rpc("xp", orb.global_position, orb_tier, drop_id, tiered_value)
@@ -4368,7 +4998,7 @@ const MP_XP_SPLIT_MIN_TIER := 3
 
 func _killer_node() -> Node:
 	var local_p: Node = get_tree().get_first_node_in_group("player")
-	if not NetworkManager.is_multiplayer_active or last_attacker_peer_id <= 0:
+	if not NetworkManager.net_active(self) or last_attacker_peer_id <= 0:
 		return local_p
 	if multiplayer.has_multiplayer_peer() and last_attacker_peer_id == multiplayer.get_unique_id():
 		return local_p
@@ -4390,7 +5020,7 @@ func _luck_mult(per_point: float) -> float:
 
 
 func _drop_gold() -> void:
-	if NetworkManager.is_multiplayer_active and not NetworkManager.is_host:
+	if NetworkManager.net_active(self) and not NetworkManager.is_host:
 		return
 	var chance: float = minf(gold_chance * _luck_mult(LUCK_GOLD_MULT_PER_POINT), 1.0)
 	var amount: int = KillGold.scale_amount(KillGold.amount_for(gold_min, gold_max, chance, is_in_group("summons")))
@@ -4399,6 +5029,8 @@ func _drop_gold() -> void:
 			amount = KillGold.pool_take(amount)
 		if amount > 0:
 			_spawn_gold_drop(amount)
+	if has_meta(&"camp_gold"):
+		_spawn_gold_drop(int(get_meta(&"camp_gold")))
 	_roll_extra_item_gold()
 
 
@@ -4417,7 +5049,7 @@ func _spawn_gold_drop(amount: int) -> void:
 		drop.amount = amount
 		drop.is_boss_gold = is_boss
 		drop.global_position = drop_pos
-		if NetworkManager.is_multiplayer_active:
+		if NetworkManager.net_active(self):
 			var drop_id: int = NetworkManager._gen_drop_id()
 			drop.set_meta("drop_network_id", drop_id)
 			NetworkManager.broadcast_drop.rpc("gold", drop.global_position, drop.amount, drop_id)
@@ -4452,7 +5084,7 @@ func _roll_food_tier() -> int:
 
 
 func _drop_food() -> void:
-	if NetworkManager.is_multiplayer_active and not NetworkManager.is_host:
+	if NetworkManager.net_active(self) and not NetworkManager.is_host:
 		return
 	var chance: float = food_chance * _luck_mult(LUCK_DROP_MULT_PER_POINT)
 	if chance <= 0.0 or randf() > chance:
@@ -4464,7 +5096,7 @@ func _drop_food() -> void:
 		var drop = FoodDrop.instantiate()
 		drop.tier = food_tier
 		drop.global_position = drop_pos
-		if NetworkManager.is_multiplayer_active:
+		if NetworkManager.net_active(self):
 			var drop_id: int = NetworkManager._gen_drop_id()
 			drop.set_meta("drop_network_id", drop_id)
 			NetworkManager.broadcast_drop.rpc("food", drop.global_position, food_tier, drop_id)
@@ -4473,7 +5105,7 @@ func _drop_food() -> void:
 
 
 func _drop_shield_orb() -> void:
-	if NetworkManager.is_multiplayer_active and not NetworkManager.is_host:
+	if NetworkManager.net_active(self) and not NetworkManager.is_host:
 		return
 	var chance: float = shield_orb_chance * _luck_mult(LUCK_DROP_MULT_PER_POINT)
 	if chance <= 0.0 or randf() > chance:
@@ -4485,7 +5117,7 @@ func _drop_shield_orb() -> void:
 		var drop = ShieldOrbDrop.instantiate()
 		drop.tier = orb_tier
 		drop.global_position = drop_pos
-		if NetworkManager.is_multiplayer_active:
+		if NetworkManager.net_active(self):
 			var drop_id: int = NetworkManager._gen_drop_id()
 			drop.set_meta("drop_network_id", drop_id)
 			NetworkManager.broadcast_drop.rpc("shield_orb", drop.global_position, orb_tier, drop_id)
@@ -4494,7 +5126,7 @@ func _drop_shield_orb() -> void:
 
 
 func _drop_magnet() -> void:
-	if NetworkManager.is_multiplayer_active and not NetworkManager.is_host:
+	if NetworkManager.net_active(self) and not NetworkManager.is_host:
 		return
 	var chance: float = magnet_chance * _luck_mult(LUCK_DROP_MULT_PER_POINT)
 	if chance <= 0.0 or randf() > chance:
@@ -4504,7 +5136,7 @@ func _drop_magnet() -> void:
 	_queue_drop_spawn(func() -> void:
 		var drop = MagnetDrop.instantiate()
 		drop.global_position = drop_pos
-		if NetworkManager.is_multiplayer_active:
+		if NetworkManager.net_active(self):
 			var drop_id: int = NetworkManager._gen_drop_id()
 			drop.set_meta("drop_network_id", drop_id)
 			NetworkManager.broadcast_drop.rpc("magnet", drop.global_position, 0, drop_id)
@@ -4528,7 +5160,7 @@ const ELITE_CHEST_CHANCE := 0.0006
 
 
 func _drop_chest() -> void:
-	if NetworkManager.is_multiplayer_active and not NetworkManager.is_host:
+	if NetworkManager.net_active(self) and not NetworkManager.is_host:
 		return
 	if is_boss:
 		_spawn_chest_drop(true)
@@ -4570,7 +5202,7 @@ static func weapon_shard_count(boss: bool, elite: bool, roll: float) -> int:
 
 
 func _drop_weapon_shards() -> void:
-	if NetworkManager.is_multiplayer_active and not NetworkManager.is_host:
+	if NetworkManager.net_active(self) and not NetworkManager.is_host:
 		return
 	var count: int = weapon_shard_count(is_boss, is_elite and not has_meta(&"mission_elite"), randf())
 	if count <= 0:
@@ -4593,7 +5225,7 @@ func _spawn_chest_drop(elite: bool) -> void:
 		chest.chest_tier = chest_tier
 		chest.is_elite = elite
 		chest.global_position = drop_pos
-		if NetworkManager.is_multiplayer_active:
+		if NetworkManager.net_active(self):
 			var drop_id: int = NetworkManager._gen_drop_id()
 			chest.set_meta("drop_network_id", drop_id)
 			NetworkManager.broadcast_drop.rpc("elite_chest" if elite else "chest", chest.global_position, chest.chest_tier, drop_id)
@@ -4602,15 +5234,19 @@ func _spawn_chest_drop(elite: bool) -> void:
 
 
 func _get_chest_tier_from_enemy_tier() -> int:
-	if _current_tier <= 2:
+	return chest_tier_for_enemy_tier(_current_tier)
+
+
+static func chest_tier_for_enemy_tier(t: int) -> int:
+	if t <= 2:
 		return 0
-	elif _current_tier <= 4:
+	elif t <= 4:
 		return 1
-	elif _current_tier <= 6:
+	elif t <= 6:
 		return 2
-	elif _current_tier <= 8:
+	elif t <= 8:
 		return 3
-	elif _current_tier <= 10:
+	elif t <= 10:
 		return 4
 	else:
 		return 5

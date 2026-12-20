@@ -6,6 +6,7 @@ signal arrived
 
 const DepthOccludersScript := preload("res://scripts/depth_occluders.gd")
 const ChatBubbleScript := preload("res://scripts/chat_bubble.gd")
+const GroundShadowScript := preload("res://scripts/ground_shadow.gd")
 
 const GROUP := &"npc_actors"
 const ROOT_SCALE := 0.5
@@ -23,6 +24,9 @@ var _path_i: int = 0
 var _speed: float = WALK_SPEED
 var _bubble: Node2D = null
 var _locked_clip: String = ""
+var carry_prefix: String = ""
+var carry_map: Dictionary = {}
+var shadow: Node2D = null
 
 
 func setup(frames: SpriteFrames) -> void:
@@ -42,6 +46,17 @@ func setup(frames: SpriteFrames) -> void:
 	_bubble.position = Vector2(0.0, BUBBLE_Y)
 	add_child(_bubble)
 	play_idle()
+
+
+func add_ground_shadow(r: Vector2, y: float = 32.5) -> void:
+	if shadow != null:
+		return
+	shadow = GroundShadowScript.new()
+	shadow.name = "Shadow"
+	shadow.position = Vector2(0.0, y * EntityScale.BODY_REL)
+	shadow.set("radius", r * EntityScale.BODY_REL)
+	add_child(shadow)
+	move_child(shadow, 0)
 
 
 func feet() -> Vector2:
@@ -129,6 +144,10 @@ func _play(base: String) -> void:
 	if sprite == null or sprite.sprite_frames == null:
 		return
 	var clip: String = "%s_%s" % [base, facing]
+	if carry_prefix != "":
+		var carried: String = "%s%s_%s" % [carry_prefix, String(carry_map.get(base, "idle")), facing]
+		if sprite.sprite_frames.has_animation(carried):
+			clip = carried
 	if not sprite.sprite_frames.has_animation(clip):
 		return
 	if sprite.animation != StringName(clip) or not sprite.is_playing():

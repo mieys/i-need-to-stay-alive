@@ -103,8 +103,8 @@ func test_sheets_scenes_and_tables_follow_the_conventions() -> void:
 func test_boss_stats_size_and_special_animation() -> void:
 	var sp: Node = _spawner()
 	var b: Node = _boss(sp)
-	assert(b.max_health == 100000.0 and b.item_shield_max == 120000.0, "can/kalkan: %.0f / %.0f" % [b.max_health, b.item_shield_max])
-	assert(is_equal_approx(b.shield_protection, 0.85) and is_equal_approx(b.contact_damage, 40.0), "soğurma %85, normal saldırı 40 (x0,8 iptal 2026-10-11)")
+	assert(b.max_health == 100000.0 * SpawnerScript.BOSS_DEFENSE_CUT_2026_12_13 and b.item_shield_max == 120000.0 * SpawnerScript.BOSS_DEFENSE_CUT_2026_12_13, "can/kalkan: %.0f / %.0f" % [b.max_health, b.item_shield_max])
+	assert(is_equal_approx(b.shield_protection, 0.85) and is_equal_approx(b.contact_damage, 100.0), "soğurma %85, normal saldırı 100 (x0,8 iptal 2026-10-11)")
 	## 1,4x (2026-10-10: eskiden 2x, %30 küçüldü): sahne 0,8 (= 100% sanatta 1,6) x SIZE x boss ek küçültme x boss çarpanı 1,4
 	assert(absf(b.frame_sprite.scale.x - 0.8 * EntityScale.SIZE * EntityScale.BOSS_EXTRA * 1.4) < 0.001, "boyut: %.4f" % b.frame_sprite.scale.x)
 	assert(is_equal_approx(float(SpawnerScript.FIXED_BOSS_STATS["balkabagi1"]["scale"]), 2.0 * BossKitScript.BODY_SCALE_REL), "kit ve tablo aynı küçülme oranını kullanır")
@@ -267,8 +267,8 @@ func test_boss_spell_hits_a_player_once_for_10_and_stops_at_walls() -> void:
 
 ## 2026-10-10 (kullanıcı: "balkabağı bossunun boyutunu %30 küçült ve daha güçlü olması gerekiyor, yeteri kadar yetenek ve yaratık spamlamıyor, hasarını 2 kat arttır").
 func test_damage_numbers_are_doubled_and_the_kit_is_much_busier() -> void:
-	assert(BossKitScript.FIREBALL_DAMAGE == 30.0 and MinionsScript.BLAST_DAMAGE == 80.0, "ateş topu 30, kabak patlaması 80 (2026-10-19: 40 -> 80)")
-	assert(float(SpawnerScript.FIXED_BOSS_STATS["balkabagi1"]["damage"]) == 40.0, "normal saldırı 40")
+	assert(BossKitScript.FIREBALL_DAMAGE == 75.0 and MinionsScript.BLAST_DAMAGE == 80.0, "ateş topu 75, kabak patlaması 80 (2026-10-19: 40 -> 80)")
+	assert(float(SpawnerScript.FIXED_BOSS_STATS["balkabagi1"]["damage"]) == 100.0, "normal saldırı 100")
 	assert(float(SpawnerScript.SUMMON_STATS["yarasa1"]["damage"]) == 4.0, "yarasa ısırığı x4 (2026-10-19)")
 	## eskiden: salvo 3,2-4,8 sn / 5 top, kabak 11-14 sn x6 (en çok 20), yarasa 15-19 sn x4 (en çok 12)
 	assert(BossKitScript.SALVO_COOLDOWN_MAX <= 3.0 and BossKitScript.SALVO_SHOTS >= 7, "salvo daha sık ve büyük")

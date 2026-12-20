@@ -13,6 +13,7 @@ const POISON_DRIP_PATH := "res://scripts/poison_drip_fx.gd"
 const ChakramMillScript := preload("res://scripts/chakram_mill_fx.gd")
 const CHAKRAM_PROJ_PATH := "res://scripts/boomerang_projectile.gd"
 const SpriteFxScript := preload("res://scripts/fx_enchant_sprite.gd")
+const ComboLeapScript := preload("res://scripts/fx_combo_leap.gd")
 const EnchantLayer := preload("res://scripts/enchant_layer.gd")
 
 
@@ -20,7 +21,7 @@ static func play(tree: SceneTree, kind: String, pos: Vector2, data: Dictionary =
 	if kind == "sprite" and SpriteFxScript.over_budget(data):
 		return
 	spawn(tree, kind, pos, data)
-	if NetworkManager.is_multiplayer_active:
+	if NetworkManager.net_active(tree.current_scene):
 		if kind == "area" or kind == "area_end":
 			NetworkManager.broadcast_enchant_area.rpc(kind, pos, data)
 		else:
@@ -47,6 +48,13 @@ static func spawn(tree: SceneTree, kind: String, pos: Vector2, data: Dictionary 
 				ch.setup_positions(pos, Vector2(data.get("to", pos)))
 			if data.has("color"):
 				ch.modulate = Color(data["color"])
+		"leap":
+			var lp := Node2D.new()
+			lp.set_script(ComboLeapScript)
+			lp.set("to_off", Vector2(data.get("to", pos)) - pos)
+			lp.set("color", Color(data.get("color", Color.WHITE)))
+			root.add_child(lp)
+			lp.global_position = pos
 		"bolt":
 			var bolt: Node2D = StormStrikeScene.instantiate() as Node2D
 			bolt.set("warn_time", float(data.get("warn", 0.05)))

@@ -49,6 +49,78 @@ static func water_plain_material() -> ShaderMaterial:
 	return _water_plain
 
 
+const CURSE_DIRT_LAYERS: Array[String] = ["Yer/Zemin Toprak", "Yer/Zemin Taş", "Orman parçaları/Orman parçaları", "Orman parçaları/Orman parçaları 3",
+	"Shader Eklenecek/Çalılar", "Shader Eklenecek/Animasyonsuz çalılar"]
+const CURSE_OFF := Vector4(1.0, 1.0, 0.0, 0.0)
+const CURSE_STONE_PREFIX := "Kale"
+const FRONT_SUFFIX := " ön"
+static var _dirt_plain: ShaderMaterial = null
+static var _stone_plain: ShaderMaterial = null
+
+
+static func dirt_plain_material() -> ShaderMaterial:
+	if _dirt_plain == null:
+		_dirt_plain = plain_material().duplicate() as ShaderMaterial
+	_dirt_plain.set_shader_parameter("hr_yesil_uyum", _green_harmony)
+	return _dirt_plain
+
+
+static func stone_material() -> ShaderMaterial:
+	if _stone_plain == null:
+		_stone_plain = plain_material().duplicate() as ShaderMaterial
+	_stone_plain.set_shader_parameter("hr_yesil_uyum", _green_harmony)
+	return _stone_plain
+
+
+static func set_curse(harita: Node, tex: Texture2D, world_size: Vector2) -> int:
+	var power: float = 1.0 if tex != null else 0.0
+	var dirt_mat: ShaderMaterial = dirt_plain_material()
+	var done: Dictionary = {}
+	_write_curse(stone_material(), tex, Vector4(world_size.x, world_size.y, power, 2.0))
+	done[_stone_plain] = true
+	var top: Node = harita.get_parent() if harita.get_parent() != null else harita
+	for n: Node in top.find_children(CURSE_STONE_PREFIX + "*", "TileMapLayer", true, false):
+		if (n as TileMapLayer).material == _plain:
+			(n as TileMapLayer).material = _stone_plain
+	for path: String in CURSE_DIRT_LAYERS:
+		var layer := harita.get_node_or_null(path) as TileMapLayer
+		if layer == null:
+			continue
+		if layer.material == _plain:
+			layer.material = dirt_mat
+		if layer.material is ShaderMaterial:
+			_write_curse(layer.material as ShaderMaterial, tex, Vector4(world_size.x, world_size.y, power, 1.0))
+			done[layer.material] = true
+	_write_curse(dirt_mat, tex, Vector4(world_size.x, world_size.y, power, 1.0))
+	done[dirt_mat] = true
+	for n: Node in top.find_children("*" + FRONT_SUFFIX + "*", "TileMapLayer", true, false):
+		var front := (n as TileMapLayer).material as ShaderMaterial
+		if front != null and not done.has(front):
+			done[front] = true
+			_write_curse(front, tex, Vector4(world_size.x, world_size.y, power, curse_kind(String(n.name).get_slice(FRONT_SUFFIX, 0))))
+	for n: Node in harita.find_children("*", "TileMapLayer", true, false):
+		var sm := (n as TileMapLayer).material as ShaderMaterial
+		if sm != null and not done.has(sm):
+			done[sm] = true
+			_write_curse(sm, tex, Vector4(world_size.x, world_size.y, power, 0.0))
+	_write_curse(plain_material(), tex, Vector4(world_size.x, world_size.y, power, 0.0))
+	return done.size()
+
+
+static func curse_kind(layer_name: String) -> float:
+	if layer_name.begins_with(CURSE_STONE_PREFIX):
+		return 2.0
+	for path: String in CURSE_DIRT_LAYERS:
+		if path.get_file() == layer_name:
+			return 1.0
+	return 0.0
+
+
+static func _write_curse(mat: ShaderMaterial, tex: Texture2D, setup: Vector4) -> void:
+	mat.set_shader_parameter("hr_lanet_doku", tex)
+	mat.set_shader_parameter("hr_lanet_ayar", setup)
+
+
 static func plain_material() -> ShaderMaterial:
 	if _plain == null:
 		_plain = ShaderMaterial.new()
@@ -77,6 +149,8 @@ static func attach(harita: Node, calm: bool = true, hide_strays: bool = true, gr
 		green_harmony: float = 0.0, water_tint: Vector4 = WATER_TINT_OFF) -> int:
 	_water_tint = water_tint
 	_green_harmony = green_harmony
+	for shared: ShaderMaterial in [plain_material(), dirt_plain_material(), stone_material(), outer_forest_material()]:
+		_write_curse(shared, null, CURSE_OFF)
 	if _water_plain != null:
 		_water_plain.set_shader_parameter("hr_su_ayar", water_tint)
 		_water_plain.set_shader_parameter("hr_yesil_uyum", green_harmony)

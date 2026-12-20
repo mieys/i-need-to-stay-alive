@@ -148,23 +148,22 @@ func test_each_sibling_has_its_share_of_the_pool() -> void:
 		total_hp += b.max_health
 		total_sh += b.item_shield_max
 		assert(is_equal_approx(b.shield_protection, 0.75), "soğurma %75 (madde 868)")
-	assert(is_equal_approx(total_hp, 315000.0 * SpawnerScript.BOSS_SOLO_HEALTH_MULT) and is_equal_approx(total_sh, 405000.0 * SpawnerScript.BOSS_SOLO_HEALTH_MULT), "toplam havuz 315.000 / 405.000 x solo (madde 934): %.0f / %.0f" % [total_hp, total_sh])
+	assert(is_equal_approx(total_hp, 315000.0 * SpawnerScript.BOSS_SOLO_HEALTH_MULT * SpawnerScript.BOSS_DEFENSE_CUT_2026_12_13) and is_equal_approx(total_sh, 405000.0 * SpawnerScript.BOSS_SOLO_HEALTH_MULT * SpawnerScript.BOSS_DEFENSE_CUT_2026_12_13), "toplam havuz 315.000 / 405.000 x solo (madde 934): %.0f / %.0f" % [total_hp, total_sh])
 	var slot: Dictionary = SpawnerScript.BOSS_SLOT_STATS[10]
-	assert(total_hp > float(slot["health"]) and total_sh > float(slot["shield"]), "K10 yuva değerinin üstünde")
+	assert(total_hp > float(slot["health"]) * SpawnerScript.BOSS_DEFENSE_CUT_2026_12_13 and total_sh > float(slot["shield"]) * SpawnerScript.BOSS_DEFENSE_CUT_2026_12_13, "K10 yuva değerinin üstünde")
 	_cleanup()
 
 
-## madde 868: çok oyunculuda kardeşler ek oyuncu başına +%35 (diğer bosslar +%50).
-func test_coop_scaling_is_gentler_for_the_siblings() -> void:
-	var fixed: Dictionary = SpawnerScript.boss_fixed_stats("kardes_ok1", 10)
-	assert(is_equal_approx(float(fixed["coop_defense"]), 0.35), "kardeş ek oyuncu payı")
-	assert(not SpawnerScript.boss_fixed_stats("medusa1", 10).has("coop_defense"), "diğer bosslar varsayılan")
+func test_coop_scaling_is_the_same_for_every_boss() -> void:
 	var sp: Node = _spawner()
-	var b := FakeStatBoss.new()
-	_add(b)
-	b.set_meta("mp_player_count", 3)
-	sp._apply_fixed_boss_stats(b, fixed)
-	assert(is_equal_approx(b.max_health, 105000.0 * 1.7) and is_equal_approx(b.item_shield_max, 135000.0 * 1.7), "3 oyuncu x1,7: %.0f" % b.max_health)
+	for id: String in ["kardes_ok1", "medusa1"]:
+		var fixed: Dictionary = SpawnerScript.boss_fixed_stats(id, 10)
+		assert(not fixed.has("coop_defense"), "boss başına ayrı pay yok: %s" % id)
+		var b := FakeStatBoss.new()
+		_add(b)
+		b.set_meta("mp_player_count", 3)
+		sp._apply_fixed_boss_stats(b, fixed)
+		assert(is_equal_approx(b.max_health, float(fixed["health"]) * 1.5) and is_equal_approx(b.item_shield_max, float(fixed["shield"]) * 1.5), "3 oyuncu x1,5: %s %.0f" % [id, b.max_health])
 	_cleanup()
 
 
@@ -305,6 +304,22 @@ func test_spell_sibling_blinks_away_from_a_close_player() -> void:
 	kit._cd = {"fire": 99.0, "ice": 99.0, "bolt": 99.0, "spike": 99.0, "meteor": 99.0, "blink": 0.0}
 	_step_kit(kit, p, 1)
 	assert(b.global_position.distance_to(p.global_position) >= KitScript.BLINK_DIST, "ışınlanıp uzaklaştı: %.0f" % b.global_position.distance_to(p.global_position))
+	_cleanup()
+
+
+func test_spell_sibling_does_not_chain_control_spells() -> void:
+	var sp: Node = _spawner()
+	var b: Node = _boss(sp, "kardes_buyu1", Vector2(0, 0), 777073)
+	var kit: RefCounted = _kit(b)
+	var p: FakePlayer = _player(Vector2(60, 0))
+	kit._cd = {"fire": 99.0, "ice": 2.0, "bolt": 99.0, "spike": 99.0, "meteor": 99.0, "blink": 0.0}
+	_step_kit(kit, p, 1)
+	assert(float(kit._cd["ice"]) > 1.0, "ışınlanma buz halkasını hazırlamaz")
+	kit._busy = 0.0
+	kit._cd = {"fire": 99.0, "ice": 99.0, "bolt": 0.0, "spike": 0.0, "meteor": 99.0, "blink": 99.0}
+	_step_kit(kit, p, 1)
+	assert(float(kit._cd["bolt"]) > 5.0, "yıldırım atıldı")
+	assert(float(kit._cd["ice"]) >= KitScript.CONTROL_GAP - 0.01 and float(kit._cd["spike"]) >= KitScript.CONTROL_GAP - 0.01, "yıldırımın ardından buz/diken %.1f sn bekler" % KitScript.CONTROL_GAP)
 	_cleanup()
 
 

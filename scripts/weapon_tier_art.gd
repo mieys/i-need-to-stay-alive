@@ -5,7 +5,7 @@ const WORLD_PX := 0.575
 const OWNER_ROOT_SCALE := 0.5
 const PUPPET_ICON_SCALE := WORLD_PX / OWNER_ROOT_SCALE
 const SIZE_MULT := {
-	"uzunkilic": 1.06, "mizrak": 1.26, "pence": 1.55, "kalkan": 1.2, "yinyang": 1.15,
+	"uzunkilic": 1.06, "mizrak": 1.26, "pence": 1.55, "kalkan": 1.2, "yinyang": 0.85,
 	"fire_staff": 1.07, "arcane": 1.06, "tuftuf": 1.09, "gokkusagi": 1.15, "buz_asasi": 1.22, "lightning_staff": 1.09,
 	"yay": 1.22, "crossbow": 1.2, "tufek": 1.1, "pompali": 0.78, "makineli": 0.78,
 	"tabanca": 1.2, "topuz": 1.3, "boomerang": 1.3, "fisek": 1.3,
@@ -33,7 +33,7 @@ const ART := {
 	"boomerang": "res://assets/weapons/yeni/chakram.png",
 	"mizrak": "res://assets/weapons/zanaat/mizrak_L1.png",
 	"kalkan": "res://assets/weapons/zanaat/kalkan_L1.png",
-	"yinyang": "res://assets/weapons/zanaat/yinyang_L1.png",
+	"yinyang": "res://assets/weapons/yeni/yinyang_kure.png",
 	"fisek": "res://assets/weapons/yeni/dinamit.png",
 	"pompali": "res://assets/weapons/pompali/icon.png",
 	"makineli": "res://assets/weapons/makineli/icon.png",

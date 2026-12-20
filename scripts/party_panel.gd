@@ -424,7 +424,7 @@ func _pad_ally_ids() -> Array:
 
 
 func _pad_gift_next() -> void:
-	if not NetworkManager.is_multiplayer_active:
+	if not NetworkManager.net_active(self):
 		return
 	var ids: Array = _pad_ally_ids()
 	if ids.is_empty():
@@ -1024,7 +1024,7 @@ func _place_stats_popup(anchor_btn: Control) -> void:
 
 
 func _on_gold_button_pressed(peer_id: int) -> void:
-	if not NetworkManager.is_multiplayer_active:
+	if not NetworkManager.net_active(self):
 		return
 	var ally: Node = _find_ally_node(peer_id)
 	if not ally or not is_instance_valid(ally):
@@ -1079,7 +1079,7 @@ func _gather_live_stats() -> Array:
 		var local_player: Node = get_tree().get_first_node_in_group("player")
 		if is_instance_valid(local_player) and "match_damage_dealt" in local_player:
 			var my_name: String = tr("Sen")
-			if NetworkManager.is_multiplayer_active and NetworkManager.local_player_name != "":
+			if NetworkManager.net_active(self) and NetworkManager.local_player_name != "":
 				my_name = NetworkManager.local_player_name
 			entries.append({"name": my_name, "dealt": float(local_player.get("match_damage_dealt")),
 					"taken": float(local_player.get("match_damage_taken")) if "match_damage_taken" in local_player else 0.0,

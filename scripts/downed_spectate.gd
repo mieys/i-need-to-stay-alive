@@ -5,6 +5,7 @@ const MobileUI := preload("res://scripts/mobile_ui.gd")
 const PhysicsInterp := preload("res://scripts/physics_interp.gd")
 const HudTheme := preload("res://scripts/hud_theme.gd")
 
+const GROUP := &"downed_spectate"
 const LAYER := 55
 const FS := 32
 const FS_HINT := 16
@@ -28,6 +29,7 @@ const UiHideScript := preload("res://scripts/ui_hide.gd")
 
 func _ready() -> void:
 	layer = LAYER
+	add_to_group(GROUP)
 	UiHideScript.mark_layer(self)
 	_build()
 	_bar.visible = false
@@ -102,6 +104,10 @@ func _living_allies() -> Array:
 
 func is_following() -> bool:
 	return _target != null
+
+
+func watched_target() -> Node2D:
+	return _target if is_instance_valid(_target) else null
 
 
 func _take(cam: Camera2D) -> void:

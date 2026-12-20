@@ -254,7 +254,6 @@ class Driver extends Node:
 	func _start_r_sfx() -> void:
 		_stop_r_sfx()
 		_r_sfx = PembeSfx.play_at(self, PembeSfx.R_BEAM, _feet(), PembeSfx.R_BEAM_DB, 0.0)
-		_r_crackle = PembeSfx.play_at(self, PembeSfx.R_CRACKLE, _feet(), PembeSfx.crackle_db(0.0), 0.0)
 
 	func _stop_r_sfx() -> void:
 		if _r_sfx != null and is_instance_valid(_r_sfx):

@@ -76,6 +76,10 @@ func _run() -> void:
 		FileAccess.open(_dir.path_join("ready.flag"), FileAccess.WRITE).close()
 	else:
 		await _until(func(): return FileAccess.file_exists(_dir.path_join("ready.flag")), 30.0)
+	if OS.get_environment("MP_KALP") != "":
+		await _kalp()
+		quit()
+		return
 	var t0: int = Time.get_ticks_msec()
 	var did: Dictionary = {}
 	var next_sample: int = 0
@@ -126,6 +130,28 @@ func _run() -> void:
 	_log("bitti: %d örnek" % _samples.size())
 	await _wait(2.0)
 	quit()
+
+
+## MP_KALP=1: dükkandan kalp alımı (madde 1369) - istemci alır, host onaylar; tavanda host reddeder ve altın geri gelir.
+func _kalp() -> void:
+	if _role == "host":
+		_nm.sync_revive_consumed.rpc(_client_peer, 2)
+		await _until(func(): return FileAccess.file_exists(_dir.path_join("done.flag")), 20.0)
+		_log("KALP host gorur: istemci=%d (beklenen 3)" % int(_gm.call("get_peer_revives", _client_peer)))
+		return
+	await _until(func(): return int(_gm.call("local_revives")) == 2, 10.0)
+	_gm.set("gold", 1200)
+	_gm.call("buy_revive_heart", 500)
+	_gm.call("buy_revive_heart", 500)
+	await _until(func(): return not _gm.get("heart_buy_pending"), 5.0)
+	_log("KALP alim: kalp=%d altin=%d (beklenen 3 / 700)" % [int(_gm.call("local_revives")), int(_gm.get("gold"))])
+	_gm.set("max_revives", 5)
+	_gm.call("buy_revive_heart", 500)
+	var mid: int = int(_gm.get("gold"))
+	await _until(func(): return not _gm.get("heart_buy_pending"), 5.0)
+	_log("KALP red: kalp=%d altin=%d->%d (beklenen 3 / 200->700)" % [int(_gm.call("local_revives")), mid, int(_gm.get("gold"))])
+	FileAccess.open(_dir.path_join("done.flag"), FileAccess.WRITE).close()
+	await _wait(1.0)
 
 
 func _wait(sec: float) -> void:

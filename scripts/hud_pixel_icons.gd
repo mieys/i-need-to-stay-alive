@@ -6,6 +6,7 @@ const HEART: Array[String] = ["..XXX.XXX..", ".XXXXXXXXX.", "XXXXXXXXXXX", "XXXX
 const SHIELD: Array[String] = ["XXXXXXXXXXX", "XXXXXXXXXXX", "XXXXXXXXXXX", "XXXXXXXXXXX", "XXXXXXXXXXX", ".XXXXXXXXX.",
 	".XXXXXXXXX.", "..XXXXXXX..", "...XXXXX...", "....XXX...."]
 const DIAMOND: Array[String] = ["..X..", ".XXX.", "XXXXX", ".XXX.", "..X.."]
+const SWORD: Array[String] = ["......XX", ".....XXX", "....XXX.", "X..XXX..", ".XXXX...", "..XX....", ".X.XX...", "X...X..."]
 const OUTLINE := Color("#1e120a")
 const HEART_COLOR := Color(0.9, 0.2, 0.28)
 const SHIELD_COLOR := Color(0.24, 0.59, 0.91)

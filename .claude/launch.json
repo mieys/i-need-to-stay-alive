@@ -2,6 +2,18 @@
   "version": "0.0.1",
   "configurations": [
     {
+      "name": "buldozer",
+      "runtimeExecutable": "python",
+      "runtimeArgs": ["-m", "http.server", "8800", "--bind", "127.0.0.1", "--directory", "tools/proto_20261219/buldozer"],
+      "port": 8800
+    },
+    {
+      "name": "esya-editoru",
+      "runtimeExecutable": "python",
+      "runtimeArgs": ["tools/esya_editoru/sunucu.py", "--no-browser", "--port", "8795"],
+      "port": 8795
+    },
+    {
       "name": "sarjor-proto",
       "runtimeExecutable": "python",
       "runtimeArgs": ["-m", "http.server", "8765", "--bind", "127.0.0.1", "--directory", "tools/proto_20261113/sarjor"],
@@ -30,6 +42,30 @@
       "runtimeExecutable": "python",
       "runtimeArgs": ["-m", "http.server", "8786", "--bind", "127.0.0.1", "--directory", "tools/proto_20261208/asa_ucu"],
       "port": 8786
+    },
+    {
+      "name": "arayuz-mavi",
+      "runtimeExecutable": "python",
+      "runtimeArgs": ["-m", "http.server", "8793", "--bind", "127.0.0.1", "--directory", "tools/proto_20261213/arayuz_mavi"],
+      "port": 8793
+    },
+    {
+      "name": "esya-dukkani",
+      "runtimeExecutable": "python",
+      "runtimeArgs": ["-m", "http.server", "8794", "--bind", "127.0.0.1", "--directory", "tools/proto_20261214/esya_dukkani"],
+      "port": 8794
+    },
+    {
+      "name": "kure-efekt",
+      "runtimeExecutable": "python",
+      "runtimeArgs": ["-m", "http.server", "8792", "--bind", "127.0.0.1", "--directory", "tools/proto_20261210/kure_efekt"],
+      "port": 8792
+    },
+    {
+      "name": "oakley-sarmasik",
+      "runtimeExecutable": "python",
+      "runtimeArgs": ["-m", "http.server", "8797", "--bind", "127.0.0.1", "--directory", "tools/proto_20261218/oakley_sarmasik"],
+      "port": 8797
     }
   ]
 }

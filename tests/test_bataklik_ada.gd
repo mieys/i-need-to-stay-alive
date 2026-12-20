@@ -72,7 +72,7 @@ func test_profile_files_and_flags() -> void:
 	assert(p.get("orman_dogus_geri", Vector2i.ZERO) == Meta.SIS_DOGUS_GERI)
 	assert(p["oyun_alani"] == Meta.PLAY_CELLS and p["dogus"] == Meta.SPAWN)
 	var bosses: Dictionary = p.get("bosslar", {})
-	assert(bosses.get(5, []) == ["gonca1"] and bosses.get(10, []) == ["banshee1"], "K5 Gonca + K10 Banshee")
+	assert(bosses.get(5, []) == ["ucansetan1"] and bosses.get(10, []) == ["banshee1"], "K5 Uçan Şeytan + K10 Banshee")
 	assert(not (p["ozellik"] as Dictionary).has("bataklik_fx"), "Kara Bataklık'ın meta'sını okuyan bataklik_fx bu haritada yok (PLAN tuzak 1)")
 	var keep: String = GameManager.selected_map
 	GameManager.selected_map = "bataklik_ada"

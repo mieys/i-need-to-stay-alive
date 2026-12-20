@@ -13,7 +13,9 @@ const GlowCatalog := preload("res://scripts/night_glow_catalog.gd")
 const FxGlowAuto := preload("res://scripts/fx_glow_auto.gd")
 const MapProfilesScript := preload("res://scripts/map_profiles.gd")
 const KumFirtinasi := preload("res://scripts/kum_firtinasi.gd")
+const BataklikTehlike := preload("res://scripts/bataklik_tehlike.gd")
 const SandstormScript := preload("res://scripts/weather_sandstorm.gd")
+const KarFirtinasi := preload("res://scripts/kar_firtinasi.gd")
 
 const GROUP := &"atmosphere"
 const SYNC_INTERVAL := 4.0
@@ -62,6 +64,11 @@ var _overlay: CanvasLayer = null
 var _rain: Node2D = null
 var _snowfall: bool = false
 var _sandstorm_map: bool = false
+var _blizzard_map: bool = false
+var _storm_wait: float = 0.0
+var _scheduled_weathers: Array[int] = []
+var _swamp_map: bool = false
+var mud_wet: float = 0.0
 var _day_dim_map: float = 1.0
 var _sand_layer: CanvasLayer = null
 var _wind: Node2D = null
@@ -88,6 +95,13 @@ func _ready() -> void:
 	_rain.name = "Rain"
 	_snowfall = MapProfilesScript.snowfall()
 	_sandstorm_map = MapProfilesScript.sandstorm()
+	_blizzard_map = MapProfilesScript.blizzard()
+	_swamp_map = MapProfilesScript.swamp_hazards()
+	if _blizzard_map or _sandstorm_map:
+		_scheduled_weathers = [AtmosphereMath.Weather.STORM]
+	elif _swamp_map:
+		_scheduled_weathers = [AtmosphereMath.Weather.RAINY, AtmosphereMath.Weather.STORM]
+	_storm_wait = KarFirtinasi.roll_gap(randf())
 	_day_dim_map = 0.0 if str(MapProfilesScript.current().get("tur", "")) == MapProfilesScript.KIND_ZINDAN else 1.0
 	_rain.set_script(SnowScript if _snowfall else RainScript)
 	add_child(_rain)
@@ -116,6 +130,8 @@ func _ready() -> void:
 		sand_intensity = float(migrated.get("ki", sand_intensity))
 		wind_angle = float(migrated.get("wa", wind_angle))
 		_weather_remaining = float(migrated.get("wr", _weather_remaining))
+		_storm_wait = float(migrated.get("bw", _storm_wait))
+		mud_wet = float(migrated.get("mw", mud_wet))
 	get_tree().node_added.connect(_on_node_added)
 	_scan_existing.call_deferred()
 	_grade = AtmosphereMath.grade(cycle_time, rain_intensity, wind_intensity)
@@ -130,6 +146,7 @@ func create_overlay_layer() -> CanvasLayer:
 	_overlay = CanvasLayer.new()
 	_overlay.name = "AtmosphereOverlay"
 	_overlay.set_script(OverlayScript)
+	_overlay.ready.connect(func() -> void: _overlay.call("set_tone", MapProfilesScript.day_tone()))
 	return _overlay
 
 
@@ -142,6 +159,14 @@ func create_sand_layer() -> CanvasLayer:
 	return _sand_layer
 
 
+func get_blizzard() -> float:
+	return sand_intensity if _blizzard_map else 0.0
+
+
+func get_sandstorm() -> float:
+	return sand_intensity if _sandstorm_map else 0.0
+
+
 func get_vision_multiplier() -> float:
 	return AtmosphereMath.vision_multiplier(cycle_time)
 
@@ -151,7 +176,7 @@ func get_darkness() -> float:
 
 
 func is_authority() -> bool:
-	return not NetworkManager.is_multiplayer_active or NetworkManager.is_host
+	return not NetworkManager.net_active(self) or NetworkManager.is_host
 
 
 func set_night_lock(on: bool) -> bool:
@@ -194,23 +219,31 @@ func _process(delta: float) -> void:
 			_time_fix = 0.0
 
 	var fade_step: float = delta / AtmosphereMath.WEATHER_FADE_TIME
-	var targets: Vector4 = KumFirtinasi.targets(AtmosphereMath.weather_targets(weather), weather == AtmosphereMath.Weather.STORM, _sandstorm_map)
+	var is_storm: bool = weather == AtmosphereMath.Weather.STORM
+	var targets: Vector4 = KarFirtinasi.targets(AtmosphereMath.weather_targets(weather), is_storm, _blizzard_map) if _blizzard_map \
+			else KumFirtinasi.targets(AtmosphereMath.weather_targets(weather), is_storm, _sandstorm_map)
 	rain_intensity = move_toward(rain_intensity, targets.x, fade_step)
 	wind_intensity = move_toward(wind_intensity, targets.y, fade_step)
 	storm_intensity = move_toward(storm_intensity, targets.z, fade_step)
 	sand_intensity = move_toward(sand_intensity, targets.w, fade_step)
+	if _swamp_map:
+		mud_wet = BataklikTehlike.wet_step(mud_wet, rain_intensity, delta)
 
 	var indoors: bool = _local_player_indoors()
 	_storm.call("set_storm", storm_intensity, indoors)
 	_grade = AtmosphereMath.grade(cycle_time, rain_intensity, wind_intensity, storm_intensity, float(_storm.get("flash")))
 	_grade = AtmosphereMath.apply_day_dim(_grade, AtmosphereMath.DAY_DIM_STRENGTH * _day_dim_map)
+	_grade["tone"] = AtmosphereMath.tone_strength(cycle_time, rain_intensity, sand_intensity)
 	if _overlay and is_instance_valid(_overlay) and _overlay.has_method("apply"):
 		_overlay.call("apply", _grade, indoors)
 	var outdoor_k: float = 0.0 if indoors else 1.0
-	_rain.call("set_intensity", rain_intensity * lerpf(1.0, STORM_RAIN_DENSITY, storm_intensity) * outdoor_k, 1.0 if cos(wind_angle) >= 0.0 else -1.0, storm_intensity)
+	var blizzard: float = sand_intensity if _blizzard_map else 0.0
+	var heavy: float = maxf(storm_intensity, blizzard)
+	_rain.call("set_intensity", rain_intensity * lerpf(1.0, STORM_RAIN_DENSITY, heavy) * outdoor_k, 1.0 if cos(wind_angle) >= 0.0 else -1.0, heavy)
 	if _snowfall:
 		_rain.call("set_outdoor", outdoor_k)
-	_wind.call("set_wind", wind_intensity * outdoor_k, wind_angle, outdoor_k, storm_intensity)
+	var wind_fx_k: float = lerpf(1.0, KumFirtinasi.WIND_FX_MULT, sand_intensity) if _sandstorm_map else 1.0
+	_wind.call("set_wind", wind_intensity * outdoor_k * wind_fx_k, wind_angle, outdoor_k, storm_intensity)
 	_gust_t += delta
 	var gale: float = maxf(storm_intensity, sand_intensity)
 	_update_sounds((0.0 if _snowfall else rain_intensity) * outdoor_k, wind_intensity * outdoor_k, gale * outdoor_k)
@@ -220,12 +253,18 @@ func _process(delta: float) -> void:
 			_sand_layer.call("set_sand", sand_k, wind_angle)
 		var p: Node = get_tree().get_first_node_in_group("player")
 		if p and p.has_method("set_kum_firtinasi"):
-			p.call("set_kum_firtinasi", sand_k)
+			p.call("set_kum_firtinasi", sand_k, wind_angle)
+	elif _blizzard_map:
+		var lp: Node = get_tree().get_first_node_in_group("player")
+		if lp and lp.has_method("set_kar_firtinasi"):
+			lp.call("set_kar_firtinasi", sand_intensity * outdoor_k)
 	_update_map_atmosphere()
 
 
 func _process_weather_authority(delta: float) -> void:
 	_weather_remaining -= delta
+	if not _scheduled_weathers.is_empty() and _process_weather_schedule(delta):
+		return
 	if _weather_remaining <= 0.0:
 		weather = MapProfilesScript.map_weather(AtmosphereMath.pick_weather(randf()))
 		_weather_remaining = randf_range(AtmosphereMath.WEATHER_MIN_DURATION, AtmosphereMath.WEATHER_MAX_DURATION)
@@ -236,6 +275,28 @@ func _process_weather_authority(delta: float) -> void:
 	_sync_timer -= delta
 	if _sync_timer <= 0.0:
 		_broadcast_state()
+
+
+func _process_weather_schedule(delta: float) -> bool:
+	var calm_id: int = AtmosphereMath.Weather.RAINY if _blizzard_map else AtmosphereMath.Weather.CLEAR
+	if weather in _scheduled_weathers:
+		if _weather_remaining > 0.0:
+			return false
+		weather = MapProfilesScript.map_weather(AtmosphereMath.pick_weather(randf()))
+		if weather in _scheduled_weathers:
+			weather = calm_id
+		_weather_remaining = randf_range(AtmosphereMath.WEATHER_MIN_DURATION, AtmosphereMath.WEATHER_MAX_DURATION)
+		_storm_wait = KarFirtinasi.roll_gap(randf())
+		_broadcast_state()
+		return true
+	_storm_wait -= delta
+	if _storm_wait > 0.0:
+		return false
+	weather = _scheduled_weathers[0] if _scheduled_weathers.size() == 1 or randf() >= BataklikTehlike.HEAVY_RAIN_SHARE else _scheduled_weathers[1]
+	_weather_remaining = KarFirtinasi.roll_duration(randf())
+	wind_angle = _random_wind_angle()
+	_broadcast_state()
+	return true
 
 
 static func _random_wind_angle() -> float:
@@ -255,12 +316,14 @@ func _state() -> Dictionary:
 		"wr": _weather_remaining,
 		"ts": debug_time_scale,
 		"nl": night_lock,
+		"bw": _storm_wait,
+		"mw": mud_wet,
 	}
 
 
 func _broadcast_state() -> void:
 	_sync_timer = SYNC_INTERVAL
-	if NetworkManager.is_multiplayer_active and NetworkManager.is_host:
+	if NetworkManager.net_active(self) and NetworkManager.is_host:
 		NetworkManager.broadcast_atmosphere_state.rpc(_state())
 
 
@@ -297,6 +360,9 @@ func _on_state_received(state: Dictionary) -> void:
 		rain_intensity = ri
 	if not _received_first_sync or absf(wi - wind_intensity) > INTENSITY_SNAP:
 		wind_intensity = wi
+	var mw: float = float(state.get("mw", mud_wet))
+	if not _received_first_sync or absf(mw - mud_wet) > INTENSITY_SNAP:
+		mud_wet = mw
 	_received_first_sync = true
 
 
@@ -343,7 +409,7 @@ func debug_set_time_scale(scale: float) -> bool:
 
 func debug_describe() -> String:
 	return "%s (%d:%02d / 10:00) - %s" % [AtmosphereMath.phase_name(cycle_time), int(cycle_time) / 60, int(cycle_time) % 60,
-			("Kum Fırtınası" if _sandstorm_map and weather == AtmosphereMath.Weather.STORM else AtmosphereMath.WEATHER_NAMES[weather])]
+			("Kum Fırtınası" if _sandstorm_map and weather == AtmosphereMath.Weather.STORM else ("Kar Fırtınası" if _blizzard_map and weather == AtmosphereMath.Weather.STORM else AtmosphereMath.WEATHER_NAMES[weather]))]
 
 
 func _on_node_added(node: Node) -> void:

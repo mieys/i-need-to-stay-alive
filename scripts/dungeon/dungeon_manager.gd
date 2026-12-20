@@ -47,11 +47,11 @@ const ALTAR_OFFERS: Dictionary = {
 	],
 	"et_kuyusu": [
 		{"name": "Kan İksiri", "upgrade": "lifesteal", "tier": 3, "cost": 4, "desc": "can çalma"},
-		{"name": "Kızıl Tentür", "upgrade": "damage", "tier": 4, "cost": 7, "desc": "saldırı gücü"},
+		{"name": "Kızıl Tentür", "upgrade": "damage", "tier": 4, "cost": 7, "desc": "güç"},
 	],
 	"boynuzlu_kapi": [
 		{"name": "Kristal Parçacık", "shards": 1, "cost": 4, "desc": "silah parçacığı"},
-		{"name": "Işık Hızı", "upgrade": "fire_rate", "tier": 4, "cost": 7, "desc": "saldırı hızı"},
+		{"name": "Işık Hızı", "upgrade": "fire_rate", "tier": 4, "cost": 7, "desc": "silah hızı"},
 	],
 }
 
@@ -87,10 +87,10 @@ func _ready() -> void:
 func _process(delta: float) -> void:
 	if not DungeonWorldScript.ensure():
 		return
-	if not _sync_requested and NetworkManager.is_multiplayer_active and not NetworkManager.is_host:
+	if not _sync_requested and NetworkManager.net_active(self) and not NetworkManager.is_host:
 		_sync_requested = true
 		_rpc_request_sync.rpc_id(1)
-	if NetworkManager.is_host or not NetworkManager.is_multiplayer_active:
+	if NetworkManager.is_host or not NetworkManager.net_active(self):
 		_host_tick()
 	_tick_traps()
 	if not is_instance_valid(_player):
@@ -289,6 +289,7 @@ func _create_prompt() -> void:
 	_prompt.offset_top = -262.0
 	_prompt.offset_bottom = -222.0
 	_prompt.visible = false
+	preload("res://scripts/menu_dark_kit.gd").style_interact_prompt(_prompt)
 	layer.add_child(_prompt)
 	_res_label = Label.new()
 	_res_label.name = "DungeonResource"
@@ -313,14 +314,14 @@ func _notice(kind: String, title: String, body: String) -> void:
 
 
 func request_gate(key: String) -> void:
-	if NetworkManager.is_multiplayer_active and not NetworkManager.is_host:
+	if NetworkManager.net_active(self) and not NetworkManager.is_host:
 		_rpc_req_gate.rpc_id(1, key)
 	else:
 		host_close_gate(key)
 
 
 func request_lever(key: String) -> void:
-	if NetworkManager.is_multiplayer_active and not NetworkManager.is_host:
+	if NetworkManager.net_active(self) and not NetworkManager.is_host:
 		_rpc_req_lever.rpc_id(1, key)
 	else:
 		host_pull_lever(key)
@@ -372,7 +373,7 @@ func _refresh_levers(gate_key: String) -> void:
 
 
 func request_barrel(key: String) -> void:
-	if NetworkManager.is_multiplayer_active and not NetworkManager.is_host:
+	if NetworkManager.net_active(self) and not NetworkManager.is_host:
 		_rpc_req_barrel.rpc_id(1, key)
 	else:
 		host_ignite_barrel(key)
@@ -388,7 +389,7 @@ func host_ignite_barrel(key: String) -> bool:
 	if barrel_until.has(key) or barrel_fuse.has(key) or _object_by_key("barrel_key", key).is_empty():
 		return false
 	_apply_barrel(key, 1, GameManager.game_time + BARREL_FUSE_SEC)
-	if NetworkManager.is_multiplayer_active:
+	if NetworkManager.net_active(self):
 		_rpc_barrel.rpc(key, 1, BARREL_FUSE_SEC)
 	return true
 
@@ -447,14 +448,14 @@ func _apply_barrel(key: String, state: int, until: float, fx: bool = true) -> vo
 
 
 func request_harvest(key: String) -> void:
-	if NetworkManager.is_multiplayer_active and not NetworkManager.is_host:
+	if NetworkManager.net_active(self) and not NetworkManager.is_host:
 		_rpc_req_harvest.rpc_id(1, key)
 	else:
-		host_harvest(key, multiplayer.get_unique_id() if NetworkManager.is_multiplayer_active else 1)
+		host_harvest(key, multiplayer.get_unique_id() if NetworkManager.net_active(self) else 1)
 
 
 func request_chest(key: String) -> void:
-	if NetworkManager.is_multiplayer_active and not NetworkManager.is_host:
+	if NetworkManager.net_active(self) and not NetworkManager.is_host:
 		_rpc_req_chest.rpc_id(1, key)
 	else:
 		host_open_chest(key)
@@ -517,7 +518,7 @@ func host_close_gate(key: String) -> bool:
 		return false
 	var until: float = GameManager.game_time + GATE_CLOSED_SEC
 	_apply_gate(key, true, until)
-	if NetworkManager.is_multiplayer_active:
+	if NetworkManager.net_active(self):
 		_rpc_gate.rpc(key, true, GATE_CLOSED_SEC)
 	return true
 
@@ -529,7 +530,7 @@ func host_harvest(key: String, peer_id: int) -> bool:
 	_apply_node(key, false, until)
 	var amount: int = 1 + (1 if randf() < 0.5 else 0)
 	var res: String = _resource_of(key.get_slice(":", 0), _object_by_key("node_key", key))
-	if NetworkManager.is_multiplayer_active:
+	if NetworkManager.net_active(self):
 		_rpc_node.rpc(key, false, NODE_RESPAWN_SEC)
 		if peer_id != multiplayer.get_unique_id():
 			_rpc_grant.rpc_id(peer_id, res, amount)
@@ -547,7 +548,7 @@ func host_open_chest(key: String) -> bool:
 	if o.is_empty():
 		return false
 	_apply_chest(key)
-	if NetworkManager.is_multiplayer_active:
+	if NetworkManager.net_active(self):
 		_rpc_chest.rpc(key)
 	var id: String = key.get_slice(":", 0)
 	var pos: Vector2 = DungeonWorldScript.local_to_world(id, (o["rect"] as Rect2).get_center() + Vector2(0, 22))
@@ -556,7 +557,7 @@ func host_open_chest(key: String) -> bool:
 	chest.chest_tier = clampi((GameManager.run_max_tier - 1) / 2, 0, 5)
 	chest.is_elite = elite
 	chest.global_position = pos
-	if NetworkManager.is_multiplayer_active:
+	if NetworkManager.net_active(self):
 		var drop_id: int = NetworkManager._gen_drop_id()
 		chest.set_meta("drop_network_id", drop_id)
 		NetworkManager.broadcast_drop.rpc("elite_chest" if elite else "chest", pos, chest.chest_tier, drop_id)
@@ -569,23 +570,23 @@ func _host_tick() -> void:
 	for k: String in gate_until.keys():
 		if now >= float(gate_until[k]):
 			_apply_gate(k, false, 0.0)
-			if NetworkManager.is_multiplayer_active:
+			if NetworkManager.net_active(self):
 				_rpc_gate.rpc(k, false, 0.0)
 	for k: String in node_until.keys():
 		if now >= float(node_until[k]):
 			_apply_node(k, true, 0.0)
-			if NetworkManager.is_multiplayer_active:
+			if NetworkManager.net_active(self):
 				_rpc_node.rpc(k, true, 0.0)
 	for k: String in barrel_fuse.keys():
 		if now >= float(barrel_fuse[k]):
 			_host_barrel_blast(k)
 			_apply_barrel(k, 2, now + BARREL_RESPAWN_SEC)
-			if NetworkManager.is_multiplayer_active:
+			if NetworkManager.net_active(self):
 				_rpc_barrel.rpc(k, 2, BARREL_RESPAWN_SEC)
 	for k: String in barrel_until.keys():
 		if now >= float(barrel_until[k]):
 			_apply_barrel(k, 0, 0.0)
-			if NetworkManager.is_multiplayer_active:
+			if NetworkManager.net_active(self):
 				_rpc_barrel.rpc(k, 0, 0.0)
 
 
@@ -778,7 +779,7 @@ func trap_level(key: String, t: float, tur: String = "") -> float:
 
 func _tick_traps() -> void:
 	var t: float = GameManager.game_time
-	var host: bool = NetworkManager.is_host or not NetworkManager.is_multiplayer_active
+	var host: bool = NetworkManager.is_host or not NetworkManager.net_active(self)
 	var entries: Array[Dictionary] = DungeonWorldScript.dungeons().duplicate()
 	if _map_id != "":
 		entries.append(DungeonWorldScript.map_entry())
@@ -830,7 +831,7 @@ func hunter_alert(seen: Node2D, title: String) -> void:
 		return
 	if seen.is_in_group("player"):
 		_show_hunter_alert(title)
-	elif NetworkManager.is_multiplayer_active and "peer_id" in seen:
+	elif NetworkManager.net_active(self) and "peer_id" in seen:
 		_rpc_hunter_alert.rpc_id(int(seen.get("peer_id")), title)
 
 
@@ -859,7 +860,7 @@ func despawn_enemy(e: Node) -> void:
 	if e == null or not is_instance_valid(e):
 		return
 	var nid: int = int(e.get_meta("network_enemy_id", 0))
-	if NetworkManager.is_multiplayer_active and NetworkManager.is_host and nid > 0:
+	if NetworkManager.net_active(self) and NetworkManager.is_host and nid > 0:
 		_rpc_despawn.rpc(nid)
 	e.queue_free()
 

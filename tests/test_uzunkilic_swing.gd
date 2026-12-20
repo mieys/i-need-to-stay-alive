@@ -13,7 +13,7 @@ func test_sword_is_a_melee_weapon_now() -> void:
 	assert(weapon.melee == true, "Kılıç artık yakın dövüş silahı (hedefe savrulur), dönmez")
 	assert(is_equal_approx(weapon.attack_range, 115.0), "Kılıç menzili 115: %s" % weapon.attack_range)
 	## NERF (2026-10-10, "kılıç inanılmaz güçlü"): 1,62 -> 1,2 (diğer yakın dövüş silahları 0,765-0,945 ile aynı atış aralığında).
-	assert(is_equal_approx(weapon.card_damage_bonus_ratio, 1.2) and is_equal_approx(weapon.card_damage_bonus_ratio, weapon.SWORD_AP_RATIO), "Saldırı gücü oranı 1.2: %s" % weapon.card_damage_bonus_ratio)
+	assert(is_equal_approx(weapon.card_damage_bonus_ratio, 1.2) and is_equal_approx(weapon.card_damage_bonus_ratio, weapon.SWORD_AP_RATIO), "Güç oranı 1.2: %s" % weapon.card_damage_bonus_ratio)
 	assert(not weapon.has_method("_process_uzunkilic_orbit"), "Eski yörünge kodu kaldırılmış olmalı")
 	assert(weapon.hit_impact_scene != null and weapon.hit_impact_scene.resource_path == "res://scenes/fx_sword_hit.tscn",
 		"Kılıç isabeti kendi çelik kesik efekti olmalı (eski kırmızı çizgiler değil)")
@@ -75,7 +75,7 @@ func test_swing_moves_icon_along_arc_and_alternates() -> void:
 const EnemyScene: PackedScene = preload("res://scenes/creatures/enemy_agac1.tscn")
 
 
-## NERF: süpürülen alandaki ikincil hedefler artık ana hedefin %70'ini alır (eskiden %100), kılıç hasarı = saldırı gücü x 1,2.
+## NERF: süpürülen alandaki ikincil hedefler artık ana hedefin %70'ini alır (eskiden %100), kılıç hasarı = güç x 1,2.
 func test_secondary_targets_take_70_percent_and_damage_scales_with_1_2_ap() -> void:
 	var prev_scene: Node = get_tree().current_scene
 	get_tree().current_scene = self

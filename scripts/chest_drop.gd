@@ -73,7 +73,7 @@ func _on_body_entered(body: Node) -> void:
 	if not (body.is_in_group("player") or body.is_in_group("remote_players")):
 		return
 
-	if NetworkManager.is_multiplayer_active and get_meta("network_spawned", false):
+	if NetworkManager.net_active(self) and get_meta("network_spawned", false):
 		if not body.is_in_group("player"):
 			return
 		var drop_id: int = int(get_meta("drop_network_id", 0))
@@ -88,7 +88,7 @@ func _on_body_entered(body: Node) -> void:
 	if body_entered.is_connected(_on_body_entered):
 		body_entered.disconnect(_on_body_entered)
 
-	if body.is_in_group("remote_players") or NetworkManager.is_multiplayer_active:
+	if body.is_in_group("remote_players") or NetworkManager.net_active(self):
 		_open_for_player(body)
 	else:
 		_award_chest_gold([])
@@ -126,7 +126,7 @@ func _open_chest_for(_body: Node, award_to_local: bool = true) -> void:
 				GameManager.add_pending_elite_chest()
 			else:
 				GameManager.add_pending_chest(chest_tier)
-		if NetworkManager.is_multiplayer_active:
+		if NetworkManager.net_active(self):
 			var drop_id: int = int(get_meta("drop_network_id", 0))
 			if drop_id > 0:
 				NetworkManager.remove_drop.rpc(drop_id)
@@ -134,8 +134,8 @@ func _open_chest_for(_body: Node, award_to_local: bool = true) -> void:
 	)
 
 
-const CHEST_GOLD_MIN := 90
-const CHEST_GOLD_MAX := 150
+const CHEST_GOLD_MIN := 117
+const CHEST_GOLD_MAX := 195
 const CHEST_GOLD_CUT_PER_PLAYER := 0.10
 
 
@@ -148,7 +148,7 @@ func _award_chest_gold(chest_receivers: Array) -> void:
 		return
 	set_meta("gold_awarded", true)
 	var amount: int = randi_range(CHEST_GOLD_MIN, CHEST_GOLD_MAX)
-	if not NetworkManager.is_multiplayer_active:
+	if not NetworkManager.net_active(self):
 		GameManager.add_pending_chest_gold(is_elite, chest_gold_share(amount, 1))
 		return
 	var participants: Array = NetworkManager.get_reward_participants(int(chest_receivers[0]) if not chest_receivers.is_empty() else 0, true)
@@ -179,7 +179,7 @@ func _open_for_player(player_node: Node) -> void:
 		return
 	_awarded = true
 	set_meta("claimed", true)
-	if not NetworkManager.is_multiplayer_active:
+	if not NetworkManager.net_active(self):
 		if player_node and is_instance_valid(player_node) and player_node.is_in_group("player"):
 			_open_chest_for(player_node)
 			return

@@ -89,6 +89,8 @@ const PingFrames := preload("res://assets/fx/chakram/ping_frames.tres")
 const BalanceLogScript: GDScript = preload("res://scripts/balance_log.gd")
 const CatchFrames := preload("res://assets/fx/chakram/catch_frames.tres")
 const ROT_STEPS := 24
+const SPIN_LOOP_SEC := 0.792
+var _spin_synced_deg: float = 0.0
 const ICON_SCALE := 0.33
 const ART_WORLD_PX := WeaponTierArtScript.WORLD_PX * 1.3
 const BODY_SCALE := ART_WORLD_PX / WeaponTierArtScript.OWNER_ROOT_SCALE
@@ -164,7 +166,17 @@ func _ew_poll_hits() -> void:
 	_ew_hits.mark(global_position)
 
 
+func _sync_spin_sound() -> void:
+	if is_equal_approx(_spin_synced_deg, spin_speed_deg):
+		return
+	_spin_synced_deg = spin_speed_deg
+	var snd := get_node_or_null("Sound") as AudioStreamPlayer2D
+	if snd:
+		snd.pitch_scale = clampf(absf(spin_speed_deg) / 360.0 * SPIN_LOOP_SEC, 0.5, 2.5)
+
+
 func _move_physics(delta: float) -> void:
+	_sync_spin_sound()
 	rotation += deg_to_rad(spin_speed_deg) * delta
 	if spin_fx:
 		spin_fx.rotation = -rotation
@@ -447,6 +459,9 @@ func _spawn_impact() -> void:
 	var fx = impact_scene.instantiate()
 	get_tree().current_scene.add_child(fx)
 	fx.global_position = global_position + impact_offset
+	if fx is Node2D:
+		(fx as Node2D).scale *= preload("res://scripts/weapon_hit_fx.gd").SCALE
+	preload("res://scripts/weapon_hit_fx.gd").apply(fx)
 
 
 func _art_grow() -> float:

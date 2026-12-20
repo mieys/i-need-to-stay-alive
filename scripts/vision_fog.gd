@@ -10,6 +10,9 @@ const VISION_WIDTH_SCALE := 1.4
 
 const EDGE_SOFTNESS := 0.14
 
+## Görüşü duvarlar kesmez (madde 1291) - bayrak vision_occluders.gd'de (bridge de okur).
+const WALLS_BLOCK_VISION: bool = preload("res://scripts/vision_occluders.gd").WALLS_BLOCK_VISION
+
 const FADE_IN_TIME := 0.3
 
 const FADE_OUT_TIME := 1.2
@@ -42,6 +45,11 @@ const MaskShader: Shader = preload("res://shaders/vision_fog_mask.gdshader")
 const VisionOccludersScript: GDScript = preload("res://scripts/vision_occluders.gd")
 const EnemyWorldBridgeScript := preload("res://scripts/enemy_world/enemy_world_bridge.gd")
 const DungeonWorldScript := preload("res://scripts/dungeon/dungeon_world.gd")
+const KumFirtinasi: GDScript = preload("res://scripts/kum_firtinasi.gd")
+const AtmosphereMathScript: GDScript = preload("res://scripts/atmosphere_math.gd")
+const PLAYER_HIDDEN_META := &"storm_fog_hidden"
+const FX_GROUP := &"vision_fx"
+const FX_HIDDEN_META := &"vision_fog_fx_hidden"
 
 var _occluders: RefCounted = null
 var _occluders_searched: bool = false
@@ -66,6 +74,9 @@ var _prev_zoom: Vector2 = Vector2.ONE
 var _vision_radius: float = VISION_RADIUS
 var _atmosphere: Node = null
 var _screen_copy: BackBufferCopy = null
+var _storm_mode: bool = false
+var _players_hidden: bool = false
+var _fx_managed: bool = false
 
 
 func _ready() -> void:
@@ -73,9 +84,12 @@ func _ready() -> void:
 	layer = 1
 	process_priority = 1000
 	process_mode = Node.PROCESS_MODE_ALWAYS
-	if not ENABLED or (GAME_TEMP_DISABLED and in_game):
+	if not ENABLED:
 		set_process(false)
 		return
+	if GAME_TEMP_DISABLED and in_game:
+		_storm_mode = true
+		get_tree().node_added.connect(_on_node_added_fx)
 
 	_uv_sources.resize(MAX_SOURCES)
 	_cell_sources.resize(MAX_SOURCES)
@@ -129,6 +143,7 @@ func _ready() -> void:
 func _exit_tree() -> void:
 	if is_inside_tree():
 		_apply_enemy_visibility(false, 0.0)
+		_apply_player_visibility(false)
 
 
 func _process(_delta: float) -> void:
@@ -189,6 +204,16 @@ func update_fog(delta: float = -1.0) -> void:
 	var world_sources: PackedVector2Array = _collect_source_positions()
 	_active = not world_sources.is_empty() and not _local_player_indoors()
 	_vision_radius = VISION_RADIUS * _atmosphere_vision_multiplier()
+	if _storm_mode:
+		var sand_k: float = _sandstorm_k()
+		var dark_k: float = night_k(_darkness())
+		var storm_k: float = maxf(sand_k, dark_k)
+		if KumFirtinasi.fog_on(storm_k):
+			_vision_radius = VISION_RADIUS * KumFirtinasi.vision_radius_mult(storm_k)
+			_material.set_shader_parameter("fog_tint", fog_tint_for(sand_k, dark_k))
+		else:
+			_active = false
+			_vision_radius = VISION_RADIUS
 	if _active:
 		_world_sources = world_sources
 		_source_count = world_sources.size()
@@ -205,6 +230,65 @@ func update_fog(delta: float = -1.0) -> void:
 	_rect.visible = _active
 	_screen_copy.visible = _active
 	_apply_enemy_visibility(_active, delta)
+	_apply_player_visibility(_active)
+	_apply_fx_visibility(_active and _storm_mode)
+
+
+func is_storm_mode() -> bool:
+	return _storm_mode
+
+
+## Gece de kum fırtınası gibi görüşü daraltır (madde 1290): karanlık öğleden sonra
+## kararmasının (AFTERNOON_DARKNESS) üstünden 0..1'e yayılır, alacakaranlıkta başlar.
+static func night_k(darkness: float) -> float:
+	return clampf(inverse_lerp(AtmosphereMathScript.AFTERNOON_DARKNESS, 1.0, darkness), 0.0, 1.0)
+
+
+static func fog_tint_for(sand_k: float, dark_k: float) -> Color:
+	var total: float = sand_k + dark_k
+	if total <= 0.0:
+		return FOG_TINT
+	return FOG_TINT.lerp(KumFirtinasi.FOG_TINT, sand_k / total)
+
+
+func _darkness() -> float:
+	if _atmosphere == null or not is_instance_valid(_atmosphere):
+		_atmosphere = get_tree().get_first_node_in_group("atmosphere")
+		if _atmosphere == null:
+			return 0.0
+	if not _atmosphere.has_method("get_darkness"):
+		return 0.0
+	return float(_atmosphere.call("get_darkness"))
+
+
+func _sandstorm_k() -> float:
+	if _atmosphere == null or not is_instance_valid(_atmosphere):
+		_atmosphere = get_tree().get_first_node_in_group("atmosphere")
+		if _atmosphere == null:
+			return 0.0
+	if not _atmosphere.has_method("get_sandstorm"):
+		return 0.0
+	return float(_atmosphere.call("get_sandstorm"))
+
+
+func _apply_player_visibility(enable: bool) -> void:
+	if not _storm_mode or (not enable and not _players_hidden):
+		return
+	var any_hidden: bool = false
+	for node: Node in get_tree().get_nodes_in_group("remote_players"):
+		var rp: Node2D = node as Node2D
+		if rp == null:
+			continue
+		var seen: bool = not enable or _target_visibility(rp.global_position) > HIDE_BELOW
+		if not seen:
+			any_hidden = true
+			if not rp.has_meta(PLAYER_HIDDEN_META):
+				rp.set_meta(PLAYER_HIDDEN_META, true)
+				rp.visible = false
+		elif rp.has_meta(PLAYER_HIDDEN_META):
+			rp.remove_meta(PLAYER_HIDDEN_META)
+			rp.visible = true
+	_players_hidden = any_hidden
 
 
 func _atmosphere_vision_multiplier() -> float:
@@ -219,7 +303,7 @@ static func current_radius(tree: SceneTree) -> float:
 	var fog: Node = tree.get_first_node_in_group(FOG_GROUP) if tree else null
 	if fog == null:
 		return VISION_RADIUS
-	return float(fog.get("_vision_radius"))
+	return minf(float(fog.get("_vision_radius")), VISION_RADIUS)
 
 
 static func own_vision_contains(tree: SceneTree, source: Vector2, world_pos: Vector2) -> bool:
@@ -286,6 +370,9 @@ func _push_occluder_uniforms(size: Vector2, origin: Vector2, zoom: Vector2) -> v
 func _ensure_occluders() -> void:
 	if _occluders_searched:
 		return
+	if not WALLS_BLOCK_VISION:
+		_occluders_searched = true
+		return
 	var layer: TileMapLayer = GameManager.get_forest_layer()
 	if layer == null:
 		return
@@ -296,6 +383,8 @@ func _ensure_occluders() -> void:
 
 
 func set_occluders(occluders: RefCounted) -> void:
+	if not WALLS_BLOCK_VISION:
+		occluders = null
 	_occluders = occluders
 	_occluders_searched = true
 	if _mask_material == null:
@@ -318,12 +407,17 @@ func _fit_mask_to_viewport(size: Vector2) -> bool:
 
 func _collect_source_positions() -> PackedVector2Array:
 	var result: PackedVector2Array = PackedVector2Array()
+	var spectate: Node = get_tree().get_first_node_in_group(&"downed_spectate")
+	if spectate != null:
+		var watched: Node2D = spectate.call("watched_target") as Node2D
+		if watched != null and _gives_vision(watched):
+			result.append(watched.global_position)
 	for group_name: String in SOURCE_GROUPS:
 		for node: Node in get_tree().get_nodes_in_group(group_name):
 			var body: Node2D = node as Node2D
 			if body == null or not _gives_vision(body):
 				continue
-			if group_name == "remote_players" and body.get("peer_id") != null and TeamsScript.is_enemy(TeamsScript.local_peer(), int(body.get("peer_id"))):
+			if group_name == "remote_players" and (_storm_mode or (body.get("peer_id") != null and TeamsScript.is_enemy(TeamsScript.local_peer(), int(body.get("peer_id"))))):
 				continue
 			result.append(body.global_position)
 			if result.size() >= MAX_SOURCES:
@@ -421,6 +515,56 @@ func _manage_item(item: Node2D, _delta: float) -> void:
 	elif item.visible:
 		item.visible = false
 		item.set_meta(HIDDEN_META, true)
+
+
+static func is_fx_node(item: Node2D) -> bool:
+	var scene_path: String = item.scene_file_path
+	if not scene_path.is_empty():
+		return scene_path.get_file().begins_with("fx_")
+	var script: Script = item.get_script() as Script
+	return script != null and script.resource_path.get_file().begins_with("fx_")
+
+
+func _on_node_added_fx(node: Node) -> void:
+	var item: Node2D = node as Node2D
+	if item == null or not is_fx_node(item):
+		return
+	var parent: Node = item.get_parent()
+	if parent != null and parent.is_in_group(FX_GROUP):
+		return
+	item.add_to_group(FX_GROUP)
+	if _active:
+		_manage_fx.call_deferred(item)
+
+
+func _manage_fx(item: Node2D) -> void:
+	if not is_instance_valid(item) or item.is_queued_for_deletion() or not item.is_inside_tree():
+		return
+	if item.get_canvas_layer_node() != null:
+		item.remove_from_group(FX_GROUP)
+		return
+	if _target_visibility(item.global_position) > HIDE_BELOW:
+		if item.has_meta(FX_HIDDEN_META):
+			item.remove_meta(FX_HIDDEN_META)
+			item.visible = true
+	elif item.visible:
+		item.visible = false
+		item.set_meta(FX_HIDDEN_META, true)
+
+
+func _apply_fx_visibility(enable: bool) -> void:
+	if not enable and not _fx_managed:
+		return
+	for node: Node in get_tree().get_nodes_in_group(FX_GROUP):
+		var item: Node2D = node as Node2D
+		if item == null:
+			continue
+		if enable:
+			_manage_fx(item)
+		elif item.has_meta(FX_HIDDEN_META):
+			item.remove_meta(FX_HIDDEN_META)
+			item.visible = true
+	_fx_managed = enable
 
 
 func _release_item(item: Node2D) -> void:

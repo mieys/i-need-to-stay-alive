@@ -9,7 +9,8 @@ static var grain_tex: Texture2D = GRAIN_TEX
 const GRAIN_MIN := 90.0
 const GRAIN_REF_ALPHA := 0.88
 const HT := preload("res://scripts/hud_theme.gd")
-const GRAIN_FILLS := [HT.WIN_PANEL, HT.WIN_PANEL2, HT.WIN_PANEL3, HT.WIN_INSET]
+const GRAIN_FILLS := [HT.WIN_PANEL, HT.WIN_PANEL2, HT.WIN_PANEL3, HT.WIN_INSET, HT.SOUL_CARD_FILL]
+const GRAIN_LIGHT_FILLS := [HT.WIN_INSET, HT.SOUL_CARD_FILL]
 static var grain_card_alpha := 0.35
 const GRAIN_CARD_FILLS := [HT.WIN_PANEL2, HT.WIN_PANEL3]
 
@@ -114,6 +115,10 @@ func _auto_margin(side: int, bw: int) -> void:
 		_auto_cm[side] = float(bw)
 
 
+static func _bw(w: int) -> int:
+	return mini(w, HT.THIN_FRAME_W) if HT.THIN_FRAMES else w
+
+
 func _dirty() -> void:
 	_flat = null
 	_shadow = null
@@ -181,8 +186,9 @@ func _draw(ci: RID, rect: Rect2) -> void:
 		_shadow_box().draw(ci, rect)
 	var small: bool = minf(r.size.x, r.size.y) < SMALL
 	var info: Array = texture_for(bg_color if draw_center else Color(0, 0, 0, 0), border_color,
-		[border_width_left, border_width_top, border_width_right, border_width_bottom],
-		[corner_radius_top_left, corner_radius_top_right, corner_radius_bottom_right, corner_radius_bottom_left], small, bevel_hi)
+		[_bw(border_width_left), _bw(border_width_top), _bw(border_width_right), _bw(border_width_bottom)],
+		[corner_radius_top_left, corner_radius_top_right, corner_radius_bottom_right, corner_radius_bottom_left], small,
+		Color(0, 0, 0, 0) if HT.THIN_FRAMES else bevel_hi)
 	var tex: Texture2D = info[0]
 	var m: Array = info[1]
 	if r.size.x < float(m[0] + m[2]) or r.size.y < float(m[1] + m[3]):
@@ -213,7 +219,10 @@ static func _is_card_fill(fill: Color) -> bool:
 
 
 static func _is_inset_fill(fill: Color) -> bool:
-	return absf(fill.r - HT.WIN_INSET.r) + absf(fill.g - HT.WIN_INSET.g) + absf(fill.b - HT.WIN_INSET.b) < 0.02
+	for c: Color in GRAIN_LIGHT_FILLS:
+		if absf(fill.r - c.r) + absf(fill.g - c.g) + absf(fill.b - c.b) < 0.02:
+			return true
+	return false
 
 
 static func grain_offset(box_size: Vector2) -> Vector2:
@@ -259,10 +268,10 @@ func _flat_box() -> StyleBoxFlat:
 		f.bg_color = bg_color
 		f.border_color = border_color
 		f.draw_center = draw_center
-		f.border_width_left = border_width_left
-		f.border_width_top = border_width_top
-		f.border_width_right = border_width_right
-		f.border_width_bottom = border_width_bottom
+		f.border_width_left = _bw(border_width_left)
+		f.border_width_top = _bw(border_width_top)
+		f.border_width_right = _bw(border_width_right)
+		f.border_width_bottom = _bw(border_width_bottom)
 		f.corner_radius_top_left = corner_radius_top_left
 		f.corner_radius_top_right = corner_radius_top_right
 		f.corner_radius_bottom_right = corner_radius_bottom_right

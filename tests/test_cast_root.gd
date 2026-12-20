@@ -2,7 +2,7 @@ extends Node
 
 ## YETENEK DURUŞU + ELDEN ÇIKIŞ (madde 976, 2026-12-05). Kullanıcı: "yerinde durup büyü yaptığı sihirli atışları ellerinden
 ## çıkarması gerekiyor", "kısa süreliğine sabit durmalı", "fırlatacağı yöne doğru dönüp". player.gd _begin_cast_root /
-## _cast_hand_pos + CharAnim.HAND_ART_PX / facing_of; Oakley sarmaşığı oakley_vine.gd set_launch.
+## _cast_hand_pos + CharAnim.HAND_ART_PX / facing_of; Oakley sarmaşığı: basılı tutma (madde 1344).
 ## Klip eşlemesi (kullanıcı onayı): shrug_ = Lyra E-1, Morgana R (Q/E 2026-12-07'den beri throw_ / command_, test_necro_evolutions.gd), Oakley sarmaşık, Damian Q; pickup_ = Flint bombası, Ulric
 ## totemleri, Oakley R; throw_ = Hazel iksiri; drain_ = Damian Q (2026-12-07, eskiden shrug_); ritual_ = Hadime E (2026-12-07).
 
@@ -246,22 +246,56 @@ func test_hadime_ritual_as_ghost_and_on_the_broom() -> void:
 	_cleanup()
 
 
-func test_oakley_vines_leave_the_hand_and_fan_toward_the_enemy() -> void:
+func test_oakley_hold_keeps_vines_alive_until_release() -> void:
 	var p: Node = _make_player(OAKLEY)
 	p.facing = "left"
+	p.item_shield_max = 1000.0
+	p.item_shield_hp = 1000.0
+	p.skill2_state = "ready"
 	_fake_enemy(p.global_position + Vector2(200.0, 0.0))
-	p._skill_oakley_vines()
-	assert(p.is_cast_rooted(), "sarmaşık gönderirken sabit")
-	assert(p.facing == "right", "sarmaşıkların gittiği yöne döner: %s" % p.facing)
-	var feet: Vector2 = p.global_position + VineScript.CASTER_FEET_OFFSET
+	Input.action_press("skill2")
+	p._activate_skill2()
+	assert(p.oakley_channeling() and p._skill_keys_blocked(), "basılıyken yerinde, öbür yetenekler kapalı")
+	assert(p.facing == "right" and str(p.anim.animation) == "kokhold_right", "yaratığa dönük, eller yerde: %s" % str(p.anim.animation))
 	var vines: Array = get_tree().get_nodes_in_group("oakley_vines")
-	assert(vines.size() == 3)
+	assert(vines.size() == 3, "3 sarmaşık")
 	for v in vines:
-		assert(v.is_launching(), "önce elden fırlar")
-		assert(v._launch_from.y < feet.y - 10.0 and v._launch_from.x > p.global_position.x, "çıkış noktası sağdaki el, ayak değil")
-		assert(v._launch_to.x > feet.x + 30.0, "iniş hedef yönünde - elden çıkınca ters yöne gitmez")
-		v._process(VineScript.LAUNCH_MAX_TIME + 0.01)
-		assert(not v.is_launching() and v.global_position.distance_to(v._launch_to) < 0.01, "yere inince normal sarmaşık")
+		assert(v.global_position.x > p.global_position.x and v.global_position.y > p.global_position.y, "ellerin yere değdiği noktadan çıkar")
+		v._process(0.4)
+		v._process(0.1)
+		assert(v.global_position.x > p.global_position.x + 4.0 and v._visual.size() > 0, "yaratığa doğru uzar")
+	var cost: float = p._skill2_base_cost()
+	assert(is_equal_approx(p.item_shield_hp, 1000.0 - cost), "ilk bedel eskisi kadar")
+	p._process_skill2(p._skill2_duration + 0.01)
+	assert(p.skill2_state == "active" and p.oakley_channeling(), "6 sn dolunca basılıysa sürer")
+	assert(is_equal_approx(p.item_shield_hp, 1000.0 - cost * 2.0), "her 6 sn'de aynı bedel")
+	Input.action_release("skill2")
+	p._process_oakley_hold(p.OAKLEY_HOLD_MIN + 0.1)
+	assert(not p.oakley_channeling() and p.skill2_state == "cooldown", "bırakınca biter, bekleme başlar")
+	for v in vines:
+		v._process(0.016)
+		assert(v.is_queued_for_deletion(), "sarmaşık çekilir")
+	_cleanup()
+
+
+func test_oakley_hold_tap_stun_and_empty_mana() -> void:
+	var p: Node = _make_player(OAKLEY)
+	p.item_shield_max = 1000.0
+	p.item_shield_hp = 70.0
+	p._activate_skill2()
+	p._process_oakley_hold(0.1)
+	assert(p.oakley_channeling(), "kısa dokunuşta en az 1 sn sürer")
+	p.is_stunned = true
+	p._process_oakley_hold(0.01)
+	assert(not p.oakley_channeling() and p.skill2_state == "cooldown", "sersemleme keser")
+	p.is_stunned = false
+	p.skill2_state = "ready"
+	p.item_shield_hp = p._skill2_base_cost() + 1.0
+	Input.action_press("skill2")
+	p._activate_skill2()
+	p._process_skill2(p._skill2_duration + 0.01)
+	Input.action_release("skill2")
+	assert(not p.oakley_channeling() and p.skill2_state == "cooldown", "mana yetmezse döngü sonunda biter")
 	_cleanup()
 
 
@@ -270,4 +304,59 @@ func test_oakley_tree_bends_down_and_roots() -> void:
 	p._skill_oakley_tree()
 	assert(p.is_cast_rooted(), "Hayat Ağacı ekerken sabit")
 	assert(str(p.anim.animation).begins_with("pickup_"))
+	_cleanup()
+
+
+func test_oakley_hand_magic_flows_while_posing_and_drains_after() -> void:
+	var p: Node = _make_player(OAKLEY)
+	p.item_shield_max = 1000.0
+	p.item_shield_hp = 1000.0
+	p._activate_skill2()
+	var ivy: Node2D = null
+	for c in p.get_children():
+		if c.get_script() == preload("res://scripts/fx_oakley_hand_ivy.gd"):
+			ivy = c
+	assert(ivy != null and ivy._magic != null, "el efekti ve büyüsü oyuncuda")
+	for i in 20:
+		ivy._process(0.05)
+	assert(ivy._magic._grow >= 1.0 and is_zero_approx(ivy._magic._fade), "basılıyken büyü tam akar")
+	for k in ivy._magic.PALMS:
+		for h in 2:
+			assert(ivy._magic.PALMS[k][h].y >= -5.0 and ivy._magic.PALMS[k][h].y < ivy.HANDS[k][h].y, "akış koldan değil avuçtan başlar: %s" % k)
+	assert(ivy._magic._veins.size() == ivy._magic.VEINS, "toprağa yayılan damarlar")
+	p._oakley_end_hold()
+	p.anim.play("idle_down")
+	ivy._process(0.15)
+	assert(ivy._magic._fade > 0.0, "bırakınca ellerden toprağa çekilir")
+	for i in 10:
+		ivy._process(0.05)
+	assert(ivy.is_queued_for_deletion(), "sonra silinir")
+	_cleanup()
+
+
+func test_oakley_vines_keep_growing_out_of_her_hands() -> void:
+	var p: Node = _make_player(OAKLEY)
+	p.item_shield_max = 9000.0
+	p.item_shield_hp = 9000.0
+	for i in 8:
+		_fake_enemy(p.global_position + Vector2.from_angle(TAU * float(i) / 8.0) * 170.0)
+	p._activate_skill2()
+	var vines: Array = get_tree().get_nodes_in_group("oakley_vines")
+	var sprouted: int = 0
+	var last: Dictionary = {}
+	for step in 600:
+		for v in vines:
+			v._process(1.0 / 60.0)
+			if v._visual.size() == 0:
+				continue
+			assert(not v._visual._cut, "boyu kırpılıp elden kopmaz")
+			var root_px: Vector2 = Vector2(v._visual._x[0], v._visual._y[0]) * v._visual.TEXEL
+			assert(root_px.distance_to(v._start) < 2.0, "10 sn boyunca kökü hep ellerinde: %s" % str(root_px - v._start))
+			assert(v._dist <= v.REACH + 4.0, "boy sınırı")
+			if float(last.get(v, 0.0)) > v._dist + 1.0:
+				sprouted += 1
+			last[v] = v._dist
+	assert(get_tree().get_nodes_in_group("oakley_vines").size() == 3, "aynı anda yine 3 sarmaşık")
+	assert(sprouted >= 3, "boyu yetmeyince ellerden yenisi çıkar: %d" % sprouted)
+	p._oakley_end_hold()
 	_cleanup()

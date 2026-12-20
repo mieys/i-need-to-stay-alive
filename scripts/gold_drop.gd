@@ -13,6 +13,12 @@ const BOB_SPEED := 2.5
 const SPIN_PAUSE_MIN := 2.5
 const SPIN_PAUSE_MAX := 5.0
 
+const BURST_RADIUS := 80.0
+const BURST_WINDOW_MSEC := 1200
+const POP_TIME := 0.45
+const POP_HEIGHT := 34.0
+static var _bursts: Array = []
+
 var amount: int = 1
 var visual_asleep: bool = false
 var is_boss_gold: bool = false
@@ -28,6 +34,18 @@ var _collected: bool = false
 const EXPIRE_SECONDS := 300.0
 
 
+static func note_burst(pos: Vector2) -> void:
+	_bursts = _bursts.filter(func(b: Array) -> bool: return int(b[1]) > Time.get_ticks_msec())
+	_bursts.append([pos, Time.get_ticks_msec() + BURST_WINDOW_MSEC])
+
+
+static func burst_origin(pos: Vector2) -> Vector2:
+	for b: Array in _bursts:
+		if int(b[1]) > Time.get_ticks_msec() and (b[0] as Vector2).distance_to(pos) <= BURST_RADIUS:
+			return b[0]
+	return Vector2.INF
+
+
 func _enter_tree() -> void:
 	if not get_meta("network_spawned", false):
 		DropMerge.register(DropMerge.KIND_GOLD, self)
@@ -38,7 +56,7 @@ func _exit_tree() -> void:
 
 
 func can_merge(_tier: int, max_merged: int) -> bool:
-	return not is_boss_gold and not _collected and not is_magnetized and not is_queued_for_deletion() and not get_meta("claimed", false) and not get_meta("parrot_taken", false) and not get_meta("network_spawned", false) and int(get_meta("merged_n", 1)) < max_merged
+	return not is_boss_gold and not _collected and not is_magnetized and not is_queued_for_deletion() and not get_meta("claimed", false) and not get_meta("network_spawned", false) and int(get_meta("merged_n", 1)) < max_merged
 
 
 func merge_in(add_amount: int) -> void:
@@ -62,12 +80,25 @@ func _ready() -> void:
 
 func _place_on_ground() -> void:
 	DropAttraction.place_on_ground(self)
+	var from: Vector2 = burst_origin(global_position)
+	var spr: Node2D = get_node_or_null("AnimatedSprite2D") as Node2D
+	if from == Vector2.INF or spr == null:
+		return
+	var off: Vector2 = to_local(from) - to_local(global_position)
+	spr.visible = false
+	var tw: Tween = spr.create_tween()
+	tw.tween_method(_set_pop.bind(spr, off), 0.0, 1.0, POP_TIME)
+
+
+static func _set_pop(k: float, spr: Node2D, off: Vector2) -> void:
+	spr.visible = true
+	spr.position = off * (1.0 - k) - Vector2(0.0, POP_HEIGHT * 4.0 * k * (1.0 - k))
 
 
 func _on_expire() -> void:
 	if not is_instance_valid(self) or get_meta("network_spawned", false):
 		return
-	if NetworkManager.is_multiplayer_active:
+	if NetworkManager.net_active(self):
 		if not NetworkManager.is_host:
 			return
 		var drop_id: int = int(get_meta("drop_network_id", 0))
@@ -120,7 +151,7 @@ func _on_body_entered(body: Node) -> void:
 		return
 	_collected = true
 
-	if NetworkManager.is_multiplayer_active and get_meta("network_spawned", false):
+	if NetworkManager.net_active(self) and get_meta("network_spawned", false):
 		var drop_id: int = int(get_meta("drop_network_id", 0))
 		if drop_id > 0:
 			NetworkManager.request_drop_pickup.rpc_id(NetworkManager._host_peer_id(), drop_id, "gold")
@@ -128,10 +159,10 @@ func _on_body_entered(body: Node) -> void:
 		queue_free()
 		return
 
-	var shared: bool = is_boss_gold and NetworkManager.is_multiplayer_active and NetworkManager.host_share_boss_gold(amount, global_position, body)
+	var shared: bool = is_boss_gold and NetworkManager.net_active(self) and NetworkManager.host_share_boss_gold(amount, global_position, body)
 	var played_sound: bool = false
 	var keep: int = amount
-	if not shared and not is_boss_gold and NetworkManager.is_multiplayer_active:
+	if not shared and not is_boss_gold and NetworkManager.net_active(self):
 		keep = NetworkManager.host_split_creature_gold(amount, global_position, body)
 	if shared:
 		pass
@@ -141,7 +172,7 @@ func _on_body_entered(body: Node) -> void:
 	elif body.has_method("collect_gold") and keep > 0:
 		body.collect_gold(keep)
 
-	if NetworkManager.is_multiplayer_active:
+	if NetworkManager.net_active(self):
 		var drop_id: int = int(get_meta("drop_network_id", 0))
 		if drop_id > 0:
 			NetworkManager.queue_remove_drop(drop_id)

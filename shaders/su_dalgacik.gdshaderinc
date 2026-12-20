@@ -9,6 +9,8 @@ uniform vec2 hucre = vec2(26.0, 14.0);
 uniform float yogunluk = 0.22;
 uniform float omur_hiz = 0.2;
 uniform float akis_hiz = 6.0;
+uniform float dalga_en = 3.0;
+uniform float dalga_en_aralik = 3.0;
 
 vec2 doku_uv(vec2 px) {
 	return (px + 0.5 - doku_origin) / doku_size;
@@ -49,7 +51,7 @@ bool dalgacik(vec2 px, float t) {
 			float k = floor(dongu);
 			vec2 h = hash22(cell + vec2(k * 3.17, k * 1.93));
 			float r2 = hash21(cell + vec2(5.7 + k * 0.731, 13.1));
-			float w = 3.0 + floor(r2 * 3.0);
+			float w = dalga_en + floor(r2 * dalga_en_aralik);
 			vec2 dogum = cell * hucre + floor(h * hucre);
 			vec3 ak = texture(su_akis, doku_uv(dogum)).rgb;
 			if (ak.b < 0.5) {

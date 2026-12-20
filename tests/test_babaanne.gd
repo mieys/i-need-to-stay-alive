@@ -87,9 +87,10 @@ func test_frames_have_all_grandma_clips() -> void:
 func test_schedule_cooks_mornings_reads_and_sleeps_some_nights() -> void:
 	const A = BabaanneScript
 	assert(A.activity_at(15.0, 0) == A.Act.COOK, "koşu sabah başlar: kahvaltı pişirir")
-	assert(A.activity_at(60.0, 0) == A.Act.WIPE, "sabah toz alır")
-	assert(A.activity_at(120.0, 0) == A.Act.READ, "öğleden önce okur")
+	assert(A.activity_at(60.0, 0) == A.Act.BABY, "sabah bebekle ilgilenir")
+	assert(A.activity_at(120.0, 0) == A.Act.BABY, "öğleden önce bebekle")
 	assert(A.activity_at(350.0, 0) == A.Act.COOK, "akşam yemeği")
+	assert(A.activity_at(60.0, 0, false) == A.Act.WIPE and A.activity_at(120.0, 0, false) == A.Act.READ, "bebek yoksa eski düzen")
 	var sleeps: int = 0
 	for day in 3:
 		if A.activity_at(480.0, day) == A.Act.SLEEP:

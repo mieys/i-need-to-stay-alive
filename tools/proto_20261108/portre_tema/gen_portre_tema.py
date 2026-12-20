@@ -205,6 +205,18 @@ def freya():  # Cam Perisi (pembe cam duvar, kristal isin): kizil sac + pembe el
     return im
 
 
+def demirci():  # Bram, demirci tank (Kor Ocagi, Kizgin Ors): koyu demirhane duvari + basin arkasinda kizgin ocak agzi + alt tezgah
+    im = bands(["#1e1a1c", "#262022", "#2e2628", "#382c2a"], [3, 3, 3, 2])
+    disc(im, 14, 13, 10.5, "#6a2a18")
+    disc(im, 14, 13, 8.5, "#a8441e")
+    disc(im, 14, 13, 6.0, "#e07a2c")
+    rect(im, 0, 22, N, 6, "#2a2224")
+    rect(im, 0, 22, N, 1, "#4a3a36")
+    for (x, y) in [(4, 4), (24, 6), (6, 9)]:
+        px(im, [(x, y)], "#ffb860")
+    return im
+
+
 CHARS = [
     (1, "Talon", "talha", talon, "Ayna Formu kırmızı-siyahı + ayna kıymıkları"),
     (2, "Oakley", "oyku", oakley, "Çayır + küçük çiçekler (arı, sarmaşık, çiçek kiti)"),
@@ -221,6 +233,7 @@ CHARS = [
     (14, "Hadime", "hadime", hadime, "Lanet kitabının eski sayfası + rün halkası"),
     (15, "Cadı", "cadi", cadi, "Bataklık gecesi + zehir dumanı + hilal"),
     (16, "Freya", "pembe", freya, "Soğuk alacakaranlık + pembe kristal kıymıkları"),
+    (17, "Bram", "demirci", demirci, "Demirhane duvarı + arkada kızgın ocak ağzı"),
 ]
 
 

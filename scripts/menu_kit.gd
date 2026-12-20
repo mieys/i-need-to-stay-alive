@@ -3,6 +3,8 @@ extends RefCounted
 
 
 const DIR := "res://assets/ui/menu/"
+const HudTheme := preload("res://scripts/hud_theme.gd")
+const ThinFrames := preload("res://scripts/thin_frames.gd")
 const FONT_PATH := "res://assets/fonts/m5x7.ttf"
 const T := 3.0
 
@@ -92,6 +94,8 @@ static func style(kind: String, dir: String = DIR) -> StyleBox:
 			sb = _tex_style(kind + ".png", [3, 3, 3, 3], [9, 0, 9, 0], false, dir)
 		_:
 			sb = StyleBoxEmpty.new()
+	if HudTheme.THIN_FRAMES and sb is StyleBoxTexture and (kind.begins_with("panel") or kind.begins_with("inset") or kind.begins_with("slot_")):
+		sb = ThinFrames.from_texture(sb)
 	_style_cache[key] = sb
 	return sb
 

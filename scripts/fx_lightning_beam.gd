@@ -7,7 +7,7 @@ const ImpactFrames := preload("res://assets/fx/lightning_staff/impact_frames.tre
 const OrbFrames := preload("res://assets/fx/lightning_staff/orb_frames.tres")
 const FLICKER_INTERVAL := 0.05
 const AudioBusesScript := preload("res://scripts/audio_buses.gd")
-const BEAM_SFX_DB := -7.5
+const BEAM_SFX_DB := -7.0
 var _remote_db: float = 0.0
 
 const HIT_STREAMS := [
@@ -18,16 +18,15 @@ const HIT_STREAMS := [
 ]
 const CRIT_STREAM: AudioStream = preload("res://assets/audio/lightning/kritik.wav")
 const STRIKE_STREAM: AudioStream = preload("res://assets/audio/lightning/ilk_cakis.wav")
-const HIT_DB := -2.0
-const CRIT_DB := -2.3
-const STRIKE_DB := 0.3
+const HIT_DB := -5.0
+const CRIT_DB := -5.3
+const STRIKE_DB := -2.7
 const STRIKE_MIN_GAP_MS := 500
 const HIT_REF_INTERVAL := 0.5
 const DUCK_DB := -4.0
 const DUCK_SEC := 0.12
 static var _last_hit_idx: int = -1
 static var _last_strike_ms: Dictionary = {}
-var _hum_db: float = BEAM_SFX_DB
 var _duck_left: float = 0.0
 
 @onready var sfx: AudioStreamPlayer2D = get_node_or_null("Sfx")
@@ -65,7 +64,7 @@ func _ready() -> void:
 	if sfx:
 		sfx.volume_db = BEAM_SFX_DB
 		sfx.finished.connect(sfx.play)
-		sfx.play()
+		sfx.play(randf() * sfx.stream.get_length())
 
 
 func _make_sprite(frames: SpriteFrames) -> AnimatedSprite2D:
@@ -88,9 +87,8 @@ func setup_network(target_pos: Vector2, extra_data: Dictionary) -> void:
 	_origin = null
 	_target = null
 	_remote_db = AudioBusesScript.remote_weapon_db()
-	_hum_db = BEAM_SFX_DB + _remote_db
 	if sfx:
-		sfx.volume_db = _hum_db
+		sfx.volume_db = BEAM_SFX_DB + _remote_db
 	_use_network_target = true
 	_network_target_pos = target_pos
 	var fallback_origin: Vector2 = get_parent().global_position if get_parent() is Node2D else target_pos
@@ -139,14 +137,9 @@ func _process(delta: float) -> void:
 	if _flicker_timer <= 0.0 or _tiles.size() < LightningStrip.tile_count(from, to):
 		_flicker_timer = FLICKER_INTERVAL
 		_tiles = LightningStrip.reroll(LightningStrip.tile_count(from, to))
-	if sfx and sfx.playing:
-		sfx.pitch_scale = lerp(sfx.pitch_scale, randf_range(0.94, 1.08), 0.4)
-		_hum_db = lerp(_hum_db, BEAM_SFX_DB + _remote_db + randf_range(-1.5, 1.5), 0.4)
-		var duck_db: float = 0.0
-		if _duck_left > 0.0:
-			_duck_left = maxf(0.0, _duck_left - delta)
-			duck_db = DUCK_DB * pow(_duck_left / DUCK_SEC, 2.0)
-		sfx.volume_db = _hum_db + duck_db
+	if sfx and _duck_left > 0.0:
+		_duck_left = maxf(0.0, _duck_left - delta)
+		sfx.volume_db = BEAM_SFX_DB + _remote_db + DUCK_DB * pow(_duck_left / DUCK_SEC, 2.0)
 	queue_redraw()
 
 

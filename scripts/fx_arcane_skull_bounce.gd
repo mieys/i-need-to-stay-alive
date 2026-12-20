@@ -3,6 +3,13 @@ class_name FxArcaneSkullBounce
 
 
 const BuyucuFxScript := preload("res://scripts/buyucu_fx.gd")
+const AudioBuses := preload("res://scripts/audio_buses.gd")
+const LAUNCH_SOUND: AudioStream = preload("res://assets/audio/lyra/arcane_gidis.ogg")
+const HIT_SOUND: AudioStream = preload("res://assets/audio/lyra/arcane_isabet.ogg")
+const LAUNCH_DB := -9.0
+const HIT_DB := -13.0
+const HOP_PITCH := 0.05
+const LAUNCH_RELEASE := 0.1
 const FPS := 20.0
 const HOP_GROWTH := 0.12
 const TRAIL_MAX := 34.0
@@ -27,6 +34,8 @@ var _sparks: Array = []
 var _spark_t: float = 0.0
 var _eye: Sprite2D = null
 var _started: bool = false
+var _remote: bool = false
+var _launch_sfx: AudioStreamPlayer2D = null
 
 
 func setup(p_from: Vector2, p_target: Node2D) -> void:
@@ -39,6 +48,7 @@ func setup(p_from: Vector2, p_target: Node2D) -> void:
 func setup_positions(p_from: Vector2, p_to: Vector2) -> void:
 	from_pos = p_from
 	to_target = null
+	_remote = true
 	to_pos = p_to
 	_begin()
 
@@ -77,6 +87,7 @@ func _begin() -> void:
 	_amp = b[1]
 	global_position = from_pos
 	_trail = [from_pos]
+	_launch_sfx = _play_sound(LAUNCH_SOUND, LAUNCH_DB, from_pos)
 	if _eye:
 		_eye.visible = true
 		_eye.scale = Vector2.ONE * BuyucuFxScript.PX * _size()
@@ -94,6 +105,8 @@ func _process(delta: float) -> void:
 	var dist: float = dir.length()
 	var step: float = speed * delta
 	if dist <= step or dist < 6.0 or elapsed > 1.5:
+		_release_launch_sound()
+		_play_sound(HIT_SOUND, HIT_DB, to_pos)
 		_spawn_impact()
 		queue_free()
 		return
@@ -102,6 +115,8 @@ func _process(delta: float) -> void:
 	var p: float = _traveled / maxf(_traveled + dist - step, 1.0)
 	var prev: Vector2 = global_position
 	global_position = _base + _normal * sin(PI * clampf(p, 0.0, 1.0)) * _amp
+	if is_instance_valid(_launch_sfx):
+		_launch_sfx.global_position = global_position
 	var v: Vector2 = global_position - prev
 	if v.length() > 0.01 and _eye:
 		_eye.frame = posmod(int(round(v.angle() / (TAU / 16.0))), 16)
@@ -121,6 +136,30 @@ func _process(delta: float) -> void:
 		s[0] = (s[0] as Vector2) + Vector2(0.0, 1.5 * BuyucuFxScript.PX * delta * FPS)
 	_sparks = _sparks.filter(func(s: Array) -> bool: return float(s[1]) < SPARK_LIFE)
 	queue_redraw()
+
+
+func _play_sound(stream: AudioStream, db: float, at: Vector2) -> AudioStreamPlayer2D:
+	if not is_inside_tree():
+		return null
+	var sfx := AudioStreamPlayer2D.new()
+	sfx.stream = stream
+	sfx.volume_db = db + (AudioBuses.remote_weapon_db() if _remote else 0.0)
+	sfx.pitch_scale = (1.0 + HOP_PITCH * float(mini(hop, 4))) * randf_range(0.98, 1.02)
+	sfx.max_distance = 1500.0
+	get_parent().add_child(sfx)
+	sfx.global_position = at
+	sfx.finished.connect(sfx.queue_free)
+	sfx.play()
+	return sfx
+
+
+func _release_launch_sound() -> void:
+	if not is_instance_valid(_launch_sfx):
+		return
+	var tw: Tween = _launch_sfx.create_tween()
+	tw.tween_property(_launch_sfx, "volume_db", -50.0, LAUNCH_RELEASE)
+	tw.tween_callback(_launch_sfx.queue_free)
+	_launch_sfx = null
 
 
 func _spawn_impact() -> void:

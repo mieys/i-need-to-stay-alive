@@ -1,8 +1,17 @@
 extends "res://scripts/projectile.gd"
+## Mavi Küre hasar mermisi (madde 1136, "Yıldız Tozu"): dönen dört kollu mavi yıldız + ışık + ışıldayan toz izi.
+## Uzak istemcide de aynı betik koşar (network_spawned), görüntü her yerde burada üretilir.
 
 
 const YinYang := preload("res://scripts/yinyang_book.gd")
 const LightScript := preload("res://scripts/yinyang_light.gd")
+const YT := preload("res://scripts/yildiz_tozu_fx.gd")
+const STAR_ARMS := 3
+const CRIT_ARMS := 4
+const GLOW_R := 9.0
+const CRIT_GLOW_R := 11.0
+const DUST_EVERY := 0.022
+const TWINKLE_CHANCE := 0.25
 
 var yy_rcp_peer: int = -1
 var player_node: Node2D = null
@@ -13,18 +22,18 @@ var _yy_t: float = 0.0
 var _yy_inited: bool = false
 var _yy_start: Vector2 = Vector2.ZERO
 var _yy_drift: Vector2 = Vector2.RIGHT
-var _dark: Sprite2D = null
+var _star: Node2D = null
+var _glow: Sprite2D = null
+var _dust_acc: float = 0.0
 
 
 func _ready() -> void:
 	super._ready()
-	_dark = get_node_or_null("Dark") as Sprite2D
-	if _dark:
-		_dark.position = Vector2.ZERO
-	var l: Node = get_node_or_null("Light")
-	if l:
-		remove_child(l)
-		l.queue_free()
+	for n in ["Dark", "Light"]:
+		var s: Node = get_node_or_null(n)
+		if s:
+			remove_child(s)
+			s.queue_free()
 	monitoring = false
 
 
@@ -48,11 +57,15 @@ func _yy_init() -> void:
 		if yy_rcp_peer == -1:
 			_yy_rcp = YinYang.pick_recipient(player_node, YinYang.recipient_range(source_weapon))
 			yy_rcp_peer = YinYang.peer_of(_yy_rcp) if _yy_rcp != null else 0
-	if _dark:
-		_dark.scale = Vector2.ONE * YinYang.WORLD_PX * (1.25 if is_crit else 1.0) / maxf(0.01, absf(global_scale.x))
-		_dark.z_index = YinYang.Z_FRONT
-		_dark.z_as_relative = false
-	YinYang.make_trail(self, YinYang.TRAIL_DARK)
+	_star = Node2D.new()
+	_star.name = "Star"
+	_star.z_as_relative = false
+	_star.z_index = YinYang.Z_FRONT
+	_star.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	_star.draw.connect(_draw_star)
+	add_child(_star)
+	_glow = YT.make_glow(_star)
+	_sync_star()
 	var light: Node2D = LightScript.new()
 	light.set("start", _yy_start)
 	light.set("drift", _yy_drift)
@@ -63,8 +76,34 @@ func _yy_init() -> void:
 	get_tree().current_scene.add_child(light)
 
 
+func _sync_star() -> void:
+	if _star == null:
+		return
+	YT.set_glow(_glow, global_position, CRIT_GLOW_R if is_crit else GLOW_R, YT.C2, 0.45)
+	_star.queue_redraw()
+
+
+func _draw_star() -> void:
+	_star.draw_set_transform_matrix(_star.get_global_transform().affine_inverse())
+	YT.star(_star, global_position, _yy_t, CRIT_ARMS if is_crit else STAR_ARMS)
+
+
+func _emit_dust(delta: float) -> void:
+	_dust_acc += delta
+	if _dust_acc < DUST_EVERY:
+		return
+	_dust_acc = 0.0
+	var tree := get_tree()
+	YT.emit(tree, {"pos": global_position + Vector2(randf_range(-1.5, 1.5), randf_range(-1.5, 1.5)),
+		"vel": Vector2(randf_range(-6.0, 6.0), randf_range(-6.0, 6.0)), "life": 0.36, "kind": YT.DOT})
+	if randf() < TWINKLE_CHANCE:
+		YT.emit(tree, {"pos": global_position, "life": 0.3, "kind": YT.TWINKLE})
+
+
 func _physics_process(delta: float) -> void:
 	if _impacted:
+		if _star:
+			_star.visible = false
 		return
 	if not _yy_inited:
 		_yy_init()
@@ -72,19 +111,21 @@ func _physics_process(delta: float) -> void:
 	if _yy_t < YinYang.RISE:
 		var o: Array = YinYang.rise_offsets(_yy_t, _yy_drift)
 		global_position = _yy_start + (o[0] as Vector2)
-		if _dark:
-			_dark.z_index = YinYang.Z_FRONT + (1 if float(o[2]) > 0.0 else 0)
+		_star.z_index = YinYang.Z_FRONT + (1 if float(o[2]) > 0.0 else 0)
+		_sync_star()
+		_emit_dust(delta)
 		return
 	if not monitoring:
 		monitoring = true
-		if _dark:
-			_dark.z_index = YinYang.Z_FRONT
+		_star.z_index = YinYang.Z_FRONT
 	if is_instance_valid(_yy_target) and _yy_target.get("is_dead") != true:
 		direction = (EnemyAim.point(_yy_target) - global_position).normalized()
 	if not ProjectileRangeScript.within(self):
 		queue_free()
 		return
 	position += direction * speed * delta
+	_sync_star()
+	_emit_dust(delta)
 	_ew_poll_hits()
 
 

@@ -45,11 +45,11 @@ func _exit_tree() -> void:
 
 
 func _is_authority() -> bool:
-	return not NetworkManager.is_multiplayer_active or NetworkManager.is_host
+	return not NetworkManager.net_active(self) or NetworkManager.is_host
 
 
 func _local_key() -> int:
-	return multiplayer.get_unique_id() if NetworkManager.is_multiplayer_active else 0
+	return multiplayer.get_unique_id() if NetworkManager.net_active(self) else 0
 
 
 func _physics_process(delta: float) -> void:
@@ -167,8 +167,14 @@ func _searchable(c: Variant) -> bool:
 		return false
 	if not (c as Node).is_in_group("enemies") or (c as Node).is_in_group("guards") or c.get("is_boss") == true:
 		return false
+	if _house_bound(c):
+		return false
 	var v: Variant = c.get("_ew_slot")
 	return v != null and int(v) >= 0
+
+
+func _house_bound(c: Object) -> bool:
+	return c.has_meta(&"raider") or (c is Node and (c as Node).is_in_group("besiegers"))
 
 
 func _step_search(tree: SceneTree, e: Dictionary, _dt: float, players: Array) -> void:
@@ -179,6 +185,10 @@ func _step_search(tree: SceneTree, e: Dictionary, _dt: float, players: Array) ->
 	for id: int in searchers.keys():
 		var c: Object = instance_from_id(id)
 		if c == null or not is_instance_valid(c) or c.get("is_dead") == true or int(c.get("_ew_slot")) < 0:
+			searchers.erase(id)
+			continue
+		if _house_bound(c):
+			_release(c)
 			searchers.erase(id)
 			continue
 		var s: Dictionary = searchers[id]
@@ -233,7 +243,7 @@ func _release(c: Object) -> void:
 		return
 	var world: Object = EnemyWorldBridgeScript.fog_world(get_tree()) if is_inside_tree() else null
 	var v: Variant = c.get("_ew_slot")
-	if world != null and v != null and int(v) >= 0:
+	if world != null and v != null and int(v) >= 0 and not _house_bound(c):
 		world.set_goal(int(v), 0.0, 0.0, 0.0)
 		world.set_dormant(int(v), false)
 	if c.has_method("set_brush_search_visual"):
@@ -286,7 +296,7 @@ func _players(tree: SceneTree) -> Array:
 	var local_p: Node = tree.get_first_node_in_group("player")
 	if local_p is Node2D and is_instance_valid(local_p):
 		out.append([local_p, _local_key()])
-	if NetworkManager.is_multiplayer_active:
+	if NetworkManager.net_active(self):
 		for rp: Node in tree.get_nodes_in_group("remote_players"):
 			if rp is Node2D and is_instance_valid(rp) and int(rp.get("peer_id")) != 0:
 				out.append([rp, int(rp.get("peer_id"))])
@@ -326,7 +336,7 @@ func _prune(spotters: Dictionary) -> void:
 
 func _publish(key: int, state: int) -> void:
 	_apply_state(key, state)
-	if NetworkManager.is_multiplayer_active and NetworkManager.is_host:
+	if NetworkManager.net_active(self) and NetworkManager.is_host:
 		NetworkManager.sync_brush_state.rpc(key, state)
 
 

@@ -408,7 +408,7 @@ static func _targetable(e: Variant) -> bool:
 
 func _players_in_zone() -> Array[Node2D]:
 	var out: Array[Node2D] = []
-	for group_name in ["player", "remote_allies"]:
+	for group_name in ["player", "remote_allies", "healable_npc"]:
 		for p: Node in get_tree().get_nodes_in_group(group_name):
 			if not (p is Node2D) or not is_instance_valid(p):
 				continue
@@ -474,7 +474,7 @@ func _heal_target(target: Node2D) -> void:
 		caster.call("heal", heal, true, &"s:oakley_agac")
 		if float(caster.get("item_shield_max")) > 0.0:
 			caster.call("heal_shield", shield, true, true, &"s:oakley_agac")
-	elif target.is_in_group("remote_players"):
+	elif target.is_in_group("remote_players") or target.is_in_group("remote_allies") or target.is_in_group("healable_npc"):
 		if caster.has_method("_apply_heal_to_ally"):
 			caster.call("_apply_heal_to_ally", target, heal, &"s:oakley_agac")
 		if caster.has_method("_apply_shield_heal_to_ally"):
@@ -482,6 +482,8 @@ func _heal_target(target: Node2D) -> void:
 
 
 func _root_wave() -> void:
+	if HouseSiege.muted(caster, self):
+		return
 	for id in _recent_roots.keys():
 		if float(_recent_roots[id]) <= _t:
 			_recent_roots.erase(id)
@@ -505,7 +507,7 @@ func _root_wave() -> void:
 		trail.on_arrive = _on_root_arrive.bind(e)
 		_add_trail(trail)
 		to.append(e.global_position)
-	if to.size() > 0 and NetworkManager.is_multiplayer_active:
+	if to.size() > 0 and NetworkManager.net_active(self):
 		NetworkManager.send_player_vfx(caster.multiplayer.get_unique_id(), "oakley_tree_root", global_position, {"to": to})
 
 

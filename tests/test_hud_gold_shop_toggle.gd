@@ -71,11 +71,10 @@ func MobileUIScript_enabled() -> bool:
 	return load("res://scripts/mobile_ui.gd").enabled
 
 
-func test_shop_toggle_button_is_hidden() -> void:
-	var hud: Node = _make_hud()
-	var shop_btn: Button = hud.get_node("ShopToggleButton")
-	assert(shop_btn.visible == false, "ShopToggleButton hala görünür olmamalı")
-	hud.queue_free()
+func test_shop_toggle_button_is_gone() -> void:
+	var hud: Node = (load("res://scenes/hud.tscn") as PackedScene).instantiate()
+	assert(hud.get_node_or_null("ShopToggleButton") == null, "eski DÜKKAN düğmesi sahnede yok")
+	hud.free()
 
 
 func test_gold_indicator_click_opens_shop() -> void:

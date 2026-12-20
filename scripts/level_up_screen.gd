@@ -21,15 +21,15 @@ const TierCardFx := preload("res://scripts/tier_card_fx.gd")
 const UPGRADES = [
 	{"id": "speed", "title": "Hız", "desc": "+%4", "cat": "Yardımcı", "color": CAT_UTILITY},
 	{"id": "max_health", "title": "Can", "desc": "+20", "cat": "Savunma", "color": CAT_DEFENSE},
-	{"id": "damage", "title": "Saldırı Gücü", "desc": "+6", "cat": "Saldırı", "color": CAT_ATTACK},
-	{"id": "fire_rate", "title": "Saldırı Hızı", "desc": "+%6", "cat": "Saldırı", "color": CAT_ATTACK},
+	{"id": "damage", "title": "Güç", "desc": "+6", "cat": "Saldırı", "color": CAT_ATTACK},
+	{"id": "fire_rate", "title": "Silah Hızı", "desc": "+%6", "cat": "Saldırı", "color": CAT_ATTACK},
 	{"id": "health_regen", "title": "Can Yenilenmesi", "desc": "+2", "cat": "Savunma", "color": CAT_DEFENSE},
 	{"id": "crit_chance", "title": "Kritik Oran", "desc": "+%3.5", "cat": "Saldırı", "color": CAT_ATTACK},
 	{"id": "crit_damage", "title": "Kritik Hasar", "desc": "+%6", "cat": "Saldırı", "color": CAT_ATTACK},
 	{"id": "exp_gain", "title": "Tecrübe Kazanımı", "desc": "+%5", "cat": "Yardımcı", "color": CAT_UTILITY},
 	{"id": "luck", "title": "Şans", "desc": "+3", "cat": "Yardımcı", "color": CAT_UTILITY},
 	{"id": "dodge", "title": "Sıvışma", "desc": "+%3.5", "cat": "Savunma", "color": CAT_DEFENSE},
-	{"id": "shield_amount", "title": "Mana Kalkanı Miktarı", "desc": "+%6.5", "cat": "Savunma", "color": CAT_DEFENSE},
+	{"id": "shield_amount", "title": "Mana Kalkanı Miktarı", "desc": "+%4.5", "cat": "Savunma", "color": CAT_DEFENSE},
 	{"id": "cooldown_reduction", "title": "Bekleme Süresi Azaltma", "desc": "-%4", "cat": "Yardımcı", "color": CAT_UTILITY},
 	{"id": "lifesteal", "title": "Can Çalma", "desc": "+%1", "cat": "Saldırı", "color": CAT_ATTACK},
 	{"id": "shield_regen", "title": "Kalkan Yenilenmesi", "desc": "+0.8/sn", "cat": "Savunma", "color": CAT_DEFENSE},
@@ -81,20 +81,44 @@ var _card_tiers: Array = [1, 1, 1]
 var _card_ids: Array = ["", "", ""]
 const AutoPick := preload("res://scripts/auto_pick.gd")
 var _shine_tweens: Array = [null, null, null]
-var _fx_layer: Control = null
 
 
 const ReadingUiWatcher := preload("res://scripts/reading_ui_watcher.gd")
+var side_panel: bool = false
+
+
+func is_blocking() -> bool:
+	return not side_panel
+
+
 func _enter_tree() -> void:
-	add_to_group(ReadingUiWatcher.GROUP)
+	if not side_panel:
+		add_to_group(ReadingUiWatcher.GROUP)
+
+
+func replay_slide() -> void:
+	if side_panel and _market_view and not _has_chosen:
+		_market_view.call("slide_in")
+
+
+func _apply_side_panel() -> void:
+	for n: String in ["BlurBG", "Dim"]:
+		var c: CanvasItem = get_node_or_null(n) as CanvasItem
+		if c:
+			c.visible = false
 
 
 func _ready() -> void:
 	UISound.connect_all_buttons(self)
 	UiAnim.skip($CardsContainer)
 	UISound.apply_wood_buttons(self)
-	_evo_offers = _roll_evolution_offers()
+	_evo_offers = [] if side_panel and not force_evolution else _roll_evolution_offers()
 	_evo_mode = not _evo_offers.is_empty()
+	if side_panel and (_evo_mode or MobileUIScript.enabled or not COMPACT_CARD_COLUMN):
+		side_panel = false
+		add_to_group(ReadingUiWatcher.GROUP)
+	if side_panel:
+		_apply_side_panel()
 	_apply_reroll_button_style()
 	_apply_kit_style()
 	_layout_rows()
@@ -118,7 +142,7 @@ func _ready() -> void:
 	if AutoPick.enabled():
 		get_tree().create_timer(AutoPick.DELAY, true).timeout.connect(_auto_pick_best_card)
 
-	if NetworkManager.is_multiplayer_active:
+	if NetworkManager.net_active(self) and not side_panel:
 		NetworkManager.multiplayer_level_up_timer_tick.connect(_on_level_up_timer_tick)
 		if waiting_label:
 			waiting_label.text = "Süre dolarsa otomatik seçilir"
@@ -138,13 +162,16 @@ func _wire_card_hover_feedback() -> void:
 		card.mouse_exited.connect(_on_card_hover.bind(card, false))
 		card.focus_entered.connect(_on_card_hover.bind(card, true))
 		card.focus_exited.connect(_on_card_hover.bind(card, false))
-		card.add_to_group(&"gamepad_first_focus")
+		if side_panel:
+			card.focus_mode = Control.FOCUS_NONE
+		else:
+			card.add_to_group(&"gamepad_first_focus")
 		card.button_down.connect(_on_card_press.bind(card, true))
 		card.button_up.connect(_on_card_press.bind(card, false))
 
 
 func _unhandled_input(event: InputEvent) -> void:
-	if _has_chosen or not (event is InputEventKey) or not event.pressed or event.echo:
+	if _has_chosen or not visible or not (event is InputEventKey) or not event.pressed or event.echo:
 		return
 	var idx: int = -1
 	match event.keycode:
@@ -156,22 +183,26 @@ func _unhandled_input(event: InputEvent) -> void:
 			idx = 2
 	if idx < 0 or idx >= cards.size():
 		return
+	if side_panel and get_tree().paused:
+		return
 	var player := get_tree().get_first_node_in_group("player")
 	if player and bool(player.get("is_chat_typing")):
 		return
 	var card: Button = cards[idx]
 	if is_instance_valid(card) and card.visible and not card.disabled:
+		UISound.note_key_hint_use("pick%d" % (idx + 1))  # tuş ipucu öğrenme sayacı (madde 1121)
 		card.pressed.emit()
 
 
 func _input(event: InputEvent) -> void:
-	if _has_chosen or not (event is InputEventKey) or not event.pressed or event.echo or event.keycode != KEY_SPACE:
+	if _has_chosen or not visible or not (event is InputEventKey) or not event.pressed or event.echo or event.keycode != KEY_SPACE:
 		return
 	var player := get_tree().get_first_node_in_group("player")
 	if player and bool(player.get("is_chat_typing")):
 		return
 	get_viewport().set_input_as_handled()
 	if is_instance_valid(reroll_button) and reroll_button.visible and not reroll_button.disabled:
+		UISound.note_key_hint_use("reroll")
 		reroll_button.pressed.emit()
 
 
@@ -829,7 +860,7 @@ func _fill_row(card: Button, upgrade: Dictionary, tier: int, count: int) -> void
 
 const SENTENCE_FONT_SIZE := 32
 const SENTENCE_STAT := {
-	"speed": "hareket hızın", "max_health": "canın", "damage": "saldırı gücün", "fire_rate": "saldırı hızın",
+	"speed": "hareket hızın", "max_health": "canın", "damage": "gücün", "fire_rate": "silah hızın",
 	"health_regen": "can yenilenmen", "crit_chance": "kritik oranın", "crit_damage": "kritik hasarın", "exp_gain": "tecrübe kazanımın",
 	"luck": "şansın", "dodge": "sıvışma şansın", "shield_amount": "mana kalkanın", "cooldown_reduction": "yetenek bekleme sürelerin",
 	"lifesteal": "can çalman", "shield_regen": "kalkan yenilenmen", "heal_power": "iyileştirme gücün",
@@ -928,17 +959,6 @@ func _fit_plaque_desc() -> void:
 		while fs > CARD_DESCRIPTION_MIN_FONT_SIZE and float(desc.get_content_height()) > room:
 			fs -= 8
 			_set_desc_font_size(desc, fs)
-
-
-func _ensure_fx_layer() -> Control:
-	if is_instance_valid(_fx_layer):
-		return _fx_layer
-	_fx_layer = Control.new()
-	_fx_layer.name = "PickFx"
-	_fx_layer.set_anchors_preset(Control.PRESET_FULL_RECT)
-	_fx_layer.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	add_child(_fx_layer)
-	return _fx_layer
 
 
 const STAT_TITLE_COLORS := {
@@ -1040,7 +1060,7 @@ const REROLL_TEXTURES := {
 	"pressed": preload("res://assets/ui/game/levelup_reroll_pressed.png"),
 	"disabled": preload("res://assets/ui/game/levelup_reroll_disabled.png"),
 }
-const REROLL_DIE := preload("res://assets/ui/game/levelup_die.png")
+const REROLL_DIE := preload("res://assets/ui/game/levelup_reroll_arrow.png")
 const REROLL_SIZE := Vector2(420, 60)
 const REROLL_TOP := 260.0
 
@@ -1111,7 +1131,7 @@ func _apply_kit_style() -> void:
 			gs.set_corner_radius_all(18)
 			gs.shadow_color = Color(0.92, 0.72, 0.28, 0.5)
 			gs.shadow_size = 10
-			glow.add_theme_stylebox_override("panel", gs)
+			glow.add_theme_stylebox_override("panel", preload("res://scripts/thin_frames.gd").flat(gs))
 		var count_label: Label = _card_count(card)
 		if count_label:
 			count_label.add_theme_color_override("font_color", UIKit.C_TEXT_DIM)
@@ -1131,6 +1151,19 @@ func _apply_kit_style() -> void:
 
 
 func _refresh_reroll_button() -> void:
+	_update_reroll_button()
+	# Yan paneldeki zar kulağı yalnız simge gösterir; bedel / ÜCRETSİZ yazısı ipucunda (level_market_view._build_reroll_ear).
+	if reroll_button.has_meta("icon_only"):
+		if reroll_button.text != "":
+			reroll_button.tooltip_text = reroll_button.text
+			reroll_button.text = ""
+		if _market_view and _market_view.has_method("set_reroll_cost"):
+			var free: bool = _free_rerolls_left() > 0
+			var cost: int = 0 if free else _reroll_cost()
+			_market_view.call("set_reroll_cost", cost, free, free or GameManager.gold >= cost)
+
+
+func _update_reroll_button() -> void:
 	if _evo_mode:
 		reroll_button.text = "%s x%d" % [tr("Karıştır\nÜCRETSİZ" if MobileUIScript.enabled else "Yeniden Karıştır (ÜCRETSİZ)"),
 			_free_rerolls_left()]
@@ -1194,49 +1227,20 @@ func _on_reroll_pressed() -> void:
 	_animate_cards_in()
 
 
-func _on_card_pressed(id: String, tier: int, card: Button) -> void:
+func _on_card_pressed(id: String, tier: int, _card: Button) -> void:
 	if _has_chosen:
 		return
 	if _evo_mode:
 		_play_root_sfx("pick", EVO_PICK_STREAM, EVO_PICK_DB)
 	else:
 		_play_root_sfx("pick", CARD_PICK_STREAM, CARD_PICK_DB)
-	if _market_view:
-		_market_pick(id, tier, card)
-		return
 	_has_chosen = true
 	if is_instance_valid(reroll_button):
 		reroll_button.disabled = true
-	for i in range(cards.size()):
-		if _shine_tweens[i] and _shine_tweens[i].is_valid():
-			_shine_tweens[i].kill()
-		if _card_tweens[i] and _card_tweens[i].is_valid():
-			_card_tweens[i].kill()
-		var other: Button = cards[i]
-		if not is_instance_valid(other):
-			continue
-		other.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		if other == card:
-			continue
-		other.pivot_offset = other.size * 0.5
-		var fade := create_tween().set_parallel(true).set_ease(Tween.EASE_OUT).set_trans(Tween.TRANS_CUBIC)
-		fade.tween_property(other, "modulate", Color(0.55, 0.52, 0.5, 0.35), 0.3)
-		if not _evo_box:
-			TierCardFx.set_hover_glow(other, int(_card_tiers[i]), false)
-			fade.tween_property(other, "scale", Vector2(0.94, 0.94), 0.3)
-	card.modulate = Color(1, 1, 1, 1)
-	var container: Container = card.get_parent() as Container
-	if container:
-		container.queue_sort()
-	if _evo_box:
-		_evo_grow(card, true)
-		var hold: Tween = create_tween()
-		hold.tween_interval(EVO_PICK_HOLD)
-		hold.tween_callback(_finish_pick.bind(id, tier))
-		return
-	var frame: TextureRect = card.get_node_or_null("Frame") as TextureRect
-	var tw: Tween = TierCardFx.celebrate(self, card, frame, tier, _ensure_fx_layer())
-	tw.chain().tween_callback(_finish_pick.bind(id, tier))
+	for other: Button in cards:
+		if is_instance_valid(other):
+			other.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_finish_pick.call_deferred(id, tier)
 
 
 func _finish_pick(id: String, tier: int) -> void:
@@ -1257,6 +1261,7 @@ func _build_market() -> void:
 	var old: CanvasItem = get_node_or_null("Rows") as CanvasItem
 	_market_view = LevelMarketView.new()
 	_market_view.name = "LevelMarket"
+	_market_view.side_panel = side_panel
 	add_child(_market_view)
 	var lvl: int = screen_level if screen_level > 0 else GameManager.team_level
 	_market_view.setup_cards(get_tree().get_first_node_in_group("player"), lvl, cards, reroll_button)
@@ -1269,30 +1274,6 @@ func _market_card_data(upgrade: Dictionary, tier: int, count: int) -> Dictionary
 	return {"title": upgrade["title"], "cat": upgrade["cat"], "tier": tier, "value": vt[0], "cost": vt[1], "cost_red": vt[2],
 		"label": upgrade.get("gain_label", "") if bool(upgrade.get("special", false)) else "", "count": count,
 		"icon": str(upgrade.get("icon", upgrade["id"]))}
-
-
-func _market_pick(id: String, tier: int, card: Button) -> void:
-	_has_chosen = true
-	if is_instance_valid(reroll_button):
-		reroll_button.disabled = true
-	for i in range(cards.size()):
-		if _shine_tweens[i] and _shine_tweens[i].is_valid():
-			_shine_tweens[i].kill()
-		if _card_tweens[i] and _card_tweens[i].is_valid():
-			_card_tweens[i].kill()
-		var other: Button = cards[i]
-		if not is_instance_valid(other):
-			continue
-		other.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		if other != card:
-			TierCardFx.set_hover_glow(other, int(_card_tiers[i]), false)
-	card.modulate = Color(1, 1, 1, 1)
-	var container: Container = card.get_parent() as Container
-	if container:
-		container.queue_sort()
-	_market_view.set_chosen(cards.find(card))
-	var tw: Tween = TierCardFx.celebrate(self, card, card.get_node_or_null("Frame") as TextureRect, tier, _ensure_fx_layer())
-	tw.chain().tween_callback(_finish_pick.bind(id, tier))
 
 
 const SkillEvolutions := preload("res://scripts/skill_evolutions.gd")
@@ -1521,7 +1502,6 @@ const EVO_KEYCAP := 48.0
 const EVO_KEYCAP_OUT := 12.0
 const EVO_HOVER_SCALE := 1.05
 const EVO_HOVER_TIME := 0.22
-const EVO_PICK_HOLD := 0.45
 const EVO_COUNTDOWN_GAP := 18.0
 var _evo_box: bool = false
 

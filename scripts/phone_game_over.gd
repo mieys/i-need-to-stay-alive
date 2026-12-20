@@ -353,8 +353,9 @@ func _page_summary(summary: Dictionary, b: Control) -> Control:
 		for p: Dictionary in team:
 			kills += int(p["kills"])
 	var tiles: Array = [[RunSummaryUI.format_time(float(summary.get("time", 0.0))), "SÜRE", PK.G_CLOCK, null],
-			[TierDisplay.to_roman(int(summary.get("tier", 1))), "KADEME", [], SkullIcon.tex(int(summary.get("tier", 1)) >= TierDisplay.FINAL_TIER)]]
-	if int(summary.get("layer", 0)) > 0:
+			[str(int(summary["wave"])) if int(summary.get("wave", 0)) > 0 else TierDisplay.to_roman(int(summary.get("tier", 1))),
+			"KADEME", [], SkullIcon.tex(int(summary.get("tier", 1)) >= TierDisplay.FINAL_TIER)]]
+	if int(summary.get("layer", 0)) > 0 and int(summary.get("wave", 0)) <= 0:
 		tiles.append([str(int(summary["layer"])), "SONSUZ KAT", PK.G_STAR, null])
 	tiles.append([fmt(kills), "ÖLDÜRME", PK.G_SWORD, null])
 	tiles.append([str(int(summary.get("level", 1))), "SEVİYE", PK.G_STAR, null])

@@ -1,0 +1,32 @@
+Pixel Hearts & Meters — License
+(c) 2026 friedspin
+
+YOU MAY
+- Use these assets in personal and commercial games, apps, tools, websites,
+  virtual tabletops, game jams, videos and streams — unlimited projects, royalty-free.
+- Modify, recolour, rescale and combine them with your own work.
+- Ship them inside your compiled / packaged project or module.
+- Credit is appreciated ("Hearts & meters by friedspin") but not required.
+
+YOU MAY NOT
+- Resell, re-upload, share or redistribute the raw asset files (or modified
+  versions of them) as stand-alone assets, asset packs, templates, icon packs,
+  NFTs or print-on-demand products — paid or free.
+- Claim the assets as your own original artwork.
+
+Provided "as is", without warranty of any kind.
+
+--- DE (Kurzfassung) ---
+Nutzung in privaten und kommerziellen Projekten erlaubt, lizenzfrei, unbegrenzt,
+Bearbeiten erlaubt, Credit freiwillig. Verboten: Weiterverkauf/Weitergabe der
+Rohdateien als eigenes Asset-Pack.
+
+----------------------------------------------------------------
+Ownership & License ID
+Pack: Pixel Hearts & Meters - Lite (Free)
+License ID: FS-261028-575991
+(c) 2026 FriedSpin - https://friedspin.itch.io/
+This license is valid only for copies obtained from friedspin.itch.io
+(including official FriedSpin sales/bundles on itch.io). Audio, image and
+PDF files in this archive carry FriedSpin ownership metadata with this ID.
+Re-uploading, sharing or reselling the raw files is not permitted (see above).

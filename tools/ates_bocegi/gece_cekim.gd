@@ -66,6 +66,15 @@ func _run() -> void:
 		var c := Vector2i(roundi(sc.x * ratio), roundi(sc.y * ratio))
 		var r := Rect2i(c - Vector2i(GEN / 2, YUK / 2), Vector2i(GEN, YUK)).intersection(Rect2i(Vector2i.ZERO, img.get_size()))
 		img.get_region(r).save_png(out.path_join(kv[0] + ".png"))
+		var kel: Node = main.find_child("Kelebekler", true, false)
+		if kel:
+			print("ATESBOCEK kelebek ", kv[0], " gorunur=", kel.get("visible"), " alfa=", kel.get("_alpha"), " nokta=", (kel.get("_visible_spots") as PackedInt32Array).size(),
+				" ekran=", root.get_canvas_transform() * (kel as Node2D).global_position)
+			for si in (kel.get("_visible_spots") as PackedInt32Array):
+				for bf: Dictionary in (kel.get("_spots") as Array)[si][1]:
+					var bs: Array = kel.call("butterfly_state", bf, float(kel.get("_t")))
+					var scr: Vector2 = root.get_canvas_transform() * ((kel as Node2D).global_transform * Vector2(bs[0])) * ratio - Vector2(r.position)
+					print("ATESBOCEK   kelebek kirpimda ", scr.round(), " kare=", bs[1])
 		if ff:
 			print("ATESBOCEK ", kv[0], " alfa=", ff.get("_alpha"), " gorunen_alan=", (ff.get("_visible_zones") as PackedInt32Array).size(), " isik=", (ff.call("get_night_lights") as Array).size())
 	print("ATESBOCEK bitti")

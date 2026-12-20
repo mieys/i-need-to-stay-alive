@@ -5,23 +5,27 @@ signal continue_pressed
 signal market_changed
 
 const Market := preload("res://scripts/level_market.gd")
+const MarketColumns := preload("res://scripts/level_market_columns.gd")
+const MarketTrade := preload("res://scripts/level_market_trade.gd")
 const DarkKit := preload("res://scripts/shop_dark_kit.gd")
 const UiAnim := preload("res://scripts/ui_anim.gd")
 const ModalSafeArea := preload("res://scripts/modal_safe_area.gd")
 const StatIcon := preload("res://scripts/stat_icon.gd")
 const ROW_GLOW := preload("res://assets/ui/game/levelup_row_glow.png")
-const DIE := preload("res://assets/ui/game/levelup_die.png")
+const DIE := preload("res://assets/ui/game/levelup_reroll_arrow.png")  # Wooden Pixel Art GUI "yeniden" oku (kullanıcı AI zarını istemedi, 2026-12-10)
 
-const TAB_CAPTIONS := {"arms": "SİLAH & KALKAN", "items": "EŞYALAR", "upgrades": "GELİŞTİRME"}
+const TAB_CAPTIONS := {"arms": "SİLAH & KALKAN", "items": "EŞYALAR", "upgrades": "GELİŞTİRME", "trade": "SAT & TAKVİYE"}
+const TABS := ["items", "arms", "upgrades", "trade"]
 const TAB_ICONS := {
 	"arms": preload("res://assets/ui/market_tabs/silah_kalkan.png"),
 	"items": preload("res://assets/ui/market_tabs/esyalar.png"),
 	"upgrades": preload("res://assets/ui/market_tabs/gelistirme.png"),
+	"trade": preload("res://assets/ui/stat_icons/discount.png"),
 }
 const HEAD_WEAPON_ICON := preload("res://assets/ui/market_tabs/silahlar.png")
 const HEAD_SHIELD_ICON := preload("res://assets/ui/market_tabs/kalkanlar.png")
 const TAB_ICON := 48.0
-const TAB_H := 104.0
+const TAB_H := 64.0
 const TAB_GAP := 6
 const TAB_PAD := 10.0
 const TAB_FS := 32
@@ -113,6 +117,9 @@ var _arms_gap: Control = null
 var _detail: VBoxContainer = null
 var _detail_box: PanelContainer = null
 var _shop_reroll: Button = null
+var _cols = null
+var _trade = null
+var _market_body: Control = null
 var _ban_lbl: Label = null
 var _countdown: PanelContainer = null
 var _countdown_lbl: Label = null
@@ -135,15 +142,27 @@ func setup_cards(player: Node, level: int, cards: Array, level_reroll: Button) -
 	col.name = "CardColumn"
 	col.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(col)
-	col.resized.connect(func() -> void: col.position = ((Vector2(1920.0, 1080.0) - col.size) * 0.5).round())
+	col.resized.connect(func() -> void:
+		var p: Vector2 = ((Vector2(1920.0, 1080.0) - col.size) * 0.5).round()
+		if side_panel:
+			p = Vector2(0.0, SIDE_TOP_Y)
+		col.position = p)
 	var head: HBoxContainer = _k.h(20)
-	var t: Label = _k.lbl(tr("SEVİYE %d") % level, 56, _k.c("accent"))
+	var t: Label = _k.lbl(tr("SEVİYE %d") % level, SIDE_TITLE_FS if side_panel else 56, _k.c("accent"))
 	t.name = "MarketTitle"
 	head.add_child(t)
-	head.alignment = BoxContainer.ALIGNMENT_CENTER
-	col.add_child(head)
+	head.alignment = BoxContainer.ALIGNMENT_BEGIN if side_panel else BoxContainer.ALIGNMENT_CENTER
 	var lb: PanelContainer = _build_left(level_reroll)
-	lb.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	if side_panel:
+		lb.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+		var body: Node = lb.get_node("Body")
+		body.add_child(head)
+		body.move_child(head, 0)
+		if level_reroll:
+			_build_reroll_ear(head, level_reroll)
+	else:
+		col.add_child(head)
+		lb.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	col.add_child(lb)
 	var ch: HBoxContainer = _k.h(0)
 	ch.alignment = BoxContainer.ALIGNMENT_CENTER
@@ -151,6 +170,20 @@ func setup_cards(player: Node, level: int, cards: Array, level_reroll: Button) -
 	col.add_child(ch)
 	UISound.connect_all_buttons(self)
 	_fit_safe_area()
+	if side_panel:
+		slide_in()
+
+
+func slide_in() -> void:
+	if not _drawer_set:
+		_drawer_set = true
+		_drawer_x = position.x
+	position.x = drawer_hidden_x()
+	create_tween().tween_property(self, "position:x", _drawer_x, SIDE_SLIDE_SEC).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+
+
+func drawer_hidden_x() -> float:
+	return _drawer_x - (SIDE_W + SIDE_EAR_W + 24.0) * scale.x
 
 
 func setup_market(player: Node, _level: int, given: Dictionary = {}) -> void:
@@ -205,14 +238,48 @@ func _buy_button(upgrade: bool) -> Button:
 	return _k.row_btn(r, "primary", BUY_H, BUY_W)
 
 
+var side_panel: bool = false
+var _drawer_x: float = 0.0
+var _drawer_set: bool = false
+const SIDE_TOP_Y := 300.0
+const SIDE_CARD_W := 330.0
+const SIDE_W := SIDE_PAD_L + SIDE_CARD_W + SIDE_PAD  # panel kartlarda biter; tuşlar dışarıdaki kulaklarda (madde 1120)
+const SIDE_PAD := 15.0
+const SIDE_PAD_L := 21.0
+const SIDE_PAD_B := 37.0  # alt iç boşluk (SIDE_PAD 15 + 22); 2026-12-10 kullanıcı: "kartlar dar alanda kalmış gibi, arkaplan azıcık alta uzasın"
+const SIDE_CARD_H := 96.0
+const SIDE_CARD_PAD_X := 12.0
+const SIDE_CARD_PAD_Y := 9.0
+const SIDE_CARD_GAP := 9.0
+const SIDE_CARD_SEP := 12
+const SIDE_TITLE_FS := 48
+const SIDE_SLIDE_SEC := 0.22
+const SIDE_SCALE := 0.9  # madde 1115'te 0.8'e indi; 2026-12-10 kullanıcı: "yazılar zor okunuyor, birazcık büyüt"
+# Kullanıcı (2026-12-10): "space ve 1-2-3 yazısını panelin sağ tarafına butonlara yakın bir şekilde simetrik olarak koy".
+# Sonra (aynı gün): "1-2-3 ve space panel arkaplanına dahil olmamalı, kulak halinde dış kısmına yapışık olmalılar simetrik olarak".
+# -> Her tuş kapağı panelin SAĞ kenarına dışarıdan yapışık, eşit boyutlu bir kulakta (panel dokusu, sol kenarı açık), kendi düğmesinin
+# dikey ortasında (_add_side_key + _process).
+const SIDE_EAR_W := 87.0  # Space kulağı (en geniş)
+const SIDE_EAR_W_NUM := 64.0  # 1-2-3 kulakları: tek haneli kapak, daha dar (kullanıcı: "onlar daha boş")
+const SIDE_EAR_H := 54.0
+const SIDE_EAR_BW := 3.0
+const SIDE_EAR_OVERLAP := 6.0  # panel kenarlığının iç koyu çizgisi de örtülsün (dikiş kalmasın)
+const SIDE_CARD_TEXT_W := SIDE_CARD_W - 3.0 - 2.0 * SIDE_CARD_PAD_X - CARD_MEDAL - SIDE_CARD_GAP
+const KEY_HINT_FS := 32
+const KEY_HINT_SIDE := 36.0
+const HudTooltip := preload("res://scripts/hud_tooltip.gd")
+
+
 func _enter_tree() -> void:
 	get_tree().call_group(&"party_panel", &"set_suppressed", "level_market", true)
-	get_tree().call_group(&"world_event_banner_layer", &"hide")
+	if not side_panel:
+		get_tree().call_group(&"world_event_banner_layer", &"hide")
 
 
 func _exit_tree() -> void:
 	get_tree().call_group(&"party_panel", &"set_suppressed", "level_market", false)
-	get_tree().call_group(&"world_event_banner_layer", &"show")
+	if not side_panel:
+		get_tree().call_group(&"world_event_banner_layer", &"show")
 
 
 func _fit_safe_area() -> void:
@@ -220,10 +287,16 @@ func _fit_safe_area() -> void:
 		return
 	var view: Vector2 = get_viewport().get_visible_rect().size
 	var safe: Rect2 = ModalSafeArea.rect(get_tree(), view)
-	var need: float = (MARKET_W if mode == "market" else LEFT_W) + 48.0
+	var need: float = (MARKET_W if mode == "market" else (SIDE_W + SIDE_EAR_W if side_panel else LEFT_W)) + 48.0
 	var s: float = minf(1.0, minf(safe.size.x / need, view.y / 1080.0))
+	var y: float = (view.y - 1080.0 * s) * 0.5
+	if side_panel:
+		# Yan panel %20 küçük (kullanıcı 2026-12-09: "ekranı çok kaplıyor"); üst kenarı eski yerinde kalır (Dükkan düğmesinin altı).
+		y += SIDE_TOP_Y * s * (1.0 - SIDE_SCALE)
+		s *= SIDE_SCALE
 	scale = Vector2(s, s)
-	position = Vector2(roundf(safe.position.x + safe.size.x * 0.5 - 960.0 * s), roundf((view.y - 1080.0 * s) * 0.5))
+	var x: float = safe.position.x if side_panel else safe.position.x + safe.size.x * 0.5 - 960.0 * s
+	position = Vector2(roundf(x), roundf(y))
 
 
 func _place(parent: Control, n: Control, pos: Vector2, sz: Vector2 = Vector2.ZERO) -> void:
@@ -285,12 +358,12 @@ func _page(section: String, node_name: String, parent: Container) -> VBoxContain
 func _build_tabs() -> HBoxContainer:
 	var bar: HBoxContainer = _k.h(TAB_GAP)
 	bar.name = "MarketTabs"
-	var room: float = LIST_W - 2.0 * SEC_PAD - float(TAB_GAP) * float(Market.SECTIONS.size() - 1)
+	var room: float = MARKET_W - 2.0 * PANEL_PAD - float(TAB_GAP) * float(TABS.size() - 1)
 	var need: float = 0.0
-	for sec: String in Market.SECTIONS:
+	for sec: String in TABS:
 		need += _k.tw(tr(TAB_CAPTIONS[sec]), TAB_FS) + 2.0 * TAB_PAD
 	var fs: int = TAB_FS if need <= room else TAB_FS_SMALL
-	for sec: String in Market.SECTIONS:
+	for sec: String in TABS:
 		var b := Button.new()
 		b.name = "Tab_" + sec
 		b.focus_mode = Control.FOCUS_NONE
@@ -298,7 +371,7 @@ func _build_tabs() -> HBoxContainer:
 		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		b.size_flags_stretch_ratio = _k.tw(tr(TAB_CAPTIONS[sec]), fs) + 2.0 * TAB_PAD
 		b.tooltip_text = TAB_CAPTIONS[sec]
-		var box: VBoxContainer = _k.v(4)
+		var box: HBoxContainer = _k.h(10)
 		box.name = "Box"
 		box.alignment = BoxContainer.ALIGNMENT_CENTER
 		box.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -341,6 +414,10 @@ func _set_tab(section: String) -> void:
 	var owner: Control = get_viewport().gui_get_focus_owner() if get_viewport() else null
 	var had_row_focus: bool = owner != null and _list_has(owner)
 	_show_tab(section)
+	if section != "arms":
+		if had_row_focus or (owner == null and not Input.get_connected_joypads().is_empty()):
+			_focus_first_column_button(section)
+		return
 	if _focus.size() != 2 or str(_focus[0]) != section:
 		var old: Array = _focus
 		_focus = [section, 0]
@@ -361,12 +438,35 @@ func _show_tab(section: String) -> void:
 	for sec: String in _pages:
 		(_pages[sec] as Control).visible = sec == section
 		_style_tab(_tab_btns[sec], sec == section)
+	if is_instance_valid(_market_body):
+		_market_body.visible = section == "arms"
+	if is_instance_valid(_shop_reroll):
+		_shop_reroll.visible = section == "items" or section == "arms"
+	if is_instance_valid(_ban_lbl):
+		(_ban_lbl.get_parent() as CanvasItem).visible = section == "arms"
+
+
+func _focus_first_column_button(section: String) -> void:
+	var page: Control = _pages.get(section)
+	if page == null:
+		return
+	for b in page.find_children("*", "Button", true, false):
+		var bb := b as Button
+		if bb.is_visible_in_tree() and not bb.disabled and bb.focus_mode == Control.FOCUS_ALL:
+			bb.grab_focus.call_deferred()
+			return
+
+
+func on_columns_bought() -> void:
+	offers["upgrades"] = Market.upgrade_offers(_player)
+	refresh()
+	market_changed.emit()
 
 
 func _cycle_tab(step: int) -> void:
-	var n: int = Market.SECTIONS.size()
-	var at: int = maxi(0, Market.SECTIONS.find(_tab))
-	_set_tab(str(Market.SECTIONS[(at + step + n) % n]))
+	var n: int = TABS.size()
+	var at: int = maxi(0, TABS.find(_tab))
+	_set_tab(str(TABS[(at + step + n) % n]))
 
 
 func _list_has(c: Control) -> bool:
@@ -377,19 +477,32 @@ func _list_has(c: Control) -> bool:
 
 
 func _build_left(level_reroll: Button) -> PanelContainer:
-	var lb: PanelContainer = _k.box(_k.c("panel"), _k.c("line_hi"), PANEL_PAD, 3, 8)
+	var pad: float = SIDE_PAD if side_panel else float(PANEL_PAD)
+	var w: float = SIDE_W if side_panel else LEFT_W
+	var card_h: float = SIDE_CARD_H if side_panel else CARD_H
+	var sep: int = SIDE_CARD_SEP if side_panel else CARD_SEP
+	var lb: PanelContainer = _k.box(_k.c("panel"), _k.c("line_hi"), pad, 3, 8)
 	lb.name = "LevelCards"
-	lb.custom_minimum_size = Vector2(LEFT_W, 0.0)
-	var lv: VBoxContainer = _k.v(CARD_SEP)
+	lb.custom_minimum_size = Vector2(w, 0.0)
+	if side_panel:
+		_side_box = lb
+		var dsb = lb.get_theme_stylebox("panel")
+		dsb.border_width_left = 0
+		dsb.corner_radius_top_left = 0
+		dsb.corner_radius_bottom_left = 0
+		dsb.content_margin_left = SIDE_PAD_L
+		dsb.content_margin_bottom = SIDE_PAD_B  # kullanıcı: "alttan çok dar hissettirdi, birazcık mesafe olsun"
+	var lv: VBoxContainer = _k.v(sep)
+	lv.name = "Body"
 	lb.add_child(lv)
-	_cards_box = _k.v(CARD_SEP)
+	_cards_box = _k.v(sep)
 	lv.add_child(_cards_box)
 	for card: Button in _cards:
 		if not is_instance_valid(card):
 			continue
 		card.reparent(_cards_box, false)
-		card.custom_minimum_size = Vector2(0, CARD_H)
-		card.size_flags_horizontal = Control.SIZE_FILL
+		card.custom_minimum_size = Vector2(SIDE_CARD_W if side_panel else 0.0, card_h)
+		card.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN if side_panel else Control.SIZE_FILL
 		card.flat = true
 		for st: String in ["normal", "hover", "pressed", "disabled", "focus"]:
 			card.add_theme_stylebox_override(st, StyleBoxEmpty.new())
@@ -397,11 +510,12 @@ func _build_left(level_reroll: Button) -> PanelContainer:
 			if c is CanvasItem:
 				(c as CanvasItem).visible = false
 		card.set_meta("glow_texture", ROW_GLOW)
-		card.set_meta("glow_card_size", Vector2(LEFT_W - 2.0 * PANEL_PAD, CARD_H))
+		card.set_meta("glow_card_size", Vector2(SIDE_CARD_W if side_panel else w - pad - pad, card_h))
 		card.set_meta("glow_colors", TIER_RIM)
 		UiAnim.skip(card)
-	lv.add_child(_k.sp(0, 4))
-	if level_reroll:
+	# Yan panelde karıştır düğmesi alt şeritte değil, başlığın karşısındaki kulakta (setup_cards -> _build_reroll_ear).
+	if level_reroll and not side_panel:
+		lv.add_child(_k.sp(0, 4))
 		level_reroll.reparent(lv, false)
 		level_reroll.set_anchors_preset(Control.PRESET_TOP_LEFT)
 		level_reroll.custom_minimum_size = Vector2(0, 48)
@@ -412,6 +526,159 @@ func _build_left(level_reroll: Button) -> PanelContainer:
 		level_reroll.remove_theme_constant_override("outline_size")
 	_refresh_free_badge()
 	return lb
+
+
+const REROLL_KEY_TEXT := "Space"
+const REROLL_EAR_H := 56.0
+const REROLL_EAR_PAD := 8
+const REROLL_EAR_GAP := 8
+
+
+var _side_box: PanelContainer = null
+var _ears_layer: Control = null
+var _ears: Array = []  # [hedef düğme, kulak, ipucu kimliği]
+
+
+# Hedef düğmenin (kart / karıştır) tuş kulağı: panelin sağ kenarına dışarıdan yapışık (sol kenarı açık, panel kenarlığının
+# üstünü örter), hepsi aynı boyda -> simetrik. Konum / solma her karede hedeften alınır (_process); kulaklar panel kutusunun
+# DIŞINDA olduğundan ayrı katmanda (KeyEars) durur. Aynı hedefe ikinci çağrı (kart yeniden dolunca) mevcut kulağı döndürür.
+func _add_side_key(target: Control, text: String, hint_id: String, ear_w: float = SIDE_EAR_W) -> Control:
+	if target.has_meta("key_ear") and is_instance_valid(target.get_meta("key_ear")):
+		return target.get_meta("key_ear")
+	if _ears_layer == null:
+		_ears_layer = Control.new()
+		_ears_layer.name = "KeyEars"
+		_ears_layer.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		add_child(_ears_layer)
+	var ear := PanelContainer.new()
+	ear.name = "KeyEar_" + text
+	ear.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var st = _k.sb(_k.c("panel"), _k.c("line_hi"), int(SIDE_EAR_BW), 8, 0.0)
+	st.border_width_left = 0
+	st.corner_radius_top_left = 0
+	st.corner_radius_bottom_left = 0
+	ear.add_theme_stylebox_override("panel", st)
+	ear.custom_minimum_size = Vector2(ear_w, SIDE_EAR_H)
+	ear.size = ear.custom_minimum_size
+	var cc := CenterContainer.new()
+	cc.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	ear.add_child(cc)
+	var key: PanelContainer = HudTooltip.make_keycap(text, KEY_HINT_SIDE, KEY_HINT_FS)
+	key.name = "KeyHint"
+	cc.add_child(key)
+	_ears_layer.add_child(ear)
+	target.set_meta("key_ear", ear)
+	_ears.append([target, ear, hint_id])
+	# Konteyner yerleşimi kare sonunda (ertelenmiş) olur: yer değişince hemen eşitle, yoksa kulak bir kare geride kalır.
+	var n: Node = target
+	while n != null and n != self:
+		if n is Control and not (n as Control).item_rect_changed.is_connected(_queue_sync_ears):
+			(n as Control).item_rect_changed.connect(_queue_sync_ears)
+		n = n.get_parent()
+	set_process(true)
+	_queue_sync_ears()
+	return ear
+
+
+var _ears_sync_queued: bool = false
+
+
+func _queue_sync_ears() -> void:
+	if not _ears_sync_queued:
+		_ears_sync_queued = true
+		_sync_ears.call_deferred()
+
+
+func _process(_dt: float) -> void:
+	_sync_ears()
+
+
+func _sync_ears() -> void:
+	_ears_sync_queued = false
+	if _ears.is_empty() or not is_instance_valid(_side_box) or not _side_box.is_inside_tree():
+		return
+	var inv: Transform2D = get_global_transform().affine_inverse()
+	var right: float = (inv * _side_box.get_global_rect().end).x - SIDE_EAR_OVERLAP
+	for pair: Array in _ears:
+		var t: Control = pair[0] as Control
+		var ear: Control = pair[1] as Control
+		if not (is_instance_valid(t) and is_instance_valid(ear)):
+			continue
+		# Tuş ipucu ayarı kapalıysa ya da oyuncu bu tuşu öğrendiyse (UISound.key_hint_visible, madde 1121) kulak yok.
+		ear.visible = t.is_visible_in_tree() and UISound.key_hint_visible(str(pair[2]))
+		var cy: float = (inv * t.get_global_rect().get_center()).y
+		ear.position = Vector2(roundf(right), roundf(cy - SIDE_EAR_H * 0.5))
+		var m: Color = t.modulate
+		if t is BaseButton and (t as BaseButton).disabled:
+			m.a *= 0.5
+		ear.modulate = m
+
+
+# Kullanıcı (2026-12-10): karıştır düğmesi "SEVİYE N" başlığının karşısında; "yenileme butonu ile altın miktarını birleştir" ->
+# TEK düğme: Wooden GUI oku + para + bedel (bedava hakta "ÜCRETSİZ"). Sağ kenarı kartlarla hizalı, Space kapağı 1-2-3 sütununda.
+# Düğmenin kendi yazısı ipucuna taşınır (level_up_screen._refresh_reroll_button, "icon_only").
+func _build_reroll_ear(head: HBoxContainer, b: Button) -> void:
+	head.custom_minimum_size.x = SIDE_CARD_W
+	head.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+	var fill: Control = _k.sp(0, 0, true)
+	fill.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	head.add_child(fill)
+	b.reparent(head, false)
+	b.set_anchors_preset(Control.PRESET_TOP_LEFT)
+	b.size_flags_horizontal = Control.SIZE_SHRINK_END
+	b.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	_k.btn_style(b, "ghost")
+	b.icon = null
+	b.remove_theme_constant_override("outline_size")
+	b.set_meta("icon_only", true)
+	if b.text != "":
+		b.tooltip_text = b.text
+		b.text = ""
+	var inner: HBoxContainer = _k.h(REROLL_EAR_GAP)
+	inner.name = "RerollEar"
+	inner.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	inner.alignment = BoxContainer.ALIGNMENT_CENTER
+	b.add_child(inner)
+	inner.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	var arrow := TextureRect.new()
+	arrow.name = "Arrow"
+	arrow.texture = DIE
+	arrow.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	arrow.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	inner.add_child(arrow)
+	_reroll_cost_box = _k.h(0)
+	_reroll_cost_box.name = "RerollCost"
+	_reroll_cost_box.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	_reroll_cost_box.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	inner.add_child(_reroll_cost_box)
+	var fit := func() -> void:
+		b.custom_minimum_size = Vector2(inner.get_combined_minimum_size().x + 2.0 * REROLL_EAR_PAD, REROLL_EAR_H)
+	inner.minimum_size_changed.connect(fit)
+	fit.call()
+	_add_side_key(b, REROLL_KEY_TEXT, "reroll")
+	b.draw.connect(func() -> void: inner.modulate.a = 0.5 if b.disabled else 1.0)
+
+
+var _reroll_cost_box: HBoxContainer = null
+const REROLL_COST_FS := 32
+const REROLL_FREE_FS := 24
+
+
+# level_up_screen._refresh_reroll_button çağırır; bedava hak varsa "ÜCRETSİZ", yoksa para + bedel (yetmiyorsa kırmızı).
+func set_reroll_cost(cost: int, free: bool, affordable: bool) -> void:
+	if not is_instance_valid(_reroll_cost_box):
+		return
+	for c in _reroll_cost_box.get_children():
+		_reroll_cost_box.remove_child(c)
+		c.queue_free()
+	var row: Control
+	if free:
+		row = _k.lbl("ÜCRETSİZ", REROLL_FREE_FS, _k.c("good"))
+	else:
+		row = _k.amt(cost, REROLL_COST_FS, _k.c("price") if affordable else _k.c("bad"))
+	row.name = "Amount"
+	row.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_reroll_cost_box.add_child(row)
 
 
 func fill_card(card: Button, data: Dictionary) -> void:
@@ -425,7 +692,7 @@ func fill_card(card: Button, data: Dictionary) -> void:
 	face.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	face.set_anchors_preset(Control.PRESET_FULL_RECT)
 	card.add_child(face)
-	var r: HBoxContainer = _k.h(int(CARD_GAP))
+	var r: HBoxContainer = _k.h(int(SIDE_CARD_GAP if side_panel else CARD_GAP))
 	face.add_child(r)
 	var med := PanelContainer.new()
 	med.name = "Medal"
@@ -440,7 +707,7 @@ func fill_card(card: Button, data: Dictionary) -> void:
 	var v: VBoxContainer = _k.v(2)
 	v.alignment = BoxContainer.ALIGNMENT_CENTER
 	v.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	var title: Label = _k.clip(str(data.get("title", "")), 32, _k.c("text"), CARD_TEXT_W)
+	var title: Label = _k.clip(str(data.get("title", "")), 32, _k.c("text"), SIDE_CARD_TEXT_W if side_panel else CARD_TEXT_W)
 	title.name = "Title"
 	v.add_child(title)
 	var gain_txt: String = str(data.get("value", ""))
@@ -459,6 +726,8 @@ func fill_card(card: Button, data: Dictionary) -> void:
 	cost.visible = bool(data.get("cost_red", true))
 	v.add_child(cost)
 	r.add_child(v)
+	if side_panel:
+		_add_side_key(card, str(_cards.find(card) + 1), "pick%d" % (_cards.find(card) + 1), SIDE_EAR_W_NUM)
 	card.set_meta("mk_tier", tier)
 	_style_card(card, _cards.find(card) == _chosen and _chosen >= 0)
 	card.modulate = Color(1, 1, 1, card.modulate.a)
@@ -494,10 +763,12 @@ func _style_card(card: Button, on: bool) -> void:
 	var tier: int = int(card.get_meta("mk_tier", 1))
 	var edge: Color = _k.c("accent") if on else Color(HudTheme.LEVEL_TIER_EDGE[tier - 1], CARD_EDGE_ALPHA)
 	var fs = _k.sb(_k.c("panel3") if on else Color(_k.c("inset"), 0.6), edge, 3, 8)
-	fs.content_margin_left = CARD_PAD_X
-	fs.content_margin_right = CARD_PAD_X
-	fs.content_margin_top = CARD_PAD_Y
-	fs.content_margin_bottom = CARD_PAD_Y
+	var px: float = SIDE_CARD_PAD_X if side_panel else CARD_PAD_X
+	var py: float = SIDE_CARD_PAD_Y if side_panel else CARD_PAD_Y
+	fs.content_margin_left = px
+	fs.content_margin_right = px
+	fs.content_margin_top = py
+	fs.content_margin_bottom = py
 	face.add_theme_stylebox_override("panel", fs)
 	var med: PanelContainer = face.find_child("Medal", true, false) as PanelContainer
 	if med:
@@ -574,16 +845,27 @@ const DESC_GAP := 4
 const DETAIL_SEP := 14
 const DESC_ICON := 32.0
 const DESC_ICON_GAP := 10
+const OPT_GAP := 9
+const OPT_PAD_X := 18.0
+const OPT_PAD_Y := 9.0
+const OPT_FLOW_GAP := 28
+const OPT_COL_GAP := 18
+const OPT_LINE_GAP := 3
+const OPT_NAME_FS := 32
+const OPT_PIP := 18.0
+const OPT_PIP_GAP := 6
+const OPT_BTN_W := 240.0
+const OPT_BTN_H := 54.0
+const OPT_SCROLL_W := 12.0
+const DETAIL_ICON_OPTS := 96.0
 
 const POP_W := 640.0
 const POP_ICON := 96.0
 const POP_WIN_PAD := 14.0
-const POP_RECIPE_H := 130.0
 const POP_FS := 32
 const POP_NAME_FS := 48
 const POP_GAP := 6.0
 const POP_SCREEN_PAD := 8.0
-const POP_RECIPE_SIZES := [64.0, 56.0]
 const NOTCH_PX := 3.0
 const NOTCH_ROWS := 4
 
@@ -595,17 +877,28 @@ func _build_market() -> void:
 	var win: PanelContainer = _k.box(_k.c("panel"), HudTheme.RIM_LO, FRAME_WIN_PAD, 3, 4)
 	win.name = "MarketWindow"
 	rb.add_child(win)
+	var outer: VBoxContainer = _k.v(10)
+	outer.name = "MarketOuter"
+	win.add_child(outer)
+	outer.add_child(_build_tabs())
 	var body: HBoxContainer = _k.h(int(BODY_GAP))
 	body.name = "MarketBody"
-	win.add_child(body)
+	body.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	outer.add_child(body)
+	_market_body = body
+	_cols = MarketColumns.new(self)
+	_cols.build(outer)
+	_pages["items"] = _cols.items_page
+	_pages["upgrades"] = _cols.upgrades_page
+	_trade = MarketTrade.new(self)
+	_trade.build(outer)
+	_pages["trade"] = _trade.page
 	var lb: PanelContainer = _k.box(_k.c("inset"), _k.c("line"), SEC_PAD, 3, 6)
 	lb.name = "MarketList"
 	lb.custom_minimum_size.x = LIST_W
 	body.add_child(lb)
 	var lv: VBoxContainer = _k.v(ROW_GAP)
 	lb.add_child(lv)
-	lv.add_child(_build_tabs())
-	lv.add_child(_k.sp(0, 6))
 	var ap: VBoxContainer = _page("arms", "ArmsPage", lv)
 	_weapon_head = _sec_head_icon(HEAD_WEAPON_ICON, "SİLAHLAR")
 	_weapon_head.name = "WeaponsHead"
@@ -621,15 +914,7 @@ func _build_market() -> void:
 	_shield_box = _k.v(ROW_GAP)
 	_shield_box.name = "ShieldRows"
 	ap.add_child(_shield_box)
-	var ip: VBoxContainer = _page("items", "ItemsPage", lv)
-	_item_box = _k.v(ROW_GAP)
-	_item_box.name = "ItemRows"
-	ip.add_child(_item_box)
-	var up: VBoxContainer = _page("upgrades", "UpgradesPage", lv)
-	_upg_box = _k.v(ROW_GAP)
-	_upg_box.name = "UpgradeRows"
-	up.add_child(_upg_box)
-	for sec: String in _pages:
+	for sec: String in ["arms"]:
 		var el: Label = _k.wrap("Bu bölümde şu an seçenek yok.", DESC_FS, _k.c("dim"), LIST_W - 2.0 * SEC_PAD, HORIZONTAL_ALIGNMENT_CENTER)
 		el.name = "Empty"
 		el.visible = false
@@ -662,7 +947,7 @@ func _build_market() -> void:
 
 func _die_row(cost: int) -> HBoxContainer:
 	var r: HBoxContainer = _k.h(10)
-	r.add_child(_k.icon(DIE, 33))
+	r.add_child(_k.icon(DIE, 42))
 	r.add_child(_k.lbl("KARIŞTIR", 32, _k.c("text")))
 	var a: HBoxContainer = _k.amt(cost, 24, _k.c("price"))
 	a.name = "Cost"
@@ -675,7 +960,7 @@ static func _txt(t: String) -> String:
 
 
 static func _is_upgrade(e: Dictionary) -> bool:
-	return ["wupgrade", "wplus", "upgrade"].has(str(e.get("type", "")))
+	return ["wupgrade", "wplus", "wgroup", "upgrade", "stier", "combo"].has(str(e.get("type", "")))
 
 
 func _title(e: Dictionary, d: Dictionary, detail: bool = false) -> String:
@@ -686,6 +971,8 @@ func _title(e: Dictionary, d: Dictionary, detail: bool = false) -> String:
 			return str(d["sub"])
 		"upgrade":
 			return str(d["name"]) if detail else _txt(str(d.get("row_sub", d["name"])))
+		"combo":
+			return str(d["name"])
 	return str(d["name"])
 
 
@@ -696,6 +983,12 @@ func _rebuild_slots() -> void:
 
 
 func _rebuild_section(section: String) -> void:
+	if section != "arms":
+		_slots[section] = []
+		if _cols != null:
+			_cols.refresh()
+			UISound.connect_all_buttons(_pages[section])
+		return
 	var arms: bool = section == "arms"
 	var hosts: Array = [_weapon_box, _shield_box] if arms else [_item_box if section == "items" else _upg_box]
 	for host: Container in hosts:
@@ -704,7 +997,7 @@ func _rebuild_section(section: String) -> void:
 			c.queue_free()
 	var list: Array = []
 	var arr: Array = offers.get(section, [])
-	for i in int(Market.SECTION_SIZE[section]):
+	for i in (arr.size() if section == "upgrades" else int(Market.SECTION_SIZE[section])):
 		if i < arr.size():
 			var b: Button = _slot_button(section, i)
 			var host: Container = hosts[0]
@@ -818,8 +1111,21 @@ func _slot_node(section: String, i: int) -> Control:
 
 func buy(section: String, i: int) -> bool:
 	var e: Dictionary = _offer(section, i)
+	var ident: String = Market.upgrade_ident(e)
 	if e.is_empty() or not Market.buy(_player, e):
 		return false
+	var arr: Array = Market.upgrade_offers(_player)
+	var resized: bool = arr.size() != (offers.get("upgrades", []) as Array).size()
+	offers["upgrades"] = arr
+	if resized:
+		_rebuild_section("upgrades")
+	if section == "upgrades":
+		i = clampi(i, 0, maxi(0, arr.size() - 1))
+		for j in arr.size():
+			if Market.upgrade_ident(arr[j]) == ident:
+				i = j
+		if not arr.is_empty():
+			_focus = [section, i]
 	refresh.call_deferred()
 	market_changed.emit()
 	var s: Control = _slot_node(section, i)
@@ -891,6 +1197,12 @@ func refresh() -> void:
 	lab.add_theme_color_override("font_color", _k.c("dim") if _shop_reroll.disabled else _k.c("price"))
 	_ban_lbl.text = tr("YASAK HAKKI %d/%d") % [Market.bans_left(), Market.BAN_LIMIT]
 	_ban_lbl.add_theme_color_override("font_color", _k.c("dim") if Market.bans_left() <= 0 else _k.c("text"))
+	if _cols != null:
+		_cols.refresh()
+		UISound.connect_all_buttons(_cols.items_page)
+		UISound.connect_all_buttons(_cols.upgrades_page)
+	if _trade != null:
+		_trade.refresh()
 	_refresh_detail()
 
 
@@ -1073,41 +1385,74 @@ func _refresh_detail() -> void:
 	var d: Dictionary = Market.describe(e, _player)
 	var saved: bool = Market.is_saved(e)
 	var sold: bool = bool(e.get("sold", false))
+	var opts: Array = [] if sold else Market.stat_opts(e)
 	var head: HBoxContainer = _k.h(20)
 	head.name = "DetailHead"
 	var well: PanelContainer = _k.box(HudTheme.SAVED_FILL if saved else _k.c("inset"),
 			HudTheme.SAVED_EDGE if saved else Color(d["tag_col"], 0.75), 14, 3, 6)
 	well.name = "DetailWell"
 	well.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
-	well.add_child(_k.center(_icon(d, DETAIL_ICON, sold)))
+	well.add_child(_k.center(_icon(d, DETAIL_ICON_OPTS if not opts.is_empty() else DETAIL_ICON, sold)))
 	head.add_child(well)
 	var tv: VBoxContainer = _k.v(6)
 	tv.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	tv.add_child(_kind_row(e, d))
-	var nm: Label = _k.wrap(_title(e, d, true), 48, _k.c("text"), 10.0)
-	nm.name = "DetailName"
-	nm.max_lines_visible = 2
-	nm.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
-	tv.add_child(nm)
-	tv.add_child(_k.sp(0, 0, false, true))
-	tv.add_child(_price_row(e, 48, false))
-	head.add_child(tv)
-	var tools: VBoxContainer = _k.v(10)
-	tools.add_child(_save_button(section, i, saved, sold))
-	tools.add_child(_ban_button(section, i, sold))
-	head.add_child(tools)
-	_detail.add_child(head)
+	var nm: Label = null
 	var lines: Array = d["lines"]
+	if opts.is_empty():
+		nm = _k.wrap(_title(e, d, true), 48, _k.c("text"), 10.0)
+		nm.name = "DetailName"
+		nm.max_lines_visible = 2
+		nm.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+		tv.add_child(nm)
+		tv.add_child(_k.sp(0, 0, false, true))
+		tv.add_child(_price_row(e, 48, false))
+	else:
+		tv.alignment = BoxContainer.ALIGNMENT_CENTER
+		var gw: float = floorf((DETAIL_TEXT_W - DETAIL_ICON_OPTS - 2.0 * 14.0 - 20.0 - float(OPT_FLOW_GAP)) * 0.5)
+		var fl := HFlowContainer.new()
+		fl.name = "DescLines"
+		fl.add_theme_constant_override("h_separation", OPT_FLOW_GAP)
+		fl.add_theme_constant_override("v_separation", DESC_GAP)
+		fl.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		var icons0: Array = d.get("icons", [])
+		for n in lines.size():
+			fl.add_child(_desc_line(str(lines[n]), str(icons0[n]) if n < icons0.size() else "", DESC_FS, gw))
+		tv.add_child(fl)
+		lines = []
+	head.add_child(tv)
+	if section != "upgrades":
+		var tools: VBoxContainer = _k.v(10)
+		tools.add_child(_save_button(section, i, saved, sold))
+		tools.add_child(_ban_button(section, i, sold))
+		head.add_child(tools)
+	_detail.add_child(head)
 	if not lines.is_empty():
 		var dw: PanelContainer = _k.box(HudTheme.WIN_INSET, Color(0, 0, 0, 0), DESC_PAD, 0, 12)
 		dw.name = "DescWell"
-		var dv: VBoxContainer = _k.v(DESC_GAP)
+		var dv: Container = _k.v(DESC_GAP)
+		var lw: float = DETAIL_TEXT_W - 2.0 * DESC_PAD
+		if not opts.is_empty():
+			var fl := HFlowContainer.new()
+			fl.add_theme_constant_override("h_separation", OPT_FLOW_GAP)
+			fl.add_theme_constant_override("v_separation", DESC_GAP)
+			fl.mouse_filter = Control.MOUSE_FILTER_IGNORE
+			dv = fl
+			lw = floorf((lw - OPT_FLOW_GAP) * 0.5)
 		dv.name = "DescLines"
 		var icons: Array = d.get("icons", [])
 		for n in lines.size():
-			dv.add_child(_desc_line(str(lines[n]), str(icons[n]) if n < icons.size() else "", DESC_FS, DETAIL_TEXT_W - 2.0 * DESC_PAD))
+			dv.add_child(_desc_line(str(lines[n]), str(icons[n]) if n < icons.size() else "", DESC_FS, lw))
 		dw.add_child(dv)
 		_detail.add_child(dw)
+	if not opts.is_empty():
+		var sc := ScrollContainer.new()
+		sc.name = "StatScroll"
+		sc.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+		sc.size_flags_vertical = Control.SIZE_EXPAND_FILL
+		sc.follow_focus = true
+		sc.add_child(_stat_opts_box(section, i, e, opts))
+		_detail.add_child(sc)
 	if _ban_armed == _key(section, i):
 		_detail.add_child(_status_line(DarkKit.G_X, _k.c("bad"),
 			tr("Yasaklamak için tekrar bas: bu oyun boyunca bir daha çıkmaz (kalan hak %d)") % Market.bans_left()))
@@ -1117,7 +1462,8 @@ func _refresh_detail() -> void:
 			_detail.add_child(_status_line(DarkKit.G_DIAMOND, HudTheme.ACCENT_SOFT,
 				tr("Kayıtlı %s için alt parça: almanı öneririm") % tr(Items.item_name(want))))
 		_add_recipe(str(e["key"]))
-	_detail.add_child(_k.sp(0, 0, false, true))
+	if opts.is_empty():
+		_detail.add_child(_k.sp(0, 0, false, true))
 	var foot: HBoxContainer = _k.h(18)
 	foot.name = "DetailFoot"
 	var have: HBoxContainer = _k.h(12)
@@ -1135,7 +1481,7 @@ func _refresh_detail() -> void:
 		br.add_child(_k.glyph(DarkKit.G_CHECK, _k.c("good"), 3))
 		br.add_child(_k.lbl("ALINDI", 32, _k.c("good")))
 		foot.add_child(br)
-	else:
+	elif opts.is_empty():
 		var reason: String = Market.block_reason(_player, e)
 		var bb: Button = _k.btn(reason, "primary", 32, BUY_H, BUY_W) if reason != "" else _buy_button(_is_upgrade(e))
 		bb.name = "BuyButton"
@@ -1157,7 +1503,9 @@ func _kind_row(e: Dictionary, d: Dictionary) -> HBoxContainer:
 	g.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	r.add_child(g)
 	if upg:
-		if str(e["type"]) != "upgrade":
+		if str(e["type"]) == "combo":
+			r.add_child(_k.lbl("KOMBO", 32, col))
+		elif str(e["type"]) != "upgrade":
 			r.add_child(_k.lbl(str(d["name"]), 32, col))
 		var bl: Label = _k.lbl(_txt(str(d.get("row_badge", ""))), 32, _k.c("dim"))
 		bl.name = "Badge"
@@ -1169,6 +1517,176 @@ func _kind_row(e: Dictionary, d: Dictionary) -> HBoxContainer:
 		if str(e["type"]) == "weapon":
 			r.add_child(_k.lbl(str(d["sub"]), 32, _k.c("dim")))
 	return r
+
+
+func _stat_opts_box(section: String, i: int, e: Dictionary, opts: Array) -> VBoxContainer:
+	var box: VBoxContainer = _k.v(OPT_GAP)
+	box.name = "StatOpts"
+	box.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	var ench: Dictionary = Market.Logic.slot_enchant(int(e.get("slot", -1)))
+	var id: String = str(ench.get("id", ""))
+	var have: Dictionary = EnchantDefs.stat_units(ench)
+	var cost: int = Market.shards(e)
+	var reason: String = Market.block_reason(_player, e)
+	var text_w: float = DETAIL_TEXT_W - 2.0 * OPT_PAD_X - OPT_BTN_W - float(OPT_COL_GAP) - OPT_SCROLL_W
+	for n in opts.size():
+		var o: Dictionary = opts[n]
+		var line: Dictionary = EnchantDefs.stat_line(id, o)
+		if line.is_empty():
+			continue
+		var cap: int = int(line["cap"])
+		var units: int = mini(int(have.get(str(o.get("k", "")), 0)), cap)
+		var full: bool = not Market.opt_open(e, n)
+		var rare: bool = bool(line["rare"])
+		var rim: Color = TIER_RIM[2] if rare else TIER_RIM[1]
+		var face := PanelContainer.new()
+		face.name = "StatRow%d" % n
+		var st = _k.sb(Color(_k.c("inset"), 0.6), HudTheme.RIM_LO if full else Color(rim, CARD_EDGE_ALPHA), 3, 6)
+		st.content_margin_left = OPT_PAD_X
+		st.content_margin_right = OPT_PAD_X
+		st.content_margin_top = OPT_PAD_Y
+		st.content_margin_bottom = OPT_PAD_Y
+		face.add_theme_stylebox_override("panel", st)
+		var row: HBoxContainer = _k.h(OPT_COL_GAP)
+		var tv: VBoxContainer = _k.v(OPT_LINE_GAP)
+		tv.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		var top: HBoxContainer = _k.h(14)
+		var nl: Label = _k.lbl(str(line["name"]), OPT_NAME_FS, rim if rare else (_k.c("dim") if full else _k.c("accent")))
+		nl.name = "Name"
+		nl.auto_translate_mode = Node.AUTO_TRANSLATE_MODE_DISABLED
+		top.add_child(nl)
+		var pc: HBoxContainer = _pips(units, cap, rim)
+		pc.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		top.add_child(pc)
+		var text: String = _txt(str(line["text"]))
+		var gain: HBoxContainer = _gain_row(text, units, cap, full)
+		if gain:
+			top.add_child(_k.sp(0, 0, true))
+			top.add_child(gain)
+		tv.add_child(top)
+		tv.add_child(_opt_rt(_num_bb(_bb(text)), text_w, _k.c("text")))
+		row.add_child(tv)
+		if full:
+			var dn: HBoxContainer = _k.h(8)
+			dn.name = "Done"
+			dn.custom_minimum_size.x = OPT_BTN_W
+			dn.alignment = BoxContainer.ALIGNMENT_CENTER
+			dn.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+			dn.add_child(_k.glyph(DarkKit.G_CHECK, _k.c("good"), 3))
+			dn.add_child(_k.lbl("TAMAMLANDI", 32, _k.c("good")))
+			row.add_child(dn)
+		else:
+			row.add_child(_opt_buy_button(section, i, n, cost, reason))
+		face.add_child(row)
+		box.add_child(face)
+	return box
+
+
+func _opt_rt(bb: String, w: float, col: Color) -> RichTextLabel:
+	var rt := RichTextLabel.new()
+	rt.bbcode_enabled = true
+	rt.fit_content = true
+	rt.scroll_active = false
+	rt.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	rt.custom_minimum_size = Vector2(w, 0)
+	rt.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	rt.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	rt.add_theme_font_size_override("normal_font_size", DESC_FS)
+	rt.add_theme_color_override("default_color", col)
+	rt.add_theme_color_override("font_shadow_color", Color(0, 0, 0, 0.45))
+	rt.add_theme_constant_override("shadow_offset_x", 0)
+	rt.add_theme_constant_override("shadow_offset_y", 3)
+	rt.text = bb
+	return rt
+
+
+func _num_bb(s: String) -> String:
+	var re := RegEx.create_from_string("([+-]?%?\\d+(?:[.,]\\d+)?%?)")
+	return re.sub(s, "[color=#%s]$1[/color]" % _k.c("accent").to_html(false), true)
+
+
+func _gain_row(text: String, units: int, cap: int, full: bool) -> HBoxContainer:
+	if cap <= 1:
+		return null
+	var cur: String = EnchantDefs.scaled_numbers(text, units)
+	var nxt: String = "" if full else EnchantDefs.scaled_numbers(text, units + 1)
+	if (full and cur == "") or (not full and nxt == ""):
+		return null
+	var r: HBoxContainer = _k.h(10)
+	r.name = "Gain"
+	r.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	if cur != "":
+		r.add_child(_gain_lbl(cur, _k.c("text")))
+	if not full:
+		r.add_child(_gain_lbl("»", _k.c("dim")))
+		r.add_child(_gain_lbl(nxt, GAIN_COL))
+	return r
+
+
+func _gain_lbl(t: String, col: Color) -> Label:
+	var l: Label = _k.lbl(t, DESC_FS, col)
+	l.auto_translate_mode = Node.AUTO_TRANSLATE_MODE_DISABLED
+	return l
+
+
+func _pips(n: int, cap: int, rim: Color) -> HBoxContainer:
+	var r: HBoxContainer = _k.h(OPT_PIP_GAP)
+	r.name = "Pips"
+	r.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	for j in cap:
+		var on: bool = j < n
+		var pnl := Panel.new()
+		pnl.custom_minimum_size = Vector2(OPT_PIP, OPT_PIP)
+		pnl.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		var edge: Color = _k.c("accent") if on else (Color(rim, 0.9) if j == n else _k.c("line"))
+		pnl.add_theme_stylebox_override("panel", _k.sb(_k.c("accent") if on else _k.c("inset"), edge, 3, 0))
+		r.add_child(pnl)
+	return r
+
+
+func _opt_buy_button(section: String, i: int, n: int, cost: int, reason: String) -> Button:
+	var r: HBoxContainer = _k.h(14)
+	r.add_child(_k.amt(cost, 32, _k.c("bad") if GameManager.weapon_shards < cost else DarkKit.SHARD_TEXT, "shard"))
+	var l: Label = _k.lbl("GELİŞTİR", 32, _k.btn_tc("primary"))
+	l.name = "Verb"
+	l.add_theme_color_override("font_shadow_color", Color(0, 0, 0, 0))
+	r.add_child(l)
+	var b: Button = _k.row_btn(r, "primary", OPT_BTN_H, OPT_BTN_W)
+	b.name = "StatOpt%d" % n
+	b.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	b.disabled = reason != ""
+	b.tooltip_text = tr(reason)
+	b.pressed.connect(buy_opt.bind(section, i, n), CONNECT_DEFERRED)
+	return b
+
+
+static func _bb(s: String) -> String:
+	return s.replace("[", "[lb]")
+
+
+func buy_opt(section: String, i: int, n: int) -> bool:
+	var e: Dictionary = _offer(section, i)
+	if e.is_empty() or not Market.choose_opt(e, n):
+		return false
+	var vp: Viewport = get_viewport()
+	var keep: bool = vp != null and vp.gui_get_focus_owner() != null
+	if not buy(section, i):
+		e.erase("sel")
+		_refresh_detail()
+		return false
+	if keep:
+		_regrab_opt.call_deferred(n)
+	return true
+
+
+func _regrab_opt(n: int) -> void:
+	if _detail == null:
+		return
+	var f: Control = _detail.find_child("StatOpt%d" % n, true, false) as Control
+	if f == null or (f is Button and (f as Button).disabled):
+		f = _detail.find_child("StatOpt*", true, false) as Control
+	if f:
+		f.grab_focus()
 
 
 func _save_button(section: String, i: int, saved: bool, sold: bool) -> Button:
@@ -1351,12 +1869,6 @@ func _open_item_popup(key: String, chip: Button) -> void:
 			dv.add_child(_desc_line(str(lines[n]), str(icons[n]) if n < icons.size() else "", POP_FS, inner_w - 28.0))
 		dw.add_child(dv)
 		col.add_child(dw)
-	if not (Items.recipe(key) as Array).is_empty():
-		col.add_child(_k.lbl("TARİF", POP_FS, HudTheme.ACCENT_SOFT))
-		var rt: Control = RecipeTree.fit_row(_k, RecipeTree.data(key, RecipeTree.owned_pool(), false, true, RECIPE_LEVELS),
-				Vector2(inner_w, POP_RECIPE_H), POP_RECIPE_SIZES, RECIPE_FS)
-		rt.name = "PopupRecipe"
-		col.add_child(rt)
 	rb.draw.connect(_draw_popup_notch.bind(rb))
 	rb.minimum_size_changed.connect(rb.reset_size)
 	rb.resized.connect(_place_item_popup)

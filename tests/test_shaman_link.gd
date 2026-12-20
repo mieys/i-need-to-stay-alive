@@ -77,7 +77,7 @@ func _ribbons(totem: Node) -> Array:
 
 
 func test_fire_bolt_is_kor_topu() -> void:
-	for p in ["kor_bas_0", "kor_bas_1", "kor_kuyruk_0", "kor_kuyruk_1", "kor_kuyruk_2", "kor_merkez", "kor_yildiz", "kor_yildiz_k"]:
+	for p in ["kor_merkez", "kor_yildiz", "kor_yildiz_k"]:
 		assert(load("res://assets/fx/shaman_kor/%s.png" % p) is Texture2D, "%s dokusu yüklenmeli" % p)
 	assert(not ResourceLoader.exists("res://shaders/totem_bolt.gdshader"), "eski ateş topu shader'ı silinmiş olmalı")
 	assert(not ResourceLoader.exists("res://assets/fx/baked/totem_bolt_impact_frames.tres"), "eski pişmiş isabet sayfası silinmiş olmalı")

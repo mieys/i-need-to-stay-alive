@@ -1,4 +1,5 @@
 extends CharacterBody2D
+const HideBrushScript := preload("res://scripts/hide_brush.gd")
 const BalanceLogScript: GDScript = preload("res://scripts/balance_log.gd")
 
 const EnemyQueryScript := preload("res://scripts/enemy_world/enemy_query.gd")
@@ -33,7 +34,7 @@ const COMBAT_SPEED_MULT := 2.2
 const CHASE_SLOW_ZONE := 90.0
 const ATTACK_RADIUS := 60.0
 const ATTACK_ARC_DEG := 180.0
-const SlashFxScene := preload("res://scenes/fx_matthew_claw_slash.tscn")
+const SlashFxScene := preload("res://scenes/fx_dog_bite.tscn")
 const ATTACK_INTERVAL := 1.0
 const HEEL_BEHIND := 54.0
 const HEEL_SIDE := 30.0
@@ -271,7 +272,7 @@ func _process_network_visual(delta: float) -> void:
 
 
 func _broadcast_network_state() -> void:
-	if not NetworkManager.is_multiplayer_active or network_instance_id.is_empty():
+	if not NetworkManager.net_active(self) or network_instance_id.is_empty():
 		return
 	if NetworkManager.should_throttle("petpos_%s" % network_instance_id, 0.15):
 		return
@@ -309,7 +310,7 @@ func dash_to(dest: Vector2) -> void:
 	_dash_tween = create_tween()
 	_dash_tween.tween_property(self, "global_position", dest, DASH_HOP_TIME).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
 	_dash_tween.finished.connect(_on_dash_finished)
-	if not _is_network_visual and NetworkManager.is_multiplayer_active and not network_instance_id.is_empty():
+	if not _is_network_visual and NetworkManager.net_active(self) and not network_instance_id.is_empty():
 		NetworkManager.broadcast_pet_state.rpc(multiplayer.get_unique_id(), network_instance_id, dest, false, -1.0, -1.0, -1, true)
 
 
@@ -571,7 +572,7 @@ func _warp_to_heel() -> void:
 	_heel_active = false
 	_follow.active = false
 	_stuck_t = 0.0
-	if not _is_network_visual and NetworkManager.is_multiplayer_active and not network_instance_id.is_empty():
+	if not _is_network_visual and NetworkManager.net_active(self) and not network_instance_id.is_empty():
 		NetworkManager.broadcast_pet_state.rpc(multiplayer.get_unique_id(), network_instance_id, dest, false, -1.0, -1.0, -1, true)
 
 
@@ -700,7 +701,7 @@ func _spawn_slash_fx(attack_dir: Vector2) -> void:
 	var pos: Vector2 = global_position + attack_dir * (ATTACK_RADIUS * 0.5)
 	var rot: float = attack_dir.angle()
 	_spawn_claw_slash_at(pos, rot)
-	if NetworkManager.is_multiplayer_active and not network_instance_id.is_empty():
+	if NetworkManager.net_active(self) and not network_instance_id.is_empty():
 		NetworkManager.send_player_vfx(multiplayer.get_unique_id(), "muzzle_flash", pos, {
 			"scene_path": SlashFxScene.resource_path,
 			"rotation": rot,
@@ -718,7 +719,7 @@ func _play_bite() -> void:
 
 
 func _broadcast_bite() -> void:
-	if _is_network_visual or not NetworkManager.is_multiplayer_active or network_instance_id.is_empty():
+	if _is_network_visual or not NetworkManager.net_active(self) or network_instance_id.is_empty():
 		return
 	NetworkManager.broadcast_pet_state.rpc(multiplayer.get_unique_id(), network_instance_id, global_position, true, -1.0, -1.0, FACINGS.find(facing), false)
 
@@ -783,6 +784,8 @@ func _owner_ok() -> bool:
 
 
 func _owner_in_safe_zone() -> bool:
+	if _owner_ok() and (HouseSiege.muted(owner_player, self) or HideBrushScript.is_hidden(owner_player)):
+		return true
 	if not _owner_ok():
 		return false
 	if owner_player.has_method("is_safe_zone_frozen"):

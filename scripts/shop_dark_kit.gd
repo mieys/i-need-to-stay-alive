@@ -527,6 +527,9 @@ func row_btn(row: HBoxContainer, kind: String = "primary", ht: float = 64.0, w: 
 	var cc := CenterContainer.new()
 	cc.set_anchors_preset(Control.PRESET_FULL_RECT)
 	cc.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	if wood_buttons:
+		cc.offset_top = -WoodPlank.LIP
+		cc.offset_bottom = -WoodPlank.LIP
 	cc.add_child(row)
 	b.add_child(cc)
 	b.set_meta("row", row)

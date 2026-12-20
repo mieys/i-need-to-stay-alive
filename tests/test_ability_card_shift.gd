@@ -1,6 +1,6 @@
 extends Node
 
-## Madde 864: yetenekleri silahlarından çok hasar veren oyuncuda Saldırı Hızı kartının ağırlığının yarısı Saldırı Gücü'ne geçer
+## Madde 864: yetenekleri silahlarından çok hasar veren oyuncuda Saldırı Hızı kartının ağırlığının yarısı Gücü'ne geçer
 ## (toplam ağırlık aynı). Yetenekleri saldırı hızından yararlanan karakterler muaf.
 
 const Screen := preload("res://scripts/level_up_screen.gd")
@@ -26,7 +26,7 @@ func test_shift_moves_exact_weight() -> void:
 func test_shift_needs_both_cards() -> void:
 	var weights: Array = [1.5, 1.0]
 	Screen._shift_to_attack_power([{"id": "fire_rate"}, {"id": "speed"}], weights)
-	assert(is_equal_approx(weights[0], 1.5) and is_equal_approx(weights[1], 1.0), "Saldırı Gücü havuzda yoksa dokunulmaz: %s" % str(weights))
+	assert(is_equal_approx(weights[0], 1.5) and is_equal_approx(weights[1], 1.0), "Güç havuzda yoksa dokunulmaz: %s" % str(weights))
 
 
 class FakeEvoPlayer extends Node:

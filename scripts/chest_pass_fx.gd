@@ -146,6 +146,7 @@ func _ring(center: Vector2) -> void:
 	sb.bg_color = Color(GOLD.r, GOLD.g, GOLD.b, 0.0)
 	sb.border_color = GOLD
 	sb.set_border_width_all(4)
+	preload("res://scripts/thin_frames.gd").flat(sb)
 	sb.set_corner_radius_all(64)
 	sb.anti_aliasing = false
 	ring.add_theme_stylebox_override("panel", sb)

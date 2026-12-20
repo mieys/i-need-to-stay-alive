@@ -13,6 +13,7 @@ const TreeCrystalGlowScript := preload("res://scripts/mission_tree_crystal_glow.
 const EXTRA_SHADERS: Array[String] = [
 	"res://shaders/low_hp_wounds.gdshader",
 	"res://shaders/low_hp_screen_mul.gdshader",
+	"res://shaders/low_hp_grade.gdshader",
 	"res://shaders/low_hp_screen.gdshader",
 	"res://shaders/totem_shield_link.gdshader",
 	"res://shaders/shaman_aura_perde.gdshader",
@@ -49,6 +50,8 @@ const EXTRA_SHADERS: Array[String] = [
 	"res://shaders/pembe_isin.gdshader",
 	"res://shaders/pembe_disk.gdshader",
 	"res://shaders/pembe_disk_iz.gdshader",
+	"res://shaders/guclenme_isik.gdshader",
+	"res://shaders/guclenme_siluet.gdshader",
 ]
 const COVERED_BUDGET_US := 30000
 const COVERED_SHADERS_PER_FRAME := 3
@@ -63,6 +66,7 @@ static var _shader_sources: Array = []
 static var _stepper: Callable = Callable()
 static var _layer: CanvasLayer = null
 static var _crystal_done: bool = false
+static var force_covered: bool = false
 
 
 static func run(host: Node) -> void:
@@ -129,6 +133,10 @@ static func _start_background_warmup(tree: SceneTree) -> void:
 	tree.process_frame.connect(_stepper)
 
 
+static func start(tree: SceneTree) -> void:
+	_start_background_warmup(tree)
+
+
 static func adopt(resources: Array) -> void:
 	_held.append_array(resources)
 
@@ -139,7 +147,7 @@ static func is_finished() -> bool:
 
 static func _step(tree: SceneTree) -> void:
 	var t0: int = Time.get_ticks_usec()
-	var covered: bool = tree.get_node_count_in_group(&"loading_overlay") > 0
+	var covered: bool = force_covered or tree.get_node_count_in_group(&"loading_overlay") > 0
 	var budget: int = COVERED_BUDGET_US if covered else LOAD_BUDGET_US
 	var warmed: int = 0
 	while _next_shader < _shader_sources.size():

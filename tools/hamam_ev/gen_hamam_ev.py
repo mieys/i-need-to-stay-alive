@@ -277,12 +277,7 @@ def build_d():
         for x in range(W):
             if inside(x, y):
                 m.set("zemin", x, y, hw("floor_%d_%d" % (x % 3, y % 2)))
-    # dış çerçeve (paketin koyu duvar kalınlığı)
-    for y in range(TOP, H):
-        m.set("Dış çerçeve", 0, y, hw("b_l" if y > TOP else "void"))
-        m.set("Dış çerçeve", W - 1, y, hw("b_r" if y > TOP else "void"))
-    for x in range(1, W - 1):
-        m.set("Dış çerçeve", x, TOP, hw("b_top"))
+    # dış çerçeve YOK (kullanıcı 2026-12-09: üst / sol / sağdaki koyu şerit fazlalık, kenar alttaki gibi turuncu çizgi -> siyah olmalı)
     # arka duvar yüzü + pencereler
     wx = {x for x, _ in D_WINDOWS}
     for k, y in enumerate(FACE):

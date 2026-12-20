@@ -73,28 +73,25 @@ func test_off_by_default_and_does_not_absorb() -> void:
 	_cleanup()
 
 
-func test_mana_cannot_open() -> void:
-	## Madde 878: Standart "Mana" da açılır (başlangıçta koruma açık); HİÇ kalkan yoksa açılmaz, uyarı çıkar.
+func test_mana_always_on_without_bought_type() -> void:
 	var p: Node = _make_player()
 	var prev_std: int = GameManager.shield_standart_level
 	GameManager.shield_enchant = ""
 	GameManager.shield_standart_level = 0
-	assert(not ShieldEnchantDefs.can_toggle())
-	p.toggle_mana_shield()
-	assert(not p.mana_shield_on, "kalkan yokken açılmaz")
 	p.set_mana_shield(true)
-	assert(not p.mana_shield_on, "set_mana_shield da açmaz")
-	assert(p._mana_none_msg_msec > 0, "basınca uyarı yazısı çıkar")
-	assert(str(ShieldEnchantDefs.TYPES[ShieldEnchantDefs.STANDART]["name"]) == "Mana", "adı yalnız Mana")
+	assert(not p.mana_shield_on, "hiç kalkan yoksa açılmaz")
 	GameManager.shield_standart_level = 1
-	assert(ShieldEnchantDefs.can_toggle(), "Standart Mana açılır")
+	assert(not ShieldEnchantDefs.can_toggle(), "başlangıç Mana'sında TAB yok")
+	p.refresh_shield_stats()
+	assert(p.mana_shield_on, "Mana kendiliğinden açık")
+	p._toggle_opened_msec["mana"] = Time.get_ticks_msec() - 2000
 	p.toggle_mana_shield()
-	assert(p.mana_shield_on, "Standart açılır")
-	p.set_mana_shield(false)
+	assert(p.mana_shield_on, "TAB Mana'yı kapatamaz")
 	GameManager.shield_standart_level = prev_std
 	GameManager.shield_enchant = "shield_savas"
+	assert(ShieldEnchantDefs.can_toggle(), "alınan türde TAB var")
 	p.toggle_mana_shield()
-	assert(p.mana_shield_on, "alınan tür açılır")
+	assert(not p.mana_shield_on, "alınan tür kapatılır")
 	_cleanup()
 
 

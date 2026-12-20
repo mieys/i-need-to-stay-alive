@@ -23,7 +23,7 @@ const ACCEL := 900.0
 const PROBE := 26.0
 const DIRS := 16
 const DROP_STEPS := 8
-const DROP_GOLD := 12
+const DROP_GOLD := 16
 
 const GOLD_SHADER: Shader = preload("res://shaders/gorev_altin_ton.gdshader")
 
@@ -200,7 +200,7 @@ func _drop_gold(amount: int) -> void:
 	var drop = GoldDropScene.instantiate()
 	drop.amount = amount
 	drop.global_position = global_position + Vector2(randf_range(-18.0, 18.0), randf_range(-10.0, 12.0))
-	if NetworkManager.is_multiplayer_active:
+	if NetworkManager.net_active(self):
 		var drop_id: int = NetworkManager._gen_drop_id()
 		drop.set_meta("drop_network_id", drop_id)
 		NetworkManager.broadcast_drop.rpc("gold", drop.global_position, drop.amount, drop_id)

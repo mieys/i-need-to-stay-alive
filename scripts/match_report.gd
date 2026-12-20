@@ -16,7 +16,7 @@ const NUM_MAX := 1.0e12
 const SLOTS := ["q", "e", "r", "p", "f", "diger"]
 const CC_KINDS := ["root", "slow", "fear", "freeze", "stun", "mad"]
 const STAT_DEFS := [
-	["ap", "Saldırı Gücü", "damage"], ["atk", "Saldırı Hızı", "fire_rate"], ["crit", "Kritik", "crit_chance"],
+	["ap", "Güç", "damage"], ["atk", "Silah Hızı", "fire_rate"], ["crit", "Kritik", "crit_chance"],
 	["hp", "Azami Can", "max_health"], ["regen", "Can Yenilenmesi", "health_regen"], ["shield", "Mana Kalkanı", "shield_amount"],
 	["prot", "Kalkan Soğurma", "shield_protection"], ["dodge", "Sıvışma", "dodge"], ["cdr", "Bekleme Azalması", "cooldown_reduction"],
 	["ls", "Can Çalma", "lifesteal"], ["heal_pow", "İyileştirme Gücü", "heal_power"], ["pen", "Kalkan Delme", "shield_pen_percent"],
@@ -105,7 +105,7 @@ static func build_local(player: Node) -> Dictionary:
 			il.append([k, 1])
 	out["items"] = il
 	var pt: Dictionary = DamageStats.pet_totals(str(out["pet"]), dealt, gain, prevented)
-	out["pet_t"] = [float(pt["dmg"]), float(pt["heal"]), float(pt["shield"]), float(pt["prevented"]), int(pt["drops"])]
+	out["pet_t"] = [float(pt["dmg"]), float(pt["heal"]), float(pt["shield"]), float(pt["prevented"])]
 	var fam: Dictionary = {}
 	for key in BalanceLogScript._taken:
 		var f: String = str(key).get_slice(":", 0)
@@ -191,7 +191,7 @@ static func sanitize(raw: Variant) -> Dictionary:
 		il.append([_s(r[0]), clampi(_i(r[1]), 1, 99)])
 	out["items"] = il
 	var pt: Variant = d.get("pet_t")
-	out["pet_t"] = [_n(pt[0]), _n(pt[1]), _n(pt[2]), _n(pt[3]), int(_n(pt[4]))] if pt is Array and (pt as Array).size() >= 5 else [0.0, 0.0, 0.0, 0.0, 0]
+	out["pet_t"] = [_n(pt[0]), _n(pt[1]), _n(pt[2]), _n(pt[3])] if pt is Array and (pt as Array).size() >= 4 else [0.0, 0.0, 0.0, 0.0]
 	var tl: Array = []
 	for r: Array in _rows(d.get("taken_by"), MAX_TAKEN, 2):
 		tl.append([_s(r[0]), _n(r[1])])

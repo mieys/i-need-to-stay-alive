@@ -4,12 +4,13 @@
 1 sayfa pikseli = 1 Büyücü sanat pikseli (0,903 dünya). KARAKTERE BAĞLI sayfalarda (q_*, surge_wave) karenin merkezi =
 karakterin 48x48 karesinin merkezi (BuyucuFx.char_layer AnimatedSprite2D'nin konum/offset/ölçeğini kopyalar); ayak satırı = merkez + 16.
 Kullanım (proje kökünden): python -I tools/gen_buyucu_fx.py [onizleme.png]   -> sonra Godot --headless --path . --import
-  Yalnız hortum (madde 728, C Toz Şeytanı): python -I tools/gen_buyucu_fx.py --hortum
+  Yalnız hortum (madde 728, C Toz Şeytanı): python -I tools/gen_buyucu_fx.py --hortum   (--meteor: yalnız meteor)
 """
 import math
 import os
 import sys
 
+import numpy as np
 from PIL import Image
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -221,12 +222,57 @@ def surge_sheets():
 FIRE = P.FIRE
 
 
+def _fade(cv, a):
+    """Düz saydamlık (5 kademe). Piksel atma / dama deseni YOK (kullanıcı 2026-12-19: "lyra'nın meteorunda da nokta noktalar var")."""
+    cv.rgba[:, :, 3] = (cv.rgba[:, :, 3] * (round(max(0.0, min(1.0, a)) * 5.0) / 5.0)).astype(np.uint8)
+
+
+def _drop_specks(cv, least=5):
+    """Kütleden kopuk 1-4 piksellik kırıntıları siler (oyun ölçeğinde nokta nokta görünüyorlardı)."""
+    f = cv.filled()
+    seen = np.zeros_like(f)
+    for y0, x0 in zip(*np.nonzero(f)):
+        if seen[y0, x0]:
+            continue
+        part, todo = [], [(y0, x0)]
+        seen[y0, x0] = True
+        while todo:
+            y, x = todo.pop()
+            part.append((y, x))
+            for dy in (-1, 0, 1):
+                for dx in (-1, 0, 1):
+                    yy, xx = y + dy, x + dx
+                    if 0 <= yy < f.shape[0] and 0 <= xx < f.shape[1] and f[yy, xx] and not seen[yy, xx]:
+                        seen[yy, xx] = True
+                        todo.append((yy, xx))
+        if len(part) < least:
+            for y, x in part:
+                cv.rgba[y, x] = 0
+
+
+def _solid_ring(cv, cx, cy, radius, squash, pal):
+    """Kesintisiz 2 px halka + dışta ve içte koyu hat."""
+    n = int(radius * 14) + 24
+    m = np.zeros((cv.h, cv.w), dtype=bool)
+    for i in range(n):
+        a = i * TAU / n
+        for d in (0.0, 1.0):
+            y, x = cv.idx(cx - 0.5 + math.cos(a) * (radius - d), cy - 0.5 + math.sin(a) * (radius * squash - d))
+            if 0 <= x < cv.w and 0 <= y < cv.h:
+                m[y, x] = True
+    Y = cv.grid()[1]
+    cv.put(m, pal[3])
+    cv.put(m & (Y < cy), pal[4])
+    cv.put(P.outline_of(m) & ~cv.filled(), pal[1])
+
+
 def meteor_sheets():
     res = []
     fall = []
     for f in range(4):  ## korlu kaya + alev kuyruğu (yön sabit: fx_meteor_strike (-120, -420)'den düşer); kaya karede (24, 38)
         cv = P.Canvas(48, 48)
         B.meteor(cv, 24, 38, f, 1.7)
+        _drop_specks(cv)
         fall.append(cv)
     res.append(strip_png('meteor_fall', fall))
     warn = []
@@ -237,13 +283,14 @@ def meteor_sheets():
         rx = 2.0 + 7.0 * t
         ry = rx * 0.4
         cv.put(((X - 16) / rx) ** 2 + ((Y - 10) / ry) ** 2 <= 1.0, (24, 16, 20), 100)
-        P.ring_band(cv, 16, 10, 13.0 - 6.0 * t, 1.3, [FIRE[0], FIRE[1], FIRE[2], FIRE[2], FIRE[3]], squash=0.5)
+        _solid_ring(cv, 16, 10, 13.0 - 6.0 * t, 0.5, [FIRE[0], FIRE[1], FIRE[2], FIRE[2], FIRE[3]])
         warn.append(cv)
     res.append(strip_png('meteor_warn', warn))
     burst = []
     for k in range(10):  ## isabet: dolu patlama + savrulan kaya parçaları (zemin noktası karede (32, 32))
         cv = P.Canvas(64, 64)
         P.burst(cv, 32, 28, 16.0, k / 10.0, FIRE, P.SMOKE, seed=17, n_puffs=8, squash=0.8)
+        _drop_specks(cv)
         if k >= 1:
             for q in range(6):
                 a = q * TAU / 6 + 1.7
@@ -256,14 +303,15 @@ def meteor_sheets():
     ring2 = []
     for k in range(4):  ## hasar yarıçapında (BUYUCU_METEOR_IMPACT_RADIUS 70 dünya) ince, hızlı şok halkası
         cv = P.Canvas(164, 84)
-        P.shock_ring(cv, 82, 42, 10.0 + (B.IMPACT_R - 10.0) * P.ease_out((k + 1) / 4.0), 1.3, k / 4.0, P.EMBER, 0.5, seed=1.7,
-                     break_from=0.25)
+        _solid_ring(cv, 82, 42, 10.0 + (B.IMPACT_R - 10.0) * P.ease_out((k + 1) / 4.0), 0.5, P.EMBER)
+        _fade(cv, (1.0, 1.0, 0.6, 0.4)[k])
         ring2.append(cv)
     res.append(strip_png('meteor_ring', ring2))
     crater = []
     for i in range(20):  ## soğuyan krater izi (7,5 fps, ~2,7 sn)
         cv = P.Canvas(24, 12)
-        B.crater(cv, 12, 6, 1 + 2 * i, 17)
+        B.crater(cv, 12, 6, min(25, 1 + 2 * i), 17)  ## 26+ = prototipin noktalı sönmesi; yerine düz saydamlık
+        _fade(cv, 1.0 - max(0.0, (1 + 2 * i - 26) / 14.0))
         crater.append(cv)
     res.append(strip_png('meteor_crater', crater))
     return res
@@ -274,6 +322,10 @@ def main():
     made = []
     if '--hortum' in sys.argv:  ## yalnız hortum sayfaları (diğer Büyücü sayfalarına dokunmaz)
         for (n, c, w, h) in hortum_sheets():
+            print('%-14s %2d kare  %dx%d' % (n, c, w, h))
+        return
+    if '--meteor' in sys.argv:  ## yalnız meteor sayfaları
+        for (n, c, w, h) in meteor_sheets():
             print('%-14s %2d kare  %dx%d' % (n, c, w, h))
         return
     for new in (0, 1):  ## q_*_<hedef set>: 0 = Set 1'e (soğuk) geçiş, 1 = Set 2'ye (sıcak) geçiş

@@ -44,7 +44,6 @@ func test_weapon_ground_fx_sit_on_the_map() -> void:
 	var tp: Dictionary = TopuzSlamMath.make_plan(Vector2.RIGHT, Vector2(50.0, 20.0), 1.0, TopuzSlamMath.REF_OWNER_SCALE)
 	_assert_ground(TopuzSlamMath.spawn_fx(TopuzSlamMath.GroundFxScene, self, tp, 1.0), st, "topuz zemini")
 	var rp: Dictionary = TirpanReapMath.make_plan(Vector2.RIGHT, Vector2(50.0, 20.0), 1.0, TirpanReapMath.REF_OWNER_SCALE)
-	_assert_ground(TirpanReapMath.spawn_fx(TirpanReapMath.GroundFxScene, self, rp, 1.0), st, "tırpan zemini")
 	_assert_ground(KalkanBashMath.spawn_point_fx(KalkanBashMath.RingFxScene, self, Vector2(40.0, 0.0), 1.0), st, "kalkan halkası")
 	_assert_ground(KalkanBashMath.spawn_point_fx(KalkanBashMath.WallFxScene, self, Vector2.ZERO, 1.0), st, "kalkan duvarı")
 	## zemin dışı katmanlar sona eklenir (yaratıkların üstü) - yuvaya taşınmaz

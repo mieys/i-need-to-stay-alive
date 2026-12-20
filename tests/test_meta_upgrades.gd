@@ -34,6 +34,7 @@ func _end() -> void:
 		DirAccess.remove_absolute(ProjectSettings.globalize_path(_tmp))
 	MetaProgressScript.set_path_override("")
 	MetaUpgradesScript.set_extra_points(0)
+	MetaUpgradesScript.set_view_char(0)
 	_tmp = ""
 
 
@@ -159,17 +160,17 @@ func test_buy_needs_connection_points_and_respects_pairs() -> void:
 func test_old_tree_that_does_not_fit_is_reset_on_load() -> void:
 	_begin(5) ## 10 GP
 	var data: Dictionary = MetaProgressScript.load_all()
-	data["tree"] = {"t1": 5, "t2a": 5} ## 13 GP > 10
+	data["trees"] = {MetaUpgradesScript.current_char(): {"t1": 5, "t2a": 5}} ## 13 GP > 10
 	MetaProgressScript.commit(data)
 	MetaProgressScript.set_path_override(_tmp)
 	assert(MetaUpgradesScript.owned_ranks() == 0, "bütçeyi aşan ağaç sıfırlanmalı")
 	data = MetaProgressScript.load_all()
-	data["tree"] = {"t1": 1, "t2a": 1, "t3": 1} ## 6 GP sığar ama t3 kapısı (10) tutmaz
+	data["trees"] = {MetaUpgradesScript.current_char(): {"t1": 1, "t2a": 1, "t3": 1}} ## 6 GP sığar ama t3 kapısı (10) tutmaz
 	MetaProgressScript.commit(data)
 	MetaProgressScript.set_path_override(_tmp)
 	assert(MetaUpgradesScript.owned_ranks() == 0, "kapıyı çiğneyen ağaç sıfırlanmalı")
 	data = MetaProgressScript.load_all()
-	data["tree"] = {"t1": 3, "t2b": 2}
+	data["trees"] = {MetaUpgradesScript.current_char(): {"t1": 3, "t2b": 2}}
 	MetaProgressScript.commit(data)
 	MetaProgressScript.set_path_override(_tmp)
 	assert(MetaUpgradesScript.rank("t1") == 3 and MetaUpgradesScript.rank("t2b") == 2, "kurala uyan ağaç kalır")
@@ -360,7 +361,7 @@ func test_player_gets_every_stat_bonus() -> void:
 	_buy_all(ALL_STATS_PATH)
 	var p: Node = _spawn_player()
 	assert(is_equal_approx(p.pickup_range_percent, float(b["pickup"]) + MetaUpgradesScript.max_bonus("pickup")), "toplama: %s" % p.pickup_range_percent)
-	assert(is_equal_approx(p.damage_bonus, float(b["ap"]) + MetaUpgradesScript.max_bonus("attack")), "saldırı gücü: %s" % p.damage_bonus)
+	assert(is_equal_approx(p.damage_bonus, float(b["ap"]) + MetaUpgradesScript.max_bonus("attack")), "güç: %s" % p.damage_bonus)
 	assert(absf(p.fire_rate_mult - float(b["fr"]) * (1.0 - MetaUpgradesScript.max_bonus("atk_speed")) * (1.0 + MetaUpgradesScript.fx_value("agir_el", "atk_speed"))) < 0.0001, "saldırı hızı (+ Ağır El): %s" % p.fire_rate_mult)
 	assert(is_equal_approx(p.heal_regen_card_bonus, float(b["regen"]) + MetaUpgradesScript.max_bonus("regen")), "can yenilenmesi: %s" % p.heal_regen_card_bonus)
 	assert(is_equal_approx(p.max_health, float(b["hp"]) + MetaUpgradesScript.max_bonus("health")) and is_equal_approx(p.health, p.max_health), "can ve dolu: %s/%s" % [p.health, p.max_health])
@@ -396,7 +397,7 @@ func test_player_tree_effects() -> void:
 	assert(is_equal_approx(p.max_health, maxf(1.0, round((hp0 + 0.0) * (1.0 - MetaUpgradesScript.fx_value("cam_top", "hp"))))), "Cam Top koşu başı can: %s (taban %s)" % [p.max_health, hp0])
 	var r: Array = p.meta_tree_hit(10.0, false)
 	assert(absf(float(r[0]) - 10.0 * (1.0 + MetaUpgradesScript.fx_value("agir_el", "dmg")) * (1.0 + MetaUpgradesScript.fx_value("cam_top", "dmg"))) < 0.001 and not bool(r[1]), "Ağır El x Cam Top: %s" % str(r))
-	## Kan Birikimi (madde 980): her 40 öldürmede +1 saldırı gücü, en fazla +15
+	## Kan Birikimi (madde 980): her 40 öldürmede +1 güç, en fazla +15
 	var kills: int = int(MetaUpgradesScript.fx_value("kan_birikimi", "kills"))
 	var ap_max: float = MetaUpgradesScript.fx_value("kan_birikimi", "max")
 	var ap0: float = p.damage_bonus
@@ -551,3 +552,102 @@ func test_tree_node_tip_opens_instantly() -> void:
 	assert(view.tip_panel() == null, "fare çıkınca kapanmalı")
 	screen.queue_free()
 	_end()
+
+
+## Karakter başına ağaç (madde 1108): her karakter kendi ağacında aynı ustalık puanını ayrı harcar; oyunda koşunun karakterinin ağacı işler.
+func test_each_character_has_its_own_tree() -> void:
+	_begin(20)
+	MetaUpgradesScript.set_view_char(1)
+	_buy_all(["c1"])
+	var full: int = MetaUpgradesScript.points_total()
+	assert(MetaUpgradesScript.rank("c1") == 6 and MetaUpgradesScript.points_free() < full)
+	MetaUpgradesScript.set_view_char(3)
+	assert(MetaUpgradesScript.rank("c1") == 0 and MetaUpgradesScript.points_free() == full, "öteki karakterin ağacı boş, puanı tam olmalı")
+	assert(MetaUpgradesScript.bonus("health") == 0.0)
+	_buy_all(["s1"])
+	MetaProgressScript.set_path_override(_tmp)
+	MetaUpgradesScript.set_view_char(1)
+	var hp1: float = MetaUpgradesScript.bonus("health")
+	assert(MetaUpgradesScript.rank("c1") == 6 and MetaUpgradesScript.rank("s1") == 0 and hp1 > 0.0, "diskten karakter 1'in ağacı")
+	MetaUpgradesScript.set_view_char(3)
+	assert(MetaUpgradesScript.rank("s1") == 5 and MetaUpgradesScript.rank("c1") == 0, "diskten karakter 3'ün ağacı")
+	assert(MetaUpgradesScript.reset_all() > 0 and MetaUpgradesScript.owned_ranks() == 0)
+	MetaUpgradesScript.set_view_char(1)
+	assert(MetaUpgradesScript.rank("c1") == 6, "sıfırlama yalnız o karakterin ağacını boşaltır")
+	MetaUpgradesScript.set_view_char(0)
+	var gm: Node = get_node_or_null("/root/GameManager")
+	var prev_char: int = int(gm.get("selected_char_id"))
+	gm.call("set_run_character", 3)
+	var hp3: float = MetaUpgradesScript.bonus("health")
+	gm.call("set_run_character", 1)
+	var hp_run1: float = MetaUpgradesScript.bonus("health")
+	gm.call("set_run_character", prev_char)
+	_end()
+	assert(hp3 == 0.0 and hp_run1 == hp1, "koşuda oynanan karakterin ağacı işlemeli (%s / %s)" % [hp3, hp_run1])
+
+
+## Eski kayıt (tek [tree] bölümü) yüklenince alımlar bütün karakterlere kopyalanır, [tree] bölümü kalkar.
+func test_legacy_tree_copied_to_every_character() -> void:
+	_begin(20)
+	var data: Dictionary = MetaProgressScript.load_all()
+	var xp: int = int(data["mastery_xp"])
+	var cfg := ConfigFile.new()
+	cfg.set_value("meta", "shards", 0)
+	cfg.set_value("meta", "total_earned", 100000)
+	cfg.set_value("meta", "mastery_xp", xp)
+	cfg.set_value("tree", "t1", 3)
+	cfg.set_value("tree", "t2b", 2)
+	MetaProgressScript.SecureCfgScript.save_cfg(cfg, _tmp, "meta", false)
+	MetaProgressScript.set_path_override(_tmp)
+	var bad: Array = []
+	for cid in Characters.DEFS.keys():
+		MetaUpgradesScript.set_view_char(int(cid))
+		if MetaUpgradesScript.rank("t1") != 3 or MetaUpgradesScript.rank("t2b") != 2:
+			bad.append(cid)
+	var after: ConfigFile = MetaProgressScript.SecureCfgScript.load_cfg(_tmp, "meta", false)["cfg"]
+	var legacy_left: bool = after.has_section("tree")
+	_end()
+	assert(bad.is_empty(), "eski ağaç kopyalanmadı: %s" % str(bad))
+	assert(not legacy_left, "eski [tree] bölümü kaydedilince silinmeli")
+
+
+## Kök düğüm karakter seçici: sahip olunan karakterler listelenir, seçince ağaç o karaktere geçer; kök çizgileri dalın altından başlar, köke ayrı noktalardan girer.
+func test_root_is_character_picker_and_links_fan_out() -> void:
+	_begin(20)
+	MetaProgressScript.set_unlock_all(true)
+	MetaUpgradesScript.set_view_char(1)
+	_buy_all(["c1"])
+	var view: Control = (load("res://scripts/ruh_tree_view.gd") as GDScript).new()
+	view.size = Vector2(1400, 800)
+	add_child(view)
+	view.call("_layout")
+	var root_b: Button = view.call("button", "root")
+	root_b.pressed.emit()
+	var picker: Control = view.call("picker")
+	var cells: int = picker.find_children("*", "Button", true, false).size() if picker != null else 0
+	var owned: int = (MetaUpgradesScript.owned_chars() as Array).size()
+	var got: Array = []
+	view.connect("char_changed", func(c: int) -> void: got.append(c))
+	view.call("pick_char", 3)
+	var now_char: int = MetaUpgradesScript.current_char()
+	var c1_rank: int = MetaUpgradesScript.rank("c1")
+	var c1_btn_ok: bool = view.call("button", "c1") != null
+	var ends: Array = []
+	var starts_ok: bool = true
+	var rc: Vector2 = view.call("_pos", 8.0, float(MetaUpgradesScript.node("root")["y"]))
+	for p: String in ["t", "c", "k", "s"]:
+		var n: Dictionary = MetaUpgradesScript.node(p + "1")
+		var nc: Vector2 = view.call("_pos", float(n["x"]), float(n["y"]))
+		var pts: PackedVector2Array = view.call("root_link_points", rc, nc, 30.0, 16.0, 1.0)
+		starts_ok = starts_ok and pts[0].y >= nc.y + 46.0
+		ends.append(pts[pts.size() - 1])
+	view.queue_free()
+	MetaProgressScript.set_unlock_all(false)
+	_end()
+	assert(picker != null and cells == owned and owned > 1, "kök seçiciyi açmalı (%d / %d)" % [cells, owned])
+	assert(got == [3] and now_char == 3 and c1_rank == 0 and c1_btn_ok, "seçim ağacı 3. karaktere geçirmeli")
+	assert(starts_ok, "kök çizgisi dal düğümünün işaretlerinin altından başlamalı")
+	for i in ends.size():
+		for j in range(i + 1, ends.size()):
+			assert((ends[i] as Vector2).distance_to(ends[j]) >= 12.0, "kök çizgileri köke ayrı noktalardan girmeli: %s" % str(ends))
+	assert(rc.y - view.call("_pos", 8.0, 1.0).y >= 85.0 * 1.5, "kök ilk sıranın belirgin altında olmalı")

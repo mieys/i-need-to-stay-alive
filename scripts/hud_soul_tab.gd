@@ -3,10 +3,16 @@ extends Control
 const DK := preload("res://scripts/menu_dark_kit.gd")
 const HT := preload("res://scripts/hud_theme.gd")
 const Loc := preload("res://scripts/localization.gd")
+const HudTrayKit := preload("res://scripts/hud_tray_kit.gd")
+const PixeloidBold: Font = preload("res://assets/fonts/PixeloidSans-Bold.ttf")
 
 const FS := 32
-const TAB_W := 96.0
-const TAB_H := 48.0
+const NUM_FS := 18
+const LEFT := 20.0
+const WELL_W := 75.0
+const WELL_H := 45.0
+const ICON := 27.0
+const TAB_H := WELL_H
 const TOP_FRAC := 0.40
 const ROLL_SEC := 0.7
 const TICK_STREAM := preload("res://assets/audio/events/crystal_collect.wav")
@@ -35,6 +41,9 @@ var _plus_queued: bool = false
 var _voices: Array[AudioStreamPlayer] = []
 var _voice_i: int = 0
 var _tick_tw: Tween
+var _dock: Rect2 = Rect2()
+var _docked: bool = false
+var _drawer: Control
 
 
 func _ready() -> void:
@@ -53,15 +62,15 @@ func _ready() -> void:
 
 
 func _build() -> void:
+	_drawer = Control.new()
+	_drawer.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(_drawer)
 	_tab = PanelContainer.new()
-	var tsb := DK.sb(Color(HT.WIN_PANEL, 0.92), HT.WIN_LINE, 3, 6, 9.0)
-	tsb.corner_radius_top_left = 0
-	tsb.corner_radius_bottom_left = 0
-	_tab.add_theme_stylebox_override("panel", tsb)
-	_tab.custom_minimum_size = Vector2(TAB_W, TAB_H)
+	_tab.add_theme_stylebox_override("panel", HudTrayKit.well(6.0, 0.0))
+	_tab.custom_minimum_size = Vector2(WELL_W, WELL_H)
 	_tab.mouse_filter = Control.MOUSE_FILTER_PASS
 	_tab.tooltip_text = Loc.t("Ruh Kıymığı")
-	add_child(_tab)
+	_drawer.add_child(_tab)
 	_glow = Panel.new()
 	_glow.show_behind_parent = true
 	_glow.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -75,16 +84,33 @@ func _build() -> void:
 	_tab.add_child(_glow)
 	var th := DK.h(6)
 	_tab.add_child(th)
-	th.add_child(DK.ShardIcon.new(23.0))
-	_tab_count = DK.lbl("0", FS, HT.SOUL)
+	var icon: Control = DK.ShardIcon.new(ICON)
+	icon.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	th.add_child(icon)
+	_tab_count = DK.lbl("0", NUM_FS, HT.SOUL)
+	_tab_count.add_theme_font_override("font", PixeloidBold)
+	_tab_count.add_theme_color_override("font_outline_color", HT.OUTLINE)
+	_tab_count.add_theme_constant_override("outline_size", 0)
+	_tab_count.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	_tab_count.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	th.add_child(_tab_count)
+
+
+func dock_to(well_rect: Rect2) -> void:
+	_dock = well_rect
+	_docked = true
+	_place()
 
 
 func _place() -> void:
 	if not is_inside_tree():
 		return
-	_tab.position = Vector2(-3.0, roundf(get_viewport_rect().size.y * TOP_FRAC))
+	if not _docked:
+		_tab.position = Vector2(LEFT, roundf(get_viewport_rect().size.y * TOP_FRAC))
+		return
+	_tab.custom_minimum_size = _dock.size
+	_tab.position = _dock.position
+	_tab.size = _dock.size
 
 
 func _apply_disabled() -> void:
@@ -165,11 +191,12 @@ func _float_plus(amount: int) -> void:
 	l.add_theme_color_override("font_outline_color", HT.DEEP)
 	l.add_theme_constant_override("outline_size", 6)
 	add_child(l)
-	l.size = Vector2(TAB_W * POP_SCALE, 36)
-	var start := _tab.position + Vector2(0.0, -_tab.size.y * 0.5 * (POP_SCALE - 1.0) - 34.0)
+	l.size = Vector2(WELL_W, 36)
+	l.z_index = 1
+	var start := Vector2(_drawer.position.x + _tab.position.x, _tab.position.y + _tab.size.y * POP_SCALE + 42.0)
 	l.position = start
 	var tw := l.create_tween().set_parallel(true)
-	tw.tween_property(l, "position:y", start.y - 54.0, 1.3).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+	tw.tween_property(l, "position:y", start.y - 42.0, 1.3).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
 	tw.tween_property(l, "modulate:a", 0.0, 0.5).set_delay(0.8)
 	tw.chain().tween_callback(l.queue_free)
 
@@ -177,7 +204,8 @@ func _float_plus(amount: int) -> void:
 func _pop() -> void:
 	if _pop_tw and _pop_tw.is_valid():
 		_pop_tw.kill()
-	_tab.pivot_offset = Vector2(0.0, _tab.size.y * 0.5)
+	_tab.pivot_offset = Vector2(_tab.size.x * 0.5, 0.0)
+	_tab.z_index = 1
 	_pop_tw = _tab.create_tween()
 	_pop_tw.tween_property(_tab, "scale", Vector2.ONE * POP_SCALE, POP_IN).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 	_pop_tw.parallel().tween_property(_glow, "modulate:a", 1.0, POP_IN)
@@ -187,6 +215,7 @@ func _pop() -> void:
 		_pop_tw.tween_property(_glow, "modulate:a", 1.0, beat).set_trans(Tween.TRANS_SINE)
 	_pop_tw.tween_property(_tab, "scale", Vector2.ONE, POP_OUT).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN_OUT)
 	_pop_tw.parallel().tween_property(_glow, "modulate:a", 0.0, POP_OUT + 0.25)
+	_pop_tw.tween_callback(func() -> void: _tab.z_index = 0)
 
 
 func _flash() -> void:

@@ -38,6 +38,10 @@ func _palette_colors(name: String) -> Array:
 			return [Color(0.55, 0.45, 0.32), Color(0.7, 0.6, 0.44), Color(0.4, 0.32, 0.22)]
 		"ore_copper":
 			return [Color(1.0, 0.86, 0.55), Color(0.92, 0.52, 0.22), Color(0.68, 0.3, 0.14), Color(1.0, 0.95, 0.75)]
+		"leaf":
+			return [Color(0.42, 0.66, 0.28), Color(0.3, 0.52, 0.22), Color(0.56, 0.76, 0.34), Color(0.2, 0.38, 0.17)]
+		"wood":
+			return [Color(0.62, 0.43, 0.26), Color(0.47, 0.31, 0.19), Color(0.76, 0.58, 0.38)]
 		"ore_gray":
 			return [Color(0.9, 0.96, 1.0), Color(0.6, 0.74, 0.92), Color(0.4, 0.5, 0.76), Color(0.28, 0.32, 0.5)]
 		_:

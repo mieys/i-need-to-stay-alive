@@ -1,6 +1,7 @@
 extends AudioStreamPlayer
 
 const MUSIC_PATH := "res://assets/audio/boss_music_haunted_woods.wav"
+const LowHpMusicScript := preload("res://scripts/low_hp_music.gd")
 const PLAY_DB := -9.94
 const KARDES_TRACK := "res://assets/audio/boss_music_in_a_heartbeat.mp3"
 const BOSS_TRACKS := {
@@ -39,7 +40,10 @@ func _process(delta: float) -> void:
 	if _boss_alive:
 		if not playing and stream:
 			play(0.0)
-		volume_db = move_toward(volume_db, PLAY_DB, (PLAY_DB - SILENT_DB) / FADE_IN_SEC * delta)
+		var ducked: bool = LowHpMusicScript.is_active_in(get_tree())
+		var target: float = SILENT_DB if ducked else PLAY_DB
+		var fade_sec: float = FADE_OUT_SEC if ducked else FADE_IN_SEC
+		volume_db = move_toward(volume_db, target, (PLAY_DB - SILENT_DB) / fade_sec * delta)
 	elif playing:
 		volume_db = move_toward(volume_db, SILENT_DB, (PLAY_DB - SILENT_DB) / FADE_OUT_SEC * delta)
 		if volume_db <= SILENT_DB:

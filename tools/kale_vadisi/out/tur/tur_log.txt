@@ -1,0 +1,37 @@
+Godot Engine v4.7.2.stable.official.ed1daf0bf - https://godotengine.org
+Vulkan 1.4.351 - Forward+ - Using Device #0: NVIDIA - NVIDIA GeForce RTX 5060
+
+WARNING: Camera2D overridden to physics process mode due to use of physics interpolation.
+   at: _update_process_callback (scene/2d/camera_2d.cpp:88)
+   GDScript backtrace (most recent call first):
+       [0] opt_in (res://scripts/physics_interp.gd:9)
+       [1] _ready (res://scripts/player.gd:604)
+KL VARDI ev_onu hedef=(1064.0, 1288.0) konum=(1064.0, 1277.65)
+KL VARDI bati hedef=(872.0, 1224.0) konum=(882.77, 1227.459)
+KL VARDI stand_2 hedef=(872.0, 1128.0) konum=(876.9788, 1137.038)
+KL VARDI stand_1 hedef=(888.0, 728.0) konum=(884.7004, 738.9294)
+[Yaratık sistemi] C++ EnemyWorld
+KL VARDI ust_yol hedef=(1288.0, 616.0) konum=(1277.385, 619.2434)
+KL VARDI ust_yol2 hedef=(1672.0, 744.0) konum=(1661.525, 740.8599)
+KL VARDI ust_orta hedef=(2136.0, 968.0) konum=(2125.692, 964.7886)
+KL VARDI in_bati hedef=(1912.0, 696.0) konum=(1915.276, 706.3418)
+KL VARDI in hedef=(2024.0, 616.0) konum=(2013.065, 619.4729)
+KL VARDI in_dogu hedef=(2376.0, 696.0) konum=(2364.879, 692.8289)
+KL VARDI ust_yol3 hedef=(2600.0, 744.0) konum=(2590.031, 747.951)
+KL VARDI ust_kapi hedef=(3080.0, 616.0) konum=(3069.607, 620.5433)
+KL VARDI kule_ust hedef=(3256.0, 712.0) konum=(3246.565, 707.4122)
+KL VARDI avlu_ust hedef=(3400.0, 840.0) konum=(3390.762, 835.4033)
+KL VARDI avlu hedef=(3416.0, 1064.0) konum=(3411.997, 1053.197)
+KL VARDI kale_onu hedef=(3176.0, 1128.0) konum=(3184.962, 1124.622)
+KL VARDI avlu_alt hedef=(3256.0, 1352.0) konum=(3252.527, 1342.336)
+KL TAKILDI kule_alt hedef=(3256.0, 1608.0) konum=(3263.064, 1416.045)
+KL VARDI alt_kapi hedef=(3080.0, 1688.0) konum=(3089.658, 1684.374)
+KL VARDI alt_yol hedef=(2568.0, 1704.0) konum=(2577.358, 1699.817)
+KL VARDI alt_orta hedef=(2136.0, 1672.0) konum=(2144.696, 1676.652)
+KL VARDI orta hedef=(2136.0, 1352.0) konum=(2140.835, 1361.573)
+KL VARDI orta2 hedef=(2136.0, 1304.0) konum=(2140.835, 1312.434)
+KL VARDI alt_orta2 hedef=(2136.0, 1608.0) konum=(2140.835, 1599.082)
+KL VARDI alt_yol2 hedef=(1384.0, 1736.0) konum=(1393.39, 1732.281)
+KL VARDI alt_ev hedef=(1064.0, 1656.0) konum=(1073.537, 1660.855)
+KL VARDI ev_don hedef=(1016.0, 1384.0) konum=(1019.485, 1393.865)
+KL YARATIK toplam=6 surdan_cikan=6 yerinde=0 spawner=true

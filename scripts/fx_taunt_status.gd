@@ -4,7 +4,7 @@ class_name TauntStatusFx
 
 const TEXEL := 1.212
 const HEAD_RATIO := 0.45
-const SIZE_MUL := 0.55
+const SIZE_MUL := 0.33
 
 var _timer: float = 0.0
 var _parent_body: Node2D = null

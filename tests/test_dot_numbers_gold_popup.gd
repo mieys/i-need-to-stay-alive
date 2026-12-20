@@ -106,7 +106,7 @@ func test_passive_gold_one_per_interval_only_with_a_player() -> void:
 	GameManager.passive_gold_enabled = true ## test çalıştırıcısı kapatır (run_tests.gd)
 	GameManager._passive_gold_left = GameManager.PASSIVE_GOLD_INTERVAL
 	var iv: float = GameManager.PASSIVE_GOLD_INTERVAL
-	assert(is_equal_approx(iv, 5.0), "2026-11-15: 5 sn'de 1 altın (eskiden 2 sn)")
+	assert(is_equal_approx(iv, 3.85), "2026-12-13: 3,85 sn'de 1 altın (+%30 kazanım)")
 	GameManager._process_passive_gold(iv + 0.1)
 	assert(GameManager.gold == old_gold, "oyuncu sahnede yokken (menü) altın verilmez")
 	var p := Node2D.new()

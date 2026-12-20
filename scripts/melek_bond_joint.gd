@@ -12,6 +12,7 @@ const RING_RN := 2.0
 const RING_N := 64
 const RING_SPIN := 5.0
 const WRAP_SPIN := 2.2
+const WRAP_INNER := 8
 
 var bond: Node2D = null
 var _cells: Dictionary = {}
@@ -91,6 +92,19 @@ func _wrap(c: Vector2, a0: float, r: float, tx: float, t: float, f: float, rippl
 	for t0: float in ripples:
 		var k: float = clampf((t - t0) / RIPPLE_TIME, 0.0, 1.0)
 		heads.append((1.0 - pow(1.0 - k, 2.0)) * PI)
+	var rc: float = rr / tx
+	var band: float = clampf(rc * 0.65, 2.0, float(WRAP_INNER))
+	var kr: int = ceili(rc)
+	for ky in range(-kr, kr + 1):
+		for kx in range(-kr, kr + 1):
+			var dv := Vector2(kx, ky)
+			var u: float = (rc - dv.length()) / band
+			if u < 0.0 or u >= 1.0:
+				continue
+			if absf(wrapf(dv.angle() - a0, -PI, PI)) > reach:
+				continue
+			var col_in: Color = BondMath.MANA[3].lerp(BondMath.MANA[2], u)
+			_stamp(c, tx, c + dv * tx, _a(col_in, 0.7 * f * pow(1.0 - smoothstep(0.0, 1.0, u), 1.4)))
 	for side: float in [-1.0, 1.0]:
 		for i in range(n + 1):
 			var s: float = float(i) / float(n) * reach

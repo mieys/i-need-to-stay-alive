@@ -164,6 +164,8 @@ func _icon_texture() -> Texture2D:
 static func tier_for(ench: Dictionary) -> int:
 	if ench.is_empty() or str(ench.get("id", "")).is_empty():
 		return 0
+	if ench.has("groups"):
+		return [1, 3, 4, 5][clampi((ench["groups"] as Array).size(), 0, 3)]
 	if bool(ench.get("final", false)):
 		return 5
 	return mini(4, 1 + (ench.get("ups", []) as Array).size())

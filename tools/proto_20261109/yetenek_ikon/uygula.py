@@ -20,7 +20,7 @@ ART, SCALE = 48, 3
 # no -> (seçilen ikon, renk ayarı). None = şu anki ikon kalsın. renk: RENK[no] ya da "son" (SON_RENK[anahtar]).
 SON = {
     1: ("BAR-A1", None), 2: ("SWO-C3", None), 3: ("SWO-C4", None), 4: ("PAL-C6", None),
-    5: ("DRU-C1", None), 6: ("SUM-E3", None), 7: None, 8: ("DRU-A8", None),
+    5: ("DRU-C1", None), 6: ("SUM-E3", None), 7: ("DRU-F4", None), 8: ("DRU-A8", None),
     # 5./6. tur: 12 e (LIG-A5) yalnız kırmızı zemin tonu, 18 r (MON-C6) boyasız, 24/34 yalnız ton (renk_ayar.TON5)
     9: ("LIG-D7", None), 10: ("LIG-A1", "renk"), 11: ("PAL-C3", None), 12: ("LIG-A5", ("ton", 1)),
     13: ("AER-F6", None), 14: ("PAL-F4", None), 15: ("WAR-C4", None), 16: ("CRY-C5", None),

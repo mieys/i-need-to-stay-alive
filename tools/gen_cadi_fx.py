@@ -91,9 +91,15 @@ def ppx(cv, x, y, col):
 
 
 def bayer(cv):
-    b = np.array([[0, 8, 2, 10], [12, 4, 14, 6], [3, 11, 1, 9], [15, 7, 13, 5]]) / 16.0
-    yy, xx = np.mgrid[0:cv.h, 0:cv.w]
-    return b[yy % 4, xx % 4]
+    """Düz eşik: nokta / dama deseni YOK (kullanıcı 2026-12-19). Seyrelme artık flat() ile düz saydamlık."""
+    return np.full((cv.h, cv.w), 0.5)
+
+
+def flat(cv, mask, col, a):
+    """Boş piksellere kademeli düz saydam dolgu (a skaler ya da dizi, 0..1)."""
+    al = np.broadcast_to(np.round(np.clip(a, 0.0, 1.0) * 10.0) / 10.0 * 255.0, (cv.h, cv.w))
+    m = mask & ~cv.filled() & (al > 0.0)
+    cv.put(m, col, al[m].astype(np.uint8))
 
 
 def ipix(cv):
@@ -132,7 +138,7 @@ def lnoise(cv, scale, seed, t, ysq=1.0):
 
 
 def soft_cloud(cv, circles, pal, t, seed, squash=0.8, erosion=0.0, edge=0.2):
-    """Gaz / sis kütlesi: KONTURSUZ, kenarı Bayer dither ile dağılır, ton tek tek kürelere göre değil bulutun
+    """Gaz / sis kütlesi: KONTURSUZ, kenarı tek kademe yarı saydam, ton tek tek kürelere göre değil bulutun
     yüksekliğine + akan gürültüye göre (üst açık, alt koyu, bantlar zamanla kayar). erosion (0..1): içinde delikler açılır."""
     X, Y = cv.grid()
     field = np.zeros((cv.h, cv.w))
@@ -144,10 +150,10 @@ def soft_cloud(cv, circles, pal, t, seed, squash=0.8, erosion=0.0, edge=0.2):
     mask = field > 0.0
     if not mask.any():
         return mask
-    by = bayer(cv)
     n1 = lnoise(cv, 22.0, seed, t)
     n2 = lnoise(cv, 9.0, seed + 1, t)
-    mask &= (field > edge) | (by < field / edge)
+    mask &= field > edge * 0.4
+    rim = field <= edge
     if erosion > 0.0:
         mask &= (n1 * 0.6 + n2 * 0.4 + field * 0.25) > erosion * 0.92
     if not mask.any():
@@ -158,7 +164,8 @@ def soft_cloud(cv, circles, pal, t, seed, squash=0.8, erosion=0.0, edge=0.2):
     v = h * 0.8 + (n1 - 0.5) * 0.85 + (n2 - 0.5) * 0.2 - (field - 0.3) * 0.3
     tone = np.where(v < 0.16, 4, np.where(v < 0.42, 3, np.where(v < 0.72, 2, 1)))
     for k in range(1, 5):
-        cv.put(mask & (tone == k), pal[k])
+        cv.put(mask & ~rim & (tone == k), pal[k])
+        flat(cv, mask & rim & (tone == k), pal[k], 0.5)
     return mask
 
 
@@ -834,11 +841,10 @@ def zone_ice(state, i):
     g, t, e = zparams(state, i)
     cv = Canvas(ZW, ZH)
     X, Y = cv.grid()
-    by = bayer(cv)
     d = np.sqrt(((X - ZCX) / (RX * g)) ** 2 + ((Y - ZCY) / (RY * g)) ** 2)
     th = np.arctan2((Y - ZCY) / RY, (X - ZCX) / RX)
-    cv.put((d < 1.04) & (by < np.clip(1.1 - d, 0, 1) * 0.6 * (1.0 - e) ** 1.5), FROST[4])
     soft_cloud(cv, _mist_circles(g, t, e, ring_r=13.0), ICEM, t, 97, squash=0.6, erosion=e, edge=0.3)
+    flat(cv, d < 1.04, FROST[4], np.clip(1.1 - d, 0, 1) * 0.6 * (1.0 - e) ** 1.5)
     if g > 0.75 and e < 0.5:
         for k in range(3):
             a0 = TAU * (k + t) / 3.0
@@ -863,13 +869,12 @@ def _zone_light(state, i, pal, glyph, mote):
     g, t, e = zparams(state, i)
     cv = Canvas(ZW, ZH)
     X, Y = cv.grid()
-    Xi, Yi = ipix(cv)
-    by = bayer(cv)
     rx, ry = RX * g, RY * g
     d = np.sqrt(((X - ZCX) / rx) ** 2 + ((Y - ZCY) / ry) ** 2)
     fade = (1.0 - e) ** 1.3
-    cv.put((d < 0.96) & (by < 0.13 * fade), pal[2])
-    cv.put((d < 0.96) & (np.abs(d - t) < 0.05) & ((Xi + Yi) % 2 == 0) & (e < 0.01), pal[3])
+    if e < 0.01:
+        flat(cv, (d < 0.96) & (np.abs(d - t) < 0.05), pal[3], 0.4)
+    flat(cv, d < 0.96, pal[2], 0.2 * fade)
 
     def rays(front):
         for xi in range(int(ZCX - rx) + 1, int(ZCX + rx)):
@@ -883,18 +888,16 @@ def _zone_light(state, i, pal, glyph, mote):
             hgt = max(0.0, hgt) * fade * min(1.0, g * 1.2) * (1.0 if front else 0.8)
             for q in range(int(hgt)):
                 a = q / max(1.0, hgt)
-                if a > 0.7 and q % 2:
-                    continue
                 if front:
                     col = pal[4] if a < 0.3 else (pal[3] if a < 0.65 else pal[2])
                 else:
                     col = pal[3] if a < 0.3 else pal[2]
                 iy, ix = cv.idx(xi, yr - q)
                 if 0 <= ix < cv.w and 0 <= iy < cv.h:
-                    cv.rgba[iy, ix] = (*col, 255)
+                    cv.rgba[iy, ix] = (*col, 255 if a <= 0.7 else 140)
 
     rays(False)
-    cv.put((np.abs(d - 1.0) < 0.022) & (by < 0.9 * fade), pal[3])
+    cv.put(np.abs(d - 1.0) < 0.022, pal[3], int(255 * round(fade * 5.0) / 5.0))
     rays(True)
     if g > 0.75 and e < 0.45:
         for k, (px_, py_) in enumerate(_HEAL_PLUS):

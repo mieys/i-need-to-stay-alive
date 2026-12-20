@@ -167,8 +167,8 @@ func test_tier_boss_gets_the_solo_buff_and_enrages_once_at_half_health() -> void
 	sp._check_boss_tiers()
 	var boss: Node = _bosses()[0]
 	var fixed: Dictionary = SpawnerScript.boss_fixed_stats("minotaur1", 5)
-	assert(is_equal_approx(boss.max_health, float(fixed["health"]) * SpawnerScript.BOSS_SOLO_HEALTH_MULT), "can x1,2: %.0f" % boss.max_health)
-	assert(is_equal_approx(boss.item_shield_max, float(fixed["shield"]) * SpawnerScript.BOSS_SOLO_HEALTH_MULT), "kalkan x1,2")
+	assert(is_equal_approx(boss.max_health, float(fixed["health"]) * SpawnerScript.BOSS_SOLO_HEALTH_MULT * SpawnerScript.BOSS_DEFENSE_CUT_2026_12_13), "can x1,2: %.0f" % boss.max_health)
+	assert(is_equal_approx(boss.item_shield_max, float(fixed["shield"]) * SpawnerScript.BOSS_SOLO_HEALTH_MULT * SpawnerScript.BOSS_DEFENSE_CUT_2026_12_13), "kalkan x1,2")
 	assert(is_equal_approx(float(boss.get_meta("boss_damage_mult")), SpawnerScript.boss_slot_damage_mult("minotaur1", 5) * SpawnerScript.BOSS_SOLO_DAMAGE_MULT), "özel saldırı x1,35")
 	assert(boss.boss_rage_on and not boss.boss_enraged, "öfke açık, henüz tetiklenmedi")
 	var spd: float = boss.speed

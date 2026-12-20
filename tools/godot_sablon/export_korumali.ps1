@@ -28,6 +28,6 @@ $mod = if ($Debug) { "--export-debug" } else { "--export-release" }
 $ek = @(); if ($Cikti) { $ek += $Cikti }
 Write-Host ("Godot: " + $Godot)
 Write-Host ("Preset: " + $Preset + "  (" + $(if ($Debug) { "debug" } else { "release" }) + " sablon)")
-& $Godot --headless --path $kok $mod $Preset @ek
+& $Godot --headless --path $kok $mod $Preset @ek | Out-Host
 if ($LASTEXITCODE -ne 0) { throw ("export basarisiz (cikis " + $LASTEXITCODE + ")") }
 Write-Host "Export tamam. Dagitim icin: tools/dagitim/paketle.ps1 (korumasiz exe'yi reddeder)." -ForegroundColor Green

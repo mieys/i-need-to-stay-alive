@@ -1,6 +1,9 @@
 extends RefCounted
 
 
+const THIN_FRAMES := false
+const THIN_FRAME_W := 3
+
 const OUTLINE := Color("#20150d")
 const RIM := Color("#6a4a30")
 const RIM_HI := Color("#86623f")
@@ -57,6 +60,9 @@ const EVO_EDGE := Color("#8a5fd0")
 const EVO_FINAL_EDGE := Color("#d0523e")
 const EVO_FILL := Color("#2c233a")
 const EVO_FINAL_FILL := Color("#332123")
+const SOUL_CARD_FILL := Color("#130b1d")
+const SOUL_CARD_EDGE := EVO_EDGE
+const SOUL_CARD_WELL := Color("#0a0610")
 const SAVED := GOOD
 const PICK_HOVER := Color("#ad8550")
 const PICK_FRAME_HI := Color("#f6d9a9")
@@ -67,6 +73,12 @@ const SAVED_FILL_HOVER := Color("#2f2f18")
 const SAVED_BTN := Color("#7c9f52")
 const SAVED_BTN_EDGE := Color("#3d5126")
 const LEVEL_TIER_EDGE := [Color("#cdd1d6"), Color("#a6c6f4"), Color("#d8aef4"), Color("#f8a890")]
+const LEVEL_TIER_GLOW := [Color("#e7f2ff"), Color("#4c95ff"), Color("#bf5eff"), Color("#ff4a14")]
+const LEVEL_GAIN_GOLD := Color("#ffbd42")
+const EVO_BAR_BASIC_EDGE: Color = LEVEL_TIER_EDGE[1]
+const EVO_BAR_FINAL_EDGE: Color = LEVEL_TIER_EDGE[2]
+const EVO_BAR_BASIC_FILL := Color("#1e2a3b")
+const EVO_BAR_FINAL_FILL := EVO_FILL
 
 const DEEP := Color("#140e09")
 const WIN_INSET := Color("#1a110a")

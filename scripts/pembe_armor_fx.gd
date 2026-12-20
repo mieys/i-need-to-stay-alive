@@ -14,6 +14,7 @@ const SHEETS := {
 	"flyh": preload("res://assets/characters/pembe/armor/flyh.png"),
 	"hurt": preload("res://assets/characters/pembe/armor/hurt.png"),
 	"idle": preload("res://assets/characters/pembe/armor/idle.png"),
+	"odak": preload("res://assets/characters/pembe/armor/odak.png"),
 	"pickup": preload("res://assets/characters/pembe/armor/pickup.png"),
 	"push": preload("res://assets/characters/pembe/armor/push.png"),
 	"read": preload("res://assets/characters/pembe/armor/read.png"),

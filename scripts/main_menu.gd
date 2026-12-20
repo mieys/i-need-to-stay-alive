@@ -2,6 +2,7 @@ extends Control
 
 
 const UiAnim := preload("res://scripts/ui_anim.gd")
+const ShowcasePreload := preload("res://scripts/showcase_preload.gd")
 const SettingsScreenScript := preload("res://scripts/settings_screen.gd")
 const RecordsScreenScript := preload("res://scripts/records_screen.gd")
 const SoulShopScreenScript := preload("res://scripts/soul_shop_screen.gd")
@@ -45,6 +46,7 @@ func _ready() -> void:
 		GameManager.selected_map = preload("res://scripts/map_profiles.gd").DEFAULT_ID
 	theme = MenuKit.theme()
 	_build_scene()
+	ShowcasePreload.start(get_tree())
 	if MobileUIScript.enabled:
 		_build_phone_menu()
 	else:
@@ -433,6 +435,7 @@ func _on_quick_start_pressed() -> void:
 	NetworkManager.disconnect_from_room()
 	GameManager.reset()
 	LastLoadout.apply(lo)
+	await ShowcasePreload.pause(get_tree())
 	get_tree().change_scene_to_file("res://scenes/loading_screen.tscn")
 
 
@@ -457,11 +460,13 @@ func _on_debug_mode_pressed() -> void:
 func _on_start_pressed() -> void:
 	NetworkManager.disconnect_from_room()
 	GameManager.reset()
+	await ShowcasePreload.pause(get_tree())
 	get_tree().change_scene_to_file("res://scenes/character_select.tscn")
 
 
 func _on_multiplayer_pressed() -> void:
 	NetworkManager.disconnect_from_room(false)
+	await ShowcasePreload.pause(get_tree())
 	get_tree().change_scene_to_file("res://scenes/room_browser.tscn")
 
 
@@ -511,7 +516,7 @@ class TreeCardBar extends Control:
 
 	func _draw() -> void:
 		draw_rect(Rect2(Vector2.ZERO, size), HT.OUTLINE)
-		draw_rect(Rect2(Vector2(3, 3), size - Vector2(6, 6)), HT.INSET)
+		draw_rect(Rect2(Vector2(3, 3), size - Vector2(6, 6)), HT.SOUL_CARD_WELL)
 		var w: float = floorf((size.x - 6.0) * clampf(frac, 0.0, 1.0))
 		if w > 0.0:
 			draw_rect(Rect2(Vector2(3, 3), Vector2(w, size.y - 6.0)), HT.ACCENT)
@@ -521,7 +526,10 @@ class TreeCardBar extends Control:
 func _build_tree_card() -> void:
 	if is_instance_valid(_tree_card):
 		_tree_card.queue_free()
+	var prev_vc: int = MetaUpgradesScript.view_char
+	MetaUpgradesScript.set_view_char(MetaUpgradesScript.default_view_char())
 	var free_pts: int = MetaUpgradesScript.points_free()
+	MetaUpgradesScript.set_view_char(prev_vc)
 	var lp: Array = MetaUpgradesScript.level_progress()
 	var card := Button.new()
 	card.name = "TreeCard"
@@ -530,17 +538,12 @@ func _build_tree_card() -> void:
 	card.custom_minimum_size = TREE_CARD_SIZE
 	for sname: String in ["normal", "hover", "pressed", "focus", "hover_pressed", "disabled"]:
 		card.add_theme_stylebox_override(sname, StyleBoxEmpty.new())
-	var glow := DK.box(Color(0, 0, 0, 0), HT.ACCENT, 0, 4, 8)
-	glow.name = "Glow"
-	glow.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	glow.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	glow.modulate.a = 0.0
-	var panel := DK.box(Color(HT.WIN_INSET, 0.9), HT.RIM, 16, 3, 6)
+	var panel := DK.box(Color(HT.SOUL_CARD_FILL, 0.95), HT.SOUL_CARD_EDGE, 16, 3, 6)
 	panel.name = "Panel"
 	panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	panel.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	card.add_child(panel)
-	card.add_child(glow)
+	var badge: Control = null
 	var h := HBoxContainer.new()
 	h.add_theme_constant_override("separation", 16)
 	h.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -559,16 +562,24 @@ func _build_tree_card() -> void:
 	h.add_child(v)
 	var top := HBoxContainer.new()
 	top.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	var title := _lbl("RUH AĞACI", 48, C_GOLD)
+	var title := _lbl("GELİŞTİRMELER", 48, C_GOLD)
 	title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	var title_w: float = WoodFont.font().get_string_size(tr("GELİŞTİRMELER"), HORIZONTAL_ALIGNMENT_LEFT, -1, 40).x
+	WoodFont.apply_label(title, "gold", 40 if title_w <= (335.0 if free_pts > 0 else 420.0) else WoodFont.CH)
 	top.add_child(title)
 	if free_pts > 0:
-		var badge := DK.box(HT.GOOD, HT.OUTLINE, 6, 3, 4)
-		badge.name = "Badge"
-		badge.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		badge.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-		badge.add_child(_lbl(tr("%d PUAN") % free_pts, 32, HT.ACCENT_TEXT))
-		top.add_child(badge)
+		var bsb := DK.sb(HT.GOOD, HT.OUTLINE, 3, 3, 3.0)
+		bsb.content_margin_left = 9.0
+		bsb.content_margin_right = 9.0
+		var bp := PanelContainer.new()
+		bp.add_theme_stylebox_override("panel", bsb)
+		bp.name = "Badge"
+		bp.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		bp.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		var bl := DK.lbl("+%d" % free_pts, 32, HT.ACCENT_TEXT, HORIZONTAL_ALIGNMENT_CENTER)
+		bp.add_child(bl)
+		top.add_child(bp)
+		badge = bp
 	v.add_child(top)
 	v.add_child(_lbl(tr("Ustalık Seviyesi %d") % int(lp[0]), 24, C_CREAM))
 	var bar := TreeCardBar.new()
@@ -596,12 +607,10 @@ func _build_tree_card() -> void:
 		_tree_pulse.kill()
 	if free_pts > 0 and UiAnim.is_enabled():
 		_tree_pulse = create_tween().set_loops()
-		_tree_pulse.tween_property(glow, "modulate:a", 1.0, 0.9).set_trans(Tween.TRANS_SINE)
-		_tree_pulse.parallel().tween_property(ic, "bob", 4.0, 0.9).set_trans(Tween.TRANS_SINE)
-		_tree_pulse.tween_property(glow, "modulate:a", 0.2, 0.9).set_trans(Tween.TRANS_SINE)
+		_tree_pulse.tween_property(badge, "modulate", Color(1.2, 1.2, 1.1), 0.9).set_trans(Tween.TRANS_SINE)
+		_tree_pulse.parallel().tween_property(ic, "bob", 3.0, 0.9).set_trans(Tween.TRANS_SINE)
+		_tree_pulse.tween_property(badge, "modulate", Color.WHITE, 0.9).set_trans(Tween.TRANS_SINE)
 		_tree_pulse.parallel().tween_property(ic, "bob", 0.0, 0.9).set_trans(Tween.TRANS_SINE)
-	elif free_pts > 0:
-		glow.modulate.a = 0.8
 
 
 func _tree_card_hover(on: bool) -> void:

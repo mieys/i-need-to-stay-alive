@@ -2,7 +2,7 @@
 
 [ext_resource type="Script" path="res://scripts/weapon.gd" id="1"]
 [ext_resource type="PackedScene" path="res://scenes/yinyang_projectile.tscn" id="2"]
-[ext_resource type="Texture2D" path="res://assets/weapons/zanaat/yinyang_L1.png" id="3"]
+[ext_resource type="Texture2D" path="res://assets/weapons/yeni/yinyang_kure.png" id="3"]
 [ext_resource type="AudioStream" path="res://assets/audio/arcane_attack.mp3" id="4"]
 
 [node name="WeaponYinYang" type="Node2D"]
@@ -14,7 +14,7 @@ crit_chance = 0.05
 crit_damage = 1.5
 attack_range = 170.0
 sprite_forward_angle_deg = 0.0
-card_damage_bonus_ratio = 1.25
+card_damage_bonus_ratio = 1.0
 
 [node name="FireTimer" type="Timer" parent="."]
 autostart = true

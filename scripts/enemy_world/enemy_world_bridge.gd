@@ -5,6 +5,8 @@ const NODE_NAME := "EnemyWorldBridge"
 const EnemyPathingScript := preload("res://scripts/enemy_pathing.gd")
 const DungeonWorldScript := preload("res://scripts/dungeon/dungeon_world.gd")
 const BaseZonesScript := preload("res://scripts/pvp/base_zones.gd")
+const LimboScript := preload("res://scripts/limbo.gd")
+const VisionOccludersScript := preload("res://scripts/vision_occluders.gd")
 const PLAYER_BODY_RADIUS := 11.4
 
 const T_PLAYER := 0
@@ -17,6 +19,7 @@ const SWEEP_EVERY := 30
 
 static var _instance: Node = null
 
+var _last_block_zone: Vector3 = Vector3(-1.0, -1.0, -1.0)
 var world: Object = null
 var _by_slot: Array = []
 var _target_nodes: Array = []
@@ -352,7 +355,13 @@ func _refresh_grid() -> void:
 		world.call("set_grid", PackedByteArray(), Vector2i.ZERO, Vector2i.ZERO, 16.0, Vector2.ZERO)
 		return
 	var cw: float = float(layer.tile_set.tile_size.x) * layer.global_scale.x
-	world.call("set_grid", blocked, EnemyPathingScript._origin, size, cw, layer.global_position, EnemyPathingScript._fog_blocked)
+	var fog_walls: PackedByteArray = EnemyPathingScript._fog_blocked
+	if not VisionOccludersScript.WALLS_BLOCK_VISION:
+		## Boş dizi C++'ta hareket duvarlarına düşer; aynı boyda SIFIR dizi = görüşü kesen duvar yok (madde 1291).
+		fog_walls = PackedByteArray()
+		fog_walls.resize(blocked.size())
+		fog_walls.fill(0)
+	world.call("set_grid", blocked, EnemyPathingScript._origin, size, cw, layer.global_position, fog_walls)
 	if world.has_method("set_region_rects"):
 		world.call("set_region_rects", DungeonWorldScript.region_rects())
 
@@ -383,9 +392,10 @@ func _build_targets() -> void:
 			probe_r = (cs.shape as CircleShape2D).radius * absf(cs.global_scale.x)
 			probe_c = cs.global_position
 	world.call("set_hit_probe", probe_c, probe_r)
-	if NetworkManager.is_multiplayer_active:
+	var net_on: bool = NetworkManager.net_active(self)
+	if net_on or tree.has_group(&"gosteri_muttefik"):
 		for rp: Node in tree.get_nodes_in_group("remote_players"):
-			if not is_instance_valid(rp):
+			if not is_instance_valid(rp) or not (net_on or rp.is_in_group(&"gosteri_muttefik")):
 				continue
 			var ok2: bool = not (rp.get("is_invisible") == true) and not (rp.has_method("is_leap_untargetable") and rp.is_leap_untargetable()) and not (rp.get("is_dead") == true) \
 					and not (rp.get("is_downed") == true) and not (rp.get("is_indoors") == true) \
@@ -395,7 +405,7 @@ func _build_targets() -> void:
 	for ally: Node in tree.get_nodes_in_group("player_allies"):
 		if not is_instance_valid(ally):
 			continue
-		_add_target(ally, T_ALLY_TAUNT if ally.get("taunt_only") == true else T_ALLY, not (ally.get("is_dead") == true) and ally.get("taunt_closed") != true and not ally.has_meta(&"limbo_prev_pm"), pos, kind, targetable, ghost, body, zone, ids)
+		_add_target(ally, T_ALLY_TAUNT if ally.get("taunt_only") == true else T_ALLY, not (ally.get("is_dead") == true) and ally.get("taunt_closed") != true and not LimboScript.ally_sheltered(ally), pos, kind, targetable, ghost, body, zone, ids)
 	_wall_targets = tree.get_nodes_in_group("pembe_wall_targets")
 	_sync_wall_stealth()
 	for wp: Node in _wall_targets:
@@ -404,12 +414,24 @@ func _build_targets() -> void:
 	var granny: Node2D = GameManager.babaanne_target
 	if is_instance_valid(granny) and granny.is_inside_tree():
 		_add_target(granny, T_REMOTE, not (granny.get("is_dead") == true), pos, kind, targetable, ghost, body, zone, ids)
-	var is_client: bool = NetworkManager.is_multiplayer_active and not NetworkManager.is_host
+	var is_client: bool = NetworkManager.net_active(self) and not NetworkManager.is_host
 	if (GameManager.defend_tree_active or is_client) and is_instance_valid(GameManager.defend_tree_ref):
 		_add_target(GameManager.defend_tree_ref, T_TREE, true, pos, kind, targetable, ghost, body, zone, ids)
 	world.call("set_targets", pos, kind, targetable, ghost, body, zone, ids)
 	world.call("set_merchant_zone", GameManager.merchant_zone_active, GameManager.merchant_zone_pos,
 			GameManager.MERCHANT_ZONE_RADIUS)
+	_push_block_zones()
+
+
+func _push_block_zones() -> void:
+	var z: Vector3 = HouseSiege.live.block_zone() if HouseSiege.live != null and is_instance_valid(HouseSiege.live) else Vector3.ZERO
+	if z == _last_block_zone:
+		return
+	_last_block_zone = z
+	if z.z > 0.0:
+		world.call("set_block_zones", PackedVector2Array([Vector2(z.x, z.y)]), PackedFloat32Array([z.z]))
+	else:
+		world.call("set_block_zones", PackedVector2Array(), PackedFloat32Array())
 
 
 func _build_extra_bodies() -> void:
@@ -421,6 +443,10 @@ func _build_extra_bodies() -> void:
 		pos.append((c as Node2D).global_position)
 		var r: Variant = c.get("_body_radius")
 		rad.append(float(r) if r != null else 20.0)
+	for b: Node in get_tree().get_nodes_in_group("weapon_stands"):
+		if is_instance_valid(b) and b is Node2D and b.has_method("block_center"):
+			pos.append(b.call("block_center"))
+			rad.append(float(b.get("block_radius")))
 	world.call("set_extra_bodies", pos, rad)
 
 

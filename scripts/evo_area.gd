@@ -78,7 +78,7 @@ static func spawn(tree: SceneTree, area_kind: String, pos: Vector2, params: Dict
 	a.global_position = pos
 	if a.area_id != 0:
 		_by_id[a.area_id] = a
-	if is_authoritative and NetworkManager.is_multiplayer_active:
+	if is_authoritative and NetworkManager.net_active(tree.current_scene):
 		NetworkManager.broadcast_evo_area.rpc(area_kind, pos, prm)
 	return a
 
@@ -398,7 +398,7 @@ func _mine_check() -> void:
 			e.take_damage(float(p.get("dmg", 10.0)), false, 0.0, false)
 		if e.has_method("apply_slow"):
 			e.apply_slow(float(p.get("slow", 0.3)), MINE_SLOW_TIME)
-		if NetworkManager.is_multiplayer_active and area_id != 0:
+		if NetworkManager.net_active(self) and area_id != 0:
 			NetworkManager.broadcast_evo_area_end.rpc(area_id, global_position)
 		_pop()
 		return

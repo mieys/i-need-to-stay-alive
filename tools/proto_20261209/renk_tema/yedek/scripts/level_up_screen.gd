@@ -1,0 +1,1833 @@
+extends CanvasLayer
+const Loc := preload("res://scripts/localization.gd")
+
+signal upgrade_chosen(id: String, tier: int)
+
+const UiAnim := preload("res://scripts/ui_anim.gd")
+const CAT_ATTACK := UIKit.C_CAT_ATTACK
+const CAT_DEFENSE := UIKit.C_CAT_DEFENSE
+const CAT_UTILITY := UIKit.C_CAT_UTILITY
+
+
+const CARD_CATEGORY_FONT_SIZE := 32
+const CARD_DESCRIPTION_FONT_SIZE := 32
+const CARD_DESCRIPTION_MIN_FONT_SIZE := 24
+const CARD_COUNT_FONT_SIZE := 16
+const CARD_TIER_FONT_SIZE := 32
+const CARD_VALUE_FONT_SIZE := 64
+const TierCardFx := preload("res://scripts/tier_card_fx.gd")
+
+
+const UPGRADES = [
+	{"id": "speed", "title": "Hız", "desc": "+%4", "cat": "Yardımcı", "color": CAT_UTILITY},
+	{"id": "max_health", "title": "Can", "desc": "+20", "cat": "Savunma", "color": CAT_DEFENSE},
+	{"id": "damage", "title": "Saldırı Gücü", "desc": "+6", "cat": "Saldırı", "color": CAT_ATTACK},
+	{"id": "fire_rate", "title": "Saldırı Hızı", "desc": "+%6", "cat": "Saldırı", "color": CAT_ATTACK},
+	{"id": "health_regen", "title": "Can Yenilenmesi", "desc": "+2", "cat": "Savunma", "color": CAT_DEFENSE},
+	{"id": "crit_chance", "title": "Kritik Oran", "desc": "+%3.5", "cat": "Saldırı", "color": CAT_ATTACK},
+	{"id": "crit_damage", "title": "Kritik Hasar", "desc": "+%6", "cat": "Saldırı", "color": CAT_ATTACK},
+	{"id": "exp_gain", "title": "Tecrübe Kazanımı", "desc": "+%5", "cat": "Yardımcı", "color": CAT_UTILITY},
+	{"id": "luck", "title": "Şans", "desc": "+3", "cat": "Yardımcı", "color": CAT_UTILITY},
+	{"id": "dodge", "title": "Sıvışma", "desc": "+%3.5", "cat": "Savunma", "color": CAT_DEFENSE},
+	{"id": "shield_amount", "title": "Mana Kalkanı Miktarı", "desc": "+%6.5", "cat": "Savunma", "color": CAT_DEFENSE},
+	{"id": "cooldown_reduction", "title": "Bekleme Süresi Azaltma", "desc": "-%4", "cat": "Yardımcı", "color": CAT_UTILITY},
+	{"id": "lifesteal", "title": "Can Çalma", "desc": "+%1", "cat": "Saldırı", "color": CAT_ATTACK},
+	{"id": "shield_regen", "title": "Kalkan Yenilenmesi", "desc": "+0.8/sn", "cat": "Savunma", "color": CAT_DEFENSE},
+	{"id": "heal_power", "title": "İyileştirme Gücü", "desc": "+%2", "cat": "Yardımcı", "color": CAT_UTILITY},
+]
+
+@onready var cards: Array = [$CardsContainer/Card1, $CardsContainer/Card2, $CardsContainer/Card3]
+@onready var reroll_button: Button = $RerollButton
+@onready var level_up_sound: AudioStreamPlayer = $LevelUpSound
+
+const LEVEL_UP_STREAM: AudioStream = preload("res://assets/audio/level_atlama.wav")
+const LEVEL_UP_DB := -12.2
+const CARD_PICK_STREAM: AudioStream = preload("res://assets/audio/level_kart_secme.wav")
+const CARD_PICK_DB := -4.3
+const EVO_PICK_STREAM: AudioStream = preload("res://assets/audio/evrim_kart_secme.wav")
+const EVO_PICK_DB := -3.3
+static var _root_sfx: Dictionary = {}
+
+
+func _play_root_sfx(key: String, stream: AudioStream, db: float, pitch: float = 1.0) -> void:
+	if stream == null or not is_inside_tree():
+		return
+	var v: Variant = _root_sfx.get(key)
+	var p: AudioStreamPlayer = v as AudioStreamPlayer if is_instance_valid(v) else null
+	if p == null:
+		p = AudioStreamPlayer.new()
+		p.name = "LevelScreenSfx_" + key
+		p.process_mode = Node.PROCESS_MODE_ALWAYS
+		get_tree().root.add_child(p)
+		_root_sfx[key] = p
+	p.stream = stream
+	p.volume_db = db
+	p.pitch_scale = pitch
+	p.play()
+@onready var countdown_panel: PanelContainer = $CountdownPanel
+@onready var countdown_label: Label = $CountdownPanel/VBox/CountdownLabel
+@onready var waiting_label: Label = $CountdownPanel/VBox/WaitingLabel
+
+
+const CARD_ANIM_DURATION := 0.26
+const CARD_ANIM_STAGGER := 0.07
+const CARD_ANIM_RISE := 22.0
+const CARD_ANIM_START_SCALE := 0.92
+var _card_tweens: Array = [null, null, null]
+
+var _has_chosen: bool = false
+
+var _card_tiers: Array = [1, 1, 1]
+var _card_ids: Array = ["", "", ""]
+const AutoPick := preload("res://scripts/auto_pick.gd")
+var _shine_tweens: Array = [null, null, null]
+var _fx_layer: Control = null
+
+
+const ReadingUiWatcher := preload("res://scripts/reading_ui_watcher.gd")
+var side_panel: bool = false
+
+
+func is_blocking() -> bool:
+	return not side_panel
+
+
+func _enter_tree() -> void:
+	if not side_panel:
+		add_to_group(ReadingUiWatcher.GROUP)
+
+
+func replay_slide() -> void:
+	if side_panel and _market_view and not _has_chosen:
+		_market_view.call("slide_in")
+
+
+func _apply_side_panel() -> void:
+	for n: String in ["BlurBG", "Dim"]:
+		var c: CanvasItem = get_node_or_null(n) as CanvasItem
+		if c:
+			c.visible = false
+
+
+func _ready() -> void:
+	UISound.connect_all_buttons(self)
+	UiAnim.skip($CardsContainer)
+	UISound.apply_wood_buttons(self)
+	_evo_offers = [] if side_panel and not force_evolution else _roll_evolution_offers()
+	_evo_mode = not _evo_offers.is_empty()
+	if side_panel and (_evo_mode or MobileUIScript.enabled or not COMPACT_CARD_COLUMN):
+		side_panel = false
+		add_to_group(ReadingUiWatcher.GROUP)
+	if side_panel:
+		_apply_side_panel()
+	_apply_reroll_button_style()
+	_apply_kit_style()
+	_layout_rows()
+	if COMPACT_CARD_COLUMN and not _evo_mode and not MobileUIScript.enabled:
+		_build_market()
+	_apply_mobile_layout()
+	if _evo_mode:
+		_populate_evolution_rows()
+	else:
+		_populate_cards()
+	_wire_card_hover_feedback()
+	reroll_button.pressed.connect(_on_reroll_pressed)
+	_refresh_reroll_button()
+	if _evo_mode:
+		layer = EVO_LAYER
+		var title_lbl: Label = get_node_or_null("Title") as Label
+		if title_lbl:
+			title_lbl.text = EVO_TITLE
+	_play_root_sfx("level", LEVEL_UP_STREAM, LEVEL_UP_DB, randf_range(0.94, 1.06))
+	_animate_cards_in()
+	if AutoPick.enabled():
+		get_tree().create_timer(AutoPick.DELAY, true).timeout.connect(_auto_pick_best_card)
+
+	if NetworkManager.is_multiplayer_active and not side_panel:
+		NetworkManager.multiplayer_level_up_timer_tick.connect(_on_level_up_timer_tick)
+		if waiting_label:
+			waiting_label.text = "Süre dolarsa otomatik seçilir"
+		if countdown_panel:
+			countdown_panel.visible = NetworkManager.level_up_timer_active and _market_view == null
+			if countdown_panel.visible and countdown_label:
+				countdown_label.text = "%ds" % int(ceil(NetworkManager.level_up_countdown))
+		if _market_view and NetworkManager.level_up_timer_active:
+			_market_view.set_countdown(NetworkManager.level_up_countdown)
+
+
+func _wire_card_hover_feedback() -> void:
+	for card: Button in cards:
+		if not is_instance_valid(card):
+			continue
+		card.mouse_entered.connect(_on_card_hover.bind(card, true))
+		card.mouse_exited.connect(_on_card_hover.bind(card, false))
+		card.focus_entered.connect(_on_card_hover.bind(card, true))
+		card.focus_exited.connect(_on_card_hover.bind(card, false))
+		if side_panel:
+			card.focus_mode = Control.FOCUS_NONE
+		else:
+			card.add_to_group(&"gamepad_first_focus")
+		card.button_down.connect(_on_card_press.bind(card, true))
+		card.button_up.connect(_on_card_press.bind(card, false))
+
+
+func _unhandled_input(event: InputEvent) -> void:
+	if _has_chosen or not visible or not (event is InputEventKey) or not event.pressed or event.echo:
+		return
+	var idx: int = -1
+	match event.keycode:
+		KEY_1:
+			idx = 0
+		KEY_2:
+			idx = 1
+		KEY_3:
+			idx = 2
+	if idx < 0 or idx >= cards.size():
+		return
+	if side_panel and get_tree().paused:
+		return
+	var player := get_tree().get_first_node_in_group("player")
+	if player and bool(player.get("is_chat_typing")):
+		return
+	var card: Button = cards[idx]
+	if is_instance_valid(card) and card.visible and not card.disabled:
+		card.pressed.emit()
+
+
+func _input(event: InputEvent) -> void:
+	if _has_chosen or not visible or not (event is InputEventKey) or not event.pressed or event.echo or event.keycode != KEY_SPACE:
+		return
+	var player := get_tree().get_first_node_in_group("player")
+	if player and bool(player.get("is_chat_typing")):
+		return
+	get_viewport().set_input_as_handled()
+	if is_instance_valid(reroll_button) and reroll_button.visible and not reroll_button.disabled:
+		reroll_button.pressed.emit()
+
+
+func _on_card_hover(card: Button, entered: bool) -> void:
+	if card.disabled or _has_chosen:
+		return
+	if _evo_box:
+		_evo_grow(card, entered)
+		return
+	if _market_view:
+		_market_view.hover_card(card, entered)
+		return
+	var frame: TextureRect = card.get_node_or_null("Frame")
+	if frame:
+		frame.modulate = Color(1.12, 1.12, 1.12, 1.0) if entered else Color(1, 1, 1, 1)
+	var idx: int = cards.find(card)
+	TierCardFx.set_hover_glow(card, int(_card_tiers[idx]) if idx >= 0 else 1, entered)
+
+
+func _on_card_press(card: Button, is_down: bool) -> void:
+	if _has_chosen or _evo_box:
+		return
+	card.pivot_offset = card.size * 0.5
+	card.scale = Vector2(0.97, 0.97) if is_down else Vector2.ONE
+
+
+func _on_level_up_timer_tick(remaining: float) -> void:
+	if _market_view:
+		_market_view.set_countdown(remaining)
+		if remaining <= 0.0 and not _has_chosen:
+			_auto_pick_random_card()
+		return
+	if countdown_panel:
+		countdown_panel.visible = true
+	if countdown_label:
+		countdown_label.text = "%ds" % int(ceil(remaining))
+	if remaining <= 0.0 and not _has_chosen:
+		_auto_pick_random_card()
+
+
+func _auto_pick_best_card() -> void:
+	if not is_instance_valid(self) or _has_chosen or cards.is_empty():
+		return
+	var pickable: Array = cards.map(func(c): return is_instance_valid(c) and c.visible and not c.disabled)
+	var idx: int
+	if _evo_mode:
+		idx = AutoPick.best_tier_index(_card_tiers, pickable)
+	else:
+		idx = AutoPick.best_upgrade_index(_card_ids, _card_tiers, pickable, get_tree().get_first_node_in_group("player"))
+	if idx < 0:
+		_auto_pick_random_card()
+		return
+	(cards[idx] as Button).pressed.emit()
+
+
+func _auto_pick_random_card() -> void:
+	if _has_chosen or cards.is_empty():
+		return
+	var pickable: Array = cards.filter(func(c): return is_instance_valid(c) and c.visible and not c.disabled)
+	if pickable.is_empty():
+		return
+	var card: Button = pickable[randi() % pickable.size()]
+	if is_instance_valid(card):
+		card.pressed.emit()
+
+
+func _animate_cards_in() -> void:
+	for card in cards:
+		if is_instance_valid(card):
+			card.modulate.a = 0.0
+			card.scale = Vector2.ONE if _evo_box else Vector2(CARD_ANIM_START_SCALE, CARD_ANIM_START_SCALE)
+	await get_tree().process_frame
+	if not is_instance_valid(self) or not is_inside_tree():
+		return
+	for i in range(cards.size()):
+		var card: Control = cards[i]
+		if not is_instance_valid(card):
+			continue
+		if _card_tweens[i] and _card_tweens[i].is_valid():
+			_card_tweens[i].kill()
+		card.pivot_offset = card.size * 0.5
+		var base_y: float = card.position.y
+		card.position.y = base_y + CARD_ANIM_RISE
+		var delay: float = i * CARD_ANIM_STAGGER
+		var tween := create_tween()
+		_card_tweens[i] = tween
+		tween.set_parallel(true)
+		tween.set_ease(Tween.EASE_OUT)
+		tween.set_trans(Tween.TRANS_CUBIC)
+		tween.tween_property(card, "modulate:a", 1.0, CARD_ANIM_DURATION).set_delay(delay)
+		tween.tween_property(card, "scale", Vector2.ONE, CARD_ANIM_DURATION).set_delay(delay)
+		tween.tween_property(card, "position:y", base_y, CARD_ANIM_DURATION).set_delay(delay)
+
+
+const ATTACK_CATEGORY_WEIGHT_BONUS := 0.5
+
+const BuildAffinityScript := preload("res://scripts/build_affinity.gd")
+
+const ABILITY_FIRE_RATE_SHIFT := 0.5
+const DamageStatsScript := preload("res://scripts/damage_stats.gd")
+
+const ATTACK_SPEED_CHAR_IDS := [1, 8, 11, 12, 13, 14]
+const ASSASIN_CHAR_ID := 5
+
+static func _uses_attack_speed(char_id: int, player: Node) -> bool:
+	if char_id == ASSASIN_CHAR_ID:
+		return player != null and player.has_method("has_evo") and bool(player.call("has_evo", "assasin_r1"))
+	return ATTACK_SPEED_CHAR_IDS.has(char_id)
+
+
+static func _shift_to_attack_power(pool: Array, weights: Array) -> void:
+	var from: int = -1
+	var to: int = -1
+	for i in pool.size():
+		match str(pool[i]["id"]):
+			"fire_rate":
+				from = i
+			"damage":
+				to = i
+	if from < 0 or to < 0:
+		return
+	var moved: float = float(weights[from]) * ABILITY_FIRE_RATE_SHIFT
+	weights[from] -= moved
+	weights[to] += moved
+
+
+func _weighted_sample(pool: Array, count: int, prof: Dictionary = {}, ability_build: bool = false) -> Array:
+	var working: Array = pool.duplicate()
+	var result: Array = []
+	for i in range(count):
+		if working.is_empty():
+			break
+		var weights: Array = []
+		var total: float = 0.0
+		var use_prof: bool = not prof.is_empty() and i < count - BuildAffinityScript.EXPLORE_PICKS
+		for item in working:
+			var w: float = 1.0 + ATTACK_CATEGORY_WEIGHT_BONUS if item["cat"] == "Saldırı" else 1.0
+			if use_prof:
+				w *= BuildAffinityScript.card_weight(prof, str(item["id"]))
+			weights.append(w)
+			total += w
+		if ability_build:
+			_shift_to_attack_power(working, weights)
+		var r: float = randf() * total
+		var idx: int = weights.size() - 1
+		var acc: float = 0.0
+		for j in range(weights.size()):
+			acc += weights[j]
+			if r <= acc:
+				idx = j
+				break
+		result.append(working[idx])
+		working.remove_at(idx)
+	return result
+
+
+var _shown_upgrade_ids: Array = []
+
+const LevelSpecialCardsScript := preload("res://scripts/level_special_cards.gd")
+const ROW_COST_COLOR := Color("#ff9a86")
+
+func _populate_cards() -> void:
+	var player := get_tree().get_first_node_in_group("player")
+	var special_ids: Array = LevelSpecialCardsScript.available_ids(player)
+	var stat_need: int = 2 if not special_ids.is_empty() else 3
+	var payable: Callable = func(u): return LevelSpecialCardsScript.can_pay(str(u["id"]), player)
+	var available: Array = UPGRADES.filter(func(u): return not _shown_upgrade_ids.has(u["id"]) and payable.call(u))
+	var special_avail: Array = special_ids.filter(func(id): return not _shown_upgrade_ids.has(id))
+	if available.size() < stat_need or (not special_ids.is_empty() and special_avail.is_empty()):
+		_shown_upgrade_ids.clear()
+		available = UPGRADES.filter(payable)
+		if available.size() < stat_need:
+			available = UPGRADES.duplicate()
+		special_avail = special_ids.duplicate()
+	var prof: Dictionary = BuildAffinityScript.profile(player)
+	var ability_build: bool = DamageStatsScript.ability_damage_leads() and not _uses_attack_speed(GameManager.selected_char_id, player)
+	var pool: Array = _weighted_sample(available, stat_need, prof, ability_build)
+	if not special_avail.is_empty():
+		var si: int = BuildAffinityScript.pick_index(special_avail.map(func(id) -> float: return BuildAffinityScript.card_weight(prof, str(id))))
+		var sc: Dictionary = LevelSpecialCardsScript.as_card(str(special_avail[si]))
+		sc["color"] = CAT_UTILITY
+		pool.append(sc)
+		pool.shuffle()
+	for u in pool:
+		_shown_upgrade_ids.append(u["id"])
+
+	for i in range(3):
+		var upgrade = pool[i]
+		var card: Button = cards[i]
+		var tier: int = TierSystem.roll(player.luck if player and "luck" in player else 0.0)
+
+		for conn in card.pressed.get_connections():
+			card.pressed.disconnect(conn["callable"])
+
+		var count: int = 0
+		if player and player.has_method("get_upgrade_count"):
+			count = player.get_upgrade_count(upgrade["id"])
+
+		card.text = ""
+		card.pressed.connect(_on_card_pressed.bind(upgrade["id"], tier, card))
+
+		var content: Node = card.get_node("Content")
+
+		var category_label: Label = content.get_node("Category")
+		category_label.text = upgrade["cat"]
+		category_label.modulate = Color(1, 1, 1, 1)
+		UIKit.style_label(category_label, CARD_CATEGORY_FONT_SIZE, UIKit.C_CREAM, 4)
+
+		content.get_node("Icon").setup(str(upgrade.get("icon", upgrade["id"])), upgrade["color"])
+
+		var title_label: Label = content.get_node("Title") as Label
+		title_label.visible = true
+		title_label.text = TierSystem.NAMES[tier - 1]
+		UIKit.style_label(title_label, CARD_TIER_FONT_SIZE, UIKit.C_CREAM, 4)
+
+		_card_tiers[i] = tier
+		_card_ids[i] = str(upgrade["id"])
+		_apply_card_tier_frame(card, tier)
+		if _shine_tweens[i] and _shine_tweens[i].is_valid():
+			_shine_tweens[i].kill()
+		_shine_tweens[i] = TierCardFx.start_idle_shine(self, card.get_node_or_null("Frame") as TextureRect, tier, 0.5 + 0.35 * i)
+
+		var desc_label: RichTextLabel = _card_desc(card)
+		desc_label.text = _get_friendly_desc(upgrade, tier)
+		_set_desc_font_size(desc_label, CARD_DESCRIPTION_FONT_SIZE)
+
+		var count_label: Label = _card_count(card)
+		count_label.add_theme_font_size_override("font_size", CARD_COUNT_FONT_SIZE)
+		count_label.text = (tr("%dx alındı") % count) if count > 0 else ""
+		_fill_row(card, upgrade, tier, count)
+		if _market_view:
+			_market_view.fill_card(card, _market_card_data(upgrade, tier, count))
+	_fit_plaque_desc.call_deferred()
+
+
+func _apply_card_tier_frame(card: Button, tier: int) -> void:
+	var frame: TextureRect = card.get_node_or_null("Frame")
+	if frame:
+		TierCardFx.apply_frame(frame, tier)
+		if _evo_mode:
+			frame.texture = EnchantScreenScript.CARD_TEXTURES[clampi(tier, 1, 4) - 1]
+			(frame.material as ShaderMaterial).set_shader_parameter("art_size", EnchantScreenScript.CARD_ART_SIZE)
+		else:
+			frame.texture = ROW_TEXTURES[clampi(tier, 1, 4) - 1]
+			(frame.material as ShaderMaterial).set_shader_parameter("art_size", ROW_ART_SIZE)
+		frame.modulate = Color(1, 1, 1, 1)
+	var glow: Control = card.get_node_or_null("SelectGlow")
+	if glow:
+		glow.visible = false
+	TierCardFx.set_hover_glow(card, tier, false)
+	card.modulate = Color(1, 1, 1, 1)
+
+
+const ROW_SIZE := Vector2(804, 150)
+const ROW_ART_SIZE := Vector2(268, 52)
+const ROW_SHADOW := 6.0
+const ROW_SEPARATION := 22
+const ROW_TOP := -324.0
+const ROW_TEXTURES := [
+	preload("res://assets/ui/game/levelup_row_1.png"),
+	preload("res://assets/ui/game/levelup_row_2.png"),
+	preload("res://assets/ui/game/levelup_row_3.png"),
+	preload("res://assets/ui/game/levelup_row_4.png"),
+]
+const ROW_GLOW := preload("res://assets/ui/game/levelup_row_glow.png")
+const ROW_TIER_TEXT := [Color("#cdd1d6"), Color("#a6c6f4"), Color("#d8aef4"), Color("#f8a890")]
+const ROW_GLOW_COLORS := [Color("#dfe4ea"), Color("#9cc4ff"), Color("#dcb0ff"), Color("#ffc65a")]
+const ROW_VALUE_COLOR := Color("#ffd66e")
+const ROW_DIM_COLOR := Color("#e6d2b0")
+const ROW_ICON_RECT := Rect2(24, 24, 102, 102)
+const ROW_TEXT_X := 156.0
+const ROW_RIGHT_PAD := 36.0
+
+
+func _layout_rows() -> void:
+	if _evo_mode:
+		_layout_evolution_cards()
+		return
+	var old: Control = get_node_or_null("CardsContainer") as Control
+	var row_size: Vector2 = ROW_SIZE
+	var rows := VBoxContainer.new()
+	rows.name = "Rows"
+	rows.theme = UIKit.theme()
+	rows.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	rows.add_theme_constant_override("separation", ROW_SEPARATION)
+	rows.set_anchors_preset(Control.PRESET_CENTER)
+	rows.offset_left = -row_size.x * 0.5
+	rows.offset_right = row_size.x * 0.5
+	rows.offset_top = ROW_TOP
+	rows.offset_bottom = ROW_TOP + row_size.y * cards.size() + ROW_SEPARATION * (cards.size() - 1)
+	_apply_desktop_scale(rows)
+	add_child(rows)
+	if old:
+		move_child(rows, old.get_index())
+		old.visible = false
+	for card: Button in cards:
+		if not is_instance_valid(card):
+			continue
+		card.reparent(rows, false)
+		card.custom_minimum_size = row_size
+		card.clip_contents = false
+		card.set_meta("glow_texture", ROW_GLOW)
+		card.set_meta("glow_card_size", row_size)
+		card.set_meta("glow_colors", ROW_GLOW_COLORS)
+		var frame: TextureRect = card.get_node_or_null("Frame") as TextureRect
+		if frame:
+			frame.offset_right = row_size.x
+			frame.offset_bottom = row_size.y + ROW_SHADOW
+		var content: VBoxContainer = card.get_node("Content") as VBoxContainer
+		content.clip_contents = false
+		content.alignment = BoxContainer.ALIGNMENT_CENTER
+		content.offset_left = ROW_ICON_RECT.position.x
+		content.offset_top = ROW_ICON_RECT.position.y
+		content.offset_right = ROW_ICON_RECT.end.x
+		content.offset_bottom = ROW_ICON_RECT.end.y
+		for n in ["Category", "Title", "Desc", "CountLabel"]:
+			var node: CanvasItem = content.get_node_or_null(n) as CanvasItem
+			if node:
+				node.visible = false
+		(content.get_node("Icon") as Control).custom_minimum_size = Vector2(90, 90)
+		var sel: Control = card.get_node_or_null("SelectGlow") as Control
+		if sel:
+			sel.visible = false
+		var right_x: float = ROW_SIZE.x - ROW_RIGHT_PAD - 300.0
+		_row_label(card, "RowName", Rect2(ROW_TEXT_X, 30, 430, 44), 32, UIKit.C_CREAM, HORIZONTAL_ALIGNMENT_LEFT)
+		_row_label(card, "RowValue", Rect2(right_x, 18, 300, 80), 64, ROW_VALUE_COLOR, HORIZONTAL_ALIGNMENT_RIGHT)
+		_row_label(card, "RowVerb", Rect2(right_x, 84, 300, 40), 32, ROW_DIM_COLOR, HORIZONTAL_ALIGNMENT_RIGHT)
+		var sub := RichTextLabel.new()
+		sub.name = "RowSub"
+		sub.bbcode_enabled = true
+		sub.fit_content = false
+		sub.scroll_active = false
+		sub.autowrap_mode = TextServer.AUTOWRAP_OFF
+		sub.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		_set_desc_font_size(sub, 32)
+		card.add_child(sub)
+		sub.position = Vector2(ROW_TEXT_X, 82)
+		sub.size = Vector2(ROW_SIZE.x - ROW_TEXT_X - ROW_RIGHT_PAD, 44)
+		var sbox := VBoxContainer.new()
+		sbox.name = "RowSentenceBox"
+		sbox.alignment = BoxContainer.ALIGNMENT_CENTER
+		sbox.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		card.add_child(sbox)
+		sbox.position = Vector2(ROW_TEXT_X, 0)
+		sbox.size = Vector2(ROW_SIZE.x - ROW_TEXT_X - ROW_RIGHT_PAD, ROW_SIZE.y)
+		var sen := RichTextLabel.new()
+		sen.name = "RowSentence"
+		sen.bbcode_enabled = true
+		sen.fit_content = true
+		sen.scroll_active = false
+		sen.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		sen.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		sen.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		_set_desc_font_size(sen, SENTENCE_FONT_SIZE)
+		sbox.add_child(sen)
+
+
+const MobileUIScript := preload("res://scripts/mobile_ui.gd")
+const MOBILE_ROW_SEPARATION := 8
+
+
+func _apply_mobile_layout() -> void:
+	if not MobileUIScript.enabled:
+		return
+	var vp: Viewport = get_viewport()
+	var view: Vector2 = vp.get_visible_rect().size
+	if not _evo_mode:
+		_apply_phone_cards(vp, view)
+		return
+	var title: Label = get_node_or_null("Title") as Label
+	if title:
+		title.offset_top = 8.0
+		title.offset_bottom = 8.0 + TITLE_SIZE.y
+	var rr: Rect2 = MobileUIScript.choice_side_rect(vp, true, 0, 1, 300.0)
+	reroll_button.set_anchors_preset(Control.PRESET_TOP_LEFT)
+	reroll_button.position = rr.position
+	reroll_button.size = rr.size
+	reroll_button.icon_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	reroll_button.vertical_icon_alignment = VERTICAL_ALIGNMENT_TOP
+	reroll_button.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	reroll_button.add_theme_font_size_override("font_size", 40)
+	for state: String in ["normal", "hover", "pressed", "disabled", "hover_pressed"]:
+		var sb := reroll_button.get_theme_stylebox(state) as StyleBoxTexture
+		if sb:
+			sb.content_margin_left = 12.0
+			sb.content_margin_right = 12.0
+			sb.content_margin_top = 40.0
+			sb.content_margin_bottom = 24.0
+	if countdown_panel:
+		var cr: Rect2 = MobileUIScript.choice_side_rect(vp, false, 0, 1, 260.0)
+		countdown_panel.set_anchors_preset(Control.PRESET_TOP_LEFT)
+		countdown_panel.position = cr.position
+		countdown_panel.size = cr.size
+		if waiting_label:
+			waiting_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+			waiting_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		if countdown_label:
+			countdown_label.add_theme_font_size_override("font_size", UIKit.FS_TITLE)
+			countdown_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+
+
+const HudStatPanelScript := preload("res://scripts/hud_stat_panel.gd")
+const ChestMenuScript := preload("res://scripts/chest_menu.gd")
+const PH_CARD := Vector2(640, 600)
+const PH_CARD_GAP := 64.0
+const PH_CARD_TOP := 226.0
+const PH_SIDE := 96.0
+const PH_DIM := Color(HT.DEEP, 0.66)
+const HT := preload("res://scripts/hud_theme.gd")
+const PH_PANEL := HT.WIN_PANEL2
+const PH_INSET := HT.WIN_INSET
+const PH_LINE := HT.WIN_LINE
+const PH_TEXT := HT.TEXT
+const PH_DIM_TEXT := HT.DIM
+const PH_ACCENT := HT.ACCENT
+const PH_GOOD := HT.GOOD
+const PH_TIER := [Color("#9ea4ad"), Color("#5f8fe0"), Color("#a070dc"), Color("#e0604c")]
+const PH_TIER_NAMES := ["SIRADAN", "NADİR", "EPİK", "EFSANEVİ"]
+var _phone_cards: bool = false
+
+
+static func _ph_box(fill: Color, border: Color, bw: int, rad: int) -> StyleBoxFlat:
+	var sb := StyleBoxFlat.new()
+	sb.bg_color = fill
+	sb.border_color = border
+	sb.set_border_width_all(bw)
+	sb.set_corner_radius_all(rad)
+	sb.corner_detail = 6
+	return sb
+
+
+func _ph_label(card: Control, n: String, r: Rect2, fs: int, c: Color, align: HorizontalAlignment) -> Label:
+	var lbl: Label = card.get_node_or_null(n) as Label
+	if lbl == null:
+		lbl = Label.new()
+		lbl.name = n
+		lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		card.add_child(lbl)
+	lbl.horizontal_alignment = align
+	lbl.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	lbl.autowrap_mode = TextServer.AUTOWRAP_OFF
+	lbl.clip_text = true
+	UIKit.style_label(lbl, fs, c, 0)
+	lbl.position = r.position
+	lbl.size = r.size
+	lbl.set_deferred("size", r.size)
+	return lbl
+
+
+func _apply_phone_cards(vp: Viewport, view: Vector2) -> void:
+	_phone_cards = true
+	var safe: Rect2 = MobileUIScript.safe_margins(vp)
+	var dim: ColorRect = get_node_or_null("Dim") as ColorRect
+	if dim:
+		dim.color = PH_DIM
+		var fade: TextureRect = ChestMenuScript.top_fade(view.x)
+		add_child(fade)
+		move_child(fade, dim.get_index() + 1)
+	var title: Label = get_node_or_null("Title") as Label
+	if title:
+		title.add_theme_stylebox_override("normal", StyleBoxEmpty.new())
+		UIKit.style_label(title, 96, PH_ACCENT, 6)
+		title.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
+		title.set_anchors_preset(Control.PRESET_TOP_LEFT)
+		title.position = Vector2(safe.position.x + PH_SIDE, 20.0)
+		title.size = Vector2(900, 104)
+		var player: Node = get_tree().get_first_node_in_group("player")
+		title.text = (tr("SEVİYE %d!") % int(player.get("level"))) if player and "level" in player else "SEVİYE ATLADIN!"
+	var rows: Control = get_node_or_null("Rows") as Control
+	var holder := Control.new()
+	holder.name = "PhoneCards"
+	holder.theme = UIKit.theme()
+	holder.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	holder.set_anchors_preset(Control.PRESET_FULL_RECT)
+	add_child(holder)
+	if rows:
+		move_child(holder, rows.get_index())
+		rows.visible = false
+	var x0: float = roundf((view.x - (PH_CARD.x * 3.0 + PH_CARD_GAP * 2.0)) * 0.5)
+	var top: float = roundf(PH_CARD_TOP + maxf(0.0, (view.y - 1080.0) * 0.5))
+	for i in cards.size():
+		var card: Button = cards[i]
+		if not is_instance_valid(card):
+			continue
+		card.reparent(holder, false)
+		card.custom_minimum_size = PH_CARD
+		card.position = Vector2(x0 + i * (PH_CARD.x + PH_CARD_GAP), top)
+		card.size = PH_CARD
+		card.clip_contents = false
+		card.remove_meta("glow_texture")
+		card.set_meta("glow_card_size", PH_CARD)
+		var frame: CanvasItem = card.get_node_or_null("Frame") as CanvasItem
+		if frame:
+			frame.visible = false
+		for nm: String in ["PhBg", "PhBand"]:
+			if card.get_node_or_null(nm) == null:
+				var pn := Panel.new()
+				pn.name = nm
+				pn.mouse_filter = Control.MOUSE_FILTER_IGNORE
+				card.add_child(pn)
+				card.move_child(pn, 0 if nm == "PhBg" else 1)
+		var bg: Panel = card.get_node("PhBg") as Panel
+		bg.position = Vector2.ZERO
+		bg.size = PH_CARD
+		var band: Panel = card.get_node("PhBand") as Panel
+		band.position = Vector2(4, 4)
+		band.size = Vector2(PH_CARD.x - 8.0, 72.0)
+		var content: Control = card.get_node("Content") as Control
+		content.offset_left = PH_CARD.x * 0.5 - 96.0
+		content.offset_top = 96.0
+		content.offset_right = PH_CARD.x * 0.5 + 96.0
+		content.offset_bottom = 288.0
+		(content.get_node("Icon") as Control).custom_minimum_size = Vector2(192, 192)
+		_ph_label(card, "PhTier", Rect2(0, 4, PH_CARD.x, 72), 48, PH_TEXT, HORIZONTAL_ALIGNMENT_CENTER)
+		_ph_label(card, "PhCount", Rect2(PH_CARD.x - 136.0, 4, 112, 72), 32, PH_DIM_TEXT, HORIZONTAL_ALIGNMENT_RIGHT)
+		_ph_label(card, "RowValue", Rect2(0, 296, PH_CARD.x, 112), 112, PH_TEXT, HORIZONTAL_ALIGNMENT_CENTER)
+		_ph_label(card, "RowName", Rect2(0, 416, PH_CARD.x, 64), 64, PH_TEXT, HORIZONTAL_ALIGNMENT_CENTER)
+		if card.get_node_or_null("PhNowBox") == null:
+			var nb := Panel.new()
+			nb.name = "PhNowBox"
+			nb.mouse_filter = Control.MOUSE_FILTER_IGNORE
+			nb.add_theme_stylebox_override("panel", _ph_box(Color(PH_INSET, 0.85), PH_LINE, 2, 12))
+			card.add_child(nb)
+		var nbox: Panel = card.get_node("PhNowBox") as Panel
+		nbox.position = Vector2(40, 500)
+		nbox.size = Vector2(PH_CARD.x - 80.0, 64)
+		_ph_label(card, "PhNow", Rect2(40, 500, PH_CARD.x - 80.0, 64), 48, PH_GOOD, HORIZONTAL_ALIGNMENT_CENTER)
+		for hide: String in ["RowVerb", "RowSub"]:
+			var h: CanvasItem = card.get_node_or_null(hide) as CanvasItem
+			if h:
+				h.visible = false
+	reroll_button.set_anchors_preset(Control.PRESET_TOP_LEFT)
+	reroll_button.size = Vector2(500, 136)
+	reroll_button.position = Vector2(roundf(safe.position.x + (view.x - safe.position.x - safe.size.x - 500.0) * 0.5),
+			view.y - safe.size.y - 164.0)
+	reroll_button.icon_alignment = HORIZONTAL_ALIGNMENT_LEFT
+	reroll_button.vertical_icon_alignment = VERTICAL_ALIGNMENT_CENTER
+	reroll_button.autowrap_mode = TextServer.AUTOWRAP_OFF
+	reroll_button.add_theme_font_size_override("font_size", 48)
+	reroll_button.expand_icon = true
+	reroll_button.add_theme_constant_override("icon_max_width", 66)
+	for state: String in ["normal", "hover", "pressed", "disabled", "hover_pressed"]:
+		var sb := reroll_button.get_theme_stylebox(state) as StyleBoxTexture
+		if sb:
+			sb.content_margin_left = 40.0
+			sb.content_margin_right = 24.0
+			sb.content_margin_top = 0.0
+			sb.content_margin_bottom = 0.0
+	if countdown_panel:
+		countdown_panel.add_theme_stylebox_override("panel", _ph_box(Color(PH_PANEL, 0.94), PH_LINE, 3, 14))
+		countdown_panel.set_anchors_preset(Control.PRESET_TOP_LEFT)
+		countdown_panel.size = Vector2(420, 120)
+		countdown_panel.position = Vector2(view.x - safe.size.x - PH_SIDE - 420.0, 24.0)
+		if countdown_label:
+			UIKit.style_label(countdown_label, 64, PH_ACCENT, 0)
+			countdown_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		if waiting_label:
+			UIKit.style_label(waiting_label, 32, PH_DIM_TEXT, 0)
+			waiting_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+			waiting_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+
+
+func _fill_phone_card(card: Button, upgrade: Dictionary, tier: int, count: int) -> void:
+	var t: int = clampi(tier, 1, 4) - 1
+	var tc: Color = PH_TIER[t]
+	var light: Color = tc.lightened(0.25)
+	(card.get_node("PhBg") as Panel).add_theme_stylebox_override("panel", _ph_box(Color(PH_PANEL, 0.97), tc, 4, 18))
+	(card.get_node("PhBand") as Panel).add_theme_stylebox_override("panel", _ph_box(Color(tc, 0.3), Color(0, 0, 0, 0), 0, 14))
+	var tier_lbl: Label = card.get_node("PhTier") as Label
+	tier_lbl.text = PH_TIER_NAMES[t]
+	tier_lbl.add_theme_color_override("font_color", light)
+	(card.get_node("PhCount") as Label).text = ("x%d" % count) if count > 0 else ""
+	(card.get_node("RowName") as Label).add_theme_color_override("font_color", light if t > 0 else PH_TEXT)
+	var now: String = ""
+	var player: Node = get_tree().get_first_node_in_group("player")
+	if player:
+		var id: String = str(upgrade["id"])
+		if id == "max_health" and "max_health" in player:
+			now = str(int(round(float(player.get("max_health")))))
+		else:
+			now = str(HudStatPanelScript.values_for(player).get(id, ""))
+	var shows_cost: bool = LevelSpecialCardsScript.has_cost(str(upgrade["id"]))
+	if shows_cost:
+		now = LevelSpecialCardsScript.cost_text(str(upgrade["id"]), tier)
+	var has_now: bool = now != "" and now != "-"
+	(card.get_node("PhNowBox") as CanvasItem).visible = has_now
+	var now_lbl: Label = card.get_node("PhNow") as Label
+	now_lbl.visible = has_now
+	now_lbl.text = now if shows_cost else tr("Şu an") + "  " + Loc.pct(now)
+
+
+const DESKTOP_CARD_SCALE := 0.85
+
+
+func _apply_desktop_scale(box: Control) -> void:
+	if MobileUIScript.enabled or box == null:
+		return
+	var w: float = box.offset_right - box.offset_left
+	var h: float = box.offset_bottom - box.offset_top
+	box.offset_left = -roundf(w * DESKTOP_CARD_SCALE * 0.5)
+	box.offset_right = box.offset_left + w
+	box.offset_top = roundf(box.offset_top + h * (1.0 - DESKTOP_CARD_SCALE) * 0.5)
+	box.offset_bottom = box.offset_top + h
+	box.scale = Vector2.ONE * DESKTOP_CARD_SCALE
+
+
+func _row_label(card: Control, lbl_name: String, rect: Rect2, font_size: int, color: Color, align: HorizontalAlignment) -> void:
+	var lbl := Label.new()
+	lbl.name = lbl_name
+	lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	lbl.horizontal_alignment = align
+	lbl.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	lbl.autowrap_mode = TextServer.AUTOWRAP_OFF
+	UIKit.style_label(lbl, font_size, color, 0)
+	card.add_child(lbl)
+	lbl.position = rect.position
+	lbl.size = rect.size
+	lbl.set_deferred("size", rect.size)
+
+
+func _fill_row(card: Button, upgrade: Dictionary, tier: int, count: int) -> void:
+	var name_lbl: Label = card.get_node_or_null("RowName") as Label
+	if name_lbl == null:
+		return
+	var old_title: CanvasItem = card.get_node_or_null("Content/Title") as CanvasItem
+	if old_title:
+		old_title.visible = false
+	name_lbl.text = upgrade["title"]
+	var is_special: bool = bool(upgrade.get("special", false))
+	var sub_text: String = "[color=#%s]%s  ·  %s[/color]" % [ROW_TIER_TEXT[clampi(tier, 1, 4) - 1].to_html(false),
+		tr(TierSystem.NAMES[tier - 1]), tr(str(upgrade["cat"]))]
+	if is_special and str(upgrade.get("gain_label", "")) != "":
+		sub_text += "[color=#%s]  ·  %s[/color]" % [ROW_DIM_COLOR.to_html(false), upgrade.get("gain_label", "")]
+	if count > 0:
+		sub_text += "[color=#%s]  ·  %s[/color]" % [ROW_DIM_COLOR.to_html(false), tr("%dx alındı") % count]
+	(card.get_node("RowSub") as RichTextLabel).text = sub_text
+	var verb_lbl: Label = card.get_node("RowVerb") as Label
+	var vt: Array = _card_value_texts(upgrade, tier)
+	(card.get_node("RowValue") as Label).text = vt[0]
+	verb_lbl.text = vt[1]
+	verb_lbl.add_theme_color_override("font_color", ROW_COST_COLOR if bool(vt[2]) else ROW_DIM_COLOR)
+	var sbox: Control = card.get_node_or_null("RowSentenceBox") as Control
+	if sbox:
+		var on: bool = not _phone_cards
+		var column: bool = _market_view != null
+		sbox.visible = on and not column
+		(sbox.get_node("RowSentence") as RichTextLabel).text = card_sentence(upgrade, tier)
+		for n: String in ["RowName", "RowSub", "RowValue", "RowVerb"]:
+			var lbl: CanvasItem = card.get_node_or_null(n) as CanvasItem
+			if lbl:
+				lbl.visible = not on and not column
+	if _phone_cards:
+		_fill_phone_card(card, upgrade, tier, count)
+
+
+const SENTENCE_FONT_SIZE := 32
+const SENTENCE_STAT := {
+	"speed": "hareket hızın", "max_health": "canın", "damage": "saldırı gücün", "fire_rate": "saldırı hızın",
+	"health_regen": "can yenilenmen", "crit_chance": "kritik oranın", "crit_damage": "kritik hasarın", "exp_gain": "tecrübe kazanımın",
+	"luck": "şansın", "dodge": "sıvışma şansın", "shield_amount": "mana kalkanın", "cooldown_reduction": "yetenek bekleme sürelerin",
+	"lifesteal": "can çalman", "shield_regen": "kalkan yenilenmen", "heal_power": "iyileştirme gücün",
+	"shield": "mana kalkanın",
+}
+
+
+static func _tr_cap(t: String) -> String:
+	if t == "":
+		return t
+	var f: String = t.substr(0, 1)
+	var up: String = "İ" if f == "i" else ("I" if f == "ı" else f.to_upper())
+	return up + t.substr(1)
+
+
+static func _sentence_part(phrase: String, amount: String, col: Color, decrease: bool, first: bool) -> String:
+	var tpl: String = Loc.t("{stat} {amount} azalır") if decrease else Loc.t("{stat} {amount} artar")
+	if first:
+		if tpl.begins_with("{stat}"):
+			phrase = _tr_cap(phrase)
+		elif not tpl.begins_with("{"):
+			tpl = _tr_cap(tpl)
+	var cream: String = UIKit.C_CREAM.to_html(false)
+	var c: String = col.to_html(false)
+	var out: String = ""
+	var rest: String = tpl
+	while rest != "":
+		var i: int = rest.find("{")
+		var j: int = rest.find("}", i) if i >= 0 else -1
+		if i < 0 or j < 0:
+			out += "[color=#%s]%s[/color]" % [cream, rest]
+			break
+		if i > 0:
+			out += "[color=#%s]%s[/color]" % [cream, rest.substr(0, i)]
+		out += "[color=#%s]%s[/color]" % [c, phrase if rest.substr(i + 1, j - i - 1) == "stat" else amount]
+		rest = rest.substr(j + 1)
+	return out
+
+
+func card_sentence(upgrade: Dictionary, tier: int) -> String:
+	var id: String = str(upgrade["id"])
+	var special: bool = bool(upgrade.get("special", false))
+	var gain_key: String = LevelSpecialCardsScript.gain_stat(id) if special else id
+	var amount: String = ""
+	if special:
+		amount = LevelSpecialCardsScript.format_amount(gain_key, LevelSpecialCardsScript.gain_value(id, tier))
+	else:
+		amount = str(_card_value_texts(upgrade, tier)[0]).lstrip("+-")
+	var phrase: String = tr(str(SENTENCE_STAT.get(gain_key, ""))) if SENTENCE_STAT.has(gain_key) else tr(str(upgrade["title"])).to_lower()
+	var t: String = _sentence_part(phrase, amount, HT.GOOD, id == "cooldown_reduction", true)
+	var cs: String = LevelSpecialCardsScript.cost_stat(id)
+	if cs != "":
+		var camt: String = LevelSpecialCardsScript.format_amount(cs, LevelSpecialCardsScript.cost_value(id, tier))
+		t += " [color=#%s]%s[/color] " % [UIKit.C_CREAM.to_html(false), tr("ancak")]
+		t += _sentence_part(tr(str(SENTENCE_STAT[cs])) if SENTENCE_STAT.has(cs) else LevelSpecialCardsScript.stat_label(cs).to_lower(), camt, HT.BAD, true, false)
+	return t
+
+
+func _card_value_texts(upgrade: Dictionary, tier: int) -> Array:
+	var id: String = str(upgrade["id"])
+	if bool(upgrade.get("special", false)):
+		return [LevelSpecialCardsScript.gain_text(id, tier), LevelSpecialCardsScript.verb_text(id, tier), LevelSpecialCardsScript.has_cost(id)]
+	var is_cdr: bool = id == "cooldown_reduction"
+	var clean_val: String = _scaled_desc_value(upgrade["desc"] as String, tier, id).replace("+", "").replace("-", "")
+	var value: String = Loc.pct(("-" if is_cdr else "+") + clean_val)
+	if LevelSpecialCardsScript.has_cost(id):
+		return [value, LevelSpecialCardsScript.cost_text(id, tier), true]
+	return [value, tr("azalır") if is_cdr else tr("artar"), false]
+
+
+func _card_desc(card: Node) -> RichTextLabel:
+	var d: Node = card.get_node_or_null("Plaque/Desc")
+	return (d if d else card.get_node("Content/Desc")) as RichTextLabel
+
+
+func _card_count(card: Node) -> Label:
+	var c: Node = card.get_node_or_null("Plaque/CountLabel")
+	return (c if c else card.get_node("Content/CountLabel")) as Label
+
+
+static func _set_desc_font_size(desc: RichTextLabel, font_size: int) -> void:
+	for key in ["normal_font_size", "bold_font_size", "italics_font_size", "bold_italics_font_size"]:
+		desc.add_theme_font_size_override(key, font_size)
+
+
+func _fit_plaque_desc() -> void:
+	if not is_inside_tree():
+		return
+	for card: Button in cards:
+		if not is_instance_valid(card):
+			continue
+		var desc: RichTextLabel = _card_desc(card)
+		var room: float = TierCardFx.PLAQUE_INNER_RECT.size.y - 30.0
+		var fs: int = CARD_DESCRIPTION_FONT_SIZE
+		_set_desc_font_size(desc, fs)
+		while fs > CARD_DESCRIPTION_MIN_FONT_SIZE and float(desc.get_content_height()) > room:
+			fs -= 8
+			_set_desc_font_size(desc, fs)
+
+
+func _ensure_fx_layer() -> Control:
+	if is_instance_valid(_fx_layer):
+		return _fx_layer
+	_fx_layer = Control.new()
+	_fx_layer.name = "PickFx"
+	_fx_layer.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_fx_layer.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(_fx_layer)
+	return _fx_layer
+
+
+const STAT_TITLE_COLORS := {
+	"speed": UIKit.INK["speed"],
+	"max_health": UIKit.INK["health"],
+	"damage": UIKit.INK["damage"],
+	"fire_rate": UIKit.INK["attack_speed"],
+	"health_regen": UIKit.INK["health"],
+	"crit_chance": UIKit.INK["crit"],
+	"crit_damage": UIKit.INK["damage"],
+	"pickup_range": UIKit.INK["speed"],
+	"shield_pen_percent": UIKit.INK["shield_pen"],
+	"exp_gain": UIKit.INK["exp"],
+	"luck": UIKit.INK["luck"],
+	"range": UIKit.INK["range"],
+	"dodge": UIKit.INK["health"],
+	"shield_amount": UIKit.INK["shield"],
+	"cooldown_reduction": UIKit.INK["cooldown"],
+	"shield_protection": UIKit.INK["shield"],
+	"shield_regen": UIKit.INK["shield"],
+	"heal_power": UIKit.INK["health"],
+}
+
+func _scaled_desc_value(raw_desc: String, tier: int, id: String = "") -> String:
+	var sign_str: String = "+"
+	var rest: String = raw_desc
+	if rest.begins_with("+") or rest.begins_with("-"):
+		sign_str = rest.substr(0, 1)
+		rest = rest.substr(1)
+	var is_percent: bool = rest.begins_with("%")
+	if is_percent:
+		rest = rest.substr(1)
+	var scaled: float
+	if id == "lifesteal":
+		scaled = TierSystem.lifesteal_percent_for_tier(tier) * 100.0
+	elif id == "max_health":
+		scaled = TierSystem.health_card_for_tier(tier)
+	elif id == "health_regen":
+		scaled = TierSystem.regen_card_for_tier(tier)
+	elif id == "shield_regen":
+		scaled = TierSystem.shield_regen_card_for_tier(tier)
+	elif id == "heal_power":
+		scaled = TierSystem.heal_power_card_for_tier(tier) * 100.0
+	elif id == "luck":
+		scaled = TierSystem.luck_card_for_tier(tier)
+	else:
+		scaled = rest.to_float() * (1.0 + float(tier - 1) * 0.3)
+	var formatted: String
+	if is_equal_approx(scaled, round(scaled)):
+		formatted = str(int(round(scaled)))
+	else:
+		formatted = "%.1f" % scaled
+	return "%s%s%s%s" % [sign_str, ("%" if is_percent else ""), formatted, ("/" + TranslationServer.translate("sn")) if id == "shield_regen" else ""]
+
+
+func _get_friendly_desc(upgrade: Dictionary, tier: int) -> String:
+	if bool(upgrade.get("special", false)):
+		var sid: String = str(upgrade["id"])
+		var cost_line: String = LevelSpecialCardsScript.verb_text(sid, tier)
+		var cost_col: String = UIKit.INK["damage"] if LevelSpecialCardsScript.has_cost(sid) else UIKit.C_TEXT_DIM.to_html(false)
+		return "[color=%s][b]%s[/b][/color]\n[font_size=%d][color=%s]%s[/color][/font_size]\n[font_size=%d][color=%s]%s[/color]\n[color=%s]%s[/color][/font_size]" % [
+			UIKit.INK["text"], tr(str(upgrade["title"])), CARD_VALUE_FONT_SIZE, UIKit.INK["value"], LevelSpecialCardsScript.gain_text(sid, tier),
+			CARD_COUNT_FONT_SIZE * 2, UIKit.C_TEXT_DIM.to_html(false), upgrade.get("gain_label", ""), cost_col, cost_line]
+	var value: String = _scaled_desc_value(upgrade["desc"] as String, tier, str(upgrade["id"]))
+	var clean_val: String = Loc.pct(value.replace("+", "").replace("-", ""))
+	var title_name: String = tr(upgrade["title"] as String)
+	var title_color: String = STAT_TITLE_COLORS.get(upgrade["id"], UIKit.INK["text"])
+	var colored_title: String = "[color=%s][b]%s[/b][/color]" % [title_color, title_name]
+	var colored_val: String = "[font_size=%d][color=%s]%s%s[/color][/font_size]" % [CARD_VALUE_FONT_SIZE, UIKit.INK["value"],
+		"-" if upgrade["id"] == "cooldown_reduction" else "+", clean_val]
+	var verb: String = tr("azalır") if upgrade["id"] == "cooldown_reduction" else tr("artar")
+	var verb_color: String = UIKit.C_TEXT_DIM.to_html(false)
+	var plain_id: String = str(upgrade["id"])
+	if LevelSpecialCardsScript.has_cost(plain_id):
+		verb = LevelSpecialCardsScript.cost_text(plain_id, tier)
+		verb_color = UIKit.INK["damage"]
+	return "%s\n%s\n[font_size=%d][color=%s]%s[/color][/font_size]" % [colored_title, colored_val, CARD_COUNT_FONT_SIZE * 2,
+		verb_color, verb]
+
+
+const MerchantShopScript := preload("res://scripts/merchant_shop_screen.gd")
+var _rerolls_this_screen: int = 0
+var _free_rerolls_used: int = 0
+var _shown_evo_ids: Array = []
+
+
+func _free_rerolls_left() -> int:
+	if _evo_mode:
+		return maxi(GameManager.free_evo_rerolls_left, 0)
+	return maxi(GameManager.free_rerolls_per_card - _free_rerolls_used, 0)
+
+
+func _reroll_cost() -> int:
+	return int(round(float(MerchantShopScript.reroll_cost(_rerolls_this_screen)) * GameManager.reroll_cost_mult))
+
+const REROLL_TEXTURES := {
+	"normal": preload("res://assets/ui/game/levelup_reroll_normal.png"),
+	"hover": preload("res://assets/ui/game/levelup_reroll_hover.png"),
+	"pressed": preload("res://assets/ui/game/levelup_reroll_pressed.png"),
+	"disabled": preload("res://assets/ui/game/levelup_reroll_disabled.png"),
+}
+const REROLL_DIE := preload("res://assets/ui/game/levelup_die.png")
+const REROLL_SIZE := Vector2(420, 60)
+const REROLL_TOP := 260.0
+
+
+func _apply_reroll_button_style() -> void:
+	for state: String in ["normal", "hover", "pressed", "disabled", "hover_pressed"]:
+		var sb := StyleBoxTexture.new()
+		sb.texture = REROLL_TEXTURES["pressed" if state == "hover_pressed" else state]
+		sb.set_texture_margin_all(9.0)
+		sb.content_margin_left = 26.0
+		sb.content_margin_right = 16.0
+		sb.content_margin_top = 0.0
+		sb.content_margin_bottom = 0.0
+		reroll_button.add_theme_stylebox_override(state, sb)
+	reroll_button.add_theme_stylebox_override("focus", StyleBoxEmpty.new())
+	reroll_button.icon = REROLL_DIE
+	reroll_button.icon_alignment = HORIZONTAL_ALIGNMENT_LEFT
+	reroll_button.alignment = HORIZONTAL_ALIGNMENT_CENTER
+	reroll_button.expand_icon = false
+	reroll_button.add_theme_font_size_override("font_size", UIKit.FS_BODY)
+	for c: String in ["font_color", "font_hover_color", "font_pressed_color", "font_focus_color", "font_hover_pressed_color"]:
+		reroll_button.add_theme_color_override(c, UIKit.C_CREAM)
+	reroll_button.add_theme_color_override("font_disabled_color", Color(UIKit.C_CREAM, 0.45))
+	reroll_button.add_theme_color_override("icon_disabled_color", Color(1, 1, 1, 0.45))
+	reroll_button.add_theme_color_override("font_outline_color", UIKit.C_OUTLINE)
+	reroll_button.add_theme_constant_override("outline_size", 4)
+	reroll_button.offset_left = -REROLL_SIZE.x * 0.5
+	reroll_button.offset_right = REROLL_SIZE.x * 0.5
+	reroll_button.offset_top = REROLL_TOP
+	reroll_button.offset_bottom = REROLL_TOP + REROLL_SIZE.y
+
+
+const TITLE_GLOW := preload("res://assets/ui/game/levelup_title_glow.png")
+const TITLE_SIZE := Vector2(672, 96)
+const TITLE_TOP := 22.0
+
+
+func _apply_kit_style() -> void:
+	var game_theme: Theme = UIKit.theme()
+	var dim: ColorRect = get_node_or_null("Dim") as ColorRect
+	if dim:
+		dim.color = Color(0.12, 0.07, 0.03, 0.55)
+	var title: Label = get_node_or_null("Title") as Label
+	if title:
+		title.theme = game_theme
+		var glow_sb := StyleBoxTexture.new()
+		glow_sb.texture = TITLE_GLOW
+		title.add_theme_stylebox_override("normal", glow_sb)
+		UIKit.style_label(title, UIKit.FS_BIG, UIKit.C_CREAM, 6)
+		title.remove_theme_color_override("font_shadow_color")
+		title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		title.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+		title.autowrap_mode = TextServer.AUTOWRAP_OFF
+		title.offset_left = -TITLE_SIZE.x * 0.5
+		title.offset_right = TITLE_SIZE.x * 0.5
+		title.offset_top = TITLE_TOP
+		title.offset_bottom = TITLE_TOP + TITLE_SIZE.y
+	var container: Control = get_node_or_null("CardsContainer") as Control
+	if container:
+		container.theme = game_theme
+	for card: Button in cards:
+		var glow: Panel = card.get_node_or_null("SelectGlow") as Panel
+		if glow:
+			var gs := StyleBoxFlat.new()
+			gs.bg_color = Color(0, 0, 0, 0)
+			gs.set_border_width_all(6)
+			gs.border_color = Color("#eab748")
+			gs.set_corner_radius_all(18)
+			gs.shadow_color = Color(0.92, 0.72, 0.28, 0.5)
+			gs.shadow_size = 10
+			glow.add_theme_stylebox_override("panel", gs)
+		var count_label: Label = _card_count(card)
+		if count_label:
+			count_label.add_theme_color_override("font_color", UIKit.C_TEXT_DIM)
+		var desc: RichTextLabel = _card_desc(card)
+		if desc:
+			desc.add_theme_color_override("default_color", UIKit.C_TEXT)
+	reroll_button.theme = game_theme
+	if countdown_panel:
+		countdown_panel.theme = game_theme
+		countdown_panel.add_theme_stylebox_override("panel", UIKit.panel_style("window_tight"))
+		countdown_panel.offset_top = REROLL_TOP + REROLL_SIZE.y + 12.0
+		countdown_panel.offset_bottom = REROLL_TOP + REROLL_SIZE.y + 86.0
+	if waiting_label:
+		waiting_label.add_theme_color_override("font_color", UIKit.C_TEXT)
+	if countdown_label:
+		countdown_label.add_theme_color_override("font_color", UIKit.C_GOLD)
+
+
+func _refresh_reroll_button() -> void:
+	if _evo_mode:
+		reroll_button.text = "%s x%d" % [tr("Karıştır\nÜCRETSİZ" if MobileUIScript.enabled else "Yeniden Karıştır (ÜCRETSİZ)"),
+			_free_rerolls_left()]
+		reroll_button.disabled = _has_chosen or _free_rerolls_left() <= 0 or not _evo_reroll_possible()
+		return
+	if _free_rerolls_left() > 0:
+		reroll_button.text = "Karıştır\nÜCRETSİZ" if MobileUIScript.enabled else "Yeniden Karıştır (ÜCRETSİZ)"
+		reroll_button.disabled = _has_chosen
+		return
+	var cost: int = _reroll_cost()
+	reroll_button.text = tr("Karıştır\n%d altın" if MobileUIScript.enabled else "Yeniden Karıştır (%d altın)") % cost
+	reroll_button.disabled = GameManager.gold < cost or _has_chosen
+
+
+func _evo_reroll_possible() -> bool:
+	var player := get_tree().get_first_node_in_group("player")
+	if player == null or not ("skill_evolutions" in player):
+		return false
+	var shown: Array = _evo_offers.map(func(e: Dictionary) -> String: return str(e["id"]))
+	return SkillEvolutions.available(GameManager.selected_char_id, player.skill_evolutions, screen_level).any(
+		func(e: Dictionary) -> bool: return not shown.has(str(e["id"])))
+
+
+func _reroll_evolution_offers() -> void:
+	var player := get_tree().get_first_node_in_group("player")
+	if player == null or not ("skill_evolutions" in player):
+		return
+	for e: Dictionary in _evo_offers:
+		if not _shown_evo_ids.has(str(e["id"])):
+			_shown_evo_ids.append(str(e["id"]))
+	var pool: Array = SkillEvolutions.available(GameManager.selected_char_id, player.skill_evolutions, screen_level)
+	pool.shuffle()
+	var fresh: Array = pool.filter(func(e: Dictionary) -> bool: return not _shown_evo_ids.has(str(e["id"])))
+	var stale: Array = pool.filter(func(e: Dictionary) -> bool: return _shown_evo_ids.has(str(e["id"])))
+	var n: int = _evo_offers.size()
+	_evo_offers = (fresh + stale).slice(0, n)
+
+
+func _on_reroll_pressed() -> void:
+	if _has_chosen:
+		return
+	if _evo_mode:
+		if _free_rerolls_left() <= 0 or not _evo_reroll_possible():
+			return
+		GameManager.free_evo_rerolls_left -= 1
+		_reroll_evolution_offers()
+		_populate_evolution_rows()
+		_refresh_reroll_button()
+		_animate_cards_in()
+		return
+	if _free_rerolls_left() > 0:
+		_free_rerolls_used += 1
+	else:
+		var cost: int = _reroll_cost()
+		if GameManager.gold < cost:
+			return
+		GameManager.spend_shop_gold(cost)
+		_rerolls_this_screen += 1
+	_populate_cards()
+	_refresh_reroll_button()
+	_animate_cards_in()
+
+
+func _on_card_pressed(id: String, tier: int, card: Button) -> void:
+	if _has_chosen:
+		return
+	if _evo_mode:
+		_play_root_sfx("pick", EVO_PICK_STREAM, EVO_PICK_DB)
+	else:
+		_play_root_sfx("pick", CARD_PICK_STREAM, CARD_PICK_DB)
+	if _market_view:
+		_market_pick(id, tier, card)
+		return
+	_has_chosen = true
+	if is_instance_valid(reroll_button):
+		reroll_button.disabled = true
+	for i in range(cards.size()):
+		if _shine_tweens[i] and _shine_tweens[i].is_valid():
+			_shine_tweens[i].kill()
+		if _card_tweens[i] and _card_tweens[i].is_valid():
+			_card_tweens[i].kill()
+		var other: Button = cards[i]
+		if not is_instance_valid(other):
+			continue
+		other.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		if other == card:
+			continue
+		other.pivot_offset = other.size * 0.5
+		var fade := create_tween().set_parallel(true).set_ease(Tween.EASE_OUT).set_trans(Tween.TRANS_CUBIC)
+		fade.tween_property(other, "modulate", Color(0.55, 0.52, 0.5, 0.35), 0.3)
+		if not _evo_box:
+			TierCardFx.set_hover_glow(other, int(_card_tiers[i]), false)
+			fade.tween_property(other, "scale", Vector2(0.94, 0.94), 0.3)
+	card.modulate = Color(1, 1, 1, 1)
+	var container: Container = card.get_parent() as Container
+	if container:
+		container.queue_sort()
+	if _evo_box:
+		_evo_grow(card, true)
+		var hold: Tween = create_tween()
+		hold.tween_interval(EVO_PICK_HOLD)
+		hold.tween_callback(_finish_pick.bind(id, tier))
+		return
+	var frame: TextureRect = card.get_node_or_null("Frame") as TextureRect
+	var tw: Tween = TierCardFx.celebrate(self, card, frame, tier, _ensure_fx_layer())
+	tw.chain().tween_callback(_finish_pick.bind(id, tier))
+
+
+func _finish_pick(id: String, tier: int) -> void:
+	upgrade_chosen.emit(id, tier)
+
+
+const COMPACT_CARD_COLUMN := true
+const LevelMarketView := preload("res://scripts/level_market_view.gd")
+var _market_view: Control = null
+
+
+func _build_market() -> void:
+	var title_lbl: CanvasItem = get_node_or_null("Title") as CanvasItem
+	if title_lbl:
+		title_lbl.visible = false
+	if countdown_panel:
+		countdown_panel.visible = false
+	var old: CanvasItem = get_node_or_null("Rows") as CanvasItem
+	_market_view = LevelMarketView.new()
+	_market_view.name = "LevelMarket"
+	_market_view.side_panel = side_panel
+	add_child(_market_view)
+	var lvl: int = screen_level if screen_level > 0 else GameManager.team_level
+	_market_view.setup_cards(get_tree().get_first_node_in_group("player"), lvl, cards, reroll_button)
+	if old:
+		old.visible = false
+
+
+func _market_card_data(upgrade: Dictionary, tier: int, count: int) -> Dictionary:
+	var vt: Array = _card_value_texts(upgrade, tier)
+	return {"title": upgrade["title"], "cat": upgrade["cat"], "tier": tier, "value": vt[0], "cost": vt[1], "cost_red": vt[2],
+		"label": upgrade.get("gain_label", "") if bool(upgrade.get("special", false)) else "", "count": count,
+		"icon": str(upgrade.get("icon", upgrade["id"]))}
+
+
+func _market_pick(id: String, tier: int, card: Button) -> void:
+	_has_chosen = true
+	if is_instance_valid(reroll_button):
+		reroll_button.disabled = true
+	for i in range(cards.size()):
+		if _shine_tweens[i] and _shine_tweens[i].is_valid():
+			_shine_tweens[i].kill()
+		if _card_tweens[i] and _card_tweens[i].is_valid():
+			_card_tweens[i].kill()
+		var other: Button = cards[i]
+		if not is_instance_valid(other):
+			continue
+		other.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		if other != card:
+			TierCardFx.set_hover_glow(other, int(_card_tiers[i]), false)
+	card.modulate = Color(1, 1, 1, 1)
+	var container: Container = card.get_parent() as Container
+	if container:
+		container.queue_sort()
+	_market_view.set_chosen(cards.find(card))
+	var tw: Tween = TierCardFx.celebrate(self, card, card.get_node_or_null("Frame") as TextureRect, tier, _ensure_fx_layer())
+	if side_panel:
+		tw.chain().tween_property(_market_view, "position:x", float(_market_view.call("drawer_hidden_x")), LevelMarketView.SIDE_SLIDE_SEC).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_IN)
+	tw.chain().tween_callback(_finish_pick.bind(id, tier))
+
+
+const SkillEvolutions := preload("res://scripts/skill_evolutions.gd")
+const EnchantScreenScript := preload("res://scripts/enchant_screen.gd")
+const EVO_TITLE := "YETENEK EVRİMİ!"
+const EVO_CARD_GAP := 30
+const EVO_CARD_TOP := -340.0
+const EVO_COUNTDOWN_TOP := 216.0
+const EVO_TEXT_FONT_SIZE := 32
+const EVO_TEXT_MIN_FONT_SIZE := 16
+const EVO_TIER_REGULAR := 3
+const EVO_TIER_FINAL := 4
+const EVO_TITLE_COLOR := Color("#fff0d6")
+const EVO_LAYER := 42
+
+var screen_level: int = 0
+var force_evolution: bool = false
+var _evo_mode: bool = false
+var _evo_offers: Array = []
+var _k: float = 1.0
+
+
+func _roll_evolution_offers() -> Array:
+	var char_id: int = GameManager.selected_char_id
+	if not SkillEvolutions.has_evolutions(char_id):
+		return []
+	if not force_evolution and not SkillEvolutions.is_evolution_level(screen_level):
+		return []
+	var player := get_tree().get_first_node_in_group("player")
+	if player == null or not ("skill_evolutions" in player):
+		return []
+	return SkillEvolutions.roll_offer(char_id, player.skill_evolutions, screen_level)
+
+
+func _layout_evolution_cards() -> void:
+	if not MobileUIScript.enabled:
+		_layout_evolution_boxes()
+		return
+	var old: Control = get_node_or_null("CardsContainer") as Control
+	var n: int = clampi(_evo_offers.size(), 1, cards.size())
+	var gap: float = EnchantScreenScript.MOBILE_CARD_GAP if MobileUIScript.enabled else float(EVO_CARD_GAP)
+	_k = MobileUIScript.choice_card_scale(get_viewport(), EnchantScreenScript.CARD_SIZE, 3, gap)
+	var card_size: Vector2 = (EnchantScreenScript.CARD_SIZE * _k).round()
+	var total_w: float = card_size.x * n + gap * (n - 1)
+	var row := HBoxContainer.new()
+	row.name = "EvoCards"
+	row.theme = UIKit.theme()
+	row.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	row.alignment = BoxContainer.ALIGNMENT_CENTER
+	row.add_theme_constant_override("separation", int(gap))
+	row.set_anchors_preset(Control.PRESET_CENTER)
+	row.offset_left = -total_w * 0.5
+	row.offset_right = total_w * 0.5
+	row.offset_top = EVO_CARD_TOP
+	if _k > 1.0:
+		row.offset_top = MobileUIScript.CHOICE_TOP - get_viewport().get_visible_rect().size.y * 0.5
+	row.offset_bottom = row.offset_top + card_size.y
+	_apply_desktop_scale(row)
+	add_child(row)
+	if old:
+		move_child(row, old.get_index())
+		old.visible = false
+	if countdown_panel:
+		countdown_panel.offset_top = EVO_COUNTDOWN_TOP
+		countdown_panel.offset_bottom = EVO_COUNTDOWN_TOP + 74.0
+	for card: Button in cards:
+		if not is_instance_valid(card):
+			continue
+		card.reparent(row, false)
+		card.custom_minimum_size = card_size
+		card.clip_contents = false
+		card.set_meta("glow_texture", EnchantScreenScript.GLOW_TEXTURE)
+		card.set_meta("glow_card_size", card_size)
+		card.set_meta("glow_pad", TierCardFx.GLOW_PAD * _k)
+		card.set_meta("glow_colors", EnchantScreenScript.GLOW_COLORS)
+		var frame: TextureRect = card.get_node_or_null("Frame") as TextureRect
+		if frame:
+			frame.offset_right = card_size.x
+			frame.offset_bottom = card_size.y
+		for n_name in ["Content", "SelectGlow"]:
+			var node: CanvasItem = card.get_node_or_null(n_name) as CanvasItem
+			if node:
+				node.visible = false
+		var icon_rect: Rect2 = EnchantScreenScript.card_rect(EnchantScreenScript.ICON_RECT, _k)
+		var icon := TextureRect.new()
+		icon.name = "EvoIcon"
+		icon.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		icon.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+		icon.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		icon.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+		card.add_child(icon)
+		icon.position = icon_rect.position
+		icon.size = icon_rect.size
+		var key_box: float = 32.0 * _k
+		_row_label(card, "EvoKey", Rect2(icon_rect.end - Vector2(key_box, key_box), Vector2(key_box, key_box)), 40 if _k > 1.0 else 24, UIKit.C_CREAM, HORIZONTAL_ALIGNMENT_RIGHT)
+		var key_lbl: Label = card.get_node("EvoKey") as Label
+		key_lbl.add_theme_constant_override("outline_size", 6)
+		key_lbl.add_theme_color_override("font_outline_color", UIKit.C_OUTLINE)
+		var head_fs: int = EnchantScreenScript.header_fonts(_k)[0]
+		_row_label(card, "EvoTier", EnchantScreenScript.card_rect(EnchantScreenScript.TIER_RECT, _k), head_fs, UIKit.C_CREAM, HORIZONTAL_ALIGNMENT_LEFT)
+		_row_label(card, "EvoSkill", EnchantScreenScript.card_rect(EnchantScreenScript.CATEGORY_RECT, _k), head_fs, EnchantScreenScript.DIM_COLOR, HORIZONTAL_ALIGNMENT_LEFT)
+		for lbl_name in ["EvoTier", "EvoSkill"]:
+			(card.get_node(lbl_name) as Label).clip_text = true
+		var text := RichTextLabel.new()
+		text.name = "EvoDesc"
+		text.bbcode_enabled = true
+		text.fit_content = false
+		text.scroll_active = false
+		text.clip_contents = true
+		text.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		text.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		text.add_theme_color_override("default_color", EnchantScreenScript.DIM_COLOR)
+		text.add_theme_constant_override("line_separation", 2)
+		_set_desc_font_size(text, EVO_TEXT_FONT_SIZE)
+		card.add_child(text)
+		text.position = EnchantScreenScript.card_rect(EnchantScreenScript.TEXT_RECT, _k).position
+		text.size = EnchantScreenScript.card_rect(EnchantScreenScript.TEXT_RECT, _k).size
+
+
+func _populate_evolution_rows() -> void:
+	var player := get_tree().get_first_node_in_group("player")
+	for i in range(cards.size()):
+		var card: Button = cards[i]
+		if not is_instance_valid(card):
+			continue
+		for conn in card.pressed.get_connections():
+			card.pressed.disconnect(conn["callable"])
+		card.text = ""
+		if i >= _evo_offers.size():
+			card.visible = false
+			card.disabled = true
+			continue
+		var evo: Dictionary = _evo_offers[i]
+		var tier: int = EVO_TIER_FINAL if bool(evo.get("final", false)) else EVO_TIER_REGULAR
+		card.pressed.connect(_on_card_pressed.bind(SkillEvolutions.CHOICE_PREFIX + str(evo["id"]), tier, card))
+		_card_tiers[i] = tier
+		if _evo_box:
+			_apply_evo_box_style(card, tier, false)
+		else:
+			_apply_card_tier_frame(card, tier)
+			if _shine_tweens[i] and _shine_tweens[i].is_valid():
+				_shine_tweens[i].kill()
+			_shine_tweens[i] = TierCardFx.start_idle_shine(self, card.get_node_or_null("Frame") as TextureRect, tier, 0.5 + 0.35 * i)
+		_fill_evolution_card(card, evo, tier, player)
+	if _evo_box:
+		_size_evolution_boxes.call_deferred()
+	else:
+		_fit_evolution_desc.call_deferred()
+
+
+func _fill_evolution_card(card: Button, evo: Dictionary, tier: int, player: Node) -> void:
+	var char_id: int = GameManager.selected_char_id
+	var slot: String = str(evo.get("slot", "skill"))
+	var def: Dictionary = Characters.get_def(char_id)
+	var key: String = str(SkillEvolutions.SLOT_KEYS.get(slot, "Q"))
+	var owned: Dictionary = player.skill_evolutions if player != null and "skill_evolutions" in player else {}
+	var total: int = SkillEvolutions.slot_list(char_id, slot).size()
+	var next_n: int = SkillEvolutions.owned_count(char_id, slot, owned) + 1
+	if _evo_box:
+		_fill_evolution_box(card, evo, tier, def, key, total, next_n - 1)
+		return
+	var tier_lbl: Label = card.get_node("EvoTier") as Label
+	tier_lbl.text = "FİNAL EVRİM" if tier == EVO_TIER_FINAL else tr("EVRİM %d/%d") % [next_n, total]
+	tier_lbl.add_theme_color_override("font_color", EnchantScreenScript.TIER_TEXT[clampi(tier, 1, 4) - 1])
+	EnchantScreenScript._fit_header(tier_lbl, EnchantScreenScript.card_rect(EnchantScreenScript.TIER_RECT, _k).size.x, EnchantScreenScript.header_fonts(_k))
+	var skill_lbl: Label = card.get_node("EvoSkill") as Label
+	skill_lbl.text = "%s  ·  %s" % [key, tr(str(def.get(slot + "_evo_name", def.get(slot + "_name", ""))))]
+	EnchantScreenScript._fit_header(skill_lbl, EnchantScreenScript.card_rect(EnchantScreenScript.CATEGORY_RECT, _k).size.x, EnchantScreenScript.header_fonts(_k))
+	(card.get_node("EvoKey") as Label).text = key
+	(card.get_node("EvoDesc") as RichTextLabel).text = "[color=#%s]%s[/color]\n\n%s" % [
+		EVO_TITLE_COLOR.to_html(false), tr(str(evo.get("name", ""))), _evo_desc_bbcode(Loc.pct(tr(str(evo.get("desc", "")))))]
+	var icon_path: String = str(def.get(slot + "_icon", ""))
+	var icon: TextureRect = card.get_node("EvoIcon") as TextureRect
+	icon.texture = (load(icon_path) as Texture2D) if (icon_path != "" and ResourceLoader.exists(icon_path)) else null
+
+
+func _evo_desc_bbcode(text: String, num_col: Color = ROW_VALUE_COLOR) -> String:
+	var regex := RegEx.new()
+	if regex.compile("%?\\d+(?:[.,]\\d+)?(?:\\s*saniye)?") != OK:
+		return text
+	var out: String = ""
+	var last: int = 0
+	for m in regex.search_all(text):
+		out += text.substr(last, m.get_start() - last)
+		out += "[color=#%s]%s[/color]" % [num_col.to_html(false), m.get_string()]
+		last = m.get_end()
+	return out + text.substr(last)
+
+
+func _fit_evolution_desc() -> void:
+	if not is_inside_tree():
+		return
+	for card: Button in cards:
+		if not is_instance_valid(card) or not card.visible:
+			continue
+		var desc: RichTextLabel = card.get_node_or_null("EvoDesc") as RichTextLabel
+		if desc == null:
+			continue
+		var fs: int = EVO_TEXT_FONT_SIZE if _k <= 1.0 else int(EnchantScreenScript.body_fonts(_k)[0])
+		_set_desc_font_size(desc, fs)
+		await get_tree().process_frame
+		if not is_instance_valid(desc):
+			return
+		while fs > EVO_TEXT_MIN_FONT_SIZE and float(desc.get_content_height()) > desc.size.y:
+			fs -= 8
+			_set_desc_font_size(desc, fs)
+			await get_tree().process_frame
+			if not is_instance_valid(desc):
+				return
+
+
+const EvoPixelBox := preload("res://scripts/pixel_box.gd")
+const EVO_BOX_W := 390.0
+const EVO_BOX_MIN_H := 480.0
+const EVO_BOX_GAP := 36
+const EVO_BOX_TOP := 150.0
+const EVO_BOX_BORDER := 3
+const EVO_BOX_RADIUS := 15
+const EVO_BOX_EDGE_ALPHA := 0.8
+const EVO_BOX_PAD := 21.0
+const EVO_BOX_INNER := EVO_BOX_W - 2.0 * EVO_BOX_PAD
+const EVO_WELL_PAD := 18.0
+const EVO_WELL_RADIUS := 12
+const EVO_SLOT_ICON := 96.0
+const EVO_KEYCAP := 48.0
+const EVO_KEYCAP_OUT := 12.0
+const EVO_HOVER_SCALE := 1.05
+const EVO_HOVER_TIME := 0.22
+const EVO_PICK_HOLD := 0.45
+const EVO_COUNTDOWN_GAP := 18.0
+var _evo_box: bool = false
+
+
+class EvoKeyCap extends Control:
+	const HTK := preload("res://scripts/hud_theme.gd")
+	var key: String = "Q"
+	var box: StyleBox = null
+
+	func _draw() -> void:
+		if box:
+			draw_style_box(box, Rect2(Vector2.ZERO, size))
+		var font: Font = get_theme_default_font()
+		if font == null:
+			return
+		var base: float = roundf((size.y + 28.0) * 0.5) - 7.0
+		draw_string(font, Vector2(0, base + 4.0), key, HORIZONTAL_ALIGNMENT_CENTER, size.x, 32, Color(HTK.DEEP, 0.6))
+		draw_string(font, Vector2(0, base), key, HORIZONTAL_ALIGNMENT_CENTER, size.x, 32, HTK.TEXT)
+
+
+class EvoPips extends Control:
+	const HTP := preload("res://scripts/hud_theme.gd")
+	const PX := 3.0
+	const CELL := 15.0
+	const DIAMOND := 21.0
+	const GAP := 9.0
+	var total: int = 1
+	var owned: int = 0
+	var edge: Color = Color.WHITE
+
+	func setup(t: int, o: int, e: Color) -> void:
+		total = maxi(1, t)
+		owned = clampi(o, 0, total - 1)
+		edge = e
+		custom_minimum_size = Vector2((total - 1) * (CELL + GAP) + DIAMOND, DIAMOND)
+		update_minimum_size()
+		queue_redraw()
+
+	func _draw() -> void:
+		var x: float = 0.0
+		for i in total:
+			var col: Color = edge if i < owned else HTP.ACCENT
+			var filled: bool = i <= owned
+			if i == total - 1:
+				var rows := [1, 3, 5, 7, 5, 3, 1]
+				for r in 7:
+					draw_rect(Rect2(x + (7 - rows[r]) * 0.5 * PX, r * PX, rows[r] * PX, PX), col if filled else HTP.WIN_LINE)
+				if not filled:
+					var inner := [1, 3, 5, 3, 1]
+					for r in 5:
+						draw_rect(Rect2(x + (7 - inner[r]) * 0.5 * PX, (r + 1) * PX, inner[r] * PX, PX), HTP.WIN_INSET)
+			else:
+				var y: float = (DIAMOND - CELL) * 0.5
+				if filled:
+					draw_rect(Rect2(x, y, CELL, CELL), col)
+				else:
+					draw_rect(Rect2(x, y, CELL, CELL), HTP.WIN_LINE)
+					draw_rect(Rect2(x + PX, y + PX, CELL - 2.0 * PX, CELL - 2.0 * PX), HTP.WIN_INSET)
+				x += CELL + GAP
+
+
+func _evo_sb(fill: Color, edge: Color, bw: int, r: int, center: bool = true) -> StyleBox:
+	var s := EvoPixelBox.new()
+	s.bg_color = fill
+	if edge.a > 0.0 and bw > 0:
+		s.border_color = edge
+		s.set_border_width_all(bw)
+	s.set_corner_radius_all(r)
+	s.draw_center = center
+	s.set_content_margin_all(0)
+	return s
+
+
+func _evo_label(n: String, fs: int, col: Color) -> Label:
+	var l := Label.new()
+	l.name = n
+	l.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	l.add_theme_font_size_override("font_size", fs)
+	l.add_theme_color_override("font_color", col)
+	return l
+
+
+func _evo_gap(h: float) -> Control:
+	var c := Control.new()
+	c.custom_minimum_size = Vector2(0, h)
+	c.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	return c
+
+
+func _layout_evolution_boxes() -> void:
+	_evo_box = true
+	_k = 1.0
+	var old: Control = get_node_or_null("CardsContainer") as Control
+	var n: int = clampi(_evo_offers.size(), 1, cards.size())
+	var total_w: float = EVO_BOX_W * n + EVO_BOX_GAP * (n - 1)
+	var row := HBoxContainer.new()
+	row.name = "EvoCards"
+	row.theme = UIKit.theme()
+	row.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	row.alignment = BoxContainer.ALIGNMENT_CENTER
+	row.add_theme_constant_override("separation", EVO_BOX_GAP)
+	row.set_anchors_preset(Control.PRESET_CENTER_TOP)
+	row.offset_left = -roundf(total_w * 0.5)
+	row.offset_right = row.offset_left + total_w
+	row.offset_top = EVO_BOX_TOP
+	row.offset_bottom = EVO_BOX_TOP + 600.0
+	UiAnim.skip(row)
+	add_child(row)
+	if old:
+		move_child(row, old.get_index())
+		old.visible = false
+	for card: Button in cards:
+		if not is_instance_valid(card):
+			continue
+		card.reparent(row, false)
+		card.custom_minimum_size = Vector2(EVO_BOX_W, 0)
+		card.clip_contents = false
+		card.scale = Vector2.ONE
+		for n_name in ["Frame", "Content", "SelectGlow"]:
+			var node: CanvasItem = card.get_node_or_null(n_name) as CanvasItem
+			if node:
+				node.visible = false
+		var body := VBoxContainer.new()
+		body.name = "EvoBody"
+		body.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		body.add_theme_constant_override("separation", 15)
+		card.add_child(body)
+		body.set_anchors_preset(Control.PRESET_FULL_RECT)
+		body.offset_left = EVO_BOX_PAD
+		body.offset_top = EVO_BOX_PAD
+		body.offset_right = -EVO_BOX_PAD
+		body.offset_bottom = -EVO_BOX_PAD
+		var head := HBoxContainer.new()
+		head.name = "EvoHead"
+		head.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		head.add_theme_constant_override("separation", 18)
+		body.add_child(head)
+		var slot := Control.new()
+		slot.name = "EvoSlot"
+		slot.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		slot.custom_minimum_size = Vector2.ONE * (EVO_SLOT_ICON + EVO_KEYCAP_OUT)
+		head.add_child(slot)
+		var icon := TextureRect.new()
+		icon.name = "EvoIcon"
+		icon.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		icon.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+		icon.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		icon.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+		slot.add_child(icon)
+		icon.position = Vector2.ZERO
+		icon.size = Vector2.ONE * EVO_SLOT_ICON
+		var cap := EvoKeyCap.new()
+		cap.name = "EvoKey"
+		cap.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		cap.box = UIKit.button_style("hud", "normal", true)
+		slot.add_child(cap)
+		cap.position = Vector2.ONE * (EVO_SLOT_ICON - EVO_KEYCAP + EVO_KEYCAP_OUT)
+		cap.size = Vector2.ONE * EVO_KEYCAP
+		var info := VBoxContainer.new()
+		info.name = "EvoInfo"
+		info.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		info.alignment = BoxContainer.ALIGNMENT_CENTER
+		info.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		info.add_theme_constant_override("separation", 3)
+		head.add_child(info)
+		var tier_lbl := _evo_label("EvoTier", 32, HT.ACCENT)
+		tier_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
+		info.add_child(tier_lbl)
+		var skill_lbl := _evo_label("EvoSkill", 24, HT.DIM)
+		skill_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
+		info.add_child(skill_lbl)
+		info.add_child(_evo_gap(6))
+		var pips := EvoPips.new()
+		pips.name = "EvoPips"
+		pips.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		pips.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+		info.add_child(pips)
+		var well := PanelContainer.new()
+		well.name = "EvoWellBox"
+		well.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		well.size_flags_vertical = Control.SIZE_EXPAND_FILL
+		var wsb: StyleBox = _evo_sb(HT.WIN_INSET, Color(0, 0, 0, 0), 0, EVO_WELL_RADIUS)
+		wsb.set_content_margin_all(EVO_WELL_PAD)
+		well.add_theme_stylebox_override("panel", wsb)
+		body.add_child(well)
+		var wv := VBoxContainer.new()
+		wv.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		wv.add_theme_constant_override("separation", 12)
+		well.add_child(wv)
+		var name_lbl := _evo_label("EvoName", 48, HT.ACCENT)
+		name_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
+		name_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		name_lbl.custom_minimum_size.x = EVO_BOX_INNER - 2.0 * EVO_WELL_PAD
+		wv.add_child(name_lbl)
+		var text := RichTextLabel.new()
+		text.name = "EvoDesc"
+		text.bbcode_enabled = true
+		text.fit_content = true
+		text.scroll_active = false
+		text.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		text.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		text.custom_minimum_size.x = EVO_BOX_INNER - 2.0 * EVO_WELL_PAD
+		text.add_theme_color_override("default_color", HT.TEXT)
+		text.add_theme_constant_override("line_separation", 8)
+		_set_desc_font_size(text, EVO_TEXT_FONT_SIZE)
+		wv.add_child(text)
+
+
+func _apply_evo_box_style(card: Button, tier: int, _chosen: bool) -> void:
+	var is_final: bool = tier == EVO_TIER_FINAL
+	var edge: Color = Color(HT.EVO_FINAL_EDGE if is_final else HT.EVO_EDGE, EVO_BOX_EDGE_ALPHA)
+	var base: StyleBox = _evo_sb(HT.EVO_FINAL_FILL if is_final else HT.EVO_FILL, edge, EVO_BOX_BORDER, EVO_BOX_RADIUS)
+	for st: String in ["normal", "disabled", "hover", "pressed", "hover_pressed"]:
+		card.add_theme_stylebox_override(st, base)
+	card.add_theme_stylebox_override("focus", StyleBoxEmpty.new())
+	card.modulate = Color(1, 1, 1, 1)
+
+
+func _evo_grow(card: Button, on: bool) -> void:
+	if not is_instance_valid(card):
+		return
+	card.pivot_offset = (card.size * 0.5).round()
+	var old: Variant = card.get_meta("evo_grow_tw") if card.has_meta("evo_grow_tw") else null
+	if old is Tween and (old as Tween).is_valid():
+		(old as Tween).kill()
+	var tw: Tween = create_tween().set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+	tw.tween_property(card, "scale", Vector2.ONE * (EVO_HOVER_SCALE if on else 1.0), EVO_HOVER_TIME)
+	card.set_meta("evo_grow_tw", tw)
+
+
+func _fill_evolution_box(card: Button, evo: Dictionary, tier: int, def: Dictionary, key: String, total: int, have: int) -> void:
+	var slot: String = str(evo.get("slot", "skill"))
+	var is_final: bool = tier == EVO_TIER_FINAL
+	(card.find_child("EvoTier", true, false) as Label).text = "FİNAL EVRİM" if is_final else tr("EVRİM %d/%d") % [have + 1, total]
+	(card.find_child("EvoSkill", true, false) as Label).text = str(def.get(slot + "_evo_name", def.get(slot + "_name", "")))
+	(card.find_child("EvoName", true, false) as Label).text = str(evo.get("name", ""))
+	(card.find_child("EvoDesc", true, false) as RichTextLabel).text = _evo_desc_bbcode(Loc.pct(tr(str(evo.get("desc", "")))), HT.PRICE)
+	(card.find_child("EvoPips", true, false) as EvoPips).setup(total, total - 1 if is_final else have, HT.EVO_FINAL_EDGE if is_final else HT.EVO_EDGE)
+	var cap: EvoKeyCap = card.find_child("EvoKey", true, false) as EvoKeyCap
+	cap.key = key
+	cap.queue_redraw()
+	var icon_path: String = str(def.get(slot + "_icon", ""))
+	(card.find_child("EvoIcon", true, false) as TextureRect).texture = (load(icon_path) as Texture2D) if (icon_path != "" and ResourceLoader.exists(icon_path)) else null
+
+
+func _size_evolution_boxes() -> void:
+	if not is_inside_tree():
+		return
+	await get_tree().process_frame
+	await get_tree().process_frame
+	if not is_instance_valid(self) or not is_inside_tree():
+		return
+	var h: float = 0.0
+	for card: Button in cards:
+		if not is_instance_valid(card) or not card.visible:
+			continue
+		var body: Control = card.get_node_or_null("EvoBody") as Control
+		if body:
+			h = maxf(h, body.get_combined_minimum_size().y)
+	h = maxf(EVO_BOX_MIN_H, ceilf(h + 2.0 * EVO_BOX_PAD))
+	for card: Button in cards:
+		if is_instance_valid(card):
+			card.custom_minimum_size = Vector2(EVO_BOX_W, h)
+	var row: Control = get_node_or_null("EvoCards") as Control
+	if row:
+		row.offset_bottom = row.offset_top + h
+	var mid: float = get_viewport().get_visible_rect().size.y * 0.5
+	var below: float = EVO_BOX_TOP + h + EVO_COUNTDOWN_GAP - mid
+	if is_instance_valid(reroll_button) and reroll_button.visible:
+		reroll_button.offset_top = below
+		reroll_button.offset_bottom = below + REROLL_SIZE.y
+		below += REROLL_SIZE.y + 12.0
+	if countdown_panel:
+		countdown_panel.offset_top = below
+		countdown_panel.offset_bottom = below + 74.0

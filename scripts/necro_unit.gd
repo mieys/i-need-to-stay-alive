@@ -25,6 +25,7 @@ const CATCH_UP_ROUTE_SPEED_MULT := 2.5
 const TARGET_SCAN_INTERVAL := 0.2
 const RANK_POLL_INTERVAL := 0.5
 const INCOMING_CONTACT_RANGE := 40.0
+const INCOMING_BOSS_QUERY_RADIUS := 160.0
 const INCOMING_TICK_INTERVAL := 1.0
 const INCOMING_FALLBACK_DAMAGE := 6.0
 const PET_SEPARATION_GAP := 2.0
@@ -59,6 +60,7 @@ var lifespan: float = 30.0
 var temporary: bool = false
 var reborn_used: bool = false
 var riposte: bool = false
+var rank_key: String = ""
 var volley: bool = false
 var max_health: float = 50.0
 var health: float = 50.0
@@ -156,6 +158,10 @@ func is_ranged() -> bool:
 
 func _is_knight() -> bool:
 	return unit_key == "knight" or unit_key == "ghost_knight"
+
+
+func _rank_key() -> String:
+	return rank_key if kind == "warrior" and not rank_key.is_empty() else unit_key
 
 
 func set_unit(key: String) -> void:
@@ -350,6 +356,9 @@ func _seek_radius() -> float:
 
 
 func _update_focus_target(delta: float) -> void:
+	if HouseSiege.muted(owner_player, self):
+		_focus_target = null
+		return
 	_scan_timer -= delta
 	if _target_ok(_focus_target):
 		if global_position.distance_to(_focus_target.global_position) <= _seek_radius() and _in_owner_vision(_focus_target.global_position):
@@ -768,7 +777,7 @@ func _do_strike() -> void:
 			NecroMath.KNIGHT_SUPER_STUN)
 		return
 	var dmg: float = attack_power * dmg_mult * aura
-	if NecroMath.warrior_cleaves(unit_key):
+	if NecroMath.warrior_cleaves(_rank_key()):
 		_hit_arc(dmg)
 	elif _target_ok(_strike_target) and global_position.distance_to(_strike_target.global_position) <= MELEE_STOP_RANGE + MELEE_HIT_SLACK + 8.0:
 		_hit(_strike_target, dmg, false)
@@ -867,7 +876,7 @@ func _process_reborn(delta: float) -> void:
 
 
 func _send_fx(t: String, from: Vector2, to: Vector2, ghost: bool) -> void:
-	if not NetworkManager.is_multiplayer_active or network_instance_id.is_empty():
+	if not NetworkManager.net_active(self) or network_instance_id.is_empty():
 		return
 	NetworkManager.send_player_vfx(multiplayer.get_unique_id(), "necro_fx", from, {"t": t, "to": to, "g": ghost})
 
@@ -878,10 +887,14 @@ func _process_incoming_damage(delta: float) -> void:
 		return
 	var hits: Array[float] = []
 	var sources: Array[Node2D] = []
-	for e in EnemyQueryScript.candidates(get_tree(), global_position, INCOMING_CONTACT_RANGE + 1.0):
-		if not is_instance_valid(e) or e.get("is_dead") == true or e.get("is_frozen") == true:
+	for e in EnemyQueryScript.candidates(get_tree(), global_position, INCOMING_BOSS_QUERY_RADIUS):
+		if not is_instance_valid(e) or e.get("is_dead") == true or e.get("is_frozen") == true or e.get("is_feared") == true:
 			continue
-		if global_position.distance_to(e.global_position) <= INCOMING_CONTACT_RANGE:
+		var reach: float = INCOMING_CONTACT_RANGE
+		if _is_boss(e):
+			var body: Variant = e.get("_body_radius")
+			reach = maxf(reach, (float(body) if body != null else 20.0) + NecroMath.BOSS_SWING_REACH)
+		if global_position.distance_to(e.global_position) <= reach:
 			hits.append(float(e.get("contact_damage")) if "contact_damage" in e else INCOMING_FALLBACK_DAMAGE)
 			sources.append(e as Node2D)
 	if hits.is_empty():
@@ -893,6 +906,10 @@ func _process_incoming_damage(delta: float) -> void:
 		take_damage(hits[i], sources[i])
 
 
+func _is_boss(n: Variant) -> bool:
+	return is_instance_valid(n) and n.get("is_boss") == true
+
+
 func _melee_kind() -> bool:
 	return not is_ranged()
 
@@ -901,7 +918,7 @@ func take_damage(amount: float, source: Node2D = null) -> void:
 	if is_dead or amount <= 0.0 or _action == "rise" or _is_network_visual:
 		return
 	if _melee_kind():
-		var blk: float = NecroMath.warrior_block_chance(unit_key)
+		var blk: float = NecroMath.warrior_block_chance(_rank_key())
 		if riposte:
 			blk = maxf(blk, NecroMath.EVO_RIPOSTE_BLOCK_CHANCE)
 		if blk > 0.0 and randf() < blk:
@@ -910,7 +927,8 @@ func take_damage(amount: float, source: Node2D = null) -> void:
 			if riposte:
 				_riposte(source)
 			return
-	var dmg: float = NecroMath.capped_hit(kind, NecroMath.max_hp(kind, owner_ap), amount)
+	var dmg: float = amount * NecroMath.BOSS_HIT_MULT if _is_boss(source) \
+		else NecroMath.capped_hit(kind, NecroMath.max_hp(kind, owner_ap), amount)
 	_shield_idle = 0.0
 	if shield > 0.0:
 		var absorbed: float = minf(shield, dmg)
@@ -1001,7 +1019,7 @@ func _net_code() -> int:
 
 
 func _broadcast_network_state(delta: float) -> void:
-	if not NetworkManager.is_multiplayer_active or network_instance_id.is_empty():
+	if not NetworkManager.net_active(self) or network_instance_id.is_empty():
 		return
 	_net_timer -= delta
 	if _net_timer > 0.0:

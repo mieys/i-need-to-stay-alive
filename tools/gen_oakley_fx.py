@@ -621,13 +621,13 @@ def _entangle_frame(size, mode, i, n):
         frag_t = (i + 1) / n
         grow = 1.0 - ease_in(frag_t)
         alpha = 1.0 if i < 2 else [0.8, 0.8, 0.55, 0.3][min(3, i - 2)]
-    # zemin: dama desenli karartilmis toprak (ayak altinda, arka katman)
+    # zemin: duz karartilmis toprak (ayak altinda, arka katman)
     grx, gry = rc + 3.5, (rc + 3.5) * 0.36
     ga = alpha * (min(1.0, (i + 1) / 2.0) if mode == "grow" else 1.0)
     for yy in range(H):
         for xx in range(W):
-            if ((xx + 0.5 - cx) / grx) ** 2 + ((yy + 0.5 - gy) / gry) ** 2 <= 1.0 and (xx + yy) % 2 == 0:
-                back.put(xx, yy, S_DARK, 0.55 * ga)
+            if ((xx + 0.5 - cx) / grx) ** 2 + ((yy + 0.5 - gy) / gry) ** 2 <= 1.0:
+                back.put(xx, yy, S_DARK, 0.3 * ga)
     for k in range(count):
         th0 = 2 * math.pi * k / count + 0.3 + 0.5 * h01(k, 4)
         hk = hmax * (0.72 + 0.28 * h01(k, 5))

@@ -1,7 +1,7 @@
 extends Sprite2D
 
 
-const ART := 2.0
+const ART := 1.56
 
 var fps: float = 14.0
 var _t: float = 0.0

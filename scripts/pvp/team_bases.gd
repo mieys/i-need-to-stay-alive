@@ -49,7 +49,7 @@ func _ready() -> void:
 
 
 func _decides() -> bool:
-	return not NetworkManager.is_multiplayer_active or NetworkManager.is_host
+	return not NetworkManager.net_active(self) or NetworkManager.is_host
 
 
 func _on_bases_received() -> void:

@@ -70,7 +70,7 @@ func test_dead_enemy_leaves_gold_that_is_collected_by_proximity() -> void:
 	var drops: Array = get_tree().get_nodes_in_group("gold_drops").filter(func(n: Node) -> bool: return n.global_position.distance_to(Vector2(5000, 5000)) < 40.0)
 	assert(drops.size() == 1, "yerde tek altın düşmeli: %d" % drops.size())
 	assert(GameManager.gold == before, "düşen altın yerdeyken eklenmez")
-	assert(int(drops[0].amount) == 23, "miktar +%%15 (20 -> 23): %d" % int(drops[0].amount))
+	assert(int(drops[0].amount) == 30, "miktar x1,5 (20 -> 30): %d" % int(drops[0].amount))
 	## Toplama: oyuncu gövdesi altına değer.
 	var p := Node2D.new()
 	p.add_to_group("player")
@@ -92,13 +92,13 @@ func test_dead_enemy_leaves_gold_that_is_collected_by_proximity() -> void:
 	get_tree().current_scene = prev_scene
 
 
-## 2026-11-13: gelir +%15 (beklenen değer) ve küçük paylar havuzda birikip MIN_COIN'de tek altın olur.
+## 2026-12-13: gelir x1,5 (beklenen değer) ve küçük paylar havuzda birikip MIN_COIN'de tek altın olur.
 func test_income_mult_expected_value_and_pool() -> void:
 	var total: int = 0
 	for i in 2000:
 		total += KillGold.scale_amount(3)
 	var avg: float = float(total) / 2000.0
-	assert(absf(avg - 3.45) < 0.08, "3 x 1,15 beklenen değer ~3,45: %f" % avg)
+	assert(absf(avg - 4.5) < 0.08, "3 x 1,5 beklenen değer ~4,5: %f" % avg)
 	KillGold.reset_pool()
 	for i in 4:
 		assert(KillGold.pool_take(3) == 0, "MIN_COIN altında düşme yok")

@@ -259,7 +259,7 @@ func _keep_overlays_unlit() -> void:
 				var ci := c as CanvasItem
 				if ci == null or ci.has_meta(&"cozy_unlit"):
 					continue
-				if not ["NameLabel", "OverheadBar", "DownedTimerLabel"].has(String(ci.name)):
+				if not ["NameLabel", "OverheadBar", "DownedTimerLabel", "HoldBar"].has(String(ci.name)):
 					continue
 				ci.set_meta(&"cozy_unlit", true)
 				if ci.material == null:

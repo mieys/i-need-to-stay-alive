@@ -348,6 +348,8 @@ func _drop_bush() -> void:
 
 
 func _passive() -> bool:
+	if HouseSiege.muted(owner_player, self) or HideBrushScript.is_hidden(owner_player):
+		return true
 	if owner_player.get("is_dead") == true or owner_player.get("is_downed") == true:
 		return true
 	if owner_player.has_method("is_safe_zone_frozen") and owner_player.call("is_safe_zone_frozen"):
@@ -810,7 +812,7 @@ func _update_visual() -> void:
 
 
 func _net_tick(delta: float) -> void:
-	if not NetworkManager.is_multiplayer_active:
+	if not NetworkManager.net_active(self):
 		return
 	_net_idle += delta
 	if _net_idle >= NET_HEARTBEAT:
@@ -830,7 +832,7 @@ func _net_code() -> int:
 
 func _send_event() -> void:
 	_net_idle = 0.0
-	if is_puppet or not NetworkManager.is_multiplayer_active:
+	if is_puppet or not NetworkManager.net_active(self):
 		return
 	var param: float = _seq_speed if state == S.ATK else (_up_time if state == S.WAKEUP else 0.0)
 	NetworkManager.broadcast_ayi.rpc(multiplayer.get_unique_id(), state, global_position, _net_code(), health / max_health,

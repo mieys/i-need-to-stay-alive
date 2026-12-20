@@ -1,5 +1,7 @@
 extends Control
+const EnchantGlow := preload("res://scripts/enchant_weapon_glow.gd")
 const Loc := preload("res://scripts/localization.gd")
+const WeaponShopLogic := preload("res://scripts/weapon_shop_logic.gd")
 
 
 const WEAPON_ICON_TEXTURES := {
@@ -21,7 +23,7 @@ const WEAPON_ICON_TEXTURES := {
 	"gokkusagi": preload("res://assets/weapons/yeni/gokkusagi.png"),
 	"mizrak": preload("res://assets/weapons/zanaat/mizrak_L1.png"),
 	"kalkan": preload("res://assets/weapons/zanaat/kalkan_L1.png"),
-	"yinyang": preload("res://assets/weapons/zanaat/yinyang_L1.png"),
+	"yinyang": preload("res://assets/weapons/yeni/yinyang_kure.png"),
 	"pompali": preload("res://assets/weapons/pompali/icon.png"),
 	"makineli": preload("res://assets/weapons/makineli/icon.png"),
 }
@@ -29,7 +31,7 @@ const WEAPON_NAMES := {
 	"dagger": "Bıçak", "fire_staff": "Ateş Asası", "lightning_staff": "Yıldırım Asası", "tabanca": "Tabanca",
 	"tuftuf": "Zehir Asası", "tufek": "Tüfek", "arcane": "Arcane Asası", "yay": "Yay",
 	"crossbow": "Arbalet", "boomerang": "Çakram", "buz_asasi": "Buz Asası", "fisek": "Dinamit",
-	"pence": "Tırpan", "topuz": "Balyoz", "uzunkilic": "Uzunkılıç", "gokkusagi": "Gökkuşağı Asası", "mizrak": "Mızrak", "kalkan": "Kalkan", "yinyang": "Yin Yang Kitabı", "pompali": "Pompalı Tüfek", "makineli": "Hafif Makineli Tüfek",
+	"pence": "Tırpan", "topuz": "Balyoz", "uzunkilic": "Uzunkılıç", "gokkusagi": "Gökkuşağı Asası", "mizrak": "Mızrak", "kalkan": "Kalkan", "yinyang": "Sihirli Küre", "pompali": "Pompalı Tüfek", "makineli": "Hafif Makineli Tüfek",
 }
 
 const ITEM_TINTS := {
@@ -50,6 +52,8 @@ signal closed
 @onready var items_grid: GridContainer = $Frame/ItemsScroll/ItemsGrid
 
 const GoldRewardFx := preload("res://scripts/gold_reward_fx.gd")
+const WeaponCombosScript := preload("res://scripts/weapon_combos.gd")
+const ComboTextScript := preload("res://scripts/weapon_combo_text.gd")
 const SLOT_SIZE := 80.0
 const SLOT_INSET := 8.0
 var _mobile: bool = false
@@ -357,7 +361,11 @@ func _refresh_weapons() -> void:
 			var trait_def: Dictionary = EnchantDefs.get_def(str(trait_rec.get("id", "")))
 			if not trait_def.is_empty():
 				var done: int = (EnchantDefs.upgrades_taken(trait_rec) as Array).size() + (1 if EnchantDefs.is_complete(trait_rec) else 0)
-				trait_line = Loc.t("\nEfsun: %s (%d/%d)") % [str(trait_def["name"]), done, (trait_def["upgrades"] as Array).size() + 1]
+				var total: int = EnchantDefs.STEP_CARDS + 1
+				if EnchantDefs.uses_groups(trait_rec):
+					done = EnchantDefs.groups_taken(trait_rec).size()
+					total = EnchantDefs.groups_of(trait_rec).size()
+				trait_line = Loc.t("\nEfsun: %s (%d/%d)") % [str(trait_def["name"]), done, total]
 			btn.tooltip_text = Loc.t("%s Lv%d%s\n\nSatmak için tıklayın (+%d Altın%s)") % [WEAPON_NAMES.get(key, key), level, trait_line, refund,
 					(Loc.t(", +%d Silah Parçacığı") % shard_refund) if shard_refund > 0 else ""]
 			btn.pressed.connect(_on_sell_weapon_equip.bind(i))
@@ -428,17 +436,10 @@ func _do_sell_weapon_equip(index: int) -> void:
 	if GameManager.owned_weapons.size() <= 1:
 		return
 
-	var entry: Dictionary = GameManager.owned_weapons[index]
-	var refund: int = EnchantDefs.sell_refund_gold(entry)
-	var shard_refund: int = EnchantDefs.sell_refund_shards(entry)
 	var shatter: Array = _ch_icon_rect(_ch_weapon_icons.get(index) as TextureRect)
 
-	if player and is_instance_valid(player) and player.has_method("remove_owned_weapon"):
-		player.remove_owned_weapon(index)
-
-	GameManager.owned_weapons.remove_at(index)
-	GameManager.gold += refund
-	GameManager.add_weapon_shards(shard_refund)
+	var got: Array = WeaponShopLogic.sell_weapon(player, index)
+	var refund: int = int(got[0]) if not got.is_empty() else 0
 	if not shatter.is_empty() and refund > 0:
 		GoldRewardFx.show_shatter(get_tree(), refund, shatter[0], shatter[1], shatter[2])
 	_last_weapons_signature = ""
@@ -1265,9 +1266,7 @@ func _ch_weapon_tier(entry: Dictionary) -> int:
 	var ench: Dictionary = entry.get("enchant", {})
 	if ench.is_empty():
 		return 1
-	if bool(ench.get("final", false)):
-		return 5
-	return mini(4, 1 + (ench.get("ups", []) as Array).size())
+	return maxi(1, EnchantGlow.tier_for(ench))
 
 
 func _ch_roman(entry: Dictionary) -> String:
@@ -1338,8 +1337,8 @@ func _ch_build_weapons() -> bool:
 	var sig: String = str(maxw) + "|"
 	for entry: Dictionary in GameManager.owned_weapons:
 		var ench: Dictionary = entry.get("enchant", {})
-		sig += "%s:%d:%d:%d:%s:%d," % [str(entry.get("key", "")), int(entry.get("level", 1)), int(entry.get("shards_spent", 0)),
-				(ench.get("ups", []) as Array).size(), str(ench.get("final", false)), int(ench.get("plus", 0))]
+		sig += "%s:%d:%d:%d:%s:%d:%d," % [str(entry.get("key", "")), int(entry.get("level", 1)), int(entry.get("shards_spent", 0)),
+				(ench.get("ups", []) as Array).size(), str(ench.get("final", false)), int(ench.get("plus", 0)), (ench.get("picks", []) as Array).size()]
 	if sig == _last_weapons_signature:
 		return false
 	_last_weapons_signature = sig
@@ -1717,10 +1716,30 @@ func _ch_detail_weapon(i: int) -> void:
 	if tname != "":
 		body.add_child(_k.lbl("ÖZELLİK: " + tname, 24, _k.c("accent")))
 		body.add_child(_k.wrap(str(EnchantDefs.get_def(str(ench.get("id", ""))).get("desc", "")), 24, _k.c("text"), 540))
+		var picked: String = _ch_stat_summary(ench)
+		if picked != "":
+			body.add_child(_k.wrap(Loc.t("Geliştirmeler: %s") % picked, 24, _k.c("accent"), 540))
+	for c in WeaponCombosScript.rows_for(key, WeaponCombosScript.own_keys(GameManager.owned_weapons), GameManager.combo_levels):
+		var cn: int = int(c["n"])
+		var cname: String = Loc.t(str(WeaponCombosScript.row(cn).get("name", "")))
+		body.add_child(_k.lbl(Loc.t("KOMBO: %s (Sv%d)") % [cname, int(c["lvl"])], 24, _k.c("accent")))
+		body.add_child(_k.wrap(Loc.t(ComboTextScript.desc(cn)), 24, _k.c("text"), 540))
 	var d: String = str(WeaponCatalogScript.DESCRIPTIONS.get(key, ""))
 	if d != "":
 		body.add_child(_k.wrap(d, 24, _k.c("dim"), 540))
 	body.add_child(_k.wrap("Kademesini ve geliştirmelerini demirciden alırsın." if ShopsFlag.enabled else "Kademesini ve geliştirmelerini level pazarından alırsın.", 24, _k.c("dim"), 540))
+
+
+func _ch_stat_summary(ench: Dictionary) -> String:
+	var id: String = str(ench.get("id", ""))
+	var parts: Array = []
+	var units: Dictionary = EnchantDefs.stat_units(ench)
+	for sd: Dictionary in EnchantDefs.WeaponTraits.stat_pool(id):
+		var u: int = int(units.get(str(sd["key"]), 0))
+		if u > 0:
+			var line: Dictionary = EnchantDefs.stat_line(id, {"k": str(sd["key"])})
+			parts.append("%s %d/%d" % [str(line.get("name", "")), u, int(sd["cap"])])
+	return ", ".join(parts)
 
 
 func _ch_detail_shield() -> void:
@@ -1732,7 +1751,7 @@ func _ch_detail_shield() -> void:
 			ShieldEnchantDefs.type_name(key), sub, HudTheme.RIM_HI, null,
 			"Mana kalkanı satılmaz; türünü ve geliştirmelerini demirciden alırsın." if ShopsFlag.enabled else "Mana kalkanı satılmaz; türünü ve geliştirmelerini level pazarından alırsın.", "", false)
 	if not st.is_empty():
-		body.add_child(_ch_line("shield_amount", Loc.t("%d Güç") % int(st["power"]), _k.c("text")))
+		body.add_child(_ch_line("shield_amount", Loc.t("%d Miktar") % int(st["power"]), _k.c("text")))
 		body.add_child(_ch_line("shield_protection", Loc.t("%%%d Soğurma") % int(round(float(st["absorption"]) * 100.0)), _k.c("text")))
 		body.add_child(_ch_line("shield_regen", Loc.t("%s / sn Yenilenme") % HudStatPanel._num(float(st["regen"])), _k.c("text")))
 		var delay: float = float(st["delay"])

@@ -2,13 +2,8 @@ extends RefCounted
 const Loc := preload("res://scripts/localization.gd")
 
 
-const RunRecordsScript: GDScript = preload("res://scripts/run_records.gd")
-const AchievementsScript: GDScript = preload("res://scripts/achievements.gd")
 const TierDisplayScript: GDScript = preload("res://scripts/tier_display.gd")
 const MetaProgressScript: GDScript = preload("res://scripts/meta_progress.gd")
-const KeyIconScript := preload("res://scripts/key_icon.gd")
-
-const STAT_FS := 24
 
 
 @warning_ignore("integer_division")
@@ -20,66 +15,6 @@ static func format_time(seconds: float) -> String:
 	if h > 0:
 		return "%d:%02d:%02d" % [h, m, s]
 	return "%02d:%02d" % [m, s]
-
-
-static func summary_row(summary: Dictionary) -> HBoxContainer:
-	var row := HBoxContainer.new()
-	row.name = "SummaryRow"
-	row.alignment = BoxContainer.ALIGNMENT_CENTER
-	row.add_theme_constant_override("separation", 36)
-	_add_stat(row, "SÜRE", format_time(float(summary.get("time", 0.0))))
-	_add_stat(row, "KADEME", TierDisplayScript.to_roman(int(summary.get("tier", 1))))
-	if int(summary.get("layer", 0)) > 0:
-		_add_stat(row, "SONSUZ KAT", str(int(summary["layer"])))
-	_add_stat(row, "ÖLDÜRME", str(int(summary.get("kills", 0))))
-	return row
-
-
-static func _add_stat(parent: Control, caption: String, value: String) -> void:
-	var col := VBoxContainer.new()
-	col.alignment = BoxContainer.ALIGNMENT_CENTER
-	var v := Label.new()
-	v.text = value
-	v.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	UIKit.style_label(v, UIKit.FS_TITLE, UIKit.C_ACCENT, 0)
-	col.add_child(v)
-	var c := Label.new()
-	c.text = caption
-	c.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	UIKit.style_label(c, STAT_FS, UIKit.C_TEXT_DIM, 0)
-	col.add_child(c)
-	parent.add_child(col)
-
-
-static func fill_stats_grid(grid: GridContainer, stats_by_peer: Dictionary) -> void:
-	for child in grid.get_children():
-		child.queue_free()
-	grid.columns = 4
-	for header_text in ["Oyuncu", "Verdiği Hasar", "Tankladığı Hasar", "Öldürme"]:
-		var h := Label.new()
-		h.text = header_text
-		UIKit.style_label(h, STAT_FS, UIKit.C_TEXT_DIM, 0)
-		grid.add_child(h)
-	var peer_ids: Array = stats_by_peer.keys()
-	peer_ids.sort_custom(func(a, b): return float(stats_by_peer[a]["dealt"]) > float(stats_by_peer[b]["dealt"]))
-	for peer_id in peer_ids:
-		var entry: Dictionary = stats_by_peer[peer_id]
-		var name_lbl := Label.new()
-		name_lbl.text = str(entry.get("name", "?"))
-		name_lbl.auto_translate_mode = Node.AUTO_TRANSLATE_MODE_DISABLED
-		UIKit.style_label(name_lbl, STAT_FS, UIKit.C_TEXT, 0)
-		grid.add_child(name_lbl)
-		_add_cell(grid, "%d" % int(round(float(entry.get("dealt", 0.0)))), Color(UIKit.INK["damage"]))
-		_add_cell(grid, "%d" % int(round(float(entry.get("taken", 0.0)))), Color(UIKit.INK["shield"]))
-		_add_cell(grid, "%d" % int(entry.get("kills", 0)), UIKit.C_TEXT)
-
-
-static func _add_cell(grid: GridContainer, text: String, color: Color) -> void:
-	var l := Label.new()
-	l.text = text
-	l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	UIKit.style_label(l, STAT_FS, color, 0)
-	grid.add_child(l)
 
 
 static func record_value_text(key: String, summary: Dictionary) -> String:
@@ -104,43 +39,3 @@ static func mastery_text(gained: int) -> String:
 	if up > 0:
 		t += Loc.t(" (+%d seviye, Ruh Ağacı'nda puan seni bekliyor)") % up
 	return t
-
-
-static func extras_box(results: Dictionary, summary: Dictionary) -> VBoxContainer:
-	var records: Array = results.get("records", [])
-	var achievements: Array = results.get("achievements", [])
-	var shards: int = int(results.get("shards", 0))
-	var mastery: int = int(results.get("mastery", 0))
-	var run_keys: Dictionary = GameManager.run_keys
-	if records.is_empty() and achievements.is_empty() and shards <= 0 and mastery <= 0 and run_keys.is_empty():
-		return null
-	var box := VBoxContainer.new()
-	box.name = "ExtrasBox"
-	box.add_theme_constant_override("separation", 4)
-	if shards > 0:
-		_add_line(box, Loc.t("+%d %s (Ruh Mağazası'nda kullan)") % [shards, MetaProgressScript.CURRENCY_NAME], UIKit.C_GOLD)
-	if mastery > 0:
-		_add_line(box, mastery_text(mastery), UIKit.C_GOLD)
-	for map_id: String in KeyIconScript.IDS:
-		var kn: int = int(run_keys.get(map_id, 0))
-		if kn > 0:
-			_add_line(box, "+%d %s" % [kn, KeyIconScript.display_name(map_id)], UIKit.C_GOLD)
-	for key in records:
-		var text: String = Loc.t("YENİ REKOR: %s") % RunRecordsScript.RECORD_LABELS.get(key, key)
-		var value: String = record_value_text(str(key), summary)
-		if value != "":
-			text += " - " + value
-		_add_line(box, text, UIKit.C_GOLD)
-	for id in achievements:
-		var d: Dictionary = AchievementsScript.def_of(str(id))
-		_add_line(box, Loc.t("BAŞARIM: %s - %s") % [d.get("name", id), d.get("desc", "")], UIKit.C_GOOD)
-	return box
-
-
-static func _add_line(box: VBoxContainer, text: String, color: Color) -> void:
-	var l := Label.new()
-	l.text = text
-	l.autowrap_mode = TextServer.AUTOWRAP_WORD
-	l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	UIKit.style_label(l, STAT_FS, color, 0)
-	box.add_child(l)

@@ -1,6 +1,6 @@
 extends Node
 
-## KARAKTER BAŞINA SEVİYE ARTIŞI (2026-11-19, Characters.LEVEL_GAINS): her seviye atlayışta (11+ dilimi yok, hep aynı) tablodaki Can / Saldırı Gücü /
+## KARAKTER BAŞINA SEVİYE ARTIŞI (2026-11-19, Characters.LEVEL_GAINS): her seviye atlayışta (11+ dilimi yok, hep aynı) tablodaki Can / Güç /
 ## Can Yenilenmesi kazanılır; her karakterin bir kaydı olmalı.
 
 const PlayerScene: PackedScene = preload("res://scenes/player.tscn")
@@ -13,7 +13,7 @@ func test_every_character_has_level_gains() -> void:
 		for k in ["hp", "ap", "regen"]:
 			assert(g.has(k), "%s alanı eksik (id %s)" % [k, str(id)])
 			assert(float(g[k]) >= 0.0, "%s negatif olamaz (id %s)" % [k, str(id)])
-		assert(float(g["hp"]) > 0.0 and float(g["ap"]) > 0.0, "can ve saldırı gücü artışı > 0 olmalı (id %s)" % str(id))
+		assert(float(g["hp"]) > 0.0 and float(g["ap"]) > 0.0, "can ve güç artışı > 0 olmalı (id %s)" % str(id))
 
 
 func test_level_up_applies_character_gains_at_every_level() -> void:
@@ -32,7 +32,7 @@ func test_level_up_applies_character_gains_at_every_level() -> void:
 		for lvl in [2, 11, 25]:
 			p.on_team_leveled_up(lvl)
 		assert(absf((p.damage_bonus - ap0) - 3.0 * float(g["ap"])) < 0.001,
-			"Saldırı Gücü artışı yanlış (id %s): %s" % [str(id), p.damage_bonus - ap0])
+			"Güç artışı yanlış (id %s): %s" % [str(id), p.damage_bonus - ap0])
 		assert(absf((p.heal_regen_card_bonus - rg0) - 3.0 * float(g["regen"])) < 0.001,
 			"Can yenilenmesi artışı yanlış (id %s): %s" % [str(id), p.heal_regen_card_bonus - rg0])
 		if int(id) != 13: ## Vampir: her SG ayrıca 1 maks can verir (pasif), bu yüzden can farkı tabloyu aşar

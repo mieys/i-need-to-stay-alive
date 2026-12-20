@@ -130,25 +130,22 @@ func test_tooltip_text_shows_damage_heal_shield_or_empty_note() -> void:
 func test_pet_totals_per_pet_and_dog_not_in_matthew_r() -> void:
 	_begin()
 	var ink: Dictionary = UIKit.INK
-	assert(DamageStats.pet_tooltip_bbcode("kirpi", ink).contains("henüz"), "hiçbir şey yapmadıysa not")
+	assert(DamageStats.pet_tooltip_bbcode("ayi", ink).contains("henüz"), "hiçbir şey yapmadıysa not")
 	BalanceLogScript.on_hit("s:matthew_kopek", 500.0, false)
 	BalanceLogScript.on_hit("s:matthew_kopek", 250.0, true)
-	BalanceLogScript.on_hit("s:evcil_kirpi", 40.0, false)
-	BalanceLogScript.on_prevented("s:evcil_kirpi", 12.0)
+	BalanceLogScript.on_hit("s:evcil_ayi", 40.0, false)
+	BalanceLogScript.on_prevented("s:evcil_ayi", 12.0)
 	BalanceLogScript.on_gain("s:evcil_peri", 90.0, 0.0)
-	BalanceLogScript.on_pet_drop()
-	BalanceLogScript.on_pet_drop()
 	var dog: Dictionary = DamageStats.pet_totals("kopek")
 	assert(is_equal_approx(float(dog["dmg"]), 750.0) and int(dog["hits"]) == 2, str(dog))
 	assert(float(DamageStats.slot_totals("r")["dmg"]) == 0.0, "evcil köpek Matthew R'ye sayılmamalı")
-	var k: String = DamageStats.pet_tooltip_bbcode("kirpi", ink)
+	var k: String = DamageStats.pet_tooltip_bbcode("ayi", ink)
 	assert(k.contains("Hasar") and k.contains("40") and k.contains("Engellenen") and k.contains("12"), k)
 	var p: String = DamageStats.pet_tooltip_bbcode("peri", ink)
 	assert(p.contains("İyileştirme") and p.contains("90") and not p.contains("Hasar"), p)
-	assert(DamageStats.pet_tooltip_bbcode("papagan", ink).contains("düşürülen eşya: [color=%s][b]2" % str(ink.get("value", "#9a6a10"))), "papağan eşya sayısı")
 	assert(DamageStats.pet_tooltip_bbcode("kelebek", ink).contains("henüz"), "kelebek bir şey yapmadı")
 	BalanceLogScript.reset()
-	assert(BalanceLogScript.prevented_snapshot().is_empty() and BalanceLogScript.pet_drops() == 0, "reset evcil sayaçlarını da silmeli")
+	assert(BalanceLogScript.prevented_snapshot().is_empty(), "reset evcil sayaçlarını da silmeli")
 	_end()
 
 
@@ -160,14 +157,14 @@ func test_pet_slot_tooltip_shows_live_stats() -> void:
 	slot.size = Vector2(36, 36)
 	slot.position = Vector2(400, 600)
 	host.add_child(slot)
-	slot.call("set_pet", "kirpi")
+	slot.call("set_pet", "ayi")
 	assert(slot.tooltip_text == "", "motorun düz ipucu kapalı olmalı (kendi levhası)")
 	slot.call("_open_tooltip")
 	var tip: Control = slot.get("tooltip_panel") as Control
 	assert(tip != null and tip.get_parent() == host, "ipucu levhası HUD katmanına eklenmeli")
 	var lbl: RichTextLabel = slot.get("_stats_label") as RichTextLabel
 	assert(lbl.text.contains("BU OYUNDA") and lbl.text.contains("henüz"), lbl.text)
-	BalanceLogScript.on_prevented("s:evcil_kirpi", 33.0)
+	BalanceLogScript.on_prevented("s:evcil_ayi", 33.0)
 	slot.call("_process", 1.0)
 	assert(lbl.text.contains("Engellenen") and lbl.text.contains("33"), "açıkken canlı yenilenmeli: " + lbl.text)
 	slot.call("_close_tooltip")
@@ -272,7 +269,7 @@ func test_buff_window_counts_weapon_damage_only_while_open() -> void:
 
 
 ## Madde 531 (kullanıcı: "petlerin/pasiflerin/ruhanilerin ne kadar fayda sağladığı gösterilmiyor"): ruhani sayaçları (Para altın + indirim + kâr,
-## Savaş Şevki saldırı gücü + infaz, kullanım sayıları), Shaman/Hadime pasifleri, Minik Cadı / Hayalet / Kelebek / Papağan ipucu satırları.
+## Savaş Şevki güç + infaz, kullanım sayıları), Shaman/Hadime pasifleri, Minik Cadı / Hayalet / Kelebek / Papağan ipucu satırları.
 func test_spiritual_pet_and_passive_counters_madde_531() -> void:
 	_begin()
 	var ink: Dictionary = UIKit.INK
@@ -287,24 +284,23 @@ func test_spiritual_pet_and_passive_counters_madde_531() -> void:
 	BalanceLogScript.on_hit("s:ruhani_tank", 600.0, false)
 	BalanceLogScript.on_util("s:ruhani_tank", "uses")
 	f = DamageStats.tooltip_bbcode("f", ink)
-	assert(f.contains("Kazanılan kalıcı saldırı gücü") and f.contains("İnfaz edilen düşman") and f.contains("Hasar") and f.contains("600") and f.contains("Kullanım"), f)
+	assert(f.contains("Kazanılan kalıcı güç") and f.contains("İnfaz edilen düşman") and f.contains("Hasar") and f.contains("600") and f.contains("Kullanım"), f)
 	## Shaman pasifi (totem yakması) + Hadime pasifi (Ruh Göçü) artık P slotunda
 	BalanceLogScript.on_hit("dot:shaman_pasif", 80.0, false)
 	BalanceLogScript.on_util("s:hadime_pasif", "uses")
 	assert(is_equal_approx(float(DamageStats.slot_totals("p")["dmg"]), 80.0), "Shaman pasif yakması P'de")
 	var p_txt: String = DamageStats.tooltip_bbcode("p", ink)
 	assert(p_txt.contains("80") and p_txt.contains("Kullanım"), p_txt)
-	## Minik Cadı: büyü sayısı + büyü sürerken verilen hasar; Hayalet: örtü sayısı; Kelebek/Papağan sabit etki satırı
+	## Minik Cadı: büyü sayısı + büyü sürerken verilen hasar; Hayalet: örtü sayısı; Kelebek sabit etki satırı
 	BalanceLogScript.on_util("s:evcil_slime", "uses")
 	BalanceLogScript.set_window("s:evcil_slime", true, false)
 	BalanceLogScript.on_hit("w:yay", 321.0, false)
 	BalanceLogScript.set_window("s:evcil_slime", false, false)
 	var sl: String = DamageStats.pet_tooltip_bbcode("slime", ink)
-	assert(sl.contains("Kullanım") and sl.contains("Etki sürerken verilen hasar") and sl.contains("321") and sl.contains("ulti bekleme süresi"), sl) ## Slime: saldırı gücü yerine ulti bekleme azaltması (SLIME_ULT_CDR)
+	assert(sl.contains("Kullanım") and sl.contains("Etki sürerken verilen hasar") and sl.contains("321") and sl.contains("ulti bekleme süresi"), sl) ## Slime: güç yerine ulti bekleme azaltması (SLIME_ULT_CDR)
 	BalanceLogScript.on_util("s:evcil_hayalet", "uses")
 	assert(DamageStats.pet_tooltip_bbcode("hayalet", ink).contains("Kullanım"), "Hayalet örtü sayısı")
-	assert(DamageStats.pet_tooltip_bbcode("kelebek", ink).contains("saldırı hızı"), "Kelebek verdiği saldırı hızı")
-	assert(DamageStats.pet_tooltip_bbcode("papagan", ink).contains("şans"), "Papağan verdiği şans")
+	assert(DamageStats.pet_tooltip_bbcode("kelebek", ink).contains("silah hızı"), "Kelebek verdiği silah hızı")
 	## Dükkan indirimi: yalnız Para seçiliyken, ödenen tutardan geri hesaplanır; spend_shop_gold altını da düşer
 	var old_gold: int = GameManager.gold
 	var old_spirit: String = str(GameManager.selected_spiritual)

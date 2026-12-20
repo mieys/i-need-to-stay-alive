@@ -3,6 +3,8 @@ class_name CozyEvLight
 
 
 const AtmosphereMath := preload("res://scripts/atmosphere_math.gd")
+const FireAmbient := preload("res://scripts/fire_ambient.gd")
+const HouseWarmth := preload("res://scripts/house_warmth.gd")
 const HALO_TEX: Texture2D = preload("res://assets/fx/cozy_ev_isik/hale.png")
 const FAN_TEX: Texture2D = preload("res://assets/fx/cozy_ev_isik/pencere_yelpaze.png")
 const BOTTOM_FAN_TEX: Texture2D = preload("res://assets/fx/cozy_ev_isik/alt_yelpaze.png")
@@ -52,7 +54,7 @@ const LIGHT_QUADRANT := 8
 const MAX_LIGHTS_PER_ITEM := 15
 
 const OVERLAY_GROUPS: Array[StringName] = [&"player", &"remote_players", &"npc_actors"]
-const OVERLAY_NAMES: Array[String] = ["NameLabel", "OverheadBar", "DownedTimerLabel"]
+const OVERLAY_NAMES: Array[String] = ["NameLabel", "OverheadBar", "DownedTimerLabel", "HoldBar"]
 const OVERLAY_CHECK := 0.5
 
 static var _unlit: CanvasItemMaterial = null
@@ -262,9 +264,11 @@ func _place_lights(interior: Node2D) -> void:
 					var l := _halo(origin + (s["at"] as Vector2), s["radius"], s["squash"], s["color"])
 					l.name = "Isik_%s_%d" % [s["key"], _sources.size()]
 					_sources.append({"light": l, "energy": s["energy"], "phase": s["phase"], "key": s["key"]})
+					FireAmbient.mark(l, s["key"])
+					HouseWarmth.mark(l, s["key"])
 	var is_e: bool = interior.scene_file_path.ends_with("_e.tscn")
 	var is_f: bool = interior.scene_file_path.ends_with("_f.tscn")
-	var is_d: bool = interior.scene_file_path.ends_with("_d.tscn")
+	var is_d: bool = interior.scene_file_path.ends_with("_d.tscn") or interior.scene_file_path.ends_with("_g.tscn")
 	var is_c: bool = interior.scene_file_path.ends_with("_c.tscn") or is_d
 	var bottom_x: Array[float] = BOTTOM_WINDOW_X_F if is_f else BOTTOM_WINDOW_X_E if is_e else BOTTOM_WINDOW_X_D if is_d else BOTTOM_WINDOW_X_C if is_c else (BOTTOM_WINDOW_X_B if interior.scene_file_path.ends_with("_b.tscn") else BOTTOM_WINDOW_X)
 	var bottom_y: float = BOTTOM_WINDOW_Y_F if is_f else BOTTOM_WINDOW_Y_E if is_e else BOTTOM_WINDOW_Y_C if is_c else BOTTOM_WINDOW_Y

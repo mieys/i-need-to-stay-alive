@@ -79,25 +79,27 @@ func test_water_walkable_flag_and_mask() -> void:
 		return
 	GameManager.selected_map = "ana"
 	assert(not MapProfiles.water_walkable()) ## ana haritada su engel kalır
-	GameManager.selected_map = "bataklik"
+	GameManager.selected_map = "bataklik_ada"
 	assert(MapProfiles.water_walkable())
 	var w: Node = WadeScript.new()
 	add_child(w)
 	assert(w.is_processing())
-	assert(float(w.call("water_at", Meta.SPAWN)) == 0.0) ## doğuş karada
-	## maskede en derin suyu bul: değer 1'e yakın olmalı; kıyı (0'dan büyük, küçük) de var
+	assert(float(w.call("water_at", MapProfiles.spawn_position())) == 0.0) ## doğuş karada
+	## maskede en derin suyu bul (Sisli Bataklık deresi sığ olabilir: sabit eşik yok); kıyı (0'dan büyük, küçük) de var
 	var img: Image = (load(str(MapProfiles.current()["su_maskesi"])) as Texture2D).get_image()
 	var deep := Vector2.INF
+	var deepest := 0.0
 	var shallow := Vector2.INF
 	for y in range(0, img.get_height(), 3):
 		for x in range(0, img.get_width(), 3):
 			var v: float = img.get_pixel(x, y).r
-			if v > 0.99 and deep == Vector2.INF:
+			if v > deepest:
+				deepest = v
 				deep = Vector2(x * 2 + 1, y * 2 + 1)
 			if v > 0.0 and v < 0.15 and shallow == Vector2.INF:
 				shallow = Vector2(x * 2 + 1, y * 2 + 1)
-	assert(deep != Vector2.INF and shallow != Vector2.INF)
-	assert(float(w.call("water_at", deep)) > 0.95)
+	assert(deep != Vector2.INF and shallow != Vector2.INF, "maskede su var: en derin %.2f" % deepest)
+	assert(float(w.call("water_at", deep)) > deepest - 0.05)
 	var sv: float = float(w.call("water_at", shallow))
 	assert(sv > 0.0 and sv < 0.2)
 	w.queue_free()

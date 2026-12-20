@@ -52,7 +52,7 @@ static func trigger(e: Node, key: String) -> void:
 	var pos: Vector2 = e.global_position
 	if SHOW_REACTION_NAMES:
 		EnchantFx.play(tree, "text", pos, {"text": str(info["name"]), "color": info["color"]})
-	if e._reaction_peer > 0 or not NetworkManager.is_multiplayer_active:
+	if e._reaction_peer > 0 or not NetworkManager.net_active(e):
 		e._notify_enchant_owner(e._reaction_peer, "reaction", {"key": key})
 	match key:
 		"donma+yanma":

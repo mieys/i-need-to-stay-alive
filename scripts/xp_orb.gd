@@ -63,7 +63,7 @@ func _grant_extra_pickups(collector: Node) -> void:
 		return
 	if collector.has_method("on_xp_collected_extra"):
 		collector.on_xp_collected_extra(extra)
-	elif NetworkManager.is_multiplayer_active and collector.is_in_group("remote_players"):
+	elif NetworkManager.net_active(self) and collector.is_in_group("remote_players"):
 		NetworkManager.grant_orb_extra(int(collector.get("peer_id")), extra)
 
 
@@ -82,7 +82,7 @@ func _place_on_ground() -> void:
 func _on_expire() -> void:
 	if not is_instance_valid(self) or get_meta("network_spawned", false):
 		return
-	if NetworkManager.is_multiplayer_active:
+	if NetworkManager.net_active(self):
 		if not NetworkManager.is_host:
 			return
 		var drop_id: int = int(get_meta("drop_network_id", 0))
@@ -155,7 +155,7 @@ func _on_body_entered(body: Node) -> void:
 	if body.is_in_group("player_ally") and not body.is_in_group("remote_players"):
 		return
 
-	if NetworkManager.is_multiplayer_active and get_meta("network_spawned", false):
+	if NetworkManager.net_active(self) and get_meta("network_spawned", false):
 		if not body.is_in_group("player"):
 			return
 		if body.has_method("on_xp_collected"):
@@ -177,7 +177,7 @@ func _on_body_entered(body: Node) -> void:
 		body.on_xp_collected()
 	_grant_extra_pickups(body)
 
-	if NetworkManager.is_multiplayer_active:
+	if NetworkManager.net_active(self):
 		if NetworkManager.is_host:
 			NetworkManager.host_collect_xp(xp_value * gain_mult_for(body), int(body.get("peer_id")) if "peer_id" in body else 0)
 			var drop_id: int = int(get_meta("drop_network_id", 0))

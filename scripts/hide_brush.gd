@@ -80,7 +80,7 @@ static func note_skill_hit(tree: SceneTree, src: String) -> void:
 	if now - _reveal_sent_ms < 300:
 		return
 	_reveal_sent_ms = now
-	if NetworkManager.is_multiplayer_active and not NetworkManager.is_host:
+	if NetworkManager.net_active_scene() and not NetworkManager.is_host:
 		NetworkManager.request_brush_reveal.rpc_id(1)
 		return
 	var m: Node = tree.get_first_node_in_group("hide_brush_manager")

@@ -12,7 +12,7 @@ os.makedirs(OUT, exist_ok=True)
 SHADOW = Image.open(os.path.join(RAW, "archer", "shadow_single.png")).convert("RGBA")
 
 
-def char_sheet(src, dst, cell=64):
+def char_sheet(src, dst, cell=64, lr_swap=False):
     im = Image.open(src).convert("RGBA")
     rows = [im.crop((0, r * cell, im.width, (r + 1) * cell)) for r in range(4)]
     out = Image.new("RGBA", im.size, (0, 0, 0, 0))
@@ -20,7 +20,7 @@ def char_sheet(src, dst, cell=64):
     for y in range(4):
         for x in range(im.width // cell):
             out.alpha_composite(SHADOW, (x * cell + 16, y * cell + 36))
-    for i, r in enumerate([0, 3, 1, 2]):
+    for i, r in enumerate([0, 3, 2, 1] if lr_swap else [0, 3, 1, 2]):
         out.alpha_composite(rows[r], (0, i * cell))
     out.save(os.path.join(OUT, dst))
     print(dst, out.size)
@@ -37,7 +37,8 @@ def strip(src, dst, fw, fh, row, frames=None):
 j = os.path.join
 S, A, M, F = j(RAW, "sword"), j(RAW, "archer"), j(RAW, "mage"), j(RAW, "fx")
 # Kılıç Kardeş (hızlı yakın dövüşçü: yürüme = koşu sayfası)
-char_sheet(j(S, "lvl9_Run_without_shadow.png"), "kilic_walk.png")
+# paketin Run sayfasında yan satırlar diğer sayfaların tersine (sol satırda sağa bakar)
+char_sheet(j(S, "lvl9_Run_without_shadow.png"), "kilic_walk.png", lr_swap=True)
 char_sheet(j(S, "lvl9_Idle_without_shadow.png"), "kilic_idle.png")
 char_sheet(j(S, "lvl9_Hurt_without_shadow.png"), "kilic_hurt.png")
 char_sheet(j(S, "lvl9_Death_without_shadow.png"), "kilic_death.png")

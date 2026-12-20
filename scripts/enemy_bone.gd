@@ -119,6 +119,9 @@ func _physics_process(delta: float) -> void:
 	if GameManager.merchant_zone_active and global_position.distance_to(GameManager.merchant_zone_pos) <= GameManager.MERCHANT_ZONE_RADIUS:
 		_break()
 		return
+	if HouseSiege.absorb_shot(global_position, damage, authoritative):
+		_break()
+		return
 	for p in AbilitiesScript.shot_targets(get_tree()):
 		var pn := p as Node2D
 		if PaladinDome.node_contains(pn, global_position):

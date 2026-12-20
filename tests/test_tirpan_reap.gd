@@ -1,12 +1,11 @@
 extends Node
 
-## Tırpan "Kara Hasat" (madde 512; prototip madde 507 v2 D3): eski Pençe'nin Kanca Çekiş'i yerine saptan dönen 260 derecelik biçme,
-## hayalet bıçak + koyu hilal + kesik/kor + saydam duman (pişmiş), iki hasar parçası temas anlarında, sola saldırıda ikon aynalı
+## Tırpan: saptan dönen 260 derecelik biçme (madde 512) + "Hasat Hilali" efekti (madde 1342: bıçak renginde dolu hilal + parıltı), iki hasar parçası temas anlarında, sola saldırıda ikon aynalı
 ## (bıçak önde). Ortak plan scripts/tirpan_reap_math.gd (weapon.gd + remote_player.gd aynı dosyayı kullanır).
 
 const TirpanReapMath := preload("res://scripts/tirpan_reap_math.gd")
 const EnemyScene: PackedScene = preload("res://scenes/creatures/enemy_agac1.tscn")
-const BLADE_TIP_PX := Vector2(30.0, 15.0) ## tirpan.png bıçak ucu (gen_tirpan_fx.py BLADE_PX son nokta; madde 589 32x32 çizim)
+const BLADE_TIP_PX := Vector2(30.0, 15.0) ## tirpan.png bıçak ucu (madde 589 32x32 çizim)
 
 
 func _tip_world(icon: Sprite2D) -> Vector2:
@@ -61,7 +60,7 @@ func test_timeline_and_speed() -> void:
 
 func test_fx_layers() -> void:
 	var plan: Dictionary = TirpanReapMath.make_plan(Vector2(-1.0, 0.0), Vector2(50.0, 80.0), 1.0, TirpanReapMath.REF_OWNER_SCALE)
-	for spec: Array in [[TirpanReapMath.TrailFxScene, 0, 60.0], [TirpanReapMath.TopFxScene, 60, 30.0], [TirpanReapMath.GroundFxScene, 0, 30.0]]:
+	for spec: Array in [[TirpanReapMath.TrailFxScene, 0, 60.0], [TirpanReapMath.TopFxScene, 60, 60.0]]:
 		var fx: AnimatedSprite2D = TirpanReapMath.spawn_fx(spec[0], self, plan, 1.5)
 		assert(fx != null, "efekt oluşmalı")
 		assert(fx.global_position.is_equal_approx(plan["origin"]))
@@ -74,12 +73,13 @@ func test_fx_layers() -> void:
 		var frames: SpriteFrames = fx.sprite_frames
 		assert(frames.has_animation("play") and not frames.get_animation_loop("play"), "tek seferlik")
 		assert(is_equal_approx(frames.get_animation_speed("play"), float(spec[2])), "pişirme fps'i")
-		var tex: Texture2D = frames.get_frame_texture("play", 0)
+		var tex: AtlasTexture = frames.get_frame_texture("play", 0)
 		assert(tex != null and tex.get_width() % 2 == 0 and tex.get_height() % 2 == 0, "kare boyu çift (merkez = orijin)")
 		fx.free()
-	## duman çabuk söner (kullanıcı: "dumanlar daha çabuk solsun"): yer katmanı 0,4 sn'yi geçmez
-	var gf: SpriteFrames = (TirpanReapMath.GroundFxScene.instantiate() as AnimatedSprite2D).sprite_frames
-	assert(gf.get_frame_count("play") / gf.get_animation_speed("play") <= 0.4, "duman %d kare" % gf.get_frame_count("play"))
+		assert(frames.get_frame_count("play") / frames.get_animation_speed("play") <= 0.4, "efekt 0,4 sn'de biter: %d kare" % frames.get_frame_count("play"))
+		assert(tex.atlas.get_width() <= 4096 and tex.atlas.get_height() <= 4096, "sayfa eski ekran kartlarına sığar: %s" % tex.atlas.get_size())
+		for i in frames.get_frame_count("play"):
+			assert(Rect2(Vector2.ZERO, tex.atlas.get_size()).encloses((frames.get_frame_texture("play", i) as AtlasTexture).region), "kare %d sayfa içinde" % i)
 
 
 func _reap_weapon() -> Array:
@@ -110,7 +110,7 @@ func test_reap_moves_the_icon_and_spawns_fx_on_time() -> void:
 		tw.custom_step(TirpanReapMath.FX_AT - 0.001)
 		assert(get_child_count() == before, "efektler henüz çıkmamalı")
 		tw.custom_step(0.002)
-		assert(get_child_count() == before + 3, "iz + üst + yer katmanı gerilmenin başında: %d" % (get_child_count() - before))
+		assert(get_child_count() == before + 2, "iz + üst katman gerilmenin başında: %d" % (get_child_count() - before))
 		tw.custom_step(float(TirpanReapMath.CONTACTS[0]) - TirpanReapMath.FX_AT - 0.001)
 		var plan: Dictionary = TirpanReapMath.make_plan((target - weapon.global_position).normalized(), target, weapon._pence_size_mult(), 0.5)
 		var tip: Vector2 = _tip_world(icon)

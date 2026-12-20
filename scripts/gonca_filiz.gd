@@ -97,7 +97,7 @@ func handle_melee_hit(target: Node) -> bool:
 
 
 func on_owner_died() -> void:
-	if NetworkManager.is_multiplayer_active and not NetworkManager.is_host:
+	if NetworkManager.net_active_scene() and not NetworkManager.is_host:
 		return
 	if e.has_meta("gonca_absorbed"):
 		return

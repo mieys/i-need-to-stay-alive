@@ -4,6 +4,7 @@ extends Node2D
 const MetaScript := preload("res://scripts/bataklik_meta.gd")
 const LightScript := preload("res://scripts/bataklik_isik.gd")
 const BugLightScript := preload("res://scripts/bataklik_bocek_isik.gd")
+const FireAmbient := preload("res://scripts/fire_ambient.gd")
 
 const LIGHT_PROFILES := {
 	"mesale": {"c": Color(0.45, 1.0, 0.82), "r": 46.0},
@@ -38,6 +39,7 @@ func _ready() -> void:
 		n.glow_radius = prof["r"]
 		n.position = l[1]
 		add_child(n)
+		FireAmbient.mark(n, kind)
 	var i := 0
 	for z: Array in MetaScript.FIREFLY_ZONES:
 		var center: Vector2 = z[0]

@@ -113,9 +113,9 @@ func _ready() -> void:
 
 
 func _exit_tree() -> void:
-	for s: Sprite2D in [_back, _core, _front]:
+	for s in [_back, _core, _front]:
 		if is_instance_valid(s):
-			s.queue_free()
+			(s as Node).queue_free()
 
 
 func _make_halo(n: String) -> Sprite2D:

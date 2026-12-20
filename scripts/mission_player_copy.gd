@@ -44,16 +44,16 @@ void fragment() {
 	COLOR = vec4(mix(c.rgb, shadow_ramp, 0.72), c.a);
 }
 """
-const VISUAL_ROOT_SCALE := 0.5
+const PuppetScene: PackedScene = preload("res://scenes/remote_player.tscn")
+const WEAPONS_OUT_DIST := 700.0
+const HURT_ANIM_MIN_MSEC := 450
+const DEATH_FADE_SECONDS := 0.7
+const HIT_FLASH := Color(1.7, 1.7, 1.7, 1.0)
 const RemotePlayerScript := preload("res://scripts/remote_player.gd")
+const CharAnim := preload("res://scripts/char_anim.gd")
 const BalanceLogScript := preload("res://scripts/balance_log.gd")
 const DamageNumbersScript := preload("res://scripts/damage_numbers.gd")
-const WeaponTierArtScript := preload("res://scripts/weapon_tier_art.gd")
-const WAND_SCALE_MULT := 0.3
 const MELEE_KEYS := ["dagger", "pence", "topuz", "uzunkilic", "mizrak", "kalkan"]
-const AIM_EASE_RATE := 10.0
-const RECOIL_DISTANCE := 10.0
-const HOVER_BOB := 3.0
 
 static func resist_at(game_time: float) -> float:
 	var steps: int = int(floor(maxf(game_time, 0.0) / RESIST_STEP_SECONDS))
@@ -68,6 +68,7 @@ var mission_id: int = 0
 var copy_index: int = 0
 var is_dead: bool = false
 var is_boss: bool = false
+var percent_hit_capped: bool = true
 var _is_host_simulated: bool = true
 var health: float = 100.0
 var max_health: float = 100.0
@@ -102,10 +103,14 @@ var _has_net_pos: bool = false
 
 var anim: AnimatedSprite2D = null
 var _overhead_bar: Node2D = null
-var _visual_root: Node2D = null
+var _puppet: CharacterBody2D = null
+var _sword_side: float = 1.0
+var _last_crit: bool = false
+var _hurt_msec: int = -100000
+var _flash_tween: Tween = null
+var _vanishing: bool = false
 var _tint_material: ShaderMaterial = null
 var _weapons: Array = []
-var _hover_t: float = 0.0
 
 
 func _ready() -> void:
@@ -118,16 +123,10 @@ func _ready() -> void:
 	body_circle.radius = 16.0
 	body_shape.shape = body_circle
 	add_child(body_shape)
-	_visual_root = Node2D.new()
-	_visual_root.scale = Vector2.ONE * VISUAL_ROOT_SCALE
-	add_child(_visual_root)
 	_tint_material = ShaderMaterial.new()
 	var shader := Shader.new()
 	shader.code = COPY_TINT_SHADER_CODE
 	_tint_material.shader = shader
-	anim = AnimatedSprite2D.new()
-	anim.material = _tint_material
-	_visual_root.add_child(anim)
 	_overhead_bar = Node2D.new()
 	_overhead_bar.set_script(preload("res://scripts/overhead_bar.gd"))
 	add_child(_overhead_bar)
@@ -158,36 +157,52 @@ func setup(mid: int, idx: int, char_id: int, p_max_health: float, p_max_shield: 
 	if _overhead_bar:
 		_overhead_bar.call("set_health", health, max_health)
 		_overhead_bar.call("set_shield", shield, max_shield)
-	var def: Dictionary = Characters.get_def(char_id)
-	var path: String = def.get("frames", "")
-	if path != "" and ResourceLoader.exists(path):
-		anim.sprite_frames = load(path)
-		if anim.sprite_frames.has_animation("idle_down"):
+	_build_puppet(char_id)
+
+
+func _build_puppet(char_id: int) -> void:
+	if _puppet != null and is_instance_valid(_puppet):
+		_puppet.queue_free()
+	_puppet = PuppetScene.instantiate() as CharacterBody2D
+	_puppet.set("char_id", char_id)
+	_puppet.set("copy_mode", true)
+	add_child(_puppet)
+	move_child(_puppet, 0)
+	for g: StringName in [&"player_ally", &"remote_players", &"remote_allies"]:
+		_puppet.remove_from_group(g)
+	_puppet.collision_layer = 0
+	_puppet.collision_mask = 0
+	var label: Variant = _puppet.get("name_label")
+	if label is CanvasItem:
+		(label as CanvasItem).visible = false
+	var bar: Variant = _puppet.get("overhead_bar")
+	if bar is CanvasItem:
+		(bar as CanvasItem).visible = false
+	anim = _puppet.get("anim") as AnimatedSprite2D
+	if anim != null:
+		anim.material = _tint_material
+		anim.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+		if anim.sprite_frames != null and anim.sprite_frames.has_animation("idle_down"):
 			anim.play("idle_down")
-	anim.scale = def.get("scale", Vector2(1.27575, 1.27575)) * EntityScale.SIZE
-	anim.offset = def.get("offset", Vector2(0, -5))
-	anim.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 
 
 func set_weapon_keys(keys: Array) -> void:
 	for w in _weapons:
-		if is_instance_valid(w["icon"]):
-			w["icon"].queue_free()
+		if is_instance_valid(w.get("snd")):
+			(w["snd"] as Node).queue_free()
 	_weapons.clear()
-	var slots: Array[Vector2] = RemotePlayerScript.WEAPON_ICON_SLOTS
-	for i in range(mini(keys.size(), slots.size())):
-		var key: String = str(keys[i])
-		var scene: PackedScene = RemotePlayerScript.WEAPON_SCENES.get(key)
-		if scene == null:
-			continue
-		var root: Node = scene.instantiate()
-		var icon: Node2D = root.get_node_or_null("Icon") as Node2D
-		if icon == null:
-			root.free()
-			continue
-		root.remove_child(icon)
-		var forward: float = deg_to_rad(float(root.get("sprite_forward_angle_deg"))) if "sprite_forward_angle_deg" in root else 0.0
-		var mirror: bool = bool(root.get("mirror_icon_when_aiming_left")) if "mirror_icon_when_aiming_left" in root else false
+	if _puppet == null:
+		return
+	var valid: Array = []
+	for k: Variant in keys:
+		var key: String = str(k)
+		if RemotePlayerScript.WEAPON_SCENES.get(key) != null and valid.size() < RemotePlayerScript.MAX_WEAPON_ICONS:
+			valid.append(key)
+	_puppet.call("update_weapon_visuals", valid, {})
+	var icons: Array = _puppet.get("_weapon_icons")
+	for i in range(mini(valid.size(), icons.size())):
+		var key: String = str(valid[i])
+		var root: Node = (RemotePlayerScript.WEAPON_SCENES[key] as PackedScene).instantiate()
 		var interval: float = float(root.get("fire_rate")) if "fire_rate" in root else 1.0
 		if key == "yay":
 			interval /= 0.85
@@ -204,32 +219,18 @@ func set_weapon_keys(keys: Array) -> void:
 		elif not is_melee:
 			var ar: float = float(root.get("attack_range")) if "attack_range" in root else 0.0
 			reach = ar * 0.9 if ar > 0.0 else DEFAULT_RANGED_RANGE
+		var snd: Node = root.get_node_or_null("AttackSound")
+		if snd != null:
+			root.remove_child(snd)
+			snd.owner = null
+			add_child(snd)
 		root.free()
-		var wand_tex: String = ""
-		if key.containsn("arcane"):
-			wand_tex = "res://assets/weapons/arcane/icon_v3.png"
-		elif key.containsn("fire"):
-			wand_tex = "res://assets/weapons/fire/firestaff_icon_v3.png"
-		elif key.containsn("lightning"):
-			wand_tex = "res://assets/weapons/lightning/icon_v3.png"
-		elif key.containsn("buz"):
-			wand_tex = "res://assets/weapons/buz_asasi/icon_v3.png"
-		if wand_tex != "":
-			if icon is Sprite2D:
-				(icon as Sprite2D).texture = load(wand_tex)
-			icon.scale = Vector2(0.99, 0.99) * WAND_SCALE_MULT
-		else:
-			icon.scale *= 0.9
-		icon.scale *= WeaponOrbitMath.ICON_SIZE_MULT
-		if WeaponTierArtScript.has_art(key) and WeaponTierArtScript.set_art(icon, key):
-			icon.scale = Vector2.ONE * WeaponTierArtScript.PUPPET_ICON_SCALE * WeaponTierArtScript.size_mult(key)
-			forward = deg_to_rad(float(WeaponTierArtScript.FORWARD[key]))
-		icon.position = slots[i]
-		icon.material = _tint_material
-		_visual_root.add_child(icon)
+		var icon: Node2D = icons[i] as Node2D
+		if is_instance_valid(icon):
+			icon.material = _tint_material
 		interval = maxf(0.25, interval)
-		_weapons.append({"icon": icon, "key": key, "melee": is_melee, "forward": forward, "mirror": mirror,
-			"slot": slots[i], "recoil": 0.0, "interval": interval, "ratio": ratio, "reach": reach,
+		_weapons.append({"icon": icon, "key": key, "melee": is_melee, "idx": i, "snd": snd,
+			"interval": interval, "ratio": ratio, "reach": reach,
 			"info": attack_info(key), "timer": randf_range(0.3, 1.0) * interval})
 	_recompute_preferred_dist()
 
@@ -242,31 +243,48 @@ func _recompute_preferred_dist() -> void:
 	_preferred_dist = clampf(min_ranged * 0.7, 110.0, 230.0) if min_ranged < INF else MELEE_PREFERRED_DIST
 
 
-func _update_weapon_icons(delta: float) -> void:
-	if _weapons.is_empty():
+func _update_weapon_icons(_delta: float) -> void:
+	if _puppet == null:
 		return
-	_hover_t += delta
 	var target: Node2D = _target if (_target and is_instance_valid(_target)) else _find_nearest_player()
-	for i in range(_weapons.size()):
-		var w: Dictionary = _weapons[i]
-		var icon: Node2D = w["icon"]
-		if not is_instance_valid(icon):
-			continue
-		w["recoil"] = move_toward(float(w["recoil"]), 0.0, delta * 60.0)
-		var dir: Vector2 = Vector2.DOWN
-		if target:
-			var to_t: Vector2 = target.global_position - (global_position + (w["slot"] as Vector2) * VISUAL_ROOT_SCALE)
-			if to_t.length() > 1.0:
-				dir = to_t.normalized()
-		var bob: float = sin(_hover_t * 2.4 + float(i) * 1.3) * HOVER_BOB
-		icon.position = (w["slot"] as Vector2) + Vector2(0.0, bob) - dir * float(w["recoil"])
-		if w["melee"]:
-			continue
-		var flip: bool = bool(w["mirror"]) and dir.x < 0.0
-		var target_rot: float = (dir.angle() - PI + float(w["forward"])) if flip else (dir.angle() - float(w["forward"]))
-		if icon is Sprite2D:
-			(icon as Sprite2D).flip_h = flip
-		icon.rotation = lerp_angle(icon.rotation, target_rot, clampf(delta * AIM_EASE_RATE, 0.0, 1.0))
+	var seen: bool = target != null and global_position.distance_to(target.global_position) <= WEAPONS_OUT_DIST
+	_puppet.set("copy_aim_target", target if seen else null)
+	_puppet.set_meta(WeaponFollowMath.META_SCAN, {"t": Time.get_ticks_msec(), "seen": seen,
+		"focus": target.global_position if seen else null})
+
+
+func _puppet_fire(slot: int, dir: Vector2, is_melee: bool, target_pos: Vector2, crit: bool) -> void:
+	if _puppet == null or slot < 0 or slot >= _weapons.size():
+		return
+	var w: Dictionary = _weapons[slot]
+	var key: String = str(w["key"])
+	var reach: float = float(w["reach"])
+	var data: Dictionary = {"slot_index": slot, "direction_x": dir.x, "direction_y": dir.y, "is_melee": is_melee,
+		"attack_range": reach, "crit": crit, "target_pos_x": target_pos.x, "target_pos_y": target_pos.y}
+	if is_melee:
+		match key:
+			"uzunkilic":
+				_sword_side = -_sword_side
+				data["sword_side"] = _sword_side
+				data["sword_size"] = 1.0
+				data["sword_speed"] = 1.0
+			"dagger":
+				data["dagger_speed"] = 1.0
+				data["dagger_size"] = 1.0
+			"topuz":
+				data["topuz_speed"] = 1.0
+				data["topuz_size"] = 1.0
+			"pence":
+				data["pence_speed"] = 1.0
+				data["pence_size"] = 1.0
+	_puppet.call("_animate_weapon_fire_full", data)
+	var snd: Variant = w.get("snd")
+	if is_instance_valid(snd):
+		if (snd as Node).has_method("play_swing"):
+			(snd as Node).call("play_swing")
+		elif snd is AudioStreamPlayer2D:
+			(snd as AudioStreamPlayer2D).pitch_scale = randf_range(0.9, 1.1)
+			(snd as AudioStreamPlayer2D).play()
 
 
 func _process_attacks(delta: float, target: Node2D, dist: float) -> void:
@@ -296,20 +314,25 @@ func _process_attacks(delta: float, target: Node2D, dist: float) -> void:
 				continue
 		w["timer"] = float(w["interval"]) * _source_interval_mult() * randf_range(0.95, 1.1)
 		var dmg: float = _weapon_hit_damage(float(w["ratio"]))
+		var crit: bool = _last_crit
+		var slot: int = int(w["idx"])
 		if w["melee"]:
-			var swing_dir: Vector2 = (target.global_position - global_position).normalized()
-			_swing_melee_icon(w, swing_dir)
+			var from_icon: Vector2 = (w["icon"] as Node2D).global_position
+			var swing_dir: Vector2 = (target.global_position - from_icon).normalized()
+			if swing_dir == Vector2.ZERO:
+				swing_dir = Vector2.RIGHT
+			_puppet_fire(slot, swing_dir, true, target.global_position, crit)
 			_melee_hit(target, dmg)
-			if NetworkManager.is_multiplayer_active:
-				NetworkManager.broadcast_world_event_copy_swing.rpc(mission_id, copy_index, swing_dir)
+			if NetworkManager.net_active(self):
+				NetworkManager.broadcast_world_event_copy_swing.rpc(mission_id, copy_index, slot, swing_dir, target.global_position, crit)
 		else:
-			w["recoil"] = RECOIL_DISTANCE
-			_fire_at(target, (w["icon"] as Node2D).global_position, dmg, w)
+			_fire_at(target, (w["icon"] as Node2D).global_position, dmg, w, crit)
 
 
 func _weapon_hit_damage(ratio: float) -> float:
 	var dmg: float = damage_bonus * ratio * (1.0 - resist_now())
-	if randf() < BASE_CRIT_CHANCE + _source_stat("crit_chance_bonus"):
+	_last_crit = randf() < BASE_CRIT_CHANCE + _source_stat("crit_chance_bonus")
+	if _last_crit:
 		dmg *= BASE_CRIT_DAMAGE + _source_stat("crit_damage_bonus")
 	return maxf(1.0, dmg)
 
@@ -331,16 +354,6 @@ func _source_stat(prop: String) -> float:
 func _melee_hit(target: Node2D, dmg: float) -> void:
 	if target and is_instance_valid(target) and target.has_method("take_damage"):
 		target.take_damage(dmg, self)
-
-
-func _swing_melee_icon(w: Dictionary, dir: Vector2) -> void:
-	var icon: Node2D = w["icon"]
-	if dir.length() < 0.01:
-		dir = Vector2.RIGHT
-	var tw := create_tween()
-	tw.tween_property(icon, "rotation", dir.angle() + 1.2, 0.08)
-	tw.tween_property(icon, "rotation", dir.angle() - 0.9, 0.1)
-	tw.tween_property(icon, "rotation", 0.0, 0.18)
 
 
 func _physics_process(delta: float) -> void:
@@ -393,7 +406,7 @@ func _physics_process(delta: float) -> void:
 	_sync_timer -= delta
 	if _sync_timer <= 0.0:
 		_sync_timer = SYNC_INTERVAL
-		if NetworkManager.is_multiplayer_active:
+		if NetworkManager.net_active(self):
 			NetworkManager.broadcast_world_event_copy_state.rpc(mission_id, copy_index, global_position, true,
 				health / max_health, shield / maxf(max_shield, 0.001))
 
@@ -523,38 +536,72 @@ const BoltScript := preload("res://scripts/mission_copy_bolt.gd")
 
 
 func _update_move_anim(move: Vector2, face: Vector2 = Vector2.ZERO) -> void:
-	if anim == null or anim.sprite_frames == null:
+	if anim == null or anim.sprite_frames == null or is_dead:
 		return
 	var moving: bool = move.length() > 5.0
 	var look: Vector2 = move if moving else face
 	if look.length() > 0.0001:
-		if absf(look.x) > absf(look.y):
-			_facing = "right" if look.x > 0.0 else "left"
-		else:
-			_facing = "down" if look.y > 0.0 else "up"
-	var clip: String = ("walk_" if moving else "idle_") + _facing
-	if anim.sprite_frames.has_animation(clip) and anim.animation != clip:
+		_facing = CharAnim.steer_facing(_facing, look) if moving else CharAnim.facing_of(look)
+	if CharAnim.is_action_anim(String(anim.animation)) and anim.is_playing():
+		anim.speed_scale = 1.0
+		return
+	var prefix: String = "walk_" if moving else "idle_"
+	var clip: String = prefix + _facing
+	if not anim.sprite_frames.has_animation(clip):
+		clip = ("run_" if moving else "idle_") + _facing
+	if anim.sprite_frames.has_animation(clip) and anim.animation != StringName(clip):
 		anim.play(clip)
+	anim.speed_scale = clampf(move.length() / Characters.BASE_MOVE_SPEED, 0.7, 1.25) if moving else 1.0
 
 
-func _fire_at(target: Node2D, from_pos: Vector2, dmg: float, w: Dictionary = {}) -> void:
+func _play_hurt() -> void:
+	if anim == null or anim.sprite_frames == null:
+		return
+	var now: int = Time.get_ticks_msec()
+	if now - _hurt_msec < HURT_ANIM_MIN_MSEC:
+		return
+	var clip: String = CharAnim.pick(anim.sprite_frames, ["hurt_" + _facing])
+	if clip == "":
+		return
+	_hurt_msec = now
+	anim.speed_scale = 1.0
+	anim.play(clip)
+
+
+func _flash_hit() -> void:
+	if anim == null:
+		return
+	if _flash_tween and _flash_tween.is_valid():
+		_flash_tween.kill()
+	anim.modulate = HIT_FLASH
+	_flash_tween = create_tween()
+	_flash_tween.tween_property(anim, "modulate", Color.WHITE, 0.14)
+
+
+func _fire_at(target: Node2D, from_pos: Vector2, dmg: float, w: Dictionary = {}, crit: bool = false) -> void:
 	var key: String = str(w.get("key", ""))
 	var info: Dictionary = w.get("info", {})
+	var slot: int = int(w.get("idx", -1))
 	var tp: Vector2 = target.global_position
 	if info.get("beam") != null:
+		var beam_dir: Vector2 = (tp - from_pos).normalized() if tp.distance_to(from_pos) > 1.0 else Vector2.RIGHT
+		_puppet_fire(slot, beam_dir, false, tp, crit)
 		_melee_hit(target, dmg)
 		spawn_bolt(from_pos, tp, 0.0, self, true, key)
-		if NetworkManager.is_multiplayer_active:
+		if NetworkManager.net_active(self):
 			NetworkManager.broadcast_world_event_copy_bolt.rpc(from_pos, tp, key)
+			NetworkManager.broadcast_world_event_copy_swing.rpc(mission_id, copy_index, slot, beam_dir, tp, crit)
 		return
 	var speed: float = float(info.get("speed", BOLT_SPEED))
 	var t_flight: float = from_pos.distance_to(tp) / maxf(speed, 1.0)
 	var aim: Vector2 = tp + _target_vel * t_flight * AIM_LEAD
 	var dir: Vector2 = (aim - from_pos).normalized() if aim.distance_to(from_pos) > 1.0 else Vector2.RIGHT
 	var end_pos: Vector2 = from_pos + dir * (from_pos.distance_to(aim) + 140.0)
+	_puppet_fire(slot, dir, false, aim, crit)
 	spawn_bolt(from_pos, end_pos, dmg, self, false, key)
-	if NetworkManager.is_multiplayer_active:
+	if NetworkManager.net_active(self):
 		NetworkManager.broadcast_world_event_copy_bolt.rpc(from_pos, end_pos, key)
+		NetworkManager.broadcast_world_event_copy_swing.rpc(mission_id, copy_index, slot, dir, aim, crit)
 
 
 static var _attack_info_cache: Dictionary = {}
@@ -653,7 +700,7 @@ func take_damage(amount: float, is_crit: bool = false, _shield_pen_percent: floa
 		return
 	_credit_local_dealer(amount * (1.0 - resist_now()), is_crit, is_area, bl_src)
 	if not _is_host_simulated:
-		if NetworkManager.is_multiplayer_active:
+		if NetworkManager.net_active(self):
 			NetworkManager.request_world_event_copy_damage.rpc_id(NetworkManager._host_peer_id(), mission_id, copy_index, amount)
 		return
 	_apply_hit(amount)
@@ -674,6 +721,9 @@ func _apply_hit(amount: float) -> void:
 		_overhead_bar.call("set_shield", shield, max_shield)
 	if health <= 0.0:
 		_die()
+	else:
+		_play_hurt()
+		_flash_hit()
 
 
 func _credit_local_dealer(shown: float, is_crit: bool, is_area: bool, bl_src: String) -> void:
@@ -799,7 +849,7 @@ func apply_poison(dps_per_stack: float, max_stacks: float, duration: float) -> v
 	apply_element("poison", {"dps": dps_per_stack, "dur": duration, "stacks": 1})
 
 
-func apply_bee_poison(tick_damage_per_stack: float) -> void:
+func apply_bee_poison(tick_damage_per_stack: float, _plague: bool = false) -> void:  ## enemy.gd ile aynı imza (Oakley arı muhafızı 2 argümanla çağırır, madde 1305)
 	apply_element("poison", {"dps": tick_damage_per_stack, "dur": 5.0, "stacks": 1})
 
 
@@ -904,26 +954,53 @@ func _die() -> void:
 	if is_dead:
 		return
 	is_dead = true
-	if NetworkManager.is_multiplayer_active:
+	if NetworkManager.net_active(self):
 		NetworkManager.broadcast_world_event_copy_state.rpc(mission_id, copy_index, global_position, false, 0.0, 0.0)
-	queue_free()
+	_vanish(true)
 
 
 func _expire() -> void:
 	if is_dead:
 		return
 	is_dead = true
-	if NetworkManager.is_multiplayer_active:
+	if NetworkManager.net_active(self):
 		NetworkManager.broadcast_world_event_copy_state.rpc(mission_id, copy_index, global_position, false, 0.0, 0.0)
-	queue_free()
+	_vanish(false)
 
 
-func _on_net_swing(mid: int, idx: int, dir: Vector2) -> void:
+func _vanish(play_death: bool) -> void:
+	if _vanishing:
+		return
+	_vanishing = true
+	is_dead = true
+	set_physics_process(false)
+	remove_from_group("enemies")
+	remove_from_group("mission_copies")
+	collision_layer = 0
+	if _overhead_bar:
+		_overhead_bar.visible = false
+	if _puppet == null or not is_instance_valid(_puppet):
+		queue_free()
+		return
+	_puppet.set("copy_aim_target", null)
+	_puppet.set_meta(WeaponFollowMath.META_SCAN, {"t": Time.get_ticks_msec(), "seen": false, "focus": null})
+	if play_death and anim != null and anim.sprite_frames != null:
+		var clip: String = CharAnim.pick(anim.sprite_frames, ["death_" + _facing, "downed_" + _facing])
+		if clip != "":
+			anim.speed_scale = 1.0
+			anim.play(clip)
+	var tw := create_tween()
+	tw.tween_interval(DEATH_FADE_SECONDS * 0.4 if play_death else 0.0)
+	tw.tween_property(_puppet, "modulate:a", 0.0, DEATH_FADE_SECONDS)
+	tw.tween_callback(queue_free)
+
+
+func _on_net_swing(mid: int, idx: int, slot: int, dir: Vector2, target_pos: Vector2, crit: bool) -> void:
 	if _is_host_simulated or is_dead or mid != mission_id or idx != copy_index:
 		return
-	for w in _weapons:
-		if w["melee"] and is_instance_valid(w["icon"]):
-			_swing_melee_icon(w, dir)
+	if slot < 0 or slot >= _weapons.size():
+		return
+	_puppet_fire(slot, dir, bool(_weapons[slot]["melee"]), target_pos, crit)
 
 
 var _knockback_velocity: Vector2 = Vector2.ZERO
@@ -933,7 +1010,7 @@ func apply_knockback_distance(dir: Vector2, distance: float) -> void:
 	if distance <= 0.0 or is_dead:
 		return
 	if not _is_host_simulated:
-		if NetworkManager.is_multiplayer_active:
+		if NetworkManager.net_active(self):
 			NetworkManager.request_world_event_copy_knockback.rpc_id(NetworkManager._host_peer_id(), mission_id, copy_index, dir, distance)
 		return
 	var d: Vector2 = dir.normalized() if dir.length() > 0.001 else Vector2.RIGHT
@@ -971,8 +1048,7 @@ func _on_net_state(mid: int, idx: int, pos: Vector2, alive: bool, health_ratio: 
 	if _is_host_simulated or mid != mission_id or idx != copy_index:
 		return
 	if not alive:
-		is_dead = true
-		queue_free()
+		_vanish(true)
 		return
 	if not _has_net_pos or global_position.distance_to(pos) > NET_SNAP_DISTANCE:
 		global_position = pos

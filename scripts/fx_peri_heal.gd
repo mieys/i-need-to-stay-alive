@@ -1,11 +1,17 @@
 extends Node2D
 
 
-const LIFE := 1.3
-const MOTES := 6
-const MOTE_GAP := 0.045
-const MOTE_TIME := 0.32
-const LAND := 0.28
+const LIFE := 2.1
+const LEAD := 0.22
+const MOTES := 8
+const MOTE_GAP := 0.035
+const MOTE_TIME := 0.62
+const MOTE_RISE := 12.0
+const MOTE_LAND: Array[Vector2] = [Vector2(-7, 0.15), Vector2(6, 0.3), Vector2(-2, 0.0), Vector2(9, 0.45),
+		Vector2(-10, 0.5), Vector2(3, 0.25), Vector2(-5, 0.6), Vector2(8, 0.1)]
+const LAND := LEAD + MOTE_TIME
+const MOTE_SRC: Array[Vector2] = [Vector2(-5, -3), Vector2(4, -6), Vector2(0, 2), Vector2(-2, -8),
+		Vector2(6, 0), Vector2(-6, 3), Vector2(2, -2), Vector2(-1, -5)]
 const RING_TIME := 0.75
 const RING_DOTS := 10
 const PLUS_TIME := 0.8
@@ -19,6 +25,8 @@ var _from := Vector2.ZERO
 var _feet := Vector2.ZERO
 var _head := Vector2(0.0, -40.0)
 var _u: float = 1.5
+var source: Node2D = null
+var src_scale: float = 1.0
 
 
 func setup(from: Vector2, feet: Vector2, head: Vector2, u: float) -> void:
@@ -38,6 +46,8 @@ func _process(delta: float) -> void:
 	if _t >= LIFE:
 		queue_free()
 		return
+	if is_instance_valid(source) and source.has_method("body_global"):
+		_from = to_local(source.body_global())
 	queue_redraw()
 
 
@@ -54,20 +64,40 @@ func _plus(c: Vector2, arm: int, a: float) -> void:
 	_dot(c, 1, Color(C_CORE.r, C_CORE.g, C_CORE.b, a))
 
 
+static func mote_ease(t: float) -> float:
+	var c: float = clampf(t, 0.0, 1.0)
+	return c * c * (3.0 - 2.0 * c)
+
+
+static func mote_path(src: Vector2, ctrl: Vector2, tgt: Vector2, q: float) -> Vector2:
+	return src.lerp(ctrl, q).lerp(ctrl.lerp(tgt, q), q)
+
+
 func _draw() -> void:
 	var chest: Vector2 = _feet.lerp(_head, 0.5)
 	for i in MOTES:
-		var tt: float = (_t - float(i) * MOTE_GAP) / MOTE_TIME
+		var src: Vector2 = _from + MOTE_SRC[i % MOTE_SRC.size()] * _u * src_scale
+		var tt: float = (_t - LEAD - float(i) * MOTE_GAP) / MOTE_TIME
+		var pre: float = (_t - float(i) * MOTE_GAP * 0.5) / LEAD
+		if tt <= 0.0 and pre > 0.0:
+			_dot(src, 1, Color(C_CORE.r, C_CORE.g, C_CORE.b, minf(1.0, pre)))
 		if tt <= 0.0 or tt >= 1.0:
 			continue
-		var ctrl: Vector2 = _from.lerp(chest, 0.5) + Vector2(0.0, -(10.0 + float(i % 3) * 4.0) * _u)
+		var land: Vector2 = MOTE_LAND[i % MOTE_LAND.size()]
+		var tgt: Vector2 = _head.lerp(chest, land.y) + Vector2(land.x * _u, 0.0)
+		var ctrl := Vector2(lerpf(src.x, tgt.x, 0.45), minf(src.y, _head.y) - (MOTE_RISE + float(i % 3) * 5.0) * _u)
+		var a: float = minf(1.0, tt * 4.0)
 		for k in 3:
-			var q: float = tt - float(k) * 0.07
+			var q: float = mote_ease(tt - float(k) * 0.06)
 			if q <= 0.0:
 				continue
-			var p: Vector2 = _from.lerp(ctrl, q).lerp(ctrl.lerp(chest, q), q)
-			_dot(p, 2 if k == 0 else 1, C_CORE if k == 0 else (C_ARM if k == 1 else Color(C_DARK.r, C_DARK.g, C_DARK.b, 0.7)))
-	var ft: float = (_t - LAND) / 0.2
+			var p: Vector2 = mote_path(src, ctrl, tgt, q)
+			if k == 0:
+				_plus(p, 1, a)
+			else:
+				var c: Color = C_ARM if k == 1 else C_DARK
+				_dot(p, 1, Color(c.r, c.g, c.b, a * (0.7 if k == 1 else 0.45)))
+	var ft: float = (_t - LAND - float(MOTES - 1) * MOTE_GAP * 0.5) / 0.2
 	if ft > 0.0 and ft < 1.0:
 		_plus(chest, 2 + int(ft * 3.0), 1.0 - ft)
 	var rt: float = (_t - LAND) / RING_TIME

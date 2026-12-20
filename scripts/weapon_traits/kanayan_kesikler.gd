@@ -32,6 +32,7 @@ func _burst(t: Node) -> void:
 	var at: Vector2 = (t as Node2D).global_position
 	dot_clear(t)
 	hit(t, left)
+	combo_emit("burst", {"t": t, "pos": at})
 	var col: Color = EnchantDefs.element_color("kanama")
 	fx("ring", at, {"radius": 34.0, "color": col, "duration": 0.35})
 	fx("burst", at, {"palette": "fire", "count": 10, "speed": 90.0, "life": 0.35})

@@ -44,29 +44,3 @@ func test_perpendicular_turn_drifts_diagonally() -> void:
 func test_never_exceeds_target_speed() -> void:
 	var v: Vector2 = _run(Vector2(SPEED, 0.0), Vector2(0.0, -SPEED), 0.5)
 	assert(v.length() <= SPEED + 0.01, "kayarken hız hedef hızı aşmamalı: %s" % str(v.length()))
-
-
-func test_ice_cell_query_ignores_shore_snow_cells() -> void:
-	var scene: PackedScene = load("res://scenes/kis_baked.tscn")
-	var root: Node = scene.instantiate()
-	add_child(root)
-	var ice := root.get_node("Yer/Buz") as TileMapLayer
-	var edge := root.get_node("Yer/Zemin Çimen") as TileMapLayer
-	GameManager._terrain_layers_searched = true
-	GameManager._terrain_ice_layer = ice
-	GameManager._terrain_ice_edge_layer = edge
-	var pure := Vector2i(-1, -1)
-	var shore := Vector2i(-1, -1)
-	for c: Vector2i in ice.get_used_cells():
-		if edge.get_cell_source_id(c) == -1:
-			pure = c
-		else:
-			shore = c
-		if pure.x >= 0 and shore.x >= 0:
-			break
-	assert(pure.x >= 0 and shore.x >= 0, "haritada hem saf buz hem kıyı hücresi olmalı")
-	assert(GameManager.is_position_on_ice(ice.to_global(ice.map_to_local(pure))), "saf buz hücresi kaydırmalı")
-	assert(not GameManager.is_position_on_ice(ice.to_global(ice.map_to_local(shore))), "kar kenarlı kıyı hücresi kaydırmamalı")
-	assert(not GameManager.is_position_on_ice(Vector2(1352.0, 3784.0)), "doğuş noktası (kar) kaydırmamalı")
-	root.queue_free()
-	GameManager.reset() ## önbelleği temizle (sonraki testler gerçek sahneyi arasın)

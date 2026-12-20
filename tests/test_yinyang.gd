@@ -5,6 +5,7 @@ extends Node
 ## FİNAL Tai Chi Mührü, kara kürenin yükselirken çarpmaması, ak kürenin kitaptan yükselip alıcıya uçması, kitabın nişanla dönmemesi.
 ## Gerçek oyuncu + gerçek kitap (test_gokkusagi_asasi.gd düzeni).
 
+const Legacy := preload("res://tests/legacy_trait_ups.gd")
 const PlayerScene: PackedScene = preload("res://scenes/player.tscn")
 const ProjScene: PackedScene = preload("res://scenes/yinyang_projectile.tscn")
 const WeaponCatalogScript := preload("res://scripts/weapon_catalog.gd")
@@ -92,7 +93,7 @@ func _setup(ench: Dictionary = {}) -> Array:
 	assert(p.buy_weapon_copy("yinyang", 1), "silah verilemedi")
 	var w: Node = p.owned_weapon_nodes[0]
 	w.crit_chance = 0.0
-	w.set_enchant(ench if not ench.is_empty() else {"id": "denge"})
+	Legacy.apply(w, ench if not ench.is_empty() else {"id": "denge"})
 	p.damage_bonus = AP
 	p.item_shield_max = 100.0
 	p.item_shield_hp = 100.0
@@ -129,7 +130,7 @@ func _cleanup() -> void:
 
 
 func test_registered_everywhere() -> void:
-	assert(WeaponCatalogScript.KEYS.has("yinyang") and WeaponCatalogScript.NAMES["yinyang"] == "Yin Yang Kitabı", "katalog + ad")
+	assert(WeaponCatalogScript.KEYS.has("yinyang") and WeaponCatalogScript.NAMES["yinyang"] == "Sihirli Küre", "katalog + ad (madde 1136: Yin Yang Kitabı -> Sihirli Küre)")
 	assert(WeaponCatalogScript.DESCRIPTIONS.has("yinyang") and not WeaponCatalogScript.MELEE_KEYS.has("yinyang"), "açıklama, menzilli")
 	assert(WeaponTraits.trait_of("yinyang") == "denge", "doğuştan özellik")
 	assert(WeaponTierArt.has_art("yinyang") and WeaponTierArt.key_from_scene("res://scenes/weapon_yinyang.tscn") == "yinyang", "kademe sanatı")
@@ -137,10 +138,10 @@ func test_registered_everywhere() -> void:
 		assert(WeaponTierArt.texture("yinyang", lv) != null, "L%d dokusu" % lv)
 	assert(RemotePlayerScript.WEAPON_SCENES.has("yinyang"), "uzak kukla sahnesi")
 	var d: Dictionary = EnchantDefs.get_def("denge")
-	assert(not d.is_empty() and (d["upgrades"] as Array).size() == 4 and d.has("final"), "4 geliştirme + final")
+	assert(not d.is_empty() and EnchantDefs.WeaponTraits.stat_pool("denge").size() == 4, "4 kart statı")
 	var w: Node = (load("res://scenes/weapon_yinyang.tscn") as PackedScene).instantiate()
-	assert(is_equal_approx(w.fire_rate, 1.2) and is_equal_approx(w.card_damage_bonus_ratio, 1.25) and is_equal_approx(w.attack_range, 170.0),
-		"aralık 1,2 (/0,7 = 1,7 sn; yavaşlatma kullanıcı isteğiyle geri alındı), %125 SG (denge turu, BALANCE_REV 94), menzil 170")
+	assert(is_equal_approx(w.fire_rate, 1.2) and is_equal_approx(w.card_damage_bonus_ratio, 1.0) and is_equal_approx(w.attack_range, 170.0),
+		"aralık 1,2 (/0,7 = 1,7 sn; yavaşlatma kullanıcı isteğiyle geri alındı), %100 SG (BALANCE_REV 348: sihirli küre nerf), menzil 170")
 	w.free()
 
 
@@ -180,12 +181,12 @@ func test_hit_gives_shield_to_owner_and_yang_boosts_low_shield() -> void:
 	assert(proj.yy_rcp_peer > 0, "alıcı seçildi (tek kişilikte kendisi)")
 	proj._on_body_entered(e)
 	assert(e.hits.size() == 1 and is_equal_approx(float(e.hits[0][0]), 50.0), "tek hedef, ana hasar: %s" % str(e.hits))
-	assert(absf(p.item_shield_hp - (50.0 + AP * 0.15 * hp_mult)) < 0.01, "isabet başına %%15 SG kalkan: %s" % str(p.item_shield_hp))
-	## Yang: %30 altına 1,5 kat
+	assert(absf(p.item_shield_hp - (50.0 + AP * 0.08 * hp_mult)) < 0.01, "isabet başına %%8 SG kalkan: %s" % str(p.item_shield_hp))
+	## Yang: %30 altına 1,25 kat
 	p.item_shield_hp = 20.0
 	var e2 := _enemy(Vector2(1120.0, 1010.0))
 	_shot(w, e2)._on_body_entered(e2)
-	assert(absf(p.item_shield_hp - (20.0 + AP * 0.225 * hp_mult)) < 0.01, "Yang x1,5: %s" % str(p.item_shield_hp))
+	assert(absf(p.item_shield_hp - (20.0 + AP * 0.10 * hp_mult)) < 0.01, "Yang x1,25: %s" % str(p.item_shield_hp))
 	_cleanup()
 
 
@@ -219,13 +220,13 @@ func test_denge_upgrades() -> void:
 	p.item_shield_hp = 70.0 ## %70: Yang eşiğinin (%40) üstü
 	var e := _enemy(Vector2(1120.0, 1000.0))
 	_shot(w, e)._on_body_entered(e)
-	assert(absf(p.item_shield_hp - (70.0 + AP * 0.18 * hp_mult)) < 0.01, "Kalın Sayfa %%18: %s" % str(p.item_shield_hp))
+	assert(absf(p.item_shield_hp - (70.0 + AP * 0.11 * hp_mult)) < 0.01, "Kalın Sayfa %%11: %s" % str(p.item_shield_hp))
 	var kinds: Array = e.elements.map(func(x): return x[0])
 	assert(kinds.has("weaken"), "Kara Mühür zayıflatır: %s" % str(kinds))
 	p.item_shield_hp = 35.0 ## Sıcak Yang: eşik %40, x2
 	var e2 := _enemy(Vector2(1120.0, 1010.0))
 	_shot(w, e2)._on_body_entered(e2)
-	assert(absf(p.item_shield_hp - (35.0 + AP * 0.18 * 2.0 * hp_mult)) < 0.01, "Sıcak Yang x2: %s" % str(p.item_shield_hp))
+	assert(absf(p.item_shield_hp - (35.0 + AP * 0.11 * 2.0 * hp_mult)) < 0.01, "Sıcak Yang x2: %s" % str(p.item_shield_hp))
 	p.item_shield_hp = 100.0 ## Ağır Yin %35
 	var e3 := _enemy(Vector2(1120.0, 1020.0))
 	_shot(w, e3)._on_body_entered(e3)
@@ -322,7 +323,7 @@ func test_no_target_still_carries_shield_with_light_orb_only() -> void:
 	var hp_mult: float = p.heal_power_mult()
 	p.item_shield_hp = 50.0
 	w._on_fire_timer_timeout() ## görüşte/menzilde düşman yok
-	assert(absf(p.item_shield_hp - (50.0 + AP * 0.15 * hp_mult)) < 0.01, "hedef yokken de kalkan: %s" % str(p.item_shield_hp))
+	assert(absf(p.item_shield_hp - (50.0 + AP * 0.08 * hp_mult)) < 0.01, "hedef yokken de kalkan: %s" % str(p.item_shield_hp))
 	var lights: Array = get_children().filter(func(c): return c.get_script() == LightScript)
 	assert(lights.size() == 1 and lights[0].rcp == p and lights[0].enemy == null, "yalnız ak küre, alıcıya")
 	var projs: Array = get_children().filter(func(c): return c.get_script() == preload("res://scripts/yinyang_projectile.gd"))
@@ -345,3 +346,29 @@ func test_book_icon_stays_upright() -> void:
 	w._face_dir(Vector2(0.0, 1.0), 1.0)
 	assert(is_equal_approx(w.icon_sprite.rotation, 0.0), "kitap nişanla dönmez")
 	_cleanup()
+
+
+## madde 1136 (kullanıcı: "atılan yöne doğru hafifçe yaklaşıp geri dönsün, smooth"): normal ve kritik atışta küre hedef yönüne
+## gider (geri tepmez), ezilmez ve yerine döner; yerel + uzak aynı WeaponJuice.orb_lunge'u kullanır.
+func test_orb_lunges_toward_the_shot_and_returns() -> void:
+	for crit: bool in [false, true]:
+		var icon := Node2D.new()
+		add_child(icon)
+		if crit:
+			WeaponCritAnim.play_ranged(self, icon, "yinyang", Vector2.RIGHT, Vector2.ZERO, Vector2.ONE, 10.0)
+		else:
+			WeaponJuice.ranged_recoil(self, icon, "yinyang", Vector2.RIGHT, Vector2.ZERO, Vector2.ONE, 10.0)
+		var min_x: float = 0.0
+		var max_x: float = 0.0
+		var min_sx: float = 1.0
+		var t0: int = Time.get_ticks_msec()
+		while Time.get_ticks_msec() - t0 < 520:
+			await get_tree().process_frame
+			min_x = minf(min_x, icon.position.x)
+			max_x = maxf(max_x, icon.position.x)
+			min_sx = minf(min_sx, icon.scale.x)
+		assert(max_x > 3.5 and max_x < (9.0 if crit else 6.0), "küre hedefe hafifçe yaklaşmalı (crit=%s max_x=%.2f)" % [crit, max_x])
+		assert(min_x > -0.01, "küre geri tepmemeli (crit=%s min_x=%.2f)" % [crit, min_x])
+		assert(min_sx > 0.99, "küre ezilmemeli (crit=%s sx=%.2f)" % [crit, min_sx])
+		assert(icon.position.length() < 0.05 and icon.scale.is_equal_approx(Vector2.ONE), "küre yerine dönmeli (crit=%s)" % crit)
+		icon.free()

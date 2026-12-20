@@ -49,7 +49,7 @@ func test_tabs_switch_pages() -> void:
 	assert((panel.get_node("Cell0") as Control).tooltip_text.begins_with("Kalkan Delme"), "2. sayfanın ilk ipucu Kalkan Delme olmalı")
 	_click(panel.get_node("Tab1") as Control)
 	assert(int(panel.get("page")) == 0, "1 sekmesi 1. sayfaya dönmedi")
-	assert((panel.get_node("Cell0") as Control).tooltip_text.begins_with("Saldırı Gücü"))
+	assert((panel.get_node("Cell0") as Control).tooltip_text.begins_with("Güç"))
 	hud.queue_free()
 
 

@@ -146,7 +146,7 @@ static func _loadout_icon(tex: Texture2D, px: float, tip: String) -> Control:
 static func leave_if_disconnected(node: Node) -> bool:
 	if NetworkManager.is_multiplayer_active:
 		return false
-	node.get_tree().change_scene_to_file("res://scenes/room_browser.tscn")
+	GameManager.change_scene_file("res://scenes/room_browser.tscn")
 	return true
 
 

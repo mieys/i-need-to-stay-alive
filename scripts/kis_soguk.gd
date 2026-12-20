@@ -1,6 +1,7 @@
 extends Node
 
 
+const KarFirtinasi := preload("res://scripts/kar_firtinasi.gd")
 const HEAT_GROUP := "isi_kaynagi"
 
 const FREEZE_AT := 120.0
@@ -36,7 +37,7 @@ func _process(delta: float) -> void:
 		if bool(p.get("is_dead")) or bool(p.get("is_downed")):
 			c = 0.0
 		else:
-			c = step(c, delta, is_sheltered(p) or is_warm_at((p as Node2D).global_position, _sources))
+			c = step(c, delta, is_sheltered(p) or is_warm_at((p as Node2D).global_position, _sources), KarFirtinasi.cold_loss_mult(float(p.get("kar_firtinasi") if p.get("kar_firtinasi") != null else 0.0)))
 		p.call("set_kis_cold", c)
 
 
@@ -61,10 +62,10 @@ static func is_sheltered(p: Node) -> bool:
 	return bool(p.get("is_indoors")) or str(p.get("in_dungeon")) != "" or bool(p.get("is_in_merchant_zone"))
 
 
-static func step(cold: float, delta: float, warm: bool) -> float:
+static func step(cold: float, delta: float, warm: bool, loss_mult: float = 1.0) -> float:
 	if warm:
 		return maxf(0.0, minf(cold, MAX_COLD) - WARM_RATE * delta)
-	return minf(MAX_COLD, cold + delta)
+	return minf(MAX_COLD, cold + delta * loss_mult)
 
 
 static func freeze_k(cold: float) -> float:

@@ -149,7 +149,7 @@ func test_report_sanitize_bounds_junk() -> void:
 	assert((r["items"] as Array).size() == MatchReportScript.MAX_ITEMS and int(r["items"][0][1]) == 99)
 	assert(float(r["taken_by"][0][1]) == MatchReportScript.NUM_MAX)
 	assert((r["skills"] as Array).size() == 1 and float(r["skills"][0][1]) == 0.0 and float(r["skills"][0][4]) == 100.0, "bilinmeyen yuva atılır, NaN 0")
-	assert((r["stats"] as Array).is_empty() and (r["pet_t"] as Array).size() == 5)
+	assert((r["stats"] as Array).is_empty() and (r["pet_t"] as Array).size() == 4)
 	assert(MatchReportScript.sanitize("x").is_empty())
 
 

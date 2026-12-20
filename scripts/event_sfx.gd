@@ -4,14 +4,15 @@ extends Node
 const DIR := "res://assets/audio/events/"
 
 const SOUNDS := {
-	&"mission_warn": [-6.0, 1.0],
-	&"mission_start": [-2.7, 1.0],
+	&"mission_start": [8.0, 1.0],
 	&"mission_success": [-4.0, 1.0],
 	&"mission_fail": [-5.0, 1.0],
 	&"merchant_arrive": [-6.0, 2.0],
 	&"merchant_leave": [-7.0, 2.0],
 	&"shop_open": [-8.0, 0.3],
 	&"boss": [-4.0, 4.0],
+	&"minotaur_birth": [-3.0, 4.0],
+	&"balkabagi_birth": [-4.0, 4.0],
 	&"gold_gift": [-5.0, 0.4],
 	&"chat": [-10.0, 0.25],
 	&"ally_down": [-6.0, 0.6],

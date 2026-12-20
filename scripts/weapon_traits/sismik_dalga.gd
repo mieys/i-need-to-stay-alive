@@ -10,7 +10,7 @@ const EXTRA_DAMAGE_MULT := 0.35
 func hit_extra(t: Node, _dmg: float, is_primary: bool, proj: Node2D) -> void:
 	if not is_primary or proj != null or not is_enemy(t) or not can_act():
 		return
-	if not roll_pity("seis", maxf(f("seis_chance"), f("seis_chance_final")), n("seis_pity")):
+	if not roll_pity("seis", maxf(f("seis_chance"), f("seis_chance_final")) + combo_add("seis_chance", t), n("seis_pity")):
 		return
 	var at: Vector2 = (t as Node2D).global_position
 	var pulses: int = maxi(1, n("seis_pulses", 1))
@@ -33,9 +33,9 @@ func _pulse(at: Vector2) -> void:
 	var landing: Dictionary = {}
 	var rank: int = 0
 	for e in victims:
-		var full: bool = rank < FULL_TARGETS
+		var full: bool = rank < n("seis_targets", FULL_TARGETS)
 		rank += 1
-		hit(e, ap() * f("seis_ap") * (1.0 if full else EXTRA_DAMAGE_MULT))
+		hit(e, combo_dmg("pulse", e, ap() * f("seis_ap") * (1.0 if full else EXTRA_DAMAGE_MULT)))
 		var away: Vector2 = e.global_position - at
 		var d: Vector2 = away.normalized() if away.length() > 1.0 else Vector2.RIGHT.rotated(randf() * TAU)
 		if not status(e, "boss"):
@@ -44,6 +44,7 @@ func _pulse(at: Vector2) -> void:
 				landing[e.get_instance_id()] = [e, e.global_position + d * push]
 		if f("seis_knockdown") > 0.0:
 			el(e, "stun", {"dur": f("seis_knockdown")})
+	combo_emit("pulse", {"pos": at, "victims": victims})
 	if f("seis_collide") <= 0.0:
 		return
 	var struck: Dictionary = {}

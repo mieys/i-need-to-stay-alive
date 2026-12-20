@@ -3,7 +3,7 @@ const vec3 CD_KUM_ACIK = vec3(0.843, 0.722, 0.431);
 const vec3 CD_KIVRIM_GOLGE = vec3(0.773, 0.643, 0.373);
 const vec3 CD_KIVRIM_SIRT = vec3(0.871, 0.757, 0.459);
 const vec3 CD_CAKIL = vec3(0.663, 0.537, 0.333);
-const vec3 CD_DALGA_KOYU = vec3(223.0, 149.0, 91.0) / 255.0;
+const vec3 CD_DALGA_KOYU = vec3(205.0, 142.0, 95.0) / 255.0;
 const vec3 CD_CAKIL_ISIK = vec3(0.902, 0.808, 0.533);
 
 const vec3 CD_COT_KOYU = vec3(0.498, 0.478, 0.208);

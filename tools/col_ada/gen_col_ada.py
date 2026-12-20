@@ -443,7 +443,7 @@ if CIT:
 ## "zemin ayrıntısı kapalı" hepsi aynı turuncuda. Koyu dalga şeritleri shader'da (shaders/col_desen.gdshaderinc kum_stil 1, bake verir).
 KUM_TURUNCU = True
 KUM_ESKI = (210, 178, 104)    ## Altın Kumlar düz kumu #d2b268
-KUM_ACIK = (227, 158, 91)     ## referansın açık tonu = yarımadanın düz kumu (bake: col_zemin kum_taban)
+KUM_ACIK = (209, 151, 95)     ## düz kum (bake: col_zemin kum_taban); madde 945 referans turuncusu (227,158,91) göz yorduğu için yumuşatıldı (2026-12-16)
 KUM_DIR = os.path.join(HDIR, 'col_ada_kum')
 KUM_SETLERI = ('zemin', 'leke', 'kiyi', 'filiz', 'nesne', 'kaktus', 'calilik')
 KUM_KAYNAK = {}

@@ -21,6 +21,7 @@ const PK := preload("res://scripts/phone_menu_kit.gd")
 const DK := preload("res://scripts/menu_dark_kit.gd")
 const StatIconScript: GDScript = preload("res://scripts/stat_icon.gd")
 const FM := preload("res://scripts/fire_menu_kit.gd")
+const WoodFont := preload("res://scripts/wood_font.gd")
 const HEARTH_BG := "res://scripts/menu_hearth_bg.gd"
 const BG_TEXTURE := "res://assets/ui/ruh_magaza/bg_ruh_magaza.png"
 
@@ -170,6 +171,7 @@ func _ready() -> void:
 	add_to_group(&"gamepad_modal")
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	layer = 95
+	MetaUpgradesScript.set_view_char(MetaUpgradesScript.default_view_char())
 	_build_ui()
 	if _close_btn:
 		_close_btn.grab_focus()
@@ -320,8 +322,8 @@ static func _egg_locked(it: Dictionary) -> bool:
 	return it["kind"] == MetaProgressScript.PET and not _is_egg(it) and not it["open"]
 
 
-func _of_kind(items: Array, kind: String) -> Array:
-	var a: Array = items.filter(func(i: Dictionary) -> bool: return i["kind"] == kind)
+func _of_kind(items: Array, kind: String, with_hidden: bool = false) -> Array:
+	var a: Array = items.filter(func(i: Dictionary) -> bool: return i["kind"] == kind and (with_hidden or not _egg_locked(i)))
 	a.sort_custom(func(x: Dictionary, y: Dictionary) -> bool:
 		if _is_egg(x) != _is_egg(y):
 			return _is_egg(x)
@@ -449,6 +451,16 @@ func _on_upgrade_pressed(id: String) -> void:
 	var before: int = MetaProgressScript.shards()
 	if MetaUpgradesScript.buy(id):
 		_mark_bought("up:" + id, before)
+	_rebuild_list()
+
+
+func _exit_tree() -> void:
+	MetaUpgradesScript.set_view_char(0)
+
+
+func _on_tree_char(_char_id: int) -> void:
+	_confirm_id = ""
+	_sel_upg = "root"
 	_rebuild_list()
 
 
@@ -1130,9 +1142,15 @@ class NameTipButton extends Button:
 func _tree_header() -> Control:
 	var hd := _h(24)
 	hd.custom_minimum_size.y = 96
-	var back: Button = FM.item("Geri", "Ana menüye dön", Glyph.new(G_LEFT, C_DIM, 5), false, false)
-	back.custom_minimum_size.x = 300
-	_fm_focus_frame(back)
+	var back: Button
+	if _phone:
+		back = FM.item("Geri", "Ana menüye dön", Glyph.new(G_LEFT, C_DIM, 5), false, false)
+		back.custom_minimum_size.x = 300
+		_fm_focus_frame(back)
+	else:
+		back = DK.btn("GERİ", "primary", WoodFont.SIZE, 72.0, 240.0)
+		back.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		WoodFont.apply_button(back, "cream")
 	back.pressed.connect(_on_close_pressed)
 	_tag_sid(back, "back")
 	_close_btn = back
@@ -1140,6 +1158,8 @@ func _tree_header() -> Control:
 	var t := _lbl("RUH AĞACI", 64, C_ACCENT)
 	t.add_theme_color_override("font_outline_color", Color(0.06, 0.04, 0.03, 1))
 	t.add_theme_constant_override("outline_size", 10)
+	if not _phone:
+		WoodFont.apply_label(t, "gold")
 	hd.add_child(t)
 	hd.add_child(_sp(0, 0, true))
 	_anim_nodes["topbar"] = hd
@@ -1201,10 +1221,19 @@ func _upg_detail(d: Dictionary) -> Control:
 	head.add_child(ic)
 	var nm := _wrap(str(d.get("name", "")), 48, C_ACCENT, TREE_SIDE_TEXT_W - 86.0, 2)
 	nm.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	if not _phone:
+		WoodFont.apply_label(nm, "gold")
+		nm.add_theme_constant_override("line_spacing", -12)
+		nm.max_lines_visible = -1
+		nm.text_overrun_behavior = TextServer.OVERRUN_NO_TRIMMING
 	head.add_child(nm)
 	v.add_child(head)
 	v.add_child(_upg_gives(d))
-	v.add_child(_upgrade_btn(id, 40, 76))
+	var buy: Button = _upgrade_btn(id, 40, 76)
+	if not _phone:
+		DK.style_button(buy, "off" if buy.disabled else "primary")
+		WoodFont.apply_button(buy, "cream", WoodFont.fit_size(tr(buy.text), TREE_SIDE_TEXT_W - 40.0))
+	v.add_child(buy)
 	return v
 
 
@@ -1256,6 +1285,7 @@ func _tree_view() -> Control:
 	tree.node_selected.connect(_select_upg)
 	tree.node_activated.connect(_on_upgrade_pressed)
 	tree.node_refund_requested.connect(_on_upgrade_refund)
+	tree.char_changed.connect(_on_tree_char)
 	tree.refund_hint = not _phone
 	_list = tree
 	tree.ready.connect(func() -> void:
@@ -1282,7 +1312,7 @@ class NodeIcon extends Control:
 		var base: Vector2 = tv.SIZES.get(kind, Vector2(60, 60))
 		var k: float = minf(size.x / base.x, size.y / base.y)
 		var bs: Vector2 = (base * k).floor()
-		tv.draw_node_shape(self, nid, Rect2(((size - bs) * 0.5).floor(), bs), 0.0, false, false)
+		tv.draw_node_shape(self, nid, Rect2(((size - bs) * 0.5).floor(), bs), 0.0, false, false, tv.MU.current_char() if nid == "root" else 0)
 
 
 func _detail(it: Dictionary) -> Control:
@@ -1426,7 +1456,7 @@ func _sk_stats(it: Dictionary) -> GridContainer:
 	g.add_theme_constant_override("v_separation", 6)
 	g.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	var rows: Array = [["max_health", "Can", str(int(bs.get("hp", 100)))], ["speed", "Hız", str(int(bs.get("speed", 252)))],
-			["damage", "Saldırı Gücü", str(int(bs.get("ap", 10)))]]
+			["damage", "Güç", str(int(bs.get("ap", 10)))]]
 	for row: Array in rows:
 		var h := _h(8)
 		h.add_child(_icon(_stat_tex(row[0]), 32))
@@ -1590,6 +1620,10 @@ func _reset_btn() -> Button:
 	var can_reset: bool = MetaUpgradesScript.can_reset()
 	var rb: Button = _btn("ONAYLA? (puanlar geri gelir)" if asking else "Ağacı sıfırla (bedava)", "danger" if asking else ("ghost" if can_reset else "off"), 24, 44)
 	rb.disabled = not can_reset
+	if not _phone:
+		rb.custom_minimum_size.y = 56.0
+		DK.style_button(rb, "primary" if can_reset else "off")
+		WoodFont.apply_button(rb, "red" if asking else "cream", WoodFont.CH)
 	rb.pressed.connect(_on_reset_pressed)
 	_tag_sid(rb, "reset")
 	return rb
@@ -1649,7 +1683,7 @@ func _sec_title(kind: String) -> String:
 
 
 func _by_cost(items: Array, kind: String) -> Array:
-	var a: Array = items.filter(func(i: Dictionary) -> bool: return i["kind"] == kind)
+	var a: Array = items.filter(func(i: Dictionary) -> bool: return i["kind"] == kind and not _egg_locked(i))
 	a.sort_custom(func(x: Dictionary, y: Dictionary) -> bool:
 		if _is_egg(x) != _is_egg(y):
 			return _is_egg(x)
@@ -1662,7 +1696,7 @@ func _counts(items: Array, kind: String) -> Vector2i:
 		return _upg_levels()
 	if kind == PAGE_KEYS:
 		return Vector2i(_keys_total(), KeyIcon.IDS.size())
-	var list: Array = _of_kind(items, kind).filter(func(i: Dictionary) -> bool: return not _is_egg(i))
+	var list: Array = _of_kind(items, kind, true).filter(func(i: Dictionary) -> bool: return not _is_egg(i))
 	return Vector2i(_open_count(list), list.size())
 
 
@@ -1754,10 +1788,7 @@ func _key_detail(id: String) -> Control:
 	sh.add_child(_lbl("x%d" % have, 40, C_PRICE if have > 0 else C_DIM))
 	v.add_child(sh)
 	v.add_child(_lbl("NEREDEN DÜŞER", 24, C_DIM))
-	var tiers: Array = GameManager.KEYS_PER_BOSS.keys()
-	tiers.sort()
-	for tier in tiers:
-		v.add_child(_lbl(Loc.t("Kademe %d bossu: %d anahtar") % [int(tier), int(GameManager.KEYS_PER_BOSS[tier])], 32, C_TEXT))
+	v.add_child(_lbl(Loc.t("Final bossunu yen: %d anahtar") % GameManager.KEYS_PER_VICTORY, 32, C_TEXT))
 	v.add_child(_lbl("NEYİ AÇAR", 24, C_DIM))
 	for e: Dictionary in _key_unlocks(id):
 		var r := _h(12)
@@ -1907,7 +1938,8 @@ func _ph_kind_page(items: Array, kind: String) -> Control:
 	var t := PK.lbl(str(KIND_NAMES.get(kind, kind)), PK.FS_TITLE, DK.C_ACCENT)
 	t.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	head.add_child(t)
-	head.add_child(PK.lbl(Loc.t("%d / %d açık") % [_open_count(list), list.size()], PK.FS_SMALL, DK.C_DIM))
+	var all_list: Array = _of_kind(items, kind, true).filter(func(i: Dictionary) -> bool: return not _is_egg(i))
+	head.add_child(PK.lbl(Loc.t("%d / %d açık") % [_open_count(all_list), all_list.size()], PK.FS_SMALL, DK.C_DIM))
 	head.add_child(_ph_shard_chip())
 	v.add_child(head)
 	var lst: Array = PK.scroll_list(0)

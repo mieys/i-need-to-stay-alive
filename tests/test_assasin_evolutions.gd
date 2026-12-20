@@ -1,7 +1,7 @@
 extends Node
 
 ## Kullanıcı isteği (2026-09-30): Assasin Çocuk evrimleri (bkz. scripts/skill_evolutions.gd DEFS[5], player.gd EVRİMLER bloğu
-## "Assasin Çocuk" bölümü, evo_area.gd "assasin_*" türleri). Temel kesintiler: Gölge Adımı saldırı gücü vermez, Şahin Hamlesi
+## "Assasin Çocuk" bölümü, evo_area.gd "assasin_*" türleri). Temel kesintiler: Gölge Adımı güç vermez, Şahin Hamlesi
 ## 2 yük, Gölge Hücumu'nun temposu saldırı hızından bağımsız. Bu test GERÇEK Player + sahte yaratıklarla sayıları, ışınlanmayı,
 ## kunaileri ve gölge izini doğrular.
 ## 2026-11-12: DASH yetenekleri E'ye taşındı (kullanıcı kararı, KALICI): E = Şahin Hamlesi (id 5, yük tabanlı, yük başı 8 sn),
@@ -117,7 +117,7 @@ func test_slots_swapped_and_base_nerfs() -> void:
 	assert(p.skill_state == "active" and p.is_invisible, "Q görünmezlik açmalı")
 	assert(is_equal_approx(p.modulate.a, p.SKILL_INVIS_ALPHA) and is_equal_approx(p.stealth_vision_amount(), 1.0), "görünmez: tam soluk + tam karartma")
 	assert(p.skill2_state == "ready", "Q (Gölge Adımı), E yuvasını (hamle) etkilememeli")
-	assert(is_equal_approx(p.damage_bonus, ap0), "Gölge Adımı temelde saldırı gücü vermemeli (%s -> %s)" % [ap0, p.damage_bonus])
+	assert(is_equal_approx(p.damage_bonus, ap0), "Gölge Adımı temelde güç vermemeli (%s -> %s)" % [ap0, p.damage_bonus])
 	## Madde 771: görünmezken kalkan saniyede maksimumun %1'i erir; doğal yenilenme / birikim / dışarıdan kalkan dolduramaz.
 	p.item_shield_hp = p.item_shield_max * 0.5
 	p.item_shield_regen_delay = 0.0
@@ -194,11 +194,11 @@ func test_q_evolutions_duration_ap_speed() -> void:
 	var speed0: float = p.get_effective_move_speed()
 	p._activate_skill()
 	_finish_focus(p)
-	assert(is_equal_approx(p.damage_bonus, ap0 * 1.25), "Pusu: +%%25 saldırı gücü (%s -> %s)" % [ap0, p.damage_bonus])
+	assert(is_equal_approx(p.damage_bonus, ap0 * 1.25), "Pusu: +%%25 güç (%s -> %s)" % [ap0, p.damage_bonus])
 	assert(is_equal_approx(p.get_effective_move_speed(), speed0 * 1.2), "Sessiz Adımlar: görünmezken +%%20 hız")
 	assert(is_instance_valid(p._assasin_empower_fx), "Pusu parıltısı açık olmalı")
 	_expire_q(p)
-	assert(is_equal_approx(p.damage_bonus, ap0), "Pusu bitince saldırı gücü geri düşmeli")
+	assert(is_equal_approx(p.damage_bonus, ap0), "Pusu bitince güç geri düşmeli")
 	assert(is_equal_approx(p.get_effective_move_speed(), speed0), "görünmezlik bitince hız normale dönmeli")
 	_cleanup()
 
@@ -307,7 +307,7 @@ func test_e_final_kunai_pierce() -> void:
 		await get_tree().physics_frame
 	var per_hit: float = p.damage_bonus * 0.5
 	assert(a.hits == 1 and b.hits == 1, "kunai iki yaratığı da delip geçmeli (bir kez): %d / %d" % [a.hits, b.hits])
-	assert(a.damage_taken >= per_hit - 0.01, "kunai hasarı saldırı gücünün %%50'si: %s" % a.damage_taken)
+	assert(a.damage_taken >= per_hit - 0.01, "kunai hasarı gücünün %%50'si: %s" % a.damage_taken)
 	assert(far.hits == 0, "menzil dışındaki yaratığa değmemeli")
 	assert(_evo_areas("assasin_kunai").is_empty(), "kunailer menzil sonunda kaybolmalı")
 	_cleanup()
@@ -335,7 +335,7 @@ func test_r_cooldown_and_shadow_trail() -> void:
 		await get_tree().physics_frame
 	## 1 sn'lik şeritte en sık 0.5 sn'de bir: en fazla 2-3 isabet (iki şerit olsa bile).
 	assert(on_line.hits >= 2 and on_line.hits <= 3, "ize değen yaratık 0.5 sn aralıkla vurulmalı: %d" % on_line.hits)
-	assert(on_line.damage_taken >= p.damage_bonus * 0.8 * on_line.hits - 0.01, "iz hasarı saldırı gücünün %%80'i")
+	assert(on_line.damage_taken >= p.damage_bonus * 0.8 * on_line.hits - 0.01, "iz hasarı gücünün %%80'i")
 	assert(off_line.hits == 0, "ize değmeyen yaratık vurulmamalı")
 	assert(_evo_areas("assasin_trail").is_empty(), "şeritler 1 sn sonra kaybolmalı")
 	_cleanup()

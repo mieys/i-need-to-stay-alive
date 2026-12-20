@@ -9,21 +9,22 @@ uniform float amount = 0.0;
 uniform float slope = 0.16;
 uniform float wind_sign = 1.0;
 
-uniform float grade_amt = 0.85;
+uniform float grade_amt = 0.5;
 uniform vec3 sand_mul = vec3(1.0, 0.82, 0.6);
 uniform vec3 sand_lift = vec3(0.07, 0.045, 0.0);
 uniform float desat = 0.3;
-uniform float veil_amt = 0.14;
+uniform float veil_amt = 0.08;
 uniform vec3 veil_col = vec3(0.87, 0.71, 0.48);
 
-uniform float streak_amt = 0.6;
-uniform float streak_density = 0.26;
+uniform float streak_amt = 0.4;
+uniform float streak_density = 0.15;
+uniform float streak_speed = 0.6;
 uniform vec3 streak_col = vec3(0.99, 0.90, 0.70);
 
-uniform float snake_amt = 0.8;
-uniform float snake_spacing = 13.0;
+uniform float snake_amt = 0.5;
+uniform float snake_spacing = 20.0;
 uniform float snake_amp = 5.0;
-uniform float snake_speed = 150.0;
+uniform float snake_speed = 85.0;
 uniform vec3 snake_col = vec3(0.95, 0.83, 0.60);
 
 uint hu(uint x) {
@@ -71,7 +72,7 @@ void fragment() {
 		int lane = int(floor(v / 3.0));
 		float hl = h2(ivec2(lane, 7));
 		float period = mix(130.0, 340.0, h2(ivec2(lane, 19)));
-		float speed = mix(200.0, 330.0, hl);
+		float speed = mix(200.0, 330.0, hl) * streak_speed;
 		float len = mix(7.0, 22.0, h2(ivec2(lane, 31)));
 		float x = u - t * speed + hl * 997.0;
 		float seg = floor(x / period);

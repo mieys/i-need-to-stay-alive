@@ -5,9 +5,9 @@ const REPEAT_GAP := 0.5
 const ECHO_COLOR := Color(0.88, 0.55, 1.0)
 const SHEET_SCALE := Vector2(1.0 / 1.212, 1.0 / 1.212)
 const RIFT_LIFT := 7.0
-const POP_SFX := "res://assets/audio/arcane_attack.mp3"
+const POP_SFX := "res://assets/audio/arcane_patlama.mp3"
 const POP_SFX_DB := -8.0
-const POP_SFX_PITCH := 0.72
+const POP_SFX_PITCH := 1.0
 
 
 func _echo_now() -> bool:

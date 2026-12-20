@@ -12,6 +12,17 @@ const WALK := "golem_walk_"
 const SLAM := "golem_slam_"
 const SLAM_ALT := "golem_slam2_"
 const JUMP := "golem_jump_"
+const FORM := "donusum_"
+const DIRS: Array[String] = ["down", "left", "right", "up"]
+const FORM_FPS := 30.0
+const FORM_FRAMES := 41
+const FORM_TIME := FORM_FRAMES / FORM_FPS
+const FORM_GROW_FRAME := 27
+const UNFORM := "cozulme_"
+const UNFORM_FRAMES := 24
+const UNFORM_TIME := UNFORM_FRAMES / FORM_FPS
+const UNFORM_SHRINK_FRAME := 10
+const FIRST_SLAM_DELAY := 0.1
 const SLAM_FPS := 14.0
 const SLAM_FRAMES := 9
 const SLAM_IMPACT_FRAME := 5
@@ -59,6 +70,19 @@ static func is_golem_anim(anim_name: String) -> bool:
 	return anim_name.begins_with(ANIM_PREFIX)
 
 
+static func is_form_anim(anim_name: String) -> bool:
+	return anim_name.begins_with(FORM)
+
+
+static func is_unform_anim(anim_name: String) -> bool:
+	return anim_name.begins_with(UNFORM)
+
+
+static func form_lifted(anim_name: String, frame: int) -> bool:
+	return is_golem_anim(anim_name) or (is_form_anim(anim_name) and frame >= FORM_GROW_FRAME) \
+			or (is_unform_anim(anim_name) and frame < UNFORM_SHRINK_FRAME)
+
+
 static func is_jump_anim(anim_name: String) -> bool:
 	return anim_name.begins_with(JUMP)
 
@@ -102,6 +126,10 @@ static func form_sprite_scale(big: bool) -> float:
 
 
 static func shadow_scale_for(anim_name: String, frame: int) -> Vector2:
+	if is_form_anim(anim_name):
+		return Vector2.ONE.lerp(SHADOW_SCALE, snappedf(smoothstep(0.0, float(FORM_FRAMES - 4), float(frame)), 0.1))
+	if is_unform_anim(anim_name):
+		return SHADOW_SCALE.lerp(Vector2.ONE, snappedf(smoothstep(0.0, 11.0, float(frame)), 0.1))
 	if not is_golem_anim(anim_name):
 		return Vector2.ONE
 	var s: Vector2 = SHADOW_SCALE

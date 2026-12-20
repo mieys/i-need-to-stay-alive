@@ -84,70 +84,58 @@ func test_client_has_no_continue_button_only_waiting_text_and_menu() -> void:
 	ov.free()
 
 
-func test_solo_text_and_summary_row() -> void:
+func test_solo_text_and_board() -> void:
 	var ov: CanvasLayer = _overlay(true, true)
 	assert(_has_text(ov, "ZAFER!") and _has_text(ov, "yendin "), "tek oyunculu metin tekil")
-	assert(_has_text(ov, "25:20"), "süre satırı")
-	assert(_has_text(ov, "842"), "öldürme sayısı")
 	assert(_has_text(ov, "SONSUZ MOD"), "sonsuz modun ne olduğu anlatılmalı")
-	assert(ov.get_node_or_null("Window/VBox/SummaryRow") != null)
-	assert(not _has_text(ov, "SONSUZ KAT"), "sonsuzda değilken kat sütunu olmamalı")
+	assert(ov.get_node_or_null("Window/VBox/StatsBox/Board") != null, "ölüm ekranıyla aynı skor tablosu")
+	assert(ov.get_node_or_null("Window/VBox/StatsBox/BoardTabs/ScoreTab") != null)
+	assert(ov.get_node("Window/VBox/Medallion").get("glyph") == "crown", "zafer madalyonu taç")
 	ov.free()
 
 
-func test_summary_row_shows_endless_layer_only_when_in_endless() -> void:
-	var row: Control = RunSummaryUIScript.summary_row({"time": 60.0, "tier": 10, "kills": 5, "layer": 7})
-	add_child(row)
-	assert(_has_text(row, "SONSUZ KAT") and _has_text(row, "7"), "sonsuz kat sütunu")
-	row.free()
+func test_tabs_switch_board_page() -> void:
+	var ov: CanvasLayer = _overlay(true, false)
+	var board: Control = ov.get_node("Window/VBox/StatsBox/Board")
+	(ov.get_node("Window/VBox/StatsBox/BoardTabs/DamageTab") as Button).pressed.emit()
+	assert(int(board.get("page")) == 2, "Hasar sekmesi")
+	(ov.get_node("Window/VBox/StatsBox/BoardTabs/SummaryTab") as Button).pressed.emit()
+	assert(int(board.get("page")) == 0, "Özet sekmesi")
+	ov.free()
 
 
-func test_stats_grid_has_four_columns_sorted_by_damage() -> void:
+func test_stats_and_results_reach_the_board() -> void:
 	var ov: CanvasLayer = _overlay(true, false)
 	ov.call("refresh_stats", {
 		1: {"name": "Ayşe", "dealt": 500.0, "taken": 10.0, "kills": 20},
 		2: {"name": "Bora", "dealt": 9000.0, "taken": 70.0, "kills": 333},
-	})
-	var grid: GridContainer = ov.get_node("Window/VBox/StatsGrid")
-	assert(grid.columns == 4, "4 sütun: Oyuncu/Verdiği/Tankladığı/Öldürme")
-	await get_tree().process_frame ## eski çocuklar queue_free
-	var texts: Array[String] = []
-	for c in grid.get_children():
-		texts.append((c as Label).text)
-	assert(texts.slice(0, 4) == ["Oyuncu", "Verdiği Hasar", "Tankladığı Hasar", "Öldürme"], "başlıklar: %s" % str(texts))
-	assert(texts.slice(4, 8) == ["Bora", "9000", "70", "333"], "en çok hasar veren üstte: %s" % str(texts))
-	assert(texts.slice(8, 12) == ["Ayşe", "500", "10", "20"], "ikinci satır: %s" % str(texts))
+	}, {}, 1)
+	var board: Control = ov.get_node("Window/VBox/StatsBox/Board")
+	var team: Array = board.get("_team")
+	assert(team.size() == 2 and str(team[0]["name"]) == "Bora", "en çok hasar veren üstte: %s" % str(team))
+	ov.call("set_results", {"records": ["victory_time"], "achievements": ["victory"], "mastery": 0})
+	assert(int((board.get("_summary") as Dictionary).get("kills", 0)) == 842, "özet tabloya geçmeli")
+	assert((board.get("_results") as Dictionary).get("records", []) == ["victory_time"])
 	ov.free()
 
 
-func test_results_list_new_records_and_achievements_and_clear_on_refresh() -> void:
-	var ov: CanvasLayer = _overlay(true, true)
-	ov.call("set_results", {"records": ["victory_time", "tier"], "achievements": ["victory"]})
-	assert(_has_text(ov, "YENİ REKOR: En hızlı zafer - 25:20"), "rekor satırı değerle: %s" % str(_labels(ov)))
-	assert(_has_text(ov, "YENİ REKOR: En yüksek kademe - Kademe X"))
-	assert(_has_text(ov, "BAŞARIM: Hayatta Kaldım!"), "başarım satırı")
-	ov.call("set_results", {"records": [], "achievements": []})
-	await get_tree().process_frame
-	assert(not _has_text(ov, "YENİ REKOR") and not _has_text(ov, "BAŞARIM"), "boş sonuç satırları temizlemeli")
-	ov.free()
-
-
-## Pencere tasarım çözünürlüğüne (1920x1080) sığmalı - EN KÖTÜ durum: 5 oyuncu, 5 rekor satırı, 4 başarım satırı.
-func test_victory_window_fits_the_screen_in_the_worst_case() -> void:
+func test_victory_window_fits_the_screen() -> void:
 	var ov: CanvasLayer = _overlay(true, false)
 	var stats := {}
 	for i in range(5):
 		stats[i + 1] = {"name": "Oyuncu %d" % (i + 1), "dealt": 1000.0 * (i + 1), "taken": 10.0, "kills": 100}
-	ov.call("refresh_stats", stats)
+	ov.call("refresh_stats", stats, {}, 1)
 	ov.call("set_results", {"records": ["time", "tier", "kills", "layer", "victory_time"],
 			"achievements": ["victory", "victory_coop", "tier_10"]})
 	await get_tree().process_frame
 	await get_tree().process_frame
 	var win: PanelContainer = ov.get_node("Window")
-	assert(win.offset_top + win.size.y <= 1080.0, "zafer penceresi ekrandan taşıyor: üst=%.0f yükseklik=%.0f" % [win.offset_top, win.size.y])
-	assert(win.size.x <= 761.0, "zafer penceresi genişliği: %.0f" % win.size.x)
-	var grid: GridContainer = ov.get_node("Window/VBox/StatsGrid")
-	assert(grid.get_combined_minimum_size().x <= win.size.x, "istatistik tablosu pencereden geniş: %.0f > %.0f" % [grid.get_combined_minimum_size().x, win.size.x])
+	var vp: Vector2 = win.get_viewport().get_visible_rect().size
+	var r := win.get_global_rect()
+	var h: float = win.size.y * win.scale.y
+	var w: float = win.size.x * win.scale.x
+	assert(win.offset_top + h <= vp.y + 0.5, "zafer penceresi ekrandan taşıyor: üst=%.0f yükseklik=%.0f ekran=%.0f" % [win.offset_top, h, vp.y])
+	assert(w <= vp.x, "zafer penceresi genişliği: %.0f > %.0f (%s)" % [w, vp.x, str(r)])
 	ov.free()
 
 
@@ -178,10 +166,6 @@ func test_records_screen_fits_the_screen() -> void:
 	RunRecordsScript.set_path_override("")
 
 
-func test_extras_box_is_null_when_nothing_new() -> void:
-	assert(RunSummaryUIScript.extras_box({"records": [], "achievements": []}, SUMMARY) == null)
-
-
 func test_records_screen_lists_every_achievement_with_state() -> void:
 	_tmp = "user://test_records_ui_%d.cfg" % Time.get_ticks_usec()
 	RunRecordsScript.set_path_override(_tmp)
@@ -201,6 +185,27 @@ func test_records_screen_lists_every_achievement_with_state() -> void:
 	assert(_has_text(screen, "AÇILANLAR") and _has_text(screen, "YAKINDA"), "iki bölüm")
 	screen.free()
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(_tmp))
+	RunRecordsScript.set_path_override("")
+
+
+func test_records_screen_contract_page_shows_progress() -> void:
+	var contracts: GDScript = load("res://scripts/contracts.gd")
+	var ctmp: String = "user://test_contracts_ui_%d.cfg" % Time.get_ticks_usec()
+	contracts.call("set_path_override", ctmp)
+	_tmp = "user://test_records_ui_%d.cfg" % Time.get_ticks_usec()
+	RunRecordsScript.set_path_override(_tmp)
+	contracts.call("note_run", {"map": "dort_kose", "kills": 120, "time": 60.0, "boss_kills": 0}, {})
+	var screen := _screen()
+	assert(_has_text(screen, "KONTRATLAR"), "kategori düğmesi")
+	screen.call("_set_category", 2, false)
+	var row: Node = screen.find_child("Row_dk_kills", true, false)
+	assert(row != null, "açık haritanın kontratı listede olmalı")
+	assert(_has_text(row, "120 / 300"), "ilerleme yazılı: %s" % str(_labels(row)))
+	assert(_has_text(screen, "AKTİF"), "aktif bölümü")
+	screen.free()
+	DirAccess.remove_absolute(ProjectSettings.globalize_path(ctmp))
+	DirAccess.remove_absolute(ProjectSettings.globalize_path(_tmp))
+	contracts.call("set_path_override", "")
 	RunRecordsScript.set_path_override("")
 
 

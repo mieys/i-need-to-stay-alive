@@ -46,7 +46,6 @@ const StatusEffectBadgeScene: PackedScene = preload("res://scenes/status_effect_
 @onready var gold_indicator_label: Label = $GoldIndicator/GoldMargin/GoldHBox/Label
 @onready var fps_label: Label = $FpsLabel
 var _fps_update_timer: float = 0.0
-@onready var shop_toggle_button: Button = $ShopToggleButton
 @onready var envanter_toggle_button: Button = $EnvanterToggleButton
 @onready var stats_panel_instance = $StatsPanelInstance
 @onready var inventory_panel_instance = $InventoryPanelInstance
@@ -59,6 +58,7 @@ func _connect_once(sig: Signal, callable: Callable) -> void:
 
 
 func _ready() -> void:
+	visible = true ## main.tscn'de gizli: editörde haritanın üstünü kapatmasın
 	UiHideScript.mark_layer(self)
 	UISound.connect_all_buttons(self)
 	UISound.apply_wood_buttons(self)
@@ -106,18 +106,49 @@ func _ready() -> void:
 		if inventory_panel_instance and is_instance_valid(inventory_panel_instance):
 			inventory_panel_instance.reparent(party_layer)
 	_connect_once(envanter_toggle_button.pressed, _on_envanter_toggle)
-	_connect_once(shop_toggle_button.pressed, _on_shop_toggle)
 	_connect_once(shop_panel.closed, _on_shop_closed)
 	_connect_once(inventory_panel_instance.closed, _on_envanter_closed)
 	GameManager.register_blocking_panel(inventory_panel_instance)
 	_create_chat_ui()
+	_create_shop_console()
+	_create_evo_upgrade()
 	_register_ui_opacity()
 	_setup_mobile_hud()
 
 
+const ShopConsoleScript := preload("res://scripts/hud_shop_console.gd")
+const EvoUpgradeScript := preload("res://scripts/hud_evo_upgrade.gd")
+var shop_console: Panel = null
+var evo_upgrade: Control = null
+
+
+func _create_shop_console() -> void:
+	if MobileUIScript.enabled or is_instance_valid(shop_console):
+		return
+	shop_console = ShopConsoleScript.new()
+	add_child(shop_console)
+	_place_shop_console()
+
+
+func _place_shop_console() -> void:
+	if not is_instance_valid(shop_console) or not is_instance_valid(_left_console):
+		return
+	shop_console.set_anchors_preset(Control.PRESET_TOP_LEFT)
+	shop_console.position = (_left_console.position + CONSOLE_SHOP.position).round()
+	_position_debug_button()
+
+
+func _create_evo_upgrade() -> void:
+	if MobileUIScript.enabled or is_instance_valid(evo_upgrade):
+		return
+	evo_upgrade = EvoUpgradeScript.new()
+	evo_upgrade.setup({"skill": skill_icon, "skill2": skill2_icon, "skill3": skill3_icon})
+	add_child(evo_upgrade)
+
+
 const UI_OPACITY_NODES: Array[String] = ["BottomBar", "CharacterCluster", "SkillBar", "GoldIndicator", "MinimapControl",
-	"ReviveHearts", "XPBar", "ShopToggleButton", "EnvanterToggleButton", "FpsLabel", "PartyPanelLayer/PartyPanel",
-	"DockFrame", "DockLegend", "DockDivider", "DockPet", "DockStats", "DockStatsToggle"]
+	"ReviveHearts", "XPBar", "EnvanterToggleButton", "FpsLabel", "PartyPanelLayer/PartyPanel",
+	"DockFrame", "DockLegend", "DockDivider", "DockPet", "DockStats", "DockStatsToggle", "ShopConsole", "EvoUpgrade"]
 
 
 func _register_ui_opacity() -> void:
@@ -141,9 +172,19 @@ func _create_soul_tab() -> void:
 	if not is_inside_tree() or MobileUIScript.enabled or has_node("SoulTab"):
 		return
 	var tab := Control.new()
-	tab.set_script(preload("res://scripts/hud_soul_tab.gd"))
+	tab.set_script(SoulTabScript)
 	add_child(tab)
 	UISound.register_ui_opacity(tab)
+	_dock_soul_tab()
+
+
+func _dock_soul_tab() -> void:
+	var st: Node = get_node_or_null("SoulTab")
+	if st == null or not is_instance_valid(_left_console):
+		return
+	if st.get_index() < _left_console.get_index():
+		move_child(st, _left_console.get_index())
+	st.call("dock_to", Rect2(_left_console.position + CONSOLE_SOUL.position, CONSOLE_SOUL.size))
 
 
 func _ensure_shard_indicator() -> void:
@@ -193,7 +234,10 @@ func _on_weapon_shards_changed(total: int) -> void:
 
 func _left_stack_bottom() -> float:
 	if is_instance_valid(_left_console) and _left_console.visible:
-		return _left_console.get_global_rect().end.y
+		var bottom: float = _left_console.get_global_rect().end.y
+		if is_instance_valid(shop_console) and shop_console.visible:
+			bottom = maxf(bottom, shop_console.get_global_rect().end.y)
+		return bottom
 	var y: float = gold_indicator.get_global_rect().end.y
 	if is_instance_valid(_shard_indicator) and _shard_indicator.visible:
 		y = maxf(y, _shard_indicator.get_global_rect().end.y)
@@ -206,7 +250,6 @@ func _layout_shop_inventory_buttons() -> void:
 		return
 	_ensure_shard_indicator()
 	if MobileUIScript.enabled and touch_controls != null:
-		shop_toggle_button.visible = false
 		_layout_mobile_top_right()
 		return
 	const ORIGINAL_BTN_W := 240.0
@@ -226,7 +269,6 @@ func _layout_shop_inventory_buttons() -> void:
 		btn_w = MOBILE_TOGGLE_SIZE.x * 2.0 + 10.0
 	else:
 		_layout_left_console(left_edge, top_y)
-		shop_toggle_button.visible = false
 		return
 
 	envanter_toggle_button.set_anchors_preset(Control.PRESET_TOP_LEFT)
@@ -250,7 +292,6 @@ func _layout_shop_inventory_buttons() -> void:
 	fps_label.add_theme_color_override("font_outline_color", Color(HudTheme.OUTLINE, 0.6))
 	fps_label.add_theme_constant_override("outline_size", 2)
 
-	shop_toggle_button.visible = false
 
 	gold_indicator.set_anchors_preset(Control.PRESET_TOP_LEFT)
 	gold_indicator.offset_left = left_edge
@@ -273,11 +314,14 @@ func _layout_shop_inventory_buttons() -> void:
 	_shard_indicator.visible = true
 
 
-const CONSOLE_SIZE := Vector2(228.0, 126.0)
-const CONSOLE_PLATE := Rect2(15.0, 15.0, 198.0, 45.0)
-const CONSOLE_DIVIDER := Rect2(15.0, 63.0, 198.0, 6.0)
-const CONSOLE_GOLD := Rect2(15.0, 72.0, 120.0, 39.0)
-const CONSOLE_SHARD := Rect2(138.0, 72.0, 75.0, 39.0)
+const CONSOLE_SIZE := Vector2(456.0, 126.0)
+const SoulTabScript := preload("res://scripts/hud_soul_tab.gd")
+const CONSOLE_PLATE := Rect2(15.0, 15.0, 210.0, 45.0)
+const CONSOLE_SHOP := Rect2(231.0, 15.0, 210.0, 96.0)
+const CONSOLE_DIVIDER := Rect2(15.0, 63.0, 426.0, 6.0)
+const CONSOLE_GOLD := Rect2(15.0, 72.0, 108.0, 39.0)
+const CONSOLE_SHARD := Rect2(126.0, 72.0, 84.0, 39.0)
+const CONSOLE_SOUL := Rect2(213.0, 72.0, 84.0, 39.0)
 const CONSOLE_GOLD_ICON := 32.0
 const CONSOLE_SHARD_ICON := 32.0
 const PixeloidBold: Font = preload("res://assets/fonts/PixeloidSans-Bold.ttf")
@@ -337,6 +381,8 @@ func _layout_left_console(left: float, top: float) -> void:
 	var gp: Node = get_node_or_null("GoldGainPopup")
 	if gp:
 		gp.set("anchor", _left_console)
+	_place_shop_console()
+	_dock_soul_tab()
 
 
 func _style_left_console() -> void:
@@ -402,7 +448,6 @@ func _make_toggle_style(bg: Color, border: Color) -> StyleBoxFlat:
 
 func _style_envanter_and_gold_buttons() -> void:
 	UIKit.style_button(envanter_toggle_button, "hud")
-	UIKit.style_button(shop_toggle_button, "hud")
 
 	var plaque_clean := MenuKit._tex_style("plaque.png", [6, 5, 6, 5], [22, 6, 22, 6], false, MenuKit.GAME_DIR)
 	plaque_clean.texture = load("res://assets/ui/game/hud_plaque_clean.png")
@@ -501,6 +546,8 @@ func _create_skill3_icon() -> void:
 
 func _setup_key_label_sync() -> void:
 	_refresh_key_labels()
+	if not UISound.key_hints_changed.is_connected(_refresh_key_labels):
+		UISound.key_hints_changed.connect(_refresh_key_labels)
 	var g: Node = GameManager.get_node_or_null("GamepadUi")
 	if g != null and not g.input_mode_changed.is_connected(_on_input_mode_changed):
 		g.input_mode_changed.connect(_on_input_mode_changed)
@@ -520,6 +567,9 @@ func _refresh_key_labels() -> void:
 		if lbl:
 			lbl.grow_horizontal = Control.GROW_DIRECTION_BOTH
 			lbl.text = GameManager.get_action_hint_label(str(pair[1]))
+			# Tuş ipucu (madde 1121): ayar kapalı / tuş öğrenildi -> etiket görünmez. visible'ı başka yerler (kilit, mobil, pasif)
+			# yönettiği için self_modulate ile gizlenir.
+			lbl.self_modulate.a = 1.0 if UISound.key_hint_visible(str(pair[1])) else 0.0
 
 
 func _create_spirit_icon() -> void:
@@ -564,6 +614,7 @@ func _create_spirit_icon() -> void:
 	key_label.add_theme_color_override("font_color", Color(1.0, 0.95, 0.7, 1))
 	key_label.add_theme_font_size_override("font_size", 25)
 	key_label.text = GameManager.get_action_key_label("skill4")
+	key_label.self_modulate.a = 1.0 if UISound.key_hint_visible("skill4") else 0.0  # madde 1121
 	icon.add_child(key_label)
 
 	bar.add_child(icon)
@@ -960,7 +1011,7 @@ func _layout_player_dock() -> void:
 	var k: float = DOCK_SKILL_PX / SPIRIT_ICON_BASE_SIZE
 	bar.scale = Vector2.ONE * k * DOCK_UI_SCALE
 	var dock_w: float = DOCK_CONTENT_X + _dock_row_px + DOCK_HEARTS_GAP + DOCK_HEARTS_SIZE.x + DOCK_PAD_RIGHT
-	var legend_w: float = (LegendSlotsScript.PANEL_SIZE.x - DOCK_LEGEND_OVERLAP) if is_instance_valid(dock_legend) else 0.0
+	var legend_w: float = (LegendSlotsScript.PANEL_SIZE.x - DOCK_LEGEND_OVERLAP + LegendSlotsScript.WEAPON_EAR_OUT) if is_instance_valid(dock_legend) else 0.0
 	var x0: float = roundf(-(dock_w + legend_w) * 0.5)
 	var y0: float = -DOCK_BOTTOM_MARGIN - DOCK_H
 	_dock_place(dock_frame, Rect2(x0, y0, dock_w, DOCK_H))
@@ -1435,7 +1486,7 @@ func _ph_interact_kind_now() -> String:
 
 
 func _ph_ping_ms() -> int:
-	if not NetworkManager.is_multiplayer_active or not multiplayer.has_multiplayer_peer() or multiplayer.is_server():
+	if not NetworkManager.net_active(self) or not multiplayer.has_multiplayer_peer() or multiplayer.is_server():
 		return -1
 	var mp: MultiplayerPeer = multiplayer.multiplayer_peer
 	if mp is ENetMultiplayerPeer:
@@ -1560,7 +1611,7 @@ func _setup_mobile_hud() -> void:
 	touch_controls.register_button(mobile_chat_button, &"mobile_chat_open", false)
 	_ph_build_chat_badge()
 	mobile_shield_button = _make_mobile_icon_button("MobileManaShield", SHIELD_ICON_MAP)
-	mobile_shield_button.visible = true
+	mobile_shield_button.visible = ShieldEnchantDefs.can_toggle()
 	touch_controls.register_button(mobile_shield_button, &"mana_shield", false)
 	mobile_stats_button = _make_mobile_button("MobileStats", "İstatistik")
 	mobile_stats_button.visible = false
@@ -1949,7 +2000,7 @@ func _fit_mobile_party() -> void:
 		_ph_party_column.visible = has_allies and not open
 		_ph_place(_ph_party_column, Rect2(x0 + 9.0, top, 60.0, maxf(80.0, joy_top - top)))
 	if is_instance_valid(mobile_chat_button):
-		mobile_chat_button.visible = has_allies or NetworkManager.is_multiplayer_active
+		mobile_chat_button.visible = has_allies or NetworkManager.net_active(self)
 	if is_instance_valid(mobile_stats_button):
 		mobile_stats_button.visible = false
 	var fx: float = (tab.end.x + 18.0) if has_allies else x0
@@ -2273,7 +2324,7 @@ func _fit_portrait_pixel_perfect(tex: Texture2D) -> void:
 
 func _setup_revive_display() -> void:
 	if revive_hearts and revive_hearts.has_method("set_revives"):
-		var initial: int = GameManager.get_peer_revives(multiplayer.get_unique_id()) if NetworkManager.is_multiplayer_active else GameManager.revives_remaining
+		var initial: int = GameManager.get_peer_revives(multiplayer.get_unique_id()) if NetworkManager.net_active(self) else GameManager.revives_remaining
 		revive_hearts.set_revives(initial)
 		GameManager.revives_updated.connect(revive_hearts.set_revives)
 
@@ -2708,7 +2759,7 @@ func _close_chat_input() -> void:
 
 
 func _send_chat_message(text: String) -> void:
-	if NetworkManager.is_multiplayer_active:
+	if NetworkManager.net_active(self):
 		NetworkManager.broadcast_chat_message.rpc(multiplayer.get_unique_id(), NetworkManager.local_player_name, text)
 	else:
 		NetworkManager.broadcast_chat_message(0, NetworkManager.local_player_name, text)
@@ -2751,6 +2802,10 @@ func _refresh_chat_cover() -> void:
 
 func _position_debug_button() -> void:
 	if not _debug_button:
+		return
+	if is_instance_valid(_left_console) and _left_console.visible:
+		var sr: Rect2 = _left_console.get_global_rect()
+		_debug_button.position = Vector2(sr.end.x + 9.0, sr.position.y)
 		return
 	var below_y: float = 330.0
 	if gold_indicator and gold_indicator.visible:
@@ -2860,6 +2915,8 @@ func _process(delta: float) -> void:
 	gold_indicator_label.text = str(GoldRewardFx.display_gold())
 	if dock_hp_bar and Engine.get_process_frames() % 10 == 0:
 		_refresh_dock_regen()
+	if is_instance_valid(mobile_shield_button) and Engine.get_process_frames() % 20 == 0:
+		mobile_shield_button.visible = ShieldEnchantDefs.can_toggle()
 	if MobileUIScript.enabled and Engine.get_process_frames() % 20 == 0:
 		var bg: Control = get_node_or_null("PartyPanelLayer/PartyPanel/Background") as Control
 		var pp: Node = get_node_or_null("PartyPanelLayer/PartyPanel")
@@ -2906,7 +2963,7 @@ func _process(delta: float) -> void:
 					ic.set_enchant_glow((0.5 if pair[0] == "skill" else 1.0) if glow_on else 0.0)
 		var q_override: Dictionary = player.get_hud_skill_override("skill") if player.has_method("get_hud_skill_override") else {}
 		_apply_hud_skill_override(skill_icon, q_override, "skill")
-		var q_charges: Dictionary = player.get_shaman_q_charge_state() if q_override.is_empty() and player.has_method("get_shaman_q_charge_state") else {}
+		var q_charges: Dictionary = {}
 		if q_charges.is_empty() and q_override.is_empty() and player.has_method("get_korsan_leap_charge_state"):
 			q_charges = player.get_korsan_leap_charge_state()
 		if not q_override.is_empty():

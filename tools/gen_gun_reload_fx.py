@@ -119,6 +119,8 @@ def build_sounds():
     ff = imageio_ffmpeg.get_ffmpeg_exe()
     os.makedirs(OUT_SND, exist_ok=True)
     for name, (src, a, b) in CLIPS.items():
+        if name == "pompali_pump":
+            continue  # 2026-12-12: kayıtta bırakma tıkı yok -> tools/gen_pompali_pump_ikinci_cik.py üretir (ikinci tık bindirilir)
         path = os.path.join(DESK, src)
         raw = subprocess.run([ff, "-loglevel", "error", "-ss", "%.3f" % a, "-t", "%.3f" % (b - a), "-i", path, "-ac", "1", "-ar", str(SR),
                               "-f", "s16le", "-"], check=True, capture_output=True).stdout

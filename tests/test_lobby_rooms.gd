@@ -88,11 +88,12 @@ func test_join_shows_ring_spinner() -> void:
 	rb.call("_show_join_overlay", "\"Gece avı\" odasına katılınıyor...", true)
 	var ov: Control = rb.get("_join_overlay")
 	assert(ov != null and ov.visible, "katılırken halka katmanı görünür")
+	var runners: int = ov.find_children("*", "AnimatedSprite2D", true, false).size()
 	var spinners: int = 0
 	for n in ov.find_children("*", "Control", true, false):
 		if n.get_script() == preload("res://scripts/ui_ring_spinner.gd"):
 			spinners += 1
-	assert(spinners == 1, "katmanda dönen halka var")
+	assert(runners + spinners == 1, "katmanda yükleme animasyonu var (koşan karakter)")
 	rb.call("_on_status", "Epic'e bağlanılıyor...")
 	assert(ov.visible, "Epic bekleme mesajı katmanı kapatmaz")
 	rb.call("_on_join_rejected", NetworkManager.REJECT_FULL, NetworkManager.reject_message(NetworkManager.REJECT_FULL))

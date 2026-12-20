@@ -12,18 +12,17 @@ const LimboFxScript := preload("res://scripts/limbo_fx.gd")
 const DeathBlood := preload("res://scripts/death_blood.gd")
 const LowHpWounds := preload("res://scripts/low_hp_wounds.gd")
 const EventSfx := preload("res://scripts/event_sfx.gd")
-const KorsanParrotScript := preload("res://scripts/korsan_parrot.gd")
 const KorsanLeap := preload("res://scripts/korsan_leap.gd")
 const KorsanFxMath := preload("res://scripts/korsan_fx_math.gd")
 const ManaShieldFxScript := preload("res://scripts/mana_shield_fx.gd")
 const KelebekRuhuScript := preload("res://scripts/kelebek_ruhu.gd")
 const LightningBeamFxScript := preload("res://scripts/fx_lightning_beam.gd")
 const PeriPetScript := preload("res://scripts/peri_pet.gd")
-const KirpiPetScript := preload("res://scripts/kirpi_pet.gd")
 const SlimePetScript := preload("res://scripts/slime_pet.gd")
 const HayaletPetScript := preload("res://scripts/hayalet_pet.gd")
 const SimplePetScript := preload("res://scripts/simple_pet.gd")
 const AyiPetScript := preload("res://scripts/ayi_pet.gd")
+const DovuscuPetScript := preload("res://scripts/dovuscu_kedi_pet.gd")
 const PetCatalogScript := preload("res://scripts/pet_catalog.gd")
 const KORSAN_CHAR_ID := 9
 const WeaponTargetPriorityScript := preload("res://scripts/weapon_target_priority.gd")
@@ -56,6 +55,7 @@ var mana_shield_on: bool = false
 var item_shield_max: float = 0.0
 var is_dead: bool = false
 var is_downed: bool = false
+var castle_respawning: bool = false
 const FxDeathScene := preload("res://scenes/fx_death.tscn")
 const TuftufTargetingScript: GDScript = preload("res://scripts/tuftuf_targeting.gd")
 const VampirMath := preload("res://scripts/vampir_math.gd")
@@ -65,9 +65,14 @@ const CadiMath := preload("res://scripts/cadi_math.gd")
 const PembeMath := preload("res://scripts/pembe_math.gd")
 const PembeFxScript := preload("res://scripts/pembe_fx.gd")
 const PembeArmorFxScript := preload("res://scripts/pembe_armor_fx.gd")
+const DemirciMath := preload("res://scripts/demirci_math.gd")
+const DemirciFxScript := preload("res://scripts/demirci_fx.gd")
+const BuldozerPile := preload("res://scripts/buldozer_pile.gd")
 const ShamanGolemMath := preload("res://scripts/shaman_golem_math.gd")
+const ShamanFormFx := preload("res://scripts/fx_shaman_donusum.gd")
 const MatthewLightning := preload("res://scripts/matthew_lightning.gd")
 const MatthewTrailScript := preload("res://scripts/fx_matthew_trail.gd")
+const MatthewUltSparksScript := preload("res://scripts/fx_matthew_ult_sparks.gd")
 const CharAnim := preload("res://scripts/char_anim.gd")
 const VAMPIR_BATS_TIMEOUT := 1.0
 const FxReviveRewindScene := preload("res://scenes/fx_revive_rewind.tscn")
@@ -190,6 +195,7 @@ var _oakley_bond_fx: Node = null
 
 var _vampir_bat_form: bool = false
 var _shaman_golem_form: bool = false
+var _shaman_golem_forming: bool = false
 var _shaman_golem_jumping: bool = false
 var _elara_evasion: bool = false
 var _elara_focus: bool = false
@@ -209,6 +215,8 @@ var _matthew_glow_step: int = 0
 var _matthew_trail: Node = null
 var _matthew_trail_prev: Vector2 = Vector2.ZERO
 var _matthew_move_grace: float = 0.0
+var _matthew_ult: int = -1
+var _matthew_ult_sparks: Node2D = null
 var hadime_ghost_active: bool = false
 var _hadime_q: bool = false
 var _hadime_q_time: float = 0.0
@@ -260,10 +268,8 @@ var _weapon_slash_fx_above_offset: Array = []
 var _weapon_recoil_distance: Array = []
 var _weapon_hit_segments: Array = []
 
-const WEAPON_ICON_SLOTS: Array[Vector2] = [
-	Vector2(0, -125), Vector2(62, -70), Vector2(-62, -70),
-	Vector2(92, -28), Vector2(-92, -28),
-]
+const WEAPON_ICON_SLOTS: Array[Vector2] = preload("res://scripts/weapon_follow_math.gd").SLOTS
+const SpiritHandScript := preload("res://scripts/spirit_hand.gd")
 
 const MAX_WEAPON_ICONS := 10
 
@@ -354,6 +360,8 @@ func _load_character_frames() -> void:
 		return
 	var def: Dictionary = Characters.get_def(char_id)
 	_base_anim_scale = def.get("scale", Vector2(1.27575, 1.27575)) * EntityScale.SIZE
+	## Görünen ayak için taban ölçek (depth_occluders.feet_offset; büyüyen sprite'ın ayağı aşağı iner).
+	set_meta(&"depth_base_anim_scale_y", absf(_base_anim_scale.y))
 	anim.scale = _base_anim_scale * _pet_size_mult
 	anim.offset = def.get("offset", Vector2(0, -5))
 	_hadime_base_offset = anim.offset
@@ -365,17 +373,6 @@ func _load_character_frames() -> void:
 		if res is SpriteFrames:
 			anim.sprite_frames = res
 	anim.play("idle_down")
-
-
-func korsan_parrot_event(state: int, target: Vector2, carry: int, speed: float) -> void:
-	var parrot: Node = get_node_or_null("KorsanParrot")
-	if parrot == null and anim != null:
-		var puppet: Node2D = KorsanParrotScript.new()
-		add_child(puppet)
-		puppet.setup(self, anim, true)
-		parrot = puppet
-	if parrot and parrot.has_method("apply_event"):
-		parrot.apply_event(state, target, carry, speed)
 
 
 func kelebek_ruhu_event(target: Vector2, shot: bool) -> void:
@@ -400,15 +397,16 @@ func peri_event(cast: bool) -> void:
 		peri.play_cast_visual()
 
 
-func kirpi_event(open: bool) -> void:
-	var kirpi: Node = get_node_or_null("Kirpi")
-	if kirpi == null and anim != null:
-		var puppet: Node2D = KirpiPetScript.new()
-		add_child(puppet)
-		puppet.setup(self, anim, true)
-		kirpi = puppet
-	if kirpi and kirpi.has_method("apply_remote_state"):
-		kirpi.apply_remote_state(open)
+func pet_perch_event(kind: String, perch: bool) -> void:
+	var pet: Node = null
+	if kind == "kelebek":
+		kelebek_ruhu_event(Vector2.ZERO, false)
+		pet = get_node_or_null("KelebekRuhu")
+	elif kind == "peri":
+		peri_event(false)
+		pet = get_node_or_null("Peri")
+	if pet and pet.has_method("set_perch_remote"):
+		pet.set_perch_remote(perch)
 
 
 func slime_event(cast: bool) -> void:
@@ -420,6 +418,13 @@ func slime_event(cast: bool) -> void:
 		slime = puppet
 	if cast and slime and slime.has_method("play_cast_visual"):
 		slime.play_cast_visual()
+
+
+func simple_pet_act(kind: String, code: int, pos: Vector2, val: float) -> void:
+	simple_pet_event(kind)
+	var sp: Node = get_node_or_null(SimplePetScript.NODE_NAME)
+	if sp != null and str(sp.get("kind")) == kind and sp.has_method("remote_act"):
+		sp.remote_act(code, pos, val)
 
 
 func simple_pet_event(kind: String) -> void:
@@ -448,6 +453,20 @@ func ensure_ayi_pet() -> Node2D:
 	get_parent().add_child(ayi_pet)
 	ayi_pet.setup(self, true)
 	return ayi_pet
+
+
+var dovuscu_pet: Node2D = null
+
+
+func ensure_dovuscu_pet() -> Node2D:
+	if is_instance_valid(dovuscu_pet):
+		return dovuscu_pet
+	if not is_inside_tree() or get_parent() == null:
+		return null
+	dovuscu_pet = DovuscuPetScript.new()
+	get_parent().add_child(dovuscu_pet)
+	dovuscu_pet.setup(self, true)
+	return dovuscu_pet
 
 
 func hayalet_event(cover: bool) -> void:
@@ -503,6 +522,7 @@ func set_limbo(on: bool) -> void:
 			_stop_beam_vfx()
 		if _rbeam_fx and is_instance_valid(_rbeam_fx):
 			_stop_rbeam_vfx()
+		_expire_mirror_beams(true)
 		if is_instance_valid(anim):
 			_limbo_prev_anim_pm = int(anim.process_mode)
 			anim.process_mode = Node.PROCESS_MODE_ALWAYS
@@ -531,6 +551,7 @@ func _sync_safe_zone_icon() -> void:
 
 
 func _physics_process(delta: float) -> void:
+	_dmc_bull_tick(delta)
 	_interp_prev_pos = global_position
 	_interp_prev_frame = Engine.get_physics_frames()
 	_sync_safe_zone_icon()
@@ -545,6 +566,8 @@ func _physics_process(delta: float) -> void:
 		_stop_beam_vfx()
 	if _rbeam_fx and is_instance_valid(_rbeam_fx) and (is_dead or Time.get_ticks_msec() - _rbeam_last_net_msec > BEAM_NET_TIMEOUT_MSEC):
 		_stop_rbeam_vfx()
+	if not _mirror_beams.is_empty():
+		_expire_mirror_beams(is_dead)
 	_update_beam_tremor()
 	if is_dead:
 		_wf_update_all(delta)
@@ -552,7 +575,8 @@ func _physics_process(delta: float) -> void:
 	_network_time_since_update += delta
 	var extrap_time: float = min(_network_time_since_update, 0.4)
 	var predicted_target: Vector2 = _target_position + _network_velocity * extrap_time
-	global_position = global_position.lerp(predicted_target, 18.0 * delta)
+	if not copy_mode:
+		global_position = global_position.lerp(predicted_target, 18.0 * delta)
 	if cadi_ride_host_peer != 0:
 		_cadi_snap_to_seat()
 	if _vampir_pull > 0.0:
@@ -565,6 +589,10 @@ func _physics_process(delta: float) -> void:
 		_update_local_weapon_aim(delta)
 	_wf_update_all(delta)
 
+
+var copy_mode: bool = false
+var stand_mode: bool = false
+var copy_aim_target: Node2D = null
 
 var _weapon_tiers: Dictionary = {}
 var _weapon_melee: Array = []
@@ -680,6 +708,7 @@ func update_weapon_visuals(new_weapon_keys: Array, weapon_tiers: Dictionary = {}
 		var half_h: float = max(2.5, icon_px_size.y * icon.scale.y * 0.30 * 0.55 * 0.8)
 		shadow.scale = Vector2(half_w, half_h)
 		shadow.position = icon.position + Vector2(0, WeaponOrbitMath.hover_shadow_gap(icon.position.y))
+		shadow.visible = WeaponFollowMath.WEAPON_SHADOWS
 		add_child(shadow)
 		var foot_shadow: Node = get_node_or_null("Shadow")
 		if foot_shadow != null:
@@ -691,6 +720,10 @@ func update_weapon_visuals(new_weapon_keys: Array, weapon_tiers: Dictionary = {}
 		add_child(pivot)
 		pivot.add_child(icon)
 		_wf_add_icon(icon, shadow)
+		if not stand_mode:
+			var spirit: Node2D = SpiritHandScript.attach(pivot, icon, key, self, _wf_vis.back(), AllyFxDensity.tip_alpha(self))
+			if spirit != null:
+				spirit.set("kind", WeaponFollowMath.slot_kind(icon.position))
 		_weapon_icons.append(icon)
 		_weapon_base_scales.append(icon.scale)
 		if icon is Sprite2D:
@@ -1042,7 +1075,8 @@ func _wf_update_all(delta: float) -> void:
 			has_kalkan = true
 			break
 	_kalkan_threat = KalkanGuard.threat_dir(self) if has_kalkan and not gone else Vector2.ZERO
-	var want: bool = (bool(sc["seen"]) or any_target or _kalkan_threat != Vector2.ZERO) and not gone and brush_state != HideBrushScript.STATE_HIDDEN
+	var warded: bool = HouseSiege.sheltered(self)
+	var want: bool = (bool(sc["seen"]) or any_target or _kalkan_threat != Vector2.ZERO) and not gone and not warded and brush_state != HideBrushScript.STATE_HIDDEN
 	var face_dir: String = BackMountScript.face_of(self)
 	for i in mini(_weapon_icons.size(), _wf_pivots.size()):
 		var icon: Node2D = _weapon_icons[i]
@@ -1066,14 +1100,14 @@ func _wf_update_all(delta: float) -> void:
 		if icon.has_meta("kalkan"):
 			home = _wf_kalkan_cover_home(i, home, pv, delta)
 		var vis: Dictionary = _wf_vis[i]
-		if gone:
+		if gone or warded:
 			WeaponFollowMath.cancel_ascend(vis)
-		var want_i: bool = want or (WeaponFollowMath.is_ascending(vis) and not gone and brush_state != HideBrushScript.STATE_HIDDEN)
-		WeaponFollowMath.step_visibility(vis, want_i, false, now, kind, gone)
+		var want_i: bool = want or (WeaponFollowMath.is_ascending(vis) and not gone and not warded and brush_state != HideBrushScript.STATE_HIDDEN)
+		WeaponFollowMath.step_visibility(vis, want_i, stand_mode and not gone, now, kind, gone or warded)
 		var key: String = str(_weapon_keys[i]) if i < _weapon_keys.size() else ""
 		var fwd_rad: float = deg_to_rad(_weapon_forward_angle_deg[i] if i < _weapon_forward_angle_deg.size() else 0.0)
 		var mount: Dictionary = {}
-		if not gone:
+		if not gone and not stand_mode:
 			mount = BackMountScript.pose(kind, face_dir, _wf_vel, now, key)
 		var p: Dictionary = WeaponFollowMath.pose(vis, now, kind, home, mount)
 		var st: int = int(vis["s"])
@@ -1282,7 +1316,7 @@ func _restore_formation_icons() -> void:
 
 func _process_vampir_remote(delta: float) -> void:
 	var prev: float = _vampir_pull
-	var absorbed: bool = (_vampir_bat_form and not has_evo("vampir_ef")) or _shaman_golem_form or _matthew_ball > 0
+	var absorbed: bool = (_vampir_bat_form and not has_evo("vampir_ef")) or _shaman_golem_form or _shaman_golem_forming or _matthew_ball > 0
 	_vampir_pull = VampirMath.step_pull(_vampir_pull, absorbed and not is_dead, delta)
 	if _vampir_pull > 0.0:
 		if prev <= 0.0:
@@ -1337,6 +1371,12 @@ func update_vampir_bats_from_net(positions: PackedVector2Array) -> void:
 
 func _get_target_for_weapon(i: int, origin: Vector2) -> Node2D:
 	var max_range: float = _weapon_attack_range[i] if i < _weapon_attack_range.size() else 0.0
+	if copy_mode:
+		if copy_aim_target == null or not is_instance_valid(copy_aim_target):
+			return null
+		if max_range > 0.0 and origin.distance_to(copy_aim_target.global_position) > max_range:
+			return null
+		return copy_aim_target
 	var priority: Node2D = WeaponTargetPriorityScript.nearest_priority_target(get_tree(), origin, max_range)
 	if priority != null:
 		return priority
@@ -1405,6 +1445,12 @@ func snap_to_network_position(pos: Vector2) -> void:
 	reset_physics_interpolation()
 
 
+func predicted_velocity() -> Vector2:
+	if is_dead or _network_time_since_update > 0.25:
+		return Vector2.ZERO
+	return _network_velocity.limit_length(get_effective_move_speed())
+
+
 func update_position_and_anim_from_net(pos: Vector2, cur_anim: String) -> void:
 	if _position_received and _network_time_since_update > 0.02:
 		var raw_velocity: Vector2 = (pos - _target_position) / _network_time_since_update
@@ -1418,16 +1464,28 @@ func update_position_and_anim_from_net(pos: Vector2, cur_anim: String) -> void:
 	_target_position = pos
 	_vampir_bat_form = VampirMath.is_bat_anim(cur_anim)
 	_apply_vampir_bat_scale()
+	var was_golem: bool = _shaman_golem_form
 	_shaman_golem_form = ShamanGolemMath.is_golem_anim(cur_anim)
 	_shaman_golem_jumping = ShamanGolemMath.is_jump_anim(cur_anim)
+	_shaman_golem_forming = ShamanGolemMath.is_form_anim(cur_anim) or ShamanGolemMath.is_unform_anim(cur_anim)
 	_korsan_airborne = KorsanLeap.is_air_anim(cur_anim)
 	_apply_shaman_golem_scale()
-	ShamanGolemMath.apply_overhead_lift(self, _shaman_golem_form and not is_dead, ShamanGolemMath.EVO_BIG_SCALE_MULT if has_evo("shaman_rf") else 1.0)
+	ShamanGolemMath.apply_overhead_lift(self, not is_dead and ShamanGolemMath.form_lifted(cur_anim, anim.frame if anim and String(anim.animation) == cur_anim else 0), ShamanGolemMath.EVO_BIG_SCALE_MULT if has_evo("shaman_rf") else 1.0)
 	if anim and anim.sprite_frames and anim.sprite_frames.has_animation(cur_anim) and not _cadi_ride_anim_driven:
 		if anim.animation != cur_anim:
 			anim.play(cur_anim)
+			if ShamanGolemMath.is_form_anim(cur_anim):
+				ShamanFormFx.start(self, anim, cur_anim.trim_prefix(ShamanGolemMath.FORM), has_evo("shaman_rf"))
+			elif ShamanGolemMath.is_unform_anim(cur_anim):
+				ShamanFormFx.start_exit(self, anim, cur_anim.trim_prefix(ShamanGolemMath.UNFORM), has_evo("shaman_rf"))
+			elif was_golem and not _shaman_golem_form and not is_dead:
+				ShamanFormFx.start_exit(self, anim, "down", has_evo("shaman_rf"), true)
 		if cur_anim.begins_with("walk_") or cur_anim.begins_with(CharAnim.METEOR_WALK_PREFIX):
 			anim.speed_scale = clampf(_network_velocity.length() / Characters.BASE_MOVE_SPEED, 0.7, 1.25)
+		elif cur_anim.begins_with(CharAnim.CHOP_PREFIX):
+			anim.speed_scale = CharAnim.CHOP_SPEED
+			if not anim.is_playing():
+				anim.play(cur_anim)
 		elif CharAnim.is_mine_anim(cur_anim):
 			anim.speed_scale = CharAnim.MINE_ANIM_SPEED
 			if not anim.is_playing():
@@ -1544,8 +1602,52 @@ func korsan_bomb_event(op: String, id: int, pos: Vector2, facing_index: int = 0)
 				bomb.queue_free()
 
 
+const SHAMAN_BOULDER_SCENE_PATH := "res://scenes/shaman_boulder.tscn"
+const SHAMAN_BOULDER_COPY_MAX := 4
+var _shaman_boulder_copies: Dictionary = {}
+
+
+func shaman_boulder_event(op: String, id: int, pos: Vector2, data: Dictionary) -> void:
+	var old: Variant = _shaman_boulder_copies.get(id)
+	var boulder: ShamanBoulder = old as ShamanBoulder if is_instance_valid(old) else null
+	if op == "add":
+		if boulder != null or _shaman_boulder_copies.size() >= SHAMAN_BOULDER_COPY_MAX:
+			return
+		boulder = (load(SHAMAN_BOULDER_SCENE_PATH) as PackedScene).instantiate() as ShamanBoulder
+		boulder.mark_as_network_visual()
+		boulder.set_meta("network_spawned", true)
+		boulder.set_meta(&"ally_owner", self)
+		get_tree().current_scene.add_child(boulder)
+		var d: Variant = data.get("d", Vector2.RIGHT)
+		boulder.launch(self, pos, d if d is Vector2 else Vector2.RIGHT,
+				clampf(float(data.get("l", 0.0)), 0.0, ShamanBoulder.ROLL_DISTANCE), bool(data.get("b", false)))
+		_shaman_boulder_copies[id] = boulder
+		boulder.died.connect(func() -> void: _shaman_boulder_copies.erase(id))
+		return
+	if boulder == null:
+		return
+	match op:
+		"size":
+			boulder.set_tier(int(data.get("t", 0)))
+		"return":
+			boulder.global_position = pos
+			boulder.set_tier(int(data.get("t", 0)))
+			boulder.recall()
+		"gone":
+			boulder.global_position = pos
+			boulder.begin_out()
+
+
+func _clear_shaman_boulder_copies() -> void:
+	for b: Variant in _shaman_boulder_copies.values():
+		if is_instance_valid(b):
+			(b as Node).queue_free()
+	_shaman_boulder_copies.clear()
+
+
 func _exit_tree() -> void:
 	_clear_korsan_bomb_copies()
+	_clear_shaman_boulder_copies()
 
 
 func _clear_korsan_bomb_copies() -> void:
@@ -1625,7 +1727,7 @@ const AllyFxDensity := preload("res://scripts/ally_fx_density.gd")
 
 
 func is_in_form() -> bool:
-	return _shaman_golem_form or _matthew_ball > 0 or _vampir_bat_form or _talon_form_active or _cadi_broom \
+	return _shaman_golem_form or _shaman_golem_forming or _matthew_ball > 0 or _vampir_bat_form or _talon_form_active or _cadi_broom \
 		or _hadime_q or _elara_evasion or _item_ninja
 
 
@@ -1691,6 +1793,7 @@ func update_extra_state_from_net(hp: float, max_hp: float, s_hp: float, s_max: f
 	if col:
 		col.set_deferred("disabled", is_dead)
 	is_downed = extra.get("is_downed", false)
+	castle_respawning = is_downed and bool(extra.get("castle_respawn", false))
 	if _gibbed and was_down and not dead and not is_downed:
 		_gibbed = false
 		PlayerGibs.restore_body(self, anim)
@@ -1742,6 +1845,7 @@ func update_extra_state_from_net(hp: float, max_hp: float, s_hp: float, s_max: f
 	_apply_matthew_net_state(extra.get("mt", null))
 	_apply_cadi_net_state(extra.get("cadi", null), int(extra.get("cride", 0)))
 	_apply_pembe_net_state(extra.get("pembe", null))
+	_apply_demirci_net_state(extra.get("dmc", null))
 
 
 	if extra.get("talon_giant", false):
@@ -1829,6 +1933,7 @@ func _apply_matthew_net_state(st: Variant) -> void:
 	_matthew_empowered = int(arr[1]) != 0
 	_matthew_glow_step = int(arr[2])
 	var ult: int = int(arr[3]) if arr.size() >= 4 else -1
+	_matthew_ult = ult
 	MatthewLightning.apply_glow(anim, float(_matthew_glow_step) / 10.0, float(ult) / 10.0 if ult >= 0 else -1.0)
 
 
@@ -1846,6 +1951,7 @@ func _set_matthew_ball(ball: int) -> void:
 		return
 	_matthew_ball_fx = scene.instantiate() as Node2D
 	_matthew_ball_fx.set("big", ball >= 2)
+	_matthew_ball_fx.set("hot", _matthew_ult >= 0)
 	add_child(_matthew_ball_fx)
 
 
@@ -1870,6 +1976,22 @@ func _process_matthew_remote(delta: float) -> void:
 	var moving: bool = _matthew_move_grace > 0.0 and not is_dead and not is_downed
 	_matthew_trail.set("level", 0 if not moving else (2 if _matthew_empowered else 1))
 	_matthew_trail.set("intensity", 1.0 if _matthew_empowered else 0.5)
+	_sync_matthew_ult_sparks()
+	if is_instance_valid(_matthew_ball_fx):
+		_matthew_ball_fx.set("hot", _matthew_ult >= 0)
+
+
+func _sync_matthew_ult_sparks() -> void:
+	var on: bool = _matthew_ult >= 0 and not is_dead
+	if not on and not is_instance_valid(_matthew_ult_sparks):
+		return
+	if not is_instance_valid(_matthew_ult_sparks):
+		_matthew_ult_sparks = Node2D.new()
+		_matthew_ult_sparks.set_script(MatthewUltSparksScript)
+		add_child(_matthew_ult_sparks)
+	_matthew_ult_sparks.set("active", on)
+	if on:
+		_matthew_ult_sparks.set("power", float(_matthew_ult) / 10.0)
 
 
 var _barrier_visual: Node2D = null
@@ -1974,9 +2096,12 @@ func _attach_rbeam_origin() -> void:
 
 
 func _attach_beam_origin(fx: Node2D, key: String) -> void:
+	_attach_beam_to_icon(fx, _staff_icon(key))
+
+
+func _attach_beam_to_icon(fx: Node2D, icon: Sprite2D) -> void:
 	if fx == null or not is_instance_valid(fx) or not fx.has_method("set_net_origin"):
 		return
-	var icon: Sprite2D = _staff_icon(key)
 	if icon == null:
 		return
 	var marker: Node2D = icon.get_node_or_null("BeamMuzzle") as Node2D
@@ -2037,6 +2162,66 @@ func _beam_hit_sfx(pos: Vector2, data: Dictionary) -> void:
 var _beam_tremor_on: bool = false
 
 
+var _mirror_beams: Dictionary = {}
+
+
+func _mirror_beam_vfx(kind: String, pos: Vector2, data: Dictionary) -> void:
+	var id: int = int(data.get("mc", 0))
+	if kind == "beam_hit":
+		_beam_hit_sfx(pos, data)
+		return
+	if kind.ends_with("_stop"):
+		_stop_mirror_beam(id, kind == "rbeam_stop")
+		return
+	if kind.ends_with("_start"):
+		_stop_mirror_beam(id)
+		var scene: PackedScene = RainbowBeamScene if kind == "rbeam_start" else load("res://scenes/fx_lightning_beam.tscn") as PackedScene
+		var made: Node2D = scene.instantiate() as Node2D
+		add_child(made)
+		made.setup_network(pos, data)
+		var info: Array = get_weapon_icon_info(int(data.get("ws", -1)))
+		if not info.is_empty():
+			_attach_beam_to_icon(made, info[0] as Sprite2D)
+		if kind == "beam_start" and made.has_method("play_strike_sfx"):
+			made.play_strike_sfx(pos, get_instance_id())
+		_mirror_beams[id] = {"fx": made, "msec": Time.get_ticks_msec()}
+		return
+	if not _mirror_beams.has(id):
+		return
+	var rec: Dictionary = _mirror_beams[id]
+	if not is_instance_valid(rec["fx"]):
+		_mirror_beams.erase(id)
+		return
+	var beam: Node2D = rec["fx"]
+	rec["msec"] = Time.get_ticks_msec()
+	match kind:
+		"beam_update":
+			beam.update_target(pos, Vector2(data.get("from_pos", Vector2.ZERO)))
+		"rbeam_update":
+			beam.update_target(pos, Vector2(data.get("from_pos", Vector2.ZERO)), data)
+		"rbeam_hit":
+			beam.play_tick(data.get("ps", []) as Array)
+
+
+func _stop_mirror_beam(id: int, soft: bool = false) -> void:
+	if not _mirror_beams.has(id):
+		return
+	var fx: Variant = _mirror_beams[id]["fx"]
+	_mirror_beams.erase(id)
+	if not is_instance_valid(fx):
+		return
+	if soft and fx.has_method("release"):
+		fx.release()
+	else:
+		fx.queue_free()
+
+
+func _expire_mirror_beams(all: bool = false) -> void:
+	for id in _mirror_beams.keys():
+		if all or Time.get_ticks_msec() - int(_mirror_beams[id]["msec"]) > BEAM_NET_TIMEOUT_MSEC:
+			_stop_mirror_beam(id)
+
+
 var _elara_double: bool = false
 
 
@@ -2094,6 +2279,7 @@ func _spawn_pet_visual(pet_scene_path: String, instance_id: String = "") -> void
 	get_tree().current_scene.add_child(pet_visual)
 	pet_visual.global_position = global_position
 	pet_visual.set_meta("network_spawned", true)
+	pet_visual.set_meta(&"ally_owner", self)
 	if pet_visual is Area2D:
 		pet_visual.set_deferred("monitoring", false)
 	if pet_visual is TotemBase:
@@ -2184,15 +2370,12 @@ func _update_pet_visual_state(instance_id: String, pos: Vector2, is_attacking: b
 
 var _vine_visuals: Dictionary = {}
 
-func _spawn_vine_visual(instance_id: String, from_pos: Vector2 = Vector2.INF, land_pos: Vector2 = Vector2.INF) -> void:
+func _spawn_vine_visual(instance_id: String, from_pos: Vector2, toward: Vector2, delay: float) -> void:
 	_despawn_vine_visual(instance_id)
 	var vine := Node2D.new()
 	vine.set_script(preload("res://scripts/oakley_vine.gd"))
-	vine.position = global_position + preload("res://scripts/oakley_vine.gd").CASTER_FEET_OFFSET
-	if vine.has_method("mark_as_network_visual"):
-		vine.mark_as_network_visual()
-	if from_pos != Vector2.INF and land_pos != Vector2.INF:
-		vine.call("set_launch", from_pos, land_pos)
+	vine.call("mark_as_network_visual")
+	vine.call("set_start", from_pos, toward, delay)
 	vine.set_meta(&"limbo_peer", peer_id)
 	get_tree().current_scene.add_child(vine)
 	_vine_visuals[instance_id] = vine
@@ -2214,13 +2397,13 @@ func _despawn_vine_visual(instance_id: String) -> void:
 	_vine_visuals.erase(instance_id)
 
 
-func _update_vine_visual_state(instance_id: String, pos: Vector2, target_pos: Vector2, has_target: bool) -> void:
+func _update_vine_visual_state(instance_id: String, pos: Vector2) -> void:
 	if not _vine_visuals.has(instance_id):
 		return
 	var v = _vine_visuals[instance_id]
 	if not is_instance_valid(v) or not v.has_method("update_network_vine_state"):
 		return
-	v.update_network_vine_state(pos, target_pos, has_target)
+	v.update_network_vine_state(pos)
 
 
 func _refresh_remote_weapon_shadows() -> void:
@@ -2232,6 +2415,9 @@ func _refresh_remote_weapon_shadows() -> void:
 func _refresh_remote_weapon_shadow(i: int) -> void:
 	if i >= _weapon_shadows.size() or not is_instance_valid(_weapon_shadows[i]):
 		return
+	if stand_mode or not WeaponFollowMath.WEAPON_SHADOWS:
+		_weapon_shadows[i].visible = false
+		return
 	var gap: float = WeaponOrbitMath.hover_shadow_gap(_weapon_icons[i].position.y)
 	_weapon_shadows[i].position = _weapon_icons[i].position + Vector2(0, gap)
 
@@ -2241,11 +2427,12 @@ func _set_weapon_icon_visible(slot_index: int, is_visible: bool) -> void:
 		return
 	var icon: Node2D = _weapon_icons[slot_index]
 	if is_instance_valid(icon):
+		icon.set_meta(SpiritHandScript.META_THROWN, not is_visible)
 		icon.visible = is_visible
 	if slot_index < _weapon_shadows.size():
 		var shadow: Node2D = _weapon_shadows[slot_index]
 		if is_instance_valid(shadow):
-			shadow.visible = is_visible
+			shadow.visible = is_visible and WeaponFollowMath.WEAPON_SHADOWS
 
 
 func _start_weapon_reload(slot_index: int, dur: float, shells: int = -1) -> void:
@@ -2640,7 +2827,7 @@ func add_xp(amount: float) -> void:
 
 
 func collect_gold(amount: int) -> void:
-	if NetworkManager.is_multiplayer_active and peer_id > 0:
+	if NetworkManager.net_active(self) and peer_id > 0:
 		NetworkManager.grant_personal_gold.rpc_id(peer_id, amount)
 
 
@@ -2699,6 +2886,62 @@ func pembe_armor_values() -> Vector2:
 
 func pembe_weapon_glow() -> bool:
 	return PembeMath.is_pembe(char_id) and not is_dead and bool(_pembe_state[0]) and has_evo("pembe_qf")
+
+
+var _dmc_state: Array = [false, false, false, 0.0]
+
+
+func _apply_demirci_net_state(st: Variant) -> void:
+	if not DemirciMath.is_demirci(char_id):
+		return
+	if st is Array and (st as Array).size() >= 4:
+		_dmc_state = [int(st[0]) != 0, int(st[1]) == 1, int(st[2]) != 0, float(st[3])]
+		_dmc_bull_net(int(st[1]), float(st[4]) if (st as Array).size() > 4 else 0.0)
+	else:
+		_dmc_state = [false, false, false, 0.0]
+		_dmc_bull_net(0, 0.0)
+	DemirciFxScript.ensure(self)
+
+
+func demirci_fx_state() -> Array:
+	return [false, false, false, 0.0] if is_dead else _dmc_state
+
+
+var _dmc_bull_phase: int = 0
+var _dmc_bull_angle: float = 0.0
+var _dmc_bull_prev: Vector2 = Vector2.ZERO
+
+
+func _dmc_bull_net(phase: int, a: float) -> void:
+	_dmc_bull_angle = a
+	var was: int = _dmc_bull_phase
+	_dmc_bull_phase = phase
+	if phase == was:
+		return
+	var pile: Node2D = BuldozerPile.of(self)
+	if phase == 1:
+		_dmc_bull_prev = global_position
+		pile.set("capacity", DemirciMath.bull_capacity(has_evo("demirci_e1")))
+		pile.set("sling", has_evo("demirci_e3"))
+		pile.call("begin", a)
+	elif phase >= 2 and was == 1:
+		pile.set("angle", a)
+		pile.call("slam", phase == 3)
+	elif phase == 0 and was == 1:
+		pile.call("release")
+
+
+func _dmc_bull_tick(delta: float) -> void:
+	if _dmc_bull_phase != 1:
+		return
+	var pile: Node2D = BuldozerPile.of(self)
+	if is_dead:
+		_dmc_bull_phase = 0
+		pile.call("release")
+		return
+	pile.set("angle", lerp_angle(float(pile.get("angle")), _dmc_bull_angle, 1.0 - exp(-20.0 * delta)))
+	pile.set("vel", (global_position - _dmc_bull_prev) / maxf(0.0001, delta))
+	_dmc_bull_prev = global_position
 
 
 func pembe_fx_state() -> Array:
@@ -2870,7 +3113,7 @@ func _hadime_set_weapons_visible(v: bool) -> void:
 			icon.visible = v
 	for sh in _weapon_shadows:
 		if is_instance_valid(sh):
-			sh.visible = v
+			sh.visible = v and WeaponFollowMath.WEAPON_SHADOWS
 
 
 func is_hadime_ghost() -> bool:

@@ -3,7 +3,8 @@ extends RefCounted
 
 const CharactersScript: GDScript = preload("res://scripts/characters.gd")
 const MapProfilesScript: GDScript = preload("res://scripts/map_profiles.gd")
-const BALANCE_REV := 282
+const WeaponCombosScript: GDScript = preload("res://scripts/weapon_combos.gd")
+const BALANCE_REV := 390
 const SCHEMA := 1
 const DIR_PATH := "user://balans"
 const FILE_NAME := "kosular.jsonl"
@@ -37,7 +38,6 @@ static var _prevented: Dictionary = {}
 static var _util: Dictionary = {}
 static var _cc_until: Dictionary = {}
 static var _windows: Dictionary = {}
-static var _pet_drops: int = 0
 const MAX_LAYER_ROWS := 80
 static var _layers: Dictionary = {}
 static var _taken_kind: String = ""
@@ -49,6 +49,7 @@ static var _final_dealt: Dictionary = {}
 static var _final_gain: Dictionary = {}
 static var _final_prevented: Dictionary = {}
 static var _final_util: Dictionary = {}
+static var _pressure: Dictionary = {}
 
 
 static func reset() -> void:
@@ -79,9 +80,9 @@ static func reset() -> void:
 	_util.clear()
 	_cc_until.clear()
 	_windows.clear()
-	_pet_drops = 0
 	_layers.clear()
 	_boss_fights.clear()
+	_pressure.clear()
 	_taken_kind = ""
 	_wall_start_msec = Time.get_ticks_msec()
 
@@ -110,13 +111,13 @@ static func take_src() -> String:
 	return s
 
 
-static func on_hit(source: String, amount: float, is_crit: bool) -> void:
+static func on_hit(source: String, amount: float, is_crit: bool, hits: int = 1) -> void:
 	if amount <= 0.0:
 		return
 	var key: String = source if source != "" else "diger"
 	var row: Array = _dealt.get(key, [0.0, 0, 0])
 	row[0] += amount
-	row[1] += 1
+	row[1] += hits
 	if is_crit:
 		row[2] += 1
 	_dealt[key] = row
@@ -195,10 +196,6 @@ static func util_snapshot() -> Dictionary:
 	return _util.duplicate(true)
 
 
-static func on_pet_drop() -> void:
-	_pet_drops += 1
-
-
 static func dealt_snapshot() -> Dictionary:
 	if _dealt.is_empty() and not _final_dealt.is_empty():
 		return _final_dealt.duplicate(true)
@@ -227,10 +224,6 @@ static func end_run_reset() -> void:
 	_final_gain = g
 	_final_prevented = p
 	_final_util = u
-
-
-static func pet_drops() -> int:
-	return _pet_drops
 
 
 static func on_kill_gold(amount: int, assist_kind: int) -> void:
@@ -303,6 +296,21 @@ static func note_boss_death(id: String) -> void:
 		if float((r as Array)[1]) < 0.0:
 			(r as Array)[1] = _r1(GameManager.run_elapsed())
 			return
+
+
+static func note_pressure(value: float) -> void:
+	var t: int = GameManager.run_max_tier
+	var row: Array = _pressure.get(t, [1.0, 1.0])
+	row[0] = value
+	row[1] = maxf(float(row[1]), value)
+	_pressure[t] = row
+
+
+static func _pressure_record() -> Dictionary:
+	var out: Dictionary = {}
+	for t in _pressure:
+		out[str(t)] = [_r3(float(_pressure[t][0])), _r3(float(_pressure[t][1]))]
+	return out
 
 
 static func note_tier(tier: int) -> void:
@@ -474,6 +482,11 @@ static func build_record(player: Node, summary: Dictionary, kind: String) -> Dic
 		if ench is Dictionary and not (ench as Dictionary).is_empty():
 			w["tr"] = str((ench as Dictionary).get("id", ""))
 			w["up"] = ((ench as Dictionary).get("ups", []) as Array).size()
+			var picks: Array = (ench as Dictionary).get("picks", [])
+			if not picks.is_empty():
+				w["st"] = picks.map(func(pk: Variant) -> String: return str((pk as Dictionary).get("k", "")) + ("*" if bool((pk as Dictionary).get("r", false)) else "") if pk is Dictionary else "")
+			if (ench as Dictionary).has("groups"):
+				w["gr"] = ((ench as Dictionary)["groups"] as Array).size()
 			if EnchantDefs.plus_count(ench as Dictionary) > 0:
 				w["pl"] = EnchantDefs.plus_count(ench as Dictionary)
 		weapons.append(w)
@@ -529,6 +542,7 @@ static func build_record(player: Node, summary: Dictionary, kind: String) -> Dic
 		"dealt": _r1(dealt_total),
 		"taken": _r1(taken_total),
 		"weapons": weapons,
+		"combos": WeaponCombosScript.active(WeaponCombosScript.own_keys(GameManager.owned_weapons)),
 		"items": items,
 		"evo": evo,
 		"by_src": by_src,
@@ -536,6 +550,8 @@ static func build_record(player: Node, summary: Dictionary, kind: String) -> Dic
 		"dealt_tier": dealt_tier,
 		"taken_tier": taken_tier,
 		"tier_time": tier_time,
+		"pressure": _pressure_record(),
+		"difficulty": GameManager.difficulty,
 		"shield": shield_key,
 		"shield_ups": shield_ups,
 		"pet": str(GameManager.selected_pet),

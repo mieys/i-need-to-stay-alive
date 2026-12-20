@@ -497,3 +497,24 @@ func test_real_desert_house_is_one_sort_node_with_all_tiles() -> void:
 	assert(absf((made[0] as Node2D).global_position.y - 1165.0) < 0.5, "çöl evi tabanı (satır 72): %s" % str((made[0] as Node2D).global_position.y))
 	dep.free()
 	_cleanup()
+
+
+## Çöl/bataklık Y-sırası hatası (2026-12-10): büyüyen karakterin (evcil boyut bonusu, Talon dev formu...) sprite'ı düğüm kökünden büyür,
+## görünen ayağı aşağı iner; derinlik ayağı da ölçekle inmeli, yoksa önünde durduğu çalı bacaklarının üstüne çizilir.
+func test_feet_follow_enlarged_sprite_scale() -> void:
+	var n := Node2D.new()
+	var a := AnimatedSprite2D.new()
+	a.name = "AnimatedSprite2D"
+	n.add_child(a)
+	_track(n)
+	a.scale = Vector2(1.8, 1.8)
+	assert(is_equal_approx(DepthScript.feet_offset(n), DepthScript.FEET_OFFSET), "taban meta'sı yoksa sabit ayak payı")
+	n.set_meta(DepthScript.BASE_SCALE_META, 1.8)
+	assert(is_equal_approx(DepthScript.feet_offset(n), DepthScript.FEET_OFFSET), "taban ölçekte ayak payı değişmez")
+	a.scale = Vector2(1.8, 1.8) * 1.35
+	assert(is_equal_approx(DepthScript.feet_offset(n), DepthScript.FEET_OFFSET * 1.35), "x1,35 büyüyen sprite'ın ayağı da x1,35 aşağıda: %s" % DepthScript.feet_offset(n))
+	n.position = Vector2(10, 100)
+	assert(is_equal_approx(DepthScript.feet_of(n).y, 100.0 + DepthScript.FEET_OFFSET * 1.35), "feet_of = konum + ölçekli pay")
+	a.scale = Vector2(1.8, 1.8) * 10.0
+	assert(is_equal_approx(DepthScript.feet_offset(n), DepthScript.FEET_OFFSET * 3.0), "aşırı ölçek x3 ile sınırlı")
+	_cleanup()

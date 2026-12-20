@@ -13,6 +13,7 @@ var _t: float = 0.0
 
 
 func _ready() -> void:
+	add_to_group(&"enemy_burn_fx")
 	z_index = 1
 	position = LOCAL_OFFSET
 	_anim = AnimatedSprite2D.new()

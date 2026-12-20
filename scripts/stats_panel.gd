@@ -349,8 +349,8 @@ static func format_luck(points: float) -> String:
 
 const STAT_TIPS: Dictionary = {
 	"speed": "Hız: Karakterin hareket hızını arttırır.",
-	"damage": "Saldırı Gücü: Tüm silahların verdiği hasarı arttırır.",
-	"fire_rate": "Saldırı Hızı: Tüm silahların saldırı sıklığını arttırır. Seviye kartları, eşyalar ve pasiflerden gelen toplam bonus. En çok %600; aşan her %1, anlık olarak 0.5 saldırı gücü verir.",
+	"damage": "Güç: Tüm silahların verdiği hasarı arttırır.",
+	"fire_rate": "Silah Hızı: Tüm silahların saldırı sıklığını arttırır. Seviye kartları, eşyalar ve pasiflerden gelen toplam bonus. En çok %600; aşan her %1, anlık olarak 0.5 güç verir.",
 	"shield_protection": "Mana Kalkanı Soğurma: Mana kalkanının hasar emme oranını arttırır.",
 	"crit_chance": "Kritik Oran/Hasar: Kritik vuruş yapma şansını ve kritik hasar çarpanını arttırır.",
 	"shield_pen_percent": "Kalkan Delme: Düşmanların kalkan soğurmasını yüzde olarak yok sayar.",

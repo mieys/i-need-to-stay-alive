@@ -40,7 +40,7 @@ func _physics_process(delta: float) -> void:
 		if authoritative:
 			for p in AbilitiesScript.damageable_players(get_tree()):
 				if (p as Node2D).global_position.distance_to(global_position) <= _r + AbilitiesScript.TARGET_BODY_RADIUS:
-					AbilitiesScript.deal_special_damage(p, damage, source, "gonca_ring")
+					AbilitiesScript.deal_special_damage(p, damage, source, str(data.get("kind", "gonca_ring")))
 	if _t >= _warn + BURST:
 		queue_free()
 		return

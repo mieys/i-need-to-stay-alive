@@ -368,7 +368,7 @@ func test_broom_speed_regen_and_ride_clip() -> void:
 	assert(player.anim.offset.y < player.cadi_base_offset.y, "süpürgedeyken sprite yükselir")
 	var broom: Node = player.anim.get_node_or_null(CM.BROOM_NODE)
 	assert(broom != null, "süpürge görseli karakter sprite'ının altında kuruldu")
-	## Saniyede saldırı gücünün %10'u can + kalkan.
+	## Saniyede gücünün %10'u can + kalkan.
 	player.max_health = 500.0
 	player.health = 100.0
 	player.item_shield_hp = 100.0
@@ -555,6 +555,17 @@ func test_r_targets_the_densest_cluster_and_the_weakest_ally() -> void:
 	assert(player._cadi_pick_throw_target(CM.POTION_SHIELD, 1.0).distance_to(player._cadi_feet()) < 0.5, "herkesin kalkanı tamken kendine")
 	ally.item_shield_hp = 40.0
 	assert(player._cadi_pick_throw_target(CM.POTION_SHIELD, 1.0).distance_to(ally.global_position) < 20.0, "kalkanı en az müttefike")
+	ally.health = 50.0
+	var feet: Vector2 = ally.global_position + CM.FEET_LOCAL * 0.5
+	ally._network_velocity = Vector2(80.0, 0.0)
+	ally._network_time_since_update = 0.0
+	for potion: int in [CM.POTION_HEAL, CM.POTION_SHIELD]:
+		var led: Vector2 = player._cadi_pick_throw_target(potion, 1.0)
+		var at_land: Vector2 = feet + Vector2(80.0, 0.0) * (CM.R_FLIGHT_TIME + 0.2)
+		assert(led.x > at_land.x and is_equal_approx(led.y, feet.y), "hareket eden müttefikin önüne atılır: %s" % str(led - feet))
+		assert(CM.in_ellipse(at_land, led, CM.ZONE_RX, CM.ZONE_RY), "iksir düştüğünde müttefik alanın içinde")
+	ally._network_time_since_update = 1.0
+	assert(player._cadi_pick_throw_target(CM.POTION_HEAL, 1.0).distance_to(feet) < 0.5, "ağ verisi bayatsa üstüne atılır")
 	_cleanup()
 
 
@@ -615,7 +626,7 @@ func test_potions_apply_their_effects() -> void:
 	player._on_cadi_zone_scan(zone, CM.ZONE_SCAN_INTERVAL)
 	assert(is_equal_approx(player.health, 100.0 + 20.0 * mult), "alanın dışındayken şifa yok")
 	zone.free()
-	## 6 Kalkan: şifa ile aynı mantık - üstündeki cadı + müttefik saniyede saldırı gücünün %25'i kadar mana kalkanı (can DEĞİL).
+	## 6 Kalkan: şifa ile aynı mantık - üstündeki cadı + müttefik saniyede gücünün %25'i kadar mana kalkanı (can DEĞİL).
 	player.global_position = Vector2(3000.0, 3000.0)
 	player.health = 500.0
 	player.max_health = 1000.0

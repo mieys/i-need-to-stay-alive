@@ -41,13 +41,13 @@ static func report_hit(tree: SceneTree, site_index: int) -> void:
 
 
 func _is_authority() -> bool:
-	return not NetworkManager.is_multiplayer_active or NetworkManager.is_host
+	return not NetworkManager.net_active(self) or NetworkManager.is_host
 
 
 func register_hit(site_index: int) -> void:
 	if _is_authority():
 		_apply_hit(site_index)
-	elif NetworkManager.is_multiplayer_active:
+	elif NetworkManager.net_active(self):
 		NetworkManager.request_mine_hit.rpc_id(NetworkManager._host_peer_id(), site_index)
 
 
@@ -77,7 +77,7 @@ func _physics_process(delta: float) -> void:
 			changed = true
 	if changed:
 		_publish()
-	elif NetworkManager.is_multiplayer_active:
+	elif NetworkManager.net_active(self):
 		_since_sync += delta
 		if _since_sync >= HEARTBEAT_SECONDS:
 			_publish()
@@ -85,7 +85,7 @@ func _physics_process(delta: float) -> void:
 
 func _publish() -> void:
 	_since_sync = 0.0
-	if NetworkManager.is_multiplayer_active and NetworkManager.is_host:
+	if NetworkManager.net_active(self) and NetworkManager.is_host:
 		NetworkManager.sync_mine_state.rpc(broken_indices())
 
 
@@ -118,7 +118,7 @@ func _player_inside(s: Dictionary) -> bool:
 
 func _all_players() -> Array:
 	var out: Array = get_tree().get_nodes_in_group("player")
-	if NetworkManager.is_multiplayer_active:
+	if NetworkManager.net_active(self):
 		out.append_array(get_tree().get_nodes_in_group("remote_players"))
 	return out
 

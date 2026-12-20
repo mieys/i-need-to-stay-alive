@@ -785,6 +785,34 @@ DUZ_CAM, DUZ_KAYA = 8, 3   ## düzlükte (az engel, madde 939 dersi)
 
 sys.path.insert(0, os.path.join(ROOT, 'tools', 'kis'))
 import gen_kis as K  # noqa: E402
+K.TREE_LAYERS = 12         ## çit dışı sık orman (agac_katmanlari)
+
+
+def agac_katmanlari(m, trees):
+    """K.assign_tree_layers gibi (güneydeki ağaç üstteki katmana), ama derinlik katman sayısını aşınca ağacı ATMAZ: hücreleri boş olan en alt
+    katmana koyar (sık ormanda dikey zincir her ~12 sırada katmanı doldurup yatay boş şeritler bırakıyordu; sisli ormanda ara sıra ters
+    örtüşme fark edilmez)"""
+    trees = sorted(trees, key=lambda t: (t[2], t[1]))
+    cell_layer = {}
+    used = [set() for _ in range(K.TREE_LAYERS)]
+    placed = skipped = 0
+    for key, cx, by, flip in trees:
+        cells = [c for c, _ in m.obj_cells(key, cx, by, flip)]
+        L = 0
+        for c in cells:
+            if c in cell_layer:
+                L = max(L, cell_layer[c] + 1)
+        if L >= K.TREE_LAYERS:
+            L = next((k for k in range(K.TREE_LAYERS) if not any(c in used[k] for c in cells)), -1)
+            if L < 0:
+                skipped += 1
+                continue
+        m.place(key, cx, by, 'Ağaç %d' % L, 'agac', flip)
+        for c in cells:
+            cell_layer[c] = L
+            used[L].add(c)
+        placed += 1
+    return placed, skipped
 
 KAR_KATMAN = ['Kar %d' % k for k in range(SEVIYE)]
 YUZ_KATMAN = ['Uçurum %d' % k for k in range(SEVIYE)]
@@ -796,6 +824,119 @@ LAYERS = ([('Yer', YUZ_KATMAN[0]), ('Yer', KAR_KATMAN[0]), ('Yer', 'Leke'), ('Ye
           + [('Shader Eklenecek', n) for n in K.OBJ_LAYERS] + [('Shader Eklenecek', 'Ağaç %d' % i) for i in range(K.TREE_LAYERS)]
           + [('Shader Eklenecek', 'Çalılar1')])
 GIZLI = ('Orman parçaları', SIS_KATMAN)
+LAYERS.insert(LAYERS.index(('Orman parçaları', 'Orman parçaları')), ('Çit', 'Çit'))
+
+## DÜZ HARİTA (2026-12-16, kullanıcı: "dağı falan iptal et orayı dümdüz biyer yap bataklıktaki gibi çitlerle engel yap"): dağ / uçurum / gök
+## arkası yok; zirve şeklindeki açıklık her yanı düz kar, çevresinde kapalı çit halkası (Sisli Bataklık madde 959 kalıbı), dışı sisli çam ormanı.
+CIT_SRC = os.path.join(HDIR, 'Ev', 'Tiled_files', 'exterior.png')
+CIT_KESIM = [('H', 192, 32), ('V', 184, 48), ('TL', 184, 32), ('TR', 208, 32), ('BL', 184, 64), ('BR', 208, 64), ('UL', 192, 32), ('UR', 192, 32)]
+CIT_IDX = {k: i for i, (k, _, _) in enumerate(CIT_KESIM)}
+CIT_PNG = 'k_cit.png'
+CIT_TSX = 'Kış çit.tsx'
+ORMAN_ARALIK = 2           ## çam gövdeleri arası (Chebyshev hücre); ikinci geçiş boşlukları küçük ağaçla doldurur
+ORMAN_BUYUK = ['cam_1_s', 'cam_2_s', 'cam_3_s', 'cam_yuvarlak_1_s', 'cam_yuvarlak_2_s', 'cam_yuvarlak_3_s']
+SIS_RENK = (222, 232, 240) ## soluk karlı sis (bataklığın 192,202,194 sisinin kış tonu)
+SIS_MAX = 0.56
+SIS_ADIM = 5.0
+
+
+def hv_convex(C):
+    """her satır / sütunda açıklık tek parça (çit halkası temiz kapalı yol olsun) - gen_bataklik_ada.hv_convex"""
+    C = C.copy()
+    for y in range(C.shape[0]):
+        xs = np.nonzero(C[y])[0]
+        if len(xs):
+            C[y, xs.min():xs.max() + 1] = True
+    for x in range(C.shape[1]):
+        ys = np.nonzero(C[:, x])[0]
+        if len(ys):
+            C[ys.min():ys.max() + 1, x] = True
+    return C
+
+
+def fence_ring(C):
+    """açıklığa 8-komşu dış hücreler = çit (gen_bataklik_ada.fence_ring)"""
+    pad = np.pad(C, 1)
+    d8 = np.zeros_like(C)
+    for dy in (-1, 0, 1):
+        for dx in (-1, 0, 1):
+            d8 |= pad[1 + dy:1 + dy + C.shape[0], 1 + dx:1 + dx + C.shape[1]]
+    return d8 & ~C
+
+
+def cit_atlas():
+    """harita/kis/k_cit.png (8 karo) + Kış çit.tsx - bataklık / çöl yarımadasının çit kesimi (ana evin çit çerçevesi)"""
+    src = Image.open(CIT_SRC).convert('RGBA')
+    out = Image.new('RGBA', (16 * len(CIT_KESIM), 16), (0, 0, 0, 0))
+    for i, (k, sx, sy) in enumerate(CIT_KESIM):
+        t = np.array(src.crop((sx, sy, sx + 16, sy + 16)))
+        if k == 'UL':
+            t[:, :2] = 0
+        elif k == 'UR':
+            t[:, 15:] = 0
+        out.paste(Image.fromarray(t, 'RGBA'), (16 * i, 0))
+    png = os.path.join(KIS_DIR, CIT_PNG)
+    if not os.path.exists(png) or Image.open(png).convert('RGBA').tobytes() != out.tobytes():
+        out.save(png)
+    tsx = ('<?xml version="1.0" encoding="UTF-8"?>\n<tileset version="1.10" tiledversion="1.12.2" name="Kış çit" tilewidth="16" tileheight="16" '
+           'tilecount="%d" columns="%d">\n <image source="%s" width="%d" height="16"/>\n</tileset>\n' % (len(CIT_KESIM), len(CIT_KESIM), CIT_PNG, 16 * len(CIT_KESIM)))
+    path = os.path.join(KIS_DIR, CIT_TSX)
+    if not os.path.exists(path) or open(path, encoding='utf-8').read() != tsx:
+        with open(path, 'w', encoding='utf-8', newline='\n') as f:
+            f.write(tsx)
+    if not any(t[0] == 'cit' for t in K.TILESETS):
+        K.TILESETS.append(('cit', 'kis/' + CIT_TSX, len(CIT_KESIM), len(CIT_KESIM)))
+        K.TS_FILES['cit'] = CIT_PNG
+
+
+def cit_karolari(cells):
+    """çit hücre kümesi -> {hücre: karo adı} (gen_bataklik_ada.cit_karolari)"""
+    fence = {}
+    for (c, y) in cells:
+        n, s_, w, e = (c, y - 1) in cells, (c, y + 1) in cells, (c - 1, y) in cells, (c + 1, y) in cells
+        if w and e:
+            k = 'H'
+        elif e and s_:
+            k = 'TL'
+        elif w and s_:
+            k = 'TR'
+        elif e and n:
+            k = 'BL'
+        elif w and n:
+            k = 'BR'
+        elif n or s_:
+            k = 'V'
+        elif e:
+            k = 'UL'
+        elif w:
+            k = 'UR'
+        else:
+            k = 'H'
+        fence[(c, y)] = k
+    return fence
+
+
+def sis_dokusu(lit):
+    """SİS PERDESİ (scripts/sinir_karartma.gd): açıklık + çit sınırında 0, SIS_ADIM hücrede SIS_MAX'a (smoothstep) - gen_bataklik_ada.sis_dokusu"""
+    R = SIS_PX
+    big = np.kron(lit.astype(np.uint8), np.ones((R, R), np.uint8)) > 0
+    lim = int(math.ceil(SIS_ADIM * R))
+    d2 = np.full(big.shape, lim * lim + 1, np.int32)
+    hh, ww = big.shape
+    for dy in range(-lim, lim + 1):
+        for dx in range(-lim, lim + 1):
+            q = dx * dx + dy * dy
+            if q > lim * lim:
+                continue
+            src = big[max(0, dy):hh + min(0, dy), max(0, dx):ww + min(0, dx)]
+            dst = d2[max(0, -dy):hh + min(0, -dy), max(0, -dx):ww + min(0, -dx)]
+            np.minimum(dst, np.where(src, q, dst), out=dst)
+    t = np.clip(np.sqrt(d2) / float(lim), 0.0, 1.0)
+    a = SIS_MAX * t * t * (3.0 - 2.0 * t)
+    rgba = np.zeros(a.shape + (4,), np.uint8)
+    rgba[..., :3] = SIS_RENK
+    rgba[..., 3] = np.round(a * 255.0).astype(np.uint8)
+    return Image.fromarray(rgba, 'RGBA')
 
 
 def ucurum_seti():
@@ -870,8 +1011,10 @@ def build(hedef=None):
     _img, ada_walk = render_ada()
     p = plan_option(opt, hedef or int(round(ORAN * ada_walk)))
     house_c, spawn_c = place_house(p, opt)
-    h_c = height_map(p)
-    g = harita_kirp(p['walk'])
+    C_c = hv_convex(p['top'])
+    F_c = fence_ring(C_c)
+    h_c = np.zeros((CH, CW), np.int32)
+    g = harita_kirp(C_c | F_c)
     ox, oy, W, H = g['ox'], g['oy'], g['W'], g['H']
     h1 = h_c[oy:oy + H + 1, ox:ox + W + 1]        ## +1 satır / sütun: köşe maskesi için
     hb = (house_c[0] - ox, house_c[1] - oy, house_c[2] - ox, house_c[3] - oy)
@@ -914,9 +1057,9 @@ def build(hedef=None):
             face_cell[yy, x] = True
         faces.append((k, x, y, kd, cells, len(cells) == n))
     ## yürünür: düzlük eksi yüzler, en büyük parça (4 komşu)
-    walk0 = (h == 0) & ~face_cell
-    lab, sizes = D.components(walk0)
-    walk = lab == max(sizes, key=sizes.get)
+    Cm = C_c[oy:oy + H, ox:ox + W]
+    Fm = F_c[oy:oy + H, ox:ox + W]
+    walk = Cm.copy()
     assert walk[spawn[1], spawn[0]], ('doğuş yürünür değil', spawn)
     ## harita durumu (gen_kis Map + yerleştirme)
     K.W, K.H, K.PX0, K.PY0 = W, H, g['PX0'], g['PY0']
@@ -927,6 +1070,7 @@ def build(hedef=None):
     K.rng = random.Random(SEED + 500)
     K.LAYERS = LAYERS
     ucurum_seti()
+    cit_atlas()
     imgs = K.load_sheets()
     K.IMGS = imgs
     m = K.Map(imgs)
@@ -950,6 +1094,8 @@ def build(hedef=None):
             m.put(YUZ_KATMAN[k], (x, yy), 'ucurum', (ci, row))
         if kd == 'basamak' and k > 0 and len(cells) == BASAMAK_YUZ:
             m.put(AYAK_KATMAN[k], (x, cells[-1][0]), 'zemin', K_SNOW_FOOT)
+    for (x, y), kk in cit_karolari({(int(x), int(y)) for y, x in zip(*np.nonzero(Fm))}).items():
+        m.put('Çit', (x, y), 'cit', (CIT_IDX[kk], 0))
     ## ev + kapı önü ayrılmış (nesne / süs yok)
     reserved = np.zeros((H, W), bool)
     reserved[max(0, hb_eski[1] - 4):hb_eski[3] + 7, max(0, hb_eski[0] - 3):hb_eski[2] + 4] = True
@@ -1002,7 +1148,28 @@ def build(hedef=None):
                 trees.append((key, x, y, orng.random() < 0.5))
             else:
                 K.place_obj(m, key, x, y)
-    placed, skipped = K.assign_tree_layers(m, trees)
+    ## ÇİT DIŞI: sık çam ormanı (hiçbir karosu açıklığa / çite binmez), ikinci geçiş boşlukları küçük ağaçla doldurur
+    forbid = Cm | Fm
+    trunk = set()
+    fy, fx = np.nonzero(~forbid)
+    order = list(zip(fx.tolist(), fy.tolist()))
+    orng.shuffle(order)
+    n_orman = 0
+    for small in (False, True):
+        rr = 1 if small else ORMAN_ARALIK
+        for (x, y) in order:
+            if any((x + dx, y + dy) in trunk for dx in range(-rr, rr + 1) for dy in range(-rr, rr + 1)):
+                continue
+            key = orng.choice(['cam_1_s', 'cam_2_s'] if small else ORMAN_BUYUK)
+            fl = orng.random() < 0.5
+            cells = [c for c, _ in m.obj_cells(key, x, y, fl)]
+            if any(not (0 <= c[0] < W and 0 <= c[1] < H) or forbid[c[1], c[0]] for c in cells):
+                continue
+            trees.append((key, x, y, fl))
+            trunk.add((x, y))
+            n_orman += 1
+    print('çit dışı orman: %d ağaç' % n_orman)
+    placed, skipped = agac_katmanlari(m, trees)
     ## yer süsleri (yalnız düzlükte, kenardan 1 içeride, ev önünde yok)
     decor_ok = (D.cheb_dist(walk, 2) >= 2) & ~reserved
 
@@ -1113,7 +1280,7 @@ def build(hedef=None):
         sum(1 for f in faces if not f[5]), placed, skipped, sum(1 for o in m.objects if o['layer'] in K.OBJ_LAYERS) - len(fires), nd, cat))
     print('Sis ormanı %d hücre (ölü %d), doğuş adayı %d' % (int(band.sum()), int(dead.sum()), int(dogus.sum())))
     return dict(m=m, imgs=imgs, g=g, W=W, H=H, h=h, L=L, faces=faces, walk=walk, reach=reach, band=band, orman=orman, blocked=blocked,
-                dogus=dogus, spawn=spawn, hb=hb, house_layers=house_layers, hsets=ev_tilesets(), fires=fires, nwalk=nwalk,
+                dogus=dogus, spawn=spawn, fence=Fm, hb=hb, house_layers=house_layers, hsets=ev_tilesets(), fires=fires, nwalk=nwalk,
                 ada_walk=ada_walk, plan_hedef=hedef or int(round(ORAN * ada_walk)))
 
 
@@ -1405,10 +1572,10 @@ def write_meta(b, etek, path):
     sx, sy = b['spawn']
     lines = ['extends RefCounted', '',
              '## AYAZ ZİRVESİ (kis_ada) haritasının çalışma anı verisi - tools/kis_ada/gen_kis_ada.py --write ÜRETİR (elle düzenleme; üreteç ezer).',
-             '## Koordinatlar dünya pikseli (Harita (0,0)\'da). Oyun alanı = zirvenin yürünür düzlüğü + uçurum yüzü / ilk dağ basamağı payı.', '',
+             '## Koordinatlar dünya pikseli (Harita (0,0)\'da). Oyun alanı = çitli düz kar açıklığı + sisli çam ormanı şeridi.', '',
              'const PLAY_CELLS := Rect2i(%d, %d, %d, %d)' % (g['PX0'], g['PY0'], g['PW'], g['PH']),
              'const SPAWN := Vector2(%d, %d)' % (sx * 16 + 8, sy * 16 + 8),
-             '## Yaratık doğuşu (Sis ormanı = uçurum yüzü + dağ): yürünür alandan (en az, en çok) hücre geride; üreteçteki aday sayısı %d' % int(b['dogus'].sum()),
+             '## Yaratık doğuşu (Sis ormanı = çit + çit dışı orman): yürünür alandan (en az, en çok) hücre geride; üreteçteki aday sayısı %d' % int(b['dogus'].sum()),
              'const SIS_DOGUS_GERI := Vector2i(%d, %d)' % DOGUS_GERI,
              '## Gece ışıkları: [tür, dünya konumu] - kis_fx.gd kurar (profil "meta")']
     lines.append('const LIGHTS := [')
@@ -1445,10 +1612,9 @@ def harita():
     hedef = int(round(ORAN * b['ada_walk']))
     if abs(b['nwalk'] - hedef) > 0.01 * hedef:   ## dudak halkası + yüz çıkarımı plan ölçüsünden farklı: plan hedefini bir kez oranla düzelt
         b = build(int(round(b['plan_hedef'] * hedef / float(b['nwalk']))))
-    clouds_im, boxes = bulut_parcalari()
-    gok, sky_rgb = gok_dokusu(clouds_im, boxes)
-    sis, etek = sis_ve_etek(b, clouds_im, boxes)
-    print('gök rengi %s, bulut parçası %d, etek bulutu %d' % (sky_rgb, len(boxes), len(etek)))
+    clouds_im, etek = None, []
+    gok = Image.new('RGBA', (512, 512), (200, 214, 224, 255))
+    sis = sis_dokusu(b['walk'] | b['fence'])
     full = render_map(b, gok, sis, etek, clouds_im)
     full.convert('RGB').resize((full.width // 4, full.height // 4), Image.BOX).save(os.path.join(OUT_DIR, 'harita_4.png'))
     g = b['g']
@@ -1472,8 +1638,6 @@ def harita():
         mm.save(MINIMAP_PATH)
         write_meta(b, etek, META_PATH)
         sis.save(SIS_PATH)
-        gok.save(GOK_PATH)
-        shutil.copyfile(os.path.join(FI_DIR, 'Clouds.png'), BULUT_PATH)
         md5 = hashlib.md5(open(TMX_PATH, 'rb').read()).hexdigest()
         open(MD5_PATH, 'w').write(md5)
         print('yazıldı:', TMX_PATH, md5)

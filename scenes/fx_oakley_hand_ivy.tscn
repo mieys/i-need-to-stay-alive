@@ -1,0 +1,11 @@
+[gd_scene load_steps=3 format=3]
+
+[ext_resource type="Script" path="res://scripts/fx_oakley_hand_ivy.gd" id="1"]
+[ext_resource type="Texture2D" path="res://assets/fx/oakley/sarmasik/obek.png" id="2"]
+
+[node name="FxOakleyHandIvy" type="Sprite2D"]
+texture = ExtResource("2")
+offset = Vector2(0, 1)
+hframes = 8
+vframes = 2
+script = ExtResource("1")

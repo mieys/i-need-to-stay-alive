@@ -3,6 +3,7 @@ extends RefCounted
 
 const DepthScript := preload("res://scripts/depth_occluders.gd")
 const MapFrameScript := preload("res://scripts/map_frame.gd")
+const WallSlideScript := preload("res://scripts/wall_slide.gd")
 
 const ENABLE_WATER := true
 const ENABLE_HOUSES := true
@@ -23,6 +24,10 @@ const WATER_DETAIL_LAYERS: Array = ["Su/Su ayrıntılar 2", "Su/Su ayrıntılar 
 const WATER_MIN_PIXELS := 100
 const BRIDGE_LAYER := "Köprü/Köprü alt"
 const HOUSE_WALL_LAYERS: Array = ["ev/Blacksmith", "ev/blacksmith kapı", "ev/Ev", "ev/ev kapı"]
+const HOUSE_DOOR_LAYER := "ev/ev kapı"
+const DOOR_FEET_REACH := 8.0
+const DOOR_FRAME_W := 8.0
+const DOOR_MIN_HALF_W := 10.0
 const TREE_PARENT := "Shader Eklenecek"
 const TREE_PREFIX := "Ağaç"
 const MINE_LAYERS: Array = ["Etkileşimler/Maden", "Etkileşimler/Maden 1"]
@@ -151,6 +156,7 @@ static func _build(forest: TileMapLayer) -> void:
 			for l in layers:
 				_add_band(helper, l, per_layer.get(l, {}), HOUSE_BAND, g0, counts)
 			_commit("houses", counts)
+			_carve_house_door(harita)
 	if ENABLE_TREES:
 		var counts_t: Dictionary = {}
 		var parent: Node = harita.get_node_or_null(TREE_PARENT)
@@ -184,6 +190,93 @@ static func _build(forest: TileMapLayer) -> void:
 	if MapFrameScript.MapProfilesScript.creatures_from_forest():
 		_add_player_only_forest(helper, harita, g0)
 	helper.free()
+
+
+static func door_threshold(layer: TileMapLayer, cells: Array) -> Dictionary:
+	if layer == null or layer.tile_set == null or cells.is_empty():
+		return {}
+	var ts := Vector2(layer.tile_set.tile_size)
+	var max_y: int = (cells[0] as Vector2i).y
+	for c: Vector2i in cells:
+		max_y = maxi(max_y, c.y)
+	var min_x: int = 1 << 30
+	var max_x: int = -(1 << 30)
+	var bottom_px: int = -1
+	var images: Dictionary = {}
+	for c: Vector2i in cells:
+		if c.y != max_y:
+			continue
+		min_x = mini(min_x, c.x)
+		max_x = maxi(max_x, c.x)
+		var src := layer.tile_set.get_source(layer.get_cell_source_id(c)) as TileSetAtlasSource
+		if src == null or src.texture == null:
+			continue
+		var img: Image = images.get(src.texture)
+		if img == null:
+			img = src.texture.get_image()
+			if img == null:
+				continue
+			if img.is_compressed():
+				img.decompress()
+			images[src.texture] = img
+		var reg: Rect2i = src.get_tile_texture_region(layer.get_cell_atlas_coords(c))
+		for y in range(reg.size.y - 1, bottom_px, -1):
+			var hit: bool = false
+			for x in range(reg.size.x):
+				if img.get_pixel(reg.position.x + x, reg.position.y + y).a > 0.5:
+					hit = true
+					break
+			if hit:
+				bottom_px = y
+				break
+	if bottom_px < 0:
+		bottom_px = int(ts.y) - 1
+	var row_mid: Vector2 = layer.map_to_local(Vector2i(min_x, max_y))
+	return {
+		"x_min": layer.to_global(row_mid - Vector2(ts.x * 0.5, 0.0)).x,
+		"x_max": layer.to_global(layer.map_to_local(Vector2i(max_x, max_y)) + Vector2(ts.x * 0.5, 0.0)).x,
+		"bottom": layer.to_global(row_mid + Vector2(0.0, float(bottom_px + 1) - ts.y * 0.5)).y,
+	}
+
+
+static func door_half_width(x_min: float, x_max: float) -> float:
+	return maxf(DOOR_MIN_HALF_W, (x_max - x_min) * 0.5 - DOOR_FRAME_W)
+
+
+static func _carve_house_door(harita: Node) -> void:
+	var layer := harita.get_node_or_null(HOUSE_DOOR_LAYER) as TileMapLayer
+	if layer == null:
+		return
+	var t: Dictionary = door_threshold(layer, layer.get_used_cells())
+	if t.is_empty():
+		return
+	var houses: Dictionary = {}
+	for gc: Vector2i in by_category.get("houses", []):
+		houses[gc] = true
+	var bottom: float = float(t["bottom"])
+	var probe_top: float = bottom + DOOR_FEET_REACH - DepthScript.FEET_OFFSET - WallSlideScript.PROBE
+	var cx: float = (float(t["x_min"]) + float(t["x_max"])) * 0.5
+	var hw: float = door_half_width(float(t["x_min"]), float(t["x_max"]))
+	var cols: Dictionary = {}
+	var x: float = cx - hw
+	while x < cx + hw:
+		cols[cell_of(Vector2(x, probe_top)).x] = true
+		x += 4.0
+	cols[cell_of(Vector2(cx + hw, probe_top)).x] = true
+	var top_row: int = cell_of(Vector2(cx, probe_top)).y
+	var bottom_row: int = cell_of(Vector2(cx, bottom + 40.0)).y
+	for gx: int in cols:
+		for gy in range(top_row, bottom_row + 1):
+			var gc := Vector2i(gx, gy)
+			if houses.has(gc):
+				houses.erase(gc)
+				_cells.erase(gc)
+		var above := Vector2i(gx, top_row - 1)
+		if not _water_cells.has(above):
+			houses[above] = true
+			_cells[above] = true
+	by_category["houses"] = houses.keys()
+	stats["houses"] = houses.size()
 
 
 static func _add_player_only_forest(helper: Node, harita: Node, g0: Vector2) -> void:
@@ -341,7 +434,7 @@ static func _add_water(helper: Node, harita: Node, g0: Vector2) -> void:
 			var dofs: Vector2 = helper.cell_origin(dl)
 			details.append({"layer": dl, "shift": Vector2i(roundi((dofs.x - wofs.x) / 16.0), roundi((dofs.y - wofs.y) / 16.0))})
 	var mask_cache: Dictionary = {}
-	var play: Rect2i = MapFrameScript.play_cells()
+	var play: Rect2i = MapFrameScript.play_cells_of(harita)
 	for cell in water.get_used_cells():
 		if not play.has_point(cell):
 			continue
@@ -354,8 +447,11 @@ static func _add_water(helper: Node, harita: Node, g0: Vector2) -> void:
 		for cell in bridge.get_used_cells():
 			found.erase(cell + bshift)
 	var target: Dictionary = _water_cells if MapFrameScript.MapProfilesScript.creatures_from_sea() else _cells
+	var also_water: bool = MapFrameScript.MapProfilesScript.creatures_from_base()
 	for c: Vector2i in found:
 		target[c] = true
+		if also_water:
+			_water_cells[c] = true
 	stats["water"] = found.size()
 	by_category["water"] = found.keys()
 

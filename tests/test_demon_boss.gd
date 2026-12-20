@@ -118,7 +118,7 @@ func test_sheets_scene_tables_stats_size_and_glow() -> void:
 	assert(BossBarArtScript.display_name("ucansetan1") == "UÇAN ŞEYTAN", "boss barı adı")
 	var sp: Node = _spawner()
 	var b: Node = _boss(sp, Vector2(500, 500))
-	assert(b.max_health == 1000000.0 and b.item_shield_max == 1200000.0, "can/kalkan: %.0f / %.0f" % [b.max_health, b.item_shield_max])
+	assert(b.max_health == 1000000.0 * SpawnerScript.BOSS_DEFENSE_CUT_2026_12_13 and b.item_shield_max == 1200000.0 * SpawnerScript.BOSS_DEFENSE_CUT_2026_12_13, "can/kalkan: %.0f / %.0f" % [b.max_health, b.item_shield_max])
 	assert(is_equal_approx(b.shield_protection, 0.9) and is_equal_approx(b.contact_damage, 150.0 * SpawnerScript.CREATURE_DAMAGE_CUT), "soğurma %90, saldırı 150 x0,8 (2026-10-11)")
 	assert(absf(b.frame_sprite.scale.x - 1.6 * EntityScale.SIZE * EntityScale.BOSS_EXTRA * 2.5) < 0.001, "2,5x boyut (2026-12-08: 4x fazla büyüktü)")
 	assert(b.get_node_or_null("BossGlow") != null and b.no_body_block, "dışa parıltı + içinden geçilebilir")
@@ -162,6 +162,14 @@ func test_fireball_salvo_hits_for_200_and_the_player_burns_for_50_per_second() -
 	real.health = 5000.0
 	real.take_special_damage(200.0, null, "demonfire")
 	assert(real._enemy_burn_timer > 0.0 and is_equal_approx(real._enemy_burn_dps, 50.0), "yanma 50/sn (x0,8 iptal): %.1f" % real._enemy_burn_dps)
+	assert(real._enemy_burn_fx.is_in_group(&"demon_burn_fx"), "ateş asasının vücut alevi")
+	real.take_special_damage(200.0, null, "demonfire")
+	await get_tree().process_frame
+	var flames: int = 0
+	for c: Node in real.get_children():
+		if c.is_in_group(&"demon_burn_fx") or c.is_in_group(&"enemy_burn_fx"):
+			flames += 1
+	assert(flames == 1, "tekrar yakınca tek alev: %d" % flames)
 	_cleanup()
 
 
@@ -322,7 +330,7 @@ func test_boss_does_not_hover_over_unreachable_ground() -> void:
 	_cleanup()
 
 
-func test_beam_comes_from_the_casting_hand_and_holds_the_cast_pose() -> void:
+func test_beam_comes_from_the_forehead_and_the_demon_does_not_turn() -> void:
 	var sp: Node = _spawner()
 	_player(Vector2(-250, 0))
 	var boss: Node = _boss(sp, Vector2(0, 0))
@@ -338,12 +346,14 @@ func test_beam_comes_from_the_casting_hand_and_holds_the_cast_pose() -> void:
 	assert(beams.size() == 1, "ışın düğümü")
 	var beam: Node2D = beams[0]
 	beam._physics_process(0.02)
+	assert(boss._ew_world.get_facing_row(boss._ew_slot) == 2, "ışın başlarken oyuncuya (sola) döndü")
 	var off: Vector2 = beam.global_position - boss.global_position
-	assert(off.x < -30.0 and off.y < -20.0, "sola bakan şeytanın sol elinden çıkar (popodan değil): %s" % str(off))
-	assert(boss._ew_world.get_facing_row(boss._ew_slot) == 2, "şeytan ışına döndü")
-	assert(boss._special_hold == Vector2i(KitScript.BEAM_HOLD_FROM, KitScript.BEAM_HOLD_TO), "büyü pozu tutuluyor")
-	for i in range(20):
-		boss._advance_frame_sprite(0.1)
-	var col: int = boss.frame_sprite.frame % boss.frame_sprite.hframes
-	assert(col == KitScript.BEAM_HOLD_FROM or col == KitScript.BEAM_HOLD_TO, "ışın boyunca el parlayan karelerde: %d" % col)
+	assert(off.y < -60.0 and absf(off.x) < 40.0, "alından çıkar (gövde altından değil): %s" % str(off))
+	for i in range(int(6.0 / 0.05)):
+		beam._physics_process(0.05)
+		kit.process(0.05, null, INF)
+	assert(absf(angle_difference(beam.current_angle(), beam._angle0)) > 1.0, "ışın döndü")
+	assert(boss._ew_world.get_facing_row(boss._ew_slot) == 2, "şeytan ışınla birlikte dönmedi")
+	var off2: Vector2 = beam.global_position - boss.global_position
+	assert(off2.distance_to(off) < 12.0, "kök alında kaldı: %s -> %s" % [str(off), str(off2)])
 	_cleanup()

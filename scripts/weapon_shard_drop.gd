@@ -22,7 +22,7 @@ static func spawn(tree: SceneTree, world_pos: Vector2, amount_each: int = 1) -> 
 	var shard = (load("res://scenes/weapon_shard_drop.tscn") as PackedScene).instantiate()
 	shard.amount = amount_each
 	shard.global_position = world_pos
-	if NetworkManager.is_multiplayer_active:
+	if NetworkManager.net_active_scene():
 		var drop_id: int = NetworkManager._gen_drop_id()
 		shard.set_meta("drop_network_id", drop_id)
 		NetworkManager.broadcast_drop.rpc("weapon_shard", world_pos, amount_each, drop_id)
@@ -50,7 +50,7 @@ func _place_on_ground() -> void:
 func _on_expire() -> void:
 	if not is_instance_valid(self) or get_meta("network_spawned", false):
 		return
-	if NetworkManager.is_multiplayer_active:
+	if NetworkManager.net_active(self):
 		if not NetworkManager.is_host:
 			return
 		var drop_id: int = int(get_meta("drop_network_id", 0))
@@ -69,7 +69,7 @@ func _process(delta: float) -> void:
 func _on_body_entered(body: Node) -> void:
 	if not is_instance_valid(body) or _collected or is_queued_for_deletion():
 		return
-	if NetworkManager.is_multiplayer_active and get_meta("network_spawned", false):
+	if NetworkManager.net_active(self) and get_meta("network_spawned", false):
 		if not body.is_in_group("player"):
 			return
 		_collected = true
@@ -83,7 +83,7 @@ func _on_body_entered(body: Node) -> void:
 		return
 	_collected = true
 	award_to_everyone(body)
-	if NetworkManager.is_multiplayer_active:
+	if NetworkManager.net_active(self):
 		var drop_id2: int = int(get_meta("drop_network_id", 0))
 		if drop_id2 > 0:
 			NetworkManager.queue_remove_drop(drop_id2)
@@ -92,7 +92,7 @@ func _on_body_entered(body: Node) -> void:
 
 
 func award_to_everyone(collector: Node) -> int:
-	if NetworkManager.is_multiplayer_active:
+	if NetworkManager.net_active(self):
 		var n: int = NetworkManager.host_award_weapon_shards(amount)
 		if n == 0 and collector.is_in_group("player"):
 			GameManager.add_weapon_shards(amount)

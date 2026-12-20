@@ -9,6 +9,13 @@ const MOVE_INPUT_MIN := 0.2
 const STILL_EPS_PX := 0.5
 const JUMP_FREE_PX := 12.0
 
+const WET_TIME := 14.0
+const DRY_TIME := 25.0
+const WET_RAIN_FROM := 0.4
+const WET_EDGE_DRY := 1.05
+const WET_EDGE_FULL := 0.15
+const HEAVY_RAIN_SHARE := 0.4
+
 const PUSU_WADE_MIN := 3.0
 const PUSU_CHECK := 0.25
 const PUSU_CHANCE := 0.12
@@ -44,6 +51,16 @@ static func sink_step(still: float, pull: float, delta: float, wants_move: bool,
 	if wants_move or moved_px > STILL_EPS_PX:
 		return Vector2.ZERO
 	return Vector2(minf(still + delta, SINK_DELAY), 0.0)
+
+
+static func wet_step(wet: float, rain: float, delta: float) -> float:
+	if rain >= WET_RAIN_FROM:
+		return minf(1.0, wet + delta / WET_TIME)
+	return maxf(0.0, wet - delta / DRY_TIME)
+
+
+static func wet_edge(wet: float) -> float:
+	return lerpf(WET_EDGE_DRY, WET_EDGE_FULL, clampf(wet, 0.0, 1.0))
 
 
 static func is_sunk(still: float) -> bool:

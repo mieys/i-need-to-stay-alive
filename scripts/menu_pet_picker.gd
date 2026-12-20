@@ -36,13 +36,14 @@ func _build() -> void:
 	var v := VBoxContainer.new()
 	v.add_theme_constant_override("separation", 8)
 	add_child(v)
-	_icon_only = PetCatalog.KEYS.size() > 2
+	var pets: Array = PetCatalog.playable_keys()
+	_icon_only = pets.size() > 2
 	var header: HBoxContainer = MenuKit.make_section_header("Evcil Hayvan", _fs(MenuKit.FS_BODY, 40))
 	_header_label = header.get_node_or_null("Text") as Label
 	v.add_child(header)
 
 	var row: Container
-	var many: bool = PetCatalog.KEYS.size() > ROW_MAX
+	var many: bool = pets.size() > ROW_MAX
 	if many:
 		var grid := GridContainer.new()
 		grid.columns = ROW_MAX
@@ -62,7 +63,7 @@ func _build() -> void:
 		v.add_child(hb)
 		row = hb
 	var icon_px: float = (56.0 if mobile else 40.0) if many else (80.0 if mobile else (52.0 if compact else 72.0))
-	for key: String in PetCatalog.KEYS:
+	for key: String in pets:
 		var b := Button.new()
 		b.custom_minimum_size = Vector2(0, icon_px + 12.0) if (compact or _icon_only) else Vector2(0, icon_px + (60.0 if mobile else 40.0))
 		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -110,7 +111,7 @@ func _on_slot_pressed(key: String) -> void:
 
 
 func select(key: String, emit: bool = true) -> void:
-	if not PetCatalog.is_valid(key) or not MetaProgressScript.is_unlocked(MetaProgressScript.PET, key):
+	if not PetCatalog.is_playable(key) or not MetaProgressScript.is_unlocked(MetaProgressScript.PET, key):
 		key = PetCatalog.DEFAULT_KEY
 	GameManager.selected_pet = key
 	for k: String in _slots:

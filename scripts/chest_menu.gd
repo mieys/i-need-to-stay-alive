@@ -62,7 +62,7 @@ const WEAPON_NAMES := {
 	"dagger": "Bıçak", "fire_staff": "Ateş Asası", "lightning_staff": "Yıldırım Asası", "tabanca": "Tabanca",
 	"tuftuf": "Zehir Asası", "tufek": "Tüfek", "arcane": "Arcane Asası", "yay": "Yay",
 	"crossbow": "Arbalet", "boomerang": "Çakram", "buz_asasi": "Buz Asası", "fisek": "Dinamit",
-	"pence": "Tırpan", "topuz": "Balyoz", "uzunkilic": "Uzunkılıç", "gokkusagi": "Gökkuşağı Asası", "mizrak": "Mızrak", "kalkan": "Kalkan", "yinyang": "Yin Yang Kitabı", "pompali": "Pompalı Tüfek", "makineli": "Hafif Makineli Tüfek",
+	"pence": "Tırpan", "topuz": "Balyoz", "uzunkilic": "Uzunkılıç", "gokkusagi": "Gökkuşağı Asası", "mizrak": "Mızrak", "kalkan": "Kalkan", "yinyang": "Sihirli Küre", "pompali": "Pompalı Tüfek", "makineli": "Hafif Makineli Tüfek",
 }
 const WEAPON_ICON_TEXTURES := {
 	"dagger": "res://assets/weapons/yeni/bicak.png",
@@ -83,7 +83,7 @@ const WEAPON_ICON_TEXTURES := {
 	"gokkusagi": "res://assets/weapons/yeni/gokkusagi.png",
 	"mizrak": "res://assets/weapons/zanaat/mizrak_L1.png",
 	"kalkan": "res://assets/weapons/zanaat/kalkan_L1.png",
-	"yinyang": "res://assets/weapons/zanaat/yinyang_L1.png",
+	"yinyang": "res://assets/weapons/yeni/yinyang_kure.png",
 	"pompali": "res://assets/weapons/pompali/icon.png",
 	"makineli": "res://assets/weapons/makineli/icon.png",
 }
@@ -314,7 +314,7 @@ func _reveal_reward_card(candidate: Dictionary) -> void:
 
 	if AutoPickScript.enabled():
 		get_tree().create_timer(AutoPickScript.DELAY, true).timeout.connect(_auto_pick_best_card)
-	if NetworkManager.is_multiplayer_active:
+	if NetworkManager.net_active(self):
 		NetworkManager.chest_countdown_tick.connect(_on_countdown_tick)
 		if countdown_panel:
 			countdown_panel.visible = NetworkManager.chest_countdown_active

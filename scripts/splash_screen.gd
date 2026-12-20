@@ -36,6 +36,9 @@ func _show_missing_files_if_any() -> bool:
 	if missing.is_empty():
 		return false
 	background.color = Color(0.08, 0.05, 0.03, 1.0)
+	var boot: Node = get_node_or_null("/root/BootScreen")
+	if boot:
+		boot.call("dismiss")
 	var label := Label.new()
 	if android:
 		label.text = "Oyunun bazı parçaları bu telefonda yüklenemedi!\n\nOyunu güncel APK ile kaldırıp yeniden yüklemeyi dene;\n" \

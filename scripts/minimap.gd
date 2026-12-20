@@ -182,7 +182,7 @@ func _process(delta: float) -> void:
 	for rp: Node in get_tree().get_nodes_in_group("remote_players"):
 		if not is_instance_valid(rp) or not ("global_position" in rp):
 			continue
-		if rp.has_meta(&"pvp_fog_hidden"):
+		if rp.has_meta(&"pvp_fog_hidden") or rp.has_meta(VisionFogScript.PLAYER_HIDDEN_META):
 			continue
 		var remote_dead: bool = rp.get("is_dead") == true or rp.get("is_downed") == true
 		var remote_char_id: int = 1
@@ -208,7 +208,7 @@ func _process(delta: float) -> void:
 			for enemy: Node in scan:
 				if not is_instance_valid(enemy) or not ("global_position" in enemy):
 					continue
-				if enemy.get("is_dead") == true:
+				if enemy.get("is_dead") == true or enemy.is_in_group(&"forest_crates"):
 					continue
 				if enemy.get("is_ability_invisible") == true:
 					continue
@@ -282,6 +282,15 @@ func _draw() -> void:
 		var half: float = float(int(esize))
 		draw_rect(Rect2((epos - Vector2(half, half)).round(), Vector2(half * 2.0, half * 2.0)), Color("#3a2213"))
 		draw_rect(Rect2((epos - Vector2(half - 1.0, half - 1.0)).round(), Vector2((half - 1.0) * 2.0, (half - 1.0) * 2.0)), ecol)
+
+	var runes: Node = get_tree().get_first_node_in_group(&"rune_pads_mgr") if is_inside_tree() else null
+	if runes != null:
+		for mark: Array in runes.call("marks"):
+			var rpos: Vector2 = _world_to_map(mark[0]).round()
+			if _outside(rpos - center, 4.0):
+				continue
+			draw_rect(Rect2(rpos - Vector2(4, 4), Vector2(8, 8)), COLOR_OUTLINE)
+			draw_rect(Rect2(rpos - Vector2(3, 3), Vector2(6, 6)), mark[1])
 
 	for dot: Dictionary in _player_dots:
 		var ppos: Vector2 = _world_to_map(dot["pos"] as Vector2)

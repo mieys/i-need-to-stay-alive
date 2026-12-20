@@ -49,7 +49,7 @@ func set_storm(value: float, p_indoors: bool) -> void:
 
 
 func is_authority() -> bool:
-	return not NetworkManager.is_multiplayer_active or NetworkManager.is_host
+	return not NetworkManager.net_active(self) or NetworkManager.is_host
 
 
 func _process(delta: float) -> void:
@@ -71,7 +71,7 @@ func _process(delta: float) -> void:
 
 
 func _announce_strike(pos: Vector2) -> void:
-	if NetworkManager.is_multiplayer_active:
+	if NetworkManager.net_active(self):
 		NetworkManager.broadcast_lightning_strike.rpc(pos)
 	else:
 		_on_strike_received(pos)

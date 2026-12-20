@@ -39,7 +39,7 @@ STONE = [hexc("#2b2420"), hexc("#433932"), hexc("#5c5147"), hexc("#786c5f"), hex
 GLOW = [hexc("#7a2a10"), hexc("#b04a18"), hexc("#e07a26"), hexc("#ffb347"), hexc("#ffe08a"), hexc("#fff8e0")]
 CRACK = hexc("#1f1814")
 DUST_EDGE = hexc("#6e604a")
-BAYER = [[0, 8, 2, 10], [12, 4, 14, 6], [3, 11, 1, 9], [15, 7, 13, 5]]
+ALPHA_STEPS = 5  # sönme kademesi (düz yarı saydam bant; nokta / dama deseni YOK - kullanıcı 2026-12-19)
 
 
 class Frame:
@@ -48,30 +48,41 @@ class Frame:
         self.px = {}
 
     def put(self, x, y, c, alpha=1.0):
-        """alpha < 1: Bayer dither ile seyreltilir (yari saydam pixel yok - pixel dili)."""
+        """alpha < 1: kademeli düz yarı saydamlık. Aynı rengin üst üste binen noktaları koyulaşmaz (en yüksek alfa kalır)."""
         x, y = int(round(x)), int(round(y))
         if not (0 <= x < self.w and 0 <= y < self.h):
             return
-        if alpha < 1.0 and alpha * 16 <= BAYER[y & 3][x & 3]:
+        a = round(max(0.0, min(1.0, alpha)) * ALPHA_STEPS) / ALPHA_STEPS
+        if a <= 0.0:
             return
-        self.px[(x, y)] = c
+        old = self.px.get((x, y))
+        if old is None:
+            self.px[(x, y)] = (c, a, c)
+            return
+        oc, oa, last = old
+        if last == c:
+            if a > oa:
+                self.px[(x, y)] = (c, a, c)
+            return
+        na = a + oa * (1.0 - a)
+        mix = tuple(int(round((c[k] * a + oc[k] * oa * (1.0 - a)) / na)) for k in range(3)) + (255,)
+        self.px[(x, y)] = (mix, na, c)
 
     def image(self):
         im = Image.new("RGBA", (self.w, self.h), (0, 0, 0, 0))
-        for (x, y), c in self.px.items():
-            im.putpixel((x, y), c)
+        for (x, y), (c, a, _last) in self.px.items():
+            im.putpixel((x, y), (c[0], c[1], c[2], int(round(a * 255))))
         return im
 
 
 def ring(f, cx, cy, r, c, alpha=1.0, thick=1, squash=SQUASH, gap=0.0, seed=0):
+    """Kesintisiz halka; gap artık delik açmaz, yalnız hattı o kadar soluklaştırır."""
+    alpha *= 1.0 - gap
     if r <= 0:
         return
-    n = max(24, int(2 * math.pi * r * 1.3))
-    rnd = random.Random(seed)
+    n = max(24, int(2 * math.pi * r * 2.0))
     for i in range(n):
         a = 2 * math.pi * i / n
-        if gap > 0 and rnd.random() < gap:
-            continue
         for t in range(thick):
             rr = r - t
             f.put(cx + math.cos(a) * rr, cy + math.sin(a) * rr * squash, c, alpha)
@@ -124,7 +135,7 @@ def rock(f, x, y, size, shade=2):
 
 
 def dust_puff(f, x, y, r, alpha, seed):
-    """Dolu, golgeli toz bulutu: ust acik / orta / alt koyu ton + alt kenarda 1 px koyu hat; sonmede kenardan dither."""
+    """Dolu, golgeli toz bulutu: ust acik / orta / alt koyu ton + alt kenarda 1 px koyu hat; sonmede duz saydamlasir."""
     rnd = random.Random(seed)
     rx, ry = r, r * 0.72
     wob = [rnd.uniform(0.82, 1.08) for _ in range(8)]
@@ -137,8 +148,7 @@ def dust_puff(f, x, y, r, alpha, seed):
                 continue
             below = ((xx) / (rx * k)) ** 2 + ((yy + 1) / (ry * k)) ** 2 > 1.0
             tone = DUST_EDGE if below else DUST[2] if yy < -ry * 0.25 + xx * 0.15 else DUST[1] if yy < ry * 0.35 else DUST[0]
-            edge_a = alpha if e < 0.55 else alpha * 0.8
-            f.put(x + xx, y + yy, tone, edge_a)
+            f.put(x + xx, y + yy, tone, alpha)
 
 
 def spark(f, x, y, lvl):
@@ -174,8 +184,8 @@ def slam():
                       fade, k * 13 + i)
         dust_puff(f, cx, cy - 2 - t * 5, 4 + t * 5, fade, 99 + i)
         if i == 0:
-            for k in range(-4, 5):
-                f.put(cx + k * 2, cy, GLOW[4])
+            for k in range(-8, 9):
+                f.put(cx + k, cy, GLOW[4])
             for k in range(-6, 2):
                 f.put(cx, cy + k, GLOW[5] if abs(k) < 3 else GLOW[3])
         elif i == 1:
@@ -228,8 +238,8 @@ def quake():
                       fade, k * 29 + i)
         dust_puff(f, cx, cy - 4 - t * 8, 7 + t * 9, fade, 77 + i)
         if i <= 1:
-            for k in range(-7, 8):
-                f.put(cx + k * 2, cy, GLOW[5 - i])
+            for k in range(-14, 15):
+                f.put(cx + k, cy, GLOW[5 - i])
             for k in range(-10, 3):
                 f.put(cx, cy + k, GLOW[5 - i] if abs(k) < 5 else GLOW[3])
         for (ang, dist, hmax, sz) in boulders:
@@ -266,8 +276,9 @@ def land():
         if pull < 1.0:
             for (ang, rr) in streaks:
                 head = R * rr * (1 - pull) + 12
-                for k in range(12):
-                    d = head + k * 2.0
+                for k2 in range(24):
+                    k = k2 // 2
+                    d = head + k2
                     aa = ang + (d / R) * 0.4
                     if d > R * rr + 6:
                         break
@@ -288,8 +299,8 @@ def land():
                       fade, k * 17 + i)
         dust_puff(f, cx, cy - 3 - t * 6, 6 + t * 8, fade, 33 + i)
         if i == 0:
-            for k in range(-6, 7):
-                f.put(cx + k * 2, cy, GLOW[5])
+            for k in range(-12, 13):
+                f.put(cx + k, cy, GLOW[5])
             spark(f, cx, cy - 7, 4)
         for (ang, dist, hmax, sz) in chips:
             x = cx + math.cos(ang) * dist * t * 1.3
@@ -332,7 +343,7 @@ def transform():
             x = cx + math.cos(a) * dist * (1 - e)
             y = gy + math.sin(a) * dist * SQUASH * (1 - e) - (gy - body_y) * e - 8 * math.sin(tt * math.pi)
             rock(f, x, y, s, shade=2)
-        # govdede amber parlama (dikey elips, dither)
+        # govdede amber parlama (dikey elips)
         g = max(0.0, 1.0 - abs(t - 0.5) / 0.3)
         if g > 0:
             for yy in range(-26, 27):

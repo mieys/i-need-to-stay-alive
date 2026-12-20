@@ -52,7 +52,7 @@ func test_button_hover_and_press_restore() -> void:
 	await _wait(0.5)
 	assert(b.scale.is_equal_approx(Vector2.ONE), "nefes bitince ölçek tam 1 olmalı: %s" % b.scale)
 	assert(b.pivot_offset.is_equal_approx(Vector2(3, 4)), "eski pivot geri konmalı: %s" % b.pivot_offset)
-	assert(not b.has_meta(UiAnim.META_TW) and not b.has_meta(UiAnim.META_SHINE), "iz bırakmamalı")
+	assert(not b.has_meta(UiAnim.META_TW), "iz bırakmamalı")
 	b.button_down.emit()
 	await _wait(0.03)
 	assert(b.scale.x < 1.0, "basınca düğme çökmeli: %s" % b.scale)

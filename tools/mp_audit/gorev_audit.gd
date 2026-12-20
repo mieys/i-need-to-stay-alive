@@ -201,14 +201,14 @@ func _host(main: Node, wem: Node, player: Node2D) -> void:
 	while Time.get_ticks_msec() - t0 < 3000:
 		var s: Dictionary = _slot_of(wem, "wandering_light")
 		if not s.is_empty():
-			player.global_position = load("res://scripts/mission_van.gd").point_on_path(s["route"], float(s["progress"]))
+			player.global_position = load("res://scripts/mission_route.gd").point_on_path(s["route"], float(s["progress"]))
 		paused = false
 		await process_frame
 	var s2: Dictionary = _slot_of(wem, "wandering_light")
 	_check("host.isik_ilerledi", not s2.is_empty() and float(s2["progress"]) > 60.0, str(s2.get("progress", -1)))
 	player.global_position += Vector2(2000, 0)
 	await _wait_forced(1.0)
-	var lp: Vector2 = load("res://scripts/mission_van.gd").point_on_path(s2["route"], float(_slot_of(wem, "wandering_light").get("progress", 0.0)))
+	var lp: Vector2 = load("res://scripts/mission_route.gd").point_on_path(s2["route"], float(_slot_of(wem, "wandering_light").get("progress", 0.0)))
 	_flag("l1", {"x": lp.x, "y": lp.y})
 	await _until_forced(func(): return _has_flag("c_l1"), 30.0)
 	var s3: Dictionary = _slot_of(wem, "wandering_light")

@@ -6,6 +6,9 @@ const EnemyWorldBridgeScript := preload("res://scripts/enemy_world/enemy_world_b
 const GlowScript := preload("res://scripts/boss_glow.gd")
 const PembeWallScript := preload("res://scripts/pembe_wall.gd")
 const MissionSpotsScript := preload("res://scripts/mission_spots.gd")
+const CastleWavesScript := preload("res://scripts/castle_waves.gd")
+const MapProfilesScript := preload("res://scripts/map_profiles.gd")
+const BossSfxScript := preload("res://scripts/boss_sfx.gd")
 
 enum S { HOVER, FIRE, BEAM, DASH_IN, STRIKE, DASH_OUT, HEAL }
 
@@ -23,8 +26,6 @@ const LAND_PROBE := 72.0
 const LAND_SLACK := 56.0
 const LAND_TURNS: Array[float] = [0.6, -0.6, 1.2, -1.2, 1.8, -1.8, 2.5, -2.5]
 const FIRE_RANGE := 560.0
-const BEAM_HOLD_FROM := 2
-const BEAM_HOLD_TO := 3
 
 const FIRE_CD_MIN := 5.0
 const FIRE_CD_MAX := 7.0
@@ -57,6 +58,18 @@ const HEAL_PER_SEC := 0.01
 const PHASE2_AT := 0.5
 const CD_MULT_P2 := 0.65
 
+const LAIR_WAKE := 230.0
+const LAIR_HIT_WAKE := 700.0
+const LAIR_BOSS_LEASH := 260.0
+const LAIR_TARGET_LEASH := 420.0
+const LAIR_KITE_TIME := 6.0
+const LAIR_KITE_DECAY := 0.5
+const LAIR_GONE_TIME := 1.0
+const LAIR_RETURN_SPEED := 280.0
+const LAIR_HOME_SLACK := 40.0
+const LAIR_SYNC := 3.0
+const LAIR_BEAM_LENGTH := 420.0
+
 const VOICE_STREAMS: Array[AudioStream] = [preload("res://assets/audio/boss/seytan_ses.wav"), preload("res://assets/audio/boss/seytan_yetenek.wav")]
 const VOICE_DB: Array[float] = [-6.2, -3.8]
 const VOICE_MAX_DISTANCE := 2200.0
@@ -82,8 +95,15 @@ var _hover_sign: float = 1.0
 var _glow: Node2D = null
 var _voice_since: float = 999.0
 var _voice_idle_cd: float = 0.0
+var _wing_cd: float = 8.0
 var _target: Node2D = null
 var _land: Vector2 = Vector2.INF
+var _lair: bool = false
+var _home: Vector2 = Vector2.ZERO
+var _engaged: bool = false
+var _kite_t: float = 0.0
+var _gone_t: float = 0.0
+var _lair_sync: float = 0.0
 
 
 func setup(owner_enemy: Node2D) -> void:
@@ -91,6 +111,15 @@ func setup(owner_enemy: Node2D) -> void:
 	e.set("no_body_block", true)
 	_glow = GlowScript.attach(e, GLOW_RADIUS)
 	_hover_sign = 1.0 if randf() < 0.5 else -1.0
+	var spots: Array = MapProfilesScript.current().get("orman_boss_alanlari", []) if MapProfilesScript.castle_mode() else []
+	if not spots.is_empty():
+		_lair = true
+		_home = spots[0]
+		return
+	if e.is_inside_tree():
+		BossSfxScript.play_event(e, "demon_birth")
+	else:
+		e.tree_entered.connect(BossSfxScript.play_event.bind(e, "demon_birth"), CONNECT_ONE_SHOT)
 
 
 func blocks_melee() -> bool:
@@ -101,11 +130,111 @@ func on_boss_event(data: Dictionary) -> void:
 	match str(data.get("k", "")):
 		"phase2":
 			_set_look(true)
+			BossSfxScript.play_event(e, "demon_phase2")
 		"heal":
 			if _glow != null and is_instance_valid(_glow):
 				_glow.call("set_glow_color", Color(0.4, 1.0, 0.5) if bool(data.get("on", true)) else (Color(1.0, 0.3, 0.3) if _phase2 else Color(0.5, 0.4, 1.0)))
+		"lair":
+			_apply_lair_state(bool(data.get("on", false)))
+		"lair_power":
+			_apply_lair_power(data)
 		"voice":
 			_play_voice(clampi(int(data.get("v", 0)), 0, VOICE_STREAMS.size() - 1))
+
+
+func lair_calm() -> bool:
+	return _lair and not _engaged and e.global_position.distance_to(_home) <= LAIR_HOME_SLACK
+
+
+func _apply_lair_state(on: bool) -> void:
+	if on:
+		e.add_to_group("boss")
+	else:
+		e.remove_from_group("boss")
+	if on == _engaged:
+		return
+	_engaged = on
+	_kite_t = 0.0
+	_gone_t = 0.0
+	if on:
+		BossSfxScript.play_event(e, "demon_birth")
+		return
+	_set_look(false)
+	_v = Vector2.ZERO
+	_fire_cd = 2.0
+	_beam_cd = BEAM_FIRST
+	_melee_cd = MELEE_FIRST
+	_heal_cd = 10.0
+	_go(S.HOVER)
+
+
+func _apply_lair_power(data: Dictionary) -> void:
+	e.call("_ew_wake")
+	var wave: int = int(data.get("w", 1))
+	var dm: float = float(data.get("dm", 1.0))
+	var dmg_ratio: float = dm / maxf(_dmg_mult(), 0.001)
+	var reward_ratio: float = (10.0 + 9.0 * float(wave)) / (10.0 + 9.0 * float(maxi(int(e.get("_current_tier")), 1)))
+	e.set("max_health", float(data.get("hp", e.get("max_health"))))
+	e.set("item_shield_max", float(data.get("sh", e.get("item_shield_max"))))
+	e.set("contact_damage", float(e.get("contact_damage")) * dmg_ratio)
+	e.set("ranged_damage", float(e.get("ranged_damage")) * dmg_ratio)
+	e.set_meta("boss_damage_mult", dm)
+	e.set("_current_tier", wave)
+	e.set("xp_value", roundf(float(e.get("xp_value")) * reward_ratio))
+	e.set("gold_min", roundi(float(e.get("gold_min")) * reward_ratio))
+	e.set("gold_max", roundi(float(e.get("gold_max")) * reward_ratio))
+	_refill()
+
+
+func _refill() -> void:
+	e.call("_ew_wake")
+	e.set("health", e.get("max_health"))
+	e.set("item_shield_hp", e.get("item_shield_max"))
+	e.emit_signal("health_changed", e.get("health"), e.get("max_health"))
+	e.emit_signal("item_shield_changed", e.get("item_shield_hp"), e.get("item_shield_max"))
+
+
+func _hurt() -> bool:
+	return float(e.get("health")) < float(e.get("max_health")) - 0.5 or float(e.get("item_shield_hp")) < float(e.get("item_shield_max")) - 0.5
+
+
+func _send_lair(on: bool) -> void:
+	_lair_sync = LAIR_SYNC
+	e.call("emit_ability_vfx", "boss_event", {"k": "lair", "on": on})
+
+
+func _lair_tick(delta: float) -> bool:
+	_lair_sync -= delta
+	if _lair_sync <= 0.0:
+		_send_lair(_engaged)
+	var target: Node2D = _nearest_target()
+	if not _engaged:
+		_lair_rest(delta, target)
+		return false
+	_gone_t = _gone_t + delta if target == null else 0.0
+	var dragged: bool = e.global_position.distance_to(_home) > LAIR_BOSS_LEASH \
+			or (target != null and target.global_position.distance_to(_home) > LAIR_TARGET_LEASH)
+	_kite_t = _kite_t + delta if dragged else maxf(0.0, _kite_t - delta * LAIR_KITE_DECAY)
+	if _gone_t < LAIR_GONE_TIME and _kite_t < LAIR_KITE_TIME and CastleWavesScript.on_forest_island(e.global_position):
+		return true
+	_send_lair(false)
+	_refill()
+	return false
+
+
+func _lair_rest(delta: float, target: Node2D) -> void:
+	var off: Vector2 = _home - e.global_position
+	if off.length() > 1.0:
+		e.global_position = e.global_position.move_toward(_home, LAIR_RETURN_SPEED * delta)
+		_face(off)
+	var home_now: bool = off.length() <= LAIR_HOME_SLACK
+	if home_now and target != null:
+		var d: float = target.global_position.distance_to(_home)
+		if d <= LAIR_WAKE or (d <= LAIR_HIT_WAKE and _hurt()):
+			_send_lair(true)
+			return
+	if _hurt():
+		_refill()
 
 
 func _play_voice(kind: int) -> void:
@@ -121,6 +250,10 @@ func _play_voice(kind: int) -> void:
 	p.play()
 
 
+func _sfx(event: String) -> void:
+	e.call("emit_ability_vfx", "boss_event", {"k": "sfx", "s": event})
+
+
 func _voice(ability: bool) -> void:
 	if _voice_since < VOICE_MIN_GAP:
 		return
@@ -131,21 +264,26 @@ func _voice(ability: bool) -> void:
 
 func _set_look(p2: bool) -> void:
 	_phase2 = p2
-	if p2:
-		for spr: CanvasItem in [e.get("frame_sprite"), e.get("anim_sprite")]:
-			if spr != null:
-				spr.self_modulate = Color(1.0, 0.82, 0.82)
-		if _glow != null and is_instance_valid(_glow):
-			_glow.call("set_glow_color", Color(1.0, 0.3, 0.3))
+	for spr: CanvasItem in [e.get("frame_sprite"), e.get("anim_sprite")]:
+		if spr != null:
+			spr.self_modulate = Color(1.0, 0.82, 0.82) if p2 else Color.WHITE
+	if _glow != null and is_instance_valid(_glow):
+		_glow.call("set_glow_color", Color(1.0, 0.3, 0.3) if p2 else Color(0.5, 0.4, 1.0))
 
 
 func process(delta: float, _player: Node2D, _dist: float) -> void:
 	if not _prepare():
 		return
+	if _lair and not _lair_tick(delta):
+		return
 	_t += delta
 	_check_phase()
 	_voice_since += delta
 	_voice_idle_cd -= delta
+	_wing_cd -= delta
+	if _wing_cd <= 0.0:
+		_wing_cd = BossSfxScript.DEMON_WING_EVERY
+		_sfx("demon_wing")
 	if _voice_idle_cd <= 0.0 and _state == S.HOVER:
 		_voice(false)
 	var target: Node2D = _nearest_target()
@@ -208,12 +346,8 @@ func _cd_mult() -> float:
 	return CD_MULT_P2 if _phase2 else 1.0
 
 
-func _anim(anim_name: String, duration: float, hold_from: int = -1, hold_to: int = -1) -> void:
-	var d: Dictionary = {"k": "anim", "n": anim_name, "d": duration}
-	if hold_from >= 0:
-		d["h0"] = hold_from
-		d["h1"] = hold_to
-	e.call("emit_ability_vfx", "boss_event", d)
+func _anim(anim_name: String, duration: float) -> void:
+	e.call("emit_ability_vfx", "boss_event", {"k": "anim", "n": anim_name, "d": duration})
 
 
 func _nearest_target() -> Node2D:
@@ -222,6 +356,8 @@ func _nearest_target() -> Node2D:
 	for p in AbilitiesScript.damageable_players(e.get_tree()):
 		var pn := p as Node2D
 		if pn.get("is_indoors") == true or pn.get("is_downed") == true:
+			continue
+		if _lair and not CastleWavesScript.on_forest_island(pn.global_position):
 			continue
 		var d: float = pn.global_position.distance_to(e.global_position)
 		if d < best_d:
@@ -250,7 +386,7 @@ static func hover_metric(off: Vector2) -> float:
 
 
 func _toward_target(from: Vector2, to: Vector2) -> bool:
-	if _target == null or not is_instance_valid(_target):
+	if _lair or _target == null or not is_instance_valid(_target):
 		return false
 	return to.distance_to(_target.global_position) < from.distance_to(_target.global_position) - 0.01
 
@@ -266,6 +402,8 @@ func _steer(want: Vector2) -> Vector2:
 		var d2: Vector2 = dir.rotated(turn)
 		if reachable(pos + d2 * LAND_PROBE):
 			return d2 * want.length()
+	if _lair:
+		return (_home - pos).normalized() * want.length()
 	if _target != null and is_instance_valid(_target):
 		return (_target.global_position - pos).normalized() * want.length()
 	if _land != Vector2.INF:
@@ -281,6 +419,9 @@ func _apply_motion(delta: float, face: bool = true) -> void:
 	var rect: Rect2 = GameManager.get_map_world_rect()
 	if rect.size != Vector2.ZERO:
 		next = Vector2(clampf(next.x, rect.position.x + 30.0, rect.end.x - 30.0), clampf(next.y, rect.position.y + 30.0, rect.end.y - 30.0))
+	if _lair and not CastleWavesScript.on_forest_island(next):
+		_v = Vector2.ZERO
+		return
 	if reachable(next):
 		_land = next
 	elif _land != Vector2.INF and next.distance_to(_land) > LAND_SLACK and next.distance_to(_land) > cur.distance_to(_land) and not _toward_target(cur, next):
@@ -318,6 +459,7 @@ func _process_hover(delta: float, target: Node2D) -> void:
 		_begin_beam(target)
 	elif _melee_cd <= 0.0:
 		_voice(true)
+		_sfx("demon_rush")
 		_go(S.DASH_IN)
 	elif _fire_cd <= 0.0:
 		_begin_fire()
@@ -330,6 +472,7 @@ func _begin_fire() -> void:
 	_fire_clock = 0.0
 	_anim("cast", 0.75)
 	_voice(true)
+	_sfx("demon_fire")
 	_go(S.FIRE)
 
 
@@ -363,12 +506,14 @@ func _begin_beam(target: Node2D) -> void:
 	_beam_cd = randf_range(BEAM_CD_MIN, BEAM_CD_MAX) * _cd_mult()
 	var origin: Vector2 = e.global_position + MUZZLE
 	var angle: float = (target.global_position - e.global_position).angle() if target != null else randf() * TAU
-	var data: Dictionary = {"angle": angle, "sign": 1.0 if randf() < 0.5 else -1.0, "half_angle": BEAM_HALF_ANGLE, "length": BEAM_LENGTH,
+	_face(Vector2.from_angle(angle))
+	var data: Dictionary = {"angle": angle, "sign": 1.0 if randf() < 0.5 else -1.0, "half_angle": BEAM_HALF_ANGLE, "length": LAIR_BEAM_LENGTH if _lair else BEAM_LENGTH,
 			"warn": BEAM_WARN, "spin_time": BEAM_SPIN, "tick": BEAM_TICK, "boss": int(e.get_meta("network_enemy_id", 0)), "oy": MUZZLE.y}
 	AbilitiesScript.spawn_world_fx(e.get_tree(), "cosmic_beam", origin, data, true, e, BEAM_DAMAGE * _dmg_mult())
 	AbilitiesScript._broadcast_world_fx("cosmic_beam", origin, data)
-	_anim("cast", BEAM_WARN + BEAM_SPIN + 0.1, BEAM_HOLD_FROM, BEAM_HOLD_TO)
+	_anim("cast", 0.75)
 	_voice(true)
+	_sfx("demon_beam")
 	_go(S.BEAM)
 
 
@@ -433,7 +578,11 @@ func _process_heal(delta: float) -> void:
 
 
 func on_owner_died() -> void:
-	pass
+	if not _lair or (NetworkManager.net_active(e) and not NetworkManager.is_host):
+		return
+	var spawner: Node = e.get_tree().get_first_node_in_group("enemy_spawner") if e.is_inside_tree() else null
+	if spawner != null and spawner.has_method("forest_boss_killed"):
+		spawner.call("forest_boss_killed")
 
 
 func _dmg_mult() -> float:

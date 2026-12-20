@@ -1,7 +1,7 @@
 extends Node
 
 ## Kullanıcı isteği: "Tüftüfün zehri 100 defaya kadar stacklenebilsin ve zehir 20 saniye boyunca her
-## saniye saldırı gücünün %5'i kadar hasar versin, ayrıca tüftüf canı yüksek olan yaratıklara veya hiç
+## saniye gücünün %5'i kadar hasar versin, ayrıca tüftüf canı yüksek olan yaratıklara veya hiç
 ## zehirlenmemiş yaratıklara öncelik versin, öncelik sırası: (canı yüksek > hiç zehirlenmemiş > tüm yaratıklar)"
 
 const EnemyScene: PackedScene = preload("res://scenes/creatures/enemy_agac1.tscn")
@@ -56,7 +56,7 @@ func test_one_stack_deals_five_percent_attack_power_per_second_for_twenty_second
 	var e: Node2D = _make_enemy()
 	var attack_power: float = 40.0
 	var per_second: float = attack_power * 0.05 ## %5 = 2.0 (eski Tüftüf oranı; zehir artık silahta değil, enemy.gd altyapısı test ediliyor)
-	assert(is_equal_approx(per_second, 2.0), "40 saldırı gücünün %%5'i 2 olmalı")
+	assert(is_equal_approx(per_second, 2.0), "40 gücünün %%5'i 2 olmalı")
 	e.apply_poison(per_second, 100.0, 20.0)
 	var before: float = e.health
 	_run_poison(e, 20.5)
@@ -80,7 +80,7 @@ func test_damage_scales_with_the_number_of_stacks() -> void:
 	_cleanup()
 
 
-## _apply_damage her vuruşa en az 1 hasar uyguluyor; küçük zehir tikleri 1'e şişmemeli (tek yük x 5 saldırı gücü = 0.25/sn).
+## _apply_damage her vuruşa en az 1 hasar uyguluyor; küçük zehir tikleri 1'e şişmemeli (tek yük x 5 güç = 0.25/sn).
 func test_tiny_poison_ticks_are_not_inflated_by_the_minimum_damage_rule() -> void:
 	var e: Node2D = _make_enemy()
 	e.apply_poison(0.25, 100.0, 20.0)

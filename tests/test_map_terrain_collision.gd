@@ -31,6 +31,12 @@ const WATER_POINT := Vector2(8.0, 8.0)
 const HOUSE_POINT := Vector2(3024.0, 1904.0)
 
 
+
+## Zemin eski ana harita (harita_baked.tscn): oyunda yok ama genel çarpışma / yol kuralları onun üstünde sınanıyor.
+func _ready() -> void:
+	GameManager.selected_map = "ana"
+
+
 func _inject_map_into_game_manager() -> Node:
 	var harita: Node = HaritaScene.instantiate()
 	add_child(harita)

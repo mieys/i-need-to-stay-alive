@@ -31,6 +31,7 @@ var _radius: float = 40.0
 var _t: float = 0.0
 var _hit: bool = false
 var _sheet_started: bool = false
+var _row_cache: Dictionary = {}
 
 
 func _ready() -> void:
@@ -119,16 +120,66 @@ func _play_sheet() -> void:
 			DustScript.burst(get_tree(), pos, Vector2.UP, 0.35)
 
 
+func _rows(r: float) -> PackedInt32Array:
+	if _row_cache.has(r):
+		return _row_cache[r]
+	var g: float = SheetFx.ART
+	var n: int = int(ceilf(r / g))
+	var out := PackedInt32Array()
+	out.resize(n * 2 + 1)
+	for yy in range(-n, n + 1):
+		var y: float = absf(float(yy)) * g
+		out[yy + n] = int(roundf(sqrt(maxf(0.0, r * r - y * y)) / g)) if y <= r else -1
+	_row_cache[r] = out
+	return out
+
+
+func _disk(rows: PackedInt32Array, col: Color) -> void:
+	var g: float = SheetFx.ART
+	var n: int = rows.size() >> 1
+	for i in range(rows.size()):
+		var h: int = rows[i]
+		if h < 0:
+			continue
+		draw_rect(Rect2(-float(h) * g - g * 0.5, float(i - n) * g - g * 0.5, float(h * 2 + 1) * g, g), col)
+
+
+func _ring(r: float, col: Color) -> void:
+	var g: float = SheetFx.ART
+	var outer: PackedInt32Array = _rows(r)
+	var inner: PackedInt32Array = _rows(r - g)
+	var n: int = outer.size() >> 1
+	var m: int = inner.size() >> 1
+	for i in range(outer.size()):
+		var ho: int = outer[i]
+		if ho < 0:
+			continue
+		var j: int = i - n + m
+		var hi: int = inner[j] if j >= 0 and j < inner.size() else -1
+		var y: float = float(i - n) * g - g * 0.5
+		if hi < 0:
+			draw_rect(Rect2(-float(ho) * g - g * 0.5, y, float(ho * 2 + 1) * g, g), col)
+			continue
+		var w: int = maxi(ho - hi, 1)
+		draw_rect(Rect2(-float(ho) * g - g * 0.5, y, float(w) * g, g), col)
+		draw_rect(Rect2(float(ho - w + 1) * g - g * 0.5, y, float(w) * g, g), col)
+
+
 func _draw() -> void:
 	if _warn <= 0.0 or _radius <= 0.0:
 		return
 	var col: Color = COLORS.get(_style, Color(1.0, 0.3, 0.2))
+	var dark: Color = col.darkened(0.55)
 	if _t < _warn:
 		var k: float = clampf(_t / _warn, 0.0, 1.0)
-		var pulse: float = 0.5 + 0.5 * sin(_t * 16.0)
-		draw_circle(Vector2.ZERO, _radius * k, Color(col, 0.16 + 0.12 * pulse))
-		draw_arc(Vector2.ZERO, _radius, 0.0, TAU, 40, Color(col, 0.9), 3.0)
-		draw_arc(Vector2.ZERO, _radius * k, 0.0, TAU, 40, Color(col.lightened(0.4), 0.7), 1.5)
+		_disk(_rows(_radius), Color(dark, 0.22))
+		var steps: float = 6.0
+		var gr: float = _radius * ceilf(k * steps) / steps
+		if gr > SheetFx.ART:
+			_disk(_rows(gr - SheetFx.ART), Color(col, 0.2))
+		var flash: bool = _warn - _t < 0.24 and int(_t / 0.08) % 2 == 0
+		_ring(_radius + SheetFx.ART, Color(dark, 0.85))
+		_ring(_radius, Color(col.lightened(0.55), 1.0) if flash else Color(col, 0.95))
 		if _style == "arrows" and _t >= _warn - FALL_TIME:
 			var f: float = clampf((_t - (_warn - FALL_TIME)) / FALL_TIME, 0.0, 1.0)
 			var s: Vector2 = Vector2.ONE * SheetFx.ART
@@ -139,4 +190,5 @@ func _draw() -> void:
 			draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 		return
 	var a: float = 1.0 - clampf((_t - _warn) / LINGER, 0.0, 1.0)
-	draw_arc(Vector2.ZERO, _radius, 0.0, TAU, 40, Color(col, 0.6 * a), 2.0)
+	a = ceilf(a * 3.0) / 3.0
+	_ring(_radius, Color(col, 0.6 * a))

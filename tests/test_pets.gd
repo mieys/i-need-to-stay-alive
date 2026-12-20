@@ -1,13 +1,13 @@
 extends Node
 
-## Evcil hayvanlar (kullanıcı isteği 2026-10-12): katalog, menü seçici, oyuncuya kurulum (köpek / papağan + 10 şans), uzak kukla papağan.
-## Kelebek Ruhu: +%10 saldırı hızı, İLK silah isabetine lazer atışı (saldırı gücünün %20'si), 4 yön, uzak kukla.
-## Peri: can eksikken 6 sn'de bir saldırı gücünün %10'u kadar can, 4 yön + büyü kareleri, uzak kukla.
-## Kirpi: saldırgana azami kalkanın %5'i hasar, kalkan varken %5 az hasar, dikenler görüşte yaratık varsa açık, 4 yön x açık/kapalı, uzak kukla.
+## Evcil hayvanlar (kullanıcı isteği 2026-10-12): katalog, menü seçici, oyuncuya kurulum (köpek).
+## Kelebek Ruhu: +%10 saldırı hızı, İLK silah isabetine lazer atışı (gücünün %20'si), 4 yön, uzak kukla.
+## Peri: can eksikken 6 sn'de bir gücünün %10'u kadar can, 4 yön + büyü kareleri, uzak kukla.
 
 const PlayerScene: PackedScene = preload("res://scenes/player.tscn")
 const PickerScript: GDScript = preload("res://scripts/menu_pet_picker.gd")
 const PetCatalog := preload("res://scripts/pet_catalog.gd")
+const PetBadge := preload("res://scripts/pet_badge.gd")
 const MetaProgressScript: GDScript = preload("res://scripts/meta_progress.gd")
 
 var _nodes: Array = []
@@ -53,13 +53,14 @@ func _player(pet: String) -> Node:
 
 func test_catalog() -> void:
 	_begin()
-	assert(PetCatalog.KEYS.slice(0, 7) == ["kopek", "papagan", "kelebek", "peri", "kirpi", "slime", "hayalet"] and PetCatalog.DEFAULT_KEY == "kopek", "yedi özel hayvan (madde 509: Minik Cadı + Hayalet), varsayılan köpek")
-	assert(PetCatalog.KEYS.slice(7) == PetCatalog.SIMPLE_KEYS + ["ayi"], "ardından basit evciller + Ayı")
-	assert(PetCatalog.LUCK_BONUS == 10.0, "papağan 10 şans")
+	assert(PetCatalog.KEYS.slice(0, 5) == ["kopek", "kelebek", "peri", "slime", "hayalet"] and PetCatalog.DEFAULT_KEY == "kopek", "beş özel hayvan (madde 509: Minik Cadı + Hayalet), varsayılan köpek")
+	assert(PetCatalog.KEYS.slice(5) == PetCatalog.SIMPLE_KEYS + ["ayi", "dovuscu"], "ardından basit evciller + Ayı + Dövüşçü Kedi")
 	GameManager.selected_pet = "bozuk"
 	assert(PetCatalog.selected() == "kopek", "geçersiz seçim varsayılana düşmeli")
+	GameManager.selected_pet = "slime"
+	assert(PetCatalog.selected() == "slime")
 	GameManager.selected_pet = "papagan"
-	assert(PetCatalog.selected() == "papagan")
+	assert(PetCatalog.selected() == "kopek", "kaldırılan evcilin eski kaydı varsayılana düşer")
 	for k in PetCatalog.KEYS:
 		var ic: Texture2D = PetCatalog.icon(k)
 		assert(ic != null, "%s ikonu yüklenmeli" % k)
@@ -79,31 +80,18 @@ func test_picker_writes_selection_and_emits() -> void:
 	assert(GameManager.selected_pet == "kopek", "açılınca varsayılan köpek yazılmalı")
 	var got: Array = []
 	picker.picked.connect(func(k: String) -> void: got.append(k))
-	picker.select("papagan")
-	assert(GameManager.selected_pet == "papagan" and got == ["papagan"], "seçim yazılmalı + sinyal")
+	picker.select("slime")
+	assert(GameManager.selected_pet == "slime" and got == ["slime"], "seçim yazılmalı + sinyal")
 	picker.select("yok_boyle")
 	assert(GameManager.selected_pet == "kopek", "geçersiz anahtar varsayılan olur")
 	MetaProgressScript.set_unlock_all(false)
 	_end()
 
 
-func test_parrot_pet_gives_ten_luck_and_attaches() -> void:
-	_begin()
-	var base: Node = _player("")
-	var base_luck: float = base.luck
-	assert(not base.has_node("KorsanParrot") and base._pet_kind == "", "menüden geçilmediyse hayvan yok")
-	var p: Node = _player("papagan")
-	assert(is_equal_approx(p.luck, base_luck + 10.0), "papağan +10 şans: %f / %f" % [p.luck, base_luck])
-	assert(p.has_node("KorsanParrot"), "papağan düğümü kurulmalı")
-	p._setup_pet()
-	assert(is_equal_approx(p.luck, base_luck + 10.0), "ikinci çağrı şansı tekrar eklememeli")
-	_end()
-
-
 func test_dog_pet_spawns_with_owner_stats() -> void:
 	_begin()
 	var p: Node = _player("kopek")
-	assert(p._pet_kind == "kopek" and not p.has_node("KorsanParrot"), "köpek seçili: papağan yok")
+	assert(p._pet_kind == "kopek", "köpek seçili")
 	var base: Node = _player("")
 	assert(is_equal_approx(p.luck, base.luck), "köpek şans vermez")
 	p._process_pet(0.016)
@@ -112,17 +100,6 @@ func test_dog_pet_spawns_with_owner_stats() -> void:
 	assert(p._matthew_pet.is_in_group("player_ally"))
 	if is_instance_valid(p._matthew_pet):
 		p._matthew_pet.queue_free()
-	_end()
-
-
-func test_remote_parrot_puppet_is_created_on_first_event() -> void:
-	_begin()
-	var rp: Node = (load("res://scenes/remote_player.tscn") as PackedScene).instantiate()
-	add_child(rp)
-	_nodes.append(rp)
-	assert(not rp.has_node("KorsanParrot"), "başlangıçta kukla papağan yok")
-	rp.korsan_parrot_event(0, Vector2.ZERO, 0, 200.0)
-	assert(rp.has_node("KorsanParrot"), "ilk olayda kukla papağan kurulmalı")
 	_end()
 
 
@@ -154,7 +131,7 @@ func test_kelebek_gives_attack_speed_and_attaches() -> void:
 	assert(PetCatalog.KELEBEK_SHOT_INTERVAL == 0.2 and PetCatalog.KELEBEK_BOSS_SHOT_INTERVAL == 1.0, "aynı hedefe 0,2 sn (boss/elit 1 sn)")
 	var base: Node = _player("")
 	var p: Node = _player("kelebek")
-	assert(p._pet_kind == "kelebek" and p.has_node("KelebekRuhu") and not p.has_node("KorsanParrot"), "kelebek düğümü kurulmalı")
+	assert(p._pet_kind == "kelebek" and p.has_node("KelebekRuhu"), "kelebek düğümü kurulmalı")
 	assert(is_equal_approx(p.pet_attack_speed, 0.10) and is_equal_approx(base.pet_attack_speed, 0.0))
 	assert(is_equal_approx(p._attack_interval_mult_uncapped(), base._attack_interval_mult_uncapped() / 1.1), "atış aralığı /1,1 (+%10 hız; eşyadaki +%10 ile aynı havuz)")
 	assert(p.get_attack_speed_bonus_percent() > base.get_attack_speed_bonus_percent(), "stat ekranındaki saldırı hızı artmalı")
@@ -190,13 +167,13 @@ func test_kelebek_shoots_for_every_weapon_hit() -> void:
 	_end()
 
 
-## 2026-11-15 kullanıcı: saldırı gücünün %20'si yerine hedefin MEVCUT canının yüzdesi (2026-11-30: %8; boss/elit %0,6).
+## 2026-11-15 kullanıcı: gücünün %20'si yerine hedefin MEVCUT canının yüzdesi (2026-11-30: %8; boss/elit %0,6).
 func test_kelebek_bolt_deals_current_hp_percent_on_arrival() -> void:
 	_begin()
 	var p: Node = _player("kelebek")
 	var k: Node = p.get_node("KelebekRuhu")
 	var ws: Array = _fake_weapons(p)
-	p.damage_bonus = 999.0 ## saldırı gücü hasarı DEĞİŞTİRMEZ
+	p.damage_bonus = 999.0 ## güç hasarı DEĞİŞTİRMEZ
 	var e: FakeEnemy = _enemy(k.global_position + Vector2(80, 0))
 	e.health = 300.0
 	p.evo_weapon_hit(ws[0], e, 5.0, Vector2.RIGHT)
@@ -257,6 +234,16 @@ func test_kelebek_has_four_directions() -> void:
 	assert(k._sprite.animation == &"fly_side" and k._sprite.flip_h, "sol = yanın aynası")
 	k._face("down")
 	assert(k._sprite.animation == &"fly_down" and not k._sprite.flip_h)
+	assert(PetCatalog.NAMES["kelebek"] == "Savaş Kuşu" and PetCatalog.is_playable("kelebek"), "Kelebek Ruhu artık Savaş Kuşu ve seçilebilir")
+	var sc: float = absf(k.global_scale.y)
+	var body: Vector2 = k.to_global(k._sprite.position)
+	assert(is_equal_approx(k._sprite.scale.x, PetCatalog.visual_scale("kelebek")) and PetCatalog.visual_scale("kelebek") < 1.0, "kuş karaktere göre küçültülür")
+	assert(k.muzzle().y < body.y - 7.0 * sc, "lazer kuşun kafasının üstünden çıkar")
+	k._face("right")
+	var r: Vector2 = k.muzzle() - k.to_global(k._sprite.position)
+	k._face("left")
+	var l: Vector2 = k.muzzle() - k.to_global(k._sprite.position)
+	assert(r.x > 2.0 * sc and is_equal_approx(l.x, -r.x) and r.y < 0.0, "yanda kafa ileride, sola dönünce aynalanır")
 	_end()
 
 
@@ -283,7 +270,7 @@ func test_peri_heals_ten_percent_attack_power_every_six_seconds_when_hurt() -> v
 	assert(PetCatalog.PERI_HEAL_INTERVAL == 6.0 and PetCatalog.PERI_HEAL_RATIO == 0.10 and PetCatalog.PERI_HEAL_MAX_HP_RATIO == 0.015, "kullanıcı değerleri: 6 sn, %10 / azami canın %1,5'i (2026-11-14)")
 	var p: Node = _player("peri")
 	var k: Node = p.get_node_or_null("Peri")
-	assert(p._pet_kind == "peri" and k != null and not p.has_node("KelebekRuhu") and not p.has_node("KorsanParrot"), "peri düğümü kurulmalı")
+	assert(p._pet_kind == "peri" and k != null and not p.has_node("KelebekRuhu"), "peri düğümü kurulmalı")
 	p.damage_bonus = 50.0
 	var want: float = 5.0 * p.heal_power_mult()
 	p.health = p.max_health
@@ -292,8 +279,8 @@ func test_peri_heals_ten_percent_attack_power_every_six_seconds_when_hurt() -> v
 	k.process_heal(30.0)
 	p.health = p.max_health - 30.0
 	k.process_heal(0.016)
-	assert(is_equal_approx(p.health, p.max_health - 30.0 + want), "can eksilir eksilmez: saldırı gücü 50 -> 5 can (%f / %f)" % [p.health, p.max_health])
-	assert(k._casting and k._sprite.animation == &"cast_down", "büyü karesi oynamalı")
+	assert(is_equal_approx(p.health, p.max_health - 30.0 + want), "can eksilir eksilmez: güç 50 -> 5 can (%f / %f)" % [p.health, p.max_health])
+	assert(k._casting and k._glow_t == 0.0 and k._sprite.animation == &"fly_down", "can basınca kuş parlamaya başlar")
 	k.process_heal(5.9)
 	assert(is_equal_approx(p.health, p.max_health - 30.0 + want), "6 sn dolmadan ikinci büyü yok")
 	k.process_heal(0.2)
@@ -305,39 +292,39 @@ func test_peri_heals_ten_percent_attack_power_every_six_seconds_when_hurt() -> v
 	p.health = p.max_health - 1.0
 	k.process_heal(0.016)
 	assert(is_equal_approx(p.health, p.max_health), "can üst sınırı aşmaz")
-	## 2026-11-14 denge turu: düşük saldırı gücü + yüksek azami can -> can = azami canın %1,5'i (saldırı gücü x %10 daha küçükse)
+	## 2026-11-14 denge turu: düşük güç + yüksek azami can -> can = azami canın %1,5'i (güç x %10 daha küçükse)
 	k.process_heal(30.0)
 	p.damage_bonus = 2.0
 	p.max_health = 1000.0
 	p.health = 500.0
 	k.process_heal(0.016)
-	assert(is_equal_approx(p.health, 500.0 + 15.0 * p.heal_power_mult()), "düşük saldırı gücü, azami can 1000 -> 15 can (%f)" % p.health)
+	assert(is_equal_approx(p.health, 500.0 + 15.0 * p.heal_power_mult()), "düşük güç, azami can 1000 -> 15 can (%f)" % p.health)
 	_end()
 
 
-func test_peri_has_four_directions_and_cast_frames() -> void:
+func test_peri_has_four_directions_and_body_glow() -> void:
 	_begin()
 	var p: Node = _player("peri")
 	var k: Node = p.get_node("Peri")
+	assert(PetCatalog.NAMES["peri"] == "Metanet Kuşu" and PetCatalog.is_playable("peri"), "Peri artık Metanet Kuşu ve seçilebilir")
 	for d in ["down", "up", "side"]:
 		assert(k.FRAMES.has_animation("fly_" + d) and k.FRAMES.get_frame_count("fly_" + d) == 4 and k.FRAMES.get_animation_loop("fly_" + d), "fly_%s: 4 karelik döngü" % d)
-		assert(k.FRAMES.has_animation("cast_" + d) and k.FRAMES.get_frame_count("cast_" + d) == 8 and not k.FRAMES.get_animation_loop("cast_" + d), "cast_%s: 8 kare, tek sefer" % d)
 	k._face("up")
 	assert(k._sprite.animation == &"fly_up" and not k._sprite.flip_h)
 	k._face("left")
 	assert(k._sprite.animation == &"fly_side" and k._sprite.flip_h, "sol = yanın aynası")
+	assert(k._glow.get_parent() == k._sprite and k._glow.position == Vector2.ZERO and k._sprite.scale.x < 1.0, "parıltı bedenin çocuğu: aynı yer ve boy")
+	assert(not k._glow.visible and k.glow_amount(0.0) == 0.0 and k.glow_amount(k.GLOW_TIME) == 0.0, "boşta parıltı yok")
 	k._play_cast()
-	k._face("right")
-	assert(k._sprite.animation == &"cast_side" and not k._sprite.flip_h, "büyü sırasında yön değişince büyü karesi korunur")
+	k._process(0.1)
+	assert(k._glow.visible and k._glow.frame == k._sprite.frame and k._glow.animation == k._sprite.animation and k._glow.flip_h == k._sprite.flip_h, "parıltı bedenin karesini birebir izler")
+	assert(k.glow_amount(k.GLOW_RISE) > 0.8, "tüm beden parlar")
 	var fx: Node = p.get_node_or_null("PeriHealFx")
-	assert(fx != null and fx._u > 0.0 and fx._head.y < fx._feet.y, "büyüde sahibin üstünde can efekti kurulur (ayaktan başa)")
-	assert(fx._from.distance_to(p.to_local(k.global_position)) < 30.0, "efekt perinin asasından çıkar")
-	var mid: Vector2 = k.cast_loop_offset(0.5, Vector2(-30, 2))
-	assert(k._loop_t == 0.0 and mid.x < -8.0 and absf(mid.y) < 1.0, "büyüde oval tur: yarı yolda sahibe yaklaşır")
-	assert(k.cast_loop_offset(0.25, Vector2(-30, 0)).y > 3.0 and k.cast_loop_offset(0.75, Vector2(-30, 0)).y < -3.0, "alttan gider, üstten döner")
-	assert(k.cast_loop_offset(0.0, Vector2(-30, 0)) == Vector2.ZERO and k.cast_loop_offset(1.0, Vector2(-30, 0)) == Vector2.ZERO, "tur yerinde biter")
-	k._on_animation_finished()
-	assert(not k._casting and k._sprite.animation == &"fly_side", "büyü bitince uçuşa döner")
+	assert(fx != null and fx._u > 0.0 and fx._head.y < fx._feet.y and fx.source == k, "büyüde sahibin üstünde can efekti kurulur (ayaktan başa)")
+	assert(fx._from.distance_to(p.to_local(k.body_global())) < 1.0, "parçacıklar kuşun bedeninden çıkar")
+	for i in 12:
+		k._process(0.1)
+	assert(not k._casting and not k._glow.visible, "parıltı söner")
 	_end()
 
 
@@ -366,135 +353,6 @@ func _hit(p: Node, amount: float, src: Node2D) -> float:
 	var before: float = p.health
 	p.take_damage(amount, src)
 	return before - p.health
-
-
-func test_kirpi_reflects_five_percent_of_max_shield_and_cuts_damage_five_percent_while_shielded() -> void:
-	_begin()
-	assert(PetCatalog.KIRPI_REFLECT_RATIO == 0.12 and PetCatalog.KIRPI_SHIELD_REDUCTION == 0.08, "2026-11-14 denge turu: %12 / %8")
-	var p: Node = _player("kirpi")
-	var k: Node = p.get_node_or_null("Kirpi")
-	assert(p._pet_kind == "kirpi" and k != null and not p.has_node("Peri") and not p.has_node("KorsanParrot"), "kirpi düğümü kurulmalı")
-	p.damage_taken_mult = 1.0
-	p.shield_protection = 0.0 ## kalkan hasar emmesin: sadece %5 azaltma ölçülsün
-	p.mana_shield_on = true ## madde 842
-	p.item_shield_max = 400.0
-	p.item_shield_hp = 400.0
-	var e: FakeEnemy = _enemy(Vector2(60, 0))
-	var loss: float = _hit(p, 100.0, e)
-	assert(is_equal_approx(loss, 92.0), "kalkan varken hasar %%8 az: 100 -> 92 (%f)" % loss)
-	assert(e.taken.size() == 1 and is_equal_approx(e.taken[0], 48.0), "saldırgan azami kalkanın %%12'si = 48 hasar alır (%s)" % str(e.taken))
-	p.item_shield_hp = 0.0
-	loss = _hit(p, 100.0, e)
-	assert(is_equal_approx(loss, 100.0), "kalkan yokken azalma yok (%f)" % loss)
-	assert(e.taken.size() == 2 and is_equal_approx(e.taken[1], 48.0), "yansıma kalkan boşken de sürer (azami kalkan x %12)")
-	p.item_shield_max = 0.0
-	_hit(p, 50.0, e)
-	assert(e.taken.size() == 2, "kalkan gücü yoksa yansıyacak hasar da yok")
-	p.item_shield_max = 400.0
-	p.item_shield_hp = 400.0
-	var dead_e: FakeEnemy = _enemy(Vector2(70, 0))
-	dead_e.is_dead = true
-	_hit(p, 10.0, dead_e)
-	_hit(p, 10.0, null)
-	assert(dead_e.taken.is_empty(), "ölü yaratığa / kaynaksız hasarda yansıma yok")
-	_end()
-
-
-func test_other_pets_do_not_reflect_or_reduce() -> void:
-	_begin()
-	var p: Node = _player("peri")
-	p.damage_taken_mult = 1.0
-	p.shield_protection = 0.0
-	p.item_shield_max = 400.0
-	p.item_shield_hp = 400.0
-	var e: FakeEnemy = _enemy(Vector2(60, 0))
-	var loss: float = _hit(p, 100.0, e)
-	assert(is_equal_approx(loss, 100.0) and e.taken.is_empty(), "kirpi seçili değilken etki yok")
-	_end()
-
-
-func test_kirpi_spikes_open_when_owner_sees_enemy_and_close_after_delay() -> void:
-	_begin()
-	var p: Node = _player("kirpi")
-	var k: Node = p.get_node("Kirpi")
-	p.global_position = Vector2.ZERO
-	assert(not k.is_open() and k.current_clip() == &"kapali_down", "başlangıç: dikenler kapalı")
-	k.process_spikes(0.3)
-	assert(not k.is_open(), "yaratık yokken kapalı kalır")
-	var e: FakeEnemy = _enemy(Vector2(120, 0))
-	k.process_spikes(0.3)
-	assert(k.is_open(), "sahibin görüşünde yaratık var: hemen açılır")
-	k._update_animation()
-	assert(String(k.current_clip()).begins_with("acik_"), "açık klip: %s" % k.current_clip())
-	e.global_position = Vector2(2000, 0) ## görüş dışı
-	k.process_spikes(0.3)
-	assert(k.is_open(), "yaratık görüşten çıkınca hemen kapanmaz (titreme koruması)")
-	k.process_spikes(0.3)
-	k.process_spikes(0.3)
-	k.process_spikes(0.3)
-	assert(not k.is_open(), "CLOSE_DELAY sonra kapanır")
-	var e2: FakeEnemy = _enemy(Vector2(80, 0))
-	e2.is_dead = true
-	k.process_spikes(0.3)
-	assert(not k.is_open(), "ölü yaratık sayılmaz")
-	_end()
-
-
-func test_kirpi_has_four_directions_open_and_closed_and_keeps_frame() -> void:
-	_begin()
-	var p: Node = _player("kirpi")
-	var k: Node = p.get_node("Kirpi")
-	for pre in ["acik_", "kapali_"]:
-		for d in ["down", "up", "left", "right"]:
-			## Duruş: 15 kare (nefes + göz kırpma + burun çekme, kare süreleriyle 4,5 sn); yürüyüş: 4 kare.
-			assert(k.FRAMES.has_animation(pre + d) and k.FRAMES.get_frame_count(pre + d) == 15 and k.FRAMES.get_animation_loop(pre + d), "%s%s: 15 karelik duruş döngüsü" % [pre, d])
-			var walk: String = pre + "walk_" + d
-			assert(k.FRAMES.has_animation(walk) and k.FRAMES.get_frame_count(walk) == 4 and k.FRAMES.get_animation_loop(walk), "%s: 4 karelik döngü" % walk)
-	k._dir = "up"
-	k._apply_clip()
-	k._sprite.set_frame_and_progress(9, 0.3)
-	k.set_open(true)
-	assert(k._sprite.animation == &"acik_up" and k._sprite.frame == 9, "diken açılırken kare korunur")
-	k._moving = true
-	k._apply_clip()
-	assert(k._sprite.animation == &"acik_walk_up" and k._sprite.frame == 0, "yürürken walk_ klibi baştan başlar (kare sayısı farklı)")
-	k._sprite.set_frame_and_progress(2, 0.3)
-	k.set_open(false)
-	assert(k._sprite.animation == &"kapali_walk_up" and k._sprite.frame == 2, "yürürken diken kapanınca adım korunur")
-	k._moving = false
-	k._apply_clip()
-	assert(k._sprite.animation == &"kapali_up" and k._sprite.frame == 0, "durunca nefes klibine baştan döner")
-	assert(k._dir_of(Vector2(5, -2)) == "right" and k._dir_of(Vector2(-5, 2)) == "left" and k._dir_of(Vector2(1, 9)) == "down" and k._dir_of(Vector2(1, -9)) == "up")
-	_end()
-
-
-func test_kirpi_follows_owner_and_warps_when_far() -> void:
-	_begin()
-	var p: Node = _player("kirpi")
-	var k: Node = p.get_node("Kirpi")
-	p.global_position = Vector2(1000, 1000)
-	k._process_movement(0.016)
-	assert(k.global_position.distance_to(p.global_position) < 80.0, "uzaktaki kirpi sahibin yanına atlar (%s)" % str(k.global_position))
-	_end()
-
-
-func test_remote_kirpi_puppet_is_created_on_first_event_and_applies_state_only() -> void:
-	_begin()
-	var rp: Node = (load("res://scenes/remote_player.tscn") as PackedScene).instantiate()
-	add_child(rp)
-	_nodes.append(rp)
-	assert(not rp.has_node("Kirpi"), "başlangıçta kukla yok")
-	rp.kirpi_event(false)
-	var k: Node = rp.get_node_or_null("Kirpi")
-	assert(k != null and k.is_puppet and not k.is_open(), "\"buradayım\" olayı kuklayı kurar, dikenler kapalı")
-	rp.kirpi_event(true)
-	assert(k.is_open() and rp.get_node("Kirpi") == k, "açık olayı: dikenler açılır, ikinci kukla yok")
-	var e: FakeEnemy = _enemy(Vector2(10, 0))
-	k.process_spikes(1.0)
-	assert(k.is_open() and e.taken.is_empty(), "kukla kendi diken kararı vermez")
-	rp.kirpi_event(false)
-	assert(not k.is_open(), "kapalı olayı")
-	_end()
 
 
 ## Doğal takip (kullanıcı 2026-10-13): hayvan sahibin hızını kopyalamaz; yakınken durur, uzaklaşınca uzaklığa göre koşar, sahip sabit hızla giderken geride kalır.
@@ -547,3 +405,112 @@ func test_pet_follow_air_spring_lags_then_settles() -> void:
 		pos = st2[0]
 		vel = st2[1]
 	assert(pos.distance_to(dest) < 0.5 and vel.length() < 0.5, "sahip durunca hedefe oturur")
+
+
+## 2026-12-12: iki kuş savaş dışındayken arada bir sahibin kafasına tüner (madde 1184).
+func test_birds_perch_on_head_when_calm_and_leave_on_fight() -> void:
+	_begin()
+	var BirdPerch: GDScript = load("res://scripts/bird_perch.gd")
+	for kind: String in ["kelebek", "peri"]:
+		var p: Node = _player(kind)
+		var k: Node = p.get_node("KelebekRuhu" if kind == "kelebek" else "Peri")
+		var bp = k._perch
+		seed(7)
+		var t: float = 0.0
+		while bp.state == BirdPerch.FLY and t < 60.0:
+			bp.tick(p, get_tree(), 0.25)
+			t += 0.25
+		assert(t >= BirdPerch.CALM_NEEDED and bp.state == BirdPerch.GOING, "%s: sakin kalınca arada bir kafaya gider (%.1f sn)" % [kind, t])
+		for i in 120:
+			k._process(0.016)
+			if k.perch_state() == BirdPerch.SAT:
+				break
+		assert(k.perch_state() == BirdPerch.SAT, kind + ": kafaya varınca oturur")
+		var head: Vector2 = BirdPerch.head_global(p, p.get_node("AnimatedSprite2D"))
+		assert(k.global_position.distance_to(head) < 0.01 and String(k._sprite.animation).begins_with("perch_"), kind + ": kafada tünek karesi")
+		assert(k._sprite.position.y < 0.0, kind + ": ayaklar kafanın üstünde (sprite yukarı kaydırılır)")
+		p.global_position += Vector2(40, 0)
+		k._process(0.016)
+		assert(k.global_position.distance_to(BirdPerch.head_global(p, p.get_node("AnimatedSprite2D"))) < 0.01, kind + ": sahip yürürken kafada kalır")
+		p.health -= 5.0
+		k._process(0.016)
+		assert(k.perch_state() == BirdPerch.FLY and String(k._sprite.animation).begins_with("fly_"), kind + ": hasar alınca kalkar")
+		assert(bp.rest > 0.0 and bp.calm == 0.0, kind + ": kalkınca bir süre tünemez")
+		bp.state = BirdPerch.SAT
+		assert(bp.notify_fight() and bp.state == BirdPerch.FLY, kind + ": savaş bildirimi kuşu kaldırır")
+	_end()
+
+
+func test_remote_bird_perch_event_sets_puppet_state() -> void:
+	_begin()
+	var BirdPerch: GDScript = load("res://scripts/bird_perch.gd")
+	var rp: Node = (load("res://scenes/remote_player.tscn") as PackedScene).instantiate()
+	add_child(rp)
+	_nodes.append(rp)
+	rp.pet_perch_event("kelebek", true)
+	var k: Node = rp.get_node_or_null("KelebekRuhu")
+	assert(k != null and k.is_puppet and k.perch_state() == BirdPerch.GOING, "tünek olayı kuklayı kurar ve kafaya yollar")
+	rp.pet_perch_event("kelebek", false)
+	assert(k.perch_state() == BirdPerch.FLY, "kalk olayı")
+	rp.pet_perch_event("peri", true)
+	var m: Node = rp.get_node_or_null("Peri")
+	assert(m != null and m.perch_state() == BirdPerch.GOING, "metanet kuşu kuklası da tüner")
+	_end()
+
+
+func test_war_bird_laser_is_two_pixels_without_glow() -> void:
+	_begin()
+	var p: Node = _player("kelebek")
+	var k: Node = p.get_node("KelebekRuhu")
+	var e: FakeEnemy = _enemy(k.global_position + Vector2(90, 20))
+	k.fire_at(e)
+	var bolt: Node = null
+	for c in k.get_children():
+		if c.has_method("launch"):
+			bolt = c
+	assert(bolt != null)
+	for r: Rect2 in bolt.runs():
+		assert(minf(r.size.x, r.size.y) == 2.0, "lazer 2 sanat pikseli kalın")
+	assert(bolt.get_node_or_null("Halo") == null and bolt.material == null, "gündüz parıltısı yok (kullanıcı: yakışmadı, 2026-12-12)")
+	assert(k._sprite.z_index > bolt.z_index, "ateş ederken kuş ışının üstünde (ışın bedenin arkasından çıkar)")
+	bolt.free()
+	assert(k._sprite.z_index == 0, "ışın bitince kuş normal katmanına döner")
+	_end()
+
+
+class BirdFakeMain extends Node2D:
+	func _creature_foot_y(n: Node2D) -> float:
+		return n.global_position.y
+
+
+## 2026-12-12: kuşlar top_level (tuval kökü) olduğu için derinlik sırasına girmiyordu; görsel Main altındaki vekilde,
+## ayak = kuşun altındaki sanal yer noktası (hedefinden kuzeye kaydıysa sahibin arkası, yanında / kafada ise önü).
+func test_birds_join_depth_order_with_ground_point() -> void:
+	_begin()
+	var BirdPerch: GDScript = load("res://scripts/bird_perch.gd")
+	var Depth: GDScript = load("res://scripts/depth_occluders.gd")
+	for kind: String in ["kelebek", "peri"]:
+		var main := BirdFakeMain.new()
+		add_child(main)
+		_nodes.append(main)
+		GameManager.selected_pet = kind
+		var p: Node2D = PlayerScene.instantiate()
+		main.add_child(p)
+		await get_tree().process_frame
+		await get_tree().process_frame
+		var k: Node2D = p.get_node("KelebekRuhu" if kind == "kelebek" else "Peri")
+		var proxy: Node2D = k._sprite.get_parent()
+		assert(proxy != k and proxy.get_parent() == main and proxy.is_in_group("ysort_pets"), kind + ": görsel Main altındaki derinlik vekilinde")
+		assert(proxy.get_meta("_foot_visual") == k._foot_mark, kind + ": ayak = sanal yer işareti")
+		var feet: float = Depth.feet_of(p).y
+		var dest: Vector2 = k._hover_global()
+		assert(BirdPerch.ground_y(p, dest, dest) > feet, kind + ": yanında uçarken sahibin önünde")
+		assert(BirdPerch.ground_y(p, dest + Vector2(0, -15), dest) < feet, kind + ": geride (kuzeyde) kalınca sahibin arkasında")
+		assert(BirdPerch.ground_y(p, dest + Vector2(0, 15), dest) > feet, kind + ": güneye kayınca önünde")
+		for i in 30:
+			k._process(0.016)
+		await get_tree().process_frame
+		assert(absf(k._foot_mark.global_position.y - BirdPerch.ground_y(p, k.global_position, k._hover_global())) < 1.0, kind + ": vekilin ayağı sanal yer noktasında")
+		var ext: Vector2 = proxy.get_meta("_depth_extent")
+		assert(k._foot_mark.global_position.y - ext.y < k.global_position.y - 4.0, kind + ": derinlik yüksekliği havadaki kuşu da kapsar (yoksa öndeyken öne çıkarılmaz)")
+	_end()

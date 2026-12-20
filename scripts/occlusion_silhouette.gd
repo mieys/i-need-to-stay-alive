@@ -210,7 +210,7 @@ func cover_of(n: Node2D, depths: Array, tree: SceneTree) -> float:
 	for p: Vector2 in points:
 		rect = rect.expand(p)
 	rect = rect.grow(0.5)
-	var feet_y: float = n.global_position.y + DepthScript.FEET_OFFSET
+	var feet_y: float = DepthScript.feet_of(n).y
 	var hit := PackedByteArray()
 	hit.resize(total)
 	for d in depths:

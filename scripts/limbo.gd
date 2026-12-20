@@ -2,6 +2,7 @@ extends RefCounted
 
 const META_PEER := &"limbo_peer"
 const META_PREV := &"limbo_prev_pm"
+const META_ALLY_OWNER := &"ally_owner"
 const PEER_FIELDS: Array[StringName] = [&"owner_peer", &"caster_peer"]
 const OWNER_FIELDS: Array[StringName] = [&"caster", &"owner_player", &"owner_body", &"owner_node", &"summoner", &"_caster"]
 
@@ -9,7 +10,7 @@ static var peers: Dictionary = {}
 
 
 static func local_peer() -> int:
-	if NetworkManager.is_multiplayer_active and NetworkManager.multiplayer.has_multiplayer_peer():
+	if NetworkManager.net_active((Engine.get_main_loop() as SceneTree).current_scene) and NetworkManager.multiplayer.has_multiplayer_peer():
 		return NetworkManager.multiplayer.get_unique_id()
 	return 1
 
@@ -59,6 +60,15 @@ static func own(node: Node, peer_id: int) -> void:
 
 static func is_frozen(node: Object) -> bool:
 	return node != null and is_instance_valid(node) and (node as Node).has_meta(META_PREV)
+
+
+static func ally_sheltered(ally: Node) -> bool:
+	if ally.has_meta(META_PREV):
+		return true
+	var holder: Variant = ally.get_meta(META_ALLY_OWNER) if ally.has_meta(META_ALLY_OWNER) else ally.get("owner_player")
+	if typeof(holder) != TYPE_OBJECT or not is_instance_valid(holder):
+		return false
+	return holder.has_method("is_safe_zone_frozen") and bool(holder.call("is_safe_zone_frozen"))
 
 
 static func freeze(node: Node) -> void:

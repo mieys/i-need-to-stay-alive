@@ -326,3 +326,30 @@ func test_hidden_state_is_cleared_when_the_brush_disappears() -> void:
 	mgr.tick()
 	assert(player.brush_state == HideBrushScript.STATE_NONE, "Katman yoksa durum temizlenmeli")
 	_cleanup()
+
+
+func test_hidden_player_does_not_count_for_house_siege() -> void:
+	var hidden: FakePlayer = _make_player(Vector2.ZERO)
+	hidden.brush_state = HideBrushScript.STATE_HIDDEN
+	var seen: FakePlayer = _make_player(Vector2.ZERO)
+	seen.brush_state = HideBrushScript.STATE_SPOTTED
+	assert(HouseSiege.visible_to_creatures([hidden, seen]) == [seen], "sakli oyuncu akincilari evden cekmez")
+	_cleanup()
+
+
+func test_house_bound_creatures_do_not_search() -> void:
+	_setup_brush()
+	var player: FakePlayer = _make_player(_cc(Vector2i(17, 22)))
+	var raider: Node2D = _make_enemy(player.global_position + Vector2(-150.0, 0.0))
+	var besieger: Node2D = _make_enemy(player.global_position + Vector2(-150.0, 40.0))
+	besieger.add_to_group("besiegers")
+	await get_tree().process_frame
+	var mgr: Node = _make_manager()
+	mgr.tick()
+	_step_world(0.5)
+	raider.set_meta(&"raider", true)
+	player.global_position = _inside_pos()
+	mgr.tick()
+	assert(player.brush_state == HideBrushScript.STATE_HIDDEN)
+	assert(not _searching(raider) and not _searching(besieger), "eve saldiran yaratik aramaya cikmaz")
+	_cleanup()

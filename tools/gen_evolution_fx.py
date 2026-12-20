@@ -603,8 +603,7 @@ def retribution():
             for y in range(int(cy - ch), cy):
                 for x in range(-w, w + 1):
                     col = H_LIGHT if abs(x) < 2 else H_GOLD
-                    if (y + x) % 2 == 0 or abs(x) < 2:
-                        plot(im, cx + x, y, col, 1.0 if i < 4 else 0.6)
+                    plot(im, cx + x, y, col, (1.0 if abs(x) < 2 else 0.55) * (1.0 if i < 4 else 0.6))
             disc(im, cx, cy, 12 - i, H_LIGHT, 1.0, ry=(12 - i) * 0.5)
         rx = 10 + (rmax - 10) * ease_out(t)
         ring(im, cx, cy, rx, rx * 0.5, H_LIGHT, fade)

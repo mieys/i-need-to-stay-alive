@@ -13,6 +13,12 @@ static func in_path_grid(cell: Vector2i) -> bool:
 	return play_cells().grow(PATH_RING_KEEP).has_point(cell)
 
 
+static func play_cells_of(harita: Node) -> Rect2i:
+	if harita != null and harita.has_meta(&"oyun_alani"):
+		return harita.get_meta(&"oyun_alani")
+	return play_cells()
+
+
 static func play_cells() -> Rect2i:
 	var p: Dictionary = MapProfilesScript.current()
 	if p.has("oyun_alani"):

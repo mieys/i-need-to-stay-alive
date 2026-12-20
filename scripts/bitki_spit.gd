@@ -44,6 +44,11 @@ var _owner_ref: Node2D = null
 var _rows: Array = []
 var _row0: int = 0
 var _apex_fx: Vector2 = Vector2.ZERO
+var _kind: String = "bitki_spit"
+var _puff_n: int = PUFFS
+var _puff_k: float = 1.0
+var _hit_t: float = HIT_TIME
+var _glow: bool = true
 
 
 func _ready() -> void:
@@ -53,6 +58,11 @@ func _ready() -> void:
 	_range = float(data.get("range", 96.0))
 	_half = float(data.get("half", deg_to_rad(26.0)))
 	_mouth = Vector2(data.get("mouth", Vector2.ZERO))
+	_kind = str(data.get("kind", "bitki_spit"))
+	_puff_n = maxi(2, int(data.get("puffs", PUFFS)))
+	_puff_k = float(data.get("puff_scale", 1.0))
+	_hit_t = float(data.get("hit_t", HIT_TIME))
+	_glow = bool(data.get("glow", true))
 	_apex = Vector2(0.0, float(data.get("feet", 0.0))) + _dir * APEX_PUSH
 	z_index = 0
 	_air = Node2D.new()
@@ -116,7 +126,7 @@ func _process(delta: float) -> void:
 		_air.queue_redraw()
 		return
 	_burst += delta
-	if authoritative and not _hit_done and _burst >= HIT_TIME:
+	if authoritative and not _hit_done and _burst >= _hit_t:
 		_hit_done = true
 		_apply_hit()
 	_air.queue_redraw()
@@ -125,14 +135,14 @@ func _process(delta: float) -> void:
 func _start_burst() -> void:
 	_burst = 0.0
 	_clear_tint()
-	for i in range(PUFFS):
-		var f: float = float(i) / float(PUFFS - 1)
+	for i in range(_puff_n):
+		var f: float = float(i) / float(_puff_n - 1)
 		var a: float = randf_range(-1.0, 1.0) * _half * 0.78
 		var d: float = 12.0 + f * (_range - 18.0) + randf() * 6.0
 		var end: Vector2 = _apex + _dir.rotated(a) * d + Vector2(0.0, -6.0)
-		_puffs.append([end, 5.0 + f * 7.0 + randf() * 2.0, f * 0.09])
+		_puffs.append([end, (5.0 + f * 7.0 + randf() * 2.0) * _puff_k, f * 0.09])
 	for i in range(DROPS):
-		_drops.append(_dir.rotated(randf_range(-1.0, 1.0) * _half) * randf_range(150.0, 240.0))
+		_drops.append(_dir.rotated(randf_range(-1.0, 1.0) * _half) * randf_range(150.0, 240.0) * _puff_k)
 	queue_redraw()
 
 
@@ -140,7 +150,7 @@ func _apply_hit() -> void:
 	var origin: Vector2 = global_position + _dir * APEX_PUSH
 	for p in AbilitiesScript.damageable_players(get_tree()):
 		if in_cone((p as Node2D).global_position - origin, _dir, _range, _half, HIT_MARGIN):
-			AbilitiesScript.deal_special_damage(p, damage, source, "bitki_spit")
+			AbilitiesScript.deal_special_damage(p, damage, source, _kind)
 
 
 func _owner_sprite() -> CanvasItem:
@@ -309,15 +319,22 @@ func _draw() -> void:
 		_fill_rows(self, j, _rs_sub(_rs_inter(inner, far), near), front_col)
 
 
-func _union_at(circles: Array, y: float) -> Array:
-	var list: Array = []
+static func _union_rows(circles: Array, j0: int, n: int, off: float) -> Array:
+	var rows: Array = []
+	rows.resize(n)
+	for k in range(n):
+		rows[k] = []
 	for c: Vector3 in circles:
-		var dy: float = y - c.y
-		if absf(dy) > c.z:
-			continue
-		var w: float = sqrt(c.z * c.z - dy * dy)
-		_rs_add(list, _cells(c.x - w, c.x + w))
-	return _rs_merge(list)
+		for j in range(maxi(j0, floori(c.y - c.z - off)), mini(j0 + n - 1, ceili(c.y + c.z - off)) + 1):
+			var dy: float = float(j) + off - c.y
+			if absf(dy) > c.z:
+				continue
+			var w: float = sqrt(c.z * c.z - dy * dy)
+			_rs_add(rows[j - j0], _cells(c.x - w, c.x + w))
+	for k in range(n):
+		if (rows[k] as Array).size() > 1:
+			rows[k] = _rs_merge(rows[k])
+	return rows
 
 
 func _draw_disc_pair(center: Vector2, r: float, outer: Color, inner: Color) -> void:
@@ -333,7 +350,7 @@ func _draw_disc_pair(center: Vector2, r: float, outer: Color, inner: Color) -> v
 
 func _draw_air() -> void:
 	if _burst < 0.0:
-		if AbilitiesScript.bitki_row(_dir) == 1:
+		if not _glow or AbilitiesScript.bitki_row(_dir) == 1:
 			return
 		var prog: float = clampf(_t / maxf(_warn, 0.01), 0.0, 1.0)
 		var r: float = 1.0 + 2.6 * prog + 0.5 * sin(_t * 30.0)
@@ -358,16 +375,20 @@ func _draw_air() -> void:
 		for c: Vector3 in circles:
 			y0 = minf(y0, c.y - c.z)
 			y1 = maxf(y1, c.y + c.z)
+		var j0: int = floori(y0) - 3
+		var n: int = ceili(y1) + 3 - j0 + 1
+		var mid: Array = _union_rows(circles, j0, n, 0.5)
+		var edge: Array = _union_rows(circles, j0, n, 0.0)
 		for j in range(floori(y0) - 1, ceili(y1) + 1):
-			var y: float = float(j) + 0.5
-			var u0: Array = _union_at(circles, y)
+			var k: int = j - j0
+			var u0: Array = mid[k]
 			if u0.is_empty():
 				continue
-			var hi: Array = _rs_sub(u0, _union_at(circles, y - 1.0))
+			var hi: Array = _rs_sub(u0, mid[k - 1])
 			var rest: Array = _rs_sub(u0, hi)
-			var light: Array = _rs_sub(rest, _union_at(circles, y - 2.5))
+			var light: Array = _rs_sub(rest, edge[k - 2])
 			rest = _rs_sub(rest, light)
-			var shadow: Array = _rs_sub(rest, _union_at(circles, y + 2.5))
+			var shadow: Array = _rs_sub(rest, edge[k + 3])
 			rest = _rs_sub(rest, shadow)
 			_fill_rows(_air, j, hi, Color(COL_HI, CLOUD_ALPHA))
 			_fill_rows(_air, j, light, Color(COL_LIGHT, CLOUD_ALPHA))

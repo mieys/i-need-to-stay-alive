@@ -5,49 +5,27 @@ const EnemyQueryScript := preload("res://scripts/enemy_world/enemy_query.gd")
 
 const VisionFogScript: GDScript = preload("res://scripts/vision_fog.gd")
 
-const EMERGE_FRAMES := preload("res://assets/fx/oakley/vine_emerge_frames.tres")
-const FX_TEXEL := 1.212
-const EMERGE_OFFSET := Vector2(0.0, -11.0 * FX_TEXEL)
-const CASTER_FEET_OFFSET := Vector2(0.0, 30.0)
-const NETWORK_STATE_THROTTLE := 0.2
-
-const LAUNCH_DIST := 44.0
-const LAUNCH_SPEED := 300.0
-const LAUNCH_MIN_TIME := 0.1
-const LAUNCH_MAX_TIME := 0.26
-const LAUNCH_Z := 45
-var _launch_from: Vector2 = Vector2.INF
-var _launch_to: Vector2 = Vector2.ZERO
-var _launch_t: float = 0.0
-var _launch_dur: float = 0.0
-
-
-static func launch_time(from: Vector2, to: Vector2) -> float:
-	return clampf(from.distance_to(to) / LAUNCH_SPEED, LAUNCH_MIN_TIME, LAUNCH_MAX_TIME)
-
-
-func set_launch(from: Vector2, to: Vector2) -> void:
-	_launch_from = from
-	_launch_to = to
-	_launch_t = 0.0
-	_launch_dur = launch_time(from, to)
-	position = from
-	_network_target_position = to
-
-
-func is_launching() -> bool:
-	return _launch_from != Vector2.INF
+const EntangleScript := preload("res://scripts/fx_oakley_entangle.gd")
+const VisualScript := preload("res://scripts/oakley_vine_visual.gd")
+const NETWORK_STATE_THROTTLE := 0.12
 
 var network_instance_id: String = ""
 var _is_network_visual: bool = false
 var _network_target_position: Vector2 = Vector2.ZERO
-var _network_target_point: Vector2 = Vector2.ZERO
-var _network_has_target: bool = false
 
 const SPEED := 110.0
 const WANDER_SPEED := 55.0
-const LIFETIME := 6.0
-const HIT_RADIUS := 22.0
+const CYCLE := 6.0
+const REACH := 340.0
+const LEASH := 310.0
+const RESPROUT_MIN := 40.0
+const RESPROUT_DELAY := 0.12
+const TOUCH_MIN := 8.0
+const TOUCH_BODY_RATIO := 0.45
+const NEAR_DIST := 34.0
+const NEAR_GIVE_UP := 0.5
+const TURN := 6.5
+const TURN_NEAR := 20.0
 const ROOT_DURATION := 4.0
 const BOSS_SLOW_PERCENT := 0.30
 const DAMAGE_RATIO := 0.40
@@ -59,13 +37,20 @@ var _damage_ratio: float = DAMAGE_RATIO
 var _root_duration: float = ROOT_DURATION
 var _boss_slow: float = BOSS_SLOW_PERCENT
 var _vuln: float = 0.0
-var _lifetime_remaining: float = LIFETIME
 var _target: Node2D = null
 var _visual: Node2D = null
 var _recent_hits: Dictionary = {}
 var _damaged: Dictionary = {}
-var _wander_point: Vector2 = Vector2.ZERO
-var _has_wander_point: bool = false
+var _owner_player: Node2D = null
+var _channeled: bool = false
+var _heading: float = 0.0
+var _dist: float = 0.0
+var _phase: float = 0.0
+var _near_time: float = 0.0
+var _delay: float = 0.0
+var _start: Vector2 = Vector2.ZERO
+var _sprouts: int = 0
+var _net_base: String = ""
 
 
 func setup(caster_damage_bonus: float, evo: Dictionary = {}, shared_damaged: Dictionary = {}) -> void:
@@ -77,79 +62,96 @@ func setup(caster_damage_bonus: float, evo: Dictionary = {}, shared_damaged: Dic
 	_vuln = float(evo.get("vuln", 0.0))
 
 
+func set_start(from: Vector2, toward: Vector2, delay: float, owner_player: Node2D = null) -> void:
+	position = from
+	_start = from
+	_network_target_position = from
+	_heading = (toward - from).angle()
+	_delay = delay
+	_owner_player = owner_player
+	_channeled = owner_player != null
+
+
 func _ready() -> void:
 	z_index = 0
+	_phase = randf() * TAU
 	if not _is_network_visual:
 		add_to_group("oakley_vines")
-	_visual = Node2D.new()
-	_visual.set_script(preload("res://scripts/oakley_vine_visual.gd"))
+	_visual = VisualScript.new()
 	add_child(_visual)
 	if _is_network_visual and _network_target_position == Vector2.ZERO:
 		_network_target_position = position
-	if is_launching():
-		if (_launch_to - _launch_from).y > -8.0:
-			z_index = LAUNCH_Z
-	else:
-		_spawn_ground_fx.call_deferred(EMERGE_FRAMES, &"burst", EMERGE_OFFSET)
-	_pick_new_target()
+	if not _is_network_visual:
+		_pick_new_target()
 
 
 func despawn() -> void:
 	if is_queued_for_deletion():
 		return
-	if is_instance_valid(_visual) and _visual.has_method("shrink_head_away"):
-		_visual.shrink_head_away()
+	_release_visual()
 	queue_free()
 
 
-func _spawn_ground_fx(frames: SpriteFrames, anim: StringName, offset: Vector2) -> void:
-	if not is_inside_tree() or get_tree().current_scene == null:
+func _release_visual() -> void:
+	if not is_instance_valid(_visual) or _visual.size() == 0 or not is_inside_tree() or get_tree().current_scene == null:
 		return
-	var fx := AnimatedSprite2D.new()
-	fx.sprite_frames = frames
-	fx.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
-	fx.scale = Vector2.ONE * FX_TEXEL
-	fx.z_index = 0
-	get_tree().current_scene.add_child(fx)
-	fx.global_position = global_position + offset
-	fx.animation_finished.connect(fx.queue_free)
-	fx.play(anim)
+	var v: Node2D = _visual
+	_visual = null
+	remove_child(v)
+	v.z_index = z_index
+	if has_meta(&"limbo_peer"):
+		v.set_meta(&"limbo_peer", get_meta(&"limbo_peer"))
+	get_tree().current_scene.add_child(v)
+	v.global_position = global_position
+	v.visible = visible
+	v.retract()
+
+
+func _resprout() -> void:
+	_release_visual()
+	if not is_instance_valid(_visual):
+		_visual = VisualScript.new()
+		add_child(_visual)
+	global_position = _start
+	_dist = 0.0
+	_near_time = 0.0
+	_delay = RESPROUT_DELAY
+	_phase = randf() * TAU
+	_pick_new_target()
+	if is_instance_valid(_target):
+		_heading = (_target.global_position - _start).angle() + randf_range(-0.5, 0.5)
+	if network_instance_id.is_empty() or not NetworkManager.net_active(self):
+		return
+	var my_peer: int = multiplayer.get_unique_id()
+	if _net_base.is_empty():
+		_net_base = network_instance_id
+	_sprouts += 1
+	NetworkManager.broadcast_oakley_vine_despawn.rpc(my_peer, network_instance_id)
+	network_instance_id = "%s_%d" % [_net_base, _sprouts]
+	NetworkManager.broadcast_oakley_vine_spawn.rpc(my_peer, network_instance_id, _start, _start + Vector2.from_angle(_heading) * 40.0, RESPROUT_DELAY)
 
 
 func mark_as_network_visual() -> void:
 	_is_network_visual = true
 
 
-func update_network_vine_state(pos: Vector2, target_pos: Vector2, has_target: bool) -> void:
+func update_network_vine_state(pos: Vector2) -> void:
 	_network_target_position = pos
-	_network_target_point = target_pos
-	_network_has_target = has_target
-
-
-func _process_launch(delta: float) -> bool:
-	if not is_launching():
-		return false
-	_launch_t += delta
-	var k: float = clampf(_launch_t / maxf(_launch_dur, 0.01), 0.0, 1.0)
-	global_position = _launch_from.lerp(_launch_to, k)
-	if k >= 1.0:
-		_launch_from = Vector2.INF
-		z_index = 0
-		_spawn_ground_fx(EMERGE_FRAMES, &"burst", EMERGE_OFFSET)
-	return true
 
 
 func _process(delta: float) -> void:
-	if _process_launch(delta):
-		return
-	if _is_network_visual:
-		global_position = global_position.lerp(_network_target_position, min(1.0, delta * 12.0))
-		_visual.points = PackedVector2Array([Vector2.ZERO, _network_target_point - global_position]) if _network_has_target else PackedVector2Array()
-		return
-
-	_lifetime_remaining -= delta
-	if _lifetime_remaining <= 0.0:
+	if _channeled and not (is_instance_valid(_owner_player) and bool(_owner_player.call("oakley_channeling"))):
 		despawn()
+		return
+	if _delay > 0.0:
+		_delay -= delta
+		return
+	if _visual.size() == 0:
+		_visual.advance(global_position)
+	if _is_network_visual:
+		var gap: float = global_position.distance_to(_network_target_position)
+		global_position = global_position.move_toward(_network_target_position, maxf(SPEED, gap * 6.0) * delta)
+		_visual.advance(global_position)
 		return
 
 	for id in _recent_hits.keys():
@@ -159,35 +161,61 @@ func _process(delta: float) -> void:
 
 	if not is_instance_valid(_target) or bool(_target.get("is_dead")):
 		_pick_new_target()
-
-	if is_instance_valid(_target):
-		_has_wander_point = false
-		var to_target: Vector2 = _target.global_position - global_position
-		var dist: float = to_target.length()
-		_visual.points = PackedVector2Array([Vector2.ZERO, to_target])
-		if dist <= HIT_RADIUS:
-			_on_hit()
-			_broadcast_network_state()
-			return
-		global_position += (to_target / dist) * SPEED * delta
-	else:
-		_visual.points = PackedVector2Array()
-		if not _has_wander_point or global_position.distance_to(_wander_point) < 12.0:
-			_wander_point = global_position + Vector2(randf_range(-1.0, 1.0), randf_range(-1.0, 1.0)).normalized() * randf_range(50.0, 120.0)
-			_has_wander_point = true
-		var to_wander: Vector2 = _wander_point - global_position
-		if to_wander.length() > 1.0:
-			global_position += to_wander.normalized() * WANDER_SPEED * delta
+	_crawl(delta)
+	_visual.advance(global_position)
 	_broadcast_network_state()
 
 
+func _crawl(delta: float) -> void:
+	var speed: float = WANDER_SPEED
+	var turn: float = TURN
+	var want: float = _heading + sin(_dist * 0.06 + _phase) * 0.5
+	if is_instance_valid(_target):
+		var to_target: Vector2 = _target.global_position + Vector2(0.0, EntangleScript.feet_y(_target) + 1.0) - global_position
+		var dist: float = to_target.length()
+		_near_time = _near_time + delta if dist < NEAR_DIST else 0.0
+		if dist <= _touch_dist(_target) or _near_time > NEAR_GIVE_UP:
+			_near_time = 0.0
+			_on_hit()
+			return
+		if _channeled and (_dist >= REACH or (_dist > RESPROUT_MIN and _dist + dist > REACH)):
+			_resprout()
+			return
+		speed = SPEED
+		want = to_target.angle() + sin(_dist * 0.085 + _phase) * minf(0.7, maxf(0.0, dist - 20.0) / 90.0)
+		if dist < NEAR_DIST:
+			turn = TURN_NEAR
+	else:
+		_near_time = 0.0
+		if _channeled and _dist >= REACH:
+			return
+		if is_instance_valid(_owner_player):
+			var back: Vector2 = _owner_player.global_position - global_position
+			if back.length() > LEASH * 0.6:
+				want = back.angle()
+	_heading += clampf(angle_difference(_heading, want), -turn * delta, turn * delta)
+	global_position += Vector2.from_angle(_heading) * speed * delta
+	_dist += speed * delta
+
+
+static func _touch_dist(e: Node2D) -> float:
+	var r: Variant = e.get("_body_radius")
+	return maxf(TOUCH_MIN, (float(r) if r != null else 0.0) * TOUCH_BODY_RATIO)
+
+
 func _broadcast_network_state() -> void:
-	if not NetworkManager.is_multiplayer_active or network_instance_id.is_empty():
+	if not NetworkManager.net_active(self) or network_instance_id.is_empty():
 		return
 	if NetworkManager.should_throttle("oakleyvine_%s" % network_instance_id, NETWORK_STATE_THROTTLE):
 		return
-	var target_point: Vector2 = _target.global_position if is_instance_valid(_target) else global_position
-	NetworkManager.broadcast_oakley_vine_state.rpc(multiplayer.get_unique_id(), network_instance_id, global_position, target_point, is_instance_valid(_target))
+	NetworkManager.broadcast_oakley_vine_state.rpc(multiplayer.get_unique_id(), network_instance_id, global_position)
+
+
+static func _already_bound(e: Node) -> bool:
+	if e.get("is_rooted") == true:
+		return true
+	var fx: Variant = e.get("_entangle_fx")
+	return fx != null and is_instance_valid(fx)
 
 
 func _pick_new_target() -> void:
@@ -212,6 +240,10 @@ func _pick_new_target() -> void:
 		var d: float = global_position.distance_to(e.global_position)
 		if d > RETARGET_SEARCH_RADIUS:
 			continue
+		if is_instance_valid(_owner_player) and _owner_player.global_position.distance_to(e.global_position) > LEASH:
+			continue
+		if _already_bound(e):
+			d += RETARGET_SEARCH_RADIUS
 		if d < best_any_dist:
 			best_any = e
 			best_any_dist = d

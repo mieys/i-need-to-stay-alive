@@ -1,7 +1,7 @@
 extends Node
 
 ## Yeni evciller (madde 509, kullanıcı isteği 2026-11-09):
-## Minik Cadı (iyi slime): ulti bekleme -%15 (2026-11-15; eskiden +%8 saldırı gücü); ulti kullanınca (bekleme 60 sn; önce 120/90) büyü -> 8 sn can/hasar(saldırı gücü)/boy/menzil +%15, menzil çizgisi.
+## Minik Cadı (iyi slime): ulti bekleme -%15 (2026-11-15; eskiden +%8 güç); ulti kullanınca (bekleme 45 sn; önce 120/90/60) büyü -> 10 sn can/hasar(güç)/boy/menzil +%15, menzil çizgisi.
 ## Hayalet (yarı opak): +%5 sıvışma; can %25 altına düşünce (bekleme 80 sn) 8 sn görünmez + dokunulmaz (yaratık hedeflemez, hasar/CC işlemez).
 
 const PlayerScene: PackedScene = preload("res://scenes/player.tscn")
@@ -57,8 +57,8 @@ func test_catalog_has_new_pets_with_user_values() -> void:
 		assert(PetCatalog.description(k) != "" and PetCatalog.display_name(k) != "", "%s: ad + açıklama" % k)
 		assert(MetaProgressScript.COSTS[MetaProgressScript.PET].has(k), "%s: Ruh Mağazası fiyatı (kilitli)" % k)
 	assert(PetCatalog.display_name("slime") == "Minik Cadı")
-	assert(PetCatalog.SLIME_ULT_CDR == 0.15 and PetCatalog.SLIME_BUFF_PERCENT == 0.15 and PetCatalog.SLIME_BUFF_TIME == 8.0 \
-		and PetCatalog.SLIME_COOLDOWN == 60.0, "kullanıcı değerleri: ulti bekleme -%15, 8 sn %15, 60 sn (2026-11-15)")
+	assert(PetCatalog.SLIME_ULT_CDR == 0.15 and PetCatalog.SLIME_BUFF_PERCENT == 0.15 and PetCatalog.SLIME_BUFF_TIME == 10.0 \
+		and PetCatalog.SLIME_COOLDOWN == 45.0, "kullanıcı değerleri: ulti bekleme -%15, 10 sn %15, 45 sn (2026-12-18)")
 	assert(PetCatalog.HAYALET_DODGE == 0.05 and PetCatalog.HAYALET_HP_THRESHOLD == 0.25 and PetCatalog.HAYALET_COVER_TIME == 8.0 \
 		and PetCatalog.HAYALET_COOLDOWN == 80.0, "kullanıcı değerleri: %5 sıvışma, %25 can, 8 sn, 80 sn (madde 513)")
 	_end()
@@ -69,9 +69,9 @@ func test_slime_gives_five_percent_attack_power_and_attaches() -> void:
 	var p: Node = _player("slime")
 	var s: Node = p.get_node_or_null("Slime")
 	assert(p._pet_kind == "slime" and s != null and not p.has_node("Hayalet"), "slime düğümü kurulmalı")
-	assert(p.pet_ap_percent == 0.0, "kalıcı saldırı gücü payı yok (2026-11-15: ulti bekleme azaltmasına çevrildi)")
+	assert(p.pet_ap_percent == 0.0, "kalıcı güç payı yok (2026-11-15: ulti bekleme azaltmasına çevrildi)")
 	assert(is_equal_approx(p.get_pet_ult_cd_mult(), 0.85), "ulti bekleme süresi x0,85")
-	var other: Node = _player("kirpi")
+	var other: Node = _player("peri")
 	assert(other.pet_ap_percent == 0.0 and is_equal_approx(other.get_pet_ult_cd_mult(), 1.0), "diğer evciller ulti bekleme azaltmaz")
 	_end()
 
@@ -88,14 +88,14 @@ func test_slime_ult_casts_and_buffs_owner_for_eight_seconds() -> void:
 	var anim_scale0: Vector2 = p.anim.scale
 	p._pet_on_ult_used()
 	assert(s.is_casting() and String(s.current_clip()).begins_with("cast_"), "ulti -> kulak parlama klibi")
-	assert(is_equal_approx(s.cooldown_left(), 60.0) and is_equal_approx(s.cooldown_fraction(), 1.0), "60 sn bekleme başlar")
+	assert(is_equal_approx(s.cooldown_left(), 45.0) and is_equal_approx(s.cooldown_fraction(), 1.0), "45 sn bekleme başlar")
 	assert(not p.slime_buff_active(), "büyü kare 4'te çıkar (hemen değil)")
 	for i in range(5): ## _process deltayı 0,1 sn ile sınırlar
 		s._process(0.1)
 	assert(p.slime_buff_active(), "büyü sahibine ulaştı")
 	assert(p.has_node("SlimeSpellFx"), "sahibin üstünde pembe büyü efekti kurulur")
 	assert(is_equal_approx(p.max_health, 230.0) and is_equal_approx(p.health, 130.0), "azami can +%%15, mevcut cana da eklenir (%f / %f)" % [p.health, p.max_health])
-	assert(is_equal_approx(p.pet_ap_percent, 0.15), "saldırı gücü (hasar) +%15 (büyü süresince)")
+	assert(is_equal_approx(p.pet_ap_percent, 0.15), "güç (hasar) +%15 (büyü süresince)")
 	assert(is_equal_approx(w.pet_mult, 1.15) and is_equal_approx(w.attack_range, 230.0), "menzil +%15")
 	assert(p.anim.scale.is_equal_approx(anim_scale0 * 1.15) and is_equal_approx(p.get_pet_size_mult(), 1.15), "boy +%15")
 	var ring: Node = p.get_node_or_null("SlimeRangeRing")
@@ -104,12 +104,12 @@ func test_slime_ult_casts_and_buffs_owner_for_eight_seconds() -> void:
 	assert(p.get_status_effects().any(func(e: Dictionary) -> bool: return e["kind"] == "slime_buyu"), "buff rozeti")
 	## bekleme dolmadan ikinci ulti: büyü yok
 	s._casting = false
-	assert(not s.on_owner_ult(), "60 sn dolmadan büyü yok")
-	p._process_pet_buffs(7.9)
-	assert(p.slime_buff_active(), "8 sn dolmadan sürer")
-	p._process_pet_buffs(0.2)
+	assert(not s.on_owner_ult(), "45 sn dolmadan büyü yok")
+	p._process_pet_buffs(9.4)
+	assert(p.slime_buff_active(), "10 sn dolmadan sürer")
+	p._process_pet_buffs(0.7)
 	assert(not p.slime_buff_active() and is_equal_approx(p.max_health, 200.0) and is_equal_approx(p.health, 130.0), "bitince azami can geri, mevcut can tavanda")
-	assert(is_equal_approx(p.pet_ap_percent, 0.0) and is_equal_approx(w.pet_mult, 1.0), "saldırı gücü/menzil geri")
+	assert(is_equal_approx(p.pet_ap_percent, 0.0) and is_equal_approx(w.pet_mult, 1.0), "güç/menzil geri")
 	assert(p.anim.scale.is_equal_approx(anim_scale0) and ring.is_ending(), "boy geri, çizgi söner")
 	s.process_cooldown(60.0)
 	assert(s.on_owner_ult(), "bekleme dolunca yeniden")
@@ -200,7 +200,7 @@ func test_slime_buff_look_on_owner_and_puppet() -> void:
 	aura._process(0.016)
 	assert(is_equal_approx(aura.modulate.a, 0.45), "karakterin saydamlığını izler (çalı / Hayalet örtüsü: yer belli olmasın)")
 	p.set_pet_cover_fade(1.0)
-	p._process_pet_buffs(8.0)
+	p._process_pet_buffs(10.0)
 	assert(not p.slime_buff_active())
 	aura._process(0.05)
 	assert(aura.is_ending() and not p.has_node("SlimeBuffFx"), "buff bitince söner (yeni büyüye ad boşalır)")
@@ -216,7 +216,7 @@ func test_slime_buff_look_on_owner_and_puppet() -> void:
 	rp.get_node("SlimeSpellFx")._process(0.45)
 	var ra: Node = rp.get_node_or_null("SlimeBuffFx")
 	assert(ra != null and absf(ra.time_left() - (PetCatalog.SLIME_BUFF_TIME - 0.42)) < 0.01, "kuklada da (MP iki-yer kuralı), süre büyüden")
-	for i in range(74): ## 7,4 sn < 7,58
+	for i in range(94): ## 9,4 sn < 9,58
 		ra._process(0.1)
 	assert(not ra.is_ending(), "süre dolmadan sürer")
 	for i in range(3):
@@ -227,7 +227,7 @@ func test_slime_buff_look_on_owner_and_puppet() -> void:
 
 func test_hayalet_gives_dodge_and_is_semi_opaque() -> void:
 	_begin()
-	var base: Node = _player("kirpi")
+	var base: Node = _player("peri")
 	var p: Node = _player("hayalet")
 	var g: Node = p.get_node_or_null("Hayalet")
 	assert(p._pet_kind == "hayalet" and g != null, "hayalet düğümü kurulmalı")
@@ -281,7 +281,7 @@ func test_hayalet_covers_owner_below_quarter_health() -> void:
 	assert(p._knockback_velocity == Vector2.ZERO, "dokunulmaz: itilmez")
 	assert(p.get_status_effects().any(func(e: Dictionary) -> bool: return e["kind"] == "hayalet_ortu"), "buff rozeti")
 	p._process_pet_buffs(7.9)
-	assert(p.ghost_cover_active(), "8 sn dolmadan sürer")
+	assert(p.ghost_cover_active(), "10 sn dolmadan sürer")
 	p._process_pet_buffs(0.2)
 	assert(not p.ghost_cover_active() and not p.is_invisible_now(), "8 sn sonra biter")
 	g.process_guard(0.016)

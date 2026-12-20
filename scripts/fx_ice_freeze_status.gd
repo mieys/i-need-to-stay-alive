@@ -1,51 +1,114 @@
-extends AnimatedSprite2D
+extends Node2D
 
+# Donma gorseli: ustune buz kristali bindirmek yerine yaratigin kendi sprite'ini
+# buz mavisine cevirir (hit_flash.gdshader'in frost_* parametreleri).
+# Giriste buz ayaktan basa dogru yayilir, cikista bastan ayaga dogru cozulur.
 
-const FRAME_COUNT := 9
-const HOLD_FRAME := 3
-const INTRO_FRAMES := 4
-const OUTRO_START_FRAME := 3
 const INTRO_TIME := 0.45
 const OUTRO_TIME := 0.65
-
 const REFERENCE_RADIUS := 20.0
-const MIN_SCALE := 0.7
-const MAX_SCALE := 2.4
-const SIZE_MULT := 1.6
+const NIGHT_GLOW_MULT := 0.6
 
-const VARIANT_NAMES := ["freeze1", "freeze2", "freeze3"]
+const HitFlashShader: Shader = preload("res://shaders/hit_flash.gdshader")
+const TARGET_SPRITE_NAMES := ["AnimatedSprite2D", "Sprite2D"]
 
 var _duration: float = 5.0
 var _elapsed: float = 0.0
 var _intro_time: float = INTRO_TIME
 var _outro_time: float = OUTRO_TIME
-var _variant: String = "freeze1"
 
-const BottomShader := preload("res://shaders/buz_donma_dip.gdshader")
-static var _shared_material: ShaderMaterial = null
-
-static func _bottom_material() -> ShaderMaterial:
-	if _shared_material == null:
-		_shared_material = ShaderMaterial.new()
-		_shared_material.shader = BottomShader
-	return _shared_material
+var _targets: Array[CanvasItem] = []
+var _own_materials: Dictionary = {}
+var _has_body: bool = false
+var _body_top: float = 0.0
+var _body_bottom: float = 0.0
+var _coverage: float = 0.0
 
 
 func _ready() -> void:
 	position = Vector2.ZERO
-	_variant = VARIANT_NAMES[randi() % VARIANT_NAMES.size()]
-	animation = _variant
-	frame = 0
-	material = _bottom_material()
+	var host: Node = get_parent()
+	if host != null:
+		for n: String in TARGET_SPRITE_NAMES:
+			var s: CanvasItem = host.get_node_or_null(n) as CanvasItem
+			if s != null:
+				_targets.append(s)
+	_apply_frost()
 
 	var sound: AudioStreamPlayer2D = get_node_or_null("Sound")
 	if sound:
 		sound.play()
 
 
+func _exit_tree() -> void:
+	for s: CanvasItem in _targets:
+		if not is_instance_valid(s):
+			continue
+		var m: ShaderMaterial = s.material as ShaderMaterial
+		if m != null and m.shader == HitFlashShader:
+			m.set_shader_parameter("frost_amount", 0.0)
+		if _own_materials.get(s) != null and _own_materials[s] == s.material:
+			s.material = null
+	_own_materials.clear()
+
+
+func get_night_glow_energy() -> float:
+	return _coverage * NIGHT_GLOW_MULT
+
+
+func _frost_material(s: CanvasItem) -> ShaderMaterial:
+	if s.material == null:
+		var nm := ShaderMaterial.new()
+		nm.shader = HitFlashShader
+		s.material = nm
+		_own_materials[s] = nm
+		return nm
+	var m: ShaderMaterial = s.material as ShaderMaterial
+	if m == null or m.shader != HitFlashShader:
+		return null
+	return m
+
+
+# Buz cizgisinin parent (yaratik) uzayindaki y'si ve kaplama orani.
+func _frost_state() -> Vector2:
+	var t: float = 1.0
+	if _elapsed < _intro_time:
+		t = _elapsed / _intro_time if _intro_time > 0.0 else 1.0
+		t = 1.0 - pow(1.0 - t, 2.0)
+	else:
+		var outro_start: float = _duration - _outro_time
+		if _elapsed > outro_start:
+			t = 1.0 - clampf((_elapsed - outro_start) / _outro_time, 0.0, 1.0) if _outro_time > 0.0 else 0.0
+	var line: float = lerpf(_body_bottom + 2.0, _body_top - 2.0, t)
+	return Vector2(line, t)
+
+
+func _apply_frost() -> void:
+	var st: Vector2 = _frost_state()
+	_coverage = st.y
+	for s: CanvasItem in _targets:
+		if not is_instance_valid(s):
+			continue
+		var m: ShaderMaterial = _frost_material(s)
+		if m == null:
+			continue
+		var local_line: float = -100000.0
+		var amount: float = 1.0
+		if _has_body and s is Node2D:
+			var n2d := s as Node2D
+			var sy: float = n2d.scale.y if absf(n2d.scale.y) > 0.001 else 1.0
+			local_line = (st.x - n2d.position.y) / sy
+		else:
+			amount = st.y
+		if not visible:
+			amount = 0.0
+		m.set_shader_parameter("frost_amount", amount)
+		m.set_shader_parameter("frost_line", local_line)
+
+
 var _setup_done: bool = false
 
-func setup(duration: float, body_radius: float = REFERENCE_RADIUS) -> void:
+func setup(duration: float, _body_radius: float = REFERENCE_RADIUS) -> void:
 	if _setup_done:
 		var remaining: float = max(duration, 0.1)
 		if _elapsed > _intro_time:
@@ -61,26 +124,11 @@ func setup(duration: float, body_radius: float = REFERENCE_RADIUS) -> void:
 	_outro_time = min(OUTRO_TIME, budget * 0.5)
 
 	var body: Rect2 = body_rect(get_parent() as Node2D)
-	if body.size.x > 1.0 and body.size.y > 1.0:
-		_fit_to_rect(body)
-	else:
-		var s: float = clamp(body_radius / REFERENCE_RADIUS, MIN_SCALE, MAX_SCALE) * SIZE_MULT
-		scale = Vector2(s, s)
-
-
-const ICE_ART_W := 16.0
-const ICE_ART_H := 30.0
-const ICE_ART_BOTTOM := 16.0
-const FIT_PAD := 1.12
-const FIT_PAD_X := 1.08
-const FIT_FOOT_PAD := 2.0
-const MAX_X_STRETCH := 1.5
-
-func _fit_to_rect(body: Rect2) -> void:
-	var s: float = body.size.y * FIT_PAD / ICE_ART_H
-	var sx: float = clampf(body.size.x * FIT_PAD_X / ICE_ART_W, s, s * MAX_X_STRETCH)
-	scale = Vector2(sx, s)
-	position = Vector2(body.get_center().x, body.end.y + FIT_FOOT_PAD - ICE_ART_BOTTOM * s)
+	_has_body = body.size.x > 1.0 and body.size.y > 1.0
+	if _has_body:
+		_body_top = body.position.y
+		_body_bottom = body.end.y
+	_apply_frost()
 
 
 static var _rect_cache: Dictionary = {}
@@ -178,17 +226,4 @@ func _process(delta: float) -> void:
 	if _elapsed >= _duration:
 		queue_free()
 		return
-
-	if _elapsed <= _intro_time:
-		var t: float = _elapsed / _intro_time if _intro_time > 0.0 else 1.0
-		frame = clampi(int(round(t * float(INTRO_FRAMES - 1))), 0, INTRO_FRAMES - 1)
-		return
-
-	var outro_start_time: float = _duration - _outro_time
-	if _elapsed < outro_start_time:
-		frame = HOLD_FRAME
-		return
-
-	var ot: float = (_elapsed - outro_start_time) / _outro_time if _outro_time > 0.0 else 1.0
-	var outro_frame: int = OUTRO_START_FRAME + int(round(clampf(ot, 0.0, 1.0) * float(FRAME_COUNT - 1 - OUTRO_START_FRAME)))
-	frame = clampi(outro_frame, OUTRO_START_FRAME, FRAME_COUNT - 1)
+	_apply_frost()

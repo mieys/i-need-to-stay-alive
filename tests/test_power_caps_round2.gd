@@ -60,11 +60,28 @@ func test_canavarlastirma_cap_applies_to_elites_and_bosses() -> void:
 	add_child(normal)
 	add_child(elite)
 	add_child(boss)
-	assert(is_equal_approx(float(w.call("_item_hit_bonus", normal, false)), 2000.0), "normal yaratık: canın %2'si tavansız")
+	var uncapped: float = normal.health * Items.frac("canavarlastirma_ozutu", "percent")
+	assert(is_equal_approx(float(w.call("_item_hit_bonus", normal, false)), uncapped), "normal yaratık: tavansız")
 	assert(is_equal_approx(float(w.call("_item_hit_bonus", elite, false)), 40.0), "elit: tavan 40")
 	assert(is_equal_approx(float(w.call("_item_hit_bonus", boss, false)), 40.0), "boss: tavan 40")
 	for n in [normal, elite, boss]:
 		n.free()
+	_cleanup()
+
+
+func test_percent_health_hits_are_capped_against_towers() -> void:
+	GameManager.owned_items = []
+	var p: Node = _make_player()
+	if p.owned_weapon_nodes.is_empty():
+		p.buy_weapon_copy("dagger", 1)
+	p.acquire_item("canavarlastirma_ozutu", {}, 0)
+	var w: Node = p.owned_weapon_nodes[0]
+	var tower: Node = (load("res://scripts/base_tower.gd") as GDScript).new()
+	tower.health = 400000.0
+	assert(is_equal_approx(float(w.call("_item_hit_bonus", tower, false)), 40.0), "kule: Canavarlaştırma tavanı 40")
+	var kelebek: GDScript = load("res://scripts/kelebek_ruhu.gd")
+	assert(is_equal_approx(float(kelebek.call("shot_damage", tower)), 400000.0 * float((load("res://scripts/pet_catalog.gd") as GDScript).get_script_constant_map()["KELEBEK_BOSS_CURRENT_HP_PERCENT"])), "kule: Kelebek boss oranı")
+	tower.free()
 	_cleanup()
 
 

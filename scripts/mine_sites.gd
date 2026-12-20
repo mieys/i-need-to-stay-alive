@@ -4,8 +4,8 @@ extends RefCounted
 const TerrainCollisionScript := preload("res://scripts/terrain_collision.gd")
 const DepthScript := preload("res://scripts/depth_occluders.gd")
 
-const GOLD_PER_HIT_COPPER := 5
-const GOLD_PER_HIT_GRAY := 10
+const GOLD_PER_HIT_COPPER := 7
+const GOLD_PER_HIT_GRAY := 13
 const HITS_PER_CELL := 1.5
 const MIN_HITS := 8
 const RESPAWN_SECONDS := 120.0

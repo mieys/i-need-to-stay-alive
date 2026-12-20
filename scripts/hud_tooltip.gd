@@ -70,12 +70,12 @@ static func make_divider() -> Control:
 	return box
 
 
-static func make_keycap(text: String) -> PanelContainer:
+static func make_keycap(text: String, side: float = 39.0, font_size: int = UIKit.FS_BODY) -> PanelContainer:
 	var k := PanelContainer.new()
 	k.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	k.add_theme_stylebox_override("panel", UIKit.button_style("hud", "normal", true))
-	k.custom_minimum_size = Vector2(39, 39)
-	var l := make_label(text, UIKit.FS_BODY, HudTheme.TEXT)
+	k.custom_minimum_size = Vector2(side, side)
+	var l := make_label(text, font_size, HudTheme.TEXT)
 	l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	l.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	k.add_child(l)

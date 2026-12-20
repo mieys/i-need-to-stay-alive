@@ -170,24 +170,6 @@ func test_peri_does_not_cast_or_count_down_in_safe_zone() -> void:
 	_cleanup()
 
 
-func test_kirpi_does_not_reflect_or_cut_damage_in_safe_zone() -> void:
-	var player: Node = _make_player(1, "kirpi")
-	player.item_shield_max = 400.0
-	player.item_shield_hp = 400.0
-	var e := FakeEnemy.new()
-	add_child(e)
-	_spawned.append(e)
-	var cut: float = 100.0 * (1.0 - float(preload("res://scripts/pet_catalog.gd").KIRPI_SHIELD_REDUCTION)) ## denge sabitine bağlı (eskiden %5 = 95 sabit yazılıydı)
-	assert(is_equal_approx(player._kirpi_on_hit(100.0, e), cut) and e.taken.size() == 1, "açık haritada Kirpi çalışır")
-	player.is_in_merchant_zone = true
-	assert(is_equal_approx(player._kirpi_on_hit(100.0, e), 100.0) and e.taken.size() == 1, "güvenli alanda Kirpi ne yansıtır ne azaltır")
-	var kirpi: Node = player.get_node("Kirpi")
-	kirpi._scan_cd = 0.0
-	kirpi.process_spikes(1.0)
-	assert(kirpi._scan_cd == 0.0, "diken taraması da durur (sayaç ilerlemez)")
-	_cleanup()
-
-
 func test_kelebek_does_not_shoot_in_safe_zone() -> void:
 	var player: Node = _make_player(1, "kelebek")
 	var kelebek: Node = player.get_node("KelebekRuhu")
@@ -201,20 +183,6 @@ func test_kelebek_does_not_shoot_in_safe_zone() -> void:
 	player.is_in_merchant_zone = false
 	kelebek.fire_at(e)
 	assert(kelebek._bolts == 1, "alandan çıkınca atış yeniden çalışır")
-	_cleanup()
-
-
-func test_parrot_stays_perched_and_counters_freeze_in_safe_zone() -> void:
-	var player: Node = _make_player(1, "papagan")
-	var parrot: Node = player.get_node("KorsanParrot")
-	parrot.state = parrot.State.PERCH
-	parrot._cooldown = 3.0
-	player.global_position = WeaponShopScript.INTERIOR_OFFSET + Vector2(10.0, 10.0)
-	parrot._process_local(1.0)
-	assert(is_equal_approx(parrot._cooldown, 3.0) and parrot.state == parrot.State.PERCH, "demircide papağan gagalamaya çıkmaz, sayacı donar")
-	player.global_position = Vector2(1000.0, 1000.0)
-	parrot._process_local(1.0)
-	assert(parrot._cooldown < 3.0, "dışarıda sayaç akar: %s" % parrot._cooldown)
 	_cleanup()
 
 

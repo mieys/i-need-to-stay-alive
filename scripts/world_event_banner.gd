@@ -171,15 +171,12 @@ func _refresh_label(id: int) -> void:
 	time_label.text = "%d:%02d" % [secs / 60, secs % 60]
 
 
-func upsert(id: int, title: String, is_warning: bool) -> void:
+func upsert(id: int, title: String) -> void:
 	if not _rows.has(id):
 		_build_row(id)
 	var row: Dictionary = _rows[id]
 	row["title"] = title
 	row["remaining"] = -1.0
-	(row["label"] as Label).add_theme_color_override("font_color", HudTheme.BAD if is_warning else HudTheme.TEXT)
-	(row["time"] as Label).add_theme_color_override("font_color", HudTheme.BAD if is_warning else HudTheme.DIM)
-	(row["arrow"] as ArrowBox).color = Color("#9cc8ff") if is_warning else Color("#e0aa3e")
 	_refresh_label(id)
 
 

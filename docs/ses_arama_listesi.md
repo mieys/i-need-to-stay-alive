@@ -19,6 +19,8 @@ Her indirdiğin dosyanın kaynak sayfasını ve lisansını not et.
 
 ## 1. Yaratık ölüm sesleri (30 dosya, öncelik: yüksek)
 
+**EKLENDİ (madde 1094, 2026-12-09):** kullanıcının `Masaüstü/ses` kayıtları; tablo artık eski. Lich iskeletle ortak, goblin kendi sesi, pelte1/2/3 ayrı. Tek varyantlı kalanlar: bitki, demon, golem, hayalet, ork, rontgen.
+
 Klasör `assets/audio/creature_death/`. Her tür için **2 farklı varyant** (`_1`, `_2`). Kısa olmalı (0,2-0,5 sn), yüzlerce yaratık öldüğü için yorucu olmamalı.
 
 | Dosya | Yaratık (aynı sesi kullananlar) | İngilizce arama |
@@ -32,7 +34,7 @@ Klasör `assets/audio/creature_death/`. Her tür için **2 farklı varyant** (`_
 | `iskelet_1/2` | İskelet | bones collapse, skeleton break, bone rattle |
 | `lich_1/2` | Lich | lich death, dark magic dissipate, undead wizard death |
 | `mantar_1/2` | Mantar yaratık | mushroom pop, squishy pop, spore burst |
-| `ork_1/2` | Ork, Minotaur, Gnoll, Kertenkele | orc death grunt, monster grunt death |
+| `ork_1/2` | Ork, Gnoll, Kertenkele (Minotaur kendi sesine sahip: `minotaur_1`) | orc death grunt, monster grunt death |
 | `rat_1/2` | Fare, Yarasa, Goblin | rat squeak death, small creature squeak |
 | `rontgen_1/2` | Röntgen (iskelet türü) | skeleton zap, bone shatter electric |
 | `slime_1/2` | Slime, Kabak, Pelte | slime splat, goo squish, slime death |
@@ -41,16 +43,14 @@ Klasör `assets/audio/creature_death/`. Her tür için **2 farklı varyant** (`_
 
 Tek bir "monster death sounds" paketi (ör. Kenney ya da OpenGameArt "monster sound pack") bunların çoğunu tek seferde karşılar.
 
-## 2. Olay sesleri (14 dosya, öncelik: yüksek)
+## 2. Olay sesleri (12 dosya, öncelik: yüksek)
 
 Klasör `assets/audio/events/`. Bildirim ve arayüz anları.
 
 | Dosya | Ne zaman çalar | Süre | İngilizce arama |
 |---|---|---|---|
-| `mission_start` | Görev başlar | ~2 sn | quest start horn, mission start fanfare short |
 | `mission_success` | Görev başarılı | ~2 sn | quest complete jingle, success fanfare |
 | `mission_fail` | Görev başarısız | ~2 sn | quest failed, fail jingle low |
-| `mission_warn` | Görev süresi azaldı | ~1,5 sn | warning bell, alert chime |
 | `boss` | Boss geldi | ~4 sn | boss appear, war drum, taiko hit dramatic |
 | `merchant_arrive` | Gezgin tüccar geldi | ~2 sn | shop bell, door bell jingle |
 | `merchant_leave` | Tüccar gitti | ~2 sn | bell fade out, departing bell |
@@ -118,9 +118,9 @@ Döngüde kesintisiz çalmalı; 10 sn üstü kayıt al, döngüyü ben kurarım.
 | Dosya | Ne | Süre | İngilizce arama |
 |---|---|---|---|
 | `fire_staff_spray_loop` | Ateş Nefesi (Ateş Asası) püskürtme, döngü | 5 sn | flamethrower loop, fire breath loop |
-| `matthew_fox_impact` | Matthew Q her isabet | 0,1 sn | electric zap hit short |
+| `matthew_fox_impact` | Matthew şimşek izi + E top isabeti (Q'nun sesi eklendi) | 0,1 sn | electric zap hit short |
 | `matthew_haste` | Matthew E hızlanma | 0,5 sn | speed up electric whoosh |
-| `oakley/oakley_bees` | Oakley arı sürüsü vızıltısı | ~2 sn | bee swarm buzz |
+| `oakley/oakley_q` | Oakley arı sürüsü (Q) | 10 sn | kullanıcının kendi sesi, eklendi 2026-12-17 |
 | `gun/shell_tink` | Boş kovan yere düşer | 0,25 sn | bullet shell drop, casing tink |
 | `skills/buyucu_arcane_bounce` | Lyra Arcane Lanet her sekme | 0,25 sn | magic zing short, arcane ping |
 | `skills/vampir_bats` | Vampir R yarasa sürüsü | ~1 sn | bat swarm flap, bats screech |

@@ -4,6 +4,9 @@ extends Node2D
 const PetCatalog := preload("res://scripts/pet_catalog.gd")
 const PetFollowScript := preload("res://scripts/pet_follow.gd")
 const PetDepthProxyScript := preload("res://scripts/pet_depth_proxy.gd")
+const GroundShadowScript := preload("res://scripts/ground_shadow.gd")
+const SHADOWS := {"araknea": Vector2(11.0, 3.5)}
+const ACT_SCRIPTS := {"araknea": preload("res://scripts/araknea_av.gd"), "cin": preload("res://scripts/cin_sandik.gd"), "paskalya": preload("res://scripts/paskalya_sepet.gd"), "damla": preload("res://scripts/damla_islatma.gd"), "balon": preload("res://scripts/balon_korku.gd")}
 
 const NODE_NAME := "BasitEvcil"
 const NET_HEARTBEAT := 8.0
@@ -43,6 +46,11 @@ var _net_idle: float = NET_HEARTBEAT - 1.0
 var _fly: bool = false
 var _foot_y: float = 0.0
 var _t: float = 0.0
+var act: RefCounted = null
+var lift: float = 0.0
+var nod: float = 0.0
+var jitter: float = 0.0
+var shadow: Node2D = null
 
 
 func setup(body: Node2D, pet_kind: String, puppet: bool) -> void:
@@ -70,6 +78,10 @@ func setup(body: Node2D, pet_kind: String, puppet: bool) -> void:
 	global_position = _heel_point()
 	_owner_prev = body.global_position
 	_stuck_ref = global_position
+	if SHADOWS.has(kind):
+		_add_shadow(SHADOWS[kind])
+	if ACT_SCRIPTS.has(kind):
+		act = (ACT_SCRIPTS[kind] as GDScript).new(self)
 
 
 func _compute_foot_y() -> float:
@@ -86,11 +98,17 @@ func _process(delta: float) -> void:
 	delta = minf(delta, 0.1)
 	_t += delta
 	_update_owner_velocity(delta)
-	_process_movement(delta)
+	if act == null or not act.call("drive", delta):
+		_process_movement(delta)
 	_update_animation()
 	_update_draw_order()
+	var y: float = _foot_y
 	if _fly:
-		_sprite.offset.y = _foot_y - FLY_LIFT + roundf(sin(_t * FLY_BOB_SPEED) * FLY_BOB)
+		y += -FLY_LIFT + roundf(sin(_t * FLY_BOB_SPEED) * FLY_BOB)
+	if lift != 0.0 or nod != 0.0:
+		y += roundf(nod - lift / maxf(0.01, global_scale.y))
+	_sprite.offset.y = y
+	_sprite.offset.x = jitter
 	if not is_puppet:
 		_net_idle += delta
 		if _net_idle >= NET_HEARTBEAT:
@@ -215,8 +233,69 @@ func _update_draw_order() -> void:
 			owner_body.move_child(self, 0 if want_behind else owner_body.get_child_count() - 1)
 
 
+func walk_to(target: Vector2, speed: float, delta: float, reach: float) -> bool:
+	var to: Vector2 = target - global_position
+	if to.length() <= reach:
+		_velocity = Vector2.ZERO
+		return true
+	_velocity = _velocity.move_toward(to.normalized() * speed, ACCEL * delta)
+	var step: Vector2 = _velocity * delta
+	if step.length() > to.length():
+		step = to
+	_step(step)
+	return global_position.distance_to(target) <= reach
+
+
+func _add_shadow(r: Vector2) -> void:
+	shadow = GroundShadowScript.new()
+	shadow.name = "Shadow"
+	shadow.set("radius", r)
+	var host: Node = _proxy if _proxy != null else self
+	host.add_child(shadow)
+	host.move_child(shadow, 0)
+	shadow.set_process(false)
+
+
+func set_shadow(on: bool) -> void:
+	if shadow != null and shadow.visible != on:
+		shadow.visible = on
+
+
+func set_frames(sf: SpriteFrames) -> void:
+	if sf == null or _sprite.sprite_frames == sf:
+		return
+	var anim: StringName = _sprite.animation
+	var f: int = _sprite.frame
+	var p: float = _sprite.frame_progress
+	_sprite.sprite_frames = sf
+	if sf.has_animation(anim):
+		_sprite.play(anim)
+		if f < sf.get_frame_count(anim):
+			_sprite.set_frame_and_progress(f, p)
+
+
+func hold() -> void:
+	_velocity = Vector2.ZERO
+
+
+func face_dir(d: String) -> void:
+	_dir = d
+
+
+func send_act(code: int, pos: Vector2, val: float) -> void:
+	if is_puppet or not NetworkManager.net_active(self):
+		return
+	_net_idle = 0.0
+	NetworkManager.broadcast_simple_pet_act.rpc(multiplayer.get_unique_id(), kind, code, pos, val)
+
+
+func remote_act(code: int, pos: Vector2, val: float) -> void:
+	if act != null:
+		act.call("remote", code, pos, val)
+
+
 func _broadcast() -> void:
 	_net_idle = 0.0
-	if is_puppet or not NetworkManager.is_multiplayer_active:
+	if is_puppet or not NetworkManager.net_active(self):
 		return
 	NetworkManager.broadcast_simple_pet.rpc(multiplayer.get_unique_id(), kind)

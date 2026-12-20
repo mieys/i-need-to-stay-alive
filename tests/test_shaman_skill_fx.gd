@@ -32,7 +32,7 @@ const TOTEM_SCENES := [
 ]
 const SKILL_ICONS := [
 	"res://assets/skills/shaman_kalkan_totemi_icon.png",
-	"res://assets/skills/shaman_saldiri_totemi_icon.png",
+	"res://assets/skills/shaman_yuvarlanan_tas_icon.png",
 ]
 const SFX_PATH := "res://scripts/shaman_sfx.gd"
 const SMOOTH_DRAW_SCRIPTS := [
@@ -175,7 +175,7 @@ func test_shaman_q_e_play_no_cast_fx_on_caster() -> void:
 	assert(not src.contains("ShamanCastAttackScene"), "saldırı cast parlaması karakterin üstünde oynamamalı")
 	assert(not src.contains("fx_shaman_cast"), "player.gd fx_shaman_cast sahnelerine bağlanmamalı")
 	assert(src.contains("_spawn_shaman_totem(TotemShieldScene"), "Kalkan Totemi hâlâ dikilmeli")
-	assert(src.contains("_spawn_shaman_totem(TotemAttackScene"), "Saldırı Totemi hâlâ dikilmeli")
+	assert(src.contains("ShamanBoulderScene.instantiate()"), "Q kaya yuvarlamalı")
 	## Eski jenerik patlama artık Shaman yeteneklerinde KULLANILMAMALI.
 	src = _read(PLAYER_PATH)
 	assert(not src.contains("_spawn_burst(Color(0.35, 0.65, 1.0))"), "eski jenerik kalkan patlaması kaldırılmalı")
@@ -187,11 +187,11 @@ func test_shaman_q_e_play_no_cast_fx_on_caster() -> void:
 ## yeni Q yeteneği oluyor. Q yeteneği artık E yeteneği olacak. R yeteneğini sonra yazacağım."
 func test_shaman_kit_after_merge() -> void:
 	var def: Dictionary = Characters.DEFS[12]
-	assert(int(def.get("skill", 0)) == 27, "Shaman Q = Saldırı Totemi (27) olmalı")
+	assert(int(def.get("skill", 0)) == 27, "Shaman Q = Yuvarlanan Taş (27) olmalı")
 	assert(int(def.get("skill2", 0)) == 26, "Shaman E = Kalkan Totemi (26) olmalı")
 	assert(int(def.get("skill3", 0)) == 49, "Shaman R = Elemental Golem (49) - 2026-09-30, bkz. test_shaman_golem.gd")
 	var src: String = _strip_comments(_read(PLAYER_PATH))
-	assert(src.contains("27: _skill_shaman_attack_totem()"), "Q match bloğunda Saldırı Totemi olmalı")
+	assert(src.contains("27: _skill_shaman_boulder()"), "Q match bloğunda Yuvarlanan Taş olmalı")
 	assert(src.contains("26: _skill_shaman_shield_totem()"), "E match bloğunda Kalkan Totemi olmalı")
 	assert(not src.contains("_skill_shaman_area_totem"), "eski Alan Totemi dispatch'i kalmamalı")
 	assert(src.contains("skill2_id == 26 or"), "Kalkan Totemi E'de de kalkan harcamamalı")
@@ -201,7 +201,7 @@ func test_shaman_kit_after_merge() -> void:
 ## Alan hasarı kodu tek yerde (totem_base.gd "ALAN HASARI"); 2026-10-21'den beri YALNIZ Kalkan Totemi açar (Saldırı Totemi'nden bug olarak kaldırıldı).
 func test_only_shield_totem_has_area_damage_without_slow() -> void:
 	var base_src: String = _strip_comments(_read(TOTEM_BASE_PATH))
-	assert(base_src.contains("AREA_DAMAGE_ATTACK_POWER_RATIO := 0.20"), "alan hasarı (saldırı gücünün %20'si/sn) totem tabanında olmalı")
+	assert(base_src.contains("AREA_DAMAGE_ATTACK_POWER_RATIO := 0.20"), "alan hasarı (gücünün %20'si/sn) totem tabanında olmalı")
 	assert(base_src.contains("func _process_area_damage("), "alan hasar tiki olmalı")
 	for path in ["res://scripts/totem_attack.gd", "res://scripts/totem_shield.gd"]:
 		var src: String = _strip_comments(_read(path))

@@ -30,6 +30,7 @@ const SHAKE_TRAUMA := 0.3
 const NET_VFX := "kalkan_block"
 
 const COVER_WORLD_PX := 20.0
+const COVER_DOWN_Y := 0.25
 const COVER_IN_RATE := 9.0
 const COVER_OUT_RATE := 3.5
 const COVER_HOLD := 0.4
@@ -152,7 +153,12 @@ static func cover_blend(st: Dictionary) -> float:
 
 static func cover_world(st: Dictionary) -> Vector2:
 	var d: Variant = st.get("dir", Vector2.ZERO)
-	return ((d as Vector2) * COVER_WORLD_PX) if d is Vector2 else Vector2.ZERO
+	if not (d is Vector2):
+		return Vector2.ZERO
+	var v: Vector2 = (d as Vector2) * COVER_WORLD_PX
+	if v.y > 0.0:
+		v.y *= COVER_DOWN_Y
+	return v
 
 
 static func play_block_fx(tree: SceneTree, pos: Vector2) -> void:
@@ -219,7 +225,7 @@ static func _broadcast_block(player: Node, pos: Vector2, to_shot: Vector2) -> vo
 		return
 	var tree: SceneTree = player.get_tree()
 	var nm: Node = tree.root.get_node_or_null("NetworkManager") if tree != null else null
-	if nm == null or nm.get("is_multiplayer_active") != true:
+	if nm == null or nm.call("net_active", player) != true:
 		return
 	var my_id: int = tree.get_multiplayer().get_unique_id()
 	if nm.should_throttle("kalkan_block_%d" % my_id, 0.12):

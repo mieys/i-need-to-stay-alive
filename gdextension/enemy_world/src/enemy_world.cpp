@@ -86,6 +86,8 @@ void EnemyWorld::_bind_methods() {
 	ClassDB::bind_method(D_METHOD("set_stealth", "target_ids", "reveals"), &EnemyWorld::set_stealth);
 	ClassDB::bind_method(D_METHOD("set_targets", "pos", "kind", "targetable", "ghost", "body", "zone", "ids"), &EnemyWorld::set_targets);
 	ClassDB::bind_method(D_METHOD("set_merchant_zone", "active", "pos", "radius"), &EnemyWorld::set_merchant_zone);
+	ClassDB::bind_method(D_METHOD("set_block_zones", "pos", "radius"), &EnemyWorld::set_block_zones);
+	ClassDB::bind_method(D_METHOD("block_zone_count"), &EnemyWorld::block_zone_count);
 	ClassDB::bind_method(D_METHOD("set_region_rects", "rects"), &EnemyWorld::set_region_rects);
 	ClassDB::bind_method(D_METHOD("get_region_of", "pos"), &EnemyWorld::get_region_of);
 	ClassDB::bind_method(D_METHOD("set_body_block_scale", "scale"), &EnemyWorld::set_body_block_scale);
@@ -145,6 +147,7 @@ void EnemyWorld::_bind_methods() {
 	ClassDB::bind_method(D_METHOD("foot_missing"), &EnemyWorld::foot_missing);
 	ClassDB::bind_method(D_METHOD("set_foot", "slot", "visual", "local"), &EnemyWorld::set_foot);
 	ClassDB::bind_method(D_METHOD("draw_order", "parent", "extras", "extras_foot"), &EnemyWorld::draw_order);
+	ClassDB::bind_method(D_METHOD("sticky_foot", "slot", "foot"), &EnemyWorld::sticky_foot);
 	ClassDB::bind_method(D_METHOD("get_last_draw_order"), &EnemyWorld::get_last_draw_order);
 	ClassDB::bind_method(D_METHOD("depth_scan", "chars", "ex_nodes", "ex_data", "ex_want", "params", "second_pass"), &EnemyWorld::depth_scan);
 	ClassDB::bind_method(D_METHOD("depth_pending"), &EnemyWorld::depth_pending);
@@ -171,6 +174,7 @@ void EnemyWorld::_bind_methods() {
 	BIND_ENUM_CONSTANT(F_FEAR_WANDER);
 	BIND_ENUM_CONSTANT(F_UNTARGETABLE);
 	BIND_ENUM_CONSTANT(F_PUPPET);
+	BIND_ENUM_CONSTANT(F_ANCHORED);
 	BIND_ENUM_CONSTANT(T_PLAYER);
 	BIND_ENUM_CONSTANT(T_REMOTE);
 	BIND_ENUM_CONSTANT(T_ALLY);
@@ -272,6 +276,18 @@ void EnemyWorld::set_extra_bodies(const PackedVector2Array &p_pos, const PackedF
 		ext_x[k] = p_pos[k].x;
 		ext_y[k] = p_pos[k].y;
 		ext_r[k] = k < p_radius.size() ? p_radius[k] : 20.0f;
+	}
+}
+
+void EnemyWorld::set_block_zones(const PackedVector2Array &p_pos, const PackedFloat32Array &p_radius) {
+	const int n = std::min((int)p_pos.size(), (int)p_radius.size());
+	bz_x.resize(n);
+	bz_y.resize(n);
+	bz_r.resize(n);
+	for (int k = 0; k < n; k++) {
+		bz_x[k] = p_pos[k].x;
+		bz_y[k] = p_pos[k].y;
+		bz_r[k] = p_radius[k];
 	}
 }
 
@@ -406,6 +422,7 @@ void EnemyWorld::ensure_capacity(int32_t n) {
 	dp_state.resize(s, 0);
 	draw_given.resize(s, -1);
 	draw_tree.resize(s, -1);
+	draw_y.resize(s, DRAW_Y_NONE);
 	bucket_next.resize(s, -1);
 }
 
@@ -506,6 +523,7 @@ int32_t EnemyWorld::add_enemy(Object *p_node, Object *p_sprite, const Vector2 &p
 	dp_state[i] = 0;
 	draw_given[i] = -1;
 	draw_tree[i] = -1;
+	draw_y[i] = DRAW_Y_NONE;
 	live_count++;
 	fresh_slots.push_back(i);
 	buckets_dirty = true;
@@ -1543,6 +1561,15 @@ void EnemyWorld::set_foot(int32_t s, Object *p_visual, float p_local) {
 	}
 }
 
+double EnemyWorld::sticky_foot(int32_t s, double p_foot) {
+	if (!SLOT_OK(s)) {
+		return p_foot;
+	}
+	double &k = draw_y[s];
+	k = k == DRAW_Y_NONE ? p_foot : std::clamp(k, p_foot - DRAW_SLACK, p_foot + DRAW_SLACK);
+	return k;
+}
+
 void EnemyWorld::draw_order(Object *p_parent, const Array &p_extras, const PackedFloat32Array &p_extras_foot) {
 	Node *parent = Object::cast_to<Node>(p_parent);
 	if (parent == nullptr) {
@@ -1560,7 +1587,7 @@ void EnemyWorld::draw_order(Object *p_parent, const Array &p_extras, const Packe
 		Node2D *v = (foot_known[i] && foot_vis_id[i] != 0) ? Object::cast_to<Node2D>(ObjectDB::get_instance(foot_vis_id[i])) : nullptr;
 		const float fy = v != nullptr ? v->get_global_position().y + foot_local[i] * std::fabs(v->get_global_scale().y)
 									   : n->get_global_position().y;
-		draw_ents.push_back({ fy, (int32_t)n->get_index(true), n->get_canvas_item(), (uint64_t)n->get_instance_id(), i });
+		draw_ents.push_back({ (float)sticky_foot(i, fy), (int32_t)n->get_index(true), n->get_canvas_item(), (uint64_t)n->get_instance_id(), i });
 	}
 	const int ne = p_extras.size();
 	for (int k = 0; k < ne; k++) {
@@ -1657,7 +1684,7 @@ Array EnemyWorld::depth_scan(const PackedFloat64Array &p_chars, const Array &p_e
 	const float q_r2 = q_r * q_r;
 	struct P {
 		uint64_t id;
-		double foot, x, hw, h;
+		double foot, x, hw, h, key;
 	};
 	std::vector<P> pool;
 	std::vector<uint8_t> want;
@@ -1681,7 +1708,7 @@ Array EnemyWorld::depth_scan(const PackedFloat64Array &p_chars, const Array &p_e
 		if (o == nullptr) {
 			continue;
 		}
-		pool.push_back({ (uint64_t)o->get_instance_id(), p_ex_data[k * 4 + 1], p_ex_data[k * 4], p_ex_data[k * 4 + 2], p_ex_data[k * 4 + 3] });
+		pool.push_back({ (uint64_t)o->get_instance_id(), p_ex_data[k * 4 + 1], p_ex_data[k * 4], p_ex_data[k * 4 + 2], p_ex_data[k * 4 + 3], p_ex_data[k * 4 + 1] });
 		want.push_back(k < p_ex_want.size() ? p_ex_want[k] : 0);
 	}
 	const int nch = (int)(p_chars.size() / 2);
@@ -1720,7 +1747,7 @@ Array EnemyWorld::depth_scan(const PackedFloat64Array &p_chars, const Array &p_e
 												 : (double)gp.y;
 				pi = (int32_t)pool.size();
 				dp_pool_of[i] = pi;
-				pool.push_back({ (uint64_t)node_id[i], foot, (double)gp.x, dp_half_w[i], dp_height[i] });
+				pool.push_back({ (uint64_t)node_id[i], foot, (double)gp.x, dp_half_w[i], dp_height[i], sticky_foot(i, foot) });
 				want.push_back(0);
 			}
 			if (adx <= scan && ady <= scan && !want[pi]) {
@@ -1744,7 +1771,7 @@ Array EnemyWorld::depth_scan(const PackedFloat64Array &p_chars, const Array &p_e
 			order[k] = (int32_t)k;
 		}
 		std::sort(order.begin(), order.end(), [&](int32_t a, int32_t b) {
-			return pool[a].foot < pool[b].foot || (pool[a].foot == pool[b].foot && a < b);
+			return pool[a].key < pool[b].key || (pool[a].key == pool[b].key && a < b);
 		});
 		std::vector<double> r_foot, r_x, r_hw;
 		r_foot.reserve(want_n * 2);
@@ -1753,13 +1780,13 @@ Array EnemyWorld::depth_scan(const PackedFloat64Array &p_chars, const Array &p_e
 		for (int32_t i : order) {
 			const P &p = pool[i];
 			if (want[i]) {
-				r_foot.push_back(p.foot);
+				r_foot.push_back(p.key);
 				r_x.push_back(p.x);
 				r_hw.push_back(p.hw);
 				continue;
 			}
-			const double hi = p.foot - 0.5;
-			size_t j = (size_t)(std::upper_bound(r_foot.begin(), r_foot.end(), p.foot - p.h) - r_foot.begin());
+			const double hi = p.key - 0.5;
+			size_t j = (size_t)(std::upper_bound(r_foot.begin(), r_foot.end(), p.key - p.h) - r_foot.begin());
 			const size_t rn = r_foot.size();
 			bool joined = false;
 			while (j < rn && r_foot[j] < hi) {
@@ -1771,7 +1798,7 @@ Array EnemyWorld::depth_scan(const PackedFloat64Array &p_chars, const Array &p_e
 			}
 			if (joined) {
 				want[i] = 1;
-				r_foot.push_back(p.foot);
+				r_foot.push_back(p.key);
 				r_x.push_back(p.x);
 				r_hw.push_back(p.hw);
 			}
@@ -2001,6 +2028,7 @@ void EnemyWorld::step(double p_delta) {
 		}
 		const bool frozen = (fl & F_FROZEN) != 0;
 		const bool ranged = (fl & F_RANGED) != 0;
+		const float anchor_x = px[i], anchor_y = py[i];
 		ai_accum[i] += delta;
 
 		float vx = 0.0f, vy = 0.0f;
@@ -2216,9 +2244,15 @@ void EnemyWorld::step(double p_delta) {
 					py[i] = merchant_y + uy * merchant_r;
 				}
 			}
+			push_out_of_blocks(i);
 		}
 		if (frozen || kl_now >= KNOCKBACK_CLAMP_SKIP) {
 			push_out_of_zones(i, t);
+		}
+		if (fl & F_ANCHORED) {
+			px[i] = anchor_x;
+			py[i] = anchor_y;
+			kvx[i] = kvy[i] = 0.0f;
 		}
 
 		target_dist[i] = dist;
@@ -2331,7 +2365,21 @@ void EnemyWorld::step_puppet(int32_t i, float delta) {
 	push_out_of_zones(i, -1);
 }
 
+void EnemyWorld::push_out_of_blocks(int32_t i) {
+	for (int b = 0; b < (int)bz_r.size(); b++) {
+		const float ax = bz_x[b] - px[i], ay = bz_y[b] - py[i];
+		const float ad = std::sqrt(ax * ax + ay * ay);
+		const float ux = ad > 0.5f ? -ax / ad : 0.0f, uy = ad > 0.5f ? -ay / ad : 1.0f;
+		const float zr = uy < 0.0f ? bz_r[b] : zone_r_along(bz_r[b], ux, uy);
+		if (ad < zr) {
+			px[i] = bz_x[b] + ux * zr;
+			py[i] = bz_y[b] + uy * zr;
+		}
+	}
+}
+
 void EnemyWorld::push_out_of_zones(int32_t i, int32_t skip_ghost_target) {
+	push_out_of_blocks(i);
 	const int nt = (int)tx.size();
 	for (int z = 0; z < nt; z++) {
 		if (t_zone[z] <= 0.0f || (z == skip_ghost_target && t_ghost[z])) {

@@ -1,6 +1,6 @@
 extends Node
 
-## Saldırı hızı üst sınırı (2026-10-20: %600 -> %450, 2026-11-07: %450 -> %600, GameManager.ATTACK_SPEED_CAP_PERCENT) + taşmanın CANLI saldırı gücüne dönüşmesi (kullanıcı isteği 2026-10-11; player.gd get_attack_speed_bonus_percent /
+## Saldırı hızı üst sınırı (2026-10-20: %600 -> %450, 2026-11-07: %450 -> %600, GameManager.ATTACK_SPEED_CAP_PERCENT) + taşmanın CANLI gücüne dönüşmesi (kullanıcı isteği 2026-10-11; player.gd get_attack_speed_bonus_percent /
 ## _sync_attack_speed_overflow_ap). Buff kaynaklı taşma kalıcı OLMAMALI.
 
 const PlayerScene: PackedScene = preload("res://scenes/player.tscn")
@@ -37,7 +37,7 @@ func test_below_cap_untouched_and_no_overflow() -> void:
 	p._sync_attack_speed_overflow_ap()
 	assert(absf(p.get_attack_speed_bonus_percent() - 250.0) < 0.01, "sınırın altında bonus aynen gösterilmeli: %f" % p.get_attack_speed_bonus_percent())
 	assert(is_zero_approx(p.get_attack_speed_overflow_percent()))
-	assert(is_equal_approx(p.damage_bonus, ap0), "taşma yokken saldırı gücü değişmemeli")
+	assert(is_equal_approx(p.damage_bonus, ap0), "taşma yokken güç değişmemeli")
 	_cleanup()
 
 
@@ -54,10 +54,10 @@ func test_cap_is_600_and_interval_floor() -> void:
 func test_overflow_gives_half_ap_per_percent() -> void:
 	var p: Node = _make_player()
 	var ap0: float = p.damage_bonus
-	_set_total_bonus(p, GameManager.ATTACK_SPEED_CAP_PERCENT + 100.0) ## 100 puan taşma -> 50 saldırı gücü
+	_set_total_bonus(p, GameManager.ATTACK_SPEED_CAP_PERCENT + 100.0) ## 100 puan taşma -> 50 güç
 	p._sync_attack_speed_overflow_ap()
 	assert(absf(p.get_attack_speed_overflow_percent() - 100.0) < 0.01)
-	assert(absf(p.damage_bonus - (ap0 + 50.0)) < 0.01, "100 puan taşma = +50 saldırı gücü: %f" % (p.damage_bonus - ap0))
+	assert(absf(p.damage_bonus - (ap0 + 50.0)) < 0.01, "100 puan taşma = +50 güç: %f" % (p.damage_bonus - ap0))
 	## aynı değerle tekrar çağrı çift saymamalı
 	p._sync_attack_speed_overflow_ap()
 	assert(absf(p.damage_bonus - (ap0 + 50.0)) < 0.01, "ikinci senkron çift saymamalı")
@@ -74,12 +74,12 @@ func test_temporary_buff_overflow_is_not_permanent() -> void:
 	assert(is_equal_approx(p.damage_bonus, ap0), "buff yokken taşma yok")
 	p.spirit_attack_speed = 0.30
 	p._sync_attack_speed_overflow_ap()
-	assert(p.damage_bonus > ap0 + 1.0, "buff açıkken taşma saldırı gücü vermeli")
+	assert(p.damage_bonus > ap0 + 1.0, "buff açıkken taşma güç vermeli")
 	var during: float = p.damage_bonus
 	assert(during - ap0 == p.attack_speed_overflow_ap() or absf((during - ap0) - p.attack_speed_overflow_ap()) < 0.001)
 	p.spirit_attack_speed = 0.0 ## buff bitti
 	p._sync_attack_speed_overflow_ap()
-	assert(absf(p.damage_bonus - ap0) < 0.001, "buff bitince kazanılan saldırı gücü GERİ ALINMALI (kalıcı olmamalı): %f" % (p.damage_bonus - ap0))
+	assert(absf(p.damage_bonus - ap0) < 0.001, "buff bitince kazanılan güç GERİ ALINMALI (kalıcı olmamalı): %f" % (p.damage_bonus - ap0))
 	_cleanup()
 
 
@@ -95,7 +95,7 @@ func test_other_ap_changes_are_preserved_when_overflow_ends() -> void:
 	_cleanup()
 
 
-## Elara pasifi (2026-10-12 denge; 2026-11-30 sınır %40): gerçekten +%bonus hız (aralık 1/(1+bonus)) ve sınır aşımı -> saldırı gücü dönüşümüne GİRMEZ.
+## Elara pasifi (2026-10-12 denge; 2026-11-30 sınır %40): gerçekten +%bonus hız (aralık 1/(1+bonus)) ve sınır aşımı -> güç dönüşümüne GİRMEZ.
 func test_elara_passive_is_true_fifty_percent_and_not_in_overflow() -> void:
 	var p: Node = _make_player()
 	var saved: int = GameManager.selected_character
@@ -113,7 +113,7 @@ func test_elara_passive_is_true_fifty_percent_and_not_in_overflow() -> void:
 	_set_total_bonus(p, GameManager.ATTACK_SPEED_CAP_PERCENT - 20.0)
 	p._sync_attack_speed_overflow_ap()
 	assert(absf(p.get_attack_speed_bonus_percent() - GameManager.ATTACK_SPEED_CAP_PERCENT) < 0.01, "pasifle toplam sınıra dayanır")
-	assert(is_zero_approx(p.get_attack_speed_overflow_percent()), "pasif taşma->saldırı gücüne girmemeli: %f" % p.get_attack_speed_overflow_percent())
+	assert(is_zero_approx(p.get_attack_speed_overflow_percent()), "pasif taşma->gücüne girmemeli: %f" % p.get_attack_speed_overflow_percent())
 	## Kartlar tek başına tavan + 100 ise taşma 100 (pasiften bağımsız).
 	_set_total_bonus(p, GameManager.ATTACK_SPEED_CAP_PERCENT + 100.0)
 	assert(absf(p.get_attack_speed_overflow_percent() - 100.0) < 0.01, "kart kaynaklı taşma aynen sayılır: %f" % p.get_attack_speed_overflow_percent())

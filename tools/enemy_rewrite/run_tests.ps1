@@ -10,6 +10,7 @@ param(
 	[int]$TimeoutSec = 300 ## 2026-11-16: test_new_enchants.gd (her efsunu gerçek silahla dövüştürür) ~185 sn sürüyor, 180'de "zaman aşımı" düşüyordu
 )
 $godot = "C:\Users\perva\Desktop\Ar$([char]0x015F)iv\Godot_v4.7.2-stable_win64.exe"
+if (-not (Test-Path $godot)) { $godot = Join-Path $env:USERPROFILE ".ziva\engines\godot\4.7.2\Godot.exe" }
 $proj = (Resolve-Path "$PSScriptRoot\..\..").Path
 $tmp = Join-Path $env:TEMP "enemy_rewrite_tests"
 New-Item -ItemType Directory -Force $tmp | Out-Null

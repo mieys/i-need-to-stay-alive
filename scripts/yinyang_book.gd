@@ -1,9 +1,11 @@
 extends RefCounted
+## Yin Yang (madde 1136'den beri MAVİ KÜRE görünümü): mekanik burada, görseller yinyang_projectile / yinyang_light + yildiz_tozu_fx.
 
 
 const KEY := "yinyang"
 const SRC := &"w:yinyang"
-const SHIELD_AP := 0.15
+const SHIELD_AP := 0.08
+const YANG_MULT := 1.25
 const RISE := 0.2
 const RISE_H := 13.0
 const SPIN_R := 3.6
@@ -12,21 +14,9 @@ const DRIFT := 4.0
 const LIGHT_SPEED := 230.0
 const LIGHT_MIN := 0.22
 const LIGHT_MAX := 0.9
-const WORLD_PX := 0.575
 const WAIST := Vector2(0.0, 1.0)
 const FULL_RATIO := 0.999
 const Z_FRONT := 60
-
-const ORB_DARK: Texture2D = preload("res://assets/fx/yinyang/orb_dark.png")
-const ORB_LIGHT: Texture2D = preload("res://assets/fx/yinyang/orb_light.png")
-const STAR: Texture2D = preload("res://assets/fx/yinyang/star.png")
-
-const TRAIL_DARK: Array[Color] = [Color(0, 0, 0, 0), Color(0.024, 0.02, 0.035, 0.5), Color(0.18, 0.165, 0.227, 0.7),
-	Color(0.18, 0.165, 0.227, 0.8), Color(0.29, 0.267, 0.345, 0.85)]
-const TRAIL_LIGHT: Array[Color] = [Color(0, 0, 0, 0), Color(0.431, 0.392, 0.314, 0.45), Color(0.847, 0.8, 0.682, 0.7),
-	Color(0.949, 0.918, 0.839, 0.85), Color(1.0, 0.992, 0.965, 0.95)]
-const TRAIL_LEN_PX := 11.0
-const TRAIL_WIDTH_PX := 3.4
 
 
 static func rise_offsets(t: float, drift_dir: Vector2) -> Array:
@@ -81,7 +71,7 @@ static func pick_recipient(owner: Node, range_px: float = 0.0) -> Node2D:
 
 
 static func my_peer(tree: SceneTree) -> int:
-	if NetworkManager.is_multiplayer_active and tree.get_multiplayer().has_multiplayer_peer():
+	if NetworkManager.net_active(tree.current_scene) and tree.get_multiplayer().has_multiplayer_peer():
 		return tree.get_multiplayer().get_unique_id()
 	return 1
 
@@ -145,8 +135,10 @@ static func resolve_hit(weapon: Node, body: Node, rcp: Node2D, decided_yin: bool
 	else:
 		var amount: float = ap * stat(weapon, "ys_shield", SHIELD_AP)
 		if shield_ratio(rcp) < stat(weapon, "yang_th", 0.3):
-			amount *= stat(weapon, "yang_mult", 1.5)
+			amount *= stat(weapon, "yang_mult", YANG_MULT)
 		give_shield(owner, rcp, amount)
+		if has_beh:
+			(beh as Node).call("combo_emit", "yin_shield", {"rcp": rcp, "amount": amount})
 	if has_beh and (beh as Node).has_method("on_yinyang_hit"):
 		(beh as Node).call("on_yinyang_hit", body)
 
@@ -161,12 +153,18 @@ static func idle_shot(weapon: Node2D) -> bool:
 	var ap: float = float(owner.get("damage_bonus")) if "damage_bonus" in owner else 10.0
 	var amount: float = ap * stat(weapon, "ys_shield", SHIELD_AP)
 	if shield_ratio(rcp) < stat(weapon, "yang_th", 0.3):
-		amount *= stat(weapon, "yang_mult", 1.5)
+		amount *= stat(weapon, "yang_mult", YANG_MULT)
 	give_shield(owner, rcp, amount)
 	var from: Vector2 = weapon.global_position
 	spawn_idle_light(weapon.get_tree(), from, rcp, owner as Node2D)
-	if NetworkManager.is_multiplayer_active:
+	## Küre ışığın gittiği yöne de yumuşakça yaklaşıp döner (madde 1136, WeaponJuice.orb_lunge); uzak kopya fire_anim ile.
+	var to_rcp: Vector2 = rcp.global_position - from
+	if weapon.has_method("_do_recoil"):
+		weapon.call("_do_recoil", to_rcp)
+	if NetworkManager.net_active(weapon):
 		NetworkManager.send_player_vfx(my_peer(weapon.get_tree()), "yinyang_idle", from, {"rcp": peer_of(rcp)})
+		if weapon.has_method("_broadcast_weapon_fire_anim"):
+			weapon.call("_broadcast_weapon_fire_anim", to_rcp)
 	return true
 
 
@@ -181,11 +179,3 @@ static func spawn_idle_light(tree: SceneTree, from: Vector2, rcp: Node2D, owner:
 	tree.current_scene.add_child(light)
 	return light
 
-
-static func make_trail(parent: Node, pal: Array[Color]) -> Sprite2D:
-	var tr = ElaraFx.Trail.new()
-	tr.pal = pal
-	tr.len_px = TRAIL_LEN_PX
-	tr.width_px = TRAIL_WIDTH_PX
-	parent.add_child(tr)
-	return tr

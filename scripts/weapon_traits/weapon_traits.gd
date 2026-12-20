@@ -27,301 +27,302 @@ static func script_path(id: String) -> String:
 const DEFS := {
 	"ates_nefesi": {
 		"weapons": ["fire_staff"], "name": "Ateş Nefesi", "element": "yanma",
-		"desc": "Asa mermi atmaz; en yakın düşmana doğru sürekli bir alev püskürtür ve alevin içindeki herkesi yakar.",
-		"base": {"text": "160 birim uzunluğunda bir alev püskürtürsün: ağızda ince bir hat, ucunda kabaran bir ateş bulutu. Alevin değdiği herkes 0,36 saniyede bir saldırı gücünün %27'si kadar hasar alır (saniyede %76) ve 3 saniye yanar (saniyede saldırı gücünün %14'ü). Püskürtme saldırı hızınla hızlanır.",
+		"desc": "Mermi atmaz; en yakın düşmana sürekli alev püskürtür. Alevin değdiği herkes hasar alır ve bir süre yanar.",
+		"base": {"text": "160 birim uzunluğunda bir alev püskürtürsün: ağızda ince bir hat, ucunda kabaran bir ateş bulutu. Alevin değdiği herkes 0,36 saniyede bir gücünün %27'si kadar hasar alır (saniyede %76) ve 3 saniye yanar (saniyede gücünün %14'ü). Püskürtme silah hızınla hızlanır.",
 			"set": {"spray_range": 160.0, "spray_tick": 0.25, "spray_ap": 0.27, "spray_rate": 0.0,
 				"elem_ap": 0.14, "elem_dur": 3.0, "elem_dur_mult": 1.0, "spray_push": 0.0, "tip_bonus": 0.0}},
-		"upgrades": [
-			{"name": "Kavurucu Uç", "text": "Alevin ucundaki ateş bulutuna yakalanan düşmanlar %40 fazla hasar alır.",
-				"set": {"tip_bonus": 0.4}},
-			{"name": "Yoğun Alev", "text": "Püskürtme %20 daha sık hasar verir (0,36 → 0,30 saniyede bir).", "add": {"spray_rate": 0.2}},
-			{"name": "Kalıcı Yanık", "text": "Yanma süresi %30 uzar (3 → 3,9 saniye).", "add": {"elem_dur_mult": 0.3}},
-			{"name": "Nefes Basıncı", "text": "Alev değdiği düşmanları hafifçe geri iterek yaklaşmalarını engeller (bosslar hariç).", "set": {"spray_push": 14.0}},
-		],
-		"final": {"name": "Ejderha Nefesi", "text": "Isınan Nefes: kesintisiz püskürttükçe alev ısınır, hasarı her saniye %15 artar (en çok %45; püskürtme kesilince sıfırlanır). Alevin ucuna saniyede bir lav birikintisi düşer: 3 saniye kalır, içindekiler saniyede saldırı gücünün %20'si kadar yanar.",
-			"set": {"heat": true, "heat_rate": 0.15, "heat_cap": 0.45, "dragon": true}},
 	},
 	"wind_sword": {
 		"weapons": ["uzunkilic"], "name": "Wind Sword", "element": "fiziksel",
-		"desc": "Kılıç savuruşları şansa bağlı olarak düşmanları savuran ileri doğru bir rüzgar dalgası yaratır.",
-		"base": {"text": "Her savuruş %50 ihtimalle ileri doğru 180 birim giden bir rüzgar dalgası yaratır: değdiği düşmanlara saldırı gücünün %75'i kadar hasar verir ve onları 60 birim savurur.",
+		"desc": "Bazı savuruşlar ileri doğru bir rüzgâr dalgası çıkarır; dalga değdiği düşmanlara vurur ve onları geri savurur.",
+		"base": {"text": "Her savuruş %50 ihtimalle ileri doğru 180 birim giden bir rüzgar dalgası yaratır: değdiği düşmanlara gücünün %75'i kadar hasar verir ve onları 60 birim savurur.",
 			"set": {"wave_chance": 0.5, "wave_ap": 0.75, "wave_range": 180.0, "wave_width": 40.0, "wave_push": 60.0, "wave_slow": 0.0}},
-		"upgrades": [
-			{"name": "Yükselen Akım", "text": "Rüzgar dalgası oluşturma şansı: %50 → %65.", "add": {"wave_chance": 0.15}},
-			{"name": "Hırçın Rüzgar", "text": "Rüzgar dalgasının hasarı: saldırı gücünün %75'i → %95'i.", "add": {"wave_ap": 0.2}},
-			{"name": "Hava Presi", "text": "İtme mesafesi %40 artar (60 → 84 birim) ve savrulan düşmanlar 1,5 saniye %30 yavaşlar.",
-				"add": {"wave_push": 24.0}, "set": {"wave_slow": 0.3}},
-			{"name": "Genişleyen Tayfun", "text": "Rüzgar dalgasının genişliği ve menzili %35 büyür (menzil 180 → 243 birim).",
-				"add": {"wave_range": 63.0, "wave_width": 14.0}},
-		],
-		"final": {"name": "Fırtına Biçici", "text": "Her savuruş rüzgar dalgası yaratır. Dalganın duvara ya da engele çarptırdığı düşmanlar %100 ek hasar alır ve 1 saniye sersemler.",
-			"set": {"wave_chance_final": 1.0, "wall_slam": true}},
 	},
 	"sismik_dalga": {
 		"weapons": ["topuz"], "name": "Sismik Dalga", "element": "fiziksel",
-		"desc": "Balyoz yere vurduğunda şansa bağlı olarak vuruş noktasından yayılan, düşmanları sarsan bir şok dalgası çıkar.",
-		"base": {"text": "Her vuruş %40 ihtimalle vuruş noktasından yayılan bir dalga çıkarır (4 vuruş üst üste çıkmazsa sonraki kesin çıkar): 110 birim içindeki en yakın 4 düşmana saldırı gücünün %50'si kadar hasar verir (kalabalıkta fazlası %35'ini alır) ve hepsini 20 birim sarsar (balyozun menzilinden atmaz).",
-			"set": {"seis_chance": 0.40, "seis_pity": 4, "seis_radius": 110.0, "seis_ap": 0.5, "seis_push": 20.0, "seis_pulses": 1}},
-		"upgrades": [
-			{"name": "Halka Yankısı", "text": "Dalga ihtimali: %40 → %50.", "add": {"seis_chance": 0.10}},
-			{"name": "Genişleyen Halka", "text": "Dalganın yarıçapı %25 büyür (110 → 137,5 birim).", "add": {"seis_radius": 27.5}},
-			{"name": "Tok Darbe", "text": "Dalganın hasarı saldırı gücünün %50'si → %70'i olur, itme 20 → 30 birim.", "add": {"seis_ap": 0.2, "seis_push": 10.0}},
-			{"name": "Çift Nabız", "text": "Tek dalga yerine art arda 2 dalga yayılır.", "add": {"seis_pulses": 1}},
-		],
-		"final": {"name": "Episantr", "text": "Dalga ihtimali %60 olur. Dalga düşmanları 1,5 saniye yere serer (sersemletir); savrulan düşmanlar birbirine çarparsa ikisi de saldırı gücünün %30'u kadar hasar alır.",
-			"set": {"seis_chance_final": 0.6, "seis_knockdown": 1.5, "seis_collide": 0.3}},
+		"desc": "Bazı vuruşlar yerden bir şok dalgası yayar; dalga çevredeki düşmanlara hasar verir ve onları sarsar.",
+		"base": {"text": "Her vuruş %40 ihtimalle vuruş noktasından yayılan bir dalga çıkarır (4 vuruş üst üste çıkmazsa sonraki kesin çıkar): 110 birim içindeki en yakın 4 düşmana gücünün %50'si kadar hasar verir (kalabalıkta fazlası %35'ini alır) ve hepsini 20 birim sarsar (balyozun menzilinden atmaz).",
+			"set": {"seis_chance": 0.40, "seis_pity": 4, "seis_radius": 110.0, "seis_ap": 0.5, "seis_push": 20.0, "seis_pulses": 1, "seis_targets": 4}},
 	},
 	"kanayan_kesikler": {
 		"weapons": ["dagger"], "name": "Kanayan Kesikler", "element": "kanama",
-		"desc": "Her vuruş üst üste binen bir kanama bırakır; kombonun son vuruşu kanamaları anında patlatır.",
-		"base": {"text": "Her vuruş 4 saniyelik bir kanama yığını bırakır (yığın başına saniyede saldırı gücünün %6'sı). Yığınlar 5'e kadar üst üste biner. Kombonun 3. vuruşu hedefteki kanamaları anında patlatır: kalan hasarın tamamı tek seferde verilir.",
+		"desc": "Her vuruş kanama bırakır ve kanamalar üst üste biner. Kombonun 3. vuruşu hedefteki tüm kanamayı tek seferde patlatır.",
+		"base": {"text": "Her vuruş 4 saniyelik bir kanama yığını bırakır (yığın başına saniyede gücünün %6'sı). Yığınlar 5'e kadar üst üste biner. Kombonun 3. vuruşu hedefteki kanamaları anında patlatır: kalan hasarın tamamı tek seferde verilir.",
 			"set": {"kb_ap": 0.06, "kb_dur": 4.0, "kb_cap": 5, "kb_combo": 3, "kb_burst": 1.0, "kb_spread": false}},
-		"upgrades": [
-			{"name": "Derin Kesik", "text": "Kanama hasarı: yığın başına saniyede saldırı gücünün %6'sı → %8'i.", "add": {"kb_ap": 0.02}},
-			{"name": "Uzun Kanama", "text": "Kanama 2 saniye daha uzun sürer (4 → 6 sn).", "add": {"kb_dur": 2.0}},
-			{"name": "Kalın Damar", "text": "Kanama yığın sınırı 5 → 8.", "add": {"kb_cap": 3}},
-			{"name": "Kan Patlaması", "text": "Kombonun 3. vuruşundaki patlama hasarı %50 artar.", "add": {"kb_burst": 0.5}},
-		],
-		"final": {"name": "Kızıl Hasat", "text": "Kanayan bir düşman ölünce yığınlarının tamamı 100 birim içindeki en yakın düşmana geçer. Patlatma kombosu 3 vuruştan 2 vuruşa düşer.",
-			"set": {"kb_spread": true, "kb_combo": 2}},
 	},
 	"kanli_pence": {
 		"weapons": ["pence"], "name": "Kanlı Tırpan", "element": "kanama",
-		"desc": "Tırpan darbeleri kanama bırakır; her tırpan darbesinde can kazanırsın.",
-		"base": {"text": "Her tırpan darbesi 3 saniyelik kanama bırakır (ana hedefte saniyede saldırı gücünün %30'u, alandaki diğer yaratıklarda %20'si; birikmez, her vuruş süreyi yeniler). Ana hedefe her tırpan darbesinde verdiğin hasarın %1'i kadar can kazanırsın (alandaki diğer yaratıklardan ve kanama hasarından can gelmez).",
+		"desc": "Tırpan darbeleri kanama bırakır; ana hedefe her vurduğunda biraz can kazanırsın.",
+		"base": {"text": "Her tırpan darbesi 3 saniyelik kanama bırakır (ana hedefte saniyede gücünün %30'u, alandaki diğer yaratıklarda %20'si; birikmez, her vuruş süreyi yeniler). Ana hedefe her tırpan darbesinde verdiğin hasarın %1'i kadar can kazanırsın (alandaki diğer yaratıklardan ve kanama hasarından can gelmez).",
 			"set": {"kp_ap": 0.30, "kp_area": 0.6667, "kp_dur": 3.0, "kp_leech": 0.01, "bleeding_bonus": 0.0, "kp_kill_haste": 0.0, "kp_kill_heal": 0.0}},
-		"upgrades": [
-			{"name": "Derin Biçiş", "text": "Kanama hasarı: saniyede saldırı gücünün %30'u → %35'i (alandaki diğerlerinde %20 → %23).", "add": {"kp_ap": 0.05}},
-			{"name": "Uzun Kanama", "text": "Kanama 1,5 saniye daha uzun sürer (3 → 4,5 sn).", "add": {"kp_dur": 1.5}},
-			{"name": "Kan Emici", "text": "Can emme oranı: %1 → %2.", "add": {"kp_leech": 0.01}},
-			{"name": "Yırtıcı Darbe", "text": "Kanayan düşmana verdiğin hasar %15 artar.", "set": {"bleeding_bonus": 0.15}},
-		],
-		"final": {"name": "Kan Susuzluğu", "text": "Kanayan bir düşmanı öldürdüğünde 3 saniye boyunca saldırı hızın %20 artar ve maksimum canının %0,5'i kadar iyileşirsin.",
-			"set": {"kp_kill_haste": 0.2, "kp_kill_heal": 0.005}},
 	},
 	"zincir_yildirim": {
 		"weapons": ["lightning_staff"], "name": "Zincir Yıldırım", "element": "sok",
-		"desc": "Işın hedefinden en yakın düşmanlara zincirleme atlar.",
+		"desc": "Kesintisiz bir şimşek ışını tutar; ışın hedeften yakındaki düşmanlara da zincirleme atlar.",
 		"base": {"text": "Işın hedefinden en yakın 2 düşmana atlar (165 birim içinde, hasarın %50'si).",
 			"set": {"chain_add": 2, "chain_pct": 0.50, "chain_range": 0.75, "chain_slow": 0.0}},
-		"upgrades": [
-			{"name": "Güçlü Atlayış", "text": "Atlayan şimşeğin hasarı: ışının %50'si → %65'i.", "add": {"chain_pct": 0.15}},
-			{"name": "Geniş Zincir", "text": "Atlama menzili %40 uzar (165 → 231 birim).", "add": {"chain_range": 0.3}},
-			{"name": "Üçüncü Halka", "text": "Atlama sayısı 2 → 3.", "add": {"chain_add": 1}},
-			{"name": "Çarpılma", "text": "Atlayan şimşeğin vurduğu düşmanlar 1 saniye %25 yavaşlar.", "set": {"chain_slow": 0.25}},
-		],
-		"final": {"name": "Fırtına Zinciri", "text": "Atlama sayısı 2 daha artar ve atlayan şimşeklerin hasarı ışının %100'üne çıkar.",
-			"add": {"chain_add": 2}, "set": {"chain_pct": 1.0}},
 	},
 	"seri_parmak": {
 		"weapons": ["tabanca"], "name": "Seri Parmak", "element": "fiziksel",
-		"desc": "Her öldürme saldırı hızını geçici olarak artırır; atışlar sıklaşır.",
-		"base": {"text": "Öldürdüğün her düşman 3 saniye boyunca saldırı hızını %12 artırır. Etki 5 kata kadar üst üste biner ve her öldürme süreyi yeniler.",
+		"desc": "Her öldürme silah hızını birkaç saniye artırır; art arda öldürdükçe etki birikir.",
+		"base": {"text": "Öldürdüğün her düşman 3 saniye boyunca silah hızını %12 artırır. Etki 5 kata kadar üst üste biner ve her öldürme süreyi yeniler.",
 			"set": {"sp_per": 0.12, "sp_cap": 5, "sp_dur": 3.0, "sp_extra": 0.0, "sp_full_double": false}},
-		"upgrades": [
-			{"name": "Hızlı Parmak", "text": "Yığın başına saldırı hızı: %12 → %15.", "add": {"sp_per": 0.03}},
-			{"name": "Uzun Seri", "text": "Yığınlar 1,5 saniye daha uzun sürer (3 → 4,5 sn).", "add": {"sp_dur": 1.5}},
-			{"name": "Çifte Seri", "text": "Yığın sınırı 5 → 7.", "add": {"sp_cap": 2}},
-			{"name": "Kurşun Yağmuru", "text": "3 ve üstü yığındayken her atış %20 ihtimalle ek bir mermi daha atar.", "set": {"sp_extra": 0.2}},
-		],
-		"final": {"name": "Ölüm Sağanağı", "text": "Yığın sınırı 3 artar ve sınıra ulaşınca her atış iki mermi atar.",
-			"add": {"sp_cap": 3}, "set": {"sp_full_double": true}},
 	},
 	"sicrayan_zehir": {
 		"weapons": ["tuftuf"], "name": "Sıçrayan Zehir", "element": "zehir",
-		"desc": "Atışları zehirler; zehirlediğin bir düşman ölünce zehir cesedinden en yakın düşmana sıçrar.",
-		"base": {"text": "Her atış düşmanı 6 saniye zehirler (saniyede saldırı gücünün %50'si; yığılmaz, tekrar vurmak yalnızca süreyi tazeler). Zehirlediğin düşman zehirliyken ölürse (kim öldürürse öldürsün) cesedinden bir damla 160 birim içindeki en yakın düşmana sıçrar: saldırı gücünün %100'ü kadar hasar verir ve onu da zehirler. Bir zincir en çok 4 kez sıçrar.",
+		"desc": "Atışların düşmanı zehirler. Zehirli düşman ölünce zehir yakındaki başka bir düşmana sıçrar.",
+		"base": {"text": "Her atış düşmanı 6 saniye zehirler (saniyede gücünün %50'si; yığılmaz, tekrar vurmak yalnızca süreyi tazeler). Zehirlediğin düşman zehirliyken ölürse (kim öldürürse öldürsün) cesedinden bir damla 160 birim içindeki en yakın düşmana sıçrar: gücünün %100'ü kadar hasar verir ve onu da zehirler. Bir zincir en çok 4 kez sıçrar.",
 			"set": {"poison_stacks": 1, "poison_dps": 0.50, "poison_dur": 6.0, "poison_cap": 1.0, "leap_ap": 1.0, "leap_range": 160.0, "leap_hops": 4, "leap_count": 1}},
-		"upgrades": [
-			{"name": "Keskin Damla", "text": "Sıçrama hasarı: saldırı gücünün %100'ü → %120'si.", "add": {"leap_ap": 0.2}},
-			{"name": "Uzun Zincir", "text": "Bir zincir en çok 4 → 5 kez sıçrar.", "add": {"leap_hops": 1}},
-			{"name": "Uzak Sıçrayış", "text": "Sıçrama menzili 160 → 200 birim.", "add": {"leap_range": 40.0}},
-			{"name": "Uzun Etki", "text": "Zehir 2 saniye daha uzun sürer (6 → 8 sn); zehirli düşmanın ölüp damla sıçratabileceği süre de uzar.", "add": {"poison_dur": 2.0}},
-		],
-		"final": {"name": "Kara Veba", "text": "Zehirli düşman ölünce iki damla iki ayrı düşmana sıçrar.", "set": {"leap_count": 2}},
 	},
 	"delici_mermi": {
 		"weapons": ["tufek"], "name": "Delici Mermi", "element": "fiziksel",
-		"desc": "Mermi bir düşmanda durmaz, arkasındakileri de delip geçer ve her delişte güçlenir.",
+		"desc": "Mermi ilk düşmanda durmaz, arkasındaki düşmanları da delip geçer.",
 		"base": {"text": "Mermi arkasındaki 2 düşmanı da deler (toplam 3 düşmana vurur); delinen düşmanlar hasarın %70'ini alır.",
 			"set": {"pierce": 2, "pierce_pct": 0.7, "pierce_ramp": 0.0, "proj_speed": 1.0, "slow_pct": 0.0, "shield_pen": 0.0}},
-		"upgrades": [
-			{"name": "Sivri Uç", "text": "Delinen düşman sayısı 2 → 3.", "add": {"pierce": 1}},
-			{"name": "Kinetik Enerji", "text": "Delinen her düşmanla mermi hasarı %10 artar.", "add": {"pierce_ramp": 0.10}},
-			{"name": "Hızlı Mermi", "text": "Mermi %25 daha hızlı uçar.", "set": {"proj_speed": 1.25}},
-			{"name": "Ezici Darbe", "text": "Vurulan düşmanlar 1 saniye %20 yavaşlar.", "set": {"slow_pct": 0.2, "slow_dur": 1.0}},
-		],
-		"final": {"name": "Zırh Delen Salvo", "text": "Mermi 3 düşman daha deler ve düşmanların kalkan korumasını %30 yok sayar.",
-			"add": {"pierce": 3}, "set": {"shield_pen": 0.3}},
 	},
 	"dip_atis": {
 		"weapons": ["pompali"], "name": "Dip Atış", "element": "fiziksel",
-		"desc": "Her atış koni şeklinde saçılan saçmalar atar; hedef ne kadar yakınsa o kadar çok saçma isabet eder.",
-		"base": {"text": "Her atış 6 saçma atar (14°'lik, ortaya yoğun koni); her saçma saldırı gücünün %42'sini vurur. Yakındaki hedefe hepsi isabet eder (toplam %252), orta mesafede 4, uzakta 2 saçma.",
-			"set": {"pellets": 6, "cone_mult": 1.0, "push": 0.0, "full_every": 0}},
-		"upgrades": [
-			{"name": "Çift Dolum", "text": "Saçma sayısı 2 artar (6 → 8).", "add": {"pellets": 2}},
-			{"name": "Sıkı Demet", "text": "Koni %35 daralır (14° → 9,1°); orta ve uzak mesafede daha çok saçma isabet eder.", "set": {"cone_mult": 0.65}},
-			{"name": "Kırıcı Darbe", "text": "100 birim içinde vurduğun sıradan yaratıklar geri itilir (bosslar ve elitler itilmez).", "set": {"push": 28.0}},
-			{"name": "Tam Yük", "text": "Her 4. atış çift yüktür: saçma sayısı iki katına çıkar ve koni %30 genişler.", "set": {"full_every": 4}},
-		],
-		"final": {"name": "Kasırga Yükü", "text": "Saçma sayısı 4 artar ve Tam Yük her 3. atışta çıkar.",
-			"add": {"pellets": 4}, "set": {"full_every": 3}},
+		"desc": "Her atış koni şeklinde saçma saçar; hedefe ne kadar yakınsan o kadar çok saçma isabet eder.",
+		"base": {"text": "Her atış 6 saçma atar (14°'lik, ortaya yoğun koni); her saçma gücünün %42'sini vurur. Yakındaki hedefe hepsi isabet eder (toplam %252), orta mesafede 4, uzakta 2 saçma.",
+			"set": {"pellets": 6, "cone_mult": 1.0, "push": 0.0, "full_every": 0, "pellet_bonus": 0.0}},
 	},
 	"kizisan_namlu": {
 		"weapons": ["makineli"], "name": "Kızışan Namlu", "element": "fiziksel",
-		"desc": "Şarjör yavaş başlar, her atışta biraz daha hızlanır; şarjör bitince doldurulur ve hız başa döner.",
-		"base": {"text": "30 mermilik şarjör. İlk atışlar saniyede ~2 mermi; her atış bir öncekinden %8 daha çabuk çıkar ve şarjörün son mermilerinde saniyede ~12 mermiye ulaşır. Şarjör bitince doldurulur (~3,4 sn) ve hız başa döner. Saldırı hızı hepsini hızlandırır.",
-			"set": {"mag_add": 0, "hot_start": 0, "hot_dmg": 0.0, "ramp_floor_mult": 1.0, "hot_pierce": false}},
-		"upgrades": [
-			{"name": "Uzatılmış Şarjör", "text": "Şarjör 10 mermi büyür (30 → 40); doldurma süresi değişmez. Eklenen mermiler en yüksek hızda çıkar.", "add": {"mag_add": 10}},
-			{"name": "Tamburlu Şarjör", "text": "Şarjör 10 mermi daha büyür (diğer kartla birlikte 30 → 50); doldurma süresi değişmez.", "add": {"mag_add": 10}},
-			{"name": "Sıcak Namlu", "text": "Doldurmadan sonra namlu soğumaz: yeni şarjör ısınmış başlar (ilk atışlar saniyede ~2 yerine ~5 mermi).", "set": {"hot_start": 10}},
-			{"name": "Kızgın Mermiler", "text": "En yüksek hızdayken çıkan mermiler %25 fazla hasar verir.", "set": {"hot_dmg": 0.25}},
-		],
-		"final": {"name": "Kurşun Fırtınası", "text": "En yüksek hız %33 artar (saniyede ~12 → ~16 mermi). En yüksek hızdaki mermiler hedefi delip arkasındaki ilk düşmana da tam hasar verir.",
-			"set": {"ramp_floor_mult": 0.75, "hot_pierce": true}},
+		"desc": "Şarjör yavaş başlar, ateş ettikçe hızlanır; şarjör bitince doldurulur ve hız başa döner.",
+		"base": {"text": "30 mermilik şarjör. İlk atışlar saniyede ~2 mermi; her atış bir öncekinden %8 daha çabuk çıkar ve şarjörün son mermilerinde saniyede ~12 mermiye ulaşır. Şarjör bitince doldurulur (~3,4 sn) ve hız başa döner. Silah hızı hepsini hızlandırır.",
+			"set": {"mag_add": 0, "hot_start": 0, "hot_dmg": 0.0, "ramp_floor_mult": 1.0, "hot_pierce": false, "reload_cut": 0.0, "ramp_speed": 0.0}},
 	},
 	"yankilanan_buyu": {
 		"weapons": ["arcane"], "name": "Yankılanan Büyü", "element": "kaos",
-		"desc": "Asanın her 3. isabeti hedefin yerinde bir kaos yarığı açar; kısa süre sonra yarık patlar.",
+		"desc": "Her 3. isabette hedefin yerinde bir kaos yarığı açılır; yarık kısa süre sonra patlayıp çevresine hasar verir.",
 		"base": {"text": "Asanın her 3. isabeti (hangi düşmana olursa olsun) hedefin yerinde bir kaos yarığı açar. 0,8 saniye sonra yarık patlar: 45 birim içindekilere silah hasarının %100'ü kadar vurur.",
 			"set": {"echo_chance": 0.0, "echo_pity": 2, "echo_delay": 0.8, "echo_dmg": 1.0, "echo_radius": 45.0, "echo_repeat": 0, "echo_stun": 0.0}},
-		"upgrades": [
-			{"name": "Sık Yankı", "text": "Yarık her 3. yerine her 2. isabette açılır.", "add": {"echo_pity": -1}},
-			{"name": "Güçlü Yankı", "text": "Yankı patlamasının hasarı: silah hasarının %100'ü → %120'si.", "add": {"echo_dmg": 0.2}},
-			{"name": "Geniş Yankı", "text": "Yankı patlamasının alanı 45 → 60 birim.", "add": {"echo_radius": 15.0}},
-			{"name": "Çift Yankı", "text": "Yankı 0,5 saniye sonra bir kez daha patlar (hasarın %50'si).", "add": {"echo_repeat": 1}},
-		],
-		"final": {"name": "Çınlayan Boşluk", "text": "Yarık bir isabet daha erken açılır (Sık Yankı ile birlikte her isabette) ve patlamaya yakalananlar 0,5 saniye sersemler.",
-			"add": {"echo_pity": -1}, "set": {"echo_stun": 0.5}},
 	},
 	"cirit": {
 		"weapons": ["mizrak"], "name": "Cirit", "element": "fiziksel",
-		"desc": "Birkaç saplamada bir mızrağını düz bir hatta fırlatırsın; cirit yolundaki herkesi delip geçer.",
-		"base": {"text": "Her 4. saplamada mızrağı hedefe doğru fırlatırsın: cirit senden 280 birim uzağa kadar düz bir hatta uçar ve yolundaki tüm düşmanlara saldırı gücünün %90'ı kadar hasar verir (saplamanın kendi hasarı da hedefe ve arkasındakilere işler). Mızrak 0,4 saniye sonra elinde yeniden belirir.",
+		"desc": "Saplama hedefin arkasındakilere de işler. Her 4. saplamada mızrağı fırlatırsın; cirit yolundaki herkesi deler.",
+		"base": {"text": "Her 4. saplamada mızrağı hedefe doğru fırlatırsın: cirit senden 280 birim uzağa kadar düz bir hatta uçar ve yolundaki tüm düşmanlara gücünün %90'ı kadar hasar verir (saplamanın kendi hasarı da hedefe ve arkasındakilere işler). Mızrak 0,4 saniye sonra elinde yeniden belirir.",
 			"set": {"cirit_every": 4, "cirit_range": 280.0, "cirit_speed": 1.0, "cirit_ap": 0.9, "cirit_vuln": 0.0, "cirit_skewer": 0}},
-		"upgrades": [
-			{"name": "Hafif Cirit", "text": "Cirit her 4. saplama yerine her 3. saplamada fırlatılır.", "add": {"cirit_every": -1}},
-			{"name": "Uzun Atış", "text": "Ciritin menzili 280 → 360 birim, cirit %25 daha hızlı uçar.", "add": {"cirit_range": 80.0, "cirit_speed": 0.25}},
-			{"name": "Ağır Uç", "text": "Ciritin hasarı: saldırı gücünün %90'ı → %120'si.", "add": {"cirit_ap": 0.3}},
-			{"name": "Yarık Zırh", "text": "Ciritin vurduğu düşmanlar 3 saniye boyunca mızrağından %15 fazla hasar alır.", "set": {"cirit_vuln": 0.15}},
-		],
-		"final": {"name": "Şişleyen Cirit", "text": "Cirit vurduğu ilk 3 düşmanı ucuna geçirip yolun sonuna kadar sürükler ve orada yere çakılır: şişlenen düşmanlar 1 saniye sersemler ve saldırı gücünün %100'ü kadar ek hasar alır, çakıldığı yerin 70 birim çevresindekiler saldırı gücünün %50'si kadar hasar alır. Bosslar sürüklenmez, sadece hasar alır.",
-			"set": {"cirit_skewer": 3}},
 	},
 	"uclu_ok": {
 		"weapons": ["yay"], "name": "Üçlü Ok", "element": "fiziksel",
-		"desc": "Belirli aralıklarla ana okun yanında yelpaze halinde ek oklar çıkar.",
+		"desc": "Her 3. atışta ana okun iki yanından yelpaze şeklinde ek oklar çıkar.",
 		"base": {"text": "Her 3. atışta ana okun yanında 2 ok daha yelpaze halinde çıkar (yan oklar hasarın %60'ı).",
 			"set": {"fan_every": 3, "fan_extra": 2, "fan_deg": 10.0, "fan_dmg": 0.6, "fan_haste": 0.0, "pierce": 0}},
-		"upgrades": [
-			{"name": "Seri Çekiş", "text": "Yelpaze her 3. atış yerine her 2. atışta çıkar.", "add": {"fan_every": -1}},
-			{"name": "Keskin Yan Oklar", "text": "Yan okların hasarı: ana okun %60'ı → %75'i.", "add": {"fan_dmg": 0.15}},
-			{"name": "Geniş Yelpaze", "text": "Yan ok sayısı 2 → 4 (toplam 5 ok).", "add": {"fan_extra": 2}},
-			{"name": "Delici Uçlar", "text": "Oklar bir düşmanı delip geçer.", "set": {"pierce": 1}},
-		],
-		"final": {"name": "Ok Yağmuru Salvosu", "text": "Yan ok sayısı 2 daha artar ve her yelpazeden sonra 1,5 saniye boyunca saldırı hızın %30 artar.",
-			"add": {"fan_extra": 2}, "set": {"fan_haste": 0.3}},
 	},
 	"balista": {
 		"weapons": ["crossbow"], "name": "Balista", "element": "fiziksel",
-		"desc": "Belirli atışlarda isabet ettiğin yere gökten dev bir balista oku düşer ve çevresindekilere hasar verir.",
-		"base": {"text": "Her 4. atışın isabet ettiği yere dev bir balista oku düşer: 70 birim içindekilere saldırı gücünün %150'si kadar hasar verir.",
+		"desc": "Her 4. atışta isabet ettiğin yere gökten dev bir ok düşer ve çevresine hasar verir.",
+		"base": {"text": "Her 4. atışın isabet ettiği yere dev bir balista oku düşer: 70 birim içindekilere gücünün %150'si kadar hasar verir.",
 			"set": {"bal_every": 4, "bal_ap": 1.5, "bal_radius": 70.0, "bal_stun": 0.0, "bal_second": 0.0}},
-		"upgrades": [
-			{"name": "Sık Kuşatma", "text": "Balista oku her 4. atış yerine her 3. atışta düşer.", "add": {"bal_every": -1}},
-			{"name": "Demir Uç", "text": "Balista okunun hasarı: saldırı gücünün %150'si → %200'ü.", "add": {"bal_ap": 0.5}},
-			{"name": "Geniş Krater", "text": "Okun etki alanı %30 büyür (70 → 91 birim).", "add": {"bal_radius": 21.0}},
-			{"name": "Sarsıcı Düşüş", "text": "Okun düştüğü yerdeki düşmanlar 0,5 saniye sersemler.", "set": {"bal_stun": 0.5}},
-		],
-		"final": {"name": "Çifte Kuşatma", "text": "Balista iki ok indirir: ikinci ok 0,45 saniye sonra aynı yere düşer ve ilk ok kadar vurur.",
-			"set": {"bal_second": 1.0}},
 	},
 	"seken_celik": {
 		"weapons": ["boomerang"], "name": "Seken Çelik", "element": "fiziksel",
-		"desc": "Çakram çarptığı düşmandan sana dönmek yerine yakındaki başka bir düşmana seker.",
+		"desc": "Çakram çarptığı düşmandan önce yakındaki başka bir düşmana seker, sonra sana döner.",
 		"base": {"text": "Çakram çarptığı düşmandan sana dönmek yerine 100 birim içindeki en yakın başka düşmana bir kez seker (sekmede hasarın %40'ı), sonra döner.",
 			"set": {"rico_count": 1, "rico_dmg": 0.4, "rico_range": 100.0, "rico_slow": 0.0, "mill_dur": 0.0, "mill_tick": 0.3, "mill_ap": 0.15, "mill_radius": 32.0}},
-		"upgrades": [
-			{"name": "Çift Sekme", "text": "Sekme sayısı 1 → 2.", "add": {"rico_count": 1}},
-			{"name": "Keskin Kenar", "text": "Sekme hasarı: %40 → %55.", "add": {"rico_dmg": 0.15}},
-			{"name": "Uzun Kol", "text": "Sekme menzili %40 uzar (100 → 140 birim).", "add": {"rico_range": 40.0}},
-			{"name": "Çentik", "text": "Sekerek vurulan düşmanlar 1 saniye %20 yavaşlar.", "set": {"rico_slow": 0.2}},
-		],
-		"final": {"name": "Çelik Değirmen", "text": "Çakram geri dönmeye başladığı yerde kendinin çelik bir kopyasını bırakır: kopya 2,5 saniye yerinde testere gibi döner ve 32 birim içindekilere 0,3 saniyede bir saldırı gücünün %15'i kadar vurur. Aynı anda en fazla 1 kopya olur.",
-			"set": {"mill_dur": 2.5}},
 	},
 	"kirik_buz": {
 		"weapons": ["buz_asasi"], "name": "Kırağı Patlaması", "element": "donma",
-		"desc": "Asanın her isabeti patlayıp alandaki herkesi yavaşlatır; geliştirdikçe her patlama alandakileri dondurur.",
-		"base": {"text": "Asanın her isabeti vurduğu yerde 52 birimlik bir kırağı patlaması açar: patlamanın içindeki herkes 3 saniye %30 yavaşlar.",
-			"set": {"blast_radius": 52.0, "blast_slow": 0.3, "blast_slow_dur": 3.0, "blast_freeze_dur": 0.0, "freeze_lockout": 3.0, "frozen_vuln": 0.0}},
-		"upgrades": [
-			{"name": "Geniş Soğuk", "text": "Patlama alanı 52 → 70 birim.", "add": {"blast_radius": 18.0}},
-			{"name": "Sert Ayaz", "text": "Yavaşlatma %30 → %45, süresi 3 → 5 saniye.", "add": {"blast_slow": 0.15, "blast_slow_dur": 2.0}},
-			{"name": "İlk Kırağı", "text": "Her patlama alandaki herkesi 1,2 saniye dondurur. Çözülen düşman 3 saniye boyunca yeniden donmaz.", "set": {"blast_freeze_dur": 1.2}},
-			{"name": "Derin Kırağı", "text": "Donma süresi 1,2 → 2 saniye ve donmuş düşmanlar herkesten ve her şeyden %20 fazla hasar alır.", "set": {"blast_freeze_dur": 2.0, "frozen_vuln": 0.2}},
-		],
-		"final": {"name": "Buzul Patlaması", "text": "Patlama alanı 70 → 88 birime çıkar ve donma süresi 3 saniyeye çıkar.",
-			"set": {"blast_radius": 88.0, "blast_freeze_dur": 3.0}},
+		"desc": "Her isabet küçük bir buz patlaması yaratır; patlamanın içindeki herkes yavaşlar ve kısa süre donar.",
+		"base": {"text": "Asanın her isabeti vurduğu yerde 52 birimlik bir kırağı patlaması açar: patlamanın içindeki herkes 3 saniye %30 yavaşlar ve 1 saniye donar. Çözülen düşman 3 saniye boyunca yeniden donmaz.",
+			"set": {"blast_radius": 52.0, "blast_slow": 0.3, "blast_slow_dur": 3.0, "blast_freeze_dur": 1.0, "freeze_lockout": 3.0, "frozen_vuln": 0.0}},
 	},
 	"kivilcim_yagmuru": {
 		"weapons": ["fisek"], "name": "Kıvılcım Yağmuru", "element": "yanma",
-		"desc": "Dinamit patladığı yerde bir süre rastgele kıvılcım patlamaları bırakır.",
-		"base": {"text": "Dinamit patlayınca patlama yerinde 3 saniye boyunca rastgele kıvılcım patlamaları olur: 45 birimlik alanda 0,4 saniyede bir, her biri 22 birim içine saldırı gücünün %25'i kadar vurur.",
+		"desc": "Dinamit patladığı yerde birkaç saniye kıvılcım yağar; kıvılcımlar alandaki düşmanlara hasar verir.",
+		"base": {"text": "Dinamit patlayınca patlama yerinde 3 saniye boyunca rastgele kıvılcım patlamaları olur: 45 birimlik alanda 0,4 saniyede bir, her biri 22 birim içine gücünün %25'i kadar vurur.",
 			"set": {"spark_dur": 3.0, "spark_gap": 0.4, "spark_ap": 0.25, "spark_area": 45.0, "spark_radius": 22.0, "spark_count": 1, "spark_mult": 1.0}},
-		"upgrades": [
-			{"name": "Sık Kıvılcım", "text": "Kıvılcımlar 0,4 yerine 0,3 saniyede bir patlar.", "add": {"spark_gap": -0.1}},
-			{"name": "Uzun Yağmur", "text": "Yağmur 1,5 saniye daha uzun sürer (3 → 4,5 sn).", "add": {"spark_dur": 1.5}},
-			{"name": "Güçlü Kıvılcım", "text": "Kıvılcım hasarı: saldırı gücünün %25'i → %35'i.", "add": {"spark_ap": 0.10}},
-			{"name": "Geniş Alan", "text": "Kıvılcımların yağdığı alan 45 → 65 birim.", "add": {"spark_area": 20.0}},
-		],
-		"final": {"name": "Kıvılcım Fırtınası", "text": "Her seferinde 2 kıvılcım patlar ve kıvılcım hasarları %50 artar.",
-			"set": {"spark_count": 2, "spark_mult": 1.5}},
 	},
 	"goz_kamastiran": {
 		"weapons": ["gokkusagi"], "name": "Göz Kamaştıran Işık", "element": "kutsal",
-		"desc": "Işını aynı düşmanda kesintisiz tutarsan gözü kamaşır: kısa süre saldıramaz, yetenek kullanamaz ve yalpalar.",
+		"desc": "Işını bir düşmanda kesintisiz tutarsan gözü kamaşır ve kısa süre saldıramaz. Boss ve elitler bunun yerine daha az hasar verir.",
 		"base": {"text": "Işını aynı düşmanda 3 saniye kesintisiz tutunca gözü 1,5 saniye kamaşır: saldıramaz, yetenek kullanamaz, yerinde yalpalar. Bosslar ve elitler kamaşmaz; onun yerine 3 saniye boyunca %20 az hasar verir. Işın başka hedefe geçerse ya da kesilirse süre sıfırlanır; ışın tuttukça kalınlaşıp parlar.",
-			"set": {"dz_need": 3.0, "dz_dur": 1.5, "dz_boss": 3.0, "dz_vuln": 0.0, "dz_burst": 0.0, "dz_burst_r": 70.0, "dz_burst_stun": 0.75}},
-		"upgrades": [
-			{"name": "Hızlı Kamaşma", "text": "Kamaşma için gereken süre 3 → 2 saniye.", "add": {"dz_need": -1.0}},
-			{"name": "Uzun Kamaşma", "text": "Kamaşma 1,5 → 2,25 saniye sürer; bosslardaki zayıflatma 3 → 4,5 saniye.", "add": {"dz_dur": 0.75, "dz_boss": 1.5}},
-			{"name": "Kör Nokta", "text": "Gözü kamaşmış düşman herkesten %20 fazla hasar alır.", "set": {"dz_vuln": 0.2}},
-			{"name": "Işık Saçılması", "text": "Kamaşma anında 70 birim içindeki düşmanlar saldırı gücünün %60'ı kadar hasar alır ve 0,75 saniye kamaşır.",
-				"set": {"dz_burst": 0.6}},
-		],
-		"final": {"name": "Gökkuşağı Mızrağı", "text": "Işın artık ilk düşmanda durmaz: görüş alanının sonuna kadar dümdüz ve kalın uzanır, yolundaki her düşmanı delip geçer ve hepsine tam hasar verir. Delinen her düşmanın kamaşma süresi aynı anda işler.",
-			"set": {"beam_pierce": true}},
+			"set": {"dz_need": 3.0, "dz_dur": 1.5, "dz_boss": 3.0, "dz_vuln": 0.0, "dz_burst": 0.0, "dz_burst_r": 70.0, "dz_burst_stun": 0.75, "dz_boss_pct": 0.2}},
 	},
 	"siper": {
 		"weapons": ["kalkan"], "name": "Siper", "element": "fiziksel",
-		"desc": "Kalkanını silah gibi kullanırsın: darbe önündeki herkese vurur ve geri iter; baktığı yönden gelen menzilli atışları karşılar. Özellikler darbeyi sarsıcı, siperi sağlam yapar.",
-		"base": {"text": "Kalkan darbesi önündeki herkese saldırı gücünün %150'si kadar hasar verir ve geri iter. Kalkanın baktığı yönden gelen menzilli atışların hasarı %30 azalır.",
-			"set": {"siper_guard": 0.0, "siper_push": 0.0, "siper_heavy": 0.0, "siper_slow": 0.0, "siper_wall": 0}},
-		"upgrades": [
-			{"name": "Sağlam Siper", "text": "Kalkanın baktığı yönden gelen menzilli atışların hasarı %30 yerine %50 azalır.", "set": {"siper_guard": 0.2}},
-			{"name": "Sert İtiş", "text": "Darbenin geri itmesi %50 artar (45 → 67 birim; bosslar itilmez).", "set": {"siper_push": 0.5}},
-			{"name": "Ağır Kenar", "text": "Mana kalkanın %50'nin üstündeyken darbe hasarı %30 artar (saldırı gücünün %150'si → %195'i).", "set": {"siper_heavy": 0.3}},
-			{"name": "Sarsıcı Darbe", "text": "Darbenin vurduğu düşmanlar 1,5 saniye %25 yavaşlar.", "set": {"siper_slow": 0.25}},
-		],
-		"final": {"name": "Yıkılmaz Duvar", "text": "Her 5. darbe çevrendeki 140 birim içindeki herkese vurur: saldırı gücünün %225'i kadar hasar, 1 saniye sersemletme ve iki kat itme (90 birim; bosslar itilmez).",
-			"set": {"siper_wall": 5}},
+		"desc": "Kalkanla vurursun: önündeki herkes hasar alır ve geri itilir. Baktığın yönden gelen menzilli hasar azalır.",
+		"base": {"text": "Kalkan darbesi önündeki herkese gücünün %150'si kadar hasar verir ve geri iter. Kalkanın baktığı yönden gelen menzilli atışların hasarı %30 azalır.",
+			"set": {"siper_guard": 0.0, "siper_push": 0.0, "siper_heavy": 0.0, "siper_slow": 0.0, "siper_wall": 0, "siper_ap": 0.0}},
 	},
 	"denge": {
 		"weapons": ["yinyang"], "name": "Denge", "element": "kutsal",
-		"desc": "Kitap her vuruşta ihtiyaca göre bir yana eğilir: korunacak kimse yoksa kalkan hasara döner, zor durumdakine daha çok kalkan gider.",
-		"base": {"text": "Yin: kalkan alabilecek herkesin mana kalkanı doluysa vuruşun kalkanı boşa gitmez, hasara döner - hedef ayrıca saldırı gücünün %40'ı kadar hasar alır. Yang: mana kalkanı %30'un altındaki birine giden kalkan 1,5 katına çıkar (saldırı gücünün %22,5'i).",
-			"set": {"ys_shield": 0.15, "yin_ap": 0.4, "yang_th": 0.3, "yang_mult": 1.5, "km_pct": 0.0, "km_dur": 2.0,
+		"desc": "Her isabet en çok ihtiyacı olan oyuncuya kalkan verir. Herkesin kalkanı doluysa kalkan, hedefe ek hasar olarak döner.",
+		"base": {"text": "Yin: kalkan alabilecek herkesin mana kalkanı doluysa vuruşun kalkanı boşa gitmez, hasara döner - hedef ayrıca gücünün %40'ı kadar hasar alır. Yang: mana kalkanı %30'un altındaki birine giden kalkan 1,25 katına çıkar (gücünün %10'u).",
+			"set": {"ys_shield": 0.08, "yin_ap": 0.4, "yang_th": 0.3, "yang_mult": 1.25, "km_pct": 0.0, "km_dur": 2.0,
 				"tc_every": 0, "tc_r": 90.0, "tc_dur": 3.0, "tc_ap": 0.35, "tc_shield": 0.05, "tc_yin": 0.1}},
-		"upgrades": [
-			{"name": "Kalın Sayfa", "text": "Vuruş başına kalkan: saldırı gücünün %15'i → %18'i.", "add": {"ys_shield": 0.03}},
-			{"name": "Ağır Yin", "text": "Hasara dönen kalkan: saldırı gücünün %40'ı → %55'i.", "add": {"yin_ap": 0.15}},
-			{"name": "Sıcak Yang", "text": "Yang eşiği %30 → %40, kalkan 1,5 kat → 2 kat.", "set": {"yang_th": 0.4, "yang_mult": 2.0}},
-			{"name": "Kara Mühür", "text": "Kitabın vurduğu düşman 2 saniye boyunca %10 az hasar verir (bosslar dahil).", "set": {"km_pct": 0.1}},
-		],
-		"final": {"name": "Tai Chi Mührü", "text": "Her 6. vuruşta hedefin altında 90 birimlik dönen bir mühür açılır ve 3 saniye kalır: içindeki düşmanlar saniyede saldırı gücünün %35'i kadar hasar alır, mühür her saniye kalkanı en boş oyuncuya saldırı gücünün %5'i kadar mana kalkanı gönderir (kimse alamıyorsa mühürdeki düşmanlara saldırı gücünün %10'u kadar ek hasar olur).",
-			"set": {"tc_every": 6}},
 	},
 }
+
+
+const STAT_DEFAULTS := {"range_mult": 1.0, "aoe_mult": 1.0, "proj_speed": 1.0, "cone_mult": 1.0, "elem_dur_mult": 1.0}
+
+
+const STAT_POOL := {
+	"kanayan_kesikler": [
+		{"key": "kb_ap", "name": "Derin Kesik", "text": "Kanama hasarı yığın başına saniyede gücünün %1'i kadar artar.", "add": {"kb_ap": 0.01}, "cap": 4},
+		{"key": "kb_dur", "name": "Uzun Kanama", "text": "Kanama 1 saniye daha uzun sürer.", "add": {"kb_dur": 1.0}, "cap": 3},
+		{"key": "kb_cap", "name": "Kalın Damar", "text": "Kanama yığın sınırı 1 artar.", "add": {"kb_cap": 1}, "cap": 3},
+		{"key": "kb_burst", "name": "Kan Patlaması", "text": "Kombonun 3. vuruşundaki patlamanın hasarı %20 artar.", "add": {"kb_burst": 0.2}, "cap": 4},
+		{"key": "range", "name": "Uzun Kol", "text": "Saldırı menzili %8 artar.", "add": {"range_mult": 0.08}, "cap": 3},
+	],
+	"ates_nefesi": [
+		{"key": "spray_rate", "name": "Yoğun Alev", "text": "Püskürtme %8 daha sık hasar verir.", "add": {"spray_rate": 0.08}, "cap": 3},
+		{"key": "spray_ap", "name": "Kızgın Alev", "text": "Alev hasarı gücünün %3'ü kadar artar.", "add": {"spray_ap": 0.03}, "cap": 3},
+		{"key": "elem_dur", "name": "Kalıcı Yanık", "text": "Yanma 0,5 saniye daha uzun sürer.", "add": {"elem_dur_mult": 0.1667}, "cap": 4},
+		{"key": "elem_ap", "name": "Kor Ateşi", "text": "Yanma hasarı saniyede gücünün %2'si kadar artar.", "add": {"elem_ap": 0.02}, "cap": 3},
+	],
+	"zincir_yildirim": [
+		{"key": "chain_add", "name": "Üçüncü Halka", "text": "Şimşek 1 düşmana daha atlar.", "add": {"chain_add": 1}, "cap": 3},
+		{"key": "chain_pct", "name": "Güçlü Atlayış", "text": "Atlayan şimşeğin hasarı ışının %10'u kadar artar.", "add": {"chain_pct": 0.1}, "cap": 4},
+		{"key": "chain_range", "name": "Geniş Zincir", "text": "Atlama menzili 20 birim uzar.", "add": {"chain_range": 0.0909}, "cap": 3},
+		{"key": "range", "name": "Uzun Işın", "text": "Işın menzili %8 artar.", "add": {"range_mult": 0.08}, "cap": 3},
+	],
+	"seri_parmak": [
+		{"key": "sp_per", "name": "Hızlı Parmak", "text": "Yığın başına silah hızı %2 artar.", "add": {"sp_per": 0.02}, "cap": 3},
+		{"key": "sp_dur", "name": "Uzun Seri", "text": "Yığınlar 0,75 saniye daha uzun sürer.", "add": {"sp_dur": 0.75}, "cap": 3},
+		{"key": "sp_cap", "name": "Çifte Seri", "text": "Yığın sınırı 1 artar.", "add": {"sp_cap": 1}, "cap": 3},
+		{"key": "range", "name": "Uzun Namlu", "text": "Menzil %8 artar.", "add": {"range_mult": 0.08}, "cap": 3},
+	],
+	"sicrayan_zehir": [
+		{"key": "poison_dps", "name": "Ağır Zehir", "text": "Zehir hasarı saniyede gücünün %5'i kadar artar.", "add": {"poison_dps": 0.05}, "cap": 3},
+		{"key": "poison_dur", "name": "Uzun Etki", "text": "Zehir 1 saniye daha uzun sürer.", "add": {"poison_dur": 1.0}, "cap": 3},
+		{"key": "leap_ap", "name": "Keskin Damla", "text": "Sıçrayan damlanın hasarı gücünün %15'i kadar artar.", "add": {"leap_ap": 0.15}, "cap": 4},
+		{"key": "leap_hops", "name": "Uzun Zincir", "text": "Bir zincir 1 kez daha sıçrar.", "add": {"leap_hops": 1}, "cap": 2},
+		{"key": "leap_range", "name": "Uzak Sıçrayış", "text": "Sıçrama menzili 20 birim uzar.", "add": {"leap_range": 20.0}, "cap": 3},
+	],
+	"delici_mermi": [
+		{"key": "pierce", "name": "Sivri Uç", "text": "Mermi 1 düşman daha deler.", "add": {"pierce": 1}, "cap": 3},
+		{"key": "pierce_ramp", "name": "Kinetik Enerji", "text": "Delinen her düşmanla mermi hasarı %5 daha artar.", "add": {"pierce_ramp": 0.05}, "cap": 3},
+		{"key": "pierce_pct", "name": "Sert Çekirdek", "text": "Delinen düşmanlara giden hasar %8 artar.", "add": {"pierce_pct": 0.08}, "cap": 3},
+		{"key": "proj_speed", "name": "Hızlı Mermi", "text": "Mermi %10 daha hızlı uçar.", "add": {"proj_speed": 0.1}, "cap": 3},
+	],
+	"yankilanan_buyu": [
+		{"key": "echo_dmg", "name": "Güçlü Yankı", "text": "Yarık patlamasının hasarı silah hasarının %10'u kadar artar.", "add": {"echo_dmg": 0.1}, "cap": 4},
+		{"key": "echo_radius", "name": "Geniş Yankı", "text": "Patlama alanı 6 birim büyür.", "add": {"echo_radius": 6.0}, "cap": 3},
+		{"key": "echo_delay", "name": "Hızlı Yarık", "text": "Yarık 0,1 saniye daha erken patlar.", "add": {"echo_delay": -0.1}, "cap": 3},
+		{"key": "echo_pity", "name": "Sık Yankı", "text": "Yarık her 3. yerine her 2. isabette açılır.", "add": {"echo_pity": -1}, "cap": 1, "rare_only": true},
+	],
+	"uclu_ok": [
+		{"key": "fan_dmg", "name": "Keskin Yan Oklar", "text": "Yan okların hasarı ana okun %8'i kadar artar.", "add": {"fan_dmg": 0.08}, "cap": 3},
+		{"key": "fan_extra", "name": "Geniş Yelpaze", "text": "Yelpazeye 1 yan ok eklenir.", "add": {"fan_extra": 1}, "cap": 2},
+		{"key": "range", "name": "Uzun Atış", "text": "Menzil %8 artar.", "add": {"range_mult": 0.08}, "cap": 3},
+		{"key": "fan_every", "name": "Seri Çekiş", "text": "Yelpaze her 3. yerine her 2. atışta çıkar.", "add": {"fan_every": -1}, "cap": 1, "rare_only": true},
+	],
+	"balista": [
+		{"key": "bal_ap", "name": "Demir Uç", "text": "Balista okunun hasarı gücünün %20'si kadar artar.", "add": {"bal_ap": 0.2}, "cap": 4},
+		{"key": "bal_radius", "name": "Geniş Krater", "text": "Balista okunun alanı 7 birim büyür.", "add": {"bal_radius": 7.0}, "cap": 3},
+		{"key": "range", "name": "Uzun Kundak", "text": "Menzil %8 artar.", "add": {"range_mult": 0.08}, "cap": 3},
+		{"key": "bal_every", "name": "Sık Kuşatma", "text": "Balista oku her 4. yerine her 3. atışta düşer.", "add": {"bal_every": -1}, "cap": 1, "rare_only": true},
+	],
+	"seken_celik": [
+		{"key": "rico_count", "name": "Çift Sekme", "text": "Çakram 1 kez daha seker.", "add": {"rico_count": 1}, "cap": 2},
+		{"key": "rico_dmg", "name": "Keskin Kenar", "text": "Sekme hasarı %8 artar.", "add": {"rico_dmg": 0.08}, "cap": 3},
+		{"key": "rico_range", "name": "Uzun Kol", "text": "Sekme menzili 15 birim uzar.", "add": {"rico_range": 15.0}, "cap": 3},
+		{"key": "range", "name": "Geniş Yay", "text": "Menzil %8 artar.", "add": {"range_mult": 0.08}, "cap": 3},
+	],
+	"kirik_buz": [
+		{"key": "blast_radius", "name": "Geniş Soğuk", "text": "Kırağı patlamasının alanı 6 birim büyür.", "add": {"blast_radius": 6.0}, "cap": 3},
+		{"key": "blast_freeze_dur", "name": "Derin Kırağı", "text": "Donma 0,4 saniye daha uzun sürer.", "add": {"blast_freeze_dur": 0.4}, "cap": 3},
+		{"key": "blast_slow", "name": "Sert Ayaz", "text": "Yavaşlatma %5 artar.", "add": {"blast_slow": 0.05}, "cap": 3},
+		{"key": "frozen_vuln", "name": "Kırılgan Buz", "text": "Donmuş düşman herkesten ve her şeyden %7 fazla hasar alır.", "add": {"frozen_vuln": 0.07}, "cap": 3},
+		{"key": "range", "name": "Uzun Asa", "text": "Menzil %8 artar.", "add": {"range_mult": 0.08}, "cap": 3},
+	],
+	"kivilcim_yagmuru": [
+		{"key": "spark_ap", "name": "Güçlü Kıvılcım", "text": "Kıvılcım hasarı gücünün %4'ü kadar artar.", "add": {"spark_ap": 0.04}, "cap": 3},
+		{"key": "spark_gap", "name": "Sık Kıvılcım", "text": "Kıvılcımlar 0,03 saniye daha sık patlar.", "add": {"spark_gap": -0.03}, "cap": 3},
+		{"key": "spark_dur", "name": "Uzun Yağmur", "text": "Kıvılcım yağmuru 0,5 saniye daha uzun sürer.", "add": {"spark_dur": 0.5}, "cap": 3},
+		{"key": "spark_area", "name": "Geniş Alan", "text": "Kıvılcımların yağdığı alan 7 birim büyür.", "add": {"spark_area": 7.0}, "cap": 3},
+		{"key": "area", "name": "Büyük Fitil", "text": "Dinamit patlamasının alanı %6 büyür.", "add": {"aoe_mult": 0.06}, "cap": 3},
+	],
+	"kanli_pence": [
+		{"key": "kp_ap", "name": "Derin Biçiş", "text": "Kanama hasarı saniyede gücünün %3'ü kadar artar.", "add": {"kp_ap": 0.03}, "cap": 3},
+		{"key": "kp_dur", "name": "Uzun Kanama", "text": "Kanama 0,75 saniye daha uzun sürer.", "add": {"kp_dur": 0.75}, "cap": 3},
+		{"key": "kp_leech", "name": "Kan Emici", "text": "Can emme %0,5 artar.", "add": {"kp_leech": 0.005}, "cap": 2},
+		{"key": "area", "name": "Geniş Biçim", "text": "Savuruş alanı %6 büyür.", "add": {"aoe_mult": 0.06}, "cap": 3},
+	],
+	"sismik_dalga": [
+		{"key": "seis_chance", "name": "Halka Yankısı", "text": "Dalga ihtimali %4 artar.", "add": {"seis_chance": 0.04}, "cap": 3},
+		{"key": "seis_radius", "name": "Genişleyen Halka", "text": "Dalganın yarıçapı 10 birim büyür.", "add": {"seis_radius": 10.0}, "cap": 3},
+		{"key": "seis_ap", "name": "Tok Darbe", "text": "Dalga hasarı gücünün %8'i kadar artar.", "add": {"seis_ap": 0.08}, "cap": 3},
+		{"key": "seis_targets", "name": "Kalabalık Sarsıntı", "text": "Dalga tam hasarla 1 düşmana daha vurur.", "add": {"seis_targets": 1}, "cap": 3},
+	],
+	"wind_sword": [
+		{"key": "wave_chance", "name": "Yükselen Akım", "text": "Rüzgâr dalgası ihtimali %6 artar.", "add": {"wave_chance": 0.06}, "cap": 3},
+		{"key": "wave_ap", "name": "Hırçın Rüzgâr", "text": "Dalga hasarı gücünün %8'i kadar artar.", "add": {"wave_ap": 0.08}, "cap": 3},
+		{"key": "wave_size", "name": "Genişleyen Tayfun", "text": "Dalganın boyu ve menzili %12 büyür.", "add": {"wave_range": 21.6, "wave_width": 4.8}, "cap": 3},
+		{"key": "wave_push", "name": "Sert Rüzgâr", "text": "Dalganın itmesi 10 birim artar.", "add": {"wave_push": 10.0}, "cap": 3},
+	],
+	"goz_kamastiran": [
+		{"key": "dz_need", "name": "Hızlı Kamaşma", "text": "Kamaşma için gereken süre 0,3 saniye kısalır.", "add": {"dz_need": -0.3}, "cap": 3},
+		{"key": "dz_dur", "name": "Uzun Kamaşma", "text": "Kamaşma 0,25 saniye, bosslardaki zayıflatma 0,5 saniye daha uzun sürer.", "add": {"dz_dur": 0.25, "dz_boss": 0.5}, "cap": 3},
+		{"key": "dz_boss_pct", "name": "Derin Zayıflatma", "text": "Boss ve elitlerin hasar düşüşü %3 artar.", "add": {"dz_boss_pct": 0.03}, "cap": 3},
+		{"key": "range", "name": "Uzun Işın", "text": "Işın menzili %8 artar.", "add": {"range_mult": 0.08}, "cap": 3},
+	],
+	"cirit": [
+		{"key": "cirit_ap", "name": "Ağır Uç", "text": "Cirit hasarı gücünün %10'u kadar artar.", "add": {"cirit_ap": 0.1}, "cap": 4},
+		{"key": "cirit_range", "name": "Uzun Atış", "text": "Cirit 30 birim daha uzağa ve %10 daha hızlı uçar.", "add": {"cirit_range": 30.0, "cirit_speed": 0.1}, "cap": 3},
+		{"key": "range", "name": "Uzun Sap", "text": "Saplama menzili %6 artar.", "add": {"range_mult": 0.06}, "cap": 3},
+		{"key": "cirit_every", "name": "Hafif Cirit", "text": "Cirit her 4. yerine her 3. saplamada atılır.", "add": {"cirit_every": -1}, "cap": 1, "rare_only": true},
+	],
+	"siper": [
+		{"key": "siper_ap", "name": "Ağır Darbe", "text": "Darbe hasarı gücünün %10'u kadar artar.", "add": {"siper_ap": 0.0667}, "cap": 4},
+		{"key": "siper_guard", "name": "Sağlam Siper", "text": "Önden gelen menzilli hasar %5 daha az işler.", "add": {"siper_guard": 0.05}, "cap": 3},
+		{"key": "siper_push", "name": "Sert İtiş", "text": "Geri itme %15 artar.", "add": {"siper_push": 0.15}, "cap": 3},
+		{"key": "area", "name": "Geniş Kalkan", "text": "Darbe alanı %6 büyür.", "add": {"aoe_mult": 0.06}, "cap": 3},
+	],
+	"denge": [
+		{"key": "ys_shield", "name": "Kalın Sayfa", "text": "Vuruş başına kalkan gücünün %1'i kadar artar.", "add": {"ys_shield": 0.01}, "cap": 3},
+		{"key": "yin_ap", "name": "Ağır Yin", "text": "Hasara dönen kalkan gücünün %5'i kadar artar.", "add": {"yin_ap": 0.05}, "cap": 3},
+		{"key": "yang", "name": "Sıcak Yang", "text": "Yang eşiği %3, kalkan çarpanı 0,15 artar.", "add": {"yang_th": 0.03, "yang_mult": 0.15}, "cap": 3},
+		{"key": "range", "name": "Uzun Erim", "text": "Menzil %8 artar.", "add": {"range_mult": 0.08}, "cap": 3},
+	],
+	"dip_atis": [
+		{"key": "pellets", "name": "Çift Dolum", "text": "Her atışa 1 saçma eklenir.", "add": {"pellets": 1}, "cap": 3},
+		{"key": "pellet_ap", "name": "Ağır Saçma", "text": "Saçma başına hasar gücünün %3'ü kadar artar.", "add": {"pellet_bonus": 0.0714}, "cap": 3},
+		{"key": "cone_mult", "name": "Sıkı Demet", "text": "Koni %10 daralır; uzaktaki hedefe daha çok saçma isabet eder.", "add": {"cone_mult": -0.1}, "cap": 3},
+		{"key": "range", "name": "Uzun Namlu", "text": "Menzil %6 artar.", "add": {"range_mult": 0.06}, "cap": 3},
+	],
+	"kizisan_namlu": [
+		{"key": "mag_add", "name": "Uzatılmış Şarjör", "text": "Şarjör 4 mermi büyür.", "add": {"mag_add": 4}, "cap": 4},
+		{"key": "reload_cut", "name": "Hızlı Doldurma", "text": "Doldurma süresi %8 kısalır.", "add": {"reload_cut": 0.08}, "cap": 3},
+		{"key": "ramp_speed", "name": "Çabuk Isınma", "text": "Namlu daha çabuk ısınır: her atış %8 yerine %9 daha çabuk çıkar.", "add": {"ramp_speed": 0.13}, "cap": 3},
+		{"key": "hot_start", "name": "Ilık Namlu", "text": "Şarjörün ilk atışları daha hızlı başlar (saniyede ~2 yerine ~2,5 mermi).", "add": {"hot_start": 3}, "cap": 3},
+	],
+}
+
+
+static func stat_pool(id: String) -> Array:
+	return STAT_POOL.get(id, [])
+
+
+const UPGRADE_SLOTS := 3
+
+
+static func upgrade_groups(id: String) -> Array:
+	var keys: Array = stat_pool(id).map(func(s: Dictionary) -> String: return str(s["key"]))
+	var out: Array = []
+	var n: int = keys.size()
+	var at: int = 0
+	for g in UPGRADE_SLOTS:
+		var take: int = n / UPGRADE_SLOTS + (1 if g < n % UPGRADE_SLOTS else 0)
+		if take <= 0:
+			continue
+		out.append(keys.slice(at, at + take))
+		at += take
+	return out
+
+
+static func pool_units(id: String) -> int:
+	var u: int = 0
+	for s: Dictionary in stat_pool(id):
+		u += int(s["cap"])
+	return u
+
+
+static func stat_def(id: String, key: String) -> Dictionary:
+	for s: Dictionary in stat_pool(id):
+		if str(s["key"]) == key:
+			return s
+	return {}

@@ -14,8 +14,11 @@ const GHOST := Color(0.3, 0.27, 0.24, 0.6)
 const STEPS: Array = [[true, 1, 15.0], [false, 1, 30.0], [false, 2, 60.0], [false, 3, 90.0], [false, 4, 120.0]]
 const FIT_SLACK := 1.12
 
+static var hell: bool = false
 
-static func tex(red: bool = false, small: bool = false) -> Texture2D:
+
+static func tex(red: bool = false, small: bool = false, plain: bool = false) -> Texture2D:
+	red = red or (hell and not plain)
 	if small:
 		return SMALL_RED if red else SMALL
 	return BIG_RED if red else BIG
@@ -30,8 +33,8 @@ static func pick(target_h: float) -> Array:
 
 
 static func draw(ci: CanvasItem, pos: Vector2, k: float, fill: int = 2, red: bool = false, small: bool = false,
-		mod: Color = Color.WHITE) -> void:
-	var t: Texture2D = tex(red, small)
+		mod: Color = Color.WHITE, plain: bool = false) -> void:
+	var t: Texture2D = tex(red, small, plain)
 	var sz: Vector2 = t.get_size()
 	var ghost := Color(GHOST.r * mod.r, GHOST.g * mod.g, GHOST.b * mod.b, GHOST.a * mod.a)
 	if fill >= 2:
@@ -47,9 +50,9 @@ static func draw(ci: CanvasItem, pos: Vector2, k: float, fill: int = 2, red: boo
 
 
 static func draw_fit(ci: CanvasItem, center: Vector2, target_h: float, fill: int = 2, red: bool = false,
-		mod: Color = Color.WHITE) -> void:
+		mod: Color = Color.WHITE, plain: bool = false) -> void:
 	var p: Array = pick(target_h)
 	var small: bool = p[0]
 	var k: float = float(p[1])
 	var sz: Vector2 = (SMALL_SIZE if small else BIG_SIZE) * k
-	draw(ci, (center - sz * 0.5).round(), k, fill, red, small, mod)
+	draw(ci, (center - sz * 0.5).round(), k, fill, red, small, mod, plain)

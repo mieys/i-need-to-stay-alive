@@ -18,10 +18,10 @@ func test_family_parsing() -> void:
 
 func test_which_families_have_active_abilities() -> void:
 	## Madde 368: iskelet (kemik atışı), zombi (atılış), slime (sıçrama) da yetenekli (testi: test_early_abilities.gd).
-	for fam in ["hayalet", "vampire", "rontgen", "iblis", "agac", "iskelet", "zombie", "slime"]:
+	for fam in ["hayalet", "vampire", "rontgen", "iblis", "agac", "iskelet", "zombie", "slime", "golem", "ork", "rat", "mantar"]:
 		assert(AbilitiesScript.family_has_ability(fam), "%s yetenekli olmalı" % fam)
-	for fam in ["golem", "ork", "rat"]:
-		assert(not AbilitiesScript.family_has_ability(fam), "%s aktif yetenek nesnesi oluşturmamalı" % fam)
+	for id in ["rat1", "mantar2"]:
+		assert(AbilitiesScript.NO_ABILITY_IDS.has(id), "%s ilk kademe / patlayan mantar: aktif yeteneği yok" % id)
 
 
 func test_stat_traits_and_rage() -> void:
@@ -36,7 +36,7 @@ func test_stat_traits_and_rage() -> void:
 	## normal öfke +%100 (x2), ork öfkesi bunun 1.5 katı artış: +%150 (x2.5)
 	## 2026-09-25: öfke hızı kesintisi (x0.9/1.1) ork öfkesine de uygulanır.
 	## 2026-10-06: ork özel yeteneği %15 zayıflatıldı - hız ARTIŞI +%150 -> +%127,5 (x2.275).
-	assert(is_equal_approx(EnemyScript.ORK_RAGE_SPEED_MULT, (1.0 + 1.5 * 0.85) * 0.9 / 1.1), "ork öfke hızı: %s" % EnemyScript.ORK_RAGE_SPEED_MULT)
+	assert(is_equal_approx(EnemyScript.ORK_RAGE_SPEED_MULT, (1.0 + 1.5 * 0.45) * 0.9 / 1.1), "ork öfke hızı: %s" % EnemyScript.ORK_RAGE_SPEED_MULT)
 	assert(is_equal_approx(EnemyScript.RAGE_SPEED_MULT, 2.0 * 0.9 / 1.1), "normal öfke değişmemeli")
 
 

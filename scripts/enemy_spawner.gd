@@ -155,19 +155,41 @@ func _spawnable_roster(tier: int) -> Array:
 	return roster.filter(func(id: String) -> bool: return not id.begins_with("slime"))
 
 
+static func last_tier_of(map_id: String) -> int:
+	return CastleWavesScript.LAST_WAVE if MapProfilesScript.is_castle_mode_id(map_id) else LAST_TIER
+
+
+static func last_tier() -> int:
+	return last_tier_of(MapProfilesScript.current_id())
+
+
 static func has_own_pool(map_id: String) -> bool:
-	return MapProfilesScript.get_profile(map_id).has("yaratik_havuzu")
+	return MapProfilesScript.is_castle_mode_id(map_id) or MapProfilesScript.get_profile(map_id).has("yaratik_havuzu")
 
 
 static func roster_for_map(map_id: String) -> Dictionary:
+	if MapProfilesScript.is_castle_mode_id(map_id):
+		return CastleWavesScript.roster_table()
 	return MapProfilesScript.get_profile(map_id).get("yaratik_havuzu", TIER_ROSTER)
 
 
 static func elites_for_map(map_id: String) -> Dictionary:
+	if MapProfilesScript.is_castle_mode_id(map_id):
+		return CastleWavesScript.elite_table()
 	return MapProfilesScript.get_profile(map_id).get("elitler", ELITE_BY_TIER)
 
 
 const MapProfilesScript := preload("res://scripts/map_profiles.gd")
+const CastleWavesScript := preload("res://scripts/castle_waves.gd")
+const CastleCoreScript := preload("res://scripts/castle_core.gd")
+const WeaponStandsScript := preload("res://scripts/weapon_stands.gd")
+const RunePadsScript := preload("res://scripts/rune_pads.gd")
+const KaleKampiScript := preload("res://scripts/kale_kampi.gd")
+const ForestCratesScript := preload("res://scripts/forest_crates.gd")
+const ForestTreesScript := preload("res://scripts/forest_trees.gd")
+const BaseTowerScript := preload("res://scripts/base_tower.gd")
+const BaseMarchScript := preload("res://scripts/base_march.gd")
+const LaneWarScript := preload("res://scripts/koridor_savasi.gd")
 const NEW_BOSS_TIERS := {
 	5: ["minotaur1"],
 	10: ["kardes_kilic1", "kardes_ok1", "kardes_buyu1"],
@@ -179,15 +201,15 @@ const FIXED_BOSS_STATS := {
 	"minotaur1": {"health": 11200.0, "shield": 12600.0,
 	 "protection": 0.8, "damage": 100.0, "reward_ref": "iskelet3"},
 	"underground1": {"health": 50000.0, "shield": 60000.0, "protection": 0.9, "damage": 0.0, "reward_ref": "iskelet3"},
-	"balkabagi1": {"health": 100000.0, "shield": 120000.0, "protection": 0.85, "damage": 40.0, "reward_ref": "ork3", "scale": 1.4},
+	"balkabagi1": {"health": 100000.0, "shield": 120000.0, "protection": 0.85, "damage": 100.0, "reward_ref": "ork3", "scale": 1.4},
 	"wendigo1": {"health": 200000.0, "shield": 280000.0, "protection": 0.85, "damage": 120.0, "reward_ref": "agac3", "scale": 3.0},
 	"ucansetan1": {"health": 1000000.0, "shield": 1200000.0, "protection": 0.9, "damage": 150.0, "reward_ref": "rontgen3", "scale": 2.5},
 	"banshee1": {"health": 300000.0, "shield": 480000.0, "protection": 0.9, "damage": 336.0, "reward_ref": "rontgen3", "scale": 1.47},
 	"gonca1": {"health": 50000.0, "shield": 60000.0, "protection": 0.92, "damage": 90.0, "reward_ref": "iskelet3", "scale": 1.4},
 	"medusa1": {"health": 360000.0, "shield": 480000.0, "protection": 0.9, "damage": 180.0, "reward_ref": "rontgen3", "scale": 1.9},
-	"kardes_kilic1": {"health": 140000.0, "shield": 180000.0, "protection": 0.75, "damage": 160.0, "reward_ref": "rontgen3", "scale": 2.2, "coop_defense": 0.35},
-	"kardes_ok1": {"health": 140000.0, "shield": 180000.0, "protection": 0.75, "damage": 120.0, "reward_ref": "rontgen3", "scale": 2.2, "coop_defense": 0.35},
-	"kardes_buyu1": {"health": 140000.0, "shield": 180000.0, "protection": 0.75, "damage": 130.0, "reward_ref": "rontgen3", "scale": 2.2, "coop_defense": 0.35},
+	"kardes_kilic1": {"health": 140000.0, "shield": 180000.0, "protection": 0.75, "damage": 160.0, "reward_ref": "rontgen3", "scale": 1.75},
+	"kardes_ok1": {"health": 140000.0, "shield": 180000.0, "protection": 0.75, "damage": 120.0, "reward_ref": "rontgen3", "scale": 1.75},
+	"kardes_buyu1": {"health": 140000.0, "shield": 180000.0, "protection": 0.75, "damage": 130.0, "reward_ref": "rontgen3", "scale": 1.75},
 }
 
 const BOSS_SLOT_STATS := {
@@ -213,6 +235,8 @@ const BOSS_SLOT_EXTRA_DAMAGE := {
 
 
 static func boss_slot_damage_mult(id: String, slot_tier: int) -> float:
+	if MapProfilesScript.castle_mode():
+		return CastleWavesScript.boss_damage_mult(id, slot_tier, int(BOSS_HOME_TIER.get(id, 1)))
 	if not BOSS_SLOT_STATS.has(slot_tier) or not BOSS_HOME_TIER.has(id):
 		return 1.0
 	var home: float = float(BOSS_HOME_TIER[id])
@@ -222,6 +246,8 @@ static func boss_slot_damage_mult(id: String, slot_tier: int) -> float:
 
 static func boss_fixed_stats(id: String, slot_tier: int) -> Dictionary:
 	var fixed: Dictionary = FIXED_BOSS_STATS.get(id, {}).duplicate()
+	if MapProfilesScript.castle_mode():
+		return CastleWavesScript.boss_stats(id, slot_tier, fixed, int(BOSS_HOME_TIER.get(id, 1)))
 	if fixed.is_empty() or not BOSS_SLOT_STATS.has(slot_tier):
 		return fixed
 	var slot: Dictionary = BOSS_SLOT_OVERRIDES.get(id, {}).get(slot_tier, BOSS_SLOT_STATS[slot_tier])
@@ -368,6 +394,8 @@ const BOSS_SHIELD_RATIO := 1.3 * 0.9 / 0.85
 const GLOBAL_DEFENSE_BUFF := 1.2
 const HEALTH_SHIELD_MULT := 2.0196
 const BOSS_HEALTH_SHIELD_MULT := 2.244
+const BOSS_DEFENSE_CUT_2026_12_13 := 0.8
+const BOSS_EXTRA_PLAYER_DEFENSE_MULT := 0.35
 const DURABILITY_CUT_2026_09_25 := 0.85
 const BOSS_CUT_2026_09_25B := 0.85
 const DURABILITY_CUT_2026_09_26 := 0.9
@@ -380,7 +408,7 @@ const LATE_TIER_DAMAGE_MULT := 0.9
 const LATE_TIER_DURABILITY_MULT := 0.9
 const BOSS_PACING := {3: [0.6, 0.8], 6: [0.75, 0.9], 8: [0.85, 0.95]}
 const GLOBAL_DAMAGE_BUFF := 1.8144
-const CREATURE_STAT_BOOST := 1.5
+const CREATURE_STAT_BOOST := 1.7
 const CREATURE_DAMAGE_CUT := 1.0
 
 const GOLD_DROP_CHANCE_MULT := 0.9
@@ -419,6 +447,9 @@ var _boss_tiers_spawned: Dictionary = {}
 var _final_spawned: bool = false
 
 const EndlessMathScript: GDScript = preload("res://scripts/endless_math.gd")
+const AdaptivePressureScript := preload("res://scripts/adaptive_pressure.gd")
+const DifficultyScript := preload("res://scripts/difficulty.gd")
+var _pressure: AdaptivePressureScript = AdaptivePressureScript.new()
 const CameraShakeScript: GDScript = preload("res://scripts/camera_shake.gd")
 enum RunPhase { NORMAL, VICTORY, ENDLESS }
 var _run_phase: int = RunPhase.NORMAL
@@ -453,11 +484,20 @@ var net_enemy_records_no_hp: int = 0
 
 
 var _test_map: bool = false
+const SiegeEventsScript := preload("res://scripts/siege_events.gd")
+var _siege: Node = null
 
 
 func _ready() -> void:
 	add_to_group("enemy_spawner")
-	_test_map = MapProfilesScript.is_test_map()
+	_test_map = MapProfilesScript.is_test_map() or MapProfilesScript.is_showcase()
+	if MapProfilesScript.castle_mode():
+		tier_duration = CastleWavesScript.WAVE_SECONDS
+		_announced_tier = 0
+	_siege = SiegeEventsScript.new()
+	_siege.name = "SiegeEvents"
+	_siege.set("spawner", self)
+	add_child(_siege)
 	NetworkManager.became_host.connect(_on_became_host)
 	NetworkManager.peer_needs_game_catchup.connect(_on_peer_needs_game_catchup)
 	var migrated: Dictionary = NetworkManager.peek_migration_handover()
@@ -468,6 +508,23 @@ func _ready() -> void:
 		else:
 			import_handover(saved)
 	call_deferred("_prepare_enemy_pathing")
+	call_deferred("_spawn_castle_core")
+
+
+func _spawn_castle_core() -> void:
+	if not is_inside_tree() or not get_tree().get_nodes_in_group("castle_core").is_empty():
+		return
+	var host: bool = not NetworkManager.net_active(self) or NetworkManager.is_host
+	CastleCoreScript.spawn_for_map(get_tree(), host)
+	BaseTowerScript.spawn_for_map(get_tree(), host)
+	BaseMarchScript.spawn_for_map(get_tree())
+	LaneWarScript.spawn_for_map(get_tree())
+	if WeaponStandsScript.get_mgr(get_tree()) == null:
+		WeaponStandsScript.spawn_for_map(get_tree())
+	RunePadsScript.spawn_for_map(get_tree())
+	KaleKampiScript.spawn_for_map(get_tree())
+	ForestCratesScript.spawn_for_map(get_tree())
+	ForestTreesScript.spawn_for_map(get_tree())
 
 
 func _prepare_enemy_pathing() -> void:
@@ -494,10 +551,15 @@ func export_handover() -> Dictionary:
 		"run_phase": _run_phase, "held_total": _held_total, "spawn_tier": _spawn_tier, "announced_tier": _announced_tier,
 		"boss_skip": _boss_skip_total, "boss_skipped": _boss_skipped.keys(), "regular_xp_avg": _regular_xp_avg,
 		"endless_start": _endless_start_time, "endless_layer": _endless_layer, "endless_bosses": _endless_bosses_spawned.keys(),
-		"endless_elite": _endless_elite_spawned.keys()}
+		"endless_elite": _endless_elite_spawned.keys(), "pressure": _pressure.value,
+		"forest_next": _forest_next_at, "victory_at": _victory_at,
+		"kamp": KaleKampiScript.get_mgr(get_tree()).call("state") if KaleKampiScript.get_mgr(get_tree()) != null else PackedFloat32Array(),
+		"koridor": LaneWarScript.get_mgr(get_tree()).call("state") if LaneWarScript.get_mgr(get_tree()) != null else {}}
 
 
 func import_handover(d: Dictionary) -> void:
+	_restore_kamp(d.get("kamp", PackedFloat32Array()))
+	_restore_lane_war(d.get("koridor", {}))
 	for t in d.get("boss_tiers", []):
 		_boss_tiers_spawned[int(t)] = true
 	for t in d.get("elite_tiers", []):
@@ -511,14 +573,37 @@ func import_handover(d: Dictionary) -> void:
 	_regular_xp_avg = float(d.get("regular_xp_avg", -1.0))
 	_spawn_tier = maxi(1, int(d["spawn_tier"])) if d.has("spawn_tier") else _current_tier()
 	_announced_tier = maxi(1, int(d["announced_tier"])) if d.has("announced_tier") else _spawn_tier
+	_forest_next_at = float(d.get("forest_next", 0.0))
+	_victory_at = float(d.get("victory_at", GameManager.game_time))
 	_endless_start_time = float(d.get("endless_start", 0.0))
 	_endless_layer = int(d.get("endless_layer", 0))
+	_pressure.restore(float(d.get("pressure", 1.0)))
 	for k in d.get("endless_bosses", []):
 		_endless_bosses_spawned[int(k)] = true
 	for k in d.get("endless_elite", []):
 		_endless_elite_spawned[int(k)] = true
 	if _run_phase == RunPhase.VICTORY:
 		_reopen_victory_window.call_deferred()
+
+
+func _restore_kamp(data: Variant) -> void:
+	if not (data is PackedFloat32Array) or (data as PackedFloat32Array).is_empty():
+		return
+	var kamp: Node = KaleKampiScript.get_mgr(get_tree())
+	if kamp != null:
+		kamp.call("apply_state", data, true)
+	else:
+		KaleKampiScript.pending = data
+
+
+func _restore_lane_war(data: Variant) -> void:
+	if not (data is Dictionary) or (data as Dictionary).is_empty():
+		return
+	var war: Node = LaneWarScript.get_mgr(get_tree())
+	if war != null:
+		war.call("apply_state", data)
+	else:
+		LaneWarScript.pending = data
 
 
 func _reopen_victory_window() -> void:
@@ -535,19 +620,31 @@ func _on_peer_needs_game_catchup(peer_id: int) -> void:
 		var creature_id: String = str(enemy.get_meta("creature_id", ""))
 		if net_id <= 0 or creature_id == "":
 			continue
-		var is_boss_enemy: bool = enemy.is_in_group("boss")
+		var is_boss_enemy: bool = enemy.is_in_group("boss") or enemy.get("is_boss") == true
 		var enemy_tier: int = int(enemy.get("_current_tier")) if "_current_tier" in enemy else 1
 		_rpc_client_spawn_creature.rpc_id(peer_id, creature_id, enemy.global_position, enemy_tier, is_boss_enemy, net_id, false,
-				enemy.get("is_elite") == true, int(enemy.get_meta("mp_player_count", 0)))
+				enemy.get("is_elite") == true, int(enemy.get_meta("mp_player_count", 0)), float(enemy.get_meta("pressure", 1.0)))
 		_rpc_client_catchup_enemy_state.rpc_id(peer_id, net_id, float(enemy.max_health), float(enemy.item_shield_max),
 				enemy.get("is_ability_invisible") == true)
 		if enemy.has_method("send_catchup_to_peer"):
 			enemy.send_catchup_to_peer(peer_id)
 	NetworkManager.sync_run_phase_state.rpc_id(peer_id, _run_phase != RunPhase.NORMAL, _run_phase == RunPhase.ENDLESS,
-			_endless_layer, _announced_tier)
+			_endless_layer, mini(maxi(_announced_tier, 1), LAST_TIER))
+	if MapProfilesScript.castle_mode():
+		NetworkManager.broadcast_castle_wave.rpc_id(peer_id, maxi(_announced_tier, 1), _castle_wave_ends_at(), true)
+	var war: Node = LaneWarScript.get_mgr(get_tree())
+	if war != null:
+		war.call("send_state_to", peer_id)
 
 
 func _on_became_host() -> void:
+	for core: Node in get_tree().get_nodes_in_group("castle_core"):
+		core.call("take_host_role")
+	for tower: Node in get_tree().get_nodes_in_group(BaseTowerScript.GROUP):
+		tower.call("take_host_role")
+	var war: Node = LaneWarScript.get_mgr(get_tree())
+	if war != null:
+		war.call("take_host_role")
 	var max_enemy_id: int = 0
 	for enemy: Node in get_tree().get_nodes_in_group("enemies"):
 		if is_instance_valid(enemy) and enemy.has_meta("network_enemy_id"):
@@ -555,13 +652,13 @@ func _on_became_host() -> void:
 	_next_network_enemy_id = max_enemy_id + 1
 
 	var t: float = _tier_time()
-	_announced_tier = mini(1 + int(t / tier_duration), LAST_TIER)
+	_announced_tier = mini(1 + int(t / tier_duration), last_tier())
 	_spawn_tier = _current_tier()
 	_adopt_living_bosses()
 	for tier in _active_boss_tiers().keys():
 		var trigger_time: float = float(int(tier) - 1) * tier_duration
 		if t >= trigger_time and _spawn_tier >= int(tier):
-			if int(tier) == LAST_TIER and not (GameManager.victory_reached or GameManager.endless_active):
+			if int(tier) == LAST_TIER and not MapProfilesScript.castle_mode() and not (GameManager.victory_reached or GameManager.endless_active):
 				var living: Array = _living_bosses_of(_active_boss_tiers()[tier])
 				if not living.is_empty():
 					_boss_tiers_spawned[tier] = true
@@ -586,7 +683,7 @@ func _process(delta: float) -> void:
 	if GameManager.invasion_pending:
 		return
 
-	if (not NetworkManager.is_multiplayer_active or NetworkManager.is_host) and not _test_map:
+	if (not NetworkManager.net_active(self) or NetworkManager.is_host) and not _test_map:
 		_check_tier_announcement()
 		_boss_retreat_tick()
 		_check_victory()
@@ -595,10 +692,10 @@ func _process(delta: float) -> void:
 	if not _any_living_player_outdoors():
 		return
 
-	if NetworkManager.is_multiplayer_active and not NetworkManager.is_host:
+	if NetworkManager.net_active(self) and not NetworkManager.is_host:
 		return
 
-	if NetworkManager.is_multiplayer_active:
+	if NetworkManager.net_active(self):
 		_network_sync_timer += delta
 		if _network_sync_timer >= 0.15:
 			_network_sync_timer = 0.0
@@ -616,6 +713,8 @@ func _process(delta: float) -> void:
 	if GameManager.debug_enemy_spawns_enabled and _run_phase != RunPhase.VICTORY and not _test_map:
 		_process_waves(delta)
 		_process_water_ambush(delta)
+		_siege.host_tick(delta)
+		_pressure_tick(delta)
 
 		_gate_check_accum += delta
 		if _gate_check_accum >= GATE_CHECK_SECONDS:
@@ -623,6 +722,59 @@ func _process(delta: float) -> void:
 			_check_boss_tiers()
 			_check_auto_endless()
 			_check_endless_boss_wave()
+			_check_forest_boss()
+
+
+func _pressure_tick(delta: float) -> void:
+	if not AdaptivePressureScript.ENABLED or GameModeScript.is_pvp_for(self) or not _pressure.due(delta):
+		return
+	var crowd: float = float(_regular_enemy_count()) / float(maxi(1, _scaled_enemy_cap()))
+	_pressure.sample(_pressure_players(), crowd, _current_tier(), _run_phase == RunPhase.ENDLESS)
+
+
+func _pressure_players() -> Array:
+	var nodes: Array = [get_tree().get_first_node_in_group("player")]
+	if NetworkManager.net_active(self):
+		nodes.append_array(get_tree().get_nodes_in_group("remote_players"))
+	var out: Array = []
+	for p: Node in nodes:
+		if p == null or not is_instance_valid(p) or not ("match_damage_taken" in p):
+			continue
+		out.append({
+			"id": p.get_instance_id(),
+			"hp": float(p.get("health")),
+			"max_hp": float(p.get("max_health")),
+			"taken": float(p.get("match_damage_taken")),
+			"down": p.get("is_dead") == true or p.get("is_downed") == true,
+		})
+	return out
+
+
+func _apply_pressure(enemy: Node) -> void:
+	var m: float = float(enemy.get_meta("pressure", _pressure.value))
+	enemy.set_meta("pressure", m)
+	BalanceLogScript.note_pressure(m)
+	var level: int = DifficultyScript.NORMAL if GameModeScript.is_pvp_for(self) else GameManager.difficulty
+	var hp: float = m * DifficultyScript.hp_mult(level)
+	var dmg: float = AdaptivePressureScript.damage_mult(m) * DifficultyScript.dmg_mult(level)
+	if not enemy.is_boss and MapProfilesScript.castle_mode():
+		var ease: float = castle_ease(int(enemy.get("_current_tier")) if "_current_tier" in enemy else _spawn_tier)
+		hp *= ease
+		dmg *= ease
+	if is_equal_approx(hp, 1.0) and is_equal_approx(dmg, 1.0):
+		return
+	enemy.max_health *= hp
+	enemy.health = enemy.max_health
+	enemy.contact_damage *= dmg
+	if enemy.ranged_damage > 0.0:
+		enemy.ranged_damage *= dmg
+	if enemy.is_boss:
+		enemy.set_meta("boss_damage_mult", float(enemy.get_meta("boss_damage_mult", 1.0)) * dmg)
+	if enemy.item_shield_max > 0.0:
+		enemy.item_shield_max *= hp
+		enemy.item_shield_hp = enemy.item_shield_max
+		enemy.item_shield_changed.emit(enemy.item_shield_hp, enemy.item_shield_max)
+	enemy.health_changed.emit(enemy.health, enemy.max_health)
 
 
 func _broadcast_enemy_states_with_interest_management() -> void:
@@ -723,7 +875,7 @@ static func hp_must_send(sent: Dictionary, net_id: int, hp: float, shield: float
 
 func _current_tier() -> int:
 	var tier: int = 1 + int(_tier_time() / tier_duration)
-	return clamp(tier, 1, LAST_TIER)
+	return clampi(tier, 1, last_tier())
 
 
 var _announced_tier: int = 1
@@ -733,8 +885,21 @@ const GATE_CHECK_SECONDS := 0.25
 var _gate_check_accum: float = GATE_CHECK_SECONDS
 
 
+static func lane_mode() -> bool:
+	return MapProfilesScript.castle_mode() and MapProfilesScript.creatures_from_base()
+
+
+func _castle_wave_ends_at() -> float:
+	if not lane_mode() and _is_boss_slot_tier(_spawn_tier):
+		return -1.0
+	return GameManager.game_time + maxf(0.0, float(_spawn_tier) * tier_duration - _tier_time())
+
+
 func _check_tier_announcement() -> void:
-	var time_tier: int = mini(1 + int(_tier_time() / tier_duration), LAST_TIER)
+	var castle: bool = MapProfilesScript.castle_mode()
+	if castle and _run_phase == RunPhase.VICTORY:
+		return
+	var time_tier: int = mini(1 + int(_tier_time() / tier_duration), last_tier())
 	if time_tier < _announced_tier:
 		_announced_tier = time_tier
 		_spawn_tier = mini(_spawn_tier, _current_tier())
@@ -750,7 +915,10 @@ func _check_tier_announcement() -> void:
 	var started: int = _spawn_tier
 	if started > _announced_tier:
 		_announced_tier = started
-		NetworkManager.broadcast_creature_tier_reached.rpc(started)
+		if castle:
+			NetworkManager.broadcast_castle_wave.rpc(started, _castle_wave_ends_at(), false)
+		else:
+			NetworkManager.broadcast_creature_tier_reached.rpc(started)
 
 
 const TIER_HOLD_EPSILON := 0.001
@@ -767,6 +935,7 @@ func _tier_boss_alive(tier: int) -> bool:
 
 const EARLY_FAST_TIERS := 4
 const EARLY_FAST_TIER_SEC := 110.0
+const EARLY_TIER_SPAWN_MULT := 150.0 / 110.0
 
 
 static func tier_clock_from_raw(raw: float, tier_dur: float, fast: bool) -> float:
@@ -785,16 +954,21 @@ func _tier_clock_rate() -> float:
 
 
 func _tier_time() -> float:
-	var raw: float = GameManager.game_time - _held_total
+	var now: float = GameManager.game_time
+	if _run_phase == RunPhase.VICTORY and MapProfilesScript.castle_mode():
+		now = minf(now, _victory_at)
+	var raw: float = now - _held_total
 	if raw < 0.0:
 		_held_total = 0.0
 		_boss_skip_total = 0.0
-		raw = GameManager.game_time
+		raw = now
+	if lane_mode():
+		return raw
 	raw += _boss_skip_total
 	var effective: float = tier_clock_from_raw(raw, tier_duration, GameManager.fast_early_tiers)
 	for tier in _tier_bosses.keys():
 		if not _tier_boss_alive(int(tier)):
-			if not _boss_skipped.has(tier) and int(tier) < LAST_TIER and _run_phase != RunPhase.ENDLESS:
+			if not _boss_skipped.has(tier) and int(tier) < last_tier() and _run_phase != RunPhase.ENDLESS:
 				_boss_skipped[tier] = true
 				var end_t: float = float(tier) * tier_duration
 				if effective < end_t and effective >= float(int(tier) - 1) * tier_duration:
@@ -829,11 +1003,11 @@ var _regular_xp_avg: float = -1.0
 
 
 func _is_boss_slot_tier(tier: int) -> bool:
-	return tier >= 1 and tier <= LAST_TIER and _active_boss_tiers().has(tier)
+	return tier >= 1 and tier <= last_tier() and _active_boss_tiers().has(tier)
 
 
 func is_boss_tier_quiet() -> bool:
-	if _run_phase == RunPhase.ENDLESS or not _is_boss_slot_tier(_spawn_tier):
+	if lane_mode() or _run_phase == RunPhase.ENDLESS or not _is_boss_slot_tier(_spawn_tier):
 		return false
 	return not _boss_tiers_spawned.has(_spawn_tier) or _tier_boss_alive(_spawn_tier)
 
@@ -885,7 +1059,7 @@ func _boss_retreat_tick() -> void:
 			e.finish_boss_retreat()
 		else:
 			left += 1
-	if not gone.is_empty() and NetworkManager.is_multiplayer_active and NetworkManager.is_host:
+	if not gone.is_empty() and NetworkManager.net_active(self) and NetworkManager.is_host:
 		for pid in NetworkManager.game_ready_peers():
 			_rpc_boss_retreat_vanish.rpc_id(int(pid), gone)
 	if left == 0:
@@ -909,7 +1083,7 @@ func _boss_tier_xp_bonus() -> float:
 
 
 func _apply_boss_solo_buff(enemy: Node, id: String, tier: int) -> void:
-	if not BOSS_SLOT_STATS.has(tier):
+	if CastleWavesScript.is_forest_boss(id) if MapProfilesScript.castle_mode() else not BOSS_SLOT_STATS.has(tier):
 		return
 	enemy.max_health *= BOSS_SOLO_HEALTH_MULT
 	enemy.health = enemy.max_health
@@ -942,15 +1116,28 @@ static func crowding_scale_at(tier_time: float, tier_dur: float) -> float:
 
 func _regular_enemy_count() -> int:
 	return get_tree().get_nodes_in_group("enemies").size() - get_tree().get_nodes_in_group("guards").size() - get_tree().get_nodes_in_group("summons").size() \
-			- get_tree().get_nodes_in_group("mission_copies").size()
+			- get_tree().get_nodes_in_group("mission_copies").size() - get_tree().get_nodes_in_group(CastleWavesScript.FOREST_BOSS_GROUP).size()
+
+
+const CASTLE_EASE_FIRST_TIER := 6
+const CASTLE_EASE_START := 0.75
+const CASTLE_EASE_TIERS := 9.0
+
+
+static func castle_ease(tier: int) -> float:
+	if tier < CASTLE_EASE_FIRST_TIER:
+		return 1.0
+	return lerpf(CASTLE_EASE_START, 1.0, clampf(float(tier - CASTLE_EASE_FIRST_TIER) / CASTLE_EASE_TIERS, 0.0, 1.0))
 
 
 func _scaled_enemy_cap() -> int:
 	if DEBUG_RAMP_TEST_ENABLED and _debug_ramp_elapsed < DEBUG_RAMP_TEST_SECONDS:
 		return DEBUG_RAMP_TEST_TARGET
-	var cap: int = max(1, int(round(player_enemy_cap(_player_count()) * _tier_crowding_scale())))
+	var cap: int = max(1, int(round(player_enemy_cap(_player_count()) * _tier_crowding_scale() * (castle_ease(_current_tier()) if MapProfilesScript.castle_mode() else 1.0))))
 	if _run_phase == RunPhase.ENDLESS:
 		cap += EndlessMathScript.extra_enemy_cap(_endless_layer)
+	elif MapProfilesScript.castle_mode():
+		cap += EndlessMathScript.extra_enemy_cap(maxi(_current_tier() - LAST_TIER, 0))
 	return cap
 
 
@@ -974,7 +1161,7 @@ func _any_living_player_outdoors() -> bool:
 		var local_in_merchant_zone: bool = local_p.has_method("is_in_merchant_zone_now") and local_p.is_in_merchant_zone_now()
 		if not local_indoors and not local_in_merchant_zone and not _underground(local_p):
 			return true
-	if NetworkManager.is_multiplayer_active:
+	if NetworkManager.net_active(self):
 		for rp: Node in get_tree().get_nodes_in_group("remote_players"):
 			if not is_instance_valid(rp) or rp.get("is_dead") == true or rp.get("is_downed") == true:
 				continue
@@ -993,7 +1180,7 @@ func _find_any_living_player_anchor() -> Node:
 	if local_alive and not local_indoors and not local_in_merchant_zone and not _underground(local_p):
 		return local_p
 	var fallback: Node = null
-	if NetworkManager.is_multiplayer_active:
+	if NetworkManager.net_active(self):
 		for rp: Node in get_tree().get_nodes_in_group("remote_players"):
 			if not is_instance_valid(rp) or rp.get("is_dead") == true or rp.get("is_downed") == true:
 				continue
@@ -1029,7 +1216,7 @@ func _anchor_movement_direction(anchor: Node) -> Vector2:
 func _power_extra_spawn_count() -> int:
 	var expected_level: float = float(_current_tier()) * POWER_LEVEL_PER_TIER
 	var team_lvl: int = GameManager.team_level
-	if GameModeScript.is_pvp():
+	if GameModeScript.is_pvp_for(self):
 		team_lvl = maxi(team_lvl, PvpNetScript.top_team_level())
 	var levels_over: float = float(team_lvl) - expected_level
 	if levels_over <= 0.0:
@@ -1055,6 +1242,8 @@ var _boss_hold_started_msec: int = 0
 
 
 func _rescue_stuck_enemy(e: Node, anchors: Array[Vector2]) -> void:
+	if MapProfilesScript.creatures_from_base():
+		return
 	if anchors.is_empty() or not e.has_method("teleport_to"):
 		return
 	var from: Vector2 = (e as Node2D).global_position
@@ -1135,7 +1324,7 @@ func _living_player_positions() -> Array[Vector2]:
 	var local_p: Node = get_tree().get_first_node_in_group("player")
 	if local_p and is_instance_valid(local_p) and local_p.get("is_dead") != true:
 		out.append((local_p as Node2D).global_position)
-	if NetworkManager.is_multiplayer_active:
+	if NetworkManager.net_active(self):
 		for rp: Node in get_tree().get_nodes_in_group("remote_players"):
 			if is_instance_valid(rp) and rp.get("is_dead") != true:
 				out.append((rp as Node2D).global_position)
@@ -1166,7 +1355,7 @@ func _older_tier_survivor_count(time_tier: int) -> int:
 func _resolve_spawn_tier() -> int:
 	var time_tier: int = _current_tier()
 	if _spawn_tier < time_tier:
-		if (_run_phase != RunPhase.ENDLESS and _is_boss_slot_tier(time_tier)) or _older_tier_survivor_count(time_tier) == 0:
+		if MapProfilesScript.castle_mode() or (_run_phase != RunPhase.ENDLESS and _is_boss_slot_tier(time_tier)) or _older_tier_survivor_count(time_tier) == 0:
 			_open_gate(time_tier)
 		else:
 			var now_msec: int = Time.get_ticks_msec()
@@ -1182,6 +1371,8 @@ func _resolve_spawn_tier() -> int:
 func _open_gate(time_tier: int) -> void:
 	_spawn_tier = time_tier
 	_gate_wait_started_msec = 0
+	if lane_mode():
+		return
 	if _run_phase != RunPhase.ENDLESS and _is_boss_slot_tier(time_tier) and _boss_retreat_tier != time_tier \
 			and not _boss_tiers_spawned.has(time_tier):
 		_start_boss_retreat(time_tier)
@@ -1202,7 +1393,7 @@ func _outdoor_living_players() -> Array[Node]:
 		var in_zone: bool = local_p.has_method("is_in_merchant_zone_now") and local_p.is_in_merchant_zone_now()
 		if not indoors and not in_zone and not _underground(local_p):
 			out.append(local_p)
-	if NetworkManager.is_multiplayer_active:
+	if NetworkManager.net_active(self):
 		for rp: Node in get_tree().get_nodes_in_group("remote_players"):
 			if not is_instance_valid(rp) or rp.get("is_dead") == true or rp.get("is_downed") == true:
 				continue
@@ -1232,6 +1423,8 @@ func _wave_anchors() -> Array[Node]:
 
 
 func _ambush_spawn_position(center: Vector2, bias_dir: Vector2) -> Variant:
+	if MapProfilesScript.creatures_from_base():
+		return null
 	var half_arc: float = deg_to_rad(AMBUSH_ARC_DEG) * 0.5
 	for _attempt in range(AMBUSH_ATTEMPTS):
 		var angle: float = bias_dir.angle() + randf_range(-half_arc, half_arc)
@@ -1245,6 +1438,9 @@ func _ambush_spawn_position(center: Vector2, bias_dir: Vector2) -> Variant:
 
 
 func _process_waves(delta: float) -> void:
+	if lane_mode():
+		_process_lane_waves(delta)
+		return
 	var before: float = _spawn_timer
 	_spawn_timer -= delta
 	_wave_check_accum += delta
@@ -1252,6 +1448,29 @@ func _process_waves(delta: float) -> void:
 		_wave_check_accum = 0.0
 		_wave_tick()
 	_drain_wave_queue(delta)
+
+
+func _process_lane_waves(delta: float) -> void:
+	_spawn_timer -= delta
+	if _spawn_timer <= 0.0:
+		_queue_lane_wave()
+	_drain_wave_queue(delta)
+
+
+func _queue_lane_wave() -> bool:
+	var tier: int = _resolve_spawn_tier()
+	if tier <= 0 or _spawnable_roster(tier).is_empty():
+		return false
+	_spawn_timer = CastleWavesScript.LANE_WAVE_SECONDS
+	_elite_lookahead = 0.0
+	_clear_wave()
+	var lanes: int = maxi(MapProfilesScript.creature_lanes().size(), 1)
+	var count: int = CastleWavesScript.lane_wave_count(tier)
+	var base: Vector2 = MapProfilesScript.creature_base_rect().get_center()
+	for i in range(count):
+		for lane in range(lanes):
+			_wave_queue.append({"center": base, "anchor": base, "index": i, "size": count, "tier": tier, "lane": lane})
+	return true
 
 
 func _wave_tick() -> void:
@@ -1264,8 +1483,8 @@ func _wave_tick() -> void:
 	_release_wave_group(tier, false)
 
 
-static func wave_window(tier_time: float, tier: int, tier_dur: float, held: bool) -> float:
-	if held or tier >= LAST_TIER:
+static func wave_window(tier_time: float, tier: int, tier_dur: float, held: bool, last: int = LAST_TIER) -> float:
+	if held or tier >= last:
 		return WAVE_INTERVAL
 	var left: float = float(tier) * tier_dur - tier_time
 	if left < WAVE_MIN_TAIL:
@@ -1276,7 +1495,7 @@ static func wave_window(tier_time: float, tier: int, tier_dur: float, held: bool
 func _start_wave(tier: int) -> bool:
 	var held: bool = is_tier_held_by_boss()
 	var now: float = _tier_time()
-	var window: float = wave_window(now, tier, tier_duration, held)
+	var window: float = wave_window(now, tier, tier_duration, held, last_tier())
 	if window <= 0.0 or _spawnable_roster(tier).is_empty():
 		return false
 	var anchors: Array[Node] = _wave_anchors()
@@ -1284,7 +1503,7 @@ func _start_wave(tier: int) -> bool:
 		return false
 	_clear_wave()
 	_spawn_timer = WAVE_INTERVAL / _tier_clock_rate()
-	var last_of_tier: bool = not held and tier < LAST_TIER and now + window >= float(tier) * tier_duration - 0.01
+	var last_of_tier: bool = not held and tier < last_tier() and now + window >= float(tier) * tier_duration - 0.01
 	_elite_lookahead = window if last_of_tier else 0.0
 	_wave_pending = _wave_size(window, anchors)
 	_release_wave_group(tier, true)
@@ -1299,7 +1518,9 @@ func _wave_size(window: float, anchors: Array[Node]) -> int:
 		var dir: Vector2 = _anchor_movement_direction(anchor)
 		if dir != Vector2.ZERO and _ambush_spawn_position((anchor as Node2D).global_position, dir) != null:
 			total += ticks / float(anchors.size()) * AMBUSH_PACK_CHANCE * pack_extra
-	if _run_phase != RunPhase.ENDLESS and _tier_boss_alive(LAST_TIER):
+	if _tier_time() < float(EARLY_FAST_TIERS) * tier_duration:
+		total *= EARLY_TIER_SPAWN_MULT
+	if _run_phase != RunPhase.ENDLESS and _tier_boss_alive(last_tier()):
 		total *= FINAL_BOSS_WAVE_MULT
 	return maxi(1, roundi(total))
 
@@ -1345,6 +1566,8 @@ func _queue_clumps(count: int, tier: int, anchors: Array[Node]) -> void:
 func _wave_member_position(center: Vector2, anchor_pos: Vector2, index: int, size: int) -> Vector2:
 	if index == 0:
 		return center
+	if MapProfilesScript.creatures_from_base():
+		return base_spawn_point()
 	var radius: float = WAVE_CLUMP_SPACING * sqrt(float(size))
 	var keep: float = minf(center.distance_to(anchor_pos), min_spawn_distance)
 	for _attempt in range(8):
@@ -1380,9 +1603,45 @@ func _spawn_wave_member(entry: Dictionary) -> void:
 		return
 	var elite: bool = _roll_elite_for(tier)
 	var id: String = (_pick_elite_id(tier) if elite else roster[randi() % roster.size()])
-	var spawn_pos: Vector2 = _wave_member_position(entry["center"], entry["anchor"], int(entry["index"]), int(entry["size"]))
-	if _spawn_regular_at(id, spawn_pos, tier, _scale_tier_for(tier), elite) == null and elite:
+	var lane: int = int(entry.get("lane", -1))
+	var spawn_pos: Vector2 = base_spawn_point() if lane >= 0 \
+			else _wave_member_position(entry["center"], entry["anchor"], int(entry["index"]), int(entry["size"]))
+	var back_id: String = "" if elite else back_line_id(MapProfilesScript.current(), tier, randf())
+	if back_id != "":
+		id = back_id
+		if lane < 0:
+			spawn_pos = _back_line_position(spawn_pos, entry["anchor"])
+	var enemy: Node = _spawn_regular_at(id, spawn_pos, tier, _scale_tier_for(tier), elite)
+	if enemy == null and elite:
 		_unroll_elite(tier)
+	elif enemy != null and back_id != "":
+		enemy.set_meta("arka_saf", true)
+	if enemy != null and lane >= 0:
+		enemy.set_meta("lane", lane)
+		var march: Node = get_tree().get_first_node_in_group(BaseMarchScript.GROUP)
+		if march != null and march.has_method("enlist"):
+			march.call("enlist", enemy)
+
+
+const BACK_LINE_EXTRA := 110.0
+
+
+static func back_line_id(profile: Dictionary, tier: int, roll: float) -> String:
+	var back: Dictionary = CastleWavesScript.back_line(tier) if bool(profile.get("kale_modu", false)) else profile.get("arka_saf", {})
+	if back.is_empty() or tier < int(back.get("tier_from", 99)) or roll >= float(back.get("share", 0.0)):
+		return ""
+	var ids: Array = back.get("ids", [])
+	return "" if ids.is_empty() else str(ids[randi() % ids.size()])
+
+
+func _back_line_position(pos: Vector2, anchor_pos: Vector2) -> Vector2:
+	var away: Vector2 = pos - anchor_pos
+	if away.length() < 1.0:
+		return pos
+	var back: Vector2 = pos + away.normalized() * BACK_LINE_EXTRA + Vector2(randf_range(-10.0, 10.0), randf_range(-10.0, 10.0))
+	if _spawn_point_invalid(back) or BaseZonesScript.near_any(back, BASE_SPAWN_MARGIN):
+		return pos
+	return back
 
 
 func _clear_wave() -> void:
@@ -1408,7 +1667,7 @@ func _spawn_regular_at(id: String, spawn_pos: Vector2, tier: int, scale_tier: in
 		var xp: float = float(enemy.xp_value)
 		_regular_xp_avg = xp if _regular_xp_avg < 0.0 else lerpf(_regular_xp_avg, xp, 0.05)
 
-	if NetworkManager.is_multiplayer_active and NetworkManager.is_host:
+	if NetworkManager.net_active(self) and NetworkManager.is_host:
 		_announce_spawn(enemy, id, spawn_pos, scale_tier, false, network_id, false, elite)
 	return enemy
 
@@ -1475,7 +1734,7 @@ func _start_water_ambush(center: Vector2, wade: Node) -> bool:
 	for i in range(spots.size()):
 		ids.append(roster[randi() % roster.size()])
 	_spawn_water_ambush_fx(spots)
-	if NetworkManager.is_multiplayer_active and NetworkManager.is_host:
+	if NetworkManager.net_active(self) and NetworkManager.is_host:
 		for pid in NetworkManager.game_ready_peers():
 			_rpc_water_ambush_fx.rpc_id(int(pid), spots)
 	get_tree().create_timer(BataklikTehlike.PUSU_WARN, false).timeout.connect(_finish_water_ambush.bind(spots, ids, tier))
@@ -1501,7 +1760,7 @@ func _water_ambush_spots(center: Vector2, n: int, wade: Node) -> PackedVector2Ar
 
 
 func _finish_water_ambush(spots: PackedVector2Array, ids: Array, tier: int) -> void:
-	if GameManager.is_game_over or (NetworkManager.is_multiplayer_active and not NetworkManager.is_host):
+	if GameManager.is_game_over or (NetworkManager.net_active(self) and not NetworkManager.is_host):
 		return
 	var scale_tier: int = _scale_tier_for(tier)
 	for i in range(mini(spots.size(), ids.size())):
@@ -1545,6 +1804,12 @@ func _active_boss_tiers() -> Dictionary:
 
 
 static func boss_options_for_map(map_id: String) -> Dictionary:
+	if MapProfilesScript.is_castle_mode_id(map_id):
+		var waves: Dictionary = {}
+		var table: Dictionary = CastleWavesScript.boss_table()
+		for w in table.keys():
+			waves[w] = [table[w]]
+		return waves
 	var main: Dictionary = boss_tiers_for_map(map_id)
 	var extra: Dictionary = MapProfilesScript.get_profile(map_id).get("boss_secenekleri", {})
 	var out: Dictionary = {}
@@ -1604,9 +1869,29 @@ func _check_boss_tiers() -> void:
 					b.set("xp_value", round(float(b.get("xp_value")) + bonus))
 			if spawned.is_empty():
 				_boss_tiers_spawned.erase(tier)
-			elif int(tier) == LAST_TIER:
+			elif int(tier) == LAST_TIER and not MapProfilesScript.castle_mode():
 				_final_spawned = true
 				_final_bosses = spawned
+
+
+func seconds_until_next_boss() -> float:
+	var best: float = INF
+	if _run_phase == RunPhase.ENDLESS:
+		if not GameManager.endless_has_boss_waves():
+			return best
+		var elapsed: float = GameManager.game_time - _endless_start_time
+		for layer in [_endless_layer, _endless_layer + 1]:
+			if EndlessMathScript.is_boss_wave_layer(layer) and not _endless_bosses_spawned.has(layer):
+				best = minf(best, maxf(0.0, EndlessMathScript.boss_trigger_elapsed(layer, tier_duration) - elapsed))
+		return best
+	var t: float = _tier_time()
+	var rate: float = maxf(_tier_clock_rate(), 1.0)
+	var tiers: Dictionary = _active_boss_tiers()
+	for tier in tiers.keys():
+		if _boss_tiers_spawned.has(tier):
+			continue
+		best = minf(best, maxf(0.0, float(int(tier) - 1) * tier_duration - t) / rate)
+	return best
 
 
 func _night_ready_for_boss() -> bool:
@@ -1631,19 +1916,20 @@ func _spawn_boss_group(ids: Array, tier: int) -> Array:
 		spawned_bosses.append(enemy)
 		enemy.add_to_group("boss")
 		_setup_boss_enemy(enemy, id, tier)
-		if NetworkManager.is_multiplayer_active and NetworkManager.is_host:
+		if NetworkManager.net_active(self) and NetworkManager.is_host:
 			_announce_spawn(enemy, id, enemy.global_position, tier, true, network_id, true, false)
 	if _active_boss_tiers().has(tier) and not spawned_bosses.is_empty():
 		_tier_bosses[tier] = spawned_bosses
 	if not spawned_bosses.is_empty():
-		_play_boss_arrival()
+		_play_boss_arrival(ids)
 	return spawned_bosses
 
 
 func _announce_spawn(enemy: Node, id: String, pos: Vector2, tier: int, is_boss: bool, network_id: int, announce: bool, is_elite: bool) -> void:
 	var player_count: int = int(enemy.get_meta("mp_player_count", 0))
+	var pressure: float = float(enemy.get_meta("pressure", 1.0))
 	for pid in NetworkManager.game_ready_peers():
-		_rpc_client_spawn_creature.rpc_id(int(pid), id, pos, tier, is_boss, network_id, announce, is_elite, player_count)
+		_rpc_client_spawn_creature.rpc_id(int(pid), id, pos, tier, is_boss, network_id, announce, is_elite, player_count, pressure)
 
 
 @rpc("any_peer", "call_remote", "reliable")
@@ -1664,17 +1950,17 @@ func _rpc_client_catchup_enemy_state(network_id: int, max_hp: float, shield_max:
 
 
 @rpc("any_peer", "call_remote", "reliable")
-func _rpc_client_spawn_creature(id: String, pos: Vector2, tier: int, is_boss: bool, network_id: int, announce: bool = false, is_elite: bool = false, player_count: int = 0) -> void:
+func _rpc_client_spawn_creature(id: String, pos: Vector2, tier: int, is_boss: bool, network_id: int, announce: bool = false, is_elite: bool = false, player_count: int = 0, pressure: float = 1.0) -> void:
 	if not NetworkManager._from_host():
 		return
 	var enemy = _spawn_creature(id, pos, network_id)
 	if not enemy:
 		return
+	enemy.set_meta("pressure", pressure)
 	if is_boss and announce:
-		EventSfx.play(get_tree(), &"boss")
-		CameraShakeScript.add_limited("boss_spawn", 0.45, 3.0)
+		_play_boss_arrival([id])
 	if is_boss:
-		enemy.add_to_group("boss")
+		enemy.add_to_group(_boss_group_of(id))
 		_setup_boss_enemy(enemy, id, tier, player_count)
 	elif LIMB_IDS.has(id):
 		return
@@ -1694,6 +1980,10 @@ func _rpc_client_spawn_creature(id: String, pos: Vector2, tier: int, is_boss: bo
 			_apply_elite(enemy)
 
 
+static func _boss_group_of(id: String) -> StringName:
+	return CastleWavesScript.FOREST_BOSS_GROUP if MapProfilesScript.castle_mode() and CastleWavesScript.is_forest_boss(id) else &"boss"
+
+
 func _setup_boss_enemy(enemy: Node, id: String, tier: int, player_count: int = 0) -> void:
 	var fixed: Dictionary = boss_fixed_stats(id, tier)
 	enemy.set_meta("boss_id", id)
@@ -1707,14 +1997,26 @@ func _setup_boss_enemy(enemy: Node, id: String, tier: int, player_count: int = 0
 	_apply_global_buff(enemy, player_count)
 	if not fixed.is_empty():
 		_apply_fixed_boss_stats(enemy, fixed)
-		_apply_endless_boss_wave_mult(enemy, tier)
+		if not MapProfilesScript.castle_mode():
+			_apply_endless_boss_wave_mult(enemy, tier)
 	_apply_boss_solo_buff(enemy, id, tier)
+	_apply_boss_defense_cut(enemy)
+	_apply_pressure(enemy)
 	_attach_boss_bar(enemy)
+
+
+func _apply_boss_defense_cut(enemy: Node) -> void:
+	enemy.max_health *= BOSS_DEFENSE_CUT_2026_12_13
+	enemy.health = enemy.max_health
+	enemy.item_shield_max *= BOSS_DEFENSE_CUT_2026_12_13
+	enemy.item_shield_hp = enemy.item_shield_max
+	enemy.health_changed.emit(enemy.health, enemy.max_health)
+	enemy.item_shield_changed.emit(enemy.item_shield_hp, enemy.item_shield_max)
 
 
 func _apply_fixed_boss_stats(enemy: Node, fixed: Dictionary) -> void:
 	var extra_players: int = maxi(0, int(enemy.get_meta("mp_player_count", 1)) - 1)
-	var defense_mult: float = 1.0 + float(extra_players) * float(fixed.get("coop_defense", EXTRA_PLAYER_DEFENSE_MULT))
+	var defense_mult: float = 1.0 + float(extra_players) * BOSS_EXTRA_PLAYER_DEFENSE_MULT
 	enemy.max_health = float(fixed["health"]) * defense_mult
 	enemy.health = enemy.max_health
 	enemy.item_shield_max = float(fixed["shield"]) * defense_mult
@@ -1811,7 +2113,7 @@ static func _pool_curve(map_id: String, tier: int) -> Dictionary:
 	if _pool_curve_cache.has(key):
 		return _pool_curve_cache[key]
 	var ref: Dictionary = {}
-	var ref_ids: Array = TIER_ROSTER[tier]
+	var ref_ids: Array = TIER_ROSTER[mini(tier, LAST_TIER)]
 	for stat: String in ["max_health", "contact_damage", "speed", "xp_value"]:
 		var total: float = 0.0
 		for id: String in ref_ids:
@@ -1845,25 +2147,33 @@ static func _pool_curve(map_id: String, tier: int) -> Dictionary:
 static func map_stats(map_id: String, id: String, tier: int) -> Dictionary:
 	if not has_own_pool(map_id) or not FAMILY_MULT.has(ID_FAMILY.get(id, "")):
 		return {}
-	var curve: Dictionary = _pool_curve(map_id, clampi(tier, 1, LAST_TIER))
+	var curve: Dictionary = _pool_curve(map_id, clampi(tier, 1, last_tier_of(map_id)))
 	var base: Dictionary = scene_stats(id)
 	var refs: Dictionary = curve["reward_ref"]
 	var reward: Dictionary = scene_stats(str(refs.get(id, refs[""])))
+	var castle: bool = MapProfilesScript.is_castle_mode_id(map_id)
+	var bonus: float = CastleWavesScript.REWARD_MULT if castle else 1.0
+	var lane_hp: float = CastleWavesScript.LANE_HEALTH_MULT if castle else 1.0
+	var lane_dmg: float = CastleWavesScript.LANE_DAMAGE_MULT if castle else 1.0
+	var lane_reward: float = CastleWavesScript.LANE_REWARD_MULT if castle else 1.0
 	return {
-		"health_mult": float(curve["hp"]) * _family_weight(id, "hp") / float(base["max_health"]),
-		"damage_mult": float(curve["dmg"]) * _family_weight(id, "dmg") / float(base["contact_damage"]),
+		"health_mult": float(curve["hp"]) * _family_weight(id, "hp") / float(base["max_health"]) * lane_hp,
+		"damage_mult": float(curve["dmg"]) * _family_weight(id, "dmg") / float(base["contact_damage"]) * lane_dmg,
 		"speed_mult": float(curve["speed"]),
-		"xp": curve["xp"],
+		"xp": float(curve["xp"]) * bonus * lane_reward,
 		"orbs": reward["orb_count"],
-		"gold_chance": reward["gold_chance"],
-		"gold_min": reward["gold_min"],
-		"gold_max": reward["gold_max"],
+		"gold_chance": float(reward["gold_chance"]) * bonus,
+		"gold_min": int(round(float(reward["gold_min"]) * lane_reward)),
+		"gold_max": int(round(float(reward["gold_max"]) * lane_reward)),
 	}
 
 
 func _apply_spawn_base(enemy: Node, id: String, scale_tier: int, elite: bool) -> void:
 	if elite:
 		_apply_base_stats(enemy, pool_stats(id, scale_tier, true))
+		if lane_mode():
+			enemy.max_health *= CastleWavesScript.LANE_ELITE_HEALTH_MULT
+			enemy.health = enemy.max_health
 		return
 	var stats: Dictionary = map_stats(MapProfilesScript.current_id(), id, scale_tier)
 	if stats.is_empty():
@@ -1919,7 +2229,7 @@ static func elite_candidates(roster_tier: int) -> Array:
 
 
 static func elite_tier(roster_tier: int) -> bool:
-	return roster_tier >= 1 and roster_tier <= LAST_TIER
+	return roster_tier >= 1 and roster_tier <= last_tier()
 
 
 func _unroll_elite(roster_tier: int) -> void:
@@ -1987,9 +2297,18 @@ func _check_victory() -> void:
 	_begin_victory()
 
 
+func castle_destroyed() -> void:
+	if _run_phase == RunPhase.VICTORY:
+		return
+	if NetworkManager.net_active(self) and not NetworkManager.is_host:
+		return
+	_begin_victory()
+
+
 func _begin_victory() -> void:
 	_run_phase = RunPhase.VICTORY
-	if GameModeScript.is_pvp():
+	_victory_at = GameManager.game_time
+	if GameModeScript.is_pvp_for(self):
 		var pvp_net: Node = NetworkManager.get_node_or_null("PvpNet")
 		if pvp_net != null:
 			pvp_net.host_final_boss_killed(_final_boss_last_attacker())
@@ -2011,14 +2330,14 @@ func _rpc_victory_dissolve() -> void:
 func begin_endless() -> bool:
 	if _run_phase != RunPhase.VICTORY:
 		return false
-	if NetworkManager.is_multiplayer_active and not NetworkManager.is_host:
+	if NetworkManager.net_active(self) and not NetworkManager.is_host:
 		return false
 	_enter_endless()
 	return true
 
 
 func _check_auto_endless() -> void:
-	if _run_phase != RunPhase.NORMAL:
+	if MapProfilesScript.castle_mode() or _run_phase != RunPhase.NORMAL:
 		return
 	if _active_boss_tiers().has(LAST_TIER):
 		return
@@ -2027,7 +2346,20 @@ func _check_auto_endless() -> void:
 	_enter_endless()
 
 
+func _resume_castle_waves() -> void:
+	_run_phase = RunPhase.NORMAL
+	_held_total += maxf(0.0, GameManager.game_time - _victory_at)
+	_forest_next_at = maxf(_forest_next_at, GameManager.game_time + CastleWavesScript.FOREST_RESPAWN)
+	_clear_wave()
+	_spawn_timer = 0.0
+	NetworkManager.broadcast_endless_started.rpc()
+	NetworkManager.broadcast_castle_wave.rpc(maxi(_announced_tier, 1), _castle_wave_ends_at(), true)
+
+
 func _enter_endless() -> void:
+	if MapProfilesScript.castle_mode():
+		_resume_castle_waves()
+		return
 	_run_phase = RunPhase.ENDLESS
 	_endless_start_time = GameManager.game_time
 	_endless_layer = 1
@@ -2103,6 +2435,64 @@ func _endless_wave_pool() -> Array:
 	return out if not out.is_empty() else EndlessMathScript.WAVE_POOL.duplicate()
 
 
+var _forest_next_at: float = 0.0
+var _victory_at: float = 0.0
+
+
+func _living_forest_boss() -> Node:
+	for b: Node in get_tree().get_nodes_in_group(CastleWavesScript.FOREST_BOSS_GROUP):
+		if is_instance_valid(b) and b.get("is_dead") != true:
+			return b
+	return null
+
+
+func _check_forest_boss() -> void:
+	if not MapProfilesScript.castle_mode() or _run_phase != RunPhase.NORMAL:
+		return
+	var boss: Node = _living_forest_boss()
+	if boss == null:
+		if GameManager.game_time >= _forest_next_at:
+			spawn_forest_boss()
+		return
+	var wave: int = CastleWavesScript.forest_wave(maxi(_spawn_tier, 1))
+	if int(boss.get("_current_tier")) < wave and boss.get("_abilities") != null and boss.get("_abilities").has_method("lair_calm") \
+			and bool(boss.get("_abilities").call("lair_calm")):
+		_strengthen_forest_boss(boss, wave)
+
+
+func _strengthen_forest_boss(boss: Node, wave: int) -> void:
+	var old_wave: int = int(boss.get("_current_tier"))
+	var ratio: Vector2 = CastleWavesScript.forest_power(wave) / CastleWavesScript.forest_power(old_wave)
+	var old_dmg: float = boss_slot_damage_mult(CastleWavesScript.FOREST_BOSS_ID, old_wave)
+	var new_dmg: float = boss_slot_damage_mult(CastleWavesScript.FOREST_BOSS_ID, wave)
+	boss.call("emit_ability_vfx", "boss_event", {"k": "lair_power", "w": wave, "hp": float(boss.get("max_health")) * ratio.x,
+			"sh": float(boss.get("item_shield_max")) * ratio.y, "dm": float(boss.get_meta("boss_damage_mult", 1.0)) * new_dmg / maxf(old_dmg, 0.001)})
+
+
+func spawn_forest_boss() -> Node:
+	var spots: Array = MapProfilesScript.current().get("orman_boss_alanlari", [])
+	if spots.is_empty():
+		return null
+	var network_id: int = _next_network_enemy_id
+	_next_network_enemy_id += 1
+	var id: String = CastleWavesScript.FOREST_BOSS_ID
+	var tier: int = CastleWavesScript.forest_wave(maxi(_spawn_tier, 1))
+	var enemy: Node = _spawn_creature(id, spots[0], network_id)
+	if enemy == null:
+		return null
+	enemy.add_to_group(CastleWavesScript.FOREST_BOSS_GROUP)
+	_setup_boss_enemy(enemy, id, tier)
+	if NetworkManager.net_active(self) and NetworkManager.is_host:
+		_announce_spawn(enemy, id, spots[0], tier, true, network_id, false, false)
+	return enemy
+
+
+func forest_boss_killed() -> void:
+	_forest_next_at = GameManager.game_time + CastleWavesScript.FOREST_RESPAWN
+	var ids: Array = CastleWavesScript.BOONS.keys()
+	NetworkManager.broadcast_team_boon.rpc(str(ids.pick_random()), CastleWavesScript.BOON_TIER, CastleWavesScript.BOON_TIMES)
+
+
 func get_run_phase() -> int:
 	return _run_phase
 
@@ -2134,7 +2524,7 @@ func spawn_summon(kind: String, pos: Vector2, boss: Node) -> Node:
 	_apply_summon_stats(enemy, stats)
 	enemy.add_to_group("summons")
 	enemy.set_meta("summoner", boss)
-	if NetworkManager.is_multiplayer_active and NetworkManager.is_host:
+	if NetworkManager.net_active(self) and NetworkManager.is_host:
 		_announce_spawn(enemy, kind, pos, scale_tier, false, network_id, false, false)
 	return enemy
 
@@ -2163,7 +2553,7 @@ func spawn_guard(pos: Vector2, tiers_ahead: int = 0) -> Node:
 	var tier: int = _resolve_spawn_tier()
 	if tier <= 0:
 		tier = _current_tier()
-	tier = mini(tier + maxi(tiers_ahead, 0), LAST_TIER)
+	tier = mini(tier + maxi(tiers_ahead, 0), last_tier())
 	var roster: Array = _spawnable_roster(tier)
 	if roster.is_empty():
 		return null
@@ -2181,20 +2571,20 @@ func spawn_guard(pos: Vector2, tiers_ahead: int = 0) -> Node:
 	_apply_global_buff(enemy)
 	enemy.add_to_group("guards")
 	enemy.set_meta("guard", true)
-	if NetworkManager.is_multiplayer_active and NetworkManager.is_host:
+	if NetworkManager.net_active(self) and NetworkManager.is_host:
 		_announce_spawn(enemy, id, pos, scale_tier, false, network_id, false, false)
 	return enemy
 
 
 func spawn_dungeon_creature(id: String, pos: Vector2, tiers_ahead: int = 0, elite: bool = false, dungeon_id: String = "") -> Node:
-	if NetworkManager.is_multiplayer_active and not NetworkManager.is_host:
+	if NetworkManager.net_active(self) and not NetworkManager.is_host:
 		return null
 	if not SCENES.has(id):
 		return null
 	var tier: int = _resolve_spawn_tier()
 	if tier <= 0:
 		tier = _current_tier()
-	tier = mini(tier + maxi(tiers_ahead, 0), LAST_TIER)
+	tier = mini(tier + maxi(tiers_ahead, 0), last_tier())
 	var scale_tier: int = _scale_tier_for(tier)
 	var network_id: int = _next_network_enemy_id
 	_next_network_enemy_id += 1
@@ -2210,13 +2600,13 @@ func spawn_dungeon_creature(id: String, pos: Vector2, tiers_ahead: int = 0, elit
 	enemy.add_to_group("guards")
 	enemy.set_meta("guard", true)
 	enemy.set_meta("dungeon", dungeon_id)
-	if NetworkManager.is_multiplayer_active and NetworkManager.is_host:
+	if NetworkManager.net_active(self) and NetworkManager.is_host:
 		_announce_spawn(enemy, id, pos, scale_tier, false, network_id, false, elite)
 	return enemy
 
 
 func spawn_besieger(pos: Vector2) -> Node:
-	if NetworkManager.is_multiplayer_active and not NetworkManager.is_host:
+	if NetworkManager.net_active(self) and not NetworkManager.is_host:
 		return null
 	var tier: int = _resolve_spawn_tier()
 	if tier <= 0:
@@ -2237,7 +2627,7 @@ func spawn_besieger(pos: Vector2) -> Node:
 	_enable_regular_shield(enemy, tier)
 	_apply_global_buff(enemy)
 	enemy.add_to_group("besiegers")
-	if NetworkManager.is_multiplayer_active:
+	if NetworkManager.net_active(self):
 		_announce_spawn(enemy, id, pos, tier, false, network_id, false, false)
 	return enemy
 
@@ -2253,20 +2643,47 @@ func _spawn_creature(id: String, pos: Vector2, network_id: int = 0) -> Node:
 		enemy.set_meta("network_enemy_id", network_id)
 		NetworkManager.register_enemy_net_id(enemy, network_id)
 	enemy.set_meta("creature_id", id)
+	enemy.set("anchored", ROOTED_IDS.has(id))
 	return enemy
 
 
 var debug_last_error: String = ""
 
 
+func spawn_one(id: String, pos: Vector2, tier: int) -> Node:
+	if not SCENES.has(id):
+		return null
+	var network_id: int = 0
+	if NetworkManager.net_active(self):
+		network_id = _next_network_enemy_id
+		_next_network_enemy_id += 1
+	var enemy = _spawn_creature(id, pos, network_id)
+	if not enemy:
+		return null
+	enemy.set_meta("spawn_tier", tier)
+	_apply_spawn_base(enemy, id, tier, false)
+	if enemy.has_method("apply_tier_scaling"):
+		enemy.apply_tier_scaling(tier)
+	_enable_regular_shield(enemy, tier)
+	_apply_global_buff(enemy)
+	if network_id > 0:
+		_announce_spawn(enemy, id, pos, tier, false, network_id, false, false)
+	return enemy
+
+
 func debug_spawn_creature(id: String, tier: int, count: int, around_pos: Vector2) -> int:
 	debug_last_error = ""
-	if NetworkManager.is_multiplayer_active and not NetworkManager.is_host:
+	if NetworkManager.net_active(self) and not NetworkManager.is_host:
 		debug_last_error = "Sadece host yaratık doğurabilir."
 		return 0
 	if not SCENES.has(id):
 		debug_last_error = "Bilinmeyen yaratık: %s" % id
 		return 0
+	if MapProfilesScript.castle_mode() and CastleWavesScript.is_forest_boss(id):
+		if _living_forest_boss() != null or spawn_forest_boss() == null:
+			debug_last_error = "Uçan Şeytan zaten orman adasında."
+			return 0
+		return 1
 	if debug_trio_ids().has(id):
 		return _debug_spawn_trio(tier, around_pos)
 	var is_boss: bool = FIXED_BOSS_STATS.has(id)
@@ -2283,7 +2700,7 @@ func debug_spawn_creature(id: String, tier: int, count: int, around_pos: Vector2
 		if not enemy:
 			continue
 		if LIMB_IDS.has(id):
-			if NetworkManager.is_multiplayer_active:
+			if NetworkManager.net_active(self):
 				_announce_spawn(enemy, id, spawn_pos, tier, false, network_id, false, false)
 			enemy.begin_limb(null, randi() % 2, 0, 14.0)
 			spawned += 1
@@ -2291,7 +2708,7 @@ func debug_spawn_creature(id: String, tier: int, count: int, around_pos: Vector2
 		if is_boss:
 			enemy.add_to_group("boss")
 			_setup_boss_enemy(enemy, id, tier)
-			if NetworkManager.is_multiplayer_active:
+			if NetworkManager.net_active(self):
 				_announce_spawn(enemy, id, spawn_pos, tier, true, network_id, true, false)
 			spawned += 1
 			continue
@@ -2302,7 +2719,7 @@ func debug_spawn_creature(id: String, tier: int, count: int, around_pos: Vector2
 			_apply_global_buff(enemy)
 			_apply_summon_stats(enemy, SUMMON_STATS[id])
 			enemy.add_to_group("summons")
-			if NetworkManager.is_multiplayer_active:
+			if NetworkManager.net_active(self):
 				_announce_spawn(enemy, id, spawn_pos, tier, false, network_id, false, false)
 			spawned += 1
 			continue
@@ -2312,11 +2729,11 @@ func debug_spawn_creature(id: String, tier: int, count: int, around_pos: Vector2
 			enemy.apply_tier_scaling(tier)
 		_enable_regular_shield(enemy, tier)
 		_apply_global_buff(enemy)
-		if NetworkManager.is_multiplayer_active:
+		if NetworkManager.net_active(self):
 			_announce_spawn(enemy, id, spawn_pos, tier, false, network_id, false, false)
 		spawned += 1
 	if is_boss and spawned > 0:
-		_play_boss_arrival()
+		_play_boss_arrival([id])
 	return spawned
 
 
@@ -2345,11 +2762,11 @@ func _debug_spawn_trio(tier: int, around_pos: Vector2) -> int:
 			continue
 		enemy.add_to_group("boss")
 		_setup_boss_enemy(enemy, id, tier)
-		if NetworkManager.is_multiplayer_active:
+		if NetworkManager.net_active(self):
 			_announce_spawn(enemy, id, spawn_pos, tier, true, network_id, true, false)
 		spawned += 1
 	if spawned > 0:
-		_play_boss_arrival()
+		_play_boss_arrival(ids)
 	if spawned < ids.size():
 		debug_last_error = "Üç Kardeş'ten yalnız %d kardeş doğabildi." % spawned
 	return spawned
@@ -2362,18 +2779,23 @@ func debug_spawn_spot(center: Vector2, is_boss: bool, angle: float = NAN) -> Vec
 	for attempt in range(16):
 		var a: float = randf() * TAU if is_nan(angle) else angle + randf_range(-0.45, 0.45) * (1.0 + float(attempt) * 0.2)
 		pos = center + Vector2.from_angle(a) * randf_range(lo, hi)
-		if not _spawn_point_invalid(pos) and not GameManager.is_position_blocked_by_walls(pos):
+		## _spawn_point_invalid DEĞİL: o adada deniz / bataklıkta orman ister; debug doğuşu oyuncunun yanında, karada olur
+		if not GameManager.is_position_blocked_by_terrain(pos) and not GameManager.is_position_blocked_by_walls(pos) 				and not (MissionSpotsScript.active() and not MissionSpotsScript.is_reachable_world(pos)):
 			return pos
 	return pos
 
 
-func _play_boss_arrival() -> void:
+func _play_boss_arrival(ids: Array) -> void:
 	EventSfx.play(get_tree(), &"boss")
+	if ids.has("minotaur1"):
+		EventSfx.play(get_tree(), &"minotaur_birth")
+	if ids.has("balkabagi1"):
+		EventSfx.play(get_tree(), &"balkabagi_birth")
 	CameraShakeScript.add_limited("boss_spawn", 0.45, 3.0)
 
 
 func debug_clear_creatures() -> int:
-	if NetworkManager.is_multiplayer_active and not NetworkManager.is_host:
+	if NetworkManager.net_active(self) and not NetworkManager.is_host:
 		debug_last_error = "Sadece host sahayı temizleyebilir."
 		return 0
 	var n := 0
@@ -2386,14 +2808,14 @@ func debug_clear_creatures() -> int:
 
 
 func debug_kill_all() -> int:
-	if NetworkManager.is_multiplayer_active and not NetworkManager.is_host:
+	if NetworkManager.net_active(self) and not NetworkManager.is_host:
 		debug_last_error = "Sadece host yaratıkları öldürebilir."
 		return 0
 	var n := 0
 	for enemy: Node in get_tree().get_nodes_in_group("enemies"):
 		if not is_instance_valid(enemy) or enemy.get("is_dead") == true or enemy.get("is_retreating") == true or not enemy.has_method("die"):
 			continue
-		if NetworkManager.is_multiplayer_active:
+		if NetworkManager.net_active(self):
 			enemy.set("last_attacker_peer_id", multiplayer.get_unique_id())
 		enemy.call("die")
 		n += 1
@@ -2414,13 +2836,13 @@ func debug_current_tier() -> int:
 
 func debug_jump_to_tier(target: int) -> bool:
 	debug_last_error = ""
-	if NetworkManager.is_multiplayer_active and not NetworkManager.is_host:
+	if NetworkManager.net_active(self) and not NetworkManager.is_host:
 		debug_last_error = "Sadece host kademe atlayabilir."
 	elif _test_map:
 		debug_last_error = "Test haritasında kademe yok."
 	elif _run_phase != RunPhase.NORMAL:
 		debug_last_error = "Zaferden sonra kademe atlanmaz."
-	elif target <= _current_tier() or target > LAST_TIER:
+	elif target <= _current_tier() or target > last_tier():
 		debug_last_error = "Yalnız ileri kademeye atlanır."
 	if debug_last_error != "":
 		return false
@@ -2437,7 +2859,7 @@ func debug_jump_to_tier(target: int) -> bool:
 
 
 func spawn_mission_wave(center: Vector2, ring_radius: float, count: int) -> int:
-	if NetworkManager.is_multiplayer_active and not NetworkManager.is_host:
+	if NetworkManager.net_active(self) and not NetworkManager.is_host:
 		return 0
 	if _run_phase == RunPhase.VICTORY:
 		return 0
@@ -2465,7 +2887,7 @@ func spawn_mission_wave(center: Vector2, ring_radius: float, count: int) -> int:
 			enemy.apply_tier_scaling(scale_tier)
 		_enable_regular_shield(enemy, tier)
 		_apply_global_buff(enemy)
-		if NetworkManager.is_multiplayer_active:
+		if NetworkManager.net_active(self):
 			_announce_spawn(enemy, id, spawn_pos, scale_tier, false, network_id, false, false)
 		spawned += 1
 	return spawned
@@ -2490,7 +2912,7 @@ func _mission_wave_spot(center: Vector2, ring_radius: float) -> Vector2:
 
 
 func spawn_mission_elite(pos: Vector2) -> Node:
-	if NetworkManager.is_multiplayer_active and not NetworkManager.is_host:
+	if NetworkManager.net_active(self) and not NetworkManager.is_host:
 		return null
 	if _run_phase == RunPhase.VICTORY:
 		return null
@@ -2516,7 +2938,7 @@ func spawn_mission_elite(pos: Vector2) -> Node:
 	_apply_global_buff(enemy)
 	_apply_elite(enemy)
 	enemy.set_meta(&"mission_elite", true)
-	if NetworkManager.is_multiplayer_active:
+	if NetworkManager.net_active(self):
 		_announce_spawn(enemy, id, spot, scale_tier, false, network_id, false, true)
 	return enemy
 
@@ -2537,6 +2959,13 @@ static func debug_boss_tier(id: String) -> int:
 		for tier in t.keys():
 			if (t[tier] as Array).has(id):
 				return int(tier)
+	## yalnız "boss_secenekleri"nde duran boss (ör. adadaki Balkabağı)
+	for map_id: String in MapProfilesScript.ids():
+		var extra: Dictionary = MapProfilesScript.get_profile(map_id).get("boss_secenekleri", {})
+		for tier in extra.keys():
+			for group: Array in extra[tier]:
+				if group.has(id):
+					return int(tier)
 	return int(BOSS_HOME_TIER.get(id, 1))
 
 
@@ -2546,7 +2975,7 @@ var _sync_enemy_map_frame: int = -1
 
 @rpc("any_peer", "call_remote", "unreliable")
 func _sync_enemy_positions(tick: int, data: PackedByteArray) -> void:
-	if not NetworkManager.is_multiplayer_active:
+	if not NetworkManager.net_active(self):
 		return
 	var sender_id: int = multiplayer.get_remote_sender_id()
 	if sender_id != 0 and sender_id != NetworkManager._host_peer_id():
@@ -2590,6 +3019,8 @@ var _spawn_rng := RandomNumberGenerator.new()
 
 
 func _spawn_point_invalid(p: Vector2) -> bool:
+	if MapProfilesScript.creatures_from_base():
+		return not base_spawn_ok(p)
 	if MapProfilesScript.creatures_from_sea():
 		return not sea_spawn_ok(p)
 	if MapProfilesScript.creatures_from_forest():
@@ -2628,13 +3059,7 @@ func sea_spawn_point(center: Vector2, lo: float, hi: float) -> Vector2:
 	var su := harita.get_node_or_null("Su/Su") as TileMapLayer if harita != null else null
 	if su == null:
 		return Vector2.INF
-	if su.get_instance_id() != _sea_cells_layer_id:
-		_sea_cells_layer_id = su.get_instance_id()
-		_sea_points = PackedVector2Array()
-		for c: Vector2i in su.get_used_cells():
-			var w: Vector2 = su.to_global(su.map_to_local(c))
-			if sea_spawn_ok(w):
-				_sea_points.append(w)
+	_ensure_sea_points(su)
 	if _sea_points.is_empty():
 		return Vector2.INF
 	var band: PackedVector2Array = PackedVector2Array()
@@ -2656,7 +3081,95 @@ func sea_spawn_point(center: Vector2, lo: float, hi: float) -> Vector2:
 	return near[randi() % near.size()] if not near.is_empty() else best
 
 
+func _ensure_sea_points(su: TileMapLayer) -> void:
+	if su.get_instance_id() == _sea_cells_layer_id:
+		return
+	_sea_cells_layer_id = su.get_instance_id()
+	_sea_points = PackedVector2Array()
+	for c: Vector2i in su.get_used_cells():
+		var w: Vector2 = su.to_global(su.map_to_local(c))
+		if sea_spawn_ok(w):
+			_sea_points.append(w)
+
+
+func outside_points() -> PackedVector2Array:
+	if MapProfilesScript.creatures_from_base():
+		_ensure_base_points()
+		return _base_points
+	if MapProfilesScript.creatures_from_forest():
+		_ensure_forest_points()
+		return _forest_points
+	var harita: Node = get_tree().current_scene.get_node_or_null("Harita") if get_tree().current_scene != null else null
+	var su := harita.get_node_or_null("Su/Su") as TileMapLayer if harita != null else null
+	if su == null:
+		return PackedVector2Array()
+	_ensure_sea_points(su)
+	return _sea_points
+
+
+func siege_announce(kind: String, spots: PackedVector2Array, lane: PackedVector2Array, warn: float) -> void:
+	_siege.call("show_start", kind, spots, lane, warn)
+	if NetworkManager.net_active(self) and NetworkManager.is_host:
+		for pid in NetworkManager.game_ready_peers():
+			_rpc_siege_start.rpc_id(int(pid), kind, spots, lane, warn)
+
+
+@rpc("any_peer", "call_remote", "reliable")
+func _rpc_siege_start(kind: String, spots: PackedVector2Array, lane: PackedVector2Array, warn: float) -> void:
+	if not NetworkManager._from_host():
+		return
+	_siege.call("show_start", kind, spots, lane, warn)
+
+
+func spawn_minion(id: String, pos: Vector2, owner: Node, reward: float) -> Node:
+	if GameManager.is_game_over or (NetworkManager.net_active(self) and not NetworkManager.is_host):
+		return null
+	var tier: int = maxi(int(owner.get_meta("spawn_tier", 1)) if owner != null else _resolve_spawn_tier(), 1)
+	var enemy: Node = _spawn_regular_at(id, pos, tier, _scale_tier_for(tier), false)
+	if enemy == null:
+		return null
+	enemy.set_meta("minion_of", owner.get_instance_id() if owner != null else 0)
+	enemy.set("xp_value", float(enemy.get("xp_value")) * reward)
+	enemy.set("gold_chance", float(enemy.get("gold_chance")) * reward)
+	return enemy
+
+
+func base_spawn_ok(p: Vector2) -> bool:
+	return MapProfilesScript.creature_base_rect().has_point(p) and not GameManager.is_position_blocked_by_terrain(p)
+
+
+func base_spawn_point() -> Vector2:
+	var r: Rect2 = MapProfilesScript.creature_base_rect()
+	for _i in range(12):
+		var p: Vector2 = r.position + Vector2(randf() * r.size.x, randf() * r.size.y)
+		if base_spawn_ok(p):
+			return p
+	return r.get_center()
+
+
+var _base_points: PackedVector2Array = PackedVector2Array()
+var _base_points_rect := Rect2()
+
+
+func _ensure_base_points() -> void:
+	var r: Rect2 = MapProfilesScript.creature_base_rect()
+	if r == _base_points_rect and not _base_points.is_empty():
+		return
+	_base_points_rect = r
+	_base_points = PackedVector2Array()
+	var y: float = r.position.y + 8.0
+	while y < r.end.y:
+		var x: float = r.position.x + 8.0
+		while x < r.end.x:
+			if base_spawn_ok(Vector2(x, y)):
+				_base_points.append(Vector2(x, y))
+			x += 16.0
+		y += 16.0
+
+
 func outside_spawn_point(center: Vector2, lo: float, hi: float) -> Vector2:
+	if MapProfilesScript.creatures_from_base():
+		return base_spawn_point()
 	if MapProfilesScript.creatures_from_forest():
 		return forest_spawn_point(center, lo, hi)
 	return sea_spawn_point(center, lo, hi)
@@ -2758,6 +3271,8 @@ const ROOTED_CLEARANCES := [4, 2, 0]
 
 
 func _spawn_position_for(id: String, center: Vector2, is_boss: bool) -> Vector2:
+	if MapProfilesScript.creatures_from_base():
+		return base_spawn_point()
 	if ROOTED_IDS.has(id):
 		var p: Vector2 = rooted_spawn_point(center, min_spawn_distance, max_spawn_distance)
 		if p.is_finite():
@@ -2790,6 +3305,8 @@ func rooted_spawn_point(center: Vector2, lo: float, hi: float) -> Vector2:
 
 
 func _random_spawn_position(center: Vector2, is_boss: bool = false, bias_dir: Vector2 = Vector2.ZERO) -> Vector2:
+	if MapProfilesScript.creatures_from_base():
+		return base_spawn_point()
 	var pos: Vector2 = center
 	var dungeon_map: bool = MissionSpotsScript.active()
 	for _attempt in range(DUNGEON_SPAWN_ATTEMPTS if dungeon_map else 10):
@@ -2870,3 +3387,5 @@ func _apply_global_buff(enemy: Node, player_count: int = 0) -> void:
 		enemy.gold_min = max(1, int(reward_health * Enemy.BOSS_GOLD_MIN_HEALTH_RATIO))
 		enemy.gold_max = max(enemy.gold_min + 1, int(reward_health * Enemy.BOSS_GOLD_MAX_HEALTH_RATIO))
 		enemy.gold_chance = 1.0
+	else:
+		_apply_pressure(enemy)

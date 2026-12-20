@@ -97,7 +97,7 @@ func test_profile_and_spawn_on_reachable_sand() -> void:
 	## madde 945: turuncu kum - zemin malzemesi çapraz dalga stili + turuncu taban, kum süsleri / filiz aynı malzemede, karolar turuncu kopyalardan
 	var gmat := (harita.get_node("Yer/Zemin Toprak") as CanvasItem).material as ShaderMaterial
 	assert(gmat != null and int(gmat.get_shader_parameter("kum_stil")) == 1, "çöl yarımadası kumu çapraz dalga stilinde")
-	assert((gmat.get_shader_parameter("kum_taban") as Color).is_equal_approx(Color8(227, 158, 91)), "turuncu düz kum tabanı")
+	assert((gmat.get_shader_parameter("kum_taban") as Color).is_equal_approx(Color8(209, 151, 95)), "yumuşatılmış turuncu düz kum tabanı")
 	for path: String in ["Yer/Kum süsleri", "Yer/Filiz", "Su/Su ayrıntılar 2"]:
 		assert((harita.get_node(path) as CanvasItem).material == gmat, "kum deseni zeminle aynı: %s" % path)
 	var src := sand.tile_set.get_source(sand.get_cell_source_id(spawn_cell)) as TileSetAtlasSource

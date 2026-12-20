@@ -59,7 +59,7 @@ func test_untranslated_short_falls_back_to_translated_long() -> void:
 	L.apply("de")
 	var dd: Dictionary = Characters.get_def(1)
 	assert(str(dd.get("skill_short_desc")).begins_with("FÄHIGKEIT:"), "de kısa çevirisi: %s" % dd.get("skill_short_desc"))
-	assert(L.t_short("TEMEL (Arcane Lanet): %d kez seken büyü, her sekişte saldırı gücünün %%%d'ü kadar hasar.") != "", "de: kısa kalıp çevrili")
+	assert(L.t_short("TEMEL (Arcane Lanet): %d kez seken büyü, her sekişte gücünün %%%d'ü kadar hasar.") != "", "de: kısa kalıp çevrili")
 	## Çevirisi OLMAYAN kısa metin -> çevrilmiş uzun metin (yeni kısa metin eklenip henüz çevrilmediğinde yarı Türkçe ekran olmasın).
 	var fake: Dictionary = L.localized("test:kisa_yedek", {"skill_desc": "Tam Ekran", "skill_short_desc": "çevirisi olmayan kısa metin 756",
 		"passive": "Tam Ekran", "passive_short_desc": "çevirisi olmayan pasif 756"})

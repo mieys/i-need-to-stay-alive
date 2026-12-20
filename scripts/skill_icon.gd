@@ -381,7 +381,7 @@ func _format_lol_style(text: String) -> String:
 		var m: String = str(pair[0])
 		var k: String = str(pair[1])
 		text = text.replace("%s [color=%s]%s[/color]" % [m, ink["shield"], k], "[color=%s]%s %s[/color]" % [ink["shield"], m, k])
-	for kw: Array in [[tr("zırh"), "shield_pen"], [tr("Zırh"), "shield_pen"], [tr("saldırı hızı"), "attack_speed"], [tr("bekleme"), "cooldown"]]:
+	for kw: Array in [[tr("zırh"), "shield_pen"], [tr("Zırh"), "shield_pen"], [tr("silah hızı"), "attack_speed"], [tr("bekleme"), "cooldown"]]:
 		var w: String = str(kw[0])
 		text = text.replace(w, "[color=%s]%s[/color]" % [ink[kw[1]], w])
 

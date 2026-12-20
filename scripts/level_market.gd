@@ -3,24 +3,27 @@ const Loc := preload("res://scripts/localization.gd")
 
 
 const Logic := preload("res://scripts/weapon_shop_logic.gd")
+const EnchantGlowS := preload("res://scripts/enchant_weapon_glow.gd")
 const MerchantShopScript := preload("res://scripts/merchant_shop_screen.gd")
 const WeaponScript := preload("res://scripts/weapon.gd")
 const WeaponCatalog := preload("res://scripts/weapon_catalog.gd")
 const Affinity := preload("res://scripts/build_affinity.gd")
+const WeaponCombos := preload("res://scripts/weapon_combos.gd")
+const ComboText := preload("res://scripts/weapon_combo_text.gd")
 
 
 const ARMS_COUNT := 4
 const ARMS_SPLIT := {"weapon": 2, "shield": 2}
-const ITEM_COUNT := 6
+const ITEM_COUNT := 3
 const UPGRADE_COUNT := 3
 const BAN_LIMIT := 3
 const MARKET_SECONDS := 25.0
-const SECTIONS := ["arms", "items", "upgrades"]
-const SECTION_KINDS := {"arms": ["weapon", "shield"], "items": ["part", "epic", "legendary"], "upgrades": ["wupgrade", "upgrade"]}
+const SECTIONS := ["items", "arms", "upgrades"]
+const SECTION_KINDS := {"arms": ["weapon", "shield"], "items": ["legendary"], "upgrades": ["wgroup", "combo", "upgrade", "stier"]}
 const SECTION_SIZE := {"arms": ARMS_COUNT, "items": ITEM_COUNT, "upgrades": UPGRADE_COUNT}
-const KIND_WEIGHTS := {"weapon": 1.0, "shield": 0.6, "part": 1.2, "epic": 1.0, "legendary": 0.7, "wupgrade": 1.5, "upgrade": 1.0}
+const KIND_WEIGHTS := {"weapon": 1.0, "shield": 0.6, "part": 1.2, "epic": 1.0, "legendary": 0.7, "wupgrade": 1.5, "wgroup": 1.0, "combo": 1.0, "upgrade": 1.0, "stier": 1.0}
 const KIND_REPEAT_MULT := 0.5
-const SORT_ORDER := {"weapon": 0, "wupgrade": 1, "wplus": 1, "shield": 2, "upgrade": 3, "item": 4}
+const SORT_ORDER := {"weapon": 0, "wupgrade": 1, "wplus": 1, "wgroup": 1, "combo": 2, "shield": 2, "upgrade": 3, "stier": 3, "item": 4}
 
 const TAG_WEAPON := Color("#e8a05a")
 const TAG_SHIELD := Color("#8ecdf0")
@@ -45,8 +48,14 @@ static func offer_id(e: Dictionary) -> String:
 			return "wupgrade|%s|%d" % [_wkey(e), int(e.get("index", -1))]
 		"wplus":
 			return "wplus|%s" % _wkey(e)
+		"wgroup":
+			return "wgroup|%s|%d" % [_wkey(e), int(e.get("g", -1))]
+		"stier":
+			return "stier|%s" % str(e.get("stype", GameManager.shield_enchant))
 		"upgrade":
 			return "upgrade|%s|%d" % [str(e.get("stype", GameManager.shield_enchant)), int(e.get("index", -1))]
+		"combo":
+			return "combo|%d" % int(e.get("n", 0))
 	return "%s|%s" % [e.get("type", ""), e.get("key", "")]
 
 
@@ -66,9 +75,73 @@ static func _slot_of(wkey: String) -> int:
 	return -1
 
 
+static func stat_opts(e: Dictionary) -> Array:
+	if not str(e.get("type", "")) in ["wupgrade", "wplus"]:
+		return []
+	var slot: int = _slot_of(_wkey(e))
+	var ench: Dictionary = Logic.slot_enchant(slot) if slot >= 0 else {}
+	if ench.is_empty() or not EnchantDefs.pool_open(ench):
+		e.erase("opts")
+		e.erase("sel")
+		return []
+	e.erase("opts")
+	e.erase("opts_id")
+	return EnchantDefs.all_stat_options(ench)
+
+
+static func opt_open(e: Dictionary, i: int) -> bool:
+	var opts: Array = stat_opts(e)
+	if i < 0 or i >= opts.size():
+		return false
+	var ench: Dictionary = Logic.slot_enchant(_slot_of(_wkey(e)))
+	var o: Dictionary = opts[i]
+	return EnchantDefs.stat_left(ench, str(o.get("k", ""))) >= EnchantDefs.pick_units(str(ench.get("id", "")), o)
+
+
+static func chosen_opt(e: Dictionary) -> Dictionary:
+	var opts: Array = stat_opts(e)
+	var i: int = int(e.get("sel", -1))
+	return opts[i] if opt_open(e, i) else {}
+
+
+static func needs_choice(e: Dictionary) -> bool:
+	return not stat_opts(e).is_empty() and chosen_opt(e).is_empty()
+
+
+static func choose_opt(e: Dictionary, i: int) -> bool:
+	if not opt_open(e, i) or bool(e.get("sold", false)):
+		return false
+	e["sel"] = i
+	return true
+
+
+static func upgrade_offers(player: Node) -> Array:
+	var all: Dictionary = candidates(player)
+	var out: Array = []
+	for k: String in SECTION_KINDS["upgrades"]:
+		out.append_array(all[k])
+	out.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return _offer_less(a, b))
+	return out
+
+
+static func upgrade_ident(e: Dictionary) -> String:
+	match str(e.get("type", "")):
+		"wupgrade", "wplus":
+			return "w|" + _wkey(e)
+		"wgroup":
+			return "g|%s|%d" % [_wkey(e), int(e.get("g", -1))]
+		"stier":
+			return "s|" + str(e.get("stype", GameManager.shield_enchant))
+		"upgrade":
+			return "u|%s|%d" % [str(e.get("stype", GameManager.shield_enchant)), int(e.get("index", -1))]
+		"combo":
+			return "c|%d" % int(e.get("n", 0))
+	return ""
+
+
 static func section_of(e: Dictionary) -> String:
 	var t: String = str(e.get("type", ""))
-	if t in ["wupgrade", "wplus", "upgrade"]:
+	if t in ["wupgrade", "wplus", "wgroup", "upgrade", "stier", "combo"]:
 		return "upgrades"
 	return "arms" if t in ["weapon", "shield"] else "items"
 
@@ -115,6 +188,7 @@ static func set_saved(e: Dictionary, on: bool) -> void:
 	if on and not bool(e.get("sold", false)):
 		var c: Dictionary = e.duplicate(true)
 		c.erase("sold")
+		c.erase("sel")
 		if c["type"] in ["wupgrade", "wplus"]:
 			c["wkey"] = _wkey(e)
 		elif c["type"] == "upgrade":
@@ -137,6 +211,16 @@ static func still_valid(e: Dictionary) -> bool:
 			if e["type"] == "wplus":
 				return done
 			return not done and not Logic.wupgrade_taken(slot, int(e["index"]))
+		"wgroup":
+			var gs: int = _slot_of(_wkey(e))
+			if gs < 0:
+				return false
+			e["slot"] = gs
+			return not EnchantDefs.groups_taken(Logic.slot_enchant(gs)).has(int(e.get("g", -1)))
+		"stier":
+			return str(e.get("stype", "")) == GameManager.shield_enchant and Logic.shield_tier() < Logic.SHIELD_TIERS
+		"combo":
+			return Logic.active_combos().has(int(e.get("n", 0))) and Logic.combo_level(int(e.get("n", 0))) < WeaponCombos.MAX_LEVEL
 		"upgrade":
 			if str(e.get("stype", "")) != GameManager.shield_enchant:
 				return false
@@ -161,28 +245,28 @@ static func candidates(player: Node) -> Dictionary:
 			if not GameManager.owns_weapon(key):
 				(out["weapon"] as Array).append({"type": "weapon", "key": key})
 	for slot in GameManager.owned_weapons.size():
-		var rows: Array = Logic.slot_upgrade_rows(slot)
-		if rows.is_empty():
+		if Logic.slot_enchant(slot).is_empty():
 			continue
 		var wkey: String = str((GameManager.owned_weapons[slot] as Dictionary).get("key", ""))
-		if EnchantDefs.is_complete(Logic.slot_enchant(slot)):
-			(out["wupgrade"] as Array).append({"type": "wplus", "slot": slot, "wkey": wkey})
+		var ench: Dictionary = Logic.slot_enchant(slot)
+		if not EnchantDefs.uses_groups(ench):
 			continue
-		for row: Dictionary in rows:
-			var idx: int = int(row["index"])
-			if Logic.wupgrade_taken(slot, idx):
-				continue
-			if bool(row["final"]) and Logic.wupgrade_taken_count(slot) < rows.size() - 1:
-				continue
-			(out["wupgrade"] as Array).append({"type": "wupgrade", "slot": slot, "index": idx, "wkey": wkey})
+		var taken: Array = EnchantDefs.groups_taken(ench)
+		for g in EnchantDefs.groups_of(ench).size():
+			if not taken.has(g):
+				(out["wgroup"] as Array).append({"type": "wgroup", "slot": slot, "g": g, "wkey": wkey})
+	for cn in Logic.active_combos():
+		if Logic.combo_level(int(cn)) < WeaponCombos.MAX_LEVEL:
+			(out["combo"] as Array).append({"type": "combo", "n": int(cn)})
 	if GameManager.shield_enchant == "":
 		for key: String in Logic.shield_keys():
 			(out["shield"] as Array).append({"type": "shield", "key": key})
 	else:
 		for i in Logic.upgrade_lines().size():
-			var lim: int = Logic.upgrade_limit(i)
-			if lim <= 0 or Logic.upgrade_count(i) < lim:
+			if Logic.upgrade_limit(i) <= 0:
 				(out["upgrade"] as Array).append({"type": "upgrade", "index": i, "stype": GameManager.shield_enchant})
+		if not Logic.shield_tier_lines().is_empty() and Logic.shield_tier() < Logic.SHIELD_TIERS:
+			(out["stier"] as Array).append({"type": "stier", "stype": GameManager.shield_enchant})
 	var slots: int = int(player.call("get_max_item_slots")) if player and player.has_method("get_max_item_slots") else 1
 	for key: String in Items.KEYS:
 		if not Items.is_available(key, GameManager.selected_char_id):
@@ -195,6 +279,8 @@ static func candidates(player: Node) -> Dictionary:
 
 
 static func roll_section(player: Node, section: String, keep: Dictionary = {}, exclude: Array = []) -> Array:
+	if section == "upgrades":
+		return upgrade_offers(player)
 	var size: int = int(SECTION_SIZE[section])
 	var all: Dictionary = candidates(player)
 	var kept_ids: Array = keep.values().map(func(e: Dictionary) -> String: return offer_id(e))
@@ -356,6 +442,12 @@ static func shards(e: Dictionary) -> int:
 			return Logic.wupgrade_shard_cost(int(e["slot"]), int(e["index"]))
 		"wplus":
 			return Logic.SHARD_COST_WPLUS
+		"wgroup":
+			return Logic.wgroup_cost(int(e["slot"]))
+		"stier":
+			return Logic.shield_tier_cost()
+		"combo":
+			return Logic.combo_cost(int(e.get("n", 0)))
 		"shield":
 			return Logic.SHARD_COST_SHIELD
 		"upgrade":
@@ -374,10 +466,16 @@ static func block_reason(player: Node, e: Dictionary) -> String:
 			r = Logic.wupgrade_block_reason(int(e["slot"]), int(e["index"]))
 		"wplus":
 			r = Logic.wplus_block_reason(int(e["slot"]))
+		"wgroup":
+			r = Logic.wgroup_block_reason(int(e["slot"]), int(e.get("g", -1)))
+		"stier":
+			r = Logic.shield_tier_block_reason()
 		"shield":
 			r = Logic.shield_block_reason(str(e["key"]))
 		"upgrade":
 			r = Logic.upgrade_block_reason(int(e["index"]))
+		"combo":
+			r = Logic.combo_block_reason(int(e.get("n", 0)))
 		"item":
 			var slots: int = int(player.call("get_max_item_slots")) if player and player.has_method("get_max_item_slots") else 1
 			r = Items.purchase_block_reason(str(e["key"]), GameManager.owned_items, slots)
@@ -393,14 +491,24 @@ static func buy(player: Node, e: Dictionary) -> bool:
 	match str(e.get("type", "")):
 		"weapon":
 			ok = Logic.buy_weapon(player, str(e["key"]))
-		"wupgrade":
-			ok = Logic.buy_wupgrade(player, int(e["slot"]), int(e["index"]))
-		"wplus":
-			ok = Logic.buy_wplus(player, int(e["slot"]))
+		"wupgrade", "wplus":
+			if needs_choice(e):
+				return false
+			var pick: Dictionary = chosen_opt(e)
+			if e["type"] == "wplus":
+				ok = Logic.buy_wplus(player, int(e["slot"]), pick)
+			else:
+				ok = Logic.buy_wupgrade(player, int(e["slot"]), int(e["index"]), pick)
+		"wgroup":
+			ok = Logic.buy_wgroup(player, int(e["slot"]), int(e.get("g", -1)))
+		"stier":
+			ok = Logic.buy_shield_tier(player)
 		"shield":
 			ok = Logic.buy_shield(player, str(e["key"]))
 		"upgrade":
 			ok = Logic.buy_upgrade(player, int(e["index"]))
+		"combo":
+			ok = Logic.buy_combo(player, int(e.get("n", 0)))
 		"item":
 			var key: String = str(e["key"])
 			var cost: int = price(e)
@@ -410,7 +518,10 @@ static func buy(player: Node, e: Dictionary) -> bool:
 				ok = true
 	if ok:
 		set_saved(e, false)
-		e["sold"] = true
+		if section_of(e) == "upgrades":
+			e.erase("sel")
+		else:
+			e["sold"] = true
 	return ok
 
 
@@ -446,24 +557,24 @@ static func _describe_raw(e: Dictionary, player: Node) -> Dictionary:
 			var lines: Array = []
 			var icons: Array = []
 			var next_t: int = now_t
+			var pool_open: bool = EnchantDefs.pool_open(Logic.slot_enchant(slot))
 			if plus:
 				var p0: int = 5 + Logic.wplus_count(slot)
 				d["sub"] = Loc.t("Güçlendirme +%d") % (Logic.wplus_count(slot) + 1)
-				d["row_sub"] = _tier_gain_text(p0, p0 + 1)
-				_add_tier_gain(lines, icons, p0, p0 + 1)
+				d["row_sub"] = _tier_gain_text(key, p0, p0 + 1)
+				_add_tier_gain(lines, icons, key, p0, p0 + 1)
 				d["row_badge"] = "+%d" % (Logic.wplus_count(slot) + 1)
 				next_t = 5
 			else:
-				var rows: Array = Logic.slot_upgrade_rows(slot)
-				var row: Dictionary = rows[int(e["index"])]
-				next_t = 5 if bool(row["final"]) else mini(4, now_t + 1)
-				d["sub"] = Loc.t("Kademe %s → %s · %s") % [ROMAN[now_t - 1], ROMAN[next_t - 1], Loc.t(str(row["name"]))]
-				d["row_sub"] = str(row["name"])
+				next_t = 5 if Logic.wupgrade_is_final(slot) else mini(4, now_t + 1)
+				d["sub"] = Loc.t("Kademe %s → %s") % [ROMAN[now_t - 1], ROMAN[next_t - 1]]
+				d["row_sub"] = _tier_gain_text(key, now_t, next_t)
 				d["row_badge"] = "%s → %s" % [ROMAN[now_t - 1], ROMAN[next_t - 1]]
-				lines.append(str(row["text"]))
-				icons.append("")
 				if next_t != now_t:
-					_add_tier_gain(lines, icons, now_t, next_t)
+					_add_tier_gain(lines, icons, key, now_t, next_t)
+			if not pool_open:
+				lines.append(Loc.t("Geliştirmelerin hepsi tavanda; yalnız kademe kazancı."))
+				icons.append("")
 			d["tag"] = "SİLAH GELİŞTİRME"
 			d["tag_col"] = TAG_WEAPON
 			d["name"] = WeaponCatalog.display_name(key)
@@ -471,6 +582,71 @@ static func _describe_raw(e: Dictionary, player: Node) -> Dictionary:
 			d["icons"] = icons
 			d["tex"] = WeaponCatalog.icon(key)
 			d["wtier"] = next_t
+		"wgroup":
+			var gslot: int = int(e.get("slot", -1))
+			var gkey: String = str((GameManager.owned_weapons[gslot] as Dictionary).get("key", "")) if gslot >= 0 and gslot < GameManager.owned_weapons.size() else ""
+			var gench: Dictionary = Logic.slot_enchant(gslot)
+			var gid: String = str(gench.get("id", ""))
+			var g: int = int(e.get("g", -1))
+			var groups: Array = EnchantDefs.groups_of(gench)
+			var glines: Array = []
+			var gicons: Array = []
+			var gnames: Array = []
+			if g >= 0 and g < groups.size():
+				for k in groups[g]:
+					var sd: Dictionary = EnchantDefs.WeaponTraits.stat_def(gid, str(k))
+					if sd.is_empty():
+						continue
+					gnames.append(Loc.t(str(sd["name"])))
+					glines.append(Loc.t(str(sd["text"])))
+					gicons.append("")
+			var t0: int = EnchantDefs.group_stat_tier(gench)
+			var after: Dictionary = gench.duplicate(true)
+			if g >= 0:
+				EnchantDefs.add_group(after, g)
+			var t1: int = EnchantDefs.group_stat_tier(after)
+			if t1 > t0:
+				_add_tier_gain(glines, gicons, gkey, t0, t1)
+				d["tier_gain"] = _tier_gain_text(gkey, t0, t1)
+			d["tag"] = "SİLAH GELİŞTİRME"
+			d["tag_col"] = TAG_WEAPON
+			d["name"] = WeaponCatalog.display_name(gkey)
+			d["sub"] = " + ".join(gnames)
+			d["row_sub"] = d["sub"]
+			d["row_badge"] = "%d/%d" % [EnchantDefs.groups_taken(gench).size() + 1, groups.size()]
+			d["lines"] = glines
+			d["icons"] = gicons
+			d["tex"] = WeaponCatalog.icon(gkey)
+			d["wtier"] = EnchantGlowS.tier_for(after)
+		"stier":
+			var sst: String = GameManager.shield_enchant
+			var nt: int = mini(Logic.shield_tier() + 1, Logic.SHIELD_TIERS)
+			d["tag"] = "KALKAN GELİŞTİRME"
+			d["tag_col"] = TAG_SHIELD
+			d["name"] = ShieldEnchantDefs.type_name(sst)
+			d["sub"] = Loc.t("Kademe %d/%d") % [nt, Logic.SHIELD_TIERS]
+			d["row_sub"] = d["sub"]
+			d["row_badge"] = "%d/%d" % [nt, Logic.SHIELD_TIERS]
+			var sl: Array = []
+			var si: Array = []
+			var gain: Dictionary = Logic.shield_tier_gain(nt)
+			for k: String in gain:
+				match k:
+					"power":
+						sl.append(Loc.t("+%d Mana Kalkanı") % roundi(float(gain[k])))
+						si.append("shield_amount")
+					"regen":
+						sl.append(Loc.t("+%s Yenilenme/sn") % str(snappedf(float(gain[k]), 0.1)))
+						si.append("shield_regen")
+					"absorption":
+						sl.append(Loc.t("+%%%s Soğurma") % str(snappedf(float(gain[k]) * 100.0, 0.1)))
+						si.append("shield_protection")
+					"delay":
+						sl.append(Loc.t("%s sn yenilenme beklemesi") % str(snappedf(float(gain[k]), 0.01)))
+						si.append("")
+			d["lines"] = sl
+			d["icons"] = si
+			d["tex"] = load(str(ShieldEnchantDefs.ICONS.get(sst, "")))
 		"shield":
 			var key: String = str(e["key"])
 			d["tag"] = "MANA KALKANI"
@@ -500,6 +676,27 @@ static func _describe_raw(e: Dictionary, player: Node) -> Dictionary:
 			d["row_sub"] = ", ".join(d["lines"])
 			d["row_badge"] = ("%d/%d" % [Logic.upgrade_count(i) + 1, lim]) if lim > 0 else ("%d." % (Logic.upgrade_count(i) + 1))
 			d["tex"] = load(str(ShieldEnchantDefs.ICONS.get(st, "")))
+		"combo":
+			var cn: int = int(e.get("n", 0))
+			var row: Dictionary = WeaponCombos.row(cn)
+			var lv: int = Logic.combo_level(cn)
+			var nx: int = mini(WeaponCombos.MAX_LEVEL, lv + 1)
+			d["tag"] = "KOMBO GELİŞTİRME"
+			d["tag_col"] = TAG_WEAPON
+			d["name"] = Loc.t(str(row.get("name", "")))
+			d["sub"] = Loc.t("Seviye %d → %d") % [lv, nx]
+			d["row_sub"] = d["name"]
+			d["row_badge"] = Loc.t("Sv%d → Sv%d") % [lv, nx]
+			var lines: Array = [Loc.t(ComboText.desc(cn)), Loc.t("Hasar, yüzde, süre ve birimler taban değerin yarısı kadar artar.")]
+			var l3: String = str(WeaponCombos.spec(cn).get("lvl3", ""))
+			if nx >= WeaponCombos.MAX_LEVEL and l3 == "count":
+				lines.append(Loc.t("Sv3: +1 adet."))
+			elif nx >= WeaponCombos.MAX_LEVEL and l3 == "chance":
+				lines.append(Loc.t("Sv3: ihtimal 1,5 kat."))
+			d["lines"] = lines
+			d["icons"] = []
+			d["tex"] = WeaponCatalog.icon(str(row.get("a", "")))
+			d["wtier"] = 1
 		"item":
 			var key: String = str(e["key"])
 			var kd: int = Items.kademe(key)
@@ -523,18 +720,30 @@ static func _slot_tier(slot: int) -> int:
 	return mini(4, 1 + (EnchantDefs.upgrades_taken(ench) as Array).size())
 
 
-static func _tier_gain_text(t0: int, t1: int) -> String:
-	var dmg: int = roundi((WeaponScript.tier_damage_mult(t1) / WeaponScript.tier_damage_mult(t0) - 1.0) * 100.0)
-	var spd: int = roundi((WeaponScript.tier_fire_rate_mult(t0) / WeaponScript.tier_fire_rate_mult(t1) - 1.0) * 100.0)
-	return Loc.t("+%%%d hasar, +%%%d saldırı hızı") % [dmg, spd]
+static func base_ap_pct(key: String) -> int:
+	return WeaponCatalog.base_ap_pct(key)
 
 
-static func _add_tier_gain(lines: Array, icons: Array, t0: int, t1: int) -> void:
-	var dmg: int = roundi((WeaponScript.tier_damage_mult(t1) / WeaponScript.tier_damage_mult(t0) - 1.0) * 100.0)
+static func tier_gain_lines(key: String, t0: int, t1: int) -> Array:
 	var spd: int = roundi((WeaponScript.tier_fire_rate_mult(t0) / WeaponScript.tier_fire_rate_mult(t1) - 1.0) * 100.0)
-	lines.append(Loc.t("+%%%s %s") % [str(dmg), Loc.t("hasar")])
+	var base: int = base_ap_pct(key)
+	var ap: String = ""
+	if base > 0:
+		ap = "%s » %s %s" % [Loc.t("%%%d") % WeaponScript.tier_ap_pct(key, t0),
+			Loc.t("%%%d") % WeaponScript.tier_ap_pct(key, t1), Loc.t("güç")]
+	else:
+		var dmg: int = roundi((WeaponScript.tier_damage_mult(t1) / WeaponScript.tier_damage_mult(t0) - 1.0) * 100.0)
+		ap = Loc.t("+%%%s %s") % [str(dmg), Loc.t("hasar")]
+	return [ap, Loc.t("+%%%s %s") % [str(spd), Loc.t("silah hızı")]]
+
+
+static func _tier_gain_text(key: String, t0: int, t1: int) -> String:
+	return ", ".join(tier_gain_lines(key, t0, t1))
+
+
+static func _add_tier_gain(lines: Array, icons: Array, key: String, t0: int, t1: int) -> void:
+	lines.append_array(tier_gain_lines(key, t0, t1))
 	icons.append("damage")
-	lines.append(Loc.t("+%%%s %s") % [str(spd), Loc.t("saldırı hızı")])
 	icons.append("fire_rate")
 
 
@@ -565,7 +774,9 @@ static func _item_sub(key: String) -> String:
 static func _item_lines(key: String) -> Array:
 	var lines: Array = []
 	for ln in Items.describe(key).split("\n"):
-		if ln.strip_edges() != "" and not ln.begins_with(Loc.t("Pasif:")):
+		if ln.begins_with(Loc.t("Pasif:")):
+			break
+		if ln.strip_edges() != "":
 			lines.append(ln.strip_edges())
 	var passive: String = str(Items.get_def(key).get("passive", "")).strip_edges()
 	if passive != "" and not lines.any(func(l: String) -> bool: return l.replace("+", "").trim_suffix(".") == passive.trim_suffix(".")):

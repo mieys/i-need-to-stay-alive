@@ -2,6 +2,7 @@ extends Node
 
 
 const SHADER_PATH := "res://scenes/sallanan ot.gdshader"
+const DepthScript := preload("res://scripts/depth_occluders.gd")
 const LAYER_PARENT := "Shader Eklenecek"
 const LAYER_NAMES: Array[String] = ["Çalılar", "Çalılar1", "Çiçekler 1"]
 const STATIC_WIDE_TEXTURES: Array[String] = ["Objects.png", "sade ağaç ve taş.png", "b_nesne.png", "c_nesne.png", "k_nesne.png"]
@@ -423,8 +424,9 @@ func _process(_delta: float) -> void:
 				break
 			if not (n is Node2D) or not is_instance_valid(n) or n.get("is_dead") == true or not (n as Node2D).is_visible_in_tree():
 				continue
-			var feet: Vector2 = (n as Node2D).global_position + Vector2(0.0, FEET_OFFSET)
-			chars.append(Vector4(feet.x, feet.y, BODY_HALF_WIDTH, BODY_HEIGHT))
+			var feet: Vector2 = DepthScript.feet_of(n as Node2D)
+			var hb: Vector2 = DepthScript.character_extent(n as Node2D)
+			chars.append(Vector4(feet.x, feet.y, maxf(BODY_HALF_WIDTH, hb.x), maxf(BODY_HEIGHT, hb.y)))
 			var id: int = n.get_instance_id()
 			seen[id] = true
 			var prev: Vector2 = _prev_feet.get(id, feet)

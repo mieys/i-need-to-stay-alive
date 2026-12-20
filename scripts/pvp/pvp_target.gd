@@ -15,6 +15,7 @@ var rival: Node2D = null
 func bind(p_rival: Node2D, p_peer: int) -> void:
 	rival = p_rival
 	peer = p_peer
+	percent_hit_capped = false
 	name = "PvpTarget_%d" % p_peer
 	_body_radius = BODY_RADIUS
 	dmg_spawn_offset = Vector2(0, -34)

@@ -45,7 +45,7 @@ func test_every_simple_pet_has_eight_clips_one_stat_and_egg_price() -> void:
 		assert(PetCatalog.stats(k).size() == 1 and PetCatalog.stat_lines(k).size() == 1, "%s tek stat" % k)
 		assert(MetaProgressScript.cost("pet", k) > 0 and not MetaProgressScript.is_starter("pet", k), "%s yumurtadan çıkar" % k)
 		assert(PetCatalog.NAMES.has(k) and PetCatalog.description(k) != "", k)
-	for k: String in ["kopek", "papagan", "kelebek", "peri", "kirpi", "slime", "hayalet"]:
+	for k: String in ["kopek", "kelebek", "peri", "slime", "hayalet"]:
 		assert(not PetCatalog.is_simple(k), "eski evciller kendi betikleriyle kalır: %s" % k)
 
 

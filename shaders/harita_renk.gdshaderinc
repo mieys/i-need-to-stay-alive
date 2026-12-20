@@ -113,14 +113,39 @@ vec3 do_bitki(vec3 c, vec2 dunya) {
 	return c;
 }
 
+uniform sampler2D hr_lanet_doku : filter_linear, repeat_disable, hint_default_black;
+uniform vec4 hr_lanet_ayar = vec4(1.0, 1.0, 0.0, 0.0);
+const vec3 HR_LANET_YESIL = vec3(1.04, 0.87, 1.12);
+const vec3 HR_LANET_TOPRAK = vec3(1.05, 0.91, 1.07);
+const vec3 HR_LANET_TAS = vec3(1.02, 0.90, 1.10);
+const float HR_LANET_TAS_GUC = 0.75;
+
+vec3 hr_lanet(vec3 c, vec2 dunya) {
+	if (hr_lanet_ayar.z <= 0.0) {
+		return c;
+	}
+	if (hr_lanet_ayar.w > 1.5) {
+		return mix(c, HR_LANET_TAS * hr_luma(c) * 0.64, HR_LANET_TAS_GUC * hr_lanet_ayar.z);
+	}
+	float t = texture(hr_lanet_doku, dunya / hr_lanet_ayar.xy).r * hr_lanet_ayar.z;
+	if (t <= 0.004) {
+		return c;
+	}
+	float l = hr_luma(c);
+	float yesil = smoothstep(0.0, 0.05, c.g - max(c.r, c.b * 0.97));
+	float toprak = smoothstep(0.02, 0.10, c.r - c.b) * (1.0 - yesil) * hr_lanet_ayar.w;
+	c = mix(c, HR_LANET_YESIL * (0.055 + 0.72 * l), yesil * t);
+	return mix(c, HR_LANET_TOPRAK * l * 0.80, toprak * t);
+}
+
 vec3 harita_renk_d(vec3 src, vec2 dunya) {
-	return harita_renk(src);
+	return hr_lanet(harita_renk(src), dunya);
 }
 
 vec3 harita_renk_bitki_d(vec3 src, vec2 dunya) {
-	return harita_renk(src);
+	return hr_lanet(harita_renk(src), dunya);
 }
 
 vec3 harita_renk_agac_d(vec3 src, vec2 dunya, float guc) {
-	return harita_renk(src);
+	return hr_lanet(harita_renk(src), dunya);
 }

@@ -2,6 +2,9 @@ extends RefCounted
 
 
 const TREES_BLOCK_VISION := false
+## Kullanıcı kararı (2026-12-16, madde 1291): görüş (gündüz, gece, kum fırtınası) duvar / orman /
+## engel tarafından KESİLMEZ, yalnız elips. true = eski duvar gölgesi (sis maskesi + CPU ışını + C++ fog ızgarası).
+const WALLS_BLOCK_VISION := false
 
 const MAX_RAY_STEPS := 96
 

@@ -1,6 +1,7 @@
 extends AudioStreamPlayer
 
 const MapProfilesScript := preload("res://scripts/map_profiles.gd")
+const LowHpMusicScript := preload("res://scripts/low_hp_music.gd")
 const PLAY_DB := -12.0
 const SILENT_DB := -60.0
 const FADE_IN_SEC := 2.0
@@ -29,7 +30,7 @@ func _process(delta: float) -> void:
 	if _check_left <= 0.0:
 		_check_left = CHECK_INTERVAL
 		_boss_alive = _any_boss_alive()
-	if _boss_alive:
+	if _boss_alive or LowHpMusicScript.is_active_in(get_tree()):
 		if playing and not stream_paused:
 			volume_db = move_toward(volume_db, SILENT_DB, (PLAY_DB - SILENT_DB) / FADE_OUT_SEC * delta)
 			if volume_db <= SILENT_DB:

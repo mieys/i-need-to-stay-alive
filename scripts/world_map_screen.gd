@@ -10,18 +10,21 @@ const MetaProgress := preload("res://scripts/meta_progress.gd")
 const DarkKit := preload("res://scripts/shop_dark_kit.gd")
 const HT := preload("res://scripts/hud_theme.gd")
 const Signpost := preload("res://scripts/pixel_signpost.gd")
+const WoodFont := preload("res://scripts/wood_font.gd")
+const MenuDK := preload("res://scripts/menu_dark_kit.gd")
 const Skull := preload("res://scripts/skull_icon.gd")
+const Difficulty := preload("res://scripts/difficulty.gd")
+const DifficultySkulls := preload("res://scripts/difficulty_skulls.gd")
 const MobileUIScript := preload("res://scripts/mobile_ui.gd")
 const PortraitFace := preload("res://scripts/portrait_face.gd")
 const Loc := preload("res://scripts/localization.gd")
 const NUM_FONT: Font = preload("res://assets/fonts/PixeloidSans-Bold.ttf")
 const ART_DIR := "res://assets/ui/dunya_haritasi/"
 const MAP_TEX: Texture2D = preload("res://assets/ui/dunya_haritasi/d_kara.png")
-const WATER_TEX: Texture2D = preload("res://assets/ui/dunya_haritasi/d_su.png")
+const WATER_SHADER: Shader = preload("res://shaders/dunya_su.gdshader")
+const WATER_DIST_TEX: Texture2D = preload("res://assets/ui/dunya_haritasi/d_su_mesafe.png")
+const WATER_FLOW_TEX: Texture2D = preload("res://assets/ui/dunya_haritasi/d_su_akis.png")
 const KEY_TEX: Texture2D = preload("res://assets/ui/dunya_haritasi/d_anahtar.png")
-const WATER_FRAME := 32
-const WATER_FRAMES := 15
-const WATER_FPS := 8.0
 const PX := 3.0
 const ART_SIZE := Vector2(640, 360)
 const SEA := Color("#1e3a4a")
@@ -58,9 +61,6 @@ var _rows: Dictionary = {}
 var _clouds: Dictionary = {}
 var _reveal: Array = []
 var _map_root: Control = null
-var _water: AtlasTexture = null
-var _water_t: float = 0.0
-var _water_frame: int = -1
 var _card: PanelContainer = null
 var _title_box: PanelContainer = null
 var _strip: PanelContainer = null
@@ -69,10 +69,17 @@ var _status_l: Label = null
 var _go_btn: Button = null
 var _vote_head_l: Label = null
 var _vote_sub_l: Label = null
+var _diff_skulls: Control = null
+var _diff_name_l: Label = null
+var _diff_hint_l: Label = null
+var _diff_less: Button = null
+var _diff_more: Button = null
+static var _picked: Dictionary = {}
 
 
 func _ready() -> void:
-	set_anchors_preset(Control.PRESET_FULL_RECT)
+	add_to_group("world_map_screen")
+	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	mouse_filter = Control.MOUSE_FILTER_STOP
 	_ph = MobileUIScript.enabled
 	_k = DarkKit.new(DarkKit.PAL_NIGHT)
@@ -157,12 +164,7 @@ func get_winner() -> String:
 	return _winner
 
 
-func _process(delta: float) -> void:
-	_water_t += delta
-	var f: int = int(_water_t * WATER_FPS) % WATER_FRAMES
-	if _water and f != _water_frame:
-		_water_frame = f
-		_water.region = Rect2(f * WATER_FRAME, 0, WATER_FRAME, WATER_FRAME)
+func _process(_delta: float) -> void:
 	if voting and _winner == "":
 		set_time_left(NetworkManager.world_map_vote_time_left)
 
@@ -239,16 +241,9 @@ func _build() -> void:
 	_map_root.position = ((vs - _map_root.size) * 0.5).round()
 	_map_root.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(_map_root)
-	_water = AtlasTexture.new()
-	_water.atlas = WATER_TEX
-	_water.region = Rect2(0, 0, WATER_FRAME, WATER_FRAME)
-	var sea := TextureRect.new()
+	var sea := ColorRect.new()
 	sea.name = "Water"
-	sea.texture = _water
-	sea.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
-	sea.texture_repeat = CanvasItem.TEXTURE_REPEAT_ENABLED
-	sea.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-	sea.stretch_mode = TextureRect.STRETCH_TILE
+	sea.material = _water_material()
 	sea.size = ART_SIZE
 	sea.scale = Vector2(PX, PX)
 	sea.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -274,6 +269,24 @@ func _build() -> void:
 	_build_strip(vs)
 	_build_card()
 	_build_bottom_buttons(vs)
+
+
+func _water_material() -> ShaderMaterial:
+	var mat := ShaderMaterial.new()
+	mat.shader = WATER_SHADER
+	mat.set_shader_parameter("su_mesafe", WATER_DIST_TEX)
+	mat.set_shader_parameter("su_akis", WATER_FLOW_TEX)
+	mat.set_shader_parameter("doku_origin", Vector2.ZERO)
+	mat.set_shader_parameter("doku_size", ART_SIZE)
+	mat.set_shader_parameter("sanat_boyut", ART_SIZE)
+	mat.set_shader_parameter("hucre", Vector2(20, 11))
+	mat.set_shader_parameter("yogunluk", 0.16)
+	mat.set_shader_parameter("omur_hiz", 0.16)
+	mat.set_shader_parameter("akis_hiz", 1.5)
+	mat.set_shader_parameter("dalga_en", 2.0)
+	mat.set_shader_parameter("dalga_en_aralik", 2.0)
+	mat.set_shader_parameter("sirt_guc", 0.42)
+	return mat
 
 
 func _build_marker(id: String) -> void:
@@ -322,11 +335,17 @@ func _build_marker(id: String) -> void:
 	_rows[id] = [b, name_l, faces]
 
 
+func _wood(l: Label, variant: String) -> void:
+	if not _ph:
+		WoodFont.apply_label(l, variant)
+
+
 func _build_title(vs: Vector2) -> void:
 	_title_box = _k.box(_k.c("panel"), _k.c("line"), 14.0, 3, 6)
 	_title_box.name = "Title"
 	var l: Label = _k.lbl("HARİTAYA OY VER" if voting else "HARİTALAR", _fs(48), HT.ACCENT, HORIZONTAL_ALIGNMENT_CENTER)
 	l.custom_minimum_size.x = 480.0
+	_wood(l, "gold")
 	_title_box.add_child(l)
 	add_child(_title_box)
 	_title_box.reset_size()
@@ -387,13 +406,14 @@ func _build_card() -> void:
 	_name_l = _k.lbl("", _fs(48), HT.ACCENT)
 	_name_l.name = "MapName"
 	_name_l.auto_translate_mode = Node.AUTO_TRANSLATE_MODE_DISABLED
+	_wood(_name_l, "gold")
 	v.add_child(_name_l)
 	_status_l = _k.lbl("", _fs(32), HT.GOOD)
 	_status_l.name = "MapStatus"
 	v.add_child(_status_l)
 	var r1: HBoxContainer = _k.h(12)
 	var sk := TextureRect.new()
-	sk.texture = Skull.tex()
+	sk.texture = Skull.tex(false, false, true)
 	sk.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 	sk.stretch_mode = TextureRect.STRETCH_KEEP_CENTERED
 	sk.custom_minimum_size = Vector2(30, 32)
@@ -402,6 +422,9 @@ func _build_card() -> void:
 	v.add_child(r1)
 	v.add_child(_k.lbl("10 kademe, son boss ölünce zafer", _fs(32), HT.DIM))
 	v.add_child(_k.sp(0, 6))
+	if not _remote:
+		v.add_child(_build_difficulty_row())
+		v.add_child(_k.sp(0, 6))
 	if voting:
 		var hv: HBoxContainer = _k.h(16)
 		_vote_head_l = _k.lbl("", _fs(48), HT.ACCENT)
@@ -419,17 +442,100 @@ func _build_card() -> void:
 	add_child(_card)
 
 
+func _build_difficulty_row() -> Control:
+	var box: VBoxContainer = _k.v(4)
+	box.name = "Difficulty"
+	var head: Label = _k.lbl("ZORLUK", _fs(32), HT.DIM)
+	box.add_child(head)
+	var row: HBoxContainer = _k.h(10)
+	row.alignment = BoxContainer.ALIGNMENT_CENTER
+	var less: Button = _k.btn("<", "ghost", _fs(32), 48.0, 48.0)
+	less.name = "DifficultyLess"
+	less.focus_mode = Control.FOCUS_NONE
+	less.pressed.connect(_step_difficulty.bind(-1))
+	_diff_less = less
+	row.add_child(less)
+	_diff_skulls = DifficultySkulls.new()
+	_diff_skulls.name = "DifficultySkulls"
+	row.add_child(_diff_skulls)
+	var more: Button = _k.btn(">", "ghost", _fs(32), 48.0, 48.0)
+	more.name = "DifficultyMore"
+	more.focus_mode = Control.FOCUS_NONE
+	more.pressed.connect(_step_difficulty.bind(1))
+	_diff_more = more
+	row.add_child(more)
+	box.add_child(row)
+	_diff_name_l = _k.lbl("", _fs(48), HT.ACCENT, HORIZONTAL_ALIGNMENT_CENTER)
+	_diff_name_l.name = "DifficultyName"
+	_diff_name_l.auto_translate_mode = Node.AUTO_TRANSLATE_MODE_DISABLED
+	_wood(_diff_name_l, "gold")
+	box.add_child(_diff_name_l)
+	_diff_hint_l = _k.lbl("", _fs(32), HT.DIM, HORIZONTAL_ALIGNMENT_CENTER)
+	_diff_hint_l.name = "DifficultyHint"
+	_diff_hint_l.auto_translate_mode = Node.AUTO_TRANSLATE_MODE_DISABLED
+	box.add_child(_diff_hint_l)
+	_refresh_difficulty()
+	return box
+
+
+func _open_difficulty() -> int:
+	return MetaProgress.highest_open_difficulty(_sel)
+
+
+func _apply_map_difficulty(id: String) -> void:
+	var want: int = int(_picked.get(id, Difficulty.DEFAULT))
+	GameManager.difficulty = mini(want, MetaProgress.highest_open_difficulty(id))
+	_refresh_difficulty()
+
+
+func _step_difficulty(step: int) -> void:
+	GameManager.difficulty = mini(GameManager.difficulty + step, _open_difficulty())
+	_picked[_sel] = GameManager.difficulty
+	_refresh_difficulty()
+
+
+func _refresh_difficulty() -> void:
+	if _diff_skulls == null or _diff_name_l == null:
+		return
+	var open_max: int = _open_difficulty()
+	if GameManager.difficulty > open_max:
+		GameManager.difficulty = open_max
+	var level: int = GameManager.difficulty
+	_diff_skulls.call("set_level", level, 3)
+	if _diff_less != null:
+		_diff_less.disabled = level <= 0
+	if _diff_more != null:
+		_diff_more.disabled = level >= open_max
+	if _diff_hint_l != null:
+		_diff_hint_l.visible = open_max < Difficulty.COUNT - 1 and level >= open_max
+		_diff_hint_l.text = Loc.t("Sıradaki: %s - %s'i bitirince açılır") % [Difficulty.title(open_max + 1), Difficulty.title(open_max)]
+	_diff_name_l.text = Difficulty.title(level)
+	_diff_name_l.add_theme_color_override("font_color", HT.BAD if Difficulty.is_hell(level) else HT.ACCENT)
+	if _card != null:
+		_place_card()
+
+
 func _build_bottom_buttons(vs: Vector2) -> void:
 	var bh: float = 57.0 + (16.0 if _ph else 0.0)
 	if can_cancel:
-		var back: Button = _k.btn("GERİ", "ghost", _fs(32), bh, 200.0)
+		var back: Button = _k.btn("GERİ", "ghost", _fs(32), bh, 200.0) if _ph else _plank_button("GERİ", 240.0)
 		back.name = "Back"
 		back.pressed.connect(func() -> void: cancelled.emit())
 		add_child(back)
 		back.reset_size()
 		back.position = Vector2(EDGE, vs.y - EDGE - back.size.y)
+	if castle_mode_button_visible():
+		var kb: Button = _k.btn("KALE KUŞATMASI", "ghost", _fs(32), bh, 0.0) if _ph else _plank_button("KALE KUŞATMASI", 0.0, WoodFont.CH)
+		kb.name = "CastleMode"
+		kb.focus_mode = Control.FOCUS_NONE
+		kb.tooltip_text = str(MapProfiles.get_profile(MapProfiles.KALE_ID).get("aciklama", ""))
+		kb.pressed.connect(_choose_castle_mode)
+		add_child(kb)
+		kb.reset_size()
+		kb.position = (_castle_anchor() - kb.size * 0.5).round()
+		_build_castle_difficulty(vs, kb)
 	if test_map_button_visible():
-		var tb: Button = _k.btn("TEST HARİTASI (DEBUG)", "ghost", _fs(32), bh, 0.0)
+		var tb: Button = _k.btn("TEST HARİTASI (DEBUG)", "ghost", _fs(32), bh, 0.0) if _ph else _plank_button("TEST HARİTASI (DEBUG)", 0.0, WoodFont.CH)
 		tb.name = "TestMap"
 		tb.auto_translate_mode = Node.AUTO_TRANSLATE_MODE_DISABLED
 		tb.focus_mode = Control.FOCUS_NONE
@@ -439,7 +545,84 @@ func _build_bottom_buttons(vs: Vector2) -> void:
 		tb.position = Vector2(vs.x - EDGE - tb.size.x, vs.y - EDGE - tb.size.y)
 
 
+var _castle_skulls: Control = null
+var _castle_name_l: Label = null
+var _castle_less: Button = null
+var _castle_more: Button = null
+
+
+func _castle_open_difficulty() -> int:
+	return MetaProgress.highest_open_difficulty(MapProfiles.KALE_ID)
+
+
+func _castle_level() -> int:
+	return mini(int(_picked.get(MapProfiles.KALE_ID, Difficulty.DEFAULT)), _castle_open_difficulty())
+
+
+const CASTLE_ART_POS := Vector2(358, 45)
+
+
+func _castle_anchor() -> Vector2:
+	return _map_root.position + _art(CASTLE_ART_POS)
+
+
+func _build_castle_difficulty(vs: Vector2, kb: Button) -> void:
+	var box: VBoxContainer = _k.v(4)
+	box.name = "CastleDifficulty"
+	var row: HBoxContainer = _k.h(10)
+	row.alignment = BoxContainer.ALIGNMENT_CENTER
+	_castle_less = _k.btn("<", "ghost", _fs(32), 48.0, 48.0)
+	_castle_less.name = "CastleDifficultyLess"
+	_castle_less.focus_mode = Control.FOCUS_NONE
+	_castle_less.pressed.connect(_step_castle_difficulty.bind(-1))
+	row.add_child(_castle_less)
+	_castle_skulls = DifficultySkulls.new()
+	_castle_skulls.name = "CastleDifficultySkulls"
+	row.add_child(_castle_skulls)
+	_castle_more = _k.btn(">", "ghost", _fs(32), 48.0, 48.0)
+	_castle_more.name = "CastleDifficultyMore"
+	_castle_more.focus_mode = Control.FOCUS_NONE
+	_castle_more.pressed.connect(_step_castle_difficulty.bind(1))
+	row.add_child(_castle_more)
+	box.add_child(row)
+	_castle_name_l = _k.lbl("", _fs(32), HT.ACCENT, HORIZONTAL_ALIGNMENT_CENTER)
+	_castle_name_l.name = "CastleDifficultyName"
+	_castle_name_l.auto_translate_mode = Node.AUTO_TRANSLATE_MODE_DISABLED
+	box.add_child(_castle_name_l)
+	add_child(box)
+	_refresh_castle_difficulty()
+	box.reset_size()
+	box.position = Vector2(kb.position.x + (kb.size.x - box.size.x) * 0.5, kb.position.y + kb.size.y + 8.0).round()
+
+
+func _step_castle_difficulty(step: int) -> void:
+	_picked[MapProfiles.KALE_ID] = clampi(_castle_level() + step, 0, _castle_open_difficulty())
+	_refresh_castle_difficulty()
+
+
+func _refresh_castle_difficulty() -> void:
+	if _castle_skulls == null or _castle_name_l == null:
+		return
+	var level: int = _castle_level()
+	_castle_skulls.call("set_level", level, 3)
+	_castle_less.disabled = level <= 0
+	_castle_more.disabled = level >= _castle_open_difficulty()
+	_castle_name_l.text = Difficulty.title(level)
+	_castle_name_l.add_theme_color_override("font_color", HT.BAD if Difficulty.is_hell(level) else HT.ACCENT)
+
+
+func _plank_button(t: String, w: float, fs: int = WoodFont.SIZE) -> Button:
+	var b: Button = MenuDK.btn(t, "primary", fs, 72.0, w)
+	WoodFont.apply_button(b, "cream", fs)
+	return b
+
+
 func _go_button() -> Button:
+	if not _ph:
+		var wb: Button = _plank_button("YOLA ÇIK", GO_SIZE.x)
+		wb.name = "Go"
+		wb.pressed.connect(_confirm)
+		return wb
 	var w: int = int(GO_SIZE.x) / Signpost.PX
 	var h: int = int(GO_SIZE.y) / Signpost.PX
 	var b := Button.new()
@@ -481,11 +664,23 @@ func _place_card() -> void:
 func _confirm() -> void:
 	if voting or not _selectable(_sel):
 		return
+	GameManager.difficulty = mini(GameManager.difficulty, _open_difficulty())
 	chosen.emit(_sel)
 
 
 func test_map_button_visible() -> bool:
 	return MapProfiles.test_map_allowed() and (not voting or NetworkManager.is_host)
+
+
+func castle_mode_button_visible() -> bool:
+	return not voting or NetworkManager.is_host
+
+
+func _choose_castle_mode() -> void:
+	if not castle_mode_button_visible() or _winner != "":
+		return
+	GameManager.difficulty = _castle_level()
+	chosen.emit(MapProfiles.KALE_ID)
 
 
 func _choose_test_map() -> void:
@@ -499,6 +694,8 @@ func _select(id: String, user: bool, sound: bool = false) -> void:
 		return
 	var changed: bool = id != _sel
 	_sel = id
+	if not _remote and (changed or _diff_skulls == null):
+		_apply_map_difficulty(id)
 	_refresh_rows()
 	_name_l.text = "%d. %s" % [_order_no(id), _map_name(id)]
 	_status_l.text = "TAMAMLANDI"
@@ -614,6 +811,10 @@ func _input(ev: InputEvent) -> void:
 			cancelled.emit()
 		return
 	if voting and _winner != "":
+		return
+	if _diff_skulls != null and (ev.is_action_pressed("ui_page_up") or ev.is_action_pressed("ui_page_down")):
+		get_viewport().set_input_as_handled()
+		_step_difficulty(1 if ev.is_action_pressed("ui_page_down") else -1)
 		return
 	var step: int = 0
 	if ev.is_action_pressed("ui_up") or ev.is_action_pressed("ui_left"):

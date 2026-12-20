@@ -20,7 +20,6 @@ extends Node
 const PlayerScene: PackedScene = preload("res://scenes/player.tscn")
 const RemotePlayerScene: PackedScene = preload("res://scenes/remote_player.tscn")
 const EnemyScene: PackedScene = preload("res://scenes/creatures/enemy_rat1.tscn")
-const GolemPetScene: PackedScene = preload("res://scenes/golem_pet.tscn")
 const EnemyScript: GDScript = preload("res://scripts/enemy.gd")
 
 ## enemy.gd _ready(): menzilli OLMAYAN yaratıklar %5 daha hızlı (sabit kod).
@@ -157,29 +156,6 @@ func test_boss_scale_composes_with_shrink() -> void:
 	enemy.queue_free()
 
 
-func test_pet_size_and_speed_inheritance() -> void:
-	var pet: Node = GolemPetScene.instantiate()
-	var base_sprite: Vector2 = pet.get_node("Sprite2D").scale
-	var base_radius: float = pet.get_node("CollisionShape2D").shape.radius
-	add_child(pet)
-
-	var sprite: Sprite2D = pet.get_node("Sprite2D")
-	assert(sprite.scale.is_equal_approx(base_sprite * EntityScale.SIZE),
-		"Evcil hayvan görseli %%5 küçülmemiş: %s" % sprite.scale)
-	var body: CollisionShape2D = pet.get_node("CollisionShape2D")
-	assert(absf(body.shape.radius - base_radius * EntityScale.SIZE) < 0.01,
-		"Evcil hayvan gövde çemberi %%5 küçülmemiş: %s" % body.shape.radius)
-
-	## Hızı sahibinden türetiliyor - sahibin hızı %%10 düşük olduğu için
-	## evcil hayvan da kendiliğinden %%10 yavaş olmalı.
-	var player: Node = _make_player()
-	pet.setup_from_player(player, 1.0, 1.0, 60.0, 0.7)
-	assert(absf(pet.speed - player.speed * 0.7) < 0.01,
-		"Evcil hayvan hızı sahibinin (%%10 düşük) hızına bağlı değil: %s" % pet.speed)
-	pet.queue_free()
-	player.queue_free()
-
-
 ## player.gd ve enemy.gd'de iki KOPYA olarak duran body-block yarıçapı aynı
 ## olmazsa iki taraf farklı sınırda anlaşır (bkz. iki dosyadaki notlar).
 func test_player_body_radius_copies_stay_in_sync() -> void:
@@ -191,14 +167,6 @@ func test_player_body_radius_copies_stay_in_sync() -> void:
 		"enemy.gd PLAYER_BODY_RADIUS küçültülmemiş (player.gd'nin kopyası)")
 	assert(enemy_src.find("speed *= GLOBAL_SPEED_SCALE * EntityScale.SPEED") != -1,
 		"Yaratık hızına %%10'luk düşüş uygulanmıyor")
-
-
-func test_parrot_lerp_speeds_reduced() -> void:
-	var src: String = FileAccess.get_file_as_string("res://scripts/papagan_pet.gd")
-	assert(src.find("const FOLLOW_LERP_SPEED := 5.4") != -1,
-		"Papağanın takip hızı %%10 düşürülmemiş (6.0 -> 5.4 olmalı)")
-	assert(src.find("const FLY_LERP_SPEED := 2.34") != -1,
-		"Papağanın uçuş hızı %%10 düşürülmemiş (2.6 -> 2.34 olmalı)")
 
 
 ## Çok oyunculuda diğer oyuncular bu kukla üzerinden görünür - yerel

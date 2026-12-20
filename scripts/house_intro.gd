@@ -32,7 +32,7 @@ func setup(house: Node) -> void:
 
 
 func is_authority() -> bool:
-	return not NetworkManager.is_multiplayer_active or NetworkManager.is_host
+	return not NetworkManager.net_active(self) or NetworkManager.is_host
 
 
 func is_active() -> bool:
@@ -57,7 +57,7 @@ func _process(delta: float) -> void:
 		return
 	match phase:
 		Phase.PEACE:
-			if is_authority() and NetworkManager.is_multiplayer_active and not _all_ready():
+			if is_authority() and NetworkManager.net_active(self) and not _all_ready():
 				_wait_ready += delta
 				if _wait_ready < READY_TIMEOUT:
 					return
@@ -81,7 +81,7 @@ func _all_ready() -> bool:
 
 func _host_advance(p: int) -> void:
 	_set_phase(p, 0.0)
-	if NetworkManager.is_multiplayer_active:
+	if NetworkManager.net_active(self):
 		for pid in NetworkManager.game_ready_peers():
 			_rpc_phase.rpc_id(int(pid), p, 0.0)
 
@@ -155,7 +155,7 @@ func _show_fear_emotes() -> void:
 	for p: Node2D in NpcActor.live_players(get_tree()):
 		var pid: int = int(p.get("peer_id")) if p.get("peer_id") != null else 0
 		if p.is_in_group("player"):
-			pid = multiplayer.get_unique_id() if NetworkManager.is_multiplayer_active else 1
+			pid = multiplayer.get_unique_id() if NetworkManager.net_active(self) else 1
 		if FearEmoteScript.picks_peer(pid):
 			FearEmoteScript.show_on(p, FearEmoteScript.kind_for(pid), 3.2, 0.25 + 0.35 * float(i % 3))
 		i += 1

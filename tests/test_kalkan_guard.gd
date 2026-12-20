@@ -292,7 +292,7 @@ func test_cover_state_machine_moves_in_holds_and_returns() -> void:
 		KalkanGuard.cover_step(st, Vector2.DOWN, 1.0 / 60.0)
 	assert(is_equal_approx(KalkanGuard.cover_blend(st), 1.0), "0,2 sn'de tam siper: %s" % str(st))
 	assert((st["dir"] as Vector2).distance_to(Vector2.DOWN) < 0.01, "siper yönü atış")
-	assert(KalkanGuard.cover_world(st).distance_to(Vector2(0.0, KalkanGuard.COVER_WORLD_PX)) < 0.01, "siper noktası gövdenin atış tarafında")
+	assert(KalkanGuard.cover_world(st).distance_to(Vector2(0.0, KalkanGuard.COVER_WORLD_PX * KalkanGuard.COVER_DOWN_Y)) < 0.01, "siper noktası gövdenin atış tarafında")
 	for i in range(int(KalkanGuard.COVER_HOLD * 60.0) - 2):
 		KalkanGuard.cover_step(st, Vector2.ZERO, 1.0 / 60.0)
 	assert(is_equal_approx(KalkanGuard.cover_blend(st), 1.0), "tehdit bitince bir süre siperde kalır")
@@ -319,7 +319,7 @@ func test_weapon_takes_cover_and_postpones_bash() -> void:
 	var h: Vector2 = slot
 	for i in range(20):
 		h = weapon.call("_kalkan_cover_home", slot, owner_node, 1.0 / 60.0)
-	var want := Vector2(0.0, KalkanGuard.COVER_WORLD_PX / 0.5)
+	var want := Vector2(0.0, KalkanGuard.COVER_WORLD_PX * KalkanGuard.COVER_DOWN_Y / 0.5)
 	assert(h.distance_to(want) < 0.5, "siperde: yerel %s (beklenen %s)" % [str(h), str(want)])
 	weapon.set("_kalkan_threat", Vector2.ZERO)
 	for i in range(120):

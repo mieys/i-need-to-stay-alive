@@ -21,7 +21,7 @@ const WEAPON_ICONS := {
 	"gokkusagi": "res://assets/weapons/yeni/gokkusagi.png",
 	"mizrak": "res://assets/weapons/zanaat/mizrak_L1.png",
 	"kalkan": "res://assets/weapons/zanaat/kalkan_L1.png",
-	"yinyang": "res://assets/weapons/zanaat/yinyang_L1.png",
+	"yinyang": "res://assets/weapons/yeni/yinyang_kure.png",
 	"pompali": "res://assets/weapons/pompali/icon.png",
 	"makineli": "res://assets/weapons/makineli/icon.png",
 }
@@ -51,7 +51,7 @@ static func build(_player: Node, exclude: Array = []) -> Array:
 		if EnchantDefs.is_complete(ench):
 			continue
 		var def: Dictionary = EnchantDefs.get_def(id2)
-		if def.is_empty():
+		if def.is_empty() or not def.has("upgrades"):
 			continue
 		var taken: Array = EnchantDefs.upgrades_taken(ench)
 		var left: Array = []
@@ -183,7 +183,7 @@ static func owned_summary() -> String:
 			continue
 		var def: Dictionary = EnchantDefs.get_def(str(ench.get("id", "")))
 		var stage: String = "Final" if EnchantDefs.is_complete(ench) else "%d / %d" % [
-			(EnchantDefs.upgrades_taken(ench) as Array).size(), (def.get("upgrades", []) as Array).size()]
+			(EnchantDefs.upgrades_taken(ench) as Array).size(), (def["upgrades"] as Array).size() if def.has("upgrades") else EnchantDefs.STEP_CARDS]
 		parts.append("%s: %s (%s)" % [wname, str(def.get("name", "")), stage])
 	var shield_line: String = ShieldEnchantDefs.summary()
 	if shield_line != "":

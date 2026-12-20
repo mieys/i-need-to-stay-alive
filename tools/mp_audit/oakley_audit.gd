@@ -4,10 +4,14 @@ extends SceneTree
 ## İstemci Oakley (2) sağa bakıp R'yi kullanır; host (Hadime) ağacın gölgesine girer, canı düşük; host önüne dayanıklı yaratıklar
 ## doğurur. Ölçülenler (her iki tarafta): gerçek/kozmetik ağaç sayısı, yer altı kök izleri, ağaç kökü sarılması (fx_oakley_tree_root)
 ## olan yaratıklar, çiçekler, eğilme klibi (pickup_), host'un canı (istemcinin ağacından elma = sync_ally_heal).
+## Madde 1344: önce E (Sarmaşıklar) 1.5 - 9.0 sn basılı tutulur: iki tarafta sarmaşık sayısı, kokhold_ pozu, el öbeği, bağlı yaratık ve bırakınca hepsinin gitmesi ölçülür; R 11. sn'de.
 ## Kullanım: powershell -ExecutionPolicy Bypass -File tools/mp_audit/run_audit.ps1 -Mode oakley
 
 const OAKLEY := 2
 const HADIME := 14
+const E_AT := 1.5
+const E_RELEASE := 9.0
+const R_AT := 11.0
 
 var _role: String = OS.get_environment("MP_ROLE")
 var _dir: String = OS.get_environment("MP_DIR")
@@ -82,6 +86,33 @@ func _sample(player: Node2D) -> void:
 	_note("scene.tree_rooted", _tree_rooted())
 	var flower_scr: Script = load("res://scripts/oakley_flower.gd")
 	_note("scene.flowers", _scene_count(func(n: Node) -> bool: return n.get_script() == flower_scr))
+	var vine_scr: Script = load("res://scripts/oakley_vine.gd")
+	var ivy_scr: Script = load("res://scripts/fx_oakley_hand_ivy.gd")
+	var ent_scr: Script = load("res://scripts/fx_oakley_entangle.gd")
+	_note("e.vines_real", _scene_count(func(n: Node) -> bool: return n.get_script() == vine_scr and not n.get("_is_network_visual")))
+	_note("e.vines_net", _scene_count(func(n: Node) -> bool: return n.get_script() == vine_scr and n.get("_is_network_visual")))
+	var longest: int = 0
+	for n in current_scene.get_children():
+		if n.get_script() == vine_scr and is_instance_valid(n.get("_visual")):
+			longest = maxi(longest, int(n.get("_visual").call("size")))
+	_max["e.vine_px"] = maxi(int(_max.get("e.vine_px", 0)), longest)
+	var bound: int = 0
+	for e in get_nodes_in_group("enemies"):
+		var fx: Variant = e.get("_entangle_fx") if is_instance_valid(e) else null
+		if fx is Node and is_instance_valid(fx) and (fx as Node).get_script() == ent_scr:
+			bound += 1
+	_note("e.bound", bound)
+	for pair in [["own", player], ["pup", rp]]:
+		if pair[1] == null:
+			continue
+		var b: Variant = (pair[1] as Node).get("anim")
+		if b is AnimatedSprite2D:
+			_note("e.%s_pose" % pair[0], String((b as AnimatedSprite2D).animation).begins_with("kokhold_"))
+		var ivy: int = 0
+		for ch in (pair[1] as Node).get_children():
+			if ch.get_script() == ivy_scr and (ch as CanvasItem).visible:
+				ivy += 1
+		_note("e.%s_hand_ivy" % pair[0], ivy)
 	_note("own.hp", int(float(player.get("health"))))
 	var a: Variant = player.get("anim")
 	if a is AnimatedSprite2D:
@@ -134,7 +165,7 @@ func _run() -> void:
 	var spawner: Node = current_scene.get_node_or_null("EnemySpawner")
 	_t0 = Time.get_ticks_msec()
 	var did: Dictionary = {}
-	var total: float = 22.0
+	var total: float = 30.0
 	player.set("item_shield_max", 4000.0)
 	player.set("damage_bonus", 100.0)
 	while true:
@@ -152,7 +183,19 @@ func _run() -> void:
 			player.set("item_shield_hp", 4000.0)
 			player.set("max_health", 100000.0)
 			player.set("health", 100000.0)
-			if el > 3.0 and not did.has("r"):
+			if el > E_AT and el < E_RELEASE:
+				Input.action_press("skill2")
+				if not did.has("e"):
+					did["e"] = true
+					player.set("facing", "right")
+					player.set("skill2_state", "ready")
+					player.call("_activate_skill2")
+					_events.append([el, "ev.E", str(player.get("skill2_state"))])
+			elif el >= E_RELEASE and not did.has("e_up"):
+				did["e_up"] = true
+				Input.action_release("skill2")
+				_events.append([el, "ev.E_release", bool(player.call("oakley_channeling"))])
+			if el > R_AT and not did.has("r"):
 				did["r"] = true
 				player.set("facing", "right")
 				player.set("skill3_state", "ready")
@@ -172,7 +215,7 @@ func _run() -> void:
 				for e in get_nodes_in_group("enemies"):
 					e.set("max_health", 1.0e7)
 					e.set("health", 1.0e7)
-			if el < 3.0 and did.has("setup"):
+			if el < R_AT and did.has("setup"):
 				player.set("health", 400.0)
 			player.set("item_shield_hp", 0.0)
 		_sample(player)
@@ -189,7 +232,7 @@ func _run() -> void:
 	for k in mkeys:
 		_log("ÖZET en büyük  %-22s %s" % [str(k), str(_max[k])])
 	for ev in _events:
-		if str(ev[1]).begins_with("ev.") or str(ev[1]) in ["scene.tree_real", "scene.tree_cosmetic", "scene.flowers"]:
+		if str(ev[1]).begins_with("ev.") or str(ev[1]).begins_with("e.") or str(ev[1]) in ["scene.tree_real", "scene.tree_cosmetic", "scene.flowers"]:
 			_log("ÖZET olay %.2f %s = %s" % [float(ev[0]), str(ev[1]), str(ev[2])])
 	_log("bitti: %d olay" % _events.size())
 	await _wait(2.0)

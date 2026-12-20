@@ -26,7 +26,7 @@ const STYLES := {
 	"poison": {"drip": true, "life": 0.0, "base": 1.6, "per_px": 0.012},
 }
 const KEY_STYLE := {"fire_staff": "fire", "buz_asasi": "ice", "arcane": "arc", "lightning_staff": "elec", "gokkusagi": "rainbow",
-	"tuftuf": "poison"}
+	"tuftuf": "poison", "yinyang": "kure"}
 const PoisonDripFx := preload("res://scripts/poison_drip_fx.gd")
 const ShellCasingFx := preload("res://scripts/shell_casing_fx.gd")
 const RAINBOW_ROWS_PER_COLOR := 3
@@ -78,6 +78,11 @@ static func attach(icon: Sprite2D, key: String) -> Node2D:
 	var scene: Node = _scene_root(icon)
 	if scene == null:
 		return null
+	if String(KEY_STYLE[key]) == "kure": ## Mavi Küre parıltısı, madde 1136
+		var kure: Node2D = preload("res://scripts/yinyang_kure_fx.gd").create(icon)
+		icon.set_meta(FX_META, kure.get_instance_id())
+		scene.add_child.call_deferred(kure)
+		return kure
 	if StaffGemFx.STYLES.has(String(KEY_STYLE[key])):
 		var gem: Node2D = StaffGemFx.create(icon, String(KEY_STYLE[key]))
 		icon.set_meta(FX_META, gem.get_instance_id())

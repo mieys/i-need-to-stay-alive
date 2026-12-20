@@ -19,7 +19,7 @@ func forget(pid: int) -> void:
 
 func _rec(pid: int) -> Dictionary:
 	if not _peers.has(pid):
-		_peers[pid] = {"rtt": -1.0, "jitter": 0.0, "last_rtt": -1.0, "sent": {}, "got": {}, "seq_log": [], "samples": 0}
+		_peers[pid] = {"rtt": -1.0, "jitter": 0.0, "last_rtt": -1.0, "sent": {}, "got": {}, "seq_log": [], "samples": 0, "last_pong": -1}
 	return _peers[pid]
 
 
@@ -53,6 +53,23 @@ func on_pong(pid: int, seq: int, t_sent: int, now_ms: int) -> void:
 		r["jitter"] = lerpf(float(r["jitter"]), absf(rtt - float(r["last_rtt"])), RTT_ALPHA)
 	r["last_rtt"] = rtt
 	r["samples"] = int(r["samples"]) + 1
+	r["last_pong"] = now_ms
+
+
+func silent_ms(pid: int, now_ms: int) -> int:
+	if not _peers.has(pid):
+		return 0
+	var last: int = int((_peers[pid] as Dictionary).get("last_pong", -1))
+	if last < 0:
+		return 0
+	return maxi(0, now_ms - last)
+
+
+func forgive(now_ms: int) -> void:
+	for pid in _peers.keys():
+		var r: Dictionary = _peers[pid]
+		if int(r.get("last_pong", -1)) >= 0:
+			r["last_pong"] = now_ms
 
 
 func stats(pid: int, now_ms: int) -> Dictionary:

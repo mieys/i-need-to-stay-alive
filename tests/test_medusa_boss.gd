@@ -105,7 +105,7 @@ func test_sheets_scene_tables_and_k10_stats() -> void:
 	assert(BossBarArtScript.display_name("medusa1") == "MEDUSA", "boss barı adı")
 	var sp: Node = _spawner()
 	var b: Node = _boss(sp)
-	assert(is_equal_approx(b.max_health, 360000.0 * SpawnerScript.BOSS_SOLO_HEALTH_MULT) and is_equal_approx(b.item_shield_max, 480000.0 * SpawnerScript.BOSS_SOLO_HEALTH_MULT), "K10: yuvanın %%20 üstü x solo (madde 934): %.0f / %.0f" % [b.max_health, b.item_shield_max])
+	assert(is_equal_approx(b.max_health, 360000.0 * SpawnerScript.BOSS_SOLO_HEALTH_MULT * SpawnerScript.BOSS_DEFENSE_CUT_2026_12_13) and is_equal_approx(b.item_shield_max, 480000.0 * SpawnerScript.BOSS_SOLO_HEALTH_MULT * SpawnerScript.BOSS_DEFENSE_CUT_2026_12_13), "K10: yuvanın %%20 üstü x solo (madde 934): %.0f / %.0f" % [b.max_health, b.item_shield_max])
 	assert(is_equal_approx(b.shield_protection, 0.9) and is_equal_approx(b.contact_damage, 180.0 * SpawnerScript.BOSS_SOLO_DAMAGE_MULT), "soğurma %90, ısırık 180 x solo (madde 934)")
 	assert(is_equal_approx(float(b.get_meta("boss_damage_mult", 0.0)), SpawnerScript.BOSS_SOLO_DAMAGE_MULT), "kendi yuvasında x1 (x solo, madde 934)")
 	b.play_special_anim("gaze", 0.8)
