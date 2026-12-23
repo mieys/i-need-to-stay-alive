@@ -44,7 +44,7 @@ func play_swing() -> Array:
 	return steps
 
 
-func _play_one(s: AudioStreamPlayer2D, pitch: float) -> void:
+func _play_one(s: Variant, pitch: float) -> void:
 	if not is_instance_valid(s):
 		return
 	s.pitch_scale = pitch

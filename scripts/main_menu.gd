@@ -186,6 +186,7 @@ func _set_item_selected(it: Dictionary, on: bool) -> void:
 		(it["sub"] as Label).add_theme_color_override("font_color", C_SUB)
 
 
+const QuestPanelScript := preload("res://scripts/menu_quest_panel.gd")
 const PotpourriLogo := preload("res://scripts/potpourri_logo.gd")
 const LOGO_K := PotpourriLogo.K
 const LOGO_FACE := Vector2(1.0, 11.0)
@@ -246,7 +247,7 @@ func _title_sign(tag_col: Color) -> Control:
 func _build_left_panel() -> void:
 	var logo := _title_sign(C_TAG)
 	add_child(logo)
-	MenuKit.place(logo, Vector2(40, 80), Vector2(0, 0))
+	MenuKit.place(logo, Vector2(40, 62), Vector2(0, 0))
 
 	var v := DK.v(0)
 	v.name = "MenuPanel"
@@ -270,6 +271,13 @@ func _build_left_panel() -> void:
 	_settings_btn.pressed.connect(_on_settings_pressed)
 	_exit_btn.pressed.connect(_on_exit_pressed)
 
+	var quests: Control = QuestPanelScript.new()
+	quests.name = "QuestPanel"
+	add_child(quests)
+	quests.set_anchors_preset(Control.PRESET_TOP_RIGHT)
+	quests.offset_left = -TREE_CARD_MARGIN.x - TREE_CARD_SIZE.x
+	quests.offset_right = -TREE_CARD_MARGIN.x
+	quests.offset_top = TREE_CARD_MARGIN.y
 	_build_tree_card()
 	_create_debug_mode_button()
 
@@ -303,7 +311,7 @@ func _build_phone_menu() -> void:
 	shade.steps = 10
 	root.add_child(shade)
 	var logo := _title_sign(DK.C_DIM)
-	logo.position = Vector2(PK.SIDE + 8.0, 40.0)
+	logo.position = Vector2(PK.SIDE + 8.0, 25.0)
 	root.add_child(logo)
 	var v := DK.v(8)
 	v.name = "MenuPanel"
@@ -339,6 +347,13 @@ func _build_phone_menu() -> void:
 	chip.offset_top = PK.TOP + 8.0
 	chip.offset_bottom = PK.TOP + 8.0 + 88.0
 	root.add_child(chip)
+	var quests: Control = QuestPanelScript.new(true)
+	quests.name = "QuestPanel"
+	root.add_child(quests)
+	quests.set_anchors_preset(Control.PRESET_TOP_RIGHT)
+	quests.offset_left = -(PK.SIDE + PH_CARD_W)
+	quests.offset_right = -PK.SIDE
+	quests.offset_top = PK.TOP + 8.0 + 88.0 + 12.0
 	var lo: Dictionary = LastLoadout.load_valid()
 	var card := PK.panel(0.85, 16.0)
 	card.name = "LastPick"
@@ -528,7 +543,8 @@ func _build_tree_card() -> void:
 		_tree_card.queue_free()
 	var prev_vc: int = MetaUpgradesScript.view_char
 	MetaUpgradesScript.set_view_char(MetaUpgradesScript.default_view_char())
-	var free_pts: int = MetaUpgradesScript.points_free()
+	var path_on: bool = MetaUpgradesScript.path_mode
+	var free_pts: int = MetaUpgradesScript.path_empty_count() if path_on else MetaUpgradesScript.points_free()
 	MetaUpgradesScript.set_view_char(prev_vc)
 	var lp: Array = MetaUpgradesScript.level_progress()
 	var card := Button.new()
@@ -562,9 +578,10 @@ func _build_tree_card() -> void:
 	h.add_child(v)
 	var top := HBoxContainer.new()
 	top.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	var title := _lbl("GELİŞTİRMELER", 48, C_GOLD)
+	var title_t: String = "RUH YOLU" if path_on else "GELİŞTİRMELER"
+	var title := _lbl(title_t, 48, C_GOLD)
 	title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	var title_w: float = WoodFont.font().get_string_size(tr("GELİŞTİRMELER"), HORIZONTAL_ALIGNMENT_LEFT, -1, 40).x
+	var title_w: float = WoodFont.font().get_string_size(tr(title_t), HORIZONTAL_ALIGNMENT_LEFT, -1, 40).x
 	WoodFont.apply_label(title, "gold", 40 if title_w <= (335.0 if free_pts > 0 else 420.0) else WoodFont.CH)
 	top.add_child(title)
 	if free_pts > 0:
@@ -588,7 +605,9 @@ func _build_tree_card() -> void:
 	bar.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	v.add_child(bar)
 	var status: String = tr("%d gelişim puanı seni bekliyor") % free_pts if free_pts > 0 \
-			else (tr("Ağaç tamamlandı") if int(lp[2]) <= 0 else tr("Sonraki seviye: %d / %d") % [int(lp[1]), int(lp[2])])
+			else (tr("Yolun sonu" if path_on else "Ağaç tamamlandı") if int(lp[2]) <= 0 else tr("Sonraki seviye: %d / %d") % [int(lp[1]), int(lp[2])])
+	if path_on and free_pts > 0:
+		status = tr("%d sıra seçimini bekliyor") % free_pts
 	v.add_child(_lbl(status, 24, HT.GOOD if free_pts > 0 else C_SUB))
 	add_child(card)
 	card.set_anchors_preset(Control.PRESET_BOTTOM_RIGHT)
@@ -597,6 +616,8 @@ func _build_tree_card() -> void:
 	card.offset_top = -TREE_CARD_MARGIN.y - TREE_CARD_SIZE.y
 	card.offset_bottom = -TREE_CARD_MARGIN.y
 	card.tooltip_text = tr("Her koşu Ustalık Puanı kazandırır; her ustalık seviyesi %d gelişim puanı verir.") % MetaUpgradesScript.POINTS_PER_LEVEL
+	if path_on:
+		card.tooltip_text = tr("Her koşu Ustalık Puanı kazandırır; her %d ustalık seviyesinde yolda yeni bir sıra açılır.") % MetaUpgradesScript.PATH_GATE_STEP
 	card.pressed.connect(_on_tree_pressed)
 	card.mouse_entered.connect(_tree_card_hover.bind(true))
 	card.mouse_exited.connect(_tree_card_hover.bind(false))
@@ -622,8 +643,12 @@ func _tree_card_hover(on: bool) -> void:
 
 
 func _on_tree_pressed() -> void:
-	var screen: CanvasLayer = SoulShopScreenScript.new()
-	screen.set("tree_only", true)
+	var screen: CanvasLayer = null
+	if MetaUpgradesScript.path_mode:
+		screen = (load("res://scripts/ruh_yolu_screen.gd") as GDScript).new()
+	else:
+		screen = SoulShopScreenScript.new()
+		screen.set("tree_only", true)
 	add_child(screen)
 	screen.closed.connect(func() -> void:
 		_set_menu_parts_visible(true)
@@ -641,12 +666,13 @@ func _on_soul_shop_pressed() -> void:
 	screen.closed.connect(func() -> void:
 		_set_menu_parts_visible(true)
 		_refresh_shards()
+		ShowcasePreload.start(get_tree())
 		if is_instance_valid(_soul_shop_btn):
 			_soul_shop_btn.grab_focus()
 	)
 
 
-const SETTINGS_HIDE := ["TitleSign", "MenuPanel", "PartyLine", "DebugButton", "PhoneMenu", "TreeCard"]
+const SETTINGS_HIDE := ["TitleSign", "MenuPanel", "PartyLine", "DebugButton", "PhoneMenu", "TreeCard", "QuestPanel"]
 
 
 func _on_settings_pressed() -> void:

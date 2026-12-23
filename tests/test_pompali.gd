@@ -56,7 +56,7 @@ func test_trait_definition_is_complete() -> void:
 	assert(WeaponTraitsScript.trait_of("pompali") == "dip_atis", "Pompalı Tüfek'in özelliği Dip Atış")
 	var d: Dictionary = WeaponTraitsScript.DEFS["dip_atis"]
 	assert(d["weapons"] == ["pompali"] and str(d["name"]) == "Dip Atış", "tanım silaha ve ada bağlı")
-	assert(WeaponTraitsScript.stat_pool("dip_atis").size() == 4 and not d.has("upgrades"), "4 kart statı, eski ağaç yok")
+	assert((d["upgrades"] as Array).size() == 4 and d.has("final"), "4 geliştirme + final")
 	assert(ResourceLoader.exists(WeaponTraitsScript.script_path("dip_atis")), "davranış scripti var")
 	var set_base: Dictionary = (d["base"] as Dictionary)["set"]
 	assert(int(set_base["pellets"]) == 6 and int(set_base["full_every"]) == 0, "temel: 6 saçma, Tam Yük kapalı")

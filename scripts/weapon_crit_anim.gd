@@ -49,7 +49,7 @@ static func play_ranged(host: Node, icon: Node2D, weapon_key: String, dir: Vecto
 	var kick: Vector2 = -dir * recoil_dist * float(st.get("kick", 1.5))
 	var back: float = float(st.get("back", 0.24))
 	var rot: float = float(st.get("rot", 0.0)) * up_sign
-	var tw: Tween = host.create_tween()
+	var tw: Tween = host.create_tween().bind_node(icon)
 	match kind:
 		"jitter":
 			var perp := Vector2(-dir.y, dir.x)
@@ -83,9 +83,7 @@ static func play_ranged(host: Node, icon: Node2D, weapon_key: String, dir: Vecto
 			tw.parallel().tween_property(icon, "scale", base_scale * Vector2(0.8, 1.2), 0.04)
 			tw.tween_property(icon, "position", base_pos, back).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
 			tw.parallel().tween_property(icon, "scale", base_scale, back).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
-			host.get_tree().create_timer(0.11, false).timeout.connect(func() -> void:
-				if is_instance_valid(icon):
-					_add_rotation_kick(host, icon, rot, back, true))
+			_after(icon, 0.11, func() -> void: _add_rotation_kick(host, icon, rot, back, true))
 		"surge":
 			tw.tween_property(icon, "position", base_pos + Vector2(0.0, -9.0), 0.08).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
 			tw.parallel().tween_property(icon, "scale", base_scale * 1.3, 0.08).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
@@ -107,9 +105,7 @@ static func play_ranged(host: Node, icon: Node2D, weapon_key: String, dir: Vecto
 			if rot != 0.0:
 				_add_rotation_kick(host, icon, rot, back, true)
 			if kind == "twirl":
-				host.get_tree().create_timer(back * 0.6, false).timeout.connect(func() -> void:
-					if is_instance_valid(icon):
-						_add_rotation_kick(host, icon, TAU * -up_sign, 0.32, false))
+				_after(icon, back * 0.6, func() -> void: _add_rotation_kick(host, icon, TAU * -up_sign, 0.32, false))
 	return tw
 
 
@@ -161,6 +157,12 @@ static func play_melee(host: Node, icon: Node2D, weapon_key: String, dir: Vector
 	return tw
 
 
+static func _after(icon: Node2D, delay: float, then: Callable) -> void:
+	var tw: Tween = icon.create_tween()
+	tw.tween_interval(maxf(0.01, delay))
+	tw.tween_callback(then)
+
+
 static func rotation_kick(host: Node, icon: Node2D, amount: float, dur: float, decay: bool) -> void:
 	_add_rotation_kick(host, icon, amount, dur, decay)
 
@@ -175,7 +177,7 @@ static func _add_rotation_kick(host: Node, icon: Node2D, amount: float, dur: flo
 			want = amount
 		icon.rotation += want - float(applied[0])
 		applied[0] = want
-	var tw: Tween = host.create_tween()
+	var tw: Tween = host.create_tween().bind_node(icon)
 	if decay:
 		step.call(0.0)
 	tw.tween_method(step, 0.0, 1.0, maxf(0.01, dur))
@@ -189,4 +191,4 @@ static func _add_rotation_wobble(host: Node, icon: Node2D, amount: float, dur: f
 		var want: float = amount * sin(t * TAU * 3.0) * (1.0 - t)
 		icon.rotation += want - float(applied[0])
 		applied[0] = want
-	host.create_tween().tween_method(step, 0.0, 1.0, maxf(0.01, dur))
+	host.create_tween().bind_node(icon).tween_method(step, 0.0, 1.0, maxf(0.01, dur))

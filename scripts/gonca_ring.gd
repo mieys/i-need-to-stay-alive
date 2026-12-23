@@ -1,6 +1,7 @@
 extends Node2D
 
 
+const EnemyTime := preload("res://scripts/enemy_time.gd")
 const AbilitiesScript := preload("res://scripts/enemy_abilities.gd")
 const C_OUT := Color(0.22, 0.09, 0.20)
 const C_DEEP := Color(0.48, 0.20, 0.44)
@@ -32,6 +33,7 @@ static func band(a: float) -> float:
 
 
 func _physics_process(delta: float) -> void:
+	delta = EnemyTime.dt(delta)
 	_t += delta
 	if source != null and is_instance_valid(source):
 		global_position = source.global_position

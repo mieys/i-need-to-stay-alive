@@ -12,6 +12,7 @@ const EventSfx := preload("res://scripts/event_sfx.gd")
 const MobileUIScript := preload("res://scripts/mobile_ui.gd")
 const ReadingUiWatcher := preload("res://scripts/reading_ui_watcher.gd")
 const DarkKit := preload("res://scripts/shop_dark_kit.gd")
+const BgBlur := preload("res://scripts/menu_bg_blur.gd")
 const WeaponScript := preload("res://scripts/weapon.gd")
 const LevelMarket := preload("res://scripts/level_market.gd")
 const DamageStats := preload("res://scripts/damage_stats.gd")
@@ -113,6 +114,7 @@ func _phone_rect() -> Rect2:
 
 
 func _build_ui() -> void:
+	BgBlur.add_to(self, BgBlur.GAME_LOD)
 	var dim := ColorRect.new()
 	dim.color = Color(0.02, 0.02, 0.03, 0.62)
 	dim.set_anchors_preset(Control.PRESET_FULL_RECT)

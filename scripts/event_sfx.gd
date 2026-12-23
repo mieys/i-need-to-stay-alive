@@ -20,7 +20,9 @@ const SOUNDS := {
 	&"revive": [-4.0, 1.0],
 	&"game_over": [-4.0, 3.0],
 	&"crystal_collect": [-8.0, 0.05],
+	&"horn": [-4.0, 4.0],
 }
+const PATHS := {&"horn": "res://assets/audio/boss/minotaur_horn.wav"}
 const MAX_VOICES := 4
 
 static var _instance: Node = null
@@ -56,7 +58,7 @@ static func play(tree: SceneTree, key: StringName) -> void:
 static func _stream_for(key: StringName) -> AudioStream:
 	if _streams.has(key):
 		return _streams[key]
-	var path: String = DIR + String(key) + ".wav"
+	var path: String = str(PATHS.get(key, DIR + String(key) + ".wav"))
 	var s: AudioStream = load(path) as AudioStream if ResourceLoader.exists(path) else null
 	_streams[key] = s
 	return s

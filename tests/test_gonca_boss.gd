@@ -133,7 +133,8 @@ func test_sheets_scenes_tables_and_map_boss_assignment() -> void:
 		assert(not SpawnerScript.TIER_ROSTER[tier].has("filiz1"), "Filiz sıradan doğuşta çıkmaz")
 	assert(BossBarArtScript.display_name("gonca1") == "ZEHİRLİ GONCA" and BossBarArtScript.display_name("filiz1") == "FİLİZ", "boss barı adları")
 	## Harita boss dağıtımı (kullanıcı 2026-11-14)
-	assert(SpawnerScript.boss_tiers_for_map("bataklik_ada") == {5: ["gonca1"], 10: ["banshee1"]}, "Bataklık: K5 Gonca, K10 Banshee")
+	## madde 1333: Gonca bataklıktan kalktı, K5 Uçan Şeytan; Gonca şimdilik boşta (test_map_pools IDLE_BOSSES)
+	assert(SpawnerScript.boss_tiers_for_map("bataklik_ada") == {5: ["ucansetan1"], 10: ["banshee1"]}, "Bataklık: K5 Uçan Şeytan, K10 Banshee")
 	assert(SpawnerScript.boss_tiers_for_map("col_ada") == {5: ["underground1"], 10: ["medusa1"]}, "Çöl: K5 Yeraltı, K10 (son) Medusa")
 	assert(SpawnerScript.boss_tiers_for_map("ana") == SpawnerScript.NEW_BOSS_TIERS and SpawnerScript.boss_tiers_for_map("yok_boyle_harita") == SpawnerScript.boss_tiers_for_map(MapProfilesScript.DEFAULT_ID), "bilinmeyen kimlik = varsayılan ada")
 	for map_id: String in MapProfilesScript.selectable_ids():

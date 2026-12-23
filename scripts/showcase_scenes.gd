@@ -64,10 +64,16 @@ const SLOTS := {
 	"17:skill": {"sahne": "kalabalik", "yakin": 60.0, "sure": 4.5},
 	"17:skill2": {"sahne": "kukla", "sure": 3.5, "ikinci": true},
 	"17:skill3": {"sahne": "kukla", "yara": 0.45, "sure": 4.5},
+	"18:skill": {"sahne": "kalabalik", "yakin": 80.0, "sure": 3.5, "ikinci": true},
+	"18:skill2": {"sahne": "kukla", "sure": 2.5},
+	"18:skill3": {"sahne": "kalabalik", "yakin": 60.0, "sure": 9.5},
+	"19:skill": {"sahne": "muttefik", "sure": 4.5},
+	"19:skill2": {"sahne": "muttefik", "hareket": "dolas", "sure": 4.5},
+	"19:skill3": {"sahne": "muttefik", "m_yara": 0.5, "yara": 0.6, "sure": 5.5},
 }
 
 const DEFAULT_SLOT := {"sahne": "kukla"}
-const WEAPON_SLOTS := ["1:skill", "1:skill2", "1:skill3", "4:skill2", "4:skill3", "5:skill2", "8:skill", "8:skill3"]
+const WEAPON_SLOTS := ["1:skill", "1:skill2", "1:skill3", "4:skill2", "4:skill3", "5:skill2", "8:skill", "8:skill3", "19:skill"]
 const SPIRIT_STAGE := {"can": "saldiri", "tank": "saldiri", "kalkan_bagi": "muttefik"}
 const SPIRIT_ALLY := 7
 

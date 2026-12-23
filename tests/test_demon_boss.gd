@@ -120,7 +120,7 @@ func test_sheets_scene_tables_stats_size_and_glow() -> void:
 	var b: Node = _boss(sp, Vector2(500, 500))
 	assert(b.max_health == 1000000.0 * SpawnerScript.BOSS_DEFENSE_CUT_2026_12_13 and b.item_shield_max == 1200000.0 * SpawnerScript.BOSS_DEFENSE_CUT_2026_12_13, "can/kalkan: %.0f / %.0f" % [b.max_health, b.item_shield_max])
 	assert(is_equal_approx(b.shield_protection, 0.9) and is_equal_approx(b.contact_damage, 150.0 * SpawnerScript.CREATURE_DAMAGE_CUT), "soğurma %90, saldırı 150 x0,8 (2026-10-11)")
-	assert(absf(b.frame_sprite.scale.x - 1.6 * EntityScale.SIZE * EntityScale.BOSS_EXTRA * 2.5) < 0.001, "2,5x boyut (2026-12-08: 4x fazla büyüktü)")
+	assert(absf(b.frame_sprite.scale.x - 1.6 * EntityScale.SIZE * EntityScale.BOSS_EXTRA * 1.9) < 0.001, "1,9x boyut (2026-12-23: 2,5x fazla büyüktü)")
 	assert(b.get_node_or_null("BossGlow") != null and b.no_body_block, "dışa parıltı + içinden geçilebilir")
 	_cleanup()
 
@@ -309,6 +309,20 @@ func test_cosmic_beam_is_cut_by_walls_and_lights_the_night() -> void:
 	_cleanup()
 
 
+func test_cosmic_beam_passes_over_lone_trees() -> void:
+	_spawner()
+	_walls(WallLayerFactory.rect_cells(6, -2, 9, 1) + WallLayerFactory.rect_cells(20, -12, 21, 12))
+	var beam := Node2D.new()
+	beam.set_script(load("res://scripts/cosmic_beam.gd"))
+	beam.set("data", {"angle": 0.0, "length": 820.0})
+	_add(beam)
+	beam.global_position = Vector2.ZERO
+	var reach: float = beam.reach_at(0.0)
+	assert(reach > 300.0 and reach < 360.0, "tek ağacın üstünden geçer, orman duvarında durur: %.0f" % reach)
+	assert(beam.z_index == beam.CreatureDepthScript.ABOVE_CREATURES_Z and not beam.z_as_relative, "yaratık ve kubbelerin üstünde çizilir")
+	_cleanup()
+
+
 func test_boss_does_not_hover_over_unreachable_ground() -> void:
 	var sp: Node = _spawner()
 	_walls(WallLayerFactory.rect_cells(20, -40, 60, 40))
@@ -348,7 +362,7 @@ func test_beam_comes_from_the_forehead_and_the_demon_does_not_turn() -> void:
 	beam._physics_process(0.02)
 	assert(boss._ew_world.get_facing_row(boss._ew_slot) == 2, "ışın başlarken oyuncuya (sola) döndü")
 	var off: Vector2 = beam.global_position - boss.global_position
-	assert(off.y < -60.0 and absf(off.x) < 40.0, "alından çıkar (gövde altından değil): %s" % str(off))
+	assert(off.y < -45.0 and absf(off.x) < 40.0, "alından çıkar (gövde altından değil): %s" % str(off))
 	for i in range(int(6.0 / 0.05)):
 		beam._physics_process(0.05)
 		kit.process(0.05, null, INF)

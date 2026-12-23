@@ -13,8 +13,20 @@ static func save() -> void:
 	c.set_value("last", "char", GameManager.selected_char_id)
 	c.set_value("last", "pet", GameManager.selected_pet)
 	c.set_value("last", "weapon", GameManager.selected_start_weapon)
-	c.set_value("last", "spirit", GameManager.selected_spiritual)
+	var spirit: String = GameManager.selected_spiritual
+	if spirit == SS.DEFAULT_ID and SS.parked_id != "":
+		spirit = SS.parked_id
+	c.set_value("last", "spirit", spirit)
 	c.save(PATH)
+
+
+static func park_saved_spirit() -> void:
+	var c := ConfigFile.new()
+	if c.load(PATH) != OK:
+		return
+	var s: String = str(c.get_value("last", "spirit", ""))
+	if SS.MULTIPLAYER_ONLY.has(s) and MP.is_unlocked(MP.SPIRIT, s):
+		SS.parked_id = s
 
 
 static func load_valid() -> Dictionary:
@@ -44,4 +56,5 @@ static func apply(lo: Dictionary) -> void:
 	GameManager.set_run_character(int(lo["char"]))
 	GameManager.selected_pet = str(lo["pet"])
 	GameManager.selected_start_weapon = str(lo["weapon"])
-	GameManager.selected_spiritual = str(lo["spirit"])
+	SS.parked_id = ""
+	GameManager.selected_spiritual = SS.resolve_for_mode(str(lo["spirit"]), true)

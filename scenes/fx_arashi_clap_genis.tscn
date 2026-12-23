@@ -1,0 +1,19 @@
+[gd_scene load_steps=4 format=3]
+
+[ext_resource type="Script" path="res://scripts/fx_arashi_strike.gd" id="1"]
+[ext_resource type="SpriteFrames" path="res://assets/fx/arashi/alkis_frames.tres" id="2"]
+[ext_resource type="SpriteFrames" path="res://assets/fx/arashi/patlama_175_frames.tres" id="3"]
+
+[node name="FxArashi" type="Node2D"]
+z_index = 3
+script = ExtResource("1")
+burst_delay = 0.17
+
+[node name="Burst" type="AnimatedSprite2D" parent="."]
+z_index = -3
+sprite_frames = ExtResource("3")
+animation = &"play"
+
+[node name="Sprite" type="AnimatedSprite2D" parent="."]
+sprite_frames = ExtResource("2")
+animation = &"play"

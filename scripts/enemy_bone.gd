@@ -1,6 +1,7 @@
 extends Node2D
 
 
+const EnemyTime := preload("res://scripts/enemy_time.gd")
 const TEXEL := 1.212
 const PaladinDome := preload("res://scripts/paladin_dome.gd")
 const PembeWall := preload("res://scripts/pembe_wall.gd")
@@ -91,6 +92,7 @@ func _ready() -> void:
 
 
 func _physics_process(delta: float) -> void:
+	delta = EnemyTime.dt(delta)
 	if _poof >= 0.0:
 		_poof += delta
 		if _poof >= POOF_TIME:

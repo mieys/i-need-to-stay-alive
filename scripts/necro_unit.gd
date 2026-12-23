@@ -10,6 +10,9 @@ const NecroMath := preload("res://scripts/necro_army_math.gd")
 const NecroFx := preload("res://scripts/necro_fx.gd")
 const NecroSfx := preload("res://scripts/necro_sfx.gd")
 const SoulAuraScript := preload("res://scripts/necro_soul_aura.gd")
+const NecroRaise := preload("res://scripts/necro_raise.gd")
+const EmergeFx := preload("res://scripts/fx_necro_emerge.gd")
+const EMERGE_SHADER: Shader = preload("res://shaders/necro_topraktan.gdshader")
 
 signal died
 
@@ -36,6 +39,10 @@ const ARROW_LAUNCH_HEIGHT := 15.5
 const ARROW_AIM_HEIGHT := 11.0
 const NET_BASE_INTERVAL := 0.2
 const ARMY_RISE_SPEED := 1.4
+const EMERGE_SOUL_H := 30.0
+const EMERGE_RX := Vector2(11.0, 17.0)
+const EMERGE_BODY_W := 0.4
+const EMERGE_RY_RATIO := 0.4
 const NET_FOLLOW_RATE := 10.0
 const NET_MAX_SPEED := 400.0
 const NET_SNAP_DISTANCE := 220.0
@@ -111,6 +118,10 @@ var _charge_hits: Dictionary = {}
 var _barrage_shots: int = 0
 var _after_image_t: float = 0.0
 var _aura: Node2D = null
+var _rise_t: float = -1.0
+var _rise_depth: float = 0.0
+var _rise_hole: Vector2 = Vector2.ZERO
+var _rise_fx: Node2D = null
 
 var network_instance_id: String = ""
 var _is_network_visual: bool = false
@@ -179,6 +190,8 @@ func set_unit(key: String) -> void:
 	_apply_depth_and_shadow(key, u)
 	if _dying:
 		_play_base("death", 1.3)
+	elif is_rising():
+		_show_rise_pose()
 	elif not _action.is_empty():
 		_play_base(_action, sprite.speed_scale)
 	else:
@@ -200,7 +213,7 @@ func _ensure_shadow() -> Node2D:
 func _apply_depth_and_shadow(key: String, u: Dictionary) -> void:
 	var sc: float = NecroUnits.WORLD_SCALE
 	var body_w: float = _body_width_px(key, u)
-	set_meta("_foot_visual", sprite)
+	set_meta("_foot_visual", self)
 	set_meta("_foot_local", 0.0)
 	set_meta("_depth_extent", Vector2(body_w * 0.5 * sc, float(u["body_h"]) * sc + 2.0))
 	var sh: Node2D = _ensure_shadow()
@@ -296,17 +309,95 @@ func play_rise() -> void:
 	if sprite == null or sprite.sprite_frames == null:
 		return
 	_sound(&"rise")
-	var n: String = NecroUnits.anim_name(sprite.sprite_frames, "rise", _dir)
-	if n.begins_with("idle"):
-		_play_action("cast")
-		return
+	_begin_rise()
+
+
+func is_rising() -> bool:
+	return _rise_t >= 0.0
+
+
+func _begin_rise() -> void:
 	_action = "rise"
-	_play_base("rise", ARMY_RISE_SPEED if temporary else 1.0)
+	_rise_t = 0.0
+	_show_rise_pose()
+	var m := ShaderMaterial.new()
+	m.shader = EMERGE_SHADER
+	sprite.material = m
+	_ensure_shadow().visible = false
+	soul_aura().ignite()
+	_apply_rise()
+
+
+func _show_rise_pose() -> void:
+	var n: String = NecroUnits.anim_name(sprite.sprite_frames, "rise", _dir)
+	var f: int = NecroUnits.lift_frame(unit_key, n)
+	sprite.flip_h = _flip
+	sprite.speed_scale = 1.0
+	sprite.play(n)
+	sprite.pause()
+	sprite.frame = f
+	var tex: Texture2D = sprite.sprite_frames.get_frame_texture(n, f)
+	var atlas: AtlasTexture = tex as AtlasTexture
+	var top: float = sprite.offset.y - tex.get_size().y * 0.5 + (atlas.margin.position.y if atlas != null else 0.0)
+	_rise_depth = -top + NecroRaise.HOVER
+	var rx: float = clampf(_body_width_px(unit_key, NecroUnits.UNITS[unit_key]) * EMERGE_BODY_W, EMERGE_RX.x, EMERGE_RX.y)
+	_rise_hole = Vector2(roundf(rx), roundf(rx * EMERGE_RY_RATIO))
+
+
+func _apply_rise() -> void:
+	var k: float = NecroRaise.lift(_rise_t)
+	var sink: float = roundf((1.0 - k) * _rise_depth)
+	soul_aura().emerge(sink, _rise_hole)
+	var m: ShaderMaterial = sprite.material as ShaderMaterial
+	if m == null:
+		return
+	m.set_shader_parameter("sink", sink)
+	m.set_shader_parameter("feet", -sprite.position.y)
+	m.set_shader_parameter("hole", _rise_hole)
+	m.set_shader_parameter("soul", roundf((1.0 - k) * EMERGE_SOUL_H))
+
+
+func _tick_rise(delta: float) -> void:
+	if _rise_fx == null and _rise_t <= 0.0:
+		_rise_fx = EmergeFx.open(self, _rise_hole, float(NecroUnits.UNITS[unit_key]["body_h"]))
+	_rise_t += delta
+	if _rise_t < NecroRaise.RELEASE:
+		_apply_rise()
+		return
+	_stop_rise()
+	_aura.let_go()
+	var n: String = String(sprite.animation)
+	if n.begins_with("rise"):
+		sprite.play(n)
+		sprite.frame = NecroUnits.lift_frame(unit_key, n) + 1
+		sprite.speed_scale = ARMY_RISE_SPEED if kind == "soldier" else 1.0
+		return
+	_action = ""
+	_play_loco("idle", true)
+	_play_action("cast")
+	if _is_network_visual and not _action.is_empty():
+		_last_net_anim = _action
+
+
+func _stop_rise() -> void:
+	if not is_rising():
+		return
+	_rise_t = -1.0
+	sprite.material = null
+	_ensure_shadow().visible = true
+	if _aura != null:
+		_aura.surface()
+		_aura.fade()
+	if is_instance_valid(_rise_fx):
+		_rise_fx.close()
+	_rise_fx = null
 
 
 func _physics_process(delta: float) -> void:
 	if is_dead:
 		return
+	if not is_instance_valid(owner_player):
+		owner_player = null
 	if _is_network_visual:
 		_process_network_visual(delta)
 		return
@@ -320,6 +411,8 @@ func _physics_process(delta: float) -> void:
 		_riposte_cd -= delta
 	_poll_rank(delta)
 	if _action == "rise":
+		if is_rising():
+			_tick_rise(delta)
 		_broadcast_network_state(delta)
 		return
 	if not _order.is_empty():
@@ -579,12 +672,13 @@ func soul_aura() -> Node2D:
 
 
 func can_take_order() -> bool:
-	return not is_dead and not _dying and visible and _order.is_empty() and _action != "rise" and not has_meta(&"necro_pending")
+	return not is_dead and not _dying and visible and _order.is_empty() and _action != "rise"
 
 
 func begin_hold(dir: Vector2) -> void:
 	if is_dead or _dying:
 		return
+	_stop_rise()
 	_order = "hold"
 	_order_t = 0.0
 	_order_dir = dir
@@ -914,6 +1008,10 @@ func _melee_kind() -> bool:
 	return not is_ranged()
 
 
+func is_untouchable_now() -> bool:
+	return _dying or _action == "rise" or _is_network_visual
+
+
 func take_damage(amount: float, source: Node2D = null) -> void:
 	if is_dead or amount <= 0.0 or _action == "rise" or _is_network_visual:
 		return
@@ -985,6 +1083,7 @@ func _die() -> void:
 
 
 func _start_death() -> void:
+	_stop_rise()
 	_order = ""
 	if _aura != null:
 		_aura.fade()
@@ -1053,6 +1152,7 @@ func update_network_pet_state(pos: Vector2, is_attacking: bool, sprite_row: int 
 	_network_target_position = pos
 	if not _network_state_received:
 		global_position = pos
+		reset_physics_interpolation()
 		visible = true
 	_network_state_received = true
 	if sprite_row < 0 or _dying:
@@ -1071,8 +1171,12 @@ func update_network_pet_state(pos: Vector2, is_attacking: bool, sprite_row: int 
 		begin_out()
 	elif anim in ["attack", "attack2", "attack3", "block", "cast", "rise"]:
 		if anim != _last_net_anim or (rising and anim in ATTACK_ANIMS):
-			_action = anim
-			_play_base(anim, ARMY_RISE_SPEED if (anim == "rise" and kind == "soldier") else 1.0)
+			if anim == "rise":
+				_begin_rise()
+			else:
+				_stop_rise()
+				_action = anim
+				_play_base(anim)
 			_net_action_sound(anim)
 	elif _action.is_empty():
 		_play_loco(anim)
@@ -1087,6 +1191,8 @@ func _process_network_visual(delta: float) -> void:
 		_net_slam_left -= delta
 		if _net_slam_left < 0.0:
 			_sound(&"slam")
+	if is_rising():
+		_tick_rise(delta)
 	if not _order.is_empty():
 		_process_order(delta)
 		_net_velocity = Vector2.ZERO

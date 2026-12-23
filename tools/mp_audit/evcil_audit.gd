@@ -88,7 +88,108 @@ func _sample_kedi(c: Variant, onek: String) -> void:
 	_prev[onek + ".mi"] = mi
 
 
+func _leave_ward(player: Node2D) -> void:
+	var hs: GDScript = load("res://scripts/house_siege.gd")
+	for r in range(100, 2400, 50):
+		for k in 16:
+			var pos: Vector2 = player.global_position + Vector2.from_angle(TAU * k / 16.0) * r
+			if not hs.call("ward_catches", pos, 80.0) and not _gm.call("is_position_blocked_by_walls", pos):
+				player.global_position = pos
+				_log("kalkandan çıktı: %s (%d birim)" % [str(pos), r])
+				return
+
+
+func _sample_penguen(body: Node, onek: String) -> void:
+	var sp: Node = body.get_node_or_null("BasitEvcil")
+	_edge(onek + ".penguen", sp != null)
+	if sp != null and sp.get("act") != null:
+		_edge(onek + ".kayar", float(sp.get("act").get("state_t")) >= 0.0)
+	var halka: int = 0
+	for fx in get_nodes_in_group("penguen_kayak"):
+		halka = maxi(halka, (fx.get("_rings") as Array).size())
+	_edge(onek + ".duman", not get_nodes_in_group("penguen_kayak").is_empty())
+	_edge(onek + ".halka", halka > 0)
+	var buz: int = 0
+	for e in get_nodes_in_group("enemies"):
+		if e.get("is_dead") != true and e.get("_freeze_status_fx") != null and is_instance_valid(e.get("_freeze_status_fx")):
+			buz += 1
+	_edge(onek + ".yaratik_buzu", buz > 0)
+
+
+func _sample_ari(body: Node, onek: String) -> void:
+	var sp: Node = body.get_node_or_null("BasitEvcil")
+	_edge(onek + ".ari", sp != null)
+	if sp != null and sp.get("act") != null:
+		_edge(onek + ".ari_doner", float(sp.get("act").get("state_t")) >= 0.0)
+	var fx: Node = body.get_node_or_null("AriBalFx")
+	_edge(onek + ".kurdele", fx != null and fx.get("_front").visible)
+	_edge(onek + ".altin_kenar", fx != null and is_instance_valid(fx.get("_rim")) and fx.get("_rim").visible)
+
+
+func _sample_baykus(body: Node, onek: String) -> void:
+	var sp: Node = body.get_node_or_null("BasitEvcil")
+	_edge(onek + ".baykus", sp != null)
+	if sp != null and sp.get("act") != null:
+		_edge(onek + ".baykus_ucar", int(sp.get("act").get("state")) != 0)
+	for e in get_nodes_in_group("enemies"):
+		var m: Variant = e.get("owl_mark")
+		_edge("%s.goz_net%d" % [onek, int(e.get_meta("network_enemy_id", 0))], is_instance_valid(m))
+
+
+func _baykus_step(player: Node2D, spawner: Node, el: float, did: Dictionary) -> void:
+	if _role == "host":
+		if el > 2.0 and not did.has("dogur"):
+			did["dogur"] = true
+			for rp in get_nodes_in_group("remote_players"):
+				spawner.call("debug_spawn_creature", "goblin1", 3, 4, rp.global_position + Vector2(90, 0))
+			var hp: float = 5000.0
+			for e in get_nodes_in_group("enemies"):
+				e.set("max_health", hp)
+				e.set("health", hp)
+				hp += 1000.0
+		for e in get_nodes_in_group("enemies"):
+			var hk: String = "can%d" % int(e.get_meta("network_enemy_id", 0))
+			if did.has(hk) and float(e.get("health")) < float(did[hk]) - 0.5:
+				_log("t=%.1f %s kayip=%.1f" % [el, hk, float(did[hk]) - float(e.get("health"))])
+			did[hk] = float(e.get("health"))
+		return
+	player.set("health", player.get("max_health"))
+	for w: Variant in player.get("owned_weapon_nodes"):
+		(w as Node).process_mode = Node.PROCESS_MODE_DISABLED
+	for sn: float in [3.4, 7.0, 7.6]:
+		if el <= sn or did.has(sn):
+			continue
+		for e in get_nodes_in_group("enemies"):
+			if e.get("is_dead") != true and (is_instance_valid(e.get("owl_mark")) or sn < 4.0):
+				did[sn] = true
+				e.call("take_damage", 100.0, true)
+				_log("t=%.1f kritik net=%d isaret=%s" % [el, int(e.get_meta("network_enemy_id", 0)), str(is_instance_valid(e.get("owl_mark")))])
+				break
+
+
 func _sample(player: Node2D) -> void:
+	if _pet == "baykus":
+		if _role == "client":
+			_sample_baykus(player, "own")
+		else:
+			for rp in get_nodes_in_group("remote_players"):
+				_sample_baykus(rp, "pup")
+		return
+	if _pet == "penguen":
+		if _role == "client":
+			_sample_penguen(player, "own")
+		else:
+			for rp in get_nodes_in_group("remote_players"):
+				_sample_penguen(rp, "pup")
+		return
+	if _pet == "ari":
+		if _role == "client":
+			_sample_ari(player, "own")
+			_edge("own.bal", bool(player.call("honey_active")))
+		else:
+			for rp in get_nodes_in_group("remote_players"):
+				_sample_ari(rp, "pup")
+		return
 	if _pet == "dovuscu":
 		if _role == "client":
 			_sample_kedi(player.get("dovuscu_pet"), "own")
@@ -251,10 +352,31 @@ func _run() -> void:
 			_sample(player)
 			await process_frame
 			continue
-		if _role == "client" and el > 3.0 and not did.has("tetik"):
+		if _pet == "penguen" and _role == "host" and el > 1.8 and not did.has("dogur"):
+			did["dogur"] = true
+			for rp in get_nodes_in_group("remote_players"):
+				_log("doğan: %d" % int(spawner.call("debug_spawn_creature", "goblin1", 6, 10, rp.global_position)))
+			for e in get_nodes_in_group("enemies"):
+				e.set("max_health", 9000.0)
+				e.set("health", 9000.0)
+		if _pet == "penguen" and _role == "host" and el > 14.0 and not did.has("dokum"):
+			did["dokum"] = true
+			for e in get_nodes_in_group("enemies"):
+				_log("yaratik can=%.0f" % float(e.get("health")))
+		if _pet == "penguen" and _role == "client":
+			player.set("health", player.get("max_health"))
+		if _pet == "baykus":
+			_baykus_step(player, spawner, el, did)
+		if _pet in ["ari", "penguen", "baykus"] and _role == "client" and el > 1.0 and not did.has("disari"):
+			did["disari"] = true
+			_leave_ward(player)
+		if _role == "client" and el > (4.0 if _pet == "baykus" else 3.0) and not did.has("tetik"):
 			did["tetik"] = true
 			if _pet == "slime":
 				player.call("_pet_on_ult_used")
+			elif _pet in ["ari", "penguen", "baykus"]:
+				player.get_node("BasitEvcil").get("act").set("timer", 0.0)
+				_log("engel: muted=%s zone=%s limbo=%s ici=%s gizli=%s konum=%s" % [str((load("res://scripts/house_siege.gd") as GDScript).call("muted", player, player.get_node("BasitEvcil"))), str(player.get("is_in_merchant_zone")), str(player.get("in_limbo")), str(player.call("is_indoors_now")), str((load("res://scripts/hide_brush.gd") as GDScript).call("is_hidden", player)), str(player.global_position)])
 			else:
 				player.set("health", float(player.get("max_health")) * 0.2)
 			_events.append([_now(), "TETİK " + _pet])

@@ -11,6 +11,7 @@ const SHIELD_RATIO_OF_ATTACK := 0.15
 const PICKUP_SPEED_BONUS := 0.25
 const PICKUP_SPEED_DURATION := 2.0
 const PICKUP_DELAY := 0.5
+const BIRTH_PICKUP_DELAY := 0.25
 
 var flower_id: String = ""
 var _caster_damage_bonus: float = 0.0
@@ -24,7 +25,7 @@ var _picked: bool = false
 var _sprite: AnimatedSprite2D = null
 
 
-const FlowerStagesFrames := preload("res://assets/generated/fx_oakley_flower_stages_frames.tres")
+const FlowerStagesFrames := preload("res://assets/fx/oakley/yildiz_cicek_frames.tres")
 const FlowerFx := preload("res://scripts/oakley_flower_fx.gd")
 const DepthScript := preload("res://scripts/depth_occluders.gd")
 const EnemyAbilities := preload("res://scripts/enemy_abilities.gd")
@@ -35,17 +36,17 @@ const DEPTH_GROUP := "depth_props"
 const FLOWER_Z := 0
 const FLOWER_FRONT_Z := 2
 const FOOT_Y := 20.0
-const STAGE_HALF_W: Array[float] = [14.0, 18.0, 23.0]
-const STAGE_HEIGHT: Array[float] = [16.0, 21.0, 34.0]
+const SPRITE_OFFSET := Vector2(-15.0, -21.0)
+const STAGE_HALF_W: Array[float] = [9.0, 12.0, 15.0]
+const STAGE_HEIGHT: Array[float] = [18.0, 27.0, 32.0]
 const DEPTH_EVERY := 3
-const FX_VIS_RECT := Rect2(-32.0, -36.0, 64.0, 72.0)
+const FX_VIS_RECT := Rect2(-34.0, -30.0, 68.0, 70.0)
 
 var _ground_fx: Node2D = null
 var _fx_mat: ShaderMaterial = null
 var _fx_age: float = 0.0
-var _orbit_phase: float = 0.0
-var _grow_from: int = 0
-var _grow_age: float = 99.0
+var _grow_from: int = -1
+var _grow_age: float = 0.0
 var _fx_on_screen: bool = true
 
 
@@ -54,12 +55,17 @@ func _ready() -> void:
 	add_to_group(YSORT_GROUP)
 	add_to_group(DEPTH_GROUP)
 	z_index = FLOWER_Z
-	_fx_mat = FlowerFx.make_material()
-	FlowerFx.update_material(_fx_mat, fx_state())
+	_fx_mat = FlowerFx.make_material(randf() * TAU)
+	FlowerFx.set_stage(_fx_mat, _grow_from, _growth_stage)
+	FlowerFx.update_material(_fx_mat, _fx_age, _grow_from, _growth_stage, _grow_age)
 	add_child(FlowerFx.make_quad(_fx_mat, FlowerFx.LAYER_BACK))
 	_sprite = AnimatedSprite2D.new()
 	_sprite.name = "AnimatedSprite2D"
 	_sprite.sprite_frames = FlowerStagesFrames
+	_sprite.centered = false
+	_sprite.offset = SPRITE_OFFSET
+	_sprite.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	_sprite.material = _fx_mat
 	_sprite.play("stage0")
 	add_child(_sprite)
 	add_child(FlowerFx.make_quad(_fx_mat, FlowerFx.LAYER_FRONT))
@@ -90,8 +96,15 @@ func _spawn_ground_fx() -> void:
 	_ground_fx.add_to_group(DEPTH_GROUP)
 
 
-func fx_state() -> Array:
-	return FlowerFx.state(_fx_age, _orbit_phase, _grow_from, _growth_stage, _grow_age)
+func delay_birth(seconds: float = FlowerFx.BIRTH_DELAY) -> void:
+	_fx_age = -seconds
+	_grow_age = -seconds
+	_pickup_delay_remaining = seconds + BIRTH_PICKUP_DELAY
+	FlowerFx.update_material(_fx_mat, _fx_age, _grow_from, _growth_stage, _grow_age)
+
+
+func get_night_glow_energy() -> float:
+	return clampf(_fx_age / FlowerFx.GROW_TIME, 0.0, 1.0)
 
 
 func _exit_tree() -> void:
@@ -144,6 +157,7 @@ func _process(delta: float) -> void:
 		_growth_stage += 1
 		_growth_timer = GROWTH_INTERVAL
 		_update_depth_body()
+		FlowerFx.set_stage(_fx_mat, _grow_from, _growth_stage)
 		if _sprite:
 			_sprite.play("stage%d" % _growth_stage)
 	if (Engine.get_process_frames() + get_instance_id()) % DEPTH_EVERY == 0:
@@ -154,10 +168,8 @@ func _process(delta: float) -> void:
 func _process_fx(delta: float) -> void:
 	_fx_age += delta
 	_grow_age += delta
-	var k: float = clampf(_grow_age / FlowerFx.TRANS, 0.0, 1.0)
-	_orbit_phase = fmod(_orbit_phase + lerpf(FlowerFx.SPEED[_grow_from], FlowerFx.SPEED[_growth_stage], k) * delta, TAU * 64.0)
 	if _fx_on_screen and _fx_mat:
-		FlowerFx.update_material(_fx_mat, fx_state())
+		FlowerFx.update_material(_fx_mat, _fx_age, _grow_from, _growth_stage, _grow_age)
 
 
 func _current_heal_amount() -> float:

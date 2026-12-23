@@ -196,7 +196,7 @@ func test_records_screen_contract_page_shows_progress() -> void:
 	RunRecordsScript.set_path_override(_tmp)
 	contracts.call("note_run", {"map": "dort_kose", "kills": 120, "time": 60.0, "boss_kills": 0}, {})
 	var screen := _screen()
-	assert(_has_text(screen, "KONTRATLAR"), "kategori düğmesi")
+	assert(_has_text(screen, "HARİTA GÖREVLERİ"), "kategori düğmesi")
 	screen.call("_set_category", 2, false)
 	var row: Node = screen.find_child("Row_dk_kills", true, false)
 	assert(row != null, "açık haritanın kontratı listede olmalı")

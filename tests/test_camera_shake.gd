@@ -312,7 +312,7 @@ func test_paladin_shatter_and_matthew_explosion_shake() -> void:
 	_cleanup()
 
 
-func test_only_the_big_korsan_explosion_shakes_not_the_bombardment_shells() -> void:
+func test_only_the_big_korsan_explosion_shakes_not_the_small_one() -> void:
 	_begin()
 	_camera(Vector2.ZERO)
 	await get_tree().process_frame
@@ -328,7 +328,7 @@ func test_only_the_big_korsan_explosion_shakes_not_the_bombardment_shells() -> v
 	_made.append(small)
 	small.call("setup", 68.0)
 	await get_tree().process_frame
-	assert(ShakeScript.trauma == 0.0, "Bombardıman mermisi (saniyede 3 patlama) sarsmamalı")
+	assert(ShakeScript.trauma == 0.0, "küçük patlama sarsmamalı")
 	_cleanup()
 
 

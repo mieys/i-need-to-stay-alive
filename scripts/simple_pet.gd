@@ -5,8 +5,8 @@ const PetCatalog := preload("res://scripts/pet_catalog.gd")
 const PetFollowScript := preload("res://scripts/pet_follow.gd")
 const PetDepthProxyScript := preload("res://scripts/pet_depth_proxy.gd")
 const GroundShadowScript := preload("res://scripts/ground_shadow.gd")
-const SHADOWS := {"araknea": Vector2(11.0, 3.5)}
-const ACT_SCRIPTS := {"araknea": preload("res://scripts/araknea_av.gd"), "cin": preload("res://scripts/cin_sandik.gd"), "paskalya": preload("res://scripts/paskalya_sepet.gd"), "damla": preload("res://scripts/damla_islatma.gd"), "balon": preload("res://scripts/balon_korku.gd")}
+const SHADOWS := {"araknea": Vector2(11.0, 3.5), "ari": Vector2(6.0, 2.2), "baykus": Vector2(7.0, 2.4)}
+const ACT_SCRIPTS := {"araknea": preload("res://scripts/araknea_av.gd"), "cin": preload("res://scripts/cin_sandik.gd"), "paskalya": preload("res://scripts/paskalya_sepet.gd"), "damla": preload("res://scripts/damla_islatma.gd"), "balon": preload("res://scripts/balon_korku.gd"), "fok": preload("res://scripts/fok_dalga.gd"), "kaplumbaga": preload("res://scripts/kaplumbaga_kabuk.gd"), "ari": preload("res://scripts/ari_bal.gd"), "penguen": preload("res://scripts/penguen_kayak.gd"), "baykus": preload("res://scripts/baykus_av.gd")}
 
 const NODE_NAME := "BasitEvcil"
 const NET_HEARTBEAT := 8.0
@@ -50,6 +50,7 @@ var act: RefCounted = null
 var lift: float = 0.0
 var nod: float = 0.0
 var jitter: float = 0.0
+var clip: String = ""
 var shadow: Node2D = null
 
 
@@ -202,7 +203,7 @@ static func _dir_of(v: Vector2) -> String:
 func _apply_clip() -> void:
 	if _sprite.sprite_frames == null:
 		return
-	var prefix: String = "walk_" if _moving else "idle_"
+	var prefix: String = clip if clip != "" else ("walk_" if _moving else "idle_")
 	var want := StringName(prefix + _dir)
 	if _sprite.animation == want or not _sprite.sprite_frames.has_animation(want):
 		return

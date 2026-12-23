@@ -1,6 +1,7 @@
 extends Node2D
 
 
+const EnemyTime := preload("res://scripts/enemy_time.gd")
 const D := preload("res://scripts/creature_fx_draw.gd")
 const AbilitiesScript := preload("res://scripts/enemy_abilities.gd")
 const TEXEL := D.TEXEL
@@ -67,12 +68,13 @@ func _ready() -> void:
 	_air.z_index = 1
 	add_child(_air)
 	_air.draw.connect(_draw_air)
-	get_tree().create_timer(_warn + GROW + HOLD + DISSOLVE + 0.6, false).timeout.connect(func() -> void:
+	EnemyTime.wait(get_tree(), _warn + GROW + HOLD + DISSOLVE + 0.6).timeout.connect(func() -> void:
 		if is_instance_valid(self):
 			queue_free())
 
 
 func _process(delta: float) -> void:
+	delta = EnemyTime.dt(delta)
 	_t += delta
 	if _burst < 0.0:
 		if randf() < delta * 14.0:

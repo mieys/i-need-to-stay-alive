@@ -33,7 +33,7 @@ func _step(_delta: float) -> void:
 		if not is_instance_valid(n):
 			continue
 		var fx: Variant = n.get("_freeze_status_fx")
-		if fx is CanvasItem and is_instance_valid(fx):
+		if is_instance_valid(fx) and fx is CanvasItem:
 			(fx as CanvasItem).visible = not (n.get("is_frozen") == true)
 
 
@@ -42,7 +42,7 @@ func _exit_tree() -> void:
 		var n: Variant = m["n"]
 		if is_instance_valid(n):
 			var fx: Variant = n.get("_freeze_status_fx")
-			if fx is CanvasItem and is_instance_valid(fx):
+			if is_instance_valid(fx) and fx is CanvasItem:
 				(fx as CanvasItem).visible = true
 
 

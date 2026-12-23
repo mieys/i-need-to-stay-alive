@@ -91,7 +91,8 @@ func test_foot_line_shadow_and_army_look() -> void:
 	var sh: Node2D = unit.get_node_or_null("Shadow") as Node2D
 	assert(sh != null and sh.get_index() < unit.get_node("Sprite").get_index(), "gölge Sprite'tan önce")
 	assert(unit.unit_key == "common", "ordu askeri varsayılanı normal iskelet: %s" % unit.unit_key)
-	assert(is_equal_approx(float(unit.get_meta("_foot_local")), 0.0) and unit.get_meta("_foot_visual") == unit.get_node("Sprite"), "ayak meta'sı")
+	assert(is_equal_approx(float(unit.get_meta("_foot_local")), 0.0) and unit.get_meta("_foot_visual") == unit, "ayak meta'sı: ruh alevi resmi havaya kaldırsa da sıra yerdeki noktadan")
+	assert(load("res://scripts/occlusion_silhouette.gd")._creature_visual(unit) == unit.get_node("Sprite"), "silüet yine iskeletin resmine bakar")
 	var ext: Vector2 = unit.get_meta("_depth_extent")
 	assert(ext.y < 42.0 and ext.y > 22.0, "derinlik boyu gövdeden: %s" % ext)
 	assert(Vector2(sh.get("radius")).x >= 8.0, "gölge yarıçapı")

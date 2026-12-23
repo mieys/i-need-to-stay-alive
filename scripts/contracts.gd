@@ -66,6 +66,8 @@ static func load_all() -> Dictionary:
 		if cfg.has_section(sec):
 			for id: String in cfg.get_section_keys(sec):
 				(data[sec] as Dictionary)[id] = int(cfg.get_value(sec, id, 0))
+	if bool(res.get("restored", false)):
+		_save(data)
 	return data
 
 

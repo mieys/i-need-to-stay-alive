@@ -242,10 +242,34 @@ func _on_start_pressed() -> void:
 	var rnd: bool = selected_char == RandomCharacter.ID
 	if selected_char == -1 or (not rnd and not MetaProgressScript.is_unlocked(MetaProgressScript.CHAR, selected_char)):
 		return
-	if not rnd:
-		_commit_character(selected_char)
-	if _world_map != null:
+	if _world_map != null or _soul_path != null:
 		return
+	if not rnd and MapProfilesScript.forced_map() == "" and MetaUpgradesScript.path_check_needed():
+		_open_soul_path()
+		return
+	_begin_world_map()
+
+
+func _open_soul_path() -> void:
+	_soul_path = SoulPathScript.new()
+	_soul_path.set("check", true)
+	_soul_path.set("char_id", selected_char)
+	_soul_path.connect("confirmed", func() -> void:
+		_close_soul_path()
+		_begin_world_map())
+	_soul_path.connect("cancelled", _close_soul_path)
+	add_child(_soul_path)
+
+
+func _close_soul_path() -> void:
+	if _soul_path != null:
+		_soul_path.free()
+	_soul_path = null
+
+
+func _begin_world_map() -> void:
+	if selected_char != RandomCharacter.ID:
+		_commit_character(selected_char)
 	var forced: String = MapProfilesScript.forced_map()
 	if forced != "":
 		_on_world_map_chosen(forced)
@@ -262,7 +286,10 @@ func _on_start_pressed() -> void:
 
 const WorldMapScript: GDScript = preload("res://scripts/world_map_screen.gd")
 const MapProfilesScript: GDScript = preload("res://scripts/map_profiles.gd")
+const SoulPathScript: GDScript = preload("res://scripts/ruh_yolu_screen.gd")
+const MetaUpgradesScript: GDScript = preload("res://scripts/meta_upgrades.gd")
 var _world_map: Control = null
+var _soul_path: CanvasLayer = null
 
 
 func _commit_character(char_id: int) -> void:

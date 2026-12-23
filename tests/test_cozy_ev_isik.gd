@@ -36,9 +36,14 @@ const DAY_TIME := 60.0
 const NIGHT_TIME := 450.0
 
 var _spawned: Array = []
+var _prev_map: String = ""
 
 
 func _make_house() -> Dictionary:
+	## Bu dosya C yerleşimini sınar; varsayılan harita dort_kose D kullanır (madde 971, sınaması test_ev_ici_d). C'li harita: bataklik_ada.
+	if _prev_map == "":
+		_prev_map = GameManager.selected_map
+	GameManager.selected_map = "bataklik_ada"
 	var p := FakePlayer.new()
 	p.add_to_group("player")
 	add_child(p)
@@ -55,6 +60,9 @@ func _cleanup() -> void:
 		if is_instance_valid(n):
 			n.free()
 	_spawned.clear()
+	if _prev_map != "":
+		GameManager.selected_map = _prev_map
+		_prev_map = ""
 
 
 static func _close(a: Color, b: Color) -> bool:

@@ -1,6 +1,7 @@
 extends Node2D
 
 
+const EnemyTime := preload("res://scripts/enemy_time.gd")
 const TEXEL := 1.212
 const PaladinDome := preload("res://scripts/paladin_dome.gd")
 const PembeWall := preload("res://scripts/pembe_wall.gd")
@@ -140,6 +141,7 @@ func _tick_trail(delta: float, emit: bool) -> void:
 
 
 func _physics_process(delta: float) -> void:
+	delta = EnemyTime.dt(delta)
 	if _poof >= 0.0:
 		_poof += delta
 		_tick_trail(delta, false)
@@ -214,7 +216,7 @@ func _land() -> void:
 		if acid_dmg > 0.0 and not GameManager.is_position_blocked_by_forest(global_position):
 			var pos: Vector2 = global_position
 			var adata: Dictionary = {"duration": SPIT_ACID_DURATION}
-			AbilitiesScript.spawn_world_fx(get_tree(), "acid", pos, adata, true, source, acid_dmg)
+			AbilitiesScript.spawn_world_fx(get_tree(), "acid", pos, adata, true, source if is_instance_valid(source) else null, acid_dmg)
 			AbilitiesScript._broadcast_world_fx("acid", pos, adata)
 	_break()
 

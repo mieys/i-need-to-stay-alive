@@ -1,6 +1,7 @@
 extends Node2D
 
 
+const EnemyTime := preload("res://scripts/enemy_time.gd")
 const PaladinDome := preload("res://scripts/paladin_dome.gd")
 const PembeWall := preload("res://scripts/pembe_wall.gd")
 const KalkanGuard := preload("res://scripts/kalkan_guard.gd")
@@ -53,6 +54,7 @@ func _ready() -> void:
 
 
 func _physics_process(delta: float) -> void:
+	delta = EnemyTime.dt(delta)
 	if _done:
 		return
 	_life += delta

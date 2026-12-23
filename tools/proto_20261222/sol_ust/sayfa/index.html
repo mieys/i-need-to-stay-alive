@@ -1,0 +1,67 @@
+<!DOCTYPE html>
+<html lang="tr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Sol üst panel prototipleri</title>
+<meta name="claude:search" content="Bir piksel oyunun sol üst paneli (envanter, dükkan sayacı, altın, silah parçası, sandıklar) için oynanabilir 4 prototip ve ruh kıymığını yalnız kazanılınca gösteren 4 farklı yol. Gerçek oyun karesi üstünde, bugünkü panelle yan yana.">
+<style>
+@font-face{font-family:m5x7;src:url(m5x7.ttf)}
+:root{color-scheme:dark;--bg:#1a110a;--panel:#342316;--line:#6a4a30;--ink:#f3e6cc;--dim:#c4b090;--acc:#f0c070;--ruh:#d9a4ff}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.5 "Segoe UI",system-ui,sans-serif;overflow-x:clip}
+main{max-width:1312px;margin:auto;padding:16px}
+h1,h2,button{font-family:m5x7,monospace;font-weight:400;line-height:1}
+h1{font-size:48px;margin:0 0 12px}h2{font-size:32px;margin:0 0 6px}
+p{margin:0;max-width:68ch}
+.sira{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin:0 0 8px}.sira>span{color:var(--dim);margin-right:4px}
+button{font-size:32px;min-height:46px;padding:4px 14px 8px;color:var(--ink);background:var(--panel);border:3px solid var(--line);cursor:pointer}
+button:hover{background:#3e2b1c}
+button:focus-visible,canvas:focus-visible{outline:3px solid var(--ink);outline-offset:2px}
+#nav button[aria-pressed=true]{background:var(--acc);border-color:#6a4416;color:#24160a}
+#kgs button[aria-pressed=true]{background:#4a2d63;border-color:var(--ruh)}
+.kucuk button{font:16px/1.2 "Segoe UI",system-ui,sans-serif;min-height:44px;padding:4px 12px}
+.kucuk button[aria-pressed=true]{background:#5a3b22;border-color:var(--acc)}
+canvas{display:block;width:100%;height:auto;background:#140e09;border:3px solid var(--line)}
+#sahne{margin:12px 0;cursor:pointer}
+.not{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);gap:16px 32px;margin:18px 0 36px}
+ul{margin:0;padding-left:1.1em}li{margin:2px 0}
+#yan{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:22px;margin-top:12px}#yan canvas{cursor:pointer}
+@media(max-width:760px){.not,#yan{grid-template-columns:minmax(0,1fr)}h1{font-size:32px}.sira button{font-size:16px;padding:4px 10px}}
+</style></head><body><main>
+<h1>Sol üst panel prototipleri</h1>
+<nav class="sira" id="nav" aria-label="Panel seç"></nav>
+<div class="sira kucuk" id="kgs"><span>Ruh kıymığı</span></div>
+<canvas id="sahne" width="1280" height="720" tabindex="0" aria-label="Oyun karesi üstünde sol üst panel"></canvas>
+<div class="sira kucuk" id="tog"></div>
+<p style="color:var(--dim)">Burada zaman hızlı akar. Oyunda ruh kıymığı dakikada bir gelir, dükkan üç dakikada dolar.</p>
+<section class="not"><div><h2 id="ad"></h2><p id="ne"></p><br><h2 id="kad"></h2><p id="kne"></p></div><ul id="mad"></ul></section>
+<h2>Yan yana</h2>
+<section id="yan"></section>
+</main>
+<script src="font.js"></script><script src="sol.js"></script>
+<script>{
+const INFO={
+simdi:['Şu an','Şu an','Oyundan alınmış gerçek kare; bu sekme hareketsizdir.',['Yedi ayrı kutu var ve hepsi aynı boyda','Oyunda harcanmayan ruh kıymığı altınla aynı sırada','Dükkanın dolmasına ne kaldığı yalnız küçük bir yazı']],
+A:['A Kutular','A: Kutular','Envanter ve dükkan, alttaki yeteneklerinle aynı kutulara girdi. Dükkan bir yetenek gibi dolar, hazır olunca parlar.',['Alt panelle aynı dil: kutu, altında tuş plakası','Altın en büyük yazı; silah parçası ve sandıklar altında küçük','Envanter ve Dükkan yazıları kalktı, resim ve tuş anlatıyor','Bugünkü panelle neredeyse aynı yer: 429 x 126']],
+B:['B Çerçevesiz','B: Çerçevesiz','Ahşap kutu yok. Sayılar doğrudan oyunun üstünde, arkalarında hafif bir gölge.',['Ekranı en az kaplayan, en sade olan','Dükkan ince bir çubukla dolar, hazır olunca adı ve tuşu çıkar','Karlı haritada da okunur, aşağıdaki Kar düğmesiyle bak','Bedeli: alttaki ahşap panelle aynı takımdan durmaz']],
+C:['C Raf','C: Raf','Yukarıdan sarkan bir raf. Çantan, dükkanın, altının ve sandıkların rafta duruyor, sayıları altlarındaki etiketlerde.',['Dükkan karanlık başlar, süre doldukça alttan yukarı renklenir','Altın arttıkça rafta daha çok para durur','Boş sandık karanlık durur, kazanınca aydınlanır','Bedeli: dördü içinde en yüksek olan bu']],
+D:['D Madalyon','D: Madalyon','Köşede dükkan madalyonu. Çevresindeki altın halka üç dakikada tamamlanır.',['Dükkanın ne zaman geleceği göz ucuyla okunur','Altın üst kanatta büyük, diğerleri alt kanatta','Envanter sağ uçta küçük bir düğme','Bedeli: yuvarlak şekil, oyundaki diğer köşeli panellerden ayrılır']]};
+const KI={kulak:['Kulak','Panelin altından mor bir kulak iner, kaç kazandığını ve nedenini yazar, üç saniye sonra geri girer.'],suzul:['Süzülen','Kıymıklar karakterinden kalkıp çantana uçar. Çanta mor parlar, sayı kısa süre görünür. Ekranda yer tutmaz.'],konuk:['Konuk','Panelin yanından bir göz açılır, kıymık oraya konar, sonra göz kapanır.'],tas:['Taş','Panelin çerçevesinde sönük bir taş durur. Kazanınca yanar ve yanında sayı açılır.']};
+const $=i=>document.getElementById(i),cv=$('sahne'),cx=cv.getContext('2d');let v='A',kg=null,hits=[];
+$('nav').innerHTML=Object.keys(INFO).map(k=>`<button data-v="${k}">${INFO[k][0]}</button>`).join('');
+$('kgs').insertAdjacentHTML('beforeend',Object.keys(KI).map(k=>`<button data-k="${k}">${KI[k][0]}</button>`).join(''));
+const AK=[['kiymik','Kıymık kazan'],['altin','Altın kazan'],['sandik','Sandık düşür'],['hazir','Dükkanı doldur']],TG=[['kar','Kar üstünde'],['drawer','Level kartları açık'],['tam','Bütün ekran'],['oto','Kendi oynasın']];
+$('tog').innerHTML=AK.map(([k,a])=>`<button data-a="${k}">${a}</button>`).join('')+TG.map(([k,a])=>`<button data-t="${k}">${a}</button>`).join('');
+$('yan').innerHTML=Object.keys(INFO).map(k=>`<div><h2>${INFO[k][0]}</h2><canvas width="630" height="210" data-v="${k}"></canvas></div>`).join('');
+const kk=()=>kg||VK[v]||'kulak';
+const ui=()=>{document.querySelectorAll('#nav button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.v===v));document.querySelectorAll('#kgs button').forEach(b=>b.setAttribute('aria-pressed',v!=='simdi'&&b.dataset.k===kk()));document.querySelectorAll('[data-t]').forEach(b=>b.setAttribute('aria-pressed',!!S[b.dataset.t]));$('ad').textContent=INFO[v][1];$('ne').textContent=INFO[v][2];$('mad').innerHTML=INFO[v][3].map(x=>`<li>${x}</li>`).join('');$('kad').textContent=v==='simdi'?'':'Ruh kıymığı: '+KI[kk()][0];$('kne').textContent=v==='simdi'?'':KI[kk()][1]};
+const sec=k=>{v=k;kg=null;ui();if(k!=='simdi')kiymik();try{history.replaceState(null,'','#'+k)}catch(e){}};
+$('nav').onclick=e=>{const b=e.target.closest('button');if(b)sec(b.dataset.v)};
+$('kgs').onclick=e=>{const b=e.target.closest('button');if(!b)return;if(v==='simdi')v='A';kg=b.dataset.k;ui();kiymik()};
+$('tog').onclick=e=>{const b=e.target.closest('button');if(!b)return;const a=b.dataset.a,t=b.dataset.t;if(a==='kiymik')kiymik();if(a==='altin')altin();if(a==='sandik')sandik();if(a==='hazir')S.shop=0;if(t){S[t]=!S[t];if(t==='kar'&&S.kar)S.drawer=false;if(t==='drawer'&&S.drawer)S.kar=false;if(t==='tam'){cv.width=S.tam?1920:1280;cv.height=S.tam?1080:720}ui()}};
+$('yan').onclick=e=>{if(e.target.dataset.v){sec(e.target.dataset.v);scrollTo({top:0,behavior:'smooth'})}};
+cv.onclick=e=>{const r=cv.getBoundingClientRect(),x=(e.clientX-r.left)*cv.width/r.width,y=(e.clientY-r.top)*cv.height/r.height;for(const[k,a,b,w,h]of hits)if(x>=a&&x<a+w&&y>=b&&y<b+h)bas(k)};
+addEventListener('keydown',e=>{if(e.ctrlKey||e.metaKey||e.altKey)return;const k=e.key.toLowerCase();if(k==='i'||k==='ı')bas('I');if(k==='b')bas('B');if(k==='k')kiymik();const n='12345'.indexOf(e.key);if(n>=0)sec(Object.keys(INFO)[n])});
+const yanCiz=()=>document.querySelectorAll('#yan canvas').forEach(c=>{const r=c.getBoundingClientRect();if(r.bottom<0||r.top>innerHeight)return;frame(c.getContext('2d'),c.dataset.v)});
+let last=0;window.HUD={S,frame,sec,kiymik,tick,yanCiz};
+const loop=t=>{const dt=Math.min(.05,(t-last)/1000||0);last=t;tick(dt);hits=frame(cx,v,kg);yanCiz();requestAnimationFrame(loop)};
+const h=location.hash.slice(1);if(INFO[h])v=h;ui();load().then(()=>{HUD.hazir=1;requestAnimationFrame(loop)});
+}</script></body></html>

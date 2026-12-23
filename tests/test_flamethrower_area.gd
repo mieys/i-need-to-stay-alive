@@ -153,12 +153,13 @@ func test_sheet_has_start_loop_end() -> void:
 
 
 func test_trait_upgrades_replaced() -> void:
-	var WT: GDScript = preload("res://scripts/weapon_traits/weapon_traits.gd")
-	var d: Dictionary = WT.DEFS["ates_nefesi"]
-	var names: Array = WT.stat_pool("ates_nefesi").map(func(s: Dictionary) -> String: return str(s["name"]))
-	assert(not names.has("Genişleyen Boğaz") and names.has("Kor Ateşi"), "kart statları: %s" % str(names))
-	for sd: Dictionary in WT.stat_pool("ates_nefesi"):
-		assert(not (sd["add"] as Dictionary).has("spray_size"), "alev boyu büyümez (piksel sanatı sabit)")
+	var d: Dictionary = preload("res://scripts/weapon_traits/weapon_traits.gd").DEFS["ates_nefesi"] ## ham Türkçe (get_def dile göre çevirir)
+	var names: Array = []
+	for u in d["upgrades"]:
+		names.append(str(u["name"]))
+	assert(not names.has("Genişleyen Boğaz") and names.has("Kavurucu Uç"), "geliştirmeler: %s" % str(names))
+	var fin: Dictionary = d["final"]["set"]
+	assert(not fin.has("spray_size") and bool(fin.get("heat", false)), "final büyümez, ısınır: %s" % str(fin))
 	assert(not (d["base"]["set"] as Dictionary).has("spray_angle"), "taban açı anahtarı kalktı")
 
 

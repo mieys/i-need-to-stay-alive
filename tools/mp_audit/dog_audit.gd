@@ -48,6 +48,7 @@ func _run() -> void:
 	await process_frame
 	_nm = root.get_node("NetworkManager")
 	_gm = root.get_node("GameManager")
+	_gm.set("selected_pet", "kopek")
 	if _role == "host":
 		if not _nm.call("host_lan", _port, "Host", 3):
 			_log("HATA host_lan"); quit(1); return

@@ -1,6 +1,7 @@
 extends Node2D
 
 
+const EnemyTime := preload("res://scripts/enemy_time.gd")
 const TEXEL := 1.212
 const PaladinDome := preload("res://scripts/paladin_dome.gd")
 const PembeWall := preload("res://scripts/pembe_wall.gd")
@@ -41,10 +42,12 @@ func _ready() -> void:
 	anim.sprite_frames = FLY_FRAMES
 	anim.offset = BALL_OFFSET
 	add_child(anim)
+	EnemyTime.slow_anim(anim)
 	anim.play(&"fly")
 
 
 func _physics_process(delta: float) -> void:
+	delta = EnemyTime.dt(delta)
 	_life += delta
 	if _life >= LIFETIME:
 		queue_free()

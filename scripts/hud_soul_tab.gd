@@ -1,20 +1,26 @@
 extends Control
 
-const DK := preload("res://scripts/menu_dark_kit.gd")
 const HT := preload("res://scripts/hud_theme.gd")
+const DK := preload("res://scripts/menu_dark_kit.gd")
 const Loc := preload("res://scripts/localization.gd")
-const HudTrayKit := preload("res://scripts/hud_tray_kit.gd")
-const PixeloidBold: Font = preload("res://assets/fonts/PixeloidSans-Bold.ttf")
+const KeyPlate := preload("res://scripts/hud_key_plate.gd")
+const HudTrayFrame := preload("res://scripts/hud_tray_frame.gd")
 
-const FS := 32
-const NUM_FS := 18
-const LEFT := 20.0
-const WELL_W := 75.0
-const WELL_H := 45.0
-const ICON := 27.0
-const TAB_H := WELL_H
-const TOP_FRAC := 0.40
-const ROLL_SEC := 0.7
+const P := 3.0
+const EAR_X := 24.0
+const EAR_H := 54.0
+const TUCK := 12.0
+const ICON_C := Vector2(27.0, 33.0)
+const ICON_PX := 23.0
+const TEXT_X := 48.0
+const TEXT_GAP := 12.0
+const PAD_R := 21.0
+const GLOW_R := 27.0
+const SLIDE_IN := 0.24
+const HOLD := 3.2
+const SLIDE_OUT := 0.3
+const COUNT_SEC := 0.7
+const GLOW_REST := 0.5
 const TICK_STREAM := preload("res://assets/audio/events/crystal_collect.wav")
 const TICK_SCALE: Array[int] = [0, 2, 4, 5, 7, 9, 11]
 const TICK_MIN := 2
@@ -23,27 +29,23 @@ const TICK_GAP_MIN := 0.075
 const TICK_DB := -11.0
 const TICK_FINAL_DB := -7.0
 const TICK_VOICES := 4
-const POP_SCALE := 2.0
-const POP_IN := 0.14
-const POP_OUT := 0.35
-const GLOW_SIZE := 18
 
-var _tab: PanelContainer
-var _tab_count: Label
-var _glow: Panel
-var _pop_tw: Tween
-
+var _ear: Control
+var _dock: Rect2 = Rect2()
+var _amount: int = 0
 var _shown: int = 0
-var _roll_tw: Tween
-var _flash_tw: Tween
+var _text: String = ""
+var _best: int = 0
+var _reason: String = ""
 var _pending_plus: int = 0
 var _plus_queued: bool = false
+var _glow_a: float = 1.0
+var _glow_tex: GradientTexture2D
+var _move_tw: Tween
+var _tick_tw: Tween
+var _glow_tw: Tween
 var _voices: Array[AudioStreamPlayer] = []
 var _voice_i: int = 0
-var _tick_tw: Tween
-var _dock: Rect2 = Rect2()
-var _docked: bool = false
-var _drawer: Control
 
 
 func _ready() -> void:
@@ -51,103 +53,124 @@ func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	set_anchors_preset(Control.PRESET_FULL_RECT)
-	_build()
-	_shown = GameManager.run_shards_earned
-	_tab_count.text = str(_shown)
+	_ear = Control.new()
+	_ear.name = "Ear"
+	_ear.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_ear.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	_ear.visible = false
+	_ear.draw.connect(_draw_ear)
+	add_child(_ear)
+	var grad := Gradient.new()
+	grad.colors = PackedColorArray([Color(HT.EVO_EDGE.lerp(HT.SOUL, 0.35), 0.75), Color(HT.EVO_EDGE, 0.0)])
+	_glow_tex = GradientTexture2D.new()
+	_glow_tex.gradient = grad
+	_glow_tex.fill = GradientTexture2D.FILL_RADIAL
+	_glow_tex.fill_from = Vector2(0.5, 0.5)
+	_glow_tex.fill_to = Vector2(1.0, 0.5)
 	if not GameManager.run_shards_gained.is_connected(_on_gained):
 		GameManager.run_shards_gained.connect(_on_gained)
-	get_viewport().size_changed.connect(_place)
-	_place.call_deferred()
-	_apply_disabled.call_deferred()
 
 
-func _build() -> void:
-	_drawer = Control.new()
-	_drawer.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	add_child(_drawer)
-	_tab = PanelContainer.new()
-	_tab.add_theme_stylebox_override("panel", HudTrayKit.well(6.0, 0.0))
-	_tab.custom_minimum_size = Vector2(WELL_W, WELL_H)
-	_tab.mouse_filter = Control.MOUSE_FILTER_PASS
-	_tab.tooltip_text = Loc.t("Ruh Kıymığı")
-	_drawer.add_child(_tab)
-	_glow = Panel.new()
-	_glow.show_behind_parent = true
-	_glow.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	var gsb := StyleBoxFlat.new()
-	gsb.bg_color = Color(HT.SOUL, 0.0)
-	gsb.shadow_color = Color(HT.SOUL, 0.9)
-	gsb.shadow_size = GLOW_SIZE
-	gsb.set_expand_margin_all(9.0)
-	_glow.add_theme_stylebox_override("panel", gsb)
-	_glow.modulate.a = 0.0
-	_tab.add_child(_glow)
-	var th := DK.h(6)
-	_tab.add_child(th)
-	var icon: Control = DK.ShardIcon.new(ICON)
-	icon.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	th.add_child(icon)
-	_tab_count = DK.lbl("0", NUM_FS, HT.SOUL)
-	_tab_count.add_theme_font_override("font", PixeloidBold)
-	_tab_count.add_theme_color_override("font_outline_color", HT.OUTLINE)
-	_tab_count.add_theme_constant_override("outline_size", 0)
-	_tab_count.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	_tab_count.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	th.add_child(_tab_count)
+func dock_to(console: Rect2) -> void:
+	_dock = console
+	if _ear.visible:
+		_ear.position = Vector2(_dock.position.x + EAR_X, _open_y())
 
 
-func dock_to(well_rect: Rect2) -> void:
-	_dock = well_rect
-	_docked = true
-	_place()
+func _open_y() -> float:
+	return _dock.end.y - TUCK
 
 
-func _place() -> void:
-	if not is_inside_tree():
-		return
-	if not _docked:
-		_tab.position = Vector2(LEFT, roundf(get_viewport_rect().size.y * TOP_FRAC))
-		return
-	_tab.custom_minimum_size = _dock.size
-	_tab.position = _dock.position
-	_tab.size = _dock.size
+func _hidden_y() -> float:
+	return _dock.end.y - TUCK - EAR_H + P
 
 
-func _apply_disabled() -> void:
-	if not is_instance_valid(_tab_count) or not _shards_disabled():
-		return
-	_tab_count.add_theme_color_override("font_color", HT.DIM)
-	_tab.tooltip_text = Loc.t("Bu modda kıymık yazılmaz")
+static func reason_text(reason: String, minute: int) -> String:
+	var n: int = int(reason.get_slice(":", 1))
+	match reason.get_slice(":", 0):
+		"time":
+			return Loc.t("%d. dakika") % minute
+		"tier":
+			return Loc.t("Kademe %d") % n
+		"layer":
+			return Loc.t("Kat %d") % n
+		"contract", "quest":
+			return Loc.t("Görev")
+		"achievement":
+			return Loc.t("Başarım")
+		"victory":
+			return Loc.t("Zafer")
+	return Loc.t("Ruh Kıymığı")
 
 
-func _on_gained(amount: int, _reason: String) -> void:
-	_roll_to(GameManager.run_shards_earned)
+func _on_gained(amount: int, reason: String) -> void:
 	_pending_plus += amount
+	if amount > _best:
+		_best = amount
+		_reason = reason
 	if not _plus_queued:
 		_plus_queued = true
 		_flush_plus.call_deferred()
 
 
-func _roll_to(target: int) -> void:
-	if _roll_tw and _roll_tw.is_valid():
-		_roll_tw.kill()
-	_roll_tw = create_tween()
-	_roll_tw.tween_method(_set_shown, _shown, target, ROLL_SEC)
+func _flush_plus() -> void:
+	_plus_queued = false
+	var n: int = _pending_plus
+	_pending_plus = 0
+	_best = 0
+	if n <= 0 or not is_inside_tree():
+		return
+	var from: int = _amount if _ear.visible else 0
+	_amount = from + n
+	_text = reason_text(_reason, maxi(1, int(GameManager.run_elapsed() / 60.0)))
+	_ear.size = Vector2(_ear_width(), EAR_H)
+	_slide()
+	_pulse()
+	_count(from, n)
+
+
+func _num_w(n: int) -> float:
+	return KeyPlate.NUM_FONT.get_string_size("+%d" % n, HORIZONTAL_ALIGNMENT_LEFT, -1, KeyPlate.NUM_FS).x
+
+
+func _ear_width() -> float:
+	var tw: float = KeyPlate.FONT.get_string_size(_text, HORIZONTAL_ALIGNMENT_LEFT, -1, KeyPlate.FS).x
+	return ceilf((TEXT_X + _num_w(_amount) + TEXT_GAP + tw + PAD_R) / 6.0) * 6.0
+
+
+func _slide() -> void:
+	if _move_tw and _move_tw.is_valid():
+		_move_tw.kill()
+	if not _ear.visible:
+		_ear.visible = true
+		_ear.position = Vector2(_dock.position.x + EAR_X, _hidden_y())
+	_move_tw = create_tween()
+	_move_tw.tween_method(_set_ear_y, _ear.position.y, _open_y(), SLIDE_IN).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+	_move_tw.tween_interval(HOLD)
+	_move_tw.tween_method(_set_ear_y, _open_y(), _hidden_y(), SLIDE_OUT).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_IN)
+	_move_tw.tween_callback(func() -> void: _ear.visible = false)
+
+
+func _set_ear_y(y: float) -> void:
+	_ear.position.y = roundf(y)
+
+
+func _pulse() -> void:
+	if _glow_tw and _glow_tw.is_valid():
+		_glow_tw.kill()
+	_glow_tw = create_tween()
+	_glow_tw.tween_method(_set_glow, 1.0, GLOW_REST, 1.0).set_delay(SLIDE_IN)
+	_set_glow(1.0)
+
+
+func _set_glow(a: float) -> void:
+	_glow_a = a
+	_ear.queue_redraw()
 
 
 func _set_shown(v: int) -> void:
 	_shown = v
-	_tab_count.text = str(v)
-
-
-func _flush_plus() -> void:
-	_plus_queued = false
-	if _pending_plus > 0 and is_instance_valid(_tab):
-		_pop()
-		_float_plus(_pending_plus)
-		_flash()
-		_play_ticks(_pending_plus)
-	_pending_plus = 0
+	_ear.queue_redraw()
 
 
 static func tick_plan(amount: int) -> Array:
@@ -159,7 +182,7 @@ static func tick_plan(amount: int) -> Array:
 	return out
 
 
-func _play_ticks(amount: int) -> void:
+func _count(from: int, n: int) -> void:
 	if _voices.is_empty():
 		for i in range(TICK_VOICES):
 			var p := AudioStreamPlayer.new()
@@ -169,16 +192,17 @@ func _play_ticks(amount: int) -> void:
 			_voices.append(p)
 	if _tick_tw and _tick_tw.is_valid():
 		_tick_tw.kill()
-	var plan: Array = tick_plan(amount)
-	var gap: float = maxf(TICK_GAP_MIN, ROLL_SEC / float(plan.size()))
+	var plan: Array = tick_plan(n)
+	var gap: float = maxf(TICK_GAP_MIN, COUNT_SEC / float(plan.size()))
 	_tick_tw = create_tween()
 	for i in range(plan.size()):
 		if i > 0:
 			_tick_tw.tween_interval(gap)
-		_tick_tw.tween_callback(_tick.bind(int(plan[i][0]), float(plan[i][1])))
+		_tick_tw.tween_callback(_tick.bind(int(plan[i][0]), float(plan[i][1]), from + ceili(float(n * (i + 1)) / plan.size())))
 
 
-func _tick(semitones: int, db: float) -> void:
+func _tick(semitones: int, db: float, shown: int) -> void:
+	_set_shown(shown)
 	var p: AudioStreamPlayer = _voices[_voice_i % _voices.size()]
 	_voice_i += 1
 	p.pitch_scale = pow(2.0, float(semitones) / 12.0)
@@ -186,49 +210,19 @@ func _tick(semitones: int, db: float) -> void:
 	p.play()
 
 
-func _float_plus(amount: int) -> void:
-	var l := DK.lbl("+%d" % amount, FS, HT.SOUL, HORIZONTAL_ALIGNMENT_CENTER)
-	l.add_theme_color_override("font_outline_color", HT.DEEP)
-	l.add_theme_constant_override("outline_size", 6)
-	add_child(l)
-	l.size = Vector2(WELL_W, 36)
-	l.z_index = 1
-	var start := Vector2(_drawer.position.x + _tab.position.x, _tab.position.y + _tab.size.y * POP_SCALE + 42.0)
-	l.position = start
-	var tw := l.create_tween().set_parallel(true)
-	tw.tween_property(l, "position:y", start.y - 42.0, 1.3).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
-	tw.tween_property(l, "modulate:a", 0.0, 0.5).set_delay(0.8)
-	tw.chain().tween_callback(l.queue_free)
+func _draw_text(font: Font, fs: int, pos: Vector2, t: String, col: Color) -> void:
+	for o: Vector2 in KeyPlate.RING:
+		_ear.draw_string(font, pos + o * KeyPlate.EDGE, t, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, HT.OUTLINE)
+	_ear.draw_string(font, pos, t, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, col)
 
 
-func _pop() -> void:
-	if _pop_tw and _pop_tw.is_valid():
-		_pop_tw.kill()
-	_tab.pivot_offset = Vector2(_tab.size.x * 0.5, 0.0)
-	_tab.z_index = 1
-	_pop_tw = _tab.create_tween()
-	_pop_tw.tween_property(_tab, "scale", Vector2.ONE * POP_SCALE, POP_IN).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
-	_pop_tw.parallel().tween_property(_glow, "modulate:a", 1.0, POP_IN)
-	var beat: float = ROLL_SEC / 4.0
-	for i in range(2):
-		_pop_tw.tween_property(_glow, "modulate:a", 0.45, beat).set_trans(Tween.TRANS_SINE)
-		_pop_tw.tween_property(_glow, "modulate:a", 1.0, beat).set_trans(Tween.TRANS_SINE)
-	_pop_tw.tween_property(_tab, "scale", Vector2.ONE, POP_OUT).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN_OUT)
-	_pop_tw.parallel().tween_property(_glow, "modulate:a", 0.0, POP_OUT + 0.25)
-	_pop_tw.tween_callback(func() -> void: _tab.z_index = 0)
-
-
-func _flash() -> void:
-	if _flash_tw and _flash_tw.is_valid():
-		_flash_tw.kill()
-	_tab.modulate = Color(1.6, 1.35, 1.7)
-	_flash_tw = _tab.create_tween()
-	_flash_tw.tween_property(_tab, "modulate", Color.WHITE, 0.6)
-
-
-func _shards_disabled() -> bool:
-	var main: Node = get_tree().current_scene if is_inside_tree() else null
-	if main and main.has_method("_record_skip_reason"):
-		var why: String = str(main.call("_record_skip_reason"))
-		return why != "" and why != "headless"
-	return false
+func _draw_ear() -> void:
+	var r := Rect2(Vector2.ZERO, _ear.size)
+	HudTrayFrame._cut(_ear, r, HT.OUTLINE)
+	HudTrayFrame._cut(_ear, r.grow(-P), HT.EVO_EDGE)
+	_ear.draw_rect(r.grow(-2.0 * P), HT.EVO_FILL)
+	_ear.draw_texture_rect(_glow_tex, Rect2(ICON_C - Vector2(GLOW_R, GLOW_R), Vector2(GLOW_R, GLOW_R) * 2.0), false, Color(1.0, 1.0, 1.0, _glow_a))
+	DK.ShardIcon.paint(_ear, (ICON_C - Vector2(ICON_PX, ICON_PX) * 0.5).round(), ICON_PX)
+	var base: float = ICON_C.y + KeyPlate.CAP * 0.5
+	_draw_text(KeyPlate.NUM_FONT, KeyPlate.NUM_FS, Vector2(TEXT_X, base), "+%d" % _shown, HT.SOUL)
+	_draw_text(KeyPlate.FONT, KeyPlate.FS, Vector2(TEXT_X + _num_w(_amount) + TEXT_GAP, base - P), _text, HT.DIM)

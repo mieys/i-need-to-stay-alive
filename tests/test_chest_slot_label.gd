@@ -26,7 +26,6 @@ func test_labels_name_the_pool_that_is_full() -> void:
 			break
 	var r_part: String = Items.purchase_block_code(other_part, owned, 3, {"consume": []})
 	assert(m._slot_block_label(r_part) == "PARÇA DOLU", "parça havuzu dolu: %s -> %s" % [r_part, m._slot_block_label(r_part)])
-	assert(m._slot_block_sub(r_part) == "parça slotu dolu", "telefon alt satırı")
 	## 10 epik sahip -> yeni epik "EPİK DOLU"
 	var owned_e: Array = []
 	for i in Items.EPIC_SLOT_LIMIT:
@@ -36,7 +35,6 @@ func test_labels_name_the_pool_that_is_full() -> void:
 	## sahip olunan epik tekrar -> "ZATEN SENDE" (eskiden SLOTLAR DOLU yazıyordu)
 	var r_dup: String = Items.purchase_block_code(epics[0], [{"key": epics[0]}], 3, {"consume": []})
 	assert(m._slot_block_label(r_dup) == "ZATEN SENDE", "tekrar epik: %s" % r_dup)
-	assert(m._slot_block_sub(r_dup) == "zaten sende var")
 	## 6 kopya sınırı -> "KOPYA DOLU"
 	var six: Array = []
 	for i in Items.PART_MAX_COPIES:
@@ -45,5 +43,4 @@ func test_labels_name_the_pool_that_is_full() -> void:
 	assert(m._slot_block_label(r_copy) == "KOPYA DOLU", "kopya sınırı: %s" % r_copy)
 	## bilinmeyen / boş sebep -> eski yazı
 	assert(m._slot_block_label("") == "SLOTLAR DOLU")
-	assert(m._slot_block_sub("") == "yer yok")
 	m.free()

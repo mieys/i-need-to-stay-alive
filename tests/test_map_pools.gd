@@ -83,6 +83,8 @@ func test_no_creature_is_shared_between_islands() -> void:
 
 func test_no_creature_sits_unused() -> void:
 	var used: Dictionary = {}
+	## madde 1415: öfkeli Minotor (minotaur9) adalarda değil Kale Kuşatması finalinde doğar
+	used[preload("res://scripts/castle_waves.gd").FINAL_BOSS_ID] = true
 	for map_id: String in ISLANDS:
 		for id: String in _all_ids(map_id) + SpawnerScript.elites_for_map(map_id).values():
 			used[id] = true

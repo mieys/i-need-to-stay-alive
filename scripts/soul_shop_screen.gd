@@ -22,6 +22,8 @@ const DK := preload("res://scripts/menu_dark_kit.gd")
 const StatIconScript: GDScript = preload("res://scripts/stat_icon.gd")
 const FM := preload("res://scripts/fire_menu_kit.gd")
 const WoodFont := preload("res://scripts/wood_font.gd")
+const ShowcaseScript := preload("res://scripts/character_showcase.gd")
+const LastLoadout := preload("res://scripts/last_loadout.gd")
 const HEARTH_BG := "res://scripts/menu_hearth_bg.gd"
 const BG_TEXTURE := "res://assets/ui/ruh_magaza/bg_ruh_magaza.png"
 
@@ -46,7 +48,7 @@ const C_GOOD := HT.GOOD
 const C_BAD := HT.BAD
 const C_PRICE := HT.PRICE
 const SHADE_COLOR := Color(0.05, 0.035, 0.025, 0.88)
-const SHADE_X0 := 1220.0
+const SHADE_X0 := 1920.0
 
 const G_CHECK := ["......#", ".....##", "#...##.", "##.##..", ".###...", "..#...."]
 const G_HEART := [".##.##.", "#######", "#######", ".#####.", "..###..", "...#..."]
@@ -60,15 +62,22 @@ const KIND_TILE := {"char": "Karakterler", "weapon": "Silahlar", "pet": "Evcil H
 const KIND_ONE := {"char": "KARAKTER", "weapon": "BAŞLANGIÇ SİLAHI", "pet": "EVCİL HAYVAN", "spirit": "RUHANİ YETENEK"}
 const KIND_LOWER := {"char": "Karakter", "weapon": "Başlangıç silahı", "pet": "Evcil hayvan", "spirit": "Ruhani yetenek"}
 const SECTIONS := ["char", "weapon", "pet", "spirit", "keys"]
+const DEMO_KINDS := ["char", "weapon", "pet", "spirit"]
 
 const COL_LIST_W := 600.0
 const SLOT_COLS := 4
 const SLOT_SIZE := Vector2(144, 132)
 const SLOT_GAP := 8
 const SLOT_ICON := 86.0
-const DETAIL_TEXT_W := 470.0
-const STAGE_H := 280.0
-const STAGE_FLOOR := 50.0
+const TAB_H := 72.0
+const STAGE_SIZE := Vector2(700, 430)
+const STAGE_SIZE_TALL := Vector2(700, 580)
+const STAGE_RIM := 3
+const STAGE_FIGURE_H := 250.0
+const KEY_STAGE_SIZE := Vector2(420, 430)
+const INFO_FIGURE_H := 132.0
+const INFO_W := 420.0
+const DEMO_SLOTS := {"Q": "skill", "E": "skill2", "R": "skill3"}
 
 var _close_btn: Button = null
 var _balance_label: Label = null
@@ -85,6 +94,11 @@ var _body_cache: Dictionary = {}
 var _crop_cache: Dictionary = {}
 const EGG_TEX := "res://assets/ui/ruh_magaza/pet_egg.png"
 var _hatched: String = ""
+var _root: Control = null
+var _showcase: Control = null
+var _stage_slot: Control = null
+var _demo_char: int = 1
+var _demo_slot: String = ""
 
 const ANIM_IN_TIME := 0.18
 const ANIM_IN_SPAN := 0.3
@@ -172,6 +186,7 @@ func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	layer = 95
 	MetaUpgradesScript.set_view_char(MetaUpgradesScript.default_view_char())
+	_demo_char = int(LastLoadout.load_valid()["char"])
 	_build_ui()
 	if _close_btn:
 		_close_btn.grab_focus()
@@ -188,6 +203,7 @@ func _build_ui() -> void:
 	root.theme = _theme()
 	root.mouse_filter = Control.MOUSE_FILTER_STOP
 	add_child(root)
+	_root = root
 	(load(HEARTH_BG) as GDScript).call("add_to", root, 0.0)
 	var shade := FM.StepShade.new()
 	shade.col = SHADE_COLOR
@@ -259,6 +275,8 @@ func _unhandled_input(event: InputEvent) -> void:
 
 
 func _on_close_pressed() -> void:
+	if is_instance_valid(_showcase):
+		_showcase.visible = false
 	closed.emit()
 	queue_free()
 
@@ -959,28 +977,71 @@ func _build_page() -> void:
 		return
 	var items: Array = _items()
 	_page_box.add_child(_header())
+	_page_box.add_child(_section_tabs(items))
 	var body := _h(28)
 	body.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	_page_box.add_child(body)
-	body.add_child(_section_column(items))
 	if _page == PAGE_UPGRADES:
 		body.add_child(_tree_column())
 		return
 	body.add_child(_list_column(items))
-	var det := _box(C_PANEL, Color(0, 0, 0, 0), 32, 0, 10)
+	var det := _box(C_PANEL, Color(0, 0, 0, 0), 24, 0, 10)
 	det.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_anim_nodes["info"] = det
+	var sel_it: Dictionary = {} if _page == PAGE_KEYS else _selected(items, _page)
 	if _page == PAGE_KEYS:
 		det.add_child(_key_detail(_key_selected()))
 	else:
-		det.add_child(_detail(_selected(items, _page)))
+		det.add_child(_detail(sel_it))
 	body.add_child(det)
+	_sync_demo(sel_it)
+
+
+static func _has_demo(it: Dictionary) -> bool:
+	return not it.is_empty() and DEMO_KINDS.has(it["kind"]) and not _is_egg(it)
+
+
+func _sync_demo(it: Dictionary) -> void:
+	if not _has_demo(it):
+		if is_instance_valid(_showcase):
+			_showcase.visible = false
+		return
+	if not is_instance_valid(_showcase):
+		_showcase = ShowcaseScript.new()
+		_root.add_child(_showcase)
+	_showcase.visible = true
+	var kind: String = str(it["kind"])
+	if kind != MetaProgressScript.CHAR:
+		_showcase.call("show_demo", _demo_char, kind, str(it["key"]))
+	elif _demo_slot != "":
+		_showcase.call("show_demo", int(it["key"]), "skill", _demo_slot)
+	else:
+		_showcase.call("show_demo", int(it["key"]), "char", "")
+
+
+func _process(_delta: float) -> void:
+	if not is_instance_valid(_showcase) or not _showcase.visible or not is_instance_valid(_stage_slot) or not _stage_slot.is_inside_tree():
+		return
+	var r: Rect2 = _stage_slot.get_global_rect().grow(-float(STAGE_RIM))
+	if r.size.x < 1.0 or r.size.y < 1.0:
+		return
+	if _showcase.position != r.position:
+		_showcase.position = r.position
+	if _showcase.size != r.size:
+		_showcase.size = r.size
 
 
 func _header() -> Control:
 	var hd := _h(16)
-	hd.custom_minimum_size.y = 96
-	hd.add_child(_sp(16))
+	hd.custom_minimum_size.y = 72
+	var back := _btn("Geri", "ghost", 32, 60, 150)
+	back.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	back.tooltip_text = "Ana menüye dön"
+	back.pressed.connect(_on_close_pressed)
+	_tag_sid(back, "back")
+	_close_btn = back
+	hd.add_child(back)
+	hd.add_child(_sp(8))
 	var t := _lbl("RUH MAĞAZASI", 64, C_ACCENT)
 	t.add_theme_color_override("font_outline_color", Color(0.06, 0.04, 0.03, 1))
 	t.add_theme_constant_override("outline_size", 10)
@@ -999,32 +1060,29 @@ func _header() -> Control:
 	return hd
 
 
-func _section_column(items: Array) -> Control:
-	var c := _v(0)
-	c.custom_minimum_size.x = FM.COL_W
+func _section_tabs(items: Array) -> Control:
+	var c := _h(SLOT_GAP)
 	for k: String in SECTIONS:
 		var n: Vector2i = _counts(items, k)
 		var can: int = _can_n(items, k)
-		var sub: String = (Loc.t("%d/%d seviye") if k == PAGE_UPGRADES else Loc.t("%d/%d açık")) % [n.x, n.y]
-		if k == PAGE_KEYS:
-			sub = Loc.t("%d anahtar") % _keys_total()
-		elif k == PAGE_UPGRADES:
-			sub = Loc.t("Ustalık %d, %d puan") % [MetaUpgradesScript.mastery_level(), MetaUpgradesScript.points_free()]
+		var sub: String = Loc.t("%d anahtar") % _keys_total() if k == PAGE_KEYS else Loc.t("%d/%d açık") % [n.x, n.y]
 		if can > 0:
 			sub += ", %d %s" % [can, Loc.t("alınabilir")]
-		var b: Button = FM.item(_sec_name(k), sub, _section_icon(items, k, 48), false, false)
-		_fm_focus_frame(b)
-		FM.set_selected(b, k == _page)
-		b.pressed.connect(_on_tab_pressed.bind(k))
-		_tag_sid(b, "tab:" + k)
-		c.add_child(b)
-	c.add_child(_sp(0, 0, false, true))
-	var back: Button = FM.item("Geri", "Ana menüye dön", Glyph.new(G_LEFT, C_DIM, 5), false, false)
-	_fm_focus_frame(back)
-	back.pressed.connect(_on_close_pressed)
-	_tag_sid(back, "back")
-	_close_btn = back
-	c.add_child(back)
+		var on: bool = k == _page
+		var p := _box(HT.PLATE_ON if on else HT.WIN_INSET, C_ACCENT if on else HT.RIM_LO, 6, 3, 6)
+		p.custom_minimum_size.y = TAB_H
+		p.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		var h := _h(10)
+		h.alignment = BoxContainer.ALIGNMENT_CENTER
+		h.add_child(_section_icon(items, k, 48))
+		var v := _v(-4)
+		v.alignment = BoxContainer.ALIGNMENT_CENTER
+		v.add_child(FM.lbl(_sec_name(k), 32, C_ACCENT if on else C_TEXT))
+		v.add_child(_lbl(sub, 24, C_DIM))
+		h.add_child(v)
+		p.add_child(h)
+		_clickable(p, _on_tab_pressed.bind(k), "tab:" + k)
+		c.add_child(p)
 	return c
 
 
@@ -1036,21 +1094,6 @@ func _list_column(items: Array) -> Control:
 	var c := _v(6)
 	c.custom_minimum_size.x = COL_LIST_W
 	_anim_nodes["center"] = c
-	var th := _h(12)
-	th.add_child(FM.lbl(_sec_title(_page), 40, C_TEXT))
-	th.add_child(_sp(0, 0, true))
-	var n: Vector2i = _counts(items, _page)
-	var count_text: String = (Loc.t("%d / %d seviye") if _page == PAGE_UPGRADES else Loc.t("%d / %d açık")) % [n.x, n.y]
-	if _page == PAGE_KEYS:
-		count_text = Loc.t("%d anahtar") % _keys_total()
-	th.add_child(_lbl(count_text, 24, C_DIM))
-	c.add_child(th)
-	var ln := ColorRect.new()
-	ln.color = C_LINE_HI
-	ln.custom_minimum_size.y = 3
-	ln.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	c.add_child(ln)
-	c.add_child(_sp(0, 4))
 	var rows: Container
 	if _page == PAGE_UPGRADES:
 		rows = _v(6)
@@ -1316,32 +1359,62 @@ class NodeIcon extends Control:
 
 
 func _detail(it: Dictionary) -> Control:
-	if not it.is_empty() and it["kind"] == MetaProgressScript.CHAR:
-		return _char_detail(it)
 	var v := _v(14)
 	if it.is_empty():
 		return v
-	v.add_child(_detail_stage(it))
+	var top := _h(24)
+	top.add_child(_detail_stage(it, STAGE_SIZE if it["kind"] == MetaProgressScript.CHAR else STAGE_SIZE_TALL))
+	top.add_child(_info_column(it))
+	v.add_child(top)
+	if it["kind"] == MetaProgressScript.CHAR:
+		_add_skills(v, it)
+	else:
+		var well := _box(C_INSET, C_LINE, 18, 3, 6)
+		well.size_flags_vertical = Control.SIZE_EXPAND_FILL
+		var d := _lbl(str(it["desc"]), 32, C_TEXT)
+		d.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		d.vertical_alignment = VERTICAL_ALIGNMENT_TOP
+		d.size_flags_vertical = Control.SIZE_FILL
+		well.add_child(d)
+		v.add_child(well)
+	return v
+
+
+func _info_column(it: Dictionary) -> Control:
+	var is_char: bool = it["kind"] == MetaProgressScript.CHAR
+	var col := _v(8)
+	col.custom_minimum_size.x = INFO_W
+	col.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	if _has_demo(it):
+		var hold := Control.new()
+		hold.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		hold.custom_minimum_size.y = INFO_FIGURE_H
+		col.add_child(hold)
+		var spr: TextureRect = _stage_figure(hold, _with_tex(it), INFO_FIGURE_H, 8.0)
+		if spr != null:
+			_anim_nodes["figure"] = spr
 	if _hatched != "" and it["kind"] == MetaProgressScript.PET and str(it["key"]) == _hatched:
-		v.add_child(_lbl("YUMURTADAN ÇIKTI!", 32, C_GOOD, HORIZONTAL_ALIGNMENT_CENTER))
-	v.add_child(_gold_title(str(it["name"])))
-	v.add_child(_lbl(str(KIND_LOWER.get(it["kind"], "")), 24, C_DIM))
-	v.add_child(_wrap(str(it["desc"]), 32, C_DIM, DETAIL_TEXT_W, 5))
-	v.add_child(_sp(0, 0, false, true))
+		col.add_child(_lbl("YUMURTADAN ÇIKTI!", 32, C_GOOD, HORIZONTAL_ALIGNMENT_CENTER))
+	var nm := _gold_title(str(it["name"]))
+	nm.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	nm.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	col.add_child(nm)
+	col.add_child(_lbl(str(KIND_LOWER.get(it["kind"], "")), 24, C_DIM, HORIZONTAL_ALIGNMENT_CENTER))
+	if is_char:
+		col.add_child(_sk_stats(it))
+	col.add_child(_sp(0, 0, false, true))
 	var key_note: Control = _key_note(it)
 	if key_note != null:
-		v.add_child(key_note)
-	v.add_child(_buy_btn(it, 40, 76))
-	return v
+		(key_note as HBoxContainer).alignment = BoxContainer.ALIGNMENT_CENTER
+		col.add_child(key_note)
+	col.add_child(_buy_btn(it, 40, 72))
+	return col
 
 
 const HudTooltip := preload("res://scripts/hud_tooltip.gd")
 const SkillIconScript := preload("res://scripts/skill_icon.gd")
 const SK_CD_ICON := preload("res://assets/ui/stat_icons/cooldown_reduction.png")
 const SK_FS := 32
-const SK_STAGE := Vector2(210.0, 214.0)
-const SK_FIGURE_H := 172.0
-const SK_FLOOR := 24.0
 const SK_ROWS := [["Q", "skill_name", "skill_icon", "skill_desc", "YETENEK"], ["E", "skill2_name", "skill2_icon", "skill2_desc", "TEMEL"],
 		["R", "skill3_name", "skill3_icon", "skill3_desc", "ULTİ"]]
 
@@ -1349,27 +1422,20 @@ var _sk_sel: int = 0
 var _sk_for: String = ""
 
 
-func _char_detail(it: Dictionary) -> Control:
+func _add_skills(v: VBoxContainer, it: Dictionary) -> void:
 	var ents: Array = _sk_entries(it)
 	if _sk_for != _id(it):
 		_sk_for = _id(it)
 		_sk_sel = 0
+		_demo_slot = ""
 	_sk_sel = clampi(_sk_sel, 0, maxi(0, ents.size() - 1))
-	var v := _v(14)
-	v.add_child(_sk_head(it))
+	if ents.is_empty():
+		return
 	var tabs := _h(10)
 	for i in ents.size():
 		tabs.add_child(_sk_tab(ents[i], i))
 	v.add_child(tabs)
-	if ents.is_empty():
-		v.add_child(_sp(0, 0, false, true))
-	else:
-		v.add_child(_sk_well(ents[_sk_sel]))
-	var key_note: Control = _key_note(it)
-	if key_note != null:
-		v.add_child(key_note)
-	v.add_child(_buy_btn(it, 40, 76))
-	return v
+	v.add_child(_sk_well(ents[_sk_sel]))
 
 
 func _sk_entries(it: Dictionary) -> Array:
@@ -1424,37 +1490,10 @@ static func _sk_cap_first(s: String) -> String:
 	return up + s.substr(1)
 
 
-func _sk_head(it: Dictionary) -> HBoxContainer:
-	var h := _h(18)
-	var st := _box(Color(0, 0, 0, 0), Color(0, 0, 0, 0), 0, 0, 8)
-	st.custom_minimum_size = SK_STAGE
-	st.clip_contents = true
-	var hold := Control.new()
-	hold.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	st.add_child(hold)
-	_anim_nodes["stage"] = st
-	var spr: TextureRect = _stage_figure(hold, _with_tex(it), SK_FIGURE_H, SK_FLOOR)
-	if spr != null:
-		_anim_nodes["figure"] = spr
-	h.add_child(st)
-	var col := _v(4)
-	col.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	col.alignment = BoxContainer.ALIGNMENT_CENTER
-	col.add_child(_gold_title(str(it["name"])))
-	col.add_child(_lbl(str(KIND_LOWER.get(it["kind"], "")), 32, C_DIM))
-	col.add_child(_sp(0, 6))
-	col.add_child(_sk_stats(it))
-	h.add_child(col)
-	return h
-
-
-func _sk_stats(it: Dictionary) -> GridContainer:
+func _sk_stats(it: Dictionary) -> HBoxContainer:
 	var bs: Dictionary = Characters.get_base_stats(int(it["key"]))
-	var g := GridContainer.new()
-	g.columns = 2
-	g.add_theme_constant_override("h_separation", 22)
-	g.add_theme_constant_override("v_separation", 6)
-	g.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var g := _h(28)
+	g.alignment = BoxContainer.ALIGNMENT_CENTER
 	var rows: Array = [["max_health", "Can", str(int(bs.get("hp", 100)))], ["speed", "Hız", str(int(bs.get("speed", 252)))],
 			["damage", "Güç", str(int(bs.get("ap", 10)))]]
 	for row: Array in rows:
@@ -1480,11 +1519,17 @@ func _sk_tab(e: Dictionary, i: int) -> PanelContainer:
 	kc.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	ch.add_child(kc)
 	card.add_child(ch)
-	var b: Button = _clickable(card, _on_sk_tab.bind(i), "sk:%d" % i)
+	var b: Button = _clickable(card, _on_sk_pressed.bind(i, str(e["key"])), "sk:%d" % i)
 	b.add_theme_stylebox_override("focus", StyleBoxEmpty.new())
 	b.mouse_entered.connect(_on_sk_tab.bind(i))
 	b.focus_entered.connect(_on_sk_tab.bind(i))
 	return card
+
+
+func _on_sk_pressed(i: int, key: String) -> void:
+	_demo_slot = str(DEMO_SLOTS.get(key, ""))
+	_sk_sel = i
+	_rebuild_list()
 
 
 func _on_sk_tab(i: int) -> void:
@@ -1636,18 +1681,17 @@ func _gold_title(t: String) -> Label:
 	return nl
 
 
-func _detail_stage(it: Dictionary) -> Control:
-	var st := _box(Color(0, 0, 0, 0), Color(0, 0, 0, 0), 0, 0, 8)
-	st.custom_minimum_size.y = STAGE_H
+func _detail_stage(it: Dictionary, sz: Vector2) -> Control:
+	var st := _box(C_INSET, C_LINE, STAGE_RIM, STAGE_RIM, 6)
+	st.custom_minimum_size = sz
 	st.clip_contents = true
 	var hold := Control.new()
 	hold.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	st.add_child(hold)
 	_anim_nodes["stage"] = st
-	if it.has("max"):
-		_stage_upgrade(hold, it, 160.0)
-	else:
-		var spr: TextureRect = _stage_figure(hold, _with_tex(it), 250.0 if it["kind"] == MetaProgressScript.CHAR else 137.0, STAGE_FLOOR)
+	_stage_slot = st
+	if not _has_demo(it):
+		var spr: TextureRect = _stage_figure(hold, _with_tex(it), STAGE_FIGURE_H, 8.0)
 		if spr != null:
 			_anim_nodes["figure"] = spr
 	return st
@@ -1674,12 +1718,6 @@ func _sec_name(kind: String) -> String:
 	if kind == PAGE_KEYS:
 		return "Anahtarlar"
 	return "Geliştirmeler" if kind == PAGE_UPGRADES else str(KIND_TILE.get(kind, kind))
-
-
-func _sec_title(kind: String) -> String:
-	if kind == PAGE_KEYS:
-		return "ANAHTARLAR"
-	return "GELİŞTİRMELER" if kind == PAGE_UPGRADES else str(KIND_NAMES.get(kind, kind))
 
 
 func _by_cost(items: Array, kind: String) -> Array:
@@ -1777,9 +1815,14 @@ func _key_row(id: String, on: bool) -> Control:
 
 
 func _key_detail(id: String) -> Control:
+	var row := _h(32)
+	var stage: Control = _detail_stage({"kind": PAGE_KEYS, "icon": KeyIcon.texture(id), "open": true, "can": true}, KEY_STAGE_SIZE)
+	stage.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
+	row.add_child(stage)
 	var v := _v(14)
+	v.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	row.add_child(v)
 	var have: int = MetaProgressScript.keys(id)
-	v.add_child(_detail_stage({"kind": PAGE_KEYS, "icon": KeyIcon.texture(id), "open": true, "can": true}))
 	v.add_child(_gold_title(KeyIcon.display_name(id)))
 	v.add_child(_lbl(Loc.t("Harita: %s") % KeyIcon.map_name(id), 24, C_DIM))
 	var sh := _h(12)
@@ -1803,7 +1846,7 @@ func _key_detail(id: String) -> Control:
 			r.add_child(_lbl("x%d" % int(e["count"]), 32, C_PRICE))
 		v.add_child(r)
 	v.add_child(_sp(0, 0, false, true))
-	return v
+	return row
 
 
 func _select_upg(id: String) -> void:
@@ -1893,7 +1936,11 @@ func _build_phone() -> void:
 	for i in tabs.size():
 		var pg: String = PH_PAGES[i]
 		(tabs[i] as Button).pressed.connect(func() -> void:
-			if pg != _page:
+			if pg == PAGE_UPGRADES and MetaUpgradesScript.path_mode:
+				UISound.play_click()
+				PK.set_rail(_ph["tabs"], PH_PAGES.find(_page))
+				add_sibling((load("res://scripts/ruh_yolu_screen.gd") as GDScript).new())
+			elif pg != _page:
 				UISound.play_click()
 				_on_tab_pressed(pg))
 	_ph_rebuild()

@@ -69,7 +69,6 @@ const DONE_FILES := ["scripts/main_menu.gd", "scripts/settings_screen.gd", "scri
 	"scripts/tier_display.gd",
 	"scripts/victory_overlay.gd",
 	"scripts/weapon_shop_logic.gd",
-	"scripts/weapon_traits/seri_parmak.gd",
 	"scripts/world_event_banner.gd"]
 
 var _keep: String = "tr"

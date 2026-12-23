@@ -1,7 +1,7 @@
 extends RefCounted
 
 
-const ACTION_PREFIXES: Array[String] = ["attack", "spellcast", "shrug_", "hurt_", "eat_", "ghostrise_", "golem_slam", "golem_jump_", "pickup_", "place_", "throw_", "push_", "leap", "drain_", "ritual_", "bond_", "lanet_", "hortum_", "donnova_", "command_", "roar_", "power_", "slam_"]
+const ACTION_PREFIXES: Array[String] = ["attack", "spellcast", "shrug_", "hurt_", "eat_", "ghostrise_", "golem_slam", "golem_jump_", "pickup_", "place_", "throw_", "push_", "leap", "drain_", "ritual_", "bond_", "lanet_", "hortum_", "donnova_", "command_", "raise_", "roar_", "power_", "slam_", "punchr_", "punchl_", "clap_", "flip_", "kick_", "spink_"]
 
 const CAST_PREFIXES: Array[String] = ["shrug_", "spellcast_"]
 

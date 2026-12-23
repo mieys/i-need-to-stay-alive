@@ -6,7 +6,7 @@ const LevelSpecialCardsScript := preload("res://scripts/level_special_cards.gd")
 
 const BASE_VALUE := {
 	"damage": 1.0, "fire_rate": 0.95, "max_health": 0.9, "shield_amount": 0.8, "cooldown_reduction": 0.8,
-	"crit_chance": 0.75, "lifesteal": 0.7, "crit_damage": 0.6, "health_regen": 0.6, "dodge": 0.6,
+	"crit_chance": 0.75, "lifesteal": 0.7, "health_regen": 0.6, "dodge": 0.6,
 	"speed": 0.5, "luck": 0.45, "exp_gain": 0.45, "shield_regen": 0.6, "heal_power": 0.5,
 }
 const PLAIN_COST_DISCOUNT := 0.85

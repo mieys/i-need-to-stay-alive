@@ -126,6 +126,24 @@ func test_tagged_scripts_compile_and_tag_every_enemy_hit() -> void:
 			assert(prev.contains("BalanceLogScript.tag") or prev.contains("tag_weapon"), "%s:%d etiketsiz take_damage çağrısı" % [path, i + 1])
 
 
+func test_support_gain_and_prevented_are_recorded() -> void:
+	_begin()
+	BalanceLogScript.on_gain("s:melek_can", 10.0, 0.0)
+	BalanceLogScript.on_gain("s:melek_can", 2.5, 0.0)
+	BalanceLogScript.on_gain("s:melek_kalkan", 0.0, 5.0)
+	BalanceLogScript.on_gain("", 99.0, 99.0)
+	BalanceLogScript.on_prevented("s:pembe_zirh", 7.0)
+	var rec: Dictionary = BalanceLogScript.build_record(null, _summary(), "end")
+	var gain: Dictionary = rec["gain"]
+	assert(gain.size() == 2, "kaynaksız iyileştirme yazılmaz: %s" % str(gain))
+	assert(gain["s:melek_can"] == [12.5, 0.0] and gain["s:melek_kalkan"] == [0.0, 5.0], "can/kalkan: %s" % str(gain))
+	assert(is_equal_approx(float(rec["prevented"]["s:pembe_zirh"]), 7.0), "engellenen: %s" % str(rec["prevented"]))
+	BalanceLogScript.reset()
+	var rec2: Dictionary = BalanceLogScript.build_record(null, _summary(), "end")
+	assert((rec2["gain"] as Dictionary).is_empty() and (rec2["prevented"] as Dictionary).is_empty(), "reset sıfırlar")
+	_end()
+
+
 func test_dot_kinds_are_labelled() -> void:
 	_begin()
 	BalanceLogScript.on_hit("dot:yanma", 12.0, false)

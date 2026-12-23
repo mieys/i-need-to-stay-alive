@@ -1,0 +1,359 @@
+{
+ "zaman": 1798039686878,
+ "evciller": {
+  "penguen_yavrusu": {
+   "ad": "Penguen yavrusu",
+   "boy": 1,
+   "pasif": "kalkan_yenilenme",
+   "miktar": 15,
+   "secim": 0,
+   "yetenek": [
+    {
+     "ad": "Buz kayağı",
+     "bekleme": 10,
+     "sayi": [
+      40,
+      1
+     ]
+    },
+    {
+     "ad": "Kartopu",
+     "bekleme": 0,
+     "sayi": [
+      2,
+      30,
+      2,
+      25
+     ]
+    },
+    {
+     "ad": "Buz izi",
+     "bekleme": 0,
+     "sayi": [
+      4,
+      30,
+      10
+     ]
+    }
+   ],
+   "kendi": "",
+   "kendi_bekleme": 0,
+   "not": "",
+   "tamam": false
+  },
+  "fok": {
+   "ad": "Fok",
+   "boy": 1,
+   "pasif": "hasar",
+   "miktar": 5,
+   "secim": 2,
+   "yetenek": [
+    {
+     "ad": "Top",
+     "bekleme": 0,
+     "sayi": [
+      4,
+      8,
+      25
+     ]
+    },
+    {
+     "ad": "Alkış",
+     "bekleme": 20,
+     "sayi": [
+      6,
+      20
+     ]
+    },
+    {
+     "ad": "Dalga",
+     "bekleme": 15,
+     "sayi": [
+      60
+     ]
+    }
+   ],
+   "kendi": "",
+   "kendi_bekleme": 0,
+   "not": "",
+   "tamam": false
+  },
+  "kaplumbaga": {
+   "ad": "Kaplumbağa",
+   "boy": 1,
+   "pasif": "yok",
+   "miktar": 15,
+   "secim": 3,
+   "yetenek": [
+    {
+     "ad": "Kabuk",
+     "bekleme": 60,
+     "sayi": [
+      5,
+      50,
+      50
+     ]
+    },
+    {
+     "ad": "Dönen kabuk",
+     "bekleme": 12,
+     "sayi": [
+      3,
+      50
+     ]
+    },
+    {
+     "ad": "Siper",
+     "bekleme": 0,
+     "sayi": [
+      8,
+      1
+     ]
+    }
+   ],
+   "kendi": "Pasif: Kalkanın varken aldığın hasar %8 azalır. aktif: kalkanın kırıldığında anında %10 kalkan yeniler",
+   "kendi_bekleme": 30,
+   "not": "pasif olmasını seçtim çünkü istediğim özellik ekli değildi ben de aktife yazdım pasifi ordan alırsın haberin olsun. ",
+   "tamam": false
+  },
+  "yengec": {
+   "ad": "Yengeç",
+   "boy": 1,
+   "pasif": "kalkan_delme",
+   "miktar": 8,
+   "secim": 3,
+   "yetenek": [
+    {
+     "ad": "Kıskaç",
+     "bekleme": 0,
+     "sayi": [
+      3,
+      5,
+      5,
+      15,
+      5
+     ]
+    },
+    {
+     "ad": "Yan koşu",
+     "bekleme": 12,
+     "sayi": [
+      30,
+      4
+     ]
+    },
+    {
+     "ad": "Kum tuzağı",
+     "bekleme": 14,
+     "sayi": [
+      1.5,
+      70
+     ]
+    }
+   ],
+   "kendi": "daha fazla öneri",
+   "kendi_bekleme": 0,
+   "not": "",
+   "tamam": false
+  },
+  "ari": {
+   "ad": "Arı",
+   "boy": 1,
+   "pasif": "hasar",
+   "miktar": 5,
+   "secim": 3,
+   "yetenek": [
+    {
+     "ad": "Zehirli iğne",
+     "bekleme": 0,
+     "sayi": [
+      1,
+      4,
+      15,
+      3
+     ]
+    },
+    {
+     "ad": "Bal",
+     "bekleme": 30,
+     "sayi": [
+      5,
+      1,
+      10
+     ]
+    },
+    {
+     "ad": "Kovan",
+     "bekleme": 25,
+     "sayi": [
+      6,
+      12,
+      20
+     ]
+    }
+   ],
+   "kendi": "Bana 30 saniyede bir bal versin, bal 8 saniye boyunca tüm statlarını %8 arttırır. (kalkan can sıvışma güç silah hızı kalkan delme v.s v.s herşey!)",
+   "kendi_bekleme": 0,
+   "not": "",
+   "tamam": false
+  },
+  "baykus": {
+   "ad": "Baykuş",
+   "boy": 1,
+   "pasif": "kritik",
+   "miktar": 10,
+   "secim": 0,
+   "yetenek": [
+    {
+     "ad": "Av işareti",
+     "bekleme": 12,
+     "sayi": [
+      10,
+      30
+     ]
+    },
+    {
+     "ad": "Pike",
+     "bekleme": 8,
+     "sayi": [
+      70
+     ]
+    },
+    {
+     "ad": "Keskin göz",
+     "bekleme": 20,
+     "sayi": [
+      6,
+      15
+     ]
+    }
+   ],
+   "kendi": "",
+   "kendi_bekleme": 0,
+   "not": "",
+   "tamam": false
+  },
+  "papagan": {
+   "ad": "Papağan",
+   "boy": 1,
+   "pasif": "altin",
+   "miktar": 10,
+   "secim": 3,
+   "yetenek": [
+    {
+     "ad": "Taklit",
+     "bekleme": 0,
+     "sayi": [
+      4,
+      50
+     ]
+    },
+    {
+     "ad": "Çığlık",
+     "bekleme": 16,
+     "sayi": [
+      10,
+      2
+     ]
+    },
+    {
+     "ad": "Hazine",
+     "bekleme": 0,
+     "sayi": [
+      60,
+      10
+     ]
+    }
+   ],
+   "kendi": "daha falza öneri",
+   "kendi_bekleme": 0,
+   "not": "",
+   "tamam": false
+  },
+  "goril": {
+   "ad": "Goril",
+   "boy": 1,
+   "pasif": "azami_can",
+   "miktar": 8,
+   "secim": 3,
+   "yetenek": [
+    {
+     "ad": "Yere çakma",
+     "bekleme": 8,
+     "sayi": [
+      120,
+      1
+     ]
+    },
+    {
+     "ad": "Göğüs yumruğu",
+     "bekleme": 20,
+     "sayi": [
+      6,
+      12
+     ]
+    },
+    {
+     "ad": "Kaya",
+     "bekleme": 6,
+     "sayi": [
+      90,
+      1
+     ]
+    }
+   ],
+   "kendi": "bunu erteleyelim",
+   "kendi_bekleme": 0,
+   "not": "",
+   "tamam": false
+  },
+  "kanguru": {
+   "ad": "Kanguru",
+   "boy": 1,
+   "pasif": "hiz",
+   "miktar": 8,
+   "secim": 3,
+   "yetenek": [
+    {
+     "ad": "Çifte tekme",
+     "bekleme": 12,
+     "sayi": [
+      80
+     ]
+    },
+    {
+     "ad": "Kese",
+     "bekleme": 25,
+     "sayi": [
+      40,
+      3,
+      40
+     ]
+    },
+    {
+     "ad": "Hoplama",
+     "bekleme": 0,
+     "sayi": [
+      1.5,
+      25
+     ]
+    }
+   ],
+   "kendi": "bunu erteleyelim",
+   "kendi_bekleme": 0,
+   "not": "",
+   "tamam": false
+  }
+ },
+ "ozet": [
+  "[bekliyor] Penguen yavrusu | boy %100 | pasif: %15 mana kalkanı yenilenmesi | Buz kayağı (10 sn bekleme): Kalabalığın içinden karnının üstünde kayar. Çarptıklarına gücünün %40 kadarı vurur ve 1 sn dondurur.",
+  "[bekliyor] Fok | boy %100 | pasif: %5 hasar | Dalga (15 sn bekleme): Kalabalığa doğru dalga gönderir. Yaratıkları geri iter, gücünün %60 kadarı vurur.",
+  "[bekliyor] Kaplumbağa | boy %100 | pasif: yok | Kendi fikrim (30 sn bekleme): Pasif: Kalkanın varken aldığın hasar %8 azalır. aktif: kalkanın kırıldığında anında %10 kalkan yeniler | not: pasif olmasını seçtim çünkü istediğim özellik ekli değildi ben de aktife yazdım pasifi ordan alırsın haberin olsun. ",
+  "[bekliyor] Yengeç | boy %100 | pasif: %8 kalkan delme | Kendi fikrim (sürekli): daha fazla öneri",
+  "[bekliyor] Arı | boy %100 | pasif: %5 hasar | Kendi fikrim (sürekli): Bana 30 saniyede bir bal versin, bal 8 saniye boyunca tüm statlarını %8 arttırır. (kalkan can sıvışma güç silah hızı kalkan delme v.s v.s herşey!)",
+  "[bekliyor] Baykuş | boy %100 | pasif: %10 kritik şansı | Av işareti (12 sn bekleme): Çevredeki en güçlü yaratığı işaretler. 10 sn boyunca ona kritik hasarın %30 artar.",
+  "[bekliyor] Papağan | boy %100 | pasif: %10 fazladan altın ihtimali | Kendi fikrim (sürekli): daha falza öneri",
+  "[bekliyor] Goril | boy %100 | pasif: %8 azami can | Kendi fikrim (sürekli): bunu erteleyelim",
+  "[bekliyor] Kanguru | boy %100 | pasif: %8 hareket hızı | Kendi fikrim (sürekli): bunu erteleyelim"
+ ]
+}

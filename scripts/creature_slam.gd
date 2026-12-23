@@ -1,6 +1,7 @@
 extends Node2D
 
 
+const EnemyTime := preload("res://scripts/enemy_time.gd")
 const D := preload("res://scripts/creature_fx_draw.gd")
 const AbilitiesScript := preload("res://scripts/enemy_abilities.gd")
 const CameraShakeScript := preload("res://scripts/camera_shake.gd")
@@ -81,7 +82,7 @@ func _ready() -> void:
 	_air.z_index = 3
 	add_child(_air)
 	_air.draw.connect(_draw_air)
-	get_tree().create_timer(_warn + maxf(BURST_LIFE, DUST_LIFE + 0.1) + 0.3, false).timeout.connect(func() -> void:
+	EnemyTime.wait(get_tree(), _warn + maxf(BURST_LIFE, DUST_LIFE + 0.1) + 0.3).timeout.connect(func() -> void:
 		if is_instance_valid(self):
 			queue_free())
 	if _warn <= 0.0:
@@ -113,6 +114,7 @@ func _build_cracks() -> void:
 
 
 func _process(delta: float) -> void:
+	delta = EnemyTime.dt(delta)
 	_t += delta
 	if _burst < 0.0:
 		if AbilitiesScript.caster_disabled(source, data) or (is_instance_valid(source) and source.get("is_dead") == true):

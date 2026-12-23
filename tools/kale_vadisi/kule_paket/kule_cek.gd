@@ -64,29 +64,18 @@ func _run() -> void:
 	var k: Node2D = _yakin(get_nodes_in_group("base_towers"), Vector2(3296, 768))
 	for t: Node in get_nodes_in_group("base_towers"):
 		t.set("_cd", 9999.0)
-	var m: Node = get_first_node_in_group("weapon_stands_mgr")
-	var id: int = 101 + int(b.get("index"))
 	p.global_position = b.global_position + Vector2(-62, 4)
 	await _wait(1.5)
 	await _shot("bos")
-	for key: String in ["yay", "crossbow", "makineli"]:
-		print("CAP al ", key, " ", p.call("buy_weapon_copy", key, 1, true))
-		gm.get("owned_weapons").append({"key": key, "level": 1})
-		print("CAP koy '", m.call("request_weapon", id, p, gm.get("owned_weapons").size() - 1), "'")
+	for lv in [2, 3]:
+		b.call("set_level", lv)
 		await _wait(0.6)
-		await _shot("sv%d" % int(b.get("level")))
-		if key == "makineli":
-			break
-		m.call("request_clear", id, p)
-		await _wait(0.2)
-		p.call("take_weapon_for_stand", gm.get("owned_weapons").size() - 1)
-		b.call("upgrade")
+		await _shot("sv%d" % lv)
 	p.global_position = b.global_position + Vector2(0, -40)
 	await _wait(0.6)
 	await _shot("arka")
 	b.call("take_siege_damage", 1.0e6)
 	await _wait(1.2)
-	print("CAP yikildi, silah=", gm.get("owned_weapons").size(), " bekleyen=", m._waiting.size())
 	p.global_position = b.global_position + Vector2(-62, 4)
 	await _wait(0.8)
 	await _shot("yikik")

@@ -109,3 +109,23 @@ func test_visibility_follows_open_maps() -> void:
 			shown.append(str(d["id"]))
 	assert(shown.has("dk_kills") and shown.has("any_kills"), "açık harita + genel kontratlar görünür")
 	assert(not shown.has("col_kills") and not shown.has("kis_win"), "kilitli haritanın kontratı gizli")
+
+
+func test_progress_restored_from_backup_is_written_back() -> void:
+	if not OS.get_user_data_dir().replace("\\", "/").contains("/paralel_test_"):
+		print("atlandı: yalıtılmış kullanıcı klasörü yok")
+		return
+	ContractsScript.set_path_override("")
+	var path: String = ContractsScript.DEFAULT_PATH
+	for kills: int in [100, 150]:
+		ContractsScript._save({"progress": {"dk_kills": kills}, "done": {}})
+	var f := FileAccess.open(path, FileAccess.WRITE)
+	f.store_string("bozuk")
+	f.close()
+	var first: int = ContractsScript.progress_of(ContractsScript.load_all(), "dk_kills")
+	assert(first == 100, "yedekten okunur: %d" % first)
+	var second: int = ContractsScript.progress_of(ContractsScript.load_all(), "dk_kills")
+	assert(second == 100, "sonraki açılışta da durur: %d" % second)
+	for suffix: String in ["", ".bak", ".bozuk", ".tmp"]:
+		if FileAccess.file_exists(path + suffix):
+			DirAccess.remove_absolute(ProjectSettings.globalize_path(path + suffix))

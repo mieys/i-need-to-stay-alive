@@ -124,13 +124,9 @@ func test_poison_stacks_are_bounded() -> void:
 	for i in range(150):
 		e.apply_poison(1.0, 200.0, 10.0)
 	assert(e.get_poison_stack_count() == Enemy.POISON_HARD_CAP, "%d" % e.get_poison_stack_count())
-	e._combo_amp({"what": "poison", "pct": 0.5})
-	assert(e.get_poison_stack_count() == Enemy.POISON_HARD_CAP)
 	var small: Node2D = _make_enemy()
-	for i in range(Enemy.POISON_CHAIN_CAP - 1):
-		small.apply_poison(1.0, 200.0, 10.0)
-	for i in range(10):
-		small._combo_amp({"what": "poison", "pct": 0.1})
+	for i in range(Enemy.POISON_CHAIN_CAP + 10):
+		small.apply_poison(1.0, Enemy.POISON_CHAIN_CAP, 10.0)
 	assert(small.get_poison_stack_count() == Enemy.POISON_CHAIN_CAP, "%d" % small.get_poison_stack_count())
 	assert(small._poison_stack_owner.size() == small.get_poison_stack_count())
 	_cleanup()

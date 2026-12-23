@@ -31,10 +31,8 @@ const LAYOUT_G := {
 	"spawn": Vector2(392.0, 244.0),
 	"exit": Vector2(392.0, 280.0),
 	"blocks": [Rect2(436.0, 110.0, 14.0, 17.0), Rect2(512.0, 98.0, 14.0, 29.0)],
-	"desk": Rect2(424.0, 96.0, 104.0, 90.0),
 }
 const LAYOUTS := {"d": LAYOUT_D, "e": LAYOUT_E, "f": LAYOUT_F, "g": LAYOUT_G}
-const KomutaPaneliScript := preload("res://scripts/komuta_paneli.gd")
 const INTRO_SPOTS_G: Array = [
 	["seat", 0], [Vector2(392.0, 216.0), "up"], ["seat", 1], [Vector2(360.0, 248.0), "left"],
 	[Vector2(481.0, 180.0), "up"], [Vector2(140.0, 150.0), "left"], [Vector2(200.0, 150.0), "left"], [Vector2(232.0, 250.0), "left"],
@@ -881,38 +879,11 @@ func _process(_delta: float) -> void:
 		_prompt_label.visible = true
 		if f_just_pressed:
 			_babaanne.talk(_player)
-	elif indoors and near_command_desk():
-		_prompt_label.text = Loc.t("Komuta tezgâhı için %s") % GameManager.get_action_hint_label("interact")
-		_prompt_label.add_to_group(&"interact_prompt")
-		_prompt_label.visible = true
-		if f_just_pressed:
-			open_command_panel()
 	elif _can_give_shield() and (indoors or (_in_ward(_player.global_position) and not _other_interact_prompt())):
 		focus = _shield_prompt_and_give(_delta)
 	else:
 		_prompt_label.visible = false
 	_set_focus(focus)
-
-
-func near_command_desk() -> bool:
-	if not LAYOUTS.has(layout_id) or not LAYOUTS[layout_id].has("desk") or not is_instance_valid(_player):
-		return false
-	if _player.get("is_dead") == true or _player.get("is_downed") == true or GameManager.is_game_over \
-			or GameManager.is_any_blocking_panel_open():
-		return false
-	var feet: Vector2 = _player.global_position + Vector2(0.0, PLAYER_FEET_OFFSET) - INTERIOR_OFFSET
-	return (LAYOUTS[layout_id]["desk"] as Rect2).has_point(feet)
-
-
-func open_command_panel() -> Node:
-	var open: Node = get_tree().get_first_node_in_group(KomutaPaneliScript.GROUP)
-	if open != null:
-		return open
-	var panel: CanvasLayer = KomutaPaneliScript.new()
-	panel.name = "KomutaPaneli"
-	add_child(panel)
-	panel.call("setup", _player)
-	return panel
 
 
 const VIEW_RADIUS := 3000.0
@@ -1124,6 +1095,8 @@ func _do_exit_house() -> void:
 	_interior_instance.visible = false
 	_set_combat_visuals_hidden(false)
 	_set_outdoor_atmosphere_enabled(true)
+	if _intro != null:
+		_intro.note_player_left()
 
 
 func _ensure_fade_overlay() -> void:
@@ -1568,6 +1541,7 @@ func _shield_prompt_and_give(delta: float) -> bool:
 	_prompt_label.text = Loc.t("Kalkanını eve aktarmak için %s basılı tut") % GameManager.get_action_hint_label("interact")
 	_prompt_label.add_to_group(&"interact_prompt")
 	_prompt_label.visible = true
+	GameManager.hold_interact()
 	if not _focus_held():
 		return false
 	give_player_shield(delta)

@@ -44,6 +44,15 @@ func _sample() -> void:
 	var clip: String = str((who.get("anim") as AnimatedSprite2D).animation)
 	if clip.begins_with("dash_"):
 		_count[tag + ".durus"] = clip
+	for ch in who.get_children():
+		if ch.scene_file_path.ends_with("fx_assasin_dash.tscn") and ch.get("_vp") != null:
+			_count[tag + ".kuyruk_boy"] = roundf(float(ch.get("_len")))
+			_count[tag + ".kuyruk_bas"] = maxf(float(_count.get(tag + ".kuyruk_bas", 0.0)), roundf(float(ch.call("_head"))))
+			if ch.get("_arrived") == true and not _count.has(tag + ".kuyruk_varis"):
+				_count[tag + ".kuyruk_varis"] = snappedf(float(ch.get("_age")), 0.01)
+	for n in current_scene.get_children():
+		if n is CPUParticles2D and (n as CPUParticles2D).amount == 28:
+			_count[tag + ".eski_patlama"] = int(_count.get(tag + ".eski_patlama", 0)) + 1
 	var inv: bool = bool(who.call("is_invisible_now")) if _role == "client" else who.get("is_invisible") == true
 	if inv:
 		if not _count.has(tag + ".gorunmez_bas"):
@@ -140,11 +149,12 @@ func _run() -> void:
 				player.set("health", 2000.0)
 			if el > 2.2 and not did.has("e"):
 				did["e"] = true
-				Input.action_press("skill2")
+				_log("tus kilidi=%s yuk=%s" % [player.call("_skill_keys_blocked"), player.get("assasin_dash2_charges")])
+				player.set("facing", "left")
+				player.call("_try_assasin_dash2")
 				Input.action_press("move_left")
 			if el > 2.6 and not did.has("birak"):
 				did["birak"] = true
-				Input.action_release("skill2")
 				Input.action_release("move_left")
 			if el > 3.5 and not did.has("can"):
 				did["can"] = true

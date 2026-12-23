@@ -14,6 +14,7 @@ const EnemyScene: PackedScene = preload("res://scenes/creatures/enemy_agac1.tscn
 const RemotePlayerScene: PackedScene = preload("res://scenes/remote_player.tscn")
 const SpriteFx := preload("res://scripts/fx_enchant_sprite.gd")
 const WeaponTip := preload("res://scripts/weapon_tip.gd")
+const EnemyAimScript := preload("res://scripts/enemy_aim.gd")
 const FAKE_PEER_ID := 4343
 
 var _sprays: Array = []
@@ -119,7 +120,7 @@ func test_local_spray_follows_staff_tip() -> void:
 			assert(spr.global_scale.x > 0.85 and spr.global_scale.x < 1.1, "%s final=%s: sanat pikseli %.3f dünya birimi" % [key, final, spr.global_scale.x])
 			## Asa efsunun hedefine döner (tik başında zaten bakıyor olmalı).
 			var aim_dir: Vector2 = icon.global_transform.basis_xform(Vector2.from_angle(deg_to_rad(fwd))).normalized()
-			var to_e: Vector2 = (e.global_position - tip).normalized()
+			var to_e: Vector2 = (EnemyAimScript.point(e) - tip).normalized() ## madde 1021: silahlar yaratığın göğsüne nişan alır
 			assert(absf(aim_dir.angle_to(to_e)) < deg_to_rad(20.0), "%s: asa hedefe bakmıyor (%.1f°)" % [key, rad_to_deg(aim_dir.angle_to(to_e))])
 			## 2026-10-08: alev yönü asanın ÇİZİLİ bakışından alınır (alt alev açısı = aim_rot_offset) - asa yumuşak dönerken alev ondan
 			## kopmasın ("ateş asasının alevi ateş asasıyla ayrı yerlerde, senkronize değil").

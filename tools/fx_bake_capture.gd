@@ -35,7 +35,7 @@ func _pass(tag: String, bg: Color) -> void:
 	vp.add_child(back)
 	var host := Node2D.new()
 	vp.add_child(host)
-	seed(4242)
+	seed(int(OS.get_environment("BAKE_SEED")) if OS.get_environment("BAKE_SEED") != "" else 4242)
 	await process_frame
 	var fx: Node = (load(_scene) as PackedScene).instantiate()
 	host.add_child(fx)

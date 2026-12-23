@@ -57,6 +57,13 @@ func test_remote_chain_plays_on_puppet() -> void:
 	rp.free()
 
 
+func test_scythe_has_only_hit_sound() -> void:
+	var src: String = FileAccess.get_file_as_string("res://scripts/player.gd")
+	var start: int = src.find("func _configure_pence_melee")
+	var body: String = src.substr(start, src.find("const TOPUZ_AOE_PERCENT") - start)
+	assert(start >= 0 and not body.contains("res://assets/audio/"), "Tırpana ayrı savurma sesi verilmez")
+
+
 ## Madde 505: Kalkan / Mızrak / Tırpan isabet sesleri kullanıcının dosyalarından ayrılan varyantlar; Kalkan'da AttackSound (temasta çalar),
 ## Mızrak + Tırpan'da HitSound (weapon.gd _play_hit_sound, temasta). Çalınan çalıcı dosya yoluyla döner -> ağa "weapon_sound".
 func test_hit_sound_variants() -> void:

@@ -26,7 +26,6 @@ func release_cirit(pos: Vector2, dir: Vector2, travel: float, speed: float, k: f
 	if not can_act() or dir.is_zero_approx():
 		return
 	throws += 1
-	combo_emit("cirit", {"pos": pos, "dir": dir.normalized()})
 	_flights.append({"pos": pos, "dir": dir.normalized(), "left": travel, "speed": speed, "r": HIT_RADIUS * clampf(k, 0.5, 3.0),
 		"dmg": ap() * f("cirit_ap", 0.9), "hit": {}, "skew": []})
 
@@ -57,8 +56,7 @@ func _hit_around(fl: Dictionary) -> void:
 		if hits.has(id):
 			continue
 		hits[id] = true
-		hit(e, combo_dmg("cirit", e, float(fl["dmg"])))
-		combo_emit("cirit_hit", {"t": e, "pos": e.global_position})
+		hit(e, float(fl["dmg"]))
 		if f("cirit_vuln") > 0.0:
 			_vuln[id] = Time.get_ticks_msec() + VULN_MS
 		if skew.size() < n("cirit_skewer") and not status(e, "boss"):

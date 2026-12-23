@@ -227,7 +227,7 @@ func _pull(delta: float, drag: Vector2) -> void:
 	var r: float = radius()
 	var r2: float = r * r
 	for e in EnemyQueryScript.candidates(get_tree(), c - drag, r + 1.0):
-		if not is_instance_valid(e) or not (e is Node2D) or e.get("is_dead") == true or e.get("is_boss") == true:
+		if not is_instance_valid(e) or not (e is Node2D) or e.get("is_dead") == true or e.get("is_boss") == true or e.is_in_group(&"base_towers"):
 			continue
 		var ep: Vector2 = (e as Node2D).global_position + drag
 		var to_c: Vector2 = c - ep

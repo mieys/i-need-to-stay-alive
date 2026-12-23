@@ -58,6 +58,7 @@ const LEG_PAD := 24.0
 const NET_LEG_WAIT := 0.35
 const NET_LEG_SNAP := 20.0
 const NET_LEG_GRACE := 0.12
+const NET_CONTACT_AHEAD := 9.0
 static var _net_copies: Dictionary = {}
 
 var return_callback_target: Node = null
@@ -74,14 +75,8 @@ var _shaman_burn_used: bool = false
 @onready var spin_fx: AnimatedSprite2D = get_node_or_null("SpinFx")
 var _base_bullet_scale: Vector2 = Vector2.ONE
 
-@onready var _trail_nodes: Array = [
-	get_node_or_null("Trail1"),
-	get_node_or_null("Trail2"),
-	get_node_or_null("Trail3"),
-]
-const TRAIL_FOLLOW_SPEEDS := [22.0, 14.0, 9.0]
-
 const WeaponTierArtScript := preload("res://scripts/weapon_tier_art.gd")
+const CrowdGuardScript := preload("res://scripts/crowd_guard.gd")
 const RotFrames := preload("res://assets/weapons/chakram/spin_frames.tres")
 const WhirlFrames := preload("res://assets/fx/chakram/whirl_frames.tres")
 const CutFrames := preload("res://assets/fx/chakram/cut_frames.tres")
@@ -94,12 +89,23 @@ var _spin_synced_deg: float = 0.0
 const ICON_SCALE := 0.33
 const ART_WORLD_PX := WeaponTierArtScript.WORLD_PX * 1.3
 const BODY_SCALE := ART_WORLD_PX / WeaponTierArtScript.OWNER_ROOT_SCALE
-const GHOST_SCALE := 0.85
-const GHOST_ALPHA := 0.34
-const GHOST_TINT := Color(1.0, 1.0, 1.0)
+const TrailShader := preload("res://shaders/cakram_iz.gdshader")
+const TRAIL_POINTS := 12
+const TRAIL_TIME := 0.17
+const TRAIL_MAX_LEN := 58.0
+const TRAIL_MIN_LEN := 5.0
+const TRAIL_RADIUS := 13.0
+const HIT_PULSE_TIME := 0.14
+const HIT_PULSE_SCALE := 0.22
+const CUT_JITTER := 0.2
 var _body: AnimatedSprite2D = null
 var _whirl: AnimatedSprite2D = null
 var _ping: AnimatedSprite2D = null
+var _trail: Node2D = null
+var _trail_mat: ShaderMaterial = null
+var _trail_pos: PackedVector2Array = PackedVector2Array()
+var _trail_age: PackedFloat32Array = PackedFloat32Array()
+var _hit_pulse: float = 0.0
 
 
 func _ready() -> void:
@@ -107,6 +113,15 @@ func _ready() -> void:
 	get_tree().create_timer(6.0).timeout.connect(_on_timeout)
 	if bullet:
 		bullet.visible = false
+	_trail_mat = ShaderMaterial.new()
+	_trail_mat.shader = TrailShader
+	_trail_mat.set_shader_parameter("sanat_px", ART_WORLD_PX)
+	_trail = Node2D.new()
+	_trail.name = "Trail"
+	_trail.material = _trail_mat
+	_trail.visible = false
+	_trail.draw.connect(func() -> void: _trail.draw_rect(Rect2(0.0, 0.0, 1.0, 1.0), Color.WHITE))
+	add_child(_trail)
 	_whirl = AnimatedSprite2D.new()
 	_whirl.name = "Whirl"
 	_whirl.sprite_frames = WhirlFrames
@@ -124,18 +139,6 @@ func _ready() -> void:
 	_base_bullet_scale = _body.scale
 	if spin_fx:
 		spin_fx.visible = false
-	for i in range(_trail_nodes.size()):
-		var tn: AnimatedSprite2D = _trail_nodes[i]
-		if tn:
-			tn.sprite_frames = WhirlFrames
-			tn.animation = &"spin"
-			tn.stop()
-			tn.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
-			tn.visible = false
-			tn.modulate = Color(GHOST_TINT.r, GHOST_TINT.g, GHOST_TINT.b, GHOST_ALPHA)
-	for t in _trail_nodes:
-		if t:
-			t.global_position = global_position
 
 
 func _physics_process(delta: float) -> void:
@@ -189,9 +192,7 @@ func _move_physics(delta: float) -> void:
 		_whirl.frame = rot_frame
 	if is_instance_valid(_ping):
 		_ping.rotation = -rotation
-	for i in range(_trail_nodes.size()):
-		if _trail_nodes[i]:
-			(_trail_nodes[i] as AnimatedSprite2D).frame = (rot_frame - i - 1 + ROT_STEPS) % ROT_STEPS
+	_update_hit_pulse(delta)
 	_leg_grace = maxf(0.0, _leg_grace - delta)
 	if _await_leg > 0.0:
 		_await_leg -= delta
@@ -269,14 +270,61 @@ func _begin_return() -> void:
 
 
 func _update_trail(delta: float) -> void:
-	for i in range(_trail_nodes.size()):
-		var t = _trail_nodes[i]
-		if not t:
-			continue
-		var speed_factor: float = TRAIL_FOLLOW_SPEEDS[i] if i < TRAIL_FOLLOW_SPEEDS.size() else 10.0
-		t.global_position = t.global_position.lerp(global_position, clamp(speed_factor * delta, 0.0, 1.0))
-		t.global_scale = Vector2.ONE * BODY_SCALE * GHOST_SCALE * absf(global_scale.x)
-		t.visible = i == 0
+	if _trail == null:
+		return
+	for i in range(_trail_age.size()):
+		_trail_age[i] += delta
+	_trail_pos.insert(0, global_position)
+	_trail_age.insert(0, 0.0)
+	while _trail_pos.size() > TRAIL_POINTS or (_trail_pos.size() > 1 and _trail_age[_trail_age.size() - 1] > TRAIL_TIME):
+		_trail_pos.remove_at(_trail_pos.size() - 1)
+		_trail_age.remove_at(_trail_age.size() - 1)
+	var grow: float = _art_grow()
+	var max_len: float = TRAIL_MAX_LEN * grow
+	var pts: PackedVector2Array = PackedVector2Array([global_position])
+	var length: float = 0.0
+	var box := Rect2(global_position, Vector2.ZERO)
+	for i in range(1, _trail_pos.size()):
+		var prev: Vector2 = pts[pts.size() - 1]
+		var next: Vector2 = _trail_pos[i]
+		var seg: float = prev.distance_to(next)
+		if length + seg > max_len:
+			next = prev.move_toward(next, max_len - length)
+			seg = max_len - length
+		length += seg
+		pts.append(next)
+		box = box.expand(next)
+		if length >= max_len - 0.01:
+			break
+	_trail.visible = length >= TRAIL_MIN_LEN
+	if not _trail.visible:
+		return
+	var count: int = pts.size()
+	pts.resize(TRAIL_POINTS)
+	var radius: float = TRAIL_RADIUS * grow
+	box = box.grow(radius + ART_WORLD_PX * 2.0)
+	_trail.global_transform = Transform2D(Vector2(box.size.x, 0.0), Vector2(0.0, box.size.y), box.position)
+	_trail_mat.set_shader_parameter("noktalar", pts)
+	_trail_mat.set_shader_parameter("adet", count)
+	_trail_mat.set_shader_parameter("boy", length)
+	_trail_mat.set_shader_parameter("yaricap", radius)
+
+
+func _reset_trail() -> void:
+	_trail_pos.clear()
+	_trail_age.clear()
+
+
+func _update_hit_pulse(delta: float) -> void:
+	if _hit_pulse <= 0.0:
+		return
+	_hit_pulse = maxf(0.0, _hit_pulse - delta)
+	var k: float = _hit_pulse / HIT_PULSE_TIME
+	var s: Vector2 = Vector2.ONE * BODY_SCALE * (1.0 + HIT_PULSE_SCALE * k * k)
+	if _body:
+		_body.scale = s
+	if _whirl:
+		_whirl.scale = s
 
 
 func _on_timeout() -> void:
@@ -299,16 +347,20 @@ func _finish() -> void:
 func _spawn_catch_sparkle() -> void:
 	if not is_inside_tree() or get_tree().current_scene == null:
 		return
+	var at: Vector2 = (player_node.global_position if is_instance_valid(player_node) else global_position) + Vector2(0, -10)
+	var host: Node = player_node if is_instance_valid(player_node) else null
+	if is_instance_valid(return_anchor):
+		at = return_anchor.global_position
+		host = return_anchor.get_parent()
+	if not (host is Node2D) or not host.is_inside_tree() or not (host as Node2D).is_visible_in_tree():
+		host = get_tree().current_scene
 	var fx := AnimatedSprite2D.new()
 	fx.sprite_frames = CatchFrames
 	fx.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
-	fx.scale = Vector2.ONE * ART_WORLD_PX
 	fx.z_index = 20
-	get_tree().current_scene.add_child(fx)
-	if is_instance_valid(return_anchor):
-		fx.global_position = return_anchor.global_position
-	else:
-		fx.global_position = (player_node.global_position if is_instance_valid(player_node) else global_position) + Vector2(0, -10)
+	fx.modulate.a = modulate.a
+	host.add_child(fx)
+	fx.global_transform = Transform2D(0.0, Vector2.ONE * ART_WORLD_PX, 0.0, at)
 	fx.play("play")
 	fx.animation_finished.connect(fx.queue_free)
 
@@ -326,7 +378,7 @@ func _on_body_entered(body: Node) -> void:
 			return
 		_hit_this_leg.append(body)
 		_spawn_impact()
-		_spawn_cut()
+		_spawn_cut(_contact_point(body))
 		_play_impact_sound()
 		_grow_on_hit()
 		if not _returning and not enchant_pierce_all:
@@ -347,8 +399,9 @@ func _on_body_entered(body: Node) -> void:
 	if _returning and not pausing and return_crit and not is_crit:
 		hit_crit = true
 		hit_dmg *= float(source_weapon.get("crit_damage")) if is_instance_valid(source_weapon) and "crit_damage" in source_weapon else 2.0
+	var contact: Vector2 = _contact_point(body)
 	BalanceLogScript.tag_weapon(source_weapon)
-	body.take_damage(hit_dmg, hit_crit, shield_pen_percent)
+	CrowdGuardScript.strike(body, not _throw_hits.is_empty() and not _throw_hits.has(body), hit_dmg, hit_crit, shield_pen_percent)
 	_throw_hits.append(body)
 	_grow_on_hit()
 	if is_instance_valid(source_weapon) and source_weapon.has_method("enchant_on_projectile_hit"):
@@ -356,7 +409,7 @@ func _on_body_entered(body: Node) -> void:
 	if not _shaman_burn_used and body.has_method("try_shaman_weapon_burn"):
 		_shaman_burn_used = body.try_shaman_weapon_burn()
 	_spawn_impact()
-	_spawn_cut()
+	_spawn_cut(contact)
 	_play_impact_sound()
 	if not _returning and not enchant_pierce_all:
 		if bounce_left > 0 and _try_bounce(body):
@@ -406,10 +459,14 @@ func _pick_bounce_target(from_pos: Vector2) -> Node2D:
 
 
 func _net_leg(at: Vector2, to: Vector2) -> void:
+	if _await_leg <= 0.0:
+		_spawn_cut(at + direction.normalized() * NET_CONTACT_AHEAD)
+		_play_impact_sound()
 	bounce_left = maxi(0, bounce_left - 1)
 	bounces_done += 1
 	if global_position.distance_to(at) > NET_LEG_SNAP:
 		global_position = at
+		_reset_trail()
 	var d: Vector2 = to - global_position
 	if d.length() > 0.5:
 		direction = d.normalized()
@@ -468,7 +525,15 @@ func _art_grow() -> float:
 	return maxf(0.01, absf(global_scale.x) / WeaponTierArtScript.OWNER_ROOT_SCALE)
 
 
-func _spawn_cut() -> void:
+func _contact_point(body: Node) -> Vector2:
+	if not (body is Node2D):
+		return global_position
+	var aim: Vector2 = EnemyAim.point(body as Node2D)
+	return global_position.lerp(aim, 0.7)
+
+
+func _spawn_cut(at: Vector2) -> void:
+	_hit_pulse = HIT_PULSE_TIME
 	if not is_inside_tree() or get_tree().current_scene == null:
 		return
 	var fx := AnimatedSprite2D.new()
@@ -476,8 +541,9 @@ func _spawn_cut() -> void:
 	fx.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 	fx.z_index = 20
 	get_tree().current_scene.add_child(fx)
-	fx.global_position = global_position
-	fx.global_rotation = (direction if not direction.is_zero_approx() else Vector2.RIGHT).angle()
+	fx.modulate.a = modulate.a
+	fx.global_position = at
+	fx.global_rotation = (direction if not direction.is_zero_approx() else Vector2.RIGHT).angle() + randf_range(-CUT_JITTER, CUT_JITTER)
 	fx.global_scale = Vector2.ONE * ART_WORLD_PX * _art_grow()
 	fx.play(&"play")
 	fx.animation_finished.connect(fx.queue_free)

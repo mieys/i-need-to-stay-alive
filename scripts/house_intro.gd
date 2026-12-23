@@ -12,6 +12,7 @@ const QUAKE_SECONDS := 5.5
 const READY_TIMEOUT := 20.0
 const FearEmoteScript := preload("res://scripts/fear_emote.gd")
 const CameraShakeScript := preload("res://scripts/camera_shake.gd")
+const MapProfilesScript := preload("res://scripts/map_profiles.gd")
 
 var phase: int = Phase.NONE
 var _t: float = 0.0
@@ -53,6 +54,8 @@ func begin() -> void:
 
 
 func _process(delta: float) -> void:
+	if starts_at_door():
+		return
 	if phase != Phase.DONE and get_tree().get_node_count_in_group(&"loading_overlay") > 0:
 		return
 	match phase:
@@ -72,6 +75,25 @@ func _process(delta: float) -> void:
 					_host_advance(Phase.DONE)
 				elif _t >= COUNTDOWN_SECONDS + 3.0:
 					_set_phase(Phase.DONE, 0.0)
+
+
+func starts_at_door() -> bool:
+	return MapProfilesScript.castle_mode()
+
+
+func note_player_left() -> void:
+	if phase != Phase.PEACE or not starts_at_door():
+		return
+	if is_authority():
+		_host_advance(Phase.DONE)
+	else:
+		_rpc_left_house.rpc_id(NetworkManager._host_peer_id())
+
+
+@rpc("any_peer", "call_remote", "reliable")
+func _rpc_left_house() -> void:
+	if is_authority():
+		note_player_left()
 
 
 func _all_ready() -> bool:

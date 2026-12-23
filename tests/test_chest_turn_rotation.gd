@@ -151,6 +151,8 @@ func test_party_panel_reports_row_center_for_allies() -> void:
 	assert(is_finite(c.x) and is_finite(c.y), "müttefik satırının konumu bulunmalı")
 	assert(not is_finite(panel.call("get_row_center", 43).x), "olmayan peer için Vector2.INF dönmeli")
 	panel.call("set_collapsed", true) ## telefonda kapalı panel: satır görünmez -> konum yok, efekt güvenle atlanır
+	## madde 884: masaüstünde panel kayarak kapanır, satır kayma (SLIDE_TIME) bitince görünmez olur
+	await get_tree().create_timer(float(PartyPanelScript.SLIDE_TIME) + 0.25).timeout
 	assert(not is_finite(panel.call("get_row_center", 42).x), "kapalı panelde konum verilmemeli")
 	panel.queue_free()
 	ally.queue_free()
@@ -192,24 +194,21 @@ func acquire_item(key: String, _plan: Dictionary = {}, _paid: int = 0) -> bool:
 """))
 	add_child(player)
 	menu.setup(player, 0, true)
-	assert(menu.title_label.text == "ELİT SANDIK", "elit sandık başlığı: %s" % menu.title_label.text)
-	assert(menu._is_elite and menu._reward_tier == menu.ELITE_CARD_TIER, "elit modda kart çerçevesi epik olmalı")
+	assert(menu._is_elite and menu._reward_tier == menu.ELITE_CARD_TIER, "elit modda ödül epik olmalı")
 	assert(is_instance_valid(menu._chest_icon) and bool(menu._chest_icon.get("_elite")), "açılış animasyonu ELİT sandık sayfasıyla oynamalı")
 	assert(menu._chest_gold == 222, "elit sandık kendi altın kuyruğunu çekmeli (normal kuyruğa dokunmaz): %d" % menu._chest_gold)
 	assert(GameManager.pending_chest_gold["normal"] == [111], "normal altın kuyruğu korunmalı")
 	menu._chest_gold_released = true ## altın efekti bu testin konusu değil
-	var column: Control = menu._build_card({"type": "item", "key": "kemik_kolye"})
-	menu.cards_container.add_child(column)
+	var view: Control = menu._build_view({"type": "item", "key": "kemik_kolye"})
 	var ribbon_ok: bool = false
-	for l in _labels(column):
-		if l.text == "Epik":
+	for l in _labels(view):
+		if l.text == "EPİK":
 			ribbon_ok = true
-	assert(ribbon_ok, "kartın kurdelesinde 'Epik' yazmalı")
-	assert(int(column.get_child(0).get_meta("reward_tier", 0)) == 3, "kart çerçevesi epik (tier 3) olmalı")
+	assert(ribbon_ok, "eşyanın üstünde 'EPİK' yazmalı")
 	var closed: Array = [false]
 	menu.closed.connect(func() -> void: closed[0] = true)
-	var al: Button = column.get_meta("al_button")
-	assert(not al.disabled and al.text == "AL", "slot boşken AL açık olmalı")
+	var al: Button = view.al_button
+	assert(not al.disabled and al.caption == "AL", "slot boşken AL açık olmalı")
 	menu._on_al_pressed({"type": "item", "key": "kemik_kolye"}, 600)
 	assert(player.get("got") == ["kemik_kolye"], "AL epik eşyayı oyuncuya vermeli: %s" % str(player.get("got")))
 	assert(closed[0], "AL sonrası menü kapanmalı")
@@ -230,7 +229,6 @@ func get_max_item_slots() -> int:
 	menu.setup(player, 2)
 	assert(not menu._is_elite and menu._reward_tier == 1, "normal sandık elit olmamalı, çerçeve Tier 1")
 	assert(is_instance_valid(menu._chest_icon) and not bool(menu._chest_icon.get("_elite")), "normal sandık normal sayfayla oynamalı")
-	assert(menu.title_label.text == "KADEME V-VI SANDIK", "normal sandık başlığı kademeye bağlı: %s" % menu.title_label.text)
 	menu.free()
 	player.free()
 

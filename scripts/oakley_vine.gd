@@ -1,5 +1,6 @@
 extends Node2D
 const BalanceLogScript: GDScript = preload("res://scripts/balance_log.gd")
+const CrowdGuardScript := preload("res://scripts/crowd_guard.gd")
 
 const EnemyQueryScript := preload("res://scripts/enemy_world/enemy_query.gd")
 
@@ -26,9 +27,10 @@ const NEAR_DIST := 34.0
 const NEAR_GIVE_UP := 0.5
 const TURN := 6.5
 const TURN_NEAR := 20.0
-const ROOT_DURATION := 4.0
+const ROOT_DURATION := 2.0
 const BOSS_SLOW_PERCENT := 0.30
-const DAMAGE_RATIO := 0.40
+const DAMAGE_RATIO := 0.35
+const TICK_INTERVAL := 1.0
 const RETARGET_SEARCH_RADIUS := 280.0
 const TARGET_HIT_COOLDOWN := 1.5
 
@@ -41,6 +43,7 @@ var _target: Node2D = null
 var _visual: Node2D = null
 var _recent_hits: Dictionary = {}
 var _damaged: Dictionary = {}
+var _bound: Dictionary = {}
 var _owner_player: Node2D = null
 var _channeled: bool = false
 var _heading: float = 0.0
@@ -140,9 +143,13 @@ func update_network_vine_state(pos: Vector2) -> void:
 
 
 func _process(delta: float) -> void:
+	if is_queued_for_deletion():
+		return
 	if _channeled and not (is_instance_valid(_owner_player) and bool(_owner_player.call("oakley_channeling"))):
 		despawn()
 		return
+	if not _is_network_visual:
+		_tick_bound(delta)
 	if _delay > 0.0:
 		_delay -= delta
 		return
@@ -253,12 +260,30 @@ func _pick_new_target() -> void:
 	_target = best if best != null else best_any
 
 
+func _tick_bound(delta: float) -> void:
+	if _bound.is_empty():
+		return
+	for id in _bound.keys():
+		var entry: Dictionary = _bound[id]
+		var e: Node2D = entry["e"] as Node2D
+		if not is_instance_valid(e) or bool(e.get("is_dead")):
+			_bound.erase(id)
+			continue
+		entry["left"] = float(entry["left"]) - delta
+		entry["t"] = float(entry["t"]) - delta
+		if float(entry["t"]) <= 0.0:
+			entry["t"] = float(entry["t"]) + TICK_INTERVAL
+			BalanceLogScript.tag(&"s:oakley_sarmasik")
+			CrowdGuardScript.strike(e, _bound.size() > 1, _damage_bonus * _damage_ratio, false)
+		if float(entry["left"]) <= 0.0:
+			_bound.erase(id)
+
+
 func _on_hit() -> void:
 	if is_instance_valid(_target) and not bool(_target.get("is_dead")):
 		if _target.has_method("take_damage") and not _damaged.has(_target.get_instance_id()):
 			_damaged[_target.get_instance_id()] = true
-			BalanceLogScript.tag(&"s:oakley_sarmasik")
-			_target.call("take_damage", _damage_bonus * _damage_ratio)
+			_bound[_target.get_instance_id()] = {"e": _target, "left": _root_duration, "t": TICK_INTERVAL}
 		var is_boss: bool = bool(_target.get("is_boss"))
 		if is_boss:
 			if _target.has_method("apply_slow"):

@@ -137,8 +137,6 @@ static func resolve_hit(weapon: Node, body: Node, rcp: Node2D, decided_yin: bool
 		if shield_ratio(rcp) < stat(weapon, "yang_th", 0.3):
 			amount *= stat(weapon, "yang_mult", YANG_MULT)
 		give_shield(owner, rcp, amount)
-		if has_beh:
-			(beh as Node).call("combo_emit", "yin_shield", {"rcp": rcp, "amount": amount})
 	if has_beh and (beh as Node).has_method("on_yinyang_hit"):
 		(beh as Node).call("on_yinyang_hit", body)
 
@@ -178,4 +176,3 @@ static func spawn_idle_light(tree: SceneTree, from: Vector2, rcp: Node2D, owner:
 	light.set("owner_node", owner)
 	tree.current_scene.add_child(light)
 	return light
-

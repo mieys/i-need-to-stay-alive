@@ -99,7 +99,8 @@ static func _measure_frames(fr: SpriteFrames, anim: StringName) -> Array:
 
 static func _cpu_image(t: Texture2D) -> Image:
 	var at := t as AtlasTexture
-	if at != null and at.atlas != null and at.atlas.resource_path.begins_with("res://"):
+	if at != null and at.atlas != null and at.atlas.resource_path.begins_with("res://") \
+			and FileAccess.file_exists(at.atlas.resource_path):
 		var whole: Image = Image.load_from_file(at.atlas.resource_path)
 		if whole != null:
 			var r: Rect2i = Rect2i(at.region)

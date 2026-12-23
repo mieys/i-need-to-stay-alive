@@ -295,11 +295,15 @@ static func may_pass(pos: Vector2, path: PackedVector2Array, i: int, d: float) -
 	return d <= CORNER_ARRIVE or i + 1 >= path.size() or not EnemyPathingScript.line_blocked(pos, path[i + 1])
 
 
+func march_mult(_e: Node) -> float:
+	return GOAL_SPEED
+
+
 func _set_goal(m: Dictionary, world: Object) -> void:
 	var g: Vector2 = goal_point(m["path"], int(m["i"]), m["off"])
 	m["goal"] = g
 	m["corner"] = false
-	world.call("set_goal", int((m["e"] as Node).get("_ew_slot")), g.x, g.y, GOAL_SPEED)
+	world.call("set_goal", int((m["e"] as Node).get("_ew_slot")), g.x, g.y, march_mult(m["e"] as Node))
 	m["best"] = INF
 	m["stuck"] = 0.0
 
@@ -321,7 +325,7 @@ func _advance(id: int, m: Dictionary, pos: Vector2, world: Object, house: HouseS
 		var g: Vector2 = corner_goal(pos, path[i])
 		m["corner"] = true
 		m["goal"] = g
-		world.call("set_goal", int((m["e"] as Node).get("_ew_slot")), g.x, g.y, GOAL_SPEED)
+		world.call("set_goal", int((m["e"] as Node).get("_ew_slot")), g.x, g.y, march_mult(m["e"] as Node))
 		m["best"] = INF
 		return
 	if d < float(m["best"]) - STUCK_GAIN:

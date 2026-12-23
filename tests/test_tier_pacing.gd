@@ -10,6 +10,7 @@ const SpawnerScript: GDScript = preload("res://scripts/enemy_spawner.gd")
 const RatScene: PackedScene = preload("res://scenes/creatures/enemy_rat1.tscn")
 
 var _made: Array[Node] = []
+var _prev_map: String = ""
 
 
 ## Boss doğuşu canlı bir oyuncu çapası ister (bkz. _find_any_living_player_position).
@@ -31,10 +32,16 @@ func _cleanup() -> void:
 			e.free()
 	GameManager.game_time = 0.0
 	NetworkManager.is_multiplayer_active = false
+	if _prev_map != "":
+		GameManager.selected_map = _prev_map
+		_prev_map = ""
 
 
 func _spawner() -> Node:
 	_cleanup()
+	## Ölçüler TIER_ROSTER içindir ("ana" profili); varsayılan harita dort_kose kendi yaratık havuzunu kullanır (madde 1221).
+	_prev_map = GameManager.selected_map
+	GameManager.selected_map = "ana"
 	get_tree().current_scene = self ## _spawn_creature current_scene'e ekliyor
 	var sp: Node = SpawnerScript.new()
 	add_child(sp)
@@ -191,8 +198,10 @@ func test_no_cliff_between_tiers_measured_with_the_real_spawn_path() -> void:
 	## 2026-10-18: Kademe 1 rosteri artık yalnız slime1 (SLIME_START_DELAY 0, eskiden fareler) ve Kademe 2 slime1 + iskelet1 -> mutlak değerler
 	## ölçümle yenilendi (K1 slime1 10,64 can x ~2,6 çarpan = ~28; K2 ~48). Oranlar/adımlar aşağıdaki sınırlarla korunur.
 	## 2026-10-23 (madde 368): Kademe 1 rosteri slime1 x2 + iskelet1 (kemik atan iskelet) oldu -> ölçülen ortalama ~38 (slime1 ~28, iskelet1 ~59).
-	assert(absf(float(ehp[1]) - 38.0) < 4.0, "Kademe 1 (slime1 x2 + iskelet1) etkin canı değişmemeli: %.1f" % ehp[1])
-	assert(absf(float(ehp[2]) - 48.0) < 5.0, "Kademe 2 (slime1 + iskelet1) etkin canı değişmemeli: %.1f" % ehp[2])
+	## madde 1258: sıradan yaratık çarpanı x1,5 -> x1,7; 38 / 48 ölçümleri x1,5 ile alındı.
+	var rescale: float = boost / 1.5
+	assert(absf(float(ehp[1]) - 38.0 * rescale) < 4.0, "Kademe 1 (slime1 x2 + iskelet1) etkin canı değişmemeli: %.1f" % ehp[1])
+	assert(absf(float(ehp[2]) - 48.0 * rescale) < 5.0, "Kademe 2 (slime1 + iskelet1) etkin canı değişmemeli: %.1f" % ehp[2])
 	## Kademe 2 -> 3 sıçraması: eskiden R x5.3 (46 -> 242), şimdi ~x3.
 	assert(float(r[3]) / float(r[2]) < 3.6, "K2 -> K3 sıçraması x3.6'yı aşmamalı: x%.2f" % (float(r[3]) / float(r[2])))
 	assert(float(r[3]) < 170.0 * boost, "Kademe 3 R'si eskiden 242'ydi, ~130 x1,5 olmalı: %.0f" % r[3])

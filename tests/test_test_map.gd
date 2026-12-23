@@ -211,7 +211,8 @@ func test_debug_spawns_the_whole_trio_once_with_real_k10_stats() -> void:
 
 func test_debug_boss_tier_is_the_in_game_tier_and_bosses_are_real() -> void:
 	var want := {"minotaur1": 5, "kardes_kilic1": 10, "kardes_ok1": 10, "kardes_buyu1": 10, "gonca1": 5, "banshee1": 10, "underground1": 5,
-			"medusa1": 10, "balkabagi1": 10, "ucansetan1": 5, "wendigo1": 5}
+			"medusa1": 10, "balkabagi1": 10, "ucansetan1": 5, "wendigo1": 5,
+			"minotaur9": 1} ## madde 1415: Kale finali kademe yuvasında değil; oyun onu kademe 1 ile doğurur, statı yuvadan bağımsız
 	for id: String in want:
 		assert(SpawnerScript.debug_boss_ids().has(id), "boss listesinde: " + id)
 		assert(SpawnerScript.debug_boss_tier(id) == int(want[id]), "%s oyundaki kademe %d (bulunan %d)" % [id, want[id], SpawnerScript.debug_boss_tier(id)])

@@ -2,34 +2,27 @@ extends Panel
 
 const HudTheme := preload("res://scripts/hud_theme.gd")
 const HudTrayKit := preload("res://scripts/hud_tray_kit.gd")
-const HudTooltip := preload("res://scripts/hud_tooltip.gd")
+const CellScript := preload("res://scripts/hud_console_cell.gd")
 const ChestArt := preload("res://scripts/chest_art.gd")
 const UiAnim := preload("res://scripts/ui_anim.gd")
 const PixeloidBold: Font = preload("res://assets/fonts/PixeloidSans-Bold.ttf")
-const SHOP_ICON: Texture2D = preload("res://assets/ui/kit/hud_icon_shop.png")
+const SHOP_ICON: Texture2D = preload("res://assets/ui/kit/hud_icon_scale.png")
 
-const W := 210.0
-const PLATE := Rect2(0.0, 0.0, 210.0, 45.0)
-const ROW := Rect2(69.0, 57.0, 141.0, 39.0)
-const H := 96.0
-const ICON := 32.0
+const SIZE := Vector2(309.0, 93.0)
+const WELL_CHEST := Rect2(180.0, 54.0, 63.0, 39.0)
+const WELL_ELITE := Rect2(246.0, 54.0, 63.0, 39.0)
+const ICON_PX := 3.0
+const ICON_Y := 33.0
 const CHEST_REGION := Rect2(3.0, 7.0, 27.0, 24.0)
-const ROW_GAP := 3
+const EMPTY_TINT := Color(0.5, 0.47, 0.45)
 const NUM_FS := 18
-const NAME_FS := 32
-const KEY_FS := 32
-const KEY_SIDE := 33.0
 const TIP_W := 456.0
-const TIP_GAP := 9.0
-const READY_PULSE_HZ := 0.9
+const GLOW_SPEED := 5.6
+const HOP_SPEED := 4.2
+const HOP_PX := 5.0
 
 var _plate: Button = null
-var _icon: TextureRect = null
-var _name_lbl: Label = null
-var _key_box: PanelContainer = null
-var _key_lbl: Label = null
-var _timer_lbl: Label = null
-var _row: HBoxContainer = null
+var _cell: Control = null
 var _wells: Dictionary = {}
 var _sig: String = ""
 var _ready_now: bool = false
@@ -41,59 +34,28 @@ func _ready() -> void:
 	name = "ShopConsole"
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_theme_stylebox_override("panel", StyleBoxEmpty.new())
-	size = Vector2(W, H)
+	size = SIZE
 	custom_minimum_size = size
 	_plate = Button.new()
 	_plate.name = "ShopPlate"
-	_plate.focus_mode = Control.FOCUS_NONE
-	HudTrayKit.style_plate_button(_plate)
-	_place(_plate, PLATE)
+	_place(_plate, Rect2(Vector2.ZERO, CellScript.SIZE))
 	add_child(_plate)
-	var hb := HBoxContainer.new()
-	hb.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	hb.set_anchors_preset(Control.PRESET_FULL_RECT)
-	hb.offset_left = 9.0
-	hb.offset_right = -9.0
-	hb.add_theme_constant_override("separation", 6)
-	_plate.add_child(hb)
-	_icon = TextureRect.new()
-	_icon.texture = SHOP_ICON
-	_icon.custom_minimum_size = Vector2(ICON, ICON)
-	_icon.stretch_mode = TextureRect.STRETCH_KEEP_CENTERED
-	_icon.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
-	_icon.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	_icon.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	hb.add_child(_icon)
-	_name_lbl = Label.new()
-	_name_lbl.text = tr("Dükkan")
-	_name_lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_name_lbl.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	_name_lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	_name_lbl.add_theme_font_size_override("font_size", NAME_FS)
-	hb.add_child(_name_lbl)
-	_key_box = HudTooltip.make_keycap("", KEY_SIDE, KEY_FS)
-	_key_box.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	_key_lbl = _key_box.get_child(0) as Label
-	hb.add_child(_key_box)
-	_timer_lbl = Label.new()
-	_timer_lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_timer_lbl.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	_timer_lbl.add_theme_font_override("font", PixeloidBold)
-	_timer_lbl.add_theme_font_size_override("font_size", NUM_FS)
-	_timer_lbl.add_theme_color_override("font_color", HudTheme.DIM)
-	hb.add_child(_timer_lbl)
-	_row = HBoxContainer.new()
-	_row.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_row.add_theme_constant_override("separation", ROW_GAP)
-	_place(_row, ROW)
-	add_child(_row)
+	_cell = CellScript.attach(_plate, SHOP_ICON, ICON_PX, ICON_Y)
 	for kind: String in ["normal", "elite"]:
 		_wells[kind] = _make_well(kind == "elite")
-		_row.add_child((_wells[kind] as Dictionary)["box"])
+		var box: Control = (_wells[kind] as Dictionary)["box"]
+		add_child(box)
 	_plate.pressed.connect(_on_pressed)
 	_plate.mouse_entered.connect(_open_tip)
 	_plate.mouse_exited.connect(_close_tip)
 	_refresh(true)
+	_place_wells()
+	_place_wells.call_deferred()
+
+
+func _place_wells() -> void:
+	_place((_wells["normal"] as Dictionary)["box"], WELL_CHEST)
+	_place((_wells["elite"] as Dictionary)["box"], WELL_ELITE)
 
 
 func _place(c: Control, r: Rect2) -> void:
@@ -106,17 +68,16 @@ func _make_well(elite: bool) -> Dictionary:
 	var box := PanelContainer.new()
 	box.name = "EliteChests" if elite else "Chests"
 	box.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	box.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	box.add_theme_stylebox_override("panel", HudTrayKit.well())
+	box.add_theme_stylebox_override("panel", HudTrayKit.well(6.0))
 	var hb := HBoxContainer.new()
 	hb.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	hb.alignment = BoxContainer.ALIGNMENT_CENTER
 	hb.add_theme_constant_override("separation", 6)
 	box.add_child(hb)
 	var at := AtlasTexture.new()
 	at.atlas = ChestArt.sheet(elite)
 	at.region = Rect2(Vector2(ChestArt.FRAME_CLOSED * ChestArt.FRAME_PX, 0.0) + CHEST_REGION.position, CHEST_REGION.size)
 	var tr_ := TextureRect.new()
+	tr_.name = "Icon"
 	tr_.texture = at
 	tr_.custom_minimum_size = CHEST_REGION.size
 	tr_.stretch_mode = TextureRect.STRETCH_KEEP_CENTERED
@@ -130,9 +91,15 @@ func _make_well(elite: bool) -> Dictionary:
 	lb.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	lb.add_theme_font_override("font", PixeloidBold)
 	lb.add_theme_font_size_override("font_size", NUM_FS)
-	lb.add_theme_color_override("font_color", HudTheme.SOUL if elite else HudTheme.PRICE)
 	hb.add_child(lb)
-	return {"box": box, "count": lb}
+	return {"box": box, "count": lb, "icon": tr_, "color": HudTheme.SOUL if elite else HudTheme.PRICE}
+
+
+static func show_count(lb: Label, ic: CanvasItem, n: int, col: Color) -> void:
+	lb.text = str(n)
+	lb.add_theme_color_override("font_color", col if n > 0 else HudTheme.DIM)
+	if ic != null:
+		ic.self_modulate = Color.WHITE if n > 0 else EMPTY_TINT
 
 
 func _main() -> Node:
@@ -153,10 +120,9 @@ func _process(delta: float) -> void:
 	_refresh(false)
 	if _ready_now:
 		_t += delta
-		var k: float = 0.5 + 0.5 * sin(_t * TAU * READY_PULSE_HZ)
-		_icon.modulate = Color(1.0, 1.0, 1.0).lerp(Color(1.25, 1.18, 1.05), k)
+		_cell.call("set_ready_fx", 0.5 + 0.5 * sin(_t * GLOW_SPEED), maxf(0.0, sin(_t * HOP_SPEED)) * HOP_PX)
 	if _tip != null and is_instance_valid(_tip):
-		_place_tip()
+		_cell.call("place_tip", _tip)
 
 
 func _refresh(force: bool) -> void:
@@ -174,18 +140,18 @@ func _refresh(force: bool) -> void:
 	if sig == _sig and not force:
 		return
 	_sig = sig
-	if is_ready != _ready_now:
+	if is_ready != _ready_now or force:
 		_ready_now = is_ready
 		_t = 0.0
-		_icon.modulate = Color.WHITE
-	_name_lbl.add_theme_color_override("font_color", HudTheme.ACCENT if is_ready else HudTheme.DIM)
-	_icon.self_modulate = Color.WHITE if is_ready else Color(1.0, 1.0, 1.0, 0.55)
-	_key_box.visible = is_ready
-	_key_lbl.text = key
-	_timer_lbl.visible = not is_ready
-	_timer_lbl.text = format_time(left)
-	(_wells["normal"]["count"] as Label).text = "x%d" % counts.x
-	(_wells["elite"]["count"] as Label).text = "x%d" % counts.y
+		_cell.call("set_ready_fx", 0.0 if is_ready else -1.0, 0.0)
+	_cell.call("set_charge", -1.0 if is_ready else float(m.call("shop_charge_ratio")))
+	if is_ready:
+		_cell.call("set_plate", key, false)
+	else:
+		_cell.call("set_plate", format_time(left), true, CellScript.TIME_W)
+	for pair: Array in [["normal", counts.x], ["elite", counts.y]]:
+		var w: Dictionary = _wells[pair[0]]
+		show_count(w["count"], w["icon"], int(pair[1]), w["color"])
 	if _tip != null and is_instance_valid(_tip):
 		_open_tip()
 
@@ -211,33 +177,11 @@ func _open_tip() -> void:
 	var layer: Node = get_parent()
 	if layer == null:
 		return
-	_tip = HudTooltip.make_panel(TIP_W)
-	var v := VBoxContainer.new()
-	v.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	v.add_theme_constant_override("separation", 9)
-	_tip.add_child(v)
-	var head := HBoxContainer.new()
-	head.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	head.add_theme_constant_override("separation", 12)
-	v.add_child(head)
-	var t := HudTooltip.make_label(tr("DÜKKAN"), UIKit.FS_BODY, HudTheme.ACCENT)
-	t.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	head.add_child(t)
-	head.add_child(HudTooltip.make_keycap(GameManager.get_action_hint_label("shop")))
-	v.add_child(HudTooltip.make_divider())
-	var body: RichTextLabel = HudTooltip.make_rich(UIKit.FS_BODY, HudTheme.TEXT)
-	body.text = _tip_body()
-	v.add_child(body)
+	_tip = CellScript.make_tip(tr("DÜKKAN"), GameManager.get_action_hint_label("shop"), _tip_body(), TIP_W)
 	layer.add_child(_tip)
-	_place_tip()
+	_cell.call("place_tip", _tip)
 	if not rebuilding:
 		UiAnim.reveal(_tip, 0.0, 0.12)
-
-
-func _place_tip() -> void:
-	_tip.reset_size()
-	var r: Rect2 = get_global_rect()
-	_tip.global_position = Vector2(roundf(r.position.x), roundf(r.end.y + TIP_GAP))
 
 
 func _close_tip() -> void:

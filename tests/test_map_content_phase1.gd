@@ -239,6 +239,8 @@ func test_the_endless_boss_wave_is_built_from_the_maps_own_two_bosses() -> void:
 # ------------------------------------------------------------------ elit
 
 func test_elites_appear_on_every_tier_from_the_table() -> void:
+	var old_map: String = GameManager.selected_map
+	GameManager.selected_map = "ana" ## madde 1221: ELITE_BY_TIER ana haritanın tablosu (varsayılan dort_kose'nin kendi "elitler"i var)
 	assert(SpawnerScript.ELITE_BY_TIER.keys() == [2, 4, 6, 8, 10], "tablo K2/K4/K6/K8/K10")
 	for t in range(1, 11):
 		assert(SpawnerScript.elite_tier(t), "elit HER kademede (2026-11-13): %d" % t)
@@ -250,6 +252,7 @@ func test_elites_appear_on_every_tier_from_the_table() -> void:
 	for t in [1, 3, 5, 7, 9]:
 		assert(SpawnerScript.elite_candidates(t) == [SpawnerScript.ELITE_BY_TIER[t + 1]], "tek kademe = bir sonraki çift kademenin eliti: %d" % t)
 	assert(SpawnerScript.ELITE_BY_TIER.values() == ["iskelet3", "zombie3", "lich3", "ork3", "agac3"], "ana harita elitleri")
+	GameManager.selected_map = old_map
 
 
 func test_every_tier_rolls_exactly_one_elite() -> void:
@@ -304,6 +307,8 @@ func test_elite_base_stats_follow_power_tier_plus_two_and_grow_with_the_tier() -
 
 
 func test_the_spawned_elite_uses_the_table_the_computed_base_and_the_15x_multiplier() -> void:
+	var old_map: String = GameManager.selected_map
+	GameManager.selected_map = "ana"
 	var sp: Node = _spawner()
 	GameManager.game_time = 350.0 ## Kademe 4
 	sp._elite_due_time[4] = 0.0
@@ -326,6 +331,7 @@ func test_the_spawned_elite_uses_the_table_the_computed_base_and_the_15x_multipl
 	assert(absf(elite.xp_value - 14.0) < 0.001, "xp hesaplanan tabandan: %s" % str(elite.xp_value))
 	assert(sp._elite_spawned_tiers.has(4), "kademenin eliti kayda geçti")
 	_cleanup()
+	GameManager.selected_map = old_map
 
 
 func test_a_failed_elite_spawn_gives_the_slot_back() -> void:
@@ -337,6 +343,8 @@ func test_a_failed_elite_spawn_gives_the_slot_back() -> void:
 
 
 func test_the_endless_floor_elite_is_one_of_the_five_table_elites() -> void:
+	var old_map: String = GameManager.selected_map
+	GameManager.selected_map = "ana"
 	var sp: Node = _spawner()
 	sp._run_phase = 2 ## ENDLESS
 	sp._endless_layer = 1
@@ -348,6 +356,7 @@ func test_the_endless_floor_elite_is_one_of_the_five_table_elites() -> void:
 		seen[id] = true
 	assert(seen.size() >= 3, "rastgele dağılım: %s" % str(seen.keys()))
 	_cleanup()
+	GameManager.selected_map = old_map
 
 
 # ------------------------------------------------------------------ K6-K10 baskı ayarı + denge kaydı

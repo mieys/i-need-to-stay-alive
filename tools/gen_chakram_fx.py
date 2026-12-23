@@ -5,25 +5,23 @@ Kullanıcı: "boomerang da artık chakram oluyor onunla değiştir ve chakram i�
 Kaynak: assets/weapons/yeni/chakram.png (kullanıcının 32x32 çizimi, Desktop\\chakram.png birebir). Hepsi aynı sanat ızgarasında:
 1 piksel = WeaponTierArt.WORLD_PX x SIZE_MULT["boomerang"] = 0,575 x 1,3 = 0,7475 dünya px (kafadaki ikonla aynı).
 
-Efekt dili oyunun onaylı kuralları: düz piksel, saydamlık 3-4 basamak (dither / nokta nokta zerre YOK), az ve biçimli parçacık
-(kıvılcım = hız yönünde kısa çizgi), 1 px koyu kontur yalnız dolu kesikte; renkler çizimin kendi paletinden (çelik / buz / altın).
+Efekt dili (2026-12-22 yenilendi): dolu, iki ucu sivrilen çelik hilaller (swoosh), dolu parlama ve konturlu kıymıklar; düz saydamlık
+basamakları (dither / ince halka / artı işareti YOK); renkler çizimin kendi paletinden (çelik / buz / altın).
 
-Çıktılar ("spin"/"whirl" kare = dönüş açısı, boomerang_projectile.gd kareyi açıya göre SEÇER; diğerleri "play" tek sefer):
-  assets/weapons/chakram/spin_sheet.png + spin_frames.tres   24 x 36x36, 15 derece adım (RotSprite: EPX x2 -> döndür -> örnekle)
-  assets/fx/chakram/whirl_sheet.png + whirl_frames.tres      24 x 40x40, dönen bıçak halkasının izi (gövdenin ARKASINDA çizilir:
-                                                              bıçak aralarındaki çentikleri ve kenarın 1-2 px dışını doldurur)
-  assets/fx/chakram/cut_sheet.png + cut_frames.tres          isabet "Çelik Kesik": ön kenarda dönme yönünde süpüren hilal +
-                                                              temas yıldızı + dönme yönüne savrulan kıvılcımlar (+x = uçuş yönü)
-  assets/fx/chakram/ping_sheet.png + ping_frames.tres        dönüş noktası parıltısı (altın göbekte 4 köşeli yıldız + ince halka)
-  assets/fx/chakram/catch_sheet.png + catch_frames.tres      yakalama: daralan altın halka + parlama
-  assets/fx/chakram/mill_sheet.png + mill_frames.tres        Seken Çelik finali "Çelik Değirmen" (madde 591): 24 x 96x96, yerinde
-                                                              dönen testere kopyasının dış bıçak halkası (4 çelik diş + buz izi;
-                                                              gövde + küçük girdap kodda üstüne biner, chakram_mill_fx.gd)
+Çıktılar ("spin"/"whirl"/"mill" kare = dönüş açısı, kod kareyi açıya göre SEÇER; diğerleri "play" tek sefer):
+  assets/weapons/chakram/spin_*   24 x 36x36 gövde (RotSprite)
+  assets/fx/chakram/whirl_*       24 x 48x48 gövdenin arkasında dönen iki savrulma
+  assets/fx/chakram/cut_*          9 x 88x88 isabet; kare merkezi = temas noktası, +x = uçuş yönü
+  assets/fx/chakram/ping_*         6 x 64x64 dönüş noktasında açılan savrulma
+  assets/fx/chakram/catch_*        7 x 48x48 yakalama
+  assets/fx/chakram/mill_*        24 x 96x96 Çelik Değirmen dış halkası (chakram_mill_fx.gd)
+Uçuş izi sayfa değil: shaders/cakram_iz.gdshader.
 Çalıştırma: python -I tools/gen_chakram_fx.py [--onizleme <png>]   (sonra Godot --headless --import)
 """
 import math
 import os
 import random
+import re
 import sys
 
 import numpy as np
@@ -39,9 +37,10 @@ FXDIR = os.path.join(ROOT, "assets", "fx", "chakram")
 
 ROT_STEPS = 24
 SPIN_CELL = 36
-WHIRL_CELL = 40
-CUT_CELL = 64
-PING_CELL = 32
+WHIRL_CELL = 48
+CUT_CELL = 88
+PING_CELL = 64
+CATCH_CELL = 48
 MILL_CELL = 96
 FX_FPS = 30.0
 
@@ -175,49 +174,55 @@ def spin_frames(art):
     return [rotsprite(pad, 360.0 * k / ROT_STEPS) for k in range(ROT_STEPS)]
 
 
-# ------------------------------------------------------------------ dönen bıçak halkasının izi
-## Bıçaklar köşegenlerde (merkez açıları -45/45/135/225), ~80 derece; aralarında eksenlerde çentik. Dönüş saat yönünde: her bıçağın
-## ARKA ucu (merkez - 40) geride bıraktığı yayı çizer. Hilal bıçağın ucunda kalın (kenarın 1,5 px dışına taşar), geriye doğru
-## incelip söner. Gövdenin ARKASINDA çizildiği için yalnız çentiklerde + kenarın dışında görünür (bıçağın kendisini kirletmez).
-WHIRL_SPAN = 70.0  # derece, arka uçtan geriye
-BLADE_HALF = 40.0
-## (iz, kenarın dışına taşan yarıçap, iç yarıçap, saydamlık basamakları) - ilk deneme (0,62/0,40/0,20, dış 17,6) oyun ölçeğinde
-## seçilmiyordu: dış kenar 18,6'ya, çekirdek buz rengine çıktı.
-WHIRL_BANDS = ((0.0, 0.28, 0.82), (0.28, 0.6, 0.56), (0.6, 1.0, 0.3))
+# ------------------------------------------------------------------ savrulma hilali (2026-12-22, bütün çakram efektlerinin ortak dili)
+## Kullanıcı: "çakramın efekti çok kötü ve uyumsuz". Eski set kopuk saydam karecikler + 1 px halka / artı işaretiydi. Yeni dil: DOLU,
+## iki ucu sivrilen çelik hilaller; dış kenar beyaz, içe doğru buz -> çelik; koyu kontur yalnız hasar anında.
+def swoosh(L, cx, cy, head, span, r_head, r_tail, thick, alphas=((0.0, 1.0),), outline=0.0, peak=0.22, pal=None):
+    """head açısından (derece) dönüşün tersine span kadar uzanan hilal. thick = en kalın yer (peak konumunda), iki uçta 0."""
+    white, light, mid, dark = pal or (WHITE, ICE, STEEL_L, STEEL)
+    rr, ang = polar(L, cx, cy)
+    d = behind(ang, head) / span
+    on = d < 1.0
+    dc = np.clip(d, 0.0, 1.0)
+    prof = np.where(dc < peak, np.sqrt(np.clip(1.0 - (1.0 - dc / peak) ** 2, 0, 1)), np.clip(1.0 - (dc - peak) / (1.0 - peak), 0, 1) ** 0.85)
+    th = thick * prof
+    rout = r_head + (r_tail - r_head) * dc
+    m = on & (rr < rout) & (rr >= rout - th) & (th > 0.6)
+    k = (rout - rr) / np.maximum(th, 0.6)  # 0 dış kenar -> 1 iç
+    if outline > 0.0:
+        L.paint(_dilate(m) & ~m, OUT, outline)
+    for i, (d0, a) in enumerate(alphas):
+        d1 = alphas[i + 1][0] if i + 1 < len(alphas) else 1.01
+        sel = m & (dc >= d0) & (dc < d1)
+        L.paint(sel & (k >= 0.72), dark, a)
+        L.paint(sel & (k >= 0.46) & (k < 0.72), mid, a)
+        L.paint(sel & (k >= 0.2) & (k < 0.46), light, a)
+        L.paint(sel & (k < 0.2), white, a)
+    return m
 
 
-def whirl_frame(k):
-    L = Lay(WHIRL_CELL, WHIRL_CELL)
-    c = WHIRL_CELL / 2.0
-    rr, ang = polar(L, c, c)
-    rot = 360.0 * k / ROT_STEPS
-    for i in range(4):
-        tail = -45.0 + 90.0 * i - BLADE_HALF + rot
-        d = behind(ang, tail) / WHIRL_SPAN  # 0 = bıçağın arka ucu, 1 = izin sonu
-        on = d < 1.0
-        r_out = 18.6 - 2.2 * d
-        r_in = 12.0 + 3.0 * d
-        m = on & (rr >= r_in) & (rr < r_out)
-        for lo, hi, a in WHIRL_BANDS:
-            sel = m & (d >= lo) & (d < hi)
-            edge = sel & (rr >= r_out - 1.0)
-            L.paint(sel & ~edge, ICE, a)
-            L.paint(edge, WHITE if lo == 0.0 else ICE_L, a)
-    return L.image()
+def glint(L, cx, cy, r, core, rim, alpha=1.0, p=0.62):
+    """Dolu, içbükey dört köşeli parlama."""
+    if r <= 0:
+        return
+    x, y = np.abs(L.X - cx), np.abs(L.Y - cy)
+    v = (x / r) ** p + (y / r) ** p
+    L.paint(v < 1.0, rim, alpha)
+    L.paint(v < 0.78, core, alpha)
 
 
-# ------------------------------------------------------------------ Seken Çelik finali: Çelik Değirmen (madde 591)
-## Çakramın bıraktığı, yerinde dönen kopyanın DIŞ halkası: 4 dolu çelik diş (1 px koyu kontur, dış yarısı açık, dış kenarda buz
-## parıltısı, uçta beyaz) + her dişin arkasından gövdeye doğru SARMAL inen, incelen basamaklı buz izi (dither yok; ilk deneme
-## düz halka gövdeden kopuk "çember içinde çakram" gibi okunuyordu). Dönüş saat yönünde (whirl ile
-## aynı). Dış kenar ~41,5 px x 0,7475 = ~31 dünya px = testerenin hasar yarıçapı (weapon_traits.gd "mill_radius" 32).
-MILL_R = 39.0
-MILL_BLADES = 4
-MILL_SPAN = 130.0  # derece: dişin ucundan izin sonuna
-MILL_TH = 5.0
-MILL_HEAD = 0.12  # izin baştaki dolu diş kısmı (oran)
-MILL_IN = 19.0  # izin sonunda içe inme (px): 39 -> 20, gövdenin girdabına değer
-MILL_TRAIL = ((MILL_HEAD, 0.4, 0.62), (0.4, 0.7, 0.4), (0.7, 1.0, 0.2))
+def shard(L, x, y, vx, vy, size, light, dark):
+    """Dolu çelik kıymığı: hız yönünde sivri üçgen, koyu konturlu."""
+    if size < 1.0:
+        return
+    n = math.hypot(vx, vy) or 1.0
+    ux, uy = vx / n, vy / n
+    a = (L.X - x) * ux + (L.Y - y) * uy
+    b = (L.X - x) * -uy + (L.Y - y) * ux
+    m = (a > -size) & (a < size) & (np.abs(b) < (size - a) * 0.36)
+    L.paint(_dilate(m) & ~m, OUT, 0.85)
+    L.paint(m, dark, 1.0)
+    L.paint(m & (b < 0.2), light, 1.0)
 
 
 def _dilate(m):
@@ -229,129 +234,128 @@ def _dilate(m):
     return o
 
 
+# ------------------------------------------------------------------ dönüş: gövdenin çevresinde iki büyük savrulma (arkada çizilir)
+def whirl_frame(k):
+    L = Lay(WHIRL_CELL, WHIRL_CELL)
+    c = WHIRL_CELL / 2.0
+    rot = 360.0 * k / ROT_STEPS
+    rr, _ = polar(L, c, c)
+    L.paint((rr < 16.0) & (rr >= 9.0), STEEL_L, 0.3)
+    for i in range(2):
+        swoosh(L, c, c, 8.0 + 180.0 * i + rot, 172.0, 21.5, 16.5, 8.0, ((0.0, 0.92), (0.42, 0.66), (0.72, 0.4)), peak=0.2)
+    return L.image()
+
+
+# ------------------------------------------------------------------ Seken Çelik finali: Çelik Değirmen (madde 591)
+## Dış kenar ~41,5 px x 0,7475 = ~31 dünya px = testerenin hasar yarıçapı (weapon_traits.gd "mill_radius" 32).
+MILL_R = 42.0
+
+
 def mill_frame(k):
     L = Lay(MILL_CELL, MILL_CELL)
     c = MILL_CELL / 2.0
-    rr, ang = polar(L, c, c)
     rot = 360.0 * k / ROT_STEPS
-    blades = np.zeros((MILL_CELL, MILL_CELL), bool)
-    trails = np.zeros((MILL_CELL, MILL_CELL), bool)
-    parts = []
-    for i in range(MILL_BLADES):
-        head = 45.0 + 90.0 * i + rot
-        d = behind(ang, head) / MILL_SPAN  # 0 = dişin ucu, 1 = izin sonu
-        on = d < 1.0
-        th = MILL_TH * (1.0 - 0.75 * d)
-        r_c = MILL_R - MILL_IN * d
-        m = on & (np.abs(rr - r_c) < th * 0.5)
-        blade = m & (d < MILL_HEAD)
-        trail = m & (d >= MILL_HEAD)
-        blades |= blade
-        trails |= trail
-        parts.append((d, r_c, th, blade, trail))
-    for d, r_c, th, blade, trail in parts:
-        for lo, hi, a in MILL_TRAIL:
-            L.paint(trail & (d >= lo) & (d < hi), ICE, a)
-    L.paint(_dilate(blades) & ~blades & ~trails, OUT, 0.85)
-    for d, r_c, th, blade, trail in parts:
-        L.paint(blade, STEEL, 1.0)
-        L.paint(blade & (rr >= r_c), STEEL_L, 1.0)
-        L.paint(blade & (rr >= r_c + th * 0.5 - 1.0), ICE_L, 1.0)
-        L.paint(blade & (d < 0.035), WHITE, 1.0)
+    rr, _ = polar(L, c, c)
+    L.paint(rr < MILL_R - 4.0, STEEL_L, 0.16)
+    for i in range(4):
+        swoosh(L, c, c, 45.0 + 90.0 * i + rot, 118.0, MILL_R, 21.0, 11.0, ((0.0, 1.0), (0.45, 0.72), (0.74, 0.44)), outline=0.0, peak=0.2)
     return L.image()
 
 
 # ------------------------------------------------------------------ isabet: Çelik Kesik
-## Kare merkezi = çakramın merkezi (isabet anı), +x = uçuş yönü (kod döndürür; sola uçuşta flip_v - dönme yönü aynı kalsın).
-## Ön kenar (açı 0, yarıçap R) düşmana değer; dönme saat yönünde -> kenar AŞAĞI süpürür: hilal -55'ten +55'e süpürür, kuyruğu
-## incelir; temas noktasında yıldız; kıvılcımlar kenarın aşağı-ileri teğetine savrulur.
-CUT_R = 17.0
-## ilk deneme (yarıçap 15, 110 derece, en kalın 3 px) oyun ölçeğinde ~14 ekran px'lik çizik kalıyordu -> 150 derece, 4,6 px.
-CUT_HEAD = [-28.0, 30.0, 72.0, 76.0, 76.0, 76.0, 76.0, 76.0, 76.0]
-CUT_TAIL = [-76.0, -72.0, -50.0, -10.0, 30.0, 56.0, 70.0, 76.0, 76.0]
-CUT_FADE = [1.0, 1.0, 1.0, 1.0, 0.72, 0.46, 0.22, 0.0, 0.0]
-CUT_TH = 4.6
-FLASH = [2, 4, 3, 1, 0, 0, 0, 0, 0]
+## Kare merkezi = TEMAS noktası, +x = uçuş yönü (kod döndürür). Önce dolu parlama, sonra dönme yönünde (aşağı) savrulan kalın hilal +
+## bir kare geriden gelen ikinci diş, ardından öne-aşağı fırlayan dolu çelik / altın kıymıklar.
+CUT_R = 29.0
+CUT_MAIN = [(4.0, 56.0, 9.0), (40.0, 100.0, 14.0), (58.0, 116.0, 13.0), (66.0, 100.0, 10.0), (70.0, 78.0, 7.0), (72.0, 52.0, 4.4), (73.0, 30.0, 2.4), None, None]
+CUT_BACK = [None, None, (26.0, 58.0, 7.0), (46.0, 72.0, 7.5), (56.0, 60.0, 5.5), (60.0, 42.0, 3.6), None, None, None]
+CUT_GLINT = [15.0, 11.0, 0, 0, 0, 0, 0, 0, 0]
 
 
-def make_sparks(seed=7):
+def make_shards(seed=11):
     rng = random.Random(seed)
     out = []
-    for i in range(5):
-        a = math.radians(rng.uniform(40.0, 100.0))  # aşağı-ileri (dönme teğeti)
-        sp = rng.uniform(2.0, 3.0)  # px / kare
-        out.append((1 + (i % 2), math.cos(a) * sp, math.sin(a) * sp, rng.uniform(-4.0, 4.0), rng.choice((4, 5, 6))))
+    for deg, dist, size, gold in ((-34.0, 17.0, 3.2, True), (-8.0, 27.0, 4.6, False), (14.0, 18.0, 3.4, False), (30.0, 29.0, 5.0, True),
+                                  (52.0, 21.0, 4.2, False), (72.0, 27.0, 3.6, False)):
+        a = math.radians(deg + rng.uniform(-3.0, 3.0))
+        out.append((math.cos(a), math.sin(a), dist, size, gold))
     return out
 
 
-SPARKS = make_sparks()
+SHARDS = make_shards()
 
 
 def cut_frame(f):
     L = Lay(CUT_CELL, CUT_CELL)
     c = CUT_CELL / 2.0
-    rr, ang = polar(L, c, c)
-    fade = CUT_FADE[f]
-    if fade > 0.0:
-        head, tail = CUT_HEAD[f], CUT_TAIL[f]
-        span = max(1.0, head - tail)
-        u = np.clip((ang - tail) / span, 0.0, 1.0)  # 0 kuyruk -> 1 baş
-        inside = (ang >= tail) & (ang <= head)
-        th = 1.0 + (CUT_TH - 1.0) * np.sqrt(u)  # kalınlık: kuyruk 1 px -> baş CUT_TH
-        m = inside & (rr >= CUT_R - th * 0.5) & (rr < CUT_R + th * 0.5)
-        outline = inside & ~m & (rr >= CUT_R - th * 0.5 - 1.0) & (rr < CUT_R + th * 0.5 + 1.0) & (u > 0.25)
-        L.paint(outline, OUT, fade * 0.85)
-        L.paint(m, STEEL_L, fade)
-        L.paint(m & (rr >= CUT_R - th * 0.5 + 1.0), ICE, fade)
-        L.paint(m & (rr >= CUT_R - th * 0.5 + 1.0) & (rr < CUT_R + th * 0.5 - 1.0), ICE_L, fade)
-        L.paint(m & (u > 0.55) & (np.abs(rr - CUT_R - 0.3) < 0.8), WHITE, fade)
-    if FLASH[f] > 0:
-        star4(L, c + CUT_R, c + 1.0, FLASH[f], WHITE, ICE, 1.0)
-    for (age0, vx, vy, gy, life) in SPARKS:
-        age = f - age0
-        if age < 0 or age >= life:
+    ox = c - CUT_R + 6.0
+    if CUT_BACK[f]:
+        h, sp, th = CUT_BACK[f]
+        swoosh(L, ox - 11.0, c, h, sp, CUT_R, CUT_R, th, outline=0.85, peak=0.42)
+    if CUT_MAIN[f]:
+        h, sp, th = CUT_MAIN[f]
+        swoosh(L, ox, c, h, sp, CUT_R, CUT_R, th, outline=0.85, peak=0.42)
+    if CUT_GLINT[f]:
+        glint(L, c, c, CUT_GLINT[f], WHITE, GOLD_H)
+    for (ux, uy, dist, size, gold) in SHARDS:
+        t = (f - 2) / 6.0
+        if t < 0.0:
             continue
-        k = age / float(life)
-        x = c + CUT_R + vx * (age + 0.5)
-        y = c + 2.0 + vy * (age + 0.5) + 0.15 * gy * age * age * 0.1
-        ln = 3.0 if k < 0.4 else (2.0 if k < 0.75 else 1.0)
-        n = math.hypot(vx, vy)
-        col = WHITE if k < 0.3 else (ICE if k < 0.65 else STEEL_L)
-        L.line(x, y, x - vx / n * ln, y - vy / n * ln, col, 1.0 if k < 0.65 else 0.72)
+        go = 10.0 + dist * (1.0 - (1.0 - t) ** 2)
+        shard(L, c + ux * go, c + uy * go, ux, uy, size * (1.0 - t * t), GOLD_H if gold else WHITE, GOLD if gold else STEEL_L)
     return L.image()
 
 
-# ------------------------------------------------------------------ dönüş noktası parıltısı / yakalama
-PING_STAR = [2, 4, 5, 4, 2, 1]
-PING_RING = [(7.0, 0.72), (10.0, 0.46), (12.5, 0.3), (14.0, 0.18), (0.0, 0.0), (0.0, 0.0)]
+# ------------------------------------------------------------------ dönüş noktası: çakram yön değiştirirken açılan savrulma
+PING = [(40.0, 120.0, 20.0, 7.0), (110.0, 165.0, 23.0, 9.0), (175.0, 165.0, 25.5, 8.0), (225.0, 140.0, 27.0, 6.0), (260.0, 105.0, 28.0, 4.0),
+        (284.0, 66.0, 28.5, 2.4)]
 
 
 def ping_frame(f):
     L = Lay(PING_CELL, PING_CELL)
     c = PING_CELL / 2.0
-    r, a = PING_RING[f]
-    if a > 0.0:
-        ring(L, c, c, r, ICE_L, a)
-    star4(L, c, c, PING_STAR[f], GOLD_W, GOLD_H, 1.0 if f < 4 else 0.72)
+    h, sp, r, th = PING[f]
+    for i in range(2):
+        swoosh(L, c, c, h + 180.0 * i, sp, r, r - 5.0, th, peak=0.25)
     return L.image()
 
 
-CATCH_RING = [(14.0, 0.3), (11.5, 0.46), (9.0, 0.72), (6.5, 1.0), (0.0, 0.0), (0.0, 0.0), (0.0, 0.0)]
-CATCH_STAR = [0, 0, 0, 2, 5, 3, 1]
+# ------------------------------------------------------------------ yakalama: içe toplanan savrulma + dolu altın parlama
+CATCH = [(20.0, 130.0, 21.0, 6.0), (100.0, 140.0, 17.0, 6.0), (180.0, 130.0, 12.0, 5.0), None, None, None, None]
+CATCH_GLINT = [0, 0, 6.0, 13.0, 10.0, 6.5, 3.5]
 
 
 def catch_frame(f):
-    L = Lay(PING_CELL, PING_CELL)
-    c = PING_CELL / 2.0
-    r, a = CATCH_RING[f]
-    if a > 0.0:
-        ring(L, c, c, r, GOLD_L, a, 1.4)
-        ring(L, c, c, r + 1.0, GOLD_D, a * 0.6)
-    star4(L, c, c, CATCH_STAR[f], WHITE, GOLD_H, 1.0 if f < 6 else 0.72)
+    L = Lay(CATCH_CELL, CATCH_CELL)
+    c = CATCH_CELL / 2.0
+    if CATCH[f]:
+        h, sp, r, th = CATCH[f]
+        for i in range(2):
+            swoosh(L, c, c, h + 180.0 * i, sp, r, r + 2.0, th, peak=0.25)
+    glint(L, c, c, CATCH_GLINT[f], WHITE, GOLD_H)
     return L.image()
 
 
 # ------------------------------------------------------------------ kayıt
+def _read_uids(path):
+    if not os.path.exists(path):
+        return []
+    with open(path, encoding="utf-8") as fh:
+        head = fh.read(600).split("\n")[:4]
+    return [re.search(r'uid="uid://[^"]+"', ln) for ln in head if ln.startswith(("[gd_resource", "[ext_resource"))]
+
+
+def _keep_uids(path, uids):
+    """Yeniden üretim .tres'in uid'lerini düşürmesin."""
+    if len(uids) != 2 or None in uids:
+        return
+    with open(path, encoding="utf-8") as fh:
+        t = fh.read()
+    t = t.replace('type="SpriteFrames" format=3]', 'type="SpriteFrames" format=3 %s]' % uids[0].group(0), 1)
+    t = t.replace('type="Texture2D" path', 'type="Texture2D" %s path' % uids[1].group(0), 1)
+    with open(path, "w", encoding="utf-8", newline="\n") as fh:
+        fh.write(t)
+
+
 def save_sheet(frames, out_dir, name, anim, fps, loop):
     w, h = frames[0].size
     sheet = Image.new("RGBA", (w * len(frames), h), (0, 0, 0, 0))
@@ -365,7 +369,10 @@ def save_sheet(frames, out_dir, name, anim, fps, loop):
     png = os.path.join(out_dir, "%s_sheet.png" % name)
     sheet.save(png)
     res = "res://" + os.path.relpath(png, ROOT).replace("\\", "/")
-    write_sprite_frames(os.path.join(out_dir, "%s_frames.tres" % name), res, w, h, [(anim, (0, 0), len(frames), loop, float(fps))])
+    tres = os.path.join(out_dir, "%s_frames.tres" % name)
+    uids = _read_uids(tres)
+    write_sprite_frames(tres, res, w, h, [(anim, (0, 0), len(frames), loop, float(fps))])
+    _keep_uids(tres, uids)
     print("wrote", png, sheet.size, "kare", len(frames))
     return sheet
 
@@ -393,9 +400,9 @@ def main():
     sheets = []
     sheets.append(save_sheet(spin_frames(art), WDIR, "spin", "spin", 0.0, False))
     sheets.append(save_sheet([whirl_frame(k) for k in range(ROT_STEPS)], FXDIR, "whirl", "spin", 0.0, False))
-    sheets.append(save_sheet([cut_frame(f) for f in range(len(CUT_HEAD))], FXDIR, "cut", "play", FX_FPS, False))
-    sheets.append(save_sheet([ping_frame(f) for f in range(len(PING_STAR))], FXDIR, "ping", "play", FX_FPS, False))
-    sheets.append(save_sheet([catch_frame(f) for f in range(len(CATCH_STAR))], FXDIR, "catch", "play", FX_FPS, False))
+    sheets.append(save_sheet([cut_frame(f) for f in range(len(CUT_MAIN))], FXDIR, "cut", "play", FX_FPS, False))
+    sheets.append(save_sheet([ping_frame(f) for f in range(len(PING))], FXDIR, "ping", "play", FX_FPS, False))
+    sheets.append(save_sheet([catch_frame(f) for f in range(len(CATCH))], FXDIR, "catch", "play", FX_FPS, False))
     sheets.append(save_sheet([mill_frame(k) for k in range(ROT_STEPS)], FXDIR, "mill", "spin", 0.0, False))
     if "--onizleme" in sys.argv:
         preview(sys.argv[sys.argv.index("--onizleme") + 1], sheets)

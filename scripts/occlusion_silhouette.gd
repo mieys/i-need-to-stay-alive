@@ -135,7 +135,8 @@ static func _creature_visual(n: Node2D) -> Node2D:
 	if n.has_meta("_foot_visual"):
 		var v: Variant = n.get_meta("_foot_visual")
 		if is_instance_valid(v):
-			return v as Node2D
+			var body: Node = n.get_node_or_null("Sprite") if v == n else null
+			return body as Node2D if body is AnimatedSprite2D else v as Node2D
 	for child_name in ["Sprite2D", "AnimatedSprite2D"]:
 		var c: Node = n.get_node_or_null(child_name)
 		if c is Sprite2D or c is AnimatedSprite2D:

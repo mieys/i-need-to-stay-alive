@@ -1,7 +1,6 @@
 extends Area2D
 
 
-const FloatingText := preload("res://scenes/floating_text.tscn")
 const DropAttractionScript := preload("res://scripts/drop_attraction.gd")
 const DropShadowScript := preload("res://scripts/drop_shadow.gd")
 
@@ -50,6 +49,8 @@ func _on_body_entered(body: Node) -> void:
 		return
 
 	if NetworkManager.net_active(self) and get_meta("network_spawned", false):
+		if not body.is_in_group("player"):
+			return
 		var drop_id: int = int(get_meta("drop_network_id", 0))
 		if drop_id > 0:
 			NetworkManager.request_drop_pickup.rpc_id(NetworkManager._host_peer_id(), drop_id, "magnet")
@@ -69,10 +70,12 @@ func _on_body_entered(body: Node) -> void:
 
 	get_tree().call_group("xp_orbs", "attract_to_player", target_peer_id)
 	get_tree().call_group("gold_drops", "attract_to_player", target_peer_id)
-	var ft = FloatingText.instantiate()
-	get_tree().current_scene.add_child(ft)
-	ft.global_position = body.global_position + Vector2(14, -34)
-	ft.setup("MIKNATIS!", Color(0.85, 0.35, 0.95))
+	var ft_scene: PackedScene = load("res://scenes/floating_text.tscn") as PackedScene
+	if ft_scene != null:
+		var ft: Node = ft_scene.instantiate()
+		get_tree().current_scene.add_child(ft)
+		ft.global_position = body.global_position + Vector2(14, -34)
+		ft.setup("MIKNATIS!", Color(0.85, 0.35, 0.95))
 	if NetworkManager.net_active(self):
 		NetworkManager.sync_magnet_pickup.rpc(target_peer_id)
 		var drop_id: int = int(get_meta("drop_network_id", 0))

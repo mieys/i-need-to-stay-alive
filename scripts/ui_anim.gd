@@ -265,7 +265,7 @@ func _fade_in(ci: CanvasItem, delay: float, dur: float, from_alpha: float = 0.0)
 			ci.remove_meta(META_ALPHA))
 
 
-func _on_root_child(n: Node) -> void:
+func _on_root_child(n: Variant) -> void:
 	if not is_instance_valid(n) or n != get_tree().current_scene:
 		return
 	if not _first_scene_seen:

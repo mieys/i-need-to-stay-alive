@@ -7,7 +7,7 @@ from PIL import Image, ImageDraw, ImageFont
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.normpath(os.path.join(HERE, "..", "..", ".."))
-SRC = os.path.join(os.path.expanduser("~"), "Desktop", "Genel iconlar")
+SRC = os.path.join(os.path.expanduser("~"), "Desktop", "I need to stay alive", "Genel iconlar")
 CODES = {"48-Curse": "CUR", "Aeromancer": "AER", "Archer": "ARC", "Barbarian": "BAR", "Blood-Mage": "BLD", "Buff": "BUF",
          "Crossbowman": "CRS", "Cryomancer": "CRY", "Debuff": "DEB", "Demon-Skill-Icons-32x32": "DM1", "Demon-Skill-Icons-Pixel": "DM2",
          "Druid": "DRU", "Earthbender": "EAR", "Fairy": "FAI", "Free-Paladin": "PAL", "Free-Swordsman": "SWO", "Free-Undead": "UND",

@@ -217,6 +217,15 @@ def demirci():  # Bram, demirci tank (Kor Ocagi, Kizgin Ors): koyu demirhane duv
     return im
 
 
+def arashi():  # Arashi Ken, ruzgar yumruklari (Kasirga): acik firtina gogu + ince ruzgar kivrimlari; gri baslik -> karsit sicak-koyu turkuaz zemin
+    im = bands(["#1f4a50", "#27595c", "#32696a", "#437c78"], [3, 3, 3, 2])
+    px(im, [(x, 5) for x in range(1, 9)] + [(9, 4), (9, 3), (8, 2), (7, 3)], "#a8dcd0")
+    px(im, [(x, 9) for x in range(20, 27)] + [(19, 8), (19, 7), (20, 6), (21, 7)], "#a8dcd0")
+    px(im, [(x, 16) for x in range(0, 5)] + [(5, 15), (5, 14), (4, 13)], "#7fc0b8")
+    px(im, [(x, 18) for x in range(23, 28)] + [(22, 17), (22, 16), (23, 15)], "#7fc0b8")
+    return im
+
+
 CHARS = [
     (1, "Talon", "talha", talon, "Ayna Formu kırmızı-siyahı + ayna kıymıkları"),
     (2, "Oakley", "oyku", oakley, "Çayır + küçük çiçekler (arı, sarmaşık, çiçek kiti)"),
@@ -234,6 +243,7 @@ CHARS = [
     (15, "Cadı", "cadi", cadi, "Bataklık gecesi + zehir dumanı + hilal"),
     (16, "Freya", "pembe", freya, "Soğuk alacakaranlık + pembe kristal kıymıkları"),
     (17, "Bram", "demirci", demirci, "Demirhane duvarı + arkada kızgın ocak ağzı"),
+    (18, "Arashi Ken", "arashi", arashi, "Turkuaz fırtına göğü + ince rüzgar kıvrımları"),
 ]
 
 

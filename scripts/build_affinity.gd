@@ -185,7 +185,7 @@ static func offer_fit(prof: Dictionary, e: Dictionary) -> float:
 	match str(e.get("type", "")):
 		"weapon":
 			return weapon_fit(prof, str(e.get("key", "")))
-		"wupgrade", "wplus", "wgroup":
+		"wupgrade", "wplus":
 			var ws: Dictionary = prof.get("weapon_share", {})
 			var n: int = maxi(1, ws.size())
 			if n <= 1:

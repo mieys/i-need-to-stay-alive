@@ -5,11 +5,18 @@ const Art := preload("res://scripts/boot_art.gd")
 const Order := preload("res://scripts/boot_order_list.gd")
 const SPLASH_SCENE := "res://scenes/splash_screen.tscn"
 const MENU_SCENE := "res://scenes/main_menu.tscn"
+## Karakter seçimi / lobi önizlemesinin sahneleri (madde 1412): açılış ekranının ARKASINDA yüklenir (tek yükleyici iş
+## parçacığı, ana iş parçacığı yalnız halkayı çizer = kilitlenme yok). `showcase_preload.gd` sabitleriyle aynı olmalı
+## (tests/test_showcase_preload.gd denetler); burada preload etmek ana iş parçacığında ağır derleme yapardı.
+const PREVIEW_MAIN := "res://scenes/main.tscn"
+const PREVIEW_MAP := "res://scenes/antrenman_baked.tscn"
+const LOBBY_MENU_SCENE := "res://scenes/lobby_menu.tscn"
+const ROOM_LOBBY_SCENE := "res://scenes/room_lobby.tscn"
 const POLL_MSEC := 15
 const FADE_TIME := 0.25
 const SETTLE_FRAMES := 2
 const GIVE_UP_SEC := 60.0
-const HANG_MSEC := 45000
+const HANG_MSEC := 90000
 const PLAIN_ARG := "--acilis-sade"
 
 var _active: bool = false
@@ -39,6 +46,10 @@ static func boot_paths() -> PackedStringArray:
 			out.append(str(ProjectSettings.get_setting(key)).trim_prefix("*"))
 	out.append(SPLASH_SCENE)
 	out.append(MENU_SCENE)
+	out.append(PREVIEW_MAIN)
+	out.append(PREVIEW_MAP)
+	out.append(LOBBY_MENU_SCENE)
+	out.append(ROOM_LOBBY_SCENE)
 	return out
 
 
@@ -90,6 +101,12 @@ func _process(delta: float) -> void:
 
 func dismiss(fade: bool = false) -> void:
 	set_process(false)
+	if not _held.is_empty():
+		# Açılışta yüklenen önizleme sahneleri bırakılırsa önbellekten düşer: ön yükleyiciye devret (madde 1412).
+		var sp: GDScript = load("res://scripts/showcase_preload.gd")
+		if sp != null:
+			sp.adopt_boot(_held)
+			print("boot_screen: önizleme sahneleri devralındı: %s" % str(sp.is_done()))
 	_held.clear()
 	if _root == null:
 		return
@@ -121,6 +138,7 @@ func _load_behind_animation() -> void:
 		RenderingServer.force_sync()
 		OS.delay_msec(POLL_MSEC)
 	_held.append_array(thread.wait_to_finish())
+	print("boot_screen: açılış yüklemesi: iş parçacığı %d ms, motor başlangıcından toplam %d ms (önizleme sahneleri dahil)" % [Time.get_ticks_msec() - started, Time.get_ticks_msec()])
 
 
 func _restart_plain() -> void:

@@ -3,10 +3,10 @@ extends RefCounted
 
 const GROUP := &"ev_isisi"
 const KINDS: Array[String] = ["somine", "soba", "kazan_ocak"]
-const RADIUS := 72.0
+const RADIUS := 800.0
 const TICK := 1.0
-const HEAL_PERCENT_PER_SEC := 0.02
-const SHIELD_PERCENT_PER_SEC := 0.02
+const HEAL_PERCENT_PER_SEC := 0.03
+const SHIELD_PERCENT_PER_SEC := 0.03
 
 
 static func mark(node: Node2D, kind: String) -> void:

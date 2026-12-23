@@ -1,9 +1,9 @@
-# ÖNİZLEME (2026-12-20, kullanıcı: tek düz büyük yol + üstte Uçan Şeytan ormanı + altta geçilmez orman). gen_kale_vadisi.py türevi, OYUNA YAZMAZ.
+# TEK YOLLU KALE VADİSİ (kullanıcı 2026-12-20 "kur"): ortada tek düz büyük yol, üstte Uçan Şeytan ormanı, altta geçilmez orman. Oyundaki harita BUDUR;
+# gen_kale_vadisi.py eski iki koridorlu harita. Kullanım: python tools/kale_vadisi/gen_tek_yol.py [--write] -> tek_yol/onizleme_2.png ; --write: tmx + meta + minimap + sis
 # KALE VADİSİ: Kale Kuşatması modunun tek parça kara haritası (kullanıcı çizimi 2026-12-19, cizim.jpg; LoL Twisted Treeline esini).
 # Sol mavi = ev, sağ mavi = yaratık kalesi, turuncu = silah standları, kırmızı = düşman kuleleri, mor = Uçan Şeytan ini, kahverengi = engeller,
 # yeşil = geçilmez sisli orman. Çizimde 5 px = 1 hücre (OX / OY kaydırma). Karolar, ev, kale, kıyı kuralları tools/dort_kose üreteçlerinden gelir;
 # eski iki adalı harita (harita/iki_ada.tmx) ve üreteci olduğu gibi durur.
-# Kullanım: python tools/kale_vadisi/gen_kale_vadisi.py [--write] -> out/onizleme_2.png ; --write: tmx + meta + minimap + sis dokusu
 import hashlib
 import math
 import os
@@ -393,6 +393,8 @@ def katmanlar():
         if grp in ('Su', 'Köprü'):
             continue
         out.append((grp, ad))
+        if ad == 'Orman parçaları':
+            out.append((grp, SIS_ORMANI))   ## yalnız oyuncuya engel (terrain_collision.gd FOREST_PLAYER_ONLY_LAYER)
         if ad == 'Orman parçaları 2':
             out.append((grp, TEPE))         ## tepenin çimeni oyunda z 2 (forest_canopy.gd): üstündeki ağaçlar ayrı katman
         if ad == 'Orman parçaları 3':
@@ -406,10 +408,52 @@ def vec(x, y):
     return 'Vector2(%d, %d)' % (round(x), round(y))
 
 
+def vec(x, y):
+    return 'Vector2(%d, %d)' % (round(x), round(y))
+
+
+def meta_yaz(path, taban, kutular, agaclar, mesale, isci):
+    a0, b0, a1, b1 = DOGUS_ALAN
+    sx, sy = G.SPAWN
+    yol = lambda pts: '[%s]' % ', '.join(vec(x * T, y * T) for x, y in pts)
+    cx, cy = BOSS[0], BOSS[1]
+    satir = ['extends RefCounted', '', '',
+             'const PLAY_CELLS := Rect2i(%d, %d, %d, %d)' % PLAY,
+             'const SPAWN := %s' % vec(sx * T + 8, sy * T + 8),
+             'const YARATIK_USSU := Rect2(%d, %d, %d, %d)' % (a0 * T, b0 * T, (a1 - a0 + 1) * T, (b1 - b0 + 1) * T),
+             'const KALE := Rect2(%d, %d, %d, %d)' % (2992, 992, 136, 192),       ## yalnız eski kuşatma (legacy_siege) çekirdeğinin yeri; çizimi yok
+             'const DOGU_ORMANI := Rect2(%d, %d, %d, %d)' % (188 * T, ORMAN_DOGU[1] * T, (ORMAN_DOGU[0] - 188) * T, (ORMAN_DOGU[2] - ORMAN_DOGU[1]) * T),
+             'const SILAH_STANDLARI: Array[Vector2] = [%s]' % ', '.join(vec((x + 1) * T, (y + 1) * T) for x, y in STANDLAR),
+             'const RUN_KALDIRIMLARI: Array = [%s]' % ', '.join('["%s", %s]' % (ad, vec(x * T, y * T)) for ad, x, y, _, _ in RUNLER),
+             'const KULELER: Array[Vector2] = [%s]' % ', '.join([vec(x * T, (y + 1) * T) for x, y in KULELER] + [vec(*q) for q in YOL_KULELERI]),
+             'const BIZIM_KULELER: Array[Vector2] = [%s]' % ', '.join(vec(*q) for q in BIZIM_KULELER),
+             'const MESALELER: Array[Vector2] = [%s]' % ', '.join(vec(*q) for q in mesale),
+             'const KAMP := {"cadirlar": [%s], "uretici": %s, "depo": %s, "araba": %s, "kapi": %s, "patika": [%s], "agaclar": [%s]}' % (
+                 ', '.join(vec(*q) for q in CADIRLAR), vec(*URETICI), vec(*DEPO), vec(*ARABA), vec(KAPI[0] * T, (KAPI[1] + KAPI[2]) * T // 2),
+                 ', '.join(vec(x * T, y * T) for x, y in PATIKA), ', '.join(vec(*q) for q in isci)),
+             'const KALE_TABANLARI: Array = [%s]' % ', '.join('[Rect2i(%d, %d, %d, %d), %d]' % t for t in taban),
+             'const YOLLAR: Array = [%s, %s]' % (yol(UST_YOL), yol(ALT_YOL)),
+             'const ORMAN_KAMPLARI: Array[Vector2] = []',
+             'const ORMAN_AGACLARI: Array = [%s]' % ', '.join('[Vector2(%g, %g), [%s]]' % (x, y, ', '.join('Vector2i(%d, %d)' % c for c in h)) for x, y, h in agaclar),
+             'const ORMAN_KUTULARI: Array[Vector2] = [%s]' % ', '.join(vec(x * T + 8, y * T + 12) for x, y in kutular),
+             'const ORMAN_BOSS_ALANLARI: Array[Vector2] = [%s]' % vec(cx * T, cy * T),
+             'const BOSS_INI: Array[Vector2] = [%s]' % ', '.join(vec(x * T, y * T) for x, y in IN)] + KR.oyuna_yaz()
+    open(path, 'w', encoding='utf-8', newline='\n').write('\n'.join(satir) + '\n')
+
+
 BAHCE = []                      ## avludaki ağaçlı çimen köşeler kalktı (kullanıcı 2026-12-20)
 DOGUS = (4, 14, 12, 18)         ## yaratık doğuş hücreleri, KALE'ye göre (x0, y0, x1, y1 dahil): kapının önü
 KUTULAR = [(155, 36), (161, 33), (163, 38), (157, 32), (96, 47), (106, 38), (110, 36), (84, 92), (126, 84), (151, 90), (176, 61), (114, 33)]
 TEK_AGAC = 60
+## DOĞU ORMANI (kullanıcı 2026-12-23: "kaleyi ve duvarlarını kaldır, yaratıklar sağdan ormandan rastgele çıksın"): açıklığın doğu kenarı ağaçlık.
+## Yaratık içinden yürür, oyuncu giremez ("Sis ormanı" katmanı). USTTE / ALTTA = ağaçlığın satır sınırı, DOGUS_SUTUN = doğuş sütunları.
+ORMAN_DOGU = (203, 47, 96)
+DOGUS_ALAN = (191, 51, 200, 92)
+SIS_ORMANI = 'Sis ormanı'
+## yaratıkların yürüyüşü: aynı yolun üst ve alt şeridi (kuleler ortada durur)
+UST_YOL = [(183, 69.4), (170, 68.8), (140, 68.6), (110, 69), (90, 68.8), (78, 69.5)]
+ALT_YOL = [(183, 76.4), (170, 76.4), (140, 76.4), (110, 76.6), (90, 76.2), (78, 74)]
+IN = [(BOSS[0] + 14 * math.cos(k * math.pi / 6), BOSS[1] + 1 + 9.5 * math.sin(k * math.pi / 6)) for k in range(12)]
 
 
 
@@ -427,12 +471,11 @@ def setler():
 
 def lanet(W_, H_, k=1):
     yy, xx = np.mgrid[0:H_ * k, 0:W_ * k] / float(k)
-    d = 5.0 * np.sin(yy / 7.3 + 1.1) + 3.0 * np.sin(yy / 3.1 + xx / 9.0) + 2.5 * np.sin(xx / 4.7 - yy / 5.9)
-    t = KR.yumusak(142.0, 186.0, xx + d)
-    return t          ## kullanıcı 2026-12-20: Uçan Şeytan ininde mor leke yok
+    return np.zeros_like(xx)          ## kullanıcı 2026-12-23: sağ taraf mor değil, her yer aynı renk
 
 
 KR.lanet = lanet
+KR.MOR = False
 KR.YER = [
     ('alevli', 177.5, 63), ('alevli', 177.5, 84), ('kafa_cubuk', 172, 64.8), ('kafa_cubuk', 172, 80.8), ('kafa_sirik', 167, 64.8), ('kafa_sirik', 167, 80.8),
     ('kafa_cubuk', 161, 64.8), ('kafa_cubuk', 161, 80.8), ('carpi', 169.5, 63), ('carpi', 169.5, 83.4),
@@ -453,6 +496,38 @@ KR.YER = [
 ]
 
 
+KR.YER = [q for q in KR.YER if q[1] < 184]      ## kale avlusunun nesneleri kaleyle birlikte kalktı
+
+
+def dogu_kenar(yy):
+    """açıklığın doğu kenarı (sütun): düz çizgi değil, ağaçlık girintili çıkıntılı"""
+    return 186.6 + 1.5 * np.sin(yy / 4.3 + 0.6) + 0.9 * np.sin(yy / 1.9)
+
+
+def citsiz_yasak(cit_im):
+    """ağaçlığın ağaçları çite binmesin (px)"""
+    return KR.buyut(np.array(cit_im)[..., 3] > 0, 3).astype(np.uint8)
+
+
+def dogu_ormani(m, ist, bant, toprak, dolu):
+    """yaratıkların içinden çıktığı ağaçlık: derinlik sıralı ağaçlar, gövdeler arasında en az iki hücre geçit; yolun ağzı açık"""
+    r = random.Random(SEED + 11)
+    trees, shrubs, _ = G.load_stamps()
+    yer = []
+    yol = G._dilate8(toprak)
+    hucre = [(int(y), int(x)) for y, x in zip(*np.nonzero(bant & ~yol))]
+    r.shuffle(hucre)
+    for y, x in hucre:
+        if any(abs(x - a) < 5 and abs(y - b) < 4 for b, a in yer):
+            continue
+        st = r.choice(trees)
+        if any(yol[min(b, H - 1), a] for a, b, _ in G.stamp_cells(st, x, y) if b >= y - 1):
+            continue
+        if ist.sigdir(m, KORU_KATMAN, st, x, y, 260, dolu):
+            yer.append((y, x))
+    return len(yer)
+
+
 def main():
     os.makedirs(OUT, exist_ok=True)
     G.W, G.H = W, H
@@ -461,9 +536,6 @@ def main():
     if not any(g == C.CIT_GID for g, _ in G.TILESETS):
         G.TILESETS.append((C.CIT_GID, C.CIT_TSX.replace(os.sep, '/')))
         G.TILESETS.append((EV_GID, CE.EXT_TSX))
-    lan = KR.lanet(W, H)
-    kay = setler()
-    BOYA[0] = lambda g, x, y: KR.cevir(g, kay) if KR.lanetli_mi(x, y, lan) else g
     r = random.Random(SEED)
     G.rng = random.Random(SEED + 1)
     m = G.Map()
@@ -474,7 +546,8 @@ def main():
         m.g[k] = np.zeros((H, W), np.int64)
     m.g['Zemin Çimen'][:] = G.GRASS
 
-    duvar, engel, taban, ic = sur(m, r)
+    eski_duvar, _, _, eski_ic = sur(m, r)       ## yalnız batıdaki ağaç dizilişi aynı kalsın diye (rastgele sıra)
+    duvar, ic, taban = np.zeros((H, W), bool), np.zeros((H, W), bool), []
     cit_yol = C.sekiz_yon(sinir())
     direk = C.direkler(cit_yol)
     kx0, ky0, ky1 = KAPI
@@ -485,12 +558,15 @@ def main():
     C.cit_ciz(cit_im, direk[:kes[0]])
     C.cit_ciz(cit_im, direk[kes[-1] + 1:])
     mesale = C.mesale_yerleri(direk, (kx0 * T, ky0 * T, ky1 * T))
-    acik = cokgen(cit_yol + [(200, 46), (200, 97)])
-    dogu = np.zeros((H, W), bool)
-    dogu[:, 188:] = True
-    acik = (acik & ~dogu) | ic | duvar
+    yy, xx = np.mgrid[0:H, 0:W]
+    genis = cokgen(cit_yol + [(200, 46), (200, 97)])
+    eski = (genis & (xx < 188)) | eski_ic | eski_duvar
+    G.tidy(eski)
+    ox1, oy0, oy1 = ORMAN_DOGU
+    acik = genis & (xx < dogu_kenar(yy))
     G.tidy(acik)
-    dis = ~acik
+    bant = ~acik & (xx >= 180) & (xx < ox1 + 1.4 * np.sin(yy / 3.7)) & (yy >= oy0) & (yy < oy1) & (genis | (xx >= 187))
+    dis = ~acik & ~bant
 
     ## engeller
     parca = cizim_engelleri()
@@ -528,9 +604,9 @@ def main():
     koru_tum = np.zeros((H, W), bool)
     for a in korular.values():
         koru_tum |= a
-    kapali = G._dilate8(m.P | m.R | koru_tum) | G._dilate8(dis) | duvar
-    toprak &= ~kapali & acik
-    toprak[:, 188:] = False
+    kapali = G._dilate8(m.P | m.R | koru_tum) | G._dilate8(dis)
+    toprak &= ~kapali
+    toprak &= (xx < 183) | (np.abs(yy + .5 - 72.0) < 6.2 * np.clip(1.0 - (xx - 183) / 17.0, 0, 1))      ## yol ağaçlıkta daralıp biter
     toprak = ac(toprak, 3)
     patika = np.zeros((H, W), bool)
     pat = yumusak(PATIKA, 2, False, True)
@@ -563,11 +639,11 @@ def main():
         assert st is not None, ('işçi ağacı sığmadı', x, y)
         dolu[(y + 1) * T:71 * T, x * T - 12:x * T + 28] = True      ## ağaçla yol arası boş
         isci.append(((x - st['w'] // 2 + st['w'] / 2.0) * T, (y + 1) * T - 4))
-    ilk_dolu = dolu.copy()
-    ist.kayit = []
-    print('dış orman', ist.orman(m, ORMAN_KATMAN, dis, r, trees, shrubs, dolu))
-    print('sur dibi (sökülen, yeni)', sur_dibi(m, ist, duvar, dis, trees, shrubs, ilk_dolu))
-    ist.kayit = None
+    dolu |= np.kron(bant.astype(np.uint8), np.ones((T, T), np.uint8)) > 0
+    print('dış orman', ist.orman(m, ORMAN_KATMAN, ~eski, r, trees, shrubs, dolu))
+    print('kalenin yerine orman', ist.orman(m, ORMAN_KATMAN, dis & eski, random.Random(SEED + 7), trees, shrubs, dolu))
+    dogu_dolu = citsiz_yasak(cit_im) > 0
+    print('doğu ormanı ağacı', dogu_ormani(m, ist, bant, m.dirt_zone, dogu_dolu))
     for x, y in direk:
         m.occ[y // T - 3:y // T + 3, x // T - 2:x // T + 3] = True
     for k, a in korular.items():
@@ -596,6 +672,7 @@ def main():
     for y, x in zip(*np.nonzero(dis)):
         if not w[y, x]:
             w[y, x] = G.WALL_INVIS
+    m.g[SIS_ORMANI][bant] = G.WALL_INVIS
     ## güney çiti: ayak gövde merkezinin ~13 px altında; çit hücresi + üstündeki satır kapalı (çitin üstüne basılmasın)
     citli = np.array(cit_im)[..., 3].reshape(H, T, W, T).any(axis=(1, 3))
     for y, x in zip(*np.nonzero(citli & acik)):
@@ -633,8 +710,6 @@ def main():
     print('süs', G.place_sus(m))
     m.g['Zemin Çimen'][:] = gecici
     G.swap_house(m)
-    taban = sur_ciz(m, r, engel, taban, ic, duvar)
-    U._sus_sil  # noqa: B018
     yer = np.zeros((H, W), bool)
     for x, y in STANDLAR:
         yer[y - 2:y + 2, x - 1:x + 3] = True
@@ -666,7 +741,7 @@ def main():
     ## KARANLIK MAKYAJ: lanetli yerde çiçek yok; hikâye nesneleri en yakın boş yere oturur
     yy_, xx_ = np.mgrid[0:H, 0:W]
     for k in ('Çiçekler 1', 'Çalılar', 'Orman parçaları 3'):
-        m.g[k][(lan > 0.45) & ((xx_ * 7 + yy_ * 13) % 5 > 0 if k != 'Çiçekler 1' else True)] = 0
+        m.g[k][bant & ((xx_ * 7 + yy_ * 13) % 5 > 1 if k != 'Çiçekler 1' else True)] = 0
     YERDE = {'Zemin Toprak', 'Zemin Çimen', U.ZEMIN, 'Orman parçaları', 'Orman parçaları 2'}
     SUS = {'Çiçekler 1', 'Çalılar', 'Orman parçaları 3', 'Kale zemin'}
     sakla = {k: m.g[k].copy() for _, k in G.LAYERS}
@@ -688,7 +763,7 @@ def main():
     dolu |= KR.buyut(bitki & ~dis_orman, KR.ARALIK) | dis_orman | cit_px      ## dış orman çitin arkasında
     bitki |= cit_px
     dolu |= np.kron((yer | m.P | ((w != 0) & (w != G.WALL_INVIS))).astype(np.uint8), np.ones((T, T), np.uint8)) > 0
-    dolu[(KALE[1] + DOGUS[1]) * T:(KALE[1] + DOGUS[3] + 1) * T, (KALE[0] + DOGUS[0]) * T:(KALE[0] + DOGUS[2] + 1) * T] = True
+    dolu |= np.kron(bant.astype(np.uint8), np.ones((T, T), np.uint8)) > 0
     once = ulasilan(acik & (w == 0))
     print('kayan', KR.yerlestir(dolu, m.dirt_zone, (w != 0) | duvar, 28))
     for ad, x, y in KR.YER:
@@ -719,23 +794,18 @@ def main():
     son = ulasilan(bos)
     assert not (once & bos & ~son).any(), ('kapanan yer', int((once & bos & ~son).sum()))
     gen = ~G._dilate8(~bos)
-    assert ulasilan(gen)[KALE[1] + DOGUS[1] + 2, KALE[0] + DOGUS[0] + 4], 'yol dar'
+    ulas = ulasilan((acik | bant) & (w == 0))
+    a0, b0, a1, b1 = DOGUS_ALAN
+    kopuk = bant[b0:b1 + 1, a0:a1 + 1] & (w[b0:b1 + 1, a0:a1 + 1] == 0) & ~ulas[b0:b1 + 1, a0:a1 + 1]
+    assert bant[b0:b1 + 1, a0:a1 + 1].all() and not kopuk.any(), ('doğuş alanı ağaçlığın dışına taşıyor / kopuk', int(kopuk.sum()))
     assert ulasilan(gen)[BOSS[1], BOSS[0]], 'in yolu dar'
-    assert (once & ~bos).sum() > 100, 'nesnelerin gövdesi kayboldu'
+    assert (once & ~bos).sum() > 30, 'nesnelerin gövdesi kayboldu'
     print('nesne', len(KR.YER), 'kapalı hücre', int((once & ~bos).sum()))
     KR.nesne_boya(W, H)
-    avlu = ic | (duvar & (m.g[U.ZEMIN] != 0))
-    dis_pay = KR.disari(avlu, duvar)
-    alan = KR.alan(W, H, dis_pay)
-    pay = KR.buyult(alan, T // 2)
-    leke = KR.zemin_dokusu(W, H, dis_pay)
-    full = KR.boya(full, pay, 1.0)
-    full.alpha_composite(leke.resize(full.size, Image.BILINEAR))
     KR.ciz(full, True)
-    full.alpha_composite(KR.tas_boya(yalniz(lambda k: k.startswith('Kale'), (0, 0, 0, 0))))
-    full.alpha_composite(KR.boya(yalniz(lambda k: k not in YERDE and not k.startswith('Kale'), (0, 0, 0, 0)), pay, 0.0))
+    full.alpha_composite(yalniz(lambda k: k not in YERDE, (0, 0, 0, 0)))
     KR.ciz(full, False)
-    sis = KR.sis_boya(sis_dokusu(acik | (G._dilate8(patika) & (np.mgrid[0:H, 0:W][1] > 26))), W, H)
+    sis = KR.sis_boya(sis_dokusu(acik | (bant & (np.abs(yy + .5 - 72.0) < 5) & (xx < 191)) | (G._dilate8(patika) & (np.mgrid[0:H, 0:W][1] > 26))), W, H)
     full.alpha_composite(cit_im)
     sisli = full.copy()
     sisli.alpha_composite(sis.resize(full.size, Image.BILINEAR))
@@ -747,14 +817,25 @@ def main():
         for renk, liste in (('orange', STANDLAR), ('red', KULELER), ('purple', [BOSS[:2]]), ('yellow', KUTULAR), ('blue', [G.SPAWN])):
             for x, y in liste:
                 d.ellipse([x * T - 20, y * T - 20, x * T + 28, y * T + 28], outline=renk, width=6)
-        ax, ay, bx, by = DOGUS
-        d.rectangle([(KALE[0] + ax) * T, (KALE[1] + ay) * T, (KALE[0] + bx + 1) * T, (KALE[1] + by + 1) * T], outline='red', width=4)
+        ax, ay, bx, by = DOGUS_ALAN
+        d.rectangle([ax * T, ay * T, (bx + 1) * T, (by + 1) * T], outline='red', width=4)
         for y, x in zip(*np.nonzero(w == G.WALL_INVIS)):
             if acik[y, x]:
                 d.rectangle([int(x) * T, int(y) * T, int(x) * T + 15, int(y) * T + 15], outline=(255, 0, 0, 255))
     px, py, pw, ph = PLAY
     sisli.save(os.path.join(OUT, 'tam.png'))
     sisli.crop(((px - 6) * T, (py - 6) * T, (px + pw + 6) * T, (py + ph + 6) * T)).convert('RGB').resize(((pw + 12) * T // 2, (ph + 12) * T // 2), Image.BOX).save(os.path.join(OUT, 'onizleme_2.png'))
+    if '--write' in sys.argv:
+        if os.path.exists(TMX) and os.path.exists(MD5) and '--force' not in sys.argv:
+            assert hashlib.md5(open(TMX, 'rb').read()).hexdigest() == open(MD5).read().strip(), 'tmx Tiled\'da değişmiş; bilerek ezmek için --force'
+        m.g['Çit'][:], adet = C.karola(cit_im, W, H, True)
+        print('çit karosu', adet)
+        G.write_tmx(m, TMX)
+        G.minimap(m, sisli).save(MINIMAP)
+        sis.save(SIS)
+        meta_yaz(META, taban, KUTULAR, [q[:3] for q in agaclar], mesale, isci)
+        open(MD5, 'w').write(hashlib.md5(open(TMX, 'rb').read()).hexdigest())
+        print('yazıldı', TMX)
     print('yürünür', int((acik & (w == 0)).sum()), 'doğuş', G.SPAWN, 'ev', G.HOUSE_BOX, 'ağaç', len(agaclar))
 
 

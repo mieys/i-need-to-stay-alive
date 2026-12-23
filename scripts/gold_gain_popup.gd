@@ -7,11 +7,14 @@ const MERGE_WINDOW := 0.8
 const HOLD := 1.1
 const FADE := 0.45
 const GAP := 8.0
+const WELL_PAD := 9.0
 const TEXT_COLOR := Color(1.0, 0.85, 0.25)
 const OUTLINE_COLOR := Color(0, 0, 0, 1)
 const OUTLINE_SIZE := 3
 
 var anchor: Control = null
+var well: Control = null
+var value_label: Label = null
 
 var _prev: int = -1
 var _prev_silent: int = -1
@@ -84,6 +87,14 @@ func _process(delta: float) -> void:
 
 
 func _place_beside_anchor() -> void:
+	if is_instance_valid(well) and is_instance_valid(value_label):
+		var w: Rect2 = well.get_global_rect()
+		var y: float = roundf(w.position.y + (w.size.y - size.y) * 0.5)
+		var x_in: float = w.end.x - WELL_PAD - size.x
+		if x_in < value_label.get_global_rect().end.x + WELL_PAD:
+			x_in = anchor.get_global_rect().end.x + GAP
+		global_position = Vector2(roundf(x_in), y)
+		return
 	var r: Rect2 = anchor.get_global_rect()
 	var vw: float = get_viewport_rect().size.x
 	var x: float = r.end.x + GAP

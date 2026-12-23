@@ -55,8 +55,7 @@ func test_mirror_copies_have_the_same_trait_and_stats_as_their_source() -> void:
 		var copy: Node = p.owned_weapon_nodes[i + 3]
 		assert(_trait_path(src) != "" and _trait_path(copy) == _trait_path(src),
 				"%s kopyasının özelliği aynı olmalı: %s / %s" % [_keys(p)[i], _trait_path(src), _trait_path(copy)])
-		assert(copy.get("enchant_stats") == src.get("enchant_stats") or str(src.get_meta("combo_sig", "")) != "")
-		assert((copy.get("enchant_behavior").get("combos") as Array).is_empty(), "kopya kombo taşımaz")
+		assert(copy.get("enchant_stats") == src.get("enchant_stats"), "kopya aynı sayılarla çalışır")
 	assert(p.owned_weapon_nodes[3].get("enchant_behavior").replaces_shot(), "ateş asası kopyası da alev püskürtür")
 	p.call("_end_talon_mirror_form")
 	assert(p.owned_weapon_nodes.size() == 3)

@@ -11,9 +11,15 @@ const TAKTIK := "taktik"
 const SAVAS_SEVKI := "savas_sevki"
 const KALKAN_BAGI := "kalkan_bagi"
 const TOPLAYICI := "toplayici"
+const HUCUM := "hucum"
+const ZAMAN := "zaman"
 
-const ORDER := [PARA, CAN, ADC, TANK, TAKTIK, SAVAS_SEVKI, KALKAN_BAGI, TOPLAYICI]
+const ORDER := [PARA, CAN, ADC, TANK, TAKTIK, SAVAS_SEVKI, KALKAN_BAGI, TOPLAYICI, HUCUM, ZAMAN]
 const DEFAULT_ID := PARA
+const MULTIPLAYER_ONLY := [KALKAN_BAGI]
+const SOLO_LOCK_TEXT := "Yalnız çok oyunculuda çalışır."
+
+static var parked_id: String = ""
 
 const PARA_INTERVAL := 10.0
 const PARA_GOLD := 5
@@ -64,6 +70,15 @@ const TOPLAYICI_PVP_PULL_INTERVAL := 90.0
 const TOPLAYICI_COOLDOWN := 20.0
 const TOPLAYICI_PVP_COOLDOWN := 30.0
 const TOPLAYICI_PULL_WINDOW := 2.5
+
+const HUCUM_DURATION := 10.0
+const HUCUM_ATTACK_SPEED := 0.30
+const HUCUM_MOVE_SPEED := 0.15
+const HUCUM_COOLDOWN := 90.0
+
+const ZAMAN_DURATION := 6.0
+const ZAMAN_SLOW := 0.80
+const ZAMAN_COOLDOWN := 90.0
 
 
 static func savas_sevki_threshold(conversions: int) -> int:
@@ -155,6 +170,26 @@ const DEFS := {
 		"desc": "XP toplama menzilin %40 artar. F'ye basınca haritadaki TÜM XP kristalleri mıknatıs gibi sana çekilir (20sn bekleme); ayrıca 60 saniyede bir bu çekiş kendiliğinden yapılır. Altın ve yiyecek çekilmez, çekilen kristallerde XP bonusun işlemez. 2v2'de: menzil %20, 30sn bekleme, 90 saniyede bir otomatik, yalnız kendi takımının düşürdüğü kristaller; çekiş sırasında rakipten hasar alırsan yarıda kalır.",
 		"short_desc": "XP toplama menzilin %40 artar; F'ye basınca (ve 60sn'de bir kendiliğinden) XP kristalleri sana çekilir.",
 	},
+	HUCUM: {
+		"name": "Hücum Çağrısı",
+		"active": true,
+		"cooldown": HUCUM_COOLDOWN,
+		"duration": HUCUM_DURATION,
+		"icon": "res://assets/skills/spirit_hucum_icon.png",
+		"sound": "res://assets/audio/spiritual/spirit_hucum.wav",
+		"desc": "10 saniye boyunca sana ve tüm takım arkadaşlarına mesafe fark etmeksizin %30 silah hızı ve %15 hareket hızı kazandırır. (90sn bekleme)",
+		"short_desc": "10sn boyunca sana ve tüm takıma %30 silah hızı ve %15 hareket hızı verir.",
+	},
+	ZAMAN: {
+		"name": "Zaman Kırılması",
+		"active": true,
+		"cooldown": ZAMAN_COOLDOWN,
+		"duration": ZAMAN_DURATION,
+		"icon": "res://assets/skills/spirit_zaman_icon.png",
+		"sound": "res://assets/audio/spiritual/spirit_zaman.wav",
+		"desc": "6 saniye boyunca haritadaki ve bu sürede doğan HER yaratığın hareketi, saldırıları, yetenekleri ve atışları %80 yavaşlar; bosslar da etkilenir. (90sn bekleme)",
+		"short_desc": "6sn boyunca haritadaki tüm yaratıkların hareketi, saldırıları ve atışları %80 yavaşlar.",
+	},
 }
 
 
@@ -170,6 +205,25 @@ static func short_desc(id: String) -> String:
 
 static func is_valid(id: String) -> bool:
 	return DEFS.has(id)
+
+
+static func forget_parked() -> void:
+	parked_id = ""
+
+
+static func solo_blocked(id: String, solo: bool) -> bool:
+	return solo and MULTIPLAYER_ONLY.has(id)
+
+
+static func resolve_for_mode(id: String, solo: bool) -> String:
+	if solo_blocked(id, solo):
+		parked_id = id
+		return DEFAULT_ID
+	if not solo and id == DEFAULT_ID and parked_id != "":
+		var back: String = parked_id
+		parked_id = ""
+		return back
+	return id
 
 
 static func is_active_skill(id: String) -> bool:

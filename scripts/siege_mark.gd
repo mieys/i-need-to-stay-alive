@@ -1,6 +1,7 @@
 extends Node2D
 
 
+const EnemyTime := preload("res://scripts/enemy_time.gd")
 const D := preload("res://scripts/creature_fx_draw.gd")
 const TEXEL := D.TEXEL
 const GY := D.GROUND_Y
@@ -44,12 +45,13 @@ func _ready() -> void:
 	_air.z_index = 1
 	add_child(_air)
 	_air.draw.connect(_draw_air)
-	get_tree().create_timer(_warn + END_LIFE + 0.2, false).timeout.connect(func() -> void:
+	EnemyTime.wait(get_tree(), _warn + END_LIFE + 0.2).timeout.connect(func() -> void:
 		if is_instance_valid(self):
 			queue_free())
 
 
 func _process(delta: float) -> void:
+	delta = EnemyTime.dt(delta)
 	_t += delta
 	if _t < _warn:
 		if _style == "sea":

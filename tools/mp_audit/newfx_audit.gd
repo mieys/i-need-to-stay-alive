@@ -73,8 +73,16 @@ func _sample_own(player: Node2D) -> void:
 		_note("own.kirpi", own_kirpi != null)
 		if own_kirpi != null:
 			_note("own.kirpi_open", bool(own_kirpi.call("is_open")))
-		var pc: Node = _find_script_child(player, "fx_talon_chains")
-		_note("own.chains", pc != null)
+		_note("own.hands", _visible_hands(player))
+
+
+func _visible_hands(root: Node) -> int:
+	var n: int = 0
+	for c: Node in root.get_children():
+		if c.name == &"SpiritHand" and c is CanvasItem and (c as CanvasItem).visible:
+			n += 1
+		n += _visible_hands(c)
+	return n
 
 
 func _sample_puppet() -> void:
@@ -118,16 +126,7 @@ func _sample_puppet() -> void:
 		_note("pup.peri_heal_fx", rp.get_node_or_null("PeriHealFx") != null)
 		_note("pup.formation", str(rp.get("_talon_formation")))
 		_note("pup.form", bool(rp.get("_talon_form_active")))
-		var chains: Node = _find_script_child(rp, "fx_talon_chains")
-		_note("pup.chains", chains != null)
-		if chains != null:
-			var ropes: Variant = chains.get("_rope_x")
-			var linked: int = 0
-			if ropes is Array:
-				for x in (ropes as Array):
-					if (x as PackedVector2Array).size() > 0:
-						linked += 1
-			_note("pup.rope_count", linked)
+		_note("pup.hands", _visible_hands(rp))
 		var form: Node = _find_script_child(rp, "fx_talon_form")
 		_note("pup.form_fx", form != null)
 		var a2: Variant = rp.get("anim")

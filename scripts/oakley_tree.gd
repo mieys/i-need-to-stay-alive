@@ -3,6 +3,7 @@ class_name OakleyTree
 
 
 const BalanceLogScript: GDScript = preload("res://scripts/balance_log.gd")
+const CrowdGuardScript := preload("res://scripts/crowd_guard.gd")
 const EnemyQueryScript := preload("res://scripts/enemy_world/enemy_query.gd")
 const VisionFogScript: GDScript = preload("res://scripts/vision_fog.gd")
 const EnemyAbilitiesScript := preload("res://scripts/enemy_abilities.gd")
@@ -402,7 +403,7 @@ func _on_open() -> void:
 
 
 static func _targetable(e: Variant) -> bool:
-	return e is Node2D and is_instance_valid(e) and (e as Node).get("is_dead") != true and (e as Node).get("untargetable") != true \
+	return is_instance_valid(e) and e is Node2D and (e as Node).get("is_dead") != true and (e as Node).get("untargetable") != true \
 		and not (e as Node).has_meta(&"untargetable") and VisionFogScript.can_target(e)
 
 
@@ -526,12 +527,12 @@ static func spawn_root_visuals(parent: Node, from: Vector2, to: PackedVector2Arr
 		EnemyAbilitiesScript.place_on_ground(parent.get_tree(), trail)
 
 
-func _on_root_arrive(e: Node2D) -> void:
+func _on_root_arrive(e: Variant) -> void:
 	if not _targetable(e):
 		return
 	if is_instance_valid(caster) and e.has_method("take_damage"):
 		BalanceLogScript.tag(&"s:oakley_agac")
-		e.call("take_damage", float(caster.get("damage_bonus")) * ROOT_DAMAGE_RATIO)
+		CrowdGuardScript.strike(e, true, float(caster.get("damage_bonus")) * ROOT_DAMAGE_RATIO, false)
 	if not is_instance_valid(e) or e.get("is_dead") == true:
 		return
 	if bool(e.get("is_boss")):
@@ -570,7 +571,7 @@ func _drop_flowers() -> void:
 			p = global_position + off * 0.4
 			if GameManager.is_position_blocked_by_walls(p):
 				continue
-		caster.call("_spawn_oakley_flower_at", p, global_position + Vector2(0.0, -30.0))
+		caster.call("_spawn_oakley_flower_at", p, global_position)
 
 
 class Spark extends Sprite2D:

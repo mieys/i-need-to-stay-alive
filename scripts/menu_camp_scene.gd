@@ -46,14 +46,14 @@ const SKY := {
 	"fire_color": Color(1.0, 0.38, 0.15), "fire_core": Color(1.0, 0.55, 0.28), "fire_strength": 0.8, "fire_lum": 0.4,
 	"fire_radius": 351.0, "fire_falloff": 1.25, "fire_halo": 0.05,
 	"fire_wide_radius": 752.0, "fire_wide_strength": 0.22, "fire_bloom": 0.09, "fire_bloom_radius": 88.0, "water_fire": 0.5,
-	"water_tint": Color(0.58, 0.68, 0.95), "sky_far": Color(0.18, 0.24, 0.40), "sky_near": Color(0.42, 0.52, 0.78),
+	"water_tint": Color(0.46, 0.55, 0.80), "sky_far": Color(0.18, 0.24, 0.40), "sky_near": Color(0.42, 0.52, 0.78),
 	"sky_amount": 1.0,
 }
 const FIREFLY_COUNT := 12
 const IDLE_SLOW := 0.35
 const PARTY := [
 	[7, "sit_down", Vector2(395, 285)],
-	[3, "sit_down", Vector2(424.4, 285)],
+	[3, "death_left", Vector2(415, 279), 0.88],
 	[4, "sit_right", Vector2(362, 327)],
 	[8, "sit_left", Vector2(463, 328)],
 	[2, "read_left", Vector2(468, 371)],
@@ -70,6 +70,13 @@ const MESALE_FRAME := Vector2(10, 56)
 const MESALE_FLAME_AT := 26.0
 const MESALE_LIGHT := {"lamp_radius": 175.0, "lamp_strength": 0.95, "lamp_bloom": 0.10}
 const FISHING := {"giris": Vector2(390.0, 233.0)}
+const UYKU_ID := 3
+const UYKU_ORTU_PATH := "res://assets/ui/ana_menu/matthew_battaniye.png"
+const UYKU_Z_AT := Vector2(9, 33)
+const UYKU_NEFES_ALAN := Rect2i(20, 0, 15, 41)
+const NEFES_SURE := 3.4
+const NEFES_ORAN := 0.42
+const HudTheme := preload("res://scripts/hud_theme.gd")
 const DOG := ["ayi", "uyku_left", Vector2(480, 301)]
 const BABAANNE := ["res://assets/ui/ana_menu/babaanne_oturur_sag.png", Vector2(360, 363), 2.0]
 
@@ -79,7 +86,7 @@ static func char_k(id: int) -> float:
 	return sc.x * EntityScale.SIZE * CHAR_WORLD * MAP_K
 
 
-static func build(stage: Control) -> void:
+static func build(stage: Control, with_sound: bool = true) -> void:
 	var bg := TextureRect.new()
 	bg.name = "SceneBg"
 	bg.texture = load(BG_PATH)
@@ -104,10 +111,11 @@ static func build(stage: Control) -> void:
 	stage.add_child(bg)
 	bg.position = Vector2.ZERO
 	bg.size = SCREEN
-	var ates_sesi: AudioStreamPlayer = FireAmbient.new()
-	ates_sesi.name = "CampFireSound"
-	ates_sesi.set("menu", true)
-	stage.add_child(ates_sesi)
+	if with_sound:
+		var ates_sesi: AudioStreamPlayer = FireAmbient.new()
+		ates_sesi.name = "CampFireSound"
+		ates_sesi.set("menu", true)
+		stage.add_child(ates_sesi)
 	var akinti := ColorRect.new()
 	akinti.name = "NehirAkinti"
 	akinti.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -139,6 +147,7 @@ static func build(stage: Control) -> void:
 	bitki.position = Vector2.ZERO
 	bitki.size = SCREEN
 	var items: Array = []
+	var uyku_z: Vector2 = Vector2(-1, -1)
 	var mesale := GroundProp.new(load(MESALE_BODY_PATH), CHAR_K)
 	mesale.position = (MESALE_FOOT * MAP_K - Vector2(MESALE_FRAME.x * 0.5, MESALE_FRAME.y) * CHAR_K).floor()
 	items.append([MESALE_FOOT.y, mesale])
@@ -161,8 +170,9 @@ static func build(stage: Control) -> void:
 		var dog := CampSprite.new(load(str(pet_spec[0])) as SpriteFrames, str(DOG[1]), AYI_SIZE * MAP_K)
 		dog.place_at(DOG[2] * MAP_K)
 		items.append([(DOG[2] as Vector2).y, dog])
-	var bab := CampSprite.new(null, str(BABAANNE[0]), CHAR_K)
+	var bab := CampSprite.new(null, str(BABAANNE[0]), CHAR_K, 0.0, 1.3)
 	bab.strip_fps = float(BABAANNE[2])
+	bab.breath = NEFES_SURE
 	bab.place_at((BABAANNE[1] as Vector2) * MAP_K)
 	items.append([(BABAANNE[1] as Vector2).y, bab])
 	for i in range(PARTY.size()):
@@ -170,10 +180,15 @@ static func build(stage: Control) -> void:
 		var sf := load(str(Characters.get_def(int(p[0])).get("frames", ""))) as SpriteFrames
 		if sf == null:
 			continue
-		var ck: float = char_k(int(p[0]))
+		var ck: float = char_k(int(p[0])) * (float(p[3]) if p.size() > 3 else 1.0)
 		var s := CampSprite.new(sf, str(p[1]), ck, 4.0 / (4.0 * IDLE_SLOW), i * 0.83)
 		s.place_at((p[2] as Vector2) * MAP_K)
 		items.append([(p[2] as Vector2).y, s])
+		if int(p[0]) == UYKU_ID:
+			s.cover = load(UYKU_ORTU_PATH) as Texture2D
+			s.cover_breath = UYKU_NEFES_ALAN
+			s.breath = NEFES_SURE * 1.25
+			uyku_z = s.position + UYKU_Z_AT * ck
 		if int(p[0]) == 1:
 			var rod := FishingRod.new(load(ROD_TEX_PATH) as Texture2D, s.position + (TALON_FIST - ROD_GRIP) * ck, ROD_TIP,
 					FISHING["giris"] * MAP_K, ck)
@@ -208,6 +223,11 @@ static func build(stage: Control) -> void:
 	mflame.name = "MesaleAlev"
 	mflame.position = mesale.position
 	stage.add_child(mflame)
+	if uyku_z.x >= 0.0:
+		var zz := SleepZ.new()
+		zz.name = "UykuZzz"
+		zz.position = uyku_z.floor()
+		stage.add_child(zz)
 	if FIREFLY_COUNT > 0:
 		var ff := Fireflies.new(FIREFLY_COUNT, MAP_K, CHAR_K)
 		ff.name = "Fireflies"
@@ -249,6 +269,9 @@ class SheetAnim extends Control:
 class CampSprite extends Control:
 	var frames: SpriteFrames = null
 	var tex: Texture2D = null
+	var cover: Texture2D = null
+	var cover_breath: Rect2i = Rect2i()
+	var breath: float = 0.0
 	var anim: StringName = &"idle_down"
 	var idle_anim: StringName = &"idle_down"
 	var k: float = 4.0
@@ -300,6 +323,8 @@ class CampSprite extends Control:
 		if String(anim).begins_with("sit_"):
 			hold = frames.get_frame_count(anim) - 1
 			_learn_rhythm()
+		elif String(anim).begins_with("death_"):
+			hold = frames.get_frame_count(anim) - 1
 		elif String(anim).begins_with("read_"):
 			var rn: int = frames.get_frame_count(anim)
 			for i in range(1 if rn > 2 else 0, rn):
@@ -339,7 +364,7 @@ class CampSprite extends Control:
 		position = (foot - Vector2(_used.position.x + _used.size.x * 0.5, _used.end.y) * k).floor()
 
 	func _ready() -> void:
-		set_process(hold < 0 or not _rhythm.is_empty())
+		set_process(hold < 0 or not _rhythm.is_empty() or breath > 0.0)
 
 	func _process(delta: float) -> void:
 		_t += delta
@@ -381,8 +406,16 @@ class CampSprite extends Control:
 			var pk: Array = _pick()
 			t = frames.get_frame_texture(pk[0], pk[1])
 		var off: int = 0 if _rhythm.is_empty() else _rhythm[int(_t * _rhythm_fps) % _rhythm.size()]
+		var inhale: bool = breath > 0.0 and fmod(_t, breath) < breath * NEFES_ORAN
+		if breath > 0.0 and cover_breath.size.x == 0:
+			off = 1 if inhale else 0
 		if off == 0:
 			draw_texture_rect(t, dst, false)
+			if cover != null:
+				draw_texture_rect(cover, dst, false)
+				if inhale and cover_breath.size.x > 0:
+					var r := Rect2(cover_breath)
+					draw_texture_rect_region(cover, Rect2((r.position - Vector2(0, 1)) * k, r.size * k), r)
 			return
 		var split: int = _used.position.y + int(_used.size.y * 0.5)
 		var w: float = _fsize.x
@@ -390,6 +423,33 @@ class CampSprite extends Control:
 		if off < 0:
 			draw_texture_rect_region(t, Rect2(0, (split - 1) * k, w * k, k), Rect2(0, split - 1, w, 1))
 		draw_texture_rect_region(t, Rect2(0, off * k, w * k, split * k), Rect2(0, 0, w, split))
+
+
+class SleepZ extends Control:
+	const F: Font = preload("res://assets/fonts/m5x7.ttf")
+	const PERIOD := 5.4
+	const COUNT := 3
+	const RISE := 72.0
+	const DRIFT := 28.0
+	var _t: float = 0.0
+
+	func _ready() -> void:
+		mouse_filter = Control.MOUSE_FILTER_IGNORE
+		texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+
+	func _process(delta: float) -> void:
+		_t += delta
+		queue_redraw()
+
+	func _draw() -> void:
+		for i in range(COUNT):
+			var ph: float = fmod(_t / PERIOD + float(i) / COUNT, 1.0)
+			var a: float = sin(ph * PI)
+			var col: Color = HudTheme.TEXT
+			col.a = a * 0.85
+			var fs: int = 16 if ph < 0.5 else 32
+			var at := Vector2(ph * DRIFT + sin(ph * TAU) * 3.0, -ph * RISE).round()
+			draw_string(F, at, "z", HORIZONTAL_ALIGNMENT_LEFT, -1, fs, col)
 
 
 class FishingRod extends Control:

@@ -187,5 +187,6 @@ func _swept_boss_breaks_wall(id: String) -> bool:
 
 
 func test_pushed_bosses_reach_the_wall_and_break_it_even_the_big_ones() -> void:
-	for id: String in ["wendigo1", "balkabagi1", "gonca1"]:
+	## madde 1078: gonca1 köklü/sabit (F_ANCHORED) - itilmez, yürümez; bu yüzden listede değil (test_gonca_boss sabitliği sınar)
+	for id: String in ["wendigo1", "balkabagi1"]:
 		assert(await _swept_boss_breaks_wall(id), "%s itildiği duvara yetişip kırar" % id)

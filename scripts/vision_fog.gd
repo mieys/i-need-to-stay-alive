@@ -537,7 +537,7 @@ func _on_node_added_fx(node: Node) -> void:
 		_manage_fx.call_deferred(item)
 
 
-func _manage_fx(item: Node2D) -> void:
+func _manage_fx(item: Variant) -> void:
 	if not is_instance_valid(item) or item.is_queued_for_deletion() or not item.is_inside_tree():
 		return
 	if item.get_canvas_layer_node() != null:

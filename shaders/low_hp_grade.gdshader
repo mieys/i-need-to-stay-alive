@@ -13,10 +13,10 @@ uniform vec2 focus = vec2(0.5);
 uniform float focus_inner = 0.16;
 uniform float focus_outer = 0.85;
 uniform float death : hint_range(0.0, 1.0) = 0.0;
-uniform float death_desaturate = 0.75;
-uniform float death_blood = 0.55;
-uniform float death_dim = 0.28;
-uniform float death_dim_far = 0.5;
+uniform float death_desaturate = 0.6;
+uniform float death_blood = 0.4;
+uniform float death_dim = 0.12;
+uniform float death_dim_far = 0.28;
 
 void fragment() {
 	vec3 color = textureLod(screen_tex, SCREEN_UV, 0.0).rgb;

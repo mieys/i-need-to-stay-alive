@@ -355,125 +355,11 @@ static func trait_of(weapon_key: String) -> String:
 
 static func new_trait_record(weapon_key: String) -> Dictionary:
 	var id: String = trait_of(weapon_key)
-	return {"id": id, "ups": [], "final": false, "picks": []} if id != "" else {}
-
-
-const RARE_CHANCE := 0.2
-const STAT_CHOICES := 3
+	return {"id": id, "ups": [], "final": false} if id != "" else {}
 
 
 static func card_count(ench: Dictionary) -> int:
 	return (ench.get("ups", []) as Array).size() + (1 if is_complete(ench) else 0) + plus_count(ench)
-
-
-static func picks_of(ench: Dictionary) -> Array:
-	return ench.get("picks", [])
-
-
-static func pick_units(id: String, pick: Dictionary) -> int:
-	var sd: Dictionary = WeaponTraits.stat_def(id, str(pick.get("k", "")))
-	if sd.is_empty():
-		return 0
-	return 2 if bool(pick.get("r", false)) and not bool(sd.get("rare_only", false)) else 1
-
-
-static func stat_units(ench: Dictionary) -> Dictionary:
-	var id: String = str(ench.get("id", ""))
-	var out: Dictionary = {}
-	for p in picks_of(ench):
-		if p is Dictionary:
-			var k: String = str((p as Dictionary).get("k", ""))
-			out[k] = int(out.get(k, 0)) + pick_units(id, p)
-	return out
-
-
-static func stat_left(ench: Dictionary, key: String) -> int:
-	var sd: Dictionary = WeaponTraits.stat_def(str(ench.get("id", "")), key)
-	if sd.is_empty():
-		return 0
-	return maxi(0, int(sd["cap"]) - int(stat_units(ench).get(key, 0)))
-
-
-static func pool_open(ench: Dictionary) -> bool:
-	for sd: Dictionary in WeaponTraits.stat_pool(str(ench.get("id", ""))):
-		if stat_left(ench, str(sd["key"])) > 0:
-			return true
-	return false
-
-
-static func roll_stat_options(ench: Dictionary, count: int = STAT_CHOICES, rng: RandomNumberGenerator = null) -> Array:
-	var id: String = str(ench.get("id", ""))
-	var keys: Array = []
-	for sd: Dictionary in WeaponTraits.stat_pool(id):
-		if stat_left(ench, str(sd["key"])) > 0:
-			keys.append(str(sd["key"]))
-	var out: Array = []
-	while out.size() < count and not keys.is_empty():
-		var rare: bool = (rng.randf() if rng else randf()) < RARE_CHANCE
-		var allowed: Array = keys if rare else keys.filter(func(k: String) -> bool:
-			return not bool(WeaponTraits.stat_def(id, k).get("rare_only", false)))
-		if allowed.is_empty():
-			allowed = keys
-		var k: String = str(allowed[(rng.randi() if rng else randi()) % allowed.size()])
-		var sd2: Dictionary = WeaponTraits.stat_def(id, k)
-		if rare and not bool(sd2.get("rare_only", false)) and stat_left(ench, k) < 2:
-			rare = false
-		if bool(sd2.get("rare_only", false)):
-			rare = true
-		keys.erase(k)
-		out.append({"k": k, "r": rare})
-	return out
-
-
-static func all_stat_options(ench: Dictionary) -> Array:
-	var out: Array = []
-	for sd: Dictionary in WeaponTraits.stat_pool(str(ench.get("id", ""))):
-		out.append({"k": str(sd["key"]), "r": bool(sd.get("rare_only", false))})
-	return out
-
-
-static func scaled_numbers(text: String, n: int) -> String:
-	if n <= 0 or text.contains("~") or text.contains("yerine") or text.contains("instead"):
-		return ""
-	var re := RegEx.create_from_string("(%?)(\\d+(?:[.,]\\d+)?)(%?)(\\.?)")
-	var parts: Array = []
-	for m: RegExMatch in re.search_all(text):
-		var tail: String = text.substr(m.get_end(), 2)
-		if tail.length() > 0 and tail[0].to_upper() != tail[0].to_lower():
-			return ""
-		if m.get_string(4) == "." and tail.length() > 1 and tail[1] != tail[1].to_upper():
-			return ""
-		var raw: String = m.get_string(2)
-		var v: float = float(raw.replace(",", ".")) * float(n)
-		var s: String = str(snappedf(v, 0.01))
-		if s.ends_with(".0"):
-			s = s.left(s.length() - 2)
-		parts.append(m.get_string(1) + (s.replace(".", ",") if raw.contains(",") else s) + m.get_string(3))
-	return " / ".join(parts)
-
-
-static func stat_line(id: String, pick: Dictionary) -> Dictionary:
-	var sd: Dictionary = Loc.localized(":".join(["stat", id, str(pick.get("k", ""))]), WeaponTraits.stat_def(id, str(pick.get("k", ""))))
-	if sd.is_empty():
-		return {}
-	var rare: bool = bool(pick.get("r", false))
-	var double: bool = rare and not bool(sd.get("rare_only", false))
-	return {"name": str(sd["name"]), "text": str(sd["text"]), "rare": rare, "double": double, "cap": int(sd["cap"])}
-
-
-static func _apply_pick(stats: Dictionary, id: String, pick: Dictionary) -> void:
-	var sd: Dictionary = WeaponTraits.stat_def(id, str(pick.get("k", "")))
-	if sd.is_empty():
-		return
-	var mult: float = float(pick_units(id, pick)) if not bool(sd.get("rare_only", false)) else 1.0
-	for k in sd["add"]:
-		if not stats.has(k):
-			stats[k] = WeaponTraits.STAT_DEFAULTS.get(k, 0.0)
-		var v: Variant = sd["add"][k]
-		if v is int and stats[k] is int:
-			stats[k] = int(stats[k]) + int(v) * int(mult)
-		else:
-			stats[k] = float(stats[k]) + float(v) * mult
 
 
 const SELL_REFUND_RATIO := 0.7
@@ -485,75 +371,6 @@ static func sell_refund_gold(entry: Dictionary) -> int:
 
 static func sell_refund_shards(entry: Dictionary) -> int:
 	return int(round(int(entry.get("shards_spent", 0)) * SELL_REFUND_RATIO))
-
-
-const GROUP_COSTS := [4, 6, 8]
-
-
-static func uses_groups(ench: Dictionary) -> bool:
-	if not WeaponTraits.is_trait(str(ench.get("id", ""))):
-		return false
-	if ench.has("groups"):
-		return true
-	return (ench.get("ups", []) as Array).is_empty() and not bool(ench.get("final", false)) and int(ench.get("plus", 0)) <= 0
-
-
-static func groups_of(ench: Dictionary) -> Array:
-	return WeaponTraits.upgrade_groups(str(ench.get("id", "")))
-
-
-static func groups_taken(ench: Dictionary) -> Array:
-	return ench.get("groups", [])
-
-
-static func groups_left(ench: Dictionary) -> int:
-	return maxi(0, groups_of(ench).size() - groups_taken(ench).size())
-
-
-static func group_cost(ench: Dictionary) -> int:
-	var n: int = groups_taken(ench).size()
-	var slots: int = groups_of(ench).size()
-	var at: int = clampi(n + GROUP_COSTS.size() - maxi(1, slots), 0, GROUP_COSTS.size() - 1)
-	return int(GROUP_COSTS[at])
-
-
-static func add_group(ench: Dictionary, g: int) -> bool:
-	var groups: Array = groups_of(ench)
-	var taken: Array = groups_taken(ench).duplicate()
-	if g < 0 or g >= groups.size() or taken.has(g):
-		return false
-	var id: String = str(ench.get("id", ""))
-	var picks: Array = (ench.get("picks", []) as Array).duplicate()
-	for k in groups[g]:
-		var left: int = maxi(0, int(WeaponTraits.stat_def(id, str(k)).get("cap", 0)) - _units_in(picks, id, str(k)))
-		for _i in left:
-			picks.append({"k": str(k), "r": false})
-	ench["picks"] = picks
-	taken.append(g)
-	ench["groups"] = taken
-	if not ench.has("ups"):
-		ench["ups"] = []
-	return id != ""
-
-
-static func _units_in(picks: Array, id: String, key: String) -> int:
-	var u: int = 0
-	for p in picks:
-		if p is Dictionary and str((p as Dictionary).get("k", "")) == key:
-			u += pick_units(id, p)
-	return u
-
-
-static func group_stat_tier(ench: Dictionary) -> int:
-	var units: int = WeaponTraits.pool_units(str(ench.get("id", "")))
-	var slots: int = maxi(1, groups_of(ench).size())
-	return 1 + roundi(float(maxi(0, units - 1)) * float(groups_taken(ench).size()) / float(slots))
-
-
-static func stat_tier(ench: Dictionary, glow_tier: int) -> int:
-	if uses_groups(ench):
-		return group_stat_tier(ench)
-	return glow_tier + plus_count(ench)
 
 
 static func record_shards_spent(entry: Dictionary, amount: int) -> void:
@@ -570,7 +387,7 @@ static func new_weapon_entry(weapon_key: String, level: int = 1, spent: int = 0,
 	return e
 
 
-const RENAMED_TRAITS := {"destiny": "ates_nefesi"}
+const RENAMED_TRAITS := {"destiny": "ates_nefesi", "seri_parmak": "seken_kursun"}
 
 
 static func ensure_trait(entry: Dictionary) -> bool:
@@ -593,11 +410,6 @@ static func upgrade_rows(id: String) -> Array:
 	var def: Dictionary = get_def(id)
 	var out: Array = []
 	if def.is_empty():
-		return out
-	if WeaponTraits.is_trait(id):
-		for i in range(STEP_CARDS + 1):
-			out.append({"index": i, "name": (Loc.t("Geliştirme %d") % (i + 1)) if i < STEP_CARDS else Loc.t("Son Kademe"),
-				"text": Loc.t("Rastgele 3 geliştirmeden birini seçersin."), "final": i == STEP_CARDS})
 		return out
 	if not def.has("upgrades") or not def.has("final"):
 		return out
@@ -662,11 +474,6 @@ static func resolve(ench: Dictionary, weapon_key: String = "") -> Dictionary:
 	var ups: Array = (upgrades_taken(ench) as Array).duplicate()
 	stats["up_count"] = ups.size()
 	stats["is_final"] = is_complete(ench)
-	if WeaponTraits.is_trait(id):
-		for p in picks_of(ench):
-			if p is Dictionary:
-				_apply_pick(stats, id, p)
-		return stats
 	ups.sort()
 	var def_ups: Array = def.get("upgrades", [])
 	for i in ups:

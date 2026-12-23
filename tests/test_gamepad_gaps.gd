@@ -78,15 +78,15 @@ func test_hud_skill_key_caps_follow_input_mode() -> void:
 	var hud: Node = HudScene.instantiate()
 	add_child(hud)
 	await get_tree().process_frame
-	var q: Label = hud.skill_icon.get_node("KeyLabel") as Label
-	var r: Label = hud.skill3_icon.get_node("KeyLabel") as Label
-	assert(q.text == GameManager.get_action_key_label("skill"), "klavyede Q: %s" % q.text)
+	var q: Control = hud.skill_icon.get_node("KeyPlate") as Control
+	var r: Control = hud.skill3_icon.get_node("KeyPlate") as Control
+	assert(q.key == GameManager.get_action_key_label("skill"), "klavyede Q: %s" % q.key)
 	_pad(true)
-	assert(q.text == GameManager.get_action_hint_label("skill") and q.text != GameManager.get_action_key_label("skill"), "kumandada Q kapağı kumanda düğmesi: %s" % q.text)
-	assert(hud.skill2_icon.get_node("KeyLabel").text == GameManager.get_action_hint_label("skill2"), "E kapağı")
-	assert(r.text == GameManager.get_action_hint_label("skill3") and hud.spirit_icon.get_node("KeyLabel").text == GameManager.get_action_hint_label("skill4"), "R ve F kapakları")
+	assert(q.key == GameManager.get_action_hint_label("skill") and q.key != GameManager.get_action_key_label("skill"), "kumandada Q kapağı kumanda düğmesi: %s" % q.key)
+	assert(hud.skill2_icon.get_node("KeyPlate").key == GameManager.get_action_hint_label("skill2"), "E kapağı")
+	assert(r.key == GameManager.get_action_hint_label("skill3") and hud.spirit_icon.get_node("KeyPlate").key == GameManager.get_action_hint_label("skill4"), "R ve F kapakları")
 	_pad(false)
-	assert(q.text == GameManager.get_action_key_label("skill"), "klavyeye dönünce kapak geri döner")
+	assert(q.key == GameManager.get_action_key_label("skill"), "klavyeye dönünce kapak geri döner")
 	hud.queue_free()
 	await get_tree().process_frame
 

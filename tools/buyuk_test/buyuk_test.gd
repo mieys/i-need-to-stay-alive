@@ -11,7 +11,7 @@ extends SceneTree
 ##   crowd : 15 kademenin kalabalığı (yaratık listesi + boss): tam kare görüntü (HUD dahil), kare süresi, boss yanında görüntü.
 ## Ortam: BT_CHAR, BT_CHARS (a,b,c), BT_WEAPONS (a,b), BT_TIERS (1,5), BT_N (yaratık), BT_SEC (silah başına süre), BT_TIER_LIST.
 
-const CHARS_ALL: Array = [1, 2, 3, 4, 5, 7, 8, 9, 10, 11, 12, 13, 14, 15]
+const CHARS_ALL: Array = [1, 2, 3, 4, 5, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17]
 const LOADOUT: Array = ["uzunkilic", "tabanca", "fire_staff"]
 const DUMMY_ROSTER: Array = ["slime1", "zombie1", "zombie2", "iskelet2", "ork1"]
 const DIRS: Array = ["down", "left", "right", "up"]
@@ -140,6 +140,9 @@ func _boot(char_id: int, start_weapon: String) -> bool:
 	_player = _main.get_node_or_null("Player") as Node2D
 	if _player != null:
 		_player.set("mana_shield_on", true) ## madde 842: otomatik oyuncu Mana Kalkani acik oynar
+		if OS.get_environment("BT_NO_EXIT_HOUSE") == "":
+			_leave_dome()
+			await _wait(0.5)
 	_spawner = _main.get_node_or_null("EnemySpawner")
 	if _spawner:
 		_spawner.set("_spawn_timer", 1.0e9)
@@ -150,6 +153,39 @@ func _boot(char_id: int, start_weapon: String) -> bool:
 		atmo.call("debug_set_time", 150.0) ## gündüz, açık hava
 		atmo.call("debug_set_weather", 0)
 	return _player != null
+
+
+func _leave_dome() -> void:
+	var siege: GDScript = load("res://scripts/house_siege.gd")
+	if not bool(siege.call("sheltered", _player)):
+		return
+	var live: Node = siege.get("live")
+	var center: Vector2 = live.call("ward_center")
+	var radius: float = live.call("ward_radius")
+	for ring in 8:
+		for k in 16:
+			var at: Vector2 = center + Vector2.from_angle(PI * 0.5 + TAU * k / 16.0) * (radius + 180.0 + ring * 60.0)
+			if not bool(siege.call("ward_catches", at, 150.0)) and not bool(_gm.call("is_position_blocked_by_walls", at)):
+				_player.global_position = at
+				_player.reset_physics_interpolation()
+				var cam: Camera2D = root.get_camera_2d()
+				if cam != null:
+					cam.reset_smoothing()
+				print("BT KUBBE disina cikildi %s" % str(at.round()))
+				return
+	print("BT FAIL kubbe disinda yer bulunamadi")
+
+
+func _keep_granny() -> void:
+	var house: Node = _main.get_node_or_null("HouseInterior")
+	if house == null:
+		return
+	var g: Variant = house.get("_babaanne")
+	if g != null and is_instance_valid(g) and g.get("is_dead") != true:
+		var siege: Variant = g.call("_siege")
+		if siege != null and is_instance_valid(siege):
+			siege.set("granny_hp", 1.0e6)
+			siege.set_process(false)
 
 
 func _fix_sky() -> void:
@@ -440,9 +476,10 @@ func _uzun() -> void:
 	var next_log: int = 0
 	while float(_gm.call("run_elapsed")) < target and Time.get_ticks_msec() - t0 < real_limit:
 		await _wait(1.0)
+		_keep_granny()
 		if Time.get_ticks_msec() >= next_log:
 			next_log = Time.get_ticks_msec() + 20000
-			print("BT UZUN oyun=%.0f sn gercek=%.0f sn dusman=%d" % [float(_gm.call("run_elapsed")), (Time.get_ticks_msec() - t0) / 1000.0, get_nodes_in_group("enemies").size()])
+			print("BT UZUN oyun=%.0f sn gercek=%.0f sn dusman=%d bitti=%s kademe=%s boss=%d evde=%s tuccar=%s disarida=%s" % [float(_gm.call("run_elapsed")), (Time.get_ticks_msec() - t0) / 1000.0, get_nodes_in_group("enemies").size(), _gm.get("is_game_over"), str(_spawner.get("_spawn_tier")), get_nodes_in_group("boss").size(), str(_player.get("is_indoors")), str(_player.get("is_in_merchant_zone")), str(_spawner.call("_any_living_player_outdoors"))])
 	Engine.time_scale = 1.0
 	print("BT UZUN bitti oyun=%.0f sn" % float(_gm.call("run_elapsed")))
 

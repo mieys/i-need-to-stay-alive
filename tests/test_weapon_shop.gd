@@ -532,7 +532,7 @@ func test_phone_window_stays_inside_the_safe_area_when_rows_are_selected() -> vo
 	await _frames(30)
 	assert(screen._phone, "telefon kipi açık olmalı")
 	assert(screen._phone_scroll != null, "ortadaki plakalar telefonda kaydırma kutusunda olmalı")
-	var window := screen.get_child(1) as Control
+	var window := screen.get_child(2) as Control
 	var rect_h: float = (screen.call("_phone_rect") as Rect2).size.y
 	for tab in [screen.Tab.WEAPONS, screen.Tab.SHIELDS]:
 		screen._show_tab(tab)

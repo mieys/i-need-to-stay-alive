@@ -163,7 +163,8 @@ func test_coop_scaling_is_the_same_for_every_boss() -> void:
 		_add(b)
 		b.set_meta("mp_player_count", 3)
 		sp._apply_fixed_boss_stats(b, fixed)
-		assert(is_equal_approx(b.max_health, float(fixed["health"]) * 1.5) and is_equal_approx(b.item_shield_max, float(fixed["shield"]) * 1.5), "3 oyuncu x1,5: %s %.0f" % [id, b.max_health])
+		## madde 1257: ek oyuncu başına +%35 -> 3 oyuncu x1,7
+		assert(is_equal_approx(b.max_health, float(fixed["health"]) * 1.7) and is_equal_approx(b.item_shield_max, float(fixed["shield"]) * 1.7), "3 oyuncu x1,7: %s %.0f" % [id, b.max_health])
 	_cleanup()
 
 

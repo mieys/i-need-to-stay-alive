@@ -62,22 +62,31 @@ func test_hero_chest_select_sell_and_no_separate_stats_panel() -> void:
 	hud.queue_free()
 
 
-func test_weapon_detail_lists_active_combo_with_level() -> void:
+## Silah listesinin yenilenme imzası: biçim dizesinde 7 yer tutucuya 6 değer verildiği için imza ham biçim dizesiydi; kademe / özellik /
+## satıp aynı sayıda silah alma listeyi yenilemiyordu.
+func test_hero_chest_weapon_list_rebuilds_on_every_weapon_change() -> void:
 	var hud: Node = _make_hud()
 	var inv: Control = hud.inventory_panel_instance as Control
 	var saved_weapons: Array = GameManager.owned_weapons.duplicate(true)
-	var saved_levels: Dictionary = GameManager.combo_levels.duplicate()
-	GameManager.owned_weapons = [EnchantDefs.new_weapon_entry("buz_asasi", 1, 0), EnchantDefs.new_weapon_entry("arcane", 1, 0)]
-	GameManager.combo_levels = {"7": 2}
-	hud._on_envanter_toggle()
-	await get_tree().process_frame
-	inv._ch_select("weapon", 0)
-	var found: bool = false
-	for l in inv.find_children("*", "Label", true, false):
-		if (l as Label).text.contains("Rezonans (Sv2)"):
-			found = true
-	assert(found, "silah ayrıntısında etkin kombo ve seviyesi yazar")
-	hud._on_envanter_toggle()
+	GameManager.owned_weapons = [EnchantDefs.new_weapon_entry("dagger", 1, 0), EnchantDefs.new_weapon_entry("tabanca", 1, 0)]
+	inv._last_weapons_signature = ""
+	assert(inv._ch_build_weapons(), "ilk kurulum")
+	assert(not inv._ch_build_weapons(), "değişiklik yokken yeniden kurulmaz")
+	assert(not inv._last_weapons_signature.contains("%") and inv._last_weapons_signature.contains("dagger"),
+			"imza silahları taşımalı: %s" % inv._last_weapons_signature)
+	var first: Dictionary = GameManager.owned_weapons[0]
+	var ench: Dictionary = first["enchant"]
+	var changes: Array = [
+		["kademe", func() -> void: first["level"] = 2],
+		["parçacık harcaması", func() -> void: first["shards_spent"] = 3],
+		["harcanan altın", func() -> void: first["spent"] = 40],
+		["özellik geliştirmesi", func() -> void: ench["ups"] = [0]],
+		["final", func() -> void: ench["final"] = true],
+		["final sonrası artı", func() -> void: ench["plus"] = 1],
+		["satıp yerine başka silah", func() -> void: GameManager.owned_weapons[1] = EnchantDefs.new_weapon_entry("yay", 1, 0)],
+	]
+	for c: Array in changes:
+		(c[1] as Callable).call()
+		assert(inv._ch_build_weapons(), "silah listesi yenilenmeli: %s" % c[0])
 	GameManager.owned_weapons = saved_weapons
-	GameManager.combo_levels = saved_levels
 	hud.queue_free()

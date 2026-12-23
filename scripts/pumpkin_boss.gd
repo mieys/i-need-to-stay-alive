@@ -137,8 +137,8 @@ func _after(seconds: float, fn: Callable) -> void:
 	_queue.append({"t": seconds, "fn": fn})
 
 
-func _valid_target(player: Node2D) -> bool:
-	return player != null and is_instance_valid(player) and player.get("is_dead") != true
+func _valid_target(player: Variant) -> bool:
+	return is_instance_valid(player) and player.get("is_dead") != true
 
 
 func _anim(anim_name: String, duration: float) -> void:
@@ -167,7 +167,7 @@ func _begin_salvo(player: Node2D) -> void:
 		_after(SALVO_WINDUP + k * SALVO_GAP, _fire_one.bind(player, k, shots))
 
 
-func _fire_one(player: Node2D, k: int, shots: int) -> void:
+func _fire_one(player: Variant, k: int, shots: int) -> void:
 	var aim: Vector2 = Vector2.DOWN
 	if _valid_target(player):
 		aim = (_lead_point(player) - e.global_position).normalized()
@@ -177,7 +177,7 @@ func _fire_one(player: Node2D, k: int, shots: int) -> void:
 
 
 func _lead_point(player: Node2D) -> Vector2:
-	var v: Variant = player.get("velocity")
+	var v: Variant = player.call("predicted_velocity") if player.has_method("predicted_velocity") else player.get("velocity")
 	if typeof(v) != TYPE_VECTOR2:
 		return player.global_position
 	var d: float = player.global_position.distance_to(e.global_position)

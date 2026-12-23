@@ -9,7 +9,8 @@ const FRAME: Texture2D = preload("res://assets/ui/kit/hud_skill_frame_small.png"
 const HudTheme := preload("res://scripts/hud_theme.gd")
 const HudTrayFrame := preload("res://scripts/hud_tray_frame.gd")
 const PetBadge := preload("res://scripts/pet_badge.gd")
-var tray_frame: bool = false
+const SLOT_BORDER := HudTrayFrame.SLOT_INSET
+var slot_mode: bool = false
 const UNDER := HudTheme.DOCK_INSET
 const FIT := 32.0
 const TOOLTIP_WIDTH := 470.0
@@ -152,7 +153,10 @@ func _close_tooltip() -> void:
 
 
 func _draw() -> void:
-	var inner_bg: Rect2 = Rect2(Vector2.ZERO, size).grow(-4.0)
+	var full := Rect2(Vector2.ZERO, size)
+	var inner_bg: Rect2 = full.grow(-SLOT_BORDER if slot_mode else -4.0)
+	if slot_mode:
+		HudTrayFrame.draw_slot(self, full, HudTheme.RIM_HI)
 	if _bg:
 		draw_texture_rect(_bg, inner_bg, false)
 	else:
@@ -162,9 +166,8 @@ func _draw() -> void:
 		var s: float = maxf(1.0, floorf(FIT / maxf(ts.x, ts.y)))
 		draw_texture_rect(_tex, Rect2((size * 0.5 - ts * s * 0.5).round(), ts * s), false)
 	if _cd_frac > 0.0:
-		var inner: Rect2 = Rect2(Vector2.ZERO, size).grow(-4.0)
-		draw_rect(Rect2(inner.position, Vector2(inner.size.x, roundf(inner.size.y * _cd_frac))), CD_SHADE)
-	if tray_frame:
-		HudTrayFrame.draw(self, Rect2(Vector2.ZERO, size), 1.0)
+		draw_rect(Rect2(inner_bg.position, Vector2(inner_bg.size.x, roundf(inner_bg.size.y * _cd_frac))), CD_SHADE)
+	if slot_mode:
+		HudTrayFrame.draw_slot_shade(self, full)
 	else:
-		draw_texture_rect(FRAME, Rect2(Vector2.ZERO, size), false)
+		draw_texture_rect(FRAME, full, false)

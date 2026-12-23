@@ -279,6 +279,8 @@ func test_scale_tier_follows_the_layer_while_roster_tier_is_untouched() -> void:
 
 
 func test_regular_spawns_in_endless_use_the_scaled_tier_but_the_tier_10_roster() -> void:
+	var old_map: String = GameManager.selected_map
+	GameManager.selected_map = "ana" ## madde 1221: ELITE_BY_TIER / TIER_ROSTER ana haritanın (varsayılan dort_kose'nin kendi tablosu var)
 	var sp: Node = _spawner()
 	_player()
 	_start_endless(sp)
@@ -303,6 +305,7 @@ func test_regular_spawns_in_endless_use_the_scaled_tier_but_the_tier_10_roster()
 		else:
 			assert(SpawnerScript.TIER_ROSTER[10].has(cid), "roster 10'dan: %s" % cid)
 	_cleanup()
+	GameManager.selected_map = old_map
 
 
 func test_endless_boss_wave_spawns_once_at_the_right_time_with_scaled_stats() -> void:

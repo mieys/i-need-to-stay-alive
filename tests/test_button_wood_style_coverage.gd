@@ -63,7 +63,10 @@ func test_party_panel_gift_buttons_and_dynamic_gold_button() -> void:
 			if child is Button and child.text == "İptal":
 				cancel_btn = child
 	assert(cancel_btn != null, "Iptal butonu bulunamadi")
-	assert(cancel_btn.get_theme_stylebox("normal") is StyleBoxTexture, "Iptal butonu ahsap (kit dokulu) stilde olmali")
+	var cancel_sb: StyleBox = cancel_btn.get_theme_stylebox("normal")
+	if cancel_sb.get_script() == preload("res://scripts/grain_box.gd"): ## madde 1051: plaka damar sargısı (GrainBox)
+		cancel_sb = cancel_sb.get("inner")
+	assert(cancel_sb is StyleBoxTexture, "Iptal butonu ahsap (kit dokulu) stilde olmali")
 
 	var row: RefCounted = pp.call("_create_row", 12345)
 	var gold_btn: Button = row.gold_button

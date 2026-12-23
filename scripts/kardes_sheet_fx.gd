@@ -1,6 +1,7 @@
 extends Sprite2D
 
 
+const EnemyTime := preload("res://scripts/enemy_time.gd")
 const ART := 1.56
 
 var fps: float = 14.0
@@ -29,6 +30,7 @@ static func play(parent: Node, pos: Vector2, tex: Texture2D, nframes: int, frame
 
 
 func _process(delta: float) -> void:
+	delta = EnemyTime.dt(delta)
 	_t += delta
 	var f: int = int(_t * fps)
 	if f >= hframes:

@@ -48,7 +48,7 @@ func _run() -> void:
 		intro.call("_set_phase", 3, 0.0)
 	gm.set("invasion_pending", false)
 	var p: Node2D = main.get_node("Player")
-	var yer := {"1_avlu": Vector2(3560, 1330), "2_kuzey": Vector2(3040, 640), "3_iskelet": Vector2(2850, 1430), "4_mezar": Vector2(3270, 980), "5_in": Vector2(2128, 660), "6_kisla": Vector2(3440, 1640), "7_harabe": Vector2(2200, 1460), "8_harabe2": Vector2(2400, 1330), "9_gecis": Vector2(2660, 760), "10_gecis": Vector2(2600, 1640)}
+	var yer := {"1_yol_sonu": Vector2(2900, 1170), "2_kuzey": Vector2(2860, 860), "3_iskelet": Vector2(2850, 1430), "4_in": Vector2(2128, 660), "5_ev": Vector2(1064, 1100)}
 	for k: String in yer:
 		p.global_position = yer[k]
 		await _wait(1.2)
@@ -56,7 +56,7 @@ func _run() -> void:
 	for n in main.find_children("*", "", true, false):
 		if "cycle_time" in n:
 			n.set("cycle_time", 450.0)
-	for k: String in ["1_avlu", "2_kuzey"]:
+	for k: String in ["1_yol_sonu", "2_kuzey"]:
 		p.global_position = yer[k]
 		await _wait(1.2)
 		await _shot("gece_" + k)

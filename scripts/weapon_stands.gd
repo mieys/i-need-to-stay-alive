@@ -8,7 +8,6 @@ const FONT: Font = preload("res://assets/fonts/m5x7.ttf")
 const Loc := preload("res://scripts/localization.gd")
 const GROUP := "weapon_stands_mgr"
 const INTERACT_RANGE := 44.0
-const TOWER_REACH := 52.0
 
 const HINT_WAITING := "Silah yuvaların dolu, yuva boşalınca silahın geri gelecek"
 const WAITING_GAP := 0.5
@@ -17,9 +16,6 @@ const R_HAND_FULL := "Silah yuvaların dolu"
 const R_GONE := "Stand bulunamadı"
 const R_NOT_YOURS := "Bu silah başka bir oyuncunun"
 const HINT_PLACE := "1-3: Silahı standa koy"
-const HINT_PLACE_TOWER := "1-3: Silahı kuleye koy"
-const R_TAKEN_TOWER := "Bu kulede silah var"
-const R_RUIN := "Yıkık kuleye silah konamaz"
 const HINT_TAKE := "1-3: Silahı geri al"
 
 var stands: Dictionary = {}
@@ -28,7 +24,6 @@ var my_entries: Dictionary = {}
 var _pending: Dictionary = {}
 var _waiting: Array[Dictionary] = []
 var _waiting_left: float = 0.0
-var _late: Dictionary = {}
 var _prompt_layer: CanvasLayer = null
 var _prompt: Label = null
 
@@ -47,7 +42,7 @@ static func get_mgr(tree: SceneTree, create: bool = false) -> Node:
 
 static func spawn_for_map(tree: SceneTree) -> Node:
 	var spots: Array = MapProfilesScript.current().get("silah_standlari", [])
-	if (spots.is_empty() and not MapProfilesScript.current().has("bizim_kuleler")) or tree == null or tree.current_scene == null:
+	if spots.is_empty() or tree == null or tree.current_scene == null:
 		return null
 	var m: Node = get_mgr(tree, true)
 	for i in spots.size():
@@ -78,44 +73,6 @@ func add_stand(id: int, pos: Vector2) -> void:
 	nodes[id] = node
 
 
-func add_tower_slot(id: int, tower: Node2D, mount: Node2D) -> void:
-	if stands.has(id) or not is_instance_valid(tower):
-		return
-	stands[id] = {"pos": tower.global_position, "w_owner": 0, "w_key": "", "w_tier": 1, "tower": tower}
-	nodes[id] = mount
-	if _late.has(id):
-		var row: Array = _late[id]
-		_late.erase(id)
-		apply_snapshot([row])
-
-
-func remove_slot(id: int, tower: Node) -> void:
-	if not stands.has(id) or not is_same(stands[id].get("tower"), tower):
-		return
-	stands.erase(id)
-	nodes.erase(id)
-	_pending.erase(id)
-	my_entries.erase(id)
-
-
-func slot_closed(id: int) -> bool:
-	if not stands.has(id) or not (stands[id] as Dictionary).has("tower"):
-		return false
-	var t: Variant = stands[id]["tower"]
-	return not is_instance_valid(t) or (t as Node).get("is_dead") == true
-
-
-func host_drop(id: int) -> void:
-	if not stands.has(id) or str(stands[id]["w_key"]).is_empty():
-		return
-	apply_weapon(id, 0, "", 1)
-	_broadcast("_rpc_stand_weapon", [id, 0, "", 1])
-
-
-func taken_text(id: int) -> String:
-	return R_TAKEN_TOWER if (stands[id] as Dictionary).has("tower") else R_TAKEN
-
-
 static func my_peer() -> int:
 	if NetworkManager.net_active_scene() and Engine.get_main_loop() is SceneTree:
 		var mp: MultiplayerAPI = (Engine.get_main_loop() as SceneTree).get_multiplayer()
@@ -132,11 +89,8 @@ func nearest_stand(pos: Vector2, max_dist: float = INTERACT_RANGE) -> int:
 	var best: int = -1
 	var best_d: float = INF
 	for id: int in stands:
-		if slot_closed(id):
-			continue
 		var d: float = ((stands[id]["pos"] as Vector2) + Vector2(0, -6)).distance_to(pos)
-		var reach: float = maxf(max_dist, TOWER_REACH) if (stands[id] as Dictionary).has("tower") else max_dist
-		if d <= reach and d < best_d:
+		if d <= max_dist and d < best_d:
 			best_d = d
 			best = id
 	return best
@@ -145,10 +99,8 @@ func nearest_stand(pos: Vector2, max_dist: float = INTERACT_RANGE) -> int:
 func request_weapon(id: int, player: Node, slot: int) -> String:
 	if not stands.has(id) or not is_instance_valid(player):
 		return R_GONE
-	if slot_closed(id):
-		return R_RUIN
 	if not str(stands[id]["w_key"]).is_empty() or _pending.has(id):
-		return taken_text(id)
+		return R_TAKEN
 	var entry: Dictionary = player.call("take_weapon_for_stand", slot)
 	if entry.is_empty():
 		return "-"
@@ -181,10 +133,8 @@ func host_set_weapon(peer: int, id: int, key: String, tier: int) -> void:
 	var reason: String = ""
 	if not stands.has(id) or key.is_empty():
 		reason = R_GONE
-	elif slot_closed(id):
-		reason = R_RUIN
 	elif not str(stands[id]["w_key"]).is_empty():
-		reason = taken_text(id)
+		reason = R_TAKEN
 	if not reason.is_empty():
 		_send_reject(peer, reason, id)
 		return
@@ -277,9 +227,6 @@ func apply_snapshot(list: Array) -> void:
 			continue
 		var r: Array = row
 		var id: int = int(r[0])
-		if not stands.has(id):
-			_late[id] = r
-			continue
 		if stands.has(id) and not str(r[2]).is_empty() and str(stands[id]["w_key"]).is_empty():
 			apply_weapon(id, int(r[1]), str(r[2]), int(r[3]))
 
@@ -364,7 +311,7 @@ func _unhandled_input(event: InputEvent) -> void:
 	if my_entries.has(id):
 		r = request_clear(id, player)
 	elif not str(stands[id]["w_key"]).is_empty() or _pending.has(id):
-		r = taken_text(id)
+		r = R_TAKEN
 	else:
 		r = request_weapon(id, player, slot)
 	notify(r)
@@ -403,8 +350,8 @@ func prompt_text() -> String:
 	if my_entries.has(id):
 		return HINT_TAKE
 	if not str(stands[id]["w_key"]).is_empty():
-		return taken_text(id)
-	return HINT_PLACE_TOWER if (stands[id] as Dictionary).has("tower") else HINT_PLACE
+		return R_TAKEN
+	return HINT_PLACE
 
 
 func _process(delta: float) -> void:

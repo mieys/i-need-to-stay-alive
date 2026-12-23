@@ -20,7 +20,41 @@ const TYPE_FRAMES := {
 const MANA_SPEED := 1.5
 const MANA_SHOW_TIME := 1.1
 const MANA_CLOSE_PITCH := 0.7
+const SHELL_TIME := 1.45
+const SHELL_SHOW_TIME := 1.7
+const ShellShader := preload("res://shaders/kalkan_plaka.gdshader")
 var _closing: bool = false
+var _shell_t: float = -1.0
+var _shell_mat: ShaderMaterial = null
+
+
+func open_shell(with_sound: bool = true) -> void:
+	open_mana(with_sound)
+	if bubble == null:
+		return
+	if _shell_mat == null:
+		_shell_mat = ShaderMaterial.new()
+		_shell_mat.shader = ShellShader
+	_shell_t = 0.0
+	_apply_shell()
+	bubble.material = _shell_mat
+
+
+func is_shelled() -> bool:
+	return _shell_t >= 0.0
+
+
+func _apply_shell() -> void:
+	var u: float = _shell_t
+	_shell_mat.set_shader_parameter("don", -0.35 + 0.4 * u)
+	_shell_mat.set_shader_parameter("guc", smoothstep(0.05, 0.3, u) * (1.0 - smoothstep(0.95, 1.4, u)))
+	_shell_mat.set_shader_parameter("dalga", -0.25 + 1.5 * (u - 0.1) / 0.55 if u > 0.1 and u < 0.65 else -1.0)
+
+
+func _end_shell() -> void:
+	_shell_t = -1.0
+	if bubble:
+		bubble.material = null
 
 
 func is_closing() -> bool:
@@ -155,6 +189,8 @@ func _kill_fade_tween() -> void:
 
 func _hide_now() -> void:
 	_closing = false
+	if _shell_t >= 0.0:
+		_end_shell()
 	visible = false
 	modulate.a = 1.0
 	if bubble:
@@ -170,6 +206,12 @@ func _on_bubble_animation_finished() -> void:
 
 
 func _process(delta: float) -> void:
+	if _shell_t >= 0.0:
+		_shell_t += delta
+		if _shell_t >= SHELL_TIME or not visible:
+			_end_shell()
+		else:
+			_apply_shell()
 	if (_flash <= 0.0 and _pour <= 0.0) or not visible:
 		return
 	_flash = max(0.0, _flash - delta * 2.5)

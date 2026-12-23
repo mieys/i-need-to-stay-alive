@@ -6,6 +6,7 @@ signal menu_pressed
 
 const UiAnim := preload("res://scripts/ui_anim.gd")
 const ShopDarkKitScript := preload("res://scripts/shop_dark_kit.gd")
+const WoodFontScript := preload("res://scripts/wood_font.gd")
 const GameOverBoardScript := preload("res://scripts/game_over_board.gd")
 const HT := preload("res://scripts/hud_theme.gd")
 
@@ -80,14 +81,15 @@ func _ready() -> void:
 	title.name = "Title"
 	title.text = "ZAFER!"
 	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	UIKit.style_label(title, UIKit.FS_BIG, HT.ACCENT, 0)
-	_shadow(title, 4, 0.6)
+	WoodFontScript.apply_label(title, "gold")
 	box.add_child(title)
 
 	var sub := Label.new()
 	sub.name = "Subtitle"
 	sub.text = "Final Kademesi'nin 13 bossunu da yendin - hayatta kaldın!" if _solo \
 			else "Final Kademesi'nin 13 bossunu da yendiniz - hayatta kaldınız!"
+	if _castle():
+		sub.text = "Kaleyi yıktın!" if _solo else "Kaleyi yıktınız!"
 	sub.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	sub.autowrap_mode = TextServer.AUTOWRAP_WORD
 	UIKit.style_label(sub, UIKit.FS_BODY, HT.DIM, 0)

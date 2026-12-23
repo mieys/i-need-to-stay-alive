@@ -1,6 +1,7 @@
 extends Node2D
 
 
+const EnemyTime := preload("res://scripts/enemy_time.gd")
 const AbilitiesScript := preload("res://scripts/enemy_abilities.gd")
 const SheetFx := preload("res://scripts/kardes_sheet_fx.gd")
 const DustScript: GDScript = preload("res://scripts/minotaur_dust.gd")
@@ -43,6 +44,7 @@ func _ready() -> void:
 
 
 func _physics_process(delta: float) -> void:
+	delta = EnemyTime.dt(delta)
 	_t += delta
 	if not _sheet_started and _t >= _warn - float(SHEET_LEAD.get(_style, 0.0)):
 		_sheet_started = true

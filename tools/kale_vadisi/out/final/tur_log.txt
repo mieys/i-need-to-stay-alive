@@ -1,0 +1,27 @@
+Godot Engine v4.7.2.stable.official.ed1daf0bf - https://godotengine.org
+Vulkan 1.4.351 - Forward+ - Using Device #0: NVIDIA - NVIDIA GeForce RTX 5060
+
+WARNING: Camera2D overridden to physics process mode due to use of physics interpolation.
+   at: _update_process_callback (scene/2d/camera_2d.cpp:88)
+   GDScript backtrace (most recent call first):
+       [0] opt_in (res://scripts/physics_interp.gd:9)
+       [1] _ready (res://scripts/player.gd:604)
+[Yaratık sistemi] C++ EnemyWorld
+FN kule=0 cekirdek=0 hedef='GOAL: The Minotaur is coming   29:58'
+FN geri sayim hedef='GOAL: The Minotaur is coming   0:59'
+FN boss dogdu hp=2000000 kalkan=2400000 hasar=450 olcek=(1.0, 1.0) hedef='GOAL: Kill the Minotaur' bossgrubu=true
+FN yetenek=true final=true
+FN t=6.0 windup mod=0 combo=false dist=54
+FN t=10.2 windup mod=2 combo=false dist=17
+FN t=13.9 windup mod=0 combo=false dist=36
+FN t=15.2 windup mod=0 combo=true dist=45
+FN t=16.2 windup mod=0 combo=true dist=17
+FN t=19.8 windup mod=2 combo=false dist=21
+FN t=23.1 windup mod=0 combo=false dist=27
+FN t=27.6 windup mod=0 combo=false dist=23
+FN t=28.9 windup mod=0 combo=true dist=22
+FN t=29.8 windup mod=0 combo=true dist=17
+FN t=33.5 windup mod=0 combo=false dist=25
+FN t=37.1 windup mod=2 combo=false dist=17
+FN 40 sn ozet={ "mod0": 9, "mod2": 3 }
+FN oldu=true zafer=true faz=1 hedef='GOAL: Kill the Minotaur'

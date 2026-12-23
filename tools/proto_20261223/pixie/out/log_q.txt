@@ -1,0 +1,19 @@
+kod=0
+
+PIXIE silah yay true
+PIXIE silah tabanca true
+PIXIE silah dagger false
+PIXIE silah crossbow false
+PIXIE silah sayisi 6 gorunen (960.0, 540.0) doku (3840.0, 2160.0)
+SHOT q
+SCRIPT ERROR: Trying to assign invalid previously freed instance.
+   at: late (res://tools/proto_20261223/pixie/pixie_cek.gd:75)
+       [0] late (res://tools/proto_20261223/pixie/pixie_cek.gd:75)
+       [1] _process (res://tools/proto_20261223/pixie/pixie_cek.gd:31)
+SCRIPT ERROR: Trying to assign invalid previously freed instance.
+   at: late (res://tools/proto_20261223/pixie/pixie_cek.gd:75)
+       [0] late (res://tools/proto_20261223/pixie/pixie_cek.gd:75)
+       [1] _process (res://tools/proto_20261223/pixie/pixie_cek.gd:31)
+SHOT bitti
+
+

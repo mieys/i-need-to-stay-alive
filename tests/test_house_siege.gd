@@ -12,6 +12,7 @@ const BabaanneScript: GDScript = preload("res://scripts/babaanne_npc.gd")
 const FakePlayerScript = preload("res://tests/test_babaanne.gd").FakePlayer
 
 var _spawned: Array = []
+var _prev_map: String = ""
 
 
 func _track(n: Node) -> Node:
@@ -19,11 +20,21 @@ func _track(n: Node) -> Node:
 	return n
 
 
+## Yerleşime bakan testler C'yi sınar; varsayılan harita dort_kose D kullanır (madde 971, sınaması test_ev_ici_d). C'li harita: bataklik_ada.
+func _use_c_layout() -> void:
+	if _prev_map == "":
+		_prev_map = GameManager.selected_map
+	GameManager.selected_map = "bataklik_ada"
+
+
 func _cleanup() -> void:
 	for n in _spawned:
 		if is_instance_valid(n):
 			n.free()
 	_spawned.clear()
+	if _prev_map != "":
+		GameManager.selected_map = _prev_map
+		_prev_map = ""
 	GameManager.invasion_pending = false
 	GameManager.babaanne_target = null
 	GameManager.babaanne_dead = false
@@ -399,6 +410,7 @@ func test_grandma_worries_then_looks_out_of_window_then_worries_on_siege() -> vo
 
 
 func test_intro_spots_seat_first_player_and_spread_others() -> void:
+	_use_c_layout()
 	var p: FakePlayerScript = _track(FakePlayerScript.new())
 	p.add_to_group("player")
 	add_child(p)
@@ -528,6 +540,7 @@ func _blocked(rects: Array, p: Vector2) -> bool:
 
 
 func test_interior_walls_are_continuous_doors_open_furniture_only_footprint() -> void:
+	_use_c_layout()
 	var p: FakePlayerScript = _track(FakePlayerScript.new())
 	p.add_to_group("player")
 	add_child(p)
@@ -591,6 +604,7 @@ func test_interior_walls_are_continuous_doors_open_furniture_only_footprint() ->
 ## 2026-10-20 "kapılardan geçerken kapının üstü üstümüzde görünmüyor, duvar da aynı şekilde" (madde 328): kapı kirişi + yan sütunlar karakteri örter,
 ## açılan aralık (kapı kanadı + arkasındaki zemin pikseli) ÖRTMEZ (kare tamamen opak: tümü öne alınsaydı aralıktaki karakter de gizlenirdi).
 func test_room_door_frame_front_covers_lintel_but_not_the_opening() -> void:
+	_use_c_layout()
 	var p: FakePlayerScript = _track(FakePlayerScript.new())
 	p.add_to_group("player")
 	add_child(p)
@@ -630,6 +644,7 @@ func test_room_door_frame_front_covers_lintel_but_not_the_opening() -> void:
 
 
 func test_indoor_collider_moves_to_feet_and_restores_outside() -> void:
+	_use_c_layout()
 	var p: FakePlayerScript = _track(FakePlayerScript.new())
 	p.add_to_group("player")
 	p.scale = Vector2(0.5, 0.5)
@@ -1067,7 +1082,8 @@ func test_focus_pose_clips_for_every_character() -> void:
 	var dir: DirAccess = DirAccess.open("res://assets/characters")
 	var n: int = 0
 	for f: String in dir.get_files():
-		if not f.ends_with("_frames.tres"):
+		## isci_*: Kale kampı NPC'si (madde 1375), Space ile kalkan aktaran oynanır karakter değil
+		if not f.ends_with("_frames.tres") or f.begins_with("isci_"):
 			continue
 		var sf: SpriteFrames = load("res://assets/characters/" + f)
 		for d: String in ["down", "left", "right", "up"]:

@@ -32,6 +32,13 @@ const ORGANS := {
 	"kemik": [["aa....aa", ".aaaaab.", "aa....bb"], [Color8(240, 232, 212), Color8(196, 184, 160), Color8(150, 136, 118)]],
 	"ciger": [["abb.", "bbcc", ".cc."], [Color8(150, 60, 70), Color8(120, 40, 56), Color8(86, 26, 44)]],
 	"parca": [["ab", "bc"], [Color8(214, 70, 70), Color8(170, 36, 46), Color8(118, 20, 34)]],
+	## Yaratık malzeme organları (madde 1413): kırmızı üçlü renkli olanlar GibRaster paletiyle yaratığın rengine boyanır.
+	"tas": [["abb.", "bbbc", ".bcc"], [Color8(214, 70, 70), Color8(170, 36, 46), Color8(118, 20, 34)]],
+	"talas": [["a.....", ".bbbbc"], [Color8(214, 70, 70), Color8(170, 36, 46), Color8(118, 20, 34)]],
+	"damla": [[".ab.", "abbc", ".bc."], [Color8(214, 70, 70), Color8(170, 36, 46), Color8(118, 20, 34)]],
+	"yaprak": [[".ab.", "abbc", ".bcc", "..c."], [Color8(132, 200, 78), Color8(78, 146, 54), Color8(46, 98, 42)]],
+	"kafatasi": [[".aaa.", "abbba", "abbba", ".bcb.", ".b.b."], [Color8(240, 232, 212), Color8(196, 184, 160), Color8(150, 136, 118)]],
+	"cekirdek": [["ab", "bc"], [Color8(236, 214, 140), Color8(194, 162, 92), Color8(134, 102, 62)]],
 }
 const ORGAN_LIST_HIT: Array[String] = ["bagirsak", "et", "kemik", "parca"]
 const ORGAN_LIST_BOOM: Array[String] = ["bagirsak", "et", "kemik", "ciger", "bagirsak", "parca", "parca"]
@@ -40,6 +47,7 @@ const BONE_OUTLINE := Color8(74, 50, 40)
 const CharAnim := preload("res://scripts/char_anim.gd")
 
 const CORPSE_Z := 3
+const GroundSlot := preload("res://scripts/ground_slot.gd")
 const HEAVY_HIT_RATIO := 0.08
 
 enum { V_KLASIK, V_KAFA, V_BEL, V_DIKEY, V_KIYMA, V_KAFA_PATLAR, N_VARIANTS }
@@ -51,6 +59,16 @@ const P_HALF_L := P_LEG_L
 const P_HALF_R := P_LEG_R
 
 var _variant := V_KLASIK
+var keep_images := false
+var _k := 1.0
+var _ks := 1.0
+## Yaratık malzeme profili ayarları (madde 1410/1413; oyuncuda varsayılan = eski davranış): organ listesi, ip, damla/gölcük çarpanı, kıyma parça boyu.
+var _organs_opt: Array = []
+var _has_organs_opt := false
+var _ropes_on := true
+var _drops_mul := 1.0
+var _pool_mul := 1.0
+var _chunk_g := 5
 
 const SND_BURST: Array[AudioStream] = [
 	preload("res://assets/audio/gore/gore_01.wav"),
@@ -103,6 +121,14 @@ func start(img: Image, ref: Vector2, seed_v: int, mode: int, hit_dir := Vector2.
 		img.decompress()
 	img.convert(Image.FORMAT_RGBA8)
 	var cx: float = _feet_center(img, int(ref.y))
+	_k = float(opts.get("k", 1.0))
+	_ks = float(opts.get("ks", _k))
+	_has_organs_opt = opts.has("organs")
+	_organs_opt = opts.get("organs", [])
+	_ropes_on = bool(opts.get("ropes", true))
+	_drops_mul = float(opts.get("drops", 1.0))
+	_pool_mul = float(opts.get("pool", 1.0))
+	_chunk_g = int(opts.get("g", 5))
 	_variant = int(opts.get("variant", -1))
 	if _variant < 0 or _variant >= N_VARIANTS:
 		_variant = pick_variant(_rng)
@@ -114,7 +140,7 @@ func start(img: Image, ref: Vector2, seed_v: int, mode: int, hit_dir := Vector2.
 	_spawn_drops()
 	_spawn_ropes()
 	var pool: float = 8.0 if _variant == V_KIYMA else (6.0 if mode == Mode.HIT else 7.0)
-	_decals.append({"p": Vector2(0, 0), "r": 0.0, "max": pool, "grow": 4.0, "discs": []})
+	_decals.append({"p": Vector2(0, 0), "r": 0.0, "max": pool * _pool_mul, "grow": 4.0, "discs": []})
 	_snd_rng.seed = seed_v * 31 + 7
 	_play_snd(SND_BURST, 0.0)
 	if _variant == V_KIYMA:
@@ -214,8 +240,9 @@ static func spawn(spr: AnimatedSprite2D, anim_name: StringName, frame: int, seed
 	var local: Vector2 = spr.offset + ref - (size * 0.5 if spr.centered else Vector2.ZERO)
 	var g := PlayerGibs.new()
 	g.auto_run = true
-	g.z_index = CORPSE_Z
 	parent.add_child(g)
+	## Yere inmiş parça / kan karakterlerin ALTINDA (madde 1413): zemin katmanı = haritanın hemen üstü, canlıların altı. CORPSE_Z yalnız ölü OYUNCU düğümü içindir (creature_depth).
+	GroundSlot.place(g)
 	g.global_position = spr.global_transform * local
 	var sc: Vector2 = spr.global_transform.get_scale()
 	g.global_scale = Vector2(absf(sc.x), absf(sc.y))
@@ -293,13 +320,13 @@ func _label(img: Image, cx: float, fy: float, hat_rows: int, horns := false) -> 
 				continue
 			var dx: float = float(x) + 0.5 - cx
 			var id := P_TORSO
-			if float(y) < fy - NECK_UP + jn[x]:
+			if float(y) < fy - NECK_UP * _k + jn[x]:
 				id = P_HEAD
-			elif float(y) >= fy - HIP_UP + jh[x]:
+			elif float(y) >= fy - HIP_UP * _k + jh[x]:
 				id = P_LEG_L if dx + jm[y] * 0.5 < 0.0 else P_LEG_R
-			elif absf(dx) > ARM_OUT + js[y]:
+			elif absf(dx) > ARM_OUT * _k + js[y]:
 				id = P_SIDE_L if dx < 0.0 else P_SIDE_R
-			elif absf(dx) > ARM_IN + js[y]:
+			elif absf(dx) > ARM_IN * _k + js[y]:
 				id = P_ARM_L if dx < 0.0 else P_ARM_R
 			lab[y * w + x] = id
 			count[id] += 1
@@ -595,7 +622,7 @@ func _build_parts(img: Image, lab: PackedInt32Array, ref: Vector2) -> void:
 		var vz: float
 		if _mode == Mode.HIT:
 			dir = _hit_dir.rotated(_rng.randf_range(-1.1, 1.1))
-			speed = _rng.randf_range(18.0, 68.0)
+			speed = _rng.randf_range(18.0, 68.0) * _ks
 			vz = _rng.randf_range(45.0, 90.0)
 		else:
 			dir = nat.normalized().rotated(_rng.randf_range(-0.4, 0.4))
@@ -614,20 +641,23 @@ func _build_parts(img: Image, lab: PackedInt32Array, ref: Vector2) -> void:
 			vz = _rng.randf_range(85.0, 115.0)
 		b["v"] = dir * speed
 		b["vz"] = vz
-		b["leak"] = 3.0 if id == P_TORSO else 2.0
+		b["leak"] = (3.0 if id == P_TORSO else 2.0) * _pool_mul
 		_bodies.append(b)
 
 
 func _new_body(img: Image, p: Vector2, z: float) -> Dictionary:
 	var texs: Array = []
 	var sizes: Array = []
+	var imgs: Array = []
 	var cur := img.duplicate() as Image
 	for q in 4:
 		texs.append(ImageTexture.create_from_image(cur))
+		if keep_images:
+			imgs.append(cur)
 		sizes.append(Vector2(cur.get_size()))
 		cur = cur.duplicate() as Image
 		cur.rotate_90(CLOCKWISE)
-	return {"texs": texs, "sizes": sizes, "p": p, "z": z, "v": Vector2.ZERO, "vz": 0.0,
+	return {"texs": texs, "imgs": imgs, "sizes": sizes, "p": p, "z": z, "v": Vector2.ZERO, "vz": 0.0,
 		"rot": 0.0, "spin": _rng.randf_range(9.0, 16.0) * (1.0 if _rng.randf() < 0.5 else -1.0),
 		"air": true, "rest": false, "leak": 0.0}
 
@@ -659,7 +689,7 @@ static func organ_image(kind: String) -> Image:
 					if nx >= 0 and ny >= 0 and nx < img.get_width() and ny < img.get_height() and img.get_pixel(nx, ny).a > 0.0:
 						near = true
 			if near:
-				out.set_pixel(x, y, BONE_OUTLINE if kind == "kemik" else OUTLINE)
+				out.set_pixel(x, y, BONE_OUTLINE if kind == "kemik" or kind == "kafatasi" else OUTLINE)
 	return out
 
 
@@ -674,6 +704,12 @@ func _spawn_organs() -> void:
 			list = ["bagirsak", "et", "kemik", "ciger"]
 		V_KIYMA:
 			list = ["bagirsak", "et", "parca", "parca", "kemik"]
+	if _has_organs_opt:
+		var swapped: Array[String] = []
+		for j in list.size():
+			if not _organs_opt.is_empty():
+				swapped.append(String(_organs_opt[j % _organs_opt.size()]))
+		list = swapped
 	var slow: float = 0.4 if _variant == V_DIKEY else 1.0
 	for i in list.size():
 		var b := _new_body(organ_image(list[i]), Vector2(_rng.randf_range(-2.0, 2.0), 0.0), TORSO_Z - 1.0)
@@ -682,9 +718,9 @@ func _spawn_organs() -> void:
 			dir = _hit_dir.rotated(_rng.randf_range(-1.0, 1.0))
 		else:
 			dir = Vector2.from_angle(TAU * (float(i) + _rng.randf_range(-0.3, 0.3)) / float(list.size()))
-		b["v"] = dir * _rng.randf_range(18.0, 46.0) * slow
+		b["v"] = dir * _rng.randf_range(18.0, 46.0) * slow * _ks
 		b["vz"] = _rng.randf_range(40.0, 80.0) * (0.5 if slow < 1.0 else 1.0)
-		b["leak"] = 1.0 if list[i] != "kemik" else 0.0
+		b["leak"] = (1.0 if list[i] != "kemik" else 0.0) * _pool_mul
 		b["organ"] = list[i]
 		_bodies.append(b)
 
@@ -695,6 +731,7 @@ func _spawn_drops() -> void:
 		n = 18
 	elif _variant == V_KAFA or _variant == V_KAFA_PATLAR:
 		n = 3
+	n = roundi(float(n) * _drops_mul)
 	for i in n:
 		var dir: Vector2
 		if _mode == Mode.HIT:
@@ -702,7 +739,7 @@ func _spawn_drops() -> void:
 		else:
 			dir = Vector2.from_angle(_rng.randf() * TAU)
 		_drops.append({"p": Vector2(_rng.randf_range(-3.0, 3.0), 0.0), "z": TORSO_Z + _rng.randf_range(-3.0, 3.0),
-			"v": dir * (_rng.randf_range(35.0, 85.0) if _mode == Mode.HIT else _rng.randf_range(25.0, 65.0)),
+			"v": dir * (_rng.randf_range(35.0, 85.0) if _mode == Mode.HIT else _rng.randf_range(25.0, 65.0)) * _ks,
 			"vz": _rng.randf_range(20.0, 75.0)})
 
 
@@ -722,6 +759,8 @@ func _find_body(key: String, value: Variant) -> Dictionary:
 
 
 func _spawn_ropes() -> void:
+	if not _ropes_on:
+		return
 	var torso := _find_body("part", P_TORSO)
 	var pairs: Array = []
 	match _variant:
@@ -749,7 +788,7 @@ func _spawn_ropes() -> void:
 			continue
 		if other.has("organ"):
 			other["v"] = (other["v"] as Vector2) * 1.5
-		var length: float = pr[2]
+		var length: float = float(pr[2]) * _ks
 		var n: int = maxi(int(length / ROPE_SEG), 4)
 		var pos := PackedVector3Array()
 		var prev := PackedVector3Array()
@@ -917,7 +956,7 @@ func _apply_variant_labels(lab: PackedInt32Array, w: int, h: int, cx: float) -> 
 					if _is_body_label(lab[i]):
 						lab[i] = P_HALF_L if float(x) + 0.5 + jag[y] * 0.5 < cx else P_HALF_R
 		V_KIYMA:
-			_chunk(lab, w, h, 5, func(v: int) -> bool: return _is_body_label(v))
+			_chunk(lab, w, h, _chunk_g, func(v: int) -> bool: return _is_body_label(v))
 
 
 func _chunk(lab: PackedInt32Array, w: int, h: int, g: int, sel: Callable) -> void:
@@ -1002,7 +1041,7 @@ func _apply_variant_motion() -> void:
 			var body := _find_body("part", P_TORSO)
 			var head := _find_body("part", P_HEAD)
 			if not head.is_empty():
-				head["v"] = _hit_dir.rotated(_rng.randf_range(-0.5, 0.5)) * _rng.randf_range(25.0, 45.0)
+				head["v"] = _hit_dir.rotated(_rng.randf_range(-0.5, 0.5)) * _rng.randf_range(25.0, 45.0) * _ks
 				head["vz"] = _rng.randf_range(120.0, 150.0)
 				head["spin"] = _rng.randf_range(14.0, 20.0) * (1.0 if _rng.randf() < 0.5 else -1.0)
 			for b: Dictionary in _bodies:
@@ -1017,7 +1056,7 @@ func _apply_variant_motion() -> void:
 			var upper := _find_body("part", P_TORSO)
 			var lower := _find_body("part", P_LOWER)
 			if not upper.is_empty():
-				upper["v"] = _hit_dir.rotated(_rng.randf_range(-0.4, 0.4)) * _rng.randf_range(25.0, 45.0)
+				upper["v"] = _hit_dir.rotated(_rng.randf_range(-0.4, 0.4)) * _rng.randf_range(25.0, 45.0) * _ks
 				upper["vz"] = _rng.randf_range(60.0, 85.0)
 				upper["spin"] = _rng.randf_range(8.0, 12.0) * side
 			if not lower.is_empty():
@@ -1033,7 +1072,7 @@ func _apply_variant_motion() -> void:
 		V_KIYMA:
 			for b: Dictionary in _bodies:
 				if int(b.get("part", -1)) >= CHUNK_BASE:
-					b["v"] = _hit_dir.rotated(_rng.randf_range(-1.3, 1.3)) * _rng.randf_range(20.0, 80.0)
+					b["v"] = _hit_dir.rotated(_rng.randf_range(-1.3, 1.3)) * _rng.randf_range(20.0, 80.0) * _ks
 					b["vz"] = _rng.randf_range(40.0, 110.0)
 
 

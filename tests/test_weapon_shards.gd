@@ -215,13 +215,8 @@ func test_hud_shows_a_shard_counter_below_gold_and_tracks_changes() -> void:
 	var ind: Control = hud.get_node_or_null("ShardIndicator") as Control
 	assert(ind != null and ind.visible, "parçacık göstergesi kurulmalı")
 	var gold: Control = hud.get_node("GoldIndicator")
-	## madde 483: masaüstünde sol üst konsolda altının SAĞINDA aynı satırda; telefonda/eski düzende altının altında
-	if hud.get_node_or_null("LeftConsole") != null:
-		assert(ind.get_global_rect().position.x >= gold.get_global_rect().end.x - 1.0 and
-			is_equal_approx(ind.get_global_rect().position.y, gold.get_global_rect().position.y), "altın kuyusunun SAĞINDA")
-	else:
-		assert(ind.get_global_rect().position.y >= gold.get_global_rect().end.y - 1.0, "altın göstergesinin ALTINDA")
-		assert(is_equal_approx(ind.get_global_rect().position.x, gold.get_global_rect().position.x), "sol kenarları hizalı")
+	assert(ind.get_global_rect().position.y >= gold.get_global_rect().end.y - 1.0, "altın göstergesinin ALTINDA")
+	assert(is_equal_approx(ind.get_global_rect().position.x, gold.get_global_rect().position.x), "sol kenarları hizalı")
 	var label: Label = hud._shard_label
 	assert(label.text == "0")
 	GameManager.add_weapon_shards(12)

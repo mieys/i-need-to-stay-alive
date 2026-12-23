@@ -54,9 +54,7 @@ func _land(at: Vector2, r: float) -> void:
 		return
 	var dmg: float = ap() * f("bal_ap", 1.5)
 	var stun: float = f("bal_stun")
-	var victims: Array = enemies_near(at, r)
-	for e in victims:
-		hit(e, combo_dmg("balista", e, dmg))
+	for e in enemies_near(at, r):
+		hit(e, dmg)
 		if stun > 0.0:
 			el(e, "stun", {"dur": stun})
-	combo_emit("balista", {"pos": at, "r": r, "victims": victims})

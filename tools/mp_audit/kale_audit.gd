@@ -46,7 +46,7 @@ func _snap(el: float) -> void:
 	var war: Node = get_first_node_in_group("koridor_savasi")
 	if war:
 		var champs: Array = []
-		for i in 3:
+		for i in (war.get("slots") as Array).size():
 			var c: Node = war.call("champion", i)
 			champs.append("%d:yok(%.0f)" % [i, float(war.get("slots")[i]["left"])] if c == null \
 					else "%d:%s can=%.0f/%.0f+%.0f" % [i, (c.get("global_position") as Vector2).round(), c.get("health"), c.get("max_health"), c.get("shield")])
@@ -65,6 +65,8 @@ func _run() -> void:
 	await process_frame
 	_nm = root.get_node("NetworkManager")
 	_gm = root.get_node("GameManager")
+	if has_method("_legacy"):
+		load("res://scripts/map_profiles.gd").set("legacy_siege", true)
 	if _role == "host":
 		if not _nm.call("host_lan", _port, "Host", HADIME):
 			_log("HATA host_lan"); quit(1); return

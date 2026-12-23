@@ -4,7 +4,6 @@ extends Node
 ## (beam_pierce) hattaki herkesi delmesi, Göz Kamaştıran Işık (3 sn tut -> 1,5 sn sersemletme; boss -> zayıflatma; hedef değişince sıfır),
 ## zayıflatılmış yaratığın verdiği hasar çarpanı. Gerçek oyuncu + gerçek asa (test_lightning_beam_sfx.gd düzeni).
 
-const Legacy := preload("res://tests/legacy_trait_ups.gd")
 const PlayerScene: PackedScene = preload("res://scenes/player.tscn")
 const BeamScene: PackedScene = preload("res://scenes/fx_rainbow_beam.tscn")
 const EnemyScene: PackedScene = preload("res://scenes/creatures/enemy_agac1.tscn")
@@ -68,7 +67,7 @@ func _setup(ench: Dictionary = {}) -> Array:
 	assert(p.buy_weapon_copy("gokkusagi", 1), "silah verilemedi")
 	var w: Node = p.owned_weapon_nodes[0]
 	w.crit_chance = 0.0
-	Legacy.apply(w, ench if not ench.is_empty() else {"id": "goz_kamastiran"})
+	w.call("set_enchant", ench if not ench.is_empty() else {"id": "goz_kamastiran"})
 	return [p, w]
 
 
@@ -106,7 +105,7 @@ func test_registered_everywhere() -> void:
 		assert(WeaponTierArt.texture("gokkusagi", lv) != null, "L%d dokusu" % lv)
 	assert(RemotePlayerScript.WEAPON_SCENES.has("gokkusagi"), "uzak kukla sahnesi")
 	var d: Dictionary = EnchantDefs.get_def("goz_kamastiran")
-	assert(not d.is_empty() and EnchantDefs.WeaponTraits.stat_pool("goz_kamastiran").size() == 4, "4 kart statı")
+	assert(not d.is_empty() and EnchantDefs.upgrade_rows("goz_kamastiran").size() == 5, "4 geliştirme + final")
 
 
 func test_tick_is_110_percent_every_half_second() -> void:
@@ -133,7 +132,7 @@ func test_beam_stops_at_first_enemy_until_final_pierces_the_line() -> void:
 	_open_beam(w, first)
 	assert(w._beam_extra_targets.is_empty(), "temelde ışın ilk düşmanda durur")
 	assert(w.beam_targets() == [first], "yalnız birincil hedef")
-	Legacy.apply(w, {"id": "goz_kamastiran", "ups": [0, 1, 2, 3], "final": true})
+	w.call("set_enchant", {"id": "goz_kamastiran", "ups": [0, 1, 2, 3], "final": true})
 	w._update_beam_reach(first, origin)
 	assert(w._beam_extra_targets.has(behind), "final: arkadaki delinir")
 	assert(not w._beam_extra_targets.has(off_line), "hattın dışındaki vurulmaz")
@@ -396,7 +395,7 @@ func test_final_beam_pierces_the_line_it_sweeps_along_the_barrel() -> void:
 	var near := _enemy(a + dir * 60.0)
 	var far := _enemy(a + dir * 140.0)
 	var off := _enemy(a + dir * 100.0 + dir.orthogonal() * 60.0)
-	Legacy.apply(w, {"id": "goz_kamastiran", "ups": [0, 1, 2, 3], "final": true})
+	w.call("set_enchant", {"id": "goz_kamastiran", "ups": [0, 1, 2, 3], "final": true})
 	_aim_barrel(w, PI / 2.0)
 	w._update_beam_reach(target, origin)
 	assert(w._beam_hit == near, "final savurma: hattaki en yakın birincil")

@@ -112,7 +112,9 @@ func test_locked_regions_hidden_and_unselectable() -> void:
 	right.pressed = true
 	s.call("_input", right)
 	s.call("_confirm")
-	assert(got == ["dort_kose"], "ok tuşu kilitliye geçmez")
+	assert(got == [MapProfiles.KALE_ID], "ok tuşu kilitliye geçmez, açık Kale Kuşatması rozetine geçer")
+	assert(s.find_child("Row_" + MapProfiles.KALE_ID, true, false) is Button, "kale kuşatması haritada numaralı rozet")
+	assert(s.find_child("CastleMode", true, false) == null, "eski isim düğmesi yok")
 	s.queue_free()
 	await get_tree().process_frame
 	## ada bitti -> çöl açık, bulutu ilk girişte dağılır (bir kez)

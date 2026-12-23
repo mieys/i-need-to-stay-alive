@@ -17,6 +17,7 @@ const PH_ITEM_W := 900.0
 const PH_ITEM_H := 148.0
 const PH_ITEMS_TOP := 280.0
 const PH_PANEL_W := 864.0
+const PH_SUB_TOP := 92.0
 
 
 class PhTeam extends Control:
@@ -96,6 +97,8 @@ var _restart_btn: Button = null
 var _menu_btn: Button = null
 var _surrender_btn: Button = null
 var _surrender_confirm: bool = false
+var _menu_confirm: bool = false
+var _restart_confirm: bool = false
 var _surrender_refresh_t: float = 0.0
 var _settings: Control = null
 const G_FLAG := ["##......", "######..", "########", "########", "######..", "#.......", "#.......", "#.......", "#......."]
@@ -128,6 +131,8 @@ func _ready() -> void:
 		if _surrender_confirm:
 			_surrender_confirm = false
 			_refresh_surrender_item())
+	_menu_btn.focus_exited.connect(_reset_menu_confirm)
+	_restart_btn.focus_exited.connect(_reset_restart_confirm)
 	_surrender_btn.visible = not GameManager.is_game_over
 	NetworkManager.surrender_vote_changed.connect(_refresh_surrender_item)
 	NetworkManager.surrender_vote_ended.connect(func(_p: bool, _y: int, _t: int) -> void: _refresh_surrender_item())
@@ -177,10 +182,7 @@ func _build_desktop(mp: bool) -> void:
 	_settings_btn.name = "SettingsButton"
 	_restart_btn = FM.item("YENİDEN BAŞLA", _restart_sub(), FM.tex_icon(load("res://assets/items/zaman_kiran.png")))
 	_restart_btn.name = "RestartButton"
-	var menu_sub := "Koşu burada biter"
-	if mp:
-		menu_sub = "Oda kapanır, herkes çıkar" if NetworkManager.is_host else "Odadan ayrılırsın"
-	_menu_btn = FM.item("ANA MENÜ", menu_sub, FM.tex_icon(load("res://assets/items/ruzgar_yuruyen_cizmeleri.png")), true)
+	_menu_btn = FM.item("ANA MENÜ", _menu_sub(), FM.tex_icon(load("res://assets/items/ruzgar_yuruyen_cizmeleri.png")), true)
 	_menu_btn.name = "MenuButton"
 	_surrender_btn = FM.item("TESLİM OL", _surrender_texts()[1], FM.tex_icon(load("res://assets/items/urkek_yurek.png")), true)
 	_surrender_btn.name = "SurrenderButton"
@@ -190,7 +192,11 @@ func _build_desktop(mp: bool) -> void:
 	_main_view.add_child(v)
 	v.position = FM.COL_POS
 	v.custom_minimum_size.x = FM.COL_W
-	var hint := FM.hint([["ESC", "devam et"], ["W/S", "seç"], ["Enter", tr("onayla")]])
+	var pad: bool = GameManager.pad_hints_active()
+	var hint := FM.hint([[GameManager.get_action_hint_label("pause_game") if pad else "ESC", "devam et"],
+			["%s/%s" % [GameManager.get_action_hint_label("move_up"), GameManager.get_action_hint_label("move_down")], "seç"],
+			[GameManager.get_action_hint_label("ui_accept") if pad else "Enter", tr("onayla")]])
+	hint.name = "KeyHint"
 	_main_view.add_child(hint)
 	hint.position = Vector2(64, 1000)
 
@@ -267,7 +273,11 @@ func _ph_item(title: String, pat: Array, danger: bool) -> Button:
 	l.position = Vector2(184, 0)
 	l.size = Vector2(PH_ITEM_W - 200.0, PH_ITEM_H)
 	b.add_child(l)
-	b.set_meta("ph_item", {"sel": sel, "glyph": g, "label": l, "danger": danger})
+	var s := PK.lbl("", PK.FS_SMALL, DK.C_DIM)
+	s.position = Vector2(184, PH_SUB_TOP)
+	s.visible = false
+	b.add_child(s)
+	b.set_meta("ph_item", {"sel": sel, "glyph": g, "label": l, "sub": s, "danger": danger})
 	b.mouse_entered.connect(func() -> void:
 		if not b.disabled:
 			b.grab_focus())
@@ -341,6 +351,53 @@ func _set_item_texts(b: Button, title: String, sub: String) -> void:
 
 func _restart_sub() -> String:
 	return "Herkesin onayıyla baştan" if NetworkManager.net_active(self) else "Aynı karakterle baştan"
+
+
+func _menu_sub() -> String:
+	if not NetworkManager.net_active(self):
+		return "Koşu burada biter"
+	return "Oda kapanır, herkes çıkar" if NetworkManager.is_host else "Odadan ayrılırsın"
+
+
+func _menu_confirm_sub() -> String:
+	if NetworkManager.net_active(self):
+		if not NetworkManager.is_host:
+			return "Tekrar bas: odadan ayrılırsın"
+		if NetworkManager.lobby_players.size() > 1:
+			return "Tekrar bas: oda herkes için kapanır"
+	return "Tekrar bas: koşu kaybolur"
+
+
+func _show_confirm(b: Button, sub: String) -> void:
+	_set_item_texts(b, "EMİN MİSİN?", sub)
+	_set_phone_sub(b, sub)
+
+
+func _reset_menu_confirm() -> void:
+	if not _menu_confirm:
+		return
+	_menu_confirm = false
+	_set_item_texts(_menu_btn, "ANA MENÜ", _menu_sub())
+	_set_phone_sub(_menu_btn, "")
+
+
+func _reset_restart_confirm() -> void:
+	if not _restart_confirm:
+		return
+	_restart_confirm = false
+	_set_item_texts(_restart_btn, "YENİDEN BAŞLA", _restart_sub())
+	_set_phone_sub(_restart_btn, "")
+
+
+func _set_phone_sub(b: Button, sub: String) -> void:
+	if not b.has_meta("ph_item"):
+		return
+	var it: Dictionary = b.get_meta("ph_item")
+	var s: Label = it["sub"]
+	s.text = sub
+	s.visible = sub != ""
+	s.size = Vector2(PH_ITEM_W - 200.0, PH_ITEM_H - PH_SUB_TOP)
+	(it["label"] as Label).size.y = PH_ITEM_H if sub == "" else PH_SUB_TOP
 
 
 func _surrender_texts() -> Array:
@@ -464,13 +521,25 @@ func _on_restart() -> void:
 		_set_item_selected(_restart_btn, false)
 		_resume_btn.grab_focus()
 		return
+	if not GameManager.is_game_over and not _restart_confirm:
+		_restart_confirm = true
+		_show_confirm(_restart_btn, "Tekrar bas: koşu baştan başlar")
+		return
 	_unlock_local_input()
 	GameManager.reset()
 	get_tree().change_scene_to_file("res://scenes/character_select.tscn")
 
 
 func _on_menu() -> void:
+	if not GameManager.is_game_over and not _menu_confirm:
+		_menu_confirm = true
+		_show_confirm(_menu_btn, _menu_confirm_sub())
+		return
 	var scene: Node = get_tree().current_scene
+	if scene != null and scene.has_method("_on_death_overlay_menu_pressed"):
+		_unlock_local_input()
+		scene.call("_on_death_overlay_menu_pressed")
+		return
 	if scene != null and scene.has_method("mark_leaving_to_menu"):
 		scene.call("mark_leaving_to_menu")
 	_unlock_local_input()

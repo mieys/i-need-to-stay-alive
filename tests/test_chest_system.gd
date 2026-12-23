@@ -159,26 +159,17 @@ func buy_item(key: String) -> bool:
 	# Setup menu
 	menu.setup(dummy_player, 1)
 	
-	# Check title
-	assert(menu.title_label.text == "KADEME III-IV SANDIK", "Expected KADEME III-IV SANDIK for tier 1")
-	
-	## Kullanıcı kararları: sandıktan 3 aday yerine TEK kart çıkar ve açılış animasyonu bitince (kapak patlayınca) sandığın içinden
-	## fırlar - setup sonrası kart alanı GİZLİ ve boş; kart _reveal_reward_card ile gelir. 2026-10-02'den beri sadece parça
-	## (1. kademe) eşyalar çıkar. _build_card kart + altındaki AL/SAT satırlarından oluşan bir sütun döndürür (2026-10-03 test güncellemesi).
-	assert(not menu.cards_container.visible, "Açılış animasyonu sürerken kart alanı gizli olmalı")
+	## Sandıktan TEK eşya çıkar; açılış animasyonu sürerken ödül görünümü yoktur, kapak patlayınca kurulur (2026-12-23: kart yerine
+	## "Sandık Ağzı" görünümü, sandık ekranda kalır).
+	assert(menu._view == null, "Açılış animasyonu sürerken ödül görünümü olmamalı")
+	assert(is_instance_valid(menu._chest_icon), "sandık ekranda")
 	var parts: Array = Items.KEYS.filter(func(k): return Items.kademe(str(k)) == Items.KADEME_PARCA)
 	assert(not parts.is_empty(), "Sandık havuzunda parça eşya olmalı")
-	for c in menu.cards_container.get_children():
-		menu.cards_container.remove_child(c)
-		c.queue_free()
-	await menu._reveal_reward_card({"type": "item", "key": str(parts[0])})
-	var cards = menu.cards_container.get_children()
-	assert(cards.size() == 1, "Sandıktan tek kart çıkmalı, bulunan: %d" % cards.size())
-	
-	# Check card structure
-	var first_card = cards[0].get_child(0)
-	assert(first_card is PanelContainer, "Card should be PanelContainer")
-	
+	menu._chest_gold_released = true
+	menu._reveal_reward({"type": "item", "key": str(parts[0])})
+	assert(is_instance_valid(menu._view) and menu._view.name_label.text == str(Items.get_def(str(parts[0]))["name"]), "eşyanın adı yazmalı")
+	assert(is_instance_valid(menu._chest_icon) and not menu._chest_icon.is_queued_for_deletion(), "sandık eşyanın altında kalmalı")
+
 	menu.free()
 	dummy_player.free()
 

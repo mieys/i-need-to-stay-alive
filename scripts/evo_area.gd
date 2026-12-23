@@ -20,13 +20,10 @@ const FIRE_GROUND_ART := Vector2(0.0, 8.0)
 const MINE_GROUND_ART := Vector2(0.0, 2.0)
 const CLONE_BASE_FRAMES_PATH := "res://assets/fx/evolution/assasin_clone_base_frames.tres"
 const KUNAI_FRAMES_PATH := "res://assets/fx/evolution/kunai_frames.tres"
-const TRAIL_FRAMES_PATH := "res://assets/fx/evolution/shadow_trail_frames.tres"
 const SHADOW_PUFF_SCENE_PATH := "res://scenes/fx_evo_shadow_puff.tscn"
 const CLONE_FADE_IN := 0.18
 const KUNAI_FADE := 0.08
 const BLADE_HIT_PAD := 12.0
-const TRAIL_CHECK_INTERVAL := 0.1
-const TRAIL_TILE_STEP := 13.0
 const CRATER_FRAMES_PATH := "res://assets/fx/evolution/buyucu_crater_frames.tres"
 const CRATER_ART_RADIUS := 62.0
 const CRATER_GROUND_ART := Vector2(0.0, 8.0)
@@ -36,7 +33,6 @@ const CRATER_TICK := 0.5
 static var _by_id: Dictionary = {}
 static var _next_local_id: int = 1
 static var _frames_cache: Dictionary = {}
-static var _trail_hit_until: Dictionary = {}
 
 var kind: String = ""
 var p: Dictionary = {}
@@ -122,8 +118,6 @@ func _ready() -> void:
 		"assasin_blades":
 			_setup_kunai()
 			_play_blade_sounds()
-		"assasin_trail":
-			_setup_trail()
 		"buyucu_crater":
 			var cr: float = float(p.get("radius", 56.0))
 			_sprite.sprite_frames = _frames(CRATER_FRAMES_PATH)
@@ -187,27 +181,6 @@ func _setup_kunai() -> void:
 		_kunai.append({"spr": spr, "dir": Vector2(cos(ang), sin(ang)), "dist": 0.0, "hits": {}, "alive": true, "fade": 0.0})
 
 
-func _setup_trail() -> void:
-	night_glow_off = true
-	var to_rel: Vector2 = Vector2(p.get("to", global_position)) - global_position
-	var ground: Vector2 = Vector2(p.get("ground", Vector2(0.0, 15.0)))
-	var fr: SpriteFrames = _frames(TRAIL_FRAMES_PATH)
-	var length: float = to_rel.length()
-	var n: int = maxi(1, int(ceil(length / TRAIL_TILE_STEP)))
-	for i in range(n + 1):
-		var t: float = float(i) / float(n)
-		var tile := AnimatedSprite2D.new()
-		tile.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
-		tile.sprite_frames = fr
-		tile.scale = Vector2.ONE * TEXEL
-		tile.position = to_rel * t + ground
-		tile.flip_h = i % 2 == 1
-		if fr != null and fr.has_animation(&"play"):
-			tile.play(&"play")
-		add_child(tile)
-	_tick = 0.0
-
-
 func _place_on_ground() -> void:
 	if is_inside_tree():
 		EnemyAbilities.place_on_ground(get_tree(), self)
@@ -252,12 +225,6 @@ func _process(delta: float) -> void:
 				_blades_hit(minf(float(p.get("range", 180.0)), _t * float(p.get("speed", 460.0))))
 			_process_kunai(delta)
 			return
-		"assasin_trail":
-			if authoritative:
-				_tick -= delta
-				if _tick <= 0.0:
-					_tick += TRAIL_CHECK_INTERVAL
-					_trail_check()
 		"buyucu_crater":
 			if duration - _t <= CRATER_OUT_TIME and _sprite.animation != &"out" and _sprite.sprite_frames != null:
 				_sprite.play(&"out")
@@ -301,7 +268,7 @@ func _process_kunai(delta: float) -> void:
 func _play_blade_sounds() -> void:
 	var ult_fx: GDScript = load("res://scripts/assasin_ult_fx.gd")
 	for i in ult_fx.HIT_SOUNDS.size():
-		ult_fx._play_sound(get_parent(), global_position, ult_fx.HIT_SOUNDS[i], -5.0, 0.85 + 0.25 * float(i), 1200.0, 1.0)
+		ult_fx.play_sound(get_parent(), global_position, ult_fx.HIT_SOUNDS[i], -5.0, 0.85 + 0.25 * float(i), 1200.0, 1.0)
 
 
 var _blade_hits: Dictionary = {}
@@ -332,28 +299,6 @@ func _kunai_sweep(k: Dictionary, a: Vector2, b: Vector2) -> void:
 			continue
 		hits[eid] = true
 		_deal(e, float(p.get("dmg", 10.0)), k["dir"])
-
-
-func _trail_check() -> void:
-	var a: Vector2 = global_position
-	var b: Vector2 = Vector2(p.get("to", a))
-	var width: float = float(p.get("width", 18.0))
-	var interval_ms: int = int(float(p.get("hit_interval", 0.5)) * 1000.0)
-	var now: int = Time.get_ticks_msec()
-	if _trail_hit_until.size() > 512:
-		_trail_hit_until.clear()
-	var mid: Vector2 = (a + b) * 0.5
-	for e in Enemy.get_enemies_near(get_tree(), mid, a.distance_to(b) * 0.5 + width):
-		if not is_instance_valid(e) or e.get("is_dead") == true:
-			continue
-		var epos: Vector2 = (e as Node2D).global_position
-		if epos.distance_to(Geometry2D.get_closest_point_to_segment(epos, a, b)) > width:
-			continue
-		var eid: int = e.get_instance_id()
-		if now < int(_trail_hit_until.get(eid, 0)):
-			continue
-		_trail_hit_until[eid] = now + interval_ms
-		_deal(e, float(p.get("dmg", 10.0)), Vector2.ZERO)
 
 
 func _deal(e: Node, dmg: float, dir: Vector2) -> void:

@@ -18,12 +18,15 @@ var _transfer_channel: int = 0
 
 var _ready_queue: Array = []
 var _partials: Dictionary = {}
+var _inner_peers: Dictionary = {}
 
 
 func _init(inner: MultiplayerPeer, limit: int = DEFAULT_LIMIT) -> void:
 	_inner = inner
 	_limit = maxi(limit, FRAG_HEADER + 16)
-	_inner.peer_connected.connect(func(id: int) -> void: peer_connected.emit(id))
+	_inner.peer_connected.connect(func(id: int) -> void:
+		_inner_peers[id] = true
+		peer_connected.emit(id))
 	_inner.peer_disconnected.connect(_on_inner_peer_disconnected)
 
 
@@ -32,6 +35,7 @@ func get_inner() -> MultiplayerPeer:
 
 
 func _on_inner_peer_disconnected(id: int) -> void:
+	_inner_peers.erase(id)
 	for key in _partials.keys():
 		if int(key) >> 16 == id:
 			_partials.erase(key)
@@ -200,8 +204,14 @@ func _disconnect_peer(peer: int, force: bool) -> void:
 		_inner.disconnect_peer(peer, force)
 
 
+## EOSG 2.3.1: close() soket kaydını yalnız peer listesi boşsa siler, listeyi de Epic'in "bağlantı kapandı" bildirimi boşaltır.
+## İnterneti kopan host'a bildirim gelmez -> kayıt kalır, oyun kapatılana dek o sokette yeni peer açılamaz (eski host yeni
+## host'a katılamıyordu). Bu yüzden önce her bağlantı ZORLA düşürülür (bildirimi beklemeden listeden siler).
 func _close() -> void:
 	if _inner_active():
+		for id in _inner_peers.keys():
+			_inner.disconnect_peer(int(id), true)
 		_inner.close()
+	_inner_peers.clear()
 	_ready_queue.clear()
 	_partials.clear()

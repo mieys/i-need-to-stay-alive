@@ -1,0 +1,23 @@
+Godot Engine v4.7.2.stable.official.ed1daf0bf - https://godotengine.org
+Vulkan 1.4.351 - Forward+ - Using Device #0: NVIDIA - NVIDIA GeForce RTX 5060
+
+WARNING: Loaded resource as image file, this will not work on export: 'res://assets/characters/talon/sheets/idle.png'. Instead, import the image file as an Image resource and load it normally as a resource.
+   at: load_from_file (core/io/image.cpp:2780)
+   GDScript backtrace (most recent call first):
+       [0] _cpu_image (res://scripts/menu_character_preview.gd:104)
+       [1] _measure_frames (res://scripts/menu_character_preview.gd:88)
+       [2] _measure (res://scripts/menu_character_preview.gd:130)
+       [3] setup (res://scripts/menu_character_preview.gd:46)
+       [4] show_character (res://scripts/lobby_select_desktop.gd:922)
+       [5] _on_character_pressed (res://scripts/character_select.gd:59)
+       [6] _ready (res://scripts/character_select.gd:35)
+       [7] _run (res://tools/proto_20261223/antrenman/flint.gd:13)
+WARNING: Camera2D overridden to physics process mode due to use of physics interpolation.
+   at: _update_process_callback (scene/2d/camera_2d.cpp:88)
+   GDScript backtrace (most recent call first):
+       [0] opt_in (res://scripts/physics_interp.gd:9)
+       [1] _ready (res://scripts/player.gd:630)
+       [2] _start_demo (res://scripts/character_showcase.gd:248)
+       [3] _refresh_demo (res://scripts/character_showcase.gd:202)
+PROTO flint yeni en_sol_x=70.9910888671875 kadraj_disi_sn=5.39200000000001 agac=false
+PROTO flint eski en_sol_x=70.9910888671875 kadraj_disi_sn=5.38400000000001 agac=true

@@ -95,7 +95,8 @@ func test_sade_screen_is_built() -> void:
 		assert(false, "arka plan resmi kalmamalı: %s" % c.name)
 	assert(s.status_label.get_theme_font_size("font_size") == 48, "durum yazısı m5x7 48")
 	var tip: Label = s.find_child("TipLabel", true, false) as Label
-	assert(tip != null and s.tip_pool().has(tip.text), "ipucu havuzdan: %s" % (tip.text if tip else "yok"))
+	var shown: Array = s.tip_pool().map(func(p: String) -> String: return s.tip_text(p)) ## tuş kalıpları doldurulmuş hali
+	assert(tip != null and shown.has(tip.text), "ipucu havuzdan: %s" % (tip.text if tip else "yok"))
 	assert(tip.get_theme_font_size("font_size") == 32, "ipucu m5x7 32")
 	s.progress_bar.value = 42.0
 	assert(s._pct_label.text == "%42", "yüzde çubuğu izler: %s" % s._pct_label.text)

@@ -25,10 +25,9 @@ const UPGRADES = [
 	{"id": "fire_rate", "title": "Silah Hızı", "desc": "+%6", "cat": "Saldırı", "color": CAT_ATTACK},
 	{"id": "health_regen", "title": "Can Yenilenmesi", "desc": "+2", "cat": "Savunma", "color": CAT_DEFENSE},
 	{"id": "crit_chance", "title": "Kritik Oran", "desc": "+%3.5", "cat": "Saldırı", "color": CAT_ATTACK},
-	{"id": "crit_damage", "title": "Kritik Hasar", "desc": "+%6", "cat": "Saldırı", "color": CAT_ATTACK},
 	{"id": "exp_gain", "title": "Tecrübe Kazanımı", "desc": "+%5", "cat": "Yardımcı", "color": CAT_UTILITY},
 	{"id": "luck", "title": "Şans", "desc": "+3", "cat": "Yardımcı", "color": CAT_UTILITY},
-	{"id": "dodge", "title": "Sıvışma", "desc": "+%3.5", "cat": "Savunma", "color": CAT_DEFENSE},
+	{"id": "dodge", "title": "Sıvışma", "desc": "+%2", "cat": "Savunma", "color": CAT_DEFENSE},
 	{"id": "shield_amount", "title": "Mana Kalkanı Miktarı", "desc": "+%4.5", "cat": "Savunma", "color": CAT_DEFENSE},
 	{"id": "cooldown_reduction", "title": "Bekleme Süresi Azaltma", "desc": "-%4", "cat": "Yardımcı", "color": CAT_UTILITY},
 	{"id": "lifesteal", "title": "Can Çalma", "desc": "+%1", "cat": "Saldırı", "color": CAT_ATTACK},
@@ -84,6 +83,7 @@ var _shine_tweens: Array = [null, null, null]
 
 
 const ReadingUiWatcher := preload("res://scripts/reading_ui_watcher.gd")
+const BaseMenuScript := preload("res://scripts/us_menusu.gd")
 var side_panel: bool = false
 
 
@@ -183,7 +183,7 @@ func _unhandled_input(event: InputEvent) -> void:
 			idx = 2
 	if idx < 0 or idx >= cards.size():
 		return
-	if side_panel and get_tree().paused:
+	if side_panel and (get_tree().paused or BaseMenuScript.holds_number_keys(get_tree())):
 		return
 	var player := get_tree().get_first_node_in_group("player")
 	if player and bool(player.get("is_chat_typing")):
@@ -199,6 +199,8 @@ func _input(event: InputEvent) -> void:
 		return
 	var player := get_tree().get_first_node_in_group("player")
 	if player and bool(player.get("is_chat_typing")):
+		return
+	if side_panel and GameManager.is_interact_busy():
 		return
 	get_viewport().set_input_as_handled()
 	if is_instance_valid(reroll_button) and reroll_button.visible and not reroll_button.disabled:
@@ -305,11 +307,8 @@ const ABILITY_FIRE_RATE_SHIFT := 0.5
 const DamageStatsScript := preload("res://scripts/damage_stats.gd")
 
 const ATTACK_SPEED_CHAR_IDS := [1, 8, 11, 12, 13, 14]
-const ASSASIN_CHAR_ID := 5
 
-static func _uses_attack_speed(char_id: int, player: Node) -> bool:
-	if char_id == ASSASIN_CHAR_ID:
-		return player != null and player.has_method("has_evo") and bool(player.call("has_evo", "assasin_r1"))
+static func _uses_attack_speed(char_id: int) -> bool:
 	return ATTACK_SPEED_CHAR_IDS.has(char_id)
 
 
@@ -378,12 +377,19 @@ func _populate_cards() -> void:
 			available = UPGRADES.duplicate()
 		special_avail = special_ids.duplicate()
 	var prof: Dictionary = BuildAffinityScript.profile(player)
-	var ability_build: bool = DamageStatsScript.ability_damage_leads() and not _uses_attack_speed(GameManager.selected_char_id, player)
-	var pool: Array = _weighted_sample(available, stat_need, prof, ability_build)
+	var ability_build: bool = DamageStatsScript.ability_damage_leads() and not _uses_attack_speed(GameManager.selected_char_id)
+	var sc: Dictionary = {}
 	if not special_avail.is_empty():
 		var si: int = BuildAffinityScript.pick_index(special_avail.map(func(id) -> float: return BuildAffinityScript.card_weight(prof, str(id))))
-		var sc: Dictionary = LevelSpecialCardsScript.as_card(str(special_avail[si]))
+		sc = LevelSpecialCardsScript.as_card(str(special_avail[si]))
 		sc["color"] = CAT_UTILITY
+		var gs: String = LevelSpecialCardsScript.gain_stat(str(sc["id"]))
+		if gs != "":
+			var distinct: Array = available.filter(func(u): return LevelSpecialCardsScript.plain_gain_stat(str(u["id"])) != gs)
+			if distinct.size() >= stat_need:
+				available = distinct
+	var pool: Array = _weighted_sample(available, stat_need, prof, ability_build)
+	if not sc.is_empty():
 		pool.append(sc)
 		pool.shuffle()
 	for u in pool:
@@ -861,7 +867,7 @@ func _fill_row(card: Button, upgrade: Dictionary, tier: int, count: int) -> void
 const SENTENCE_FONT_SIZE := 32
 const SENTENCE_STAT := {
 	"speed": "hareket hızın", "max_health": "canın", "damage": "gücün", "fire_rate": "silah hızın",
-	"health_regen": "can yenilenmen", "crit_chance": "kritik oranın", "crit_damage": "kritik hasarın", "exp_gain": "tecrübe kazanımın",
+	"health_regen": "can yenilenmen", "crit_chance": "kritik oranın", "exp_gain": "tecrübe kazanımın",
 	"luck": "şansın", "dodge": "sıvışma şansın", "shield_amount": "mana kalkanın", "cooldown_reduction": "yetenek bekleme sürelerin",
 	"lifesteal": "can çalman", "shield_regen": "kalkan yenilenmen", "heal_power": "iyileştirme gücün",
 	"shield": "mana kalkanın",
@@ -968,7 +974,6 @@ const STAT_TITLE_COLORS := {
 	"fire_rate": UIKit.INK["attack_speed"],
 	"health_regen": UIKit.INK["health"],
 	"crit_chance": UIKit.INK["crit"],
-	"crit_damage": UIKit.INK["damage"],
 	"pickup_range": UIKit.INK["speed"],
 	"shield_pen_percent": UIKit.INK["shield_pen"],
 	"exp_gain": UIKit.INK["exp"],
@@ -1183,7 +1188,7 @@ func _evo_reroll_possible() -> bool:
 	if player == null or not ("skill_evolutions" in player):
 		return false
 	var shown: Array = _evo_offers.map(func(e: Dictionary) -> String: return str(e["id"]))
-	return SkillEvolutions.available(GameManager.selected_char_id, player.skill_evolutions, screen_level).any(
+	return SkillEvolutions.available(GameManager.selected_char_id, player.skill_evolutions, screen_level, not NetworkManager.net_active(self)).any(
 		func(e: Dictionary) -> bool: return not shown.has(str(e["id"])))
 
 
@@ -1194,7 +1199,7 @@ func _reroll_evolution_offers() -> void:
 	for e: Dictionary in _evo_offers:
 		if not _shown_evo_ids.has(str(e["id"])):
 			_shown_evo_ids.append(str(e["id"]))
-	var pool: Array = SkillEvolutions.available(GameManager.selected_char_id, player.skill_evolutions, screen_level)
+	var pool: Array = SkillEvolutions.available(GameManager.selected_char_id, player.skill_evolutions, screen_level, not NetworkManager.net_active(self))
 	pool.shuffle()
 	var fresh: Array = pool.filter(func(e: Dictionary) -> bool: return not _shown_evo_ids.has(str(e["id"])))
 	var stale: Array = pool.filter(func(e: Dictionary) -> bool: return _shown_evo_ids.has(str(e["id"])))
@@ -1305,7 +1310,7 @@ func _roll_evolution_offers() -> Array:
 	var player := get_tree().get_first_node_in_group("player")
 	if player == null or not ("skill_evolutions" in player):
 		return []
-	return SkillEvolutions.roll_offer(char_id, player.skill_evolutions, screen_level)
+	return SkillEvolutions.roll_offer(char_id, player.skill_evolutions, screen_level, SkillEvolutions.OFFER_COUNT, not NetworkManager.net_active(self))
 
 
 func _layout_evolution_cards() -> void:
@@ -1430,7 +1435,7 @@ func _fill_evolution_card(card: Button, evo: Dictionary, tier: int, player: Node
 	var def: Dictionary = Characters.get_def(char_id)
 	var key: String = str(SkillEvolutions.SLOT_KEYS.get(slot, "Q"))
 	var owned: Dictionary = player.skill_evolutions if player != null and "skill_evolutions" in player else {}
-	var total: int = SkillEvolutions.slot_list(char_id, slot).size()
+	var total: int = SkillEvolutions.slot_list(char_id, slot, not NetworkManager.net_active(self)).size()
 	var next_n: int = SkillEvolutions.owned_count(char_id, slot, owned) + 1
 	if _evo_box:
 		_fill_evolution_box(card, evo, tier, def, key, total, next_n - 1)

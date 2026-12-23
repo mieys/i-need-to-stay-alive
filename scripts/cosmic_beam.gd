@@ -1,7 +1,10 @@
 extends Node2D
 
 
+const EnemyTime := preload("res://scripts/enemy_time.gd")
 const AbilitiesScript := preload("res://scripts/enemy_abilities.gd")
+const CreatureDepthScript := preload("res://scripts/creature_depth.gd")
+const DungeonWorldScript := preload("res://scripts/dungeon/dungeon_world.gd")
 const BeamShader: Shader = preload("res://shaders/kozmik_isin.gdshader")
 
 const LIGHT_PROVIDER_GROUP := &"night_light_provider"
@@ -9,6 +12,8 @@ const BINS := 360
 const MARCH := 12.0
 const SKIP_COVER := 64.0
 const REACH_MOVE := 10.0
+const LONE_TREE_CELLS := 8
+const SIDES: Array[Vector2i] = [Vector2i.RIGHT, Vector2i.LEFT, Vector2i.DOWN, Vector2i.UP]
 const RAYS := 40
 const LIGHT_STEP := 72.0
 const LIGHT_RADIUS := 44.0
@@ -40,6 +45,7 @@ var _boss_id: int = 0
 var _cool: Dictionary = {}
 var _reach: Dictionary = {}
 var _reach_origin: Vector2 = Vector2.INF
+var _lone: Dictionary = {}
 var _anchor: Vector2 = Vector2.INF
 var _face_locked: bool = false
 var _beam_poly: Polygon2D = null
@@ -49,7 +55,8 @@ var _orb_mat: ShaderMaterial = null
 
 
 func _ready() -> void:
-	z_index = 9
+	z_as_relative = false
+	z_index = CreatureDepthScript.ABOVE_CREATURES_Z
 	add_to_group(LIGHT_PROVIDER_GROUP)
 	_angle0 = float(data.get("angle", 0.0))
 	_sign = float(data.get("sign", 1.0))
@@ -156,6 +163,7 @@ func _exit_tree() -> void:
 
 
 func _physics_process(delta: float) -> void:
+	delta = EnemyTime.dt(delta)
 	_t += delta
 	if not _follow_boss() or _t >= _warn + _spin:
 		queue_free()
@@ -195,13 +203,48 @@ func _march(angle: float) -> float:
 	var d: float = MARCH
 	var in_cover: bool = true
 	while d < _length:
-		if GameManager.is_position_blocked_by_forest(_reach_origin + dir * d):
+		if _stops_beam(_reach_origin + dir * d):
 			if not in_cover or d > SKIP_COVER:
 				return d
 		else:
 			in_cover = false
 		d += MARCH
 	return _length
+
+
+func _stops_beam(pos: Vector2) -> bool:
+	if not GameManager.is_position_blocked_by_forest(pos):
+		return false
+	var forest: TileMapLayer = GameManager.get_forest_layer()
+	var cell: Vector2i = forest.local_to_map(forest.to_local(pos))
+	return DungeonWorldScript.has_wall_cell(cell) or not _is_lone_tree(forest, cell)
+
+
+func _is_lone_tree(forest: TileMapLayer, cell: Vector2i) -> bool:
+	if _lone.has(cell):
+		return bool(_lone[cell])
+	var seen: Dictionary = {cell: true}
+	var open: Array[Vector2i] = [cell]
+	var low: Vector2i = cell
+	var high: Vector2i = cell
+	var lone: bool = true
+	while lone and not open.is_empty():
+		var at: Vector2i = open.pop_back()
+		low = low.min(at)
+		high = high.max(at)
+		var span: Vector2i = high - low + Vector2i.ONE
+		lone = maxi(span.x, span.y) <= LONE_TREE_CELLS
+		for side: Vector2i in SIDES:
+			var next: Vector2i = at + side
+			if not seen.has(next) and forest.get_cell_source_id(next) != -1:
+				seen[next] = true
+				open.append(next)
+	if lone:
+		for c: Vector2i in seen:
+			_lone[c] = true
+	else:
+		_lone[cell] = false
+	return lone
 
 
 func _in_beam(world_pos: Vector2) -> bool:

@@ -1,6 +1,5 @@
 extends Area2D
 
-const FloatingText := preload("res://scenes/floating_text.tscn")
 const DropAttractionScript := preload("res://scripts/drop_attraction.gd")
 const DropShadowScript := preload("res://scripts/drop_shadow.gd")
 const PetCatalog := preload("res://scripts/pet_catalog.gd")
@@ -139,12 +138,14 @@ func _on_body_entered(body: Node) -> void:
 			if healed > 0:
 				body.health += healed
 				body.health_changed.emit(body.health, body.max_health)
-				var ft = FloatingText.instantiate()
-				get_tree().current_scene.add_child(ft)
-				ft.follow_target = body
-				ft.follow_offset = Vector2(0, -30)
-				ft.global_position = body.global_position + Vector2(0, -30)
-				ft.setup("%d" % int(healed), Color(0.4, 0.9, 0.45), true)
+				var ft_scene: PackedScene = load("res://scenes/floating_text.tscn") as PackedScene
+				if ft_scene != null:
+					var ft: Node = ft_scene.instantiate()
+					get_tree().current_scene.add_child(ft)
+					ft.follow_target = body
+					ft.follow_offset = Vector2(0, -30)
+					ft.global_position = body.global_position + Vector2(0, -30)
+					ft.setup("%d" % int(healed), Color(0.4, 0.9, 0.45), true)
 				if NetworkManager.net_active(self):
 					var target_peer: int = body.get("peer_id") if "peer_id" in body else 0
 					if target_peer > 0:

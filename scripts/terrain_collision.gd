@@ -89,6 +89,13 @@ static func is_blocked(forest: TileMapLayer, world_pos: Vector2) -> bool:
 	return _cells.has(c) or _water_cells.has(c) or _player_only_cells.has(c)
 
 
+static func is_blocked_for_creatures(forest: TileMapLayer, world_pos: Vector2) -> bool:
+	if ensure(forest).is_empty() and _player_only_cells.is_empty():
+		return false
+	var c: Vector2i = cell_of(world_pos)
+	return _cells.has(c) or _water_cells.has(c)
+
+
 static func in_water(world_pos: Vector2) -> bool:
 	if _water_cells.is_empty():
 		return false
@@ -187,7 +194,7 @@ static func _build(forest: TileMapLayer) -> void:
 				_add_band(helper, l, grp["bases"], band, g0, counts_p)
 		_commit("props", counts_p)
 		stats["props_objects"] = solid
-	if MapFrameScript.MapProfilesScript.creatures_from_forest():
+	if MapFrameScript.MapProfilesScript.creatures_from_forest() or MapFrameScript.MapProfilesScript.creatures_from_base():
 		_add_player_only_forest(helper, harita, g0)
 	helper.free()
 

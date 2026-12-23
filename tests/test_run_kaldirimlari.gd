@@ -4,6 +4,7 @@ const MapProfiles: GDScript = preload("res://scripts/map_profiles.gd")
 const Meta: GDScript = preload("res://scripts/kale_vadisi_meta.gd")
 const Pads: GDScript = preload("res://scripts/rune_pads.gd")
 const Waves: GDScript = preload("res://scripts/castle_waves.gd")
+const RUN_YERLERI := [["sol", Vector2(1648, 1168)], ["orta", Vector2(2128, 1376)], ["sag", Vector2(2704, 1152)]]
 
 var _boons: Array = []
 
@@ -16,7 +17,7 @@ func _mgr() -> Node:
 	var m: Node = Pads.new()
 	get_tree().current_scene.add_child(m)
 	m.set_process(false)
-	for s: Array in Meta.RUN_KALDIRIMLARI:
+	for s: Array in RUN_YERLERI:
 		m.call("add_pad", s[0], s[1])
 	return m
 
@@ -28,27 +29,15 @@ func _stander(at: Vector2) -> Node2D:
 	return p
 
 
-func test_three_pads_great_in_the_middle_on_free_ground() -> void:
-	var spots: Array = MapProfiles.get_profile(MapProfiles.KALE_ID).get("run_kaldirimlari", [])
-	assert(spots.size() == 3 and str(spots[1][0]) == "orta", "sol / orta / sağ")
-	assert(spots[0][1].x < spots[1][1].x and spots[1][1].x < spots[2][1].x)
-	assert(not MapProfiles.get_profile("dort_kose").has("run_kaldirimlari"), "yalnız kale haritasında")
-	var map: Node = (load("res://scenes/kale_vadisi_baked.tscn") as PackedScene).instantiate()
-	var walls: TileMapLayer = map.get_node("Orman parçaları/Orman parçaları") as TileMapLayer
-	for s: Array in spots:
-		var half: Vector2 = Pads.PadScript.half_of(s[0])
-		for i in 24:
-			var a: float = TAU * float(i) / 24.0
-			var cell: Vector2i = Vector2i(((s[1] as Vector2) + Vector2(cos(a) * half.x, sin(a) * half.y)) / 16.0)
-			assert(walls.get_cell_source_id(cell) == -1, "%s kaldırımı engele değiyor %s" % [s[0], cell])
-	map.free()
+func test_single_road_has_no_runes() -> void:
+	assert((MapProfiles.get_profile(MapProfiles.KALE_ID).get("run_kaldirimlari", []) as Array).is_empty(), "rünler şimdilik yok (kullanıcı 2026-12-20)")
 
 
 func test_fill_takes_ten_seconds_then_rests_four_minutes() -> void:
 	NetworkManager.team_boon_granted.connect(_on_boon)
 	_boons.clear()
 	var m: Node = _mgr()
-	var p: Node2D = _stander(Meta.RUN_KALDIRIMLARI[0][1])
+	var p: Node2D = _stander(RUN_YERLERI[0][1])
 	for i in 99:
 		m.call("tick", 0.1, [p])
 	assert(_boons.is_empty() and m.pads[0]["progress"] > 0.95, "10 saniyeden önce dolmaz")
@@ -61,7 +50,7 @@ func test_fill_takes_ten_seconds_then_rests_four_minutes() -> void:
 	assert(_boons.size() == 1, "dinlenirken dolmaz")
 	m.call("tick", 41.0, [])
 	assert(float(m.pads[0]["rest"]) == 0.0 and (m.call("marks") as Array).size() == 3, "4 dakikada yenilenir")
-	p.global_position = Meta.RUN_KALDIRIMLARI[1][1] - Pads.FEET
+	p.global_position = RUN_YERLERI[1][1] - Pads.FEET
 	for i in 101:
 		m.call("tick", 0.1, [p])
 	assert(_boons.size() == 2 and _boons[1][1] == Pads.GREAT_TIER and _boons[1][3] == Pads.SOURCE_GREAT, "orta rün en güçlü")
@@ -72,8 +61,8 @@ func test_fill_takes_ten_seconds_then_rests_four_minutes() -> void:
 
 func test_leaving_drains_and_two_players_are_not_faster() -> void:
 	var m: Node = _mgr()
-	var a: Node2D = _stander(Meta.RUN_KALDIRIMLARI[2][1])
-	var b: Node2D = _stander(Meta.RUN_KALDIRIMLARI[2][1] + Vector2(30, 8))
+	var a: Node2D = _stander(RUN_YERLERI[2][1])
+	var b: Node2D = _stander(RUN_YERLERI[2][1] + Vector2(30, 8))
 	m.call("tick", 5.0, [a, b])
 	assert(is_equal_approx(float(m.pads[2]["progress"]), 0.5), "kişi sayısı hızlandırmaz")
 	m.call("tick", 4.0, [])

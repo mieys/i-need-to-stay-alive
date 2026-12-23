@@ -52,7 +52,7 @@ func test_flower_sits_low_and_joins_depth_groups() -> void:
 func test_character_behind_flower_goes_under_it() -> void:
 	var f: Node2D = _flower(Vector2(500.0, 500.0))
 	var base_y: float = 500.0 + FlowerScript.FOOT_Y
-	## filiz (aşama 0, 14 px boy): ayağı kökün 6 px üstünde -> arkasında, çiçek üste
+	## filiz (aşama 0, 18 px boy): ayağı kökün 6 px üstünde -> arkasında, çiçek üste
 	var p: Node2D = _char_at_feet(Vector2(503.0, base_y - 6.0))
 	f.call("_update_depth")
 	assert(f.z_index == FlowerScript.FLOWER_FRONT_Z, "arkasındaki oyuncunun üstüne çıkmalı")
@@ -63,14 +63,14 @@ func test_character_behind_flower_goes_under_it() -> void:
 	## çiçeğin tepesinden yukarıda (gövdeleri örtüşmüyor) -> yükselmeye gerek yok
 	p.global_position.y = base_y - 30.0 - DepthScript.FEET_OFFSET
 	f.call("_update_depth")
-	assert(f.z_index == FlowerScript.FLOWER_Z, "filiz 14 px - 30 px yukarıdaki oyuncuyla örtüşmez")
-	## büyüyünce (aşama 2, 34 px) aynı oyuncu artık çiçeğin arkasında
+	assert(f.z_index == FlowerScript.FLOWER_Z, "filiz 18 px - 30 px yukarıdaki oyuncuyla örtüşmez")
+	## büyüyünce (aşama 2, 32 px) aynı oyuncu artık çiçeğin arkasında
 	f.set("_growth_stage", 2)
 	f.call("_update_depth_body")
 	f.call("_update_depth")
-	assert(f.z_index == FlowerScript.FLOWER_FRONT_Z, "açmış çiçek (34 px) 30 px yukarıdaki oyuncuyu örter")
+	assert(f.z_index == FlowerScript.FLOWER_FRONT_Z, "açmış çiçek (32 px) 30 px yukarıdaki oyuncuyu örter")
 	var body: Vector2 = f.get_meta("_depth_body")
-	assert(body.y >= 34.0, "ağaç kopyası örtüsü büyümüş boyu kullanmalı")
+	assert(body.y >= FlowerScript.STAGE_HEIGHT[2], "ağaç kopyası örtüsü büyümüş boyu kullanmalı")
 	## yatayda uzak -> örtüşme yok
 	p.global_position.x = 560.0
 	f.call("_update_depth")

@@ -2,6 +2,7 @@ extends Node2D
 
 
 const NecroFx := preload("res://scripts/necro_fx.gd")
+const CrowdGuardScript := preload("res://scripts/crowd_guard.gd")
 const NecroUnits := preload("res://scripts/necro_units.gd")
 const EnemyQueryScript := preload("res://scripts/enemy_world/enemy_query.gd")
 const BalanceLogScript: GDScript = preload("res://scripts/balance_log.gd")
@@ -73,7 +74,7 @@ func _physics_process(delta: float) -> void:
 				dmg = _owner._apply_ability_crit(dmg, crit)
 			dmg *= _amp
 			BalanceLogScript.tag(&"s:necro_okcu")
-			e.take_damage(dmg, crit)
+			CrowdGuardScript.strike(e, _hit.size() > 1, dmg, crit)
 		_pierce_left -= 1
 		if _pierce_left < 0:
 			queue_free()

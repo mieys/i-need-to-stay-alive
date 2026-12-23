@@ -142,8 +142,13 @@ def boya(im, pay, toprak):
     return Image.fromarray(np.round(np.clip(a, 0, 1) * 255).astype(np.uint8), 'RGBA')
 
 
+MOR = True          ## False: taş / alev şeridi de mora boyanmaz (gen_tek_yol.py, kullanıcı 2026-12-23)
+
+
 def tas_boya(im, pay=1.0, gri=False):
     """hr_lanet'in taş kolu (w = 2): sur / kale koyu, soluk, hafif mor; gri=True yalnız renksiz pikseller (heykel taşı; alev / kan / kumaş aynı kalır)"""
+    if not MOR:
+        return im.convert('RGBA')
     a = np.array(im.convert('RGBA')).astype(np.float32) / 255.0
     L = 0.299 * a[..., 0] + 0.587 * a[..., 1] + 0.114 * a[..., 2]
     w = np.full(L.shape, 0.75 * pay)

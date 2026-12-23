@@ -207,7 +207,7 @@ func test_cin_gives_chest_straight_to_owner() -> void:
 	_end()
 
 
-func test_damla_wets_nearest_to_owner_first() -> void:
+func test_damla_wets_everyone_in_radius() -> void:
 	var o := _owner(Vector2(34000, 30000))
 	var pet: Node2D = _pet(o, "damla")
 	var ds: RefCounted = pet.act
@@ -233,9 +233,8 @@ func test_damla_wets_nearest_to_owner_first() -> void:
 	boss.global_position = o.global_position + Vector2(5.0, 0.0)
 	es[0]._slow_timer = 5.0
 	var picked: Array = DamlaIslatma.pick_targets(get_tree(), o.global_position)
-	assert(picked.size() == PetCatalog.DAMLA_TARGETS, "en çok %d hedef: %d" % [PetCatalog.DAMLA_TARGETS, picked.size()])
-	assert(picked[0] == es[1], "önce sahibe en yakın kuru yaratık")
-	assert(not picked.has(es[0]), "hâlâ ıslak olan sona kalır")
+	assert(picked.size() == es.size(), "menzildeki herkes hedef: %d" % picked.size())
+	assert(picked.has(es[0]), "hâlâ ıslak olan da tazelenir")
 	assert(not picked.has(far) and not picked.has(boss), "menzil dışı ve boss ıslanmaz")
 	ds.timer = 0.0
 	ds.drive(0.016)
@@ -244,7 +243,8 @@ func test_damla_wets_nearest_to_owner_first() -> void:
 	var wet: int = 0
 	for e in es:
 		wet += int(e.slows > 0)
-	assert(wet == PetCatalog.DAMLA_TARGETS, "6 yaratık yavaşladı: %d" % wet)
+	assert(wet == es.size(), "menzildeki herkes yavaşladı: %d" % wet)
+	assert(far.slows == 0 and boss.slows == 0, "menzil dışı ve boss yavaşlamaz")
 	for n in get_tree().get_nodes_in_group("damla_su"):
 		(n as Node).queue_free()
 	_end()

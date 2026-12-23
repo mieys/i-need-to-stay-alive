@@ -1,43 +1,95 @@
 extends Control
 
 
-var ratio: float = 1.0
-var fill: Color = HudTheme.HP_GREEN
-var under: Color = HudTheme.DOCK_INSET
-var text: String = ""
-var font_size: int = 24
-
 const HudTheme := preload("res://scripts/hud_theme.gd")
-const OUTLINE := HudTheme.OUTLINE
-const TEXT_COLOR := Color("#fff0d6")
-
-const PixelIcons := preload("res://scripts/hud_pixel_icons.gd")
+const ArtScript := preload("res://scripts/boss_bar_art.gd")
+const FRAME_TEX: Texture2D = preload("res://assets/ui/house_bar/frame_long.png")
+const HP_TEX: Texture2D = preload("res://assets/ui/house_bar/fill_long_hp_green.png")
+const SHIELD_TEX: Texture2D = preload("res://assets/ui/house_bar/fill_long_shield.png")
+const ARMOR_TEX: Texture2D = preload("res://assets/ui/house_bar/fill_long_armor.png")
+const HEART_ICON: Texture2D = preload("res://assets/ui/house_bar/heart_small_green_100.png")
+const SHIELD_ICON: Texture2D = preload("res://assets/ui/house_bar/shield_small.png")
 const VALUE_FONT: Font = preload("res://assets/fonts/PixeloidSans-Bold.ttf")
-const VALUE_FONT_SIZE := 18
+
+const ART_H := 8
+const TEX_W := 64
+const CAP_L := 5
+const TOP_ROWS := 3
+const BOTTOM_ROWS := 2
+const ICON_SPACE := 30.0
+const HEART_RECT := Rect2(1.0, -3.0, 27.0, 24.0)
+const SHIELD_RECT := Rect2(3.0, -3.0, 24.0, 27.0)
+const VALUE_FS := 18
 const VALUE_CAP := 14.0
-const VALUE_DIM := HudTheme.DIM
-const ICON_SPACE := 28.0
-var merged: bool = false
-var split: float = -1.0
-var split_fill: Color = HudTheme.ARMOR_BAR
-var icon_kind: String = ""
-var value_color: Color = TEXT_COLOR
-var regen_text: String = ""
+const VALUE_OUTLINE := 6
+const PLUS_PX := 10.0
+const PLUS_T := 4.0
+const PLUS_ADVANCE := 13.0
+const SOFT_BASE: Font = preload("res://assets/fonts/Nunito-SemiBold.ttf")
+const SOFT_FS := 13
+const SOFT_CAP := 9.0
+const SOFT_OUTLINE := 4
+const SOFT_EMBOLDEN := 0.8
 const REGEN_ALPHA := 0.7
-const PLUS_PX := 5.0
+const TRAIL_HOLD := 0.5
+const TRAIL_EASE := 5.0
+const TRAIL_MIN_SPEED := 0.15
+const HEAL_EASE := 8.0
+const HEAL_MIN_SPEED := 0.3
+const TRAIL_COLOR := HudTheme.ACCENT
+const DIM_TINT := Color(0.5, 0.5, 0.55)
+
+var ratio: float = 1.0
+var text: String = ""
+var shield: bool = false
+var show_icon: bool = false
+var dim: bool = false
+var soft_text: bool = false
+var split: float = -1.0
+var regen_text: String = ""
+var value_center: float = -1.0
+## true: çubuk, ikon ve sayı panel birimiyle çizilir, üstteki panel ölçeğiyle birlikte küçülür (alt panel). false: ölçekten bağımsız.
+var panel_space: bool = false
+
+var _shown: float = -1.0
+var _trail: float = 0.0
+var _hold: float = 0.0
+var _bar: Rect2 = Rect2()
+var _p: float = 1.0
+var _text_layer: Control = null
+static var _soft_font: Font = null
 
 
 func _ready() -> void:
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
+	texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 	resized.connect(queue_redraw)
 	set_notify_transform(true)
-	set_process(true)
+	_text_layer = Control.new()
+	_text_layer.name = "Text"
+	_text_layer.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_text_layer.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR if soft_text else CanvasItem.TEXTURE_FILTER_NEAREST
+	_text_layer.draw.connect(_draw_value)
+	add_child(_text_layer)
+	set_process(false)
+
+
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_TRANSFORM_CHANGED:
+		queue_redraw()
 
 
 func set_regen(t: String) -> void:
 	if t == regen_text:
 		return
 	regen_text = t
+	queue_redraw()
+
+
+func set_dim(on: bool) -> void:
+	if on == dim:
+		return
+	dim = on
 	queue_redraw()
 
 
@@ -48,112 +100,24 @@ func set_split(new_split: float) -> void:
 	queue_redraw()
 
 
-func set_values(new_ratio: float, new_fill: Color, new_text: String) -> void:
+func set_values(new_ratio: float, new_text: String) -> void:
 	new_ratio = clampf(new_ratio, 0.0, 1.0)
-	if is_equal_approx(new_ratio, ratio) and new_fill.is_equal_approx(fill) and new_text == text:
-		return
 	if _shown < 0.0:
 		_shown = new_ratio
 		_trail = new_ratio
+	elif is_equal_approx(new_ratio, ratio) and new_text == text:
+		return
 	elif new_ratio < _shown - 0.0005:
 		_trail = maxf(_trail, _shown)
 		_shown = new_ratio
 		_hold = TRAIL_HOLD
 	ratio = new_ratio
-	fill = new_fill
 	text = new_text
+	set_process(true)
 	queue_redraw()
 
 
-func _draw() -> void:
-	var r := Rect2(Vector2.ZERO, size)
-	if merged and icon_kind != "":
-		var ip := Vector2(0.0, roundf((size.y - 20.0) * 0.5))
-		if icon_kind == "shield":
-			PixelIcons.draw_shape(self, PixelIcons.SHIELD, ip, 2.0, PixelIcons.SHIELD_COLOR)
-		else:
-			PixelIcons.draw_shape(self, PixelIcons.HEART, ip, 2.0, PixelIcons.HEART_COLOR)
-		r = Rect2(Vector2(ICON_SPACE, 0.0), size - Vector2(ICON_SPACE, 0.0))
-	if r.size.x < 6.0 or r.size.y < 6.0:
-		return
-	if not _draw_round_bar(r):
-		draw_rect(Rect2(r.position + Vector2(2, 0), Vector2(r.size.x - 4, r.size.y)), OUTLINE)
-		draw_rect(Rect2(r.position + Vector2(0, 2), Vector2(r.size.x, r.size.y - 4)), OUTLINE)
-		var inner := r.grow(-2)
-		draw_rect(inner, under)
-		var w: float = round(inner.size.x * ratio / 2.0) * 2.0
-		if w > 0.0:
-			draw_rect(Rect2(inner.position, Vector2(w, inner.size.y)), fill)
-			draw_rect(Rect2(inner.position, Vector2(w, 2)), fill.lightened(0.35))
-			draw_rect(Rect2(inner.position + Vector2(0, inner.size.y - 2), Vector2(w, 2)), fill.darkened(0.3))
-	if merged:
-		_draw_value(r)
-	elif text != "":
-		var f: Font = get_theme_default_font()
-		var ts: Vector2 = f.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size)
-		var p := Vector2(round((size.x - ts.x) * 0.5), round((size.y + ts.y * 0.62) * 0.5))
-		draw_string_outline(f, p, text, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size, maxi(3, int(round(font_size * 0.2))), OUTLINE)
-		draw_string(f, p, text, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size, TEXT_COLOR)
-
-
-const BAR_PX := 2.0
-const CAP_ART := 4
-const BRASS_DK := HudTheme.ACCENT_DK
-const BRASS := HudTheme.SPOT
-const BRASS_HI := HudTheme.ACCENT
-const TRAIL_HOLD := 0.5
-const TRAIL_EASE := 5.0
-const TRAIL_MIN_SPEED := 0.15
-const HEAL_EASE := 8.0
-const HEAL_MIN_SPEED := 0.3
-const GLEAM_PERIOD := 6.0
-const GLEAM_TIME := 1.1
-const VALUE_SCREEN_SIZE := 9
-const VALUE_SCREEN_CAP := 7.0
-var value_fs: int = VALUE_SCREEN_SIZE
-var value_style: String = "smooth"
-const NUNITO: Font = preload("res://assets/fonts/Nunito-SemiBold.ttf")
-const SMOOTH_FS := 13
-const SMOOTH_OUTLINE := 4
-const SMOOTH_EMBOLDEN := 0.8
-static var _smooth_font: Font = null
-
-
-static func smooth_font() -> Font:
-	if _smooth_font == null:
-		var v := FontVariation.new()
-		v.base_font = NUNITO
-		v.variation_embolden = SMOOTH_EMBOLDEN
-		_smooth_font = v
-	return _smooth_font
-
-
-func _style_font() -> Font:
-	return smooth_font() if value_style == "smooth" else VALUE_FONT
-
-
-func _style_fs(fs: int) -> int:
-	return SMOOTH_FS if value_style == "smooth" else fs
-
-
-func _text_w(s: String, fs: int) -> float:
-	return _style_font().get_string_size(s, HORIZONTAL_ALIGNMENT_LEFT, -1, _style_fs(fs)).x
-
-
-func _text_cap(fs: int) -> float:
-	if value_style == "smooth":
-		return roundf(float(SMOOTH_FS) * 0.7)
-	return VALUE_SCREEN_CAP * float(fs) / float(VALUE_SCREEN_SIZE)
-var _bar_px: Rect2 = Rect2()
-var _shown: float = -1.0
-var _trail: float = 0.0
-var _hold: float = 0.0
-var _anim_t: float = 0.0
-var _gleam_was: bool = false
-
-
 func _process(delta: float) -> void:
-	_anim_t += delta
 	var busy: bool = false
 	if _shown >= 0.0 and _shown < ratio:
 		_shown = minf(ratio, _shown + maxf(HEAL_MIN_SPEED * delta, (ratio - _shown) * HEAL_EASE * delta))
@@ -164,240 +128,147 @@ func _process(delta: float) -> void:
 		else:
 			_trail = maxf(_shown, _trail - maxf(TRAIL_MIN_SPEED * delta, (_trail - _shown) * TRAIL_EASE * delta))
 		busy = true
-	var gleam: bool = _gleam_phase() >= 0.0
-	if busy or gleam or _gleam_was:
+	if busy:
 		queue_redraw()
-	_gleam_was = gleam
+	else:
+		set_process(false)
 
 
-func _gleam_phase() -> float:
-	var off: float = GLEAM_PERIOD * 0.5 if icon_kind == "shield" else 0.0
-	var t: float = fmod(_anim_t + off, GLEAM_PERIOD)
-	return t / GLEAM_TIME if t < GLEAM_TIME else -1.0
+static func fill_px(inner: int, value: float) -> int:
+	var fw: int = int(roundf(float(inner) * clampf(value, 0.0, 1.0)))
+	return maxi(fw, 1) if value > 0.0 else fw
 
 
-func _round_rows(g: Rect2, p: float, prof: Array, col: Color) -> void:
-	var rows: int = int(g.size.y / p)
-	for y in rows:
-		var k: int = 0
-		if y < prof.size():
-			k = prof[y]
-		elif rows - 1 - y < prof.size():
-			k = prof[rows - 1 - y]
-		draw_rect(Rect2(g.position.x + k * p, g.position.y + y * p, g.size.x - 2 * k * p, p), col)
+func _space() -> Transform2D:
+	return Transform2D.IDENTITY if panel_space else get_global_transform()
 
 
-func _draw_round_bar(r: Rect2) -> bool:
-	var xf: Transform2D = get_global_transform()
-	var a: Vector2 = (xf * r.position).round()
-	var b: Vector2 = (xf * r.end).round()
-	var p: float = BAR_PX
-	var w: float = floorf((b.x - a.x) / p) * p
-	var h: float = floorf((b.y - a.y) / p) * p
-	if w < (2 * CAP_ART + 8) * p or h < 6.0 * p:
-		_bar_px = Rect2()
-		return false
-	var g := Rect2(a + ((b - a - Vector2(w, h)) * 0.5).floor(), Vector2(w, h))
-	_bar_px = g
+func _draw() -> void:
+	var left: float = ICON_SPACE if show_icon else 0.0
+	var xf: Transform2D = _space()
+	var a: Vector2 = (xf * Vector2(left, 0.0)).round()
+	var b: Vector2 = (xf * size).round()
+	var p: float = floorf((b.y - a.y) / float(ART_H))
+	var art_w: int = int((b.x - a.x) / maxf(p, 1.0))
+	_bar = Rect2()
+	_text_layer.queue_redraw()
+	if p < 1.0 or art_w < 2 * CAP_L:
+		return
+	var bar := Rect2(a, Vector2(float(art_w) * p, b.y - a.y))
+	_bar = bar
+	_p = p
 	draw_set_transform_matrix(xf.affine_inverse())
-	var cap_w: float = CAP_ART * p
-	var ch := Rect2(g.position.x + cap_w - p, g.position.y + p, g.size.x - 2 * cap_w + 2 * p, g.size.y - 2 * p)
-	draw_rect(ch, OUTLINE)
-	var inner := ch.grow(-p)
-	draw_rect(inner, under)
-	var shown: float = clampf(ratio if _shown < 0.0 else _shown, 0.0, 1.0)
-	var fw: float = floorf(inner.size.x * shown / p) * p
-	var tw: float = floorf(inner.size.x * clampf(maxf(_trail, shown), 0.0, 1.0) / p) * p
-	var hgt: float = inner.size.y
-	var band: float = floorf(hgt / 3.0 / p) * p
-	if tw > fw:
-		var tc: Color = fill.lerp(HudTheme.TEXT, 0.6)
-		var tr := Rect2(inner.position.x + fw, inner.position.y, tw - fw, hgt)
-		draw_rect(tr, tc)
-		draw_rect(Rect2(tr.position.x, tr.end.y - band, tr.size.x, band), tc.darkened(0.15))
-	if fw > 0.0:
-		draw_rect(Rect2(inner.position, Vector2(fw, hgt)), fill)
-		draw_rect(Rect2(inner.position, Vector2(fw, band)), fill.lightened(0.22))
-		draw_rect(Rect2(inner.position.x, inner.end.y - band, fw, band), fill.darkened(0.25))
-		if split >= 0.0:
-			var sx: float = minf(floorf(inner.size.x * split / p) * p, fw - p)
-			if fw > sx:
-				var sr := Rect2(inner.position.x + sx, inner.position.y, fw - sx, hgt)
-				draw_rect(sr, split_fill)
-				draw_rect(Rect2(sr.position, Vector2(sr.size.x, band)), split_fill.lightened(0.22))
-				draw_rect(Rect2(sr.position.x, sr.end.y - band, sr.size.x, band), split_fill.darkened(0.25))
-		if fw < inner.size.x:
-			draw_rect(Rect2(inner.position.x + fw - p, inner.position.y, p, hgt), (split_fill if split >= 0.0 else fill).lightened(0.35))
-		var ph: float = _gleam_phase()
-		if ph >= 0.0:
-			var gw: float = 6.0 * p
-			var gx: float = floorf((inner.position.x - gw + ph * (fw + gw)) / p) * p
-			var x0: float = maxf(gx, inner.position.x)
-			var x1: float = minf(gx + gw, inner.position.x + fw)
-			if x1 > x0:
-				draw_rect(Rect2(x0, inner.position.y, x1 - x0, hgt), Color(1, 1, 1, 0.14))
-				var cx0: float = maxf(gx + 2.0 * p, inner.position.x)
-				var cx1: float = minf(gx + 4.0 * p, inner.position.x + fw)
-				if cx1 > cx0:
-					draw_rect(Rect2(cx0, inner.position.y, cx1 - cx0, hgt), Color(1, 1, 1, 0.12))
-	for side in [0, 1]:
-		var cx: float = g.position.x if side == 0 else g.end.x - cap_w
-		var cap := Rect2(cx, g.position.y, cap_w, g.size.y)
-		_round_rows(cap, p, [1], BRASS_DK)
-		var ci := cap.grow(-p)
-		draw_rect(ci, BRASS)
-		draw_rect(Rect2(ci.position, Vector2(ci.size.x, p)), BRASS_HI)
-		draw_rect(Rect2(ci.position.x, ci.end.y - p, ci.size.x, p), BRASS.darkened(0.3))
-		draw_rect(Rect2(ci.position.x + (p if side == 0 else 0.0), ci.position.y + p, p, ci.size.y - 2 * p), BRASS_HI if side == 0 else BRASS.darkened(0.3))
-		var rv := Vector2(ci.position.x + floorf((ci.size.x - p) * 0.5 / p) * p, ci.position.y + floorf((ci.size.y - p) * 0.5 / p) * p)
-		draw_rect(Rect2(rv, Vector2(p, p)), BRASS_DK)
-		draw_rect(Rect2(rv - Vector2(0, p * 0.5), Vector2(p * 0.5, p * 0.5)), BRASS_HI)
+	if show_icon:
+		_draw_icon((xf * Vector2.ZERO).round())
+	_slice(FRAME_TEX, bar, p, 0, 1, 0, 1)
+	_slice(FRAME_TEX, bar, p, 1, art_w - 2, 1, TEX_W - 2)
+	_slice(FRAME_TEX, bar, p, art_w - 1, 1, TEX_W - 1, 1)
+	_draw_fill(bar, p, art_w - 2)
 	draw_set_transform_matrix(Transform2D.IDENTITY)
-	return true
 
 
-func _draw_value(r: Rect2) -> void:
-	if text == "":
-		_clear_value_layer()
+func _draw_icon(o: Vector2) -> void:
+	if shield:
+		draw_texture_rect(SHIELD_ICON, Rect2(o + SHIELD_RECT.position, SHIELD_RECT.size), false, DIM_TINT if dim else Color.WHITE)
+	else:
+		draw_texture_rect(HEART_ICON, Rect2(o + HEART_RECT.position, HEART_RECT.size), false)
+
+
+func _draw_fill(bar: Rect2, p: float, inner: int) -> void:
+	var shown: float = clampf(ratio if _shown < 0.0 else _shown, 0.0, 1.0)
+	var fw: int = fill_px(inner, shown)
+	var tw: int = fill_px(inner, maxf(_trail, shown))
+	var tex: Texture2D = SHIELD_TEX if shield else HP_TEX
+	var tint: Color = DIM_TINT if dim else Color.WHITE
+	if tw > fw:
+		var tr := Rect2(bar.position + Vector2(float(1 + fw) * p, p), Vector2(float(tw - fw) * p, bar.size.y - 2.0 * p))
+		draw_rect(tr, TRAIL_COLOR)
+		draw_rect(Rect2(tr.position.x, tr.end.y - p, tr.size.x, p), HudTheme.SPOT)
+	if fw <= 0:
 		return
-	var cut: int = text.find("/")
-	var cur: String = text if cut < 0 else text.substr(0, cut)
-	var rest: String = "" if cut < 0 else text.substr(cut)
-	if _bar_px.size.x > 0.0:
-		_draw_value_screen(cur, rest)
+	var cap: int = mini(fw, CAP_L - 1)
+	_slice(tex, bar, p, 1, cap, 1, cap, tint)
+	if fw > cap:
+		_slice(tex, bar, p, 1 + cap, fw - cap, CAP_L, 1, tint)
+	var edge_tex: Texture2D = tex
+	if split >= 0.0:
+		var sx: int = clampi(int(roundf(float(inner) * split)), 0, fw - 1)
+		_slice(ARMOR_TEX, bar, p, 1 + sx, fw - sx, CAP_L, 1, tint)
+		edge_tex = ARMOR_TEX
+	if fw < inner:
+		draw_texture_rect_region(edge_tex, Rect2(bar.position + Vector2(float(fw) * p, p), Vector2(p, bar.size.y - 2.0 * p)), Rect2(CAP_L, 1, 1, 1), tint)
+
+
+func _slice(tex: Texture2D, bar: Rect2, p: float, x: int, w: int, src_x: int, src_w: int, tint: Color = Color.WHITE) -> void:
+	var px: float = bar.position.x + float(x) * p
+	var pw: float = float(w) * p
+	var top: float = float(TOP_ROWS) * p
+	var bottom: float = float(BOTTOM_ROWS) * p
+	draw_texture_rect_region(tex, Rect2(px, bar.position.y, pw, top), Rect2(src_x, 0, src_w, TOP_ROWS), tint)
+	draw_texture_rect_region(tex, Rect2(px, bar.position.y + top, pw, bar.size.y - top - bottom), Rect2(src_x, TOP_ROWS, src_w, ART_H - TOP_ROWS - BOTTOM_ROWS), tint)
+	draw_texture_rect_region(tex, Rect2(px, bar.end.y - bottom, pw, bottom), Rect2(src_x, ART_H - BOTTOM_ROWS, src_w, BOTTOM_ROWS), tint)
+
+
+static func soft_font() -> Font:
+	if _soft_font == null:
+		var v := FontVariation.new()
+		v.base_font = SOFT_BASE
+		v.variation_embolden = SOFT_EMBOLDEN
+		_soft_font = v
+	return _soft_font
+
+
+func _width(s: String) -> float:
+	if soft_text:
+		return soft_font().get_string_size(s, HORIZONTAL_ALIGNMENT_LEFT, -1, SOFT_FS).x
+	var w: float = VALUE_FONT.get_string_size(s.replace("+", ""), HORIZONTAL_ALIGNMENT_LEFT, -1, VALUE_FS).x
+	return w + float(s.count("+")) * PLUS_ADVANCE
+
+
+func _draw_value() -> void:
+	if text == "" or _bar.size.x <= 0.0:
 		return
-	_clear_value_layer()
-	var w_cur: float = VALUE_FONT.get_string_size(cur, HORIZONTAL_ALIGNMENT_LEFT, -1, VALUE_FONT_SIZE).x
-	var w_rest: float = VALUE_FONT.get_string_size(rest, HORIZONTAL_ALIGNMENT_LEFT, -1, VALUE_FONT_SIZE).x
-	var p := Vector2(roundf(r.position.x + (r.size.x - w_cur - w_rest) * 0.5), roundf(r.position.y + (r.size.y + VALUE_CAP) * 0.5))
-	draw_string_outline(VALUE_FONT, p, text, HORIZONTAL_ALIGNMENT_LEFT, -1, VALUE_FONT_SIZE, 6, OUTLINE)
-	draw_string(VALUE_FONT, p, cur, HORIZONTAL_ALIGNMENT_LEFT, -1, VALUE_FONT_SIZE, value_color)
-	if rest != "":
-		draw_string(VALUE_FONT, p + Vector2(w_cur, 0.0), rest, HORIZONTAL_ALIGNMENT_LEFT, -1, VALUE_FONT_SIZE, VALUE_DIM)
-
-
-class _ValueLayer extends Control:
-	var cur: String = ""
-	var rest: String = ""
-	var base := Vector2.ZERO
-	var cur_color := Color.WHITE
-	var rest_color := Color.WHITE
-	var outline := Color.BLACK
-	var font: Font = null
-	var fs: int = 13
-	var w_cur: float = 0.0
-	var regen: String = ""
-	var cap: float = 7.0
-	var plus_px: float = PLUS_PX
-	var regen_base := Vector2.ZERO
-	var regen_color := Color.WHITE
-	var style: String = "outline"
-	var contour_px: int = 3
-	func _pass(s: String, p: Vector2, col: Color, contour: bool) -> void:
-		if contour:
-			draw_string_outline(font, p, s, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, contour_px, col)
-		else:
-			draw_string(font, p, s, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, col)
-	func _draw_styled() -> void:
-		var segs: Array = []
-		if regen != "":
-			segs.append([regen, regen_base, regen_color])
-		segs.append([cur, base, cur_color])
-		if rest != "":
-			segs.append([rest, base + Vector2(w_cur, 0.0), rest_color])
-		for sg: Array in segs:
-			_pass(sg[0], sg[1], Color(outline, (sg[2] as Color).a), true)
-		for sg2: Array in segs:
-			_pass(sg2[0], sg2[1], sg2[2], false)
-	func _draw() -> void:
-		if font == null or cur == "":
-			return
-		if style != "outline":
-			_draw_styled()
-			return
-		if regen != "":
-			var oc := Color(outline, regen_color.a)
-			var num: String = regen.substr(1) if regen.begins_with("+") else regen
-			var nb: Vector2 = regen_base + (Vector2(plus_px + 1.0, 0.0) if regen.begins_with("+") else Vector2.ZERO)
-			for o: Vector2 in [Vector2(-1, -1), Vector2(0, -1), Vector2(1, -1), Vector2(-1, 0), Vector2(1, 0), Vector2(-1, 1), Vector2(0, 1), Vector2(1, 1)]:
-				draw_string(font, nb + o, num, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, oc)
-			if regen.begins_with("+"):
-				var c := Vector2(regen_base.x + floorf(plus_px * 0.5), regen_base.y - ceilf(cap * 0.5))
-				var h := Rect2(regen_base.x, c.y, plus_px, 1.0)
-				var v := Rect2(c.x, c.y - floorf(plus_px * 0.5), 1.0, plus_px)
-				draw_rect(h.grow(1.0), oc)
-				draw_rect(v.grow(1.0), oc)
-				draw_rect(h, regen_color)
-				draw_rect(v, regen_color)
-			draw_string(font, nb, num, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, regen_color)
-		var txt: String = cur + rest
-		for o: Vector2 in [Vector2(-1, -1), Vector2(0, -1), Vector2(1, -1), Vector2(-1, 0), Vector2(1, 0), Vector2(-1, 1), Vector2(0, 1), Vector2(1, 1)]:
-			draw_string(font, base + o, txt, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, outline)
-		draw_string(font, base, cur, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, cur_color)
-		if rest != "":
-			draw_string(font, base + Vector2(w_cur, 0.0), rest, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, rest_color)
-
-var _value_layer: _ValueLayer = null
-
-
-static func _plus_px(fs: int) -> float:
-	var v: int = int(round(PLUS_PX * float(fs) / float(VALUE_SCREEN_SIZE)))
-	return float(v if v % 2 == 1 else v + 1)
-
-
-func _clear_value_layer() -> void:
-	if _value_layer != null and is_instance_valid(_value_layer) and _value_layer.cur != "":
-		_value_layer.cur = ""
-		_value_layer.queue_redraw()
-
-
-func _notification(what: int) -> void:
-	if what == NOTIFICATION_TRANSFORM_CHANGED:
-		queue_redraw()
-
-
-func _draw_value_screen(cur: String, rest: String) -> void:
-	var fs: int = value_fs
-	var w_cur: float = _text_w(cur, fs) if value_style != "outline" else VALUE_FONT.get_string_size(cur, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x
-	var w_rest: float = _text_w(rest, fs) if value_style != "outline" else VALUE_FONT.get_string_size(rest, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x
-	var b: Rect2 = _bar_px
-	var base := Vector2(roundf(b.position.x + (b.size.x - w_cur - w_rest) * 0.5), roundf(b.position.y + (b.size.y + _text_cap(fs)) * 0.5))
-	if _value_layer == null or not is_instance_valid(_value_layer):
-		_value_layer = _ValueLayer.new()
-		_value_layer.name = "ValueLayer"
-		_value_layer.top_level = true
-		_value_layer.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		add_child(_value_layer)
-	var lay: _ValueLayer = _value_layer
-	lay.position = b.position
-	lay.size = b.size
-	lay.scale = Vector2.ONE
-	lay.cur = cur
-	lay.rest = rest
-	lay.base = base - b.position
-	lay.cur_color = value_color
-	lay.rest_color = VALUE_DIM
-	lay.outline = OUTLINE
-	lay.font = _style_font()
-	lay.fs = _style_fs(fs)
-	lay.w_cur = w_cur
-	lay.style = value_style
-	lay.contour_px = SMOOTH_OUTLINE
-	lay.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR if value_style == "smooth" else CanvasItem.TEXTURE_FILTER_PARENT_NODE
-	if value_style != "outline":
-		lay.rest_color = VALUE_DIM.lerp(HudTheme.TEXT, 0.5)
-	lay.regen = ""
+	var xf: Transform2D = _space()
+	var label: String = text if soft_text else text.replace("/", " / ")
+	if not soft_text and _width(label) > _bar.size.x - 4.0 * _p:
+		label = text
+	var w: float = _width(label)
+	var cap: float = SOFT_CAP if soft_text else VALUE_CAP
+	var mid: float = _bar.get_center().x if value_center < 0.0 else (xf * Vector2(value_center, 0.0)).x
+	var base := Vector2(roundf(mid - w * 0.5), _bar.position.y + floorf((_bar.size.y + cap) * 0.5))
+	_text_layer.draw_set_transform_matrix(xf.affine_inverse())
+	_string(base, label, HudTheme.DIM if dim else ArtScript.CREAM)
 	if regen_text != "":
-		var num: String = regen_text.substr(1) if regen_text.begins_with("+") else regen_text
-		var pp: float = _plus_px(fs)
-		var w_reg: float = VALUE_FONT.get_string_size(num, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x + (pp + 1.0 if regen_text.begins_with("+") else 0.0)
-		if value_style != "outline":
-			w_reg = _text_w(regen_text, fs)
-		var rx: float = roundf(b.end.x - (CAP_ART + 2) * BAR_PX - w_reg)
-		if rx > base.x + w_cur + w_rest + 4.0 * BAR_PX:
-			lay.regen = regen_text
-			lay.regen_base = Vector2(rx, base.y) - b.position
-			lay.regen_color = Color(VALUE_DIM, REGEN_ALPHA)
-			lay.cap = VALUE_SCREEN_CAP * float(fs) / float(VALUE_SCREEN_SIZE)
-			lay.plus_px = pp
-	lay.queue_redraw()
+		var rx: float = roundf(_bar.end.x - 3.0 * _p - _width(regen_text))
+		if rx > base.x + w + 4.0 * _p:
+			_string(Vector2(rx, base.y), regen_text, Color(HudTheme.DIM, REGEN_ALPHA))
+	_text_layer.draw_set_transform_matrix(Transform2D.IDENTITY)
+
+
+func _string(base: Vector2, s: String, col: Color) -> void:
+	var ink := Color(ArtScript.OUT2, col.a)
+	if soft_text:
+		_text_layer.draw_string_outline(soft_font(), base, s, HORIZONTAL_ALIGNMENT_LEFT, -1, SOFT_FS, SOFT_OUTLINE, ink)
+		_text_layer.draw_string(soft_font(), base, s, HORIZONTAL_ALIGNMENT_LEFT, -1, SOFT_FS, col)
+		return
+	var x: float = base.x
+	var parts: PackedStringArray = s.split("+")
+	for i in parts.size():
+		if i > 0:
+			_plus(Vector2(x, base.y), col, ink)
+			x += PLUS_ADVANCE
+		var p := Vector2(x, base.y)
+		_text_layer.draw_string_outline(VALUE_FONT, p, parts[i], HORIZONTAL_ALIGNMENT_LEFT, -1, VALUE_FS, VALUE_OUTLINE, ink)
+		_text_layer.draw_string(VALUE_FONT, p, parts[i], HORIZONTAL_ALIGNMENT_LEFT, -1, VALUE_FS, col)
+		x += VALUE_FONT.get_string_size(parts[i], HORIZONTAL_ALIGNMENT_LEFT, -1, VALUE_FS).x
+
+
+func _plus(p: Vector2, col: Color, ink: Color) -> void:
+	var o := Vector2(p.x, p.y - (VALUE_CAP + PLUS_PX) * 0.5)
+	var arm: float = (PLUS_PX - PLUS_T) * 0.5
+	var h := Rect2(o + Vector2(0.0, arm), Vector2(PLUS_PX, PLUS_T))
+	var v := Rect2(o + Vector2(arm, 0.0), Vector2(PLUS_T, PLUS_PX))
+	_text_layer.draw_rect(h.grow(2.0), ink)
+	_text_layer.draw_rect(v.grow(2.0), ink)
+	_text_layer.draw_rect(h, col)
+	_text_layer.draw_rect(v, col)

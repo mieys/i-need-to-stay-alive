@@ -6,6 +6,7 @@ const BalanceLogScript: GDScript = preload("res://scripts/balance_log.gd")
 const ProjectileRangeScript := preload("res://scripts/projectile_range.gd")
 const EnemyAim := preload("res://scripts/enemy_aim.gd")
 const EnemyQueryScript := preload("res://scripts/enemy_world/enemy_query.gd")
+const CrowdGuardScript := preload("res://scripts/crowd_guard.gd")
 
 @export var speed: float = 400.0
 @export var impact_scene: PackedScene
@@ -298,7 +299,7 @@ func _on_body_entered(body: Node) -> void:
 		hit_damage *= body.get_mark_damage_mult()
 	BalanceLogScript.tag_weapon(source_weapon)
 	DamageNumbersScript.separate_hits = separate_damage_numbers
-	body.take_damage(hit_damage, is_crit, shield_pen_percent)
+	CrowdGuardScript.strike(body, not is_primary_hit, hit_damage, is_crit, shield_pen_percent)
 	DamageNumbersScript.separate_hits = false
 	if mark_max_stacks > 0 and body.has_method("apply_mark_stack"):
 		body.apply_mark_stack(mark_max_stacks)

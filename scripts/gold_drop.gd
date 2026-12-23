@@ -149,6 +149,8 @@ func _on_body_entered(body: Node) -> void:
 		return
 	if _collected or is_queued_for_deletion():
 		return
+	if NetworkManager.net_active(self) and get_meta("network_spawned", false) and not body.is_in_group("player"):
+		return
 	_collected = true
 
 	if NetworkManager.net_active(self) and get_meta("network_spawned", false):

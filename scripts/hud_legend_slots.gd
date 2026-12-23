@@ -6,37 +6,7 @@ const PixelIcons := preload("res://scripts/hud_pixel_icons.gd")
 const WeaponCatalogScript := preload("res://scripts/weapon_catalog.gd")
 const NUM_FONT: FontFile = preload("res://assets/fonts/PixeloidSans-Bold.ttf")
 const PANEL_SIZE := Vector2(116, 140)
-const ComboInfo := preload("res://scripts/weapon_combo_info.gd")
-const BalanceLogScript := preload("res://scripts/balance_log.gd")
-const DamageStatsScript := preload("res://scripts/damage_stats.gd")
-const COMBO_ICON: Texture2D = preload("res://assets/ui/hud_silah_kombo.png")
-const WEAPON_EAR_OUT := 127.0
-const BRK_GAP := 4.0
-const BTN := 48.0
-const BTN_DX := 22.0
-const COMBO_GAP := 14.0
-const COMBO_OPEN_SEC := 0.18
-const COMBO_CLOSE_SEC := 0.12
-const COMBO_POP_SCALE := 0.86
-const COMBO_STEM_MIN := 30.0
-const CP_MIN_W := 320.0
-const COMBO_TITLE := "Silah Kombinasyonları"
-const OWN_DMG := "Kendi hasarı: %s"
-const OWN_CAPTION := "Kendi başına verdikleri hasar"
-const GAIN_DMG := "Bu oyunda %s hasar verdi"
-const GAIN_HEAL := "Bu oyunda %s can yeniledi"
-const GAIN_SHIELD := "Bu oyunda %s kalkan verdi"
-const NO_COMBO := "Bu ikilinin kombosu henüz yok"
-const NEED_PAIR := "İkinci silahı alınca kombolar burada görünür"
-const TRIGGERED := "Bu oyunda %s kez tetiklendi"
-const ALWAYS_ON := "Her zaman etkin"
-const CP_W := 560.0
-const CP_FS := 32
-const CP_NUM_FS := 18
-const CP_ICON := 32.0
-const CP_SEP := 10.0
-const CP_LINK := 16.0
-const CP_CHIP_GAP := 8
+const WEAPON_EAR_OUT := 49.0
 const W_EAR_W := 57.0
 const W_EAR_TUCK := 12.0
 const W_EAR_H := 40.0
@@ -96,15 +66,6 @@ var _w_sig: String = "?"
 var _w_entries: Array = []
 var _w_icons: Array[Texture2D] = []
 var _w_max: int = 3
-var _combo_btn: Control = null
-var _combo_open: bool = false
-var _combo_hover: bool = false
-var _combo_panel: PanelContainer = null
-var _combo_sig: String = "?"
-var _combo_nums: Array = []
-var _combo_anim: float = 0.0
-var _cp_w: float = CP_W
-var _combo_tw: Tween = null
 var _shield_key: String = ""
 var _shield_sig: String = "?"
 var _shield_tex: Texture2D = null
@@ -124,19 +85,6 @@ func _ready() -> void:
 	_shield_area = _make_area("ShieldSlot", Vector2.ZERO, SHIELD_EMPTY_TIP)
 	for i in W_AREA_MAX:
 		_w_areas.append(_make_area("WeaponSlot%d" % i, Vector2.ZERO, W_EMPTY_TIP))
-	_combo_btn = _make_area("ComboButton", Vector2.ZERO, COMBO_TITLE)
-	_combo_btn.mouse_filter = Control.MOUSE_FILTER_STOP
-	_combo_btn.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
-	_combo_btn.gui_input.connect(_on_combo_input)
-	_combo_btn.mouse_entered.connect(_set_combo_hover.bind(true))
-	_combo_btn.mouse_exited.connect(_set_combo_hover.bind(false))
-	_combo_panel = PanelContainer.new()
-	_combo_panel.name = "ComboPanel"
-	_combo_panel.top_level = true
-	_combo_panel.visible = false
-	_combo_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_combo_panel.add_theme_stylebox_override("panel", UIKit.panel_style("dock_side_legend"))
-	add_child(_combo_panel)
 	set_notify_transform(true)
 	_fx = Control.new()
 	_fx.name = "ShieldFx"
@@ -237,7 +185,6 @@ func _refresh() -> void:
 		queue_redraw()
 	_place_shield_area()
 	_place_weapon_areas()
-	_refresh_damage()
 
 
 func _refresh_weapons() -> bool:
@@ -267,363 +214,15 @@ func _refresh_weapons() -> bool:
 		if i < _w_entries.size():
 			var e: Dictionary = _w_entries[i]
 			var key: String = str(e.get("key", ""))
-			_w_areas[i].tooltip_text = _weapon_tip(key, int(e.get("level", 1)), 0.0)
+			_w_areas[i].tooltip_text = _weapon_tip(key, int(e.get("level", 1)))
 		else:
 			_w_areas[i].tooltip_text = tr(W_EMPTY_TIP)
 	return true
 
 
-func _weapon_tip(key: String, level: int, own: float) -> String:
-	return "%s\n%s\n%s\n%s" % [WeaponCatalogScript.display_name(key), tr(OWN_DMG) % DamageStatsScript.fmt(own),
-		Loc.t("Seviye %d") % level, WeaponCatalogScript.trait_text(key)]
-
-
-func _refresh_damage() -> void:
-	if _w_entries.is_empty():
-		return
-	var dealt: Dictionary = BalanceLogScript.dealt_snapshot()
-	var util: Dictionary = BalanceLogScript.util_snapshot()
-	for i in _w_entries.size():
-		var e: Dictionary = _w_entries[i]
-		var key: String = str(e.get("key", ""))
-		_w_areas[i].tooltip_text = _weapon_tip(key, int(e.get("level", 1)), ComboInfo.own_damage(key, dealt, util))
-	if _combo_open:
-		_update_combo_panel(dealt, util)
-
-
-func _combo_geom() -> Dictionary:
-	var rects: Array[Rect2] = _w_ear_rects()
-	if rects.is_empty():
-		return {}
-	var right: float = 0.0
-	for r in rects:
-		right = maxf(right, r.end.x)
-	var ys: Array[float] = []
-	for i in mini(rects.size(), W_PER_COL):
-		ys.append(roundf(rects[i].get_center().y) - 1.0)
-	var x: float = right + BRK_GAP
-	var mid: float = roundf((ys[0] + ys[ys.size() - 1]) * 0.5)
-	var btn := Rect2(Vector2(x + BTN_DX, mid - BTN * 0.5), Vector2(BTN, BTN))
-	return {"right": right, "x": x, "ys": ys, "btn": btn}
-
-
-func _set_combo_hover(on: bool) -> void:
-	_combo_hover = on
-	queue_redraw()
-
-
-func _on_combo_input(ev: InputEvent) -> void:
-	if ev is InputEventMouseButton and (ev as InputEventMouseButton).pressed and (ev as InputEventMouseButton).button_index == MOUSE_BUTTON_LEFT:
-		_combo_btn.accept_event()
-		set_combo_open(not _combo_open)
-
-
-func set_combo_open(on: bool) -> void:
-	if on == _combo_open:
-		return
-	_combo_open = on
-	if _combo_tw and _combo_tw.is_valid():
-		_combo_tw.kill()
-	if on:
-		_combo_sig = "?"
-		_combo_panel.visible = true
-		_update_combo_panel(BalanceLogScript.dealt_snapshot(), BalanceLogScript.util_snapshot())
-	if not is_inside_tree():
-		_set_combo_anim(1.0 if on else 0.0)
-		_combo_panel.visible = on
-		return
-	_combo_tw = create_tween()
-	if on:
-		_combo_tw.tween_method(_set_combo_anim, _combo_anim, 1.0, COMBO_OPEN_SEC * (1.0 - _combo_anim)).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
-	else:
-		_combo_tw.tween_method(_set_combo_anim, _combo_anim, 0.0, COMBO_CLOSE_SEC * _combo_anim).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_IN)
-		_combo_tw.tween_callback(_combo_panel.hide)
-	queue_redraw()
-
-
-func _set_combo_anim(t: float) -> void:
-	_combo_anim = t
-	var k: float = lerpf(COMBO_POP_SCALE, 1.0, t)
-	_combo_panel.scale = Vector2(k, k)
-	_combo_panel.modulate.a = t
-	queue_redraw()
-
-
-func is_combo_open() -> bool:
-	return _combo_open
-
-
-func _clbl(text: String, font: Font, fs: int, col: Color) -> Label:
-	var l := Label.new()
-	l.text = text
-	l.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	l.add_theme_font_override("font", font)
-	l.add_theme_font_size_override("font_size", fs)
-	l.add_theme_color_override("font_color", col)
-	l.add_theme_constant_override("outline_size", 0)
-	return l
-
-
-func _cicon(tex: Texture2D) -> TextureRect:
-	var r := TextureRect.new()
-	r.texture = tex
-	r.custom_minimum_size = Vector2(CP_ICON, CP_ICON)
-	r.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-	r.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-	r.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
-	r.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
-	r.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	return r
-
-
-func _cdivider() -> ColorRect:
-	var d := ColorRect.new()
-	d.color = HudTheme.DIVIDER
-	d.custom_minimum_size = Vector2(0, 2)
-	d.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	return d
-
-
-func _crich(width: float) -> RichTextLabel:
-	var r := RichTextLabel.new()
-	r.bbcode_enabled = true
-	r.fit_content = true
-	r.scroll_active = false
-	r.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	r.custom_minimum_size = Vector2(width, 0)
-	r.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	r.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	r.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	r.add_theme_font_override("normal_font", KEY_FONT)
-	r.add_theme_font_size_override("normal_font_size", CP_FS)
-	r.add_theme_color_override("default_color", HudTheme.TEXT)
-	return r
-
-
-static func _bb_safe(s: String) -> String:
-	return s.replace("[", "[lb]")
-
-
-static func _bb_num(s: String, col: Color) -> String:
-	return "[color=#%s][font=%s][font_size=%d]%s[/font_size][/font][/color]" % [col.to_html(false), NUM_FONT.resource_path, CP_NUM_FS, s]
-
-
-static func _bb_dim(s: String) -> String:
-	return "[color=#%s]%s[/color]" % [HudTheme.DIM.to_html(false), _bb_safe(s)]
-
-
-func _gain_line(tmpl: String, v: float, col: Color) -> String:
-	var parts: PackedStringArray = tr(tmpl).split("%s")
-	if parts.size() != 2:
-		return ""
-	return "[color=#%s]%s[/color]%s[color=#%s]%s[/color]" % [HudTheme.DIM.to_html(false), _bb_safe(parts[0]), _bb_num(DamageStatsScript.fmt(v), col),
-		HudTheme.DIM.to_html(false), _bb_safe(parts[1])]
-
-
-func _ccard(fill: Color, edge: Color, pad: float) -> PanelContainer:
-	var p := PanelContainer.new()
-	var st := StyleBoxFlat.new()
-	st.bg_color = fill
-	st.border_color = edge
-	st.set_border_width_all(3)
-	st.set_corner_radius_all(0)
-	st.set_content_margin_all(pad)
-	p.add_theme_stylebox_override("panel", st)
-	p.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	return p
-
-
-func _rebuild_combo_panel() -> void:
-	for c in _combo_panel.get_children():
-		_combo_panel.remove_child(c)
-		c.queue_free()
-	_combo_nums.clear()
-	var m := MarginContainer.new()
-	m.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	for side in ["left", "right", "top", "bottom"]:
-		m.add_theme_constant_override("margin_" + side, 4)
-	_combo_panel.add_child(m)
-	var v := VBoxContainer.new()
-	v.custom_minimum_size = Vector2(_cp_w, 0)
-	v.add_theme_constant_override("separation", 8)
-	v.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	m.add_child(v)
-	var head := HBoxContainer.new()
-	head.add_theme_constant_override("separation", int(CP_SEP))
-	head.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	head.add_child(_cicon(COMBO_ICON))
-	var title: Label = _clbl(tr(COMBO_TITLE), KEY_FONT, CP_FS, HudTheme.ACCENT)
-	title.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	head.add_child(title)
-	v.add_child(head)
-	var cap := _crich(_cp_w)
-	cap.text = _bb_dim(tr(OWN_CAPTION))
-	v.add_child(cap)
-	var chips := HFlowContainer.new()
-	chips.add_theme_constant_override("h_separation", CP_CHIP_GAP)
-	chips.add_theme_constant_override("v_separation", CP_CHIP_GAP)
-	chips.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	var chip_w: float = floorf((_cp_w - 2.0 * CP_CHIP_GAP) / 3.0)
-	var icon_of: Dictionary = {}
-	for i in _w_entries.size():
-		var key: String = str((_w_entries[i] as Dictionary).get("key", ""))
-		var tex: Texture2D = _w_icons[i] if i < _w_icons.size() else null
-		if not icon_of.has(key):
-			icon_of[key] = tex
-		var chip := _ccard(HudTheme.DOCK_INSET, HudTheme.RIM_LO, 6.0)
-		chip.custom_minimum_size = Vector2(chip_w, 0)
-		var h := HBoxContainer.new()
-		h.add_theme_constant_override("separation", 8)
-		h.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		var ic := _cicon(tex)
-		ic.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-		h.add_child(ic)
-		var num: Label = _clbl("", NUM_FONT, CP_NUM_FS, HudTheme.PRICE)
-		num.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-		num.auto_translate_mode = Node.AUTO_TRANSLATE_MODE_DISABLED
-		h.add_child(num)
-		chip.add_child(h)
-		chips.add_child(chip)
-		_combo_nums.append([num, "own", key, "", ""])
-	v.add_child(chips)
-	var keys: Array = ComboInfo.combo_keys(_w_entries)
-	if keys.size() < 2:
-		var hint := _crich(_cp_w)
-		hint.text = _bb_dim(tr(NEED_PAIR))
-		v.add_child(hint)
-	var idle: Array = []
-	for i in keys.size():
-		for j in range(i + 1, keys.size()):
-			var a: String = str(keys[i])
-			var b: String = str(keys[j])
-			var info: Dictionary = ComboInfo.pair_info(a, b)
-			if info.is_empty() or not bool(info.get("live", false)):
-				idle.append([a, b])
-				continue
-			var rt := _combo_card(v, icon_of.get(a), icon_of.get(b), true)
-			_combo_nums.append([rt, "combo", int(info["n"]), _bb_safe(Loc.pct(tr(str(info.get("desc", ""))))), str(info.get("type", ""))])
-	for p in idle:
-		var rt2 := _combo_card(v, icon_of.get(p[0]), icon_of.get(p[1]), false)
-		rt2.text = _bb_dim(tr(NO_COMBO))
-	_combo_panel.reset_size()
-
-
-func _combo_card(v: VBoxContainer, ta: Variant, tb: Variant, live: bool) -> RichTextLabel:
-	var card := _ccard(Color(HudTheme.DOCK_INSET, 0.92), HudTheme.ACCENT_DK if live else HudTheme.RIM_LO, 10.0)
-	var row := HBoxContainer.new()
-	row.add_theme_constant_override("separation", 12)
-	row.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	var col := VBoxContainer.new()
-	col.add_theme_constant_override("separation", 0)
-	col.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	col.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	col.add_child(_cicon(ta as Texture2D))
-	var lk := _cicon(COMBO_ICON)
-	lk.custom_minimum_size = Vector2(CP_ICON, CP_LINK)
-	if not live:
-		lk.modulate = Color(1, 1, 1, 0.35)
-	col.add_child(lk)
-	col.add_child(_cicon(tb as Texture2D))
-	row.add_child(col)
-	var rt := _crich(_cp_w - CP_ICON - 12.0 - 26.0)
-	row.add_child(rt)
-	card.add_child(row)
-	v.add_child(card)
-	return rt
-
-
-func _update_combo_panel(dealt: Dictionary, util: Dictionary) -> void:
-	var fit_w: float = _combo_fit_w()
-	var sig: String = "%s|%d" % [_w_sig, int(fit_w)]
-	if _combo_sig != sig:
-		_combo_sig = sig
-		_cp_w = fit_w
-		_rebuild_combo_panel()
-	var gain: Dictionary = BalanceLogScript.gain_snapshot()
-	var changed: bool = false
-	for n in _combo_nums:
-		if str(n[1]) == "own":
-			var lb: Label = n[0]
-			var t: String = DamageStatsScript.fmt(ComboInfo.own_damage(str(n[2]), dealt, util))
-			if lb.text != t:
-				lb.text = t
-				changed = true
-			continue
-		var rt: RichTextLabel = n[0]
-		var s: String = str(n[3])
-		var lines: PackedStringArray = []
-		var dmg: float = ComboInfo.combo_damage(int(n[2]), util)
-		var g: Array = ComboInfo.combo_gain(int(n[2]), gain)
-		if dmg > 0.0:
-			lines.append(_gain_line(GAIN_DMG, dmg, HudTheme.GOOD))
-		if float(g[0]) > 0.0:
-			lines.append(_gain_line(GAIN_HEAL, float(g[0]), HudTheme.HP_GREEN))
-		if float(g[1]) > 0.0:
-			lines.append(_gain_line(GAIN_SHIELD, float(g[1]), HudTheme.SHIELD_BAR))
-		if lines.is_empty():
-			var hits: float = ComboInfo.combo_triggers(int(n[2]), util)
-			if hits > 0.0:
-				lines.append(_gain_line(TRIGGERED, hits, HudTheme.ACCENT))
-			elif str(n[4]) == "kalici":
-				lines.append(_bb_dim(tr(ALWAYS_ON)))
-		if not lines.is_empty():
-			s += "\n" + "\n".join(lines)
-		if rt.text != s:
-			rt.text = s
-			changed = true
-	_place_combo_panel()
-	if changed:
-		_place_combo_panel.call_deferred()
-
-
-func _place_combo_panel() -> void:
-	if _combo_panel == null or not _combo_open:
-		return
-	var g: Dictionary = _combo_geom()
-	if g.is_empty():
-		return
-	var c: Vector2 = (g["btn"] as Rect2).get_center().round()
-	var sz: Vector2 = _combo_panel.get_combined_minimum_size()
-	_combo_panel.size = sz
-	var pad: Array = _combo_frame_pad()
-	var bottom: float = roundf((get_global_transform() * Vector2(0.0, size.y)).y)
-	var y: float = minf(bottom - sz.y, c.y - COMBO_STEM_MIN)
-	var np := Vector2(_combo_left() + pad[0], roundf(maxf(y, 8.0 + pad[1])))
-	if np != _combo_panel.position:
-		_combo_panel.position = np
-		queue_redraw()
-	_combo_panel.pivot_offset = Vector2(-pad[0], c.y - np.y)
-
-
-func _combo_tip_r() -> float:
-	return BTN * 0.5 + 2.0
-
-
-func _combo_left() -> float:
-	var g: Dictionary = _combo_geom()
-	if g.is_empty():
-		return 0.0
-	return roundf((g["btn"] as Rect2).get_center().x + _combo_tip_r() + COMBO_GAP)
-
-
-func _combo_fit_w() -> float:
-	if _combo_panel == null or _combo_geom().is_empty():
-		return CP_W
-	var pad: Array = _combo_frame_pad()
-	var sb: StyleBox = _combo_panel.get_theme_stylebox("panel")
-	var chrome: float = pad[0] + pad[2] + sb.get_margin(SIDE_LEFT) + sb.get_margin(SIDE_RIGHT) + 8.0
-	var avail: float = get_viewport_rect().size.x - 8.0 - _combo_left() - chrome
-	return clampf(floorf(avail), CP_MIN_W, CP_W)
-
-
-func _combo_frame_pad() -> Array:
-	var sb: StyleBox = _combo_panel.get_theme_stylebox("panel")
-	var inner: Variant = sb.get("inner")
-	if inner is StyleBox:
-		sb = inner
-	if sb is StyleBoxTexture or sb is StyleBoxFlat:
-		return [float(sb.get("expand_margin_left")), float(sb.get("expand_margin_top")), float(sb.get("expand_margin_right")), float(sb.get("expand_margin_bottom"))]
-	return [0.0, 0.0, 0.0, 0.0]
+func _weapon_tip(key: String, level: int) -> String:
+	return "%s\n%s\n%s" % [WeaponCatalogScript.display_name(key), Loc.t("Seviye %d") % level,
+		WeaponCatalogScript.trait_text(key)]
 
 
 func _w_ear_rects() -> Array[Rect2]:
@@ -655,14 +254,6 @@ func _place_weapon_areas() -> void:
 		var a: Vector2 = inv * ins.position
 		_w_areas[i].position = a
 		_w_areas[i].size = inv * ins.end - a
-	var g: Dictionary = _combo_geom()
-	_combo_btn.visible = not g.is_empty()
-	if not g.is_empty():
-		var br: Rect2 = g["btn"]
-		var b0: Vector2 = inv * br.position
-		_combo_btn.position = b0
-		_combo_btn.size = inv * br.end - b0
-	_place_combo_panel()
 
 
 func _draw_weapon_ears() -> void:
@@ -692,61 +283,7 @@ func _draw_weapon_ears() -> void:
 			draw_string(NUM_FONT, tp, t, HORIZONTAL_ALIGNMENT_LEFT, -1, 9, HudTheme.ACCENT)
 		else:
 			PixelIcons.draw_flat(self, PixelIcons.SWORD, ins.position + Vector2(4, 4), 3.0, EMPTY_MARK)
-	_draw_combo_link()
 	draw_set_transform_matrix(Transform2D.IDENTITY)
-
-
-func _dots(a: Vector2, b: Vector2, col: Color, w: float) -> void:
-	var n: int = maxi(1, int(a.distance_to(b) / 2.0))
-	for i in n + 1:
-		var p: Vector2 = a.lerp(b, float(i) / float(n)).round()
-		draw_rect(Rect2(p - Vector2(w, w) * 0.5, Vector2(w, w)), col)
-
-
-func _diamond(c: Vector2, r: float, col: Color) -> void:
-	draw_colored_polygon(PackedVector2Array([c + Vector2(0, -r), c + Vector2(r, 0), c + Vector2(0, r), c + Vector2(-r, 0)]), col)
-
-
-func _draw_combo_link() -> void:
-	var g: Dictionary = _combo_geom()
-	if g.is_empty():
-		return
-	var right: float = g["right"]
-	var ys: Array[float] = []
-	for i in (g["ys"] as Array).size():
-		if i < _w_entries.size():
-			ys.append(g["ys"][i])
-	var b: Rect2 = g["btn"]
-	var c: Vector2 = b.get_center().round()
-	var hot: bool = _combo_open or _combo_hover
-	var gold: Color = HudTheme.ACCENT if hot else HudTheme.ACCENT_SOFT
-	var passes: Array = [[Color(HudTheme.ACCENT, 0.22 if hot else 0.12), 7.0], [HudTheme.OUTLINE, 5.0], [gold, 3.0]]
-	for ps: Array in passes:
-		for y in ys:
-			var s := Vector2(right + 1.0, y + 1.0)
-			var m := Vector2(right + 8.0, y + 1.0)
-			_dots(s, m, ps[0], ps[1])
-			_dots(m, c, ps[0], ps[1])
-	for y in ys:
-		var s2 := Vector2(right + 1.0, y + 1.0)
-		_diamond(s2, 6.0, HudTheme.OUTLINE)
-		_diamond(s2, 4.0, gold)
-	_draw_combo_stem(c)
-	_diamond(c, b.size.x * 0.5 + 2.0, HudTheme.OUTLINE)
-	_diamond(c, b.size.x * 0.5 - 1.0, gold)
-	_diamond(c, b.size.x * 0.5 - 4.0, HudTheme.DOCK_INSET)
-	draw_texture_rect(COMBO_ICON, Rect2((c - Vector2(16, 16)).round(), Vector2(32, 32)), false)
-
-
-func _draw_combo_stem(c: Vector2) -> void:
-	if _combo_anim <= 0.0 or _combo_panel == null or not _combo_panel.visible:
-		return
-	var edge: float = _combo_panel.position.x - _combo_frame_pad()[0] + 3.0
-	var s := Vector2(c.x + _combo_tip_r() - 2.0, c.y)
-	var e := Vector2(roundf(lerpf(s.x, edge, _combo_anim)), c.y)
-	var a: float = _combo_anim
-	for ps: Array in [[Color(HudTheme.ACCENT, 0.22 * a), 7.0], [Color(HudTheme.OUTLINE, a), 5.0], [Color(HudTheme.ACCENT, a), 3.0]]:
-		_dots(s, e, ps[0], ps[1])
 
 
 func _shield_tip() -> String:

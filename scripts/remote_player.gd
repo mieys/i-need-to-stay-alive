@@ -68,6 +68,9 @@ const PembeArmorFxScript := preload("res://scripts/pembe_armor_fx.gd")
 const DemirciMath := preload("res://scripts/demirci_math.gd")
 const DemirciFxScript := preload("res://scripts/demirci_fx.gd")
 const BuldozerPile := preload("res://scripts/buldozer_pile.gd")
+const ArashiMath := preload("res://scripts/arashi_math.gd")
+const PixieMath := preload("res://scripts/pixie_math.gd")
+const ArashiTornado := preload("res://scripts/arashi_tornado.gd")
 const ShamanGolemMath := preload("res://scripts/shaman_golem_math.gd")
 const ShamanFormFx := preload("res://scripts/fx_shaman_donusum.gd")
 const MatthewLightning := preload("res://scripts/matthew_lightning.gd")
@@ -149,6 +152,8 @@ func _apply_bubble_visibility() -> void:
 		return
 	if shield_visual.has_method("is_closing") and shield_visual.call("is_closing"):
 		return
+	if shield_visual.is_shelled() and not is_dead:
+		return
 	var bond_on: bool = mana_shield_on and not is_dead and _melek_bond_holds_bubble()
 	var want: bool = _synced_bubble_visible or bond_on
 	var tw: Variant = shield_visual.get("_fade_tween")
@@ -172,6 +177,7 @@ var is_in_merchant_zone: bool = false
 var in_dungeon: String = ""
 const DungeonDefsScript := preload("res://scripts/dungeon/dungeon_defs.gd")
 var is_invisible: bool = false
+var _net_untouchable: bool = false
 var buyucu_airborne: bool = false
 const BuyucuLevitateScript := preload("res://scripts/buyucu_levitate.gd")
 
@@ -189,6 +195,7 @@ var _talon_giant_active: bool = false
 var _talon_formation: String = ""
 var _talon_salvo_angle: float = 0.0
 var _talon_form_active: bool = false
+var _talon_copies: int = 0
 var _talon_form_scale_applied: float = 1.0
 var _oakley_bond_on: bool = false
 var _oakley_bond_fx: Node = null
@@ -561,6 +568,7 @@ func _physics_process(delta: float) -> void:
 	_process_matthew_remote(delta)
 	_process_cadi_remote(delta)
 	_process_korsan_leap_remote()
+	_process_pixie_hover_remote(delta)
 	_process_paladin_levitate_remote(delta)
 	if _beam_fx and is_instance_valid(_beam_fx) and (is_dead or Time.get_ticks_msec() - _beam_last_net_msec > BEAM_NET_TIMEOUT_MSEC):
 		_stop_beam_vfx()
@@ -1263,16 +1271,14 @@ func _update_talon_formation(delta: float) -> void:
 		_talon_salvo_angle = TalonFormationMath.advance_salvo_angle(_talon_salvo_angle, delta, spin_mult)
 	else:
 		radius = TalonFormationMath.MIRROR_RADIUS
-	var tint_copies: bool = has_evo("talon_rf")
+	var counter: int = mini(_talon_copies, count - 1) if _talon_formation == "salvo" and has_evo("talon_r1") else 0
 	for i in range(count):
 		var icon: Node2D = _weapon_icons[i]
 		if not is_instance_valid(icon):
 			continue
-		if tint_copies:
-			icon.modulate = TALON_BLOOD_COPY_TINT if (_talon_form_active and i >= count / 2) else Color.WHITE
-		var slot: Dictionary = TalonFormationMath.compute_slot(i, count, radius, _talon_salvo_angle)
-		var strike: Dictionary = _formation_strike_pose(i, slot["angle"], delta) if _talon_formation == "salvo" else {"pos": Vector2.ZERO, "rot": 0.0}
-		icon.position = slot["offset"] + _formation_kick_offset(i) + (strike["pos"] as Vector2)
+		var slot: Dictionary = TalonFormationMath.salvo_slot(i, count, counter, _talon_salvo_angle) if counter > 0 \
+				else TalonFormationMath.compute_slot(i, count, radius, _talon_salvo_angle)
+		icon.position = slot["offset"] + _formation_kick_offset(i)
 		if _talon_formation != "salvo":
 			if not icon.visible:
 				icon.visible = true
@@ -1280,7 +1286,7 @@ func _update_talon_formation(delta: float) -> void:
 		var forward: float = deg_to_rad(_weapon_forward_angle_deg[i] if i < _weapon_forward_angle_deg.size() else 0.0)
 		var mirrors: bool = _weapon_mirror_aim[i] if i < _weapon_mirror_aim.size() else false
 		var pose: Dictionary = TalonFormationMath.compute_icon_pose(slot["angle"], forward, mirrors)
-		icon.rotation = float(pose["rotation"]) + float(strike["rot"])
+		icon.rotation = float(pose["rotation"])
 		if mirrors:
 			icon.set("flip_h", pose["flip_h"])
 			if i < _weapon_icon_flipped.size():
@@ -1352,7 +1358,7 @@ func _process_vampir_remote(delta: float) -> void:
 			_vampir_swarm = null
 
 
-func update_vampir_bats_from_net(positions: PackedVector2Array) -> void:
+func update_vampir_bats_from_net(positions: PackedVector2Array, flags: int = 0) -> void:
 	if positions.is_empty():
 		if _vampir_swarm != null and is_instance_valid(_vampir_swarm):
 			_vampir_swarm.queue_free()
@@ -1364,9 +1370,10 @@ func update_vampir_bats_from_net(positions: PackedVector2Array) -> void:
 		swarm.set_script(VampirBatSwarmScript)
 		swarm.set("authoritative", false)
 		swarm.set("caster", self)
+		swarm.set("bat_count", 0)
 		add_child(swarm)
 		_vampir_swarm = swarm
-	_vampir_swarm.apply_net_positions(positions)
+	_vampir_swarm.apply_net_positions(positions, flags)
 
 
 func _get_target_for_weapon(i: int, origin: Vector2) -> Node2D:
@@ -1553,7 +1560,6 @@ func _apply_vampir_bat_scale() -> void:
 
 
 var _evolutions: Dictionary = {}
-const TALON_BLOOD_COPY_TINT := Color(1.0, 0.55, 0.55, 1.0)
 
 
 func has_evo(evo_id: String) -> bool:
@@ -1564,14 +1570,29 @@ const KORSAN_BOMB_SCENE_PATH := "res://scenes/korsan_bomb.tscn"
 const KORSAN_BOMB_COPY_MAX := 12
 var _korsan_airborne: bool = false
 var leap_lift: float = 0.0
+var pixie_hover: float = 0.0
+var _pixie_air: Vector2 = Vector2.ZERO
 var _korsan_bomb_copies: Dictionary = {}
+
+
+func is_untouchable_now() -> bool:
+	return _net_untouchable
 
 
 func is_leap_untargetable() -> bool:
 	return _korsan_airborne and has_evo("korsan_q3")
 
 
+func _process_pixie_hover_remote(delta: float) -> void:
+	if not PixieMath.is_pixie(char_id) or not is_instance_valid(anim):
+		return
+	_pixie_air = PixieMath.apply_hover(self, anim, cadi_base_offset, _pixie_air, cadi_ride_host_peer != 0, delta)
+
+
 func _process_korsan_leap_remote() -> void:
+	if ArashiMath.is_arashi(char_id) and is_instance_valid(anim):
+		leap_lift = ArashiMath.apply_lift(self, anim, leap_lift)
+		return
 	if char_id != KORSAN_CHAR_ID or not is_instance_valid(anim):
 		return
 	leap_lift = KorsanLeap.apply_lift(self, anim, cadi_base_offset, leap_lift)
@@ -1600,6 +1621,66 @@ func korsan_bomb_event(op: String, id: int, pos: Vector2, facing_index: int = 0)
 			_korsan_bomb_copies.erase(id)
 			if bomb != null:
 				bomb.queue_free()
+
+
+const KORSAN_SHIP_SCENE_PATH := "res://scenes/korsan_ghost_ship.tscn"
+const KORSAN_SHIP_BLAST_PATH := "res://scenes/fx_korsan_gemi_patlama.tscn"
+const KORSAN_SHIP_COPY_MAX := 6
+var _korsan_ship_copies: Dictionary = {}
+
+
+func korsan_ship_event(op: String, id: int, pos: Vector2, data: Dictionary) -> void:
+	var old: Variant = _korsan_ship_copies.get(id)
+	var ship: KorsanGhostShip = old as KorsanGhostShip if is_instance_valid(old) else null
+	match op:
+		"go":
+			if ship != null or _korsan_ship_copies.size() >= KORSAN_SHIP_COPY_MAX:
+				return
+			ship = (load(KORSAN_SHIP_SCENE_PATH) as PackedScene).instantiate() as KorsanGhostShip
+			ship.network_visual = true
+			get_tree().current_scene.add_child(ship)
+			var d: Variant = data.get("d", Vector2.RIGHT)
+			ship.launch(pos, d if d is Vector2 else Vector2.RIGHT, KorsanGhostShip.BLAST_RADIUS)
+			_korsan_ship_copies[id] = ship
+			ship.tree_exited.connect(func() -> void: _korsan_ship_copies.erase(id))
+		"boom":
+			if ship != null:
+				ship.finish()
+			var fx: Node2D = (load(KORSAN_SHIP_BLAST_PATH) as PackedScene).instantiate() as Node2D
+			fx.set_meta(&"cs_remote_copy", true)
+			get_tree().current_scene.add_child(fx)
+			fx.global_position = pos
+			fx.call("setup", float(data.get("r", KorsanGhostShip.BLAST_RADIUS)))
+
+
+const AssasinKnotScript: GDScript = preload("res://scripts/assasin_knot.gd")
+const ASSASIN_KNOT_MAX_IDS := 600
+const ASSASIN_KNOT_MAX_POINTS := 96
+var _assasin_knot: Node2D = null
+
+
+func assasin_knot_event(op: String, data: Dictionary) -> void:
+	if not is_instance_valid(_assasin_knot) or op == "start":
+		if is_instance_valid(_assasin_knot):
+			_assasin_knot.call("cancel")
+		_assasin_knot = AssasinKnotScript.spawn(self, false) if op != "end" else null
+		if _assasin_knot != null and op == "start":
+			_assasin_knot.call("start")
+	if _assasin_knot == null:
+		return
+	match op:
+		"loop":
+			var poly := PackedVector2Array(data.get("p", PackedVector2Array()))
+			var ids := PackedInt32Array(data.get("e", PackedInt32Array()))
+			var rope := PackedVector2Array(data.get("r", PackedVector2Array()))
+			if poly.size() > ASSASIN_KNOT_MAX_POINTS or rope.size() > ASSASIN_KNOT_MAX_POINTS or ids.size() > ASSASIN_KNOT_MAX_IDS:
+				return
+			_assasin_knot.call("add_remote_loop", poly, bool(data.get("a", false)), ids, rope)
+		"end":
+			if bool(data.get("j", false)):
+				_assasin_knot.call("finish", false)
+			else:
+				_assasin_knot.call("cancel")
 
 
 const SHAMAN_BOULDER_SCENE_PATH := "res://scenes/shaman_boulder.tscn"
@@ -1648,6 +1729,14 @@ func _clear_shaman_boulder_copies() -> void:
 func _exit_tree() -> void:
 	_clear_korsan_bomb_copies()
 	_clear_shaman_boulder_copies()
+	_clear_vine_copies()
+
+
+func _clear_vine_copies() -> void:
+	for vine: Variant in _vine_visuals.values():
+		if is_instance_valid(vine):
+			vine.queue_free()
+	_vine_visuals.clear()
 
 
 func _clear_korsan_bomb_copies() -> void:
@@ -1663,7 +1752,7 @@ func passes_walls() -> bool:
 
 func get_talon_ward_radius() -> float:
 	if _talon_formation == "salvo" and has_evo("talon_qf") and not is_dead:
-		return maxf(TalonFormationMath.SALVO_RADIUS * absf(global_scale.x), _enchant_ward)
+		return maxf(TalonFormationMath.SALVO_WARD_RADIUS * absf(global_scale.x), _enchant_ward)
 	return 0.0 if is_dead else _enchant_ward
 
 
@@ -1810,6 +1899,7 @@ func update_extra_state_from_net(hp: float, max_hp: float, s_hp: float, s_max: f
 	in_dungeon = str(DungeonDefsScript.DUNGEONS[dng - 1]["id"]) if dng >= 1 and dng <= DungeonDefsScript.DUNGEONS.size() else ""
 	buyucu_airborne = bool(extra.get("byc_fly", false))
 	is_invisible = bool(extra.get("is_invisible", false)) or buyucu_airborne
+	_net_untouchable = bool(extra.get("dkz", false))
 	if buyucu_airborne and anim and is_instance_valid(anim):
 		BuyucuLevitateScript.ensure(self, anim, get_node_or_null("Shadow") as Node2D)
 	set_kis_cold(float(extra.get("kc", 0.0)))
@@ -1846,6 +1936,7 @@ func update_extra_state_from_net(hp: float, max_hp: float, s_hp: float, s_max: f
 	_apply_cadi_net_state(extra.get("cadi", null), int(extra.get("cride", 0)))
 	_apply_pembe_net_state(extra.get("pembe", null))
 	_apply_demirci_net_state(extra.get("dmc", null))
+	_apply_arashi_net_state(int(extra.get("ark", 0)))
 
 
 	if extra.get("talon_giant", false):
@@ -1861,16 +1952,11 @@ func update_extra_state_from_net(hp: float, max_hp: float, s_hp: float, s_max: f
 	var new_talon_formation: String = extra.get("talon_formation", "")
 	if new_talon_formation != "" and _talon_formation != new_talon_formation:
 		_talon_salvo_angle = 0.0
-	if new_talon_formation == "" and _talon_formation != "" and has_evo("talon_rf"):
-		for icon in _weapon_icons:
-			if is_instance_valid(icon):
-				icon.modulate = Color.WHITE
-	if new_talon_formation != "salvo":
-		_formation_strike.clear()
 	if new_talon_formation == "" and _talon_formation != "":
 		_restore_formation_icons()
 	_talon_formation = new_talon_formation
 	_talon_form_active = bool(extra.get("talon_form", false))
+	_talon_copies = int(extra.get("talon_cp", 0))
 	_apply_talon_form_scale()
 	_apply_pet_size(float(extra.get("psz", 1.0)))
 	_oakley_bond_on = bool(extra.get("oakley_bond", false))
@@ -2299,6 +2385,7 @@ func _spawn_pet_visual(pet_scene_path: String, instance_id: String = "") -> void
 
 const NecroFxScript := preload("res://scripts/necro_fx.gd")
 var _necro_command_fx: Node2D = null
+var _necro_raise_fx: Node2D = null
 
 
 func necro_order_visual(data: Dictionary) -> void:
@@ -2317,10 +2404,23 @@ func necro_order_visual(data: Dictionary) -> void:
 		units.append(v)
 		if step == "charge":
 			tos.append(Vector2(ends[i]))
-	if step == "hold":
+	if step == "raise":
+		_necro_raise_visuals(ids, ends, data.get("c", []))
+		if bool(data.get("h", false)):
+			if is_instance_valid(_necro_raise_fx):
+				_necro_raise_fx.queue_free()
+			_necro_raise_fx = NecroFxScript.begin_raise(get_tree(), self)
+	elif step == "hold":
 		_necro_command_fx = NecroFxScript.begin_command(get_tree(), self, units, dir)
 	elif step == "charge" or step == "barrage":
 		NecroFxScript.release_command(_necro_command_fx, "warrior" if step == "charge" else "archer", units, dir, tos)
+
+
+func _necro_raise_visuals(ids: Array, spots: Array, codes: Array) -> void:
+	for i in mini(ids.size(), mini(spots.size(), codes.size())):
+		var v: Variant = _pet_visuals.get(str(ids[i]))
+		if is_instance_valid(v) and v.has_method("begin_hold"):
+			v.update_network_pet_state(Vector2(spots[i]), false, int(codes[i]))
 
 
 func get_newest_golem_visual() -> Node2D:
@@ -2473,34 +2573,6 @@ func _formation_kick_offset(i: int) -> Vector2:
 	return _formation_kick[i] if i < _formation_kick.size() else Vector2.ZERO
 
 
-const SalvoStrikeMath := preload("res://scripts/salvo_strike_math.gd")
-var _formation_strike: Array = []
-
-
-func _start_formation_strike(slot_index: int, dur: float, fire_dir: Vector2) -> void:
-	var key: String = str(_weapon_keys[slot_index]) if slot_index < _weapon_keys.size() else ""
-	var kind: String = SalvoStrikeMath.kind_of_key(key)
-	if kind == "":
-		_kick_formation_icon(slot_index, -fire_dir, TalonFormationMath.SALVO_MELEE_JAB)
-		return
-	while _formation_strike.size() <= slot_index:
-		_formation_strike.append({})
-	var prev: Dictionary = _formation_strike[slot_index]
-	var side: float = -float(prev.get("side", 1.0))
-	_formation_strike[slot_index] = {"kind": kind, "t": 0.0, "dur": dur if dur > 0.0 else SalvoStrikeMath.duration(kind, 0.25), "side": side}
-
-
-func _formation_strike_pose(i: int, outward: float, delta: float) -> Dictionary:
-	if i >= _formation_strike.size() or (_formation_strike[i] as Dictionary).is_empty():
-		return {"pos": Vector2.ZERO, "rot": 0.0}
-	var st: Dictionary = _formation_strike[i]
-	st["t"] = float(st["t"]) + delta
-	if float(st["t"]) >= float(st["dur"]):
-		_formation_strike[i] = {}
-		return {"pos": Vector2.ZERO, "rot": 0.0}
-	return SalvoStrikeMath.sample(str(st["kind"]), float(st["t"]) / float(st["dur"]), float(st["side"]), outward)
-
-
 func dome_rim_blocked() -> bool:
 	return is_dead or is_downed or _vampir_pull > 0.0
 
@@ -2510,6 +2582,8 @@ func is_talon_salvo() -> bool:
 
 
 func _kick_formation_icon(slot_index: int, fire_dir: Vector2, recoil_dist: float) -> void:
+	if is_talon_salvo():
+		return
 	while _formation_kick.size() <= slot_index:
 		_formation_kick.append(Vector2.ZERO)
 	var start: Vector2 = -fire_dir.normalized() * minf(recoil_dist, FORMATION_KICK_MAX) if fire_dir.length() > 0.001 else Vector2.ZERO
@@ -2562,7 +2636,7 @@ func _animate_weapon_fire_full(data: Dictionary) -> void:
 	var base_scale_all: Vector2 = _weapon_base_scales[slot_index] if slot_index < _weapon_base_scales.size() else icon.scale
 
 	if is_melee and formation_owns_position:
-		_start_formation_strike(slot_index, float(data.get("ss_dur", 0.0)), dir)
+		pass
 	elif is_melee and slot_index < _weapon_is_sword.size() and _weapon_is_sword[slot_index] and data.has("sword_side"):
 		var s_target := Vector2(float(data.get("target_pos_x", 0.0)), float(data.get("target_pos_y", 0.0)))
 		var s_forward: float = deg_to_rad(_weapon_forward_angle_deg[slot_index] if slot_index < _weapon_forward_angle_deg.size() else 0.0)
@@ -2715,12 +2789,17 @@ func _animate_weapon_fire_full(data: Dictionary) -> void:
 			icon.stop()
 			icon.frame = 0
 
+			var bow: WeakRef = weakref(icon)
+			var arrow: WeakRef = weakref(held_arrow)
 			get_tree().create_timer(0.1).timeout.connect(func():
-				if is_instance_valid(icon) and icon is AnimatedSprite2D:
-					if held_arrow and is_instance_valid(held_arrow):
-						held_arrow.visible = true
-						held_arrow.position.x = 0.0
-					icon.play("draw")
+				var live_bow: AnimatedSprite2D = bow.get_ref() as AnimatedSprite2D
+				if live_bow == null:
+					return
+				var live_arrow: Node2D = (arrow.get_ref() if arrow != null else null) as Node2D
+				if live_arrow != null:
+					live_arrow.visible = true
+					live_arrow.position.x = 0.0
+				live_bow.play("draw")
 			)
 
 		if formation_owns_position:
@@ -2905,6 +2984,24 @@ func _apply_demirci_net_state(st: Variant) -> void:
 
 func demirci_fx_state() -> Array:
 	return [false, false, false, 0.0] if is_dead else _dmc_state
+
+
+var _ark_r_on: bool = false
+
+
+func _apply_arashi_net_state(phase: int) -> void:
+	if not ArashiMath.is_arashi(char_id):
+		return
+	var on: bool = phase & ArashiMath.NET_R_ON != 0 and not is_dead
+	if on == _ark_r_on:
+		return
+	_ark_r_on = on
+	var t: Node2D = ArashiTornado.of(self)
+	t.set("remote", true)
+	if on:
+		t.set("wide", phase & ArashiMath.NET_R_WIDE != 0)
+		t.set("pull", phase & ArashiMath.NET_R_PULL != 0)
+	t.call("begin" if on else "finish")
 
 
 var _dmc_bull_phase: int = 0

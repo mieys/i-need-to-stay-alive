@@ -32,10 +32,13 @@ const R_CHARGE_T := 0.2
 const R_FIRE_T := 0.45
 const R_RING_T := 0.32
 const R_ROOT_R := 3.6
-const R_DIS_MAX := 16
+const R_DIS_MAX := 64
+const R_DIS_EDGE_MAX := 24
 const R_DIS_VIS := 700.0
 const R_DIS_SCAN := 0.1
 const R_DIS_RATE := 90.0
+const R_DIS_RATE_MIN := 20.0
+const R_DIS_BUDGET := 1440.0
 const R_DIS_CAP := 700
 
 
@@ -89,6 +92,7 @@ static func line_px(a: Vector2, b: Vector2) -> Array[Vector2i]:
 
 static var _sil_img: Dictionary = {}
 static var _sil_pts: Dictionary = {}
+static var _sil_loc: Dictionary = {}
 
 
 static func sprite_edge_points(spr: Sprite2D) -> PackedVector2Array:
@@ -128,6 +132,28 @@ static func sprite_edge_points(spr: Sprite2D) -> PackedVector2Array:
 					pts.append(Vector2(x, y))
 	_sil_pts[key] = pts
 	return pts
+
+
+static func sprite_edge_local(spr: Sprite2D) -> Array:
+	var rect: Rect2 = spr.get_rect()
+	var key: Array = [spr.texture.get_rid(), spr.frame_coords, spr.region_rect if spr.region_enabled else Rect2(), rect, spr.flip_h, spr.flip_v]
+	if _sil_loc.has(key):
+		return _sil_loc[key]
+	var loc := PackedVector2Array()
+	var cen := Vector2.ZERO
+	for q: Vector2 in sprite_edge_points(spr):
+		var lx: float = (rect.size.x - 1.0 - q.x) if spr.flip_h else q.x
+		var ly: float = (rect.size.y - 1.0 - q.y) if spr.flip_v else q.y
+		var l := rect.position + Vector2(lx + 0.5, ly + 0.5)
+		loc.append(l)
+		cen += l
+	var out: Array = [loc, cen / maxf(1.0, loc.size())]
+	_sil_loc[key] = out
+	return out
+
+
+static func dis_rate(targets: int) -> float:
+	return clampf(R_DIS_BUDGET / maxf(1.0, targets), R_DIS_RATE_MIN, R_DIS_RATE)
 
 
 static func make_layer(parent: Node, layer_name: String, z: int) -> Node2D:
@@ -958,35 +984,28 @@ class Driver extends Node:
 		_dis_targets.clear()
 		var origin: Vector2 = host.global_position + PembeMath.chest_offset(PembeMath.facing_of_angle(_r_angle_shown))
 		var half_w: float = PembeMath.R_BEAM_W * 0.5 * PembeMath.WORLD_TEXEL
+		var near: Array = []
 		for e in PembeMath.beam_targets(host.get_tree(), origin, _r_angle_shown, half_w):
-			var n2 := e as Node2D
-			if n2 == null or n2.global_position.distance_to(origin) > PembeFx.R_DIS_VIS:
-				continue
+			var n := e as Node2D
+			if n != null and n.global_position.distance_to(origin) <= PembeFx.R_DIS_VIS:
+				near.append(n)
+		near.sort_custom(func(x: Node2D, y: Node2D) -> bool:
+			return x.global_position.distance_squared_to(origin) < y.global_position.distance_squared_to(origin))
+		for n2: Node2D in near.slice(0, PembeFx.R_DIS_MAX):
 			var entry: Dictionary = {"node": n2, "acc": _rng.randf()}
 			var spr := n2.get_node_or_null("Sprite2D") as Sprite2D
-			var raw := PackedVector2Array()
+			var edge: Array = []
 			if spr != null and spr.texture != null:
-				raw = PembeFx.sprite_edge_points(spr)
-			if raw.size() >= 4:
-				var rect: Rect2 = spr.get_rect()
-				var loc := PackedVector2Array()
-				var cen := Vector2.ZERO
-				for q: Vector2 in raw:
-					var lx: float = (rect.size.x - 1.0 - q.x) if spr.flip_h else q.x
-					var ly: float = (rect.size.y - 1.0 - q.y) if spr.flip_v else q.y
-					var l := rect.position + Vector2(lx + 0.5, ly + 0.5)
-					loc.append(l)
-					cen += l
+				edge = PembeFx.sprite_edge_local(spr)
+			if not edge.is_empty() and (edge[0] as PackedVector2Array).size() >= 4:
 				entry["spr"] = spr
-				entry["pts"] = loc
-				entry["cen"] = cen / loc.size()
+				entry["pts"] = edge[0]
+				entry["cen"] = edge[1]
 			else:
 				var br: float = float(n2.get("_body_radius")) if n2.get("_body_radius") != null else 12.0
 				entry["off"] = Vector2(0.0, -br * 0.5)
 				entry["r"] = maxf(3.0, br * 0.6)
 			_dis_targets.append(entry)
-			if _dis_targets.size() >= PembeFx.R_DIS_MAX:
-				break
 
 	func _process_dis(delta: float) -> void:
 		if _r_on and _bk() > 0.3 and _r_t >= PembeFx.R_FIRE_T + PembeMath.R_GROW:
@@ -999,11 +1018,12 @@ class Driver extends Node:
 			_dis_scan = 0.0
 		var u := Vector2.from_angle(_r_angle_shown)
 		var nrm := Vector2(-u.y, u.x)
+		var rate: float = PembeFx.dis_rate(_dis_targets.size())
 		for t: Dictionary in _dis_targets:
 			var nd: Variant = t["node"]
 			if nd == null or not is_instance_valid(nd) or (nd as Node2D).get("is_dead") == true:
 				continue
-			t["acc"] = float(t["acc"]) + delta * PembeFx.R_DIS_RATE
+			t["acc"] = float(t["acc"]) + delta * rate
 			var sv: Variant = t.get("spr", null)
 			var sil: bool = sv != null and is_instance_valid(sv)
 			var spr: Sprite2D = sv if sil else null
@@ -1040,7 +1060,7 @@ class Driver extends Node:
 
 	func _draw_dis(px: Node2D) -> void:
 		var u := Vector2.from_angle(_r_angle_shown)
-		for t: Dictionary in _dis_targets:
+		for t: Dictionary in _dis_targets.slice(0, PembeFx.R_DIS_EDGE_MAX):
 			var sv: Variant = t.get("spr", null)
 			var nd: Variant = t["node"]
 			if sv == null or not is_instance_valid(sv) or nd == null or not is_instance_valid(nd) or (nd as Node2D).get("is_dead") == true:

@@ -38,7 +38,7 @@ func _sample_one(h: Node2D, icon: Node2D, shadow: Node2D, st: Dictionary) -> voi
 			_n["acik_el"] += 1
 	if int(st.get("s", 0)) == 0 and h.visible:
 		_n["hata_sirtta_el"] += 1
-	if int(st.get("s", 0)) == 2 and icon.visible and not h.visible and not bool(h.call("_held_by_chains")):
+	if int(st.get("s", 0)) == 2 and icon.visible and not h.visible:
 		_n["hata_yuvada_elsiz"] += 1
 
 

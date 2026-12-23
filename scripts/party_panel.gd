@@ -743,9 +743,9 @@ func _create_row(peer_id: int) -> PartyRow:
 	bars.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	well.add_child(bars)
 	if not MobileUIScript.enabled:
-		row.health_bar = _make_brass_bar(HP_BAR_HEIGHT, HudTheme.hp_color(1.0), BarKind.HP)
+		row.health_bar = _make_house_bar(HP_BAR_HEIGHT, false)
 		bars.add_child(row.health_bar)
-		row.shield_bar = _make_brass_bar(SHIELD_BAR_HEIGHT, HudTheme.SHIELD_BAR, BarKind.SHIELD)
+		row.shield_bar = _make_house_bar(SHIELD_BAR_HEIGHT, true)
 		bars.add_child(row.shield_bar)
 	else:
 		row.health_bar = _make_pixel_bar(HP_BAR_HEIGHT, Color(0.12, 0.04, 0.04, 1.0))
@@ -804,12 +804,10 @@ func _create_row(peer_id: int) -> PartyRow:
 	return row
 
 
-enum BarKind { HP, SHIELD }
-
-func _make_brass_bar(height: float, fill: Color, kind: int) -> Control:
+func _make_house_bar(height: float, shield: bool) -> Control:
 	var bar: Control = HudPixelBarScript.new()
-	bar.set("merged", true)
-	bar.set("fill", fill)
+	bar.set("shield", shield)
+	bar.set("soft_text", true)
 	bar.custom_minimum_size = Vector2(0.0, height)
 	bar.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	return bar
@@ -947,7 +945,7 @@ func _update_row(row: PartyRow, ally: Node) -> void:
 	var pct: float = clampf(health / max_health, 0.0, 1.0)
 	var tip: String = "%d/%d" % [int(round(maxf(health, 0.0))), int(round(max_health))]
 	if row.health_label == null:
-		row.health_bar.call("set_values", pct, HudTheme.hp_color(pct), tip)
+		row.health_bar.call("set_values", pct, tip)
 	else:
 		_set_bar(row.health_bar, pct, HudTheme.hp_color(pct))
 	var well: Control = row.health_bar.get_parent().get_parent() as Control
@@ -961,7 +959,7 @@ func _update_row(row: PartyRow, ally: Node) -> void:
 	var sh_pct: float = clampf(shield_hp / max(shield_max, 0.001), 0.0, 1.0) if shield_max > 0.0 else 0.0
 	var sh_tip: String = "%d/%d" % [int(round(maxf(shield_hp, 0.0))), int(round(shield_max))] if shield_max > 0.0 else ""
 	if row.shield_label == null:
-		row.shield_bar.call("set_values", sh_pct, HudTheme.SHIELD_BAR, sh_tip)
+		row.shield_bar.call("set_values", sh_pct, sh_tip)
 	else:
 		_set_bar(row.shield_bar, sh_pct, SHIELD_COLOR)
 		if row.shield_label.text != sh_tip:

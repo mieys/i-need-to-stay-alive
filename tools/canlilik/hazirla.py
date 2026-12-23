@@ -1,8 +1,8 @@
-# HARİTA CANLILIĞI asset'leri (2026-12-16): kullanıcının paketlerinden küçük kuş / kurbağa + akbaba gölgesi siluetini assets/canlilik/'e yazar.
+# HARİTA CANLILIĞI asset'leri (2026-12-16): kullanıcının paketlerinden küçük kuş / kurbağa / kertenkele + akbaba gölgesi siluetini assets/canlilik/'e yazar.
 # Kullanıcı: "kuş assetleri ve kurbağa assetleri ... ufak olmalılar, oyundaki pet kuşlar gibi olmamalılar" -> 2 kat küçültülür
-# (32 px kuş karesi -> 16, 48 px kurbağa karesi -> 24); her 2x2 blok: yarısı doluysa dolu, renk = bloğun en koyu (kontur) ya da en sık rengi.
-# Kullanım: python -I tools/canlilik/hazirla.py  (kaynak: Desktop/I need to stay alive/Kuş + ToxicFrog.zip)
-import io
+# (32 px kuş karesi -> 16); her 2x2 blok: yarısı doluysa dolu, renk = bloğun en koyu (kontur) ya da en sık rengi.
+# Kullanım: python -I tools/canlilik/hazirla.py  (kaynak: Desktop/I need to stay alive/Kuş + Desktop/TimeFantasyAnimals2.zip)
+# Kurbağa / kertenkele (2026-12-23): Time Fantasy Animals 2, küçültülmeden; 3x4 kare 20 px, satırlar aşağı / sağa / sola / yukarı.
 import os
 import sys
 import zipfile
@@ -15,8 +15,8 @@ ROOT = os.path.dirname(os.path.dirname(HERE))
 SRC = os.path.dirname(ROOT)
 OUT = os.path.join(ROOT, 'assets', 'canlilik')
 KUS = os.path.join(SRC, 'Kuş')
-FROG_ZIP = os.path.join(SRC, 'ToxicFrog.zip')
-FROG = 'GreenBrown/ToxicFrogGreenBrown_%s.png'
+HAYVAN_ZIP = os.path.join(os.path.dirname(SRC), 'TimeFantasyAnimals2.zip')
+HAYVAN = {'kurbaga.png': 'frog', 'kertenkele.png': 'lizard'}
 
 
 def kucult(a):
@@ -60,15 +60,10 @@ def main():
     Image.fromarray(kus('bird_3_sparrow.png'), 'RGBA').save(os.path.join(OUT, 'serce.png'))
     Image.fromarray(kus('bird_2_white.png'), 'RGBA').save(os.path.join(OUT, 'serce_beyaz.png'))
     Image.fromarray(siluet('bird_2_eagle.png', 1), 'RGBA').save(os.path.join(OUT, 'akbaba_golge.png'))
-    z = zipfile.ZipFile(FROG_ZIP)
-    rows = []
-    for anim in ('Idle', 'Hop'):
-        a = np.array(Image.open(io.BytesIO(z.read(FROG % anim))).convert('RGBA'))
-        k = kucult(a)
-        pad = np.zeros((k.shape[0], 8 * 24, 4), np.uint8)
-        pad[:, :k.shape[1]] = k
-        rows.append(pad)
-    Image.fromarray(np.concatenate(rows), 'RGBA').save(os.path.join(OUT, 'kurbaga.png'))
+    with zipfile.ZipFile(HAYVAN_ZIP) as z:
+        for ad, kaynak in HAYVAN.items():
+            with open(os.path.join(OUT, ad), 'wb') as f:
+                f.write(z.read('TimeFantasyAnimals2/1x/%s.png' % kaynak))
     print('yazıldı:', sorted(os.listdir(OUT)))
 
 

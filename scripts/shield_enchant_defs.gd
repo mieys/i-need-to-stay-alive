@@ -14,7 +14,7 @@ const TYPES := {
 	},
 	"shield_savas": {
 		"name": "Savaş Mana Kalkanı",
-		"power": 170.0, "absorption": 0.60, "regen": 5.0, "delay": 0.0, "always_regen": true,
+		"power": 220.0, "absorption": 0.60, "regen": 5.0, "delay": 0.0, "always_regen": true,
 		"desc": "Savaştayken bile yenilenir, hasar alınca beklemez (son 3 sn içinde hasar aldıysan yarı hızda).",
 		"color": Color(0.95, 0.3, 0.3),
 		"upgrades": [
@@ -24,18 +24,18 @@ const TYPES := {
 	},
 	"shield_enerji": {
 		"name": "Enerji Mana Kalkanı",
-		"power": 110.0, "absorption": 0.55, "regen": 9.0, "delay": 6.0, "always_regen": false,
+		"power": 160.0, "absorption": 0.55, "regen": 14.0, "delay": 5.5, "always_regen": false,
 		"desc": "Hasar alınca kısa bir süre bekler, sonra çok hızlı dolar.",
 		"color": Color(1.0, 0.84, 0.26),
 		"upgrades": [
-			{"limit": 0, "power": 50.0, "regen": 4.0},
+			{"limit": 0, "power": 50.0, "regen": 6.0},
 			{"limit": 5, "power": 50.0, "absorption": 0.03},
 			{"limit": 8, "power": 50.0, "delay": -0.5},
 		],
 	},
 	"shield_kale": {
 		"name": "Kale Mana Kalkanı",
-		"power": 200.0, "absorption": 0.75, "regen": 7.0, "delay": 8.0, "always_regen": false,
+		"power": 260.0, "absorption": 0.75, "regen": 7.0, "delay": 8.0, "always_regen": false,
 		"desc": "En çok mana kalkanı ve en yüksek soğurma, ama yavaş dolar.",
 		"color": Color(0.66, 0.42, 0.96),
 		"upgrades": [
@@ -193,6 +193,22 @@ static func _delay_text(s: Dictionary) -> String:
 
 static func _num(v: float) -> String:
 	return str(int(round(v))) if is_equal_approx(v, round(v)) else "%.1f" % v
+
+
+static func hud_tip() -> String:
+	var st: Dictionary = stats()
+	if st.is_empty():
+		return "Mana Kalkanı Yuvası (Boş)"
+	var lines: Array[String] = [Loc.t(str(st["name"]))]
+	var desc: String = str((TYPES[st["key"]] as Dictionary).get("desc", ""))
+	if desc != "":
+		lines.append(Loc.pct(Loc.t(desc)))
+	lines.append("")
+	lines.append(Loc.t("Mana Kalkanı: %d") % int(round(float(st["power"]))))
+	lines.append(Loc.t("Hasar soğurma: %%%d") % int(round(float(st["absorption"]) * 100.0)))
+	lines.append(Loc.t("Yenilenme: %s/sn") % _num(float(st["regen"])))
+	lines.append(Loc.t("Bekleme: %s") % Loc.t(_delay_text(st)))
+	return "\n".join(lines)
 
 
 static func summary() -> String:

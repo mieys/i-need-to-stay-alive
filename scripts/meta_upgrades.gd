@@ -16,7 +16,7 @@ const LIST: Array = [
 	{"id": "health", "name": "Can", "desc": "Azami canın artar.", "icon": "max_health", "unit": FLAT},
 	{"id": "lifesteal", "name": "Can Çalma", "desc": "Her isabette bu ihtimalle 1 can yenilersin (alan hasarında etkisi %33).", "icon": "lifesteal", "unit": PCT},
 	{"id": "speed", "name": "Hareket Hızı", "desc": "Daha hızlı koşarsın.", "icon": "speed", "unit": PCT},
-	{"id": "shield_amount", "name": "Kalkan Miktarı", "desc": "Azami mana kalkanın artar.", "icon": "shield_amount", "unit": PCT},
+	{"id": "shield_flat", "name": "Kalkan Miktarı", "desc": "Azami mana kalkanın artar.", "icon": "shield_amount", "unit": FLAT},
 	{"id": "shield_regen", "name": "Kalkan Yenilenmesi", "desc": "Mana kalkanın saniyede daha çok yenilenir.", "icon": "shield_regen", "unit": FLAT},
 	{"id": "heal_power", "name": "İyileştirme ve Kalkan Gücü", "short": "Şifa Gücü", "desc": "Sağladığın tüm can ve kalkan büyür.", "icon": "heal_power", "unit": PCT},
 	{"id": "crit_chance", "name": "Kritik Oran", "desc": "Kritik vuruş şansın artar.", "icon": "crit_chance", "unit": PCT},
@@ -25,7 +25,6 @@ const LIST: Array = [
 	{"id": "discount", "name": "Fiyat İndirimi", "desc": "Dükkan fiyatları düşer (Para ruhaniyle toplanır, en fazla %50).", "icon": "discount", "unit": PCT},
 	{"id": "shield_protection", "name": "Kalkan Soğurma", "desc": "Mana kalkanın hasarın daha büyük kısmını emer.", "icon": "shield_protection", "unit": PCT},
 	{"id": "free_reroll", "name": "Ücretsiz Karıştırma", "desc": "Her level atlama kartında karıştırmanın ilki bedava.", "icon": "free_reroll", "unit": COUNT},
-	{"id": "evo_reroll", "name": "Evrim Karıştırma", "short": "Evrim Yenile", "desc": "Oyun başına ücretsiz evrim kartı karıştırma hakkın 1'den 2'ye çıkar.", "icon": "evo_reroll", "unit": COUNT},
 	{"id": "revive", "name": "Dirilme Hakkı", "desc": "Her koşuya +1 dirilme hakkıyla başlarsın.", "icon": "revive", "unit": COUNT},
 	{"id": "cooldown", "name": "Bekleme Süresi Azaltma", "desc": "Yeteneklerin daha çabuk yenilenir (en fazla %60).", "icon": "cooldown_reduction", "unit": PCT},
 	{"id": "skill_cost", "name": "Yetenek Mana K. Bedeli", "desc": "Yetenekler daha az mana kalkanı harcar.", "icon": "shield_amount", "unit": PCT},
@@ -63,24 +62,26 @@ const BRANCHES := {
 
 const FX := {
 	"kan_birikimi": {"kills": 40.0, "ap": 1.0, "max": 15.0},
-	"agir_el": {"dmg": 0.18, "atk_speed": 0.1},
-	"seri_el": {"atk_speed": 0.15, "dmg": 0.06},
-	"cam_top": {"dmg": 0.25, "hp": 0.2},
+	"agir_el": {"dmg": 0.12, "atk_speed": 0.15},
+	"seri_el": {"atk_speed": 0.2, "dmg": 0.06},
+	"cam_top": {"dmg": 0.2, "hp": 0.2},
 	"kizginlik": {"time": 4.0, "atk_speed": 0.05, "stacks": 10.0, "base": 0.1},
-	"kalkan_patlamasi": {"radius": 150.0, "push": 90.0, "stun": 1.0, "cd": 45.0},
+	"kalkan_patlamasi": {"radius": 150.0, "push": 90.0, "stun": 1.5, "cd": 30.0},
 	"sabirli_kalkan": {"delay": 6.0, "mult": 2.0},
 	"savas_kalkani": {"shield": 2.0},
 	"mana_zirhi": {"regen": 0.2},
-	"kan_buyusu": {"hp_rate": 0.5},
-	"ikinci_nefes": {"hp": 0.5, "heal": 0.06, "time": 10.0, "cd": 20.0},
+	"katlanilmaz_aci": {"dmg": 0.1},
+	"ikinci_nefes": {"hp": 0.5, "heal": 0.04, "time": 6.0},
 	"kalin_deri": {"flat": 2.0},
-	"kana_susamis": {"mult": 1.5},
-	"olumsuz_irade": {"invuln": 2.0, "revive": 1.0},
+	"kana_susamis": {"mult": 1.3, "ls": 0.05},
+	"agir_zirh": {"cap": 0.15, "regen": 0.3},
 	"dev": {"hp": 0.03, "speed": 0.006},
 	"tasan_sifa": {},
-	"ruh_kilici": {"shield": 0.5, "dmg": 0.1},
+	"guclu_bariyer": {"cut": 0.1},
+	"hizli_zihin": {"cap": 0.05},
 	"hazine_avcisi": {"gold": 0.2},
 	"bilge": {"exp": 0.20},
+	"yoldas_bagi": {"cdr": 0.25},
 	"kumarbaz": {"rerolls": 2.0, "luck": 6.0, "cost": 2.0},
 	"ruh_hasadi": {"gain": 0.30, "dmg": 0.10},
 }
@@ -89,15 +90,16 @@ const NODES: Array = [
 	{"id": "root", "kind": K_ROOT, "branch": "kok", "x": 8.0, "y": -0.6, "icon": "soul", "name": "Ruh Çekirdeği", "costs": [],
 		"desc": "Ağacın kökü, her zaman açık. Buradan dört dala uzanırsın; dalların arasındaki köprüler karma yapılara izin verir."},
 	{"id": "t1", "kind": K_STAT, "branch": "talih", "x": 2.0, "y": 1.0, "stat": "pickup", "per": 0.16, "costs": [1, 1, 1, 1, 1]},
-	{"id": "t2a", "kind": K_STAT, "branch": "talih", "x": 1.0, "y": 2.0, "stat": "luck", "per": 2.0, "costs": [1, 1, 2, 2, 2]},
-	{"id": "t2b", "kind": K_STAT, "branch": "talih", "x": 2.0, "y": 2.0, "stat": "discount", "per": 0.02, "costs": [1, 1, 2]},
+	{"id": "t2a", "kind": K_STAT, "branch": "talih", "x": 1.0, "y": 2.0, "stat": "luck", "per": 1.4, "costs": [1, 1, 2, 2, 2]},
+	{"id": "t2b", "kind": K_STAT, "branch": "talih", "x": 2.0, "y": 2.0, "stat": "discount", "per": 0.05, "costs": [1, 1, 2]},
 	{"id": "t2c", "kind": K_STAT, "branch": "talih", "x": 3.0, "y": 2.0, "stat": "exp_gain", "per": 0.04, "costs": [1, 1, 2, 2, 2]},
 	{"id": "t3", "kind": K_NOTABLE, "branch": "talih", "x": 2.0, "y": 3.0, "stat": "free_reroll", "per": 1.0, "costs": [4]},
 	{"id": "t4a", "kind": K_FORK, "branch": "talih", "x": 1.0, "y": 4.0, "icon": "discount", "name": "Hazine Avcısı", "fx": "hazine_avcisi", "ex": "t4b", "costs": [6],
 		"desc": "Altın odaklı koşu.", "lines": [["up", "Kazandığın altın +%s", [["gold", PCT]]]]},
 	{"id": "t4b", "kind": K_FORK, "branch": "talih", "x": 3.0, "y": 4.0, "icon": "exp_gain", "name": "Bilge", "fx": "bilge", "ex": "t4a", "costs": [6],
-		"desc": "Daha erken level atlarsın.", "lines": [["up", "Bunun yerine başka bir özellik öner çünkü zaten exp kazanımı veren stat var. ", [["exp", PCT]]]]},
-	{"id": "t5", "kind": K_NOTABLE, "branch": "talih", "x": 2.0, "y": 5.0, "stat": "evo_reroll", "per": 1.0, "costs": [4]},
+		"desc": "Daha erken level atlarsın.", "lines": [["up", "Kazandığın tecrübe +%s", [["exp", PCT]]]]},
+	{"id": "t5", "kind": K_NOTABLE, "branch": "talih", "x": 2.0, "y": 5.0, "icon": "yol_yoldas_bagi", "name": "Yoldaş Bağı", "fx": "yoldas_bagi", "costs": [4],
+		"desc": "Petin ve ruhanin daha sık yardıma koşar.", "lines": [["up", "Petlerinin ve ruhani yeteneğinin bekleme süresi -%s", [["cdr", PCT]]]]},
 	{"id": "t6a", "kind": K_KEY, "branch": "talih", "x": 1.0, "y": 6.0, "icon": "luck", "name": "Kumarbaz", "fx": "kumarbaz", "ex": "t6b", "costs": [10],
 		"desc": "Zarı sık atarsın, ama ücretlisi pahalıdır.", "lines": [["up", "Her level kartında +%s ücretsiz karıştırma", [["rerolls", COUNT]]],
 			["up", "Şans +%s", [["luck", FLAT]]], ["down", "Ücretli karıştırma %s katı pahalı", [["cost", FLAT]]]]},
@@ -106,49 +108,48 @@ const NODES: Array = [
 			["down", "Verdiğin hasar -%s", [["dmg", PCT]]]]},
 	{"id": "b1s", "kind": K_STAT, "branch": "kopru", "x": 4.0, "y": 2.5, "stat": "speed", "per": 0.02, "costs": [1, 1, 2]},
 	{"id": "b1n", "kind": K_NOTABLE, "branch": "kopru", "x": 4.0, "y": 3.5, "stat": "revive", "per": 1.0, "costs": [6]},
-	{"id": "c1", "kind": K_STAT, "branch": "can", "x": 6.0, "y": 1.0, "stat": "health", "per": 8.0, "costs": [1, 1, 1, 2, 2, 2]},
+	{"id": "c1", "kind": K_STAT, "branch": "can", "x": 6.0, "y": 1.0, "stat": "health", "per": 13.0, "pers": [13.0, 13.0, 13.0, 13.0, 14.0, 14.0], "costs": [1, 1, 1, 2, 2, 2]},
 	{"id": "c2a", "kind": K_STAT, "branch": "can", "x": 5.0, "y": 2.0, "stat": "regen", "per": 3.0, "costs": [1, 1, 1, 2, 2]},
 	{"id": "c2b", "kind": K_STAT, "branch": "can", "x": 6.0, "y": 2.0, "stat": "lifesteal", "per": 0.02, "costs": [1, 1, 1, 2, 2]},
 	{"id": "c2c", "kind": K_STAT, "branch": "can", "x": 7.0, "y": 2.0, "stat": "dodge", "per": 0.015, "costs": [1, 1, 2, 2]},
 	{"id": "c3", "kind": K_NOTABLE, "branch": "can", "x": 6.0, "y": 3.0, "icon": "health_regen", "name": "İkinci Nefes", "fx": "ikinci_nefes", "costs": [5],
-		"desc": "Zor anda toparlanırsın.", "lines": [["up", "Canın %s altına inince %s sn içinde azami canının %s kadarı yenilenir", [["hp", PCT], ["time", FLAT], ["heal", PCT]]],
-			["note", "%s sn'de bir tetiklenir", [["cd", FLAT]]]]},
-	{"id": "c4a", "kind": K_FORK, "branch": "can", "x": 5.0, "y": 4.0, "icon": "max_health", "name": "Kalın Deri", "fx": "kalin_deri", "ex": "c4b", "costs": [6],
+		"desc": "Zor anda toparlanırsın.", "lines": [["up", "Canın %s altındayken her hasar aldığında %s sn içinde eksik canının %s kadarı yenilenir", [["hp", PCT], ["time", FLAT], ["heal", PCT]]]]},
+	{"id": "c4a", "kind": K_FORK, "branch": "can", "x": 5.0, "y": 4.0, "icon": "yol_kalin_deri", "name": "Kalın Deri", "fx": "kalin_deri", "ex": "c4b", "costs": [6],
 		"desc": "Küçük vuruşları hissetmezsin.", "lines": [["up", "Canına gelen her vuruş %s eksik (en az 1)", [["flat", FLAT]]]]},
 	{"id": "c4b", "kind": K_FORK, "branch": "can", "x": 7.0, "y": 4.0, "icon": "lifesteal", "name": "Kana Susamış", "fx": "kana_susamis", "ex": "c4a", "costs": [6],
-		"desc": "Vurdukça yaşarsın.", "lines": [["up", "Can çalmayla gelen can %s katı", [["mult", FLAT]]]]},
+		"desc": "Vurdukça yaşarsın.", "lines": [["up", "Can çalma +%s", [["ls", PCT]]], ["up", "Can çalmayla gelen can %s katı", [["mult", FLAT]]]]},
 	{"id": "c5", "kind": K_STAT, "branch": "can", "x": 6.0, "y": 5.0, "stat": "health", "per": 15.0, "costs": [1, 2, 2], "name": "Güçlü Beden"},
-	{"id": "c6a", "kind": K_KEY, "branch": "can", "x": 5.0, "y": 6.0, "icon": "revive", "name": "Ölümsüz İrade", "fx": "olumsuz_irade", "ex": "c6b", "costs": [10],
-		"desc": "Ölümü bir kez geri çevirirsin.", "lines": [["up", "Koşu başına 1 kez: ölümcül vuruşta 1 canla kalır, %s sn dokunulmaz olursun", [["invuln", FLAT]]],
-			["down", "Dirilme hakkı -%s", [["revive", COUNT]]]]},
-	{"id": "c6b", "kind": K_KEY, "branch": "can", "x": 7.0, "y": 6.0, "icon": "heal_power", "name": "Dev", "fx": "dev", "ex": "c6a", "costs": [10], "fx_per_rank": true,
+	{"id": "c6a", "kind": K_KEY, "branch": "can", "x": 5.0, "y": 6.0, "icon": "yol_agir_zirh", "name": "Ağır Zırh", "fx": "agir_zirh", "ex": "c6b", "costs": [10],
+		"desc": "Hiçbir vuruş seni bir anda deviremez.", "lines": [["up", "Tek vuruşta canının en fazla %s'ini kaybedersin", [["cap", PCT]]],
+			["down", "Can yenilenmesi -%s", [["regen", PCT]]]]},
+	{"id": "c6b", "kind": K_KEY, "branch": "can", "x": 7.0, "y": 6.0, "icon": "revive", "name": "Dev", "fx": "dev", "ex": "c6a", "costs": [10], "fx_per_rank": true,
 		"desc": "Kocaman bir can havuzu, ağır adımlar.", "lines": [["up", "Koşu başında azami can +%s", [["hp", PCT]]], ["down", "Hareket hızı -%s", [["speed", PCT]]]]},
 	{"id": "b2s", "kind": K_STAT, "branch": "kopru", "x": 8.0, "y": 2.5, "stat": "heal_power", "per": 0.05, "costs": [2, 2, 2]},
-	{"id": "b2n", "kind": K_NOTABLE, "branch": "kopru", "x": 8.0, "y": 3.5, "icon": "shield_regen", "name": "Taşan Şifa", "fx": "tasan_sifa", "costs": [6],
+	{"id": "b2n", "kind": K_NOTABLE, "branch": "kopru", "x": 8.0, "y": 3.5, "icon": "yol_tasan_sifa", "name": "Taşan Şifa", "fx": "tasan_sifa", "costs": [6],
 		"desc": "Fazla iyileşme boşa gitmez.", "lines": [["up", "Canın doluyken gelen iyileşme kalkanına eklenir", []]]},
-	{"id": "k1", "kind": K_STAT, "branch": "kalkan", "x": 10.0, "y": 1.0, "stat": "shield_amount", "per": 0.04, "costs": [1, 1, 2, 2]},
+	{"id": "k1", "kind": K_STAT, "branch": "kalkan", "x": 10.0, "y": 1.0, "stat": "shield_flat", "per": 20.0, "pers": [20.0, 20.0, 20.0, 25.0], "costs": [1, 1, 2, 2]},
 	{"id": "k2a", "kind": K_STAT, "branch": "kalkan", "x": 9.0, "y": 2.0, "stat": "shield_regen", "per": 0.8, "costs": [1, 1, 1, 2, 2]},
-	{"id": "k2b", "kind": K_STAT, "branch": "kalkan", "x": 10.0, "y": 2.0, "stat": "cooldown", "per": 0.03, "costs": [2, 2, 2, 2]},
-	{"id": "k2c", "kind": K_STAT, "branch": "kalkan", "x": 11.0, "y": 2.0, "stat": "skill_cost", "per": 0.05, "costs": [1, 2, 2, 2]},
-	{"id": "k3", "kind": K_NOTABLE, "branch": "kalkan", "x": 10.0, "y": 3.0, "icon": "shield_pen_percent", "name": "Kalkan Patlaması", "fx": "kalkan_patlamasi", "costs": [5],
+	{"id": "k2b", "kind": K_STAT, "branch": "kalkan", "x": 10.0, "y": 2.0, "stat": "cooldown", "per": 0.03, "fx": "hizli_zihin", "costs": [2, 2, 2, 2],
+		"lines": [["up", "Bekleme süresinde azalma sınırı +%s", [["cap", PCT]]]]},
+	{"id": "k2c", "kind": K_STAT, "branch": "kalkan", "x": 11.0, "y": 2.0, "icon": "yol_yetenek_bedeli", "stat": "skill_cost", "per": 0.1, "costs": [1, 2, 2, 2]},
+	{"id": "k3", "kind": K_NOTABLE, "branch": "kalkan", "x": 10.0, "y": 3.0, "icon": "yol_kalkan_patlamasi", "name": "Kalkan Patlaması", "fx": "kalkan_patlamasi", "costs": [5],
 		"desc": "Kalkanın kırılınca çevrene vurursun.", "lines": [["up", "Kalkan tükenince yakındaki yaratıklar geri itilir ve %s sn sersemler", [["stun", FLAT]]],
 			["note", "%s sn'de bir tetiklenir", [["cd", FLAT]]]]},
-	{"id": "k4a", "kind": K_FORK, "branch": "kalkan", "x": 9.0, "y": 4.0, "icon": "shield_regen", "name": "Sabırlı Kalkan", "fx": "sabirli_kalkan", "ex": "k4b", "costs": [6],
+	{"id": "k4a", "kind": K_FORK, "branch": "kalkan", "x": 9.0, "y": 4.0, "icon": "yol_sabirli_kalkan", "name": "Sabırlı Kalkan", "fx": "sabirli_kalkan", "ex": "k4b", "costs": [6],
 		"desc": "Geri çekil, toparlan.", "lines": [["up", "%s sn hasar almazsan kalkan yenilenmesi %s katı", [["delay", FLAT], ["mult", FLAT]]]]},
-	{"id": "k4b", "kind": K_FORK, "branch": "kalkan", "x": 11.0, "y": 4.0, "icon": "shield_amount", "name": "Savaş Kalkanı", "fx": "savas_kalkani", "ex": "k4a", "costs": [6],
+	{"id": "k4b", "kind": K_FORK, "branch": "kalkan", "x": 11.0, "y": 4.0, "icon": "yol_savas_kalkani", "name": "Savaş Kalkanı", "fx": "savas_kalkani", "ex": "k4a", "costs": [6],
 		"desc": "Öldürdükçe kalkanın dolar.", "lines": [["up", "Her öldürme kalkanına +%s", [["shield", FLAT]]]]},
 	{"id": "k5", "kind": K_STAT, "branch": "kalkan", "x": 10.0, "y": 5.0, "stat": "shield_protection", "per": 0.02, "costs": [1, 1, 2, 2, 2]},
-	{"id": "k6a", "kind": K_KEY, "branch": "kalkan", "x": 9.0, "y": 6.0, "icon": "shield_protection", "name": "Mana Zırhı", "fx": "mana_zirhi", "ex": "k6b", "costs": [10],
+	{"id": "k6a", "kind": K_KEY, "branch": "kalkan", "x": 9.0, "y": 6.0, "icon": "yol_mana_zirhi", "name": "Mana Zırhı", "fx": "mana_zirhi", "ex": "k6b", "costs": [10],
 		"desc": "Kalkan varken canına dokunulmaz.", "lines": [["up", "Kalkanın hasarın tamamını emer", []], ["down", "Kalkan yenilenmesi -%s", [["regen", PCT]]]]},
-	{"id": "k6b", "kind": K_KEY, "branch": "kalkan", "x": 11.0, "y": 6.0, "icon": "cooldown_reduction", "name": "Kan Büyüsü", "fx": "kan_buyusu", "ex": "k6a", "costs": [10],
-		"desc": "Yeteneklerini canınla beslersin.", "lines": [["up", "Yetenekler kalkan harcamaz", []],
-			["down", "Bedelin %s kadarını candan ödersin (seni 1 canın altına indirmez)", [["hp_rate", PCT]]]]},
+	{"id": "k6b", "kind": K_KEY, "branch": "kalkan", "x": 11.0, "y": 6.0, "icon": "yol_kan_buyusu", "name": "Katlanılmaz Acı", "fx": "katlanilmaz_aci", "ex": "k6a", "costs": [10],
+		"desc": "Kalkansız kalınca daha sert vurursun.", "lines": [["up", "Kalkanın yokken verdiğin hasar +%s", [["dmg", PCT]]]]},
 	{"id": "b3s", "kind": K_STAT, "branch": "kopru", "x": 12.0, "y": 2.5, "stat": "range", "per": 0.04, "costs": [1, 1, 2, 2]},
-	{"id": "b3n", "kind": K_NOTABLE, "branch": "kopru", "x": 12.0, "y": 3.5, "icon": "crit_chance", "name": "Ruh Kılıcı", "fx": "ruh_kilici", "costs": [6],
-		"desc": "Dolu kalkan, keskin kılıç.", "lines": [["up", "Kalkanın %s üstündeyken verdiğin hasar +%s", [["shield", PCT], ["dmg", PCT]]]]},
-	{"id": "s1", "kind": K_STAT, "branch": "saldiri", "x": 14.0, "y": 1.0, "stat": "attack", "per": 2.5, "costs": [1, 1, 2, 2, 2]},
+	{"id": "b3n", "kind": K_NOTABLE, "branch": "kopru", "x": 12.0, "y": 3.5, "icon": "yol_guclu_bariyer", "name": "Güçlü Bariyer", "fx": "guclu_bariyer", "costs": [6],
+		"desc": "Kalkanın daha geç kırılır.", "lines": [["up", "Kalkanının aldığı hasar -%s", [["cut", PCT]]]]},
+	{"id": "s1", "kind": K_STAT, "branch": "saldiri", "x": 14.0, "y": 1.0, "stat": "attack", "per": 1.8, "costs": [1, 1, 2, 2, 2]},
 	{"id": "s2a", "kind": K_STAT, "branch": "saldiri", "x": 13.0, "y": 2.0, "stat": "atk_speed", "per": 0.03, "costs": [1, 1, 2, 2, 2]},
-	{"id": "s2b", "kind": K_STAT, "branch": "saldiri", "x": 14.0, "y": 2.0, "stat": "crit_chance", "per": 0.015, "costs": [1, 1, 2, 2, 2]},
+	{"id": "s2b", "kind": K_STAT, "branch": "saldiri", "x": 14.0, "y": 2.0, "icon": "yol_kritik_oran", "stat": "crit_chance", "per": 0.015, "costs": [1, 1, 2, 2, 2]},
 	{"id": "s2c", "kind": K_STAT, "branch": "saldiri", "x": 15.0, "y": 2.0, "stat": "crit_damage", "per": 0.04, "costs": [1, 1, 2, 2, 2]},
 	{"id": "s3", "kind": K_NOTABLE, "branch": "saldiri", "x": 14.0, "y": 3.0, "icon": "damage", "name": "Kan Birikimi", "fx": "kan_birikimi", "costs": [5],
 		"desc": "Öldürdükçe güçlenirsin.", "lines": [["up", "Her %s öldürmede kalıcı +%s güç (en fazla +%s)", [["kills", COUNT], ["ap", FLAT], ["max", FLAT]]]]},
@@ -158,16 +159,69 @@ const NODES: Array = [
 	{"id": "s4b", "kind": K_FORK, "branch": "saldiri", "x": 15.0, "y": 4.0, "icon": "fire_rate", "name": "Seri El", "fx": "seri_el", "ex": "s4a", "costs": [6],
 		"desc": "Çok ve hızlı vur.", "lines": [["up", "Toplam Silah hızı +%s", [["atk_speed", PCT]]],
 			["down", "Verdiğin hasar -%s", [["dmg", PCT]]]]},
-	{"id": "s5", "kind": K_STAT, "branch": "saldiri", "x": 14.0, "y": 5.0, "stat": "shield_pen", "per": 0.02, "costs": [1, 1, 2, 2, 2]},
-	{"id": "s6a", "kind": K_KEY, "branch": "saldiri", "x": 13.0, "y": 6.0, "icon": "damage", "name": "Cam Top", "fx": "cam_top", "ex": "s6b", "costs": [10],
+	{"id": "s5", "kind": K_STAT, "branch": "saldiri", "x": 14.0, "y": 5.0, "stat": "shield_pen", "per": 0.024, "costs": [1, 1, 2, 2, 2]},
+	{"id": "s6a", "kind": K_KEY, "branch": "saldiri", "x": 13.0, "y": 6.0, "icon": "yol_cam_top", "name": "Cam Top", "fx": "cam_top", "ex": "s6b", "costs": [10],
 		"desc": "Çok vurursun, çabuk düşersin.", "lines": [["up", "Verdiğin hasar +%s", [["dmg", PCT]]],
 			["down", "Azami can -%s", [["hp", PCT]]]]},
-	{"id": "s6b", "kind": K_KEY, "branch": "saldiri", "x": 15.0, "y": 6.0, "icon": "evo_reroll", "name": "Kızgınlık", "fx": "kizginlik", "ex": "s6a", "costs": [10],
+	{"id": "s6b", "kind": K_KEY, "branch": "saldiri", "x": 15.0, "y": 6.0, "icon": "yol_kizginlik", "name": "Kızgınlık", "fx": "kizginlik", "ex": "s6a", "costs": [10],
 		"desc": "Öldürdükçe hızlanırsın.", "lines": [["up", "Her öldürme %s sn boyunca silah hızı +%s, %s kez birikir", [["time", FLAT], ["atk_speed", PCT], ["stacks", COUNT]]]]},
 ]
 
 const BRIDGE_LINKS := [["t2c", "b1s"], ["b1s", "c2a"], ["b1s", "b1n"], ["c2c", "b2s"], ["b2s", "k2a"], ["b2s", "b2n"],
 	["k2c", "b3s"], ["b3s", "s2a"], ["b3s", "b3n"]]
+
+const PATH_GATE_STEP := 4
+const PATH_ROWS: Array = [
+	{"nodes": ["s1", "c1", "k1"]},
+	{"nodes": ["t1", "t2a", "t2c"]},
+	{"nodes": ["c3", "c4a", "c4b"]},
+	{"nodes": ["s2a", "s2b", "k2b"]},
+	{"nodes": ["k3", "k4a", "k4b"]},
+	{"nodes": ["t2b", "t3", "t5"]},
+	{"nodes": ["s5", "k2c", "b3s"]},
+	{"nodes": ["b2n", "b3n", "b2s"]},
+	{"nodes": ["k6a", "k6b", "c6a"]},
+	{"nodes": ["s6a", "c6b", "s6b"]},
+]
+const PATH_FX := {"dev": {"hp": 0.2, "speed": 0.08}}
+const PATH_TEXT := {
+	"s1": ["Gücün %s artar.", [["", "", "up"]]],
+	"c1": ["Canın %s artar.", [["", "", "up"]]],
+	"k1": ["Mana kalkanın %s artar.", [["", "", "up"]]],
+	"t1": ["Ganimetleri %s daha uzaktan toplarsın.", [["", "", "up"]]],
+	"t2a": ["Şansın %s artar, daha sık ganimet düşer.", [["", "", "up"]]],
+	"t2c": ["Kazandığın tecrübe %s artar.", [["", "", "up"]]],
+	"c3": ["Canın %s'nin altına düştüğünde her hasar aldığında %s saniye içinde eksik canının %s kadarı yenilenir.", [["hp", PCT, ""], ["time", FLAT, ""], ["heal", PCT, "up"]]],
+	"c4a": ["Canına gelen her vuruş %s eksik hasar verir.", [["flat", FLAT, "up"]]],
+	"c4b": ["%s can çalma kazanırsın ve can çalma 1 yerine %s can yeniler.", [["ls", PCT, "up"], ["mult", FLAT, "up"]]],
+	"s2a": ["Silah hızın %s artar.", [["", "", "up"]]],
+	"s2b": ["Kritik oranın %s artar.", [["", "", "up"]]],
+	"k2b": ["Yeteneklerinin bekleme süresi %s azalır ve bekleme süresinde azalma sınırı %s artar.", [["", "", "up"], ["cap", PCT, "up"]]],
+	"k3": ["Kalkanın kırılınca yakındaki yaratıkları iter ve %s saniye sersemletir. %s saniyede bir çalışır.", [["stun", FLAT, "up"], ["cd", FLAT, ""]]],
+	"k4a": ["%s saniye hasar almazsan kalkanın %s kat hızlı dolar.", [["delay", FLAT, ""], ["mult", FLAT, "up"]]],
+	"k4b": ["Bir düşmanı her öldürdüğünde %s kalkan yenilersin.", [["shield", FLAT, "up"]]],
+	"t4a": ["Kazandığın altın %s artar.", [["gold", PCT, "up"]]],
+	"t3": ["Seviye kartlarını ilk karıştırman her zaman ücretsiz olur.", []],
+	"t5": ["Petlerinin ve ruhani yeteneğinin bekleme süresi %s azalır.", [["cdr", PCT, "up"]]],
+	"t2b": ["Dükkan fiyatları %s azalır.", [["", "", "up"]]],
+	"s5": ["%s kalkan delme kazanırsın.", [["", "", "up"]]],
+	"k2c": ["Yeteneklerin %s daha az kalkan harcar.", [["", "", "up"]]],
+	"b3s": ["Silahlarının menzili %s artar.", [["", "", "up"]]],
+	"b2s": ["Sağladığın tüm can ve kalkan %s artar.", [["", "", "up"]]],
+	"s4a": ["Hasarın %s artar ancak silah hızın %s azalır.", [["dmg", PCT, "up"], ["atk_speed", PCT, "down"]]],
+	"s4b": ["Silah hızın %s artar ancak hasarın %s azalır.", [["atk_speed", PCT, "up"], ["dmg", PCT, "down"]]],
+	"s3": ["Her %s öldürmede gücün %s artar. Bir oyunda en fazla %s artar.", [["kills", COUNT, ""], ["ap", FLAT, "up"], ["max", FLAT, ""]]],
+	"b2n": ["Canın doluyken gelen iyileşme boşa gitmez, kalkanına eklenir.", []],
+	"b3n": ["Kalkanının aldığı hasar %s azalır.", [["cut", PCT, "up"]]],
+	"b1n": ["Oyuna %s fazla dirilme hakkıyla başlarsın.", [["", COUNT, "up"]]],
+	"k6a": ["Kalkanın gelen hasarın tamamını emer ancak %s daha yavaş yenilenir.", [["regen", PCT, "down"]]],
+	"k6b": ["Kalkanın yokken verdiğin hasar %s artar.", [["dmg", PCT, "up"]]],
+	"c6b": ["Canın %s artar ancak hareket hızın %s azalır.", [["hp", PCT, "up"], ["speed", PCT, "down"]]],
+	"s6a": ["Hasarın %s artar ancak canın %s azalır.", [["dmg", PCT, "up"], ["hp", PCT, "down"]]],
+	"c6a": ["Tek vuruşta canının en fazla %s'ini kaybedersin ancak can yenilenmen %s azalır.", [["cap", PCT, "up"], ["regen", PCT, "down"]]],
+	"s6b": ["Her öldürme silah hızını %s saniye %s artırır, %s kez birikir. Öldürmezsen silah hızın %s azalır.", [["time", FLAT, ""], ["atk_speed", PCT, "up"], ["stacks", COUNT, ""], ["base", PCT, "down"]]],
+}
+static var path_mode: bool = true
 
 const CHAR_TREES := {}
 
@@ -343,12 +397,98 @@ static func _raw(id: String) -> Dictionary:
 	return _by_id.get(id, {})
 
 
+static func set_path_mode(on: bool) -> void:
+	path_mode = on
+
+
+static func path_row_level(row: int) -> int:
+	return (row + 1) * PATH_GATE_STEP
+
+
+static func path_row_open(row: int) -> bool:
+	return row >= 0 and row < PATH_ROWS.size() and mastery_level() >= path_row_level(row)
+
+
+static func path_open_count() -> int:
+	return mini(PATH_ROWS.size(), mastery_level() / PATH_GATE_STEP)
+
+
+static func path_next_level() -> int:
+	var n: int = path_open_count()
+	return path_row_level(n) if n < PATH_ROWS.size() else 0
+
+
+static func path_clean(picks: Dictionary, xp: int) -> Dictionary:
+	var out: Dictionary = {}
+	var lv: int = level_for_xp(xp)
+	for row in picks.keys():
+		var i: int = int(row)
+		if i < 0 or i >= PATH_ROWS.size() or lv < path_row_level(i):
+			continue
+		if (PATH_ROWS[i]["nodes"] as Array).has(str(picks[row])):
+			out[i] = str(picks[row])
+	return out
+
+
+static func path_picks() -> Dictionary:
+	return MetaProgress.path_of(MetaProgress.load_all(), current_char())
+
+
+static func path_pick(row: int) -> String:
+	return str(path_picks().get(row, ""))
+
+
+static func path_empty_count() -> int:
+	return path_open_count() - path_picks().size()
+
+
+static func path_active() -> bool:
+	return path_mode and active()
+
+
+static func path_check_needed() -> bool:
+	return path_active() and path_open_count() > 0
+
+
+static func set_path_pick(row: int, id: String) -> bool:
+	if not path_row_open(row) or (id != "" and not (PATH_ROWS[row]["nodes"] as Array).has(id)):
+		return false
+	var data: Dictionary = MetaProgress.load_all()
+	var paths: Dictionary = data["paths"]
+	var cid: int = current_char()
+	if not paths.has(cid):
+		paths[cid] = {}
+	if id == "":
+		(paths[cid] as Dictionary).erase(row)
+	else:
+		(paths[cid] as Dictionary)[row] = id
+	MetaProgress.commit(data)
+	return true
+
+
+static func path_text(id: String, good: Color = Color.WHITE, bad: Color = Color.WHITE, bb: bool = false) -> String:
+	var row: Array = PATH_TEXT.get(id, ["", []])
+	var fx: String = str(_raw(id).get("fx", ""))
+	var args: Array = []
+	for k: Array in row[1]:
+		var v: String = _fx_text(fx, str(k[0]), str(k[1])) if str(k[0]) != "" \
+				else format_value(str(_raw(id).get("stat", "")), stat_at(id, max_rank(id))).trim_prefix("+")
+		v = Loc.pct(v)
+		if bb and str(k[2]) != "":
+			v = "[color=#%s]%s[/color]" % [(good if str(k[2]) == "up" else bad).to_html(false), v]
+		args.append(v)
+	var tpl: String = Loc.t(str(row[0]))
+	return tpl % args if not args.is_empty() else tpl
+
+
 static func rank(id: String) -> int:
 	if id == "root":
 		return 1
 	var n: Dictionary = _raw(id)
 	if n.is_empty():
 		return 0
+	if path_mode:
+		return max_rank(id) if path_picks().values().has(id) else 0
 	return clampi(int(_ranks().get(id, 0)), 0, (n["costs"] as Array).size())
 
 
@@ -410,6 +550,8 @@ static func has_fx(fx: String) -> bool:
 
 
 static func fx_value(fx: String, key: String) -> float:
+	if path_mode and (PATH_FX.get(fx, {}) as Dictionary).has(key):
+		return float(PATH_FX[fx][key])
 	return float((FX.get(fx, {}) as Dictionary).get(key, 0.0))
 
 

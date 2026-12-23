@@ -1,0 +1,16 @@
+[gd_scene load_steps=3 format=3]
+
+[ext_resource type="Script" path="res://scripts/fx_arashi_strike.gd" id="1"]
+[ext_resource type="SpriteFrames" path="res://assets/fx/arashi/savurma_frames.tres" id="2"]
+
+[node name="FxArashi" type="Node2D"]
+z_index = 2
+script = ExtResource("1")
+slide_from = 0.0
+slide_to = 0.0
+slide_time = 0.00
+
+[node name="Sprite" type="AnimatedSprite2D" parent="."]
+sprite_frames = ExtResource("2")
+animation = &"play"
+offset = Vector2(0, 0)

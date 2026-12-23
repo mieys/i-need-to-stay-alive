@@ -32,11 +32,41 @@ func test_profile_key_only_three_maps() -> void:
 func test_small_sprites() -> void:
 	var serce: Texture2D = load("res://assets/canlilik/serce.png")
 	assert(serce.get_width() == 48 and serce.get_height() == 128, "serçe 3x8 kare 16 px")
-	var frog: Texture2D = load("res://assets/canlilik/kurbaga.png")
-	assert(frog.get_height() == 48, "kurbağa 2 satır 24 px")
-	var img: Image = frog.get_image()
-	var used: Rect2i = img.get_region(Rect2i(0, 0, 24, 24)).get_used_rect()
-	assert(used.size.x <= 14 and used.size.y <= 12, "kurbağa küçük olmalı %s" % used)
+	for ad: String in ["kurbaga", "kertenkele"]:
+		var tex: Texture2D = load("res://assets/canlilik/%s.png" % ad)
+		assert(tex.get_size() == Vector2(60, 80), "%s 3x4 kare 20 px" % ad)
+		var img: Image = tex.get_image()
+		for i in range(12):
+			var used: Rect2i = img.get_region(Rect2i(i % 3 * 20, i / 3 * 20, 20, 20)).get_used_rect()
+			assert(used.has_area(), "%s kare %d boş" % [ad, i])
+	assert(Bataklik.FROG_FRAME * Bataklik.FROG_SCALE <= 16.0, "kurbağa bir karodan büyük olmamalı")
+	assert(Col.LIZARD_FRAME * Col.LIZARD_SCALE <= 16.0, "kertenkele bir karodan büyük olmamalı")
+
+
+func test_animal_rows_follow_direction() -> void:
+	var rows := {Vector2.DOWN: 0, Vector2.RIGHT: 1, Vector2.LEFT: 2, Vector2.UP: 3}
+	for d: Vector2 in rows.keys():
+		var f := {"perch": Vector2.ZERO, "pos": Vector2.ZERO, "dir": d, "state": Bataklik.SIT, "t": 0.0, "wait": 0.0, "off": 0.0, "idle": 5.0}
+		var far := PackedVector2Array([Vector2(400, 0)])
+		for i in range(60):
+			var cell: Vector2i = Bataklik.frog_frame(f, float(i) * 0.1)[0]
+			assert(cell.y == rows[d] and cell.x >= 0 and cell.x < 3, "bekleme %s %s" % [d, cell])
+		Bataklik.step_frog(f, 0.01, PackedVector2Array([Vector2(20, 0)]))
+		var poses: Dictionary = {}
+		while int(f["state"]) == Bataklik.HOP:
+			var cell: Vector2i = Bataklik.frog_frame(f, 0.0)[0]
+			assert(cell.y == rows[d] and cell.x >= 0 and cell.x < 3, "zıplama %s %s" % [d, cell])
+			poses[cell.x] = true
+			Bataklik.step_frog(f, 0.02, far)
+		assert(poses.size() == 3, "zıplama üç kareyi de kullanır")
+		assert(Bataklik.frog_frame(f, 0.0).is_empty(), "suda görünmez")
+	assert(Col.lizard_row({"state": Col.SIT, "right": true}) == 1)
+	assert(Col.lizard_row({"state": Col.SIT, "right": false}) == 2)
+	assert(Col.lizard_row({"state": Col.DART, "right": true}) == 3)
+	assert(Col.lizard_row({"state": Col.BACK, "right": true}) == 0)
+	var img: Image = (load("res://assets/canlilik/kertenkele.png") as Texture2D).get_image()
+	var dil_sag: Color = img.get_pixel(18, 36)
+	assert(dil_sag.r > dil_sag.g + 0.2, "1. satır sağa bakar: dil sağ uçta")
 
 
 func test_kis_spots() -> void:

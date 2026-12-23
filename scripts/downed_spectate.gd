@@ -4,6 +4,7 @@ extends CanvasLayer
 const MobileUI := preload("res://scripts/mobile_ui.gd")
 const PhysicsInterp := preload("res://scripts/physics_interp.gd")
 const HudTheme := preload("res://scripts/hud_theme.gd")
+const HudTrayKit := preload("res://scripts/hud_tray_kit.gd")
 
 const GROUP := &"downed_spectate"
 const LAYER := 55
@@ -153,7 +154,7 @@ func _build() -> void:
 
 	_bar = PanelContainer.new()
 	_bar.mouse_filter = Control.MOUSE_FILTER_STOP
-	_bar.add_theme_stylebox_override("panel", UIKit.panel_style("hud_plaque"))
+	_bar.add_theme_stylebox_override("panel", bar_style())
 	_bar.anchor_left = 0.5
 	_bar.anchor_right = 0.5
 	_bar.grow_horizontal = Control.GROW_DIRECTION_BOTH
@@ -210,5 +211,17 @@ func _button(text: String, min_size: Vector2) -> Button:
 	b.focus_mode = Control.FOCUS_NONE
 	b.custom_minimum_size = min_size
 	b.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
-	UIKit.style_button(b, "hud", false, FS)
+	style_bar_button(b)
 	return b
+
+
+static func bar_style() -> StyleBox:
+	return UIKit.panel_style("hud_plaque") if MobileUI.enabled else HudTrayKit.tray(24.0, 18.0)
+
+
+static func style_bar_button(b: Button) -> void:
+	if MobileUI.enabled:
+		UIKit.style_button(b, "hud", false, FS)
+		return
+	HudTrayKit.style_plate_button(b, 15.0)
+	b.add_theme_font_size_override("font_size", FS)

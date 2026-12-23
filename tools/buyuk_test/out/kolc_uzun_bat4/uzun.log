@@ -1,0 +1,25 @@
+Godot Engine v4.7.2.stable.official.ed1daf0bf - https://godotengine.org
+Vulkan 1.4.351 - Forward+ - Using Device #0: NVIDIA - NVIDIA GeForce RTX 5060
+
+BT START mode=uzun char=2
+WARNING: Camera2D overridden to physics process mode due to use of physics interpolation.
+   at: _update_process_callback (scene/2d/camera_2d.cpp:88)
+   GDScript backtrace (most recent call first):
+       [0] opt_in (res://scripts/physics_interp.gd:9)
+       [1] _ready (res://scripts/player.gd:602)
+BT KUBBE disina cikildi (1232.0, 1368.0)
+BT UZUN oyun=0 sn gercek=1 sn dusman=0 bitti=false kademe=1 boss=0 evde=true tuccar=false disarida=false
+[Yaratık sistemi] C++ EnemyWorld
+BT UZUN oyun=112 sn gercek=21 sn dusman=33 bitti=false kademe=1 boss=0 evde=false tuccar=false disarida=true
+BT UZUN oyun=232 sn gercek=41 sn dusman=16 bitti=false kademe=1 boss=0 evde=false tuccar=false disarida=true
+BT UZUN oyun=352 sn gercek=61 sn dusman=2 bitti=false kademe=1 boss=0 evde=false tuccar=false disarida=true
+BT UZUN kalan bitki2 kademe=1 uzak=222 yer=(860.0, 917.0) can=7 hedeflenmez=<null> gorunur=false su=false duvar=false durum=<null>
+BT UZUN kalan zombie3 kademe=1 uzak=229 yer=(897.0, 919.0) can=2601 hedeflenmez=<null> gorunur=false su=false duvar=false durum=<null>
+BT UZUN oyun=472 sn gercek=81 sn dusman=18 bitti=false kademe=1 boss=0 evde=false tuccar=false disarida=true
+BT UZUN oyun=592 sn gercek=101 sn dusman=21 bitti=false kademe=1 boss=0 evde=false tuccar=false disarida=true
+BT UZUN oyun=712 sn gercek=121 sn dusman=1 bitti=false kademe=5 boss=1 evde=false tuccar=false disarida=true
+BT UZUN kalan ucansetan1 kademe=- uzak=714 yer=(1272.0, 1282.0) can=52787 hedeflenmez=<null> gorunur=true su=false duvar=false durum=<null>
+BT UZUN oyun=832 sn gercek=141 sn dusman=1 bitti=false kademe=5 boss=1 evde=false tuccar=false disarida=true
+BT UZUN kalan ucansetan1 kademe=- uzak=585 yer=(1031.0, 707.0) can=52771 hedeflenmez=<null> gorunur=true su=false duvar=false durum=<null>
+BT UZUN bitti oyun=904 sn
+BT DONE mode=uzun

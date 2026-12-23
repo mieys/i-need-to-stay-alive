@@ -71,7 +71,16 @@ func _run() -> void:
 		_log("HATA Player yok"); quit(1); return
 	await _until(func(): return get_nodes_in_group("remote_players").size() >= 1, 20.0)
 	## Yan yana dur (ikisi de aynı noktaya yakın), dayanıklı ol, yaratık doğmasın.
-	p.global_position = Vector2(3000, 2000) + (Vector2(0, 0) if _role == "host" else Vector2(60, 0))
+	var base: Vector2 = p.global_position
+	if _role == "host":
+		var bf := FileAccess.open(_dir.path_join("base.txt"), FileAccess.WRITE)
+		bf.store_string("%f %f" % [base.x, base.y])
+		bf.close()
+	else:
+		await _until(func(): return _has("ready.flag"), 30.0)
+		var parts: PackedStringArray = FileAccess.get_file_as_string(_dir.path_join("base.txt")).split(" ")
+		base = Vector2(float(parts[0]), float(parts[1])) + Vector2(60, 0)
+	p.global_position = base
 	p.set("max_health", 100000.0)
 	p.set("health", 100000.0)
 	p.set("item_shield_max", 1000.0)
@@ -91,7 +100,7 @@ func _run() -> void:
 		for e in get_nodes_in_group("enemies"):
 			if is_instance_valid(e) and e.has_method("dismiss_without_reward") and _role == "host":
 				e.call("dismiss_without_reward")
-		p.global_position = Vector2(3000, 2000) + (Vector2(0, 0) if _role == "host" else Vector2(60, 0))
+		p.global_position = base
 		# ---------------- A) Şovalye E
 		if _role == "host" and el > 2.0 and not res.has("e_on"):
 			res["e_on"] = true

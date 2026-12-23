@@ -11,6 +11,8 @@ uniform float t = 0.0;
 uniform vec2 feet = vec2(0.0);
 uniform vec2 ring = vec2(14.0, 5.0);
 uniform float ring_a = 0.0;
+uniform float sink = 0.0;
+uniform vec2 hole = vec2(0.0);
 uniform vec4 c_edge : source_color = vec4(0.10, 0.43, 0.43, 1.0);
 uniform vec4 c_mid : source_color = vec4(0.24, 0.77, 0.69, 1.0);
 uniform vec4 c_light : source_color = vec4(0.59, 0.96, 0.84, 1.0);
@@ -44,6 +46,7 @@ bool solid(vec2 q) {
 	if (flip) {
 		q.x = full_w - 1.0 - q.x;
 	}
+	q.y -= sink;
 	q -= inset;
 	if (q.x < 0.0 || q.y < 0.0 || q.x >= region.z || q.y >= region.w) {
 		return false;
@@ -71,9 +74,11 @@ void fragment() {
 	float n = noise(vec2(q.x * 0.34, q.y * 0.17 + t * 8.0));
 	float h = power * (1.2 + 7.5 * n * n + surge * (2.0 + 6.5 * n));
 	float sway = round(sin(q.y * 0.35 + t * 9.0) * 0.8);
+	float he = (q.x + 0.5 - feet.x) / max(hole.x, 0.001);
+	bool buried = hole.x > 0.0 && q.y >= feet.y + (abs(he) < 1.0 ? floor(hole.y * sqrt(1.0 - he * he)) : 0.0);
 	for (int k = 1; k <= REACH; k++) {
 		float fk = float(k);
-		if (fk > h + 0.5) {
+		if (buried || fk > h + 0.5) {
 			break;
 		}
 		if (solid(vec2(q.x + (k > 2 ? sway : 0.0), q.y + fk))) {
@@ -87,7 +92,7 @@ void fragment() {
 			break;
 		}
 	}
-	if (!lit) {
+	if (!lit && !buried) {
 		if (power > 0.45 && (solid(q + vec2(1.0, 0.0)) || solid(q - vec2(1.0, 0.0)))) {
 			c = surge > 0.35 ? c_light : c_mid;
 		}

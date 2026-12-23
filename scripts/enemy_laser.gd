@@ -1,6 +1,7 @@
 extends Node2D
 
 
+const EnemyTime := preload("res://scripts/enemy_time.gd")
 const TEXEL := 1.212
 const WARN_TEX := preload("res://assets/fx/enemy_abilities/laser_warn.png")
 const BEAM_TEX := [
@@ -78,6 +79,7 @@ func _set_length(l: float) -> void:
 
 
 func _process(delta: float) -> void:
+	delta = EnemyTime.dt(delta)
 	_t += delta
 	if not _fired and AbilitiesScript.caster_disabled(source, data):
 		queue_free()

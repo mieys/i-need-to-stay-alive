@@ -4,7 +4,6 @@ const MapProfiles: GDScript = preload("res://scripts/map_profiles.gd")
 const Meta: GDScript = preload("res://scripts/kale_vadisi_meta.gd")
 const Camp: GDScript = preload("res://scripts/kale_kampi.gd")
 const Tower: GDScript = preload("res://scripts/ally_tower.gd")
-const Stands: GDScript = preload("res://scripts/weapon_stands.gd")
 
 
 func _camp(build: bool = false) -> Node:
@@ -21,7 +20,7 @@ func _camp(build: bool = false) -> Node:
 
 func test_profile_only_in_castle_map() -> void:
 	var prof: Dictionary = MapProfiles.get_profile(MapProfiles.KALE_ID)
-	assert(prof.has("kamp") and (prof["bizim_kuleler"] as Array).size() == 4 and (prof["kuleler"] as Array).size() == 4)
+	assert(prof.has("kamp") and (prof["bizim_kuleler"] as Array).size() == 2 and (prof["kuleler"] as Array).size() == 3)
 	assert((prof["mesaleler"] as Array).size() >= 25)
 	assert(not MapProfiles.get_profile("dort_kose").has("kamp"))
 	for t: Vector2 in prof["bizim_kuleler"]:
@@ -33,8 +32,8 @@ func test_worker_paths_go_through_gate_and_stay_clear() -> void:
 	var map: Node = (load("res://scenes/kale_vadisi_baked.tscn") as PackedScene).instantiate()
 	var walls: TileMapLayer = map.get_node("Orman parçaları/Orman parçaları") as TileMapLayer
 	var gate: Vector2 = Meta.KAMP["kapi"]
-	assert(int(m.call("max_workers")) == 6)
-	for i in 6:
+	assert(int(m.call("max_workers")) == 16)
+	for i in 16:
 		for path: PackedVector2Array in m.call("paths_for", i):
 			var crossed: bool = false
 			for k in range(1, path.size()):
@@ -72,13 +71,16 @@ func test_workers_deliver_over_time() -> void:
 func test_buying_costs_resource_and_tents_cap_it() -> void:
 	var m: Node = _camp()
 	assert(not m.call("host_request", Camp.ACT_WORKER), "kaynaksız olmaz")
-	m.kaynak = 1000
+	m.kaynak = 2000
 	var spent: int = 0
-	for i in 4:
+	for i in 14:
 		spent += Camp.worker_cost(2 + i)
 		assert(m.call("host_request", Camp.ACT_WORKER))
-	assert(m.workers.size() == 6 and m.kaynak == 1000 - spent and spent == 20 + 30 + 40 + 50, "%d" % spent)
-	assert(not m.call("host_request", Camp.ACT_WORKER) and m.kaynak == 1000 - spent, "çadır sınırı; dolunca para gitmez")
+	assert(m.workers.size() == 16 and m.kaynak == 2000 - spent and spent == 1190, "%d" % spent)
+	assert(not m.call("host_request", Camp.ACT_WORKER) and m.kaynak == 2000 - spent, "işçi sınırı; dolunca para gitmez")
+	var trees: int = (Meta.KAMP["agaclar"] as Array).size()
+	for i in m.workers.size():
+		assert(bool(m.workers[i].get("fells")) == (i < trees), "ağacı yalnız ilk işçisi devirir: %d" % i)
 	assert(not m.call("host_request", 99))
 	m.free()
 
@@ -89,7 +91,7 @@ func test_selling_splits_equally() -> void:
 	var gold: int = GameManager.gold
 	m.kaynak = 50
 	assert(m.call("host_request", Camp.ACT_SELL) and m.kaynak == 30 and GameManager.gold == gold + 40)
-	assert(m.call("host_request", Camp.ACT_SELL_ALL) and m.kaynak == 0 and GameManager.gold == gold + 100)
+	assert(m.call("host_request", Camp.ACT_SELL) and m.call("host_request", Camp.ACT_SELL) and m.kaynak == 0 and GameManager.gold == gold + 100)
 	assert(not m.call("host_request", Camp.ACT_SELL), "boş depo satılmaz")
 	GameManager.gold = gold
 	m.free()
@@ -114,101 +116,16 @@ func test_state_roundtrip_and_bad_packets() -> void:
 func test_camp_props_clean_up() -> void:
 	var before: int = get_tree().get_nodes_in_group(Tower.GROUP).size()
 	var m: Node = _camp(true)
-	assert(get_tree().get_nodes_in_group(Tower.GROUP).size() == before + 4)
-	assert(m.call("spot_near", Meta.KAMP["uretici"] - Camp.FEET) == "uretici" and m.call("spot_near", Meta.KAMP["araba"] + Vector2(0, 14) - Camp.FEET) == "araba")
-	assert(str(m.call("spot_near", Meta.KAMP["cadirlar"][1] + Vector2(0, 10) - Camp.FEET)) == "cadir1" and m.call("spot_near", Vector2(2000, 1000)) == "")
+	assert(get_tree().get_nodes_in_group(Tower.GROUP).size() == before + 2)
+	for t: Node in get_tree().get_nodes_in_group(Tower.GROUP):
+		assert((t.get("_archers") as Array).size() == 2, "kuleyi okçular savunur")
+	assert(get_tree().get_first_node_in_group("weapon_stands_mgr") == null, "kuleye silah konmaz")
+	for spot: Vector2 in [Meta.KAMP["uretici"], Meta.KAMP["depo"], Meta.KAMP["araba"]] + (Meta.KAMP["cadirlar"] as Array):
+		assert(m.call("in_reach", spot + Vector2(0, 14) - Camp.FEET), "menü burada da açılır: %s" % spot)
+	assert(not m.call("in_reach", Meta.KAMP["patika"][1] - Camp.FEET) and not m.call("in_reach", Vector2(1248, 1112)), "yolda ve işçi patikasında açılmaz")
 	m.free()
 	await get_tree().process_frame
 	assert(get_tree().get_nodes_in_group(Tower.GROUP).size() == before, "kamp silinince kuleler de gider")
-
-
-class SlotPlayer extends CharacterBody2D:
-	var owned_weapon_nodes: Array = []
-	var _talon_mirror_copies: Array = []
-	var slots: int = 3
-	var power: float = 0.0
-	var lift: float = 0.0
-
-	class Gun extends Node2D:
-		var boss: Node = null
-		func set_mount_power(v: float) -> void:
-			boss.power = v
-		func set_icon_offset(v: Vector2) -> void:
-			boss.lift = v.y
-
-	func get_max_owned_weapons() -> int:
-		return slots
-
-	func give(key: String) -> void:
-		var n := Node2D.new()
-		add_child(n)
-		owned_weapon_nodes.append(n)
-		GameManager.owned_weapons.append({"key": key, "level": 1})
-
-	func take_weapon_for_stand(index: int) -> Dictionary:
-		if index >= owned_weapon_nodes.size():
-			return {}
-		(owned_weapon_nodes.pop_at(index) as Node).queue_free()
-		return GameManager.owned_weapons.pop_at(index)
-
-	func return_weapon_from_stand(entry: Dictionary) -> bool:
-		if owned_weapon_nodes.size() >= slots:
-			return false
-		give(str(entry["key"]))
-		return true
-
-	func make_stand_weapon(_entry: Dictionary, anchor: Node2D) -> Node:
-		var w := Gun.new()
-		w.boss = self
-		anchor.add_child(w)
-		return w
-
-	func release_stand_weapon(w: Node) -> void:
-		w.queue_free()
-
-
-func test_ally_tower_carries_player_weapon() -> void:
-	var old: Array = GameManager.owned_weapons.duplicate()
-	GameManager.owned_weapons.clear()
-	var p := SlotPlayer.new()
-	p.add_to_group("player")
-	add_child(p)
-	p.give("yay")
-	p.give("tabanca")
-	var mgr: Node = Stands.get_mgr(get_tree(), true)
-	var t: Node2D = Tower.new()
-	t.call("setup", 7)
-	t.position = Vector2(70000, 70000)
-	add_child(t)
-	await get_tree().process_frame
-	var id: int = Tower.SLOT_BASE + 7
-	assert(mgr.stands.has(id) and not t.has_method("play_shot"), "kulede top yok, silah yuvası var")
-	assert(mgr.nearest_stand(t.position + Vector2(0, 40)) == id and mgr.nearest_stand(t.position + Vector2(0, 90)) == -1)
-	assert(mgr.request_weapon(id, p, 0) == "" and str(mgr.stands[id]["w_key"]) == "yay" and p.owned_weapon_nodes.size() == 1)
-	assert(p.power == Tower.LEVEL_POWER[0] and is_equal_approx(p.lift * 0.5, Tower.LEVEL_WEAPON_Y[0]), "silah güvertede")
-	assert(mgr.request_weapon(id, p, 0) == Stands.R_TAKEN_TOWER)
-	var look: Texture2D = t.get("_body").texture
-	t.call("upgrade")
-	assert(p.power == Tower.LEVEL_POWER[1] and is_equal_approx(p.lift * 0.5, Tower.LEVEL_WEAPON_Y[1]), "yükseltme silahı güçlendirir")
-	assert(t.get("_body").texture != look, "seviye görünüşü değişir")
-	p.slots = 1
-	t.call("set_health_value", 0.0)
-	assert(str(mgr.stands[id]["w_key"]) == "" and mgr.slot_closed(id), "yıkılınca silah düşer")
-	assert(p.owned_weapon_nodes.size() == 1 and mgr._waiting.size() == 1, "yuva doluysa silah bekler, kaybolmaz")
-	assert(mgr.request_weapon(id, p, 0) == Stands.R_RUIN and mgr.nearest_stand(t.position) == -1, "yıkık kuleye konmaz")
-	p.slots = 3
-	mgr._waiting_left = 0.0
-	mgr._give_waiting(0.1)
-	assert(p.owned_weapon_nodes.size() == 2 and mgr._waiting.is_empty() and str(GameManager.owned_weapons[1]["key"]) == "yay", "yuva boşalınca geri gelir")
-	t.call("restore")
-	assert(not mgr.slot_closed(id) and int(t.get("level")) == 1)
-	mgr.apply_snapshot([[Tower.SLOT_BASE + 8, 0, "yay", 1]])
-	assert(mgr._late.has(Tower.SLOT_BASE + 8), "henüz kurulmamış kulenin silahı bekletilir")
-	t.free()
-	assert(not mgr.stands.has(id), "kule gidince yuva kalkar")
-	mgr.free()
-	p.free()
-	GameManager.owned_weapons = old
 
 
 func test_every_character_can_chop() -> void:
@@ -279,3 +196,150 @@ func test_every_worker_tree_is_found_and_felled() -> void:
 		fx.call("clear")
 		fx.free()
 	map.free()
+
+
+func test_repair_fixes_towers_and_house() -> void:
+	var m: Node = _camp(true)
+	var towers: Array = get_tree().get_nodes_in_group(Tower.GROUP)
+	var old_live: HouseSiege = HouseSiege.live
+	var house := HouseSiege.new()
+	add_child(house)
+	house.set_process(false)
+	HouseSiege.live = house
+	m.kaynak = 100
+	assert(not m.call("host_request", Camp.ACT_REPAIR) and not m.options()[2]["ok"], "hasar yokken harcanmaz")
+	towers[0].call("set_health_value", 2000.0)
+	house.hp = 250.0
+	assert(m.call("host_request", Camp.ACT_REPAIR) and m.kaynak == 100 - 20 - 5, "%d" % m.kaynak)
+	assert(float(towers[0].get("health")) == 4000.0 and house.hp == HouseSiege.MAX_HP, "kule ve ev birlikte tamir olur")
+	towers[0].call("set_health_value", 1000.0)
+	m.kaynak = 10
+	assert(m.call("host_request", Camp.ACT_REPAIR) and m.kaynak == 0 and float(towers[0].get("health")) == 2000.0, "yetmezse eldeki kadar")
+	towers[1].call("set_health_value", 0.0)
+	m.kaynak = Camp.REBUILD_COST - 1
+	towers[0].call("restore")
+	assert(not m.call("host_request", Camp.ACT_REPAIR), "yıkık kule yarım kurulmaz")
+	m.kaynak = Camp.REBUILD_COST
+	assert(m.call("host_request", Camp.ACT_REPAIR) and m.kaynak == 0 and towers[1].get("is_dead") == false, "yeniden kurulur")
+	HouseSiege.live = old_live
+	house.free()
+	m.free()
+	await get_tree().process_frame
+
+
+class FakeScreen extends "res://scripts/level_up_screen.gd":
+	var rolled: int = 0
+
+	func _ready() -> void:
+		pass
+
+	func _process(_d: float) -> void:
+		pass
+
+
+func _key(code: Key) -> InputEventKey:
+	var e := InputEventKey.new()
+	e.keycode = code
+	e.pressed = true
+	return e
+
+
+func test_base_menu_takes_number_keys_from_level_cards() -> void:
+	var m: Node = _camp()
+	var menu: CanvasLayer = m.get("_menu")
+	var screen: Node = (load("res://scenes/level_up_screen.tscn") as PackedScene).instantiate()
+	screen.set_script(FakeScreen)
+	screen.set("side_panel", true)
+	add_child(screen)
+	var picked: Array = [0]
+	var card := Button.new()
+	screen.add_child(card)
+	screen.set("cards", [card] as Array[Button])
+	card.pressed.connect(func() -> void: picked[0] += 1)
+	m.kaynak = 100
+	menu.visible = true
+	menu.call("refresh", m.kaynak, m.options())
+	screen.call("_unhandled_input", _key(KEY_1))
+	assert(picked[0] == 0, "menü açıkken 1 kart seçmez")
+	menu.call("_input", _key(KEY_1))
+	assert(m.workers.size() == 3 and m.kaynak == 80, "1: işçi")
+	menu.visible = false
+	menu.call("_input", _key(KEY_1))
+	assert(m.workers.size() == 3, "kapalı menü tuş almaz")
+	screen.call("_unhandled_input", _key(KEY_1))
+	assert(picked[0] == 1, "menü kapanınca kart yine seçilir")
+	screen.free()
+	m.free()
+
+
+func test_menu_cards_grow_so_text_never_spills() -> void:
+	var m: Node = _camp()
+	var menu: CanvasLayer = m.get("_menu")
+	menu.visible = true
+	var rows: Array = m.options()
+	menu.call("refresh", 100, rows)
+	await get_tree().process_frame
+	var normal: float = menu.buttons[1].size.x
+	rows[1]["title"] = "Upgrade soldiers upgrade soldiers"
+	menu.call("refresh", 100, rows)
+	await get_tree().process_frame
+	await get_tree().process_frame
+	for i in menu.buttons.size():
+		var b: Button = menu.buttons[i]
+		var body: Control = b.get_child(0)
+		assert(body.get_combined_minimum_size().x <= b.size.x + 0.5, "kart %d taşıyor: %f > %f" % [i + 1, body.get_combined_minimum_size().x, b.size.x])
+	assert(menu.buttons[1].size.x > normal and is_equal_approx(menu.buttons[0].size.x, menu.buttons[1].size.x), "kartlar birlikte genişler")
+	m.free()
+
+
+func test_space_does_not_reroll_while_giving_shield() -> void:
+	var screen: Node = (load("res://scenes/level_up_screen.tscn") as PackedScene).instantiate()
+	screen.set_script(FakeScreen)
+	screen.set("side_panel", true)
+	add_child(screen)
+	var rolled: Array = [0]
+	var die := Button.new()
+	screen.add_child(die)
+	screen.set("reroll_button", die)
+	die.pressed.connect(func() -> void: rolled[0] += 1)
+	GameManager.hold_interact()
+	screen.call("_input", _key(KEY_SPACE))
+	assert(rolled[0] == 0, "kalkan verirken karıştırmaz")
+	GameManager.set("_interact_busy_until", 0)
+	var hint := Label.new()
+	hint.add_to_group(&"interact_prompt")
+	add_child(hint)
+	screen.call("_input", _key(KEY_SPACE))
+	assert(rolled[0] == 0, "Space ipucu görünürken karıştırmaz")
+	hint.free()
+	screen.call("_input", _key(KEY_SPACE))
+	assert(rolled[0] == 1, "ipucu yokken karıştırır")
+	screen.free()
+
+
+func test_upgrade_raises_weakest_then_front_tower() -> void:
+	var m: Node = _camp(true)
+	var towers: Array = get_tree().get_nodes_in_group(Tower.GROUP)
+	towers.sort_custom(func(a: Node2D, b: Node2D) -> bool: return a.global_position.x > b.global_position.x)
+	m.kaynak = 59
+	assert(not m.call("host_request", Camp.ACT_UPGRADE) and not m.options()[4]["ok"], "yetmeyen Kaynak")
+	var wood: Texture2D = (towers[0].get("_body") as Sprite2D).texture
+	var foe := Node2D.new()
+	foe.set_script(FakeFoe)
+	foe.set("max_health", 5000.0)
+	var hit: float = Tower.shot_damage(foe, 1)
+	m.kaynak = 1000
+	assert(m.call("host_request", Camp.ACT_UPGRADE) and m.kaynak == 940 and int(towers[0].get("level")) == 2 and int(towers[1].get("level")) == 1, "eşitken öndeki kule")
+	assert(float(towers[0].get("health")) == 5500.0 and (towers[0].get("_body") as Sprite2D).texture != wood, "can ve görünüş yükselir")
+	assert(m.call("host_request", Camp.ACT_UPGRADE) and int(towers[1].get("level")) == 2, "sonra geride kalan")
+	var n: int = 2
+	while m.call("host_request", Camp.ACT_UPGRADE):
+		n += 1
+	assert(n == towers.size() * 2 and not m.options()[4]["ok"] and m.options()[4].has("note"), "son seviye: %d" % n)
+	assert(Tower.shot_damage(foe, 3) > Tower.shot_damage(foe, 2) and Tower.shot_damage(foe, 2) > hit, "oklar güçlenir")
+	foe.free()
+	m.free()
+
+
+class FakeFoe extends Node2D:
+	var max_health: float = 100.0

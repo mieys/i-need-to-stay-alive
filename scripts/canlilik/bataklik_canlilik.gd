@@ -20,11 +20,11 @@ const BUBBLE_LIFE := 0.9
 const BUBBLE_COLOR := Color(0.8, 0.93, 0.86, 0.85)
 const FROG_SPOTS := 5
 const FROG_GAP := 11.0
-const FROG_FRAME := 24
-const FROG_FOOT := Vector2(12, 17)
+const FROG_FRAME := 20
+const FROG_FOOT := [Vector2(10, 19), Vector2(10, 18), Vector2(10, 18), Vector2(10, 19)]
 const FROG_SCALE := 0.75
-const FROG_IDLE_N := 8
-const FROG_HOP_N := 7
+const FROG_IDLE := [0, 0, 1, 1, 1, 1, 0, 0]
+const FROG_HOP_POSE := [0, 1, 2, 2, 2, 1, 0]
 const FROG_SCARE := 44.0
 const FROG_CALM := 110.0
 const FROG_HOP := 0.55
@@ -89,7 +89,7 @@ func setup(harita: Node2D) -> void:
 	for c: Vector2i in Ortak.spread(shore, FROG_GAP, FROG_SPOTS, 5504):
 		var d: Vector2i = shore_dir[c]
 		var p: Vector2 = Ortak.cell_pos(harita, su, c).floor()
-		frogs.append({"perch": p, "pos": p, "dir": Vector2(d), "right": d.x >= 0 if d.x != 0 else rng.randf() < 0.5,
+		frogs.append({"perch": p, "pos": p, "dir": Vector2(d),
 			"state": SIT, "t": 0.0, "wait": 0.0, "off": rng.randf_range(0.0, 6.0), "idle": rng.randf_range(4.0, 7.0)})
 	if cit != null:
 		var dist: Dictionary = {}
@@ -183,16 +183,22 @@ static func step_frog(f: Dictionary, delta: float, players: PackedVector2Array) 
 				f["t"] = 0.0
 
 
+static func frog_cell(f: Dictionary, pose: int) -> Vector2i:
+	var row: int = Ortak.dir_row(f["dir"])
+	return Vector2i(2 - pose if row == Ortak.ROW_RIGHT else pose, row)
+
+
 static func frog_frame(f: Dictionary, t: float) -> Array:
 	match int(f["state"]):
 		SIT:
 			var k: float = fmod(t + float(f["off"]), float(f["idle"]))
-			var fr: int = int(k * 8.0) if k < float(FROG_IDLE_N) / 8.0 else 0
-			return [0, fr, 1.0]
+			var pose: int = FROG_IDLE[int(k * 8.0)] if k < float(FROG_IDLE.size()) / 8.0 else 0
+			return [frog_cell(f, pose), 1.0]
 		HOP:
-			return [1, mini(int(float(f["t"]) / FROG_HOP * FROG_HOP_N), FROG_HOP_N - 1), 1.0]
+			var n: int = FROG_HOP_POSE.size()
+			return [frog_cell(f, FROG_HOP_POSE[mini(int(float(f["t"]) / FROG_HOP * n), n - 1)]), 1.0]
 		RISE:
-			return [0, 0, clampf(float(f["t"]) / 0.6, 0.0, 1.0)]
+			return [frog_cell(f, 0), clampf(float(f["t"]) / 0.6, 0.0, 1.0)]
 	return []
 
 
@@ -249,13 +255,10 @@ func _draw() -> void:
 			if float(f["t"]) < SPLASH:
 				_splash(Vector2(f["perch"]) + Vector2(f["dir"]) * (FROG_HOP_DIST + 2.0), float(f["t"]) / SPLASH)
 			continue
-		var right: bool = bool(f["right"])
-		var src := Rect2(int(fr[1]) * FROG_FRAME, int(fr[0]) * FROG_FRAME, FROG_FRAME, FROG_FRAME)
-		var size: float = FROG_FRAME * FROG_SCALE
-		var dst := Rect2((Vector2(f["pos"]) - FROG_FOOT * FROG_SCALE).floor(), Vector2(size, size))
-		if not right:
-			dst = Rect2(dst.position + Vector2(size, 0), Vector2(-size, size))
-		draw_texture_rect_region(KURBAGA, dst, src, Color(1, 1, 1, float(fr[2])))
+		var cell: Vector2i = fr[0]
+		var foot: Vector2 = FROG_FOOT[cell.y]
+		var dst := Rect2((Vector2(f["pos"]) - foot * FROG_SCALE).floor(), Vector2.ONE * FROG_FRAME * FROG_SCALE)
+		draw_texture_rect_region(KURBAGA, dst, Rect2(cell * FROG_FRAME, Vector2.ONE * FROG_FRAME), Color(1, 1, 1, float(fr[1])))
 	if _alpha <= 0.01:
 		return
 	for f: Dictionary in _vis[0]:

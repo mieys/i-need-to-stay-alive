@@ -5,6 +5,7 @@ const EnemyQueryScript := preload("res://scripts/enemy_world/enemy_query.gd")
 const EnemyPathingScript := preload("res://scripts/enemy_pathing.gd")
 const BaseTowerScript := preload("res://scripts/base_tower.gd")
 const AllyTowerScript := preload("res://scripts/ally_tower.gd")
+const SaldiriScript := preload("res://scripts/kale_saldiri.gd")
 const CHAMPION_GROUP := &"kale_sampiyonlari"
 const SHEETS := {
 	"idle": [preload("res://assets/npc/mantar_asker/idle.png"), 4, 6.0, true],
@@ -21,23 +22,32 @@ const ART_SCALE := 0.903
 
 const BASE_HEALTH := 320.0
 const TIER_STEP := 0.25
+const LEVEL_STEP := 0.25
 const HIT_CAP := 0.25
-const SPEED := 60.0
+const SPEED := 75.0
 const SEEK := 150.0
 const TOWER_SEEK := 220.0
 const LEASH := 210.0
 const REACH := 22.0
 const SWING_GAP := 1.0
 const SWING_HIT_AT := 0.34
-const SHARE := 0.08
+const SHARE := 0.14
 const SHARE_ELITE := 0.025
 const SHARE_BOSS := 0.004
 const SHARE_CHAMPION := 0.015
 const TOWER_HIT := 250.0
+const ROAD_TOWER_HIT := 15.0
+const MapProfilesScript := preload("res://scripts/map_profiles.gd")
 const CONTACT_RANGE := 40.0
 const CONTACT_GAP := 1.0
+const CONTACT_MAX := 3
 const SCAN_GAP := 0.3
 const POINT_REACH := 36.0
+const LOOK_AHEAD := 48.0
+const LANE_SIDE := 10.0
+const BYPASS_FLAT := 44.0
+const BYPASS_EASE := 56.0
+const BYPASS_SIDE := 52.0
 const TOWER_CLEAR := 36.0
 const SPREAD := 14.0
 const SPAWN_SECONDS := 0.5
@@ -55,12 +65,13 @@ var state: int = State.SPAWN
 var facing: int = 0
 var swing: int = 0
 var tier: int = 1
+var boost: float = 1.0
+var level: int = 0
 var route: PackedVector2Array = PackedVector2Array()
 var net_target: Vector2 = Vector2.INF
 var gone: float = 0.0
 
 var _sprite: AnimatedSprite2D = null
-var _i: int = -1
 var _target: Node2D = null
 var _scan: float = 0.0
 var _swing_cd: float = 0.0
@@ -108,11 +119,13 @@ static func dir_of(v: Vector2) -> int:
 	return 3 if v.y < 0.0 else 0
 
 
-func setup(id: int, on_lane: int, at_tier: int) -> void:
+func setup(id: int, on_lane: int, at_tier: int, at_level: int = 0) -> void:
 	soldier_id = id
 	lane = on_lane
 	tier = maxi(1, at_tier)
-	max_health = max_health_for(tier)
+	level = maxi(at_level, 0)
+	boost = 1.0 + LEVEL_STEP * float(level)
+	max_health = max_health_for(tier) * boost
 	health = max_health
 	name = "Asker_%d" % id
 
@@ -139,6 +152,10 @@ func _play(clip: String, restart: bool = false) -> void:
 		_sprite.stop()
 	if _sprite.animation != anim or restart or (not _sprite.is_playing() and _sprite.sprite_frames.get_animation_loop(anim)):
 		_sprite.play(anim)
+
+
+func is_untouchable_now() -> bool:
+	return state == State.SPAWN
 
 
 func take_damage(amount: float, _source: Node2D = null) -> void:
@@ -253,29 +270,56 @@ func tick(delta: float) -> void:
 	_walk_to(goal, delta)
 
 
-func slot_offset() -> Vector2:
-	return Vector2(-10.0 if soldier_id % 2 == 0 else 10.0, -8.0 if (soldier_id / 2) % 2 == 0 else 8.0)
+func lane_side() -> float:
+	return -LANE_SIDE if soldier_id % 2 == 0 else LANE_SIDE
 
 
 func next_point() -> Vector2:
-	if route.is_empty():
+	if route.size() < 2:
 		return Vector2.INF
-	if _i < 0:
-		_i = nearest_index()
-	while _i < route.size() and global_position.distance_to(route[_i] + slot_offset()) <= POINT_REACH:
-		_i += 1
-	return route[_i] + slot_offset() if _i < route.size() else Vector2.INF
+	var at: float = route_progress(route, global_position)
+	var ahead: float = at + LOOK_AHEAD
+	var walked: float = 0.0
+	for k in range(1, route.size()):
+		var leg: float = route[k - 1].distance_to(route[k])
+		if leg <= 0.0:
+			continue
+		if walked + leg >= ahead or k == route.size() - 1:
+			if k == route.size() - 1 and at >= walked + leg - POINT_REACH:
+				return Vector2.INF
+			var dir: Vector2 = route[k - 1].direction_to(route[k])
+			var side: Vector2 = dir.orthogonal()
+			if side.y < 0.0:
+				side = -side
+			return bypass_towers(route[k - 1] + dir * minf(ahead - walked, leg) + side * lane_side(), side)
+		walked += leg
+	return Vector2.INF
 
 
-func nearest_index() -> int:
-	var best: int = 0
+func bypass_towers(goal: Vector2, side: Vector2) -> Vector2:
+	for t: Node in get_tree().get_nodes_in_group(AllyTowerScript.GROUP):
+		if t.get("is_dead") == true:
+			continue
+		var off: Vector2 = goal - (t as Node2D).global_position
+		var weight: float = clampf((BYPASS_FLAT + BYPASS_EASE - absf(off.dot(side.orthogonal()))) / BYPASS_EASE, 0.0, 1.0)
+		var need: float = BYPASS_SIDE + lane_side() - off.dot(side)
+		if weight > 0.0 and need > 0.0:
+			goal += side * need * weight
+	return goal
+
+
+static func route_progress(path: PackedVector2Array, pos: Vector2) -> float:
 	var best_d: float = INF
-	for k in route.size():
-		var d: float = global_position.distance_to(route[k])
+	var best_s: float = 0.0
+	var walked: float = 0.0
+	for k in range(1, path.size()):
+		var near: Vector2 = Geometry2D.get_closest_point_to_segment(pos, path[k - 1], path[k])
+		var d: float = pos.distance_to(near)
 		if d < best_d:
 			best_d = d
-			best = k
-	return best
+			best_s = walked + path[k - 1].distance_to(near)
+		walked += path[k - 1].distance_to(path[k])
+	return best_s
 
 
 func route_distance(pos: Vector2) -> float:
@@ -288,7 +332,7 @@ func route_distance(pos: Vector2) -> float:
 func valid_target(e: Variant) -> bool:
 	if not is_instance_valid(e) or not (e is Node2D) or not (e as Node).is_inside_tree():
 		return false
-	if e.get("is_dead") == true or e.get("is_ability_invisible") == true or not e.has_method("take_damage_host"):
+	if e.get("locked") == true or e.get("is_dead") == true or e.get("is_ability_invisible") == true or not e.has_method("take_damage_host"):
 		return false
 	if e.is_in_group("pvp_targets") or e.is_in_group("castle_core"):
 		return false
@@ -328,7 +372,7 @@ static func reach_to(e: Node) -> float:
 
 func damage_to(e: Node) -> float:
 	if e.is_in_group(BaseTowerScript.GROUP):
-		return TOWER_HIT * (1.0 + TIER_STEP * float(tier - 1))
+		return (ROAD_TOWER_HIT if MapProfilesScript.single_road() else TOWER_HIT) * (1.0 + TIER_STEP * float(tier - 1)) * boost
 	var share: float = SHARE
 	if e.is_in_group(CHAMPION_GROUP):
 		share = SHARE_CHAMPION
@@ -336,13 +380,18 @@ func damage_to(e: Node) -> float:
 		share = SHARE_BOSS
 	elif e.get("is_elite") == true:
 		share = SHARE_ELITE
-	return float(e.get("max_health")) * share
+	var by_share: float = float(e.get("max_health")) * share * boost
+	if MapProfilesScript.single_road() and not e.is_in_group(CHAMPION_GROUP):
+		return SaldiriScript.soldier_hit(e, level, by_share if share == SHARE_BOSS else float(e.get("max_health")) * share)
+	return by_share
 
 
 func strike() -> void:
 	if not valid_target(_target) or global_position.distance_to(_target.global_position) > reach_to(_target) + 12.0:
 		return
+	Enemy.ally_hit_next = true
 	_target.call("take_damage_host", damage_to(_target), false, 0.0)
+	Enemy.ally_hit_next = false
 
 
 func _take_contact(delta: float) -> void:
@@ -350,12 +399,14 @@ func _take_contact(delta: float) -> void:
 	if _contact > 0.0:
 		return
 	_contact = CONTACT_GAP
+	var hits: int = 0
 	for e: Node in EnemyQueryScript.candidates(get_tree(), global_position, CONTACT_RANGE + 24.0):
 		if not valid_target(e) or e.is_in_group("mission_copies") or e.get("is_frozen") == true or e.get("is_feared") == true:
 			continue
 		if global_position.distance_to((e as Node2D).global_position) <= CONTACT_RANGE and e.get("contact_damage") != null:
-			take_damage(float(e.get("contact_damage")), e as Node2D)
-			if is_dead:
+			take_damage(float(e.get("contact_damage")) * Enemy.damage_mult_of(e), e as Node2D)
+			hits += 1
+			if is_dead or hits >= CONTACT_MAX:
 				return
 
 

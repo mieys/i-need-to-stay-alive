@@ -259,7 +259,7 @@ func _owner_art_local(art_y: float, u: float) -> Vector2:
 func process_cooldown(delta: float) -> void:
 	if owner_frozen():
 		return
-	_cooldown = maxf(0.0, _cooldown - delta)
+	_cooldown = maxf(0.0, _cooldown - delta * PetCatalog.cd_rate(owner_body))
 
 
 func on_owner_ult() -> bool:

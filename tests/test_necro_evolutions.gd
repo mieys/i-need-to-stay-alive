@@ -6,6 +6,8 @@ extends Node
 
 const PlayerScene: PackedScene = preload("res://scenes/player.tscn")
 const NecroMath := preload("res://scripts/necro_army_math.gd")
+const NecroRaise := preload("res://scripts/necro_raise.gd")
+const WallLayerFactory := preload("res://tests/wall_layer_factory.gd")
 
 var _spawned: Array[Node] = []
 var _prev_char_id: int = 1
@@ -54,6 +56,7 @@ func _fake_enemy(pos: Vector2) -> FakeEnemy:
 
 ## Doğuş animi bitmiş gibi (yerden kalkarken hasar almaz / vurmaz).
 func _ready_unit(u: Node) -> Node:
+	u._stop_rise()
 	u.set("_action", "")
 	return u
 
@@ -100,9 +103,9 @@ func test_costs_and_caps_with_evolutions() -> void:
 
 func _reveal_all(p: Node) -> void:
 	for u in p._necro_active_pets:
-		u.remove_meta(&"necro_pending")
-		u.visible = true
-		u.process_mode = Node.PROCESS_MODE_INHERIT
+		u._stop_rise()
+		if u._aura != null:
+			u._aura._process(1.0)
 		u.set("_action", "")
 
 
@@ -116,7 +119,9 @@ func test_one_press_summons_the_whole_squad_in_the_facing_direction() -> void:
 	for u in p._necro_active_pets:
 		assert(u.global_position.x < p.global_position.x - 30.0, "baktığı yöne (sol), yaratığın olduğu yöne değil: %s" % u.global_position)
 		assert(u.lifespan == INF, "süresi yok, ölene kadar yaşar")
-	assert(str(p.anim.animation) == "throw_left" and p.is_cast_rooted(), "tek elle savurur: %s" % p.anim.animation)
+	assert(str(p.anim.animation) == "raise_left" and p.is_necro_raising(), "iki kolunu kaldırır: %s" % p.anim.animation)
+	for u in p._necro_active_pets:
+		assert(u.is_rising() and u.visible and u.can_take_order() == false, "basar basmaz topraktan yükselmeye başlar")
 	assert(p.skill_state == "cooldown" and p.skill_timer <= 2.01, "çağırma beklemesi kısa (%.1f)" % p.skill_timer)
 	p.necro_souls = 500
 	p.skill2_state = "ready"
@@ -273,11 +278,109 @@ func test_command_clip_length_and_texts_match_the_constants() -> void:
 		for i in sf.get_frame_count(n):
 			total += sf.get_frame_duration(n, i) / sf.get_animation_speed(n)
 		assert(is_equal_approx(total, cmd.TIME), "%s süresi = duruş süresi (%f)" % [n, total])
-		assert(sf.get_frame_count(n) == cmd.FRAME_COL.size() and sf.get_frame_count("throw_" + d) == 4)
+		assert(sf.get_frame_count(n) == cmd.FRAME_COL.size())
 	var def: Dictionary = Characters.DEFS[11]
 	assert(str(def["order_skill_desc"]).contains("%160") and str(def["order_skill_desc"]).contains("200 birim") and str(def["order_skill_desc"]).contains("10sn"))
 	assert(str(def["order_skill2_desc"]).contains("3 ok") and str(def["order_skill2_desc"]).contains("2 düşman"))
 	assert(str(def["skill_desc"]).contains("10 Ruh") and str(def["skill2_desc"]).contains("6 Ruh"))
+
+
+## Kollar ile iskeletler AYNI eğriden sürülür: her karenin ortasında iskeletin yükselme oranı = o karedeki elin yüksekliği.
+func test_raise_clip_and_skeleton_lift_share_one_curve() -> void:
+	var sf: SpriteFrames = load("res://assets/characters/necromancer_frames.tres")
+	for d in ["down", "left", "right", "up"]:
+		var n: String = "raise_" + d
+		var frames: int = sf.get_frame_count(n)
+		assert(frames == NecroRaise.LIFT_T.size() and (NecroRaise.PALM_PX[d] as Array).size() == frames, "%s kare / avuç sayısı" % n)
+		assert(not sf.get_animation_loop(n), "%s tek seferlik" % n)
+		var t: float = 0.0
+		var prev_y: float = 99.0
+		for i in frames:
+			var dur: float = sf.get_frame_duration(n, i) / sf.get_animation_speed(n)
+			assert(NecroRaise.LIFT_T[i] >= t and NecroRaise.LIFT_T[i] <= t + dur, "%s %d. karenin anahtarı o kare ekrandayken" % [n, i])
+			assert(absf(NecroRaise.lift(NecroRaise.LIFT_T[i]) - NecroRaise.hand_lift(i)) < 0.001, "%s %d. kare: iskelet = el" % [n, i])
+			var y: float = (NecroRaise.PALM_PX[d][i][0] as Vector2).y
+			assert(y < prev_y, "%s: eller hep yukarı gider" % n)
+			prev_y = y
+			t += dur
+		assert(absf(t - NecroRaise.TIME) < 0.001, "%s süresi = duruş süresi (%f)" % [n, t])
+	assert(NecroRaise.lift(0.0) == 0.0 and NecroRaise.lift(NecroRaise.RELEASE) == 1.0 and NecroRaise.RELEASE < NecroRaise.TIME)
+
+
+func test_skeleton_climbs_out_of_the_ground_then_lands() -> void:
+	var p: Node = _make_player()
+	p.necro_souls = 10
+	p._necro_use("warrior")
+	var w: Node = p._necro_active_pets[0]
+	var mat: ShaderMaterial = w.sprite.material
+	var depth: float = float(mat.get_shader_parameter("sink"))
+	assert(depth >= 40.0 and not w.get_node("Shadow").visible, "başta tamamen toprağın altında: %.1f" % depth)
+	w.take_damage(5.0)
+	assert(w.health == w.max_health, "yükselirken vurulmaz")
+	var last: float = depth
+	while w.is_rising():
+		w._physics_process(1.0 / 60.0)
+		if w.is_rising():
+			var s: float = float(mat.get_shader_parameter("sink"))
+			assert(s <= last, "geri batmaz")
+			last = s
+	assert(last == 0.0, "eller tepedeyken bütünüyle dışarıda: %.1f" % last)
+	assert(w.sprite.material == null and w.get_node("Shadow").visible and w._aura.sink == 0.0, "çıkınca düz çizim")
+	assert(str(w.sprite.animation).begins_with("rise") and w.sprite.frame == 3 and w._action == "rise", "sonra yere iner: %s %d" % [w.sprite.animation, w.sprite.frame])
+	_cleanup()
+
+
+func test_army_and_remote_copies_rise_with_the_arms() -> void:
+	var p: Node = _make_player()
+	p.apply_skill_evolution("necro_r2", true)
+	p._skill_necro_army()
+	assert(p.is_necro_raising() and str(p.anim.animation).begins_with("raise_"), "R de kol kaldırır")
+	for u in p._necro_army:
+		assert(u.is_rising(), "%s ordu askeri topraktan çıkar" % u.kind)
+		if u.kind == "army_mage":
+			while u.is_rising():
+				u._physics_process(1.0 / 60.0)
+			assert(u._action == "cast", "büyücü çıkınca asasını kaldırır: %s" % u._action)
+	var copy: Node2D = (load("res://scenes/necro_warrior.tscn") as PackedScene).instantiate()
+	add_child(copy)
+	_spawned.append(copy)
+	copy.mark_as_network_visual()
+	copy.update_network_pet_state(Vector2(50, 60), false, p._necro_army[0]._net_code())
+	assert(copy.is_rising() and copy.visible and copy.global_position == Vector2(50, 60), "kopya da aynı anda yükselir")
+	copy.begin_hold(Vector2.RIGHT)
+	assert(not copy.is_rising() and copy.sprite.material == null, "emir gelirse yarım kalmaz")
+	_cleanup()
+
+
+func test_skeletons_rise_in_front_of_a_wall_not_behind_it() -> void:
+	var cells: Array[Vector2i] = []
+	for x in range(-20, 21):
+		for y in range(-6, 0):
+			cells.append(Vector2i(x, y))
+	var layer: TileMapLayer = WallLayerFactory.make_layer(self, cells)
+	GameManager._terrain_forest_layer = layer
+	GameManager._terrain_layers_searched = true
+	var base: float = 0.0
+	while GameManager.is_position_blocked_by_walls(Vector2(0.0, base)):
+		base += 1.0
+	var p: Node = _make_player()
+	p.global_position = Vector2(0.0, base + 30.0)
+	p.facing = "up"
+	p.necro_souls = 80
+	p._necro_use("warrior")
+	p._skill_necro_army()
+	var units: Array = p._necro_active_pets + p._necro_army
+	assert(units.size() >= 6, "birlik ve ordu geldi: %d" % units.size())
+	for u in units:
+		var y: float = (u as Node2D).global_position.y
+		u.sprite.position.y -= 4.0
+		var sorted_y: float = (u.get_meta("_foot_visual") as Node2D).global_position.y + float(u.get_meta("_foot_local"))
+		assert(sorted_y == y, "%s havada süzülürken de yerdeki noktasına göre sıralanır" % u.kind)
+		assert(y < base - 90.0 or y >= base + HouseSiege.PLAYER_FEET - 2.0, "%s ayağı duvar tabanının önünde: %.1f (taban %.1f)" % [u.kind, y, base])
+	GameManager._terrain_forest_layer = null
+	GameManager._terrain_layers_searched = false
+	layer.free()
+	_cleanup()
 
 
 func test_living_units_follow_growing_attack_power() -> void:
@@ -378,7 +481,14 @@ func test_q3_extra_health_also_counts_against_hard_hits() -> void:
 	w.shield = 0.0
 	var hp: float = w.health
 	assert(is_equal_approx(hp, 312.0), "evrimli can (%f)" % hp)
+	## İskeletin rastgele bloğu (karşı vuruş evrimi %40) bu ölçümü yutmasın: zarın blok şansının üstünde kaldığı tohum.
+	for s in range(1, 1000):
+		seed(s)
+		if randf() >= NecroMath.EVO_RIPOSTE_BLOCK_CHANCE:
+			seed(s)
+			break
 	w.take_damage(100000.0)
+	randomize()
 	assert(is_equal_approx(hp - w.health, 26.4), "tek vuruş tavanı evrimsiz candan (%f)" % (hp - w.health))
 	_cleanup()
 
@@ -411,6 +521,7 @@ func test_captain_cleaves_the_arc_and_knight_super_stuns_around() -> void:
 	var front_b: FakeEnemy = _fake_enemy(Vector2(1035, 1018))
 	var behind: FakeEnemy = _fake_enemy(Vector2(960, 1000))
 	w.set_unit("captain")
+	w.rank_key = "captain"
 	w._strike_target = front_a
 	w._strike_anim = "attack"
 	w._do_strike()

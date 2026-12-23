@@ -692,9 +692,12 @@ func test_ult_has_no_shield_and_lights_up_with_charge() -> void:
 	assert(is_equal_approx(_lost(e), 110.0), "ulti açıkken Şimşek Hücumu vurur: %s" % _lost(e))
 	player._pop_matthew_dome(false)
 	assert(is_equal_approx(player.get_effective_move_speed(), spd0), "ulti bitince hız bonusu kalkar")
-	assert(not bool(player.matthew_dome_active) and player.anim.material == null, "ulti kapanınca görünüm söner")
+	## Q atılışından sonra Q parıltısı Q_GLOW_FADE_MSEC'te söner (madde 781, Q parıltısı); ulti görünümü ise hemen kalkar
+	var after: ShaderMaterial = player.anim.material as ShaderMaterial
+	assert(not bool(player.matthew_dome_active) and (after == null or is_zero_approx(float(after.get_shader_parameter("ult")))), "ulti kapanınca ulti görünümü söner")
 	assert(int(player.matthew_net_state()[3]) == -1 and is_zero_approx(float(player._matthew_ult_charge)), "ağda ulti kapalı, şarj sıfır")
-	await get_tree().create_timer(0.3).timeout
+	await get_tree().create_timer(ML.Q_GLOW_FADE_MSEC / 1000.0 + 0.2).timeout
+	assert(player.anim.material == null, "Q parıltısı da sönünce görünüm tamamen kalkar")
 	_cleanup()
 
 

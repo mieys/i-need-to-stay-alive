@@ -94,15 +94,21 @@ func test_zamanbuken_cooldown_refund_is_rate_limited() -> void:
 	p.skill2_state = "cooldown"
 	p.skill2_timer = 10.0
 	p._zamanbuken_last_msec = -100000
+	## madde 1239: sayılar kullanıcının eşya düzenleyicisinden (item_tuning) gelir - Items.val'den hesapla, sabit yazma
+	var keep: float = 1.0 - Items.frac("zamanbukenin_eldiveni", "cdr")
+	var gap_msec: int = int(1000.0 / Items.val("zamanbukenin_eldiveni", "per_sec"))
+	assert(keep < 1.0 and gap_msec > 0, "azaltma payı ve hız sınırı var: %f / %d" % [keep, gap_msec])
+	var first: float = 10.0 * keep
 	p.item_on_weapon_attack()
-	assert(absf(p.skill_timer - 9.7) < 0.001, "ilk atış %%3 azaltır: %f" % p.skill_timer)
+	assert(absf(p.skill_timer - first) < 0.001, "ilk atış azaltır: %f" % p.skill_timer)
+	p._zamanbuken_last_msec = Time.get_ticks_msec()
 	for i in range(20):
 		p.item_on_weapon_attack() ## aynı anda onlarca atış (çok silah x yüksek hız)
-	assert(absf(p.skill_timer - 9.7) < 0.001, "0,25 sn dolmadan tekrar azaltmaz: %f" % p.skill_timer)
-	assert(absf(p.skill2_timer - 9.7) < 0.001, "E de aynı kapıdan: %f" % p.skill2_timer)
-	p._zamanbuken_last_msec = Time.get_ticks_msec() - 300 ## 0,3 sn geçmiş gibi (headless'te gerçek bekleme zamanı güvenilmez)
+	assert(absf(p.skill_timer - first) < 0.001, "sınır dolmadan tekrar azaltmaz: %f" % p.skill_timer)
+	assert(absf(p.skill2_timer - first) < 0.001, "E de aynı kapıdan: %f" % p.skill2_timer)
+	p._zamanbuken_last_msec = Time.get_ticks_msec() - gap_msec - 50 ## sınır geçmiş gibi (headless'te gerçek bekleme zamanı güvenilmez)
 	p.item_on_weapon_attack()
-	assert(absf(p.skill_timer - 9.7 * 0.97) < 0.001, "0,25 sn sonra yine azaltır: %f" % p.skill_timer)
+	assert(absf(p.skill_timer - first * keep) < 0.001, "sınır geçince yine azaltır: %f" % p.skill_timer)
 	_cleanup()
 
 

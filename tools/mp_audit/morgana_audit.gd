@@ -40,7 +40,7 @@ func _sample(el: float) -> void:
 	if who == null:
 		return
 	var clip: String = str((who.get("anim") as AnimatedSprite2D).animation)
-	for pre in ["throw_", "command_"]:
+	for pre in ["raise_", "command_"]:
 		if clip.begins_with(pre):
 			_mark("klip." + clip, "%.2f sn" % el)
 	var by_kind: Dictionary = {"warrior": 0, "archer": 0}
@@ -56,6 +56,7 @@ func _sample(el: float) -> void:
 			var d: Vector2 = (u.get("_charge_to") as Vector2) - (u.get("_charge_from") as Vector2)
 			_out["hucum.yol"] = d.round()
 			_out["hucum.bitis_" + str(u.get("network_instance_id") if _role == "client" else _id_of(who, u))] = (u.get("_charge_to") as Vector2).round()
+	_sample_raise(who.get("anim") as AnimatedSprite2D, clip)
 	var lit: int = 0
 	for u in get_nodes_in_group("necro_units"):
 		var aura: Variant = u.get("_aura")
@@ -84,6 +85,28 @@ func _sample(el: float) -> void:
 	_out["ok.en_cok"] = maxi(int(_out.get("ok.en_cok", 0)), arrows)
 
 
+func _sample_raise(spr: AnimatedSprite2D, clip: String) -> void:
+	var Raise: GDScript = load("res://scripts/necro_raise.gd")
+	if not Raise.is_raise_anim(clip) or not spr.is_playing():
+		return
+	var n: int = 0
+	for u in get_nodes_in_group("necro_units"):
+		if not u.call("is_rising") or not (u as Node2D).visible:
+			continue
+		n += 1
+		var up: float = 1.0 - float(u.get("_aura").get("sink")) / float(u.get("_rise_depth"))
+		var gap: float = absf(up - float(Raise.hand_lift(spr.frame)))
+		_out["kaldir.fark_en_cok"] = snappedf(maxf(float(_out.get("kaldir.fark_en_cok", 0.0)), gap), 0.01)
+		_out["kaldir._top"] = float(_out.get("kaldir._top", 0.0)) + gap
+		_out["kaldir._say"] = int(_out.get("kaldir._say", 0)) + 1
+		_out["kaldir.fark_ort"] = snappedf(float(_out["kaldir._top"]) / float(_out["kaldir._say"]), 0.01)
+	_out["kaldir.birlikte"] = maxi(int(_out.get("kaldir.birlikte", 0)), n)
+	for c in current_scene.get_children():
+		var sc: Script = c.get_script()
+		if sc != null and (sc.resource_path.ends_with("fx_necro_emerge.gd") or sc.resource_path.ends_with("fx_necro_raise.gd")):
+			_out["kaldir.fx." + sc.resource_path.get_file()] = true
+
+
 func _id_of(rp: Node, u: Node) -> String:
 	var d: Dictionary = rp.get("_pet_visuals")
 	for k in d:
@@ -92,10 +115,38 @@ func _id_of(rp: Node, u: Node) -> String:
 	return "?"
 
 
+var _pad: _Pad = _Pad.new()
+
+
 func _tap(action: String) -> void:
-	Input.action_press(action)
-	await _wait(0.1)
-	Input.action_release(action)
+	_pad.press(action)
+
+
+class _Pad extends RefCounted:
+	var frames: Dictionary = {}
+
+	func press(action: StringName) -> void:
+		frames[action] = -1
+
+	func move_vector() -> Vector2:
+		return Vector2.ZERO
+
+	func just_pressed(action: StringName) -> bool:
+		if not frames.has(action):
+			return false
+		var now: int = Engine.get_physics_frames()
+		if int(frames[action]) < 0:
+			frames[action] = now
+		if int(frames[action]) == now:
+			return true
+		frames.erase(action)
+		return false
+
+	func held(action: StringName) -> bool:
+		return frames.has(action)
+
+	func spirit_id() -> String:
+		return ""
 
 
 func _run() -> void:
@@ -142,6 +193,9 @@ func _run() -> void:
 	var spawner: Node = current_scene.get_node_or_null("EnemySpawner")
 	_t0 = Time.get_ticks_msec()
 	var did: Dictionary = {}
+	if _role == "client":
+		player.set("input_override", _pad)
+		_leave_ward(player)
 	while true:
 		paused = false
 		var el: float = float(Time.get_ticks_msec() - _t0) / 1000.0
@@ -213,6 +267,25 @@ func _run() -> void:
 	_log("bitti")
 	await _wait(2.0)
 	quit()
+
+
+func _leave_ward(player: Node2D) -> void:
+	var siege: GDScript = load("res://scripts/house_siege.gd")
+	var from: Vector2 = player.global_position
+	for ring in range(0, 40):
+		for k in 16:
+			var p: Vector2 = from + Vector2.from_angle(TAU * k / 16.0) * 40.0 * ring
+			var open: bool = true
+			for off: Vector2 in [Vector2.ZERO, Vector2(80, 0), Vector2(-80, 0), Vector2(0, 80), Vector2(0, -80), Vector2(300, 0)]:
+				if siege.call("ward_catches", p + off + Vector2(0.0, 12.0)) or _gm.call("is_position_blocked_by_walls", p + off):
+					open = false
+					break
+			if open:
+				player.global_position = p
+				player.reset_physics_interpolation()
+				_log("alan disi: %s -> %s" % [from.round(), p.round()])
+				return
+	_log("HATA koruma alani disinda bos yer yok")
 
 
 func _wait(sec: float) -> void:

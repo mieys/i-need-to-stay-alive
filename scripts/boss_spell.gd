@@ -1,6 +1,7 @@
 extends Node2D
 
 
+const EnemyTime := preload("res://scripts/enemy_time.gd")
 const PaladinDome := preload("res://scripts/paladin_dome.gd")
 const PembeWall := preload("res://scripts/pembe_wall.gd")
 const KalkanGuard := preload("res://scripts/kalkan_guard.gd")
@@ -39,10 +40,12 @@ func _ready() -> void:
 	sp.sprite_frames = FxUtil.frames_from_strip(FLY_PATH, 36, 40, &"fly", 14.0, true)
 	sp.scale = Vector2.ONE * 0.9
 	add_child(sp)
+	EnemyTime.slow_anim(sp)
 	sp.play(&"fly")
 
 
 func _physics_process(delta: float) -> void:
+	delta = EnemyTime.dt(delta)
 	_life += delta
 	if _life >= _max_life:
 		queue_free()

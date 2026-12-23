@@ -283,7 +283,8 @@ func test_boomerang_is_chakram() -> void:
 	f.queue_free()
 
 
-## Demirci kademesi stat verir (weapon.gd TIER_*): kademe 5'te hasar x1,40, atış aralığı x0,80; efsunsuz/1. kademe değişmez.
+## Demirci kademesi stat verir (weapon.gd TIER_*): kademe başına TAM saldırı gücü puanı (madde 1173: uzunkılıç %120 -> +14/kademe,
+## kademe 5 = %176), atış aralığı kademe 5'te x0,80; efsunsuz/1. kademe değişmez.
 func test_tier_gives_damage_and_fire_rate() -> void:
 	var w: Node2D = _local_weapon("res://scenes/weapon_uzunkilic.tscn")
 	w.call("set_damage_bonus", 100.0) ## taban hasar 0; hasar gücünden gelir
@@ -292,17 +293,17 @@ func test_tier_gives_damage_and_fire_rate() -> void:
 	assert(base_dmg > 0.0 and base_rate > 0.0, "taban değerleri")
 	w.call("set_enchant", {"id": "ates_nefesi", "ups": [0, 1, 2], "final": false})
 	assert(int(w.get("enchant_glow_tier")) == 4, "3 geliştirme = kademe 4")
-	assert(is_equal_approx(float(w.get("damage")), base_dmg * 1.3), "kademe 4 hasar x1,3, bulunan %f / %f" % [float(w.get("damage")), base_dmg])
+	assert(is_equal_approx(float(w.get("damage")), base_dmg * 162.0 / 120.0), "kademe 4 hasar %%162 / %%120, bulunan %f / %f" % [float(w.get("damage")), base_dmg])
 	assert(is_equal_approx(float(w.get("fire_rate")), base_rate * 0.85), "kademe 4 atış aralığı x0,85")
 	w.call("set_enchant", {})
 	assert(is_equal_approx(float(w.get("damage")), base_dmg) and is_equal_approx(float(w.get("fire_rate")), base_rate), "efsun kalkınca eski stat")
-	## Final sonrası güçlendirme (madde 297): parıltı kademesi 5'te kalır, stat sürer (+%10 taban hasar, kademe V hızının +%5'i).
+	## Final sonrası güçlendirme (madde 297): parıltı kademesi 5'te kalır, stat sürer (+14 puan hasar, kademe V hızının +%5'i).
 	w.call("set_enchant", {"id": "ates_nefesi", "ups": [0, 1, 2, 3], "final": true, "plus": 3})
 	assert(int(w.get("enchant_glow_tier")) == 5, "güçlendirme parıltı kademesini 5'in üstüne taşımaz")
-	assert(is_equal_approx(float(w.get("damage")), base_dmg * 1.7), "V +3 hasar x1,7, bulunan %f / %f" % [float(w.get("damage")), base_dmg])
+	assert(is_equal_approx(float(w.get("damage")), base_dmg * 218.0 / 120.0), "V +3 hasar %%218 / %%120, bulunan %f / %f" % [float(w.get("damage")), base_dmg])
 	assert(is_equal_approx(float(w.get("fire_rate")), base_rate * 0.8 / 1.15), "V +3 atış aralığı x0,8 / 1,15")
 	w.call("set_enchant", {"id": "ates_nefesi", "ups": [0, 1], "final": false, "plus": 3})
-	assert(is_equal_approx(float(w.get("damage")), base_dmg * 1.2), "final alınmadan 'plus' sayılmaz")
+	assert(is_equal_approx(float(w.get("damage")), base_dmg * 148.0 / 120.0), "final alınmadan 'plus' sayılmaz")
 	w.get_parent().queue_free()
 
 

@@ -216,7 +216,7 @@ func _ready() -> void:
 	var specs: Array = [
 		["EN İYİLER", "Tek koşu rekorları ve toplamlar", FM.tex_icon(load("res://assets/items/kralin_kadehi.png"))],
 		["BAŞARIMLAR", Loc.t("%d / %d açıldı") % [unlocked, AchievementsScript.DEFS.size()], FM.tex_icon(load("res://assets/items/lutuf_madalyonu.png"))],
-		["KONTRATLAR", _contract_sub(), FM.tex_icon(load("res://assets/items/kralin_kadehi.png"))],
+		["HARİTA GÖREVLERİ", _contract_sub(), FM.tex_icon(load("res://assets/items/kralin_kadehi.png"))],
 	]
 	for i in specs.size():
 		var sp: Array = specs[i]
@@ -637,8 +637,8 @@ func _build_contracts() -> void:
 		else:
 			active.append(d)
 	if active.is_empty() and done.is_empty():
-		_section("KONTRATLAR")
-		_add_row("none", Pic.new(P_FLAG, gl, 3), "Henüz kontrat yok", "Haritalar açıldıkça kontratlar da açılır", null)
+		_section("HARİTA GÖREVLERİ")
+		_add_row("none", Pic.new(P_FLAG, gl, 3), "Henüz görev yok", "Haritalar açıldıkça görevler de açılır", null)
 		return
 	if not active.is_empty():
 		_section("AKTİF", "%d" % active.size())

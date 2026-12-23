@@ -13,8 +13,8 @@ const POISON_DRIP_PATH := "res://scripts/poison_drip_fx.gd"
 const ChakramMillScript := preload("res://scripts/chakram_mill_fx.gd")
 const CHAKRAM_PROJ_PATH := "res://scripts/boomerang_projectile.gd"
 const SpriteFxScript := preload("res://scripts/fx_enchant_sprite.gd")
-const ComboLeapScript := preload("res://scripts/fx_combo_leap.gd")
 const EnchantLayer := preload("res://scripts/enchant_layer.gd")
+const SekmeSoundScript := preload("res://scripts/sekme_sound.gd")
 
 
 static func play(tree: SceneTree, kind: String, pos: Vector2, data: Dictionary = {}) -> void:
@@ -48,13 +48,6 @@ static func spawn(tree: SceneTree, kind: String, pos: Vector2, data: Dictionary 
 				ch.setup_positions(pos, Vector2(data.get("to", pos)))
 			if data.has("color"):
 				ch.modulate = Color(data["color"])
-		"leap":
-			var lp := Node2D.new()
-			lp.set_script(ComboLeapScript)
-			lp.set("to_off", Vector2(data.get("to", pos)) - pos)
-			lp.set("color", Color(data.get("color", Color.WHITE)))
-			root.add_child(lp)
-			lp.global_position = pos
 		"bolt":
 			var bolt: Node2D = StormStrikeScene.instantiate() as Node2D
 			bolt.set("warn_time", float(data.get("warn", 0.05)))
@@ -101,6 +94,8 @@ static func spawn(tree: SceneTree, kind: String, pos: Vector2, data: Dictionary 
 		"chakram_leg":
 			(load(CHAKRAM_PROJ_PATH) as GDScript).call("apply_net_leg", int(data.get("pid", 0)), pos, Vector2(data.get("to", pos)))
 		"sprite":
+			if bool(data.get("sekme", false)):
+				SekmeSoundScript.play(tree, pos)
 			SpriteFxScript.spawn(tree, pos, data)
 		"tiles":
 			var to: Vector2 = Vector2(data.get("to", pos))

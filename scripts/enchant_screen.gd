@@ -650,8 +650,7 @@ func _on_card_pressed(i: int) -> void:
 		var choice: Dictionary = _choices[i]
 		if str(choice.get("type", "")) == "gold" and is_instance_valid(card):
 			choice = choice.duplicate()
-			choice["fx_from"] = _chest_center if intro_chest else card.get_global_transform_with_canvas() * (card.size * 0.5)
-			choice["fx_source"] = "elite_chest" if intro_chest else ""
+			choice["fx_direct"] = true
 		enchant_chosen.emit(choice))
 
 

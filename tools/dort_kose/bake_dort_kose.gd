@@ -41,6 +41,8 @@ func _init() -> void:
 		carried += _carry(src, n)
 	for l: Node in root.find_children("*", "TileMapLayer", true, false):
 		(l as TileMapLayer).texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	if TMX_PATH.ends_with("/antrenman.tmx"):
+		_grow_ground(root)
 	main_root.free()
 	_set_owner(root, root)
 	var packed := PackedScene.new()
@@ -57,6 +59,23 @@ func _init() -> void:
 		return
 	print("Dört Köşe bake tamamlandı: %s (ana haritadan taşınan materyal: %d)" % [OUT_PATH, carried])
 	quit(0)
+
+
+const ANTRENMAN_PAY := Rect2i(-16, -12, 72, 48)
+
+
+## Önizleme kamerası karaktere kilitli (2026-12-23): karakter alanın kenarına sıçrayınca kadrajın dışı boş kalmasın.
+## Yalnız düz çimen; oynanan alan değişmez (map_profiles.gd "oyun_alani").
+func _grow_ground(root: Node) -> void:
+	for path: String in ["Yer/Zemin Toprak", "Yer/Zemin Çimen"]:
+		var l := root.get_node(path) as TileMapLayer
+		var inner: Rect2i = l.get_used_rect()
+		var sid: int = l.get_cell_source_id(inner.position)
+		var at: Vector2i = l.get_cell_atlas_coords(inner.position)
+		for y in range(ANTRENMAN_PAY.position.y, ANTRENMAN_PAY.end.y):
+			for x in range(ANTRENMAN_PAY.position.x, ANTRENMAN_PAY.end.x):
+				if not inner.has_point(Vector2i(x, y)):
+					l.set_cell(Vector2i(x, y), sid, at)
 
 
 func _carry(src: Node, dst: Node) -> int:

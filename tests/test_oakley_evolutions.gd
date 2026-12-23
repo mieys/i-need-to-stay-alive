@@ -134,9 +134,9 @@ func test_card_texts_match_constants() -> void:
 	assert(d["oakley_q4"].contains("%%%d ihtimalle" % int(round(OakleyBeeGuard.FLOWER_DUST_CHANCE * 100.0))) and d["oakley_q4"].contains("en fazla %d çiçek" % OakleyBeeGuard.FLOWER_DUST_MAX), "q4 metni")
 	assert(d["oakley_qf"].contains("%d birim" % int(Enemy.BEE_PLAGUE_RADIUS)), "qf metni")
 	assert(d["oakley_e1"].contains("%%%d azalır" % int(round((1.0 - p.EVO_OAKLEY_E_CD_MULT) * 100.0))), "e1 metni")
-	assert(d["oakley_e2"].contains("%%%d'ına" % int(round(p.EVO_OAKLEY_E_DAMAGE_RATIO * 100.0))) and is_equal_approx(VineScript.DAMAGE_RATIO, 0.40), "e2 metni")
+	assert(d["oakley_e2"].contains("%%%d'sine" % int(round(p.EVO_OAKLEY_E_DAMAGE_RATIO * 100.0))) and d["oakley_e2"].contains("%%%d'inden" % int(round(VineScript.DAMAGE_RATIO * 100.0))) and d["oakley_e2"].contains("saniyelik"), "e2 metni")
 	assert(d["oakley_e3"].contains("%d'ten %d'e" % [p.OAKLEY_VINES_COUNT, p.EVO_OAKLEY_E_VINE_COUNT]), "e3 metni")
-	assert(d["oakley_e4"].contains("%d saniyeden %d saniyeye" % [int(VineScript.ROOT_DURATION), int(p.EVO_OAKLEY_E_ROOT_DURATION)]) and d["oakley_e4"].contains("%%%d'ye" % int(round(p.EVO_OAKLEY_E_BOSS_SLOW * 100.0))), "e4 metni")
+	assert(d["oakley_e4"].contains("%d saniyeden 3,5 saniyeye" % int(VineScript.ROOT_DURATION)) and is_equal_approx(p.EVO_OAKLEY_E_ROOT_DURATION, 3.5) and d["oakley_e4"].contains("%%%d'ye" % int(round(p.EVO_OAKLEY_E_BOSS_SLOW * 100.0))), "e4 metni")
 	assert(d["oakley_ef"].contains("%%%d fazla" % int(round(p.EVO_OAKLEY_E_VULN * 100.0))), "ef metni")
 	assert(d["oakley_r1"].contains("%d yerine %d saniye" % [int(OakleyTree.DURATION), int(OakleyTree.DURATION + p.EVO_OAKLEY_R_EXTRA_DURATION)]) and d["oakley_r1"].contains("%%%d büyür" % int(round((p.EVO_OAKLEY_R_ZONE_MULT - 1.0) * 100.0))), "r1 metni")
 	assert(d["oakley_r2"].contains("%%%d artar" % int(round((p.EVO_OAKLEY_R_FRUIT_MULT - 1.0) * 100.0))) and d["oakley_r2"].contains("%d yerine %d çiçek" % [OakleyTree.FLOWER_OFFSETS.size(), p.EVO_OAKLEY_R_FLOWER_COUNT]), "r2 metni")
@@ -390,8 +390,15 @@ func test_vine_defaults_without_evolutions() -> void:
 	var vine: Node2D = _make_vine({})
 	vine._target = e
 	vine._on_hit()
-	assert(is_equal_approx(e.damage, 50.0 * 0.40), "temel hasar SG x %40")
-	assert(e.roots.size() == 1 and is_equal_approx(float(e.roots[0][0]), 4.0), "temel sabitleme 4 sn")
+	assert(is_equal_approx(e.damage, 0.0), "isabet anında hasar yok, saniyelik tik başlar")
+	vine._tick_bound(0.5)
+	assert(is_equal_approx(e.damage, 0.0), "ilk saniye dolmadan hasar yok")
+	vine._tick_bound(0.5)
+	assert(is_equal_approx(e.damage, 50.0 * 0.35), "temel tik SG x %35")
+	for i in range(10):
+		vine._tick_bound(1.0)
+	assert(is_equal_approx(e.damage, 50.0 * 0.35 * 2.0), "2 sn sabitlemede en çok 2 tik")
+	assert(e.roots.size() == 1 and is_equal_approx(float(e.roots[0][0]), 2.0), "temel sabitleme 2 sn")
 	assert(e.elements.is_empty(), "evrimsiz: zayıflık yok")
 	_cleanup()
 
@@ -406,33 +413,41 @@ func test_vine_damages_each_target_once_per_cast() -> void:
 		v._target = e
 		v._on_hit()
 	var one_hit: float = float(p.damage_bonus) * VineScript.DAMAGE_RATIO
-	assert(is_equal_approx(e.damage, one_hit), "tek kullanımda tek hasar: %f" % e.damage)
+	for v in vines:
+		v._tick_bound(1.0)
+	assert(is_equal_approx(e.damage, one_hit), "tek kullanımda saniyede tek hasar: %f" % e.damage)
 	assert(e.roots.size() == 3, "sabitleme her isabette sürer")
 	p._oakley_vine_damaged.clear()
 	var again: Node = vines[0]
 	again._target = e
 	again._on_hit()
+	for v in vines:
+		v._tick_bound(1.0)
 	assert(is_equal_approx(e.damage, one_hit * 2.0), "6 sn'lik yeni döngü yeniden hasar verir")
 	_cleanup()
 
 
 func test_vine_evolution_values() -> void:
 	get_tree().current_scene = self
-	var evo := {"damage_ratio": 0.6, "root_duration": 6.0, "boss_slow": 0.5, "vuln": 0.25}
+	var evo := {"damage_ratio": 0.50, "root_duration": 3.5, "boss_slow": 0.5, "vuln": 0.25}
 	var e := _fake_enemy(Vector2(300.0, 300.0))
 	var vine: Node2D = _make_vine(evo)
 	vine._target = e
 	vine._on_hit()
-	assert(is_equal_approx(e.damage, 50.0 * 0.6), "Dikenli Sarmaşık: SG x %60")
-	assert(is_equal_approx(float(e.roots[0][0]), 6.0), "Sıkı Dolanma: 6 sn")
-	assert(e.elements.size() == 1 and e.elements[0][0] == "vuln" and is_equal_approx(float(e.elements[0][1]["pct"]), 0.25) and is_equal_approx(float(e.elements[0][1]["dur"]), 6.0), "Kök Hapishanesi: +%25 hasar, sabitleme süresi kadar")
+	vine._tick_bound(1.0)
+	assert(is_equal_approx(e.damage, 50.0 * 0.50), "Dikenli Sarmaşık: tik SG x %50")
+	for i in range(20):
+		vine._tick_bound(0.5)
+	assert(is_equal_approx(e.damage, 50.0 * 0.50 * 3.0), "Sıkı Dolanma: 3,5 sn boyunca 3 tik")
+	assert(is_equal_approx(float(e.roots[0][0]), 3.5), "Sıkı Dolanma: 3,5 sn")
+	assert(e.elements.size() == 1 and e.elements[0][0] == "vuln" and is_equal_approx(float(e.elements[0][1]["pct"]), 0.25) and is_equal_approx(float(e.elements[0][1]["dur"]), 3.5), "Kök Hapishanesi: +%25 hasar, sabitleme süresi kadar")
 	var boss := _fake_enemy(Vector2(300.0, 300.0))
 	boss.is_boss = true
 	var vine2: Node2D = _make_vine(evo)
 	vine2._target = boss
 	vine2._on_hit()
 	assert(boss.roots.is_empty() and boss.slows.size() == 1, "boss sabitlenmez, yavaşlar")
-	assert(is_equal_approx(float(boss.slows[0][0]), 0.5) and is_equal_approx(float(boss.slows[0][1]), 6.0), "boss yavaşlatması %50 / 6 sn")
+	assert(is_equal_approx(float(boss.slows[0][0]), 0.5) and is_equal_approx(float(boss.slows[0][1]), 3.5), "boss yavaşlatması %50 / 3,5 sn")
 	assert(boss.elements.size() == 1, "yavaşlatılan boss da zayıflar")
 	_cleanup()
 
@@ -450,8 +465,8 @@ func test_cast_spawns_five_vines_with_evolutions() -> void:
 	var vines: Array = get_tree().get_nodes_in_group("oakley_vines")
 	assert(vines.size() == 5, "Çok Filiz: 5 sarmaşık (bulunan %d)" % vines.size())
 	for v in vines:
-		assert(is_equal_approx(float(v.get("_damage_ratio")), 0.6) and is_equal_approx(float(v.get("_vuln")), 0.25), "evrim değerleri sarmaşığa gitmeli")
-		assert(is_equal_approx(float(v.get("_root_duration")), 4.0), "e4 alınmadı: sabitleme 4 sn")
+		assert(is_equal_approx(float(v.get("_damage_ratio")), 0.50) and is_equal_approx(float(v.get("_vuln")), 0.25), "evrim değerleri sarmaşığa gitmeli")
+		assert(is_equal_approx(float(v.get("_root_duration")), 2.0), "e4 alınmadı: sabitleme 2 sn")
 	_cleanup()
 
 

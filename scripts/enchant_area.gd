@@ -378,7 +378,7 @@ func _on_expire() -> void:
 
 func _poison_cloud_tick() -> void:
 	for e in _enemies_in(float(p.get("radius", 80.0))):
-		_elem(e, "poison", {"dps": float(p.get("dps", 1.0)), "cap": float(Enemy.POISON_CHAIN_CAP), "dur": 6.0, "stacks": 1, "quiet": true})
+		_elem(e, "poison", {"dps": float(p.get("dps", 1.0)), "cap": float(p.get("cap", 20.0)), "dur": 6.0, "stacks": 1, "quiet": true})
 
 
 func _steam_fog_tick() -> void:
@@ -594,13 +594,6 @@ func _line_effect(e: Node) -> void:
 				_elem(e, "mark", {"stacks": 1, "cap": 20})
 
 
-func _combo_hit(e: Node) -> void:
-	if has_meta("combo_hit"):
-		var cb: Variant = get_meta("combo_hit")
-		if cb is Callable and (cb as Callable).is_valid():
-			(cb as Callable).call(e)
-
-
 func _process_blade(delta: float) -> void:
 	var dir: Vector2 = Vector2(p.get("dir", Vector2.RIGHT)).normalized()
 	var step: float = float(p.get("speed", 900.0)) * delta
@@ -616,11 +609,6 @@ func _process_blade(delta: float) -> void:
 			continue
 		_hit_once[id] = true
 		_hit(e, float(p.get("damage", 10.0)))
-		_combo_hit(e)
-		if has_meta("combo_beh"):
-			var cb: Variant = get_meta("combo_beh")
-			if is_instance_valid(cb):
-				(cb as Node).call("combo_emit", "wave_hit", {"t": e, "pos": e.global_position})
 		if int(p.get("mark", 0)) > 0:
 			_elem(e, "mark", {"stacks": int(p["mark"]), "cap": 20})
 		var push: float = float(p.get("push", 0.0))
@@ -686,7 +674,6 @@ func _process_orbit_thing(delta: float) -> void:
 		var dmg: float = float(p.get("damage", 0.0))
 		if dmg > 0.0:
 			_hit(e, dmg)
-			_combo_hit(e)
 		if float(p.get("knock", 0.0)) > 0.0 and not e.is_boss:
 			var aw: Vector2 = e.global_position - _origin
 			_elem(e, "knock", {"dir": aw.normalized() if aw.length() > 1.0 else Vector2.RIGHT, "dist": float(p["knock"]), "quiet": true})

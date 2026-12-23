@@ -1,6 +1,7 @@
 extends Node2D
 
 
+const EnemyTime := preload("res://scripts/enemy_time.gd")
 const PaladinDome := preload("res://scripts/paladin_dome.gd")
 const PembeWall := preload("res://scripts/pembe_wall.gd")
 const KalkanGuard := preload("res://scripts/kalkan_guard.gd")
@@ -45,10 +46,12 @@ func _ready() -> void:
 	anim.scale = Vector2.ONE * TEXEL
 	anim.sprite_frames = _sprite_frames()
 	add_child(anim)
+	EnemyTime.slow_anim(anim)
 	anim.play(&"fly")
 
 
 func _physics_process(delta: float) -> void:
+	delta = EnemyTime.dt(delta)
 	_life += delta
 	var step: float = _speed * delta
 	var prev_pos: Vector2 = global_position
@@ -110,6 +113,7 @@ func _splash() -> void:
 		fx.z_index = 11
 		fx.position = global_position
 		tree.current_scene.add_child(fx)
+		EnemyTime.slow_anim(fx)
 		fx.play(&"end")
 		fx.animation_finished.connect(fx.queue_free)
 	queue_free()

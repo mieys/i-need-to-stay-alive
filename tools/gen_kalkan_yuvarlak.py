@@ -1,31 +1,33 @@
 # -*- coding: utf-8 -*-
-"""YUVARLAK KALKAN görünüşleri (2026-11-13, kullanıcı: eski kalkan "ai", sayfadan altın çerçeveli perçinli yuvarlak tahta kalkanı seçti;
-"farklı yönlere uyması gerekiyor, halihazırda kullandığımız kalkan gibi olsun, yoksa frizbi gibi olur").
+"""KALKAN görünüşleri: tek ön çizimden ikon + 5 yönlü görünüş + hayalet üretir.
 
-Kaynak: assets/weapons/kalkan/kaynak/yuvarlak_kalkan.png (32x32 ön görünüş, kullanıcının seçtiği çizim, DOKUNMA).
-Bu betik ondan scripts/kalkan_bash_math.gd'nin beklediği 5 görünüşü türetir (VIEW_YAWS 0 / 50 / 72 / 130 / 180; sola bakanları kod
-flip_h ile aynalar):
-  0   ön     = çizimin kendisi
-  50  / 72   = ön yüz yatayda cos(yaw) kadar daralır, sol kenarda kalınlık (altın çember yanı) görünür
-  130        = arka yüz daralır, kalınlık sağda (eski görünüşlerle aynı taraf)
-  180 arka   = aynalanmış, koyulaştırılmış tahta + perçin arkaları + deri kulp
-Sanat pikseli 1:1 (weapon_tier_art.gd WORLD_PX x SIZE_MULT, diğer 32 px silahlarla aynı yoğunluk); 48 px hücrenin ortasına (eskisiyle
-aynı merkez ~(24,25)) oturur.
+Varsayılan (2026-12-22, kullanıcı seçimi): "sivri" = çelik çerçeveli, ortası sivri demirli ahşap kalkan
+  (kaynak/sivri_kalkan.png = craftpix 883583 Transperent/Icon7).
+Eski (2026-11-13): "yuvarlak" = altın çerçeveli perçinli kalkan (Icon3); geri dönmek için --yuvarlak.
+Kaynak çizimlere DOKUNMA.
 
-Çıktılar (5 kademe dosyasına AYNI sanat - görünüş kademeyle değişmez, madde 402):
-  assets/weapons/zanaat/kalkan_L<1..5>.png  ikon = ön görünüş
+Görünüşler scripts/kalkan_bash_math.gd VIEW_YAWS sırasında (0 / 50 / 72 / 130 / 180; sola bakanları kod flip_h ile aynalar):
+  0 ön = çizimin kendisi; 50 / 72 = ön yüz cos(yaw) kadar daralır, sol kenarda kalınlık;
+  130 = arka yüz daralır, kalınlık sağda; 180 arka = aynalı, koyu tahta + deri kulp.
+"sivri"de orta demir ayrı katmandır: yandan bakışta yüzün önüne taşar (BOSS_H), arkada görünmez (altı tahtayla dolar).
+Sanat pikseli 1:1; 48 px hücrenin ortasına (24,25) oturur.
+
+Çıktılar (görünüş/hayalet 5 kademe dosyasına AYNI sanat - görünüş kademeyle değişmez, madde 402):
+  assets/weapons/zanaat/kalkan_L1.png       ikon = ön görünüş
   assets/weapons/kalkan/views_L<1..5>.png   5 görünüş yan yana (5 x 48)
   assets/fx/kalkan/ghost_L<1..5>.png        aynı görünüşlerin düz altın-krem silüeti (hayalet kalkan)
-Çalıştırma: python tools/gen_kalkan_yuvarlak.py   (halka/duvar efektleri hâlâ tools/gen_kalkan_fx.py'de; o betik artık görünüş YAZMAZ)
+Çalıştırma: python tools/gen_kalkan_yuvarlak.py [--yuvarlak]   (halka/duvar efektleri tools/gen_kalkan_fx.py'de)
 """
 import math
 import os
+import sys
 
 import numpy as np
 from PIL import Image
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-SRC = os.path.join(ROOT, "assets", "weapons", "kalkan", "kaynak", "yuvarlak_kalkan.png")
+ROUND = "--yuvarlak" in sys.argv
+SRC = os.path.join(ROOT, "assets", "weapons", "kalkan", "kaynak", "yuvarlak_kalkan.png" if ROUND else "sivri_kalkan.png")
 ART_OUT = os.path.join(ROOT, "assets", "weapons", "zanaat")
 VIEW_OUT = os.path.join(ROOT, "assets", "weapons", "kalkan")
 FX_OUT = os.path.join(ROOT, "assets", "fx", "kalkan")
@@ -45,6 +47,12 @@ STRAP_OL = (26, 3, 0, 255)
 RIVET = (219, 227, 232, 255)
 RIVET_SH = (169, 199, 207, 255)
 RIVET_BACK = (75, 60, 10, 255)
+
+BOSS_H = 3.0  # orta demirin yüzden çıkıntısı (sanat px)
+if not ROUND:
+    OUTLINE = (5, 9, 12, 255)
+    EDGE_LIGHT = (159, 183, 193, 255)  # çelik çerçevenin yanı (kaynaktaki tonlar)
+    EDGE_DARK = (81, 88, 92, 255)
 
 
 def load_src():
@@ -88,6 +96,97 @@ def back_face(face):
     return b
 
 
+def split_boss(face):
+    """Sivri kalkan: (orta demirsiz yüz, yalnız orta demir). Demirin altı aynı sütunun tahtasıyla dolar."""
+    h, w = face.shape[:2]
+    rgb = face[..., :3].astype(np.int32)
+    opaque = face[..., 3] > 0
+    warm = opaque & (rgb[..., 0] > rgb[..., 2] + 8)
+    cool = opaque & ~warm
+    boss = np.zeros((h, w), bool)
+    stack = [(14, 13)]
+    while stack:
+        y, x = stack.pop()
+        if boss[y, x] or not cool[y, x] or not (11 <= y <= 24 and 8 <= x <= 17):
+            continue
+        boss[y, x] = True
+        stack += [(y - 1, x), (y + 1, x), (y, x - 1), (y, x + 1)]
+    plain = face.copy()
+    for x in range(w):
+        ys = [y for y in range(h) if warm[y, x]]
+        if not ys:
+            continue
+        for y in np.nonzero(boss[:, x])[0]:
+            above = [v for v in ys if v < y] or ys
+            top = above[-1]
+            plain[y, x] = face[above[-1 - (int(y) - top) % len(above)], x]
+    only = np.zeros_like(face)
+    only[boss] = face[boss]
+    return plain, only
+
+
+def back_face_pointed(plain):
+    """Arka yüz: çelik çerçeve aynen (ayna), tahta koyu, ortada deri kulp."""
+    b = plain[:, ::-1].copy()
+    rgb = b[..., :3].astype(np.int32)
+    wood = (b[..., 3] > 0) & (rgb[..., 0] > rgb[..., 2] + 8)
+    b[wood, :3] = (b[wood, :3].astype(np.float32) * 0.72).astype(np.uint8)
+    gy, x0, x1 = 14, 7, 19
+    b[gy - 2:gy + 3, x0 - 1:x1 + 2] = STRAP_OL
+    b[gy - 1, x0:x1 + 1] = STRAP_HI
+    b[gy:gy + 2, x0:x1 + 1] = STRAP
+    for x in (x0, x1):
+        b[gy - 1, x] = RIVET
+        b[gy, x] = RIVET_SH
+    return b
+
+
+def add_boss(img, boss, yaw):
+    """Orta demir: parlak çekirdek daralır, yüzün önüne kayar, çevresine 1 px çizgi (daralınca kendi koyu kenarı rengi yutmasın)."""
+    h, w = boss.shape[:2]
+    c = abs(math.cos(math.radians(yaw)))
+    t = img.shape[1] - max(3, int(round(w * c)))
+    core = boss.copy()
+    core[core[..., :3].astype(np.int32).sum(axis=2) < 150] = 0
+    xs = np.nonzero(core[..., 3].any(axis=0))[0]
+    part = core[:, xs[0]:xs[-1] + 1]
+    pw = max(3, int(round(part.shape[1] * c)))
+    cx = t + (xs[0] + xs[-1] + 1) / 2.0 * c + BOSS_H * math.sin(math.radians(yaw))
+    x0 = int(round(cx - pw / 2.0))
+    out = np.zeros((h, max(img.shape[1], x0 + pw + 1), 4), np.uint8)
+    out[:, :img.shape[1]] = img
+    pm = np.zeros(out.shape[:2], bool)
+    for y in range(h):
+        src = np.nonzero(part[y, :, 3])[0]
+        if not len(src):
+            continue
+        n = max(1, int(round(len(src) * c)))
+        a = x0 + (pw - n) // 2
+        for k in range(n):
+            out[y, a + k] = part[y, src[min(len(src) - 1, int((k + 0.5) * len(src) / n))]]
+            pm[y, a + k] = True
+    p = np.pad(pm, 1)
+    grow = p[:-2, 1:-1] | p[2:, 1:-1] | p[1:-1, :-2] | p[1:-1, 2:]
+    out[grow & ~pm] = OUTLINE
+    return out
+
+
+def keep_rim(face, src):
+    """Daralan yüzde çelik çerçeve kaybolmasın: her satırın iki ucunda çizginin içindeki piksel kaynağın çerçeve rengi."""
+    rgb = src[..., :3].astype(np.int32)
+    steel = (src[..., 3] > 0) & (rgb[..., 0] <= rgb[..., 2] + 8) & (rgb.sum(axis=2) > 150)
+    w = src.shape[1]
+    for y in range(face.shape[0]):
+        xs = np.nonzero(face[y, :, 3])[0]
+        if len(xs) < 5:
+            continue
+        for half, x in ((range(0, w // 2), xs[1]), (range(w - 1, w // 2, -1), xs[-2])):
+            hit = [v for v in half if steel[y, v]]
+            if hit:
+                face[y, x] = src[y, hit[0]]
+    return face
+
+
 def squeeze(face, w_new):
     h, w = face.shape[:2]
     cols = [min(w - 1, int((x + 0.5) * w / w_new)) for x in range(w_new)]
@@ -110,14 +209,15 @@ def view(front, back, yaw):
     h, w = src.shape[:2]
     fw = max(3, int(round(w * c)))
     t = max(1, int(round(THICK * math.sin(math.radians(yaw)))))
-    face = squeeze(src, fw)
+    face = squeeze(src, fw) if ROUND else keep_rim(squeeze(src, fw), src)
     W = fw + t
     out = np.zeros((h, W, 4), np.uint8)
     fx = t if yaw < 90 else 0  # ön yüz sağa döner -> kalınlık solda; arka yüzde sağda
     sx = 0 if yaw < 90 else t  # kalınlık (yüzün kaydırılmış silüeti)
     fm = face[..., 3] > 0
     em = np.zeros((h, W), bool)
-    em[:, sx:sx + fw] = fm
+    for k in ([sx] if ROUND else range(0, t + 1)):
+        em[:, k:k + fw] |= fm
     out[em] = EDGE_DARK
     # yanın ortası açık (çember parlaması)
     for y in range(h):
@@ -153,8 +253,20 @@ def ghost(img):
 
 def build():
     front = load_src()
-    back = back_face(front)
-    return [place(view(front, back, y)) for y in YAWS]
+    if ROUND:
+        back = back_face(front)
+        return [place(view(front, back, y)) for y in YAWS]
+    plain, boss = split_boss(front)
+    back = back_face_pointed(plain)
+    out = []
+    for y in YAWS:
+        if y == 0:
+            out.append(place(front))
+        elif y < 90:
+            out.append(place(add_boss(view(plain, back, y), boss, y)))
+        else:
+            out.append(place(view(plain, back, y)))
+    return out
 
 
 def main():
@@ -166,11 +278,11 @@ def main():
     for i, v in enumerate(views):
         vs.paste(v, (i * N, 0))
         gs.paste(ghost(v), (i * N, 0))
+    views[0].save(os.path.join(ART_OUT, "kalkan_L1.png"))
     for lv in range(1, 6):
-        views[0].save(os.path.join(ART_OUT, "kalkan_L%d.png" % lv))
         vs.save(os.path.join(VIEW_OUT, "views_L%d.png" % lv))
         gs.save(os.path.join(FX_OUT, "ghost_L%d.png" % lv))
-    print("yuvarlak kalkan: ikon + görünüş + hayalet yazıldı (L1-L5)", YAWS)
+    print("yuvarlak" if ROUND else "sivri", "kalkan: ikon + görünüş + hayalet yazıldı (L1-L5)", YAWS)
 
 
 if __name__ == "__main__":

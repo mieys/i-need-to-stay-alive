@@ -1,6 +1,7 @@
 extends Node2D
 
 
+const EnemyTime := preload("res://scripts/enemy_time.gd")
 const TEXEL := 1.212
 const ACID_FRAMES := preload("res://assets/fx/enemy_abilities/acid_frames.tres")
 const BURST_FRAMES := preload("res://assets/fx/enemy_abilities/zombie_frames.tres")
@@ -33,22 +34,25 @@ func _ready() -> void:
 	_anim.sprite_frames = ACID_FRAMES
 	_anim.modulate.a = float(data.get("alpha", 1.0))
 	add_child(_anim)
+	EnemyTime.slow_anim(_anim)
 	_anim.play(&"intro")
 	_anim.animation_finished.connect(_on_anim_finished)
 	FxScript.spawn(get_parent(), global_position + Vector2(0.0, -6.0), BURST_FRAMES, &"burst", 3)
-	get_tree().create_timer(_duration + 3.0, false).timeout.connect(func() -> void:
+	EnemyTime.wait(get_tree(), _duration + 3.0).timeout.connect(func() -> void:
 		if is_instance_valid(self):
 			queue_free())
 
 
 func _on_anim_finished() -> void:
 	if _anim.animation == &"intro":
+		EnemyTime.slow_anim(_anim)
 		_anim.play(&"loop")
 	elif _anim.animation == &"outro":
 		queue_free()
 
 
 func _process(delta: float) -> void:
+	delta = EnemyTime.dt(delta)
 	_t += delta
 	if _t >= _duration:
 		if not _outro:

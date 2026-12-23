@@ -28,6 +28,7 @@ Kitler (`menu_dark_kit`, `shop_dark_kit` `PAL_WOOD`, `fire_menu_kit`, `phone_men
 | `PRICE` | #f6d27e | Altın, sayı |
 | `GOOD` / `BAD` | #b5d98a / #f09a80 | Olumlu / uyarı |
 | `SPOT` | #c0803a | Sıcak sahne ışığı |
+| `FILL_OLD` | #a56a28 | Çubukta koşudan önceki dolu kısım (yeni kazanılan kısım `ACCENT`) |
 
 **Anlamlı renkler bu kuralın dışında kalır**, çünkü oyun bilgisi taşır:
 - eşya kademe çerçeveleri (`TIER_COL`), efsun kontürleri, oyuncu renkleri (`PLAYER_COLORS`)
@@ -76,7 +77,7 @@ Kuzey derin orman biyomu bu yüzden kaldırılıyor (ayrı oturum).
 5. Prototipte "şu an" karesi, aynı oyundaki komşu ekranla yan yana bakılarak seçilir. Tek başına güzel olması yetmez.
 
 ## 7. Kalan istisnalar (iş listesi)
-- Buff ipucu hâlâ bej kitte (`ui_kit.gd` / `menu_kit.gd`). Zafer penceresi madde 1257'de koyu ahşaba taşındı.
+- Masaüstünde bej kit (`ui_kit.gd` `window_tight`, yeşil/kırmızı düğme) kalmadı: yeniden başlatma penceresi, dükkandaki diriltme düğmesi ve durum ipucu 2026-12-23'te taşındı. Kalan bej: kapalı eski ekranlar, `perf_probe` ve hata ayıklama ekranları.
 - Silahlar: hepsi 0,575 ızgarasında (kullanıcının kendi çizimleri + madde 412'de oturtulan eski ikonlar). Sandık paket sanatına döndü (madde 409, 0,8). Mermi (0,575) ve silahlar karakter ızgarasından (0,903) ince. Ölçüm ve karşılaştırma: madde 406, `tools/proto_20261106/stil_rehberi/piksel_izgara.py`. Otomatik dönüşüm kullanılamıyor. Yapılacaksa mermi ve sandık üreticilerle elle çizilir, silahları kullanıcı çizer. Karar bekliyor.
 - Mini stat panelinin düz glif simgeleri (madde 262) `LINEAR` süzgeçli. Kullanıcının seçimi olduğu için şimdilik duruyor.
 - Ana menü arka planı (Ocak Başı) mavi-mor sıva duvarlı bir çizim. Bu sahne sanatı, panel rengi değil, o yüzden duruyor.

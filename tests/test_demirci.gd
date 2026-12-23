@@ -130,7 +130,7 @@ func test_q_evolutions() -> void:
 	var player: Node = _make_player()
 	player.apply_skill_evolution("demirci_q4", true)
 	assert(is_equal_approx(float(player._skill_timing_for(DM.Q_SKILL_ID)["cooldown"]), DM.EVO_Q4_COOLDOWN), "q4: 12 sn")
-	assert(is_equal_approx(DM.q_burst_damage(100.0, 1, false), 150.0) and is_equal_approx(DM.q_burst_damage(100.0, 11, false), 250.0), "seviye basina +0,1")
+	assert(is_equal_approx(DM.q_burst_damage(100.0, 1, false), 50.0) and is_equal_approx(DM.q_burst_damage(100.0, 11, false), 190.0), "seviye basina +0,14")
 	assert(is_equal_approx(DM.q_burst_damage(100.0, 60, false), 400.0), "tavan 4 kat")
 	assert(is_equal_approx(DM.q_burst_damage(100.0, 60, true), 500.0) and is_equal_approx(DM.q_taunt_radius(true), DM.Q_TAUNT_RADIUS * 1.3), "q2 / q1")
 	_cleanup()
@@ -281,6 +281,24 @@ func test_bulldozer_capacity_and_evolutions() -> void:
 	var t: Dictionary = player._skill2_timing_for(DM.E_SKILL_ID)
 	assert(is_equal_approx(float(t["duration"]), 5.0) and is_equal_approx(float(t["cooldown"]), 5.5), "e2 / e4: %s" % str(t))
 	assert(is_equal_approx(DM.bull_damage(&"fling", 100.0, 1000.0, 0.0, 0.0, false, true), 2.0 * DM.bull_damage(&"fling", 100.0, 1000.0, 0.0, 0.0, false, false)), "e3: 2 kat")
+	_cleanup()
+
+
+func test_bulldozer_crowd_keeps_airborne_count_bounded() -> void:
+	var player: Node = _bull_player()
+	var pile: Node2D = BuldozerPile.of(player)
+	var es: Array[Node2D] = []
+	for i in BuldozerPile.AIR_MAX + 8:
+		es.append(_enemy(player.global_position + Vector2(40.0 + float(i / 5) * 14.0, -24.0 + float(i % 5) * 12.0)))
+	await _phys(2)
+	for e: Node2D in es:
+		pile._launch(e, Vector2.ZERO, 100.0, 1.0, 0)
+	assert(pile.airborne() == BuldozerPile.AIR_MAX, "havadaki sayısı sınırlı: %d" % pile.airborne())
+	assert(es[es.size() - 1].is_stunned, "sınırı aşan uçmaz ama sersemler")
+	_pile_tick(player, 1.5)
+	assert(pile.airborne() == 0 and es[0].is_stunned, "havadakiler indi")
+	pile._launch(es[0], Vector2.ZERO, 100.0, 1.0, 0)
+	assert(pile.airborne() == 1, "inen yeniden fırlatılabilir")
 	_cleanup()
 
 

@@ -1,6 +1,7 @@
 extends RefCounted
 
 
+const EnemyTime := preload("res://scripts/enemy_time.gd")
 const PaladinDome := preload("res://scripts/paladin_dome.gd")
 const GroundSlotScript := preload("res://scripts/ground_slot.gd")
 const FxScript := preload("res://scripts/fx_enemy_ability.gd")
@@ -1012,7 +1013,7 @@ func _war_cry_fire() -> void:
 			o.call("start_surge", "cry", dur, mult)
 			continue
 		var ref: WeakRef = weakref(o)
-		tree.create_timer(delay, false).timeout.connect(func() -> void:
+		EnemyTime.wait(tree, delay).timeout.connect(func() -> void:
 			var n: Node = ref.get_ref()
 			if n != null and is_instance_valid(n) and n.get("is_dead") != true:
 				n.call("start_surge", "cry", dur, mult))
@@ -1437,7 +1438,7 @@ static func deal_special_damage(target: Node, amount: float, source, kind: Strin
 	if target == null or not is_instance_valid(target) or amount <= 0.0:
 		return
 	if target is Node2D and HouseSiege.guards(target as Node2D, source):
-		if source is Node2D and is_instance_valid(source):
+		if is_instance_valid(source) and source is Node2D:
 			HouseSiege.absorb_hit((source as Node2D).global_position, amount)
 		else:
 			HouseSiege.absorb_shot((target as Node2D).global_position + Vector2(0.0, HouseSiege.PLAYER_FEET), amount)

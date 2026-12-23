@@ -425,6 +425,39 @@ func test_r_invulnerable_steers_and_ticks_true_damage() -> void:
 	_cleanup()
 
 
+func test_r_hits_raised_body_and_marks_every_target() -> void:
+	var player: Node = _make_player()
+	player._pembe_r_angle = 0.0
+	var origin: Vector2 = player.global_position + PM.chest_offset("right")
+	var raised: Node2D = (load("res://scenes/creatures/enemy_balkabagi1.tscn") as PackedScene).instantiate()
+	add_child(raised)
+	_spawned.append(raised)
+	raised.set("speed", 0.0)
+	raised.max_health = HP
+	raised.health = HP
+	var lift: float = raised.get_aim_lift()
+	var half_w: float = PM.R_BEAM_W * 0.5 * PM.WORLD_TEXEL
+	var reach: float = half_w + PM.R_HIT_PAD + float(raised.get("_body_radius")) * 0.5
+	assert(lift > reach, "gövdesi ayağından yukarıda bir yaratık: %s / %s" % [lift, reach])
+	raised.global_position = origin + Vector2(400.0, lift)
+	var far_below: Node2D = _enemy(origin + Vector2(700.0, 260.0))
+	var crowd: Array[Node2D] = []
+	for i in 30:
+		crowd.append(_enemy(origin + Vector2(60.0 + i * 18.0, 0.0)))
+	await _phys(2)
+	raised.global_position = origin + Vector2(400.0, lift)
+	var hit: Array = PM.beam_targets(get_tree(), origin, 0.0, half_w)
+	assert(hit.has(raised), "gövdesi ışında olan yaratık vurulur")
+	assert(not hit.has(far_below), "ışının çok altındaki vurulmaz")
+	var drv: Node = PembeFxScript.ensure_driver(player)
+	await _phys(1)
+	drv._r_angle_shown = 0.0
+	drv._scan_dis_targets()
+	assert(drv._dis_targets.size() == hit.size() and hit.size() >= 31, "vurulan her yaratık parçacık alır: %s / %s" % [drv._dis_targets.size(), hit.size()])
+	assert(PembeFxScript.dis_rate(PembeFxScript.R_DIS_MAX) * PembeFxScript.R_DIS_MAX * 0.475 <= PembeFxScript.R_DIS_CAP, "kalabalıkta parçacık sınırı aşılmaz")
+	_cleanup()
+
+
 func test_r_evolutions_push_focus_true_damage() -> void:
 	var list: Array = SkillEvolutions.slot_list(PEMBE, "skill3")
 	assert(list.size() == 4 and bool(list[3].get("final", false)) and str(list[3]["id"]) == "pembe_rf", "R: 3 evrim + final (madde 989)")

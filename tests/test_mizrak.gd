@@ -4,7 +4,6 @@ extends Node
 ## herkese tam hasar (hedef + arkasındakiler), özellik "Cirit" her N. saplamada fırlatma. Ortak plan scripts/mizrak_thrust_math.gd
 ## (weapon.gd + remote_player.gd aynı dosyayı kullanır), cirit hasarı scripts/weapon_traits/cirit.gd.
 
-const Legacy := preload("res://tests/legacy_trait_ups.gd")
 const M := preload("res://scripts/mizrak_thrust_math.gd")
 const EnemyScene: PackedScene = preload("res://scenes/creatures/enemy_agac1.tscn")
 const PlayerScene: PackedScene = preload("res://scenes/player.tscn")
@@ -286,7 +285,7 @@ func test_cirit_trait_hits_the_path_and_final_skewers() -> void:
 	beh.set("attacks", 4)
 	assert(beh.call("wants_throw"), "4. saplama cirit")
 	## tam dolu (4 geliştirme + final) çözüm
-	var full: Dictionary = Legacy.resolve({"id": "cirit", "ups": [0, 1, 2, 3], "final": true}, "mizrak")
+	var full: Dictionary = EnchantDefs.resolve({"id": "cirit", "ups": [0, 1, 2, 3], "final": true}, "mizrak")
 	assert(int(full["cirit_every"]) == 3 and is_equal_approx(float(full["cirit_range"]), 360.0) and is_equal_approx(float(full["cirit_speed"]), 1.25))
 	assert(is_equal_approx(float(full["cirit_ap"]), 1.2) and is_equal_approx(float(full["cirit_vuln"]), 0.15) and int(full["cirit_skewer"]) == 3)
 	for k in full:

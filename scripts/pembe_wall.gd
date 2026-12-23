@@ -422,7 +422,7 @@ func _block_enemies(delta: float) -> void:
 	var step: float = maxf(0.0, float(_shape["dist"]) - _block_dist)
 	_block_dist = float(_shape["dist"])
 	for e in EnemyQueryScript.candidates(get_tree(), c, hl * WT + 50.0):
-		if not is_instance_valid(e) or e.get("is_dead") == true:
+		if not is_instance_valid(e) or e.get("is_dead") == true or e.is_in_group(&"base_towers"):
 			continue
 		var rel: Vector2 = ((e as Node2D).global_position - c) / WT
 		var a: float = rel.dot(dir)

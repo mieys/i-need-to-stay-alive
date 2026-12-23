@@ -1,0 +1,13 @@
+kod=0
+
+PIXIE silah yay true
+PIXIE silah tabanca true
+PIXIE silah dagger false
+PIXIE silah crossbow false
+PIXIE silah sayisi 6 gorunen (960.0, 540.0) doku (3840.0, 2160.0)
+SHOT q_isik
+SHOT q_kurdele
+SHOT q_peri
+SHOT bitti
+
+

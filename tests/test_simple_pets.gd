@@ -33,7 +33,7 @@ func _player(pet: String) -> Node:
 
 
 func test_every_simple_pet_has_eight_clips_one_stat_and_egg_price() -> void:
-	assert(PetCatalog.SIMPLE_KEYS.size() == 6, "6 yeni evcil")
+	assert(PetCatalog.SIMPLE_KEYS.size() == 11, "11 yeni evcil")
 	for k: String in PetCatalog.SIMPLE_KEYS:
 		assert(PetCatalog.is_valid(k) and PetCatalog.is_simple(k), k)
 		var sf: SpriteFrames = PetCatalog.frames(k)
@@ -47,6 +47,15 @@ func test_every_simple_pet_has_eight_clips_one_stat_and_egg_price() -> void:
 		assert(PetCatalog.NAMES.has(k) and PetCatalog.description(k) != "", k)
 	for k: String in ["kopek", "kelebek", "peri", "slime", "hayalet"]:
 		assert(not PetCatalog.is_simple(k), "eski evciller kendi betikleriyle kalır: %s" % k)
+
+
+func test_shelved_pets_are_not_offered() -> void:
+	for k: String in PetCatalog.SHELVED:
+		assert(PetCatalog.is_valid(k) and not PetCatalog.is_playable(k), "%s rafta" % k)
+		assert(not PetCatalog.playable_keys().has(k), "%s seçim listesinde yok" % k)
+		assert(not MetaProgressScript.egg_pool().has(k), "%s yumurtadan çıkmaz" % k)
+		for it: Dictionary in MetaProgressScript.locked_items():
+			assert(str(it["key"]) != k, "%s mağazada yok" % k)
 
 
 func test_stat_properties_exist_on_player() -> void:

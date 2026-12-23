@@ -1,6 +1,7 @@
 extends Node2D
 
 
+const EnemyTime := preload("res://scripts/enemy_time.gd")
 const D := preload("res://scripts/creature_fx_draw.gd")
 const AbilitiesScript := preload("res://scripts/enemy_abilities.gd")
 const TEXEL := D.TEXEL
@@ -21,6 +22,7 @@ var data: Dictionary = {}
 var authoritative: bool = false
 var source: Node2D = null
 var damage: float = 0.0
+var _had_source: bool = false
 
 var _warn: float = 0.95
 var _radius: float = 44.0
@@ -72,6 +74,7 @@ static func texture() -> Texture2D:
 
 
 func _ready() -> void:
+	_had_source = source != null
 	_warn = maxf(float(data.get("warn", 0.95)), 0.1)
 	_radius = float(data.get("radius", 44.0))
 	_lvl = clampi(int(data.get("lvl", 3)), 1, 3)
@@ -86,7 +89,7 @@ func _ready() -> void:
 	_sprite.scale = Vector2.ONE * TEXEL
 	_sprite.position = _from
 	_air.add_child(_sprite)
-	get_tree().create_timer(_warn + 1.2, false).timeout.connect(func() -> void:
+	EnemyTime.wait(get_tree(), _warn + 1.2).timeout.connect(func() -> void:
 		if is_instance_valid(self):
 			queue_free())
 
@@ -97,6 +100,7 @@ func _pos(k: float) -> Vector2:
 
 
 func _process(delta: float) -> void:
+	delta = EnemyTime.dt(delta)
 	_t += delta
 	if not _landed:
 		var k: float = clampf(_t / _warn, 0.0, 1.0)
@@ -123,6 +127,8 @@ func _process(delta: float) -> void:
 func _land() -> void:
 	_landed = true
 	_sprite.visible = false
+	if _had_source and not is_instance_valid(source):
+		return
 	var d: Dictionary = {"warn": 0.0, "radius": _radius, "lvl": _lvl, "kind": "boulder", "sparks": true, "fixed": true}
 	AbilitiesScript.spawn_world_fx(get_tree(), "creature_slam", global_position, d, authoritative, source, damage)
 

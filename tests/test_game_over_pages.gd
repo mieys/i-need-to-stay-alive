@@ -65,8 +65,8 @@ func test_mastery_counts_up_and_levels() -> void:
 
 
 func test_level_up_triggers_flash_and_floater() -> void:
-	var before: int = MetaUpgradesScript.xp_for_level(5) - 10
-	var after: int = MetaUpgradesScript.xp_for_level(5) + 10
+	var before: int = MetaUpgradesScript.xp_for_level(4) - 10
+	var after: int = MetaUpgradesScript.xp_for_level(4) + 10
 	_begin(after)
 	var board: Control = BoardScript.new()
 	add_child(board)
@@ -76,7 +76,7 @@ func test_level_up_triggers_flash_and_floater() -> void:
 		board.call("_process", 0.02)
 		if float(board.get("_flash")) > 0.0 and not (board.get("_floaters") as Array).is_empty():
 			saw_flash = true
-	assert(saw_flash, "seviye atlarken parlama + '+11 puan' uçuşu olmalı")
+	assert(saw_flash, "seviye atlarken parlama + 'Yeni sıra!' uçuşu olmalı")
 	board.queue_free()
 	_end()
 
@@ -162,3 +162,36 @@ func test_reward_lines_mastery_only_for_phone() -> void:
 	assert((board.call("_reward_lines", false) as Array).is_empty(), "masaüstü özetinde ustalık kendi kuyusunda")
 	board.queue_free()
 	_end()
+
+
+## Ustalık yolu: 4 seviyelik dilim, üst sınırda son dilimde kalır; bekleyen sıra ilk BOŞ açık sıradır.
+func test_mastery_road_window_and_shown_row() -> void:
+	_begin(MetaUpgradesScript.xp_for_level(9))
+	var board: Control = BoardScript.new()
+	add_child(board)
+	var cap: int = MetaUpgradesScript.level_cap()
+	assert(int(board.call("_road_start", 0)) == 0 and int(board.call("_road_start", 7)) == 4 and int(board.call("_road_start", 8)) == 8)
+	assert(int(board.call("_road_start", cap)) == cap - BoardScript.ROAD_STEPS, "üst sınırda yol taşmaz")
+	assert(is_equal_approx(float(board.call("_level_pos", float(MetaUpgradesScript.xp_for_level(3)))), 3.0))
+	board.set("_picks", {0: "s1"})
+	assert(int(board.call("_shown_row", 9)) == 1, "1. sıra seçili -> bekleyen 2. sıra")
+	board.set("_picks", {0: "s1", 1: "t1"})
+	assert(int(board.call("_shown_row", 9)) == 2, "hepsi seçili -> sıradaki kilitli sıra")
+	board.queue_free()
+	_end()
+
+
+func test_mastery_draws_at_edges() -> void:
+	for xp: int in [0, 40, MetaUpgradesScript.xp_for_level(MetaUpgradesScript.level_cap()) + 500]:
+		_begin(xp)
+		var board: Control = BoardScript.new()
+		add_child(board)
+		board.set_summary(SUMMARY, {"shards": 1, "mastery": mini(xp, 40)})
+		_run_anim(board)
+		board.queue_redraw()
+		await get_tree().process_frame
+		await get_tree().process_frame
+		if xp > 40:
+			assert(not bool(board.get("_flame_on")), "üst sınırda alev yok")
+		board.queue_free()
+		_end()

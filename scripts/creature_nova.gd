@@ -1,6 +1,7 @@
 extends Node2D
 
 
+const EnemyTime := preload("res://scripts/enemy_time.gd")
 const TEXEL := 1.212
 const GROUND_Y := 0.62
 const AbilitiesScript := preload("res://scripts/enemy_abilities.gd")
@@ -56,7 +57,7 @@ func _ready() -> void:
 		add_child(_glob)
 		_glob.draw.connect(_draw_glob)
 	var life: float = _warn + float(BURST_TIME.get(_style, 0.5)) + float(LINGER.get(_style, 0.0)) + 0.5
-	get_tree().create_timer(life, false).timeout.connect(func() -> void:
+	EnemyTime.wait(get_tree(), life).timeout.connect(func() -> void:
 		if is_instance_valid(self):
 			queue_free())
 	if _warn <= 0.0:
@@ -87,6 +88,7 @@ func _owner_gone() -> bool:
 
 
 func _process(delta: float) -> void:
+	delta = EnemyTime.dt(delta)
 	_t += delta
 	if _burst < 0.0:
 		if _style != "ember" and (AbilitiesScript.caster_disabled(source, data) or ((_style == "fuse" or _style == "orbs") and _owner_gone())):

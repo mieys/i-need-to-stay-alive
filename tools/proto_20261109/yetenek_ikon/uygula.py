@@ -63,6 +63,7 @@ SON_RUHANI = {
     107: ("BUF-D8", ("rton", 1)),  # Savaş Şevki: c, zemin kırmızı (yumruk/oklar aynı)
     108: ("PAL-F1", ("rton", 2)),  # Kalkan Bağı: a lacivert-mavi (yalnız ton)
     109: ("BUF-F4", None),  # Toplayıcı (2026-11-12, madde 625): avuçlanmış el ışığı toplar, boyasız
+    110: ("SWO-B4", None),  # Hücum Çağrısı (2026-12-22): yumruğunu kaldırmış pelerinli şövalye, boyasız
 }
 
 

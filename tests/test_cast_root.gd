@@ -3,7 +3,7 @@ extends Node
 ## YETENEK DURUŞU + ELDEN ÇIKIŞ (madde 976, 2026-12-05). Kullanıcı: "yerinde durup büyü yaptığı sihirli atışları ellerinden
 ## çıkarması gerekiyor", "kısa süreliğine sabit durmalı", "fırlatacağı yöne doğru dönüp". player.gd _begin_cast_root /
 ## _cast_hand_pos + CharAnim.HAND_ART_PX / facing_of; Oakley sarmaşığı: basılı tutma (madde 1344).
-## Klip eşlemesi (kullanıcı onayı): shrug_ = Lyra E-1, Morgana R (Q/E 2026-12-07'den beri throw_ / command_, test_necro_evolutions.gd), Oakley sarmaşık, Damian Q; pickup_ = Flint bombası, Ulric
+## Klip eşlemesi (kullanıcı onayı): shrug_ = Lyra E-1, Morgana Q/E/R 2026-12-22: raise_ (test_necro_evolutions.gd), Oakley sarmaşık, Damian Q; pickup_ = Flint bombası, Ulric
 ## totemleri, Oakley R; throw_ = Hazel iksiri; drain_ = Damian Q (2026-12-07, eskiden shrug_); ritual_ = Hadime E (2026-12-07).
 
 const PlayerScene: PackedScene = preload("res://scenes/player.tscn")
@@ -255,7 +255,7 @@ func test_oakley_hold_keeps_vines_alive_until_release() -> void:
 	_fake_enemy(p.global_position + Vector2(200.0, 0.0))
 	Input.action_press("skill2")
 	p._activate_skill2()
-	assert(p.oakley_channeling() and p._skill_keys_blocked(), "basılıyken yerinde, öbür yetenekler kapalı")
+	assert(p.oakley_channeling() and not p._skill_keys_blocked(), "basılıyken yerinde, Q/R/ruhani yine kullanılabilir (madde 1444)")
 	assert(p.facing == "right" and str(p.anim.animation) == "kokhold_right", "yaratığa dönük, eller yerde: %s" % str(p.anim.animation))
 	var vines: Array = get_tree().get_nodes_in_group("oakley_vines")
 	assert(vines.size() == 3, "3 sarmaşık")
@@ -268,7 +268,12 @@ func test_oakley_hold_keeps_vines_alive_until_release() -> void:
 	assert(is_equal_approx(p.item_shield_hp, 1000.0 - cost), "ilk bedel eskisi kadar")
 	p._process_skill2(p._skill2_duration + 0.01)
 	assert(p.skill2_state == "active" and p.oakley_channeling(), "6 sn dolunca basılıysa sürer")
-	assert(is_equal_approx(p.item_shield_hp, 1000.0 - cost * 2.0), "her 6 sn'de aynı bedel")
+	assert(is_equal_approx(p.item_shield_hp, 1000.0 - cost), "döngü yenilenirken toplu bedel alınmaz (mana saniyelik akar)")
+	## characters.gd skill2_desc: basılı tutulan her saniye azami mananın %2'si + 15
+	var per_sec: float = (1000.0 * p.OAKLEY_HOLD_DRAIN_PERCENT + p.OAKLEY_HOLD_DRAIN_FLAT) * (1.0 - p.item_skill_shield_cost_reduction)
+	assert(is_equal_approx(p.OAKLEY_HOLD_DRAIN_PERCENT, 0.02) and is_equal_approx(p.OAKLEY_HOLD_DRAIN_FLAT, 15.0), "açıklamadaki oranla aynı")
+	p._process_oakley_hold(1.0)
+	assert(p.oakley_channeling() and is_equal_approx(p.item_shield_hp, 1000.0 - cost - per_sec), "her saniye aynı bedel: %f" % p.item_shield_hp)
 	Input.action_release("skill2")
 	p._process_oakley_hold(p.OAKLEY_HOLD_MIN + 0.1)
 	assert(not p.oakley_channeling() and p.skill2_state == "cooldown", "bırakınca biter, bekleme başlar")
@@ -293,9 +298,9 @@ func test_oakley_hold_tap_stun_and_empty_mana() -> void:
 	p.item_shield_hp = p._skill2_base_cost() + 1.0
 	Input.action_press("skill2")
 	p._activate_skill2()
-	p._process_skill2(p._skill2_duration + 0.01)
+	p._process_oakley_hold(1.0)
 	Input.action_release("skill2")
-	assert(not p.oakley_channeling() and p.skill2_state == "cooldown", "mana yetmezse döngü sonunda biter")
+	assert(not p.oakley_channeling() and p.skill2_state == "cooldown", "mana bitince yetenek kesilir")
 	_cleanup()
 
 

@@ -2,9 +2,10 @@
 # Kullanıcı: "adanın daha minik hali gibi boş bir antreman alanı yaratsak", "azıcık daha büyük olsun ilerde lazım olabilir",
 # "ufak süsler eklemeyi ihmal etme bomboş hissettirmesin", "oyundaki ada nasıl görünüyorsa orası da öyle gözüksün (shaderlar falan da çalışmalı)".
 #
-# Ev ve deniz YOK: her yer adanın çayırı. Ortada toprak meydan (karakter solda, kukla sağda durur), görünen pencerenin üst bandında ağaç
-# sırası (arka plan), köşelerde çalı / kaya, kalan çayıra adanın kendi süs serpiştirmesi (filiz / çiçek kümesi / taş).
-# Karolar, kenar kuralı (çimen -> toprak), ağaç / çalı / kaya şablonları ve süs damgaları ADANIN üretecinden (tools/dort_kose/gen_dort_kose.py)
+# Kullanıcı 2026-12-23: "odak silahlarda ve karakterlerde olmalı arkaplanda değil" -> SADE: düz çimen + tek temiz toprak meydan + meydanın
+# arkasında tek sıra SOLUK çit. Ağaç / çalı / kaya / çiçek / raf / flama YOK (eşyalı A-B-C taslakları reddedildi,
+# tools/proto_20261223/antrenman). Çit karoları exterior.png'den kesilip toprağa doğru soldurulur -> harita/Antrenman çit.png + .tsx.
+# Karolar ve kenar kuralı (çimen -> toprak) ADANIN üretecinden (tools/dort_kose/gen_dort_kose.py)
 # IMPORT edilir; o dosyaya ve adanın çıktısına dokunulmaz. Bake adanın bake betiğiyle: ana haritanın aynı yoldaki katman materyalleri
 # (çimen / toprak / sallanan ot / ağaç shader'ları) taşınır, oyunda scripts/map_visuals.gd adanın profiliyle aynı görsel kurulumu yapar.
 #
@@ -30,23 +31,18 @@ TMX_PATH = os.path.join(ROOT, 'harita', 'antrenman.tmx')
 MD5_PATH = os.path.join(HERE, 'son_yazim.md5')
 
 SEED = 20261216
-## Alan: önizleme penceresi (seçim ekranının üst satırı ~607x280 arayüz px = oyun kamerası zoom 2'de ~19x9 hücre) + her yanda geniş pay
-## ("azıcık daha büyük olsun ilerde lazım olabilir").
+## Alan: karakter seçimi penceresi ~18.5x8.6 hücre, Ruh Mağazası ~21.5x13 hücre (kamera zoom 2) + her yanda geniş pay.
 W, H = 40, 24
-## Görünen pencere (kompozisyon için; oyunda kamera ortadan bakar, scripts/character_showcase.gd CENTER_CELL ile aynı).
-VIEW = (10, 8, 20, 9)   ## x0, y0, w, h
-CENTER = (20, 12.5)
-## Toprak meydan: elips birleşimi (merkez x, y, rx, ry). Karakter ~ (16, 12.8), kukla ~ (24, 12.8).
-ARENA = [(20.0, 13.0, 4.6, 1.7), (16.6, 12.7, 2.3, 1.6), (23.4, 13.3, 2.4, 1.5), (20.6, 12.1, 1.8, 1.1)]
-EXTRA_PATCHES = 2       ## meydanın dışında küçük toprak öbekleri (adadaki gibi)
-## Bilinçli yerleştirme (hücre: ağaç gövde tabanı / çalı-kaya taban): yanlarda tam görünen ağaç, üst kenara taşan arka ağaçlar (tepeleri
-## kesik görünür), alt köşelerde ön plan çalı / kaya, pencere dışında dolgu ağaçları (kamera kayarsa boş görünmesin).
-TREE_SPOTS = [(11, 11), (29, 11), (15, 9), (25, 9), (7, 13), (33, 13), (19, 6), (4, 9), (36, 9), (9, 20), (31, 20), (20, 21), (2, 16), (38, 17)]
-SHRUB_SPOTS = [(20, 10), (13, 16), (27, 16), (17, 17), (31, 15), (9, 15), (23, 18), (13, 10), (27, 10)]
-ROCK_SPOTS = [(11, 17), (29, 17), (22, 9), (31, 13), (9, 12)]
-SUS_KAT = 1.6           ## süs serpiştirme yoğunluğu adanınkinin bu katı (küçük alan bomboş görünmesin)
-## Hareket şeridi: karakter + kukla + efektlerin kapladığı alan, ağaç / çalı / kaya konmaz (süs serpiştirmesi yine yalnız düz çimene).
-ACTION = (13, 11, 15, 5)  ## x0, y0, w, h
+## Görünen pencere, dünya px (scripts/character_showcase.gd CENTER = 320,200): karakter seçimi / Ruh Mağazası.
+VIEWS = [(172, 131, 469, 269), (147, 94, 493, 306)]
+MEYDAN = (11, 10, 28, 15)      ## toprak hücreleri x0, y0, x1, y1 (dahil), köşeler kırık
+CIT_SATIR = 9                  ## meydanın hemen arkası
+CIT_GID = 46000
+CIT_TSX = 'Antrenman çit.tsx'
+CIT_PNG = 'Antrenman çit.png'
+CIT_KARO = [(15, 1), (12, 2), (14, 1)]  ## exterior.png: sol uç, orta, sağ uç
+CIT_SOLUK = 0.45
+CIT_RENK = (108, 88, 62)
 
 
 def setup_module():
@@ -57,8 +53,7 @@ def setup_module():
     D.FORCE_DIRT = None
     D.rng = random.Random(SEED)
     D.SEED = SEED
-    D.DIRT_PATCHES = EXTRA_PATCHES
-    D.SUS_YOGUNLUK = tuple(v * SUS_KAT for v in D.SUS_YOGUNLUK)
+    D.DIRT_PATCHES = 0
 
 
 def new_map():
@@ -71,44 +66,37 @@ def new_map():
     return m
 
 
-def arena_mask():
-    yy, xx = np.mgrid[0:H, 0:W]
-    blob = np.zeros((H, W), bool)
-    for cx, cy, rx, ry in ARENA:
-        blob |= ((xx - cx) / rx) ** 2 + ((yy - cy) / ry) ** 2 <= 1.0
-    return blob
+def meydan_mask():
+    x0, y0, x1, y1 = MEYDAN
+    d = np.zeros((H, W), bool)
+    d[y0:y1 + 1, x0:x1 + 1] = True
+    for x, y in ((x0, y0), (x1, y0), (x0, y1), (x1, y1)):
+        d[y, x] = False
+    return d
 
 
-def place_objects(m):
-    trees, shrubs, rocks = D.load_stamps()
-    r = random.Random(SEED + 5)
-    ax0, ay0, aw, ah = ACTION
-    act = np.zeros((H, W), bool)
-    act[ay0:ay0 + ah, ax0:ax0 + aw] = True
-    free = ~getattr(m, 'dirt_zone', np.zeros((H, W), bool)) & ~act
-    n = {'agac': 0, 'cali': 0, 'kaya': 0}
+def write_cit_tileset():
+    src = Image.open(os.path.join(ROOT, 'harita', 'Ev', 'Tiled_files', 'exterior.png')).convert('RGBA')
+    im = Image.new('RGBA', (len(CIT_KARO) * 16, 16), (0, 0, 0, 0))
+    for i, (c, r) in enumerate(CIT_KARO):
+        im.paste(src.crop((c * 16, r * 16, c * 16 + 16, r * 16 + 16)), (i * 16, 0))
+    a = np.array(im).astype(float)
+    a[..., :3] = a[..., :3] * (1 - CIT_SOLUK) + np.array(CIT_RENK) * CIT_SOLUK
+    a = a.astype(np.uint8)
+    a[a[..., 3] == 0] = 0
+    Image.fromarray(a, 'RGBA').save(os.path.join(ROOT, 'harita', CIT_PNG))
+    with open(os.path.join(ROOT, 'harita', CIT_TSX), 'w', encoding='utf-8', newline='\n') as f:
+        f.write('<?xml version="1.0" encoding="UTF-8"?>\n<tileset version="1.10" tiledversion="1.12.2" name="Antrenman çit" tilewidth="16" '
+                'tileheight="16" tilecount="%d" columns="%d">\n <image source="%s" width="%d" height="16"/>\n</tileset>\n' % (
+                    len(CIT_KARO), len(CIT_KARO), CIT_PNG, im.width))
 
-    def put(pool, cx, by, layer, key):
-        for _ in range(12):  ## sığan bir şablon bul
-            st = r.choice(pool)
-            cells = D.stamp_cells(st, cx, by)
-            if any(not (0 <= x < W and 0 <= y < H) or m.occ[y, x] or not free[y, x] for x, y, _ in cells):
-                continue
-            for x, y, gid in cells:
-                m.g[layer][y, x] = gid
-                m.occ[y, x] = True
-            n[key] += 1
-            return True
-        n.setdefault('sigmadi', []).append((key, cx, by))
-        return False
 
-    for cx, by in TREE_SPOTS:
-        put(trees, cx, by, 'Ağaç 0', 'agac')
-    for cx, by in SHRUB_SPOTS:
-        put(shrubs, cx, by, 'Animasyonsuz çalılar', 'cali')
-    for cx, by in ROCK_SPOTS:
-        put(rocks, cx, by, 'Animasyonsuz çalılar', 'kaya')
-    return n
+def place_cit(m):
+    x0, _, x1, _ = MEYDAN
+    lay = m.g['Animasyonsuz çalılar']
+    lay[CIT_SATIR, x0:x1 + 1] = CIT_GID + 1
+    lay[CIT_SATIR, x0] = CIT_GID
+    lay[CIT_SATIR, x1] = CIT_GID + 2
 
 
 def used_tilesets(m):
@@ -130,24 +118,24 @@ def main():
     os.makedirs(OUT_DIR, exist_ok=True)
     setup_module()
     m = new_map()
-    D.FORCE_DIRT = arena_mask()
+    D.FORCE_DIRT = meydan_mask()
     toprak = D.carve_dirt(m)
-    nesne = place_objects(m)
+    m.occ[:, :] = True             ## build_ground çiçek / filiz serpmesin
     D.build_ground(m)
-    sus = D.place_sus(m)
+    write_cit_tileset()
+    D.TILESETS.append((CIT_GID, CIT_TSX))
+    place_cit(m)
     ## yalnız dolu katmanlar + zemin (oyundaki görsel kurulum Yer/* yollarını arar)
     keep = [(grp, name) for grp, name in D.LAYERS if grp == 'Yer' or m.g[name].any()]
     D.LAYERS[:] = keep
     D.TILESETS[:] = used_tilesets(m)
-    print('antrenman %dx%d, toprak %s, nesne %s, süs %s, katman %s, karo seti %s' % (
-        W, H, toprak, nesne, sus, [n for _, n in keep], [s for _, s in D.TILESETS]))
+    print('antrenman %dx%d, toprak %s, katman %s, karo seti %s' % (
+        W, H, toprak, [n for _, n in keep], [s for _, s in D.TILESETS]))
     full = D.render(m)
     d = ImageDraw.Draw(full)
-    vx, vy, vw, vh = VIEW
-    d.rectangle([vx * 16, vy * 16, (vx + vw) * 16 - 1, (vy + vh) * 16 - 1], outline=(255, 60, 60, 255), width=2)
+    for v in VIEWS:
+        d.rectangle(v, outline=(255, 60, 60, 255), width=1)
     full.save(os.path.join(OUT_DIR, 'onizleme.png'))
-    full.crop((vx * 16, vy * 16, (vx + vw) * 16, (vy + vh) * 16)).resize((vw * 32, vh * 32), Image.NEAREST).save(
-        os.path.join(OUT_DIR, 'pencere_x2.png'))
     if write:
         if os.path.exists(TMX_PATH) and os.path.exists(MD5_PATH) and '--force' not in sys.argv:
             now = hashlib.md5(open(TMX_PATH, 'rb').read()).hexdigest()

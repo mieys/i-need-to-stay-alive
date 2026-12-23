@@ -11,6 +11,7 @@ const MobileUIScript := preload("res://scripts/mobile_ui.gd")
 const ReadingUiWatcher := preload("res://scripts/reading_ui_watcher.gd")
 const GoldRewardFx := preload("res://scripts/gold_reward_fx.gd")
 const DarkKit := preload("res://scripts/shop_dark_kit.gd")
+const BgBlur := preload("res://scripts/menu_bg_blur.gd")
 const RecipeTree := preload("res://scripts/recipe_tree.gd")
 
 const NPC_FRAMES := "res://assets/npc/seyyar_satici/seyyar_satici_frames.tres"
@@ -32,17 +33,7 @@ const CELL_TILE := 96.0
 const PHONE_STOCK_COLS := 4
 const BAG_TILE := 48.0
 
-const STAT_ICONS := {
-	"damage_bonus": "res://assets/ui/stat_icons/damage.png", "item_fire_rate_percent": "res://assets/ui/stat_icons/fire_rate.png",
-	"crit_chance_bonus": "res://assets/ui/stat_icons/crit_chance.png", "item_crit_damage_bonus": "res://assets/ui/stat_icons/crit_damage.png", "max_health": "res://assets/ui/stat_icons/max_health.png",
-	"item_health_regen": "res://assets/ui/stat_icons/health_regen.png", "lifesteal_percent": "res://assets/ui/stat_icons/lifesteal.png",
-	"item_shield_power_flat": "res://assets/ui/stat_icons/shield_amount.png", "item_shield_regen_flat": "res://assets/ui/stat_icons/shield_regen.png",
-	"item_shield_regen_percent": "res://assets/ui/stat_icons/shield_regen.png", "shield_pen_percent": "res://assets/ui/stat_icons/shield_pen_percent.png",
-	"cooldown_reduction_percent": "res://assets/ui/stat_icons/cooldown_reduction.png", "item_speed_percent": "res://assets/ui/stat_icons/speed.png",
-	"dodge_chance": "res://assets/ui/stat_icons/dodge.png", "heal_shield_power": "res://assets/ui/stat_icons/heal_power.png",
-	"luck": "res://assets/ui/stat_icons/luck.png", "exp_gain_percent": "res://assets/ui/stat_icons/exp_gain.png",
-	"shield_protection_bonus": "res://assets/ui/stat_icons/shield_protection.png",
-}
+const STAT_ICONS := preload("res://scripts/item_stat_art.gd").ICONS
 
 var _k = DarkKit.new(DarkKit.PAL_SLATE)
 var _player: Node = null
@@ -172,6 +163,7 @@ func _refit_if_party_changed() -> void:
 
 
 func _build_ui() -> void:
+	BgBlur.add_to(self, BgBlur.GAME_LOD)
 	var dim := ColorRect.new()
 	dim.color = Color(0.02, 0.02, 0.03, 0.62)
 	dim.set_anchors_preset(Control.PRESET_FULL_RECT)
@@ -942,24 +934,14 @@ func _on_sell_pressed() -> void:
 		return
 	var index: int = _view_bag
 	var key: String = str((GameManager.owned_items[index] as Dictionary).get("key", ""))
-	var from: Vector2 = Vector2.ZERO
-	var sz: Vector2 = Vector2.ZERO
-	var t_v: Variant = _bag_tiles.get(index)
-	var t: Control = (t_v as Control) if is_instance_valid(t_v) else null
-	if t != null and is_instance_valid(t) and t.is_inside_tree():
-		var xf: Transform2D = t.get_global_transform_with_canvas()
-		var a: Vector2 = xf * Vector2.ZERO
-		var b: Vector2 = xf * t.size
-		from = (a + b) * 0.5
-		sz = (b - a).abs()
 	var refund: int = Items.sell_refund(key)
 	if _player and is_instance_valid(_player) and _player.has_method("sell_owned_item"):
 		refund = int(_player.sell_owned_item(index))
 	else:
 		GameManager.owned_items.remove_at(index)
 		GameManager.gold += refund
-	if sz != Vector2.ZERO and refund > 0:
-		GoldRewardFx.show_shatter(get_tree(), refund, from, Items.icon(key), sz)
+	if refund > 0:
+		GoldRewardFx.notify_gain(get_tree())
 	_view_bag = -1
 	_refresh_all_buy_states()
 

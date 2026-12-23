@@ -9,6 +9,7 @@ const RunSummaryUI := preload("res://scripts/run_summary_ui.gd")
 const RunRecords := preload("res://scripts/run_records.gd")
 const Achievements := preload("res://scripts/achievements.gd")
 const ContractsScript := preload("res://scripts/contracts.gd")
+const MenuQuestsScript := preload("res://scripts/menu_quests.gd")
 const MetaProgress := preload("res://scripts/meta_progress.gd")
 const KeyIcon := preload("res://scripts/key_icon.gd")
 const DK := preload("res://scripts/menu_dark_kit.gd")
@@ -19,6 +20,8 @@ const MetaUpgrades := preload("res://scripts/meta_upgrades.gd")
 const ItemsScript := preload("res://scripts/items.gd")
 const PetCatalogScript := preload("res://scripts/pet_catalog.gd")
 const UiAnim := preload("res://scripts/ui_anim.gd")
+const WoodFont := preload("res://scripts/wood_font.gd")
+const SOUL_FLAME := preload("res://scripts/hud_theme.gd").SOUL_FLAME
 const FONT := preload("res://assets/fonts/m5x7.ttf")
 const NUM_FONT := preload("res://assets/fonts/PixeloidSans-Bold.ttf")
 const ICON_DMG := preload("res://assets/ui/stat_icons/damage.png")
@@ -48,6 +51,13 @@ const MASTERY_DUR_PER_LEVEL := 0.45
 const MASTERY_DUR_MAX := 4.0
 const SHARD_DUR := 0.9
 const FLOAT_LIFE := 1.1
+const ROAD_STEPS := MetaUpgrades.PATH_GATE_STEP
+const ROAD_NODE := 48.0
+const ROAD_BAR := 24.0
+const ROAD_SIDE_W := 336.0
+const ROW_ICON := 78.0
+const FLAME_TICK := 1.0 / 12.0
+const FLAME_PX := 2.25
 
 class HT:
 	const _HT := preload("res://scripts/hud_theme.gd")
@@ -65,6 +75,10 @@ class HT:
 	const GOOD := _HT.GOOD
 	const BAD := _HT.BAD
 	const SOUL := _HT.SOUL
+	const PIT := _HT.DOCK_INSET
+	const FILL_NEW := _HT.ACCENT
+	const FILL_OLD := _HT.FILL_OLD
+	const ON_GOLD := _HT.ACCENT_TEXT
 
 const DMG := Color("#e8885a")
 const TANK := Color("#8cc0e6")
@@ -165,6 +179,11 @@ var _levelups_played: int = 0
 var _free_final: int = 0
 var _sfx: AudioStreamPlayer = null
 var _tree_view: GDScript = null
+var _path_screen: GDScript = null
+var _picks: Dictionary = {}
+var _flame: Control = null
+var _flame_foot: Vector2 = Vector2.ZERO
+var _flame_on: bool = false
 
 
 func _ready() -> void:
@@ -173,6 +192,7 @@ func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	custom_minimum_size = Vector2(W, H)
 	set_process(not _anim_done)
+	_build_flame()
 	_rebuild_chips()
 
 
@@ -189,6 +209,8 @@ func set_summary(summary: Dictionary, results: Dictionary) -> void:
 func set_page(p: int) -> void:
 	page = clampi(p, 0, PAGE_COUNT - 1)
 	_update_chips()
+	if _flame != null:
+		_flame.queue_redraw()
 	queue_redraw()
 
 
@@ -210,7 +232,8 @@ func _sync_progress() -> void:
 	_shard_from = _shard_cur
 	_m_to = maxf(after, _m_cur)
 	_shard_to = shards
-	_free_final = MetaUpgrades.points_free()
+	_picks = MetaUpgrades.path_picks()
+	_free_final = 0 if MetaUpgrades.path_mode else MetaUpgrades.points_free()
 	var lv_gain: int = MetaUpgrades.level_for_xp(int(_m_to)) - MetaUpgrades.level_for_xp(int(_m_from))
 	_m_dur = clampf(MASTERY_DUR_MIN + MASTERY_DUR_PER_LEVEL * lv_gain, MASTERY_DUR_MIN, MASTERY_DUR_MAX)
 	_anim_done = false
@@ -253,7 +276,10 @@ func _check_level_up() -> void:
 	var n: int = lv - _m_level_shown
 	_m_level_shown = lv
 	_flash = 1.0
-	_floaters.append({"t": 0.0, "text": Loc.t("+%d puan") % (n * MetaUpgrades.POINTS_PER_LEVEL)})
+	if not MetaUpgrades.path_mode:
+		_floaters.append({"t": 0.0, "text": Loc.t("+%d puan") % (n * MetaUpgrades.POINTS_PER_LEVEL)})
+	elif lv / MetaUpgrades.PATH_GATE_STEP > (lv - n) / MetaUpgrades.PATH_GATE_STEP:
+		_floaters.append({"t": 0.0, "text": Loc.t("Yeni sıra!")})
 	_play_level_sfx()
 
 
@@ -454,7 +480,10 @@ func _reward_lines(with_mastery: bool = true) -> Array:
 		out.append(["check", Loc.t("Başarım · %s") % d.get("name", id) + (" (%s)" % desc if desc != "" else ""), HT.GOOD])
 	for id in _results.get("contracts", []):
 		var cd: Dictionary = ContractsScript.def_of(str(id))
-		out.append(["check", Loc.t("Kontrat · %s") % ContractsScript.title_of(cd) + " (+%d)" % int(cd.get("shards", 0)), HT.GOOD])
+		out.append(["check", Loc.t("Görev · %s") % ContractsScript.title_of(cd) + " (+%d)" % int(cd.get("shards", 0)), HT.GOOD])
+	for q: Dictionary in _results.get("quests", []):
+		var kalip: String = Loc.t("Günlük görev · %s") if str(q["period"]) == MenuQuestsScript.DAY else Loc.t("Haftalık görev · %s")
+		out.append(["check", kalip % MenuQuestsScript.text_of(q) + " (+%d)" % int(q["shards"]), HT.GOOD])
 	for map_id: String in KeyIcon.IDS:
 		var n: int = int(GameManager.run_keys.get(map_id, 0))
 		if n > 0:
@@ -728,60 +757,191 @@ func _draw_tiles(area: Rect2) -> void:
 		_txt(t[2], Vector2(rc.position.x + 100, rc.position.y + 44), 48, HT.ACCENT if t[0] == "tier" else HT.TEXT)
 
 
+func _road_start(lv: int) -> int:
+	return mini(lv - lv % ROAD_STEPS, maxi(0, MetaUpgrades.level_cap() - ROAD_STEPS))
+
+
+func _level_pos(xp: float) -> float:
+	var lv: int = MetaUpgrades.level_for_xp(int(xp))
+	if lv >= MetaUpgrades.level_cap():
+		return float(lv)
+	var lo: int = MetaUpgrades.xp_for_level(lv)
+	return lv + clampf((xp - lo) / maxf(float(MetaUpgrades.xp_for_level(lv + 1) - lo), 1.0), 0.0, 1.0)
+
+
 func _draw_mastery(rc: Rect2) -> void:
 	_well(rc)
 	var x := rc.position.x
 	var y := rc.position.y
 	if _flash > 0.0:
 		_frame(rc.grow(-3.0), Color(HT.ACCENT, 0.06 * _flash), Color(HT.ACCENT, _flash), 3.0)
-	if _tree_view == null:
-		_tree_view = load("res://scripts/ruh_tree_view.gd") as GDScript
-	if _tree_view:
-		_tree_view.call("draw_node_shape", self, "root", Rect2(x + 28, y + 36, 128, 128), 0.25 + 0.75 * _flash, false, false)
 	var cap: int = MetaUpgrades.level_cap()
 	var lv: int = MetaUpgrades.level_for_xp(int(_m_cur))
-	var tx := x + 192.0
-	var right_w := 320.0
-	var bar_r := rc.end.x - right_w - 36.0
-	_txt("USTALIK SEVİYESİ", Vector2(tx, y + 14), 32, HT.DIM)
-	var ls := Loc.t("Seviye %d") % lv
-	_txt(ls, Vector2(tx, y + 48), 48, HT.ACCENT.lerp(Color.WHITE, _flash * 0.8))
-	var gained: int = int(round(_m_cur - maxf(_m_base, 0.0)))
-	_txt(Loc.t("+%s Ustalık Puanı") % fmt(gained), Vector2(tx + _tw(ls, 48) + 32, y + 60), 32, HT.GOOD if gained > 0 else HT.DIM)
-	if lv > _lv_base():
-		var up_s := Loc.t("SEVİYE ATLADIN!") if lv - _lv_base() == 1 else Loc.t("+%d SEVİYE!") % (lv - _lv_base())
-		_txt(up_s, Vector2(bar_r - 500, y + 48), 48, HT.PRICE.lerp(Color.WHITE, _flash * 0.6), HORIZONTAL_ALIGNMENT_RIGHT, 500)
-	var bar := Rect2(tx, y + 110, bar_r - tx, 36)
 	var at_cap: bool = lv >= cap
-	var lo: int = MetaUpgrades.xp_for_level(lv)
-	var need: int = MetaUpgrades.xp_for_level(lv + 1) - lo
-	var frac: float = 1.0 if at_cap else (_m_cur - lo) / maxf(float(need), 1.0)
-	_bar(bar, frac, HT.ACCENT)
-	if lv == _lv_base() and not at_cap:
-		var inner := bar.grow(-3.0)
-		var bf: float = clampf((_m_base - lo) / maxf(float(need), 1.0), 0.0, 1.0)
-		_r(inner.position.x, inner.position.y, roundf(inner.size.x * bf), inner.size.y, HT.ACCENT.darkened(0.45))
-	if _flash > 0.0:
-		var inner2 := bar.grow(-3.0)
-		_r(inner2.position.x, inner2.position.y, inner2.size.x, inner2.size.y, Color(HT.ACCENT.lightened(0.45), 0.9 * _flash))
-	if at_cap:
-		_txt("AZAMİ SEVİYE", Vector2(tx, y + 154), 32, HT.PRICE)
-	else:
-		_txt(Loc.t("%s / %s Ustalık Puanı") % [fmt(int(_m_cur) - lo), fmt(need)], Vector2(tx, y + 154), 32, HT.DIM)
-		_txt(Loc.t("Sonraki seviye: +%d Gelişim Puanı") % MetaUpgrades.POINTS_PER_LEVEL, Vector2(bar.end.x - 640, y + 154), 32, HT.DIM,
-				HORIZONTAL_ALIGNMENT_RIGHT, 640)
-	var sx := rc.end.x - right_w
+	_tree_script().call("draw_face", self, GameManager.selected_char_id, Rect2(x + 33, y + 46, 108, 108), HT.ACCENT)
+	var tx := x + 177.0
+	var sx := rc.end.x - ROAD_SIDE_W
+	var gold: Font = WoodFont.font("gold")
+	var head: String = Loc.t("Ustalık %d") % lv
+	draw_string(gold, Vector2(tx, y + 60), head, HORIZONTAL_ALIGNMENT_LEFT, -1, WoodFont.SIZE)
+	var head_w: float = gold.get_string_size(head, HORIZONTAL_ALIGNMENT_LEFT, -1, WoodFont.SIZE).x
+	var gained: int = int(round(_m_cur - maxf(_m_base, 0.0)))
+	_txt(Loc.t("+%s Ustalık Puanı") % fmt(gained), Vector2(tx + head_w + 27, y + 31), 32, HT.GOOD if gained > 0 else HT.DIM)
+	var lv_up: int = lv - _lv_base()
+	if lv_up > 0:
+		var up_s := Loc.t("SEVİYE ATLADIN!") if lv_up == 1 else Loc.t("+%d SEVİYE!") % lv_up
+		_txt(up_s, Vector2(sx - 527, y + 31), 32, HT.PRICE.lerp(Color.WHITE, _flash * 0.6), HORIZONTAL_ALIGNMENT_RIGHT, 500)
+	_draw_road(Rect2(tx, y + 93, sx - 27.0 - tx, ROAD_NODE), lv)
+	var note: String = Loc.t("AZAMİ SEVİYE")
+	if not at_cap:
+		var lo: int = MetaUpgrades.xp_for_level(lv)
+		note = Loc.t("%s / %s Ustalık Puanı") % [fmt(int(_m_cur) - lo), fmt(MetaUpgrades.xp_for_level(lv + 1) - lo)]
+	_txt(note, Vector2(tx, y + 153), 32, HT.PRICE if at_cap else HT.DIM)
 	_r(sx - 3, y + 18, 3, rc.size.y - 36, Color(HT.OUTLINE, 0.8))
 	_r(sx, y + 18, 3, rc.size.y - 36, Color(HT.RIM_HI, 0.25))
-	var free: int = maxi(0, _free_final - (_lv_final() - lv) * MetaUpgrades.POINTS_PER_LEVEL)
-	_txt("GELİŞİM PUANI", Vector2(sx + 20, y + 14), 32, HT.DIM, HORIZONTAL_ALIGNMENT_CENTER, right_w - 40)
-	var fs := str(free)
-	_txt(fs, Vector2(sx + 20, y + 62), 48, HT.GOOD if free > 0 else HT.TEXT, HORIZONTAL_ALIGNMENT_CENTER, right_w - 40)
-	_txt("Ruh Ağacı'nda harca" if free > 0 else "Ruh Ağacı", Vector2(sx + 20, y + 132), 32, HT.DIM, HORIZONTAL_ALIGNMENT_CENTER, right_w - 40)
-	var num_r: float = sx + 20 + (right_w - 40 + _tw(fs, 48)) * 0.5
+	var side := Rect2(sx + 15, y, ROAD_SIDE_W - 33, rc.size.y)
+	if MetaUpgrades.path_mode:
+		_draw_next_row(side, lv)
+	else:
+		_draw_free_points(side, lv)
 	for f: Dictionary in _floaters:
 		var ft: float = float(f["t"]) / FLOAT_LIFE
-		_txt(str(f["text"]), Vector2(num_r + 12, roundf(y + 74 - 40.0 * ft)), 32, Color(HT.GOOD, 1.0 - ft * ft))
+		_txt(str(f["text"]), Vector2(side.position.x, roundf(y + 54 - 40.0 * ft)), 32, Color(HT.GOOD, 1.0 - ft * ft),
+				HORIZONTAL_ALIGNMENT_CENTER, side.size.x)
+
+
+func _draw_road(rc: Rect2, lv: int) -> void:
+	var start: int = _road_start(lv)
+	var seg: float = floorf((rc.size.x - ROAD_NODE * (ROAD_STEPS + 1)) / (ROAD_STEPS * 3.0)) * 3.0
+	var pitch: float = seg + ROAD_NODE
+	var cur: float = _level_pos(_m_cur)
+	var base: float = _level_pos(maxf(_m_base, 0.0))
+	var by: float = rc.position.y + (ROAD_NODE - ROAD_BAR) * 0.5
+	for i in ROAD_STEPS:
+		var bx: float = rc.position.x + ROAD_NODE + i * pitch
+		_r(bx - 3, by, seg + 6, ROAD_BAR, HT.RIM)
+		_r(bx - 3, by + 3, seg + 6, ROAD_BAR - 6, HT.OUTLINE)
+		_r(bx, by + 6, seg, ROAD_BAR - 9, HT.STRIPE)
+		var w: float = roundf(seg * clampf(cur - start - i, 0.0, 1.0) / 3.0) * 3.0
+		var old: float = roundf(seg * clampf(base - start - i, 0.0, 1.0) / 3.0) * 3.0
+		_road_fill(Rect2(bx, by + 3, w, ROAD_BAR - 6), HT.FILL_NEW)
+		_road_fill(Rect2(bx, by + 3, minf(old, w), ROAD_BAR - 6), HT.FILL_OLD)
+	for i in ROAD_STEPS + 1:
+		var at: int = start + i
+		var node := Rect2(rc.position.x + i * pitch, rc.position.y, ROAD_NODE, ROAD_NODE)
+		var on: bool = lv >= at
+		var fresh: bool = on and at > _lv_base()
+		_frame(node, HT.OUTLINE, HT.OUTLINE, 3.0)
+		var face: Color = HT.FILL_NEW if fresh else (HT.FILL_OLD if on else HT.STRIPE)
+		if at == lv and _flash > 0.0:
+			face = face.lerp(Color.WHITE, _flash * 0.7)
+		_frame(node.grow(-3.0), face, face.lightened(0.3) if on else HT.RIM_HI, 3.0)
+		var s := str(at)
+		var ink: Color = HT.TEXT if on and not fresh else (HT.ON_GOLD if on else HT.DIM)
+		draw_string(NUM_FONT, Vector2(roundf(node.get_center().x - _ntw(s, 18) * 0.5), node.position.y + 29), s,
+				HORIZONTAL_ALIGNMENT_LEFT, -1, 18, ink)
+	var k: float = clampf(cur - start, 0.0, float(ROAD_STEPS))
+	var whole: int = mini(int(k), ROAD_STEPS - 1)
+	_flame_foot = Vector2(rc.position.x + ROAD_NODE + whole * pitch + roundf(seg * (k - whole) / 3.0) * 3.0, by + 6.0)
+	_flame_on = k > float(whole) and k < float(ROAD_STEPS)
+
+
+func _road_fill(rc: Rect2, col: Color) -> void:
+	if rc.size.x <= 0.0:
+		return
+	_r(rc.position.x, rc.position.y, rc.size.x, rc.size.y, col)
+	_r(rc.position.x, rc.position.y, rc.size.x, 3, col.lightened(0.35))
+	_r(rc.position.x, rc.end.y - 3, rc.size.x, 3, col.darkened(0.25))
+
+
+func _open_rows(lv: int) -> int:
+	return mini(MetaUpgrades.PATH_ROWS.size(), lv / MetaUpgrades.PATH_GATE_STEP)
+
+
+func _shown_row(lv: int) -> int:
+	var open_n: int = _open_rows(lv)
+	for i in open_n:
+		if not _picks.has(i):
+			return i
+	return open_n
+
+
+func _draw_next_row(rc: Rect2, lv: int) -> void:
+	var rows: int = MetaUpgrades.PATH_ROWS.size()
+	var open_n: int = _open_rows(lv)
+	var row: int = _shown_row(lv)
+	var ready: bool = row < open_n
+	var fresh: bool = open_n > _open_rows(_lv_base())
+	_txt("Yeni sıra!" if ready and fresh else "Ruh Yolu", Vector2(rc.position.x, rc.position.y + 14), 32, HT.ACCENT if ready else HT.DIM,
+			HORIZONTAL_ALIGNMENT_CENTER, rc.size.x)
+	if row >= rows:
+		row = rows - 1
+	var nodes: Array = MetaUpgrades.PATH_ROWS[row]["nodes"]
+	var x0: float = roundf(rc.get_center().x - (nodes.size() * ROW_ICON + (nodes.size() - 1) * 12.0) * 0.5)
+	for i in nodes.size():
+		var box := Rect2(x0 + i * (ROW_ICON + 12.0), rc.position.y + 60, ROW_ICON, ROW_ICON)
+		_frame(box, HT.RIM_LO if ready else HT.PIT, HT.ACCENT if ready else HT.RIM, 3.0)
+		var tex: Texture2D = _node_icon(str(nodes[i]))
+		if tex != null:
+			draw_texture_rect(tex, Rect2(box.position + Vector2(15, 15), Vector2(48, 48)), false, Color(1, 1, 1, 1.0 if ready else 0.45))
+	var note: String = Loc.t("Yolun sonu")
+	if ready:
+		note = Loc.t("%d sıra seçimini bekliyor") % (open_n - _picks_open(open_n))
+	elif open_n < rows:
+		note = Loc.t("Yeni sıraya %d seviye") % (MetaUpgrades.path_row_level(open_n) - lv)
+	_txt(_fit(note, 32, rc.size.x), Vector2(rc.position.x, rc.position.y + 153), 32, HT.GOOD if ready else HT.DIM,
+			HORIZONTAL_ALIGNMENT_CENTER, rc.size.x)
+
+
+func _picks_open(open_n: int) -> int:
+	var n: int = 0
+	for i in open_n:
+		if _picks.has(i):
+			n += 1
+	return n
+
+
+func _tree_script() -> GDScript:
+	if _tree_view == null:
+		_tree_view = load("res://scripts/ruh_tree_view.gd") as GDScript
+	return _tree_view
+
+
+func _node_icon(id: String) -> Texture2D:
+	return _tree_script().call("icon_texture", str(MetaUpgrades.node(id).get("icon", ""))) as Texture2D
+
+
+func _draw_free_points(rc: Rect2, lv: int) -> void:
+	var free: int = maxi(0, _free_final - (_lv_final() - lv) * MetaUpgrades.POINTS_PER_LEVEL)
+	_txt("GELİŞİM PUANI", rc.position + Vector2(0, 14), 32, HT.DIM, HORIZONTAL_ALIGNMENT_CENTER, rc.size.x)
+	_txt(str(free), rc.position + Vector2(0, 74), 48, HT.GOOD if free > 0 else HT.TEXT, HORIZONTAL_ALIGNMENT_CENTER, rc.size.x)
+	_txt("Ruh Ağacı'nda harca" if free > 0 else "Ruh Ağacı", rc.position + Vector2(0, 150), 32, HT.DIM, HORIZONTAL_ALIGNMENT_CENTER, rc.size.x)
+
+
+func _build_flame() -> void:
+	_flame = Control.new()
+	_flame.name = "MasteryFlame"
+	_flame.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_flame.draw.connect(_draw_flame)
+	add_child(_flame)
+	var timer := Timer.new()
+	timer.name = "FlameTimer"
+	timer.wait_time = FLAME_TICK
+	timer.autostart = true
+	timer.timeout.connect(func() -> void:
+		if page == PAGE_SUMMARY and is_visible_in_tree():
+			_flame.queue_redraw())
+	_flame.add_child(timer)
+
+
+func _draw_flame() -> void:
+	if page != PAGE_SUMMARY or not _flame_on:
+		return
+	_flame.draw_set_transform(Vector2.ZERO, 0.0, Vector2(FLAME_PX, FLAME_PX))
+	if _path_screen == null:
+		_path_screen = load("res://scripts/ruh_yolu_screen.gd") as GDScript
+	_path_screen.call("draw_flame", _flame, _flame_foot / FLAME_PX, SOUL_FLAME, Time.get_ticks_msec() / 1000.0)
+	_flame.draw_set_transform(Vector2.ZERO)
 
 
 func _draw_shard_well(rc: Rect2) -> void:
@@ -1362,7 +1522,7 @@ class Medallion extends Control:
 const VIGNETTE := """shader_type canvas_item;
 void fragment() {
 	float d = length((UV - 0.5) * vec2(1.6, 1.0));
-	COLOR = vec4(0.02, 0.025, 0.04, mix(0.5, 0.86, smoothstep(0.1, 0.8, d)));
+	COLOR = vec4(0.02, 0.025, 0.04, mix(0.28, 0.62, smoothstep(0.1, 0.8, d)));
 }
 """
 

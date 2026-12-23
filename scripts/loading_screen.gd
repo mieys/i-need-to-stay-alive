@@ -7,6 +7,7 @@ const HANDOFF_VALUE := 97.0
 const FILL_SPEED := 160.0
 const NO_DEP_SCAN_EXT: Array[String] = ["png", "jpg", "webp", "svg", "wav", "mp3", "ogg", "ttf", "otf", "gdshader"]
 const OverlayScript: GDScript = preload("res://scripts/loading_overlay.gd")
+const HitchLogScript := preload("res://scripts/hitch_log.gd")
 const LOAD_WEIGHT_PER_KB := {"gd": 1.0, "tscn": 0.25, "scn": 0.25, "tres": 0.02, "res": 0.02}
 const LOAD_WEIGHT_FALLBACK := {"gd": 20.0, "tscn": 10.0, "scn": 10.0}
 const LOAD_WEIGHT_DEFAULT := 0.05
@@ -22,6 +23,8 @@ var _elapsed: float = 0.0
 var _local_load_done: bool = false
 var _proceeded: bool = false
 var _disconnected: bool = false
+var _leave_path: String = ""
+var _quitting: bool = false
 var _wait_elapsed: float = 0.0
 
 var _thread: Thread = null
@@ -49,7 +52,7 @@ var autostart_loader: bool = true
 var main_scene_path: String = MAIN_SCENE_PATH
 
 const PotpourriLogo := preload("res://scripts/potpourri_logo.gd")
-const LOGO_TOP := -360.0
+const LOGO_TOP := -375.0
 const HudTheme := preload("res://scripts/hud_theme.gd")
 const ShopsFlag := preload("res://scripts/shops_flag.gd")
 const FONT_TEXT: Font = preload("res://assets/fonts/m5x7.ttf")
@@ -69,15 +72,20 @@ const PCT_FONT := 18
 const ARRIVE_RUN_TIME := 0.35
 const SHOP_TIP := "Satıcının güvenli bölgesinde zaman durur - yaratıklar güçlenmez."
 const TIPS: Array[String] = [
-	"F tuşu ruhani yeteneğini kullanır.",
+	"%s tuşu ruhani yeteneğini kullanır.",
 	"Bir kademenin boss'u yaşadıkça yeni kademe başlamaz.",
 	"Evin içindeyken yaratıklar sana saldıramaz.",
 	"Elit sandıklar herkese birer epik eşya verir.",
 	"Normal sandıklar oyunculara sırayla verilir.",
 	"Hiç can hakkın kalmazsa 5 dakikada bir kalp yenilenir.",
-	"Space tuşu ile etkileşime girersin.",
-	"Q, E ve R yeteneklerin seviye atladıkça açılır.",
+	"%s tuşu ile etkileşime girersin.",
+	"%s, %s ve %s yeteneklerin seviye atladıkça açılır.",
 ]
+const TIP_ACTIONS := {
+	"%s tuşu ruhani yeteneğini kullanır.": ["skill4"],
+	"%s tuşu ile etkileşime girersin.": ["interact"],
+	"%s, %s ve %s yeteneklerin seviye atladıkça açılır.": ["skill", "skill2", "skill3"],
+}
 
 var _overlay: CanvasLayer = null
 var _stage: Control = null
@@ -92,6 +100,7 @@ func _ready() -> void:
 	progress_bar.value = 0.0
 	NetworkManager.host_left_game.connect(_on_disconnected)
 	NetworkManager.server_disconnected.connect(_on_disconnected)
+	get_tree().auto_accept_quit = false
 	if autostart_loader:
 		start_loader()
 
@@ -109,13 +118,16 @@ func start_loader() -> void:
 	_thread.start(_load_worker, Thread.PRIORITY_LOW)
 
 
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_WM_CLOSE_REQUEST and is_inside_tree():
+		_quit_when_loader_stops()
+
+
 func _exit_tree() -> void:
-	_mutex.lock()
-	_abort = true
-	_mutex.unlock()
-	if _thread and _thread.is_started():
-		_thread.wait_to_finish()
-		_thread = null
+	_request_abort()
+	_join_loader()
+	if not NetworkManager.is_closing_for_quit():
+		get_tree().auto_accept_quit = true
 
 
 func _build_scene() -> void:
@@ -200,9 +212,18 @@ func _build_scene() -> void:
 	_tip_label = Label.new()
 	_tip_label.name = "TipLabel"
 	var pool: Array[String] = tip_pool()
-	_tip_label.text = pool[randi() % pool.size()]
+	_tip_label.auto_translate_mode = Node.AUTO_TRANSLATE_MODE_DISABLED
+	_tip_label.text = tip_text(pool[randi() % pool.size()])
 	_style_label(_tip_label, FONT_TEXT, TIP_FONT, HudTheme.DIM)
 	row.add_child(_tip_label)
+
+
+static func tip_text(pattern: String) -> String:
+	var text: String = TranslationServer.translate(pattern)
+	var actions: Array = TIP_ACTIONS.get(pattern, [])
+	if actions.is_empty():
+		return text
+	return text % actions.map(func(a: String) -> String: return GameManager.get_action_hint_label(a))
 
 
 static func tip_pool() -> Array[String]:
@@ -521,6 +542,7 @@ static func _file_size(path: String) -> int:
 
 func _proceed() -> void:
 	_proceeded = true
+	HitchLogScript.mark("yukleme_proceed")
 	var packed: PackedScene = load(main_scene_path) as PackedScene
 	status_label.text = "OYUN BAŞLIYOR"
 	get_tree().call_group("menu_music", "release_map_music")
@@ -539,6 +561,7 @@ func _proceed() -> void:
 	if is_instance_valid(_overlay):
 		_overlay.reparent(get_tree().root)
 		_overlay.call("begin_handoff", progress_bar)
+	HitchLogScript.mark("yukleme_sahne_degisiyor")
 	if packed:
 		get_tree().change_scene_to_packed(packed)
 	else:
@@ -568,5 +591,45 @@ func _on_disconnected() -> void:
 	var timer: SceneTreeTimer = get_tree().create_timer(1.6)
 	timer.timeout.connect(func():
 		if is_inside_tree():
-			get_tree().change_scene_to_file("res://scenes/main_menu.tscn")
+			leave_to("res://scenes/main_menu.tscn")
 	)
+
+
+func leave_to(path: String) -> void:
+	var waiting: bool = _leave_path != ""
+	_leave_path = path
+	_disconnected = true
+	_request_abort()
+	if waiting:
+		return
+	while not _loader_finished():
+		await get_tree().process_frame
+		if not is_inside_tree():
+			return
+	_join_loader()
+	GameManager.change_scene_file(_leave_path)
+
+
+func _quit_when_loader_stops() -> void:
+	if _quitting:
+		return
+	_quitting = true
+	_disconnected = true
+	_request_abort()
+	while not _loader_finished():
+		await get_tree().process_frame
+		if not is_inside_tree():
+			return
+	_join_loader()
+	if not NetworkManager.is_closing_for_quit():
+		get_tree().quit()
+
+
+func is_loader_busy() -> bool:
+	return not _loader_finished()
+
+
+func _request_abort() -> void:
+	_mutex.lock()
+	_abort = true
+	_mutex.unlock()

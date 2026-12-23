@@ -1,6 +1,7 @@
 extends Node2D
 
 
+const EnemyTime := preload("res://scripts/enemy_time.gd")
 const C_OUT := Color(0.22, 0.09, 0.20)
 const C_MID := Color(0.84, 0.44, 0.72)
 const C_LIGHT := Color(0.98, 0.78, 0.92)
@@ -28,6 +29,7 @@ func _ready() -> void:
 
 
 func _process(delta: float) -> void:
+	delta = EnemyTime.dt(delta)
 	_t += delta
 	if _t >= TIME + 0.12 * float(PETALS - 1):
 		queue_free()

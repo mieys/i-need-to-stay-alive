@@ -39,6 +39,11 @@ Oyunun terimleri her yerde AYNI karşılıkla çevrilir. Yeni terim çıkınca �
 | Kuşatma olayı: Çember / Duvar / Akın | Siege: Ring / Wall / Stampede | dalga içi olay (madde 1128); "Akın" = sürü yolu |
 | Babaanne | Grandma | |
 | Zindan | Dungeon | |
+| Ustalık Puanı / Gelişim Puanı | Mastery Points / skill points | |
+| Ruh Ağacı | Soul Tree | |
+| Kontrat | Contract | |
+| Ayaz Zirvesi / Çöl Yarımadası / Sisli Bataklık / Kale Kuşatması | Frost Peak / Desert Peninsula / Misty Swamp / Castle Siege | harita adları |
+| pariah | pariah(s) | karakter hikayeleri |
 | Şarjör / doldurma | Magazine / reload | madde 652 Makineli: de Magazin / Nachladen, es cargador / recarga, fr chargeur / rechargement, it caricatore / ricarica, pl magazynek / przeładowanie, pt pente / recarga, ru магазин / перезарядка, zh 弹匣 / 换弹 |
 | Hafif Makineli Tüfek (silah, anahtar `makineli`) | Submachine Gun | de Maschinenpistole, es Subfusil, fr Mitraillette, it Mitra, pl Pistolet maszynowy, pt Submetralhadora, ru Пистолет-пулемёт, zh 冲锋枪 |
 | Balista (Arbalet özelliği) / balista oku | Ballista / ballista bolt | de Balliste / Ballistenbolzen, es/it/pl/pt Balista (virote / dardo / bełt / virote), fr Baliste / carreau, ru Баллиста / болт, zh 弩炮 / 弩炮箭 |

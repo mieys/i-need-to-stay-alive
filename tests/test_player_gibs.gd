@@ -361,9 +361,20 @@ func test_spawn_sits_on_sprite_feet_and_pixel_size() -> void:
 	var feet := Vector2(100, 50) + (Vector2(0, -5) + Vector2(24, img.get_used_rect().end.y) - Vector2(24, 24)) * 2.0
 	assert(g.global_position.is_equal_approx(feet), "ayak noktası: %s / %s" % [g.global_position, feet])
 	assert(g.global_scale.is_equal_approx(Vector2(2, 2)), "sanat pikseli = sprite pikseli")
+	assert(g.z_index == 0 and g.z_index < PlayerGibs.CORPSE_Z, "parçalar zemin katmanında, karakterlerin ALTINDA (madde 1413): z=%d" % g.z_index)
 	g.advance(20.0)
 	assert(g.is_done(), "solup biter")
 	_cleanup()
+
+
+## Sıradaki randf() en az `floor_v` olsun diye küresel tohumu ayarlar.
+func _seed_roll_above(floor_v: float) -> void:
+	for s in range(1, 1000):
+		seed(s)
+		if randf() >= floor_v:
+			seed(s)
+			return
+	assert(false, "uygun tohum bulunamadı")
 
 
 func test_local_player_gibs_on_heavy_direct_death_and_revives() -> void:
@@ -376,10 +387,12 @@ func test_local_player_gibs_on_heavy_direct_death_and_revives() -> void:
 	var before: int = _gibs_under(world).size()
 	assert(body.visible, "başlangıçta beden görünür")
 	p.max_health = 100.0
-	## Hafif darbe: parçalanma yok.
+	## Hafif darbe: parçalanma yok. Madde 925: hafif darbede LIGHT_GIB_CHANCE şansla yine parçalanır - zarın üstte kaldığı tohum seçilir.
 	p.is_dead = true
 	p.call("_note_killing_blow", 5.0, null)
+	_seed_roll_above(PlayerGibs.LIGHT_GIB_CHANCE)
 	p.call("_try_gib")
+	randomize()
 	assert(_gibs_under(world).size() == before and body.visible, "hafif öldürücü darbe parçalamaz")
 	## Ağır darbe soldan: parçalanır, ceset gizlenir.
 	var src := Node2D.new()

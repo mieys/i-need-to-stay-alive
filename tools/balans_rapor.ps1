@@ -174,6 +174,29 @@ foreach ($a in ($sAgg.Values | Sort-Object Char, { -$_.Dmg })) {
 if ($sAgg.Count -eq 0) { P "(Henuz yetenek etiketli kayit yok - yeni surumle oynanan koşular gerekir.)" }
 P ""
 
+# ---- Destek: iyilestirme / kalkan / engellenen hasar (rev 401+: gain / prevented; eski kayitlarda alan yok) ----
+$dRuns = @($runs | Where-Object { $null -ne $_.gain })
+P "## Destek"
+P ""
+if ($dRuns.Count -eq 0) { P "(Destek kaydi olan koşu yok: rev 401 oncesi kayitlarda alan yok.)" } else {
+	P "Oyuncunun KENDI kaynaklarinin (yetenek, pasif, evcil, esya) verdigi can ve kalkan (kendine + takim arkadasina, dolu cana tasan kisim sayilmaz) ve engelledigi hasar. Dakika basina ortalama."
+	P ""
+	P "| Karakter | Koşu | Can/dk | Kalkan/dk | Engellenen/dk |"
+	P "|---|---|---|---|---|"
+	foreach ($g in ($dRuns | Group-Object char_name | Sort-Object Name)) {
+		$heal = @(); $shield = @(); $prev = @()
+		foreach ($r in $g.Group) {
+			$min = [math]::Max(1.0, [double]$r.time / 60.0)
+			$h = 0.0; $s = 0.0; $pv = 0.0
+			foreach ($p in (Props $r.gain)) { $h += [double]$p.Value[0]; $s += [double]$p.Value[1] }
+			foreach ($p in (Props $r.prevented)) { $pv += [double]$p.Value }
+			$heal += $h / $min; $shield += $s / $min; $prev += $pv / $min
+		}
+		P ("| {0} | {1} | {2} | {3} | {4} |" -f $g.Name, $g.Count, (F1 (Avg $heal)), (F1 (Avg $shield)), (F1 (Avg $prev)))
+	}
+}
+P ""
+
 # ---- Hasar kaynaklari / kapsama ----
 $srcTotal = @{}
 foreach ($r in $runs) { foreach ($p in (Props $r.by_src)) { if (-not $srcTotal.ContainsKey($p.Name)) { $srcTotal[$p.Name] = 0.0 }; $srcTotal[$p.Name] += [double]$p.Value[0] } }

@@ -1,6 +1,7 @@
 extends Node
 
 
+const EnemyTime := preload("res://scripts/enemy_time.gd")
 const NODE_NAME := "EnemyWorldBridge"
 const EnemyPathingScript := preload("res://scripts/enemy_pathing.gd")
 const DungeonWorldScript := preload("res://scripts/dungeon/dungeon_world.gd")
@@ -209,6 +210,7 @@ func target_node(index: int) -> Node2D:
 func _physics_process(delta: float) -> void:
 	if int(world.call("get_count")) == 0:
 		return
+	delta = EnemyTime.dt(delta)
 	_prev_clock = _clock
 	_clock += delta
 	_sync_clock = _prev_clock

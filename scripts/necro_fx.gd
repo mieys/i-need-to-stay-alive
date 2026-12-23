@@ -62,15 +62,16 @@ static func spawn_reborn(tree: SceneTree, pos: Vector2) -> void:
 	_one_shot(tree, "reborn", pos, true)
 
 
-const CastBoltScript := preload("res://scripts/fx_necro_cast_bolt.gd")
+const RaiseFxScript := preload("res://scripts/fx_necro_raise.gd")
 
-static func spawn_bolts(tree: SceneTree, froms: Array, tos: Array, impact: bool) -> void:
+
+static func begin_raise(tree: SceneTree, caster: Node2D) -> Node2D:
 	if tree == null or tree.current_scene == null:
-		return
-	for i in mini(froms.size(), tos.size()):
-		var b: Node2D = CastBoltScript.new()
-		b.setup(Vector2(froms[i]), Vector2(tos[i]), impact)
-		tree.current_scene.add_child(b)
+		return null
+	var fx: Node2D = RaiseFxScript.new()
+	fx.setup(caster)
+	tree.current_scene.add_child(fx)
+	return fx
 
 
 const CommandFxScript := preload("res://scripts/fx_necro_command.gd")

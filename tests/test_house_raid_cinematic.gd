@@ -209,6 +209,6 @@ func test_main_plays_scene_before_end_screen() -> void:
 		assert(scene_at != -1 and final_at != -1 and scene_at < final_at, "%s: önce son sahne, sonra OYUN BİTTİ" % sig)
 	var start_fn: int = src.find("func _start_final_scene()")
 	var body2: String = src.substr(start_fn, src.find("\nfunc ", start_fn + 1) - start_fn)
-	for guard: String in ["is_pvp()", "run_surrendered", "babaanne_dead"]:
+	for guard: String in ["is_pvp_for(self)", "run_surrendered", "babaanne_dead"]: ## madde 1332: PvP kapısı is_pvp_for
 		assert(body2.contains(guard), "son sahne %s durumunda oynamaz" % guard)
 	_cleanup()

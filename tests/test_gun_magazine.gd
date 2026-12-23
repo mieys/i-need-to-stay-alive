@@ -355,3 +355,19 @@ func test_network_and_sources_wired() -> void:
 	assert(nm.find("rp._start_weapon_reload(") != -1, "kukla doldurma yayınını karşılar")
 	var ws: String = FileAccess.get_file_as_string("res://scripts/weapon.gd")
 	assert(ws.find("GunReloadFx.on_shot(icon_sprite") != -1, "kasterde kovan (pompalıda pompa sonrası)")
+
+
+func test_tabanca_muzzle_flash_is_whole_and_on_the_barrel() -> void:
+	var frames: SpriteFrames = load("res://assets/weapons/tabanca/revolver_muzzle_frames.tres")
+	assert(frames.get_frame_count(&"play") == 5, "5 kare")
+	for i in frames.get_frame_count(&"play"):
+		var tex: AtlasTexture = frames.get_frame_texture(&"play", i)
+		assert(tex.region == Rect2(i * 16, 0, 16, 11), "kare tek anı gösterir")
+		assert(tex.atlas.get_size() == Vector2(80, 11), "sayfa boyu")
+	var o: FakeOwner = _make_owner(Vector2.ZERO)
+	var w: Node2D = load("res://scenes/weapon_tabanca.tscn").instantiate()
+	o.add_child(w)
+	await get_tree().process_frame
+	assert(bool(w.get("muzzle_flash_at_tip")) and not bool(w.get("fire_from_barrel_tip")), "yalnız alev namluda")
+	assert(is_zero_approx(float(w.get("muzzle_flash_rotation_offset"))), "alev namlu yönünde")
+	_cleanup()

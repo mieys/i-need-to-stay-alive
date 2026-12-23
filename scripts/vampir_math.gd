@@ -5,7 +5,19 @@ const CHAR_ID := 13
 const PULL_TIME := 0.35
 const BODY_CENTER := Vector2(0, -6)
 const BAT_COUNT := 6
-const BAT_HOME_RADIUS := 30.0
+const BAT_CAP := 24
+const KILLS_PER_BAT := 4
+const BAT_PX := 0.847
+const CHEST := Vector2(0, -3)
+const ULT_CAST_TIME := 0.45
+const ULT_OPEN_AT := 0.25
+const GATHER_TIME := 0.45
+const BIRTH_TIME := 0.42
+const BIRTH_RISE := Vector2(0, -13)
+const BLOOD_RAMP: Array[Color] = [Color8(255, 176, 150), Color8(255, 84, 84), Color8(216, 32, 52), Color8(150, 16, 36), Color8(86, 8, 26)]
+const HOME_RADII: Array[float] = [30.0, 43.0, 56.0]
+const HOME_SPEEDS: Array[float] = [2.3, -1.9, 1.6]
+const HOME_LIFTS: Array[float] = [2.0, 9.0, -5.0]
 const TEXEL := 1.212
 
 const BAT_ANIM_PREFIX := "bat_"
@@ -46,8 +58,22 @@ static func icon_alpha(pull: float) -> float:
 
 
 static func bat_home_offset(index: int, count: int, time: float) -> Vector2:
-	var a: float = TAU * float(index) / float(maxi(count, 1)) + time * 1.6
-	return Vector2(cos(a) * BAT_HOME_RADIUS, sin(a) * BAT_HOME_RADIUS * 0.55 - 26.0)
+	var ring: int = index % 3
+	var in_ring: int = maxi(1, ceili(float(count - ring) / 3.0))
+	var a: float = TAU * float(index / 3) / float(in_ring) + time * HOME_SPEEDS[ring] + float(ring) * 0.9
+	var r: float = HOME_RADII[ring] * (0.8 + 0.2 * minf(float(count) / float(BAT_CAP), 1.0))
+	return Vector2(cos(a) * r, sin(a) * r * 0.45 - HOME_LIFTS[ring] + sin(time * 5.0 + float(index) * 1.7) * 2.5)
+
+
+static func bat_gather_offset(index: int, count: int, time: float, q: float) -> Vector2:
+	var a: float = TAU * float(index) / float(maxi(count, 1)) + time * (6.0 + 9.0 * q)
+	return Vector2(cos(a), sin(a) * 0.5) * lerpf(46.0, 13.0, q * q) + Vector2(0, -20.0 * q)
+
+
+static func bat_curve(a: Vector2, b: Vector2, side: float, u: float) -> Vector2:
+	var d: Vector2 = b - a
+	var c: Vector2 = a + d * 0.4 + d.orthogonal() * 0.55 * side + Vector2(0, -minf(20.0, d.length() * 0.15))
+	return a.lerp(c, u).lerp(c.lerp(b, u), u)
 
 
 static func snap(v: Vector2) -> Vector2:
@@ -58,7 +84,7 @@ static func spawn_fx(host: Node, kind: String, world_pos: Vector2, opts: Diction
 	if host == null or not is_instance_valid(host):
 		return null
 	var fx := Node2D.new()
-	fx.set_script(load("res://scripts/vampir_fx.gd"))
+	fx.set_script(load("res://scripts/vampir_ulti_fx.gd" if kind.begins_with("r_") else "res://scripts/vampir_fx.gd"))
 	fx.set("kind", kind)
 	if opts.has("points"):
 		fx.set("points", opts["points"])

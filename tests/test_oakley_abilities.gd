@@ -301,3 +301,24 @@ func test_root_feet_table_covers_every_creature() -> void:
 	for f in DirAccess.get_files_at("res://scenes/creatures"):
 		if f.begins_with("enemy_") and f.ends_with(".tscn") and FileAccess.get_file_as_string("res://scenes/creatures/" + f).contains("walk_texture"):
 			assert(table.has(f.get_basename().trim_prefix("enemy_")), "ayak satırı yok: %s (tools/gen_oakley_sarmasik_fx.py)" % f)
+
+
+func test_other_skills_usable_while_holding_vines() -> void:
+	var previous_scene: Node = get_tree().current_scene
+	get_tree().current_scene = self
+	var player: Node = _make_oakley_player()
+	player.item_shield_max = 1000.0
+	player.item_shield_hp = 1000.0
+	player._activate_skill2()
+	assert(player.oakley_channeling(), "E tutuluyor olmalı")
+	assert(not player._skill_keys_blocked(), "tutarken yetenek tuşları açık olmalı")
+	var pose: String = str(player.anim.animation)
+	player._activate_skill()
+	player._activate_skill3()
+	assert(player.skill_state == "active" and player.skill3_state == "active", "Q ve R tutarken kullanılabilmeli")
+	assert(player.oakley_channeling() and player.skill2_state == "active", "Q/R tutuşu bozmamalı")
+	assert(str(player.anim.animation) == pose, "tutuş duruşu korunmalı: %s" % player.anim.animation)
+	player._oakley_end_hold()
+	for c in get_children():
+		c.queue_free()
+	get_tree().current_scene = previous_scene

@@ -18,6 +18,8 @@ const RandomCharacter := preload("res://scripts/random_character.gd")
 const DesktopScript: GDScript = preload("res://scripts/lobby_select_desktop.gd")
 const HearthBg := preload("res://scripts/menu_hearth_bg.gd")
 const WorldMapScript: GDScript = preload("res://scripts/world_map_screen.gd")
+const SoulPathScript: GDScript = preload("res://scripts/ruh_yolu_screen.gd")
+const MetaUpgradesScript: GDScript = preload("res://scripts/meta_upgrades.gd")
 
 const M_COLUMNS := 3
 const M_TOPBAR_FRAC := 0.11
@@ -67,12 +69,16 @@ func _ready() -> void:
 	NetworkManager.lobby_updated.connect(_update_lobby_ui)
 	NetworkManager.lobby_phase_changed.connect(_on_phase_changed)
 	NetworkManager.connection_status_changed.connect(_on_status_changed)
+	NetworkManager.soul_path_changed.connect(_on_soul_path_changed)
+	NetworkManager.soul_path_finished.connect(_on_soul_path_finished)
 	NetworkManager.world_map_changed.connect(_on_world_map_changed)
 	NetworkManager.world_map_votes_changed.connect(_on_world_map_votes_changed)
 	NetworkManager.world_map_vote_resolved.connect(_on_world_map_vote_resolved)
 	NetworkManager.world_map_vote_finished.connect(_on_world_map_vote_finished)
 	if NetworkManager.world_map_open and not NetworkManager.is_host:
 		_open_world_map.call_deferred(true, NetworkManager.world_map_pick)
+	elif NetworkManager.soul_path_open and not NetworkManager.is_host:
+		_open_soul_path.call_deferred(true)
 
 	selected_char_id = NetworkManager.local_char_id if Characters.DEFS.has(NetworkManager.local_char_id) \
 			and MetaProgressScript.is_unlocked(MetaProgressScript.CHAR, NetworkManager.local_char_id) else 1
@@ -269,10 +275,11 @@ func _local_ready() -> bool:
 
 
 var _world_map: Control = null
+var _soul_path: CanvasLayer = null
 
 
 func _on_start_game_pressed() -> void:
-	if not NetworkManager.is_host or not NetworkManager.all_players_ready() or _world_map != null:
+	if not NetworkManager.is_host or not NetworkManager.all_players_ready() or _world_map != null or _soul_path != null:
 		return
 	var team_block: String = TeamsScript.lobby_start_block()
 	if team_block != "":
@@ -282,6 +289,61 @@ func _on_start_game_pressed() -> void:
 	if forced != "":
 		_on_world_map_chosen(forced)
 		return
+	if MetaUpgradesScript.path_active() and NetworkManager.world_map_vote_needed():
+		_open_soul_path(true)
+		NetworkManager.host_begin_soul_path()
+		return
+	if NetworkManager.local_char_id > 0 and _soul_path_needed(NetworkManager.local_char_id):
+		_open_soul_path(false)
+		return
+	_begin_world_map()
+
+
+func _soul_path_needed(char_id: int) -> bool:
+	return char_id > 0 and bool(MetaUpgradesScript.path_check_needed())
+
+
+func _open_soul_path(vote: bool) -> void:
+	if _soul_path != null:
+		return
+	_soul_path = SoulPathScript.new()
+	_soul_path.set("check", true)
+	_soul_path.set("timed", vote)
+	_soul_path.set("char_id", NetworkManager.local_char_id)
+	_soul_path.set("can_cancel", NetworkManager.is_host)
+	_soul_path.connect("confirmed", _on_soul_path_finished)
+	_soul_path.connect("cancelled", _close_soul_path)
+	add_child(_soul_path)
+
+
+func _close_soul_path() -> void:
+	if _soul_path == null:
+		return
+	_soul_path.queue_free()
+	_soul_path = null
+	NetworkManager.host_close_soul_path()
+
+
+func _on_soul_path_changed(open: bool) -> void:
+	if NetworkManager.is_host:
+		return
+	if open:
+		_open_soul_path(true)
+	else:
+		_close_soul_path()
+
+
+func _on_soul_path_finished() -> void:
+	if not NetworkManager.is_host or _soul_path == null:
+		return
+	_close_soul_path()
+	if not NetworkManager.all_players_ready():
+		_set_status("Herkes hazır değil: harita seçimi kapandı.")
+		return
+	_begin_world_map()
+
+
+func _begin_world_map() -> void:
 	var vote: bool = NetworkManager.world_map_vote_needed()
 	_open_world_map(vote, GameManager.selected_map)
 	if vote:

@@ -70,7 +70,7 @@ func _run() -> void:
 	## 1) görev bitti + uyarı + satıcı (gerçek çağrılar)
 	main.call("_on_world_event_announced", 7, "escort_van", ppos + Vector2(900, -420), 120.0, 30.0, "Konvoyu Koru")
 	main.call("_on_merchant_spawned", ppos + Vector2(-1100, 600), [])
-	(load("res://scripts/gold_reward_fx.gd") as GDScript).call("hold", self, 120, &"mission", ppos)
+	(load("res://scripts/gold_reward_fx.gd") as GDScript).call("hold", self, 120, &"mission")
 	(load("res://scripts/mission_complete_window.gd") as GDScript).call("open", main, "Bayrağı Ele Geçir")
 	await _wait(1.2)
 	await _shot("sonra_oyun.png")

@@ -54,7 +54,7 @@ func drive(delta: float) -> bool:
 		S.IDLE:
 			if not active:
 				return false
-			cooldown -= delta
+			cooldown -= delta * PetCatalog.cd_rate(pet.owner_body)
 			_think -= delta
 			if _think > 0.0:
 				return false

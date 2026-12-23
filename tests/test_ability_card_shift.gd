@@ -29,19 +29,8 @@ func test_shift_needs_both_cards() -> void:
 	assert(is_equal_approx(weights[0], 1.5) and is_equal_approx(weights[1], 1.0), "Güç havuzda yoksa dokunulmaz: %s" % str(weights))
 
 
-class FakeEvoPlayer extends Node:
-	var evos: Array = []
-
-	func has_evo(id: String) -> bool:
-		return evos.has(id)
-
-
 func test_attack_speed_users_are_exempt() -> void:
-	var p := FakeEvoPlayer.new()
 	for id in [1, 8, 11, 12, 13, 14]:
-		assert(Screen._uses_attack_speed(id, p), "muaf olmalı: %d" % id)
+		assert(Screen._uses_attack_speed(id), "muaf olmalı: %d" % id)
 	for id in [2, 3, 4, 5, 7, 9, 10, 15]:
-		assert(not Screen._uses_attack_speed(id, p), "kurala tabi: %d" % id)
-	p.evos = ["assasin_r1"]
-	assert(Screen._uses_attack_speed(5, p), "Assasin R evrimiyle muaf")
-	p.free()
+		assert(not Screen._uses_attack_speed(id), "kurala tabi: %d" % id)

@@ -2,6 +2,7 @@ extends CharacterBody2D
 class_name MissionPlayerCopy
 
 
+const EnemyTime := preload("res://scripts/enemy_time.gd")
 const RESIST_START := 0.50
 const RESIST_PER_STEP := 0.01
 const RESIST_STEP_SECONDS := 20.0
@@ -375,6 +376,7 @@ func _physics_process(delta: float) -> void:
 	if _lifetime_left <= 0.0:
 		_expire()
 		return
+	delta = EnemyTime.dt(delta)
 	_process_shield_regen(delta)
 	if not _target or not is_instance_valid(_target) or _target.get("is_dead") == true or _target.get("is_downed") == true \
 			or GameManager.is_position_in_merchant_zone(_target.global_position):
@@ -391,7 +393,7 @@ func _physics_process(delta: float) -> void:
 		_process_attacks(delta, _target, global_position.distance_to(_target.global_position))
 	velocity = velocity.move_toward(desired * move_speed, ACCEL * delta)
 	var walk_velocity: Vector2 = velocity
-	velocity += _knockback_velocity
+	velocity = (velocity + _knockback_velocity) * EnemyTime.scale
 	_block_walls()
 	move_and_slide()
 	velocity = walk_velocity
@@ -403,7 +405,7 @@ func _physics_process(delta: float) -> void:
 		look = (_target.global_position - global_position) * 0.001
 	_update_move_anim(velocity, look)
 	_update_weapon_icons(delta)
-	_sync_timer -= delta
+	_sync_timer -= EnemyTime.real(delta)
 	if _sync_timer <= 0.0:
 		_sync_timer = SYNC_INTERVAL
 		if NetworkManager.net_active(self):
@@ -673,9 +675,11 @@ static func _spawn_beam_fx(scene: PackedScene, from_pos: Vector2, to_pos: Vector
 	tree.current_scene.add_child(fx)
 	if fx.has_method("setup_network"):
 		fx.call("setup_network", to_pos, {"from_pos": from_pos})
+	var beam: WeakRef = weakref(fx)
 	tree.create_timer(BEAM_FX_SECONDS).timeout.connect(func() -> void:
-		if is_instance_valid(fx):
-			fx.queue_free())
+		var live: Node = beam.get_ref()
+		if live != null:
+			live.queue_free())
 
 
 func _find_nearest_player() -> Node2D:

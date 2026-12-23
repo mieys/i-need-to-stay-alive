@@ -16,6 +16,7 @@ const TipCenter := preload("res://scripts/tip_center.gd")
 const WC := preload("res://scripts/weapon_catalog.gd")
 const PC := preload("res://scripts/pet_catalog.gd")
 const SS := preload("res://scripts/spiritual_skills.gd")
+const LastLoadout := preload("res://scripts/last_loadout.gd")
 const MP := preload("res://scripts/meta_progress.gd")
 const LU := preload("res://scripts/menu_lobby_ui.gd")
 const PortraitFace := preload("res://scripts/portrait_face.gd")
@@ -231,8 +232,11 @@ func _validate_loadout() -> void:
 		changed = true
 	GameManager.selected_pet = p
 	var s: String = GameManager.selected_spiritual
+	if s == "":
+		LastLoadout.park_saved_spirit()
 	if not SS.is_valid(s) or not MP.is_unlocked(MP.SPIRIT, s):
 		s = SS.DEFAULT_ID
+	s = SS.resolve_for_mode(s, solo)
 	if s != GameManager.selected_spiritual:
 		GameManager.selected_spiritual = s
 		changed = true
@@ -1611,6 +1615,9 @@ func _fill_tab() -> void:
 		var b := Button.new()
 		b.set_script(TipButton)
 		b.tooltip_text = _opt_tip(_tab, key) + ("\n" + MP.lock_text(_meta_kind(_tab), key) if lk else "")
+		if _tab == "spirit" and SS.solo_blocked(key, solo):
+			b.tooltip_text += "\n" + tr(SS.SOLO_LOCK_TEXT)
+			lk = true
 		if not _phone:
 			_single_tile(b, key, on)
 			b.pressed.connect(_on_option_pressed.bind(key))
@@ -1664,7 +1671,7 @@ func _single_tile(b: Button, key: String, on: bool) -> void:
 	else:
 		var sp := DK.icon(_opt_icon(_tab, key), inner)
 		sp.custom_minimum_size = Vector2(inner, inner)
-		face = PortraitFace.wrap_framed(sp, Vector2(inner, inner), 2.0)
+		face = PortraitFace.wrap_framed(sp, Vector2(inner, inner), 2.0, SS.solo_blocked(key, solo))
 	v.add_child(face)
 	var holder: Control = face.get_child(0)
 	if on:
@@ -1683,7 +1690,7 @@ func _single_tile(b: Button, key: String, on: bool) -> void:
 	var nm: String = _opt_name(_tab, key)
 	var limit: float = TILE_FRAME + float(TILE_GAP) + 6.0
 	var too_long: bool = DK.font().get_string_size(tr(nm), HORIZONTAL_ALIGNMENT_LEFT, -1, DK.FS_LABEL).x > limit
-	var l := DK.lbl(nm, DK.FS_SMALL if too_long else DK.FS_LABEL, DK.C_ACCENT if on else DK.C_TEXT, HORIZONTAL_ALIGNMENT_CENTER)
+	var l := DK.lbl(nm, DK.FS_SMALL if too_long else DK.FS_LABEL, DK.C_ACCENT if on else (DK.C_DIM if SS.solo_blocked(key, solo) else DK.C_TEXT), HORIZONTAL_ALIGNMENT_CENTER)
 	l.clip_text = too_long
 	l.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS if too_long else TextServer.OVERRUN_NO_TRIMMING
 	v.add_child(l)
@@ -1695,7 +1702,7 @@ func _on_option_pressed(key: String) -> void:
 	if _showcase:
 		_set_hero_mode(HERO_PREVIEW)
 		_showcase.call("show_demo", _sel_char, _tab, key)  ## silah / evcil / ruhani gösterisi (madde 1304)
-	if MP.is_unlocked(_meta_kind(_tab), key):
+	if MP.is_unlocked(_meta_kind(_tab), key) and not (_tab == "spirit" and SS.solo_blocked(key, solo)):
 		match _tab:
 			"weapon":
 				GameManager.selected_start_weapon = key
@@ -1704,6 +1711,7 @@ func _on_option_pressed(key: String) -> void:
 				GameManager.selected_pet = key
 				NetworkManager.update_local_loadout()
 			_:
+				SS.parked_id = ""
 				GameManager.selected_spiritual = key
 				NetworkManager.update_local_loadout()
 		if solo:
@@ -1730,6 +1738,8 @@ func _fill_detail() -> void:
 			_detail_cat.text = Loc.t("Aktif (%s)") % GameManager.get_action_key_label("skill4") if bool(def.get("active", false)) else "Pasif"
 			_detail_cat.add_theme_color_override("font_color", DK.C_DIM)
 			_detail_desc.text = SS.short_desc(key)
+			if SS.solo_blocked(key, solo):
+				_detail_desc.text = tr(SS.SOLO_LOCK_TEXT) + "\n" + _detail_desc.text
 	if lk:
 		_detail_desc.text = MP.lock_text(_meta_kind(_tab), key) + "\n" + _detail_desc.text
 

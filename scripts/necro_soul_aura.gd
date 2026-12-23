@@ -10,12 +10,16 @@ const LIFT_SPEED := 26.0
 const DROP_SPEED := 70.0
 const RING_FADE := 0.2
 const PAD := Vector2(14.0, 20.0)
+const EMERGE_RING := Vector2(8.0, 4.0)
 
 var sprite: AnimatedSprite2D = null
 var power: float = 0.0
 var surge: float = 0.0
 var lift: float = 0.0
 var ring_a: float = 0.0
+var sink: float = 0.0
+var hole: Vector2 = Vector2.ZERO
+var wide_ring: Vector2 = Vector2.ZERO
 var _on: bool = false
 var _held: bool = false
 var _t: float = 0.0
@@ -41,8 +45,20 @@ func is_lit() -> bool:
 func ignite() -> void:
 	_on = true
 	_held = true
+	wide_ring = Vector2.ZERO
 	visible = true
 	set_process(true)
+
+
+func emerge(p_sink: float, p_hole: Vector2) -> void:
+	sink = p_sink
+	hole = p_hole
+	wide_ring = p_hole + EMERGE_RING
+
+
+func surface() -> void:
+	sink = 0.0
+	hole = Vector2.ZERO
 
 
 func let_go() -> void:
@@ -92,6 +108,10 @@ func _sync_frame() -> void:
 	_rect = body.grow_individual(PAD.x, PAD.y, PAD.x, PAD.x)
 	var foot: Vector2 = -position / sprite.scale
 	var rx: float = clampf(region.size.x * 0.5, 10.0, 17.0)
+	var ring: Vector2 = Vector2(rx, rx * 0.38)
+	if wide_ring != Vector2.ZERO:
+		ring = wide_ring
+		_rect = _rect.merge(Rect2(foot - ring * 1.6, ring * 3.2))
 	var m: ShaderMaterial = material as ShaderMaterial
 	m.set_shader_parameter("tex", sheet)
 	m.set_shader_parameter("region", Vector4(region.position.x, region.position.y, region.size.x, region.size.y))
@@ -103,7 +123,9 @@ func _sync_frame() -> void:
 	m.set_shader_parameter("ring_a", ring_a)
 	m.set_shader_parameter("t", _t)
 	m.set_shader_parameter("feet", foot)
-	m.set_shader_parameter("ring", Vector2(rx, rx * 0.38))
+	m.set_shader_parameter("ring", ring)
+	m.set_shader_parameter("sink", sink / sprite.scale.y)
+	m.set_shader_parameter("hole", hole / sprite.scale)
 	queue_redraw()
 
 

@@ -56,6 +56,7 @@ const ACCENT_SOFT := Color("#e2c08a")
 const ACCENT_DK := Color("#6a4416")
 const ACCENT_TEXT := Color("#24160a")
 const SPOT := Color("#c0803a")
+const FILL_OLD := Color("#a56a28")
 const EVO_EDGE := Color("#8a5fd0")
 const EVO_FINAL_EDGE := Color("#d0523e")
 const EVO_FILL := Color("#2c233a")
@@ -98,6 +99,16 @@ const DMG_DOT := Color("#d9c09a")
 
 const STAT_DEALT := Color("#e8885a")
 const STAT_TAKEN := Color("#8cc0e6")
+const SOUL_FLAME := [Color("#8a5a24"), Color("#c98a34"), Color("#f0bd55"), Color("#fff0b8")]
+
+const PLANK_BTN := {"face": Color("#6e4526"), "top": ACCENT, "low": Color("#a56a28"), "lip": Color("#5a3312")}
+const PLANK_BTN_DARK := {"face": Color("#4b2d18"), "top": Color("#7a5433"), "low": Color("#331d0f"), "lip": Color("#23130a")}
+const PLANK_BTN_OFF := {"face": Color("#352519"), "top": Color("#4b3524"), "low": Color("#281a10"), "lip": DOCK_INSET}
+const PLANK_BTN_HOVER := Color("#ffb0542b")
+const EMBOSS_GOLD := [Color("#ffe6a3"), Color("#e0a146")]
+const EMBOSS_CREAM := [TEXT, Color("#cdb48c")]
+const CHEST_LIGHT := Color("#f0b460")
+const CHEST_LIGHT_ELITE := Color("#9d78e8")
 
 const TEAM_BLUE := Color("#4aa8ff")
 const TEAM_RED := Color("#db4538")

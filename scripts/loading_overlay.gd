@@ -5,6 +5,7 @@ const FADE_TIME := 0.3
 const WARM_TIMEOUT := 6.0
 const SETTLE_FRAMES := 3
 const FX_WARMUP_PATH := "res://scripts/fx_warmup.gd"
+const HitchLogScript := preload("res://scripts/hitch_log.gd")
 
 var _warm_t: float = 0.0
 var _settle: int = -1
@@ -50,6 +51,7 @@ func _process(delta: float) -> void:
 			pct.text = "%100"
 	elif _frames == 3:
 		set_process(false)
+		HitchLogScript.mark("yukleme_ekrani_kalkti")
 		remove_from_group(&"loading_overlay")
 		var tw := create_tween().set_parallel(true)
 		for c: Node in get_children():

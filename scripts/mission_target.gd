@@ -15,12 +15,17 @@ const DMG_MAX_LIVE := 5
 const SHIELD_ABSORB_RATIO := 0.8
 const NET_SMOOTHING := 12.0
 const NET_SNAP_DISTANCE := 200.0
+const CROWD_HEALTH := 0.75
+const STRUCTURE_HIT_SHARE := 0.015
 
 var mission_id: int = 0
 var target_index: int = 0
 var is_dead: bool = false
+var locked: bool = false
 var is_boss: bool = false
 var percent_hit_capped: bool = true
+var hit_cap_share: float = 0.0
+var _hit_room: float = 0.0
 var health: float = 100.0
 var max_health: float = 100.0
 var shield: float = 0.0
@@ -31,7 +36,7 @@ var bar_offset: float = -30.0
 var dmg_spawn_offset: Vector2 = Vector2(0, -36)
 var _body_radius: float = 16.0
 var _is_host_simulated: bool = true
-var _overhead_bar: Node2D = null
+var _overhead_bar: CanvasItem = null
 var _state_acc: float = 0.0
 var _heartbeat_acc: float = 0.0
 var _state_dirty: bool = true
@@ -58,7 +63,21 @@ func setup(mid: int, idx: int, p_max_health: float, p_max_shield: float, simulat
 	health = max_health
 	max_shield = maxf(0.0, p_max_shield)
 	shield = max_shield
+	_hit_room = _hit_room_max()
 	_refresh_bar()
+
+
+func _hit_room_max() -> float:
+	return (max_health + max_shield) * hit_cap_share
+
+
+func _clip_hit(amount: float) -> float:
+	return amount if hit_cap_share <= 0.0 else minf(amount, _hit_room)
+
+
+func _refill_hit_room(delta: float) -> void:
+	if hit_cap_share > 0.0:
+		_hit_room = minf(_hit_room_max(), _hit_room + _hit_room_max() * delta)
 
 
 func _ready() -> void:
@@ -73,17 +92,30 @@ func _ready() -> void:
 	shape.shape = circle
 	add_child(shape)
 	_build_visual()
-	_overhead_bar = Node2D.new()
-	_overhead_bar.set_script(OverheadBarScript)
+	_overhead_bar = _make_bar()
 	add_child(_overhead_bar)
 	_overhead_bar.visible = true
-	_overhead_bar.call("set_offset", bar_offset)
+	_place_bar()
 	_refresh_bar()
 	if block_radius > 0.0:
 		add_to_group("move_blockers")
 	NetworkManager.world_event_target_state.connect(_on_net_state)
 	NetworkManager.world_event_target_dead.connect(_on_net_dead)
 	NetworkManager.world_event_target_damage_requested.connect(_on_remote_damage)
+
+
+func _make_bar() -> CanvasItem:
+	var bar := Node2D.new()
+	bar.set_script(OverheadBarScript)
+	return bar
+
+
+func _place_bar() -> void:
+	_overhead_bar.call("set_offset", bar_offset)
+
+
+func _shield_share() -> float:
+	return SHIELD_ABSORB_RATIO
 
 
 func _build_visual() -> void:
@@ -96,6 +128,34 @@ func _host_tick(_delta: float) -> void:
 
 func _on_death_fx() -> void:
 	pass
+
+
+func set_locked(on: bool) -> void:
+	if locked == on or is_dead:
+		return
+	locked = on
+	for g: StringName in [&"enemies", &"mission_copies"]:
+		if on:
+			remove_from_group(g)
+		else:
+			add_to_group(g)
+	collision_layer = 0 if on else 4
+	if _overhead_bar != null:
+		_overhead_bar.visible = not on
+
+
+func set_ratio(ratio: float) -> void:
+	health = max_health * clampf(ratio, 0.01, 1.0)
+	_state_dirty = true
+	_refresh_bar()
+
+
+static func crowd_mult(players: int) -> float:
+	return 1.0 + CROWD_HEALTH * float(maxi(players, 1) - 1)
+
+
+static func crowd() -> int:
+	return maxi(1, NetworkManager.lobby_players.size()) if NetworkManager.net_active_scene() else 1
 
 
 func is_host_simulated() -> bool:
@@ -119,6 +179,7 @@ func _refresh_bar() -> void:
 func _physics_process(delta: float) -> void:
 	if is_dead:
 		return
+	_refill_hit_room(delta)
 	_process_dots(delta)
 	if not _is_host_simulated:
 		if _moving and _has_net_pos:
@@ -150,14 +211,17 @@ func _sync_state(delta: float) -> void:
 
 func take_damage(amount: float, is_crit: bool = false, _shield_pen_percent: float = 0.0, is_area: bool = false) -> void:
 	var bl_src: String = BalanceLogScript.take_src()
-	if is_dead or amount <= 0.0 or not is_inside_tree():
+	if is_dead or locked or amount <= 0.0 or not is_inside_tree():
 		return
-	_credit_local_dealer(amount, is_crit, is_area, bl_src)
+	var landed: float = _clip_hit(amount)
+	_credit_local_dealer(landed, is_crit, is_area, bl_src)
 	if not _is_host_simulated:
-		if NetworkManager.net_active(self):
-			NetworkManager.request_world_event_target_damage.rpc_id(NetworkManager._host_peer_id(), mission_id, target_index, amount)
+		if hit_cap_share > 0.0:
+			_hit_room -= landed
+		if landed > 0.0 and NetworkManager.net_active(self):
+			NetworkManager.request_world_event_target_damage.rpc_id(NetworkManager._host_peer_id(), mission_id, target_index, landed)
 		return
-	_apply_hit(amount)
+	_apply_hit(landed if landed > 0.0 else amount)
 
 
 func take_damage_host(amount: float, _is_crit: bool = false, _shield_pen_percent: float = 0.0, _attacker_id: int = 0) -> void:
@@ -166,11 +230,16 @@ func take_damage_host(amount: float, _is_crit: bool = false, _shield_pen_percent
 
 
 func _apply_hit(amount: float) -> void:
-	if is_dead or amount <= 0.0:
+	if is_dead or locked or amount <= 0.0:
 		return
-	var dmg: float = amount
+	var dmg: float = _clip_hit(amount)
+	if dmg <= 0.0:
+		_on_hit_host(amount)
+		return
+	if hit_cap_share > 0.0:
+		_hit_room -= dmg
 	if shield > 0.0:
-		var absorbed: float = minf(shield, dmg * SHIELD_ABSORB_RATIO)
+		var absorbed: float = minf(shield, dmg * _shield_share())
 		shield -= absorbed
 		dmg -= absorbed
 	health = maxf(0.0, health - dmg)

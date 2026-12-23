@@ -49,18 +49,8 @@ func _tough(e: Node) -> bool:
 	return e.get("is_boss") == true or e.get("is_elite") == true
 
 
-func advance_dazzle(e: Node, sec: float) -> void:
-	if not is_enemy(e):
-		return
-	var rec: Dictionary = _hold.get(e.get_instance_id(), {})
-	if rec.is_empty() or Time.get_ticks_msec() < int(rec["block"]):
-		return
-	rec["t"] = float(rec["t"]) + sec
-
-
 func _dazzle(e: Node) -> void:
 	var pos: Vector2 = (e as Node2D).global_position
-	combo_emit("dazzle", {"t": e, "pos": pos, "dur": f("dz_dur", 1.5)})
 	sprite("rainbow_dazzle", EnemyAim.point(e as Node2D), {"scale": Vector2.ONE * DAZZLE_SCALE, "z": DAZZLE_Z})
 	_apply_daze(e, f("dz_dur", 1.5))
 	if f("dz_burst") > 0.0:

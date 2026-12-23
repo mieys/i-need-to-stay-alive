@@ -4,7 +4,7 @@ extends Node
 ## (E maks. canın %4'ü, R bedelsiz; Q standart kalkan tarifesini öder - 2026-10-08), pasif %1 can emme + her 1 güç için 1 can.
 ##   Q: yakındaki 4 düşmana %220 hasar (6sn); Kan Kalkanı evrimi hasarın %6'sı kadar kalkan yeniler
 ##   E: 5sn yarasa formu: %60 hız, %80 hasar azaltma, temas hasarı %140, silahlar gövdeye çekilir (22sn)
-##   R: 20 sn süreli (90 sn bekleme, elle kapatılamaz); 6 küçük yarasa, %100 hasar, dönünce gücünün %4'ü kadar can (2026-10-10: %5 -> %4), hız saldırı hızıyla artar
+##   R (Kan Sürüsü, 2026-12-22): 20 sn; 6 yarasa, %50 ısırık, dönünce gücünün %2'si can; 4 ölümde +1 yarasa (en fazla 24); süre bitince ya da tekrar basınca son dalış (%150, can %4)
 ## Bu test oyun mantığını (player.gd), paylaşılan formülleri (vampir_math.gd) ve diğer istemcideki kozmetik kopyayı
 ## (remote_player.gd) doğrular - kaster görür ama diğerleri görmez hata sınıfı için (bkz. CLAUDE.md).
 
@@ -25,6 +25,10 @@ class FakeEnemy extends Node2D:
 	var is_dead: bool = false
 	var _body_radius: float = 20.0
 	var hits: Array = []
+	var pushes: Array = []
+
+	func apply_skill_push(_dir: Vector2, distance: float, _ult: bool = false) -> void:
+		pushes.append(distance)
 
 	func take_damage(amount: float, _is_crit: bool = false, _pen: float = 0.0, _is_area: bool = false) -> void:
 		hits.append(amount)
@@ -142,7 +146,9 @@ func test_timing_tables() -> void:
 	assert(float(P.SKILL3_TIMING[42]["duration"]) == 20.0 and float(P.SKILL3_TIMING[42]["cooldown"]) == 90.0, "R 20sn süre / 90sn bekleme")
 	assert(P.VAMPIR_SKILL_COST_PERCENT == 0.04)
 	assert(P.VAMPIR_Q_DAMAGE_RATIO == 2.2 and P.VAMPIR_BAT_CONTACT_DAMAGE_RATIO == 1.4)
-	assert(P.VAMPIR_R_DAMAGE_RATIO == 1.0 and P.VAMPIR_R_HEAL_RATIO == 0.04)
+	assert(P.VAMPIR_R_DAMAGE_RATIO == 0.5 and P.VAMPIR_R_HEAL_RATIO == 0.02)
+	assert(P.VAMPIR_R_FINAL_DAMAGE_RATIO == 1.5 and P.VAMPIR_R_FINAL_HEAL_RATIO == 0.04)
+	assert(VampirMath.KILLS_PER_BAT == 4 and VampirMath.BAT_CAP == 24)
 	## 2026-09-28 yetenek evrimleri: taban yarasa formu %30 hız / hasar azaltma yok; "Gece Uçuşu" %60, "Gölge Kanatlar" %70 azaltma.
 	assert(P.VAMPIR_BAT_SPEED_MULT == 1.3 and P.EVO_VAMPIR_BAT_FAST_SPEED_MULT == 1.6 and P.EVO_VAMPIR_BAT_DAMAGE_TAKEN_MULT == 0.3)
 	assert(VampirMath.BAT_COUNT == 6 and P.EVO_VAMPIR_R_EXTRA_BATS == 4, "R: 6 yarasa (+4 evrimle)")
@@ -430,20 +436,21 @@ func test_r_costs_nothing_and_bats_attack_and_heal() -> void:
 		player._process_vampir(0.0167)
 		player._vampir_swarm._physics_process(0.0167)
 	assert(enemy.hits.size() >= 3, "yarasalar defalarca vurmalı, vuruş sayısı: %d" % enemy.hits.size())
-	assert(is_equal_approx(enemy.hits[0], player.damage_bonus * 1.0), "yarasa vuruşu %%100 güç: %s" % str(enemy.hits[0]))
+	assert(is_equal_approx(enemy.hits[0], player.damage_bonus * 0.5), "yarasa vuruşu %%50 güç: %s" % str(enemy.hits[0]))
 	assert(is_equal_approx(player.health, player.max_health), "aktifken can eksilmez: %s" % player.health)
 	_cleanup()
 
 
-func test_r_bat_return_heals_four_percent_of_attack_power_and_speed_scales_with_attack_speed() -> void:
+func test_r_bat_return_heals_two_percent_of_attack_power_and_speed_scales_with_attack_speed() -> void:
 	var player: Node = _make_player()
 	_ready_player(player)
 	player.health = player.max_health - 40.0
 	var h0: float = player.health
 	player.vampir_bat_returned(Vector2.ZERO)
-	## 2026-10-10 (kullanıcı: "ulti can yenileme güç oranını %5 den %4 e düşür"): 0,05 -> 0,04.
-	assert(is_equal_approx(float(player.VAMPIR_R_HEAL_RATIO), 0.04), "oran sabiti 0,04")
-	assert(is_equal_approx(player.health, h0 + player.damage_bonus * 0.04), "dönüş: AP'nin %%4'ü kadar can")
+	assert(is_equal_approx(player.health, h0 + player.damage_bonus * 0.02), "dönüş: gücün %%2'si kadar can")
+	h0 = player.health
+	player.vampir_bat_returned(Vector2.ZERO, true)
+	assert(is_equal_approx(player.health, h0 + player.damage_bonus * 0.04), "son dalış dönüşü: gücün %%4'ü kadar can")
 	player.fire_rate_mult = 1.0
 	assert(is_equal_approx(player._vampir_attack_speed_mult(), 1.0))
 	player.fire_rate_mult = 0.5 ## yarı bekleme = 2x saldırı hızı
@@ -463,7 +470,7 @@ func test_r_opens_even_at_low_health_without_draining_it() -> void:
 	_cleanup()
 
 
-func test_r_cannot_be_closed_and_ends_after_twenty_seconds_into_cooldown() -> void:
+func test_r_ends_with_a_final_dive_after_twenty_seconds_into_cooldown() -> void:
 	var player: Node = _make_player()
 	_ready_player(player)
 	player._activate_skill3()
@@ -473,11 +480,144 @@ func test_r_cannot_be_closed_and_ends_after_twenty_seconds_into_cooldown() -> vo
 	player._process_skill3(0.6)
 	assert(not player._vampir_bats_active and player.skill3_state == "cooldown", "20 sn'de biter, bekleme başlar")
 	assert(is_equal_approx(player.skill3_timer, 90.0 * (1.0 - player.get_cooldown_reduction()) * player.get_pet_ult_cd_mult()), "90 sn bekleme: %s" % player.skill3_timer)
-	for i in range(30):
+	assert(swarm.is_finale(), "süre bitince son dalış başlar")
+	for i in range(90):
+		if swarm.is_queued_for_deletion():
+			break
 		swarm._physics_process(0.0167)
 	await get_tree().process_frame
 	assert(not is_instance_valid(swarm), "hedef yokken yarasalar dağılıp sürü kendini siler")
 	assert(player.get_vampir_swarm_net_positions().is_empty(), "kapalıyken ağ paketi boş")
+	_cleanup()
+
+
+func _simulate_swarm(player: Node, swarm: Node2D, seconds: float) -> void:
+	for i in range(int(seconds / 0.0167)):
+		if not is_instance_valid(swarm) or swarm.is_queued_for_deletion():
+			return
+		player._process_vampir(0.0167)
+		swarm._physics_process(0.0167)
+
+
+func test_r_swarm_grows_with_kills_up_to_the_cap() -> void:
+	var player: Node = _make_player()
+	_ready_player(player)
+	player._activate_skill3()
+	var swarm: Node2D = player._vampir_swarm
+	for i in range(3):
+		player._vampir_swarm_on_kill(Vector2(1100, 1000))
+	_simulate_swarm(player, swarm, 0.6)
+	assert(swarm._pos.size() == 6, "3 ölüm yetmez: %d" % swarm._pos.size())
+	player._vampir_swarm_on_kill(Vector2(1100, 1000))
+	assert(swarm._pos.size() == 6, "yarasa hemen değil, doğum süresi sonunda katılır")
+	_simulate_swarm(player, swarm, 0.6)
+	assert(swarm._pos.size() == 7, "4. ölüm bir yarasa katar: %d" % swarm._pos.size())
+	for i in range(200):
+		player._vampir_swarm_on_kill(Vector2(1100, 1000))
+	_simulate_swarm(player, swarm, 0.6)
+	assert(swarm._pos.size() == 24, "en fazla 24: %d" % swarm._pos.size())
+	_cleanup()
+
+
+func test_r_swarm_cap_rises_with_the_extra_bats_evolution() -> void:
+	var player: Node = _make_player()
+	_ready_player(player)
+	player.apply_skill_evolution("vampir_r1", true)
+	player._activate_skill3()
+	assert(player._vampir_swarm._pos.size() == 10 and player._vampir_swarm.bat_cap == 28, "Büyüyen Sürü: 10 yarasa, sınır 28")
+	_cleanup()
+
+
+func test_real_kill_hooks_feed_the_swarm() -> void:
+	var player: Node = _make_player()
+	_ready_player(player)
+	player._activate_skill3()
+	var e: FakeEnemy = _make_enemy(player.global_position + Vector2(900, 0))
+	player.on_enemy_killed(e)
+	player.on_enemy_killed(e)
+	player.on_enemy_killed_remote(false, Vector2(1200, 1000))
+	assert(player._vampir_swarm._births.is_empty() and player._vampir_swarm._kills == 3, "3 ölüm sayıldı: %d" % player._vampir_swarm._kills)
+	player.on_enemy_killed_remote(false, Vector2(1200, 1000))
+	assert(player._vampir_swarm._births.size() == 1 and player._vampir_swarm._births[0][0] == Vector2(1200, 1000), "4. ölüm ölen yaratığın yerinde yarasa doğurur")
+	_cleanup()
+
+
+func test_pressing_r_again_releases_the_final_dive() -> void:
+	var player: Node = _make_player()
+	_ready_player(player)
+	player.crit_chance_bonus = -player.ABILITY_BASE_CRIT_CHANCE
+	player._activate_skill3()
+	assert(not player._toggle_close_allowed("skill3"), "açar açmaz yanlışlıkla bitmesin")
+	var swarm: Node2D = player._vampir_swarm
+	player.health = player.max_health * 0.5
+	var foes: Array = []
+	for i in range(6):
+		foes.append(_make_enemy(player.global_position + Vector2(80, 0).rotated(TAU * i / 6.0)))
+	player._vampir_release_finale()
+	assert(player.skill3_state == "cooldown" and not player._vampir_bats_active, "bekleme başlar")
+	assert(is_instance_valid(swarm) and swarm.is_finale(), "sürü son dalışta")
+	assert(not swarm.register_kill(Vector2.ZERO), "finalde yeni yarasa doğmaz")
+	var h0: float = player.health
+	_simulate_swarm(player, swarm, 2.5)
+	for e: FakeEnemy in foes:
+		assert(e.hits.size() == 1 and is_equal_approx(e.hits[0], player.damage_bonus * 1.5), "her yaratığa bir %%150 ısırık: %s" % str(e.hits))
+		assert(e.pushes == [player.VAMPIR_R_FINAL_PUSH], "dalış yakındakini bir kez iter: %s" % str(e.pushes))
+	assert(player.health >= h0 + player.damage_bonus * 0.04 * 6.0 - 0.01, "6 yarasanın kanı can verir")
+	await get_tree().process_frame
+	assert(not is_instance_valid(swarm), "sürü işi bitince silinir")
+	_cleanup()
+
+
+func test_opening_pushes_only_close_creatures() -> void:
+	var player: Node = _make_player()
+	_ready_player(player)
+	var close: FakeEnemy = _make_enemy(player.global_position + Vector2(50, 0))
+	var far: FakeEnemy = _make_enemy(player.global_position + Vector2(150, 0))
+	player._activate_skill3()
+	assert(close.pushes.size() == 1 and far.pushes.is_empty(), "açılış itmesi yalnız yakına")
+	assert(String(player.anim.animation).begins_with("pickup_") and player.is_cast_rooted(), "açılış duruşu")
+	_cleanup()
+
+
+func test_going_down_scatters_the_swarm_without_a_final_dive() -> void:
+	var player: Node = _make_player()
+	_ready_player(player)
+	var foe: FakeEnemy = _make_enemy(player.global_position + Vector2(90, 0))
+	player._activate_skill3()
+	var swarm: Node2D = player._vampir_swarm
+	player.is_downed = true
+	player._process_vampir(0.016)
+	assert(swarm.retiring and not swarm.is_finale(), "yere düşünce final yok")
+	for i in range(120):
+		if swarm.is_queued_for_deletion():
+			break
+		swarm._physics_process(0.0167)
+	assert(swarm.is_queued_for_deletion() and foe.hits.is_empty(), "sürü sessizce dağılır")
+	_cleanup()
+
+
+func test_blood_and_finale_flags_reach_the_remote_copy() -> void:
+	var player: Node = _make_player()
+	_ready_player(player)
+	player._activate_skill3()
+	var src: Node2D = player._vampir_swarm
+	src._blood[2] = true
+	src.ending = true
+	var flags: int = player.get_vampir_swarm_net_flags()
+	var rp: Node = RemotePlayerScene.instantiate()
+	add_child(rp)
+	_spawned.append(rp)
+	rp.setup(98, 13, "Vamp")
+	rp.update_vampir_bats_from_net(player.get_vampir_swarm_net_positions(), flags)
+	var copy: Node2D = rp._vampir_swarm
+	assert(copy._pos.size() == 6 and copy._blood[2] and not copy._blood[1] and copy.ending, "kan taşıyan yarasa ve bitiş uyarısı gider")
+	assert(copy._halo.size() == 8, "kuklanın gövdesinde de hale var")
+	copy._physics_process(0.016)
+	src._blood[2] = false
+	src.begin_finale()
+	rp.update_vampir_bats_from_net(player.get_vampir_swarm_net_positions(), player.get_vampir_swarm_net_flags())
+	assert(not copy._blood[2] and copy._absorbs.size() == 1, "kan bırakılınca damla gövdeye akar")
+	assert(copy.is_finale(), "final bilgisi gider")
 	_cleanup()
 
 
@@ -566,6 +706,11 @@ func test_vfx_nodes_spawn_and_free_themselves() -> void:
 		VampirMath.spawn_fx(host, "bat_in", Vector2(60, 60), {"follow": sink}),
 		VampirMath.spawn_fx(host, "bat_out", Vector2(60, 60)),
 		VampirMath.spawn_fx(host, "drain", Vector2(70, 70), {"points": pts, "sink": sink}),
+		VampirMath.spawn_fx(host, "r_open", Vector2(70, 70), {"follow": sink}),
+		VampirMath.spawn_fx(host, "r_final", Vector2(70, 70), {"follow": sink}),
+		VampirMath.spawn_fx(host, "r_birth", Vector2(70, 70)),
+		VampirMath.spawn_fx(host, "r_bite", Vector2(70, 70)),
+		VampirMath.spawn_fx(host, "r_bite_big", Vector2(70, 70)),
 	]
 	for fx in fx_list:
 		assert(fx != null and fx.global_position.is_equal_approx(fx.global_position), "fx doğdu")
@@ -584,7 +729,7 @@ func test_vfx_nodes_spawn_and_free_themselves() -> void:
 	bat_in._process(0.3)
 	assert((layers[0] as Sprite2D).frame == int(0.316 * 24.0), "kare 24 fps ilerler")
 	assert(fx_list[2].global_position.is_equal_approx(Vector2(60, 60)), "izlenecek sahip yoksa doğduğu yerde kalır")
-	for i in range(80): ## ~1.3sn
+	for i in range(100): ## ~1.6sn
 		for fx in fx_list:
 			if is_instance_valid(fx):
 				fx._process(0.016)
@@ -700,10 +845,10 @@ func test_drain_pose_on_q_shrug_on_r_but_not_on_e() -> void:
 	assert(player.is_cast_rooted(), "kan emerken sabit")
 	player._update_animation(true)
 	assert(str(player.anim.animation) == "drain_right", "poz bitene kadar yürüme ezmemeli")
-	## R: standart _activate_skill3 shrug'ı oynatır.
+	## R: pelerin duruşu (pickup_: çöküp kollarını kaldırır) - Kan Sürüsü.
 	player.anim.play("idle_down")
 	player._activate_skill3()
-	assert(str(player.anim.animation) == "shrug_" + str(player.facing), "R: shrug_<yön>: %s" % str(player.anim.animation))
+	assert(str(player.anim.animation) == "pickup_" + str(player.facing), "R: pickup_<yön>: %s" % str(player.anim.animation))
 	player._vampir_stop_bats()
 	## E: yarasaya dönüşüm kendi bat_* klibini oynatır, shrug oynamaz.
 	player.anim.play("idle_down")

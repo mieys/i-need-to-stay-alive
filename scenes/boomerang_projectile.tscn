@@ -19,10 +19,6 @@ impact_scene = ExtResource("5")
 impact_sounds = Array[AudioStream]([ExtResource("7_isabet")])
 impact_sound_volume_db = -4.0
 
-[node name="Trail1" type="AnimatedSprite2D" parent="."]
-top_level = true
-texture_filter = 1
-
 [node name="Sound" type="AudioStreamPlayer2D" parent="."]
 stream = ExtResource("4")
 volume_db = -7.5

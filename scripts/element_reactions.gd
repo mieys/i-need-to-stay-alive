@@ -5,6 +5,8 @@ const EnchantFx := preload("res://scripts/enchant_fx.gd")
 const EnchantArea := preload("res://scripts/enchant_area.gd")
 
 const COOLDOWN_MSEC := 1000
+const POISON_CLOUD_CAP := 20.0
+const POISON_CLOUD_DPS_CEIL := 0.06
 const MARK_AMP_PER_STACK := 0.03
 const SHOW_REACTION_NAMES := false
 
@@ -71,9 +73,9 @@ static func trigger(e: Node, key: String) -> void:
 			EnchantFx.play(tree, "burst", pos, {"palette": "smoke", "count": 22, "speed": 170.0, "life": 0.6})
 			EnchantFx.play(tree, "ring", pos, {"radius": r, "color": Color(0.9, 0.95, 1.0, 0.9)})
 		"yanma+zehir":
-			var dps: float = maxf(e._poison_dps_average(), ap * 0.02)
-			EnchantArea.spawn(tree, "poison_cloud", pos, {"radius": 80.0, "duration": 3.0, "dps": dps * mult,
-				"peer": e._reaction_peer, "ap": ap}, true)
+			var dps: float = clampf(e._poison_dps_average(), ap * 0.02, ap * POISON_CLOUD_DPS_CEIL)
+			EnchantArea.spawn(tree, "poison_cloud", pos, {"radius": 80.0, "duration": 3.0 * mult, "dps": dps,
+				"cap": POISON_CLOUD_CAP, "peer": e._reaction_peer, "ap": ap}, true)
 		"kanama+yanma":
 			var burst: float = float(e.bleed_stacks) * e.bleed_tick_damage_per_stack * 3.0 * 1.5 * mult
 			e.bleed_stacks = 0

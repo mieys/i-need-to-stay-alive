@@ -70,16 +70,27 @@ func test_calm_visuals() -> void:
 	var fx: Node = p.get_node_or_null("SpinFx")
 	assert(fx == null or not (fx as CanvasItem).visible, "hava çizgileri kapalı olmalı")
 	p.scale = Vector2(0.5, 0.5) ## weapon.gd _fire_at: karakterin kök ölçeği
-	p._update_trail(0.016) ## hayalet ölçeği kurulduktan sonra görünür olur
-	var visible_ghosts := 0
-	for n in ["Trail1", "Trail2", "Trail3"]:
-		var t: CanvasItem = p.get_node_or_null(n) as CanvasItem
-		if t and t.visible:
-			visible_ghosts += 1
-	assert(visible_ghosts == 1, "tek soluk hayalet kalmalı: %d" % visible_ghosts)
-	var ghost: Node2D = p.get_node("Trail1") as Node2D
-	assert(is_equal_approx(ghost.global_scale.x, p.BODY_SCALE * p.GHOST_SCALE * absf(p.global_scale.x)),
-		"hayalet (top_level) kökün ölçeğini hesaba katmalı: %s" % ghost.global_scale)
+	var trail: Node2D = p.get("_trail")
+	assert(trail != null and trail.get_index() < (p.get("_whirl") as Node).get_index(), "uçuş izi savrulmanın ve gövdenin arkasında")
+	p._update_trail(0.016)
+	assert(not trail.visible, "duran çakramın izi yok")
+	for i in range(30):
+		p.global_position += Vector2(6.0, 0.0)
+		p.rotation += 0.13
+		p._update_trail(0.016)
+	assert(trail.visible, "uçarken iz görünür")
+	assert(is_zero_approx(wrapf(trail.global_rotation, -PI, PI)), "iz gövdeyle dönmez: %s" % trail.global_rotation)
+	var len_px: float = float((trail.material as ShaderMaterial).get_shader_parameter("boy"))
+	assert(len_px > 30.0 and len_px <= p.TRAIL_MAX_LEN + 0.1, "iz boyu sınırlı: %s" % len_px)
+	p._reset_trail()
+	p._update_trail(0.016)
+	assert(not trail.visible, "sıçramada iz sıfırlanır")
+	p._spawn_cut(p.global_position)
+	p._move_physics(0.016)
+	assert((p.get("_body") as Node2D).scale.x > p.BODY_SCALE, "vuruşta gövde kısa süre büyür")
+	for i in range(20):
+		p._update_hit_pulse(0.016)
+	assert(is_equal_approx((p.get("_body") as Node2D).scale.x, p.BODY_SCALE), "büyüme geri döner")
 	var body: AnimatedSprite2D = p.get("_body")
 	assert(body.sprite_frames.get_frame_count("spin") == 24, "24 karelik dönüş")
 	p.queue_free()

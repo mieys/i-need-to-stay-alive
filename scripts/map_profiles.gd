@@ -143,13 +143,14 @@ const PROFILES := {
 	},
 	KALE_ID: {
 		"ad": "Kale Kuşatması",
-		"aciklama": "Yaratıklar kaleden iki koridora 30 saniyede bir dalga halinde çıkar, kulelerine ve evine yürür. Kademeler 3 dakikadır, her 5. kademede boss gelir. Üç Kardeş rakip şampiyon olarak koridorlarda dolaşır. Kaleyi yıkarsan kazanırsın.",
+		"aciklama": "30 dakika boyunca tek yoldan gelen dalgalara dayan; askerlerin seninle savaşır. Süre dolunca öfkeli Minotor gelir: onu öldürürsen kazanırsın. Herkes düşerse oyun biter.",
 		"tur": KIND_ORMAN,
 		"gunduz_tonu": [Color(0.15, 0.17, 0.25), Color(1.0, 0.9, 0.52)],
 		"sahne": "res://scenes/kale_vadisi_baked.tscn",
 		"veri": "",
 		"secilebilir": false,
 		"kale_modu": true,
+		"tek_yol": true,
 		"onizleme": DEFAULT_ID,
 		"oyun_alani": KaleMeta.PLAY_CELLS,
 		"dogus": KaleMeta.SPAWN,
@@ -158,10 +159,9 @@ const PROFILES := {
 		"yaratik_ussu": KaleMeta.YARATIK_USSU,
 		"yaratik_yollari": KaleMeta.YOLLAR,
 		"kale": KaleMeta.KALE,
-		"kale_ici": KaleMeta.KALE_ICI,
+		"kale_ici": KaleMeta.DOGU_ORMANI,
 		"kale_tabanlari": KaleMeta.KALE_TABANLARI,
-		"gorev_yasak": [KaleMeta.KALE_ICI, Rect2(1888, 352, 496, 360), Rect2(560, 880, 340, 640), Rect2(987, 500, 160, 160), Rect2(954, 1632, 160, 160),
-			Rect2(1639, 624, 160, 160), Rect2(1559, 1646, 160, 160), Rect2(2419, 638, 160, 160), Rect2(2432, 1646, 160, 160)],
+		"gorev_yasak": [KaleMeta.DOGU_ORMANI, Rect2(1888, 352, 480, 360), Rect2(560, 880, 520, 560)],
 		"silah_standlari": [],
 		"run_kaldirimlari": KaleMeta.RUN_KALDIRIMLARI,
 		"kuleler": KaleMeta.KULELER,
@@ -170,9 +170,6 @@ const PROFILES := {
 		"kamp": KaleMeta.KAMP,
 		"susler": KaleMeta.SUSLER,
 		"sus_parcalar": KaleMeta.SUS_PARCALAR,
-		"zemin_lekesi": "res://assets/map/kale_vadisi_lanet.png",
-		"lanet_alani": "res://assets/map/kale_vadisi_lanet_alan.png",
-		"tepe_lekesi": ["res://assets/map/kale_vadisi_lanet_tepe.png", KaleMeta.TEPE_LEKESI],
 		"orman_kamplari": KaleMeta.ORMAN_KAMPLARI,
 		"orman_kutulari": KaleMeta.ORMAN_KUTULARI,
 		"orman_agaclari": KaleMeta.ORMAN_AGACLARI,
@@ -180,7 +177,7 @@ const PROFILES := {
 		"cimen_stil": 1,
 		"toprak_stil": 1,
 		"yesil_uyum": 1.0,
-		"ozellik": {"orman_gorselleri": true, "hava": true, "calilik": true, "gorevler": true, "ev_acilisi": true,
+		"ozellik": {"orman_gorselleri": true, "hava": true, "calilik": true, "gorevler": false, "ev_acilisi": true,
 			"ates_bocekleri": true, "kelebekler": true},
 		"ates_bocegi_alanlari": KaleBocekMeta.FIREFLY_ZONES,
 		"kelebek_noktalari": KaleBocekMeta.BUTTERFLY_SPOTS,
@@ -351,6 +348,17 @@ static func creatures_from_sea() -> bool:
 
 static func castle_mode() -> bool:
 	return bool(current().get("kale_modu", false))
+
+
+static var legacy_siege: bool = false
+
+
+static func single_road() -> bool:
+	return bool(current().get("tek_yol", false)) and not legacy_siege
+
+
+static func final_boss_mode() -> bool:
+	return single_road()
 
 
 const CASTLE_RESPAWN_SECONDS := 15.0

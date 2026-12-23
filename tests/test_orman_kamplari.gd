@@ -15,7 +15,7 @@ func test_camps_and_crates_inside_forests() -> void:
 	assert(crates.size() >= 5, "haritada kutular")
 	assert(Meta.ORMAN_BOSS_ALANLARI.size() == 1, "tek boss ini")
 	for pt: Vector2 in crates:
-		assert(Rect2(Meta.PLAY_CELLS).has_point(pt / 16.0) and not Meta.KALE_ICI.has_point(pt), "kutu ortak alanda: %s" % pt)
+		assert(Rect2(Meta.PLAY_CELLS).has_point(pt / 16.0) and not Meta.DOGU_ORMANI.has_point(pt), "kutu ortak alanda: %s" % pt)
 	for i in camps.size():
 		for j in range(i + 1, camps.size()):
 			assert((camps[i] as Vector2).distance_to(camps[j]) >= 200.0, "kamplar birbirinden uzak")

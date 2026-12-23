@@ -429,7 +429,7 @@ const MAX_GLOWS := 96
 const PERM_GLOW_GROUP := &"night_glow_perm"
 
 
-func _attach_glow(target: Node, raw: Dictionary) -> void:
+func _attach_glow(target: Variant, raw: Dictionary) -> void:
 	if not is_instance_valid(target) or not target.is_inside_tree() or target.is_queued_for_deletion():
 		return
 	if target.has_node("NightGlow"):

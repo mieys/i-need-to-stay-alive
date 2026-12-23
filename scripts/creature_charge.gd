@@ -1,6 +1,7 @@
 extends Node2D
 
 
+const EnemyTime := preload("res://scripts/enemy_time.gd")
 const D := preload("res://scripts/creature_fx_draw.gd")
 const AbilitiesScript := preload("res://scripts/enemy_abilities.gd")
 const CameraShakeScript := preload("res://scripts/camera_shake.gd")
@@ -71,7 +72,7 @@ func _ready() -> void:
 	_fx.z_index = 2
 	add_child(_fx)
 	_fx.draw.connect(_draw_fx)
-	get_tree().create_timer(_warn + _run + 1.4, false).timeout.connect(func() -> void:
+	EnemyTime.wait(get_tree(), _warn + _run + 1.4).timeout.connect(func() -> void:
 		if is_instance_valid(self):
 			queue_free())
 
@@ -92,6 +93,7 @@ func _owner_alive(o: Node2D) -> bool:
 
 
 func _process(delta: float) -> void:
+	delta = EnemyTime.dt(delta)
 	_t += delta
 	var o: Node2D = _owner_node()
 	if _t < _warn and not _cancelled:

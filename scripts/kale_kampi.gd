@@ -8,7 +8,6 @@ const TorchScript := preload("res://scripts/kale_mesale.gd")
 const TowerScript := preload("res://scripts/ally_tower.gd")
 const FloatingTextScene: PackedScene = preload("res://scenes/floating_text.tscn")
 const HT := preload("res://scripts/hud_theme.gd")
-const FONT: Font = preload("res://assets/fonts/m5x7.ttf")
 const Loc := preload("res://scripts/localization.gd")
 const TENT_TEX: Texture2D = preload("res://assets/map/kale_kampi/cadir.png")
 const BARRACKS_TEX: Texture2D = preload("res://assets/map/kale_kampi/uretici.png")
@@ -22,6 +21,8 @@ const ICON_TEX: Texture2D = preload("res://assets/map/kale_kampi/kaynak_ikon.png
 const GROUP := &"kale_kampi_mgr"
 const START_WORKERS := 2
 const WORKERS_PER_TENT := 2
+const MAX_WORKERS := 16
+const SHARE_SHIFT: Array[float] = [0.0, -11.0, 11.0]
 const WORKER_COST := 20
 const WORKER_COST_STEP := 10
 const DELIVERY := 5
@@ -32,30 +33,33 @@ const SYNC_EVERY := 3.0
 const SNAP_SECONDS := 0.6
 const DEPTH_EVERY := 3
 const GATE_NEAR := 44.0
-const REACH := {"uretici": 92.0, "araba": 66.0, "cadir": 58.0}
+const REACH := {"uretici": 96.0, "depo": 84.0, "araba": 84.0, "cadirlar": 72.0}
+const LEAVE_EXTRA := 24.0
+const REPAIR_PER_KAYNAK := 100.0
+const REBUILD_COST := 80
+const HOUSE_HP_PER_KAYNAK := 10.0
 const FEET := Vector2(0.0, 12.75)
 const ACT_WORKER := 1
-const ACT_SELL := 2
-const ACT_SELL_ALL := 3
-const ACT_SQUAD := 4
-const ACT_SQUAD_LANE := 30
+const ACT_SOLDIER := 2
+const ACT_REPAIR := 3
+const ACT_SELL := 4
+const ACT_UPGRADE := 5
+const MenuScript := preload("res://scripts/us_menusu.gd")
+const ReadingUiWatcherScript := preload("res://scripts/reading_ui_watcher.gd")
 const OrduScript := preload("res://scripts/kale_ordu.gd")
-const ACT_TOWER_FIX := 10
-const ACT_TOWER_UP := 20
 const LANE_X := 718.0
 
 static var pending: PackedFloat32Array = PackedFloat32Array()
 
 var info: Dictionary = {}
 var kaynak: int = 0
+var asker_seviye: int = 0
 var workers: Array[Node2D] = []
 var _pieces: Array = []
 var _extras: Array[Node] = []
 var _gate: Sprite2D = null
 var _sync: float = 0.0
-var _prompt: Label = null
-var _badge: HBoxContainer = null
-var _count: Label = null
+var _menu: CanvasLayer = null
 
 
 static func get_mgr(tree: SceneTree) -> Node:
@@ -79,7 +83,7 @@ static func spawn_for_map(tree: SceneTree) -> Node:
 	else:
 		for i in START_WORKERS:
 			m.call("add_worker", 0.0)
-	OrduScript.spawn(tree, (data["uretici"] as Vector2))
+	OrduScript.spawn(tree)
 	return m
 
 
@@ -169,7 +173,9 @@ func _exit_tree() -> void:
 
 
 func max_workers() -> int:
-	return mini((info.get("cadirlar", []) as Array).size() * WORKERS_PER_TENT, (info.get("agaclar", []) as Array).size())
+	if (info.get("cadirlar", []) as Array).is_empty() or (info.get("agaclar", []) as Array).is_empty():
+		return 0
+	return MAX_WORKERS
 
 
 static func worker_cost(have: int) -> int:
@@ -184,9 +190,10 @@ func paths_for(i: int) -> Array:
 	var tree: Vector2 = trees[i % trees.size()]
 	var gate: Vector2 = info["kapi"]
 	var lane: float = gate.y + float(i % 3) * 7.0 - 5.0
-	var spot := tree + Vector2(0, 11)
+	@warning_ignore("integer_division")
+	var spot := tree + Vector2(SHARE_SHIFT[(i / trees.size()) % SHARE_SHIFT.size()], 11)
 	var drop: Vector2 = (info["depo"] as Vector2) + Vector2(-16.0 + float(i % 4) * 14.0, -54.0)
-	var door := tent + Vector2(0, 9)
+	var door := tent + Vector2(0, 15)
 	var first := PackedVector2Array([door, Vector2(LANE_X, door.y + 16.0), Vector2(LANE_X, lane), Vector2(gate.x, lane), Vector2(spot.x, lane), spot])
 	var out_p := PackedVector2Array([drop, Vector2(drop.x - 10.0, lane), Vector2(gate.x, lane), Vector2(spot.x, lane), spot])
 	var back := PackedVector2Array([spot, Vector2(spot.x, lane), Vector2(gate.x, lane), Vector2(drop.x - 10.0, lane), drop])
@@ -201,6 +208,7 @@ func add_worker(at_t: float) -> Node2D:
 	var w: Node2D = WorkerScript.new()
 	w.name = "Isci_%d" % i
 	w.call("setup", i % 2, paths[0], paths[1], paths[2], at_t)
+	w.set("fells", i < (info["agaclar"] as Array).size())
 	get_tree().current_scene.add_child(w)
 	_sortable(w, w, 0.0)
 	workers.append(w)
@@ -209,14 +217,12 @@ func add_worker(at_t: float) -> Node2D:
 
 func _process(delta: float) -> void:
 	_sort_depth()
-	if GameManager.is_game_over:
-		_show_prompt("")
-		return
-	tick(delta)
-	_show_prompt(prompt_text())
-	if _count != null:
-		_count.text = str(kaynak)
-		_badge.visible = true
+	var over: bool = GameManager.is_game_over
+	if not over and not GameManager.invasion_pending:
+		tick(delta)
+	_menu.visible = not over and menu_wanted(_menu.visible)
+	if _menu.visible:
+		_menu.refresh(kaynak, options())
 
 
 func tick(delta: float) -> void:
@@ -240,22 +246,23 @@ func tick(delta: float) -> void:
 
 
 func state() -> PackedFloat32Array:
-	var out := PackedFloat32Array([float(kaynak)])
+	var out := PackedFloat32Array([float(kaynak), float(asker_seviye)])
 	for w: Node2D in workers:
 		out.append(float(w.get("t")))
 	return out
 
 
 func apply_state(data: PackedFloat32Array, force: bool = false) -> void:
-	if data.is_empty() or data.size() - 1 > max_workers():
+	if data.size() < 2 or data.size() - 2 > max_workers():
 		return
 	kaynak = maxi(0, int(data[0]))
-	for i in range(1, data.size()):
-		var at: float = maxf(0.0, data[i])
-		if i > workers.size():
+	asker_seviye = clampi(int(data[1]), 0, OrduScript.MAX_LEVEL)
+	for k in data.size() - 2:
+		var at: float = maxf(0.0, data[k + 2])
+		if k >= workers.size():
 			add_worker(at)
-		elif force or absf(float(workers[i - 1].get("t")) - at) > SNAP_SECONDS:
-			workers[i - 1].set("t", at)
+		elif force or absf(float(workers[k].get("t")) - at) > SNAP_SECONDS:
+			workers[k].set("t", at)
 
 
 func send_state() -> void:
@@ -290,42 +297,85 @@ func host_request(act: int) -> bool:
 			if kaynak < cost or add_worker(0.0) == null:
 				return false
 			kaynak -= cost
-		ACT_SELL, ACT_SELL_ALL:
-			var n: int = kaynak if act == ACT_SELL_ALL else mini(SELL_PACK, kaynak)
+		ACT_SOLDIER:
+			var step: int = OrduScript.upgrade_cost(asker_seviye)
+			if step == 0 or kaynak < step:
+				return false
+			kaynak -= step
+			asker_seviye += 1
+		ACT_REPAIR:
+			var plan: Array = repair_plan(kaynak)
+			if plan.is_empty():
+				return false
+			for job: Dictionary in plan:
+				kaynak -= int(job["spend"])
+				(job["node"] as Node).call("repair", float(job["spend"]) * float(job["per"]), bool(job["full"]))
+			_sync_towers()
+		ACT_UPGRADE:
+			var t: Node = upgrade_target()
+			if t == null or kaynak < int(t.call("upgrade_cost")):
+				return false
+			kaynak -= int(t.call("upgrade_cost"))
+			t.call("upgrade")
+			_sync_towers()
+		ACT_SELL:
+			var n: int = mini(SELL_PACK, kaynak)
 			if n <= 0:
 				return false
 			kaynak -= n
-			NetworkManager.host_split_equal_gold(n * SELL_PRICE, info["araba"] + Vector2(0, -20))
-		ACT_SQUAD, ACT_SQUAD_LANE, ACT_SQUAD_LANE + 1:
-			var army: Node = OrduScript.get_mgr(get_tree())
-			if army == null or kaynak < OrduScript.SQUAD_COST or not army.can_hire():
-				return false
-			kaynak -= OrduScript.SQUAD_COST
-			army.hire_squad(-1 if act == ACT_SQUAD else act - ACT_SQUAD_LANE)
+			NetworkManager.host_split_equal_gold(n * SELL_PRICE, info["uretici"] + Vector2(0, -20))
 		_:
-			if not _tower_request(act):
-				return false
+			return false
 	send_state()
 	return true
 
 
-func _tower_request(act: int) -> bool:
-	var kind: int = act - act % 10
-	if kind != ACT_TOWER_FIX and kind != ACT_TOWER_UP:
-		return false
-	for t: Node in get_tree().get_nodes_in_group(TowerScript.GROUP):
-		if int(t.get("index")) != act % 10:
+func _sync_towers() -> void:
+	var war: Node = get_tree().get_first_node_in_group(&"koridor_savasi")
+	if war != null:
+		war.set("_sync", 0.0)
+
+
+func upgrade_target() -> Node:
+	var best: Node2D = null
+	for t: Node2D in get_tree().get_nodes_in_group(TowerScript.GROUP):
+		if int(t.call("upgrade_cost")) == 0:
 			continue
-		var cost: int = int(t.call("fix_cost" if kind == ACT_TOWER_FIX else "upgrade_cost"))
-		if cost <= 0 or kaynak < cost:
-			return false
-		kaynak -= cost
-		t.call("restore" if kind == ACT_TOWER_FIX else "upgrade")
-		var war: Node = get_tree().get_first_node_in_group(&"koridor_savasi")
-		if war != null:
-			war.set("_sync", 0.0)
-		return true
-	return false
+		if best == null or int(t.get("level")) < int(best.get("level")) or (t.get("level") == best.get("level") and t.global_position.x > best.global_position.x):
+			best = t
+	return best
+
+
+func repair_jobs() -> Array:
+	var out: Array = []
+	for t: Node in get_tree().get_nodes_in_group(TowerScript.GROUP):
+		var lost: float = float(t.get("max_health")) - float(t.get("health"))
+		if t.get("is_dead") == true:
+			out.append({"node": t, "cost": REBUILD_COST, "per": REPAIR_PER_KAYNAK, "ratio": 0.0, "whole": true})
+		elif lost > 0.5:
+			out.append({"node": t, "cost": ceili(lost / REPAIR_PER_KAYNAK), "per": REPAIR_PER_KAYNAK, "ratio": float(t.get("health")) / float(t.get("max_health")), "whole": false})
+	var house: HouseSiege = HouseSiege.live
+	if is_instance_valid(house) and not house.ending and house.hp < HouseSiege.MAX_HP - 0.5:
+		out.append({"node": house, "cost": ceili((HouseSiege.MAX_HP - house.hp) / HOUSE_HP_PER_KAYNAK), "per": HOUSE_HP_PER_KAYNAK, "ratio": house.ratio(), "whole": house.collapsed})
+	out.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return float(a["ratio"]) < float(b["ratio"]))
+	return out
+
+
+func repair_plan(budget: int) -> Array:
+	var out: Array = []
+	for job: Dictionary in repair_jobs():
+		var cost: int = int(job["cost"])
+		if cost > budget and (bool(job["whole"]) or budget <= 0):
+			continue
+		job["spend"] = mini(cost, budget)
+		job["full"] = cost <= budget
+		budget -= int(job["spend"])
+		out.append(job)
+	return out
+
+
+static func spend_of(plan: Array) -> int:
+	return plan.reduce(func(sum: int, job: Dictionary) -> int: return sum + int(job["spend"]), 0)
 
 
 static func share_of(total: int, people: int) -> int:
@@ -373,46 +423,52 @@ func _local_player() -> Node:
 	return get_tree().get_first_node_in_group("player")
 
 
-func spot_near(body: Vector2) -> String:
-	var feet: Vector2 = body + FEET
-	if feet.distance_to((info["uretici"] as Vector2) + Vector2(0, -20)) < float(REACH["uretici"]):
-		return "uretici"
-	if feet.distance_to((info["araba"] as Vector2) + Vector2(0, -10)) < float(REACH["araba"]):
-		return "araba"
-	for i in (info["cadirlar"] as Array).size():
-		if feet.distance_to((info["cadirlar"][i] as Vector2) + Vector2(0, -10)) < float(REACH["cadir"]):
-			return "cadir%d" % i
-	return ""
-
-
-func prompt_text() -> String:
+func menu_wanted(open: bool) -> bool:
 	var p: Node = _local_player()
 	if _input_blocked(p):
-		return ""
-	var spot: String = spot_near((p as Node2D).global_position)
-	match spot:
-		"":
-			return ""
-		"uretici":
-			var first: String = Loc.t("İşçi sayısı dolu (%d/%d)") % [workers.size(), max_workers()]
-			if workers.size() < max_workers():
-				first = Loc.t("1: Toplayıcı - %d Kaynak (%d/%d)") % [worker_cost(workers.size()), workers.size(), max_workers()]
-			return first + "\n" + squad_prompt()
-		"araba":
-			if kaynak <= 0:
-				return Loc.t("Satılacak Kaynak yok")
-			return Loc.t("1: %d Kaynak sat (+%d altın, takıma eşit)") % [mini(SELL_PACK, kaynak), mini(SELL_PACK, kaynak) * SELL_PRICE] \
-					+ "\n" + Loc.t("2: Hepsini sat (+%d altın)") % (kaynak * SELL_PRICE)
-	var tent: int = int(spot.trim_prefix("cadir"))
-	return Loc.t("İşçi çadırı: %d/%d işçi") % [clampi(workers.size() - tent * WORKERS_PER_TENT, 0, WORKERS_PER_TENT), WORKERS_PER_TENT]
+		return false
+	return in_reach((p as Node2D).global_position, LEAVE_EXTRA if open else 0.0)
 
 
-func squad_prompt() -> String:
-	var army: Node = OrduScript.get_mgr(get_tree())
-	var count: int = army.alive_count() if army != null else 0
-	if army != null and not army.can_hire():
-		return Loc.t("Ordu dolu (%d/%d)") % [count, OrduScript.MAX_SOLDIERS]
-	return Loc.t("2: Asker mangası - %d Kaynak (%d/%d)") % [OrduScript.SQUAD_COST, count, OrduScript.MAX_SOLDIERS]
+func in_reach(body: Vector2, extra: float = 0.0) -> bool:
+	var feet: Vector2 = body + FEET + Vector2(0, 20)
+	for key: String in REACH:
+		var reach: float = float(REACH[key]) + extra
+		var spots: Array = info[key] if info[key] is Array else [info[key]]
+		for spot: Vector2 in spots:
+			if feet.distance_to(spot) < reach:
+				return true
+	return false
+
+
+func options() -> Array:
+	var out: Array = []
+	var full: bool = workers.size() >= max_workers()
+	var price: int = worker_cost(workers.size())
+	out.append({"title": Loc.t("İşçi al"), "cost": price, "ok": not full and kaynak >= price, "extra": "%d/%d" % [workers.size(), max_workers()]})
+	if full:
+		out[0]["note"] = Loc.t("Çadırlar dolu")
+		out[0].erase("extra")
+	var step: int = OrduScript.upgrade_cost(asker_seviye)
+	out.append({"title": Loc.t("Asker geliştir"), "cost": step, "ok": step > 0 and kaynak >= step, "extra": Loc.t("Sv%d") % (asker_seviye + 1) if step > 0 else ""})
+	if step == 0:
+		out[1]["note"] = Loc.t("Son seviye")
+	var plan: Array = repair_plan(kaynak)
+	var need: int = 0
+	for job: Dictionary in repair_jobs():
+		need = mini(need, int(job["cost"])) if need > 0 else int(job["cost"])
+	out.append({"title": Loc.t("Tamir et"), "cost": need if plan.is_empty() else spend_of(plan), "ok": not plan.is_empty()})
+	if need == 0:
+		out[2]["note"] = Loc.t("Hepsi sağlam")
+	var n: int = mini(SELL_PACK, kaynak) if kaynak > 0 else SELL_PACK
+	out.append({"title": Loc.t("Kaynak sat"), "cost": n, "ok": kaynak > 0, "extra": Loc.t("+%d altın") % (n * SELL_PRICE)})
+	var t: Node = upgrade_target()
+	var fee: int = int(t.call("upgrade_cost")) if t != null else 0
+	out.append({"title": Loc.t("Kule geliştir"), "cost": fee, "ok": t != null and kaynak >= fee, "extra": Loc.t("Sv%d") % (int(t.get("level")) + 1) if t != null else ""})
+	if t == null:
+		var fallen: bool = get_tree().get_nodes_in_group(TowerScript.GROUP).any(func(x: Node) -> bool: return x.get("is_dead") == true)
+		out[4]["note"] = Loc.t("Kule yıkık") if fallen else Loc.t("Son seviye")
+	return out
 
 
 func _input_blocked(player: Node) -> bool:
@@ -421,50 +477,28 @@ func _input_blocked(player: Node) -> bool:
 	for prop: String in ["is_dead", "is_downed", "is_indoors", "is_chat_typing", "in_limbo"]:
 		if player.get(prop) == true:
 			return true
-	if player.has_method("_skill_keys_blocked") and bool(player.call("_skill_keys_blocked")):
-		return true
-	for n: Node in get_tree().get_nodes_in_group("reading_ui"):
-		if n is CanvasItem and (n as CanvasItem).is_visible_in_tree() and n.has_method("_on_card_press") and n.get("_has_chosen") != true:
+	for n: Node in get_tree().get_nodes_in_group(ReadingUiWatcherScript.GROUP):
+		if not n.is_queued_for_deletion() and ReadingUiWatcherScript._is_shown(n):
 			return true
 	return false
 
 
-func _unhandled_input(event: InputEvent) -> void:
-	if not (event is InputEventKey) or not event.pressed or event.echo:
+func press(act: int) -> void:
+	var o: Dictionary = options()[act - 1]
+	if bool(o["ok"]):
+		request(act)
 		return
-	var key: int = (event as InputEventKey).keycode
-	if key != KEY_1 and key != KEY_2:
-		return
-	var p: Node = _local_player()
-	if _input_blocked(p):
-		return
-	var spot: String = spot_near((p as Node2D).global_position)
-	if spot != "uretici" and spot != "araba":
-		return
-	get_viewport().set_input_as_handled()
-	press(spot, 1 if key == KEY_1 else 2)
-
-
-func press(spot: String, slot: int) -> void:
-	if spot == "araba":
-		if kaynak <= 0:
+	match act:
+		ACT_WORKER:
+			notify("Çadırlar dolu" if workers.size() >= max_workers() else "Yeterli Kaynak yok")
+		ACT_SOLDIER:
+			notify(str(o["note"]) if o.has("note") else "Yeterli Kaynak yok")
+		ACT_REPAIR:
+			notify("Hepsi sağlam" if repair_jobs().is_empty() else "Yeterli Kaynak yok")
+		ACT_SELL:
 			notify("Satılacak Kaynak yok")
-		else:
-			request(ACT_SELL if slot == 1 else ACT_SELL_ALL)
-	elif slot == 2:
-		var army: Node = OrduScript.get_mgr(get_tree())
-		if army == null or not army.can_hire():
-			notify("Ordu dolu")
-		elif kaynak < OrduScript.SQUAD_COST:
-			notify("Yeterli Kaynak yok")
-		else:
-			request(ACT_SQUAD)
-	elif workers.size() >= max_workers():
-		notify("Çadırlar dolu")
-	elif kaynak < worker_cost(workers.size()):
-		notify("Yeterli Kaynak yok")
-	else:
-		request(ACT_WORKER)
+		ACT_UPGRADE:
+			notify(str(o["note"]) if o.has("note") else "Yeterli Kaynak yok")
 
 
 func notify(text: String) -> void:
@@ -473,62 +507,11 @@ func notify(text: String) -> void:
 		main.call("_show_notice", "info", Loc.t(text), "", 1.8)
 
 
-func _show_prompt(text: String) -> void:
-	if _prompt == null:
-		return
-	_prompt.visible = not text.is_empty()
-	if _prompt.visible and _prompt.text != text:
-		_prompt.text = text
-
-
-static func _style(l: Label) -> void:
-	l.add_theme_font_override("font", FONT)
-	l.add_theme_font_size_override("font_size", 32)
-	l.add_theme_color_override("font_color", HT.TEXT)
-	l.add_theme_color_override("font_outline_color", HT.OUTLINE)
-	l.add_theme_constant_override("outline_size", 6)
-	l.mouse_filter = Control.MOUSE_FILTER_IGNORE
-
-
 func _build_ui() -> void:
-	var layer := CanvasLayer.new()
-	layer.name = "KampArayuz"
-	layer.layer = 41
-	add_child(layer)
-	_prompt = Label.new()
-	_style(_prompt)
-	_prompt.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	_prompt.vertical_alignment = VERTICAL_ALIGNMENT_BOTTOM
-	_prompt.set_anchors_preset(Control.PRESET_CENTER_BOTTOM)
-	_prompt.offset_left = -320.0
-	_prompt.offset_right = 320.0
-	_prompt.offset_top = -302.0
-	_prompt.offset_bottom = -222.0
-	_prompt.visible = false
-	layer.add_child(_prompt)
-	_badge = HBoxContainer.new()
-	_badge.name = "KaynakSayaci"
-	_badge.set_anchors_preset(Control.PRESET_CENTER_TOP)
-	_badge.grow_horizontal = Control.GROW_DIRECTION_BOTH
-	_badge.offset_top = 44.0
-	_badge.add_theme_constant_override("separation", 6)
-	_badge.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_badge.visible = false
-	layer.add_child(_badge)
-	var icon := TextureRect.new()
-	icon.texture = ICON_TEX
-	icon.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
-	icon.stretch_mode = TextureRect.STRETCH_KEEP_CENTERED
-	icon.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_badge.add_child(icon)
-	var title := Label.new()
-	_style(title)
-	title.text = Loc.t("Kaynak")
-	_badge.add_child(title)
-	_count = Label.new()
-	_style(_count)
-	_count.add_theme_color_override("font_color", HT.PRICE)
-	_badge.add_child(_count)
+	_menu = MenuScript.new()
+	_menu.name = "UsMenusu"
+	_menu.connect("chosen", press)
+	add_child(_menu)
 
 
 class Blocker extends Node2D:

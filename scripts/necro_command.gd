@@ -2,18 +2,9 @@ extends RefCounted
 
 
 const CLIP := "command_"
-const THROW_CLIP := "throw_"
 const TIME := 0.65
 const RELEASE := 0.25
 const FADE := 0.16
-
-const THROW_RELEASE := 0.2
-const THROW_HAND_PX := {
-	"down": [Vector2(14.0, 27.0)],
-	"left": [Vector2(16.0, 25.0)],
-	"right": [Vector2(31.0, 25.0)],
-	"up": [Vector2(34.0, 20.0)],
-}
 
 const FRAME_COL: Array[int] = [0, 1, 2, 3, 4, 3, 4]
 const PALM_PX := {

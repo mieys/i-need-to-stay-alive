@@ -1,0 +1,104 @@
+<!DOCTYPE html><html lang="tr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>Evcil düzenleme</title>
+<style>
+:root{color-scheme:dark;--bg:#241812;--kart:#35241a;--ic:#241812;--cizgi:#5a3f2c;--ink:#f3e6cf;--soluk:#c4ab8a;--altin:#f2bd4b;--cim:#5d7f45}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 "Segoe UI",system-ui,sans-serif;padding-bottom:90px}
+main,header{max-width:1180px;margin:auto;padding:0 16px}header{padding-top:20px}
+h1{font-size:32px;line-height:1.1;margin:0 0 4px}header p{margin:0;color:var(--soluk)}
+article{background:var(--kart);border:3px solid var(--cizgi);border-radius:8px;margin-top:16px;display:grid;grid-template-columns:300px minmax(0,1fr);overflow:hidden}
+article.tamam{border-color:var(--altin)}
+.sol{background:var(--cim);display:flex;flex-direction:column}
+.sahne{flex:1;min-height:210px;position:relative;overflow:hidden}.sahne canvas{position:absolute;left:0;top:0;image-rendering:pixelated}
+.boy{background:#1a110cbb;padding:8px 12px;font-size:14px;color:#fff}.boy input{width:100%;display:block;accent-color:var(--altin)}
+.sag{padding:14px 16px;display:grid;gap:12px;align-content:start}
+.ust{display:flex;gap:10px;align-items:center;flex-wrap:wrap}.ad{font-size:22px;font-weight:700;flex:1 1 180px}
+input,select,textarea,button{font:inherit;color:var(--ink);background:var(--ic);border:2px solid var(--cizgi);border-radius:6px;padding:5px 8px}
+input:focus-visible,select:focus-visible,textarea:focus-visible,button:focus-visible{outline:3px solid #fff;outline-offset:1px}
+textarea{width:100%;resize:vertical;min-height:58px;display:block}button{background:#4a3324;cursor:pointer}button:hover{border-color:#8a6444}
+input[type=number]{width:76px;text-align:center;font-weight:700;color:var(--altin)}p input[type=number]{padding:1px 2px;width:62px}
+input[type=number].degisti{border-color:var(--altin)}
+.satir{display:flex;gap:8px;align-items:center;flex-wrap:wrap}.satir>b{width:74px}
+.sec{border:2px solid var(--cizgi);border-radius:6px;padding:9px 12px;display:grid;grid-template-columns:auto minmax(0,1fr);gap:0 10px;cursor:pointer}
+.sec.acik{border-color:var(--altin);background:#2b1c13}.sec input[type=radio]{accent-color:var(--altin);width:18px;height:18px;margin:4px 0 0}
+.sec .bas{display:flex;flex-wrap:wrap;gap:4px 12px;align-items:center}.sec p{margin:2px 0 0;line-height:2}.sec:not(.acik) p{color:var(--soluk)}
+.bek{color:var(--soluk);font-size:14px;margin-left:auto}.bir{white-space:nowrap}.onerim{font-size:13px;color:var(--altin)}
+.onay[aria-pressed=true]{background:var(--altin);color:#241812;border-color:var(--altin);font-weight:700}
+label.not{color:var(--soluk);font-size:14px}
+footer{position:fixed;inset:auto 0 0;background:#1a110c;border-top:3px solid var(--cizgi);padding:12px 16px;display:flex;gap:12px;align-items:center;flex-wrap:wrap}
+#say{flex:1}#durum{font-size:14px;color:var(--soluk)}
+#hata{position:sticky;top:0;z-index:5;background:#a3271c;color:#fff;font-weight:700;padding:12px 16px;text-align:center}
+@media(max-width:760px){article{grid-template-columns:minmax(0,1fr)}.sahne{min-height:170px}.bek{margin-left:0}}
+</style></head><body>
+<div id="hata" hidden>KAYDEDİLEMİYOR. Bu sayfayı kapatma, "Yazıyı kopyala"ya basıp sohbete yapıştır.</div>
+<header><h1>Yeni evciller</h1><p>Sarı sayılara tıklayıp değiştir, yeteneği seç ya da kendin yaz. Beğenince "Tamam" de. Her değişiklik kendiliğinden kaydolur.</p></header>
+<main id="liste"></main>
+<footer><span id="say"></span><span id="durum"></span><button id="kopya">Yazıyı kopyala</button><button id="hepsi">Hepsine tamam</button></footer>
+<script src="oneriler.js"></script>
+<script>{
+const deneme=location.hash==='#deneme',UC=deneme?'ozellik-deneme':'ozellik',YEDEK='evcil-'+UC,K=4;
+const $=i=>document.getElementById(i),el=(t,o={},...c)=>{const e=Object.assign(document.createElement(t),o);e.append(...c);return e};
+const parca=m=>m.split(/\{([\d.]+)\}/),sayilar=m=>parca(m).filter((_,i)=>i%2).map(Number);
+const varsayilan=([id,ad,stat,mik,y])=>({ad,boy:1,pasif:stat,miktar:mik,secim:0,yetenek:y.map(([a,b,m])=>({ad:a,bekleme:b,sayi:sayilar(m)})),kendi:'',kendi_bekleme:0,not:'',tamam:false});
+const dolu=(y,s)=>parca(y[2]).map((p,i)=>i%2?s[(i-1)/2]:p).join('').replace(/% /g,'%');
+let D={},K_={};
+const bekYaz=n=>n>0?n+' sn bekleme':'sürekli';
+const ozetYaz=()=>EVCILLER.map(([id,,,,y])=>{const d=D[id],s=STATLAR.find(q=>q[0]===d.pasif),o=d.yetenek[d.secim];
+ const pas=d.pasif==='yok'?'yok':(s[2]?'%':'+')+d.miktar+' '+s[1];
+ const yet=o?o.ad+' ('+bekYaz(o.bekleme)+'): '+dolu(y[d.secim],o.sayi):'Kendi fikrim ('+bekYaz(d.kendi_bekleme)+'): '+d.kendi;
+ return (d.tamam?'[tamam] ':'[bekliyor] ')+d.ad+' | boy %'+Math.round(d.boy*100)+' | pasif: '+pas+' | '+yet+(d.not?' | not: '+d.not:'')});
+let zaman=0,sira=Promise.resolve();
+const say=()=>{const n=EVCILLER.filter(e=>D[e[0]].tamam).length;$('say').textContent=n+' / '+EVCILLER.length+' tamam'};
+const gonder=async()=>{try{const r=await fetch(UC,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({zaman:Date.now(),evciller:D,ozet:ozetYaz()})});if(!r.ok)throw 0;$('durum').textContent='Kaydedildi';$('hata').hidden=true}catch{$('durum').textContent='Kaydedilemedi';$('hata').hidden=false}};
+const kaydet=()=>{say();$('durum').textContent='Kaydediliyor';try{localStorage.setItem(YEDEK,JSON.stringify({zaman:Date.now(),evciller:D}))}catch{}clearTimeout(zaman);zaman=setTimeout(()=>{sira=sira.then(gonder)},250)};
+const sahneler=[];
+const sayi=(v,on,ilk,ad,min=0)=>{const i=el('input',{type:'number',value:v,min,step:'any'});i.setAttribute('aria-label',ad);const r=()=>i.classList.toggle('degisti',+i.value!==ilk);r();i.oninput=()=>{const n=parseFloat(i.value);if(Number.isFinite(n)&&n>=min){on(n);r();kaydet()}};return i};
+const kur=(e,kare,kopek)=>{const [id,ad0,st0,mk0,ys]=e;
+ const ciz=()=>{const d=D[id],ilk=varsayilan(e),kart=el('article',{className:d.tamam?'tamam':''}),cv=el('canvas'),sahne=el('div',{className:'sahne'},cv);kart.dataset.id=id;
+  const boyY=el('span',{textContent:'Boy: %'+Math.round(d.boy*100)}),boy=el('input',{type:'range',min:.5,max:1.6,step:.05,value:d.boy});boy.setAttribute('aria-label',ad0+' boyu');
+  boy.oninput=()=>{d.boy=+boy.value;boyY.textContent='Boy: %'+Math.round(d.boy*100);kaydet()};
+  const isim=el('input',{className:'ad',value:d.ad});isim.setAttribute('aria-label','Evcilin adı');isim.oninput=()=>{d.ad=isim.value;kaydet()};
+  const onay=el('button',{className:'onay',textContent:d.tamam?'Tamam ✓':'Tamam'});onay.setAttribute('aria-pressed',d.tamam);
+  onay.onclick=()=>{d.tamam=!d.tamam;onay.textContent=d.tamam?'Tamam ✓':'Tamam';onay.setAttribute('aria-pressed',d.tamam);kart.classList.toggle('tamam',d.tamam);kaydet()};
+  const geri=el('button',{textContent:'Önerime dön'});geri.onclick=()=>{if(geri.dataset.emin){D[id]=varsayilan(e);ciz();kaydet()}else{geri.dataset.emin=1;geri.textContent='Emin misin?';setTimeout(()=>{delete geri.dataset.emin;geri.textContent='Önerime dön'},2500)}};
+  const sec=el('select');sec.setAttribute('aria-label','Pasif');for(const [k,a] of STATLAR)sec.append(el('option',{value:k,textContent:a}));sec.value=d.pasif;
+  const mik=sayi(d.miktar,n=>d.miktar=n,ilk.miktar,'Pasif miktarı'),yuz=el('span');
+  const pg=()=>{const s=STATLAR.find(q=>q[0]===d.pasif);yuz.textContent=s[2]?'%':'+';yuz.hidden=mik.hidden=d.pasif==='yok'};pg();
+  sec.onchange=()=>{d.pasif=sec.value;pg();kaydet()};
+  const kutular=[],acik=()=>kutular.forEach((k,i)=>{k.classList.toggle('acik',i===d.secim);k.querySelector('[type=radio]').checked=i===d.secim});
+  const kutu=(i,bas,govde)=>{const r=el('input',{type:'radio',name:id});r.setAttribute('aria-label',i<ys.length?ys[i][0]:'Kendi fikrim');const k=el('div',{className:'sec'},r,el('div',{},bas,govde));
+   const s=()=>{if(d.secim!==i){d.secim=i;acik();kaydet()}};k.onclick=s;k.addEventListener('focusin',s);kutular.push(k);return k};
+  const bekle=(o,a,v)=>el('span',{className:'bek'},'Bekleme ',sayi(o[a],n=>o[a]=n,v,'Bekleme süresi, 0 sürekli demek'),' sn (0 = sürekli)');
+  const yet=ys.map((y,i)=>{const o=d.yetenek[i],a=el('input',{value:o.ad,style:'font-weight:700;width:170px'});a.setAttribute('aria-label','Yetenek adı');a.oninput=()=>{o.ad=a.value;kaydet()};
+   const p=el('p');const ps=parca(y[2]);ps.forEach((t,j)=>p.append(j%2?el('span',{className:'bir'},ps[j-1].endsWith('% ')?'%':'',sayi(o.sayi[(j-1)/2],n=>o.sayi[(j-1)/2]=n,+t,'Sayı')):t.replace(/% $/,'')));
+   return kutu(i,el('div',{className:'bas'},a,i?'':el('span',{className:'onerim',textContent:'Önerim'}),bekle(o,'bekleme',y[1])),p)});
+  const kt=el('textarea',{value:d.kendi,placeholder:'Ne yapsın? İstediğin gibi yaz.'});kt.setAttribute('aria-label','Kendi yetenek fikrin');kt.oninput=()=>{d.kendi=kt.value;kaydet()};
+  yet.push(kutu(ys.length,el('div',{className:'bas'},el('b',{textContent:'Kendi fikrim'}),bekle(d,'kendi_bekleme',0)),kt));
+  const nt=el('input',{value:d.not,placeholder:'İstersen ek not',style:'flex:1 1 200px'});nt.setAttribute('aria-label','Not');nt.oninput=()=>{d.not=nt.value;kaydet()};
+  kart.append(el('div',{className:'sol'},sahne,el('div',{className:'boy'},boyY,boy)),
+   el('div',{className:'sag'},el('div',{className:'ust'},isim,geri,onay),el('div',{className:'satir'},el('b',{textContent:'Pasif'}),yuz,mik,sec),el('b',{textContent:'Yetenek'}),...yet,el('div',{className:'satir'},el('b',{textContent:'Not'}),nt)));
+  acik();const eski=document.querySelector('[data-id='+id+']');eski?eski.replaceWith(kart):$('liste').append(kart);
+  K_[id]=ciz;const s=sahneler.find(q=>q.id===id);if(s)s.cv=cv;else sahneler.push({id,cv,kare,kopek,faz:sahneler.length*1.7})};
+ ciz()};
+const yol=(t,rx,ry)=>{const c=2*(rx+ry)*2;let s=(t*26)%c;if(s<2*rx)return[-rx+s,ry,'sag'];s-=2*rx;if(s<2*ry)return[rx,ry-s,'yukari'];s-=2*ry;if(s<2*rx)return[rx-s,-ry,'sol'];s-=2*rx;return[-rx,-ry+s,'asagi']};
+const dongu=ms=>{for(const s of sahneler){const c=s.cv,r=c.parentNode.getBoundingClientRect();if(!r.width||r.bottom<0||r.top>innerHeight)continue;
+  const w=Math.ceil(r.width/K),h=Math.ceil(r.height/K);if(c.width!==w||c.height!==h){c.width=w;c.height=h;c.style.width=w*K+'px';c.style.height=h*K+'px'}
+  const x=c.getContext('2d'),d=D[s.id],t=ms/1000+s.faz,ucan=s.kare.length>1||s.id==='ari',kon=s.kare.length>1&&t%16>11,k=s.kare[kon?1:0];x.imageSmoothingEnabled=false;x.clearRect(0,0,w,h);
+  const g=(q,yon,X,Y,b,kalk)=>{const W=Math.round(q.w*b),H=Math.round(q.h*b),f=Math.floor(t/.15)%q.n;x.drawImage(q.img,f*q.w,Math.max(0,q.yon.indexOf(yon))*q.h,q.w,q.h,Math.round(X-W/2),Math.round(Y-H-kalk),W,H)};
+  const bw=k.w*d.boy,bh=k.h*d.boy,tt=s.kare.length>1?Math.floor(t/16)*11+Math.min(t%16,11):t;
+  const [px,py,yon]=yol(tt,Math.max(6,w/2-bw/2-3),12),dar=h<100,cy=dar?h/2+bh/2:Math.max(bh+22,Math.min(62,h*.42));
+  const isler=[[cy+py,()=>g(k,yon,w/2+px,cy+py,d.boy,ucan&&!kon?6+Math.round(Math.sin(t*3)):0)],[cy,()=>g(s.kopek,'sag',w/2,cy,1,0)]];
+  if(!dar){const q=s.kare[0],yy=['asagi','sag','sol','yukari'],sh=Math.min(h-cy-16,2*(q.h*d.boy+8)),y0=cy+16+(h-cy-16-sh)/2;x.fillStyle='#4a6a36';x.fillRect(0,cy+15,w,1);yy.forEach((o,i)=>g(q,o,w*(i%2?.74:.26),y0+sh*(i>1?1:.5)-3,d.boy,0))}
+  isler.sort((a,b)=>a[0]-b[0]).forEach(q=>q[1]())}requestAnimationFrame(dongu)};
+const basla=async()=>{const kr=await(await fetch('kareler.json')).json();
+ await Promise.all(Object.values(kr).flat().map(q=>{return new Promise(o=>{q.img=new Image();q.img.onload=q.img.onerror=o;q.img.src=q.src})}));
+ let kay={};try{kay=await(await fetch(UC)).json()}catch{$('hata').hidden=false}
+ let yd=null;try{yd=JSON.parse(localStorage.getItem(YEDEK))}catch{}
+ const geriYaz=yd&&yd.zaman>(kay.zaman||0)+2000;if(geriYaz)kay=yd;
+ for(const e of EVCILLER)D[e[0]]={...varsayilan(e),...(kay.evciller?.[e[0]]||{})};
+ for(const e of EVCILLER)kur(e,kr[e[0]],kr.kopek[0]);
+ say();if(geriYaz)kaydet();
+ $('hepsi').onclick=()=>{for(const e of EVCILLER){D[e[0]].tamam=true;K_[e[0]]()}kaydet()};
+ $('kopya').onclick=async()=>{try{await navigator.clipboard.writeText(ozetYaz().join('\n'));$('kopya').textContent='Kopyalandı'}catch{$('kopya').textContent='Kopyalanamadı'}setTimeout(()=>$('kopya').textContent='Yazıyı kopyala',1800)};
+ requestAnimationFrame(dongu)};
+basla();
+}</script></body></html>

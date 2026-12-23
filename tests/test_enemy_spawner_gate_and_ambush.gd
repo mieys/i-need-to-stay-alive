@@ -37,6 +37,7 @@ class FakeRusher extends FakeEnemy:
 
 
 var _made: Array[Node] = []
+var _prev_map: String = ""
 
 
 func _track(n: Node) -> Node:
@@ -54,6 +55,10 @@ func _spawner() -> Node:
 			n.free()
 	_made.clear()
 	GameManager.game_time = 0.0
+	## TIER_ROSTER ve açık arazi geometrisi "ana" profili içindir; varsayılan dort_kose kendi havuzu ve ada sınırını kullanır (madde 1221).
+	if _prev_map == "":
+		_prev_map = GameManager.selected_map
+	GameManager.selected_map = "ana"
 	var sp: Node = SpawnerScript.new()
 	add_child(sp)
 	sp.max_concurrent_enemies = 100000 ## kapasite testlerin konusu değil
@@ -101,6 +106,9 @@ func _cleanup() -> void:
 	PathingScript.reset()
 	PathingScript.set_enabled(true)
 	NetworkManager.is_multiplayer_active = false
+	if _prev_map != "":
+		GameManager.selected_map = _prev_map
+		_prev_map = ""
 
 
 ## Bir dalgayı hemen başlatıp kuyruğunu boşaltır (dalga doğuşu, madde 837).

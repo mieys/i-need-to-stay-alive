@@ -194,7 +194,7 @@ def caption_frame(cap):
 
 def end_card_image(end):
     logo = Image.open(LOGO).convert("RGBA")
-    logo = logo.resize((logo.width * 12, logo.height * 12), Image.NEAREST)
+    logo = logo.resize((logo.width * 7, logo.height * 7), Image.NEAREST)
     img = Image.new("RGBA", (W, H), (0, 0, 0, 255))
     y = 340
     img.alpha_composite(logo, (W // 2 - logo.width // 2, y))

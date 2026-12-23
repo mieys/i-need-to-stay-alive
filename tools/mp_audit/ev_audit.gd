@@ -68,6 +68,7 @@ func _sample(player: Node2D, house: Node) -> void:
 	_note("own.indoors", bool(player.get("is_indoors")))
 	_note("siege.hp", int(float(siege.get("hp"))))
 	_note("siege.attack", bool(siege.get("under_attack")))
+	_note("game.over", bool(_gm.get("is_game_over")))
 	_note("siege.collapsed", bool(siege.get("collapsed")))
 	if fx != null:
 		_note("fx.cracks", int(fx.call("visible_crack_count")))
@@ -168,6 +169,8 @@ func _run() -> void:
 			if bool(siege.get("under_attack")) and not did.has("cut"):
 				did["cut"] = true
 				siege.set("hp", 12.0) ## 5 dk beklemeyelim: 12 sn'de yıkılır
+				siege.set("shield", 0.0)
+				siege.call("_set_ward_down", true)
 				_events.append([el, "ev.hp_cut", true])
 			if collapse_t > 0.0 and el > collapse_t + 2.0 and not did.has("spawned"):
 				did["spawned"] = true
@@ -212,7 +215,7 @@ func _run() -> void:
 	for ev in _events:
 		var key: String = str(ev[1])
 		if key.begins_with("ev.") or key in ["intro.phase", "invasion_pending", "siege.collapsed", "granny.outside", "granny.dead",
-				"granny.target", "own.indoors", "pup.ride", "own.ride", "siege.attack"]:
+				"granny.target", "game.over", "own.indoors", "pup.ride", "own.ride", "siege.attack"]:
 			_log("ÖZET olay %.2f %s = %s" % [float(ev[0]), key, str(ev[2])])
 		elif key == "granny.hp":
 			_log("ÖZET can %.2f granny.hp = %s" % [float(ev[0]), str(ev[2])])

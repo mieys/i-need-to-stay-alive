@@ -171,7 +171,7 @@ func test_locked_items_listing_is_sorted_by_cost() -> void:
 	## silah sayısı katalogla büyür (Gökkuşağı/Mızrak 2026-10-19) - kilitli silah adedi COSTS tablosundan
 	## evcil sayısı da katalogla büyür (Minik Cadı + Hayalet 2026-11-09, madde 509)
 	assert(items.size() == 7 + (MetaProgressScript.COSTS[MetaProgressScript.WEAPON] as Dictionary).size() \
-		+ (MetaProgressScript.COSTS[MetaProgressScript.PET] as Dictionary).size() \
+		+ (MetaProgressScript.COSTS[MetaProgressScript.PET] as Dictionary).size() - PetCatalog.SHELVED.size() \
 		+ (MetaProgressScript.COSTS[MetaProgressScript.SPIRIT] as Dictionary).size(), "kilitli toplam: %d" % items.size())
 	var last_by_kind: Dictionary = {}
 	for it: Dictionary in items:
@@ -209,7 +209,7 @@ func test_pet_egg_hatches_each_locked_pet_once() -> void:
 	_begin()
 	assert(not MetaProgressScript.buy("pet", "kelebek") and not MetaProgressScript.can_buy("pet", "kelebek"), "evcil doğrudan alınmaz")
 	assert(MetaProgressScript.buy_egg() == "" and not MetaProgressScript.can_buy_egg(), "kıymıksız yumurta açılmaz")
-	var n: int = (MetaProgressScript.COSTS[MetaProgressScript.PET] as Dictionary).size()
+	var n: int = (MetaProgressScript.COSTS[MetaProgressScript.PET] as Dictionary).size() - PetCatalog.SHELVED.size()
 	_give_shards(MetaProgressScript.PET_EGG_COST * (n + 1))
 	var seen: Dictionary = {}
 	for i in n:

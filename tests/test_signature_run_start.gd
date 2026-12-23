@@ -1,7 +1,7 @@
 extends Node
 
-## Karaktere özel başlangıç hakları (dirilme / ücretsiz karıştırma / evrim karıştırma, madde 677) GERÇEK başlangıç yollarında doğru
-## karakterden hesaplanmalı: GameManager.reset() karakter atanmadan ÖNCE çalışır, bu yüzden reset() değeri bir önceki karakterindir.
+## Başlangıç hakları (dirilme / ücretsiz karıştırma / evrim karıştırma) GERÇEK başlangıç yollarında doğru karakter için yeniden
+## hesaplanmalı: GameManager.reset() karakter atanmadan ÖNCE çalışır. Karaktere özel ek haklar (madde 677) madde 1009'da kaldırıldı.
 ## Yollar: karakter seçimi, telefon HIZLI BAŞLA, çok oyunculu başlangıç, geri katılım.
 
 const MP := preload("res://scripts/meta_progress.gd")
@@ -34,22 +34,24 @@ func _run_without_scene_change(fn: Callable) -> void:
 	left.free()
 
 
-## Önceki koşu: verilen karakterle bitmiş bir oyun (reset() o karakterin haklarını yazdı).
+## Önceki koşu: verilen karakterle bitmiş bir oyun. Haklar bilerek bozulur: başlangıç yolu yeniden hesaplamazsa yakalanır.
 func _previous_run(char_id: int) -> void:
 	GameManager.selected_char_id = char_id
 	GameManager.reset()
+	GameManager.max_revives = 99
+	GameManager.revives_remaining = 99
+	GameManager.free_rerolls_per_card = 9
+	GameManager.free_evo_rerolls_left = 9
 
 
+## madde 1009: hiçbir karakterin başlangıç ayrıcalığı yok - her karakter taban haklarla başlar.
 func _assert_rights(char_id: int, path: String) -> void:
-	var extra_revive: int = 1 if char_id == HADIME else 0
-	var reroll: int = 1 if char_id == TALON else 0
-	var evo: int = 1 if char_id == SHAMAN else 0
 	assert(GameManager.selected_char_id == char_id, "%s: karakter %d" % [path, GameManager.selected_char_id])
 	assert(GameManager.selected_character == int(Characters.get_def(char_id)["skill"]), "%s: yetenek %d" % [path, GameManager.selected_character])
-	assert(GameManager.max_revives == MU.BASE_REVIVES + extra_revive, "%s (id %d): azami dirilme %d" % [path, char_id, GameManager.max_revives])
+	assert(GameManager.max_revives == MU.BASE_REVIVES, "%s (id %d): azami dirilme %d" % [path, char_id, GameManager.max_revives])
 	assert(GameManager.revives_remaining == GameManager.max_revives, "%s (id %d): kalan dirilme %d" % [path, char_id, GameManager.revives_remaining])
-	assert(GameManager.free_rerolls_per_card == reroll, "%s (id %d): ücretsiz karıştırma %d" % [path, char_id, GameManager.free_rerolls_per_card])
-	assert(GameManager.free_evo_rerolls_left == MU.BASE_FREE_EVO_REROLLS + evo, "%s (id %d): evrim karıştırma %d" % [path, char_id, GameManager.free_evo_rerolls_left])
+	assert(GameManager.free_rerolls_per_card == 0, "%s (id %d): ücretsiz karıştırma %d" % [path, char_id, GameManager.free_rerolls_per_card])
+	assert(GameManager.free_evo_rerolls_left == MU.BASE_FREE_EVO_REROLLS, "%s (id %d): evrim karıştırma %d" % [path, char_id, GameManager.free_evo_rerolls_left])
 
 
 func _backup_loadout() -> Dictionary:
@@ -137,7 +139,7 @@ func test_multiplayer_start() -> void:
 	NetworkManager.local_char_id = HADIME
 	await _run_without_scene_change(func() -> void: NetworkManager._rpc_start_game("ana"))
 	_assert_rights(HADIME, "çok oyunculu başlangıç")
-	assert(GameManager.get_peer_revives(me) == MU.BASE_REVIVES + 1, "kendi kalp sayım: %d" % GameManager.get_peer_revives(me))
+	assert(GameManager.get_peer_revives(me) == MU.BASE_REVIVES, "kendi kalp sayım: %d" % GameManager.get_peer_revives(me))
 	_net_restore(net)
 	_restore_loadout(saved)
 

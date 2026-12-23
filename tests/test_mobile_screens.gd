@@ -71,7 +71,7 @@ func _labels(n: Node, out: Array) -> void:
 		_labels(c, out)
 
 
-func test_chest_phone_card_shows_own_stats_and_passive() -> void:
+func test_chest_phone_view_shows_own_stats_and_passive() -> void:
 	_phone(true)
 	await get_tree().process_frame
 	var key: String = ""
@@ -79,31 +79,23 @@ func test_chest_phone_card_shows_own_stats_and_passive() -> void:
 		if Items.kademe(str(k)) == Items.KADEME_EPIK and Items.get_def(str(k)).has("passive"):
 			key = str(k)
 			break
+	assert(key != "", "pasifli bir epik eşya bulunmalı")
 	var c: CanvasLayer = (load("res://scenes/chest_menu.tscn") as PackedScene).instantiate()
 	add_child(c)
-	c.set("_k", 5.0 / 3.0)
-	var col: Control = c.call("_build_phone_card", {"type": "item", "key": key})
-	add_child(col)
-	await get_tree().process_frame
+	c.set("_phone", true)
+	var v: Control = c.call("_build_view", {"type": "item", "key": key})
 	var texts: Array = []
-	_labels(col, texts)
-	var side: Array = []
-	_labels(c, side)
-	var card: Control = col.get_child(0) as Control
-	var w: float = card.custom_minimum_size.x
-	col.queue_free()
+	_labels(v, texts)
+	var al: Vector2 = v.al_button.size
+	var sat: Vector2 = v.sat_button.size
 	c.queue_free()
 	_phone(false)
 	await get_tree().process_frame
-	var passive: String = str(Items.get_def(key)["passive"])
-	assert(key != "", "pasifli bir epik eşya bulunmalı")
-	assert(texts.has("PASİF") and texts.has(passive), "pasif ayrı kutuda tam metniyle: %s" % str(texts))
-	assert(texts.has("EPİK"), "kart şeridinde kademe adı: %s" % str(texts))
-	for ln: String in Items.describe(key).split("\n"):
-		if ln.strip_edges() != "" and not ln.begins_with("Pasif:"):
-			assert(texts.has(ln), "eşyanın kendi stat satırı kartta olmalı: %s" % ln)
-	assert(absf(w - 880.0) < 1.0, "telefon kartı 880 px genişliğinde")
-	assert(side.has("AL") and side.has("SAT"), "AL / SAT kartın yanında: %s" % str(side))
+	assert(texts.has("Pasif") and texts.has(str(Items.get_def(key)["passive"])), "pasif tam metniyle: %s" % str(texts))
+	assert(texts.has("EPİK"), "kademe adı: %s" % str(texts))
+	for r: Dictionary in (load("res://scripts/item_stat_art.gd") as GDScript).rows(key):
+		assert(texts.has(r["value"]) and texts.has(r["label"]), "eşyanın kendi statı yazmalı: %s" % str(r))
+	assert(al.y >= 150.0 and al.x >= 440.0 and sat.y >= 150.0 and sat.x >= 440.0, "telefonda büyük düğmeler: %s %s" % [al, sat])
 
 
 func _row_ids(s: Control) -> Array:

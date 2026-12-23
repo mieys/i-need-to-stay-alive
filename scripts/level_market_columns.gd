@@ -5,8 +5,6 @@ const Logic := preload("res://scripts/weapon_shop_logic.gd")
 const DarkKit := preload("res://scripts/shop_dark_kit.gd")
 const HudTheme := preload("res://scripts/hud_theme.gd")
 const WeaponTraits := preload("res://scripts/weapon_traits/weapon_traits.gd")
-const WeaponCombos := preload("res://scripts/weapon_combos.gd")
-const WeaponComboText := preload("res://scripts/weapon_combo_text.gd")
 const WeaponCatalog := preload("res://scripts/weapon_catalog.gd")
 const UiAnim := preload("res://scripts/ui_anim.gd")
 
@@ -17,7 +15,9 @@ const PART_ICON := 36.0
 const BUY_ROW_H := 48.0
 const FAV_W := 128.0
 const W_ICON := 48.0
-const UP_ROW_H := 60.0
+const UP_ROW_H := 48.0
+const UP_SMALL_H := 40.0
+const UP_DESC_LINES := 8
 ## 32 puntoluk sarılan açıklamalarda satır arası: yazının kendi boşluğu yeter, sıkıştırınca 3 satır bir satır kadar yer kazanır.
 const DESC_LINE_SPACING := -8
 const COL_H := 590.0
@@ -26,9 +26,10 @@ const COL_BASE_H := 191.0
 const PART_GAP := 3
 const PART_STEP := PART_ROW_H + float(PART_GAP)
 const PASSIVE_LINE_H := 24.0
+const UP_TAKEN := 0
+const UP_OPEN := 1
+const UP_LOCKED := 2
 const CAPS_LIFT := 3.0
-const NUM_SUFFIX_ONES := ["", "'i", "'si", "'ü", "'ü", "'i", "'sı", "'si", "'i", "'u"]
-const NUM_SUFFIX_TENS := ["", "'u", "'si", "'u", "'ı", "'si", "'ı", "'i", "'i", "'ı"]
 
 var view: Control = null
 var _k = null
@@ -465,7 +466,6 @@ func _fill_upgrades() -> void:
 	var bottom: HBoxContainer = _k.h(COL_GAP)
 	bottom.name = "UpgradeBottom"
 	v.add_child(bottom)
-	bottom.add_child(_combo_box())
 	bottom.add_child(_shield_box())
 
 
@@ -491,8 +491,9 @@ func _weapon_column(slot: int) -> Control:
 	var info: VBoxContainer = _k.v(4)
 	info.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	hero.add_child(info)
-	var groups: Array = EnchantDefs.groups_of(ench) if EnchantDefs.uses_groups(ench) else []
-	var taken: Array = EnchantDefs.groups_taken(ench)
+	var rows: Array = Logic.slot_upgrade_rows(slot)
+	var complete: bool = EnchantDefs.is_complete(ench)
+	var done: int = Logic.wupgrade_taken_count(slot) + (1 if complete else 0)
 	var tdef: Dictionary = WeaponTraits.DEFS.get(tid, {})
 	var head: HBoxContainer = _k.h(8)
 	info.add_child(head)
@@ -505,32 +506,58 @@ func _weapon_column(slot: int) -> Control:
 	var pips: HBoxContainer = _k.h(6)
 	pips.name = "Pips"
 	pips.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	pips.tooltip_text = tr("%d / %d geliştirme alındı") % [taken.size(), groups.size()]
+	pips.tooltip_text = tr("%d / %d geliştirme alındı") % [mini(done, rows.size()), rows.size()]
 	pips.mouse_filter = Control.MOUSE_FILTER_PASS
-	for g in groups.size():
-		pips.add_child(_pip(taken.size() > g))
+	for n in rows.size():
+		pips.add_child(_pip(done > n))
 	head.add_child(pips)
-	var next_g: int = -1
-	for g in groups.size():
-		if not taken.has(g):
-			next_g = g
-			break
-	if next_g >= 0:
-		var nd: Dictionary = Market.describe({"type": "wgroup", "slot": slot, "g": next_g, "wkey": wkey}, _player())
-		var tier_txt: String = str(nd.get("tier_gain", ""))
-		if tier_txt != "":
-			var tl: Label = _k.lbl(tr("Her alım: %s") % tier_txt, 32, _k.c("good"))
-			tl.name = "TierGain"
-			tl.clip_text = true
-			tl.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
-			tl.tooltip_text = tr("Hangi geliştirmeyi alırsan al silahın kademesi de yükselir:\n%s") % tier_txt
-			tl.mouse_filter = Control.MOUSE_FILTER_PASS
-			info.add_child(tl)
-	if groups.is_empty():
+	if rows.is_empty():
 		col.add_child(_k.wrap("Bu silahın geliştirmesi yok.", 32, _k.c("dim"), 360.0))
 		return col
-	for g in groups.size():
-		col.add_child(_group_row(slot, wkey, tid, groups[g], g, taken.has(g)))
+	var first_open: int = 0
+	while first_open < rows.size() - 1 and Logic.wupgrade_taken(slot, first_open):
+		first_open += 1
+	var next_e: Dictionary = {"type": "wplus", "slot": slot, "wkey": wkey} if complete else {"type": "wupgrade", "slot": slot, "index": first_open, "wkey": wkey}
+	var tier_txt: String = str(Market.describe(next_e, _player()).get("tier_gain", ""))
+	if tier_txt != "":
+		var tl: Label = _k.lbl(tr("Sıradaki: %s") % tier_txt, 32, _k.c("good"))
+		tl.name = "TierGain"
+		tl.clip_text = true
+		tl.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+		tl.tooltip_text = tr("Sıradaki: %s") % tier_txt
+		tl.mouse_filter = Control.MOUSE_FILTER_PASS
+		info.add_child(tl)
+	var info_box: PanelContainer = _k.box(_k.c("inset"), Color(0, 0, 0, 0), 8, 0, 6)
+	info_box.name = "UpInfo"
+	info_box.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	var tx: Label = _k.wrap("", 32, _k.c("dim"), 360.0)
+	tx.name = "Desc"
+	tx.max_lines_visible = UP_DESC_LINES
+	tx.text_overrun_behavior = TextServer.OVERRUN_TRIM_WORD_ELLIPSIS
+	tx.add_theme_constant_override("line_spacing", DESC_LINE_SPACING)
+	info_box.add_child(tx)
+	var first_desc: String = ""
+	for row: Dictionary in rows:
+		var idx: int = int(row["index"])
+		var final: bool = bool(row["final"])
+		var state: int = UP_OPEN
+		if Logic.wupgrade_taken(slot, idx):
+			state = UP_TAKEN
+		elif final and Logic.wupgrade_taken_count(slot) < rows.size() - 1:
+			state = UP_LOCKED
+		var desc: String = tr(str(row["text"]))
+		if state == UP_LOCKED:
+			desc += "\n" + tr("Önce %d geliştirmenin hepsini al (%d/%d)") % [rows.size() - 1, Logic.wupgrade_taken_count(slot), rows.size() - 1]
+		if first_desc == "" and state != UP_TAKEN:
+			first_desc = desc
+		col.add_child(_up_row("Up%d" % idx, str(row["name"]), desc, final, state,
+				{"type": "wupgrade", "slot": slot, "index": idx, "wkey": wkey}, tx))
+	if complete:
+		var plus_desc: String = tr("Sıradaki: %s") % tier_txt if tier_txt != "" else ""
+		col.add_child(_up_row("UpPlus", tr("Güçlendirme +%d") % (Logic.wplus_count(slot) + 1), plus_desc, false, UP_OPEN, next_e, tx))
+		first_desc = plus_desc
+	tx.text = first_desc
+	col.add_child(info_box)
 	return col
 
 
@@ -553,153 +580,54 @@ func _pip(on: bool) -> Panel:
 	return p
 
 
-func _group_row(slot: int, wkey: String, tid: String, keys: Array, g: int, done: bool) -> Button:
-	var b: Button = _row_button("Group%d" % g, UP_ROW_H)
-	if done:
+func _up_row(n: String, title: String, desc: String, final: bool, state: int, e: Dictionary, info: Label) -> Button:
+	var b: Button = _row_button(n, UP_ROW_H if state == UP_OPEN else UP_SMALL_H)
+	if state != UP_OPEN:
 		_row_style(b, _k.c("inset"), Color(0, 0, 0, 0))
 	var r: HBoxContainer = _row_inner(b)
-	var txt: VBoxContainer = _k.v(0)
-	txt.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	txt.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	r.add_child(txt)
-	var names: Array = []
-	var texts: Array = []
-	for k in keys:
-		var sd: Dictionary = WeaponTraits.stat_def(tid, str(k))
-		if sd.is_empty():
-			continue
-		names.append(tr(str(sd["name"])))
-		texts.append(scaled_text(tr(str(sd["text"])), int(sd["cap"])))
-	## Ad + fiyat üst satırda; açıklama altta satırın tam genişliğinde 32 punto sarılır.
-	var top: HBoxContainer = _k.h(8)
-	top.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	txt.add_child(top)
-	var nm: Label = _k.lbl(" + ".join(names), 32, _k.c("dim") if done else _k.c("text"))
+	var name_col: Color = _k.c("dim") if state != UP_OPEN else (HudTheme.ACCENT_SOFT if final else _k.c("text"))
+	var nm: Label = _k.lbl(tr(title), 32, name_col)
+	nm.name = "Name"
 	nm.clip_text = true
 	nm.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 	nm.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	nm.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	top.add_child(nm)
-	var tx: Label = _k.lbl(" ".join(texts), 32, _k.c("dim"))
-	tx.name = "Desc"
-	tx.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	tx.max_lines_visible = 3
-	tx.text_overrun_behavior = TextServer.OVERRUN_TRIM_WORD_ELLIPSIS
-	tx.vertical_alignment = VERTICAL_ALIGNMENT_TOP
-	tx.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	tx.add_theme_constant_override("line_spacing", DESC_LINE_SPACING)
-	tx.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	txt.add_child(tx)
-	_grow_with_content(b, UP_ROW_H)
-	b.tooltip_text = " + ".join(names) + "\n" + "\n".join(texts)
-	var e: Dictionary = {"type": "wgroup", "slot": slot, "g": g, "wkey": wkey}
-	if done:
-		top.add_child(_done_tag())
+	r.add_child(nm)
+	b.tooltip_text = tr(title) + "\n" + desc
+	b.mouse_entered.connect(func() -> void: info.text = desc)
+	b.focus_entered.connect(func() -> void: info.text = desc)
+	if final and state != UP_TAKEN:
+		var fl: Label = _k.lbl("FİNAL", 32, HudTheme.ACCENT_SOFT)
+		fl.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		r.add_child(fl)
+	if state != UP_OPEN:
+		var g: Control = _k.glyph(DarkKit.G_CHECK if state == UP_TAKEN else DarkKit.G_LOCK, _k.c("good") if state == UP_TAKEN else _k.c("dim"), 3)
+		g.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		r.add_child(g)
 		b.disabled = true
 		b.focus_mode = Control.FOCUS_NONE
 		b.mouse_default_cursor_shape = Control.CURSOR_ARROW
 		return b
-	var cost: int = Logic.wgroup_cost(slot)
 	var reason: String = Market.block_reason(_player(), e)
-	var a: HBoxContainer = _k.amt(cost, 32, _k.c("bad") if reason != "" else DarkKit.SHARD_TEXT, "shard")
+	var a: HBoxContainer = _k.amt(Market.shards(e), 32, _k.c("bad") if reason != "" else DarkKit.SHARD_TEXT, "shard")
 	a.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	top.add_child(a)
+	r.add_child(a)
 	if reason != "":
 		b.tooltip_text += "\n\n" + tr(reason)
 	b.pressed.connect(func() -> void: _buy(e, b))
 	return b
 
 
-func _combo_box() -> Control:
-	var box: PanelContainer = _k.box(_k.c("panel"), _k.c("line"), 10, 3, 6)
-	box.name = "Combos"
-	box.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	box.size_flags_stretch_ratio = 3.0
-	var v: VBoxContainer = _k.v(6)
-	box.add_child(v)
-	## Başlık satırı yok (yer açıklamalara): kartlar iki silah simgesi + kombo adıyla kendini anlatır.
-	box.tooltip_text = tr("Kombolar: iki silah birlikte olunca Sv 1 kendiliğinden açılır.")
-	var cards: HBoxContainer = _k.h(10)
-	cards.name = "ComboCards"
-	cards.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	v.add_child(cards)
-	var active: Array = Logic.active_combos()
-	if active.is_empty():
-		var el: Label = _k.wrap("Henüz kombo yok: ikinci silahı aldığında ikilinin kombosu kendiliğinden açılır.", 32, _k.c("dim"), 700.0)
-		el.name = "Empty"
-		cards.add_child(el)
-		return box
-	for n in active:
-		cards.add_child(_combo_card(int(n)))
-	return box
-
-
-func _combo_card(n: int) -> Control:
-	var row: Dictionary = WeaponCombos.row(n)
-	var lv: int = Logic.combo_level(n)
-	var card: PanelContainer = _k.box(_k.c("panel2"), _k.c("line"), 8, 3, 6)
-	card.name = "Combo%d" % n
-	card.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	var v: VBoxContainer = _k.v(4)
-	card.add_child(v)
-	var pair: HBoxContainer = _k.h(4)
-	for wk: String in [str(row.get("a", "")), str(row.get("b", ""))]:
-		var t: Texture2D = WeaponCatalog.icon(wk)
-		if t:
-			pair.add_child(_k.icon(t, 32))
-	var nm: Label = _k.lbl(tr(str(row.get("name", ""))), 32, _k.c("accent"))
-	nm.clip_text = true
-	nm.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
-	nm.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	pair.add_child(nm)
-	v.add_child(pair)
-	## Seviye kutucukları düğmenin solunda: ad satırı kombo adına kalır.
-	var sv: HBoxContainer = _k.h(4)
-	sv.name = "Level"
-	sv.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	for k in WeaponCombos.MAX_LEVEL:
-		sv.add_child(_pip(lv > k))
-	var d: Label = _k.lbl(tr(WeaponComboText.desc(n)), 32, _k.c("text"))
-	d.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	d.max_lines_visible = 2
-	d.vertical_alignment = VERTICAL_ALIGNMENT_TOP
-	d.add_theme_constant_override("line_spacing", DESC_LINE_SPACING)
-	d.text_overrun_behavior = TextServer.OVERRUN_TRIM_WORD_ELLIPSIS
-	d.custom_minimum_size.x = 160
-	d.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	v.add_child(d)
-	card.tooltip_text = tr(WeaponComboText.desc(n))
-	var e: Dictionary = {"type": "combo", "n": n}
-	var top: bool = lv >= WeaponCombos.MAX_LEVEL
-	var reason: String = "" if top else Market.block_reason(_player(), e)
-	var br: HBoxContainer = _k.h(8)
-	br.add_child(_k.lbl("EN ÜST" if top else tr("Sv %d") % (lv + 1), 32, _k.btn_tc("primary")))
-	if not top:
-		br.add_child(_k.amt(Logic.combo_cost(n), 32, _k.c("bad") if reason != "" else _k.btn_tc("primary"), "shard"))
-	var b: Button = _k.row_btn(br, "primary" if reason == "" and not top else "off", 44.0, 0.0)
-	b.name = "ComboUp%d" % n
-	b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	b.disabled = top
-	b.tooltip_text = tr(reason)
-	b.pressed.connect(func() -> void: _buy(e, b))
-	var foot: HBoxContainer = _k.h(8)
-	foot.add_child(sv)
-	foot.add_child(b)
-	v.add_child(foot)
-	return card
-
-
 func _shield_box() -> Control:
 	var box: PanelContainer = _k.box(_k.c("panel"), _k.c("line"), 10, 3, 6)
 	box.name = "ShieldBox"
 	box.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	box.size_flags_stretch_ratio = 2.1
-	var v: VBoxContainer = _k.v(6)
-	box.add_child(v)
 	var key: String = GameManager.shield_enchant
+	var v: BoxContainer = _k.v(6) if key == "" else _k.h(10)
+	box.add_child(v)
 	if key == "":
 		v.add_child(_k.lbl("MANA KALKANI", 32, _k.c("dim")))
-		v.add_child(_k.wrap("Kalkan türü Silah & Kalkan sekmesinden alınır; sonra burada güçlenir.", 32, _k.c("dim"), 380.0))
+		v.add_child(_k.wrap("Kalkan türü Silah & Kalkan sekmesinden alınır; sonra burada güçlenir.", 32, _k.c("dim"), 900.0))
 		return box
 	var def: Dictionary = ShieldEnchantDefs.TYPES.get(key, {})
 	var sname: String = tr(str(def.get("name", "")))
@@ -754,6 +682,7 @@ static func _num(v: float) -> String:
 
 func _shield_row(n: String, cap: String, text: String, cost: int, e: Dictionary, done: bool, icon: Texture2D = null) -> Button:
 	var b: Button = _row_button(n, 58.0)
+	b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	if done:
 		_row_style(b, _k.c("inset"), Color(0, 0, 0, 0))
 	var r: HBoxContainer = _row_inner(b)
@@ -796,43 +725,3 @@ func _shield_row(n: String, cap: String, text: String, cost: int, e: Dictionary,
 		b.tooltip_text += "\n\n" + tr(reason)
 	b.pressed.connect(func() -> void: _buy(e, b))
 	return b
-
-
-static func scaled_text(text: String, n: int) -> String:
-	if n <= 1:
-		return text
-	var re := RegEx.create_from_string("(\\d+(?:,\\d+)?)(\\.\\s+[a-zçğıöşü])?")
-	var out: String = ""
-	var at: int = 0
-	for m: RegExMatch in re.search_all(text):
-		out += text.substr(at, m.get_start() - at)
-		if m.get_string(2) != "":
-			out += m.get_string()
-		else:
-			var raw: String = m.get_string(1)
-			var v: float = float(raw.replace(",", ".")) * float(n)
-			var s: String = str(snappedf(v, 0.01))
-			if s.ends_with(".0"):
-				s = s.left(s.length() - 2)
-			out += s.replace(".", ",")
-		at = m.get_end()
-	out += text.substr(at)
-	var sre := RegEx.create_from_string("(\\d+)'(si|sı|i|ı|u|ü)(?![a-zçğıöşü])")
-	var fixed: String = ""
-	at = 0
-	for m2: RegExMatch in sre.search_all(out):
-		fixed += out.substr(at, m2.get_start() - at)
-		var num: int = int(m2.get_string(1))
-		var suf: String = ""
-		if num % 10 != 0:
-			suf = NUM_SUFFIX_ONES[num % 10]
-		elif num % 100 != 0:
-			suf = NUM_SUFFIX_TENS[(num / 10) % 10]
-		elif num % 1000 != 0:
-			suf = "'ü"
-		else:
-			suf = "'i"
-		fixed += m2.get_string(1) + suf
-		at = m2.get_end()
-	fixed += out.substr(at)
-	return fixed

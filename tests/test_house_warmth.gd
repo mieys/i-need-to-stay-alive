@@ -74,14 +74,9 @@ func test_every_interior_has_reachable_fire_away_from_spawn() -> void:
 		var walk: Dictionary = house.walkable_cells()
 		var fires: Array = get_tree().get_nodes_in_group(HouseWarmth.GROUP)
 		assert(not fires.is_empty(), "%s: ev içinde ısı kaynağı yok" % lay)
-		for f: Node2D in fires:
-			var reachable: bool = false
-			for c: Vector2i in walk:
-				if (origin + Vector2(c) * 16.0 + Vector2(8.0, 8.0)).distance_to(f.global_position) <= HouseWarmth.RADIUS:
-					reachable = true
-					break
-			assert(reachable, "%s: %s yanına yürünemiyor" % [lay, f.name])
-		assert(not HouseWarmth.near_fire(get_tree(), origin + house.interior_spawn_pos() + Vector2(0.0, Feet.FEET_OFFSET)), "%s: doğma noktası ateşin dibinde" % lay)
+		for c: Vector2i in walk:
+			assert(HouseWarmth.near_fire(get_tree(), origin + Vector2(c) * 16.0 + Vector2(8.0, 8.0)), "%s: %s karosu ateşin alanı dışında" % [lay, c])
+		assert(HouseWarmth.near_fire(get_tree(), origin + house.interior_spawn_pos() + Vector2(0.0, Feet.FEET_OFFSET)), "%s: doğma noktası ısınmıyor" % lay)
 		for s: Dictionary in house.get_light().source_lights():
 			var is_fire: bool = HouseWarmth.KINDS.has(str(s["key"]))
 			assert((s["light"] as Node).is_in_group(HouseWarmth.GROUP) == is_fire, "%s: %s" % [lay, s["key"]])
@@ -96,8 +91,8 @@ func test_fire_slowly_restores_health_and_shield() -> void:
 	p._process_house_warmth(0.5)
 	assert(is_equal_approx(p.health, 100.0) and is_equal_approx(p.item_shield_hp, 50.0), "bir saniye dolmadan vermez")
 	p._process_house_warmth(0.5)
-	assert(is_equal_approx(p.health, 104.0), "can %%2: %f" % p.health)
-	assert(is_equal_approx(p.item_shield_hp, 52.0), "kalkan %%2: %f" % p.item_shield_hp)
+	assert(is_equal_approx(p.health, 106.0), "can %%3: %f" % p.health)
+	assert(is_equal_approx(p.item_shield_hp, 53.0), "kalkan %%3: %f" % p.item_shield_hp)
 	p.health = 199.0
 	p.item_shield_hp = 100.0
 	p._process_house_warmth(1.0)

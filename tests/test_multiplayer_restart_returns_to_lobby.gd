@@ -20,6 +20,7 @@ func _strip_comments(src: String) -> String:
 
 
 func _body(src: String, start_marker: String, end_marker: String) -> String:
+	src = src.replace("\r\n", "\n") ## çalışma kopyasında network_manager.gd CRLF olabilir; "\n\n\n" işareti yoksa bulunmaz
 	var start: int = src.find(start_marker)
 	var end: int = src.find(end_marker, start + 1)
 	assert(start != -1 and end > start, "fonksiyon bulunamadı: %s" % start_marker)

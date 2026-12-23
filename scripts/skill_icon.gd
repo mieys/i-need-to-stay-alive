@@ -421,11 +421,12 @@ func set_locked_level(lv: int) -> void:
 		_lock_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		_lock_label.vertical_alignment = VERTICAL_ALIGNMENT_BOTTOM
 		_lock_label.offset_bottom = -frame_border * 0.5
-		UIKit.style_label(_lock_label, 24, Color(1.0, 0.86, 0.55), 4)
+		UIKit.style_label(_lock_label, 32 if slot_mode else 24, Color(1.0, 0.86, 0.55), 4)
 		add_child(_lock_label)
 	var key_label: Node = get_node_or_null("KeyLabel")
-	if key_label is CanvasItem:
+	if key_label is CanvasItem and not slot_mode:
 		(key_label as CanvasItem).visible = lv <= 0
+	_refresh_key_plate()
 	if _lock_label:
 		_lock_label.visible = lv > 0
 		_lock_label.text = str(lv)
@@ -441,6 +442,7 @@ func update_state(p_progress: float, p_active: bool, p_remaining: float = 0.0, p
 	is_active = p_active
 	remaining_seconds = p_remaining
 	active_fraction = p_active_fraction
+	_refresh_key_plate()
 	_update_cooldown_label()
 	queue_redraw()
 
@@ -525,16 +527,74 @@ func _update_cooldown_label() -> void:
 
 
 var frame_border: float = 6.667
-var tray_frame: bool = false
-var tray_layer_px: float = 2.0
-var tray_accent: Color = Color(0, 0, 0, 0)
 const HudTrayFrame := preload("res://scripts/hud_tray_frame.gd")
+const KeyPlateScript := preload("res://scripts/hud_key_plate.gd")
+const SLOT_CD_FONT: Font = preload("res://assets/fonts/PixeloidSans-Bold.ttf")
+const SLOT_CD_FS := 27
+const SLOT_TEX_PX := 3.0
+const SLOT_VEIL := Color(0.06, 0.04, 0.02, 0.4)
+const SLOT_VEIL_FULL := Color(0.06, 0.04, 0.02, 0.45)
+const KEY_PLATE_H := 30.0
+var slot_mode: bool = false
+var slot_edge: Color = HudTheme.PICK_HOVER
+var slot_edge_wait: Color = HudTheme.RIM_LO
+var slot_art_px: float = 2.0
+var key_plate: Control = null
+
+
+func setup_slot(edge: Color, edge_wait: Color, art_px: float, with_key: bool) -> void:
+	slot_mode = true
+	slot_edge = edge
+	slot_edge_wait = edge_wait
+	slot_art_px = art_px
+	frame_border = HudTrayFrame.SLOT_INSET
+	texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	if cooldown_label:
+		cooldown_label.add_theme_font_override("font", SLOT_CD_FONT)
+		cooldown_label.add_theme_font_size_override("font_size", SLOT_CD_FS)
+		cooldown_label.add_theme_color_override("font_color", HudTheme.TEXT)
+		cooldown_label.add_theme_color_override("font_outline_color", HudTheme.OUTLINE)
+		cooldown_label.add_theme_constant_override("outline_size", 9)
+	var old: CanvasItem = get_node_or_null("KeyLabel") as CanvasItem
+	if old:
+		old.visible = false
+	if with_key and key_plate == null:
+		key_plate = KeyPlateScript.new()
+		key_plate.name = "KeyPlate"
+		add_child(key_plate)
+	_refresh_key_plate()
+	queue_redraw()
+
+
+func set_key_hint(t: String, shown: bool) -> void:
+	if key_plate == null:
+		return
+	key_plate.call("set_key", t)
+	key_plate.self_modulate.a = 1.0 if shown else 0.0
+	var w: float = key_plate.call("fit_width")
+	key_plate.position = Vector2(roundf((size.x - w) * 0.5), size.y - KEY_PLATE_H * 0.5)
+	key_plate.size = Vector2(w, KEY_PLATE_H)
+
+
+func _slot_waiting() -> bool:
+	return locked_level > 0 or (progress < 1.0 and not is_active)
+
+
+func _refresh_key_plate() -> void:
+	if key_plate == null:
+		return
+	key_plate.visible = locked_level <= 0
+	key_plate.call("set_down", _slot_waiting())
 
 
 func _draw() -> void:
+	if not slot_mode:
+		_draw_body()
+		return
+	var r := Rect2(Vector2.ZERO, size)
+	HudTrayFrame.draw_slot(self, r, slot_edge_wait if _slot_waiting() else slot_edge)
 	_draw_body()
-	if tray_frame:
-		HudTrayFrame.draw(self, Rect2(Vector2.ZERO, size), tray_layer_px, tray_accent)
+	HudTrayFrame.draw_slot_shade(self, r)
 
 
 func _draw_body() -> void:
@@ -657,6 +717,13 @@ func _draw_cooldown_veil(inner: Rect2, p: float) -> void:
 	var covered_h: float = inner.size.y * (1.0 - p)
 	if covered_h <= 0.5:
 		return
+	if slot_mode:
+		var h: float = roundf(covered_h / HudTrayFrame.SLOT_PX) * HudTrayFrame.SLOT_PX
+		draw_rect(inner, SLOT_VEIL, true)
+		draw_rect(Rect2(inner.position, Vector2(inner.size.x, h)), SLOT_VEIL_FULL, true)
+		if h > HudTrayFrame.SLOT_PX and h < inner.size.y:
+			draw_rect(Rect2(inner.position + Vector2(0.0, h - HudTrayFrame.SLOT_PX), Vector2(inner.size.x, HudTrayFrame.SLOT_PX)), Color(HudTheme.TEXT, 0.5), true)
+		return
 	var veil := Rect2(inner.position, Vector2(inner.size.x, covered_h))
 
 	draw_rect(veil, Color(1.0, 1.0, 1.0, 0.10), true)
@@ -699,6 +766,14 @@ func _draw_icon(inner: Rect2) -> void:
 func _draw_custom_texture(inner: Rect2) -> void:
 	var tex_size: Vector2 = custom_texture.get_size()
 	if tex_size.x <= 0.0 or tex_size.y <= 0.0:
+		return
+	if slot_mode:
+		var tpx: float = SLOT_TEX_PX if tex_size.x >= SLOT_TEX_PX * 32.0 else 1.0
+		var art: Vector2 = (tex_size / tpx).floor()
+		var seen := Vector2(minf(art.x, floorf(inner.size.x / slot_art_px)), minf(art.y, floorf(inner.size.y / slot_art_px)))
+		var src := Rect2(((art - seen) * 0.5).floor() * tpx, seen * tpx)
+		var dst: Vector2 = seen * slot_art_px
+		draw_texture_rect_region(custom_texture, Rect2((inner.position + (inner.size - dst) * 0.5).round(), dst), src)
 		return
 	var scale_factor: float = min(inner.size.x / tex_size.x, inner.size.y / tex_size.y)
 	var draw_size: Vector2 = tex_size * scale_factor
@@ -806,7 +881,7 @@ func _evolution_tooltip_text(player: Node) -> String:
 	var owned_list: Array = SkillEvolutionsScript.owned_in_slot(char_id, slot, player.skill_evolutions)
 	if owned_list.is_empty():
 		return ""
-	var total: int = SkillEvolutionsScript.slot_list(char_id, slot).size()
+	var total: int = SkillEvolutionsScript.slot_list(char_id, slot, not NetworkManager.net_active(self)).size()
 	var out: String = "[color=#%s][b]%s[/b][/color]" % [EVO_PIP_COLOR.to_html(false), tr("EVRİMLER (%d/%d)") % [owned_list.size(), total]]
 	for e in owned_list:
 		var col: Color = EVO_PIP_FINAL if bool(e.get("final", false)) else EVO_PIP_COLOR

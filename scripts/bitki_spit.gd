@@ -1,6 +1,7 @@
 extends Node2D
 
 
+const EnemyTime := preload("res://scripts/enemy_time.gd")
 const TEXEL := 1.212
 const AbilitiesScript := preload("res://scripts/enemy_abilities.gd")
 const COL_SHADOW := Color8(46, 117, 58)
@@ -70,7 +71,7 @@ func _ready() -> void:
 	add_child(_air)
 	_air.draw.connect(_draw_air)
 	_build_cone()
-	get_tree().create_timer(_warn + SHRINK_FROM + SHRINK_TIME + 0.4, false).timeout.connect(func() -> void:
+	EnemyTime.wait(get_tree(), _warn + SHRINK_FROM + SHRINK_TIME + 0.4).timeout.connect(func() -> void:
 		if is_instance_valid(self):
 			queue_free())
 	if _warn <= 0.0:
@@ -114,6 +115,7 @@ func _owner_gone() -> bool:
 
 
 func _process(delta: float) -> void:
+	delta = EnemyTime.dt(delta)
 	_t += delta
 	if _burst < 0.0:
 		if AbilitiesScript.caster_disabled(source, data) or _owner_gone():

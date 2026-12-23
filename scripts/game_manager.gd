@@ -39,6 +39,7 @@ var run_max_tier: int = 1
 var run_kills: int = 0
 var run_boss_kills: int = 0
 var run_contract_applied: Dictionary = {}
+var run_quest_applied: Dictionary = {}
 var run_clock_origin: float = 0.0
 var run_record_suppressed: bool = false
 var run_shards_banked: int = 0
@@ -205,7 +206,6 @@ func start_mini_shop_cooldown() -> void:
 	_mini_shop_cooldown_remaining = MINI_SHOP_COOLDOWN
 
 var owned_weapons: Array = []
-var combo_levels: Dictionary = {}
 
 func owns_weapon(key: String) -> bool:
 	for w in owned_weapons:
@@ -1130,6 +1130,23 @@ func was_ui_cancel_consumed() -> bool:
 	return Engine.get_process_frames() - _ui_cancel_consumed_frame <= 1
 
 
+const INTERACT_HOLD_MSEC := 1000
+var _interact_busy_until: int = 0
+
+
+func hold_interact() -> void:
+	_interact_busy_until = Time.get_ticks_msec() + INTERACT_HOLD_MSEC
+
+
+func is_interact_busy() -> bool:
+	if Time.get_ticks_msec() < _interact_busy_until:
+		return true
+	for n: Node in get_tree().get_nodes_in_group(&"interact_prompt"):
+		if n is CanvasItem and (n as CanvasItem).is_visible_in_tree():
+			return true
+	return false
+
+
 func is_any_blocking_panel_open() -> bool:
 	for i in range(_blocking_panels.size() - 1, -1, -1):
 		if not is_instance_valid(_blocking_panels[i]):
@@ -1146,7 +1163,6 @@ func capture_run_state() -> Dictionary:
 		"dungeon_resources": dungeon_resources.duplicate(),
 		"shield_enchant": shield_enchant, "shield_enchant_ups": shield_enchant_ups.duplicate(true),
 		"owned_weapons": owned_weapons.duplicate(true), "owned_items": owned_items.duplicate(true),
-		"combo_levels": combo_levels.duplicate(),
 		"enchant_banish_left": enchant_banish_left, "enchant_banished": enchant_banished.duplicate(true),
 		"enchant_reaction_power": enchant_reaction_power, "enchant_damage_percent": enchant_damage_percent,
 		"run_kills": run_kills,
@@ -1166,7 +1182,6 @@ func restore_run_state(state: Dictionary) -> void:
 	shield_enchant_ups = (state.get("shield_enchant_ups", []) as Array).duplicate(true)
 	owned_weapons = (state.get("owned_weapons", []) as Array).duplicate(true)
 	owned_items = (state.get("owned_items", []) as Array).duplicate(true)
-	combo_levels = (state.get("combo_levels", {}) as Dictionary).duplicate()
 	enchant_banish_left = int(state.get("enchant_banish_left", enchant_banish_left))
 	enchant_banished = (state.get("enchant_banished", []) as Array).duplicate(true)
 	enchant_reaction_power = float(state.get("enchant_reaction_power", enchant_reaction_power))
@@ -1200,12 +1215,11 @@ func set_run_character(char_id: int) -> void:
 
 
 func _apply_character_start_rights() -> void:
-	max_revives = MetaUpgradesScript.BASE_REVIVES + int(MetaUpgradesScript.bonus("revive")) \
-			- int(MetaUpgradesScript.fx_if("olumsuz_irade", "revive"))
+	max_revives = MetaUpgradesScript.BASE_REVIVES + int(MetaUpgradesScript.bonus("revive"))
 	free_rerolls_per_card = int(MetaUpgradesScript.bonus("free_reroll")) \
 			+ int(MetaUpgradesScript.fx_if("kumarbaz", "rerolls"))
 	reroll_cost_mult = MetaUpgradesScript.fx_value("kumarbaz", "cost") if MetaUpgradesScript.has_fx("kumarbaz") else 1.0
-	free_evo_rerolls_left = MetaUpgradesScript.BASE_FREE_EVO_REROLLS + int(MetaUpgradesScript.bonus("evo_reroll"))
+	free_evo_rerolls_left = MetaUpgradesScript.BASE_FREE_EVO_REROLLS
 	revives_remaining = max_revives
 
 
@@ -1261,6 +1275,7 @@ func reset() -> void:
 	run_kills = 0
 	run_boss_kills = 0
 	run_contract_applied = {}
+	run_quest_applied = {}
 	run_shards_banked = 0
 	run_victory_shards_given = false
 	run_shards_earned = 0
@@ -1297,7 +1312,6 @@ func reset() -> void:
 	shield_enchant = ""
 	shield_enchant_ups = []
 	owned_weapons = []
-	combo_levels = {}
 	owned_items = []
 	market_saved = []
 	market_banned = []

@@ -1,0 +1,27 @@
+Godot Engine v4.7.2.stable.official.ed1daf0bf - https://godotengine.org
+Vulkan 1.4.351 - Forward+ - Using Device #0: NVIDIA - NVIDIA GeForce RTX 5060
+
+BT START mode=uzun char=2
+WARNING: Camera2D overridden to physics process mode due to use of physics interpolation.
+   at: _update_process_callback (scene/2d/camera_2d.cpp:88)
+   GDScript backtrace (most recent call first):
+       [0] opt_in (res://scripts/physics_interp.gd:9)
+       [1] _ready (res://scripts/player.gd:602)
+BT KUBBE disina cikildi (1232.0, 1368.0)
+BT UZUN oyun=0 sn gercek=1 sn dusman=0 bitti=false kademe=1 boss=0 evde=true tuccar=false disarida=false
+[Yaratık sistemi] C++ EnemyWorld
+BT UZUN oyun=112 sn gercek=21 sn dusman=33 bitti=false kademe=1 boss=0 evde=false tuccar=false disarida=true
+BT UZUN oyun=232 sn gercek=41 sn dusman=20 bitti=false kademe=1 boss=0 evde=false tuccar=false disarida=true
+BT UZUN oyun=352 sn gercek=61 sn dusman=1 bitti=false kademe=1 boss=0 evde=false tuccar=false disarida=true
+BT UZUN oyun=472 sn gercek=81 sn dusman=1 bitti=false kademe=1 boss=0 evde=false tuccar=false disarida=true
+BT UZUN oyun=592 sn gercek=101 sn dusman=1 bitti=false kademe=1 boss=0 evde=false tuccar=false disarida=true
+BT UZUN oyun=712 sn gercek=121 sn dusman=1 bitti=false kademe=5 boss=1 evde=false tuccar=false disarida=true
+BT UZUN oyun=832 sn gercek=141 sn dusman=55 bitti=false kademe=5 boss=1 evde=false tuccar=false disarida=true
+BT UZUN oyun=953 sn gercek=161 sn dusman=62 bitti=false kademe=5 boss=1 evde=false tuccar=false disarida=true
+BT UZUN oyun=1073 sn gercek=181 sn dusman=62 bitti=false kademe=5 boss=1 evde=false tuccar=false disarida=true
+BT UZUN oyun=1193 sn gercek=201 sn dusman=59 bitti=false kademe=5 boss=1 evde=false tuccar=false disarida=true
+BT UZUN oyun=1313 sn gercek=221 sn dusman=46 bitti=false kademe=5 boss=1 evde=false tuccar=false disarida=true
+BT UZUN oyun=1433 sn gercek=241 sn dusman=46 bitti=false kademe=5 boss=1 evde=false tuccar=false disarida=true
+BT UZUN oyun=1553 sn gercek=261 sn dusman=45 bitti=false kademe=5 boss=1 evde=false tuccar=false disarida=true
+BT UZUN bitti oyun=1601 sn
+BT DONE mode=uzun

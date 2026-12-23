@@ -5,6 +5,7 @@ const LevelUpScreenScene = preload("res://scenes/level_up_screen.tscn")
 const SkillEvolutionsScript := preload("res://scripts/skill_evolutions.gd")
 const DungeonDefsScript := preload("res://scripts/dungeon/dungeon_defs.gd")
 const KisSogukScript := preload("res://scripts/kis_soguk.gd")
+const HitchLogScript := preload("res://scripts/hitch_log.gd")
 const MissionCompleteWindowScript := preload("res://scripts/mission_complete_window.gd")
 const GameNoticeScript := preload("res://scripts/game_notice.gd")
 const WaitOverlayScript := preload("res://scripts/wait_overlay.gd")
@@ -120,6 +121,7 @@ const RunSummaryUIScript: GDScript = preload("res://scripts/run_summary_ui.gd")
 const VictoryOverlayScript: GDScript = preload("res://scripts/victory_overlay.gd")
 const AchievementsScript: GDScript = preload("res://scripts/achievements.gd")
 const ContractsScript: GDScript = preload("res://scripts/contracts.gd")
+const MenuQuestsScript: GDScript = preload("res://scripts/menu_quests.gd")
 const MetaProgressScript: GDScript = preload("res://scripts/meta_progress.gd")
 const KeyIconScript := preload("res://scripts/key_icon.gd")
 const EndlessMathScript: GDScript = preload("res://scripts/endless_math.gd")
@@ -132,6 +134,7 @@ const GameOverBoardScript := preload("res://scripts/game_over_board.gd")
 const MatchReportScript := preload("res://scripts/match_report.gd")
 const PhoneGameOverScript := preload("res://scripts/phone_game_over.gd")
 const ShopDarkKitScript := preload("res://scripts/shop_dark_kit.gd")
+const WoodFontScript := preload("res://scripts/wood_font.gd")
 const DEATH_WINDOW_TOP := 72.0
 var _boss_bar_top: Control = null
 var _victory_overlay: CanvasLayer = null
@@ -173,6 +176,8 @@ func _enter_tree() -> void:
 
 
 func _ready() -> void:
+	if not showcase:
+		HitchLogScript.mark("main_ready_basladi")
 	FxWarmupScript.run(self)
 	LimboScript.reset()
 	GameManager.early_damage_softening = true
@@ -487,6 +492,7 @@ func _ready() -> void:
 	if NetworkManager.has_pending_rejoin():
 		_restore_rejoined_player.call_deferred()
 	NetworkManager.notify_main_ready_for_catchup.call_deferred()
+	HitchLogScript.mark("main_ready_bitti")
 
 
 const CANLILIK_SCRIPTS := {
@@ -849,8 +855,9 @@ func _process_multiplayer_sync(delta: float) -> void:
 		if player.has_method("get_vampir_swarm_net_positions"):
 			var bat_positions: PackedVector2Array = player.get_vampir_swarm_net_positions()
 			if not bat_positions.is_empty() or _vampir_bats_last_sent_nonempty:
+				var bat_flags: int = player.get_vampir_swarm_net_flags()
 				for target_peer: int in NetworkManager.main_rpc_targets():
-					_rpc_update_vampir_bats.rpc_id(target_peer, bat_positions)
+					_rpc_update_vampir_bats.rpc_id(target_peer, bat_positions, bat_flags)
 			_vampir_bats_last_sent_nonempty = not bat_positions.is_empty()
 
 		var now_state_ms: int = Time.get_ticks_msec()
@@ -860,12 +867,13 @@ func _process_multiplayer_sync(delta: float) -> void:
 		var extra: Dictionary = {
 			"is_invisible": (player.is_invisible if "is_invisible" in player else false) or (player.has_method("ghost_cover_active") and player.ghost_cover_active()) \
 				or (player.has_method("assasin_vanish_active") and player.assasin_vanish_active()),
+			"dkz": player.has_method("is_untouchable_now") and player.is_untouchable_now(),
 			"psz": player.get_pet_size_mult() if player.has_method("get_pet_size_mult") else 1.0,
 			"byc_fly": player.is_buyucu_airborne() if player.has_method("is_buyucu_airborne") else false,
 			"is_shielded": player.is_shielded if "is_shielded" in player else false,
 			"elara_evasion": player._elara_evasion_timer > 0.0 if "_elara_evasion_timer" in player else false,
 			"ninja": player.has_passive("ninjanin_el_kitabi") if player.has_method("has_passive") else false,
-			"asa_gh": (player.assasin_mastery_active() or player.assasin_vanish_active()) if player.has_method("assasin_mastery_active") else false,
+			"asa_gh": (player.assasin_passes_bodies() or player.assasin_vanish_active()) if player.has_method("assasin_mastery_active") else false,
 			"has_savas_sevki": player.has_savas_sevki() if player.has_method("has_savas_sevki") else false,
 			"luck": player.luck if "luck" in player else 0.0,
 			"extra_gold": player.item_extra_gold_chance if "item_extra_gold_chance" in player else 0.0,
@@ -873,6 +881,7 @@ func _process_multiplayer_sync(delta: float) -> void:
 			"elara_double": player.elara_double_fire_active if "elara_double_fire_active" in player else false,
 			"elara_focus": player.elara_true_damage_active if "elara_true_damage_active" in player else false,
 			"talon_giant": player._talon_ulti_active if "_talon_ulti_active" in player else false,
+			"talon_cp": player._talon_mirror_copies.size() if "_talon_mirror_copies" in player else 0,
 			"talon_form": player._talon_mirror_form_active if "_talon_mirror_form_active" in player else false,
 			"talon_formation": ("salvo" if ("_talon_weapon_salvo_active" in player and player._talon_weapon_salvo_active) else ("mirror" if ("_talon_mirror_form_active" in player and player._talon_mirror_form_active) else "")),
 			"oakley_bond": player.oakley_bond_active if "oakley_bond_active" in player else false,
@@ -919,6 +928,8 @@ func _process_multiplayer_sync(delta: float) -> void:
 			extra["pembe"] = player.get_pembe_net_state()
 		if GameManager.selected_char_id == 17 and player.has_method("get_demirci_net_state"):
 			extra["dmc"] = player.get_demirci_net_state()
+		if GameManager.selected_char_id == 18 and player.has_method("arashi_net_state"):
+			extra["ark"] = player.arashi_net_state()
 		if "cadi_ride_host_peer" in player and int(player.cadi_ride_host_peer) != 0:
 			extra["cride"] = int(player.cadi_ride_host_peer)
 		if "kis_cold" in player and player.kis_cold > 0.0:
@@ -1028,13 +1039,13 @@ func _rpc_update_player_transform(pos: Vector2, cur_anim: String, seq: int = 0) 
 
 
 @rpc("any_peer", "unreliable")
-func _rpc_update_vampir_bats(positions: PackedVector2Array) -> void:
+func _rpc_update_vampir_bats(positions: PackedVector2Array, flags: int) -> void:
 	var sender_id: int = multiplayer.get_remote_sender_id()
 	if sender_id == 0:
 		return
 	var rp: RemotePlayer = _get_or_spawn_remote_player(sender_id, false)
 	if rp and is_instance_valid(rp) and rp.has_method("update_vampir_bats_from_net"):
-		rp.update_vampir_bats_from_net(positions)
+		rp.update_vampir_bats_from_net(positions, flags)
 
 
 @rpc("any_peer", "call_remote", "reliable", STATE_CHANNEL)
@@ -1295,24 +1306,21 @@ func _refresh_mini_shop_revive_prompt() -> void:
 	_mini_shop_revive_prompt = CanvasLayer.new()
 	_mini_shop_revive_prompt.process_mode = Node.PROCESS_MODE_ALWAYS
 	_mini_shop_revive_prompt.layer = 93
-	var panel := PanelContainer.new()
-	panel.set_anchors_preset(Control.PRESET_CENTER_BOTTOM)
-	panel.offset_top = -300.0
-	panel.offset_bottom = -230.0
-	panel.offset_left = -220.0
-	panel.offset_right = 220.0
-	panel.theme = UIKit.theme()
-	panel.add_theme_stylebox_override("panel", UIKit.panel_style("window_tight"))
-	_mini_shop_revive_button = Button.new()
-	_mini_shop_revive_button.add_theme_font_size_override("font_size", UIKit.FS_BODY)
-	_mini_shop_revive_button.text = Loc.t("Diriltmeyi Satın Al (%d Altın)") % _mini_shop_revive_cost()
+	var kit = ShopDarkKitScript.new(ShopDarkKitScript.PAL_WOOD)
+	_mini_shop_revive_button = kit.btn(Loc.t("Diriltmeyi Satın Al (%d Altın)") % _mini_shop_revive_cost(), "primary", UIKit.FS_BODY, 64.0, 440.0)
+	_mini_shop_revive_button.name = "ReviveButton"
+	_mini_shop_revive_button.theme = kit.theme()
+	_mini_shop_revive_button.set_anchors_preset(Control.PRESET_CENTER_BOTTOM)
+	_mini_shop_revive_button.grow_horizontal = Control.GROW_DIRECTION_BOTH
+	_mini_shop_revive_button.offset_top = -297.0
+	_mini_shop_revive_button.offset_bottom = -233.0
+	_mini_shop_revive_button.offset_left = -220.0
+	_mini_shop_revive_button.offset_right = 220.0
 	_mini_shop_revive_button.disabled = GameManager.gold < _mini_shop_revive_cost()
 	_mini_shop_revive_button.pressed.connect(_on_mini_shop_revive_pressed)
-	panel.add_child(_mini_shop_revive_button)
-	_mini_shop_revive_prompt.add_child(panel)
+	_mini_shop_revive_prompt.add_child(_mini_shop_revive_button)
 	add_child(_mini_shop_revive_prompt)
 	UISound.connect_all_buttons(_mini_shop_revive_prompt)
-	UISound.apply_wood_buttons(_mini_shop_revive_prompt)
 
 
 func _mini_shop_revive_cost() -> int:
@@ -1429,6 +1437,10 @@ func shop_ready() -> bool:
 
 func shop_charge_left() -> float:
 	return maxf(0.0, _shop_charge_left)
+
+
+func shop_charge_ratio() -> float:
+	return clampf(_shop_charge_left / SHOP_CHARGE_SECONDS, 0.0, 1.0)
 
 
 func is_shop_stop_active() -> bool:
@@ -1629,7 +1641,8 @@ func _debug_take_card(new_level: int) -> void:
 	if not is_instance_valid(player):
 		return
 	if SkillEvolutionsScript.has_evolutions(GameManager.selected_char_id) and SkillEvolutionsScript.is_evolution_level(new_level):
-		var offer: Array = SkillEvolutionsScript.roll_offer(GameManager.selected_char_id, player.skill_evolutions, new_level)
+		var offer: Array = SkillEvolutionsScript.roll_offer(GameManager.selected_char_id, player.skill_evolutions, new_level,
+				SkillEvolutionsScript.OFFER_COUNT, not NetworkManager.net_active(self))
 		if not offer.is_empty():
 			player.apply_skill_evolution(str(offer[0]["id"]), true)
 			return
@@ -1922,6 +1935,7 @@ func _hide_chest_wait_overlay() -> void:
 	_chest_wait_overlay = null
 
 
+const RestartVoteDialogScript := preload("res://scripts/restart_vote_dialog.gd")
 var _restart_confirm_dialog: CanvasLayer = null
 var _death_overlay_restart_btn: Button = null
 
@@ -1929,60 +1943,10 @@ func _on_restart_request_received() -> void:
 	if _restart_confirm_dialog and is_instance_valid(_restart_confirm_dialog):
 		return
 	get_tree().paused = true
-	_restart_confirm_dialog = CanvasLayer.new()
-	_restart_confirm_dialog.process_mode = Node.PROCESS_MODE_ALWAYS
+	_restart_confirm_dialog = RestartVoteDialogScript.new()
 	_restart_confirm_dialog.layer = 98
-	var dim := ColorRect.new()
-	dim.color = Color(0.12, 0.07, 0.03, 0.55)
-	dim.set_anchors_preset(Control.PRESET_FULL_RECT)
-	dim.mouse_filter = Control.MOUSE_FILTER_STOP
-	_restart_confirm_dialog.add_child(dim)
-
-	var panel := PanelContainer.new()
-	panel.set_anchors_preset(Control.PRESET_CENTER)
-	panel.grow_horizontal = Control.GROW_DIRECTION_BOTH
-	panel.grow_vertical = Control.GROW_DIRECTION_BOTH
-	panel.theme = UIKit.theme()
-	panel.add_theme_stylebox_override("panel", UIKit.panel_style("window_tight"))
-	_restart_confirm_dialog.add_child(panel)
-
-	var vbox := VBoxContainer.new()
-	vbox.add_theme_constant_override("separation", 14)
-	panel.add_child(vbox)
-
-	var msg := Label.new()
-	msg.text = "Host oyunu yeniden başlatmak istiyor.\nOnaylarsanız herkes odaya dönüp\nkarakterini yeniden seçecek. Onaylıyor musunuz?"
-	msg.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	UIKit.style_label(msg, 24, UIKit.C_TEXT, 0)
-	vbox.add_child(msg)
-
-	var btn_row := HBoxContainer.new()
-	btn_row.alignment = BoxContainer.ALIGNMENT_CENTER
-	btn_row.add_theme_constant_override("separation", 16)
-	vbox.add_child(btn_row)
-
-	var approve_btn := Button.new()
-	approve_btn.text = "Onayla"
-	approve_btn.custom_minimum_size = Vector2(170, 48)
-	UIKit.style_button(approve_btn, "green", false, UIKit.FS_BODY)
-	approve_btn.pressed.connect(func():
-		NetworkManager.submit_restart_vote(true)
-		_hide_restart_confirm_dialog()
-	)
-	btn_row.add_child(approve_btn)
-
-	var reject_btn := Button.new()
-	reject_btn.text = "Reddet"
-	reject_btn.custom_minimum_size = Vector2(170, 48)
-	UIKit.style_button(reject_btn, "red", false, UIKit.FS_BODY)
-	reject_btn.pressed.connect(func():
-		NetworkManager.submit_restart_vote(false)
-		_hide_restart_confirm_dialog()
-	)
-	btn_row.add_child(reject_btn)
-
+	_restart_confirm_dialog.connect("voted", NetworkManager.submit_restart_vote)
 	add_child(_restart_confirm_dialog)
-	UISound.connect_all_buttons(_restart_confirm_dialog)
 
 
 func _hide_restart_confirm_dialog() -> void:
@@ -2310,6 +2274,8 @@ func _on_castle_wave_changed(wave: int, quiet: bool) -> void:
 
 
 func _update_castle_wave_label() -> void:
+	if MapProfilesScript.final_boss_mode():
+		return
 	var label: Label = _top_center_label()
 	var wave: int = GameManager.castle_wave
 	var text: String = Loc.t("KADEME %d - BOSS" if CastleWavesScript.is_boss_wave(wave) else "KADEME %d") % wave
@@ -2349,6 +2315,8 @@ func _on_team_boon_granted(id: String, tier: int, times: int, source: String = "
 			line = Loc.t("Rün dolduruldu: %s (koşu boyunca)")
 		"rune_great":
 			line = Loc.t("Büyük rün dolduruldu: %s (koşu boyunca)")
+		"tower":
+			line = Loc.t("Kule yıkıldı: %s (koşu boyunca)")
 	_show_banner_notice("ok", head, line % gain, 6.0)
 	EventSfx.play(get_tree(), &"mission_success")
 
@@ -2397,6 +2365,7 @@ func _record_run(kind: String) -> Dictionary:
 	RunRecordsScript.merge_results(_run_results, result)
 	if kind != "progress" and kind != "tick":
 		_note_contracts(s, kind == "victory")
+		_note_quests(s, kind == "end")
 	_bank_meta(s, kind, result)
 	_record_log("%s yazıldı: süre=%.0f kademe=%d öldürme=%d solo=%s takım=%d" % [kind, float(s.get("time", 0.0)), int(s.get("tier", 0)),
 			int(s.get("kills", 0)), str(s.get("solo", true)), BalanceLogScript.multiplayer_peer_count()])
@@ -2445,9 +2414,27 @@ func _note_contracts(summary: Dictionary, victory_now: bool) -> void:
 	for id in done:
 		list.append(id)
 		var d: Dictionary = ContractsScript.def_of(str(id))
-		_show_notice("ach", Loc.t("Kontrat: %s") % ContractsScript.title_of(d), ContractsScript.desc_of(d), 4.0)
+		_show_notice("ach", Loc.t("Görev: %s") % ContractsScript.title_of(d), ContractsScript.desc_of(d), 4.0)
 		EventSfx.play(get_tree(), &"mission_success")
 	_run_results["contracts"] = list
+
+
+func _note_quests(summary: Dictionary, ended: bool) -> void:
+	var res: Dictionary = MenuQuestsScript.note_run(summary, GameManager.run_quest_applied, ended)
+	GameManager.run_quest_applied = res["applied"]
+	var done: Array = res["done"]
+	if done.is_empty():
+		return
+	var gained: int = MetaProgressScript.grant_contracts(int(res["shards"]))
+	_emit_shard_gain(gained, "quest", 0)
+	_run_results["shards"] = int(_run_results.get("shards", 0)) + gained
+	var list: Array = _run_results.get("quests", [])
+	for d: Dictionary in done:
+		list.append(d)
+		var head: String = Loc.t("Günlük görev tamamlandı") if str(d["period"]) == MenuQuestsScript.DAY else Loc.t("Haftalık görev tamamlandı")
+		_show_notice("ach", head, MenuQuestsScript.text_of(d), 4.0)
+	EventSfx.play(get_tree(), &"mission_success")
+	_run_results["quests"] = list
 
 
 func _bank_meta(summary: Dictionary, kind: String, result: Dictionary) -> void:
@@ -2573,6 +2560,7 @@ func _on_victory_reached(_elapsed: float) -> void:
 		return
 	EventSfx.play(get_tree(), &"mission_success")
 	CameraShakeScript.add(0.9)
+	_hide_active_notices()
 	_record_run("victory")
 	var is_host_or_solo: bool = not NetworkManager.net_active(self) or NetworkManager.is_host
 	_victory_overlay = CanvasLayer.new()
@@ -2636,7 +2624,7 @@ func _top_center_label() -> Label:
 		_endless_label.offset_top = 6
 		_endless_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		_endless_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		UIKit.style_label(_endless_label, 32 if MobileUI.enabled else 28, UIKit.C_CREAM, 6)
+		UIKit.style_label(_endless_label, UIKit.FS_BODY, ChatHudTheme.TEXT, 6)
 		layer.add_child(_endless_label)
 	return _endless_label
 
@@ -3184,7 +3172,7 @@ func _show_death_overlay(is_final: bool) -> void:
 
 		var dim := ColorRect.new()
 		dim.name = "Dim"
-		dim.color = Color(0.02, 0.02, 0.03, 0.55)
+		dim.color = Color(0.02, 0.02, 0.03, 0.32)
 		dim.set_anchors_preset(Control.PRESET_FULL_RECT)
 		dim.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		_death_overlay_layer.add_child(dim)
@@ -3225,17 +3213,14 @@ func _show_death_overlay(is_final: bool) -> void:
 		var title := Label.new()
 		title.name = "Title"
 		title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-		UIKit.style_label(title, UIKit.FS_BIG, kit.c("bad"), 0)
-		title.add_theme_color_override("font_shadow_color", Color(0, 0, 0, 0.6))
-		title.add_theme_constant_override("shadow_offset_x", 4)
-		title.add_theme_constant_override("shadow_offset_y", 4)
+		WoodFontScript.apply_label(title, "red")
 		box.add_child(title)
 
 		var sub := Label.new()
 		sub.name = "Subtitle"
 		sub.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		sub.autowrap_mode = TextServer.AUTOWRAP_WORD
-		UIKit.style_label(sub, 24, kit.c("dim"), 0)
+		UIKit.style_label(sub, UIKit.FS_BODY, kit.c("dim"), 0)
 		sub.add_theme_color_override("font_shadow_color", Color(0, 0, 0, 0.45))
 		sub.add_theme_constant_override("shadow_offset_x", 3)
 		sub.add_theme_constant_override("shadow_offset_y", 3)
@@ -3251,7 +3236,7 @@ func _show_death_overlay(is_final: bool) -> void:
 		prev_btn.name = "PrevButton"
 		prev_btn.text = "< Önceki"
 		prev_btn.custom_minimum_size = Vector2(0, 44)
-		prev_btn.add_theme_font_size_override("font_size", 24)
+		prev_btn.add_theme_font_size_override("font_size", UIKit.FS_BODY)
 		prev_btn.pressed.connect(_on_spectate_prev_pressed)
 		spectate_row.add_child(prev_btn)
 
@@ -3259,14 +3244,14 @@ func _show_death_overlay(is_final: bool) -> void:
 		spectate_label.name = "SpectateLabel"
 		spectate_label.custom_minimum_size = Vector2(220, 0)
 		spectate_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-		UIKit.style_label(spectate_label, 24, kit.c("accent"), 0)
+		UIKit.style_label(spectate_label, UIKit.FS_BODY, kit.c("accent"), 0)
 		spectate_row.add_child(spectate_label)
 
 		var next_btn := Button.new()
 		next_btn.name = "NextButton"
 		next_btn.text = "Sonraki >"
 		next_btn.custom_minimum_size = Vector2(0, 44)
-		next_btn.add_theme_font_size_override("font_size", 24)
+		next_btn.add_theme_font_size_override("font_size", UIKit.FS_BODY)
 		next_btn.pressed.connect(_on_spectate_next_pressed)
 		spectate_row.add_child(next_btn)
 
@@ -3274,7 +3259,7 @@ func _show_death_overlay(is_final: bool) -> void:
 		hide_btn.name = "HideWindowButton"
 		hide_btn.text = "Pencereyi Gizle"
 		hide_btn.custom_minimum_size = Vector2(0, 44)
-		hide_btn.add_theme_font_size_override("font_size", 24)
+		hide_btn.add_theme_font_size_override("font_size", UIKit.FS_BODY)
 		hide_btn.pressed.connect(_set_death_window_compact.bind(true))
 		spectate_row.add_child(hide_btn)
 		if MobileUI.enabled:
@@ -3437,7 +3422,14 @@ func _fit_death_window() -> void:
 	win.scale = Vector2(s, s)
 
 
+func _hide_active_notices() -> void:
+	for n in _active_toast_panels:
+		if is_instance_valid(n):
+			(n as Control).visible = false
+
+
 func _hide_hud_for_game_over() -> void:
+	_hide_active_notices()
 	if not hud or not is_instance_valid(hud):
 		return
 	var chat: Variant = hud.get("_chat_layer")
@@ -3501,7 +3493,7 @@ func _build_death_compact_bar() -> void:
 	bar.name = "CompactBar"
 	bar.theme = UIKit.theme()
 	bar.mouse_filter = Control.MOUSE_FILTER_STOP
-	bar.add_theme_stylebox_override("panel", UIKit.panel_style("hud_plaque"))
+	bar.add_theme_stylebox_override("panel", DownedSpectateScript.bar_style())
 	bar.anchor_left = 0.5
 	bar.anchor_right = 0.5
 	bar.anchor_top = 1.0
@@ -3546,7 +3538,6 @@ func _build_death_compact_bar() -> void:
 	row.add_child(next)
 	var show_btn := _death_compact_button("Pencereyi Aç", Vector2(0, 56))
 	show_btn.name = "ShowWindowButton"
-	show_btn.add_theme_font_size_override("font_size", 16)
 	show_btn.pressed.connect(_set_death_window_compact.bind(false))
 	row.add_child(show_btn)
 	UISound.connect_all_buttons(bar)
@@ -3558,7 +3549,7 @@ func _death_compact_button(text: String, min_size: Vector2) -> Button:
 	b.focus_mode = Control.FOCUS_NONE
 	b.custom_minimum_size = min_size
 	b.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
-	UIKit.style_button(b, "hud", false, DownedSpectateScript.FS)
+	DownedSpectateScript.style_bar_button(b)
 	return b
 
 

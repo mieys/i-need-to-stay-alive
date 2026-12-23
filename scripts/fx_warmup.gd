@@ -11,6 +11,9 @@ const TalonDashScript := preload("res://scripts/fx_talon_dash.gd")
 const TreeCrystalGlowScript := preload("res://scripts/mission_tree_crystal_glow.gd")
 
 const EXTRA_SHADERS: Array[String] = [
+	"res://shaders/kalkan_plaka.gdshader",
+	"res://scenes/zaman_saat.gdshader",
+	"res://scenes/zaman_dunya.gdshader",
 	"res://shaders/low_hp_wounds.gdshader",
 	"res://shaders/low_hp_screen_mul.gdshader",
 	"res://shaders/low_hp_grade.gdshader",
@@ -21,11 +24,14 @@ const EXTRA_SHADERS: Array[String] = [
 	"res://shaders/toplamali.gdshader",
 	"res://shaders/gorev_altin_ton.gdshader",
 	"res://shaders/gorev_karanlik_halka.gdshader",
-	"res://shaders/oakley_yaprak_halkasi.gdshader",
+	"res://shaders/oakley_yildiz_cicegi.gdshader",
+	"res://shaders/oakley_toprak_isigi.gdshader",
+	"res://shaders/oakley_beden_isigi.gdshader",
 	"res://shaders/oakley_agac_aura.gdshader",
 	"res://shaders/talon_form.gdshader",
 	"res://shaders/talon_form_weapon.gdshader",
 	"res://shaders/assasin_ghost.gdshader",
+	"res://shaders/assasin_knot.gdshader",
 	"res://shaders/ruh_hali.gdshader",
 	"res://shaders/zindan_zemin.gdshader",
 	"res://shaders/assasin_passive_echo.gdshader",

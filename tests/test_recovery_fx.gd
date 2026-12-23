@@ -119,9 +119,9 @@ func test_remote_self_cast_copy_can_be_stopped_by_stop_ally_aura_fx() -> void:
 	rp.queue_free()
 
 
-## 2026-10-19: çiçeğin efekti artık "Yaprak Halkası" (madde 285, oakley_flower_fx.gd): zemin parçası çiçeğin KARDEŞİ (yaratık/oyuncuların altı,
-## madde 284), yapraklar çiçeğin kendisinde (arka yarı _draw, ön yarı FxFront çocuğu); çiçek silinince zemin parçası da gider.
-func test_flower_carries_leaf_halo_until_picked() -> void:
+## 2026-12-22: çiçek "Yıldız Çiçeği" (madde 1447, oakley_flower_fx.gd): zemin parçası çiçeğin KARDEŞİ (yaratık/oyuncuların altı,
+## madde 284), hale / ışıltı çiçeğin kendisinde (FxBack / FxFront); çiçek silinince zemin parçası da gider.
+func test_flower_carries_ground_crown_until_picked() -> void:
 	var holder := Node2D.new()
 	add_child(holder)
 	var flower := Node2D.new()
@@ -131,12 +131,12 @@ func test_flower_carries_leaf_halo_until_picked() -> void:
 	flower.call("setup", 50.0, "test_1")
 	await get_tree().process_frame  ## zemin parçası kare sonunda (call_deferred) kurulur - konum add_child'dan sonra veriliyor
 	var ground: Node2D = flower.get("_ground_fx") as Node2D
-	assert(ground != null and ground.get_script() == load("res://scripts/oakley_flower_fx.gd"), "çiçek zemine Yaprak Halkası havuzu kurmalı")
+	assert(ground != null and ground.get_script() == load("res://scripts/oakley_flower_fx.gd"), "çiçek zemine ışık tacı kurmalı")
 	assert(ground.get_parent() == holder, "zemin parçası çiçeğin kardeşi olmalı (çocuğuyken çiçeğin z'siyle oyuncunun üstüne çıkıyordu)")
 	assert(ground.global_position.is_equal_approx(Vector2(100.0, 200.0)), "zemin parçası çiçeğin yerel koordinatında çizer (kök aynı)")
 	assert(ground.z_index == 0, "Main'de z -1 zeminin altına düşer")
 	var front: Node = flower.get_node_or_null("FxFront")
-	assert(front != null and front.get_index() > flower.get_node("AnimatedSprite2D").get_index(), "ön yarı yapraklar sprite'tan sonra çizilmeli")
+	assert(front != null and front.get_index() > flower.get_node("AnimatedSprite2D").get_index(), "ön ışıklar sprite'tan sonra çizilmeli")
 	assert(not FileAccess.file_exists("res://scenes/fx_recovery_life_flower.tscn"), "eski Life Recovery çiçek sahnesi kalktı")
 	for i in 100:  ## 10 sn - efekt çiçek alınana kadar kalır
 		flower.call("_process_fx", 0.1)

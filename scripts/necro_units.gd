@@ -136,6 +136,13 @@ static func dir_of(v: Vector2, prev_flip: bool = false) -> Array:
 	return [d, v.x < 0.0]
 
 
+const LIFT_FRAME := {"archer": 3, "captain": 4, "knight": 3}
+
+
+static func lift_frame(key: String, anim: String) -> int:
+	return int(LIFT_FRAME.get(key.trim_prefix("ghost_"), 2)) if anim.begins_with("rise") else 0
+
+
 static func anim_name(frames: SpriteFrames, base: String, d: String) -> String:
 	var n := base + "_" + d
 	if frames.has_animation(n):

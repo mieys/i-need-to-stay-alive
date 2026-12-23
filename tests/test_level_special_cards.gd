@@ -19,15 +19,15 @@ func test_defs_are_well_formed() -> void:
 
 
 func test_values_scale_by_tier_and_text_matches() -> void:
-	## Cam Top (madde 498: 10/20 -> 8/15): kazanç x1 / x1,3 / x1,6 / x1,9 (düz kartlarla aynı eğri), bedel x1 / x1,15 / x1,3 / x1,45.
-	var gains: Array = [8.0, 10.0, 13.0, 15.0]
+	## Cam Top (madde 498: 10/20 -> 8/15, 2026-12-23: kazanç 8 -> 7): kazanç x1 / x1,3 / x1,6 / x1,9 (düz kartlarla aynı eğri), bedel x1 / x1,15 / x1,3 / x1,45.
+	var gains: Array = [7.0, 9.0, 11.0, 13.0]
 	var costs: Array = [15.0, 17.0, 20.0, 22.0]
 	for t in range(1, 5):
 		assert(is_equal_approx(Special.gain_value("trade_glass", t), gains[t - 1]), "kazanç kademe %d: %s" % [t, Special.gain_value("trade_glass", t)])
 		assert(is_equal_approx(Special.cost_value("trade_glass", t), costs[t - 1]), "bedel kademe %d: %s" % [t, Special.cost_value("trade_glass", t)])
-	assert(Special.gain_text("trade_glass", 1) == "+8", "düz sayı metni: %s" % Special.gain_text("trade_glass", 1))
+	assert(Special.gain_text("trade_glass", 1) == "+7", "düz sayı metni: %s" % Special.gain_text("trade_glass", 1))
 	assert(Special.cost_text("trade_glass", 1) == "-15 Azami Can", "bedel metni: %s" % Special.cost_text("trade_glass", 1))
-	assert(Special.gain_text("trade_trigger", 1) == "+%7", "yüzde metni: %s" % Special.gain_text("trade_trigger", 1))
+	assert(Special.gain_text("trade_trigger", 1) == "+%6.5", "yüzde metni: %s" % Special.gain_text("trade_trigger", 1))
 	assert(Special.cost_text("trade_trigger", 1) == "-%6 Mana Kalkanı", "yüzde bedel metni: %s" % Special.cost_text("trade_trigger", 1))
 
 
@@ -43,12 +43,12 @@ func test_trade_applies_exactly_what_the_card_says() -> void:
 	assert(player.health <= player.max_health, "can yeni tavanı aşmamalı")
 	assert(player.get_upgrade_count("trade_glass") == 1, "kart sayacı artmalı (geri katılım günlüğü)")
 	var f0: float = player.fire_rate_mult
-	player.apply_upgrade("trade_bulwark", 1) ## +30 can, -%6 saldırı hızı
-	assert(is_equal_approx(player.max_health, 200.0 - 17.0 + 30.0), "Demir Kabuk kazancı: %s" % player.max_health)
+	player.apply_upgrade("trade_bulwark", 1) ## +25 can, -%6 saldırı hızı
+	assert(is_equal_approx(player.max_health, 200.0 - 17.0 + 25.0), "Demir Kabuk kazancı: %s" % player.max_health)
 	assert(is_equal_approx(player.fire_rate_mult, f0 / (1.0 - 0.06)), "saldırı hızı bedeli aralığı 1/(1-x) uzatır: %s" % player.fire_rate_mult)
 	var spd0: float = player.speed_card_percent
-	player.apply_upgrade("trade_boots", 1) ## +%7 hız, -11 can
-	assert(is_equal_approx(player.speed_card_percent - spd0, 0.07), "Rüzgâr Ayakları hız kazancı")
+	player.apply_upgrade("trade_boots", 1) ## +%5 hız, -11 can
+	assert(is_equal_approx(player.speed_card_percent - spd0, 0.05), "Rüzgâr Ayakları hız kazancı")
 	player.queue_free()
 
 
@@ -68,7 +68,7 @@ func test_cost_never_goes_below_floor_and_card_is_withheld() -> void:
 	player.queue_free()
 
 
-## ---- Madde 401: 5 yeni takas kartı (Adrenalin / Sabit Nişan / Cellat / Hayalet Pelerin / Hafif Kuşanım) ----
+## ---- Madde 401: yeni takas kartları (Adrenalin / Sabit Nişan / Hayalet Pelerin / Hafif Kuşanım; Cellat 2026-12-23 kaldırıldı) ----
 
 func test_new_trade_cards_apply_exactly_gain_and_cost() -> void:
 	var player: Node = PlayerScene.instantiate()
@@ -87,25 +87,19 @@ func test_new_trade_cards_apply_exactly_gain_and_cost() -> void:
 	player.apply_upgrade("trade_sight", 3)
 	assert(is_equal_approx(player.crit_chance_bonus - cc0, Special.gain_value("trade_sight", 3)), "Sabit Nişan kazancı: %s" % (player.crit_chance_bonus - cc0))
 	assert(is_equal_approx(sp0 - player.speed_card_percent, Special.cost_value("trade_sight", 3)), "Sabit Nişan hız öder: %s" % (sp0 - player.speed_card_percent))
-	## Cellat: +kritik hasar, -mana kalkanı
-	var cd0: float = player.crit_damage_bonus
-	var sh0: float = player.shield_max_percent
-	player.apply_upgrade("trade_executioner", 2)
-	assert(is_equal_approx(player.crit_damage_bonus - cd0, Special.gain_value("trade_executioner", 2)), "Cellat kazancı: %s" % (player.crit_damage_bonus - cd0))
-	assert(is_equal_approx(sh0 - player.shield_max_percent, Special.cost_value("trade_executioner", 2)), "Cellat kalkan öder: %s" % (sh0 - player.shield_max_percent))
 	## Hayalet Pelerin: +sıvışma, -can
 	var dg0: float = player.dodge_chance
 	var hp2: float = player.max_health
 	player.apply_upgrade("trade_cloak", 1)
-	assert(is_equal_approx(player.dodge_chance - dg0, 0.05), "Hayalet Pelerin kazancı: %s" % (player.dodge_chance - dg0))
+	assert(is_equal_approx(player.dodge_chance - dg0, 0.025), "Hayalet Pelerin kazancı: %s" % (player.dodge_chance - dg0))
 	assert(is_equal_approx(player.max_health, hp2 - 11.0), "Hayalet Pelerin 11 can öder: %s" % player.max_health)
 	## Hafif Kuşanım: +hız, -mana kalkanı
 	var sp1: float = player.speed_card_percent
 	var sh1: float = player.shield_max_percent
 	player.apply_upgrade("trade_light", 1)
-	assert(is_equal_approx(player.speed_card_percent - sp1, 0.07), "Hafif Kuşanım hızı: %s" % (player.speed_card_percent - sp1))
+	assert(is_equal_approx(player.speed_card_percent - sp1, 0.05), "Hafif Kuşanım hızı: %s" % (player.speed_card_percent - sp1))
 	assert(is_equal_approx(sh1 - player.shield_max_percent, 0.08), "Hafif Kuşanım kalkan öder: %s" % (sh1 - player.shield_max_percent))
-	for id in ["trade_adrenaline", "trade_sight", "trade_executioner", "trade_cloak", "trade_light"]:
+	for id in ["trade_adrenaline", "trade_sight", "trade_cloak", "trade_light"]:
 		assert(player.get_upgrade_count(id) == 1, "%s: kart sayacı artmalı (geri katılım günlüğü)" % id)
 	player.queue_free()
 
@@ -113,18 +107,17 @@ func test_new_trade_cards_apply_exactly_gain_and_cost() -> void:
 ## Yeni kartların metinleri ve bedelli/bedelsiz kuralı: hepsi takas, hepsi bedelli, kazanç ve bedel farklı stat, ad/simge/etiket tanımlı.
 func test_new_trade_cards_texts() -> void:
 	assert(not Special.DEFS.has("trade_heavy"), "Ağır Darbe kaldırıldı (Cam Top zaten +SG veriyor)")
-	assert(Special.gain_text("trade_adrenaline", 1) == "+%7" and Special.cost_text("trade_adrenaline", 1) == "-15 Azami Can", "Adrenalin")
-	assert(Special.gain_text("trade_sight", 1) == "+%6" and Special.cost_text("trade_sight", 1) == "-%4 Hareket Hızı", "Sabit Nişan")
-	assert(Special.gain_text("trade_executioner", 1) == "+%10" and Special.cost_text("trade_executioner", 1) == "-%6 Mana Kalkanı", "Cellat")
-	assert(Special.gain_text("trade_cloak", 1) == "+%5" and Special.cost_text("trade_cloak", 1) == "-11 Azami Can", "Hayalet Pelerin")
-	assert(Special.gain_text("trade_light", 1) == "+%7" and Special.cost_text("trade_light", 1) == "-%8 Mana Kalkanı", "Hafif Kuşanım")
-	assert(Special.stat_label(Special.gain_stat("trade_sight")) == "Kritik Oran" and Special.stat_label(Special.gain_stat("trade_executioner")) == "Kritik Hasar", "yeni kazanç statı adları")
+	assert(Special.gain_text("trade_adrenaline", 1) == "+%6.5" and Special.cost_text("trade_adrenaline", 1) == "-15 Azami Can", "Adrenalin")
+	assert(Special.gain_text("trade_sight", 1) == "+%4.5" and Special.cost_text("trade_sight", 1) == "-%4 Hareket Hızı", "Sabit Nişan")
+	assert(Special.gain_text("trade_cloak", 1) == "+%2.5" and Special.cost_text("trade_cloak", 1) == "-11 Azami Can", "Hayalet Pelerin")
+	assert(Special.gain_text("trade_light", 1) == "+%5" and Special.cost_text("trade_light", 1) == "-%8 Mana Kalkanı", "Hafif Kuşanım")
+	assert(Special.stat_label(Special.gain_stat("trade_sight")) == "Kritik Oran", "yeni kazanç statı adı")
 	assert(Special.stat_label(Special.gain_stat("trade_cloak")) == "Sıvışma", "Sıvışma adı")
 	var trades: int = 0
 	for id: String in Special.ORDER:
 		if Special.is_trade(id):
 			trades += 1
-	assert(trades == 11, "11 takas kartı (6 eski + 5 yeni): %d" % trades)
+	assert(trades == 10, "10 takas kartı (6 eski + 4 yeni): %d" % trades)
 
 
 ## Zemin / sınır koruması: bedel statı zemindeyken ya da kazanç statı sınırdayken kart çıkmaz.
@@ -135,7 +128,7 @@ func test_new_trade_cards_are_withheld_at_floors_and_caps() -> void:
 	player.health = 45.0
 	var avail: Array = Special.available_ids(player)
 	assert(not avail.has("trade_adrenaline") and not avail.has("trade_cloak"), "azami can zeminde: bedeli can olan yeni kartlar çıkmamalı: %s" % [avail])
-	assert(avail.has("trade_executioner") and avail.has("trade_light"), "bedeli can olmayan yeni kartlar çıkabilmeli")
+	assert(avail.has("trade_light"), "bedeli can olmayan yeni kart çıkabilmeli")
 	player.max_health = 300.0
 	player.health = 300.0
 	player.speed_card_percent = Special.MIN_SPEED_CARD
@@ -143,7 +136,7 @@ func test_new_trade_cards_are_withheld_at_floors_and_caps() -> void:
 	player.speed_card_percent = 0.0
 	player.shield_max_percent = Special.MIN_SHIELD_PERCENT
 	avail = Special.available_ids(player)
-	assert(not avail.has("trade_executioner") and not avail.has("trade_light"), "kalkan zeminde: Cellat + Hafif Kuşanım çıkmamalı")
+	assert(not avail.has("trade_light"), "kalkan zeminde: Hafif Kuşanım çıkmamalı")
 	player.shield_max_percent = 0.0
 	player.dodge_chance = player.dodge_cap()
 	assert(not Special.available_ids(player).has("trade_cloak"), "sıvışma sınırında: Hayalet Pelerin çıkmamalı (kazanç boşa gider)")
@@ -152,7 +145,7 @@ func test_new_trade_cards_are_withheld_at_floors_and_caps() -> void:
 	assert(not Special.available_ids(player).has("trade_sight"), "kritik oran %100: Sabit Nişan çıkmamalı")
 	player.crit_chance_bonus = 0.0
 	var all_ids: Array = Special.available_ids(player)
-	for id in ["trade_adrenaline", "trade_sight", "trade_executioner", "trade_cloak", "trade_light"]:
+	for id in ["trade_adrenaline", "trade_sight", "trade_cloak", "trade_light"]:
 		assert(all_ids.has(id), "%s: sınır/zemin yokken çıkabilmeli" % id)
 	player.queue_free()
 
@@ -247,8 +240,9 @@ func test_special_card_texts_fit_the_row() -> void:
 
 ## Takas kartı, düz kartın AYNI kademedeki değerinden biraz büyük kazanç vermeli (bedel ödüyorsun): Kan Anlaşması %2/2,5/3/4 iken düz Can Çalma
 ## kartı %2/4/6/8 veriyordu (madde 370). madde 498 (nerf): alt sınır 1,5 kat -> 1,1 kat, ÜST sınır 2 kat (eskiden 1,5-3 kat; Kan Anlaşması 3 kat, Demir Kabuk 2 kat,
-## Cellat/Dev Kalkan ~2,8-3 kat "çok güçlü" bulundu). Üst sınır nerfin geri kaçmasını engeller. Düz kart değerleri apply_upgrade ile aynı formüller.
-func test_trade_gain_stays_between_a_little_and_twice_the_plain_card() -> void:
+## Dev Kalkan ~2,8-3 kat "çok güçlü" bulundu). 2026-12-23 (ikinci nerf): 1,05-1,35 kat; Sıvışma düz kartın 2,5 katıydı. Üst sınır nerfin geri kaçmasını engeller.
+## Düz kart değerleri apply_upgrade ile aynı formüller.
+func test_trade_gain_stays_a_little_above_the_plain_card() -> void:
 	var plain: Dictionary = {
 		"damage": func(t: int) -> float: return 6.0 * (1.0 + (t - 1) * 0.3),
 		"max_health": func(t: int) -> float: return TierSystem.health_card_for_tier(t),
@@ -257,8 +251,7 @@ func test_trade_gain_stays_between_a_little_and_twice_the_plain_card() -> void:
 		"lifesteal": func(t: int) -> float: return TierSystem.lifesteal_percent_for_tier(t),
 		"shield": func(t: int) -> float: return 0.045 * (1.0 + (t - 1) * 0.3),
 		"crit_chance": func(t: int) -> float: return 0.035 * (1.0 + (t - 1) * 0.3), ## düz kartın metni +%2,5 (uygulanan %3,5)
-		"crit_damage": func(t: int) -> float: return 0.06 * (1.0 + (t - 1) * 0.3),
-		"dodge": func(t: int) -> float: return 0.035 * (1.0 + (t - 1) * 0.3),
+		"dodge": func(t: int) -> float: return 0.02 * (1.0 + (t - 1) * 0.3),
 	}
 	for id: String in Special.ORDER:
 		if not Special.is_trade(id):
@@ -267,17 +260,17 @@ func test_trade_gain_stays_between_a_little_and_twice_the_plain_card() -> void:
 		for t in range(1, 5):
 			var base: float = float((plain[stat] as Callable).call(t))
 			var gain: float = Special.gain_value(id, t)
-			assert(gain >= base * 1.1 - 0.0026, "%s kademe %d (tolerans = kazanç yuvarlama adımı 0,005'in yarısı): kazanç %s düz karttan (%s) en az 1,1 kat olmalı" % [id, t, gain, base])
-			assert(gain <= base * 2.0 + 0.0026, "%s kademe %d: kazanç %s düz karttan (%s) en çok 2 kat olmalı (madde 498 nerfi)" % [id, t, gain, base])
+			assert(gain >= base * 1.05 - 0.0026, "%s kademe %d (tolerans = kazanç yuvarlama adımı 0,005'in yarısı): kazanç %s düz karttan (%s) en az 1,05 kat olmalı" % [id, t, gain, base])
+			assert(gain <= base * 1.35 + 0.0026, "%s kademe %d: kazanç %s düz karttan (%s) en çok 1,35 kat olmalı" % [id, t, gain, base])
 
 
 func test_blood_and_bulwark_follow_the_plain_card_tables() -> void:
-	var want_blood: Array = [0.03, 0.06, 0.09, 0.12] ## Can Çalma tablosu %2/4/6/8 x 1,5 (madde 498; eskiden x3)
-	var want_hp: Array = [30.0, 53.0, 75.0, 105.0] ## Can tablosu 20/35/50/70 x 1,5 (eskiden x2; 52,5 -> 53 yuvarlanır)
+	var want_blood: Array = [0.025, 0.05, 0.075, 0.10] ## Can Çalma tablosu %2/4/6/8 x 1,25 (madde 498: x3 -> x1,5)
+	var want_hp: Array = [25.0, 44.0, 63.0, 88.0] ## Can tablosu 20/35/50/70 x 1,25 (madde 498: x2 -> x1,5)
 	for t in range(1, 5):
 		assert(is_equal_approx(Special.gain_value("trade_blood", t), want_blood[t - 1]), "Kan Anlaşması kademe %d: %s" % [t, Special.gain_value("trade_blood", t)])
 		assert(is_equal_approx(Special.gain_value("trade_bulwark", t), want_hp[t - 1]), "Demir Kabuk kademe %d: %s" % [t, Special.gain_value("trade_bulwark", t)])
-	assert(Special.gain_text("trade_blood", 1) == "+%3", "kart metni: %s" % Special.gain_text("trade_blood", 1))
+	assert(Special.gain_text("trade_blood", 1) == "+%2.5", "kart metni: %s" % Special.gain_text("trade_blood", 1))
 
 
 ## ---- Madde 398: bedel yalnız büyük avantajlı kartlarda (takas); düz stat kartları bedelsiz ----
@@ -410,3 +403,11 @@ func test_new_stat_card_texts_match_the_ladders() -> void:
 		assert(screen._scaled_desc_value("+%2", t, "heal_power") == want_heal[t - 1], "İyileştirme Gücü k%d: %s" % [t, screen._scaled_desc_value("+%2", t, "heal_power")])
 	screen.free()
 	fake.free()
+
+
+## 2026-12-23 (kullanıcı): kritik hasar level kartlarından kalktı - ne düz kart ne takas.
+func test_crit_damage_is_not_a_level_card() -> void:
+	assert(not LevelUpScript.UPGRADES.any(func(u: Dictionary) -> bool: return str(u["id"]) == "crit_damage"), "düz Kritik Hasar kartı havuzda olmamalı")
+	assert(not Special.DEFS.has("trade_executioner"), "Cellat kaldırıldı")
+	for id: String in Special.ORDER:
+		assert(Special.gain_stat(id) != "crit_damage", "%s kritik hasar vermemeli" % id)

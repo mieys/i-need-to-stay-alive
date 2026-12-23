@@ -5,7 +5,6 @@ extends Node
 ## (gun_reload_fx.gd on_shot, makineli_heat_fx.gd). Kullanıcı tasarımı (2026-11-13): "ilk sıkışlarda yavaş başlıyor, giderek hızlanıyor
 ## şarjör bitene kadar, sonra şarjör yenileniyor ve sıfırlanıyor; geliştirmeler şarjör boyu + ekstra".
 
-const Legacy := preload("res://tests/legacy_trait_ups.gd")
 const GunMagMath := preload("res://scripts/gun_mag_math.gd")
 const GunReloadMath := preload("res://scripts/gun_reload_math.gd")
 const GunReloadFx := preload("res://scripts/gun_reload_fx.gd")
@@ -117,25 +116,25 @@ func test_weapon_timer_gap_shrinks_and_reload_resets_it() -> void:
 func test_trait_upgrades_grow_magazine_hot_start_and_hot_damage() -> void:
 	var w: Node2D = _weapon()
 	await get_tree().process_frame
-	Legacy.apply(w, {"id": "kizisan_namlu", "ups": [0, 1], "final": false})
+	w.call("set_enchant", {"id": "kizisan_namlu", "ups": [0, 1], "final": false})
 	assert(int(w.get("max_ammo")) == 50 and int(w.get("current_ammo")) == 50, "Uzatılmış + Tamburlu: 30 -> 50, yeni yuvalar dolu")
 	var r30: float = GunMagMath.reload_time("makineli", W)
 	assert(is_equal_approx(GunMagMath.reload_time("makineli", W), r30), "doldurma süresi büyük şarjörle uzamaz (temel 30'dan)")
 	## Sıcak Namlu: doldurmadan sonra ilk aralık daha kısa.
 	var cold: float = float(w.call("_mag_next_gap", W))
-	Legacy.apply(w, {"id": "kizisan_namlu", "ups": [2], "final": false})
+	w.call("set_enchant", {"id": "kizisan_namlu", "ups": [2], "final": false})
 	var hot: float = float(w.call("_mag_next_gap", W))
 	assert(int(w.get("max_ammo")) == 30, "şarjör geliştirmesi kaldırılınca 30'a döner")
 	assert(hot < cold * 0.5, "Sıcak Namlu ısınmış başlar: %f < %f" % [hot, cold])
 	## Kızgın Mermiler: yalnız tavan hızdaki mermi +%25.
-	Legacy.apply(w, {"id": "kizisan_namlu", "ups": [3], "final": false})
+	w.call("set_enchant", {"id": "kizisan_namlu", "ups": [3], "final": false})
 	var b: Node = w.get("enchant_behavior")
 	w.set("_ramp_shots", 2)
 	assert(is_equal_approx(float(b.call("damage_extra", 100.0, null)), 100.0), "yavaşken ek hasar yok")
 	w.set("_ramp_shots", 26)
 	assert(is_equal_approx(float(b.call("damage_extra", 100.0, null)), 125.0), "tavan hızda +%25")
 	## Final: tavan daha hızlı + tavandaki mermi 1 düşman deler (tam hasar).
-	Legacy.apply(w, {"id": "kizisan_namlu", "ups": [0, 1, 2, 3], "final": true})
+	w.call("set_enchant", {"id": "kizisan_namlu", "ups": [0, 1, 2, 3], "final": true})
 	w.set("_ramp_shots", 40)
 	var fast: float = float(w.call("_mag_next_gap", W))
 	assert(fast < GunMagMath.ramp_gap("makineli", W, 40) * 0.8, "Kurşun Fırtınası tavanı %33 hızlı")
@@ -154,7 +153,7 @@ func test_trait_definition_is_complete() -> void:
 	assert(WeaponTraitsScript.trait_of("makineli") == "kizisan_namlu", "Makineli'nin özelliği Kızışan Namlu")
 	var d: Dictionary = WeaponTraitsScript.DEFS["kizisan_namlu"]
 	assert(d["weapons"] == ["makineli"] and str(d["name"]) == "Kızışan Namlu", "tanım silaha ve ada bağlı")
-	assert(WeaponTraitsScript.stat_pool("kizisan_namlu").size() == 4 and not d.has("upgrades"), "4 kart statı, eski ağaç yok")
+	assert((d["upgrades"] as Array).size() == 4 and d.has("final"), "4 geliştirme + final")
 	assert(ResourceLoader.exists(WeaponTraitsScript.script_path("kizisan_namlu")), "davranış scripti var")
 
 

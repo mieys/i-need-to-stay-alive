@@ -1,0 +1,75 @@
+<!DOCTYPE html>
+<html lang="tr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Oyun içi arayüz prototipleri</title>
+<meta name="claude:search" content="Bir piksel oyunun oyun içi arayüzü (HUD) için oynanabilir prototipler: bugünkü arayüzün iyileştirilmiş hâli, cam küreler, küreler (kalp + kalkan ve karakter silueti biçimli hâlleriyle), kanatlar, üç köşe ve askılı tabela. Gerçek oyun karesi üstünde yetenek, can, kalkan, silah ve eşya yerleşimi denenir; yanda bugünkü arayüzle karşılaştırma var.">
+<style>
+@font-face{font-family:m5x7;src:url(m5x7.ttf)}
+:root{color-scheme:dark;--bg:#1a110a;--panel:#342316;--line:#6a4a30;--ink:#f3e6cc;--dim:#c4b090;--acc:#f0c070}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.5 "Segoe UI",system-ui,sans-serif;overflow-x:clip}
+main{max-width:1500px;margin:auto;padding:16px}
+h1,h2,button{font-family:m5x7,monospace;font-weight:400;line-height:1}
+h1{font-size:48px;margin:0 0 12px}h2{font-size:32px;margin:0 0 6px}
+p{margin:0;max-width:70ch}
+nav,.tog{display:flex;flex-wrap:wrap;gap:6px}
+button{font-size:32px;min-height:46px;padding:4px 14px 8px;color:var(--ink);background:var(--panel);border:3px solid var(--line);cursor:pointer}
+button:hover{background:#3e2b1c}
+button:focus-visible{outline:3px solid var(--ink);outline-offset:2px}
+button[aria-pressed=true]{background:var(--acc);border-color:#6a4416;color:#24160a}
+.tog[hidden]{display:none}.tog button{font-size:16px;font-family:inherit;min-height:44px;padding:4px 12px}
+canvas{display:block;width:100%;height:auto;background:#140e09}
+#sahne{margin:12px 0;border:3px solid var(--line);cursor:pointer}
+.kaydir{overflow:auto;margin:12px 0;max-height:82vh}.kaydir #sahne{margin:0}
+.bir #sahne{width:1920px;max-width:none}
+.not{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);gap:16px 32px;margin:18px 0 36px}
+ul{margin:0;padding-left:1.1em}li{margin:2px 0}
+.yan{display:grid;gap:22px}.yan canvas{border:3px solid var(--line);cursor:pointer}
+.k{color:var(--dim)}
+@media(max-width:760px){.not{grid-template-columns:minmax(0,1fr)}h1{font-size:32px}nav button{font-size:16px;padding:4px 10px}}
+</style></head><body><main>
+<h1>Oyun içi arayüz prototipleri</h1>
+<nav id="nav" aria-label="Prototip seç"></nav>
+<div class="kaydir" id="kap"><canvas id="sahne" width="1920" height="1080" tabindex="0" aria-label="Oyun karesi üstünde arayüz prototipi"></canvas></div>
+<div class="tog" id="tog"></div>
+<div class="tog" id="kar" hidden style="margin-top:8px"></div>
+<section class="not"><div><h2 id="ad"></h2><p id="ne"></p></div><ul id="mad"></ul></section>
+<section id="kadroS" hidden><h2>16 karakterin silueti</h2><p class="k">Aynı kan, soldan sağa azalan canla.</p><br><canvas id="kadro" width="1650" height="222"></canvas><br></section>
+<h2>Yan yana, gerçek boy</h2>
+<p class="k">Aynı an, aynı eşyalar. Birine basınca yukarıda açılır.</p><br>
+<section class="yan" id="yan"></section>
+</main>
+<script src="font.js"></script><script src="karakter.js"></script><script src="hud.js"></script>
+<script>{
+const INFO={
+simdi:['Şu an','Şu an','Oyundan alınmış gerçek kare; bu sekme hareketsizdir.',['Tek kutuda 6 farklı boyda yuva var','Yetenekler 59 px, ikonları tam kat büyümediği için pikselleri eziliyor','Tuş harfleri ikonun üstüne biniyor','Kalkan eşyası ve TAB kutunun dışına taşıyor']],
+S1:['Şu An+ Sade','Şu An+ Sade: silah, eşya, portre ve stat butonu yok','Sağdaki ızgara da soldaki portre sütunu da gitti. Ekranda yalnız savaşta baktığın şeyler kaldı.',['Kalanlar: dört yetenek, can, kalkan, seviye, pasif, evcil, diriltme kalpleri','Panel 810 yerine 516 piksel geniş','Seviye can ve kalkan çubuğunun başında','Kalkan eşyasının resmi de yok; TAB tuşu kalkan çubuğunun ucunda']],
+S2:['Küreler+ Sade','Küreler+ Sade: silah, eşya, portre ve stat butonu yok','Aradaki kemer tek sıraya indi, küreler artık üstünden taşıyor ve öne çıkıyor.',['Kalanlar: iki küre, dört yetenek, seviye, pasif, evcil, diriltme kalpleri','Kemer 186 yerine 132 piksel yüksek','Kalkan küresinin içindeki eşya resmi de gitti, sayı ortada']],
+N1:['Şu An+','Şu An+: bugünkü arayüzün düzeltilmiş hâli','Portre solda, yetenekler ortada, can ve kalkan altta, eşyalar sağda. Yer aynı, dağınıklık gitti: hepsi tek çerçevenin içinde.',['Bugünkü panel %92 küçültülmüş çiziliyor, piksellerin bozuk durması bundan; burada her şey tam piksel','Tuş harfleri resmin köşesinden çıktı, kendi tuş plakasında','Dışarı taşan silahlar, kalkan ve evcil düzgün bir ızgarada: üst sıra silah, altı eşya','Can ve kalkan çubuğu daha kalın, sayıları iki kat büyük','Bedeli: panel bugünkünden 42 piksel daha yüksek']],
+N2:['Küreler+','Küreler+: cam küreler, oyma çerçeve','A ile aynı fikir, baştan çizildi. Küreler gerçekten cam ve sıvı gibi; çerçeveler oyunun kendi oyma tepsisi.',['Sıvının üst yüzü görünür, dalgalanır, içinden kabarcık çıkar; darbede çalkalanır','Halka ahşap ve pirinç, oyundaki çubukların pirinç uçlarıyla aynı renk','Can az kalınca kan nabız gibi parlar','Bedeli: portre yok, iki yanda yer kaplar']],
+A:['A Küreler','A: Küreler','Can solda, kalkan sağda iki küre. Aralarında tek kemer: üstte yetenekler, altta silahlar ve eşyalar.',['Can ve kalkan göz ucuyla okunur, dalgalanıp boşalır','Kalkan eşyası kendi küresinin içinde; TAB kapatınca küre grileşir','Tecrübe çubuğu kemerin altında, ekran dibi boş','Bedeli: portre kalkar, dördü içinde en ağır görüneni']],
+A2:['A2 Kalp + Kalkan','A2: Kalp ve Kalkan','A ile aynı düzen. Can bir kalbin, kalkan bir kalkanın içinde sıvı gibi azalır.',['Neyin can, neyin kalkan olduğu rakamsız da belli','Can %35 altına inince kalp atar','Seviye kalbin çentiğinde, diriltme kalpleri kemerin üstünde','Kalp kırmızı, çünkü yeşil kalp zehir gibi duruyor; Yeşil can düğmesiyle öbürüne bak']],
+A3:['A3 Kan Silueti','A3: Kan Silueti','Can, karakterinin dış hattının içinde kan gibi yükselip alçalır. Düz şekil: hareket yok, iç çizgi yok. Kalkan yine kalkan biçiminde.',['Her karakterde farklı: kulak, şapka, kanat, boynuz hatta görünür','Hareket eden tek şey kanın seviyesi','Rakam ve seviye ayağının altındaki kaidede','Bedeli: kalpten uzun, panelin üstüne taşar']],
+B:['B Kanatlar','B: Kanatlar','Kutu yok. Yetenekler yuvarlak madalyon; can sola, kalkan sağa doğru açılan iki kanat, seviye tam ortada.',['Q, E, R ikonları tam 2 kat: 108 px ve net','Solda silahlar, sağda eşyalar, iki yan eşit','Tecrübe kanatların altındaki ince çizgi','Bedeli: çubuklar daha kısa, yuvarlak kesim ikon köşelerini alır']],
+C:['C Üç Köşe','C: Üç Köşe','Her köşenin tek işi var: sol üstte can, altta ortada yalnız yetenekler, sağ altta silah ve eşyalar.',['Alt orta en sade hâli, yetenekler en büyük: 108 px','Silah ikonları 2 kat, seviyesi rahat okunur','Envanter ve dükkân düğmesi eşyaların yanında','Bedeli: canına bakmak için göz sol üste gider']],
+D:['D Tabela','D: Askılı Tabela','Ahşap bir kiriş, altında iplerle sallanan tabelalar. Can ve kalkan tek çubukta uç uca.',['Tek bakışta kalan toplam dayanıklılık; önce mavi, sonra yeşil biter','Kullanılan yetenek ipinde sallanır','Sol üst de aynı dilde, yukarıdan sarkan tabela','Bedeli: en geniş olan bu; can tek başına daha kısa görünür']]};
+const $=i=>document.getElementById(i),cv=$('sahne'),cx=cv.getContext('2d');let v='S2',hits=[];
+const T=[['war','Savaş anı'],['full','Tüm yuvalar dolu'],['evo','Evrim puanı var'],['low','Can az'],['tab','Kalkan açık (TAB)'],['drawer','Level kartları açık'],['yesil','Yeşil can (Küreler+, A2, A3)'],['on','Önden duruş (A3)'],['bir','Gerçek boy (1:1)']];let bir=false;
+const on=k=>k==='full'?S.items===6:k==='bir'?bir:S[k];
+const flip=k=>{if(k==='full')S.items=S.items===6?3:6;else if(k==='bir'){bir=!bir;$('kap').classList.toggle('bir',bir);if(bir)$('kap').scrollTo(420,900)}else S[k]=!S[k];if(k==='low'){S.hp=S.low?26:S.hpMax*.8}ui()};
+$('nav').innerHTML=Object.keys(INFO).map(k=>`<button data-v="${k}">${INFO[k][0]}</button>`).join('');
+$('tog').innerHTML=T.map(([k,a])=>`<button data-k="${k}">${a}</button>`).join('');
+$('yan').innerHTML=Object.keys(INFO).map(k=>`<div><h2>${INFO[k][0]}</h2><canvas width="1410" height="291" data-v="${k}"></canvas></div>`).join('');
+$('kar').innerHTML=KAR.map((n,i)=>`<button data-i="${i}">${n}</button>`).join('');$('kar').onclick=e=>{const b=e.target.closest('button');if(b){S.kar=+b.dataset.i;ui()}};
+const ui=()=>{$('kar').hidden=$('kadroS').hidden=v!=='A3';document.querySelectorAll('#kar button').forEach(b=>b.setAttribute('aria-pressed',+b.dataset.i===S.kar));document.querySelectorAll('nav button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.v===v));document.querySelectorAll('#tog button').forEach(b=>b.setAttribute('aria-pressed',!!on(b.dataset.k)));document.querySelector('#tog [data-k=full]').hidden=v==='S1'||v==='S2';$('ad').textContent=INFO[v][1];$('ne').textContent=INFO[v][2];$('mad').innerHTML=INFO[v][3].map(x=>`<li>${x}</li>`).join('')};
+const sec=k=>{v=k;ui();try{history.replaceState(null,'','#'+k)}catch(e){}};
+$('nav').onclick=e=>{const b=e.target.closest('button');if(b)sec(b.dataset.v)};
+$('tog').onclick=e=>{const b=e.target.closest('button');if(b)flip(b.dataset.k)};
+$('yan').onclick=e=>{if(e.target.dataset.v){sec(e.target.dataset.v);scrollTo({top:0,behavior:'smooth'})}};
+cv.onclick=e=>{const r=cv.getBoundingClientRect(),x=(e.clientX-r.left)*1920/r.width,y=(e.clientY-r.top)*1080/r.height;cv.focus({preventScroll:true});for(const[i,a,b,w,h]of hits)if(x>=a&&x<a+w&&y>=b&&y<b+h)cast(i)};
+addEventListener('keydown',e=>{if(e.ctrlKey||e.metaKey||e.altKey)return;const i=['q','e','r','f'].indexOf(e.key.toLowerCase());if(i>=0)cast(i);if(e.key==='Tab'&&document.activeElement===cv&&!e.shiftKey){e.preventDefault();flip('tab')}const n='123456789'.indexOf(e.key);if(n>=0)sec(Object.keys(INFO)[n])});
+const off=document.createElement('canvas');off.width=1920;off.height=1080;const ox=off.getContext('2d');
+const yanCiz=()=>document.querySelectorAll('.yan canvas').forEach(c=>{const r=c.getBoundingClientRect();if(r.bottom<0||r.top>innerHeight)return;frame(ox,c.dataset.v);c.getContext('2d').drawImage(off,c.dataset.v==='C'?510:255,789,1410,291,0,0,1410,291)});
+let last=0,acc=0;window.HUD={S,frame,sec,cast,tick,ox,off,yanCiz};
+const loop=t=>{const dt=Math.min(.05,(t-last)/1000||0);last=t;tick(dt);hits=frame(cx,v);acc+=dt;if(acc>.12){acc=0;yanCiz();if(v==='A3')kadro($('kadro').getContext('2d'))}requestAnimationFrame(loop)};
+const h=location.hash.slice(1);if(INFO[h])v=h;ui();load().then(()=>{S.hp=104;S.hpLag=104;S.sh=113;S.shLag=113;S.cd[1]=5;HUD.hazir=1;requestAnimationFrame(loop)});
+}</script></body></html>

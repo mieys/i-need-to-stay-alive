@@ -14,7 +14,7 @@ func test_breakable_trees_stand_in_the_open() -> void:
 	var list: Array = MapProfiles.get_profile(MapProfiles.KALE_ID).get("orman_agaclari", [])
 	assert(list.size() >= 10, "açıklıkta kırılabilir ağaçlar: %d" % list.size())
 	for e: Array in list:
-		assert(Rect2(Meta.PLAY_CELLS).has_point((e[0] as Vector2) / 16.0) and not Meta.KALE_ICI.has_point(e[0]), "ağaç açıklıkta: %s" % str(e[0]))
+		assert(Rect2(Meta.PLAY_CELLS).has_point((e[0] as Vector2) / 16.0) and not Meta.DOGU_ORMANI.has_point(e[0]), "ağaç açıklıkta: %s" % str(e[0]))
 		assert((e[1] as Array).size() >= 4, "ağacın karoları")
 	assert(not MapProfiles.get_profile("dort_kose").has("orman_agaclari"), "yalnız kale modunda")
 

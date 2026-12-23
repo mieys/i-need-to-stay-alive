@@ -13,6 +13,7 @@ static var content_open: bool = false
 
 const CHAR := "char"
 const TREE_SEC := "tree_c"
+const PATH_SEC := "path_c"
 const WEAPON := "weapon"
 const PET := "pet"
 const SPIRIT := "spirit"
@@ -36,7 +37,7 @@ const DifficultyScript := preload("res://scripts/difficulty.gd")
 const GuardScript := preload("res://scripts/security/security_guard.gd")
 
 const STARTERS := {
-	CHAR: [1, 2, 4, 7, 5, 8, 9, 16, 17],
+	CHAR: [1, 2, 4, 7, 5, 8, 9, 16, 17, 18, 19],
 	WEAPON: ["dagger", "tabanca", "yay", "uzunkilic", "pence", "boomerang", "fire_staff", "lightning_staff"],
 	PET: ["kopek"],
 	SPIRIT: ["para", "can", "adc", "tank"],
@@ -51,8 +52,8 @@ const COSTS := {
 		"buz_asasi": 180, "fisek": 180, "topuz": 140, "gokkusagi": 180, "mizrak": 160, "kalkan": 160, "yinyang": 180, "pompali": 160, "makineli": 160},
 	PET: {"kelebek": PET_EGG_COST, "peri": PET_EGG_COST, "slime": PET_EGG_COST, "hayalet": PET_EGG_COST,
 		"uzayli": PET_EGG_COST, "araknea": PET_EGG_COST, "cin": PET_EGG_COST, "paskalya": PET_EGG_COST,
-		"balon": PET_EGG_COST, "damla": PET_EGG_COST, "ayi": PET_EGG_COST, "dovuscu": PET_EGG_COST},
-	SPIRIT: {"taktik": 150, "savas_sevki": 200, "kalkan_bagi": 200, "toplayici": 150},
+		"balon": PET_EGG_COST, "damla": PET_EGG_COST, "fok": PET_EGG_COST, "kaplumbaga": PET_EGG_COST, "ari": PET_EGG_COST, "penguen": PET_EGG_COST, "baykus": PET_EGG_COST, "ayi": PET_EGG_COST, "dovuscu": PET_EGG_COST},
+	SPIRIT: {"taktik": 150, "savas_sevki": 200, "kalkan_bagi": 200, "toplayici": 150, "hucum": 200, "zaman": 200},
 }
 
 const KEY_COSTS := {
@@ -98,7 +99,7 @@ static func _all_unlocked() -> bool:
 
 static func _defaults() -> Dictionary:
 	return {"shards": 0, "total_earned": 0, "unlocked": {CHAR: [], WEAPON: [], PET: [], SPIRIT: []}, "upgrades": {}, "upgrade_spent": {}, "keys": {},
-		"trees": {}, "mastery_xp": 0, "cleared": [], "revealed": [], "diff_cleared": {}}
+		"trees": {}, "paths": {}, "mastery_xp": 0, "cleared": [], "revealed": [], "diff_cleared": {}}
 
 
 static func load_all() -> Dictionary:
@@ -155,6 +156,12 @@ static func load_all() -> Dictionary:
 				for k: String in cfg.get_section_keys(sec):
 					t[k] = clampi(int(cfg.get_value(sec, k, 0)), 0, 99)
 				(data["trees"] as Dictionary)[int(sec.substr(TREE_SEC.length()))] = t
+			elif sec.begins_with(PATH_SEC) and sec.substr(PATH_SEC.length()).is_valid_int():
+				var pk: Dictionary = {}
+				for k: String in cfg.get_section_keys(sec):
+					if k.begins_with("r") and k.substr(1).is_valid_int():
+						pk[int(k.substr(1))] = str(cfg.get_value(sec, k, ""))
+				(data["paths"] as Dictionary)[int(sec.substr(PATH_SEC.length()))] = pk
 		var spent_old: int = 0
 		for v in (data["upgrade_spent"] as Dictionary).values():
 			spent_old += int(v)
@@ -186,6 +193,8 @@ static func load_all() -> Dictionary:
 			if not t2.is_empty() and not bool(mu.call("tree_fits", t2, int(data["mastery_xp"]), cid)):
 				(data["trees"] as Dictionary)[cid] = {}
 				migrated = true
+		for cid: int in (data["paths"] as Dictionary).keys():
+			(data["paths"] as Dictionary)[cid] = mu.call("path_clean", (data["paths"] as Dictionary)[cid], int(data["mastery_xp"]))
 	_cache = data
 	_cache_path = p
 	if (real_file and loaded_ok and (status == SecureCfgScript.Status.LEGACY or bool(res.get("restored", false)))) or migrated:
@@ -212,6 +221,11 @@ static func _save(data: Dictionary) -> void:
 		for k: String in t.keys():
 			if int(t[k]) > 0:
 				cfg.set_value(TREE_SEC + str(int(cid)), k, int(t[k]))
+	var paths: Dictionary = data.get("paths", {})
+	for cid in paths.keys():
+		for row in (paths[cid] as Dictionary).keys():
+			if str(paths[cid][row]) != "":
+				cfg.set_value(PATH_SEC + str(int(cid)), "r%d" % int(row), str(paths[cid][row]))
 	for kind: String in KINDS:
 		cfg.set_value("unlocked", kind, (data["unlocked"] as Dictionary)[kind])
 	for sec: String in ["upgrades", "upgrade_spent"]:
@@ -243,6 +257,10 @@ static func shards() -> int:
 
 static func tree_of(data: Dictionary, char_id: int) -> Dictionary:
 	return (data.get("trees", {}) as Dictionary).get(char_id, {})
+
+
+static func path_of(data: Dictionary, char_id: int) -> Dictionary:
+	return (data.get("paths", {}) as Dictionary).get(char_id, {})
 
 
 static func mastery_xp() -> int:
@@ -320,6 +338,8 @@ static func locked_items() -> Array:
 		ids.sort_custom(func(a: Variant, b: Variant) -> bool:
 			return cost(kind, a) < cost(kind, b) or (cost(kind, a) == cost(kind, b) and str(a) < str(b)))
 		for k in ids:
+			if kind == PET and not PetCatalogScript.is_playable(str(k)):
+				continue
 			var kc: Dictionary = key_cost(kind, k)
 			out.append({"kind": kind, "key": k, "cost": cost(kind, k),
 					"key_map": str(kc.get("map", "")), "key_count": int(kc.get("count", 0))})
@@ -329,7 +349,7 @@ static func locked_items() -> Array:
 static func egg_pool() -> Array:
 	var out: Array = []
 	for k: Variant in (COSTS[PET] as Dictionary).keys():
-		if not is_unlocked(PET, k):
+		if PetCatalogScript.is_playable(str(k)) and not is_unlocked(PET, k):
 			out.append(str(k))
 	return out
 

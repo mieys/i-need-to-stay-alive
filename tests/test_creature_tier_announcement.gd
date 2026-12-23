@@ -74,10 +74,10 @@ func test_tier_held_by_a_living_boss_is_not_announced_until_it_dies() -> void:
 	assert(_heard == [2], "Boss sağken Kademe 3 bildirilmemeli (kademe gerçekten değişmedi): %s" % str(_heard))
 	boss.is_dead = true
 	sp._check_tier_announcement()
-	assert(_heard == [2], "Boss öldüğü an saat kaldığı yerden devam eder, Kademe 3 henüz başlamadı: %s" % str(_heard))
-	GameManager.game_time += 2.0 ## saat akmaya devam etti -> Kademe 3 başladı
+	assert(_heard == [2, 3], "madde 934: boss ölünce saat kademe sonuna atlar, Kademe 3 hemen başlar: %s" % str(_heard))
+	GameManager.game_time += 2.0 ## saat akmaya devam eder; Kademe 3 ikinci kez bildirilmez
 	sp._check_tier_announcement()
-	assert(_heard == [2, 3], "Boss öldükten sonra saat Kademe 3'e geçince bildirilmeli: %s" % str(_heard))
+	assert(_heard == [2, 3], "Kademe 3 tek kez bildirilmeli: %s" % str(_heard))
 	_cleanup()
 
 

@@ -6,6 +6,7 @@ signal closed
 const LevelMarketView := preload("res://scripts/level_market_view.gd")
 const Market := preload("res://scripts/level_market.gd")
 const ReadingUiWatcher := preload("res://scripts/reading_ui_watcher.gd")
+const BgBlur := preload("res://scripts/menu_bg_blur.gd")
 
 var player_ref: Node = null
 var level: int = 1
@@ -28,6 +29,7 @@ func _exit_tree() -> void:
 func _ready() -> void:
 	layer = 1
 	process_mode = Node.PROCESS_MODE_ALWAYS
+	BgBlur.add_under_hud(self)
 	var dim := ColorRect.new()
 	dim.name = "Dim"
 	dim.color = Color(0.02, 0.02, 0.04, 0.55)

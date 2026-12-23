@@ -18,7 +18,7 @@ const AUTO_EXTRA_PROJ := 0.85
 
 const PERSONAL_SCENES: Dictionary = {
 	"fx_matthew_fox_strike": true, "fx_matthew_claw_slash": true, "fx_dog_bite": true, "fx_matthew_spark": true, "fx_matthew_shield_cast": true,
-	"fx_talon_chains": true, "fx_talon_dash": true, "fx_evo_talon_ward": true, "fx_evo_talon_block": true,
+	"fx_talon_dash": true, "fx_evo_talon_ward": true, "fx_evo_talon_block": true,
 	"fx_evo_assasin_evade": true, "fx_evo_blood_shield": true, "fx_evo_buyucu_enchant": true, "fx_evo_cooldown_reset": true,
 	"fx_evo_gain": true, "fx_evo_shield_refill": true, "fx_evo_spin_spark": true, "fx_evo_kunai_hit": true,
 	"fx_evo_blood_burst": true, "fx_evo_bat_swoop": true,

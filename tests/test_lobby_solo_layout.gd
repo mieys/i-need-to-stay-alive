@@ -5,6 +5,7 @@ extends Node
 ## OYUNU BAŞLAT dünya haritasını açar, GERİ kapatır.
 
 const LobbyDesktopScript := preload("res://scripts/lobby_select_desktop.gd")
+const MetaProgressScript := preload("res://scripts/meta_progress.gd")
 
 
 ## Ekran açılırken karakter önizleme iş parçacığı tüm karakter kareleri dosyalarını yüklüyor (`_warm_previews`); test bitmeden süreç
@@ -26,6 +27,7 @@ func _wait_previews_warm() -> void:
 func test_solo_stack_and_world_map_on_start() -> void:
 	var old_map: String = GameManager.selected_map
 	GameManager.selected_map = "col_ada" ## madde 937: seçilebilir yalnız ada + çöl yarımadası
+	MetaProgressScript.set_unlock_all(true) ## madde 1068: haritalar sırayla açılır; çöl kilitliyken harita ekranı onu seçemez
 	var scene: Control = (load("res://scenes/character_select.tscn") as PackedScene).instantiate()
 	add_child(scene)
 	await get_tree().process_frame
@@ -57,6 +59,7 @@ func test_solo_stack_and_world_map_on_start() -> void:
 	assert(scene.get("_world_map") == null, "GERİ dünya haritasını kapatır")
 	assert(GameManager.selected_map == "col_ada")
 	GameManager.selected_map = old_map
+	MetaProgressScript.set_unlock_all(false)
 	scene.queue_free()
 	await get_tree().process_frame
 

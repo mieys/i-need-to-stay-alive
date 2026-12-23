@@ -32,6 +32,20 @@ const ICON_PATHS := {
 	"free_reroll": "free_reroll.png",
 	"evo_reroll": "evo_reroll.png",
 	"revive": "revive.png",
+	"yol_tasan_sifa": "yol_tasan_sifa.png",
+	"yol_guclu_bariyer": "yol_guclu_bariyer.png",
+	"yol_kalin_deri": "yol_kalin_deri.png",
+	"yol_yetenek_bedeli": "yol_yetenek_bedeli.png",
+	"yol_kalkan_patlamasi": "yol_kalkan_patlamasi.png",
+	"yol_sabirli_kalkan": "yol_sabirli_kalkan.png",
+	"yol_savas_kalkani": "yol_savas_kalkani.png",
+	"yol_mana_zirhi": "yol_mana_zirhi.png",
+	"yol_kan_buyusu": "yol_kan_buyusu.png",
+	"yol_agir_zirh": "yol_agir_zirh.png",
+	"yol_kritik_oran": "yol_kritik_oran.png",
+	"yol_cam_top": "yol_cam_top.png",
+	"yol_kizginlik": "yol_kizginlik.png",
+	"yol_yoldas_bagi": "yol_yoldas_bagi.png",
 }
 
 static var _texture_cache: Dictionary = {}

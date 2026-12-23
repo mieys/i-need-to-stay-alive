@@ -44,8 +44,10 @@ func test_echo_opens_on_every_third_hit_of_the_weapon() -> void:
 	var b3: Node = _echo({"echo_chance": 0.0, "echo_pity": 0})
 	for i in 3:
 		assert(bool(b3.call("_echo_now")), "Sık Yankı + final: her isabet")
-	var sd: Dictionary = WeaponTraitsScript.stat_def("yankilanan_buyu", "echo_pity")
-	assert(int(sd["add"]["echo_pity"]) == -1 and bool(sd.get("rare_only", false)) and int(sd["cap"]) == 1, "Sık Yankı: yalnız nadir kart, -1")
+	var ups: Array = (WeaponTraitsScript.DEFS["yankilanan_buyu"] as Dictionary)["upgrades"]
+	assert(int((ups[0] as Dictionary)["add"]["echo_pity"]) == -1, "Sık Yankı -1")
+	var fin: Dictionary = (WeaponTraitsScript.DEFS["yankilanan_buyu"] as Dictionary)["final"]
+	assert(int(fin["add"]["echo_pity"]) == -1 and is_equal_approx(float(fin["set"]["echo_stun"]), 0.5), "final: bir isabet erken + sersemletme")
 	_cleanup()
 
 
@@ -199,7 +201,7 @@ func test_buz_slow_only_tints_blue() -> void:
 	assert(target.modulate.is_equal_approx(want), "gövde buz mavisi: %s" % str(target.modulate))
 	plain.call("apply_element", "slow", {"pct": 0.3, "dur": 1.5})
 	assert(not bool(plain.call("_frost_chill_active")), "başka yavaşlatma tonlamaz")
-	## Don Nova sonradan gelirse kırağı katmanları eklenir
+	## Don Nova da artık yalnız mavi ton (test_buyucu_evolutions: kristal yok): üstüne gelince katman eklenmez
 	e.call("apply_element", "frost_slow", {"pct": 0.5, "dur": 2.0})
-	assert(not bool(fx.get("tint_only")) and fx.get("_back") != null, "Don Nova katmanları ekledi")
+	assert(bool(fx.get("tint_only")) and fx.get("_back") == null and fx.get("_front") == null, "Don Nova da yalnız ton")
 	_cleanup()

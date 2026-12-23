@@ -203,7 +203,7 @@ func _run() -> void:
 				if int(el) % 5 == 0 and not did.has("q%d" % int(el)):
 					did["q%d" % int(el)] = true
 					player.call("_try_assasin_dash2")
-					_events.append({"t": el, "e": "assasin_Q", "crit_active": bool(player.call("assasin_guaranteed_crit_active"))})
+					_events.append({"t": el, "e": "assasin_Q", "charge": snappedf(float(player.call("get_assasin_dash2_charge_fraction")), 0.01)})
 				if el > 8.0 and not did.has("e"):
 					did["e"] = true
 					player.set("item_shield_hp", 2000.0)

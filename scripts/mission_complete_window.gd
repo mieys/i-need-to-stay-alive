@@ -65,12 +65,7 @@ func _exit_tree() -> void:
 
 
 func _release_gold() -> void:
-	if not is_instance_valid(_panel):
-		return
-	var local: Vector2 = _panel.call("coin_center")
-	if local.x < 0.0:
-		local = _panel.size * 0.5
-	GoldRewardFx.release(&"mission", _panel.get_global_transform_with_canvas() * local)
+	GoldRewardFx.release(&"mission")
 
 
 func _build() -> void:

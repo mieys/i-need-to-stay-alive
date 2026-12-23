@@ -52,7 +52,9 @@ func test_fps_label_sits_beside_envanter_button_and_is_subtle() -> void:
 	var fps: Label = hud.get_node("FpsLabel")
 	var env: Button = hud.get_node("EnvanterToggleButton")
 	assert(fps.offset_left >= env.offset_right, "FPS etiketi ENVANTER düğmesinin SAĞINDA olmalı (solu %.1f, düğme sağı %.1f)" % [fps.offset_left, env.offset_right])
-	assert(fps.offset_left - env.offset_right <= 24.0, "FPS etiketi düğmeye yakın durmalı")
+	## madde 1111/1168: sol üst konsolda Envanter'in yanında Dükkan var; FPS konsolun hemen sağında durur
+	var console: Control = hud.get_node("LeftConsole")
+	assert(fps.offset_left >= console.offset_right and fps.offset_left - console.offset_right <= 24.0, "FPS etiketi sol üst konsola yakın durmalı")
 	assert(is_equal_approx(fps.offset_top, env.offset_top) and is_equal_approx(fps.offset_bottom, env.offset_bottom),
 		"FPS etiketi ENVANTER düğmesiyle aynı yükseklikte (dikey simetrik) olmalı")
 	assert(fps.vertical_alignment == VERTICAL_ALIGNMENT_CENTER, "Yazı dikey ortalı olmalı")
@@ -105,21 +107,30 @@ func test_gold_indicator_click_opens_shop() -> void:
 	hud.queue_free()
 
 
-func test_envanter_button_matches_gold_indicator_palette() -> void:
-	## Kullanıcı isteği (2026-09-21): ENVANTER butonu ve altın göstergesi artık aynı piksel UI kitinden geliyor - buton ahşap
-	## plaka dokusu, gösterge başlık levhası (plaque) dokusu; ikisi de StyleBoxTexture. 2026-09-24: oyun içi kit
-	## assets/ui/game'e taşındı (menülerle aynı bej/ahşap dil, tools/gen_menu_kit.py build_game).
+## 2026-12-22 "Kutular": Envanter ve Dükkan alttaki yeteneklerle aynı kutuda, altın / parça / sandık kuyuda; her şey tepsinin içinde.
+func test_left_console_boxes_fit_in_one_tray() -> void:
+	if MobileUIScript_enabled():
+		return
 	var hud: Node = _make_hud()
-	var envanter_btn: Button = hud.get_node("EnvanterToggleButton")
-	var gold_indicator: PanelContainer = hud.get_node("GoldIndicator")
-
-	var envanter_style: StyleBoxTexture = envanter_btn.get_theme_stylebox("normal") as StyleBoxTexture
-	var gold_style: StyleBoxTexture = gold_indicator.get_theme_stylebox("panel") as StyleBoxTexture
-
-	assert(envanter_style != null, "ENVANTER butonu icin normal stil (StyleBoxTexture) bekleniyordu")
-	assert(gold_style != null, "Altin gostergesi icin panel stili (StyleBoxTexture) bekleniyordu")
-	## madde 483: masaüstünde ikisi de sol üst konsolun Gömme Tepsi kit dokuları (assets/ui/kit: kabarık levha + koyu kuyu)
-	for st: StyleBoxTexture in [envanter_style, gold_style]:
-		var path: String = st.texture.resource_path
-		assert(path.begins_with("res://assets/ui/game/") or path.begins_with("res://assets/ui/kit/"), "kit dokusu degil: %s" % path)
+	await get_tree().process_frame
+	await get_tree().process_frame
+	var tray: Rect2 = (hud.get_node("LeftConsole") as Control).get_global_rect()
+	var shop: Control = hud.get_node("ShopConsole")
+	var env: Button = hud.get_node("EnvanterToggleButton")
+	var rects: Array[Rect2] = []
+	for c: Control in [env, shop.get_node("ShopPlate"), hud.get_node("GoldIndicator"), hud.get_node("ShardIndicator"), shop.get_node("Chests"), shop.get_node("EliteChests")]:
+		var r: Rect2 = c.get_global_rect()
+		assert(tray.grow(-12.0).encloses(r), "%s tepsinin içinde: %s / %s" % [c.name, r, tray])
+		for o: Rect2 in rects:
+			assert(not o.intersects(r), "%s başka kutuya binmiyor: %s %s" % [c.name, r, o])
+		rects.append(r)
+	assert(env.text == "" and str(env.get_node("Cell/KeyPlate").get("key")) == GameManager.get_action_hint_label("inventory"), "Envanter kutusunun plakasında tuşu yazar")
+	var gold_style: StyleBoxTexture = (hud.get_node("GoldIndicator") as Control).get_theme_stylebox("panel") as StyleBoxTexture
+	assert(gold_style != null and gold_style.texture.resource_path.begins_with("res://assets/ui/kit/"), "altın kuyusu kit dokusu")
+	assert(hud.get_node("SoulTab").get_index() < hud.get_node("LeftConsole").get_index(), "kıymık kulağı tepsinin arkasından iner")
+	var inv: Control = hud.get("inventory_panel_instance")
+	var was: bool = inv.visible
+	env.pressed.emit()
+	assert(inv.visible != was, "kutuya basınca envanter açılır")
+	env.pressed.emit()
 	hud.queue_free()

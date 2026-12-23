@@ -1,6 +1,7 @@
 extends Node2D
 
 
+const EnemyTime := preload("res://scripts/enemy_time.gd")
 const D := preload("res://scripts/creature_fx_draw.gd")
 const TEXEL := D.TEXEL
 const GY := D.GROUND_Y
@@ -69,12 +70,13 @@ func _ready() -> void:
 	for i in range(HERD_PUFFS):
 		_herd.append({"x": randf_range(-26.0, 10.0), "y": randf_range(-0.45, 0.45) * _width, "ph": randf() * TAU, "r": randf_range(3.0, 5.2),
 			"sp": randf_range(1.6, 2.6)})
-	get_tree().create_timer(_warn + _run + 0.3, false).timeout.connect(func() -> void:
+	EnemyTime.wait(get_tree(), _warn + _run + 0.3).timeout.connect(func() -> void:
 		if is_instance_valid(self):
 			queue_free())
 
 
 func _process(delta: float) -> void:
+	delta = EnemyTime.dt(delta)
 	_t += delta
 	_lane.queue_redraw()
 	_air.queue_redraw()

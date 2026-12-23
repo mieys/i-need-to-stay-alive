@@ -1,0 +1,57 @@
+Tam paket 2026-12-22: 436 dosya, 3394 test, 58 dusen, 0 coken.
+Asagidaki 54 test cila isinden ONCEKI kodda da dusuyor (dosya::test : ilk hata).
+
+FAIL test_asa_buff_749.gd::test_buz_slow_only_tints_blue : SCRIPT ERROR: Assertion failed: Don Nova katmanları ekledi
+FAIL test_assasin_ulti.gd::test_with_no_enemies_the_ultimate_ends_cleanly_instead_of_locking_the_character : SCRIPT ERROR: Assertion failed: Hedef yokken R hemen bitip bekleme süresine geçmeli
+FAIL test_babaanne.gd::test_cozy_interior_collision_walkable_and_doors : SCRIPT ERROR: Assertion failed: şöminenin tabanı (21,6) çarpışmalı (48x64 karo)
+FAIL test_babaanne.gd::test_grandma_finds_furniture_spots_on_open_floor : SCRIPT ERROR: Assertion failed: koltuklar (2 şömine + 0 okuma): 3
+FAIL test_boss_kademe_gate_and_balance.gd::test_boss_damage_up_ten_and_all_creature_damage_down_ten : SCRIPT ERROR: Assertion failed: Normal yaratık hasarı öncekinin %90'ı x1.2 x1.5 olmalı: 30.8448
+FAIL test_boss_wall_break.gd::test_pushed_bosses_reach_the_wall_and_break_it_even_the_big_ones : SCRIPT ERROR: Assertion failed: gonca1 itildiği duvara yetişip kırar
+FAIL test_button_wood_style_coverage.gd::test_party_panel_gift_buttons_and_dynamic_gold_button : SCRIPT ERROR: Assertion failed: Iptal butonu ahsap (kit dokulu) stilde olmali
+FAIL test_cast_root.gd::test_oakley_hold_keeps_vines_alive_until_release : SCRIPT ERROR: Assertion failed: her 6 sn'de aynı bedel
+FAIL test_cast_root.gd::test_oakley_hold_tap_stun_and_empty_mana : SCRIPT ERROR: Assertion failed: mana yetmezse döngü sonunda biter
+FAIL test_chest_turn_rotation.gd::test_party_panel_reports_row_center_for_allies : SCRIPT ERROR: Assertion failed: kapalı panelde konum verilmemeli
+FAIL test_cozy_ev_isik.gd::test_light_giving_furniture_draws_unlit : SCRIPT ERROR: Assertion failed: mum + şömine + kazan karoları bulundu: ["Kazan_ocak.png", "Candles.png"]
+FAIL test_cozy_ev_isik.gd::test_ambient_and_window_light_follow_day_and_night : SCRIPT ERROR: Assertion failed: 5 kuzey penceresi: 4
+FAIL test_cozy_ev_isik.gd::test_lighting_only_while_inside_the_house : SCRIPT ERROR: Assertion failed: oyuncu evde başlar
+FAIL test_cozy_ev_isik.gd::test_light_sources_sit_where_the_preview_put_them : SCRIPT ERROR: Assertion failed: somine sayısı 0 (önizleme 1) - ev Tiled'da değiştiyse PREVIEW_SOURCES'ı güncelle
+FAIL test_creature_tier_announcement.gd::test_tier_held_by_a_living_boss_is_not_announced_until_it_dies : SCRIPT ERROR: Assertion failed: Boss öldüğü an saat kaldığı yerden devam eder, Kademe 3 henüz başlamadı: [2, 3]
+FAIL test_destiny_spray_follow.gd::test_local_spray_follows_staff_tip : SCRIPT ERROR: Assertion failed: fire_staff: asa hedefe bakmıyor (21.9°)
+FAIL test_endless_mode.gd::test_regular_spawns_in_endless_use_the_scaled_tier_but_the_tier_10_roster : SCRIPT ERROR: Assertion failed: elit, elit tablosundan: slime5
+FAIL test_enemy_spawner_gate_and_ambush.gd::test_new_tier_waits_until_older_tier_survivors_are_dead : SCRIPT ERROR: Assertion failed: 3. kademe listesinden bir yaratık olmalı: rat1
+FAIL test_enemy_spawner_gate_and_ambush.gd::test_ambush_position_is_behind_a_wall_ahead_of_the_player : SCRIPT ERROR: Assertion failed: Duvar varken pusu noktası çoğu denemede bulunmalı (0/40)
+FAIL test_enemy_spawner_gate_and_ambush.gd::test_moving_player_gets_ambush_packs_behind_the_wall : SCRIPT ERROR: Assertion failed: Pusu payı dalgayı büyütmeli (204 yaratık / taban 204)
+FAIL test_gonca_boss.gd::test_sheets_scenes_tables_and_map_boss_assignment : SCRIPT ERROR: Assertion failed: Bataklık: K5 Gonca, K10 Banshee
+FAIL test_house_raid_cinematic.gd::test_main_plays_scene_before_end_screen : SCRIPT ERROR: Assertion failed: son sahne is_pvp() durumunda oynamaz
+FAIL test_house_siege.gd::test_room_door_frame_front_covers_lintel_but_not_the_opening : SCRIPT ERROR: Assertion failed: iki kapı x 6 karo: 6
+FAIL test_house_siege.gd::test_focus_pose_clips_for_every_character : SCRIPT ERROR: Assertion failed: demirci_frames.tres: odak_down döngülü odak klibi
+FAIL test_house_siege.gd::test_indoor_collider_moves_to_feet_and_restores_outside : SCRIPT ERROR: Assertion failed: içeride küçük ayak dairesi: 8.0
+FAIL test_house_siege.gd::test_interior_walls_are_continuous_doors_open_furniture_only_footprint : SCRIPT ERROR: Assertion failed: dikey duvar [136.0, 164.0] y=108 kesintisiz
+FAIL test_house_siege.gd::test_intro_spots_seat_first_player_and_spread_others : SCRIPT ERROR: Assertion failed: 2 koltuk (2 şömine + okuma): 3
+FAIL test_hud_gold_shop_toggle.gd::test_fps_label_sits_beside_envanter_button_and_is_subtle : SCRIPT ERROR: Assertion failed: FPS etiketi düğmeye yakın durmalı
+FAIL test_hud_gold_shop_toggle.gd::test_envanter_button_matches_gold_indicator_palette : SCRIPT ERROR: Assertion failed: ENVANTER butonu icin normal stil (StyleBoxTexture) bekleniyordu
+FAIL test_kale_dalgalari.gd::test_castle_fall_then_waves_resume : SCRIPT ERROR: Assertion failed.
+FAIL test_kardes_boss.gd::test_coop_scaling_is_the_same_for_every_boss : SCRIPT ERROR: Assertion failed: 3 oyuncu x1,5: kardes_ok1 178500
+FAIL test_lobby_solo_layout.gd::test_solo_stack_and_world_map_on_start : SCRIPT ERROR: Assertion failed.
+FAIL test_map_content_phase1.gd::test_elites_appear_on_every_tier_from_the_table : SCRIPT ERROR: Assertion failed: kademenin adayı tablodaki elit: 2
+FAIL test_map_content_phase1.gd::test_the_endless_floor_elite_is_one_of_the_five_table_elites : SCRIPT ERROR: Assertion failed: sonsuz kat eliti haritanın 5 elitinden biri: mantar1
+FAIL test_map_content_phase1.gd::test_the_spawned_elite_uses_the_table_the_computed_base_and_the_15x_multiplier : SCRIPT ERROR: Assertion failed: K4 eliti tablodan: mantar1
+FAIL test_map_pools.gd::test_no_creature_sits_unused : SCRIPT ERROR: Assertion failed: hiçbir adada doğmuyor: minotaur9
+FAIL test_matthew_lightning.gd::test_ult_charges_while_moving_and_bursts_on_r_or_timeout : SCRIPT ERROR: Assertion failed: patlama sayfası + yarıçaptaki yaratığa şimşek: 2 / 1
+FAIL test_matthew_lightning.gd::test_ult_has_no_shield_and_lights_up_with_charge : SCRIPT ERROR: Assertion failed: ulti kapanınca görünüm söner
+FAIL test_minotaur_boss.gd::test_boss_has_exactly_the_requested_stats_in_single_player_and_scales_with_players_like_other_creatures : SCRIPT ERROR: Assertion failed: 3 oyuncuda can/kalkan x1,5: 15232 / 17136
+FAIL test_multiplayer_restart_returns_to_lobby.gd::test_stale_world_map_vote_does_not_leak_into_restart_lobby : SCRIPT ERROR: Assertion failed: fonksiyon bulunamadı: func _rpc_start_game(
+FAIL test_party_stats_taken.gd::test_desktop_popup_uses_tray_kit : SCRIPT ERROR: Assertion failed: masaüstü Hasar Sıralaması Gömme Tepsi kutusunda olmalı: ():<StyleBox#-9223371385294808009>
+FAIL test_pixel_box.gd::test_grain_only_on_window_fills : SCRIPT ERROR: Assertion failed: kuyu (yazı kutusu) düz kalmalı
+FAIL test_power_caps_round2.gd::test_zamanbuken_cooldown_refund_is_rate_limited : SCRIPT ERROR: Assertion failed: ilk atış %3 azaltır: 9.900000
+FAIL test_security.gd::test_every_host_handled_rpc_rejects_unadmitted_peers : SCRIPT ERROR: Assertion failed: doğrulanmamış eş kontrolü eksik: ["request_pembe_mass_fear"]
+FAIL test_shaman_link.gd::test_local_player_bubble_held_while_linked : SCRIPT ERROR: Assertion failed: şeride bağlıyken baloncuk açık
+FAIL test_signature_run_start.gd::test_multiplayer_start : SCRIPT ERROR: Assertion failed: çok oyunculu başlangıç (id 14): azami dirilme 3
+FAIL test_signature_run_start.gd::test_rejoin_keeps_restored_run_state : SCRIPT ERROR: Assertion failed: geri katılım (id 12): evrim karıştırma 1
+FAIL test_signature_run_start.gd::test_character_select_commit : SCRIPT ERROR: Assertion failed: karakter seçimi (id 14): azami dirilme 3
+FAIL test_signature_run_start.gd::test_phone_quick_start : SCRIPT ERROR: Assertion failed: hızlı başla (id 14): azami dirilme 3
+FAIL test_skill_short_desc.gd::test_skill_rows_fit_in_every_language : SCRIPT ERROR: Assertion failed: kırpılan yetenek kısa metni: tr 3 '15sn %20 hızlanırsın, hız her ' (3 satır), tr 16 '3 yüklü cam duvar: yolundaki y' (3 satır), de 2 'Basılı tutarken ellerini yere ' (7 satır), de 3 '15 s +20% Tempo, das jede Seku' (3 satır), de 7 'Yakındaki dostların etrafında ' (4 satır), de 7 'Açılır açılmaz m
+FAIL test_soul_shop_passive.gd::test_character_detail_full_text_fits : SCRIPT ERROR: Assertion failed: Matthew R: açıklama kuyuya sığmıyor (14 px kayıyor)
+FAIL test_test_map.gd::test_debug_boss_tier_is_the_in_game_tier_and_bosses_are_real : SCRIPT ERROR: Assertion failed: yeni boss eklendiyse bu tabloya da ekle: ["minotaur1", "minotaur9", "underground1", "balkabagi1", "wendigo1", "ucansetan1", "banshee1", "gonca1", "medusa1", "kardes_kilic1", "kardes_ok1", "kardes_buyu1"]
+FAIL test_tier_pacing.gd::test_no_cliff_between_tiers_measured_with_the_real_spawn_path : SCRIPT ERROR: Assertion failed: Kademe 1 (slime1 x2 + iskelet1) etkin canı değişmemeli: 76.1
+FAIL test_weapon_tier_art.gd::test_tier_gives_damage_and_fire_rate : SCRIPT ERROR: Assertion failed: kademe 4 hasar x1,3, bulunan 162.000000 / 120.000000

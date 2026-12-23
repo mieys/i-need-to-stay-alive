@@ -2,20 +2,26 @@ extends "res://scripts/base_march.gd"
 
 
 const AllyTowerScript := preload("res://scripts/ally_tower.gd")
+const SoldierScript := preload("res://scripts/kale_asker.gd")
+const SaldiriScript := preload("res://scripts/kale_saldiri.gd")
 
 const AGGRO := 170.0
 const CHASE_LEASH := 330.0
 const LANE_HALF := 150.0
 const TOWER_ZONE := 170.0
 const HOUSE_ZONE := 420.0
+const TOWER_SHADOW := 30.0
 const SIEGE_SEEK := 150.0
 const SIEGE_STAND := 34.0
 const SIEGE_REACH := 58.0
-const STRIKE_DAMAGE := 10.0
+const STRIKE_DAMAGE := 4.0
 const STRIKE_TIER_STEP := 0.10
 const STRIKE_ELITE_MULT := 3.0
+const DONE_META := &"lane_done"
 
 var chasing: Dictionary = {}
+var _extra_routes: Dictionary = {}
+var _strikers: Dictionary = {}
 
 
 func pick_route(id: int, pos: Vector2) -> PackedVector2Array:
@@ -23,6 +29,28 @@ func pick_route(id: int, pos: Vector2) -> PackedVector2Array:
 	if e != null and e.has_meta(&"lane") and not routes.is_empty():
 		return routes[clampi(int(e.get_meta(&"lane")), 0, routes.size() - 1)]
 	return super(id, pos)
+
+
+func march_mult(e: Node) -> float:
+	if not MapProfilesScript.single_road() or not e.has_meta(&"lane"):
+		return super(e)
+	return SaldiriScript.march_speed(e) / maxf(float(e.get("speed")), 1.0)
+
+
+func add_route(key: String, path: PackedVector2Array) -> int:
+	if not _ensure_routes():
+		return 0
+	var i: int = int(_extra_routes.get(key, -1))
+	if i >= 0 and i < routes.size():
+		routes[i] = path
+		return i
+	routes.append(path)
+	_extra_routes[key] = routes.size() - 1
+	return routes.size() - 1
+
+
+func eligible(e: Node) -> bool:
+	return super(e) and not e.has_meta(DONE_META)
 
 
 func enlist(e: Node2D) -> void:
@@ -47,6 +75,9 @@ func tick() -> void:
 		return
 	var lures: Array = lure_targets()
 	var towers: Array = _living_towers()
+	var road: bool = SaldiriScript.active()
+	var players: Array = lures.filter(func(p: Node) -> bool: return p.is_in_group(&"player") or p.is_in_group(&"remote_players"))
+	_strikers.clear()
 	for id: int in marchers.keys():
 		var m: Dictionary = marchers[id]
 		var e: Variant = m["e"]
@@ -61,7 +92,22 @@ func tick() -> void:
 			marchers.erase(id)
 			continue
 		var hit: bool = _was_hit(body, id)
-		if not boxed_in(pos, lures) and aggro_target(pos, lures, CHASE_LEASH if hit else AGGRO) != null:
+		if road and not hit and house.house_rect.grow(SaldiriScript.DOOR_REACH).has_point(pos) \
+				and (SaldiriScript.role_of(body) == SaldiriScript.SNEAK or not HouseSiege.near_any(pos, players, HouseSiege.RAID_PULL_RADIUS)) \
+				and house.adopt_raider(body):
+			marchers.erase(id)
+			continue
+		if road and SaldiriScript.role_of(body) == SaldiriScript.SNEAK:
+			if hit and aggro_target(pos, players, CHASE_LEASH, towers) != null:
+				_release(body, world)
+				marchers.erase(id)
+				chasing[id] = body
+				continue
+			_advance(id, m, pos, world, house)
+			if not marchers.has(id) and not body.has_meta(&"raider"):
+				body.set_meta(DONE_META, true)
+			continue
+		if not boxed_in(pos, lures) and aggro_target(pos, lures, CHASE_LEASH if hit else AGGRO, towers) != null:
 			_release(body, world)
 			marchers.erase(id)
 			chasing[id] = body
@@ -80,13 +126,15 @@ func tick() -> void:
 				m["i"] = 0
 				_set_goal(m, world)
 		_advance(id, m, pos, world, house)
+		if MapProfilesScript.single_road() and not marchers.has(id) and not body.has_meta(&"raider"):
+			body.set_meta(DONE_META, true)
 	for id: int in chasing.keys():
 		var c: Variant = chasing[id]
 		if not _alive(c) or (c as Node).has_meta(&"raider"):
 			chasing.erase(id)
 			_hp.erase(id)
 			continue
-		if aggro_target((c as Node2D).global_position, lures, CHASE_LEASH) == null:
+		if aggro_target((c as Node2D).global_position, lures, CHASE_LEASH, towers) == null:
 			chasing.erase(id)
 	if _recruit_acc <= 0.0:
 		_recruit_acc = RECRUIT_EVERY
@@ -208,15 +256,25 @@ func in_lane_zone(pos: Vector2) -> bool:
 	return MapProfilesScript.castle_yard_rect().has_point(pos)
 
 
-static func aggro_target(pos: Vector2, lures: Array, radius: float) -> Node2D:
+static func aggro_target(pos: Vector2, lures: Array, radius: float, towers: Array = []) -> Node2D:
 	var best: Node2D = null
 	var best_d: float = radius
 	for p: Node2D in lures:
 		var d: float = pos.distance_to(p.global_position)
-		if d <= best_d:
+		if d <= best_d and not tower_between(pos, p.global_position, towers):
 			best_d = d
 			best = p
 	return best
+
+
+static func tower_between(from: Vector2, to: Vector2, towers: Array) -> bool:
+	for t: Node2D in towers:
+		var c: Vector2 = t.global_position
+		var near: Vector2 = Geometry2D.get_closest_point_to_segment(c, from, to)
+		if near.distance_to(c) > TOWER_SHADOW or near.distance_to(to) < 1.0 or near.distance_to(from) < 1.0:
+			continue
+		return true
+	return false
 
 
 func _living_towers() -> Array:
@@ -241,12 +299,19 @@ func _siege(m: Dictionary, body: Node2D, tower: Node2D, world: Object) -> void:
 	if slot < 0:
 		return
 	var pos: Vector2 = body.global_position
+	var shooter: bool = SaldiriScript.active() and SaldiriScript.role_of(body) == SaldiriScript.CASTER
 	if m.get("siege") != tower:
 		m["siege"] = tower
 		var away: Vector2 = tower.global_position.direction_to(pos).rotated(randf_range(-0.7, 0.7))
-		var g: Vector2 = tower.global_position + away * SIEGE_STAND
+		var g: Vector2 = tower.global_position + away * (SaldiriScript.CASTER_STAND if shooter else SIEGE_STAND)
 		world.call("set_dormant", slot, true)
-		world.call("set_goal", slot, g.x, g.y, GOAL_SPEED)
+		world.call("set_goal", slot, g.x, g.y, march_mult(body) if SaldiriScript.active() else GOAL_SPEED)
 		m["goal"] = g
-	if pos.distance_to(tower.global_position) <= SIEGE_REACH:
-		body.call("strike_structure", tower, strike_damage(body))
+	if shooter or pos.distance_to(tower.global_position) > SIEGE_REACH:
+		return
+	if SaldiriScript.active():
+		var busy: int = int(_strikers.get(tower, 0))
+		if busy >= SaldiriScript.TOWER_STRIKERS:
+			return
+		_strikers[tower] = busy + 1
+	body.call("strike_structure", tower, strike_damage(body) * (SaldiriScript.STRIKE_MULT * Enemy.damage_mult_of(body) if SaldiriScript.active() else 1.0))

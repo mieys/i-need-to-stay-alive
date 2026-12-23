@@ -173,6 +173,8 @@ func _boot(char_id: int, start_weapon: String) -> bool:
 	## Yalnız kayıt yolunu ölçeceksen PG_RECORDS=1 (run.ps1 APPDATA'yı yine yalıtır).
 	if OS.get_environment("PG_RECORDS") != "1":
 		_gm.set("debug_mode_unlocked", true)
+	if OS.get_environment("PG_MAP") != "":
+		_gm.set("selected_map", OS.get_environment("PG_MAP"))
 	change_scene_to_file("res://scenes/main.tscn")
 	var t0: int = Time.get_ticks_msec()
 	while (current_scene == null or current_scene.name != "Main") and Time.get_ticks_msec() - t0 < 40000:
@@ -236,6 +238,7 @@ func _spawn_dummies(count: int) -> void: ## (await ile çağır)
 	for i in range(count):
 		var id: String = DUMMY_ROSTER[i % DUMMY_ROSTER.size()]
 		var ps: PackedScene = load("res://scenes/creatures/enemy_%s.tscn" % id)
+		(load("res://scripts/creature_gib_fx.gd") as GDScript).call("warm", id) ## oyundaki gibi doğunca ısıt (enemy_spawner._spawn_creature); yoksa parçalanma atlanır (madde 1413)
 		var e: Node2D = ps.instantiate()
 		e.set("speed", 0.0)
 		e.set("max_health", 1.0e9)
@@ -270,6 +273,8 @@ func _run() -> void:
 			await _sys()
 		"scale":
 			await _scale()
+		"kale":
+			await _kale()
 		"weapons":
 			await _weapons()
 		"chars":
@@ -385,6 +390,38 @@ func _scale() -> void:
 		await _wait(10.0)
 		var m: Dictionary = await _measure(5.0)
 		print("PG SCALE n=%s %s" % [s, _fmt(m)])
+
+
+func _kale() -> void:
+	if not await _boot(_char, _loadout[0]):
+		print("PG BOOTFAIL")
+		return
+	await _prepare(true, false)
+	_player.global_position = Vector2(1900, 1150)
+	var army: Node = get_first_node_in_group("kale_ordu_mgr")
+	var tier: int = _env_int("PG_TIER", 4)
+	var lst: PackedStringArray = (OS.get_environment("PG_NLIST") if OS.get_environment("PG_NLIST") != "" else "60,220").split(",")
+	for s in lst:
+		var want: int = int(s)
+		var live: int = 0
+		for e in get_nodes_in_group("enemies"):
+			if is_instance_valid(e) and e.get("is_dead") != true:
+				live += 1
+		for i in range(maxi(want - live, 0)):
+			var lane: int = i % 2
+			var at := Vector2(1850.0 + 1100.0 * float(i) / float(maxi(want, 1)), 1100.0 + 122.0 * float(lane))
+			var e: Node = _spawner.call("spawn_column_member", tier, at, lane)
+			if e != null:
+				e.call("_ew_wake")
+				e.set("max_health", 1.0e9)
+				e.set("health", 1.0e9)
+			if i % 4 == 3:
+				await process_frame
+		if army != null:
+			army.call("hire_squad")
+		await _wait(8.0)
+		var m: Dictionary = await _measure(6.0)
+		print("PG KALE n=%s %s" % [s, _fmt(m)])
 
 
 func _weapons() -> void:
@@ -2240,8 +2277,23 @@ func _draw_sweep() -> void:
 	await _wait(float(_env_int("PG_SETTLE", 25)))
 	print("PG MEM static=%.0f MB tex=%.0f MB video=%.0f MB nodes=%d objects=%d" % [Performance.get_monitor(Performance.MEMORY_STATIC) / 1048576.0, Performance.get_monitor(Performance.RENDER_TEXTURE_MEM_USED) / 1048576.0,
 		Performance.get_monitor(Performance.RENDER_VIDEO_MEM_USED) / 1048576.0, int(Performance.get_monitor(Performance.OBJECT_NODE_COUNT)), int(Performance.get_monitor(Performance.OBJECT_COUNT))])
+	if OS.get_environment("PG_KILLS") != "":
+		_kill_loop(_env_int("PG_KILLS", 3))
 	var sweep = load("res://tools/fps_micro/draw_sweep.gd").new()
 	await sweep.run(self)
+
+
+## PG_KILLS=k: her 0,25 sn'de oyuncuya yakın k yaratık ÖLDÜRÜLÜR (ölüm yoğun senaryo; yaratık parçalanması A/B'si, madde 1410).
+func _kill_loop(k: int) -> void:
+	while true:
+		await create_timer(0.25).timeout
+		var made: int = 0
+		for e in get_nodes_in_group("enemies"):
+			if made >= k:
+				break
+			if is_instance_valid(e) and e.get("is_dead") == false and (e as Node2D).global_position.distance_to(_player.global_position) < 500.0:
+				e.call("take_damage", 1.0e9)
+				made += 1
 
 
 ## AÇILIŞ KARE SÜRELERİ (2026-11-07, kullanıcı: "oyun başladığında evde doğunca anlık drop, ilk saniyelerde FPS düşük"): Main hazır olduğu andan

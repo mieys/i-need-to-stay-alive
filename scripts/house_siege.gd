@@ -63,6 +63,8 @@ const RAID_HIT_GAP := 52.0
 const RAID_TICK := 0.5
 const RAID_RECRUIT_SECONDS := 1.5
 const RAID_GOAL_SPEED := 1.0
+const SNEAK_HP_SHARE := 0.5
+const SNEAK_LEFT_META := &"sinsi_hak"
 const EnemyWorldBridgeScript := preload("res://scripts/enemy_world/enemy_world_bridge.gd")
 const HideBrushScript := preload("res://scripts/hide_brush.gd")
 
@@ -602,7 +604,7 @@ static func muted(owner: Node, unit: Node = null) -> bool:
 static func guards(target: Node2D, attacker) -> bool:
 	if target == null or not is_instance_valid(target) or not ward_catches(target.global_position + Vector2(0.0, PLAYER_FEET)):
 		return false
-	return not (attacker is Node2D and is_instance_valid(attacker) and ward_catches((attacker as Node2D).global_position))
+	return not (is_instance_valid(attacker) and attacker is Node2D and ward_catches((attacker as Node2D).global_position))
 
 
 static func absorb_hit(from: Vector2, amount: float) -> bool:
@@ -630,17 +632,53 @@ func block_zone() -> Vector3:
 	return Vector3(c.x, c.y, ward_radius() + WARD_BLOCK_PAD)
 
 
-func apply_raid_damage(hitting: int, dt: float, shield_dps: float = 0.0) -> void:
+static func is_sneak(e: Node) -> bool:
+	var rules: GDScript = load("res://scripts/kale_saldiri.gd")
+	return str(e.get_meta(rules.get("ROLE_META"), "")) == str(rules.get("SNEAK"))
+
+
+func sneak_damage(amount: float) -> void:
+	if amount <= 0.0 or collapsed:
+		return
+	if ward_up():
+		shield = maxf(0.0, shield - amount)
+		if shield <= 0.0:
+			_set_ward_down(true)
+		return
+	hp = maxf(0.0, hp - amount * SNEAK_HP_SHARE)
+	if hp <= 0.0:
+		_collapse_host()
+
+
+func _sneak_take(e: Node) -> float:
+	var rules: GDScript = load("res://scripts/kale_saldiri.gd")
+	var quota: float = float(rules.get("SNEAK_QUOTA"))
+	var left: float = float(e.get_meta(SNEAK_LEFT_META, quota))
+	var take: float = minf(left, quota / float(rules.get("SNEAK_SECONDS")) * RAID_TICK)
+	e.set_meta(SNEAK_LEFT_META, left - take)
+	return take
+
+
+func _vanish_sneak(e: Node) -> void:
+	var nid: int = int(e.get_meta(&"network_enemy_id", 0))
+	if nid > 0 and NetworkManager.net_active(self) and NetworkManager.is_host:
+		NetworkManager.broadcast_enemy_vfx.rpc(nid, "death_state", {"q": 1})
+	e.call("dismiss_without_reward")
+
+
+func apply_raid_damage(hitting: int, dt: float, shield_dps: float = 0.0, sneak: float = 0.0) -> void:
 	if sealed():
 		hitting = 0
 	_raid_hitting = hitting
 	var was: bool = raided
-	raided = hitting > 0 and not collapsed
+	raided = (hitting > 0 or sneak > 0.0) and not collapsed
 	if raided:
-		if ward_up():
-			damage_house(shield_dps * dt)
-		else:
-			damage_house(float(mini(hitting, RAID_HIT_CAP)) * RAID_DPS * dt)
+		if hitting > 0:
+			if ward_up():
+				damage_house(shield_dps * dt)
+			else:
+				damage_house(float(mini(hitting, RAID_HIT_CAP)) * RAID_DPS * dt)
+		sneak_damage(sneak)
 		if collapsed:
 			raided = false
 			return
@@ -659,25 +697,31 @@ func _tick_raiders(delta: float, outside: Array) -> void:
 		return
 	_raid_tick = RAID_TICK
 	var world: Object = EnemyWorldBridgeScript.fog_world(get_tree())
-	if collapsed or house_rect.size == Vector2.ZERO or sealed():
+	if collapsed or house_rect.size == Vector2.ZERO:
 		release_all_raiders(world)
 		if raided:
 			apply_raid_damage(0, RAID_TICK)
 		return
+	var closed: bool = sealed()
 	var alive: Array[Node2D] = []
 	for e: Node2D in _raiders:
 		if is_instance_valid(e) and e.get("is_dead") != true and not e.is_queued_for_deletion():
-			alive.append(e)
+			if closed and not is_sneak(e):
+				_release_raider(e, world)
+			else:
+				alive.append(e)
 	_raiders = alive
-	if _raid_recruit <= 0.0:
+	if _raid_recruit <= 0.0 and not closed:
 		_raid_recruit = RAID_RECRUIT_SECONDS
 		_recruit_raiders(outside)
 	var seen: Array = visible_to_creatures(outside)
 	var hitting: int = 0
+	var sneak: float = 0.0
+	var spent: Array[Node2D] = []
 	var keep: Array[Node2D] = []
 	for e: Node2D in _raiders:
 		var pos: Vector2 = e.global_position
-		if near_any(pos, seen, RAID_PULL_RADIUS) or _raid_line_blocked(pos):
+		if (not closed and near_any(pos, seen, RAID_PULL_RADIUS)) or _raid_line_blocked(pos):
 			_release_raider(e, world)
 			continue
 		keep.append(e)
@@ -690,15 +734,23 @@ func _tick_raiders(delta: float, outside: Array) -> void:
 				world.call("set_goal", slot, g.x, g.y, RAID_GOAL_SPEED)
 				e.set_meta(&"raid_mode", mode)
 		if raider_hitting(pos):
-			hitting += 1
+			if closed:
+				sneak += _sneak_take(e)
+				if float(e.get_meta(SNEAK_LEFT_META, 0.0)) <= 0.0:
+					spent.append(e)
+			else:
+				hitting += 1
 			if ward_up():
 				_strike(e)
 	_raiders = keep
-	if ward_up():
+	if ward_up() and not closed:
 		for e: Node2D in ward_pressers(outside):
 			hitting += 1
 			_strike(e)
-	apply_raid_damage(hitting, RAID_TICK)
+	for e: Node2D in spent:
+		_raiders.erase(e)
+		_vanish_sneak(e)
+	apply_raid_damage(hitting, RAID_TICK, 0.0, sneak)
 
 
 func ward_pressers(players: Array) -> Array[Node2D]:
@@ -740,7 +792,7 @@ func _recruit_raiders(outside: Array) -> void:
 
 
 func adopt_raider(e: Node2D) -> bool:
-	if collapsed or house_rect.size == Vector2.ZERO or not is_instance_valid(e) or e.has_meta(&"raider") or sealed():
+	if collapsed or house_rect.size == Vector2.ZERO or not is_instance_valid(e) or e.has_meta(&"raider") or (sealed() and not is_sneak(e)):
 		return false
 	if e.has_meta(&"raid_done"):
 		e.remove_meta(&"raid_done")
@@ -776,6 +828,15 @@ func _collapse_host() -> void:
 	release_all_raiders(EnemyWorldBridgeScript.fog_world(get_tree()) if is_inside_tree() else null)
 	_inside_time.clear()
 	_apply_collapsed(true)
+
+
+func repair(amount: float, full: bool) -> void:
+	if not is_authority() or ending:
+		return
+	hp = MAX_HP if full else minf(MAX_HP, hp + amount)
+	if collapsed and hp >= MAX_HP * REOPEN_RATIO:
+		_reopen_host()
+	_broadcast_state()
 
 
 func _reopen_host() -> void:

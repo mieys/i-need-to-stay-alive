@@ -80,6 +80,8 @@ func test_desktop_popup_uses_tray_kit() -> void:
 	var n_entries: int = (panel.call("_gather_live_stats") as Array).size() ## önceki testin kuyruktaki kuklası da sayılabilir
 	var pop: Control = panel.get("_stats_popup")
 	var sb: StyleBox = pop.get_theme_stylebox("panel") if pop else null
+	if sb != null and sb.get_script() == preload("res://scripts/grain_box.gd"): ## madde 1051: tepsi damar sargısı (GrainBox)
+		sb = sb.get("inner")
 	var tray_ok: bool = sb is StyleBoxTexture and (sb as StyleBoxTexture).texture == preload("res://assets/ui/kit/hud_dock_tray_side.png")
 	var bars: Array = []
 	var stats_list: Node = panel.get("_stats_list")

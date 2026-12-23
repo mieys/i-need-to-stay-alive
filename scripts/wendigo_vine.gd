@@ -1,6 +1,7 @@
 extends Node2D
 
 
+const EnemyTime := preload("res://scripts/enemy_time.gd")
 const AbilitiesScript := preload("res://scripts/enemy_abilities.gd")
 const SHEET := preload("res://assets/fx/wendigo/vine.png")
 const ANTICIP_FRAMES := 6
@@ -40,6 +41,7 @@ func _ready() -> void:
 
 
 func _physics_process(delta: float) -> void:
+	delta = EnemyTime.dt(delta)
 	_t += delta
 	var total: float = _warn + _grow + LINGER
 	if _t >= total:

@@ -1,6 +1,7 @@
 extends Node2D
 
 const Ortak := preload("res://scripts/canlilik/canlilik_ortak.gd")
+const KERTENKELE := preload("res://assets/canlilik/kertenkele.png")
 const AKBABA := preload("res://assets/canlilik/akbaba_golge.png")
 const AtmosphereMathScript := preload("res://scripts/atmosphere_math.gd")
 
@@ -15,13 +16,10 @@ const LIZARD_DIST := 16.0
 const LIZARD_DOWN := 10.0
 const LIZARD_WAIT := Vector2(10.0, 18.0)
 const LIZARD_LEG_FPS := 20.0
-## yukarıdan bakış, sağa dönük: T kuyruk, t kuyruk ucu, B gövde, H baş, L bacak
-const LIZARD_FRAMES := [
-	["..L.L...", "tTBBBBH.", "..L.L..."],
-	["...L.L..", "tTBBBBH.", ".L...L.."],
-]
-const LIZARD_COLORS := {"t": Color(0.36, 0.33, 0.19), "T": Color(0.42, 0.4, 0.22), "B": Color(0.46, 0.46, 0.25),
-	"H": Color(0.3, 0.28, 0.15), "L": Color(0.3, 0.26, 0.15)}
+const LIZARD_FRAME := 20
+const LIZARD_SCALE := 0.75
+const LIZARD_STEPS := [0, 1, 2, 1]
+const LIZARD_ORIGIN := [Vector2(10, 11), Vector2(10, 15), Vector2(10, 15), Vector2(10, 11)]
 const VULTURES := 2
 const VULTURE_ALPHA := 0.16
 const VULTURE_COLOR := Color(0.12, 0.08, 0.05)
@@ -209,6 +207,15 @@ static func vulture_state(v: Dictionary, t: float) -> Array:
 	return [p, vel.angle() - PI / 2.0, frame]
 
 
+static func lizard_row(l: Dictionary) -> int:
+	match int(l["state"]):
+		DART:
+			return Ortak.ROW_UP
+		BACK:
+			return Ortak.ROW_DOWN
+	return Ortak.ROW_RIGHT if bool(l["right"]) else Ortak.ROW_LEFT
+
+
 static func step_lizard(l: Dictionary, delta: float, players: PackedVector2Array) -> void:
 	l["t"] = float(l["t"]) + delta
 	var spot: Vector2 = l["spot"]
@@ -289,7 +296,7 @@ func _draw() -> void:
 		if st == AWAY:
 			continue
 		var moving: bool = st == DART or st == BACK
-		var frame: int = int(_t * LIZARD_LEG_FPS) % 2 if moving else 0
+		var frame: int = LIZARD_STEPS[int(_t * LIZARD_LEG_FPS) % LIZARD_STEPS.size()] if moving else 0
 		var bob: float = 0.0
 		if st == SIT:
 			var k: float = fmod(_t + float(l["off"]), float(l["bob"]))
@@ -298,22 +305,10 @@ func _draw() -> void:
 		if moving:
 			var s: float = clampf(float(l["t"]) / LIZARD_DART, 0.0, 1.0)
 			a *= (1.0 - smoothstep(0.6, 1.0, s)) if st == DART else smoothstep(0.0, 0.4, s)
-		_draw_lizard(Vector2(l["pos"]) + Vector2(0, bob), frame, moving, bool(l["right"]), st == DART, a)
+		_draw_lizard(Vector2(l["pos"]) + Vector2(0, bob), Vector2i(frame, lizard_row(l)), a)
 
 
-func _draw_lizard(p: Vector2, frame: int, moving: bool, right: bool, up: bool, a: float) -> void:
-	var rows: Array = LIZARD_FRAMES[frame]
-	for y in range(rows.size()):
-		var row: String = rows[y]
-		for x in range(row.length()):
-			var ch: String = row[x]
-			if ch == ".":
-				continue
-			var lx: int = x - 4
-			var ly: int = y - 1
-			var o: Vector2
-			if moving:
-				o = Vector2(ly, -lx) if up else Vector2(-ly, lx)
-			else:
-				o = Vector2(lx if right else -lx, ly)
-			draw_rect(Rect2(p + o, Vector2.ONE), Color(LIZARD_COLORS[ch], a))
+func _draw_lizard(p: Vector2, cell: Vector2i, a: float) -> void:
+	var origin: Vector2 = LIZARD_ORIGIN[cell.y]
+	var dst := Rect2((p - origin * LIZARD_SCALE).floor(), Vector2.ONE * LIZARD_FRAME * LIZARD_SCALE)
+	draw_texture_rect_region(KERTENKELE, dst, Rect2(cell * LIZARD_FRAME, Vector2.ONE * LIZARD_FRAME), Color(1, 1, 1, a))

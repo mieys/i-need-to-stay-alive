@@ -3,6 +3,7 @@
 $ErrorActionPreference = 'Stop'
 $proj = (Resolve-Path "$PSScriptRoot\..\..").Path
 $godot = "C:\Users\perva\Desktop\Ar$([char]0x015F)iv\Godot_v4.7.2-stable_win64.exe"
+if (-not (Test-Path $godot)) { $godot = Join-Path $env:USERPROFILE ".ziva\engines\godot\4.7.2\Godot.exe" }
 . "$proj\tools\fps_micro\hidden_launch.ps1"
 New-Item -ItemType Directory -Force (Join-Path $PSScriptRoot 'out') | Out-Null
 $log = Join-Path $PSScriptRoot 'out\gosteri_log.txt'

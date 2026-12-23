@@ -4,6 +4,7 @@ extends Sprite2D
 const PixelDraw := preload("res://scripts/pixel_draw.gd")
 const SHEET: Texture2D = preload("res://assets/fx/lich/ruh_alevi.png")
 const SHEET_SMALL: Texture2D = preload("res://assets/fx/lich/ruh_alevi_kucuk.png")
+const SHEET_CRIMSON: Texture2D = preload("res://assets/fx/lich/ruh_alevi_kizil.png")
 const NDIR := 32
 const NF := 6
 const ANIM_FPS := 14.0
@@ -39,8 +40,8 @@ static func staff_tip_global(sprite: Sprite2D, row: int) -> Vector2:
 	return sprite.to_global(sprite.offset + tip)
 
 
-func setup(dir: Vector2, small: bool) -> void:
-	texture = SHEET_SMALL if small else SHEET
+func setup(dir: Vector2, small: bool, crimson: bool = false) -> void:
+	texture = SHEET_CRIMSON if crimson else (SHEET_SMALL if small else SHEET)
 	hframes = NF
 	vframes = NDIR
 	texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST

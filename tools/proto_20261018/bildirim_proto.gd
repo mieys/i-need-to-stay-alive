@@ -1032,7 +1032,7 @@ func _run() -> void:
 	main.call("_on_world_event_announced", 7, "escort_van", ppos + Vector2(900, -420), 120.0, float(WARN_SECONDS), "Konvoyu Koru")
 	main.call("_on_merchant_spawned", ppos + Vector2(-1100, 600), [])
 	## autoload kullanan betikler -s derlemesinde preload edilemez (madde notu) -> çalışırken yüklenir
-	(load("res://scripts/gold_reward_fx.gd") as GDScript).call("hold", self, GOLD_REWARD, &"mission", ppos)
+	(load("res://scripts/gold_reward_fx.gd") as GDScript).call("hold", self, GOLD_REWARD, &"mission")
 	(load("res://scripts/mission_complete_window.gd") as GDScript).call("open", main, MISSION_DONE)
 	await _wait(0.75)
 

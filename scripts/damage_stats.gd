@@ -26,7 +26,7 @@ const SLOT := {
 	"s:sovalye_kiskirtma": "q", "s:sovalye_yansitma": "e", "s:sovalye_misilleme": "r",
 	"s:sovalye_bariyer": "e", "s:sovalye_kubbe": "r", "s:sovalye_pasif": "p",
 	"s:elara_sivisma": "e", "s:elara_gercek_hasar": "q", "s:elara_cift_tetik": "r",
-	"s:korsan_sicrayis": "q", "s:korsan_patlat": "q", "s:korsan_bomba": "e", "s:korsan_bombardiman": "r", "s:korsan_pasif": "p",
+	"s:korsan_sicrayis": "q", "s:korsan_patlat": "q", "s:korsan_bomba": "e", "s:korsan_gemi": "r", "s:korsan_pasif": "p",
 	"s:melek_can": "q", "s:melek_kalkan": "e", "s:melek_korku": "r", "s:melek_pasif": "p",
 	"s:necro_savasci": "q", "s:necro_okcu": "e", "s:necro_ordu": "r", "s:necro_ruh": "p",
 	"s:shaman_totem": "q", "s:shaman_kaya": "q", "s:shaman_totem_alan": "q", "s:shaman_kalkan_totemi": "e", "s:shaman_kalkan_alan": "e", "s:shaman_golem_alan": "r",
@@ -37,8 +37,10 @@ const SLOT := {
 	"s:pembe_cam": "e", "s:pembe_diken": "q", "s:pembe_isin": "r", "s:pembe_zirh": "p", "s:pembe_cam_patlama": "e", "s:pembe_silah": "q", "s:pembe_kalp": "q", "s:pembe_kale": "q",
 	"s:demirci_ors": "q", "s:demirci_sert_deri": "q", "s:demirci_sarsici": "q", "s:demirci_buldozer": "e", "s:demirci_yikim": "e", "s:demirci_tav": "r", "s:demirci_sertlesmis": "r",
 	"s:demirci_kizil_tav": "r", "s:demirci_pasif": "p",
+	"s:arashi_yumruk": "q", "s:arashi_alkis": "q", "s:arashi_tekme": "q", "s:arashi_donen": "q", "s:arashi_carpma": "q", "s:arashi_takla": "e", "s:arashi_hortum": "r", "s:arashi_pasif": "p",
+	"s:pixie_q": "q", "s:pixie_e": "e", "s:pixie_rq": "r", "s:pixie_re": "r",
 	"s:ruhani_tank": "f", "s:ruhani_can": "f", "s:ruhani_kalkan_bagi": "f",
-	"s:ruhani_para": "f", "s:ruhani_adc": "f", "s:ruhani_taktik": "f", "s:ruhani_savas_sevki": "f", "s:ruhani_toplayici": "f",
+	"s:ruhani_para": "f", "s:ruhani_adc": "f", "s:ruhani_taktik": "f", "s:ruhani_savas_sevki": "f", "s:ruhani_toplayici": "f", "s:ruhani_hucum": "f", "s:ruhani_zaman": "f",
 	"dot:shaman_pasif": "p", "s:hadime_pasif": "p",
 }
 
@@ -50,11 +52,11 @@ const NAMES := {
 	"s:kelebek_ruhu": "Savaş Kuşu lazeri", "s:evcil_peri": "Metanet Kuşu", "s:evcil_hayalet": "Hayalet örtüsü", "s:evcil_ayi": "Ayı", "s:evcil_dovuscu": "Dövüşçü Kedi",
 	"s:buyucu_sekme": "Sekme", "s:buyucu_arcane_patlama": "Arcane patlama", "s:buyucu_kasirga": "Hortum", "s:buyucu_buz_nova": "Don Nova",
 	"s:buyucu_meteor": "Meteor", "s:buyucu_degisim": "Set değişimi",
-	"s:assasin_dash2": "Şahin hamlesi", "s:assasin_gorunmez": "Gölge adımı", "s:assasin_dash": "Gölge hücumu", "s:assasin_pasif": "Gölge ikizi",
+	"s:assasin_dash2": "Şahin hamlesi", "s:assasin_gorunmez": "Gölge adımı", "s:assasin_dash": "Gölge düğümü", "s:assasin_pasif": "Gölge ikizi",
 	"s:sovalye_kiskirtma": "Kışkırtma", "s:sovalye_yansitma": "Yansıtma", "s:sovalye_misilleme": "Misilleme",
 	"s:sovalye_bariyer": "Koruma bariyeri", "s:sovalye_kubbe": "Koruma baloncuğu", "s:sovalye_pasif": "Dirençli duruş", "s:oakley_agac": "Hayat ağacı", "s:oakley_cicek": "Çiçek",
 	"s:elara_sivisma": "Sıvışma", "s:elara_gercek_hasar": "Gerçek hasar", "s:elara_cift_tetik": "Çift tetik",
-	"s:korsan_sicrayis": "Barut sıçrayışı", "s:korsan_bomba": "Bomba", "s:korsan_bombardiman": "Bombardıman",
+	"s:korsan_sicrayis": "Barut sıçrayışı", "s:korsan_bomba": "Bomba", "s:korsan_gemi": "Hayalet Gemi",
 	"s:melek_can": "Can basma", "s:melek_kalkan": "Kalkan yenileme", "s:melek_korku": "Kutsal korku", "s:melek_pasif": "Pasif",
 	"s:necro_savasci": "Savaşçılar", "s:necro_okcu": "Okçular", "s:necro_ordu": "Ölüler ordusu",
 	"s:shaman_totem": "Totem atışı", "s:shaman_kaya": "Yuvarlanan taş", "s:shaman_totem_alan": "Totem alanı", "s:shaman_kalkan_totemi": "Kalkan totemi", "s:shaman_kalkan_alan": "Totem alanı", "s:shaman_golem_alan": "Golem alanı",
@@ -65,8 +67,10 @@ const NAMES := {
 	"s:pembe_cam": "Pembe cam duvar", "s:pembe_diken": "Diken salvosu", "s:pembe_isin": "Kristal ışın", "s:pembe_zirh": "Pembe zırh", "s:pembe_cam_patlama": "Cam patlaması", "s:pembe_silah": "Cam silahlar", "s:pembe_kalp": "Kristal kalp", "s:pembe_kale": "Uçan kale",
 	"s:demirci_ors": "Örs patlaması", "s:demirci_sert_deri": "Kalın deri", "s:demirci_sarsici": "Sarsıcı patlama", "s:demirci_buldozer": "Buldozer", "s:demirci_yikim": "Yıkım topu",
 	"s:demirci_tav": "Tavlanmış çelik", "s:demirci_sertlesmis": "Sertleşmiş çelik", "s:demirci_kizil_tav": "Kızıl tav", "s:demirci_pasif": "Sağlam bünye",
+	"s:arashi_yumruk": "Rüzgar yumruğu", "s:arashi_alkis": "Rüzgar tokadı", "s:arashi_tekme": "Uçan tekme", "s:arashi_donen": "Dönen tekme", "s:arashi_carpma": "Yere çarpma", "s:arashi_takla": "Rüzgar taklası", "s:arashi_hortum": "Kasırga", "s:arashi_pasif": "Rüzgar örtüsü",
+	"s:pixie_q": "Peri ışıltısı", "s:pixie_e": "Kanat rüzgarı", "s:pixie_rq": "Güç dileği", "s:pixie_re": "Şifa dileği", "s:dost_pixie": "Pixie'nin desteği",
 	"s:ruhani_tank": "Tank", "s:ruhani_can": "Can", "s:ruhani_kalkan_bagi": "Kalkan bağı",
-	"s:ruhani_para": "Para", "s:ruhani_adc": "Güçlenme", "s:ruhani_taktik": "Taktiksel", "s:ruhani_savas_sevki": "Savaş şevki", "s:ruhani_toplayici": "Toplayıcı",
+	"s:ruhani_para": "Para", "s:ruhani_adc": "Güçlenme", "s:ruhani_taktik": "Taktiksel", "s:ruhani_savas_sevki": "Savaş şevki", "s:ruhani_toplayici": "Toplayıcı", "s:ruhani_hucum": "Hücum Çağrısı", "s:ruhani_zaman": "Zaman Kırılması",
 	"dot:shaman_pasif": "Totem aurası yanması", "s:hadime_pasif": "Ruh göçü", "s:evcil_slime": "Minik Cadı büyüsü",
 }
 
@@ -227,6 +231,7 @@ const UTIL_LABELS := {
 	"orbs": "Çekilen XP kristali", "xp_pulled": "Çekilen XP",
 	"taunt": "Üstüne çekilen yaratık", "hide": "Çalıya saklanma", "pounce": "Yetenek hedefine atlama",
 	"eaten": "Yenen yaratık", "chest": "Getirilen sandık", "found": "Toplanan eşya", "given": "Sepetten verilen eşya",
+	"push": "İtilen yaratık", "honey": "Verilen bal", "mark": "İşaretlenen yaratık",
 }
 const UTIL_DAMAGE := ["during_w", "during"]
 const UTIL_GOLD := ["gold", "discount", "profit"]
@@ -356,6 +361,8 @@ static func live_lines(slot: String, ink: Dictionary) -> PackedStringArray:
 			out.append(lbl.call("güç yükü", str(int(p.get("_talon_passive_stacks")))))
 		18:
 			out.append(lbl.call("güç (altından)", "+%d" % int(p.get("_korsan_gold_ap_applied"))))
+		63:
+			out.append(lbl.call("güç (peri neşesinden)", "+%d" % int(round(float(p.call("get_pixie_joy_power"))))))
 		51:
 			out.append(lbl.call("şans", "+%d" % int(round(float(p.get("_cadi_passive_luck"))))))
 	return out
@@ -394,6 +401,11 @@ const PET_SOURCES := {
 	"paskalya": ["s:evcil_paskalya"],
 	"damla": ["s:evcil_damla"],
 	"balon": ["s:evcil_balon"],
+	"fok": ["s:evcil_fok"],
+	"kaplumbaga": ["s:evcil_kaplumbaga"],
+	"ari": ["s:evcil_ari"],
+	"penguen": ["s:evcil_penguen"],
+	"baykus": ["s:evcil_baykus"],
 }
 
 

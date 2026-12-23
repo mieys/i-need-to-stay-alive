@@ -201,7 +201,7 @@ func _owner_art_local(art_y: float) -> Vector2:
 func process_heal(delta: float) -> void:
 	if owner_frozen():
 		return
-	_cooldown = maxf(0.0, _cooldown - delta)
+	_cooldown = maxf(0.0, _cooldown - delta * PetCatalog.cd_rate(owner_body))
 	if _cooldown > 0.0 or is_puppet or not owner_needs_heal():
 		return
 	_cooldown = PetCatalog.PERI_HEAL_INTERVAL

@@ -134,7 +134,7 @@ func _place_shop_console() -> void:
 	if not is_instance_valid(shop_console) or not is_instance_valid(_left_console):
 		return
 	shop_console.set_anchors_preset(Control.PRESET_TOP_LEFT)
-	shop_console.position = (_left_console.position + CONSOLE_SHOP.position).round()
+	shop_console.position = (_left_console.position + CONSOLE_SHOP).round()
 	_position_debug_button()
 
 
@@ -148,7 +148,7 @@ func _create_evo_upgrade() -> void:
 
 const UI_OPACITY_NODES: Array[String] = ["BottomBar", "CharacterCluster", "SkillBar", "GoldIndicator", "MinimapControl",
 	"ReviveHearts", "XPBar", "EnvanterToggleButton", "FpsLabel", "PartyPanelLayer/PartyPanel",
-	"DockFrame", "DockLegend", "DockDivider", "DockPet", "DockStats", "DockStatsToggle", "ShopConsole", "EvoUpgrade"]
+	"DockFrame", "DockDivider", "DockPet", "ShopConsole", "EvoUpgrade"]
 
 
 func _register_ui_opacity() -> void:
@@ -182,9 +182,9 @@ func _dock_soul_tab() -> void:
 	var st: Node = get_node_or_null("SoulTab")
 	if st == null or not is_instance_valid(_left_console):
 		return
-	if st.get_index() < _left_console.get_index():
+	if st.get_index() > _left_console.get_index():
 		move_child(st, _left_console.get_index())
-	st.call("dock_to", Rect2(_left_console.position + CONSOLE_SOUL.position, CONSOLE_SOUL.size))
+	st.call("dock_to", Rect2(_left_console.position, CONSOLE_SIZE))
 
 
 func _ensure_shard_indicator() -> void:
@@ -230,6 +230,13 @@ func _on_weapon_shards_changed(total: int) -> void:
 	if _shard_label and total != _shard_shown:
 		_shard_shown = total
 		_shard_label.text = str(total)
+		_tint_shard_count()
+
+
+func _tint_shard_count() -> void:
+	if not is_instance_valid(_left_console) or not is_instance_valid(_shard_label):
+		return
+	ShopConsoleScript.show_count(_shard_label, _shard_label.get_parent().get_child(0) as CanvasItem, _shard_shown, HudTheme.SHARD)
 
 
 func _left_stack_bottom() -> float:
@@ -314,23 +321,28 @@ func _layout_shop_inventory_buttons() -> void:
 	_shard_indicator.visible = true
 
 
-const CONSOLE_SIZE := Vector2(456.0, 126.0)
+const CONSOLE_SIZE := Vector2(429.0, 126.0)
 const SoulTabScript := preload("res://scripts/hud_soul_tab.gd")
-const CONSOLE_PLATE := Rect2(15.0, 15.0, 210.0, 45.0)
-const CONSOLE_SHOP := Rect2(231.0, 15.0, 210.0, 96.0)
-const CONSOLE_DIVIDER := Rect2(15.0, 63.0, 426.0, 6.0)
-const CONSOLE_GOLD := Rect2(15.0, 72.0, 108.0, 39.0)
-const CONSOLE_SHARD := Rect2(126.0, 72.0, 84.0, 39.0)
-const CONSOLE_SOUL := Rect2(213.0, 72.0, 84.0, 39.0)
-const CONSOLE_GOLD_ICON := 32.0
-const CONSOLE_SHARD_ICON := 32.0
+const ConsoleCellScript := preload("res://scripts/hud_console_cell.gd")
+const CONSOLE_BAG := Rect2(18.0, 15.0, 78.0, 93.0)
+const CONSOLE_SHOP := Vector2(102.0, 15.0)
+const CONSOLE_DIVIDER := Rect2(189.0, 21.0, 6.0, 84.0)
+const CONSOLE_GOLD := Rect2(204.0, 15.0, 207.0, 51.0)
+const CONSOLE_SHARD := Rect2(204.0, 69.0, 75.0, 39.0)
+const CONSOLE_ICON := 32.0
+const CONSOLE_BAG_PX := 2.0
+const CONSOLE_BAG_Y := 36.0
+const CONSOLE_TIP_W := 210.0
 const PixeloidBold: Font = preload("res://assets/fonts/PixeloidSans-Bold.ttf")
 var _left_console: Panel = null
+var _bag_cell: Control = null
+var _bag_tip: PanelContainer = null
 
 
 class _ConsoleDivider extends Control:
 	func _draw() -> void:
-		HudTrayKit.draw_divider(self, 0.0, size.x, 0.0)
+		draw_rect(Rect2(0.0, 0.0, 3.0, size.y), HudTheme.OUTLINE)
+		draw_rect(Rect2(3.0, 0.0, 3.0, size.y), Color(HudTheme.RIM_HI, 0.6))
 
 
 func _place_abs(c: Control, r: Rect2) -> void:
@@ -360,7 +372,7 @@ func _layout_left_console(left: float, top: float) -> void:
 		UISound.register_ui_opacity(_left_console)
 	var o := Vector2(left, top)
 	_place_abs(_left_console, Rect2(o, CONSOLE_SIZE))
-	_place_abs(envanter_toggle_button, Rect2(o + CONSOLE_PLATE.position, CONSOLE_PLATE.size))
+	_place_abs(envanter_toggle_button, Rect2(o + CONSOLE_BAG.position, CONSOLE_BAG.size))
 	_place_abs(gold_indicator, Rect2(o + CONSOLE_GOLD.position, CONSOLE_GOLD.size))
 	gold_indicator.visible = true
 	if is_instance_valid(_shard_indicator):
@@ -370,8 +382,8 @@ func _layout_left_console(left: float, top: float) -> void:
 	fps_label.grow_horizontal = Control.GROW_DIRECTION_END
 	fps_label.offset_left = left + CONSOLE_SIZE.x + 9.0
 	fps_label.offset_right = fps_label.offset_left + 120.0
-	fps_label.offset_top = top + CONSOLE_PLATE.position.y
-	fps_label.offset_bottom = top + CONSOLE_PLATE.end.y
+	fps_label.offset_top = top + CONSOLE_BAG.position.y
+	fps_label.offset_bottom = top + CONSOLE_BAG.end.y
 	fps_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
 	fps_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	fps_label.add_theme_font_size_override("font_size", 16)
@@ -385,19 +397,33 @@ func _layout_left_console(left: float, top: float) -> void:
 	_dock_soul_tab()
 
 
+func _refresh_bag_key() -> void:
+	if is_instance_valid(_bag_cell):
+		_bag_cell.call("set_plate", GameManager.get_action_hint_label("inventory"), false)
+
+
+func _open_bag_tip() -> void:
+	_close_bag_tip()
+	_bag_tip = ConsoleCellScript.make_tip(tr("ENVANTER"), GameManager.get_action_hint_label("inventory"), "", CONSOLE_TIP_W)
+	add_child(_bag_tip)
+	_bag_cell.call("place_tip", _bag_tip)
+
+
+func _close_bag_tip() -> void:
+	if is_instance_valid(_bag_tip):
+		_bag_tip.queue_free()
+	_bag_tip = null
+
+
 func _style_left_console() -> void:
-	HudTrayKit.style_plate_button(envanter_toggle_button)
-	envanter_toggle_button.text = tr("Envanter")
-	envanter_toggle_button.icon = HudTrayKit.BAG_ICON
-	envanter_toggle_button.expand_icon = false
-	envanter_toggle_button.alignment = HORIZONTAL_ALIGNMENT_LEFT
-	envanter_toggle_button.icon_alignment = HORIZONTAL_ALIGNMENT_LEFT
-	envanter_toggle_button.add_theme_constant_override("h_separation", 6)
-	envanter_toggle_button.add_theme_font_size_override("font_size", 32)
-	envanter_toggle_button.clip_text = false
-	envanter_toggle_button.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	if not is_instance_valid(_bag_cell):
+		_bag_cell = ConsoleCellScript.attach(envanter_toggle_button, HudTrayKit.BAG_ICON, CONSOLE_BAG_PX, CONSOLE_BAG_Y)
+		_connect_once(envanter_toggle_button.mouse_entered, _open_bag_tip)
+		_connect_once(envanter_toggle_button.mouse_exited, _close_bag_tip)
+		_connect_once(envanter_toggle_button.pressed, _close_bag_tip)
+	_refresh_bag_key()
 	_gold_indicator_normal_style = HudTrayKit.well()
-	for pair in [[gold_indicator, gold_indicator_label, CONSOLE_GOLD_ICON, HudTheme.PRICE], [_shard_indicator, _shard_label, CONSOLE_SHARD_ICON, HudTheme.SHARD]]:
+	for pair in [[gold_indicator, gold_indicator_label, 27, 12, HudTheme.PRICE], [_shard_indicator, _shard_label, 18, 6, HudTheme.SHARD]]:
 		var box: PanelContainer = pair[0]
 		if not is_instance_valid(box):
 			continue
@@ -405,7 +431,7 @@ func _style_left_console() -> void:
 		var m: MarginContainer = box.get_child(0) as MarginContainer
 		if m:
 			for side: String in ["left", "right"]:
-				m.add_theme_constant_override("margin_" + side, 6)
+				m.add_theme_constant_override("margin_" + side, int(pair[3]))
 			for side2: String in ["top", "bottom"]:
 				m.add_theme_constant_override("margin_" + side2, 0)
 			var hb: HBoxContainer = m.get_child(0) as HBoxContainer
@@ -414,15 +440,16 @@ func _style_left_console() -> void:
 				hb.add_theme_constant_override("separation", 6)
 				for c in hb.get_children():
 					if c is TextureRect:
-						(c as TextureRect).custom_minimum_size = Vector2.ONE * float(pair[2])
+						(c as TextureRect).custom_minimum_size = Vector2.ONE * CONSOLE_ICON
 						(c as TextureRect).texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 		var lb: Label = pair[1]
 		if lb:
 			lb.add_theme_font_override("font", PixeloidBold)
-			lb.add_theme_font_size_override("font_size", 18)
-			lb.add_theme_color_override("font_color", pair[3])
+			lb.add_theme_font_size_override("font_size", int(pair[2]))
+			lb.add_theme_color_override("font_color", pair[4])
 			lb.add_theme_color_override("font_outline_color", HudTheme.OUTLINE)
 			lb.add_theme_constant_override("outline_size", 0)
+	_tint_shard_count()
 
 
 const PAL_WINDOW_BG := Color(0.47, 0.39, 0.23, 1.0)
@@ -472,7 +499,12 @@ func _create_gold_gain_popup() -> void:
 	var fs: int = gold_indicator_label.get_theme_font_size("font_size") if gold_indicator_label else 40
 	if is_instance_valid(_left_console):
 		popup.anchor = _left_console
-		fs = 32
+		popup.well = gold_indicator
+		popup.value_label = gold_indicator_label
+		popup.add_theme_font_override("font", PixeloidBold)
+		popup.add_theme_color_override("font_color", HudTheme.PRICE)
+		popup.add_theme_color_override("font_outline_color", HudTheme.OUTLINE)
+		fs = 18
 	popup.add_theme_font_size_override("font_size", fs)
 	add_child(popup)
 
@@ -558,11 +590,15 @@ func _on_input_mode_changed(_joypad: bool) -> void:
 
 
 func _refresh_key_labels() -> void:
+	_refresh_bag_key()
 	for pair: Array in [[skill_icon, "skill"], [skill2_icon, "skill2"], [skill3_icon, "skill3"], [spirit_icon, "skill4"]]:
 		var icon_v: Variant = pair[0]
 		if icon_v == null or not is_instance_valid(icon_v):
 			continue
 		var icon: Node = icon_v as Node
+		if bool(icon.get("slot_mode")):
+			icon.call("set_key_hint", GameManager.get_action_hint_label(str(pair[1])), UISound.key_hint_visible(str(pair[1])))
+			continue
 		var lbl: Label = icon.get_node_or_null("KeyLabel") as Label
 		if lbl:
 			lbl.grow_horizontal = Control.GROW_DIRECTION_BOTH
@@ -635,49 +671,22 @@ func _layout_ability_icons() -> bool:
 		return false
 	if MobileUIScript.enabled and touch_controls != null:
 		return _layout_mobile_ability_icons()
-	var k: float = DOCK_SKILL_PX / SPIRIT_ICON_BASE_SIZE
-	var sz: float = SPIRIT_ICON_BASE_SIZE
-	var x: float = 0.0
 	var sig: String = ""
-	var placed: int = 0
-	for icon in [skill_icon, skill2_icon, skill3_icon, spirit_icon]:
+	var slots: Array = [[skill_icon, 0.0], [skill2_icon, DOCK_SKILL_STEP], [skill3_icon, DOCK_SKILL_STEP * 2.0], [spirit_icon, DOCK_SPIRIT_X], [passive_icon, DOCK_SMALL_X]]
+	for pair: Array in slots:
+		var icon: Control = pair[0]
 		if icon == null or not icon.visible:
 			continue
-		if placed > 0:
-			x += DOCK_SPIRIT_GAP if icon == spirit_icon else DOCK_SKILL_GAP
-		icon.offset_left = x / k
-		icon.offset_right = x / k + sz
+		var side: float = DOCK_SMALL_PX if icon == passive_icon else DOCK_SKILL_PX
+		icon.offset_left = float(pair[1])
+		icon.offset_right = float(pair[1]) + side
 		icon.offset_top = 0.0
-		icon.offset_bottom = sz
-		if not is_equal_approx(icon.frame_border, DOCK_SKILL_BORDER_PX / k):
-			icon.frame_border = DOCK_SKILL_BORDER_PX / k
-			icon.queue_redraw()
-		sig += "%s@%d," % [icon.name, int(x)]
-		x += DOCK_SKILL_PX
-		placed += 1
-	_dock_divider_px = x + DOCK_GROUP_GAP * 0.5 - 1.0
-	x += DOCK_GROUP_GAP
-	if passive_icon and passive_icon.visible:
-		var small: float = DOCK_SMALL_PX / k
-		var top: float = (DOCK_SKILL_PX - DOCK_SMALL_PX) * 0.5 / k
-		passive_icon.offset_left = x / k
-		passive_icon.offset_right = x / k + small
-		passive_icon.offset_top = top
-		passive_icon.offset_bottom = top + small
-		if not is_equal_approx(passive_icon.frame_border, DOCK_SMALL_BORDER_PX / k):
-			passive_icon.frame_border = DOCK_SMALL_BORDER_PX / k
-			passive_icon.queue_redraw()
-		var key_label: CanvasItem = passive_icon.get_node_or_null("KeyLabel") as CanvasItem
-		if key_label:
-			key_label.visible = false
-		sig += "P@%d," % int(x)
-		x += DOCK_SMALL_PX + DOCK_SMALL_GAP
-	_dock_pet_px = x
-	x += DOCK_SMALL_PX
-	_dock_row_px = x
+		icon.offset_bottom = side
+		sig += "%s," % icon.name
 	if sig == _ability_layout_sig:
 		return false
 	_ability_layout_sig = sig
+	_refresh_key_labels()
 	return true
 
 
@@ -774,85 +783,50 @@ func _update_ability_bar_frame() -> void:
 	var bar: Control = get_node_or_null("SkillBar")
 	if not bar:
 		return
-	var lo := Vector2(INF, INF)
-	var hi := Vector2(-INF, -INF)
-	for child in bar.get_children():
-		if child == ability_bar_frame or child == status_bar or not (child is Control):
-			continue
-		var c: Control = child
-		if not c.visible:
-			continue
-		lo.x = minf(lo.x, c.offset_left)
-		lo.y = minf(lo.y, c.offset_top)
-		hi.x = maxf(hi.x, c.offset_right)
-		hi.y = maxf(hi.y, c.offset_bottom)
 	if is_instance_valid(ability_bar_frame):
 		ability_bar_frame.visible = false
-	if lo.x == INF:
-		lo = Vector2.ZERO
-		hi = Vector2.ZERO
-	_icons_lo = lo
-	_icons_hi = hi
 	_layout_player_dock()
 	_update_status_bar_layout()
 
 
-const DOCK_H := 152.0
-const DOCK_UI_SCALE := 0.92
-const DOCK_PAD_TOP := 14.0
-const DOCK_PAD_RIGHT := 12.0
-const DOCK_BOTTOM_MARGIN := 30.0
-const DOCK_PORTRAIT_POS := Vector2(14.0, 12.0)
-const DOCK_PORTRAIT := 84.0
-const DOCK_BADGE_RECT := Rect2(29.0, 77.0, 54.0, 39.0)
-const DOCK_FACE_SCREEN_K := 3.0
-const DOCK_CONTENT_X := 112.0
-const DOCK_SKILL_PX := 64.0
-const DOCK_SKILL_BORDER_PX := 8.0
-const DOCK_SMALL_BORDER_PX := 4.0
-const DOCK_SKILL_GAP := 8.0
-const DOCK_SPIRIT_GAP := 14.0
-const DOCK_GROUP_GAP := 22.0
-const DOCK_SMALL_PX := 36.0
-const DOCK_SMALL_GAP := 4.0
-const DOCK_HEARTS_GAP := 10.0
-const DOCK_HEARTS_SIZE := Vector2(88.0, 64.0)
-const DOCK_HEARTS_TOP := 10.0
-const DOCK_HP_Y := 86.0
-const DOCK_HP_H := 24.0
-const DOCK_SHIELD_Y := 114.0
-const DOCK_SHIELD_H := 22.0
-const DOCK_VALUE_FS := 9
-const DOCK_BAR_RIGHT := 16.0
-const DOCK_LEGEND_OVERLAP := 12.0
-const DOCK_LEGEND_TOP := 6.0
-const DOCK_DIVIDER_COLOR := HudTheme.DIVIDER
+const DOCK_SIZE := Vector2(450.0, 189.0)
+const DOCK_BOTTOM_MARGIN := 18.0
+const DOCK_PAD := Vector2(15.0, 18.0)
+const DOCK_SKILL_PX := 84.0
+const DOCK_SKILL_STEP := 90.0
+const DOCK_SPIRIT_X := 285.0
+const DOCK_SMALL_X := 378.0
+const DOCK_SMALL_PX := 42.0
+const DOCK_DIVIDER_RECT := Rect2(273.0, 9.0, 3.0, 66.0)
+const DOCK_LOW_Y := 96.0
+const DOCK_LEVEL_SIZE := Vector2(60.0, 57.0)
+const DOCK_LEVEL_FS := 18
+const DOCK_BAR_X := 66.0
+const DOCK_BAR_W := 354.0
+const DOCK_BAR_H := 24.0
+const DOCK_BAR_STEP := 33.0
+const DOCK_SHIELD_KEY_W := 54.0
+const DOCK_HEARTS_SIZE := Vector2(240.0, 30.0)
+const DOCK_HEARTS_OUT := 15.0
+const DOCK_STATUS_GAP := 12.0
+const DOCK_STATUS_SCALE := 1.132
+const DOCK_EAR_LIFT := 48.0
 const MOBILE_HP_H := 22.0
 const MOBILE_SHIELD_H := 16.0
 const DOCK_BAR_GAP := 2.0
 const PixelBarScript: GDScript = preload("res://scripts/hud_pixel_bar.gd")
-const LobbyUIScript := preload("res://scripts/menu_lobby_ui.gd")
 const PortraitFaceScript := preload("res://scripts/portrait_face.gd")
-const LegendSlotsScript: GDScript = preload("res://scripts/hud_legend_slots.gd")
+const KeyPlateScript: GDScript = preload("res://scripts/hud_key_plate.gd")
 const PetSlotScript: GDScript = preload("res://scripts/hud_pet_slot.gd")
-const StatPanelScript: GDScript = preload("res://scripts/hud_stat_panel.gd")
-const StatToggleScript: GDScript = preload("res://scripts/hud_stat_toggle.gd")
-const DOCK_STATS_TOGGLE_RECT := Rect2(24.0, 122.0, 64.0, 20.0)
-const SHIELD_BAR_COLOR := HudTheme.SHIELD_BAR
+const VALUE_FONT: Font = preload("res://assets/fonts/PixeloidSans-Bold.ttf")
 
 var dock_frame: Panel = null
-var dock_legend: Control = null
 var dock_pet: Control = null
-var dock_stats: Control = null
-var dock_stats_toggle: Control = null
+var dock_shield_key: Control = null
 var dock_divider: ColorRect = null
 var dock_hp_bar: Control = null
 var dock_shield_bar: Control = null
-var _icons_lo := Vector2.ZERO
-var _icons_hi := Vector2.ZERO
-var _dock_divider_px: float = 0.0
-var _dock_pet_px: float = 0.0
-var _dock_row_px: float = 0.0
+var _status_lifted: bool = false
 
 
 func _create_player_dock() -> void:
@@ -867,15 +841,16 @@ func _create_player_dock() -> void:
 	if cluster:
 		move_child(dock_frame, cluster.get_index())
 	if not MobileUIScript.enabled:
-		dock_legend = Control.new()
-		dock_legend.name = "DockLegend"
-		dock_legend.set_script(LegendSlotsScript)
-		add_child(dock_legend)
-		move_child(dock_legend, dock_frame.get_index())
 		dock_divider = ColorRect.new()
 		dock_divider.name = "DockDivider"
-		dock_divider.color = DOCK_DIVIDER_COLOR
+		dock_divider.color = HudTheme.OUTLINE
 		dock_divider.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		var groove := ColorRect.new()
+		groove.color = Color(HudTheme.RIM_HI, 0.6)
+		groove.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		groove.position = Vector2(DOCK_DIVIDER_RECT.size.x, 0.0)
+		groove.size = DOCK_DIVIDER_RECT.size
+		dock_divider.add_child(groove)
 		add_child(dock_divider)
 		move_child(dock_divider, dock_frame.get_index() + 1)
 		dock_pet = Control.new()
@@ -885,17 +860,7 @@ func _create_player_dock() -> void:
 		move_child(dock_pet, dock_frame.get_index() + 1)
 		if cluster:
 			move_child(dock_pet, cluster.get_index() + 1)
-		dock_stats = Control.new()
-		dock_stats.name = "DockStats"
-		dock_stats.set_script(StatPanelScript)
-		add_child(dock_stats)
-		move_child(dock_stats, dock_frame.get_index())
-		dock_stats_toggle = Control.new()
-		dock_stats_toggle.name = "DockStatsToggle"
-		dock_stats_toggle.set_script(StatToggleScript)
-		add_child(dock_stats_toggle)
-		dock_stats_toggle.call("bind_panel", dock_stats)
-		_apply_tray_portrait(cluster)
+		_apply_tray_level(cluster)
 		_apply_tray_slots()
 		_apply_tray_minimap()
 	if revive_hearts:
@@ -915,18 +880,29 @@ func _create_player_dock() -> void:
 		dock_shield_bar = Control.new()
 		dock_shield_bar.name = "DockShieldBar"
 		dock_shield_bar.set_script(PixelBarScript)
-		dock_shield_bar.set("fill", SHIELD_BAR_COLOR)
-		dock_shield_bar.set("ratio", 0.0)
-		dock_shield_bar.set("text", "0/0")
+		dock_shield_bar.set("shield", true)
 		cluster.add_child(dock_shield_bar)
+		if not MobileUIScript.enabled:
+			dock_hp_bar.set("panel_space", true)
+			dock_shield_bar.set("panel_space", true)
+			dock_hp_bar.set("show_icon", true)
+			dock_shield_bar.set("show_icon", true)
+			dock_shield_bar.set("value_center", _dock_value_center())
+			dock_shield_bar.mouse_filter = Control.MOUSE_FILTER_PASS
+			dock_shield_key = KeyPlateScript.new()
+			dock_shield_key.name = "DockShieldKey"
+			dock_shield_key.visible = false
+			cluster.add_child(dock_shield_key)
 		var hp_span: float = maxf(float(health_bar.max_value), 0.001)
-		dock_hp_bar.call("set_values", clampf(float(health_bar.value) / hp_span, 0.0, 1.0), health_bar.tint_progress, health_value_label.text)
+		dock_hp_bar.call("set_values", clampf(float(health_bar.value) / hp_span, 0.0, 1.0), health_value_label.text)
 		var sh_span: float = float(item_shield_bar.max_value)
 		dock_shield_bar.call("set_values", clampf(float(item_shield_bar.value) / sh_span, 0.0, 1.0) if sh_span > 0.001 else 0.0,
-			SHIELD_BAR_COLOR, shield_value_label.text)
+			shield_value_label.text)
 	var bar: Control = get_node_or_null("SkillBar")
 	if bar:
 		bar.pivot_offset = Vector2.ZERO
+	if not MobileUIScript.enabled:
+		_connect_once(get_viewport().size_changed, _layout_player_dock)
 
 
 const MINIMAP_TRAY_EDGE := 12
@@ -956,22 +932,26 @@ func _apply_tray_minimap() -> void:
 	minimap.queue_redraw()
 
 
-func _apply_tray_portrait(cluster: Control) -> void:
+func _apply_tray_level(cluster: Control) -> void:
 	if cluster == null:
 		return
-	var frame: TextureRect = cluster.get_node_or_null("PortraitFrame") as TextureRect
-	var clip: Control = cluster.get_node_or_null("PortraitClip") as Control
-	if frame:
-		frame.texture = UIKit.tex("hud_avatar_tray.png")
-		frame.z_index = 0
-		if clip and frame.get_index() > clip.get_index():
-			cluster.move_child(frame, clip.get_index())
-	var badge: TextureRect = cluster.get_node_or_null("LevelBadge") as TextureRect
-	if badge:
-		badge.texture = UIKit.tex("hud_level_tray.png")
+	for n: String in ["PortraitFrame", "PortraitClip", "LevelBadge"]:
+		var old: CanvasItem = cluster.get_node_or_null(n) as CanvasItem
+		if old:
+			old.visible = false
+	var box := Panel.new()
+	box.name = "LevelBox"
+	box.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	box.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	box.add_theme_stylebox_override("panel", HudTrayKit.tray(0.0, 0.0))
+	cluster.add_child(box)
+	cluster.move_child(box, level_label.get_index())
+	level_label.add_theme_font_override("font", VALUE_FONT)
+	level_label.add_theme_color_override("font_color", HudTheme.ACCENT)
+	level_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	level_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	update_level(int(player.get("level")) if player != null and is_instance_valid(player) else 1)
 
-
-const TRAY_SPIRIT_ACCENT := HudTheme.EVO_EDGE
 
 func _apply_tray_slots() -> void:
 	for icon in [skill_icon, skill2_icon, skill3_icon, spirit_icon, passive_icon]:
@@ -980,24 +960,39 @@ func _apply_tray_slots() -> void:
 		var bg: CanvasItem = icon.get_node_or_null("BG") as CanvasItem
 		if bg:
 			bg.visible = false
-		icon.set("tray_frame", true)
-		icon.set("tray_layer_px", 1.0 if icon == passive_icon else 2.0)
-		icon.set("tray_accent", TRAY_SPIRIT_ACCENT if icon == spirit_icon else Color(0, 0, 0, 0))
-		icon.queue_redraw()
-	for slot in [dock_pet, dock_legend]:
-		if is_instance_valid(slot):
-			slot.set("tray_frame", true)
-			slot.queue_redraw()
+		if icon == passive_icon:
+			icon.setup_slot(HudTheme.RIM_HI, HudTheme.RIM_HI, 1.0, false)
+		elif icon == spirit_icon:
+			icon.setup_slot(HudTheme.EVO_EDGE, HudTheme.EVO_EDGE.lerp(HudTheme.OUTLINE, 0.45), 2.0, true)
+		else:
+			icon.setup_slot(HudTheme.PICK_HOVER, HudTheme.RIM_LO, 2.0, true)
+	if is_instance_valid(dock_pet):
+		dock_pet.set("slot_mode", true)
+		dock_pet.queue_redraw()
 
 
-func _dock_place(c: Control, r: Rect2) -> void:
+## Panelin ölçeği: ekran ölçeği kesirliyse (2560x1440 = 1,333) piksel sanatı ve yazılar düzensiz büyüyüp bulanık görünür; panel o
+## oranda küçülür (1440p'de 0,75), yani her panel birimi tam bir ekran pikseli olur. %25'ten fazla küçültmek gerekiyorsa dokunulmaz.
+static func dock_scale_for(screen_scale: float) -> float:
+	if screen_scale <= 1.0:
+		return 1.0
+	var k: float = floorf(screen_scale + 0.001) / screen_scale
+	return k if k > 0.749 else 1.0
+
+
+## r, alt-orta noktaya göre ölçeksiz panel birimleriyle verilir; k panelin tamamını o noktaya doğru küçültür.
+func _dock_place(c: Control, r: Rect2, k: float) -> void:
 	c.set_anchors_preset(Control.PRESET_CENTER_BOTTOM)
-	c.offset_left = r.position.x * DOCK_UI_SCALE
-	c.offset_top = r.position.y * DOCK_UI_SCALE
+	c.offset_left = r.position.x * k
+	c.offset_top = r.position.y * k
 	c.offset_right = c.offset_left + r.size.x
 	c.offset_bottom = c.offset_top + r.size.y
 	c.pivot_offset = Vector2.ZERO
-	c.scale = Vector2.ONE * DOCK_UI_SCALE
+	c.scale = Vector2.ONE * k
+
+
+func _dock_value_center() -> float:
+	return (PixelBarScript.ICON_SPACE + DOCK_BAR_W) * 0.5
 
 
 func _layout_player_dock() -> void:
@@ -1008,71 +1003,58 @@ func _layout_player_dock() -> void:
 	var cluster: Control = get_node_or_null("CharacterCluster")
 	if bar == null or cluster == null or not is_instance_valid(dock_frame):
 		return
-	var k: float = DOCK_SKILL_PX / SPIRIT_ICON_BASE_SIZE
-	bar.scale = Vector2.ONE * k * DOCK_UI_SCALE
-	var dock_w: float = DOCK_CONTENT_X + _dock_row_px + DOCK_HEARTS_GAP + DOCK_HEARTS_SIZE.x + DOCK_PAD_RIGHT
-	var legend_w: float = (LegendSlotsScript.PANEL_SIZE.x - DOCK_LEGEND_OVERLAP + LegendSlotsScript.WEAPON_EAR_OUT) if is_instance_valid(dock_legend) else 0.0
-	var x0: float = roundf(-(dock_w + legend_w) * 0.5)
-	var y0: float = -DOCK_BOTTOM_MARGIN - DOCK_H
-	_dock_place(dock_frame, Rect2(x0, y0, dock_w, DOCK_H))
-	_dock_place(cluster, Rect2(x0, y0, dock_w, DOCK_H))
-
-	bar.set_anchors_preset(Control.PRESET_CENTER_BOTTOM)
-	bar.offset_left = (x0 + DOCK_CONTENT_X - _icons_lo.x * k) * DOCK_UI_SCALE
-	bar.offset_top = (y0 + DOCK_PAD_TOP - _icons_lo.y * k) * DOCK_UI_SCALE
-	bar.offset_right = bar.offset_left + maxf(_icons_hi.x, 1.0)
-	bar.offset_bottom = bar.offset_top + maxf(_icons_hi.y, 1.0)
-	var small_y: float = y0 + DOCK_PAD_TOP + (DOCK_SKILL_PX - DOCK_SMALL_PX) * 0.5
+	var k: float = dock_scale_for(get_viewport().get_final_transform().get_scale().y)
+	var o := Vector2(-DOCK_SIZE.x * 0.5, -DOCK_BOTTOM_MARGIN - DOCK_SIZE.y)
+	var c: Vector2 = o + DOCK_PAD
+	_dock_place(dock_frame, Rect2(o, DOCK_SIZE).grow(-UIKit.DOCK_TRAY_GROW), k)
+	_dock_place(cluster, Rect2(o, DOCK_SIZE), k)
+	_dock_place(bar, Rect2(c, Vector2(DOCK_SMALL_X + DOCK_SMALL_PX, DOCK_SKILL_PX)), k)
 	if is_instance_valid(dock_divider):
-		_dock_place(dock_divider, Rect2(x0 + DOCK_CONTENT_X + _dock_divider_px, y0 + DOCK_PAD_TOP + 6.0, 2.0, DOCK_SKILL_PX - 12.0))
+		_dock_place(dock_divider, Rect2(c + DOCK_DIVIDER_RECT.position, DOCK_DIVIDER_RECT.size), k)
 	if is_instance_valid(dock_pet):
-		_dock_place(dock_pet, Rect2(x0 + DOCK_CONTENT_X + _dock_pet_px, small_y, DOCK_SMALL_PX, DOCK_SMALL_PX))
-
-	var pk: float = DOCK_PORTRAIT / 96.0
-	_cluster_rect(cluster, "PortraitFrame", Rect2(DOCK_PORTRAIT_POS, Vector2(DOCK_PORTRAIT, DOCK_PORTRAIT)))
-	_cluster_rect(cluster, "PortraitClip", Rect2((DOCK_PORTRAIT_POS + Vector2(12, 12) * pk).round(), Vector2(72, 72)))
-	var clip: Control = cluster.get_node_or_null("PortraitClip") as Control
-	if clip:
-		clip.pivot_offset = Vector2.ZERO
-		clip.scale = Vector2.ONE * pk
-	_cluster_rect(cluster, "LevelBadge", DOCK_BADGE_RECT)
-	_cluster_rect(cluster, "LevelLabel", DOCK_BADGE_RECT)
-
-	var bar_w: float = dock_w - DOCK_CONTENT_X - DOCK_BAR_RIGHT
+		_dock_place(dock_pet, Rect2(c + Vector2(DOCK_SMALL_X, DOCK_SMALL_PX), Vector2.ONE * DOCK_SMALL_PX), k)
+	var low: Vector2 = DOCK_PAD + Vector2(0.0, DOCK_LOW_Y)
+	_cluster_rect(cluster, "LevelBox", Rect2(low, DOCK_LEVEL_SIZE))
+	_cluster_rect(cluster, "LevelLabel", Rect2(low, DOCK_LEVEL_SIZE))
 	if dock_hp_bar:
-		dock_hp_bar.position = Vector2(DOCK_CONTENT_X, DOCK_HP_Y)
-		dock_hp_bar.size = Vector2(bar_w, DOCK_HP_H)
-		dock_hp_bar.set("value_fs", DOCK_VALUE_FS)
-		dock_hp_bar.set("icon_kind", "heart")
-		dock_hp_bar.set("merged", true)
-		dock_hp_bar.queue_redraw()
-	if dock_shield_bar:
-		dock_shield_bar.position = Vector2(DOCK_CONTENT_X, DOCK_SHIELD_Y)
-		dock_shield_bar.size = Vector2(bar_w, DOCK_SHIELD_H)
-		dock_shield_bar.set("value_fs", DOCK_VALUE_FS)
-		dock_shield_bar.set("icon_kind", "shield")
-		dock_shield_bar.set("merged", true)
-		dock_shield_bar.queue_redraw()
-
+		dock_hp_bar.position = low + Vector2(DOCK_BAR_X, 0.0)
+		dock_hp_bar.size = Vector2(DOCK_BAR_W, DOCK_BAR_H)
+	_layout_shield_row()
 	if revive_hearts:
 		if revive_hearts.has_method("set_dock_mode"):
 			revive_hearts.set_dock_mode(true)
-		_dock_place(revive_hearts, Rect2(Vector2(x0 + dock_w - DOCK_PAD_RIGHT - DOCK_HEARTS_SIZE.x, y0 + DOCK_HEARTS_TOP), DOCK_HEARTS_SIZE))
-	if is_instance_valid(dock_legend):
-		_dock_place(dock_legend, Rect2(Vector2(x0 + dock_w - DOCK_LEGEND_OVERLAP, y0 + DOCK_LEGEND_TOP), LegendSlotsScript.PANEL_SIZE))
-	if is_instance_valid(dock_stats):
-		var ns: Vector2 = StatPanelScript.node_size()
-		var legend_bottom: float = y0 + DOCK_LEGEND_TOP + LegendSlotsScript.PANEL_SIZE.y
-		var br := Vector2(roundf((x0 + DOCK_LEGEND_OVERLAP) * DOCK_UI_SCALE), roundf(legend_bottom * DOCK_UI_SCALE))
-		dock_stats.set_anchors_preset(Control.PRESET_CENTER_BOTTOM)
-		dock_stats.offset_left = br.x - ns.x
-		dock_stats.offset_top = br.y - ns.y
-		dock_stats.offset_right = br.x
-		dock_stats.offset_bottom = br.y
-		dock_stats.pivot_offset = Vector2.ZERO
-		dock_stats.scale = Vector2.ONE
-	if is_instance_valid(dock_stats_toggle):
-		_dock_place(dock_stats_toggle, Rect2(Vector2(x0, y0) + DOCK_STATS_TOGGLE_RECT.position, DOCK_STATS_TOGGLE_RECT.size))
+		_dock_place(revive_hearts, Rect2(Vector2(-o.x - DOCK_PAD.x - DOCK_HEARTS_SIZE.x, o.y - DOCK_HEARTS_OUT), DOCK_HEARTS_SIZE), k)
+
+
+func _layout_shield_row() -> void:
+	if dock_shield_bar == null:
+		return
+	var p: Vector2 = DOCK_PAD + Vector2(DOCK_BAR_X, DOCK_LOW_Y + DOCK_BAR_STEP)
+	var w: float = DOCK_BAR_W
+	if is_instance_valid(dock_shield_key) and dock_shield_key.visible:
+		var kw: float = dock_shield_key.call("fit_width", DOCK_SHIELD_KEY_W)
+		dock_shield_key.position = p + Vector2(DOCK_BAR_W - kw, 0.0)
+		dock_shield_key.size = Vector2(kw, DOCK_BAR_H)
+		w -= kw + 3.0
+	dock_shield_bar.position = p
+	dock_shield_bar.size = Vector2(w, DOCK_BAR_H)
+
+
+func _refresh_shield_row() -> void:
+	if not is_instance_valid(dock_shield_key) or player == null or not is_instance_valid(player):
+		return
+	var can: bool = ShieldEnchantDefs.can_toggle()
+	var on: bool = bool(player.get("mana_shield_on"))
+	var key: String = GameManager.get_action_hint_label("mana_shield").to_upper() if can else ""
+	if key != str(dock_shield_key.get("key")) or can != dock_shield_key.visible:
+		dock_shield_key.call("set_key", key)
+		dock_shield_key.visible = can
+		_layout_shield_row()
+	dock_shield_key.call("set_down", not on)
+	dock_shield_bar.call("set_dim", can and not on)
+	var tip: String = ShieldEnchantDefs.hud_tip()
+	if dock_shield_bar.tooltip_text != tip:
+		dock_shield_bar.tooltip_text = tip
 
 
 const MobileUIScript := preload("res://scripts/mobile_ui.gd")
@@ -2119,13 +2101,15 @@ func _update_status_bar_layout() -> void:
 	if MobileUIScript.enabled and touch_controls != null:
 		_layout_mobile_status_bar()
 		return
-	var bar: Control = status_bar.get_parent() as Control
-	var k: float = maxf(absf(bar.scale.x), 0.01) if bar else 1.0
-	var w: float = _icons_hi.x - _icons_lo.x
-	status_bar.offset_left = _icons_lo.x
-	status_bar.offset_right = _icons_hi.x
-	status_bar.offset_bottom = _icons_lo.y - (DOCK_PAD_TOP + 6.0) / k
-	status_bar.offset_top = status_bar.offset_bottom - STATUS_ROW_HEIGHT
+	var w: float = DOCK_SMALL_X + DOCK_SMALL_PX
+	var h: float = STATUS_ROW_HEIGHT * DOCK_STATUS_SCALE
+	status_bar.pivot_offset = Vector2.ZERO
+	status_bar.scale = Vector2.ONE * DOCK_STATUS_SCALE
+	status_bar.offset_left = 0.0
+	status_bar.offset_top = roundf(-DOCK_PAD.y - DOCK_STATUS_GAP - h - (DOCK_EAR_LIFT if _status_lifted else 0.0))
+	w /= DOCK_STATUS_SCALE
+	status_bar.offset_right = w
+	status_bar.offset_bottom = status_bar.offset_top + STATUS_ROW_HEIGHT
 	if status_buff_row:
 		status_buff_row.offset_left = 0.0
 		status_buff_row.offset_right = w * 0.5 - STATUS_CENTER_GAP
@@ -2139,6 +2123,10 @@ func _update_status_bar_layout() -> void:
 
 
 func _update_status_bar() -> void:
+	var lift: bool = is_instance_valid(evo_upgrade) and evo_upgrade.has_marks()
+	if lift != _status_lifted:
+		_status_lifted = lift
+		_update_status_bar_layout()
 	if not is_instance_valid(status_buff_row) or not is_instance_valid(status_debuff_row):
 		return
 	if not player or not is_instance_valid(player) or not player.has_method("get_status_effects"):
@@ -2309,8 +2297,6 @@ func _fit_portrait_pixel_perfect(tex: Texture2D) -> void:
 	var clip_size := Vector2(72, 72)
 	var k: float = 2.0 if tex.get_height() <= 48 else 1.0
 	var draw_size: Vector2 = tex.get_size() * k
-	if not MobileUIScript.enabled and tex.get_height() <= LobbyUIScript.FACE_ART:
-		draw_size = tex.get_size() * DOCK_FACE_SCREEN_K / (DOCK_PORTRAIT / 96.0 * DOCK_UI_SCALE)
 	portrait.set_anchors_preset(Control.PRESET_TOP_LEFT)
 	portrait.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	portrait.stretch_mode = TextureRect.STRETCH_SCALE
@@ -2501,7 +2487,7 @@ func update_health(current: float, max_value: float) -> void:
 	health_bar.tint_progress = health_color
 	_refresh_round_fill(health_bar)
 	if dock_hp_bar:
-		dock_hp_bar.call("set_values", pct, health_color, health_value_label.text)
+		dock_hp_bar.call("set_values", pct, health_value_label.text)
 
 
 func update_xp(current: float, needed: float) -> void:
@@ -2513,6 +2499,9 @@ func update_xp(current: float, needed: float) -> void:
 
 func update_level(level: int) -> void:
 	level_label.text = str(level)
+	if not MobileUIScript.enabled:
+		level_label.add_theme_font_size_override("font_size", DOCK_LEVEL_FS)
+		return
 	level_label.add_theme_font_size_override("font_size", 32 if level < 100 else 16)
 
 
@@ -2538,7 +2527,7 @@ func _on_item_shield_changed(current: float, max_value: float) -> void:
 			split = sp.y
 			txt = (txt + " " if txt != "" else "") + "+%d" % int(ceil(armor.x))
 		dock_shield_bar.call("set_split", split)
-		dock_shield_bar.call("set_values", sh_ratio, SHIELD_BAR_COLOR, txt)
+		dock_shield_bar.call("set_values", sh_ratio, txt)
 
 
 func _unhandled_input(event: InputEvent) -> void:
@@ -2915,6 +2904,10 @@ func _process(delta: float) -> void:
 	gold_indicator_label.text = str(GoldRewardFx.display_gold())
 	if dock_hp_bar and Engine.get_process_frames() % 10 == 0:
 		_refresh_dock_regen()
+		_refresh_shield_row()
+	elif is_instance_valid(dock_shield_key) and player != null and is_instance_valid(player) and dock_shield_key.visible \
+			and bool(player.get("mana_shield_on")) == bool(dock_shield_key.get("down")):
+		_refresh_shield_row()
 	if is_instance_valid(mobile_shield_button) and Engine.get_process_frames() % 20 == 0:
 		mobile_shield_button.visible = ShieldEnchantDefs.can_toggle()
 	if MobileUIScript.enabled and Engine.get_process_frames() % 20 == 0:
@@ -2975,6 +2968,8 @@ func _process(delta: float) -> void:
 			skill_icon.update_state(player.get_skill_progress(), player.is_skill_active(), player.skill_timer, player.get_skill_active_fraction())
 		if q_charges.is_empty() and player.has_method("get_necro_squad_charge_state"):
 			q_charges = player.get_necro_squad_charge_state("skill")
+		if q_charges.is_empty() and player.has_method("get_arashi_combo_state"):
+			q_charges = player.get_arashi_combo_state()
 		if skill_icon.has_method("set_charges"):
 			if q_charges.is_empty() or int(q_charges["max"]) <= 1:
 				skill_icon.set_charges(-1, 0, 0.0)

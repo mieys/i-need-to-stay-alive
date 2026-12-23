@@ -133,12 +133,12 @@ func test_party_panel_rows_show_hp_and_shield_numbers_inside_the_bars() -> void:
 	var PixelBar: GDScript = load("res://scripts/hud_pixel_bar.gd")
 	assert(row.health_bar.get_script() == PixelBar and row.shield_bar.get_script() == PixelBar, "masaüstü: oyuncu paneliyle aynı çubuk")
 	assert(row.health_label == null and row.shield_label == null, "sayı çubuğun içinde çizilir, ayrı etiket yok")
-	assert(bool(row.health_bar.get("merged")) and str(row.health_bar.get("icon_kind")) == "", "ikonsuz birleşik kip")
+	assert(not bool(row.health_bar.get("show_icon")) and not bool(row.health_bar.get("shield")) and bool(row.shield_bar.get("shield")), "ikonsuz; can kırmızı, kalkan mavi çubuk")
 	assert(str(row.health_bar.get("regen_text")) == "" and str(row.shield_bar.get("regen_text")) == "", "müttefikte yenilenme yazısı yok")
 	assert(_hp(row) == "640/800", "can sayısı HUD biçimiyle: %s" % _hp(row))
 	assert(_sh(row) == "150/400", "kalkan sayısı: %s" % _sh(row))
 	assert(row.health_bar.mouse_filter == Control.MOUSE_FILTER_IGNORE, "fareyi geçirir (satır ipucu)")
-	assert(row.health_bar.custom_minimum_size.y >= 22.0 and row.shield_bar.custom_minimum_size.y >= 18.0, "çubuk boyları eskisi gibi")
+	assert(row.health_bar.custom_minimum_size.y == 22.0 and row.shield_bar.custom_minimum_size.y == 20.0, "çubuk boyları eskisi gibi")
 	## Güncelleme: can düşünce sayı da düşer; kalkan kalmayınca yazı boşalır (çubuk görünür kalır).
 	a.health = 12.4
 	a.item_shield_hp = 0.0

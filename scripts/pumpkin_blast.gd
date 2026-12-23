@@ -1,6 +1,7 @@
 extends Node2D
 
 
+const EnemyTime := preload("res://scripts/enemy_time.gd")
 const AbilitiesScript := preload("res://scripts/enemy_abilities.gd")
 const LIFE := 0.28
 
@@ -24,6 +25,7 @@ func _ready() -> void:
 
 
 func _process(delta: float) -> void:
+	delta = EnemyTime.dt(delta)
 	_t += delta
 	if _t >= LIFE:
 		queue_free()

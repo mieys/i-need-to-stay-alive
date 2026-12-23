@@ -77,6 +77,7 @@ const ProjectileRangeScript := preload("res://scripts/projectile_range.gd")
 @export var muzzle_flash_scene: PackedScene
 @export var muzzle_flash_offset: float = 0.0
 @export var fire_from_barrel_tip: bool = false
+@export var muzzle_flash_at_tip: bool = false
 
 @export var target_highest_health: bool = false
 
@@ -132,7 +133,6 @@ func _effective_fire_wait() -> float:
 			wait = 1.0 / (1.0 / maxf(0.01, wait) + TRUE_DAMAGE_ATTACK_SPEED_BONUS / _base_fire_rate)
 	if is_instance_valid(enchant_behavior):
 		wait /= 1.0 + enchant_behavior.attack_speed_bonus()
-		wait /= 1.0 + enchant_behavior.combo_speed()
 		if _is_uzunkilic:
 			wait *= enchant_behavior.orbit_cd_mult()
 	var owner_p: Node = get_parent()
@@ -297,14 +297,13 @@ func set_yay_multishot_bonus(bonus: int) -> void:
 
 var enchant_behavior: Node = null
 const WeaponTraitsScript := preload("res://scripts/weapon_traits/weapon_traits.gd")
-const WeaponCombosScript := preload("res://scripts/weapon_combos.gd")
 var enchant_stats: Dictionary = {}
 var _enchant_extra_shot: bool = false
 var _shot_damage_mult: float = 1.0
 var _shot_angle_offset: float = 0.0
 
 
-func set_enchant(ench: Dictionary, combos: Array = []) -> void:
+func set_enchant(ench: Dictionary) -> void:
 	if is_instance_valid(enchant_behavior):
 		remove_child(enchant_behavior)
 		enchant_behavior.queue_free()
@@ -315,7 +314,6 @@ func set_enchant(ench: Dictionary, combos: Array = []) -> void:
 	_enchant_orig_props.clear()
 	if not ench.is_empty():
 		enchant_stats = EnchantDefs.resolve(ench, str(get_meta("shop_key", "")))
-		WeaponCombosScript.apply_stats(enchant_stats, str(get_meta("shop_key", "")), combos)
 		var ench_id: String = str(ench.get("id", ""))
 		var path: String = WeaponTraitsScript.script_path(ench_id) if WeaponTraitsScript.is_trait(ench_id) else "res://scripts/enchants/%s.gd" % ench_id
 		if not ResourceLoader.exists(path):
@@ -324,16 +322,14 @@ func set_enchant(ench: Dictionary, combos: Array = []) -> void:
 			var b := Node.new()
 			b.set_script(load(path))
 			b.name = "EnchantBehavior"
-			b.set("combos", combos.duplicate(true))
 			add_child(b)
 			b.setup(self, enchant_stats)
 			enchant_behavior = b
-	set_meta("combo_sig", WeaponCombosScript.signature(combos) if is_instance_valid(enchant_behavior) else "")
 	yay_multishot_bonus = 0 if (is_instance_valid(enchant_behavior) and enchant_behavior.overrides_multishot()) else _pure_yay_multishot
 	_recompute_attack_range()
 	_mag_refresh_capacity()
 	enchant_glow_tier = EnchantGlowScript.tier_for(ench)
-	var stat_tier: int = EnchantDefs.stat_tier(ench, enchant_glow_tier)
+	var stat_tier: int = enchant_glow_tier + EnchantDefs.plus_count(ench)
 	set_tier_damage_mult(tier_damage_mult_for(WeaponTierArt.key_from_scene(scene_file_path), stat_tier))
 	set_shop_fire_rate_mult(tier_fire_rate_mult(stat_tier))
 	if icon_sprite:
@@ -578,7 +574,6 @@ func _take_surge_mult() -> float:
 func on_enchant_event(event: String, data: Dictionary) -> void:
 	if is_instance_valid(enchant_behavior):
 		enchant_behavior.on_event(event, data)
-		enchant_behavior.combo_event(event, data)
 
 
 func _enchant_aoe_mult() -> float:
@@ -650,7 +645,6 @@ var _is_arcane: bool = false
 var _is_uzunkilic: bool = false
 const SWORD_AP_RATIO := 1.2
 const SwordSwingMath := preload("res://scripts/sword_swing_math.gd")
-const SalvoStrikeMath := preload("res://scripts/salvo_strike_math.gd")
 const SwordHitFxScene := preload("res://scenes/fx_sword_hit.tscn")
 var _is_dagger: bool = false
 const DaggerStabMath := preload("res://scripts/dagger_stab_math.gd")
@@ -834,16 +828,8 @@ func damage_stat_mult() -> float:
 	return WEAPON_DAMAGE_MULT
 
 
-var _mount_power: float = 1.0
-
-
-func set_mount_power(value: float) -> void:
-	_mount_power = value
-	_recompute_damage()
-
-
 func _recompute_damage() -> void:
-	damage = (_base_damage + _card_damage_bonus + _shop_damage_bonus) * _tier_damage_mult * damage_stat_mult() * _mount_power
+	damage = (_base_damage + _card_damage_bonus + _shop_damage_bonus) * _tier_damage_mult * damage_stat_mult()
 
 
 func set_shop_fire_rate_mult(mult: float) -> void:
@@ -887,35 +873,27 @@ const BOOMERANG_BASE_SPEED_MULT := 0.65
 func enchant_on_boomerang_apex(proj: Node2D) -> void:
 	if is_instance_valid(enchant_behavior):
 		enchant_behavior.on_boomerang_apex(proj)
-		if is_instance_valid(proj):
-			enchant_behavior.combo_emit("apex", {"pos": proj.global_position, "proj": proj})
 
 
 func enchant_on_boomerang_caught(proj: Node2D) -> void:
 	if is_instance_valid(enchant_behavior):
 		enchant_behavior.on_boomerang_caught(proj)
-		enchant_behavior.combo_emit("return", {"pos": (get_parent() as Node2D).global_position if get_parent() is Node2D else global_position})
 
 
 func enchant_on_boomerang_bounce(proj: Node2D, from_body: Node, to_body: Node) -> void:
 	if is_instance_valid(enchant_behavior):
 		enchant_behavior.on_boomerang_bounce(proj, from_body, to_body)
-		if is_instance_valid(to_body) and to_body is Node2D:
-			enchant_behavior.combo_emit("rico", {"t": to_body, "pos": (to_body as Node2D).global_position, "proj": proj,
-				"dmg": float(proj.get("damage")) * float(proj.get("bounce_dmg_mult")) if is_instance_valid(proj) and "bounce_dmg_mult" in proj else damage})
 
 
 func enchant_on_explode(proj: Node2D, pos: Vector2) -> void:
 	if is_instance_valid(enchant_behavior):
 		enchant_behavior.on_explode(proj, pos)
-		var r: float = float(proj.get("splash_radius")) if is_instance_valid(proj) and "splash_radius" in proj else 60.0
-		enchant_behavior.combo_emit("explode", {"pos": pos, "r": r, "victims": Enemy.get_enemies_near(get_tree(), pos, r)})
 
 
 func enchant_on_owner_damaged(amount: float, source: Node) -> float:
 	if not is_instance_valid(enchant_behavior):
 		return amount
-	return enchant_behavior.combo_hurt(enchant_behavior.on_owner_damaged(amount, source), source)
+	return enchant_behavior.on_owner_damaged(amount, source)
 
 
 func enchant_block_chance() -> float:
@@ -1386,10 +1364,6 @@ func _process_pembe_glow(delta: float) -> void:
 
 func _process(delta: float) -> void:
 	_process_pembe_glow(delta)
-	if _strike_t >= 0.0:
-		_strike_t += delta
-		if _strike_t >= _strike_dur:
-			_strike_t = -1.0
 	var owner_node := get_parent()
 	if owner_node and (owner_node.get("is_dead") == true or owner_node.get("is_downed") == true):
 		if continuous_beam:
@@ -1600,8 +1574,6 @@ func _item_first_hit(target: Node) -> bool:
 	return true
 
 
-
-
 func _item_hit_bonus(target: Node, first_hit: bool) -> float:
 	var p: Node = get_parent()
 	if p == null or not p.has_method("has_passive"):
@@ -1744,6 +1716,8 @@ func _start_reload() -> void:
 	if is_reloading or max_ammo <= 0:
 		return
 	is_reloading = true
+	if is_instance_valid(enchant_behavior):
+		enchant_behavior.on_reload()
 	_reload_progress = 0.0
 	_mag_idle_t = 0.0
 	_reload_scale = clampf(float(max_ammo - current_ammo) / float(max_ammo), 0.2, 1.0)
@@ -1755,14 +1729,10 @@ func _start_reload() -> void:
 			"base_pos": Vector2.ZERO, "base_scale": _icon_base_scale, "forward_deg": sprite_forward_angle_deg,
 			"external": true, "kill_tweens": _kill_punch_tween, "shells": shells})
 	_broadcast_reload(dur, shells)
-	if is_instance_valid(enchant_behavior):
-		enchant_behavior.combo_emit("reload", {"on": true})
 
 
 func _finish_reload(overshoot: float = 0.0) -> void:
 	is_reloading = false
-	if is_instance_valid(enchant_behavior):
-		enchant_behavior.combo_emit("reload", {"on": false})
 	current_ammo = max_ammo
 	_ramp_shots = 0
 	_reload_progress = 0.0
@@ -1838,6 +1808,7 @@ func _attack_origin() -> Vector2:
 
 const EnemyWorldBridgeScript := preload("res://scripts/enemy_world/enemy_world_bridge.gd")
 const EnemyQueryScript := preload("res://scripts/enemy_world/enemy_query.gd")
+const CrowdGuardScript := preload("res://scripts/crowd_guard.gd")
 
 func _get_nearest_enemy() -> Node2D:
 	var ew: Object = EnemyWorldBridgeScript.fog_world(get_tree())
@@ -1908,7 +1879,7 @@ func _find_enemy_on_facing_ray(origin: Vector2, dir: Vector2, reach: float, marg
 
 func _icon_facing_dir() -> Vector2:
 	var forward: float = deg_to_rad(sprite_forward_angle_deg)
-	var base_rot: float = icon_sprite.rotation - _strike_rot_now()
+	var base_rot: float = icon_sprite.rotation
 	var facing_angle: float = base_rot + forward
 	if mirror_icon_when_aiming_left and icon_sprite.get("flip_h") == true:
 		facing_angle = base_rot + PI - forward
@@ -1927,6 +1898,8 @@ func _make_facing_direction_target() -> Node2D:
 				TalonFormationMath.SALVO_MELEE_MARGIN)
 		if on_blade:
 			return on_blade
+		if fire_in_facing_direction:
+			return null
 	_facing_direction_target.position = global_position + facing_dir * reach
 	return _facing_direction_target
 
@@ -1936,100 +1909,18 @@ func _salvo_melee_reach() -> float:
 	return TalonFormationMath.SALVO_MELEE_REACH * maxf(0.25, grow_ratio * aoe_radius_multiplier * _enchant_aoe_mult())
 
 
-func _salvo_melee_strike_active() -> bool:
+func _salvo_melee_contact_active() -> bool:
 	return melee and fire_in_facing_direction and icon_sprite != null
 
 
 func cancel_melee_swing() -> void:
 	if not melee or icon_sprite == null:
 		return
-	salvo_strike_clear()
 	if _melee_swing_tween and _melee_swing_tween.is_valid():
 		_melee_swing_tween.kill()
 		icon_sprite.position = Vector2.ZERO
 		icon_sprite.scale = _icon_base_scale
 	_melee_swing_tween = null
-
-
-var _strike_kind: String = ""
-var _strike_t: float = -1.0
-var _strike_dur: float = 0.0
-var _strike_side: float = 1.0
-
-
-func _salvo_strike_kind() -> String:
-	if _is_uzunkilic:
-		return "sword"
-	if _is_dagger:
-		return "dagger"
-	if _is_topuz:
-		return "hammer"
-	if _is_pence:
-		return "scythe"
-	if _is_mizrak:
-		return "spear"
-	if _is_kalkan:
-		return "shield"
-	return ""
-
-
-func _salvo_strike_start() -> float:
-	var kind: String = _salvo_strike_kind()
-	if icon_sprite == null or kind == "":
-		return 0.0
-	if _melee_swing_tween and _melee_swing_tween.is_valid():
-		_melee_swing_tween.kill()
-	_melee_swing_tween = null
-	if _punch_tween and _punch_tween.is_valid():
-		_punch_tween.kill()
-	icon_sprite.scale = _icon_base_scale
-	icon_sprite.position = Vector2.ZERO
-	_strike_kind = kind
-	_strike_dur = SalvoStrikeMath.duration(kind, _effective_fire_wait())
-	_strike_t = 0.0
-	_strike_side = -_strike_side
-	return _strike_dur
-
-
-func salvo_strike_pose(outward_angle: float) -> Dictionary:
-	if _strike_t < 0.0 or _strike_dur <= 0.0 or _strike_kind == "":
-		return {"pos": Vector2.ZERO, "rot": 0.0}
-	return SalvoStrikeMath.sample(_strike_kind, _strike_t / _strike_dur, _strike_side, outward_angle)
-
-
-func _strike_rot_now() -> float:
-	if _strike_t < 0.0:
-		return 0.0
-	return float(salvo_strike_pose(0.0)["rot"])
-
-
-func salvo_strike_clear() -> void:
-	_strike_t = -1.0
-	_strike_kind = ""
-
-
-const SALVO_FALLBACK_HIT_SCENE: PackedScene = preload("res://scenes/fx_hit_slash_streak.tscn")
-
-func _salvo_melee_contact(target: Node2D, center: Vector2, real_hit: bool, final_damage: float, is_crit: bool, shield_pen: float,
-		direction: Vector2) -> void:
-	var speed: float = _melee_effect_speed_scale()
-	if _is_uzunkilic:
-		_sword_contact(target, center, real_hit, final_damage, is_crit, shield_pen, direction)
-	elif _is_topuz:
-		_topuz_contact(target, center, real_hit, final_damage, is_crit, shield_pen, direction)
-	elif _is_pence:
-		_pence_contact(target, center, real_hit, final_damage, is_crit, shield_pen, TirpanReapMath.segment_gap(speed), direction)
-	else:
-		if real_hit:
-			_spawn_melee_hit_fx(direction, _hit_fx_point(target, center), speed, hit_impact_scene if hit_impact_scene else SALVO_FALLBACK_HIT_SCENE)
-		if _is_dagger:
-			_dagger_contact(target, center, real_hit, final_damage, is_crit, shield_pen, DaggerStabMath.segment_gap(speed))
-		elif _is_mizrak:
-			_mizrak_contact(target, center, real_hit, final_damage, is_crit, shield_pen, direction, {}, speed, false)
-		elif _is_kalkan:
-			_kalkan_contact(target, center, real_hit, final_damage, is_crit, shield_pen, direction, {}, false)
-		else:
-			_melee_strike(target, center, real_hit, final_damage, is_crit, shield_pen)
 
 
 func _get_target_enemy() -> Node2D:
@@ -2317,7 +2208,7 @@ func _apply_beam_splash(center: Vector2, primary: Node2D, tick_damage: float, is
 	for i in range(mini(RBEAM_SPLASH_MAX, picks.size())):
 		var e: Node = picks[i][1]
 		BalanceLogScript.tag_weapon(self)
-		e.take_damage(tick_damage * RBEAM_SPLASH_RATIO, is_crit, shield_pen)
+		CrowdGuardScript.strike(e, true, tick_damage * RBEAM_SPLASH_RATIO, is_crit, shield_pen)
 
 
 func beam_targets() -> Array:
@@ -2455,7 +2346,7 @@ func _deal_beam_tick(target: Node2D, is_pierce: bool = false) -> void:
 	var is_crit: bool = first_hit or randf() < crit_chance + _passive_crit_bonus()
 	if is_crit:
 		final_damage *= crit_damage + _player_stat("item_crit_damage_bonus")
-		if icon_sprite and not is_pierce:
+		if icon_sprite and not is_pierce and not fire_in_facing_direction:
 			WeaponCritAnim.play_ranged(self, icon_sprite, _crit_key(), (target.global_position - global_position), Vector2.ZERO,
 				_icon_base_scale, recoil_distance)
 			if NetworkManager.net_active(self):
@@ -2601,12 +2492,9 @@ func _fire_at(target: Node2D) -> void:
 	var fire_extra: Dictionary = {}
 	if is_crit:
 		fire_extra["crit"] = true
-	var salvo_strike: bool = _salvo_melee_strike_active()
-	if salvo_strike:
-		var strike_dur: float = _salvo_strike_start()
-		if NetworkManager.net_active(self):
-			fire_extra["ss_dur"] = snappedf(strike_dur, 0.005)
-			_broadcast_weapon_fire_anim(direction, aim_pos, 0.0, fire_extra)
+	var salvo_contact: bool = _salvo_melee_contact_active()
+	if salvo_contact:
+		pass
 	elif melee and _is_uzunkilic:
 		_start_sword_swing(direction, aim_pos, is_crit)
 	elif melee and _is_dagger:
@@ -2658,8 +2546,10 @@ func _fire_at(target: Node2D) -> void:
 	shield_pen = cap_shield_pen(shield_pen, always_true_damage)
 
 	if melee:
-		if salvo_strike:
-			_salvo_melee_contact(target, target_pos_at_attack, target.has_method("take_damage"), final_damage, is_crit, shield_pen, direction)
+		if salvo_contact:
+			if _is_pence and target.has_method("take_damage"):
+				_play_hit_sound()
+			_melee_strike(target, target.global_position, target.has_method("take_damage"), final_damage, is_crit, shield_pen)
 		elif _is_uzunkilic:
 			get_tree().create_timer(SwordSwingMath.contact_delay(_melee_effect_speed_scale()), false).timeout.connect(
 				_sword_contact.bind(target, target_pos_at_attack, target.has_method("take_damage"), final_damage, is_crit, shield_pen, direction))
@@ -2691,7 +2581,7 @@ func _fire_at(target: Node2D) -> void:
 		else:
 			_melee_strike(target, target.global_position, target.has_method("take_damage"), final_damage, is_crit, shield_pen)
 		fired.emit(direction)
-		if not _is_kalkan and (not salvo_strike or target.has_method("take_damage")):
+		if not _is_kalkan and (not salvo_contact or target.has_method("take_damage")):
 			_play_attack_sound()
 		if ench:
 			ench.after_fire(target, _enchant_extra_shot)
@@ -2874,14 +2764,12 @@ func _melee_strike(target: Node2D, center: Vector2, real_hit: bool, final_damage
 		if ench:
 			ench.on_hit(target, final_damage, true, null)
 	var aoe_victims: Array = Enemy.get_enemies_near(get_tree(), center, melee_aoe_radius * aoe_radius_multiplier * _enchant_aoe_mult()) if real_hit else []
-	var aoe_share: float = melee_aoe_damage_percent + (ench.f("aoe_share") if ench else 0.0)
-	var swing: Array = [target] if target != null and target.has_method("take_damage") else []
 	for e in aoe_victims:
 		if e == target:
 			continue
 		if e.has_method("take_damage"):
 			BalanceLogScript.tag_weapon(self)
-			e.take_damage(final_damage * aoe_share, false, shield_pen, true)
+			e.take_damage(final_damage * melee_aoe_damage_percent, false, shield_pen, true)
 			_apply_knockback(e)
 			_apply_item_slow_on_hit(e)
 			if bleed_max_stacks > 0 and e.has_method("apply_bleed"):
@@ -2889,12 +2777,7 @@ func _melee_strike(target: Node2D, center: Vector2, real_hit: bool, final_damage
 			if not _shaman_burn_applied and e.has_method("try_shaman_weapon_burn"):
 				_shaman_burn_applied = e.try_shaman_weapon_burn()
 			if ench:
-				ench.on_hit(e, final_damage * aoe_share, false, null)
-			swing.append(e)
-	if ench and real_hit:
-		ench.combo_emit("swing", {"t": target, "victims": swing, "pos": target.global_position if target != null else center,
-			"dir": (center - global_position).normalized() if center.distance_to(global_position) > 1.0 else Vector2.RIGHT,
-			"dmg": final_damage, "seg": seg_gap})
+				ench.on_hit(e, final_damage * melee_aoe_damage_percent, false, null)
 
 
 var _sword_side: float = 1.0
@@ -3155,10 +3038,6 @@ func _mizrak_contact(target_v: Variant, center: Vector2, real_hit: bool, final_d
 			get_tree().create_timer(delay, false).timeout.connect(_mizrak_hit_one.bind(v, final_damage, is_crit, shield_pen, false, direction))
 	if not is_throw and show_fx:
 		MizrakThrustMath.schedule_hit_stars(self, plan, victims, 0.0, get_tree().current_scene, speed)
-	if not is_throw and is_instance_valid(enchant_behavior):
-		enchant_behavior.combo_emit("thrust", {"t": target, "victims": victims, "dir": direction, "dmg": final_damage,
-			"pos": target.global_position if target != null else center,
-			"end": MizrakThrustMath.point(plan, Vector2(MizrakThrustMath.LINE_X1, 0.0))})
 
 
 func _mizrak_hit_one(e_v: Variant, amount: float, is_crit: bool, shield_pen: float, is_primary: bool, direction: Vector2) -> void:
@@ -3344,9 +3223,6 @@ func _kalkan_contact(target_v: Variant, center: Vector2, real_hit: bool, final_d
 		_kalkan_hit_one(v, amount, is_crit, shield_pen, v == target, direction, plan)
 	if ench and ench.has_method("on_bash"):
 		ench.on_bash(victims, bool(plan.get("wall", false)))
-	if ench:
-		ench.combo_emit("bash", {"t": target, "victims": victims, "dir": direction, "pos": target.global_position if target != null else center,
-			"dmg": amount})
 	if show_fx:
 		KalkanBashMath.spawn_rings(get_tree().current_scene, victims, plan)
 	_play_attack_sound()
@@ -3639,7 +3515,7 @@ func _spawn_muzzle_flash(direction: Vector2) -> void:
 	var fx = muzzle_flash_scene.instantiate()
 	_pembe_tint(fx)
 	get_tree().current_scene.add_child(fx)
-	fx.global_position = _barrel_tip_global() if fire_from_barrel_tip else global_position + direction * muzzle_flash_offset
+	fx.global_position = _barrel_tip_global() if fire_from_barrel_tip or muzzle_flash_at_tip else global_position + direction * muzzle_flash_offset
 	fx.rotation = direction.angle() + muzzle_flash_rotation_offset
 	if NetworkManager.net_active(self):
 		var player_id: int = _vfx_peer()
@@ -3682,6 +3558,8 @@ func _hide_icon_if_still_flying() -> void:
 
 func _do_recoil(direction: Vector2, is_crit: bool = false) -> void:
 	if not icon_sprite:
+		return
+	if fire_in_facing_direction:
 		return
 	if is_crit and WeaponCritAnim.kind_of(_crit_key()) != "":
 		if _punch_tween and _punch_tween.is_valid():

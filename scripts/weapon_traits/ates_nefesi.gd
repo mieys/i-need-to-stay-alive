@@ -182,7 +182,6 @@ func process_extra(delta: float) -> void:
 			continue
 		var tip_mult: float = 1.0 + (f("tip_bonus") if float(sw[1]) >= TIP_FROM else 0.0)
 		hit(e, base_dmg * tip_mult)
-		combo_touch(e, base_dmg * tip_mult)
 		var id: int = e.get_instance_id()
 		seen[id] = true
 		if _ice():

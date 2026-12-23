@@ -2,13 +2,14 @@ extends RefCounted
 
 
 const Loc := preload("res://scripts/localization.gd")
-const SIMPLE_KEYS := ["uzayli", "araknea", "cin", "paskalya", "balon", "damla"]
+const SIMPLE_KEYS := ["uzayli", "araknea", "cin", "paskalya", "balon", "damla", "fok", "kaplumbaga", "ari", "baykus", "penguen"]
 const KEYS := ["kopek", "kelebek", "peri", "slime", "hayalet",
-	"uzayli", "araknea", "cin", "paskalya", "balon", "damla", "ayi", "dovuscu"]
+	"uzayli", "araknea", "cin", "paskalya", "balon", "damla", "fok", "kaplumbaga", "ari", "baykus", "penguen", "ayi", "dovuscu"]
 const DEFAULT_KEY := "kopek"
+const SHELVED := ["uzayli"]
 const NAMES := {"kopek": "Köpek", "kelebek": "Savaş Kuşu", "peri": "Metanet Kuşu", "slime": "Minik Cadı",
 	"hayalet": "Hayalet", "uzayli": "Uzaylı", "araknea": "Araknea", "cin": "Cin", "paskalya": "Paskalya Tavşanı", "balon": "Balon",
-	"damla": "Damla", "ayi": "Ayı", "dovuscu": "Dövüşçü Kedi"}
+	"damla": "Damla", "fok": "Fok", "kaplumbaga": "Kaplumbağa", "ari": "Arı", "penguen": "Yavru Penguen", "baykus": "Baykuş", "ayi": "Ayı", "dovuscu": "Dövüşçü Kedi"}
 const STATS := {
 	"uzayli": {"item_skill_shield_cost_reduction": 0.15},
 	"araknea": {"crit_chance_bonus": 0.06},
@@ -16,14 +17,20 @@ const STATS := {
 	"paskalya": {"consumable_bonus": 0.2},
 	"balon": {"pickup_range_percent": 0.5},
 	"damla": {"item_health_regen": 4.0},
+	"fok": {"all_damage_percent": 0.05},
+	"kaplumbaga": {"shielded_damage_reduction": 0.08},
+	"ari": {"all_damage_percent": 0.05},
+	"penguen": {"item_shield_regen_percent": 0.15},
+	"baykus": {"crit_chance_bonus": 0.10},
 }
 const STAT_LABELS := {
 	"item_skill_shield_cost_reduction": ["yetenek kalkan bedeli", "neg_pct"], "crit_chance_bonus": ["kritik şansı", "pct"],
 	"item_extra_gold_chance": ["fazladan altın şansı", "pct"], "heal_shield_power": ["iyileştirme ve kalkan gücü", "pct"],
 	"pickup_range_percent": ["toplama mesafesi", "pct"], "item_health_regen": ["can yenilenmesi", "flat"],
 	"luck": ["şans", "flat"], "consumable_bonus": ["yiyecek ve iksir etkisi", "pct"],
+	"all_damage_percent": ["hasar", "pct"], "item_shield_regen_percent": ["mana kalkanı yenilenmesi", "pct"], "shielded_damage_reduction": ["kalkan varken alınan hasar", "neg_pct"],
 }
-const FLYING := ["cin", "balon"]
+const FLYING := ["cin", "balon", "ari"]
 const VISUAL_SCALE := {"uzayli": 0.85, "kelebek": 0.7, "peri": 0.7}
 const KELEBEK_ATTACK_SPEED := 0.10
 const KELEBEK_CURRENT_HP_PERCENT := 0.08
@@ -74,9 +81,25 @@ const BALON_POP_STUN := 1.5
 const BALON_COOLDOWN := 45.0
 const DAMLA_SPLASH_EVERY := 8.0
 const DAMLA_RADIUS := 160.0
-const DAMLA_TARGETS := 6
 const DAMLA_SLOW := 0.3
 const DAMLA_SLOW_TIME := 6.0
+const FOK_WAVE_EVERY := 15.0
+const FOK_WAVE_RATIO := 0.6
+const FOK_WAVE_PUSH := 46.0
+const FOK_CROWD := 3
+const KAPLUMBAGA_SHIELD_RATIO := 0.10
+const KAPLUMBAGA_COOLDOWN := 30.0
+const PENGUEN_SLIDE_EVERY := 10.0
+const PENGUEN_SLIDE_RATIO := 0.4
+const PENGUEN_FREEZE_TIME := 2.5
+const PENGUEN_CROWD := 3
+const ARI_HONEY_EVERY := 30.0
+const ARI_HONEY_TIME := 8.0
+const ARI_HONEY_PERCENT := 0.08
+const BAYKUS_EVERY := 12.0
+const BAYKUS_MARK_TIME := 10.0
+const BAYKUS_CRIT_DAMAGE := 0.30
+const BAYKUS_RANGE := 230.0
 const PASKALYA_FORAGE_EVERY := 45.0
 const PASKALYA_FIRST_FORAGE := 25.0
 const PASKALYA_DIG_TIME := 3.0
@@ -98,7 +121,12 @@ const DESCRIPTIONS := {
 	"cin": "+10 şans. 5 dakikada bir yalnız sana bir sandık getirir (ilki 4. dakikada); sandık paylaşılmaz, dükkan sırasında açılır.",
 	"paskalya": "Yiyecek ve iksirlerden %20 daha çok etki alırsın. Çevredeki ağaç ve otlardan arada bir elma, et, mana iksiri ya da hız otu toplayıp sepetinde biriktirir (en çok 3). Canın %40'ın ya da manan %25'in altına düşünce koşup sana verir.",
 	"balon": "Altın, XP ve eşyaları %50 daha uzaktan toplarsın. Canın azaldıkça korkar; %30'un altına düşünce korkudan patlar: çevrendeki yaratıkları savurur ve 1,5 sn sersemletir (bosslar hariç). 45 sn sonra yeniden şişer.",
-	"damla": "+4 can yenilenmesi. 8 saniyede bir çevrendeki en yakın 6 yaratığa su sıçratıp ıslatır: 6 saniye %30 yavaşlarlar (önce henüz ıslak olmayanlar, bosslar hariç).",
+	"damla": "+4 can yenilenmesi. 8 saniyede bir çevrendeki tüm yaratıklara su sıçratıp ıslatır: 6 saniye %30 yavaşlarlar (bosslar hariç).",
+	"fok": "+%5 hasar. 15 saniyede bir kalabalığa doğru koca bir dalga yollar: dalga geçtiği yerdeki yaratıkları geri iter ve gücünün %60'ı kadar hasar verir (bosslar itilmez, yalnız hasar alır).",
+	"kaplumbaga": "Kalkanın varken aldığın hasar %8 azalır. Kalkanın kırılınca seni kabuk gibi saran yeni bir kalkan açar: kalkanının %10'u anında geri gelir. (30 sn bekleme)",
+	"ari": "+%5 hasar. 30 saniyede bir sana bal verir: 8 saniye boyunca bütün statların %8 artar (can, güç, silah hızı, kritik, kalkan, kalkan delme, sıvışma, hareket hızı ve diğerleri).",
+	"baykus": "+%10 kritik vuruş şansı. 12 saniyede bir çevrendeki en güçlü yaratığı işaretler: 10 saniye boyunca o yaratığa vurulan kritikler +%30 kritik hasar verir (takım arkadaşlarınınki de).",
+	"penguen": "+%15 mana kalkanı yenilenmesi. 10 saniyede bir kalabalığın içinden karnının üstünde kayar: değdiği yaratıklara gücünün %40'ı kadar hasar verir ve onları 2,5 saniye dondurur (bosslar donmaz, yalnız hasar alır).",
 	"ayi": "Dayanıklı tank: canı seninkinin 4 katıdır. Pençe atar, yere çakar ve kükreyip yakınındaki yaratıkları kendine çeker (bosslar hariç). Canı azalınca bir çalıya saklanıp kaybolur, 30 sn sonra dolu canla döner.",
 	"dovuscu": "Çevrendeki yaratıklara sıçrayıp hızlı yumruk ve tekmeler atar, hep yandan vurur (vuruş başına gücünün %15'i). Bir yeteneğin yaratığa isabet edince ona atlar: uçan tekme ve kombo, toplam gücünün %123'ü (her yetenek için 1 kez).",
 }
@@ -114,6 +142,11 @@ const FRAMES := {
 	"paskalya": ["res://assets/pets/paskalya/paskalya_frames.tres", &"idle_down"],
 	"balon": ["res://assets/pets/balon/balon_frames.tres", &"idle_down"],
 	"damla": ["res://assets/pets/damla/damla_frames.tres", &"idle_down"],
+	"fok": ["res://assets/pets/fok/fok_frames.tres", &"idle_down"],
+	"kaplumbaga": ["res://assets/pets/kaplumbaga/kaplumbaga_frames.tres", &"idle_down"],
+	"ari": ["res://assets/pets/ari/ari_frames.tres", &"idle_down"],
+	"baykus": ["res://assets/pets/baykus/baykus_frames.tres", &"idle_down"],
+	"penguen": ["res://assets/pets/penguen/penguen_frames.tres", &"idle_down"],
 	"ayi": ["res://assets/pets/ayi/ayi_frames.tres", &"otur"],
 	"dovuscu": ["res://assets/pets/dovuscu/dovuscu_frames.tres", &"idle"],
 }
@@ -127,11 +160,11 @@ static func is_valid(key: String) -> bool:
 
 ## Oyuncunun seçebileceği evcil mi (is_valid yalnız "tanımlı mı" der; rafa kaldırılanlar da tanımlıdır).
 static func is_playable(key: String) -> bool:
-	return is_valid(key)
+	return is_valid(key) and not SHELVED.has(key)
 
 
 static func playable_keys() -> Array:
-	return KEYS.duplicate()
+	return KEYS.filter(func(k: String) -> bool: return is_playable(k))
 
 
 static func is_simple(key: String) -> bool:
@@ -190,7 +223,7 @@ static func stat_lines(key: String) -> Array:
 
 static func selected() -> String:
 	var k: String = str(GameManager.selected_pet)
-	return k if is_valid(k) else DEFAULT_KEY
+	return k if is_playable(k) else DEFAULT_KEY
 
 
 static func display_name(key: String) -> String:
@@ -223,3 +256,7 @@ static func icon(key: String) -> Texture2D:
 			result = at
 	_icon_cache[key] = result
 	return result
+
+
+static func cd_rate(body: Node) -> float:
+	return float(body.call("pet_cd_rate")) if is_instance_valid(body) and body.has_method("pet_cd_rate") else 1.0

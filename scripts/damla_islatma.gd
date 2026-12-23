@@ -13,7 +13,6 @@ const HOP_HEIGHT := 6.0
 const FLIGHT := 0.32
 const ARC := 14.0
 const SPLASH_LIFE := 0.25
-const STILL_WET := 2.0
 const DROP_ART := [
 	"..O..",
 	".OLO.",
@@ -43,7 +42,7 @@ func drive(delta: float) -> bool:
 	_animate(delta)
 	if pet.is_puppet or not _active():
 		return false
-	timer -= delta
+	timer -= delta * PetCatalog.cd_rate(pet.owner_body)
 	if timer > 0.0:
 		return false
 	var targets: Array = pick_targets(pet.get_tree(), pet.owner_body.global_position)
@@ -54,8 +53,7 @@ func drive(delta: float) -> bool:
 	_hop = HOP_TIME
 	pet.send_act(ACT_SPLASH, pet.owner_body.global_position, float(targets.size()))
 	BalanceLogScript.on_util(SRC, "slow", float(targets.size()))
-	for e: Node2D in targets:
-		throw(pet, e, true)
+	throw(pet, targets, true)
 	return false
 
 
@@ -64,8 +62,7 @@ func remote(code: int, pos: Vector2, val: float) -> void:
 		return
 	_hop = HOP_TIME
 	var targets: Array = pick_targets(pet.get_tree(), pos)
-	for i in mini(targets.size(), maxi(1, int(val))):
-		throw(pet, targets[i], false)
+	throw(pet, targets.slice(0, maxi(1, int(val))), false)
 
 
 func _animate(delta: float) -> void:
@@ -97,79 +94,75 @@ static func wettable(e: Variant) -> bool:
 static func pick_targets(tree: SceneTree, center: Vector2) -> Array:
 	if tree == null:
 		return []
-	var dry: Array = []
-	var wet: Array = []
-	for e in EnemyQueryScript.candidates(tree, center, PetCatalog.DAMLA_RADIUS + 40.0):
-		if not wettable(e):
-			continue
-		var n: Node2D = e as Node2D
-		var d: float = n.global_position.distance_to(center)
-		if d > PetCatalog.DAMLA_RADIUS:
-			continue
-		var st: Variant = n.get("_slow_timer")
-		if st != null and float(st) > STILL_WET:
-			wet.append([d, n])
-		else:
-			dry.append([d, n])
-	var by_d := func(a: Array, b: Array) -> bool: return float(a[0]) < float(b[0])
-	dry.sort_custom(by_d)
-	wet.sort_custom(by_d)
 	var out: Array = []
-	for row: Array in dry + wet:
-		if out.size() >= PetCatalog.DAMLA_TARGETS:
-			break
-		out.append(row[1])
+	for e in EnemyQueryScript.candidates(tree, center, PetCatalog.DAMLA_RADIUS + 40.0):
+		if wettable(e) and (e as Node2D).global_position.distance_to(center) <= PetCatalog.DAMLA_RADIUS:
+			out.append(e)
 	return out
 
 
-static func throw(p: Node2D, e: Node2D, apply: bool) -> void:
+static func throw(p: Node2D, targets: Array, apply: bool) -> void:
 	var tree: SceneTree = p.get_tree()
 	var root: Node = tree.current_scene if tree != null else null
 	if root == null:
 		if apply:
-			_wet(e)
+			for e: Node2D in targets:
+				_wet(e)
 		return
-	var from: Vector2 = p.global_position + Vector2(0.0, -6.0)
-	var s := _sprite("drop", DROP_ART)
-	root.add_child(s)
-	s.global_position = from
-	var tw: Tween = s.create_tween()
-	tw.tween_method(func(u: float) -> void:
-		var to: Vector2 = e.global_position if is_instance_valid(e) else from
-		s.global_position = from.lerp(to, u) + Vector2(0.0, -sin(u * PI) * ARC)
-	, 0.0, 1.0, FLIGHT)
-	tw.tween_callback(func() -> void:
-		if apply:
-			_wet(e)
-		_splash(root, s.global_position)
-		s.queue_free()
-	)
+	var v := Volley.new()
+	v.from = p.global_position + Vector2(0.0, -6.0)
+	if apply:
+		v.on_land = _wet
+	for e: Node2D in targets:
+		v.targets.append(weakref(e))
+		v.ends.append(e.global_position)
+	v.drop_tex = _texture("drop", DROP_ART)
+	v.splash_tex = _texture("splash", SPLASH_ART)
+	v.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	v.z_index = 5
+	v.add_to_group("damla_su")
+	root.add_child(v)
+
+
+class Volley extends Node2D:
+	var from: Vector2
+	var on_land := Callable()
+	var targets: Array[WeakRef] = []
+	var ends := PackedVector2Array()
+	var drop_tex: Texture2D
+	var splash_tex: Texture2D
+	var age: float = 0.0
+	var landed: bool = false
+
+	func _process(delta: float) -> void:
+		age += delta
+		if not landed:
+			for i in targets.size():
+				var t: Object = targets[i].get_ref()
+				if t != null:
+					ends[i] = (t as Node2D).global_position
+			if age >= FLIGHT:
+				landed = true
+				if on_land.is_valid():
+					for r: WeakRef in targets:
+						on_land.call(r.get_ref() as Node2D)
+		if age >= FLIGHT + SPLASH_LIFE:
+			queue_free()
+		queue_redraw()
+
+	func _draw() -> void:
+		var tex: Texture2D = splash_tex if landed else drop_tex
+		var size: Vector2 = tex.get_size() * EntityScale.SIZE
+		var alpha: float = clampf(1.0 - (age - FLIGHT) / SPLASH_LIFE, 0.0, 1.0) if landed else 1.0
+		var u: float = clampf(age / FLIGHT, 0.0, 1.0)
+		for end: Vector2 in ends:
+			var at: Vector2 = end if landed else from.lerp(end, u) + Vector2(0.0, -sin(u * PI) * ARC)
+			draw_texture_rect(tex, Rect2(to_local(at) - size * 0.5, size), false, Color(1, 1, 1, alpha))
 
 
 static func _wet(e: Node2D) -> void:
 	if wettable(e):
 		e.apply_slow(PetCatalog.DAMLA_SLOW, PetCatalog.DAMLA_SLOW_TIME)
-
-
-static func _splash(root: Node, at: Vector2) -> void:
-	if root == null or not is_instance_valid(root):
-		return
-	var s := _sprite("splash", SPLASH_ART)
-	root.add_child(s)
-	s.global_position = at
-	var tw: Tween = s.create_tween()
-	tw.tween_property(s, "modulate:a", 0.0, SPLASH_LIFE)
-	tw.tween_callback(s.queue_free)
-
-
-static func _sprite(key: String, art: Array) -> Sprite2D:
-	var s := Sprite2D.new()
-	s.texture = _texture(key, art)
-	s.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
-	s.scale = Vector2.ONE * EntityScale.SIZE
-	s.z_index = 5
-	s.add_to_group("damla_su")
-	return s
 
 
 static func _texture(key: String, art: Array) -> Texture2D:

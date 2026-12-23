@@ -322,8 +322,15 @@ func _start_move(dir: Vector2, length: float, speed: float, dmg: float, kind: St
 		_end_move()
 		return
 	_move = {"dir": dir, "left": length, "speed": speed, "dmg": dmg, "kind": kind, "ids": {}}
-	_anim(anim_name, length / speed + 0.1)
+	_anim(_clip_or_attack(anim_name), length / speed + 0.1)
 	_event({"k": "netcap", "cap": speed * 1.1})
+
+
+func _clip_or_attack(anim_name: String) -> String:
+	var clips: Variant = e.get("special_textures")
+	if clips is Dictionary and not (clips as Dictionary).has(anim_name):
+		return "attack"
+	return anim_name
 
 
 func _move_step(delta: float) -> void:
@@ -468,9 +475,12 @@ func _begin_fireballs(target: Node2D) -> void:
 	_busy = FIRE_GAP * float(n) + 0.25
 	_lock(_busy)
 	_anim("attack", _busy)
+	var mark: WeakRef = weakref(target)
 	for i in range(n):
 		_after(0.15 + FIRE_GAP * float(i), func() -> void:
-			var t: Node2D = target if is_instance_valid(target) and target.get("is_dead") != true else _nearest_target(FIRE_RANGE + 150.0)
+			var t: Node2D = mark.get_ref() as Node2D
+			if t == null or t.get("is_dead") == true:
+				t = _nearest_target(FIRE_RANGE + 150.0)
 			if t == null:
 				return
 			var aim: Vector2 = t.global_position + _lead(t, e.global_position.distance_to(t.global_position) / FIRE_SPEED)
@@ -505,10 +515,12 @@ func _begin_bolts() -> void:
 	_busy = 0.6
 	_lock(0.6)
 	_anim("cast", 0.6)
-	for p: Node2D in _targets_in(BOLT_RANGE + 200.0):
+	for victim: Node2D in _targets_in(BOLT_RANGE + 200.0):
+		var mark: WeakRef = weakref(victim)
 		for i in range(BOLT_STRIKES + mini(_rage, 1)):
 			_after(BOLT_GAP * float(i), func() -> void:
-				if not is_instance_valid(p) or p.get("is_dead") == true:
+				var p: Node2D = mark.get_ref() as Node2D
+				if p == null or p.get("is_dead") == true:
 					return
 				var pos: Vector2 = p.global_position + _lead(p, BOLT_WARN * 0.7)
 				if GameManager.is_position_blocked_by_walls(pos):

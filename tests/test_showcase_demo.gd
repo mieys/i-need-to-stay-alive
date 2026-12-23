@@ -299,6 +299,39 @@ func test_dummy_shows_status_fx_and_aims_at_chest() -> void:
 	k.queue_free()
 
 
+func test_camera_is_locked_to_the_player() -> void:
+	var sc: Control = ShowcaseScript.new()
+	add_child(sc)
+	var m := Node2D.new()
+	var p := Node2D.new()
+	p.name = "Player"
+	m.add_child(p)
+	add_child(m)
+	sc.set("_main", m)
+	var cam: Camera2D = sc.get("_cam")
+	for at: Vector2 in [ShowcaseScript.HOME, Vector2(0, 200), Vector2(640, 384), Vector2(70, 10)]:
+		p.position = at
+		sc.call("_follow_player")
+		assert(cam.position.is_equal_approx(at + ShowcaseScript.CAM_LEAD), "kamera karakterle gider: %s -> %s" % [at, cam.position])
+	p.position = ShowcaseScript.HOME
+	sc.call("_follow_player")
+	assert(cam.position.is_equal_approx(ShowcaseScript.CENTER), "yerindeyken kadraj eskisi gibi")
+	sc.set("_main", null)
+	m.queue_free()
+	sc.queue_free()
+
+
+func test_preview_map_grass_covers_view_at_play_edges() -> void:
+	var h: Node = (load("res://scenes/antrenman_baked.tscn") as PackedScene).instantiate()
+	var used: Rect2i = (h.get_node("Yer/Zemin Çimen") as TileMapLayer).get_used_rect()
+	var ground := Rect2(Vector2(used.position) * 16.0, Vector2(used.size) * 16.0)
+	var half := Vector2(200, 130)
+	for corner: Vector2 in [Vector2.ZERO, Vector2(640, 384)]:
+		var view := Rect2(corner + ShowcaseScript.CAM_LEAD - half, half * 2.0)
+		assert(ground.encloses(view), "kenarda boşluk görünür: %s / %s" % [view, ground])
+	h.free()
+
+
 func test_dummy_body_reaches_the_aim_point() -> void:
 	var k: Node2D = DummyScript.new()
 	add_child(k)

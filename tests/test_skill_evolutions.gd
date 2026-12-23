@@ -12,7 +12,7 @@ const VampirMath: GDScript = preload("res://scripts/vampir_math.gd")
 
 ## Kullanıcının evrimlerini yazdığı karakterler (roster id) - 2026-09-30: Assasin Çocuk (5) eklendi.
 const PARTIAL_EVO := {16: {"skill": 5, "skill2": 5, "skill3": 4}} ## Pembe (madde 985-989): tüm yuvalar yazıldı ama R kullanıcı kararıyla 3 + final (öbür ultiler 2 + final) - EVO_CHARS şekil testine uymaz
-const EVO_CHARS := [14, 13, 10, 1, 8, 9, 7, 3, 5, 12, 4, 11, 15, 2, 17] ## 12 = Shaman, 4 = Büyücü Kız (2026-10-04), 11 = Necromancer (2026-10-11), 2 = Oakley (2026-10-21)
+const EVO_CHARS := [14, 13, 10, 1, 8, 9, 7, 3, 5, 12, 4, 11, 15, 2, 17, 18] ## 12 = Shaman, 4 = Büyücü Kız (2026-10-04), 11 = Necromancer (2026-10-11), 2 = Oakley (2026-10-21)
 
 var _spawned: Array[Node] = []
 var _prev_char_id: int = 1
@@ -216,7 +216,7 @@ func test_talon_matthew_base_nerfs_and_cooldowns() -> void:
 	talon.apply_skill_evolution("talon_r2", true)
 	assert(is_equal_approx(float(talon._skill2_timing_for(38)["cooldown"]), 7.0), "Çevik Hamle -%30")
 	assert(is_equal_approx(float(talon._skill_timing_for(36)["duration"]), float(e0["duration"]) + 2.0), "Uzun Girdap +2 sn")
-	assert(is_equal_approx(float(talon._skill3_timing_for(37)["duration"]), float(r0["duration"]) + 4.0), "Uzun Yansıma +4 sn")
+	assert(is_equal_approx(float(talon._skill3_timing_for(37)["duration"]), float(r0["duration"])), "Kırılan Ayna form süresini değiştirmez")
 	_cleanup()
 	var matthew := _make_player(3)
 	assert(is_equal_approx(float(matthew._skill_timing_for(43)["cooldown"]), 10.0), "Matthew Q temel bekleme 10 sn")
@@ -236,11 +236,11 @@ func test_talon_matthew_base_nerfs_and_cooldowns() -> void:
 func test_korsan_vampir_counts() -> void:
 	var korsan := _make_player(9)
 	var charges0: int = korsan.get_korsan_max_bomb_charges()
-	var radius0: float = korsan._korsan_bombardment_radius()
+	var radius0: float = korsan._korsan_ship_radius()
 	korsan.apply_skill_evolution("korsan_e1", true)
 	korsan.apply_skill_evolution("korsan_r1", true)
 	assert(korsan.get_korsan_max_bomb_charges() == 5 and charges0 < 5, "Dolu Cephanelik: 5 yük")
-	assert(is_equal_approx(korsan._korsan_bombardment_radius(), radius0 * 1.5), "Geniş Bombardıman +%50")
+	assert(is_equal_approx(korsan._korsan_ship_radius(), radius0 * 1.3), "Dolu Ambar +%30")
 	_cleanup()
 	var vampir := _make_player(13)
 	assert(VampirMath.BAT_COUNT == 6 and vampir._vampir_bat_count() == 6, "R temel 6 yarasa")

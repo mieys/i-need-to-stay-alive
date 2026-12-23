@@ -3,6 +3,31 @@ extends RefCounted
 
 const MODE_HORN := 0
 const MODE_STAMPEDE := 1
+const MODE_SLAM := 2
+
+const FINAL_ID := "minotaur9"
+const FINAL_CD_MULT := 0.45
+const FINAL_FIRST_CD := 1.0
+const FINAL_WINDUP_MULT := 0.75
+const FINAL_LANE_WIDTH := 120.0
+const FINAL_STAMPEDE_LANE_WIDTH := 92.0
+const FINAL_HORN_SPEED := 780.0
+const FINAL_STAMPEDE_TOP_SPEED := 640.0
+const FINAL_HORN_MAX_LEN := 760.0
+const FINAL_DAMAGE_MULT := 1.6
+const FINAL_FLING_DISTANCE := 270.0
+const FINAL_STAMPEDE_CHANCE := 0.4
+const FINAL_COMBO_MAX := 2
+const FINAL_COMBO_WINDUP := 0.45
+const FINAL_COMBO_RECOVER := 0.3
+const SLAM_RADIUS := 250.0
+const SLAM_WINDUP := 0.9
+const SLAM_DAMAGE_MULT := 1.2
+const SLAM_FLING_DISTANCE := 230.0
+const SLAM_CHANCE := 0.3
+const SLAM_CHANCE_CLOSE := 0.5
+const SLAM_MAX_DIST := 320.0
+const SLAM_SHAKE := 0.8
 
 const RANGE_MIN := 90.0
 const RANGE_MAX := 560.0
@@ -80,16 +105,34 @@ static func pick_mode(dist: float, roll: float) -> int:
 	return MODE_HORN
 
 
-static func horn_speed(t: float) -> float:
-	return lerpf(HORN_START_SPEED, HORN_SPEED, clampf(t / HORN_EASE_TIME, 0.0, 1.0))
+static func pick_mode_final(dist: float, roll: float, roll_slam: float) -> int:
+	if dist <= SLAM_MAX_DIST and roll_slam < SLAM_CHANCE:
+		return MODE_SLAM
+	if dist >= STAMPEDE_MIN_DIST and roll < FINAL_STAMPEDE_CHANCE:
+		return MODE_STAMPEDE
+	return MODE_HORN
 
 
-static func stampede_speed(current: float, delta: float) -> float:
-	return move_toward(current, STAMPEDE_TOP_SPEED, STAMPEDE_ACCEL * delta)
+static func horn_speed(t: float, final: bool = false) -> float:
+	return lerpf(HORN_START_SPEED, FINAL_HORN_SPEED if final else HORN_SPEED, clampf(t / HORN_EASE_TIME, 0.0, 1.0))
 
 
-static func horn_length(dist_to_target: float) -> float:
-	return clampf(dist_to_target + HORN_OVERSHOOT, HORN_MIN_LEN, HORN_MAX_LEN)
+static func stampede_speed(current: float, delta: float, final: bool = false) -> float:
+	return move_toward(current, FINAL_STAMPEDE_TOP_SPEED if final else STAMPEDE_TOP_SPEED, STAMPEDE_ACCEL * delta)
+
+
+static func horn_length(dist_to_target: float, final: bool = false) -> float:
+	return clampf(dist_to_target + HORN_OVERSHOOT, HORN_MIN_LEN, FINAL_HORN_MAX_LEN if final else HORN_MAX_LEN)
+
+
+static func lane_width(mode: int, final: bool) -> float:
+	if mode == MODE_HORN:
+		return FINAL_LANE_WIDTH if final else LANE_WIDTH
+	return FINAL_STAMPEDE_LANE_WIDTH if final else STAMPEDE_LANE_WIDTH
+
+
+static func slam_hit(player_pos: Vector2, boss_pos: Vector2) -> bool:
+	return player_pos.distance_to(boss_pos) <= SLAM_RADIUS + PLAYER_HIT_RADIUS
 
 
 static func turn_toward(dir: Vector2, target_dir: Vector2, max_angle: float) -> Vector2:

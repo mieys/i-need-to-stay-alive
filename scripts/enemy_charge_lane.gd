@@ -1,6 +1,7 @@
 extends Node2D
 
 
+const EnemyTime := preload("res://scripts/enemy_time.gd")
 const TEXEL := 2.0
 const TILE_LEN := 14
 const SCROLL_TEXELS_PER_SEC := 34.0
@@ -44,6 +45,7 @@ func _ready() -> void:
 
 
 func _process(delta: float) -> void:
+	delta = EnemyTime.dt(delta)
 	_t += delta
 	var total: float = _warn + FADE_OUT
 	if _t >= total:

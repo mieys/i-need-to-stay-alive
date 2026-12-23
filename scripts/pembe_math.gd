@@ -2,6 +2,7 @@ extends RefCounted
 
 
 const EnemyQueryScript := preload("res://scripts/enemy_world/enemy_query.gd")
+const EnemyAimScript := preload("res://scripts/enemy_aim.gd")
 
 const CHAR_ID := 16
 const WALL_SKILL_ID := 54
@@ -255,8 +256,8 @@ const EVO_R_FEAR_TIME := 3.0
 const EVO_R_TINT := 0.14
 
 
-static func is_priority_target(e: Object) -> bool:
-	return e != null and is_instance_valid(e) and (e.get("is_elite") == true or e.get("is_boss") == true)
+static func is_priority_target(e: Variant) -> bool:
+	return is_instance_valid(e) and (e.get("is_elite") == true or e.get("is_boss") == true)
 
 
 const R_DURATION := 8.0
@@ -266,7 +267,7 @@ const R_FIRST_TICK := 0.6
 const R_DAMAGE_RATIO := 2.2
 const EVO_R_PUSH := 40.0
 const EVO_R_CD_MULT := 100.0 / 130.0
-const R_TURN_RATE := deg_to_rad(25.0)
+const R_TURN_RATE := deg_to_rad(50.0)
 const R_HOVER := 14.0
 const R_BEAM_W := 32.0
 const R_SHAKE := 0.32
@@ -352,31 +353,32 @@ static func chest_offset(facing: String) -> Vector2:
 static func beam_targets(tree: SceneTree, origin: Vector2, a: float, half_w: float) -> Array:
 	var d := Vector2.from_angle(a)
 	var r: float = maxf(80.0, half_w + 60.0)
+	var end: Vector2 = origin + d * R_BEAM_LEN
 	var seen: Dictionary = {}
 	var out: Array = []
 	var s: float = 0.0
 	while s <= R_BEAM_LEN + r:
-		for e in EnemyQueryScript.candidates(tree, origin + d * s, r):
+		for e in EnemyQueryScript.candidates(tree, origin + d * s, r + EnemyAimScript.MAX_LIFT):
 			if not is_instance_valid(e) or e.get("is_dead") == true:
 				continue
 			var id: int = (e as Object).get_instance_id()
 			if seen.has(id):
 				continue
-			var body: Vector2 = body_center(e as Node2D)
-			var rel: Vector2 = body - origin
-			var along: float = rel.dot(d)
-			if along < -half_w or along > R_BEAM_LEN:
+			seen[id] = true
+			var n := e as Node2D
+			var feet: float = (body_center(n) - origin).dot(d)
+			var chest: float = feet - EnemyAimScript.lift(n) * d.y
+			if maxf(feet, chest) < -half_w or minf(feet, chest) > R_BEAM_LEN:
 				continue
 			var br: float = float(e.get("_body_radius")) if e.get("_body_radius") != null else 12.0
-			if absf(rel.cross(d)) <= half_w + R_HIT_PAD + br * 0.5:
-				seen[id] = true
+			if EnemyAimScript.segment_distance(n, origin, end) <= half_w + R_HIT_PAD + br * 0.5:
 				out.append(e)
 		s += r * 1.6
 	return out
 
 
 static func aim_point(e: Node2D) -> Vector2:
-	return preload("res://scripts/enemy_aim.gd").point(e)
+	return EnemyAimScript.point(e)
 
 
 static func body_center(e: Node2D) -> Vector2:

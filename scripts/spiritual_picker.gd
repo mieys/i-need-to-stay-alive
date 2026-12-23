@@ -26,13 +26,17 @@ const DESC_MIN_FONT_SIZE := 24
 const DESC_MIN_HEIGHT := 72.0
 var _fit_queued: bool = false
 var _columns: int = 3
+var _solo: bool = true
 
 
 func setup(columns: int = 3) -> void:
 	_columns = columns
+	_solo = not NetworkManager.net_active(self)
 	_build()
 	var prev: String = GameManager.selected_spiritual
-	select(prev if SpiritualSkillsScript.is_valid(prev) and MetaProgressScript.is_unlocked(MetaProgressScript.SPIRIT, prev) else SpiritualSkillsScript.DEFAULT_ID)
+	if not SpiritualSkillsScript.is_valid(prev) or not MetaProgressScript.is_unlocked(MetaProgressScript.SPIRIT, prev):
+		prev = SpiritualSkillsScript.DEFAULT_ID
+	select(SpiritualSkillsScript.resolve_for_mode(prev, _solo))
 
 
 func _build() -> void:
@@ -68,13 +72,15 @@ func _build() -> void:
 		if locked:
 			btn.tooltip_text += "
 " + MetaProgressScript.lock_text(MetaProgressScript.SPIRIT, id)
+		if SpiritualSkillsScript.solo_blocked(id, _solo):
+			btn.tooltip_text += "\n" + tr(SpiritualSkillsScript.SOLO_LOCK_TEXT)
 		btn.pressed.connect(_on_icon_pressed.bind(id))
 		btn.mouse_entered.connect(_set_hover.bind(id))
 		btn.mouse_exited.connect(_set_hover.bind(""))
 		btn.focus_entered.connect(_set_hover.bind(id))
 		btn.focus_exited.connect(_set_hover.bind(""))
 		frame.add_child(btn)
-		if locked:
+		if locked or SpiritualSkillsScript.solo_blocked(id, _solo):
 			LockBadgeScript.attach(frame)
 		frame.add_child(_make_select_ring())
 		grid.add_child(frame)
@@ -102,8 +108,9 @@ func _build() -> void:
 
 
 func _on_icon_pressed(id: String) -> void:
-	if not MetaProgressScript.is_unlocked(MetaProgressScript.SPIRIT, id):
+	if not MetaProgressScript.is_unlocked(MetaProgressScript.SPIRIT, id) or SpiritualSkillsScript.solo_blocked(id, _solo):
 		return
+	SpiritualSkillsScript.forget_parked()
 	select(id)
 	picked.emit(id)
 

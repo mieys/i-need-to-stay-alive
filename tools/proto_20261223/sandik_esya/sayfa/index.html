@@ -1,0 +1,24 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<title>Sandıktan çıkan eşya</title>
+<style>
+@font-face { font-family: m5x7; src: url(m5x7.ttf); }
+@font-face { font-family: pixeloid; src: url(PixeloidSans-Bold.ttf); }
+html, body { margin: 0; background: #140e09; color: #f3e6cc; font: 32px/1 m5x7; }
+nav { display: flex; flex-wrap: wrap; gap: 9px; padding: 12px; align-items: center; }
+button { font: 32px/1 m5x7; color: #c4b090; background: #271a11; border: 3px solid #4b3320; padding: 3px 15px 9px; cursor: pointer; }
+button:hover { background: #3e2b1c; }
+button.on { background: #f0c070; border-color: #6a4416; color: #24160a; }
+button:focus-visible { outline: 3px solid #f3e6cc; }
+.ara { width: 15px; }
+canvas { display: block; width: 100%; max-width: calc((100vh - 130px) * 16 / 9); margin: 0 auto; }
+</style>
+</head>
+<body>
+<nav id="nav"></nav>
+<canvas id="c" width="1920" height="1080"></canvas>
+<script src="proto.js"></script>
+</body>
+</html>

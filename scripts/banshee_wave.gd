@@ -1,6 +1,7 @@
 extends Node2D
 
 
+const EnemyTime := preload("res://scripts/enemy_time.gd")
 const AbilitiesScript := preload("res://scripts/enemy_abilities.gd")
 const PembeWall := preload("res://scripts/pembe_wall.gd")
 
@@ -67,6 +68,7 @@ func get_night_glow_energy() -> float:
 
 
 func _physics_process(delta: float) -> void:
+	delta = EnemyTime.dt(delta)
 	_t += delta
 	if _t >= _warn + _fire:
 		queue_free()

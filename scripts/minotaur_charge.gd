@@ -26,6 +26,28 @@ var _broke_wall: bool = false
 var _pose: int = MathScript.POSE_NONE
 var _last_process_msec: int = 0
 var forced_mode: int = -1
+var _final: bool = false
+var _final_checked: bool = false
+var _combo_left: int = 0
+var _combo_next: bool = false
+var _last_mode: int = -1
+
+
+func _detect_final() -> void:
+	if _final_checked:
+		return
+	var id: String = str(e.get_meta("creature_id", ""))
+	if id == "":
+		return
+	_final_checked = true
+	_final = id == MathScript.FINAL_ID
+	if _final:
+		_cd = MathScript.FINAL_FIRST_CD
+
+
+func _cd_roll() -> float:
+	var cd: float = randf_range(MathScript.CD_MIN, MathScript.CD_MAX)
+	return cd * MathScript.FINAL_CD_MULT if _final else cd
 
 
 func setup(owner_enemy: Node2D) -> void:
@@ -39,6 +61,7 @@ func blocks_melee() -> bool:
 
 
 func process(delta: float, player: Node2D, dist: float) -> void:
+	_detect_final()
 	var now: int = Time.get_ticks_msec()
 	if phase != Phase.CHASE and now - _last_process_msec > MathScript.ABORT_GAP_MSEC:
 		_abort()
@@ -58,7 +81,9 @@ func _process_chase(delta: float, player: Node2D, dist: float) -> void:
 	_cd -= delta
 	if _cd > 0.0:
 		return
-	if not _valid_target(player) or dist < MathScript.RANGE_MIN or dist > MathScript.RANGE_MAX:
+	if not _valid_target(player) or dist > MathScript.RANGE_MAX:
+		return
+	if dist < MathScript.RANGE_MIN and not _final:
 		return
 	if not bool(e.call("_has_line_of_sight", player)):
 		_cd = 0.4
@@ -67,7 +92,16 @@ func _process_chase(delta: float, player: Node2D, dist: float) -> void:
 
 
 func _begin_windup(player: Node2D, dist: float) -> void:
-	mode = forced_mode if forced_mode >= 0 else MathScript.pick_mode(dist, randf())
+	if forced_mode >= 0:
+		mode = forced_mode
+	elif _combo_next:
+		mode = MathScript.MODE_HORN
+	elif _final:
+		var slam_roll: float = 1.0 if _last_mode == MathScript.MODE_SLAM else (randf() * (MathScript.SLAM_CHANCE / MathScript.SLAM_CHANCE_CLOSE) if dist < MathScript.RANGE_MIN else randf())
+		mode = MathScript.pick_mode_final(dist, randf(), slam_roll)
+		_last_mode = mode
+	else:
+		mode = MathScript.pick_mode(dist, randf())
 	phase = Phase.WINDUP
 	_t = 0.0
 	_lane_shown = false
@@ -81,13 +115,26 @@ func _begin_windup(player: Node2D, dist: float) -> void:
 
 
 func _windup_time() -> float:
-	return MathScript.STAMPEDE_STOP_TIME if mode == MathScript.MODE_STAMPEDE else MathScript.WINDUP_TIME
+	if mode == MathScript.MODE_SLAM:
+		return MathScript.SLAM_WINDUP
+	if _combo_next:
+		return MathScript.FINAL_COMBO_WINDUP
+	var base: float = MathScript.STAMPEDE_STOP_TIME if mode == MathScript.MODE_STAMPEDE else MathScript.WINDUP_TIME
+	return base * MathScript.FINAL_WINDUP_MULT if _final else base
+
+
+func _warn_time() -> float:
+	return minf(MathScript.WINDUP_TIME - MathScript.AIM_LOCK_AT, _windup_time() - 0.15)
 
 
 func _process_windup(delta: float, player: Node2D) -> void:
 	_t += delta
 	_lock(0.25)
-	var lock_at: float = _windup_time() - (MathScript.WINDUP_TIME - MathScript.AIM_LOCK_AT)
+	if mode == MathScript.MODE_SLAM:
+		if _t >= _windup_time():
+			_do_slam()
+		return
+	var lock_at: float = _windup_time() - _warn_time()
 	if _t < lock_at:
 		if _valid_target(player):
 			_dir = (player.global_position - e.global_position).normalized()
@@ -104,15 +151,15 @@ func _show_lane(player: Node2D) -> void:
 	var length: float
 	if horn:
 		var dist_to: float = e.global_position.distance_to(player.global_position) if _valid_target(player) else MathScript.HORN_MIN_LEN
-		length = MathScript.horn_length(dist_to)
+		length = MathScript.horn_length(dist_to, _final)
 	else:
 		length = MathScript.STAMPEDE_RUN_LEN
 	var clipped: float = MathScript.clip_travel(e.global_position, _dir, length, _blocked_cb())
 	_lane_clipped = clipped < length - 0.5
 	length = clipped
 	_planned_length = length
-	var warn: float = MathScript.WINDUP_TIME - MathScript.AIM_LOCK_AT
-	var data: Dictionary = {"dir": _dir, "length": length, "width": MathScript.LANE_WIDTH if horn else MathScript.STAMPEDE_LANE_WIDTH,
+	var warn: float = _warn_time()
+	var data: Dictionary = {"dir": _dir, "length": length, "width": MathScript.lane_width(mode, _final),
 			"warn": warn, "mode": mode}
 	_abilities_script().spawn_synced_world_fx(e.get_tree(), "charge_lane", e.global_position, data, e)
 
@@ -136,11 +183,11 @@ func _process_charge(delta: float, player: Node2D) -> void:
 	if _valid_target(player):
 		toward = (player.global_position - e.global_position).normalized()
 	if horn:
-		_speed = MathScript.horn_speed(_t)
+		_speed = MathScript.horn_speed(_t, _final)
 		if _t < MathScript.HORN_HOMING_TIME:
 			_dir = MathScript.turn_toward(_dir, toward, deg_to_rad(MathScript.HORN_HOMING_DEG) * delta)
 	else:
-		_speed = MathScript.stampede_speed(_speed, delta)
+		_speed = MathScript.stampede_speed(_speed, delta, _final)
 		_dir = MathScript.turn_toward(_dir, toward, deg_to_rad(MathScript.STAMPEDE_TURN_DEG) * delta)
 	var step: float = minf(_speed * delta, _travel_left)
 	var from: Vector2 = e.global_position
@@ -169,7 +216,7 @@ func _process_charge(delta: float, player: Node2D) -> void:
 
 
 func _hit_radius() -> float:
-	var lane_w: float = MathScript.LANE_WIDTH if mode == MathScript.MODE_HORN else MathScript.STAMPEDE_LANE_WIDTH
+	var lane_w: float = MathScript.lane_width(mode, _final)
 	return lane_w * 0.5 + MathScript.HIT_MARGIN
 
 
@@ -192,23 +239,62 @@ func _check_hits(from: Vector2, to: Vector2) -> void:
 func _hit_player(p: Node2D) -> void:
 	_hit_count += 1
 	var dmg: float = float(e.get("contact_damage")) * MathScript.HORN_DAMAGE_MULT
+	if _final:
+		dmg *= MathScript.FINAL_DAMAGE_MULT / MathScript.HORN_DAMAGE_MULT
 	if _broke_wall:
 		dmg *= MathScript.BROKE_WALL_DAMAGE_MULT
 	_abilities_script().deal_special_damage(p, dmg, e, "minotaur", true)
 	var fling: Vector2 = MathScript.fling_direction(_dir, e.global_position, p.global_position)
+	_fling_player(p, fling, MathScript.FINAL_FLING_DISTANCE if _final else MathScript.FLING_DISTANCE)
+	_emit_vfx("minotaur_impact", {"pos": p.global_position, "dir": fling, "power": 0.45})
+
+
+func _fling_player(p: Node2D, fling: Vector2, distance: float) -> void:
 	if p.is_in_group("remote_players"):
 		var peer_id: int = int(p.get("peer_id"))
 		if peer_id > 0:
-			NetworkManager.forward_player_fling_to_peer.rpc_id(peer_id, fling, MathScript.FLING_DISTANCE)
+			NetworkManager.forward_player_fling_to_peer.rpc_id(peer_id, fling, distance)
 	elif p.has_method("apply_boss_fling"):
-		p.call("apply_boss_fling", fling, MathScript.FLING_DISTANCE)
-	_emit_vfx("minotaur_impact", {"pos": p.global_position, "dir": fling, "power": 0.45})
+		p.call("apply_boss_fling", fling, distance)
+
+
+func _do_slam() -> void:
+	var center: Vector2 = e.global_position
+	for p: Node in _abilities_script().damageable_players(e.get_tree()):
+		if not is_instance_valid(p) or not (p is Node2D):
+			continue
+		if p.get("is_indoors") == true or p.get("is_in_merchant_zone") == true or p.get("is_downed") == true:
+			continue
+		var pos: Vector2 = (p as Node2D).global_position + Vector2(0.0, MathScript.FEET_OFFSET)
+		if not MathScript.slam_hit(pos, center):
+			continue
+		_abilities_script().deal_special_damage(p, float(e.get("contact_damage")) * MathScript.SLAM_DAMAGE_MULT, e, "minotaur", true)
+		var away: Vector2 = (pos - center).normalized() if pos.distance_to(center) > 1.0 else Vector2.DOWN
+		_fling_player(p as Node2D, away, MathScript.SLAM_FLING_DISTANCE)
+	for k in 3:
+		_emit_vfx("minotaur_impact", {"pos": center + Vector2.from_angle(TAU * float(k) / 3.0) * MathScript.SLAM_RADIUS * 0.6, "dir": Vector2.DOWN, "power": 1.0})
+	_emit_vfx("minotaur_impact", {"pos": center, "dir": Vector2.DOWN, "power": 1.0})
+	phase = Phase.RECOVER
+	_t = 0.0
+	_recover_time = MathScript.RECOVER_TIME
+	_set_pose(MathScript.POSE_RISE)
 
 
 func _end_charge(by_wall: bool) -> void:
 	phase = Phase.RECOVER
 	_t = 0.0
 	_recover_time = MathScript.RECOVER_WALL_TIME if by_wall else MathScript.RECOVER_TIME
+	if _final and not by_wall and mode == MathScript.MODE_HORN:
+		if _combo_next:
+			_combo_left -= 1
+		else:
+			_combo_left = MathScript.FINAL_COMBO_MAX
+		_combo_next = _combo_left > 0
+		if _combo_next:
+			_recover_time = MathScript.FINAL_COMBO_RECOVER
+	else:
+		_combo_next = false
+		_combo_left = 0
 	_set_pose(MathScript.POSE_RISE)
 	if by_wall:
 		_emit_vfx("minotaur_impact", {"pos": e.global_position + _dir * 28.0, "dir": -_dir, "power": 0.6})
@@ -218,7 +304,7 @@ func _process_recover(delta: float) -> void:
 	_t += delta
 	_lock(0.25)
 	if _t >= _recover_time:
-		_finish(randf_range(MathScript.CD_MIN, MathScript.CD_MAX))
+		_finish(0.0 if _combo_next else _cd_roll())
 
 
 func _finish(next_cd: float) -> void:
@@ -231,6 +317,8 @@ func _finish(next_cd: float) -> void:
 func _abort() -> void:
 	if phase == Phase.CHASE:
 		return
+	_combo_next = false
+	_combo_left = 0
 	_finish(1.0)
 
 

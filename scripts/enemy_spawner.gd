@@ -59,6 +59,7 @@ const SCENES := {
 	"iblis2": preload("res://scenes/creatures/enemy_iblis2.tscn"),
 	"iblis3": preload("res://scenes/creatures/enemy_iblis3.tscn"),
 	"minotaur1": preload("res://scenes/creatures/enemy_minotaur1.tscn"),
+	"minotaur9": preload("res://scenes/creatures/enemy_minotaur1.tscn"),
 	"underground1": preload("res://scenes/creatures/enemy_underground1.tscn"),
 	"sandworm1": preload("res://scenes/creatures/enemy_sandworm1.tscn"),
 	"balkabagi1": preload("res://scenes/creatures/enemy_balkabagi1.tscn"),
@@ -118,7 +119,7 @@ const ID_FAMILY := {
 	"rontgen1": "rontgen", "rontgen2": "rontgen", "rontgen3": "rontgen",
 	"vampire1": "vampire", "vampire2": "vampire", "vampire3": "vampire",
 	"iblis1": "iblis", "iblis2": "iblis", "iblis3": "iblis",
-	"minotaur1": "minotaur",
+	"minotaur1": "minotaur", "minotaur9": "minotaur",
 	"underground1": "underground", "sandworm1": "sandworm",
 	"goblin1": "goblin", "goblin2": "goblin", "goblin3": "goblin",
 	"gnoll1": "gnoll", "gnoll2": "gnoll", "gnoll3": "gnoll",
@@ -181,6 +182,8 @@ static func elites_for_map(map_id: String) -> Dictionary:
 
 const MapProfilesScript := preload("res://scripts/map_profiles.gd")
 const CastleWavesScript := preload("res://scripts/castle_waves.gd")
+const KaleOrduScript := preload("res://scripts/kale_ordu.gd")
+const KaleSaldiriScript := preload("res://scripts/kale_saldiri.gd")
 const CastleCoreScript := preload("res://scripts/castle_core.gd")
 const WeaponStandsScript := preload("res://scripts/weapon_stands.gd")
 const RunePadsScript := preload("res://scripts/rune_pads.gd")
@@ -196,14 +199,16 @@ const NEW_BOSS_TIERS := {
 }
 
 const NIGHT_BOSS_IDS := ["banshee1"]
+const NO_BODY_BLOCK_BOSS_IDS := ["banshee1", "ucansetan1"]
 
 const FIXED_BOSS_STATS := {
 	"minotaur1": {"health": 11200.0, "shield": 12600.0,
 	 "protection": 0.8, "damage": 100.0, "reward_ref": "iskelet3"},
+	"minotaur9": {"health": 2500000.0, "shield": 3000000.0, "protection": 0.9, "damage": 450.0, "reward_ref": "rontgen3", "scale": 2.4},
 	"underground1": {"health": 50000.0, "shield": 60000.0, "protection": 0.9, "damage": 0.0, "reward_ref": "iskelet3"},
 	"balkabagi1": {"health": 100000.0, "shield": 120000.0, "protection": 0.85, "damage": 100.0, "reward_ref": "ork3", "scale": 1.4},
 	"wendigo1": {"health": 200000.0, "shield": 280000.0, "protection": 0.85, "damage": 120.0, "reward_ref": "agac3", "scale": 3.0},
-	"ucansetan1": {"health": 1000000.0, "shield": 1200000.0, "protection": 0.9, "damage": 150.0, "reward_ref": "rontgen3", "scale": 2.5},
+	"ucansetan1": {"health": 1000000.0, "shield": 1200000.0, "protection": 0.9, "damage": 150.0, "reward_ref": "rontgen3", "scale": 1.9},
 	"banshee1": {"health": 300000.0, "shield": 480000.0, "protection": 0.9, "damage": 336.0, "reward_ref": "rontgen3", "scale": 1.47},
 	"gonca1": {"health": 50000.0, "shield": 60000.0, "protection": 0.92, "damage": 90.0, "reward_ref": "iskelet3", "scale": 1.4},
 	"medusa1": {"health": 360000.0, "shield": 480000.0, "protection": 0.9, "damage": 180.0, "reward_ref": "rontgen3", "scale": 1.9},
@@ -235,6 +240,8 @@ const BOSS_SLOT_EXTRA_DAMAGE := {
 
 
 static func boss_slot_damage_mult(id: String, slot_tier: int) -> float:
+	if id == CastleWavesScript.FINAL_BOSS_ID:
+		return 1.0
 	if MapProfilesScript.castle_mode():
 		return CastleWavesScript.boss_damage_mult(id, slot_tier, int(BOSS_HOME_TIER.get(id, 1)))
 	if not BOSS_SLOT_STATS.has(slot_tier) or not BOSS_HOME_TIER.has(id):
@@ -246,6 +253,8 @@ static func boss_slot_damage_mult(id: String, slot_tier: int) -> float:
 
 static func boss_fixed_stats(id: String, slot_tier: int) -> Dictionary:
 	var fixed: Dictionary = FIXED_BOSS_STATS.get(id, {}).duplicate()
+	if id == CastleWavesScript.FINAL_BOSS_ID:
+		return fixed
 	if MapProfilesScript.castle_mode():
 		return CastleWavesScript.boss_stats(id, slot_tier, fixed, int(BOSS_HOME_TIER.get(id, 1)))
 	if fixed.is_empty() or not BOSS_SLOT_STATS.has(slot_tier):
@@ -427,6 +436,8 @@ const WAVE_MAX_SPAWNS_PER_FRAME := 4
 var _spawn_timer: float = 0.0
 var _wave_pending: int = 0
 var _wave_queue: Array[Dictionary] = []
+var _road_rate: float = 0.0
+var _road_bearer_window: int = -1
 var _wave_check_accum: float = WAVE_CHECK_SECONDS
 var _wave_spawn_accum: float = 0.0
 var _elite_lookahead: float = 0.0
@@ -490,6 +501,7 @@ var _siege: Node = null
 
 func _ready() -> void:
 	add_to_group("enemy_spawner")
+	Enemy._drop_spawn_queue.clear()
 	_test_map = MapProfilesScript.is_test_map() or MapProfilesScript.is_showcase()
 	if MapProfilesScript.castle_mode():
 		tier_duration = CastleWavesScript.WAVE_SECONDS
@@ -515,8 +527,9 @@ func _spawn_castle_core() -> void:
 	if not is_inside_tree() or not get_tree().get_nodes_in_group("castle_core").is_empty():
 		return
 	var host: bool = not NetworkManager.net_active(self) or NetworkManager.is_host
-	CastleCoreScript.spawn_for_map(get_tree(), host)
-	BaseTowerScript.spawn_for_map(get_tree(), host)
+	if not MapProfilesScript.final_boss_mode():
+		CastleCoreScript.spawn_for_map(get_tree(), host)
+		BaseTowerScript.spawn_for_map(get_tree(), host)
 	BaseMarchScript.spawn_for_map(get_tree())
 	LaneWarScript.spawn_for_map(get_tree())
 	if WeaponStandsScript.get_mgr(get_tree()) == null:
@@ -723,6 +736,7 @@ func _process(delta: float) -> void:
 			_check_auto_endless()
 			_check_endless_boss_wave()
 			_check_forest_boss()
+			_check_final_minotaur()
 
 
 func _pressure_tick(delta: float) -> void:
@@ -757,10 +771,6 @@ func _apply_pressure(enemy: Node) -> void:
 	var level: int = DifficultyScript.NORMAL if GameModeScript.is_pvp_for(self) else GameManager.difficulty
 	var hp: float = m * DifficultyScript.hp_mult(level)
 	var dmg: float = AdaptivePressureScript.damage_mult(m) * DifficultyScript.dmg_mult(level)
-	if not enemy.is_boss and MapProfilesScript.castle_mode():
-		var ease: float = castle_ease(int(enemy.get("_current_tier")) if "_current_tier" in enemy else _spawn_tier)
-		hp *= ease
-		dmg *= ease
 	if is_equal_approx(hp, 1.0) and is_equal_approx(dmg, 1.0):
 		return
 	enemy.max_health *= hp
@@ -1083,6 +1093,8 @@ func _boss_tier_xp_bonus() -> float:
 
 
 func _apply_boss_solo_buff(enemy: Node, id: String, tier: int) -> void:
+	if id == CastleWavesScript.FINAL_BOSS_ID:
+		return
 	if CastleWavesScript.is_forest_boss(id) if MapProfilesScript.castle_mode() else not BOSS_SLOT_STATS.has(tier):
 		return
 	enemy.max_health *= BOSS_SOLO_HEALTH_MULT
@@ -1119,21 +1131,13 @@ func _regular_enemy_count() -> int:
 			- get_tree().get_nodes_in_group("mission_copies").size() - get_tree().get_nodes_in_group(CastleWavesScript.FOREST_BOSS_GROUP).size()
 
 
-const CASTLE_EASE_FIRST_TIER := 6
-const CASTLE_EASE_START := 0.75
-const CASTLE_EASE_TIERS := 9.0
-
-
-static func castle_ease(tier: int) -> float:
-	if tier < CASTLE_EASE_FIRST_TIER:
-		return 1.0
-	return lerpf(CASTLE_EASE_START, 1.0, clampf(float(tier - CASTLE_EASE_FIRST_TIER) / CASTLE_EASE_TIERS, 0.0, 1.0))
-
-
 func _scaled_enemy_cap() -> int:
 	if DEBUG_RAMP_TEST_ENABLED and _debug_ramp_elapsed < DEBUG_RAMP_TEST_SECONDS:
 		return DEBUG_RAMP_TEST_TARGET
-	var cap: int = max(1, int(round(player_enemy_cap(_player_count()) * _tier_crowding_scale() * (castle_ease(_current_tier()) if MapProfilesScript.castle_mode() else 1.0))))
+	if KaleSaldiriScript.active():
+		var war: Node = KaleSaldiriScript.get_mgr(get_tree()) if is_inside_tree() else null
+		return CastleWavesScript.road_cap(_player_count(), _current_tier(), war != null and bool(war.get("assault")))
+	var cap: int = max(1, int(round(player_enemy_cap(_player_count()) * _tier_crowding_scale())))
 	if _run_phase == RunPhase.ENDLESS:
 		cap += EndlessMathScript.extra_enemy_cap(_endless_layer)
 	elif MapProfilesScript.castle_mode():
@@ -1451,6 +1455,11 @@ func _process_waves(delta: float) -> void:
 
 
 func _process_lane_waves(delta: float) -> void:
+	var war: Node = LaneWarScript.get_mgr(get_tree())
+	if war != null and float(war.get("calm")) > 0.0:
+		_clear_wave()
+		_spawn_timer = 0.0
+		return
 	_spawn_timer -= delta
 	if _spawn_timer <= 0.0:
 		_queue_lane_wave()
@@ -1461,15 +1470,32 @@ func _queue_lane_wave() -> bool:
 	var tier: int = _resolve_spawn_tier()
 	if tier <= 0 or _spawnable_roster(tier).is_empty():
 		return false
-	_spawn_timer = CastleWavesScript.LANE_WAVE_SECONDS
+	_spawn_timer = CastleWavesScript.ROAD_WAVE_SECONDS if MapProfilesScript.single_road() else CastleWavesScript.LANE_WAVE_SECONDS
 	_elite_lookahead = 0.0
 	_clear_wave()
 	var lanes: int = maxi(MapProfilesScript.creature_lanes().size(), 1)
-	var count: int = CastleWavesScript.lane_wave_count(tier)
+	var count: int = CastleWavesScript.road_wave_count(tier, _player_count()) if MapProfilesScript.single_road() else CastleWavesScript.lane_wave_count(tier)
 	var base: Vector2 = MapProfilesScript.creature_base_rect().get_center()
+	var bearer: bool = false
+	if MapProfilesScript.single_road():
+		var war: Node = KaleSaldiriScript.get_mgr(get_tree())
+		var span: float = CastleWavesScript.ROAD_WAVE_SECONDS
+		var density: float = KaleSaldiriScript.road_density(_tier_time(), span, tier_duration, _player_count(), war != null and bool(war.call("has_column")))
+		var adapt: float = 1.0 if war == null else KaleSaldiriScript.count_mult(float(war.get("adapt")), _pressure.value)
+		count = maxi(1, roundi(CastleWavesScript.road_total(tier, _player_count()) * density * adapt / float(lanes)))
+		_road_rate = float(count * lanes) / span
+		bearer = tier >= KaleSaldiriScript.COLUMN_MIN_TIER and density > 1.0 and _road_bearer_window != floori(_tier_time() / tier_duration)
+		if bearer:
+			_road_bearer_window = floori(_tier_time() / tier_duration)
 	for i in range(count):
 		for lane in range(lanes):
 			_wave_queue.append({"center": base, "anchor": base, "index": i, "size": count, "tier": tier, "lane": lane})
+	if bearer and not _wave_queue.is_empty():
+		_wave_queue[_wave_queue.size() / 2]["sancak"] = true
+	if MapProfilesScript.single_road():
+		var army: Node = KaleOrduScript.get_mgr(get_tree())
+		if army != null:
+			army.call("road_wave")
 	return true
 
 
@@ -1582,12 +1608,16 @@ func _drain_wave_queue(delta: float) -> void:
 	if _wave_queue.is_empty():
 		_wave_spawn_accum = 0.0
 		return
-	_wave_spawn_accum = minf(_wave_spawn_accum + delta * WAVE_SPAWN_PER_SECOND, float(WAVE_MAX_SPAWNS_PER_FRAME))
+	var road: bool = MapProfilesScript.single_road() and lane_mode()
+	_wave_spawn_accum = minf(_wave_spawn_accum + delta * (_road_rate if road else WAVE_SPAWN_PER_SECOND), float(WAVE_MAX_SPAWNS_PER_FRAME))
 	if _wave_spawn_accum < 1.0:
 		return
 	var room: int = _scaled_enemy_cap() - _regular_enemy_count()
 	while _wave_spawn_accum >= 1.0 and not _wave_queue.is_empty():
 		if room <= 0:
+			if road:
+				_wave_spawn_accum = 1.0
+				return
 			_wave_pending += _wave_queue.size()
 			_wave_queue.clear()
 			return
@@ -1601,7 +1631,8 @@ func _spawn_wave_member(entry: Dictionary) -> void:
 	var roster: Array = _spawnable_roster(tier)
 	if roster.is_empty():
 		return
-	var elite: bool = _roll_elite_for(tier)
+	var extra: bool = entry.has("sancak")
+	var elite: bool = extra or _roll_elite_for(tier)
 	var id: String = (_pick_elite_id(tier) if elite else roster[randi() % roster.size()])
 	var lane: int = int(entry.get("lane", -1))
 	var spawn_pos: Vector2 = base_spawn_point() if lane >= 0 \
@@ -1611,16 +1642,56 @@ func _spawn_wave_member(entry: Dictionary) -> void:
 		id = back_id
 		if lane < 0:
 			spawn_pos = _back_line_position(spawn_pos, entry["anchor"])
+	var sneak: bool = false
+	if not elite and KaleSaldiriScript.active():
+		var sneak_id: String = sneak_line_id(tier, randf())
+		if sneak_id != "":
+			id = sneak_id
+			sneak = true
+			back_id = ""
 	var enemy: Node = _spawn_regular_at(id, spawn_pos, tier, _scale_tier_for(tier), elite)
+	if enemy != null and KaleSaldiriScript.active():
+		KaleSaldiriScript.assign_role(enemy, id, sneak)
+		if extra:
+			enemy.set_meta("kale_ek_sancak", true)
 	if enemy == null and elite:
-		_unroll_elite(tier)
+		if not extra:
+			_unroll_elite(tier)
 	elif enemy != null and back_id != "":
 		enemy.set_meta("arka_saf", true)
 	if enemy != null and lane >= 0:
-		enemy.set_meta("lane", lane)
-		var march: Node = get_tree().get_first_node_in_group(BaseMarchScript.GROUP)
-		if march != null and march.has_method("enlist"):
-			march.call("enlist", enemy)
+		_enlist_on_lane(enemy, lane)
+
+
+func _enlist_on_lane(enemy: Node, lane: int) -> void:
+	enemy.set_meta("lane", lane)
+	var march: Node = get_tree().get_first_node_in_group(BaseMarchScript.GROUP)
+	if march != null and march.has_method("enlist"):
+		march.call("enlist", enemy)
+
+
+static func sneak_line_id(tier: int, roll: float) -> String:
+	var line: Dictionary = CastleWavesScript.sneak_line(tier)
+	if line.is_empty() or roll >= float(line["share"]):
+		return ""
+	var ids: Array = line["ids"]
+	return str(ids[randi() % ids.size()])
+
+
+func spawn_column_member(tier: int, pos: Vector2, lane: int) -> Node:
+	var roster: Array = _spawnable_roster(tier)
+	if roster.is_empty() or GameManager.is_game_over:
+		return null
+	var id: String = roster[randi() % roster.size()]
+	var sneak_id: String = sneak_line_id(tier, randf())
+	if sneak_id != "":
+		id = sneak_id
+	var enemy: Node = _spawn_regular_at(id, pos, tier, _scale_tier_for(tier), false)
+	if enemy == null:
+		return null
+	KaleSaldiriScript.assign_role(enemy, id, sneak_id != "")
+	_enlist_on_lane(enemy, lane)
+	return enemy
 
 
 const BACK_LINE_EXTRA := 110.0
@@ -1665,11 +1736,21 @@ func _spawn_regular_at(id: String, spawn_pos: Vector2, tier: int, scale_tier: in
 		_apply_elite(enemy)
 	else:
 		var xp: float = float(enemy.xp_value)
+		if KaleSaldiriScript.active():
+			_apply_road_loot(enemy, tier)
 		_regular_xp_avg = xp if _regular_xp_avg < 0.0 else lerpf(_regular_xp_avg, xp, 0.05)
 
 	if NetworkManager.net_active(self) and NetworkManager.is_host:
 		_announce_spawn(enemy, id, spawn_pos, scale_tier, false, network_id, false, elite)
 	return enemy
+
+
+func _apply_road_loot(enemy: Node, tier: int) -> void:
+	var share: float = CastleWavesScript.road_loot_share(tier, _player_count())
+	enemy.set_meta("loot_share", share)
+	enemy.xp_value = float(enemy.xp_value) * share
+	enemy.gold_chance = float(enemy.gold_chance) * share
+	enemy.orb_count = maxi(1, roundi(float(enemy.orb_count) * share))
 
 
 const BataklikTehlike := preload("res://scripts/bataklik_tehlike.gd")
@@ -1988,6 +2069,8 @@ func _setup_boss_enemy(enemy: Node, id: String, tier: int, player_count: int = 0
 	var fixed: Dictionary = boss_fixed_stats(id, tier)
 	enemy.set_meta("boss_id", id)
 	enemy.set_meta("boss_damage_mult", boss_slot_damage_mult(id, tier))
+	if NO_BODY_BLOCK_BOSS_IDS.has(id):
+		enemy.set("no_body_block", true)
 	BalanceLogScript.note_boss_spawn(id, player_count if player_count > 0 else _player_count())
 	var base_stats: Dictionary = boss_base_stats(str(fixed.get("reward_ref", id)), tier)
 	if enemy.has_method("apply_boss_stats"):
@@ -2109,7 +2192,7 @@ static func _reward_refs(ref_ids: Array, ids: Array) -> Dictionary:
 
 
 static func _pool_curve(map_id: String, tier: int) -> Dictionary:
-	var key: String = "%s|%d" % [map_id, tier]
+	var key: String = "%s|%d|%s" % [map_id, tier, MapProfilesScript.single_road()]
 	if _pool_curve_cache.has(key):
 		return _pool_curve_cache[key]
 	var ref: Dictionary = {}
@@ -2153,8 +2236,8 @@ static func map_stats(map_id: String, id: String, tier: int) -> Dictionary:
 	var reward: Dictionary = scene_stats(str(refs.get(id, refs[""])))
 	var castle: bool = MapProfilesScript.is_castle_mode_id(map_id)
 	var bonus: float = CastleWavesScript.REWARD_MULT if castle else 1.0
-	var lane_hp: float = CastleWavesScript.LANE_HEALTH_MULT if castle else 1.0
-	var lane_dmg: float = CastleWavesScript.LANE_DAMAGE_MULT if castle else 1.0
+	var lane_hp: float = (CastleWavesScript.road_health_mult(tier) if MapProfilesScript.single_road() else CastleWavesScript.LANE_HEALTH_MULT) if castle else 1.0
+	var lane_dmg: float = (CastleWavesScript.ROAD_DAMAGE_MULT if MapProfilesScript.single_road() else CastleWavesScript.LANE_DAMAGE_MULT) if castle else 1.0
 	var lane_reward: float = CastleWavesScript.LANE_REWARD_MULT if castle else 1.0
 	return {
 		"health_mult": float(curve["hp"]) * _family_weight(id, "hp") / float(base["max_health"]) * lane_hp,
@@ -2211,6 +2294,8 @@ func _apply_base_stats(enemy: Node, stats: Dictionary) -> void:
 func _apply_elite(enemy: Node) -> void:
 	if enemy.has_method("make_elite"):
 		enemy.make_elite()
+		if KaleSaldiriScript.active():
+			KaleSaldiriScript.raise_banner(enemy)
 
 
 static func elite_candidates(roster_tier: int) -> Array:
@@ -2289,7 +2374,7 @@ func _final_boss_last_attacker() -> int:
 
 
 func _check_victory() -> void:
-	if _run_phase != RunPhase.NORMAL or not _final_spawned or _final_bosses.is_empty():
+	if _run_phase != RunPhase.NORMAL or GameManager.victory_reached or not _final_spawned or _final_bosses.is_empty():
 		return
 	for boss in _final_bosses:
 		if is_instance_valid(boss) and boss.get("is_dead") != true:
@@ -2297,8 +2382,22 @@ func _check_victory() -> void:
 	_begin_victory()
 
 
+func _check_final_minotaur() -> void:
+	if not MapProfilesScript.final_boss_mode() or _final_spawned or _run_phase != RunPhase.NORMAL or GameManager.victory_reached:
+		return
+	if GameManager.game_time < CastleWavesScript.FINAL_SECONDS:
+		return
+	if NetworkManager.net_active(self) and not NetworkManager.is_host:
+		return
+	var spawned: Array = _spawn_boss_group([CastleWavesScript.FINAL_BOSS_ID], 1)
+	if spawned.is_empty():
+		return
+	_final_spawned = true
+	_final_bosses = spawned
+
+
 func castle_destroyed() -> void:
-	if _run_phase == RunPhase.VICTORY:
+	if _run_phase == RunPhase.VICTORY or MapProfilesScript.final_boss_mode():
 		return
 	if NetworkManager.net_active(self) and not NetworkManager.is_host:
 		return
@@ -2632,6 +2731,9 @@ func spawn_besieger(pos: Vector2) -> Node:
 	return enemy
 
 
+const CreatureGibFxScript := preload("res://scripts/creature_gib_fx.gd")
+
+
 func _spawn_creature(id: String, pos: Vector2, network_id: int = 0) -> Node:
 	var scene: PackedScene = SCENES.get(id)
 	if not scene:
@@ -2643,6 +2745,7 @@ func _spawn_creature(id: String, pos: Vector2, network_id: int = 0) -> Node:
 		enemy.set_meta("network_enemy_id", network_id)
 		NetworkManager.register_enemy_net_id(enemy, network_id)
 	enemy.set_meta("creature_id", id)
+	CreatureGibFxScript.warm(id)
 	enemy.set("anchored", ROOTED_IDS.has(id))
 	return enemy
 
@@ -2787,7 +2890,7 @@ func debug_spawn_spot(center: Vector2, is_boss: bool, angle: float = NAN) -> Vec
 
 func _play_boss_arrival(ids: Array) -> void:
 	EventSfx.play(get_tree(), &"boss")
-	if ids.has("minotaur1"):
+	if ids.has("minotaur1") or ids.has(CastleWavesScript.FINAL_BOSS_ID):
 		EventSfx.play(get_tree(), &"minotaur_birth")
 	if ids.has("balkabagi1"):
 		EventSfx.play(get_tree(), &"balkabagi_birth")
@@ -3135,7 +3238,12 @@ func spawn_minion(id: String, pos: Vector2, owner: Node, reward: float) -> Node:
 
 
 func base_spawn_ok(p: Vector2) -> bool:
-	return MapProfilesScript.creature_base_rect().has_point(p) and not GameManager.is_position_blocked_by_terrain(p)
+	if not MapProfilesScript.creature_base_rect().has_point(p):
+		return false
+	var forest: TileMapLayer = GameManager.get_forest_layer()
+	if forest != null and TerrainCollisionScript.is_blocked_for_creatures(forest, p):
+		return false
+	return not GameManager.is_position_blocked_by_forest(p)
 
 
 func base_spawn_point() -> Vector2:

@@ -161,7 +161,9 @@ func test_walking_into_the_gaze_petrifies_otherwise_it_slows() -> void:
 	for i in range(130):
 		real._process_stun(1.0 / 60.0)
 	assert(not real.is_stunned and real._petrify_left <= 0.0, "2 sn sonra çözülür")
-	## Yana yürüyor -> yavaşlama
+	## Yana yürüyor -> yavaşlama (çözüldükten sonraki kontrol bağışıklığı ayrı testte: test_creature_cc_immunity.gd)
+	real._creature_hard_immune = 0.0
+	real._creature_slow_immune = 0.0
 	real.velocity = Vector2(150, 0)
 	var hp1: float = real.health + real.item_shield_hp
 	real._last_damage_taken_at_msec = -1000000 ## temas dokunulmazlığı (CONTACT_DAMAGE_IFRAME_MS) testte ardışık isabeti yutmasın
@@ -171,6 +173,7 @@ func test_walking_into_the_gaze_petrifies_otherwise_it_slows() -> void:
 	assert(real.get_status_effects().any(func(d: Dictionary) -> bool: return d["kind"] == "stone_slow"), "taş ağırlığı rozeti")
 	## Duruyor -> yavaşlama (taşlaşma değil)
 	real._pvp_slow_left = 0.0
+	real._creature_slow_immune = 0.0
 	real.velocity = Vector2.ZERO
 	real._last_damage_taken_at_msec = -1000000 ## temas dokunulmazlığı (CONTACT_DAMAGE_IFRAME_MS) testte ardışık isabeti yutmasın
 	real.take_special_damage(100.0, boss, "medusa_gaze")

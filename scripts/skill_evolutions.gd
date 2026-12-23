@@ -8,6 +8,27 @@ const SLOTS := ["skill", "skill2", "skill3"]
 const SLOT_KEYS := {"skill": "Q", "skill2": "E", "skill3": "R"}
 
 const DEFS := {
+	18: {
+		"skill": [
+			{"id": "arashi_q1", "name": "Koca Yumruk", "desc": "Rüzgar yumrukları %40 daha geniş bir alana vurur."},
+			{"id": "arashi_q2", "name": "Sert Rüzgar", "desc": "Rüzgar yumrukları ve rüzgar tokadı %25 daha sert vurur."},
+			{"id": "arashi_q3", "name": "Çabuk Nefes", "desc": "Rüzgar Yumrukları'nın bekleme süresi 12'den 9 saniyeye düşer."},
+			{"id": "arashi_q4", "name": "Geniş Alkış", "desc": "Rüzgar tokadının ve yere çarpmanın patlaması %35 daha geniş olur."},
+			{"id": "arashi_qf", "name": "Gök Gürültüsü", "desc": "Üçüncü vuruş (tokat ya da yere çarpma) yaratıkları 1,5 saniye sersemletir.", "final": true},
+		],
+		"skill2": [
+			{"id": "arashi_e1", "name": "Keskin Tekme", "desc": "Taklayla birleşen vuruşlar (uçan tekme, dönen tekme, yere çarpma) %25 daha sert olur."},
+			{"id": "arashi_e2", "name": "Hafif Ayak", "desc": "Rüzgar Taklası'nın bekleme süresi 2'den 1,4 saniyeye düşer."},
+			{"id": "arashi_e3", "name": "Boşa Savur", "desc": "Taklada ve taklayla birleşen vuruşlarda havadayken hasar almazsın."},
+			{"id": "arashi_e4", "name": "Uzun Sıçrayış", "desc": "Rüzgar Taklası'nın mesafesi %40 artar."},
+			{"id": "arashi_ef", "name": "Zincir Takla", "desc": "Taklayla birleşen vuruş yaratık öldürürse Rüzgar Taklası hemen yeniden hazır olur.", "final": true},
+		],
+		"skill3": [
+			{"id": "arashi_r1", "name": "Uzun Kasırga", "desc": "Kasırga 8 yerine 11 saniye sürer."},
+			{"id": "arashi_r2", "name": "Aç Hortum", "desc": "Hortum %30 daha geniş bir alandaki yaratıkları havaya kaldırır."},
+			{"id": "arashi_rf", "name": "Fırtınanın Gözü", "desc": "Hortum çevredeki yaratıkları kendine doğru çeker (bosslar hariç).", "final": true},
+		],
+	},
 	17: {
 		"skill": [
 			{"id": "demirci_q1", "name": "Geniş Meydan", "desc": "Kızgın Örs'ün kışkırtma alanı %30 genişler."},
@@ -145,15 +166,15 @@ const DEFS := {
 		],
 		"skill2": [
 			{"id": "oakley_e1", "name": "Çabuk Filiz", "desc": "Sarmaşıklar'ın bekleme süresi %25 azalır."},
-			{"id": "oakley_e2", "name": "Dikenli Sarmaşık", "desc": "Sarmaşıkların isabet hasarı gücünün %40'ından %60'ına çıkar."},
+			{"id": "oakley_e2", "name": "Dikenli Sarmaşık", "desc": "Sarmaşıkların saniyelik hasarı gücünün %35'inden %50'sine çıkar."},
 			{"id": "oakley_e3", "name": "Çok Filiz", "desc": "Sarmaşık sayısı 3'ten 5'e çıkar."},
-			{"id": "oakley_e4", "name": "Sıkı Dolanma", "desc": "Sarmaşıkların yere sabitleme süresi 4 saniyeden 6 saniyeye çıkar; bosslardaki yavaşlatma %30'dan %50'ye çıkar."},
+			{"id": "oakley_e4", "name": "Sıkı Dolanma", "desc": "Sarmaşıkların yere sabitleme süresi 2 saniyeden 3,5 saniyeye çıkar; bosslardaki yavaşlatma %30'dan %50'ye çıkar."},
 			{"id": "oakley_ef", "name": "Kök Hapishanesi", "desc": "Sarmaşıklarla sabitlenen (bosslarda yavaşlatılan) yaratıklar bu süre boyunca tüm kaynaklardan %25 fazla hasar alır.", "final": true},
 		],
 		"skill3": [
 			{"id": "oakley_r1", "name": "Kadim Gövde", "desc": "Hayat Ağacı 20 yerine 24 saniye ayakta kalır ve gölge alanı %25 büyür."},
 			{"id": "oakley_r2", "name": "Bereketli Meyve", "desc": "Ağacın verdiği can ve mana kalkanı %40 artar; ağaç solarken 3 yerine 6 çiçek bırakır."},
-			{"id": "oakley_rf", "name": "Kadim Diriliş", "desc": "Ağacın gölgesinde yere düşen bir dost anında %50 canla ayağa kalkar (her ağaçta bir kez).", "final": true},
+			{"id": "oakley_rf", "name": "Kadim Diriliş", "desc": "Ağacın gölgesinde yere düşen bir dost anında %50 canla ayağa kalkar (her ağaçta bir kez).", "final": true, "mp_only": true},
 		],
 	},
 	1: {
@@ -172,9 +193,9 @@ const DEFS := {
 			{"id": "talon_ef", "name": "Hayalet Hamle", "desc": "Hamle sırasında %100 sıvışma kazanırsın (sıvışma sınırını aşar).", "final": true},
 		],
 		"skill3": [
-			{"id": "talon_r1", "name": "Yansıyan Hız", "desc": "Ayna Formu'nu kullandığında Silah Salvosu'nun (Q) bekleme süresi sıfırlanır."},
-			{"id": "talon_r2", "name": "Uzun Yansıma", "desc": "Ayna Formu 4 saniye daha uzun sürer."},
-			{"id": "talon_rf", "name": "Kan Aynası", "desc": "Ayna Formu'nun kopyaladığı silahlar %20 can çalma kazanır.", "final": true},
+			{"id": "talon_r1", "name": "Ters Çember", "desc": "Ayna Formu'nu kullandığında Silah Salvosu (Q) yeniden hazır olur. Form açıkken salvoda kopya silahlar daha geniş bir dış çemberde ters yöne döner."},
+			{"id": "talon_r2", "name": "Kırılan Ayna", "desc": "Ayna Formu bitince kopya silahlar yaratıkların arasına fırlayıp patlar; her patlama gücünün %150'si kadar alan hasarı verir."},
+			{"id": "talon_rf", "name": "Kan Aynası", "desc": "Ayna Formu'nun kopyaladığı silahlar %20 can çalma kazanır. Form açıkken öldürdüğün her 8 yaratık formu 1 saniye uzatır (en fazla 10 saniye).", "final": true},
 		],
 	},
 	8: {
@@ -214,9 +235,9 @@ const DEFS := {
 			{"id": "korsan_ef", "name": "Mayın Saçan", "desc": "Patlayan bombalar etrafa küçük mayınlar saçar; mayına basan yaratık gücünün %30'u kadar hasar alır ve %30 yavaşlar.", "final": true},
 		],
 		"skill3": [
-			{"id": "korsan_r1", "name": "Geniş Bombardıman", "desc": "Bombardıman alanı %50 genişler."},
-			{"id": "korsan_r2", "name": "Ağır Ateş", "desc": "Bombardıman alanındaki yaratıklar %50 yavaşlar."},
-			{"id": "korsan_rf", "name": "Seyyar Bombardıman", "desc": "Bombardıman alanı seninle birlikte hareket eder.", "final": true},
+			{"id": "korsan_r1", "name": "Dolu Ambar", "desc": "Hayalet Gemi'nin patlama alanı %30 genişler."},
+			{"id": "korsan_r2", "name": "Ruh Dalgası", "desc": "Hayalet Gemi'nin patlamasından sağ çıkan yaratıklar 4 saniye %50 yavaşlar."},
+			{"id": "korsan_rf", "name": "Hayalet Filo", "desc": "İki yana çapraz birer gemi daha yola çıkar; her biri kendi yolunda patlar ve %50 hasar verir.", "final": true},
 		],
 	},
 	7: {
@@ -277,9 +298,9 @@ const DEFS := {
 			{"id": "assasin_ef", "name": "Kunai Yağmuru", "desc": "Hamle attığında çevrene 6 kunai fırlatırsın; her kunai isabet ettiği yaratıkları delip geçerek gücünün %50'si kadar hasar verir.", "final": true},
 		],
 		"skill3": [
-			{"id": "assasin_r1", "name": "Hızlanan Hücum", "desc": "Gölge Hücumu'nun saldırı sıklığı silah hızına bağlı olarak artar."},
-			{"id": "assasin_r2", "name": "Çabuk Gölge", "desc": "Gölge Hücumu'nun bekleme süresi %25 azalır."},
-			{"id": "assasin_rf", "name": "Gölge İzi", "desc": "Gölge Hücumu sırasında arkanda 1 saniye süren bir gölge izi bırakırsın; ize temas eden yaratıklar gücünün %80'i kadar hasar alır.", "final": true},
+			{"id": "assasin_r1", "name": "Sıkı Düğüm", "desc": "Aynı ultide kendin kapattığın her yeni halka bir öncekinden %25 daha fazla vurur (%1500, %1875, %2250...)."},
+			{"id": "assasin_r2", "name": "Çabuk Gölge", "desc": "Gölge Düğümü'nün bekleme süresi %25 azalır."},
+			{"id": "assasin_rf", "name": "Gölge İzi", "desc": "Gölge Düğümü'nün ipine değen yaratıklar her 0,5 saniyede bir gücünün %80'i kadar hasar alır.", "final": true},
 		],
 	},
 	12: {
@@ -352,8 +373,11 @@ static func has_evolutions(char_id: int) -> bool:
 	return DEFS.has(char_id)
 
 
-static func slot_list(char_id: int, slot: String) -> Array:
-	return (DEFS.get(char_id, {}) as Dictionary).get(slot, [])
+static func slot_list(char_id: int, slot: String, solo: bool = false) -> Array:
+	var list: Array = (DEFS.get(char_id, {}) as Dictionary).get(slot, [])
+	if not solo:
+		return list
+	return list.filter(func(e: Dictionary) -> bool: return not bool(e.get("mp_only", false)))
 
 
 static func find(evo_id: String) -> Dictionary:
@@ -372,12 +396,12 @@ static func find(evo_id: String) -> Dictionary:
 	return {}
 
 
-static func available(char_id: int, owned: Dictionary, level: int) -> Array:
+static func available(char_id: int, owned: Dictionary, level: int, solo: bool = false) -> Array:
 	var out: Array = []
 	for slot in SLOTS:
 		if Characters.skill_unlock_level(char_id, slot) > level:
 			continue
-		var list: Array = slot_list(char_id, slot)
+		var list: Array = slot_list(char_id, slot, solo)
 		var regular_missing: bool = false
 		for e in list:
 			if not bool(e.get("final", false)) and not owned.has(str(e["id"])):
@@ -393,10 +417,10 @@ static func available(char_id: int, owned: Dictionary, level: int) -> Array:
 	return out
 
 
-static func next_in_slot(char_id: int, slot: String, owned: Dictionary, level: int) -> Dictionary:
+static func next_in_slot(char_id: int, slot: String, owned: Dictionary, level: int, solo: bool = false) -> Dictionary:
 	if Characters.skill_unlock_level(char_id, slot) > level:
 		return {}
-	var list: Array = slot_list(char_id, slot)
+	var list: Array = slot_list(char_id, slot, solo)
 	for i in range(list.size()):
 		var e: Dictionary = list[i]
 		if owned.has(str(e["id"])):
@@ -409,8 +433,8 @@ static func next_in_slot(char_id: int, slot: String, owned: Dictionary, level: i
 	return {}
 
 
-static func roll_offer(char_id: int, owned: Dictionary, level: int, count: int = OFFER_COUNT) -> Array:
-	var pool: Array = available(char_id, owned, level)
+static func roll_offer(char_id: int, owned: Dictionary, level: int, count: int = OFFER_COUNT, solo: bool = false) -> Array:
+	var pool: Array = available(char_id, owned, level, solo)
 	pool.shuffle()
 	return pool.slice(0, mini(count, pool.size()))
 

@@ -123,6 +123,9 @@ func _run() -> void:
 		var el: float = float(Time.get_ticks_msec() - _t0) / 1000.0
 		if el >= total:
 			break
+		var siege: Variant = load("res://scripts/house_siege.gd").live
+		if siege != null and is_instance_valid(siege):
+			siege.set("ward_down", true)
 		if spawner:
 			spawner.set("_spawn_timer", 1.0e9)
 		var rp: Node2D = null

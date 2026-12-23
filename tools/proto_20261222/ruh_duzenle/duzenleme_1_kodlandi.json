@@ -1,0 +1,385 @@
+{
+ "durum": {
+  "rows": [
+   {
+    "lv": 4,
+    "cards": [
+     "s1",
+     "c1",
+     "k1"
+    ]
+   },
+   {
+    "lv": 8,
+    "cards": [
+     "t1",
+     "t2a",
+     "t2c"
+    ]
+   },
+   {
+    "lv": 12,
+    "cards": [
+     "c3",
+     "c4a",
+     "c4b"
+    ]
+   },
+   {
+    "lv": 16,
+    "cards": [
+     "s2a",
+     "s2b",
+     "k2b"
+    ]
+   },
+   {
+    "lv": 20,
+    "cards": [
+     "k3",
+     "k4a",
+     "k4b"
+    ]
+   },
+   {
+    "lv": 24,
+    "cards": [
+     "t2b",
+     "t3",
+     "t5"
+    ]
+   },
+   {
+    "lv": 28,
+    "cards": [
+     "s5",
+     "k2c",
+     "b3s"
+    ]
+   },
+   {
+    "lv": 32,
+    "cards": [
+     "b2n",
+     "b3n",
+     "b2s"
+    ]
+   },
+   {
+    "lv": 36,
+    "cards": [
+     "k6a",
+     "k6b",
+     "c6a"
+    ]
+   },
+   {
+    "lv": 40,
+    "cards": [
+     "s6a",
+     "c6b",
+     "s6b"
+    ]
+   }
+  ],
+  "pool": [
+   "b1s",
+   "b1n",
+   "s3",
+   "c2a",
+   "c2b",
+   "c2c",
+   "c5",
+   "k2a",
+   "s4b",
+   "k5",
+   "s2c",
+   "s4a",
+   "t4a",
+   "t4b",
+   "t6a",
+   "t6b"
+  ],
+  "cards": {
+   "b1n": {
+    "icon": "revive",
+    "name": "Dirilme Hakkı",
+    "desc": "Oyuna 1 fazla dirilme hakkıyla başlarsın.",
+    "note": ""
+   },
+   "b1s": {
+    "icon": "speed",
+    "name": "Hareket Hızı",
+    "desc": "Hareket hızın %6 artar.",
+    "note": ""
+   },
+   "b2n": {
+    "icon": "shield_regen",
+    "name": "Taşan Şifa",
+    "desc": "Canın doluyken gelen iyileşme boşa gitmez, kalkanına eklenir.",
+    "note": ""
+   },
+   "b2s": {
+    "icon": "heal_power",
+    "name": "İyileştirme ve Kalkan Gücü",
+    "desc": "Sağladığın tüm can ve kalkan %15 artar.",
+    "note": ""
+   },
+   "b3n": {
+    "icon": "crit_chance",
+    "name": "Ruh Kılıcı",
+    "desc": "Kalkanın en az %50 doluyken hasarın %10 artar.",
+    "note": ""
+   },
+   "b3s": {
+    "icon": "range",
+    "name": "Menzil",
+    "desc": "Silahlarının menzili %16 artar.",
+    "note": ""
+   },
+   "c1": {
+    "icon": "max_health",
+    "name": "Can",
+    "desc": "Canın 48 artar.",
+    "note": ""
+   },
+   "c2a": {
+    "icon": "health_regen",
+    "name": "Can Yenilenmesi",
+    "desc": "Can yenilenmen 15 artar.",
+    "note": ""
+   },
+   "c2b": {
+    "icon": "lifesteal",
+    "name": "Can Çalma",
+    "desc": "Can çalman %10 artar.",
+    "note": ""
+   },
+   "c2c": {
+    "icon": "dodge",
+    "name": "Sıvışma",
+    "desc": "Sıvışma şansın %6 artar.",
+    "note": ""
+   },
+   "c3": {
+    "icon": "health_regen",
+    "name": "İkinci Nefes",
+    "desc": "Canın %50 altına inince her hasar aldığında 8 saniye içinde eksik canının %4 kadarı yenilenir.",
+    "note": ""
+   },
+   "c4a": {
+    "icon": "max_health",
+    "name": "Kalın Deri",
+    "desc": "Canına gelen her vuruş 2 eksik hasar verir.",
+    "note": ""
+   },
+   "c4b": {
+    "icon": "lifesteal",
+    "name": "Kana Susamış",
+    "desc": "Can çalma 1 yerine 1.5 can yeniler.",
+    "note": ""
+   },
+   "c5": {
+    "icon": "max_health",
+    "name": "Güçlü Beden",
+    "desc": "Canın 45 artar.",
+    "note": ""
+   },
+   "c6a": {
+    "icon": "revive",
+    "name": "Ölümsüz İrade",
+    "desc": "Oyunda bir kez ölmek yerine 2 saniye hasar almazsın ancak dirilme hakkın 1 azalır.",
+    "note": ""
+   },
+   "c6b": {
+    "icon": "heal_power",
+    "name": "Dev",
+    "desc": "Canın %20 artar ancak hareket hızın %8 azalır.",
+    "note": ""
+   },
+   "k1": {
+    "icon": "shield_amount",
+    "name": "Kalkan Miktarı",
+    "desc": "Mana kalkanın %16 artar.",
+    "note": ""
+   },
+   "k2a": {
+    "icon": "shield_regen",
+    "name": "Kalkan Yenilenmesi",
+    "desc": "Kalkan yenilenmen 4 artar.",
+    "note": ""
+   },
+   "k2b": {
+    "icon": "cooldown_reduction",
+    "name": "Bekleme Süresi Azaltma",
+    "desc": "Yeteneklerinin bekleme süresi %12 azalır.",
+    "note": ""
+   },
+   "k2c": {
+    "icon": "shield_amount",
+    "name": "Yetenek Mana K. Bedeli",
+    "desc": "Yeteneklerin %20 daha az kalkan harcar.",
+    "note": ""
+   },
+   "k3": {
+    "icon": "shield_pen_percent",
+    "name": "Kalkan Patlaması",
+    "desc": "Kalkanın kırılınca yakındaki yaratıkları iter ve 1 saniye sersemletir. 45 saniyede bir çalışır.",
+    "note": ""
+   },
+   "k4a": {
+    "icon": "shield_regen",
+    "name": "Sabırlı Kalkan",
+    "desc": "6 saniye hasar almazsan kalkanın 2 kat hızlı dolar.",
+    "note": ""
+   },
+   "k4b": {
+    "icon": "shield_amount",
+    "name": "Savaş Kalkanı",
+    "desc": "Bir düşmanı her öldürdüğünde 2 kalkan yenilersin.",
+    "note": ""
+   },
+   "k5": {
+    "icon": "shield_protection",
+    "name": "Kalkan Soğurma",
+    "desc": "Kalkanın hasarın %10 daha fazlasını emer.",
+    "note": ""
+   },
+   "k6a": {
+    "icon": "shield_protection",
+    "name": "Mana Zırhı",
+    "desc": "Kalkanın gelen hasarın tamamını emer ancak %20 daha yavaş yenilenir.",
+    "note": ""
+   },
+   "k6b": {
+    "icon": "cooldown_reduction",
+    "name": "Kan Büyüsü",
+    "desc": "Yeteneklerin kalkan harcamaz ancak bedelin %50 kadarını canından ödersin.",
+    "note": ""
+   },
+   "s1": {
+    "icon": "damage",
+    "name": "Güç",
+    "desc": "Gücün 12.5 artar.",
+    "note": ""
+   },
+   "s2a": {
+    "icon": "fire_rate",
+    "name": "Silah Hızı",
+    "desc": "Silah hızın %15 artar.",
+    "note": ""
+   },
+   "s2b": {
+    "icon": "crit_chance",
+    "name": "Kritik Oran",
+    "desc": "Kritik oranın %7.5 artar.",
+    "note": ""
+   },
+   "s2c": {
+    "icon": "crit_damage",
+    "name": "Kritik Hasar",
+    "desc": "Kritik hasarın %20 artar.",
+    "note": ""
+   },
+   "s3": {
+    "icon": "damage",
+    "name": "Kan Birikimi",
+    "desc": "Her 40 öldürmede gücün 1 artar. Bir oyunda en fazla 15 artar.",
+    "note": ""
+   },
+   "s4a": {
+    "icon": "knockback",
+    "name": "Ağır El",
+    "desc": "Hasarın %12 artar ancak silah hızın %15 azalır.",
+    "note": ""
+   },
+   "s4b": {
+    "icon": "fire_rate",
+    "name": "Seri El",
+    "desc": "Silah hızın %20 artar ancak hasarın %6 azalır.",
+    "note": ""
+   },
+   "s5": {
+    "icon": "shield_pen_percent",
+    "name": "Kalkan Delme",
+    "desc": "Yaratıkların kalkanını %10 delersin.",
+    "note": ""
+   },
+   "s6a": {
+    "icon": "damage",
+    "name": "Cam Top",
+    "desc": "Hasarın %20 artar ancak canın %20 azalır.",
+    "note": ""
+   },
+   "s6b": {
+    "icon": "evo_reroll",
+    "name": "Kızgınlık",
+    "desc": "Her öldürme silah hızını 4 saniye %5 artırır, 10 kez birikir. Öldürmezsen silah hızın %10 azalır.",
+    "note": ""
+   },
+   "t1": {
+    "icon": "pickup_range",
+    "name": "Toplama Mesafesi",
+    "desc": "Ganimetleri %80 daha uzaktan toplarsın.",
+    "note": ""
+   },
+   "t2a": {
+    "icon": "luck",
+    "name": "Şans",
+    "desc": "Şansın 10 artar, daha sık ganimet düşer.",
+    "note": ""
+   },
+   "t2b": {
+    "icon": "discount",
+    "name": "Fiyat İndirimi",
+    "desc": "Dükkan fiyatları %8 azalır.",
+    "note": ""
+   },
+   "t2c": {
+    "icon": "exp_gain",
+    "name": "Tecrübe Kazanımı",
+    "desc": "Kazandığın tecrübe %20 artar.",
+    "note": ""
+   },
+   "t3": {
+    "icon": "free_reroll",
+    "name": "Ücretsiz Karıştırma",
+    "desc": "Seviye kartlarını ilk karıştırman bedava olur.",
+    "note": ""
+   },
+   "t4a": {
+    "icon": "discount",
+    "name": "Hazine Avcısı",
+    "desc": "Kazandığın altın %20 artar.",
+    "note": ""
+   },
+   "t4b": {
+    "icon": "exp_gain",
+    "name": "Bilge",
+    "desc": "Kazandığın tecrübe %20 artar.",
+    "note": ""
+   },
+   "t5": {
+    "icon": "evo_reroll",
+    "name": "Evrim Karıştırma",
+    "desc": "Petlerinin ve ruhani yeteneğinin bekleme süresi %15 azalır.",
+    "note": ""
+   },
+   "t6a": {
+    "icon": "luck",
+    "name": "Kumarbaz",
+    "desc": "Her level kartında 2 kez bedava karıştırırsın, şansın 6 artar ancak ücretli karıştırma 2 kat pahalı olur.",
+    "note": ""
+   },
+   "t6b": {
+    "icon": "soul",
+    "name": "Ruh Hasadı",
+    "desc": "Oyundan kazandığın Ruh Kıymığı ve Ustalık Puanı %30 artar ancak hasarın %10 azalır.",
+    "note": ""
+   }
+  },
+  "genel": "hallettim ama bazılarının ikonunun değişmesi lazım bana daha çok ikon seçeneği ver\n",
+  "ts": 1798022702469
+ },
+ "ozet": "SIRALAR\n- Sıra 6 kartları: Fiyat İndirimi [t2b] | Ücretsiz Karıştırma [t3] | Evrim Karıştırma [t5]\n- Sıra 7 kartları: Kalkan Delme [s5] | Yetenek Mana K. Bedeli [k2c] | Menzil [b3s]\n- Sıra 8 kartları: Taşan Şifa [b2n] | Ruh Kılıcı [b3n] | İyileştirme ve Kalkan Gücü [b2s]\n- Sıra 9 kartları: Mana Zırhı [k6a] | Kan Büyüsü [k6b] | Ölümsüz İrade [c6a]\n- Sıra 10 kartları: Cam Top [s6a] | Dev [c6b] | Kızgınlık [s6b]\n\nKARTLAR\n- İkinci Nefes [c3] açıklama: \"Canın %50 altına inince 10 saniyede canının %6 kadarı yenilenir. 20 saniyede bir çalışır.\" -> \"Canın %50 altına inince her hasar aldığında 8 saniye içinde eksik canının %4 kadarı yenilenir.\"\n- Kana Susamış [c4b] açıklama: \"Can çalmayla 1.5 kat can kazanırsın.\" -> \"Can çalma 1 yerine 1.5 can yeniler.\"\n- Dev [c6b] açıklama: \"Canın %35 artar ancak hareket hızın %8 azalır.\" -> \"Canın %20 artar ancak hareket hızın %8 azalır.\"\n- Savaş Kalkanı [k4b] açıklama: \"Her öldürmede kalkanın 2 yenilenir.\" -> \"Bir düşmanı her öldürdüğünde 2 kalkan yenilersin.\"\n- Ağır El [s4a] açıklama: \"Hasarın %18 artar ancak silah hızın %10 azalır.\" -> \"Hasarın %12 artar ancak silah hızın %15 azalır.\"\n- Seri El [s4b] açıklama: \"Silah hızın %15 artar ancak hasarın %6 azalır.\" -> \"Silah hızın %20 artar ancak hasarın %6 azalır.\"\n- Cam Top [s6a] açıklama: \"Hasarın %25 artar ancak canın %20 azalır.\" -> \"Hasarın %20 artar ancak canın %20 azalır.\"\n- Fiyat İndirimi [t2b] açıklama: \"Dükkan fiyatları %6 azalır.\" -> \"Dükkan fiyatları %8 azalır.\"\n- Evrim Karıştırma [t5] açıklama: \"Evrim kartlarını oyun başına 1 yerine 2 kez bedava karıştırırsın.\" -> \"Petlerinin ve ruhani yeteneğinin bekleme süresi %15 azalır.\"\n\nGENEL NOT\n- hallettim ama bazılarının ikonunun değişmesi lazım bana daha çok ikon seçeneği ver\n"
+}

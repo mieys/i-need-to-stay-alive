@@ -8,6 +8,7 @@ const MapProfiles: GDScript = preload("res://scripts/map_profiles.gd")
 const Meta: GDScript = preload("res://scripts/kale_vadisi_meta.gd")
 const Spawner: GDScript = preload("res://scripts/enemy_spawner.gd")
 const Waves: GDScript = preload("res://scripts/castle_waves.gd")
+const DemonBoss: GDScript = preload("res://scripts/demon_boss.gd")
 const CastleCore: GDScript = preload("res://scripts/castle_core.gd")
 const BaseTower: GDScript = preload("res://scripts/base_tower.gd")
 const Crate: GDScript = preload("res://scripts/forest_crate.gd")
@@ -147,9 +148,8 @@ func test_normal_creatures_match_other_maps() -> void:
 	for w in [1, 2, 3, 4, 6, 7, 8, 9]:
 		var dk: Vector2 = avg.call("dort_kose", w)
 		var kale: Vector2 = avg.call(MapProfiles.KALE_ID, w)
-		var ease: float = Spawner.castle_ease(w)
-		var hp_ratio: float = kale.x / dk.x / ease / Waves.LANE_HEALTH_MULT
-		var dmg_ratio: float = kale.y / dk.y / ease / Waves.LANE_DAMAGE_MULT
+		var hp_ratio: float = kale.x / dk.x / Waves.road_health_mult(w)
+		var dmg_ratio: float = kale.y / dk.y / Waves.ROAD_DAMAGE_MULT
 		assert(absf(hp_ratio - 1.0) < 0.15, "dalga %d canı Dört Köşe eğrisi x koridor çarpanı: %.2f" % [w, hp_ratio])
 		assert(absf(dmg_ratio - 1.0) < 0.08, "dalga %d hasarı: %.2f" % [w, dmg_ratio])
 		assert(kale.x > prev, "dalga %d öncekinden güçlü" % w)
@@ -163,6 +163,7 @@ func test_difficulty_scales_towers_and_core() -> void:
 		assert(CastleCore.scaled_health(lv) > CastleCore.scaled_health(lv - 1) and BaseTower.scaled_health(lv) > BaseTower.scaled_health(lv - 1))
 	var before: int = GameManager.difficulty
 	_begin()
+	MapProfiles.set(&"legacy_siege", true)
 	for c: Node in get_tree().get_nodes_in_group("castle_core"):
 		c.free()
 	GameManager.difficulty = 4
@@ -171,6 +172,7 @@ func test_difficulty_scales_towers_and_core() -> void:
 	for t: Node in BaseTower.spawn_for_map(get_tree(), true):
 		_made.append(t)
 		assert(is_equal_approx(float(t.get("max_health")), BaseTower.scaled_health(4)), "kule canı zorlukla")
+	MapProfiles.set(&"legacy_siege", false)
 	GameManager.difficulty = before
 	_end()
 
@@ -229,11 +231,23 @@ func test_castle_fall_then_waves_resume() -> void:
 	sp._check_tier_announcement()
 	assert(sp._spawn_tier == 3)
 	sp.castle_destroyed()
+	assert(sp.get_run_phase() == 0 and not GameManager.victory_reached, "madde 1415: çekirdek/kale düşmesi zafer saymaz")
+	## Zafer artık final Minotor ölünce (_check_victory -> _begin_victory); ekran ve sonsuza devam akışı aynı.
+	sp._final_spawned = true
+	var boss := Node.new()
+	_add(boss)
+	sp._final_bosses = [boss]
+	sp._check_victory()
+	assert(sp.get_run_phase() == 0, "final boss sağken zafer yok")
+	sp._final_bosses = [null]
+	sp._check_victory()
 	assert(sp.get_run_phase() == 1 and GameManager.victory_reached)
 	GameManager.game_time = 900.0
 	assert(sp._current_tier() == 3, "zafer ekranı dalga süresinden yemez")
 	assert(sp.begin_endless())
 	assert(sp.get_run_phase() == 0 and sp._current_tier() == 3, "kaldığı dalgadan sürer")
+	sp._check_victory()
+	assert(sp.get_run_phase() == 0, "devam dedikten sonra ölü final boss zaferi yeniden açmaz")
 	assert(is_equal_approx(GameManager.castle_wave_ends_at, 900.0 + 170.0), "%f" % GameManager.castle_wave_ends_at)
 	_end()
 
@@ -291,13 +305,14 @@ func _tick(b: Node, seconds: float, each: Callable = Callable()) -> void:
 		if each.is_valid():
 			each.call()
 		kit.call("process", 1.0 / 30.0, null, 0.0)
-		assert(Waves.on_forest_island((b as Node2D).global_position), "boss adadan çıkmadı: %s" % (b as Node2D).global_position)
+		var away: float = (b as Node2D).global_position.distance_to(Meta.ORMAN_BOSS_ALANLARI[0])
+		assert(away <= DemonBoss.LAIR_BOSS_RANGE + 1.0, "boss inden en çok %.0f uzaklaşır: %.0f" % [DemonBoss.LAIR_BOSS_RANGE, away])
 
 
 func test_island_polygon() -> void:
 	for p: Vector2 in Meta.ORMAN_BOSS_ALANLARI:
 		assert(Waves.on_forest_island(p), "in içinde: %s" % p)
-	for p: Vector2 in Meta.ORMAN_KUTULARI + [Meta.SPAWN, Meta.KALE.get_center(), Meta.KULELER[0], Vector2(2128, 960), Vector2(1500, 650)]:
+	for p: Vector2 in Meta.ORMAN_KUTULARI + [Meta.SPAWN, Meta.KALE.get_center(), Meta.KULELER[0], Vector2(2128, 960), Vector2(1500, 1100)]:
 		assert(not Waves.on_forest_island(p), "in dışında: %s" % p)
 	for lane: Array in Meta.YOLLAR:
 		for p: Vector2 in lane:
@@ -321,15 +336,17 @@ func test_forest_boss_idles_engages_and_resets() -> void:
 	assert(b.is_in_group("boss"), "yaklaşınca savaşa girer")
 	b.health = b.max_health * 0.3
 	b.item_shield_hp = 0.0
-	p.global_position = home + Vector2(0, 520)
+	p.global_position = home + Vector2(0, 900)
+	_tick(b, DemonBoss.LAIR_GONE_TIME - 1.0)
+	assert(b.is_in_group("boss") and b.health < b.max_health * 0.5, "kısa süre uzaklaşınca savaş sürer")
 	_tick(b, 1.2)
-	assert(not b.is_in_group("boss") and is_equal_approx(b.health, b.max_health) and is_equal_approx(b.item_shield_hp, b.item_shield_max), "adadan çıkılınca canı dolar, agrosu sıfırlanır")
+	assert(not b.is_in_group("boss") and is_equal_approx(b.health, b.max_health) and is_equal_approx(b.item_shield_hp, b.item_shield_max), "iyice uzaklaşılınca canı dolar, agrosu sıfırlanır")
 	_tick(b, 3.0)
 	assert((b as Node2D).global_position.distance_to(home) < 2.0, "yerine döner")
 	_end()
 
 
-func test_forest_boss_kite_resets() -> void:
+func test_forest_boss_keeps_fighting_when_pulled_out() -> void:
 	var sp: Node = _begin()
 	var home: Vector2 = Meta.ORMAN_BOSS_ALANLARI[0]
 	var p: FakePlayer = _player(home + Vector2(150, 40))
@@ -337,13 +354,12 @@ func test_forest_boss_kite_resets() -> void:
 	_tick(b, 0.2)
 	assert(b.is_in_group("boss"))
 	b.health = b.max_health * 0.6
-	p.global_position = home + Vector2(-190, 190)
+	p.global_position = home + Vector2(-150, 110)
 	_tick(b, 3.0)
 	assert(b.is_in_group("boss"), "inin köşesindeki oyuncuyla savaş sürer")
 	p.global_position = home + Vector2(-420, 200)
-	var seen := [false]
-	_tick(b, 9.0, func() -> void: seen[0] = seen[0] or not b.is_in_group("boss"))
-	assert(seen[0] and is_equal_approx(b.health, b.max_health), "inden çıkılınca sıfırlanır")
+	_tick(b, 12.0, func() -> void: assert(b.is_in_group("boss"), "inden çekilince agrosu bozulmaz"))
+	assert(b.health < b.max_health * 0.9, "canı dolmaz: %.2f" % (b.health / b.max_health))
 	_end()
 
 
@@ -451,3 +467,14 @@ func test_wave_banner_fits_the_small_notice() -> void:
 		n.free()
 	notice.call("set_compact", was)
 	main.free()
+
+
+func test_new_host_after_continue_does_not_raise_victory_again() -> void:
+	var sp: Node = _begin()
+	_player(Meta.SPAWN)
+	GameManager.victory_reached = true
+	GameManager.endless_active = true
+	GameManager.game_time = 100000.0
+	sp._check_final_minotaur()
+	assert(not sp._final_spawned and _bosses().is_empty(), "zafer alınmış koşuda final boss yeniden doğmaz: %d" % _bosses().size())
+	_end()

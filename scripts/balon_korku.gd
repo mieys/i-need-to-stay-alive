@@ -64,7 +64,7 @@ func drive(delta: float) -> bool:
 	pet.jitter = roundf(sin(_t * SHAKE_RATE)) if level == 2 and not popped else 0.0
 	_animate_grow(delta)
 	if popped:
-		cooldown -= delta
+		cooldown -= delta * PetCatalog.cd_rate(pet.owner_body)
 		if pet.is_puppet:
 			if cooldown < -5.0:
 				_inflate()

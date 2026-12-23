@@ -160,6 +160,10 @@ func test_local_player_bubble_held_while_linked() -> void:
 	assert(not bool(player.get("_bubble_active")), "bağ yokken (yenilenme/hasar yok) baloncuk kapalı")
 	player.call("set_shaman_link")
 	player.call("_update_shield_bubble", 0.016)
+	assert(not bool(player.get("_bubble_active")), "mana kalkanı kapalıyken (madde 842) bağ baloncuk açmaz")
+	player.set("mana_shield_on", true)
+	player.call("set_shaman_link")
+	player.call("_update_shield_bubble", 0.016)
 	assert(bool(player.get("_bubble_active")), "şeride bağlıyken baloncuk açık")
 	for i in range(30):
 		player.call("_update_shield_bubble", 0.02)

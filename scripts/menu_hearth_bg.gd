@@ -19,7 +19,7 @@ static func add_to(root: Control, dim: float = 0.0) -> Control:
 	stage.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	layer.add_child(stage)
 	stage.size = CampScene.SCREEN
-	CampScene.build(stage)
+	CampScene.build(stage, false)
 	BgBlur.add_to(layer)
 	if dim > 0.0:
 		var shade := ColorRect.new()

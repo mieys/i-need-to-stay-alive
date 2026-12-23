@@ -18,9 +18,6 @@ var weapon_key: String = ""
 var block_radius: float = BODY_RADIUS
 var anchor: Node2D = null
 var real_weapon: Node = null
-var mounted: bool = false
-var weapon_y: float = STAND_WEAPON_Y * OWNER_ROOT_SCALE
-var power: float = 1.0
 
 var _spr: Sprite2D = null
 var _puppet: Node2D = null
@@ -32,15 +29,14 @@ func setup(id: int) -> void:
 
 
 func _ready() -> void:
-	if not mounted:
-		add_to_group("move_blockers")
-		add_to_group("weapon_stands")
-		_spr = Sprite2D.new()
-		_spr.texture = TEX
-		_spr.centered = false
-		_spr.offset = SPRITE_OFFSET
-		_spr.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
-		add_child(_spr)
+	add_to_group("move_blockers")
+	add_to_group("weapon_stands")
+	_spr = Sprite2D.new()
+	_spr.texture = TEX
+	_spr.centered = false
+	_spr.offset = SPRITE_OFFSET
+	_spr.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	add_child(_spr)
 	anchor = AnchorScript.new()
 	anchor.name = "Anchor"
 	anchor.scale = Vector2.ONE * OWNER_ROOT_SCALE
@@ -56,28 +52,11 @@ func has_weapon() -> bool:
 	return not weapon_key.is_empty()
 
 
-func set_mount(y: float, p_power: float) -> void:
-	weapon_y = y
-	power = p_power
-	_fit_weapon()
-
-
-func _fit_weapon() -> void:
-	if is_instance_valid(real_weapon):
-		if mounted and real_weapon.has_method("set_icon_offset"):
-			real_weapon.call("set_icon_offset", Vector2(0.0, weapon_y / OWNER_ROOT_SCALE))
-		if real_weapon.has_method("set_mount_power"):
-			real_weapon.call("set_mount_power", power)
-	if is_instance_valid(_puppet):
-		_puppet.position = Vector2(0.0, weapon_y - HAND_SLOT_Y * OWNER_ROOT_SCALE)
-
-
 func set_weapon_view(key: String, w_owner: int, tier: int, local_weapon: Node) -> void:
 	weapon_key = key
 	weapon_owner = w_owner
 	_clear_puppet()
 	real_weapon = local_weapon
-	_fit_weapon()
 	if key.is_empty() or is_instance_valid(local_weapon):
 		return
 	_build_puppet(key, tier)
@@ -99,7 +78,7 @@ func _build_puppet(key: String, tier: int) -> void:
 		rp.remove_from_group(g)
 	rp.collision_layer = 0
 	rp.collision_mask = 0
-	rp.position = Vector2(0.0, weapon_y - HAND_SLOT_Y * OWNER_ROOT_SCALE)
+	rp.position = Vector2(0.0, (STAND_WEAPON_Y - HAND_SLOT_Y) * OWNER_ROOT_SCALE)
 	for prop: String in ["anim", "name_label", "overhead_bar", "shield_visual"]:
 		var n: Variant = rp.get(prop)
 		if n is CanvasItem:
@@ -112,21 +91,11 @@ func _build_puppet(key: String, tier: int) -> void:
 	_puppet = rp
 
 
-func _raise_weapon() -> void:
-	if is_instance_valid(real_weapon) and real_weapon is CanvasItem:
-		var z: int = int(get_parent().get("z_index")) + 1
-		if (real_weapon as CanvasItem).z_index != z:
-			(real_weapon as CanvasItem).z_index = z
-
-
 func puppet() -> Node:
 	return _puppet if is_instance_valid(_puppet) else null
 
 
 func _process(_delta: float) -> void:
-	if mounted:
-		_raise_weapon()
-		return
 	var behind: bool = false
 	for group_name in ["player", "remote_players"]:
 		for p: Node in get_tree().get_nodes_in_group(group_name):

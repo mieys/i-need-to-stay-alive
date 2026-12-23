@@ -83,7 +83,7 @@ static func _load_one(path: String, tag: String) -> Dictionary:
 			res["status"] = Status.TAMPERED
 		return res
 	var plain := ConfigFile.new()
-	if plain.load(path) != OK:
+	if plain.load(path) != OK or plain.get_sections().is_empty():
 		res["status"] = Status.TAMPERED
 	elif legacy_allowed():
 		res["status"] = Status.LEGACY
@@ -96,6 +96,8 @@ static func _load_one(path: String, tag: String) -> Dictionary:
 static func load_cfg(path: String, tag: String, real_file: bool = false) -> Dictionary:
 	var res: Dictionary = _load_one(path, tag)
 	res["restored"] = false
+	if int(res["status"]) == Status.MISSING and real_file:
+		return _recover_unrenamed(path, tag, res)
 	if int(res["status"]) != Status.TAMPERED:
 		return res
 	Guard.report("kayıt dosyası geçersiz: %s" % path.get_file(), false)
@@ -109,6 +111,18 @@ static func load_cfg(path: String, tag: String, real_file: bool = false) -> Dict
 		bak["restored"] = true
 		return bak
 	return res
+
+
+static func _recover_unrenamed(path: String, tag: String, missing: Dictionary) -> Dictionary:
+	var tmp: String = path + ".tmp"
+	if not _is_sealed(tmp):
+		return missing
+	var found: Dictionary = _load_one(tmp, tag)
+	if int(found["status"]) != Status.OK:
+		return missing
+	DirAccess.rename_absolute(ProjectSettings.globalize_path(tmp), ProjectSettings.globalize_path(path))
+	found["restored"] = false
+	return found
 
 
 static func save_cfg(cfg: ConfigFile, path: String, tag: String, real_file: bool = false) -> Error:

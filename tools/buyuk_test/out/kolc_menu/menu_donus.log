@@ -1,0 +1,57 @@
+Godot Engine v4.7.2.stable.official.ed1daf0bf - https://godotengine.org
+Vulkan 1.4.351 - Forward+ - Using Device #0: NVIDIA - NVIDIA GeForce RTX 5060
+
+BT START mode=menu_donus char=2
+WARNING: Camera2D overridden to physics process mode due to use of physics interpolation.
+   at: _update_process_callback (scene/2d/camera_2d.cpp:88)
+   GDScript backtrace (most recent call first):
+       [0] opt_in (res://scripts/physics_interp.gd:9)
+       [1] _ready (res://scripts/player.gd:602)
+BT MD oyun_sonu paused=false ts=1.0
+BT MD menu_btn=BackToMenuButton:<Button#1608750484250>
+BT MD izle t=0 paused=false migration={  } mp_aktif=false
+BT MD izle t=1 paused=false migration={  } mp_aktif=false
+BT MD izle t=2 paused=false migration={  } mp_aktif=false
+BT MD izle t=3 paused=false migration={  } mp_aktif=false
+BT MD menuye_dondu scene=res://scenes/main_menu.tscn paused=false ts=1.0
+BT MD start_btn=@Button@655:<Button#1693475416770> mouse_filter=0 focus_mode=2 disabled=false rect=[P: (40.0, 320.0), S: (560.0, 92.0)]
+BT MD mouse_mode=0 focus_owner=@Button@655:<Button#1693475416770>
+BT MD root_child BootScreen CanvasLayer layer=128
+BT MD root_child GameManager Node layer=-
+BT MD root_child CombatTuning Node layer=-
+BT MD root_child UISound Node layer=-
+BT MD root_child NetworkManager Node layer=-
+BT MD root_child EOSGRuntime Node layer=-
+BT MD root_child HPlatform Node layer=-
+BT MD root_child HAuth Node layer=-
+BT MD root_child HAchievements Node layer=-
+BT MD root_child HFriends Node layer=-
+BT MD root_child HStats Node layer=-
+BT MD root_child HLeaderboards Node layer=-
+BT MD root_child HLobbies Node layer=-
+BT MD root_child HP2P Node layer=-
+BT MD root_child HSessions Node layer=-
+BT MD root_child EosOnline Node layer=-
+BT MD root_child @CanvasLayer@513 CanvasLayer layer=-100
+BT MD root_child DomeSoundRouter Node layer=-
+BT MD root_child MainMenu Control layer=-
+WARNING: Loaded resource as image file, this will not work on export: 'res://assets/characters/oakley/sheets/idle.png'. Instead, import the image file as an Image resource and load it normally as a resource.
+   at: load_from_file (core/io/image.cpp:2780)
+   GDScript backtrace (most recent call first):
+       [0] _cpu_image (res://scripts/menu_character_preview.gd:103)
+       [1] _measure_frames (res://scripts/menu_character_preview.gd:88)
+       [2] _measure (res://scripts/menu_character_preview.gd:129)
+       [3] setup (res://scripts/menu_character_preview.gd:46)
+       [4] show_character (res://scripts/lobby_select_desktop.gd:922)
+       [5] _on_character_pressed (res://scripts/character_select.gd:59)
+       [6] _ready (res://scripts/character_select.gd:35)
+[Yaratık sistemi] C++ EnemyWorld
+BT MD hover=<Object#null>
+BT MD sonra scene=res://scenes/main.tscn
+BT DONE mode=menu_donus
+ERROR: Parent node is busy adding/removing children, `remove_child()` can't be called at this time. Consider using `remove_child.call_deferred(child)` instead.
+   at: remove_child (scene/main/node.cpp:1750)
+   GDScript backtrace (most recent call first):
+       [0] _clear_stage (res://scripts/character_showcase.gd:437)
+       [1] _end_session (res://scripts/character_showcase.gd:395)
+       [2] _exit_tree (res://scripts/character_showcase.gd:140)

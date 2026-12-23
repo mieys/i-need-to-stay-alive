@@ -44,14 +44,24 @@ func _track(n: Node) -> Node:
 	return n
 
 
+var _prev_map: String = ""
+
+
 func _cleanup() -> void:
 	for n in _spawned:
 		if is_instance_valid(n):
 			n.free()
 	_spawned.clear()
+	if _prev_map != "":
+		GameManager.selected_map = _prev_map
+		_prev_map = ""
 
 
 func _make_house() -> Dictionary:
+	## Bu dosya C yerleşimini sınar; varsayılan harita dort_kose D kullanır (madde 971, sınaması test_ev_ici_d). C'li harita: bataklik_ada.
+	if _prev_map == "":
+		_prev_map = GameManager.selected_map
+	GameManager.selected_map = "bataklik_ada"
 	var p := FakePlayer.new()
 	p.add_to_group("player")
 	add_child(p)
@@ -138,6 +148,10 @@ func test_room_door_opens_when_someone_is_near_and_closes_after() -> void:
 	var bab: Node2D = house.get_babaanne()
 	bab.set_process(false)
 	bab.global_position = house.INTERIOR_OFFSET + Vector2(40.0, 300.0) ## kapılardan uzak
+	var baby: Node2D = house.get("_bebek") ## bebek de kapıyı açar (_process_room_doors); o da uzağa
+	if is_instance_valid(baby):
+		baby.set_process(false)
+		baby.global_position = bab.global_position
 	p.global_position = bottom + Vector2(0.0, 6.0)
 	for i in 10:
 		house._process_room_doors(0.08)

@@ -192,5 +192,6 @@ func test_boss_damage_up_ten_and_all_creature_damage_down_ten() -> void:
 	## 2026-10-10: sıradan yaratıkların hasarı/canı/kalkanı +%50 (CREATURE_STAT_BOOST); bosslar (yukarıdaki) bu çarpanı almaz.
 	assert(is_equal_approx(SpawnerScript.CREATURE_STAT_BOOST, 1.7), "yaratık güç çarpanı 1,7")
 	assert(absf(float(rat.contact_damage) - 10.0 * SpawnerScript.GLOBAL_DAMAGE_BUFF * SpawnerScript.CREATURE_STAT_BOOST * SpawnerScript.CREATURE_DAMAGE_CUT) < 0.001, "Normal yaratık hasarı x GLOBAL_DAMAGE_BUFF x CREATURE_STAT_BOOST olmalı")
-	assert(absf(float(rat.contact_damage) - 10.0 * PREV_GLOBAL_DAMAGE_BUFF * 0.9 * 1.2 * 1.5) < 0.001, "Normal yaratık hasarı öncekinin %%90'ı x1.2 x1.5 olmalı: %s" % rat.contact_damage)
+	## madde 1258: CREATURE_STAT_BOOST 1,5 -> 1,7
+	assert(absf(float(rat.contact_damage) - 10.0 * PREV_GLOBAL_DAMAGE_BUFF * 0.9 * 1.2 * 1.7) < 0.001, "Normal yaratık hasarı öncekinin %%90'ı x1.2 x1.7 olmalı: %s" % rat.contact_damage)
 	_cleanup()

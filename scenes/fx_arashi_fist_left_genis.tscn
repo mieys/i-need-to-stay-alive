@@ -1,0 +1,17 @@
+[gd_scene load_steps=3 format=3]
+
+[ext_resource type="Script" path="res://scripts/fx_arashi_strike.gd" id="1"]
+[ext_resource type="SpriteFrames" path="res://assets/fx/arashi/yumruk_genis_frames.tres" id="2"]
+
+[node name="FxArashi" type="Node2D"]
+z_index = 3
+script = ExtResource("1")
+slide_from = 46.0
+slide_to = 84.0
+slide_time = 0.2
+
+[node name="Sprite" type="AnimatedSprite2D" parent="."]
+sprite_frames = ExtResource("2")
+animation = &"play"
+offset = Vector2(-24, 0)
+flip_v = true

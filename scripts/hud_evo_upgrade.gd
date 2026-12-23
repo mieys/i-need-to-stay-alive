@@ -16,7 +16,8 @@ const EAR := Vector2(60.0, 50.0)
 const EAR_BW := 3
 const EAR_R := 8
 const EAR_SINK := 5.75
-const REF_ICON_PX := 78.0
+const REF_ICON_PX := 96.0
+const MobileUI := preload("res://scripts/mobile_ui.gd")
 const EAR_HOVER_LIGHTEN := 0.25
 const ARROW_SIZE := Vector2(48.0, 33.0)
 const ARROW_Y := 9.0
@@ -139,6 +140,13 @@ func _attach_y(icon_rect: Rect2) -> float:
 	return icon_rect.position.y - LIFT
 
 
+func has_marks() -> bool:
+	for slot: String in _marks:
+		if (_marks[slot] as Control).visible:
+			return true
+	return false
+
+
 func _player() -> Node:
 	return get_tree().get_first_node_in_group("player") if is_inside_tree() else null
 
@@ -160,7 +168,7 @@ func _process(delta: float) -> void:
 		if not want:
 			continue
 		var r: Rect2 = icon.get_global_rect()
-		var s: float = r.size.x / REF_ICON_PX
+		var s: float = r.size.x / (REF_ICON_PX if MobileUI.enabled else icon.size.x)
 		m.scale = Vector2(s, s)
 		m.global_position = Vector2(roundf(r.position.x + r.size.x * 0.5 - EAR.x * s * 0.5), roundf(_attach_y(r) - EAR.y * s))
 		(m.get_node("Arrow") as Control).position.y = ARROW_Y + bob

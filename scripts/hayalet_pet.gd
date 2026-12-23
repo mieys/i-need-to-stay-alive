@@ -288,7 +288,7 @@ func process_guard(delta: float) -> void:
 		_broadcast(false)
 	if owner_frozen():
 		return
-	_cooldown = maxf(0.0, _cooldown - delta)
+	_cooldown = maxf(0.0, _cooldown - delta * PetCatalog.cd_rate(owner_body))
 	check_low_health()
 
 

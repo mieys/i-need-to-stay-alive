@@ -23,7 +23,7 @@ func test_pick_replaces_standart_and_only_upgrades_follow() -> void:
 	ShieldEnchantDefs.apply({"type": "shield_pick", "id": "shield_kale"})
 	assert(ShieldEnchantDefs.owned_type() == "shield_kale", "Kale seçilince sahip olunan kalkan Kale olmalı")
 	var s: Dictionary = ShieldEnchantDefs.stats()
-	assert(is_equal_approx(float(s["power"]), 200.0) and is_equal_approx(float(s["absorption"]), 0.75), "Kale tabanı yanlış: %s" % str(s))
+	assert(is_equal_approx(float(s["power"]), 260.0) and is_equal_approx(float(s["absorption"]), 0.75), "Kale tabanı yanlış: %s" % str(s))
 	assert(is_equal_approx(float(s["regen"]), 7.0 * GameManager.SHIELD_REGEN_SPEED_MULT) and is_equal_approx(float(s["delay"]), 8.0), "Kale tabanı yanlış: %s" % str(s))
 	## İkinci bir kalkan efsunu seçilemez.
 	ShieldEnchantDefs.apply({"type": "shield_pick", "id": "shield_savas"})
@@ -46,11 +46,11 @@ func test_upgrade_limits_and_totals() -> void:
 	var indices: Array = ShieldEnchantDefs.pool_cards().map(func(c): return int(c["index"]))
 	assert(indices == [0], "Limiti dolan geliştirmeler (5 ve 8) havuzdan çıkmalı, sınırsız olan kalmalı: %s" % str(indices))
 	var s: Dictionary = ShieldEnchantDefs.stats()
-	## 110 + (3+5+8)*50 = 910 kalkan; 9 + 3*4 = 21/sn; %55 + 5*%3 = %70; 6 - 8*0.5 = 2 sn
-	assert(is_equal_approx(float(s["power"]), 910.0), "Kalkan toplamı yanlış: %s" % str(s["power"]))
-	assert(is_equal_approx(float(s["regen"]), 21.0 * GameManager.SHIELD_REGEN_SPEED_MULT), "Yenilenme toplamı yanlış: %s" % str(s["regen"]))
+	## 160 + (3+5+8)*50 = 960 kalkan; 14 + 3*6 = 32/sn; %55 + 5*%3 = %70; 5.5 - 8*0.5 = 1.5 sn
+	assert(is_equal_approx(float(s["power"]), 960.0), "Kalkan toplamı yanlış: %s" % str(s["power"]))
+	assert(is_equal_approx(float(s["regen"]), 32.0 * GameManager.SHIELD_REGEN_SPEED_MULT), "Yenilenme toplamı yanlış: %s" % str(s["regen"]))
 	assert(is_equal_approx(float(s["absorption"]), 0.70), "Soğurma toplamı yanlış: %s" % str(s["absorption"]))
-	assert(is_equal_approx(float(s["delay"]), 2.0), "Bekleme toplamı yanlış: %s" % str(s["delay"]))
+	assert(is_equal_approx(float(s["delay"]), 1.5), "Bekleme toplamı yanlış: %s" % str(s["delay"]))
 	_reset_shield_state()
 
 

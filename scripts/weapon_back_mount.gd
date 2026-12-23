@@ -2,6 +2,7 @@ extends RefCounted
 
 const CharAnimScript := preload("res://scripts/char_anim.gd")
 const VampirMathScript := preload("res://scripts/vampir_math.gd")
+const PixieMathScript := preload("res://scripts/pixie_math.gd")
 
 const MOUNTS: Array[Vector4] = [Vector4(3.0, -3.0, -42.0, 0.85), Vector4(-3.0, -3.0, -138.0, 0.85), Vector4(0.0, -0.5, -166.0, 0.80)]
 const LOCAL_PER_WORLD := 2.0
@@ -104,7 +105,7 @@ static func place(back: Sprite2D, owner: Node2D, icon: Node2D, mp: Dictionary, b
 		back.visible = false
 		return
 	_sync_art(back, icon)
-	back.position = mp["pos"] as Vector2
+	back.position = (mp["pos"] as Vector2) + Vector2(0.0, PixieMathScript.hover_lift(owner))
 	var art_angle: float = flipped_forward(icon, fwd_rad).angle()
 	back.rotation = 0.0 if bool(mp.get("upright", false)) else float(mp["tip"]) - art_angle
 	back.scale = base_scale.abs() * float(mp["scale"])

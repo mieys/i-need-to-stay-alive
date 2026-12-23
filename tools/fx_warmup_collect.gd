@@ -7,7 +7,7 @@ extends SceneTree
 ## Elle çalıştırma gerekmez: powershell -ExecutionPolicy Bypass -File tools/gen_fx_warmup_list.ps1
 ## Ortam: FXW_CHARS=1,2,... (varsayılan hepsi), FXW_WEAPONS=a,b (varsayılan hepsi).
 
-const ALL_CHARS: Array = [1, 2, 3, 4, 5, 7, 8, 9, 10, 11, 12, 13, 14, 15]
+const ALL_CHARS: Array = [1, 2, 3, 4, 5, 7, 8, 9, 10, 11, 12, 13, 14, 15, 19]
 const ALL_WEAPONS: Array = ["dagger", "fire_staff", "lightning_staff", "tabanca", "tuftuf", "tufek", "arcane", "yay", "crossbow", "boomerang", "buz_asasi", "fisek", "pence", "topuz", "uzunkilic", "gokkusagi", "mizrak", "yinyang", "pompali", "makineli"]
 const DUMMY_ROSTER: Array = ["slime1", "zombie1", "zombie2", "iskelet2", "ork1"]
 
@@ -138,6 +138,14 @@ func _run() -> void:
 					for f in range(4):
 						await process_frame
 					Input.action_release(slot)
+					await _wait(2.0)
+					print("FXW END")
+			if cid == 19 and slot == "skill3":
+				for wish in [2, 3]:
+					_player.set(st_key, "ready")
+					_player.set("item_shield_hp", 300.0)
+					print("FXW MARK char=%d slot=%s dilek=%d" % [cid, slot, wish])
+					_player.call("_pixie_pick_wish", wish)
 					await _wait(2.0)
 					print("FXW END")
 			var st: String = str(_player.get(st_key))

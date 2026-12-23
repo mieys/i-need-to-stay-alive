@@ -30,6 +30,8 @@ func test_boot_screen_is_first_autoload_and_loads_the_rest() -> void:
 	var paths: PackedStringArray = BootScript.boot_paths()
 	assert(paths.has("res://scripts/game_manager.gd"))
 	assert(paths.has("res://scenes/main_menu.tscn"))
+	assert(paths.has("res://scenes/lobby_menu.tscn"), "lobi sahnesi açılışta yüklenmeli (madde 1439)")
+	assert(paths.has("res://scenes/room_lobby.tscn"), "oda lobisi açılışta yüklenmeli (madde 1439)")
 	assert(not paths.has("res://scripts/boot_screen.gd"))
 
 

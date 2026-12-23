@@ -48,6 +48,7 @@ const FEET := {
 	"mantar3": 11.0,
 	"medusa1": 26.0,
 	"minotaur1": 21.0,
+	"minotaur9": 21.0,
 	"ork1": 10.0,
 	"ork2": 10.0,
 	"ork3": 10.0,

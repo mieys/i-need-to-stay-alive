@@ -5,7 +5,6 @@ extends Node
 ## FİNAL Tai Chi Mührü, kara kürenin yükselirken çarpmaması, ak kürenin kitaptan yükselip alıcıya uçması, kitabın nişanla dönmemesi.
 ## Gerçek oyuncu + gerçek kitap (test_gokkusagi_asasi.gd düzeni).
 
-const Legacy := preload("res://tests/legacy_trait_ups.gd")
 const PlayerScene: PackedScene = preload("res://scenes/player.tscn")
 const ProjScene: PackedScene = preload("res://scenes/yinyang_projectile.tscn")
 const WeaponCatalogScript := preload("res://scripts/weapon_catalog.gd")
@@ -93,7 +92,7 @@ func _setup(ench: Dictionary = {}) -> Array:
 	assert(p.buy_weapon_copy("yinyang", 1), "silah verilemedi")
 	var w: Node = p.owned_weapon_nodes[0]
 	w.crit_chance = 0.0
-	Legacy.apply(w, ench if not ench.is_empty() else {"id": "denge"})
+	w.call("set_enchant", ench if not ench.is_empty() else {"id": "denge"})
 	p.damage_bonus = AP
 	p.item_shield_max = 100.0
 	p.item_shield_hp = 100.0
@@ -138,7 +137,7 @@ func test_registered_everywhere() -> void:
 		assert(WeaponTierArt.texture("yinyang", lv) != null, "L%d dokusu" % lv)
 	assert(RemotePlayerScript.WEAPON_SCENES.has("yinyang"), "uzak kukla sahnesi")
 	var d: Dictionary = EnchantDefs.get_def("denge")
-	assert(not d.is_empty() and EnchantDefs.WeaponTraits.stat_pool("denge").size() == 4, "4 kart statı")
+	assert(not d.is_empty() and EnchantDefs.upgrade_rows("denge").size() == 5, "4 geliştirme + final")
 	var w: Node = (load("res://scenes/weapon_yinyang.tscn") as PackedScene).instantiate()
 	assert(is_equal_approx(w.fire_rate, 1.2) and is_equal_approx(w.card_damage_bonus_ratio, 1.0) and is_equal_approx(w.attack_range, 170.0),
 		"aralık 1,2 (/0,7 = 1,7 sn; yavaşlatma kullanıcı isteğiyle geri alındı), %100 SG (BALANCE_REV 348: sihirli küre nerf), menzil 170")
@@ -220,13 +219,13 @@ func test_denge_upgrades() -> void:
 	p.item_shield_hp = 70.0 ## %70: Yang eşiğinin (%40) üstü
 	var e := _enemy(Vector2(1120.0, 1000.0))
 	_shot(w, e)._on_body_entered(e)
-	assert(absf(p.item_shield_hp - (70.0 + AP * 0.11 * hp_mult)) < 0.01, "Kalın Sayfa %%11: %s" % str(p.item_shield_hp))
+	assert(absf(p.item_shield_hp - (70.0 + AP * 0.10 * hp_mult)) < 0.01, "Kalın Sayfa %%10: %s" % str(p.item_shield_hp))
 	var kinds: Array = e.elements.map(func(x): return x[0])
 	assert(kinds.has("weaken"), "Kara Mühür zayıflatır: %s" % str(kinds))
-	p.item_shield_hp = 35.0 ## Sıcak Yang: eşik %40, x2
+	p.item_shield_hp = 35.0 ## Sıcak Yang: eşik %40, x1,6
 	var e2 := _enemy(Vector2(1120.0, 1010.0))
 	_shot(w, e2)._on_body_entered(e2)
-	assert(absf(p.item_shield_hp - (35.0 + AP * 0.11 * 2.0 * hp_mult)) < 0.01, "Sıcak Yang x2: %s" % str(p.item_shield_hp))
+	assert(absf(p.item_shield_hp - (35.0 + AP * 0.10 * 1.6 * hp_mult)) < 0.01, "Sıcak Yang x1,6: %s" % str(p.item_shield_hp))
 	p.item_shield_hp = 100.0 ## Ağır Yin %35
 	var e3 := _enemy(Vector2(1120.0, 1020.0))
 	_shot(w, e3)._on_body_entered(e3)

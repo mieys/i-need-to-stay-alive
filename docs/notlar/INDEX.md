@@ -1437,3 +1437,118 @@ snde %2 can + kalkan, yaratık yaklaşınca hızla geri döner + üstekini hedef
 
 - 1389. Komuta panelinde Kuleler haritası (silah sürükle-bırak + tamir/yükselt), yerdeki silah standları kalktı (2026-12-20) -> `madde_161-170.md`
 - 1390. Komuta paneli kalite turu: durum başlığı, canlı harita, kule kartı, asker yolu seçimi, klavye / gamepad (2026-12-20) -> `madde_161-170.md`
+- 1391. Kale Kuşatması tek yol: sırayla düşen 3 kule + kale, mola, otomatik asker; eski sistemler `legacy_siege` ile geri açılır (2026-12-20) -> `madde_161-170.md`
+- 1392. Bizim kulelerde top yerine iki okçu: oyunun karakter kalıbından üretildi, sırayla tek hedefe ok (2026-12-20) -> `madde_161-170.md`
+- 1393. Düşman kulelerinde top yerine Kızıl Lich (kule başına bir üst seviye), kızıl ruh alevi (2026-12-20) -> `madde_161-170.md`
+- 1394. Komuta paneli, kale evi masa etkileşimi ve kuleye silah koyma silindi (2026-12-20) -> `madde_161-170.md`
+- 1395. Asker üssü 4 seçenekli menü (işçi / asker / tamir / sat), Kaynak tek yolda açık, 1-2-3 ve Space kart çakışması çözüldü (2026-12-20) -> `madde_161-170.md`
+- 1396. Kamp menüsünde 5. seçenek: kule geliştirme (3 seviye, görünüş + can + ok hasarı) (2026-12-20) -> `madde_161-170.md`
+- 1397. Bizim kulelere kalkan, can / kalkan barı evin barından (2026-12-20) -> `madde_161-170.md`
+- 1398. Düşman kulelerine de kalkan (canın %25'i) + evin barı (2026-12-20) -> `madde_161-170.md`
+- 1399. Kule kalkanı saniyede %2; düşman kulesi tek hedefli, garanti isabet, en öndekine odak (2026-12-20) -> `madde_161-170.md`
+- 1400. Kale Kuşatması: 3 kat kalabalık dalga (yaratık başı zayıf), askerler oyuncuyu beklemeden yolun ortasından yürür, kulenin önünden dolaşır (2026-12-20) -> `madde_161-170.md`
+- 1401. Kale Kuşatması: kule kalkanı %70 soğurur; asker mangası yaratık dalgasıyla aynı anda doğar, iki ön kulenin ortasında buluşur; kale dalgalarından slime/pelte çıktı (2026-12-20) -> `madde_161-170.md`
+- 1402. Kale kampında "+4 asker" yerine kalıcı "Asker geliştir" (Sv1-3: dalgada +1 asker, +%25 can/hasar; 60/90/120) (2026-12-20) -> `madde_161-170.md`
+- 1403. Kale Kuşatması: yapı hasar tavanı %1,5/sn + yeni canlar, düşman kulesi 1 sn'de %8, kule hedef uyarısı, 20 sn dalga, ev artık yıkılabilir (2026-12-20) -> `madde_161-170.md`
+- 1404. Zehir tepkime döngüsü (yanma+zehir bulutu kendini besliyordu): çarpan süreye, güç tavanlı, yığın 20; balans kaydına gain/prevented (2026-12-21, BALANCE_REV 401) -> `madde_161-170.md`
+- 1405. Ölüm ekranı karartması yumuşatıldı: vinyet, perde ve ölü renk filtresi (2026-12-21) -> `madde_161-170.md`
+- 1406. RUH ELİ KARAKTER RENGİ oyunda: `spirit_hand.gd HUE` (16 karakter, doygunluk x0,95, yeni karakter satır ister), doku karakter başına boyanır, ağ verisi yok; eller küçük yeniden çizildi (yumruk 8x9) + iz ~%25 ince; prototip `tools/proto_20261221/ruh_eli_renk/` (2026-12-21) -> `madde_161-170.md`
+- 1407. YENİ OYUN LOGOSU oyunda (ana menü, yükleme, açılış): katmanlar `logo_potpourri_{arka,yazi,on}.png`, `potpourri_logo.gd` K=3; Steam görselleri ertelendi (2026-12-21) -> `madde_161-170.md`
+- 1407 ek. Logo animasyonu: asa süzülür, parıltılar sırayla çakıp renk değiştirir (`potpourri_logo.gd extra_state`) (2026-12-21) -> `madde_161-170.md`
+- 1408. Düşman kuleleri kontrol etkilerine bağışık (itme / stun / donma / yavaşlatma), atış hasarı %8 -> %15 (2026-12-21, BALANCE_REV 402) -> `madde_161-170.md`
+- 1409. `_draw` -> spritesheet dönüşümü: 211 betik envanteri (A2/B37/C172), gizli pişirici + A/B araçları (`tools/bake_draw_fx/`), Tilki Vuruşu + Pençe Darbesi pişirildi (2026-12-21) -> `madde_161-170.md`
+- 1410. YARATIK PARÇALANMASI FAZ 1: 29 insansı yaratık ölünce önceden pişmiş spritesheet oynar (`creature_gib_fx.gd`, `bake_creature_gibs.gd`, `gib_raster.gd`; en çok 8 aktif, ek ağ paketi yok, `CREATURE_GIBS=0` kapatır, FPS A/B temiz) (2026-12-21) -> `madde_161-170.md`
+- 1411. LOBİ / KARAKTER SEÇİMİ DONMASI: önizleme ön yükleme iş parçacığı Godot 4.7.2'de kilitleniyordu (madde 1321'in sonucu); iş parçacığı kalktı, ana iş parçacığında dilimli yükleme (`showcase_preload.gd run_slice`), `oda_probe` ile doğrulandı (2026-12-21) -> `madde_161-170.md`
+- 1412. Önizleme sahneleri AÇILIŞ EKRANININ arkasında yüklenir (tek yükleyici iş parçacığı): menüde / lobide takılma yok, açılış ~8 -> ~16 sn (`boot_screen.gd PREVIEW_MAIN/MAP`, `ShowcasePreload.adopt_boot`, 2026-12-21) -> `madde_161-170.md`
+- 1413. YARATIK PARÇALANMASI FAZ 2: 30 fps karolu atlas (VRAM 97 MB tüm 75 yaratık, yerleşik <=16 MB), gore karakterlerin ALTINDA (`GroundSlot.place`), yüklenmemişse atla (senkron yükleme yok), malzeme profilleri (kemik/jöle/taş/bitki/ruh/küçük/solucan/göz), zombi kanı yeşil (`creature_gib_profiles.gd`, `preview_creature_gibs.gd`, 2026-12-21) -> `madde_161-170.md`
+- 1414. Yaratık gore'u yalnız kritik ya da çok yüksek (>= %50 azami can) öldürücü darbede; 0,6 sn fren + en çok 4 aktif; şans kalktı, boss her zaman (fren/sınır dışı) (2026-12-21) -> `madde_161-170.md`
+- 1415. Kale Kuşatması: 30 dk geri sayım + öfkeli Minotor finali (kule/çekirdek yok, boss ölünce zafer), boynuz zinciri + yer ezme (`minotaur9`, `minotaur_charge.gd`) (2026-12-21, BALANCE_REV 403) -> `madde_161-170.md`
+- 1416. Ana menü kampında Matthew uyuyor: `death_left` son karesi tutulur, kütüğün üstünde sola uzanmış (415, 279), 0.88 boyut, kırmızı-siyah ekose battaniye (sarkar) + zzz; büyükanne + Matthew nefes (`CampSprite.breath`) (2026-12-21) -> `madde_161-170.md`
+- 1417. Ana menü kampı suyu koyulaştı: `SKY.water_tint` (0.46, 0.55, 0.80) (2026-12-21) -> `madde_161-170.md`
+- 1418. Harita seçme ekranı küçüldü; Kale Kuşatması haritada '5' rozeti + aynı kart (CastleMode düğmesi silindi) (2026-12-21) -> `madde_161-170.md`
+- 1419. Potpourri logo animasyonu ~%30 hızlı; mavi+turuncu kıvılcım sola (2026-12-21) -> `madde_161-170.md`
+- 1420. Kale Kuşatması: kule arkasına saklanan oyuncuyu yaratık kovalamaz, kuleye saldırır; bizim kule atış aralığı 0.55 -> 0.38 sn, BALANCE_REV 404 (2026-12-21) -> `madde_161-170.md`
+- 1421. Pet / asker infazı: evcil + necro/kale askeri vuruşu >= %8 maks can ve kalan can <= min(vuruş x 0.5, %15) ise yaratık ölür; boss/elit hariç; `ally_hit_next` bayrağı, MP `ally` paramı, BALANCE_REV 406 (2026-12-21) -> `madde_161-170.md`
+- 1422. Oakley E Sarmaşıklar: sarılı kaldıkça saniyede bir hasar (0.07/sn, Dikenli 0.10/sn), sabitleme 2 sn / Sıkı Dolanma 3,5 sn, BALANCE_REV 407 (2026-12-21) -> `madde_161-170.md`
+- 1423. TALON Q SALVO: zincir yerine RUH ELLERİ döner, kol Talon'a dönük kalır + ayrı hafif yörünge izi (`spirit_hand.gd spin`, 0,22 sn); salvo çemberi 130 -> 90, Kalkan Çemberi 130 kaldı (BALANCE_REV 409); ult açıkken eller/kollar/iz kırmızı (`look_of`, `FORM_CID` -2); Talon ruh tonu mavi -> kor (`HUE[1]` 30, `SAT_BY_CID`); `fx_talon_chains` silindi (2026-12-21) -> `madde_161-170.md`
+- 1424. Talon Q salvoda menzilli silah geri tepmesi yok (kaster `_do_recoil` + kukla `_kick_formation_icon`) -> madde_161-170.md
+- 1425. Talon Q salvoda yakın dövüş animasyonsuz temas hasarı; SalvoStrikeMath silindi -> madde_161-170.md
+- 1426. Oakley E Sarmaşıklar saniyelik hasar 0.07 -> 0.35 (Dikenli 0.10 -> 0.50), BALANCE_REV 410 (2026-12-22) -> `madde_161-170.md`
+- 1427. TALON R geliştirmeleri yenilendi: Ters Çember (kopyalar dış halkada ters döner + Q hazır), Kırılan Ayna (form bitince kopyalar uçup patlar), Kan Aynası (8 öldürme = +1 sn, en fazla +10) (2026-12-22, BALANCE_REV 411) -> `madde_161-170.md`
+- 1428. Flint R = HAYALET GEMİ: baktığı yöne gider, yolundaki en kalabalık yerde patlar (240 birim, güç x15); Bombardıman silindi; evrimler Dolu Ambar / Ruh Dalgası / Hayalet Filo, BALANCE_REV 412 (2026-12-22) -> `madde_161-170.md`
+- 1429. Morgana Q/E/R: iskeletler TOPRAKTAN çıkar, kollar aynı eğriyle birlikte kalkar (`necro_raise.gd`), duruş 0,8 sn; evin dibinde çizim sırası düzeldi (2026-12-22) -> `madde_161-170.md`
+- 1430. Kalkan silahı görünüşü = sivri demirli ahşap kalkan (craftpix Icon7), `gen_kalkan_yuvarlak.py` varsayılanı, `--yuvarlak` eskiye döner; oynanış aynı (2026-12-22) -> `madde_161-170.md`
+- 1431. Cila Parti 1: farklı denge sürümü odaya giremez (`build_key`), boş preload sahne tuzağı (yemek/mıknatıs yazısı), Gonca/Balkabağı kukla nişanı, Banshee/Uçan Şeytan istemcide içinden geçilir, Kardeş atılma klibi; BALANCE_REV 413 (2026-12-22) -> `madde_161-170.md`
+- 1432. TALON R görünümü BORDO: kendi renkleri + bordo kenar/göz/hale, yalnız kopyalar bordo cam (`talon_cp`), saçılan kareler kalktı, ruh eli `FORM_RAMP`, Kırılan Ayna patlaması bordo `kb_hava` (2026-12-22) -> `madde_161-170.md`
+- 1433. Çakram efektleri baştan çizildi (dolu çelik savrulma dili, `shaders/cakram_iz.gdshader` uçuş izi, temas noktasında kesik); `cakram_audit.gd` onarıldı (2026-12-22) -> `madde_161-170.md`
+- 1434. Silah komboları + stat seçimi kaldırıldı, 4 geliştirme + final geri (serbest sıra, `UpInfo` sütunu) -> `madde_161-170.md`
+- 1435. DAMIAN R = KAN SÜRÜSÜ: 4 ölümde +1 yarasa (6 -> 24), R'ye tekrar / süre sonu = son dalış (%150), açılış + dalış iter, `vampir_ulti_fx.gd`, ağ bayrakları, `-Mode damianr`, BALANCE_REV 417 (2026-12-22) -> `madde_161-170.md`
+- 1436. Cila Parti 2: ANA MENÜ / YENİDEN BAŞLA onayı, tek oyunculuda Kalkan Bağı kilitli + Kadim Diriliş havuz dışı (`solo` parametresi), ipuçlarında gerçek tuş adları (2026-12-22) -> `madde_161-170.md`
+- 1437. Kale Kuşatması savunması: kalabalık dalgalar (fare/slime yok), sabit kule/asker hasarı, sinsi/büyücü/sancaktar, Büyük Saldırı, orman kolu, takıma uyum (2026-12-22) -> `madde_161-170.md`
+- 1438. Cila Parti 3 (çeviri): İngilizce tamam (0 boş), `dil_cikar.py` teknik metin eleme kuralları, ru/zh ipucu biçimi, Bilge metni, 8 dilde kalan ~460 boş ayrı iş (2026-12-22) -> `madde_161-170.md`
+- 1439. Cila Parti 4: lobi sahneleri açılışta yüklenir (lobi giriş karesi 1,16 -> 0,35 sn; 0,3 hedefi kamp arka planı yüzünden tutmadı), koşu başlangıcı işaretleri (takılma perde üstteyken, düzeltme yok) (2026-12-22) -> `madde_161-170.md`
+- 1440. Kombo arayüzünden kalan "Kendi hasarı" kulakçık ipucu satırı kaldırıldı; silah kulakçıkları duruyor (2026-12-22) -> `madde_161-170.md`
+- 1441. RUH AĞACI 4 prototip (A Yaşayan Ağaç önerilen / B Üçte Bir / C Takımyıldız / D Dört Yol), oyuna bağlı değil; bulgu: Dev ana taşı yalnız +%3 can (2026-12-22) -> `madde_161-170.md`
+- 1442. Eski düşen testler temizlendi (harita seçimi dort_kose, GrainBox sargısı, güncel denge/yetenek kararları); Pembe korku RPC'sine gönderen denetimi; açık: Demirci odak klibi, uzun açıklama taşmaları (2026-12-22) -> `madde_161-170.md`
+- 1443. OAKLEY PASİF ÇİÇEĞİ + bedenden çıkış efekti: 4 yeşil ruhani prototip (A Ruh Nilüferi / B Fener Çiçeği / C Ruh Alevi / D Yıldız Çiçeği), oyuna bağlı DEĞİL, `tools/proto_20261222/oakley_cicek/` (2026-12-22) -> `madde_161-170.md`
+- 1444. Oakley E tutulurken Q/R/ruhani yetenek kullanılabilir, tutuş duruşu korunur, BALANCE_REV 420 (2026-12-22) -> `madde_161-170.md`
+- 1445. Bram Q çarpanı erken seviyelerde düşürüldü: 0,5 + 0,14/seviye, en fazla 4x (26. seviye), tavan yok (2026-12-22, BALANCE_REV 421) -> `madde_161-170.md`
+- 1446. FELIX R "GÖLGE DÜĞÜMÜ" oynanabilir prototipi (gölge ipiyle halka çiz, içindekiler patlar; `tools/proto_20261222/golge_dugumu/`, oyuna bağlı DEĞİL) (2026-12-22) -> `madde_161-170.md`
+- 1447. OAKLEY PASİF ÇİÇEĞİ = YILDIZ ÇİÇEĞİ oyunda (prototip 1443 D2): yeşil ruhani çiçek + zeminde ışık tacı, bedenden inen ışık + toprakta kayan leke, çiçek 1 sn sonra filizlenir; Yaprak Halkası kalktı (2026-12-22) -> `madde_161-170.md`
+- 1448. Talon Q salvoda dönüş izi kolun tamamını kaplar (`spirit_hand.gd _hist_tip`, `spirit_hand_trail.gdshader limb_wake`, güç `SPIN_SWEEP`) (2026-12-22) -> `madde_161-170.md`
+- 1449. FELIX R = GÖLGE DÜĞÜMÜ oyunda: gölge ip, halka kapanınca hapis + daralma + patlama, elle %600 / otomatik %400 + cana göre hasar, +%30 sıvışma, MP `assasin_knot` (2026-12-22) -> `madde_161-170.md`
+- 1450. Bram E kalabalıkta donma giderildi: havadaki yaratık sınırı 32 + O(1) arama; ölçüm `-Mode bramperf` (2026-12-22, BALANCE_REV 423) -> `madde_161-170.md`
+- 1451. OYUN İÇİ ARAYÜZ (HUD) 4 yeni yön prototipi: A Küreler (+ A2 Kalp ve Kalkan, A3 karakter kan silueti) / B Kanatlar / C Üç Köşe / D Askılı Tabela + ikinci tur: Şu An+ (bugünkünün düzeltilmişi) ve Küreler+ (cam küre, oyma çerçeve), ikisinin silahsız / eşyasız SADE hâli, oynanabilir sayfa (`tools/proto_20261222/hud_arayuz/`, oyuna bağlı DEĞİL, karar bekliyor) (2026-12-22) -> `madde_161-170.md`
+- 1452. BUZ ASASI PATLAMASI = SOĞUK DUMAN: mavi-mor kıvrılan duman şeritleri (yavaşlatan) + kar taneli donduran sürüm, yalnız görsel; kristalli sürüm reddedildi (`gen_buz_patlama_fx.py`, `run_audit -Mode buz`) (2026-12-22) -> `madde_161-170.md`
+- 1453. HÜCUM ÇAĞRISI ruhani büyüsü (9.): 10 sn tüm takıma %30 silah hızı + %15 hareket hızı, 90 sn bekleme; altın dönen yaylar + çağrı dalgası, `fx_spirit_hucum.gd`, RPC `_rpc_spirit_team_haste`, denetim `-Mode hucum` (2026-12-22, BALANCE_REV 424) -> `madde_161-170.md`
+- 1454. ALT PANEL "Şu An+ Sade" oyunda: portre / stat düğmesi / silah-eşya yuvaları kalktı, can + kalkan evin çubukları (`hud_pixel_bar.gd`, grup panelinde de, boylar aynı), `hud_key_plate.gd`, `test_hud_dock.gd` (2026-12-22) -> `madde_161-170.md`
+- 1455. TABANCA ATIŞ EFEKTİ düzeltildi: 80x11 namlu ateşi (5 kare), ölçek 0,69, `muzzle_flash_at_tip` export, `fx_muzzle_upright.gd`; sekme özelliği yazılmadı, tüfek alevi açık (2026-12-22) -> `madde_161-170.md`
+- 1456. SOL ÜST PANEL 4 prototip (A Kutular / B Çerçevesiz / C Raf / D Madalyon) + ruh kıymığı gösterimi (Kulak / Süzülen / Konuk / Taş; oyuna bağlı DEĞİL, karar bekliyor) (2026-12-22) -> `madde_161-170.md`
+- 1457. TABANCA SEKEN KURŞUN (Seri Parmak yerine): isabet sayısı +1 sekme (sınır 5), her sekme hasarın %60'ı, son mermi sekiş kaybetmez; geliştirmeler Sert Çekirdek / Uzun Sekiş / Hazır Namlu / Bitmeyen Yol / Final Son Kurşun; BALANCE_REV 425 + sekme sesleri (2026-12-22) -> `madde_161-170.md`
+- 1458. SOL ÜST KONSOL "Kutular" (429x126) + yetenek paneli küçültüldü (DOCK 474x183, yuva 90), ruh kıymığı "+N neden" mor kulak (2026-12-22) -> `madde_161-170.md`
+- 1459. YAYIN ÖNCESİ HATA AVI: 3 kol, kayıt kurtarma (.bak/.tmp), yükleme ekranı kilidi, kalıcı ölüm, Kale Devam; paralel test aracı; 3463 test, 3 düşen (kullanıcı kararı) (2026-12-23) -> `madde_161-170.md`
+- 1460. KALE KUŞATMASI: yalnız geri sayım, evden çıkınca başlama, işçi 16 (BALANCE_REV 426) (2026-12-23) -> `madde_161-170.md`
+- 1461. ALT YETENEK PANELİ BULANIKLIĞI: 1440p'de 0,75 ölçek (piksel-tam), `hud.gd dock_scale_for`, `test_hud_dock.gd` 10 geçti (2026-12-23) -> `madde_161-170.md`
+- 1462. ALTIN KAZANCI: hiçbir kaynakta para arayüze uçmuyor (sandık/arkadaş/görev/satış/seviye kartı); görev altını pencere kapanınca tek seferde artar; uçan para kodu silindi (`gold_reward_fx.gd`); satışta parçalanma efekti/sesi kaldırıldı, altın sesle birlikte artar (Devamı 2) (2026-12-23) -> `madde_161-170.md`
+- 1463. KALKAN EŞYALARI: başlangıç kalkan gücü arttı (standart hariç), Enerji kalkanı bekleme 5.5 sn ve yenilenme arttı, BALANCE_REV 427 (2026-12-23) -> `madde_161-170.md`
+- 1464. SANDIK EŞYA GÖRÜNÜŞÜ: 4 yeni prototip (Sandık Ağzı, Bölmeli Kutu, Terazi, Başının Üstünde), oyuna bağlı değil, seçim bekliyor (2026-12-23) -> `madde_161-170.md`
+- 1465. SANDIK AÇILIŞI OYUNDA: Sandık Ağzı (Yön A), kartsız, altın saçılıp solar, kalas düğme (2026-12-23) -> `madde_161-170.md`
+- 1466. Arka plan bulanıklığı: sandık, seyyar satıcı, silahçı tam ekran (HUD dahil); seviye pazarı HUD altında, sayaç keskin (`menu_bg_blur.gd add_under_hud`), test_weapon_shop 1 düşen ilgisiz (2026-12-23) -> `madde_161-170.md`
+- 1467. FELIX E DASH (Şahin Hamlesi) parıltısı: kaynak _spawn_burst (player.gd _assasin_dash2_execute); 4 yeni prototip, oyuna bağlı değil, seçim bekliyor (2026-12-23) -> `madde_161-170.md`
+- 1468. DÜKKANDA ENVANTER SEKMESİ: dükkana özel ENVANTER (shop_mode inventory_panel), SAT sekmesi kaldırıldı, satış normal envanterdeki gibi; BALANCE_REV aynı (2026-12-23) -> `madde_161-170.md`
+- 1469. FELIX E DASH GÖLGE KUYRUĞU OYUNDA: B3 Dolanan (`fx_assasin_dash.gd` baştan, `_assasin_dash2_execute` genel parıltı kaldırıldı, MP `skill_scene` props), BALANCE_REV değişmedi (2026-12-23) -> `madde_161-170.md`
+- 1470. ARASHI-KEN önizlemede çökme (ağaçtan çıkan oyuncuda get_tree), hortum tik/düşüş kareye yayıldı, ad Arashi-Ken (2026-12-23) -> `madde_161-170.md`
+- 1471. EV ATEŞİ: yarıçap 72 -> 800 (tüm ev), iyileşme ve kalkan %2 -> %3/sn, BALANCE_REV 429 (2026-12-23) -> `madde_161-170.md`
+- 1472. Host bağlantısı kopunca eski host yeni host'a katılamıyordu: fragment_peer `_close` peer'leri disconnect, devirde oda ilanı await sonrası (2026-12-23) -> `madde_161-170.md`
+- 1473. UÇAN ŞEYTAN: agro kopması giderildi (hedef 650 px, boss 420 px), boyut scale 2,5 -> 1,9, lazer tek ağaç öbeğinden geçer, z 24; BALANCE_REV 431 (2026-12-23) -> `madde_161-170.md`
+- 1474. FELIX R GÖLGE DÜĞÜMÜ GÜÇLENDİRME: elle %1500+%20, otomatik %1000+%12, boss %2,5/%1,5; sıkışma 1,6 sn, kapanış 0,1 sn, yeni halka efekti (2026-12-23, BALANCE_REV 430) -> `madde_161-170.md`
+- 1475. KALE KUŞATMASI: kale/sur kalktı, doğu ormanından doğuş (is_blocked_for_creatures), alan direnci CrowdGuard 0.80-0.55, ROAD_HEALTH x1.26+, BALANCE_REV 432 (2026-12-23) -> `madde_161-170.md`
+- 1476. YARATIK KONTROL BAĞIŞIKLIĞI: sersemletme/taşlaşma/savurma ortak 4 sn bağışıklık, yavaşlatma ayrı sayaç; Golem, Medusa, Üç Kardeş, Minotaur (`player.gd _creature_stun/_creature_slow`), BALANCE_REV 433 (2026-12-23) -> `madde_161-170.md`
+- 1477. RUH AĞACI HD prototip: aynı ağaç 320 px (agac_hd.py), yapay zeka görseli yok, oyuna bağlı değil, kullanıcı onayı bekliyor (2026-12-23) -> `madde_161-170.md`
+- 1478. RUH YOLU: Ruh Ağacı yerine "Üçte Bir" meta gelişim (10 sıra x 3 kart, her 4 ustalıkta bir sıra), kontrol ekranı 30 sn, harita oylaması 10 sn, eski ağaç path_mode=false ile yedekte (2026-12-23, BALANCE_REV 434) -> `madde_161-170.md`
+- 1479. FREYA R KRİSTAL IŞIN: gövdesi yukarıda olan yaratıklar vurulur, parçacık bütçesi 64 hedef, dönüş 50 derece/sn, ses +1 dB (2026-12-23, BALANCE_REV 435) -> `madde_161-170.md`
+- 1480. OYUN İÇİ YETENEK PANELİ BİRAZ KÜÇÜLTÜLDÜ: DOCK 450x189, yuva 84, `hud.gd` DOCK_* (genişlik çift ve 3 katı olmalı, 447 tuzağı), `test_hud_dock` 12 geçti (2026-12-23) -> `madde_161-170.md`
+- 1481. PIXIE KARAKTERİ OYUNA EKLENDİ (id 19, yetenekler 63/64/65; Q Peri Işıltısı, E Kanat Rüzgarı, R Dilek, pasif Peri Neşesi): BALANCE_REV 436, sayılar onay bekliyor (2026-12-23) -> `madde_161-170.md`
+- 1482. ARASHI-KEN E-Q HAVA KOMBOLARI KOLAYLAŞTIRILDI: E tuş hafızası 0,5 sn, Q sonra E sırası, komboda 1-2. vuruş E'yi yeniler (A+B onaylı; `player.gd _ark_*`, BALANCE_REV 438); oyunda elle denenmedi (2026-12-23) -> `madde_161-170.md`
+- 1483. PIXIE E UÇUŞU HAFİF SÜZÜLÜR: `pixie_math.gd` apply_hover/hover_art/hover_lift, yükseklik 1.5-8.5 sanat px, sırt silahı ve can barı takip eder; salt görsel, BALANCE_REV aynı; oyunda henüz denenmedi (2026-12-23) -> `madde_161-170.md`
+- 1484. RUH MAĞAZASI CANLI ÖNİZLEME: karakter/silah/evcil/ruhani sahnesi dükkan sağ panelinde, yetenek sekmesine basınca oynar; sekmeli sol menü (`soul_shop_screen.gd`, `character_showcase.gd`); yalnız masaüstü, telefonda canlı sahne yok; test_soul_shop_preview yeni, test_mobile_screens phone_pages 1 düşen (ilgisiz) (2026-12-23) -> `madde_161-170.md`
+- 1485. HARİTA CANLILIĞI: bataklık kurbağası + küçük kertenkele çizimi değişti (Time Fantasy Animals 2), 60x80 sayfa, sağ satır ters kare sırası, test_canlilik 7 geçti; oyunda canlı oynanmadı, onay bekliyor (2026-12-23) -> `madde_161-170.md`
+- 1486. RUH YOLU DENGE TURU 4: kart/sayı düzenlemesi (Güçlü Bariyer, Katlanılmaz Acı, Kalkan Miktarı +85), BALANCE_REV 439->440; sayılar oynanmadı, MP iki pencerede denenmedi (2026-12-23, BALANCE_REV 440) -> `madde_161-170.md`
+- 1487. YENİ EVCİL FOK (KABARAN DALGA): pasif +%5 hasar (`player.gd all_damage_percent`), aktif 15 sn'de 8 yönlü dalga, 46 itme, x0,6 alan hasarı; kullanıcı A'yı onayladı; iki istemcili ve denge oynanmadı, ses yok (2026-12-23, BALANCE_REV 442) -> `madde_161-170.md`
+- 1488. RUHANİ YETENEK ZAMAN KIRILMASI (id zaman, 10. ruhani): 6 sn, haritadaki ve doğan yaratıklar %80 yavaş, 90 sn bekleme; A Kırık Saat, EnemyTime ölçeği, MP basan host olmayan oyuncu; BALANCE_REV 441; telefon/gamepad, denge ve ses denenmedi (2026-12-23, BALANCE_REV 441) -> `madde_161-170.md`
+- 1489. KAPLUMBAĞA EVCİLİ + KABUK KALKAN EFEKTİ: normal balon açık, kısa süre kabuk shader'ı, %8 hasar azaltma, vuruşla kırılınca %10 kalkan (30 sn), BALANCE_REV 443; gerçek iki istemci ve denge denenmedi (2026-12-23, BALANCE_REV 443) -> `madde_161-170.md`
+- 1490. YENİ EVCİL ARI (BAL KURDELESİ): pasif +%5 hasar, aktif 30 sn'de bal, 8 sn tüm statlar %8 (`player.gd apply_honey_buff`), tavanlı statlar kırpılmadan korunur; onaylanan saydam sürüm, MP denetimi `-Mode evcil`; sayılar ve telefon denenmedi (2026-12-23, BALANCE_REV 444) -> `madde_161-170.md`
+- 1491. LEVEL KARTLARI: kritik hasar kaldırıldı (düz kart + Cellat), takas kazançları nerflendi (Hayalet Pelerin sıvışma %2,5), BALANCE_REV 445; oynanmadı, tam paket koşulmadı (2026-12-23, BALANCE_REV 445) -> `madde_161-170.md`
+- 1492. RUH YOLU: seçilmemiş kutucuklara kendi Levha çerçevesi (açık kenar RIM_LO, kilitli WIN_PANEL2), tek dış çerçeve ve sütun boşluğu reddedildi, BALANCE_REV aynı (2026-12-23) -> `madde_161-170.md`
+- 1493. YENİ EVCİL BAYKUŞ: Av İşareti (uçan, en güçlü yaratığa işaret, işaretli kritik +%30 kritik hasar), BALANCE_REV 446 (2026-12-23) -> `madde_161-170.md`
+- 1494. YAVRU PENGUEN EVCİLİ: buz kayağı, Soğuk Duman (2026-12-23, BALANCE_REV 447) -> `madde_161-170.md`
+- 1495. YENİDEN BAŞLATMA ONAYI (restart_vote_dialog) + eski arayüzler güncel stile: bej kit çıkarıldı, ustalık barı yeniden tasarlandı (2026-12-23) -> `madde_161-170.md`
+- 1496. DAMLA PETİ: DAMLA_RADIUS (160) içindeki tüm yaratıkları yavaşlatır (hedef sınırı ve kuru-önce sıralaması kaldırıldı), tek düğüm Volley çizimi, BALANCE_REV 448 (2026-12-23) -> `madde_161-170.md`
+- 1497. UZAYLI PETİ GEÇİCİ RAFTA (`pet_catalog.gd SHELVED`, meta_progress locked_items/egg_pool atlar); skillsiz petler: yengeç, papağan (yetenek bekliyor), goril/kanguru ertelendi (2026-12-23) -> `madde_161-170.md`
+- 1498. ANA MENÜ GÖREVLERİ: sağ üstte GÖREVLER paneli (GÜNLÜK / HAFTALIK / HARİTA), ödül kendiliğinden yatar, `menu_quests.gd` + `menu_quest_panel.gd`; sayılar onay bekliyor (2026-12-23) -> `madde_161-170.md`
+- 1499. POTPOURRI LOGO DÜZENLEYİCİ: OTOMATİK TUVAL BOYUTU (`logo_duzenleyici_sablon.txt`, `doc.oto`); taşan kısım kesilmiyor, oyun logosu 170 px varsayımı uyarlanmalı (2026-12-23) -> `madde_161-170.md`
+- 1500. 1499 EK: LOGO KILIÇTAN KAN DAMLAMASI, `logo_duzenleyici_sablon.txt` "Kan" bölümü (yayılma 65, damla 4, boy 7, #d81e2c, tohum), durağan görsel, oyuna alınmadı; commit yok (2026-12-23) -> `madde_161-170.md`
+- 1501. OURRI HARFLERİ KANLI: harf kan düğmesi (KANLI_HARF 4), KAN_HARF varsayılanları, damlalar harf altında, logo yüksekliği 48 (2026-12-23) -> `madde_161-170.md`
+- 1502. ÖNİZLEME ANTRENMAN HARİTASI SADE: soluk çitli meydan (çit + toprak meydan, ağaç/süs yok); gen_antrenman.py, antrenman.tmx, antrenman_baked.tscn; BALANCE_REV yok (2026-12-23) -> `madde_161-170.md`
+- 1503. ÖNİZLEME KAMERASI KARAKTERE KİLİTLİ: `character_showcase.gd _follow_player` her karede visual_position + CAM_LEAD (32,-18); antrenman zemini genişletildi (2026-12-23) -> `madde_161-170.md`
+- 1504. POTPOURRI YENİ LOGO: oyunda (ana menü, yükleme, açılış) ve Steam taslağı kapaklarda; kapaklarda logo silahsız, silahlı yalnız tek başına; Steam'de yayınlandı, revizyon 8 (2026-12-24) -> `madde_161-170.md`

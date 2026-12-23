@@ -25,7 +25,7 @@ func drive(delta: float) -> bool:
 	_animate(delta)
 	if pet.is_puppet or not _active():
 		return false
-	timer -= delta
+	timer -= delta * PetCatalog.cd_rate(pet.owner_body)
 	if timer <= 0.0:
 		timer = PetCatalog.CIN_CHEST_INTERVAL
 		_give()

@@ -14,4 +14,3 @@ func fire_extra(target: Node2D, is_extra: bool) -> void:
 		weapon.fire_enchant_shot(target, 0.02, f("fan_dmg", 0.8), deg_to_rad(deg * step * side))
 	if f("fan_haste") > 0.0:
 		haste(f("fan_haste"), HASTE_TIME)
-	combo_emit("fan", {"t": target, "pos": target.global_position})

@@ -124,7 +124,7 @@ var _peer: MultiplayerPeer = null
 const MAX_PLAYERS := 8
 
 const ROOM_MIN_PLAYERS := 2
-const LOBBY_PROTOCOL := "lobi-67"
+const LOBBY_PROTOCOL := "lobi-75"
 const AUTH_TIMEOUT_MS := 10000
 
 const CH_COMBAT := 1
@@ -178,6 +178,10 @@ static func password_proof(nonce: String, password: String) -> String:
 	return "" if password.is_empty() else (nonce + password).sha256_text()
 
 
+static func build_key() -> String:
+	return "%s/%d" % [LOBBY_PROTOCOL, BalanceLogScript.BALANCE_REV]
+
+
 func _begin_hosted_room() -> void:
 	if room_name.is_empty():
 		room_name = _default_room_name()
@@ -203,7 +207,7 @@ func _begin_peer_auth(peer_id: int) -> void:
 func _rpc_auth_challenge(nonce: String, _locked: bool) -> void:
 	if is_host or not _from_host():
 		return
-	_rpc_auth_response.rpc_id(_host_peer_id(), password_proof(nonce, join_password), LOBBY_PROTOCOL, local_player_uid)
+	_rpc_auth_response.rpc_id(_host_peer_id(), password_proof(nonce, join_password), build_key(), local_player_uid)
 
 
 @rpc("any_peer", "reliable")
@@ -216,7 +220,8 @@ func _rpc_auth_response(proof: String, protocol: String, uid: String) -> void:
 	var nonce: String = str(_auth_nonce[sender_id]["nonce"])
 	_auth_nonce.erase(sender_id)
 	var code: int = 0
-	if protocol != LOBBY_PROTOCOL:
+	if protocol != build_key():
+		_net_log("sürüm farkı: peer %d, host %s, istemci %s" % [sender_id, build_key(), protocol.left(32)])
 		code = REJECT_VERSION
 	elif _kicked_uids.has(uid):
 		code = REJECT_KICKED
@@ -245,7 +250,7 @@ static func reject_message(code: int) -> String:
 		REJECT_KICKED:
 			return "Host seni bu odadan çıkardı."
 		REJECT_VERSION:
-			return "Oyun sürümün bu odayla uyuşmuyor. İkiniz de aynı sürümü kullanmalısınız."
+			return "Oyun sürümleriniz farklı. İkiniz de en yeni sürümü kurun."
 		REJECT_IDENTITY:
 			return "Kimlik doğrulanamadı."
 	return "Odaya girilemedi."
@@ -397,6 +402,7 @@ func _process(delta: float) -> void:
 	update_mini_shop_timer(delta)
 	update_restart_vote_timer(delta)
 	update_surrender_vote_timer(delta)
+	update_soul_path_timer(delta)
 	update_world_map_vote_timer(delta)
 
 	_throttle_sweep_timer += delta
@@ -784,6 +790,7 @@ func disconnect_from_room(show_status: bool = true) -> void:
 func _clear_peer_state() -> void:
 	_net_log("_clear_peer_state (oturum kapanıyor / tek oyunculuya dönüş) çağıran: %s" % str(get_stack().slice(1, 4)))
 	_link.reset()
+	_soul_path_reset()
 	world_map_open = false
 	_world_map_reset_votes()
 	if _peer:
@@ -843,6 +850,12 @@ func _clear_peer_state() -> void:
 	_rejected_message = ""
 	lobby_phase = PHASE_ROOM
 	lobby_chat_log.clear()
+	restart_vote_pending = false
+	restart_vote_responses.clear()
+	_restart_vote_timer = 0.0
+	mini_shop_pending_peers.clear()
+	mini_shop_timer_active = false
+	_mini_shop_first_close_happened = false
 	_stop_lan_beacon()
 
 
@@ -1081,6 +1094,7 @@ func _reset_for_restart_lobby() -> void:
 	_restart_vote_timer = 0.0
 	reset_surrender_vote()
 	_loading_done.clear()
+	_soul_path_reset()
 	world_map_open = false
 	_world_map_reset_votes()
 	_is_game_in_progress = false
@@ -1111,10 +1125,22 @@ func _reset_for_restart_lobby() -> void:
 	restart_returned_to_lobby = true
 
 
+func is_closing_for_quit() -> bool:
+	return _closing_for_quit
+
+
+func _change_scene(path: String) -> void:
+	var current: Node = get_tree().current_scene
+	if current != null and current.has_method("leave_to"):
+		current.call("leave_to", path)
+	else:
+		GameManager.change_scene_file(path)
+
+
 func _return_to_lobby_for_restart() -> void:
 	_reset_for_restart_lobby()
 	lobby_updated.emit()
-	GameManager.change_scene_file("res://scenes/lobby_menu.tscn")
+	_change_scene("res://scenes/lobby_menu.tscn")
 
 
 func update_restart_vote_timer(delta: float) -> void:
@@ -1613,6 +1639,7 @@ func _on_peer_disconnected(peer_id: int) -> void:
 		lobby_players.erase(peer_id)
 		_check_all_players_dead()
 		_on_surrender_voter_left()
+		_on_soul_path_player_left(peer_id)
 		_on_world_map_voter_left(peer_id)
 	if level_up_busy_peers.has(peer_id):
 		level_up_busy_peers.erase(peer_id)
@@ -2343,6 +2370,15 @@ func _rpc_lane_war_notice(kind: String, who: int, value: int) -> void:
 		m.call("show_notice", kind, who, value)
 
 
+@rpc("any_peer", "call_remote", "unreliable")
+func _rpc_ally_tower_shot(index: int, at: Vector2) -> void:
+	if not _has_world_scene() or not _from_host():
+		return
+	for t: Node in get_tree().get_nodes_in_group(&"ally_towers"):
+		if int(t.get("index")) == index:
+			t.call("play_shot", at)
+
+
 signal victory_reached(elapsed: float)
 signal endless_started
 signal endless_layer_reached(layer: int)
@@ -2647,7 +2683,7 @@ const DamageNumbersRef := preload("res://scripts/damage_numbers.gd")
 
 
 @rpc("any_peer", "call_remote", "reliable", CH_COMBAT)
-func request_enemy_damage(network_id: int, amount: float, is_crit: bool, shield_pen_percent: float, sep: bool = false) -> void:
+func request_enemy_damage(network_id: int, amount: float, is_crit: bool, shield_pen_percent: float, sep: bool = false, ally: bool = false) -> void:
 	if not is_host or get_tree().paused or _from_unadmitted_peer():
 		return
 	amount = _sane_f(amount, 0.0, MAX_REQUEST_DAMAGE)
@@ -2656,7 +2692,9 @@ func request_enemy_damage(network_id: int, amount: float, is_crit: bool, shield_
 	if target_enemy and is_instance_valid(target_enemy) and target_enemy.has_method("take_damage_host"):
 		var attacker_id: int = multiplayer.get_remote_sender_id()
 		DamageNumbersRef.separate_hits = sep
+		Enemy.ally_hit_next = ally
 		target_enemy.take_damage_host(amount, is_crit, shield_pen_percent, attacker_id)
+		Enemy.ally_hit_next = false
 		DamageNumbersRef.separate_hits = false
 
 
@@ -3003,7 +3041,12 @@ func broadcast_enemy_vfx(network_id: int, vfx_type: String, extra_data: Dictiona
 			if target_enemy.has_method("_play_hit_flash_networked"):
 				target_enemy._play_hit_flash_networked()
 		"death_state":
-			if target_enemy.has_method("die"):
+			if extra_data.has("q"):
+				if target_enemy.has_method("dismiss_without_reward"):
+					target_enemy.dismiss_without_reward()
+			elif target_enemy.has_method("die"):
+				if "_gib_hint" in target_enemy:
+					target_enemy._gib_hint = int(extra_data.get("g", 0))
 				target_enemy.die()
 
 
@@ -3079,11 +3122,14 @@ const RELIABLE_PLAYER_VFX := {
 	"weapon_reload": true,
 	"weapon_ascend": true,
 	"cadi_fx": true,
+	"talon_shatter": true,
 	"cadi_throw": true,
 	"necro_order": true,
 	"korsan_bomb": true,
+	"korsan_gemi": true,
 	"shaman_kaya": true,
 	"assasin_blink": true,
+	"assasin_knot": true,
 	"assasin_passive": true,
 	"oakley_tree": true,
 	"oakley_tree_root": true,
@@ -3118,6 +3164,10 @@ func broadcast_player_vfx(player_id: int, vfx_type: String, pos: Vector2, extra_
 		rp._mirror_beam_vfx(vfx_type, pos, extra_data)
 		return
 	match vfx_type:
+		"talon_shatter":
+			var shards: Variant = extra_data.get("s", [])
+			if shards is Array:
+				(load("res://scripts/fx_talon_shatter.gd") as GDScript).call("spawn", get_tree(), shards)
 		"house_door":
 			var house: Node = get_tree().current_scene.get_node_or_null("HouseInterior") if get_tree().current_scene != null else null
 			if house != null and house.has_method("play_remote_door"):
@@ -3229,6 +3279,7 @@ func broadcast_player_vfx(player_id: int, vfx_type: String, pos: Vector2, extra_
 			flower.global_position = pos
 			if flower.has_method("setup"):
 				flower.call("setup", float(extra_data.get("caster_damage_bonus", 0.0)), str(extra_data.get("flower_id", "")), float(extra_data.get("caster_heal_mult", 1.0)))
+				flower.call("delay_birth")
 		"oakley_flower_bond":
 			var bond_scene: Script = load("res://scripts/fx_oakley_flower_bond.gd")
 			if not bond_scene:
@@ -3237,7 +3288,7 @@ func broadcast_player_vfx(player_id: int, vfx_type: String, pos: Vector2, extra_
 			bond.set_script(bond_scene)
 			get_tree().current_scene.add_child(bond)
 			if bond.has_method("setup"):
-				bond.call("setup", pos, Vector2(extra_data.get("end_pos", pos)))
+				bond.call("setup", pos, Vector2(extra_data.get("end_pos", pos)), _find_remote_player(player_id) if bool(extra_data.get("from_body", true)) else null)
 		"chain_lightning":
 			var chain_scene: PackedScene = load("res://scenes/fx_lightning_chain.tscn") as PackedScene
 			if not chain_scene:
@@ -3255,8 +3306,6 @@ func broadcast_player_vfx(player_id: int, vfx_type: String, pos: Vector2, extra_
 					NecroFxScript.spawn_fire(get_tree(), pos, true)
 				"reborn":
 					NecroFxScript.spawn_reborn(get_tree(), pos)
-				"bolt":
-					NecroFxScript.spawn_bolts(get_tree(), extra_data.get("fr", []), extra_data.get("to", []), bool(extra_data.get("i", false)))
 		"necro_order":
 			if rp.has_method("necro_order_visual"):
 				rp.necro_order_visual(extra_data)
@@ -3415,7 +3464,7 @@ func broadcast_player_vfx(player_id: int, vfx_type: String, pos: Vector2, extra_
 				for vampir_nid: int in extra_data.get("ids", PackedInt32Array()):
 					vampir_targets.append(find_enemy_by_net_id(vampir_nid) if vampir_nid > 0 else null)
 				vampir_opts["targets"] = vampir_targets
-			elif vampir_kind == "bat_in" or vampir_kind == "bat_out":
+			elif vampir_kind == "bat_in" or vampir_kind == "bat_out" or vampir_kind == "r_open" or vampir_kind == "r_final":
 				vampir_opts["follow"] = rp
 			VampirMathScript.spawn_fx(get_tree().current_scene, vampir_kind, pos, vampir_opts)
 		"cadi_fx":
@@ -3450,6 +3499,8 @@ func broadcast_player_vfx(player_id: int, vfx_type: String, pos: Vector2, extra_
 			rp.shaman_boulder_event(str(extra_data.get("op", "")), int(extra_data.get("id", 0)), pos, extra_data)
 		"korsan_bomb":
 			rp.korsan_bomb_event(str(extra_data.get("op", "")), int(extra_data.get("id", 0)), pos, int(extra_data.get("f", 0)))
+		"korsan_gemi":
+			rp.korsan_ship_event(str(extra_data.get("op", "")), int(extra_data.get("id", 0)), pos, extra_data)
 		"cadi_throw":
 			CadiMathScript.spawn_bottle(get_tree().current_scene, clampi(int(extra_data.get("potion", 0)), 0, CadiMathScript.POTION_COUNT - 1), pos,
 					Vector2(extra_data.get("to", pos)), Callable(), {
@@ -3457,14 +3508,8 @@ func broadcast_player_vfx(player_id: int, vfx_type: String, pos: Vector2, extra_
 				"size": float(extra_data.get("size", 1.0)),
 				"owner_peer": player_id,
 			})
-		"assasin_fx":
-			var af_kind: String = str(extra_data.get("kind", ""))
-			if af_kind == "step":
-				AssasinUltFxScript.spawn_step(get_tree().current_scene, rp, pos, Vector2(extra_data.get("to", pos)),
-						clampf(float(extra_data.get("t", 0.09)), 0.02, 0.5))
-			elif af_kind == "cut":
-				AssasinUltFxScript.spawn_cut(get_tree().current_scene, pos, float(extra_data.get("rot", 0.0)),
-						bool(extra_data.get("flip", false)), int(extra_data.get("snd", 0)), true)
+		"assasin_knot":
+			rp.assasin_knot_event(str(extra_data.get("op", "")), extra_data)
 		"assasin_blink":
 			AssasinUltFxScript.spawn_blink(get_tree().current_scene, pos, bool(extra_data.get("vanish", true)))
 		"assasin_passive":
@@ -3543,7 +3588,7 @@ func broadcast_pembe_wall(player_id: int, wall_id: int, dir: Vector2, feet: Vect
 
 @rpc("any_peer", "call_remote", "reliable")
 func request_pembe_mass_fear(origin: Vector2, duration: float) -> void:
-	if not is_host:
+	if not is_host or _from_unadmitted_peer():
 		return
 	pembe_mass_fear(origin, clampf(duration, 0.0, 5.0))
 
@@ -3911,6 +3956,86 @@ func _rpc_spirit_team_buff(caster_id: int) -> void:
 			rp.add_child(scene.instantiate())
 
 
+const FxSpiritHucumScript := preload("res://scripts/fx_spirit_hucum.gd")
+
+
+@rpc("any_peer", "call_local", "reliable")
+func _rpc_spirit_team_haste(caster_id: int) -> void:
+	var is_caster: bool = multiplayer.has_multiplayer_peer() and caster_id == multiplayer.get_unique_id()
+	if not TeamsScript.is_enemy(caster_id, TeamsScript.local_peer()):
+		var local_p: Node = get_tree().get_first_node_in_group("player")
+		if local_p and is_instance_valid(local_p) and local_p.has_method("apply_spirit_hucum_buff"):
+			local_p.apply_spirit_hucum_buff(is_caster)
+	if is_caster:
+		report_support_all()
+	for rp: Node in get_tree().get_nodes_in_group("remote_players"):
+		if not is_instance_valid(rp) or rp.get("is_dead") == true or rp.get("is_downed") == true or not ("peer_id" in rp):
+			continue
+		if not TeamsScript.is_enemy(caster_id, int(rp.get("peer_id"))):
+			FxSpiritHucumScript.apply_to(rp, int(rp.get("peer_id")) == caster_id)
+
+
+const EnemyTimeScript := preload("res://scripts/enemy_time.gd")
+const FxSpiritZamanScript := preload("res://scripts/fx_spirit_zaman.gd")
+
+
+@rpc("any_peer", "call_local", "reliable")
+func _rpc_spirit_time_break(caster_id: int) -> void:
+	EnemyTimeScript.begin(get_tree(), SpiritualSkillsScript.ZAMAN_DURATION, 1.0 - SpiritualSkillsScript.ZAMAN_SLOW)
+	var mine: bool = multiplayer.has_multiplayer_peer() and caster_id == multiplayer.get_unique_id()
+	var caster: Node = get_tree().get_first_node_in_group("player") if mine else _remote_player_of(caster_id)
+	if caster == null:
+		caster = get_tree().get_first_node_in_group("player")
+	if caster != null and is_instance_valid(caster):
+		FxSpiritZamanScript.apply_to(caster)
+
+
+const PixieMath := preload("res://scripts/pixie_math.gd")
+const PixieFxScript := preload("res://scripts/pixie_fx.gd")
+
+
+func _remote_player_of(peer: int) -> Node:
+	for rp: Node in get_tree().get_nodes_in_group("remote_players"):
+		if is_instance_valid(rp) and "peer_id" in rp and int(rp.get("peer_id")) == peer:
+			return rp
+	return null
+
+
+@rpc("any_peer", "call_local", "reliable")
+func _rpc_pixie_buff(kind: int, power: float, duration: float) -> void:
+	if kind < 0 or kind >= PixieMath.KINDS or not multiplayer.has_multiplayer_peer():
+		return
+	var me: int = multiplayer.get_unique_id()
+	var sender: int = multiplayer.get_remote_sender_id()
+	var caster_id: int = sender if sender > 0 else me
+	power = _sane_f(power, 0.0, 1000000.0)
+	duration = _sane_f(duration, 0.0, 30.0)
+	var local_p: Node = get_tree().get_first_node_in_group("player")
+	var caster: Node = local_p if caster_id == me else _remote_player_of(caster_id)
+	if not TeamsScript.is_enemy(caster_id, TeamsScript.local_peer()) and local_p != null and is_instance_valid(local_p) and local_p.has_method("apply_pixie_buff"):
+		local_p.apply_pixie_buff(kind, power, duration, caster_id == me)
+		if caster_id != me and local_p.get("is_dead") != true and local_p.get("is_downed") != true:
+			PixieFxScript.show_buff(caster, local_p, kind, duration)
+	if caster_id == me:
+		report_support_all()
+	for rp: Node in get_tree().get_nodes_in_group("remote_players"):
+		if not is_instance_valid(rp) or rp.get("is_dead") == true or rp.get("is_downed") == true or not ("peer_id" in rp):
+			continue
+		var peer: int = int(rp.get("peer_id"))
+		if TeamsScript.is_enemy(caster_id, peer):
+			continue
+		PixieFxScript.show_buff(caster, rp, kind, duration)
+		if kind == PixieMath.WISH_POWER:
+			PixieMath.note_team_damage(peer, PixieMath.team_damage(power), duration)
+
+
+@rpc("any_peer", "call_remote", "reliable")
+func _rpc_pixie_wish(on: bool) -> void:
+	var rp: Node = _remote_player_of(multiplayer.get_remote_sender_id())
+	if rp != null and rp.get("is_dead") != true:
+		PixieFxScript.of(rp).call("open_wish" if on else "close_wish")
+
+
 func host_share_boss_gold(amount: int, from_pos: Vector2, picker: Node) -> bool:
 	if not is_host or amount <= 0:
 		return false
@@ -4183,7 +4308,7 @@ func grant_reward_gold(amount: int, from_pos: Vector2, kind: String) -> void:
 	if amount <= 0:
 		return
 	if kind == "mission":
-		GoldRewardFx.hold(get_tree(), amount, &"mission", from_pos)
+		GoldRewardFx.hold(get_tree(), amount, &"mission")
 		return
 	GoldRewardFx.give(get_tree(), amount, from_pos)
 	var local_player: Node = get_tree().get_first_node_in_group("player")
@@ -4229,13 +4354,7 @@ func receive_gold_gift(from_name: String, amount: int) -> void:
 	EventSfx.play(get_tree(), &"gold_gift")
 	var local_player: Node = get_tree().get_first_node_in_group("player")
 	var sender: Node = _find_player_by_peer_id(multiplayer.get_remote_sender_id())
-	if sender is Node2D and sender != local_player:
-		var view: Rect2 = get_viewport().get_visible_rect()
-		var sp: Vector2 = get_viewport().get_canvas_transform() * ((sender as Node2D).global_position + Vector2(0.0, -14.0))
-		sp = sp.clamp(view.position + Vector2(48.0, 48.0), view.end - Vector2(48.0, 48.0))
-		GoldRewardFx.give_from_screen(get_tree(), amount, sp)
-	else:
-		GoldRewardFx.give(get_tree(), amount, (local_player as Node2D).global_position if local_player is Node2D else Vector2.ZERO)
+	GoldRewardFx.give_direct(get_tree(), amount)
 	var main_node: Node = get_tree().current_scene
 	if main_node and main_node.has_method("show_gift_notice"):
 		var sender_char: int = int(sender.get("char_id")) if sender != null and is_instance_valid(sender) and "char_id" in sender else 0
@@ -4596,7 +4715,7 @@ func request_meta_revive_bonus(bonus: int) -> void:
 
 
 func _host_apply_meta_revive_bonus(peer_id: int, bonus: int) -> void:
-	var extra: int = clampi(bonus, -int(GameManager.MetaUpgradesScript.fx_value("olumsuz_irade", "revive")),
+	var extra: int = clampi(bonus, 0,
 			int(GameManager.MetaUpgradesScript.max_bonus("revive")))
 	if extra == 0:
 		return
@@ -4680,6 +4799,153 @@ func start_multiplayer_game() -> void:
 	_rpc_start_game.rpc(GameManager.selected_map, GameManager.difficulty)
 
 
+const SOUL_PATH_TIMEOUT := 30.0
+const SOUL_PATH_MAX := 16
+var soul_path_open: bool = false
+var soul_path_time_left: float = 0.0
+var soul_path_ready: Dictionary = {}
+var _soul_path_live: bool = false
+
+signal soul_path_changed(open: bool)
+signal soul_path_ready_changed
+signal soul_path_finished
+
+
+func host_begin_soul_path() -> bool:
+	if not world_map_vote_needed():
+		return false
+	_soul_path_reset()
+	soul_path_open = true
+	_soul_path_live = true
+	soul_path_time_left = SOUL_PATH_TIMEOUT
+	_rpc_soul_path.rpc(true, soul_path_time_left)
+	soul_path_changed.emit(true)
+	return true
+
+
+func host_close_soul_path() -> void:
+	if not is_host or not soul_path_open:
+		return
+	_soul_path_reset()
+	if is_multiplayer_active:
+		_rpc_soul_path.rpc(false, 0.0)
+	soul_path_changed.emit(false)
+
+
+@rpc("any_peer", "call_remote", "reliable")
+func _rpc_soul_path(open: bool, time_left: float) -> void:
+	if not _from_host() or is_host:
+		return
+	_soul_path_reset()
+	soul_path_open = open
+	soul_path_time_left = clampf(time_left, 0.0, SOUL_PATH_TIMEOUT)
+	soul_path_changed.emit(open)
+
+
+func set_soul_path_ready(on: bool) -> void:
+	if not is_multiplayer_active or not soul_path_open:
+		return
+	var me: int = multiplayer.get_unique_id()
+	if is_host:
+		_host_record_soul_path_ready(me, on)
+		return
+	if on:
+		soul_path_ready[me] = true
+	else:
+		soul_path_ready.erase(me)
+	soul_path_ready_changed.emit()
+	_rpc_soul_path_ready.rpc_id(_host_peer_id(), on)
+
+
+@rpc("any_peer", "call_remote", "reliable")
+func _rpc_soul_path_ready(on: bool) -> void:
+	if not is_host or _from_unadmitted_peer():
+		return
+	_host_record_soul_path_ready(multiplayer.get_remote_sender_id(), on)
+
+
+func _host_record_soul_path_ready(pid: int, on: bool) -> void:
+	if not is_host or not _soul_path_live or not lobby_players.has(pid) or soul_path_ready.has(pid) == on:
+		return
+	if on:
+		soul_path_ready[pid] = true
+	else:
+		soul_path_ready.erase(pid)
+	soul_path_ready_changed.emit()
+	if not _check_soul_path_complete():
+		_broadcast_soul_path_ready()
+
+
+func _check_soul_path_complete() -> bool:
+	if not _soul_path_live or lobby_players.is_empty():
+		return false
+	for pid in lobby_players.keys():
+		if not soul_path_ready.has(pid):
+			return false
+	_finish_soul_path()
+	return true
+
+
+func _broadcast_soul_path_ready() -> void:
+	var pids := PackedInt32Array()
+	for pid in soul_path_ready.keys():
+		pids.append(int(pid))
+	_rpc_soul_path_ready_list.rpc(pids, soul_path_time_left)
+
+
+@rpc("any_peer", "call_remote", "reliable")
+func _rpc_soul_path_ready_list(pids: PackedInt32Array, time_left: float) -> void:
+	if not _from_host() or is_host or not soul_path_open:
+		return
+	var me: int = multiplayer.get_unique_id()
+	var mine: bool = soul_path_ready.has(me)
+	soul_path_ready.clear()
+	for i in mini(pids.size(), SOUL_PATH_MAX):
+		soul_path_ready[int(pids[i])] = true
+	if mine:
+		soul_path_ready[me] = true
+	else:
+		soul_path_ready.erase(me)
+	soul_path_time_left = clampf(time_left, 0.0, SOUL_PATH_TIMEOUT)
+	soul_path_ready_changed.emit()
+
+
+func _finish_soul_path() -> void:
+	if not is_host or not _soul_path_live:
+		return
+	_soul_path_live = false
+	soul_path_time_left = 0.0
+	soul_path_finished.emit()
+
+
+func _on_soul_path_player_left(peer_id: int) -> void:
+	if not is_host or not _soul_path_live:
+		return
+	soul_path_ready.erase(peer_id)
+	soul_path_ready_changed.emit()
+	if not _check_soul_path_complete():
+		_broadcast_soul_path_ready()
+
+
+func _soul_path_reset() -> void:
+	soul_path_open = false
+	soul_path_time_left = 0.0
+	soul_path_ready.clear()
+	_soul_path_live = false
+
+
+func update_soul_path_timer(delta: float) -> void:
+	if not is_multiplayer_active or not soul_path_open:
+		return
+	if not is_host:
+		soul_path_time_left = maxf(0.0, soul_path_time_left - delta)
+		return
+	if _soul_path_live:
+		soul_path_time_left -= delta
+		if soul_path_time_left <= 0.0:
+			_finish_soul_path()
+
+
 signal world_map_changed(open: bool, map_id: String)
 var world_map_open: bool = false
 var world_map_pick: String = ""
@@ -4714,7 +4980,7 @@ func _rpc_world_map(open: bool, map_id: String, open_ids: PackedStringArray) -> 
 	world_map_changed.emit(open, world_map_pick)
 
 
-const WORLD_MAP_VOTE_TIMEOUT := 30.0
+const WORLD_MAP_VOTE_TIMEOUT := 10.0
 const WORLD_MAP_RESULT_HOLD := 2.5
 const WORLD_MAP_VOTE_MAX := 16
 var world_map_votes: Dictionary = {}
@@ -4921,6 +5187,7 @@ func _rpc_start_game(map_id: String = "dort_kose", difficulty: int = 2) -> void:
 		return
 
 	_is_rejoining_midgame = false
+	_soul_path_reset()
 	world_map_open = false
 	_world_map_reset_votes()
 	_resolve_random_characters()
@@ -4957,7 +5224,7 @@ func _rpc_start_game(map_id: String = "dort_kose", difficulty: int = 2) -> void:
 		_publish_migration_roster()
 	_sync_online_lobby_state()
 	game_started.emit()
-	GameManager.change_scene_file("res://scenes/loading_screen.tscn")
+	_change_scene("res://scenes/loading_screen.tscn")
 
 
 var _is_game_in_progress: bool = false
@@ -4989,7 +5256,7 @@ func _rpc_join_in_progress_game(map_id: String = "dort_kose", difficulty: int = 
 	_is_rejoining_midgame = true
 	_catchup_requested = false
 	game_started.emit()
-	GameManager.change_scene_file("res://scenes/loading_screen.tscn")
+	_change_scene("res://scenes/loading_screen.tscn")
 
 
 const HostMigrationScript := preload("res://scripts/net/host_migration.gd")
@@ -5110,7 +5377,7 @@ func _flush_balance_then_quit_if_client() -> void:
 	get_tree().auto_accept_quit = false
 	if bool(main.call("flush_run_record_before_leave")):
 		await get_tree().create_timer(BALANCE_FLUSH_SEC, true, false, true).timeout
-	get_tree().quit()
+	_quit_app()
 
 
 func _hosting_online_game() -> bool:
@@ -5126,6 +5393,13 @@ func _graceful_quit_if_hosting() -> void:
 	await collect_client_balance_records()
 	close_room()
 	await get_tree().create_timer(QUIT_GRACE_SEC, true, false, true).timeout
+	_quit_app()
+
+
+func _quit_app() -> void:
+	var current: Node = get_tree().current_scene
+	while current != null and is_instance_valid(current) and current.has_method("is_loader_busy") and bool(current.call("is_loader_busy")):
+		await get_tree().process_frame
 	get_tree().quit()
 
 
@@ -5589,8 +5863,7 @@ func _migration_host_start() -> void:
 	_admitted.clear()
 	_auth_nonce.clear()
 	if online:
-		EosOnline.host_lobby_async(local_player_name, room_max_players, room_name, not room_password.is_empty(), GameManager.selected_map)
-		_sync_online_lobby_state()
+		_advertise_migrated_room()
 	else:
 		_start_lan_beacon(_migration_port)
 	get_tree().paused = false
@@ -5602,7 +5875,13 @@ func _migration_host_start() -> void:
 	_last_host_msg_msec = Time.get_ticks_msec()
 	host_migration_state.emit("Yeni host sensin! Oyun yeniden kuruluyor...", true)
 	lobby_updated.emit()
-	GameManager.change_scene_file("res://scenes/loading_screen.tscn")
+	_change_scene("res://scenes/loading_screen.tscn")
+
+
+## İlan host_lobby_async bitmeden yok: durum ondan ÖNCE yazılırsa kaybolur, oda listede "Lobide" görünür (eski host "Oyunda" odasını bulamaz).
+func _advertise_migrated_room() -> void:
+	await EosOnline.host_lobby_async(local_player_name, room_max_players, room_name, not room_password.is_empty(), GameManager.selected_map)
+	_sync_online_lobby_state()
 
 
 func _abort_migration(reason: String) -> void:
@@ -5642,6 +5921,7 @@ var _awaiting_return_until_msec: int = 0
 func _clear_life_states() -> void:
 	_life_by_uid.clear()
 	_awaiting_return.clear()
+	_confirmed_dead_peers.clear()
 
 
 func _capture_life(peer_id: int, is_me: bool, fallback_state: String = LIFE_ALIVE) -> Dictionary:
@@ -6008,12 +6288,12 @@ func _rpc_drop_catchup(entries: Array) -> void:
 
 
 @rpc("any_peer", "call_remote", "unreliable")
-func broadcast_tower_shot(idx: int, dir: Vector2) -> void:
+func broadcast_tower_shot(idx: int, peer: int, at: Vector2) -> void:
 	if not _has_world_scene() or not _from_host():
 		return
 	var t: Node = (load("res://scripts/base_tower.gd") as GDScript).call("find", get_tree(), idx)
 	if t != null:
-		t.call("play_shot", dir)
+		t.call("play_shot", at, t.call("resolve_target", peer, at))
 
 
 @rpc("any_peer", "call_remote", "unreliable")

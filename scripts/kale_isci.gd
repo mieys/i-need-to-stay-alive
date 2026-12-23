@@ -26,6 +26,7 @@ var start_path := PackedVector2Array()
 var out_path := PackedVector2Array()
 var back_path := PackedVector2Array()
 var t: float = 0.0
+var fells: bool = true
 var carrying: bool = false
 var _anim: AnimatedSprite2D = null
 var _fall: Node2D = null
@@ -54,8 +55,9 @@ func _ready() -> void:
 	_anim.frame_changed.connect(_on_frame_changed)
 	add_child(_anim)
 	apply_pose(pose_at(t))
-	_setup_tree()
-	_tick_tree(tree_age(t))
+	if fells:
+		_setup_tree()
+		_tick_tree(tree_age(t))
 
 
 func _exit_tree() -> void:

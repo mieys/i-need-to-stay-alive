@@ -38,11 +38,13 @@ const AKIN_FEAR_BACK := 4000.0
 const AKIN_FAMILIES := ["rat", "goblin", "gnoll", "kertenkele", "slime", "ork", "iskelet", "hayalet", "demon", "pelte", "vampire"]
 const AKIN_NEVER := ["golem", "agac", "bitki", "mantar", "zombie", "gonca", "filiz", "lich", "rontgen", "iblis"]
 const SPAWN_PER_FRAME := 8
-const TITLES := {"halka": "KUŞATMA: ÇEMBER", "duvar": "KUŞATMA: DUVAR", "akin": "KUŞATMA: AKIN"}
+const TITLES := {"halka": "KUŞATMA: ÇEMBER", "duvar": "KUŞATMA: DUVAR", "akin": "KUŞATMA: AKIN", "orman_bati": "ORMAN KOLU: KUZEYBATI", "orman_dogu": "ORMAN KOLU: KUZEYDOĞU"}
 const BODIES := {
 	"halka": "Her yandan geliyorlar. Boşluğu bul!",
 	"duvar": "Tek yönden sıra sıra yürüyorlar.",
 	"akin": "Sürü üstüne koşuyor. Kırmızı yoldan çekil!",
+	"orman_bati": "Kuzeybatıdaki ormandan ikinci bir kol geliyor!",
+	"orman_dogu": "Kuzeydoğudaki ormandan ikinci bir kol geliyor!",
 }
 
 var spawner: Node = null
@@ -352,7 +354,7 @@ func show_start(kind: String, spots: PackedVector2Array, lane: PackedVector2Arra
 		return
 	if scene.has_method("show_siege_notice"):
 		scene.call("show_siege_notice", TITLES.get(kind, "KUŞATMA"), BODIES.get(kind, ""))
-	var style: String = "forest" if MapProfilesScript.creatures_from_forest() else "sea"
+	var style: String = "forest" if MapProfilesScript.creatures_from_forest() or kind.begins_with("orman") else "sea"
 	var snow: bool = MapProfilesScript.current_id() == "kis_ada"
 	for s: Vector2 in spots:
 		AbilitiesScript.spawn_world_fx(tree, "siege_mark", s, {"warn": warn, "style": style, "snow": snow}, false)

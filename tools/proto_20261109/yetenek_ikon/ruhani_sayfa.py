@@ -33,6 +33,8 @@ RUHANI = [
      ["PAL-F1", "DM1-F3", "BUF-C8", "DEB-A5", "CUR-C7", "MON-E2", "DM1-E2", "PAL-B8", "BUF-E4"]),
     (109, "Toplayıcı", "spirit_toplayici_icon", "Pasif: XP toplama menzili, 60 sn'de bir görüşteki XP sana çekilir.",
      ["BUF-F4", "FAI-D6", "PRI-B5", "SUM-E7"]),  # 2026-11-12: yeni ruhani (madde 625), önerim a
+    (110, "Hücum Çağrısı", "spirit_hucum_icon", "10 sn tüm takıma %30 silah hızı + %15 hareket hızı.",
+     ["SWO-B4", "ORC-D4", "SWO-F3", "SPE-C2"]),  # 2026-12-22: yeni ruhani, seçim a
 ]
 IDS = list("abcdefghijklmnopqrstuvwxyz")
 ROUND2_START = {103: 9, 107: 9}  # bu sıradan sonraki adaylar 2. tur ("yeni"), öncekiler "önceki tur"

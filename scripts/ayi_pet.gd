@@ -232,7 +232,7 @@ func _process_owner(delta: float) -> void:
 				_cooldown = PetCatalog.AYI_COOLDOWN
 				_enter(S.GONE)
 		S.GONE:
-			_cooldown = maxf(0.0, _cooldown - delta)
+			_cooldown = maxf(0.0, _cooldown - delta * PetCatalog.cd_rate(owner_player))
 			if _cooldown <= 0.0 and not _passive():
 				_from = _open_spot(owner_player.global_position, HEEL + Vector2(8.0, 2.0))
 				_hedef = _from + Vector2(0.0, 24.0)

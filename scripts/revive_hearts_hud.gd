@@ -42,20 +42,28 @@ func _process(_delta: float) -> void:
 		_regen_left = left
 		queue_redraw()
 
-const PixelIcons := preload("res://scripts/hud_pixel_icons.gd")
 const DOCK_FONT: Font = preload("res://assets/fonts/PixeloidSans-Bold.ttf")
-const DOCK_FONT_SIZE := 27
-const DOCK_CAP := 21.0
-const DOCK_PLATE_TOP := 28.0
-const DOCK_PLATE_H := 34.0
+const DOCK_FONT_SIZE := 18
+const DOCK_CAP := 14.0
+const DOCK_H := 30.0
+const DOCK_PAD := 9.0
+const DOCK_HEART := Vector2(18.0, 16.0)
+const DOCK_HEART_GAP := 6.0
+const DOCK_TIME_GAP := 9.0
 const HudTheme := preload("res://scripts/hud_theme.gd")
-const DOCK_PLATE_FILL := HudTheme.DOCK_INSET
-const DOCK_TIMER_COLOR := Color(1.0, 0.78, 0.8)
-const DOCK_TIMER_BOOST := Color(0.62, 1.0, 0.6)
-const DOCK_TIMER_IDLE := HudTheme.DIM
+const HudTrayKit := preload("res://scripts/hud_tray_kit.gd")
+const HEART_TEX: Array[Texture2D] = [
+	preload("res://assets/ui/house_bar/heart_small_red_0.png"),
+	preload("res://assets/ui/house_bar/heart_small_red_25.png"),
+	preload("res://assets/ui/house_bar/heart_small_red_50.png"),
+	preload("res://assets/ui/house_bar/heart_small_red_75.png"),
+	preload("res://assets/ui/house_bar/heart_small_red_100.png"),
+]
+const DOCK_TIMER_BOOST := HudTheme.GOOD
 var _dock_mode: bool = false
-var _dock_text: String = "-:--"
-var _dock_color: Color = DOCK_TIMER_IDLE
+var _dock_text: String = ""
+var _dock_color: Color = HudTheme.TEXT
+var _dock_box: StyleBox = null
 
 
 func set_dock_mode(on: bool) -> void:
@@ -64,18 +72,21 @@ func set_dock_mode(on: bool) -> void:
 	_dock_mode = on
 	if on:
 		custom_minimum_size = Vector2.ZERO
+		texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+		_dock_box = HudTrayKit.plate("normal")
 		if _regen_label:
 			_regen_label.visible = false
 	queue_redraw()
 
 
 func _process_dock(left: float) -> void:
-	var text: String = "-:--"
-	var color: Color = DOCK_TIMER_IDLE
+	var text: String = ""
+	var color: Color = HudTheme.TEXT
 	if left >= 0.0:
 		var secs: int = int(ceil(left))
 		text = "%d:%02d" % [secs / 60, secs % 60]
-		color = DOCK_TIMER_BOOST if GameManager.get_local_revive_regen_rate() > 1.01 else DOCK_TIMER_COLOR
+		if GameManager.get_local_revive_regen_rate() > 1.01:
+			color = DOCK_TIMER_BOOST
 	if text != _dock_text or color != _dock_color or absf(left - _regen_left) >= 0.5 or (left < 0.0) != (_regen_left < 0.0):
 		_dock_text = text
 		_dock_color = color
@@ -83,12 +94,33 @@ func _process_dock(left: float) -> void:
 		queue_redraw()
 
 
-func _draw_dock_plate() -> void:
-	var r := Rect2(0.0, DOCK_PLATE_TOP, size.x, DOCK_PLATE_H)
-	PixelIcons.draw_plate(self, r, DOCK_PLATE_FILL)
-	var w: float = DOCK_FONT.get_string_size(_dock_text, HORIZONTAL_ALIGNMENT_LEFT, -1, DOCK_FONT_SIZE).x
-	var p := Vector2(roundf((size.x - w) * 0.5), roundf(r.position.y + (r.size.y + DOCK_CAP) * 0.5))
-	draw_string(DOCK_FONT, p, _dock_text, HORIZONTAL_ALIGNMENT_LEFT, -1, DOCK_FONT_SIZE, _dock_color)
+static func heart_step(fill: float) -> int:
+	return clampi(int(floorf(fill * 4.0)), 0, 3)
+
+
+func _dock_time_w() -> float:
+	return DOCK_FONT.get_string_size(_dock_text, HORIZONTAL_ALIGNMENT_LEFT, -1, DOCK_FONT_SIZE).x if _dock_text != "" else 0.0
+
+
+func _draw_dock(slots: int) -> void:
+	var hearts_w: float = float(slots) * DOCK_HEART.x + float(slots - 1) * DOCK_HEART_GAP
+	var w: float = hearts_w + 2.0 * DOCK_PAD
+	if _dock_text != "":
+		w += DOCK_TIME_GAP + _dock_time_w()
+	w = ceilf(w / 3.0) * 3.0
+	var x: float = size.x - w
+	draw_style_box(_dock_box, Rect2(x, 0.0, w, DOCK_H))
+	for i in slots:
+		var step: int = 4 if i < revives_remaining else 0
+		if i == revives_remaining and _regen_left >= 0.0:
+			step = heart_step(1.0 - _regen_left / GameManager.revive_regen_interval(revives_remaining))
+		var p := Vector2(x + DOCK_PAD + float(i) * (DOCK_HEART.x + DOCK_HEART_GAP), 6.0)
+		draw_texture_rect(HEART_TEX[step], Rect2(p, DOCK_HEART), false)
+	if _dock_text == "":
+		return
+	var base := Vector2(x + DOCK_PAD + hearts_w + DOCK_TIME_GAP, floorf((DOCK_H + DOCK_CAP) * 0.5) - 1.0)
+	draw_string_outline(DOCK_FONT, base, _dock_text, HORIZONTAL_ALIGNMENT_LEFT, -1, DOCK_FONT_SIZE, 6, HudTheme.OUTLINE)
+	draw_string(DOCK_FONT, base, _dock_text, HORIZONTAL_ALIGNMENT_LEFT, -1, DOCK_FONT_SIZE, _dock_color)
 
 
 func set_regen_label_position(p: Vector2) -> void:
@@ -135,13 +167,13 @@ static func _in_heart(x: int, y: int) -> bool:
 
 func _draw() -> void:
 	var slots: int = maxi(BASE_SLOTS, maxi(_slots_shown, mini(GameManager.max_revives, MAX_REVIVES)))
+	if _dock_mode:
+		_draw_dock(slots)
+		return
 	var spacing: float = 22.0 if slots > BASE_SLOTS else HEART_SPACING
 	if slots >= 5:
 		spacing = 17.0
 	var left: float = 2.0 if slots > BASE_SLOTS else 4.0
-	if _dock_mode:
-		left = roundf((size.x - (float(slots - 1) * spacing + 22.0)) * 0.5)
-		_draw_dock_plate()
 	for i in range(slots):
 		var active: bool = i < revives_remaining
 		var pos := Vector2(left + float(i) * spacing, 4.0)

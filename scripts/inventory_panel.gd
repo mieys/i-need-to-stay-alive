@@ -38,6 +38,7 @@ const ITEM_TINTS := {
 }
 
 signal closed
+signal sold
 
 @onready var close_button: Button = $Frame/CloseButton
 @onready var gold_label: Label = $Frame/GoldLabel
@@ -52,8 +53,6 @@ signal closed
 @onready var items_grid: GridContainer = $Frame/ItemsScroll/ItemsGrid
 
 const GoldRewardFx := preload("res://scripts/gold_reward_fx.gd")
-const WeaponCombosScript := preload("res://scripts/weapon_combos.gd")
-const ComboTextScript := preload("res://scripts/weapon_combo_text.gd")
 const SLOT_SIZE := 80.0
 const SLOT_INSET := 8.0
 var _mobile: bool = false
@@ -108,7 +107,7 @@ var _open_tween: Tween = null
 
 
 func _notification(what: int) -> void:
-	if what == NOTIFICATION_VISIBILITY_CHANGED and visible:
+	if what == NOTIFICATION_VISIBILITY_CHANGED and visible and not shop_mode:
 		_play_open_animation()
 		_clear_detail()
 		if _chest != null:
@@ -152,15 +151,19 @@ const MAX_UTILITY_SLOTS: int = 2
 var _ready_done := false
 
 func _ready() -> void:
-	add_to_group(&"gamepad_modal")
+	if not shop_mode:
+		add_to_group(&"gamepad_modal")
 	if _ready_done:
 		return
 	_ready_done = true
-	if not MobileUIScript.enabled:
+	if shop_mode:
+		_use_shop_sizes()
+	if shop_mode or not MobileUIScript.enabled:
 		if is_inside_tree() and get_tree() != null:
 			player = get_tree().get_first_node_in_group("player")
 		_build_chest()
-		_refresh()
+		if not shop_mode:
+			_refresh()
 		return
 	_build_legacy()
 
@@ -298,7 +301,7 @@ func _on_close_pressed() -> void:
 
 
 func _process(_delta: float) -> void:
-	if not visible:
+	if not visible or (shop_mode and not is_visible_in_tree()):
 		return
 	_refresh()
 
@@ -362,9 +365,6 @@ func _refresh_weapons() -> void:
 			if not trait_def.is_empty():
 				var done: int = (EnchantDefs.upgrades_taken(trait_rec) as Array).size() + (1 if EnchantDefs.is_complete(trait_rec) else 0)
 				var total: int = EnchantDefs.STEP_CARDS + 1
-				if EnchantDefs.uses_groups(trait_rec):
-					done = EnchantDefs.groups_taken(trait_rec).size()
-					total = EnchantDefs.groups_of(trait_rec).size()
 				trait_line = Loc.t("\nEfsun: %s (%d/%d)") % [str(trait_def["name"]), done, total]
 			btn.tooltip_text = Loc.t("%s Lv%d%s\n\nSatmak için tıklayın (+%d Altın%s)") % [WEAPON_NAMES.get(key, key), level, trait_line, refund,
 					(Loc.t(", +%d Silah Parçacığı") % shard_refund) if shard_refund > 0 else ""]
@@ -436,12 +436,10 @@ func _do_sell_weapon_equip(index: int) -> void:
 	if GameManager.owned_weapons.size() <= 1:
 		return
 
-	var shatter: Array = _ch_icon_rect(_ch_weapon_icons.get(index) as TextureRect)
-
 	var got: Array = WeaponShopLogic.sell_weapon(player, index)
 	var refund: int = int(got[0]) if not got.is_empty() else 0
-	if not shatter.is_empty() and refund > 0:
-		GoldRewardFx.show_shatter(get_tree(), refund, shatter[0], shatter[1], shatter[2])
+	if refund > 0:
+		GoldRewardFx.notify_gain(get_tree())
 	_last_weapons_signature = ""
 	_refresh()
 
@@ -685,25 +683,14 @@ func _do_sell_item(index: int) -> void:
 	if index < 0 or index >= GameManager.owned_items.size():
 		return
 	var key: String = str((GameManager.owned_items[index] as Dictionary).get("key", ""))
-	var shatter_tex: Texture2D = Items.icon(key)
-	var shatter_from: Vector2 = Vector2.ZERO
-	var shatter_size: Vector2 = Vector2.ZERO
-	var slot_icon_v: Variant = _item_slot_icons.get(index)
-	var slot_icon: TextureRect = (slot_icon_v as TextureRect) if is_instance_valid(slot_icon_v) else null
-	if shatter_tex != null and is_instance_valid(slot_icon) and slot_icon.is_inside_tree():
-		var xf: Transform2D = slot_icon.get_global_transform_with_canvas()
-		var top_left: Vector2 = xf * Vector2.ZERO
-		var bottom_right: Vector2 = xf * slot_icon.size
-		shatter_from = (top_left + bottom_right) * 0.5
-		shatter_size = (bottom_right - top_left).abs()
 	var refund: int = Items.sell_refund(key)
 	if player and is_instance_valid(player) and player.has_method("sell_owned_item"):
 		refund = player.sell_owned_item(index)
 	else:
 		GameManager.owned_items.remove_at(index)
 		GameManager.gold += refund
-	if shatter_size != Vector2.ZERO and refund > 0:
-		GoldRewardFx.show_shatter(get_tree(), refund, shatter_from, shatter_tex, shatter_size)
+	if refund > 0:
+		GoldRewardFx.notify_gain(get_tree())
 	_last_items_signature = ""
 	_refresh()
 
@@ -910,6 +897,7 @@ const CH_REFRESH_MS := 250
 const CH_ARC_CENTER := Vector2(260, 408)
 const CH_ARC_RADIUS := Vector2(208, 312)
 const CH_CHEST := Vector2(260, 370)
+const SHOP_BAG_HEAD_W := 84.0
 const CH_XP := Color("#c9a2f0")
 const CH_XP_TEXT := Color("#d0a8f6")
 const CH_GROUPS := [
@@ -927,6 +915,33 @@ const CH_STAT_ICON := {
 	"item_health_regen": "health_regen", "item_vitamin_regen_bonus": "health_regen", "heal_shield_power": "heal_power", "luck": "luck",
 	"max_health": "max_health", "exp_gain_percent": "exp_gain",
 }
+
+var shop_mode: bool = false
+var _m_left_w: float = CH_LEFT_W
+var _m_stage: Vector2 = CH_STAGE
+var _m_tile: float = CH_TILE
+var _m_tile_gap: int = 8
+var _m_bag_h: float = CH_BAG_H
+var _m_wslot: float = CH_WSLOT
+var _m_wslot_small: float = CH_WSLOT_SMALL
+var _m_eq_slot: float = CH_EQ_SLOT
+var _m_arc_center: Vector2 = CH_ARC_CENTER
+var _m_arc_radius: Vector2 = CH_ARC_RADIUS
+var _m_chest: Vector2 = CH_CHEST
+var _m_hero_h: float = 300.0
+var _m_hero_y: float = 440.0
+var _m_shield_pos := Vector2(70, 580)
+var _m_pet_pos := Vector2(354, 580)
+var _m_eq_label_w: float = 260.0
+var _m_name_y: float = 750.0
+var _m_stat_h: float = 30.0
+var _m_stat_gap: int = 4
+var _m_group_gap: float = 8.0
+var _m_wrap_w: float = 540.0
+var _m_title_w: float = 280.0
+var _m_note_w: float = 300.0
+var _m_sell_w: float = 240.0
+var _m_recipe_tile: float = 48.0
 
 var _k = null
 var _chest: Control = null
@@ -949,9 +964,41 @@ var _ch_sell_btn: Button = null
 var _ch_sell_note: String = ""
 var _ch_sel: Dictionary = {}
 var _ch_rings: Array = []
-var _ch_weapon_icons: Dictionary = {}
 var _ch_last_stats_ms: int = -100000
 var _ch_reserved: float = -1.0
+
+
+func _use_shop_sizes() -> void:
+	_m_left_w = 300.0
+	_m_stage = Vector2(400, 610)
+	_m_tile = 52.0
+	_m_tile_gap = 6
+	_m_bag_h = 200.0
+	_m_wslot = 88.0
+	_m_wslot_small = 72.0
+	_m_eq_slot = 80.0
+	_m_arc_center = Vector2(200, 318)
+	_m_arc_radius = Vector2(127, 256)
+	_m_chest = Vector2(200, 290)
+	_m_hero_h = 200.0
+	_m_hero_y = 350.0
+	_m_shield_pos = Vector2(50, 374)
+	_m_pet_pos = Vector2(270, 374)
+	_m_eq_label_w = 180.0
+	_m_name_y = 514.0
+	_m_stat_h = 27.0
+	_m_stat_gap = 1
+	_m_group_gap = 2.0
+	_m_wrap_w = 470.0
+	_m_title_w = 160.0
+	_m_note_w = 240.0
+	_m_sell_w = 200.0
+	_m_recipe_tile = 40.0
+
+
+func open_in_shop(p: Node) -> void:
+	player = p
+	_ch_on_open()
 
 
 func _build_chest() -> void:
@@ -970,6 +1017,13 @@ func _build_chest() -> void:
 	_chest.set_anchors_preset(Control.PRESET_FULL_RECT)
 	_chest.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(_chest)
+	if shop_mode:
+		var page: HBoxContainer = _ch_body(12)
+		page.set_anchors_preset(Control.PRESET_FULL_RECT)
+		page.theme = _k.theme()
+		_chest.add_child(page)
+		UISound.connect_all_buttons(_chest)
+		return
 	var dim := ColorRect.new()
 	dim.name = "Dim"
 	dim.color = Color(0.02, 0.02, 0.04, 0.45)
@@ -989,9 +1043,13 @@ func _build_chest() -> void:
 	var col: VBoxContainer = _k.v(12)
 	win.add_child(col)
 	col.add_child(_ch_header())
-	var body: HBoxContainer = _k.h(16)
+	col.add_child(_ch_body(16))
+	UISound.connect_all_buttons(_chest)
+
+
+func _ch_body(gap: int) -> HBoxContainer:
+	var body: HBoxContainer = _k.h(gap)
 	body.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	col.add_child(body)
 	body.add_child(_ch_stats_column())
 	body.add_child(_ch_build_stage())
 	var right: VBoxContainer = _k.v(12)
@@ -1004,7 +1062,7 @@ func _build_chest() -> void:
 	_ch_detail_box = _k.v(10)
 	_ch_detail.add_child(_ch_detail_box)
 	right.add_child(_ch_detail)
-	UISound.connect_all_buttons(_chest)
+	return body
 
 
 func _ch_header() -> HBoxContainer:
@@ -1067,7 +1125,8 @@ func _ch_on_open() -> void:
 	_ch_refresh()
 	_ch_update_rings()
 	_ch_build_detail()
-	_ch_mark_first_focus()
+	if not shop_mode:
+		_ch_mark_first_focus()
 
 
 func _ch_mark_first_focus() -> void:
@@ -1122,8 +1181,8 @@ func _ch_has_player() -> bool:
 func _ch_stats_column() -> Control:
 	_ch_build_tips()
 	var box: PanelContainer = _k.box(_k.c("inset"), _k.c("line"), 14)
-	box.custom_minimum_size.x = CH_LEFT_W
-	var v: VBoxContainer = _k.v(4)
+	box.custom_minimum_size.x = _m_left_w
+	var v: VBoxContainer = _k.v(_m_stat_gap)
 	box.add_child(v)
 	for g: Array in CH_GROUPS:
 		var gh: HBoxContainer = _k.h(10)
@@ -1137,7 +1196,7 @@ func _ch_stats_column() -> Control:
 		for id: String in g[1]:
 			v.add_child(_ch_stat_row(id, i % 2 == 0))
 			i += 1
-		v.add_child(_k.sp(0, 8))
+		v.add_child(_k.sp(0, _m_group_gap))
 	return box
 
 
@@ -1149,7 +1208,7 @@ func _ch_stat_row(id: String, stripe: bool) -> Control:
 	p.mouse_filter = Control.MOUSE_FILTER_STOP
 	p.tooltip_text = str(_ch_tips.get(id, ""))
 	var r: HBoxContainer = _k.h(10)
-	r.custom_minimum_size.y = 30
+	r.custom_minimum_size.y = _m_stat_h
 	r.add_child(_k.icon(DarkKit.tex(HudStatPanel.ICON_DIR + id + ".png"), 24))
 	r.add_child(_k.expand(_k.lbl(_ch_stat_name(id), 24, _k.c("text"))))
 	var val: Label = _k.lbl("-", 24, _k.c("price"), HORIZONTAL_ALIGNMENT_RIGHT)
@@ -1179,7 +1238,7 @@ func _ch_build_tips() -> void:
 
 
 func _ch_refresh_stats() -> void:
-	if not _ch_has_player():
+	if not _ch_has_player() or not ("xp_to_next_level" in player):
 		return
 	var vals: Dictionary = HudStatPanel.values_for(player)
 	for id in _ch_stat_vals:
@@ -1198,10 +1257,10 @@ func _ch_refresh_stats() -> void:
 func _ch_build_stage() -> Control:
 	_ch_stage = Control.new()
 	_ch_stage.name = "Stage"
-	_ch_stage.custom_minimum_size = CH_STAGE
+	_ch_stage.custom_minimum_size = _m_stage
 	_ch_stage.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_ch_lines = DarkKit.Lines.new()
-	_ch_lines.size = CH_STAGE
+	_ch_lines.size = _m_stage
 	_ch_stage.add_child(_ch_lines)
 	_ch_sprite = AnimatedSprite2D.new()
 	_ch_sprite.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
@@ -1209,12 +1268,12 @@ func _ch_build_stage() -> Control:
 	weapons_grid = Control.new()
 	weapons_grid.name = "WeaponSlots"
 	weapons_grid.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	weapons_grid.size = CH_STAGE
+	weapons_grid.size = _m_stage
 	_ch_stage.add_child(weapons_grid)
 	equip_grid = Control.new()
 	equip_grid.name = "EquipSlots"
 	equip_grid.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	equip_grid.size = CH_STAGE
+	equip_grid.size = _m_stage
 	_ch_stage.add_child(equip_grid)
 	var nv: VBoxContainer = _k.v(4)
 	var nr: HBoxContainer = _k.h(12)
@@ -1230,7 +1289,7 @@ func _ch_build_stage() -> Control:
 	nv.add_child(_k.center(_ch_xp_bar))
 	_ch_xp_text = _k.lbl("", 24, CH_XP_TEXT, HORIZONTAL_ALIGNMENT_CENTER)
 	nv.add_child(_ch_xp_text)
-	nv.position = Vector2(40, 750)
+	nv.position = Vector2(_m_stage.x * 0.5 - 220.0, _m_name_y)
 	nv.size = Vector2(440, 100)
 	_ch_stage.add_child(nv)
 	_ch_sync_sprite()
@@ -1254,9 +1313,9 @@ func _ch_sync_sprite() -> void:
 		_ch_sprite.sprite_frames = fr
 	var tex: Texture2D = fr.get_frame_texture(anim, 0)
 	var h: float = tex.get_size().y if tex else 48.0
-	var sc: float = maxf(1.0, floorf(300.0 / h))
+	var sc: float = maxf(1.0, floorf(_m_hero_h / h))
 	_ch_sprite.scale = Vector2.ONE * sc
-	_ch_sprite.position = Vector2(CH_STAGE.x * 0.5, roundf(440.0 - 0.12 * h * sc))
+	_ch_sprite.position = Vector2(_m_stage.x * 0.5, roundf(_m_hero_y - 0.12 * h * sc))
 	_ch_sprite.visible = true
 	if _ch_sprite.animation != StringName(anim) or not _ch_sprite.is_playing():
 		_ch_sprite.play(anim)
@@ -1327,7 +1386,7 @@ func _ch_forget_rings(kind: String) -> void:
 func _ch_weapon_spot(i: int, n: int) -> Vector2:
 	var t: float = 0.5 if n <= 1 else float(i) / float(n - 1)
 	var ang: float = deg_to_rad(lerpf(210.0, 330.0, t))
-	return CH_ARC_CENTER + Vector2(cos(ang) * CH_ARC_RADIUS.x, sin(ang) * CH_ARC_RADIUS.y)
+	return _m_arc_center + Vector2(cos(ang) * _m_arc_radius.x, sin(ang) * _m_arc_radius.y)
 
 
 func _ch_build_weapons() -> bool:
@@ -1338,20 +1397,19 @@ func _ch_build_weapons() -> bool:
 	for entry: Dictionary in GameManager.owned_weapons:
 		var ench: Dictionary = entry.get("enchant", {})
 		sig += "%s:%d:%d:%d:%s:%d:%d," % [str(entry.get("key", "")), int(entry.get("level", 1)), int(entry.get("shards_spent", 0)),
-				(ench.get("ups", []) as Array).size(), str(ench.get("final", false)), int(ench.get("plus", 0)), (ench.get("picks", []) as Array).size()]
+				(ench.get("ups", []) as Array).size(), str(ench.get("final", false)), int(ench.get("plus", 0)), int(entry.get("spent", 0))]
 	if sig == _last_weapons_signature:
 		return false
 	_last_weapons_signature = sig
 	_ch_clear(weapons_grid)
 	_ch_forget_rings("weapon")
-	_ch_weapon_icons.clear()
 	_ch_lines.segs.clear()
 	var n: int = maxi(maxw, GameManager.owned_weapons.size())
-	var s: float = CH_WSLOT if n <= 3 else CH_WSLOT_SMALL
+	var s: float = _m_wslot if n <= 3 else _m_wslot_small
 	for i in n:
 		var c: Vector2 = _ch_weapon_spot(i, n)
 		var pos: Vector2 = (c - Vector2(s, s) * 0.5).round()
-		_ch_lines.segs.append([PackedVector2Array([c, c.lerp(CH_CHEST, 0.42)]), Color(_k.c("line_hi"), 0.7), 3.0])
+		_ch_lines.segs.append([PackedVector2Array([c, c.lerp(_m_chest, 0.42)]), Color(_k.c("line_hi"), 0.7), 3.0])
 		if i >= GameManager.owned_weapons.size():
 			var e: Panel = _k.empty_slot(s)
 			e.position = pos
@@ -1369,7 +1427,6 @@ func _ch_build_weapons() -> bool:
 		bg.size = bg.custom_minimum_size
 		var ic: Control = _k.wicon(_ch_weapon_tex(key, tier), s - 8.0, tier)
 		bg.add_child(_k.center(ic))
-		_ch_weapon_icons[i] = ic.get_child(ic.get_child_count() - 1) as TextureRect
 		var btn: Button = _ch_slot_button("weapon", i, s, bg, _ch_weapon_name(key))
 		btn.position = pos
 		weapons_grid.add_child(btn)
@@ -1412,23 +1469,23 @@ func _ch_build_equip() -> bool:
 	_ch_forget_rings("pet")
 	var specs: Array = [
 		["shield", DarkKit.tex(str(ShieldEnchantDefs.ICONS.get(shield_key, ""))) if shield_key != "" else null,
-			"MANA KALKANI", ShieldEnchantDefs.type_name(shield_key) if shield_key != "" else "Yok", Vector2(70, 580)],
-		["pet", PetCatalog.icon(pet), "EVCİL", PetCatalog.display_name(pet), Vector2(354, 580)],
+			"MANA KALKANI", ShieldEnchantDefs.type_name(shield_key) if shield_key != "" else "Yok", _m_shield_pos],
+		["pet", PetCatalog.icon(pet), "EVCİL", PetCatalog.display_name(pet), _m_pet_pos],
 	]
 	for sp: Array in specs:
 		var pos: Vector2 = sp[4]
 		var bg: PanelContainer = _k.box(_k.c("inset"), HudTheme.RIM_HI, 0, 3, 6)
-		bg.custom_minimum_size = Vector2(CH_EQ_SLOT, CH_EQ_SLOT)
+		bg.custom_minimum_size = Vector2(_m_eq_slot, _m_eq_slot)
 		bg.size = bg.custom_minimum_size
 		if sp[1] != null:
 			bg.add_child(_k.icon(sp[1], 72))
-		var btn: Button = _ch_slot_button(str(sp[0]), 0, CH_EQ_SLOT, bg, str(sp[3]))
+		var btn: Button = _ch_slot_button(str(sp[0]), 0, _m_eq_slot, bg, str(sp[3]))
 		btn.position = pos
 		equip_grid.add_child(btn)
 		for k2 in 2:
 			var l: Label = _k.lbl(str(sp[2]) if k2 == 0 else str(sp[3]), 24, _k.c("accent") if k2 == 0 else _k.c("text"), HORIZONTAL_ALIGNMENT_CENTER)
 			l.clip_text = true
-			_ch_put_label(equip_grid, l, Vector2(pos.x + CH_EQ_SLOT * 0.5 - 130, pos.y + CH_EQ_SLOT + 4 + 24 * k2), Vector2(260, 26))
+			_ch_put_label(equip_grid, l, Vector2(pos.x + _m_eq_slot * 0.5 - _m_eq_label_w * 0.5, pos.y + _m_eq_slot + 4 + 24 * k2), Vector2(_m_eq_label_w, 26))
 	UISound.connect_all_buttons(equip_grid)
 	return true
 
@@ -1446,7 +1503,7 @@ func _ch_bag_box() -> Control:
 	hr.add_child(_ch_bag_count)
 	v.add_child(hr)
 	var scroll := ScrollContainer.new()
-	scroll.custom_minimum_size.y = CH_BAG_H
+	scroll.custom_minimum_size.y = _m_bag_h
 	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	scroll.mouse_filter = Control.MOUSE_FILTER_PASS
 	v.add_child(scroll)
@@ -1479,27 +1536,30 @@ func _ch_build_bag() -> bool:
 		for i: int in GameManager.owned_items.size():
 			if Items.kademe(str((GameManager.owned_items[i] as Dictionary).get("key", ""))) == kd:
 				idx.append(i)
-		var tv: VBoxContainer = _k.v(6)
-		var head: HBoxContainer = _k.h(8)
+		var tv: BoxContainer = _k.h(8) if shop_mode else _k.v(6)
+		var head: BoxContainer = _k.v(0) if shop_mode else _k.h(8)
+		if shop_mode:
+			head.custom_minimum_size.x = SHOP_BAG_HEAD_W
+			head.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
 		head.add_child(_k.lbl(DarkKit.TIER_NAME[kd - 1], 24, DarkKit.TIER_COL[kd - 1]))
 		head.add_child(_k.lbl("%d/%d" % [idx.size(), lim], 24, _k.c("dim")))
 		tv.add_child(head)
 		var grid := GridContainer.new()
 		grid.columns = CH_COLS
-		grid.add_theme_constant_override("h_separation", 8)
-		grid.add_theme_constant_override("v_separation", 8)
+		grid.add_theme_constant_override("h_separation", _m_tile_gap)
+		grid.add_theme_constant_override("v_separation", _m_tile_gap)
 		var shown: int = mini(lim, maxi(CH_COLS, CH_COLS * int(ceil(float(idx.size()) / float(CH_COLS)))))
 		for n in maxi(shown, idx.size()):
 			if n >= idx.size():
-				grid.add_child(_k.empty_slot(CH_TILE))
+				grid.add_child(_k.empty_slot(_m_tile))
 				continue
 			var i: int = idx[n]
 			var key: String = str((GameManager.owned_items[i] as Dictionary).get("key", ""))
-			var tile: Control = _k.tile(Items.icon(key), CH_TILE, DarkKit.TIER_COL[kd - 1])
+			var tile: Control = _k.tile(Items.icon(key), _m_tile, DarkKit.TIER_COL[kd - 1])
 			for ch in tile.get_children():
 				if ch is TextureRect:
 					_item_slot_icons[i] = ch
-			grid.add_child(_ch_slot_button("item", i, CH_TILE, tile, Items.item_name(key)))
+			grid.add_child(_ch_slot_button("item", i, _m_tile, tile, Items.item_name(key)))
 		tv.add_child(grid)
 		items_grid_box.add_child(tv)
 	UISound.connect_all_buttons(items_grid_box)
@@ -1568,7 +1628,7 @@ func _ch_card(icon: Control, title: String, sub: Control, border: Color, right: 
 	var tv: VBoxContainer = _k.v(2)
 	tv.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	tv.alignment = BoxContainer.ALIGNMENT_CENTER
-	tv.add_child(_k.clip(title, 32, _k.c("text"), 280))
+	tv.add_child(_k.clip(title, 32, _k.c("text"), _m_title_w))
 	tv.add_child(sub)
 	top.add_child(tv)
 	if right:
@@ -1583,14 +1643,14 @@ func _ch_card(icon: Control, title: String, sub: Control, border: Color, right: 
 	scroll.add_child(body)
 	_ch_detail_box.add_child(scroll)
 	var bottom: HBoxContainer = _k.h(12)
-	bottom.add_child(_k.expand(_k.wrap(note, 24, _k.c("dim"), 300)))
+	bottom.add_child(_k.expand(_k.wrap(note, 24, _k.c("dim"), _m_note_w)))
 	if sell_text != "":
 		var r: HBoxContainer = _k.h(10)
 		r.add_child(_k.lbl(sell_text, 32, _k.btn_tc("primary") if can_sell else _k.c("dim")))
 		if can_sell:
 			r.add_child(_k.coin(32))
 			r.add_child(_k.lbl("+%d" % _ch_sel_refund(), 32, _k.btn_tc("primary")))
-		_ch_sell_btn = _k.row_btn(r, "primary", 60, 240)
+		_ch_sell_btn = _k.row_btn(r, "primary", 60, _m_sell_w)
 		_ch_sell_btn.name = "SellButton"
 		_ch_sell_btn.disabled = not can_sell
 		_ch_sell_btn.size_flags_vertical = Control.SIZE_SHRINK_END
@@ -1635,7 +1695,7 @@ func _ch_item_lines(key: String) -> Array:
 func _ch_line(icon_id: String, text: String, col: Color) -> HBoxContainer:
 	var r: HBoxContainer = _k.h(10)
 	r.add_child(_k.icon(DarkKit.tex(HudStatPanel.ICON_DIR + icon_id + ".png"), 24))
-	r.add_child(_k.expand(_k.wrap(text, 24, col, 520)))
+	r.add_child(_k.expand(_k.wrap(text, 24, col, _m_wrap_w - 20.0)))
 	return r
 
 
@@ -1644,7 +1704,7 @@ func _ch_mini_tiles(title: String, keys: Array) -> VBoxContainer:
 	v.add_child(_k.lbl(title, 24, _k.c("dim")))
 	var r: HBoxContainer = _k.h(6)
 	for k in keys.slice(0, 5):
-		var tile: Control = _k.tile(Items.icon(str(k)), 48, DarkKit.TIER_COL[Items.kademe(str(k)) - 1])
+		var tile: Control = _k.tile(Items.icon(str(k)), _m_recipe_tile, DarkKit.TIER_COL[Items.kademe(str(k)) - 1])
 		tile.tooltip_text = Items.item_name(str(k))
 		tile.mouse_filter = Control.MOUSE_FILTER_STOP
 		r.add_child(tile)
@@ -1672,7 +1732,7 @@ func _ch_detail_item(key: String) -> void:
 		var pb: PanelContainer = _k.box(_k.c("inset"), _k.c("line"), 12, 2, 4)
 		var pv: VBoxContainer = _k.v(4)
 		pv.add_child(_k.lbl("PASİF", 24, tc))
-		pv.add_child(_k.wrap(pas, 24, _k.c("text"), 540))
+		pv.add_child(_k.wrap(pas, 24, _k.c("text"), _m_wrap_w))
 		pb.add_child(pv)
 		body.add_child(pb)
 	var up: Array = Items.builds_into(key)
@@ -1683,7 +1743,7 @@ func _ch_detail_item(key: String) -> void:
 		for ln: Array in lines:
 			body.add_child(_ch_line(str(ln[0]), str(ln[1]).replace("+", "-"), _k.c("bad")))
 		if pas != "":
-			body.add_child(_k.wrap("Pasifi de gider.", 24, _k.c("bad"), 540))
+			body.add_child(_k.wrap("Pasifi de gider.", 24, _k.c("bad"), _m_wrap_w))
 
 
 func _ch_detail_weapon(i: int) -> void:
@@ -1715,30 +1775,24 @@ func _ch_detail_weapon(i: int) -> void:
 	var tname: String = _ch_trait_name(entry)
 	if tname != "":
 		body.add_child(_k.lbl("ÖZELLİK: " + tname, 24, _k.c("accent")))
-		body.add_child(_k.wrap(str(EnchantDefs.get_def(str(ench.get("id", ""))).get("desc", "")), 24, _k.c("text"), 540))
+		body.add_child(_k.wrap(str(EnchantDefs.get_def(str(ench.get("id", ""))).get("desc", "")), 24, _k.c("text"), _m_wrap_w))
 		var picked: String = _ch_stat_summary(ench)
 		if picked != "":
-			body.add_child(_k.wrap(Loc.t("Geliştirmeler: %s") % picked, 24, _k.c("accent"), 540))
-	for c in WeaponCombosScript.rows_for(key, WeaponCombosScript.own_keys(GameManager.owned_weapons), GameManager.combo_levels):
-		var cn: int = int(c["n"])
-		var cname: String = Loc.t(str(WeaponCombosScript.row(cn).get("name", "")))
-		body.add_child(_k.lbl(Loc.t("KOMBO: %s (Sv%d)") % [cname, int(c["lvl"])], 24, _k.c("accent")))
-		body.add_child(_k.wrap(Loc.t(ComboTextScript.desc(cn)), 24, _k.c("text"), 540))
+			body.add_child(_k.wrap(Loc.t("Geliştirmeler: %s") % picked, 24, _k.c("accent"), _m_wrap_w))
 	var d: String = str(WeaponCatalogScript.DESCRIPTIONS.get(key, ""))
 	if d != "":
-		body.add_child(_k.wrap(d, 24, _k.c("dim"), 540))
-	body.add_child(_k.wrap("Kademesini ve geliştirmelerini demirciden alırsın." if ShopsFlag.enabled else "Kademesini ve geliştirmelerini level pazarından alırsın.", 24, _k.c("dim"), 540))
+		body.add_child(_k.wrap(d, 24, _k.c("dim"), _m_wrap_w))
+	body.add_child(_k.wrap("Kademesini ve geliştirmelerini demirciden alırsın." if ShopsFlag.enabled else "Kademesini ve geliştirmelerini level pazarından alırsın.", 24, _k.c("dim"), _m_wrap_w))
 
 
 func _ch_stat_summary(ench: Dictionary) -> String:
-	var id: String = str(ench.get("id", ""))
+	var taken: int = (EnchantDefs.upgrades_taken(ench) as Array).size() + (1 if EnchantDefs.is_complete(ench) else 0)
 	var parts: Array = []
-	var units: Dictionary = EnchantDefs.stat_units(ench)
-	for sd: Dictionary in EnchantDefs.WeaponTraits.stat_pool(id):
-		var u: int = int(units.get(str(sd["key"]), 0))
-		if u > 0:
-			var line: Dictionary = EnchantDefs.stat_line(id, {"k": str(sd["key"])})
-			parts.append("%s %d/%d" % [str(line.get("name", "")), u, int(sd["cap"])])
+	for row: Dictionary in EnchantDefs.upgrade_rows(str(ench.get("id", ""))):
+		if int(row["index"]) < taken:
+			parts.append(str(row["name"]))
+	if EnchantDefs.plus_count(ench) > 0:
+		parts.append(Loc.t("Güçlendirme +%d") % EnchantDefs.plus_count(ench))
 	return ", ".join(parts)
 
 
@@ -1759,7 +1813,7 @@ func _ch_detail_shield() -> void:
 				_k.c("text")))
 	var desc: String = str((ShieldEnchantDefs.TYPES.get(key, {}) as Dictionary).get("desc", ""))
 	if desc != "":
-		body.add_child(_k.wrap(desc, 24, _k.c("dim"), 540))
+		body.add_child(_k.wrap(desc, 24, _k.c("dim"), _m_wrap_w))
 
 
 func _ch_detail_pet() -> void:
@@ -1768,12 +1822,14 @@ func _ch_detail_pet() -> void:
 	sub.add_child(_k.lbl("EVCİL HAYVAN", 24, _k.c("accent")))
 	var body: VBoxContainer = _ch_card(_ch_icon_box(_k.icon(PetCatalog.icon(pet), 72), 80, HudTheme.RIM_HI), PetCatalog.display_name(pet), sub,
 			HudTheme.RIM_HI, null, "Evcil hayvan oyun başında seçilir.", "", false)
-	body.add_child(_k.wrap(PetCatalog.description(pet), 24, _k.c("text"), 540))
+	body.add_child(_k.wrap(PetCatalog.description(pet), 24, _k.c("text"), _m_wrap_w))
 
 
 func _ch_sell() -> void:
 	var kind: String = str(_ch_sel.get("kind", ""))
 	var i: int = int(_ch_sel.get("index", -1))
+	var focus_owner: Control = get_viewport().gui_get_focus_owner() if shop_mode else null
+	var had_focus: bool = focus_owner != null and is_ancestor_of(focus_owner)
 	_ch_sel = {}
 	match kind:
 		"item":
@@ -1784,12 +1840,20 @@ func _ch_sell() -> void:
 		_ch_sel = _ch_default_sel()
 		_ch_update_rings()
 		_ch_build_detail()
+	if not shop_mode:
+		return
+	sold.emit()
+	if had_focus:
+		_ch_focus_selected.call_deferred()
 
 
-func _ch_icon_rect(tr: TextureRect) -> Array:
-	if tr == null or not is_instance_valid(tr) or not tr.is_inside_tree() or tr.texture == null:
-		return []
-	var xf: Transform2D = tr.get_global_transform_with_canvas()
-	var a: Vector2 = xf * Vector2.ZERO
-	var b: Vector2 = xf * tr.size
-	return [(a + b) * 0.5, tr.texture, (b - a).abs()]
+func _ch_focus_selected() -> void:
+	for r: Array in _ch_rings:
+		if not is_instance_valid(r[2]) or not (r[2] as Control).visible:
+			continue
+		var n: Node = r[2]
+		while n != null and not (n is Button):
+			n = n.get_parent()
+		if n is Button and (n as Button).is_visible_in_tree():
+			(n as Button).grab_focus()
+		return

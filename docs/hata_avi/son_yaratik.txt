@@ -1,0 +1,3 @@
+﻿TESTS_SUMMARY files=137 ran=1391 failed_tests=0 crashed_files=0 flaky=0 sec=371 workers=6
+SLOW test_new_enchants.gd=179s test_weapon_traits.gd=98s test_matthew_dog.gd=62s test_pembe.gd=48s test_sovalye_dome_blocks_creature_spells.gd=32s
+LOGS C:\Users\perva\AppData\Local\Temp\paralel_test_24944

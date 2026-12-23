@@ -11,6 +11,7 @@ const DirectorScript := preload("res://scripts/showcase_director.gd")
 const DummyScript := preload("res://scripts/showcase_dummy.gd")
 const FoesScript := preload("res://scripts/showcase_foes.gd")
 const AllyScript := preload("res://scripts/showcase_ally.gd")
+const PhysicsInterpScript := preload("res://scripts/physics_interp.gd")
 const ScenesScript := preload("res://scripts/showcase_scenes.gd")
 const RandomCharacter := preload("res://scripts/random_character.gd")
 const WeaponCatalog := preload("res://scripts/weapon_catalog.gd")
@@ -20,6 +21,8 @@ const LOBBY_BIT := 1 << 18
 const CAMERA_ZOOM := 2.0
 const CENTER := Vector2(320, 200)
 const HOME := Vector2(288, 218)
+const CAM_LEAD := CENTER - HOME
+const FOLLOW_PRIORITY := 1000
 const FACE_DIR := Vector2.RIGHT
 const DUMMY_SPOTS: Array[Vector2] = [Vector2(350, 233), Vector2(378, 213), Vector2(380, 246)]
 const ALLY_SPOT := Vector2(330, 224)
@@ -31,6 +34,7 @@ const KEEP_KEYS := ["selected_map", "selected_start_weapon", "selected_spiritual
 
 var _vp: SubViewport = null
 var _cam: Camera2D = null
+var _ear: AudioListener2D = null
 var _ring: TextureRect = null
 var _ring_tex: AtlasTexture = null
 var _main_ps: PackedScene = null
@@ -52,6 +56,7 @@ var _warm_done: bool = false
 
 
 func _init() -> void:
+	process_priority = FOLLOW_PRIORITY
 	expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	stretch_mode = TextureRect.STRETCH_SCALE
 	texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
@@ -89,12 +94,14 @@ func _init() -> void:
 
 func _ready() -> void:
 	if PreloadScript.enabled():
+		# Önizlemeyi bu ekran BEKLİYOR: hızlı dilim bütçesi (iş parçacığı yok, madde 1411).
+		PreloadScript.set_foreground(true)
 		PreloadScript.start(get_tree())
 	else:
 		_main_ps = load(MAIN_PATH) as PackedScene
 		set_meta(&"harita", load(MAP_PATH))
 		_ready_world = _main_ps != null
-	get_tree().root.add_child.call_deferred(_vp)
+	_mount_viewport.call_deferred()
 	_vp.world_2d = get_tree().root.world_2d
 	texture = _vp.get_texture()
 	resized.connect(_fit_viewport)
@@ -103,6 +110,11 @@ func _ready() -> void:
 	set_process(true)
 	visibility_changed.connect(_sync_active)
 	_sync_active()
+
+
+func _mount_viewport() -> void:
+	if is_inside_tree() and not _exiting and is_instance_valid(_vp) and _vp.get_parent() == null:
+		get_tree().root.add_child(_vp)
 
 
 func _pixel_ratio() -> float:
@@ -133,12 +145,25 @@ func _finish_warm() -> void:
 func _exit_tree() -> void:
 	_exiting = true
 	FxWarmupScript.force_covered = false
+	PreloadScript.set_foreground(false)
+	PreloadScript.pause(get_tree())
 	_end_session()
 	if is_instance_valid(_vp) and not _vp.is_queued_for_deletion():
 		_vp.queue_free()
 
 
+func _follow_player() -> void:
+	var p: Node2D = demo_player()
+	if p == null or not p.is_inside_tree():
+		return
+	var at: Vector2 = PhysicsInterpScript.visual_position(p) + CAM_LEAD
+	_cam.position = at
+	if is_instance_valid(_ear):
+		_ear.position = at
+
+
 func _process(_delta: float) -> void:
+	_follow_player()
 	if _warming and FxWarmupScript.is_finished():
 		_finish_warm()
 		_refresh_demo()
@@ -251,6 +276,7 @@ func _start_demo(cid: int, kind: String, key: String, set_idx: int, empty: bool)
 	ear.position = CENTER
 	m.add_child(ear)
 	ear.make_current()
+	_ear = ear
 	var plan: Dictionary = ScenesScript.stage_for(cid, kind, dir.slots, set_idx, key)
 	if empty:
 		plan = {"foes": {}, "hp": 1.0, "ally": 0, "kukla": false}
@@ -287,6 +313,7 @@ func _start_demo(cid: int, kind: String, key: String, set_idx: int, empty: bool)
 		p.visible = false
 		p.process_mode = Node.PROCESS_MODE_DISABLED
 	dir.player = p
+	_follow_player()
 	_cam.make_current()
 	_vp.render_target_update_mode = SubViewport.UPDATE_ALWAYS
 	self_modulate.a = 1.0
@@ -311,7 +338,7 @@ func _on_node_added(n: Node) -> void:
 	_mute_one(n)
 
 
-func _bind_late(n: Node) -> void:
+func _bind_late(n: Variant) -> void:
 	if is_instance_valid(n) and n is CanvasLayer and (n as CanvasLayer).custom_viewport != _vp and is_instance_valid(_vp):
 		n.tree_exiting.connect(_unbind_one.bind(n), CONNECT_ONE_SHOT)
 		(n as CanvasLayer).custom_viewport = _vp
@@ -429,7 +456,7 @@ func _clear_stage() -> void:
 		if tree != null:
 			_unbind_layers(_main, tree.root)
 		var par: Node = _main.get_parent()
-		if par != null:
+		if par != null and not _exiting:
 			par.remove_child(_main)
 		_main.queue_free()
 		if _session:

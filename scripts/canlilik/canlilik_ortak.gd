@@ -2,6 +2,10 @@ extends RefCounted
 
 const AtmosphereMathScript := preload("res://scripts/atmosphere_math.gd")
 
+const ROW_DOWN := 0
+const ROW_RIGHT := 1
+const ROW_LEFT := 2
+const ROW_UP := 3
 const DAY_DARK_MIN := 0.1
 const DAY_DARK_SPAN := 0.25
 const NIGHT_DARK_MIN := 0.25
@@ -102,6 +106,12 @@ static func spread(cells: Array, min_gap: float, max_n: int, seed_v: int) -> Arr
 		if ok:
 			out.append(c)
 	return out
+
+
+static func dir_row(d: Vector2) -> int:
+	if absf(d.x) >= absf(d.y):
+		return ROW_RIGHT if d.x >= 0.0 else ROW_LEFT
+	return ROW_DOWN if d.y >= 0.0 else ROW_UP
 
 
 static func hash01(a: int, b: int) -> float:

@@ -20,8 +20,8 @@ const HOVER_X_STRETCH := 1.4
 const HOVER_UP_SQUASH := 1.5
 const HOVER_SPEED := 150.0
 const STRAFE_SPEED := 70.0
-const MUZZLE := Vector2(0.0, -21.0)
-const GLOW_RADIUS := 95.0
+const MUZZLE := Vector2(0.0, -16.0)
+const GLOW_RADIUS := 72.0
 const LAND_PROBE := 72.0
 const LAND_SLACK := 56.0
 const LAND_TURNS: Array[float] = [0.6, -0.6, 1.2, -1.2, 1.8, -1.8, 2.5, -2.5]
@@ -59,12 +59,10 @@ const PHASE2_AT := 0.5
 const CD_MULT_P2 := 0.65
 
 const LAIR_WAKE := 230.0
-const LAIR_HIT_WAKE := 700.0
-const LAIR_BOSS_LEASH := 260.0
-const LAIR_TARGET_LEASH := 420.0
-const LAIR_KITE_TIME := 6.0
-const LAIR_KITE_DECAY := 0.5
-const LAIR_GONE_TIME := 1.0
+const LAIR_HIT_WAKE := 420.0
+const LAIR_BOSS_RANGE := 420.0
+const LAIR_TARGET_LEASH := 650.0
+const LAIR_GONE_TIME := 5.0
 const LAIR_RETURN_SPEED := 280.0
 const LAIR_HOME_SLACK := 40.0
 const LAIR_SYNC := 3.0
@@ -101,7 +99,6 @@ var _land: Vector2 = Vector2.INF
 var _lair: bool = false
 var _home: Vector2 = Vector2.ZERO
 var _engaged: bool = false
-var _kite_t: float = 0.0
 var _gone_t: float = 0.0
 var _lair_sync: float = 0.0
 
@@ -154,7 +151,6 @@ func _apply_lair_state(on: bool) -> void:
 	if on == _engaged:
 		return
 	_engaged = on
-	_kite_t = 0.0
 	_gone_t = 0.0
 	if on:
 		BossSfxScript.play_event(e, "demon_birth")
@@ -212,10 +208,7 @@ func _lair_tick(delta: float) -> bool:
 		_lair_rest(delta, target)
 		return false
 	_gone_t = _gone_t + delta if target == null else 0.0
-	var dragged: bool = e.global_position.distance_to(_home) > LAIR_BOSS_LEASH \
-			or (target != null and target.global_position.distance_to(_home) > LAIR_TARGET_LEASH)
-	_kite_t = _kite_t + delta if dragged else maxf(0.0, _kite_t - delta * LAIR_KITE_DECAY)
-	if _gone_t < LAIR_GONE_TIME and _kite_t < LAIR_KITE_TIME and CastleWavesScript.on_forest_island(e.global_position):
+	if _gone_t < LAIR_GONE_TIME:
 		return true
 	_send_lair(false)
 	_refill()
@@ -230,7 +223,7 @@ func _lair_rest(delta: float, target: Node2D) -> void:
 	var home_now: bool = off.length() <= LAIR_HOME_SLACK
 	if home_now and target != null:
 		var d: float = target.global_position.distance_to(_home)
-		if d <= LAIR_WAKE or (d <= LAIR_HIT_WAKE and _hurt()):
+		if (d <= LAIR_WAKE and CastleWavesScript.on_forest_island(target.global_position)) or (d <= LAIR_HIT_WAKE and _hurt()):
 			_send_lair(true)
 			return
 	if _hurt():
@@ -357,7 +350,7 @@ func _nearest_target() -> Node2D:
 		var pn := p as Node2D
 		if pn.get("is_indoors") == true or pn.get("is_downed") == true:
 			continue
-		if _lair and not CastleWavesScript.on_forest_island(pn.global_position):
+		if _lair and pn.global_position.distance_to(_home) > LAIR_TARGET_LEASH:
 			continue
 		var d: float = pn.global_position.distance_to(e.global_position)
 		if d < best_d:
@@ -386,7 +379,7 @@ static func hover_metric(off: Vector2) -> float:
 
 
 func _toward_target(from: Vector2, to: Vector2) -> bool:
-	if _lair or _target == null or not is_instance_valid(_target):
+	if _target == null or not is_instance_valid(_target):
 		return false
 	return to.distance_to(_target.global_position) < from.distance_to(_target.global_position) - 0.01
 
@@ -402,10 +395,10 @@ func _steer(want: Vector2) -> Vector2:
 		var d2: Vector2 = dir.rotated(turn)
 		if reachable(pos + d2 * LAND_PROBE):
 			return d2 * want.length()
-	if _lair:
-		return (_home - pos).normalized() * want.length()
 	if _target != null and is_instance_valid(_target):
 		return (_target.global_position - pos).normalized() * want.length()
+	if _lair:
+		return (_home - pos).normalized() * want.length()
 	if _land != Vector2.INF:
 		return (_land - pos).normalized() * want.length()
 	return Vector2.ZERO
@@ -419,9 +412,8 @@ func _apply_motion(delta: float, face: bool = true) -> void:
 	var rect: Rect2 = GameManager.get_map_world_rect()
 	if rect.size != Vector2.ZERO:
 		next = Vector2(clampf(next.x, rect.position.x + 30.0, rect.end.x - 30.0), clampf(next.y, rect.position.y + 30.0, rect.end.y - 30.0))
-	if _lair and not CastleWavesScript.on_forest_island(next):
-		_v = Vector2.ZERO
-		return
+	if _lair:
+		next = _home + (next - _home).limit_length(maxf(LAIR_BOSS_RANGE, cur.distance_to(_home)))
 	if reachable(next):
 		_land = next
 	elif _land != Vector2.INF and next.distance_to(_land) > LAND_SLACK and next.distance_to(_land) > cur.distance_to(_land) and not _toward_target(cur, next):

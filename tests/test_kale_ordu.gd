@@ -22,26 +22,27 @@ class FakeFoe extends Node2D:
 func _army() -> Node:
 	var old: String = GameManager.selected_map
 	GameManager.selected_map = MapProfiles.KALE_ID
-	var m: Node = Army.spawn(get_tree(), Meta.KAMP["uretici"])
+	var m: Node = Army.spawn(get_tree())
 	GameManager.selected_map = old
 	m.set_physics_process(false)
 	return m
 
 
-func test_squads_alternate_lanes_and_cap_at_twelve() -> void:
+func test_squads_alternate_lanes_and_stop_at_the_cap() -> void:
 	var m: Node = _army()
 	assert(m.lanes.size() == 2, "iki yol: %d" % m.lanes.size())
 	for path: PackedVector2Array in m.lanes:
-		assert(path[0].x < 1100.0 and path[path.size() - 1].x > 3000.0, "yol evden düşman üssüne gider: %s -> %s" % [path[0], path[path.size() - 1]])
+		assert(path[0].x < 1300.0 and path[path.size() - 1].x > 2900.0, "yol evden düşman üssüne gider: %s -> %s" % [path[0], path[path.size() - 1]])
 	m.hire_squad()
-	assert(m.alive_count() == 4 and m.next_lane == 1)
+	assert(m.alive_count() == 3 and m.next_lane == 1)
 	m.hire_squad()
 	m.hire_squad()
-	assert(m.alive_count() == 12 and not m.can_hire() and m.next_lane == 1)
-	m.hire_squad()
-	assert(m.alive_count() == 12, "tavan 12")
+	assert(m.alive_count() == 9 and m.next_lane == 1)
 	var lanes: Array = m.units.values().map(func(u: Node) -> int: return u.lane)
-	assert(lanes.count(0) == 8 and lanes.count(1) == 4, str(lanes))
+	assert(lanes.count(0) == 6 and lanes.count(1) == 3, str(lanes))
+	for i in 6:
+		m.hire_squad()
+	assert(m.alive_count() == Army.MAX_SOLDIERS, "tavanı aşmaz: %d" % m.alive_count())
 	var first: Node = m.units[1]
 	assert(first.is_in_group("player_allies") and first.is_in_group("ally_soldiers"))
 	m.free()
@@ -49,6 +50,7 @@ func test_squads_alternate_lanes_and_cap_at_twelve() -> void:
 
 
 func test_soldier_marches_fights_and_dies() -> void:
+	MapProfiles.legacy_siege = true
 	var m: Node = _army()
 	m.hire_squad()
 	var u: Node2D = m.units[1]
@@ -60,7 +62,7 @@ func test_soldier_marches_fights_and_dies() -> void:
 	var foe := FakeFoe.new()
 	foe.add_to_group("enemies")
 	add_child(foe)
-	u.global_position = Vector2(1400.0, 610.0)
+	u.global_position = Vector2(1500.0, 1104.0)
 	foe.global_position = u.global_position + Vector2(20.0, 0.0)
 	var hp: float = u.health
 	for i in 25:
@@ -80,9 +82,10 @@ func test_soldier_marches_fights_and_dies() -> void:
 	assert(m.units.has(1), "ölüm animasyonu bitmeden kalkmaz")
 	u.gone = 2.0
 	m.call("_drop_fallen")
-	assert(not m.units.has(1) and m.alive_count() == 3)
+	assert(not m.units.has(1) and m.alive_count() == 2)
 	foe.free()
 	m.free()
+	MapProfiles.legacy_siege = false
 	await get_tree().process_frame
 
 
@@ -92,12 +95,12 @@ func test_state_rebuilds_the_army() -> void:
 	m.units[2].health = m.units[2].max_health * 0.5
 	m.units[3].global_position = Vector2(1500, 600)
 	var data: PackedFloat32Array = m.state()
-	assert(data.size() == 1 + 4 * 8)
+	assert(data.size() == 1 + 3 * 8)
 	m.free()
 	await get_tree().process_frame
 	var other: Node = _army()
 	other.apply_state(data)
-	assert(other.alive_count() == 4 and other.next_lane == 1)
+	assert(other.alive_count() == 3 and other.next_lane == 1)
 	assert(other.units[3].global_position.is_equal_approx(Vector2(1500, 600)))
 	assert(is_equal_approx(other.units[2].health, other.units[2].max_health * 0.5))
 	other.apply_state(PackedFloat32Array([0.0]))
@@ -106,19 +109,37 @@ func test_state_rebuilds_the_army() -> void:
 	await get_tree().process_frame
 
 
-func test_camp_sells_squads_for_kaynak() -> void:
+func test_camp_upgrades_soldiers_for_kaynak() -> void:
 	var camp: Node = Camp.new()
 	camp.set("info", Meta.KAMP)
 	get_tree().current_scene.add_child(camp)
 	camp.set_process(false)
 	var m: Node = _army()
-	camp.set("kaynak", Army.SQUAD_COST - 1)
-	assert(not camp.host_request(Camp.ACT_SQUAD), "yetmeyen Kaynak")
-	camp.set("kaynak", Army.SQUAD_COST * 4)
-	for i in 3:
-		assert(camp.host_request(Camp.ACT_SQUAD))
-	assert(not camp.host_request(Camp.ACT_SQUAD), "ordu dolu")
-	assert(int(camp.get("kaynak")) == Army.SQUAD_COST and m.alive_count() == 12)
+	assert(m.level() == 0 and Army.squad_size(0) == 3)
+	camp.set("kaynak", Army.UPGRADE_COSTS[0] - 1)
+	assert(not camp.host_request(Camp.ACT_SOLDIER), "yetmeyen Kaynak")
+	camp.set("kaynak", 1000)
+	for i in Army.MAX_LEVEL:
+		assert(camp.host_request(Camp.ACT_SOLDIER))
+	assert(not camp.host_request(Camp.ACT_SOLDIER), "son seviye")
+	assert(int(camp.get("kaynak")) == 1000 - 270 and m.level() == 3 and m.alive_count() == 0, "satın alma asker çağırmaz")
+	var row: Dictionary = camp.options()[1]
+	assert(not row["ok"] and row.has("note"))
+	m.hire_squad()
+	assert(m.alive_count() == 6, "seviye 3 dalgası 6 asker")
+	var u: Node2D = m.units[1]
+	assert(is_equal_approx(u.max_health, Soldier.max_health_for(u.tier) * 1.75), "can +%75")
+	var foe := FakeFoe.new()
+	add_child(foe)
+	assert(is_equal_approx(u.call("damage_to", foe), foe.max_health * Soldier.SHARE * 1.75), "hasar +%75")
+	var copy: Node = Camp.new()
+	copy.set("info", Meta.KAMP)
+	get_tree().current_scene.add_child(copy)
+	copy.set_process(false)
+	copy.call("apply_state", camp.call("state"))
+	assert(int(copy.get("asker_seviye")) == 3, "seviye durumla taşınır")
+	foe.free()
+	copy.free()
 	m.free()
 	camp.free()
 	await get_tree().process_frame

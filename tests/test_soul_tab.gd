@@ -1,10 +1,12 @@
 extends Node
 
 ## RUH KIYMIĞI ROZETİ (hud_soul_tab.gd, 2026-12-01 kulak -> 2026-12-02 küçük rozet): kazanç parçaları (MetaProgress.run_marks / gain_parts)
-## bankalanan farkla birebir aynı; rozet yalnız bu oyunun kıymığını gösterir ve kazançta sayarak artar. GEÇİCİ meta dosyası.
+## bankalanan farkla birebir aynı; 2026-12-22'den beri rozet yok, yalnız kazançta açılan kulak var. GEÇİCİ meta dosyası.
 
 const MetaProgressScript: GDScript = preload("res://scripts/meta_progress.gd")
 const SoulTabScript := preload("res://scripts/hud_soul_tab.gd")
+
+const CONSOLE := Rect2(20.0, 20.0, 429.0, 126.0)
 
 var _tmp: String = ""
 
@@ -53,47 +55,50 @@ func test_gain_parts_match_banked_difference() -> void:
 	_end()
 
 
-func test_badge_shows_run_shards_and_counts_up() -> void:
-	_begin()
-	GameManager.run_shards_earned = 3 ## geri katılım / host devri: rozet mevcut koşu değeriyle başlar
+func _make_tab() -> Control:
 	var tab: Control = SoulTabScript.new()
 	add_child(tab)
+	tab.call("dock_to", CONSOLE)
 	await get_tree().process_frame
-	assert((tab.get("_tab_count") as Label).text == "3", "rozet yalnız bu oyunun kıymığını gösterir")
-	GameManager.run_shards_earned = 5
+	return tab
+
+
+## Kullanıcı 2026-12-22: ruh kıymığı oyunda harcanmaz, "sadece kazanılınca ortaya çıkıp sonra kapansın" -> panelin altından inen kulak.
+func test_ear_opens_only_on_gain_and_closes_again() -> void:
+	_begin()
+	GameManager.run_shards_earned = 3
+	var tab: Control = await _make_tab()
+	var ear: Control = tab.get("_ear") as Control
+	assert(not ear.visible, "boşta hiçbir şey görünmez")
 	GameManager.run_shards_gained.emit(2, "time:1")
-	GameManager.run_shards_earned = 13
 	GameManager.run_shards_gained.emit(8, "tier:4")
 	assert(int(tab.get("_pending_plus")) == 10, "aynı karedeki kazançlar tek +N")
-	await get_tree().create_timer(SoulTabScript.ROLL_SEC + 0.2).timeout
-	assert((tab.get("_tab_count") as Label).text == "13", "sayı bu oyunun toplamına kadar sayar: %s" % (tab.get("_tab_count") as Label).text)
-	assert(not tab.has_method("set_open"), "açılır panel yok")
+	await get_tree().create_timer(SoulTabScript.SLIDE_IN + SoulTabScript.COUNT_SEC + 0.2).timeout
+	assert(ear.visible and int(tab.get("_shown")) == 10, "kulak açık, sayı +10'a kadar sayar: %s" % tab.get("_shown"))
+	assert(str(tab.get("_text")) == "Kademe 4", "en büyük kazancın nedeni yazar: %s" % tab.get("_text"))
+	var r: Rect2 = ear.get_global_rect()
+	assert(is_equal_approx(r.position.y, CONSOLE.end.y - SoulTabScript.TUCK) and r.position.x >= CONSOLE.position.x and r.end.x <= CONSOLE.end.x, "kulak panelin altında, içinde hizalı: %s" % r)
+	assert(r.end.y < 300.0, "level kartlarının çıktığı yere girmez")
+	GameManager.run_shards_gained.emit(2, "time:1")
+	await get_tree().create_timer(SoulTabScript.COUNT_SEC + 0.2).timeout
+	assert(int(tab.get("_shown")) == 12, "açıkken gelen kazanç üstüne eklenir: %s" % tab.get("_shown"))
+	await get_tree().create_timer(SoulTabScript.HOLD + SoulTabScript.SLIDE_OUT + 0.3).timeout
+	assert(not ear.visible, "süre dolunca kapanır")
+	GameManager.run_shards_gained.emit(2, "time:1")
+	await get_tree().create_timer(SoulTabScript.COUNT_SEC + 0.2).timeout
+	assert(int(tab.get("_shown")) == 2, "yeni açılış baştan sayar: %s" % tab.get("_shown"))
 	tab.queue_free()
 	await get_tree().process_frame
 	_end()
 
 
-## Kullanıcı 2026-12-04: "kazanılınca gösterge büyüyüp parıldasın". Kazançta rozet x POP_SCALE büyür + hale yanar, sonra eski boyuna döner.
-func test_gain_pops_and_glows_then_settles() -> void:
-	_begin()
-	GameManager.run_shards_earned = 0
-	var tab: Control = SoulTabScript.new()
-	add_child(tab)
-	await get_tree().process_frame
-	var badge: Control = tab.get("_tab") as Control
-	var glow: Control = tab.get("_glow") as Control
-	assert(badge.scale == Vector2.ONE and glow.modulate.a == 0.0, "boşta rozet normal boy, hale sönük")
-	GameManager.run_shards_earned = 4
-	GameManager.run_shards_gained.emit(4, "tier:1")
-	await get_tree().create_timer(SoulTabScript.POP_IN + 0.15).timeout
-	assert(badge.scale.x > 1.8, "kazançta rozet büyür: %s" % badge.scale)
-	assert(glow.modulate.a > 0.3, "kazançta hale yanar: %s" % glow.modulate.a)
-	await get_tree().create_timer(SoulTabScript.ROLL_SEC + SoulTabScript.POP_OUT + 0.5).timeout
-	assert(badge.scale.is_equal_approx(Vector2.ONE), "sonra eski boyuna döner: %s" % badge.scale)
-	assert(glow.modulate.a < 0.01, "hale söner: %s" % glow.modulate.a)
-	tab.queue_free()
-	await get_tree().process_frame
-	_end()
+func test_every_gain_kind_has_a_reason() -> void:
+	assert(SoulTabScript.reason_text("time:1", 7) == "7. dakika", "dakika kazancı oyunun dakikasını yazar")
+	assert(SoulTabScript.reason_text("tier:3", 7) == "Kademe 3" and SoulTabScript.reason_text("layer:2", 7) == "Kat 2")
+	assert(SoulTabScript.reason_text("contract:0", 7) == "Görev" and SoulTabScript.reason_text("quest:0", 7) == "Görev" and SoulTabScript.reason_text("achievement:0", 7) == "Başarım" and SoulTabScript.reason_text("victory:0", 7) == "Zafer")
+	var src: String = FileAccess.get_file_as_string("res://scripts/main.gd")
+	for kind: String in ["contract", "quest", "victory", "achievement"]:
+		assert(src.contains("\"%s\", 0)" % kind), "kazanç türü hâlâ aynı adla geliyor: %s" % kind)
 
 
 func test_tick_plan_rises_and_ends_on_octave() -> void:

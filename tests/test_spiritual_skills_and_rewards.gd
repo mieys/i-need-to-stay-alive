@@ -77,10 +77,10 @@ func test_interact_is_space_and_skill4_is_f() -> void:
 
 
 func test_spiritual_definitions_match_the_spec() -> void:
-	## İlk 6 + 2026-09-23'te eklenen Savaş Şevki ve Kalkan Bağı = 8; 2026-11-09 Dükkan silindi (madde 543) = 7; 2026-11-12 Toplayıcı (madde 625) = 8.
-	assert(S.ORDER.size() == 8, "8 ruhani yetenek, bulunan: %d" % S.ORDER.size())
+	## İlk 6 + 2026-09-23'te eklenen Savaş Şevki ve Kalkan Bağı = 8; 2026-11-09 Dükkan silindi (madde 543) = 7; 2026-11-12 Toplayıcı (madde 625) = 8; 2026-12-22 Hücum Çağrısı = 9.
+	assert(S.ORDER.size() == 10, "10 ruhani yetenek, bulunan: %d" % S.ORDER.size())
 	assert(not S.is_valid("dukkan"), "Dükkan silindi: eski kayıtlı seçim geçersiz sayılmalı")
-	for id in [S.PARA, S.CAN, S.ADC, S.TANK, S.TAKTIK, S.SAVAS_SEVKI, S.KALKAN_BAGI, S.TOPLAYICI]:
+	for id in [S.PARA, S.CAN, S.ADC, S.TANK, S.TAKTIK, S.SAVAS_SEVKI, S.KALKAN_BAGI, S.TOPLAYICI, S.HUCUM, S.ZAMAN]:
 		assert(S.ORDER.has(id), "ruhani yetenek eksik: %s" % id)
 	assert(S.PARA_INTERVAL == 10.0 and S.PARA_GOLD == 5 and is_equal_approx(S.PARA_SHOP_DISCOUNT, 0.10), "Para: 10sn / 5 altın / %10")
 	assert(is_equal_approx(S.CAN_HEAL_PERCENT, 0.08) and is_equal_approx(S.CAN_SHIELD_PERCENT, 0.15) and S.CAN_INVULN_TIME == 3.0 and S.CAN_COOLDOWN == 90.0, "Can")
@@ -179,6 +179,58 @@ func test_adc_gives_attack_speed_shield_pen_and_lifesteal_then_removes_them() ->
 	if "fire_rate_mult" in weapon:
 		assert(is_equal_approx(float(weapon.get("fire_rate_mult")), base_fire_rate), "saldırı hızı eski haline dönmeli")
 	_cleanup()
+
+
+# ------------------------------------------------------------------ Hücum Çağrısı
+
+func test_hucum_hastes_weapons_and_movement_for_ten_seconds() -> void:
+	assert(S.HUCUM_DURATION == 10.0 and is_equal_approx(S.HUCUM_ATTACK_SPEED, 0.30) and is_equal_approx(S.HUCUM_MOVE_SPEED, 0.15) and S.HUCUM_COOLDOWN == 90.0, "Hücum sayıları")
+	var player: Node = _make_player(1, S.HUCUM)
+	player.buy_weapon_copy("tabanca", 1)
+	var weapon: Node = player.owned_weapon_nodes[player.owned_weapon_nodes.size() - 1]
+	var rate0: float = float(weapon.get("fire_rate"))
+	var boost0: float = player._current_temp_speed_boost()
+	var speed0: float = player.get_effective_move_speed()
+	player._try_spirit_skill()
+	assert(is_equal_approx(player._current_temp_speed_boost() - boost0, 0.15) and player.get_effective_move_speed() > speed0, "%15 hareket hızı")
+	assert(float(weapon.get("fire_rate")) < rate0, "silah hızı artmalı")
+	assert(_hucum_fx(player).size() == 1 and _hucum_fx(player)[0].caller, "efekt bir tane, çağıran dalgası açık")
+	assert(player.get_status_effects().any(func(e: Dictionary) -> bool: return e["kind"] == "hucum"), "HUD rozeti")
+	player._process_spirit(9.0)
+	assert(player.hucum_attack_speed > 0.0, "9. saniyede sürmeli")
+	player._process_spirit(1.1)
+	assert(is_zero_approx(player.hucum_attack_speed) and is_equal_approx(player._current_temp_speed_boost(), boost0), "10sn sonra sökülmeli")
+	assert(is_equal_approx(float(weapon.get("fire_rate")), rate0), "silah hızı eski haline dönmeli")
+	assert(player.spirit_state == "cooldown" and absf(player.spirit_timer - 90.0) < 0.3, "90sn bekleme")
+	_cleanup()
+
+
+func test_hucum_from_ally_works_with_another_spirit_and_refreshes_instead_of_stacking() -> void:
+	var player: Node = _make_player(1, S.ADC)
+	player.apply_spirit_hucum_buff(false)
+	player._process_spirit(6.0)
+	player.apply_spirit_hucum_buff(false)
+	assert(is_equal_approx(player.hucum_attack_speed, 0.30) and is_equal_approx(player.hucum_speed_bonus, 0.15), "üst üste binmemeli")
+	assert(_hucum_fx(player).size() == 1, "ikinci çağrı efekti yeniler, çoğaltmaz")
+	assert(player.spirit_state == "ready", "müttefikin kendi ruhani yeteneği harcanmamalı")
+	player._process_spirit(6.0)
+	assert(player.hucum_attack_speed > 0.0, "süre yenilenmeli")
+	player._try_spirit_skill()
+	assert(is_equal_approx(player.spirit_attack_speed, 0.30) and is_equal_approx(player.hucum_attack_speed, 0.30), "kendi Adc'siyle toplanır")
+	player._process_spirit(4.1)
+	assert(is_zero_approx(player.hucum_attack_speed) and is_equal_approx(player.spirit_attack_speed, 0.30), "hücum biter, Adc sürer")
+	player.apply_spirit_hucum_buff(false)
+	player.is_downed = true
+	player._process_spirit(0.1)
+	assert(is_zero_approx(player.hucum_attack_speed), "yere düşünce biter")
+	player.apply_spirit_hucum_buff(false)
+	assert(is_zero_approx(player.hucum_attack_speed), "yerdeyken verilmez")
+	player.is_downed = false
+	_cleanup()
+
+
+func _hucum_fx(player: Node) -> Array:
+	return player.get_children().filter(func(c: Node) -> bool: return c.is_in_group(&"fx_spirit_hucum") and not c.is_queued_for_deletion())
 
 
 # ------------------------------------------------------------------ Savaş Şevki (2026-11-14 denge turu)
@@ -449,9 +501,7 @@ func test_talon_salvo_melee_strikes_at_the_chain_end_not_at_range() -> void:
 	var knife: Node = _salvo_knife(player)
 	var reach: float = knife._salvo_melee_reach()
 	var far: FakeEnemy = _fake_enemy_at(knife.global_position + Vector2(reach + 60.0, 0.0))
-	var ghost: Node2D = knife._make_facing_direction_target()
-	assert(ghost != far and not ghost.has_method("take_damage"), "zincir ucundan uzaktaki yaratık hedef olmamalı")
-	assert(ghost.global_position.distance_to(knife.global_position) <= reach + 0.5, "hayalet ikonun hemen önünde: %s" % ghost.global_position)
+	assert(knife._make_facing_direction_target() == null, "zincir ucundan uzaktaki yaratık hedef olmamalı; temas yoksa saldırı da yok (2026-12-21)")
 	var near: FakeEnemy = _fake_enemy_at(knife.global_position + Vector2(reach * 0.6, 3.0))
 	var picked: Node2D = knife._make_facing_direction_target()
 	assert(picked == near, "ikonun önündeki yaratık seçilmeli")

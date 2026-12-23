@@ -33,13 +33,15 @@ func test_castle_core_millions_and_victory() -> void:
 	var scene: Node = get_tree().current_scene
 	var core: Node2D = CastleCore.spawn_for_map(get_tree(), true)
 	assert(core != null and core.get_parent() == scene)
-	assert(float(core.get("max_health")) >= 1000000.0, "kale canı milyonlarca")
+	assert(is_equal_approx(float(core.get("max_health")), CastleCore.health_for(GameManager.difficulty, 1)), "kale canı tek yol ayarında")
+	var full: float = float(core.get("max_health"))
 	assert(Meta.KALE.has_point(core.global_position) and core.global_position.y > Meta.KALE.get_center().y, "çekirdek kale kapısında")
 	assert(core.global_position.distance_to(Meta.YARATIK_USSU.get_center()) < 160.0, "avluya bakan kapı")
 	core.call("take_damage", 1000.0)
-	assert(is_equal_approx(float(core.get("health")), CastleCore.MAX_HEALTH - 1000.0))
+	assert(is_equal_approx(float(core.get("health")), full - 1000.0))
 	assert(int(stub.get("destroyed")) == 0)
-	core.call("take_damage", CastleCore.MAX_HEALTH)
+	core.set("hit_cap_share", 0.0)
+	core.call("take_damage", full)
 	assert(bool(core.get("is_dead")) and int(stub.get("destroyed")) == 1, "kale yıkılınca zafer")
 	stub.free()
 	GameManager.selected_map = "dort_kose"
@@ -60,12 +62,9 @@ func test_valley_base_and_home() -> void:
 	assert(ev.get_used_cells().size() > 40, "ev haritada")
 	var base: Rect2 = Meta.YARATIK_USSU
 	assert(Vector2(ev.get_used_cells()[0] * 16).x < base.position.x - 1500.0, "ev batıda, üs doğuda")
-	assert((harita.get_node("Kale/Kale") as TileMapLayer).get_used_cells().size() > 60, "kale çizili")
-	var blocked: Dictionary = _blocked_cells(harita)
-	for y in range(int(base.position.y) / 16, int(base.end.y) / 16):
-		for x in range(int(base.position.x) / 16, int(base.end.x) / 16):
-			assert(not blocked.has(Vector2i(x, y)), "üs avlusu yürünür: %d,%d" % [x, y])
-	assert(blocked.has(Vector2i(int(Meta.KALE.get_center().x) / 16, int(Meta.KALE.position.y) / 16 + 4)), "kale gövdesi engel")
+	for path: String in CASTLE_LAYERS:
+		assert((harita.get_node(path) as TileMapLayer).get_used_cells().is_empty(), "sağdaki kale ve surları kalktı: %s" % path)
+	assert(harita.get_node("Yer/Zemin Taş") == null or (harita.get_node("Yer/Zemin Taş") as TileMapLayer).get_used_cells().filter(func(c: Vector2i) -> bool: return c.x > 184).is_empty(), "doğuda taş avlu yok")
 	GameManager.selected_map = before
 	harita.free()
 
@@ -79,21 +78,36 @@ func test_valley_layout_is_walkable_and_closed() -> void:
 	var blocked: Dictionary = _blocked_cells(harita)
 	var play: Rect2i = p["oyun_alani"]
 	var seen: Dictionary = _reach(blocked, Vector2i(Meta.SPAWN / 16.0), play.grow(4))
-	assert(seen.size() > 8000, "geniş yürünür alan: %d" % seen.size())
+	assert(seen.size() > 7500, "geniş yürünür alan: %d" % seen.size())
 	for c: Vector2i in seen:
 		assert(play.grow(-1).has_point(c), "orman sınırında delik yok: %s" % c)
-	assert(Meta.SILAH_STANDLARI.size() == 3, "üç stand")
-	for v: Vector2 in Meta.SILAH_STANDLARI + Meta.KULELER + Meta.ORMAN_KUTULARI + Meta.ORMAN_BOSS_ALANLARI + [Meta.YARATIK_USSU.get_center()]:
-		assert(seen.has(Vector2i(v / 16.0)), "evden ulaşılır: %s" % v)
-	assert(MapProfiles.creature_lanes().size() == 2, "üst + alt yol")
+	for v: Vector2 in Meta.SILAH_STANDLARI + Meta.KULELER + Meta.ORMAN_KUTULARI + Meta.ORMAN_BOSS_ALANLARI:
+		var cell := Vector2i(v / 16.0)
+		var near: bool = false
+		for d: Vector2i in [Vector2i.ZERO, Vector2i(-1, 0), Vector2i(0, -1), Vector2i(-1, -1)]:
+			near = near or seen.has(cell + d)
+		assert(near, "evden ulaşılır: %s" % v)
+	assert(MapProfiles.creature_lanes().size() == 2, "aynı yolun üst + alt şeridi")
 	for lane: Array in MapProfiles.creature_lanes():
 		for v: Vector2 in lane:
 			assert(seen.has(Vector2i(v / 16.0)), "yol durağı açıkta: %s" % v)
-	for gate: Array in [[34, 45], [100, 110]]:
-		for y in range(gate[0], gate[1]):
-			blocked[Vector2i(193, y)] = true
-	var home: Dictionary = _reach(blocked, Vector2i(Meta.SPAWN / 16.0), play)
-	assert(not home.has(Vector2i(Meta.YARATIK_USSU.get_center() / 16.0)), "kaleye yalnız iki kapıdan girilir")
+	var TC: GDScript = load("res://scripts/terrain_collision.gd")
+	TC.call("reset")
+	TC.call("ensure", harita.get_node("Orman parçaları/Orman parçaları"))
+	var player_blocked: Dictionary = blocked.duplicate()
+	for y in range(play.position.y, play.end.y):
+		for x in range(play.position.x, play.end.x):
+			if TC.call("is_cell_player_only", Vector2i(x, y)):
+				player_blocked[Vector2i(x, y)] = true
+	TC.call("reset")
+	var ground: Dictionary = _reach(player_blocked, Vector2i(Meta.SPAWN / 16.0), play)
+	var forest_cells := 0
+	var band := Rect2i(Meta.YARATIK_USSU.position / 16.0, Meta.YARATIK_USSU.size / 16.0)
+	for y in range(band.position.y, band.end.y):
+		for x in range(band.position.x, band.end.x):
+			assert(not ground.has(Vector2i(x, y)), "oyuncu doğu ormanına giremez: %d,%d" % [x, y])
+			forest_cells += 1 if seen.has(Vector2i(x, y)) else 0
+	assert(forest_cells > band.get_area() / 2, "yaratıklar ormandan eve yürüyebilir: %d / %d" % [forest_cells, band.get_area()])
 	assert((harita.get_node("Orman parçaları/Dış orman 1") as TileMapLayer).get_used_cells().size() > 2000, "dışı sık orman")
 	assert(ResourceLoader.exists(str(p["sinir_karartma"])), "sis perdesi")
 	GameManager.selected_map = before
@@ -104,11 +118,9 @@ func test_respawn_and_mission_ban() -> void:
 	var before: String = GameManager.selected_map
 	GameManager.selected_map = MapProfiles.KALE_ID
 	assert(is_equal_approx(MapProfiles.castle_respawn_seconds(), 15.0), "kalede ölünce 15 sn sonra doğuş noktasında doğar")
-	for r: Rect2 in [Meta.KALE, Meta.YARATIK_USSU]:
-		assert(MapProfiles.mission_forbidden(r.get_center()), "görev yaratık üssünde çıkmaz")
-	for k: Vector2 in Meta.KULELER:
-		assert(MapProfiles.mission_forbidden(k), "üs girişi (kuleler) görev alanı değil")
-	assert(not MapProfiles.mission_forbidden(Meta.SPAWN), "ev yanı görev alanı")
+	for r: Rect2 in [Meta.DOGU_ORMANI, Meta.YARATIK_USSU]:
+		assert(MapProfiles.mission_forbidden(r.get_center()), "görev yaratık ormanında çıkmaz")
+	assert(not bool((MapProfiles.get_profile(MapProfiles.KALE_ID)["ozellik"] as Dictionary)["gorevler"]), "tek yolda görev yok")
 	assert(MapProfiles.mission_forbidden(Meta.ORMAN_BOSS_ALANLARI[0]), "boss arenasında (Uçan Şeytan) görev çıkmaz")
 	assert(not MapProfiles.mission_forbidden(Vector2(1400, 1200)), "orta alan görev alanı")
 	GameManager.selected_map = "dort_kose"
@@ -116,13 +128,7 @@ func test_respawn_and_mission_ban() -> void:
 	GameManager.selected_map = before
 
 
-func test_castle_ease_after_first_boss() -> void:
-	assert(Spawner.castle_ease(5) == 1.0, "ilk bosstan önce yumuşatma yok")
-	assert(is_equal_approx(Spawner.castle_ease(6), Spawner.CASTLE_EASE_START), "ilk bosstan sonraki kat yumuşatılır")
-	assert(Spawner.castle_ease(7) > Spawner.castle_ease(6) and Spawner.castle_ease(11) < 1.0 and Spawner.castle_ease(15) == 1.0, "yumuşatma kat kat kalkar")
-
-
-## Doğuş yolu: üs haritasında dalga / boss / kuşatma doğuş noktası hep avluda, pusu ve kuşatma olayı yok.
+## Doğuş yolu: üs haritasında dalga / boss / kuşatma doğuş noktası hep doğu ormanında, pusu ve kuşatma olayı yok.
 func test_spawner_uses_base_only() -> void:
 	var before: String = GameManager.selected_map
 	GameManager.selected_map = MapProfiles.KALE_ID
@@ -130,16 +136,15 @@ func test_spawner_uses_base_only() -> void:
 	var base: Rect2 = Meta.YARATIK_USSU
 	for i in range(20):
 		var p: Vector2 = sp.call("_random_spawn_position", Meta.SPAWN, i % 2 == 0, Vector2.RIGHT)
-		assert(base.has_point(p), "doğuş avluda: %s" % p)
+		assert(base.has_point(p), "doğuş ormanda: %s" % p)
 		assert(base.has_point(sp.call("outside_spawn_point", Meta.SPAWN, 300.0, 600.0)))
-		assert(base.has_point(sp.call("_spawn_position_for", "gonca1", Meta.SPAWN, false)), "kök salan da avluda")
+		assert(base.has_point(sp.call("_spawn_position_for", "gonca1", Meta.SPAWN, false)), "kök salan da ormanda")
 	assert(sp.call("_ambush_spawn_position", Meta.SPAWN, Vector2.RIGHT) == null, "pusu yok")
 	sp.free()
 	GameManager.selected_map = before
 
 
 const CASTLE_LAYERS: Array[String] = ["Kale/Kale duvar", "Kale/Kale duvar üst", "Kale/Kale sur", "Kale/Kale", "Kale/Kale kule", "Kale/Kale pencere"]
-const FORT := Rect2i(195, 28, 37, 87)
 
 
 func _fort_map() -> Node:
@@ -179,71 +184,37 @@ func _blocked_cells(harita: Node) -> Dictionary:
 	return out
 
 
-## Kullanıcı 2026-12-18: "kalenin içindeki merkez ise yukarısındaki duvarla bir olsun".
-func test_castle_is_part_of_north_wall() -> void:
-	var harita: Node = _fort_map()
-	var forest := harita.get_node("Orman parçaları/Orman parçaları") as TileMapLayer
-	var wall := harita.get_node("Kale/Kale duvar") as TileMapLayer
-	var k := Rect2i(Meta.KALE.position / 16.0, Meta.KALE.size / 16.0)
-	for x in range(k.position.x - 3, k.end.x + 3):
-		for y in range(k.position.y + 3, k.position.y + 8):
-			assert(wall.get_cell_source_id(Vector2i(x, y)) != -1, "sur kalenin içinden kesintisiz geçer: %d,%d" % [x, y])
-		assert(forest.get_cell_source_id(Vector2i(x, k.position.y + 5)) != -1, "kale ile sur arasında boşluk yok: %d" % x)
-	harita.free()
-
-
-## Avludaki gövdeli süs (kale_sus.gd, madde 1377) da çizimdir.
-func _prop_at(c: Vector2i) -> bool:
-	for q: Array in Meta.SUSLER:
-		if q[3] == 0:
-			continue
-		var size: Vector2 = (Meta.SUS_PARCALAR[q[0]] as Rect2).size if Meta.SUS_PARCALAR.has(q[0]) else Vector2(62, 67)
-		if Rect2(q[1], size).grow(8.0).has_point(Vector2(c) * 16.0 + Vector2(8, 8)):
-			return true
-	return false
-
-
-## Çarpışma çizimle örtüşür (görünmez duvar yok) ve derinlik doğru: önünde duran önde, arkasında duran arkada.
-func test_fort_collision_matches_art_and_depth() -> void:
+## Kullanıcı 2026-12-23: "yaratıklar haritanın sağ tarafından ormandan çıkıp gelsinler rasgele olacak şekilde".
+func test_creatures_come_out_of_the_east_forest_at_random_spots() -> void:
 	var before: String = GameManager.selected_map
 	GameManager.selected_map = MapProfiles.KALE_ID
 	var harita: Node = _fort_map()
-	var forest := harita.get_node("Orman parçaları/Orman parçaları") as TileMapLayer
-	var stone := harita.get_node("Yer/Zemin Taş") as TileMapLayer
-	assert(stone.get_used_cells().size() > 600, "üs zemini taş")
-	var Depth: GDScript = load("res://scripts/depth_occluders.gd")
-	var occ: Node = Depth.new()
-	var bases: Array[Dictionary] = []
-	for p: String in CASTLE_LAYERS:
-		var layer := harita.get_node(p) as TileMapLayer
-		var b: Dictionary = occ.call("castle_bases", layer, Meta.KALE_TABANLARI)
-		assert(b.size() == layer.get_used_cells().size(), "%s: her hücrenin tabanı var" % p)
-		bases.append(b)
-	var foot: float = Depth.FEET_OFFSET
-	var inside: Dictionary = _reach(_blocked_cells(harita), Vector2i(Meta.YARATIK_USSU.get_center() / 16.0), FORT)
-	for y in range(FORT.position.y, FORT.end.y):
-		for x in range(FORT.position.x, FORT.end.x):
-			var c := Vector2i(x, y)
-			if forest.get_cell_source_id(c) == -1 or not (inside.has(c + Vector2i.UP) or inside.has(c + Vector2i.DOWN) or inside.has(c + Vector2i.LEFT) or inside.has(c + Vector2i.RIGHT)):
-				continue
-			var art := false
-			for b: Dictionary in bases:
-				art = art or b.has(c + Vector2i.DOWN) or b.has(c)
-			var prop: bool = _prop_at(c)
-			assert(art or prop, "görünmez duvar: %s" % c)
-			if prop:
-				continue
-			if forest.get_cell_source_id(c + Vector2i.DOWN) == -1:
-				var feet: float = float(y + 1) * 16.0 + foot
-				for b: Dictionary in bases:
-					for k in range(0, 2):
-						assert(float(b.get(c + Vector2i(0, k), 0.0)) <= feet, "önünde duran duvarın önünde: %s" % c)
-			if forest.get_cell_source_id(c + Vector2i.UP) == -1:
-				var behind: float = float(y) * 16.0 + foot
-				var top: float = 0.0
-				for b: Dictionary in bases:
-					top = maxf(top, float(b.get(c, 0.0)))
-				assert(top > behind, "arkasında duran duvarın arkasında: %s" % c)
-	occ.free()
-	GameManager.selected_map = before
+	GameManager._terrain_forest_layer = harita.get_node("Orman parçaları/Orman parçaları")
+	GameManager._terrain_su_layer = null
+	GameManager._terrain_ev_layer = null
+	GameManager._terrain_layers_searched = true
+	var TC: GDScript = load("res://scripts/terrain_collision.gd")
+	TC.call("reset")
+	var pathing: GDScript = load("res://scripts/enemy_pathing.gd")
+	pathing.call("reset")
+	var sp: Node = Spawner.new()
+	var band: Rect2 = Meta.YARATIK_USSU
+	var fifths: Dictionary = {}
+	for i in range(200):
+		var p: Vector2 = sp.call("base_spawn_point")
+		assert(band.has_point(p) and bool(sp.call("base_spawn_ok", p)), "doğuş ormanın içinde ve açık: %s" % p)
+		assert(not GameManager.is_position_blocked_by_forest(p), "ağaç gövdesinin içinde değil: %s" % p)
+		var f: int = int((p.y - band.position.y) / band.size.y * 5.0)
+		fifths[f] = int(fifths.get(f, 0)) + 1
+		if i % 10 == 0:
+			assert((pathing.call("find_path", p, (Meta.YOLLAR[0] as Array)[0]) as PackedVector2Array).size() > 0, "ormandan yola yol var: %s" % p)
+	assert(fifths.size() == 5, "ormanın her yerinden çıkar: %s" % str(fifths))
+	for f: int in fifths:
+		assert(int(fifths[f]) >= 10, "tek noktada toplanmaz: %s" % str(fifths))
+	sp.free()
 	harita.free()
+	GameManager._terrain_forest_layer = null
+	GameManager._terrain_layers_searched = false
+	TC.call("reset")
+	pathing.call("reset")
+	GameManager.selected_map = before

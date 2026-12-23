@@ -16,6 +16,14 @@ var _tmp: String = ""
 
 
 ## level: başlangıç ustalık seviyesi (o seviyeye yetecek Ustalık Puanı yazılır). -1 = ağacın tamamına yetecek kadar.
+func _init() -> void:
+	MetaUpgradesScript.set_path_mode(false)
+
+
+func _exit_tree() -> void:
+	MetaUpgradesScript.set_path_mode(true)
+
+
 func _begin(level: int = 0, shards: int = 0) -> void:
 	_tmp = "user://test_upgrades_%d.cfg" % Time.get_ticks_usec()
 	MetaProgressScript.set_path_override(_tmp)
@@ -105,8 +113,8 @@ func test_tree_is_sane() -> void:
 ## Adil fiyat kuralının temeli: statların ağaçtaki toplam etkisi eski 20 geliştirmenin azami toplamıyla aynı (madde 888).
 func test_stat_totals_match_old_upgrades() -> void:
 	var want: Dictionary = {"pickup": 0.8, "attack": 30.0, "atk_speed": 0.2, "regen": 12.0, "health": 105.0, "lifesteal": 0.15, "speed": 0.12,
-		"shield_amount": 0.32, "shield_regen": 4.0, "heal_power": 0.2, "crit_chance": 0.1, "crit_damage": 0.3, "luck": 5.0, "discount": 0.1,
-		"shield_protection": 0.1, "free_reroll": 1.0, "evo_reroll": 1.0, "revive": 1.0, "cooldown": 0.12, "skill_cost": 0.2, "shield_pen": 0.1}
+		"shield_flat": 85.0, "shield_regen": 4.0, "heal_power": 0.2, "crit_chance": 0.1, "crit_damage": 0.3, "luck": 5.0, "discount": 0.1,
+		"shield_protection": 0.1, "free_reroll": 1.0, "revive": 1.0, "cooldown": 0.12, "skill_cost": 0.2, "shield_pen": 0.1}
 	## madde 960: değerler elle ayarlanıyor -> tam eşitlik yerine: her stat ağaçta VAR ve max_bonus = düğümlerin tam kademe toplamı (stat_at)
 	for id: String in want.keys():
 		var sum: float = 0.0
@@ -286,11 +294,11 @@ func test_rerolls_and_revives_on_run_reset() -> void:
 	assert(GameManager.free_rerolls_per_card == 1, "Ücretsiz Karıştırma kart başına 1")
 	_buy_all(["t2a", "t4a", "t5", "t6a"]) ## t2a: 5./6. sıra kapısı
 	GameManager.reset()
-	assert(GameManager.free_evo_rerolls_left == 2, "Evrim Karıştırma hakkı 2'ye çıkarır")
+	assert(GameManager.free_evo_rerolls_left == 1 and MetaUpgradesScript.has_fx("yoldas_bagi"), "t5 artık Yoldaş Bağı")
 	assert(GameManager.free_rerolls_per_card == 3 and is_equal_approx(GameManager.reroll_cost_mult, 2.0), "Kumarbaz +2 bedava, ücretli 2 kat")
 	_buy_all(["c1", "c2a", "c2b", "c3", "c4a", "c5", "c6a"]) ## köprü dala sokmaz: 2. sıra kapısı dalın kendi 1. sırasını ister
 	GameManager.reset()
-	assert(GameManager.max_revives == 3, "Ölümsüz İrade -1 dirilme: %d" % GameManager.max_revives)
+	assert(GameManager.max_revives == 4 and MetaUpgradesScript.has_fx("agir_zirh"), "Ağır Zırh dirilme hakkına dokunmaz: %d" % GameManager.max_revives)
 	MetaUpgradesScript.reset_all()
 	GameManager.selected_char_id = saved_char
 	GameManager.reset()
@@ -352,7 +360,7 @@ func test_player_gets_every_stat_bonus() -> void:
 	var base: Node = _spawn_player()
 	var b: Dictionary = {
 		"pickup": base.pickup_range_percent, "ap": base.damage_bonus, "fr": base.fire_rate_mult, "regen": base.heal_regen_card_bonus,
-		"hp": base.max_health, "ls": base.lifesteal_percent, "spd": base.speed_card_percent, "sh": base.shield_max_percent,
+		"hp": base.max_health, "ls": base.lifesteal_percent, "spd": base.speed_card_percent, "sh": base.item_shield_power_flat,
 		"shr": base.item_shield_regen_flat, "hsp": base.heal_shield_power, "cc": base.crit_chance_bonus, "cd": base.crit_damage_bonus,
 		"luck": base.luck, "prot": base.shield_protection_bonus, "cdr": base.cooldown_reduction_percent,
 		"cost": base.item_skill_shield_cost_reduction, "pen": base.shield_pen_percent, "dodge": base.dodge_chance,
@@ -367,7 +375,7 @@ func test_player_gets_every_stat_bonus() -> void:
 	assert(is_equal_approx(p.max_health, float(b["hp"]) + MetaUpgradesScript.max_bonus("health")) and is_equal_approx(p.health, p.max_health), "can ve dolu: %s/%s" % [p.health, p.max_health])
 	assert(absf(p.lifesteal_percent - (float(b["ls"]) + MetaUpgradesScript.max_bonus("lifesteal"))) < 0.0001, "can çalma: %s" % p.lifesteal_percent)
 	assert(absf(p.speed_card_percent - (float(b["spd"]) + MetaUpgradesScript.max_bonus("speed"))) < 0.0001, "hareket hızı: %s" % p.speed_card_percent)
-	assert(absf(p.shield_max_percent - (float(b["sh"]) + MetaUpgradesScript.max_bonus("shield_amount"))) < 0.0001, "kalkan miktarı: %s" % p.shield_max_percent)
+	assert(absf(p.item_shield_power_flat - (float(b["sh"]) + MetaUpgradesScript.max_bonus("shield_flat"))) < 0.0001, "kalkan miktarı: %s" % p.item_shield_power_flat)
 	assert(absf(p.item_shield_regen_flat - (float(b["shr"]) + MetaUpgradesScript.max_bonus("shield_regen"))) < 0.0001, "kalkan yenilenmesi: %s" % p.item_shield_regen_flat)
 	assert(absf(p.heal_shield_power - (float(b["hsp"]) + MetaUpgradesScript.max_bonus("heal_power"))) < 0.0001, "iyileştirme gücü: %s" % p.heal_shield_power)
 	assert(absf(p.crit_chance_bonus - (float(b["cc"]) + MetaUpgradesScript.max_bonus("crit_chance"))) < 0.0001, "kritik oran: %s" % p.crit_chance_bonus)
@@ -409,7 +417,7 @@ func test_player_tree_effects() -> void:
 	for i in kills * int(ap_max + 5.0):
 		p._meta_tree_on_kill()
 	assert(is_equal_approx(p.damage_bonus, ap0 + ap_max), "Kan Birikimi tavanı +%s: %s" % [ap_max, p.damage_bonus - ap0])
-	## Ölümsüz İrade yok: die() normal; Kızgınlık yok: hız etkisi 0
+	## Kızgınlık yok: hız etkisi 0
 	assert(is_equal_approx(p._meta_rage_haste(), 0.0))
 	p.queue_free()
 	MetaUpgradesScript.reset_all()

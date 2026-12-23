@@ -645,7 +645,7 @@ func _grant_reward_to_zone_players(pos: Vector2, radius: float, gold: int) -> vo
 				continue
 			var peer_id: int = int(p.get("peer_id")) if "peer_id" in p else 0
 			if p == any_player or peer_id == 0 or peer_id == multiplayer.get_unique_id():
-				GoldRewardFx.hold(get_tree(), gold, &"mission", pos)
+				GoldRewardFx.hold(get_tree(), gold, &"mission")
 			else:
 				NetworkManager.grant_reward_gold.rpc_id(peer_id, gold, pos, "mission")
 

@@ -6,6 +6,13 @@ const TrailShader: Shader = preload("res://shaders/spirit_hand_trail.gdshader")
 const FistTex: Texture2D = preload("res://assets/fx/ruh_eli/yumruk.png")
 const PalmTex: Texture2D = preload("res://assets/fx/ruh_eli/avuc.png")
 const OpenTex: Texture2D = preload("res://assets/fx/ruh_eli/acik.png")
+const HUE := {1: 30.0, 2: 115.0, 3: 195.0, 4: 255.0, 5: 285.0, 7: 45.0, 8: 165.0, 9: 18.0, 10: 55.0, 11: 275.0, 12: 85.0, 13: 352.0, 14: 310.0, 15: 140.0, 16: 330.0, 17: 28.0, 18: 178.0}
+const SAT_MUL := 0.95
+const SAT_BY_CID := {1: 1.05}
+const FORM_CID := -2
+const FORM_RAMP: Array[Color] = [Color(0.34, 0.11, 0.17), Color(0.62, 0.27, 0.32), Color(0.90, 0.66, 0.66)]
+const FORM_RAMP_AT := [0.39, 0.69, 0.91]
+const TRAIL_BASE := {&"deep": Color(0.247, 0.4, 0.706), &"mid": Color(0.525, 0.722, 0.933), &"core": Color(0.831, 0.925, 1.0)}
 
 enum { STICK, GUN, RING, SHIELD, TRAY }
 const GRIP := {
@@ -26,9 +33,15 @@ const CELL := 0.64
 const TRAIL_REACH := 11.0
 const TRAIL_MARGIN := 4.0
 const WRIST := Vector2(-0.9, 0.5)
+const SPIN_TRAIL_T := 0.22
+const SPIN_WIDTH := 0.9
+const SPIN_ALPHA := 0.45
+const SPIN_SWEEP := 1.45
+const SPIN_JUMP_SQ := 90000.0
 
 static var _enabled: int = -1
 static var _white: ImageTexture = null
+static var _tex_cache: Dictionary = {}
 
 var icon: Node2D = null
 var body: Node2D = null
@@ -39,12 +52,21 @@ var trail_alpha: float = 1.0
 var hand: Sprite2D = null
 var trail: Sprite2D = null
 var _mat: ShaderMaterial = null
+var spin: Sprite2D = null
+var _spin_mat: ShaderMaterial = null
 var _grip: int = STICK
 var _grip_at: Vector2 = Vector2.ZERO
 var _axis: Vector2 = Vector2.RIGHT
 var _side: float = 1.0
 var _turn: float = 1.0
 var _lag: Vector2 = Vector2.INF
+var _cid: int = -1
+var _tex: Array = [FistTex, PalmTex, OpenTex]
+var _hist_t: PackedFloat64Array = PackedFloat64Array()
+var _hist_p: PackedVector2Array = PackedVector2Array()
+var _hist_tip: PackedVector2Array = PackedVector2Array()
+var _arm_ctl: Vector2 = Vector2.ZERO
+var _arm_tip: Vector2 = Vector2.ZERO
 
 
 static func enabled() -> bool:
@@ -70,6 +92,72 @@ static func attach(host: Node2D, weapon_icon: Node2D, weapon_key: String, owner_
 	host.add_child(h)
 	host.move_child(h, 0)
 	return h
+
+
+static func char_of(owner_node: Node) -> int:
+	var v: Variant = owner_node.get("char_id")
+	return int(v) if v != null else int(GameManager.selected_char_id)
+
+
+static func look_of(owner_node: Node) -> int:
+	if owner_node.get("_talon_mirror_form_active") == true or owner_node.get("_talon_form_active") == true:
+		return FORM_CID
+	return char_of(owner_node)
+
+
+static func tint(c: Color, cid: int) -> Color:
+	if cid == FORM_CID:
+		return form_ramp(_luma(c), c.a)
+	if not HUE.has(cid):
+		return c
+	var n := Color.from_hsv(float(HUE[cid]) / 360.0, clampf(c.s * float(SAT_BY_CID.get(cid, SAT_MUL)), 0.0, 1.0), c.v)
+	var k: float = _luma(c) / maxf(_luma(n), 0.001)
+	return Color(clampf(n.r * k, 0.0, 1.0), clampf(n.g * k, 0.0, 1.0), clampf(n.b * k, 0.0, 1.0), c.a)
+
+
+static func form_ramp(l: float, a: float) -> Color:
+	var c: Color
+	if l < FORM_RAMP_AT[0]:
+		c = FORM_RAMP[0].darkened(0.55).lerp(FORM_RAMP[0], l / FORM_RAMP_AT[0])
+	elif l < FORM_RAMP_AT[1]:
+		c = FORM_RAMP[0].lerp(FORM_RAMP[1], (l - FORM_RAMP_AT[0]) / (FORM_RAMP_AT[1] - FORM_RAMP_AT[0]))
+	else:
+		c = FORM_RAMP[1].lerp(FORM_RAMP[2], minf(1.0, (l - FORM_RAMP_AT[1]) / (FORM_RAMP_AT[2] - FORM_RAMP_AT[1])))
+	return Color(c.r, c.g, c.b, a)
+
+
+static func _luma(c: Color) -> float:
+	return c.r * 0.299 + c.g * 0.587 + c.b * 0.114
+
+
+static func textures_for(cid: int) -> Array:
+	if cid != FORM_CID and not HUE.has(cid):
+		return [FistTex, PalmTex, OpenTex]
+	if not _tex_cache.has(cid):
+		var out: Array = []
+		for t: Texture2D in [FistTex, PalmTex, OpenTex]:
+			var img: Image = t.get_image().duplicate()
+			if img.is_compressed():
+				img.decompress()
+			img.convert(Image.FORMAT_RGBA8)
+			for y in img.get_height():
+				for x in img.get_width():
+					var c: Color = img.get_pixel(x, y)
+					if c.a > 0.0:
+						img.set_pixel(x, y, tint(c, cid))
+			out.append(ImageTexture.create_from_image(img))
+		_tex_cache[cid] = out
+	return _tex_cache[cid]
+
+
+func _apply_char(cid: int) -> void:
+	_cid = cid
+	_tex = textures_for(cid)
+	for m: ShaderMaterial in [_mat, _spin_mat]:
+		if m == null:
+			continue
+		for k: StringName in TRAIL_BASE:
+			m.set_shader_parameter(k, tint(TRAIL_BASE[k], cid))
 
 
 static func hand_alpha(st: Dictionary, now: float, slot_kind: int) -> float:
@@ -100,18 +188,31 @@ func _ready() -> void:
 			var img := Image.create(1, 1, false, Image.FORMAT_RGBA8)
 			img.fill(Color.WHITE)
 			_white = ImageTexture.create_from_image(img)
-		_mat = ShaderMaterial.new()
-		_mat.shader = TrailShader
-		_mat.set_shader_parameter("phase", randf() * TAU)
-		trail = Sprite2D.new()
-		trail.texture = _white
-		trail.centered = false
-		trail.material = _mat
-		add_child(trail)
+		_spin_mat = _trail_mat()
+		spin = _trail_sprite(_spin_mat)
+		spin.visible = false
+		_mat = _trail_mat()
+		trail = _trail_sprite(_mat)
 	hand = Sprite2D.new()
 	hand.texture = FistTex
 	hand.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 	add_child(hand)
+
+
+func _trail_mat() -> ShaderMaterial:
+	var m := ShaderMaterial.new()
+	m.shader = TrailShader
+	m.set_shader_parameter("phase", randf() * TAU)
+	return m
+
+
+func _trail_sprite(m: ShaderMaterial) -> Sprite2D:
+	var sp := Sprite2D.new()
+	sp.texture = _white
+	sp.centered = false
+	sp.material = m
+	add_child(sp)
+	return sp
 
 
 func _enter_tree() -> void:
@@ -135,11 +236,15 @@ func _set_front(on: bool) -> void:
 func refresh() -> void:
 	if hand == null or not is_inside_tree() or not is_instance_valid(icon) or not is_instance_valid(body):
 		return
+	var cid: int = look_of(body)
+	if cid != _cid:
+		_apply_char(cid)
 	var a: float = hand_alpha(vis, Time.get_ticks_msec() / 1000.0, kind)
 	var thrown: bool = not icon.visible
-	if a <= 0.01 or (thrown and not _is_thrown()) or _held_by_chains():
+	if a <= 0.01 or (thrown and not _is_thrown()):
 		visible = false
 		_lag = Vector2.INF
+		_clear_hist()
 		return
 	var host: Node2D = get_parent() as Node2D
 	var host_xf: Transform2D = host.global_transform
@@ -164,9 +269,9 @@ func refresh() -> void:
 	var y := Vector2.DOWN
 	var wrist: Vector2 = WRIST
 	var front: bool = true
-	var tex: Texture2D = FistTex
+	var tex: Texture2D = _tex[0]
 	if thrown:
-		tex = OpenTex
+		tex = _tex[2]
 		pos = xf.origin
 		wrist = Vector2(0.0, 1.0)
 	else:
@@ -195,7 +300,7 @@ func refresh() -> void:
 				front = view >= 3
 				pos = xf * Vector2(-_side * float(SHIELD_GRIP_X[view]), 3.0)
 			TRAY:
-				tex = PalmTex
+				tex = _tex[1]
 				front = false
 				pos = xf.origin + at * sc
 				wrist = Vector2(0.0, 1.0)
@@ -206,11 +311,31 @@ func refresh() -> void:
 	transform = Transform2D.IDENTITY
 	hand.transform = inv * Transform2D(x * sc, y * sc, pos)
 	hand.self_modulate.a = HAND_ALPHA
-	_update_trail(inv, pos, (x * wrist.x + y * wrist.y).normalized(), chest)
+	var spinning: bool = _spinning()
+	_update_trail(inv, pos, (x * wrist.x + y * wrist.y).normalized(), chest, 0.0 if spinning else 0.35)
+	if spinning:
+		_update_spin_trail(inv, pos)
+	elif spin != null and (spin.visible or not _hist_p.is_empty()):
+		_clear_hist()
+		spin.visible = false
 
 
-func _held_by_chains() -> bool:
+func _clear_hist() -> void:
+	_hist_t.clear()
+	_hist_p.clear()
+	_hist_tip.clear()
+
+
+func _spinning() -> bool:
 	return body.get("_talon_weapon_salvo_active") == true or body.get("_talon_formation") == "salvo"
+
+
+func _spin_anchor() -> Vector2:
+	if body.get("talon_dome_spin") == true:
+		return Vector2.ZERO
+	if body.has_method("_dome_rim_owns_icons") and bool(body.call("_dome_rim_owns_icons")):
+		return Vector2.ZERO
+	return body.global_position
 
 
 func _is_thrown() -> bool:
@@ -223,25 +348,81 @@ func _icon_size() -> Vector2:
 	return Vector2(32.0, 32.0)
 
 
-func _update_trail(inv: Transform2D, pos: Vector2, wrist: Vector2, chest: Vector2) -> void:
+func _update_trail(inv: Transform2D, pos: Vector2, wrist: Vector2, chest: Vector2, bend: float) -> void:
 	if trail == null:
 		return
 	if _lag == Vector2.INF or _lag.distance_squared_to(pos) > 40000.0:
 		_lag = pos
 	_lag = _lag.lerp(pos, 1.0 - exp(-get_process_delta_time() * 9.0))
-	var from: Vector2 = pos + wrist * 2.4
-	var ctl: Vector2 = from + wrist * TRAIL_REACH + (_lag - pos) * 0.35
+	var from: Vector2 = pos + wrist * 1.9
+	var ctl: Vector2 = from + wrist * TRAIL_REACH + (_lag - pos) * bend
 	var to: Vector2 = chest + Vector2(_side * 3.5, 0.0)
 	var end: Vector2 = ctl + (to - ctl).limit_length(TRAIL_REACH)
-	var lo: Vector2 = from.min(ctl).min(end) - Vector2(TRAIL_MARGIN, TRAIL_MARGIN)
-	var hi: Vector2 = from.max(ctl).max(end) + Vector2(TRAIL_MARGIN, TRAIL_MARGIN)
+	_arm_ctl = ctl
+	_arm_tip = end
+	_draw_trail(trail, _mat, inv, from, ctl, end, 1.0, trail_alpha)
+
+
+func _update_spin_trail(inv: Transform2D, pos: Vector2) -> void:
+	if spin == null:
+		return
+	var now: float = Time.get_ticks_msec() / 1000.0
+	var anchor: Vector2 = _spin_anchor()
+	var rel: Vector2 = pos - anchor
+	var n: int = _hist_p.size()
+	if n > 0 and (_hist_p[n - 1].distance_squared_to(rel) > SPIN_JUMP_SQ or now < _hist_t[n - 1]):
+		_clear_hist()
+	_hist_t.append(now)
+	_hist_p.append(rel)
+	_hist_tip.append(_arm_tip - anchor)
+	while _hist_t.size() > 2 and now - _hist_t[1] >= SPIN_TRAIL_T:
+		_hist_t.remove_at(0)
+		_hist_p.remove_at(0)
+		_hist_tip.remove_at(0)
+	var end: Vector2 = anchor + spin_hist_at(_hist_t, _hist_p, now - SPIN_TRAIL_T)
+	if end.distance_squared_to(pos) < 4.0:
+		spin.visible = false
+		return
+	var mid: Vector2 = anchor + spin_hist_at(_hist_t, _hist_p, now - SPIN_TRAIL_T * 0.5)
+	var tip_end: Vector2 = anchor + spin_hist_at(_hist_t, _hist_tip, now - SPIN_TRAIL_T)
+	var tip_mid: Vector2 = anchor + spin_hist_at(_hist_t, _hist_tip, now - SPIN_TRAIL_T * 0.5)
+	var tip_ctl: Vector2 = tip_mid * 2.0 - (_arm_tip + tip_end) * 0.5
+	var org: Vector2 = _draw_trail(spin, _spin_mat, inv, pos, mid * 2.0 - (pos + end) * 0.5, end, SPIN_WIDTH, trail_alpha * SPIN_ALPHA, PackedVector2Array([_arm_tip, tip_ctl, tip_end]))
+	var limb: Vector2 = (_arm_tip - pos).normalized()
+	_spin_mat.set_shader_parameter("tip_start_ctl", Vector4(_arm_tip.x - org.x, _arm_tip.y - org.y, tip_ctl.x - org.x, tip_ctl.y - org.y))
+	_spin_mat.set_shader_parameter("tip_end", tip_end - org)
+	_spin_mat.set_shader_parameter("bow", (_arm_ctl - (pos + _arm_tip) * 0.5).dot(Vector2(-limb.y, limb.x)))
+	_spin_mat.set_shader_parameter("sweep", SPIN_SWEEP)
+
+
+static func spin_hist_at(ts: PackedFloat64Array, ps: PackedVector2Array, t: float) -> Vector2:
+	if t <= ts[0]:
+		return ps[0]
+	for i in range(1, ts.size()):
+		if ts[i] >= t:
+			var span: float = ts[i] - ts[i - 1]
+			return ps[i - 1].lerp(ps[i], (t - ts[i - 1]) / span if span > 0.0 else 1.0)
+	return ps[ps.size() - 1]
+
+
+func _draw_trail(spr: Sprite2D, mat: ShaderMaterial, inv: Transform2D, from: Vector2, ctl: Vector2, end: Vector2, width: float, alpha: float, more: PackedVector2Array = PackedVector2Array()) -> Vector2:
+	spr.visible = true
+	var lo: Vector2 = from.min(ctl).min(end)
+	var hi: Vector2 = from.max(ctl).max(end)
+	for q: Vector2 in more:
+		lo = lo.min(q)
+		hi = hi.max(q)
+	lo -= Vector2(TRAIL_MARGIN, TRAIL_MARGIN)
+	hi += Vector2(TRAIL_MARGIN, TRAIL_MARGIN)
 	var org: Vector2 = (lo / CELL).floor() * CELL
 	var cells: Vector2 = ((hi - org) / CELL).ceil()
 	var size: Vector2 = cells * CELL
-	trail.self_modulate.a = trail_alpha
-	trail.transform = inv * Transform2D(Vector2(size.x, 0.0), Vector2(0.0, size.y), org)
+	spr.self_modulate.a = alpha
+	mat.set_shader_parameter("width", width)
+	spr.transform = inv * Transform2D(Vector2(size.x, 0.0), Vector2(0.0, size.y), org)
 	var f: Vector2 = from - org
 	var c: Vector2 = ctl - org
 	var e: Vector2 = end - org
-	_mat.set_shader_parameter("start_ctl", Vector4(f.x, f.y, c.x, c.y))
-	_mat.set_shader_parameter("end_grid", Vector4(e.x, e.y, cells.x, cells.y))
+	mat.set_shader_parameter("start_ctl", Vector4(f.x, f.y, c.x, c.y))
+	mat.set_shader_parameter("end_grid", Vector4(e.x, e.y, cells.x, cells.y))
+	return org

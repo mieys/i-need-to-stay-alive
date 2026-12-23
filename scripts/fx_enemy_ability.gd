@@ -1,6 +1,7 @@
 extends Node2D
 
 
+const EnemyTime := preload("res://scripts/enemy_time.gd")
 const TEXEL := 1.212
 const SAFETY_LIFETIME := 4.0
 
@@ -36,10 +37,11 @@ func _ready() -> void:
 	if frames == null or not frames.has_animation(anim_name):
 		queue_free()
 		return
+	EnemyTime.slow_anim(_anim)
 	_anim.play(anim_name)
 	if not frames.get_animation_loop(anim_name):
 		_anim.animation_finished.connect(queue_free)
 	var t: float = lifetime if lifetime > 0.0 else SAFETY_LIFETIME
-	get_tree().create_timer(t, false).timeout.connect(func() -> void:
+	EnemyTime.wait(get_tree(), t).timeout.connect(func() -> void:
 		if is_instance_valid(self):
 			queue_free())

@@ -1,5 +1,6 @@
 extends Node2D
 
+const EnemyTime := preload("res://scripts/enemy_time.gd")
 const PaladinDome := preload("res://scripts/paladin_dome.gd")
 const PembeWall := preload("res://scripts/pembe_wall.gd")
 const KalkanGuard := preload("res://scripts/kalkan_guard.gd")
@@ -19,12 +20,11 @@ const LichEmberLayerScript: GDScript = preload("res://scripts/lich_ember_layer.g
 const EMBER_EVERY := 13.0
 const EMBER_EVERY_SMALL := 30.0
 const WALL_IGNORE_TIME := 0.08
-const STYLE_CANNON := 3
-const CANNON_SPEED := 300.0
-const CANNON_TEX: Texture2D = preload("res://assets/kule/gulle.png")
-const CANNON_BLAST := 40.0
-const CANNON_BLAST_TINT := Color(1.0, 0.6, 0.2)
-const CANNON_BLAST_SCENE_PATH := "res://scenes/fx_korsan_explosion.tscn"
+const STYLE_CRIMSON := 3
+const AIM_LIFT := 14.0
+const LOCK_BOOST_AFTER := 0.6
+const LOCK_BOOST := 2.0
+const CRIMSON_SPEED := 300.0
 static var _forest_layer: TileMapLayer = null
 static var _forest_inv: Transform2D = Transform2D.IDENTITY
 
@@ -34,6 +34,9 @@ var damage: float = 10.0
 var source: Node2D = null
 var tint: Color = Color(1.0, 0.55, 0.15, 1.0)
 var homing: bool = false
+var single: bool = false
+var lock: Node2D = null
+var lock_at: Vector2 = Vector2.ZERO
 var style: int = 0
 var _life: float = 0.0
 var _flame: Sprite2D = null
@@ -57,24 +60,16 @@ func _ready() -> void:
 	PhysicsInterp.opt_in(self)
 	add_to_group("enemy_projectiles")
 	add_to_group(KalkanGuard.GROUP)
-	if style == STYLE_CANNON:
-		speed = CANNON_SPEED
-		if visual:
-			remove_child(visual)
-			visual.free()
-			visual = null
-		var ball := Sprite2D.new()
-		ball.texture = CANNON_TEX
-		ball.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
-		add_child(ball)
-	elif style != LichFlame.STYLE_ORB:
+	if style == STYLE_CRIMSON:
+		speed = CRIMSON_SPEED
+	if style != LichFlame.STYLE_ORB:
 		if visual:
 			remove_child(visual)
 			visual.free()
 			visual = null
 		_flame = LichFlame.new()
 		add_child(_flame)
-		_flame.setup(direction, style == LichFlame.STYLE_SMALL)
+		_flame.setup(direction, style == LichFlame.STYLE_SMALL, style == STYLE_CRIMSON)
 		_ember_every = (EMBER_EVERY_SMALL if style == LichFlame.STYLE_SMALL else EMBER_EVERY) * randf_range(0.6, 1.4)
 	elif visual:
 		visual.glow_color = tint
@@ -139,11 +134,9 @@ static func _refresh_cache(tree: SceneTree) -> void:
 
 
 func _physics_process(delta: float) -> void:
+	delta = EnemyTime.dt(delta)
 	_life += delta
-	if _life >= LIFETIME:
-		queue_free()
-		return
-	if not ProjectileRangeScript.within(self):
+	if not single and (_life >= LIFETIME or not ProjectileRangeScript.within(self)):
 		queue_free()
 		return
 	if homing:
@@ -153,12 +146,16 @@ func _physics_process(delta: float) -> void:
 			if _flame != null:
 				_flame.set_direction(direction)
 	var prev_pos: Vector2 = global_position
-	position += direction * speed * delta
+	var arrived: bool = false
+	if single:
+		arrived = _chase_lock(delta)
+	else:
+		position += direction * speed * delta
 	if _flame != null:
 		_flame.advance(delta)
 		_tick_embers(delta)
 	_refresh_cache(get_tree())
-	if style != STYLE_CANNON and _life >= WALL_IGNORE_TIME and _forest_layer != null and is_instance_valid(_forest_layer) 			and _forest_layer.get_cell_source_id(_forest_layer.local_to_map(_forest_inv * global_position)) != -1:
+	if style != STYLE_CRIMSON and _life >= WALL_IGNORE_TIME and _forest_layer != null and is_instance_valid(_forest_layer) 			and _forest_layer.get_cell_source_id(_forest_layer.local_to_map(_forest_inv * global_position)) != -1:
 		_spawn_impact()
 		queue_free()
 		return
@@ -193,6 +190,8 @@ func _physics_process(delta: float) -> void:
 		return
 
 	for bb in _bubble_owners:
+		if single and bb[0] != lock:
+			continue
 		var reach_b: float = float(bb[2]) + HIT_RADIUS
 		if is_instance_valid(bb[0]) and global_position.distance_squared_to(bb[1]) <= reach_b * reach_b:
 			ShieldBubbleHit.impact(bb[0], global_position)
@@ -202,11 +201,45 @@ func _physics_process(delta: float) -> void:
 			queue_free()
 			return
 
+	if single:
+		if arrived:
+			_arrive()
+		return
+
 	for t in _targets:
 		var reach: float = HIT_RADIUS + float(t[2])
 		if global_position.distance_squared_to(t[1]) <= reach * reach and is_instance_valid(t[0]):
 			if _on_body_hit(t[0]):
 				return
+
+
+static func aim_point(n: Node2D) -> Vector2:
+	for c: Node in n.get_children():
+		if c is CollisionShape2D:
+			return (c as Node2D).global_position
+	return n.global_position + Vector2(0.0, -AIM_LIFT)
+
+
+func _chase_lock(delta: float) -> bool:
+	if is_instance_valid(lock) and lock.get("is_dead") != true:
+		lock_at = aim_point(lock)
+	var to: Vector2 = lock_at - global_position
+	var step: float = speed * (1.0 + maxf(0.0, _life - LOCK_BOOST_AFTER) * LOCK_BOOST) * delta
+	if to.length() <= step + HIT_RADIUS:
+		global_position = lock_at
+		return true
+	direction = to.normalized()
+	global_position += direction * step
+	if _flame != null:
+		_flame.set_direction(direction)
+	return false
+
+
+func _arrive() -> void:
+	if is_instance_valid(lock) and lock.get("is_dead") != true and _on_body_hit(lock):
+		return
+	_spawn_impact()
+	queue_free()
 
 
 func _on_body_hit(body: Node) -> bool:
@@ -238,7 +271,7 @@ func _tick_embers(delta: float) -> void:
 		return
 	var back: Vector2 = -direction * (4.0 if small else 7.0)
 	layer.add(global_position + back + Vector2(randf_range(-2.0, 2.0), randf_range(-2.5, 2.5)),
-			Vector2(randf_range(-3.0, 3.0), randf_range(-17.0, -9.0)), randf_range(0.35, 0.6))
+			Vector2(randf_range(-3.0, 3.0), randf_range(-17.0, -9.0)), randf_range(0.35, 0.6), style == STYLE_CRIMSON)
 
 
 static func _get_ember_layer(tree: SceneTree) -> Node2D:
@@ -256,16 +289,10 @@ func _spawn_impact() -> void:
 	if get_tree().current_scene == null:
 		return
 	var fx: Node2D
-	if style == STYLE_CANNON:
-		var blast: Node2D = (load(CANNON_BLAST_SCENE_PATH) as PackedScene).instantiate()
-		get_tree().current_scene.add_child(blast)
-		blast.global_position = global_position
-		if blast.has_method("setup"):
-			blast.call("setup", CANNON_BLAST, CANNON_BLAST_TINT)
-		return
-	elif style != LichFlame.STYLE_ORB:
+	if style != LichFlame.STYLE_ORB:
 		fx = LichImpactScript.new()
 		fx.set("small", style == LichFlame.STYLE_SMALL)
+		fx.set("crimson", style == STYLE_CRIMSON)
 		fx.set("color", tint)
 	else:
 		fx = Node2D.new()

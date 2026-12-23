@@ -1,6 +1,7 @@
 extends Node2D
 
 
+const EnemyTime := preload("res://scripts/enemy_time.gd")
 const AbilitiesScript := preload("res://scripts/enemy_abilities.gd")
 const BossKit := preload("res://scripts/gonca_boss.gd")
 const LOOP_TEX := preload("res://assets/fx/gonca/seed_loop.png")
@@ -77,6 +78,7 @@ func _exit_tree() -> void:
 
 
 func _physics_process(delta: float) -> void:
+	delta = EnemyTime.dt(delta)
 	if _ended:
 		_end_t += delta
 		var f: int = int(_end_t * END_FPS)

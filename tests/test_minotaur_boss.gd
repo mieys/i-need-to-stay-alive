@@ -465,11 +465,11 @@ func test_boss_has_exactly_the_requested_stats_in_single_player_and_scales_with_
 	assert(b._current_tier == 3, "Kademe 3 bossu")
 	## Boyut: sahne 1,6 x global küçültme x boss ek küçültmesi (eski boyutun %80'i) x boss 1,7
 	assert(absf(b.frame_sprite.scale.x - 1.6 * EntityScale.SIZE * EntityScale.BOSS_EXTRA * 1.7) < 0.001, "boss boyutu: %.3f" % b.frame_sprite.scale.x)
-	## Çok oyunculu: TÜM yaratıklarla aynı kural, ekstra oyuncu başına can/kalkan +%50 (3 oyuncu = x2); hasar büyümez.
+	## Çok oyunculu (madde 1257): bosslar ekstra oyuncu başına can/kalkan +%35 alır (3 oyuncu = x1,7); hasar büyümez.
 	var c: Node = sp._spawn_creature("minotaur1", Vector2(900, 900), 999002)
 	c.add_to_group("boss")
 	sp._setup_boss_enemy(c, "minotaur1", 3, 3)
-	assert(absf(c.max_health - 13440.0) < 0.5 and absf(c.item_shield_max - 15120.0) < 0.5, "3 oyuncuda can/kalkan x1,5: %.0f / %.0f" % [c.max_health, c.item_shield_max])
+	assert(absf(c.max_health - 15232.0) < 0.5 and absf(c.item_shield_max - 17136.0) < 0.5, "3 oyuncuda can/kalkan x1,7: %.0f / %.0f" % [c.max_health, c.item_shield_max])
 	assert(is_equal_approx(c.contact_damage, 100.0 * SpawnerScript.CREATURE_DAMAGE_CUT) and is_equal_approx(c.shield_protection, 0.8), "hasar ve soğurma oyuncu sayısıyla değişmez")
 	## Ödül, Kademe 3'ün referans bossuyla (iskelet3) aynı - boss canına göre şişmez.
 	var ref: Node = sp._spawn_creature("iskelet3", Vector2(1000, 1000), 999003)
@@ -723,6 +723,7 @@ func test_real_player_is_flung_only_when_the_hit_actually_landed() -> void:
 	p._last_damage_taken_at_msec = -100000 ## temas kilidi (iframe) sıfırlansın: yoksa ikinci vuruş işlenmez ve savrulma da olmaz (doğru davranış)
 	p.take_special_damage(100.0, null, "minotaur")
 	var start: Vector2 = p.global_position
+	p._creature_hard_immune = 0.0 ## arka arkaya savrulma bağışıklığı ayrı testte: test_creature_cc_immunity.gd
 	p.apply_boss_fling(dir, 190.0)
 	for i in range(60):
 		await get_tree().physics_frame

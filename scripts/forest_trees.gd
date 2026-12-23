@@ -44,7 +44,7 @@ static func spawn_for_map(tree: SceneTree) -> Node:
 	if tree == null or tree.current_scene == null or tree.get_first_node_in_group(GROUP) != null:
 		return null
 	var list: Array = MapProfilesScript.current().get("orman_agaclari", [])
-	if list.is_empty():
+	if list.is_empty() or MapProfilesScript.single_road():
 		return null
 	var m: Node = (load("res://scripts/forest_trees.gd") as GDScript).new()
 	m.name = "OrmanAgaclari"

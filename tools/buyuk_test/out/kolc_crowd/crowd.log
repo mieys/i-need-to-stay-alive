@@ -1,0 +1,53 @@
+Godot Engine v4.7.2.stable.official.ed1daf0bf - https://godotengine.org
+Vulkan 1.4.351 - Forward+ - Using Device #0: NVIDIA - NVIDIA GeForce RTX 5060
+
+BT START mode=crowd char=2
+WARNING: Camera2D overridden to physics process mode due to use of physics interpolation.
+   at: _update_process_callback (scene/2d/camera_2d.cpp:88)
+   GDScript backtrace (most recent call first):
+       [0] opt_in (res://scripts/physics_interp.gd:9)
+       [1] _ready (res://scripts/player.gd:602)
+BT >> crowd tier 1 roster=["slime1", "slime1", "iskelet1"]
+[Yaratık sistemi] C++ EnemyWorld
+BT CROWD tier=1 near=70 nodes=1719 | mean=5.03 p50=4.80 p95=7.11 max=18.0
+BT >> crowd tier 2 roster=["slime1", "iskelet1"]
+BT CROWD tier=2 near=76 nodes=1708 | mean=5.39 p50=5.20 p95=7.99 max=18.9
+BT >> crowd tier 3 roster=["slime1", "zombie1", "iskelet1", "iskelet2"]
+BT CROWD tier=3 near=70 nodes=1679 | mean=4.47 p50=4.25 p95=6.72 max=10.9
+BT >> crowd tier 4 roster=["slime1", "zombie1", "zombie2", "iskelet2"]
+BT CROWD tier=4 near=70 nodes=1684 | mean=6.62 p50=6.50 p95=8.76 max=21.9
+BT >> crowd tier 5 roster=["lich1", "zombie2", "zombie3", "iskelet1", "iskelet2"]
+BT CROWD tier=5 near=70 nodes=1705 | mean=7.21 p50=7.12 p95=9.23 max=12.3
+BT BOSS tier=5 id=["minotaur1"] boss_nodes=2 | mean=7.88 p50=7.85 p95=10.08 max=14.0
+BT >> crowd tier 6 roster=["ork1", "slime1", "zombie3", "iskelet2"]
+BT CROWD tier=6 near=70 nodes=1710 | mean=7.51 p50=7.29 p95=10.17 max=16.6
+BT >> crowd tier 7 roster=["lich1", "lich2", "ork1", "ork2", "iskelet2"]
+BT CROWD tier=7 near=79 nodes=1796 | mean=6.22 p50=5.92 p95=9.04 max=16.1
+BT >> crowd tier 8 roster=["lich2", "ork2", "ork3", "slime2", "iskelet3"]
+BT CROWD tier=8 near=70 nodes=1814 | mean=6.16 p50=5.76 p95=9.19 max=12.3
+BT >> crowd tier 9 roster=["agac1", "bitki1", "golem1", "mantar1"]
+BT CROWD tier=9 near=109 nodes=1979 | mean=19.65 p50=17.42 p95=30.66 max=33.9
+BT >> crowd tier 10 roster=["agac2", "bitki2", "bitki3", "golem2", "golem3", "mantar2", "mantar3"]
+BT CROWD tier=10 near=79 nodes=1838 | mean=14.28 p50=10.97 p95=35.89 max=49.5
+BT BOSS tier=10 id=["kardes_kilic1", "kardes_ok1", "kardes_buyu1"] boss_nodes=4 | mean=22.82 p50=21.82 p95=31.64 max=33.9
+BT >> crowd tier 11 roster=["slime1", "slime1", "iskelet1"]
+SCRIPT ERROR: Invalid type in function 'spawn_world_fx' in base 'GDScript'. The Object-derived class of argument 6 (previously freed) is not a subclass of the expected argument class.
+   at: _land (res://scripts/creature_boulder.gd:127)
+   GDScript backtrace (most recent call first):
+       [0] _land (res://scripts/creature_boulder.gd:127)
+       [1] _process (res://scripts/creature_boulder.gd:112)
+SCRIPT ERROR: Invalid type in function 'spawn_world_fx' in base 'GDScript'. The Object-derived class of argument 6 (previously freed) is not a subclass of the expected argument class.
+   at: _land (res://scripts/creature_boulder.gd:127)
+   GDScript backtrace (most recent call first):
+       [0] _land (res://scripts/creature_boulder.gd:127)
+       [1] _process (res://scripts/creature_boulder.gd:112)
+BT CROWD tier=11 near=70 nodes=1738 | mean=4.21 p50=4.08 p95=5.78 max=12.4
+BT >> crowd tier 12 roster=["slime1", "slime1", "iskelet1"]
+BT CROWD tier=12 near=70 nodes=1746 | mean=3.62 p50=3.67 p95=4.69 max=7.7
+BT >> crowd tier 13 roster=["slime1", "slime1", "iskelet1"]
+BT CROWD tier=13 near=70 nodes=1745 | mean=3.63 p50=3.58 p95=4.76 max=6.9
+BT >> crowd tier 14 roster=["slime1", "slime1", "iskelet1"]
+BT CROWD tier=14 near=70 nodes=1758 | mean=3.80 p50=3.74 p95=5.02 max=8.1
+BT >> crowd tier 15 roster=["slime1", "slime1", "iskelet1"]
+BT CROWD tier=15 near=70 nodes=1765 | mean=3.61 p50=3.58 p95=4.82 max=12.3
+BT DONE mode=crowd

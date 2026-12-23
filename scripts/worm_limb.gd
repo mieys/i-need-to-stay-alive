@@ -316,7 +316,7 @@ func _apply_worm_pose(pose: int) -> void:
 			_retreating_visual = true
 			set_meta(&"untargetable", true)
 			SoundScript.play(get_tree(), &"hide", global_position)
-			get_tree().create_timer(MathScript.HIDE_TIME + 0.2).timeout.connect(_free_after_hide)
+			EnemyTime.wait(get_tree(), MathScript.HIDE_TIME + 0.2).timeout.connect(_free_after_hide)
 
 
 func _free_after_hide() -> void:
@@ -325,6 +325,7 @@ func _free_after_hide() -> void:
 
 
 func _process(delta: float) -> void:
+	delta = EnemyTime.dt(delta)
 	if _pose_override == MathScript.POSE_NONE and not _retreating_visual and not is_dead:
 		_idle_snd_t -= delta
 		if _idle_snd_t <= 0.0:

@@ -95,7 +95,7 @@ func _physics_process(delta: float) -> void:
 	super._physics_process(delta)
 	if is_dead or not _is_authority():
 		return
-	_director_tick(delta)
+	_director_tick(EnemyTime.dt(delta))
 
 
 func _director_tick(delta: float) -> void:

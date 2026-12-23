@@ -3,6 +3,7 @@ extends Control
 
 const ArtScript: GDScript = preload("res://scripts/boss_bar_art.gd")
 const MobileUI := preload("res://scripts/mobile_ui.gd")
+const CastleWavesScript: GDScript = preload("res://scripts/castle_waves.gd")
 
 const TOP_Y := 50.0
 const PHONE_TOP_Y := 10.0
@@ -70,6 +71,10 @@ static func order_bosses(items: Array, current_id: int) -> Array:
 	for it: Dictionary in sorted:
 		if int(it["id"]) == current_id and float(it["dist"]) <= nearest * FOCUS_RATIO + FOCUS_SLACK:
 			main_id = current_id
+	for it: Dictionary in sorted:
+		if bool(it.get("priority", false)):
+			main_id = int(it["id"])
+			break
 	ids.erase(main_id)
 	ids.push_front(main_id)
 	return ids
@@ -111,7 +116,8 @@ func refresh() -> void:
 			continue
 		var id: int = b.get_instance_id()
 		by_id[id] = b
-		items.append({"id": id, "dist": (b as Node2D).global_position.distance_to(center)})
+		items.append({"id": id, "dist": (b as Node2D).global_position.distance_to(center),
+				"priority": str(b.get_meta("creature_id", "")) == CastleWavesScript.FINAL_BOSS_ID})
 	if items.is_empty():
 		if _shown:
 			_shown = false

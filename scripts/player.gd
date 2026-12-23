@@ -15,6 +15,7 @@ const LevelSpecialCardsScript := preload("res://scripts/level_special_cards.gd")
 const DepthOccludersFeet := preload("res://scripts/depth_occluders.gd")
 const HouseWarmth := preload("res://scripts/house_warmth.gd")
 const BalanceLogScript: GDScript = preload("res://scripts/balance_log.gd")
+const CrowdGuardScript := preload("res://scripts/crowd_guard.gd")
 const LimboScript := preload("res://scripts/limbo.gd")
 const LimboFxScript := preload("res://scripts/limbo_fx.gd")
 const ManaShieldFxScript := preload("res://scripts/mana_shield_fx.gd")
@@ -37,6 +38,21 @@ const DemirciMath := preload("res://scripts/demirci_math.gd")
 const DemirciFxScript := preload("res://scripts/demirci_fx.gd")
 const BuldozerPile := preload("res://scripts/buldozer_pile.gd")
 const FxDemirciBurstScene := preload("res://scenes/fx_demirci_burst.tscn")
+const ArashiMath := preload("res://scripts/arashi_math.gd")
+const ArashiTornado := preload("res://scripts/arashi_tornado.gd")
+const PixieMath := preload("res://scripts/pixie_math.gd")
+const PixieFxScript := preload("res://scripts/pixie_fx.gd")
+const FxArashiFistRightScene := preload("res://scenes/fx_arashi_fist_right.tscn")
+const FxArashiFistLeftScene := preload("res://scenes/fx_arashi_fist_left.tscn")
+const FxArashiClapScene := preload("res://scenes/fx_arashi_clap.tscn")
+const FxArashiKickScene := preload("res://scenes/fx_arashi_kick.tscn")
+const FxArashiSpinScene := preload("res://scenes/fx_arashi_spin.tscn")
+const FxArashiSlamScene := preload("res://scenes/fx_arashi_slam.tscn")
+const FxArashiGustScene := preload("res://scenes/fx_arashi_gust.tscn")
+const FxArashiFistRightWideScene := preload("res://scenes/fx_arashi_fist_right_genis.tscn")
+const FxArashiFistLeftWideScene := preload("res://scenes/fx_arashi_fist_left_genis.tscn")
+const FxArashiClapWideScene := preload("res://scenes/fx_arashi_clap_genis.tscn")
+const FxArashiSlamWideScene := preload("res://scenes/fx_arashi_slam_genis.tscn")
 const PembeArmorFxScript := preload("res://scripts/pembe_armor_fx.gd")
 const PembeWallScript := preload("res://scripts/pembe_wall.gd")
 const HudThemeScript := preload("res://scripts/hud_theme.gd")
@@ -52,11 +68,15 @@ const PeriPetScript := preload("res://scripts/peri_pet.gd")
 const SlimePetScript := preload("res://scripts/slime_pet.gd")
 const HayaletPetScript := preload("res://scripts/hayalet_pet.gd")
 const SimplePetScript := preload("res://scripts/simple_pet.gd")
+const KaplumbagaKabukScript := preload("res://scripts/kaplumbaga_kabuk.gd")
+const AriBalScript := preload("res://scripts/ari_bal.gd")
 const AyiPetScript := preload("res://scripts/ayi_pet.gd")
 const DovuscuPetScript := preload("res://scripts/dovuscu_kedi_pet.gd")
 const SlimeRangeRingScript := preload("res://scripts/slime_range_ring.gd")
 const EnemyQueryScript := preload("res://scripts/enemy_world/enemy_query.gd")
 const AssasinUltFxScript := preload("res://scripts/assasin_ult_fx.gd")
+const AssasinKnotMath := preload("res://scripts/assasin_knot_math.gd")
+const AssasinKnotScript: GDScript = preload("res://scripts/assasin_knot.gd")
 const KORSAN_CHAR_ID := 9
 const ReadingUiWatcher := preload("res://scripts/reading_ui_watcher.gd")
 const EventSfx := preload("res://scripts/event_sfx.gd")
@@ -83,6 +103,8 @@ const SKILL_TIMING := {
 	51: {"duration": 9999.0, "cooldown": CadiMath.Q_COOLDOWN},
 	55: {"duration": PembeMath.E_DURATION, "cooldown": PembeMath.E_COOLDOWN},
 	57: {"duration": DemirciMath.Q_DURATION, "cooldown": DemirciMath.Q_COOLDOWN},
+	60: {"duration": ArashiMath.Q_WINDOW, "cooldown": ArashiMath.Q_COOLDOWN},
+	63: {"duration": PixieMath.Q_DURATION, "cooldown": PixieMath.Q_COOLDOWN},
 }
 var _skill_duration: float = DEFAULT_SKILL_DURATION
 var _skill_cooldown: float = DEFAULT_SKILL_COOLDOWN
@@ -109,6 +131,8 @@ const SKILL2_TIMING := {
 	52: {"duration": CadiMath.E_DURATION, "cooldown": CadiMath.E_COOLDOWN},
 	54: {"duration": 0.0, "cooldown": PembeMath.Q_RECHARGE},
 	58: {"duration": DemirciMath.E_DURATION, "cooldown": DemirciMath.E_COOLDOWN},
+	61: {"duration": 0.0, "cooldown": ArashiMath.E_COOLDOWN},
+	64: {"duration": PixieMath.E_DURATION, "cooldown": PixieMath.E_COOLDOWN},
 }
 var _skill2_duration: float = DEFAULT_SKILL2_DURATION
 var _skill2_cooldown: float = DEFAULT_SKILL2_COOLDOWN
@@ -116,11 +140,11 @@ var _skill2_cooldown: float = DEFAULT_SKILL2_COOLDOWN
 const SKILL3_TIMING := {
 	49: {"duration": ShamanGolemMath.DURATION, "cooldown": ShamanGolemMath.COOLDOWN},
 	31: {"duration": 15.0, "cooldown": 100.0},
-	16: {"duration": 10.0, "cooldown": 18.0},
+	16: {"duration": AssasinKnotMath.DURATION, "cooldown": AssasinKnotMath.COOLDOWN},
 	32: {"duration": MELEK_R_ASCEND_TIME, "cooldown": 120.0},
 	11: {"duration": 50.0, "cooldown": 108.0},
 	39: {"duration": OakleyTree.DURATION, "cooldown": 60.0},
-	34: {"duration": 8.0, "cooldown": 90.0},
+	34: {"duration": 3.5, "cooldown": 90.0},
 	37: {"duration": 15.0, "cooldown": 120.0},
 	44: {"duration": 0.0, "cooldown": 60.0},
 	9: {"duration": 15.0, "cooldown": 120.0},
@@ -129,6 +153,8 @@ const SKILL3_TIMING := {
 	53: {"duration": 0.0, "cooldown": CadiMath.R_RECHARGE},
 	56: {"duration": PembeMath.R_DURATION, "cooldown": PembeMath.R_COOLDOWN},
 	59: {"duration": DemirciMath.R_DURATION, "cooldown": DemirciMath.R_COOLDOWN},
+	62: {"duration": ArashiMath.R_DURATION, "cooldown": ArashiMath.R_COOLDOWN},
+	65: {"duration": PixieMath.R_DURATION, "cooldown": PixieMath.R_COOLDOWN},
 }
 var _skill3_duration: float = DEFAULT_SKILL2_DURATION
 var _skill3_cooldown: float = DEFAULT_SKILL2_COOLDOWN
@@ -173,7 +199,7 @@ func _in_held(action: StringName) -> bool:
 
 func _skill_keys_blocked() -> bool:
 	return is_chat_typing or is_stunned or evo_ctrl_held() or Time.get_ticks_msec() < _ui_skill_block_until_msec or _matthew_q_dashing or _matthew_daze_left > 0.0 or _korsan_leaping \
-			or GameManager.run_surrendered or _pembe_charging or _oakley_holding or is_vampir_draining() or is_hadime_ritual() or is_melek_bonding() or is_necro_commanding() or is_buyucu_hand_casting() or _golem_unform_left > 0.0
+			or GameManager.run_surrendered or _pembe_charging or is_vampir_draining() or is_hadime_ritual() or is_melek_bonding() or is_necro_commanding() or is_buyucu_hand_casting() or _golem_unform_left > 0.0
 var _chat_bubble: Node2D = null
 
 func show_chat_bubble(text: String) -> void:
@@ -327,8 +353,12 @@ var dodge_chance: float = 0.0
 const COOLDOWN_REDUCTION_CAP := 0.60
 var cooldown_reduction_percent: float = 0.0
 
+func cooldown_reduction_cap() -> float:
+	return COOLDOWN_REDUCTION_CAP + (_mt_v("hizli_zihin", "cap") if _mt.has("hizli_zihin") else 0.0)
+
+
 func get_cooldown_reduction() -> float:
-	return clampf(cooldown_reduction_percent, 0.0, COOLDOWN_REDUCTION_CAP)
+	return clampf(cooldown_reduction_percent, 0.0, cooldown_reduction_cap())
 
 
 func is_stat_capped(stat_name: String) -> bool:
@@ -342,7 +372,7 @@ func is_stat_capped(stat_name: String) -> bool:
 		"crit_chance_bonus":
 			return crit_chance_bonus >= 1.0 - 0.0001
 		"cooldown_reduction_percent":
-			return cooldown_reduction_percent >= COOLDOWN_REDUCTION_CAP - 0.0001
+			return cooldown_reduction_percent >= cooldown_reduction_cap() - 0.0001
 	return false
 
 
@@ -447,9 +477,6 @@ var _damage_flash_timer: float = 0.0
 const SHIELD_DAMAGE_FLASH_DURATION := 0.6
 var _shield_active_prev_frame: bool = false
 var is_invisible: bool = false
-var is_assasin_dashing: bool = false
-var assasin_dash_hits: int = 0
-var _assasin_dash_fx: Node2D = null
 var skill_speed_multiplier: float = 1.0
 var skill2_speed_multiplier: float = 1.0
 var heal_regen_bonus: float = 0.0
@@ -521,10 +548,9 @@ const FxWaveBeamScene := preload("res://scenes/fx_wave_beam.tscn")
 const KorsanFxMath := preload("res://scripts/korsan_fx_math.gd")
 const KorsanLeap := preload("res://scripts/korsan_leap.gd")
 const PixelDrawScript := preload("res://scripts/pixel_draw.gd")
-const FxKorsanStrikeScene := preload("res://scenes/fx_korsan_strike.tscn")
-const FxKorsanZoneScene := preload("res://scenes/fx_korsan_zone.tscn")
+const KorsanGhostShipScene := preload("res://scenes/korsan_ghost_ship.tscn")
+const FxKorsanGemiPatlamaScene := preload("res://scenes/fx_korsan_gemi_patlama.tscn")
 const FxTalonDashScene := preload("res://scenes/fx_talon_dash.tscn")
-const FxTalonChainsScene := preload("res://scenes/fx_talon_chains.tscn")
 const FxTalonFormScene := preload("res://scenes/fx_talon_form.tscn")
 const FxBuyucuFastfireScene := preload("res://scenes/fx_buyucu_fastfire.tscn")
 const FxShieldActiveScene := preload("res://scenes/fx_shield_active.tscn")
@@ -744,7 +770,6 @@ func _spawn_weapon_node(key: String, level: int, slot: int, mirror_of: Node = nu
 	_apply_weapon_bonuses_to(w)
 	apply_owned_weapon_tier(w, key, level)
 	_apply_enchant_to_weapon(slot)
-	refresh_weapon_combos()
 	_reposition_weapon_icons()
 	if is_indoors or is_in_merchant_zone:
 		w.visible = false
@@ -791,7 +816,7 @@ func make_stand_weapon(entry: Dictionary, anchor: Node2D) -> Node:
 	_apply_weapon_bonuses_to(w)
 	EnchantDefs.ensure_trait(entry)
 	if w.has_method("set_enchant"):
-		w.set_enchant(entry.get("enchant", {}), WeaponCombosScript.rows_for(key, [key], GameManager.combo_levels))
+		w.set_enchant(entry.get("enchant", {}))
 	if w.has_method("set_icon_offset"):
 		w.set_icon_offset(STAND_WEAPON_OFFSET)
 	stand_weapon_nodes.append(w)
@@ -839,7 +864,6 @@ func remove_owned_weapon(index: int) -> bool:
 			_talon_recompute_damage_bonus()
 		w.queue_free()
 	_reposition_weapon_icons()
-	call_deferred("refresh_weapon_combos")
 	return true
 
 
@@ -849,7 +873,9 @@ func get_max_item_slots() -> int:
 
 func _apply_item_stats(key: String, stat_sign: float, power_mult: float = 1.0) -> void:
 	var def: Dictionary = Items.get_def(key)
+	_honey_capped(false)
 	_apply_stat_dict(def.get("stats", {}), stat_sign * power_mult)
+	_honey_capped(true)
 
 
 func _apply_stat_dict(stats: Dictionary, mult: float) -> void:
@@ -904,22 +930,6 @@ func apply_owned_weapon_tier(w, _key: String, _level: int) -> void:
 
 
 const EnchantFxScript := preload("res://scripts/enchant_fx.gd")
-const WeaponCombosScript := preload("res://scripts/weapon_combos.gd")
-
-
-func weapon_combo_keys() -> Array:
-	return WeaponCombosScript.own_keys(GameManager.owned_weapons)
-
-
-func refresh_weapon_combos() -> void:
-	var keys: Array = weapon_combo_keys()
-	for i in range(mini(owned_weapon_nodes.size(), GameManager.owned_weapons.size())):
-		var w = owned_weapon_nodes[i]
-		if not is_instance_valid(w):
-			continue
-		var rows: Array = WeaponCombosScript.rows_for(str(w.get_meta("shop_key", "")), keys, GameManager.combo_levels)
-		if WeaponCombosScript.signature(rows) != str(w.get_meta("combo_sig", "")):
-			_apply_enchant_to_weapon(i)
 
 
 func _apply_enchant_to_weapon(index: int) -> void:
@@ -938,8 +948,7 @@ func _apply_enchant_to_weapon(index: int) -> void:
 	if str(entry.get("key", "")) != str(w.get_meta("shop_key", "")):
 		return
 	EnchantDefs.ensure_trait(entry)
-	var rows: Array = [] if mirrored else WeaponCombosScript.rows_for(str(entry.get("key", "")), weapon_combo_keys(), GameManager.combo_levels)
-	w.set_enchant(entry.get("enchant", {}), rows)
+	w.set_enchant(entry.get("enchant", {}))
 	if not mirrored:
 		for c in _mirror_copies_of(w):
 			_apply_enchant_to_weapon(owned_weapon_nodes.find(c))
@@ -954,29 +963,20 @@ func apply_enchant_choice(choice: Dictionary) -> void:
 			entry["enchant"] = {"id": str(choice["id"]), "ups": [], "final": false}
 		"step":
 			var ups: Array = (entry["enchant"] as Dictionary).get("ups", [])
-			ups.append(ups.size())
+			if not ups.has(int(choice.get("up", 0))):
+				ups.append(int(choice.get("up", 0)))
 			entry["enchant"]["ups"] = ups
 		"final":
 			entry["enchant"]["final"] = true
-		"wgroup":
-			if entry.has("enchant"):
-				EnchantDefs.add_group(entry["enchant"], int(choice.get("g", -1)))
 		"plus":
 			entry["enchant"]["plus"] = EnchantDefs.plus_count(entry["enchant"]) + 1
-		"wstat":
-			if entry.has("enchant") and str(choice.get("k", "")) != "":
-				var picks: Array = (entry["enchant"] as Dictionary).get("picks", [])
-				picks.append({"k": str(choice["k"]), "r": bool(choice.get("r", false))})
-				entry["enchant"]["picks"] = picks
-				_apply_enchant_to_weapon(slot)
 		"general_rp":
 			GameManager.enchant_reaction_power += EnchantDefs.GENERAL_REACTION_POWER
 		"general_dmg":
 			GameManager.enchant_damage_percent += EnchantDefs.GENERAL_DAMAGE_PERCENT
 		"gold":
-			if choice.has("fx_from"):
-				GoldRewardFx.give_from_screen(get_tree(), int(choice.get("gold", 10)), choice["fx_from"],
-						StringName(str(choice.get("fx_source", ""))))
+			if choice.has("fx_direct"):
+				GoldRewardFx.give_direct(get_tree(), int(choice.get("gold", 10)))
 			else:
 				GoldRewardFx.give(get_tree(), int(choice.get("gold", 10)), global_position, true)
 		"shield_pick", "shield_up":
@@ -985,7 +985,7 @@ func apply_enchant_choice(choice: Dictionary) -> void:
 			var shield_col: Color = ShieldEnchantDefs.TYPES.get(_owned_shield_type_key(), {}).get("color", Color(0.6, 0.8, 1.0))
 			EnchantFxScript.play(get_tree(), "ring", global_position, {"radius": 70.0, "color": shield_col, "duration": 0.6})
 			EnchantFxScript.play(get_tree(), "burst", global_position, {"palette": "spark", "count": 16, "speed": 120.0, "life": 0.5})
-	if slot >= 0 and kind in ["temel", "step", "final", "plus", "wgroup"]:
+	if slot >= 0 and kind in ["temel", "step", "final", "plus"]:
 		_apply_enchant_to_weapon(slot)
 		if kind != "temel" and slot < owned_weapon_nodes.size() and is_instance_valid(owned_weapon_nodes[slot]) and owned_weapon_nodes[slot].has_method("play_ascend"):
 			owned_weapon_nodes[slot].play_ascend()
@@ -1259,7 +1259,7 @@ func _configure_dagger_melee(w) -> void:
 func _configure_pence_melee(w) -> void:
 	if not w.has_method("configure_melee"):
 		return
-	w.configure_melee(110.0, 80.0, 0.35, ["res://assets/audio/claw_slash.mp3"], "res://scenes/fx_pence_slash.tscn", 8.0, 0.0, 2, 1.0, -12.0, false, false)
+	w.configure_melee(110.0, 80.0, 0.35, [], "res://scenes/fx_pence_slash.tscn", 8.0, 0.0, 2, 1.0, -12.0, false, false)
 
 
 const TOPUZ_AOE_PERCENT := 0.35
@@ -1310,6 +1310,7 @@ func _physics_process(delta: float) -> void:
 	_process_hadime_visuals(delta)
 	_process_cadi_visuals(delta)
 	_process_korsan_leap_visual()
+	_process_pixie_hover(delta)
 	_process_pembe(delta)
 	_process_paladin_levitate(delta)
 	_process_shaman_golem(delta)
@@ -1317,6 +1318,7 @@ func _physics_process(delta: float) -> void:
 	_process_spirit(delta)
 	_process_stun(delta)
 	_process_pvp_slow(delta)
+	_process_creature_cc_immunity(delta)
 	_process_wade_sink(delta)
 	_process_island_rescue(delta)
 	if is_downed or is_dead:
@@ -1348,7 +1350,7 @@ func _physics_process(delta: float) -> void:
 	var bull_from: Vector2 = global_position
 	if _dmc_e_active:
 		effective_direction = _dmc_bull_drive(input_direction, delta)
-	elif _paladin_movement_locked or _menu_input_locked or is_assasin_dashing or _talon_dashing or _matthew_q_dashing or _evo_dash_lock or (is_buyucu_channeling and not BUYUCU_METEOR_CAN_MOVE) or is_buyucu_airborne() or _buyucu_nova_focus_timer > 0.0 or is_chat_typing \
+	elif _paladin_movement_locked or _menu_input_locked or _talon_dashing or _matthew_q_dashing or _evo_dash_lock or (is_buyucu_channeling and not BUYUCU_METEOR_CAN_MOVE) or is_buyucu_airborne() or _buyucu_nova_focus_timer > 0.0 or is_chat_typing \
 			or _korsan_leaping or is_golem_transforming() or _shaman_golem_jumping or _melek_ascending() or is_stunned or _matthew_daze_left > 0.0 or (_cast_root_left > 0.0 and not _cadi_broom_active) or _pembe_r_active or _pembe_charging or _oakley_holding:
 		velocity = Vector2.ZERO
 		effective_direction = Vector2.ZERO
@@ -1409,7 +1411,6 @@ func _physics_process(delta: float) -> void:
 	_process_character_passive(delta)
 	_process_korsan_bombs(delta)
 	_process_pet(delta)
-	_process_korsan_bombardment(delta)
 	_process_talon_weapon_salvo(delta)
 	_process_talon_mirror_form(delta)
 	_process_assasin_dash2_charges(_rdelta(delta))
@@ -1423,6 +1424,8 @@ func _physics_process(delta: float) -> void:
 	_process_hadime(delta)
 	_process_cadi(delta)
 	_process_demirci(delta)
+	_process_arashi(delta)
+	_process_pixie(delta)
 	_process_evo(delta)
 	_process_skill3(_cd_delta(skill3_state, delta))
 	_process_oakley_bond(delta)
@@ -1443,7 +1446,9 @@ func _physics_process(delta: float) -> void:
 			if _in_just(hint_action):
 				UISound.note_key_hint_use(hint_action)
 	if _in_just("skill") and not _skill_keys_blocked() and not is_in_merchant_zone and _skill_slot_unlocked_or_warn("skill"):
-		if _shaman_golem_active:
+		if _pixie_wish_left > 0.0:
+			_pixie_pick_wish(PixieMath.WISH_POWER)
+		elif _shaman_golem_active:
 			_shaman_golem_try_q()
 		elif get_skill_character_id() == SHAMAN_BOULDER_ID:
 			_shaman_try_boulder()
@@ -1459,6 +1464,8 @@ func _physics_process(delta: float) -> void:
 		elif get_skill_character_id() == DemirciMath.Q_SKILL_ID and skill_state == "active" and _dmc_q_active:
 			if _toggle_close_allowed("skill"):
 				_cancel_active_skill_early()
+		elif get_skill_character_id() == ArashiMath.Q_SKILL_ID and skill_state == "active":
+			_ark_press_q()
 		elif get_skill_character_id() == 30 and skill_state == "active":
 			if _assasin_clone_ready() and _toggle_close_allowed("skill"):
 				_assasin_teleport_to_clone()
@@ -1466,7 +1473,9 @@ func _physics_process(delta: float) -> void:
 			_activate_skill()
 	if _in_just("skill2") and not _skill_keys_blocked() and not is_in_merchant_zone and _skill_slot_unlocked_or_warn("skill2"):
 		var skill2_id_pressed: int = get_skill2_id()
-		if _shaman_golem_active:
+		if _pixie_wish_left > 0.0:
+			_pixie_pick_wish(PixieMath.WISH_HEAL)
+		elif _shaman_golem_active:
 			_shaman_golem_try_e()
 		elif skill2_id_pressed == 17:
 			_korsan_try_place_bomb()
@@ -1476,6 +1485,8 @@ func _physics_process(delta: float) -> void:
 			_pembe_begin_charge()
 		elif skill2_id_pressed == DemirciMath.E_SKILL_ID:
 			_dmc_toggle_e()
+		elif skill2_id_pressed == ArashiMath.E_SKILL_ID:
+			_ark_try_leap()
 		elif skill2_id_pressed in BUYUCU_VARIATION_SKILL2_IDS:
 			_buyucu_try_activate_variation()
 		elif skill2_id_pressed == 41 and _vampir_bat_form_active:
@@ -1489,6 +1500,8 @@ func _physics_process(delta: float) -> void:
 			_buyucu_try_activate_variation_r()
 		elif skill3_id_pressed == CadiMath.R_SKILL_ID:
 			_cadi_try_throw()
+		elif skill3_id_pressed == PixieMath.R_SKILL_ID:
+			_pixie_toggle_wish()
 		elif skill3_state == "ready" and skill3_id_pressed != 0:
 			_activate_skill3()
 		elif skill3_state == "active" and skill3_id_pressed == 11:
@@ -1497,6 +1510,9 @@ func _physics_process(delta: float) -> void:
 		elif skill3_state == "active" and skill3_id_pressed == MatthewLightning.R_SKILL_ID and matthew_dome_active:
 			if _toggle_close_allowed("skill3"):
 				_pop_matthew_dome(true)
+		elif skill3_state == "active" and skill3_id_pressed == 42 and _vampir_bats_active:
+			if _toggle_close_allowed("skill3"):
+				_vampir_release_finale()
 	if _in_just("skill4") and not _skill_keys_blocked() and not is_in_merchant_zone:
 		_try_spirit_skill()
 
@@ -1583,7 +1599,6 @@ const MinotaurMathScript: GDScript = preload("res://scripts/minotaur_math.gd")
 const BOSS_FLING_MAX_SPEED := 560.0
 const BOSS_FLING_WINDOW_MSEC := 600
 var _minotaur_hit_msec: int = -100000
-var _kardes_shock_msec: int = -100000
 
 
 func apply_boss_fling(dir: Vector2, distance: float) -> void:
@@ -1592,6 +1607,9 @@ func apply_boss_fling(dir: Vector2, distance: float) -> void:
 	if Time.get_ticks_msec() - _minotaur_hit_msec > BOSS_FLING_WINDOW_MSEC:
 		return
 	_minotaur_hit_msec = -100000
+	if not creature_cc_ready("hard"):
+		return
+	creature_cc_mark("hard")
 	var d: Vector2 = dir.normalized()
 	var allowed: float = MinotaurMathScript.clip_fling_distance(global_position, d, distance,
 			func(p: Vector2) -> bool: return GameManager.is_position_blocked_by_walls(p))
@@ -1641,6 +1659,51 @@ func _process_pvp_slow(delta: float) -> void:
 	if _pvp_slow_left <= 0.0 or is_dead or is_downed:
 		_pvp_slow_left = 0.0
 		_pvp_slow_pct = 0.0
+
+
+const CREATURE_CC_IMMUNE_TIME := 4.0
+var _creature_hard_immune: float = 0.0
+var _creature_slow_immune: float = 0.0
+
+
+func creature_cc_ready(kind: String) -> bool:
+	return (_creature_hard_immune if kind == "hard" else _creature_slow_immune) <= 0.0
+
+
+func creature_cc_mark(kind: String) -> void:
+	if kind == "hard":
+		_creature_hard_immune = CREATURE_CC_IMMUNE_TIME
+	_creature_slow_immune = CREATURE_CC_IMMUNE_TIME
+
+
+func _creature_stun(duration: float, petrify: bool = false) -> void:
+	if not creature_cc_ready("hard"):
+		return
+	if petrify:
+		apply_petrify(duration)
+	else:
+		apply_stun(duration)
+	if is_stunned:
+		creature_cc_mark("hard")
+
+
+func _creature_slow(pct: float, duration: float, stone: bool = false) -> void:
+	if not creature_cc_ready("slow"):
+		return
+	if stone:
+		apply_stone_slow(pct, duration)
+	else:
+		apply_pvp_slow(pct, duration)
+	if _pvp_slow_left > 0.0:
+		creature_cc_mark("slow")
+
+
+func _process_creature_cc_immunity(delta: float) -> void:
+	if is_stunned or _cc_flung:
+		return
+	_creature_hard_immune = maxf(0.0, _creature_hard_immune - delta)
+	if _pvp_slow_left <= 0.0:
+		_creature_slow_immune = maxf(0.0, _creature_slow_immune - delta)
 
 
 func _process_stun(delta: float) -> void:
@@ -1720,11 +1783,11 @@ func _block_movement_into_enemies() -> void:
 		return
 	if _elara_evasion_timer > 0.0:
 		return
-	if _hadime_q_active or _dmc_e_active:
+	if _hadime_q_active or _dmc_e_active or _ark_r_active:
 		return
 	if has_passive("ninjanin_el_kitabi"):
 		return
-	if assasin_mastery_active():
+	if assasin_passes_bodies():
 		return
 	if velocity.length() < 0.1:
 		return
@@ -1763,7 +1826,7 @@ func _block_movement_into_players() -> void:
 		return
 	if _hadime_q_active:
 		return
-	if assasin_mastery_active():
+	if assasin_passes_bodies():
 		return
 	if _cadi_broom_active:
 		return
@@ -2246,6 +2309,7 @@ func _spawn_melek_sparkle(target: Node2D) -> void:
 	target.add_child(fx)
 
 
+const OakleyFlowerBond := preload("res://scripts/fx_oakley_flower_bond.gd")
 const OAKLEY_FLOWER_AUTO_INTERVAL := 18.0
 const OAKLEY_FLOWER_DROP_RADIUS := 70.0
 var _oakley_flower_auto_timer: float = OAKLEY_FLOWER_AUTO_INTERVAL
@@ -2328,9 +2392,22 @@ func get_status_effects() -> Array:
 		out.append({"id": "speed_boost", "kind": "speed", "is_buff": true, "stacks": 0, "remaining": _temp_speed_boost_timer, "duration": maxf(_temp_speed_boost_initial_duration, 0.01)})
 	if _spirit_invuln_timer > 0.0:
 		out.append({"id": "invuln", "kind": "invuln", "is_buff": true, "stacks": 0, "remaining": _spirit_invuln_timer, "duration": SpiritualSkillsScript.CAN_INVULN_TIME})
+	if _hucum_timer > 0.0:
+		out.append({"id": "hucum", "kind": "hucum", "icon_path": str(SpiritualSkillsScript.get_def(SpiritualSkillsScript.HUCUM).get("icon", "")), "is_buff": true, "stacks": 0,
+			"remaining": _hucum_timer, "duration": SpiritualSkillsScript.HUCUM_DURATION})
+	for pk in PixieMath.KINDS:
+		if _pixie_left[pk] > 0.0:
+			out.append({"id": PixieMath.STATUS[pk], "kind": PixieMath.STATUS[pk], "icon_path": PixieMath.ICONS[pk], "is_buff": true, "stacks": 0,
+				"remaining": _pixie_left[pk], "duration": _pixie_full[pk]})
+	if _pixie_joy_left > 0.0:
+		out.append({"id": "pixie_joy", "kind": "pixie_joy", "icon_path": str(Characters.get_def_raw(PixieMath.CHAR_ID).get("passive_icon", "")), "is_buff": true, "stacks": _pixie_joy_allies,
+			"remaining": _pixie_joy_left, "duration": PixieMath.PASSIVE_TIME})
 	if _slime_buff_timer > 0.0:
 		out.append({"id": "slime_buyu", "kind": "slime_buyu", "icon_path": "res://assets/ui/status/slime_buyu.png", "is_buff": true, "stacks": 0,
 			"remaining": _slime_buff_timer, "duration": PetCatalog.SLIME_BUFF_TIME})
+	if _honey_timer > 0.0:
+		out.append({"id": "ari_bal", "kind": "ari_bal", "icon_path": "res://assets/ui/status/ari_bal.png", "is_buff": true, "stacks": 0,
+			"remaining": _honey_timer, "duration": PetCatalog.ARI_HONEY_TIME})
 	if _ghost_cover_timer > 0.0:
 		out.append({"id": "hayalet_ortu", "kind": "hayalet_ortu", "icon_path": "res://assets/ui/status/hayalet_ortu.png", "is_buff": true, "stacks": 0,
 			"remaining": _ghost_cover_timer, "duration": PetCatalog.HAYALET_COVER_TIME})
@@ -2435,9 +2512,11 @@ var _necro_fallen: Array = []
 const NECRO_FALLEN_MAX := 8
 const NECRO_FALLEN_TTL := 20.0
 const NecroCommand := preload("res://scripts/necro_command.gd")
+const NecroRaise := preload("res://scripts/necro_raise.gd")
 const ProjectileRangeScript := preload("res://scripts/projectile_range.gd")
 const NECRO_KINDS: Array[String] = ["warrior", "archer"]
 var _necro_order: Dictionary = {}
+var _necro_raise_fx: Node2D = null
 
 
 func _passive_matthew(delta: float) -> void:
@@ -2484,6 +2563,8 @@ func on_enemy_killed(enemy: Node) -> void:
 	if GameManager.selected_char_id == 11:
 		_necro_on_kill(is_boss_kill)
 	_shaman_golem_on_kill()
+	_talon_blood_on_kill()
+	_vampir_swarm_on_kill(enemy.global_position if is_instance_valid(enemy) else global_position)
 
 
 func on_enemy_killed_remote(is_boss_kill: bool, death_pos: Vector2 = Vector2.ZERO) -> void:
@@ -2499,6 +2580,8 @@ func on_enemy_killed_remote(is_boss_kill: bool, death_pos: Vector2 = Vector2.ZER
 	if GameManager.selected_char_id == 11:
 		_necro_on_kill(is_boss_kill)
 	_shaman_golem_on_kill()
+	_talon_blood_on_kill()
+	_vampir_swarm_on_kill(death_pos if death_pos != Vector2.ZERO else global_position)
 
 
 func _apply_kill_heal_item() -> void:
@@ -2559,7 +2642,7 @@ var _pet_kind: String = ""
 
 func _setup_pet() -> void:
 	var kind: String = str(input_override.call("pet_kind")) if input_override else str(GameManager.selected_pet)
-	if _pet_kind != "" or not PetCatalog.is_valid(kind):
+	if _pet_kind != "" or not PetCatalog.is_playable(kind):
 		return
 	_pet_kind = kind
 	if kind == "kelebek":
@@ -2737,7 +2820,82 @@ func start_ghost_cover(duration: float) -> void:
 	_ghost_cover_timer = maxf(_ghost_cover_timer, duration)
 
 
+const HONEY_CAPPED: Array[String] = ["crit_chance_bonus", "dodge_chance", "shield_pen_percent", "cooldown_reduction_percent", "shield_protection_bonus"]
+const HONEY_FREE: Array[String] = ["max_health", "pet_ap_percent", "item_fire_rate_percent", "item_speed_percent", "weapon_range_bonus", "crit_damage_bonus",
+	"shield_max_percent", "item_shield_regen_percent", "heal_regen_card_bonus", "lifesteal_percent", "heal_shield_power", "luck", "exp_gain_percent", "pickup_range_percent", "knockback_stat"]
+var _honey_timer: float = 0.0
+var _honey: Dictionary = {}
+
+
+func honey_active() -> bool:
+	return _honey_timer > 0.0
+
+
+func _honey_gain(prop: String) -> float:
+	var total: float = float(get(prop))
+	match prop:
+		"crit_chance_bonus":
+			total += ABILITY_BASE_CRIT_CHANCE
+		"crit_damage_bonus":
+			total += ABILITY_BASE_CRIT_DAMAGE
+		"shield_protection_bonus":
+			total = shield_protection
+		"pet_ap_percent":
+			total = 1.0 + item_ap_percent + pet_ap_percent + spirit_ap_percent
+		"item_fire_rate_percent":
+			total = 1.0 / _item_attack_interval_mult()
+		"item_speed_percent":
+			total = 1.0 + item_speed_percent + speed_card_percent
+		"weapon_range_bonus", "shield_max_percent", "item_shield_regen_percent", "pickup_range_percent":
+			total += 1.0
+		"heal_regen_card_bonus":
+			total += item_health_regen
+		"lifesteal_percent":
+			total = get_total_lifesteal()
+	var gain: float = maxf(0.0, total) * PetCatalog.ARI_HONEY_PERCENT
+	if prop in ["crit_chance_bonus", "dodge_chance", "shield_pen_percent"]:
+		gain = minf(gain, maxf(0.0, 1.0 - float(get(prop))))
+	return gain
+
+
+func apply_honey_buff() -> void:
+	BalanceLogScript.on_util(AriBalScript.SRC, "honey")
+	if _honey_timer <= 0.0:
+		_honey.clear()
+		for prop: String in HONEY_CAPPED + HONEY_FREE:
+			_honey[prop] = _honey_gain(prop)
+		_apply_stat_dict(_honey, 1.0)
+		_refresh_item_ap_percent()
+	_honey_timer = PetCatalog.ARI_HONEY_TIME
+
+
+func _end_honey_buff() -> void:
+	_honey_timer = 0.0
+	_apply_stat_dict(_honey, -1.0)
+	_honey.clear()
+	_refresh_item_ap_percent()
+
+
+func _honey_capped(on: bool) -> void:
+	if _honey_timer <= 0.0:
+		return
+	for prop in HONEY_CAPPED:
+		if on:
+			_honey[prop] = _honey_gain(prop)
+			set(prop, float(get(prop)) + float(_honey[prop]))
+		else:
+			set(prop, float(get(prop)) - float(_honey[prop]))
+			_honey[prop] = 0.0
+	_recompute_shield_protection()
+	if on:
+		_apply_weapon_bonuses()
+
+
 func _process_pet_buffs(delta: float) -> void:
+	if _honey_timer > 0.0:
+		_honey_timer -= delta
+		if _honey_timer <= 0.0:
+			_end_honey_buff()
 	if _slime_buff_timer > 0.0:
 		_slime_buff_timer -= delta
 		if _slime_buff_timer <= 0.0:
@@ -3082,6 +3240,9 @@ func _korsan_leap_blast(mult: float, push: bool) -> void:
 
 
 func _process_korsan_leap_visual() -> void:
+	if _is_arashi() and is_instance_valid(anim):
+		leap_lift = ArashiMath.apply_lift(self, anim, leap_lift)
+		return
 	if GameManager.selected_char_id != KORSAN_CHAR_ID or not is_instance_valid(anim):
 		return
 	leap_lift = KorsanLeap.apply_lift(self, anim, cadi_base_offset, leap_lift)
@@ -3108,101 +3269,80 @@ static func korsan_chain_delays(sorted_dists: Array) -> Array:
 	return out
 
 
-const KORSAN_BOMBARDMENT_RADIUS := KorsanFxMath.BOMBARDMENT_RADIUS
-const KORSAN_BOMBARDMENT_DURATION := KorsanFxMath.BOMBARDMENT_DURATION
-const KORSAN_BOMBARDMENT_TICK_INTERVAL := 1.0
-const KORSAN_BOMBARDMENT_DAMAGE_RATIO := 1.1
-
-var _korsan_bombardment_active: bool = false
-var _korsan_bombardment_channel_timer: float = 0.0
-var _korsan_bombardment_tick_timer: float = 0.0
-var _korsan_bombardment_center: Vector2 = Vector2.ZERO
+var _korsan_ship_seq: int = 0
 
 
-func _skill_korsan_bombardment() -> void:
-	_korsan_bombardment_active = true
-	_korsan_bombardment_channel_timer = KORSAN_BOMBARDMENT_DURATION
-	_korsan_bombardment_center = global_position
-	_korsan_bombardment_tick_timer = KORSAN_BOMBARDMENT_TICK_INTERVAL
-	_play_and_broadcast_skill_fx(FxKorsanZoneScene, {
-		"radius_mult": _korsan_bombardment_radius() / KORSAN_BOMBARDMENT_RADIUS,
-		"fixed": not has_evo("korsan_rf"),
-		"slow_tint": has_evo("korsan_r2"),
-	})
-	_korsan_pixel_burst(global_position, "smoke", 16, 120.0, 0.6)
+func _korsan_ship_radius() -> float:
+	return KorsanGhostShip.BLAST_RADIUS * (EVO_KORSAN_SHIP_WIDE_MULT if has_evo("korsan_r1") else 1.0)
 
 
-func _korsan_bombardment_radius() -> float:
-	return KORSAN_BOMBARDMENT_RADIUS * EVO_KORSAN_BOMBARD_BASE_MULT * (EVO_KORSAN_BOMBARD_WIDE_MULT if has_evo("korsan_r1") else 1.0)
+func _skill_korsan_ghost_ship() -> void:
+	var dir: Vector2 = _korsan_leap_dir(_facing_to_vector(facing))
+	_korsan_launch_ship(dir, 1.0)
+	if has_evo("korsan_rf"):
+		_korsan_launch_ship(dir.rotated(-KorsanGhostShip.FLEET_ANGLE), KorsanGhostShip.FLEET_DAMAGE_MULT)
+		_korsan_launch_ship(dir.rotated(KorsanGhostShip.FLEET_ANGLE), KorsanGhostShip.FLEET_DAMAGE_MULT)
+	_play_skill_sfx("korsan_gemi")
+	_korsan_pixel_burst(global_position + dir * KorsanGhostShip.START_OFFSET, "smoke", 16, 120.0, 0.6)
 
 
-func _korsan_bombardment_center_now() -> Vector2:
-	return global_position if has_evo("korsan_rf") else _korsan_bombardment_center
+func _korsan_launch_ship(dir: Vector2, mult: float) -> void:
+	var radius: float = _korsan_ship_radius()
+	_korsan_ship_seq += 1
+	var id: int = _korsan_ship_seq
+	var ship: KorsanGhostShip = KorsanGhostShipScene.instantiate() as KorsanGhostShip
+	get_tree().current_scene.add_child(ship)
+	ship.launch(global_position, dir, radius)
+	ship.arrived.connect(_korsan_ship_blast.bind(id, radius, mult))
+	_korsan_send_ship("go", id, global_position, {"d": dir})
 
 
-func _process_korsan_bombardment(delta: float) -> void:
-	if not _korsan_bombardment_active:
+func _korsan_send_ship(op: String, id: int, pos: Vector2, data: Dictionary) -> void:
+	if not NetworkManager.net_active(self):
 		return
-	_korsan_bombardment_channel_timer -= delta
-	_korsan_bombardment_tick_timer -= delta
-	if _korsan_bombardment_tick_timer <= 0.0:
-		_korsan_bombardment_tick_timer += KORSAN_BOMBARDMENT_TICK_INTERVAL
-		_apply_korsan_bombardment_tick()
-	if _korsan_bombardment_channel_timer <= 0.0:
-		_korsan_bombardment_active = false
+	data["op"] = op
+	data["id"] = id
+	NetworkManager.send_player_vfx(multiplayer.get_unique_id(), "korsan_gemi", pos, data)
 
 
-func _apply_korsan_bombardment_tick() -> void:
-	var center: Vector2 = _korsan_bombardment_center_now()
-	var radius: float = _korsan_bombardment_radius()
-	var in_range: Array = []
-	for e in get_tree().get_nodes_in_group("enemies"):
-		if is_instance_valid(e) and e.get("is_dead") != true and center.distance_to(e.global_position) <= radius:
-			in_range.append(e)
-	in_range.shuffle()
-	for i in range(KorsanFxMath.STRIKES_PER_TICK):
-		var strike_pos: Vector2
-		if i < in_range.size():
-			strike_pos = in_range[i].global_position + Vector2(randf_range(-22.0, 22.0), randf_range(-22.0, 22.0))
-		else:
-			var angle: float = randf() * TAU
-			var dist: float = randf_range(0.0, radius)
-			strike_pos = center + Vector2(cos(angle), sin(angle)) * dist
-		_spawn_korsan_bombardment_strike_fx(strike_pos)
-	if has_evo("korsan_r2"):
-		for e in in_range:
-			if is_instance_valid(e) and e.has_method("apply_slow"):
-				e.apply_slow(EVO_KORSAN_BOMBARD_SLOW, KORSAN_BOMBARDMENT_TICK_INTERVAL + 0.3)
-	await get_tree().create_timer(KorsanFxMath.STRIKE_FALL_TIME).timeout
-	if not is_instance_valid(self) or is_dead or not is_inside_tree():
+func _korsan_ship_blast(pos: Vector2, id: int, radius: float, mult: float) -> void:
+	if not is_inside_tree():
 		return
-	_play_skill_sfx("korsan_bombardment_strike", randf_range(0.9, 1.1))
+	var fx: Node2D = FxKorsanGemiPatlamaScene.instantiate() as Node2D
+	get_tree().current_scene.add_child(fx)
+	fx.global_position = pos
+	fx.call("setup", radius)
+	_korsan_send_ship("boom", id, pos, {"r": radius})
 	var is_crit: bool = _roll_ability_crit()
-	var dmg: float = _apply_ability_crit(damage_bonus * KORSAN_BOMBARDMENT_DAMAGE_RATIO, is_crit)
-	center = _korsan_bombardment_center_now()
-	for e in get_tree().get_nodes_in_group("enemies"):
-		if not is_instance_valid(e) or e.get("is_dead") == true:
+	var dmg: float = _apply_ability_crit(damage_bonus * KorsanGhostShip.DAMAGE_RATIO * mult, is_crit)
+	var waves: Dictionary = {}
+	for e in EnemyQueryScript.candidates(get_tree(), pos, radius):
+		if not is_instance_valid(e) or e.get("is_dead") == true or not e.has_method("take_damage"):
 			continue
-		if center.distance_to(e.global_position) > radius:
+		var dist: float = pos.distance_to(e.global_position)
+		if dist > radius:
 			continue
-		if e.has_method("take_damage"):
-			BalanceLogScript.tag(&"s:korsan_bombardiman")
-			e.take_damage(dmg, is_crit, 0.0, true)
+		var step: int = int(dist / KorsanGhostShip.WAVE_SPEED / KorsanGhostShip.WAVE_STEP)
+		if not waves.has(step):
+			waves[step] = []
+		waves[step].append(weakref(e))
+	for step: int in waves:
+		if step == 0:
+			_korsan_ship_hit(waves[step], dmg, is_crit)
+		else:
+			get_tree().create_timer(float(step) * KorsanGhostShip.WAVE_STEP, false).timeout.connect(_korsan_ship_hit.bind(waves[step], dmg, is_crit))
 
 
-func _spawn_korsan_bombardment_strike_fx(pos: Vector2) -> void:
-	if FxKorsanStrikeScene:
-		var fx: Node2D = FxKorsanStrikeScene.instantiate() as Node2D
-		get_tree().current_scene.add_child(fx)
-		fx.global_position = pos
-		if fx.has_method("setup"):
-			fx.setup(KorsanFxMath.STRIKE_RADIUS, Color(1.0, 0.6, 0.2))
-	if NetworkManager.net_active(self):
-		NetworkManager.send_player_vfx(multiplayer.get_unique_id(), "hitscan_impact", pos, {
-			"scene_path": "res://scenes/fx_korsan_strike.tscn",
-			"radius": KorsanFxMath.STRIKE_RADIUS,
-			"color": Color(1.0, 0.6, 0.2),
-		})
+func _korsan_ship_hit(refs: Array, dmg: float, is_crit: bool) -> void:
+	var slows: bool = has_evo("korsan_r2")
+	for ref: WeakRef in refs:
+		var e: Variant = ref.get_ref()
+		if e == null or not is_instance_valid(e) or e.get("is_dead") == true:
+			continue
+		if slows and e.has_method("apply_slow"):
+			e.apply_slow(EVO_KORSAN_SHIP_SLOW, EVO_KORSAN_SHIP_SLOW_TIME)
+		BalanceLogScript.tag(&"s:korsan_gemi")
+		e.take_damage(dmg, is_crit, 0.0, true)
 
 
 const KORSAN_PUFF_SCENES := {
@@ -3357,7 +3497,6 @@ func necro_apply_mods(u: Node) -> void:
 			u.set("volley", has_evo("necro_ef"))
 
 
-const NECRO_ARMY_ROOT_TIME := 0.6
 const NECRO_STEP := 12.0
 
 
@@ -3379,6 +3518,17 @@ func _necro_clear_end(from: Vector2, to: Vector2) -> Vector2:
 	return last
 
 
+func _necro_foot_spot(p: Vector2) -> Vector2:
+	var body := Vector2(0.0, HouseSiege.PLAYER_FEET)
+	var d: float = 0.0
+	while d <= HouseSiege.PLAYER_FEET:
+		var q: Vector2 = p + Vector2(0.0, d)
+		if not GameManager.is_position_blocked_by_walls(q) and not GameManager.is_position_blocked_by_walls(q - body):
+			return q
+		d += 2.0
+	return p
+
+
 func _necro_summon_squad(kind: String) -> void:
 	var cost: int = necro_soul_cost(kind)
 	var count: int = mini(necro_unit_cap(kind), necro_souls / maxi(cost, 1))
@@ -3387,23 +3537,44 @@ func _necro_summon_squad(kind: String) -> void:
 	necro_souls -= count * cost
 	BalanceLogScript.on_util("s:necro_savasci" if kind == "warrior" else "s:necro_okcu", "summon", float(count))
 	var dir: Vector2 = _necro_cast_dir()
-	var posed: bool = cadi_ride_host_peer == 0
-	if posed:
-		_begin_cast_root(CAST_ROOT_TIME, NecroCommand.pose_dir(dir, _facing_to_vector(facing)), NecroCommand.THROW_CLIP)
-	var release: float = NecroCommand.THROW_RELEASE if posed else 0.0
-	var from: Vector2 = _cast_hand_pos(global_position + dir, NecroCommand.THROW_HAND_PX)
-	var froms: Array = []
-	var tos: Array = []
+	var posed: bool = _necro_raise_pose(NecroCommand.pose_dir(dir, _facing_to_vector(facing)))
+	var units: Array = []
 	for i in count:
-		var spot: Vector2 = _necro_clear_end(global_position, global_position + NecroArmyMath.squad_slot(i, count, dir))
-		var land: Vector2 = spot + NECRO_SUMMON_FX_OFFSET
-		froms.append(from)
-		tos.append(land)
-		_spawn_necro_unit(kind, spot, release + NecroFxScript.CastBoltScript.flight_time(from, land), i == 0)
-	if release > 0.0:
-		get_tree().create_timer(release, false).timeout.connect(_necro_launch_bolts.bind(froms, tos, false))
-	else:
-		_necro_launch_bolts(froms, tos, false)
+		units.append(_spawn_necro_unit(kind, _necro_foot_spot(_necro_clear_end(global_position, global_position + NecroArmyMath.squad_slot(i, count, dir)))))
+	_necro_send_raise(units, posed)
+	_play_skill_sfx("necro_skeleton")
+
+
+func is_necro_raising() -> bool:
+	return _cast_root_left > 0.0 and is_instance_valid(anim) and NecroRaise.is_raise_anim(String(anim.animation))
+
+
+func _necro_raise_pose(face_dir: Vector2) -> bool:
+	if cadi_ride_host_peer != 0 or not is_instance_valid(anim):
+		return false
+	if is_necro_raising():
+		anim.stop()
+	if is_instance_valid(_necro_raise_fx):
+		_necro_raise_fx.queue_free()
+	_begin_cast_root(NecroRaise.TIME, face_dir, NecroRaise.CLIP)
+	if not is_necro_raising():
+		return false
+	_necro_raise_fx = NecroFxScript.begin_raise(get_tree(), self)
+	return true
+
+
+func _necro_send_raise(units: Array, posed: bool) -> void:
+	if not NetworkManager.net_active(self):
+		return
+	var ids: Array = []
+	var spots: Array = []
+	var codes: Array = []
+	for u: Node2D in units:
+		ids.append(str(u.get("network_instance_id")))
+		spots.append(u.global_position)
+		codes.append(int(u.call("_net_code")))
+	NetworkManager.send_player_vfx(multiplayer.get_unique_id(), "necro_order", global_position,
+		{"s": "raise", "ids": ids, "d": Vector2.ZERO, "to": spots, "c": codes, "h": posed})
 
 
 func is_necro_commanding() -> bool:
@@ -3474,42 +3645,17 @@ func _necro_send_order(step: String, units: Array, dir: Vector2, tos: Array) -> 
 
 func necro_announce_squads(peer: int) -> void:
 	for u: Variant in _necro_active_pets:
-		if is_instance_valid(u) and u.has_method("can_take_order") and u.get("is_dead") != true and not u.has_meta(&"necro_pending"):
+		if is_instance_valid(u) and u.has_method("can_take_order") and u.get("is_dead") != true:
 			NetworkManager.broadcast_pet_spawn.rpc_id(peer, multiplayer.get_unique_id(), str(u.get("scene_file_path")), str(u.get("network_instance_id")))
 
 
-func _necro_launch_bolts(froms: Array, tos: Array, impact: bool) -> void:
-	NecroFxScript.spawn_bolts(get_tree(), froms, tos, impact)
-	if NetworkManager.net_active(self) and not froms.is_empty():
-		NetworkManager.send_player_vfx(multiplayer.get_unique_id(), "necro_fx", Vector2(froms[0]), {"t": "bolt", "fr": froms, "to": tos, "i": impact})
-
-
-func _necro_hide_until_reveal(u: Node2D) -> void:
-	u.visible = false
-	u.process_mode = Node.PROCESS_MODE_DISABLED
-	u.set_meta(&"necro_pending", true)
-
-
-func _necro_reveal_unit(uv: Variant, scene_path: String, summon_fx: bool, loud: bool = true) -> void:
-	if not is_instance_valid(uv) or not (uv is Node2D) or (uv as Node).is_queued_for_deletion():
-		return
-	var u: Node2D = uv as Node2D
-	u.remove_meta(&"necro_pending")
-	if u.get("is_dead") == true or bool(u.get("expired")):
-		u.queue_free()
-		return
-	if not is_indoors:
-		u.visible = true
-		u.process_mode = Node.PROCESS_MODE_INHERIT
-	if summon_fx:
-		_spawn_necro_summon_fx(u.global_position)
+func _necro_raise_unit(u: Node2D, scene_path: String) -> void:
+	u.reset_physics_interpolation()
 	_broadcast_necro_pet_spawn(u, scene_path)
 	u.play_rise()
-	if summon_fx and loud:
-		_play_skill_sfx("necro_skeleton")
 
 
-func _spawn_necro_unit(kind: String, at: Vector2, reveal_delay: float = 0.0, loud: bool = true) -> Node2D:
+func _spawn_necro_unit(kind: String, at: Vector2) -> Node2D:
 	var scene: PackedScene = NecroArcherScene if kind == "archer" else NecroWarriorScene
 	var u: Node2D = scene.instantiate() as Node2D
 	get_tree().current_scene.add_child(u)
@@ -3519,11 +3665,7 @@ func _spawn_necro_unit(kind: String, at: Vector2, reveal_delay: float = 0.0, lou
 	u.set("health", u.get("max_health"))
 	u.set("shield", u.get("max_shield"))
 	_register_necro_pet(u)
-	if reveal_delay > 0.0:
-		_necro_hide_until_reveal(u)
-		get_tree().create_timer(reveal_delay).timeout.connect(_necro_reveal_unit.bind(u, scene.resource_path, true, loud))
-	else:
-		_necro_reveal_unit(u, scene.resource_path, true, loud)
+	_necro_raise_unit(u, scene.resource_path)
 	return u
 
 
@@ -3560,6 +3702,7 @@ func necro_reborn(rec: Dictionary) -> void:
 	var u: Node2D = _spawn_necro_army_unit(NecroSoldierScene, str(rec.get("key", "common")), pos, _necro_army_timer)
 	u.set("reborn_used", true)
 	_necro_army.append(u)
+	_necro_send_raise([u], false)
 	NecroFxScript.spawn_reborn(get_tree(), pos)
 	if NetworkManager.net_active(self):
 		NetworkManager.send_player_vfx(multiplayer.get_unique_id(), "necro_fx", pos, {"t": "reborn", "to": pos, "g": false})
@@ -3570,39 +3713,29 @@ func _skill_necro_army() -> void:
 	var count: int = NecroArmyMath.EVO_ARMY_SIZE if has_evo("necro_r1") else NecroArmyMath.ARMY_SIZE
 	var dur: float = NecroArmyMath.EVO_ARMY_DURATION if has_evo("necro_r1") else NecroArmyMath.ARMY_DURATION
 	_necro_army_timer = dur
-	_begin_cast_root(NECRO_ARMY_ROOT_TIME, Vector2.ZERO, "cast")
-	var froms: Array = []
-	var tos: Array = []
+	var posed: bool = _necro_raise_pose(Vector2.ZERO)
 	var keys: Array[String] = NecroArmyMath.army_units(count)
 	for i in keys.size():
 		var at: Vector2 = global_position + NecroArmyMath.army_slot(i, keys.size())
 		if GameManager.is_position_blocked_by_walls(at):
 			at = global_position
-		_necro_army.append(_necro_army_bolt_unit(NecroSoldierScene, keys[i], at, dur, froms, tos))
+		_necro_army.append(_spawn_necro_army_unit(NecroSoldierScene, keys[i], _necro_foot_spot(at), dur))
 	if has_evo("necro_r2"):
 		for i in NecroArmyMath.ARMY_MAGE_COUNT:
 			var at: Vector2 = global_position + NecroArmyMath.army_mage_slot(i)
 			if GameManager.is_position_blocked_by_walls(at):
 				at = global_position
-			_necro_army.append(_necro_army_bolt_unit(NecroArmyMageScene, "mage", at, dur, froms, tos))
+			_necro_army.append(_spawn_necro_army_unit(NecroArmyMageScene, "mage", _necro_foot_spot(at), dur))
 	if has_evo("necro_rf"):
-		_necro_commander = _necro_army_bolt_unit(NecroCommanderScene, "knight", global_position + Vector2(0.0, -26.0), dur, froms, tos)
+		_necro_commander = _spawn_necro_army_unit(NecroCommanderScene, "knight", _necro_foot_spot(_necro_clear_end(global_position, global_position + Vector2(0.0, -26.0))), dur)
 		_necro_army.append(_necro_commander)
-	_necro_launch_bolts(froms, tos, true)
+	_necro_send_raise(_necro_army, posed)
 	_enter_shaman_totem_cooldown(3)
 	BalanceLogScript.on_util("s:necro_ordu", "summon", float(_necro_army.size()))
 	_play_skill_sfx("necro_skull")
 
 
-func _necro_army_bolt_unit(scene: PackedScene, key: String, at: Vector2, dur: float, froms: Array, tos: Array) -> Node2D:
-	var from: Vector2 = _cast_hand_pos(at)
-	var land: Vector2 = at + NECRO_SUMMON_FX_OFFSET
-	froms.append(from)
-	tos.append(land)
-	return _spawn_necro_army_unit(scene, key, at, dur, NecroFxScript.CastBoltScript.flight_time(from, land))
-
-
-func _spawn_necro_army_unit(scene: PackedScene, key: String, at: Vector2, dur: float, reveal_delay: float = 0.0) -> Node2D:
+func _spawn_necro_army_unit(scene: PackedScene, key: String, at: Vector2, dur: float) -> Node2D:
 	var u: Node2D = scene.instantiate() as Node2D
 	get_tree().current_scene.add_child(u)
 	u.global_position = at
@@ -3612,11 +3745,7 @@ func _spawn_necro_army_unit(scene: PackedScene, key: String, at: Vector2, dur: f
 	if is_indoors:
 		u.visible = false
 		u.process_mode = Node.PROCESS_MODE_DISABLED
-	if reveal_delay > 0.0:
-		_necro_hide_until_reveal(u)
-		get_tree().create_timer(reveal_delay).timeout.connect(_necro_reveal_unit.bind(u, scene.resource_path, false))
-	else:
-		_necro_reveal_unit(u, scene.resource_path, false)
+	_necro_raise_unit(u, scene.resource_path)
 	return u
 
 
@@ -3647,21 +3776,6 @@ func _necro_end_army(refund: bool) -> void:
 
 func necro_commander_alive() -> bool:
 	return is_instance_valid(_necro_commander) and _necro_commander.get("is_dead") != true
-
-
-const FxNecroSummonScene := preload("res://scenes/fx_necro_summon.tscn")
-const NECRO_SUMMON_FX_OFFSET := Vector2(0, 10)
-
-
-func _spawn_necro_summon_fx(pet_pos: Vector2) -> void:
-	var pos: Vector2 = pet_pos + NECRO_SUMMON_FX_OFFSET
-	var fx: Node2D = FxNecroSummonScene.instantiate() as Node2D
-	get_tree().current_scene.add_child(fx)
-	fx.global_position = pos
-	if NetworkManager.net_active(self):
-		NetworkManager.send_player_vfx(multiplayer.get_unique_id(), "hitscan_impact", pos, {
-			"scene_path": FxNecroSummonScene.resource_path,
-		})
 
 
 func _process_necro(delta: float) -> void:
@@ -3890,6 +4004,8 @@ func _stat_regen_amount() -> float:
 		stat_regen += item_vitamin_regen_bonus
 	if has_passive("anka_kusunun_kalbi") and health < max_health * Items.frac("anka_kusunun_kalbi", "hp"):
 		stat_regen *= Items.val("anka_kusunun_kalbi", "mult")
+	if _mt.has("agir_zirh"):
+		stat_regen *= 1.0 - _mt_v("agir_zirh", "regen")
 	return stat_regen
 
 
@@ -3920,11 +4036,8 @@ func _shield_regen_live_mult() -> float:
 
 func _process_regen(delta: float) -> void:
 	var stat_regen: float = _stat_regen_amount()
-	_meta_breath_check()
-	if _meta_breath_left > 0.0:
-		_meta_breath_left -= delta
-		if health < max_health:
-			_health_regen_tick_pending += _meta_breath_rate * delta
+	if not _meta_breath_heals.is_empty():
+		_health_regen_tick_pending += _meta_breath_step(delta)
 	if stat_regen > 0.0 and health < max_health:
 		_health_regen_tick_pending += stat_regen / STAT_REGEN_INTERVAL * heal_power_mult() * delta
 	var total_regen: float = heal_regen_bonus * heal_power_mult()
@@ -4315,13 +4428,15 @@ func _update_animation(is_moving: bool) -> void:
 			return
 	if (_shaman_golem_active or _golem_unform_left > 0.0) and _update_shaman_golem_animation(is_moving):
 		return
-	if is_assasin_dashing and _play_dash_pose(_assasin_dash_pose_dir):
-		return
 	if _talon_dashing and _play_dash_pose(_talon_dash_pose_dir):
 		return
 	if Time.get_ticks_msec() < _assasin_dash2_moving_until_msec and _play_dash_pose(_assasin_dash_pose_dir):
 		return
 	if _matthew_q_dashing and _play_matthew_q_pose():
+		return
+	if _play_arashi_pose():
+		return
+	if _play_pixie_fly():
 		return
 	if _dmc_e_active and anim.sprite_frames != null and anim.sprite_frames.has_animation("run_" + facing):
 		if anim.animation != "run_" + facing:
@@ -4411,7 +4526,7 @@ func _mining_possible() -> bool:
 		return false
 	if _hadime_ghost_active or _hadime_q_active or _reading_ui_active or _paladin_movement_locked or _menu_input_locked or is_chat_typing:
 		return false
-	if is_assasin_dashing or _talon_dashing or _matthew_q_dashing or is_buyucu_channeling or is_buyucu_hand_casting() or _buyucu_nova_focus_timer > 0.0 or _melek_ascending() or _knockback_velocity.length() > 20.0:
+	if _talon_dashing or _matthew_q_dashing or is_buyucu_channeling or is_buyucu_hand_casting() or _buyucu_nova_focus_timer > 0.0 or _melek_ascending() or _knockback_velocity.length() > 20.0:
 		return false
 	return anim.sprite_frames.has_animation(CharAnim.MINE_ANIM_PREFIX + facing)
 
@@ -4495,6 +4610,8 @@ var _reading_ui_active: bool = false
 
 
 func _play_action_anim(clip: String) -> void:
+	if oakley_channeling():
+		return
 	if _golem_unform_left > 0.0 or (_shaman_golem_active and not ShamanGolemMath.is_golem_anim(clip)):
 		return
 	anim.speed_scale = 1.0
@@ -4551,7 +4668,7 @@ func _cast_hand_pos(toward: Vector2 = Vector2.ZERO, table: Dictionary = CharAnim
 
 
 func _play_hurt_animation() -> void:
-	if _vampir_bat_form_active or _pembe_e_active or _pembe_r_active or _pembe_charging or _oakley_holding or _korsan_leaping or is_vampir_draining() or is_hadime_ritual() or is_melek_bonding() or is_necro_commanding() or is_buyucu_hand_casting() or _buyucu_meteor_channel_active or not is_instance_valid(anim):
+	if _vampir_bat_form_active or _pembe_e_active or _pembe_r_active or _pembe_charging or _oakley_holding or _korsan_leaping or is_vampir_draining() or is_hadime_ritual() or is_melek_bonding() or is_necro_commanding() or is_necro_raising() or is_buyucu_hand_casting() or _buyucu_meteor_channel_active or not is_instance_valid(anim):
 		return
 	if is_stunned or _cc_flung:
 		return
@@ -4566,7 +4683,7 @@ func _play_hurt_animation() -> void:
 
 
 func on_food_picked_up() -> void:
-	if is_dead or is_downed or _vampir_bat_form_active or is_vampir_draining() or is_hadime_ritual() or is_melek_bonding() or is_necro_commanding() or is_buyucu_hand_casting() or _buyucu_meteor_channel_active or not is_instance_valid(anim):
+	if is_dead or is_downed or _vampir_bat_form_active or is_vampir_draining() or is_hadime_ritual() or is_melek_bonding() or is_necro_commanding() or is_necro_raising() or is_buyucu_hand_casting() or _buyucu_meteor_channel_active or not is_instance_valid(anim):
 		return
 	var clip: String = CharAnim.pick(anim.sprite_frames, ["eat_" + facing])
 	if clip != "":
@@ -4727,6 +4844,12 @@ func is_indoors_now() -> bool:
 	return is_indoors
 
 
+func is_untouchable_now() -> bool:
+	return is_revive_invulnerable or _item_invuln_timer > 0.0 or _spirit_invuln_timer > 0.0 \
+			or Time.get_ticks_msec() < _enchant_invuln_until_msec or _pembe_r_active or is_golem_transforming() \
+			or _matthew_q_dashing or _evo_talon_ghost_dash or _ark_dodging()
+
+
 func set_combat_active(active: bool) -> void:
 	var mode: ProcessMode = Node.PROCESS_MODE_INHERIT if active else Node.PROCESS_MODE_DISABLED
 	for w in owned_weapon_nodes:
@@ -4758,7 +4881,7 @@ func _apply_meta_upgrades() -> void:
 	health_changed.emit(health, max_health)
 	lifesteal_percent += MetaUpgrades.bonus("lifesteal")
 	speed_card_percent += MetaUpgrades.bonus("speed")
-	shield_max_percent += MetaUpgrades.bonus("shield_amount")
+	item_shield_power_flat += MetaUpgrades.bonus("shield_flat")
 	item_shield_regen_flat += MetaUpgrades.bonus("shield_regen")
 	heal_shield_power += MetaUpgrades.bonus("heal_power")
 	crit_chance_bonus = minf(1.0, crit_chance_bonus + MetaUpgrades.bonus("crit_chance"))
@@ -4776,13 +4899,12 @@ func _apply_meta_upgrades() -> void:
 
 var _mt: Dictionary = {}
 var _meta_dmg_mult: float = 1.0
+var all_damage_percent: float = 0.0
+var shielded_damage_reduction: float = 0.0
 var _meta_rage_stacks: int = 0
 var _meta_rage_until_msec: int = 0
-var _meta_cheat_death_used: bool = false
 var _meta_shield_burst_ready_msec: int = 0
-var _meta_breath_ready_msec: int = 0
-var _meta_breath_left: float = 0.0
-var _meta_breath_rate: float = 0.0
+var _meta_breath_heals: Array = []
 var _meta_blood_kills: int = 0
 var _meta_blood_ap: float = 0.0
 
@@ -4820,16 +4942,19 @@ func _apply_meta_tree_fx() -> void:
 		speed_card_percent -= _mt_v("dev", "speed")
 	if _mt.has("kumarbaz"):
 		luck += _mt_v("kumarbaz", "luck")
+	if _mt.has("kana_susamis"):
+		lifesteal_percent += _mt_v("kana_susamis", "ls")
 	if _mt.has("bilge"):
 		exp_gain_percent += _mt_v("bilge", "exp")
 
 
 func meta_tree_hit(amount: float, is_crit: bool) -> Array:
+	amount *= 1.0 + all_damage_percent
 	if _mt.is_empty():
 		return [amount, is_crit]
 	var a: float = amount * _meta_dmg_mult
-	if _mt.has("ruh_kilici") and item_shield_max > 0.0 and item_shield_hp >= item_shield_max * _mt_v("ruh_kilici", "shield"):
-		a *= 1.0 + _mt_v("ruh_kilici", "dmg")
+	if _mt.has("katlanilmaz_aci") and item_shield_hp <= 0.0:
+		a *= 1.0 + _mt_v("katlanilmaz_aci", "dmg")
 	return [a, is_crit]
 
 
@@ -4871,6 +4996,14 @@ func _meta_shield_regen_mult() -> float:
 	return m
 
 
+func _meta_barrier_mult() -> float:
+	return 1.0 - _mt_v("guclu_bariyer", "cut") if _mt.has("guclu_bariyer") else 1.0
+
+
+func _shield_loss_mult() -> float:
+	return maxf(_special_dmg_shield_mult * _meta_barrier_mult(), 0.01)
+
+
 func meta_gold_mult() -> float:
 	return 1.0 + _mt_v("hazine_avcisi", "gold") if _mt.has("hazine_avcisi") else 1.0
 
@@ -4904,15 +5037,62 @@ func _meta_shield_burst() -> void:
 	_spawn_floating_text(Loc.t("Kalkan Patlaması!"), Color(0.55, 0.75, 0.95), true)
 
 
-func _meta_breath_check() -> void:
-	if not _mt.has("ikinci_nefes") or is_dead or _meta_breath_left > 0.0 or Time.get_ticks_msec() < _meta_breath_ready_msec:
+func _pet_shielded_cut(amount: float, shield_up: bool) -> float:
+	if shielded_damage_reduction <= 0.0 or not shield_up or item_shield_hp <= 0.0:
+		return amount
+	BalanceLogScript.on_prevented(KaplumbagaKabukScript.SRC, amount * shielded_damage_reduction)
+	return amount * (1.0 - shielded_damage_reduction)
+
+
+func _pet_shield_broke() -> void:
+	var sp: Node = get_node_or_null(SimplePetScript.NODE_NAME)
+	if sp == null or not is_instance_of(sp.act, KaplumbagaKabukScript) or not sp.act.ready_to_act():
 		return
-	if health <= 0.0 or health >= max_health * _mt_v("ikinci_nefes", "hp"):
+	heal_shield(item_shield_max * PetCatalog.KAPLUMBAGA_SHIELD_RATIO, true, false, StringName(KaplumbagaKabukScript.SRC))
+	if item_shield_hp <= 0.0:
 		return
-	_meta_breath_ready_msec = Time.get_ticks_msec() + int(_mt_v("ikinci_nefes", "cd") * 1000.0)
-	_meta_breath_left = _mt_v("ikinci_nefes", "time")
-	_meta_breath_rate = max_health * _mt_v("ikinci_nefes", "heal") / maxf(0.1, _meta_breath_left)
-	_spawn_floating_text(Loc.t("İkinci Nefes!"), Color(0.4, 0.9, 0.45), true)
+	sp.act.on_shield_restored()
+	if shield_visual == null:
+		return
+	_bubble_active = true
+	_mana_show_timer = maxf(_mana_show_timer, ShieldVisualScript.SHELL_SHOW_TIME)
+	shield_visual.set_shield_type(_owned_shield_type_key())
+	shield_visual.open_shell()
+
+
+func _meta_hit_cap(dmg: float) -> float:
+	return minf(dmg, max_health * _mt_v("agir_zirh", "cap")) if _mt.has("agir_zirh") else dmg
+
+
+func _meta_breath_on_hit() -> void:
+	if not _mt.has("ikinci_nefes"):
+		return
+	if health <= 0.0:
+		_meta_breath_heals.clear()
+		return
+	if health >= max_health * _mt_v("ikinci_nefes", "hp"):
+		return
+	if _meta_breath_heals.is_empty():
+		_spawn_floating_text(Loc.t("İkinci Nefes!"), Color(0.4, 0.9, 0.45), true)
+	var time: float = _mt_v("ikinci_nefes", "time")
+	_meta_breath_heals.append(Vector2((max_health - health) * _mt_v("ikinci_nefes", "heal") / time, time))
+
+
+func _meta_breath_step(delta: float) -> float:
+	var sum: float = 0.0
+	for i in range(_meta_breath_heals.size() - 1, -1, -1):
+		var h: Vector2 = _meta_breath_heals[i]
+		sum += h.x * minf(delta, h.y)
+		h.y -= delta
+		if h.y <= 0.0:
+			_meta_breath_heals.remove_at(i)
+		else:
+			_meta_breath_heals[i] = h
+	return sum if health < max_health else 0.0
+
+
+func pet_cd_rate() -> float:
+	return 1.0 / (1.0 - _mt_v("yoldas_bagi", "cdr")) if _mt.has("yoldas_bagi") else 1.0
 
 
 func get_pickup_range() -> float:
@@ -4993,7 +5173,6 @@ var _special_dmg_kind: String = ""
 const KARDES_FROST_SLOW := 0.4
 const KARDES_FROST_TIME := 2.5
 const KARDES_SHOCK_STUN := 0.35
-const KARDES_SHOCK_IMMUNE_MSEC := 2000
 var _enemy_burn_timer: float = 0.0
 var _enemy_burn_dps: float = 0.0
 var _enemy_burn_tick_timer: float = 0.0
@@ -5033,21 +5212,19 @@ func take_special_damage(amount: float, source: Node2D, kind: String) -> void:
 		if kind == "kardes_spin":
 			_minotaur_hit_msec = Time.get_ticks_msec()
 	if kind == "kardes_frost" and not is_dead and health + item_shield_hp < before:
-		apply_pvp_slow(KARDES_FROST_SLOW, KARDES_FROST_TIME)
+		_creature_slow(KARDES_FROST_SLOW, KARDES_FROST_TIME)
 	if kind == "kardes_shock" and not is_dead and health + item_shield_hp < before:
-		if Time.get_ticks_msec() - _kardes_shock_msec >= KARDES_SHOCK_IMMUNE_MSEC:
-			_kardes_shock_msec = Time.get_ticks_msec()
-			apply_stun(KARDES_SHOCK_STUN)
+		_creature_stun(KARDES_SHOCK_STUN)
 	if ENEMY_POISON_BY_KIND.has(kind) and not is_dead and health + item_shield_hp < before:
 		apply_enemy_poison(float(ENEMY_POISON_BY_KIND[kind]))
 	if kind == "golem_slam" and not is_dead and health + item_shield_hp < before:
 		var slam: Dictionary = (load("res://scripts/enemy_abilities.gd") as GDScript).GOLEM_SLAM
-		apply_stone_slow(float(slam["slow"]), float(slam["slow_t"]))
+		_creature_slow(float(slam["slow"]), float(slam["slow_t"]), true)
 	if kind == "medusa_gaze" and not is_dead and health + item_shield_hp < before:
 		if gaze_toward:
-			apply_petrify(MEDUSA_PETRIFY_TIME)
+			_creature_stun(MEDUSA_PETRIFY_TIME, true)
 		else:
-			apply_stone_slow(MEDUSA_SLOW_PCT, MEDUSA_SLOW_TIME)
+			_creature_slow(MEDUSA_SLOW_PCT, MEDUSA_SLOW_TIME, true)
 
 
 const ENEMY_POISON_DURATION := 4.0
@@ -5191,12 +5368,15 @@ func _update_balance_windows() -> void:
 	BalanceLogScript.set_window("s:talon_ayna", _talon_mirror_form_active, true)
 	BalanceLogScript.set_window("s:assasin_gorunmez", assasin_mastery_active(), false)
 	BalanceLogScript.set_window("s:ruhani_adc", spirit_state == "active" and get_spirit_id() == SpiritualSkillsScript.ADC, false)
+	BalanceLogScript.set_window("s:ruhani_hucum", _hucum_timer > 0.0 and get_spirit_id() == SpiritualSkillsScript.HUCUM, false)
+	BalanceLogScript.set_window("s:ruhani_zaman", spirit_state == "active" and get_spirit_id() == SpiritualSkillsScript.ZAMAN, false)
 	BalanceLogScript.set_window("s:evcil_slime", _slime_buff_timer > 0.0, false)
+	BalanceLogScript.set_window(AriBalScript.SRC, _honey_timer > 0.0, false)
 	BalanceLogScript.set_window("s:hadime_pasif", _hadime_ghost_active, false)
 
 
 func _note_skill_dodge(amount: float, stat_dodge: float) -> void:
-	var parts := {"s:elara_sivisma": _current_elara_evasion_dodge(), "s:assasin_dash2": _assasin_evade_dodge(), "s:cadi_supurge": _cadi_ride_dodge()}
+	var parts := {"s:elara_sivisma": _current_elara_evasion_dodge(), "s:assasin_dash2": _assasin_evade_dodge(), "s:cadi_supurge": _cadi_ride_dodge(), "s:assasin_dash": _assasin_knot_dodge()}
 	var total: float = stat_dodge
 	for k in parts:
 		total += float(parts[k])
@@ -5250,7 +5430,7 @@ func take_pvp_damage(amount: float, attacker_peer: int, _is_crit: bool = false) 
 
 
 func take_damage(amount: float, source: Node2D = null) -> void:
-	if is_dead or in_limbo or GameManager.run_surrendered:
+	if is_dead or in_limbo or GameManager.run_surrendered or not is_inside_tree():
 		return
 	amount *= Enemy.damage_mult_of(source)
 	if not _skip_early_softening:
@@ -5289,14 +5469,14 @@ func take_damage(amount: float, source: Node2D = null) -> void:
 	if is_buyucu_airborne():
 		BalanceLogScript.on_prevented("s:buyucu_meteor", amount)
 		return
-	if is_assasin_dashing:
-		BalanceLogScript.on_prevented("s:assasin_dash", amount)
-		return
 	if is_leap_untargetable():
 		BalanceLogScript.on_prevented("s:korsan_sicrayis", amount)
 		return
 	if _matthew_q_dashing:
 		BalanceLogScript.on_prevented("s:matthew_simsek_hucumu", amount)
+		return
+	if _ark_dodging():
+		BalanceLogScript.on_prevented("s:arashi_takla", amount)
 		return
 	if is_revive_invulnerable:
 		return
@@ -5349,7 +5529,7 @@ func take_damage(amount: float, source: Node2D = null) -> void:
 		return
 
 	var stat_dodge: float = minf(dodge_cap(), dodge_chance + item_move_dodge_active)
-	var effective_dodge: float = clamp(stat_dodge + _current_elara_evasion_dodge() + _assasin_evade_dodge() + _cadi_ride_dodge(), 0.0, 1.0)
+	var effective_dodge: float = clamp(stat_dodge + _current_elara_evasion_dodge() + _assasin_evade_dodge() + _cadi_ride_dodge() + _assasin_knot_dodge(), 0.0, 1.0)
 	if not _special_dmg_is_dot and effective_dodge > 0.0 and randf() < effective_dodge:
 		_note_skill_dodge(amount, stat_dodge)
 		_spawn_floating_text("SIYRILDI", Color(0.7, 0.95, 1.0))
@@ -5382,6 +5562,7 @@ func take_damage(amount: float, source: Node2D = null) -> void:
 		if amount <= 0.0:
 			return
 
+	amount = _pet_shielded_cut(amount, mana_shield_on)
 	var remaining: float = amount
 	_shield_combat_timer = SAVAS_COMBAT_WINDOW
 	var shield_absorbed_hit: bool = false
@@ -5402,19 +5583,23 @@ func take_damage(amount: float, source: Node2D = null) -> void:
 			shield_absorbed_hit = true
 			_spawn_floating_text("%d" % int(round(borrowed)), Color(0.6, 0.85, 1.0))
 	if mana_shield_on and item_shield_hp > 0 and effective_protection > 0.0:
-		var absorbed: float = min(item_shield_hp / maxf(_special_dmg_shield_mult, 0.01), amount * effective_protection)
+		var loss_mult: float = _shield_loss_mult()
+		var absorbed: float = min(item_shield_hp / loss_mult, amount * effective_protection)
 		var shield_cost_mult: float = PALADIN_ULTI_SHIELD_COST_MULT if paladin_zone_active else 1.0
-		item_shield_hp = maxf(0.0, item_shield_hp - absorbed * shield_cost_mult * _special_dmg_shield_mult)
+		var shield_loss: float = absorbed * shield_cost_mult * loss_mult
+		item_shield_hp = maxf(0.0, item_shield_hp - shield_loss)
+		if item_shield_hp < 0.0001:
+			item_shield_hp = 0.0
 		if paladin_zone_active:
 			BalanceLogScript.on_prevented("s:sovalye_kubbe", absorbed * (1.0 - shield_cost_mult) * _special_dmg_shield_mult)
 		if paladin_zone_active and item_shield_hp <= 0.0:
 			_paladin_shield_broke = true
-		_kalkan_bagi_mirror(-(absorbed * shield_cost_mult * _special_dmg_shield_mult))
+		_kalkan_bagi_mirror(-shield_loss)
 		remaining -= absorbed
 		shield_absorbed_hit = true
 		item_shield_regen_delay = _shield_hit_regen_delay()
 		item_shield_changed.emit(item_shield_hp, item_shield_max)
-		_spawn_floating_text("%d" % int(round(absorbed)), Color(1.0, 1.0, 1.0))
+		_spawn_floating_text("%d" % int(round(absorbed * _meta_barrier_mult())), Color(1.0, 1.0, 1.0))
 		var impact_angle: float = randf_range(0.0, TAU)
 		if source and is_instance_valid(source):
 			impact_angle = (source.global_position - global_position).angle()
@@ -5435,6 +5620,8 @@ func take_damage(amount: float, source: Node2D = null) -> void:
 				"with_ring": true,
 				"broke": shield_broke
 			})
+		if shield_broke:
+			_pet_shield_broke()
 		shield_hit_sound.pitch_scale = randf_range(0.95, 1.08)
 		shield_hit_sound.play()
 
@@ -5447,7 +5634,9 @@ func take_damage(amount: float, source: Node2D = null) -> void:
 	var effective_damage: float = max(remaining, 1.0) * damage_taken_mult * talon_mult
 	if talon_mult < 1.0:
 		BalanceLogScript.on_prevented("s:talon_pasif", max(remaining, 1.0) * damage_taken_mult * (1.0 - talon_mult))
+	effective_damage = _meta_hit_cap(effective_damage)
 	health -= effective_damage
+	_meta_breath_on_hit()
 	health_changed.emit(health, max_health)
 	_spawn_floating_text("%d" % int(round(effective_damage)), Color(1.0, 1.0, 1.0))
 	MobileUIScript.vibrate_hit(effective_damage / maxf(max_health, 1.0))
@@ -5478,13 +5667,6 @@ func die() -> void:
 	if is_downed or is_dead or _die_pending:
 		return
 	if _enchant_cheat_death():
-		return
-	if _mt.has("olumsuz_irade") and not _meta_cheat_death_used:
-		_meta_cheat_death_used = true
-		health = 1.0
-		_item_invuln_timer = maxf(_item_invuln_timer, _mt_v("olumsuz_irade", "invuln"))
-		health_changed.emit(health, max_health)
-		_spawn_floating_text(Loc.t("Ölümsüz İrade!"), Color(0.94, 0.75, 0.44), true)
 		return
 	CameraShakeScript.add(0.7)
 	_pvp_report_death()
@@ -5661,6 +5843,8 @@ func _pvp_respawn() -> void:
 	is_stunned = false
 	_pvp_slow_left = 0.0
 	_pvp_slow_pct = 0.0
+	_creature_hard_immune = 0.0
+	_creature_slow_immune = 0.0
 	_knockback_velocity = Vector2.ZERO
 	health = max_health
 	if item_shield_max > 0.0:
@@ -5704,6 +5888,7 @@ func _go_down() -> void:
 	_shaman_golem_on_go_down()
 	_oakley_end_hold()
 	_dmc_end_e()
+	_ark_end_all()
 	EventSfx.play(get_tree(), &"self_down")
 	BalanceLogScript.note_down(false)
 	is_downed = true
@@ -5866,6 +6051,12 @@ func grant_revive_invulnerability(duration: float = REVIVE_INVULNERABILITY_TIME)
 
 func _finalize_death() -> void:
 	_oakley_end_hold()
+	if not is_downed:
+		_hadime_on_go_down()
+		_buyucu_cancel_cast()
+		_shaman_golem_on_go_down()
+		_dmc_end_e()
+		_ark_end_all()
 	BalanceLogScript.note_down(true)
 	if not is_downed:
 		EventSfx.play(get_tree(), &"self_down")
@@ -6180,6 +6371,7 @@ func _nice_up(value: float, step: float = 0.5) -> float:
 func apply_upgrade(id: String, tier: int = 1) -> void:
 	upgrade_counts[id] = upgrade_counts.get(id, 0) + 1
 	upgrade_log.append([id, tier])
+	_honey_capped(false)
 	var tier_mult: float = 1.0 + float(tier - 1) * 0.3
 	match id:
 		"speed":
@@ -6230,7 +6422,7 @@ func apply_upgrade(id: String, tier: int = 1) -> void:
 			weapon_range_bonus += 0.12 * tier_mult
 			_apply_weapon_bonuses()
 		"dodge":
-			var dodge_gain: float = _nice_up(0.025 * 1.3, 0.005) * tier_mult
+			var dodge_gain: float = 0.02 * tier_mult
 			dodge_chance = min(1.0, dodge_chance + dodge_gain)
 		"knockback":
 			var knockback_bonus: float = 70.0 * tier_mult
@@ -6247,8 +6439,8 @@ func apply_upgrade(id: String, tier: int = 1) -> void:
 			heal_shield_power += TierSystem.heal_power_card_for_tier(tier)
 		"cooldown_reduction":
 			var _cdr_before: float = get_cooldown_reduction()
-			if cooldown_reduction_percent < COOLDOWN_REDUCTION_CAP:
-				cooldown_reduction_percent = min(COOLDOWN_REDUCTION_CAP, cooldown_reduction_percent + 0.04 * tier_mult)
+			if cooldown_reduction_percent < cooldown_reduction_cap():
+				cooldown_reduction_percent = min(cooldown_reduction_cap(), cooldown_reduction_percent + 0.04 * tier_mult)
 			if skill_state == "cooldown":
 				var raw_cd: float = _skill_timing_for(get_skill_character_id()).get("cooldown", DEFAULT_SKILL_COOLDOWN)
 				var new_cd: float = raw_cd * (1.0 - get_cooldown_reduction())
@@ -6268,6 +6460,7 @@ func apply_upgrade(id: String, tier: int = 1) -> void:
 	if LevelSpecialCardsScript.has_cost(id) and not LevelSpecialCardsScript.is_trade(id):
 		_trade_apply_stat(LevelSpecialCardsScript.cost_stat(id), LevelSpecialCardsScript.cost_value(id, tier), false)
 		_apply_weapon_bonuses()
+	_honey_capped(true)
 	stats_changed.emit()
 
 
@@ -6301,8 +6494,6 @@ func _trade_apply_stat(stat: String, amount: float, gain: bool) -> void:
 			refresh_shield_stats()
 		"crit_chance":
 			crit_chance_bonus = clampf(crit_chance_bonus + (amount if gain else -amount), 0.0, 1.0)
-		"crit_damage":
-			crit_damage_bonus = maxf(0.0, crit_damage_bonus + (amount if gain else -amount))
 		"dodge":
 			dodge_chance = clampf(dodge_chance + (amount if gain else -amount), 0.0, 1.0)
 
@@ -6342,7 +6533,7 @@ const SKILL_SHIELD_COST_PERCENT_OF_MAX := 0.08
 const SKILL_SHIELD_COST_FLAT := 40.0
 
 func _has_enough_ability_shield(cost: float) -> bool:
-	if _mt.has("kan_buyusu"):
+	if pixie_free_skills():
 		return true
 	return cost <= 0.0 or item_shield_hp + _kalkan_bagi_borrowable_shield() >= cost
 
@@ -6360,11 +6551,7 @@ func give_shield_to_house(amount: float) -> float:
 
 
 func _spend_ability_shield_cost(amount: float) -> void:
-	if amount <= 0.0:
-		return
-	if _mt.has("kan_buyusu"):
-		health = maxf(minf(health, 1.0), health - amount * _mt_v("kan_buyusu", "hp_rate"))
-		health_changed.emit(health, max_health)
+	if amount <= 0.0 or pixie_free_skills():
 		return
 	var from_own: float = minf(item_shield_hp, amount)
 	if from_own > 0.0:
@@ -6385,7 +6572,7 @@ func _activate_skill2() -> void:
 	var skill2_shield_cost: float = _skill2_base_cost()
 	if skill2_id == PembeMath.WALL_SKILL_ID:
 		skill2_shield_cost *= PembeMath.wall_cost_mult(_pembe_wall_reach)
-	var is_shield_related_skill2: bool = (skill2_id == 10 and GameManager.selected_char_id != 2) or skill2_id == 26 or skill2_id == 22 or skill2_id == 38 or skill2_id == 12 or _evo_skill_free("skill2")
+	var is_shield_related_skill2: bool = (skill2_id == 10 and GameManager.selected_char_id != 2) or skill2_id == 26 or skill2_id == 22 or skill2_id == 38 or skill2_id == 12 or skill2_id == PixieMath.E_SKILL_ID or _evo_skill_free("skill2")
 	if skill2_id == 41:
 		if not _vampir_try_pay_health(_vampir_skill_health_cost(VAMPIR_SKILL_COST_PERCENT), true):
 			return
@@ -6419,6 +6606,7 @@ func _activate_skill2() -> void:
 		47: _skill_hadime_black_hole()
 		52: _skill_cadi_broom()
 		54: _skill_pembe_wall()
+		64: _skill_pixie_wings()
 
 
 func _end_skill2_effects() -> void:
@@ -6463,6 +6651,8 @@ func _activate_skill3() -> void:
 		return
 	var use_ulti_tier: bool = true
 	var skill3_shield_cost: float = (item_shield_max * (SKILL_SHIELD_COST_PERCENT_OF_MAX if use_ulti_tier else SKILL2_SHIELD_COST_PERCENT_OF_MAX) + (SKILL_SHIELD_COST_FLAT if use_ulti_tier else SKILL2_SHIELD_COST_FLAT)) * (1.0 - item_skill_shield_cost_reduction)
+	if skill3_id == AssasinKnotMath.SKILL_ID and assasin_knot_blocked():
+		return
 	if skill3_id == 42:
 		if is_indoors:
 			return
@@ -6486,39 +6676,40 @@ func _activate_skill3() -> void:
 	_pet_on_ult_used()
 	if skill3_id == 32:
 		facing = "down"
-	if skill3_id != PembeMath.R_SKILL_ID and skill3_id != DemirciMath.R_SKILL_ID:
+	if skill3_id == ArashiMath.R_SKILL_ID:
+		_notify_enchants_skill_used()
+	elif skill3_id != PembeMath.R_SKILL_ID and skill3_id != DemirciMath.R_SKILL_ID:
 		_play_cast_animation()
 	match skill3_id:
 		49: _skill_shaman_golem()
 		31: _skill_elara_double_fire()
 		42: _vampir_start_bats()
-		16: _skill_assasin_dash()
+		16: _skill_assasin_knot()
 		32: _skill_melek_fear()
 		11: _skill_paladin_ulti()
 		39: _skill_oakley_tree()
-		34: _skill_korsan_bombardment()
+		34: _skill_korsan_ghost_ship()
 		37: _skill_talon_mirror_form()
 		44: _skill_necro_army()
 		48: _skill_hadime_nightmare()
 		9: _skill_shield_dome()
 		56: _skill_pembe_beam()
 		59: _skill_demirci_r()
+		62: _skill_arashi_tornado()
+		65: _skill_pixie_wish()
 
 
 func _end_skill3_effects() -> void:
 	match get_skill3_id():
 		59:
 			_dmc_end_r()
+		62:
+			_ark_end_r()
 		56:
 			if _pembe_r_active:
 				_end_pembe_beam()
 		16:
-			is_assasin_dashing = false
-			if _assasin_dash_fx and is_instance_valid(_assasin_dash_fx):
-				_stop_and_broadcast_skill_fx(_assasin_dash_fx)
-				_assasin_dash_fx = null
-			if not (skill_state == "active" and get_skill_character_id() == 30):
-				modulate = Color(1, 1, 1, 1)
+			_end_assasin_knot()
 		11:
 			if paladin_zone_active:
 				_paladin_barrier_break()
@@ -6568,7 +6759,9 @@ func _activate_skill() -> void:
 	skill_timer = _skill_duration
 	skill_total_elapsed = 0.0
 	_talon_add_passive_stack()
-	if char_id != PembeMath.FLIGHT_SKILL_ID and char_id != DemirciMath.Q_SKILL_ID:
+	if char_id == ArashiMath.Q_SKILL_ID:
+		_notify_enchants_skill_used()
+	elif char_id != PembeMath.FLIGHT_SKILL_ID and char_id != DemirciMath.Q_SKILL_ID:
 		_play_cast_animation()
 	match char_id:
 		1: _skill_heal()
@@ -6580,6 +6773,8 @@ func _activate_skill() -> void:
 		27: _skill_shaman_boulder()
 		55: _skill_pembe_flight()
 		57: _skill_demirci_q()
+		60: _skill_arashi_punch()
+		63: _skill_pixie_glow()
 		6: _skill_haste()
 		7: _skill_heal_aura()
 		43: _skill_matthew_lightning_strike()
@@ -6595,6 +6790,8 @@ func _end_skill_effects() -> void:
 		_end_pembe_flight()
 	if _dmc_q_active:
 		_dmc_q_burst()
+	if _ark_step > 0:
+		_ark_close_combo()
 	for w in owned_weapon_nodes:
 		if not is_instance_valid(w):
 			continue
@@ -6607,10 +6804,6 @@ func _end_skill_effects() -> void:
 	is_shielded = false
 	if _evo_elara_invis_timer <= 0.0:
 		is_invisible = false
-	is_assasin_dashing = false
-	if _assasin_dash_fx and is_instance_valid(_assasin_dash_fx):
-		_stop_and_broadcast_skill_fx(_assasin_dash_fx)
-		_assasin_dash_fx = null
 	skill_speed_multiplier = 1.0
 	heal_regen_bonus = 0.0
 	_oakley_q_tick_timer = 0.0
@@ -6623,7 +6816,7 @@ func _end_skill_effects() -> void:
 	_melek_q_ally_target2 = null
 	stop_self_aura_fx("heal")
 	_oakley_q_ally_target = null
-	if not (skill3_state == "active" and (get_skill3_id() == 37 or get_skill3_id() == 16)):
+	if not (skill3_state == "active" and get_skill3_id() == 37):
 		modulate = Color(1, 1, 1, 1)
 	knockback_force = knockback_stat
 	damage_taken_mult = 1.0
@@ -7094,6 +7287,9 @@ func _buyucu_try_activate_variation() -> void:
 	buyucu_variation = BUYUCU_SET_E_VARIATIONS[buyucu_variation_set]
 	if _buyucu_variation_cooldowns[buyucu_variation] > 0.0:
 		return
+	if buyucu_variation == 0 and not _find_closest_enemy_in_range(global_position, BUYUCU_ARCANE_BOUNCE_RANGE):
+		_spawn_floating_text("HEDEF YOK", Color(0.7, 0.5, 1.0))
+		return
 	var skill2_shield_cost: float = (item_shield_max * SKILL2_SHIELD_COST_PERCENT_OF_MAX + SKILL2_SHIELD_COST_FLAT) * (1.0 - item_skill_shield_cost_reduction) \
 			* _buyucu_shield_cost_mult(buyucu_variation)
 	if not _has_enough_ability_shield(skill2_shield_cost):
@@ -7187,7 +7383,7 @@ func _spawn_local_telegraph_ring(pos: Vector2, radius: float, color: Color) -> v
 
 
 func _play_networked_sound(path: String, pitch: float, volume_db: float = 0.0) -> void:
-	if not ResourceLoader.exists(path):
+	if not is_inside_tree() or get_tree().current_scene == null or not ResourceLoader.exists(path):
 		return
 	var stream: AudioStream = load(path) as AudioStream
 	if not stream:
@@ -7214,7 +7410,7 @@ const SKILL_SFX := {
 	"oakley_vines": -3.0, "oakley_bond": -4.5,
 	"sovalye_taunt": -2.5, "sovalye_barrier": -4.5,
 	"elara_evasion": -1.0,
-	"korsan_bomb_place": -2.0, "korsan_bombardment_strike": -10.0,
+	"korsan_bomb_place": -2.0, "korsan_gemi": -4.0,
 	"melek_ulti": -1.5,
 	"necro_skeleton": -2.0, "necro_golem": -5.0, "necro_skull": -3.5,
 	"vampir_drain": -4.0, "vampir_bat_form": -3.0, "vampir_bats": -1.0,
@@ -7866,7 +8062,7 @@ func take_paladin_barrier_damage(amount: float, attacker: Node2D = null) -> void
 		if not _paladin_dome_has_active_occupant():
 			return
 		amount *= Enemy.damage_mult_of(attacker)
-		item_shield_hp = max(0.0, item_shield_hp - amount * PALADIN_ULTI_SHIELD_COST_MULT)
+		item_shield_hp = max(0.0, item_shield_hp - amount * PALADIN_ULTI_SHIELD_COST_MULT * _meta_barrier_mult())
 		item_shield_changed.emit(item_shield_hp, item_shield_max)
 		if item_shield_hp <= 0.0:
 			_cancel_paladin_ulti_early()
@@ -7882,13 +8078,17 @@ func take_paladin_barrier_damage(amount: float, attacker: Node2D = null) -> void
 	BalanceLogScript.on_taken(amount, attacker)
 	_spirit_tank_on_hit(amount, attacker)
 	_item_on_hit_taken()
+	amount = _pet_shielded_cut(amount, true)
 	var shield_damage: float = amount * PALADIN_ULTI_SHIELD_COST_MULT
 	BalanceLogScript.on_prevented("s:sovalye_kubbe", amount - shield_damage)
+	shield_damage *= _meta_barrier_mult()
 	item_shield_hp = max(0.0, item_shield_hp - shield_damage)
 	if item_shield_hp <= 0.0:
 		_paladin_shield_broke = true
 	item_shield_regen_delay = _shield_hit_regen_delay()
 	item_shield_changed.emit(item_shield_hp, item_shield_max)
+	if item_shield_hp <= 0.0:
+		_pet_shield_broke()
 	_paladin_barrier_dmg_display_accum += shield_damage
 	if _paladin_barrier_dmg_display_accum >= 1.0:
 		var shown: int = int(_paladin_barrier_dmg_display_accum)
@@ -8159,18 +8359,6 @@ func _end_assasin_invisibility_r() -> void:
 	_assasin_on_invisibility_ended()
 
 
-const ASSASIN_DASH_MAX_HITS := 15
-const ASSASIN_DASH_LUNGE_TIME := 0.09
-const ASSASIN_DASH_HIT_INTERVAL := 0.2
-const ASSASIN_DASH_DAMAGE_RATIO := 4.5
-const ASSASIN_DASH_BASE_ATTACK_INTERVAL := 1.0
-const ASSASIN_DASH_ATTACK_SPEED_MULT := 4.5
-const ASSASIN_DASH_MIN_INTERVAL := 0.1
-
-
-func _assasin_dash_hit_interval() -> float:
-	var speed_mult: float = get_attack_interval_mult() if has_evo("assasin_r1") else 1.0
-	return maxf(ASSASIN_DASH_MIN_INTERVAL, ASSASIN_DASH_BASE_ATTACK_INTERVAL * speed_mult / ASSASIN_DASH_ATTACK_SPEED_MULT)
 const ASSASIN_DASH_HIT_SOUNDS: Array[String] = [
 	"res://assets/audio/assasin_swing1.mp3",
 	"res://assets/audio/assasin_swing2.mp3",
@@ -8390,10 +8578,9 @@ func _assasin_dash2_execute() -> void:
 		if epos.distance_to(closest) <= ASSASIN_DASH2_HIT_WIDTH:
 			hit_enemies.append(e)
 
-	_spawn_burst(Color(0.1, 0.05, 0.25))
 	if _assasin_dash2_fx and is_instance_valid(_assasin_dash2_fx) and _assasin_dash2_fx.has_method("stop"):
 		_stop_and_broadcast_skill_fx(_assasin_dash2_fx)
-	_assasin_dash2_fx = _play_and_broadcast_skill_fx(preload("res://scenes/fx_assasin_dash.tscn"))
+	_assasin_dash2_fx = _play_and_broadcast_skill_fx(preload("res://scenes/fx_assasin_dash.tscn"), {"from": start_pos, "to": end_pos})
 
 	var dash_tween := create_tween()
 	dash_tween.set_process_mode(Tween.TWEEN_PROCESS_PHYSICS)
@@ -8449,17 +8636,6 @@ func _spawn_assasin_dash_hit_fx(pos: Vector2, dir: Vector2) -> void:
 		})
 
 
-func _spawn_assasin_ult_cut_fx(pos: Vector2, dir: Vector2) -> void:
-	var facing_dir: Vector2 = dir.normalized() if dir.length() > 0.1 else Vector2.DOWN
-	var flip: bool = randf() < 0.5
-	var sound_idx: int = randi() % AssasinUltFxScript.HIT_SOUNDS.size()
-	AssasinUltFxScript.spawn_cut(get_tree().current_scene, pos, facing_dir.angle(), flip, sound_idx, false)
-	if NetworkManager.net_active(self):
-		NetworkManager.send_player_vfx(multiplayer.get_unique_id(), "assasin_fx", pos, {
-			"kind": "cut", "rot": facing_dir.angle(), "flip": flip, "snd": sound_idx,
-		})
-
-
 var _assasin_dash_pose_dir: String = "down"
 
 
@@ -8476,121 +8652,101 @@ func _play_dash_pose(dir: String) -> bool:
 	return true
 
 
-func _spawn_assasin_dash_step_fx(from: Vector2, to: Vector2, sweep_time: float) -> void:
-	if from.distance_to(to) > 1.0:
-		_assasin_dash_pose_dir = CharAnim.dir_from_vector(to - from)
-		facing = _assasin_dash_pose_dir
-	AssasinUltFxScript.spawn_step(get_tree().current_scene, self, from, to, sweep_time)
-	if NetworkManager.net_active(self):
-		NetworkManager.send_player_vfx(multiplayer.get_unique_id(), "assasin_fx", from, {
-			"kind": "step", "to": to, "t": sweep_time,
-		})
-
-
 func _spawn_assasin_dash_blink_fx(pos: Vector2, vanish: bool) -> void:
 	AssasinUltFxScript.spawn_blink(get_tree().current_scene, pos, vanish)
 	if NetworkManager.net_active(self):
 		NetworkManager.send_player_vfx(multiplayer.get_unique_id(), "assasin_blink", pos, {"vanish": vanish})
 
 
-func _skill_assasin_dash() -> void:
-	is_assasin_dashing = true
-	assasin_dash_hits = 0
-	_assasin_dash_pose_dir = facing
-	modulate = Color(0.1, 0.05, 0.25, 0.6)
-	var _dash_cam_was_smoothing: bool = false
-	var _dash_cam_prev_speed: float = 20.0
-	if death_camera and is_instance_valid(death_camera):
-		_dash_cam_was_smoothing = death_camera.position_smoothing_enabled
-		_dash_cam_prev_speed = death_camera.position_smoothing_speed
-		death_camera.position_smoothing_enabled = true
-		death_camera.position_smoothing_speed = 10.0
+var _assasin_knot: Node2D = null
 
+
+func assasin_knot_active() -> bool:
+	return skill3_state == "active" and get_skill3_id() == AssasinKnotMath.SKILL_ID
+
+
+func assasin_passes_bodies() -> bool:
+	return assasin_mastery_active() or assasin_knot_active()
+
+
+func assasin_knot_blocked() -> bool:
+	return is_dead or is_downed or in_limbo or is_indoors or is_in_merchant_zone or HouseSiege.sheltered(self)
+
+
+func assasin_knot_abort() -> void:
+	if assasin_knot_active():
+		_cancel_active_skill3_early()
+
+
+func assasin_knot_burns() -> bool:
+	return has_evo("assasin_rf")
+
+
+func assasin_knot_chain_mult(previous_manual: int) -> float:
+	return AssasinKnotMath.chain_mult(previous_manual) if has_evo("assasin_r1") else 1.0
+
+
+func _assasin_knot_dodge() -> float:
+	return AssasinKnotMath.DODGE if assasin_knot_active() else 0.0
+
+
+func _assasin_knot_move_mult() -> float:
+	return AssasinKnotMath.MOVE_MULT if assasin_knot_active() else 1.0
+
+
+func _skill_assasin_knot() -> void:
 	_spawn_assasin_dash_blink_fx(global_position, true)
-
-	var origin_pos: Vector2 = global_position
-
-	var hit_enemies: Array[Node] = []
-	while true:
-		if not is_inside_tree() or skill3_state != "active" or is_dead:
-			break
-		if assasin_dash_hits >= ASSASIN_DASH_MAX_HITS:
-			break
-
-		var total_damage: float = maxf(1.0, damage_bonus * ASSASIN_DASH_DAMAGE_RATIO)
-		var hit_interval: float = _assasin_dash_hit_interval()
-
-		var target_enemy: Node2D = _assasin_dash_pick_target(origin_pos, hit_enemies)
-		if not target_enemy and not hit_enemies.is_empty():
-			hit_enemies.clear()
-			target_enemy = _assasin_dash_pick_target(origin_pos, hit_enemies)
-
-		if not target_enemy:
-			break
-
-		var start_pos: Vector2 = global_position
-		var target_pos: Vector2 = target_enemy.global_position
-		var dash_dir: Vector2 = target_pos - start_pos
-		var lunge_tween := create_tween()
-		lunge_tween.set_process_mode(Tween.TWEEN_PROCESS_PHYSICS)
-		var lunge_time: float = minf(ASSASIN_DASH_LUNGE_TIME, hit_interval * 0.5)
-		lunge_tween.tween_method(func(p: Vector2): global_position = p, start_pos, target_pos, lunge_time)
-		_spawn_assasin_dash_step_fx(start_pos, target_pos, lunge_time)
-		_assasin_spawn_shadow_trail(start_pos, target_pos)
-		await lunge_tween.finished
-
-		if not is_instance_valid(target_enemy) or target_enemy.get("is_dead") == true:
-			hit_enemies.append(target_enemy)
-			continue
-
-		if target_enemy.has_method("take_damage"):
-			var is_crit: bool = _roll_ability_crit()
-			BalanceLogScript.tag(&"s:assasin_dash")
-			target_enemy.call("take_damage", _apply_ability_crit(total_damage, is_crit), is_crit)
-
-		hit_enemies.append(target_enemy)
-		assasin_dash_hits += 1
-
-		_spawn_assasin_ult_cut_fx(target_pos, dash_dir)
-
-		await get_tree().create_timer(maxf(0.01, hit_interval - lunge_time)).timeout
-
-	if is_inside_tree() and not is_dead and global_position != origin_pos:
-		var return_tween := create_tween()
-		return_tween.set_process_mode(Tween.TWEEN_PROCESS_PHYSICS)
-		_assasin_spawn_shadow_trail(global_position, origin_pos)
-		_spawn_assasin_dash_step_fx(global_position, origin_pos, ASSASIN_DASH_LUNGE_TIME)
-		return_tween.tween_method(func(p: Vector2): global_position = p, global_position, origin_pos, ASSASIN_DASH_LUNGE_TIME)
-		await return_tween.finished
-		if is_inside_tree() and not is_dead:
-			_spawn_assasin_dash_blink_fx(global_position, false)
-	if death_camera and is_instance_valid(death_camera):
-		death_camera.position_smoothing_enabled = _dash_cam_was_smoothing
-		death_camera.position_smoothing_speed = _dash_cam_prev_speed
-	_cancel_active_skill3_early()
+	_assasin_knot = AssasinKnotScript.spawn(self, true)
+	if _assasin_knot == null:
+		return
+	_assasin_knot.connect("loop_closed", _on_assasin_knot_loop)
+	_assasin_knot.call("start")
+	_send_assasin_knot("start", {})
 
 
-func _assasin_dash_pick_target(origin_pos: Vector2, hit_enemies: Array[Node]) -> Node2D:
-	var target_enemy: Node2D = null
-	var min_dist: float = INF
-	var tree: SceneTree = get_tree()
-	var reach: float = VisionFogScript.current_radius(tree) * VisionFogScript.VISION_WIDTH_SCALE
-	for e: Node in EnemyQueryScript.candidates(tree, origin_pos, reach):
-		if not is_instance_valid(e) or not (e is Node2D):
-			continue
-		if e in hit_enemies:
-			continue
-		if e.get("is_dead") == true:
-			continue
-		if e.has_meta(&"untargetable"):
-			continue
-		if not VisionFogScript.own_vision_contains(tree, origin_pos, (e as Node2D).global_position):
-			continue
-		var dist: float = origin_pos.distance_to((e as Node2D).global_position)
-		if dist < min_dist:
-			min_dist = dist
-			target_enemy = e as Node2D
-	return target_enemy
+func _end_assasin_knot() -> void:
+	var k: Node2D = _assasin_knot if is_instance_valid(_assasin_knot) else null
+	_assasin_knot = null
+	if k == null:
+		return
+	var join: bool = not assasin_knot_blocked()
+	if join:
+		k.call("finish", true)
+	else:
+		k.call("cancel")
+	_send_assasin_knot("end", {"j": join})
+
+
+func _on_assasin_knot_loop(polygon: PackedVector2Array, auto: bool, ids: PackedInt32Array, rope: PackedVector2Array) -> void:
+	_send_assasin_knot("loop", {"p": polygon, "a": auto, "e": ids, "r": rope})
+
+
+func _send_assasin_knot(op: String, data: Dictionary) -> void:
+	if not NetworkManager.net_active(self):
+		return
+	data["op"] = op
+	NetworkManager.send_player_vfx(multiplayer.get_unique_id(), "assasin_knot", global_position, data)
+
+
+func assasin_knot_hit(e: Node, auto: bool, final_hit: bool, mult: float) -> void:
+	if not is_instance_valid(e) or not e.has_method("take_damage"):
+		return
+	var share: float = AssasinKnotMath.hit_share(final_hit) * mult
+	var tough: bool = e.get("is_boss") == true or e.get("is_elite") == true
+	var max_hp: float = float(e.get("max_health")) if e.get("max_health") != null else 0.0
+	var is_crit: bool = _roll_ability_crit()
+	var dmg: float = _apply_ability_crit(damage_bonus * AssasinKnotMath.power_ratio(auto) * share, is_crit)
+	dmg += max_hp * AssasinKnotMath.hp_ratio(auto, tough) * share
+	BalanceLogScript.tag(&"s:assasin_dash")
+	e.call("take_damage", maxf(1.0, dmg), is_crit, 0.0, true)
+
+
+func assasin_knot_touch(e: Node) -> void:
+	if not is_instance_valid(e) or not e.has_method("take_damage"):
+		return
+	var is_crit: bool = _roll_ability_crit()
+	BalanceLogScript.tag(&"s:evo_assasin_trail")
+	e.call("take_damage", _apply_ability_crit(damage_bonus * AssasinKnotMath.ROPE_TOUCH_RATIO, is_crit), is_crit, 0.0, true)
 
 
 func _skill_haste() -> void:
@@ -8814,10 +8970,12 @@ func _spawn_oakley_flower_at(drop_pos: Vector2, bond_from: Vector2) -> void:
 	get_tree().current_scene.add_child(flower)
 	flower.global_position = drop_pos
 	flower.call("setup", damage_bonus, flower_id, heal_power_mult())
+	flower.call("delay_birth")
+	var from_body: bool = bond_from.is_equal_approx(global_position)
 	var bond := Node2D.new()
-	bond.set_script(preload("res://scripts/fx_oakley_flower_bond.gd"))
+	bond.set_script(OakleyFlowerBond)
 	get_tree().current_scene.add_child(bond)
-	bond.call("setup", bond_from, drop_pos)
+	bond.call("setup", bond_from, drop_pos, self if from_body else null)
 	if NetworkManager.net_active(self):
 		NetworkManager.send_player_vfx(multiplayer.get_unique_id(), "oakley_flower_spawn", drop_pos, {
 			"caster_damage_bonus": damage_bonus,
@@ -8825,7 +8983,8 @@ func _spawn_oakley_flower_at(drop_pos: Vector2, bond_from: Vector2) -> void:
 			"flower_id": flower_id
 		})
 		NetworkManager.send_player_vfx(multiplayer.get_unique_id(), "oakley_flower_bond", bond_from, {
-			"end_pos": drop_pos
+			"end_pos": drop_pos,
+			"from_body": from_body
 		})
 
 
@@ -8929,10 +9088,10 @@ func apply_temp_speed_boost(percent: float, duration: float, decays: bool = true
 
 func _current_temp_speed_boost() -> float:
 	if _temp_speed_boost_timer <= 0.0 or _temp_speed_boost_initial_duration <= 0.0:
-		return spirit_speed_bonus
+		return spirit_speed_bonus + hucum_speed_bonus + pixie_speed_bonus
 	if not _temp_speed_boost_decays:
-		return spirit_speed_bonus + _temp_speed_boost_percent
-	return spirit_speed_bonus + _temp_speed_boost_percent * (_temp_speed_boost_timer / _temp_speed_boost_initial_duration)
+		return spirit_speed_bonus + hucum_speed_bonus + pixie_speed_bonus + _temp_speed_boost_percent
+	return spirit_speed_bonus + hucum_speed_bonus + pixie_speed_bonus + _temp_speed_boost_percent * (_temp_speed_boost_timer / _temp_speed_boost_initial_duration)
 
 
 func _process_temp_speed_boost(delta: float) -> void:
@@ -9686,18 +9845,21 @@ func _talon_iconed_weapons() -> Array:
 	return iconed
 
 
+func talon_counter_copies() -> int:
+	return _talon_mirror_copies.size() if _talon_mirror_form_active and has_evo("talon_r1") else 0
+
+
 func _talon_set_weapons_circular(radius: float, angle_offset: float, face_outward: bool = true) -> void:
 	var iconed: Array = _talon_iconed_weapons()
 	if iconed.is_empty():
 		return
 	var count: int = iconed.size()
+	var counter: int = talon_counter_copies() if _talon_weapon_salvo_active else 0
 	for i in range(count):
 		var w = iconed[i]
-		var slot: Dictionary = TalonFormationMath.compute_slot(i, count, radius, angle_offset)
-		var strike: Dictionary = {}
-		if face_outward and w.has_method("salvo_strike_pose"):
-			strike = w.salvo_strike_pose(slot["angle"])
-		w.set_icon_offset(slot["offset"] + (strike.get("pos", Vector2.ZERO) as Vector2))
+		var slot: Dictionary = TalonFormationMath.salvo_slot(i, count, counter, angle_offset) if counter > 0 \
+				else TalonFormationMath.compute_slot(i, count, radius, angle_offset)
+		w.set_icon_offset(slot["offset"])
 		if not face_outward:
 			if "icon_faces_target" in w:
 				w.icon_faces_target = true
@@ -9707,7 +9869,7 @@ func _talon_set_weapons_circular(radius: float, angle_offset: float, face_outwar
 		if w.icon_sprite:
 			var mirrors: bool = "mirror_icon_when_aiming_left" in w and bool(w.mirror_icon_when_aiming_left)
 			var pose: Dictionary = TalonFormationMath.compute_icon_pose(slot["angle"], deg_to_rad(float(w.sprite_forward_angle_deg)), mirrors)
-			w.icon_sprite.rotation = float(pose["rotation"]) + float(strike.get("rot", 0.0))
+			w.icon_sprite.rotation = float(pose["rotation"])
 			if mirrors:
 				w.icon_sprite.flip_h = pose["flip_h"]
 				w._icon_flipped = pose["flip_h"]
@@ -9757,7 +9919,6 @@ func _skill_talon_weapon_salvo() -> void:
 			w.call("reset_attack_cooldown")
 	if not in_dome:
 		_talon_set_weapons_circular(TALON_SALVO_RADIUS, 0.0)
-		_play_and_broadcast_skill_fx(FxTalonChainsScene)
 	_play_skill_sfx("talon_salvo")
 
 
@@ -9808,8 +9969,6 @@ func _end_talon_weapon_salvo() -> void:
 			w.fire_rate_multiplier = 1.0
 		if "fire_in_facing_direction" in w:
 			w.fire_in_facing_direction = false
-		if w.has_method("salvo_strike_clear"):
-			w.call("salvo_strike_clear")
 	_talon_restore_weapon_aim()
 	_reposition_weapon_icons()
 
@@ -9890,7 +10049,7 @@ func _talon_dash_apply_hits(pending: Array, path_fraction: float, hit_damage: fl
 	var i: int = pending.size() - 1
 	while i >= 0:
 		if float(pending[i][1]) <= path_fraction:
-			var e: Node = pending[i][0]
+			var e: Variant = pending[i][0]
 			pending.remove_at(i)
 			if is_instance_valid(e) and e.get("is_dead") != true and e.has_method("take_damage") and is_inside_tree():
 				var is_crit: bool = _roll_ability_crit()
@@ -9908,10 +10067,14 @@ const TALON_MIRROR_RADIUS := TalonFormationMath.MIRROR_RADIUS
 const TALON_MIRROR_DMG_PENALTY_PER_COPY := 0.04
 var _talon_mirror_form_active: bool = false
 var _talon_mirror_copies: Array = []
+var _talon_blood_kills: int = 0
+var _talon_blood_added: float = 0.0
 
 
 func _skill_talon_mirror_form() -> void:
 	_talon_mirror_form_active = true
+	_talon_blood_kills = 0
+	_talon_blood_added = 0.0
 	_talon_mirror_copies.clear()
 	var originals: Array = owned_weapon_nodes.duplicate()
 	for w in originals:
@@ -9923,12 +10086,11 @@ func _skill_talon_mirror_form() -> void:
 		var copy: Node = _spawn_weapon_node(key, 1, owned_weapon_nodes.size(), w)
 		if copy != null:
 			_talon_mirror_copies.append(copy)
-	if has_evo("talon_rf"):
-		for c in _talon_mirror_copies:
-			if is_instance_valid(c):
-				c.modulate = EVO_TALON_BLOOD_COPY_TINT
 	if has_evo("talon_r1"):
-		_evo_reset_cooldown("skill")
+		if _talon_weapon_salvo_active and skill_state == "active":
+			_skill_cooldown = EVO_TALON_Q_READY_GAP
+		else:
+			_evo_reset_cooldown("skill")
 	_talon_recompute_damage_bonus()
 	_talon_set_weapons_circular(TALON_MIRROR_RADIUS, 0.0, _talon_weapon_salvo_active)
 	_talon_form_apply_scale(true)
@@ -9947,7 +10109,83 @@ func _process_talon_mirror_form(_delta: float) -> void:
 	_talon_set_weapons_circular(TALON_MIRROR_RADIUS, 0.0, false)
 
 
+func _talon_shatter_copies() -> void:
+	if is_dead or is_downed or in_limbo or is_indoors or is_in_merchant_zone or not is_inside_tree():
+		return
+	var shards: Array = []
+	var taken: Array = []
+	for w in _talon_mirror_copies:
+		if not is_instance_valid(w):
+			continue
+		var icon: Node2D = w.get("icon_sprite") as Node2D
+		if icon == null:
+			continue
+		var from: Vector2 = icon.global_position
+		var to: Vector2 = _talon_shard_target(from, taken)
+		taken.append(to)
+		shards.append([str(w.get_meta("shop_key", "")), from, to, icon.global_rotation, absf(icon.global_scale.y), bool(icon.get("flip_h"))])
+	if shards.is_empty():
+		return
+	FxTalonShatterScript.spawn(get_tree(), shards, _talon_shard_land)
+	if NetworkManager.net_active(self):
+		NetworkManager.send_player_vfx(multiplayer.get_unique_id(), "talon_shatter", global_position, {"s": shards})
+
+
+func _talon_shard_target(from: Vector2, taken: Array) -> Vector2:
+	var best: Vector2 = Vector2.INF
+	var best_d: float = INF
+	for e in Enemy.get_enemies_near(get_tree(), global_position, EVO_TALON_SHARD_RANGE):
+		if not is_instance_valid(e) or e.get("is_dead") == true:
+			continue
+		var p: Vector2 = (e as Node2D).global_position
+		var d: float = from.distance_squared_to(p)
+		for t: Vector2 in taken:
+			if t.distance_squared_to(p) < EVO_TALON_SHARD_RADIUS * EVO_TALON_SHARD_RADIUS:
+				d += EVO_TALON_SHARD_RANGE * EVO_TALON_SHARD_RANGE * 4.0
+		if d < best_d:
+			best_d = d
+			best = p
+	if best == Vector2.INF:
+		best = from + (from - global_position).normalized() * EVO_TALON_SHARD_FREE_DISTANCE
+	var steps: int = maxi(1, ceili(from.distance_to(best) / 12.0))
+	var open: Vector2 = from
+	for i in range(1, steps + 1):
+		var q: Vector2 = from.lerp(best, float(i) / float(steps))
+		if GameManager.is_position_blocked_by_forest(q):
+			break
+		open = q
+	return open
+
+
+func _talon_shard_land(pos: Vector2) -> void:
+	if not is_inside_tree():
+		return
+	for e in Enemy.get_enemies_near(get_tree(), pos, EVO_TALON_SHARD_RADIUS):
+		if not is_instance_valid(e) or e.get("is_dead") == true or not e.has_method("take_damage"):
+			continue
+		var is_crit: bool = _roll_ability_crit()
+		BalanceLogScript.tag(&"s:talon_ayna")
+		e.take_damage(_apply_ability_crit(damage_bonus * EVO_TALON_SHARD_DAMAGE_RATIO, is_crit), is_crit, 0.0, true)
+
+
+func _talon_blood_on_kill() -> void:
+	if not _talon_mirror_form_active or is_dead or is_downed or skill3_state != "active" or not has_evo("talon_rf"):
+		return
+	if _talon_blood_added >= EVO_TALON_BLOOD_MAX_ADDED:
+		return
+	_talon_blood_kills += 1
+	if _talon_blood_kills < EVO_TALON_BLOOD_KILLS:
+		return
+	_talon_blood_kills = 0
+	_talon_blood_added += EVO_TALON_BLOOD_ADD
+	skill3_timer += EVO_TALON_BLOOD_ADD
+	_skill3_duration += EVO_TALON_BLOOD_ADD
+	_spawn_floating_text("+" + tr("%d sn") % int(EVO_TALON_BLOOD_ADD), EVO_TALON_BLOOD_TEXT)
+
+
 func _end_talon_mirror_form() -> void:
+	if _talon_mirror_form_active and has_evo("talon_r2"):
+		_talon_shatter_copies()
 	_talon_mirror_form_active = false
 	for w in _talon_mirror_copies:
 		var idx: int = owned_weapon_nodes.find(w)
@@ -10228,8 +10466,15 @@ const EVO_VAMPIR_R_BURST_RADIUS := 55.0
 const VAMPIR_BAT_CONTACT_DAMAGE_RATIO := 1.4
 const VAMPIR_BAT_CONTACT_INTERVAL := 0.6
 const VAMPIR_BAT_CONTACT_REACH := 38.0
-const VAMPIR_R_DAMAGE_RATIO := 1.0
-const VAMPIR_R_HEAL_RATIO := 0.04
+const VAMPIR_R_DAMAGE_RATIO := 0.5
+const VAMPIR_R_FINAL_DAMAGE_RATIO := 1.5
+const VAMPIR_R_HEAL_RATIO := 0.02
+const VAMPIR_R_FINAL_HEAL_RATIO := 0.04
+const VAMPIR_R_ENDING_WARN := 2.0
+const VAMPIR_R_OPEN_PUSH_RADIUS := 75.0
+const VAMPIR_R_OPEN_PUSH := 45.0
+const VAMPIR_R_FINAL_PUSH_RADIUS := 95.0
+const VAMPIR_R_FINAL_PUSH := 60.0
 const VAMPIR_R_RADIUS := 260.0
 const VAMPIR_R_BASE_BAT_SPEED := 152.0
 const VAMPIR_HEAL_TEXT_INTERVAL := 0.5
@@ -10252,7 +10497,7 @@ func _is_vampir() -> bool:
 func is_ghost_now() -> bool:
 	return _vampir_bat_form_active or _elara_evasion_timer > 0.0 or _hadime_q_active or _shaman_golem_jumping or _korsan_airborne or _matthew_ball_active \
 		or has_passive("ninjanin_el_kitabi") or _ghost_cover_timer > 0.0 \
-		or assasin_mastery_active() or _assasin_vanish_timer > 0.0
+		or assasin_passes_bodies() or _assasin_vanish_timer > 0.0
 
 
 func vampir_can_target(e: Node) -> bool:
@@ -10565,19 +10810,56 @@ func _process_vampir_weapon_pull(delta: float) -> void:
 
 func _vampir_start_bats() -> void:
 	_vampir_bats_active = true
+	_toggle_mark_opened("skill3")
 	_play_skill_sfx("vampir_bats")
+	if not _vampir_bat_form_active:
+		_begin_cast_root(VampirMath.ULT_CAST_TIME, Vector2.ZERO, "pickup_")
+	_vampir_ulti_fx("r_open", global_position)
+	_vampir_push_around(VAMPIR_R_OPEN_PUSH_RADIUS, VAMPIR_R_OPEN_PUSH)
 	if is_instance_valid(_vampir_swarm):
-		_vampir_swarm.set_bat_count(_vampir_bat_count())
-		_vampir_swarm.unretire()
-	else:
-		var swarm := Node2D.new()
-		swarm.set_script(VampirBatSwarmScript)
-		swarm.set("authoritative", true)
-		swarm.set("caster", self)
-		swarm.set("launch_radius", VAMPIR_R_RADIUS)
-		swarm.set("bat_count", _vampir_bat_count())
-		add_child(swarm)
-		_vampir_swarm = swarm
+		_vampir_swarm.queue_free()
+	var swarm := Node2D.new()
+	swarm.set_script(VampirBatSwarmScript)
+	swarm.set("authoritative", true)
+	swarm.set("caster", self)
+	swarm.set("launch_radius", VAMPIR_R_RADIUS)
+	swarm.set("bat_count", _vampir_bat_count())
+	swarm.set("bat_cap", VampirMath.BAT_CAP + _vampir_bat_count() - VampirMath.BAT_COUNT)
+	add_child(swarm)
+	_vampir_swarm = swarm
+
+
+func _vampir_ulti_fx(kind: String, pos: Vector2) -> void:
+	VampirMath.spawn_fx(get_tree().current_scene, kind, pos, {"follow": self})
+	_vampir_broadcast_fx(kind, pos)
+
+
+func _vampir_push_around(radius: float, distance: float) -> void:
+	for e in EnemyQueryScript.candidates(get_tree(), global_position, radius):
+		if not is_instance_valid(e) or e.get("is_dead") == true or not e.has_method("apply_skill_push"):
+			continue
+		var off: Vector2 = e.global_position - global_position
+		if off.length() <= radius:
+			e.apply_skill_push(off if off.length() > 1.0 else Vector2.RIGHT.rotated(randf() * TAU), distance)
+
+
+func _vampir_swarm_on_kill(pos: Vector2) -> void:
+	if not _vampir_bats_active or not is_instance_valid(_vampir_swarm):
+		return
+	if _vampir_swarm.register_kill(pos):
+		_vampir_ulti_fx("r_birth", pos)
+
+
+func _vampir_release_finale() -> void:
+	if not _vampir_bat_form_active:
+		_begin_cast_root(VampirMath.GATHER_TIME, Vector2.ZERO, "pickup_")
+	_vampir_end_ulti()
+
+
+func vampir_finale_launch() -> void:
+	_play_skill_sfx("vampir_bats")
+	_vampir_ulti_fx("r_final", global_position)
+	_vampir_push_around(VAMPIR_R_FINAL_PUSH_RADIUS, VAMPIR_R_FINAL_PUSH)
 
 
 func _vampir_bat_count() -> int:
@@ -10586,8 +10868,12 @@ func _vampir_bat_count() -> int:
 
 func _vampir_stop_bats() -> void:
 	_vampir_bats_active = false
-	if is_instance_valid(_vampir_swarm):
+	if not is_instance_valid(_vampir_swarm):
+		return
+	if is_dead or is_downed or is_in_merchant_zone or is_indoors or HouseSiege.sheltered(self):
 		_vampir_swarm.retire()
+	else:
+		_vampir_swarm.begin_finale()
 
 
 func _vampir_end_ulti() -> void:
@@ -10606,18 +10892,19 @@ func _vampir_process_bats(_delta: float) -> void:
 	if is_instance_valid(_vampir_swarm):
 		var evo_speed: float = EVO_VAMPIR_R_SPEED_MULT if has_evo("vampir_r2") else 1.0
 		_vampir_swarm.set("bat_speed", VAMPIR_R_BASE_BAT_SPEED * _vampir_attack_speed_mult() * evo_speed)
+		_vampir_swarm.set("ending", skill3_state == "active" and skill3_timer <= VAMPIR_R_ENDING_WARN)
 
 
-func vampir_bat_hit(target: Node, pos: Vector2) -> void:
+func vampir_bat_hit(target: Node, pos: Vector2, finale: bool = false) -> void:
 	if not is_instance_valid(target) or target.get("is_dead") == true:
 		return
 	var is_crit: bool = _roll_ability_crit()
-	var dmg: float = _apply_ability_crit(damage_bonus * VAMPIR_R_DAMAGE_RATIO, is_crit)
+	var dmg: float = _apply_ability_crit(damage_bonus * (VAMPIR_R_FINAL_DAMAGE_RATIO if finale else VAMPIR_R_DAMAGE_RATIO), is_crit)
 	var burst_center: Vector2 = target.global_position
 	if target.has_method("take_damage"):
 		BalanceLogScript.tag(&"s:vampir_yarasa_r")
 		target.take_damage(dmg, is_crit)
-	_vampir_hit_fx(pos)
+	_vampir_bite_fx(pos, finale)
 	if has_evo("vampir_rf"):
 		var burst_crit: bool = _roll_ability_crit()
 		var burst_dmg: float = _apply_ability_crit(damage_bonus * EVO_VAMPIR_R_BURST_RATIO, burst_crit)
@@ -10628,8 +10915,17 @@ func vampir_bat_hit(target: Node, pos: Vector2) -> void:
 		_evo_world_fx(FxEvoBloodBurstScene, burst_center, EVO_VAMPIR_R_BURST_RADIUS)
 
 
-func vampir_bat_returned(_pos: Vector2) -> void:
-	_vampir_add_heal(damage_bonus * VAMPIR_R_HEAL_RATIO, &"s:vampir_yarasa_r")
+func _vampir_bite_fx(pos: Vector2, finale: bool) -> void:
+	var kind: String = "r_bite_big" if finale else "r_bite"
+	VampirMath.spawn_fx(get_tree().current_scene, kind, pos)
+	if finale or not NetworkManager.should_throttle("vampir_hit", 0.06):
+		_vampir_broadcast_fx(kind, pos)
+
+
+func vampir_bat_returned(_pos: Vector2, finale: bool = false) -> void:
+	if is_dead or is_downed:
+		return
+	_vampir_add_heal(damage_bonus * (VAMPIR_R_FINAL_HEAL_RATIO if finale else VAMPIR_R_HEAL_RATIO), &"s:vampir_yarasa_r")
 
 
 func get_vampir_swarm_net_positions() -> PackedVector2Array:
@@ -10638,12 +10934,21 @@ func get_vampir_swarm_net_positions() -> PackedVector2Array:
 	return PackedVector2Array()
 
 
+func get_vampir_swarm_net_flags() -> int:
+	return _vampir_swarm.get_net_flags() if is_instance_valid(_vampir_swarm) else 0
+
+
 const SpiritualSkillsScript: GDScript = preload("res://scripts/spiritual_skills.gd")
 const FxSpiritCanScene := preload("res://scenes/fx_spirit_can.tscn")
 const FxSpiritAdcScene := preload("res://scenes/fx_spirit_adc.tscn")
 const FxSpiritTankScene := preload("res://scenes/fx_spirit_tank.tscn")
 const FxSpiritTaktikScene := preload("res://scenes/fx_spirit_taktik.tscn")
 const FxSpiritBlinkScript: GDScript = preload("res://scripts/fx_spirit_blink.gd")
+const FxSpiritHucumScript: GDScript = preload("res://scripts/fx_spirit_hucum.gd")
+const FxSpiritHucumScene := preload("res://scenes/fx_spirit_hucum.tscn")
+const FxSpiritZamanScript: GDScript = preload("res://scripts/fx_spirit_zaman.gd")
+const FxSpiritZamanScene := preload("res://scenes/fx_spirit_zaman.tscn")
+const EnemyTimeScript := preload("res://scripts/enemy_time.gd")
 const SPIRIT_SOUND_TELEPORT := "res://assets/audio/spiritual/spirit_teleport.wav"
 const ToplayiciScript := preload("res://scripts/toplayici.gd")
 const SPIRIT_SOUND_TANK_REFLECT := "res://assets/audio/spiritual/spirit_tank_reflect.wav"
@@ -10661,6 +10966,9 @@ var pet_attack_speed: float = 0.0
 var spirit_ap_percent: float = 0.0
 var spirit_lifesteal: float = 0.0
 var spirit_speed_bonus: float = 0.0
+var hucum_attack_speed: float = 0.0
+var hucum_speed_bonus: float = 0.0
+var _hucum_timer: float = 0.0
 var _spirit_tank_on: bool = false
 var _spirit_tank_fx: Node = null
 var _spirit_sound_cache: Dictionary = {}
@@ -10714,13 +11022,14 @@ func _spirit_play_sound(path: String, volume_db: float = -4.0) -> AudioStreamPla
 
 
 func _spirit_cd_rate() -> float:
-	return 1.0 / maxf(0.2, 1.0 - Items.frac("yuva_feneri", "cdr")) if has_passive("yuva_feneri") else 1.0
+	return (1.0 / maxf(0.2, 1.0 - Items.frac("yuva_feneri", "cdr")) if has_passive("yuva_feneri") else 1.0) * pet_cd_rate()
 
 
 func _process_spirit(delta: float) -> void:
 	var id: String = get_spirit_id()
 	if _spirit_invuln_timer > 0.0:
 		_spirit_invuln_timer = maxf(0.0, _spirit_invuln_timer - delta)
+	_process_hucum(delta)
 	_process_kalkan_bagi(delta)
 	if is_dead or is_downed:
 		if spirit_state == "active":
@@ -10821,6 +11130,10 @@ func _try_spirit_skill() -> void:
 			_spirit_cast_taktik()
 		SpiritualSkillsScript.KALKAN_BAGI:
 			_spirit_cast_kalkan_bagi()
+		SpiritualSkillsScript.HUCUM:
+			_spirit_cast_hucum()
+		SpiritualSkillsScript.ZAMAN:
+			_spirit_cast_zaman()
 		SpiritualSkillsScript.TOPLAYICI:
 			if ToplayiciScript.any_visible(get_tree(), global_position):
 				_toplayici_do_pull()
@@ -10872,6 +11185,55 @@ func apply_spirit_can_buff() -> void:
 	_spirit_invuln_timer = maxf(_spirit_invuln_timer, SpiritualSkillsScript.CAN_INVULN_TIME)
 	add_child(FxSpiritCanScene.instantiate())
 	_spirit_play_sound(str(SpiritualSkillsScript.get_def(SpiritualSkillsScript.CAN)["sound"]))
+
+
+func _spirit_cast_hucum() -> void:
+	_spirit_begin_active(SpiritualSkillsScript.HUCUM_DURATION, SpiritualSkillsScript.HUCUM_COOLDOWN)
+	BalanceLogScript.on_util("s:ruhani_hucum", "uses")
+	if NetworkManager.net_active(self):
+		NetworkManager._rpc_spirit_team_haste.rpc(multiplayer.get_unique_id())
+	else:
+		apply_spirit_hucum_buff(true)
+
+
+func _spirit_cast_zaman() -> void:
+	_spirit_begin_active(SpiritualSkillsScript.ZAMAN_DURATION, SpiritualSkillsScript.ZAMAN_COOLDOWN)
+	BalanceLogScript.on_util("s:ruhani_zaman", "uses")
+	var slowed: int = get_tree().get_nodes_in_group("enemies").filter(func(e: Node) -> bool: return e.get("is_dead") != true).size()
+	if slowed > 0:
+		BalanceLogScript.on_util("s:ruhani_zaman", "slow", float(slowed))
+	if NetworkManager.net_active(self):
+		NetworkManager._rpc_spirit_time_break.rpc(multiplayer.get_unique_id())
+	else:
+		start_time_break(self)
+	_spirit_play_sound(str(SpiritualSkillsScript.get_def(SpiritualSkillsScript.ZAMAN)["sound"]))
+
+
+static func start_time_break(caster: Node) -> void:
+	EnemyTimeScript.begin(caster.get_tree(), SpiritualSkillsScript.ZAMAN_DURATION, 1.0 - SpiritualSkillsScript.ZAMAN_SLOW)
+	FxSpiritZamanScript.apply_to(caster)
+
+
+func apply_spirit_hucum_buff(is_caller: bool = false) -> void:
+	if is_dead or is_downed:
+		return
+	_hucum_timer = SpiritualSkillsScript.HUCUM_DURATION
+	hucum_attack_speed = SpiritualSkillsScript.HUCUM_ATTACK_SPEED
+	hucum_speed_bonus = SpiritualSkillsScript.HUCUM_MOVE_SPEED
+	_apply_weapon_bonuses()
+	FxSpiritHucumScript.apply_to(self, is_caller)
+	_spirit_play_sound(str(SpiritualSkillsScript.get_def(SpiritualSkillsScript.HUCUM)["sound"]))
+
+
+func _process_hucum(delta: float) -> void:
+	if _hucum_timer <= 0.0:
+		return
+	_hucum_timer = 0.0 if is_dead or is_downed else maxf(0.0, _hucum_timer - delta)
+	if _hucum_timer > 0.0:
+		return
+	hucum_attack_speed = 0.0
+	hucum_speed_bonus = 0.0
+	_apply_weapon_bonuses()
 
 
 func _spirit_cast_adc() -> void:
@@ -10973,7 +11335,7 @@ const MAP_EDGE_INSET := 16.0
 
 
 func _item_attack_interval_mult() -> float:
-	return 1.0 / maxf(0.1, 1.0 + item_fire_rate_percent + spirit_attack_speed + pet_attack_speed)
+	return 1.0 / maxf(0.1, 1.0 + item_fire_rate_percent + spirit_attack_speed + hucum_attack_speed + pixie_attack_speed + pet_attack_speed)
 
 
 func _attack_interval_mult_uncapped() -> float:
@@ -11019,7 +11381,7 @@ func get_base_move_speed() -> float:
 
 
 func get_effective_move_speed() -> float:
-	return speed * skill_speed_multiplier * skill2_speed_multiplier * _hadime_move_mult() * _dmc_move_mult() * _evo_move_mult() * _matthew_ult_move_mult() * _wade_move_mult() * _kis_cold_move_mult() * _kum_move_mult() * _pvp_slow_mult()		* (1.0 + item_speed_percent + speed_card_percent + _current_temp_speed_boost() + _evo_move_bonus() + _item_flow_bonus() + _item_urkek_bonus() + _assasin_mastery_speed_bonus())
+	return speed * skill_speed_multiplier * skill2_speed_multiplier * _hadime_move_mult() * _dmc_move_mult() * _ark_move_mult() * _evo_move_mult() * _matthew_ult_move_mult() * _wade_move_mult() * _kis_cold_move_mult() * _kum_move_mult() * _pvp_slow_mult() * _assasin_knot_move_mult()		* (1.0 + item_speed_percent + speed_card_percent + _current_temp_speed_boost() + _evo_move_bonus() + _item_flow_bonus() + _item_urkek_bonus() + _assasin_mastery_speed_bonus())
 
 
 func _clamp_to_map_bounds() -> void:
@@ -11044,7 +11406,7 @@ var _island_rescue_target: Vector2 = Vector2.INF
 
 func _process_island_rescue(delta: float) -> void:
 	var busy: bool = is_dead or in_limbo or is_indoors or in_dungeon != "" or cadi_ride_host_peer != 0 or passes_walls() \
-			or _talon_dashing or _matthew_q_dashing or is_assasin_dashing or _evo_dash_lock or _shaman_golem_jumping or _korsan_leaping \
+			or _talon_dashing or _matthew_q_dashing or _evo_dash_lock or _shaman_golem_jumping or _korsan_leaping \
 			or Time.get_ticks_msec() < _assasin_dash2_moving_until_msec
 	if not busy:
 		var bounds: Rect2 = play_bounds()
@@ -12286,7 +12648,7 @@ func _cadi_try_mount() -> void:
 	if not NetworkManager.net_active(self) or _cadi_remount_lock > 0.0 or _cadi_broom_active or is_indoors or is_in_merchant_zone:
 		return
 	if _vampir_bat_form_active or _shaman_golem_active or _golem_unform_left > 0.0 or _matthew_ball_active or _hadime_ghost_active or _paladin_movement_locked \
-			or is_assasin_dashing or _talon_dashing or _matthew_q_dashing or is_buyucu_channeling or is_buyucu_hand_casting() or _buyucu_nova_focus_timer > 0.0:
+			or _talon_dashing or _matthew_q_dashing or is_buyucu_channeling or is_buyucu_hand_casting() or _buyucu_nova_focus_timer > 0.0:
 		return
 	for rp in get_tree().get_nodes_in_group("remote_allies"):
 		if not CadiMath.is_broom_rider(rp):
@@ -12637,9 +12999,17 @@ const EVO_TALON_SPIN_DAMAGE_RATIO := 0.5
 const EVO_TALON_SPIN_HIT_RADIUS := 22.0
 const EVO_TALON_SPIN_HIT_INTERVAL := 0.5
 const EVO_TALON_SALVO_MOVE_MULT := 1.2
-const EVO_TALON_R_EXTRA_DURATION := 4.0
+const EVO_TALON_Q_READY_GAP := 0.05
+const EVO_TALON_SHARD_RADIUS := FxTalonShatterScript.BOOM_RADIUS
+const EVO_TALON_SHARD_RANGE := 260.0
+const EVO_TALON_SHARD_FREE_DISTANCE := 90.0
+const EVO_TALON_SHARD_DAMAGE_RATIO := 1.5
+const EVO_TALON_BLOOD_KILLS := 8
+const EVO_TALON_BLOOD_ADD := 1.0
+const EVO_TALON_BLOOD_MAX_ADDED := 10.0
+const EVO_TALON_BLOOD_TEXT := Color(0.93, 0.56, 0.56)
+const FxTalonShatterScript := preload("res://scripts/fx_talon_shatter.gd")
 const EVO_TALON_COPY_LIFESTEAL := 0.2
-const EVO_TALON_BLOOD_COPY_TINT := Color(1.0, 0.55, 0.55, 1.0)
 const EVO_ELARA_E_CD_PER_HIT := 0.02
 const EVO_ELARA_DASH_DISTANCE := 110.0
 const EVO_ELARA_DASH_TIME := 0.18
@@ -12659,9 +13029,9 @@ const EVO_KORSAN_MINE_COUNT := 3
 const EVO_KORSAN_MINE_DAMAGE_RATIO := 0.3
 const EVO_KORSAN_MINE_SLOW := 0.3
 const EVO_KORSAN_MINE_LIFETIME := 20.0
-const EVO_KORSAN_BOMBARD_BASE_MULT := 0.7
-const EVO_KORSAN_BOMBARD_WIDE_MULT := 1.5
-const EVO_KORSAN_BOMBARD_SLOW := 0.5
+const EVO_KORSAN_SHIP_WIDE_MULT := 1.3
+const EVO_KORSAN_SHIP_SLOW := 0.5
+const EVO_KORSAN_SHIP_SLOW_TIME := 4.0
 const EVO_SOVALYE_TAUNT_VULN := 0.10
 const EVO_SOVALYE_Q_ABSORB := 0.20
 const EVO_SOVALYE_Q_REGEN_MULT := 1.25
@@ -12708,10 +13078,6 @@ const EVO_ASSASIN_KUNAI_SPEED := 520.0
 const EVO_ASSASIN_KUNAI_RANGE := 250.0
 const EVO_ASSASIN_KUNAI_HIT_RADIUS := 16.0
 const EVO_ASSASIN_KUNAI_SOUND := "res://assets/audio/assasin_swing2.mp3"
-const EVO_ASSASIN_TRAIL_DURATION := 1.0
-const EVO_ASSASIN_TRAIL_DAMAGE_RATIO := 0.8
-const EVO_ASSASIN_TRAIL_WIDTH := 18.0
-const EVO_ASSASIN_TRAIL_HIT_INTERVAL := 0.5
 const EVO_ASSASIN_R_CD_MULT := 0.75
 const EVO_BUYUCU_Q1_SHIELD_RATIO := 0.10
 const EVO_BUYUCU_Q1_COOLDOWN := 10.0
@@ -12839,9 +13205,9 @@ const EVO_OAKLEY_Q_STING_INTERVAL := 0.7
 const EVO_OAKLEY_Q_RANGE_MULT := 1.3
 const EVO_OAKLEY_Q_EXTRA_DURATION := 3.0
 const EVO_OAKLEY_E_CD_MULT := 0.75
-const EVO_OAKLEY_E_DAMAGE_RATIO := 0.60
+const EVO_OAKLEY_E_DAMAGE_RATIO := 0.50
 const EVO_OAKLEY_E_VINE_COUNT := 5
-const EVO_OAKLEY_E_ROOT_DURATION := 6.0
+const EVO_OAKLEY_E_ROOT_DURATION := 3.5
 const EVO_OAKLEY_E_BOSS_SLOW := 0.50
 const EVO_OAKLEY_E_VULN := 0.25
 const EVO_OAKLEY_R_EXTRA_DURATION := 4.0
@@ -12867,7 +13233,7 @@ func get_skill_evolution_ids() -> Array:
 
 
 func get_evolution_progress(slot: String) -> Vector2i:
-	var total: int = SkillEvolutionsScript.slot_list(GameManager.selected_char_id, slot).size()
+	var total: int = SkillEvolutionsScript.slot_list(GameManager.selected_char_id, slot, not NetworkManager.net_active(self)).size()
 	return Vector2i(SkillEvolutionsScript.owned_count(GameManager.selected_char_id, slot, skill_evolutions), total)
 
 
@@ -12881,7 +13247,7 @@ func add_evo_point(n: int = 1) -> void:
 
 
 func next_evolution(slot: String) -> Dictionary:
-	return SkillEvolutionsScript.next_in_slot(GameManager.selected_char_id, slot, skill_evolutions, GameManager.team_level)
+	return SkillEvolutionsScript.next_in_slot(GameManager.selected_char_id, slot, skill_evolutions, GameManager.team_level, not NetworkManager.net_active(self))
 
 
 func can_upgrade_evolution(slot: String) -> bool:
@@ -12976,8 +13342,6 @@ func _evo_timing(skill_id: int, base: Dictionary) -> Dictionary:
 				cd_mult *= EVO_TALON_E_CD_MULT
 			elif skill_id == 36 and has_evo("talon_q2"):
 				dur_add += EVO_TALON_Q_EXTRA_DURATION
-			elif skill_id == 37 and has_evo("talon_r2"):
-				dur_add += EVO_TALON_R_EXTRA_DURATION
 		8:
 			if skill_id == 11 and has_evo("elara_q4"):
 				dur_add += EVO_ELARA_Q_EXTRA_DURATION
@@ -13006,6 +13370,13 @@ func _evo_timing(skill_id: int, base: Dictionary) -> Dictionary:
 					dur_add += DemirciMath.EVO_E2_DURATION - DemirciMath.E_DURATION
 				if has_evo("demirci_e4"):
 					cd_mult *= DemirciMath.EVO_E4_COOLDOWN / DemirciMath.E_COOLDOWN
+		18:
+			if skill_id == ArashiMath.Q_SKILL_ID and has_evo("arashi_q3"):
+				cd_mult *= ArashiMath.EVO_Q3_COOLDOWN / ArashiMath.Q_COOLDOWN
+			elif skill_id == ArashiMath.E_SKILL_ID and has_evo("arashi_e2"):
+				cd_mult *= ArashiMath.EVO_E2_COOLDOWN / ArashiMath.E_COOLDOWN
+			elif skill_id == ArashiMath.R_SKILL_ID and has_evo("arashi_r1"):
+				dur_add += ArashiMath.EVO_R1_DURATION - ArashiMath.R_DURATION
 		9:
 			if skill_id == KorsanLeap.SKILL_ID and has_evo("korsan_q4"):
 				cd_mult *= KorsanLeap.EVO_COOLDOWN_MULT
@@ -13252,7 +13623,7 @@ func _evo_world_fx(scene: PackedScene, pos: Vector2, radius: float = 0.0, rot: f
 
 func get_talon_ward_radius() -> float:
 	if _talon_weapon_salvo_active and has_evo("talon_qf") and not is_dead:
-		return maxf(TALON_SALVO_RADIUS * absf(global_scale.x), get_enchant_ward_radius())
+		return maxf(TalonFormationMath.SALVO_WARD_RADIUS * absf(global_scale.x), get_enchant_ward_radius())
 	return get_enchant_ward_radius()
 
 
@@ -13444,7 +13815,7 @@ func _assasin_remove_clone() -> void:
 
 func _assasin_clone_ready() -> bool:
 	return has_evo("assasin_qf") and is_instance_valid(_assasin_clone) and not is_dead and not is_downed \
-		and not is_assasin_dashing and Time.get_ticks_msec() >= _assasin_dash2_moving_until_msec \
+		and Time.get_ticks_msec() >= _assasin_dash2_moving_until_msec \
 		and bool((_assasin_clone as Node).get_meta("indoors", false)) == is_indoors
 
 
@@ -13491,21 +13862,6 @@ func _assasin_throw_kunai(dir: Vector2) -> void:
 		"peer": my_peer,
 	}, true, self)
 	_play_networked_sound(EVO_ASSASIN_KUNAI_SOUND, 1.45, -5.0)
-
-
-func _assasin_spawn_shadow_trail(from: Vector2, to: Vector2) -> void:
-	if not has_evo("assasin_rf") or not is_inside_tree() or from.distance_to(to) < 4.0:
-		return
-	var my_peer: int = multiplayer.get_unique_id() if NetworkManager.net_active(self) else 0
-	EvoAreaScript.spawn(get_tree(), "assasin_trail", from, {
-		"to": to,
-		"ground": to_global(Vector2(0.0, EVO_ASSASIN_FEET_LOCAL_Y)) - global_position,
-		"duration": EVO_ASSASIN_TRAIL_DURATION,
-		"dmg": damage_bonus * EVO_ASSASIN_TRAIL_DAMAGE_RATIO,
-		"width": EVO_ASSASIN_TRAIL_WIDTH,
-		"hit_interval": EVO_ASSASIN_TRAIL_HIT_INTERVAL,
-		"peer": my_peer,
-	}, true, self)
 
 
 func evo_area_hit(e: Node, dmg: float, kind: String, dir: Vector2) -> void:
@@ -13561,7 +13917,7 @@ func restore_from_rejoin_snapshot(snap: Dictionary, team_level: int) -> int:
 		GameManager.gold += GameManager.LEVEL_UP_GOLD_REWARD
 		var picked_evo: bool = false
 		if SkillEvolutionsScript.has_evolutions(GameManager.selected_char_id) and SkillEvolutionsScript.is_evolution_level(lvl):
-			var offer: Array = SkillEvolutionsScript.available(GameManager.selected_char_id, skill_evolutions, lvl)
+			var offer: Array = SkillEvolutionsScript.available(GameManager.selected_char_id, skill_evolutions, lvl, not NetworkManager.net_active(self))
 			if not offer.is_empty():
 				apply_skill_evolution(str((offer[randi() % offer.size()] as Dictionary)["id"]), true)
 				picked_evo = true
@@ -14447,8 +14803,8 @@ func _last_stand_protection(amount: float, base_prot: float, boosted_prot: float
 	var shield_up: bool = mana_shield_on and item_shield_hp > 0.0 and base_prot > 0.0
 	var absorbed0: float = 0.0
 	if shield_up:
-		absorbed0 = minf(item_shield_hp / maxf(_special_dmg_shield_mult, 0.01), amount * base_prot)
-	var d0: float = maxf(amount - absorbed0, 1.0) * damage_taken_mult * _talon_passive_damage_taken_mult()
+		absorbed0 = minf(item_shield_hp / _shield_loss_mult(), amount * base_prot)
+	var d0: float = _meta_hit_cap(maxf(amount - absorbed0, 1.0) * damage_taken_mult * _talon_passive_damage_taken_mult())
 	if d0 <= budget:
 		return base_prot
 	var pre_share: float = budget / d0
@@ -15036,7 +15392,7 @@ func _pembe_wall_base_cost() -> float:
 
 func _pembe_affordable_reach() -> float:
 	var base: float = _pembe_wall_base_cost()
-	if base <= 0.0 or _mt.has("kan_buyusu"):
+	if base <= 0.0:
 		return PembeMath.WALL_REACH_MAX
 	return PembeMath.wall_reach_for_cost_mult((item_shield_hp + _kalkan_bagi_borrowable_shield()) / base - 0.001)
 
@@ -15170,8 +15526,8 @@ func _pembe_on_wall_sweep(e: Node2D) -> void:
 	if not is_instance_valid(e) or e.get("is_dead") == true or not e.has_method("take_damage"):
 		return
 	var is_crit: bool = _roll_ability_crit()
-	BalanceLogScript.tag(&"s:pembe_cam")
 	var ratio: float = PembeMath.EVO_Q_DAMAGE_RATIO if has_evo("pembe_e2") else PembeMath.WALL_DAMAGE_RATIO
+	BalanceLogScript.tag(&"s:pembe_cam")
 	e.take_damage(_apply_ability_crit(damage_bonus * ratio, is_crit), is_crit, 0.0, true)
 	if has_evo("pembe_e3") and is_instance_valid(e) and e.get("is_dead") != true and e.has_method("apply_stun"):
 		e.apply_stun(PembeMath.EVO_Q_SWEEP_STUN)
@@ -15275,11 +15631,11 @@ func _pembe_on_blade_hit(e: Node2D, amp: float = 1.0) -> void:
 	if is_dead or not is_instance_valid(e) or not e.is_inside_tree() or e.get("is_dead") == true or not e.has_method("take_damage"):
 		return
 	var is_crit: bool = _roll_ability_crit()
-	BalanceLogScript.tag(&"s:pembe_diken")
 	var dmg: float = _apply_ability_crit(damage_bonus * PembeMath.E_BLADE_RATIO, is_crit) * amp
 	if e == _pembe_focus_target:
 		_pembe_focus_dmg += dmg
-	e.take_damage(dmg, is_crit, 0.0, false)
+	BalanceLogScript.tag(&"s:pembe_diken")
+	CrowdGuardScript.strike(e, true, dmg, is_crit)
 	if has_evo("pembe_q3") and (not is_instance_valid(e) or e.get("is_dead") == true):
 		var amt: float = minf(max_health * PembeMath.EVO_E_KILL_HEAL, max_health * PembeMath.EVO_E_HEAL_CAP - _pembe_kill_heal)
 		if amt > 0.0:
@@ -15673,3 +16029,734 @@ func _dmc_end_r() -> void:
 		health = minf(health, max_health)
 		_dmc_r_hp_add = 0.0
 		health_changed.emit(health, max_health)
+
+
+const ARK_SWING_SOUND := "res://assets/audio/matthew/q_savurma.wav"
+const ARK_HIT_SOUND := "res://assets/audio/pets/dovuscu/kedi_yumruk_1.wav"
+const ARK_HIT_SOUND_2 := "res://assets/audio/pets/dovuscu/kedi_yumruk_2.wav"
+var _ark_step: int = 0
+var _ark_since_first: float = 0.0
+var _ark_full_cooldown: float = ArashiMath.Q_COOLDOWN
+var _ark_q_queued: bool = false
+var _ark_e_queued: bool = false
+var _ark_busy: bool = false
+var _ark_air: bool = false
+var _ark_air_q: bool = false
+var _ark_late_left: float = 0.0
+var _ark_e_buffer: float = 0.0
+var _ark_q_after_e: bool = false
+var _ark_aloft: bool = false
+var _ark_killed: bool = false
+var _ark_pose: String = ""
+var _ark_r_active: bool = false
+var _ark_shield_owed: float = 0.0
+
+
+func _is_arashi() -> bool:
+	return ArashiMath.is_arashi(GameManager.selected_char_id)
+
+
+func arashi_net_state() -> int:
+	if not _ark_r_active:
+		return 0
+	return ArashiMath.NET_R_ON | (ArashiMath.NET_R_WIDE if has_evo("arashi_r2") else 0) | (ArashiMath.NET_R_PULL if has_evo("arashi_rf") else 0)
+
+
+func get_arashi_combo_state() -> Dictionary:
+	if not _is_arashi() or skill_state == "cooldown":
+		return {}
+	return {"charges": ArashiMath.Q_PRESSES - _ark_step, "max": ArashiMath.Q_PRESSES, "fraction": 1.0}
+
+
+func _ark_move_mult() -> float:
+	return 1.0 + ArashiMath.R_MOVE_BONUS if _ark_r_active else 1.0
+
+
+func _ark_alive() -> bool:
+	return is_inside_tree() and not is_dead and not is_downed
+
+
+func _ark_blocked() -> bool:
+	return is_in_merchant_zone or is_indoors or cadi_ride_host_peer != 0 or HouseSiege.sheltered(self)
+
+
+func _ark_dodging() -> bool:
+	return _ark_aloft and has_evo("arashi_e3")
+
+
+func _ark_kick_mult() -> float:
+	return ArashiMath.EVO_E1_DAMAGE_MULT if has_evo("arashi_e1") else 1.0
+
+
+func _ark_punch_mult() -> float:
+	return ArashiMath.EVO_Q2_DAMAGE_MULT if has_evo("arashi_q2") else 1.0
+
+
+func _ark_end_all() -> void:
+	_ark_aloft = false
+	_ark_q_queued = false
+	_ark_e_queued = false
+	_ark_e_buffer = 0.0
+	_ark_q_after_e = false
+	_ark_air_q = false
+	_ark_late_left = 0.0
+	_ark_pose = ""
+	if _ark_r_active:
+		_cancel_active_skill3_early()
+
+
+func _process_arashi(delta: float) -> void:
+	if not _is_arashi():
+		return
+	if _ark_step > 0:
+		_ark_since_first += delta
+	if _ark_shield_owed > 0.0:
+		heal_shield(_ark_shield_owed, true, true, &"s:arashi_pasif")
+		_ark_shield_owed = 0.0
+	_ark_late_left = maxf(0.0, _ark_late_left - delta)
+	if _ark_q_queued and not _ark_busy:
+		_ark_q_queued = false
+		if skill_state == "active" and _ark_step < ArashiMath.Q_PRESSES:
+			_ark_punch()
+	_ark_process_leap_input(delta)
+	if _ark_r_active and _ark_blocked():
+		_cancel_active_skill3_early()
+
+
+func _ark_process_leap_input(delta: float) -> void:
+	if _ark_e_buffer > 0.0:
+		_ark_e_buffer = maxf(0.0, _ark_e_buffer - delta)
+		if skill2_state == "ready":
+			_ark_e_buffer = 0.0
+			_ark_e_queued = true
+	if _ark_e_queued and not _ark_busy:
+		_ark_e_queued = false
+		if not _skill_keys_blocked() and not is_in_merchant_zone:
+			_ark_try_leap()
+	if _ark_q_after_e and not _ark_leap_pending():
+		_ark_q_after_e = false
+		_ark_q_queued = true
+
+
+func _ark_leap_pending() -> bool:
+	return _ark_e_queued or _ark_e_buffer > 0.0
+
+
+func _ark_refund_coming() -> bool:
+	return _ark_air and _ark_air_q and skill_state == "active" and _ark_step < ArashiMath.Q_PRESSES - 1
+
+
+func _ark_passive_cast() -> void:
+	heal_shield(item_shield_max * ArashiMath.PASSIVE_CAST_SHIELD, true, true, &"s:arashi_pasif")
+
+
+func _ark_hit(e: Node, ratio: float, src: StringName) -> bool:
+	if not is_instance_valid(e) or e.get("is_dead") == true or not e.has_method("take_damage"):
+		return false
+	var is_crit: bool = _roll_ability_crit()
+	var dmg: float = _apply_ability_crit(damage_bonus * ratio, is_crit)
+	var hp: Variant = e.get("health")
+	var real: float = dmg * CrowdGuardScript.taken(e)
+	BalanceLogScript.tag(src)
+	e.call("take_damage", dmg, is_crit, 0.0, true)
+	if not is_instance_valid(e) or e.get("is_dead") == true or (hp != null and NetworkManager.net_active(self) and not NetworkManager.is_host and float(hp) <= real):
+		_ark_killed = true
+	_ark_shield_owed += (minf(real, maxf(0.0, float(hp))) if hp != null else real) * ArashiMath.PASSIVE_DAMAGE_SHIELD
+	return true
+
+
+func _ark_foes_near(at: Vector2, radius: float) -> Array:
+	var out: Array = []
+	for e in Enemy.get_enemies_near(get_tree(), at, radius + 40.0):
+		if _matthew_enemy_ok(e) and (e as Node2D).global_position.distance_to(at) <= radius + minf(_matthew_enemy_radius(e), 40.0) * 0.5:
+			out.append(e)
+	return out
+
+
+func _ark_dir() -> Vector2:
+	var v: Vector2 = _in_move()
+	return ArashiMath.snap8(v if v.length() > 0.1 else _facing_to_vector(facing))
+
+
+func _ark_dash_end(from: Vector2, to: Vector2) -> Vector2:
+	return IslandSafety.safe_dash_end(from, _matthew_q_clip(from, to))
+
+
+func _ark_set_pose(prefix: String, dir: Vector2) -> void:
+	if dir.length_squared() > 0.0001:
+		facing = CharAnim.facing_of(dir)
+	_ark_pose = prefix + facing
+	if is_instance_valid(anim) and anim.sprite_frames != null and anim.sprite_frames.has_animation(_ark_pose):
+		anim.play(_ark_pose)
+		anim.frame = 0
+		anim.speed_scale = 1.0
+
+
+func _play_arashi_pose() -> bool:
+	if not is_instance_valid(anim) or anim.sprite_frames == null:
+		return false
+	var clip: String = _ark_pose if _ark_busy else ((ArashiMath.ACTION_SPIN + facing) if _ark_r_active else "")
+	if clip == "" or not anim.sprite_frames.has_animation(clip):
+		return false
+	if anim.animation != clip:
+		anim.play(clip)
+	anim.speed_scale = 1.0
+	return true
+
+
+func _ark_lock(on: bool) -> void:
+	_ark_busy = on
+	_evo_dash_lock = on
+	if not on:
+		_ark_pose = ""
+
+
+func _skill_arashi_punch() -> void:
+	_ark_step = 0
+	_ark_since_first = 0.0
+	_ark_full_cooldown = _skill_cooldown
+	_ark_start_strike()
+
+
+func _ark_start_strike() -> void:
+	if _ark_air and (not _ark_air_q or not _ark_leap_pending()):
+		_ark_air_q = true
+	elif _ark_leap_pending():
+		_ark_q_after_e = true
+	elif _ark_busy:
+		_ark_q_queued = true
+	elif _ark_late_left > 0.0:
+		_ark_late_strike()
+	else:
+		_ark_punch()
+
+
+func _ark_press_q() -> void:
+	if _ark_step <= 0 or _ark_step >= ArashiMath.Q_PRESSES:
+		return
+	_ark_start_strike()
+
+
+func _ark_close_combo() -> void:
+	_skill_cooldown = ArashiMath.q_remaining_cooldown(_ark_full_cooldown, _ark_since_first)
+	_skill_duration = maxf(0.01, _ark_since_first)
+	skill_total_elapsed = _ark_since_first
+	_ark_step = 0
+	_ark_q_queued = false
+	_ark_q_after_e = false
+
+
+func _ark_punch() -> void:
+	if _ark_busy or not _ark_alive():
+		return
+	_ark_step += 1
+	var step: int = _ark_step
+	skill_timer = ArashiMath.Q_WINDOW
+	_ark_passive_cast()
+	var dir: Vector2 = _ark_dir()
+	_ark_lock(true)
+	_ark_set_pose(ArashiMath.ACTION_CLAP if step >= ArashiMath.Q_PRESSES else (ArashiMath.ACTION_PUNCH_RIGHT if step == 1 else ArashiMath.ACTION_PUNCH_LEFT), dir)
+	_play_networked_sound(ARK_SWING_SOUND, randf_range(0.82, 0.92) - 0.06 * float(step), -5.0)
+	if step >= ArashiMath.Q_PRESSES:
+		var at: Vector2 = global_position + dir * ArashiMath.Q_CLAP_FORWARD
+		_evo_world_fx(FxArashiClapWideScene if has_evo("arashi_q4") else FxArashiClapScene, at, 0.0, dir.angle())
+		await get_tree().create_timer(ArashiMath.Q_CLAP_DELAY, false).timeout
+		if _ark_alive():
+			_ark_clap_burst(at)
+			await get_tree().create_timer(ArashiMath.Q_CLAP_RECOVER, false).timeout
+		_ark_lock(false)
+		if skill_state == "active" and _ark_step > 0:
+			_cancel_active_skill_early()
+		return
+	await get_tree().create_timer(ArashiMath.Q_HIT_DELAY, false).timeout
+	if not _ark_alive():
+		_ark_lock(false)
+		return
+	_ark_fist_hit(dir, step == 2)
+	await get_tree().create_timer(ArashiMath.Q_RECOVER, false).timeout
+	_ark_lock(false)
+
+
+func _ark_fist_hit(dir: Vector2, left: bool) -> void:
+	var from: Vector2 = global_position
+	var wide: bool = has_evo("arashi_q1")
+	if wide:
+		_evo_world_fx(FxArashiFistLeftWideScene if left else FxArashiFistRightWideScene, from, 0.0, dir.angle())
+	else:
+		_evo_world_fx(FxArashiFistLeftScene if left else FxArashiFistRightScene, from, 0.0, dir.angle())
+	var n: int = 0
+	for e in Enemy.get_enemies_near(get_tree(), from + dir * ArashiMath.Q_FIST_REACH * 0.5, ArashiMath.Q_FIST_REACH):
+		if not _matthew_enemy_ok(e) or not ArashiMath.in_fist((e as Node2D).global_position, from, dir, minf(_matthew_enemy_radius(e), 40.0) * 0.5, wide):
+			continue
+		if _ark_hit(e, ArashiMath.Q_FIST_AP * _ark_punch_mult(), &"s:arashi_yumruk"):
+			n += 1
+			if e.has_method("apply_skill_push"):
+				e.call("apply_skill_push", dir, ArashiMath.Q_FIST_PUSH)
+	if n > 0:
+		_play_networked_sound(ARK_HIT_SOUND_2 if left else ARK_HIT_SOUND, randf_range(0.8, 0.9), -3.0)
+
+
+func _ark_final_stun() -> float:
+	return ArashiMath.EVO_QF_STUN if has_evo("arashi_qf") else 0.0
+
+
+func _ark_clap_burst(at: Vector2) -> void:
+	_play_skill_sfx("shaman_golem_q", 1.35)
+	_ark_area_hit(at, ArashiMath.burst_radius(ArashiMath.Q_CLAP_RADIUS, has_evo("arashi_q4")), ArashiMath.Q_CLAP_AP * _ark_punch_mult(), ArashiMath.Q_CLAP_PUSH, &"s:arashi_alkis", _ark_final_stun())
+
+
+func _ark_try_leap() -> void:
+	if not _ark_alive() or is_stunned or cadi_ride_host_peer != 0:
+		return
+	if skill2_state != "ready":
+		if _ark_refund_coming():
+			_ark_e_queued = true
+		elif skill2_state == "cooldown" and skill2_timer <= ArashiMath.E_BUFFER:
+			_ark_e_buffer = skill2_timer + 0.1
+		return
+	if _ark_busy:
+		_ark_e_queued = true
+		return
+	_ark_e_queued = false
+	_ark_e_buffer = 0.0
+	_skill2_duration = 0.0
+	_skill2_cooldown = float(_skill2_timing_for(ArashiMath.E_SKILL_ID)["cooldown"]) * (1.0 - get_cooldown_reduction())
+	skill2_state = "cooldown"
+	skill2_timer = _skill2_cooldown
+	skill2_total_elapsed = 0.0
+	_notify_enchants_skill_used()
+	_ark_passive_cast()
+	_ark_leap()
+
+
+func _ark_fly(to: Vector2, duration: float, dir: Vector2, width: float, reach: float, ratio: float, push: float, src: StringName, can_break: bool = false) -> int:
+	var from: Vector2 = global_position
+	var seen: Dictionary = {}
+	var hits: int = 0
+	var t: float = 0.0
+	while t < duration:
+		await get_tree().physics_frame
+		if not _ark_alive():
+			return hits
+		if get_tree().paused:
+			continue
+		t += get_physics_process_delta_time()
+		var k: float = clampf(t / duration, 0.0, 1.0)
+		global_position = from.lerp(to, 1.0 - (1.0 - k) * (1.0 - k))
+		for e in (_ark_foes_near(global_position + dir * reach, width) if ratio > 0.0 else []):
+			var id: int = (e as Node).get_instance_id()
+			if seen.has(id):
+				continue
+			seen[id] = true
+			if _ark_hit(e, ratio, src):
+				hits += 1
+				if push > 0.0 and e.has_method("apply_skill_push"):
+					e.call("apply_skill_push", dir, push)
+		if can_break and _ark_air_q and t >= ArashiMath.E_CANCEL_AFTER:
+			return hits
+	return hits
+
+
+func _ark_leap() -> void:
+	var dir: Vector2 = _ark_dir()
+	_ark_lock(true)
+	_ark_air = true
+	_ark_aloft = true
+	_ark_air_q = _ark_q_after_e
+	_ark_q_after_e = false
+	_ark_set_pose(ArashiMath.ACTION_FLIP, dir)
+	_play_networked_sound(ARK_SWING_SOUND, randf_range(1.05, 1.15), -6.0)
+	_evo_world_fx(FxArashiGustScene, global_position + ArashiMath.FEET)
+	var to: Vector2 = _ark_dash_end(global_position, global_position + dir * ArashiMath.E_DISTANCE * (ArashiMath.EVO_E4_DISTANCE_MULT if has_evo("arashi_e4") else 1.0))
+	var hits: int = await _ark_fly(to, ArashiMath.E_TIME, dir, ArashiMath.E_WIDTH, 0.0, ArashiMath.E_AP, 0.0, &"s:arashi_takla", true)
+	_ark_air = false
+	if hits > 0:
+		_play_networked_sound(ARK_HIT_SOUND, randf_range(1.0, 1.12), -5.0)
+	if _ark_alive() and _ark_air_q:
+		await _ark_air_strike()
+	elif _ark_alive():
+		_evo_world_fx(FxArashiGustScene, global_position + ArashiMath.FEET)
+		_ark_late_left = ArashiMath.E_LATE_WINDOW
+	_ark_air_q = false
+	_ark_aloft = false
+	_ark_lock(false)
+
+
+func _ark_late_strike() -> void:
+	_ark_late_left = 0.0
+	_ark_lock(true)
+	_ark_aloft = true
+	await _ark_air_strike()
+	_ark_aloft = false
+	_ark_lock(false)
+
+
+func _ark_air_strike() -> void:
+	_ark_air_q = false
+	if skill_state != "active" or _ark_step >= ArashiMath.Q_PRESSES:
+		return
+	_ark_step += 1
+	var step: int = _ark_step
+	skill_timer = ArashiMath.Q_WINDOW
+	if step < ArashiMath.Q_PRESSES and skill2_state == "cooldown":
+		skill2_state = "ready"
+		skill2_timer = 0.0
+	_ark_passive_cast()
+	_ark_killed = false
+	var dir: Vector2 = _ark_dir()
+	match step:
+		1:
+			await _ark_flying_kick(dir)
+		2:
+			await _ark_spin_kick(dir)
+		_:
+			await _ark_slam(dir)
+			if skill_state == "active" and _ark_step > 0:
+				_cancel_active_skill_early()
+	if _ark_killed and has_evo("arashi_ef") and skill2_state == "cooldown":
+		skill2_timer = 0.0
+
+
+func _ark_flying_kick(dir: Vector2) -> void:
+	_ark_set_pose(ArashiMath.ACTION_KICK, dir)
+	_play_networked_sound(ARK_SWING_SOUND, randf_range(0.9, 1.0), -4.0)
+	_evo_world_fx(FxArashiKickScene, global_position + ArashiMath.AIR_FX_LIFT, 0.0, dir.angle())
+	var to: Vector2 = _ark_dash_end(global_position, global_position + dir * ArashiMath.KICK_DISTANCE)
+	var hits: int = await _ark_fly(to, ArashiMath.KICK_TIME, dir, ArashiMath.KICK_WIDTH, ArashiMath.KICK_REACH, ArashiMath.KICK_AP * _ark_kick_mult(), ArashiMath.KICK_PUSH, &"s:arashi_tekme")
+	if hits > 0:
+		_play_networked_sound(ARK_HIT_SOUND, randf_range(0.8, 0.9), -3.0)
+	if _ark_alive():
+		await get_tree().create_timer(ArashiMath.KICK_RECOVER, false).timeout
+
+
+func _ark_spin_kick(dir: Vector2) -> void:
+	_ark_set_pose(ArashiMath.ACTION_KICK_SPIN, dir)
+	_play_networked_sound(ARK_SWING_SOUND, randf_range(0.75, 0.82), -4.0)
+	var to: Vector2 = _ark_dash_end(global_position, global_position + dir * ArashiMath.SPIN_DISTANCE)
+	_evo_world_fx(FxArashiSpinScene, global_position.lerp(to, 0.6) + ArashiMath.AIR_FX_LIFT * 0.6)
+	await _ark_fly(to, ArashiMath.SPIN_HIT_AT, dir, 0.0, 0.0, 0.0, 0.0, &"s:arashi_donen")
+	if not _ark_alive():
+		return
+	if _ark_area_hit(global_position, ArashiMath.SPIN_RADIUS, ArashiMath.SPIN_AP * _ark_kick_mult(), ArashiMath.SPIN_PUSH, &"s:arashi_donen") > 0:
+		_play_networked_sound(ARK_HIT_SOUND_2, randf_range(0.8, 0.9), -3.0)
+	await get_tree().create_timer(ArashiMath.SPIN_TIME - ArashiMath.SPIN_HIT_AT, false).timeout
+
+
+func _ark_slam(dir: Vector2) -> void:
+	_ark_set_pose(ArashiMath.ACTION_SLAM, dir)
+	_play_networked_sound(ARK_SWING_SOUND, randf_range(0.7, 0.76), -4.0)
+	var to: Vector2 = _ark_dash_end(global_position, global_position + dir * ArashiMath.SLAM_DISTANCE)
+	await _ark_fly(to, ArashiMath.SLAM_TIME, dir, 0.0, 0.0, 0.0, 0.0, &"s:arashi_carpma")
+	if not _ark_alive():
+		return
+	_evo_world_fx(FxArashiSlamWideScene if has_evo("arashi_q4") else FxArashiSlamScene, global_position + ArashiMath.FEET)
+	_play_skill_sfx("shaman_golem_q", 1.2)
+	_ark_aloft = false
+	_ark_area_hit(global_position, ArashiMath.burst_radius(ArashiMath.SLAM_RADIUS, has_evo("arashi_q4")), ArashiMath.SLAM_AP * _ark_kick_mult(), ArashiMath.SLAM_PUSH, &"s:arashi_carpma", _ark_final_stun())
+	await get_tree().create_timer(ArashiMath.SLAM_RECOVER, false).timeout
+
+
+func _ark_area_hit(at: Vector2, radius: float, ratio: float, push: float, src: StringName, stun: float = 0.0) -> int:
+	var n: int = 0
+	for e in _ark_foes_near(at, radius):
+		if not _ark_hit(e, ratio, src):
+			continue
+		n += 1
+		if not is_instance_valid(e) or e.get("is_dead") == true:
+			continue
+		if stun > 0.0 and e.has_method("apply_stun"):
+			e.call("apply_stun", stun)
+		if e.has_method("apply_skill_push"):
+			var away: Vector2 = (e as Node2D).global_position - at
+			e.call("apply_skill_push", away.normalized() if away.length() > 1.0 else Vector2.DOWN, push)
+	return n
+
+
+func _skill_arashi_tornado() -> void:
+	_ark_r_active = true
+	var t: Node2D = ArashiTornado.of(self)
+	t.set("on_tick", _ark_tornado_tick)
+	t.set("on_land", _ark_tornado_land)
+	t.set("wide", has_evo("arashi_r2"))
+	t.set("pull", has_evo("arashi_rf"))
+	t.call("begin")
+	_ark_passive_cast()
+
+
+func _ark_end_r() -> void:
+	if not _ark_r_active:
+		return
+	_ark_r_active = false
+	ArashiTornado.of(self).call("finish")
+
+
+func _ark_tornado_tick(e: Node) -> void:
+	_ark_hit(e, ArashiMath.R_TICK_AP, &"s:arashi_hortum")
+
+
+func _ark_tornado_land(e: Node) -> void:
+	_ark_hit(e, ArashiMath.R_LAND_AP, &"s:arashi_hortum")
+
+
+const PIXIE_SOUND_DB := -8.0
+var pixie_attack_speed: float = 0.0
+var pixie_hit_bonus: float = 0.0
+var pixie_speed_bonus: float = 0.0
+var pixie_damage_bonus: float = 0.0
+var pixie_buffed: bool = false
+var _pixie_left: Array[float] = [0.0, 0.0, 0.0, 0.0]
+var _pixie_full: Array[float] = [1.0, 1.0, 1.0, 1.0]
+var _pixie_own: Array[bool] = [false, false, false, false]
+var _pixie_heal_power: float = 0.0
+var _pixie_heal_ticks: int = 0
+var _pixie_heal_t: float = 0.0
+var _pixie_wish_left: float = 0.0
+var _pixie_wish: int = PixieMath.WISH_POWER
+var _pixie_demo_pick: int = PixieMath.WISH_POWER
+var _pixie_joy_left: float = 0.0
+var _pixie_joy_allies: int = 0
+var _pixie_joy_power: float = 0.0
+var pixie_hover: float = 0.0
+var _pixie_air: Vector2 = Vector2.ZERO
+
+
+func _is_pixie() -> bool:
+	return PixieMath.is_pixie(GameManager.selected_char_id)
+
+
+func pixie_free_skills() -> bool:
+	return _pixie_left[PixieMath.WISH_POWER] > 0.0
+
+
+func pixie_boost_hit(e: Node2D, src: String, amount: float) -> Array:
+	var from_glow: float = pixie_hit_bonus if src.begins_with("w:") else 0.0
+	if from_glow > 0.0:
+		var fx: Node = get_node_or_null(PixieFxScript.NODE_NAME)
+		if fx != null:
+			fx.call("note_hit", e.global_position)
+	return [from_glow * (1.0 + pixie_damage_bonus), amount * pixie_damage_bonus]
+
+
+func pixie_source(kind: int) -> String:
+	return PixieMath.SELF_SOURCES[kind] if _pixie_own[kind] else PixieMath.ALLY_SOURCE
+
+
+func _pixie_allies() -> Array:
+	var out: Array = []
+	for rp: Node in get_tree().get_nodes_in_group("remote_allies"):
+		if is_instance_valid(rp) and rp != self and rp.get("is_dead") != true and rp.get("is_downed") != true:
+			out.append(rp)
+	return out
+
+
+func _skill_pixie_glow() -> void:
+	_skill_duration *= _pixie_solo_mult()
+	skill_timer = _skill_duration
+	_pixie_cast(PixieMath.Q, _skill_duration, damage_bonus)
+	_pixie_pose()
+
+
+func _skill_pixie_wings() -> void:
+	_skill2_duration *= _pixie_solo_mult()
+	skill2_timer = _skill2_duration
+	_pixie_cast(PixieMath.E, _skill2_duration, damage_bonus * heal_power_mult())
+
+
+func _skill_pixie_wish() -> void:
+	_skill3_duration *= _pixie_solo_mult()
+	skill3_timer = _skill3_duration
+	_pixie_cast(_pixie_wish, _skill3_duration, damage_bonus * (heal_power_mult() if _pixie_wish == PixieMath.WISH_HEAL else 1.0))
+	_pixie_pose()
+
+
+func _pixie_solo_mult() -> float:
+	return PixieMath.PASSIVE_SOLO_DURATION if _pixie_allies().is_empty() else 1.0
+
+
+func _pixie_pose() -> void:
+	var clip: String = PixieMath.CAST_PREFIX + facing
+	if is_instance_valid(anim) and anim.sprite_frames != null and anim.sprite_frames.has_animation(clip):
+		_play_action_anim(clip)
+
+
+func _pixie_cast(kind: int, duration: float, power: float) -> void:
+	var allies: Array = _pixie_allies()
+	BalanceLogScript.on_util(PixieMath.SELF_SOURCES[kind], "uses")
+	if NetworkManager.net_active(self):
+		NetworkManager._rpc_pixie_buff.rpc(kind, power, duration)
+	else:
+		apply_pixie_buff(kind, power, duration, true)
+		for ally: Node in allies:
+			PixieFxScript.show_buff(self, ally, kind, duration)
+	if kind == PixieMath.E:
+		_pixie_support(allies, 0.0, power * PixieMath.E_SHIELD_AP, kind)
+	_pixie_joy(allies.size())
+
+
+func _pixie_support(allies: Array, heal_amount: float, shield_amount: float, kind: int) -> void:
+	var net: bool = NetworkManager.net_active(self)
+	for ally: Node in allies:
+		var room_hp: float = maxf(0.0, float(ally.get("max_health")) - float(ally.get("health")))
+		var room_shield: float = maxf(0.0, float(ally.get("item_shield_max")) - float(ally.get("item_shield_hp")))
+		BalanceLogScript.on_gain(PixieMath.SELF_SOURCES[kind], minf(heal_amount, room_hp), minf(shield_amount, room_shield))
+		if ally.has_method("show_support_number"):
+			ally.call("show_support_number", heal_amount, false)
+			ally.call("show_support_number", shield_amount, true)
+		if net:
+			NetworkManager.report_support(int(ally.get("peer_id")))
+			continue
+		if heal_amount > 0.0:
+			ally.call("heal", heal_amount)
+		ally.call("heal_shield", shield_amount)
+
+
+func apply_pixie_buff(kind: int, power: float, duration: float, own: bool) -> void:
+	if is_dead or is_downed or duration <= 0.0:
+		return
+	var fresh: bool = _pixie_left[kind] <= 0.0
+	_pixie_own[kind] = own or (not fresh and _pixie_own[kind])
+	_pixie_left[kind] = maxf(_pixie_left[kind], duration)
+	_pixie_full[kind] = _pixie_left[kind]
+	pixie_buffed = true
+	match kind:
+		PixieMath.Q:
+			pixie_attack_speed = maxf(pixie_attack_speed, PixieMath.attack_speed(power))
+			pixie_hit_bonus = maxf(pixie_hit_bonus, PixieMath.hit_bonus(power))
+			_apply_weapon_bonuses()
+		PixieMath.E:
+			pixie_speed_bonus = PixieMath.E_MOVE
+			item_shield_regen_delay = 0.0
+			var gain: float = power * PixieMath.E_SHIELD_AP
+			show_received_shield_number(gain)
+			heal_shield(gain, true, false, StringName(pixie_source(kind)))
+		PixieMath.WISH_POWER:
+			pixie_damage_bonus = maxf(pixie_damage_bonus, PixieMath.team_damage(power))
+		PixieMath.WISH_HEAL:
+			_pixie_heal_power = power if fresh else maxf(_pixie_heal_power, power)
+			_pixie_heal_ticks = maxi(_pixie_heal_ticks, int(round(duration / PixieMath.RE_TICK)))
+			if fresh:
+				_pixie_heal_t = 0.0
+	if own:
+		PixieFxScript.show_buff(self, self, kind, duration)
+	_spirit_play_sound(PixieMath.SOUNDS[kind], PIXIE_SOUND_DB)
+
+
+func _pixie_end_buff(kind: int) -> void:
+	_pixie_left[kind] = 0.0
+	match kind:
+		PixieMath.Q:
+			pixie_attack_speed = 0.0
+			pixie_hit_bonus = 0.0
+			_apply_weapon_bonuses()
+		PixieMath.E:
+			pixie_speed_bonus = 0.0
+		PixieMath.WISH_POWER:
+			pixie_damage_bonus = 0.0
+		PixieMath.WISH_HEAL:
+			_pixie_heal_ticks = 0
+	pixie_buffed = pixie_hit_bonus > 0.0 or pixie_damage_bonus > 0.0
+
+
+func _process_pixie(delta: float) -> void:
+	var gone: bool = is_dead or is_downed
+	if _pixie_left[PixieMath.WISH_HEAL] > 0.0 and not gone:
+		_pixie_heal_t += delta
+		while _pixie_heal_t >= PixieMath.RE_TICK - 0.001 and _pixie_heal_ticks > 0:
+			_pixie_heal_t -= PixieMath.RE_TICK
+			_pixie_heal_ticks -= 1
+			_pixie_heal_tick()
+	for k in PixieMath.KINDS:
+		if _pixie_left[k] <= 0.0:
+			continue
+		_pixie_left[k] = 0.0 if gone else maxf(0.0, _pixie_left[k] - delta)
+		if _pixie_left[k] <= 0.0:
+			_pixie_end_buff(k)
+	if _pixie_joy_left > 0.0:
+		_pixie_joy_left = 0.0 if gone else maxf(0.0, _pixie_joy_left - delta)
+		if _pixie_joy_left <= 0.0:
+			_pixie_set_joy(0)
+	if _pixie_wish_left > 0.0:
+		_pixie_wish_left -= delta
+		if gone or is_in_merchant_zone or _pixie_wish_left <= 0.0:
+			_pixie_close_wish()
+		elif input_override != null and _pixie_wish_left < PixieMath.R_CHOICE_TIME - PixieMath.R_DEMO_PICK:
+			_pixie_demo_pick = PixieMath.WISH_HEAL if _pixie_demo_pick == PixieMath.WISH_POWER else PixieMath.WISH_POWER
+			_pixie_pick_wish(_pixie_demo_pick)
+
+
+func _pixie_heal_tick() -> void:
+	var src := StringName(pixie_source(PixieMath.WISH_HEAL))
+	var hp: float = _pixie_heal_power * PixieMath.RE_HEAL_AP
+	var shield: float = _pixie_heal_power * PixieMath.RE_SHIELD_AP
+	heal(hp, false, src)
+	show_received_shield_number(shield)
+	heal_shield(shield, true, false, src)
+	if _pixie_own[PixieMath.WISH_HEAL]:
+		_pixie_support(_pixie_allies(), hp, shield, PixieMath.WISH_HEAL)
+
+
+func _pixie_joy(allies: int) -> void:
+	if allies <= 0:
+		return
+	_pixie_joy_left = PixieMath.PASSIVE_TIME
+	_pixie_set_joy(allies)
+
+
+func _pixie_set_joy(allies: int) -> void:
+	damage_bonus -= _pixie_joy_power
+	_pixie_joy_allies = allies
+	_pixie_joy_power = damage_bonus * PixieMath.PASSIVE_POWER * allies
+	damage_bonus += _pixie_joy_power
+	_apply_weapon_bonuses()
+
+
+func get_pixie_joy_power() -> float:
+	return _pixie_joy_power
+
+
+func _pixie_toggle_wish() -> void:
+	if _pixie_wish_left > 0.0:
+		_pixie_close_wish()
+		return
+	if skill3_state != "ready":
+		return
+	_pixie_wish_left = PixieMath.R_CHOICE_TIME
+	var clip: String = "shrug_" + facing
+	if is_instance_valid(anim) and anim.sprite_frames != null and anim.sprite_frames.has_animation(clip):
+		_play_action_anim(clip)
+	PixieFxScript.of(self).call("open_wish", [GameManager.get_action_hint_label("skill"), GameManager.get_action_hint_label("skill2")])
+	if NetworkManager.net_active(self):
+		NetworkManager._rpc_pixie_wish.rpc(true)
+
+
+func _pixie_close_wish() -> void:
+	_pixie_wish_left = 0.0
+	PixieFxScript.of(self).call("close_wish")
+	if NetworkManager.net_active(self):
+		NetworkManager._rpc_pixie_wish.rpc(false)
+
+
+func _pixie_pick_wish(kind: int) -> void:
+	_pixie_wish_left = 0.0
+	_pixie_wish = kind
+	_activate_skill3()
+	if skill3_state != "active":
+		_pixie_close_wish()
+
+
+func _process_pixie_hover(delta: float) -> void:
+	if not _is_pixie() or not is_instance_valid(anim):
+		return
+	_pixie_air = PixieMath.apply_hover(self, anim, cadi_base_offset, _pixie_air, cadi_ride_host_peer != 0, delta)
+
+
+func _play_pixie_fly() -> bool:
+	if not _is_pixie() or skill2_state != "active" or is_dead or is_downed or not is_instance_valid(anim) or anim.sprite_frames == null:
+		return false
+	var clip: String = PixieMath.FLY_PREFIX + facing
+	if not anim.sprite_frames.has_animation(clip):
+		return false
+	if anim.animation != clip:
+		anim.play(clip)
+	anim.speed_scale = 1.0
+	return true

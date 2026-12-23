@@ -1,0 +1,43 @@
+Godot Engine v4.7.2.stable.official.ed1daf0bf - https://godotengine.org
+Vulkan 1.4.351 - Forward+ - Using Device #0: NVIDIA - NVIDIA GeForce RTX 5060
+
+BT START mode=crowd char=2
+WARNING: Camera2D overridden to physics process mode due to use of physics interpolation.
+   at: _update_process_callback (scene/2d/camera_2d.cpp:88)
+   GDScript backtrace (most recent call first):
+       [0] opt_in (res://scripts/physics_interp.gd:9)
+       [1] _ready (res://scripts/player.gd:602)
+BT >> crowd tier 1 roster=["slime1", "slime1", "iskelet1"]
+[Yaratık sistemi] C++ EnemyWorld
+BT CROWD tier=1 near=70 nodes=2003 | mean=2.82 p50=2.95 p95=3.72 max=6.3
+BT >> crowd tier 2 roster=["slime1", "iskelet1"]
+BT CROWD tier=2 near=76 nodes=2031 | mean=3.09 p50=3.13 p95=4.30 max=6.2
+BT >> crowd tier 3 roster=["slime1", "zombie1", "iskelet1", "iskelet2"]
+BT CROWD tier=3 near=70 nodes=2018 | mean=3.55 p50=3.39 p95=5.37 max=21.7
+BT >> crowd tier 4 roster=["slime1", "zombie1", "zombie2", "iskelet2"]
+BT CROWD tier=4 near=70 nodes=2022 | mean=3.40 p50=3.22 p95=5.27 max=9.8
+BT >> crowd tier 5 roster=["lich1", "zombie2", "zombie3", "iskelet1", "iskelet2"]
+BT CROWD tier=5 near=70 nodes=2067 | mean=3.13 p50=3.10 p95=4.73 max=9.2
+BT BOSS tier=5 id=["minotaur1"] boss_nodes=2 | mean=3.63 p50=3.48 p95=5.15 max=10.7
+BT >> crowd tier 6 roster=["ork1", "slime1", "zombie3", "iskelet2"]
+BT CROWD tier=6 near=70 nodes=2072 | mean=3.48 p50=3.22 p95=5.74 max=12.7
+BT >> crowd tier 7 roster=["lich1", "lich2", "ork1", "ork2", "iskelet2"]
+BT CROWD tier=7 near=70 nodes=1722 | mean=4.45 p50=4.11 p95=6.38 max=12.8
+BT >> crowd tier 8 roster=["lich2", "ork2", "ork3", "slime2", "iskelet3"]
+BT CROWD tier=8 near=70 nodes=1802 | mean=5.62 p50=5.27 p95=8.98 max=26.6
+BT >> crowd tier 9 roster=["agac1", "bitki1", "golem1", "mantar1"]
+BT CROWD tier=9 near=126 nodes=2013 | mean=8.35 p50=7.16 p95=17.68 max=29.0
+BT >> crowd tier 10 roster=["agac2", "bitki2", "bitki3", "golem2", "golem3", "mantar2", "mantar3"]
+BT CROWD tier=10 near=79 nodes=1874 | mean=22.43 p50=21.87 p95=33.09 max=42.0
+BT BOSS tier=10 id=["kardes_kilic1", "kardes_ok1", "kardes_buyu1"] boss_nodes=4 | mean=27.19 p50=26.61 p95=35.86 max=46.2
+BT >> crowd tier 11 roster=["slime1", "slime1", "iskelet1"]
+BT CROWD tier=11 near=70 nodes=1738 | mean=4.24 p50=4.11 p95=5.82 max=8.9
+BT >> crowd tier 12 roster=["slime1", "slime1", "iskelet1"]
+BT CROWD tier=12 near=70 nodes=1746 | mean=4.46 p50=4.34 p95=6.19 max=9.6
+BT >> crowd tier 13 roster=["slime1", "slime1", "iskelet1"]
+BT CROWD tier=13 near=70 nodes=2075 | mean=3.38 p50=3.32 p95=4.60 max=6.7
+BT >> crowd tier 14 roster=["slime1", "slime1", "iskelet1"]
+BT CROWD tier=14 near=70 nodes=2047 | mean=3.00 p50=3.12 p95=3.88 max=5.7
+BT >> crowd tier 15 roster=["slime1", "slime1", "iskelet1"]
+BT CROWD tier=15 near=70 nodes=2058 | mean=3.12 p50=3.17 p95=4.23 max=6.6
+BT DONE mode=crowd

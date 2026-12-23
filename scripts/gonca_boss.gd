@@ -278,7 +278,7 @@ func _begin_seeds() -> void:
 
 
 func _lead(p: Node2D) -> Vector2:
-	var v: Variant = p.get("velocity")
+	var v: Variant = p.call("predicted_velocity") if p.has_method("predicted_velocity") else p.get("velocity")
 	if not (v is Vector2):
 		return Vector2.ZERO
 	return ((v as Vector2) * (SEED_WINDUP + SEED_FLIGHT)).limit_length(SEED_LEAD_MAX)

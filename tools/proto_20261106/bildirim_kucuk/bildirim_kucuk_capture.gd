@@ -38,7 +38,7 @@ func _clear(main: Node) -> void:
 
 func _show_all(main: Node, ppos: Vector2) -> void:
 	main.call("_on_world_event_announced", 7, "escort_van", ppos + Vector2(900, -420), 120.0, 60.0, "Konvoyu Koru")
-	(load("res://scripts/gold_reward_fx.gd") as GDScript).call("hold", self, 120, &"mission", ppos)
+	(load("res://scripts/gold_reward_fx.gd") as GDScript).call("hold", self, 120, &"mission")
 	(load("res://scripts/mission_complete_window.gd") as GDScript).call("open", main, "Bayrağı Ele Geçir")
 	main.call("_show_banner_notice", "tier", "KADEME IV", "", 4.0, 4)
 

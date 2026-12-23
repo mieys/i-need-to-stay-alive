@@ -21,6 +21,7 @@ const CARRY_HOLD := 0.25
 const AIR_STRIKE_Z := 16.0
 const AIR_STRIKE_SPEED := 70.0
 const AIR_CHAIN_MAX := 2
+const AIR_MAX := 32
 const ELITE_WEIGHT := 4
 const REHIT_MSEC := 900
 const MAX_CLODS := 90
@@ -47,6 +48,7 @@ var _psi: float = 0.0
 var _psi_v: float = 0.0
 var _pile: Array[Dictionary] = []
 var _air: Array[Dictionary] = []
+var _air_ids: Dictionary = {}
 var _touched: Dictionary = {}
 var _fling_t: float = 0.0
 var _slam_t: float = -1.0
@@ -79,6 +81,7 @@ func _exit_tree() -> void:
 	for a: Dictionary in _air:
 		_reset_sprite(a)
 	_air.clear()
+	_air_ids.clear()
 	if _floor != null and is_instance_valid(_floor):
 		_floor.queue_free()
 	_floor = null
@@ -194,11 +197,13 @@ func _grab() -> void:
 	var w: int = weight()
 	var now: int = Time.get_ticks_msec()
 	for e in EnemyQueryScript.candidates(get_tree(), pile_at, pr + 40.0):
-		if not _usable(e) or is_carrying(e) or _in_air(e):
+		if not is_instance_valid(e):
 			continue
 		var at: Vector2 = (e as Node2D).global_position
 		var er: float = minf(_body_r(e) * 0.5, 22.0)
 		if at.distance_to(pile_at) > pr + er or (at - origin).dot(head) < -6.0:
+			continue
+		if not _usable(e) or is_carrying(e) or _in_air(e):
 			continue
 		if e.get("is_boss") == true and (at - origin).length() < er + 34.0 and on_blocked.is_valid():
 			on_blocked.call()
@@ -281,7 +286,7 @@ func _fling(delta: float) -> void:
 	_fling_t = clampf(0.3 - absf(lag) * 0.4, 0.09, 0.25)
 	_hit(e, &"fling", 0.0)
 	if _usable(e):
-		_launch(e, vel * 0.65 + Vector2(-fwd.y, fwd.x) * out * (150.0 + absf(lag) * 170.0), _roll(e, 2, 95.0, 140.0), 0.8 + _sling_stun(), 0)
+		_launch(e, vel * 0.65 + Vector2(-fwd.y, fwd.x) * out * (150.0 + absf(lag) * 170.0), _roll(e, 2, 95.0, 140.0), 0.8 + _sling_stun(), 0, true)
 
 
 func _sling_stun() -> float:
@@ -308,7 +313,7 @@ func _slam_hit() -> void:
 		if not _usable(e):
 			continue
 		var a: float = angle + _roll(e, 3, -0.9, 0.9) + (PI if _slam_wall else 0.0)
-		_launch(e, Vector2.from_angle(a) * _roll(e, 4, 40.0, 130.0) * (0.5 if _slam_wall else 1.0), _roll(e, 5, 110.0, 190.0), stun, AIR_CHAIN_MAX)
+		_launch(e, Vector2.from_angle(a) * _roll(e, 4, 40.0, 130.0) * (0.5 if _slam_wall else 1.0), _roll(e, 5, 110.0, 190.0), stun, AIR_CHAIN_MAX, true)
 	for e in EnemyQueryScript.candidates(get_tree(), at, r):
 		if not _alive(e) or seen.has((e as Object).get_instance_id()) or (e as Node2D).global_position.distance_to(at) > r:
 			continue
@@ -334,23 +339,32 @@ func _roll(e: Node, salt: int, lo: float, hi: float) -> float:
 
 
 func _in_air(e: Node) -> bool:
-	for a: Dictionary in _air:
-		if is_same(a["e"], e):
-			return true
-	return false
+	return _air_ids.has(e.get_instance_id())
 
 
-func _launch(e: Node2D, v: Vector2, up: float, stun: float, gen: int) -> void:
-	_air.append({"e": e, "v": v, "z": 0.0, "vz": up, "stun": stun, "gen": gen, "sp": e.get("frame_sprite"), "hit": {}})
+func _puppet() -> bool:
+	return NetworkManager.net_active(self) and not NetworkManager.is_host
+
+
+func _launch(e: Node2D, v: Vector2, up: float, stun: float, gen: int, force: bool = false) -> void:
+	if not force and _air.size() >= AIR_MAX:
+		if not _puppet():
+			e.call("apply_stun", stun)
+		return
+	var id: int = e.get_instance_id()
+	_air_ids[id] = true
+	_air.append({"e": e, "id": id, "v": v, "z": 0.0, "vz": up, "stun": stun, "gen": gen, "sp": e.get("frame_sprite"), "hit": {}})
 
 
 func _tick_air(delta: float) -> void:
-	var puppet: bool = NetworkManager.net_active(self) and not NetworkManager.is_host
-	for a: Dictionary in _air.duplicate():
+	var puppet: bool = _puppet()
+	for i in range(_air.size() - 1, -1, -1):
+		var a: Dictionary = _air[i]
 		var e: Variant = a["e"]
 		if not _usable(e):
 			_reset_sprite(a)
-			_air.erase(a)
+			_air_ids.erase(a["id"])
+			_air.remove_at(i)
 			continue
 		var n: Node2D = e as Node2D
 		var v: Vector2 = a["v"]
@@ -359,7 +373,8 @@ func _tick_air(delta: float) -> void:
 		n.call("carry_to", _free_step(n.global_position, n.global_position + v * delta), CARRY_HOLD)
 		if float(a["z"]) <= 0.0:
 			_reset_sprite(a)
-			_air.erase(a)
+			_air_ids.erase(a["id"])
+			_air.remove_at(i)
 			_dirt(n.global_position + GROUND - FEET, 3, Vector2.ZERO)
 			if not puppet:
 				n.call("apply_stun", float(a["stun"]))
@@ -371,10 +386,10 @@ func _tick_air(delta: float) -> void:
 
 func _air_strike(a: Dictionary, n: Node2D) -> void:
 	for o in EnemyQueryScript.candidates(get_tree(), n.global_position, 34.0):
-		if is_same(o, n) or not _usable(o) or is_carrying(o) or _in_air(o):
+		if not is_instance_valid(o) or is_same(o, n) or n.global_position.distance_to((o as Node2D).global_position) > minf(_body_r(o) * 0.5, 22.0) + 12.0:
 			continue
 		var id: int = (o as Object).get_instance_id()
-		if (a["hit"] as Dictionary).has(id) or n.global_position.distance_to((o as Node2D).global_position) > minf(_body_r(o) * 0.5, 22.0) + 12.0:
+		if (a["hit"] as Dictionary).has(id) or _air_ids.has(id) or not _usable(o) or is_carrying(o):
 			continue
 		a["hit"][id] = true
 		_hit(o, &"knock", 0.0)

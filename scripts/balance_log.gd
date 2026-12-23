@@ -3,8 +3,7 @@ extends RefCounted
 
 const CharactersScript: GDScript = preload("res://scripts/characters.gd")
 const MapProfilesScript: GDScript = preload("res://scripts/map_profiles.gd")
-const WeaponCombosScript: GDScript = preload("res://scripts/weapon_combos.gd")
-const BALANCE_REV := 390
+const BALANCE_REV := 448
 const SCHEMA := 1
 const DIR_PATH := "user://balans"
 const FILE_NAME := "kosular.jsonl"
@@ -22,6 +21,8 @@ static var _tier_time: Dictionary = {}
 static var _killer: String = ""
 const SAMPLE_INTERVAL := 5.0
 const MAX_DOWNS := 12
+const MAX_STRUCTURE_ROWS := 40
+static var _structures: Array = []
 static var _downs: Array = []
 static var _death_t: float = -1.0
 static var _death_tier: int = 0
@@ -82,9 +83,15 @@ static func reset() -> void:
 	_windows.clear()
 	_layers.clear()
 	_boss_fights.clear()
+	_structures.clear()
 	_pressure.clear()
 	_taken_kind = ""
 	_wall_start_msec = Time.get_ticks_msec()
+
+
+static func note_structure(kind: String, idx: int) -> void:
+	if _structures.size() < MAX_STRUCTURE_ROWS:
+		_structures.append([_r1(GameManager.run_elapsed()), kind, idx])
 
 
 static func set_taken_kind(kind: String) -> void:
@@ -473,6 +480,12 @@ static func build_record(player: Node, summary: Dictionary, kind: String) -> Dic
 	var tier_time: Dictionary = {}
 	for t in _tier_time:
 		tier_time[str(t)] = _r1(_tier_time[t])
+	var gain: Dictionary = {}
+	for k in _top(_gain, MAX_KEYS):
+		gain[k] = [_r1(_gain[k][0]), _r1(_gain[k][1])]
+	var prevented: Dictionary = {}
+	for k in _top(_prevented, MAX_KEYS):
+		prevented[k] = _r1(_prevented[k])
 	var weapons: Array = []
 	for e in GameManager.owned_weapons:
 		if not (e is Dictionary):
@@ -482,11 +495,6 @@ static func build_record(player: Node, summary: Dictionary, kind: String) -> Dic
 		if ench is Dictionary and not (ench as Dictionary).is_empty():
 			w["tr"] = str((ench as Dictionary).get("id", ""))
 			w["up"] = ((ench as Dictionary).get("ups", []) as Array).size()
-			var picks: Array = (ench as Dictionary).get("picks", [])
-			if not picks.is_empty():
-				w["st"] = picks.map(func(pk: Variant) -> String: return str((pk as Dictionary).get("k", "")) + ("*" if bool((pk as Dictionary).get("r", false)) else "") if pk is Dictionary else "")
-			if (ench as Dictionary).has("groups"):
-				w["gr"] = ((ench as Dictionary)["groups"] as Array).size()
 			if EnchantDefs.plus_count(ench as Dictionary) > 0:
 				w["pl"] = EnchantDefs.plus_count(ench as Dictionary)
 		weapons.append(w)
@@ -530,6 +538,7 @@ static func build_record(player: Node, summary: Dictionary, kind: String) -> Dic
 		"end_reason": _end_reason(summary),
 		"map": MapProfilesScript.current_id(),
 		"boss_fights": _boss_fights.duplicate(true),
+		"structures": _structures.duplicate(true),
 		"keys": GameManager.run_keys.duplicate(),
 		"tier": int(summary.get("tier", 1)),
 		"layer": int(summary.get("layer", 0)),
@@ -542,10 +551,11 @@ static func build_record(player: Node, summary: Dictionary, kind: String) -> Dic
 		"dealt": _r1(dealt_total),
 		"taken": _r1(taken_total),
 		"weapons": weapons,
-		"combos": WeaponCombosScript.active(WeaponCombosScript.own_keys(GameManager.owned_weapons)),
 		"items": items,
 		"evo": evo,
 		"by_src": by_src,
+		"gain": gain,
+		"prevented": prevented,
 		"taken_by": taken,
 		"dealt_tier": dealt_tier,
 		"taken_tier": taken_tier,

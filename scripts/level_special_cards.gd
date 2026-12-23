@@ -18,27 +18,25 @@ const STATS := {
 	"lifesteal": {"label": "Can Çalma", "step": 0.005, "pct": true},
 	"shield": {"label": "Mana Kalkanı", "step": 0.005, "pct": true},
 	"crit_chance": {"label": "Kritik Oran", "step": 0.005, "pct": true},
-	"crit_damage": {"label": "Kritik Hasar", "step": 0.005, "pct": true},
 	"dodge": {"label": "Sıvışma", "step": 0.005, "pct": true},
 }
 
 const GAIN_CAP_KEY := {"crit_chance": "crit_chance_bonus", "dodge": "dodge_chance"}
 
 const DEFS := {
-	"trade_glass": {"title": "Cam Top", "kind": "trade", "icon": "damage", "gain": ["damage", 8.0], "cost": ["max_health", 15.0]},
-	"trade_bulwark": {"title": "Demir Kabuk", "kind": "trade", "icon": "max_health", "gain": ["max_health", 30.0], "table_k": 1.5, "cost": ["fire_rate", 0.06]},
-	"trade_boots": {"title": "Rüzgâr Ayakları", "kind": "trade", "icon": "speed", "gain": ["speed", 0.07], "cost": ["max_health", 11.0]},
-	"trade_trigger": {"title": "Çılgın Tetik", "kind": "trade", "icon": "fire_rate", "gain": ["fire_rate", 0.07], "cost": ["shield", 0.06]},
-	"trade_blood": {"title": "Kan Anlaşması", "kind": "trade", "icon": "lifesteal", "gain": ["lifesteal", 0.03], "table_k": 1.5, "cost": ["speed", 0.04]},
-	"trade_aegis": {"title": "Dev Kalkan", "kind": "trade", "icon": "shield_amount", "gain": ["shield", 0.06], "cost": ["speed", 0.06]},
-	"trade_adrenaline": {"title": "Adrenalin", "kind": "trade", "icon": "fire_rate", "gain": ["fire_rate", 0.07], "cost": ["max_health", 15.0]},
-	"trade_sight": {"title": "Sabit Nişan", "kind": "trade", "icon": "crit_chance", "gain": ["crit_chance", 0.06], "cost": ["speed", 0.04]},
-	"trade_executioner": {"title": "Cellat", "kind": "trade", "icon": "crit_damage", "gain": ["crit_damage", 0.10], "cost": ["shield", 0.06]},
-	"trade_cloak": {"title": "Hayalet Pelerin", "kind": "trade", "icon": "dodge", "gain": ["dodge", 0.05], "cost": ["max_health", 11.0]},
-	"trade_light": {"title": "Hafif Kuşanım", "kind": "trade", "icon": "speed", "gain": ["speed", 0.07], "cost": ["shield", 0.08]},
+	"trade_glass": {"title": "Cam Top", "kind": "trade", "icon": "damage", "gain": ["damage", 7.0], "cost": ["max_health", 15.0]},
+	"trade_bulwark": {"title": "Demir Kabuk", "kind": "trade", "icon": "max_health", "gain": ["max_health", 25.0], "table_k": 1.25, "cost": ["fire_rate", 0.06]},
+	"trade_boots": {"title": "Rüzgâr Ayakları", "kind": "trade", "icon": "speed", "gain": ["speed", 0.05], "cost": ["max_health", 11.0]},
+	"trade_trigger": {"title": "Çılgın Tetik", "kind": "trade", "icon": "fire_rate", "gain": ["fire_rate", 0.065], "cost": ["shield", 0.06]},
+	"trade_blood": {"title": "Kan Anlaşması", "kind": "trade", "icon": "lifesteal", "gain": ["lifesteal", 0.025], "table_k": 1.25, "cost": ["speed", 0.04]},
+	"trade_aegis": {"title": "Dev Kalkan", "kind": "trade", "icon": "shield_amount", "gain": ["shield", 0.055], "cost": ["speed", 0.06]},
+	"trade_adrenaline": {"title": "Adrenalin", "kind": "trade", "icon": "fire_rate", "gain": ["fire_rate", 0.065], "cost": ["max_health", 15.0]},
+	"trade_sight": {"title": "Sabit Nişan", "kind": "trade", "icon": "crit_chance", "gain": ["crit_chance", 0.045], "cost": ["speed", 0.04]},
+	"trade_cloak": {"title": "Hayalet Pelerin", "kind": "trade", "icon": "dodge", "gain": ["dodge", 0.025], "cost": ["max_health", 11.0]},
+	"trade_light": {"title": "Hafif Kuşanım", "kind": "trade", "icon": "speed", "gain": ["speed", 0.05], "cost": ["shield", 0.08]},
 }
 const ORDER := ["trade_glass", "trade_bulwark", "trade_boots", "trade_trigger", "trade_blood", "trade_aegis",
-	"trade_adrenaline", "trade_sight", "trade_executioner", "trade_cloak", "trade_light"]
+	"trade_adrenaline", "trade_sight", "trade_cloak", "trade_light"]
 
 const PLAIN_COSTS := {}
 

@@ -1,7 +1,6 @@
 extends Area2D
 
 
-const FloatingText := preload("res://scenes/floating_text.tscn")
 const DropShadowScript := preload("res://scripts/drop_shadow.gd")
 const DropAttractionScript := preload("res://scripts/drop_attraction.gd")
 

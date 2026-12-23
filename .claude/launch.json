@@ -2,6 +2,54 @@
   "version": "0.0.1",
   "configurations": [
     {
+      "name": "hayvan-secimi",
+      "runtimeExecutable": "python",
+      "runtimeArgs": ["tools/proto_20261223/hayvan_secimi/sunucu.py"],
+      "port": 8827
+    },
+    {
+      "name": "sandik-esya",
+      "runtimeExecutable": "python",
+      "runtimeArgs": ["tools/proto_20261223/sandik_esya/sunucu.py"],
+      "port": 8812
+    },
+    {
+      "name": "hud-arayuz",
+      "runtimeExecutable": "python",
+      "runtimeArgs": ["tools/proto_20261222/hud_arayuz/sunucu.py"],
+      "port": 8806
+    },
+    {
+      "name": "sol-ust",
+      "runtimeExecutable": "python",
+      "runtimeArgs": ["tools/proto_20261222/sol_ust/sunucu.py"],
+      "port": 8811
+    },
+    {
+      "name": "golge-dugumu",
+      "runtimeExecutable": "python",
+      "runtimeArgs": ["-m", "http.server", "8805", "--bind", "127.0.0.1", "--directory", "tools/proto_20261222/golge_dugumu"],
+      "port": 8805
+    },
+    {
+      "name": "oakley-cicek",
+      "runtimeExecutable": "python",
+      "runtimeArgs": ["-m", "http.server", "8804", "--bind", "127.0.0.1", "--directory", "tools/proto_20261222/oakley_cicek"],
+      "port": 8804
+    },
+    {
+      "name": "ruh-yolu-duzenle",
+      "runtimeExecutable": "python",
+      "runtimeArgs": ["tools/proto_20261222/ruh_duzenle/sunucu.py"],
+      "port": 8814
+    },
+    {
+      "name": "ruh-agaci-proto",
+      "runtimeExecutable": "python",
+      "runtimeArgs": ["-m", "http.server", "8803", "--bind", "127.0.0.1", "--directory", "tools/proto_20261222/ruh_agaci"],
+      "port": 8803
+    },
+    {
       "name": "buldozer",
       "runtimeExecutable": "python",
       "runtimeArgs": ["-m", "http.server", "8800", "--bind", "127.0.0.1", "--directory", "tools/proto_20261219/buldozer"],

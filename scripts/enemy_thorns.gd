@@ -1,6 +1,7 @@
 extends Node2D
 
 
+const EnemyTime := preload("res://scripts/enemy_time.gd")
 const TEXEL := 1.212
 const WARN_FRAMES := preload("res://assets/fx/enemy_abilities/thorns_warn_frames.tres")
 const THORN_FRAMES := preload("res://assets/fx/enemy_abilities/thorns_frames.tres")
@@ -30,13 +31,15 @@ func _ready() -> void:
 	_anim.scale = Vector2.ONE * TEXEL
 	_anim.sprite_frames = WARN_FRAMES
 	add_child(_anim)
+	EnemyTime.slow_anim(_anim)
 	_anim.play(&"loop")
-	get_tree().create_timer(_warn + 3.0, false).timeout.connect(func() -> void:
+	EnemyTime.wait(get_tree(), _warn + 3.0).timeout.connect(func() -> void:
 		if is_instance_valid(self):
 			queue_free())
 
 
 func _process(delta: float) -> void:
+	delta = EnemyTime.dt(delta)
 	_t += delta
 	if not _erupted:
 		if AbilitiesScript.caster_disabled(source, data):

@@ -1,0 +1,123 @@
+Godot Engine v4.7.2.stable.official.ed1daf0bf - https://godotengine.org
+Vulkan 1.4.351 - Forward+ - Using Device #0: NVIDIA - NVIDIA GeForce RTX 5060
+
+BT START mode=data char=2
+BT DATAINFO char=1 Talon klip_sayisi=64
+BT DATAINFO char=2 Oakley klip ailesi yok: dash_
+BT DATAINFO char=2 Oakley klip_sayisi=64
+BT DATAINFO char=2 Oakley skill2 metinde '(N sn bekleme)' yok (cooldown kod=15.0)
+BT DATAINFO char=3 Matthew klip ailesi yok: dash_
+BT DATAINFO char=3 Matthew klip_sayisi=64
+BT DATAINFO char=4 Lyra klip ailesi yok: dash_
+BT DATAINFO char=4 Lyra klip_sayisi=80
+BT DATA char=4 Lyra skill3 id=24 zamanlama tablosunda YOK (SKILL3_TIMING)
+BT DATAINFO char=5 Felix klip_sayisi=64
+BT DATAINFO char=5 Felix skill2 metinde '(N sn bekleme)' yok (cooldown kod=8.0)
+BT DATAINFO char=7 Aldric klip ailesi yok: dash_
+BT DATAINFO char=7 Aldric klip_sayisi=64
+BT DATAINFO char=8 Elara klip ailesi yok: dash_
+BT DATAINFO char=8 Elara klip_sayisi=60
+BT DATAINFO char=9 Flint klip ailesi yok: dash_
+BT DATAINFO char=9 Flint klip_sayisi=84
+BT DATA char=9 Flint skill2 id=17 zamanlama tablosunda YOK (SKILL2_TIMING)
+BT DATAINFO char=10 Seraphine klip ailesi yok: dash_
+BT DATAINFO char=10 Seraphine klip_sayisi=64
+BT DATA char=10 Seraphine skill metin '26 sn bekleme' <-> kod cooldown=20.0 (id 1)
+BT DATA char=10 Seraphine skill2 metin '10.35 sn bekleme' <-> kod cooldown=15.0 (id 10)
+BT DATAINFO char=11 Morgana klip ailesi yok: dash_
+BT DATAINFO char=11 Morgana klip_sayisi=72
+BT DATAINFO char=12 Ulric klip ailesi yok: dash_
+BT DATAINFO char=12 Ulric klip_sayisi=88
+BT DATAINFO char=13 Damian klip ailesi yok: dash_
+BT DATAINFO char=13 Damian klip_sayisi=68
+BT DATAINFO char=14 Hadime klip ailesi yok: dash_
+BT DATAINFO char=14 Hadime klip_sayisi=68
+BT DATAINFO char=14 Hadime skill metinde '(N sn bekleme)' yok (cooldown kod=8.0)
+BT DATAINFO char=15 Hazel klip ailesi yok: dash_
+BT DATAINFO char=15 Hazel klip_sayisi=60
+BT DATAINFO char=15 Hazel skill metinde '(N sn bekleme)' yok (cooldown kod=8.0)
+BT DATAINFO char=15 Hazel skill3 metinde '(N sn bekleme)' yok (cooldown kod=8.0)
+BT DATAINFO char=16 Freya klip ailesi yok: dash_
+BT DATAINFO char=16 Freya klip_sayisi=88
+BT DATAINFO char=16 Freya skill2 metinde '(N sn bekleme)' yok (cooldown kod=8.0)
+BT DATA char=17 Bram eksik klip: ride_down,ride_left,ride_right,ride_up
+BT DATAINFO char=17 Bram klip ailesi yok: dash_
+BT DATAINFO char=17 Bram klip_sayisi=56
+BT DATAINFO silah=tufek özellik=delici_mermi özel davranış betiği yok (ortak taban sınıf)
+BT DATAINFO yaratık enemy_agac1.tscn: AnimatedSprite2D yok
+BT DATAINFO yaratık enemy_agac2.tscn: AnimatedSprite2D yok
+BT DATAINFO yaratık enemy_agac3.tscn: AnimatedSprite2D yok
+BT DATAINFO yaratık enemy_balkabagi1.tscn: AnimatedSprite2D yok
+BT DATAINFO yaratık enemy_banshee1.tscn: AnimatedSprite2D yok
+BT DATAINFO yaratık enemy_bitki1.tscn: AnimatedSprite2D yok
+BT DATAINFO yaratık enemy_bitki2.tscn: AnimatedSprite2D yok
+BT DATAINFO yaratık enemy_bitki3.tscn: AnimatedSprite2D yok
+BT DATAINFO yaratık enemy_demon1.tscn: AnimatedSprite2D yok
+BT DATAINFO yaratık enemy_demon2.tscn: AnimatedSprite2D yok
+BT DATAINFO yaratık enemy_demon3.tscn: AnimatedSprite2D yok
+BT DATAINFO yaratık enemy_filiz1.tscn: AnimatedSprite2D yok
+BT DATAINFO yaratık enemy_gnoll1.tscn: AnimatedSprite2D yok
+BT DATAINFO yaratık enemy_gnoll2.tscn: AnimatedSprite2D yok
+BT DATAINFO yaratık enemy_gnoll3.tscn: AnimatedSprite2D yok
+BT DATAINFO yaratık enemy_goblin1.tscn: AnimatedSprite2D yok
+BT DATAINFO yaratık enemy_goblin2.tscn: AnimatedSprite2D yok
+BT DATAINFO yaratık enemy_goblin3.tscn: AnimatedSprite2D yok
+BT DATAINFO yaratık enemy_golem1.tscn: AnimatedSprite2D yok
+BT DATAINFO yaratık enemy_golem2.tscn: AnimatedSprite2D yok
+BT DATAINFO yaratık enemy_golem3.tscn: AnimatedSprite2D yok
+BT DATAINFO yaratık enemy_gonca1.tscn: AnimatedSprite2D yok
+BT DATAINFO yaratık enemy_hayalet1.tscn: AnimatedSprite2D yok
+BT DATAINFO yaratık enemy_hayalet2.tscn: AnimatedSprite2D yok
+BT DATAINFO yaratık enemy_hayalet3.tscn: AnimatedSprite2D yok
+BT DATAINFO yaratık enemy_iblis1.tscn: AnimatedSprite2D yok
+BT DATAINFO yaratık enemy_iblis2.tscn: AnimatedSprite2D yok
+BT DATAINFO yaratık enemy_iblis3.tscn: AnimatedSprite2D yok
+BT DATAINFO yaratık enemy_iskelet1.tscn: AnimatedSprite2D yok
+BT DATAINFO yaratık enemy_iskelet2.tscn: AnimatedSprite2D yok
+BT DATAINFO yaratık enemy_iskelet3.tscn: AnimatedSprite2D yok
+BT DATAINFO yaratık enemy_kabak1.tscn: AnimatedSprite2D yok
+BT DATAINFO yaratık enemy_kardes_buyu1.tscn: AnimatedSprite2D yok
+BT DATAINFO yaratık enemy_kardes_kilic1.tscn: AnimatedSprite2D yok
+BT DATAINFO yaratık enemy_kardes_ok1.tscn: AnimatedSprite2D yok
+BT DATAINFO yaratık enemy_kertenkele1.tscn: AnimatedSprite2D yok
+BT DATAINFO yaratık enemy_kertenkele2.tscn: AnimatedSprite2D yok
+BT DATAINFO yaratık enemy_kertenkele3.tscn: AnimatedSprite2D yok
+BT DATAINFO yaratık enemy_lich1.tscn: AnimatedSprite2D yok
+BT DATAINFO yaratık enemy_lich2.tscn: AnimatedSprite2D yok
+BT DATAINFO yaratık enemy_lich3.tscn: AnimatedSprite2D yok
+BT DATAINFO yaratık enemy_mantar1.tscn: AnimatedSprite2D yok
+BT DATAINFO yaratık enemy_mantar2.tscn: AnimatedSprite2D yok
+BT DATAINFO yaratık enemy_mantar3.tscn: AnimatedSprite2D yok
+BT DATAINFO yaratık enemy_medusa1.tscn: AnimatedSprite2D yok
+BT DATAINFO yaratık enemy_minotaur1.tscn: AnimatedSprite2D yok
+BT DATAINFO yaratık enemy_ork1.tscn: AnimatedSprite2D yok
+BT DATAINFO yaratık enemy_ork2.tscn: AnimatedSprite2D yok
+BT DATAINFO yaratık enemy_ork3.tscn: AnimatedSprite2D yok
+BT DATAINFO yaratık enemy_pelte1.tscn: AnimatedSprite2D yok
+BT DATAINFO yaratık enemy_pelte2.tscn: AnimatedSprite2D yok
+BT DATAINFO yaratık enemy_pelte3.tscn: AnimatedSprite2D yok
+BT DATAINFO yaratık enemy_rat1.tscn: AnimatedSprite2D yok
+BT DATAINFO yaratık enemy_rat2.tscn: AnimatedSprite2D yok
+BT DATAINFO yaratık enemy_rat3.tscn: AnimatedSprite2D yok
+BT DATAINFO yaratık enemy_rontgen1.tscn: AnimatedSprite2D yok
+BT DATAINFO yaratık enemy_rontgen2.tscn: AnimatedSprite2D yok
+BT DATAINFO yaratık enemy_rontgen3.tscn: AnimatedSprite2D yok
+BT DATAINFO yaratık enemy_sandworm1.tscn: AnimatedSprite2D yok
+BT DATAINFO yaratık enemy_slime1.tscn: AnimatedSprite2D yok
+BT DATAINFO yaratık enemy_slime2.tscn: AnimatedSprite2D yok
+BT DATAINFO yaratık enemy_slime3.tscn: AnimatedSprite2D yok
+BT DATAINFO yaratık enemy_slime4.tscn: AnimatedSprite2D yok
+BT DATAINFO yaratık enemy_slime5.tscn: AnimatedSprite2D yok
+BT DATAINFO yaratık enemy_slime6.tscn: AnimatedSprite2D yok
+BT DATAINFO yaratık enemy_slime7.tscn: AnimatedSprite2D yok
+BT DATAINFO yaratık enemy_ucansetan1.tscn: AnimatedSprite2D yok
+BT DATAINFO yaratık enemy_underground1.tscn: AnimatedSprite2D yok
+BT DATAINFO yaratık enemy_vampire1.tscn: AnimatedSprite2D yok
+BT DATAINFO yaratık enemy_vampire2.tscn: AnimatedSprite2D yok
+BT DATAINFO yaratık enemy_vampire3.tscn: AnimatedSprite2D yok
+BT DATAINFO yaratık enemy_wendigo1.tscn: AnimatedSprite2D yok
+BT DATAINFO yaratık enemy_yarasa1.tscn: AnimatedSprite2D yok
+BT DATAINFO yaratık enemy_zombie1.tscn: AnimatedSprite2D yok
+BT DATAINFO yaratık enemy_zombie2.tscn: AnimatedSprite2D yok
+BT DATAINFO yaratık enemy_zombie3.tscn: AnimatedSprite2D yok
+BT DONE mode=data

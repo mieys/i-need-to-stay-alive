@@ -1,11 +1,13 @@
 class_name TalonFormationMath
 extends RefCounted
 
-const SALVO_RADIUS: float = 130.0
+const SALVO_RADIUS: float = 90.0
+const SALVO_WARD_RADIUS: float = 130.0
 const SALVO_DURATION: float = 3.0
 const SALVO_ROTATIONS: float = 2.0
 const SALVO_SPIN_DIR: float = -1.0
 const MIRROR_RADIUS: float = 110.0
+const SALVO_OUTER_RADIUS: float = 130.0
 
 const DASH_TIME: float = 0.3
 const FORM_SCALE_MULT: float = 1.1
@@ -19,6 +21,15 @@ static func compute_slot(i: int, count: int, radius: float, angle_offset: float)
 		"angle": angle,
 		"offset": Vector2(cos(angle), sin(angle)) * radius,
 	}
+
+
+static func salvo_slot(i: int, count: int, copies: int, angle_offset: float) -> Dictionary:
+	var inner: int = count - copies
+	if copies <= 0 or inner <= 0:
+		return compute_slot(i, count, SALVO_RADIUS, angle_offset)
+	if i < inner:
+		return compute_slot(i, inner, SALVO_RADIUS, angle_offset)
+	return compute_slot(i - inner, copies, SALVO_OUTER_RADIUS, PI / copies - angle_offset)
 
 
 static func compute_icon_pose(angle: float, forward_rad: float, mirror_when_left: bool) -> Dictionary:

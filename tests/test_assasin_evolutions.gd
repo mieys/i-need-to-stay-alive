@@ -141,13 +141,6 @@ func test_slots_swapped_and_base_nerfs() -> void:
 	assert(p.item_shield_hp > sh2, "görünmezlik bitince erime durur, kalkan yeniden dolabilir: %s -> %s" % [sh2, p.item_shield_hp])
 	## BUG DÜZELTMESİ: bitişteki eski "collision_mask |= 4" oyuncuyu yaratıklarla kalıcı çarpıştırıyordu.
 	assert(p.collision_mask == 0, "Gölge Adımı yaratık fizik katmanını açmamalı: mask=%d" % p.collision_mask)
-	## R temposu saldırı hızından bağımsız (kartsız ~0.22 sn), "Hızlanan Hücum" ile bağlanır.
-	var base_iv: float = p._assasin_dash_hit_interval()
-	assert(is_equal_approx(base_iv, 1.0 / 4.5), "R temel tempo 1/4.5 sn: %s" % base_iv)
-	p.fire_rate_mult = 0.5
-	assert(is_equal_approx(p._assasin_dash_hit_interval(), base_iv), "evrimsiz R saldırı hızıyla hızlanmamalı")
-	p.apply_skill_evolution("assasin_r1", true)
-	assert(is_equal_approx(p._assasin_dash_hit_interval(), base_iv * 0.5), "Hızlanan Hücum: saldırı hızıyla hızlanmalı")
 	_cleanup()
 
 
@@ -315,27 +308,9 @@ func test_e_final_kunai_pierce() -> void:
 
 # ------------------------------------------------------------------ R
 
-func test_r_cooldown_and_shadow_trail() -> void:
+func test_r_cooldown() -> void:
 	var p := _make_player()
 	var cd0: float = float(p._skill3_timing_for(16)["cooldown"])
 	p.apply_skill_evolution("assasin_r2", true)
 	assert(is_equal_approx(float(p._skill3_timing_for(16)["cooldown"]), cd0 * 0.75), "Çabuk Gölge: bekleme -%25")
-	var o: Vector2 = p.global_position
-	var on_line := _enemy(o + Vector2(100.0, 5.0))
-	var off_line := _enemy(o + Vector2(100.0, 90.0))
-	await get_tree().physics_frame
-	p._assasin_spawn_shadow_trail(o, o + Vector2(200.0, 0.0))
-	assert(_evo_areas("assasin_trail").is_empty(), "evrimsiz iz yok")
-	p.apply_skill_evolution("assasin_rf", true)
-	p._assasin_spawn_shadow_trail(o, o + Vector2(200.0, 0.0))
-	p._assasin_spawn_shadow_trail(o, o + Vector2(200.0, 0.0)) ## üst üste binen ikinci şerit hasarı katlamamalı
-	assert(_evo_areas("assasin_trail").size() == 2, "iki şerit")
-	var t0: int = Time.get_ticks_msec()
-	while Time.get_ticks_msec() - t0 < 1200:
-		await get_tree().physics_frame
-	## 1 sn'lik şeritte en sık 0.5 sn'de bir: en fazla 2-3 isabet (iki şerit olsa bile).
-	assert(on_line.hits >= 2 and on_line.hits <= 3, "ize değen yaratık 0.5 sn aralıkla vurulmalı: %d" % on_line.hits)
-	assert(on_line.damage_taken >= p.damage_bonus * 0.8 * on_line.hits - 0.01, "iz hasarı gücünün %%80'i")
-	assert(off_line.hits == 0, "ize değmeyen yaratık vurulmamalı")
-	assert(_evo_areas("assasin_trail").is_empty(), "şeritler 1 sn sonra kaybolmalı")
 	_cleanup()

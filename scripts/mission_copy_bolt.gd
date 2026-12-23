@@ -1,6 +1,7 @@
 extends Node2D
 
 
+const EnemyTime := preload("res://scripts/enemy_time.gd")
 const PembeWall := preload("res://scripts/pembe_wall.gd")
 const SPEED := 340.0
 const HIT_RADIUS := 20.0
@@ -53,7 +54,7 @@ func _ready() -> void:
 		core.size = Vector2(4, 2)
 		core.position = Vector2(0, -1)
 		add_child(core)
-	get_tree().create_timer(3.0).timeout.connect(func(): if is_instance_valid(self): queue_free())
+	EnemyTime.wait(get_tree(), 3.0).timeout.connect(func(): if is_instance_valid(self): queue_free())
 
 
 static func make_visual(scene: PackedScene, scale_mult: float, rot_offset: float) -> Node2D:
@@ -78,6 +79,7 @@ static func make_visual(scene: PackedScene, scale_mult: float, rot_offset: float
 
 
 func _physics_process(delta: float) -> void:
+	delta = EnemyTime.dt(delta)
 	var step: float = _speed * delta
 	_traveled += step
 	var prev_pos: Vector2 = global_position

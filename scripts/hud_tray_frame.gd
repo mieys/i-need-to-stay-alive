@@ -11,6 +11,35 @@ const EDGE_TL := "oHAo"
 const EDGE_BR := "oALo"
 
 
+const SLOT_PX := 3.0
+const SLOT_INSET := 6.0
+
+
+static func _cut(ci: CanvasItem, r: Rect2, c: Color) -> void:
+	ci.draw_rect(Rect2(r.position.x + SLOT_PX, r.position.y, r.size.x - 2.0 * SLOT_PX, r.size.y), c)
+	ci.draw_rect(Rect2(r.position.x, r.position.y + SLOT_PX, r.size.x, r.size.y - 2.0 * SLOT_PX), c)
+
+
+static func draw_slot(ci: CanvasItem, r: Rect2, edge: Color) -> void:
+	var p: float = SLOT_PX
+	var m: Rect2 = r.grow(-p)
+	var hi: Color = edge.lerp(HudTheme.TEXT, 0.28)
+	var lo: Color = edge.lerp(HudTheme.OUTLINE, 0.38)
+	_cut(ci, r, HudTheme.OUTLINE)
+	_cut(ci, m, edge)
+	ci.draw_rect(Rect2(m.position.x + p, m.position.y, m.size.x - 2.0 * p, p), hi)
+	ci.draw_rect(Rect2(m.position.x, m.position.y + p, p, m.size.y - 2.0 * p), hi)
+	ci.draw_rect(Rect2(m.position.x + p, m.end.y - p, m.size.x - 2.0 * p, p), lo)
+	ci.draw_rect(Rect2(m.end.x - p, m.position.y + p, p, m.size.y - 2.0 * p), lo)
+	ci.draw_rect(r.grow(-SLOT_INSET), HudTheme.DOCK_INSET)
+
+
+static func draw_slot_shade(ci: CanvasItem, r: Rect2) -> void:
+	var i: Rect2 = r.grow(-SLOT_INSET)
+	ci.draw_rect(Rect2(i.position, Vector2(i.size.x, SLOT_PX)), Color(0.0, 0.0, 0.0, 0.34))
+	ci.draw_rect(Rect2(i.position.x, i.position.y + SLOT_PX, SLOT_PX, i.size.y - SLOT_PX), Color(0.0, 0.0, 0.0, 0.2))
+
+
 static func _col(ch: String, accent: Color, pal: Array = []) -> Color:
 	if pal.size() == 3:
 		match ch:

@@ -36,8 +36,15 @@ class FakePlayer extends Node2D:
 	func apply_enchant_choice(card: Dictionary) -> void:
 		cards.append(card)
 		ShieldEnchantDefs.apply(card)
-		if str(card.get("type", "")) == "wgroup":
-			EnchantDefs.add_group(GameManager.owned_weapons[int(card["slot"])]["enchant"], int(card["g"]))
+		var slot: int = int(card.get("slot", -1))
+		if str(card.get("type", "")) == "step":
+			var ups: Array = GameManager.owned_weapons[slot]["enchant"].get("ups", [])
+			ups.append(int(card["up"]))
+			GameManager.owned_weapons[slot]["enchant"]["ups"] = ups
+		elif str(card.get("type", "")) == "final":
+			GameManager.owned_weapons[slot]["enchant"]["final"] = true
+		elif str(card.get("type", "")) == "plus":
+			GameManager.owned_weapons[slot]["enchant"]["plus"] = EnchantDefs.plus_count(GameManager.owned_weapons[slot]["enchant"]) + 1
 
 	func acquire_item(key: String, plan: Dictionary = {}, _paid: int = 0) -> bool:
 		for idx in (plan.get("consume", []) as Array).duplicate():
@@ -103,7 +110,7 @@ func test_offers_split_into_three_sections() -> void:
 	var p := FakePlayer.new()
 	add_child(p)
 	var pool: Dictionary = Market.candidates(p)
-	var up_pool: int = (pool["wgroup"] as Array).size() + (pool["upgrade"] as Array).size() + (pool["stier"] as Array).size()
+	var up_pool: int = (pool["wupgrade"] as Array).size() + (pool["upgrade"] as Array).size() + (pool["stier"] as Array).size()
 	var w_pool: int = (pool["weapon"] as Array).size()
 	var s_pool: int = (pool["shield"] as Array).size()
 	assert(w_pool >= 2 and s_pool >= 2, "deneme havuzunda en az 2 silah + 2 kalkan türü: %d %d" % [w_pool, s_pool])
@@ -132,12 +139,12 @@ func test_offers_split_into_three_sections() -> void:
 			if Items.kademe(str(e["key"])) >= Items.KADEME_EPIK:
 				assert(not Items.owns(GameManager.owned_items, str(e["key"])), "tekil eşya ikinci kez çıkmaz")
 		for e: Dictionary in o["upgrades"]:
-			assert(e["type"] == "wgroup", "tür alınmadan kalkan geliştirmesi çıkmaz / bölüm yalnız geliştirme: %s" % e)
+			assert(e["type"] in ["wupgrade", "wplus"], "tür alınmadan kalkan geliştirmesi çıkmaz / bölüm yalnız geliştirme: %s" % e)
 			seen[e["type"]] = true
 		for e: Dictionary in o["arms"] + o["items"] + o["upgrades"]:
 			var d: Dictionary = Market.describe(e, p)
 			assert(str(d["name"]) != "" and str(d["tag"]) != "" and d["tex"] is Texture2D, "her seçeneğin adı/türü/simgesi olmalı: %s" % e)
-	for k: String in ["weapon", "shield", "item3", "wgroup"]:
+	for k: String in ["weapon", "shield", "item3", "wupgrade"]:
 		assert(seen.has(k), "200 çekilişte %s hiç çıkmadı: %s" % [k, seen.keys()])
 	## kalkan türü seçilince: kalkan satılmaz, 4 yuvayı silahlar doldurur; kalkan geliştirmesi GELİŞTİRMELER'e girer
 	GameManager.shield_enchant = "shield_kale"
@@ -267,9 +274,9 @@ func test_ban_limit_and_never_offered_again() -> void:
 		var o2: Dictionary = Market.open_offers(p)
 		for id in _ids(o2["arms"]) + _ids(o2["items"]) + _ids(o2["upgrades"]):
 			assert(not banned.has(id), "yasaklı seçenek yeniden çıktı: %s" % id)
-	var ug: Dictionary = {"type": "wgroup", "slot": 0, "g": 1}
+	var ug: Dictionary = {"type": "wupgrade", "slot": 0, "index": 1}
 	var uid: String = Market.offer_id(ug)
-	assert(uid == "wgroup|uzunkilic|1", "geliştirme kimliği silah anahtarıyla: %s" % uid)
+	assert(uid == "wupgrade|uzunkilic|1", "geliştirme kimliği silah anahtarıyla: %s" % uid)
 	p.free()
 	_restore_state()
 
@@ -377,72 +384,43 @@ func _open_market(p: Node, offers: Dictionary = {}) -> CanvasLayer:
 	return s
 
 
-## Madde 1230 (kullanıcı 2026-12-14: "her silah için 3'e sınırla ... sırf sayıları azaldı diye daha güçsüz olmasınlar"): her silahın
-## TAM 3 geliştirmesi var (havuz statları 3 gruba bölünür), her biri grubundaki statları tavana çıkarır; 3'ü birden = eski yolun
-## sonu: bütün statlar tavanda + gizli kademe (stat_tier) eski en yüksek değer (havuz birimi). Bedel 4 / 6 / 8 (madde 1231).
-func test_weapon_upgrades_are_three_groups() -> void:
+## Her silahın 4 geliştirmesi + finali sırayla alınır; final sonrası sınırsız "Güçlendirme +N" satırı açılır.
+func test_weapon_upgrades_are_four_and_a_final() -> void:
 	_save_state()
-	var WT: GDScript = EnchantDefs.WeaponTraits
-	var traits: int = 0
-	for tid: String in (WT.get("STAT_POOL") as Dictionary):
-		var groups: Array = WT.call("upgrade_groups", tid)
-		var pool: Array = WT.call("stat_pool", tid)
-		assert(groups.size() == mini(3, pool.size()), "%s: 3 geliştirme: %s" % [tid, groups])
-		var flat: Array = []
-		for g: Array in groups:
-			assert(not g.is_empty(), "%s: boş grup yok" % tid)
-			flat.append_array(g)
-		assert(flat.size() == pool.size(), "%s: her stat bir grupta" % tid)
-		var ench: Dictionary = {"id": tid, "ups": [], "final": false, "groups": []}
-		var units: int = int(WT.call("pool_units", tid))
-		var spent: int = 0
-		var tiers: Array = [EnchantDefs.stat_tier(ench, 1)]
-		for g in groups.size():
-			spent += EnchantDefs.group_cost(ench)
-			assert(EnchantDefs.add_group(ench, g), "%s: grup %d" % [tid, g])
-			tiers.append(EnchantDefs.stat_tier(ench, 0))
-		assert(spent == (18 if groups.size() == 3 else 0) or groups.size() < 3, "%s: 3 geliştirme 4 + 6 + 8 = 18 parçacık (madde 1231): %d" % [tid, spent])
-		assert(int(tiers[0]) == 1 and int(tiers[tiers.size() - 1]) == units, "%s: gizli kademe 1 -> havuz birimi (eski son): %s / %d" % [tid, tiers, units])
-		for s2: Dictionary in pool:
-			assert(int(EnchantDefs.stat_units(ench).get(str(s2["key"]), 0)) == int(s2["cap"]), "%s: %s tavanda" % [tid, s2["key"]])
-		assert(not EnchantDefs.add_group(ench, 0), "aynı grup iki kez alınmaz")
-		traits += 1
-	assert(traits >= 20, "bütün silah özellikleri: %d" % traits)
-	assert(Logic.COMBO_LEVEL_COSTS[2] == 8 and Logic.COMBO_LEVEL_COSTS[3] == 12, "kombo Sv2 8, Sv3 12 parçacık (madde 1231)")
 	var p := FakePlayer.new()
 	p.add_to_group("player")
 	add_child(p)
 	GameManager.weapon_shards = 99
-	var ench0: Dictionary = Logic.slot_enchant(0)
-	assert(EnchantDefs.uses_groups(ench0), "yeni silah 3'lü geliştirmeyi kullanır")
 	var o0: Dictionary = Market.open_offers(p)
-	var w_rows: Array = (o0["upgrades"] as Array).filter(func(e: Dictionary) -> bool: return str(e["type"]) == "wgroup")
-	assert(w_rows.size() == 3, "silahın 3 geliştirme satırı: %s" % [o0["upgrades"]])
+	var w_rows: Array = (o0["upgrades"] as Array).filter(func(e: Dictionary) -> bool: return str(e["type"]) == "wupgrade")
+	assert(w_rows.size() == 4, "silahın 4 geliştirmesi de alınabilir, final henüz yok: %s" % [o0["upgrades"]])
 	var d0: Dictionary = Market.describe(w_rows[0], p)
-	assert(str(d0["sub"]) != "" and str(d0.get("tier_gain", "")) != "", "satırda statlar + kademe kazancı: %s" % [d0])
+	assert(str(d0["name"]) != "" and str(d0.get("tier_gain", "")) != "", "satırda ad + kademe kazancı: %s" % [d0])
 	var screen: CanvasLayer = _open_market(p, o0)
 	var view: Control = screen.get("view")
 	view.call("_set_tab", "upgrades")
 	await get_tree().process_frame
 	assert(not (view.find_child("MarketReroll", true, false) as Control).visible, "GELİŞTİRME sekmesinde karıştır yok")
 	var col: Control = view.find_child("WeaponColumn0", true, false)
-	assert(col != null and col.find_child("Group2", true, false) != null and col.find_child("Group3", true, false) == null, "sütunda 3 satır")
+	assert(col != null and col.find_child("Up4", true, false) != null and col.find_child("UpPlus", true, false) == null, "sütunda 4 geliştirme + final")
+	assert(not (col.find_child("Up2", true, false) as Button).disabled and (col.find_child("Up4", true, false) as Button).disabled, "4 geliştirme serbest sırayla, final kilitli")
 	var shards: int = GameManager.weapon_shards
-	var cost: int = Logic.wgroup_cost(0)
-	(col.find_child("Group0", true, false) as Button).pressed.emit()
-	await get_tree().process_frame
-	assert(GameManager.weapon_shards == shards - cost and str((p.cards[p.cards.size() - 1] as Dictionary)["type"]) == "wgroup", "satıra basınca alınır")
+	for i in [2, 0, 3, 1, 4]:
+		col = view.find_child("WeaponColumn0", true, false)
+		(col.find_child("Up%d" % i, true, false) as Button).pressed.emit()
+		await get_tree().process_frame
+		assert(Logic.wupgrade_taken(0, i), "satıra basınca alınır: %d" % i)
+	assert(EnchantDefs.is_complete(Logic.slot_enchant(0)) and GameManager.weapon_shards == shards - 30, "4 x 5 + final 10 parçacık")
 	col = view.find_child("WeaponColumn0", true, false)
-	assert((col.find_child("Group0", true, false) as Button).disabled, "alınan satır kapanır")
-	assert(EnchantDefs.groups_taken(Logic.slot_enchant(0)) == [0], "grup kaydı")
-	assert(((view.get("offers") as Dictionary)["upgrades"] as Array).filter(func(e: Dictionary) -> bool: return str(e["type"]) == "wgroup").size() == 2, "teklifler güncellenir")
+	(col.find_child("UpPlus", true, false) as Button).pressed.emit()
+	await get_tree().process_frame
+	assert(Logic.wplus_count(0) == 1 and GameManager.weapon_shards == shards - 33, "güçlendirme 3 parçacık")
 	GameManager.weapon_shards = 0
 	view.call("refresh")
 	await get_tree().process_frame
-	var b1: Button = view.find_child("WeaponColumn0", true, false).find_child("Group1", true, false)
-	assert(Market.block_reason(p, {"type": "wgroup", "slot": 0, "g": 1}) != "", "parçacık yetmezken alınmaz")
-	b1.pressed.emit()
-	assert(EnchantDefs.groups_taken(Logic.slot_enchant(0)) == [0], "yetmezken basış bir şey almaz")
+	assert(Market.block_reason(p, {"type": "wplus", "slot": 0, "wkey": "uzunkilic"}) != "", "parçacık yetmezken alınmaz")
+	(view.find_child("WeaponColumn0", true, false).find_child("UpPlus", true, false) as Button).pressed.emit()
+	assert(Logic.wplus_count(0) == 1, "yetmezken basış bir şey almaz")
 	assert(Market.tier_gain_lines("uzunkilic", 1, 2).size() == 2, "kademe kazancı satırları")
 	view.call("_show_tab", "items")
 	assert((view.find_child("MarketReroll", true, false) as Control).visible, "öteki sekmede karıştır var")
@@ -470,13 +448,12 @@ func test_buying_weapon_adds_its_upgrade_at_once() -> void:
 	var wkey: String = str((o["arms"][wi] as Dictionary)["key"])
 	var screen: CanvasLayer = _open_market(p, o)
 	var view: Control = screen.get("view")
-	var not_combo := func(e: Dictionary) -> bool: return str(e["type"]) != "combo"
-	var before: int = ((view.get("offers") as Dictionary)["upgrades"] as Array).filter(not_combo).size()
+	var before: int = ((view.get("offers") as Dictionary)["upgrades"] as Array).size()
 	assert(view.call("buy", "arms", wi), "silah alınır")
 	var ups: Array = (view.get("offers") as Dictionary)["upgrades"]
-	assert(ups.filter(not_combo).size() == before + 3 and ups.any(func(e: Dictionary) -> bool: return Market.upgrade_ident(e) == "g|%s|0" % wkey), "yeni silahın geliştirmesi hemen listede: %s" % [ups])
+	assert(ups.size() == before + 4 and ups.any(func(e: Dictionary) -> bool: return Market.upgrade_ident(e) == "w|%s" % wkey), "yeni silahın geliştirmesi hemen listede: %s" % [ups])
 	var col1: Control = view.find_child("WeaponColumn1", true, false)
-	assert(col1 != null and col1.find_child("Group0", true, false) != null, "yeni silahın sütunu da kurulur")
+	assert(col1 != null and col1.find_child("Up0", true, false) != null, "yeni silahın sütunu da kurulur")
 	screen.queue_free()
 	await get_tree().process_frame
 	p.free()
@@ -544,14 +521,14 @@ func test_market_layout_fits_every_offer() -> void:
 	## sekmeler: açılışta SİLAH & KALKAN açık, yalnız onun sayfası görünür; sekme değişince önizleme o sekmenin ilk seçeneği
 	var tabs: Control = view.find_child("MarketTabs", true, false)
 	assert(tabs != null and tabs.get_child_count() == 4, "dört sekme (madde 1369)")
-	var pages: Dictionary = {"arms": "ArmsPage", "items": "ItemsPage", "upgrades": "UpgradesPage", "trade": "TradePage"}
+	var pages: Dictionary = {"arms": "ArmsPage", "items": "ItemsPage", "upgrades": "UpgradesPage", "bag": "BagPage"}
 	assert(view.get("_tab") == "items", "açılışta EŞYALAR (madde 1230: ilk sekme)")
 	for sec: String in pages:
 		var tb: Button = view.find_child("Tab_" + sec, true, false)
 		assert(tb.focus_mode == Control.FOCUS_NONE and (tb.find_child("Caption", true, false) as Label).get_theme_font_size("font_size") == 32,
 			"sekme yazısı 32 (Türkçe sığar): %s" % sec)
 		var ic: TextureRect = tb.find_child("Icon", true, false).get_child(0) as TextureRect
-		assert(ic.texture_filter == CanvasItem.TEXTURE_FILTER_NEAREST and ic.size.is_equal_approx(Vector2(48, 48)), "sekme simgesi 48 keskin: %s" % sec)
+		assert(ic.texture_filter == CanvasItem.TEXTURE_FILTER_NEAREST and ic.size.is_equal_approx(Vector2(32, 32) if sec == "bag" else Vector2(48, 48)), "sekme simgesi tam kat, keskin: %s" % sec)
 		tb.pressed.emit()
 		await get_tree().process_frame
 		for other: String in pages:
@@ -560,7 +537,7 @@ func test_market_layout_fits_every_offer() -> void:
 			assert(view.get("_focus") == [sec, 0], "sekme değişince ilk seçeneği seçili: %s" % [view.get("_focus")])
 		var cm: Vector2 = (view.find_child("MarketOuter", true, false) as Control).get_combined_minimum_size() + Vector2(2.0, 2.0) * view.PANEL_PAD
 		assert(cm.y <= mr.size.y + 0.5 and cm.x <= mr.size.x + 0.5, "%s sekmesi pencereye sığar: %s" % [sec, cm])
-	assert(tabs.get_global_rect().end.y <= (view.find_child("TradePage", true, false) as Control).get_global_rect().position.y, "sekmeler sayfanın üstünde (son açılan SAT & TAKVİYE)")
+	assert(tabs.get_global_rect().end.y <= (view.find_child("BagPage", true, false) as Control).get_global_rect().position.y, "sekmeler sayfanın üstünde")
 	view.call("_set_tab", "arms")
 	await get_tree().process_frame
 	for hb: String in ["WeaponsHead", "ShieldsHead"]:
@@ -638,10 +615,8 @@ func test_market_layout_fits_every_offer() -> void:
 			var sb: StyleBox = (detail as PanelContainer).get_theme_stylebox("panel")
 			assert(Color(sb.get("border_color")) == HudTheme.WIN_LINE_HI, "önizlemenin kenarı nötr ahşap (nadirlik rengi değil): %s" % Market.offer_id(e))
 			var nm: Label = detail.find_child("DetailName", true, false)
-			assert(nm != null or detail.find_child("StatOpts", true, false) != null, "ad ya da geliştirme satırları: %s" % Market.offer_id(e))
-			if nm:
-				assert(nm.get_line_count() <= 2, "önizleme adı en çok 2 satır: %s" % nm.text)
-				name_w = maxf(name_w, nm.size.x)
+			assert(nm.get_line_count() <= 2, "önizleme adı en çok 2 satır: %s" % nm.text)
+			name_w = maxf(name_w, nm.size.x)
 			if sec != "upgrades":
 				var kl: Label = detail.find_child("Kind", true, false)
 				assert(kl != null and kl.text == kinds[str(e["type"])] and kl.get_theme_font_size("font_size") == 32,
@@ -729,12 +704,6 @@ func test_market_layout_fits_every_offer() -> void:
 				probe.text = str(u["name"])
 				assert(probe.get_line_count() <= 2, "geliştirme adı önizlemede 2 satıra sığmıyor: %s" % u["name"])
 				names += 1
-	var pools: Dictionary = load("res://scripts/weapon_traits/weapon_traits.gd").get("STAT_POOL")
-	for id in pools:
-		for sd: Dictionary in pools[id]:
-			probe.text = str(sd["name"])
-			assert(probe.get_line_count() <= 2, "kart statı adı önizlemede 2 satıra sığmıyor: %s" % sd["name"])
-			names += 1
 	assert(names >= 100, "bütün geliştirme adları tarandı: %d" % names)
 	probe.free()
 	assert(n >= 20, "havuz her türü kapsar: %d" % n)
@@ -838,7 +807,7 @@ func _check_sentences(screen: CanvasLayer, all: Array, phrases: Dictionary, sen:
 			await get_tree().process_frame
 			widest = maxi(widest, sen.get_line_count())
 			assert(sen.get_line_count() <= 2, "%s k%d (%s): cümle 2 satıra sığmıyor: %s" % [id, tier, Loc.current(), sen.get_parsed_text()])
-			if tier == 1 and id in ["crit_damage", "trade_glass", "cooldown_reduction", "dodge"]:
+			if tier == 1 and id in ["crit_chance", "trade_glass", "cooldown_reduction", "dodge"]:
 				print("CÜMLE %s %s: %s" % [Loc.current(), id, sen.get_parsed_text()])
 	return widest
 
@@ -886,6 +855,9 @@ func test_card_pick_closes_card_screen() -> void:
 
 func test_side_panel_does_not_block_and_picks_with_keys() -> void:
 	_save_state()
+	var loc: GDScript = load("res://scripts/localization.gd")
+	var old_locale: String = str(loc.get("_current"))
+	loc.call("apply", "tr")
 	var p := FakePlayer.new()
 	p.add_to_group("player")
 	add_child(p)
@@ -965,6 +937,7 @@ func test_side_panel_does_not_block_and_picks_with_keys() -> void:
 	screen.call("_unhandled_input", k2)
 	await get_tree().create_timer(1.6).timeout
 	assert(got.size() == 1 and str(got[0]) == str(screen._card_ids[1]), "2 tuşu ikinci kartı seçer: %s" % [got])
+	loc.call("apply", old_locale)
 	screen.free()
 	p.free()
 	_restore_state()
@@ -1230,7 +1203,7 @@ func test_market_screen_buy_save_ban_and_close() -> void:
 		"kayıtlı satır yeşil: %s / %s" % [st0.get("bg_color"), st0.get("border_color")])
 	assert(face0.find_child("SavedLock", true, false) != null, "kayıtlı satırda adın önünde kilit simgesi")
 	for e: Dictionary in o["upgrades"]:
-		if str(e["type"]) == "wgroup":
+		if str(e["type"]) in ["wupgrade", "wplus"]:
 			assert(Market.describe(e, p)["tag_col"] == Market.TAG_WEAPON, "silah geliştirme kenarı turuncu: %s" % e)
 	var gold2: int = GameManager.gold
 	view.call("reroll")

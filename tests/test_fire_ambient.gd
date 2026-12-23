@@ -174,5 +174,8 @@ func test_smithy_forge_and_menu_camp_have_fire_sound() -> void:
 	var stage: Control = _add(Control.new())
 	load("res://scripts/menu_camp_scene.gd").build(stage)
 	assert(stage.get_node_or_null("CampFireSound") != null)
+	var arka: Control = _add(Control.new())
+	load("res://scripts/menu_hearth_bg.gd").add_to(arka)
+	assert(arka.find_child("CampFireSound", true, false) == null, "kamp ateşi sesi yalnız ana menüde")
 	load("res://scripts/main.gd")
 	_cleanup()

@@ -28,9 +28,6 @@ class ShotPlayer extends Node2D:
 
 	func apply_enchant_choice(card: Dictionary) -> void:
 		load("res://scripts/shield_enchant_defs.gd").call("apply", card)
-		if str(card.get("type", "")) == "wgroup":
-			var gm: Node = (Engine.get_main_loop() as SceneTree).root.get_node("GameManager")
-			load("res://scripts/enchant_defs.gd").call("add_group", (gm.get("owned_weapons") as Array)[int(card["slot"])]["enchant"], int(card["g"]))
 
 	func acquire_item(key: String, plan: Dictionary = {}, _paid: int = 0) -> bool:
 		var items: Array = (Engine.get_main_loop() as SceneTree).root.get_node("GameManager").get("owned_items")
@@ -71,7 +68,10 @@ func _run() -> void:
 		ED.ensure_trait(e)
 		ws.append(e)
 	gm.set("owned_weapons", ws)
-	ED.add_group(ws[0]["enchant"], 0)
+	ws[0]["enchant"]["ups"] = [1]
+	ws[1]["enchant"]["ups"] = [0, 1, 2, 3]
+	ws[2]["enchant"]["ups"] = [0, 1, 2, 3]
+	ws[2]["enchant"]["final"] = true
 	gm.set("shield_enchant", "shield_kale")
 	gm.set("shield_enchant_ups", [2, 1, 0])
 	gm.set("owned_items", [{"key": "kanli_yakut"}, {"key": "ceviklik_yuzugu"}])
@@ -105,14 +105,16 @@ func _run() -> void:
 	await _shot("silah_kalkan")
 	view.call("_set_tab", "upgrades")
 	await _shot("gelistirme")
+	var hov: Button = view.find_child("WeaponColumn0", true, false).find_child("Up4", true, false)
+	hov.mouse_entered.emit()
+	await _shot("gelistirme_final")
 	var keys: Array = (load("res://scripts/items.gd").get("DEFS") as Dictionary).keys()
 	gm.set("owned_items", keys.slice(0, 22).map(func(k: String) -> Dictionary: return {"key": k}))
 	ws[0]["shards_spent"] = 18
 	gm.set("peer_revives", {})
 	gm.set("revives_remaining", 2)
 	view.call("refresh")
-	view.call("_set_tab", "trade")
-	(view.find_child("SellItem2", true, false) as Button).pressed.emit()
+	view.call("_set_tab", "bag")
 	await _shot("sat")
 	quit()
 

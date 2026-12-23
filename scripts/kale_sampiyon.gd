@@ -63,7 +63,6 @@ const TANKS := 2
 const LANE_TOWER_DIST := 150.0
 const LANE_STEP := 220.0
 const CC_MULT := 0.5
-const AGGRO_MSEC := 2500
 const GRUDGE_MSEC := 4000
 const THINK := 0.2
 const REPATH := 0.6
@@ -363,10 +362,6 @@ func _note_attacker(body: Node) -> void:
 		return
 	var now: int = Time.get_ticks_msec()
 	_grudges[body.get_instance_id()] = now + GRUDGE_MSEC
-	for t: Node in get_tree().get_nodes_in_group(BaseTowerScript.GROUP):
-		if t.get("is_dead") != true and global_position.distance_to((t as Node2D).global_position) <= BaseTowerScript.RANGE + 80.0:
-			body.set_meta(BaseTowerScript.AGGRESSOR_META, now + AGGRO_MSEC)
-			return
 
 
 func _apply_hit(amount: float) -> void:
@@ -522,8 +517,6 @@ func think() -> void:
 			_goal = global_position + _target.global_position.direction_to(global_position) * 90.0
 		else:
 			_goal = global_position
-		if tower_over(_target.global_position) != null and tower_over(_target.global_position).global_position.distance_to(_target.global_position) <= AllyTowerScript.RANGE:
-			set_meta(BaseTowerScript.AGGRESSOR_META, Time.get_ticks_msec() + AGGRO_MSEC)
 	elif objective_left > 0.0 and objective.is_finite():
 		state = "objective"
 		_goal = objective

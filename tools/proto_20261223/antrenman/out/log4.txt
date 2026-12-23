@@ -1,0 +1,24 @@
+Godot Engine v4.7.2.stable.official.ed1daf0bf - https://godotengine.org
+Vulkan 1.4.351 - Forward+ - Using Device #0: NVIDIA - NVIDIA GeForce RTX 5060
+
+WARNING: Loaded resource as image file, this will not work on export: 'res://assets/characters/talon/sheets/idle.png'. Instead, import the image file as an Image resource and load it normally as a resource.
+   at: load_from_file (core/io/image.cpp:2780)
+   GDScript backtrace (most recent call first):
+       [0] _cpu_image (res://scripts/menu_character_preview.gd:104)
+       [1] _measure_frames (res://scripts/menu_character_preview.gd:88)
+       [2] _measure (res://scripts/menu_character_preview.gd:130)
+       [3] setup (res://scripts/menu_character_preview.gd:46)
+       [4] show_character (res://scripts/lobby_select_desktop.gd:922)
+       [5] _on_character_pressed (res://scripts/character_select.gd:59)
+       [6] _ready (res://scripts/character_select.gd:35)
+       [7] _run (res://tools/proto_20261223/antrenman/kilit.gd:15)
+WARNING: Camera2D overridden to physics process mode due to use of physics interpolation.
+   at: _update_process_callback (scene/2d/camera_2d.cpp:88)
+   GDScript backtrace (most recent call first):
+       [0] opt_in (res://scripts/physics_interp.gd:9)
+       [1] _ready (res://scripts/player.gd:630)
+       [2] _start_demo (res://scripts/character_showcase.gd:264)
+       [3] _refresh_demo (res://scripts/character_showcase.gd:218)
+PROTO kilit [9, "skill"] oyuncu (70.99109, 217.5199)..(294.8082, 218.0) en_buyuk_sapma=4.842041015625 cubuk_x={ 287: 1, 281: 656, 283: 173, 347: 2, 345: 4 } genislik=(800, 373)
+PROTO kilit [1, "skill2"] oyuncu (288.0, 217.4967)..(426.6956, 218.2511) en_buyuk_sapma=23.7353439331055 cubuk_x={ 287: 1, 281: 821, 347: 9, 282: 2 } genislik=(800, 373)
+PROTO kilit [5, "skill2"] oyuncu (288.0, 217.4796)..(423.8087, 218.2479) en_buyuk_sapma=10.0435762405396 cubuk_x={ 287: 1, 281: 832 } genislik=(800, 373)

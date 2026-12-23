@@ -36,6 +36,11 @@ static func mastery_text(gained: int) -> String:
 	var lv: int = int(mu.call("level_for_xp", xp))
 	var up: int = lv - int(mu.call("level_for_xp", maxi(0, xp - gained)))
 	var t: String = Loc.t("+%d Ustalık Puanı · Seviye %d") % [gained, lv]
-	if up > 0:
+	if up > 0 and bool(mu.get("path_mode")):
+		var step: int = int(mu.get("PATH_GATE_STEP"))
+		t += Loc.t(" (+%d seviye)") % up
+		if lv / step > (lv - up) / step:
+			t += Loc.t(" · Ruh Yolu'nda yeni sıra açıldı")
+	elif up > 0:
 		t += Loc.t(" (+%d seviye, Ruh Ağacı'nda puan seni bekliyor)") % up
 	return t

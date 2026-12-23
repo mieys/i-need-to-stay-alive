@@ -1,6 +1,7 @@
 extends Node2D
 
 
+const EnemyTime := preload("res://scripts/enemy_time.gd")
 const AbilitiesScript := preload("res://scripts/enemy_abilities.gd")
 const DustScript: GDScript = preload("res://scripts/minotaur_dust.gd")
 const RUBBLE_TIME := 0.9
@@ -30,6 +31,7 @@ func _ready() -> void:
 
 
 func _physics_process(delta: float) -> void:
+	delta = EnemyTime.dt(delta)
 	_t += delta
 	if not _landed and _t >= _warn + _fall:
 		_landed = true

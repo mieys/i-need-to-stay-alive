@@ -90,7 +90,7 @@ Klasör `assets/audio/shaman/`. Taş totem, rün, doğa büyüsü.
 | `shaman_bolt_hit` | Ateş topu çarpar | fireball impact small |
 | `shaman_area_pulse` | Alan nabzı | earth pulse, magic thump |
 
-## 5. Ruhani yetenekler (7 dosya)
+## 5. Ruhani yetenekler (8 dosya)
 
 Klasör `assets/audio/spiritual/`. F tuşuyla kullanılan yetenekler.
 
@@ -101,6 +101,7 @@ Klasör `assets/audio/spiritual/`. F tuşuyla kullanılan yetenekler.
 | `spirit_tank` | Tank (yansıtma) | armor up, shield buff metal |
 | `spirit_tank_reflect` | Hasar yansıdı | shield reflect clang short |
 | `spirit_taktik` | Hız | speed boost whoosh |
+| `spirit_hucum` | Hücum Çağrısı (takıma hız) | war horn short, rally cry, battle buff |
 | `spirit_kalkan_bagi` | Kalkan bağı | shield link, magic bond |
 | `spirit_teleport` | Işınlanma + Toplayıcı | teleport whoosh, blink |
 
