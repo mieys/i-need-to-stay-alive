@@ -152,7 +152,7 @@ func test_walking_into_the_gaze_petrifies_otherwise_it_slows() -> void:
 	assert(real.health + real.item_shield_hp < hp0, "taşlaşırken de hasar")
 	assert(real.is_stunned and is_equal_approx(real._petrify_left, 2.0), "ona doğru yürürken 2 sn taşlaşma")
 	assert(real.get_status_effects().any(func(d: Dictionary) -> bool: return d["kind"] == "petrify"), "taşlaşma rozeti")
-	assert(real._pvp_slow_left <= 0.0, "taşlaşmada yavaşlama yok")
+	assert(real._move_slow_left <= 0.0, "taşlaşmada yavaşlama yok")
 	var fx_found: bool = false
 	for c: Node in real.get_children():
 		if c.get_script() != null and str(c.get_script().resource_path).ends_with("fx_petrify.gd"):
@@ -169,15 +169,15 @@ func test_walking_into_the_gaze_petrifies_otherwise_it_slows() -> void:
 	real._last_damage_taken_at_msec = -1000000 ## temas dokunulmazlığı (CONTACT_DAMAGE_IFRAME_MS) testte ardışık isabeti yutmasın
 	real.take_special_damage(100.0, boss, "medusa_gaze")
 	assert(real.health + real.item_shield_hp < hp1, "yavaşlarken de hasar")
-	assert(not real.is_stunned and is_equal_approx(real._pvp_slow_pct, 0.3) and is_equal_approx(real._pvp_slow_left, 2.0), "yürümüyorken 2 sn %%30 yavaş")
+	assert(not real.is_stunned and is_equal_approx(real._move_slow_pct, 0.3) and is_equal_approx(real._move_slow_left, 2.0), "yürümüyorken 2 sn %%30 yavaş")
 	assert(real.get_status_effects().any(func(d: Dictionary) -> bool: return d["kind"] == "stone_slow"), "taş ağırlığı rozeti")
 	## Duruyor -> yavaşlama (taşlaşma değil)
-	real._pvp_slow_left = 0.0
+	real._move_slow_left = 0.0
 	real._creature_slow_immune = 0.0
 	real.velocity = Vector2.ZERO
 	real._last_damage_taken_at_msec = -1000000 ## temas dokunulmazlığı (CONTACT_DAMAGE_IFRAME_MS) testte ardışık isabeti yutmasın
 	real.take_special_damage(100.0, boss, "medusa_gaze")
-	assert(not real.is_stunned and real._pvp_slow_left > 0.0, "dururken yavaşlama")
+	assert(not real.is_stunned and real._move_slow_left > 0.0, "dururken yavaşlama")
 	_cleanup()
 
 

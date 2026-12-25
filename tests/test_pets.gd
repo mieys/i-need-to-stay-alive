@@ -5,7 +5,6 @@ extends Node
 ## Peri: can eksikken 6 sn'de bir gücünün %10'u kadar can, 4 yön + büyü kareleri, uzak kukla.
 
 const PlayerScene: PackedScene = preload("res://scenes/player.tscn")
-const PickerScript: GDScript = preload("res://scripts/menu_pet_picker.gd")
 const PetCatalog := preload("res://scripts/pet_catalog.gd")
 const PetBadge := preload("res://scripts/pet_badge.gd")
 const MetaProgressScript: GDScript = preload("res://scripts/meta_progress.gd")
@@ -66,25 +65,6 @@ func test_catalog() -> void:
 		assert(ic != null, "%s ikonu yüklenmeli" % k)
 		assert(ic.get_width() > 4 and ic.get_width() <= 48 and ic.get_height() <= 48, "ikon kırpılmış kare olmalı: %s" % str(ic.get_size()))
 		assert(PetCatalog.description(k) != "" and PetCatalog.display_name(k) != "")
-	_end()
-
-
-func test_picker_writes_selection_and_emits() -> void:
-	_begin()
-	GameManager.selected_pet = ""
-	MetaProgressScript.set_unlock_all(true) ## Ruh Mağazası kilitleri bu testin konusu değil (bkz. test_meta_progress.gd)
-	var picker: PanelContainer = PickerScript.new()
-	add_child(picker)
-	_nodes.append(picker)
-	picker.setup(false)
-	assert(GameManager.selected_pet == "kopek", "açılınca varsayılan köpek yazılmalı")
-	var got: Array = []
-	picker.picked.connect(func(k: String) -> void: got.append(k))
-	picker.select("slime")
-	assert(GameManager.selected_pet == "slime" and got == ["slime"], "seçim yazılmalı + sinyal")
-	picker.select("yok_boyle")
-	assert(GameManager.selected_pet == "kopek", "geçersiz anahtar varsayılan olur")
-	MetaProgressScript.set_unlock_all(false)
 	_end()
 
 

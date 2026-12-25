@@ -3,7 +3,7 @@ extends RefCounted
 
 const CharactersScript: GDScript = preload("res://scripts/characters.gd")
 const MapProfilesScript: GDScript = preload("res://scripts/map_profiles.gd")
-const BALANCE_REV := 448
+const BALANCE_REV := 478
 const SCHEMA := 1
 const DIR_PATH := "user://balans"
 const FILE_NAME := "kosular.jsonl"

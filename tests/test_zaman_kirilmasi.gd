@@ -31,7 +31,7 @@ func _clock() -> Node:
 
 
 func test_numbers() -> void:
-	assert(S.ZAMAN_DURATION == 6.0 and is_equal_approx(S.ZAMAN_SLOW, 0.80) and S.ZAMAN_COOLDOWN == 90.0, "6 sn, %80, 90 sn")
+	assert(S.ZAMAN_DURATION == 8.0 and is_equal_approx(S.ZAMAN_SLOW, 0.80) and S.ZAMAN_COOLDOWN == 90.0 and S.ZAMAN_SKILL_RATE == 2.0, "8 sn, %80, 90 sn, 2 kat")
 	assert(S.is_active_skill(S.ZAMAN) and S.base_cooldown(S.ZAMAN) == 90.0 and ResourceLoader.exists(S.get_def(S.ZAMAN)["icon"]), "tanım")
 
 
@@ -167,9 +167,76 @@ func test_spirit_cast_starts_slow_effect_and_cooldown() -> void:
 	assert(is_equal_approx(EnemyTime.scale, 0.2) and player.spirit_state == "active", "basınca yaratıklar yavaşlar")
 	var fx: Array = get_tree().get_nodes_in_group(&"fx_spirit_zaman")
 	assert(fx.size() == 1 and fx[0].get_parent() == player, "saat karakterin altında, bir tane")
-	player._process_spirit(6.1)
+	player._process_spirit(7.9)
+	assert(player.spirit_state == "active", "7.9 sn'de sürer")
+	player._process_spirit(0.2)
 	assert(player.spirit_state == "cooldown" and absf(player.spirit_timer - 90.0) < 0.3, "90 sn bekleme")
-	fx[0]._tick(7.0)
+	fx[0]._tick(9.0)
 	assert(fx[0].is_queued_for_deletion(), "efekt süre sonunda silinir")
+	GameManager.selected_spiritual = before
+	_cleanup()
+
+
+func test_teammate_cast_tints_the_screen_far_less() -> void:
+	var host := Node2D.new()
+	add_child(host)
+	_spawned.append(host)
+	var Fx: GDScript = load("res://scripts/fx_spirit_zaman.gd")
+	var newest := func() -> Node: return get_tree().get_nodes_in_group(&"fx_spirit_zaman").filter(func(n: Node) -> bool: return not n.is_queued_for_deletion())[0]
+	var params := func(fx: Node) -> Array:
+		fx._tick(2.0)
+		var m: ShaderMaterial = fx._world
+		return [m.get_shader_parameter("grade"), m.get_shader_parameter("tick")]
+	Fx.apply_to(host, false)
+	var team: Array = params.call(newest.call())
+	assert(is_equal_approx(team[0], 0.2) and team[1] == 0.0, "takım arkadaşında hafif ton, nabız yok: %s" % str(team))
+	newest.call().free()
+	Fx.apply_to(host, true)
+	var own: Array = params.call(newest.call())
+	assert(is_equal_approx(own[0], 0.55) and own[1] > 0.0, "kendi basışında daha güçlü: %s" % str(own))
+	Fx.apply_to(host, false)
+	assert(is_equal_approx(params.call(newest.call())[0], 0.55), "kendi büyün sürerken arkadaşınki tonu düşürmez")
+	newest.call().free()
+	_cleanup()
+
+
+func test_own_skill_cooldowns_fill_twice_as_fast_only_while_active() -> void:
+	var player: Node = (load("res://scenes/player.tscn") as PackedScene).instantiate()
+	var before: String = str(GameManager.selected_spiritual)
+	var before_char: int = GameManager.selected_char_id
+	GameManager.selected_spiritual = S.ZAMAN
+	add_child(player)
+	_spawned.append(player)
+	var fill := func() -> Array:
+		player.skill_state = "cooldown"
+		player.skill_timer = 20.0
+		player.skill2_state = "active"
+		player.skill2_timer = 20.0
+		player.skill3_state = "cooldown"
+		player.skill3_timer = 20.0
+		player._process_skill(player._cd_delta(player.skill_state, 1.0))
+		player._process_skill2(player._cd_delta(player.skill2_state, 1.0))
+		player._process_skill3(player._cd_delta(player.skill3_state, 1.0))
+		return [20.0 - player.skill_timer, 20.0 - player.skill2_timer, 20.0 - player.skill3_timer]
+	assert(fill.call() == [1.0, 1.0, 1.0], "büyü yokken normal")
+	player._try_spirit_skill()
+	assert(fill.call() == [2.0, 1.0, 2.0], "beklemeler 2 kat, süren yetenek kısalmaz")
+	GameManager.selected_char_id = 5
+	player.assasin_dash2_charges = 0
+	player._assasin_dash2_recharge_timer = 9.0
+	player._assasin_decoy_cd = 9.0
+	player._process_assasin_dash2_charges(1.0)
+	assert(is_equal_approx(player._assasin_dash2_recharge_timer, 7.0) and is_equal_approx(player._assasin_decoy_cd, 8.0), "yüklü yetenek de 2 kat, pasif değil")
+	GameManager.selected_char_id = 4
+	player._buyucu_variation_cooldowns[0] = 9.0
+	player._tick_buyucu_cooldowns(1.0)
+	assert(is_equal_approx(player._buyucu_variation_cooldowns[0], 7.0), "büyücü beklemeleri de 2 kat")
+	GameManager.selected_char_id = before_char
+	player._process_spirit(8.1)
+	assert(player.spirit_state == "cooldown" and fill.call() == [1.0, 1.0, 1.0], "büyü bitince normale döner")
+	player.spirit_state = "active"
+	GameManager.selected_spiritual = S.HUCUM
+	assert(fill.call() == [1.0, 1.0, 1.0], "başka ruhani hızlandırmaz")
+	player.spirit_state = "ready"
 	GameManager.selected_spiritual = before
 	_cleanup()

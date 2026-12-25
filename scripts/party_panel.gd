@@ -11,7 +11,6 @@ const BarValueLabelScript: GDScript = preload("res://scripts/bar_value_label.gd"
 const PartyPixelBarScript: GDScript = preload("res://scripts/party_pixel_bar.gd")
 const HudPixelBarScript: GDScript = preload("res://scripts/hud_pixel_bar.gd")
 const MobileUIScript := preload("res://scripts/mobile_ui.gd")
-const TeamsScript := preload("res://scripts/pvp/teams.gd")
 const HudTrayKit := preload("res://scripts/hud_tray_kit.gd")
 const HudTrayFrame := preload("res://scripts/hud_tray_frame.gd")
 const TRAY_GOLD_BTN := 42.0
@@ -482,7 +481,7 @@ func _current_allies() -> Array:
 		return []
 	var allies: Array = []
 	for node in get_tree().get_nodes_in_group("remote_players"):
-		if is_instance_valid(node) and (node.get("peer_id") == null or not TeamsScript.is_enemy(TeamsScript.local_peer(), int(node.get("peer_id")))):
+		if is_instance_valid(node):
 			allies.append(node)
 	return allies
 

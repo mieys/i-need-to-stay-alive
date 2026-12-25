@@ -1,6 +1,6 @@
 extends Node
 
-## Büyücü Kız yeni efektleri (2026-10-16, madde 188): Q kitap + set zerreleri, Arcane Lanet gözü + mühür, Hortum sayfaları + çözülme,
+## Büyücü Kız yeni efektleri (2026-10-16, madde 188): Q elindeki kitap, Arcane Lanet gözü + mühür, Hortum sayfaları + çözülme,
 ## pasifin güçlendirilmiş mermisi. Mekanik testleri test_buyucu_slot_swap / test_buyucu_evolutions'ta; burası sadece görsel düğümler.
 
 const PlayerScene: PackedScene = preload("res://scenes/player.tscn")
@@ -58,7 +58,7 @@ func _world_sheets(name: String) -> Array:
 
 ## Sayfa adları/kare sayıları üretici ile aynı: doku genişliği kare sayısına tam bölünür, kareler kare boyunda (sayfa tablosu kaymasın).
 func test_sheet_table_matches_textures() -> void:
-	var sizes := {"q_back_0": 64, "lanet_eye": 16, "lanet_brand": 40, "hortum_loop": 48, "surge_wave": 128, "surge_hit": 32}
+	var sizes := {"lanet_eye": 16, "lanet_brand": 40, "hortum_loop": 48, "surge_wave": 128, "surge_hit": 32}
 	for n in BuyucuFxScript.SHEETS:
 		var t: Texture2D = BuyucuFxScript.tex(n)
 		assert(t != null, "sayfa yüklenir: %s" % n)
@@ -68,30 +68,72 @@ func test_sheet_table_matches_textures() -> void:
 			assert(t.get_width() / count == int(sizes[n]), "%s kare genişliği %d" % [n, sizes[n]])
 
 
-## Q: hedef sete göre soğuk/sıcak sayfa, karakter sprite'ına hizalı (konum/offset/ölçek), arka katman karakterin altında, ön üstünde;
-## sayfa bitince kendini siler.
-func test_q_swap_book_layers() -> void:
-	var p: Node = _make_player()
-	p._skill_buyucu_switch_variation()
-	var target: int = p.buyucu_variation_set
-	var fx: Node = null
+## Q (Büyü Değişimi): Lyra elindeki kitabı açar - kitaplı kareler 0,6 sn boyunca kendi idle / walk / run karelerinin yerine geçer
+## (scripts/fx_mage_swap.gd, sayfa tools/gen_lyra_kitap.py); klip ve kare kopmaz, sonra asıl kareler geri gelir.
+const MageSwap := preload("res://scripts/fx_mage_swap.gd")
+
+
+func _swap_fx(p: Node) -> Node:
 	for c in p.get_children():
-		if str(c.scene_file_path).ends_with("fx_mage_swap.tscn"):
-			fx = c
-	assert(fx != null, "Q efekti karakterin çocuğu")
-	var sheets: Array = _sheets_under(fx)
-	assert(sheets.size() == 2, "arka + ön katman: %d" % sheets.size())
-	var names: Array = []
-	for s in sheets:
-		names.append((s as Sprite2D).texture.resource_path.get_file())
-		assert((s as Sprite2D).position == p.anim.position and (s as Sprite2D).offset == p.anim.offset, "karakter sprite'ına hizalı")
-		assert((s as Sprite2D).scale.is_equal_approx(p.char_base_anim_scale.abs()), "karakter taban ölçeği")
-	assert(names.has("q_back_%d.png" % target) and names.has("q_front_%d.png" % target), "hedef setin sayfaları: %s" % str(names))
-	var zs: Array = sheets.map(func(s): return (s as CanvasItem).z_index)
-	assert(zs.has(-1) and zs.has(2), "arka -1, ön 2: %s" % str(zs))
-	for i in 30: ## 21 kare / 15 fps = 1,4 sn
-		await get_tree().create_timer(0.1).timeout
-	assert(not is_instance_valid(fx), "sayfa bitince efekt silinir")
+		if str(c.scene_file_path).ends_with("fx_mage_swap.tscn") and not c.is_queued_for_deletion():
+			return c
+	return null
+
+
+func test_q_book_frames_replace_and_restore() -> void:
+	var p: Node = _make_player()
+	p.set_physics_process(false)
+	var anim: AnimatedSprite2D = p.anim
+	var base: SpriteFrames = anim.sprite_frames
+	for clip: String in ["idle_down", "walk_left", "run_right"]:
+		anim.play(clip)
+		anim.set_frame_and_progress(2, 0.4)
+		p._skill_buyucu_switch_variation()
+		var target: int = p.buyucu_variation_set
+		var fx: Node = _swap_fx(p)
+		assert(fx != null, "Q efekti karakterin çocuğu")
+		assert(String(anim.animation) == clip and anim.frame == 2 and anim.is_playing(), "klip ve kare kopmaz: %s" % clip)
+		assert((anim.sprite_frames.get_frame_texture(clip, 2) as AtlasTexture).atlas == MageSwap.Sheet, "kitaplı kare: %s" % clip)
+		fx._process(0.4)
+		var row: int = int((anim.sprite_frames.get_frame_texture(clip, 2) as AtlasTexture).region.position.y) / 48 / 3
+		assert(row == 1 + target, "sayfalar yeni setin renginde: %d" % row)
+		fx._process(0.3)
+		assert(anim.sprite_frames == base and String(anim.animation) == clip and anim.is_playing(), "asıl kareler geri gelir: %s" % clip)
+	_cleanup()
+
+
+func test_q_book_keeps_other_clips_and_survives_spam() -> void:
+	var p: Node = _make_player()
+	p.set_physics_process(false)
+	var anim: AnimatedSprite2D = p.anim
+	var base: SpriteFrames = anim.sprite_frames
+	for phase in 4:
+		var v: SpriteFrames = MageSwap.variant(base, phase)
+		for clip in base.get_animation_names():
+			assert(v.get_frame_count(clip) == base.get_frame_count(clip), "kare sayısı aynı: %s" % clip)
+		assert(v.get_frame_texture("hurt_down", 0) == base.get_frame_texture("hurt_down", 0), "diğer klipler aynı")
+		assert(v.get_frame_texture("run_up", 0) == base.get_frame_texture("run_up", 0), "yukarı bakarken kitap yok")
+	assert((base.get_frame_texture("run_right", 0) as AtlasTexture).atlas != MageSwap.Sheet, "asıl kareler değişmez")
+	p._skill_buyucu_switch_variation()
+	p._skill_buyucu_switch_variation()
+	p._skill_buyucu_switch_variation()
+	_swap_fx(p)._process(0.7)
+	assert(anim.sprite_frames == base, "art arda Q'dan sonra asıl kareler")
+	p._skill_buyucu_switch_variation()
+	p.is_downed = true
+	_swap_fx(p)._process(0.01)
+	assert(anim.sprite_frames == base, "yere düşünce kitap kalkar")
+	p.is_downed = false
+	_cleanup()
+
+
+func test_q_does_not_freeze_legs() -> void:
+	var p: Node = _make_player()
+	p.set_physics_process(false)
+	p.anim.play("run_right")
+	p.skill_state = "ready"
+	p._activate_skill()
+	assert(String(p.anim.animation) == "run_right", "Q koşu klibini kesmez: %s" % p.anim.animation)
 	_cleanup()
 
 

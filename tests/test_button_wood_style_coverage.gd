@@ -45,7 +45,7 @@ func _find_buttons_recursive(node: Node, out: Array) -> void:
 
 
 ## (2026-10-03) weapon_select_screen.gd testi kaldırıldı: oyun başındaki silah seçim ekranı silindi (silah artık karakter
-## seçiminde - bkz. scripts/weapon_catalog.gd, menu_weapon_picker.gd).
+## seçiminde - bkz. scripts/weapon_catalog.gd, lobby_select_desktop.gd).
 
 
 func test_party_panel_gift_buttons_and_dynamic_gold_button() -> void:

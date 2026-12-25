@@ -40,6 +40,13 @@ const ORDER := ["trade_glass", "trade_bulwark", "trade_boots", "trade_trigger", 
 
 const PLAIN_COSTS := {}
 
+const RARE_WEIGHT := 0.3
+const RARE_IDS := ["shield_amount", "trade_aegis"]
+
+
+static func rarity_weight(id: String) -> float:
+	return RARE_WEIGHT if RARE_IDS.has(id) else 1.0
+
 
 static func is_special(id: String) -> bool:
 	return DEFS.has(id)
@@ -105,7 +112,7 @@ static func plain_gain_stat(id: String) -> String:
 	match id:
 		"speed", "max_health", "damage", "fire_rate", "lifesteal":
 			return id
-		"shield_amount":
+		"shield_amount", "shield_flat":
 			return "shield"
 	return ""
 

@@ -2,11 +2,12 @@ extends Node2D
 
 
 const WeaponFollowMath := preload("res://scripts/weapon_follow_math.gd")
+const CiviToss := preload("res://scripts/ninja_civi_toss.gd")
 const TrailShader: Shader = preload("res://shaders/spirit_hand_trail.gdshader")
 const FistTex: Texture2D = preload("res://assets/fx/ruh_eli/yumruk.png")
 const PalmTex: Texture2D = preload("res://assets/fx/ruh_eli/avuc.png")
 const OpenTex: Texture2D = preload("res://assets/fx/ruh_eli/acik.png")
-const HUE := {1: 30.0, 2: 115.0, 3: 195.0, 4: 255.0, 5: 285.0, 7: 45.0, 8: 165.0, 9: 18.0, 10: 55.0, 11: 275.0, 12: 85.0, 13: 352.0, 14: 310.0, 15: 140.0, 16: 330.0, 17: 28.0, 18: 178.0}
+const HUE := {1: 30.0, 2: 115.0, 3: 195.0, 4: 255.0, 5: 285.0, 7: 45.0, 8: 165.0, 9: 18.0, 10: 55.0, 11: 275.0, 12: 85.0, 13: 352.0, 14: 310.0, 15: 140.0, 16: 330.0, 17: 28.0, 18: 178.0, 20: 4.0}
 const SAT_MUL := 0.95
 const SAT_BY_CID := {1: 1.05}
 const FORM_CID := -2
@@ -22,7 +23,9 @@ const GRIP := {
 	"mizrak": [STICK, Vector2(9.5, 22.5), -45.0], "fisek": [STICK, Vector2(11.0, 20.0), -50.0], "pence": [STICK, Vector2(8.0, 21.0), -66.0],
 	"yay": [GUN, Vector2(21.0, 21.0), 45.0], "crossbow": [GUN, Vector2(9.5, 23.5), -45.0], "tabanca": [GUN, Vector2(7.5, 18.5), 0.0],
 	"tufek": [GUN, Vector2(18.0, 20.0), 0.0], "pompali": [GUN, Vector2(18.5, 33.5), 0.0], "makineli": [GUN, Vector2(24.5, 32.0), 0.0],
+	"mincika": [STICK, Vector2(9.0, 9.0), -135.0], "katana": [STICK, Vector2(8.0, 38.0), -45.0],
 	"boomerang": [RING, Vector2(16.0, 16.0), 0.0], "kalkan": [SHIELD, Vector2(24.0, 24.0), 0.0], "yinyang": [TRAY, Vector2(16.0, 31.0), 0.0],
+	"civi": [TRAY, Vector2(16.0, 30.0), 0.0],
 }
 const THROWN := ["boomerang", "fisek"]
 const SHIELD_GRIP_X := [11.0, 10.0, 7.0, 4.0, 0.0]
@@ -304,6 +307,19 @@ func refresh() -> void:
 				front = false
 				pos = xf.origin + at * sc
 				wrist = Vector2(0.0, 1.0)
+				if icon.has_meta(CiviToss.META):
+					var t: float = CiviToss.age(icon)
+					icon.self_modulate.a = 0.0 if t >= CiviToss.RELEASE and t < CiviToss.TOTAL else 1.0
+					if t >= CiviToss.TOTAL:
+						icon.remove_meta(CiviToss.META)
+					elif t < CiviToss.HOLD:
+						front = true
+						tex = _tex[0] if t < CiviToss.RELEASE else _tex[2]
+						y = -CiviToss.fingers(t, (icon.get_meta(CiviToss.META) as Array)[1])
+						x = Vector2(y.y, -y.x)
+						if x.x * _side < 0.0:
+							x = -x
+						pos = xf.origin
 	_set_front(front)
 	if hand.texture != tex:
 		hand.texture = tex

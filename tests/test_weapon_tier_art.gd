@@ -22,7 +22,10 @@ const DESKTOP_ART := {"uzunkilic": "uzunkilic", "arcane": "arcane", "fire_staff"
 const DESKTOP_FORWARD := {"yay": 45.0, "tabanca": 0.0, "tufek": 0.0, "pence": -62.0, "boomerang": -90.0, "yinyang": 0.0}
 const NEW_WEAPONS := ["mizrak", "kalkan"]
 ## Kendi klasöründe çizimi olan yeni silahlar (madde 448 Pompalı Tüfek).
-const OWN_ART := {"pompali": "res://assets/weapons/pompali/icon.png", "makineli": "res://assets/weapons/makineli/icon.png"} ## + madde 652
+const OWN_ART := {"pompali": "res://assets/weapons/pompali/icon.png", "makineli": "res://assets/weapons/makineli/icon.png",
+	"civi": "res://assets/weapons/civi/ikon.png",
+	"katana": "res://assets/weapons/katana/kilic.png",
+	"mincika": "res://assets/weapons/mincika/sap.png"} ## + madde 652
 ## Zanaatkâr öncesi ikonlarına dönenler: sahne dokusu (asalarda weapon.gd'nin v3 ikonu).
 ## Madde 651: son eski ikonlu silah Fişek de artık kullanıcının Dinamit çizimi -> liste boş (test kalıp olarak duruyor).
 const OLD_ICONS := {}

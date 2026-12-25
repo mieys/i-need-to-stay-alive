@@ -1,15 +1,14 @@
 extends SceneTree
 
-## Çok oyunculu denetim: ÇAKRAM özelliği SEKEN ÇELİK + final ÇELİK DEĞİRMEN (madde 591) - kaster HOST OLMAYAN oyuncu (CLAUDE.md).
-## İstemci çakram alır, özelliği tam (4 geliştirme + final) yapılır; host istemcinin sağına sık dizili dayanıklı yaratıklar doğurur.
-## Ölçülenler: istemcide gerçek sekme / kopya sayısı (seken_celik.gd bounces / mills); host'ta istemcinin çakram KOPYALARININ sekme
-## sayısı (boomerang_projectile.gd bounces_done, kasterin "chakram_leg" mesajıyla artar) ve sahnede doğan Çelik Değirmen görselleri.
-## Beklenen: host'un gördüğü sekme ~= istemcinin sekmesi, kopya görseli = istemcinin kopyası.
+## Çok oyunculu denetim: ÇAKRAM özelliği ÇELİK TESTERE + final İKİNCİ DURAK - kaster HOST OLMAYAN oyuncu (CLAUDE.md).
+## İstemci çakram alır, özelliği tam (4 geliştirme + final) yapılır; host istemcinin sağına dayanıklı yaratıklar doğurur.
+## Ölçülenler: istemcide gerçek testere / atlama sayısı (celik_testere.gd saws / hops), host'ta istemcinin çakram KOPYALARININ
+## testere / atlama sayısı (saws_done / hops_done) + kopyanın durduğu yer ile kasterin noktası; host yaratıklarının can kaybı ve yavaşlaması.
+## Beklenen: host'un gördüğü ~= istemcinin yaptığı.
 ## Kullanım: powershell -ExecutionPolicy Bypass -File tools/mp_audit/run_audit.ps1 -Mode cakram
 
 ## preload YOK: -s betikleri autoload'lardan önce derlenir (GameManager bağımlılığı derlenemez) - adlar düz yazıldı.
 const PROJ_SCRIPT := "res://scripts/boomerang_projectile.gd"
-const MILL_SCRIPT := "res://scripts/chakram_mill_fx.gd"
 const HADIME := 14
 const CLIENT_CHAR := 2
 
@@ -21,8 +20,10 @@ var _gm: Node
 var _events: Array = []
 var _t0: int = 0
 var _count: Dictionary = {}
-var _copy_bounces: Dictionary = {} ## kopya instance id -> görülen en yüksek bounces_done
-var _mills_seen: Dictionary = {}
+var _copy_saws: Dictionary = {}
+var _copy_hops: Dictionary = {}
+var _mill_shown: Dictionary = {}
+var _slowed: Dictionary = {}
 var _beh: Node = null
 var _cuts: Dictionary = {}
 var _trails: Dictionary = {}
@@ -47,8 +48,14 @@ func _script_path(n: Node) -> String:
 
 func _sample() -> void:
 	var pre: String = "own" if _role == "client" else "pup"
+	var air: int = 0
 	for n in current_scene.get_children():
-		if n is AnimatedSprite2D and (n as AnimatedSprite2D).sprite_frames != null and (n as AnimatedSprite2D).sprite_frames.resource_path.ends_with("chakram/cut_frames.tres"):
+		if _script_path(n) == PROJ_SCRIPT and not n.is_queued_for_deletion():
+			air += 1
+	_count[pre + ".ayni_anda"] = maxi(air, int(_count.get(pre + ".ayni_anda", 0)))
+	_count[pre + ".havada_yok_ms"] = int(_count.get(pre + ".havada_yok_ms", 0)) + (int(root.get_process_delta_time() * 1000.0) if air == 0 else 0)
+	for n in current_scene.get_children():
+		if n is AnimatedSprite2D and (n as AnimatedSprite2D).sprite_frames != null and (n as AnimatedSprite2D).sprite_frames.resource_path.ends_with("chakram/bite_frames.tres"):
 			_cuts[n.get_instance_id()] = true
 		elif _script_path(n) == PROJ_SCRIPT and n.get("_trail") != null and (n.get("_trail") as CanvasItem).visible:
 			_trails[n.get_instance_id()] = true
@@ -56,26 +63,37 @@ func _sample() -> void:
 	_count[pre + ".izli_cakram"] = _trails.size()
 	if _role == "client":
 		if is_instance_valid(_beh):
-			_count["own.sekme"] = int(_beh.get("bounces"))
-			_count["own.degirmen"] = int(_beh.get("mills"))
+			_count["own.testere"] = int(_beh.get("saws"))
+			_count["own.atlama"] = int(_beh.get("hops"))
 		return
 	for n in current_scene.get_children():
-		var sp: String = _script_path(n)
-		if sp == PROJ_SCRIPT and n.get_meta("network_spawned", false):
-			var id: int = n.get_instance_id()
-			var b: int = int(n.get("bounces_done"))
-			if b > int(_copy_bounces.get(id, 0)):
-				_events.append([_now(), "pup.sekme", b])
-			_copy_bounces[id] = maxi(b, int(_copy_bounces.get(id, 0)))
-			_count["pup.kopya_cakram"] = _copy_bounces.size()
-		elif sp == MILL_SCRIPT and not _mills_seen.has(n.get_instance_id()):
-			_mills_seen[n.get_instance_id()] = true
-			_events.append([_now(), "pup.degirmen", _mills_seen.size()])
-	var total: int = 0
-	for id in _copy_bounces:
-		total += int(_copy_bounces[id])
-	_count["pup.sekme"] = total
-	_count["pup.degirmen"] = _mills_seen.size()
+		if _script_path(n) != PROJ_SCRIPT or not n.get_meta("network_spawned", false):
+			continue
+		var id: int = n.get_instance_id()
+		var b: int = int(n.get("saws_done"))
+		if b > int(_copy_saws.get(id, 0)):
+			_events.append([_now(), "pup.testere", b, str(n.get("_saw_at"))])
+		_copy_saws[id] = maxi(b, int(_copy_saws.get(id, 0)))
+		_copy_hops[id] = maxi(int(n.get("hops_done")), int(_copy_hops.get(id, 0)))
+		var mill: CanvasItem = n.get("_mill") as CanvasItem
+		if mill != null and mill.visible:
+			_mill_shown[id] = true
+	var saws: int = 0
+	var hops: int = 0
+	for id in _copy_saws:
+		saws += int(_copy_saws[id])
+		hops += int(_copy_hops[id])
+	var lost: float = 0.0
+	for e in get_nodes_in_group("enemies"):
+		lost += maxf(0.0, float(e.get("max_health")) - float(e.get("health")))
+		if float(e.get("_slow_timer")) > 0.0:
+			_slowed[e.get_instance_id()] = true
+	_count["pup.kopya_cakram"] = _copy_saws.size()
+	_count["pup.testere"] = saws
+	_count["pup.atlama"] = hops
+	_count["pup.disli_gorunen"] = _mill_shown.size()
+	_count["host.can_kaybi"] = int(lost)
+	_count["host.yavaslayan"] = _slowed.size()
 
 
 func _run() -> void:
@@ -119,7 +137,7 @@ func _run() -> void:
 		var owned: Array = _gm.get("owned_weapons")
 		owned.clear()
 		var entry: Dictionary = load("res://scripts/enchant_defs.gd").call("new_weapon_entry", "boomerang", 1, 0)
-		entry["enchant"] = {"id": "seken_celik", "ups": [0, 1, 2, 3], "final": true}
+		entry["enchant"] = {"id": "celik_testere", "ups": [0, 1, 2, 3], "final": true}
 		owned.append(entry)
 		player.call("buy_weapon_copy", "boomerang", 1)
 		for w in player.get("owned_weapon_nodes"):
@@ -164,7 +182,7 @@ func _run() -> void:
 			var ei: int = 0
 			for e in get_nodes_in_group("enemies"):
 				## köklü türler 160-260 birim uzağa doğar (çakram menzili dışı) - yerlerini elle ver
-				e.call("teleport_to", start + Vector2(80.0 + 28.0 * float(ei % 3), -28.0 + 40.0 * float(ei / 3)))
+				e.call("teleport_to", start + Vector2(80.0, -60.0 + 24.0 * float(ei % 3)) + Vector2(0.0, 90.0) * float(ei / 3))
 				ei += 1
 				e.set("max_health", 1.0e7)
 				e.set("health", 1.0e7)

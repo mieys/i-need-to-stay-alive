@@ -17,6 +17,7 @@ param(
 $ErrorActionPreference = 'Continue'
 . "$PSScriptRoot\..\fps_micro\hidden_launch.ps1"
 $godot = "C:\Users\perva\Desktop\Ar$([char]0x015F)iv\Godot_v4.7.2-stable_win64.exe"
+if (-not (Test-Path $godot)) { $godot = Join-Path $env:USERPROFILE ".ziva\engines\godot\4.7.2\Godot.exe" }
 $proj = (Resolve-Path "$PSScriptRoot\..\..").Path
 if ($Out -eq "") { $Out = Join-Path $PSScriptRoot "out\tur" }
 New-Item -ItemType Directory -Force $Out | Out-Null

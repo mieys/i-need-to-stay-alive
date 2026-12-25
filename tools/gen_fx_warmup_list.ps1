@@ -53,7 +53,7 @@ $marks = 0
 foreach ($l in (Get-Content $out -Encoding UTF8)) {
 	if ($l -match '^FXW MARK ') { $inside = $true; $marks++; continue }
 	if ($l -match '^FXW END') { $inside = $false; continue }
-	if ($inside -and $l -match '^Loading resource: (res://\S+) remapped') {
+	if ($inside -and $l -match '^Loading resource: (res://.+?) remapped') {
 		$r = $Matches[1]
 		if ($r -notmatch '^res://\.godot/') { [void]$paths.Add($r) }
 	}

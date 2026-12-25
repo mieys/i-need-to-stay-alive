@@ -124,18 +124,18 @@ def halo_table():
     """melek_frames.tres'teki her AtlasTexture (sayfa + 48x48 bölge) için halenin en sol / en sağ altın pikseli."""
     tres = open(os.path.join(PROJECT, 'assets', 'characters', 'melek_frames.tres'), encoding='utf-8').read()
     sheets = {i: p for p, i in re.findall(r'\[ext_resource type="Texture2D" path="res://([^"]+)" id="([^"]+)"\]', tres)}
-    pairs = re.findall(r'atlas = ExtResource\("([^"]+)"\)\s*region = Rect2\(([\d.]+), ([\d.]+), 48, 48\)', tres)
+    pairs = re.findall(r'atlas = ExtResource\("([^"]+)"\)\s*region = Rect2\(([\d.]+), ([\d.]+), (48|96), (?:48|96)\)', tres)
     by_sheet = {}
-    for sid, x, y in pairs:
-        by_sheet.setdefault(sheets[sid], set()).add((int(float(x)), int(float(y))))
+    for sid, x, y, c in pairs:
+        by_sheet.setdefault(sheets[sid], set()).add((int(float(x)), int(float(y)), int(c)))
     blocks, n_found, n_total = [], 0, 0
     for path in sorted(by_sheet):
         img = np.array(Image.open(os.path.join(PROJECT, path)).convert('RGBA')).astype(int)
         name = os.path.splitext(os.path.basename(path))[0]
         rows = []
-        for (x, y) in sorted(by_sheet[path]):
+        for (x, y, c) in sorted(by_sheet[path]):
             n_total += 1
-            blk = img[y:y + 48, x:x + 48]
+            blk = img[y:y + c, x:x + c]
             m = np.zeros(blk.shape[:2], dtype=bool)
             for (r, g, b) in GOLD:
                 m |= (blk[:, :, 3] > 0) & (blk[:, :, 0] == r) & (blk[:, :, 1] == g) & (blk[:, :, 2] == b)

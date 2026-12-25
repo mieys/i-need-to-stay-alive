@@ -212,14 +212,14 @@ func _protector_script() -> GDScript:
 	return g
 
 
-## madde 1313: karakter önizlemesinde silah yalnız silahla çalışan yetenekte (Talon hepsi, Elara Q/R, Felix E, Lyra E/R pasifi)
+## madde 1313: karakter önizlemesinde silah yalnız silahla çalışan yetenekte (Talon hepsi, Elara Q/R, Felix E; Lyra istisna: hiç silah yok)
 func test_weapon_only_for_weapon_skills() -> void:
 	var S: GDScript = load("res://scripts/showcase_scenes.gd")
 	for slot: String in ["skill", "skill2", "skill3"]:
 		assert(S.wants_weapon(1, slot), "Talon'un üç yeteneği de silahla")
 	assert(S.wants_weapon(8, "skill") and not S.wants_weapon(8, "skill2") and S.wants_weapon(8, "skill3"))
 	assert(S.wants_weapon(5, "skill2") and not S.wants_weapon(5, "skill"))
-	for cid: int in [2, 7, 10, 11, 17]:
+	for cid: int in [2, 4, 7, 10, 11, 17]:
 		for slot: String in ["skill", "skill2", "skill3"]:
 			assert(not S.wants_weapon(cid, slot))
 
@@ -344,3 +344,69 @@ func test_dummy_body_reaches_the_aim_point() -> void:
 	var top: float = shape.position.y - (shape.shape as CapsuleShape2D).height * 0.5
 	assert(top <= -chest_local, "göğse nişanlı mermi gövdeye değmeli (yoksa üstünden geçip arkadaki kuklaya vurur)")
 	k.queue_free()
+
+
+func test_combo_skills_press_their_follow_ups_in_order() -> void:
+	var S: GDScript = load("res://scripts/showcase_scenes.gd")
+	var presses: Callable = func(key: String) -> Array:
+		var out: Array = []
+		var last: float = 0.0
+		for link: Array in (S.SLOTS[key] as Dictionary).get("dizi", []):
+			assert(float(link[0]) > last and float(link[0]) < float(S.SLOTS[key]["sure"]), "sıra artan ve sahne süresi içinde: " + key)
+			last = float(link[0])
+			out.append(str(link[1]))
+		return out
+	assert(presses.call("18:skill") == ["skill", "skill"], "Arashi Q üç vuruş")
+	assert(presses.call("18:skill2") == ["skill", "skill2", "skill", "skill2", "skill"], "Arashi takla + Q: üç hava vuruşu")
+	assert(presses.call("12:skill") == ["skill"], "kaya geri çağrılır")
+	assert(presses.call("12:skill3") == ["skill", "skill2"], "golemin Q ve E'si")
+	assert(presses.call("13:skill3") == ["skill3"] and presses.call("17:skill") == ["skill"])
+
+
+func test_bram_bulldozer_scene_has_carriable_crowd_and_stays_off_the_edge() -> void:
+	var S: GDScript = load("res://scripts/showcase_scenes.gd")
+	var cfg: Dictionary = S.for_slot(17, "skill2")
+	var plan: Dictionary = S.stage_for(17, "skill", ["skill2"])
+	assert(not bool(plan["kukla"]) and not (plan["foes"] as Dictionary).is_empty(), "kukla taşınamaz: Buldozer gerçek yaratıkla gösterilir")
+	for off: Vector2 in cfg["yol"]:
+		assert(Rect2(0, 0, 640, 384).grow(-60.0).has_point(ShowcaseScript.HOME + off), "yol harita kenarına yaklaşmaz: %s" % off)
+	var d: Node = DirectorScript.new()
+	add_child(d)
+	var pl := Node2D.new()
+	add_child(pl)
+	d.player = pl
+	d.home = ShowcaseScript.HOME
+	d._cfg = cfg
+	pl.global_position = ShowcaseScript.HOME + (cfg["yer"] as Vector2)
+	assert((d.call("_pattern", "yol", 3.4) as Vector2).x > 0.9 and not bool(d.call("_path_done")))
+	for off: Vector2 in cfg["yol"]:
+		pl.global_position = ShowcaseScript.HOME + off
+		d.call("_pattern", "yol", 3.4)
+	assert(bool(d.call("_path_done")), "yol bitince yığın çakılır")
+	assert(d.call("_pattern", "yol", 3.4) == Vector2.ZERO)
+	d.queue_free()
+	pl.queue_free()
+
+
+func test_scene_change_keeps_living_foes_instead_of_killing_them() -> void:
+	var g := GDScript.new()
+	g.source_code = "extends Node2D\nvar is_dead := false\nvar max_health := 10.0\nvar health := 10.0\nfunc dismiss_without_reward() -> void:\n\tis_dead = true\n"
+	g.reload()
+	var f: Node2D = (load("res://scripts/showcase_foes.gd") as GDScript).new()
+	f.set_physics_process(false)
+	add_child(f)
+	f.want = {"iskelet1": 2, "lich1": 1}
+	var nodes: Array = []
+	for kind: String in ["iskelet1", "iskelet1", "lich1"]:
+		var n: Node2D = g.new()
+		f.add_child(n)
+		nodes.append(n)
+		f._live.append({"node": n, "kind": kind, "hp": 10.0})
+	f.call("set_scene", {"iskelet1": 8}, 5.0)
+	assert(not nodes[0].is_dead and not nodes[1].is_dead, "yeni sahnede de olan yaratık yaşar")
+	assert(nodes[2].is_dead, "yeni sahnede olmayan gider")
+	assert(f.live().size() == 2 and is_equal_approx(nodes[0].health, 50.0) and is_equal_approx(nodes[0].max_health, 50.0), "canı yeni sahneye göre")
+	nodes[0].health = 3.0
+	f.call("refill")
+	assert(is_equal_approx(nodes[0].health, 50.0), "her turda can tazelenir")
+	f.queue_free()

@@ -23,13 +23,6 @@ const C_GOLD := Color("#b07a22")
 const C_CREAM := Color("#fff3d8")
 const C_OUTLINE := Color("#4a2c1a")
 
-const CARD_SIZE := Vector2(180, 216)
-const CARD_GROUND_Y := 144.0
-const CARD_PLATE_RECT := Rect2(15, 162, 150, 36)
-
-const STAGE_BIG := {"file": "stage_big.png", "size": Vector2(336, 420), "ground_y": 381.0, "scale": 6}
-const STAGE_SMALL := {"file": "stage_small.png", "size": Vector2(336, 186), "ground_y": 153.0, "scale": 4}
-
 static var _tex_cache: Dictionary = {}
 static var _style_cache: Dictionary = {}
 static var _theme: Theme = null

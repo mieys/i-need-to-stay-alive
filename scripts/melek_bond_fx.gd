@@ -30,7 +30,6 @@ const BUBBLE_GROW_R := [3.0, 5.0, 9.0, 10.0, 10.0, 11.0, 11.0, 11.0, 11.0, 11.0]
 const CONTACT_AIM_UP := 30.0
 const RIPPLE_TIME := 0.42
 const POUR_TIME := 0.38
-const ARMOR_EVO := "melek_e1"
 
 var kind: String = "heal"
 var caster: Node2D = null
@@ -352,12 +351,6 @@ func is_bubble_mode() -> bool:
 	return _bubble_mode
 
 
-func armor_wrap() -> bool:
-	if caster == null or not is_instance_valid(caster) or not caster.has_method("has_evo"):
-		return false
-	return bool(caster.call("has_evo", ARMOR_EVO))
-
-
 func _notify_bubble() -> void:
 	var p: Node = get_parent()
 	if p != null and p.has_method("refresh_bond_bubble"):
@@ -417,5 +410,4 @@ func joint_state() -> Dictionary:
 		"stop_t": _stop_t if _stopping else -1.0,
 		"glow": g * g,
 		"ripples": _ripples,
-		"wrap": armor_wrap(),
 	}

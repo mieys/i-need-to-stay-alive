@@ -67,7 +67,7 @@ const R_SCALE_MULT := 1.15
 
 const GHOST_RISE_DELAY := 2.0
 const GHOST_RISE_LOCK := 0.62
-const GHOST_DAMAGE_MULT := 0.2
+const GHOST_DAMAGE_MULT := 0.5
 const GHOST_SP_TIME := 20.0
 const GHOST_ALPHA := 0.5
 

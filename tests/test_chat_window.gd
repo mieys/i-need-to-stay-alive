@@ -8,32 +8,18 @@ const ChatBubble: GDScript = preload("res://scripts/chat_bubble.gd")
 const F: Font = preload("res://assets/fonts/m5x7.ttf")
 
 
-func test_every_emoji_has_art() -> void:
-	for key: String in ChatEmoji.LIST:
-		var t: Texture2D = ChatEmoji.tex(key)
-		assert(t != null, "emoji dokusu yok: %s" % key)
-		assert(t.get_size() == Vector2(ChatEmoji.SIZE, ChatEmoji.SIZE), "emoji 9x9 olmali: %s" % key)
+func test_emojis_removed_tokens_stay_text() -> void:
+	assert(ChatEmoji.LIST.is_empty())
+	var seg: Array = ChatEmoji.segments(":gul: selam :kalp:")
+	assert(seg == [["t", ":gul: selam :kalp:"]], str(seg))
+	assert(ChatEmoji.normalize(":) naber <3") == ":) naber <3")
 
 
-func test_segments_split_known_tokens_only() -> void:
-	var seg: Array = ChatEmoji.segments(":gul: selam :yok: :kalp:")
-	assert(seg.size() == 3, str(seg))
-	assert(seg[0] == ["e", "gul"])
-	assert(seg[1] == ["t", " selam :yok: "], "bilinmeyen jeton duz yazi kalmali: %s" % str(seg[1]))
-	assert(seg[2] == ["e", "kalp"])
-
-
-func test_shortcuts_only_as_separate_words() -> void:
-	assert(ChatEmoji.normalize(":) naber <3") == ":gul: naber :kalp:")
-	assert(ChatEmoji.normalize("saat:D oldu") == "saat:D oldu", "sozcuk ici kisaltma dokunulmamali")
-
-
-func test_wrap_keeps_tokens_whole_and_fits() -> void:
-	var text := "bu tarafa gelin :yardim: cok yaratik var :kafa: :kafa: :ates: hemen kosun arkadaslar"
+func test_wrap_keeps_words_whole_and_fits() -> void:
+	var text := "bu tarafa gelin yardim edin cok yaratik var hemen kosun arkadaslar acele edin"
 	var lines: PackedStringArray = ChatEmoji.wrap(text, F, 32, ChatWindow.MAX_TEXT, 3.0, 6)
 	assert(lines.size() >= 2)
-	var joined: String = " ".join(lines)
-	assert(joined == text, "metin bozulmamali: '%s'" % joined)
+	assert(" ".join(lines) == text, "metin bozulmamali")
 	for l: String in lines:
 		assert(ChatEmoji.measure(l, F, 32, 3.0) <= ChatWindow.MAX_TEXT + 0.01, "satir tasti: %s" % l)
 
@@ -66,17 +52,14 @@ func test_gift_line_names_both_players() -> void:
 	w.queue_free()
 
 
-func test_emoji_picker_inserts_token_at_caret() -> void:
+func test_no_emoji_button_in_chat() -> void:
 	var w: Control = ChatWindow.new()
 	add_child(w)
 	var le := LineEdit.new()
 	add_child(le)
 	w.call("attach_input", le)
 	w.call("set_typing", true)
-	le.text = "selam"
-	le.caret_column = 5
-	w.call("_pick_emoji", "kalp")
-	assert(le.text == "selam :kalp: ", "'%s'" % le.text)
+	assert(w.get_node_or_null("EmojiButton") == null and w.get_node_or_null("EmojiPicker") == null)
 	assert(not bool(w.call("is_picker_open")))
 	w.queue_free()
 	le.queue_free()
@@ -102,11 +85,11 @@ func test_debug_panel_hides_chat_unless_typing() -> void:
 	hud.free()
 
 
-func test_bubble_with_emoji_sizes_box() -> void:
+func test_bubble_sizes_box() -> void:
 	var b: Node2D = ChatBubble.new()
 	add_child(b)
-	b.call("show_message", "geliyorum :begen:")
+	b.call("show_message", "geliyorum hemen")
 	var box: Rect2 = b.get("_box")
 	assert(box.size.x > 0.0 and box.end.y <= ChatBubble.BUBBLE_BOTTOM_Y - ChatBubble.TAIL_H + 0.01)
-	assert((b.get("_lines") as PackedStringArray)[0] == "geliyorum :begen:")
+	assert((b.get("_lines") as PackedStringArray)[0] == "geliyorum hemen")
 	b.queue_free()

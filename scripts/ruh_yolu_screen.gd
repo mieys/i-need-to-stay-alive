@@ -304,8 +304,9 @@ func _reload() -> void:
 
 
 func _refresh_cards() -> void:
+	var reach: int = _reach_count()
 	for b: Kart in _cards:
-		b.opened = b.row < _open_n
+		b.opened = b.row < reach
 		b.chosen = b.opened and str(_picks.get(b.row, "")) == b.nid
 		b.visible = char_id > 0
 		b.desc.modulate.a = 1.0 if b.opened else 0.5
@@ -321,6 +322,11 @@ func _next_empty() -> int:
 		if not _picks.has(i):
 			return i
 	return -1
+
+
+func _reach_count() -> int:
+	var next: int = _next_empty()
+	return _open_n if next < 0 else next + 1
 
 
 func _process(delta: float) -> void:
@@ -344,9 +350,8 @@ func _draw_base() -> void:
 		return
 	for i in MU.PATH_ROWS.size():
 		var y: float = ROW_Y + i * ROW_H
-		var on: bool = i < _open_n
-		_base.draw_rect(Rect2(BAND_X, y, CELL.x * 3.0, CELL.y), Color(HT.WIN_INSET, 0.94 if on else 0.6))
-		if not on:
+		_base.draw_rect(Rect2(BAND_X, y, CELL.x * 3.0, CELL.y), Color(HT.WIN_INSET, 0.94 if i < _reach_count() else 0.6))
+		if i >= _open_n:
 			_base.draw_string(f, Vector2(BAND_X + CELL.x * 3.0 + 24.0, y + 45), Loc.t("Ustalık %d") % MU.path_row_level(i), HORIZONTAL_ALIGNMENT_LEFT, -1, FS, Color(HT.DIM, 0.75))
 
 

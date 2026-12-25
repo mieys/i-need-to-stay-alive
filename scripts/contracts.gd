@@ -16,6 +16,7 @@ const BOSS := "boss"
 const VICTORY := "victory"
 const TOTAL := "total"
 const RUN := "run"
+const SECTIONS: Array[String] = ["progress", "ready", "done"]
 
 const DEFS: Array[Dictionary] = [
 	{"id": "dk_kills", "map": "dort_kose", "kind": KILLS, "mode": TOTAL, "target": 300, "shards": 30},
@@ -52,7 +53,7 @@ static func _path() -> String:
 
 
 static func _defaults() -> Dictionary:
-	return {"progress": {}, "done": {}}
+	return {"progress": {}, "ready": {}, "done": {}}
 
 
 static func load_all() -> Dictionary:
@@ -62,7 +63,7 @@ static func load_all() -> Dictionary:
 	if status != SecureCfgScript.Status.OK and status != SecureCfgScript.Status.LEGACY:
 		return data
 	var cfg: ConfigFile = res["cfg"]
-	for sec: String in ["progress", "done"]:
+	for sec: String in SECTIONS:
 		if cfg.has_section(sec):
 			for id: String in cfg.get_section_keys(sec):
 				(data[sec] as Dictionary)[id] = int(cfg.get_value(sec, id, 0))
@@ -75,8 +76,8 @@ static func _save(data: Dictionary) -> void:
 	if GuardScript.tampered:
 		return
 	var cfg := ConfigFile.new()
-	for sec: String in ["progress", "done"]:
-		for id: String in (data[sec] as Dictionary).keys():
+	for sec: String in SECTIONS:
+		for id: String in (data.get(sec, {}) as Dictionary).keys():
 			cfg.set_value(sec, id, data[sec][id])
 	SecureCfgScript.save_cfg(cfg, _path(), TAG, _path() == DEFAULT_PATH)
 
@@ -136,7 +137,23 @@ static func progress_of(data: Dictionary, id: String) -> int:
 
 
 static func is_done(data: Dictionary, id: String) -> bool:
-	return (data["done"] as Dictionary).has(id)
+	return is_ready(data, id) or (data["done"] as Dictionary).has(id)
+
+
+static func is_ready(data: Dictionary, id: String) -> bool:
+	return (data["ready"] as Dictionary).has(id)
+
+
+static func claim(id: String) -> int:
+	var data: Dictionary = load_all()
+	var ready: Dictionary = data["ready"]
+	if not ready.has(id):
+		return 0
+	var shards: int = int(ready[id])
+	ready.erase(id)
+	(data["done"] as Dictionary)[id] = int(Time.get_unix_time_from_system())
+	_save(data)
+	return 0 if (load_all()["ready"] as Dictionary).has(id) else shards
 
 
 static func frac(data: Dictionary, d: Dictionary) -> float:
@@ -183,7 +200,7 @@ static func note_run(s: Dictionary, applied: Dictionary, victory_now: bool = fal
 		(data["progress"] as Dictionary)[id] = now
 		changed = true
 		if now >= int(d["target"]):
-			(data["done"] as Dictionary)[id] = int(Time.get_unix_time_from_system())
+			(data["ready"] as Dictionary)[id] = int(d["shards"])
 			(out["done"] as Array).append(id)
 			out["shards"] = int(out["shards"]) + int(d["shards"])
 	if changed:

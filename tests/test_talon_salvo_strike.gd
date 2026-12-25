@@ -12,7 +12,7 @@ const S: GDScript = preload("res://scripts/spiritual_skills.gd")
 const Smooth := preload("res://scripts/beam_net_smooth.gd")
 const Catalog := preload("res://scripts/weapon_catalog.gd")
 
-const MELEE := ["dagger", "pence", "topuz", "uzunkilic", "mizrak", "kalkan"]
+const MELEE := ["dagger", "pence", "topuz", "uzunkilic", "katana", "mizrak", "kalkan", "mincika"]
 
 var _spawned: Array[Node] = []
 var _prev_char_id: int = 1

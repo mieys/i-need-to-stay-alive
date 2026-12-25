@@ -18,10 +18,14 @@ const PAD_BOTTOM := 12.0
 const TAIL_H := 6.0
 const BUBBLE_BOTTOM_Y := -136.0
 const TAIL := [".SSS.", "oSSSo", "oSSo.", "oSo..", "oo..."]
+const TAIL_MID := [".SSSSS.", "oSSSSSo", "oSSSSSo", ".oSSSo.", ".oSSSo.", "..oSo..", "...o..."]
+const EDGE_KEEP := 14.0
 
 var _lines: PackedStringArray = PackedStringArray()
 var _box: Rect2 = Rect2()
 var _hide_timer: Timer = null
+var max_width: float = MAX_TEXT_WIDTH
+var tail_centered: bool = false
 
 
 const UiHideScript := preload("res://scripts/ui_hide.gd")
@@ -42,7 +46,7 @@ func _ready() -> void:
 func show_message(text: String) -> void:
 	if _hide_timer == null:
 		return
-	_lines = ChatEmoji.wrap(text, F, FONT_SIZE, MAX_TEXT_WIDTH, BT, MAX_LINES)
+	_lines = ChatEmoji.wrap(text, F, FONT_SIZE, max_width, BT, MAX_LINES)
 	var wmax: float = 0.0
 	for li: String in _lines:
 		wmax = maxf(wmax, ChatEmoji.measure(li, F, FONT_SIZE, BT))
@@ -54,6 +58,15 @@ func show_message(text: String) -> void:
 	_hide_timer.start()
 
 
+func slide_box(lo: float, hi: float) -> void:
+	var half: float = _box.size.x * 0.5
+	var x: float = clampf(clampf(0.0, lo + half, maxf(lo + half, hi - half)), EDGE_KEEP - half, half - EDGE_KEEP)
+	var left: float = roundf((x - half) / BT) * BT
+	if left != _box.position.x:
+		_box.position.x = left
+		queue_redraw()
+
+
 func _draw() -> void:
 	if _lines.is_empty():
 		return
@@ -62,16 +75,17 @@ func _draw() -> void:
 	_rr(i2, HudTheme.STRIPE, [1])
 	draw_rect(Rect2(i2.position.x + BT, i2.position.y, i2.size.x - 2.0 * BT, BT), HudTheme.RIM_LO)
 	draw_rect(Rect2(i2.position.x + BT, i2.end.y - BT, i2.size.x - 2.0 * BT, BT), HudTheme.DOCK_INSET)
-	var tp := Vector2(_box.position.x + 6.0 * BT, _box.end.y - 2.0 * BT)
+	var tail: Array = TAIL_MID if tail_centered else TAIL
+	var tp := Vector2(-3.5 * BT if tail_centered else _box.position.x + 6.0 * BT, _box.end.y - 2.0 * BT)
 	var pal := {"o": HudTheme.OUTLINE, "S": HudTheme.STRIPE}
-	for y in TAIL.size():
-		var row: String = TAIL[y]
+	for y in tail.size():
+		var row: String = tail[y]
 		for x in row.length():
 			if pal.has(row[x]):
 				draw_rect(Rect2(tp + Vector2(x, y) * BT, Vector2(BT, BT)), pal[row[x]])
 	for j in _lines.size():
 		var lw: float = ChatEmoji.measure(_lines[j], F, FONT_SIZE, BT)
-		var base := Vector2(roundf(-lw * 0.5 / BT) * BT, _box.position.y + PAD_TOP + j * LINE_H + CAP)
+		var base := Vector2(roundf((_box.get_center().x - lw * 0.5) / BT) * BT, _box.position.y + PAD_TOP + j * LINE_H + CAP)
 		ChatEmoji.draw_line(self, F, FONT_SIZE, base, _lines[j], HudTheme.TEXT, BT, CAP)
 
 

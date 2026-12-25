@@ -83,7 +83,7 @@ func _init() -> void:
 		printerr("UYARI: ana haritanın çimen malzemesi yok, kıyı çimeni adanın shader'ını alamadı")
 	var fm := ShaderMaterial.new()
 	fm.shader = load(FENCE_SHADER)
-	for path: String in ["Çit/Çit", "Çit/Kapı"]:
+	for path: String in ["Çit/Çit", "Çit/Çit taşan", "Çit/Kapı"]:
 		var l := root.get_node_or_null(path) as TileMapLayer
 		if l != null:
 			l.material = fm

@@ -2,10 +2,15 @@ extends Node2D
 class_name HouseFocusFx
 
 
-const HandTable := preload("res://scripts/house_focus_hands.gd")
 const ANIM_PREFIX := "odak_"
 const PLAYER_GROUPS: Array[StringName] = [&"player", &"remote_players"]
-const HAND_BAND := Vector2i(14, 30)
+const PALMS := {
+	"down": [Vector2(15, 20), Vector2(32, 20)],
+	"left": [Vector2(18, 20), Vector2(31, 20)],
+	"right": [Vector2(16, 20), Vector2(29, 20)],
+	"up": [Vector2(15, 20), Vector2(32, 20)],
+}
+const BREATH_FRAME := 3
 const FEET_OFFSET := 15.0 * 0.85
 const MIN_RISE := 26.0
 const INDOOR_RISE := 44.0
@@ -21,9 +26,6 @@ const SOUND_MAX_DISTANCE := 520.0
 const C_CORE := Color(0.93, 0.99, 1.0)
 const C_MID := Color(0.64, 0.87, 1.0)
 const C_EDGE := Color(0.38, 0.64, 0.96)
-
-static var _hand_cache: Dictionary = {}
-static var _image_cache: Dictionary = {}
 
 var siege: HouseSiege = null
 var ward: HouseWard = null
@@ -133,68 +135,24 @@ static func landing_point(s: HouseSiege, feet: Vector2, hands_mid: Vector2, indo
 	return Vector2(hands_mid.x, minf(y, hands_mid.y - MIN_RISE)).round()
 
 
+static func palm_pixels(anim_name: String, frame: int) -> Array[Vector2]:
+	var pair: Array = PALMS.get(anim_name.trim_prefix(ANIM_PREFIX), PALMS["down"])
+	var breath := Vector2(0.0, 1.0 if frame >= BREATH_FRAME else 0.0)
+	return [pair[0] + breath, pair[1] + breath]
+
+
 static func hand_points(a: AnimatedSprite2D) -> Array[Vector2]:
-	var px: Array[Vector2] = _hand_pixels(a)
 	var out: Array[Vector2] = []
 	var tex: Texture2D = null
-	if a != null and a.sprite_frames != null and a.sprite_frames.has_animation(a.animation):
+	if a.sprite_frames != null and a.sprite_frames.has_animation(a.animation):
 		tex = a.sprite_frames.get_frame_texture(a.animation, a.frame)
 	var fs: Vector2 = tex.get_size() if tex != null else Vector2(48.0, 48.0)
-	for v: Vector2 in px:
-		var local: Vector2 = v + Vector2(0.5, 0.5) - (fs * 0.5 if a == null or a.centered else Vector2.ZERO)
-		if a != null and a.flip_h:
+	for v: Vector2 in palm_pixels(String(a.animation), a.frame):
+		var local: Vector2 = v + Vector2(0.5, 0.5) - (fs * 0.5 if a.centered else Vector2.ZERO)
+		if a.flip_h:
 			local.x = -local.x
-		out.append(a.to_global(local + a.offset) if a != null else local)
+		out.append(a.to_global(local + a.offset))
 	return out
-
-
-static func _hand_pixels(a: AnimatedSprite2D) -> Array[Vector2]:
-	var fallback: Array[Vector2] = [Vector2(12.0, 21.0), Vector2(35.0, 21.0)]
-	if a == null or a.sprite_frames == null or not a.sprite_frames.has_animation(a.animation):
-		return fallback
-	var tex: AtlasTexture = a.sprite_frames.get_frame_texture(a.animation, a.frame) as AtlasTexture
-	if tex == null or tex.atlas == null:
-		return fallback
-	var known: Variant = (HandTable.POINTS.get(tex.atlas.resource_path, {}) as Dictionary).get(Vector2i(tex.region.position), null)
-	if known != null:
-		return [Vector2(known[0]), Vector2(known[1])]
-	var key: String = "%s|%s" % [tex.atlas.resource_path, tex.region]
-	if _hand_cache.has(key):
-		return _hand_cache[key]
-	var img: Image = _image_cache.get(tex.atlas.resource_path)
-	if img == null:
-		img = tex.atlas.get_image()
-		if img == null:
-			return fallback
-		if img.is_compressed():
-			img.decompress()
-		_image_cache[tex.atlas.resource_path] = img
-	var reg: Rect2i = Rect2i(tex.region)
-	var lo := Vector2(INF, 0.0)
-	var hi := Vector2(-INF, 0.0)
-	var lo_n: int = 0
-	var hi_n: int = 0
-	for y in range(HAND_BAND.x, mini(HAND_BAND.y, reg.size.y)):
-		for x in reg.size.x:
-			if img.get_pixel(reg.position.x + x, reg.position.y + y).a < 0.5:
-				continue
-			if x < lo.x:
-				lo = Vector2(x, y)
-				lo_n = 1
-			elif x == int(lo.x):
-				lo.y += y
-				lo_n += 1
-			if x > hi.x:
-				hi = Vector2(x, y)
-				hi_n = 1
-			elif x == int(hi.x):
-				hi.y += y
-				hi_n += 1
-	if lo_n == 0 or hi_n == 0:
-		return fallback
-	var res: Array[Vector2] = [Vector2(lo.x, roundf(lo.y / lo_n)), Vector2(hi.x, roundf(hi.y / hi_n))]
-	_hand_cache[key] = res
-	return res
 
 
 static func _band(a: float, steps: float = 4.0) -> float:
@@ -204,7 +162,7 @@ static func _band(a: float, steps: float = 4.0) -> float:
 func _px(p: Vector2, c: Color, a: float, size: float = 1.0) -> void:
 	if a <= 0.0:
 		return
-	var o: Vector2 = (p - Vector2(size, size) * 0.5).round()
+	var o: Vector2 = (p - Vector2(size, size) * 0.5 + Vector2(0.5, 0.5)).floor()
 	draw_rect(Rect2(o, Vector2(size, size)), Color(c, a))
 
 
@@ -241,7 +199,8 @@ func _draw() -> void:
 
 func _draw_hands(hands: Array[Vector2], fade: float) -> void:
 	var pulse: float = 0.75 + 0.25 * sin(_t * 5.0)
-	for h: Vector2 in hands:
+	for hand: Vector2 in hands:
+		var h: Vector2 = hand.floor() + Vector2(0.5, 0.5)
 		_px(h, C_MID, _band(0.5 * pulse) * fade, 3.0)
 		_px(h, C_CORE, _band(0.95 * pulse) * fade)
 		for d: Vector2 in [Vector2(2, 0), Vector2(-2, 0), Vector2(0, 2), Vector2(0, -2)]:
@@ -282,7 +241,7 @@ func _draw_ribbons(hands: Array[Vector2], land: Vector2, grow: float, fade: floa
 			var u: float = float(j) / steps
 			if u > grow:
 				break
-			var p: Vector2 = ribbon_point(hand, land, side, u, _t, 1.0).round()
+			var p: Vector2 = ribbon_point(hand, land, side, u, _t, 1.0).floor()
 			if p == last:
 				continue
 			last = p

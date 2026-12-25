@@ -75,11 +75,6 @@ func _expire_q(p: Node) -> void:
 	p._process_skill(0.01)
 
 
-## Madde 533: E önce ASSASIN_INVIS_FOCUS_TIME sn odak (yavaş solma), görünmezlik ondan sonra - odağı bitirir.
-func _finish_focus(p: Node) -> void:
-	p._process_assasin_invis_focus(float(p.ASSASIN_INVIS_FOCUS_TIME) + 0.01)
-
-
 ## Gerçek tuş basışı: aksiyonu bas, bir fizik karesi bekle (oyuncunun _physics_process'i is_action_just_pressed görür), bırak.
 func _press(action: String) -> void:
 	Input.action_press(action)
@@ -107,38 +102,19 @@ func test_slots_swapped_and_base_nerfs() -> void:
 	assert(not p.get_assasin_dash_charge_state().is_empty(), "HUD'un E ikonu hamle yüklerini göstermeli")
 	var ap0: float = p.damage_bonus
 	p._activate_skill()
-	## Madde 533: önce 2 sn odak - henüz görünmez değil, yavaşça soluyor, ekran kararmaya başlıyor.
-	assert(p.skill_state == "active" and not p.is_invisible, "Q önce odaklanır (henüz görünmez değil)")
-	assert(is_equal_approx(p.skill_timer, 16.0 + p.ASSASIN_INVIS_FOCUS_TIME), "aktif süre = odak + 16 sn (madde 774): %s" % p.skill_timer)
-	p._process_assasin_invis_focus(1.0)
-	assert(p.modulate.a < 0.9 and p.modulate.a > p.SKILL_INVIS_ALPHA, "odak ortasında yarı solmuş: %s" % p.modulate.a)
-	assert(not p.is_invisible and is_equal_approx(p.stealth_vision_amount(), 0.5), "odak ortası: görünmez değil, karartma yarı")
-	_finish_focus(p)
-	assert(p.skill_state == "active" and p.is_invisible, "Q görünmezlik açmalı")
+	assert(p.skill_state == "active" and p.is_invisible and is_equal_approx(p.skill_timer, 6.0), "Q basınca hemen görünmez, 6 sn: %s" % p.skill_timer)
 	assert(is_equal_approx(p.modulate.a, p.SKILL_INVIS_ALPHA) and is_equal_approx(p.stealth_vision_amount(), 1.0), "görünmez: tam soluk + tam karartma")
 	assert(p.skill2_state == "ready", "Q (Gölge Adımı), E yuvasını (hamle) etkilememeli")
-	assert(is_equal_approx(p.damage_bonus, ap0), "Gölge Adımı temelde güç vermemeli (%s -> %s)" % [ap0, p.damage_bonus])
-	## Madde 771: görünmezken kalkan saniyede maksimumun %1'i erir; doğal yenilenme / birikim / dışarıdan kalkan dolduramaz.
+	assert(is_equal_approx(p.damage_bonus, ap0), "Gölge Adımı güç vermemeli (%s -> %s)" % [ap0, p.damage_bonus])
 	p.item_shield_hp = p.item_shield_max * 0.5
-	p.item_shield_regen_delay = 0.0
 	var sh0: float = p.item_shield_hp
-	p._process_item_shield(2.0)
-	p._process_shield_regen_tick(1.0)
-	assert(is_equal_approx(p.item_shield_hp, sh0), "görünmezken kalkan yenilenmemeli: %s -> %s" % [sh0, p.item_shield_hp])
-	p._process_assasin_invis_shield_drain(1.0)
-	var sh1: float = sh0 - p.item_shield_max * 0.01
-	assert(is_equal_approx(p.item_shield_hp, sh1), "görünmezken 1 sn'de kalkan %%1 erimeli: %s -> %s" % [sh0, p.item_shield_hp])
 	p.heal_shield(50.0)
-	assert(is_equal_approx(p.item_shield_hp, sh1), "görünmezken dışarıdan kalkan gelmemeli: %s" % p.item_shield_hp)
-	assert(is_equal_approx(float(p._skill_timing_for(30)["duration"]), 16.0), "görünmezlik temel 16 sn (madde 774)")
-	assert(is_equal_approx(float(p._skill_timing_for(30)["cooldown"]), 60.0), "görünmezlik bekleme 60 sn")
+	assert(p.item_shield_hp > sh0, "görünmezken kalkan dolabilir")
+	assert(is_equal_approx(float(p._skill_timing_for(30)["duration"]), 6.0), "görünmezlik temel 6 sn")
+	assert(is_equal_approx(float(p._skill_timing_for(30)["cooldown"]), 22.0), "görünmezlik bekleme 22 sn")
 	_expire_q(p)
 	assert(not p.is_invisible and p.skill_state == "cooldown", "Q süresi dolunca görünmezlik kapanmalı, bekleme başlamalı")
 	assert(is_equal_approx(p.modulate.a, 1.0) and p.stealth_vision_amount() == 0.0, "bitince tam görünür, karartma kapalı")
-	var sh2: float = p.item_shield_hp
-	p._process_assasin_invis_shield_drain(2.0)
-	p.heal_shield(5.0)
-	assert(p.item_shield_hp > sh2, "görünmezlik bitince erime durur, kalkan yeniden dolabilir: %s -> %s" % [sh2, p.item_shield_hp])
 	## BUG DÜZELTMESİ: bitişteki eski "collision_mask |= 4" oyuncuyu yaratıklarla kalıcı çarpıştırıyordu.
 	assert(p.collision_mask == 0, "Gölge Adımı yaratık fizik katmanını açmamalı: mask=%d" % p.collision_mask)
 	_cleanup()
@@ -160,7 +136,6 @@ func test_real_key_presses() -> void:
 	var after_dash: Vector2 = p.global_position
 	assert(after_dash.x > start.x + 60.0, "hamle sağa ilerletmeli: %s" % str(after_dash))
 	await _press("skill")
-	_finish_focus(p)
 	assert(p.skill_state == "active" and p.is_invisible, "Q görünmezlik açmalı")
 	assert(p._assasin_clone_ready(), "Q finali: kopya bırakılmalı")
 	await _press("skill")
@@ -175,46 +150,62 @@ func test_real_key_presses() -> void:
 
 # ------------------------------------------------------------------ Q (Gölge Adımı)
 
-func test_q_evolutions_duration_ap_speed() -> void:
+func test_q_cuts_what_he_walks_through() -> void:
 	var p := _make_player()
-	## assasin_q3 (Kesintisiz Uzmanlık) ayrı testte: görünmezken pasifin +%15 hızını açık tutar, Sessiz Adımlar ölçümünü bozardı.
-	for id in ["assasin_q1", "assasin_q2", "assasin_q4"]:
-		p.apply_skill_evolution(id, true)
-	assert(is_equal_approx(float(p._skill_timing_for(30)["duration"]), 22.0), "Uzun Gölge: 16 + 6 sn (madde 774)")
-	var cd0: float = float(p.SKILL_TIMING[30]["cooldown"])
-	assert(is_equal_approx(float(p._skill_timing_for(30)["cooldown"]), cd0), "Uzun Gölge bekleme süresine dokunmaz")
-	var ap0: float = p.damage_bonus
+	p.crit_chance_bonus = -p.ABILITY_BASE_CRIT_CHANCE
+	var o: Vector2 = p.global_position
 	var speed0: float = p.get_effective_move_speed()
+	var near := _enemy(o + Vector2(100.0, 20.0))
+	var far := _enemy(o + Vector2(100.0, 160.0))
+	await get_tree().physics_frame
+	p.set_physics_process(false)
 	p._activate_skill()
-	_finish_focus(p)
-	assert(is_equal_approx(p.damage_bonus, ap0 * 1.25), "Pusu: +%%25 güç (%s -> %s)" % [ap0, p.damage_bonus])
-	assert(is_equal_approx(p.get_effective_move_speed(), speed0 * 1.2), "Sessiz Adımlar: görünmezken +%%20 hız")
-	assert(is_instance_valid(p._assasin_empower_fx), "Pusu parıltısı açık olmalı")
+	assert(p.get_effective_move_speed() > speed0 * 1.05, "görünmezken hızlı: %s -> %s" % [speed0, p.get_effective_move_speed()])
+	p._process_assasin_step(0.11)
+	assert(near.hits == 0, "uzaktaki yaratık kesilmez")
+	p.global_position = o + Vector2(200.0, 0.0)
+	p._process_assasin_step(0.11)
+	assert(near.hits == 1 and far.hits == 0, "içinden geçilen kesilir, yandaki kesilmez: %d / %d" % [near.hits, far.hits])
+	assert(is_equal_approx(near.damage_taken, p.damage_bonus * 1.5), "kesik gücün %%150'si: %s" % near.damage_taken)
+	p.global_position = o
+	p._process_assasin_step(0.11)
+	assert(near.hits == 1, "aynı yaratık hemen yeniden kesilmez")
+	p._process_assasin_step(1.5)
+	p.global_position = o + Vector2(200.0, 0.0)
+	p._process_assasin_step(0.11)
+	assert(near.hits == 2, "1,5 sn sonra yeniden kesilir: %d" % near.hits)
+	assert(not p.assasin_ambush_active(), "kritik penceresi görünmezken açılmaz")
 	_expire_q(p)
-	assert(is_equal_approx(p.damage_bonus, ap0), "Pusu bitince güç geri düşmeli")
-	assert(is_equal_approx(p.get_effective_move_speed(), speed0), "görünmezlik bitince hız normale dönmeli")
+	assert(p.assasin_ambush_active() and is_equal_approx(p.assasin_ambush_crit_bonus(), 1.0), "çıkınca silahlar hep kritik")
+	assert(p.get_node_or_null("AssasinPassiveFx") != null, "kritik penceresinin görseli açık")
+	p._process_assasin_step(3.9)
+	assert(p.assasin_ambush_active(), "3,9 sn'de hâlâ açık")
+	p._process_assasin_step(0.2)
+	assert(not p.assasin_ambush_active() and near.hits == 2, "4 sn sonra kapanır, görünürken kesik yok")
 	_cleanup()
 
 
-## "Kesintisiz Uzmanlık" (assasin_q3, madde 775; eski Gölge Nefesi): görünmez olduğun sürece Bıçak Uzmanlığı açık, Gölge Yankısı görseli
-## görünmezlik boyunca sürer, bitince solma payına iner. Evrim yokken görünmezlik pasifi uzatmaz.
-func test_q3_keeps_the_passive_on_while_invisible() -> void:
+func test_q_evolutions() -> void:
 	var p := _make_player()
-	p.apply_skill_evolution("assasin_q3", true)
+	p.crit_chance_bonus = -p.ABILITY_BASE_CRIT_CHANCE
 	p._activate_skill()
-	_finish_focus(p)
-	assert(p.assasin_mastery_active() and is_equal_approx(p.assasin_mastery_crit_bonus(), 0.30) and p.is_ghost_now(),
-		"görünmezken pasif açık (kritik + birimlerden geçme)")
-	var fx: Node = p.get_node_or_null("AssasinPassiveFx")
-	assert(fx != null and float(fx.call("time_left")) > 15.0, "görsel görünmezlik boyunca sürmeli: %s" % [fx.call("time_left") if fx else -1.0])
+	var speed_base: float = p.get_effective_move_speed()
 	_expire_q(p)
-	assert(not p.assasin_mastery_active(), "görünmezlik bitince pasif kapanır (sayaç da bitmişse)")
-	assert(float(fx.call("time_left")) <= 0.61, "görsel solma payına inmeli: %s" % fx.call("time_left"))
-	_cleanup()
-	var q := _make_player()
-	q._activate_skill()
-	_finish_focus(q)
-	assert(not q.assasin_mastery_active(), "evrim yokken görünmezlik pasifi açık tutmaz")
+	p.skill_state = "ready"
+	p._assasin_ambush_timer = 0.0
+	for id in ["assasin_q1", "assasin_q2", "assasin_q3", "assasin_q4"]:
+		p.apply_skill_evolution(id, true)
+	assert(is_equal_approx(float(p._skill_timing_for(30)["duration"]), 8.0), "Uzun Gölge: 6 + 2 sn")
+	assert(is_equal_approx(float(p._skill_timing_for(30)["cooldown"]), 22.0), "Uzun Gölge bekleme süresine dokunmaz")
+	var e := _enemy(p.global_position + Vector2(10.0, 0.0))
+	await get_tree().physics_frame
+	p.set_physics_process(false)
+	p._activate_skill()
+	assert(p.get_effective_move_speed() > speed_base, "Sessiz Adımlar: daha hızlı")
+	p._process_assasin_step(0.11)
+	assert(e.hits == 1 and is_equal_approx(e.damage_taken, p.damage_bonus * 2.25), "Keskin Gölge: %%225 (%s)" % e.damage_taken)
+	_expire_q(p)
+	assert(is_equal_approx(p._assasin_ambush_timer, 7.0), "Pusu: 7 sn kritik: %s" % p._assasin_ambush_timer)
 	_cleanup()
 
 
@@ -223,14 +214,16 @@ func test_q_final_clone_teleport() -> void:
 	p.apply_skill_evolution("assasin_qf", true)
 	var start: Vector2 = p.global_position
 	p._activate_skill()
-	assert(not p._assasin_clone_ready(), "odakta henüz kopya yok")
-	_finish_focus(p)
 	assert(p._assasin_clone_ready(), "Gölge Kopyası bırakılmalı")
 	assert(_evo_areas("assasin_clone").size() == 1, "dünyada tek kopya olmalı")
 	assert((p._assasin_clone as Node2D).global_position.distance_to(start) < 0.5, "kopya başlangıç noktasında")
 	assert(not p._toggle_close_allowed("skill"), "spam koruması: açılıştan hemen sonraki basış ışınlamamalı")
+	var mid := _enemy(start + Vector2(150.0, 20.0))
+	await get_tree().physics_frame
 	p.global_position = start + Vector2(300.0, 40.0)
+	p._assasin_step_from = p.global_position
 	p._assasin_teleport_to_clone()
+	assert(mid.hits == 1, "ışınlanma aradaki yaratığı keser: %d" % mid.hits)
 	assert(p.global_position.distance_to(start) < 0.5, "kopyaya ışınlanmalı: %s" % str(p.global_position))
 	assert(p.is_invisible and p.skill_state == "active", "ışınlanma görünmezliği bitirmemeli")
 	assert(not p._assasin_clone_ready(), "kopya tek kullanımlık")
@@ -238,7 +231,6 @@ func test_q_final_clone_teleport() -> void:
 	_expire_q(p)
 	p.skill_state = "ready"
 	p._activate_skill()
-	_finish_focus(p)
 	assert(p._assasin_clone_ready(), "ikinci kullanımda yeni kopya")
 	var clone: Node = p._assasin_clone
 	_expire_q(p)
@@ -255,13 +247,23 @@ func test_e_charges_refund_damage_dodge() -> void:
 	p.apply_skill_evolution("assasin_e1", true)
 	assert(p.get_assasin_dash2_max_charges() == 3, "Üçüncü Hamle: 3 yük")
 	assert(is_equal_approx(p._assasin_dash2_recharge_timer, p.ASSASIN_DASH2_RECHARGE_TIME), "yeni yük hemen dolmaya başlamalı")
-	## Av Zinciri: öldürme olayı dolan yükün süresini 0.2 sn kısaltır (evrimsizken hiçbir şey).
 	p._assasin_dash2_recharge_timer = 5.0
 	p.on_enchant_event("assasin_dash_kill", {})
-	assert(is_equal_approx(p._assasin_dash2_recharge_timer, 5.0), "evrimsiz öldürme süreyi değiştirmemeli")
-	p.apply_skill_evolution("assasin_e2", true)
+	assert(is_equal_approx(p._assasin_dash2_recharge_timer, 5.0), "hamle atılmadan öldürme süreyi değiştirmez")
+	p._assasin_dash2_refund_left = 8.0
 	p.on_enchant_event("assasin_dash_kill", {})
-	assert(is_equal_approx(p._assasin_dash2_recharge_timer, 4.8), "Av Zinciri: -0.2 sn (%s)" % p._assasin_dash2_recharge_timer)
+	assert(is_equal_approx(p._assasin_dash2_recharge_timer, 4.0), "öldürme yükü 1 sn kısaltır (%s)" % p._assasin_dash2_recharge_timer)
+	for _i in range(20):
+		p._assasin_dash2_recharge_timer = 8.0
+		p.on_enchant_event("assasin_dash_kill", {})
+	assert(is_equal_approx(p._assasin_dash2_refund_left, 0.0) and is_equal_approx(p._assasin_dash2_recharge_timer, 8.0), "hamle başına en fazla bir yük")
+	p.max_health = 200.0
+	p.health = 100.0
+	p.apply_skill_evolution("assasin_e2", true)
+	p._assasin_dash2_heals_left = 5
+	for _i in range(8):
+		p.on_enchant_event("assasin_dash_kill", {})
+	assert(p.health >= 119.9 and p._assasin_dash2_heals_left == 0, "Av Payı: 5 yaratık x %%2: %s" % p.health)
 	## Rüzgar Gibi: hamle anında %100 sıvışma penceresi.
 	assert(p._assasin_evade_dodge() == 0.0, "pencere yokken ek sıvışma yok")
 	p.apply_skill_evolution("assasin_e4", true)
@@ -270,6 +272,10 @@ func test_e_charges_refund_damage_dodge() -> void:
 	p.facing = "right"
 	p._try_assasin_dash2()
 	assert(p._assasin_evade_dodge() == 1.0, "Rüzgar Gibi: hamleden sonra %100 sıvışma")
+	var hp0: float = p.health
+	p._last_damage_taken_at_msec = -100000
+	p.take_damage(20.0)
+	assert(is_equal_approx(p.health, hp0), "hamle sürerken hasar almaz")
 	for _i in range(30):
 		await get_tree().physics_frame
 	var total: float = 0.0
@@ -298,9 +304,9 @@ func test_e_final_kunai_pierce() -> void:
 	assert(fan.size() == 1 and (fan[0]._kunai as Array).size() == 6, "tek yayında 6 kunai")
 	for _i in range(60):
 		await get_tree().physics_frame
-	var per_hit: float = p.damage_bonus * 0.5
+	var per_hit: float = p.damage_bonus
 	assert(a.hits == 1 and b.hits == 1, "kunai iki yaratığı da delip geçmeli (bir kez): %d / %d" % [a.hits, b.hits])
-	assert(a.damage_taken >= per_hit - 0.01, "kunai hasarı gücünün %%50'si: %s" % a.damage_taken)
+	assert(a.damage_taken >= per_hit - 0.01, "kunai hasarı gücünün %%100'ü: %s" % a.damage_taken)
 	assert(far.hits == 0, "menzil dışındaki yaratığa değmemeli")
 	assert(_evo_areas("assasin_kunai").is_empty(), "kunailer menzil sonunda kaybolmalı")
 	_cleanup()

@@ -13,6 +13,7 @@ const FoesScript := preload("res://scripts/showcase_foes.gd")
 const AllyScript := preload("res://scripts/showcase_ally.gd")
 const PhysicsInterpScript := preload("res://scripts/physics_interp.gd")
 const ScenesScript := preload("res://scripts/showcase_scenes.gd")
+const ScenariosScript := preload("res://scripts/showcase_scenarios.gd")
 const RandomCharacter := preload("res://scripts/random_character.gd")
 const WeaponCatalog := preload("res://scripts/weapon_catalog.gd")
 const EnchantDefsScript := preload("res://scripts/enchant_defs.gd")
@@ -228,7 +229,9 @@ func _start_demo(cid: int, kind: String, key: String, set_idx: int, empty: bool)
 	var wentry: Dictionary = EnchantDefsScript.new_weapon_entry(wkey, 1, 0) if wkey != "" else {}
 	var char_kind: bool = kind == "char" or kind == "skill"
 	var first_slot: String = key if kind == "skill" else "skill"
-	var armed: bool = not empty and not wentry.is_empty() and (not char_kind or ScenesScript.wants_weapon(cid, first_slot))
+	var story: Dictionary = ScenariosScript.get_for(kind, key)
+	var wants: bool = ScenesScript.wants_weapon(cid, first_slot) if char_kind else (story.is_empty() or bool(story.get("silah", false)))
+	var armed: bool = not empty and not wentry.is_empty() and wants
 	GameManager.owned_weapons = [wentry.duplicate(true)] if armed else []
 	GameManager.shield_standart_level = 1
 	var dir: Node = DirectorScript.new()
@@ -246,6 +249,7 @@ func _start_demo(cid: int, kind: String, key: String, set_idx: int, empty: bool)
 	dir.face_dir = FACE_DIR
 	dir.pet = key if kind == "pet" else ""
 	dir.spirit = key if kind == "spirit" else ""
+	dir.story = story
 	var m: Node2D = _main_ps.instantiate() as Node2D
 	m.set("showcase", true)
 	m.visibility_layer = WORLD_BIT
@@ -281,7 +285,8 @@ func _start_demo(cid: int, kind: String, key: String, set_idx: int, empty: bool)
 	if empty:
 		plan = {"foes": {}, "hp": 1.0, "ally": 0, "kukla": false}
 	if bool(plan["kukla"]):
-		for spot: Vector2 in DUMMY_SPOTS:
+		var spots: Array = (story["kukla"] as Array).map(func(o: Vector2) -> Vector2: return HOME + o) if story.has("kukla") else DUMMY_SPOTS
+		for spot: Vector2 in spots:
 			var d: Node2D = DummyScript.new()
 			d.position = spot
 			m.add_child(d)
@@ -289,12 +294,14 @@ func _start_demo(cid: int, kind: String, key: String, set_idx: int, empty: bool)
 	if not (plan["foes"] as Dictionary).is_empty():
 		var foes: Node2D = FoesScript.new()
 		foes.name = "Yaratiklar"
-		foes.want = plan["foes"]
-		foes.hp_mult = float(plan["hp"])
+		var opening: Dictionary = ScenesScript.scene_of(ScenesScript.for_slot(cid, first_slot, set_idx)) if char_kind else plan
+		foes.want = opening["foes"]
+		foes.hp_mult = float(opening["hp"])
+		foes.staged = not story.is_empty()
 		m.add_child(foes)
 		dir.foes = foes
 	if int(plan["ally"]) > 0:
-		var ally: Node2D = AllyScript.create(int(plan["ally"]), ALLY_SPOT)
+		var ally: Node2D = AllyScript.create(int(plan["ally"]), HOME + (story["muttefik"] as Vector2) if story.has("muttefik") else ALLY_SPOT)
 		ally.z_index = CreatureDepthScript.base_z_of(p)
 		m.add_child(ally)
 		var rps: Variant = m.get("_remote_players")

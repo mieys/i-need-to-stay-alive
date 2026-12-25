@@ -10,7 +10,7 @@ Hazir bloklara ek klipler:
   dash_              kosu karesi 2 (atilma durusu)
   flip_              E one takla: 96 px hucre, 10 kare, yukseklik yayi ve donus KAREYE pisirilmis (ag yalniz klip adini tasir)
   kick_ / spink_ / slam_   E + Q: ucan tekme / donen tekme / yere carpma (96 px, yukseklik pisirilmis; bacaklar cizilir)
-  spin_              R hortum: dort yone sirayla donen acik kollu durus
+  spin_              R hortum: kasirga tekmesi, 12 aci (tools/arashi_donus.py, 96 px); dort yonun satiri ayni, oyun hep spin_down oynatir
 """
 import argparse
 import math
@@ -19,6 +19,8 @@ import os
 import numpy as np
 from PIL import Image
 
+from arashi_donus import FPS as DONUS_FPS, donus_kareleri
+from gen_odak_pose import odak_ekle
 from import_demirci import CELL, CHAR_DIR, GAME_DIR_ROWS, ROOT, SRC_DIR_ORDER, build_sheet, frame, load_small
 
 KEY = "arashi"
@@ -42,7 +44,6 @@ BLOCKS = [
 # elle dizilen klipler: yon -> kaynak kareleri ("-157" = 157'nin yatay aynasi)
 CUSTOM = [
     ("dash", {"down": [42], "up": [48], "left": [54], "right": [60]}, False, 6.0),
-    ("spin", {d: [254, 262, 258, 266] for d in DIRS}, True, 18.0),
 ]
 
 
@@ -385,18 +386,14 @@ def main():
             for i, idx in enumerate(rows[d]):
                 arr[row * CELL:(row + 1) * CELL, i * CELL:(i + 1) * CELL] = pick(small, idx)
         save(name, arr, CELL, n, loop, fps)
+    kareler = donus_kareleri(small)
+    save("spin", np.concatenate([np.concatenate(kareler, axis=1)] * 4, axis=0), FLIP_CELL, len(kareler), True, DONUS_FPS)
     for name, rows in vurus_rows(small).items():
         arr = np.zeros((4 * CELL, 7 * CELL, 4), np.uint8)
         for d, row in GAME_DIR_ROWS:
             for i, c in enumerate(rows[d]):
                 arr[row * CELL:(row + 1) * CELL, i * CELL:(i + 1) * CELL] = c
         save(name, arr, CELL, 7, False, 18.0)
-    arr = np.zeros((4 * CELL, 6 * CELL, 4), np.uint8)
-    rows = odak_rows(small)
-    for d, row in GAME_DIR_ROWS:
-        for i, c in enumerate(rows[d]):
-            arr[row * CELL:(row + 1) * CELL, i * CELL:(i + 1) * CELL] = c
-    save("odak", arr, CELL, 6, True, 5.0)
     save("flip", flip_sheet(small), FLIP_CELL, FLIP_N, False, 24.0)
     for name, (fps, rows) in hava_rows(small).items():
         n = len(rows["down"])
@@ -406,6 +403,7 @@ def main():
                 arr[row * FLIP_CELL:(row + 1) * FLIP_CELL, i * FLIP_CELL:(i + 1) * FLIP_CELL] = c
         save(name, arr, FLIP_CELL, n, False, fps)
     write_frames(entries)
+    odak_ekle(KEY)
     Image.fromarray(frame(small, 0)).save(os.path.join(CHAR_DIR, f"{KEY}_portrait.png"))
 
 

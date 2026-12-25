@@ -35,6 +35,11 @@ const SANDSTORM_WIND_SOUND_PATH := "res://assets/audio/storm/sandstorm_wind_loop
 const SANDSTORM_WIND_VOLUME_DB := -9.0
 const STORM_WIND_GUST_DB := 2.0
 const SWAY_STORM_MULT := 2.8
+const OPENING_STORM_SECONDS := 55.0
+const OPENING_RAIN_SECONDS := 25.0
+const OPENING_DAWN_RATE := 4.0
+const OPENING_INDOOR_EAR := 0.3
+const OPENING_EAR_RATE := 0.8
 
 const LEGACY_WIND_LAYER_PATH := "Harita/CanvasLayer"
 const LEGACY_WIND_SHADER_PATH := "res://scenes/rüzgar efekti.gdshader"
@@ -55,6 +60,10 @@ var night_lock: bool = false
 var _lock_check: float = 0.0
 
 var _weather_remaining: float = 0.0
+var _opening_steps: Array[Vector2] = []
+var _opening_left: float = 0.0
+var _dawn_left: float = 0.0
+var _ear: float = 1.0
 var _sync_timer: float = 0.0
 var _time_fix: float = 0.0
 var _received_first_sync: bool = false
@@ -193,7 +202,31 @@ func is_deep_night() -> bool:
 	return AtmosphereMath.is_deep_night(cycle_time)
 
 
+func open_in_storm(from_clock: float, sky: Vector3, angle: float) -> void:
+	_dawn_left = maxf(0.0, wrapf(cycle_time - from_clock, -AtmosphereMath.CYCLE_LENGTH * 0.5, AtmosphereMath.CYCLE_LENGTH * 0.5))
+	cycle_time = AtmosphereMath.wrap_time(from_clock)
+	_time_fix = 0.0
+	rain_intensity = sky.x
+	wind_intensity = sky.y
+	storm_intensity = sky.z
+	wind_angle = angle
+	weather = MapProfilesScript.map_weather(AtmosphereMath.Weather.STORM)
+	_opening_steps = [Vector2(MapProfilesScript.map_weather(AtmosphereMath.Weather.RAINY), OPENING_RAIN_SECONDS),
+			Vector2(AtmosphereMath.Weather.CLEAR, maxf(_weather_remaining, AtmosphereMath.WEATHER_MIN_DURATION))]
+	_weather_remaining = OPENING_STORM_SECONDS
+	_opening_left = OPENING_STORM_SECONDS + OPENING_RAIN_SECONDS + AtmosphereMath.WEATHER_FADE_TIME
+	_ear = 1.0
+	_storm.call("hold_strikes", _opening_left)
+	if is_authority():
+		_broadcast_state()
+
+
 func _process(delta: float) -> void:
+	_opening_left = maxf(0.0, _opening_left - delta)
+	if _dawn_left > 0.0 and not night_lock:
+		var rush: float = minf(_dawn_left, OPENING_DAWN_RATE * delta)
+		_dawn_left -= rush
+		cycle_time = AtmosphereMath.wrap_time(cycle_time + rush)
 	if night_lock:
 		cycle_time = AtmosphereMath.night_lock_step(cycle_time, delta)
 		if is_authority():
@@ -246,7 +279,8 @@ func _process(delta: float) -> void:
 	_wind.call("set_wind", wind_intensity * outdoor_k * wind_fx_k, wind_angle, outdoor_k, storm_intensity)
 	_gust_t += delta
 	var gale: float = maxf(storm_intensity, sand_intensity)
-	_update_sounds((0.0 if _snowfall else rain_intensity) * outdoor_k, wind_intensity * outdoor_k, gale * outdoor_k)
+	_ear = move_toward(_ear, OPENING_INDOOR_EAR if indoors else 1.0, delta * OPENING_EAR_RATE) if _opening_left > 0.0 else outdoor_k
+	_update_sounds((0.0 if _snowfall else rain_intensity) * _ear, wind_intensity * _ear, gale * _ear)
 	if _sandstorm_map:
 		var sand_k: float = sand_intensity * outdoor_k
 		if _sand_layer and is_instance_valid(_sand_layer):
@@ -263,6 +297,12 @@ func _process(delta: float) -> void:
 
 func _process_weather_authority(delta: float) -> void:
 	_weather_remaining -= delta
+	if _weather_remaining <= 0.0 and not _opening_steps.is_empty():
+		var step: Vector2 = _opening_steps.pop_front()
+		weather = int(step.x)
+		_weather_remaining = step.y
+		_broadcast_state()
+		return
 	if not _scheduled_weathers.is_empty() and _process_weather_schedule(delta):
 		return
 	if _weather_remaining <= 0.0:
@@ -387,6 +427,7 @@ func debug_set_time(t: float) -> bool:
 func debug_set_weather(kind: int) -> bool:
 	if not is_authority():
 		return false
+	_opening_steps.clear()
 	weather = clampi(kind, 0, AtmosphereMath.WEATHER_NAMES.size() - 1)
 	_weather_remaining = AtmosphereMath.WEATHER_MAX_DURATION
 	if weather != AtmosphereMath.Weather.CLEAR:

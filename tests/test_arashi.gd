@@ -83,7 +83,7 @@ func test_definition_and_clips() -> void:
 	assert(ResourceLoader.exists("res://assets/ui/portrait_bg/18.png"), "portre arka planı var")
 	var fr: SpriteFrames = load(str(def["frames"])) as SpriteFrames
 	for pre: String in ["idle_", "walk_", "run_", "hurt_", "death_", "downed_", "eat_", "shrug_", "strike_", "chop_", "sit_", AM.ACTION_PUNCH_RIGHT, AM.ACTION_PUNCH_LEFT,
-			AM.ACTION_CLAP, AM.ACTION_FLIP, AM.ACTION_SPIN, AM.ACTION_KICK, AM.ACTION_KICK_SPIN, AM.ACTION_SLAM]:
+			AM.ACTION_CLAP, AM.ACTION_FLIP, "spin_", AM.ACTION_KICK, AM.ACTION_KICK_SPIN, AM.ACTION_SLAM]:
 		for d: String in ["down", "left", "right", "up"]:
 			assert(fr.has_animation(pre + d) and fr.get_frame_count(pre + d) > 0, "klip var: %s%s" % [pre, d])
 	for pre: String in AM.LIFTS:
@@ -206,7 +206,7 @@ func test_air_strikes_ready_leap_for_full_combo() -> void:
 		else:
 			player._ark_press_q()
 		await _until_free(player)
-	assert(player.skill_state == "cooldown" and player.skill2_state == "cooldown", "3. vuruş E'yi yenilemez")
+	assert(player.skill_state == "cooldown" and player.skill2_state == "ready", "3. vuruş da E'yi yeniler")
 	_cleanup()
 
 
@@ -264,6 +264,45 @@ func test_early_e_is_remembered() -> void:
 	_cleanup()
 
 
+func test_ground_q_resets_leap() -> void:
+	var player: Node = _make_player()
+	assert(is_equal_approx(float(player._skill2_timing_for(AM.E_SKILL_ID)["cooldown"]), 3.0), "E 3 sn")
+	for i: int in 3:
+		player._ark_try_leap()
+		await _until_free(player)
+		assert(player.skill2_state == "cooldown", "takla sonrası E beklemede: %d" % i)
+		await _phys(20)
+		if i == 0:
+			player._activate_skill()
+		else:
+			player._ark_press_q()
+		assert(player.skill2_state == "ready" and player.skill2_timer == 0.0, "yerde Q E'yi yeniler: %d" % i)
+		await _until_free(player)
+	_cleanup()
+
+
+func test_r_hits_boss_harder_and_from_farther() -> void:
+	var player: Node = _make_player()
+	var boss: Node2D = _enemy(player.global_position)
+	boss.set("is_boss", true)
+	boss.add_to_group("boss")
+	var body_r: float = float(boss.get("_body_radius"))
+	var reach: float = AM.R_RADIUS + AM.R_BOSS_REACH + body_r
+	boss.global_position = player.global_position + Vector2(reach - 5.0, 0.0)
+	var normal: Node2D = _enemy(player.global_position + Vector2(-(AM.R_RADIUS + 25.0), 0.0))
+	await _phys(2)
+	player._activate_skill3()
+	await _phys(30)
+	assert(is_equal_approx(_lost(boss), 100.0 * AM.R_BOSS_TICK_AP), "uzaktaki boss %%200 aldı: %s" % _lost(boss))
+	assert(_lost(normal) == 0.0 and not Tornado.of(player).call("is_holding", boss), "normal yaratık menzili aynı, boss havalanmaz")
+	boss.global_position = player.global_position + Vector2(reach + 60.0, 0.0)
+	await _phys(10)
+	boss.global_position = player.global_position + Vector2(reach - 5.0, 0.0)
+	await _phys(10)
+	assert(is_equal_approx(_lost(boss), 100.0 * AM.R_BOSS_TICK_AP), "menzile gir-çık ek vuruş vermez: %s" % _lost(boss))
+	_cleanup()
+
+
 func test_passive_restores_shield() -> void:
 	var player: Node = _make_player()
 	player.item_shield_hp = 100.0
@@ -304,7 +343,7 @@ func test_evolution_numbers() -> void:
 	for id: String in ["arashi_q1", "arashi_q2", "arashi_q3", "arashi_q4", "arashi_qf", "arashi_e1", "arashi_e2", "arashi_e4", "arashi_r1", "arashi_r2", "arashi_rf"]:
 		player.apply_skill_evolution(id, true)
 	assert(is_equal_approx(float(player._skill_timing_for(AM.Q_SKILL_ID)["cooldown"]), 9.0), "q3: 9 sn")
-	assert(is_equal_approx(float(player._skill2_timing_for(AM.E_SKILL_ID)["cooldown"]), 1.4), "e2: 1,4 sn")
+	assert(is_equal_approx(float(player._skill2_timing_for(AM.E_SKILL_ID)["cooldown"]), 2.1), "e2: 2,1 sn")
 	assert(is_equal_approx(float(player._skill3_timing_for(AM.R_SKILL_ID)["duration"]), 11.0), "r1: 11 sn")
 	assert(is_equal_approx(AM.fist_half_width(true), AM.Q_FIST_HALF_WIDTH * 1.4) and is_equal_approx(AM.tornado_radius(true), AM.R_RADIUS * 1.3), "q1 / r2 genişlik")
 	assert(AM.in_fist(Vector2(60.0, 48.0), Vector2.ZERO, Vector2.RIGHT, 0.0, true) and not AM.in_fist(Vector2(60.0, 48.0), Vector2.ZERO, Vector2.RIGHT, 0.0), "q1 yana daha geniş")
@@ -369,6 +408,57 @@ func test_rf_pulls_from_outside() -> void:
 	await _phys(45)
 	var gap: float = e.global_position.distance_to(player.global_position)
 	assert(gap < 190.0, "içeri çekildi: %s" % gap)
+	_cleanup()
+
+
+func test_r_seals_q_and_e_but_not_spirit() -> void:
+	var player: Node = _make_player()
+	player.level = 50
+	await _phys(2)
+	assert(player._skill_slot_unlocked_or_warn("skill") and player._skill_slot_unlocked_or_warn("skill2"), "ulti yokken açık")
+	player._activate_skill3()
+	assert(not player._skill_slot_unlocked_or_warn("skill") and not player._skill_slot_unlocked_or_warn("skill2"), "ulti sürerken Q ve E kapalı")
+	assert(not player.is_skill_slot_sealed("spirit") and player.ward_allows("spirit") and not player.is_skill_slot_sealed("skill3"), "ruhani yetenek serbest")
+	player._cancel_active_skill3_early()
+	assert(player._skill_slot_unlocked_or_warn("skill") and player._skill_slot_unlocked_or_warn("skill2"), "ulti bitince geri açılır")
+	_cleanup()
+
+
+func test_r_drops_pending_presses() -> void:
+	var player: Node = _make_player()
+	await _phys(2)
+	player._ark_try_leap()
+	await _phys(3)
+	player._activate_skill()
+	assert(player.skill_state == "active" and player._ark_step == 0 and player._ark_air_q, "havada basılan Q sırada")
+	player._activate_skill3()
+	await _until_free(player)
+	await _phys(5)
+	assert(player._ark_step == 0 and player.skill_state == "ready", "sıradaki tekme ulti içinde çıkmaz, Q beklemeye girmez: %s" % player.skill_state)
+	player._cancel_active_skill3_early()
+	player._activate_skill()
+	await _until_free(player)
+	assert(player._ark_step == 1, "ilk yumruk")
+	player.skill3_state = "ready"
+	player._activate_skill3()
+	assert(player._ark_step == 0 and player.skill_state == "cooldown" and player.skill_timer < AM.Q_COOLDOWN, "yarım kombo kapanır, bekleme işler: %s" % player.skill_timer)
+	_cleanup()
+
+
+func test_r_spin_keeps_turning_when_facing_changes() -> void:
+	var player: Node = _make_player()
+	await _phys(2)
+	player._activate_skill3()
+	player.facing = "down"
+	assert(player._play_arashi_pose(), "dönüş klibi oynuyor")
+	var anim: AnimatedSprite2D = player.anim
+	assert(String(anim.animation) == AM.SPIN_CLIP and anim.sprite_frames.get_frame_count(AM.SPIN_CLIP) == 12, "12 açılı dönüş: %s" % anim.animation)
+	assert(AM.lift_art(anim) == 0.0, "dönüş karakteri hortumun önüne çıkarmaz")
+	for d: String in ["right", "up", "left", "down"]:
+		anim.frame = 7
+		player.facing = d
+		player._play_arashi_pose()
+		assert(String(anim.animation) == AM.SPIN_CLIP and anim.frame == 7, "yön değişince baştan başlamaz: %s %d" % [d, anim.frame])
 	_cleanup()
 
 

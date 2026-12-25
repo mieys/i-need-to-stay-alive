@@ -31,8 +31,12 @@ const ROCK_WARN := 1.0
 const ROCK_FALL := 0.28
 const ROCK_RADIUS := 44.0
 const ROCK_MAX_ALIVE := 20
+const IDLE_SFX_FIRST := 4.0
+const IDLE_SFX_MIN := 7.0
+const IDLE_SFX_MAX := 10.5
 
 var e: Node2D = null
+var _idle_sfx_cd: float = IDLE_SFX_FIRST
 var _vine_cd: float = 1.5
 var _rock_cd: float = ROCK_FIRST
 var _busy: float = 0.0
@@ -58,6 +62,11 @@ func process(delta: float, _player: Node2D, _dist: float) -> void:
 		return
 	if _vine_cd <= 0.0 and _has_target_in(VINE_RANGE):
 		_begin_vines()
+		return
+	_idle_sfx_cd -= delta
+	if _idle_sfx_cd <= 0.0:
+		_idle_sfx_cd = randf_range(IDLE_SFX_MIN, IDLE_SFX_MAX)
+		_sfx("wendigo_idle")
 
 
 func _track(delta: float) -> void:
@@ -108,6 +117,10 @@ func _anim(anim_name: String, duration: float) -> void:
 	e.call("emit_ability_vfx", "boss_event", {"k": "anim", "n": anim_name, "d": duration})
 
 
+func _sfx(event: String) -> void:
+	e.call("emit_ability_vfx", "boss_event", {"k": "sfx", "s": event})
+
+
 func _lock(seconds: float) -> void:
 	e.set("ability_move_lock", maxf(float(e.get("ability_move_lock")), seconds))
 	e.set("_ranged_timer", maxf(float(e.get("_ranged_timer")), seconds))
@@ -133,6 +146,7 @@ func _begin_vines() -> void:
 	_busy = VINE_LOCK
 	_lock(VINE_LOCK)
 	_anim("vine", VINE_ANIM)
+	_sfx("wendigo_vines")
 	for k in range(VINE_BURSTS.size()):
 		_after(float(VINE_BURSTS[k]), _vine_burst.bind(k))
 
@@ -167,10 +181,12 @@ func _begin_slam() -> void:
 	_busy = SLAM_LOCK
 	_lock(SLAM_LOCK)
 	_anim("slam", SLAM_ANIM)
+	_sfx("wendigo_slam")
 	_after(SLAM_HIT_AT, _drop_rocks)
 
 
 func _drop_rocks() -> void:
+	var sounded: bool = false
 	for pn: Node2D in _targets_in(ROCK_RANGE + 200.0):
 		for i in range(ROCKS_PER_PLAYER):
 			if _alive_in_group("wendigo_rocks") >= ROCK_MAX_ALIVE:
@@ -182,4 +198,7 @@ func _drop_rocks() -> void:
 				pos = pn.global_position
 			var node: Node2D = _spawn_fx("wendigo_rock", pos, {"warn": ROCK_WARN, "fall": ROCK_FALL, "radius": ROCK_RADIUS}, ROCK_DAMAGE)
 			if node != null:
+				if not sounded:
+					sounded = true
+					_sfx("wendigo_rocks")
 				node.add_to_group("wendigo_rocks")

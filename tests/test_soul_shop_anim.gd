@@ -124,6 +124,8 @@ func test_page_in_selection_purchase_restore() -> void:
 	await _wait(SETTLE)
 	shop.call("_on_buy_pressed", "pet", MetaProgressScript.PET_EGG)
 	shop.call("_on_buy_pressed", "pet", MetaProgressScript.PET_EGG)
+	shop.get("_egg_view").call("skip")
+	shop.get("_egg_view").get("ok_button").pressed.emit()
 	var got: String = "pet:" + str(shop.get("_hatched"))
 	assert(got != "pet:" and MetaProgressScript.is_unlocked("pet", got.substr(4)), "yumurta açıldı: " + got)
 	var bal: Label = shop.get("_balance_label")
@@ -153,6 +155,9 @@ func test_disabled_setting_is_instant() -> void:
 		assert(_row_on(shop, id), "kapalıyken vurgu anında seçili satırda")
 	shop.call("_on_buy_pressed", "pet", MetaProgressScript.PET_EGG)
 	shop.call("_on_buy_pressed", "pet", MetaProgressScript.PET_EGG)
+	assert(shop.get("_egg_view").call("is_ready_to_choose"), "kapalıyken yumurta sonucu anında")
+	shop.get("_egg_view").get("ok_button").pressed.emit()
+	await get_tree().process_frame
 	assert((shop.get("_balance_label") as Label).text == "0", "kapalıyken bakiye anında")
 	_assert_settled(shop, "kapalı satın alma")
 	_end(shop)

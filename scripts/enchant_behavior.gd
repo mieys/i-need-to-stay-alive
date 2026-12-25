@@ -726,6 +726,14 @@ func on_boomerang_caught(_proj: Node2D) -> void:
 	pass
 
 
+func throw_gap() -> float:
+	return 0.0
+
+
+func on_boomerang_saw(_proj: Node2D, _dur: float) -> void:
+	pass
+
+
 func on_boomerang_bounce(_proj: Node2D, _from_body: Node, _to_body: Node) -> void:
 	pass
 

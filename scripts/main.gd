@@ -71,12 +71,6 @@ const CreatureDepthScript := preload("res://scripts/creature_depth.gd")
 const HideBrushManagerScript := preload("res://scripts/hide_brush_manager.gd")
 const MineWorldScript := preload("res://scripts/mine_world.gd")
 const GuardCampsScript := preload("res://scripts/guard_camps.gd")
-const GameModeScript := preload("res://scripts/pvp/game_mode.gd")
-const TeamBasesScript := preload("res://scripts/pvp/team_bases.gd")
-const PvpRulesScript := preload("res://scripts/pvp/pvp_rules.gd")
-const PvpNetScript := preload("res://scripts/pvp/pvp_net.gd")
-const TeamsScript := preload("res://scripts/pvp/teams.gd")
-const PvpTargetsScript := preload("res://scripts/pvp/pvp_targets.gd")
 const MapShadowsScript := preload("res://scripts/map_shadows.gd")
 const ShopsFlag := preload("res://scripts/shops_flag.gd")
 const GroundTexelPassScript := preload("res://scripts/ground_texel_pass.gd")
@@ -314,14 +308,6 @@ func _ready() -> void:
 
 	if NetworkManager.net_active(self):
 		_setup_multiplayer_players()
-
-	if GameModeScript.is_pvp_for(self):
-		var team_bases: Node = TeamBasesScript.new()
-		team_bases.name = "TeamBases"
-		add_child(team_bases)
-		var pvp_targets: Node = PvpTargetsScript.new()
-		pvp_targets.name = "PvpTargets"
-		add_child(pvp_targets)
 
 	var camera_limits: Node = CameraMapLimitsScript.new()
 	camera_limits.name = "CameraMapLimits"
@@ -667,7 +653,7 @@ func _update_character_draw_order() -> void:
 			move_child(chars[i], prev_idx)
 
 
-const CREATURE_SORT_GROUPS: Array[String] = ["enemies", "player_ally", "pvp_rivals", "player_allies", "ysort_pets", "ysort_props"]
+const CREATURE_SORT_GROUPS: Array[String] = ["enemies", "player_ally", "player_allies", "ysort_pets", "ysort_props"]
 
 
 func _is_player_puppet(n: Node) -> bool:
@@ -873,7 +859,7 @@ func _process_multiplayer_sync(delta: float) -> void:
 			"is_shielded": player.is_shielded if "is_shielded" in player else false,
 			"elara_evasion": player._elara_evasion_timer > 0.0 if "_elara_evasion_timer" in player else false,
 			"ninja": player.has_passive("ninjanin_el_kitabi") if player.has_method("has_passive") else false,
-			"asa_gh": (player.assasin_passes_bodies() or player.assasin_vanish_active()) if player.has_method("assasin_mastery_active") else false,
+			"asa_gh": (player.assasin_passes_bodies() or player.assasin_vanish_active()) if player.has_method("assasin_passes_bodies") else false,
 			"has_savas_sevki": player.has_savas_sevki() if player.has_method("has_savas_sevki") else false,
 			"luck": player.luck if "luck" in player else 0.0,
 			"extra_gold": player.item_extra_gold_chance if "item_extra_gold_chance" in player else 0.0,
@@ -1237,8 +1223,6 @@ func _open_level_up_screen_after_xp_settles() -> void:
 		if remaining <= 0.0:
 			break
 		await get_tree().create_timer(remaining).timeout
-	while is_inside_tree() and GameModeScript.is_pvp_for(self) and PvpRulesScript.in_combat():
-		await get_tree().create_timer(0.5).timeout
 	_level_up_screen_launch_pending = false
 	if not is_inside_tree():
 		return
@@ -1448,13 +1432,18 @@ func is_shop_stop_active() -> bool:
 
 
 func _process_shop_charge(delta: float) -> void:
-	if not shop_enabled() or _shop_stop_active or _local_limbo or GameManager.is_game_over or _shop_charge_left <= 0.0:
+	var frozen: bool = _local_limbo and (not _spirit_shop_active or get_tree().paused)
+	if not shop_enabled() or _shop_stop_active or frozen or GameManager.is_game_over or GameManager.story_active or _shop_charge_left <= 0.0:
 		return
 	_shop_charge_left = maxf(0.0, _shop_charge_left - delta)
 
 
 func can_open_shop() -> bool:
-	if not shop_enabled() or not shop_ready() or GameManager.is_game_over or get_tree().paused:
+	return shop_ready() and _shop_screen_allowed()
+
+
+func _shop_screen_allowed() -> bool:
+	if not shop_enabled() or GameManager.is_game_over or GameManager.story_active or get_tree().paused:
 		return false
 	if not is_instance_valid(player) or bool(player.get("is_dead")) or bool(player.get("is_downed")):
 		return false
@@ -1473,9 +1462,7 @@ func request_shop_stop() -> bool:
 	_shop_charge_left = SHOP_CHARGE_SECONDS
 	_shop_stop_active = true
 	_shop_market_after_chests = true
-	if _level_screen_open():
-		_shop_hidden_panel = _active_level_up_screen
-		(_shop_hidden_panel as CanvasLayer).visible = false
+	_hide_level_panel_for_shop()
 	if player.has_method("clear_input_state"):
 		player.call("clear_input_state")
 	_enter_local_limbo()
@@ -1489,6 +1476,39 @@ func _end_shop_stop() -> void:
 	if not _shop_stop_active:
 		return
 	_shop_stop_active = false
+	_restore_level_panel_after_shop()
+
+
+var _spirit_shop_active: bool = false
+
+
+func request_spirit_shop() -> bool:
+	if not _shop_screen_allowed():
+		return false
+	_hide_level_panel_for_shop()
+	if player.has_method("clear_input_state"):
+		player.call("clear_input_state")
+	if not _try_open_level_market():
+		_restore_level_panel_after_shop()
+		return false
+	_spirit_shop_active = true
+	return true
+
+
+func _finish_spirit_shop() -> void:
+	_spirit_shop_active = false
+	_restore_level_panel_after_shop()
+	_hide_level_up_wait_overlay()
+	_finish_chest_phase()
+
+
+func _hide_level_panel_for_shop() -> void:
+	if _level_screen_open():
+		_shop_hidden_panel = _active_level_up_screen
+		(_shop_hidden_panel as CanvasLayer).visible = false
+
+
+func _restore_level_panel_after_shop() -> void:
 	if _shop_hidden_panel != null and is_instance_valid(_shop_hidden_panel):
 		(_shop_hidden_panel as CanvasLayer).visible = true
 		if _shop_hidden_panel.has_method("replay_slide"):
@@ -1553,7 +1573,7 @@ const LevelMarketRules := preload("res://scripts/level_market.gd")
 const LimboScript := preload("res://scripts/limbo.gd")
 
 
-func _try_open_level_market() -> bool:
+func _try_open_level_market(guard_sec: float = 0.0) -> bool:
 	if MobileUI.enabled or not is_instance_valid(player):
 		return false
 	if NetworkManager.net_active(self) and NetworkManager.level_up_timer_active and NetworkManager.level_up_countdown <= 0.0:
@@ -1566,6 +1586,7 @@ func _try_open_level_market() -> bool:
 	screen.player_ref = player
 	screen.level = GameManager.team_level
 	screen.offers = offers
+	screen.guard_sec = guard_sec
 	_active_market_screen = screen
 	add_child(screen)
 	screen.closed.connect(_on_level_market_closed.bind(screen), CONNECT_ONE_SHOT)
@@ -1579,6 +1600,9 @@ func _on_level_market_closed(screen: Node) -> void:
 		screen.queue_free()
 	if _active_market_screen == screen:
 		_active_market_screen = null
+	if _spirit_shop_active:
+		_finish_spirit_shop()
+		return
 	_chest_queue_batch_start_msec = Time.get_ticks_msec()
 	_finish_level_up_phase(_try_open_next_pending_chest)
 
@@ -1877,10 +1901,10 @@ func _on_mini_shop_decision_timeout() -> void:
 	_apply_mini_shop_decision(GameManager.is_mini_shop_cooldown_ready())
 
 
-func _finish_chest_phase() -> void:
+func _finish_chest_phase(after_chest: bool = false) -> void:
 	if _shop_market_after_chests:
 		_shop_market_after_chests = false
-		if _try_open_level_market():
+		if _try_open_level_market(LevelMarketScreenScript.CHEST_GUARD_SEC if after_chest else 0.0):
 			return
 	_end_shop_stop()
 	if _pending_level_ups > 0 and is_instance_valid(player) and not _level_screen_open():
@@ -1895,13 +1919,15 @@ func _try_open_next_pending_chest() -> void:
 	if _chest_queue_batch_start_msec >= 0 and Time.get_ticks_msec() - _chest_queue_batch_start_msec > CHEST_QUEUE_TOTAL_TIMEOUT_MSEC:
 		push_warning("[Main] Sandık kuyruğu %.0f sn'yi aştı, kalanlar sırada bırakılıp oyun devam ettiriliyor." % (CHEST_QUEUE_TOTAL_TIMEOUT_MSEC / 1000.0))
 		_chest_queue_batch_start_msec = -1
+		var was_in_chest: bool = _local_chest_menu_open
 		_local_chest_menu_open = false
-		_finish_chest_phase()
+		_finish_chest_phase(was_in_chest)
 		return
 	if not GameManager.has_pending_chests() or not is_instance_valid(player):
 		_chest_queue_batch_start_msec = -1
+		var after_chest: bool = _local_chest_menu_open
 		_local_chest_menu_open = false
-		_finish_chest_phase()
+		_finish_chest_phase(after_chest)
 		return
 	_enter_local_limbo()
 	_local_chest_menu_open = true
@@ -2407,9 +2433,6 @@ func _note_contracts(summary: Dictionary, victory_now: bool) -> void:
 	var done: Array = res["done"]
 	if done.is_empty():
 		return
-	var gained: int = MetaProgressScript.grant_contracts(int(res["shards"]))
-	_emit_shard_gain(gained, "contract", 0)
-	_run_results["shards"] = int(_run_results.get("shards", 0)) + gained
 	var list: Array = _run_results.get("contracts", [])
 	for id in done:
 		list.append(id)
@@ -2425,9 +2448,6 @@ func _note_quests(summary: Dictionary, ended: bool) -> void:
 	var done: Array = res["done"]
 	if done.is_empty():
 		return
-	var gained: int = MetaProgressScript.grant_contracts(int(res["shards"]))
-	_emit_shard_gain(gained, "quest", 0)
-	_run_results["shards"] = int(_run_results.get("shards", 0)) + gained
 	var list: Array = _run_results.get("quests", [])
 	for d: Dictionary in done:
 		list.append(d)
@@ -2897,7 +2917,7 @@ func is_final_scene_playing() -> bool:
 func _start_final_scene() -> bool:
 	if is_final_scene_playing():
 		return true
-	if is_instance_valid(_final_scene) or GameModeScript.is_pvp_for(self) or GameManager.run_surrendered or GameManager.babaanne_dead:
+	if is_instance_valid(_final_scene) or GameManager.run_surrendered or GameManager.babaanne_dead:
 		return false
 	var house: Node = get_node_or_null("HouseInterior")
 	if house == null or not house.has_method("start_raid_cinematic"):
@@ -3111,10 +3131,6 @@ func _on_death_overlay_restart_pressed() -> void:
 
 
 func _on_game_over_synced() -> void:
-	if GameModeScript.is_pvp_for(self) and is_instance_valid(player):
-		if player.has_method("clear_input_state"):
-			player.call("clear_input_state")
-		player.set_menu_input_locked(true)
 	_broadcast_local_match_stats()
 	if _start_final_scene():
 		return
@@ -3340,14 +3356,10 @@ func _show_death_overlay(is_final: bool) -> void:
 		_refresh_match_stats_ui()
 		if title_lbl:
 			title_lbl.text = "TESLİM OLUNDU" if GameManager.run_surrendered else "OYUN BİTTİ"
-			if GameModeScript.is_pvp_for(self) and PvpNetScript.winner_team != -1:
-				title_lbl.text = _pvp_result_title()
 		if sub_lbl:
 			sub_lbl.text = "Tüm takım elendi." if NetworkManager.net_active(self) else "Öldün."
 			if GameManager.babaanne_dead:
 				sub_lbl.text = "Babaanne öldü, bebek kaçırıldı." if GameManager.bebek_kacirildi else "Babaanne öldü."
-			if GameModeScript.is_pvp_for(self) and PvpNetScript.winner_team != -1:
-				sub_lbl.text = _pvp_result_subtitle()
 			if GameManager.run_surrendered:
 				sub_lbl.text = "Takım oybirliğiyle teslim oldu." if NetworkManager.net_active(self) else "Teslim oldun."
 			if MapProfilesScript.castle_mode():
@@ -3374,28 +3386,6 @@ func _show_death_overlay(is_final: bool) -> void:
 	_sync_death_window_with_limbo()
 	if MobileUI.enabled:
 		_show_phone_death_view(is_final)
-
-
-func _pvp_result_title() -> String:
-	var w: int = PvpNetScript.winner_team
-	if w < 0:
-		return "BERABERE"
-	return "KAZANDINIZ" if w == TeamsScript.local_team() else "KAYBETTİNİZ"
-
-
-func _pvp_result_subtitle() -> String:
-	var w: int = PvpNetScript.winner_team
-	if w < 0:
-		return "İki takım aynı anda elendi."
-	var own: bool = w == TeamsScript.local_team()
-	match PvpNetScript.end_reason:
-		"boss":
-			return "Haritanın son bossunu takımınız yıktı." if own else "Rakip takım haritanın son bossunu yıktı."
-		"surrender":
-			return "Rakip takım teslim oldu." if own else "Takımınız teslim oldu."
-		"left":
-			return "Rakip takım oyundan ayrıldı." if own else "Takımınız oyundan ayrıldı."
-	return "Rakip takım elendi." if own else "Takımınız elendi."
 
 
 func _show_phone_death_view(is_final: bool) -> void:

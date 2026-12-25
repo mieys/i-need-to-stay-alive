@@ -47,7 +47,7 @@ const INTRO_SPOTS_E: Array = [
 ]
 const INTRO_SPOTS_D: Array = [
 	["seat", 0], [Vector2(392.0, 216.0), "up"], ["seat", 1], [Vector2(360.0, 248.0), "left"],
-	["seat", 2], [Vector2(140.0, 150.0), "left"], [Vector2(200.0, 150.0), "left"], [Vector2(232.0, 250.0), "left"],
+	["seat", 2], [Vector2(140.0, 120.0), "left"], [Vector2(200.0, 120.0), "left"], [Vector2(232.0, 250.0), "left"],
 ]
 var layout_id: String = EV_YERLESIMI
 var _lay_room_max: Vector2 = Vector2(560.0, 288.0) if EV_YERLESIMI_C else Vector2(624.0, 336.0)

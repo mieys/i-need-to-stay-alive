@@ -102,14 +102,15 @@ func _init() -> void:
 		water.modulate = Color.WHITE
 		water.self_modulate = Color.WHITE
 	## madde 965: bataklık çiti (ıslak koyu ahşap + bölgesel rastgele yosun; kullanıcı prototipten "E2: bölgesel" seçti)
-	var fence := root.get_node_or_null("Çit/Çit") as TileMapLayer
-	if fence == null:
-		printerr("UYARI: çit katmanı yok: Çit/Çit")
-	else:
-		var fm := ShaderMaterial.new()
-		fm.shader = load(FENCE_SHADER)
-		fence.material = fm
-		fence.use_parent_material = false
+	var fm := ShaderMaterial.new()
+	fm.shader = load(FENCE_SHADER)
+	for path: String in ["Çit/Çit", "Çit/Çit taşan"]:
+		var fence := root.get_node_or_null(path) as TileMapLayer
+		if fence == null:
+			printerr("UYARI: çit katmanı yok: %s" % path)
+		else:
+			fence.material = fm
+			fence.use_parent_material = false
 	for path: String in HIDDEN:
 		var wall := root.get_node_or_null(path) as TileMapLayer
 		if wall == null:

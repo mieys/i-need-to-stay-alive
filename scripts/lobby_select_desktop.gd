@@ -35,9 +35,6 @@ const RR := preload("res://scripts/run_records.gd")
 const RunSummaryUI := preload("res://scripts/run_summary_ui.gd")
 const MobileUIScript := preload("res://scripts/mobile_ui.gd")
 const PK := preload("res://scripts/phone_menu_kit.gd")
-const GameModeScript := preload("res://scripts/pvp/game_mode.gd")
-const TeamsScript := preload("res://scripts/pvp/teams.gd")
-const PvpNetScript := preload("res://scripts/pvp/pvp_net.gd")
 
 const LEFT := Rect2(32, 24, 440, 1024)
 const MID := Rect2(488, 24, 760, 1024)
@@ -69,6 +66,7 @@ const SEL_PAL := [HT.PICK_FRAME_HI, HT.ACCENT, HT.PICK_FRAME_LO]
 const HOV_PAL := [HT.ACCENT_SOFT, HT.PICK_HOVER, HT.RIM]
 const SHORT := {}
 const CHAT_KEEP := 50
+const TAKEN_DIM := Color(0.45, 0.45, 0.45, 1.0)
 const ScrollFollowScript := preload("res://scripts/scroll_follow.gd")
 
 var solo: bool = false
@@ -138,10 +136,6 @@ func build() -> void:
 	theme = DK.theme()
 	_validate_loadout()
 	# GEÇİCİ TEŞHİS: ısıtma kapalı (donma araştırması)
-	if not solo:
-		var pvp_net: Node = PvpNetScript.instance()
-		if pvp_net != null and not pvp_net.is_connected("teams_changed", _on_teams_changed):
-			pvp_net.connect("teams_changed", _on_teams_changed)
 	if MobileUIScript.enabled:
 		_build_phone()
 		return
@@ -194,9 +188,6 @@ func _warm_previews() -> void:
 func _exit_tree() -> void:
 	if NetworkManager.chat_message_received.is_connected(_on_chat_message):
 		NetworkManager.chat_message_received.disconnect(_on_chat_message)
-	var pvp_net: Node = PvpNetScript.instance()
-	if pvp_net != null and pvp_net.is_connected("teams_changed", _on_teams_changed):
-		pvp_net.disconnect("teams_changed", _on_teams_changed)
 
 
 func _process(delta: float) -> void:
@@ -427,8 +418,6 @@ func _refresh_room() -> void:
 	else:
 		_chips.add_child(DK.chip(DK.I_ONLINE, (Loc.t("LAN %s") % NetworkManager.room_code) if NetworkManager.room_code != "" else "LAN", DK.C_DIM))
 	_chips.add_child(DK.chip(DK.I_PLAYERS, "%d/%d" % [NetworkManager.lobby_players.size(), NetworkManager.room_max_players], DK.C_TEXT))
-	if _team_mode():
-		_chips.add_child(DK.chip(DK.G_CROWN, GameModeScript.display_name(GameModeScript.PVP), DK.C_ACCENT))
 
 
 func _refresh_players() -> void:
@@ -442,88 +431,13 @@ func _refresh_players() -> void:
 		_players.add_child(_player_card(0, 0))
 		return
 	var ids: Array = _player_ids()
-	if _team_mode():
-		for t in TeamsScript.TEAM_COUNT:
-			_players.add_child(_team_header(t))
-			for i in ids.size():
-				if TeamsScript.team_of(int(ids[i])) == t:
-					_players.add_child(_player_card(int(ids[i]), i))
-	else:
-		for i in ids.size():
-			_players.add_child(_player_card(int(ids[i]), i))
+	for i in ids.size():
+		_players.add_child(_player_card(int(ids[i]), i))
 	var pending: int = NetworkManager.pending_join_count()
 	_pending_shown = pending
 	for k in pending:
 		_players.add_child(_pending_card())
 	UISound.connect_all_buttons(_players)
-
-
-func _team_mode() -> bool:
-	return not solo and GameModeScript.is_pvp()
-
-
-func _team_header(team: int) -> Control:
-	var col: Color = HT.TEAM_COLORS[team]
-	var cap: int = TeamsScript.team_capacity(NetworkManager.room_max_players)
-	var n: int = 0
-	for pid in _player_ids():
-		if TeamsScript.team_of(int(pid)) == team:
-			n += 1
-	var mine: bool = TeamsScript.team_of(_my_id()) == team
-	var hb := DK.h(10)
-	hb.name = "TeamHeader%d" % team
-	var stripe := ColorRect.new()
-	stripe.color = col
-	stripe.custom_minimum_size = Vector2(6, 0)
-	stripe.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	hb.add_child(stripe)
-	var title := DK.lbl(TeamsScript.TITLES[team], DK.FS_LABEL, col)
-	title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	title.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	title.clip_text = true
-	title.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
-	title.custom_minimum_size.x = 40
-	hb.add_child(title)
-	var count := DK.lbl("%d/%d" % [n, cap], DK.FS_LABEL, DK.C_DIM)
-	count.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	hb.add_child(count)
-	if mine:
-		hb.add_child(_team_tag(col))
-	else:
-		var full: bool = n >= cap
-		var b := DK.btn("DOLU" if full else "BU TAKIMA GEÇ", "off" if full else "tile", DK.FS_LABEL, 72.0 if _phone else 44.0, 0)
-		b.name = "TeamJoin%d" % team
-		b.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-		b.disabled = full
-		b.tooltip_text = "Takım dolu" if full else "%s takımına geç" % TeamsScript.NAMES[team]
-		b.pressed.connect(_on_team_join_pressed.bind(team))
-		hb.add_child(b)
-	return hb
-
-
-func _team_tag(col: Color) -> PanelContainer:
-	var p := DK.box(col, Color(0, 0, 0, 0), 2, 0, 3)
-	var st = p.get_theme_stylebox("panel")
-	st.content_margin_left = 8
-	st.content_margin_right = 8
-	var l := DK.lbl("TAKIMIN", DK.FS_LABEL, DK.C_ACCENT_TEXT)
-	l.add_theme_color_override("font_shadow_color", Color(0, 0, 0, 0))
-	p.add_child(l)
-	p.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	return p
-
-
-func _on_team_join_pressed(team: int) -> void:
-	var net: Node = PvpNetScript.instance()
-	if net != null:
-		net.call("request_team", team)
-
-
-func _on_teams_changed() -> void:
-	if _players == null or not is_inside_tree():
-		return
-	_refresh_players()
-	_refresh_start()
 
 
 func _player_card(pid: int, index: int) -> PanelContainer:
@@ -533,7 +447,7 @@ func _player_card(pid: int, index: int) -> PanelContainer:
 	var card := DK.box(DK.C_PANEL3 if me else DK.C_PANEL, DK.C_ACCENT if me else DK.C_LINE, 10)
 	var hb := DK.h(12)
 	var stripe := ColorRect.new()
-	stripe.color = HT.TEAM_COLORS[TeamsScript.team_of(pid)] if _team_mode() else col
+	stripe.color = col
 	stripe.custom_minimum_size = Vector2(6, 0)
 	stripe.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	hb.add_child(stripe)
@@ -804,7 +718,9 @@ func _char_card(id: int) -> Button:
 		var lg := DK.glyph(DK.G_LOCK, DK.C_DIM, 3 if _card.x <= CARD.x else 4)
 		lg.position = Vector2(cw - (30 if _card.x <= CARD.x else 40), 8)
 		b.add_child(lg)
-	_cards[id] = {"btn": b, "name": nl, "locked": lk, "face": face.get_child(0), "brk": brk, "arrow": arrow, "hov": false, "foc": false}
+	_cards[id] = {"btn": b, "name": nl, "locked": lk, "face": face.get_child(0), "brk": brk, "arrow": arrow, "hov": false, "foc": false,
+		"tip": b.tooltip_text, "label": nl.text if nl != null else "",
+		"label_fs": nl.get_theme_font_size("font_size") if nl != null else 0, "face_box": face}
 	_style_card(id)
 	return b
 
@@ -855,6 +771,28 @@ func _style_card(id: int) -> void:
 	var fp: Object = c.get("face")
 	if fp != null and fp.has_method("set_accent") and c.get("arrow") == null:
 		fp.call("set_accent", DK.C_ACCENT if sel else Color(0, 0, 0, 0))
+	_style_claim(id)
+
+
+func _style_claim(id: int) -> void:
+	var c: Dictionary = _cards[id]
+	if solo or not c.has("face_box"):
+		return
+	var pid: int = NetworkManager.char_holder(id)
+	var taken: bool = pid > 0
+	var owner_name: String = str(NetworkManager.lobby_players[pid].get("name", "Oyuncu")) if taken else ""
+	(c["face_box"] as CanvasItem).modulate = TAKEN_DIM if taken else Color.WHITE
+	(c["btn"] as Button).tooltip_text = (Loc.t("%s bu karakteri seçti.") % owner_name) if taken else str(c["tip"])
+	var nl: Label = c["name"]
+	if nl == null:
+		return
+	nl.auto_translate_mode = Node.AUTO_TRANSLATE_MODE_DISABLED if taken else Node.AUTO_TRANSLATE_MODE_INHERIT
+	nl.clip_text = taken
+	nl.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS if taken else TextServer.OVERRUN_NO_TRIMMING
+	nl.text = owner_name if taken else str(c["label"])
+	nl.add_theme_font_size_override("font_size", _fs_small if taken and _phone else (DK.FS_LABEL if taken else int(c["label_fs"])))
+	if taken:
+		nl.add_theme_color_override("font_color", DK.player_color(_player_ids().find(pid)))
 
 
 func _set_card_hover(id: int, key: String, on: bool) -> void:
@@ -1810,18 +1748,15 @@ func _apply_start_state() -> void:
 	if pending > 0:
 		info_text += Loc.t("  ·  %d oyuncu bağlanıyor") % pending
 	var kind: String = "primary"
-	var team_block: String = TeamsScript.lobby_start_block() if _team_mode() else ""
 	if NetworkManager.is_host:
 		_start_btn.text = "OYUNU BAŞLAT"
-		var can: bool = NetworkManager.all_players_ready() and not _viewing_locked and team_block == ""
+		var can: bool = NetworkManager.all_players_ready() and not _viewing_locked
 		_start_btn.disabled = not can
 		kind = "primary" if can else "off"
 		if _viewing_locked:
 			info_text = "Kilitli karakterle başlatılamaz  ·  " + info_text
 		elif not NetworkManager.all_players_ready():
 			info_text += "  ·  herkes hazır olunca başlatabilirsin"
-		elif team_block != "":
-			info_text += "  ·  " + team_block
 	else:
 		var local_ready: bool = _local_ready()
 		if NetworkManager.is_join_blocked_by_game():
@@ -1840,8 +1775,6 @@ func _apply_start_state() -> void:
 				_start_btn.text = "KİLİTLİ KARAKTER"
 				kind = "off"
 		info_text += "  ·  host herkes hazır olunca başlatır"
-		if team_block != "":
-			info_text += "  ·  " + team_block
 	DK.style_button(_start_btn, kind)
 	_start_info.text = info_text.replace("  ·  ", ", ") if _phone else info_text
 	if _lock:
@@ -1859,6 +1792,9 @@ func refresh() -> void:
 	_refresh_room()
 	_refresh_players()
 	_refresh_start()
+	for id: int in _cards:
+		if id != RandomCharacter.ID:
+			_style_card(id)
 
 
 var _phone: bool = false

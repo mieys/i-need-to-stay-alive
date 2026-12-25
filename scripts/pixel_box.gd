@@ -9,8 +9,8 @@ static var grain_tex: Texture2D = GRAIN_TEX
 const GRAIN_MIN := 90.0
 const GRAIN_REF_ALPHA := 0.88
 const HT := preload("res://scripts/hud_theme.gd")
-const GRAIN_FILLS := [HT.WIN_PANEL, HT.WIN_PANEL2, HT.WIN_PANEL3, HT.WIN_INSET, HT.SOUL_CARD_FILL]
-const GRAIN_LIGHT_FILLS := [HT.WIN_INSET, HT.SOUL_CARD_FILL]
+const GRAIN_FILLS := [HT.WIN_PANEL, HT.WIN_PANEL2, HT.WIN_PANEL3, HT.WIN_INSET]
+const GRAIN_LIGHT_FILLS := [HT.WIN_INSET]
 static var grain_card_alpha := 0.35
 const GRAIN_CARD_FILLS := [HT.WIN_PANEL2, HT.WIN_PANEL3]
 

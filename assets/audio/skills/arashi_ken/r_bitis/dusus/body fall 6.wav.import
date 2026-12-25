@@ -1,0 +1,24 @@
+[remap]
+
+importer="wav"
+type="AudioStreamWAV"
+uid="uid://kc1akvllg8uq"
+path="res://.godot/imported/body fall 6.wav-1edf50dc1dd23c797ac8fcfb4a233d2e.sample"
+
+[deps]
+
+source_file="res://assets/audio/skills/arashi_ken/r_bitis/dusus/body fall 6.wav"
+dest_files=["res://.godot/imported/body fall 6.wav-1edf50dc1dd23c797ac8fcfb4a233d2e.sample"]
+
+[params]
+
+force/8_bit=false
+force/mono=false
+force/max_rate=false
+force/max_rate_hz=44100
+edit/trim=false
+edit/normalize=false
+edit/loop_mode=0
+edit/loop_begin=0
+edit/loop_end=-1
+compress/mode=2

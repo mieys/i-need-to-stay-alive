@@ -14,7 +14,6 @@ const RING_MSEC := 100
 
 static var _logo: Image = null
 static var _back: Image = null
-static var _weapon: Image = null
 static var _ring: Image = null
 
 
@@ -37,8 +36,7 @@ static func frame(msec: int) -> Image:
 	if _logo == null:
 		_logo = _rgba(Logo.TEX)
 		_back = _rgba(Logo.BACK)
-		_weapon = _rgba(Logo.WEAPON)
-		for layer: Image in [_logo, _back, _weapon]:
+		for layer: Image in [_logo, _back]:
 			layer.resize(layer.get_width() * LOGO_SCALE, layer.get_height() * LOGO_SCALE, Image.INTERPOLATE_NEAREST)
 		_ring = _rgba(RING)
 	var img: Image = Image.create_empty(SIZE.x, SIZE.y, false, Image.FORMAT_RGBA8)
@@ -50,7 +48,6 @@ static func frame(msec: int) -> Image:
 	var lift := Vector2i(0, roundi(state[0] * Logo.K / SCREEN_PX) * LOGO_SCALE)
 	var staff: Image = Logo.staff_glow(state[1], true) if state[1] > 0 else _back
 	img.blend_rect(staff, Rect2i(Vector2i.ZERO, staff.get_size()), Vector2i(left, LOGO_TOP) + lift)
-	img.blend_rect(_weapon, Rect2i(Vector2i.ZERO, _weapon.get_size()), Vector2i(left, LOGO_TOP))
 	for i in Logo.LETTER_W.size():
 		var w: int = Logo.LETTER_W[i]
 		var src := Rect2i(x * LOGO_SCALE, 0, w * LOGO_SCALE, _logo.get_height())

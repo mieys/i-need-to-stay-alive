@@ -24,6 +24,7 @@ static var parked_id: String = ""
 const PARA_INTERVAL := 10.0
 const PARA_GOLD := 5
 const PARA_SHOP_DISCOUNT := 0.10
+const PARA_COOLDOWN := 120.0
 
 const CAN_HEAL_PERCENT := 0.08
 const CAN_SHIELD_PERCENT := 0.15
@@ -65,45 +66,33 @@ const KALKAN_BAGI_ACTIVE_CAP := 99999.0
 
 const TOPLAYICI_XP_RANGE_BONUS := 0.40
 const TOPLAYICI_PULL_INTERVAL := 60.0
-const TOPLAYICI_PVP_XP_RANGE_BONUS := 0.20
-const TOPLAYICI_PVP_PULL_INTERVAL := 90.0
 const TOPLAYICI_COOLDOWN := 20.0
-const TOPLAYICI_PVP_COOLDOWN := 30.0
-const TOPLAYICI_PULL_WINDOW := 2.5
 
 const HUCUM_DURATION := 10.0
 const HUCUM_ATTACK_SPEED := 0.30
 const HUCUM_MOVE_SPEED := 0.15
 const HUCUM_COOLDOWN := 90.0
 
-const ZAMAN_DURATION := 6.0
+const ZAMAN_DURATION := 8.0
 const ZAMAN_SLOW := 0.80
 const ZAMAN_COOLDOWN := 90.0
+const ZAMAN_SKILL_RATE := 2.0
 
 
 static func savas_sevki_threshold(conversions: int) -> int:
 	return SAVAS_SEVKI_STACKS_FOR_AP + SAVAS_SEVKI_STACKS_STEP * maxi(conversions, 0)
 
 
-static func toplayici_range_bonus(pvp: bool) -> float:
-	return TOPLAYICI_PVP_XP_RANGE_BONUS if pvp else TOPLAYICI_XP_RANGE_BONUS
-
-
-static func toplayici_cooldown(pvp: bool) -> float:
-	return TOPLAYICI_PVP_COOLDOWN if pvp else TOPLAYICI_COOLDOWN
-
-
-static func toplayici_interval(pvp: bool) -> float:
-	return TOPLAYICI_PVP_PULL_INTERVAL if pvp else TOPLAYICI_PULL_INTERVAL
 
 
 const DEFS := {
 	PARA: {
 		"name": "Para",
-		"active": false,
-		"cooldown": 0.0,
+		"active": true,
+		"cooldown": PARA_COOLDOWN,
 		"icon": "res://assets/skills/spirit_para_icon.png",
-		"desc": "PASİF: Her 10 saniyede 5 altın kazandırır ve dükkandaki altın bedelleri %10 azalır.",
+		"sound": "res://assets/audio/spiritual/spirit_taktik.wav",
+		"desc": "Kullanınca ya da simgesine tıklayınca dükkan anında açılır (120sn bekleme); dükkan düğmesinin süresine dokunmaz. Ayrıca her 10 saniyede 5 altın kazandırır ve dükkandaki altın bedelleri %10 azalır.",
 	},
 	CAN: {
 		"name": "Can",
@@ -167,7 +156,7 @@ const DEFS := {
 		"cooldown": TOPLAYICI_COOLDOWN,
 		"icon": "res://assets/skills/spirit_toplayici_icon.png",
 		"sound": "res://assets/audio/spiritual/spirit_teleport.wav",
-		"desc": "XP toplama menzilin %40 artar. F'ye basınca haritadaki TÜM XP kristalleri mıknatıs gibi sana çekilir (20sn bekleme); ayrıca 60 saniyede bir bu çekiş kendiliğinden yapılır. Altın ve yiyecek çekilmez, çekilen kristallerde XP bonusun işlemez. 2v2'de: menzil %20, 30sn bekleme, 90 saniyede bir otomatik, yalnız kendi takımının düşürdüğü kristaller; çekiş sırasında rakipten hasar alırsan yarıda kalır.",
+		"desc": "XP toplama menzilin %40 artar. F'ye basınca haritadaki TÜM XP kristalleri mıknatıs gibi sana çekilir (20sn bekleme); ayrıca 60 saniyede bir bu çekiş kendiliğinden yapılır. Altın ve yiyecek çekilmez, çekilen kristallerde XP bonusun işlemez.",
 		"short_desc": "XP toplama menzilin %40 artar; F'ye basınca (ve 60sn'de bir kendiliğinden) XP kristalleri sana çekilir.",
 	},
 	HUCUM: {
@@ -187,8 +176,8 @@ const DEFS := {
 		"duration": ZAMAN_DURATION,
 		"icon": "res://assets/skills/spirit_zaman_icon.png",
 		"sound": "res://assets/audio/spiritual/spirit_zaman.wav",
-		"desc": "6 saniye boyunca haritadaki ve bu sürede doğan HER yaratığın hareketi, saldırıları, yetenekleri ve atışları %80 yavaşlar; bosslar da etkilenir. (90sn bekleme)",
-		"short_desc": "6sn boyunca haritadaki tüm yaratıkların hareketi, saldırıları ve atışları %80 yavaşlar.",
+		"desc": "8 saniye boyunca haritadaki ve bu sürede doğan HER yaratığın hareketi, saldırıları, yetenekleri ve atışları %80 yavaşlar; bosslar da etkilenir. Bu sürede kendi yetenek beklemelerin 2 kat hızlı dolar. (90sn bekleme)",
+		"short_desc": "8sn boyunca haritadaki tüm yaratıklar %80 yavaşlar, senin yetenek beklemelerin 2 kat hızlı dolar.",
 	},
 }
 

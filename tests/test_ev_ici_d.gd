@@ -90,6 +90,37 @@ func test_d_interior_loads_with_grandma_furniture() -> void:
 	_cleanup()
 
 
+func test_d_kitchen_is_bigger_than_bedroom_floor() -> void:
+	var house: Node2D = _make_house("dort_kose")
+	var walk: Dictionary = house.walkable_cells()
+	var sp: Vector2 = house.interior_spawn_pos()
+	var start := Vector2i(floori(sp.x / 16.0), floori(sp.y / 16.0))
+	var seen: Dictionary = {start: true}
+	var queue: Array[Vector2i] = [start]
+	while not queue.is_empty():
+		var c: Vector2i = queue.pop_back()
+		for step: Vector2i in [Vector2i.LEFT, Vector2i.RIGHT, Vector2i.UP, Vector2i.DOWN]:
+			if walk.has(c + step) and not seen.has(c + step):
+				seen[c + step] = true
+				queue.append(c + step)
+	for x in range(2, 16):
+		assert(seen.has(Vector2i(x, 8)), "yatak odasında yatakların önü yürünür: %d" % x)
+		if x != 12 and x != 13:
+			assert(not walk.has(Vector2i(x, 10)), "ara duvar 9-11. satırda: %d" % x)
+	for y in [13, 14, 15, 16]:
+		assert(seen.has(Vector2i(6, y)), "mutfak zemini yukarı doğru büyüdü: %d" % y)
+	for i in 8:
+		var s: Dictionary = house.intro_spot(i)
+		if not s.get("seat", false):
+			var f: Vector2 = s["feet"]
+			assert(seen.has(Vector2i(floori(f.x / 16.0), floori(f.y / 16.0))), "açılış yerinden kapıya yol var: %d" % i)
+	assert(house.intro_spot(5)["feet"] == Vector2(140.0, 120.0) and house.intro_spot(6)["feet"] == Vector2(200.0, 120.0), "yatak odası açılış yerleri kaymadan kullanılır")
+	var b: Node = house._babaanne
+	for spot: Dictionary in [b.stir_spot, b.chop_spot]:
+		assert(seen.has(b.cell_of((spot["feet"] as Vector2) + Vector2(0.0, 12.0))), "babaanne ocağa ve tezgaha ulaşır")
+	_cleanup()
+
+
 func test_other_maps_keep_c_interior() -> void:
 	var house: Node2D = _make_house("bataklik_ada")
 	assert(house.layout_id == HouseInteriorScript.EV_YERLESIMI, "bataklıkta eski ev içi")

@@ -7,9 +7,9 @@ const FireLightScript := preload("res://scripts/kis_ates_isik.gd")
 const ColdLightScript := preload("res://scripts/kis_kristal_isik.gd")
 const FireAmbient := preload("res://scripts/fire_ambient.gd")
 const SMOKE_FRAMES := [
-	preload("res://assets/generated/fx_burn_smoke_a_frames.tres"),
-	preload("res://assets/generated/fx_burn_smoke_b_frames.tres"),
-	preload("res://assets/generated/fx_burn_smoke_c_frames.tres"),
+	preload("res://assets/fx/yer_tutucu/fx_burn_smoke_a_frames.tres"),
+	preload("res://assets/fx/yer_tutucu/fx_burn_smoke_b_frames.tres"),
+	preload("res://assets/fx/yer_tutucu/fx_burn_smoke_c_frames.tres"),
 ]
 const HEAT_GROUP := "isi_kaynagi"
 

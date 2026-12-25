@@ -4,12 +4,12 @@ extends Sprite2D
 const LAYER_BIT := 1 << 19
 const NODE_NAME := "ZeminDunyaPikseli"
 const PARENT_NAME := "Yer"
-const ZEMIN_KATMANLARI: Array[String] = ["Zemin Toprak", "Çimen gölge", "Zemin Çimen"]
+const ZEMIN_KATMANLARI: Array[String] = ["Zemin Toprak", "Çimen gölge", "Zemin Çimen", "Zemin Çimen 2"]
 const MARGIN := 8
 const MAX_PIXEL_RATIO := 0.6
 const GROUP := &"ground_texel_pass"
 const MapColorGradeScript := preload("res://scripts/map_color_grade.gd")
-const DETAIL_LAYER_PATHS: Array[String] = ["Yer/Zemin Toprak", "Yer/Zemin Çimen", "Su/Su ayrıntılar 2"]
+const DETAIL_LAYER_PATHS: Array[String] = ["Yer/Zemin Toprak", "Yer/Zemin Çimen", "Yer/Zemin Çimen 2", "Su/Su ayrıntılar 2"]
 
 var enabled: bool = true
 var _sub: SubViewport = null

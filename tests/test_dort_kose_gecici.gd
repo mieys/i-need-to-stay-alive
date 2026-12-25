@@ -39,14 +39,22 @@ func test_island_profile_and_spawn_on_land() -> void:
 	var water := harita.get_node("Su/Su") as TileMapLayer
 	var grass := harita.get_node("Yer/Zemin Çimen") as TileMapLayer
 	assert(water.get_cell_source_id(spawn_cell) == -1, "doğuş suda değil")
-	assert(grass.get_cell_source_id(spawn_cell) != -1, "doğuş çimende")
+	## kara = çimen ya da patika / ev önü avlusu (madde 1540: doğuş artık toprak avluda)
+	var coast := harita.get_node("Su/Su ayrıntılar 2") as TileMapLayer
+	var land := func(c: Vector2i) -> bool:
+		return grass.get_cell_source_id(c) != -1 or (water.get_cell_source_id(c) == -1 and coast.get_cell_source_id(c) == -1)
+	assert(land.call(spawn_cell), "doğuş karada")
+	var ust := harita.get_node("Yer/Zemin Çimen 2") as TileMapLayer
+	assert(ust.get_used_cells().size() > 400 and ust.material is ShaderMaterial, "üst çimen katmanı")
+	for c: Vector2i in ust.get_used_cells():
+		assert(grass.get_cell_source_id(c) != -1, "üst çimen yalnız çimenin üstünde: %s" % str(c))
 	## güney kıyısında batık kaya yamacı var (ana haritanın nehri gibi)
 	assert((harita.get_node("Su/Su altı") as TileMapLayer).get_used_cells().size() > 100)
 	## ADACIKTAN DOĞUŞ YOK (kullanıcı: "adanın dışına yerleştirdiğin yerlerden de düşmanlar doğuyor"): doğuştan yürüyerek (çimen, engel / su
 	## değil) ulaşılamayan her çimen hücresi "Orman parçaları"nda dolu = GameManager.is_position_blocked_by_terrain onu reddeder
 	var wall := harita.get_node("Orman parçaları/Orman parçaları") as TileMapLayer
 	var open := func(c: Vector2i) -> bool:
-		return grass.get_cell_source_id(c) != -1 and wall.get_cell_source_id(c) == -1 and water.get_cell_source_id(c) == -1
+		return play.has_point(c) and land.call(c) and wall.get_cell_source_id(c) == -1 and water.get_cell_source_id(c) == -1
 	var seen: Dictionary = {spawn_cell: true}
 	var stack: Array[Vector2i] = [spawn_cell]
 	while not stack.is_empty():

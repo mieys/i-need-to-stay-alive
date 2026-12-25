@@ -23,7 +23,6 @@ const GLOW_PAD := 15.0
 static func apply_frame(frame: TextureRect, tier: int) -> void:
 	if not is_instance_valid(frame):
 		return
-	frame.texture = TierSystem.FRAME_TEXTURES[clampi(tier, 1, 4) - 1]
 	frame.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 	var mat := frame.material as ShaderMaterial
 	if mat == null or mat.shader != SHINE_SHADER:

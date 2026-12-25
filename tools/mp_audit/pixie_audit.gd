@@ -13,9 +13,25 @@ var _port: int = int(OS.get_environment("MP_PORT")) if OS.get_environment("MP_PO
 var _nm: Node
 var _gm: Node
 var _t0: int = 0
+var _sesler: Dictionary = {}
+
+
+func _ses(n: Variant) -> void:
+	if not is_instance_valid(n) or n.get("stream") == null:
+		return
+	var p: String = (n.get("stream") as Resource).resource_path
+	if p.contains("/skills/arashi_ken/") or p.contains("/skills/pixie/"):
+		var k: String = "ses." + p.trim_prefix("res://assets/audio/skills/")
+		_sesler[k] = int(_sesler.get(k, 0)) + 1
+
+
+func _on_node(n: Node) -> void:
+	if n is AudioStreamPlayer2D or n is AudioStreamPlayer:
+		_ses.call_deferred(n)
 
 
 func _initialize() -> void:
+	node_added.connect(_on_node)
 	_run.call_deferred()
 
 
@@ -27,13 +43,14 @@ func _fx_of(host: Node) -> String:
 	var fx: Node = host.get_node_or_null("PixieFx") if host else null
 	if fx == null:
 		return "yok"
-	return "%s kure=%.1f" % [[0, 1, 2, 3].map(func(k: int) -> int: return 1 if fx.call("is_showing", k) else 0), float(fx.get("_orbs_t"))]
+	return "%s kure=%.1f" % [[0, 1, 2, 3, 4].map(func(k: int) -> int: return 1 if fx.call("is_showing", k) else 0), float(fx.get("_orbs_t"))]
 
 
 func _report(tag: String, player: Node, rp: Node) -> void:
 	var a: AnimatedSprite2D = rp.get_node_or_null("AnimatedSprite2D")
-	_log("SONUC %-8s hiz=%.1f aralik=%.4f isabet=%.2f hasar=%.3f can=%.1f kalkan=%.1f guc=%.2f kendi_fx=%s kukla_fx=%s kukla_klip=%s kalan=%s" % [tag, player.call("get_effective_move_speed"), player.call("get_attack_interval_mult"),
-		player.get("pixie_hit_bonus"), player.get("pixie_damage_bonus"), player.get("health"), player.get("item_shield_hp"), player.get("damage_bonus"), _fx_of(player), _fx_of(rp), a.animation if a else "-", player.get("_pixie_left")])
+	_log("SONUC %-8s hiz=%.1f aralik=%.4f isabet=%.2f hasar=%.3f can=%.1f kalkan=%.1f guc=%.2f kendi_fx=%s kukla_fx=%s kukla_klip=%s kalan=%s | azami_can=%.0f boy=%.2f kukla_boy=%.2f kukla_azami=%.0f form_fx=%d kukla_form_fx=%d" % [tag, player.call("get_effective_move_speed"), player.call("get_attack_interval_mult"),
+		player.get("pixie_hit_bonus"), player.get("pixie_damage_bonus"), player.get("health"), player.get("item_shield_hp"), player.get("damage_bonus"), _fx_of(player), _fx_of(rp), a.animation if a else "-", player.get("_pixie_left"),
+		player.get("max_health"), player.get("pixie_size"), rp.get("pixie_size"), rp.get("max_health"), 1 if player.has_node("PixieFormFx") else 0, 1 if rp.has_node("PixieFormFx") else 0])
 	_log("KAZANC %-8s %s | alinan %s" % [tag, str(load("res://scripts/balance_log.gd").get("_gain")), str(load("res://scripts/balance_log.gd").get("_taken"))])
 
 
@@ -92,7 +109,8 @@ func _run() -> void:
 	_t0 = Time.get_ticks_msec()
 	_report("once", player, rp)
 	for step: Array in [["q", "skill", 1.0], ["q", "", 2.2], ["e", "skill2", 2.5], ["e", "", 3.6], ["dilek", "skill3", 4.0], ["dilek", "", 5.0], ["guc", "skill", 5.2], ["guc", "", 7.0],
-			["bitti", "", 18.5], ["sifir", "", 18.6], ["dilek2", "skill3", 19.0], ["sifa", "skill2", 19.6], ["sifa1", "", 21.0], ["sifa2", "", 25.0], ["son", "", 33.5]]:
+			["bitti", "", 18.5], ["sifir", "", 18.6], ["dilek2", "skill3", 19.0], ["sifa", "skill2", 19.6], ["sifa1", "", 21.0], ["sifa2", "", 25.0], ["son", "", 33.5],
+			["sifir", "", 33.6], ["dilek3", "skill3", 34.0], ["form", "skill3", 34.4], ["form1", "", 36.5], ["form2", "", 47.0], ["bitti2", "", 51.0]]:
 		await _until(func(): return Time.get_ticks_msec() - _t0 > int(float(step[2]) * 1000.0), 40.0)
 		if step[1] != "":
 			if _role == "client":
@@ -105,6 +123,8 @@ func _run() -> void:
 				player.set("skill3_timer", 0.0)
 		else:
 			_report(step[0], player, rp)
+	for k: String in _sesler:
+		_log("ÖZET %s %s" % [k, _sesler[k]])
 	_log("BITTI")
 	await _wait(1.0)
 	quit(0)

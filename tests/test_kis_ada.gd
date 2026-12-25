@@ -123,6 +123,7 @@ func test_summit_walkable_cliffs_and_mist() -> void:
 		var l := _harita.get_node_or_null(path) as TileMapLayer
 		assert(l == null or l.get_used_cells().is_empty(), "düz haritada dağ / uçurum karosu: %s" % path)
 	var cit: TileMapLayer = _layer("Çit/Çit")
+	_cit8(cit.get_parent().get_parent())
 	assert(cit.get_used_cells().size() > 200, "çit halkası: %d" % cit.get_used_cells().size())
 	for c: Vector2i in cit.get_used_cells():
 		assert(sis.get_cell_source_id(c) != -1 and not seen.has(c), "çit yalnız oyuncuya engel, yürünmez: %s" % c)
@@ -212,3 +213,13 @@ func test_no_sky_backdrop() -> void:
 	n.call("setup", MapProfiles.get_profile(ID))
 	assert(n.get_child_count() == 0, "düz haritada gök arkası kurulmaz")
 	n.free()
+
+func _cit8(harita: Node) -> void:
+	var fence := harita.get_node("Çit/Çit") as TileMapLayer
+	var tasan := harita.get_node_or_null("Çit/Çit taşan") as TileMapLayer
+	assert(tasan != null and tasan.material == fence.material, "8 yönlü çitin taşan pikselleri ayrı katmanda, aynı malzemeyle")
+	var kinds: Dictionary = {}
+	for c: Vector2i in fence.get_used_cells():
+		assert(tasan.get_cell_source_id(c) == -1, "hücre iki çit katmanında: %s" % c)
+		kinds[fence.get_cell_atlas_coords(c)] = true
+	assert(kinds.size() > 10, "çit çapraz parçalı (4 yönlü set 8 karoydu): %d" % kinds.size())

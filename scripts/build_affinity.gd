@@ -34,10 +34,10 @@ const ITEM_STAT_AXIS := {
 }
 
 const FAMILY := {
-	"dagger": "yakin", "pence": "yakin", "topuz": "yakin", "uzunkilic": "yakin", "mizrak": "yakin", "kalkan": "yakin",
+	"dagger": "yakin", "pence": "yakin", "topuz": "yakin", "uzunkilic": "yakin", "katana": "yakin", "mizrak": "yakin", "kalkan": "yakin", "mincika": "yakin",
 	"fire_staff": "asa", "lightning_staff": "asa", "tuftuf": "asa", "arcane": "asa", "buz_asasi": "asa", "gokkusagi": "asa", "yinyang": "asa",
 	"tabanca": "atesli", "tufek": "atesli", "pompali": "atesli", "makineli": "atesli", "fisek": "atesli",
-	"yay": "ok", "crossbow": "ok", "boomerang": "ok",
+	"yay": "ok", "crossbow": "ok", "boomerang": "ok", "civi": "ok",
 }
 const FAMILY_MATCH := 1.0
 const CLASS_MATCH := 0.5
@@ -111,6 +111,8 @@ static func profile(player: Node) -> Dictionary:
 
 
 static func card_axis(id: String) -> String:
+	if id == "shield_flat":
+		return "shield_amount"
 	if AXES.has(id):
 		return id
 	var d: Dictionary = LevelSpecialCardsScript.DEFS.get(id, {})

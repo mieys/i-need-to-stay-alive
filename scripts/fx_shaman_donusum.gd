@@ -153,9 +153,9 @@ func _to_world() -> void:
 func _notification(what: int) -> void:
 	if what != NOTIFICATION_PREDELETE:
 		return
-	for n: Node2D in [_ground, _back]:
+	for n: Variant in [_ground, _back]:
 		if is_instance_valid(n):
-			n.queue_free()
+			(n as Node2D).queue_free()
 
 
 func _draw_layer(node: Node2D, layer: int) -> void:

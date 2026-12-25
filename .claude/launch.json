@@ -2,117 +2,270 @@
   "version": "0.0.1",
   "configurations": [
     {
+      "name": "arbalet-proto",
+      "runtimeExecutable": "python",
+      "runtimeArgs": [
+        "-m",
+        "http.server",
+        "8834",
+        "--bind",
+        "127.0.0.1",
+        "--directory",
+        "tools/proto_20261224/arbalet/sayfa"
+      ],
+      "port": 8834
+    },
+    {
+      "name": "ninja-civi",
+      "runtimeExecutable": "python",
+      "runtimeArgs": [
+        "-m",
+        "http.server",
+        "8833",
+        "--bind",
+        "127.0.0.1",
+        "--directory",
+        "tools/proto_20261224/ninja_civi/sayfa"
+      ],
+      "port": 8833
+    },
+    {
+      "name": "arashi-pixie-ses",
+      "runtimeExecutable": "python",
+      "runtimeArgs": [
+        "-m",
+        "http.server",
+        "8831",
+        "--bind",
+        "127.0.0.1",
+        "--directory",
+        "tools/proto_20261224/arashi_pixie_ses"
+      ],
+      "port": 8831
+    },
+    {
       "name": "hayvan-secimi",
       "runtimeExecutable": "python",
-      "runtimeArgs": ["tools/proto_20261223/hayvan_secimi/sunucu.py"],
+      "runtimeArgs": [
+        "tools/proto_20261223/hayvan_secimi/sunucu.py"
+      ],
       "port": 8827
     },
     {
       "name": "sandik-esya",
       "runtimeExecutable": "python",
-      "runtimeArgs": ["tools/proto_20261223/sandik_esya/sunucu.py"],
+      "runtimeArgs": [
+        "tools/proto_20261223/sandik_esya/sunucu.py"
+      ],
       "port": 8812
     },
     {
       "name": "hud-arayuz",
       "runtimeExecutable": "python",
-      "runtimeArgs": ["tools/proto_20261222/hud_arayuz/sunucu.py"],
+      "runtimeArgs": [
+        "tools/proto_20261222/hud_arayuz/sunucu.py"
+      ],
       "port": 8806
     },
     {
       "name": "sol-ust",
       "runtimeExecutable": "python",
-      "runtimeArgs": ["tools/proto_20261222/sol_ust/sunucu.py"],
+      "runtimeArgs": [
+        "tools/proto_20261222/sol_ust/sunucu.py"
+      ],
       "port": 8811
     },
     {
       "name": "golge-dugumu",
       "runtimeExecutable": "python",
-      "runtimeArgs": ["-m", "http.server", "8805", "--bind", "127.0.0.1", "--directory", "tools/proto_20261222/golge_dugumu"],
+      "runtimeArgs": [
+        "-m",
+        "http.server",
+        "8805",
+        "--bind",
+        "127.0.0.1",
+        "--directory",
+        "tools/proto_20261222/golge_dugumu"
+      ],
       "port": 8805
     },
     {
       "name": "oakley-cicek",
       "runtimeExecutable": "python",
-      "runtimeArgs": ["-m", "http.server", "8804", "--bind", "127.0.0.1", "--directory", "tools/proto_20261222/oakley_cicek"],
+      "runtimeArgs": [
+        "-m",
+        "http.server",
+        "8804",
+        "--bind",
+        "127.0.0.1",
+        "--directory",
+        "tools/proto_20261222/oakley_cicek"
+      ],
       "port": 8804
     },
     {
       "name": "ruh-yolu-duzenle",
       "runtimeExecutable": "python",
-      "runtimeArgs": ["tools/proto_20261222/ruh_duzenle/sunucu.py"],
+      "runtimeArgs": [
+        "tools/proto_20261222/ruh_duzenle/sunucu.py"
+      ],
       "port": 8814
     },
     {
       "name": "ruh-agaci-proto",
       "runtimeExecutable": "python",
-      "runtimeArgs": ["-m", "http.server", "8803", "--bind", "127.0.0.1", "--directory", "tools/proto_20261222/ruh_agaci"],
+      "runtimeArgs": [
+        "-m",
+        "http.server",
+        "8803",
+        "--bind",
+        "127.0.0.1",
+        "--directory",
+        "tools/proto_20261222/ruh_agaci"
+      ],
       "port": 8803
     },
     {
       "name": "buldozer",
       "runtimeExecutable": "python",
-      "runtimeArgs": ["-m", "http.server", "8800", "--bind", "127.0.0.1", "--directory", "tools/proto_20261219/buldozer"],
+      "runtimeArgs": [
+        "-m",
+        "http.server",
+        "8800",
+        "--bind",
+        "127.0.0.1",
+        "--directory",
+        "tools/proto_20261219/buldozer"
+      ],
       "port": 8800
     },
     {
       "name": "esya-editoru",
       "runtimeExecutable": "python",
-      "runtimeArgs": ["tools/esya_editoru/sunucu.py", "--no-browser", "--port", "8795"],
+      "runtimeArgs": [
+        "tools/esya_editoru/sunucu.py",
+        "--no-browser",
+        "--port",
+        "8795"
+      ],
       "port": 8795
     },
     {
       "name": "sarjor-proto",
       "runtimeExecutable": "python",
-      "runtimeArgs": ["-m", "http.server", "8765", "--bind", "127.0.0.1", "--directory", "tools/proto_20261113/sarjor"],
+      "runtimeArgs": [
+        "-m",
+        "http.server",
+        "8765",
+        "--bind",
+        "127.0.0.1",
+        "--directory",
+        "tools/proto_20261113/sarjor"
+      ],
       "port": 8765
     },
     {
       "name": "fragman-editor",
       "runtimeExecutable": "python",
-      "runtimeArgs": ["tools/fragman/editor_server.py", "--no-browser", "--port", "8790"],
+      "runtimeArgs": [
+        "tools/fragman/editor_server.py",
+        "--no-browser",
+        "--port",
+        "8790"
+      ],
       "port": 8790
     },
     {
       "name": "repo-static",
       "runtimeExecutable": "python",
-      "runtimeArgs": ["tools/ruh_agaci_sunucu.py", "8771"],
+      "runtimeArgs": [
+        "tools/ruh_agaci_sunucu.py",
+        "8771"
+      ],
       "port": 8771
     },
     {
       "name": "proto-20261208",
       "runtimeExecutable": "python",
-      "runtimeArgs": ["-m", "http.server", "8781", "--bind", "127.0.0.1", "--directory", "tools/proto_20261208"],
+      "runtimeArgs": [
+        "-m",
+        "http.server",
+        "8781",
+        "--bind",
+        "127.0.0.1",
+        "--directory",
+        "tools/proto_20261208"
+      ],
       "port": 8781
     },
     {
       "name": "asa-ucu",
       "runtimeExecutable": "python",
-      "runtimeArgs": ["-m", "http.server", "8786", "--bind", "127.0.0.1", "--directory", "tools/proto_20261208/asa_ucu"],
+      "runtimeArgs": [
+        "-m",
+        "http.server",
+        "8786",
+        "--bind",
+        "127.0.0.1",
+        "--directory",
+        "tools/proto_20261208/asa_ucu"
+      ],
       "port": 8786
     },
     {
       "name": "arayuz-mavi",
       "runtimeExecutable": "python",
-      "runtimeArgs": ["-m", "http.server", "8793", "--bind", "127.0.0.1", "--directory", "tools/proto_20261213/arayuz_mavi"],
+      "runtimeArgs": [
+        "-m",
+        "http.server",
+        "8793",
+        "--bind",
+        "127.0.0.1",
+        "--directory",
+        "tools/proto_20261213/arayuz_mavi"
+      ],
       "port": 8793
     },
     {
       "name": "esya-dukkani",
       "runtimeExecutable": "python",
-      "runtimeArgs": ["-m", "http.server", "8794", "--bind", "127.0.0.1", "--directory", "tools/proto_20261214/esya_dukkani"],
+      "runtimeArgs": [
+        "-m",
+        "http.server",
+        "8794",
+        "--bind",
+        "127.0.0.1",
+        "--directory",
+        "tools/proto_20261214/esya_dukkani"
+      ],
       "port": 8794
     },
     {
       "name": "kure-efekt",
       "runtimeExecutable": "python",
-      "runtimeArgs": ["-m", "http.server", "8792", "--bind", "127.0.0.1", "--directory", "tools/proto_20261210/kure_efekt"],
+      "runtimeArgs": [
+        "-m",
+        "http.server",
+        "8792",
+        "--bind",
+        "127.0.0.1",
+        "--directory",
+        "tools/proto_20261210/kure_efekt"
+      ],
       "port": 8792
     },
     {
       "name": "oakley-sarmasik",
       "runtimeExecutable": "python",
-      "runtimeArgs": ["-m", "http.server", "8797", "--bind", "127.0.0.1", "--directory", "tools/proto_20261218/oakley_sarmasik"],
+      "runtimeArgs": [
+        "-m",
+        "http.server",
+        "8797",
+        "--bind",
+        "127.0.0.1",
+        "--directory",
+        "tools/proto_20261218/oakley_sarmasik"
+      ],
       "port": 8797
     }
   ]

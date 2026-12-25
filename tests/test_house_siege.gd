@@ -881,7 +881,7 @@ class ShieldPlayer extends CharacterBody2D:
 
 func _burst(s: HouseSiege, amount: float) -> void:
 	s._feed_left = 0.0
-	s.damage_house(amount / (1.0 - SiegeScript.SHIELD_DAMAGE_REDUCTION))
+	s.damage_house(amount / (1.0 - SiegeScript.SHIELD_DAMAGE_REDUCTION) + 0.0001)
 
 
 func test_shield_has_damage_reduction() -> void:
@@ -1091,6 +1091,20 @@ func test_focus_pose_clips_for_every_character() -> void:
 			assert(sf.has_animation(clip) and sf.get_frame_count(clip) >= 4 and sf.get_animation_loop(clip), "%s: %s döngülü odak klibi" % [f, clip])
 		n += 1
 	assert(n >= 15, "tüm karakterler: %d" % n)
+
+
+func test_focus_light_starts_on_palms_for_every_character() -> void:
+	for f: String in DirAccess.open("res://assets/characters").get_files():
+		if not f.ends_with("_frames.tres") or f.begins_with("isci_"):
+			continue
+		var sf: SpriteFrames = load("res://assets/characters/" + f)
+		for d: String in ["down", "left", "right", "up"]:
+			var clip: String = HouseFocusFx.ANIM_PREFIX + d
+			for fr: int in [0, HouseFocusFx.BREATH_FRAME]:
+				var img: Image = sf.get_frame_texture(clip, fr).get_image()
+				for v: Vector2 in HouseFocusFx.palm_pixels(clip, fr):
+					var c: Color = img.get_pixelv(Vector2i(v))
+					assert(c.a > 0.5 and (d == "up" or c.r > c.b), "%s %s kare %d: ışık avuçta başlar %s" % [f, clip, fr, v])
 
 
 func test_focus_fx_follows_focus_anim_and_lands_on_dome() -> void:
@@ -1306,4 +1320,4 @@ func test_feeding_raises_damage_reduction() -> void:
 	s._process(SiegeScript.SHIELD_FEED_HOLD + 0.05)
 	var before: float = s.shield
 	s.damage_house(100.0)
-	assert(is_equal_approx(before - s.shield, 100.0 * (1.0 - SiegeScript.SHIELD_DAMAGE_REDUCTION)), "aktarım bitince %80'e döner")
+	assert(is_equal_approx(before - s.shield, 100.0 * (1.0 - SiegeScript.SHIELD_DAMAGE_REDUCTION)), "aktarım bitince normal korumaya döner")

@@ -3,7 +3,6 @@ extends RefCounted
 
 const DIR := "res://assets/fx/buyucu/"
 const SHEETS := {
-	"q_back_0": 21, "q_front_0": 21, "q_back_1": 21, "q_front_1": 21,
 	"lanet_eye": 16, "lanet_el": 8, "lanet_cast": 3, "lanet_burst": 7, "lanet_brand": 12,
 	"hortum_loop": 28, "hortum_in": 6, "hortum_out": 12, "hortum_hit": 4, "hortum_el": 12, "hortum_dogus": 8, "hortum_inis": 5,
 	"buz_el": 10, "buz_salma": 7, "buz_avuc": 6,

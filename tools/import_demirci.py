@@ -19,6 +19,8 @@ import os
 import numpy as np
 from PIL import Image
 
+from gen_odak_pose import odak_ekle
+
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 CHAR_DIR = os.path.join(ROOT, "assets", "characters")
 KEY = "demirci"
@@ -147,6 +149,7 @@ def main():
         counts[name] = n
         print(f"  {name}: {n} kare x 4 yon (kaynak {start})")
     write_frames(counts)
+    odak_ekle(KEY)
     Image.fromarray(frame(small, 0)).save(os.path.join(CHAR_DIR, f"{KEY}_portrait.png"))
     print(f"portre: assets/characters/{KEY}_portrait.png")
 

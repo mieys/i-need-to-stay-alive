@@ -42,18 +42,19 @@ static func shield_regen_card_for_tier(tier: int) -> float:
 	return SHIELD_REGEN_CARD_BY_TIER[clampi(tier, 1, SHIELD_REGEN_CARD_BY_TIER.size()) - 1]
 
 
+const SHIELD_FLAT_CARD_BY_TIER := [20.0, 35.0, 50.0, 70.0]
+
+
+static func shield_flat_card_for_tier(tier: int) -> float:
+	return SHIELD_FLAT_CARD_BY_TIER[clampi(tier, 1, SHIELD_FLAT_CARD_BY_TIER.size()) - 1]
+
+
 const HEAL_POWER_CARD_BY_TIER := [0.02, 0.03, 0.04, 0.05]
 
 
 static func heal_power_card_for_tier(tier: int) -> float:
 	return HEAL_POWER_CARD_BY_TIER[clampi(tier, 1, HEAL_POWER_CARD_BY_TIER.size()) - 1]
 
-const FRAME_TEXTURES := [
-	preload("res://assets/ui/game/tier_card_1.png"),
-	preload("res://assets/ui/game/tier_card_2.png"),
-	preload("res://assets/ui/game/tier_card_3.png"),
-	preload("res://assets/ui/game/tier_card_4.png"),
-]
 
 const MINI_FRAME_TEXTURES := [
 	preload("res://assets/ui/game/tier_slot_1.png"),

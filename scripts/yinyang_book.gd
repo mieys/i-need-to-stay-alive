@@ -132,6 +132,8 @@ static func resolve_hit(weapon: Node, body: Node, rcp: Node2D, decided_yin: bool
 		elif is_instance_valid(body) and body.has_method("take_damage") and body.get("is_dead") != true:
 			preload("res://scripts/balance_log.gd").tag_weapon(weapon)
 			body.take_damage(amt, false, 0.0, true)
+		if has_beh and (beh as Node).has_method("on_overflow"):
+			(beh as Node).call("on_overflow")
 	else:
 		var amount: float = ap * stat(weapon, "ys_shield", SHIELD_AP)
 		if shield_ratio(rcp) < stat(weapon, "yang_th", 0.3):

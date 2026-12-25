@@ -69,8 +69,6 @@ func _run() -> void:
 	var nm: Node = root.get_node("NetworkManager")
 	if OS.get_environment("GOSTERI_MP") == "1":
 		nm.set("is_multiplayer_active", true)
-		if OS.get_environment("GOSTERI_PVP") == "1":
-			load("res://scripts/pvp/game_mode.gd").call("set_room_mode", "pvp")
 		nm.set("lobby_players", {1: {"char_id": 1, "name": "A"}, 2: {"char_id": 3, "name": "B"}, 3: {"char_id": 5, "name": "C"}})
 	var items: Array[String] = []
 	for tok: String in plan_s.split(",", false):

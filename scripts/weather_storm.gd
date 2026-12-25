@@ -28,6 +28,7 @@ var indoors: bool = false
 var flash: float = 0.0
 
 var _strike_timer: float = 4.0
+var _strike_hold: float = 0.0
 var _distant_timer: float = 5.0
 var _flash_queue: Array = []
 var _distant_players: Array[AudioStreamPlayer] = []
@@ -48,15 +49,20 @@ func set_storm(value: float, p_indoors: bool) -> void:
 	indoors = p_indoors
 
 
+func hold_strikes(seconds: float) -> void:
+	_strike_hold = seconds
+
+
 func is_authority() -> bool:
 	return not NetworkManager.net_active(self) or NetworkManager.is_host
 
 
 func _process(delta: float) -> void:
 	_update_flash(delta)
+	_strike_hold = maxf(0.0, _strike_hold - delta)
 	if storm <= 0.01:
 		return
-	if is_authority() and storm >= STRIKE_MIN_STORM:
+	if is_authority() and storm >= STRIKE_MIN_STORM and _strike_hold <= 0.0 and not GameManager.story_active:
 		_strike_timer -= delta
 		if _strike_timer <= 0.0:
 			_strike_timer = randf_range(STRIKE_MIN_INTERVAL, STRIKE_MAX_INTERVAL)

@@ -81,7 +81,6 @@ const ONAY := {
 	"fx_korsan_puff_spark": true,
 	"fx_lightning_beam": true,
 	"fx_lightning_chain": true,
-	"fx_mage_swap": true,
 	"fx_makineli_muzzle": true,
 	"fx_dog_bite": true,
 	"fx_matthew_claw_slash": true,

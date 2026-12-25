@@ -14,7 +14,7 @@ const EnchantPool: GDScript = preload("res://scripts/enchant_pool.gd")
 const RUN_TIME := 5.0
 ## 2026-10-08 kalıcı silah özellikleri (bkz. test_weapon_traits.gd): kart döneminin duman testi bunları kapsamaz.
 const NEW_TRAIT_IDS := ["kanayan_kesikler", "kanli_pence", "zincir_yildirim", "seken_kursun", "sicrayan_zehir", "delici_mermi", "yankilanan_buyu",
-	"uclu_ok", "balista", "seken_celik", "kirik_buz", "kivilcim_yagmuru"]
+	"uclu_ok", "ucan_les", "celik_testere", "kirik_buz", "kivilcim_yagmuru"]
 const ENEMY_HP := 60000.0
 ## Efsuna özgü iz sayılan script'ler (fx_enchant_sprite = sprite sayfası, enchant_area = alan, evo_area = gölge kopyası).
 const TRACE_SCRIPTS := ["res://scripts/fx_enchant_sprite.gd", "res://scripts/enchant_area.gd", "res://scripts/evo_area.gd"]
@@ -72,7 +72,7 @@ func test_defs_shape() -> void:
 			assert(EnchantDefs.WEAPON_NAMES.has(w), "%s: bilinmeyen silah %s" % [id, w])
 		assert(str(d["base"]["text"]) != "" and str(d["final"]["text"]) != "", "%s: metin boş" % id)
 	## Efsun sistemi oyunda kapalı (EnchantDefs.enabled = false); kapandıktan sonra eklenen silahlara efsun yazılmadı (2026-11-16).
-	var no_enchant_yet := ["gokkusagi", "mizrak", "kalkan", "yinyang", "pompali", "makineli"]
+	var no_enchant_yet := ["gokkusagi", "mizrak", "kalkan", "mincika", "katana", "yinyang", "pompali", "makineli", "civi"]
 	for w in EnchantDefs.WEAPON_NAMES:
 		if no_enchant_yet.has(str(w)):
 			continue

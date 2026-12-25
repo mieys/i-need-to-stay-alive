@@ -34,7 +34,6 @@ const NO_GLOW_SCENES := [
 	"res://scenes/fx_sword_hit.tscn",
 	"res://scenes/fx_crossbow_muzzle.tscn",
 	"res://scenes/fx_speed_line.tscn",
-	"res://scenes/fx_mage_swap.tscn",
 	"res://scenes/fx_buyucu_el_hortum.tscn",
 	"res://scenes/fx_buyucu_tornado_hit.tscn",
 	"res://scenes/fx_oakley_entangle.tscn",

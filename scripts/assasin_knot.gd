@@ -21,6 +21,10 @@ const CARRY_HOLD := 0.25
 const LENS_STEPS := 16
 const BODY_LIFT := Vector2(0.0, -20.0)
 const NET_TIMEOUT := 14.0
+const BLOCK_SKIN := 9.0
+const BLOCK_CELL := 24.0
+const BLOCK_STEP := 2.5
+const BLOCK_JUMP := 90.0
 
 const C_BLACK := Color("0a0412")
 const C_DARK := Color("220e38")
@@ -46,6 +50,7 @@ static var _show_mat: CanvasItemMaterial = null
 
 var caster: Node2D = null
 var authoritative: bool = false
+var blocks: bool = false
 var tracking: bool = false
 var manual_loops: int = 0
 
@@ -54,6 +59,10 @@ var _len := PackedFloat32Array()
 var _cross := PackedFloat32Array()
 var _smooth := PackedVector2Array()
 var _cells: Dictionary = {}
+var _seg_cells: Dictionary = {}
+var _lo := Vector2.INF
+var _hi := -Vector2.INF
+var _last_at: Dictionary = {}
 var _hint: int = -1
 var _loops: Array[Dictionary] = []
 var _join: Dictionary = {}
@@ -80,6 +89,7 @@ static func spawn(host: Node2D, is_authoritative: bool) -> Node2D:
 	var k: Node2D = (load("res://scripts/assasin_knot.gd") as GDScript).new()
 	k.set("caster", host)
 	k.set("authoritative", is_authoritative)
+	k.set("blocks", NetworkManager.is_host or not NetworkManager.net_active(host))
 	scene.add_child(k)
 	return k
 
@@ -206,6 +216,9 @@ func _reset_rope() -> void:
 	_cross.clear()
 	_smooth.clear()
 	_cells.clear()
+	_seg_cells.clear()
+	_lo = Vector2.INF
+	_hi = -Vector2.INF
 	_hint = -1
 
 
@@ -222,6 +235,112 @@ func _push_point(p: Vector2) -> void:
 		for x in range(-1, 2):
 			for y in range(-1, 2):
 				_cells[c + Vector2i(x, y)] = true
+	if not blocks:
+		return
+	_lo = _lo.min(p)
+	_hi = _hi.max(p)
+	if n > 0:
+		_add_segment(n, p)
+		if _rope[n - 1].distance_to(p) > BLOCK_CELL * 0.5:
+			_add_segment(n, (_rope[n - 1] + p) * 0.5)
+
+
+func _add_segment(i: int, at: Vector2) -> void:
+	var c := Vector2i((at / BLOCK_CELL).floor())
+	for x in range(-1, 2):
+		for y in range(-1, 2):
+			var key: Vector2i = c + Vector2i(x, y)
+			if not _seg_cells.has(key):
+				_seg_cells[key] = []
+			var list: Array = _seg_cells[key]
+			if list.is_empty() or int(list[-1]) != i:
+				list.append(i)
+
+
+func _block_creatures() -> void:
+	if _rope.size() < 2 or not _fade.is_empty():
+		if not _last_at.is_empty():
+			_last_at.clear()
+		return
+	var seen: Dictionary = {}
+	for e: Variant in EnemyQueryScript.candidates(get_tree(), (_lo + _hi) * 0.5, _lo.distance_to(_hi) * 0.5 + BLOCK_CELL):
+		if not _usable(e) or not _movable(e):
+			continue
+		var id: int = (e as Object).get_instance_id()
+		var to: Vector2 = (e as Node2D).global_position
+		var from: Vector2 = _last_at.get(id, to)
+		seen[id] = to
+		if _is_held(e):
+			continue
+		if from.distance_to(to) > BLOCK_JUMP:
+			from = to
+		var spot: Vector2 = _stop_at_rope(from, to)
+		if spot == to:
+			continue
+		if GameManager.is_position_blocked_by_walls(spot):
+			spot = from
+		seen[id] = spot
+		if e.has_method("teleport_to"):
+			e.call("teleport_to", spot)
+		else:
+			(e as Node2D).global_position = spot
+	_last_at = seen
+
+
+func _stop_at_rope(from: Vector2, to: Vector2) -> Vector2:
+	var near: Array = _segments_near(from, to)
+	if near.is_empty():
+		return to
+	var cross: int = -1
+	var cross_d: float = INF
+	var foot := Vector2.ZERO
+	var foot_d: float = INF
+	for i: int in near:
+		var a: Vector2 = _rope[i - 1]
+		var b: Vector2 = _rope[i]
+		var hit: Variant = Geometry2D.segment_intersects_segment(from, to, a, b)
+		if hit != null and from.distance_to(hit) < cross_d:
+			cross_d = from.distance_to(hit)
+			cross = i
+		var c: Vector2 = Geometry2D.get_closest_point_to_segment(to, a, b)
+		if c.distance_to(to) < foot_d:
+			foot_d = c.distance_to(to)
+			foot = c
+	if cross < 0:
+		if foot_d >= BLOCK_SKIN:
+			return to
+		var away: Vector2 = to - foot if foot_d > 0.01 else from - foot
+		if away.length() <= 0.01:
+			away = Vector2.UP
+		var pushed: Vector2 = to.move_toward(foot + away.normalized() * BLOCK_SKIN, BLOCK_STEP)
+		return to if _crosses(near, to, pushed) else pushed
+	var p0: Vector2 = _rope[cross - 1]
+	var p1: Vector2 = _rope[cross]
+	var nrm: Vector2 = (p1 - p0).orthogonal().normalized()
+	if nrm.dot(from - p0) < 0.0:
+		nrm = -nrm
+	var slid: Vector2 = Geometry2D.get_closest_point_to_segment(to, p0, p1) + nrm * BLOCK_SKIN
+	slid = from.move_toward(slid, from.distance_to(to))
+	return from if _crosses(near, from, slid) else slid
+
+
+func _segments_near(from: Vector2, to: Vector2) -> Array:
+	var out: Array = []
+	var steps: int = maxi(1, ceili(from.distance_to(to) / BLOCK_CELL))
+	var prev := Vector2i.MAX
+	for k in range(steps + 1):
+		var c := Vector2i((from.lerp(to, float(k) / float(steps)) / BLOCK_CELL).floor())
+		if c != prev and _seg_cells.has(c):
+			out.append_array(_seg_cells[c])
+		prev = c
+	return out
+
+
+func _crosses(near: Array, from: Vector2, to: Vector2) -> bool:
+	for i: int in near:
+		if Geometry2D.segment_intersects_segment(from, to, _rope[i - 1], _rope[i]) != null:
+			return true
+	return false
 
 
 func _area_from(i: int) -> float:
@@ -248,6 +367,8 @@ func _physics_process(delta: float) -> void:
 			_follow(caster.global_position)
 			if authoritative:
 				_tick_touch(delta)
+	if blocks:
+		_block_creatures()
 	if not _join.is_empty():
 		_join["t"] = float(_join["t"]) + delta
 		if float(_join["t"]) >= KnotMath.JOIN_TIME:

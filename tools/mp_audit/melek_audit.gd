@@ -91,6 +91,10 @@ func _sample(player: Node2D, puppet: Node2D) -> void:
 	var body: AnimatedSprite2D = melek.get_node_or_null("AnimatedSprite2D") as AnimatedSprite2D if melek != null else null
 	if body != null:
 		_note("melek.poz", String(body.animation) if String(body.animation).begins_with("bond_") else "-")
+		var clip: String = String(body.animation).get_slice("_", 0)
+		_note("melek.ucus", clip if clip in ["takeoff", "glide", "landing"] else "-")
+		_note("melek.havada", float(melek.get("pixie_hover")) < -8.0)
+		_note("melek.hiz_x1.5", float(melek.call("get_effective_move_speed")) > 110.0)
 	var sv: Node2D = target.get_node_or_null("ShieldVisual") as Node2D if target != null else null
 	_note("baloncuk.gorunur", sv != null and sv.visible)
 
@@ -145,7 +149,7 @@ func _run() -> void:
 	var spawner: Node = current_scene.get_node_or_null("EnemySpawner")
 	_t0 = Time.get_ticks_msec()
 	var did: Dictionary = {}
-	var total: float = 24.0
+	var total: float = 27.0
 	while true:
 		paused = false
 		var el: float = float(Time.get_ticks_msec() - _t0) / 1000.0
@@ -156,7 +160,7 @@ func _run() -> void:
 		if _role == "host":
 			## en düşük canlı + en düşük kalkanlı dost host olsun (istemcinin kuklası bu değerleri görür)
 			player.set("max_health", 1000.0)
-			player.set("health", 300.0)
+			player.set("health", 200.0 if el > 22.0 else 300.0)
 			player.set("item_shield_max", 1000.0)
 			if el < 12.0:
 				player.set("item_shield_hp", 100.0)
@@ -174,6 +178,14 @@ func _run() -> void:
 				did["e"] = true
 				player.call("_activate_skill2")
 				_events.append([el, "ev.E", str(player.get("skill2_state"))])
+			if el > 21.0 and not did.has("yer"):
+				did["yer"] = true
+				player.global_position = puppet.global_position + Vector2(200, 0)
+			if el > 23.0 and not did.has("kos"):
+				did["kos"] = true
+				Input.action_press("move_left")
+			if el > 25.5 and did.has("kos"):
+				Input.action_release("move_left")
 		_sample(player, puppet)
 		await process_frame
 	var out := FileAccess.open(_dir.path_join(_role + ".json"), FileAccess.WRITE)

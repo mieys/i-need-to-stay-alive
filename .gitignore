@@ -44,3 +44,6 @@ tools/tanitim/out/sahne1_tr.mp4
 # fragman gecici ciktilari (167 MB mp4, GitHub 100 MB siniri)
 tools/fragman/_tmp/
 tools/proto_20261210/kusatma_fx/out/oyun/
+
+# Python onbellegi
+__pycache__/

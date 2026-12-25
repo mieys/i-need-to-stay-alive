@@ -64,8 +64,8 @@ func test_creature_slow_always_walks() -> void:
 	var p: Node = _make_player()
 	p.speed_card_percent = 2.0
 	p.match_damage_dealt += 5.0
-	p.apply_pvp_slow(0.2, 2.0)
+	p.apply_move_slow(0.2, 2.0)
 	assert(_clip(p) == "walk_down", "yavaşlatma yiyen bonusu yüksek olsa da yürür: %s" % _clip(p))
-	p._process_pvp_slow(3.0)
+	p._process_move_slow(3.0)
 	assert(_clip(p) == "run_down", "yavaşlatma bitince koşar: %s" % _clip(p))
 	_cleanup()

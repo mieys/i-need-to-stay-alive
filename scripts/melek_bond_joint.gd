@@ -4,15 +4,12 @@ extends Node2D
 const BondMath := preload("res://scripts/melek_bond_math.gd")
 
 const RING_FORM := 0.25
-const WRAP_FORM := 0.36
 const FADE := 0.18
 const RIPPLE_TIME := 0.42
 const RING_RT := 4.6
 const RING_RN := 2.0
 const RING_N := 64
 const RING_SPIN := 5.0
-const WRAP_SPIN := 2.2
-const WRAP_INNER := 8
 
 var bond: Node2D = null
 var _cells: Dictionary = {}
@@ -46,14 +43,10 @@ func _draw() -> void:
 	var since: float = t - float(st["conn_t"])
 	var r: float = rim * bp
 	var origin: Vector2 = c - Vector2.ONE * 0.5 * tx
-	var wrap: bool = st["wrap"]
-	if wrap:
-		_wrap(c, a0, r, tx, t, form(since, WRAP_FORM) * fade, st["ripples"])
 	_ring(c, c + Vector2.from_angle(a0) * r, a0, tx, t, form(since, RING_FORM) * fade, float(st["glow"]))
 	_flush(origin, tx)
-	if not wrap:
-		_ripple(c, a0, rim, bp, t, st["ripples"])
-		_flush(c - Vector2.ONE * 0.5 * bp, bp)
+	_ripple(c, a0, rim, bp, t, st["ripples"])
+	_flush(c - Vector2.ONE * 0.5 * bp, bp)
 
 
 static func form(since: float, dur: float) -> float:
@@ -80,47 +73,6 @@ func _ring(c: Vector2, e: Vector2, a0: float, tx: float, t: float, f: float, g: 
 			_stamp(c, tx, p, _a(col, f))
 	for o: Vector2 in [Vector2.ZERO, nm, -nm]:
 		_stamp(c, tx, e + o * tx, _a(BondMath.MANA[4].lerp(BondMath.CREAM, g), f))
-
-
-func _wrap(c: Vector2, a0: float, r: float, tx: float, t: float, f: float, ripples: Array) -> void:
-	if f <= 0.0:
-		return
-	var reach: float = PI * f
-	var rr: float = r + tx
-	var n: int = maxi(24, int(PI * rr / tx * 1.4))
-	var heads: Array[float] = []
-	for t0: float in ripples:
-		var k: float = clampf((t - t0) / RIPPLE_TIME, 0.0, 1.0)
-		heads.append((1.0 - pow(1.0 - k, 2.0)) * PI)
-	var rc: float = rr / tx
-	var band: float = clampf(rc * 0.65, 2.0, float(WRAP_INNER))
-	var kr: int = ceili(rc)
-	for ky in range(-kr, kr + 1):
-		for kx in range(-kr, kr + 1):
-			var dv := Vector2(kx, ky)
-			var u: float = (rc - dv.length()) / band
-			if u < 0.0 or u >= 1.0:
-				continue
-			if absf(wrapf(dv.angle() - a0, -PI, PI)) > reach:
-				continue
-			var col_in: Color = BondMath.MANA[3].lerp(BondMath.MANA[2], u)
-			_stamp(c, tx, c + dv * tx, _a(col_in, 0.7 * f * pow(1.0 - smoothstep(0.0, 1.0, u), 1.4)))
-	for side: float in [-1.0, 1.0]:
-		for i in range(n + 1):
-			var s: float = float(i) / float(n) * reach
-			_stamp(c, tx, c + Vector2.from_angle(a0 + side * s) * (rr + tx), _a(BondMath.MANA[1], 0.8 * f))
-		for i in range(n + 1):
-			var s: float = float(i) / float(n) * reach
-			var col: Color = BondMath.MANA[3].lerp(BondMath.MANA[2], s / PI)
-			if absf(wrapf(s - t * WRAP_SPIN, -0.45, 0.45)) < 0.06:
-				col = BondMath.MANA[4]
-			var alpha: float = 0.9 * f
-			for h: float in heads:
-				var dh: float = h - s
-				if dh >= 0.0 and dh < 0.5:
-					col = BondMath.CREAM.lerp(BondMath.MANA[4], dh / 0.5)
-					alpha = f
-			_stamp(c, tx, c + Vector2.from_angle(a0 + side * s) * rr, _a(col, alpha))
 
 
 func _ripple(c: Vector2, a0: float, rim: float, bp: float, t: float, ripples: Array) -> void:

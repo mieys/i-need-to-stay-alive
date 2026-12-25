@@ -14,21 +14,12 @@ var _k: float = 1.0
 static func front_ratio(p: float) -> float:
 	var q: float = clampf(p, 0.0, 1.0)
 	return 1.0 - pow(1.0 - q, 2.0)
-var anim_sprite: AnimatedSprite2D = null
 
 var wind_particles: Array[Dictionary] = []
 
 func _ready() -> void:
 	z_index = 0
-	anim_sprite = AnimatedSprite2D.new()
-	anim_sprite.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
-	anim_sprite.sprite_frames = load("res://assets/skills/mage_vfx/frost_nova_frames.tres")
-	anim_sprite.scale = Vector2(2.5, 2.5)
-	anim_sprite.modulate = Color(1.0, 1.0, 1.0, 0.75)
-	add_child(anim_sprite)
 	_k = BASE_DURATION / maxf(0.05, duration)
-	anim_sprite.speed_scale = _k
-	anim_sprite.play("default")
 
 	for i in range(45):
 		var angle: float = randf() * TAU
@@ -48,9 +39,6 @@ func _process(delta: float) -> void:
 		queue_free()
 		return
 
-	if anim_sprite:
-		var burst_fade: float = clamp(1.0 - (elapsed / duration), 0.0, 1.0)
-		anim_sprite.modulate.a = 0.55 * burst_fade
 
 	for wp in wind_particles:
 		wp["age"] += delta

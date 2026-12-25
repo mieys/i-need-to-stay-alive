@@ -127,6 +127,7 @@ func test_profile_and_spawn_on_reachable_sand() -> void:
 			if pc.a > 0.9 and absf(pc.r - 175.0 / 255.0) < 0.01 and absf(pc.g - 160.0 / 255.0) < 0.01 and absf(pc.b - 70.0 / 255.0) < 0.01:
 				olive += 1
 	assert(olive > 4000, "çimen setin kendi renginde (#afa046) kaldı: %d piksel" % olive)
+	_cit8(harita)
 	## madde 944: çitler çöl tonunda (shaders/col_cit.gdshader; ana evin mavi raylı çiti çölde sırıtıyordu)
 	for path: String in ["Çit/Çit", "Çit/Kapı"]:
 		var fmat := (harita.get_node(path) as CanvasItem).material as ShaderMaterial
@@ -161,3 +162,13 @@ func test_border_darkening_sprite() -> void:
 	assert(s.texture_filter == CanvasItem.TEXTURE_FILTER_LINEAR and s.z_index > 3, "yumuşak, ağaç/oyuncu katmanlarının üstünde")
 	s.free()
 	assert(Karartma.create(MapProfiles.get_profile("dort_kose")) == null, "adada kapalı anakara yok")
+
+func _cit8(harita: Node) -> void:
+	var fence := harita.get_node("Çit/Çit") as TileMapLayer
+	var tasan := harita.get_node_or_null("Çit/Çit taşan") as TileMapLayer
+	assert(tasan != null and tasan.material == fence.material, "8 yönlü çitin taşan pikselleri ayrı katmanda, aynı malzemeyle")
+	var kinds: Dictionary = {}
+	for c: Vector2i in fence.get_used_cells():
+		assert(tasan.get_cell_source_id(c) == -1, "hücre iki çit katmanında: %s" % c)
+		kinds[fence.get_cell_atlas_coords(c)] = true
+	assert(kinds.size() > 10, "çit çapraz parçalı (4 yönlü set 8 karoydu): %d" % kinds.size())

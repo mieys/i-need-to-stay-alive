@@ -128,6 +128,7 @@ func test_clearing_fence_and_fog() -> void:
 	var mud_k: float = float(mud_n) / float(seen.size())
 	print("BATAKLIK_ADA tam çamur hücresi %d (%%%.0f)" % [mud_n, mud_k * 100.0])
 	assert(mud_k > 0.10 and mud_k < 0.40, "çamur payı: %.2f" % mud_k)
+	_cit8(_harita)
 	## madde 965: bataklık çiti shader'ı (ıslak koyu ahşap + bölgesel rastgele yosun; kullanıcı prototipten "E2: bölgesel" seçti)
 	var fmat := fence.material as ShaderMaterial
 	assert(fmat != null and fmat.shader != null and fmat.shader.resource_path == "res://shaders/bataklik_cit.gdshader", "bataklık çiti shader'ı")
@@ -304,3 +305,13 @@ func test_border_fog_sprite() -> void:
 	assert(s != null and s.texture != null and not s.centered and s.scale == Vector2.ONE * (16.0 / Karartma.PX), "Sisli Bataklık'ta orman sisi")
 	assert(s.texture_filter == CanvasItem.TEXTURE_FILTER_LINEAR and s.z_index > 3, "yumuşak, ağaç/oyuncu katmanlarının üstünde")
 	s.free()
+
+func _cit8(harita: Node) -> void:
+	var fence := harita.get_node("Çit/Çit") as TileMapLayer
+	var tasan := harita.get_node_or_null("Çit/Çit taşan") as TileMapLayer
+	assert(tasan != null and tasan.material == fence.material, "8 yönlü çitin taşan pikselleri ayrı katmanda, aynı malzemeyle")
+	var kinds: Dictionary = {}
+	for c: Vector2i in fence.get_used_cells():
+		assert(tasan.get_cell_source_id(c) == -1, "hücre iki çit katmanında: %s" % c)
+		kinds[fence.get_cell_atlas_coords(c)] = true
+	assert(kinds.size() > 10, "çit çapraz parçalı (4 yönlü set 8 karoydu): %d" % kinds.size())

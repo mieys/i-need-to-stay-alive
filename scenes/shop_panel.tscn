@@ -26,7 +26,6 @@
 [ext_resource type="Script" uid="uid://manv1b2ysn4t" path="res://scripts/window_drag_handler.gd" id="drag_handler_script"]
 [ext_resource type="Texture2D" uid="uid://18a8lqgd5eft" path="res://assets/ui/shop_redesign/action_pill.png" id="pactionpill"]
 [ext_resource type="Script" uid="uid://k0oa3gxafbwo" path="res://scripts/shop_panel_anim.gd" id="pAnimScript"]
-[ext_resource type="Texture2D" uid="uid://depuvtgmv2srg" path="res://assets/generated/shop_close_x_cute_v2_frame_0.png" id="pclosecute"]
 [ext_resource type="Texture2D" uid="uid://ms2gt1r0klqd" path="res://assets/ui/shop_redesign/item_slot.png" id="pitemslot"]
 
 [sub_resource type="StyleBoxFlat" id="SBF_window_round"]
@@ -320,9 +319,9 @@ theme_override_styles/normal = SubResource("SBF_close_cute_n")
 theme_override_styles/pressed = SubResource("SBF_close_cute_p")
 theme_override_styles/hover = SubResource("SBF_close_cute_h")
 theme_override_styles/focus = SubResource("SBF_close_cute_n")
-icon = ExtResource("pclosecute")
+text = "X"
+theme_override_font_sizes/font_size = 32
 clip_text = true
-icon_alignment = 1
 
 [node name="Body" type="HBoxContainer" parent="Frame/Margin/VBox" unique_id=1509863712]
 layout_mode = 2

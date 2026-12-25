@@ -353,7 +353,7 @@ const STAT_TIPS: Dictionary = {
 	"fire_rate": "Silah Hızı: Tüm silahların saldırı sıklığını arttırır. Seviye kartları, eşyalar ve pasiflerden gelen toplam bonus. En çok %600; aşan her %1, anlık olarak 0.5 güç verir.",
 	"shield_protection": "Mana Kalkanı Soğurma: Mana kalkanının hasar emme oranını arttırır.",
 	"crit_chance": "Kritik Oran/Hasar: Kritik vuruş yapma şansını ve kritik hasar çarpanını arttırır.",
-	"shield_pen_percent": "Kalkan Delme: Düşmanların kalkan soğurmasını yüzde olarak yok sayar.",
+	"shield_pen_percent": "Kalkan Delme: Yaratıkların kalkanına yüzde olarak fazladan hasar verirsin.",
 	"exp_gain": "Tecrübe Kazanımı: Kazanılan tecrübe puanını (XP) arttırır.",
 	"luck": "Şans (puan): Her 1 puan öldürdüğün yaratıkların yemek/mıknatıs/sandık düşürme ihtimalini %5 (20 puan = 2 kat), altın düşürme ihtimalini %1 arttırır; seviye kartlarında, sandık ödüllerinde ve satıcı eşyalarında üst kademe çıkma ağırlığını da arttırır (bu etki en çok 20 puan sayılır).",
 	"range": "Menzil: Silahların vuruş ve menzil uzaklığını arttırır.",

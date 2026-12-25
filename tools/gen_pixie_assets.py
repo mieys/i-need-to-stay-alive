@@ -8,7 +8,7 @@ SK = os.path.join(ROOT, "assets", "skills")
 ST = os.path.join(ROOT, "assets", "ui", "status")
 XS = [35, 118, 201, 284, 368, 451, 534, 617]
 YS = [16, 91, 166, 241, 316, 391]
-ICONS = {"pixie_isilti": (2, 1), "pixie_kanat": (1, 1), "pixie_dilek": (2, 0), "pixie_passive": (3, 7), "pixie_dilek_guc": (3, 5), "pixie_dilek_sifa": (3, 1)}
+ICONS = {"pixie_isilti": (2, 1), "pixie_kanat": (1, 1), "pixie_dilek": (2, 0), "pixie_passive": (3, 7), "pixie_dilek_guc": (3, 5), "pixie_dilek_sifa": (3, 1), "pixie_dilek_form": (2, 6)}
 K = 0.9
 REDR = ["a02a78", "f0508c", "ff9fb4", "fff0ee"]
 BLUER = ["2f6fd0", "4fb0ff", "a8e2ff", "f6fdff"]
@@ -139,13 +139,13 @@ def sarmal():
     sheet("sarmal", rows)
 
 
-GLYPH = [["......#", ".....##", "....##.", "#..##..", ".###...", "..##...", ".#..#.."], [".......", ".##.##.", "#######", "#######", ".#####.", "..###..", "...#..."]]
+GLYPH = [["......#", ".....##", "....##.", "#..##..", ".###...", "..##...", ".#..#.."], [".......", ".##.##.", "#######", "#######", ".#####.", "..###..", "...#..."], ["...#...", "...#...", "..###..", "#######", "..###..", "...#...", "...#..."]]
 DISC = ["....#####....", "..#########..", ".###########.", ".###########.", "#############", "#############", "#############", "#############", "#############", ".###########.", ".###########.", "..#########..", "....#####...."]
 
 
 def dilek():
     fr = []
-    for g, base in zip(GLYPH, ("d8455f", "4fae4a")):
+    for g, base in zip(GLYPH, ("d8455f", "4fae4a", "dc9a26")):
         im = np.zeros((13, 13, 4), np.uint8)
         b = hx(base)
         on = np.pad(np.array([[ch == "#" for ch in l] for l in DISC]), 1)

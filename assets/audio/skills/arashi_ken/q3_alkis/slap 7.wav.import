@@ -1,0 +1,24 @@
+[remap]
+
+importer="wav"
+type="AudioStreamWAV"
+uid="uid://b0qpu76vikq1y"
+path="res://.godot/imported/slap 7.wav-4d23f5159dd02e4334ac8e190f10f0cc.sample"
+
+[deps]
+
+source_file="res://assets/audio/skills/arashi_ken/q3_alkis/slap 7.wav"
+dest_files=["res://.godot/imported/slap 7.wav-4d23f5159dd02e4334ac8e190f10f0cc.sample"]
+
+[params]
+
+force/8_bit=false
+force/mono=false
+force/max_rate=false
+force/max_rate_hz=44100
+edit/trim=false
+edit/normalize=false
+edit/loop_mode=0
+edit/loop_begin=0
+edit/loop_end=-1
+compress/mode=2

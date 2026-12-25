@@ -49,8 +49,14 @@ static func build_birds(harita: Node2D) -> Array:
 	var cit: TileMapLayer = Ortak.layer(harita, "Çit/Çit")
 	if cit == null:
 		return []
-	var cells: Array = cit.get_used_cells()
-	var used: Dictionary = Ortak.cell_set(cit)
+	var fence: Dictionary = Ortak.cell_set(cit)
+	var used: Dictionary = {}
+	for c: Vector2i in fence.keys():
+		var h: bool = fence.has(c + Vector2i(1, 0)) and fence.has(c + Vector2i(-1, 0))
+		var v: bool = fence.has(c + Vector2i(0, 1)) and fence.has(c + Vector2i(0, -1))
+		if h != v and not (h and (fence.has(c + Vector2i(0, 1)) or fence.has(c + Vector2i(0, -1)))) and not (v and (fence.has(c + Vector2i(1, 0)) or fence.has(c + Vector2i(-1, 0)))):
+			used[c] = true
+	var cells: Array = used.keys()
 	var heads: Array = Ortak.spread(cells, GROUP_GAP, GROUPS_MAX, 4401)
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 4402

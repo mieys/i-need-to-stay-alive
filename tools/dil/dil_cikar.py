@@ -32,7 +32,7 @@ SCAN_DIRS = ["scripts", "scenes"]
 SKIP_DIRS = {"addons", "tests", "tools", ".godot"}
 # Oyuncuya görünmeyen dosyalar (hata ayıklama menüsü, ölçüm, harita katman adları) - aday listesini kirletmesin
 SKIP_FILES = {"scripts/debug_menu.gd", "scripts/perf_probe.gd", "scripts/terrain_collision.gd", "scripts/depth_occluders.gd",
-              "scripts/map_color_grade.gd", "scripts/hitch_log.gd", "scripts/balance_log.gd"}
+              "scripts/map_color_grade.gd", "scripts/hitch_log.gd", "scripts/balance_log.gd", "scripts/credits_data.gd"}
 
 TR_CHARS = set("çğıöşüÇĞİÖŞÜ")
 # Bu çağrıların içindeki metinler ekrana gitmez (günlük, kimlik, yol, düğüm adı...)

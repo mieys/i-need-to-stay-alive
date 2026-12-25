@@ -690,6 +690,9 @@ func _layout_ability_icons() -> bool:
 	return true
 
 
+const SEALED_TINT := Color(0.42, 0.42, 0.46)
+
+
 func _apply_hud_skill_override(icon, ov: Dictionary, slot: String) -> void:
 	if icon == null or not is_instance_valid(icon):
 		return
@@ -2683,7 +2686,7 @@ func _create_desktop_chat(panel: Control) -> void:
 	_chat_input.add_theme_constant_override("caret_width", 3)
 	_chat_input.text_submitted.connect(_on_chat_input_submitted)
 	_chat_input.focus_exited.connect(_close_chat_input)
-	_chat_input.offset_right = -(ChatWindowScript.SLOT + 6.0)
+	_chat_input.offset_right = 0.0 if ChatWindowScript.ChatEmoji.LIST.is_empty() else -(ChatWindowScript.SLOT + 6.0)
 	panel.add_child(_chat_input)
 	_chat_view.call("attach_input", _chat_input)
 	var key := Label.new()
@@ -2948,6 +2951,8 @@ func _process(delta: float) -> void:
 				var ic: Node = pair[1]
 				if ic and is_instance_valid(ic) and ic.has_method("set_locked_level"):
 					ic.set_locked_level(0 if player.is_skill_slot_unlocked(pair[0]) else player.get_skill_slot_unlock_level(pair[0]))
+				if ic and is_instance_valid(ic) and player.has_method("is_skill_slot_sealed"):
+					ic.self_modulate = SEALED_TINT if player.is_skill_slot_sealed(pair[0]) else Color.WHITE
 				if ic and is_instance_valid(ic) and ic.has_method("set_evolution_progress") and player.has_method("get_evolution_progress"):
 					var evo_prog: Vector2i = player.get_evolution_progress(pair[0])
 					ic.set_evolution_progress(evo_prog.x, evo_prog.y, evo_prog.y > 0 and evo_prog.x >= evo_prog.y)
@@ -3015,6 +3020,8 @@ func _process(delta: float) -> void:
 		if passive_icon.has_method("set_stack_count"):
 			if player.has_method("get_necro_souls") and GameManager.selected_char_id == 11:
 				passive_icon.set_stack_count(player.get_necro_souls())
+			elif GameManager.selected_char_id == 20 and player.has_method("get_ninja_kills"):
+				passive_icon.set_stack_count(player.get_ninja_kills())
 			elif player.has_method("get_cadi_passive_luck") and GameManager.selected_char_id == 15:
 				passive_icon.set_stack_count(player.get_cadi_passive_luck())
 			else:

@@ -233,20 +233,6 @@ func test_pet_egg_pick_is_deterministic_for_tests() -> void:
 	_end()
 
 
-func test_locked_weapon_is_coerced_to_default() -> void:
-	_begin()
-	var picker: PanelContainer = preload("res://scripts/menu_weapon_picker.gd").new()
-	add_child(picker)
-	picker.setup(false)
-	picker.select("buz_asasi", false)
-	assert(GameManager.selected_start_weapon == WeaponCatalog.DEFAULT_KEY, "kilitli silah seçilemez: %s" % GameManager.selected_start_weapon)
-	picker.select("tabanca", false)
-	assert(GameManager.selected_start_weapon == "tabanca", "açık silah seçilir")
-	picker.queue_free()
-	GameManager.selected_start_weapon = ""
-	_end()
-
-
 func test_no_starter_gift() -> void:
 	## 2026-11-12: "1000 kıymık hediyesi" kaldırıldı - yeni kayıt da, eski `starter_granted` bayraksız kayıt da 0 ile başlar.
 	_begin()

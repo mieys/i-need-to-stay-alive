@@ -6,7 +6,6 @@ extends SceneTree
 
 ## preload YOK: -s betikleri autoload'lardan önce derlenir (GameManager bağımlılığı derlenemez) - adlar düz yazıldı.
 const PROJ_SCRIPT := "res://scripts/boomerang_projectile.gd"
-const MILL_SCRIPT := "res://scripts/chakram_mill_fx.gd"
 const HADIME := 14
 const CLIENT_CHAR := 2
 

@@ -10,8 +10,9 @@ const PixelFxScript := preload("res://scripts/fx_enchant_pixel.gd")
 const ParticleTrail := preload("res://scripts/fx_particle_trail.gd")
 const ENCHANT_AREA_PATH := "res://scripts/enchant_area.gd"
 const POISON_DRIP_PATH := "res://scripts/poison_drip_fx.gd"
-const ChakramMillScript := preload("res://scripts/chakram_mill_fx.gd")
 const CHAKRAM_PROJ_PATH := "res://scripts/boomerang_projectile.gd"
+const KATANA_SWING_PATH := "res://scripts/katana_swing.gd"
+const UCAN_LES_PATH := "res://scripts/fx_ucan_les.gd"
 const SpriteFxScript := preload("res://scripts/fx_enchant_sprite.gd")
 const EnchantLayer := preload("res://scripts/enchant_layer.gd")
 const SekmeSoundScript := preload("res://scripts/sekme_sound.gd")
@@ -89,10 +90,12 @@ static func spawn(tree: SceneTree, kind: String, pos: Vector2, data: Dictionary 
 		"poison_leap":
 			var drip_script: GDScript = load(POISON_DRIP_PATH) as GDScript
 			drip_script.leap(tree, pos, Vector2(data.get("to", pos)), float(data.get("time", 0.28)))
-		"chakram_mill":
-			ChakramMillScript.spawn(tree, pos, data)
-		"chakram_leg":
-			(load(CHAKRAM_PROJ_PATH) as GDScript).call("apply_net_leg", int(data.get("pid", 0)), pos, Vector2(data.get("to", pos)))
+		"katana_cut":
+			(load(KATANA_SWING_PATH) as GDScript).call("spawn_wide", root, pos, data)
+		"ucan_les":
+			(load(UCAN_LES_PATH) as GDScript).call("apply_net", tree, pos, data)
+		"chakram_saw", "chakram_leg", "chakram_back":
+			(load(CHAKRAM_PROJ_PATH) as GDScript).call("apply_net", kind, pos, data)
 		"sprite":
 			if bool(data.get("sekme", false)):
 				SekmeSoundScript.play(tree, pos)

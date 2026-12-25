@@ -13,6 +13,7 @@ signal fired(direction: Vector2)
 
 @export var projectile_scene: PackedScene
 @export var fire_rate: float = 1.0
+@export var flat_hit_share: float = 1.0
 @export var damage: float = 10.0
 @export var crit_chance: float = 0.05
 @export var crit_damage: float = 1.5
@@ -442,30 +443,39 @@ var _last_shot_crit: bool = false
 var _last_shot_shield_pen: float = 0.0
 
 
-func fire_pellets(target: Node2D, angles: Array, dmg_mult: float = 1.0) -> void:
+func fire_pellets(target: Node2D, angles: Array, dmg_mult: float = 1.0, shot: Dictionary = {}) -> void:
 	if projectile_scene == null or not is_inside_tree() or get_tree().current_scene == null:
 		return
-	if not is_instance_valid(target) or _last_shot_damage <= 0.0:
+	var base_damage: float = float(shot.get("damage", _last_shot_damage))
+	var base_crit: bool = bool(shot.get("crit", _last_shot_crit))
+	var base_dir: Vector2 = Vector2(shot.get("dir", _last_shot_dir))
+	if base_damage <= 0.0 or (base_dir == Vector2.ZERO or shot.is_empty()) and not is_instance_valid(target):
 		return
-	var base_dir: Vector2 = _last_shot_dir if _last_shot_dir != Vector2.ZERO else (EnemyAim.point(target) - global_position).normalized()
+	if base_dir == Vector2.ZERO:
+		base_dir = (EnemyAim.point(target) - global_position).normalized()
+	var configure: bool = bool(shot.get("configure", false)) and is_instance_valid(enchant_behavior)
 	var char_scale: Vector2 = Vector2.ONE
 	var owner_char: Node = get_parent()
 	if owner_char is Node2D:
 		char_scale = (owner_char as Node2D).scale
-	for a in angles:
-		var dir: Vector2 = base_dir.rotated(float(a))
+	var offsets: Array = shot.get("offsets", [])
+	for i in angles.size():
+		var dir: Vector2 = base_dir.rotated(float(angles[i]))
+		var from_pos: Vector2 = global_position
+		if i < offsets.size():
+			from_pos += Vector2(offsets[i]).rotated(base_dir.angle())
 		var proj = projectile_scene.instantiate()
 		_pembe_tint(proj)
 		get_tree().current_scene.add_child(proj)
-		proj.global_position = global_position
+		proj.global_position = from_pos
 		proj.direction = dir
 		if "face_direction" in proj and proj.face_direction:
 			proj.rotation = dir.angle() + ranged_projectile_rotation_offset
 		if ranged_projectile_scale_mult != 1.0:
 			proj.scale *= ranged_projectile_scale_mult
 		proj.scale *= char_scale
-		proj.damage = _last_shot_damage * dmg_mult
-		proj.is_crit = _last_shot_crit
+		proj.damage = base_damage * dmg_mult
+		proj.is_crit = base_crit
 		proj.shield_pen_percent = _last_shot_shield_pen
 		if "knockback_force" in proj:
 			proj.knockback_force = _player_stat("knockback_force")
@@ -473,9 +483,15 @@ func fire_pellets(target: Node2D, angles: Array, dmg_mult: float = 1.0) -> void:
 			proj.source_weapon = self
 		if "slow_percent" in proj:
 			proj.slow_percent = _player_stat("item_enemy_slow_percent")
+		var look: Dictionary = {}
+		if configure:
+			enchant_behavior.configure_projectile(proj, target, true)
+			look = enchant_behavior.projectile_look(proj)
+			if not look.is_empty():
+				EnchantFx.apply_projectile_look(proj, look)
 		if NetworkManager.net_active(self):
-			NetworkManager.broadcast_projectile.rpc(projectile_scene.resource_path, global_position, dir,
-				float(proj.get("speed")) if "speed" in proj else 0.0, proj.scale, Vector2.ZERO, multiplayer.get_unique_id(), {})
+			NetworkManager.broadcast_projectile.rpc(projectile_scene.resource_path, from_pos, dir,
+				float(proj.get("speed")) if "speed" in proj else 0.0, proj.scale, Vector2.ZERO, multiplayer.get_unique_id(), _net_look(look))
 
 
 func spawn_enchant_projectile(from_pos: Vector2, dir: Vector2, dmg: float, exclude: Array = [], look: Dictionary = {}, metas: Dictionary = {}) -> void:
@@ -553,7 +569,7 @@ func arcane_surge(dmg_mult: float) -> void:
 	if continuous_beam:
 		_beam_tick_timer = 0.0
 		return
-	if is_reloading or (single_active_projectile and _projectiles_in_flight > 0) or target == null:
+	if is_reloading or (single_active_projectile and _projectiles_in_flight >= max_active_projectiles) or target == null:
 		return
 	if fire_timer and not draw_before_fire:
 		fire_timer.start()
@@ -643,6 +659,13 @@ func _measure_icon_pixel_size() -> Vector2:
 
 var _is_arcane: bool = false
 var _is_uzunkilic: bool = false
+var _is_katana: bool = false
+const KATANA_RANGE := 115.0
+const KATANA_SOUND_PEAK := 0.196
+const KATANA_CRIT_SHAKE := 0.14
+const KatanaSwing := preload("res://scripts/katana_swing.gd")
+var _katana_plan: Dictionary = {}
+const KatanaTassel := preload("res://scripts/katana_tassel.gd")
 const SWORD_AP_RATIO := 1.2
 const SwordSwingMath := preload("res://scripts/sword_swing_math.gd")
 const SwordHitFxScene := preload("res://scenes/fx_sword_hit.tscn")
@@ -655,6 +678,9 @@ const TirpanReapMath := preload("res://scripts/tirpan_reap_math.gd")
 var _is_mizrak: bool = false
 const MizrakThrustMath := preload("res://scripts/mizrak_thrust_math.gd")
 const MIZRAK_RANGE := 150.0
+var _is_mincika: bool = false
+const MincikaMath := preload("res://scripts/mincika_math.gd")
+const MincikaRig := preload("res://scripts/mincika_rig.gd")
 var _is_kalkan: bool = false
 var _is_yinyang: bool = false
 const YinYangBookScript := preload("res://scripts/yinyang_book.gd")
@@ -671,6 +697,10 @@ var _type_src: String = ""
 func _ready() -> void:
 	_type_src = scene_file_path if scene_file_path != "" else String(name)
 	_is_uzunkilic = _type_src.containsn("uzunkilic") or _type_src.containsn("kılıç") or _type_src.containsn("kilic")
+	_is_katana = _type_src.get_file().get_basename() == "weapon_katana"
+	if _is_katana:
+		melee = true
+		attack_range = KATANA_RANGE
 	_is_dagger = _type_src.get_file().get_basename() == "weapon_dagger"
 	if _is_dagger:
 		melee = true
@@ -685,6 +715,10 @@ func _ready() -> void:
 		melee = true
 		attack_range = MIZRAK_RANGE
 	_is_yinyang = _type_src.get_file().get_basename() == "weapon_yinyang"
+	_is_mincika = _type_src.get_file().get_basename() == "weapon_mincika"
+	if _is_mincika:
+		melee = true
+		attack_range = MincikaMath.RANGE
 	_is_kalkan = _type_src.get_file().get_basename() == "weapon_kalkan"
 	if _is_kalkan:
 		melee = true
@@ -755,6 +789,10 @@ func _ready() -> void:
 		_attach_shadow_under_owner.call_deferred()
 		if not stand_mode:
 			_spirit_hand = SpiritHandScript.attach(self, icon_sprite, _tier_art_key, parent as Node2D, _wf_vis)
+		if _is_mincika:
+			_mincika_setup(parent as Node2D)
+		if _is_katana:
+			KatanaTassel.attach(self, icon_sprite)
 		_icon_pixel_size = _measure_icon_pixel_size()
 
 		if melee_icon_rest_rotation_deg != 0.0:
@@ -849,7 +887,11 @@ func set_crit_damage_bonus(bonus: float) -> void:
 
 
 @export var single_active_projectile: bool = false
+@export var max_active_projectiles: int = 1
+const THROW_ICON_BACK := 0.3
 var _projectiles_in_flight: int = 0
+var _last_throw_msec: int = -100000
+var _throw_retry_queued: bool = false
 
 @export var icon_faces_target: bool = true
 
@@ -914,11 +956,51 @@ func enchant_cheat_death() -> bool:
 	return is_instance_valid(enchant_behavior) and enchant_behavior.cheat_death()
 
 
+func enchant_on_boomerang_saw(proj: Node2D, dur: float) -> void:
+	if is_instance_valid(enchant_behavior):
+		enchant_behavior.on_boomerang_saw(proj, dur)
+
+
+func boomerang_haste() -> float:
+	if _base_fire_rate <= 0.0:
+		return 1.0
+	return maxf(1.0, _base_fire_rate / maxf(0.01, _effective_fire_wait()) / GameManager.WEAPON_ATTACK_SPEED_MULT)
+
+
 func _on_boomerang_returned() -> void:
 	_projectiles_in_flight = max(0, _projectiles_in_flight - 1)
-	if _projectiles_in_flight <= 0 and icon_sprite:
-		icon_sprite.visible = true
-		_broadcast_weapon_icon_visibility(true)
+	_show_thrown_icon_if_free()
+	if max_active_projectiles > 1 and is_inside_tree():
+		var since: float = float(Time.get_ticks_msec() - _last_throw_msec) / 1000.0
+		_queue_throw_retry(maxf(throw_wait_left(), maxf(0.0, _effective_fire_wait() - since)))
+
+
+func _show_thrown_icon_if_free() -> void:
+	if _projectiles_in_flight >= max_active_projectiles or icon_sprite == null or icon_sprite.visible:
+		return
+	icon_sprite.visible = true
+	_broadcast_weapon_icon_visibility(true)
+
+
+func throw_wait_left() -> float:
+	if _projectiles_in_flight >= max_active_projectiles:
+		return INF
+	if _projectiles_in_flight <= 0 or not is_instance_valid(enchant_behavior):
+		return 0.0
+	return maxf(0.0, enchant_behavior.throw_gap() - float(Time.get_ticks_msec() - _last_throw_msec) / 1000.0)
+
+
+func _queue_throw_retry(sec: float) -> void:
+	if _throw_retry_queued or not is_finite(sec):
+		return
+	_throw_retry_queued = true
+	get_tree().create_timer(sec + 0.01, false).timeout.connect(_on_throw_retry)
+
+
+func _on_throw_retry() -> void:
+	_throw_retry_queued = false
+	if can_process():
+		_on_fire_timer_timeout()
 
 
 var splash_radius_mult: float = 1.0
@@ -1155,7 +1237,7 @@ func _wf_update(owner_node: Node2D, bob: float, delta: float) -> void:
 	_release_ascend()
 	if _owner_gone or warded:
 		WeaponFollowMath.cancel_ascend(_wf_vis)
-	var want: bool = (bool(sc["seen"]) or _wf_has_target or _kalkan_threat != Vector2.ZERO or WeaponFollowMath.is_ascending(_wf_vis)) and not _owner_gone and not warded and not HideBrushScript.is_hidden(owner_node)
+	var want: bool = (bool(sc["seen"]) or _wf_has_target or _is_mincika or _kalkan_threat != Vector2.ZERO or WeaponFollowMath.is_ascending(_wf_vis)) and not _owner_gone and not warded and not HideBrushScript.is_hidden(owner_node)
 	WeaponFollowMath.step_visibility(_wf_vis, want, force, now, kind, _owner_gone or warded)
 	if _is_kalkan:
 		_kalkan_publish_guard(owner_node)
@@ -1231,6 +1313,8 @@ func _wf_update_facing(delta: float) -> void:
 	if owner_node == null or icon_sprite == null:
 		return
 	if mirror_icon_when_aiming_left and melee and _melee_swing_tween and _melee_swing_tween.is_running():
+		return
+	if _is_mincika and not _mincika_external():
 		return
 	if _is_kalkan and _kalkan_threat != Vector2.ZERO:
 		_kalkan_threat_break_bash()
@@ -1522,8 +1606,11 @@ func _on_fire_timer_timeout() -> void:
 		return
 	if is_reloading or draw_before_fire:
 		return
-	if single_active_projectile and _projectiles_in_flight > 0:
-		return
+	if single_active_projectile:
+		var throw_wait: float = throw_wait_left()
+		if throw_wait > 0.0:
+			_queue_throw_retry(throw_wait)
+			return
 	var target: Node2D = _make_facing_direction_target() if ((fire_in_facing_direction or _rim_spin) and icon_sprite) else _get_target_enemy()
 	if target and _kalkan_postpone_bash():
 		return
@@ -1555,7 +1642,7 @@ func _item_on_attack(target: Node2D) -> void:
 
 func _passive_crit_bonus() -> float:
 	var p := get_parent()
-	return float(p.assasin_mastery_crit_bonus()) if p != null and p.has_method("assasin_mastery_crit_bonus") else 0.0
+	return float(p.assasin_ambush_crit_bonus()) if p != null and p.has_method("assasin_ambush_crit_bonus") else 0.0
 
 
 func _item_first_hit(target: Node) -> bool:
@@ -1915,6 +2002,10 @@ func _salvo_melee_contact_active() -> bool:
 
 func cancel_melee_swing() -> void:
 	if not melee or icon_sprite == null:
+		return
+	if _is_mincika:
+		if _mincika_rig != null and is_instance_valid(_mincika_rig):
+			_mincika_rig.call("cancel")
 		return
 	if _melee_swing_tween and _melee_swing_tween.is_valid():
 		_melee_swing_tween.kill()
@@ -2495,8 +2586,8 @@ func _fire_at(target: Node2D) -> void:
 	var salvo_contact: bool = _salvo_melee_contact_active()
 	if salvo_contact:
 		pass
-	elif melee and _is_uzunkilic:
-		_start_sword_swing(direction, aim_pos, is_crit)
+	elif melee and (_is_uzunkilic or _is_katana):
+		_start_sword_swing(direction, aim_pos, is_crit, target)
 	elif melee and _is_dagger:
 		_start_dagger_stab(direction, aim_pos, is_crit)
 	elif melee and _is_topuz:
@@ -2505,6 +2596,8 @@ func _fire_at(target: Node2D) -> void:
 		_start_tirpan_reap(direction, aim_pos, is_crit)
 	elif melee and _is_mizrak:
 		_start_mizrak_thrust(direction, target_pos_at_attack, is_crit)
+	elif melee and _is_mincika:
+		_start_mincika(direction, aim_pos)
 	elif melee and _is_kalkan:
 		_start_kalkan_bash(direction, target_pos_at_attack, is_crit)
 	elif melee:
@@ -2536,7 +2629,7 @@ func _fire_at(target: Node2D) -> void:
 	if _player_flag("elara_double_fire_active"):
 		final_damage *= ELARA_DOUBLE_FIRE_DAMAGE_MULT
 
-	final_damage += _player_stat("item_flat_hit_damage") + _item_hit_bonus(target, first_hit)
+	final_damage += (_player_stat("item_flat_hit_damage") + _item_hit_bonus(target, first_hit)) * flat_hit_share
 	final_damage *= 1.0 + _player_stat("item_damage_mult_bonus") + _item_class_mult()
 	if is_crit:
 		_item_notify_crit(final_damage)
@@ -2550,8 +2643,8 @@ func _fire_at(target: Node2D) -> void:
 			if _is_pence and target.has_method("take_damage"):
 				_play_hit_sound()
 			_melee_strike(target, target.global_position, target.has_method("take_damage"), final_damage, is_crit, shield_pen)
-		elif _is_uzunkilic:
-			get_tree().create_timer(SwordSwingMath.contact_delay(_melee_effect_speed_scale()), false).timeout.connect(
+		elif _is_uzunkilic or _is_katana:
+			get_tree().create_timer(_sword_contact_delay(), false).timeout.connect(
 				_sword_contact.bind(target, target_pos_at_attack, target.has_method("take_damage"), final_damage, is_crit, shield_pen, direction))
 		elif _is_dagger:
 			var d_speed: float = _melee_effect_speed_scale()
@@ -2574,6 +2667,8 @@ func _fire_at(target: Node2D) -> void:
 			get_tree().create_timer(m_delay, false).timeout.connect(
 				_mizrak_contact.bind(target, target_pos_at_attack, target.has_method("take_damage"), final_damage, is_crit, shield_pen,
 					direction, m_plan, m_speed))
+		elif _is_mincika:
+			_mincika_contacts(target, final_damage, is_crit, shield_pen, direction)
 		elif _is_kalkan:
 			get_tree().create_timer(KalkanBashMath.contact_delay(_melee_effect_speed_scale()), false).timeout.connect(
 				_kalkan_contact.bind(target, target_pos_at_attack, target.has_method("take_damage"), final_damage, is_crit, shield_pen,
@@ -2678,9 +2773,11 @@ func _fire_at(target: Node2D) -> void:
 		proj.speed *= projectile_speed_mult
 	if single_active_projectile:
 		if "speed" in proj:
-			var attack_speed_ratio: float = _base_fire_rate / maxf(0.01, _effective_fire_wait()) / GameManager.WEAPON_ATTACK_SPEED_MULT if _base_fire_rate > 0.0 else 1.0
-			proj.speed *= BOOMERANG_BASE_SPEED_MULT * maxf(1.0, attack_speed_ratio)
+			proj.speed *= BOOMERANG_BASE_SPEED_MULT * boomerang_haste()
 		_projectiles_in_flight += 1
+		_last_throw_msec = Time.get_ticks_msec()
+		if max_active_projectiles > 1:
+			get_tree().create_timer(THROW_ICON_BACK, false).timeout.connect(_show_thrown_icon_if_free)
 		if "return_callback_target" in proj:
 			proj.return_callback_target = self
 		if "player_node" in proj:
@@ -2793,7 +2890,17 @@ func _sword_size_mult() -> float:
 	return grow_ratio * aoe_radius_multiplier * _enchant_aoe_mult()
 
 
-func _start_sword_swing(direction: Vector2, target_pos: Vector2, is_crit: bool = false) -> void:
+func _katana_aim(fallback: Vector2, ref: WeakRef) -> Vector2:
+	var t: Node2D = ref.get_ref() as Node2D
+	return EnemyAim.point(t) if t != null and t.is_inside_tree() else fallback
+
+
+func _sword_contact_delay() -> float:
+	var sp: float = _melee_effect_speed_scale()
+	return KatanaSwing.contact_delay(sp) if _is_katana else SwordSwingMath.contact_delay(sp)
+
+
+func _start_sword_swing(direction: Vector2, target_pos: Vector2, is_crit: bool = false, target: Node2D = null) -> void:
 	if not icon_sprite or not is_inside_tree():
 		return
 	var size: float = _sword_size_mult()
@@ -2803,7 +2910,12 @@ func _start_sword_swing(direction: Vector2, target_pos: Vector2, is_crit: bool =
 	var hold: float = _melee_chain_hold(speed)
 	if _melee_swing_tween and _melee_swing_tween.is_valid():
 		_melee_swing_tween.kill()
-	if is_crit:
+	if _is_katana:
+		_sword_side = -_sword_side
+		_katana_plan = KatanaSwing.make_plan(direction, target_pos, _sword_side, size, owner_scale, is_crit)
+		_melee_swing_tween = KatanaSwing.play(self, icon_sprite, _katana_plan, deg_to_rad(sprite_forward_angle_deg), Vector2.ZERO,
+			deg_to_rad(melee_icon_rest_rotation_deg), speed, get_tree().current_scene, hold, false, _katana_aim.bind(weakref(target)))
+	elif is_crit:
 		var stab: Dictionary = SwordSwingMath.make_stab_plan(direction, target_pos, size, owner_scale)
 		_melee_swing_tween = SwordSwingMath.play_stab(self, icon_sprite, stab, deg_to_rad(sprite_forward_angle_deg), Vector2.ZERO,
 			deg_to_rad(melee_icon_rest_rotation_deg), speed, hold)
@@ -2831,6 +2943,10 @@ func _sword_contact(target_v: Variant, center: Vector2, real_hit: bool, final_da
 		center = target.global_position
 	if real_hit:
 		_spawn_melee_hit_fx(direction, _hit_fx_point(target, center), _melee_effect_speed_scale())
+		if _is_katana and not is_crit and not _katana_plan.is_empty():
+			KatanaSwing.spawn_mark(get_tree().current_scene, _hit_fx_point(target, center), _katana_plan)
+		if _is_katana and is_crit:
+			(load("res://scripts/camera_shake.gd") as GDScript).call("add_limited", "katana_crit", KATANA_CRIT_SHAKE, 0.2, center)
 	var ench: Node = enchant_behavior if is_instance_valid(enchant_behavior) else null
 	if ench:
 		ench.on_revolution(center)
@@ -3056,6 +3172,106 @@ func _mizrak_hit_one(e_v: Variant, amount: float, is_crit: bool, shield_pen: flo
 	_apply_item_slow_on_hit(e)
 	if is_primary:
 		_evo_on_hit(e, amount, direction)
+		if e.has_method("try_shaman_weapon_burn"):
+			e.try_shaman_weapon_burn()
+	if ench:
+		ench.on_hit(e, amount, is_primary, null)
+
+
+var _mincika_rig: Node2D = null
+var _mincika_plan: Dictionary = {}
+var _mincika_combo: int = 0
+var _mincika_last_msec: int = -100000
+const MINCIKA_COMBO_RESET_MSEC := 3500
+
+
+func _mincika_setup(owner_node: Node2D) -> void:
+	_mincika_rig = MincikaRig.attach(self, icon_sprite, owner_node, Vector2.ZERO, _mincika_external)
+	if _mincika_rig != null and not stand_mode:
+		_mincika_rig.call("add_sound", false, _mincika_idle_level, is_on_dome_rim)
+
+
+func _mincika_idle_level() -> int:
+	var owner_node: Node2D = get_parent() as Node2D
+	if owner_node == null or not owner_node.is_in_group("player") or _mincika_owner_out() or _owner_gone:
+		return -1
+	for c: Node in owner_node.get_children():
+		if c.get("_is_mincika") == true and not c.is_queued_for_deletion():
+			if c != self:
+				return -1
+			break
+	return 1 if bool(WeaponFollowMath.scan(owner_node)["seen"]) else 0
+
+
+func _mincika_external() -> bool:
+	return fire_in_facing_direction or _rim_active or _rim_blend > 0.0 or _rim_spin
+
+
+func _mincika_dragon() -> bool:
+	return is_instance_valid(enchant_behavior) and enchant_behavior.has_method("dragon_chain") and bool(enchant_behavior.dragon_chain())
+
+
+func _start_mincika(direction: Vector2, aim: Vector2) -> void:
+	var now: int = Time.get_ticks_msec()
+	if now - _mincika_last_msec > MINCIKA_COMBO_RESET_MSEC:
+		_mincika_combo = 0
+	_mincika_last_msec = now
+	var k: int = _mincika_combo % 3
+	_mincika_combo += 1
+	var owner_node: Node2D = get_parent() as Node2D
+	var from: Vector2 = owner_node.global_position if owner_node != null else global_position
+	var size: float = _sword_size_mult()
+	var dragon: bool = _mincika_dragon()
+	var plan: Dictionary = MincikaMath.make_plan(k, 1.0, from, aim, direction, size, dragon)
+	_mincika_plan = plan
+	var speed: float = _melee_effect_speed_scale()
+	var gap: float = maxf(0.05, _effective_fire_wait()) - MincikaMath.busy_duration(speed, k, dragon)
+	var hold: float = gap + 0.05 if gap < 0.25 else 0.0
+	if _mincika_rig != null and is_instance_valid(_mincika_rig):
+		_mincika_rig.call("play", plan, speed, hold)
+	if NetworkManager.net_active(self):
+		_broadcast_weapon_fire_anim(plan["dir"], aim, 0.0, {"mk": k, "mk_size": size, "mk_speed": speed, "mk_dragon": dragon, "chain_hold": hold})
+
+
+func _mincika_contacts(target: Node2D, final_damage: float, is_crit: bool, shield_pen: float, direction: Vector2) -> void:
+	var plan: Dictionary = _mincika_plan
+	if plan.is_empty():
+		return
+	var primary: Variant = target if target.has_method("take_damage") else null
+	var on_hit := func(e_v: Variant, window: int, order: int) -> void:
+		_mincika_hit_one(e_v, final_damage, is_crit, shield_pen, direction, plan, window, order, primary)
+	MincikaMath.schedule(self, plan, _melee_effect_speed_scale(), primary, on_hit)
+
+
+func _mincika_owner_out() -> bool:
+	var owner_node: Node = get_parent()
+	return owner_node == null or owner_node.get("is_dead") == true or owner_node.get("is_downed") == true or _holstered(owner_node)
+
+
+func _mincika_hit_one(e_v: Variant, final_damage: float, is_crit: bool, shield_pen: float, direction: Vector2, plan: Dictionary,
+		window: int, order: int, primary: Variant) -> void:
+	if not is_instance_valid(e_v) or not (e_v is Node2D) or not (e_v as Node).has_method("take_damage") or (e_v as Node).get("is_dead") == true:
+		return
+	if _mincika_owner_out():
+		return
+	var e: Node2D = e_v as Node2D
+	var is_primary: bool = is_instance_valid(primary) and e == primary
+	var amount: float = final_damage * float((plan["hits"] as Array)[window]["share"])
+	var ench: Node = enchant_behavior if is_instance_valid(enchant_behavior) else null
+	if order < MincikaMath.HIT_FX_MAX:
+		MincikaMath.spawn_hit_fx(get_tree().current_scene, e, plan)
+	if _mincika_rig != null and is_instance_valid(_mincika_rig) and _mincika_plan == plan:
+		_mincika_rig.call("impact", bool(plan["big"]), window)
+	if e.has_method("apply_launch") and e.get("is_boss") != true:
+		var push: float = float(plan["push"]) * (float(ench.push_mult()) if ench != null and ench.has_method("push_mult") else 1.0)
+		e.apply_launch(MincikaMath.push_dir(plan, e.global_position), push, float(plan["hop"]))
+		if ench != null and ench.has_method("on_launch"):
+			ench.on_launch(e, plan)
+	BalanceLogScript.tag_weapon(self)
+	e.take_damage(amount, is_crit, shield_pen, not is_primary)
+	_apply_item_slow_on_hit(e)
+	if is_primary and window == 0:
+		_evo_on_hit(e, final_damage, direction)
 		if e.has_method("try_shaman_weapon_burn"):
 			e.try_shaman_weapon_burn()
 	if ench:
@@ -3420,6 +3636,8 @@ func _melee_effect_speed_scale() -> float:
 func _melee_busy(speed: float) -> float:
 	if not melee:
 		return 0.0
+	if _is_katana:
+		return KatanaSwing.busy_duration(speed)
 	if _is_uzunkilic:
 		return SwordSwingMath.busy_duration(speed)
 	if _is_dagger:
@@ -3430,6 +3648,8 @@ func _melee_busy(speed: float) -> float:
 		return TirpanReapMath.busy_duration(speed)
 	if _is_mizrak:
 		return MizrakThrustMath.busy_duration(speed)
+	if _is_mincika:
+		return MincikaMath.busy_duration(speed, MincikaMath.FINISHER, _mincika_dragon())
 	if _is_kalkan:
 		return KalkanBashMath.busy_duration(speed)
 	return 0.0
@@ -3444,6 +3664,8 @@ func _play_attack_sound() -> void:
 	if s == null:
 		return
 	var on_rim: bool = is_on_dome_rim()
+	if _is_katana:
+		s.set("start_at", maxf(0.0, KATANA_SOUND_PEAK - _sword_contact_delay()))
 	if s.has_method("play_swing"):
 		if s.has_method("set_rim_muffled"):
 			s.set_rim_muffled(on_rim)
@@ -3481,6 +3703,7 @@ func _broadcast_attack_sound(s: AudioStreamPlayer2D, on_rim: bool) -> void:
 		"pitch": s.pitch_scale,
 		"rim": on_rim,
 		"volume_db": s.volume_db,
+		"from": KATANA_SOUND_PEAK - _sword_contact_delay() if _is_katana else 0.0,
 	})
 
 
@@ -3551,7 +3774,7 @@ func _crit_key() -> String:
 
 
 func _hide_icon_if_still_flying() -> void:
-	if icon_sprite and (_flying_projectile_count > 0 or _projectiles_in_flight > 0):
+	if icon_sprite and (_flying_projectile_count > 0 or _projectiles_in_flight >= max_active_projectiles or (_projectiles_in_flight > 0 and Time.get_ticks_msec() - _last_throw_msec < int(THROW_ICON_BACK * 900.0))):
 		icon_sprite.visible = false
 		_broadcast_weapon_icon_visibility(false)
 

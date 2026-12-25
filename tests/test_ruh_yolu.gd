@@ -41,6 +41,13 @@ func _end() -> void:
 	MP.set_path_override("")
 
 
+func _pick(row: int, id: String) -> bool:
+	for r in row:
+		if MU.path_pick(r) == "":
+			assert(MU.set_path_pick(r, str(MU.PATH_ROWS[r]["nodes"][0])))
+	return MU.set_path_pick(row, id)
+
+
 func _on_finished() -> void:
 	_finished += 1
 
@@ -89,12 +96,33 @@ func test_mastery_opens_rows_and_one_pick_per_row() -> void:
 	assert(MU.path_pick(0) == b, "kayıttan okunur")
 	MU.set_view_char(5)
 	assert(MU.path_pick(0) == "", "her karakterin yolu ayrı")
+	assert(not MU.set_path_pick(1, MU.PATH_ROWS[1]["nodes"][0]), "önceki sıra boşken seçilemez")
+	_end()
+
+
+func test_rows_must_be_picked_in_order() -> void:
+	_begin(40)
+	var first: String = MU.PATH_ROWS[0]["nodes"][0]
+	var second: String = MU.PATH_ROWS[1]["nodes"][0]
+	assert(MU.path_clean({0: first, 2: MU.PATH_ROWS[2]["nodes"][0]}, MU.xp_for_level(40)) == {0: first}, "boşluktan sonrası sayılmaz")
+	var s: CanvasLayer = ScreenScript.new()
+	s.char_id = 1
+	add_child(s)
+	assert(s._cards[0].opened and not s._cards[3].opened)
+	s._cards[3].pressed.emit()
+	assert(MU.path_pick(1) == "")
+	s._cards[0].pressed.emit()
+	assert(s._cards[3].opened and not s._cards[6].opened)
+	s._cards[3].pressed.emit()
+	assert(MU.path_pick(0) == first and MU.path_pick(1) == second)
+	assert(MU.set_path_pick(0, "") and MU.path_pick(1) == "", "alttaki silinince üstü de düşer")
+	s.free()
 	_end()
 
 
 func test_shown_numbers_are_the_real_effects() -> void:
 	_begin(40)
-	assert(MU.set_path_pick(9, "c6b"))
+	assert(_pick(9, "c6b"))
 	assert(is_equal_approx(MU.fx_if("dev", "hp"), 0.2) and is_equal_approx(MU.fx_if("dev", "speed"), 0.08))
 	for r in MU.PATH_ROWS.size():
 		for id: String in MU.PATH_ROWS[r]["nodes"]:
@@ -109,7 +137,7 @@ func test_shown_numbers_are_the_real_effects() -> void:
 
 func test_user_edits_2026_12_23() -> void:
 	_begin(40)
-	assert(MU.set_path_pick(5, "t2b") and is_equal_approx(MU.bonus("discount"), 0.15))
+	assert(_pick(5, "t2b") and is_equal_approx(MU.bonus("discount"), 0.15))
 	assert(MU.path_text("t2b").contains("15") and MU.path_text("t5").contains("25"))
 	assert(MU.set_path_pick(5, "t5") and is_equal_approx(MU.fx_if("yoldas_bagi", "cdr"), 0.25))
 	assert(MU.set_path_pick(2, "c3"))
@@ -124,13 +152,16 @@ func test_user_edits_2026_12_23() -> void:
 	p._meta_breath_on_hit()
 	assert(p._meta_breath_heals.is_empty(), "can yarının üstünde")
 	p.health = 50.0
+	var base_rate: float = p.get_health_regen_per_sec()
 	p._meta_breath_on_hit()
 	p._meta_breath_on_hit()
 	assert(p._meta_breath_heals.size() == 2, "her vuruş ayrı işler")
+	assert(is_equal_approx(p.get_health_regen_per_sec(), base_rate + 2.0 * 150.0 * 0.04 / 8.0), "gösterge İkinci Nefes'i de sayar")
 	var sum: float = 0.0
-	for i in 61:
+	for i in 81:
 		sum += p._meta_breath_step(0.1)
-	assert(absf(sum - 2.0 * 150.0 * 0.04) < 0.01 and p._meta_breath_heals.is_empty(), "6 sn toplamı: %f" % sum)
+	assert(absf(sum - 2.0 * 150.0 * 0.04) < 0.01 and p._meta_breath_heals.is_empty(), "8 sn toplamı: %f" % sum)
+	assert(is_equal_approx(p.get_health_regen_per_sec(), base_rate), "süre bitince gösterge eski değerine döner")
 	p.free()
 	_end()
 
@@ -139,7 +170,7 @@ func test_agir_zirh_caps_one_hit_and_cuts_regen() -> void:
 	_begin(40)
 	var PS: PackedScene = load("res://scenes/player.tscn")
 	for on: bool in [false, true]:
-		assert(MU.set_path_pick(8, "c6a" if on else "k6b"))
+		assert(_pick(8, "c6a" if on else "k6b"))
 		var p: CharacterBody2D = PS.instantiate()
 		add_child(p)
 		p.set_physics_process(false)
@@ -166,8 +197,10 @@ func test_agir_zirh_caps_one_hit_and_cuts_regen() -> void:
 
 
 func _player_with(picks: Dictionary) -> CharacterBody2D:
-	for r in MU.PATH_ROWS.size():
-		assert(MU.set_path_pick(r, str(picks.get(r, ""))))
+	assert(MU.set_path_pick(0, ""))
+	for r: int in picks:
+		if str(picks[r]) != "":
+			assert(_pick(r, str(picks[r])))
 	GameManager.shield_enchant = "shield_kale"
 	var p: CharacterBody2D = (load("res://scenes/player.tscn") as PackedScene).instantiate()
 	add_child(p)
@@ -335,4 +368,34 @@ func test_solo_check_confirms_once() -> void:
 	_end()
 	_begin(3)
 	assert(not MU.path_check_needed(), "açık sıra yoksa ekran çıkmaz")
+	_end()
+
+
+func test_solo_ready_button_opens_world_map() -> void:
+	_begin(8)
+	var loadout: String = "user://last_loadout.cfg"
+	var had: bool = FileAccess.file_exists(loadout)
+	var bytes: PackedByteArray = FileAccess.get_file_as_bytes(loadout) if had else PackedByteArray()
+	var prev_char: int = GameManager.selected_char_id
+	var scene: Control = (load("res://scenes/character_select.tscn") as PackedScene).instantiate()
+	add_child(scene)
+	scene._on_character_pressed(1)
+	scene._on_start_pressed()
+	var first: CanvasLayer = scene._soul_path
+	first._back_btn.pressed.emit()
+	assert(scene._soul_path == null and not first.is_inside_tree() and scene._world_map == null, "GERİ karakter seçimine döner")
+	scene._on_start_pressed()
+	var path: CanvasLayer = scene._soul_path
+	assert(path != null and scene._world_map == null)
+	path._ready_btn.pressed.emit()
+	assert(scene._soul_path == null and scene._world_map != null, "HAZIRIM dünya haritasını açar")
+	assert(not path.is_inside_tree(), "Ruh Yolu ekranı haritanın üstünde kalmaz")
+	scene.free()
+	if had:
+		var f := FileAccess.open(loadout, FileAccess.WRITE)
+		f.store_buffer(bytes)
+		f.close()
+	elif FileAccess.file_exists(loadout):
+		DirAccess.remove_absolute(loadout)
+	GameManager.set_run_character(prev_char)
 	_end()

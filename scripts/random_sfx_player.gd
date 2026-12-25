@@ -6,6 +6,7 @@ const AudioBuses := preload("res://scripts/audio_buses.gd")
 @export var streams: Array[AudioStream] = []
 @export var volume_db: float = -10.0
 @export var max_distance: float = 1500.0
+var start_at: float = 0.0
 
 var _players: Array[AudioStreamPlayer2D] = []
 
@@ -25,7 +26,7 @@ func play_swing() -> AudioStreamPlayer2D:
 		return null
 	var p: AudioStreamPlayer2D = _players[randi() % _players.size()]
 	p.pitch_scale = randf_range(0.92, 1.08)
-	p.play()
+	p.play(start_at)
 	return p
 
 

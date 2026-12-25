@@ -12,9 +12,10 @@ basamakları (dither / ince halka / artı işareti YOK); renkler çizimin kendi 
   assets/weapons/chakram/spin_*   24 x 36x36 gövde (RotSprite)
   assets/fx/chakram/whirl_*       24 x 48x48 gövdenin arkasında dönen iki savrulma
   assets/fx/chakram/cut_*          9 x 88x88 isabet; kare merkezi = temas noktası, +x = uçuş yönü
+  assets/fx/chakram/bite_*         6 x 44x44 testerenin her vuruşundaki küçük kesik
   assets/fx/chakram/ping_*         6 x 64x64 dönüş noktasında açılan savrulma
   assets/fx/chakram/catch_*        7 x 48x48 yakalama
-  assets/fx/chakram/mill_*        24 x 96x96 Çelik Değirmen dış halkası (chakram_mill_fx.gd)
+  assets/fx/chakram/mill_*        24 x 96x96 Çelik Testere dişleri (boomerang_projectile.gd _mill)
 Uçuş izi sayfa değil: shaders/cakram_iz.gdshader.
 Çalıştırma: python -I tools/gen_chakram_fx.py [--onizleme <png>]   (sonra Godot --headless --import)
 """
@@ -246,19 +247,22 @@ def whirl_frame(k):
     return L.image()
 
 
-# ------------------------------------------------------------------ Seken Çelik finali: Çelik Değirmen (madde 591)
-## Dış kenar ~41,5 px x 0,7475 = ~31 dünya px = testerenin hasar yarıçapı (weapon_traits.gd "mill_radius" 32).
+# ------------------------------------------------------------------ Çelik Testere: dönen dişler
+## Dış kenar ~41,5 px x 0,7475 = ~31 dünya px = testerenin hasar yarıçapı (weapon_traits.gd "saw_radius" 32); geniş: 56 px = ~42 birim.
 MILL_R = 42.0
+MILL_WIDE_R = 56.0
+MILL_WIDE_CELL = 128
 
 
-def mill_frame(k):
-    L = Lay(MILL_CELL, MILL_CELL)
-    c = MILL_CELL / 2.0
+def mill_frame(k, cell=MILL_CELL, r=MILL_R):
+    L = Lay(cell, cell)
+    c = cell / 2.0
+    m = r / MILL_R
     rot = 360.0 * k / ROT_STEPS
     rr, _ = polar(L, c, c)
-    L.paint(rr < MILL_R - 4.0, STEEL_L, 0.16)
+    L.paint(rr < r - 4.0, STEEL_L, 0.16)
     for i in range(4):
-        swoosh(L, c, c, 45.0 + 90.0 * i + rot, 118.0, MILL_R, 21.0, 11.0, ((0.0, 1.0), (0.45, 0.72), (0.74, 0.44)), outline=0.0, peak=0.2)
+        swoosh(L, c, c, 45.0 + 90.0 * i + rot, 118.0, r, 21.0 * m, 11.0 * m, ((0.0, 1.0), (0.45, 0.72), (0.74, 0.44)), outline=0.0, peak=0.2)
     return L.image()
 
 
@@ -302,6 +306,27 @@ def cut_frame(f):
             continue
         go = 10.0 + dist * (1.0 - (1.0 - t) ** 2)
         shard(L, c + ux * go, c + uy * go, ux, uy, size * (1.0 - t * t), GOLD_H if gold else WHITE, GOLD if gold else STEEL_L)
+    return L.image()
+
+
+# ------------------------------------------------------------------ testere kesiği: dönen dişlerin her vuruşunda çıkan küçük çizik
+BITE_CELL = 44
+BITE_R = 15.0
+BITE = [(14.0, 48.0, 4.6), (44.0, 88.0, 6.4), (62.0, 84.0, 5.0), (72.0, 58.0, 3.4), (77.0, 32.0, 2.0), None]
+BITE_SHARDS = ((-0.94, 0.34, 2.0), (0.62, 0.78, 2.4))
+
+
+def bite_frame(f):
+    L = Lay(BITE_CELL, BITE_CELL)
+    c = BITE_CELL / 2.0
+    if BITE[f]:
+        h, sp, th = BITE[f]
+        swoosh(L, c - BITE_R + 3.0, c, h, sp, BITE_R, BITE_R, th, outline=0.85, peak=0.42)
+    t = (f - 1) / 5.0
+    if t > 0.0:
+        for ux, uy, size in BITE_SHARDS:
+            go = 5.0 + 10.0 * (1.0 - (1.0 - t) ** 2)
+            shard(L, c + ux * go, c + uy * go, ux, uy, size * (1.0 - t * t), WHITE, STEEL_L)
     return L.image()
 
 
@@ -394,13 +419,26 @@ def preview(path, sheets):
     print("önizleme", path)
 
 
+def wide_sheet(path):
+    sheet = Image.new("RGBA", (MILL_WIDE_CELL * ROT_STEPS, MILL_WIDE_CELL), (0, 0, 0, 0))
+    for k in range(ROT_STEPS):
+        sheet.paste(mill_frame(k, MILL_WIDE_CELL, MILL_WIDE_R), (k * MILL_WIDE_CELL, 0))
+    sheet.save(path)
+    print("geniş", path, sheet.size)
+    return sheet
+
+
 def main():
+    if "--genis" in sys.argv:
+        wide_sheet(sys.argv[sys.argv.index("--genis") + 1])
+        return
     art = Image.open(SRC).convert("RGBA")
     assert art.size == (32, 32), art.size
     sheets = []
     sheets.append(save_sheet(spin_frames(art), WDIR, "spin", "spin", 0.0, False))
     sheets.append(save_sheet([whirl_frame(k) for k in range(ROT_STEPS)], FXDIR, "whirl", "spin", 0.0, False))
     sheets.append(save_sheet([cut_frame(f) for f in range(len(CUT_MAIN))], FXDIR, "cut", "play", FX_FPS, False))
+    sheets.append(save_sheet([bite_frame(f) for f in range(len(BITE))], FXDIR, "bite", "play", FX_FPS, False))
     sheets.append(save_sheet([ping_frame(f) for f in range(len(PING))], FXDIR, "ping", "play", FX_FPS, False))
     sheets.append(save_sheet([catch_frame(f) for f in range(len(CATCH))], FXDIR, "catch", "play", FX_FPS, False))
     sheets.append(save_sheet([mill_frame(k) for k in range(ROT_STEPS)], FXDIR, "mill", "spin", 0.0, False))

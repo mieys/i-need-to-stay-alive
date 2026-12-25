@@ -3,6 +3,7 @@ const Loc := preload("res://scripts/localization.gd")
 
 
 const BalanceLogScript := preload("res://scripts/balance_log.gd")
+const PixieMath := preload("res://scripts/pixie_math.gd")
 const WeaponCatalogScript := preload("res://scripts/weapon_catalog.gd")
 const SpiritualSkillsScript := preload("res://scripts/spiritual_skills.gd")
 const PetCatalogScript := preload("res://scripts/pet_catalog.gd")
@@ -38,7 +39,8 @@ const SLOT := {
 	"s:demirci_ors": "q", "s:demirci_sert_deri": "q", "s:demirci_sarsici": "q", "s:demirci_buldozer": "e", "s:demirci_yikim": "e", "s:demirci_tav": "r", "s:demirci_sertlesmis": "r",
 	"s:demirci_kizil_tav": "r", "s:demirci_pasif": "p",
 	"s:arashi_yumruk": "q", "s:arashi_alkis": "q", "s:arashi_tekme": "q", "s:arashi_donen": "q", "s:arashi_carpma": "q", "s:arashi_takla": "e", "s:arashi_hortum": "r", "s:arashi_pasif": "p",
-	"s:pixie_q": "q", "s:pixie_e": "e", "s:pixie_rq": "r", "s:pixie_re": "r",
+	"s:pixie_q": "q", "s:pixie_e": "e", "s:pixie_rq": "r", "s:pixie_re": "r", "s:pixie_rr": "r",
+	"s:ninja_zehir": "q", "s:ninja_golge": "e", "s:ninja_shuriken": "r", "s:ninja_pasif": "p",
 	"s:ruhani_tank": "f", "s:ruhani_can": "f", "s:ruhani_kalkan_bagi": "f",
 	"s:ruhani_para": "f", "s:ruhani_adc": "f", "s:ruhani_taktik": "f", "s:ruhani_savas_sevki": "f", "s:ruhani_toplayici": "f", "s:ruhani_hucum": "f", "s:ruhani_zaman": "f",
 	"dot:shaman_pasif": "p", "s:hadime_pasif": "p",
@@ -68,7 +70,8 @@ const NAMES := {
 	"s:demirci_ors": "Örs patlaması", "s:demirci_sert_deri": "Kalın deri", "s:demirci_sarsici": "Sarsıcı patlama", "s:demirci_buldozer": "Buldozer", "s:demirci_yikim": "Yıkım topu",
 	"s:demirci_tav": "Tavlanmış çelik", "s:demirci_sertlesmis": "Sertleşmiş çelik", "s:demirci_kizil_tav": "Kızıl tav", "s:demirci_pasif": "Sağlam bünye",
 	"s:arashi_yumruk": "Rüzgar yumruğu", "s:arashi_alkis": "Rüzgar tokadı", "s:arashi_tekme": "Uçan tekme", "s:arashi_donen": "Dönen tekme", "s:arashi_carpma": "Yere çarpma", "s:arashi_takla": "Rüzgar taklası", "s:arashi_hortum": "Kasırga", "s:arashi_pasif": "Rüzgar örtüsü",
-	"s:pixie_q": "Peri ışıltısı", "s:pixie_e": "Kanat rüzgarı", "s:pixie_rq": "Güç dileği", "s:pixie_re": "Şifa dileği", "s:dost_pixie": "Pixie'nin desteği",
+	"s:pixie_q": "Peri ışıltısı", "s:pixie_e": "Kanat rüzgarı", "s:pixie_rq": "Güç dileği", "s:pixie_re": "Şifa dileği", "s:pixie_rr": "Dönüşüm dileği", "s:dost_pixie": "Pixie'nin desteği",
+	"s:ninja_zehir": "Zehirli duman", "s:ninja_golge": "Gölge kesiği", "s:ninja_shuriken": "Shuriken halkası", "s:ninja_pasif": "Boş durmayan el",
 	"s:ruhani_tank": "Tank", "s:ruhani_can": "Can", "s:ruhani_kalkan_bagi": "Kalkan bağı",
 	"s:ruhani_para": "Para", "s:ruhani_adc": "Güçlenme", "s:ruhani_taktik": "Taktiksel", "s:ruhani_savas_sevki": "Savaş şevki", "s:ruhani_toplayici": "Toplayıcı", "s:ruhani_hucum": "Hücum Çağrısı", "s:ruhani_zaman": "Zaman Kırılması",
 	"dot:shaman_pasif": "Totem aurası yanması", "s:hadime_pasif": "Ruh göçü", "s:evcil_slime": "Minik Cadı büyüsü",
@@ -231,7 +234,7 @@ const UTIL_LABELS := {
 	"orbs": "Çekilen XP kristali", "xp_pulled": "Çekilen XP",
 	"taunt": "Üstüne çekilen yaratık", "hide": "Çalıya saklanma", "pounce": "Yetenek hedefine atlama",
 	"eaten": "Yenen yaratık", "chest": "Getirilen sandık", "found": "Toplanan eşya", "given": "Sepetten verilen eşya",
-	"push": "İtilen yaratık", "honey": "Verilen bal", "mark": "İşaretlenen yaratık",
+	"push": "İtilen yaratık", "honey": "Verilen bal", "mark": "İşaretlenen yaratık", "glide": "Kanatlanma",
 }
 const UTIL_DAMAGE := ["during_w", "during"]
 const UTIL_GOLD := ["gold", "discount", "profit"]
@@ -340,6 +343,8 @@ static func live_lines(slot: String, ink: Dictionary) -> PackedStringArray:
 	var out: PackedStringArray = []
 	if slot == SLOT_F:
 		return spirit_live_lines(ink)
+	if slot == "r" and int(Characters.get_def(GameManager.selected_char_id).get("skill3", -1)) == PixieMath.R_SKILL_ID:
+		return pixie_form_lines(ink)
 	if slot != SLOT_P:
 		return out
 	var tree: SceneTree = Engine.get_main_loop() as SceneTree
@@ -365,6 +370,17 @@ static func live_lines(slot: String, ink: Dictionary) -> PackedStringArray:
 			out.append(lbl.call("güç (peri neşesinden)", "+%d" % int(round(float(p.call("get_pixie_joy_power"))))))
 		51:
 			out.append(lbl.call("şans", "+%d" % int(round(float(p.get("_cadi_passive_luck"))))))
+	return out
+
+
+static func pixie_form_lines(ink: Dictionary) -> PackedStringArray:
+	var out: PackedStringArray = []
+	var tree: SceneTree = Engine.get_main_loop() as SceneTree
+	var p: Node = tree.get_first_node_in_group("player") if tree != null else null
+	if p == null or not p.has_method("get_pixie_form_power"):
+		return out
+	var power: float = float(p.get("damage_bonus")) - float(p.call("get_pixie_form_power")) - float(p.call("get_pixie_joy_power"))
+	out.append(Loc.t("• Şu an: [color=%s][b]%s[/b][/color] %s") % [str(ink.get("value", "#9a6a10")), Loc.pct("+%%%d" % int(round(PixieMath.form_stats(power) * 100.0))), Loc.t("final formunun artışı")])
 	return out
 
 

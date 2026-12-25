@@ -5,7 +5,6 @@ const EnemyTime := preload("res://scripts/enemy_time.gd")
 const NODE_NAME := "EnemyWorldBridge"
 const EnemyPathingScript := preload("res://scripts/enemy_pathing.gd")
 const DungeonWorldScript := preload("res://scripts/dungeon/dungeon_world.gd")
-const BaseZonesScript := preload("res://scripts/pvp/base_zones.gd")
 const LimboScript := preload("res://scripts/limbo.gd")
 const VisionOccludersScript := preload("res://scripts/vision_occluders.gd")
 const PLAYER_BODY_RADIUS := 11.4
@@ -383,8 +382,7 @@ func _build_targets() -> void:
 		var ok: bool = not (local_p.has_method("is_invisible_now") and local_p.is_invisible_now()) \
 				and not (local_p.has_method("is_indoors_now") and local_p.is_indoors_now()) \
 				and not (local_p.has_method("is_in_merchant_zone_now") and local_p.is_in_merchant_zone_now()) \
-				and not (local_p.get("is_dead") == true) 				and not (local_p.get("in_limbo") == true) \
-				and not BaseZonesScript.shelters((local_p as Node2D).global_position)
+				and not (local_p.get("is_dead") == true) 				and not (local_p.get("in_limbo") == true)
 		_add_target(local_p, T_PLAYER, ok, pos, kind, targetable, ghost, body, zone, ids)
 	var probe_r: float = -1.0
 	var probe_c: Vector2 = Vector2.ZERO
@@ -401,8 +399,7 @@ func _build_targets() -> void:
 				continue
 			var ok2: bool = not (rp.get("is_invisible") == true) and not (rp.has_method("is_leap_untargetable") and rp.is_leap_untargetable()) and not (rp.get("is_dead") == true) \
 					and not (rp.get("is_downed") == true) and not (rp.get("is_indoors") == true) \
-					and not (rp.get("is_in_merchant_zone") == true) and not (rp.get("in_limbo") == true) \
-					and not BaseZonesScript.shelters((rp as Node2D).global_position)
+					and not (rp.get("is_in_merchant_zone") == true) and not (rp.get("in_limbo") == true)
 			_add_target(rp, T_REMOTE, ok2, pos, kind, targetable, ghost, body, zone, ids)
 	for ally: Node in tree.get_nodes_in_group("player_allies"):
 		if not is_instance_valid(ally):

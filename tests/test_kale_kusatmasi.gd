@@ -120,11 +120,36 @@ func test_respawn_and_mission_ban() -> void:
 	assert(is_equal_approx(MapProfiles.castle_respawn_seconds(), 15.0), "kalede ölünce 15 sn sonra doğuş noktasında doğar")
 	for r: Rect2 in [Meta.DOGU_ORMANI, Meta.YARATIK_USSU]:
 		assert(MapProfiles.mission_forbidden(r.get_center()), "görev yaratık ormanında çıkmaz")
-	assert(not bool((MapProfiles.get_profile(MapProfiles.KALE_ID)["ozellik"] as Dictionary)["gorevler"]), "tek yolda görev yok")
+	assert(bool((MapProfiles.get_profile(MapProfiles.KALE_ID)["ozellik"] as Dictionary)["gorevler"]), "kalede görevler açık")
 	assert(MapProfiles.mission_forbidden(Meta.ORMAN_BOSS_ALANLARI[0]), "boss arenasında (Uçan Şeytan) görev çıkmaz")
 	assert(not MapProfiles.mission_forbidden(Vector2(1400, 1200)), "orta alan görev alanı")
 	GameManager.selected_map = "dort_kose"
 	assert(MapProfiles.castle_respawn_seconds() == 0.0 and not MapProfiles.mission_forbidden(Meta.KALE.get_center()), "diğer haritalar etkilenmez")
+	GameManager.selected_map = before
+
+
+func test_mission_waves_stay_at_the_mission() -> void:
+	var before: String = GameManager.selected_map
+	GameManager.selected_map = MapProfiles.KALE_ID
+	var sp: Node = Spawner.new()
+	var center := Vector2(1400, 1200)
+	for i in 20:
+		var spot: Vector2 = sp.call("_mission_wave_spot", center, 200.0)
+		if spot != Vector2.INF:
+			assert(spot.distance_to(center) <= 201.0, "görev dalgası görevin yanında doğar: %s" % spot)
+	sp.free()
+	var march: Node = (load("res://scripts/lane_march.gd") as GDScript).new()
+	var stub := Node2D.new()
+	var src := GDScript.new()
+	src.source_code = "extends Node2D\nvar is_dead := false\nvar is_boss := false\nvar anchored := false\nvar _ew_slot := 1\n"
+	src.reload()
+	stub.set_script(src)
+	add_child(stub)
+	assert(march.call("eligible", stub), "normal yaratık yola girer")
+	stub.set_meta(&"mission_wave", true)
+	assert(not march.call("eligible", stub), "görev yaratığı yola girmez")
+	stub.free()
+	march.free()
 	GameManager.selected_map = before
 
 

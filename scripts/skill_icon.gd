@@ -70,6 +70,18 @@ func _exit_tree() -> void:
 		tooltip_panel.queue_free()
 		tooltip_panel = null
 
+func _gui_input(event: InputEvent) -> void:
+	if name != "SpiritIcon" or GameManager.selected_spiritual != SpiritualSkillsScript.PARA:
+		return
+	var click: InputEventMouseButton = event as InputEventMouseButton
+	if click == null or not click.pressed or click.button_index != MOUSE_BUTTON_LEFT:
+		return
+	var p: Node = get_tree().get_first_node_in_group("player")
+	if p != null and p.has_method("try_spirit_click"):
+		accept_event()
+		p.call("try_spirit_click")
+
+
 func _on_mouse_entered() -> void:
 	var rebuilding: bool = tooltip_panel != null and is_instance_valid(tooltip_panel)
 	if rebuilding:
@@ -763,6 +775,12 @@ func _draw_icon(inner: Rect2) -> void:
 			_icon_thorns(c, s)
 
 
+static func slot_icon_rect(inner: Rect2, art: Vector2, art_px: float) -> Rect2:
+	var fit: float = minf(art_px, minf(inner.size.x / art.x, inner.size.y / art.y))
+	var dst: Vector2 = (art * fit).round()
+	return Rect2((inner.position + (inner.size - dst) * 0.5).round(), dst)
+
+
 func _draw_custom_texture(inner: Rect2) -> void:
 	var tex_size: Vector2 = custom_texture.get_size()
 	if tex_size.x <= 0.0 or tex_size.y <= 0.0:
@@ -770,10 +788,8 @@ func _draw_custom_texture(inner: Rect2) -> void:
 	if slot_mode:
 		var tpx: float = SLOT_TEX_PX if tex_size.x >= SLOT_TEX_PX * 32.0 else 1.0
 		var art: Vector2 = (tex_size / tpx).floor()
-		var seen := Vector2(minf(art.x, floorf(inner.size.x / slot_art_px)), minf(art.y, floorf(inner.size.y / slot_art_px)))
-		var src := Rect2(((art - seen) * 0.5).floor() * tpx, seen * tpx)
-		var dst: Vector2 = seen * slot_art_px
-		draw_texture_rect_region(custom_texture, Rect2((inner.position + (inner.size - dst) * 0.5).round(), dst), src)
+		var dst: Rect2 = slot_icon_rect(inner, art, slot_art_px)
+		draw_texture_rect(custom_texture, dst, false)
 		return
 	var scale_factor: float = min(inner.size.x / tex_size.x, inner.size.y / tex_size.y)
 	var draw_size: Vector2 = tex_size * scale_factor

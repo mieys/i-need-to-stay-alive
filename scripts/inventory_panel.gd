@@ -23,15 +23,18 @@ const WEAPON_ICON_TEXTURES := {
 	"gokkusagi": preload("res://assets/weapons/yeni/gokkusagi.png"),
 	"mizrak": preload("res://assets/weapons/zanaat/mizrak_L1.png"),
 	"kalkan": preload("res://assets/weapons/zanaat/kalkan_L1.png"),
+	"mincika": preload("res://assets/weapons/mincika/mincika.png"),
+	"katana": preload("res://assets/weapons/katana/ikon.png"),
 	"yinyang": preload("res://assets/weapons/yeni/yinyang_kure.png"),
 	"pompali": preload("res://assets/weapons/pompali/icon.png"),
 	"makineli": preload("res://assets/weapons/makineli/icon.png"),
+	"civi": preload("res://assets/weapons/civi/ikon.png"),
 }
 const WEAPON_NAMES := {
 	"dagger": "Bıçak", "fire_staff": "Ateş Asası", "lightning_staff": "Yıldırım Asası", "tabanca": "Tabanca",
 	"tuftuf": "Zehir Asası", "tufek": "Tüfek", "arcane": "Arcane Asası", "yay": "Yay",
 	"crossbow": "Arbalet", "boomerang": "Çakram", "buz_asasi": "Buz Asası", "fisek": "Dinamit",
-	"pence": "Tırpan", "topuz": "Balyoz", "uzunkilic": "Uzunkılıç", "gokkusagi": "Gökkuşağı Asası", "mizrak": "Mızrak", "kalkan": "Kalkan", "yinyang": "Sihirli Küre", "pompali": "Pompalı Tüfek", "makineli": "Hafif Makineli Tüfek",
+	"pence": "Tırpan", "topuz": "Balyoz", "uzunkilic": "Uzunkılıç", "katana": "Katana", "gokkusagi": "Gökkuşağı Asası", "mizrak": "Mızrak", "kalkan": "Kalkan", "mincika": "Mıncıka", "yinyang": "Sihirli Küre", "pompali": "Pompalı Tüfek", "makineli": "Hafif Makineli Tüfek", "civi": "Ninja Çivisi",
 }
 
 const ITEM_TINTS := {
@@ -1338,7 +1341,7 @@ func _ch_tier_col(t: int) -> Color:
 
 
 func _ch_weapon_tex(key: String, tier: int) -> Texture2D:
-	var t: Texture2D = WeaponTierArt.texture(key, tier)
+	var t: Texture2D = WeaponTierArt.texture(key, tier) if key != "mincika" and key != "katana" else null
 	return t if t != null else WEAPON_ICON_TEXTURES.get(key)
 
 

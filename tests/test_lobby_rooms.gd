@@ -4,7 +4,6 @@ extends Node
 ## oda listesindeki şifre sorusu ve yüz portreli karakter kartı. Gerçek ağ akışı (şifre/dolu/atma) iki-üç süreçli denetimde:
 ## tools/mp_audit/run_audit.ps1 -Mode lobby.
 
-const CardScript: GDScript = preload("res://scripts/menu_character_card.gd")
 
 
 func test_lobby_scenes_load() -> void:
@@ -103,20 +102,3 @@ func test_join_shows_ring_spinner() -> void:
 	assert(not ov.visible, "bağlı değilken gelen hata mesajı katmanı kapatır")
 	rb.queue_free()
 	await get_tree().process_frame
-
-
-func test_face_card() -> void:
-	var card: Control = CardScript.new()
-	add_child(card)
-	card.setup(7, Characters.get_def(7), 1.0, true)
-	var faces: int = 0
-	for c in card.get_children():
-		if c is TextureRect:
-			faces += 1
-	assert(faces == 1 and card.get("_preview") == null, "yüz kartında tam boy sprite yok, tek yüz portresi var")
-	card.queue_free()
-	var plain: Control = CardScript.new()
-	add_child(plain)
-	plain.setup(7, Characters.get_def(7), 1.0)
-	assert(plain.get("_preview") != null, "tek oyunculu kart eskisi gibi tam boy sprite")
-	plain.queue_free()

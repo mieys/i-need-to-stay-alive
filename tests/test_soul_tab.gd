@@ -95,9 +95,9 @@ func test_ear_opens_only_on_gain_and_closes_again() -> void:
 func test_every_gain_kind_has_a_reason() -> void:
 	assert(SoulTabScript.reason_text("time:1", 7) == "7. dakika", "dakika kazancı oyunun dakikasını yazar")
 	assert(SoulTabScript.reason_text("tier:3", 7) == "Kademe 3" and SoulTabScript.reason_text("layer:2", 7) == "Kat 2")
-	assert(SoulTabScript.reason_text("contract:0", 7) == "Görev" and SoulTabScript.reason_text("quest:0", 7) == "Görev" and SoulTabScript.reason_text("achievement:0", 7) == "Başarım" and SoulTabScript.reason_text("victory:0", 7) == "Zafer")
+	assert(SoulTabScript.reason_text("achievement:0", 7) == "Başarım" and SoulTabScript.reason_text("victory:0", 7) == "Zafer")
 	var src: String = FileAccess.get_file_as_string("res://scripts/main.gd")
-	for kind: String in ["contract", "quest", "victory", "achievement"]:
+	for kind: String in ["victory", "achievement"]:
 		assert(src.contains("\"%s\", 0)" % kind), "kazanç türü hâlâ aynı adla geliyor: %s" % kind)
 
 

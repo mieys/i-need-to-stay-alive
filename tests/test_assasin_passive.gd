@@ -244,14 +244,13 @@ func test_e_plays_the_dash_pose_in_the_dash_direction() -> void:
 	_cleanup()
 
 
-func test_skills_no_longer_give_crit_or_speed() -> void:
+func test_dash_gives_no_crit_or_speed() -> void:
 	var p := _make_player()
 	p.item_shield_max = 1000.0
 	p.item_shield_hp = 1000.0
 	var speed0: float = p.get_effective_move_speed()
 	p._try_assasin_dash2()
-	p._activate_skill()
-	assert(not p.assasin_mastery_active() and p.assasin_mastery_crit_bonus() == 0.0, "eski Bıçak Uzmanlığı kalktı")
+	assert(not p.assasin_ambush_active() and p.assasin_ambush_crit_bonus() == 0.0, "eski Bıçak Uzmanlığı kalktı")
 	assert(is_equal_approx(p.get_effective_move_speed(), speed0), "yetenek sonrası hız artışı yok")
 	assert(p.get_node_or_null("AssasinPassiveFx") == null, "eski pasif görseli yok")
 	_cleanup()

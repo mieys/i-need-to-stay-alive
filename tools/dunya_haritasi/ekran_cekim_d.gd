@@ -1,7 +1,8 @@
 extends SceneTree
 
-## DÜNYA HARİTASI "D Sisli Keşif" ekran çekimi (madde 1068): örnek durum ada bitti, çöl açık + seçili, bataklık / dağ kilitli;
+## DÜNYA HARİTASI ekran çekimi: örnek durum ada bitti, çöl açık + seçili, bataklık / dağ kilitli;
 ## sonra oylama kipi. Kayıt geçici dosyada (meta.cfg'ye dokunmaz). Çıktı tools/dunya_haritasi/out/d_ekran_*.png.
+## DUNYA_DIL=en / DUNYA_MOBIL=1 ortam değişkenleri: dil ve dokunmatik düzen.
 ## Kullanım: powershell -ExecutionPolicy Bypass -File tools/dunya_haritasi/uret.ps1 -Script ekran_cekim_d.gd
 
 const META_TMP := "user://ekran_cekim_d_meta.cfg"
@@ -33,7 +34,14 @@ func _shot(name: String) -> void:
 
 func _run() -> void:
 	await process_frame
-	DisplayServer.window_set_size(Vector2i(1920, 1080))
+	root.mode = Window.MODE_WINDOWED
+	root.content_scale_size = Vector2i(1920, 1080)
+	root.size = Vector2i(1920, 1080)
+	var dil: String = OS.get_environment("DUNYA_DIL")
+	(load("res://scripts/localization.gd") as GDScript).call("apply", dil if dil != "" else "tr")
+	var mobil: bool = OS.get_environment("DUNYA_MOBIL") == "1"
+	if mobil:
+		(load("res://scripts/mobile_ui.gd") as GDScript).set("enabled", true)
 	AudioServer.set_bus_mute(0, true)
 	root.get_node("UISound").set("show_fps", false)
 	var mp: GDScript = load("res://scripts/meta_progress.gd")
@@ -68,7 +76,18 @@ func _run() -> void:
 	voter.call("set_votes", {1: "col_ada", 2: "dort_kose", 3: "col_ada"}, 1, 3)
 	await _wait(0.3)
 	await _shot("d_ekran_2_oylama.png")
+	voter.queue_free()
 	nm.set("lobby_players", {})
+	for m: String in ["col_ada", "bataklik_ada", "kis_ada"]:
+		mp.call("mark_map_cleared", m)
+		mp.call("mark_map_revealed", m)
+	for m: String in ["dort_kose", "kis_ada", "iki_ada"]:
+		var acik: Control = (load("res://scripts/world_map_screen.gd") as GDScript).new()
+		acik.set("initial_map", m)
+		cs.add_child(acik)
+		await _wait(0.4)
+		await _shot("d_ekran_3_%s.png" % m)
+		acik.queue_free()
 	mp.call("set_path_override", "")
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(META_TMP))
 	quit()

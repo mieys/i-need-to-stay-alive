@@ -1,6 +1,6 @@
 extends Node
 
-## DÜNYA HARİTASI seçim ekranı ("D Sisli Keşif", madde 1068; eski "B Atlas Defteri" madde 606): paket parçalarından dizilmiş harita,
+## DÜNYA HARİTASI seçim ekranı (La Petite Tile paketinden altıgen karolarla dizilmiş harita),
 ## haritalar sırayla açılır (ada -> çöl -> bataklık -> dağ), kilitli bölge bulut altında + adı yok, YOLA ÇIK sinyali,
 ## çok oyunculu OYLAMA kipi (madde 620); host->istemci RPC'sinin gövdesi.
 
@@ -24,7 +24,7 @@ func _meta_reset() -> void:
 
 
 func test_every_selectable_map_has_marker_and_cloud() -> void:
-	## Yeni harita seçilebilir yapıldıysa: tools/dunya_haritasi/d_harita.py (IDS / CLOUD_PLACE) + Screen.MARKERS + MapProfiles.UNLOCK_ORDER.
+	## Yeni harita seçilebilir yapıldıysa: tools/dunya_haritasi/d_harita.py (MK / bulut maskesi) + Screen.MARKERS + MapProfiles.UNLOCK_ORDER.
 	assert(Screen.map_ids() == MapProfiles.selectable_ids())
 	for id: String in MapProfiles.selectable_ids():
 		assert(Screen.MARKERS.has(id), "haritada işaret yok: " + id)

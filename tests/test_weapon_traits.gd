@@ -16,17 +16,20 @@ const WeaponTraitsScript: GDScript = preload("res://scripts/weapon_traits/weapon
 const EXPECTED := {
 	"dagger": "kanayan_kesikler", "pence": "kanli_pence", "topuz": "sismik_dalga", "uzunkilic": "wind_sword",
 	"fire_staff": "ates_nefesi", "lightning_staff": "zincir_yildirim", "tabanca": "seken_kursun", "tuftuf": "sicrayan_zehir", ## madde 592 (Bulaşıcı Salgı yerine)
-	"tufek": "delici_mermi", "arcane": "yankilanan_buyu", "yay": "uclu_ok", "crossbow": "balista", ## madde 553 (Zincir Cıvata yerine, kullanıcı balista görselini seçti)
-	"boomerang": "seken_celik", "buz_asasi": "kirik_buz", "fisek": "kivilcim_yagmuru", ## madde 591 (Çifte Dönüş yerine, öneri onaylandı)
+	"tufek": "delici_mermi", "arcane": "yankilanan_buyu", "yay": "uclu_ok", "crossbow": "ucan_les", ## Balista yerine (kullanıcı prototipten seçti, 2026-12-24)
+	"boomerang": "celik_testere", "buz_asasi": "kirik_buz", "fisek": "kivilcim_yagmuru",
 	"mizrak": "cirit", ## madde 305 (öneri kullanıcıya sunuldu, onaylandı)
 	"gokkusagi": "goz_kamastiran", ## madde 306 (Gökkuşağı Asası, öneri onaylandı)
+	"mincika": "ayaklari_yerden",
+	"katana": "sessiz_kesik",
 	"kalkan": "siper", ## madde 338 (Kalkan, öneri kişisel + sabit kalkanla onaylandı)
 	"yinyang": "denge", ## madde 334 (Yin Yang Kitabı, öneri menzilsiz kalkanla onaylandı)
 	"pompali": "dip_atis", ## madde 448 (Pompalı Tüfek, öneri onaylandı)
+	"civi": "civi_tuzagi",
 	"makineli": "kizisan_namlu", ## madde 652 (Makineli, kullanıcı tasarımı: hızlanan şarjör)
 }
 const NEW_IDS := ["kanayan_kesikler", "kanli_pence", "zincir_yildirim", "seken_kursun", "sicrayan_zehir", "delici_mermi", "yankilanan_buyu",
-	"uclu_ok", "balista", "seken_celik", "kirik_buz", "kivilcim_yagmuru", "cirit", "siper", "denge", "dip_atis", "kizisan_namlu"]
+	"uclu_ok", "ucan_les", "celik_testere", "kirik_buz", "kivilcim_yagmuru", "cirit", "siper", "ayaklari_yerden", "denge", "dip_atis", "kizisan_namlu", "civi_tuzagi", "sessiz_kesik"]
 const RUN_TIME := 4.0
 const ENEMY_HP := 60000.0
 
@@ -76,17 +79,15 @@ func test_new_definitions_have_four_upgrades_and_a_final() -> void:
 		assert(ResourceLoader.exists(WeaponTraitsScript.script_path(id)) or id == "delici_mermi", "%s: davranış scripti yerinde olmalı (delici_mermi tamamen ortak anahtarlarla)" % id)
 
 
-func test_balista_numbers() -> void:
-	## madde 553: temel her 4. atış / %150 SG / 70 birim; 4 geliştirme -> her 3. atış, %200, 91 birim, 0,5 sn sersemlik; final ikinci ok.
-	var base: Dictionary = EnchantDefs.resolve({"id": "balista", "ups": [], "final": false}, "crossbow")
-	assert(int(base["bal_every"]) == 4 and is_equal_approx(float(base["bal_ap"]), 1.5) and is_equal_approx(float(base["bal_radius"]), 70.0), "temel sayılar: %s" % str(base))
-	assert(is_zero_approx(float(base["bal_stun"])) and is_zero_approx(float(base["bal_second"])), "temelde sersemlik/ikinci ok yok")
-	var ups: Dictionary = EnchantDefs.resolve({"id": "balista", "ups": [0, 1, 2, 3], "final": false}, "crossbow")
-	assert(int(ups["bal_every"]) == 3 and is_equal_approx(float(ups["bal_ap"]), 2.0) and is_equal_approx(float(ups["bal_radius"]), 91.0)
-			and is_equal_approx(float(ups["bal_stun"]), 0.5) and is_zero_approx(float(ups["bal_second"])), "4 geliştirme: %s" % str(ups))
-	var full: Dictionary = EnchantDefs.resolve({"id": "balista", "ups": [0, 1, 2, 3], "final": true}, "crossbow")
-	assert(is_equal_approx(float(full["bal_second"]), 1.0), "final ikinci ok ekler")
-	assert(not ResourceLoader.exists("res://scripts/weapon_traits/zincir_civata.gd"), "Zincir Cıvata kaldırıldı")
+func test_ucan_les_numbers() -> void:
+	var base: Dictionary = EnchantDefs.resolve({"id": "ucan_les", "ups": [], "final": false}, "crossbow")
+	assert(is_equal_approx(float(base["les_ap"]), 0.6) and is_equal_approx(float(base["les_dist"]), 120.0) and is_equal_approx(float(base["les_width"]), 13.0), "temel sayılar: %s" % str(base))
+	assert(is_zero_approx(float(base["les_stun"])) and not bool(base["les_bounce"]), "temelde sersemlik / sekme yok")
+	var ups: Dictionary = EnchantDefs.resolve({"id": "ucan_les", "ups": [0, 1, 2, 3], "final": false}, "crossbow")
+	assert(is_equal_approx(float(ups["les_ap"]), 0.85) and is_equal_approx(float(ups["les_dist"]), 170.0) and is_equal_approx(float(ups["les_width"]), 18.2)
+			and is_equal_approx(float(ups["les_stun"]), 0.5) and not bool(ups["les_bounce"]), "4 geliştirme: %s" % str(ups))
+	assert(bool(EnchantDefs.resolve({"id": "ucan_les", "ups": [0, 1, 2, 3], "final": true}, "crossbow")["les_bounce"]), "final sektirir")
+	assert(not ResourceLoader.exists("res://scripts/weapon_traits/balista.gd"), "Balista kaldırıldı")
 
 
 func test_new_weapon_entry_and_ensure_trait() -> void:
@@ -321,14 +322,14 @@ func _run_trait(key: String) -> Dictionary:
 			notes += " ok=%d" % arrows
 			if attacks >= 3 and arrows < attacks + 2:
 				fails.append("yelpaze okları yok: %d ok / %d saldırı" % [arrows, attacks])
-		"balista":
-			notes += " ok=%d" % int(beh.get("drops"))
-			if attacks >= 4 and int(beh.get("drops")) < 1:
-				fails.append("balista oku hiç düşmedi (%d saldırı)" % attacks)
-		"seken_celik":
-			notes += " sekme=%d" % int(beh.get("bounces"))
-			if attacks >= 2 and int(beh.get("bounces")) < 1:
-				fails.append("çakram hiç sekmedi (%d saldırı, 8 düşman 55-95 birimde)" % attacks)
+		"ucan_les":
+			## Bu düzende yaratıklar ölmez -> uçuş ayrı testte (test_ucan_les.gd); burada ölmeyen yaratık FIRLAMAMALI.
+			if int(beh.get("launches")) != 0:
+				fails.append("ölmeyen yaratık fırladı")
+		"celik_testere":
+			notes += " testere=%d" % int(beh.get("saws"))
+			if attacks >= 1 and int(beh.get("saws")) < 1:
+				fails.append("testere hiç açılmadı (%d saldırı, 8 düşman 55-95 birimde)" % attacks)
 		"kirik_buz":
 			notes += " patlama=%d" % int(beh.get("blasts")) ## madde 914: taban donmaz, her isabette alan patlaması açar
 			if attacks >= 1 and int(beh.get("blasts")) < 1:

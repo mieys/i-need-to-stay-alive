@@ -83,7 +83,7 @@ func test_pages_build_on_first_open_and_fit_the_width() -> void:
 		assert(page.visible)
 		assert(page.get_child(0).get_combined_minimum_size().x <= DebugMenuScript.PANEL_W - 42.0,
 				"%s sayfası taşmıyor: %f" % [DebugMenuScript.TABS[i], page.get_child(0).get_combined_minimum_size().x])
-	assert((menu.get("_weapon_buttons") as Dictionary).size() == 21 and (menu.get("_item_buttons") as Dictionary).size() == Items.DEFS.size())
+	assert((menu.get("_weapon_buttons") as Dictionary).size() == (load("res://scripts/weapon_catalog.gd") as GDScript).get("KEYS").size() and (menu.get("_item_buttons") as Dictionary).size() == Items.DEFS.size())
 	_cleanup()
 
 

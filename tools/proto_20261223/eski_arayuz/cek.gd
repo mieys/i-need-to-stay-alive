@@ -77,7 +77,7 @@ func _run() -> void:
 	if _want("ipucu"):
 		var hud: Node = main.get("hud")
 		p.call("apply_stun", 30.0)
-		p.call("apply_pvp_slow", 0.3, 40.0)
+		p.call("apply_move_slow", 0.3, 40.0)
 		await _wait(0.6)
 		var row: Node = hud.get("status_debuff_row")
 		if row.get_child_count() > 0:

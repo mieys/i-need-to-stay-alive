@@ -11,9 +11,9 @@ const SIDE_FRAME_START: Array[int] = [0, 18]
 const FLAME_FALLBACK_BODY := Rect2(-8.0, -14.0, 16.0, 24.0)
 const OLD_FIRE_FRAME_H := 124.0
 const SMOKE_VARIANTS := [
-	preload("res://assets/generated/fx_burn_smoke_a_frames.tres"),
-	preload("res://assets/generated/fx_burn_smoke_b_frames.tres"),
-	preload("res://assets/generated/fx_burn_smoke_c_frames.tres"),
+	preload("res://assets/fx/yer_tutucu/fx_burn_smoke_a_frames.tres"),
+	preload("res://assets/fx/yer_tutucu/fx_burn_smoke_b_frames.tres"),
+	preload("res://assets/fx/yer_tutucu/fx_burn_smoke_c_frames.tres"),
 ]
 
 const FIRE_OPACITY := 1.0

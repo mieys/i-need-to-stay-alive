@@ -5,12 +5,12 @@ const DELAY := 1.2
 const LevelSpecialCardsScript := preload("res://scripts/level_special_cards.gd")
 
 const BASE_VALUE := {
-	"damage": 1.0, "fire_rate": 0.95, "max_health": 0.9, "shield_amount": 0.8, "cooldown_reduction": 0.8,
+	"damage": 1.0, "fire_rate": 0.95, "max_health": 0.9, "shield_amount": 0.8, "shield_flat": 0.8, "cooldown_reduction": 0.8,
 	"crit_chance": 0.75, "lifesteal": 0.7, "health_regen": 0.6, "dodge": 0.6,
 	"speed": 0.5, "luck": 0.45, "exp_gain": 0.45, "shield_regen": 0.6, "heal_power": 0.5,
 }
 const PLAIN_COST_DISCOUNT := 0.85
-const DEFENSIVE := ["max_health", "health_regen", "lifesteal", "shield_amount", "shield_regen", "dodge"]
+const DEFENSIVE := ["max_health", "health_regen", "lifesteal", "shield_amount", "shield_flat", "shield_regen", "dodge"]
 const CAPPED_STAT := {"dodge": "dodge_chance", "crit_chance": "crit_chance_bonus", "cooldown_reduction": "cooldown_reduction_percent"}
 const LOW_HEALTH_RATIO := 0.5
 const LOW_HEALTH_DEF_MULT := 1.5

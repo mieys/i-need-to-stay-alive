@@ -7,6 +7,7 @@ const SpawnerScript: GDScript = preload("res://scripts/enemy_spawner.gd")
 const AbilitiesScript: GDScript = preload("res://scripts/enemy_abilities.gd")
 const KitScript: GDScript = preload("res://scripts/wendigo_boss.gd")
 const BossBarArtScript: GDScript = preload("res://scripts/boss_bar_art.gd")
+const BossSfxScript: GDScript = preload("res://scripts/boss_sfx.gd")
 
 var _made: Array[Node] = []
 
@@ -19,6 +20,17 @@ class FakePlayer extends Node2D:
 
 	func take_special_damage(amount: float, _source: Node2D, kind: String) -> void:
 		hits.append([amount, kind])
+
+
+class FakeBoss extends Node2D:
+	var is_dead: bool = false
+	var ability_move_lock: float = 0.0
+	var _ranged_timer: float = 0.0
+	var sounds: Array = []
+
+	func emit_ability_vfx(_kind: String, data: Dictionary) -> void:
+		if data.get("k") == "sfx":
+			sounds.append(data.get("s"))
 
 
 func _cleanup() -> void:
@@ -204,4 +216,46 @@ func test_slam_drops_rocks_on_the_player_and_they_hit_for_130() -> void:
 		if h[1] == "rock" and h[0] == KitScript.ROCK_DAMAGE:
 			rock_hits += 1
 	assert(rock_hits >= 1, "kaya ROCK_DAMAGE (104) hasar: %s" % str(player.hits))
+	_cleanup()
+
+
+func test_kit_emits_one_sound_per_move_and_grunts_while_idle() -> void:
+	_cleanup()
+	get_tree().current_scene = self
+	var boss := FakeBoss.new()
+	_add(boss)
+	var kit: RefCounted = KitScript.new()
+	kit.setup(boss)
+	_player(Vector2(300, 100))
+	kit._vine_cd = 999.0
+	kit._rock_cd = 999.0
+	for i in range(int(KitScript.IDLE_SFX_FIRST * 60.0) + 2):
+		kit.process(1.0 / 60.0, null, 300.0)
+	assert(boss.sounds == ["wendigo_idle"], "boş anda homurtu: %s" % str(boss.sounds))
+	boss.sounds.clear()
+	kit._vine_cd = 0.0
+	for i in range(75):
+		kit.process(1.0 / 60.0, null, 300.0)
+	assert(boss.sounds == ["wendigo_vines"], "üç sarmaşık dalgasına tek ses: %s" % str(boss.sounds))
+	boss.sounds.clear()
+	kit._vine_cd = 999.0
+	kit._busy = 0.0
+	kit._rock_cd = 0.0
+	for i in range(50):
+		kit.process(1.0 / 60.0, null, 300.0)
+	assert(boss.sounds == ["wendigo_slam", "wendigo_rocks"], "vurma, sonra tek kaya sesi: %s" % str(boss.sounds))
+	_cleanup()
+
+
+func test_spawned_wendigo_has_step_sounds_and_claw_hit_matches_the_recording() -> void:
+	var sp: Node = _spawner()
+	var b: Node = _boss(sp, Vector2(500, 500))
+	assert(b._is_wendigo, "wendigo sahnesi tanınır")
+	var steps: int = 0
+	for c: Node in b.get_children():
+		if c.get_script() != null and str(c.get_script().resource_path).ends_with("wendigo_steps.gd"):
+			steps += 1
+	assert(steps == 1, "tek adım sesi düğümü: %d" % steps)
+	assert(absf(b._melee_hit_delay - BossSfxScript.WENDIGO_CLAW_HIT) < 0.05, "pençe sesinin vuruşu isabet anında: %.3f" % b._melee_hit_delay)
+	b._play_attack_sfx()
 	_cleanup()

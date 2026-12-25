@@ -545,8 +545,6 @@ func _on_root_arrive(e: Variant) -> void:
 
 
 func _try_revive() -> void:
-	if preload("res://scripts/pvp/game_mode.gd").is_pvp():
-		return
 	if not is_instance_valid(caster) or not caster.has_method("oakley_tree_revive_ally"):
 		return
 	for p: Node in get_tree().get_nodes_in_group("remote_allies"):

@@ -5,6 +5,7 @@ extends Node
 const Q: GDScript = preload("res://scripts/menu_quests.gd")
 const Contracts: GDScript = preload("res://scripts/contracts.gd")
 const PanelScript: GDScript = preload("res://scripts/menu_quest_panel.gd")
+const Meta: GDScript = preload("res://scripts/meta_progress.gd")
 const DAY_S := 86400
 ## 2026-12-21 Pazartesi 12:00
 const MONDAY := 1797854400
@@ -163,18 +164,99 @@ func test_panel_tabs_show_rows() -> void:
 		await get_tree().process_frame
 		var list: Node = p.find_child("List", true, false)
 		var counts: Array[int] = []
+		var fits: bool = true
 		for i in 3:
 			(p.find_child("Tab%d" % i, true, false) as Button).pressed.emit()
 			counts.append(list.get_child_count())
+			await get_tree().process_frame
+			await get_tree().process_frame
+			if i < 2:
+				fits = fits and (list as Control).size.y <= (list.get_parent() as Control).size.y
 		var corner: String = (p.find_child("Corner", true, false) as Label).text
-		var limit: float = 1080.0 - 136.0 - 320.0
+		var limit: float = 1080.0 - 136.0 - 320.0 if big else 1080.0 - 56.0 - 168.0 - 24.0
 		var h: float = p.size.y
 		p.queue_free()
 		await get_tree().process_frame
 		assert(counts[0] == 3 and counts[1] == 3 and counts[2] >= 7, "sekme satırları: %s" % str(counts))
+		assert(fits, "üç kâğıt kaydırmadan sığar")
 		assert(corner.begins_with("0 / "), "harita sekmesi sayacı: " + corner)
 		assert(h <= limit, "panel alttaki karta taşmaz: %f" % h)
 	Contracts.set_path_override("")
+	_end()
+
+
+func test_reward_waits_until_claimed() -> void:
+	_begin()
+	var f: Array = _day_with(Q.KILLS, Q.TOTAL)
+	var now: int = f[0]
+	var d: Dictionary = f[1]
+	var id: String = str(d["id"])
+	Q.note_run(_s(int(d["target"]), 60.0), {}, true, now)
+	var data: Dictionary = Q.load_all(now)
+	assert(Q.is_done(data, d) and Q.is_ready(data, d), "biter ama ödülü bekler")
+	var later: int = now + 3 * DAY_S
+	var old: Array[Dictionary] = Q.ready_defs(Q.load_all(later), Q.DAY)
+	assert(old.size() == 1 and str(old[0]["id"]) == id and Q.text_of(old[0]) == Q.text_of(d), "gün değişince ödül kaybolmaz: " + str(old))
+	assert(Q.claim(id, later) == int(d["shards"]), "ödül alınır")
+	assert(Q.claim(id, later) == 0, "ikinci kez alınmaz")
+	data = Q.load_all(now)
+	assert(Q.is_done(data, d) and not Q.is_ready(data, d) and Q.ready_defs(data, Q.DAY).is_empty(), "alındıktan sonra bitmiş kalır")
+	assert(Q.claim("yok", now) == 0 and Q.def_from_id("dayx_9").is_empty(), "bozuk kimlik")
+	_end()
+
+
+func test_panel_claim_button_pays_once() -> void:
+	_begin()
+	var ctmp: String = "user://test_quests_c_%d.cfg" % Time.get_ticks_usec()
+	Contracts.set_path_override(ctmp)
+	var mtmp: String = "user://test_quests_m_%d.cfg" % Time.get_ticks_usec()
+	Meta.set_path_override(mtmp)
+	var now: int = Q.local_now()
+	var ids: Array[String] = []
+	for d: Dictionary in Q.defs(Q.DAY, now):
+		ids.append(str(d["id"]))
+	Q._save({"progress": {}, "ready": {ids[0]: 15, "day100_1": 20}, "paid": {}})
+	Contracts._save({"progress": {}, "ready": {"dk_kills": 30}, "done": {}})
+	var before: int = Meta.shards()
+	var p: Control = PanelScript.new()
+	add_child(p)
+	await get_tree().process_frame
+	var got: Array[int] = []
+	p.connect("claimed", func(n: int) -> void: got.append(n))
+	var list: Node = p.find_child("List", true, false)
+	var rows: int = list.get_child_count()
+	await get_tree().process_frame
+	var row_fits: Callable = func(q: Control, l: Node) -> bool: return l.get_children().all(func(r: Control) -> bool: return r.size.y <= float(q.call("_row_h")))
+	var fits: bool = row_fits.call(p, list)
+	var wide: Control = PanelScript.new(true)
+	add_child(wide)
+	for i in 3:
+		await get_tree().process_frame
+	var wide_fits: bool = row_fits.call(wide, wide.find_child("List", true, false))
+	wide.queue_free()
+	var marks: Array = [0, 1, 2].map(func(i: int) -> bool: return p.find_child("Tab%d" % i, true, false).get_meta("ready"))
+	for i in 2:
+		(list.find_child("Claim", true, false) as Button).pressed.emit()
+		await get_tree().process_frame
+	var left: Node = list.find_child("Claim", true, false)
+	var day_mark: bool = p.find_child("Tab0", true, false).get_meta("ready")
+	(p.find_child("Tab2", true, false) as Button).pressed.emit()
+	(list.find_child("Claim", true, false) as Button).pressed.emit()
+	await get_tree().process_frame
+	var after: int = Meta.shards()
+	p.queue_free()
+	await get_tree().process_frame
+	for path: String in [ctmp, mtmp]:
+		for suffix: String in ["", ".bak", ".tmp"]:
+			if FileAccess.file_exists(path + suffix):
+				DirAccess.remove_absolute(ProjectSettings.globalize_path(path + suffix))
+	Contracts.set_path_override("")
+	Meta.set_path_override("")
+	assert(fits and wide_fits, "ödülü hazır satır kendi payını aşmaz")
+	assert(rows == 4, "eski günden kalan ödül de listede: %d" % rows)
+	assert(marks == [true, false, true], "sekme işaretleri: " + str(marks))
+	assert(left == null and not day_mark, "alınan düğme kaybolur")
+	assert(got.size() == 3 and after - before == got[0] + got[1] + got[2] and after - before >= 65, "kıymık yatar: %s %d" % [got, after - before])
 	_end()
 
 

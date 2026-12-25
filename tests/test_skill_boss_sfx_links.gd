@@ -10,6 +10,7 @@ const EventSfx := preload("res://scripts/event_sfx.gd")
 const BossSfx := preload("res://scripts/boss_sfx.gd")
 const PumpkinBoss := preload("res://scripts/pumpkin_boss.gd")
 const MinotaurSteps := preload("res://scripts/minotaur_steps.gd")
+const WendigoSteps := preload("res://scripts/wendigo_steps.gd")
 const CreatureAmbientSound := preload("res://scripts/creature_ambient_sound.gd")
 
 
@@ -186,3 +187,21 @@ func test_pumpkin_dash_and_summon_layers_are_synced() -> void:
 	assert(absf(float(summon[1][1]) + BossSfx.SWEEP_PEAK - PumpkinBoss.SUMMON_WINDUP) < 0.001, "süpürme minyonlar çıkarken")
 	assert(BossSfx.layers("summon", 0, false).size() == 2, "ses bekleme süresindeyken yalnız kitap + süpürge")
 	assert(BossSfx.layers("ring_p2").size() == BossSfx.layers("ring").size() * 2, "faz 2 ikinci halkanın da sesi var")
+
+
+func test_wendigo_sounds_are_linked() -> void:
+	var paths: Array[String] = ["res://assets/audio/creature_death/wendigo_1.wav"]
+	for s: Array in [BossSfx.WENDIGO_IDLE, BossSfx.WENDIGO_STEP, BossSfx.WENDIGO_CLAW, BossSfx.WENDIGO_VINES, BossSfx.WENDIGO_SLAM, BossSfx.WENDIGO_ROCKS]:
+		paths.append(BossSfx.DIR + str(s[0]))
+	for p: String in paths:
+		assert(load(p) is AudioStream, "eksik ses: %s" % p)
+		assert(WarmListScript.PATHS.has(p), "ısınma listesinde yok: %s" % p)
+	for ev: String in ["wendigo_idle", "wendigo_vines", "wendigo_slam", "wendigo_rocks"]:
+		var ls: Array = BossSfx.layers(ev)
+		assert(ls.size() == 1 and float(ls[0][1]) == 0.0, "tek katman, gecikmesiz: %s" % ev)
+	assert(not CreatureDeathSound.ALIASES.has("wendigo"), "wendigo artık ağaç sesiyle ölmez")
+	assert(CreatureDeathSound.sound_key("wendigo", "wendigo1") == "wendigo")
+	assert(CreatureDeathSound._streams_for("wendigo").size() == 1)
+	assert(CreatureDeathSound.pitch_for("wendigo", true) == 1.0, "kendi kaydı kalınlaştırılmaz")
+	assert(WendigoSteps.step_column(0, 1), "ayak yere 1. karede basar")
+	assert(not WendigoSteps.step_column(1, 1) and not WendigoSteps.step_column(2, 3))

@@ -72,8 +72,8 @@ func item_on_crit(crit_damage: float) -> void:
 	_fwd("item_on_crit", [crit_damage])
 
 
-func assasin_mastery_crit_bonus() -> float:
-	return float(_fwd("assasin_mastery_crit_bonus", [], 0.0))
+func assasin_ambush_crit_bonus() -> float:
+	return float(_fwd("assasin_ambush_crit_bonus", [], 0.0))
 
 
 func evo_weapon_hit(weapon: Node, target: Node2D, dmg: float, dir: Vector2) -> void:

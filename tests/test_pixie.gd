@@ -42,6 +42,7 @@ func _ally(at: Vector2) -> Node:
 	add_child(rp)
 	_spawned.append(rp)
 	rp.global_position = at
+	rp.set("_target_position", at)
 	rp.set("max_health", 1000.0)
 	rp.set("health", 100.0)
 	rp.set("item_shield_max", 1000.0)
@@ -177,9 +178,6 @@ func test_wish_opens_free_and_picks() -> void:
 	var sh: float = player.item_shield_hp
 	player._pixie_toggle_wish()
 	assert(player._pixie_wish_left > 0.0 and player.skill3_state == "ready" and player.item_shield_hp == sh, "seçim bedelsiz açılır")
-	player._pixie_toggle_wish()
-	assert(player._pixie_wish_left == 0.0 and player.skill3_state == "ready", "tekrar R kapatır")
-	player._pixie_toggle_wish()
 	player._process_pixie(PM.R_CHOICE_TIME + 0.1)
 	assert(player._pixie_wish_left == 0.0 and player.skill3_state == "ready", "süre dolunca bedelsiz kapanır")
 	player._pixie_toggle_wish()
@@ -255,8 +253,184 @@ func test_ally_buff_on_other_character() -> void:
 	_cleanup()
 
 
+func _open_form(player: Node) -> void:
+	player._pixie_toggle_wish()
+	player._pixie_toggle_wish()
+
+
+func test_form_numbers() -> void:
+	assert(is_equal_approx(PM.form_stats(0.0), 1.0) and is_equal_approx(PM.form_stats(200.0), 1.1) and is_equal_approx(PM.form_stats(4000.0), 3.0), "20 güçte +%1, tavansız")
+	assert(PM.SELF_SOURCES.size() == PM.KINDS and PM.SOUNDS.size() == PM.KINDS and PM.SOUND_DB.size() == PM.KINDS and PM.STATUS.size() == PM.KINDS and PM.ICONS.size() == PM.KINDS, "tablolar tam")
+
+
+func test_second_r_picks_form_and_doubles_stats() -> void:
+	var player: Node = _make_player()
+	await _phys(2)
+	player.set_process(false)
+	player.set_physics_process(false)
+	player.health = 500.0
+	player.item_health_regen = 10.0
+	var regen: float = player.get_health_regen_per_sec()
+	var aps: float = player.get_attack_interval_mult()
+	var crit: float = player.crit_chance_bonus
+	var dodge: float = player.dodge_chance
+	_open_form(player)
+	assert(player.skill3_state == "active" and player._pixie_wish_left == 0.0, "ikinci R dileği seçer")
+	assert(is_equal_approx(player.skill3_timer, PM.FORM_DURATION) and is_equal_approx(player._pixie_left[PM.WISH_FORM], 10.0), "tek başınayken de 10 sn: %s" % str(player.skill3_timer))
+	assert(is_equal_approx(player.pixie_form, 1.1), "oran %110")
+	assert(is_equal_approx(player.damage_bonus, 420.0), "güç: %s" % str(player.damage_bonus))
+	assert(is_equal_approx(player.max_health, 2100.0) and is_equal_approx(player.health, 1050.0), "can oranı korunur: %s / %s" % [str(player.health), str(player.max_health)])
+	assert(is_equal_approx(player.get_health_regen_per_sec(), regen * 2.1), "can yenilenmesi")
+	assert(is_equal_approx(player._current_temp_speed_boost(), 0.25), "%25 hareket")
+	assert(is_equal_approx(player.get_attack_interval_mult(), aps) and player.crit_chance_bonus == crit and player.dodge_chance == dodge, "saldırı hızı, kritik, kaçınma aynı")
+	player._activate_skill2()
+	assert(is_equal_approx(player._current_temp_speed_boost(), 0.50), "uçuşla toplanır")
+	player._process_pixie(7.0)
+	assert(is_equal_approx(player._current_temp_speed_boost(), 0.25), "uçuş bitince form hızı kalır")
+	player._process_pixie(8.1)
+	assert(player.pixie_form == 0.0 and is_equal_approx(player.damage_bonus, 200.0), "güç geri: %s" % str(player.damage_bonus))
+	assert(is_equal_approx(player.max_health, 1000.0) and is_equal_approx(player.health, 500.0), "can geri: %s / %s" % [str(player.health), str(player.max_health)])
+	assert(is_equal_approx(player.get_health_regen_per_sec(), regen) and player.pixie_speed_bonus == 0.0, "yenilenme ve hız geri")
+	_cleanup()
+
+
+func test_form_doubles_mana_shield() -> void:
+	var prev_level: int = GameManager.shield_standart_level
+	var prev_enchant: String = GameManager.shield_enchant
+	GameManager.shield_standart_level = 1
+	GameManager.shield_enchant = ""
+	var player: Node = _make_player()
+	await _phys(2)
+	player.set_process(false)
+	player.set_physics_process(false)
+	player.refresh_shield_stats()
+	var full: float = player.item_shield_max
+	assert(full > 0.0, "kalkan var")
+	player.item_shield_hp = full * 0.5
+	var regen: float = player.get_shield_regen_per_sec()
+	player._pixie_set_form(1.1, 200.0)
+	assert(is_equal_approx(player.item_shield_max, full * 2.1) and is_equal_approx(player.item_shield_hp, full * 1.05), "kalkan oranı korunur")
+	assert(is_equal_approx(player.get_shield_regen_per_sec(), regen * 2.1), "kalkan yenilenmesi")
+	player._pixie_set_form(0.0, 0.0)
+	assert(is_equal_approx(player.item_shield_max, full) and is_equal_approx(player.item_shield_hp, full * 0.5), "kalkan geri")
+	GameManager.shield_standart_level = prev_level
+	GameManager.shield_enchant = prev_enchant
+	_cleanup()
+
+
+func test_form_ends_on_death_and_keeps_joy_consistent() -> void:
+	var player: Node = _make_player()
+	var rp: Node = _ally(Vector2(3080.0, 3000.0))
+	await _phys(2)
+	player.set_process(false)
+	player.set_physics_process(false)
+	rp.set("health", 100.0)
+	rp.set("max_health", 1000.0)
+	player._activate_skill()
+	assert(is_equal_approx(player.damage_bonus, 210.0), "neşe")
+	_open_form(player)
+	assert(is_equal_approx(player.get_pixie_form_power(), 220.0), "oran neşesiz güçten: %s" % str(player.get_pixie_form_power()))
+	assert(is_equal_approx(player.damage_bonus, 441.0), "neşe form gücüne de işler: %s" % str(player.damage_bonus))
+	assert(rp.get_node_or_null("PixieFormFx") == null and is_equal_approx(float(rp.get("max_health")), 1000.0), "dost etkilenmez")
+	player.is_dead = true
+	player.health = 0.0
+	player._process_pixie(0.01)
+	assert(player.pixie_form == 0.0 and is_equal_approx(player.damage_bonus, 200.0) and is_equal_approx(player.max_health, 1000.0) and player.health == 0.0, "ölünce biter")
+	player.is_dead = false
+	_cleanup()
+
+
+func _check_form_fx(host: Node, hover: Callable) -> void:
+	var sprite: AnimatedSprite2D = host.anim
+	var bar: Node = host.get_node("OverheadBar")
+	var bar_y: float = bar.y_offset
+	var size0: Vector2 = sprite.scale
+	Fx.show_buff(host, host, PM.WISH_FORM, 2.0)
+	var fx: Node = host.get_node_or_null("PixieFormFx")
+	assert(fx != null, "form efekti kuruldu")
+	sprite.play("fly_down")
+	for i in 90:
+		fx._process(1.0 / 60.0)
+		hover.call(1.0 / 60.0)
+	assert(is_equal_approx(host.pixie_size, PM.FORM_SIZE) and is_equal_approx(sprite.scale.y, size0.y * PM.FORM_SIZE), "%%22 büyür: %s" % str(sprite.scale))
+	assert(bar.y_offset < bar_y - 10.0 and is_equal_approx(fx.strength(), 1.0) and fx._side == "down", "can barı yükselir, parlar")
+	host._refresh_body_size()
+	sprite.play("idle_down")
+	for i in 80:
+		if is_instance_valid(fx) and not fx.is_queued_for_deletion():
+			fx._process(1.0 / 60.0)
+		hover.call(1.0 / 60.0)
+	assert(fx.is_queued_for_deletion(), "kendini siler")
+	for i in 30:
+		hover.call(1.0 / 60.0)
+	assert(is_equal_approx(host.pixie_size, 1.0) and sprite.scale.is_equal_approx(size0), "eski boy: %s" % str(sprite.scale))
+	assert(is_equal_approx(bar.y_offset, bar_y) and sprite.offset.is_equal_approx(host.cadi_base_offset) and is_zero_approx(host.pixie_hover), "bar ve ayak yerinde")
+
+
+func test_form_fx_grows_and_restores() -> void:
+	var player: Node = _make_player()
+	await _phys(2)
+	player.set_process(false)
+	player.set_physics_process(false)
+	_check_form_fx(player, player._process_pixie_hover)
+	var rp: Node = _ally(Vector2(3100.0, 3000.0))
+	rp.set("character_id", PIXIE)
+	rp.set("char_id", PIXIE)
+	rp.anim.sprite_frames = load(Characters.DEFS[PIXIE]["frames"])
+	rp.set_process(false)
+	rp.set_physics_process(false)
+	_check_form_fx(rp, rp._process_pixie_hover_remote)
+	_cleanup()
+
+
+func test_form_size_combines_with_pet_size() -> void:
+	var player: Node = _make_player()
+	await _phys(2)
+	var s: float = player.anim.scale.y
+	player._set_pet_size_mult(1.15)
+	player.set_pixie_size(1.22)
+	assert(is_equal_approx(player.anim.scale.y, s * 1.15 * 1.22) and is_equal_approx(player.get_pet_size_mult(), 1.15), "ağa yalnız evcil payı gider")
+	player._set_pet_size_mult(1.0)
+	player.set_pixie_size(1.0)
+	assert(is_equal_approx(player.anim.scale.y, s), "ikisi de bitince eski boy")
+	_cleanup()
+
+
+func test_fly_clip_during_form() -> void:
+	var player: Node = _make_player()
+	await _phys(2)
+	player.set_process(false)
+	player.set_physics_process(false)
+	_open_form(player)
+	assert(not player._play_pixie_fly(), "önce dönüşüm klibi")
+	player._process_pixie(PM.FORM_CAST_TIME + 0.05)
+	assert(player._play_pixie_fly() and String(player.anim.animation).begins_with("fly_"), "form boyunca kanatlı")
+	player._process_pixie(PM.FORM_DURATION)
+	assert(not player._play_pixie_fly(), "bitince normal")
+	_cleanup()
+
+
 func test_team_damage_table_expires() -> void:
 	PM.note_team_damage(77, 0.25, 0.05)
 	assert(is_equal_approx(PM.peer_damage(77), 0.25), "kayıt")
 	OS.delay_msec(90)
 	assert(PM.peer_damage(77) == 0.0, "süre doldu")
+
+
+func test_far_allies_get_nothing() -> void:
+	var player: Node = _make_player()
+	var rp: Node = _ally(Vector2(3000.0 + PM.RANGE + 40.0, 3000.0))
+	await _phys(2)
+	player.set_process(false)
+	player.set_physics_process(false)
+	rp.set("item_shield_max", 1000.0)
+	rp.set("item_shield_hp", 0.0)
+	player._activate_skill2()
+	assert(float(rp.get("item_shield_hp")) == 0.0 and rp.get_node_or_null(Fx.NODE_NAME) == null, "uzaktaki dost almaz")
+	assert(is_equal_approx(player.damage_bonus, 200.0), "neşe yok")
+	assert(is_equal_approx(player.skill2_timer, PM.E_DURATION * PM.PASSIVE_SOLO_DURATION), "yakında dost yoksa süre uzar")
+	rp.global_position = Vector2(3000.0 + PM.RANGE - 40.0, 3000.0)
+	rp.set("_target_position", rp.global_position)
+	player._activate_skill()
+	assert(is_equal_approx(player.damage_bonus, 210.0), "menzildeki dost sayılır")
+	_cleanup()

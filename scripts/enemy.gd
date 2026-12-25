@@ -327,6 +327,8 @@ const MinotaurMathScript: GDScript = preload("res://scripts/minotaur_math.gd")
 const BossSfxScript: GDScript = preload("res://scripts/boss_sfx.gd")
 const MinotaurStepsScript: GDScript = preload("res://scripts/minotaur_steps.gd")
 var _is_minotaur: bool = false
+const WendigoStepsScript: GDScript = preload("res://scripts/wendigo_steps.gd")
+var _is_wendigo: bool = false
 
 
 func _play_minotaur_charge_sfx(windup: float) -> void:
@@ -339,6 +341,8 @@ func _play_minotaur_charge_sfx(windup: float) -> void:
 func _play_attack_sfx() -> void:
 	if _is_minotaur and not is_dead:
 		BossSfxScript.play(self, MinotaurMathScript.ATTACK_SFX, MinotaurMathScript.ATTACK_SFX_DB, maxf(0.0, _melee_hit_delay - MinotaurMathScript.ATTACK_SFX_PEAK))
+	elif _is_wendigo and not is_dead:
+		BossSfxScript.play(self, BossSfxScript.DIR + str(BossSfxScript.WENDIGO_CLAW[0]), float(BossSfxScript.WENDIGO_CLAW[1]), maxf(0.0, _melee_hit_delay - BossSfxScript.WENDIGO_CLAW_HIT))
 
 func _apply_minotaur_pose(pose: int, cap: float) -> void:
 	if is_dead:
@@ -736,8 +740,7 @@ func _apply_melee_hit(target_player) -> void:
 		return
 	var target_is_invisible: bool = (target_player.has_method("is_invisible_now") and target_player.is_invisible_now()) \
 		or (target_player.has_method("is_indoors_now") and target_player.is_indoors_now()) \
-		or (target_player.has_method("is_in_merchant_zone_now") and target_player.is_in_merchant_zone_now()) 		or target_player.get("in_limbo") == true \
-		or BaseZonesScript.shelters(target_player.global_position)
+		or (target_player.has_method("is_in_merchant_zone_now") and target_player.is_in_merchant_zone_now()) 		or target_player.get("in_limbo") == true
 	if target_is_invisible:
 		return
 	if HouseSiege.guards(target_player, self):
@@ -2347,7 +2350,6 @@ func apply_bee_poison(tick_damage_per_stack: float, plague: bool = false) -> voi
 const BEE_PLAGUE_RADIUS := 150.0
 const BEE_PLAGUE_MAX_TARGETS := 6
 const EnemyQueryScript := preload("res://scripts/enemy_world/enemy_query.gd")
-const BaseZonesScript := preload("res://scripts/pvp/base_zones.gd")
 var _bee_plague: bool = false
 
 
@@ -2773,7 +2775,7 @@ func _find_closest_target_player() -> Node2D:
 		var is_indoors: bool = local_p.has_method("is_indoors_now") and local_p.is_indoors_now()
 		var is_in_merchant_zone: bool = local_p.has_method("is_in_merchant_zone_now") and local_p.is_in_merchant_zone_now()
 		var is_d: bool = (local_p.get("is_dead") if "is_dead" in local_p else false) or local_p.get("in_limbo") == true
-		if not is_inv and not is_indoors and not is_in_merchant_zone and not is_d and not BaseZonesScript.shelters(local_p.global_position):
+		if not is_inv and not is_indoors and not is_in_merchant_zone and not is_d:
 			var d: float = global_position.distance_to(local_p.global_position)
 			if d < min_d:
 				min_d = d
@@ -2788,8 +2790,7 @@ func _find_closest_target_player() -> Node2D:
 			var is_inv: bool = (rp.get("is_invisible") if "is_invisible" in rp else false) or (rp.has_method("is_leap_untargetable") and rp.is_leap_untargetable())
 			var rp_indoors: bool = rp.get("is_indoors") if "is_indoors" in rp else false
 			var rp_in_merchant_zone: bool = rp.get("is_in_merchant_zone") if "is_in_merchant_zone" in rp else false
-			if not is_inv and not is_d and not is_downed and not rp_indoors and not rp_in_merchant_zone and rp.get("in_limbo") != true \
-					and not BaseZonesScript.shelters(rp.global_position):
+			if not is_inv and not is_d and not is_downed and not rp_indoors and not rp_in_merchant_zone and rp.get("in_limbo") != true:
 				var d: float = global_position.distance_to(rp.global_position)
 				if d < min_d:
 					min_d = d
@@ -3119,6 +3120,29 @@ func apply_skill_push(dir: Vector2, distance: float, ult: bool = false) -> void:
 	_knockback_velocity += d * maxf(v0 - maxf(along, 0.0), 0.0)
 
 
+const LaunchHopScript := preload("res://scripts/launch_hop.gd")
+
+
+func apply_launch(dir: Vector2, push: float, hop: float) -> void:
+	_ew_wake()
+	if is_dead or is_boss or anchored or hop <= 0.0:
+		return
+	var net_id: int = int(get_meta("network_enemy_id", 0)) if NetworkManager.net_active(self) else 0
+	if NetworkManager.net_active(self) and not NetworkManager.is_host:
+		if net_id > 0:
+			NetworkManager.request_enemy_launch.rpc_id(NetworkManager._host_peer_id(), net_id, dir, push, hop)
+			show_launch(hop)
+		return
+	LaunchHopScript.start(self, dir, push, hop, true)
+	if net_id > 0:
+		NetworkManager.broadcast_enemy_vfx_fast.rpc(net_id, "launch", {"h": hop})
+
+
+func show_launch(hop: float) -> void:
+	if not is_dead:
+		LaunchHopScript.start(self, Vector2.ZERO, 0.0, hop, false)
+
+
 const KNOCKBACK_DISTANCE_MAX := 60.0
 const KNOCKBACK_DISTANCE_MULT := 0.20
 const KNOCKBACK_REPEAT_WINDOW := 0.7
@@ -3340,6 +3364,9 @@ func _ready() -> void:
 	_is_minotaur = scene_file_path.ends_with("enemy_minotaur1.tscn")
 	if _is_minotaur:
 		add_child(MinotaurStepsScript.new())
+	_is_wendigo = scene_file_path.ends_with("enemy_wendigo1.tscn")
+	if _is_wendigo:
+		add_child(WendigoStepsScript.new())
 
 	if anim_sprite and anim_sprite.sprite_frames and anim_sprite.sprite_frames.has_animation("walk"):
 		EnemyTime.slow_anim(anim_sprite)
@@ -4180,6 +4207,44 @@ func _broadcast_death_state(gib_hint: int = 0) -> void:
 			NetworkManager.broadcast_enemy_vfx.rpc(net_id, "death_state", {"g": gib_hint} if gib_hint > 0 else {})
 
 
+const KatanaSliceScript := preload("res://scripts/katana_slice.gd")
+const CreatureBloodScript := preload("res://scripts/creature_blood.gd")
+const CUT_SRC := "w:katana"
+static var cut_hit_next: int = 0
+static var cut_mute: bool = false
+static var _cut_carry: int = 0
+var cut_kill: int = 0
+
+
+func _cut_plan(cut: int) -> int:
+	if NetworkManager.net_active(self) and not NetworkManager.is_host:
+		return _gib_hint if KatanaSliceScript.is_cut_hint(_gib_hint) else 0
+	if cut <= 0:
+		return 0
+	var killer: Node2D = _killer_node() as Node2D
+	return KatanaSliceScript.hint_for(global_position.x - killer.global_position.x if killer != null else 1.0)
+
+
+func _cut_start(hint: int, with_sound: bool = true) -> bool:
+	if not KatanaSliceScript.is_cut_hint(hint) or not is_inside_tree():
+		return false
+	var spr: Node2D = anim_sprite if anim_sprite else frame_sprite
+	if spr == null:
+		return false
+	if _hit_flash_material:
+		_flash_time_left = 0.0
+		_hit_flash_material.set_shader_parameter("flash_amount", 0.0)
+	var cue: Array = [creature_family(), is_boss, str(get_meta("creature_id", ""))] if with_sound else []
+	var bounds: Rect2 = _aim_bounds() if frame_sprite != null else _visual_bounds()
+	if KatanaSliceScript.spawn(self, spr, hint, bounds, CreatureBloodScript.color_for(self), cue) == null:
+		return false
+	spr.visible = false
+	var shadow: Node2D = get_node_or_null("Shadow") as Node2D
+	if shadow:
+		shadow.visible = false
+	return true
+
+
 const CreatureGibFxScript := preload("res://scripts/creature_gib_fx.gd")
 var _gib_hint: int = -1
 var _gib_last_hit: float = 0.0
@@ -4342,6 +4407,8 @@ func update_network_state(net_position: Vector2, net_dead: bool = false, net_hea
 
 func take_damage(amount: float, is_crit: bool = false, shield_pen_percent: float = 0.0, is_area: bool = false) -> void:
 	var _bl_src: String = BalanceLogScript.take_src()
+	var cut: int = maxi(_cut_carry, (2 if is_crit else 1) if _bl_src == CUT_SRC and not cut_mute else 0)
+	_cut_carry = 0
 	var crowd_hit: bool = is_area or CrowdGuardScript.next_hit
 	CrowdGuardScript.next_hit = false
 	_ew_wake()
@@ -4361,6 +4428,7 @@ func take_damage(amount: float, is_crit: bool = false, shield_pen_percent: float
 		if pembe_true > 0.0:
 			BalanceLogScript.tag(&"s:pembe_silah")
 			CrowdGuardScript.next_hit = crowd_hit
+			_cut_carry = cut
 			take_damage(pembe_true, false, 1.0, is_area)
 			if is_dead:
 				return
@@ -4380,6 +4448,8 @@ func take_damage(amount: float, is_crit: bool = false, shield_pen_percent: float
 		pixie_wish *= float(mt[0]) / amount
 		amount = float(mt[0])
 		is_crit = bool(mt[1])
+		if cut > 0 and is_crit:
+			cut = 2
 	var owl_hit: float = 0.0
 	if is_crit and amount > 0.0 and _dealer and is_instance_valid(owl_mark):
 		owl_hit = owl_mark.crit_extra(_dealer, amount)
@@ -4404,16 +4474,19 @@ func take_damage(amount: float, is_crit: bool = false, shield_pen_percent: float
 		var net_id: int = int(get_meta("network_enemy_id", 0))
 		if net_id > 0:
 			var host_id: int = NetworkManager._host_peer_id()
+			NetworkManager.silence_log.count_send()
 			NetworkManager.request_enemy_damage.rpc_id(host_id, net_id, amount, is_crit, shield_pen_percent,
-				DamageNumbersScript.separate_hits, is_ally_src(_bl_src))
+				DamageNumbersScript.separate_hits, is_ally_src(_bl_src), cut)
 		return
 
 	if NetworkManager.net_active(self):
 		last_attacker_peer_id = multiplayer.get_unique_id()
 	amount = _pre_direct_hit(amount)
 	ally_hit_next = is_ally_src(_bl_src)
+	cut_hit_next = cut
 	_apply_damage(amount, is_crit, shield_pen_percent)
 	ally_hit_next = false
+	cut_hit_next = 0
 	_post_direct_hit(amount)
 
 
@@ -4530,13 +4603,16 @@ func _apply_damage(amount: float, is_crit: bool, shield_pen_percent: float) -> v
 	if crack_stacks > 0 or _sleep_vuln > 0.0 or _vuln_pct > 0.0 or mark_stacks > 0:
 		amount *= _damage_taken_mult()
 	var remaining: float = amount
+	var protection: float = shield_protection
 	if _shield_break_pct > 0.0 and Time.get_ticks_msec() < _shield_break_until_msec:
-		shield_pen_percent = 1.0 - (1.0 - clamp(shield_pen_percent, 0.0, 1.0)) * (1.0 - _shield_break_pct)
-	var effective_protection: float = shield_protection * (1.0 - clamp(shield_pen_percent, 0.0, 1.0))
-	if item_shield_hp > 0.0 and effective_protection > 0.0:
-		var absorbed: float = min(item_shield_hp, amount * effective_protection)
-		item_shield_hp -= absorbed
-		remaining -= absorbed
+		protection *= 1.0 - clampf(_shield_break_pct, 0.0, 1.0)
+	if shield_pen_percent >= 1.0:
+		protection = 0.0
+	if item_shield_hp > 0.0 and protection > 0.0:
+		var shield_damage_mult: float = 1.0 + maxf(shield_pen_percent, 0.0)
+		var shield_loss: float = minf(item_shield_hp, amount * protection * shield_damage_mult)
+		item_shield_hp -= shield_loss
+		remaining -= shield_loss / shield_damage_mult
 		item_shield_regen_delay = ITEM_SHIELD_REGEN_DELAY
 		item_shield_changed.emit(item_shield_hp, item_shield_max)
 
@@ -4620,24 +4696,27 @@ static func hit_flash_amount(time_left: float) -> float:
 func die() -> void:
 	if is_dead or is_retreating:
 		return
+	var cut: int = cut_hit_next
+	cut_hit_next = 0
 	if has_meta(&"gosteri"):
-		if is_inside_tree():
+		if _cut_start(_cut_plan(cut)):
+			pass
+		elif is_inside_tree():
 			CreatureDeathSound.play(get_tree(), creature_family(), global_position, is_boss, str(get_meta("creature_id", "")))
 			FxHitBloodScript.spawn_death(self, EnemyAimScript.point(self))
 		dismiss_without_reward()
 		return
 	is_dead = true
-	var gib_hint: int = _gib_plan()
+	cut_kill = cut
+	var gib_hint: int = _cut_plan(cut)
+	var cut_shown: bool = _cut_start(gib_hint)
+	if gib_hint <= 0:
+		gib_hint = _gib_plan()
 	if _pembe_prison_fx != null:
 		_pembe_prison_t = 0.0
 		hide_pembe_prison()
 	if is_boss:
 		BalanceLogScript.note_boss_death(str(get_meta("creature_id", "")))
-		if not NetworkManager.net_active(self) or NetworkManager.is_host:
-			if _current_tier == 5 and last_attacker_peer_id > 0:
-				var pvp_net: Node = NetworkManager.get_node_or_null("PvpNet")
-				if pvp_net != null:
-					pvp_net.host_boss_defeated(last_attacker_peer_id)
 	if _abilities != null:
 		_abilities.on_owner_died()
 	_ew_unregister()
@@ -4652,7 +4731,7 @@ func die() -> void:
 	_remove_fear_status_fx()
 	_remove_entangle_fx()
 	_remove_frost_chill_fx()
-	if is_inside_tree():
+	if is_inside_tree() and not cut_shown:
 		CreatureDeathSound.play(get_tree(), creature_family(), global_position, is_boss, str(get_meta("creature_id", "")))
 		FxHitBloodScript.spawn_death(self, EnemyAimScript.point(self))
 	if creature_family() == "zombie" and (not NetworkManager.net_active(self) or NetworkManager.is_host) and is_inside_tree():
@@ -4675,7 +4754,7 @@ func die() -> void:
 	if NetworkManager.net_active(self) and not NetworkManager.is_host:
 		pass
 	elif NetworkManager.net_active(self) and last_attacker_peer_id > 0 and last_attacker_peer_id != multiplayer.get_unique_id():
-		NetworkManager.notify_kill_passive.rpc_id(last_attacker_peer_id, is_boss_kill, global_position)
+		NetworkManager.notify_kill_passive.rpc_id(last_attacker_peer_id, is_boss_kill, global_position, cut)
 	else:
 		var killer_player := get_tree().get_first_node_in_group("player")
 		if killer_player and killer_player.has_method("on_enemy_killed"):
@@ -4693,7 +4772,8 @@ func die() -> void:
 		_drop_chest()
 		_drop_weapon_shards()
 	_enter_state(State.DEATH)
-	_gib_start(gib_hint)
+	if not KatanaSliceScript.is_cut_hint(gib_hint):
+		_gib_start(gib_hint)
 
 	var death_time: float = _anim_length_for(State.DEATH)
 	if death_time <= 0.0:
@@ -4820,7 +4900,6 @@ func _drop_xp() -> void:
 	if NetworkManager.net_active(self) and _current_tier >= MP_XP_SPLIT_MIN_TIER:
 		per_orb /= float(maxi(1, NetworkManager.game_player_count()))
 	var scene_root: Node = get_tree().current_scene
-	var kill_team: int = preload("res://scripts/toplayici.gd").kill_team_of(last_attacker_peer_id)
 	for i in range(count):
 		var orb_tier: int = _roll_orb_tier()
 		var tiered_value: float = per_orb * float(ORB_TIER_XP_MULT.get(orb_tier, 1.0))
@@ -4830,7 +4909,7 @@ func _drop_xp() -> void:
 				return
 			var guaranteed: bool = i == 0 and DropMerge.count(DropMerge.KIND_XP) < DropMerge.XP_HARD_CAP
 			if not guaranteed:
-				if DropMerge.absorb_xp(drop_pos, orb_tier, tiered_value, kill_team):
+				if DropMerge.absorb_xp(drop_pos, orb_tier, tiered_value):
 					return
 				if DropMerge.xp_over_cap() and DropMerge.credit_xp(scene_root.get_tree(), drop_pos, tiered_value):
 					return
@@ -4838,8 +4917,6 @@ func _drop_xp() -> void:
 			orb.xp_value = tiered_value
 			orb.xp_tier = orb_tier
 			orb.global_position = drop_pos
-			if kill_team >= 0:
-				orb.set_meta(&"kill_team", kill_team)
 			if NetworkManager.net_active(self):
 				var drop_id: int = NetworkManager._gen_drop_id()
 				orb.set_meta("drop_network_id", drop_id)

@@ -31,7 +31,6 @@ const MASK_DOWNSCALE := 4
 const MAX_STEP := 0.1
 const MAX_SOURCES := 8
 
-const TeamsScript := preload("res://scripts/pvp/teams.gd")
 const FOG_GROUP := "vision_fog"
 const SOURCE_GROUPS: Array[String] = ["player", "remote_players"]
 const HIDEABLE_GROUPS: Array[String] = ["enemies", "enemy_projectiles", "xp_orbs", "gold_drops", "food_drops", "chest_drops", "magnet_drops", "shield_orb_drops"]
@@ -417,7 +416,7 @@ func _collect_source_positions() -> PackedVector2Array:
 			var body: Node2D = node as Node2D
 			if body == null or not _gives_vision(body):
 				continue
-			if group_name == "remote_players" and (_storm_mode or (body.get("peer_id") != null and TeamsScript.is_enemy(TeamsScript.local_peer(), int(body.get("peer_id"))))):
+			if group_name == "remote_players" and _storm_mode:
 				continue
 			result.append(body.global_position)
 			if result.size() >= MAX_SOURCES:

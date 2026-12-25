@@ -10,6 +10,7 @@ param(
 	[int]$TimeoutSec = 600
 )
 $godot = "C:\Users\perva\Desktop\Ar$([char]0x015F)iv\Godot_v4.7.2-stable_win64.exe"
+if (-not (Test-Path $godot)) { $godot = Join-Path $env:USERPROFILE ".ziva\engines\godot\4.7.2\Godot.exe" }
 $proj = (Resolve-Path "$PSScriptRoot\..\..").Path
 $out = Join-Path $env:TEMP "enemy_rewrite_godot_out.txt"
 $err = Join-Path $env:TEMP "enemy_rewrite_godot_err.txt"

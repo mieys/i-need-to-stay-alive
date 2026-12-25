@@ -37,77 +37,6 @@ def strip_png(name, frames):
     return name, len(frames), w, h
 
 
-# ====================================================================== Q - Büyü Değişimi (karaktere bağlı, 64x64, 15 fps)
-QW = QH = 64
-QX, QFEET = 32, 48  ## kare merkezi = karakter karesinin merkezi -> ayak = 32 + 16
-
-
-def q_frames(old, new):
-    """prototip scene_q'nun bir değişimi (k 0..20): back = yer halkası + arkadaki zerreler, front = öndeki zerreler + kitap."""
-    ex, feet = QX, QFEET
-    ocx, ocy, ORX, ORY = ex, feet - 13, 15.0, 5.0
-    bx, by = ex + 14, feet - 22
-    pal_new, pal_old = B.SET_PAL[new], B.SET_PAL[old]
-    backs, fronts = [], []
-    for k in range(21):
-        back, front, top = P.Canvas(QW, QH), P.Canvas(QW, QH), P.Canvas(QW, QH)
-        kk = k - 4
-        if 0 <= kk < 8:
-            r = 8.0 + 14.0 * P.ease_out(kk / 8.0)
-            P.shock_ring(back, ex, feet, r, 2.4, kk / 8.0, pal_new, 0.5, seed=6 + new, break_from=0.4)
-            if kk < 3:
-                for q in range(6):
-                    a = q * TAU / 6 + kk * 0.4
-                    back.px(ex + math.cos(a) * (r + 3), feet + math.sin(a) * (r + 3) * 0.5, pal_new[4])
-        a = k * 0.45 + 1.3
-        if k < 4:
-            t = B.ease_in((k + 1) / 4.5)
-            for j, kind in enumerate(B.SET_PAIR[old]):
-                aj = a + j * math.pi
-                ox, oy = ocx + math.cos(aj) * ORX * (1 - t), ocy + math.sin(aj) * ORY * (1 - t)
-                B.mote(front if (math.sin(aj) > 0 or t > 0.4) else back, kind, P.lerp(ox, bx, t), P.lerp(oy, by, t), k)
-        elif k < 20:
-            grow = P.ease_out(min(1.0, (k - 4) / 3.0))
-            rise = max(0, k - 14) * 1.6
-            mb, mf = P.Canvas(QW, QH), P.Canvas(QW, QH)
-            for j, kind in enumerate(B.SET_PAIR[new]):
-                aj = a + j * math.pi
-                ox, oy = ocx + math.cos(aj) * ORX, ocy + math.sin(aj) * ORY - rise
-                tgt = mf if math.sin(aj) > 0 else mb
-                for tr in (1, 2):
-                    ap = aj - tr * 0.45
-                    tgt.px(P.lerp(bx, ocx + math.cos(ap) * ORX, grow), P.lerp(by, ocy + math.sin(ap) * ORY - rise, grow), pal_new[3 if tr == 1 else 2])
-                B.mote(tgt, kind, P.lerp(bx, ox, grow), P.lerp(by, oy, grow), k)
-            if k >= 15:
-                B.fade_cv(mf, 1.0 - (k - 14) / 6.0)
-                B.fade_cv(mb, 1.0 - (k - 14) / 6.0)
-            for src, dst in ((mb, back), (mf, front)):
-                m = src.filled()
-                dst.rgba[m] = src.rgba[m]
-        if k == 0:
-            B.grimoire(top, bx, by, 0.0, [], pal_new)
-            P.star(top, bx, by - 6, 2, P.WHITE, ARC[3])
-        elif 1 <= k <= 9:
-            pages = [((k - 1 - i) + 1) / 3.0 for i in range(3) if 0 <= k - 1 - i < 2]
-            B.grimoire(top, bx, by, 1.0, pages, pal_new if k >= 3 else pal_old)
-            if k == 4:
-                P.disc_flash(top, bx, by - 1, 5.0, core=P.CREAM, rim=pal_new[4])
-                P.star(top, bx, by - 1, 7, P.WHITE, pal_new[3], diag=True)
-            elif k == 5:
-                P.star(top, bx, by - 1, 4, pal_new[4], pal_new[3])
-        elif k == 10:
-            B.grimoire(top, bx, by, 0.0, [], pal_new)
-        elif 11 <= k <= 13:
-            u = (k - 11) / 3.0
-            P.puffs(top, [(bx - 2, by, 3.2 * (1 - u * 0.5)), (bx + 2, by - 1, 2.8 * (1 - u * 0.5))], ARC,
-                    cut=[(bx + 1.5, by - 2, 2.5 * u + 0.5)] if u > 0 else None)
-        m = top.filled()
-        front.rgba[m] = top.rgba[m]
-        backs.append(back)
-        fronts.append(front)
-    return backs, fronts
-
-
 # ====================================================================== Arcane Lanet (dünyada, 20 fps)
 def lanet_sheets():
     out = []
@@ -328,10 +257,6 @@ def main():
         for (n, c, w, h) in meteor_sheets():
             print('%-14s %2d kare  %dx%d' % (n, c, w, h))
         return
-    for new in (0, 1):  ## q_*_<hedef set>: 0 = Set 1'e (soğuk) geçiş, 1 = Set 2'ye (sıcak) geçiş
-        backs, fronts = q_frames(1 - new, new)
-        made.append(strip_png('q_back_%d' % new, backs))
-        made.append(strip_png('q_front_%d' % new, fronts))
     made += lanet_sheets()
     made += hortum_sheets()
     made += surge_sheets()

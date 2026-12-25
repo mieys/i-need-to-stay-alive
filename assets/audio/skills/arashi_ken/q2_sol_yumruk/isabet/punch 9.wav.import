@@ -1,0 +1,24 @@
+[remap]
+
+importer="wav"
+type="AudioStreamWAV"
+uid="uid://bxvkthts1j2r8"
+path="res://.godot/imported/punch 9.wav-321e1bc3511a4bbdb8e94821be862271.sample"
+
+[deps]
+
+source_file="res://assets/audio/skills/arashi_ken/q2_sol_yumruk/isabet/punch 9.wav"
+dest_files=["res://.godot/imported/punch 9.wav-321e1bc3511a4bbdb8e94821be862271.sample"]
+
+[params]
+
+force/8_bit=false
+force/mono=false
+force/max_rate=false
+force/max_rate_hz=44100
+edit/trim=false
+edit/normalize=false
+edit/loop_mode=0
+edit/loop_begin=0
+edit/loop_end=-1
+compress/mode=2

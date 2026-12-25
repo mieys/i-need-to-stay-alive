@@ -12,7 +12,7 @@ const VampirMath: GDScript = preload("res://scripts/vampir_math.gd")
 
 ## Kullanıcının evrimlerini yazdığı karakterler (roster id) - 2026-09-30: Assasin Çocuk (5) eklendi.
 const PARTIAL_EVO := {16: {"skill": 5, "skill2": 5, "skill3": 4}} ## Pembe (madde 985-989): tüm yuvalar yazıldı ama R kullanıcı kararıyla 3 + final (öbür ultiler 2 + final) - EVO_CHARS şekil testine uymaz
-const EVO_CHARS := [14, 13, 10, 1, 8, 9, 7, 3, 5, 12, 4, 11, 15, 2, 17, 18] ## 12 = Shaman, 4 = Büyücü Kız (2026-10-04), 11 = Necromancer (2026-10-11), 2 = Oakley (2026-10-21)
+const EVO_CHARS := [14, 13, 10, 1, 8, 9, 7, 3, 5, 12, 4, 11, 15, 2, 17, 18, 20] ## 12 = Shaman, 4 = Büyücü Kız (2026-10-04), 11 = Necromancer (2026-10-11), 2 = Oakley (2026-10-21)
 
 var _spawned: Array[Node] = []
 var _prev_char_id: int = 1

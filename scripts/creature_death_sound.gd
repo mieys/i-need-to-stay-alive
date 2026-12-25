@@ -12,8 +12,8 @@ const PLAY_CHANCE := 0.35
 const BUSY_WINDOW_MS := 1000
 const BODY_SOUNDS := ["agac", "bitki", "iskelet", "mantar", "pelte1", "pelte2", "pelte3", "rontgen", "slime"]
 
-const OWN_BOSS_VOICES := ["minotaur", "balkabagi", "ucansetan", "medusa"]
-const ALIASES := {"kabak": "slime", "yarasa": "rat", "wendigo": "agac", "banshee": "hayalet", "ucansetan": "iblis",
+const OWN_BOSS_VOICES := ["minotaur", "balkabagi", "ucansetan", "medusa", "wendigo"]
+const ALIASES := {"kabak": "slime", "yarasa": "rat", "banshee": "hayalet", "ucansetan": "iblis",
 		"gnoll": "ork", "kertenkele": "ork", "pelte": "slime", "lich": "iskelet", "filiz": "bitki"}
 
 static var _instance: Node = null

@@ -110,6 +110,8 @@ func set_typing(on: bool) -> void:
 
 func attach_input(le: LineEdit) -> void:
 	_input = le
+	if ChatEmoji.LIST.is_empty():
+		return
 	var eb := EmojiSlot.new()
 	eb.name = "EmojiButton"
 	eb.key = "gul"

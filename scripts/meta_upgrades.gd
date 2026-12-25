@@ -28,7 +28,7 @@ const LIST: Array = [
 	{"id": "revive", "name": "Dirilme Hakkı", "desc": "Her koşuya +1 dirilme hakkıyla başlarsın.", "icon": "revive", "unit": COUNT},
 	{"id": "cooldown", "name": "Bekleme Süresi Azaltma", "desc": "Yeteneklerin daha çabuk yenilenir (en fazla %60).", "icon": "cooldown_reduction", "unit": PCT},
 	{"id": "skill_cost", "name": "Yetenek Mana K. Bedeli", "desc": "Yetenekler daha az mana kalkanı harcar.", "icon": "shield_amount", "unit": PCT},
-	{"id": "shield_pen", "name": "Kalkan Delme", "desc": "Yaratıkların kalkan soğurmasını deler.", "icon": "shield_pen_percent", "unit": PCT},
+	{"id": "shield_pen", "name": "Kalkan Delme", "desc": "Yaratıkların kalkanına fazladan hasar verirsin.", "icon": "shield_pen_percent", "unit": PCT},
 	{"id": "dodge", "name": "Sıvışma", "desc": "Saldırılardan kaçınma şansın artar (en fazla %40).", "icon": "dodge", "unit": PCT},
 	{"id": "range", "name": "Menzil", "desc": "Silahların daha uzağa vurur.", "icon": "range", "unit": PCT},
 	{"id": "exp_gain", "name": "Tecrübe Kazanımı", "desc": "Kazandığın XP artar.", "icon": "exp_gain", "unit": PCT},
@@ -71,7 +71,7 @@ const FX := {
 	"savas_kalkani": {"shield": 2.0},
 	"mana_zirhi": {"regen": 0.2},
 	"katlanilmaz_aci": {"dmg": 0.1},
-	"ikinci_nefes": {"hp": 0.5, "heal": 0.04, "time": 6.0},
+	"ikinci_nefes": {"hp": 0.5, "heal": 0.04, "time": 8.0},
 	"kalin_deri": {"flat": 2.0},
 	"kana_susamis": {"mult": 1.3, "ls": 0.05},
 	"agir_zirh": {"cap": 0.15, "regen": 0.3},
@@ -421,12 +421,13 @@ static func path_next_level() -> int:
 static func path_clean(picks: Dictionary, xp: int) -> Dictionary:
 	var out: Dictionary = {}
 	var lv: int = level_for_xp(xp)
+	var by_row: Dictionary = {}
 	for row in picks.keys():
-		var i: int = int(row)
-		if i < 0 or i >= PATH_ROWS.size() or lv < path_row_level(i):
-			continue
-		if (PATH_ROWS[i]["nodes"] as Array).has(str(picks[row])):
-			out[i] = str(picks[row])
+		by_row[int(row)] = str(picks[row])
+	for i in PATH_ROWS.size():
+		if lv < path_row_level(i) or not (PATH_ROWS[i]["nodes"] as Array).has(by_row.get(i, "")):
+			break
+		out[i] = by_row[i]
 	return out
 
 
@@ -458,10 +459,14 @@ static func set_path_pick(row: int, id: String) -> bool:
 	var cid: int = current_char()
 	if not paths.has(cid):
 		paths[cid] = {}
+	var mine: Dictionary = paths[cid]
 	if id == "":
-		(paths[cid] as Dictionary).erase(row)
+		for r in range(row, PATH_ROWS.size()):
+			mine.erase(r)
+	elif row > 0 and not mine.has(row - 1):
+		return false
 	else:
-		(paths[cid] as Dictionary)[row] = id
+		mine[row] = id
 	MetaProgress.commit(data)
 	return true
 

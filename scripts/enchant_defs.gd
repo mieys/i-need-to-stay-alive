@@ -30,7 +30,7 @@ const WEAPON_NAMES := {
 	"dagger": "Bıçak", "fire_staff": "Ateş Asası", "lightning_staff": "Yıldırım Asası", "tabanca": "Tabanca",
 	"tuftuf": "Zehir Asası", "tufek": "Tüfek", "arcane": "Arcane Asası", "yay": "Yay", "crossbow": "Arbalet",
 	"boomerang": "Çakram", "buz_asasi": "Buz Asası", "fisek": "Dinamit", "pence": "Tırpan", "topuz": "Balyoz",
-	"uzunkilic": "Uzunkılıç", "gokkusagi": "Gökkuşağı Asası", "mizrak": "Mızrak", "kalkan": "Kalkan", "yinyang": "Sihirli Küre", "pompali": "Pompalı Tüfek", "makineli": "Hafif Makineli Tüfek",
+	"uzunkilic": "Uzunkılıç", "katana": "Katana", "gokkusagi": "Gökkuşağı Asası", "mizrak": "Mızrak", "kalkan": "Kalkan", "mincika": "Mıncıka", "yinyang": "Sihirli Küre", "pompali": "Pompalı Tüfek", "makineli": "Hafif Makineli Tüfek", "civi": "Ninja Çivisi",
 }
 
 const DEFS := {
@@ -387,7 +387,7 @@ static func new_weapon_entry(weapon_key: String, level: int = 1, spent: int = 0,
 	return e
 
 
-const RENAMED_TRAITS := {"destiny": "ates_nefesi", "seri_parmak": "seken_kursun"}
+const RENAMED_TRAITS := {"destiny": "ates_nefesi", "seri_parmak": "seken_kursun", "seken_celik": "celik_testere"}
 
 
 static func ensure_trait(entry: Dictionary) -> bool:

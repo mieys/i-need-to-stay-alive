@@ -3,6 +3,7 @@ extends Node2D
 
 const PM := preload("res://scripts/pixie_math.gd")
 const U := preload("res://scripts/spirit_fx_util.gd")
+const FormFx := preload("res://scripts/pixie_form_fx.gd")
 const SWORDS := preload("res://assets/fx/pixie/kilic.png")
 const SPIRAL := preload("res://assets/fx/pixie/sarmal.png")
 const ORBS := preload("res://assets/fx/pixie/dilek.png")
@@ -29,12 +30,13 @@ const PICK_TIME := 0.55
 const FLASH_TIME := 0.35
 const MAX_HITS := 5
 const WEAPON_SCAN := 0.2
+const ORB_X: Array[float] = [-19.0, 0.0, 19.0]
 
 var _host: Node2D = null
 var _front: Node2D = null
 var _top: Node2D = null
-var _left: Array[float] = [-1.0, -1.0, -1.0, -1.0]
-var _age: Array[float] = [0.0, 0.0, 0.0, 0.0]
+var _left: Array[float] = [-1.0, -1.0, -1.0, -1.0, -1.0]
+var _age: Array[float] = [0.0, 0.0, 0.0, 0.0, 0.0]
 var _t: float = 0.0
 var _scan: float = 0.0
 var _spark: float = 0.0
@@ -154,15 +156,30 @@ func begin(kind: int, duration: float) -> void:
 			_start_flash(RED_RAMP[1])
 		PM.WISH_HEAL:
 			_start_flash(GREEN_RAMP[1])
+		PM.WISH_FORM:
+			_start_form(duration)
+
+
+func _start_form(duration: float) -> void:
+	var fx: Node2D = _host.get_node_or_null(FormFx.NODE_NAME) as Node2D
+	if fx == null or fx.is_queued_for_deletion():
+		fx = FormFx.new()
+		fx.name = FormFx.NODE_NAME
+		fx.set("glow_class", Glow)
+		_host.add_child(fx)
+	fx.call("begin", duration)
 
 
 func deliver(target: Node2D, kind: int, duration: float) -> void:
-	if kind == PM.WISH_POWER or kind == PM.WISH_HEAL:
+	if kind >= PM.WISH_POWER:
 		if _pick < 0:
 			if _orbs_t < 0.0:
 				_orbs_t = 0.3
 			_pick = kind - PM.WISH_POWER
 			_pick_t = 0.0
+		if kind == PM.WISH_FORM:
+			begin(kind, duration)
+			return
 		_after_pick.append([target, kind, duration])
 		return
 	var from: Vector2 = _host.global_position + Vector2(0.0, -22.0)
@@ -461,7 +478,7 @@ func _cel(ci: CanvasItem, tex: Texture2D, cell: Vector2, frame: int, row: int, o
 func _orb_pos(i: int) -> Vector2:
 	var e: float = clampf(_orbs_t / 0.3, 0.0, 1.0)
 	e = 1.0 - (1.0 - e) * (1.0 - e)
-	return _host.global_position + Vector2((i * 2 - 1) * 15.0 * e, -20.0 - 36.0 * e + sin(_orbs_t * 3.0 + i) * 1.2)
+	return _host.global_position + Vector2(ORB_X[i] * e, -20.0 - (41.0 if i == 1 else 36.0) * e + sin(_orbs_t * 3.0 + i) * 1.2)
 
 
 func _draw_orb(at: Vector2, i: int, grow: float, a: float) -> void:
@@ -514,13 +531,16 @@ func _draw_top() -> void:
 		_top.draw_texture_rect_region(HITS, Rect2((h[0] as Vector2) - Vector2.ONE * 12.5 * HIT_K, Vector2.ONE * 25.0 * HIT_K), Rect2(mini(5, int(float(h[1]) * 24.0)) * 25.0, 0.0, 25.0, 25.0))
 	if _orbs_t < 0.0:
 		return
-	for i in 2:
+	for i in ORB_X.size():
 		if _pick < 0:
 			_draw_orb(_orb_pos(i), i, 1.0, clampf(_orbs_t / 0.15, 0.0, 1.0))
 			if _orbs_t > 0.3 and i < _labels.size():
 				_draw_label(_orb_pos(i), str(_labels[i]), 1.0)
 		elif _pick == i:
 			var e: float = clampf(_pick_t / 0.45, 0.0, 1.0)
+			if i == PM.WISH_FORM - PM.WISH_POWER:
+				_draw_orb(_orb_pos(i).lerp(_host.global_position + Vector2(0.0, -14.0), e * e), i, 1.0, 1.0 - smoothstep(0.8, 1.0, e))
+				continue
 			_draw_orb(_orb_pos(i).lerp(_host.global_position + Vector2(0.0, -66.0), e), i, 1.0 + (0.5 if e > 0.35 else 0.0) + (0.5 if e > 0.75 else 0.0), 1.0)
 		else:
 			_draw_orb(_orb_pos(i), i, 1.0, clampf(1.0 - _pick_t / 0.2, 0.0, 1.0))

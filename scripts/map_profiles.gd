@@ -6,7 +6,6 @@ const KIND_ORMAN := "orman"
 const KIND_ZINDAN := "zindan"
 const MAP_NODE_NAME := "Harita"
 const DungeonDataScript := preload("res://scripts/dungeon/dungeon_data.gd")
-const GameModeScript := preload("res://scripts/pvp/game_mode.gd")
 const GuardScript := preload("res://scripts/security/security_guard.gd")
 const DortKoseMeta := preload("res://scripts/dort_kose_meta.gd")
 const DortKoseBocekMeta := preload("res://scripts/dort_kose_bocek_meta.gd")
@@ -110,6 +109,7 @@ const PROFILES := {
 		"secilebilir": true,
 		"oyun_alani": DortKoseMeta.PLAY_CELLS,
 		"dogus": DortKoseMeta.SPAWN,
+		"hikaye": "res://scripts/story/story_dort_kose.gd",
 		"minimap": "res://assets/ui/minimap_dort_kose.png",
 		"su_doku": {"mesafe": "res://assets/map/dort_kose_su_mesafe.png", "akis": "res://assets/map/dort_kose_su_akis.png",
 			"origin": Vector2(-64, -64), "size": Vector2(2544, 1552)},
@@ -177,7 +177,7 @@ const PROFILES := {
 		"cimen_stil": 1,
 		"toprak_stil": 1,
 		"yesil_uyum": 1.0,
-		"ozellik": {"orman_gorselleri": true, "hava": true, "calilik": true, "gorevler": false, "ev_acilisi": true,
+		"ozellik": {"orman_gorselleri": true, "hava": true, "calilik": true, "gorevler": true, "ev_acilisi": true,
 			"ates_bocekleri": true, "kelebekler": true},
 		"ates_bocegi_alanlari": KaleBocekMeta.FIREFLY_ZONES,
 		"kelebek_noktalari": KaleBocekMeta.BUTTERFLY_SPOTS,
@@ -561,9 +561,6 @@ static func preview_id(id: String) -> String:
 
 
 static func feature(name: String) -> bool:
-	var mode_override: Variant = GameModeScript.feature_override(name)
-	if mode_override != null:
-		return bool(mode_override)
 	return profile_feature(current_id(), name)
 
 

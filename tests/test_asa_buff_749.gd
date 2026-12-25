@@ -1,7 +1,7 @@
 extends Node
 
 ## Madde 749 (2026-11-16, kullanıcı seçimleri): Buz Asası yavaşlatması yaratığı yalnız buz mavisine boyar (kırağı / kristal yok); Arcane
-## "C - Kaos Yarığı" + buff (atış 1,4 sn, yankı ŞANSSIZ - silah sayacıyla her 3. isabette kesin, %100); Zehir "B - Kabarcık" + buff
+## "C - Kaos Yarığı" + buff (atış 1,4 sn, yankı her isabette, %60 (2026-12-24)); Zehir "B - Kabarcık" + buff
 ## (atış 1,3 sn, yük başına %10). Görsel sahneler yerinde mi.
 
 const WeaponTraitsScript: GDScript = preload("res://scripts/weapon_traits/weapon_traits.gd")
@@ -26,33 +26,14 @@ func _echo(stats: Dictionary) -> Node:
 	return b
 
 
-func test_echo_opens_on_every_third_hit_of_the_weapon() -> void:
-	var base: Dictionary = (WeaponTraitsScript.DEFS["yankilanan_buyu"] as Dictionary)["base"]["set"]
-	assert(is_equal_approx(float(base["echo_chance"]), 0.0) and int(base["echo_pity"]) == 2, "şans yok, her 3. isabet")
-	assert(is_equal_approx(float(base["echo_dmg"]), 1.0), "patlama silah hasarının %100'ü")
-	var b: Node = _echo(base.duplicate())
-	var got: Array = []
-	for i in 6:
-		got.append(bool(b.call("_echo_now")))
-	assert(got == [false, false, true, false, false, true], "sayaç silaha bağlı: her 3. isabet (%s)" % str(got))
-	## Sık Yankı (-1) -> her 2. isabet; final de -1 ekler -> ikisi birlikte her isabet
-	var b2: Node = _echo({"echo_chance": 0.0, "echo_pity": 1})
-	var got2: Array = []
-	for i in 4:
-		got2.append(bool(b2.call("_echo_now")))
-	assert(got2 == [false, true, false, true], "Sık Yankı: her 2. isabet (%s)" % str(got2))
-	var b3: Node = _echo({"echo_chance": 0.0, "echo_pity": 0})
-	for i in 3:
-		assert(bool(b3.call("_echo_now")), "Sık Yankı + final: her isabet")
-	var ups: Array = (WeaponTraitsScript.DEFS["yankilanan_buyu"] as Dictionary)["upgrades"]
-	assert(int((ups[0] as Dictionary)["add"]["echo_pity"]) == -1, "Sık Yankı -1")
-	var fin: Dictionary = (WeaponTraitsScript.DEFS["yankilanan_buyu"] as Dictionary)["final"]
-	assert(int(fin["add"]["echo_pity"]) == -1 and is_equal_approx(float(fin["set"]["echo_stun"]), 0.5), "final: bir isabet erken + sersemletme")
-	_cleanup()
+func test_echo_numbers() -> void:
+	var d: Dictionary = WeaponTraitsScript.DEFS["yankilanan_buyu"]
+	assert(is_equal_approx(float(d["base"]["set"]["echo_dmg"]), 0.6), "patlama silah hasarının %60'ı, her isabette")
+	assert(is_equal_approx(float(d["upgrades"][0]["set"]["echo_greed"]), 0.05) and is_equal_approx(float(d["final"]["set"]["sun_cd"]), 8.0))
 
 
-## Gerçek asa davranışı: 3 isabette bir "void_rift_open" sprite'ı doğar (hangi düşman olursa olsun), 0,8 sn sonra patlama sayfası + hasar.
-func test_real_arcane_opens_rift_on_third_hit() -> void:
+## Gerçek asa davranışı: her isabette "void_rift_open" sprite'ı doğar (hangi düşman olursa olsun), 0,8 sn sonra patlama sayfası + hasar.
+func test_real_arcane_opens_rift_on_every_hit() -> void:
 	var prev_scene: Node = get_tree().current_scene
 	get_tree().current_scene = self
 	NetworkManager.is_multiplayer_active = false
@@ -88,7 +69,7 @@ func test_real_arcane_opens_rift_on_third_hit() -> void:
 	for i in 6:
 		beh.call("hit_extra", a if i % 2 == 0 else b, 10.0, true, proj)
 		rifts.append(_sheet_count("void_rift_open"))
-	assert(rifts == [0, 0, 1, 1, 1, 2], "her 3. isabette (iki farklı düşman) yarık: %s" % str(rifts))
+	assert(rifts == [1, 2, 3, 4, 5, 6], "her isabette (iki farklı düşman) yarık: %s" % str(rifts))
 	GameManager.owned_weapons = saved
 	get_tree().current_scene = prev_scene
 	for n in get_children():

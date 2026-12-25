@@ -37,7 +37,7 @@ const DifficultyScript := preload("res://scripts/difficulty.gd")
 const GuardScript := preload("res://scripts/security/security_guard.gd")
 
 const STARTERS := {
-	CHAR: [1, 2, 4, 7, 5, 8, 9, 16, 17, 18, 19],
+	CHAR: [1, 2, 4, 7, 5, 8, 9, 16, 17, 18, 19, 20],
 	WEAPON: ["dagger", "tabanca", "yay", "uzunkilic", "pence", "boomerang", "fire_staff", "lightning_staff"],
 	PET: ["kopek"],
 	SPIRIT: ["para", "can", "adc", "tank"],
@@ -49,7 +49,7 @@ const PET_EGG_COST := 150
 const COSTS := {
 	CHAR: {3: 250, 10: 350, 11: 350, 12: 350, 13: 400, 14: 400, 15: 450},
 	WEAPON: {"tuftuf": 140, "tufek": 140, "arcane": 160, "crossbow": 160,
-		"buz_asasi": 180, "fisek": 180, "topuz": 140, "gokkusagi": 180, "mizrak": 160, "kalkan": 160, "yinyang": 180, "pompali": 160, "makineli": 160},
+		"buz_asasi": 180, "fisek": 180, "topuz": 140, "gokkusagi": 180, "mizrak": 160, "kalkan": 160, "mincika": 160, "katana": 180, "yinyang": 180, "pompali": 160, "makineli": 160, "civi": 160},
 	PET: {"kelebek": PET_EGG_COST, "peri": PET_EGG_COST, "slime": PET_EGG_COST, "hayalet": PET_EGG_COST,
 		"uzayli": PET_EGG_COST, "araknea": PET_EGG_COST, "cin": PET_EGG_COST, "paskalya": PET_EGG_COST,
 		"balon": PET_EGG_COST, "damla": PET_EGG_COST, "fok": PET_EGG_COST, "kaplumbaga": PET_EGG_COST, "ari": PET_EGG_COST, "penguen": PET_EGG_COST, "baykus": PET_EGG_COST, "ayi": PET_EGG_COST, "dovuscu": PET_EGG_COST},
@@ -99,7 +99,7 @@ static func _all_unlocked() -> bool:
 
 static func _defaults() -> Dictionary:
 	return {"shards": 0, "total_earned": 0, "unlocked": {CHAR: [], WEAPON: [], PET: [], SPIRIT: []}, "upgrades": {}, "upgrade_spent": {}, "keys": {},
-		"trees": {}, "paths": {}, "mastery_xp": 0, "cleared": [], "revealed": [], "diff_cleared": {}}
+		"trees": {}, "paths": {}, "mastery_xp": 0, "cleared": [], "revealed": [], "story_seen": [], "diff_cleared": {}}
 
 
 static func load_all() -> Dictionary:
@@ -132,7 +132,7 @@ static func load_all() -> Dictionary:
 			for k: String in cfg.get_section_keys("keys"):
 				if KEY_MAPS.has(k):
 					(data["keys"] as Dictionary)[k] = clampi(int(cfg.get_value("keys", k, 0)), 0, KEY_CAP)
-		for mk: String in ["cleared", "revealed"]:
+		for mk: String in ["cleared", "revealed", "story_seen"]:
 			var cl: Variant = cfg.get_value("maps", mk, [])
 			if cl is Array or cl is PackedStringArray:
 				for v in cl:
@@ -235,7 +235,7 @@ static func _save(data: Dictionary) -> void:
 	for k: String in (data.get("keys", {}) as Dictionary).keys():
 		if int((data["keys"] as Dictionary)[k]) > 0:
 			cfg.set_value("keys", k, int((data["keys"] as Dictionary)[k]))
-	for mk: String in ["cleared", "revealed"]:
+	for mk: String in ["cleared", "revealed", "story_seen"]:
 		if not (data.get(mk, []) as Array).is_empty():
 			cfg.set_value("maps", mk, (data[mk] as Array).duplicate())
 	cfg.set_value("diff_cleared", DIFF_MARK_KEY, 1)
@@ -402,6 +402,20 @@ static func mark_map_revealed(map_id: String) -> void:
 	_save(data)
 
 
+static func story_seen(map_id: String) -> bool:
+	return (load_all().get("story_seen", []) as Array).has(map_id)
+
+
+static func mark_story_seen(map_id: String) -> void:
+	if map_id == "" or story_seen(map_id):
+		return
+	var data: Dictionary = load_all()
+	if not data.has("story_seen"):
+		data["story_seen"] = []
+	(data["story_seen"] as Array).append(map_id)
+	_save(data)
+
+
 static func map_cleared(map_id: String) -> bool:
 	return (load_all().get("cleared", []) as Array).has(map_id)
 
@@ -482,9 +496,12 @@ static func _grant(amount: int) -> void:
 static func _harvest(amount: int) -> int:
 	if amount <= 0:
 		return amount
+	return int(round(float(amount) * harvest_mult()))
+
+
+static func harvest_mult() -> float:
 	var mu: Variant = load(META_UPGRADES_PATH)
-	var mult: float = float(mu.harvest_mult()) if mu != null else 1.0
-	return int(round(float(amount) * mult))
+	return float(mu.harvest_mult()) if mu != null else 1.0
 
 
 static func bank_run(summary: Dictionary, already_banked: int) -> int:

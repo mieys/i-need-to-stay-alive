@@ -23,7 +23,18 @@ func _initialize() -> void:
 	_run.call_deferred()
 
 
+func _ses(n: Variant) -> void:
+	if not is_instance_valid(n) or n.get("stream") == null:
+		return
+	var p: String = (n.get("stream") as Resource).resource_path
+	if p.contains("/skills/arashi_ken/") or p.contains("/skills/pixie/"):
+		var k: String = "ses." + p.trim_prefix("res://assets/audio/skills/")
+		_count[k] = int(_count.get(k, 0)) + 1
+
+
 func _on_node(n: Node) -> void:
+	if n is AudioStreamPlayer2D or n is AudioStreamPlayer:
+		_ses.call_deferred(n)
 	var p: String = n.scene_file_path
 	if p.contains("fx_arashi_"):
 		var k: String = "fx." + p.get_file().get_basename()

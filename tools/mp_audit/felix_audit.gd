@@ -59,6 +59,18 @@ func _sample() -> void:
 			_count[tag + ".gorunmez_bas"] = _now()
 			_count[tag + ".gorunmez_alfa"] = snappedf(who.modulate.a, 0.01)
 		_count[tag + ".gorunmez_son"] = _now()
+	if _now() > 8.8:
+		if inv:
+			if not _count.has(tag + ".q_gorunmez_bas"):
+				_count[tag + ".q_gorunmez_bas"] = _now()
+			_count[tag + ".q_gorunmez_son"] = _now()
+		for n in current_scene.get_children():
+			if n.scene_file_path.ends_with("fx_assasin_shadow_hit.tscn") and not n.has_meta("sayildi"):
+				n.set_meta("sayildi", true)
+				_count[tag + ".q_kesik_fx"] = int(_count.get(tag + ".q_kesik_fx", 0)) + 1
+		var echo: Node = who.get_node_or_null("AssasinPassiveFx")
+		if echo != null and float(echo.call("time_left")) > 0.0:
+			_count[tag + ".yanki_son"] = _now()
 	_count[tag + ".son_alfa"] = snappedf(who.modulate.a, 0.01)
 	var ds: Array = get_nodes_in_group("player_decoys")
 	for d: Node2D in ds:
@@ -126,7 +138,7 @@ func _run() -> void:
 	var spawner: Node = current_scene.get_node_or_null("EnemySpawner")
 	_t0 = Time.get_ticks_msec()
 	var did: Dictionary = {}
-	var total: float = 12.0
+	var total: float = 21.0
 	while true:
 		paused = false
 		var el: float = float(Time.get_ticks_msec() - _t0) / 1000.0
@@ -168,7 +180,28 @@ func _run() -> void:
 				for d in get_nodes_in_group("player_decoys"):
 					_count["kaster.oldurmeden_can"] = snappedf(float(d.get("health")) / float(d.get("max_health")), 0.01)
 					d.call("take_damage", 1.0e6)
+			if el > 9.0 and not did.has("q"):
+				did["q"] = true
+				for e in get_nodes_in_group("enemies"):
+					player.global_position = (e as Node2D).global_position + Vector2(-60.0, 0.0)
+					break
+				player.call("_activate_skill")
+				_count["kaster.q_basi_can"] = _enemy_hp()
+				Input.action_press("move_right")
+			if el > 11.5 and not did.has("q_birak"):
+				did["q_birak"] = true
+				Input.action_release("move_right")
+			if did.has("q") and player.call("assasin_ambush_active"):
+				_count["kaster.kritik_son"] = _now()
+				if not _count.has("kaster.kritik_bas"):
+					_count["kaster.kritik_bas"] = _now()
 		else:
+			if el > 8.8 and not did.has("q_once"):
+				did["q_once"] = true
+				_count["kukla.q_basi_can"] = _enemy_hp()
+			if el > 16.0 and not did.has("q_sonra"):
+				did["q_sonra"] = true
+				_count["kukla.q_sonu_can"] = _enemy_hp()
 			player.set("max_health", 100000.0)
 			player.set("health", 100000.0)
 			if el > 1.0 and not did.has("setup") and rp != null:
@@ -198,6 +231,13 @@ func _run() -> void:
 	_log("bitti: %d olay" % _events.size())
 	await _wait(2.0)
 	quit()
+
+
+func _enemy_hp() -> float:
+	var t: float = 0.0
+	for e in get_nodes_in_group("enemies"):
+		t += float(e.get("health"))
+	return roundf(t)
 
 
 func _wait(sec: float) -> void:

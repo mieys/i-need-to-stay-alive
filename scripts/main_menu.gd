@@ -5,6 +5,7 @@ const UiAnim := preload("res://scripts/ui_anim.gd")
 const ShowcasePreload := preload("res://scripts/showcase_preload.gd")
 const SettingsScreenScript := preload("res://scripts/settings_screen.gd")
 const RecordsScreenScript := preload("res://scripts/records_screen.gd")
+const CreditsScreenScript := preload("res://scripts/credits_screen.gd")
 const SoulShopScreenScript := preload("res://scripts/soul_shop_screen.gd")
 const DK := preload("res://scripts/menu_dark_kit.gd")
 const LobbyUI := preload("res://scripts/menu_lobby_ui.gd")
@@ -27,12 +28,14 @@ const BgBlur := preload("res://scripts/menu_bg_blur.gd")
 var _settings_screen: Control = null
 var _bg_blur: Control = null
 var _records_screen: Control = null
+var _credits_screen: Control = null
 
 var _start_btn: Button
 var _multiplayer_btn: Button
 var _records_btn: Button
 var _soul_shop_btn: Button
 var _settings_btn: Button
+var _credits_btn: Button
 var _exit_btn: Button
 var _stage: Control = null
 var _shard_label: Label = null
@@ -258,8 +261,9 @@ func _build_left_panel() -> void:
 	_refresh_shards()
 	_records_btn = _menu_item("REKORLAR", _record_text(), "res://assets/items/kralin_kadehi.png")
 	_settings_btn = _menu_item("AYARLAR", "Ses, görüntü, tuşlar", "res://assets/items/tornavida.png")
+	_credits_btn = _menu_item("EMEĞİ GEÇENLER", "Teşekkürler ve iletişim", "res://assets/items/urkek_yurek.png")
 	_exit_btn = _menu_item("ÇIKIŞ", "Masaüstüne dön", "res://assets/items/ruzgar_yuruyen_cizmeleri.png", true)
-	for b: Button in [_start_btn, _multiplayer_btn, _soul_shop_btn, _records_btn, _settings_btn, _exit_btn]:
+	for b: Button in [_start_btn, _multiplayer_btn, _soul_shop_btn, _records_btn, _settings_btn, _credits_btn, _exit_btn]:
 		v.add_child(b)
 	add_child(v)
 	MenuKit.place(v, Vector2(40, 320), Vector2(COL_W, 0))
@@ -269,17 +273,24 @@ func _build_left_panel() -> void:
 	_soul_shop_btn.pressed.connect(_on_soul_shop_pressed)
 	_records_btn.pressed.connect(_on_records_pressed)
 	_settings_btn.pressed.connect(_on_settings_pressed)
+	_credits_btn.pressed.connect(_on_credits_pressed)
 	_exit_btn.pressed.connect(_on_exit_pressed)
 
-	var quests: Control = QuestPanelScript.new()
+	var quests := QuestPanelScript.new()
 	quests.name = "QuestPanel"
 	add_child(quests)
 	quests.set_anchors_preset(Control.PRESET_TOP_RIGHT)
-	quests.offset_left = -TREE_CARD_MARGIN.x - TREE_CARD_SIZE.x
+	quests.offset_left = -TREE_CARD_MARGIN.x - QuestPanelScript.W
 	quests.offset_right = -TREE_CARD_MARGIN.x
-	quests.offset_top = TREE_CARD_MARGIN.y
+	quests.claimed.connect(_on_quest_claimed)
 	_build_tree_card()
 	_create_debug_mode_button()
+
+
+func _on_quest_claimed(_amount: int) -> void:
+	_refresh_shards()
+	if is_instance_valid(_tree_card):
+		_build_tree_card()
 
 
 func _refresh_shards() -> void:
@@ -293,6 +304,7 @@ const PH_ITEM_W := 900.0
 const PH_ITEM_H := 132.0
 const PH_ITEMS_TOP := 352.0
 const PH_CARD_W := 700.0
+const PH_CREDITS_W := 400.0
 var _ph_items: Array[Button] = []
 var _ph_shard_value: Label = null
 
@@ -347,13 +359,23 @@ func _build_phone_menu() -> void:
 	chip.offset_top = PK.TOP + 8.0
 	chip.offset_bottom = PK.TOP + 8.0 + 88.0
 	root.add_child(chip)
-	var quests: Control = QuestPanelScript.new(true)
+	_credits_btn = PK.button("EMEĞİ GEÇENLER", "secondary", PK.FS_SMALL, PK.G_HEART, PH_CREDITS_W, 88.0)
+	_credits_btn.name = "CreditsButton"
+	_credits_btn.set_anchors_preset(Control.PRESET_TOP_RIGHT)
+	_credits_btn.offset_left = -(PK.SIDE + PH_CARD_W)
+	_credits_btn.offset_right = -(PK.SIDE + PH_CARD_W) + PH_CREDITS_W
+	_credits_btn.offset_top = PK.TOP + 8.0
+	_credits_btn.offset_bottom = PK.TOP + 8.0 + 88.0
+	_credits_btn.pressed.connect(_on_credits_pressed)
+	root.add_child(_credits_btn)
+	var quests := QuestPanelScript.new(true)
 	quests.name = "QuestPanel"
 	root.add_child(quests)
 	quests.set_anchors_preset(Control.PRESET_TOP_RIGHT)
 	quests.offset_left = -(PK.SIDE + PH_CARD_W)
 	quests.offset_right = -PK.SIDE
 	quests.offset_top = PK.TOP + 8.0 + 88.0 + 12.0
+	quests.claimed.connect(_on_quest_claimed)
 	var lo: Dictionary = LastLoadout.load_valid()
 	var card := PK.panel(0.85, 16.0)
 	card.name = "LastPick"
@@ -489,8 +511,29 @@ func _on_exit_pressed() -> void:
 	get_tree().quit()
 
 
+func _sub_screen_open() -> bool:
+	return is_instance_valid(_settings_screen) or is_instance_valid(_records_screen) or is_instance_valid(_credits_screen)
+
+
+func _on_credits_pressed() -> void:
+	if _sub_screen_open():
+		return
+	_set_menu_parts_visible(false)
+	_credits_screen = CreditsScreenScript.new()
+	_credits_screen.closed.connect(func() -> void:
+		_credits_screen = null
+		_set_menu_parts_visible(true)
+		if is_instance_valid(_credits_btn) and _credits_btn.focus_mode != Control.FOCUS_NONE:
+			_credits_btn.grab_focus.call_deferred()
+	)
+	add_child(_credits_screen)
+	_credits_screen.set_anchors_preset(Control.PRESET_TOP_LEFT)
+	_credits_screen.position = Vector2.ZERO
+	_credits_screen.size = SCREEN
+
+
 func _on_records_pressed() -> void:
-	if is_instance_valid(_records_screen) or is_instance_valid(_settings_screen):
+	if _sub_screen_open():
 		return
 	_set_menu_parts_visible(false)
 	_records_screen = RecordsScreenScript.new()
@@ -509,37 +552,76 @@ func _on_records_pressed() -> void:
 const RuhTreeView := preload("res://scripts/ruh_tree_view.gd")
 const MetaUpgradesScript: GDScript = preload("res://scripts/meta_upgrades.gd")
 const TREE_CARD_MARGIN := Vector2(48, 56)
-const TREE_CARD_SIZE := Vector2(460, 168)
+const TREE_CARD_SIZE := Vector2(460, 192)
 var _tree_card: Button = null
 var _tree_pulse: Tween = null
 
 
 class TreeCardIcon extends Control:
-	var bob: float = 0.0:
-		set(v):
-			bob = v
-			queue_redraw()
+	const STAR := 69.0
+	static var _glow_tex: GradientTexture2D = null
+	var bob: float = 0.0
+	var ready_mark: bool = false
+	var _t: float = 0.0
+
+	static func glow_tex() -> GradientTexture2D:
+		if _glow_tex == null:
+			var g := Gradient.new()
+			g.offsets = PackedFloat32Array([0.0, 0.55, 0.85, 1.0])
+			g.colors = PackedColorArray([Color(1, 1, 1, 0.8), Color(1, 1, 1, 0.5), Color(1, 1, 1, 0.13), Color(1, 1, 1, 0)])
+			_glow_tex = GradientTexture2D.new()
+			_glow_tex.gradient = g
+			_glow_tex.fill = GradientTexture2D.FILL_RADIAL
+			_glow_tex.fill_from = Vector2(0.5, 0.5)
+			_glow_tex.fill_to = Vector2(1.0, 0.5)
+			_glow_tex.width = 128
+			_glow_tex.height = 128
+		return _glow_tex
+
+	func _process(delta: float) -> void:
+		if not is_visible_in_tree() or not UiAnim.is_enabled():
+			return
+		_t += delta
+		bob = roundf(sin(_t * 1.8)) * 3.0
+		queue_redraw()
 
 	func _draw() -> void:
 		var tv = load("res://scripts/ruh_tree_view.gd")
 		var s: float = minf(size.x, size.y)
-		tv.draw_node_shape(self, "root", Rect2(Vector2((size.x - s) * 0.5, (size.y - s) * 0.5 - bob).floor(), Vector2(s, s)), 0.25, false, false)
+		var at := ((size - Vector2(s, s)) * 0.5).floor()
+		var rims: Array = [HT.OUTLINE, HT.ACCENT if ready_mark else HT.PICK_FRAME_LO, HT.ACCENT_DK, HT.WIN_INSET]
+		for i in rims.size():
+			draw_colored_polygon(tv._offset(tv.stairs(tv.shape_points("root", s, s, 3.0 * i)), at), rims[i])
+		var mid: Vector2 = at + Vector2(s, s) * 0.5
+		var r: float = s * 0.5 - 9.0
+		draw_texture_rect(glow_tex(), Rect2(mid - Vector2(r, r), Vector2(r, r) * 2.0), false, Color(HT.EVO_EDGE.lerp(HT.SOUL, 0.35), 0.88 + sin(_t * 1.8) * 0.12))
+		DK.ShardIcon.paint(self, (mid - Vector2(STAR, STAR) * 0.5 - Vector2(0, bob)).floor(), STAR)
 
 
 class TreeCardBar extends Control:
+	const PARTS := 10
 	var frac: float = 0.0
 
 	func _draw() -> void:
-		draw_rect(Rect2(Vector2.ZERO, size), HT.OUTLINE)
-		draw_rect(Rect2(Vector2(3, 3), size - Vector2(6, 6)), HT.SOUL_CARD_WELL)
-		var w: float = floorf((size.x - 6.0) * clampf(frac, 0.0, 1.0))
+		draw_rect(Rect2(Vector2(3, 0), size - Vector2(6, 0)), HT.OUTLINE)
+		draw_rect(Rect2(Vector2(0, 3), size - Vector2(0, 6)), HT.OUTLINE)
+		var a := Rect2(Vector2(3, 3), size - Vector2(6, 6))
+		draw_rect(a, HT.RIM_LO)
+		var w: float = floorf(a.size.x * clampf(frac, 0.0, 1.0) / 3.0) * 3.0
 		if w > 0.0:
-			draw_rect(Rect2(Vector2(3, 3), Vector2(w, size.y - 6.0)), HT.ACCENT)
-			draw_rect(Rect2(Vector2(3, 3), Vector2(w, 3)), HT.ACCENT.lightened(0.3))
+			draw_rect(Rect2(a.position, Vector2(w, a.size.y)), HT.ACCENT)
+			draw_rect(Rect2(a.position, Vector2(w, 3)), HT.PICK_FRAME_HI)
+			draw_rect(Rect2(a.position + Vector2(0, a.size.y - 3), Vector2(w, 3)), HT.PICK_FRAME_LO)
+		for i in range(1, PARTS):
+			var x: float = roundf(size.x * i / PARTS / 3.0) * 3.0
+			if absf(x - w) < 9.0:
+				continue
+			draw_rect(Rect2(x, 3, 3, a.size.y), HT.PICK_FRAME_LO if x < w else HT.OUTLINE)
 
 
 func _build_tree_card() -> void:
 	if is_instance_valid(_tree_card):
+		remove_child(_tree_card)
 		_tree_card.queue_free()
 	var prev_vc: int = MetaUpgradesScript.view_char
 	MetaUpgradesScript.set_view_char(MetaUpgradesScript.default_view_char())
@@ -554,25 +636,27 @@ func _build_tree_card() -> void:
 	card.custom_minimum_size = TREE_CARD_SIZE
 	for sname: String in ["normal", "hover", "pressed", "focus", "hover_pressed", "disabled"]:
 		card.add_theme_stylebox_override(sname, StyleBoxEmpty.new())
-	var panel := DK.box(Color(HT.SOUL_CARD_FILL, 0.95), HT.SOUL_CARD_EDGE, 16, 3, 6)
+	var panel := QuestPanelScript.board_plate(Vector2(33, 30), 45.0)
 	panel.name = "Panel"
 	panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	panel.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	card.add_child(panel)
 	var badge: Control = null
 	var h := HBoxContainer.new()
-	h.add_theme_constant_override("separation", 16)
+	h.add_theme_constant_override("separation", 18)
 	h.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	panel.add_child(h)
 	var ic := TreeCardIcon.new()
 	ic.name = "Icon"
-	ic.custom_minimum_size = Vector2(96, 96)
+	ic.custom_minimum_size = Vector2(108, 108)
+	ic.ready_mark = free_pts > 0
 	ic.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	ic.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	ic.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 	h.add_child(ic)
 	var v := VBoxContainer.new()
-	v.add_theme_constant_override("separation", 6)
+	v.add_theme_constant_override("separation", 3)
+	v.alignment = BoxContainer.ALIGNMENT_CENTER
 	v.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	v.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	h.add_child(v)
@@ -582,7 +666,7 @@ func _build_tree_card() -> void:
 	var title := _lbl(title_t, 48, C_GOLD)
 	title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	var title_w: float = WoodFont.font().get_string_size(tr(title_t), HORIZONTAL_ALIGNMENT_LEFT, -1, 40).x
-	WoodFont.apply_label(title, "gold", 40 if title_w <= (335.0 if free_pts > 0 else 420.0) else WoodFont.CH)
+	WoodFont.apply_label(title, "gold", 40 if title_w <= (200.0 if free_pts > 0 else 270.0) else WoodFont.CH)
 	top.add_child(title)
 	if free_pts > 0:
 		var bsb := DK.sb(HT.GOOD, HT.OUTLINE, 3, 3, 3.0)
@@ -601,7 +685,7 @@ func _build_tree_card() -> void:
 	v.add_child(_lbl(tr("Ustalık Seviyesi %d") % int(lp[0]), 24, C_CREAM))
 	var bar := TreeCardBar.new()
 	bar.frac = 1.0 if int(lp[2]) <= 0 else float(lp[1]) / float(lp[2])
-	bar.custom_minimum_size = Vector2(0, 15)
+	bar.custom_minimum_size = Vector2(0, 18)
 	bar.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	v.add_child(bar)
 	var status: String = tr("%d gelişim puanı seni bekliyor") % free_pts if free_pts > 0 \
@@ -629,9 +713,7 @@ func _build_tree_card() -> void:
 	if free_pts > 0 and UiAnim.is_enabled():
 		_tree_pulse = create_tween().set_loops()
 		_tree_pulse.tween_property(badge, "modulate", Color(1.2, 1.2, 1.1), 0.9).set_trans(Tween.TRANS_SINE)
-		_tree_pulse.parallel().tween_property(ic, "bob", 3.0, 0.9).set_trans(Tween.TRANS_SINE)
 		_tree_pulse.tween_property(badge, "modulate", Color.WHITE, 0.9).set_trans(Tween.TRANS_SINE)
-		_tree_pulse.parallel().tween_property(ic, "bob", 0.0, 0.9).set_trans(Tween.TRANS_SINE)
 
 
 func _tree_card_hover(on: bool) -> void:
@@ -676,7 +758,7 @@ const SETTINGS_HIDE := ["TitleSign", "MenuPanel", "PartyLine", "DebugButton", "P
 
 
 func _on_settings_pressed() -> void:
-	if is_instance_valid(_settings_screen) or is_instance_valid(_records_screen):
+	if _sub_screen_open():
 		return
 	_set_menu_parts_visible(false)
 	_settings_screen = SettingsScreenScript.new("Ana menüye dön", 0.74)

@@ -3,9 +3,11 @@ extends RefCounted
 const CharAnimScript := preload("res://scripts/char_anim.gd")
 const VampirMathScript := preload("res://scripts/vampir_math.gd")
 const PixieMathScript := preload("res://scripts/pixie_math.gd")
+const NinjaMathScript := preload("res://scripts/ninja_math.gd")
 
 const MOUNTS: Array[Vector4] = [Vector4(3.0, -3.0, -42.0, 0.85), Vector4(-3.0, -3.0, -138.0, 0.85), Vector4(0.0, -0.5, -166.0, 0.80)]
 const LOCAL_PER_WORLD := 2.0
+const PIXIE_FORM_LIFT := 14.0
 const STEP_BOB := 0.55
 const STEP_HZ := 8.0 / 3.0
 const MOVING_SPEED := 25.0
@@ -23,7 +25,7 @@ static func dim_color(dim: float) -> Color:
 
 static func up_to_tip_deg(key: String) -> float:
 	match key:
-		"uzunkilic", "dagger":
+		"uzunkilic", "dagger", "katana":
 			return 180.0
 		"yay":
 			return 90.0
@@ -31,7 +33,7 @@ static func up_to_tip_deg(key: String) -> float:
 
 
 static func is_upright(key: String) -> bool:
-	return key == "kalkan" or key == "yinyang"
+	return key == "kalkan" or key == "yinyang" or key == "civi"
 
 
 static func face_of(owner: Node) -> String:
@@ -104,8 +106,14 @@ static func place(back: Sprite2D, owner: Node2D, icon: Node2D, mp: Dictionary, b
 			or (spr is AnimatedSprite2D and VampirMathScript.is_bat_anim(str((spr as AnimatedSprite2D).animation))):
 		back.visible = false
 		return
+	var form_lift: float = 0.0
+	if spr is AnimatedSprite2D and PixieMathScript.body_size(owner) > 1.01 and String((spr as AnimatedSprite2D).animation).begins_with(PixieMathScript.FLY_PREFIX):
+		if not bool(mp["front"]):
+			back.visible = false
+			return
+		form_lift = PIXIE_FORM_LIFT
 	_sync_art(back, icon)
-	back.position = (mp["pos"] as Vector2) + Vector2(0.0, PixieMathScript.hover_lift(owner))
+	back.position = (mp["pos"] as Vector2) + Vector2(0.0, PixieMathScript.hover_lift(owner) - form_lift)
 	var art_angle: float = flipped_forward(icon, fwd_rad).angle()
 	back.rotation = 0.0 if bool(mp.get("upright", false)) else float(mp["tip"]) - art_angle
 	back.scale = base_scale.abs() * float(mp["scale"])
@@ -113,9 +121,10 @@ static func place(back: Sprite2D, owner: Node2D, icon: Node2D, mp: Dictionary, b
 	if spr != null:
 		var si: int = spr.get_index()
 		var bi: int = back.get_index()
-		if bool(mp["front"]) and bi < si:
+		var front: bool = bool(mp["front"]) and not NinjaMathScript.wears_katana(spr)
+		if front and bi < si:
 			owner.move_child(back, si)
-		elif not bool(mp["front"]) and bi > si:
+		elif not front and bi > si:
 			owner.move_child(back, si)
 	back.visible = true
 
@@ -123,8 +132,9 @@ static func place(back: Sprite2D, owner: Node2D, icon: Node2D, mp: Dictionary, b
 static func _sync_art(back: Sprite2D, icon: Node2D) -> void:
 	if icon is Sprite2D:
 		var s := icon as Sprite2D
-		if back.texture != s.texture:
-			back.texture = s.texture
+		var art: Texture2D = s.get_meta(&"back_tex", s.texture)
+		if back.texture != art:
+			back.texture = art
 		if back.hframes != s.hframes or back.vframes != s.vframes:
 			back.frame = 0
 			back.hframes = s.hframes

@@ -85,7 +85,7 @@ func test_kis_spots() -> void:
 	for i in range(200):
 		Kis.step_bird(b, 0.1, PackedVector2Array([perch + Vector2(20, 0)]), true)
 	assert(int(b["state"]) == Kis.AWAY, "oyuncu yakında: dönmez")
-	for i in range(30):
+	for i in range(30 + int(Kis.AWAY_MAX * 10.0)):
 		Kis.step_bird(b, 0.1, PackedVector2Array([perch + Vector2(400, 0)]), true)
 	assert(int(b["state"]) == Kis.SIT and Vector2(b["pos"]) == perch, "oyuncu gidince tüne döner")
 	assert(Vector2(b["dir"]).x < 0.0, "oyuncudan uzağa uçar")

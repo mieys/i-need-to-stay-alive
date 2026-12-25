@@ -14,11 +14,17 @@ const CLOSE := 0.55
 const OUTRO := 0.45
 const FULL := 4000.0
 const MAX_HEROES := 4
+const GRADE := 0.55
+const OWN_TICK := 0.5
+const OWN_WAVE := 0.7
+const TEAM_GRADE := 0.2
+const TEAM_WAVE := 0.35
 
 static var _white: ImageTexture = null
 
 var _t: float = 0.0
 var _continued: bool = false
+var _mine: bool = true
 var _duration: float = SpiritualSkillsScript.ZAMAN_DURATION
 var _host: Node2D = null
 var _center: Vector2 = Vector2.ZERO
@@ -28,14 +34,18 @@ var _clock: Sprite2D = null
 var _dial: ShaderMaterial = null
 
 
-static func apply_to(host: Node) -> void:
+static func apply_to(host: Node, mine: bool = true) -> void:
 	var running: bool = false
+	var full: bool = mine
 	for old: Node in host.get_tree().get_nodes_in_group(GROUP):
 		if not old.is_queued_for_deletion() and old.get_viewport() == host.get_viewport():
-			running = running or float(old.get("_t")) < float(old.get("_duration")) - CLOSE
+			var live: bool = float(old.get("_t")) < float(old.get("_duration")) - CLOSE
+			running = running or live
+			full = full or (live and bool(old.get("_mine")))
 			old.queue_free()
 	var fx: Node = (load(SCENE_PATH) as PackedScene).instantiate()
 	fx.set("_continued", running)
+	fx.set("_mine", full)
 	host.add_child(fx)
 
 
@@ -143,9 +153,9 @@ func _tick_world() -> void:
 		glow = 1.0 - U.ease_io((a - 0.35) / 0.5)
 	_world.set_shader_parameter("center", _center + Vector2(0.0, 8.0))
 	_world.set_shader_parameter("front", front)
-	_world.set_shader_parameter("front_k", glow)
-	_world.set_shader_parameter("grade", 0.85 if front > 0.0 else 0.0)
-	_world.set_shader_parameter("tick", exp(-fposmod(_t, 1.0) * 5.0) if _t >= 1.0 else 0.0)
+	_world.set_shader_parameter("front_k", glow * (OWN_WAVE if _mine else TEAM_WAVE))
+	_world.set_shader_parameter("grade", (GRADE if _mine else TEAM_GRADE) if front > 0.0 else 0.0)
+	_world.set_shader_parameter("tick", exp(-fposmod(_t, 1.0) * 5.0) * OWN_TICK if _mine and _t >= 1.0 else 0.0)
 	_push_heroes()
 
 

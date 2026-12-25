@@ -231,6 +231,7 @@ static func spawn(enemy: Node2D, spr: Sprite2D, id: String, hint: int, parent: N
 	fx.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 	fx.add_to_group(GROUP)
 	parent.add_child(fx)
+	enemy.set_meta(&"gib_fx", fx)
 	## Yere inmiş ceset / parça / kan karakterlerin ALTINDA: zemin katmanı (haritanın hemen üstü, canlıların altı), madde 1413.
 	GroundSlot.place(fx)
 	var half: float = float(m["cell"]) * 0.5

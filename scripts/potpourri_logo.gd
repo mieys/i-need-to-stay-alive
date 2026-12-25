@@ -3,7 +3,6 @@ extends Control
 
 const TEX: Texture2D = preload("res://assets/ui/ana_menu/logo_potpourri_yazi.png")
 const BACK: Texture2D = preload("res://assets/ui/ana_menu/logo_potpourri_arka.png")
-const WEAPON: Texture2D = preload("res://assets/ui/ana_menu/logo_potpourri_silah.png")
 const FRONT: Texture2D = preload("res://assets/ui/ana_menu/logo_potpourri_on.png")
 const K := 3.0
 const LETTER_W: Array[int] = [12, 12, 12, 12, 12, 12, 12, 12, 10]
@@ -91,16 +90,21 @@ static func extra_state(t: float) -> PackedInt32Array:
 	return out
 
 
+static func _readable(tex: Texture2D) -> Image:
+	var img: Image = tex.get_image().duplicate()
+	if img.is_compressed():
+		img.decompress()
+	img.convert(Image.FORMAT_RGBA8)
+	return img
+
+
 static func spark_frame(spark: Dictionary, code: int, as_image: bool = false) -> Variant:
 	return spark["images" if as_image else "textures"][code]
 
 
 static func staff_glow(level: int, as_image: bool = false) -> Variant:
 	if _glow_img.is_empty():
-		var base: Image = BACK.get_image()
-		if base.is_compressed():
-			base.decompress()
-		base.convert(Image.FORMAT_RGBA8)
+		var base: Image = _readable(BACK)
 		var hot := Vector2i.ZERO
 		var best := -1.0
 		for y in base.get_height():
@@ -125,10 +129,20 @@ static func staff_glow(level: int, as_image: bool = false) -> Variant:
 static func sparks() -> Array[Dictionary]:
 	if not _sparks.is_empty():
 		return _sparks
-	var img: Image = FRONT.get_image()
-	if img.is_compressed():
-		img.decompress()
-	img.convert(Image.FORMAT_RGBA8)
+	var img: Image = _readable(FRONT)
+	for cells: Array[Vector2i] in _clusters(img):
+		_sparks.append(_spark(img, cells))
+	var xs: Array[int] = []
+	for s: Dictionary in _sparks:
+		xs.append(s["pos"].x)
+	xs.sort()
+	for s: Dictionary in _sparks:
+		s["order"] = xs.find(s["pos"].x)
+	return _sparks
+
+
+static func _clusters(img: Image) -> Array:
+	var out: Array = []
 	var seen: Dictionary = {}
 	for y in img.get_height():
 		for x in img.get_width():
@@ -149,14 +163,8 @@ static func sparks() -> Array[Dictionary]:
 						seen[nb] = true
 						cells.append(nb)
 				head += 1
-			_sparks.append(_spark(img, cells))
-	var xs: Array[int] = []
-	for s: Dictionary in _sparks:
-		xs.append(s["pos"].x)
-	xs.sort()
-	for s: Dictionary in _sparks:
-		s["order"] = xs.find(s["pos"].x)
-	return _sparks
+			out.append(cells)
+	return out
 
 
 static func _spark(img: Image, cells: Array[Vector2i]) -> Dictionary:
@@ -222,7 +230,6 @@ func _draw() -> void:
 	var full := Rect2(Vector2(0.0, art_top()), TEX.get_size() * K)
 	var staff: Texture2D = staff_glow(_state[1]) if _state[1] > 0 else BACK
 	draw_texture_rect(staff, Rect2(full.position + Vector2(0.0, _state[0] * K), full.size), false)
-	draw_texture_rect(WEAPON, full, false)
 	for i in _cols.size():
 		var c: Vector2i = _cols[i]
 		draw_texture_rect_region(TEX, Rect2(c.x * K, art_top() + _offs[i], c.y * K, h * K), Rect2(c.x, 0, c.y, h))

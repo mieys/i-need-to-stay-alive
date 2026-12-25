@@ -122,6 +122,9 @@ func test_flying_pet_floats_above_its_foot() -> void:
 	ground._process(0.016)
 	assert(air._sprite.offset.y < air._foot_y - 5.0, "uçan evcil yerden yüksekte")
 	assert(is_equal_approx(ground._sprite.offset.y, ground._foot_y), "yer evcili ayağı üstünde")
+	for k: String in PetCatalog.SIMPLE_KEYS:
+		assert(SimplePetScript.SHADOWS.has(k) == (k != "kaplumbaga"), "%s: yer gölgesi yalnız kaplumbağada yok" % k)
+	assert(air.shadow != null and air.shadow.visible, "balonun gölgesi kurulur")
 	_end()
 
 

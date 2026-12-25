@@ -13,7 +13,7 @@ const E_HEALTH_COST := 0.04
 const FEET_LOCAL := Vector2(0, 30)
 
 const PASSIVE_TICK := 1.0
-const PASSIVE_MISSING_HEAL := 0.01
+const PASSIVE_MISSING_HEAL := 0.015
 
 const Q_DURATION := 6.0
 const Q_COOLDOWN := 16.0
@@ -34,12 +34,14 @@ const E_DURATION := 3.5
 const EVO_E2_DURATION := 5.0
 const E_COOLDOWN := 8.0
 const EVO_E4_COOLDOWN := 5.5
-const BULL_SPEED := 200.0
+const BULL_SPEED := 150.0
+const BULL_MULT_MIN := 0.6
+const BULL_MULT_MAX := 1.2
 const BULL_TURN := 210.0
 const BULL_GRIP := 6.0
 const BULL_STEER := 10.0
 const BULL_ACCEL := 3.2
-const BULL_START_SPEED := 90.0
+const BULL_START_SPEED := 70.0
 const BULL_CAPACITY := 16
 const EVO_E1_CAPACITY := 26
 const BULL_WALL_LOSS := 0.55

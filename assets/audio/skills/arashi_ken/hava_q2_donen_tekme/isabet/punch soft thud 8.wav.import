@@ -1,0 +1,24 @@
+[remap]
+
+importer="wav"
+type="AudioStreamWAV"
+uid="uid://cjltcgm63atsf"
+path="res://.godot/imported/punch soft thud 8.wav-fda7331f5953b417c54d70fd078b2cc3.sample"
+
+[deps]
+
+source_file="res://assets/audio/skills/arashi_ken/hava_q2_donen_tekme/isabet/punch soft thud 8.wav"
+dest_files=["res://.godot/imported/punch soft thud 8.wav-fda7331f5953b417c54d70fd078b2cc3.sample"]
+
+[params]
+
+force/8_bit=false
+force/mono=false
+force/max_rate=false
+force/max_rate_hz=44100
+edit/trim=false
+edit/normalize=false
+edit/loop_mode=0
+edit/loop_begin=0
+edit/loop_end=-1
+compress/mode=2

@@ -888,6 +888,8 @@ signal enemy_died(death_pos: Vector2)
 var defend_tree_active: bool = false
 var defend_tree_ref: Node2D = null
 var invasion_pending: bool = false
+var story_active: bool = false
+var story_outdoors: bool = false
 var babaanne_target: Node2D = null
 var babaanne_dead: bool = false
 var bebek_kacirildi: bool = false
@@ -1261,6 +1263,8 @@ func reset() -> void:
 	game_time = 0.0
 	_passive_gold_left = PASSIVE_GOLD_INTERVAL
 	invasion_pending = false
+	story_active = false
+	story_outdoors = false
 	babaanne_target = null
 	babaanne_dead = false
 	bebek_kacirildi = false

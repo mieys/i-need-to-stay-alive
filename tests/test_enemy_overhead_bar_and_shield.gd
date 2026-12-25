@@ -63,6 +63,37 @@ func test_shield_absorbs_exactly_protection_share_of_hit() -> void:
 	enemy.queue_free()
 
 
+func _shield_hit(amount: float, pen: float, shield_hp: float = -1.0) -> Array[float]:
+	var enemy: Node = _make_enemy()
+	enemy.max_health = 1000.0
+	enemy.health = 1000.0
+	enemy.enable_item_shield(0.8, EnemySpawnerScript.REGULAR_SHIELD_RATIO)
+	if shield_hp >= 0.0:
+		enemy.item_shield_hp = shield_hp
+	var shield_before: float = enemy.item_shield_hp
+	enemy._apply_damage(amount, false, pen)
+	var out: Array[float] = [shield_before - enemy.item_shield_hp, 1000.0 - enemy.health]
+	enemy.queue_free()
+	return out
+
+
+func test_shield_pen_adds_shield_damage_without_touching_health_share() -> void:
+	var hit: Array[float] = _shield_hit(100.0, 0.25)
+	assert(absf(hit[0] - 100.0) < 0.01, "80 x 1,25 = 100 kalkandan: %s" % hit[0])
+	assert(absf(hit[1] - 20.0) < 0.01, "cana yine 20: %s" % hit[1])
+
+
+func test_shield_pen_bonus_when_shield_breaks() -> void:
+	var hit: Array[float] = _shield_hit(100.0, 0.25, 50.0)
+	assert(absf(hit[0] - 50.0) < 0.01, "kalkan biter: %s" % hit[0])
+	assert(absf(hit[1] - 60.0) < 0.01, "50 kalkan vuruşun 40'ını karşılar, cana 60: %s" % hit[1])
+
+
+func test_true_damage_still_skips_shield() -> void:
+	var hit: Array[float] = _shield_hit(100.0, 1.0)
+	assert(absf(hit[0]) < 0.01 and absf(hit[1] - 100.0) < 0.01, "gerçek hasar kalkanı yok sayar: %s" % [hit])
+
+
 func test_regular_enemy_has_no_overhead_bar() -> void:
 	var enemy: Node = _make_enemy()
 	assert(enemy._overhead_bar == null, "Normal yaratıkta can barı olmamalı (sadece bosslar)")

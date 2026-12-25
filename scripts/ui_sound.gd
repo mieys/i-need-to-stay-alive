@@ -187,6 +187,12 @@ func set_show_fps(enabled: bool) -> void:
 
 
 var auto_pick_cards: bool = false
+var story_every_run: bool = false
+
+
+func set_story_every_run(enabled: bool) -> void:
+	story_every_run = enabled
+	_save_display_settings()
 
 
 func set_auto_pick_cards(enabled: bool) -> void:
@@ -394,6 +400,7 @@ func _save_display_settings() -> void:
 	config.set_value("display", "touch_button_scale_percent", touch_button_scale_percent)
 	config.set_value("display", "touch_vibration", touch_vibration)
 	config.set_value("display", "auto_pick_cards", auto_pick_cards)
+	config.set_value("display", "story_every_run", story_every_run)
 	config.set_value("display", "key_hints_enabled", key_hints_enabled)
 	config.set_value("display", "key_hint_uses", key_hint_uses)
 	config.set_value("display", "key_hints_manual", key_hints_manual)
@@ -422,6 +429,7 @@ func _load_display_settings() -> void:
 		touch_button_scale_percent = clampf(float(config.get_value("display", "touch_button_scale_percent", 100.0)), TOUCH_BUTTON_SCALE_MIN, TOUCH_BUTTON_SCALE_MAX)
 		touch_vibration = bool(config.get_value("display", "touch_vibration", true))
 		auto_pick_cards = bool(config.get_value("display", "auto_pick_cards", false))
+		story_every_run = bool(config.get_value("display", "story_every_run", false))
 		key_hints_enabled = bool(config.get_value("display", "key_hints_enabled", true))
 		key_hints_manual = bool(config.get_value("display", "key_hints_manual", false))
 		var uses: Variant = config.get_value("display", "key_hint_uses", {})

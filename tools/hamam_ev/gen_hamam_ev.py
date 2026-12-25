@@ -250,15 +250,15 @@ def hw(name):
 
 # D YERLEŞİMİ (kullanıcı 2026-12-05: "evin iç tasarımı tamamen aynı, daha farklı bir tasarım istemiştim; odaların içi de aynı olmak zorunda
 # değil, daha fazla yatağı olan veya 1+1 olan bir ev de olabilir"): 1+1, dikdörtgen 34x18.
-#  - SOL ÜST: tek büyük YATAK ODASI (sütun 1..15, satır 3..10): çift yatak (babaannenin) + 3 tek kişilik yatak, komodinler;
-#    ön duvarı (satır 11..13) mutfağa bakar, kapı sütun 12-13.
-#  - SOL ALT: MUTFAK ön duvara yaslı (erzak rafı, kazan ocağı, tezgah, kapının sağında tabak rafı), köşede şarap fıçısı.
+#  - SOL ÜST: tek büyük YATAK ODASI (sütun 1..15, satır 3..8): çift yatak (babaannenin) + 3 tek kişilik yatak, komodinler;
+#    ön duvarı (satır 9..11) mutfağa bakar, kapı sütun 12-13.
+#  - SOL ALT: MUTFAK (zemin satır 12..16; kullanıcı 2026-12-24: yukarı doğru büyüdü, yatak odası kısaldı) ön duvara yaslı (erzak rafı, kazan ocağı, tezgah, kapının sağında tabak rafı), köşede şarap fıçısı.
 #  - SAĞ: SALON (sütun 17..32): arka duvarda şömine (eksen x 392 = giriş ortası), karşılıklı iki koltuk + sehpa + kırmızı halı, kitaplık;
 #    sol altta mavi halıda yemek masası; sağ altta OKUMA KÖŞESİ (3. koltuk = en alttaki, babaanne okur) + ayaklı lamba; giriş sütun 23..25.
 W_D, H_D = 34, 18
 D_PART = 16          # yatak odası / salon bölme direği
-D_WALL_FRONT = 10    # yatak odasının alt çizgisi (ön duvarın üst kenarı)
-D_FRONT = (11, 12, 13)
+D_WALL_FRONT = 8    # yatak odasının alt çizgisi (ön duvarın üst kenarı)
+D_FRONT = (9, 10, 11)
 D_DOOR = 12
 D_BOTTOM = 17
 D_ENTRY = (23, 24, 25)
@@ -336,7 +336,7 @@ def build_d():
     # Eşyalar (kullanıcı 2026-12-05: "iç malzemeler tıpatıp diğeriyle aynı, bazılarını farklı şeylerden kullan, diğer evin kopyası gibi
     # olmamalı"): yalnız İŞLEVSEL eşyalar C ile ortak (yataklar = babaannenin uykusu, mavi koltuklar = oturma yerleri, kazan + tezgah =
     # yemek, mum/lamba = ışık); geri kalanı paketin kendi eşyaları (h_*: soba, gardırop, dolaplar, fıçı, askılık, hasır) + taverna/avcı.
-    # ================= YATAK ODASI (sütun 1..15): gardırop, çift yatak (babaannenin) + 3 tek kişilik yatak, dolaplar, mavi hasır
+    # ================= YATAK ODASI (sütun 1..15): gardırop, çift yatak (babaannenin) + 3 tek kişilik yatak, dolaplar
     m.obj("h_dolap", 1, 4)
     m.obj("yatak_cift", 4, 4)
     m.obj("h_komodin_kucuk", 7, 5)
@@ -345,17 +345,15 @@ def build_d():
     m.obj("h_komodin", 12, 5)
     m.obj("mum", 12, 4, kind="top")
     m.obj("yatak_mavi", 14, 4)
-    m.obj("h_hasir", 5, 7, kind="rug")
 
-    # ================= MUTFAK (sütun 1..15, satır 14..16): ön duvarda ot/havlu askılığı + asılı et, kazan ocağı, tezgah, fıçılar
-    m.obj("h_askilik", 1, 11, kind="wall")
-    m.obj("kazan_ocak", 5, 12)
-    m.obj("tezgah_lahana", 8, 13)          # solu (sütun 7) boş: babaanne burada doğrar
-    m.obj("mum", 9, 12, kind="top")
-    m.obj("tabak_rafi", 14, 11)                  # kapının sağında (babaannenin 2. silme yeri; kitaplık 1.)
+    # ================= MUTFAK (sütun 1..15, satır 12..16): ön duvarda ot/havlu askılığı + asılı et, kazan ocağı, tezgah, fıçılar
+    m.obj("h_askilik", 1, 9, kind="wall")
+    m.obj("kazan_ocak", 5, 10)
+    m.obj("tezgah_lahana", 8, 11)          # solu (sütun 7) boş: babaanne burada doğrar
+    m.obj("mum", 9, 10, kind="top")
+    m.obj("tabak_rafi", 14, 9)                  # kapının sağında (babaannenin 2. silme yeri; kitaplık 1.)
     m.obj("h_fici", 1, 14)
-    m.obj("cuval_ikili", 14, 14)
-    m.obj("t_saksi2", 14, 7)
+    m.obj("cuval_ikili", 14, 12)
 
     # ================= SALON (sütun 17..32): demir soba (eksen x 392), ayı postu, karşılıklı koltuklar, kitaplık
     m.big("HS", 0, 23, 6, 3, 4, bottom_px=7 * 16)

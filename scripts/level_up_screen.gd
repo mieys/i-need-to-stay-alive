@@ -29,6 +29,7 @@ const UPGRADES = [
 	{"id": "luck", "title": "Şans", "desc": "+3", "cat": "Yardımcı", "color": CAT_UTILITY},
 	{"id": "dodge", "title": "Sıvışma", "desc": "+%2", "cat": "Savunma", "color": CAT_DEFENSE},
 	{"id": "shield_amount", "title": "Mana Kalkanı Miktarı", "desc": "+%4.5", "cat": "Savunma", "color": CAT_DEFENSE},
+	{"id": "shield_flat", "title": "Kalkan Takviyesi", "desc": "+20", "cat": "Savunma", "color": CAT_DEFENSE, "icon": "shield_amount"},
 	{"id": "cooldown_reduction", "title": "Bekleme Süresi Azaltma", "desc": "-%4", "cat": "Yardımcı", "color": CAT_UTILITY},
 	{"id": "lifesteal", "title": "Can Çalma", "desc": "+%1", "cat": "Saldırı", "color": CAT_ATTACK},
 	{"id": "shield_regen", "title": "Kalkan Yenilenmesi", "desc": "+0.8/sn", "cat": "Savunma", "color": CAT_DEFENSE},
@@ -341,6 +342,7 @@ func _weighted_sample(pool: Array, count: int, prof: Dictionary = {}, ability_bu
 			var w: float = 1.0 + ATTACK_CATEGORY_WEIGHT_BONUS if item["cat"] == "Saldırı" else 1.0
 			if use_prof:
 				w *= BuildAffinityScript.card_weight(prof, str(item["id"]))
+			w *= LevelSpecialCardsScript.rarity_weight(str(item["id"]))
 			weights.append(w)
 			total += w
 		if ability_build:
@@ -380,7 +382,7 @@ func _populate_cards() -> void:
 	var ability_build: bool = DamageStatsScript.ability_damage_leads() and not _uses_attack_speed(GameManager.selected_char_id)
 	var sc: Dictionary = {}
 	if not special_avail.is_empty():
-		var si: int = BuildAffinityScript.pick_index(special_avail.map(func(id) -> float: return BuildAffinityScript.card_weight(prof, str(id))))
+		var si: int = BuildAffinityScript.pick_index(special_avail.map(func(id) -> float: return BuildAffinityScript.card_weight(prof, str(id)) * LevelSpecialCardsScript.rarity_weight(str(id))))
 		sc = LevelSpecialCardsScript.as_card(str(special_avail[si]))
 		sc["color"] = CAT_UTILITY
 		var gs: String = LevelSpecialCardsScript.gain_stat(str(sc["id"]))
@@ -868,7 +870,7 @@ const SENTENCE_FONT_SIZE := 32
 const SENTENCE_STAT := {
 	"speed": "hareket hızın", "max_health": "canın", "damage": "gücün", "fire_rate": "silah hızın",
 	"health_regen": "can yenilenmen", "crit_chance": "kritik oranın", "exp_gain": "tecrübe kazanımın",
-	"luck": "şansın", "dodge": "sıvışma şansın", "shield_amount": "mana kalkanın", "cooldown_reduction": "yetenek bekleme sürelerin",
+	"luck": "şansın", "dodge": "sıvışma şansın", "shield_amount": "mana kalkanın", "shield_flat": "mana kalkanın", "cooldown_reduction": "yetenek bekleme sürelerin",
 	"lifesteal": "can çalman", "shield_regen": "kalkan yenilenmen", "heal_power": "iyileştirme gücün",
 	"shield": "mana kalkanın",
 }
@@ -981,6 +983,7 @@ const STAT_TITLE_COLORS := {
 	"range": UIKit.INK["range"],
 	"dodge": UIKit.INK["health"],
 	"shield_amount": UIKit.INK["shield"],
+	"shield_flat": UIKit.INK["shield"],
 	"cooldown_reduction": UIKit.INK["cooldown"],
 	"shield_protection": UIKit.INK["shield"],
 	"shield_regen": UIKit.INK["shield"],
@@ -1003,6 +1006,8 @@ func _scaled_desc_value(raw_desc: String, tier: int, id: String = "") -> String:
 		scaled = TierSystem.health_card_for_tier(tier)
 	elif id == "health_regen":
 		scaled = TierSystem.regen_card_for_tier(tier)
+	elif id == "shield_flat":
+		scaled = TierSystem.shield_flat_card_for_tier(tier)
 	elif id == "shield_regen":
 		scaled = TierSystem.shield_regen_card_for_tier(tier)
 	elif id == "heal_power":

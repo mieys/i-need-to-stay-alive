@@ -10,6 +10,11 @@ extends SceneTree
 var TMX_PATH := "res://harita/dort_kose.tmx"
 var OUT_PATH := "res://scenes/dort_kose_baked.tscn"
 const MAIN_BAKED := "res://scenes/harita_baked.tscn"
+## üst çimen katmanı (madde 1540, cimen_patika.py): zemin çimeninin malzemesi, ton hafif koyu (ton derecesi, doygunluk, parlaklık)
+const UST_CIMEN := "Yer/Zemin Çimen 2"
+const UST_CIMEN_TON := Vector3(1.0, 0.99, 0.95)
+## yaprak tutamları + filizler (yalnız ada): açık yeşili zemine yaklaştırır (NÖTR gri olmalı: renkli çarpan tonu hr_yesil_uyum aralığından çıkarır, yaprak kahve / adaçayı olur)
+const YAPRAK_TON := {"Orman parçaları/Orman parçaları 3": Color(0.70, 0.70, 0.70), "Shader Eklenecek/Çalılar": Color(0.72, 0.72, 0.72)}
 const CARRY_PROPS: PackedStringArray = ["y_sort_enabled", "z_index", "z_as_relative", "texture_filter", "light_mask", "modulate", "self_modulate"]
 
 
@@ -38,7 +43,13 @@ func _init() -> void:
 		var src: Node = main_root.get_node_or_null(path)
 		if src == null and path.begins_with("Orman parçaları/Dış orman"):
 			src = main_root.get_node_or_null("Orman parçaları/Dış orman 1")
+		if path == UST_CIMEN:
+			src = main_root.get_node_or_null("Yer/Zemin Çimen")
 		carried += _carry(src, n)
+		if path == UST_CIMEN:
+			((n as TileMapLayer).material as ShaderMaterial).set_shader_parameter("cim_renk_donus", UST_CIMEN_TON)
+		if YAPRAK_TON.has(path) and TMX_PATH.ends_with("/dort_kose.tmx"):
+			(n as TileMapLayer).self_modulate = YAPRAK_TON[path]
 	for l: Node in root.find_children("*", "TileMapLayer", true, false):
 		(l as TileMapLayer).texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 	if TMX_PATH.ends_with("/antrenman.tmx"):

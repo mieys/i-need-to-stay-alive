@@ -230,7 +230,7 @@ func test_mandatory_screens_are_never_registered() -> void:
 			"res://scripts/weapon_shop_screen.gd", "res://scripts/soul_shop_screen.gd", "res://scripts/pause_menu.gd",
 			"res://scripts/wait_overlay.gd", "res://scripts/victory_overlay.gd", "res://scripts/surrender_vote_panel.gd",
 			"res://scripts/loading_overlay.gd", "res://scripts/loading_screen.gd", "res://scripts/gamepad_ui.gd",
-			"res://scripts/game_over_board.gd", "res://scripts/menu_weapon_picker.gd"]:
+			"res://scripts/game_over_board.gd"]:
 		var src: String = FileAccess.get_file_as_string(path)
 		assert(src != "", "%s okunamadı" % path)
 		assert(not src.contains("mark_layer") and not src.contains("ui_hide.gd"), "%s zorunlu ekran: gizleme grubuna girmemeli" % path)

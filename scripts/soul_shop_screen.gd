@@ -93,7 +93,10 @@ var _sel_key: String = ""
 var _body_cache: Dictionary = {}
 var _crop_cache: Dictionary = {}
 const EGG_TEX := "res://assets/ui/ruh_magaza/pet_egg.png"
+const EggOpenView := preload("res://scripts/egg_open_view.gd")
 var _hatched: String = ""
+var _egg_view: CanvasLayer = null
+var _egg_shards_from: int = -1
 var _root: Control = null
 var _showcase: Control = null
 var _stage_slot: Control = null
@@ -454,13 +457,59 @@ func _on_buy_pressed(kind: String, key: Variant) -> void:
 	_confirm_id = ""
 	var before: int = MetaProgressScript.shards()
 	if kind == MetaProgressScript.PET and str(key) == MetaProgressScript.PET_EGG:
-		var got: String = MetaProgressScript.buy_egg()
-		if got != "":
-			_sel[kind] = got
-			_hatched = got
-			_mark_bought("%s:%s" % [kind, got], before)
+		_egg_shards_from = before
+		if _hatch_egg():
+			return
 	elif MetaProgressScript.buy(kind, key):
 		_mark_bought(id, before)
+	_rebuild_list()
+
+
+func _hatch_egg() -> bool:
+	var got: String = MetaProgressScript.buy_egg()
+	if got == "":
+		return false
+	_sel[MetaProgressScript.PET] = got
+	_hatched = got
+	EventSfx.play(get_tree(), &"crystal_collect")
+	var focused: Control = get_viewport().gui_get_focus_owner()
+	if focused != null:
+		focused.release_focus()
+	var n: Vector2i = _counts(_items(), MetaProgressScript.PET)
+	var block: String = ""
+	if MetaProgressScript.egg_pool().is_empty():
+		block = "HEPSİ ÇIKTI"
+	elif not MetaProgressScript.can_buy_egg():
+		block = "KIYMIK YETMİYOR"
+	_egg_view = EggOpenView.new()
+	_egg_view.layer = layer + 1
+	add_child(_egg_view)
+	_egg_view.setup(got, n.x, n.y, MetaProgressScript.PET_EGG_COST, block, _phone)
+	_egg_view.closed.connect(_on_egg_closed)
+	_egg_view.again_pressed.connect(_on_egg_again)
+	UISound.connect_all_buttons(_egg_view)
+	if not UiAnim.is_enabled():
+		_egg_view.skip()
+	return true
+
+
+func _drop_egg_view() -> void:
+	if is_instance_valid(_egg_view):
+		_egg_view.visible = false
+		_egg_view.queue_free()
+	_egg_view = null
+
+
+func _on_egg_again() -> void:
+	_drop_egg_view()
+	if not _hatch_egg():
+		_on_egg_closed()
+
+
+func _on_egg_closed() -> void:
+	_drop_egg_view()
+	_anim_bought = "%s:%s" % [MetaProgressScript.PET, _hatched]
+	_anim_shards_from = _egg_shards_from
 	_rebuild_list()
 
 

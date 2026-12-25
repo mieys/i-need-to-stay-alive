@@ -7,7 +7,6 @@ const LobbyUI := preload("res://scripts/menu_lobby_ui.gd")
 const MobileUIScript := preload("res://scripts/mobile_ui.gd")
 const DK := preload("res://scripts/menu_dark_kit.gd")
 const WoodFont := preload("res://scripts/wood_font.gd")
-const GameModeScript := preload("res://scripts/pvp/game_mode.gd")
 const HearthBg := preload("res://scripts/menu_hearth_bg.gd")
 const PK := preload("res://scripts/phone_menu_kit.gd")
 const MapProfilesScript := preload("res://scripts/map_profiles.gd")
@@ -63,9 +62,6 @@ var _room_pw_input: LineEdit = null
 var _online_choice_btn: Button = null
 var _lan_choice_btn: Button = null
 var _use_online: bool = false
-var _mode_coop_btn: Button = null
-var _mode_pvp_btn: Button = null
-var _room_mode: String = "coop"
 var _dialog_error: Label = null
 var _count_label: Label = null
 var _conn_hint: Label = null
@@ -148,7 +144,6 @@ func _build_desktop() -> void:
 	_d_put(_d_ip_box(), D_IP)
 	_room_name_input.text = Loc.t("%s odası") % _player_name()
 	_set_connection(NetworkManager.is_online_available())
-	_set_game_mode(GameModeScript.COOP)
 
 
 func _d_put(c: Control, r: Rect2) -> void:
@@ -243,18 +238,6 @@ func _d_create_box() -> PanelContainer:
 	v.add_child(conn)
 	_conn_hint = DK.wrap("", DK.FS_LABEL, DK.C_DIM, D_LEFT.size.x - 32, 2)
 	v.add_child(_conn_hint)
-	v.add_child(DK.lbl("Mod", DK.FS_LABEL, DK.C_DIM))
-	var mode_row := DK.h(6)
-	_mode_coop_btn = DK.btn(GameModeScript.display_name(GameModeScript.COOP), "tile", DK.FS_BODY, D_INPUT_H, 0)
-	_mode_coop_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	_mode_coop_btn.pressed.connect(_set_game_mode.bind(GameModeScript.COOP))
-	mode_row.add_child(_mode_coop_btn)
-	_mode_pvp_btn = DK.btn(GameModeScript.display_name(GameModeScript.PVP), "tile", DK.FS_BODY, D_INPUT_H, 0)
-	_mode_pvp_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	_mode_pvp_btn.tooltip_text = "İki takım aynı haritada: her takımın kendi kampı, yaratıklar herkese düşman."
-	_mode_pvp_btn.pressed.connect(_set_game_mode.bind(GameModeScript.PVP))
-	mode_row.add_child(_mode_pvp_btn)
-	v.add_child(mode_row)
 	v.add_child(DK.sp(0, 0, false, true))
 	_dialog_error = DK.wrap("", DK.FS_LABEL, DK.C_BAD, D_LEFT.size.x - 32, 2)
 	v.add_child(_dialog_error)
@@ -1053,14 +1036,6 @@ static func _room_title(r: Dictionary) -> String:
 	return "%s (%s)" % [r["room_name"], MapProfilesScript.get_profile(mid)["ad"]]
 
 
-func _set_game_mode(mode: String) -> void:
-	_room_mode = mode if GameModeScript.MODES.has(mode) else GameModeScript.COOP
-	if _mode_coop_btn:
-		_style_choice(_mode_coop_btn, _room_mode == GameModeScript.COOP)
-	if _mode_pvp_btn:
-		_style_choice(_mode_pvp_btn, _room_mode == GameModeScript.PVP)
-
-
 func _set_connection(online: bool) -> void:
 	_use_online = online and NetworkManager.is_online_available()
 	_style_choice(_online_choice_btn, _use_online)
@@ -1095,7 +1070,6 @@ func _on_create_pressed() -> void:
 		return
 	_commit_name()
 	_dialog_error.text = ""
-	GameModeScript.set_room_mode(_room_mode)
 	NetworkManager.configure_room(rname, _room_pw_input.text, NetworkManager.MAX_PLAYERS)
 	if _dialog:
 		_dialog.visible = false

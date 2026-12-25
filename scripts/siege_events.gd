@@ -4,7 +4,6 @@ extends Node
 const AbilitiesScript := preload("res://scripts/enemy_abilities.gd")
 const MapProfilesScript := preload("res://scripts/map_profiles.gd")
 const MissionSpotsScript := preload("res://scripts/mission_spots.gd")
-const BaseZonesScript := preload("res://scripts/pvp/base_zones.gd")
 const EnemyPathingScript := preload("res://scripts/enemy_pathing.gd")
 
 const KINDS := ["halka", "duvar", "akin"]
@@ -282,7 +281,7 @@ func _ring_samples(center: Vector2) -> PackedVector2Array:
 		var a: float = float(i) / 48.0 * TAU
 		for dist in [420.0, 520.0, 620.0]:
 			var p: Vector2 = center + Vector2.from_angle(a) * float(dist)
-			if not bool(spawner.call("_spawn_point_invalid", p)) and not BaseZonesScript.near_any(p, 300.0):
+			if not bool(spawner.call("_spawn_point_invalid", p)):
 				out.append(p)
 	return out
 

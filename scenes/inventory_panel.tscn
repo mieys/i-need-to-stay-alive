@@ -4,7 +4,6 @@
 [ext_resource type="Script" path="res://scripts/window_drag_handler.gd" id="drag_handler_script"]
 [ext_resource type="Texture2D" uid="uid://ms2gt1r0klqd" path="res://assets/ui/shop_redesign/item_slot.png" id="4"]
 [ext_resource type="Texture2D" uid="uid://dnkpme0o6rsek" path="res://assets/ui/shop_redesign/close_button.png" id="5"]
-[ext_resource type="Texture2D" uid="uid://depuvtgmv2srg" path="res://assets/generated/shop_close_x_cute_v2_frame_0.png" id="6"]
 [ext_resource type="Texture2D" path="res://assets/ui/newui/icon_gold_coin.png" id="7"]
 [ext_resource type="Texture2D" uid="uid://c31ny7kdpqr17" path="res://assets/ui/newui/icon_xp_gem.png" id="8"]
 
@@ -139,9 +138,8 @@ theme_override_styles/normal = SubResource("SBT_close_n")
 theme_override_styles/pressed = SubResource("SBT_close_n")
 theme_override_styles/hover = SubResource("SBT_close_h")
 theme_override_styles/focus = SubResource("SBT_close_n")
-icon = ExtResource("6")
-icon_alignment = 1
-expand_icon = true
+text = "X"
+theme_override_font_sizes/font_size = 32
 
 [node name="WeaponsTitle" type="Label" parent="Frame" unique_id=1478019724]
 layout_mode = 1

@@ -5,10 +5,10 @@ const WORLD_PX := 0.575
 const OWNER_ROOT_SCALE := 0.5
 const PUPPET_ICON_SCALE := WORLD_PX / OWNER_ROOT_SCALE
 const SIZE_MULT := {
-	"uzunkilic": 1.06, "mizrak": 1.26, "pence": 1.55, "kalkan": 1.2, "yinyang": 0.85,
+	"uzunkilic": 1.06, "katana": 1.45, "mincika": 1.4957, "mizrak": 1.26, "pence": 1.55, "kalkan": 1.2, "yinyang": 0.85,
 	"fire_staff": 1.07, "arcane": 1.06, "tuftuf": 1.09, "gokkusagi": 1.15, "buz_asasi": 1.22, "lightning_staff": 1.09,
 	"yay": 1.22, "crossbow": 1.2, "tufek": 1.1, "pompali": 0.78, "makineli": 0.78,
-	"tabanca": 1.2, "topuz": 1.45, "boomerang": 1.3, "fisek": 1.3,
+	"tabanca": 1.2, "topuz": 1.45, "boomerang": 1.3, "fisek": 1.3, "civi": 1.0,
 }
 
 
@@ -33,21 +33,24 @@ const ART := {
 	"boomerang": "res://assets/weapons/yeni/chakram.png",
 	"mizrak": "res://assets/weapons/zanaat/mizrak_L1.png",
 	"kalkan": "res://assets/weapons/zanaat/kalkan_L1.png",
+	"mincika": "res://assets/weapons/mincika/sap.png",
+	"katana": "res://assets/weapons/katana/kilic.png",
 	"yinyang": "res://assets/weapons/yeni/yinyang_kure.png",
 	"fisek": "res://assets/weapons/yeni/dinamit.png",
 	"pompali": "res://assets/weapons/pompali/icon.png",
 	"makineli": "res://assets/weapons/makineli/icon.png",
+	"civi": "res://assets/weapons/civi/ikon.png",
 }
 
 const FORWARD := {
-	"uzunkilic": -45.0, "dagger": -45.0, "mizrak": -45.0, "kalkan": 0.0,
+	"uzunkilic": -45.0, "katana": -45.0, "dagger": -45.0, "mizrak": -45.0, "kalkan": 0.0, "mincika": -135.0,
 	"fire_staff": -45.0, "arcane": -45.0, "topuz": -45.0, "lightning_staff": -45.0, "buz_asasi": -45.0, "gokkusagi": -45.0, "tuftuf": -45.0,
 	"crossbow": -45.0, "yay": 45.0, "fisek": -45.0,
 	"pence": -62.0,
 	"boomerang": -90.0,
-	"yinyang": 0.0, "pompali": 0.0, "makineli": 0.0, "tabanca": 0.0, "tufek": 0.0,
+	"yinyang": 0.0, "pompali": 0.0, "makineli": 0.0, "civi": 0.0, "tabanca": 0.0, "tufek": 0.0,
 }
-const REST := {"topuz": -45.0, "uzunkilic": -45.0, "mizrak": -45.0, "pence": -28.0}
+const REST := {"topuz": -45.0, "katana": -45.0, "uzunkilic": -45.0, "mizrak": -45.0, "pence": -28.0}
 
 const BOW_FRAMES := "res://assets/weapons/yeni/yay_d%d.png"
 const BOW_FRAME_COUNT := 5
@@ -58,11 +61,11 @@ static var _bow_frames: SpriteFrames = null
 
 const SCENE_KEYS := {
 	"weapon_dagger": "dagger", "weapon_uzunkilic": "uzunkilic", "weapon_topuz": "topuz", "weapon_pence": "pence",
-	"weapon_mizrak": "mizrak", "weapon_kalkan": "kalkan",
+	"weapon_mizrak": "mizrak", "weapon_kalkan": "kalkan", "weapon_mincika": "mincika", "weapon_katana": "katana",
 	"weapon_fire": "fire_staff", "weapon_lightning": "lightning_staff", "weapon_arcane": "arcane", "weapon_buz_asasi": "buz_asasi",
 	"weapon_tabanca": "tabanca", "weapon_tufek": "tufek", "weapon_tuftuf": "tuftuf", "weapon_yay": "yay",
 	"weapon_crossbow": "crossbow", "weapon_boomerang": "boomerang", "weapon_fisek": "fisek",
-	"weapon_gokkusagi": "gokkusagi", "weapon_yinyang": "yinyang", "weapon_pompali": "pompali", "weapon_makineli": "makineli",
+	"weapon_gokkusagi": "gokkusagi", "weapon_yinyang": "yinyang", "weapon_pompali": "pompali", "weapon_makineli": "makineli", "weapon_civi": "civi",
 }
 
 

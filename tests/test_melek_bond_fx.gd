@@ -255,7 +255,7 @@ func test_player_melek_q_spawns_halo_and_bond_on_ally() -> void:
 
 
 ## Madde 565: E (kalkan) bağı dostun mana kalkanı varsa baloncuğa bağlanır - baloncuk bağ boyunca açık (kukla yerelde de),
-## ip baloncuğun Melek'e bakan kenarına iner, bel halkası gizli, varışta baloncuk parlar, Kutsal Zırh (melek_e1) sarmalı açar.
+## ip baloncuğun Melek'e bakan kenarına iner, bel halkası gizli, varışta baloncuk parlar.
 func test_shield_bond_holds_ally_bubble() -> void:
 	_ensure_scene()
 	var melek := _remote(90, 10, Vector2(100.0, 100.0))
@@ -281,9 +281,7 @@ func test_shield_bond_holds_ally_bubble() -> void:
 		t += 1.0 / 60.0
 	assert(not bond._ring_back.visible and not bond._ring_front.visible, "baloncuk kipinde bel halkası yok")
 	var st: Dictionary = bond.joint_state()
-	assert(not st.is_empty() and float(st["conn_t"]) >= 0.0 and not bool(st["wrap"]), "bağ halkası kuruldu, sarmal yok")
-	melek._evolutions["melek_e1"] = true
-	assert(bool(bond.joint_state()["wrap"]), "Kutsal Zırh evrimiyle sarmal bağ")
+	assert(not st.is_empty() and float(st["conn_t"]) >= 0.0, "bağ halkası kuruldu")
 	bond.pulse()
 	var arrive_t: float = 0.0
 	while bond.pulse_count() > 0 and arrive_t < 3.0:

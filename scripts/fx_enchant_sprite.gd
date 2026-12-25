@@ -37,6 +37,7 @@ const GLOW := {
 	"kb_ates": [Color(1.0, 0.6, 0.25), 0.85, 1.2], "kb_ates_s": [Color(1.0, 0.6, 0.25), 0.8, 1.3],
 	"kb_mor": [Color(0.75, 0.5, 1.0), 0.85, 1.2], "kb_mor_s": [Color(0.75, 0.5, 1.0), 0.8, 1.3],
 	"kb_volt": [Color(1.0, 0.95, 0.6), 0.9, 1.2], "kb_isik": [Color(1.0, 0.92, 0.65), 0.85, 1.3],
+	"kara_gunes_open": [Color(0.94, 0.44, 1.0), 0.8, 0.5], "kara_gunes_pop": [Color(0.94, 0.44, 1.0), 0.95, 0.85],
 	"void_rift_open": [Color(0.94, 0.44, 1.0), 0.55, 0.6], "void_rift_pop_45": [Color(0.94, 0.44, 1.0), 0.85, 0.9],
 	"void_rift_pop_60": [Color(0.94, 0.44, 1.0), 0.85, 0.9],
 	"buz_patlama_52": [Color(0.55, 0.88, 1.0), 0.5, 0.9], "buz_donma_52": [Color(0.6, 0.92, 1.0), 0.65, 0.9],

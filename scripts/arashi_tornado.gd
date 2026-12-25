@@ -6,6 +6,7 @@ const EnemyQueryScript := preload("res://scripts/enemy_world/enemy_query.gd")
 const BackFrames: SpriteFrames = preload("res://assets/fx/arashi/hortum_arka_frames.tres")
 const FrontFrames: SpriteFrames = preload("res://assets/fx/arashi/hortum_on_frames.tres")
 const HortumSfx: GDScript = preload("res://scripts/hortum_sfx.gd")
+const AudioBuses := preload("res://scripts/audio_buses.gd")
 
 const NODE_NAME := "ArashiHortum"
 const BACK_NAME := "ArashiHortumArka"
@@ -44,6 +45,7 @@ var _fade: float = 0.0
 var _back: AnimatedSprite2D = null
 var _front: AnimatedSprite2D = null
 var _sfx: AudioStreamPlayer2D = null
+var _land_heard: bool = true
 
 
 static func of(host: Node2D) -> Node2D:
@@ -84,7 +86,21 @@ func _sound(on: bool) -> void:
 	if on:
 		_sfx = HortumSfx.new()
 		_sfx.set("remote", remote)
+		_sfx.set("source", load(ArashiMath.sound_path(&"r_loop")))
+		_sfx.set("base_db", ArashiMath.sound_db(&"r_loop"))
 		add_child(_sfx)
+
+
+func _one_shot(key: StringName) -> void:
+	var asp := AudioStreamPlayer2D.new()
+	asp.stream = load(ArashiMath.sound_path(key)) as AudioStream
+	asp.pitch_scale = randf_range(0.97, 1.03)
+	asp.volume_db = ArashiMath.sound_db(key) + (AudioBuses.remote_weapon_db() if remote else 0.0)
+	asp.max_distance = 900.0 if remote else 1500.0
+	asp.attenuation = 1.6 if remote else 1.0
+	asp.finished.connect(asp.queue_free)
+	add_child(asp)
+	asp.play()
 
 
 func _exit_tree() -> void:
@@ -101,7 +117,9 @@ func begin() -> void:
 		s.visible = true
 		s.play("play")
 	_front.frame = _back.frame
+	_land_heard = true
 	_sound(true)
+	_one_shot(&"r_start")
 
 
 func finish() -> void:
@@ -109,6 +127,8 @@ func finish() -> void:
 		return
 	running = false
 	_sound(false)
+	_one_shot(&"r_end")
+	_land_heard = false
 	_boss_tick.clear()
 	for id: int in _held:
 		var c: Dictionary = _held[id]
@@ -195,7 +215,7 @@ func _grab() -> void:
 		if not _usable(e):
 			continue
 		var gap: float = (e as Node2D).global_position.distance_to(at)
-		if gap > reach:
+		if gap > _reach_for(e):
 			if pull and gap <= pull_reach:
 				_pull_in(e, at, gap)
 			continue
@@ -217,6 +237,18 @@ func _grab() -> void:
 		_held[id] = {"e": e, "a": atan2(rel.y / ORBIT_SQUASH, rel.x), "r": rel.length(), "r_in": rel.length(), "z": 0.0, "k": 0.0,
 			"top": _roll(e, 1, Z_MIN, Z_MAX), "w": SPIN_SPEED * _roll(e, 2, 0.8, 1.2), "rot": 0.0, "tw": TUMBLE_SPEED * _roll(e, 3, 0.6, 1.4),
 			"tick": 0.35 + _stagger(_held.size()), "i": _held.size(), "fall": -1.0, "sp": e.get("frame_sprite")}
+	for b in get_tree().get_nodes_in_group("boss"):
+		if not _usable(b) or b.get("is_boss") != true or _boss_tick.has(b.get_instance_id()):
+			continue
+		if (b as Node2D).global_position.distance_to(at) <= _reach_for(b):
+			_boss_tick[b.get_instance_id()] = [b, 0.0]
+
+
+func _reach_for(e: Node) -> float:
+	var reach: float = ArashiMath.tornado_radius(wide)
+	if e.get("is_boss") != true:
+		return reach
+	return reach + ArashiMath.R_BOSS_REACH + (float(e.get("_body_radius")) if "_body_radius" in e else 0.0)
 
 
 static func _stagger(i: int) -> float:
@@ -238,8 +270,8 @@ func _tick_bosses(delta: float) -> void:
 		b[1] = float(b[1]) - delta
 		if float(b[1]) > 0.0:
 			continue
-		if (b[0] as Node2D).global_position.distance_to(body.global_position) > ArashiMath.tornado_radius(wide) + 20.0:
-			_boss_tick.erase(id)
+		if (b[0] as Node2D).global_position.distance_to(body.global_position) > _reach_for(b[0]) + 20.0:
+			b[1] = 0.0
 			continue
 		b[1] = float(b[1]) + ArashiMath.R_TICK
 		if on_tick.is_valid():
@@ -297,6 +329,9 @@ func _land(id: int, c: Dictionary) -> void:
 	_reset_sprite(c)
 	_held.erase(id)
 	var e: Node2D = c["e"]
+	if not _land_heard:
+		_land_heard = true
+		_one_shot(&"r_land")
 	if not _puppet():
 		e.call("apply_stun", ArashiMath.R_LAND_STUN)
 	if on_land.is_valid():

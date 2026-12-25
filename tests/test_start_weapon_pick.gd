@@ -38,28 +38,6 @@ func test_invalid_selection_falls_back_to_default() -> void:
 	GameManager.selected_start_weapon = old
 
 
-func test_picker_writes_selection_and_grid_lists_all() -> void:
-	var old: String = GameManager.selected_start_weapon
-	MetaProgressScript.set_unlock_all(true) ## Ruh Mağazası kilitleri bu testin konusu değil (bkz. test_meta_progress.gd)
-	var picker: PanelContainer = load("res://scripts/menu_weapon_picker.gd").new()
-	add_child(picker)
-	picker.setup(false)
-	picker.select("tufek")
-	assert(GameManager.selected_start_weapon == "tufek")
-	picker.call("_open_grid")
-	await get_tree().process_frame
-	var popup: CanvasLayer = picker.get("_popup")
-	assert(is_instance_valid(popup), "silah ızgarası açılmadı")
-	var buttons: Array = popup.find_children("*", "Button", true, false).filter(func(b: Button) -> bool: return b.text == "")
-	assert(buttons.size() == WeaponCatalog.KEYS.size(), "ızgarada %d silah düğmesi bekleniyordu: %d" % [WeaponCatalog.KEYS.size(), buttons.size()])
-	(buttons[1] as Button).pressed.emit() ## 2. sıradaki
-	assert(GameManager.selected_start_weapon == WeaponCatalog.KEYS[1], "ızgaradan seçim yazılmadı")
-	assert(not is_instance_valid(picker.get("_popup")) or (picker.get("_popup") as Node).is_queued_for_deletion(), "seçince ızgara kapanmadı")
-	picker.queue_free()
-	GameManager.selected_start_weapon = old
-	MetaProgressScript.set_unlock_all(false)
-
-
 func test_character_select_has_weapon_picker() -> void:
 	var scene: Control = (load("res://scenes/character_select.tscn") as PackedScene).instantiate()
 	add_child(scene)

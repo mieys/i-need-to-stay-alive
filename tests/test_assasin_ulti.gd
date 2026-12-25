@@ -208,6 +208,63 @@ func test_evolutions() -> void:
 	_cleanup()
 
 
+func test_open_rope_stops_creatures() -> void:
+	var p := _setup()
+	var o: Vector2 = p.global_position
+	p._activate_skill3()
+	for i in range(75):
+		p.global_position += Vector2(4.0, 0.0)
+		await get_tree().physics_frame
+	assert(_knots()[0].loop_count() == 0, "ip açık")
+	var slow := _enemy(o + Vector2(150.0, 60.0))
+	var fast := _enemy(o + Vector2(90.0, -60.0))
+	var slant := _enemy(o + Vector2(40.0, 50.0))
+	var boss := _enemy(o + Vector2(200.0, 60.0))
+	boss.is_boss = true
+	var free := _enemy(o + Vector2(-60.0, 60.0))
+	await get_tree().physics_frame
+	for i in range(90):
+		slow.global_position += Vector2(0.0, -1.5)
+		fast.global_position += Vector2(0.0, 12.0)
+		slant.global_position += Vector2(1.0, -1.5)
+		boss.global_position += Vector2(0.0, -1.5)
+		free.global_position += Vector2(0.0, -1.5)
+		await get_tree().physics_frame
+	assert(slow.global_position.y > o.y + 4.0, "yürüyen yaratık açık ipi geçemez: %s" % (slow.global_position - o))
+	assert(fast.global_position.y < o.y - 0.0, "hızlı yaratık da geçemez: %s" % (fast.global_position - o))
+	assert(slant.global_position.y > o.y + 4.0 and slant.global_position.x > o.x + 90.0, "çapraz gelen ip boyunca kayar: %s" % (slant.global_position - o))
+	assert(boss.global_position.y < o.y - 40.0, "boss geçer")
+	assert(free.global_position.y < o.y - 40.0, "ipin olmadığı yerden geçilir")
+	p.is_indoors = true
+	await _wait(0.6)
+	for i in range(60):
+		slow.global_position += Vector2(0.0, -1.5)
+		await get_tree().physics_frame
+	assert(slow.global_position.y < o.y - 40.0, "ip çözülünce yol açılır")
+	p.is_indoors = false
+	_cleanup()
+
+
+func test_rope_block_is_cheap_with_horde() -> void:
+	var p := _setup()
+	var o: Vector2 = p.global_position
+	p._activate_skill3()
+	for i in range(200):
+		p.global_position = o + Vector2(float(i) * 4.0, sin(float(i) * 0.1) * 60.0)
+		await get_tree().physics_frame
+	for i in range(300):
+		_enemy(o + Vector2(float(i % 60) * 13.0, float(i / 60) * 24.0 - 48.0))
+	await _wait(0.1)
+	var k: Node2D = _knots()[0]
+	var t0: int = Time.get_ticks_usec()
+	for i in range(20):
+		k._block_creatures()
+	var ms: float = float(Time.get_ticks_usec() - t0) / 20000.0
+	print("KNOT_BLOCK_MS %.3f" % ms)
+	assert(ms < 4.0, "300 yaratıkla ip engeli: %.2f ms" % ms)
+	_cleanup()
+
+
 func test_big_horde_loop_is_cheap() -> void:
 	var p := _setup()
 	var c := Vector2(500.0, 500.0)

@@ -18,7 +18,7 @@ const CALM_PARAMS := {
 }
 
 const GROUND_LAYER := "Yer/Zemin Çimen"
-const STRAY_SKIP_LAYERS: Array[String] = ["Yer/Zemin Toprak", "Yer/Çimen gölge", "Yer/Zemin Çimen", "Orman parçaları/Orman parçaları 2"]
+const STRAY_SKIP_LAYERS: Array[String] = ["Yer/Zemin Toprak", "Yer/Çimen gölge", "Yer/Zemin Çimen", "Yer/Zemin Çimen 2", "Orman parçaları/Orman parçaları 2"]
 const FLAT_GRASS_CANDIDATES: Array[Vector3i] = [Vector3i(0, 1, 7), Vector3i(2, 1, 6), Vector3i(0, 1, 1), Vector3i(16, 1, 5)]
 const GRASS_TOL := 0.047
 const GRASS_MIN_RATIO := 0.95

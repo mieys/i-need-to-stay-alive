@@ -6,7 +6,6 @@ const SS := preload("res://scripts/spiritual_skills.gd")
 const MP := preload("res://scripts/meta_progress.gd")
 const LastLoadout := preload("res://scripts/last_loadout.gd")
 const Desk := preload("res://scripts/lobby_select_desktop.gd")
-const Picker := preload("res://scripts/spiritual_picker.gd")
 const SkillEvolutions := preload("res://scripts/skill_evolutions.gd")
 const PlayerScene := preload("res://scenes/player.tscn")
 const LevelUpScene := preload("res://scenes/level_up_screen.tscn")
@@ -134,22 +133,6 @@ func test_picking_another_spirit_in_solo_replaces_the_saved_choice() -> void:
 	LastLoadout.save()
 	assert(_saved_spirit() == SS.PARA, "bilerek seçilen kaydedilir: %s" % _saved_spirit())
 	d.queue_free()
-	_cleanup()
-
-
-func test_picker_blocks_kalkan_bagi_in_solo() -> void:
-	_cleanup()
-	MP.set_unlock_all(true)
-	GameManager.selected_spiritual = SS.KALKAN_BAGI
-	var p: PanelContainer = Picker.new()
-	add_child(p)
-	p.setup(3)
-	assert(GameManager.selected_spiritual == SS.DEFAULT_ID, "picker varsayılana düşer")
-	var b: TextureButton = (p.get("_buttons") as Dictionary)[SS.KALKAN_BAGI]
-	assert(b.tooltip_text.contains(REASON), "picker ipucu: %s" % b.tooltip_text)
-	b.pressed.emit()
-	assert(GameManager.selected_spiritual == SS.DEFAULT_ID, "picker seçtirmez")
-	p.queue_free()
 	_cleanup()
 
 

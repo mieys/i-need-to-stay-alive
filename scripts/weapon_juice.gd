@@ -2,6 +2,7 @@ class_name WeaponJuice
 extends RefCounted
 
 
+const CiviToss := preload("res://scripts/ninja_civi_toss.gd")
 const PUNCH_SQUASH := Vector2(0.8, 1.2)
 const PUNCH_STRETCH := Vector2(1.1, 0.93)
 const PUNCH_IN := 0.035
@@ -27,6 +28,7 @@ const RANGED_RECOIL := {
 	"pompali": {"kick": 2.6, "rot": 0.26},
 	"makineli": {"kick": 1.1, "rot": 0.12},
 	"tuftuf": {"kick": 1.5, "rot": 0.12},
+	"civi": {"toss": 1.0},
 	"yinyang": {"lunge": 0.5}, ## Sihirli Küre (madde 1136): geri tepme yok, atış yönüne yumuşak yaklaşıp döner (orb_lunge)
 }
 const RECOIL_OUT := 0.045
@@ -49,6 +51,8 @@ static func has_ranged_recoil(weapon_key: String) -> bool:
 static func ranged_recoil(tween_owner: Node, icon: Node2D, weapon_key: String, dir: Vector2, base_pos: Vector2, base_scale: Vector2,
 		recoil_dist: float) -> Tween:
 	var st: Dictionary = RANGED_RECOIL.get(weapon_key, {})
+	if st.has("toss"):
+		return CiviToss.play(tween_owner, icon, dir, base_pos, base_scale, float(st["toss"]))
 	if st.has("lunge"):
 		return orb_lunge(tween_owner, icon, dir, base_pos, base_scale, recoil_dist * float(st["lunge"]))
 	var d: Vector2 = dir.normalized() if dir.length() > 0.001 else Vector2.RIGHT

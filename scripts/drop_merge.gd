@@ -97,12 +97,10 @@ static func find_target(kind: String, pos: Vector2, tier: int, radius: float, ma
 	return best
 
 
-static func absorb_xp(pos: Vector2, tier: int, value: float, kill_team: int = -1) -> bool:
+static func absorb_xp(pos: Vector2, tier: int, value: float) -> bool:
 	var over: bool = xp_over_cap()
 	var target: Node2D = find_target(KIND_XP, pos, tier, OVERFLOW_RADIUS if over else MERGE_RADIUS, OVERFLOW_MERGE_MAX if over else XP_MERGE_MAX)
 	if target == null:
-		return false
-	if int(target.get_meta(&"kill_team", -1)) != kill_team:
 		return false
 	target.call("merge_in", value)
 	return true

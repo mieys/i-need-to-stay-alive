@@ -2,11 +2,16 @@ extends "res://scripts/enchant_behavior.gd"
 
 
 const YinYang := preload("res://scripts/yinyang_book.gd")
-const SEAL_FRAMES: SpriteFrames = preload("res://assets/fx/enchant/taichi_seal_frames.tres")
+const Belt := preload("res://scripts/yildiz_kusagi_fx.gd")
+const HIT_TICK := 0.05
+const TOUCH := 17.0
+const SPARK_HITS := 6
 
 var _hits: int = 0
-var _seals: Array = []
 var _clock: float = 0.0
+var _tick: float = 0.0
+var _fade: float = 0.0
+var _touched: Dictionary = {}
 
 
 func projectile_extra(proj: Node2D, target: Node2D, _is_extra: bool) -> void:
@@ -30,32 +35,74 @@ func on_yinyang_hit(body: Node) -> void:
 	if f("km_pct") > 0.0:
 		el(body, "weaken", {"pct": f("km_pct"), "dur": f("km_dur", 2.0)})
 	_hits += 1
-	if n("tc_every") > 0 and _hits % n("tc_every") == 0 and is_instance_valid(body) and body is Node2D:
-		_seal((body as Node2D).global_position)
 
 
-func _seal(pos: Vector2) -> void:
-	var dur: float = f("tc_dur", 3.0)
-	area("field", pos, {"radius": f("tc_r", 90.0), "duration": dur, "tick": 0.5, "damage": ap() * f("tc_ap", 0.35) * 0.5,
-		"sheet": "taichi_seal", "sheet_scale": 0.5, "color": Color(1.0, 0.95, 0.82)})
-	_seals.append([pos, _clock + dur, _clock + 1.0])
+func on_overflow() -> void:
+	if not flag("belt"):
+		return
+	var pl: Node = owner_player()
+	if pl == null or pl.get("is_dead") == true or pl.get("is_downed") == true:
+		return
+	var belt: Node2D = Belt.ensure(pl)
+	belt.claim(self)
+	belt.set_stars(belt.stars + 1)
+
+
+func _shield_full(pl: Node) -> bool:
+	return not YinYang.can_receive(pl) or YinYang.shield_ratio(pl) >= YinYang.FULL_RATIO
 
 
 func process_extra(delta: float) -> void:
 	_clock += delta
-	if _seals.is_empty():
+	if not flag("belt"):
 		return
-	for s in _seals.duplicate():
-		if _clock >= float(s[1]):
-			_seals.erase(s)
+	var pl: Node = owner_player()
+	var belt: Node2D = Belt.on(pl)
+	if belt == null or not belt.claim(self):
+		return
+	if pl.get("is_dead") == true or pl.get("is_downed") == true:
+		belt.set_stars(0)
+		return
+	if _shield_full(pl):
+		_fade = 0.0
+	else:
+		_fade += delta
+		if _fade >= f("belt_fade", 3.0):
+			_fade = 0.0
+			belt.set_stars(belt.stars - 1)
+	_tick += delta
+	if _tick < HIT_TICK:
+		return
+	_tick = 0.0
+	if belt.stars > 0 and can_act():
+		_belt_hits(belt)
+
+
+func _belt_hits(belt: Node2D) -> void:
+	var at: Vector2 = belt.center()
+	var stars: Array[Vector2] = []
+	var slots: Array[int] = []
+	for i in Belt.MAX_STARS:
+		if belt.star_ready(i):
+			stars.append(at + belt.star_offset(i))
+			slots.append(i)
+	if stars.is_empty():
+		return
+	if _touched.size() > 200:
+		for id in _touched.keys():
+			if _clock >= float(_touched[id]):
+				_touched.erase(id)
+	var shown: int = 0
+	for e in enemies_near(at, Belt.RADIUS + TOUCH):
+		var id: int = e.get_instance_id()
+		if _clock < float(_touched.get(id, 0.0)):
 			continue
-		if _clock < float(s[2]):
-			continue
-		s[2] = float(s[2]) + 1.0
-		var pl: Node = owner_player()
-		var rcp: Node2D = YinYang.pick_recipient(pl, YinYang.recipient_range(weapon))
-		if rcp != null:
-			YinYang.give_shield(pl, rcp, ap() * f("tc_shield", 0.05))
-		else:
-			for e in enemies_near(s[0] as Vector2, f("tc_r", 90.0)):
-				hit(e, ap() * f("tc_yin", 0.1))
+		var pos: Vector2 = (e as Node2D).global_position
+		for k in stars.size():
+			if pos.distance_squared_to(stars[k]) > TOUCH * TOUCH:
+				continue
+			_touched[id] = _clock + f("belt_gap", 0.6)
+			belt.flash(slots[k], pos, 4 if shown < SPARK_HITS else 0)
+			shown += 1
+			hit(e, ap() * f("belt_ap", 0.45))
+			break

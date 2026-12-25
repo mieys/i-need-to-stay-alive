@@ -33,7 +33,7 @@ func test_player_states_map_to_badges() -> void:
 	assert(_entries(player).keys().filter(func(k: String) -> bool: return NEW_KINDS.has(k)).is_empty(), "başlangıçta yeni rozet yok")
 	## debuff'lar
 	player.apply_stun(2.0)
-	player.apply_pvp_slow(0.3, 3.0)
+	player.apply_move_slow(0.3, 3.0)
 	player.wade_slow_active = true
 	var e: Dictionary = _entries(player)
 	for kind: String in ["stun", "slow", "wade"]:

@@ -94,8 +94,6 @@ static func reason_text(reason: String, minute: int) -> String:
 			return Loc.t("Kademe %d") % n
 		"layer":
 			return Loc.t("Kat %d") % n
-		"contract", "quest":
-			return Loc.t("Görev")
 		"achievement":
 			return Loc.t("Başarım")
 		"victory":

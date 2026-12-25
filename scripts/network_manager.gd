@@ -5,8 +5,6 @@ const VampirMathScript := preload("res://scripts/vampir_math.gd")
 const EventSfx := preload("res://scripts/event_sfx.gd")
 const MapProfilesScript := preload("res://scripts/map_profiles.gd")
 const HitchLogScript := preload("res://scripts/hitch_log.gd")
-const TeamsScript := preload("res://scripts/pvp/teams.gd")
-const GameModeScript := preload("res://scripts/pvp/game_mode.gd")
 const AudioBuses := preload("res://scripts/audio_buses.gd")
 const BalanceLogScript: GDScript = preload("res://scripts/balance_log.gd")
 const GoldRewardFx := preload("res://scripts/gold_reward_fx.gd")
@@ -124,7 +122,7 @@ var _peer: MultiplayerPeer = null
 const MAX_PLAYERS := 8
 
 const ROOM_MIN_PLAYERS := 2
-const LOBBY_PROTOCOL := "lobi-75"
+const LOBBY_PROTOCOL := "lobi-79"
 const AUTH_TIMEOUT_MS := 10000
 
 const CH_COMBAT := 1
@@ -382,9 +380,6 @@ const DROP_REMOVE_INTERVAL := 0.05
 func _ready() -> void:
 	_load_saved_player_name()
 	_load_or_create_player_uid()
-	var pvp_net: Node = preload("res://scripts/pvp/pvp_net.gd").new()
-	pvp_net.name = "PvpNet"
-	add_child(pvp_net)
 	multiplayer.peer_connected.connect(_on_peer_connected)
 	multiplayer.peer_disconnected.connect(_on_peer_disconnected)
 	multiplayer.connected_to_server.connect(_on_connected_to_server)
@@ -423,6 +418,7 @@ func _process(delta: float) -> void:
 	_process_room_auth()
 	_process_host_heartbeat(delta)
 	_process_link_quality(delta)
+	_process_silence_log(Time.get_ticks_msec())
 	_process_migration()
 
 	if _discovery_send_peer != null:
@@ -839,6 +835,7 @@ func _clear_peer_state() -> void:
 	_ready_roster = []
 	_ready_roster_known = false
 	_rejoin_snapshots.clear()
+	_left_chars.clear()
 	_clear_life_states()
 	_join_blocked_by_game = false
 	_denied_by_game = false
@@ -860,6 +857,7 @@ func _clear_peer_state() -> void:
 
 
 func _on_connected_to_server() -> void:
+	_host_chars.clear()
 	is_host = false
 	_host_peer = 1
 	_tune_enet_peer(1)
@@ -1103,6 +1101,7 @@ func _reset_for_restart_lobby() -> void:
 	_game_peers.clear()
 	_main_ready_peers.clear()
 	_rejoin_snapshots.clear()
+	_left_chars.clear()
 	_clear_life_states()
 	_join_blocked_by_game = false
 	chest_busy_peers.clear()
@@ -1253,14 +1252,7 @@ func _rpc_submit_surrender_vote(yes: bool) -> void:
 
 
 func _surrender_eligible() -> Array:
-	if not GameModeScript.is_pvp() or surrender_vote_initiator <= 0:
-		return lobby_players.keys()
-	var out: Array = []
-	var team: int = TeamsScript.team_of(surrender_vote_initiator)
-	for pid in lobby_players.keys():
-		if TeamsScript.team_of(int(pid)) == team:
-			out.append(pid)
-	return out
+	return lobby_players.keys()
 
 
 func _host_record_surrender_vote(pid: int, yes: bool) -> void:
@@ -1306,8 +1298,6 @@ func _broadcast_surrender_vote() -> void:
 func _rpc_surrender_vote_state(initiator: int, voters: PackedInt32Array, yes: PackedInt32Array, no: PackedInt32Array, time_left: float) -> void:
 	if not _from_host() or GameManager.is_game_over:
 		return
-	if GameModeScript.is_pvp() and not voters.has(TeamsScript.local_peer()):
-		return
 	var fresh: bool = not _surrender_announced
 	_surrender_announced = true
 	surrender_vote_active = true
@@ -1342,20 +1332,12 @@ func _finish_surrender_vote(passed: bool) -> void:
 func _rpc_surrender_vote_result(passed: bool, yes_n: int, total: int) -> void:
 	if not _from_host():
 		return
-	var initiator: int = surrender_vote_initiator
-	var mine: bool = not GameModeScript.is_pvp() or surrender_voters.has(TeamsScript.local_peer())
 	_clear_surrender_vote_state()
-	if mine:
-		if not passed:
-			_surrender_cooldown_until_msec = Time.get_ticks_msec() + int(SURRENDER_VOTE_COOLDOWN * 1000.0)
-		surrender_vote_ended.emit(passed, yes_n, total)
+	if not passed:
+		_surrender_cooldown_until_msec = Time.get_ticks_msec() + int(SURRENDER_VOTE_COOLDOWN * 1000.0)
+	surrender_vote_ended.emit(passed, yes_n, total)
 	if passed:
-		if GameModeScript.is_pvp():
-			var net: Node = get_node_or_null("PvpNet")
-			if is_host and net != null and initiator > 0:
-				net.host_end_match(1 - clampi(TeamsScript.team_of(initiator), 0, 1), "surrender")
-		else:
-			_apply_surrender()
+		_apply_surrender()
 
 
 func _apply_surrender() -> void:
@@ -1556,10 +1538,13 @@ func _on_connection_failed() -> void:
 	connection_status_changed.emit("Sunucuya bağlanılamadı. IP/port doğru mu ve host sunucuyu kurdu mu?")
 
 
+var net_log_path: String = "user://net_log.txt"
+
+
 func _net_log(msg: String) -> void:
 	if not is_multiplayer_active and not msg.begins_with("!"):
 		return
-	var path := "user://net_log.txt"
+	var path: String = net_log_path
 	var mode: FileAccess.ModeFlags = FileAccess.READ_WRITE if FileAccess.file_exists(path) else FileAccess.WRITE
 	var f := FileAccess.open(path, mode)
 	if f == null:
@@ -1636,6 +1621,9 @@ func _on_peer_disconnected(peer_id: int) -> void:
 	var left_name: String = ""
 	if lobby_players.has(peer_id):
 		left_name = str(lobby_players[peer_id].get("name", "Bir oyuncu"))
+		var left_uid: String = str(_peer_uid.get(peer_id, ""))
+		if was_game_peer and is_host and _is_game_in_progress and left_uid != "":
+			_left_chars[left_uid] = int(lobby_players[peer_id].get("char_id", 0))
 		lobby_players.erase(peer_id)
 		_check_all_players_dead()
 		_on_surrender_voter_left()
@@ -1672,11 +1660,18 @@ func _rpc_sync_player_info(p_name: String, p_char_id: int, p_is_host: bool) -> v
 	else:
 		prev_ready = (sender_id == _host_peer)
 	var info: Dictionary = lobby_players.get(sender_id, {})
+	var prev_char: int = int(info.get("char_id", p_char_id))
 	info["name"] = p_name
-	info["char_id"] = p_char_id
+	info["char_id"] = p_char_id if is_host or sender_id == _host_peer else int(_host_chars.get(sender_id, p_char_id))
 	info["is_ready"] = prev_ready
 	info["is_host"] = (sender_id == _host_peer)
 	lobby_players[sender_id] = info
+	if is_host:
+		_host_send_characters(sender_id)
+		if char_blocked_for(sender_id, p_char_id):
+			_host_refuse_character(sender_id, prev_char, p_char_id)
+			return
+		_host_publish_character(sender_id)
 	lobby_updated.emit()
 
 
@@ -2185,11 +2180,6 @@ func _check_all_players_dead() -> void:
 		return
 	if _is_awaiting_return():
 		return
-	if GameModeScript.is_pvp():
-		var net: Node = get_node_or_null("PvpNet")
-		if net != null:
-			net.host_check_elimination()
-		return
 	for pid in lobby_players.keys():
 		if not _confirmed_dead_peers.has(pid):
 			return
@@ -2683,7 +2673,7 @@ const DamageNumbersRef := preload("res://scripts/damage_numbers.gd")
 
 
 @rpc("any_peer", "call_remote", "reliable", CH_COMBAT)
-func request_enemy_damage(network_id: int, amount: float, is_crit: bool, shield_pen_percent: float, sep: bool = false, ally: bool = false) -> void:
+func request_enemy_damage(network_id: int, amount: float, is_crit: bool, shield_pen_percent: float, sep: bool = false, ally: bool = false, cut: int = 0) -> void:
 	if not is_host or get_tree().paused or _from_unadmitted_peer():
 		return
 	amount = _sane_f(amount, 0.0, MAX_REQUEST_DAMAGE)
@@ -2693,8 +2683,10 @@ func request_enemy_damage(network_id: int, amount: float, is_crit: bool, shield_
 		var attacker_id: int = multiplayer.get_remote_sender_id()
 		DamageNumbersRef.separate_hits = sep
 		Enemy.ally_hit_next = ally
+		Enemy.cut_hit_next = clampi(cut, 0, 2)
 		target_enemy.take_damage_host(amount, is_crit, shield_pen_percent, attacker_id)
 		Enemy.ally_hit_next = false
+		Enemy.cut_hit_next = 0
 		DamageNumbersRef.separate_hits = false
 
 
@@ -2705,6 +2697,13 @@ func request_enemy_knockback(network_id: int, dir: Vector2, distance: float) -> 
 	var target_enemy: Node = find_enemy_by_net_id(network_id)
 	if target_enemy and is_instance_valid(target_enemy) and target_enemy.has_method("apply_knockback_distance"):
 		target_enemy.apply_knockback_distance(dir, _sane_f(distance, 0.0, MAX_REQUEST_KNOCKBACK))
+
+
+@rpc("any_peer", "call_remote", "unreliable")
+func request_rift_pull(at: Vector2) -> void:
+	if not is_host or get_tree().paused or _from_unadmitted_peer() or not at.is_finite():
+		return
+	load("res://scripts/rift_pull.gd").start(get_tree(), at)
 
 
 @rpc("any_peer", "call_remote", "unreliable")
@@ -2726,12 +2725,21 @@ func request_enemy_skill_push(network_id: int, dir: Vector2, distance: float) ->
 
 
 @rpc("any_peer", "call_remote", "reliable")
-func notify_kill_passive(is_boss_kill: bool, death_pos: Vector2 = Vector2.ZERO) -> void:
+func request_enemy_launch(network_id: int, dir: Vector2, push: float, hop: float) -> void:
+	if not is_host or get_tree().paused or _from_unadmitted_peer():
+		return
+	var target_enemy: Node = find_enemy_by_net_id(network_id)
+	if target_enemy and is_instance_valid(target_enemy) and target_enemy.has_method("apply_launch") and dir.is_finite():
+		target_enemy.apply_launch(dir, _sane_f(push, 0.0, 60.0), _sane_f(hop, 0.0, 24.0))
+
+
+@rpc("any_peer", "call_remote", "reliable")
+func notify_kill_passive(is_boss_kill: bool, death_pos: Vector2 = Vector2.ZERO, cut: int = 0) -> void:
 	if not _from_host():
 		return
 	var local_player: Node = get_tree().get_first_node_in_group("player")
 	if local_player and local_player.has_method("on_enemy_killed_remote"):
-		local_player.on_enemy_killed_remote(is_boss_kill, death_pos)
+		local_player.on_enemy_killed_remote(is_boss_kill, death_pos, cut)
 
 
 @rpc("any_peer", "call_remote", "reliable", CH_COMBAT)
@@ -2925,6 +2933,9 @@ func broadcast_enemy_vfx(network_id: int, vfx_type: String, extra_data: Dictiona
 	if not target_enemy or not is_instance_valid(target_enemy):
 		return
 	match vfx_type:
+		"launch":
+			if target_enemy.has_method("show_launch"):
+				target_enemy.show_launch(clampf(float(extra_data.get("h", 0.0)), 0.0, 24.0))
 		"shock_start":
 			if target_enemy.has_method("_spawn_shock_status_fx"):
 				target_enemy._spawn_shock_status_fx()
@@ -3127,9 +3138,11 @@ const RELIABLE_PLAYER_VFX := {
 	"necro_order": true,
 	"korsan_bomb": true,
 	"korsan_gemi": true,
+	"yildiz_kusagi": true,
 	"shaman_kaya": true,
 	"assasin_blink": true,
 	"assasin_knot": true,
+	"ninja": true,
 	"assasin_passive": true,
 	"oakley_tree": true,
 	"oakley_tree_root": true,
@@ -3234,6 +3247,8 @@ func broadcast_player_vfx(player_id: int, vfx_type: String, pos: Vector2, extra_
 			for c in rp.get_children():
 				if c.has_method("set_charges"):
 					c.call("set_charges", int(extra_data.get("n", 0)))
+		"yildiz_kusagi":
+			(load("res://scripts/yildiz_kusagi_fx.gd") as GDScript).call("show_remote", rp, int(extra_data.get("n", 0)))
 		"yinyang_idle":
 			var yy: GDScript = preload("res://scripts/yinyang_book.gd")
 			yy.spawn_idle_light(get_tree(), pos, yy.node_for_peer(get_tree(), int(extra_data.get("rcp", 0))), rp)
@@ -3390,7 +3405,7 @@ func broadcast_player_vfx(player_id: int, vfx_type: String, pos: Vector2, extra_
 			var snd_path: String = str(extra_data.get("sound_path", ""))
 			if not snd_path.is_empty():
 				_play_remote_weapon_sound(rp, snd_path, float(extra_data.get("pitch", 1.0)), float(extra_data.get("volume_db", -10.0)),
-						bool(extra_data.get("rim", false)), pos)
+						bool(extra_data.get("rim", false)), pos, float(extra_data.get("from", 0.0)))
 		"kalkan_block":
 			if rp.has_method("kalkan_block_remote"):
 				rp.kalkan_block_remote(pos, Vector2(float(extra_data.get("dx", 0.0)), float(extra_data.get("dy", 0.0))))
@@ -3508,6 +3523,8 @@ func broadcast_player_vfx(player_id: int, vfx_type: String, pos: Vector2, extra_
 				"size": float(extra_data.get("size", 1.0)),
 				"owner_peer": player_id,
 			})
+		"ninja":
+			NinjaFxScript.remote_event(rp, str(extra_data.get("op", "")), pos, extra_data)
 		"assasin_knot":
 			rp.assasin_knot_event(str(extra_data.get("op", "")), extra_data)
 		"assasin_blink":
@@ -3747,10 +3764,7 @@ func open_chest_for_peer(chest_tier: int) -> void:
 
 
 func get_reward_participants(for_peer: int = 0, include_dead: bool = false) -> Array:
-	var all: Array = _all_reward_participants(include_dead)
-	if for_peer <= 0 or not GameModeScript.is_pvp():
-		return all
-	return all.filter(func(e: Dictionary) -> bool: return TeamsScript.is_ally(int(e["peer_id"]), for_peer))
+	return _all_reward_participants(include_dead)
 
 
 func _all_reward_participants(include_dead: bool = false) -> Array:
@@ -3934,8 +3948,6 @@ func _rpc_announce_chest_winner(picker_id: int, winner_id: int) -> void:
 
 @rpc("any_peer", "call_local", "reliable")
 func _rpc_spirit_team_buff(caster_id: int) -> void:
-	if TeamsScript.is_enemy(caster_id, TeamsScript.local_peer()):
-		return
 	var local_p: Node = get_tree().get_first_node_in_group("player")
 	if local_p and is_instance_valid(local_p) and local_p.has_method("apply_spirit_can_buff"):
 		local_p.apply_spirit_can_buff()
@@ -3962,17 +3974,15 @@ const FxSpiritHucumScript := preload("res://scripts/fx_spirit_hucum.gd")
 @rpc("any_peer", "call_local", "reliable")
 func _rpc_spirit_team_haste(caster_id: int) -> void:
 	var is_caster: bool = multiplayer.has_multiplayer_peer() and caster_id == multiplayer.get_unique_id()
-	if not TeamsScript.is_enemy(caster_id, TeamsScript.local_peer()):
-		var local_p: Node = get_tree().get_first_node_in_group("player")
-		if local_p and is_instance_valid(local_p) and local_p.has_method("apply_spirit_hucum_buff"):
-			local_p.apply_spirit_hucum_buff(is_caster)
+	var local_p: Node = get_tree().get_first_node_in_group("player")
+	if local_p and is_instance_valid(local_p) and local_p.has_method("apply_spirit_hucum_buff"):
+		local_p.apply_spirit_hucum_buff(is_caster)
 	if is_caster:
 		report_support_all()
 	for rp: Node in get_tree().get_nodes_in_group("remote_players"):
 		if not is_instance_valid(rp) or rp.get("is_dead") == true or rp.get("is_downed") == true or not ("peer_id" in rp):
 			continue
-		if not TeamsScript.is_enemy(caster_id, int(rp.get("peer_id"))):
-			FxSpiritHucumScript.apply_to(rp, int(rp.get("peer_id")) == caster_id)
+		FxSpiritHucumScript.apply_to(rp, int(rp.get("peer_id")) == caster_id)
 
 
 const EnemyTimeScript := preload("res://scripts/enemy_time.gd")
@@ -3987,11 +3997,12 @@ func _rpc_spirit_time_break(caster_id: int) -> void:
 	if caster == null:
 		caster = get_tree().get_first_node_in_group("player")
 	if caster != null and is_instance_valid(caster):
-		FxSpiritZamanScript.apply_to(caster)
+		FxSpiritZamanScript.apply_to(caster, mine)
 
 
 const PixieMath := preload("res://scripts/pixie_math.gd")
 const PixieFxScript := preload("res://scripts/pixie_fx.gd")
+const NinjaFxScript := preload("res://scripts/ninja_fx.gd")
 
 
 func _remote_player_of(peer: int) -> Node:
@@ -4002,7 +4013,7 @@ func _remote_player_of(peer: int) -> Node:
 
 
 @rpc("any_peer", "call_local", "reliable")
-func _rpc_pixie_buff(kind: int, power: float, duration: float) -> void:
+func _rpc_pixie_buff(kind: int, power: float, duration: float, peers: PackedInt32Array) -> void:
 	if kind < 0 or kind >= PixieMath.KINDS or not multiplayer.has_multiplayer_peer():
 		return
 	var me: int = multiplayer.get_unique_id()
@@ -4012,17 +4023,26 @@ func _rpc_pixie_buff(kind: int, power: float, duration: float) -> void:
 	duration = _sane_f(duration, 0.0, 30.0)
 	var local_p: Node = get_tree().get_first_node_in_group("player")
 	var caster: Node = local_p if caster_id == me else _remote_player_of(caster_id)
-	if not TeamsScript.is_enemy(caster_id, TeamsScript.local_peer()) and local_p != null and is_instance_valid(local_p) and local_p.has_method("apply_pixie_buff"):
+	if kind == PixieMath.WISH_FORM:
+		if caster == null or not is_instance_valid(caster):
+			return
+		if caster_id == me:
+			caster.call("apply_pixie_buff", kind, power, duration, true)
+		elif caster.get("is_dead") != true and caster.get("is_downed") != true:
+			PixieFxScript.show_buff(caster, caster, kind, duration)
+		return
+	if (caster_id == me or peers.has(me)) and local_p != null and is_instance_valid(local_p) and local_p.has_method("apply_pixie_buff"):
 		local_p.apply_pixie_buff(kind, power, duration, caster_id == me)
 		if caster_id != me and local_p.get("is_dead") != true and local_p.get("is_downed") != true:
 			PixieFxScript.show_buff(caster, local_p, kind, duration)
 	if caster_id == me:
-		report_support_all()
+		for peer_id: int in peers:
+			report_support(peer_id)
 	for rp: Node in get_tree().get_nodes_in_group("remote_players"):
 		if not is_instance_valid(rp) or rp.get("is_dead") == true or rp.get("is_downed") == true or not ("peer_id" in rp):
 			continue
 		var peer: int = int(rp.get("peer_id"))
-		if TeamsScript.is_enemy(caster_id, peer):
+		if not peers.has(peer):
 			continue
 		PixieFxScript.show_buff(caster, rp, kind, duration)
 		if kind == PixieMath.WISH_POWER:
@@ -4521,11 +4541,6 @@ func _kalkan_bagi_node_for(pid: int) -> Node:
 func host_collect_xp(amount: float, collector_peer: int = 0) -> void:
 	if not is_host:
 		return
-	if GameModeScript.is_pvp():
-		var net: Node = get_node_or_null("PvpNet")
-		if net != null:
-			net.host_collect_xp(amount, collector_peer)
-			return
 	var old_level: int = GameManager.team_level
 	GameManager.add_team_xp(amount)
 	if GameManager.team_level > old_level:
@@ -4742,21 +4757,112 @@ func _respond_use_revive(request_id: int, granted: bool) -> void:
 	_pending_revive_responses[request_id] = granted
 
 
-func update_local_character(char_id: int) -> void:
-	local_char_id = char_id
+const CharClaimScript := preload("res://scripts/char_claim.gd")
+
+signal character_refused
+
+var _left_chars: Dictionary = {}
+var _host_chars: Dictionary = {}
+
+
+func char_holder(char_id: int) -> int:
 	var my_id: int = multiplayer.get_unique_id() if multiplayer.has_multiplayer_peer() else 0
+	return CharClaimScript.holder(lobby_players, char_id, my_id)
+
+
+func _chars_taken_for(peer_id: int) -> Dictionary:
+	var taken: Dictionary = CharClaimScript.used(lobby_players, peer_id)
+	if is_host and _is_game_in_progress:
+		var own_uid: String = str(_peer_uid.get(peer_id, ""))
+		for uid in _left_chars:
+			if str(uid) != own_uid and int(_left_chars[uid]) > 0:
+				taken[int(_left_chars[uid])] = -1
+	return taken
+
+
+func char_blocked_for(peer_id: int, char_id: int) -> bool:
+	return char_id > 0 and _chars_taken_for(peer_id).has(char_id)
+
+
+func update_local_character(char_id: int) -> bool:
+	var my_id: int = multiplayer.get_unique_id() if multiplayer.has_multiplayer_peer() else 0
+	if lobby_players.has(my_id) and char_blocked_for(my_id, char_id):
+		return false
+	local_char_id = char_id
 	if lobby_players.has(my_id):
 		lobby_players[my_id]["char_id"] = char_id
 		lobby_updated.emit()
-		_rpc_update_character.rpc(char_id)
+		if is_host:
+			_host_publish_character(my_id)
+		else:
+			_rpc_update_character.rpc_id(_host_peer_id(), char_id)
+	return true
 
 
 @rpc("any_peer", "reliable")
 func _rpc_update_character(char_id: int) -> void:
+	if not is_host or _from_unadmitted_peer():
+		return
 	var sender_id: int = multiplayer.get_remote_sender_id()
-	if lobby_players.has(sender_id):
-		lobby_players[sender_id]["char_id"] = char_id
+	if not lobby_players.has(sender_id):
+		return
+	if char_blocked_for(sender_id, char_id):
+		_host_refuse_character(sender_id, int(lobby_players[sender_id].get("char_id", char_id)), char_id)
+		return
+	lobby_players[sender_id]["char_id"] = char_id
+	lobby_updated.emit()
+	_host_publish_character(sender_id)
+
+
+func _character_listeners() -> Array:
+	return _real_peers().filter(func(p: int) -> bool: return _admitted.has(p))
+
+
+func _host_publish_character(owner_id: int) -> void:
+	var char_id: int = int(lobby_players[owner_id].get("char_id", 1))
+	for p: int in _character_listeners():
+		if p != owner_id:
+			_rpc_assign_character.rpc_id(p, owner_id, char_id)
+
+
+func _host_send_characters(to_peer: int) -> void:
+	if not _character_listeners().has(to_peer):
+		return
+	for pid in lobby_players:
+		if int(pid) != to_peer:
+			_rpc_assign_character.rpc_id(to_peer, int(pid), int(lobby_players[pid].get("char_id", 1)))
+
+
+func _host_refuse_character(peer_id: int, keep: int, refused: int) -> void:
+	if keep > 0 and (keep == refused or char_blocked_for(peer_id, keep)):
+		keep = CharClaimScript.free_starter(_chars_taken_for(peer_id), peer_id)
+	lobby_players[peer_id]["char_id"] = keep
+	lobby_updated.emit()
+	if _character_listeners().has(peer_id):
+		_rpc_character_refused.rpc_id(peer_id, keep, refused)
+	_host_publish_character(peer_id)
+
+
+@rpc("any_peer", "reliable")
+func _rpc_assign_character(peer_id: int, char_id: int) -> void:
+	if not _from_host():
+		return
+	_host_chars[peer_id] = char_id
+	if lobby_players.has(peer_id):
+		lobby_players[peer_id]["char_id"] = char_id
 		lobby_updated.emit()
+
+
+@rpc("any_peer", "reliable")
+func _rpc_character_refused(char_id: int, refused: int) -> void:
+	if not _from_host() or local_char_id != refused:
+		return
+	local_char_id = char_id
+	var my_id: int = multiplayer.get_unique_id()
+	if lobby_players.has(my_id):
+		lobby_players[my_id]["char_id"] = char_id
+	lobby_updated.emit()
+	character_refused.emit()
 
 
 func update_local_loadout() -> void:
@@ -5172,12 +5278,13 @@ const RandomCharacterScript := preload("res://scripts/random_character.gd")
 
 
 func _resolve_random_characters() -> void:
-	for pid in lobby_players:
-		var info: Dictionary = lobby_players[pid]
-		if int(info.get("char_id", 1)) < 0:
-			info["char_id"] = RandomCharacterScript.resolve(int(info["char_id"]))
+	_host_chars.clear()
+	var picks: Dictionary = CharClaimScript.resolve_random(lobby_players)
+	for pid in picks:
+		lobby_players[pid]["char_id"] = picks[pid]
 	if local_char_id < 0:
-		local_char_id = RandomCharacterScript.resolve(local_char_id)
+		var my_id: int = multiplayer.get_unique_id() if multiplayer.has_multiplayer_peer() else 0
+		local_char_id = int(picks[my_id]) if picks.has(my_id) else RandomCharacterScript.resolve(local_char_id)
 
 
 @rpc("any_peer", "call_local", "reliable")
@@ -5206,6 +5313,7 @@ func _rpc_start_game(map_id: String = "dort_kose", difficulty: int = 2) -> void:
 	if is_host:
 		_game_roster_uids.clear()
 		_rejoin_snapshots.clear()
+		_left_chars.clear()
 		_game_peers.clear()
 		_main_ready_peers.clear()
 		for pid in lobby_players:
@@ -5245,9 +5353,11 @@ func _rpc_join_in_progress_game(map_id: String = "dort_kose", difficulty: int = 
 	GameManager.reset()
 	GameManager.selected_map = map_id if MapProfilesScript.has_profile(map_id) else MapProfilesScript.DEFAULT_ID
 	GameManager.difficulty = difficulty
-	if local_char_id < 0:
-		update_local_character(RandomCharacterScript.resolve(local_char_id))
 	var my_id: int = multiplayer.get_unique_id() if multiplayer.has_multiplayer_peer() else 0
+	if local_char_id < 0:
+		var pick: int = RandomCharacterScript.resolve(local_char_id)
+		if not update_local_character(pick):
+			update_local_character(CharClaimScript.free_starter(_chars_taken_for(my_id), pick))
 	if lobby_players.has(my_id):
 		GameManager.set_run_character(lobby_players[my_id]["char_id"])
 	else:
@@ -5579,6 +5689,58 @@ var _link_last_msec: int = 0
 const DEAD_LINK_DROP_MSEC := 15000
 const RECONNECT_NOTICE_MSEC := 4000
 var _link_log_timer: float = 0.0
+
+
+const SilenceLogScript := preload("res://scripts/net/silence_log.gd")
+const SILENCE_REPORT_MAX := 20
+var silence_log = SilenceLogScript.new()
+var _silence_reports_by_peer: Dictionary = {}
+
+
+func _process_silence_log(now: int) -> void:
+	var client_game: bool = is_multiplayer_active and _is_game_in_progress and not is_host
+	if not client_game and not silence_log.active:
+		silence_log.idle()
+		return
+	var player: Node = get_tree().get_first_node_in_group("player")
+	var ult_on: bool = player != null and str(player.get("skill3_state")) == "active"
+	silence_log.step(now, ult_on)
+	var warn: bool = client_game and not GameManager.is_game_over and is_reconnecting()
+	if warn:
+		if silence_log.active:
+			silence_log.track(link_silence_ms())
+		else:
+			_net_log("!uyarı " + silence_log.begin(now, link_silence_ms(), ult_on, _silence_context(now)))
+		return
+	if not silence_log.active:
+		return
+	var recovered: bool = client_game and _migration.is_empty() and link_silence_ms() < RECONNECT_NOTICE_MSEC
+	var line: String = silence_log.finish(now, recovered)
+	_net_log("!uyarı " + line)
+	if recovered and multiplayer.has_multiplayer_peer() and multiplayer.multiplayer_peer.get_connection_status() == MultiplayerPeer.CONNECTION_CONNECTED \
+			and _host_peer_id() != multiplayer.get_unique_id():
+		_rpc_client_silence_report.rpc_id(_host_peer_id(), line)
+
+
+func _silence_context(now: int) -> String:
+	var host_id: int = _host_peer_id()
+	var s: Dictionary = link_stats(host_id)
+	return "karakter=%d fps=%d ping=%.0f ms jitter=%.0f kayıp=%%%.0f heartbeat=%d ms pong=%d ms yaratık=%d" % [GameManager.selected_char_id,
+		int(Engine.get_frames_per_second()), float(s["rtt"]), float(s["jitter"]), float(s["loss"]) * 100.0,
+		now - _last_host_msg_msec if _last_host_msg_msec > 0 else 0, _link.silent_ms(host_id, now), get_tree().get_nodes_in_group("enemies").size()]
+
+
+@rpc("any_peer", "call_remote", "reliable")
+func _rpc_client_silence_report(text: String) -> void:
+	if not is_host or _from_unadmitted_peer():
+		return
+	var sender: int = multiplayer.get_remote_sender_id()
+	var count: int = int(_silence_reports_by_peer.get(sender, 0))
+	if sender <= 0 or count >= SILENCE_REPORT_MAX:
+		return
+	_silence_reports_by_peer[sender] = count + 1
+	var who: String = str((lobby_players.get(sender, {}) as Dictionary).get("name", "?"))
+	_net_log("UYARI RAPORU peer %d (%s): %s" % [sender, who, text.left(500).replace("\n", " ")])
 
 
 func _wrap_eos_peer(eos_peer: MultiplayerPeer) -> MultiplayerPeer:
@@ -6173,11 +6335,6 @@ func request_join_in_progress_game() -> void:
 	_game_peers[sender_id] = true
 	_publish_migration_roster()
 	var rejoin_xp: Array = [GameManager.team_level, GameManager.team_xp, GameManager.team_xp_needed]
-	var pvp_xp_node: Node = get_node_or_null("PvpNet")
-	if pvp_xp_node != null:
-		var pvp_xp: Array = pvp_xp_node.xp_triplet_for(sender_id)
-		if not pvp_xp.is_empty():
-			rejoin_xp = pvp_xp
 	_host_apply_life(sender_id, uid)
 	_rpc_receive_rejoin_snapshot.rpc_id(sender_id, _rejoin_snapshots.get(uid, {}), rejoin_xp[0], rejoin_xp[1], rejoin_xp[2], _life_by_uid.get(uid, {}))
 	_rpc_join_in_progress_game.rpc_id(sender_id, GameManager.selected_map, GameManager.difficulty)
@@ -6477,21 +6634,12 @@ func toplayici_pull_local(collector: Node2D) -> void:
 	if collector == null or not is_instance_valid(collector):
 		return
 	if not is_multiplayer_active:
-		ToplayiciScript.apply(ToplayiciScript.pick(get_tree(), collector.global_position, 0), -1)
+		ToplayiciScript.apply(ToplayiciScript.pick(get_tree(), collector.global_position), -1)
 		return
 	if is_host:
 		_toplayici_host_pull(multiplayer.get_unique_id(), collector.global_position)
 	else:
 		request_toplayici_pull.rpc_id(_host_peer_id())
-
-
-func toplayici_cancel_local() -> void:
-	if not is_multiplayer_active:
-		return
-	if is_host:
-		_toplayici_host_cancel(multiplayer.get_unique_id())
-	else:
-		request_toplayici_cancel.rpc_id(_host_peer_id())
 
 
 @rpc("any_peer", "call_remote", "reliable")
@@ -6505,30 +6653,17 @@ func request_toplayici_pull() -> void:
 	_toplayici_host_pull(sender, rp.global_position)
 
 
-@rpc("any_peer", "call_remote", "reliable")
-func request_toplayici_cancel() -> void:
-	if not is_host or _from_unadmitted_peer():
-		return
-	_toplayici_host_cancel(multiplayer.get_remote_sender_id())
-
-
 func _toplayici_host_pull(collector_peer: int, center: Vector2) -> void:
 	var now: int = Time.get_ticks_msec()
-	var pvp: bool = GameModeScript.is_pvp()
-	var min_gap: int = int(SpiritualForToplayici.toplayici_cooldown(pvp) * 800.0)
+	var min_gap: int = int(SpiritualForToplayici.TOPLAYICI_COOLDOWN * 800.0)
 	if _toplayici_last_msec.has(collector_peer) and now - int(_toplayici_last_msec[collector_peer]) < min_gap:
 		return
 	_toplayici_last_msec[collector_peer] = now
-	var orbs: Array = ToplayiciScript.pick(get_tree(), center, TeamsScript.team_of(collector_peer))
+	var orbs: Array = ToplayiciScript.pick(get_tree(), center)
 	ToplayiciScript.apply(orbs, collector_peer)
 	var ids: PackedInt32Array = ToplayiciScript.ids_of(orbs)
 	if not ids.is_empty():
 		sync_toplayici_pull.rpc(collector_peer, ids)
-
-
-func _toplayici_host_cancel(collector_peer: int) -> void:
-	if ToplayiciScript.release(get_tree(), collector_peer) > 0:
-		sync_toplayici_cancel.rpc(collector_peer)
 
 
 @rpc("any_peer", "call_remote", "reliable")
@@ -6541,13 +6676,6 @@ func sync_toplayici_pull(collector_peer: int, ids: PackedInt32Array) -> void:
 		if d != null and is_instance_valid(d) and (d as Node).is_in_group("xp_orbs"):
 			orbs.append(d)
 	ToplayiciScript.apply(orbs, collector_peer)
-
-
-@rpc("any_peer", "call_remote", "reliable")
-func sync_toplayici_cancel(collector_peer: int) -> void:
-	if not _from_host():
-		return
-	ToplayiciScript.release(get_tree(), collector_peer)
 
 
 @rpc("any_peer", "call_remote", "reliable")
@@ -6598,7 +6726,7 @@ func _find_player_by_peer_id(peer_id: int) -> Node:
 			return child
 	return null
 
-func _play_remote_weapon_sound(rp: Node, snd_path: String, pitch: float, volume_db: float, rim: bool, pos: Vector2) -> void:
+func _play_remote_weapon_sound(rp: Node, snd_path: String, pitch: float, volume_db: float, rim: bool, pos: Vector2, from: float = 0.0) -> void:
 	if not is_instance_valid(rp) or snd_path.is_empty() or not ResourceLoader.exists(snd_path):
 		return
 	var snd_res: AudioStream = load(snd_path) as AudioStream
@@ -6615,7 +6743,7 @@ func _play_remote_weapon_sound(rp: Node, snd_path: String, pitch: float, volume_
 		asp.global_position = pos
 		AudioBuses.route_rim_sound(asp, true)
 	asp.finished.connect(asp.queue_free)
-	asp.play()
+	asp.play(clampf(from, 0.0, 1.0))
 
 
 const WeaponStandsScript := preload("res://scripts/weapon_stands.gd")

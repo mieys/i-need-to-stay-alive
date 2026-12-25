@@ -16,6 +16,7 @@ const SHIELD_REGEN_DELAY := 7.0
 const SHIELD_REGEN_PER_SEC := 0.05
 
 const MELEE_REACH := 62.0
+const CHAKRAM_SAW_RATIO := 3.857
 const UZUNKILIC_REACH := 115.0
 const MIZRAK_REACH := 150.0
 const DEFAULT_RANGED_RANGE := 260.0
@@ -54,7 +55,7 @@ const RemotePlayerScript := preload("res://scripts/remote_player.gd")
 const CharAnim := preload("res://scripts/char_anim.gd")
 const BalanceLogScript := preload("res://scripts/balance_log.gd")
 const DamageNumbersScript := preload("res://scripts/damage_numbers.gd")
-const MELEE_KEYS := ["dagger", "pence", "topuz", "uzunkilic", "mizrak", "kalkan"]
+const MELEE_KEYS := ["dagger", "pence", "topuz", "uzunkilic", "katana", "mizrak", "kalkan", "mincika"]
 
 static func resist_at(game_time: float) -> float:
 	var steps: int = int(floor(maxf(game_time, 0.0) / RESIST_STEP_SECONDS))
@@ -211,6 +212,8 @@ func set_weapon_keys(keys: Array) -> void:
 		var ratio: float = float(root.get("card_damage_bonus_ratio")) if "card_damage_bonus_ratio" in root else 1.0
 		if key == "pompali":
 			ratio *= 3.0
+		elif key == "boomerang":
+			ratio *= CHAKRAM_SAW_RATIO
 		var is_melee: bool = key in MELEE_KEYS
 		var reach: float = MELEE_REACH
 		if key == "uzunkilic":
@@ -264,7 +267,7 @@ func _puppet_fire(slot: int, dir: Vector2, is_melee: bool, target_pos: Vector2, 
 		"attack_range": reach, "crit": crit, "target_pos_x": target_pos.x, "target_pos_y": target_pos.y}
 	if is_melee:
 		match key:
-			"uzunkilic":
+			"uzunkilic", "katana":
 				_sword_side = -_sword_side
 				data["sword_side"] = _sword_side
 				data["sword_size"] = 1.0

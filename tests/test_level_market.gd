@@ -1324,3 +1324,50 @@ func test_key_hints_learn_and_toggle() -> void:
 	screen.free()
 	p.free()
 	_restore_state()
+
+
+func test_market_after_chest_ignores_input_for_a_second() -> void:
+	_save_state()
+	assert(MarketScreenScript.CHEST_GUARD_SEC == 1.0, "sandıktan sonra koruma 1 sn")
+	var p := FakePlayer.new()
+	p.add_to_group("player")
+	add_child(p)
+	var screen: CanvasLayer = MarketScreenScript.new()
+	screen.player_ref = p
+	screen.level = 13
+	screen.guard_sec = 3.0
+	add_child(screen)
+	var closed: Array = []
+	screen.closed.connect(func() -> void: closed.append(1))
+	await get_tree().process_frame
+	await get_tree().process_frame
+	var go: Button = (screen.get("view") as Control).get("go_button")
+	var at: Vector2 = go.get_global_transform() * (go.size * 0.5)
+	_click(at)
+	assert(screen.call("is_guarded") and closed.is_empty(), "koruma sürerken tık geçmez")
+	var space := InputEventKey.new()
+	space.keycode = KEY_SPACE
+	space.pressed = true
+	screen.call("_input", space)
+	space.pressed = false
+	screen.call("_input", space)
+	assert(closed.is_empty(), "koruma sürerken BOŞLUK kapatmaz")
+	var until: int = Time.get_ticks_msec() + 10000
+	while screen.call("is_guarded") and Time.get_ticks_msec() < until:
+		await get_tree().process_frame
+	assert(not screen.call("is_guarded"), "süre dolunca koruma kalkar")
+	_click(at)
+	assert(closed.size() == 1, "koruma kalkınca tık geçer")
+	screen.free()
+	p.free()
+	_restore_state()
+
+
+func _click(at: Vector2) -> void:
+	for down in [true, false]:
+		var mb := InputEventMouseButton.new()
+		mb.button_index = MOUSE_BUTTON_LEFT
+		mb.pressed = down
+		mb.position = at
+		mb.global_position = at
+		get_viewport().push_input(mb, true)

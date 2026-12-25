@@ -14,6 +14,7 @@ const BASE_SPRITE_SCALE := 2.2368375
 const SPRITE_OFFSET := Vector2(0.0, -5.0)
 const FEET_OFFSET: float = DepthOccludersScript.FEET_OFFSET
 const BUBBLE_Y := 70.0
+const SHADOW_Y := 25.7
 const WALK_SPEED := 46.0
 const ARRIVE_EPS := 1.5
 
@@ -48,7 +49,7 @@ func setup(frames: SpriteFrames) -> void:
 	play_idle()
 
 
-func add_ground_shadow(r: Vector2, y: float = 32.5) -> void:
+func add_ground_shadow(r: Vector2, y: float = SHADOW_Y) -> void:
 	if shadow != null:
 		return
 	shadow = GroundShadowScript.new()

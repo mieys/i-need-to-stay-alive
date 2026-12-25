@@ -118,7 +118,7 @@ func _process(delta: float) -> void:
 static func valid_foe(e: Variant) -> bool:
 	if not is_instance_valid(e) or not (e is Node2D) or not (e as Node).has_method("take_damage_host"):
 		return false
-	return e.get("is_dead") != true and e.get("is_ability_invisible") != true and not e.is_in_group("mission_copies") and not e.is_in_group("pvp_targets")
+	return e.get("is_dead") != true and e.get("is_ability_invisible") != true and not e.is_in_group("mission_copies")
 
 
 func pick_foe() -> Node2D:

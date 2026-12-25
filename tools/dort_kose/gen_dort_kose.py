@@ -2375,6 +2375,8 @@ def main():
                 sys.exit(2)
         write_tmx(m, TMX_PATH)
         mm.save(MINIMAP_PATH)
+        if not IKI_ADA:
+            print('SONRA ÇALIŞTIR: cimen_patika.py --write (üst çimen + patikalar, madde 1540; bu yazım onları sildi)')
         write_meta(META_PATH)
         water_mask(m).save(WATER_MASK_PATH)
         md5 = hashlib.md5(open(TMX_PATH, 'rb').read()).hexdigest()

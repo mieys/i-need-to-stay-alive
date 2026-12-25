@@ -4,7 +4,7 @@
 # beyaz hayalet -> gece), dither / hale / parilti yok; sonra ayni bulaniklik (gen_portre_odak.blur: gauss r BLUR_R=0.7 - madde 621, eskiden 1.4, + kenar tekrari + x0.85),
 # oyunda shader YOK, doku hazir. Cizim yardimcilari gen_portre_tema.py'den.
 # Cikti: assets/ui/pet_bg/<anahtar>.png (28x28) + --onizleme: tools/proto_20261111/evcil_bg/out/ozet.png (gercek evcil karesiyle, HUD 1x + secim 2x)
-#   python -I tools/gen_pet_bg.py [--onizleme]   (sonra Godot --headless --import)
+#   python -I tools/gen_pet_bg.py [--yalniz fok,ari] [--onizleme <kare klasoru>]   (--yalniz: digerlerine dokunma; sonra Godot --headless --import)
 import os, sys
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, os.path.join(ROOT, "tools", "proto_20261108", "portre_tema"))
@@ -188,6 +188,75 @@ def dovuscu():  # beyaz kedi + kirmizi bant -> karsit koyu bambu korusu yesili +
     return im
 
 
+def fok():  # acik gri fok -> karsit canli turkuaz deniz + kopuklu dalga cizgileri + altta sicak kum sahil
+    im = G.bands(["#a8dcd8", "#5cb4bc", "#469eac", "#3a8a9c"], [2, 3, 3, 3])
+    for (x, y, w) in [(1, 10, 5), (20, 9, 6), (4, 16, 4), (22, 15, 5)]:  # dalga tepeleri
+        G.rect(im, x, y, w, 1, "#c8ecea")
+        G.px(im, [(x - 1, y + 1), (x + w, y + 1)], "#8ed0d2")
+    h = [5, 5, 6, 6, 6, 5, 5, 4, 4, 4, 5, 5, 6, 6, 6, 6, 5, 5, 4, 4, 4, 5, 5, 6, 6, 6, 5, 5]
+    G.silhouette(im, [v + 1 for v in h], "#eef8f4")  # kiyi kopugu
+    G.silhouette(im, h, "#e2c48c")
+    G.silhouette(im, [2] * N, "#cca86e")
+    return im
+
+
+def kaplumbaga():  # turuncu kabuk, koyu yesil bacak -> karsit acik mavi su alti + isik huzmeleri + koselerde mercan ve yosun
+    im = G.bands(["#a4dcf0", "#84c6e6", "#68aed8", "#5496c4"], [3, 3, 3, 2])
+    for x0 in (5, 17):  # yukaridan egik inen isik huzmeleri
+        for y in range(0, 15):
+            G.rect(im, x0 + y // 3, y, 3, 1, "#bce8f6" if y < 8 else "#92cee8")
+    G.rect(im, 0, 25, N, 3, "#dcc896")
+    for (x, y0) in [(2, 14), (3, 17), (5, 19)]:  # yosun
+        for y in range(y0, 26):
+            G.px(im, [(x + (y // 2) % 2, y)], "#3e8a6a")
+    for (x, y, w, h) in [(23, 17, 2, 9), (21, 19, 1, 4), (21, 22, 3, 1), (26, 18, 1, 4), (24, 21, 3, 1)]:  # mercan
+        G.rect(im, x, y, w, h, "#e87a8c")
+    for (x, y) in [(3, 9), (24, 11), (25, 7)]:
+        G.px(im, [(x, y)], "#eefafe")
+    return im
+
+
+def ari():  # sari govde, beyaz-mavi kanat -> karsit lavanta tarlasi: leylak gok + mor siralar + yesil saplar
+    im = G.bands(["#b49cd0", "#a48ac4", "#9278b6", "#7c64a2"], [3, 3, 3, 3])
+    G.silhouette(im, [10, 10, 11, 11, 11, 12, 12, 12, 11, 11, 10, 10, 9, 9, 9, 9, 10, 10, 11, 11, 12, 12, 12, 12, 11, 11, 10, 10], "#6e8a5a")
+    G.rect(im, 0, 23, N, 5, "#567448")
+    for (x, y) in [(1, 14), (5, 17), (9, 20), (14, 21), (18, 20), (22, 16), (26, 13)]:  # lavanta basaklari
+        G.rect(im, x, y + 5, 1, N - y - 5, "#46643c")
+        G.rect(im, x, y, 1, 6, "#8e4fd0")
+        G.px(im, [(x - 1, y + 1), (x + 1, y + 2), (x - 1, y + 3), (x + 1, y + 4)], "#c08cf0")
+    return im
+
+
+def baykus():  # kahverengi baykus, turuncu goz -> karsit civit mavisi gece + kosede dolunay + altta tunedigi dal
+    im = G.bands(["#4c62a0", "#5870ac", "#667eb6", "#7088bc"], [3, 3, 3, 3])
+    G.disc(im, 5, 6, 4.2, "#f2ecce")
+    G.px(im, [(4, 5), (6, 7), (6, 8), (3, 7)], "#d8d0ac")
+    for (x, y) in [(24, 3), (25, 13), (14, 1), (2, 16)]:
+        G.px(im, [(x, y)], "#e6ecfa")
+    G.rect(im, 0, 24, N, 2, "#4a3440")  # dal
+    G.rect(im, 0, 26, 17, 1, "#3a2834")
+    for k in range(5):
+        G.px(im, [(21 + k, 23 - k), (22 + k, 23 - k)], "#4a3440")
+    for (x, y) in [(24, 17), (26, 21), (2, 22), (1, 27)]:  # yapraklar
+        G.rect(im, x, y, 2, 1, "#2e5a5c")
+        G.px(im, [(x + 1, y - 1)], "#2e5a5c")
+    return im
+
+
+def penguen():  # gri-mavi + beyaz yavru penguen -> karsit pembe-seftali kutup alacakaranligi + buzdaglari + golgeli kar
+    im = G.bands(["#d88ca4", "#e4a0a4", "#eeb6a4", "#f4cca8"], [3, 3, 3, 2])
+    for (cx, top, sl, c, lit) in [(4, 9, 2, "#7ea8cc", "#b4d6ea"), (24, 6, 3, "#7ea8cc", "#b4d6ea"), (15, 15, 1, "#90b4d2", "#b4d6ea")]:  # buzdaglari
+        for y in range(top, 24):
+            w = (y - top) // sl + 1
+            G.rect(im, cx - w, y, 2 * w, 1, c)
+            G.rect(im, cx - w, y, w, 1, lit)
+    G.rect(im, 0, 22, N, 6, "#8cacd0")
+    G.rect(im, 0, 22, N, 1, "#c4dcee")
+    for (x, y, w) in [(2, 25, 5), (18, 26, 6)]:
+        G.rect(im, x, y, w, 1, "#a8c4de")
+    return im
+
+
 PETS = [
     ("kopek", kopek, "Akşam camgöbeği + tepe + ay"),
     ("papagan", papagan, "Tropik yeşil + palmiye yaprakları"),
@@ -204,13 +273,20 @@ PETS = [
     ("damla", damla, "Kehribar yağmur sonrası + yaprak sapları"),
     ("ayi", ayi, "Arduvaz akşamı + çam ormanı + yıldızlar"),
     ("dovuscu", dovuscu, "Koyu bambu korusu"),
+    ("fok", fok, "Turkuaz deniz + köpük + kum sahil"),
+    ("kaplumbaga", kaplumbaga, "Açık mavi su altı + ışık huzmesi + mercan + yosun"),
+    ("ari", ari, "Leylak gök + lavanta tarlası"),
+    ("baykus", baykus, "Çivit gece + dolunay + dal"),
+    ("penguen", penguen, "Pembe kutup alacakaranlığı + buzdağları + kar"),
 ]
 
 
-def build():
+def build(only=None):
     os.makedirs(OUT, exist_ok=True)
     out = {}
     for key, fn, _ in PETS:
+        if only and key not in only:
+            continue
         b = Od.blur(fn(), BLUR_R)
         b.save(os.path.join(OUT, "%s.png" % key))
         out[key] = b
@@ -250,7 +326,10 @@ def preview(bgs, pet_dir):
 
 
 if __name__ == "__main__":
-    bgs = build()
+    only = sys.argv[sys.argv.index("--yalniz") + 1].split(",") if "--yalniz" in sys.argv else None
+    if only:
+        PETS = [p for p in PETS if p[0] in only]
+    bgs = build(only)
     if "--onizleme" in sys.argv:
         preview(bgs, sys.argv[sys.argv.index("--onizleme") + 1])
     print("ok", len(bgs))

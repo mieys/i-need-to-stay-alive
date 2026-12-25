@@ -2,7 +2,7 @@ extends Node
 
 ## YİN YANG KİTABI (2026-10-20, madde 334): kayıtlar, kalkan alıcısı (kitabın menzili içinde, oransal en boş, eşitlikte sahibi, hepsi doluysa Yin),
 ## isabette kendine / dosta kalkan + Yang çarpanı, Yin hasarı, Denge geliştirmeleri (Kalın Sayfa, Ağır Yin, Sıcak Yang, Kara Mühür),
-## FİNAL Tai Chi Mührü, kara kürenin yükselirken çarpmaması, ak kürenin kitaptan yükselip alıcıya uçması, kitabın nişanla dönmemesi.
+## FİNAL Yıldız Kuşağı, kara kürenin yükselirken çarpmaması, ak kürenin kitaptan yükselip alıcıya uçması, kitabın nişanla dönmemesi.
 ## Gerçek oyuncu + gerçek kitap (test_gokkusagi_asasi.gd düzeni).
 
 const PlayerScene: PackedScene = preload("res://scenes/player.tscn")
@@ -13,6 +13,7 @@ const WeaponTraits := preload("res://scripts/weapon_traits/weapon_traits.gd")
 const RemotePlayerScript := preload("res://scripts/remote_player.gd")
 const YinYang := preload("res://scripts/yinyang_book.gd")
 const LightScript := preload("res://scripts/yinyang_light.gd")
+const Belt := preload("res://scripts/yildiz_kusagi_fx.gd")
 const MATTHEW := 3
 const AP := 100.0
 
@@ -233,29 +234,120 @@ func test_denge_upgrades() -> void:
 	_cleanup()
 
 
-func test_final_seal_every_sixth_hit_sends_shield_each_second() -> void:
+func _belt_setup() -> Array:
 	var s := _setup({"id": "denge", "ups": [0, 1, 2, 3], "final": true})
+	s.append((s[1] as Node).enchant_behavior)
+	return s
+
+
+func _run_belt(beh: Node, belt: Node2D, sec: float) -> void:
+	var t: float = 0.0
+	while t < sec:
+		if is_instance_valid(belt) and not belt.is_queued_for_deletion():
+			belt._process(0.05)
+		beh.process_extra(0.05)
+		t += 0.05
+
+
+func test_final_belt_grows_on_overflow_only_and_caps_at_six() -> void:
+	var s := _belt_setup()
 	var p: Node = s[0]
 	var w: Node = s[1]
-	var beh: Node = w.enchant_behavior
-	for i in range(5):
+	p.item_shield_hp = 10.0
+	var e0 := _enemy(Vector2(1120.0, 1000.0))
+	_shot(w, e0)._on_body_entered(e0)
+	assert(Belt.on(p) == null, "kalkan birine gittiyse yıldız doğmaz")
+	for i in range(8):
+		p.item_shield_hp = 100.0
 		var e := _enemy(Vector2(1120.0, 1000.0 + i))
 		_shot(w, e)._on_body_entered(e)
-	assert(beh._seals.is_empty(), "5 vuruşta mühür yok")
-	p.item_shield_hp = 100.0
-	var e6 := _enemy(Vector2(1120.0, 1020.0))
-	_shot(w, e6)._on_body_entered(e6)
-	assert(beh._seals.size() == 1, "6. vuruşta mühür")
-	var field_found: bool = false
-	for c in get_children():
-		if c.get("kind") == "field" and str((c.get("p") as Dictionary).get("sheet", "")) == "taichi_seal":
-			field_found = true
-	assert(field_found, "hasar alanı (field, taichi_seal sayfası)")
-	p.item_shield_hp = 50.0
-	beh.process_extra(1.0)
-	assert(p.item_shield_hp > 50.0, "mühür saniyede kalkan gönderir")
-	beh.process_extra(3.0)
-	assert(beh._seals.is_empty(), "3 sn sonra biter")
+		assert(Belt.on(p) != null and Belt.on(p).stars == mini(i + 1, 6), "%d. boşa giden kalkan -> yıldız" % (i + 1))
+	_cleanup()
+
+
+func test_no_belt_without_final() -> void:
+	var s := _setup({"id": "denge", "ups": [0, 1, 2, 3]})
+	var e := _enemy(Vector2(1120.0, 1000.0))
+	_shot(s[1], e)._on_body_entered(e)
+	assert(Belt.on(s[0]) == null, "final alınmadan yıldız yok")
+	_cleanup()
+
+
+func test_belt_stars_hit_ring_with_cooldown_and_miss_outside() -> void:
+	var s := _belt_setup()
+	var p: Node = s[0]
+	var beh: Node = s[2]
+	for i in range(6):
+		beh.on_overflow()
+	var belt: Node2D = Belt.on(p)
+	_run_belt(beh, belt, 0.5)
+	var on_ring := _enemy(p.global_position + Vector2(54.0, 0.0))
+	var inside := _enemy(p.global_position + Vector2(0.0, 2.0))
+	var outside := _enemy(p.global_position + Vector2(110.0, 0.0))
+	await get_tree().physics_frame ## yaratık ızgarası bir sonraki fizik karesinde kurulur
+	await get_tree().physics_frame
+	_run_belt(beh, belt, 3.0)
+	assert(inside.hits.is_empty() and outside.hits.is_empty(), "yalnız halkaya değen vurulur")
+	assert(on_ring.hits.size() >= 4 and on_ring.hits.size() <= 6, "0,6 sn aralık: 3 sn'de ~5 vuruş, %d" % on_ring.hits.size())
+	assert(is_equal_approx(float(on_ring.hits[0][0]), AP * 0.45) and bool(on_ring.hits[0][1]), "%%45 SG alan hasarı: %s" % str(on_ring.hits))
+	_cleanup()
+
+
+func test_belt_stays_on_full_shield_and_fades_when_not_full() -> void:
+	var s := _belt_setup()
+	var p: Node = s[0]
+	var beh: Node = s[2]
+	for i in range(3):
+		beh.on_overflow()
+	var belt: Node2D = Belt.on(p)
+	_run_belt(beh, belt, 8.0)
+	assert(belt.stars == 3, "kalkan doluyken yıldızlar kalır")
+	p.item_shield_hp = 60.0
+	_run_belt(beh, belt, 3.2)
+	assert(belt.stars == 2, "eksikken 3 sn'de bir söner: %d" % belt.stars)
+	_run_belt(beh, belt, 7.0)
+	assert(belt.stars == 0 and belt.is_queued_for_deletion(), "hepsi sönünce kuşak kalkar")
+	_cleanup()
+
+
+func test_belt_vanishes_on_death_and_when_weapon_is_gone() -> void:
+	var s := _belt_setup()
+	var p: Node = s[0]
+	var beh: Node = s[2]
+	beh.on_overflow()
+	var belt: Node2D = Belt.on(p)
+	p.is_dead = true
+	beh.process_extra(0.05)
+	assert(belt.stars == 0, "ölünce söner")
+	p.is_dead = false
+	belt.free()
+	beh.on_overflow()
+	belt = Belt.on(p)
+	(s[1] as Node).call("set_enchant", {})
+	for i in range(16):
+		belt._process(0.05)
+	assert(belt.stars == 0, "silah / final gidince söner")
+	_cleanup()
+
+
+func test_belt_remote_copy_follows_count_and_expires() -> void:
+	_setup()
+	var ally := _ally(100.0)
+	Belt.show_remote(ally, 0)
+	assert(Belt.on(ally) == null, "0 yıldız düğüm açmaz")
+	Belt.show_remote(ally, 4)
+	var belt: Node2D = Belt.on(ally)
+	assert(belt != null and belt.remote and belt.stars == 4, "uzak oyuncuda 4 yıldız")
+	for i in range(80):
+		belt._process(0.05)
+	Belt.show_remote(ally, 4)
+	for i in range(80):
+		belt._process(0.05)
+	assert(belt.stars == 4, "nabız geldikçe kalır")
+	for i in range(40):
+		belt._process(0.05)
+	assert(belt.stars == 0, "nabız kesilince söner")
+	assert(NetworkManager.RELIABLE_PLAYER_VFX.has(Belt.VFX), "sayı güvenilir kanaldan gider")
 	_cleanup()
 
 

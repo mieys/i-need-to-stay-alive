@@ -15,6 +15,7 @@ var _gm: Node
 var _events: Array = []
 var _t0: int = 0
 var _count: Dictionary = {}
+var _seen_at: Dictionary = {}
 var _loops_seen: Array = []
 
 
@@ -57,6 +58,19 @@ func _sample() -> void:
 			_loops_seen.append(l["izle"])
 	_count[tag + ".halkalar [tur, son uzaklik, ilk uzaklik, yakalanan, tutulan, an, merkez]"] = str(_loops_seen)
 	_count[tag + ".su_an_dugum"] = knots
+	for n in current_scene.get_children():
+		if n.get_script() == null or not n.get_script().resource_path.ends_with("assasin_knot.gd"):
+			continue
+		var rope: PackedVector2Array = n.get("_rope")
+		for e in get_nodes_in_group("enemies"):
+			var id: int = e.get_instance_id()
+			var at: Vector2 = (e as Node2D).global_position
+			if _seen_at.has(id) and rope.size() > 2 and not n.call("_is_held", e) and (_seen_at[id] as Vector2).distance_to(at) < 40.0:
+				for i in range(1, rope.size() - 1):
+					if Geometry2D.segment_intersects_segment(_seen_at[id], at, rope[i - 1], rope[i]) != null:
+						_count[tag + ".ipten_gecen"] = int(_count.get(tag + ".ipten_gecen", 0)) + 1
+						break
+			_seen_at[id] = at
 	var hurt: int = 0
 	for e in get_nodes_in_group("enemies"):
 		hurt += 1 if float(e.get("health")) < float(e.get("max_health")) - 1.0 else 0

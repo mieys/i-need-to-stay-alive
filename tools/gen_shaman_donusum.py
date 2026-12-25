@@ -36,8 +36,7 @@ ATLAS_W = 1024
 def bake_layers():
     D.OYUN = True
     D.T_STOMP = FORM_FRAMES / FPS
-    n_rim = 14
-    D.CHIPS[-n_rim:] = [(D.T_STOMP,) + c[1:] for c in D.CHIPS[-n_rim:]]
+    D.CHIPS, X.CHIPS = [], []
     uniq, body = {}, {}
     rows = [bake(D.render, TOTAL_FRAMES, FORM_FRAMES, uniq, body, "donusum"), bake(X.render, EXIT_FRAMES, UNFORM_FRAMES, uniq, body, "cozulme")]
     return rows, uniq, body

@@ -111,16 +111,6 @@ func attract_to_player(target_peer_id: int = -1) -> void:
 	DropAttraction.wake(self)
 
 
-func release_pull() -> void:
-	remove_meta(&"toplayici_pulled")
-	remove_meta(&"toplayici_peer")
-	is_magnetized = false
-	magnet_target_peer_id = -1
-	attract_speed = 0.0
-	_recoil_t = -1.0
-	_chase_target = null
-
-
 func _physics_process(delta: float) -> void:
 	var player: Node2D = DropAttraction.attraction_target(self, is_magnetized, magnet_target_peer_id, true)
 	if player == null and _recoil_t >= 0.0 and _chase_valid():

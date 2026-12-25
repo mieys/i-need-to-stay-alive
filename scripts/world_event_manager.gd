@@ -88,6 +88,9 @@ const MapProfilesScript := preload("res://scripts/map_profiles.gd")
 const TREE_DURATION := 85.0
 const TREE_BOSS_MARGIN := 30.0
 const TREE_REWARD_GOLD := 429
+const CASTLE_TREE_WAVE_INTERVAL := 4.0
+const CASTLE_TREE_WAVE_COUNT := 3
+const CASTLE_TREE_WAVE_RING := 260.0
 const TreeScript := preload("res://scripts/mission_tree.gd")
 
 const COPY_BASE_DAMAGE := 10.0
@@ -190,7 +193,9 @@ static func label_for(kind_name: String) -> String:
 
 
 func _process(delta: float) -> void:
-	if GameManager.is_game_over:
+	if GameManager.is_game_over or GameManager.story_active:
+		return
+	if GameManager.invasion_pending and MapProfilesScript.castle_mode():
 		return
 	if NetworkManager.net_active(self) and not NetworkManager.is_host:
 		return
@@ -460,6 +465,11 @@ func _tick_mission(slot_i: int, delta: float) -> void:
 				success = false
 			else:
 				_sync_progress(slot, tree.health + tree.shield, tree.max_health + tree.max_shield)
+				if MapProfilesScript.castle_mode():
+					slot["wave_acc"] = float(slot.get("wave_acc", 0.0)) + delta
+					if slot["wave_acc"] >= CASTLE_TREE_WAVE_INTERVAL:
+						slot["wave_acc"] = 0.0
+						_spawn_wave(slot["pos"], CASTLE_TREE_WAVE_RING, CASTLE_TREE_WAVE_COUNT)
 				if slot["timer"] <= 0.0:
 					done = true
 					success = true

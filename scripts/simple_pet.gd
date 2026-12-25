@@ -5,7 +5,7 @@ const PetCatalog := preload("res://scripts/pet_catalog.gd")
 const PetFollowScript := preload("res://scripts/pet_follow.gd")
 const PetDepthProxyScript := preload("res://scripts/pet_depth_proxy.gd")
 const GroundShadowScript := preload("res://scripts/ground_shadow.gd")
-const SHADOWS := {"araknea": Vector2(11.0, 3.5), "ari": Vector2(6.0, 2.2), "baykus": Vector2(7.0, 2.4)}
+const SHADOWS := {"araknea": Vector2(11.0, 3.5), "ari": Vector2(6.0, 2.2), "baykus": Vector2(7.0, 2.4), "cin": Vector2(7.0, 2.4), "balon": Vector2(5.5, 2.0), "uzayli": Vector2(8.0, 2.8), "paskalya": Vector2(7.5, 2.6), "damla": Vector2(8.5, 2.8), "fok": Vector2(10.0, 3.2), "penguen": Vector2(7.0, 2.4)}
 const ACT_SCRIPTS := {"araknea": preload("res://scripts/araknea_av.gd"), "cin": preload("res://scripts/cin_sandik.gd"), "paskalya": preload("res://scripts/paskalya_sepet.gd"), "damla": preload("res://scripts/damla_islatma.gd"), "balon": preload("res://scripts/balon_korku.gd"), "fok": preload("res://scripts/fok_dalga.gd"), "kaplumbaga": preload("res://scripts/kaplumbaga_kabuk.gd"), "ari": preload("res://scripts/ari_bal.gd"), "penguen": preload("res://scripts/penguen_kayak.gd"), "baykus": preload("res://scripts/baykus_av.gd")}
 
 const NODE_NAME := "BasitEvcil"

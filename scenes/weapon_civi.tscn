@@ -1,0 +1,31 @@
+[gd_scene load_steps=5 format=3]
+
+[ext_resource type="Script" path="res://scripts/weapon.gd" id="1"]
+[ext_resource type="PackedScene" path="res://scenes/ninja_civi_projectile.tscn" id="2"]
+[ext_resource type="Texture2D" path="res://assets/weapons/civi/ikon.png" id="3"]
+[ext_resource type="AudioStream" path="res://assets/audio/uzunkilic_swing_2.wav" id="4"]
+
+[node name="WeaponCivi" type="Node2D"]
+script = ExtResource("1")
+projectile_scene = ExtResource("2")
+fire_rate = 1.68
+damage = 0.0
+crit_chance = 0.05
+crit_damage = 1.5
+attack_range = 194.4
+card_damage_bonus_ratio = 0.55
+flat_hit_share = 0.4
+icon_faces_target = false
+
+[node name="FireTimer" type="Timer" parent="."]
+autostart = true
+
+[node name="Icon" type="Sprite2D" parent="."]
+texture_filter = 1
+scale = Vector2(0.561, 0.561)
+texture = ExtResource("3")
+
+[node name="AttackSound" type="AudioStreamPlayer2D" parent="."]
+stream = ExtResource("4")
+volume_db = -14.0
+max_distance = 1500.0

@@ -23,12 +23,12 @@ const ChestRewardView := preload("res://scripts/chest_reward_view.gd")
 const MobileUIScript := preload("res://scripts/mobile_ui.gd")
 const HT := preload("res://scripts/hud_theme.gd")
 const BgBlur := preload("res://scripts/menu_bg_blur.gd")
-const WEAPON_KEYS := ["dagger", "fire_staff", "lightning_staff", "tabanca", "tuftuf", "tufek", "arcane", "yay", "crossbow", "boomerang", "buz_asasi", "fisek", "pence", "topuz", "uzunkilic", "gokkusagi", "mizrak", "kalkan", "yinyang", "pompali", "makineli"]
+const WEAPON_KEYS := ["dagger", "fire_staff", "lightning_staff", "tabanca", "tuftuf", "tufek", "arcane", "yay", "crossbow", "boomerang", "buz_asasi", "fisek", "pence", "topuz", "uzunkilic", "katana", "gokkusagi", "mizrak", "kalkan", "mincika", "yinyang", "pompali", "makineli", "civi"]
 const WEAPON_NAMES := {
 	"dagger": "Bıçak", "fire_staff": "Ateş Asası", "lightning_staff": "Yıldırım Asası", "tabanca": "Tabanca",
 	"tuftuf": "Zehir Asası", "tufek": "Tüfek", "arcane": "Arcane Asası", "yay": "Yay",
 	"crossbow": "Arbalet", "boomerang": "Çakram", "buz_asasi": "Buz Asası", "fisek": "Dinamit",
-	"pence": "Tırpan", "topuz": "Balyoz", "uzunkilic": "Uzunkılıç", "gokkusagi": "Gökkuşağı Asası", "mizrak": "Mızrak", "kalkan": "Kalkan", "yinyang": "Sihirli Küre", "pompali": "Pompalı Tüfek", "makineli": "Hafif Makineli Tüfek",
+	"pence": "Tırpan", "topuz": "Balyoz", "uzunkilic": "Uzunkılıç", "katana": "Katana", "gokkusagi": "Gökkuşağı Asası", "mizrak": "Mızrak", "kalkan": "Kalkan", "mincika": "Mıncıka", "yinyang": "Sihirli Küre", "pompali": "Pompalı Tüfek", "makineli": "Hafif Makineli Tüfek", "civi": "Ninja Çivisi",
 }
 const WEAPON_ICON_TEXTURES := {
 	"dagger": "res://assets/weapons/yeni/bicak.png",
@@ -49,14 +49,17 @@ const WEAPON_ICON_TEXTURES := {
 	"gokkusagi": "res://assets/weapons/yeni/gokkusagi.png",
 	"mizrak": "res://assets/weapons/zanaat/mizrak_L1.png",
 	"kalkan": "res://assets/weapons/zanaat/kalkan_L1.png",
+	"mincika": "res://assets/weapons/mincika/mincika.png",
+	"katana": "res://assets/weapons/katana/ikon.png",
 	"yinyang": "res://assets/weapons/yeni/yinyang_kure.png",
 	"pompali": "res://assets/weapons/pompali/icon.png",
 	"makineli": "res://assets/weapons/makineli/icon.png",
+	"civi": "res://assets/weapons/civi/ikon.png",
 }
 const WEAPON_COST_BASE := {
 	"dagger": 60, "fire_staff": 80, "lightning_staff": 120, "tabanca": 100, "tuftuf": 90, "tufek": 100, "arcane": 110, "yay": 100,
 	"crossbow": 100, "boomerang": 110, "buz_asasi": 95, "fisek": 120, "pence": 90, "topuz": 105, "uzunkilic": 100, "gokkusagi": 120, "mizrak": 100,
-	"kalkan": 100, "yinyang": 110, "pompali": 105, "makineli": 105,
+	"kalkan": 100, "mincika": 100, "katana": 110, "yinyang": 110, "pompali": 105, "makineli": 105, "civi": 105,
 }
 
 func _get_game_manager() -> Node:

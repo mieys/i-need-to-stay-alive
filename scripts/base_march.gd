@@ -209,7 +209,7 @@ func path_from(pos: Vector2, id: int = 0) -> PackedVector2Array:
 func eligible(e: Node) -> bool:
 	if not _alive(e) or e.get("is_boss") == true or e.get("anchored") == true:
 		return false
-	if e.has_meta(&"raider") or e.has_meta(&"besiege_dormant"):
+	if e.has_meta(&"raider") or e.has_meta(&"besiege_dormant") or (e.has_meta(&"mission_wave") and MapProfilesScript.castle_mode()):
 		return false
 	if e.is_in_group(&"besiegers") and HouseSiege.live != null and HouseSiege.live.holds_besieger((e as Node2D).global_position):
 		return false

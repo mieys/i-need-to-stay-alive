@@ -480,10 +480,10 @@ func _reward_lines(with_mastery: bool = true) -> Array:
 		out.append(["check", Loc.t("Başarım · %s") % d.get("name", id) + (" (%s)" % desc if desc != "" else ""), HT.GOOD])
 	for id in _results.get("contracts", []):
 		var cd: Dictionary = ContractsScript.def_of(str(id))
-		out.append(["check", Loc.t("Görev · %s") % ContractsScript.title_of(cd) + " (+%d)" % int(cd.get("shards", 0)), HT.GOOD])
+		out.append(["check", Loc.t("Görev · %s") % ContractsScript.title_of(cd) + Loc.t(" (+%d, panodan al)") % int(cd.get("shards", 0)), HT.GOOD])
 	for q: Dictionary in _results.get("quests", []):
 		var kalip: String = Loc.t("Günlük görev · %s") if str(q["period"]) == MenuQuestsScript.DAY else Loc.t("Haftalık görev · %s")
-		out.append(["check", kalip % MenuQuestsScript.text_of(q) + " (+%d)" % int(q["shards"]), HT.GOOD])
+		out.append(["check", kalip % MenuQuestsScript.text_of(q) + Loc.t(" (+%d, panodan al)") % int(q["shards"]), HT.GOOD])
 	for map_id: String in KeyIcon.IDS:
 		var n: int = int(GameManager.run_keys.get(map_id, 0))
 		if n > 0:

@@ -86,13 +86,14 @@ func test_definition_and_clips() -> void:
 		assert(FileAccess.get_file_as_string("res://scripts/damage_stats.gd").contains('"%s"' % tag), "hasar istatistiği etiketi: %s" % tag)
 
 
-func test_passive_heals_one_percent_of_missing() -> void:
+func test_passive_heals_one_and_a_half_percent_of_missing() -> void:
 	var player: Node = _make_player()
 	player.max_health = 1000.0
 	player.health = 400.0
+	assert(is_equal_approx(DM.PASSIVE_MISSING_HEAL, 0.015), "eksik canın %1,5'i")
 	var want: float = 600.0 * DM.PASSIVE_MISSING_HEAL * player.heal_power_mult()
 	player._dmc_tick_passive(DM.PASSIVE_TICK)
-	assert(is_equal_approx(player.health, 400.0 + want), "eksik canın %%1'i: %s (beklenen %s)" % [player.health, 400.0 + want])
+	assert(is_equal_approx(player.health, 400.0 + want), "eksik canın %%1,5'i: %s (beklenen %s)" % [player.health, 400.0 + want])
 	player.health = 1000.0
 	player._dmc_tick_passive(DM.PASSIVE_TICK)
 	assert(player.health == 1000.0, "dolu canda yenileme yok")
@@ -197,7 +198,7 @@ func _bull_player() -> Node:
 func test_steering_is_gradual_like_a_car() -> void:
 	var st: Dictionary = {"a": 0.0, "w": 0.0, "v": Vector2(DM.BULL_SPEED, 0.0)}
 	DM.bull_steer(st, Vector2.LEFT, 0, 1.0, 1.0 / 60.0)
-	assert(absf(float(st["a"])) < 0.05 and (st["v"] as Vector2).x > 150.0, "tek karede dönmez: %s" % str(st))
+	assert(absf(float(st["a"])) < 0.05 and (st["v"] as Vector2).x > DM.BULL_SPEED * 0.75, "tek karede dönmez: %s" % str(st))
 	var t: float = 0.0
 	while absf(angle_difference(float(st["a"]), PI)) > 0.1 and t < 3.0:
 		DM.bull_steer(st, Vector2.LEFT, 0, 1.0, 1.0 / 60.0)
@@ -319,6 +320,32 @@ func test_bulldozer_turns_into_a_wall_slam_on_bosses_and_time_up_slams() -> void
 	_cleanup()
 
 
+func test_bulldozer_soil_effect() -> void:
+	var map_before: String = GameManager.selected_map
+	for pair: Array in [["dort_kose", &"toprak"], ["col_ada", &"kum"], ["bataklik_ada", &"camur"], ["kis_ada", &"kar"]]:
+		GameManager.selected_map = pair[0]
+		assert(BuldozerPile.soil_of_map() == pair[1], "zemin: %s -> %s" % [pair[0], BuldozerPile.soil_of_map()])
+	GameManager.selected_map = map_before
+	for soil: StringName in BuldozerPile.SOILS:
+		assert(BuldozerPile._lump(soil, 0).get_width() > 0, "kesek dokusu: %s" % soil)
+		assert(ResourceLoader.exists("res://assets/fx/enchant/%s_frames.tres" % BuldozerPile.SOILS[soil]["boom"]), "patlama sayfası: %s" % soil)
+	var player: Node = _bull_player()
+	await _phys(2)
+	player._dmc_toggle_e()
+	var pile: Node2D = BuldozerPile.of(player)
+	for _i in 40:
+		_drive(player, Vector2.RIGHT, 0.02)
+		pile._process(1.0 / 60.0)
+	assert(pile._trail.size() >= 5 and is_equal_approx(pile._fade, 1.0), "iz + toprak yığını: %d" % pile._trail.size())
+	player._dmc_toggle_e()
+	_pile_tick(player, DM.BULL_SLAM_DELAY + 0.05)
+	assert(pile._flung.size() == BuldozerPile.LUMP_COUNT, "çakmada kesekler saçılır")
+	for _i in 150:
+		pile._process(1.0 / 60.0)
+	assert(pile._flung.is_empty() and pile._trail.is_empty() and pile._fade == 0.0, "efekt temizlenir")
+	_cleanup()
+
+
 func test_r_max_health_regen_and_cc_immunity() -> void:
 	var player: Node = _make_player()
 	player.max_health = 1000.0
@@ -332,8 +359,8 @@ func test_r_max_health_regen_and_cc_immunity() -> void:
 	assert(player.health > 750.0, "rf: anında can + eklenen azami can: %s" % player.health)
 	player.apply_stun(2.0)
 	assert(not player.is_stunned, "r2: sersemletme işlemez")
-	player.apply_pvp_slow(0.5, 2.0)
-	assert(is_equal_approx(player._pvp_slow_mult(), 1.0), "r2: yavaşlatma işlemez")
+	player.apply_move_slow(0.5, 2.0)
+	assert(is_equal_approx(player._move_slow_mult(), 1.0), "r2: yavaşlatma işlemez")
 	assert(is_equal_approx(player._dmc_move_mult(), 1.0 + DM.EVO_R2_MOVE_BONUS), "r2: +%%20 hız")
 	var h: float = player.health
 	player._dmc_tick_r(DM.R_TICK)

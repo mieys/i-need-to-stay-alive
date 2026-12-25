@@ -92,7 +92,7 @@ func test_spiritual_definitions_match_the_spec() -> void:
 		assert(ResourceLoader.exists(str(def["icon"])), "ikon yok: %s" % id)
 		if bool(def["active"]):
 			assert(str(def["sound"]).begins_with("res://assets/audio/"), "ses yolu yok: %s" % id)
-	assert(not S.is_active_skill(S.PARA), "Para pasif")
+	assert(S.is_active_skill(S.PARA) and S.PARA_COOLDOWN == 120.0, "Para: aktif dükkan, 120sn")
 
 
 func test_para_discount_applies_to_shop_prices_only_for_para() -> void:

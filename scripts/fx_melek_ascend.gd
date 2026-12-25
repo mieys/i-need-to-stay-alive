@@ -1,6 +1,7 @@
 extends Node2D
 
 
+const MelekGlide := preload("res://scripts/melek_glide.gd")
 const BakedFx := preload("res://scripts/baked_fx.gd")
 const SoftGlowScript := preload("res://scripts/soft_glow_blend.gd")
 const WINGS := preload("res://assets/fx/baked/melek_ascend_wings_frames.tres")
@@ -34,6 +35,9 @@ func _ready() -> void:
 	if _host != null:
 		_anim = _host.get_node_or_null("AnimatedSprite2D") as AnimatedSprite2D
 	if _anim != null:
+		if _host.has_method("drop_melek_glide"):
+			_host.call("drop_melek_glide")
+			_host.set_meta(MelekGlide.ASCEND_META, true)
 		_base_offset = _anim.offset
 		_glow = Sprite2D.new()
 		_glow.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
@@ -43,6 +47,8 @@ func _ready() -> void:
 
 
 func _exit_tree() -> void:
+	if _host != null and is_instance_valid(_host) and _host.has_meta(MelekGlide.ASCEND_META):
+		_host.remove_meta(MelekGlide.ASCEND_META)
 	if _anim != null and is_instance_valid(_anim):
 		_anim.offset = _base_offset
 	if _glow != null and is_instance_valid(_glow):

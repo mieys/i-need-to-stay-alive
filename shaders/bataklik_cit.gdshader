@@ -86,26 +86,18 @@ void fragment() {
 	if (tex.a >= 0.9) {
 		ivec2 ts = textureSize(TEXTURE, 0);
 		float th = 1.0 / float(ts.y);
-		float py = floor(UV.y * float(ts.y));
-		float row = ts.y % 18 == 0 ? mod(py, 18.0) - 1.0 : mod(py, 16.0);
 		ivec2 p = ivec2(floor(wpos));
 		float y = dot(rgb, YW);
 		float m = length(vec2(dot(rgb, IW), dot(rgb, QW)));
 		bool kontur = y < 0.22;
 		rgb = rgb_of(y * 0.8, m * 0.75 * yon(ISLAK));
 		bool boyandi = false;
-		if (row >= 9.0) {
+		int d = 255 - int(round(tex.a * 255.0));
+		if (d > 0) {
 			ivec2 kazik = ivec2((p.x + 100000) / 8, (p.y + 100000) / 16);
 			if (olas(hsh2(kazik, 0x2545f491u)) < ayar(p).y) {
 				int h = 3 + int(hsh(uint(p.x + 100000)) % 3u);
-				int d = 0;
-				for (int k = 1; k <= 6; k++) {
-					if (texture(TEXTURE, UV + vec2(0.0, float(k) * th)).a < 0.9) {
-						d = k;
-						break;
-					}
-				}
-				if (d > 0 && d <= h && row + float(d) >= 13.0) {
+				if (d <= h) {
 					vec3 mc = d == h ? Y_PARLAK : (d == 1 ? Y_KOYU : (d == 2 ? Y_ORTA : Y_ACIK));
 					rgb = kontur ? (d == h ? Y_ORTA : Y_KONTUR) : mc;
 					boyandi = true;
@@ -118,6 +110,6 @@ void fragment() {
 			rgb = kontur ? Y_KONTUR : (ust ? Y_ACIK : (alt ? Y_KOYU : Y_ORTA));
 		}
 	}
-	COLOR = vec4(rgb, tex.a);
+	COLOR = vec4(rgb, tex.a >= 0.9 ? 1.0 : tex.a);
 	if (COLOR.a > 0.0) { COLOR.rgb = harita_renk(COLOR.rgb); }
 }

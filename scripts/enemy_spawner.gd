@@ -2,10 +2,6 @@ extends Node2D
 
 const EnemyPathingScript: GDScript = preload("res://scripts/enemy_pathing.gd")
 const EventSfx := preload("res://scripts/event_sfx.gd")
-const BaseZonesScript := preload("res://scripts/pvp/base_zones.gd")
-const GameModeScript := preload("res://scripts/pvp/game_mode.gd")
-const PvpNetScript := preload("res://scripts/pvp/pvp_net.gd")
-const BASE_SPAWN_MARGIN := 300.0
 const BalanceLogScript: GDScript = preload("res://scripts/balance_log.gd")
 
 const SCENES := {
@@ -740,7 +736,7 @@ func _process(delta: float) -> void:
 
 
 func _pressure_tick(delta: float) -> void:
-	if not AdaptivePressureScript.ENABLED or GameModeScript.is_pvp_for(self) or not _pressure.due(delta):
+	if not AdaptivePressureScript.ENABLED or not _pressure.due(delta):
 		return
 	var crowd: float = float(_regular_enemy_count()) / float(maxi(1, _scaled_enemy_cap()))
 	_pressure.sample(_pressure_players(), crowd, _current_tier(), _run_phase == RunPhase.ENDLESS)
@@ -768,7 +764,7 @@ func _apply_pressure(enemy: Node) -> void:
 	var m: float = float(enemy.get_meta("pressure", _pressure.value))
 	enemy.set_meta("pressure", m)
 	BalanceLogScript.note_pressure(m)
-	var level: int = DifficultyScript.NORMAL if GameModeScript.is_pvp_for(self) else GameManager.difficulty
+	var level: int = GameManager.difficulty
 	var hp: float = m * DifficultyScript.hp_mult(level)
 	var dmg: float = AdaptivePressureScript.damage_mult(m) * DifficultyScript.dmg_mult(level)
 	if is_equal_approx(hp, 1.0) and is_equal_approx(dmg, 1.0):
@@ -1220,8 +1216,6 @@ func _anchor_movement_direction(anchor: Node) -> Vector2:
 func _power_extra_spawn_count() -> int:
 	var expected_level: float = float(_current_tier()) * POWER_LEVEL_PER_TIER
 	var team_lvl: int = GameManager.team_level
-	if GameModeScript.is_pvp_for(self):
-		team_lvl = maxi(team_lvl, PvpNetScript.top_team_level())
 	var levels_over: float = float(team_lvl) - expected_level
 	if levels_over <= 0.0:
 		return 0
@@ -1411,8 +1405,6 @@ func _outdoor_living_players() -> Array[Node]:
 static func _underground(n: Node) -> bool:
 	if n.get("in_limbo") == true:
 		return true
-	if n is Node2D and BaseZonesScript.shelters((n as Node2D).global_position):
-		return true
 	var v: Variant = n.get("in_dungeon")
 	return v != null and str(v) != ""
 
@@ -1598,8 +1590,7 @@ func _wave_member_position(center: Vector2, anchor_pos: Vector2, index: int, siz
 	var keep: float = minf(center.distance_to(anchor_pos), min_spawn_distance)
 	for _attempt in range(8):
 		var candidate: Vector2 = center + Vector2.from_angle(randf() * TAU) * radius * sqrt(randf())
-		if candidate.distance_to(anchor_pos) >= keep and not _spawn_point_invalid(candidate) \
-				and not BaseZonesScript.near_any(candidate, BASE_SPAWN_MARGIN):
+		if candidate.distance_to(anchor_pos) >= keep and not _spawn_point_invalid(candidate):
 			return candidate
 	return center
 
@@ -1710,7 +1701,7 @@ func _back_line_position(pos: Vector2, anchor_pos: Vector2) -> Vector2:
 	if away.length() < 1.0:
 		return pos
 	var back: Vector2 = pos + away.normalized() * BACK_LINE_EXTRA + Vector2(randf_range(-10.0, 10.0), randf_range(-10.0, 10.0))
-	if _spawn_point_invalid(back) or BaseZonesScript.near_any(back, BASE_SPAWN_MARGIN):
+	if _spawn_point_invalid(back):
 		return pos
 	return back
 
@@ -2407,12 +2398,6 @@ func castle_destroyed() -> void:
 func _begin_victory() -> void:
 	_run_phase = RunPhase.VICTORY
 	_victory_at = GameManager.game_time
-	if GameModeScript.is_pvp_for(self):
-		var pvp_net: Node = NetworkManager.get_node_or_null("PvpNet")
-		if pvp_net != null:
-			pvp_net.host_final_boss_killed(_final_boss_last_attacker())
-			_rpc_victory_dissolve.rpc()
-			return
 	NetworkManager.broadcast_victory.rpc(GameManager.game_time)
 	_rpc_victory_dissolve.rpc()
 
@@ -2972,8 +2957,9 @@ func spawn_mission_wave(center: Vector2, ring_radius: float, count: int) -> int:
 		return 0
 	var scale_tier: int = _scale_tier_for(tier)
 	var spawned := 0
+	var limit: int = _scaled_enemy_cap() + (CASTLE_MISSION_HEADROOM if MapProfilesScript.castle_mode() else 0)
 	for i in range(count):
-		if _regular_enemy_count() >= _scaled_enemy_cap():
+		if _regular_enemy_count() >= limit:
 			break
 		var id: String = roster[randi() % roster.size()]
 		var spawn_pos: Vector2 = _mission_wave_spot(center, ring_radius)
@@ -2985,6 +2971,7 @@ func spawn_mission_wave(center: Vector2, ring_radius: float, count: int) -> int:
 		if not enemy:
 			continue
 		enemy.set_meta("spawn_tier", tier)
+		enemy.set_meta(&"mission_wave", true)
 		_apply_spawn_base(enemy, id, scale_tier, false)
 		if enemy.has_method("apply_tier_scaling"):
 			enemy.apply_tier_scaling(scale_tier)
@@ -2997,9 +2984,10 @@ func spawn_mission_wave(center: Vector2, ring_radius: float, count: int) -> int:
 
 
 const MissionSpotsScript := preload("res://scripts/mission_spots.gd")
+const CASTLE_MISSION_HEADROOM := 40
 
 func _mission_wave_spot(center: Vector2, ring_radius: float) -> Vector2:
-	if MapProfilesScript.creatures_from_outside():
+	if MapProfilesScript.creatures_from_outside() and not MapProfilesScript.castle_mode():
 		return outside_spawn_point(center, ring_radius, ring_radius + 320.0)
 	var dungeon: bool = MissionSpotsScript.active()
 	for _try in range(5):
@@ -3041,6 +3029,7 @@ func spawn_mission_elite(pos: Vector2) -> Node:
 	_apply_global_buff(enemy)
 	_apply_elite(enemy)
 	enemy.set_meta(&"mission_elite", true)
+	enemy.set_meta(&"mission_wave", true)
 	if NetworkManager.net_active(self):
 		_announce_spawn(enemy, id, spot, scale_tier, false, network_id, false, true)
 	return enemy
@@ -3396,7 +3385,7 @@ func rooted_spawn_point(center: Vector2, lo: float, hi: float) -> Vector2:
 		var gaps := PackedFloat32Array()
 		var best: float = INF
 		for p: Vector2 in IslandSafetyScript.land_points(clearance):
-			if GameManager.is_position_blocked_by_terrain(p) or BaseZonesScript.near_any(p, BASE_SPAWN_MARGIN):
+			if GameManager.is_position_blocked_by_terrain(p):
 				continue
 			var d: float = p.distance_to(center)
 			var gap: float = maxf(maxf(lo - d, d - hi), 0.0)
@@ -3428,7 +3417,7 @@ func _random_spawn_position(center: Vector2, is_boss: bool = false, bias_dir: Ve
 		if is_boss:
 			dist += 120.0
 		pos = center + Vector2(cos(angle), sin(angle)) * dist
-		if not _spawn_point_invalid(pos) and not BaseZonesScript.near_any(pos, BASE_SPAWN_MARGIN):
+		if not _spawn_point_invalid(pos):
 			return pos
 	if MapProfilesScript.creatures_from_outside():
 		var sea: Vector2 = outside_spawn_point(center, min_spawn_distance, max_spawn_distance + (120.0 if is_boss else 0.0))
@@ -3438,11 +3427,6 @@ func _random_spawn_position(center: Vector2, is_boss: bool = false, bias_dir: Ve
 		var walk: PackedVector2Array = MissionSpotsScript.spots_around(_spawn_rng, center, 1, min_spawn_distance * 0.6, max_spawn_distance + (120.0 if is_boss else 0.0), 8.0, 0.0)
 		if not walk.is_empty():
 			return walk[0]
-	for bz: Dictionary in BaseZonesScript.active:
-		var c: Vector2 = bz["center"]
-		var keep: float = BaseZonesScript.radius + BASE_SPAWN_MARGIN
-		if pos.distance_to(c) < keep:
-			pos = c + ((pos - c).normalized() if pos.distance_squared_to(c) > 1.0 else Vector2.RIGHT) * (keep + 8.0)
 	return pos
 
 

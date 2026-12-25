@@ -4,9 +4,6 @@ class_name RemotePlayer
 const PhysicsInterp := preload("res://scripts/physics_interp.gd")
 const PaladinDome := preload("res://scripts/paladin_dome.gd")
 const HideBrushScript := preload("res://scripts/hide_brush.gd")
-const GameModeScript := preload("res://scripts/pvp/game_mode.gd")
-const TeamsScript := preload("res://scripts/pvp/teams.gd")
-const HudThemeScript := preload("res://scripts/hud_theme.gd")
 const BackMountScript := preload("res://scripts/weapon_back_mount.gd")
 const LimboFxScript := preload("res://scripts/limbo_fx.gd")
 const DeathBlood := preload("res://scripts/death_blood.gd")
@@ -70,6 +67,7 @@ const DemirciFxScript := preload("res://scripts/demirci_fx.gd")
 const BuldozerPile := preload("res://scripts/buldozer_pile.gd")
 const ArashiMath := preload("res://scripts/arashi_math.gd")
 const PixieMath := preload("res://scripts/pixie_math.gd")
+const MelekGlide := preload("res://scripts/melek_glide.gd")
 const ArashiTornado := preload("res://scripts/arashi_tornado.gd")
 const ShamanGolemMath := preload("res://scripts/shaman_golem_math.gd")
 const ShamanFormFx := preload("res://scripts/fx_shaman_donusum.gd")
@@ -257,6 +255,7 @@ const AIM_EASE_RATE := 12.0
 
 var _weapon_is_sword: Array = []
 const SwordSwingMath := preload("res://scripts/sword_swing_math.gd")
+const KatanaSwing := preload("res://scripts/katana_swing.gd")
 const DaggerStabMath := preload("res://scripts/dagger_stab_math.gd")
 const TopuzSlamMath := preload("res://scripts/topuz_slam_math.gd")
 const TirpanReapMath := preload("res://scripts/tirpan_reap_math.gd")
@@ -297,10 +296,13 @@ const WEAPON_SCENES := {
 	"topuz": preload("res://scenes/weapon_topuz.tscn"),
 	"uzunkilic": preload("res://scenes/weapon_uzunkilic.tscn"),
 	"mizrak": preload("res://scenes/weapon_mizrak.tscn"),
+	"katana": preload("res://scenes/weapon_katana.tscn"),
+	"mincika": preload("res://scenes/weapon_mincika.tscn"),
 	"kalkan": preload("res://scenes/weapon_kalkan.tscn"),
 	"yinyang": preload("res://scenes/weapon_yinyang.tscn"),
 	"pompali": preload("res://scenes/weapon_pompali.tscn"),
 	"makineli": preload("res://scenes/weapon_makineli.tscn"),
+	"civi": preload("res://scenes/weapon_civi.tscn"),
 	"gokkusagi": preload("res://scenes/weapon_gokkusagi.tscn"),
 }
 
@@ -341,25 +343,13 @@ func setup(p_peer_id: int, p_char_id: int, p_name: String) -> void:
 	char_id = p_char_id
 	player_name = p_name
 	name = "remote_player_%d" % peer_id
-	_apply_team_groups()
 	if name_label:
 		name_label.text = player_name
 		name_label.visible = UISound.show_player_names
-		if GameModeScript.is_pvp():
-			name_label.add_theme_color_override("font_color", HudThemeScript.TEAM_COLORS[clampi(TeamsScript.team_of(peer_id), 0, 1)])
 		UISound.player_names_changed.connect(func() -> void:
 			if is_instance_valid(name_label):
 				name_label.visible = UISound.show_player_names)
 	_load_character_frames()
-
-
-func _apply_team_groups() -> void:
-	if not GameModeScript.is_pvp() or peer_id <= 0:
-		return
-	if TeamsScript.is_enemy(peer_id, TeamsScript.local_peer()):
-		remove_from_group("player_ally")
-		remove_from_group("remote_allies")
-		add_to_group("pvp_rivals")
 
 
 func _load_character_frames() -> void:
@@ -488,10 +478,22 @@ func hayalet_event(cover: bool) -> void:
 
 
 var _pet_size_mult: float = 1.0
+var _pet_size_own: float = 1.0
+var pixie_size: float = 1.0
 
 
 func _apply_pet_size(m: float) -> void:
-	m = clampf(m, 0.5, 2.0)
+	_pet_size_own = clampf(m, 0.5, 2.0)
+	_refresh_body_size()
+
+
+func set_pixie_size(m: float) -> void:
+	pixie_size = m
+	_refresh_body_size()
+
+
+func _refresh_body_size() -> void:
+	var m: float = _pet_size_own * pixie_size
 	if is_equal_approx(m, _pet_size_mult):
 		return
 	if anim and is_instance_valid(anim):
@@ -569,6 +571,7 @@ func _physics_process(delta: float) -> void:
 	_process_cadi_remote(delta)
 	_process_korsan_leap_remote()
 	_process_pixie_hover_remote(delta)
+	_process_melek_glide_remote(delta)
 	_process_paladin_levitate_remote(delta)
 	if _beam_fx and is_instance_valid(_beam_fx) and (is_dead or Time.get_ticks_msec() - _beam_last_net_msec > BEAM_NET_TIMEOUT_MSEC):
 		_stop_beam_vfx()
@@ -705,7 +708,7 @@ func update_weapon_visuals(new_weapon_keys: Array, weapon_tiers: Dictionary = {}
 			icon.set_meta("tier_art", 1)
 		if key == "kalkan":
 			icon.set_meta("kalkan", true)
-		elif key == "yinyang":
+		elif key == "mincika" or key == "yinyang" or key == "civi":
 			icon.set_meta("upright", true)
 		var shadow := Sprite2D.new()
 		shadow.set_script(preload("res://scripts/shadow_blob.gd"))
@@ -732,6 +735,12 @@ func update_weapon_visuals(new_weapon_keys: Array, weapon_tiers: Dictionary = {}
 			var spirit: Node2D = SpiritHandScript.attach(pivot, icon, key, self, _wf_vis.back(), AllyFxDensity.tip_alpha(self))
 			if spirit != null:
 				spirit.set("kind", WeaponFollowMath.slot_kind(icon.position))
+		if key == "katana":
+			KatanaTassel.attach(pivot, icon)
+		if key == "mincika":
+			var mk_rig: Node2D = MincikaRig.attach(pivot, icon, self, icon.position, _mincika_external, AllyFxDensity.tip_alpha(self))
+			if mk_rig != null and not stand_mode:
+				mk_rig.call("add_sound", true, Callable(), _dome_rim_owns_icons)
 		_weapon_icons.append(icon)
 		_weapon_base_scales.append(icon.scale)
 		if icon is Sprite2D:
@@ -761,8 +770,40 @@ func update_weapon_visuals(new_weapon_keys: Array, weapon_tiers: Dictionary = {}
 		_weapon_slash_fx_above_offset.append(float(weapon_root.get("melee_slash_fx_above_offset")) if "melee_slash_fx_above_offset" in weapon_root else 0.0)
 		_weapon_recoil_distance.append(float(weapon_root.get("recoil_distance")) if "recoil_distance" in weapon_root else 10.0)
 		_weapon_hit_segments.append(int(weapon_root.get("melee_hit_segments")) if "melee_hit_segments" in weapon_root else 1)
-		_weapon_is_sword.append(bool(weapon_root.get("_is_uzunkilic")) if "_is_uzunkilic" in weapon_root else false)
+		_weapon_is_sword.append(key == "katana" or (bool(weapon_root.get("_is_uzunkilic")) if "_is_uzunkilic" in weapon_root else false))
 		weapon_root.queue_free()
+
+
+const KatanaTassel := preload("res://scripts/katana_tassel.gd")
+const MincikaRig := preload("res://scripts/mincika_rig.gd")
+const MincikaMath := preload("res://scripts/mincika_math.gd")
+var _mincika_combo: int = 0
+
+
+func _mincika_external() -> bool:
+	return _talon_formation != "" or _vampir_pull > 0.0 or _dome_rim_owns_icons()
+
+
+func _play_mincika(icon: Node2D, dir: Vector2, data: Dictionary) -> void:
+	var rig: Node2D = MincikaRig.of(icon)
+	if rig == null:
+		return
+	var k: int = clampi(int(data.get("mk", _mincika_combo % 3)), 0, 2)
+	_mincika_combo = k + 1
+	var speed: float = clampf(float(data.get("mk_speed", 1.0)), 0.2, 5.0)
+	var aim := Vector2(float(data.get("target_pos_x", 0.0)), float(data.get("target_pos_y", 0.0)))
+	var plan: Dictionary = MincikaMath.make_plan(k, 1.0, global_position, aim, dir, float(data.get("mk_size", 1.0)), bool(data.get("mk_dragon", false)))
+	rig.call("play", plan, speed, clampf(float(data.get("chain_hold", 0.0)), 0.0, 1.0))
+	var on_hit := func(e: Variant, window: int, order: int) -> void:
+		rig_impact(rig, bool(plan["big"]), window)
+		if order < MincikaMath.HIT_FX_MAX and is_instance_valid(e) and e is Node2D:
+			MincikaMath.spawn_hit_fx(get_tree().current_scene, e as Node2D, plan)
+	MincikaMath.schedule(self, plan, speed, null, on_hit)
+
+
+static func rig_impact(rig: Variant, big: bool, window: int) -> void:
+	if is_instance_valid(rig):
+		(rig as Node).call("impact", big, window)
 
 
 func weapon_icon_for_key(key: String) -> Node2D:
@@ -1110,7 +1151,7 @@ func _wf_update_all(delta: float) -> void:
 		var vis: Dictionary = _wf_vis[i]
 		if gone or warded:
 			WeaponFollowMath.cancel_ascend(vis)
-		var want_i: bool = want or (WeaponFollowMath.is_ascending(vis) and not gone and not warded and brush_state != HideBrushScript.STATE_HIDDEN)
+		var want_i: bool = want or ((icon.has_meta(MincikaRig.META_RIG) or WeaponFollowMath.is_ascending(vis)) and not gone and not warded and brush_state != HideBrushScript.STATE_HIDDEN)
 		WeaponFollowMath.step_visibility(vis, want_i, stand_mode and not gone, now, kind, gone or warded)
 		var key: String = str(_weapon_keys[i]) if i < _weapon_keys.size() else ""
 		var fwd_rad: float = deg_to_rad(_weapon_forward_angle_deg[i] if i < _weapon_forward_angle_deg.size() else 0.0)
@@ -1480,7 +1521,7 @@ func update_position_and_anim_from_net(pos: Vector2, cur_anim: String) -> void:
 	ShamanGolemMath.apply_overhead_lift(self, not is_dead and ShamanGolemMath.form_lifted(cur_anim, anim.frame if anim and String(anim.animation) == cur_anim else 0), ShamanGolemMath.EVO_BIG_SCALE_MULT if has_evo("shaman_rf") else 1.0)
 	if anim and anim.sprite_frames and anim.sprite_frames.has_animation(cur_anim) and not _cadi_ride_anim_driven:
 		if anim.animation != cur_anim:
-			anim.play(cur_anim)
+			MelekGlide.play(anim, cur_anim)
 			if ShamanGolemMath.is_form_anim(cur_anim):
 				ShamanFormFx.start(self, anim, cur_anim.trim_prefix(ShamanGolemMath.FORM), has_evo("shaman_rf"))
 			elif ShamanGolemMath.is_unform_anim(cur_anim):
@@ -1587,6 +1628,21 @@ func _process_pixie_hover_remote(delta: float) -> void:
 	if not PixieMath.is_pixie(char_id) or not is_instance_valid(anim):
 		return
 	_pixie_air = PixieMath.apply_hover(self, anim, cadi_base_offset, _pixie_air, cadi_ride_host_peer != 0, delta)
+
+
+var _melek_air: float = 0.0
+
+
+func _process_melek_glide_remote(delta: float) -> void:
+	if char_id != MelekGlide.CHAR_ID or not is_instance_valid(anim):
+		return
+	_melek_air = MelekGlide.apply_lift(self, anim, cadi_base_offset, _melek_air, cadi_ride_host_peer != 0, delta)
+
+
+func drop_melek_glide() -> void:
+	_melek_air = 0.0
+	if is_instance_valid(anim):
+		MelekGlide.place(self, anim, cadi_base_offset, 0.0)
 
 
 func _process_korsan_leap_remote() -> void:
@@ -2645,7 +2701,12 @@ func _animate_weapon_fire_full(data: Dictionary) -> void:
 			(_weapon_fire_tweens[slot_index] as Tween).kill()
 		var s_tw: Tween
 		var s_hold: float = float(data.get("chain_hold", 0.0))
-		if is_crit:
+		if wkey == "katana":
+			var k_plan: Dictionary = KatanaSwing.make_plan(dir, s_target, float(data.get("sword_side", 1.0)),
+				float(data.get("sword_size", 1.0)), scale.x, is_crit)
+			s_tw = KatanaSwing.play(self, icon, k_plan, s_forward, base_pos, s_rest_rot,
+				float(data.get("sword_speed", 1.0)), get_tree().current_scene, s_hold, true)
+		elif is_crit:
 			var stab: Dictionary = SwordSwingMath.make_stab_plan(dir, s_target, float(data.get("sword_size", 1.0)), scale.x)
 			s_tw = SwordSwingMath.play_stab(self, icon, stab, s_forward, base_pos, s_rest_rot, float(data.get("sword_speed", 1.0)), s_hold)
 		else:
@@ -2715,6 +2776,8 @@ func _animate_weapon_fire_full(data: Dictionary) -> void:
 			m_scene, m_release, float(data.get("chain_hold", 0.0)))
 		if slot_index < _weapon_fire_tweens.size():
 			_weapon_fire_tweens[slot_index] = m_tw
+	elif is_melee and wkey == "mincika":
+		_play_mincika(icon, dir, data)
 	elif is_melee and wkey == "kalkan" and data.has("kalkan_speed"):
 		var k_target := Vector2(float(data.get("target_pos_x", 0.0)), float(data.get("target_pos_y", 0.0)))
 		if slot_index < _weapon_fire_tweens.size() and _weapon_fire_tweens[slot_index] and (_weapon_fire_tweens[slot_index] as Tween).is_valid():

@@ -24,7 +24,7 @@ const PERSONAL_SCENES: Dictionary = {
 	"fx_evo_blood_burst": true, "fx_evo_bat_swoop": true,
 	"fx_assasin_dash": true, "fx_assasin_shadow_hit": true, "fx_assasin_slash": true,
 	"fx_buyucu_fastfire": true, "fx_buyucu_surge_wave": true, "fx_buyucu_el_lanet": true, "fx_buyucu_el_hortum": true, "fx_buyucu_el_buz": true,
-	"fx_buyucu_tornado_hit": true, "fx_buyucu_meteor_channel": true, "fx_mage_swap": true, "fx_arcane_blast": true,
+	"fx_buyucu_tornado_hit": true, "fx_buyucu_meteor_channel": true, "fx_arcane_blast": true,
 	"fx_blood_splatter": true,
 }
 

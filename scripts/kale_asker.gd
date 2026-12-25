@@ -334,7 +334,7 @@ func valid_target(e: Variant) -> bool:
 		return false
 	if e.get("locked") == true or e.get("is_dead") == true or e.get("is_ability_invisible") == true or not e.has_method("take_damage_host"):
 		return false
-	if e.is_in_group("pvp_targets") or e.is_in_group("castle_core"):
+	if e.is_in_group("castle_core"):
 		return false
 	if e.is_in_group(BaseTowerScript.GROUP) or e.is_in_group(CHAMPION_GROUP):
 		return true

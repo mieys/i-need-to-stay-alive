@@ -12,6 +12,7 @@ const STYLES := {
 	"tuftuf": {"kind": "recoil", "kick": 2.2, "rot": 0.28, "back": 0.28},
 	"buz_asasi": {"kind": "freeze", "kick": 1.7, "rot": 0.15, "back": 0.26},
 	"arcane": {"kind": "surge", "kick": 1.6, "rot": 0.0, "back": 0.26},
+	"civi": {"kind": "toss", "kick": 1.2},
 	"yinyang": {"kind": "lunge", "kick": 0.8, "swell": 1.1}, ## madde 1136: Sihirli Küre, WeaponJuice.orb_lunge
 	"lightning_staff": {"kind": "jitter"},
 	"gokkusagi": {"kind": "jitter"},
@@ -39,6 +40,8 @@ static func play_ranged(host: Node, icon: Node2D, weapon_key: String, dir: Vecto
 		base_scale: Vector2, recoil_dist: float) -> Tween:
 	var st: Dictionary = STYLES.get(weapon_key, {})
 	var kind: String = str(st.get("kind", "recoil"))
+	if kind == "toss":
+		return WeaponJuice.CiviToss.play(host, icon, dir, base_pos, base_scale, float(st.get("kick", 1.0)))
 	if kind == "lunge":
 		return WeaponJuice.orb_lunge(host, icon, dir, base_pos, base_scale, recoil_dist * float(st.get("kick", 0.8)),
 				float(st.get("swell", 1.0)))

@@ -12,6 +12,8 @@ static var _live: Array = []
 static var _spawned: int = 0
 
 var remote: bool = false
+var source: AudioStream = null
+var base_db: float = GROUP_DB
 var _gain: float = 0.0
 var _stopping: bool = false
 
@@ -19,11 +21,16 @@ var _stopping: bool = false
 func _ready() -> void:
 	var slot: int = _spawned
 	_spawned += 1
-	var loop: AudioStreamOggVorbis = LOOP.duplicate()
-	loop.loop = true
+	var loop: AudioStream = source
+	if loop == null:
+		var ogg: AudioStreamOggVorbis = LOOP.duplicate()
+		ogg.loop = true
+		loop = ogg
 	stream = loop
 	max_distance = 1500.0
 	pitch_scale = PITCHES[slot % PITCHES.size()]
+	if source != null:
+		pitch_scale = clampf(pitch_scale, 0.97, 1.03)
 	_live.append(self)
 	_apply_volume()
 	play(fposmod(float(slot) * PHASE_STEP, 1.0) * loop.get_length())
@@ -51,5 +58,5 @@ func _process(delta: float) -> void:
 
 func _apply_volume() -> void:
 	var share: float = -10.0 * log(maxf(1.0, float(_live.size()))) / log(10.0)
-	var db: float = GROUP_DB + share + (AudioBuses.remote_weapon_db() if remote else 0.0)
+	var db: float = base_db + share + (AudioBuses.remote_weapon_db() if remote else 0.0)
 	volume_db = db + linear_to_db(maxf(_gain, 0.0001))

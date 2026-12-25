@@ -61,9 +61,6 @@ const EVO_EDGE := Color("#8a5fd0")
 const EVO_FINAL_EDGE := Color("#d0523e")
 const EVO_FILL := Color("#2c233a")
 const EVO_FINAL_FILL := Color("#332123")
-const SOUL_CARD_FILL := Color("#130b1d")
-const SOUL_CARD_EDGE := EVO_EDGE
-const SOUL_CARD_WELL := Color("#0a0610")
 const SAVED := GOOD
 const PICK_HOVER := Color("#ad8550")
 const PICK_FRAME_HI := Color("#f6d9a9")
@@ -109,10 +106,15 @@ const EMBOSS_GOLD := [Color("#ffe6a3"), Color("#e0a146")]
 const EMBOSS_CREAM := [TEXT, Color("#cdb48c")]
 const CHEST_LIGHT := Color("#f0b460")
 const CHEST_LIGHT_ELITE := Color("#9d78e8")
+const EGG_LIGHT := Color("#f2c65e")
+const EGG_EYE := Color("#fff4c8")
+const EGG_EYE_SHUT := Color("#8c7a4a")
+const EGG_SHELL := [Color("#dcd335"), Color("#98a52c"), Color("#5b6c1b"), Color("#788b26")]
 
-const TEAM_BLUE := Color("#4aa8ff")
-const TEAM_RED := Color("#db4538")
-const TEAM_COLORS: Array[Color] = [TEAM_BLUE, TEAM_RED]
+const PAPER_INK := Color("#2a170b")
+const PAPER_INK2 := Color("#4e3119")
+const PAPER_RED := Color("#7e2013")
+const PAPER_WELL := Color("#83674a")
 
 const INK := {
 	"health": "#a9dc86",

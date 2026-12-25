@@ -72,6 +72,17 @@ func test_skill_slots_have_key_plates_and_pixel_perfect_icons() -> void:
 	hud.free()
 
 
+func test_slot_icons_are_never_cropped() -> void:
+	var skill_icon_script: GDScript = load("res://scripts/skill_icon.gd")
+	for c: Array in [[Hud.DOCK_SKILL_PX, 2.0], [Hud.DOCK_SMALL_PX, 1.0]]:
+		var inner: Rect2 = Rect2(0.0, 0.0, c[0], c[0]).grow(-6.0)
+		for art: float in [32.0, 48.0]:
+			var r: Rect2 = skill_icon_script.call("slot_icon_rect", inner, Vector2(art, art), c[1])
+			assert(inner.encloses(r), "ikonun tamamı kutunun içinde: %s / %s" % [r, inner])
+		var full: Rect2 = skill_icon_script.call("slot_icon_rect", inner, Vector2(48.0, 48.0), c[1])
+		assert(full == inner, "48'lik ikon kutuyu doldurur: %s / %s" % [full, inner])
+
+
 func test_key_hint_setting_hides_the_plates() -> void:
 	var hud: Node = _make_hud()
 	var old: bool = UISound.key_hints_enabled

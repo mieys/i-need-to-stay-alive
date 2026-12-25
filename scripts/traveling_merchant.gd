@@ -70,7 +70,7 @@ func _on_peer_needs_game_catchup(peer_id: int) -> void:
 
 func _process(delta: float) -> void:
 	_process_interaction()
-	if GameManager.is_game_over:
+	if GameManager.is_game_over or GameManager.story_active:
 		return
 	if NetworkManager.net_active(self) and not NetworkManager.is_host:
 		return

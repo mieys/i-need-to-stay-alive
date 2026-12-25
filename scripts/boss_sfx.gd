@@ -39,7 +39,16 @@ const MEDUSA_WARN := ["medusa_uyari.mp3", -6.0]
 const MEDUSA_FIRE := ["medusa_ates.mp3", -4.0]
 const MEDUSA_PHASE2 := ["medusa_faz2.mp3", -3.0]
 
+const WENDIGO_IDLE := ["wendigo_bekleme.wav", -9.0]
+const WENDIGO_STEP := ["wendigo_adim.wav", -9.0]
+const WENDIGO_CLAW := ["wendigo_pence.wav", -6.0]
+const WENDIGO_CLAW_HIT := 0.333
+const WENDIGO_VINES := ["wendigo_sarmasik.wav", -6.0]
+const WENDIGO_SLAM := ["wendigo_yere_vurma.wav", -4.0]
+const WENDIGO_ROCKS := ["wendigo_kaya.wav", -5.0]
+
 const SINGLE_EVENTS := {
+	"wendigo_idle": WENDIGO_IDLE, "wendigo_vines": WENDIGO_VINES, "wendigo_slam": WENDIGO_SLAM, "wendigo_rocks": WENDIGO_ROCKS,
 	"demon_birth": DEMON_BIRTH, "demon_wing": DEMON_WING, "demon_beam": DEMON_BEAM, "demon_rush": DEMON_RUSH,
 	"demon_phase2": DEMON_PHASE2, "medusa_birth": MEDUSA_BIRTH, "medusa_dash": MEDUSA_DASH, "medusa_bite": MEDUSA_BITE,
 	"medusa_phase2": MEDUSA_PHASE2,

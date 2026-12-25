@@ -8,6 +8,27 @@ const SLOTS := ["skill", "skill2", "skill3"]
 const SLOT_KEYS := {"skill": "Q", "skill2": "E", "skill3": "R"}
 
 const DEFS := {
+	20: {
+		"skill": [
+			{"id": "ninja_q1", "name": "Yoğun Zehir", "desc": "Duman Bombası'nın zehri gücünün %200'ü yerine %280'i kadar hasar verir."},
+			{"id": "ninja_q2", "name": "Koca Duman", "desc": "Zehirli duman %25 daha geniş bir alana yayılır."},
+			{"id": "ninja_q3", "name": "Çevik Parmaklar", "desc": "Duman Bombası'nın bekleme süresi 14'ten 10 saniyeye düşer."},
+			{"id": "ninja_q4", "name": "Ağır Duman", "desc": "Zehirli duman 6 yerine 8 saniye kalır."},
+			{"id": "ninja_qf", "name": "Sisin İçinden", "desc": "Dumandan çıktıktan sonra 2 saniye daha görünmez kalırsın.", "final": true},
+		],
+		"skill2": [
+			{"id": "ninja_e1", "name": "Uzun Atılış", "desc": "Gölge Kesiği'nin mesafesi %40 artar."},
+			{"id": "ninja_e2", "name": "Bilenmiş Katana", "desc": "Gölge Kesiği %40 daha sert vurur."},
+			{"id": "ninja_e3", "name": "Sessiz Adım", "desc": "Gölge Kesiği'nin bekleme süresi 10'dan 7 saniyeye düşer."},
+			{"id": "ninja_e4", "name": "Geniş Savuruş", "desc": "Gölge Kesiği %35 daha geniş bir alanı keser."},
+			{"id": "ninja_ef", "name": "Gölgenin Kılıcı", "desc": "Gölgene ışınlanınca çevrendeki yaratıkları aynı güçte bir kez daha kesersin.", "final": true},
+		],
+		"skill3": [
+			{"id": "ninja_r1", "name": "Dolu Kese", "desc": "Shuriken Halkası 8 yerine 11 shuriken atar."},
+			{"id": "ninja_r2", "name": "Hızlı Bilek", "desc": "Shuriken Halkası'nın bekleme süresi 15'ten 11 saniyeye düşer."},
+			{"id": "ninja_rf", "name": "Dönen Halka", "desc": "Havada bekleyen shurikenler çevrende dönmeye devam eder ve değdikleri yaratığa gücünün %75'i kadar hasar verir.", "final": true},
+		],
+	},
 	18: {
 		"skill": [
 			{"id": "arashi_q1", "name": "Koca Yumruk", "desc": "Rüzgar yumrukları %40 daha geniş bir alana vurur."},
@@ -18,7 +39,7 @@ const DEFS := {
 		],
 		"skill2": [
 			{"id": "arashi_e1", "name": "Keskin Tekme", "desc": "Taklayla birleşen vuruşlar (uçan tekme, dönen tekme, yere çarpma) %25 daha sert olur."},
-			{"id": "arashi_e2", "name": "Hafif Ayak", "desc": "Rüzgar Taklası'nın bekleme süresi 2'den 1,4 saniyeye düşer."},
+			{"id": "arashi_e2", "name": "Hafif Ayak", "desc": "Rüzgar Taklası'nın bekleme süresi 3'ten 2,1 saniyeye düşer."},
 			{"id": "arashi_e3", "name": "Boşa Savur", "desc": "Taklada ve taklayla birleşen vuruşlarda havadayken hasar almazsın."},
 			{"id": "arashi_e4", "name": "Uzun Sıçrayış", "desc": "Rüzgar Taklası'nın mesafesi %40 artar."},
 			{"id": "arashi_ef", "name": "Zincir Takla", "desc": "Taklayla birleşen vuruş yaratık öldürürse Rüzgar Taklası hemen yeniden hazır olur.", "final": true},
@@ -69,7 +90,7 @@ const DEFS := {
 			{"id": "pembe_r1", "name": "İtici Işın", "desc": "Işın her 0,5 saniyede vurduğu yaratıkları geriye iter."},
 			{"id": "pembe_r2", "name": "Odak", "desc": "Kristal Işın'ın bekleme süresi 130'dan 100 saniyeye düşer."},
 			{"id": "pembe_r3", "name": "Pembe Dehşet", "desc": "Kristal Işın başlarken haritadaki tüm yaratıklar 3 saniye korkup kaçar (bosslar hariç); ışın açıkken tüm ekran hafif pembe görünür."},
-			{"id": "pembe_rf", "name": "Saf Kristal", "desc": "Kristal Işın gerçek hasar verir: yaratıkların kalkanını tamamen deler.", "final": true},
+			{"id": "pembe_rf", "name": "Saf Kristal", "desc": "Kristal Işın gerçek hasar verir: yaratıkların kalkanını tamamen yok sayar.", "final": true},
 		],
 	},
 	15: {
@@ -284,18 +305,18 @@ const DEFS := {
 	},
 	5: {
 		"skill": [
-			{"id": "assasin_q1", "name": "Uzun Gölge", "desc": "Görünmezliğin süresi 6 saniye uzar."},
-			{"id": "assasin_q2", "name": "Pusu", "desc": "Gölge Adımı aktifken %25 güç kazanırsın."},
-			{"id": "assasin_q3", "name": "Kesintisiz Uzmanlık", "desc": "Görünmez olduğun sürece +%30 kritik şansı ve +%15 hareket hızı kazanırsın, birimlerin içinden geçersin."},
-			{"id": "assasin_q4", "name": "Sessiz Adımlar", "desc": "Görünmezken %20 hareket hızı kazanırsın."},
-			{"id": "assasin_qf", "name": "Gölge Kopyası", "desc": "Görünmezliği aktifleştirdiğinde bulunduğun yere bir gölge kopyanı bırakırsın; görünmezlik sürerken Q'ya tekrar basmak seni kopyana geri ışınlar.", "final": true},
+			{"id": "assasin_q1", "name": "Uzun Gölge", "desc": "Görünmezliğin süresi 2 saniye uzar."},
+			{"id": "assasin_q2", "name": "Pusu", "desc": "Görünmezlikten çıkınca silahların 4 yerine 7 saniye boyunca hep kritik vurur."},
+			{"id": "assasin_q3", "name": "Keskin Gölge", "desc": "Gölge Adımı'nın kesikleri gücünün %150'si yerine %225'i kadar hasar verir."},
+			{"id": "assasin_q4", "name": "Sessiz Adımlar", "desc": "Görünmezken %30 yerine %50 hızlanırsın."},
+			{"id": "assasin_qf", "name": "Gölge Kopyası", "desc": "Görünmez olduğunda bulunduğun yere bir gölge kopyanı bırakırsın; görünmezlik sürerken Q'ya tekrar basınca kopyana geri ışınlanır ve aradaki bütün yaratıkları kesersin.", "final": true},
 		],
 		"skill2": [
 			{"id": "assasin_e1", "name": "Üçüncü Hamle", "desc": "Şahin Hamlesi fazladan 1 yüke sahip olur (2 yerine 3 yük)."},
-			{"id": "assasin_e2", "name": "Av Zinciri", "desc": "Bu yetenekle öldürdüğün her yaratık, dolmakta olan yükün bekleme süresini 0,2 saniye azaltır."},
+			{"id": "assasin_e2", "name": "Av Payı", "desc": "Hamleyle öldürdüğün her yaratık maksimum canının %2'si kadar iyileştirir (hamle başına en fazla 5 yaratık)."},
 			{"id": "assasin_e3", "name": "Keskin Pençe", "desc": "Şahin Hamlesi'nin hasar oranı %30 artar."},
-			{"id": "assasin_e4", "name": "Rüzgar Gibi", "desc": "Hamle attığında 0,75 saniye boyunca %100 sıvışma kazanırsın (sıvışma sınırını aşar)."},
-			{"id": "assasin_ef", "name": "Kunai Yağmuru", "desc": "Hamle attığında çevrene 6 kunai fırlatırsın; her kunai isabet ettiği yaratıkları delip geçerek gücünün %50'si kadar hasar verir.", "final": true},
+			{"id": "assasin_e4", "name": "Rüzgar Gibi", "desc": "Hamle bittikten sonra 0,75 saniye boyunca %100 sıvışma kazanırsın (sıvışma sınırını aşar)."},
+			{"id": "assasin_ef", "name": "Kunai Yağmuru", "desc": "Hamle attığında çevrene 6 kunai fırlatırsın; her kunai isabet ettiği yaratıkları delip geçerek gücünün %100'ü kadar hasar verir. Kunailerin öldürdükleri de hamle yükünü doldurur.", "final": true},
 		],
 		"skill3": [
 			{"id": "assasin_r1", "name": "Sıkı Düğüm", "desc": "Aynı ultide kendin kapattığın her yeni halka bir öncekinden %25 daha fazla vurur (%1500, %1875, %2250...)."},

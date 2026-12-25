@@ -74,7 +74,7 @@ func _build_puppet(key: String, tier: int) -> void:
 	rp.set("stand_mode", true)
 	rp.name = "StandPuppet"
 	add_child(rp)
-	for g: StringName in [&"player_ally", &"remote_players", &"remote_allies", &"pvp_rivals"]:
+	for g: StringName in [&"player_ally", &"remote_players", &"remote_allies"]:
 		rp.remove_from_group(g)
 	rp.collision_layer = 0
 	rp.collision_mask = 0

@@ -21,9 +21,12 @@ const WEAPON_ICONS := {
 	"gokkusagi": "res://assets/weapons/yeni/gokkusagi.png",
 	"mizrak": "res://assets/weapons/zanaat/mizrak_L1.png",
 	"kalkan": "res://assets/weapons/zanaat/kalkan_L1.png",
+	"mincika": "res://assets/weapons/mincika/mincika.png",
+	"katana": "res://assets/weapons/katana/ikon.png",
 	"yinyang": "res://assets/weapons/yeni/yinyang_kure.png",
 	"pompali": "res://assets/weapons/pompali/icon.png",
 	"makineli": "res://assets/weapons/makineli/icon.png",
+	"civi": "res://assets/weapons/civi/ikon.png",
 }
 const GOLD_CARD_AMOUNT := 15
 

@@ -3,9 +3,9 @@ extends RefCounted
 
 const SIZE := 9
 const DIR := "res://assets/ui/emoji/"
-const LIST: Array[String] = ["gul", "kahkaha", "uzgun", "kizgin", "saskin", "kirp", "kalp", "begen", "kafa", "ates", "kilic", "yardim"]
-const SHORTCUTS := {":)": "gul", ":-)": "gul", ":D": "kahkaha", ":(": "uzgun", ":-(": "uzgun", ";)": "kirp", ":O": "saskin", ":o": "saskin",
-	"<3": "kalp"}
+## Emojiler kaldırıldı (2026-12-24): LIST boşken jetonlar düz yazı kalır, sohbet penceresi emoji düğmesi kurmaz.
+const LIST: Array[String] = []
+const SHORTCUTS := {}
 
 static var _tex: Dictionary = {}
 
